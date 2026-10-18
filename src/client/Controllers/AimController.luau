@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local AimController = {}
 AimController.__index = AimController
@@ -23,6 +24,11 @@ type AimJoint = Motor6D | AnimationConstraint
 local function usesCameraFacing(): boolean
 	return PlayerRole.Get(player) ~= nil
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+end
+
+local function isDrivingVehicle(): boolean
+	local vehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
+	return type(vehicleId) == "string" and vehicleId ~= ""
 end
 
 local function getCharacterParts(): (Humanoid?, BasePart?)
@@ -138,7 +144,14 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 
 	local raycastParams = RaycastParams.new()
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	raycastParams.FilterDescendantsInstances = if player.Character then { player.Character } else {}
+	local aimFilter = if player.Character then { player.Character } else {}
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seatPart = humanoid and humanoid.SeatPart
+	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
+	if seatedModel then
+		table.insert(aimFilter, seatedModel)
+	end
+	raycastParams.FilterDescendantsInstances = aimFilter
 	raycastParams.IgnoreWater = false
 	local result = Workspace:Raycast(
 		aimRay.Origin,
@@ -179,7 +192,11 @@ function AimController:_updateFacing(deltaTime: number)
 	local desiredDirection = self:_getDesiredAimDirection(rootPart, camera)
 	self._latestAimDirection = desiredDirection
 
-	if usesCameraFacing() then
+	if isDrivingVehicle() then
+		if humanoid.AutoRotate then
+			humanoid.AutoRotate = false
+		end
+	elseif usesCameraFacing() then
 		if humanoid.AutoRotate then
 			humanoid.AutoRotate = false
 		end

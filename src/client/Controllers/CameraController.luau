@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local CameraController = {}
 CameraController.__index = CameraController
@@ -21,6 +22,10 @@ local function isKaiju(): boolean
 end
 
 local function getCameraMetrics()
+	local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
+	if type(activeVehicleId) == "string" and activeVehicleId ~= "" then
+		return Config.Vehicle
+	end
 	return if isKaiju() then Config.StarterKaiju else Config.Human
 end
 
@@ -50,6 +55,7 @@ function CameraController.new()
 	self._inputChangedConnection = nil :: RBXScriptConnection?
 	self._preferredInputConnection = nil :: RBXScriptConnection?
 	self._roleConnection = nil :: RBXScriptConnection?
+	self._vehicleConnection = nil :: RBXScriptConnection?
 	self._mouseCameraEnabled = false
 	self._yaw = 0
 	self._pitch = 0
@@ -176,7 +182,14 @@ function CameraController:_updateCamera()
 
 	local raycastParams = RaycastParams.new()
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	raycastParams.FilterDescendantsInstances = { character }
+	local cameraFilter = { character }
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local seatPart = humanoid and humanoid.SeatPart
+	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
+	if seatedModel then
+		table.insert(cameraFilter, seatedModel)
+	end
+	raycastParams.FilterDescendantsInstances = cameraFilter
 
 	local collision =
 		Workspace:Raycast(focusPosition, desiredPosition - focusPosition, raycastParams)
@@ -212,6 +225,16 @@ function CameraController:Start()
 		self._distance = getCameraMetrics().CameraMaxZoom
 		self:_updateInputMode()
 	end)
+	self._vehicleConnection = player
+		:GetAttributeChangedSignal(VehicleContract.PlayerAttribute)
+		:Connect(function()
+			self:_disableMouseCamera()
+			if player.Character then
+				self:_configureCharacter(player.Character)
+			end
+			self._distance = getCameraMetrics().CameraMaxZoom
+			self:_updateInputMode()
+		end)
 
 	self._inputChangedConnection = UserInputService.InputChanged:Connect(
 		function(input, gameProcessedEvent)
@@ -252,6 +275,10 @@ function CameraController:Destroy()
 	if self._roleConnection then
 		self._roleConnection:Disconnect()
 		self._roleConnection = nil
+	end
+	if self._vehicleConnection then
+		self._vehicleConnection:Disconnect()
+		self._vehicleConnection = nil
 	end
 	if self._inputChangedConnection then
 		self._inputChangedConnection:Disconnect()

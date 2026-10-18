@@ -31,12 +31,26 @@ done
 for factory_source in \
   src/shared/FactoryContract.luau \
   src/shared/VehicleContract.luau \
-  src/server/Services/FactoryService.luau; do
+  src/server/Services/FactoryService.luau \
+  src/client/Controllers/VehicleController.luau; do
   if [[ ! -s "${factory_source}" ]]; then
     echo "Factory objective source is missing or empty: ${factory_source}" >&2
     exit 1
   fi
 done
+
+if ! grep --quiet 'getOrCreateRemoteEvent("VehicleControl")' src/server/init.server.luau \
+  || ! grep --quiet 'VehicleContract.State.PlayerControlled' src/server/Services/FactoryService.luau \
+  || ! grep --quiet 'VehicleControlSendIntervalSeconds' src/client/Controllers/VehicleController.luau; then
+  echo "Drivable tanks must retain their server-owned remote, explicit control state, and bounded client update cadence." >&2
+  exit 1
+fi
+
+if grep --quiet 'self._beamSegments' src/client/Controllers/CombatController.luau \
+  || grep --quiet 'BeamImpactParticles' src/client/Controllers/CombatController.luau; then
+  echo "The sustained Beam must not regress to visible Part segments or per-sample impact holders." >&2
+  exit 1
+fi
 
 if ! grep --quiet 'factoryService:Start()' src/server/init.server.luau \
   || ! grep --quiet 'factoryService:Stop()' src/server/init.server.luau; then

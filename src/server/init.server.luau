@@ -39,6 +39,7 @@ local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
 local destructionStateRemote = getOrCreateRemoteEvent("DestructionState")
 local turretFiredRemote = getOrCreateRemoteEvent("TurretFired")
+local vehicleControlRemote = getOrCreateRemoteEvent("VehicleControl")
 
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
@@ -53,7 +54,7 @@ local kaijuService = KaijuService.new(function(player)
 	playtestService:MarkControlGranted(player)
 end)
 local enemyService = EnemyService.new(roundService)
-local factoryService = FactoryService.new(roundService, enemyService)
+local factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
 local turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
 local combatService = CombatService.new(
 	abilityRequestRemote,

@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- Human-drivable captured tanks with native proximity entry, keyboard/gamepad/touch steering, reticle-aimed cannon fire, server-validated control messages, vehicle-scale camera framing, destruction/death/disconnect cleanup, and automatic AI resumption after exit.
+- Reusable client-local energy-stream presentation using three animated `Beam` layers, travelling particles, mouth energy, impact sparks/smoke, and endpoint lighting without visible beam Parts.
 - Four-second server-owned Beam channel with rate-limited aim updates, fixed-rate destructive samples, reusable thick beam presentation, impact sparks, and right-click input.
 - Destructible turrets with replicated health, human-only capture, kaiju Smash/Charge/Beam damage, disabled presentation, and round reset.
 - Vehicle line-of-sight firing, sticky targets, travel-time projectile lead, short target memory, stable target IDs, and route-stuck recovery.
@@ -57,6 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- Captured tanks now switch explicitly between `Advancing`/`Engaging` AI and `PlayerControlled` state while preserving the same authoritative health, allegiance, projectile, and route contracts.
+- Brontide's sustained Beam now uses bounded pooled Beam/particle presentation instead of two rectangular Neon Parts and per-sample impact spheres; authoritative damage sampling is unchanged.
 - Desktop aiming now uses a stable shoulder reticle just right of screen centre, and Brontide Smash and Charge consume the same server-validated reticle direction as the human blaster and Beam.
 - The first reinforcement factory now begins neutral and dormant; verified human capture starts bounded allied production.
 - The desktop reticle now renders with Roblox's top inset accounted for while its world ray remains in camera viewport coordinates, keeping the visible crosshair and attack point aligned.
@@ -100,6 +104,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Security
 
+- Tank entry validates human role, allegiance, life, occupancy, and server-measured range; driving and cannon requests validate active driver identity, monotonic sequence, finite/clamped inputs, cadence, round state, and vehicle state.
 - Quarantined, inspected, and removed a free `Mire Godzilla` fan model rather than shipping protected IP, four embedded scripts/modules, and an unprofiled 119-mesh enemy.
 - Turret registration now rejects malformed motor chains and any unanchored visual part outside the expected anchored-root assembly.
 - Client ability requests are type-, state-, cooldown-, character-, rate-, and server-hitbox validated.

@@ -49,9 +49,11 @@ Route markers are level-design data. Keep ground nodes on roads with enough clea
 - Human capture starts bounded allied production and transfers factory-linked turrets to the Human side.
 - Collapsing the linked destructible stops production permanently for that round.
 - Human-owned vehicles ignore humans and engage opposing kaiju/rogue targets using server line-of-sight, sticky target selection, velocity-based projectile lead, short target memory, and route-stuck recovery.
+- A living human may enter an unoccupied allied tank. The same server vehicle switches to `PlayerControlled`, consumes bounded throttle/steer/aim requests, and returns to AI when the player exits, dies, disconnects, changes role, or loses the vehicle.
+- Neutral/enemy tanks and every helicopter remain non-drivable in this slice. Kaiju can destroy vehicles but cannot occupy them.
 - Existing defenders remain after destruction in the first slice; playtesting decides whether they should clear or retreat.
 
-All capture, ownership, spawn timing, movement, target selection, projectile travel, damage, health, and defeat are authoritative on the server. Replicated attributes drive presentation and diagnostics. There is no client remote that can request a spawn, capture, hit, or ownership change.
+All capture, ownership, spawn timing, movement, target selection, projectile travel, damage, health, and defeat are authoritative on the server. Replicated attributes drive presentation and diagnostics. The vehicle-control remote accepts only intent from the currently validated human driver; it cannot request a spawn, capture, ownership change, direct hit, or arbitrary transform.
 
 ## First feasibility slice
 
@@ -62,6 +64,7 @@ Build and test exactly one factory with:
 - physically distinct cannon shells and helicopter bullets;
 - player attacks and captured turrets able to damage vehicles;
 - human capture starting the bounded allied wave, or kaiju destruction preventing production;
+- one allied tank that humans can enter, drive, aim and fire across keyboard/mouse, gamepad, and touch, with server-authoritative movement/projectiles and AI handback on exit;
 - one or two factory-linked turrets changing allegiance on capture;
 - primitive original proxy vehicles until replacements pass the commercial-use, IP, security, assembly, collision, and mobile-cost audit.
 
@@ -76,6 +79,7 @@ Record:
 - whether the tester identifies the factory as the source of reinforcements without coaching;
 - first-wave arrival, time to disable/capture, contested time, deaths, and idle/confused time;
 - whether tanks remain on understandable roads and helicopters remain visible and avoid scenery;
+- whether a human notices the drive prompt, understands the control handoff, can steer and fire without coaching, exits intentionally, and observes the tank resume AI;
 - whether cannon and helicopter fire are named or dodged differently;
 - active factories, vehicles, projectiles, server/client frame time, memory, and phone thermal behaviour;
 - whether capture, destruction, or bypass feels like a meaningful route decision.
