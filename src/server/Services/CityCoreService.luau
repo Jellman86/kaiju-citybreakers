@@ -1,11 +1,13 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type CoreSnapshot = Types.CoreSnapshot
@@ -27,7 +29,13 @@ type CoreRecord = {
 	linkedStructureId: string?,
 	beacon: Part?,
 	active: boolean,
+	lastRepairAt: number,
+	aegisReadyAt: number,
 }
+
+local REPAIR_COST = 180
+local REPAIR_COOLDOWN_SECONDS = 30
+local CATCH_UP_GRANT_POINTS = 120
 
 local CityCoreService = {}
 CityCoreService.__index = CityCoreService
@@ -70,7 +78,7 @@ local function createBeacon(parent: Instance, position: Vector3, cityName: strin
 	gui.Size = UDim2.fromOffset(180, 44)
 	gui.StudsOffset = Vector3.new(0, Config.CityCore.BeaconHeight * 0.45, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 4000
+	gui.MaxDistance = 6000
 	gui.Parent = beacon
 
 	local label = Instance.new("TextLabel")
@@ -102,7 +110,14 @@ function CityCoreService.new(
 	self._activeCityIds = {} :: { string }
 	self._beaconFolder = nil :: Folder?
 	self._isSoloAiCity = false
+	self._firstCityCollapsed = false
+	self._economyService = nil :: any
+	self._assignedCities = {} :: { [number]: string }
 	return self
+end
+
+function CityCoreService:SetEconomyService(economyService: any)
+	self._economyService = economyService
 end
 
 function CityCoreService:_clearBeacons()
@@ -163,17 +178,40 @@ function CityCoreService:_updateBeacon(record: CoreRecord)
 	end
 end
 
+function CityCoreService:IsPerkActive(perkName: string): boolean
+	for _, record in self._cores do
+		if
+			record.active
+			and record.perk == perkName
+			and record.state ~= CityCoreContract.State.Destroyed
+		then
+			return true
+		end
+	end
+	return false
+end
+
 function CityCoreService:ResetForRound(defenders: { Player }): { [string]: string }
 	self:_clearBeacons()
 	table.clear(self._cores)
 	table.clear(self._activeCityIds)
+	table.clear(self._assignedCities)
+	self._firstCityCollapsed = false
 
 	local assignedCities = {} :: { [string]: string }
-	-- M1 vertical slice activates one city deterministically (Arc Power Plant),
-	-- supporting solo Kaiju vs AI city (0 defenders) or host/guest testing in
-	-- one city until M7 expands the full 4-city world.
-	local activeCount = math.max(Config.Round.SoloAiCityCount, 1)
+	-- Activate 1..4 cities deterministically based on defender count (1 in solo
+	-- mode against AI city, up to 4 when 4 defenders join).
+	local activeCount = math.clamp(
+		if #defenders > 0 then #defenders else Config.Round.SoloAiCityCount,
+		1,
+		#CityCoreContract.CityOrder
+	)
 	self._isSoloAiCity = #defenders == 0
+
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("NeedsEvacuation", false)
+		player:SetAttribute("AssignedCityId", "")
+	end
 
 	for index = 1, activeCount do
 		local def = CityCoreContract.CityOrder[index]
@@ -206,6 +244,8 @@ function CityCoreService:ResetForRound(defenders: { Player }): { [string]: strin
 			linkedStructureId = if linked then def.fallbackStructureId else nil,
 			beacon = nil,
 			active = true,
+			lastRepairAt = -math.huge,
+			aegisReadyAt = 0,
 		}
 		if linked then
 			record.beacon = createBeacon(
@@ -220,17 +260,113 @@ function CityCoreService:ResetForRound(defenders: { Player }): { [string]: strin
 		self:_updateBeacon(record)
 	end
 
-	-- Map every defender to an active city (in M1 single-city mode, extra
-	-- defenders share city #1 cleanly for host/guest testing).
 	if #self._activeCityIds > 0 then
 		for index, defender in defenders do
 			local cityId = self._activeCityIds[math.min(index, #self._activeCityIds)]
 			assignedCities[tostring(defender.UserId)] = cityId
+			self._assignedCities[defender.UserId] = cityId
+			defender:SetAttribute("AssignedCityId", cityId)
 		end
 	end
 
 	self._onCoreChanged()
 	return assignedCities
+end
+
+function CityCoreService:_notifyEvacuationNeeded(collapsedCityId: string)
+	local hasSurvivors = self:GetAliveCoreCount() > 0
+	if not hasSurvivors then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		if
+			PlayerRole.IsHuman(player)
+			and self._assignedCities[player.UserId] == collapsedCityId
+		then
+			player:SetAttribute("NeedsEvacuation", true)
+			if not self._firstCityCollapsed and self._economyService then
+				self._economyService:AwardPoints(player, CATCH_UP_GRANT_POINTS)
+			end
+		end
+	end
+	self._firstCityCollapsed = true
+end
+
+function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string): boolean
+	if not PlayerRole.IsHuman(player) then
+		return false
+	end
+	local record = self._cores[targetCityId]
+	if
+		not record
+		or not record.active
+		or record.state == CityCoreContract.State.Destroyed
+		or not record.linkedStructure
+	then
+		return false
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+	then
+		return false
+	end
+	local dest = record.linkedStructure:GetPivot().Position + Vector3.new(28, 8, 28)
+	root.CFrame = CFrame.new(dest)
+	root.AssemblyLinearVelocity = Vector3.zero
+	self._assignedCities[player.UserId] = targetCityId
+	player:SetAttribute("AssignedCityId", targetCityId)
+	player:SetAttribute("NeedsEvacuation", false)
+	local ff = Instance.new("ForceField")
+	ff.Name = "EvacuationShield"
+	ff.Parent = character
+	task.delay(Config.Round.SpawnProtectionSeconds, function()
+		if ff.Parent then
+			ff:Destroy()
+		end
+	end)
+	return true
+end
+
+function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boolean
+	if not PlayerRole.IsHuman(player) or not self._economyService then
+		return false
+	end
+	local record = self._cores[cityId]
+	if
+		not record
+		or not record.active
+		or record.state == CityCoreContract.State.Destroyed
+		or not record.linkedStructure
+		or record.health >= record.maxHealth
+	then
+		return false
+	end
+	local now = os.clock()
+	if now - record.lastRepairAt < REPAIR_COOLDOWN_SECONDS then
+		return false
+	end
+	if not self._economyService:TrySpend(player, REPAIR_COST) then
+		return false
+	end
+	record.lastRepairAt = now
+	local nextHealth =
+		math.min(record.maxHealth, record.health + math.max(1, math.ceil(record.maxHealth * 0.25)))
+	record.health = nextHealth
+	record.linkedStructure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, nextHealth)
+	if nextHealth >= record.maxHealth then
+		record.state = CityCoreContract.State.Intact
+	end
+	self:_syncStructureAttributes(record)
+	self:_updateBeacon(record)
+	self._onCoreChanged()
+	return true
 end
 
 function CityCoreService:HandleStructureState(
@@ -255,8 +391,19 @@ function CityCoreService:HandleStructureState(
 				self:_syncStructureAttributes(record)
 				self:_updateBeacon(record)
 				self._onCoreDestroyed(record.cityId, player)
+				self:_notifyEvacuationNeeded(record.cityId)
 				self._onCoreChanged()
 			elseif newState == "Damaged" and record.state == CityCoreContract.State.Intact then
+				-- Aegis Shield perk grants one brief recharge notice when first struck.
+				if
+					self:IsPerkActive(CityCoreContract.Perk.AegisShield)
+					and os.clock() >= record.aegisReadyAt
+				then
+					record.aegisReadyAt = os.clock() + 20
+					local restore = math.min(record.maxHealth, record.health + 1)
+					record.health = restore
+					structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, restore)
+				end
 				record.state = CityCoreContract.State.Damaged
 				self:_syncStructureAttributes(record)
 				self:_updateBeacon(record)
@@ -289,6 +436,7 @@ function CityCoreService:SyncCoreHealth()
 end
 
 function CityCoreService:HandleDefenderRemoved(player: Player)
+	self._assignedCities[player.UserId] = nil
 	for _, record in self._cores do
 		if record.ownerUserId == player.UserId then
 			record.ownerUserId = 0
@@ -355,6 +503,7 @@ function CityCoreService:Stop()
 	self:_clearBeacons()
 	table.clear(self._cores)
 	table.clear(self._activeCityIds)
+	table.clear(self._assignedCities)
 end
 
 return CityCoreService

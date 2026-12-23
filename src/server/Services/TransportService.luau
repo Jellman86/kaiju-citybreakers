@@ -82,6 +82,7 @@ function TransportService.new(mobilityRemote: RemoteEvent, roundService: any, en
 	self._remote = mobilityRemote
 	self._roundService = roundService
 	self._enemyService = enemyService
+	self._getRespawnMultiplier = nil :: (() -> number)?
 	self._folder = nil :: Folder?
 	self._records = {} :: { [string]: MobilityRecord }
 	self._connections = {} :: { RBXScriptConnection }
@@ -304,6 +305,10 @@ function TransportService:GetTargets(): { any }
 	return out
 end
 
+function TransportService:SetRespawnMultiplierProvider(fn: () -> number)
+	self._getRespawnMultiplier = fn
+end
+
 function TransportService:Damage(id: string, amount: number): boolean
 	local record = self._records[id]
 	if not record or record.health <= 0 or amount <= 0 then
@@ -323,7 +328,9 @@ function TransportService:Damage(id: string, amount: number): boolean
 		end
 		record.model:Destroy()
 		self._records[id] = nil
-		task.delay(RESPAWN_SECONDS, function()
+		local delaySeconds = RESPAWN_SECONDS
+			* (if self._getRespawnMultiplier then self._getRespawnMultiplier() else 1.0)
+		task.delay(delaySeconds, function()
 			if self._folder and self._roundService:GetPhase() == "Active" then
 				self:_buildVehicle(
 					kind,

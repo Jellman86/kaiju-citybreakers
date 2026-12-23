@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 Players.CharacterAutoLoads = false
 
 local AtmosphereService = require(script.Services.AtmosphereService)
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityCoreService = require(script.Services.CityCoreService)
 local CombatService = require(script.Services.CombatService)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -21,6 +22,7 @@ local FactoryService = require(script.Services.FactoryService)
 local KaijuService = require(script.Services.KaijuService)
 local LobbyService = require(script.Services.LobbyService)
 local ModularDestructionService = require(script.Services.ModularDestructionService)
+local OuterHorizonService = require(script.Services.OuterHorizonService)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local RoundService = require(script.Services.RoundService)
@@ -54,10 +56,12 @@ local turretActionRemote = getOrCreateRemoteEvent("TurretAction")
 local evolutionSelectRemote = getOrCreateRemoteEvent("EvolutionSelect")
 local mobilityControlRemote = getOrCreateRemoteEvent("MobilityVehicleControl")
 local modularChunkRemote = getOrCreateRemoteEvent("ModularChunkEvent")
+local cityActionRemote = getOrCreateRemoteEvent("CityAction")
 
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
 local atmosphereService = AtmosphereService.new()
+local outerHorizonService = OuterHorizonService.new()
 local lobbyService = LobbyService.new()
 local roundService = RoundService.new(roundStateRemote)
 local economyService = EconomyService.new(roundService)
@@ -103,6 +107,10 @@ cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 end, function()
 	roundService:PublishState()
 end)
+cityCoreService:SetEconomyService(economyService)
+economyService:SetUpkeepMultiplierProvider(function()
+	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.EconomyBoost) then 1.35 else 1.0
+end)
 
 kaijuService = KaijuService.new(function(player)
 	playtestService:MarkControlGranted(player)
@@ -119,6 +127,9 @@ end)
 local enemyService = EnemyService.new(roundService)
 local factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
 local transportService = TransportService.new(mobilityControlRemote, roundService, enemyService)
+transportService:SetRespawnMultiplierProvider(function()
+	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost) then 0.5 else 1.0
+end)
 turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
 local modularDestructionService = ModularDestructionService.new(
 	modularChunkRemote,
@@ -156,6 +167,11 @@ turretService:SetCallbacks({
 	end,
 	getKaijuDamageMultiplier = function()
 		return if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
+	end,
+	getCadenceMultiplier = function()
+		return if cityCoreService:IsPerkActive(CityCoreContract.Perk.TurretOvercharge)
+			then 1.2
+			else 1.0
 	end,
 })
 local turretPlacementService =
@@ -234,9 +250,24 @@ local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function
 	end
 end)
 
+local cityActionConnection = cityActionRemote.OnServerEvent:Connect(function(player, payload)
+	if type(payload) ~= "table" or type(payload.action) ~= "string" then
+		return
+	end
+	if type(payload.cityId) ~= "string" or #payload.cityId > 64 then
+		return
+	end
+	if payload.action == "evacuate" then
+		cityCoreService:TryEvacuatePlayer(player, payload.cityId)
+	elseif payload.action == "repairCore" then
+		cityCoreService:TryEmergencyRepair(player, payload.cityId)
+	end
+end)
+
 playtestService:Start()
 prototypeWorldService:Start()
 atmosphereService:Start()
+outerHorizonService:Start()
 lobbyService:Start()
 destructionService:Start()
 economyService:Start()
@@ -262,6 +293,7 @@ end
 game:BindToClose(function()
 	settingsConnection:Disconnect()
 	evolutionConnection:Disconnect()
+	cityActionConnection:Disconnect()
 	combatService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
@@ -275,6 +307,7 @@ game:BindToClose(function()
 	kaijuService:Stop()
 	roundService:Stop()
 	lobbyService:Stop()
+	outerHorizonService:Stop()
 	atmosphereService:Stop()
 	playtestService:Stop()
 end)

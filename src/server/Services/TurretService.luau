@@ -531,11 +531,13 @@ function TurretService:SetCallbacks(callbacks: {
 	onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
 	onTurretDamagedKaiju: ((ownerUserId: number, damage: number) -> ())?,
 	getKaijuDamageMultiplier: (() -> number)?,
+	getCadenceMultiplier: (() -> number)?,
 })
 	self._onTurretCaptured = callbacks.onTurretCaptured
 	self._onTurretDestroyed = callbacks.onTurretDestroyed
 	self._onTurretDamagedKaiju = callbacks.onTurretDamagedKaiju
 	self._getKaijuDamageMultiplier = callbacks.getKaijuDamageMultiplier
+	self._getCadenceMultiplier = callbacks.getCadenceMultiplier
 end
 
 function TurretService:_register(instance: Instance)
@@ -1047,7 +1049,9 @@ function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, 
 		TurretContract.TargetingState.Tracking
 	)
 	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
-	local fireInterval = record.profile.FireIntervalSeconds / tierStats.cadenceMultiplier
+	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
+	local fireInterval = record.profile.FireIntervalSeconds
+		/ (tierStats.cadenceMultiplier * perkCadence)
 	if now - record.lastShotAt < fireInterval then
 		return
 	end

@@ -19,6 +19,7 @@ function EconomyService.new(
 	local self = setmetatable({}, EconomyService)
 	self._roundService = roundService
 	self._onEvolutionThreshold = onEvolutionThreshold
+	self._getUpkeepMultiplier = nil :: (() -> number)?
 	self._defenderPoints = {} :: { [Player]: number }
 	self._bioEnergy = 0
 	self._evolutionLevel = 0
@@ -221,6 +222,10 @@ function EconomyService:GetBioEnergy(): number
 	return self._bioEnergy
 end
 
+function EconomyService:SetUpkeepMultiplierProvider(fn: () -> number)
+	self._getUpkeepMultiplier = fn
+end
+
 function EconomyService:_awardIntactCityUpkeep()
 	local total = 0
 	local intact = 0
@@ -233,8 +238,10 @@ function EconomyService:_awardIntactCityUpkeep()
 		end
 	end
 	local ratio = if total > 0 then intact / total else 0
-	local payout = EconomyContract.UpkeepBasePoints
-		+ math.round(EconomyContract.UpkeepMaxBuildingBonus * ratio)
+	local mult = if self._getUpkeepMultiplier then self._getUpkeepMultiplier() else 1.0
+	local payout = math.round(
+		(EconomyContract.UpkeepBasePoints + EconomyContract.UpkeepMaxBuildingBonus * ratio) * mult
+	)
 	for _, player in Players:GetPlayers() do
 		if PlayerRole.IsHuman(player) then
 			self:AwardPoints(player, payout)

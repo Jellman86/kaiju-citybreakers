@@ -4,11 +4,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AimController = require(script.Controllers.AimController)
+local AudioController = require(script.Controllers.AudioController)
 local BuildController = require(script.Controllers.BuildController)
 local CameraController = require(script.Controllers.CameraController)
 local CombatController = require(script.Controllers.CombatController)
 local DestructionController = require(script.Controllers.DestructionController)
 local EnemyEffectsController = require(script.Controllers.EnemyEffectsController)
+local EvacuationController = require(script.Controllers.EvacuationController)
 local EvolutionController = require(script.Controllers.EvolutionController)
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local HudController = require(script.Controllers.HudController)
@@ -31,10 +33,13 @@ local turretActionRemote = remotes:WaitForChild("TurretAction") :: RemoteEvent
 local evolutionSelectRemote = remotes:WaitForChild("EvolutionSelect") :: RemoteEvent
 local mobilityControlRemote = remotes:WaitForChild("MobilityVehicleControl") :: RemoteEvent
 local modularChunkRemote = remotes:WaitForChild("ModularChunkEvent") :: RemoteEvent
+local cityActionRemote = remotes:WaitForChild("CityAction") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
+local audioController = AudioController.new()
 local buildController = BuildController.new(turretActionRemote, roundController)
+local evacuationController = EvacuationController.new(cityActionRemote, roundController)
 local evolutionController = EvolutionController.new(evolutionSelectRemote, roundController)
 local mobilityVehicleController = MobilityVehicleController.new(mobilityControlRemote)
 local modularDestructionController = ModularDestructionController.new(modularChunkRemote)
@@ -51,7 +56,9 @@ local vehicleController = VehicleController.new(vehicleControlRemote, aimControl
 
 roundController:Start()
 hudController:Start()
+audioController:Start()
 buildController:Start()
+evacuationController:Start()
 evolutionController:Start()
 mobilityVehicleController:Start()
 modularDestructionController:Start()
