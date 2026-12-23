@@ -21,6 +21,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Living island (M8):** a seeded, generated map with four cities, eight villages, a harbour, hills and roads. Clients draw their own buildings, streets, trees and traffic by distance; the server keeps collision, health and collapses.
+- A rebuilt Brontide, and a computer-run version so one player can defend. Players choose a side between rounds.
+- Flyable helicopters, drivable buggies and factory tanks, with prompts the size of a thumb. They push cars aside and topple street trees.
+- Captured guns can be manned from behind the barrel; captured factories send out tanks.
+- A command deck lobby, title card, end-of-round camera, tactical map, minimap and objective markers.
+- Sound: layered effects, city, country and sea ambience, and music for the lobby, mobilization and siege.
+- `KaijuLivingIslandV6`, a two-player Studio regression with 25 checks.
 - Shared `MathValidation` and per-player `RateLimiter` modules hardening all client remotes against NaN/Inf direction vectors, teleport/ForceField spam, and rapid-fire request floods.
 - Client-side `HorizonController` (bay water rim, broad overlapping `WedgePart` coastal mountain ridges, four stepped satellite-city skylines with warm/cyan window bands and beacons, distant suspension-bridge silhouettes, and `ReducedEffects` Bloom gating) replacing server-side `OuterHorizonService` so the skyline renders locally regardless of `StreamingEnabled` radius.
 - Nine original `£0` stylized tokusatsu Blender source assets (`.blend` under `assets/blender/`, `.glb` under gitignored `exports/models/`, documented in `assets/ASSET_REGISTER.md` and `exports/README.md`): `ENV_Skyscraper_Modular_A`, `ENV_DistrictTower_B`, `ENV_CityCore_Reactor`, `ENV_BridgePylon_A`, `ENV_CityTree_A`, `ENV_CityProp_StreetKit`, `DEF_ReconTransport_A`, `DEF_ArcadeHeli_A`, and `KJ_Tecton_Blockout`.

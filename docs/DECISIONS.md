@@ -326,3 +326,27 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
   - Core economy: `180 pts` Emergency Repair (`25%` heal, `30s` cooldown, `260`-stud proximity), `+120` first-collapse evacuation catch-up grant, Aegis Shield `15%` max HP recharge every `25s` while the Aegis city stands
 - **Reversible Runtime Atmosphere & Backdrop:** `AtmosphereService` (restores original `Lighting` properties in `Stop()`) and client-side `HorizonController` (zero server memory/replication, unaffected by `StreamingEnabled`, gates `BloomEffect` behind `ReducedEffects`) are runtime-only visual layers that do not edit `src/world/KaijuFeelLab.rbxmx` or `src/world/Terrain.rbxmx`. They remain subordinate to human-authored Studio map composition per `AGENTS.md`.
 - **Cross-Model Review Decision (Opus 5.5):** Fixed all 9 must-fix security/runtime items (`CityCoreService` evacuation gating/cooldown/single ForceField, shared `MathValidation` NaN/Inf rejection across remotes, `TurretService` pilot lifecycle/tether/AFK/round-end release, server-enforced single control mode across Tank/Recon/Heli/Turret/Rifle, `ProximityPromptService` suppression while seated/piloting to eliminate `E` conflicts, `TransportService` `DamageHitbox` collision group + round-generation respawn + safe exit clearance + parachute brake + seat-hijack guard, `ModularDestructionService` `ModularChunk` collision group + cascade generation/idempotency + non-farming Bio-Energy, Kaiju HP city-count scaling, and shared `RateLimiter`). Remaining `M7`/`M8` goals (Orthographic Evacuation Map, `.glb` Studio import, multi-city organic terrain, Audio API SFX, Kaiju roster, two-client & physical-iPad tests) remain gated on `feat/m7-multi-city-and-evacuation` until human sign-off before merging into `main`.
+
+## 2026-12-23 — Generate the island from a seeded plan and let each client draw it
+
+- **Decision:** the playable map is now built in code. `WorldPlan` (shared, pure data, seeded) lays out four cities, eight villages, roads and terrain. The server builds only what gameplay needs: terrain, collision boxes, health, spawns, guns and factories. Each client draws buildings, streets, trees and traffic itself, at a level of detail that falls with distance.
+- **Why:** the stakeholder asked for massive, dense, organic cities that run on iPads. Replicating about 700 detailed buildings would cost memory and bandwidth on every client. Clients already share the plan, so only collapses need sending.
+- **Supersedes:** hand-composed `Workspace.KaijuFeelLab` as the playable map. The capture workflow in `docs/MAP_AUTHORING.md` still works, but a human map owner would now shape the plan or place landmarks on top of it.
+- **Unproven:** frame rate and memory on a physical iPad. The provisional target stays 45–60 FPS with a floor of 30.
+
+## 2026-12-23 — A lone player may defend, against a computer-run Brontide
+
+- **Decision:** players pick a side between rounds. If nobody wants to be the kaiju, the server runs it with its own route finding, targeting and evolutions, at the same health and attack rates.
+- **Why:** `AGENTS.md` requires that an empty server stays playable, and the commander half of the game had no opponent when alone.
+- **Hypothesis:** solo players will replay both sides. Measure: share of solo rounds started as Commander, and rounds per session for each side.
+- **Provisional balance:** left completely undefended, a core fell about 3m35s into a 7-minute round in one scripted run. No human has tested whether a competent defence wins.
+
+## 2026-12-23 — Accept attacks up to 80 ms early
+
+- **Decision:** the server accepts an attack that arrives up to `0.08` seconds before its cooldown ends, then counts the next cooldown from when the attack was due.
+- **Why:** the two-player regression lost Smashes to ordinary timing jitter. Counting from the due time means the long-run attack rate cannot be raised by sending early. The 80 ms figure is a provisional project threshold.
+
+## 2026-12-23 — Draw the crosshair in camera-viewport space
+
+- **Decision:** the crosshair's `ScreenGui` uses `ScreenInsets.DeviceSafeInsets`, which shares the camera viewport's origin.
+- **Why:** the earlier code added the top-bar inset to a point that did not need it, so the mark sat 58 pixels below where shots went. A probe part placed on the true aim ray now appears in the centre of the mark on a simulated Galaxy A06.

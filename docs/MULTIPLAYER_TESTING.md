@@ -1,52 +1,37 @@
-# Multiplayer Studio regression
+# Two-player Studio regression
 
-The automated multiplayer gate verifies durable destruction state and the mixed-scale role lifecycle with one existing client and one genuinely late client. It uses Roblox's native [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package, service, runner, or cost.
+The harness in `src/server/Tests/MultiplayerDestructionRegression.luau` plays a short scripted game between two real Studio clients, one of which joins late. It uses Roblox's own [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package or cost.
 
-## Evidence boundary
+## What it does and does not prove
 
-This is an engineering regression, not a human playtest or representative-device performance run. It proves server authority, replication, client reconstruction, and effect non-replay in separate Studio processes. It does not prove latency tolerance, subjective readability, control comfort, or live-service behaviour.
+It proves that the server's decisions, replication and role changes hold up between separate client processes. It is not a human playtest and says nothing about fun, comfort, frame rate on an iPad, or behaviour on a poor connection.
 
-## Run from Edit mode
+## Run it
 
-With Rojo connected and Studio in Edit mode, execute this through a plugin-security-capable Studio command surface:
+1. Run `./scripts/check.sh` and open `build/KaijuCitybreakers.rbxlx` freshly in Studio. A place that has already been played in is not a clean start.
+2. In Edit mode, run this with plugin-level permissions (the command bar, or Studio MCP `execute_luau` with a timeout of about 420 seconds):
 
 ```lua
-local StudioTestService = game:GetService("StudioTestService")
-local result = StudioTestService:ExecuteMultiplayerTestAsync(
-	1,
-	"KaijuVisibleSmashTerrainV5"
-)
-print(result)
+local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV6")
+print(game:GetService("HttpService"):JSONEncode(result))
 ```
 
-The argument intentionally starts one client. The server harness first damages an Arc Power Plant cooling tower through that client's normal Smash path, then collapses the north warehouse and calls `StudioTestService:AddPlayers(1)` to create the late client. The first client is the kaiju and the late client is human. After the replication checks, the kaiju client leaves and the server must promote and reload the remaining player as the kaiju. `EndTest()` returns one structured pass/fail result to the Edit-mode caller.
+The `1` is deliberate: the harness adds the second player itself, so that one of them really does join late. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
 
-## Acceptance contract
+## What the 25 checks cover
 
-- The first client becomes ready and the normal round reaches `Active`.
-- One spatially valid Smash records one server-derived cooling-tower surface zone, moves named visible Brontide shell parts by at least a provisional `6` studs, returns the client pose to `Idle`, shows exactly one eight-part localized rupture spanning at least `22` studs, and leaves zero visible Neon parts in the damaged variant.
-- Native terrain reports its versioned profile and bounded generation count; terrain-only downward rays find a Rock mountain above `100` studs, a Grass park mound above `4` studs, and Water at Azure Lake.
-- The expanded world registers at least `37` destructibles while remaining under the provisional `1,250`-Part blockout ceiling.
-- The late client reconstructs the same rupture from `DamageZoneState` without replaying historical impact debris.
-- Three spatially valid, cooldown-respecting client attack requests collapse `north_warehouse`.
-- Server state ends at health `0`, `Collapsed`, sequence `2`, with the collapsed proxy active and damage hitbox no longer queryable.
-- The existing client and late client independently report the same replicated attributes and show only the collapsed visual variant.
-- The existing client observes the live collapse effect; the late client receives no historical debris burst.
-- The first player has the replicated `Kaiju` role and the late player has the replicated `Human` role.
-- Actual character bounds maintain a standing-height ratio of at least `10:1`; camera ranges are `58–105` studs for the provisional kaiju and `6–18` studs for the human.
-- The full kaiju and human rigs remain in separate non-colliding groups; a smooth `KaijuContactHull` physically collides with the human group and not the world.
-- A server contact query applies the configured human damage and keeps the explicit knockback within its velocity cap.
-- The human cannot damage a structure by invoking a kaiju-only ability directly, but one normal human blaster request raycasts from the server-known character and damages Brontide by the configured amount.
-- One normal kaiju Smash defeats the human; the same player respawns at full health with the `Human` role.
-- The human client has a Fire touch action, no Smash touch action, and retains Roblox's native custom camera.
-- When the kaiju client leaves through `StudioTestService`, the remaining human is promoted, reloaded and reaches at least 90% of the original kaiju's measured height.
-- Any missing client, streamed model, state, visual, or proxy produces a bounded timeout and explicit failure reason.
+| Part | Checks |
+| --- | --- |
+| Solo start | The first client loads, a round starts with them as the kaiju, and they start in the wilds. |
+| Destruction | One Smash does the configured damage and repeated Smashes collapse the building. |
+| Late join | The second client loads, spectates the running round, draws the city, and agrees with the first about what has collapsed. |
+| Next round | Killing the kaiju ends the round. The next one has one kaiju and one commander, every building is rebuilt, and the role goes to the player who had not had it. |
+| Roles | Each client has only its own controls and camera. A commander cannot Smash. |
+| Combat | The blaster hurts the kaiju, a Smash defeats the commander, and the commander redeploys in their city. |
+| Leaving | The kaiju leaving ends the round and the remaining player gets a solo kaiju round. |
+
+Not covered: vehicles, manned and placed guns, the computer-run Brontide, factories, evacuation, repairs and evolutions.
 
 ## Production safety
 
-The test entry points return immediately unless both conditions hold:
-
-1. `RunService:IsStudio()` is true.
-2. `StudioTestService:GetTestArgs()` exactly matches the versioned test name.
-
-Clients submit observations only; the server owns pass/fail decisions and validates report types and player identities. GitHub Actions continues to lint and build the harness, but cannot execute Roblox Studio on the free hosted Linux runner. Record each executed Studio result against the exact implementation commit in [PLAYTESTS.md](PLAYTESTS.md).
+The test entry points return at once unless `RunService:IsStudio()` is true and `StudioTestService:GetTestArgs()` exactly matches the versioned name. Clients only submit observations; the server decides pass or fail. GitHub Actions lints and builds the harness but cannot run Studio. Record each run against its commit in [PLAYTESTS.md](PLAYTESTS.md).

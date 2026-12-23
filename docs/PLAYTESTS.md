@@ -728,3 +728,30 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
   - Gemini Neon final review follow-up (`feat/m7-multi-city-and-evacuation`): fixed `CombatService` overflow-magnitude vector validation via `MathValidation.NormalizeFiniteDirection`; reordered `DestructionService:Damage` to emit payloads before `_onStateChanged` and allowed `AegisShield` recharge on `Damaged` hits while `TitanFortress` stands; fixed `nil == nil` occupant release guards in `TransportService`/`FactoryService`, added `TransportService` deferred sit verify, `_step` alive/seated check, separate `mobilityExit` rate-limit bucket, and `FactoryService` driver release outside `Active`; unlocked desktop cursor during `NeedsEvacuation` in `CameraController` and `AimController`.
   - Minor engine note: `SoundService.DefaultListenerLocation` cannot be overridden from a client LocalScript (returned `Enum.ListenerLocation.Default`); zero legacy `Sound` instances exist, so double-listening does not occur today. `rbxassetid://203785492` confirmed absent from `src/` and `build/KaijuCitybreakers.rbxlx`.
 - **Still pending before merging into `main`:** import the 9 original Blender `.glb` assets into the Studio place and expand the inner organic multi-city districts, add `M8` Audio API SFX assets, verify Arcade Helicopter flight/ceiling/landing and real `DrivePrompt` tank boarding in Studio, run a native two-client Studio regression, and complete physical-iPad (`H9`, `H15–H21`) playtests.
+
+## 2026-12-23 — M8 living island, scripted Studio checks
+
+- Branch: `feat/m8-living-cities`. Environment: Roblox Studio on one Mac. **Zero human testers and zero physical devices.** Everything below was driven by scripts and judged from screenshots.
+
+### Two-player regression
+
+- `KaijuLivingIslandV6` passed all 25 checks on `a87e9b5` and again on `f0d9daf`.
+
+### Seen working in single-player Play
+
+- Helicopter, buggy and factory tank: board, drive or fly, leave. Tank fires.
+- Manned guns: aim, fire, upgrade to tier 2. A manned cannon hit took Brontide from 2,400 to 2,320.
+- A captured factory sent out two tanks that advanced on their own.
+- Undefended, the city core fell about 3m35s after the round started.
+- The end-of-round camera, results card and side picker.
+
+### Touch layout (Device Simulator)
+
+- iPad 9th generation (1080×810) and Galaxy A06 (705×338 usable): lobby, on foot, kaiju, helicopter, gun placement and tactical map; manned gun on the iPad only.
+- Found and fixed: crosshair offset, touch camera starting too close, overlapping helicopter buttons, Bio-Energy bar under the thumbstick, attack buttons in the lobby, map column too narrow.
+- Studio held 60 FPS during this, which says nothing about an iPad: the simulator changes the screen, not the hardware.
+
+### Not tested
+
+- Any physical iPad or phone, any human, any poor connection, and the sound mix, which nobody has listened to.
+- Evacuation, core repair and sitting at a gun the player has placed.
