@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
 
 export type Target = {
 	id: string,
@@ -29,6 +30,8 @@ type SensedTarget = {
 	rootPart: BasePart,
 	distance: number,
 	position: Vector3,
+	velocity: Vector3,
+	hasLineOfSight: boolean,
 }
 
 type EnemyRecord = {
@@ -50,7 +53,14 @@ type EnemyRecord = {
 	patrolIndex: number,
 	patrolTarget: Vector3,
 	lastKnownTargetPosition: Vector3,
+	lastKnownTargetVelocity: Vector3,
 	targetMemoryEndsAt: number,
+	searchStep: number,
+	flankSide: number,
+	flankSwitchAt: number,
+	nextAttackReadyAt: number,
+	backoffUntil: number,
+	random: Random,
 	pathWaypoints: { PathWaypoint },
 	pathIndex: number,
 	lastPathAt: number,
@@ -271,7 +281,14 @@ function EnemyService:_spawnActors()
 			patrolIndex = 0,
 			patrolTarget = spawnPosition,
 			lastKnownTargetPosition = spawnPosition,
+			lastKnownTargetVelocity = Vector3.zero,
 			targetMemoryEndsAt = 0,
+			searchStep = 0,
+			flankSide = if spawned % 2 == 0 then 1 else -1,
+			flankSwitchAt = os.clock() + Config.Enemies.FlankSwitchSeconds,
+			nextAttackReadyAt = 0,
+			backoffUntil = 0,
+			random = Random.new(1009 + spawned * 37),
 			pathWaypoints = {},
 			pathIndex = 1,
 			lastPathAt = -math.huge,
@@ -349,7 +366,11 @@ function EnemyService:_selectTarget(record: EnemyRecord): SensedTarget?
 				distance <= Config.Enemies.PerceptionRange
 				and self:_canSense(record, character, root, distance)
 			then
+				local hasLos = self:_hasLineOfSight(record, character, root)
 				local score = distance
+				if not hasLos then
+					score *= 1.35
+				end
 				if player.UserId == record.targetUserId then
 					score *= Config.Enemies.CurrentTargetScoreMultiplier
 				end
@@ -361,6 +382,8 @@ function EnemyService:_selectTarget(record: EnemyRecord): SensedTarget?
 						rootPart = root,
 						distance = distance,
 						position = root.Position,
+						velocity = root.AssemblyLinearVelocity,
+						hasLineOfSight = hasLos,
 					}
 				end
 			end
@@ -534,7 +557,20 @@ function EnemyService:_resolveAttack(record: EnemyRecord, now: number)
 	if record.enraged then
 		recovery *= Config.Enemies.EnragedRecoveryMultiplier
 	end
+	if record.health / Config.Enemies.MaximumHealth <= Config.Enemies.BackoffHealthFraction then
+		record.backoffUntil = now + recovery + Config.Enemies.BackoffDurationSeconds
+	end
 	self:_setState(record, EnemyContract.State.Recovering, now + recovery)
+end
+
+function EnemyService:_facePosition(record: EnemyRecord, targetPosition: Vector3)
+	local offset = targetPosition - record.rootPart.Position
+	local horizontal = Vector3.new(offset.X, 0, offset.Z)
+	if horizontal.Magnitude > 0.1 then
+		record.model:PivotTo(
+			CFrame.lookAt(record.rootPart.Position, record.rootPart.Position + horizontal.Unit)
+		)
+	end
 end
 
 function EnemyService:_advancePatrol(record: EnemyRecord)
@@ -553,9 +589,12 @@ function EnemyService:_stepRecord(record: EnemyRecord, dt: number, now: number)
 		if now < record.stateEndsAt then
 			return
 		end
+		-- Briefly create space after a stagger instead of walking straight back into punches.
+		record.backoffUntil = now + Config.Enemies.BackoffDurationSeconds
 		self:_setState(record, EnemyContract.State.Investigating, 0)
 	end
 	if record.state == EnemyContract.State.Telegraphing then
+		self:_facePosition(record, record.lastKnownTargetPosition)
 		if now >= record.stateEndsAt then
 			self:_resolveAttack(record, now)
 		end
@@ -569,44 +608,80 @@ function EnemyService:_stepRecord(record: EnemyRecord, dt: number, now: number)
 	if sensed then
 		record.targetUserId = sensed.player.UserId
 		record.lastKnownTargetPosition = sensed.position
+		record.lastKnownTargetVelocity = sensed.velocity
 		record.targetMemoryEndsAt = now + Config.Enemies.TargetMemorySeconds
+		record.searchStep = 0
 		setAttributeIfChanged(
 			record.model,
 			EnemyContract.Attribute.TargetUserId,
 			record.targetUserId
 		)
 		setAttributeIfChanged(record.model, EnemyContract.Attribute.TargetPosition, sensed.position)
-		if sensed.distance <= Config.Enemies.AttackRange then
-			self:_beginAttack(record, EnemyContract.Attack.Swipe, now)
-		elseif sensed.distance <= Config.Enemies.LungeRange then
-			self:_beginAttack(record, EnemyContract.Attack.Lunge, now)
-		else
-			self:_setState(record, EnemyContract.State.Chasing, 0)
-			self:_moveToward(record, sensed.position, dt)
-		end
-		return
 	end
 
-	if record.targetUserId ~= 0 and now <= record.targetMemoryEndsAt then
+	local hasMemory = record.targetUserId ~= 0 and now <= record.targetMemoryEndsAt
+	local decision = UnitTactics.DecideRogueAction({
+		position = record.rootPart.Position,
+		healthFraction = record.health / Config.Enemies.MaximumHealth,
+		enraged = record.enraged,
+		flankSide = record.flankSide,
+		flankSwitchAt = record.flankSwitchAt,
+		nextAttackReadyAt = record.nextAttackReadyAt,
+		backoffUntil = record.backoffUntil,
+		attackRange = Config.Enemies.AttackRange,
+		lungeRange = Config.Enemies.LungeRange,
+		targetPos = if sensed then sensed.position else nil,
+		hasLineOfSight = if sensed then sensed.hasLineOfSight else false,
+		distance = if sensed then sensed.distance else nil,
+		lastKnownPos = if hasMemory then record.lastKnownTargetPosition else nil,
+		lastKnownVel = if hasMemory then record.lastKnownTargetVelocity else nil,
+		searchStep = record.searchStep,
+		now = now,
+		jitterRoll = record.random:NextNumber(),
+	}, {
+		flankAngleDegrees = Config.Enemies.FlankAngleDegrees,
+		flankSwitchSeconds = Config.Enemies.FlankSwitchSeconds,
+		attackJitterMin = Config.Enemies.AttackJitterMinSeconds,
+		attackJitterMax = Config.Enemies.AttackJitterMaxSeconds,
+		backoffHealthFraction = Config.Enemies.BackoffHealthFraction,
+		backoffDistance = Config.Enemies.BackoffDistance,
+		searchSweepDistance = Config.Enemies.SearchSweepDistance,
+		searchSweepCount = Config.Enemies.SearchSweepCount,
+		arrivalDistance = Config.Enemies.PatrolArrivalDistance,
+	})
+
+	record.flankSide = decision.nextFlankSide
+	record.flankSwitchAt = decision.nextFlankSwitchAt
+	record.nextAttackReadyAt = decision.nextAttackReadyAt
+	record.searchStep = decision.nextSearchStep
+
+	if decision.action == "Swipe" then
+		self:_facePosition(record, record.lastKnownTargetPosition)
+		self:_beginAttack(record, EnemyContract.Attack.Swipe, now)
+		return
+	elseif decision.action == "Lunge" then
+		self:_facePosition(record, record.lastKnownTargetPosition)
+		self:_beginAttack(record, EnemyContract.Attack.Lunge, now)
+		return
+	elseif (decision.action == "Backoff" or decision.action == "Search") and decision.moveGoal then
 		setAttributeIfChanged(
 			record.model,
 			EnemyContract.Attribute.TargetPosition,
-			record.lastKnownTargetPosition
+			decision.moveGoal
 		)
-		if
-			(record.lastKnownTargetPosition - record.rootPart.Position).Magnitude
-			<= Config.Enemies.PatrolArrivalDistance
-		then
-			record.targetMemoryEndsAt = 0
-		else
-			self:_setState(record, EnemyContract.State.Investigating, 0)
-			self:_moveToward(record, record.lastKnownTargetPosition, dt)
-			return
-		end
+		self:_setState(record, EnemyContract.State.Investigating, 0)
+		self:_moveToward(record, decision.moveGoal, dt)
+		return
+	elseif (decision.action == "Flank" or decision.action == "Chase") and decision.moveGoal then
+		self:_setState(record, EnemyContract.State.Chasing, 0)
+		self:_moveToward(record, decision.moveGoal, dt)
+		return
 	end
 
 	if record.targetUserId ~= 0 then
 		record.targetUserId = 0
+		record.targetMemoryEndsAt = 0
+		record.searchStep = 0
 		setAttributeIfChanged(record.model, EnemyContract.Attribute.TargetUserId, 0)
 		self:_advancePatrol(record)
 	end
