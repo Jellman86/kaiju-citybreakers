@@ -693,16 +693,6 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 						elseif high or math.noise(x * 0.004, z * 0.004, 31) > 0.05 then "Pine"
 						elseif math.noise(x * 0.006, z * 0.006, 53) > 0.24 then "Maple"
 						else "Broadleaf"
-					if random:NextNumber() < 0.07 then
-						local rock = PropKit.Clone("Boulder", scale * 0.62)
-						if rock then
-							rock.CFrame = CFrame.new(
-								hit.Position + Vector3.new(0, rock.Size.Y * 0.28, 0)
-							) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
-							rock.Parent = model
-						end
-						continue
-					end
 					plantTree(
 						forest,
 						model,
@@ -1062,7 +1052,6 @@ function CityDecorController:Start()
 			{
 				"Broadleaf",
 				"Maple",
-				"Boulder",
 				"Sailboat",
 				"Pine",
 				"Palm",

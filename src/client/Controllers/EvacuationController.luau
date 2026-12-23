@@ -181,7 +181,7 @@ function EvacuationController:Start()
 	local repairBtn = Instance.new("TextButton")
 	repairBtn.Name = "RepairCoreButton"
 	repairBtn.AnchorPoint = Vector2.new(1, 0)
-	repairBtn.Position = UDim2.new(1, -12, 0, 60)
+	repairBtn.Position = UDim2.new(1, -12, 0, 220)
 	repairBtn.Size = UDim2.fromOffset(128, 40)
 	repairBtn.BackgroundColor3 = COLOR_PANEL
 	repairBtn.BackgroundTransparency = 0.14

@@ -85,11 +85,6 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "rbxassetid://103431785210181",
 		size = Vector3.new(10, 19.83, 15.236),
 	},
-	Boulder = {
-		mesh = "rbxassetid://98804950727007",
-		texture = "rbxassetid://86002132328201",
-		size = Vector3.new(13.403, 13, 13.285),
-	},
 	TankHull = {
 		mesh = "rbxassetid://93472674188066",
 		texture = "rbxassetid://76360745038210",

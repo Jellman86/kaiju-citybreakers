@@ -1,0 +1,743 @@
+--!strict
+
+-- Minimap, full-screen tactical map and the on-screen objective marker. The map
+-- is drawn from WorldPlan with plain frames, so it always matches the island,
+-- needs no uploaded image and costs nothing to redraw.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+
+local TacticalMapController = {}
+TacticalMapController.__index = TacticalMapController
+
+local rgb = Color3.fromRGB
+local player = Players.LocalPlayer
+
+local WORLD_REACH = 2000
+local MINIMAP_SIZE = 148
+local MARKER_INTERVAL = 0.1
+
+local COLOR_BG = rgb(13, 18, 28)
+local COLOR_PANEL = rgb(20, 28, 42)
+local COLOR_TEXT = rgb(241, 245, 249)
+local COLOR_MUTED = rgb(162, 180, 200)
+local COLOR_CYAN = rgb(53, 225, 211)
+local COLOR_AMBER = rgb(255, 186, 62)
+local COLOR_RED = rgb(239, 82, 72)
+local COLOR_BLUE = rgb(92, 168, 255)
+local COLOR_RUIN = rgb(74, 40, 36)
+
+local GROUND_COLORS: { [string]: Color3 } = {
+	Sand = rgb(214, 190, 138),
+	Grass = rgb(96, 142, 78),
+	Wood = rgb(72, 118, 66),
+	Rock = rgb(112, 106, 100),
+	Peak = rgb(210, 214, 220),
+}
+local STYLE_COLORS: { [string]: Color3 } = {
+	Downtown = rgb(176, 188, 204),
+	Harbour = rgb(236, 226, 204),
+	Industrial = rgb(196, 150, 118),
+	Fortress = rgb(158, 164, 156),
+	Town = rgb(214, 196, 172),
+}
+
+type Marker = { frame: GuiObject, label: TextLabel? }
+type Surface = {
+	canvas: Frame,
+	markers: { [string]: Marker },
+	scale: number,
+	buildings: { [string]: Frame },
+}
+type CoreRow = { frame: Frame, name: TextLabel, fill: Frame, detail: TextLabel }
+
+local function corner(parent: Instance, radius: number)
+	local instance = Instance.new("UICorner")
+	instance.CornerRadius = UDim.new(0, radius)
+	instance.Parent = parent
+end
+
+local function stroke(parent: Instance, color: Color3, thickness: number, transparency: number)
+	local instance = Instance.new("UIStroke")
+	instance.Color = color
+	instance.Thickness = thickness
+	instance.Transparency = transparency
+	instance.Parent = parent
+end
+
+local function text(parent: Instance, content: string, size: number, color: Color3): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = size
+	label.TextColor3 = color
+	label.Text = content
+	label.Parent = parent
+	return label
+end
+
+local function toMap(x: number, z: number): (number, number)
+	return (x + WORLD_REACH) / (WORLD_REACH * 2), (z + WORLD_REACH) / (WORLD_REACH * 2)
+end
+
+local function mapPosition(position: Vector3): UDim2
+	local u, v = toMap(position.X, position.Z)
+	return UDim2.fromScale(math.clamp(u, 0.01, 0.99), math.clamp(v, 0.01, 0.99))
+end
+
+local function yawDegrees(frame: CFrame): number
+	local look = frame.LookVector
+	return math.deg(math.atan2(look.X, -look.Z))
+end
+
+local function groundAt(x: number, z: number): string?
+	local coast = WorldPlan.CoastDistance(x, z)
+	if coast < 0 or WorldPlan.RiverDistance(x, z) < WorldPlan.RiverHalfWidth then
+		return nil
+	end
+	local height = WorldPlan.BaseHeight(x, z)
+	if height > 235 then
+		return "Peak"
+	elseif height > 82 then
+		return "Rock"
+	elseif coast < 55 then
+		return "Sand"
+	end
+	return if math.noise(x * 0.0026, z * 0.0026, 77.3) > 0.02 then "Wood" else "Grass"
+end
+
+local function piece(
+	parent: Instance,
+	position: UDim2,
+	size: UDim2,
+	color: Color3,
+	z: number
+): Frame
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = position
+	frame.Size = size
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	frame.ZIndex = z
+	frame.Parent = parent
+	return frame
+end
+
+-- Scan-lines: neighbouring cells of the same ground merge into one frame.
+local function drawGround(canvas: Frame, rows: number)
+	local step = WORLD_REACH * 2 / rows
+	for row = 0, rows - 1 do
+		local z = -WORLD_REACH + (row + 0.5) * step
+		local runKind: string? = nil
+		local runStart = 0
+		for column = 0, rows do
+			local kind = if column < rows
+				then groundAt(-WORLD_REACH + (column + 0.5) * step, z)
+				else nil
+			if kind ~= runKind then
+				if runKind then
+					local width = column - runStart
+					piece(
+						canvas,
+						UDim2.fromScale((runStart + width / 2) / rows, (row + 0.5) / rows),
+						UDim2.new(width / rows, 1, 1 / rows, 1),
+						GROUND_COLORS[runKind],
+						2
+					)
+				end
+				runKind = kind
+				runStart = column
+			end
+		end
+		if row % 8 == 7 then
+			task.wait()
+		end
+	end
+end
+
+local function drawLine(canvas: Frame, a: Vector3, b: Vector3, width: number, color: Color3)
+	local delta = b - a
+	local length = Vector3.new(delta.X, 0, delta.Z).Magnitude
+	local line = piece(
+		canvas,
+		mapPosition((a + b) / 2),
+		UDim2.new(length / (WORLD_REACH * 2), 1, 0, width),
+		color,
+		3
+	)
+	line.Rotation = math.deg(math.atan2(delta.Z, delta.X))
+end
+
+local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame }
+	local plan = WorldPlan.Get()
+	drawGround(canvas, if detailed then 92 else 46)
+	for _, highway in plan.highways do
+		local from = highway.points[1]
+		for index = 2, #highway.points do
+			local point = highway.points[index]
+			if
+				index == #highway.points
+				or (point.position - from.position).Magnitude > (if detailed then 90 else 170)
+			then
+				drawLine(
+					canvas,
+					from.position,
+					point.position,
+					if detailed then 3 else 1,
+					rgb(70, 74, 82)
+				)
+				from = point
+			end
+		end
+	end
+	local buildings = {} :: { [string]: Frame }
+	if detailed then
+		for index, building in plan.buildings do
+			local color = STYLE_COLORS[building.style] or STYLE_COLORS.Town
+			local span = WORLD_REACH * 2
+			local block = piece(
+				canvas,
+				mapPosition(building.cframe.Position),
+				UDim2.fromScale(building.size.X / span, building.size.Z / span),
+				color:Lerp(rgb(255, 255, 255), math.clamp(building.size.Y / 420, 0, 0.5)),
+				4
+			)
+			block.Rotation = yawDegrees(building.cframe)
+			buildings[building.id] = block
+			if index % 90 == 0 then
+				task.wait()
+			end
+		end
+	else
+		for _, group in { plan.cities, plan.towns } do
+			for _, city in group do
+				local size = city.radius * 1.6 / (WORLD_REACH * 2)
+				local blob = piece(
+					canvas,
+					mapPosition(city.center),
+					UDim2.fromScale(size, size),
+					STYLE_COLORS[city.style] or STYLE_COLORS.Town,
+					3
+				)
+				blob.BackgroundTransparency = 0.15
+				corner(blob, 100)
+			end
+		end
+	end
+	return buildings
+end
+
+function TacticalMapController.new(roundController: any)
+	local self = setmetatable({}, TacticalMapController)
+	self._roundController = roundController
+	self._gui = nil :: ScreenGui?
+	self._minimap = nil :: Surface?
+	self._fullMap = nil :: Surface?
+	self._fullPanel = nil :: Frame?
+	self._coreColumn = nil :: Frame?
+	self._coreRows = {} :: { CoreRow }
+	self._objective = nil :: TextLabel?
+	self._objectiveArrow = nil :: TextLabel?
+	self._open = false
+	self._clock = 0
+	self._connections = {} :: { RBXScriptConnection }
+	return self
+end
+
+function TacticalMapController:_surface(parent: Frame): Surface
+	local canvas = Instance.new("Frame")
+	canvas.Name = "Canvas"
+	canvas.Size = UDim2.fromScale(1, 1)
+	canvas.BackgroundColor3 = rgb(38, 92, 128)
+	canvas.BorderSizePixel = 0
+	canvas.ClipsDescendants = true
+	canvas.Parent = parent
+	corner(canvas, 10)
+	return { canvas = canvas, markers = {}, scale = 1, buildings = {} }
+end
+
+local function setMarker(
+	surface: Surface,
+	key: string,
+	symbol: string,
+	color: Color3,
+	size: number,
+	position: Vector3,
+	rotation: number?,
+	caption: string?
+)
+	local marker = surface.markers[key]
+	if not marker then
+		local label = text(surface.canvas, symbol, size, color)
+		label.Font = Enum.Font.GothamBlack
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Size = UDim2.fromOffset(size + 4, size + 4)
+		label.ZIndex = 8
+		stroke(label, rgb(10, 14, 22), 1.5, 0.1)
+		local captionLabel: TextLabel? = nil
+		if caption then
+			local created = text(surface.canvas, caption, 12, COLOR_TEXT)
+			created.AnchorPoint = Vector2.new(0.5, 0)
+			created.Size = UDim2.fromOffset(150, 14)
+			created.ZIndex = 8
+			stroke(created, rgb(10, 14, 22), 1.5, 0.1)
+			captionLabel = created
+		end
+		marker = { frame = label, label = captionLabel }
+		surface.markers[key] = marker
+	end
+	local label = marker.frame :: TextLabel
+	label.Text = symbol
+	label.TextColor3 = color
+	label.Position = mapPosition(position)
+	label.Rotation = rotation or 0
+	label.Visible = true
+	if marker.label and caption then
+		marker.label.Text = caption
+		marker.label.Position = label.Position + UDim2.fromOffset(0, size * 0.6)
+		marker.label.Visible = true
+	end
+end
+
+function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
+	for _, marker in surface.markers do
+		marker.frame.Visible = false
+		if marker.label then
+			marker.label.Visible = false
+		end
+	end
+	local snapshot = self._roundController:GetSnapshot()
+	if snapshot and snapshot.phase == "Active" then
+		for _, core in snapshot.coreSnapshots or {} do
+			if core.position then
+				local destroyed = core.state == "Destroyed"
+				setMarker(
+					surface,
+					`core_{core.cityId}`,
+					if destroyed then "X" else "◆",
+					if destroyed
+						then COLOR_RED
+						elseif core.health < core.maxHealth then COLOR_AMBER
+						else COLOR_CYAN,
+					if large then 26 else 16,
+					core.position,
+					nil,
+					if large then string.upper(core.displayName) else nil
+				)
+			end
+		end
+	end
+	if large then
+		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+			local id = turret:GetAttribute(TurretContract.Attribute.Id)
+			if turret:IsA("Model") and type(id) == "string" then
+				local owner = turret:GetAttribute(TurretContract.Attribute.OwnerTeam)
+				setMarker(
+					surface,
+					`turret_{id}`,
+					"●",
+					if owner == PlayerRole.Kaiju
+						then COLOR_RED
+						elseif owner == PlayerRole.Human then COLOR_BLUE
+						else COLOR_MUTED,
+					12,
+					turret:GetPivot().Position
+				)
+			end
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		local role = PlayerRole.Get(other)
+		if root and root:IsA("BasePart") and role and role ~= PlayerRole.Spectator then
+			local isKaiju = role == PlayerRole.Kaiju
+			local mine = other == player
+			setMarker(
+				surface,
+				`player_{other.UserId}`,
+				"▲",
+				if mine then COLOR_TEXT elseif isKaiju then COLOR_RED else COLOR_BLUE,
+				(if large then 20 else 13) + (if isKaiju then 5 else 0),
+				root.Position,
+				yawDegrees(root.CFrame),
+				if large then (if mine then "YOU" else other.DisplayName) else nil
+			)
+		end
+	end
+end
+
+function TacticalMapController:_updateCoreRows()
+	local column = self._coreColumn
+	local snapshot = self._roundController:GetSnapshot()
+	if not column then
+		return
+	end
+	local cores = if snapshot and snapshot.phase == "Active"
+		then snapshot.coreSnapshots or {}
+		else {}
+	for index, core in cores do
+		local row = self._coreRows[index]
+		if not row then
+			local frame = Instance.new("Frame")
+			frame.Size = UDim2.new(1, 0, 0, 62)
+			frame.Position = UDim2.fromOffset(0, 26 + (index - 1) * 70)
+			frame.BackgroundColor3 = COLOR_PANEL
+			frame.BorderSizePixel = 0
+			frame.Parent = column
+			corner(frame, 8)
+			local name = text(frame, "", 13, COLOR_TEXT)
+			name.Position = UDim2.fromOffset(10, 6)
+			name.Size = UDim2.new(1, -20, 0, 18)
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			local back =
+				piece(frame, UDim2.new(0.5, 0, 0, 33), UDim2.new(1, -20, 0, 8), rgb(36, 44, 58), 1)
+			corner(back, 4)
+			local fill = Instance.new("Frame")
+			fill.BorderSizePixel = 0
+			fill.Size = UDim2.fromScale(1, 1)
+			fill.Parent = back
+			corner(fill, 4)
+			local detail = text(frame, "", 11, COLOR_MUTED)
+			detail.Position = UDim2.fromOffset(10, 41)
+			detail.Size = UDim2.new(1, -20, 0, 16)
+			detail.TextXAlignment = Enum.TextXAlignment.Left
+			row = { frame = frame, name = name, fill = fill, detail = detail }
+			self._coreRows[index] = row
+		end
+		local fraction = if core.maxHealth > 0
+			then math.clamp(core.health / core.maxHealth, 0, 1)
+			else 0
+		local destroyed = core.state == "Destroyed"
+		row.frame.Visible = true
+		row.name.Text = string.upper(core.displayName)
+		row.fill.Size = UDim2.fromScale(if destroyed then 0 else fraction, 1)
+		row.fill.BackgroundColor3 = if fraction < 0.4
+			then COLOR_RED
+			elseif fraction < 1 then COLOR_AMBER
+			else COLOR_CYAN
+		local owner = Players:GetPlayerByUserId(core.ownerUserId)
+		row.detail.Text = if destroyed
+			then "Core destroyed"
+			elseif owner then `Defended by {owner.DisplayName}`
+			else "Defended by city forces"
+	end
+	for index = #cores + 1, #self._coreRows do
+		self._coreRows[index].frame.Visible = false
+	end
+end
+
+function TacticalMapController:_setOpen(open: boolean)
+	local panel = self._fullPanel
+	if not panel or self._open == open then
+		return
+	end
+	self._open = open
+	Sfx.Play("Click")
+	player:SetAttribute("MapOpen", open)
+	panel.Visible = open
+	if open and not self._fullMap then
+		local holder = panel:FindFirstChild("Holder") :: Frame
+		local surface = self:_surface(holder)
+		self._fullMap = surface
+		task.spawn(function()
+			surface.buildings = drawSurface(surface.canvas, true)
+			self:_paintRuins()
+		end)
+	elseif open then
+		self:_paintRuins()
+	end
+end
+
+function TacticalMapController:_paintRuins()
+	local surface = self._fullMap
+	if not surface then
+		return
+	end
+	local ruins = CityState.GetFolder():GetAttributes()
+	local plan = WorldPlan.Get()
+	for id, block in surface.buildings do
+		local ruined = ruins[id] ~= nil
+		if ruined then
+			block.BackgroundColor3 = COLOR_RUIN
+		elseif block.BackgroundColor3 == COLOR_RUIN then
+			block.BackgroundColor3 = STYLE_COLORS[plan.buildingById[id].style] or STYLE_COLORS.Town
+		end
+	end
+end
+
+function TacticalMapController:_objectiveTarget(): (Vector3?, string)
+	local snapshot = self._roundController:GetSnapshot()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if
+		not snapshot
+		or snapshot.phase ~= "Active"
+		or not root
+		or not root:IsA("BasePart")
+		or PlayerRole.IsSpectator(player)
+	then
+		return nil, ""
+	end
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	local name = ""
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.position and core.state ~= "Destroyed" then
+			local isMine = core.ownerUserId == player.UserId
+			if PlayerRole.IsKaiju(player) or isMine then
+				local distance = (core.position - root.Position).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = core.position, distance
+					name = if isMine then "YOUR CORE" else string.upper(core.displayName)
+				end
+			end
+		end
+	end
+	return best, name
+end
+
+function TacticalMapController:_updateObjective()
+	local marker, arrow = self._objective, self._objectiveArrow
+	local camera = workspace.CurrentCamera
+	if not marker or not arrow or not camera then
+		return
+	end
+	local target, name = self:_objectiveTarget()
+	local distance = if target then (target - camera.CFrame.Position).Magnitude else 0
+	if not target or self._open or distance < 170 then
+		marker.Visible = false
+		arrow.Visible = false
+		return
+	end
+	local view = camera.ViewportSize
+	local point = camera:WorldToViewportPoint(target + Vector3.new(0, 90, 0))
+	local x, y = point.X, point.Y
+	local center = view / 2
+	local margin = Vector2.new(110, 96)
+	local inside = point.Z > 0
+		and x > margin.X
+		and x < view.X - margin.X
+		and y > margin.Y
+		and y < view.Y - margin.Y
+	if not inside then
+		-- Slide along the line from the screen centre to the edge of a safe box.
+		local direction = Vector2.new(x, y) - center
+		if point.Z < 0 then
+			direction = -direction
+		end
+		if direction.Magnitude < 1 then
+			direction = Vector2.new(0, 1)
+		end
+		local reach = center - margin
+		local scale = math.min(
+			reach.X / math.max(math.abs(direction.X), 0.001),
+			reach.Y / math.max(math.abs(direction.Y), 0.001)
+		)
+		local edge = center + direction * scale
+		x, y = edge.X, edge.Y
+		arrow.Rotation = math.deg(math.atan2(direction.Y, direction.X)) + 90
+		arrow.Position = UDim2.fromOffset(x, y - 28)
+	end
+	arrow.Visible = not inside
+	marker.Position = UDim2.fromOffset(x, y)
+	marker.Text = `◆ {name}  {math.round(distance)}m`
+	marker.Visible = true
+end
+
+function TacticalMapController:_build(gui: ScreenGui)
+	local button = Instance.new("TextButton")
+	button.Name = "Minimap"
+	button.AnchorPoint = Vector2.new(1, 0)
+	button.Position = UDim2.new(1, -10, 0, 60)
+	button.Size = UDim2.fromOffset(MINIMAP_SIZE, MINIMAP_SIZE)
+	button.BackgroundColor3 = COLOR_BG
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+	button.Text = ""
+	button.Parent = gui
+	corner(button, 12)
+	stroke(button, COLOR_CYAN, 1.5, 0.45)
+	local inner = Instance.new("Frame")
+	inner.Position = UDim2.fromOffset(3, 3)
+	inner.Size = UDim2.new(1, -6, 1, -6)
+	inner.BackgroundTransparency = 1
+	inner.Parent = button
+	local minimap = self:_surface(inner)
+	self._minimap = minimap
+	button.Activated:Connect(function()
+		self:_setOpen(not self._open)
+	end)
+
+	local hint = text(button, "N  MAP", 10, COLOR_TEXT)
+	hint.AnchorPoint = Vector2.new(1, 1)
+	hint.Position = UDim2.new(1, -8, 1, -5)
+	hint.Size = UDim2.fromOffset(60, 12)
+	hint.TextXAlignment = Enum.TextXAlignment.Right
+	hint.ZIndex = 9
+	local function syncHint()
+		local preferred = UserInputService.PreferredInput
+		hint.Text = if preferred == Enum.PreferredInput.Touch
+			then "TAP"
+			elseif preferred == Enum.PreferredInput.Gamepad then "D-PAD UP"
+			else "N  MAP"
+	end
+	syncHint()
+	table.insert(
+		self._connections,
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(syncHint)
+	)
+
+	local objective = text(gui, "", 13, COLOR_TEXT)
+	objective.Name = "ObjectiveMarker"
+	objective.AnchorPoint = Vector2.new(0.5, 0.5)
+	objective.AutomaticSize = Enum.AutomaticSize.X
+	objective.Size = UDim2.fromOffset(0, 26)
+	objective.BackgroundColor3 = rgb(12, 74, 82)
+	objective.BackgroundTransparency = 0.15
+	objective.BorderSizePixel = 0
+	objective.Visible = false
+	corner(objective, 13)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.Parent = objective
+	self._objective = objective
+	local arrow = text(gui, "▲", 20, COLOR_CYAN)
+	arrow.Name = "ObjectiveArrow"
+	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	arrow.Size = UDim2.fromOffset(24, 24)
+	arrow.Visible = false
+	self._objectiveArrow = arrow
+
+	local panel = Instance.new("Frame")
+	panel.Name = "TacticalMap"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.53)
+	panel.Size = UDim2.fromScale(0.94, 0.84)
+	panel.BackgroundColor3 = COLOR_BG
+	panel.BackgroundTransparency = 0.04
+	panel.BorderSizePixel = 0
+	panel.Active = true
+	panel.Visible = false
+	panel.ZIndex = 20
+	panel.Parent = gui
+	corner(panel, 14)
+	stroke(panel, COLOR_CYAN, 2, 0.35)
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = 1.34
+	aspect.Parent = panel
+
+	local holder = Instance.new("Frame")
+	holder.Name = "Holder"
+	holder.Position = UDim2.fromOffset(12, 12)
+	holder.Size = UDim2.new(1, -24, 1, -24)
+	holder.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	holder.BackgroundTransparency = 1
+	holder.Parent = panel
+
+	local side = Instance.new("Frame")
+	side.Name = "Side"
+	side.AnchorPoint = Vector2.new(1, 0)
+	side.Position = UDim2.new(1, -12, 0, 12)
+	side.Size = UDim2.new(0.255, -14, 1, -24)
+	side.BackgroundTransparency = 1
+	side.Parent = panel
+	local heading = text(side, "ACTIVE CORES", 13, COLOR_CYAN)
+	heading.Font = Enum.Font.GothamBlack
+	heading.Size = UDim2.new(1, 0, 0, 20)
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	self._coreColumn = side
+
+	local legend =
+		text(side, "◆ Core    X Lost\n● Turret   ▲ Player\nDark red: ruins", 11, COLOR_MUTED)
+	legend.AnchorPoint = Vector2.new(0, 1)
+	legend.Position = UDim2.new(0, 0, 1, -54)
+	legend.Size = UDim2.new(1, 0, 0, 48)
+	legend.TextXAlignment = Enum.TextXAlignment.Left
+	legend.TextWrapped = true
+
+	local close = Instance.new("TextButton")
+	close.AnchorPoint = Vector2.new(0, 1)
+	close.Position = UDim2.fromScale(0, 1)
+	close.Size = UDim2.new(1, 0, 0, 46)
+	close.BackgroundColor3 = COLOR_PANEL
+	close.BorderSizePixel = 0
+	close.Font = Enum.Font.GothamBlack
+	close.TextSize = 14
+	close.TextColor3 = COLOR_TEXT
+	close.Text = "CLOSE"
+	close.Parent = side
+	corner(close, 8)
+	close.Activated:Connect(function()
+		self:_setOpen(false)
+	end)
+	self._fullPanel = panel
+
+	task.spawn(drawSurface, minimap.canvas, false)
+end
+
+function TacticalMapController:Start()
+	player:SetAttribute("MapOpen", false)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TacticalMapHud"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 8
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = player:WaitForChild("PlayerGui")
+	self._gui = gui
+	self:_build(gui)
+
+	table.insert(
+		self._connections,
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if
+				not processed
+				and (input.KeyCode == Enum.KeyCode.N or input.KeyCode == Enum.KeyCode.DPadUp)
+			then
+				self:_setOpen(not self._open)
+			end
+		end)
+	)
+	table.insert(
+		self._connections,
+		RunService.RenderStepped:Connect(function(dt)
+			self:_updateObjective()
+			self._clock += dt
+			if self._clock < MARKER_INTERVAL then
+				return
+			end
+			self._clock = 0
+			if self._open and self._fullMap then
+				self:_drawMarkers(self._fullMap, true)
+				self:_updateCoreRows()
+			elseif self._minimap then
+				self:_drawMarkers(self._minimap, false)
+			end
+		end)
+	)
+end
+
+function TacticalMapController:Destroy()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	if self._gui then
+		self._gui:Destroy()
+		self._gui = nil
+	end
+	self._minimap = nil
+	self._fullMap = nil
+	player:SetAttribute("MapOpen", false)
+end
+
+return TacticalMapController
