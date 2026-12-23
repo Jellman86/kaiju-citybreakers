@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AimController = require(script.Controllers.AimController)
+local BuildController = require(script.Controllers.BuildController)
 local CameraController = require(script.Controllers.CameraController)
 local CombatController = require(script.Controllers.CombatController)
 local DestructionController = require(script.Controllers.DestructionController)
@@ -22,9 +23,11 @@ local destructionStateRemote = remotes:WaitForChild("DestructionState") :: Remot
 local turretFiredRemote = remotes:WaitForChild("TurretFired") :: RemoteEvent
 local vehicleControlRemote = remotes:WaitForChild("VehicleControl") :: RemoteEvent
 local playerSettingsRemote = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
+local turretActionRemote = remotes:WaitForChild("TurretAction") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
+local buildController = BuildController.new(turretActionRemote, roundController)
 local aimController = AimController.new()
 local cameraController = CameraController.new()
 local combatController =
@@ -37,6 +40,7 @@ local vehicleController = VehicleController.new(vehicleControlRemote, aimControl
 
 roundController:Start()
 hudController:Start()
+buildController:Start()
 aimController:Start()
 cameraController:Start()
 combatController:Start()

@@ -1,0 +1,289 @@
+--!strict
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+
+local EconomyService = {}
+EconomyService.__index = EconomyService
+
+function EconomyService.new(
+	roundService: any,
+	onEvolutionThreshold: ((kaijuPlayer: Player, choices: { string }) -> ())?
+)
+	local self = setmetatable({}, EconomyService)
+	self._roundService = roundService
+	self._onEvolutionThreshold = onEvolutionThreshold
+	self._defenderPoints = {} :: { [Player]: number }
+	self._bioEnergy = 0
+	self._evolutionLevel = 0
+	self._pendingChoices = {} :: { string }
+	self._unlocked = {} :: { [string]: boolean }
+	self._upkeepAccumulator = 0
+	self._heartbeat = nil :: RBXScriptConnection?
+	self._playerAddedConnection = nil :: RBXScriptConnection?
+	self._playerRemovingConnection = nil :: RBXScriptConnection?
+	return self
+end
+
+function EconomyService:_syncPlayerPoints(player: Player)
+	local points = math.max(0, math.floor(self._defenderPoints[player] or 0))
+	player:SetAttribute(EconomyContract.PlayerAttribute.DefenderPoints, points)
+end
+
+function EconomyService:_syncKaijuEnergy(kaijuPlayer: Player?)
+	local target = kaijuPlayer
+	if not target then
+		for _, p in Players:GetPlayers() do
+			if PlayerRole.IsKaiju(p) then
+				target = p
+				break
+			end
+		end
+	end
+	if not target then
+		return
+	end
+	target:SetAttribute(EconomyContract.PlayerAttribute.BioEnergy, math.floor(self._bioEnergy))
+	target:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, self._evolutionLevel)
+	target:SetAttribute(
+		EconomyContract.PlayerAttribute.EvolutionChoicesPending,
+		table.concat(self._pendingChoices, ",")
+	)
+	local unlockedList = {} :: { string }
+	for id, active in self._unlocked do
+		if active then
+			table.insert(unlockedList, id)
+		end
+	end
+	table.sort(unlockedList)
+	target:SetAttribute(
+		EconomyContract.PlayerAttribute.UnlockedEvolutions,
+		table.concat(unlockedList, ",")
+	)
+end
+
+function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player?)
+	table.clear(self._defenderPoints)
+	self._bioEnergy = 0
+	self._evolutionLevel = 0
+	table.clear(self._pendingChoices)
+	table.clear(self._unlocked)
+	self._upkeepAccumulator = 0
+
+	for _, player in Players:GetPlayers() do
+		self._defenderPoints[player] = 0
+		player:SetAttribute(EconomyContract.PlayerAttribute.BioEnergy, 0)
+		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, 0)
+		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending, "")
+		player:SetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions, "")
+		self:_syncPlayerPoints(player)
+	end
+	for _, defender in defenders do
+		self._defenderPoints[defender] = EconomyContract.StartingDefenderPoints
+		self:_syncPlayerPoints(defender)
+	end
+	self:_syncKaijuEnergy(kaijuPlayer)
+end
+
+function EconomyService:GetPoints(player: Player): number
+	return math.floor(self._defenderPoints[player] or 0)
+end
+
+function EconomyService:AwardPoints(player: Player?, amount: number)
+	if
+		not player
+		or player.Parent ~= Players
+		or not PlayerRole.IsHuman(player)
+		or self._roundService:GetPhase() ~= "Active"
+		or type(amount) ~= "number"
+		or amount ~= amount
+		or amount <= 0
+	then
+		return
+	end
+	self._defenderPoints[player] = (self._defenderPoints[player] or 0) + math.floor(amount)
+	self:_syncPlayerPoints(player)
+end
+
+function EconomyService:TrySpend(player: Player, cost: number): boolean
+	if
+		not PlayerRole.IsHuman(player)
+		or self._roundService:GetPhase() ~= "Active"
+		or type(cost) ~= "number"
+		or cost ~= cost
+		or cost <= 0
+	then
+		return false
+	end
+	local current = self._defenderPoints[player] or 0
+	if current < cost then
+		return false
+	end
+	self._defenderPoints[player] = current - math.floor(cost)
+	self:_syncPlayerPoints(player)
+	return true
+end
+
+function EconomyService:AwardBioEnergy(kaijuPlayer: Player?, amount: number)
+	if
+		self._roundService:GetPhase() ~= "Active"
+		or type(amount) ~= "number"
+		or amount ~= amount
+		or amount <= 0
+	then
+		return
+	end
+	self._bioEnergy += amount
+	local targetKaiju = kaijuPlayer
+	if not targetKaiju then
+		for _, p in Players:GetPlayers() do
+			if PlayerRole.IsKaiju(p) then
+				targetKaiju = p
+				break
+			end
+		end
+	end
+	if targetKaiju then
+		self:_checkEvolutionThreshold(targetKaiju)
+		self:_syncKaijuEnergy(targetKaiju)
+	end
+end
+
+function EconomyService:_pickEvolutionChoices(): { string }
+	local choices = {} :: { string }
+	local branches = { "Siege", "Juggernaut", "Mobility" }
+	for _, branch in branches do
+		for _, def in EconomyContract.Evolutions do
+			if def.branch == branch and not self._unlocked[def.id] then
+				table.insert(choices, def.id)
+				break
+			end
+		end
+	end
+	return choices
+end
+
+function EconomyService:_checkEvolutionThreshold(kaijuPlayer: Player)
+	if #self._pendingChoices > 0 then
+		return
+	end
+	local nextIndex = self._evolutionLevel + 1
+	local threshold = EconomyContract.EvolutionThresholds[nextIndex]
+	if not threshold or self._bioEnergy < threshold then
+		return
+	end
+	local choices = self:_pickEvolutionChoices()
+	if #choices == 0 then
+		return
+	end
+	self._pendingChoices = choices
+	if self._onEvolutionThreshold then
+		self._onEvolutionThreshold(kaijuPlayer, choices)
+	end
+end
+
+function EconomyService:UnlockEvolution(kaijuPlayer: Player, evolutionId: string): boolean
+	if
+		not PlayerRole.IsKaiju(kaijuPlayer)
+		or self._roundService:GetPhase() ~= "Active"
+		or #self._pendingChoices == 0
+	then
+		return false
+	end
+	local allowed = false
+	for _, id in self._pendingChoices do
+		if id == evolutionId then
+			allowed = true
+			break
+		end
+	end
+	if not allowed then
+		return false
+	end
+	self._unlocked[evolutionId] = true
+	self._evolutionLevel += 1
+	table.clear(self._pendingChoices)
+	self:_syncKaijuEnergy(kaijuPlayer)
+	return true
+end
+
+function EconomyService:HasEvolution(evolutionId: string): boolean
+	return self._unlocked[evolutionId] == true
+end
+
+function EconomyService:GetBioEnergy(): number
+	return self._bioEnergy
+end
+
+function EconomyService:_awardIntactCityUpkeep()
+	local total = 0
+	local intact = 0
+	for _, instance in CollectionService:GetTagged(DestructibleContract.Tag) do
+		if instance:IsA("Model") then
+			total += 1
+			if instance:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed" then
+				intact += 1
+			end
+		end
+	end
+	local ratio = if total > 0 then intact / total else 0
+	local payout = EconomyContract.UpkeepBasePoints
+		+ math.round(EconomyContract.UpkeepMaxBuildingBonus * ratio)
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsHuman(player) then
+			self:AwardPoints(player, payout)
+		end
+	end
+end
+
+function EconomyService:Start()
+	self._playerAddedConnection = Players.PlayerAdded:Connect(function(player)
+		self._defenderPoints[player] = 0
+		self:_syncPlayerPoints(player)
+	end)
+	self._playerRemovingConnection = Players.PlayerRemoving:Connect(function(player)
+		self._defenderPoints[player] = nil
+	end)
+	for _, player in Players:GetPlayers() do
+		self._defenderPoints[player] = 0
+		self:_syncPlayerPoints(player)
+	end
+
+	self._heartbeat = RunService.Heartbeat:Connect(function(dt)
+		if self._roundService:GetPhase() ~= "Active" then
+			self._upkeepAccumulator = 0
+			return
+		end
+		self._upkeepAccumulator += dt
+		if self._upkeepAccumulator >= EconomyContract.UpkeepIntervalSeconds then
+			self._upkeepAccumulator -= EconomyContract.UpkeepIntervalSeconds
+			self:_awardIntactCityUpkeep()
+		end
+	end)
+end
+
+function EconomyService:Stop()
+	if self._heartbeat then
+		self._heartbeat:Disconnect()
+		self._heartbeat = nil
+	end
+	if self._playerAddedConnection then
+		self._playerAddedConnection:Disconnect()
+		self._playerAddedConnection = nil
+	end
+	if self._playerRemovingConnection then
+		self._playerRemovingConnection:Disconnect()
+		self._playerRemovingConnection = nil
+	end
+	table.clear(self._defenderPoints)
+	table.clear(self._pendingChoices)
+	table.clear(self._unlocked)
+end
+
+return EconomyService

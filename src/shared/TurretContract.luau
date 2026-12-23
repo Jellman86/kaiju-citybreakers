@@ -31,6 +31,11 @@ TurretContract.Attribute = table.freeze({
 	FactoryId = "FactoryId",
 	Health = "TurretHealth",
 	MaxHealth = "TurretMaxHealth",
+	Tier = "TurretTier",
+	OwnerUserId = "OwnerUserId",
+	SupportStructureId = "SupportStructureId",
+	IsRuntimePlaced = "IsRuntimePlaced",
+	PilotUserId = "PilotUserId",
 })
 
 TurretContract.Aim = table.freeze({

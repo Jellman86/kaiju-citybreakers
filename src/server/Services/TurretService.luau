@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
@@ -43,6 +44,13 @@ type TurretRecord = {
 	targetAcquiredAt: number,
 	health: number,
 	maxHealth: number,
+	tier: number,
+	ownerUserId: number,
+	isRuntimePlaced: boolean,
+	supportStructureId: string,
+	crestPart: Part?,
+	upgradePrompt: ProximityPrompt?,
+	upgradeConnection: RBXScriptConnection?,
 	partStates: { [BasePart]: { transparency: number, canQuery: boolean } },
 }
 
@@ -50,6 +58,8 @@ type ProjectileRecord = {
 	id: string,
 	sourceModel: Model,
 	ownerTeam: PlayerRole.Value,
+	ownerUserId: number,
+	damageMultiplier: number,
 	profile: TurretProfile,
 	position: Vector3,
 	velocity: Vector3,
@@ -245,14 +255,73 @@ function TurretService:_reset(record: TurretRecord)
 	end
 	self:_setCaptureState(
 		record,
-		TurretContract.NeutralTeam,
-		TurretContract.State.Neutral,
-		TurretContract.NeutralTeam,
-		0
+		if record.isRuntimePlaced then PlayerRole.Human else TurretContract.NeutralTeam,
+		if record.isRuntimePlaced then TurretContract.State.Owned else TurretContract.State.Neutral,
+		if record.isRuntimePlaced then PlayerRole.Human else TurretContract.NeutralTeam,
+		if record.isRuntimePlaced then 1 else 0
 	)
+	record.tier = 1
+	record.maxHealth = Config.Turrets.MaximumHealth
+	record.health = record.maxHealth
+	self:_syncTierVisuals(record)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.ShotSequence, 0)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.MaxHealth, record.maxHealth)
+	setAttributeIfChanged(record.model, TurretContract.Attribute.Tier, record.tier)
+end
+
+function TurretService:_syncTierVisuals(record: TurretRecord)
+	local stats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	setAttributeIfChanged(record.model, TurretContract.Attribute.Tier, record.tier)
+	if stats.crestColor and record.health > 0 then
+		if not record.crestPart or not record.crestPart.Parent then
+			local crest = Instance.new("Part")
+			crest.Name = "TurretTierCrest"
+			crest.Shape = Enum.PartType.Cylinder
+			crest.Size = Vector3.new(0.6, 11, 11)
+			crest.Material = Enum.Material.Neon
+			crest.Transparency = 0.35
+			crest.Anchored = true
+			crest.CanCollide = false
+			crest.CanTouch = false
+			crest.CanQuery = false
+			crest.CastShadow = false
+			local pivot = record.model:GetPivot()
+			crest.CFrame = CFrame.new(pivot.Position + Vector3.new(0, -1.8, 0))
+				* CFrame.Angles(0, 0, math.rad(90))
+			crest.Parent = record.model
+			record.crestPart = crest
+		end
+		if record.crestPart then
+			record.crestPart.Color = stats.crestColor
+			record.crestPart.Transparency = if record.tier >= 3 then 0.2 else 0.45
+		end
+	elseif record.crestPart then
+		record.crestPart:Destroy()
+		record.crestPart = nil
+	end
+	if record.upgradePrompt then
+		local nextTier = record.tier + 1
+		local cost = EconomyContract.GetUpgradeCost(nextTier)
+		local ownerTeam = record.model:GetAttribute(TurretContract.Attribute.OwnerTeam)
+		local show = record.health > 0 and ownerTeam == PlayerRole.Human and cost ~= nil
+		record.upgradePrompt.Enabled = show
+		if show and cost then
+			record.upgradePrompt.ActionText = `Upgrade T{nextTier} ({cost} pts)`
+		end
+	end
+end
+
+function TurretService:SetCallbacks(callbacks: {
+	onTurretCaptured: ((player: Player, turretId: string) -> ())?,
+	onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
+	onTurretDamagedKaiju: ((ownerUserId: number, damage: number) -> ())?,
+	getKaijuDamageMultiplier: (() -> number)?,
+})
+	self._onTurretCaptured = callbacks.onTurretCaptured
+	self._onTurretDestroyed = callbacks.onTurretDestroyed
+	self._onTurretDamagedKaiju = callbacks.onTurretDamagedKaiju
+	self._getKaijuDamageMultiplier = callbacks.getKaijuDamageMultiplier
 end
 
 function TurretService:_register(instance: Instance)
@@ -297,6 +366,21 @@ function TurretService:_register(instance: Instance)
 			}
 		end
 	end
+	local isRuntimePlaced = instance:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
+	local ownerAttr = instance:GetAttribute(TurretContract.Attribute.OwnerUserId)
+	local supportAttr = instance:GetAttribute(TurretContract.Attribute.SupportStructureId)
+	local upgradePrompt = Instance.new("ProximityPrompt")
+	upgradePrompt.Name = "UpgradeTurretPrompt"
+	upgradePrompt.ObjectText = profile.Id
+	upgradePrompt.ActionText = "Upgrade T2 (120 pts)"
+	upgradePrompt.KeyboardKeyCode = Enum.KeyCode.U
+	upgradePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	upgradePrompt.HoldDuration = 0
+	upgradePrompt.MaxActivationDistance = 24
+	upgradePrompt.RequiresLineOfSight = false
+	upgradePrompt.Enabled = false
+	upgradePrompt.Parent = muzzle
+
 	local record: TurretRecord = {
 		model = instance,
 		muzzle = muzzle,
@@ -311,11 +395,83 @@ function TurretService:_register(instance: Instance)
 		targetAcquiredAt = 0,
 		health = Config.Turrets.MaximumHealth,
 		maxHealth = Config.Turrets.MaximumHealth,
+		tier = 1,
+		ownerUserId = if type(ownerAttr) == "number" then ownerAttr else 0,
+		isRuntimePlaced = isRuntimePlaced,
+		supportStructureId = if type(supportAttr) == "string" then supportAttr else "",
+		crestPart = nil,
+		upgradePrompt = upgradePrompt,
+		upgradeConnection = nil,
 		partStates = partStates,
 	}
 	self._records[instance] = record
 	self._ids[turretId] = instance
+	record.upgradeConnection = upgradePrompt.Triggered:Connect(function(player)
+		if self._economyServiceRef then
+			self:TryUpgrade(turretId, player, self._economyServiceRef)
+		end
+	end)
 	self:_reset(record)
+end
+
+function TurretService:SetEconomyService(economyService: any)
+	self._economyServiceRef = economyService
+end
+
+function TurretService:TryUpgrade(turretId: string, player: Player, economyService: any): boolean
+	local model = self._ids[turretId]
+	local record = model and self._records[model]
+	if
+		not record
+		or record.health <= 0
+		or not PlayerRole.IsHuman(player)
+		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
+	then
+		return false
+	end
+	local nextTier = record.tier + 1
+	if nextTier > EconomyContract.MaxTurretTier then
+		return false
+	end
+	-- Host-safe rule: guests cannot override a host's Tier-3 choice.
+	if nextTier == 3 and record.ownerUserId ~= 0 and record.ownerUserId ~= player.UserId then
+		return false
+	end
+	local cost = EconomyContract.GetUpgradeCost(nextTier)
+	if not cost or not economyService:TrySpend(player, cost) then
+		return false
+	end
+	if record.ownerUserId == 0 then
+		record.ownerUserId = player.UserId
+		setAttributeIfChanged(record.model, TurretContract.Attribute.OwnerUserId, player.UserId)
+	end
+	local previousMax = record.maxHealth
+	local stats = EconomyContract.TurretTiers[nextTier] or EconomyContract.TurretTiers[1]
+	record.tier = nextTier
+	record.maxHealth = math.round(Config.Turrets.MaximumHealth * stats.healthMultiplier)
+	record.health = math.min(record.maxHealth, record.health + (record.maxHealth - previousMax))
+	setAttributeIfChanged(record.model, TurretContract.Attribute.MaxHealth, record.maxHealth)
+	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
+	self:_syncTierVisuals(record)
+	return true
+end
+
+function TurretService:HandleStructureCollapsed(structureId: string)
+	if structureId == "" then
+		return
+	end
+	local toDestroy = {} :: { string }
+	for _, record in self._records do
+		if record.health > 0 and record.supportStructureId == structureId then
+			local id = record.model:GetAttribute(TurretContract.Attribute.Id)
+			if type(id) == "string" then
+				table.insert(toDestroy, id)
+			end
+		end
+	end
+	for _, id in toDestroy do
+		self:Damage(id, math.huge)
+	end
 end
 
 function TurretService:_unregister(instance: Instance)
@@ -327,6 +483,18 @@ function TurretService:_unregister(instance: Instance)
 		return
 	end
 	self:_clearTarget(record)
+	if record.upgradeConnection then
+		record.upgradeConnection:Disconnect()
+		record.upgradeConnection = nil
+	end
+	if record.upgradePrompt then
+		record.upgradePrompt:Destroy()
+		record.upgradePrompt = nil
+	end
+	if record.crestPart then
+		record.crestPart:Destroy()
+		record.crestPart = nil
+	end
 	local turretId = instance:GetAttribute(TurretContract.Attribute.Id)
 	if type(turretId) == "string" then
 		self._ids[turretId] = nil
@@ -397,6 +565,29 @@ function TurretService:_updateCapture(record: TurretRecord, roster: { RosterEntr
 	local progress = math.min(1, record.captureProgress + dt / captureSeconds)
 	if progress >= 1 then
 		self:_setCaptureState(record, activeTeam, TurretContract.State.Owned, activeTeam, 1)
+		self:_syncTierVisuals(record)
+		if self._onTurretCaptured then
+			local turretId = record.model:GetAttribute(TurretContract.Attribute.Id)
+			for _, entry in roster do
+				if entry.role == PlayerRole.Human then
+					local offset = entry.rootPart.Position - centre
+					if Vector2.new(offset.X, offset.Z).Magnitude <= radius then
+						if record.ownerUserId == 0 then
+							record.ownerUserId = entry.player.UserId
+							setAttributeIfChanged(
+								record.model,
+								TurretContract.Attribute.OwnerUserId,
+								record.ownerUserId
+							)
+						end
+						self._onTurretCaptured(
+							entry.player,
+							if type(turretId) == "string" then turretId else ""
+						)
+					end
+				end
+			end
+		end
 	else
 		self:_setCaptureState(
 			record,
@@ -477,9 +668,21 @@ function TurretService:_acquireTarget(
 	})
 end
 
-function TurretService:_damageTarget(target: TargetEntry, amount: number)
+function TurretService:_damageTarget(target: TargetEntry, amount: number, ownerUserId: number?)
 	if target.humanoid then
-		target.humanoid:TakeDamage(amount)
+		local finalAmount = amount
+		if target.team == PlayerRole.Kaiju and self._getKaijuDamageMultiplier then
+			finalAmount = amount * self._getKaijuDamageMultiplier()
+		end
+		target.humanoid:TakeDamage(finalAmount)
+		if
+			target.team == PlayerRole.Kaiju
+			and ownerUserId
+			and ownerUserId > 0
+			and self._onTurretDamagedKaiju
+		then
+			self._onTurretDamagedKaiju(ownerUserId, finalAmount)
+		end
 	else
 		self._enemyService:Damage(target.id, amount)
 	end
@@ -491,10 +694,13 @@ function TurretService:_resolveHitscan(
 	target: TargetEntry,
 	targetPosition: Vector3
 )
-	local damage = if target.team == PlayerRole.Human
-		then record.profile.HumanDamage
-		else record.profile.KaijuDamage
-	self:_damageTarget(target, damage)
+	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	local damage = (
+		if target.team == PlayerRole.Human
+			then record.profile.HumanDamage
+			else record.profile.KaijuDamage
+	) * tierStats.damageMultiplier
+	self:_damageTarget(target, damage, record.ownerUserId)
 	self._effectRemote:FireAllClients({
 		phase = "Hitscan",
 		turretId = record.model:GetAttribute(TurretContract.Attribute.Id),
@@ -524,10 +730,13 @@ function TurretService:_launchProjectile(
 	local turretId = record.model:GetAttribute(TurretContract.Attribute.Id) :: string
 	local projectileId = `{turretId}:{record.shotSequence}`
 	local velocity = offset.Unit * record.profile.ProjectileSpeed
+	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
 	self._projectiles[projectileId] = {
 		id = projectileId,
 		sourceModel = record.model,
 		ownerTeam = ownerTeam,
+		ownerUserId = record.ownerUserId,
+		damageMultiplier = tierStats.damageMultiplier,
 		profile = record.profile,
 		position = origin,
 		velocity = velocity,
@@ -582,7 +791,9 @@ function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, 
 		TurretContract.Attribute.TargetingState,
 		TurretContract.TargetingState.Tracking
 	)
-	if now - record.lastShotAt < record.profile.FireIntervalSeconds then
+	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	local fireInterval = record.profile.FireIntervalSeconds / tierStats.cadenceMultiplier
+	if now - record.lastShotAt < fireInterval then
 		return
 	end
 
@@ -639,7 +850,11 @@ function TurretService:_applyProjectileDamage(
 				local scale = if direct or projectile.profile.ImpactRadius <= 0
 					then 1
 					else math.max(0.35, 1 - 0.65 * distance / projectile.profile.ImpactRadius)
-				self:_damageTarget(entry, baseDamage * scale)
+				self:_damageTarget(
+					entry,
+					baseDamage * scale * projectile.damageMultiplier,
+					projectile.ownerUserId
+				)
 			end
 		end
 	end
@@ -704,8 +919,16 @@ function TurretService:_handleRoundPhase(phase: string)
 		end
 	end
 	if phase == "Countdown" then
-		for _, record in self._records do
-			self:_reset(record)
+		local runtimeToRemove = {} :: { Model }
+		for model, record in self._records do
+			if record.isRuntimePlaced then
+				table.insert(runtimeToRemove, model)
+			else
+				self:_reset(record)
+			end
+		end
+		for _, model in runtimeToRemove do
+			model:Destroy()
 		end
 	end
 end
@@ -807,6 +1030,10 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 		TurretContract.NeutralTeam,
 		0
 	)
+	self:_syncTierVisuals(record)
+	if self._onTurretDestroyed then
+		self._onTurretDestroyed(turretId, record.model)
+	end
 	for part in record.partStates do
 		if part.Parent then
 			part.CanQuery = false
@@ -832,6 +1059,7 @@ function TurretService:ActivateAllForAiDefence()
 				PlayerRole.Human,
 				1
 			)
+			self:_syncTierVisuals(record)
 		end
 	end
 end

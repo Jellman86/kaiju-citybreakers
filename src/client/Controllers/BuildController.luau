@@ -1,0 +1,348 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+
+local player = Players.LocalPlayer
+
+local COLOR_BG = Color3.fromRGB(13, 18, 28)
+local COLOR_PANEL = Color3.fromRGB(22, 32, 48)
+local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
+local COLOR_GREEN = Color3.fromRGB(72, 226, 130)
+local COLOR_RED = Color3.fromRGB(239, 82, 72)
+local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
+
+local ARCHETYPES = {
+	{ id = "MachineGun", label = "MG" },
+	{ id = "Minigun", label = "MINI" },
+	{ id = "Cannon", label = "CANN" },
+	{ id = "Rocket", label = "RCKT" },
+}
+
+local function addCorner(parent: Instance, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+local BuildController = {}
+BuildController.__index = BuildController
+
+function BuildController.new(turretActionRemote: RemoteEvent, roundController: any)
+	local self = setmetatable({}, BuildController)
+	self._turretActionRemote = turretActionRemote
+	self._roundController = roundController
+	self._screenGui = nil :: ScreenGui?
+	self._selectedArchetype = nil :: string?
+	self._ghost = nil :: Part?
+	self._rangeRing = nil :: Part?
+	self._validPlacement = false
+	self._placementPos = Vector3.zero
+	self._renderConnection = nil :: RBXScriptConnection?
+	self._inputConnection = nil :: RBXScriptConnection?
+	self._pointsConnection = nil :: RBXScriptConnection?
+	return self
+end
+
+function BuildController:_ensurePreview()
+	if not self._ghost then
+		local ghost = Instance.new("Part")
+		ghost.Name = "TurretPlacementGhost"
+		ghost.Size = Vector3.new(10, 8, 10)
+		ghost.Anchored = true
+		ghost.CanCollide = false
+		ghost.CanTouch = false
+		ghost.CanQuery = false
+		ghost.CastShadow = false
+		ghost.Material = Enum.Material.Neon
+		ghost.Transparency = 0.55
+		ghost.Parent = Workspace
+		self._ghost = ghost
+	end
+	if not self._rangeRing then
+		local ring = Instance.new("Part")
+		ring.Name = "TurretPlacementRange"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanTouch = false
+		ring.CanQuery = false
+		ring.CastShadow = false
+		ring.Material = Enum.Material.Neon
+		ring.Transparency = 0.85
+		ring.Parent = Workspace
+		self._rangeRing = ring
+	end
+end
+
+function BuildController:_clearPreview()
+	if self._ghost then
+		self._ghost:Destroy()
+		self._ghost = nil
+	end
+	if self._rangeRing then
+		self._rangeRing:Destroy()
+		self._rangeRing = nil
+	end
+end
+
+function BuildController:_select(archetype: string?)
+	self._selectedArchetype = archetype
+	if not archetype then
+		self:_clearPreview()
+	else
+		self:_ensurePreview()
+	end
+end
+
+function BuildController:_confirmPlace()
+	if not self._selectedArchetype or not self._validPlacement then
+		return
+	end
+	self._turretActionRemote:FireServer({
+		action = "place",
+		archetype = self._selectedArchetype,
+		position = self._placementPos,
+	})
+	self:_select(nil)
+end
+
+function BuildController:Start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TurretBuildTray"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ClipToDeviceSafeArea = true
+	gui.Parent = player:WaitForChild("PlayerGui")
+	self._screenGui = gui
+
+	local tray = Instance.new("Frame")
+	tray.Name = "Tray"
+	tray.AnchorPoint = Vector2.new(0.5, 1)
+	tray.Position = UDim2.new(0.5, 0, 1, -12)
+	tray.Size = UDim2.fromOffset(420, 56)
+	tray.BackgroundColor3 = COLOR_BG
+	tray.BackgroundTransparency = 0.16
+	tray.BorderSizePixel = 0
+	tray.Visible = false
+	tray.Parent = gui
+	addCorner(tray, 12)
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = COLOR_CYAN
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.45
+	stroke.Parent = tray
+
+	local pointsLabel = Instance.new("TextLabel")
+	pointsLabel.Name = "Points"
+	pointsLabel.Position = UDim2.fromOffset(10, 8)
+	pointsLabel.Size = UDim2.fromOffset(82, 40)
+	pointsLabel.BackgroundColor3 = COLOR_PANEL
+	pointsLabel.BorderSizePixel = 0
+	pointsLabel.Font = Enum.Font.GothamBlack
+	pointsLabel.TextSize = 13
+	pointsLabel.TextColor3 = COLOR_CYAN
+	pointsLabel.Text = "0 PTS"
+	pointsLabel.Parent = tray
+	addCorner(pointsLabel, 8)
+
+	local buttons = {} :: { [string]: TextButton }
+	for index, entry in ARCHETYPES do
+		local cost = EconomyContract.GetPlacementCost(entry.id) or 0
+		local btn = Instance.new("TextButton")
+		btn.Name = `Build_{entry.id}`
+		btn.Position = UDim2.fromOffset(100 + (index - 1) * 76, 8)
+		btn.Size = UDim2.fromOffset(70, 40)
+		btn.BackgroundColor3 = COLOR_PANEL
+		btn.BorderSizePixel = 0
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 11
+		btn.TextColor3 = COLOR_TEXT
+		btn.Text = `{entry.label}\n{cost}`
+		btn.Parent = tray
+		addCorner(btn, 8)
+		btn.Activated:Connect(function()
+			if self._selectedArchetype == entry.id then
+				self:_select(nil)
+			else
+				self:_select(entry.id)
+			end
+		end)
+		buttons[entry.id] = btn
+	end
+
+	local placeBar = Instance.new("Frame")
+	placeBar.Name = "PlaceConfirmBar"
+	placeBar.AnchorPoint = Vector2.new(0.5, 1)
+	placeBar.Position = UDim2.new(0.5, 0, 1, -76)
+	placeBar.Size = UDim2.fromOffset(210, 40)
+	placeBar.BackgroundTransparency = 1
+	placeBar.Visible = false
+	placeBar.Parent = gui
+
+	local confirmBtn = Instance.new("TextButton")
+	confirmBtn.Size = UDim2.fromOffset(100, 38)
+	confirmBtn.BackgroundColor3 = COLOR_GREEN
+	confirmBtn.BorderSizePixel = 0
+	confirmBtn.Font = Enum.Font.GothamBlack
+	confirmBtn.TextSize = 13
+	confirmBtn.TextColor3 = Color3.fromRGB(10, 20, 16)
+	confirmBtn.Text = "PLACE"
+	confirmBtn.Parent = placeBar
+	addCorner(confirmBtn, 8)
+	confirmBtn.Activated:Connect(function()
+		self:_confirmPlace()
+	end)
+
+	local cancelBtn = Instance.new("TextButton")
+	cancelBtn.Position = UDim2.fromOffset(110, 0)
+	cancelBtn.Size = UDim2.fromOffset(100, 38)
+	cancelBtn.BackgroundColor3 = COLOR_RED
+	cancelBtn.BorderSizePixel = 0
+	cancelBtn.Font = Enum.Font.GothamBlack
+	cancelBtn.TextSize = 13
+	cancelBtn.TextColor3 = COLOR_TEXT
+	cancelBtn.Text = "CANCEL"
+	cancelBtn.Parent = placeBar
+	addCorner(cancelBtn, 8)
+	cancelBtn.Activated:Connect(function()
+		self:_select(nil)
+	end)
+
+	local function updatePoints()
+		local pts = player:GetAttribute(EconomyContract.PlayerAttribute.DefenderPoints)
+		pointsLabel.Text = `{if type(pts) == "number" then pts else 0} PTS`
+	end
+	self._pointsConnection = player
+		:GetAttributeChangedSignal(EconomyContract.PlayerAttribute.DefenderPoints)
+		:Connect(updatePoints)
+	updatePoints()
+
+	self._inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not self._selectedArchetype then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.One then
+			self:_select("MachineGun")
+		elseif input.KeyCode == Enum.KeyCode.Two then
+			self:_select("Minigun")
+		elseif input.KeyCode == Enum.KeyCode.Three then
+			self:_select("Cannon")
+		elseif input.KeyCode == Enum.KeyCode.Four then
+			self:_select("Rocket")
+		elseif input.KeyCode == Enum.KeyCode.Escape then
+			self:_select(nil)
+		elseif input.KeyCode == Enum.KeyCode.Return then
+			self:_confirmPlace()
+		end
+	end)
+
+	self._renderConnection = RunService.RenderStepped:Connect(function()
+		local snapshot = self._roundController:GetSnapshot()
+		local activeVehicle = player:GetAttribute(VehicleContract.PlayerAttribute)
+		local driving = type(activeVehicle) == "string" and activeVehicle ~= ""
+		local visible = snapshot ~= nil
+			and snapshot.phase == "Active"
+			and PlayerRole.IsHuman(player)
+			and not driving
+		tray.Visible = visible
+		if not visible then
+			self:_select(nil)
+			placeBar.Visible = false
+			return
+		end
+
+		local pts = player:GetAttribute(EconomyContract.PlayerAttribute.DefenderPoints)
+		local balance = if type(pts) == "number" then pts else 0
+		for id, btn in buttons do
+			local cost = EconomyContract.GetPlacementCost(id) or 0
+			local selected = self._selectedArchetype == id
+			btn.BackgroundColor3 = if selected then Color3.fromRGB(40, 128, 120) else COLOR_PANEL
+			btn.TextColor3 = if balance >= cost then COLOR_TEXT else Color3.fromRGB(130, 140, 155)
+		end
+
+		placeBar.Visible = self._selectedArchetype ~= nil
+		if not self._selectedArchetype then
+			return
+		end
+		local camera = Workspace.CurrentCamera
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not camera or not root or not root:IsA("BasePart") then
+			return
+		end
+
+		self:_ensurePreview()
+		local vp = camera.ViewportSize
+		local ray = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local filter: { Instance } = { character }
+		if self._ghost then
+			table.insert(filter, self._ghost)
+		end
+		if self._rangeRing then
+			table.insert(filter, self._rangeRing)
+		end
+		params.FilterDescendantsInstances = filter
+		params.IgnoreWater = true
+
+		local hit = Workspace:Raycast(
+			ray.Origin,
+			ray.Direction * EconomyContract.MaxPlacementDistance,
+			params
+		)
+		local valid = false
+		local pos = root.Position + root.CFrame.LookVector * 20
+		if hit then
+			pos = hit.Position
+			local cost = EconomyContract.GetPlacementCost(self._selectedArchetype) or math.huge
+			valid = hit.Normal.Y >= EconomyContract.MinPlacementNormalY
+				and (pos - root.Position).Magnitude <= EconomyContract.MaxPlacementDistance
+				and balance >= cost
+		end
+		self._validPlacement = valid
+		self._placementPos = pos
+
+		local color = if valid then COLOR_GREEN else COLOR_RED
+		if self._ghost then
+			self._ghost.Color = color
+			self._ghost.CFrame = CFrame.new(pos + Vector3.new(0, 4, 0))
+		end
+		local profile = TurretDefinitions.Get(self._selectedArchetype)
+		if self._rangeRing and profile then
+			self._rangeRing.Color = color
+			self._rangeRing.Size = Vector3.new(0.4, profile.Range * 2, profile.Range * 2)
+			self._rangeRing.CFrame = CFrame.new(pos + Vector3.new(0, 0.35, 0))
+				* CFrame.Angles(0, 0, math.rad(90))
+		end
+	end)
+end
+
+function BuildController:Destroy()
+	self:_clearPreview()
+	for _, conn in { self._renderConnection, self._inputConnection, self._pointsConnection } do
+		if conn then
+			conn:Disconnect()
+		end
+	end
+	self._renderConnection = nil
+	self._inputConnection = nil
+	self._pointsConnection = nil
+	if self._screenGui then
+		self._screenGui:Destroy()
+		self._screenGui = nil
+	end
+end
+
+return BuildController

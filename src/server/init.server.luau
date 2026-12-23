@@ -11,7 +11,10 @@ Players.CharacterAutoLoads = false
 local CityCoreService = require(script.Services.CityCoreService)
 local CombatService = require(script.Services.CombatService)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DestructionService = require(script.Services.DestructionService)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuService = require(script.Services.KaijuService)
@@ -19,6 +22,7 @@ local LobbyService = require(script.Services.LobbyService)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local RoundService = require(script.Services.RoundService)
+local TurretPlacementService = require(script.Services.TurretPlacementService)
 local TurretService = require(script.Services.TurretService)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -43,14 +47,17 @@ local destructionStateRemote = getOrCreateRemoteEvent("DestructionState")
 local turretFiredRemote = getOrCreateRemoteEvent("TurretFired")
 local vehicleControlRemote = getOrCreateRemoteEvent("VehicleControl")
 local playerSettingsRemote = getOrCreateRemoteEvent("PlayerSettings")
+local turretActionRemote = getOrCreateRemoteEvent("TurretAction")
 
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
 local lobbyService = LobbyService.new()
 local roundService = RoundService.new(roundStateRemote)
+local economyService = EconomyService.new(roundService)
 
 local cityCoreService: any = nil
 local kaijuService: any = nil
+local turretService: any = nil
 
 local destructionService = DestructionService.new(
 	destructionStateRemote,
@@ -58,6 +65,17 @@ local destructionService = DestructionService.new(
 		playtestService:RecordStructureState(player, state)
 		if state == "Collapsed" then
 			roundService:RecordStructureCollapsed(player)
+			local energyVal = structure:GetAttribute(DestructibleContract.Attribute.EnergyValue)
+			economyService:AwardBioEnergy(
+				if kaijuService then kaijuService:GetKaijuPlayer() else nil,
+				if type(energyVal) == "number" and energyVal > 0
+					then energyVal
+					else EconomyContract.BioEnergyReward.StructureBaseFallback
+			)
+			local structureId = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
+			if turretService and type(structureId) == "string" then
+				turretService:HandleStructureCollapsed(structureId)
+			end
 		end
 		if cityCoreService then
 			cityCoreService:HandleStructureState(player, structure, state)
@@ -66,6 +84,7 @@ local destructionService = DestructionService.new(
 )
 
 cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
+	economyService:AwardBioEnergy(killerPlayer, EconomyContract.BioEnergyReward.CoreDestroyed)
 	if kaijuService then
 		kaijuService:HealKaiju(Config.Round.KaijuCoreKillHealFraction)
 	end
@@ -88,7 +107,31 @@ end)
 
 local enemyService = EnemyService.new(roundService)
 local factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
-local turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
+turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
+turretService:SetEconomyService(economyService)
+turretService:SetCallbacks({
+	onTurretCaptured = function(player, _turretId)
+		economyService:AwardPoints(player, EconomyContract.CaptureRewardPoints)
+	end,
+	onTurretDestroyed = function(_turretId, _model)
+		economyService:AwardBioEnergy(
+			kaijuService:GetKaijuPlayer(),
+			EconomyContract.BioEnergyReward.TurretDestroyed
+		)
+	end,
+	onTurretDamagedKaiju = function(ownerUserId, damage)
+		local owner = Players:GetPlayerByUserId(ownerUserId)
+		if owner then
+			economyService:AwardPoints(owner, damage * EconomyContract.DamagePointMultiplier)
+			roundService:RecordKaijuDamage(owner, damage)
+		end
+	end,
+	getKaijuDamageMultiplier = function()
+		return if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
+	end,
+})
+local turretPlacementService =
+	TurretPlacementService.new(turretActionRemote, roundService, economyService, turretService)
 local combatService = CombatService.new(
 	abilityRequestRemote,
 	abilityResultRemote,
@@ -98,14 +141,17 @@ local combatService = CombatService.new(
 	turretService,
 	function(attacker, amount)
 		roundService:RecordKaijuDamage(attacker, amount)
+		economyService:AwardPoints(attacker, amount * EconomyContract.DamagePointMultiplier)
 	end
 )
 
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
+		turretPlacementService:ClearRuntimeTurrets()
 		destructionService:ResetAll()
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
 			kaijuService:AssignRolesForRound(Config.Round.SoloAiCityCount)
+		economyService:ResetForRound(defenders, kaijuPlayer)
 		local assignedCities = cityCoreService:ResetForRound(defenders)
 		local isSoloAiCity = #defenders == 0
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
@@ -148,11 +194,13 @@ playtestService:Start()
 prototypeWorldService:Start()
 lobbyService:Start()
 destructionService:Start()
+economyService:Start()
 cityCoreService:Start()
 kaijuService:Start()
 enemyService:Start()
 factoryService:Start()
 turretService:Start()
+turretPlacementService:Start()
 combatService:Start()
 roundService:Start()
 
@@ -167,10 +215,12 @@ end
 game:BindToClose(function()
 	settingsConnection:Disconnect()
 	combatService:Stop()
+	turretPlacementService:Stop()
 	turretService:Stop()
 	factoryService:Stop()
 	enemyService:Stop()
 	cityCoreService:Stop()
+	economyService:Stop()
 	destructionService:Stop()
 	kaijuService:Stop()
 	roundService:Stop()
