@@ -8,13 +8,13 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local ACTION_FIRE = "TankCannonFire"
 local ACTION_EXIT = "TankDriverExit"
-local TOUCH_BUTTON_MIN_SIZE = 72
-local TOUCH_BUTTON_MAX_SIZE = 92
-local TOUCH_BUTTON_HEIGHT_RATIO = 0.24
+-- Above Roblox's own jump and vehicle-seat bindings, which share these keys.
+local SEAT_PRIORITY = Enum.ContextActionPriority.High.Value
 local player = Players.LocalPlayer
 
 local VehicleController = {}
@@ -32,50 +32,6 @@ local function findVehicle(vehicleId: string): Model?
 	return nil
 end
 
-local function styleTouchButton(button: ImageButton, color: Color3, size: number)
-	button.AnchorPoint = Vector2.zero
-	button.Size = UDim2.fromOffset(size, size)
-	button.ImageColor3 = color
-
-	local stroke = button:FindFirstChild("VehicleButtonStroke")
-	if not stroke then
-		stroke = Instance.new("UIStroke")
-		stroke.Name = "VehicleButtonStroke"
-		stroke.Color = Color3.fromRGB(240, 246, 255)
-		stroke.Thickness = 3
-		stroke.Transparency = 0.18
-		stroke.Parent = button
-	end
-	local corner = button:FindFirstChild("VehicleButtonCorner")
-	if not corner then
-		corner = Instance.new("UICorner")
-		corner.Name = "VehicleButtonCorner"
-		corner.CornerRadius = UDim.new(1, 0)
-		corner.Parent = button
-	end
-end
-
-local function overlaps(
-	position: Vector2,
-	buttonSize: number,
-	buttonFrame: GuiObject,
-	other: GuiObject,
-	clearance: number
-): boolean
-	if not other.Visible or other.AbsoluteSize.X <= 0 or other.AbsoluteSize.Y <= 0 then
-		return false
-	end
-	local topLeft = buttonFrame.AbsolutePosition + position
-	local bottomRight = topLeft + Vector2.new(buttonSize, buttonSize)
-	local padding = Vector2.new(clearance, clearance)
-	local otherTopLeft = other.AbsolutePosition - padding
-	local otherBottomRight = other.AbsolutePosition + other.AbsoluteSize + padding
-	return topLeft.X < otherBottomRight.X
-		and bottomRight.X > otherTopLeft.X
-		and topLeft.Y < otherBottomRight.Y
-		and bottomRight.Y > otherTopLeft.Y
-end
-
 function VehicleController.new(vehicleControlRemote: RemoteEvent, aimController: any)
 	local self = setmetatable({}, VehicleController)
 	self._vehicleControlRemote = vehicleControlRemote
@@ -91,8 +47,7 @@ function VehicleController.new(vehicleControlRemote: RemoteEvent, aimController:
 	self._tagAddedConnection = nil :: RBXScriptConnection?
 	self._tagRemovedConnection = nil :: RBXScriptConnection?
 	self._renderConnection = nil :: RBXScriptConnection?
-	self._layoutSizeConnection = nil :: RBXScriptConnection?
-	self._layoutPositionConnection = nil :: RBXScriptConnection?
+	self._releaseButtons = nil :: (() -> ())?
 	return self
 end
 
@@ -111,78 +66,17 @@ function VehicleController:_send(action: string)
 	end
 	self._sequence += 1
 	local seat = self._seat
+	local barrel = self._vehicle:FindFirstChild(VehicleContract.Authoring.BarrelName, true)
 	self._vehicleControlRemote:FireServer({
 		action = action,
 		vehicleId = self._vehicleId,
 		sequence = self._sequence,
 		throttle = if seat then seat.ThrottleFloat else 0,
 		steer = if seat then seat.SteerFloat else 0,
-		aimDirection = self._aimController:GetAimDirection(),
+		aimDirection = self._aimController:GetAimDirectionFrom(
+			if barrel and barrel:IsA("BasePart") then barrel.Position else nil
+		),
 	})
-end
-
-function VehicleController:_layoutTouchButtons()
-	local fireButton = ContextActionService:GetButton(ACTION_FIRE)
-	local exitButton = ContextActionService:GetButton(ACTION_EXIT)
-	if
-		not fireButton
-		or not fireButton:IsA("ImageButton")
-		or not exitButton
-		or not exitButton:IsA("ImageButton")
-	then
-		return
-	end
-	fireButton.Name = "TankFireTouchButton"
-	exitButton.Name = "TankExitTouchButton"
-	local buttonFrame = fireButton.Parent
-	if not buttonFrame or not buttonFrame:IsA("GuiObject") then
-		return
-	end
-
-	local frameSize = buttonFrame.AbsoluteSize
-	local buttonSize = math.clamp(
-		math.round(frameSize.Y * TOUCH_BUTTON_HEIGHT_RATIO),
-		TOUCH_BUTTON_MIN_SIZE,
-		TOUCH_BUTTON_MAX_SIZE
-	)
-	local gap = math.max(14, math.round(buttonSize * 0.18))
-	local firePosition = Vector2.new(
-		math.max(gap, math.round(frameSize.X - gap - buttonSize)),
-		math.max(gap, math.round(frameSize.Y - gap - buttonSize))
-	)
-	local exitPosition =
-		Vector2.new(firePosition.X, math.max(gap, firePosition.Y - buttonSize - gap))
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local jumpButton = playerGui and playerGui:FindFirstChild("JumpButton", true)
-	if
-		jumpButton
-		and jumpButton:IsA("GuiObject")
-		and (
-			overlaps(firePosition, buttonSize, buttonFrame, jumpButton, gap)
-			or overlaps(exitPosition, buttonSize, buttonFrame, jumpButton, gap)
-		)
-	then
-		local jumpLeft = jumpButton.AbsolutePosition.X - buttonFrame.AbsolutePosition.X
-		local left = math.max(gap, math.round(jumpLeft - gap - buttonSize))
-		firePosition = Vector2.new(left, firePosition.Y)
-		exitPosition = Vector2.new(left, exitPosition.Y)
-	end
-
-	ContextActionService:SetPosition(ACTION_FIRE, UDim2.fromOffset(firePosition.X, firePosition.Y))
-	ContextActionService:SetPosition(ACTION_EXIT, UDim2.fromOffset(exitPosition.X, exitPosition.Y))
-	styleTouchButton(fireButton, Color3.fromRGB(230, 123, 45), buttonSize)
-	styleTouchButton(exitButton, Color3.fromRGB(70, 86, 105), buttonSize)
-end
-
-function VehicleController:_disconnectLayout()
-	if self._layoutSizeConnection then
-		self._layoutSizeConnection:Disconnect()
-		self._layoutSizeConnection = nil
-	end
-	if self._layoutPositionConnection then
-		self._layoutPositionConnection:Disconnect()
-		self._layoutPositionConnection = nil
-	end
 end
 
 function VehicleController:_bindActions()
@@ -190,48 +84,40 @@ function VehicleController:_bindActions()
 		return
 	end
 	self._actionsBound = true
-	ContextActionService:BindAction(ACTION_FIRE, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin then
-			local now = os.clock()
-			if now - self._lastFireAt >= Config.Factories.TankPlayerFireIntervalSeconds then
-				self._lastFireAt = now
-				self:_send(VehicleContract.ControlAction.Fire)
+	ContextActionService:BindActionAtPriority(
+		ACTION_FIRE,
+		function(_actionName, inputState)
+			if inputState == Enum.UserInputState.Begin then
+				local now = os.clock()
+				if now - self._lastFireAt >= Config.Factories.TankPlayerFireIntervalSeconds then
+					self._lastFireAt = now
+					self:_send(VehicleContract.ControlAction.Fire)
+				end
 			end
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
+			return Enum.ContextActionResult.Sink
+		end,
+		true,
+		SEAT_PRIORITY,
+		Enum.UserInputType.MouseButton1,
+		Enum.KeyCode.F,
+		Enum.KeyCode.ButtonR2
+	)
 	ContextActionService:SetTitle(ACTION_FIRE, "FIRE")
 	ContextActionService:SetDescription(ACTION_FIRE, "Fire the tank cannon at the reticle")
 
-	ContextActionService:BindAction(ACTION_EXIT, function(_actionName, inputState)
+	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_actionName, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			self:_send(VehicleContract.ControlAction.Exit)
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
+	end, true, SEAT_PRIORITY, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
 	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
 	ContextActionService:SetDescription(ACTION_EXIT, "Leave the tank and return control to AI")
 
-	task.defer(function()
-		if not self._actionsBound then
-			return
-		end
-		self:_layoutTouchButtons()
-		local button = ContextActionService:GetButton(ACTION_FIRE)
-		local buttonFrame = button and button.Parent
-		if buttonFrame and buttonFrame:IsA("GuiObject") then
-			self._layoutSizeConnection = buttonFrame
-				:GetPropertyChangedSignal("AbsoluteSize")
-				:Connect(function()
-					self:_layoutTouchButtons()
-				end)
-			self._layoutPositionConnection = buttonFrame
-				:GetPropertyChangedSignal("AbsolutePosition")
-				:Connect(function()
-					self:_layoutTouchButtons()
-				end)
-		end
-	end)
+	self._releaseButtons = TouchButtons.Arrange({
+		{ action = ACTION_FIRE, color = TouchButtons.Color.Fire },
+		{ action = ACTION_EXIT, color = TouchButtons.Color.Exit },
+	})
 end
 
 function VehicleController:_unbindActions()
@@ -241,7 +127,10 @@ function VehicleController:_unbindActions()
 	self._actionsBound = false
 	ContextActionService:UnbindAction(ACTION_FIRE)
 	ContextActionService:UnbindAction(ACTION_EXIT)
-	self:_disconnectLayout()
+	if self._releaseButtons then
+		self._releaseButtons()
+		self._releaseButtons = nil
+	end
 end
 
 function VehicleController:_refreshVehicle()

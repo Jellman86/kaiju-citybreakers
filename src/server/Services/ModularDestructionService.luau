@@ -51,6 +51,72 @@ function ModularDestructionService.new(
 	return self
 end
 
+local FRAME_COLOR = Color3.fromRGB(226, 224, 214)
+local GLASS_COLOR = Color3.fromRGB(38, 74, 98)
+local LIT_COLORS = {
+	Color3.fromRGB(255, 205, 96),
+	Color3.fromRGB(255, 170, 60),
+	Color3.fromRGB(206, 226, 240),
+}
+
+-- Trim is parented to its chunk, so it disappears when the chunk breaks off.
+local function addTrim(
+	chunk: BasePart,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material
+)
+	local part = Instance.new("Part")
+	part.Name = "Trim"
+	part.Size = size
+	part.CFrame = chunk.CFrame * offset
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Parent = chunk
+end
+
+local function addWindows(chunk: BasePart, faces: { Vector3 }, rows: number, random: Random)
+	for _, normal in faces do
+		local facing = CFrame.lookAt(Vector3.zero, normal)
+		local alongX = math.abs(normal.X) > 0.5
+		local width = if alongX then chunk.Size.Z else chunk.Size.X
+		local depth = (if alongX then chunk.Size.X else chunk.Size.Z) / 2
+		local columns = math.max(2, math.round(width / 9))
+		local rowHeight = chunk.Size.Y / rows
+		local columnWidth = width / columns
+		for row = 1, rows do
+			local y = -chunk.Size.Y / 2 + rowHeight * (row - 0.5)
+			for column = 1, columns do
+				local x = -width / 2 + columnWidth * (column - 0.5)
+				local color = if random:NextNumber() < 0.24
+					then LIT_COLORS[random:NextInteger(1, #LIT_COLORS)]
+					else GLASS_COLOR:Lerp(Color3.fromRGB(70, 128, 150), random:NextNumber())
+				addTrim(
+					chunk,
+					Vector3.new(columnWidth - 1.4, rowHeight - 2, 0.5),
+					facing * CFrame.new(x, y, -depth),
+					color,
+					Enum.Material.SmoothPlastic
+				)
+			end
+		end
+	end
+end
+
+local function setTrimVisible(chunk: BasePart, visible: boolean)
+	for _, child in chunk:GetChildren() do
+		if child:IsA("BasePart") then
+			child.Transparency = if visible then 0 else 1
+		end
+	end
+end
+
 function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 	local existing = workspace:FindFirstChild("ModularPrototypeTowers")
 	if existing then
@@ -86,7 +152,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		color: Color3,
 		material: Enum.Material,
 		tier: number
-	)
+	): BasePart
 		idx += 1
 		local chunk = Instance.new("Part")
 		chunk.Name = name
@@ -106,10 +172,11 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		chunk:SetAttribute(DestructibleContract.Attribute.StructureId, "modular_hero_tower_alpha")
 		chunk.Parent = tower
 		CollectionService:AddTag(chunk, ModularDestructibleContract.ChunkTag)
+		return chunk
 	end
 
 	-- Tier 1: 4 load-bearing ground-floor pillars/bays (indices 1..4).
-	local baseColor = Color3.fromRGB(82, 96, 114)
+	local baseColor = Color3.fromRGB(46, 60, 82)
 	addChunk(
 		"Base_NW",
 		Vector3.new(20, 26, 20),
@@ -144,13 +211,13 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 	)
 
 	-- Tier 2: 4 mid-floor facade bays (indices 5..8).
-	local midColor = Color3.fromRGB(108, 128, 152)
+	local midColor = FRAME_COLOR
 	addChunk(
 		"Mid_NW",
 		Vector3.new(20, 28, 20),
 		Vector3.new(-11, 40, -11),
 		midColor,
-		Enum.Material.Glass,
+		Enum.Material.Concrete,
 		2
 	)
 	addChunk(
@@ -158,7 +225,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(20, 28, 20),
 		Vector3.new(11, 40, -11),
 		midColor,
-		Enum.Material.Glass,
+		Enum.Material.Concrete,
 		2
 	)
 	addChunk(
@@ -166,7 +233,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(20, 28, 20),
 		Vector3.new(-11, 40, 11),
 		midColor,
-		Enum.Material.Glass,
+		Enum.Material.Concrete,
 		2
 	)
 	addChunk(
@@ -174,18 +241,18 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(20, 28, 20),
 		Vector3.new(11, 40, 11),
 		midColor,
-		Enum.Material.Glass,
+		Enum.Material.Concrete,
 		2
 	)
 
 	-- Tier 3: 2 upper-floor structural wings (indices 9..10).
-	local topColor = Color3.fromRGB(64, 82, 102)
+	local topColor = FRAME_COLOR
 	addChunk(
 		"Upper_W",
 		Vector3.new(20, 28, 42),
 		Vector3.new(-11, 68, 0),
 		topColor,
-		Enum.Material.SmoothPlastic,
+		Enum.Material.Concrete,
 		3
 	)
 	addChunk(
@@ -193,7 +260,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(20, 28, 42),
 		Vector3.new(11, 68, 0),
 		topColor,
-		Enum.Material.SmoothPlastic,
+		Enum.Material.Concrete,
 		3
 	)
 
@@ -202,18 +269,74 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		"CrownCore",
 		Vector3.new(28, 20, 28),
 		Vector3.new(0, 92, 0),
-		Color3.fromRGB(52, 70, 90),
+		FRAME_COLOR,
 		Enum.Material.Metal,
 		4
 	)
 	addChunk(
 		"RoofSlab",
-		Vector3.new(46, 5, 46),
+		Vector3.new(34, 5, 34),
 		Vector3.new(0, 104.5, 0),
 		Color3.fromRGB(48, 60, 74),
 		Enum.Material.Concrete,
 		5
 	)
+
+	local random = Random.new(11)
+	for _, chunk in tower:GetChildren() do
+		if not chunk:IsA("BasePart") then
+			continue
+		end
+		local offset = chunk.Position - origin
+		local tier = chunk:GetAttribute("StructuralTier")
+		local faces = {} :: { Vector3 }
+		-- Only outward faces are ever seen until a neighbour is gone.
+		if math.abs(offset.X) > 1 then
+			table.insert(faces, Vector3.new(math.sign(offset.X), 0, 0))
+		end
+		if math.abs(offset.Z) > 1 then
+			table.insert(faces, Vector3.new(0, 0, math.sign(offset.Z)))
+		end
+		if tier == 3 then
+			table.insert(faces, Vector3.zAxis)
+			table.insert(faces, -Vector3.zAxis)
+		elseif tier == 4 then
+			faces = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
+		end
+		if tier ~= 5 then
+			addWindows(chunk, faces, if tier == 4 then 2 else 3, random)
+			-- A belt course hides the joint between one tier and the next.
+			addTrim(
+				chunk,
+				Vector3.new(chunk.Size.X + 1.8, 1.6, chunk.Size.Z + 1.8),
+				CFrame.new(0, chunk.Size.Y / 2 - 0.4, 0),
+				if tier == 1 then Color3.fromRGB(46, 60, 82) else FRAME_COLOR,
+				Enum.Material.Concrete
+			)
+		else
+			addTrim(
+				chunk,
+				Vector3.new(chunk.Size.X + 0.6, 1.4, chunk.Size.Z + 0.6),
+				CFrame.new(0, 0.6, 0),
+				Color3.fromRGB(62, 214, 200),
+				Enum.Material.SmoothPlastic
+			)
+			addTrim(
+				chunk,
+				Vector3.new(14, 7, 10),
+				CFrame.new(-4, 6, 3),
+				FRAME_COLOR,
+				Enum.Material.Concrete
+			)
+			addTrim(
+				chunk,
+				Vector3.new(1, 34, 1),
+				CFrame.new(8, 19, -6),
+				Color3.fromRGB(150, 160, 172),
+				Enum.Material.Metal
+			)
+		end
+	end
 
 	tower:SetAttribute(ModularDestructibleContract.Attribute.ChunkCount, idx)
 	return tower
@@ -290,6 +413,7 @@ function ModularDestructionService:_destroyChunkInternal(
 	record.destroyedMask =
 		ModularDestructibleContract.SetChunkDestroyed(record.destroyedMask, chunk.index)
 	chunk.part.Transparency = 1
+	setTrimVisible(chunk.part, false)
 	chunk.part.CanCollide = false
 	chunk.part.CanQuery = false
 	record.model:SetAttribute(
@@ -422,6 +546,7 @@ function ModularDestructionService:ResetAll()
 		for _, chunk in record.chunks do
 			if chunk.part.Parent then
 				chunk.part.Transparency = chunk.originalTransparency
+				setTrimVisible(chunk.part, true)
 				chunk.part.CanCollide = true
 				chunk.part.CanQuery = true
 			end

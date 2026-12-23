@@ -351,6 +351,9 @@ turretService:Start()
 turretPlacementService:Start()
 combatService:Start()
 aiKaijuService:Start()
+task.spawn(function()
+	lobbyService:SetStatue(aiKaijuService:CreateStatue(Config.Lobby.StatueScale))
+end)
 roundService:Start()
 
 -- StudioTestService is unavailable to live experience servers. Keep the test

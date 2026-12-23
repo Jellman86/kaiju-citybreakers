@@ -6,11 +6,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local ACTION_UP = "HeliClimb"
 local ACTION_DOWN = "HeliDescend"
 local ACTION_EXIT = "MobilityExit"
+-- Above Roblox's own jump and vehicle-seat bindings, which share these keys.
+local SEAT_PRIORITY = Enum.ContextActionPriority.High.Value
 local player = Players.LocalPlayer
 
 local MobilityVehicleController = {}
@@ -24,6 +27,7 @@ function MobilityVehicleController.new(mobilityRemote: RemoteEvent)
 	self._seat = nil :: VehicleSeat?
 	self._climb = 0
 	self._bound = false
+	self._releaseButtons = nil :: (() -> ())?
 	self._accumulator = 0
 	self._seatRetryAt = 0
 	self._lastThrottle = 0
@@ -50,27 +54,34 @@ function MobilityVehicleController:_bind()
 		return
 	end
 	self._bound = true
-	ContextActionService:BindAction(ACTION_EXIT, function(_name, state)
+	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_name, state)
 		if state == Enum.UserInputState.Begin and self._vehicleId ~= "" then
 			self._remote:FireServer({ action = "exit", vehicleId = self._vehicleId })
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
+	end, true, SEAT_PRIORITY, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
 	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
+	local buttons = { { action = ACTION_EXIT, color = TouchButtons.Color.Exit } }
 
 	if self._kind == "ArcadeHeli" then
-		ContextActionService:BindAction(ACTION_UP, function(_name, state)
+		ContextActionService:BindActionAtPriority(ACTION_UP, function(_name, state)
 			self._climb = if state == Enum.UserInputState.Begin then 1 else 0
 			return Enum.ContextActionResult.Sink
-		end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+		end, true, SEAT_PRIORITY, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
 		ContextActionService:SetTitle(ACTION_UP, "UP")
 
-		ContextActionService:BindAction(ACTION_DOWN, function(_name, state)
+		ContextActionService:BindActionAtPriority(ACTION_DOWN, function(_name, state)
 			self._climb = if state == Enum.UserInputState.Begin then -1 else 0
 			return Enum.ContextActionResult.Sink
-		end, true, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonL1)
+		end, true, SEAT_PRIORITY, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonL1)
 		ContextActionService:SetTitle(ACTION_DOWN, "DOWN")
+		buttons = {
+			{ action = ACTION_DOWN, color = TouchButtons.Color.Move },
+			{ action = ACTION_UP, color = TouchButtons.Color.Move },
+			{ action = ACTION_EXIT, color = TouchButtons.Color.Exit },
+		}
 	end
+	self._releaseButtons = TouchButtons.Arrange(buttons)
 end
 
 function MobilityVehicleController:_unbind()
@@ -79,6 +90,10 @@ function MobilityVehicleController:_unbind()
 	end
 	self._bound = false
 	self._climb = 0
+	if self._releaseButtons then
+		self._releaseButtons()
+		self._releaseButtons = nil
+	end
 	ContextActionService:UnbindAction(ACTION_EXIT)
 	ContextActionService:UnbindAction(ACTION_UP)
 	ContextActionService:UnbindAction(ACTION_DOWN)

@@ -1,7 +1,5 @@
 --!strict
 
-local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -22,14 +20,20 @@ local EvolutionController = require(script.Controllers.EvolutionController)
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local HudController = require(script.Controllers.HudController)
 local HorizonController = require(script.Controllers.HorizonController)
+local InteractController = require(script.Controllers.InteractController)
 local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
 local ModularDestructionController = require(script.Controllers.ModularDestructionController)
-local RotorController = require(script.Controllers.RotorController)
 local RoundController = require(script.Controllers.RoundController)
+local SeatController = require(script.Controllers.SeatController)
 local TacticalMapController = require(script.Controllers.TacticalMapController)
+local TitleController = require(script.Controllers.TitleController)
 local TurretEffectsController = require(script.Controllers.TurretEffectsController)
 local TurretPilotController = require(script.Controllers.TurretPilotController)
+local TurretStatusController = require(script.Controllers.TurretStatusController)
 local VehicleController = require(script.Controllers.VehicleController)
+local VehicleMotionController = require(script.Controllers.VehicleMotionController)
+
+TitleController.Start()
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local roundStateRemote = remotes:WaitForChild("RoundState") :: RemoteEvent
@@ -68,6 +72,7 @@ local factoryObjectiveController = FactoryObjectiveController.new()
 local tacticalMapController = TacticalMapController.new(roundController)
 local turretEffectsController = TurretEffectsController.new(turretFiredRemote)
 local turretPilotController = TurretPilotController.new(turretActionRemote, aimController)
+local turretStatusController = TurretStatusController.new()
 local vehicleController = VehicleController.new(vehicleControlRemote, aimController)
 
 roundController:Start()
@@ -99,25 +104,11 @@ factoryObjectiveController:Start()
 tacticalMapController:Start()
 turretEffectsController:Start()
 turretPilotController:Start()
+turretStatusController:Start()
 vehicleController:Start()
-RotorController.Start()
-
--- Disable world ProximityPrompts while seated or piloting so pressing E to
--- exit a vehicle or turret can never trigger another E prompt behind it.
-local localPlayer = Players.LocalPlayer
-local function syncPromptEnabled()
-	local v = localPlayer:GetAttribute("ActiveVehicleId")
-	local t = localPlayer:GetAttribute("ActiveTurretId")
-	local m = localPlayer:GetAttribute("ActiveMobilityVehicleId")
-	local busy = (type(v) == "string" and v ~= "")
-		or (type(t) == "string" and t ~= "")
-		or (type(m) == "string" and m ~= "")
-	ProximityPromptService.Enabled = not busy
-end
-for _, attr in { "ActiveVehicleId", "ActiveTurretId", "ActiveMobilityVehicleId" } do
-	localPlayer:GetAttributeChangedSignal(attr):Connect(syncPromptEnabled)
-end
-syncPromptEnabled()
+VehicleMotionController.Start()
+InteractController.Start()
+SeatController.Start()
 
 -- Never load Studio-only test dependencies in a live client. In particular,
 -- this lets the HUD and controls start even though StudioTestService does not

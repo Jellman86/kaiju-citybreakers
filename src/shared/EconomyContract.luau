@@ -15,7 +15,7 @@ EconomyContract.CaptureRewardPoints = 120
 EconomyContract.UpkeepIntervalSeconds = 4
 EconomyContract.UpkeepBasePoints = 2
 EconomyContract.UpkeepMaxBuildingBonus = 5
-EconomyContract.DamagePointMultiplier = 0.8
+EconomyContract.DamagePointMultiplier = 0.35
 EconomyContract.ManualPilotPointBonus = 1.35
 
 EconomyContract.BioEnergyReward = table.freeze({

@@ -408,6 +408,7 @@ local function makeVehicleProxy(archetype: VehicleArchetype): (
 		driverSeat = seat
 
 		local prompt = Instance.new("ProximityPrompt")
+		prompt.Style = Enum.ProximityPromptStyle.Custom
 		prompt.Name = VehicleContract.Authoring.DriverPromptName
 		prompt.ActionText = "Drive Tank"
 		prompt.ObjectText = "Allied Tank"
@@ -935,6 +936,7 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 	model:SetAttribute(VehicleContract.Attribute.TargetEntityId, "")
 	model:SetAttribute(VehicleContract.Attribute.AttackSequence, 0)
 	model:SetAttribute(VehicleContract.Attribute.DriverUserId, 0)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	CollectionService:AddTag(model, VehicleContract.Tag)
 	local vehicleRecord: VehicleRecord = {
 		id = id,

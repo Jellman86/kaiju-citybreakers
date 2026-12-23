@@ -323,6 +323,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 			return
 		end
 		humanoid.MaxHealth = self:GetStartingKaijuHealth()
+		humanoid.BreakJointsOnDeath = false
 		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed
 		humanoid.CameraOffset = Vector3.new(0, Config.StarterKaiju.CameraFocusHeight, 0)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
@@ -357,6 +358,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
 		local ff = Instance.new("ForceField")
 		ff.Name = "SpawnProtection"
+		ff.Visible = false
 		ff.Parent = character
 		task.delay(Config.Round.SpawnProtectionSeconds, function()
 			if ff.Parent then
@@ -396,6 +398,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 				if self._onKaijuDefeated then
 					self._onKaijuDefeated()
 				end
+				BrontideRig.Topple(character, rootPart)
 				return
 			end
 			local delaySeconds = if self._roundActive

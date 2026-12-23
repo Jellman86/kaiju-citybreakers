@@ -345,7 +345,7 @@ function TurretService:_syncTierVisuals(record: TurretRecord)
 		local show = record.health > 0 and ownerTeam == PlayerRole.Human
 		record.pilotPrompt.Enabled = show
 		if show then
-			record.pilotPrompt.ActionText = if record.pilot then "Reclaim Seat" else "Pilot Turret"
+			record.pilotPrompt.ActionText = if record.pilot then "Take it back" else "Man the gun"
 		end
 	end
 end
@@ -571,17 +571,11 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 		local hit = workspace:Raycast(record.muzzle.Position, dir * record.profile.Range, params)
 		local endPos = if hit then hit.Position else targetPos
 		if hit then
-			local modelHit = hit.Instance:FindFirstAncestorOfClass("Model")
-			local humanoid = modelHit and modelHit:FindFirstChildOfClass("Humanoid")
-			local targetPlayer = modelHit and Players:GetPlayerFromCharacter(modelHit)
-			if
-				humanoid
-				and humanoid.Health > 0
-				and (
-					(targetPlayer and PlayerRole.IsKaiju(targetPlayer))
-					or KaijuLocator.AiFromPart(hit.Instance) ~= nil
-				)
-			then
+			local kaiju = KaijuLocator.Character()
+			local humanoid = kaiju
+				and hit.Instance:IsDescendantOf(kaiju)
+				and kaiju:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 then
 				local dmg = record.profile.KaijuDamage * tierStats.damageMultiplier
 				if self._getKaijuDamageMultiplier then
 					dmg *= self._getKaijuDamageMultiplier()
@@ -675,29 +669,41 @@ function TurretService:_register(instance: Instance)
 	local isRuntimePlaced = instance:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
 	local ownerAttr = instance:GetAttribute(TurretContract.Attribute.OwnerUserId)
 	local supportAttr = instance:GetAttribute(TurretContract.Attribute.SupportStructureId)
+	-- Prompts live at the middle of the emplacement; the muzzle can be thirty
+	-- studs from anyone standing beside the gun.
+	local promptAnchor = instance:FindFirstChild("PromptAnchor", true)
+	if not promptAnchor then
+		promptAnchor = Instance.new("Attachment")
+		promptAnchor.Name = "PromptAnchor"
+		promptAnchor.Parent = instance.PrimaryPart or captureZone or muzzle
+		promptAnchor.WorldPosition = instance:GetPivot().Position + Vector3.new(0, 6, 0)
+	end
+	local displayName = string.gsub(profile.Id, "(%l)(%u)", "%1 %2")
 	local upgradePrompt = Instance.new("ProximityPrompt")
+	upgradePrompt.Style = Enum.ProximityPromptStyle.Custom
 	upgradePrompt.Name = "UpgradeTurretPrompt"
-	upgradePrompt.ObjectText = profile.Id
+	upgradePrompt.ObjectText = displayName
 	upgradePrompt.ActionText = "Upgrade T2 (120 pts)"
 	upgradePrompt.KeyboardKeyCode = Enum.KeyCode.U
 	upgradePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	upgradePrompt.HoldDuration = 0
-	upgradePrompt.MaxActivationDistance = 24
+	upgradePrompt.MaxActivationDistance = 28
 	upgradePrompt.RequiresLineOfSight = false
 	upgradePrompt.Enabled = false
-	upgradePrompt.Parent = muzzle
+	upgradePrompt.Parent = promptAnchor
 
 	local pilotPrompt = Instance.new("ProximityPrompt")
+	pilotPrompt.Style = Enum.ProximityPromptStyle.Custom
 	pilotPrompt.Name = "PilotTurretPrompt"
-	pilotPrompt.ObjectText = profile.Id
-	pilotPrompt.ActionText = "Pilot Turret"
+	pilotPrompt.ObjectText = displayName
+	pilotPrompt.ActionText = "Man the gun"
 	pilotPrompt.KeyboardKeyCode = Enum.KeyCode.E
 	pilotPrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	pilotPrompt.HoldDuration = 0
-	pilotPrompt.MaxActivationDistance = 24
+	pilotPrompt.MaxActivationDistance = 28
 	pilotPrompt.RequiresLineOfSight = false
 	pilotPrompt.Enabled = false
-	pilotPrompt.Parent = muzzle
+	pilotPrompt.Parent = promptAnchor
 
 	local record: TurretRecord = {
 		model = instance,

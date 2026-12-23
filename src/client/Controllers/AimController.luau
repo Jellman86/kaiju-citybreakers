@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -7,8 +8,9 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
 local AimController = {}
 AimController.__index = AimController
@@ -23,18 +25,12 @@ type AimJoint = Motor6D | AnimationConstraint
 
 local function usesCameraFacing(): boolean
 	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
+		-- Between rounds the pointer belongs to the menus.
+		and player:GetAttribute("RoundActive") == true
 		and player:GetAttribute("MenuOpen") ~= true
+		and player:GetAttribute("MapOpen") ~= true
 		and player:GetAttribute("NeedsEvacuation") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-end
-
-local function isDrivingVehicle(): boolean
-	local vehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-	local mobilityId = player:GetAttribute("ActiveMobilityVehicleId")
-	local turretId = player:GetAttribute("ActiveTurretId")
-	return (type(vehicleId) == "string" and vehicleId ~= "")
-		or (type(mobilityId) == "string" and mobilityId ~= "")
-		or (type(turretId) == "string" and turretId ~= "")
 end
 
 local function getCharacterParts(): (Humanoid?, BasePart?)
@@ -102,6 +98,7 @@ function AimController.new()
 	self._roleConnection = nil :: RBXScriptConnection?
 	self._smoothedAimDirection = nil :: Vector3?
 	self._latestAimDirection = nil :: Vector3?
+	self._latestAimPoint = nil :: Vector3?
 	self._aimViewportPoint = nil :: Vector2?
 
 	return self
@@ -110,6 +107,7 @@ end
 function AimController:_resetAim()
 	self._smoothedAimDirection = nil
 	self._latestAimDirection = nil
+	self._latestAimPoint = nil
 	self._aimViewportPoint = nil
 end
 
@@ -123,8 +121,10 @@ end
 
 function AimController:_updateAimViewportPoint(camera: Camera): Vector2
 	local viewportSize = camera.ViewportSize
+	-- The offset clears the player's own body; a gun or vehicle sits in the middle.
 	local horizontalOffset = if UserInputService.PreferredInput
-			== Enum.PreferredInput.KeyboardAndMouse
+				== Enum.PreferredInput.KeyboardAndMouse
+			and ControlMode.Get() == "OnFoot"
 		then Config.Combat.DesktopReticleHorizontalOffsetFraction
 		else 0
 	local point = Vector2.new(viewportSize.X * (0.5 + horizontalOffset), viewportSize.Y * 0.5)
@@ -157,6 +157,14 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 	if seatedModel then
 		table.insert(aimFilter, seatedModel)
 	end
+	local mode, operatedId = ControlMode.Get()
+	if mode == "Turret" then
+		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+			if turret:GetAttribute(TurretContract.Attribute.Id) == operatedId then
+				table.insert(aimFilter, turret)
+			end
+		end
+	end
 	raycastParams.FilterDescendantsInstances = aimFilter
 	raycastParams.IgnoreWater = false
 	local result = Workspace:Raycast(
@@ -167,6 +175,7 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 	local targetPosition = if result
 		then result.Position
 		else aimRay.Origin + aimRay.Direction.Unit * Config.Combat.AimQueryRange
+	self._latestAimPoint = targetPosition
 	local character = player.Character
 	local head = if character then character:FindFirstChild("Head") else nil
 	local firingOrigin = if head and head:IsA("BasePart") then head.Position else rootPart.Position
@@ -198,7 +207,7 @@ function AimController:_updateFacing(deltaTime: number)
 	local desiredDirection = self:_getDesiredAimDirection(rootPart, camera)
 	self._latestAimDirection = desiredDirection
 
-	if isDrivingVehicle() then
+	if ControlMode.Get() ~= "OnFoot" then
 		if humanoid.AutoRotate then
 			humanoid.AutoRotate = false
 		end
@@ -249,6 +258,18 @@ function AimController:GetAimDirection(): Vector3
 		return self:_getDesiredAimDirection(rootPart, camera)
 	end
 	return if rootPart then rootPart.CFrame.LookVector else -Vector3.zAxis
+end
+
+-- For weapons that do not fire from the character's head.
+function AimController:GetAimDirectionFrom(origin: Vector3?): Vector3
+	local point = self._latestAimPoint
+	if origin and point then
+		local offset = point - origin
+		if offset.Magnitude > 1 then
+			return offset.Unit
+		end
+	end
+	return self:GetAimDirection()
 end
 
 function AimController:GetAimViewportPoint(): Vector2

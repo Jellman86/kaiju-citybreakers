@@ -79,7 +79,9 @@ local function createShellPart(
 	part.Material = material
 	part.Anchored = false
 	part.CanCollide = false
-	part.CanQuery = false
+	-- The rounded pieces are the flesh: what a player can see, a shell can hit. The
+	-- avatar underneath has no tail, hunch or shoulders of its own.
+	part.CanQuery = shape == "Ellipsoid"
 	part.CanTouch = false
 	part.Massless = true
 	part.TopSurface = Enum.SurfaceType.Smooth
@@ -230,6 +232,23 @@ function BrontideRig.PlaceAtSpawn(character: Model, rootPart: BasePart, spawnNam
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 	return true
+end
+
+-- A defeated kaiju pitches forward and lies still until the round is cleared.
+function BrontideRig.Topple(model: Model, rootPart: BasePart)
+	rootPart.Anchored = true
+	local start = model:GetPivot()
+	local _, size = model:GetBoundingBox()
+	local startedAt = os.clock()
+	while model.Parent and os.clock() - startedAt < 1.6 do
+		local alpha = math.clamp((os.clock() - startedAt) / 1.6, 0, 1) ^ 2.4
+		model:PivotTo(
+			start
+				* CFrame.new(0, -size.Y * 0.36 * alpha, 0)
+				* CFrame.Angles(-math.rad(82) * alpha, 0, 0)
+		)
+		task.wait()
+	end
 end
 
 return table.freeze(BrontideRig)

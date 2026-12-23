@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -7,9 +8,11 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Seating = require(ReplicatedStorage.Shared.World.Seating)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
-local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local player = Players.LocalPlayer
 
@@ -42,7 +45,9 @@ function BuildController.new(turretActionRemote: RemoteEvent, roundController: a
 	self._roundController = roundController
 	self._screenGui = nil :: ScreenGui?
 	self._selectedArchetype = nil :: string?
-	self._ghost = nil :: Part?
+	self._ghost = nil :: Model?
+	self._ghostHeight = 0
+	self._ghostColor = nil :: Color3?
 	self._rangeRing = nil :: Part?
 	self._validPlacement = false
 	self._placementPos = Vector3.zero
@@ -56,34 +61,83 @@ function BuildController.new(turretActionRemote: RemoteEvent, roundController: a
 	return self
 end
 
+-- A see-through copy of a real emplacement, so what you see is what you get.
+local function buildGhost(archetype: string): Model
+	local ghost = Instance.new("Model")
+	ghost.Name = "TurretPlacementGhost"
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			turret:IsA("Model")
+			and turret:GetAttribute(TurretContract.Attribute.Archetype) == archetype
+		then
+			for _, part in turret:GetDescendants() do
+				if
+					part:IsA("BasePart")
+					and part.Transparency < 0.95
+					and part.Name ~= "CaptureZone"
+				then
+					local copy = part:Clone()
+					for _, child in copy:GetChildren() do
+						if not child:IsA("DataModelMesh") then
+							child:Destroy()
+						end
+					end
+					copy.Parent = ghost
+				end
+			end
+			ghost.WorldPivot = turret:GetPivot()
+			break
+		end
+	end
+	if #ghost:GetChildren() == 0 then
+		-- No emplacement of this kind has streamed in yet.
+		local block = Instance.new("Part")
+		block.Size = Vector3.new(10, 8, 10)
+		block.Parent = ghost
+	end
+	for _, part in ghost:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CastShadow = false
+			part.Material = Enum.Material.ForceField
+			part.Transparency = 0.1
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+			end
+		end
+	end
+	return ghost
+end
+
 function BuildController:_ensurePreview()
-	if not self._ghost then
-		local ghost = Instance.new("Part")
-		ghost.Name = "TurretPlacementGhost"
-		ghost.Size = Vector3.new(10, 8, 10)
-		ghost.Anchored = true
-		ghost.CanCollide = false
-		ghost.CanTouch = false
-		ghost.CanQuery = false
-		ghost.CastShadow = false
-		ghost.Material = Enum.Material.Neon
-		ghost.Transparency = 0.55
+	local archetype = self._selectedArchetype
+	if archetype and not self._ghost then
+		local ghost = buildGhost(archetype)
+		self._ghostHeight = Seating.PivotHeight(ghost)
 		ghost.Parent = Workspace
 		self._ghost = ghost
 	end
 	if not self._rangeRing then
-		local ring = Instance.new("Part")
-		ring.Name = "TurretPlacementRange"
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Anchored = true
-		ring.CanCollide = false
-		ring.CanTouch = false
-		ring.CanQuery = false
-		ring.CastShadow = false
-		ring.Material = Enum.Material.Neon
-		ring.Transparency = 0.85
-		ring.Parent = Workspace
-		self._rangeRing = ring
+		local anchor = Instance.new("Part")
+		anchor.Name = "TurretPlacementRange"
+		anchor.Size = Vector3.one
+		anchor.Transparency = 1
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanTouch = false
+		anchor.CanQuery = false
+		local ring = Instance.new("CylinderHandleAdornment")
+		ring.Name = "Ring"
+		ring.Adornee = anchor
+		ring.Height = 0.6
+		ring.Transparency = 0.25
+		ring.CFrame = CFrame.Angles(math.rad(90), 0, 0)
+		ring.Parent = anchor
+		anchor.Parent = Workspace
+		self._rangeRing = anchor
 	end
 end
 
@@ -91,6 +145,7 @@ function BuildController:_clearPreview()
 	if self._ghost then
 		self._ghost:Destroy()
 		self._ghost = nil
+		self._ghostColor = nil
 	end
 	if self._rangeRing then
 		self._rangeRing:Destroy()
@@ -99,10 +154,9 @@ function BuildController:_clearPreview()
 end
 
 function BuildController:_select(archetype: string?)
+	self:_clearPreview()
 	self._selectedArchetype = archetype
-	if not archetype then
-		self:_clearPreview()
-	else
+	if archetype then
 		self:_ensurePreview()
 	end
 end
@@ -253,16 +307,10 @@ function BuildController:Start()
 
 	self._renderConnection = RunService.Heartbeat:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
-		local activeVehicle = player:GetAttribute(VehicleContract.PlayerAttribute)
-		local activeTurret = player:GetAttribute("ActiveTurretId")
-		local activeMobility = player:GetAttribute("ActiveMobilityVehicleId")
-		local piloting = (type(activeVehicle) == "string" and activeVehicle ~= "")
-			or (type(activeTurret) == "string" and activeTurret ~= "")
-			or (type(activeMobility) == "string" and activeMobility ~= "")
 		local visible = snapshot ~= nil
 			and snapshot.phase == "Active"
 			and PlayerRole.IsHuman(player)
-			and not piloting
+			and ControlMode.Get() == "OnFoot"
 		self._trayVisible = visible
 		tray.Visible = visible
 		if not visible then
@@ -323,15 +371,28 @@ function BuildController:Start()
 
 		local color = if valid then COLOR_GREEN else COLOR_RED
 		if self._ghost then
-			self._ghost.Color = color
-			self._ghost.CFrame = CFrame.new(pos + Vector3.new(0, 4, 0))
+			if color ~= self._ghostColor then
+				self._ghostColor = color
+				for _, part in self._ghost:GetChildren() do
+					if part:IsA("BasePart") then
+						part.Color = color
+					end
+				end
+			end
+			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
+			local at = pos + Vector3.new(0, self._ghostHeight, 0)
+			self._ghost:PivotTo(CFrame.lookAt(at, at - look))
 		end
 		local profile = TurretDefinitions.Get(self._selectedArchetype)
 		if self._rangeRing and profile then
-			self._rangeRing.Color = color
-			self._rangeRing.Size = Vector3.new(0.4, profile.Range * 2, profile.Range * 2)
-			self._rangeRing.CFrame = CFrame.new(pos + Vector3.new(0, 0.35, 0))
-				* CFrame.Angles(0, 0, math.rad(90))
+			local ring = self._rangeRing:FindFirstChild("Ring")
+			if ring and ring:IsA("CylinderHandleAdornment") then
+				ring.Color3 = color
+				ring.Radius = profile.Range
+				ring.InnerRadius = profile.Range - 1.6
+			end
+			self._rangeRing.CFrame = CFrame.new(pos + Vector3.new(0, 1.2, 0))
 		end
 	end)
 end

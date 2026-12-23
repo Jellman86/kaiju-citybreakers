@@ -11,6 +11,7 @@ local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
+local Seating = require(ReplicatedStorage.Shared.World.Seating)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -215,9 +216,11 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	local turretId = `placed_{string.lower(archetype)}_{self._sequence}`
 	local clone = template:Clone()
 	clone.Name = `Placed_{archetype}_{self._sequence}`
-	local _, size = clone:GetBoundingBox()
-	local pivotCFrame = CFrame.new(hit.Position + Vector3.new(0, size.Y * 0.5, 0))
-	clone:PivotTo(pivotCFrame)
+	-- Stand it on the ground, facing the way its commander is looking.
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
+	local position = hit.Position + Vector3.new(0, Seating.PivotHeight(clone), 0)
+	clone:PivotTo(CFrame.lookAt(position, position - look))
 	clone:SetAttribute(TurretContract.Attribute.Id, turretId)
 	clone:SetAttribute(TurretContract.Attribute.Archetype, archetype)
 	clone:SetAttribute(TurretContract.Attribute.OwnerTeam, PlayerRole.Human)

@@ -14,6 +14,8 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local TerrainSculptor = require(script.Parent.Parent.World.TerrainSculptor)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local Seating = require(ReplicatedStorage.Shared.World.Seating)
+local TurretRigAlignment = require(script.Parent.Parent.World.TurretRigAlignment)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type BuildingPlan = WorldPlan.BuildingPlan
@@ -209,23 +211,7 @@ end
 -- Rests a model on the ground using its solid, visible geometry; capture-zone
 -- volumes would otherwise skew the bounding box.
 function LivingWorldService:_seatOnGround(model: Model, site: CFrame, lift: number)
-	local lowest = math.huge
-	for _, descendant in model:GetDescendants() do
-		if
-			descendant:IsA("BasePart")
-			and descendant.Transparency < 0.95
-			and descendant.Name ~= "CaptureZone"
-		then
-			local half = descendant.Size / 2
-			local frame = descendant.CFrame
-			local extent = math.abs(frame.RightVector.Y) * half.X
-				+ math.abs(frame.UpVector.Y) * half.Y
-				+ math.abs(frame.LookVector.Y) * half.Z
-			lowest = math.min(lowest, frame.Position.Y - extent)
-		end
-	end
-	local pivot = model:GetPivot()
-	local offset = pivot.Position.Y - lowest
+	local offset = Seating.PivotHeight(model)
 	model:PivotTo(
 		CFrame.new(site.Position + Vector3.new(0, lift + offset, 0))
 			* site.Rotation
@@ -578,6 +564,7 @@ function LivingWorldService:Start()
 				local clone = tagged:Clone()
 				CollectionService:RemoveTag(clone, TurretContract.Tag)
 				clone:ScaleTo(clone:GetScale() * TURRET_SCALE)
+				TurretRigAlignment.Apply(clone)
 				turretTemplates[archetype] = clone
 			end
 		end

@@ -30,7 +30,8 @@ type Goal = {
 	kind: "Rampage" | "Core",
 	position: Vector3,
 	structure: Structure?,
-	collapses: number,
+	-- Set once nothing is left standing near this stop.
+	exhausted: boolean?,
 	deadline: number?,
 	announce: boolean,
 }
@@ -142,6 +143,50 @@ function AiKaijuService:_createTemplate(): Model?
 	return nil
 end
 
+-- A still, anchored Brontide for display. Yields while the rig loads.
+function AiKaijuService:CreateStatue(scale: number): Model?
+	local template = self:_createTemplate()
+	if not template then
+		return nil
+	end
+	local statue = template:Clone()
+	statue.Name = "BrontideStatue"
+	statue:ScaleTo(Config.StarterKaiju.PrototypeScale)
+	local root = statue:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		statue:Destroy()
+		return nil
+	end
+	root.Anchored = true
+	statue:PivotTo(CFrame.new(0, 900, 0))
+	statue.Parent = workspace
+	BrontideRig.Dress(statue)
+	-- Let the joints pull every piece into place, then freeze that pose. Scaling
+	-- plain parts is exact; scaling live joints is not.
+	task.wait(0.5)
+	for _, descendant in statue:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+		elseif descendant:IsA("Highlight") then
+			descendant:Destroy()
+		end
+	end
+	local humanoid = statue:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy()
+	end
+	for _, descendant in statue:GetDescendants() do
+		if descendant:IsA("JointInstance") or descendant:IsA("Constraint") then
+			descendant:Destroy()
+		end
+	end
+	statue:ScaleTo(scale)
+	return statue
+end
+
 local function loadTrack(
 	humanoid: Humanoid,
 	assetId: string,
@@ -224,7 +269,10 @@ function AiKaijuService:Spawn(maxHealth: number)
 	self._body = body
 	self._diedConnection = humanoid.Died:Once(function()
 		self._onDefeated()
-		self:_fall(body)
+		if body.walk then
+			body.walk:Stop(0.4)
+		end
+		BrontideRig.Topple(model, root)
 	end)
 
 	table.clear(self._structures)
@@ -277,26 +325,6 @@ function AiKaijuService:Despawn()
 	end
 end
 
--- A defeated kaiju topples and lies still until the round clears it away.
-function AiKaijuService:_fall(body: Body)
-	if body.walk then
-		body.walk:Stop(0.4)
-	end
-	body.root.Anchored = true
-	local start = body.model:GetPivot()
-	local _, size = body.model:GetBoundingBox()
-	local startedAt = os.clock()
-	while body.model.Parent and os.clock() - startedAt < 1.6 do
-		local alpha = math.clamp((os.clock() - startedAt) / 1.6, 0, 1) ^ 2.4
-		body.model:PivotTo(
-			start
-				* CFrame.new(0, -size.Y * 0.36 * alpha, 0)
-				* CFrame.Angles(-math.rad(82) * alpha, 0, 0)
-		)
-		task.wait()
-	end
-end
-
 function AiKaijuService:_planCity(position: Vector3)
 	local nearest: any = nil
 	local nearestDistance = math.huge
@@ -332,7 +360,6 @@ function AiKaijuService:_planCity(position: Vector3)
 					kind = "Rampage",
 					position = bestTown,
 					structure = nil,
-					collapses = settings.RampageCollapses,
 					deadline = nil,
 					announce = true,
 				} :: Goal
@@ -355,7 +382,6 @@ function AiKaijuService:_planCity(position: Vector3)
 				position = corePosition
 					+ CFrame.Angles(0, swing, 0):VectorToWorldSpace(approach) * reach,
 				structure = nil,
-				collapses = settings.RampageCollapses,
 				deadline = nil,
 				announce = stop == 1,
 			} :: Goal
@@ -378,7 +404,6 @@ function AiKaijuService:_planCity(position: Vector3)
 				kind = "Core",
 				position = corePosition,
 				structure = coreStructure,
-				collapses = 0,
 				deadline = nil,
 				announce = true,
 			} :: Goal
@@ -397,7 +422,7 @@ function AiKaijuService:_currentGoal(position: Vector3, now: number): Goal?
 		local goal: Goal = self._goals[1]
 		local finished = if goal.kind == "Core"
 			then not goal.structure or not isStanding(goal.structure)
-			else goal.collapses <= 0 or (goal.deadline ~= nil and now > goal.deadline)
+			else goal.exhausted or (goal.deadline ~= nil and now > goal.deadline)
 		if not finished then
 			return goal
 		end
@@ -415,13 +440,6 @@ function AiKaijuService:_rampageVictim(goal: Goal, position: Vector3): Structure
 	if current and isStanding(current) then
 		return current
 	end
-	if current then
-		goal.collapses -= 1
-		goal.structure = nil
-		if goal.collapses <= 0 then
-			return nil
-		end
-	end
 	local best: Structure? = nil
 	local bestScore = math.huge
 	for id, structure in self._structures do
@@ -433,9 +451,7 @@ function AiKaijuService:_rampageVictim(goal: Goal, position: Vector3): Structure
 			end
 		end
 	end
-	if not best then
-		goal.collapses = 0
-	end
+	goal.exhausted = best == nil
 	goal.structure = best
 	return best
 end

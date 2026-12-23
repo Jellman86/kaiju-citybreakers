@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type RoundSnapshot = Types.RoundSnapshot
 
@@ -43,6 +44,7 @@ function LobbyService.new()
 	local self = setmetatable({}, LobbyService)
 	self._folder = nil :: Folder?
 	self._spawnPart = nil :: BasePart?
+	self._plinth = nil :: CFrame?
 	self._boardStatusLabel = nil :: TextLabel?
 	self._boardMetaLabel = nil :: TextLabel?
 	return self
@@ -67,93 +69,362 @@ function LobbyService:Start()
 	local size = Config.Lobby.OverlookSize
 	local deckCFrame = CFrame.new(center)
 
-	-- Main elevated staging deck overlooking the city northwards (-Z).
-	createPart(
-		folder,
-		"DeckFloor",
-		size,
-		deckCFrame,
-		Color3.fromRGB(36, 44, 58),
-		Enum.Material.Concrete
-	)
-	createPart(
-		folder,
-		"DeckTrim",
-		Vector3.new(size.X + 2, 1.2, size.Z + 2),
-		deckCFrame * CFrame.new(0, -1.6, 0),
-		Color3.fromRGB(53, 225, 211),
-		Enum.Material.Neon,
-		0.35,
+	local top = size.Y * 0.5
+	local halfX, halfZ = size.X * 0.5, size.Z * 0.5
+	local STEEL = Color3.fromRGB(104, 114, 128)
+	local DARK = Color3.fromRGB(58, 66, 80)
+	local CYAN = Color3.fromRGB(38, 168, 160)
+	local AMBER = Color3.fromRGB(236, 170, 48)
+	local function place(
+		name: string,
+		partSize: Vector3,
+		offset: CFrame,
+		color: Color3,
+		material: Enum.Material,
+		transparency: number?,
+		collide: boolean?
+	): Part
+		return createPart(
+			folder,
+			name,
+			partSize,
+			deckCFrame * offset,
+			color,
+			material,
+			transparency,
+			collide
+		)
+	end
+	local function disc(
+		name: string,
+		diameter: number,
+		height: number,
+		position: Vector3,
+		color: Color3,
+		material: Enum.Material
+	): Part
+		local part = place(
+			name,
+			Vector3.new(height, diameter, diameter),
+			CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+			color,
+			material,
+			0,
+			false
+		)
+		part.Shape = Enum.PartType.Cylinder
+		return part
+	end
+
+	-- The command carrier: a flight deck held over the crater by four rotors.
+	local floor = place("DeckFloor", size, CFrame.identity, STEEL, Enum.Material.DiamondPlate)
+	floor.CastShadow = true
+	place(
+		"HullUpper",
+		Vector3.new(size.X - 8, 7, size.Z - 8),
+		CFrame.new(0, -5.5, 0),
+		DARK,
+		Enum.Material.Metal,
+		0,
 		false
 	)
+	place(
+		"HullLower",
+		Vector3.new(size.X * 0.66, 8, size.Z * 0.6),
+		CFrame.new(0, -12.5, 0),
+		Color3.fromRGB(44, 50, 62),
+		Enum.Material.Metal,
+		0,
+		false
+	)
+	place(
+		"HullKeel",
+		Vector3.new(size.X * 0.36, 5, size.Z * 0.3),
+		CFrame.new(0, -18.5, 0),
+		CYAN,
+		Enum.Material.Neon,
+		0,
+		false
+	)
+	for _, side in { -1, 1 } do
+		for _, finish in { -1, 1 } do
+			local corner = Vector3.new(side * (halfX + 13), -5, finish * (halfZ - 12))
+			place(
+				"RotorArm",
+				Vector3.new(18, 3.4, 7),
+				CFrame.new(side * (halfX + 3), -5, finish * (halfZ - 12)),
+				DARK,
+				Enum.Material.Metal,
+				0,
+				false
+			)
+			disc("RotorDuct", 25, 6, corner, STEEL, Enum.Material.Metal)
+			disc(
+				"RotorWell",
+				20,
+				6.3,
+				corner,
+				Color3.fromRGB(24, 28, 36),
+				Enum.Material.SmoothPlastic
+			)
+			disc("RotorGlow", 15, 6.6, corner, CYAN, Enum.Material.Neon)
+			disc("RotorHub", 6, 7.6, corner, AMBER, Enum.Material.Metal)
+		end
+	end
 
-	-- Clear low-profile safety glass rails so players can see the live city below.
-	local railHeight = 7
-	local railY = size.Y * 0.5 + railHeight * 0.5
-	local halfX = size.X * 0.5 - 0.5
-	local halfZ = size.Z * 0.5 - 0.5
-	createPart(
-		folder,
-		"RailNorth",
-		Vector3.new(size.X, railHeight, 1),
-		deckCFrame * CFrame.new(0, railY, -halfZ),
-		Color3.fromRGB(165, 220, 240),
+	-- Painted deck markings.
+	for index = -5, 5 do
+		place(
+			"CentreLine",
+			Vector3.new(5.5, 0.12, 0.7),
+			CFrame.new(index * 9, top + 0.06, 2),
+			Color3.fromRGB(226, 230, 234),
+			Enum.Material.SmoothPlastic,
+			0,
+			false
+		)
+	end
+	for _, side in { -1, 1 } do
+		place(
+			"SafetyLine",
+			Vector3.new(size.X - 8, 0.12, 0.9),
+			CFrame.new(0, top + 0.06, side * (halfZ - 4)),
+			AMBER,
+			Enum.Material.SmoothPlastic,
+			0,
+			false
+		)
+	end
+
+	-- Waist-high rails: solid to walk into, open to look through.
+	for _, rail in
+		{
+			{ Vector3.new(size.X, 8, 1), Vector3.new(0, 0, -halfZ + 0.5) },
+			{ Vector3.new(size.X, 8, 1), Vector3.new(0, 0, halfZ - 0.5) },
+			{ Vector3.new(1, 8, size.Z), Vector3.new(-halfX + 0.5, 0, 0) },
+			{ Vector3.new(1, 8, size.Z), Vector3.new(halfX - 0.5, 0, 0) },
+		}
+	do
+		local railSize, offset = rail[1], rail[2]
+		place(
+			"RailBarrier",
+			railSize,
+			CFrame.new(offset + Vector3.new(0, top + 4, 0)),
+			STEEL,
+			Enum.Material.SmoothPlastic,
+			1
+		)
+		local long = math.max(railSize.X, railSize.Z)
+		local alongX = railSize.X > railSize.Z
+		for _, height in { 1.9, 3.5 } do
+			place(
+				"RailBar",
+				if alongX then Vector3.new(long, 0.28, 0.28) else Vector3.new(0.28, 0.28, long),
+				CFrame.new(offset + Vector3.new(0, top + height, 0)),
+				Color3.fromRGB(196, 204, 214),
+				Enum.Material.Metal,
+				0,
+				false
+			)
+		end
+		local posts = math.floor(long / 9)
+		for index = 0, posts do
+			local along = -long / 2 + index * long / posts
+			place(
+				"RailPost",
+				Vector3.new(0.5, 3.7, 0.5),
+				CFrame.new(
+					offset
+						+ Vector3.new(
+							if alongX then along else 0,
+							top + 1.85,
+							if alongX then 0 else along
+						)
+				),
+				DARK,
+				Enum.Material.Metal,
+				0,
+				false
+			)
+		end
+	end
+
+	-- Bridge tower with glazing and a mast.
+	local bridge = Vector3.new(halfX - 12, top, halfZ - 13)
+	place(
+		"BridgeBase",
+		Vector3.new(18, 13, 20),
+		CFrame.new(bridge + Vector3.new(0, 6.5, 0)),
+		Color3.fromRGB(122, 132, 146),
+		Enum.Material.Metal
+	).CastShadow =
+		true
+	place(
+		"BridgeGlass",
+		Vector3.new(18.6, 4, 20.6),
+		CFrame.new(bridge + Vector3.new(0, 10, 0)),
+		Color3.fromRGB(52, 92, 118),
 		Enum.Material.Glass,
-		0.72
+		0.05,
+		false
 	)
-	createPart(
-		folder,
-		"RailSouth",
-		Vector3.new(size.X, railHeight, 1),
-		deckCFrame * CFrame.new(0, railY, halfZ),
-		Color3.fromRGB(165, 220, 240),
-		Enum.Material.Glass,
-		0.72
+	place(
+		"BridgeRoof",
+		Vector3.new(21, 1.4, 23),
+		CFrame.new(bridge + Vector3.new(0, 13.7, 0)),
+		DARK,
+		Enum.Material.Metal,
+		0,
+		false
 	)
-	createPart(
-		folder,
-		"RailWest",
-		Vector3.new(1, railHeight, size.Z),
-		deckCFrame * CFrame.new(-halfX, railY, 0),
-		Color3.fromRGB(165, 220, 240),
-		Enum.Material.Glass,
-		0.72
+	place(
+		"Mast",
+		Vector3.new(0.9, 20, 0.9),
+		CFrame.new(bridge + Vector3.new(3, 24, 0)),
+		STEEL,
+		Enum.Material.Metal,
+		0,
+		false
 	)
-	createPart(
-		folder,
-		"RailEast",
-		Vector3.new(1, railHeight, size.Z),
-		deckCFrame * CFrame.new(halfX, railY, 0),
-		Color3.fromRGB(165, 220, 240),
-		Enum.Material.Glass,
-		0.72
+	place(
+		"MastLight",
+		Vector3.new(1.6, 1.6, 1.6),
+		CFrame.new(bridge + Vector3.new(3, 34, 0)),
+		Color3.fromRGB(214, 48, 44),
+		Enum.Material.Neon,
+		0,
+		false
+	)
+	disc(
+		"Radar",
+		8,
+		0.8,
+		bridge + Vector3.new(-5, 16.2, 0),
+		Color3.fromRGB(196, 204, 214),
+		Enum.Material.Metal
 	)
 
-	-- Dedicated spawn pad facing the live city.
+	-- Briefing table: a glowing model of the island and its four cities.
+	local tableAt = Vector3.new(0, top, -12)
+	disc("BriefingBase", 17, 3, tableAt + Vector3.new(0, 1.5, 0), DARK, Enum.Material.Metal)
+	disc(
+		"BriefingSea",
+		18.5,
+		0.5,
+		tableAt + Vector3.new(0, 3.2, 0),
+		Color3.fromRGB(16, 74, 104),
+		Enum.Material.Glass
+	)
+	local tableScale = 17 / (WorldPlan.HalfExtent * 2)
+	local cells = 22
+	local cell = WorldPlan.HalfExtent * 2 / cells
+	for column = 0, cells - 1 do
+		for row = 0, cells - 1 do
+			local x = -WorldPlan.HalfExtent + (column + 0.5) * cell
+			local z = -WorldPlan.HalfExtent + (row + 0.5) * cell
+			local height = WorldPlan.BaseHeight(x, z)
+			if height > 1 then
+				local tall = 0.25 + height * tableScale * 2.6
+				place(
+					"BriefingLand",
+					Vector3.new(cell * tableScale, tall, cell * tableScale),
+					CFrame.new(
+						tableAt + Vector3.new(x * tableScale, 3.45 + tall / 2, z * tableScale)
+					),
+					Color3.fromRGB(44, 92, 88)
+						:Lerp(Color3.fromRGB(168, 206, 206), math.clamp(height / 190, 0, 1)),
+					Enum.Material.SmoothPlastic,
+					0,
+					false
+				)
+			end
+		end
+	end
+	for _, city in WorldPlan.Get().cities do
+		place(
+			"BriefingCity",
+			Vector3.new(0.5, 1.9, 0.5),
+			CFrame.new(
+				tableAt + Vector3.new(city.center.X * tableScale, 4.9, city.center.Z * tableScale)
+			),
+			AMBER,
+			Enum.Material.Neon,
+			0,
+			false
+		)
+	end
+
+	-- Stores lashed to the deck.
+	for index, crate in
+		{
+			{ Vector3.new(-halfX + 9, 2.5, halfZ - 9), 5 },
+			{ Vector3.new(-halfX + 15, 2, halfZ - 8), 4 },
+			{ Vector3.new(-halfX + 9.5, 6.6, halfZ - 9.4), 3.2 },
+			{ Vector3.new(halfX - 9, 2.2, -halfZ + 9), 4.4 },
+		} :: { { any } }
+	do
+		local edge: number = crate[2]
+		place(
+			"Crate",
+			Vector3.new(edge, edge, edge),
+			CFrame.new((crate[1] :: Vector3) + Vector3.new(0, top, 0))
+				* CFrame.Angles(0, index * 0.6, 0),
+			if index % 2 == 0 then Color3.fromRGB(94, 110, 74) else Color3.fromRGB(150, 116, 62),
+			Enum.Material.WoodPlanks
+		)
+	end
+
+	-- Arrivals land facing the briefing table and the northern city.
+	disc(
+		"ArrivalRing",
+		19,
+		0.14,
+		Vector3.new(0, top + 0.07, 16),
+		Color3.fromRGB(226, 230, 234),
+		Enum.Material.SmoothPlastic
+	)
+	disc("ArrivalPad", 17.4, 0.18, Vector3.new(0, top + 0.09, 16), DARK, Enum.Material.Concrete)
 	local spawnPart = createPart(
 		folder,
 		"LobbySpawn",
-		Vector3.new(18, 0.5, 18),
+		Vector3.new(16, 0.5, 16),
 		CFrame.lookAt(
-			center + Vector3.new(0, size.Y * 0.5 + 0.25, 14),
-			center + Vector3.new(0, size.Y * 0.5 + 0.25, -40)
+			center + Vector3.new(0, top + 0.25, 16),
+			center + Vector3.new(0, top + 0.25, -40)
 		),
-		Color3.fromRGB(48, 128, 198),
+		DARK,
 		Enum.Material.SmoothPlastic,
-		0.15,
+		1,
 		false
 	)
 	self._spawnPart = spawnPart
 
-	-- Live battle status board along the east edge facing inward.
+	-- Live battle board, on legs beside the briefing table.
+	local boardFrame =
+		CFrame.lookAt(center + Vector3.new(30, top + 11, -20), center + Vector3.new(4, top + 9, 14))
+	createPart(
+		folder,
+		"StatusFrame",
+		Vector3.new(30, 16, 1),
+		boardFrame * CFrame.new(0, 0, 0.5),
+		DARK,
+		Enum.Material.Metal
+	)
+	for _, side in { -1, 1 } do
+		createPart(
+			folder,
+			"StatusLeg",
+			Vector3.new(1.2, 8, 1.2),
+			boardFrame * CFrame.new(side * 11, -9.5, 0.6),
+			DARK,
+			Enum.Material.Metal
+		)
+	end
 	local board = createPart(
 		folder,
 		"StatusBoard",
-		Vector3.new(28, 14, 1.2),
-		CFrame.lookAt(
-			center + Vector3.new(30, size.Y * 0.5 + 8, 22),
-			center + Vector3.new(12, size.Y * 0.5 + 8, 0)
-		),
+		Vector3.new(28, 14, 0.6),
+		boardFrame,
 		Color3.fromRGB(16, 22, 34),
 		Enum.Material.SmoothPlastic
 	)
@@ -197,60 +468,36 @@ function LobbyService:Start()
 	metaLabel.Parent = gui
 	self._boardMetaLabel = metaLabel
 
-	-- Original Brontide showcase pedestal along the west edge.
-	local pedestalPos = center + Vector3.new(-32, size.Y * 0.5 + 1.5, 16)
-	createPart(
-		folder,
-		"BrontidePedestal",
-		Vector3.new(16, 3, 16),
-		CFrame.new(pedestalPos),
-		Color3.fromRGB(28, 36, 48),
-		Enum.Material.Slate
-	)
-	local statueModel = Instance.new("Model")
-	statueModel.Name = "BrontideShowcase"
-	statueModel.Parent = folder
-	local base = pedestalPos + Vector3.new(0, 7, 0)
-	createPart(
-		statueModel,
-		"Body",
-		Vector3.new(7, 8, 5),
-		CFrame.new(base),
-		Color3.fromRGB(31, 48, 55),
-		Enum.Material.Slate
-	)
-	createPart(
-		statueModel,
-		"Crown",
-		Vector3.new(3.2, 3.6, 2.2),
-		CFrame.new(base + Vector3.new(0, 6.2, -0.5)),
-		Color3.fromRGB(53, 225, 211),
-		Enum.Material.Neon,
-		0.05,
-		false
-	)
-	createPart(
-		statueModel,
-		"CoreSeam",
-		Vector3.new(1.2, 5.2, 0.8),
-		CFrame.new(base + Vector3.new(0, 0.2, -2.5)),
-		Color3.fromRGB(53, 225, 211),
-		Enum.Material.Neon,
-		0.05,
-		false
-	)
+	-- Brontide's plinth. The statue itself arrives through SetStatue.
+	local plinth = Vector3.new(-30, top, -18)
+	self._plinth =
+		CFrame.lookAt(center + plinth + Vector3.new(0, 3, 0), center + Vector3.new(6, top + 3, 16))
+	disc("PlinthBase", 23, 1.6, plinth + Vector3.new(0, 0.8, 0), DARK, Enum.Material.Metal)
+	disc("PlinthGlow", 20.6, 0.3, plinth + Vector3.new(0, 1.7, 0), CYAN, Enum.Material.Neon)
+	disc("PlinthTop", 19.6, 1.4, plinth + Vector3.new(0, 2.3, 0), STEEL, Enum.Material.Slate)
+end
 
-	-- Three non-destructive practice targets along the back edge.
-	for index = -1, 1 do
-		createPart(
-			folder,
-			`PracticeTarget{index + 2}`,
-			Vector3.new(5, 6, 1.2),
-			CFrame.new(center + Vector3.new(index * 10, size.Y * 0.5 + 5, -24)),
-			Color3.fromRGB(255, 168, 54),
-			Enum.Material.SmoothPlastic
-		)
+-- Stands a finished model of this round's threat on the plinth.
+function LobbyService:SetStatue(statue: Model?)
+	local folder, plinth = self._folder, self._plinth
+	if not statue then
+		return
 	end
+	if not folder or not plinth then
+		statue:Destroy()
+		return
+	end
+	statue:PivotTo(plinth)
+	local lowest = math.huge
+	for _, part in statue:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 0.95 then
+			lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2)
+		end
+	end
+	if lowest < math.huge then
+		statue:PivotTo(plinth + Vector3.new(0, plinth.Position.Y - lowest, 0))
+	end
+	statue.Parent = folder
 end
 
 function LobbyService:UpdateBoard(snapshot: RoundSnapshot)
@@ -275,7 +522,9 @@ function LobbyService:UpdateBoard(snapshot: RoundSnapshot)
 			`Players: {playerCount}/{Config.Round.MaxPlayers} • Next round starts automatically`
 	elseif snapshot.phase == "Countdown" then
 		local kaijuName = snapshot.kaijuName or "Rolling..."
-		self._boardStatusLabel.Text = `DICE ROLL: {string.upper(kaijuName)} IS KAIJU`
+		self._boardStatusLabel.Text = if string.find(kaijuName, "...", 1, true)
+			then "DICE ROLL: ROLLING..."
+			else `DICE ROLL: {string.upper(kaijuName)} IS KAIJU`
 		self._boardMetaLabel.Text = `Round #{snapshot.roundNumber or 1} • Deploying shortly`
 	elseif snapshot.phase == "Active" then
 		local stageLabel = snapshot.stage or "Mobilization"

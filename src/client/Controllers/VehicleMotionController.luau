@@ -1,0 +1,213 @@
+--!strict
+
+-- The server moves vehicles, and its updates reach a client only 20-30 times a
+-- second. This draws them slightly in the past, blended between the last two
+-- updates, so they glide at the client's own frame rate. It also adds the parts
+-- nobody else needs to know about: spinning rotors and leaning into turns.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+
+local DELAY_SECONDS = 0.1
+local TELEPORT_DISTANCE = 60
+local SETTLE_SECONDS = 0.6
+local ROTOR_SPEED = 26
+local DRAW_DISTANCE = 1400
+local MAX_PITCH = math.rad(11)
+local MAX_BANK = math.rad(16)
+
+type Snapshot = { at: number, frame: CFrame }
+type Entry = {
+	model: Model,
+	root: BasePart,
+	parts: { BasePart },
+	offsets: { CFrame },
+	written: { CFrame },
+	rotors: { [number]: boolean },
+	flies: boolean,
+	snapshots: { Snapshot },
+	rootIndex: number,
+	drawn: CFrame,
+	pitch: number,
+	bank: number,
+	lastChangeAt: number,
+}
+
+local VehicleMotionController = {}
+
+local entries = {} :: { [Model]: Entry }
+local rotorAngle = 0
+
+local function build(model: Model): Entry?
+	local root = model.PrimaryPart
+	if not root then
+		return nil
+	end
+	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
+	local entry: Entry = {
+		model = model,
+		root = root,
+		parts = {},
+		offsets = {},
+		written = {},
+		rotors = {},
+		flies = archetype == "ArcadeHeli" or archetype == VehicleContract.Archetype.Helicopter,
+		snapshots = { { at = os.clock(), frame = root.CFrame } },
+		rootIndex = 0,
+		drawn = root.CFrame,
+		pitch = 0,
+		bank = 0,
+		lastChangeAt = os.clock(),
+	}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Anchored then
+			local index = #entry.parts + 1
+			entry.parts[index] = part
+			entry.offsets[index] = root.CFrame:ToObjectSpace(part.CFrame)
+			entry.written[index] = part.CFrame
+			if part.Name == "Rotor" then
+				entry.rotors[index] = true
+			end
+			if part == root then
+				entry.rootIndex = index
+			end
+		end
+	end
+	return if entry.rootIndex > 0 then entry else nil
+end
+
+-- Anything that is not where this controller last put it was moved by the server.
+local function readServer(entry: Entry, now: number)
+	local root = entry.root.CFrame
+	local snapshots = entry.snapshots
+	if root ~= entry.written[entry.rootIndex] then
+		local newest = snapshots[#snapshots]
+		if (root.Position - newest.frame.Position).Magnitude > TELEPORT_DISTANCE then
+			table.clear(snapshots)
+			entry.drawn = root
+		elseif now - newest.at > DELAY_SECONDS then
+			-- It was parked. Start the blend from now, not from when it stopped.
+			table.insert(snapshots, { at = now - 0.04, frame = newest.frame })
+		end
+		table.insert(snapshots, { at = now, frame = root })
+		entry.lastChangeAt = now
+		while #snapshots > 8 do
+			table.remove(snapshots, 1)
+		end
+	end
+	local serverRoot = snapshots[#snapshots].frame
+	for index, part in entry.parts do
+		if not entry.rotors[index] and part.CFrame ~= entry.written[index] then
+			entry.offsets[index] = serverRoot:ToObjectSpace(part.CFrame)
+			entry.lastChangeAt = now
+		end
+	end
+end
+
+local function sample(snapshots: { Snapshot }, at: number): CFrame
+	for index = #snapshots, 2, -1 do
+		local before = snapshots[index - 1]
+		if before.at <= at then
+			local after = snapshots[index]
+			local span = math.max(after.at - before.at, 1 / 240)
+			return before.frame:Lerp(after.frame, math.clamp((at - before.at) / span, 0, 1))
+		end
+	end
+	return snapshots[1].frame
+end
+
+local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
+	local travelled = entry.drawn:VectorToObjectSpace(frame.Position - entry.drawn.Position) / dt
+	local turn = entry.drawn:ToObjectSpace(frame)
+	local _, yaw = turn:ToOrientation()
+	local blend = 1 - math.exp(-dt * 5)
+	local pitch = math.clamp(travelled.Z / 96, -1, 1) * MAX_PITCH
+	local bank = math.clamp(yaw / dt / math.rad(100), -1, 1) * MAX_BANK
+	entry.pitch += (pitch - entry.pitch) * blend
+	entry.bank += (bank - entry.bank) * blend
+	entry.drawn = frame
+	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
+end
+
+local moveParts = {} :: { BasePart }
+local moveFrames = {} :: { CFrame }
+
+local function draw(entry: Entry, dt: number, now: number)
+	readServer(entry, now)
+	local settled = now - entry.lastChangeAt > SETTLE_SECONDS
+		and math.abs(entry.pitch) + math.abs(entry.bank) < 0.002
+	if settled and not entry.flies then
+		return
+	end
+	local frame = sample(entry.snapshots, now - DELAY_SECONDS)
+	if entry.flies then
+		frame = lean(entry, frame, dt)
+	end
+	for index, part in entry.parts do
+		local offset = entry.offsets[index]
+		local target = if entry.rotors[index]
+			then frame * CFrame.new(offset.Position) * CFrame.Angles(0, rotorAngle, 0) * offset.Rotation
+			else frame * offset
+		table.insert(moveParts, part)
+		table.insert(moveFrames, target)
+	end
+end
+
+local function remember(entry: Entry)
+	-- Read back what the engine stored; it rounds, and the comparison is exact.
+	for index, part in entry.parts do
+		entry.written[index] = part.CFrame
+	end
+end
+
+function VehicleMotionController.Start()
+	local function forget(instance: Instance)
+		if instance:IsA("Model") then
+			entries[instance] = nil
+		end
+	end
+	CollectionService:GetInstanceRemovedSignal(VehicleContract.Tag):Connect(forget)
+
+	-- Before the camera, so the view follows where the vehicle is drawn.
+	RunService:BindToRenderStep("VehicleMotion", Enum.RenderPriority.Camera.Value - 5, function(dt)
+		local now = os.clock()
+		rotorAngle = (rotorAngle + dt * ROTOR_SPEED) % (math.pi * 2)
+		table.clear(moveParts)
+		table.clear(moveFrames)
+		local camera = Workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else Vector3.zero
+		local drawn = {} :: { Entry }
+		for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+			if not model:IsA("Model") or not model:IsDescendantOf(Workspace) then
+				continue
+			end
+			local entry = entries[model]
+			if not entry or not entry.root.Parent then
+				local created = build(model)
+				if not created then
+					continue
+				end
+				entries[model] = created
+				entry = created
+			end
+			if (entry.root.Position - eye).Magnitude > DRAW_DISTANCE then
+				-- Too far to see it judder. Take the server's word for it.
+				entries[model] = nil
+				continue
+			end
+			draw(entry, math.max(dt, 1 / 240), now)
+			table.insert(drawn, entry)
+		end
+		if #moveParts > 0 then
+			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		for _, entry in drawn do
+			remember(entry)
+		end
+	end)
+end
+
+return VehicleMotionController

@@ -121,7 +121,11 @@ function CombatController:_createAimReticle()
 	gui.Parent = playerGui
 	self._aimReticleGui = gui
 	self._reticleRenderConnection = RunService.RenderStepped:Connect(function()
-		if reticle.Parent then
+		-- Only show a sight when there is something to aim at.
+		local busy = player:GetAttribute("MenuOpen") == true
+			or player:GetAttribute("MapOpen") == true
+		gui.Enabled = player:GetAttribute("RoundActive") == true and not busy
+		if gui.Enabled then
 			local point = self._aimController:GetAimViewportPoint()
 			local topLeftInset = GuiService:GetGuiInset()
 			reticle.Position = UDim2.fromOffset(point.X + topLeftInset.X, point.Y + topLeftInset.Y)

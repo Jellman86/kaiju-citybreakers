@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -33,6 +34,8 @@ local function addStroke(parent: Instance, color: Color3, thickness: number, tra
 	stroke.Color = color
 	stroke.Thickness = thickness
 	stroke.Transparency = transparency or 0.35
+	-- Buttons are text objects, and would otherwise have their letters outlined.
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = parent
 end
 
@@ -68,7 +71,10 @@ function HudController.new(roundController: any, playerSettingsRemote: RemoteEve
 	self._kaijuOptOut = false
 	self._sfxVolume = 1
 	self._spectating = false
+	self._sawActive = false
 	self._spectateAngle = 0
+	self._finaleStartedAt = nil :: number?
+	self._finaleFocus = nil :: Vector3?
 	self._diceTickerAt = 0
 	self._diceIndex = 1
 	self._settingsOpen = false
@@ -89,6 +95,42 @@ function HudController:_setSpectating(enabled: boolean)
 			camera.CameraSubject = humanoid
 		end
 	end
+end
+
+-- Where the round was decided: over the fallen kaiju, or over the lost core.
+local function findFinaleFocus(snapshot: RoundSnapshot): Vector3?
+	if snapshot.winnerTeam == "Defenders" then
+		local kaiju = KaijuLocator.Character()
+		local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
+		return if root and root:IsA("BasePart") then root.Position else nil
+	end
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.state == "Destroyed" and core.position then
+			return core.position
+		end
+	end
+	return nil
+end
+
+-- Circles the deciding moment for a few seconds before the results card.
+function HudController:_updateFinale(dt: number): boolean
+	local startedAt, focus = self._finaleStartedAt, self._finaleFocus
+	local camera = Workspace.CurrentCamera
+	if not startedAt or not focus or not camera then
+		return false
+	end
+	if os.clock() - startedAt > Config.Round.FinaleSeconds - 0.2 then
+		self._finaleStartedAt = nil
+		self._spectating = true
+		self:_setSpectating(false)
+		return false
+	end
+	self._spectateAngle += dt * 0.16
+	camera.CameraType = Enum.CameraType.Scriptable
+	local eye = focus
+		+ Vector3.new(math.cos(self._spectateAngle) * 170, 92, math.sin(self._spectateAngle) * 170)
+	camera.CFrame = CFrame.lookAt(eye, focus + Vector3.new(0, 14, 0))
+	return true
 end
 
 function HudController:_buildTopBar(parent: ScreenGui)
@@ -498,6 +540,15 @@ function HudController:Start()
 
 	local function applySnapshot(snapshot: RoundSnapshot)
 		rolePicker.Visible = snapshot.phase ~= "Active"
+		player:SetAttribute("RoundActive", snapshot.phase == "Active")
+		if snapshot.phase ~= "Results" then
+			self._finaleStartedAt = nil
+			self._sawActive = snapshot.phase == "Active"
+		elseif self._sawActive then
+			self._sawActive = false
+			self._finaleFocus = findFinaleFocus(snapshot)
+			self._finaleStartedAt = os.clock()
+		end
 		if snapshot.phase == "Active" then
 			diceCard.frame.Visible = false
 			resultsCard.frame.Visible = false
@@ -616,6 +667,9 @@ function HudController:Start()
 				diceCard.footer.Text = `Deploying in {math.ceil(remaining)}s`
 			end
 		elseif snapshot.phase == "Results" then
+			local showing = self:_updateFinale(dt)
+			resultsCard.frame.Visible = not showing
+			rolePicker.Visible = not showing
 			resultsCard.footer.Text = `Next dice roll in {math.ceil(remaining)}s`
 		end
 

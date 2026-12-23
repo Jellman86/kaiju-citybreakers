@@ -29,6 +29,7 @@ type MobilityRecord = {
 	throttle: number,
 	steer: number,
 	altitudeInput: number,
+	speed: number,
 	targetAltitude: number,
 	lastControlAt: number,
 	health: number,
@@ -209,6 +210,7 @@ function TransportService:_buildVehicle(
 	seat.Parent = model
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt.ActionText = if isHeli then "Fly Helicopter" else "Drive Recon"
 	prompt.ObjectText = if isHeli then "Arcade Chopper" else "Fast Transport"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
@@ -226,6 +228,8 @@ function TransportService:_buildVehicle(
 	model:SetAttribute(VehicleContract.Attribute.DriverUserId, 0)
 	model:SetAttribute(VehicleContract.Attribute.Health, if isHeli then 140 else 120)
 	model:SetAttribute(VehicleContract.Attribute.MaxHealth, if isHeli then 140 else 120)
+	-- Clients draw vehicles as one moving unit, so they must arrive whole.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	CollectionService:AddTag(model, VehicleContract.Tag)
 	model.Parent = folder
 
@@ -241,6 +245,7 @@ function TransportService:_buildVehicle(
 		throttle = 0,
 		steer = 0,
 		altitudeInput = 0,
+		speed = 0,
 		targetAltitude = spawnFrame.Position.Y,
 		lastControlAt = -math.huge,
 		health = if isHeli then 140 else 120,
@@ -310,6 +315,7 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 	record.throttle = 0
 	record.steer = 0
 	record.altitudeInput = 0
+	record.speed = 0
 	record.targetAltitude = record.model:GetPivot().Position.Y
 	record.lastControlAt = os.clock()
 	record.prompt.Enabled = false
@@ -318,8 +324,9 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 		VehicleContract.Attribute.State,
 		VehicleContract.State.PlayerControlled
 	)
-	player:SetAttribute("ActiveMobilityVehicleId", record.id)
+	-- The kind goes first: the client binds its controls when the id arrives.
 	player:SetAttribute("ActiveMobilityKind", record.kind)
+	player:SetAttribute("ActiveMobilityVehicleId", record.id)
 	record.seat.Disabled = false
 	record.seat:Sit(hum)
 	task.defer(function()
@@ -335,6 +342,7 @@ function TransportService:_releaseDriver(record: MobilityRecord, safeEject: bool
 	record.throttle = 0
 	record.steer = 0
 	record.altitudeInput = 0
+	record.speed = 0
 	record.seat.Disabled = true
 	record.prompt.Enabled = record.health > 0
 	record.model:SetAttribute(VehicleContract.Attribute.DriverUserId, 0)
@@ -558,10 +566,14 @@ function TransportService:_step(dt: number)
 		local steer = if active then record.steer else 0
 		local alt = if active then record.altitudeInput else 0
 		local current = record.model:GetPivot()
-		local speed = if record.kind == "ArcadeHeli" then HELI_SPEED else RECON_SPEED
+		local isHeli = record.kind == "ArcadeHeli"
+		local topSpeed = throttle * (if isHeli then HELI_SPEED else RECON_SPEED)
+		-- Gathers pace over about half a second instead of snapping to full speed.
+		local change = (if isHeli then HELI_SPEED else RECON_SPEED) * 2.2 * dt
+		record.speed += math.clamp(topSpeed - record.speed, -change, change)
 		local yaw = math.rad(100) * -steer * dt
 		local rotated = current * CFrame.Angles(0, yaw, 0)
-		local nextPos = current.Position + rotated.LookVector * throttle * speed * dt
+		local nextPos = current.Position + rotated.LookVector * record.speed * dt
 
 		local params = self._groundParams
 		local filter: { Instance } = { record.model }
@@ -580,9 +592,14 @@ function TransportService:_step(dt: number)
 			)
 			if blocked and blocked.Normal.Y < 0.6 then
 				nextPos = current.Position
+				record.speed = 0
+				-- Holding forward into a building climbs over it, so nobody has
+				-- to juggle two controls to cross a city.
+				if isHeli then
+					alt = math.max(alt, 1)
+				end
 			end
 		end
-		local isHeli = record.kind == "ArcadeHeli"
 		-- Probe from just above the vehicle so a street never snaps to a roof.
 		local ground = workspace:Raycast(
 			nextPos + Vector3.new(0, if isHeli then 4 else 9, 0),

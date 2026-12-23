@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,13 +9,15 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
 local CameraController = {}
 CameraController.__index = CameraController
 
 local RENDER_STEP_NAME = "SharedThirdPersonCamera"
+local FOLLOW_STEP_NAME = "VehicleTurnFollow"
 local player = Players.LocalPlayer
 
 local function isKaiju(): boolean
@@ -22,16 +25,32 @@ local function isKaiju(): boolean
 end
 
 local function getCameraMetrics()
-	local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-	if type(activeVehicleId) == "string" and activeVehicleId ~= "" then
+	local mode = ControlMode.Get()
+	if mode == "Tank" then
 		return Config.Vehicle
+	elseif mode == "Mobility" then
+		return if player:GetAttribute("ActiveMobilityKind") == "ArcadeHeli"
+			then Config.HelicopterCamera
+			else Config.Vehicle
+	elseif mode == "Turret" then
+		return Config.TurretCamera
+	end
+	if player:GetAttribute("RoundActive") ~= true then
+		-- A fallen kaiju is still kaiju-sized until the round is cleared away.
+		local character = player.Character
+		return if character and character:GetAttribute("KaijuId")
+			then Config.StarterKaiju
+			else Config.Lobby
 	end
 	return if isKaiju() then Config.StarterKaiju else Config.Human
 end
 
 local function usesMouseCamera(): boolean
 	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
+		-- Between rounds the pointer belongs to the menus.
+		and player:GetAttribute("RoundActive") == true
 		and player:GetAttribute("MenuOpen") ~= true
+		and player:GetAttribute("MapOpen") ~= true
 		and player:GetAttribute("NeedsEvacuation") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
@@ -50,6 +69,20 @@ local function getCharacterRoot(): (Model?, BasePart?)
 	return character, rootPart
 end
 
+-- Manning a gun puts the view behind the gun, not behind the gunner.
+local function getMannedTurret(): Model?
+	local mode, turretId = ControlMode.Get()
+	if mode ~= "Turret" then
+		return nil
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if turret:IsA("Model") and turret:GetAttribute(TurretContract.Attribute.Id) == turretId then
+			return turret
+		end
+	end
+	return nil
+end
+
 function CameraController.new()
 	local self = setmetatable({}, CameraController)
 
@@ -57,7 +90,9 @@ function CameraController.new()
 	self._inputChangedConnection = nil :: RBXScriptConnection?
 	self._preferredInputConnection = nil :: RBXScriptConnection?
 	self._roleConnection = nil :: RBXScriptConnection?
-	self._vehicleConnection = nil :: RBXScriptConnection?
+	self._modeConnections = {} :: { RBXScriptConnection }
+	self._turret = nil :: Model?
+	self._vehicleYaw = nil :: number?
 	self._menuConnection = nil :: RBXScriptConnection?
 	self._mouseCameraEnabled = false
 	self._yaw = 0
@@ -81,6 +116,20 @@ function CameraController:_configureCharacter(character: Model)
 	player.CameraMinZoomDistance = metrics.CameraMinZoom
 	player.CameraMaxZoomDistance = metrics.CameraMaxZoom
 	self._distance = math.clamp(self._distance, metrics.CameraMinZoom, metrics.CameraMaxZoom)
+end
+
+function CameraController:_applySubject()
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local muzzle = self._turret and self._turret:FindFirstChild("Muzzle", true)
+	if camera then
+		if muzzle and muzzle:IsA("BasePart") then
+			camera.CameraSubject = muzzle
+		elseif humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end
 end
 
 function CameraController:_setMouseCaptured(isCaptured: boolean)
@@ -130,11 +179,7 @@ function CameraController:_disableMouseCamera()
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera.CameraType = Enum.CameraType.Custom
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			camera.CameraSubject = humanoid
-		end
+		self:_applySubject()
 	end
 
 	self._mouseCameraEnabled = false
@@ -146,6 +191,39 @@ function CameraController:_updateInputMode()
 		self:_enableMouseCamera()
 	else
 		self:_disableMouseCamera()
+	end
+end
+
+-- Steering turns the view with the vehicle, on top of whatever the player is
+-- doing with the mouse, stick or thumb.
+function CameraController:_followVehicleTurn()
+	local mode = ControlMode.Get()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if not seat or (mode ~= "Tank" and mode ~= "Mobility") then
+		self._vehicleYaw = nil
+		return
+	end
+	local look = seat.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local previous = self._vehicleYaw
+	self._vehicleYaw = yaw
+	if not previous then
+		return
+	end
+	local turn = (yaw - previous + math.pi) % (math.pi * 2) - math.pi
+	if math.abs(turn) < 1e-5 then
+		return
+	end
+	if self._mouseCameraEnabled then
+		self._yaw += turn
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local focus = CFrame.new(camera.Focus.Position)
+		camera.CFrame = focus * CFrame.Angles(0, turn, 0) * focus:ToObjectSpace(camera.CFrame)
 	end
 end
 
@@ -163,10 +241,10 @@ function CameraController:_updateCamera()
 		return
 	end
 
+	local metrics = getCameraMetrics()
 	local menuIsOpen = GuiService.MenuIsOpen
 	self:_setMouseCaptured(not menuIsOpen)
 	if not menuIsOpen then
-		local metrics = getCameraMetrics()
 		local mouseDelta = UserInputService:GetMouseDelta()
 		self._yaw -= mouseDelta.X * metrics.MouseCameraSensitivity
 		self._pitch = math.clamp(
@@ -176,9 +254,12 @@ function CameraController:_updateCamera()
 		)
 	end
 
-	local metrics = getCameraMetrics()
 	local cameraRotation = CFrame.fromOrientation(self._pitch, self._yaw, 0)
-	local focusPosition = rootPart.Position
+	local turret = self._turret
+	local anchor = if turret and turret.Parent
+		then turret:GetPivot().Position
+		else rootPart.Position
+	local focusPosition = anchor
 		+ Vector3.new(0, metrics.CameraFocusHeight, 0)
 		+ cameraRotation.RightVector * metrics.CameraShoulderOffset
 	local desiredPosition = focusPosition - cameraRotation.LookVector * self._distance
@@ -191,6 +272,9 @@ function CameraController:_updateCamera()
 	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
 	if seatedModel then
 		table.insert(cameraFilter, seatedModel)
+	end
+	if turret then
+		table.insert(cameraFilter, turret)
 	end
 	raycastParams.FilterDescendantsInstances = cameraFilter
 	if PlayerRole.IsKaiju(player) then
@@ -235,17 +319,31 @@ function CameraController:Start()
 		self._distance = getCameraMetrics().CameraMaxZoom
 		self:_updateInputMode()
 	end)
-	self._vehicleConnection = player
-		:GetAttributeChangedSignal(VehicleContract.PlayerAttribute)
-		:Connect(function()
-			self:_disableMouseCamera()
-			if player.Character then
-				self:_configureCharacter(player.Character)
-			end
-			self._distance = getCameraMetrics().CameraMaxZoom
-			self:_updateInputMode()
-		end)
+	self._modeConnections = ControlMode.OnChanged(function()
+		local yaw, pitch = self._yaw, self._pitch
+		self._turret = getMannedTurret()
+		self:_disableMouseCamera()
+		if player.Character then
+			self:_configureCharacter(player.Character)
+		end
+		self:_applySubject()
+		local zoom = getCameraMetrics()
+		self._distance = zoom.CameraMinZoom + (zoom.CameraMaxZoom - zoom.CameraMinZoom) * 0.7
+		self:_updateInputMode()
+		self._yaw, self._pitch = yaw, pitch
+	end)
 	self._menuConnection = player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
+		self:_updateInputMode()
+	end)
+	self._mapConnection = player:GetAttributeChangedSignal("MapOpen"):Connect(function()
+		self:_updateInputMode()
+	end)
+	self._roundConnection = player:GetAttributeChangedSignal("RoundActive"):Connect(function()
+		self:_disableMouseCamera()
+		if player.Character then
+			self:_configureCharacter(player.Character)
+		end
+		self._distance = getCameraMetrics().CameraMaxZoom
 		self:_updateInputMode()
 	end)
 	self._evacConnection = player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
@@ -268,6 +366,9 @@ function CameraController:Start()
 		end
 	)
 
+	RunService:BindToRenderStep(FOLLOW_STEP_NAME, Enum.RenderPriority.Camera.Value - 1, function()
+		self:_followVehicleTurn()
+	end)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value, function()
 		self:_updateCamera()
 	end)
@@ -280,6 +381,7 @@ end
 
 function CameraController:Destroy()
 	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
+	RunService:UnbindFromRenderStep(FOLLOW_STEP_NAME)
 	if self._characterAddedConnection then
 		self._characterAddedConnection:Disconnect()
 		self._characterAddedConnection = nil
@@ -292,9 +394,17 @@ function CameraController:Destroy()
 		self._roleConnection:Disconnect()
 		self._roleConnection = nil
 	end
-	if self._vehicleConnection then
-		self._vehicleConnection:Disconnect()
-		self._vehicleConnection = nil
+	for _, connection in self._modeConnections do
+		connection:Disconnect()
+	end
+	table.clear(self._modeConnections)
+	if self._mapConnection then
+		self._mapConnection:Disconnect()
+		self._mapConnection = nil
+	end
+	if self._roundConnection then
+		self._roundConnection:Disconnect()
+		self._roundConnection = nil
 	end
 	if self._menuConnection then
 		self._menuConnection:Disconnect()

@@ -312,10 +312,6 @@ function RoundService:_runActive(): boolean
 		self._winReason = "City Core survived!"
 	end
 
-	if self._hooks then
-		self._hooks.onActiveEnd()
-	end
-
 	return self._running
 end
 
@@ -323,6 +319,12 @@ function RoundService:_runResults(): boolean
 	self:_setPhase("Results", Config.Round.ResultsSeconds)
 	local endsAt = self._endsAt
 	assert(endsAt ~= nil, "Results phase must have an end timestamp")
+	-- Nothing can be damaged now, but everyone gets to see how it ended before
+	-- they are returned to the command deck.
+	task.wait(Config.Round.FinaleSeconds)
+	if self._hooks then
+		self._hooks.onActiveEnd()
+	end
 
 	while self._running and workspace:GetServerTimeNow() < endsAt do
 		task.wait(0.25)

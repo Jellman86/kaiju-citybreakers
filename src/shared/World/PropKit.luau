@@ -109,6 +109,14 @@ function PropKit.GetDefinition(name: string): Definition?
 	return DEFINITIONS[name]
 end
 
+function PropKit.TextureIds(): { string }
+	local ids = {}
+	for _, definition in DEFINITIONS do
+		table.insert(ids, definition.texture)
+	end
+	return ids
+end
+
 -- Yields. Returns nil when the asset cannot load so callers can fall back.
 function PropKit.Load(name: string): MeshPart?
 	if templates[name] then

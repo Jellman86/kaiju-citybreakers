@@ -16,7 +16,9 @@ local Config = {
 		CountdownSeconds = 8,
 		ActiveSeconds = 7 * 60,
 		Stage1MobilizationSeconds = 75,
-		ResultsSeconds = 10,
+		ResultsSeconds = 14,
+		-- The battlefield stays on screen this long after the last blow.
+		FinaleSeconds = 5,
 		DefenderRespawnSeconds = 6,
 		SpawnProtectionSeconds = 3,
 		KaijuHealthBase = 2400,
@@ -34,7 +36,16 @@ local Config = {
 	Lobby = {
 		OverlookPosition = Vector3.new(0, 190, 420),
 		OverlookSize = Vector3.new(108, 4, 72),
-		StatueScale = 0.14,
+		StatueScale = 3.4,
+		CameraMinZoom = 8,
+		CameraMaxZoom = 40,
+		CameraFieldOfView = 70,
+		CameraFocusHeight = 1.5,
+		CameraPitchMinDegrees = -20,
+		CameraPitchMaxDegrees = 35,
+		CameraZoomStep = 4,
+		MouseCameraSensitivity = 0.003,
+		CameraShoulderOffset = 0,
 	},
 
 	Combat = {
@@ -231,6 +242,33 @@ local Config = {
 		CameraShoulderOffset = 2.2,
 	},
 
+	-- Flying needs to see the ground below, so it can look a long way down.
+	HelicopterCamera = {
+		CameraMinZoom = 26,
+		CameraMaxZoom = 62,
+		CameraFieldOfView = 74,
+		CameraFocusHeight = 6,
+		CameraPitchMinDegrees = -62,
+		CameraPitchMaxDegrees = 40,
+		CameraCollisionPadding = 0.75,
+		CameraZoomStep = 4,
+		MouseCameraSensitivity = 0.003,
+		CameraShoulderOffset = 0,
+	},
+
+	TurretCamera = {
+		CameraMinZoom = 24,
+		CameraMaxZoom = 52,
+		CameraFieldOfView = 68,
+		CameraFocusHeight = 19,
+		CameraPitchMinDegrees = -30,
+		CameraPitchMaxDegrees = 48,
+		CameraCollisionPadding = 0.75,
+		CameraZoomStep = 3,
+		MouseCameraSensitivity = 0.0024,
+		CameraShoulderOffset = 0,
+	},
+
 	Human = {
 		MaxHealth = 100,
 		WalkSpeed = 16,
@@ -248,9 +286,9 @@ local Config = {
 
 	-- The computer-run Brontide. Every value is a provisional starting point.
 	AiKaiju = {
-		WalkSpeed = 34,
+		WalkSpeed = 31,
 		ThinkIntervalSeconds = 0.15,
-		LandfallPauseSeconds = 7,
+		LandfallPauseSeconds = 18,
 		SmashIntervalSeconds = 1.7,
 		SmashHumanDamage = 55,
 		BeamCooldownSeconds = 14,
@@ -258,11 +296,13 @@ local Config = {
 		ChargeCooldownSeconds = 11,
 		-- How long it stays angry with an emplacement that hurt it.
 		GrudgeSeconds = 9,
-		TurretNoticeRange = 230,
+		-- Just past the longest gun, so nothing can shell it unanswered.
+		TurretNoticeRange = 340,
 		CommanderNoticeRange = 95,
 		CommanderAttackCooldownSeconds = 7,
-		RampageSeconds = 24,
-		RampageCollapses = 7,
+		-- How long it stays to wreck each stop. This sets the pace of a round:
+		-- four stops, the walk between them and the core.
+		RampageSeconds = 34,
 		RampageStops = 3,
 	},
 
