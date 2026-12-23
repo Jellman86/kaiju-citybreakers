@@ -1,0 +1,123 @@
+--!strict
+
+-- Draws other players' attacks. The attacker predicts their own; everyone else
+-- learns about it here, so a commander sees the beam that is coming for them.
+local Players = game:GetService("Players")
+
+local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local SmashAnimator = require(script.Parent.Parent.Effects.SmashAnimator)
+
+local CombatEffectsController = {}
+CombatEffectsController.__index = CombatEffectsController
+
+type Attacker = { beam: any, animator: any, beamToken: number }
+
+-- The server ticks the beam five times a second; silence this long means it ended.
+local BEAM_TIMEOUT = 0.8
+
+function CombatEffectsController.new(effectRemote: RemoteEvent)
+	local self = setmetatable({}, CombatEffectsController)
+	self._remote = effectRemote
+	self._attackers = {} :: { [number]: Attacker }
+	self._connections = {} :: { RBXScriptConnection }
+	return self
+end
+
+function CombatEffectsController:_attacker(userId: number): Attacker
+	local existing = self._attackers[userId]
+	if existing then
+		return existing
+	end
+	local created: Attacker =
+		{ beam = BeamVisual.new(), animator = SmashAnimator.new(), beamToken = 0 }
+	self._attackers[userId] = created
+	return created
+end
+
+function CombatEffectsController:_handle(payload: any)
+	if type(payload) ~= "table" or type(payload.userId) ~= "number" then
+		return
+	end
+	local source = Players:GetPlayerByUserId(payload.userId)
+	if not source or source == Players.LocalPlayer then
+		return
+	end
+	local character = source.Character
+	local origin: Vector3? = payload.origin
+	local target: Vector3? = payload.target
+	local hit = payload.hit == true
+	local kind = payload.abilityId
+
+	if kind == "humanFire" and origin and target then
+		CombatVisuals.BlasterShot(origin, target, hit)
+	elseif kind == "basic" and target then
+		local function land()
+			CombatVisuals.SmashImpact(target, hit)
+			CameraShake.AddAt(target, 0.35, 260)
+		end
+		if not character or not self:_attacker(payload.userId).animator:Play(character, land) then
+			land()
+		end
+	elseif kind == "charge" then
+		CombatVisuals.Charge(character)
+	elseif kind == "chargeImpact" and target then
+		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)
+	elseif kind == "beamStart" then
+		local head = character and character:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			Sfx.Play("BeamStart", head.Position)
+		end
+	elseif kind == "beamTick" and origin and target then
+		local attacker = self:_attacker(payload.userId)
+		attacker.beam:Emit(origin, target, hit)
+		attacker.beamToken += 1
+		local token = attacker.beamToken
+		task.delay(BEAM_TIMEOUT, function()
+			if attacker.beamToken == token then
+				attacker.beam:Finish()
+			end
+		end)
+	elseif kind == "beamEnd" then
+		local attacker = self:_attacker(payload.userId)
+		attacker.beamToken += 1
+		attacker.beam:Finish()
+	end
+end
+
+function CombatEffectsController:Start()
+	table.insert(
+		self._connections,
+		self._remote.OnClientEvent:Connect(function(payload)
+			self:_handle(payload)
+		end)
+	)
+	table.insert(
+		self._connections,
+		Players.PlayerRemoving:Connect(function(player)
+			local attacker = self._attackers[player.UserId]
+			if attacker then
+				self._attackers[player.UserId] = nil
+				attacker.beamToken += 1
+				attacker.beam:Destroy()
+				attacker.animator:Destroy()
+			end
+		end)
+	)
+end
+
+function CombatEffectsController:Destroy()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	for _, attacker in self._attackers do
+		attacker.beam:Destroy()
+		attacker.animator:Destroy()
+	end
+	table.clear(self._attackers)
+end
+
+return CombatEffectsController

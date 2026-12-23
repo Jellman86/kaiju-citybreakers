@@ -14,6 +14,7 @@ local CameraController = require(script.Controllers.CameraController)
 local CityDecorController = require(script.Controllers.CityDecorController)
 local CityVisualController = require(script.Controllers.CityVisualController)
 local CombatController = require(script.Controllers.CombatController)
+local CombatEffectsController = require(script.Controllers.CombatEffectsController)
 local DestructionController = require(script.Controllers.DestructionController)
 local EnemyEffectsController = require(script.Controllers.EnemyEffectsController)
 local EvacuationController = require(script.Controllers.EvacuationController)
@@ -33,6 +34,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local roundStateRemote = remotes:WaitForChild("RoundState") :: RemoteEvent
 local abilityRequestRemote = remotes:WaitForChild("AbilityRequest") :: RemoteEvent
 local abilityResultRemote = remotes:WaitForChild("AbilityResult") :: RemoteEvent
+local abilityEffectRemote = remotes:WaitForChild("AbilityEffect") :: RemoteEvent
 local destructionStateRemote = remotes:WaitForChild("DestructionState") :: RemoteEvent
 local turretFiredRemote = remotes:WaitForChild("TurretFired") :: RemoteEvent
 local vehicleControlRemote = remotes:WaitForChild("VehicleControl") :: RemoteEvent
@@ -48,7 +50,7 @@ local hudController = HudController.new(roundController, playerSettingsRemote)
 local horizonController = HorizonController.new()
 local cityVisualController = CityVisualController.new(destructionStateRemote)
 local cityDecorController = CityDecorController.new(cityVisualController)
-local audioController = AudioController.new()
+local audioController = AudioController.new(roundController)
 local buildController = BuildController.new(turretActionRemote, roundController)
 local evacuationController = EvacuationController.new(cityActionRemote, roundController)
 local evolutionController = EvolutionController.new(evolutionSelectRemote, roundController)
@@ -58,6 +60,7 @@ local aimController = AimController.new()
 local cameraController = CameraController.new()
 local combatController =
 	CombatController.new(abilityRequestRemote, abilityResultRemote, aimController)
+local combatEffectsController = CombatEffectsController.new(abilityEffectRemote)
 local destructionController = DestructionController.new(destructionStateRemote)
 local enemyEffectsController = EnemyEffectsController.new()
 local factoryObjectiveController = FactoryObjectiveController.new()
@@ -87,6 +90,7 @@ modularDestructionController:Start()
 aimController:Start()
 cameraController:Start()
 combatController:Start()
+combatEffectsController:Start()
 destructionController:Start()
 enemyEffectsController:Start()
 factoryObjectiveController:Start()

@@ -772,7 +772,7 @@ local function generateSettlement(
 				block.center,
 				yaw,
 				Vector3.new(62, 168, 62),
-				240
+				170
 			)
 		elseif reserved[index] == "Hero" then
 			kind = "Hero"

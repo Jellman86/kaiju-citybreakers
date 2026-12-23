@@ -15,6 +15,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type BuildingPlan = WorldPlan.BuildingPlan
@@ -402,6 +403,7 @@ function CityVisualController:_collapse(record: Record)
 	local dustSize = math.clamp(size.Y * 0.22, 12, 44)
 
 	CameraShake.AddAt(base.Position, 0.35 + size.Y / 320, 520)
+	Sfx.Play(if size.Y > 34 then "Collapse" else "SmallCollapse", base.Position + Vector3.yAxis * 8)
 	DustPool.Burst(base * CFrame.new(0, 4, 0), {
 		count = 26,
 		size = dustSize,

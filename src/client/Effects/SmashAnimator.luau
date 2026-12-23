@@ -15,7 +15,7 @@ type ShellPose = {
 local SmashAnimator = {}
 SmashAnimator.__index = SmashAnimator
 
-local RENDER_STEP_NAME = "BrontideVisibleSmashPose"
+local RENDER_STEP_PREFIX = "BrontideVisibleSmashPose"
 
 -- These offsets animate dedicated visual-shell motors, not Roblox's
 -- animator-owned avatar joints. Translation is intentionally generous because
@@ -84,8 +84,12 @@ local function collectShellPoses(character: Model): { ShellPose }
 	return poses
 end
 
+local instanceCount = 0
+
 function SmashAnimator.new()
 	local self = setmetatable({}, SmashAnimator)
+	instanceCount += 1
+	self._stepName = `{RENDER_STEP_PREFIX}{instanceCount}`
 	self._activePoses = {} :: { ShellPose }
 	self._activeCharacter = nil :: Model?
 	self._onImpact = nil :: (() -> ())?
@@ -131,7 +135,7 @@ function SmashAnimator:_recordVisibleDisplacement()
 end
 
 function SmashAnimator:_restoreActivePose()
-	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
+	RunService:UnbindFromRenderStep(self._stepName)
 	for _, pose in self._activePoses do
 		if pose.motor.Parent then
 			pose.motor.C0 = pose.baseC0
@@ -211,7 +215,7 @@ function SmashAnimator:Play(character: Model, onImpact: () -> ()): boolean
 	-- C0 on these dedicated shell motors persists through the avatar animation
 	-- pass. Updating after the camera step makes the pose deterministic and keeps
 	-- the same timing contract on desktop, gamepad, and touch clients.
-	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value + 2, function()
+	RunService:BindToRenderStep(self._stepName, Enum.RenderPriority.Camera.Value + 2, function()
 		self:_updatePose()
 	end)
 	return true

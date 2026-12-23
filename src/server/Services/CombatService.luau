@@ -89,6 +89,7 @@ end
 function CombatService.new(
 	abilityRequestRemote: RemoteEvent,
 	abilityResultRemote: RemoteEvent,
+	abilityEffectRemote: RemoteEvent,
 	destructionService: any,
 	roundService: any,
 	enemyService: any,
@@ -101,6 +102,7 @@ function CombatService.new(
 
 	self._abilityRequestRemote = abilityRequestRemote
 	self._abilityResultRemote = abilityResultRemote
+	self._abilityEffectRemote = abilityEffectRemote
 	self._destructionService = destructionService
 	self._roundService = roundService
 	self._enemyService = enemyService
@@ -121,6 +123,21 @@ end
 
 function CombatService:_sendResult(player: Player, result: AbilityResult)
 	self._abilityResultRemote:FireClient(player, result)
+	if not result.accepted then
+		return
+	end
+	-- Everyone else draws the same attack; the attacker already has.
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			self._abilityEffectRemote:FireClient(other, {
+				userId = player.UserId,
+				abilityId = result.abilityId,
+				hit = result.hitCount > 0,
+				origin = result.effectOrigin,
+				target = result.effectTarget,
+			})
+		end
+	end
 end
 
 function CombatService:_consumeRateToken(player: Player): boolean
@@ -444,7 +461,6 @@ function CombatService:_performBasicAttack(
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
-	overlapParams.MaxParts = Config.Combat.MaximumStructuresPerAttack
 
 	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
 	local attackCFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + forward)
@@ -454,6 +470,14 @@ function CombatService:_performBasicAttack(
 		Config.Combat.BasicAttackHitboxSize,
 		overlapParams
 	)
+	-- The blow lands on whatever stands closest, not in engine order.
+	local reach = {} :: { [BasePart]: number }
+	for _, part in parts do
+		reach[part] = (part:GetClosestPointOnSurface(rootPart.Position) - rootPart.Position).Magnitude
+	end
+	table.sort(parts, function(a, b)
+		return reach[a] < reach[b]
+	end)
 	local seen = {} :: { [Model]: boolean }
 	local seenVehicles = {} :: { [string]: boolean }
 	local hitCount = 0

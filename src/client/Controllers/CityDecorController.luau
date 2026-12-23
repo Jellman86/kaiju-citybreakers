@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -305,7 +306,7 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				plantTree(
 					chunk,
 					model,
-					if random:NextNumber() < 0.7 then species else "Broadleaf",
+					if random:NextNumber() < 0.7 then species else "Maple",
 					top:Lerp(bottom, v) + Vector3.new(0, 0.6, 0),
 					random,
 					1.15
@@ -624,6 +625,25 @@ function CityDecorController:_harbour()
 			end)
 		end
 	end
+
+	-- Sailing boats moored across the bay between the working quays.
+	local moorings = Random.new(4417)
+	for index = 1, 14 do
+		local shore = shoreline(moorings:NextNumber(-420, 420))
+		if shore then
+			local out = seaward * moorings:NextNumber(150, 420)
+			local spot = Vector3.new(shore.X, 0, shore.Z) + out
+			local heading = moorings:NextNumber(0, 6.28)
+			self:_addChunk(spot, 20, 1300, function(_chunk, model)
+				local boat = PropKit.Clone("Sailboat", 1.3 + (index % 3) * 0.2)
+				if boat then
+					boat.CFrame = CFrame.new(spot + Vector3.new(0, boat.Size.Y / 2 - 1.6, 0))
+						* CFrame.Angles(0, heading, 0)
+					boat.Parent = model
+				end
+			end)
+		end
+	end
 end
 
 local COUNTRY_MATERIALS: { [Enum.Material]: boolean } = {
@@ -671,7 +691,18 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 					local species = if hit.Position.Y < 10
 						then "Palm"
 						elseif high or math.noise(x * 0.004, z * 0.004, 31) > 0.05 then "Pine"
+						elseif math.noise(x * 0.006, z * 0.006, 53) > 0.24 then "Maple"
 						else "Broadleaf"
+					if random:NextNumber() < 0.07 then
+						local rock = PropKit.Clone("Boulder", scale * 0.62)
+						if rock then
+							rock.CFrame = CFrame.new(
+								hit.Position + Vector3.new(0, rock.Size.Y * 0.28, 0)
+							) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
+							rock.Parent = model
+						end
+						continue
+					end
 					plantTree(
 						forest,
 						model,
@@ -783,6 +814,7 @@ local function crushProp(prop: Prop, giant: Vector3)
 	local direction = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
 	if prop.kind == "Car" then
 		local car = prop.parts[1]
+		Sfx.Play("Crunch", prop.position)
 		car.Size *= Vector3.new(1.12, 0.26, 1.08)
 		car.CFrame = CFrame.new(prop.position + Vector3.new(0, car.Size.Y / 2 + 0.2, 0))
 			* car.CFrame.Rotation
@@ -839,6 +871,7 @@ function CityDecorController:_crushStep()
 					< CRUSH_RADIUS
 			then
 				car.wrecked = true
+				Sfx.Play("Crunch", car.part.Position)
 				car.part.Size *= Vector3.new(1.12, 0.26, 1.08)
 				car.part.CFrame *= CFrame.new(0, -car.height * 0.35, 0) * CFrame.Angles(0, 0.7, 0)
 			end
@@ -857,6 +890,12 @@ function CityDecorController:_crushStep()
 			track.travelled = 0
 			local ground = position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
 			CameraShake.AddAt(ground, 0.24, 420)
+			Sfx.Play(
+				if humanoid.FloorMaterial == Enum.Material.Water or ground.Y < -3
+					then "Splash"
+					else "Footstep",
+				ground
+			)
 			DustPool.Burst(CFrame.new(ground + Vector3.new(0, 1, 0)), {
 				count = 7,
 				size = 11,
@@ -1022,6 +1061,9 @@ function CityDecorController:Start()
 		for _, name in
 			{
 				"Broadleaf",
+				"Maple",
+				"Boulder",
+				"Sailboat",
 				"Pine",
 				"Palm",
 				"Hatchback",

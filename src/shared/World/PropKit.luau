@@ -31,14 +31,19 @@ local DEFINITIONS: { [string]: Definition } = {
 		size = Vector3.new(9, 8.275, 31.424),
 	},
 	Broadleaf = {
-		mesh = "rbxassetid://110121468853249",
-		texture = "rbxassetid://127788057546929",
-		size = Vector3.new(16, 20.17, 15.925),
+		mesh = "rbxassetid://96625328809801",
+		texture = "rbxassetid://87904335980323",
+		size = Vector3.new(19.4, 20, 16.97),
+	},
+	Maple = {
+		mesh = "rbxassetid://124412934146704",
+		texture = "rbxassetid://105218344466063",
+		size = Vector3.new(16.44, 19, 15.42),
 	},
 	Palm = {
-		mesh = "rbxassetid://119431792230832",
-		texture = "rbxassetid://111616011637936",
-		size = Vector3.new(18, 21.023, 17.604),
+		mesh = "rbxassetid://85802540320324",
+		texture = "rbxassetid://70417289135198",
+		size = Vector3.new(17.263, 21, 17.323),
 	},
 	Pine = {
 		mesh = "rbxassetid://87062153773398",

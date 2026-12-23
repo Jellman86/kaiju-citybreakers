@@ -50,6 +50,11 @@
         "$path": "src/world/KaijuFeelLab.rbxmx"
       }
     },
+    "SoundService": {
+      "$properties": {
+        "DefaultListenerLocation": "None"
+      }
+    },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {

@@ -12,19 +12,12 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SmashAnimator = require(script.Parent.Parent.Effects.SmashAnimator)
 
 type AbilityResult = Types.AbilityResult
-type BeamVfx = {
-	originAttachment: Attachment,
-	impactAttachment: Attachment,
-	beams: { Beam },
-	streamParticles: ParticleEmitter,
-	mouthParticles: ParticleEmitter,
-	impactSparks: ParticleEmitter,
-	impactSmoke: ParticleEmitter,
-	impactLight: PointLight,
-}
 
 local ACTION_BASIC_ATTACK = "KaijuBasicAttack"
 local ACTION_CHARGE = "KaijuCharge"
@@ -52,11 +45,8 @@ function CombatController.new(
 	self._chargeCooldownVisualToken = 0
 	self._beamCooldownVisualToken = 0
 	self._beamChannelToken = 0
-	self._beamVisualToken = 0
 	self._activeBeamSequence = nil :: number?
-	self._beamVfx = nil :: BeamVfx?
-	self._beamFadeTweens = {} :: { Tween }
-	self._lastBeamImpactAt = -math.huge
+	self._beamVisual = nil :: any
 	self._sequence = 0
 	self._lastRequestedAt = -math.huge
 	self._lastChargeRequestedAt = -math.huge
@@ -77,6 +67,9 @@ function CombatController.new(
 	self._aimReticleGui = nil :: ScreenGui?
 	self._reticleRenderConnection = nil :: RBXScriptConnection?
 	self._actionsBound = false
+	self._beamVisual = BeamVisual.new(function()
+		self:_pulseCamera(3.5, 0.025, 0.11)
+	end)
 	player:SetAttribute("ClientSmashAnimationCount", 0)
 
 	return self
@@ -213,6 +206,10 @@ function CombatController:_requestBeam()
 		end
 	end)
 	self:_emitBeamMuzzleFeedback(aimDirection)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		Sfx.Play("BeamStart", head.Position)
+	end
 	self:_startBeamCooldownVisual()
 end
 
@@ -387,108 +384,6 @@ function CombatController:_pulseCamera(
 	end)
 end
 
-function CombatController:_emitChargeFeedback()
-	local character = player.Character
-	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-	if not character or not rootPart or not rootPart:IsA("BasePart") then
-		return
-	end
-
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "ChargeEnergyBurst"
-	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 255, 251)),
-		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(53, 225, 211)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(31, 126, 155)),
-	})
-	emitter.LightEmission = 0.9
-	emitter.Lifetime = NumberRange.new(0.28, 0.48)
-	emitter.Speed = NumberRange.new(16, 28)
-	emitter.Drag = 4
-	emitter.SpreadAngle = Vector2.new(28, 28)
-	emitter.EmissionDirection = Enum.NormalId.Back
-	emitter.Rate = 0
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 2.8),
-		NumberSequenceKeypoint.new(0.45, 1.5),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.08),
-		NumberSequenceKeypoint.new(0.7, 0.25),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Parent = rootPart
-	emitter:Emit(28)
-	Debris:AddItem(emitter, 1)
-
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "ChargeEnergyHighlight"
-	highlight.Adornee = character
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.FillColor = Color3.fromRGB(53, 225, 211)
-	highlight.FillTransparency = 0.72
-	highlight.OutlineColor = Color3.fromRGB(224, 255, 251)
-	highlight.OutlineTransparency = 0.08
-	highlight.Parent = character
-
-	TweenService:Create(
-		highlight,
-		TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ FillTransparency = 1, OutlineTransparency = 1 }
-	):Play()
-	Debris:AddItem(highlight, 0.45)
-end
-
-function CombatController:_emitImpactFeedback(position: Vector3, color: Color3, size: number)
-	local flash = Instance.new("Part")
-	flash.Name = "KaijuImpactFlash"
-	flash.Shape = Enum.PartType.Ball
-	flash.Size = Vector3.new(size, size, size)
-	flash.CFrame = CFrame.new(position)
-	flash.Color = color
-	flash.Material = Enum.Material.Neon
-	flash.Transparency = 0.08
-	flash.Anchored = true
-	flash.CanCollide = false
-	flash.CanTouch = false
-	flash.CanQuery = false
-	flash.CastShadow = false
-	flash.Parent = workspace
-
-	TweenService:Create(
-		flash,
-		TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(size * 2.8, size * 2.8, size * 2.8), Transparency = 1 }
-	):Play()
-	Debris:AddItem(flash, 0.25)
-end
-
-function CombatController:_emitSmashImpactFeedback(position: Vector3, hit: boolean)
-	local dust = Instance.new("Part")
-	dust.Name = "SmashImpactDust"
-	dust.Shape = Enum.PartType.Ball
-	dust.Size = Vector3.new(7, 7, 7)
-	dust.CFrame = CFrame.new(position)
-	dust.Color = if hit then Color3.fromRGB(118, 104, 89) else Color3.fromRGB(76, 82, 84)
-	dust.Material = Enum.Material.SmoothPlastic
-	dust.Transparency = 0.48
-	dust.Anchored = true
-	dust.CanCollide = false
-	dust.CanTouch = false
-	dust.CanQuery = false
-	dust.CastShadow = false
-	dust.Parent = workspace
-
-	TweenService:Create(
-		dust,
-		TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(26, 19, 26), Transparency = 1 }
-	):Play()
-	Debris:AddItem(dust, 0.3)
-end
-
 function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
 	local character = player.Character
 	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
@@ -541,318 +436,6 @@ function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
 		{ Brightness = 0, Range = 5 }
 	):Play()
 	Debris:AddItem(attachment, 0.45)
-end
-
-function CombatController:_ensureBeamVfx(): BeamVfx
-	local existing = self._beamVfx
-	if existing and existing.originAttachment.Parent and existing.impactAttachment.Parent then
-		return existing
-	end
-
-	local originAttachment = Instance.new("Attachment")
-	originAttachment.Name = "BrontideBeamOrigin"
-	originAttachment.Parent = workspace.Terrain
-	local impactAttachment = Instance.new("Attachment")
-	impactAttachment.Name = "BrontideBeamImpact"
-	impactAttachment.Parent = workspace.Terrain
-
-	local beams = {} :: { Beam }
-	local function createBeam(
-		name: string,
-		width: number,
-		color: ColorSequence,
-		transparency: NumberSequence,
-		textureSpeed: number,
-		zOffset: number
-	): Beam
-		local beam = Instance.new("Beam")
-		beam.Name = name
-		beam.Attachment0 = originAttachment
-		beam.Attachment1 = impactAttachment
-		beam.Width0 = width
-		beam.Width1 = width * 0.82
-		beam.Color = color
-		beam.Transparency = transparency
-		beam.LightEmission = 1
-		beam.LightInfluence = 0
-		beam.Brightness = 5
-		beam.FaceCamera = true
-		beam.Segments = 10
-		beam.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		beam.TextureMode = Enum.TextureMode.Wrap
-		beam.TextureLength = 7
-		beam.TextureSpeed = textureSpeed
-		beam.ZOffset = zOffset
-		beam.Enabled = false
-		beam.Parent = originAttachment
-		table.insert(beams, beam)
-		return beam
-	end
-
-	createBeam(
-		"EnergyCorona",
-		18,
-		ColorSequence.new(Color3.fromRGB(8, 91, 175), Color3.fromRGB(35, 225, 255)),
-		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.5, 0.36),
-			NumberSequenceKeypoint.new(1, 0.7),
-		}),
-		1.7,
-		0
-	)
-	createBeam(
-		"EnergyFlow",
-		11,
-		ColorSequence.new(Color3.fromRGB(34, 186, 242), Color3.fromRGB(142, 255, 246)),
-		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.28),
-			NumberSequenceKeypoint.new(0.5, 0.08),
-			NumberSequenceKeypoint.new(1, 0.34),
-		}),
-		3.1,
-		0.02
-	)
-	createBeam(
-		"EnergyCore",
-		4.5,
-		ColorSequence.new(Color3.fromRGB(245, 255, 255), Color3.fromRGB(183, 255, 247)),
-		NumberSequence.new(0.02),
-		4.6,
-		0.04
-	)
-
-	local streamParticles = Instance.new("ParticleEmitter")
-	streamParticles.Name = "BeamStreamParticles"
-	streamParticles.Color =
-		ColorSequence.new(Color3.fromRGB(218, 255, 251), Color3.fromRGB(20, 154, 231))
-	streamParticles.LightEmission = 1
-	streamParticles.LightInfluence = 0
-	streamParticles.Orientation = Enum.ParticleOrientation.VelocityParallel
-	streamParticles.EmissionDirection = Enum.NormalId.Front
-	streamParticles.SpreadAngle = Vector2.new(4, 4)
-	streamParticles.Rate = 30
-	streamParticles.Speed = NumberRange.new(200, 220)
-	streamParticles.Lifetime = NumberRange.new(0.3, 0.45)
-	streamParticles.Drag = 0
-	streamParticles.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 3.8),
-		NumberSequenceKeypoint.new(0.65, 2.2),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	streamParticles.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.08),
-		NumberSequenceKeypoint.new(0.8, 0.3),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	streamParticles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	streamParticles.Enabled = false
-	streamParticles.Parent = originAttachment
-
-	local mouthParticles = streamParticles:Clone()
-	mouthParticles.Name = "BeamMouthParticles"
-	mouthParticles.Orientation = Enum.ParticleOrientation.FacingCamera
-	mouthParticles.EmissionDirection = Enum.NormalId.Top
-	mouthParticles.SpreadAngle = Vector2.new(180, 180)
-	mouthParticles.Rate = 42
-	mouthParticles.Speed = NumberRange.new(2, 8)
-	mouthParticles.Lifetime = NumberRange.new(0.12, 0.28)
-	mouthParticles.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 5.5),
-		NumberSequenceKeypoint.new(0.45, 2.4),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	mouthParticles.Enabled = false
-	mouthParticles.Parent = originAttachment
-
-	local impactSparks = streamParticles:Clone()
-	impactSparks.Name = "BeamImpactSparks"
-	impactSparks.Orientation = Enum.ParticleOrientation.FacingCamera
-	impactSparks.EmissionDirection = Enum.NormalId.Top
-	impactSparks.SpreadAngle = Vector2.new(180, 180)
-	impactSparks.Rate = 22
-	impactSparks.Speed = NumberRange.new(22, 58)
-	impactSparks.Lifetime = NumberRange.new(0.2, 0.48)
-	impactSparks.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 2.8),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	impactSparks.Enabled = false
-	impactSparks.Parent = impactAttachment
-
-	local impactSmoke = Instance.new("ParticleEmitter")
-	impactSmoke.Name = "BeamImpactSmoke"
-	impactSmoke.Color = ColorSequence.new(Color3.fromRGB(255, 190, 84), Color3.fromRGB(62, 78, 88))
-	impactSmoke.LightEmission = 0.45
-	impactSmoke.LightInfluence = 0.25
-	impactSmoke.Rate = 10
-	impactSmoke.Lifetime = NumberRange.new(0.45, 0.8)
-	impactSmoke.Speed = NumberRange.new(5, 14)
-	impactSmoke.Drag = 3
-	impactSmoke.SpreadAngle = Vector2.new(120, 120)
-	impactSmoke.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 3),
-		NumberSequenceKeypoint.new(0.55, 8),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	impactSmoke.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
-		NumberSequenceKeypoint.new(0.7, 0.55),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	impactSmoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	impactSmoke.Enabled = false
-	impactSmoke.Parent = impactAttachment
-
-	local impactLight = Instance.new("PointLight")
-	impactLight.Name = "BeamImpactLight"
-	impactLight.Color = Color3.fromRGB(92, 225, 255)
-	impactLight.Brightness = 4
-	impactLight.Range = 28
-	impactLight.Shadows = false
-	impactLight.Enabled = false
-	impactLight.Parent = impactAttachment
-
-	local vfx: BeamVfx = {
-		originAttachment = originAttachment,
-		impactAttachment = impactAttachment,
-		beams = beams,
-		streamParticles = streamParticles,
-		mouthParticles = mouthParticles,
-		impactSparks = impactSparks,
-		impactSmoke = impactSmoke,
-		impactLight = impactLight,
-	}
-	self._beamVfx = vfx
-	return vfx
-end
-
-function CombatController:_cancelBeamFadeTweens()
-	for _, tween in self._beamFadeTweens do
-		tween:Cancel()
-	end
-	table.clear(self._beamFadeTweens)
-end
-
-function CombatController:_emitBeam(origin: Vector3, target: Vector3, hit: boolean)
-	local delta = target - origin
-	local length = delta.Magnitude
-	if length < 0.1 then
-		return
-	end
-
-	self._beamVisualToken += 1
-	self:_cancelBeamFadeTweens()
-	local vfx = self:_ensureBeamVfx()
-	vfx.originAttachment.CFrame = CFrame.lookAt(origin, target)
-	vfx.impactAttachment.Position = target
-	local widths = { 18, 11, 4.5 }
-	local wave = math.sin(os.clock() * 18) * math.min(3.5, length * 0.012)
-	for index, beam in vfx.beams do
-		beam.Width0 = widths[index]
-		beam.Width1 = widths[index] * 0.82
-		beam.CurveSize0 = if index == 3 then 0 else wave
-		beam.CurveSize1 = if index == 3 then 0 else -wave * 0.7
-		beam.Enabled = true
-	end
-	local particleLifetime = math.clamp(length / 360, 0.22, 1.1)
-	local particleSpeed = length / particleLifetime
-	vfx.streamParticles.Lifetime = NumberRange.new(particleLifetime * 0.82, particleLifetime)
-	vfx.streamParticles.Speed = NumberRange.new(particleSpeed * 0.9, particleSpeed)
-	vfx.streamParticles.Enabled = true
-	vfx.mouthParticles.Enabled = true
-	vfx.impactSparks.Enabled = hit
-	vfx.impactSmoke.Enabled = hit
-	vfx.impactLight.Enabled = hit
-
-	local now = os.clock()
-	if hit and now - self._lastBeamImpactAt >= Config.Combat.BeamSampleIntervalSeconds * 0.9 then
-		self._lastBeamImpactAt = now
-		self:_pulseCamera(3.5, 0.025, 0.11)
-		vfx.impactSparks:Emit(12)
-		vfx.impactSmoke:Emit(4)
-	end
-end
-
-function CombatController:_finishBeamVisual()
-	local vfx = self._beamVfx
-	if not vfx then
-		return
-	end
-	self._beamVisualToken += 1
-	local visualToken = self._beamVisualToken
-	self:_cancelBeamFadeTweens()
-	vfx.streamParticles.Enabled = false
-	vfx.mouthParticles.Enabled = false
-	vfx.impactSparks.Enabled = false
-	vfx.impactSmoke.Enabled = false
-	vfx.impactLight.Enabled = false
-	for _, beam in vfx.beams do
-		local tween = TweenService:Create(
-			beam,
-			TweenInfo.new(
-				Config.Combat.BeamVisualSeconds,
-				Enum.EasingStyle.Quad,
-				Enum.EasingDirection.Out
-			),
-			{ Width0 = 0, Width1 = 0 }
-		)
-		table.insert(self._beamFadeTweens, tween)
-		tween:Play()
-	end
-	task.delay(Config.Combat.BeamVisualSeconds, function()
-		if self._beamVisualToken ~= visualToken then
-			return
-		end
-		for _, beam in vfx.beams do
-			beam.Enabled = false
-		end
-		vfx.streamParticles:Clear()
-		vfx.mouthParticles:Clear()
-		vfx.impactSparks:Clear()
-		vfx.impactSmoke:Clear()
-	end)
-end
-
-function CombatController:_destroyBeamVfx()
-	self:_cancelBeamFadeTweens()
-	local vfx = self._beamVfx
-	self._beamVfx = nil
-	if not vfx then
-		return
-	end
-	vfx.originAttachment:Destroy()
-	vfx.impactAttachment:Destroy()
-end
-
-function CombatController:_emitHumanShot(origin: Vector3, target: Vector3, hit: boolean)
-	local delta = target - origin
-	local length = delta.Magnitude
-	if length < 0.1 then
-		return
-	end
-
-	local tracer = Instance.new("Part")
-	tracer.Name = "HumanBlasterTracer"
-	tracer.Size = Vector3.new(0.18, 0.18, length)
-	tracer.CFrame = CFrame.lookAt(origin + delta * 0.5, target)
-	tracer.Color = if hit then Color3.fromRGB(255, 211, 84) else Color3.fromRGB(86, 190, 255)
-	tracer.Material = Enum.Material.Neon
-	tracer.Transparency = 0.05
-	tracer.Anchored = true
-	tracer.CanCollide = false
-	tracer.CanTouch = false
-	tracer.CanQuery = false
-	tracer.CastShadow = false
-	tracer.Parent = workspace
-
-	TweenService:Create(
-		tracer,
-		TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Transparency = 1 }
-	):Play()
-	Debris:AddItem(tracer, 0.15)
-	self:_emitImpactFeedback(target, tracer.Color, if hit then 0.8 else 0.35)
 end
 
 local function styleTouchButton(button: ImageButton, color: Color3, buttonSize: number)
@@ -1090,7 +673,7 @@ function CombatController:_unbindActions()
 	self:_resetBeamCooldownVisual()
 	self._beamChannelToken += 1
 	self._activeBeamSequence = nil
-	self:_finishBeamVisual()
+	self._beamVisual:Finish()
 	ContextActionService:UnbindAction(ACTION_BASIC_ATTACK)
 	ContextActionService:UnbindAction(ACTION_CHARGE)
 	ContextActionService:UnbindAction(ACTION_BEAM)
@@ -1257,7 +840,7 @@ function CombatController:Start()
 				elseif result.abilityId == "beam" then
 					self._beamChannelToken += 1
 					self._activeBeamSequence = nil
-					self:_finishBeamVisual()
+					self._beamVisual:Finish()
 					self:_resetBeamCooldownVisual()
 				end
 				return
@@ -1270,33 +853,37 @@ function CombatController:Start()
 					self:_playConfirmedSmashAnimation()
 				end
 				if result.effectTarget then
-					self:_emitSmashImpactFeedback(result.effectTarget, result.hitCount > 0)
+					CombatVisuals.SmashImpact(result.effectTarget, result.hitCount > 0)
 				end
 				if result.hitCount > 0 then
 					self:_pulseCamera(5, 0.055, 0.2)
 				end
 			elseif result.abilityId == "charge" then
 				self:_pulseCamera(8, 0.06, 0.28)
-				self:_emitChargeFeedback()
+				CombatVisuals.Charge(player.Character)
 			elseif result.abilityId == "chargeImpact" and result.effectTarget then
 				self:_pulseCamera(5, 0.04, 0.2)
-				self:_emitImpactFeedback(result.effectTarget, Color3.fromRGB(255, 147, 61), 5)
+				CombatVisuals.Flash(result.effectTarget, Color3.fromRGB(255, 147, 61), 5)
 			elseif
 				result.abilityId == "beamTick"
 				and result.effectOrigin
 				and result.effectTarget
 			then
-				self:_emitBeam(result.effectOrigin, result.effectTarget, result.hitCount > 0)
+				self._beamVisual:Emit(result.effectOrigin, result.effectTarget, result.hitCount > 0)
 			elseif result.abilityId == "beamEnd" then
 				self._beamChannelToken += 1
 				self._activeBeamSequence = nil
-				self:_finishBeamVisual()
+				self._beamVisual:Finish()
 			elseif
 				result.abilityId == "humanFire"
 				and result.effectOrigin
 				and result.effectTarget
 			then
-				self:_emitHumanShot(result.effectOrigin, result.effectTarget, result.hitCount > 0)
+				CombatVisuals.BlasterShot(
+					result.effectOrigin,
+					result.effectTarget,
+					result.hitCount > 0
+				)
 			elseif result.hitCount > 0 then
 				self:_pulseCamera(3, 0.08, 0.18)
 			end
@@ -1306,7 +893,7 @@ end
 
 function CombatController:Destroy()
 	self:_unbindActions()
-	self:_destroyBeamVfx()
+	self._beamVisual:Destroy()
 	self._smashAnimator:Destroy()
 	self:_disconnectJumpLayoutConnections()
 	if self._resultConnection then

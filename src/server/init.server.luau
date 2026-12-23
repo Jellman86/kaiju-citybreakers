@@ -50,6 +50,7 @@ end
 local roundStateRemote = getOrCreateRemoteEvent("RoundState")
 local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
+local abilityEffectRemote = getOrCreateRemoteEvent("AbilityEffect")
 local destructionStateRemote = getOrCreateRemoteEvent("DestructionState")
 local turretFiredRemote = getOrCreateRemoteEvent("TurretFired")
 local vehicleControlRemote = getOrCreateRemoteEvent("VehicleControl")
@@ -209,6 +210,7 @@ local turretPlacementService =
 local combatService = CombatService.new(
 	abilityRequestRemote,
 	abilityResultRemote,
+	abilityEffectRemote,
 	destructionService,
 	roundService,
 	enemyService,

@@ -3,7 +3,7 @@
 -- Reusable particle bursts for impacts, footfalls and collapsing buildings.
 local DustPool = {}
 
-local POOL_SIZE = 22
+local POOL_SIZE = 40
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 type Emitter = { part: Part, dust: ParticleEmitter, freeAt: number }

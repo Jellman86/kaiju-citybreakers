@@ -57,6 +57,8 @@ type AimEntry = {
 	restDirection: Vector3,
 }
 
+local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local MAXIMUM_TRACERS = 24
 local MAXIMUM_PROJECTILES = 16
 local MAXIMUM_IMPACTS = 12
@@ -449,6 +451,7 @@ function TurretEffectsController:_showHitscan(payload: any)
 		return
 	end
 	self:_cancelLock(payload.turretId)
+	Sfx.Play("Bullet", origin)
 	local entry = self._tracers[self._nextTracer]
 	self._nextTracer = self._nextTracer % #self._tracers + 1
 	entry.generation += 1
@@ -499,6 +502,7 @@ function TurretEffectsController:_launchProjectile(payload: any)
 		return
 	end
 	self:_cancelLock(payload.turretId)
+	Sfx.Play(if effect == "Rocket" then "Rocket" else "Cannon", origin)
 	local entry = self._projectiles[self._nextProjectile]
 	self._nextProjectile = self._nextProjectile % #self._projectiles + 1
 	self:_deactivateProjectile(entry)
@@ -559,10 +563,34 @@ function TurretEffectsController:_showImpact(payload: any)
 		else Color3.fromRGB(255, 202, 82)
 	part.Size = Vector3.new(1, 1, 1)
 	part.CFrame = CFrame.new(position)
-	part.Transparency = 0.18
+	part.Transparency = 0.1
 	part.Parent = workspace
-	local visualRadius = math.max(3, radius)
-	local duration = if effect == "Rocket" then 0.42 else 0.24
+	Sfx.Play("Explosion", position, if effect == "Rocket" then 1 else 0.7)
+	-- A brief flash, then fire and smoke. The flash stays small so a barrage
+	-- never paints over the screen of the player being shot at.
+	local visualRadius = math.clamp(radius * 0.28, 2, 4.5)
+	local duration = 0.11
+	DustPool.Burst(CFrame.new(position), {
+		count = if effect == "Rocket" then 7 else 4,
+		size = math.clamp(radius * 0.5, 4, 8),
+		speed = 13,
+		lifetime = 0.4,
+		color = part.Color,
+		area = Vector3.one * 2,
+		spread = 180,
+		glow = 1,
+		opacity = 0.25,
+	})
+	DustPool.Burst(CFrame.new(position), {
+		count = if effect == "Rocket" then 6 else 3,
+		size = math.clamp(radius * 0.6, 5, 10),
+		speed = 8,
+		lifetime = 1.3,
+		color = Color3.fromRGB(84, 82, 82),
+		area = Vector3.one * 3,
+		spread = 180,
+		opacity = 0.6,
+	})
 	local tween = TweenService:Create(
 		part,
 		TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
