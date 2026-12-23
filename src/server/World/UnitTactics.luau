@@ -18,6 +18,8 @@ export type SlotUnit = {
 	range: number,
 	isSiege: boolean,
 	currentSlot: Vector3?,
+	-- It has reached that slot and cannot see the kaiju from it.
+	slotBlind: boolean?,
 	shotsFired: number,
 	orderIndex: number,
 }
@@ -30,6 +32,8 @@ export type SlotOptions = {
 	siegeMinShare: number?,
 	siegeMaxShare: number?,
 	relocateShots: number?,
+	-- Whether a tank can leave the road for this spot. Anywhere when nil.
+	isOpenGround: ((Vector3) -> boolean)?,
 	tankReverseDistance: number?,
 	siegeReverseDistance: number?,
 }
@@ -408,6 +412,7 @@ function UnitTactics.AssignSquadSlots(
 
 	local opts = options or {} :: SlotOptions
 	local minSeparation = opts.minSeparation or 64
+	local isOpenGround = opts.isOpenGround
 	local beamCorridor = opts.beamCorridorRadians or 0.28
 	local tankMinShare = opts.tankMinShare or 0.66
 	local tankMaxShare = opts.tankMaxShare or 0.84
@@ -455,11 +460,13 @@ function UnitTactics.AssignSquadSlots(
 				kaijuPos.Y,
 				kaijuPos.Z + math.sin(angle) * radius
 			)
-			table.insert(pool, {
-				position = pos,
-				hasLineOfSight = true,
-				roadReachable = false,
-			})
+			if not isOpenGround or isOpenGround(pos) then
+				table.insert(pool, {
+					position = pos,
+					hasLineOfSight = true,
+					roadReachable = false,
+				})
+			end
 		end
 	end
 
@@ -491,17 +498,20 @@ function UnitTactics.AssignSquadSlots(
 				kaijuPos.Y,
 				kaijuPos.Z + math.sin(angle) * distBand
 			)
-			table.insert(unitCandidates, {
-				position = pos,
-				hasLineOfSight = true,
-				roadReachable = false,
-			})
+			if not isOpenGround or isOpenGround(pos) then
+				table.insert(unitCandidates, {
+					position = pos,
+					hasLineOfSight = true,
+					roadReachable = false,
+				})
+			end
 		end
 
 		-- Keep the unit's current slot in contention when it does not need to relocate,
 		-- so tanks commit cleanly instead of oscillating between tied street corners.
 		if
 			unit.currentSlot
+			and not unit.slotBlind
 			and isFiniteVec(unit.currentSlot)
 			and unit.shotsFired < (opts.relocateShots or 3)
 		then
@@ -579,14 +589,15 @@ function UnitTactics.AssignSquadSlots(
 				end
 			end
 
-			-- Modest travel cost so units pick nearby valid slots rather than crossing the map.
+			-- The kaiju walks about as fast as a tank drives, so time spent circling it to a
+			-- better corner is time not shooting. The near side of the ring nearly always wins.
 			local travel = flatDist(cand.position, unit.position)
-			score -= math.min(travel / 280, 1.5) * 14
+			score -= travel / 280 * 45
 
 			-- When relocating, push away from the old slot; otherwise favour keeping it steady.
 			if unit.currentSlot and isFiniteVec(unit.currentSlot) then
 				local fromOld = flatDist(cand.position, unit.currentSlot)
-				if unit.shotsFired >= (opts.relocateShots or 3) then
+				if unit.slotBlind or unit.shotsFired >= (opts.relocateShots or 3) then
 					if fromOld < minSeparation * 0.8 then
 						score -= 50
 					end
@@ -712,6 +723,28 @@ function UnitTactics.DecideStrikeRally(
 		return true, rallyPoint
 	end
 	return false, rallyPoint
+end
+
+-- Whether a ground unit should stop where it is and shoot. A unit that is already
+-- holding stays put until the kaiju is almost out of range, so it does not creep.
+function UnitTactics.ShouldHoldAndFire(
+	unitPos: Vector3,
+	kaijuPos: Vector3,
+	range: number,
+	isSiege: boolean,
+	hasShot: boolean,
+	wasHolding: boolean,
+	options: SlotOptions?
+): boolean
+	if not hasShot then
+		return false
+	end
+	local opts = options or {} :: SlotOptions
+	local settleShare = if isSiege
+		then (opts.siegeMaxShare or 0.93)
+		else (opts.tankMaxShare or 0.84)
+	local reach = range * (if wasHolding then math.max(settleShare, 0.97) else settleShare)
+	return flatDist(unitPos, kaijuPos) <= reach
 end
 
 -- Decides whether a ground unit advances to its slot, reverses away while facing

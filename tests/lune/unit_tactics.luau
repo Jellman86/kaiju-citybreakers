@@ -206,6 +206,75 @@ check("slots prefer road-reachable LOS spots and relocate after shots", function
 	assert(flatDist(shifted.t1, roadGood) >= 40, "relocated slot should move noticeably")
 end)
 
+-- 2b. A tank with a clear shot stops and shoots; one that needs a slot takes a near one
+check("tanks hold with a clear shot and approach on the near side", function()
+	local kaijuPos = Vector3.new(0, 10, 0)
+	local inRange = Vector3.new(0, 10, 190)
+	assert(UnitTactics.ShouldHoldAndFire(inRange, kaijuPos, 240, false, true, false), "clear shot")
+	assert(
+		not UnitTactics.ShouldHoldAndFire(inRange, kaijuPos, 240, false, false, true),
+		"no shot, no holding"
+	)
+	local edge = Vector3.new(0, 10, 225)
+	assert(
+		not UnitTactics.ShouldHoldAndFire(edge, kaijuPos, 240, false, true, false),
+		"an arriving tank should close to a comfortable distance"
+	)
+	assert(
+		UnitTactics.ShouldHoldAndFire(edge, kaijuPos, 240, false, true, true),
+		"a parked tank should not creep after a small step back"
+	)
+	-- Whatever side the city is on, the approach side is the one to shoot from.
+	for turn = 0, 7 do
+		local angle = turn * math.pi / 4
+		local from = Vector3.new(math.cos(angle) * 700, 10, math.sin(angle) * 700)
+		local slots = UnitTactics.AssignSquadSlots(kaijuPos, Vector3.new(0, 10, 900), {
+			{
+				id = "t1",
+				position = from,
+				range = 240,
+				isSiege = false,
+				shotsFired = 0,
+				orderIndex = 1,
+			},
+		})
+		local detour = flatDist(slots.t1, from) - (700 - 180)
+		assert(detour < 90, `tank from {turn} drives {detour} studs further than it needs to`)
+	end
+end)
+
+-- 2c. In a city only the junctions count, and a corner with no view is given up
+check("city tanks only take reachable spots and leave blind corners", function()
+	local kaijuPos = Vector3.new(0, 10, 0)
+	local near = Vector3.new(0, 10, 200)
+	local side = Vector3.new(170, 10, 80)
+	local candidates = {
+		{ position = near, hasLineOfSight = true, roadReachable = true },
+		{ position = side, hasLineOfSight = true, roadReachable = true },
+	}
+	local options = {
+		isOpenGround = function(_position: Vector3): boolean
+			return false
+		end,
+	}
+	local function slotFor(blind: boolean): Vector3
+		return UnitTactics.AssignSquadSlots(kaijuPos, Vector3.new(0, 10, 900), {
+			{
+				id = "t1",
+				position = near,
+				range = 240,
+				isSiege = false,
+				currentSlot = near,
+				slotBlind = blind,
+				shotsFired = 0,
+				orderIndex = 1,
+			},
+		}, candidates, options).t1
+	end
+	assert(flatDist(slotFor(false), near) < 1, "stays at a corner it can shoot from")
+	assert(flatDist(slotFor(true), side) < 1, "leaves a corner it cannot see from")
+end)
+
 -- 3. Tank reverses while facing kaiju when closed on; strike tanks rally briefly then push
 check("tank reverses facing kaiju and strike rally never stalls", function()
 	local kaijuPos = Vector3.new(0, 10, 0)

@@ -974,7 +974,10 @@ runTest("400 randomised fuzz runs with no errors or NaN", function()
 				},
 				cities = cities,
 				towns = {
-					{ position = Vector3.new(0, 15, 0), standingBuildings = math.floor(rand(0, 5)) },
+					{
+						position = Vector3.new(0, 15, 0),
+						standingBuildings = math.floor(rand(0, 5)),
+					},
 				},
 				threats = threats,
 				buildings = buildings,

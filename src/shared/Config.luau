@@ -264,6 +264,12 @@ local Config = {
 		TankReverseDistance = 128,
 		SiegeReverseDistance = 185,
 		SlotRelocateShots = 3,
+		-- A tank under fire shoots, then moves for this long before settling again.
+		TankScootSeconds = 2.5,
+		TankUnderFireSeconds = 4,
+		-- How long a tank waits behind a parked one before it pulls out to pass.
+		TankQueueSeconds = 1.2,
+		TankPassSeconds = 3,
 		StrikeRallyMaxWaitSeconds = 5,
 		StrikeRallyDistance = 360,
 		StrikeRallyRadius = 115,
@@ -284,8 +290,9 @@ local Config = {
 		GunshipClearanceMin = 42,
 		GunshipClearanceMax = 76,
 		GunshipBreakAwayClimb = 28,
-		ScoutStandoffShare = 0.78,
-		ScoutHurtStandoffShare = 0.92,
+		-- Just past where the AI kaiju bothers to fire its beam at them.
+		ScoutStandoffShare = 0.87,
+		ScoutHurtStandoffShare = 0.96,
 		ScoutHurtMemorySeconds = 12,
 		ScoutSearchGoalSpacing = 260,
 		SquadFocusBonus = 0.28,

@@ -30,6 +30,9 @@ export type Pilot = {
 	routeIndex: number,
 	routeGoal: Vector3?,
 	routeAt: number,
+	-- When it started waiting behind another tank, and until when it is passing one.
+	queuedAt: number?,
+	passUntil: number,
 	orbit: number,
 }
 
@@ -56,6 +59,8 @@ function UnitPilot.new(model: Model, speed: number, sequence: number): Pilot
 		routeIndex = 1,
 		routeGoal = nil,
 		routeAt = -math.huge,
+		queuedAt = nil,
+		passUntil = -math.huge,
 		-- The golden angle keeps any number of aircraft spread round the circle.
 		orbit = sequence * 2.4,
 	}
@@ -159,8 +164,19 @@ function UnitPilot.Drive(
 
 	local offset = flat(target - position)
 	local direction = offset.Unit
-	if isQueued(position, direction, others, pilot.model) then
-		return false
+	if now >= pilot.passUntil then
+		if isQueued(position, direction, others, pilot.model) then
+			local queuedAt = pilot.queuedAt or now
+			pilot.queuedAt = queuedAt
+			-- The one in front may have parked to shoot. Pull out onto the other side.
+			if now - queuedAt > Config.Factories.TankQueueSeconds then
+				pilot.lane = -pilot.lane
+				pilot.passUntil = now + Config.Factories.TankPassSeconds
+				pilot.queuedAt = nil
+			end
+			return false
+		end
+		pilot.queuedAt = nil
 	end
 	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
 	local ground = groundAt(travelled)

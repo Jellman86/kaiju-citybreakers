@@ -32,11 +32,14 @@ local HORIZONTAL = Vector3.new(1, 0, 1)
 local TANK_DEFENCE_REACH = 380
 local GUNSHIP_DEFENCE_REACH = 1000
 local SCOUT_CLEARANCE = 105
+-- How far round its circle a scout aims ahead of itself.
+local SCOUT_ORBIT_STEP = 0.35
 local GUNSHIP_CLEARANCE = 48
 local GUNSHIP_ORBIT = 95
 local FIELD_REPORT_SECONDS = 1
 local CORE_SCAN_SECONDS = 0.5
 local SQUAD_SLOT_SECONDS = 0.55
+local MAX_SLOT_PROBES = 8
 local AI_REINFORCE_SECONDS = 1.0
 
 type VehicleArchetype = "Tank" | "Helicopter"
@@ -108,6 +111,9 @@ type VehicleRecord = {
 	nextThinkAt: number,
 	slotPosition: Vector3?,
 	shotsSinceRelocate: number,
+	-- Parked with a clear shot, and until when it is moving off after being hit.
+	holding: boolean,
+	scootUntil: number,
 	lostLosSince: number,
 	preservationState: UnitTactics.PreservationState,
 	preservationChangedAt: number,
@@ -495,7 +501,13 @@ function FactoryService:_register(instance: Instance)
 	local cityId = tostring(instance:GetAttribute("HomeCityId") or "")
 	local shop = Instance.new("Configuration")
 	shop.Name = cityId
-	shop:SetAttribute(UnitContract.ShopAttribute.Position, instance:GetPivot().Position)
+	-- The model's own middle is dragged off by its route markers, which run to the
+	-- edge of the city.
+	local yard = findNamedPart(instance, FactoryContract.Authoring.CaptureZoneName)
+	shop:SetAttribute(
+		UnitContract.ShopAttribute.Position,
+		if yard then yard.Position else instance:GetPivot().Position
+	)
 	shop.Parent = self._shopFolder
 	local record: FactoryRecord = {
 		model = instance,
@@ -966,6 +978,8 @@ function FactoryService:_spawnVehicle(
 			+ self._random:NextNumber(0.05, Config.Factories.DecisionIntervalMaxSeconds),
 		slotPosition = nil,
 		shotsSinceRelocate = 0,
+		holding = false,
+		scootUntil = -math.huge,
 		lostLosSince = 0,
 		preservationState = "Fighting",
 		preservationChangedAt = 0,
@@ -1455,6 +1469,10 @@ function FactoryService:_refreshAiReinforcement(now: number)
 	end
 end
 
+local function isOpenGround(position: Vector3): boolean
+	return WorldPlan.IsOpenCountry(position, 0)
+end
+
 function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 	local minInterval = if self._squadSlotsDirty then 0.25 else SQUAD_SLOT_SECONDS
 	if now - self._nextSquadSlotsAt < minInterval then
@@ -1482,8 +1500,17 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 					position = record.rootPart.Position,
 					range = record.unit.range,
 					isSiege = record.unit.id == "SiegeTank",
-					currentSlot = record.slotPosition,
-					shotsFired = record.shotsSinceRelocate,
+					-- A parked tank's place is where it stands, so the others spread round it.
+					currentSlot = if record.holding
+						then record.rootPart.Position
+						else record.slotPosition,
+					slotBlind = not record.holding
+						and record.lostLosSince > 0
+						and now - record.lostLosSince > 1.5
+						and record.slotPosition ~= nil
+						and ((record.slotPosition - record.rootPart.Position) * HORIZONTAL).Magnitude
+							< 30,
+					shotsFired = if record.holding then 0 else record.shotsSinceRelocate,
 					orderIndex = record.orderIndex,
 				})
 				local city = WorldPlan.CityById(record.cityId)
@@ -1499,7 +1526,23 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 	end
 
 	local anchorPos = if anchorCount > 0 then anchorSum / anchorCount else slotUnits[1].position
-	local roadPoints = RoadNavigator.NodesNear(kaijuPos, 135, 315, 12)
+	-- The junctions the squad can reach soonest, not the ones on the far side.
+	local shortestRange = math.huge
+	for _, unit in slotUnits do
+		shortestRange = math.min(shortestRange, unit.range)
+	end
+	local roadPoints = RoadNavigator.NodesNear(kaijuPos, 135, shortestRange * 0.96, 48)
+	local reachOf: { [Vector3]: number } = {}
+	for _, point in roadPoints do
+		local nearest = math.huge
+		for _, unit in slotUnits do
+			nearest = math.min(nearest, ((unit.position - point) * HORIZONTAL).Magnitude)
+		end
+		reachOf[point] = nearest
+	end
+	table.sort(roadPoints, function(a, b)
+		return reachOf[a] < reachOf[b]
+	end)
 	local candidates: { UnitTactics.SlotCandidate } = {}
 	local kaijuBody = KaijuLocator.Character()
 	local params = RaycastParams.new()
@@ -1516,17 +1559,13 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 
 	-- Cap LOS probes to keep server raycast budget light on iPad/server.
 	local losOriginTarget = kaijuPos + Vector3.new(0, 14, 0)
-	local maxProbes = 6
-	for index, point in roadPoints do
-		local hasLos = true
-		if index <= maxProbes then
-			local probeFrom = point + Vector3.new(0, 6, 0)
-			local hit = workspace:Raycast(probeFrom, losOriginTarget - probeFrom, params)
-			hasLos = hit == nil
-		end
+	for index = 1, math.min(#roadPoints, MAX_SLOT_PROBES) do
+		local point = roadPoints[index]
+		local probeFrom = point + Vector3.new(0, 6, 0)
+		local hit = workspace:Raycast(probeFrom, losOriginTarget - probeFrom, params)
 		table.insert(candidates, {
 			position = point,
-			hasLineOfSight = hasLos,
+			hasLineOfSight = hit == nil,
 			roadReachable = true,
 		})
 	end
@@ -1539,6 +1578,7 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 		siegeMinShare = Config.Factories.SiegeStandoffMinShare,
 		siegeMaxShare = Config.Factories.SiegeStandoffMaxShare,
 		relocateShots = Config.Factories.SlotRelocateShots,
+		isOpenGround = isOpenGround,
 	})
 	self._squadSlots = assigned
 	for id, slotPos in assigned do
@@ -1546,6 +1586,9 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 		if record then
 			local shifted = not record.slotPosition
 				or ((slotPos - record.slotPosition) * HORIZONTAL).Magnitude > 24
+			if record.holding then
+				slotPos = record.rootPart.Position
+			end
 			record.slotPosition = slotPos
 			if shifted and record.shotsSinceRelocate >= Config.Factories.SlotRelocateShots then
 				record.shotsSinceRelocate = 0
@@ -1722,7 +1765,16 @@ function FactoryService:_steerScout(
 		record.searchGoal = nil
 		record.scoutSearchId = nil
 		table.clear(record.scoutVisited)
-		local bearing = orbit.bearingOffset + now * (record.unit.speed * 0.45 / orbit.radius)
+		-- Join the circle at the nearest point and follow it round: cutting across to a set
+		-- place on it would fly the scout straight over the kaiju. Every other one goes the
+		-- opposite way, so a pair does not stay together.
+		local offset = (position - lastSeen) * HORIZONTAL
+		local bearing = if offset.Magnitude > 1
+			then math.atan2(offset.Z, offset.X)
+			else orbit.bearingOffset
+		if math.abs(offset.Magnitude - orbit.radius) < orbit.radius * 0.25 then
+			bearing += SCOUT_ORBIT_STEP * (if scoutIndex % 2 == 0 then -1 else 1)
+		end
 		local standPos = lastSeen
 			+ Vector3.new(math.cos(bearing), 0, math.sin(bearing)) * orbit.radius
 		UnitPilot.FlyTo(record.pilot, standPos, orbit.clearance, lastSeen, ignore, dt)
@@ -1906,12 +1958,35 @@ function FactoryService:_steerTank(
 	if goal then
 		local isSiege = record.unit.id == "SiegeTank"
 		if thinking then
-			local hasLos = target ~= nil
+			local hasLos = target ~= nil and target.team == PlayerRole.Kaiju
+			record.holding = now >= record.scootUntil
+				and UnitTactics.ShouldHoldAndFire(
+					record.rootPart.Position,
+					goal,
+					record.unit.range,
+					isSiege,
+					hasLos,
+					record.holding,
+					{
+						tankMaxShare = Config.Factories.TankStandoffMaxShare,
+						siegeMaxShare = Config.Factories.SiegeStandoffMaxShare,
+					}
+				)
+			-- Shoot and scoot, but only when something is shooting back.
+			if
+				record.holding
+				and record.shotsSinceRelocate >= Config.Factories.SlotRelocateShots
+				and now - record.lastDamagedAt < Config.Factories.TankUnderFireSeconds
+			then
+				record.holding = false
+				record.scootUntil = now + Config.Factories.TankScootSeconds
+			end
 			local lostSeconds = if not hasLos and record.lostLosSince > 0
 				then now - record.lostLosSince
 				else 0
 			if
-				UnitTactics.ShouldRelocateSlot(
+				not record.holding
+				and UnitTactics.ShouldRelocateSlot(
 					record.rootPart.Position,
 					record.slotPosition,
 					goal,
@@ -1946,10 +2021,9 @@ function FactoryService:_steerTank(
 				)
 				record.shouldRally = shouldRally
 				record.rallyPoint = rallyPoint
+				-- One wait per advance: clearing this here would start another at once.
 				if shouldRally and not record.rallyStartedAt then
 					record.rallyStartedAt = now
-				elseif not shouldRally then
-					record.rallyStartedAt = nil
 				end
 			else
 				record.shouldRally = false
@@ -1957,13 +2031,15 @@ function FactoryService:_steerTank(
 			end
 		end
 
-		local slotPos = record.slotPosition or goal
+		local slotPos = if record.holding
+			then record.rootPart.Position
+			else record.slotPosition or goal
 		local move = UnitTactics.DecideTankMovement(
 			record.rootPart.Position,
 			slotPos,
 			goal,
 			isSiege,
-			record.shouldRally,
+			record.shouldRally and not record.holding,
 			record.rallyPoint,
 			{
 				tankReverseDistance = Config.Factories.TankReverseDistance,
@@ -1986,6 +2062,7 @@ function FactoryService:_steerTank(
 
 	record.shouldRally = false
 	record.rallyStartedAt = nil
+	record.holding = false
 	-- On patrol, keep moving smoothly along the city route even if skirmishing.
 	local node = record.route[record.routeIndex]
 	if not node then

@@ -8,11 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- The factory marker on the map stood up to 300 studs from the factory. It now points at the place where you capture it.
+- Tanks spent most of a fight driving to a better corner. One that has a clear shot now stops and fires, moves off only when it is being hit, and pulls out round a parked tank instead of queueing behind it. In one Studio fight the first tank fired at its full rate until it was destroyed; before, one tank fired 8 shots in 40 seconds and another none.
+- Scouts flew straight over the kaiju to reach their place on its far side. They now follow the edge of a circle outside the range at which the computer's kaiju fires at them.
 - Brontide's arms had stopped moving when it attacked, because the animator looked for parts the rebuilt body no longer had. `KaijuPoser` replaces `SmashAnimator` and drives both kaiju's smash, charge, beam, quake and roar, for every player watching.
 - Guns could be built on top of a parked helicopter, and a refused spot gave no reason. The preview and the server now share `TurretPlacementRules`, and the preview says what is wrong.
 - Every minigun lay on its back with its barrels pointing at the ground, and its capture area stood on edge. Guns a commander built faced to one side. All four kinds now stand upright and face forward.
 - A gun in hand could not be put away from the keyboard, because Roblox keeps Escape for its own menu. `X`, right-click or the same number key now cancels, and a click places it instead of firing the blaster. Gamepads step through the guns with D-pad right.
-- Hopping on and off a gun gave a three-second shield every time. Only being blown out, or stepping out in mid-air, does now (`SafeDescent`).
+- Hopping on and off a gun gave a three-second shield every time. Only being blown out does now (`SafeDescent`).
 - Leaving a helicopter could put the pilot inside a wall.
 - The core repair button looked ready when the server would refuse it. It now says when to get closer, wait, or earn more points.
 - Mineral Hide did not reduce damage from tanks and helicopters as its card says. Tank shots fired by a commander now earn points and count toward their results, and destroying a tank gives the kaiju Bio-Energy.
@@ -31,6 +34,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **City kit:** every building is now assembled from 189 original meshes with twelve surface sheets, made by scripts in Blender (`assets/blender/citykit/`): brick, stucco, siding, deco, concrete, office and factory walls, shop fronts, roofs and rooftop equipment. Windows light up towards sunset, and collapsed buildings leave pieces of their own walls behind.
+- **Smarter kaiju:** the computer's kaiju weighs targets, changes its approach as it is hurt, dodges, and reacts to being surrounded (`KaijuMind`).
+- **Smarter units:** tanks spread out and concentrate fire, wounded units fall back, gunships make attack passes, scouts search along the kaiju's heading, and undefended cities choose what to buy and help their neighbours (`UnitTactics`). Lune tests cover both modules.
 - Factory shop: a captured factory sells scout drones, tanks, gunships and a siege tank for points, over three tiers, with a Defend/Strike order for everything a commander owns. It replaces free automatic production; cities with no commander still run their own factory. All prices and strengths are provisional.
 - Scouting: commanders see the kaiju only while a settlement, a commander or a unit can see it, and its last known place otherwise.
 - Weak spots: two glowing places on each kaiju take 2.5 times the damage from a commander's own aim, and break for a time.
