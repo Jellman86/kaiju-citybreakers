@@ -24,6 +24,7 @@ type AimJoint = Motor6D | AnimationConstraint
 local function usesCameraFacing(): boolean
 	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
 		and player:GetAttribute("MenuOpen") ~= true
+		and player:GetAttribute("NeedsEvacuation") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
 

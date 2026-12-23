@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -248,19 +249,10 @@ end
 
 local function getValidatedHumanAimDirection(rootPart: BasePart, requestedDirection: any): Vector3
 	local fallback = rootPart.CFrame.LookVector
-	if typeof(requestedDirection) ~= "Vector3" then
+	local direction = MathValidation.NormalizeFiniteDirection(requestedDirection)
+	if not direction then
 		return fallback
 	end
-	if
-		requestedDirection.X ~= requestedDirection.X
-		or requestedDirection.Y ~= requestedDirection.Y
-		or requestedDirection.Z ~= requestedDirection.Z
-		or requestedDirection.Magnitude < 0.5
-	then
-		return fallback
-	end
-
-	local direction = requestedDirection.Unit
 	if
 		direction:Dot(fallback) < math.cos(math.rad(Config.Combat.HumanFireMaximumAimAngleDegrees))
 	then
@@ -280,19 +272,12 @@ local function getValidatedKaijuHorizontalAimDirection(
 	else
 		fallback = fallback.Unit
 	end
-	if typeof(requestedDirection) ~= "Vector3" then
-		return fallback
-	end
-	if
-		requestedDirection.X ~= requestedDirection.X
-		or requestedDirection.Y ~= requestedDirection.Y
-		or requestedDirection.Z ~= requestedDirection.Z
-		or requestedDirection.Magnitude < 0.5
-	then
+	local unit = MathValidation.NormalizeFiniteDirection(requestedDirection)
+	if not unit then
 		return fallback
 	end
 
-	local horizontalDirection = Vector3.new(requestedDirection.X, 0, requestedDirection.Z)
+	local horizontalDirection = Vector3.new(unit.X, 0, unit.Z)
 	if
 		horizontalDirection.Magnitude <= 0.001
 		or horizontalDirection.Unit:Dot(fallback) < math.cos(math.rad(75))
@@ -677,19 +662,10 @@ end
 
 local function getValidatedBeamDirection(rootPart: BasePart, requestedDirection: any): Vector3
 	local fallback = rootPart.CFrame.LookVector
-	if typeof(requestedDirection) ~= "Vector3" then
+	local direction = MathValidation.NormalizeFiniteDirection(requestedDirection)
+	if not direction then
 		return fallback
 	end
-	if
-		requestedDirection.X ~= requestedDirection.X
-		or requestedDirection.Y ~= requestedDirection.Y
-		or requestedDirection.Z ~= requestedDirection.Z
-		or requestedDirection.Magnitude < 0.5
-	then
-		return fallback
-	end
-
-	local direction = requestedDirection.Unit
 	local horizontalDirection = Vector3.new(direction.X, 0, direction.Z)
 	local horizontalForward = Vector3.new(fallback.X, 0, fallback.Z)
 	if

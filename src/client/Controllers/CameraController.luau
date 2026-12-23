@@ -32,6 +32,7 @@ end
 local function usesMouseCamera(): boolean
 	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
 		and player:GetAttribute("MenuOpen") ~= true
+		and player:GetAttribute("NeedsEvacuation") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
 
@@ -240,6 +241,9 @@ function CameraController:Start()
 	self._menuConnection = player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
 		self:_updateInputMode()
 	end)
+	self._evacConnection = player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
+		self:_updateInputMode()
+	end)
 
 	self._inputChangedConnection = UserInputService.InputChanged:Connect(
 		function(input, gameProcessedEvent)
@@ -288,6 +292,10 @@ function CameraController:Destroy()
 	if self._menuConnection then
 		self._menuConnection:Disconnect()
 		self._menuConnection = nil
+	end
+	if self._evacConnection then
+		self._evacConnection:Disconnect()
+		self._evacConnection = nil
 	end
 	if self._inputChangedConnection then
 		self._inputChangedConnection:Disconnect()

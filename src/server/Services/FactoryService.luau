@@ -937,7 +937,7 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 				local humanoid = if character
 					then character:FindFirstChildOfClass("Humanoid")
 					else nil
-				if driverSeat.Occupant ~= humanoid then
+				if not humanoid or driverSeat.Occupant ~= humanoid then
 					self:_releaseDriver(vehicleRecord, false)
 				end
 			end)
@@ -1604,6 +1604,13 @@ function FactoryService:Start()
 		local phase = self._roundService:GetPhase()
 		if phase ~= self._lastRoundPhase then
 			self._lastRoundPhase = phase
+			if phase ~= "Active" then
+				for _, vehicle in self._vehicles do
+					if vehicle.driver then
+						self:_releaseDriver(vehicle, false)
+					end
+				end
+			end
 			if phase == "Countdown" then
 				self:_clearRuntime()
 				for _, record in self._factories do

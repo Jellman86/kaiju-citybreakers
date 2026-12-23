@@ -244,7 +244,7 @@ function TransportService:_buildVehicle(kind: MobilityKind, spawnPos: Vector3): 
 		end
 		local char = record.driver.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if seat.Occupant ~= hum then
+		if not hum or seat.Occupant ~= hum then
 			self:_releaseDriver(record, false)
 		end
 	end)
@@ -295,6 +295,11 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 	player:SetAttribute("ActiveMobilityKind", record.kind)
 	record.seat.Disabled = false
 	record.seat:Sit(hum)
+	task.defer(function()
+		if record.driver == player and record.seat.Occupant ~= hum then
+			self:_releaseDriver(record, false)
+		end
+	end)
 end
 
 function TransportService:_releaseDriver(record: MobilityRecord, safeEject: boolean)
@@ -362,11 +367,12 @@ function TransportService:ReleasePlayer(player: Player)
 end
 
 function TransportService:_handleControl(player: Player, payload: any)
-	if
-		type(payload) ~= "table"
-		or not PlayerRole.IsHuman(player)
-		or not self._rateLimiter:Allow(player, "mobility", 0.04)
-	then
+	if type(payload) ~= "table" or not PlayerRole.IsHuman(player) then
+		return
+	end
+	local bucket = if payload.action == "exit" then "mobilityExit" else "mobility"
+	local minInterval = if payload.action == "exit" then 0.12 else 0.04
+	if not self._rateLimiter:Allow(player, bucket, minInterval) then
 		return
 	end
 	local id = payload.vehicleId
@@ -504,6 +510,19 @@ function TransportService:_step(dt: number)
 				stray.Sit = false
 				record.seat.Disabled = true
 			end
+			continue
+		end
+		local driver = record.driver
+		local driverChar = driver.Character
+		local driverHum = driverChar and driverChar:FindFirstChildOfClass("Humanoid")
+		if
+			driver.Parent ~= Players
+			or not PlayerRole.IsHuman(driver)
+			or not driverHum
+			or driverHum.Health <= 0
+			or record.seat.Occupant ~= driverHum
+		then
+			self:_releaseDriver(record, false)
 			continue
 		end
 		local active = now - record.lastControlAt <= 0.75

@@ -288,7 +288,7 @@ function DestructionService:Damage(
 	structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, nextHealth)
 	structure:SetAttribute(DestructibleContract.Attribute.DamageZoneState, record.damageZoneState)
 	structure:SetAttribute(DestructibleContract.Attribute.ImpactSequence, record.impactSequence)
-	self:_setState(record, nextState, player)
+	local stateChanged = self:_setState(record, nextState, nil)
 
 	local payload: DestructionEvent = {
 		structureId = record.structureId,
@@ -303,6 +303,12 @@ function DestructionService:Damage(
 		materialProfile = record.materialProfile,
 	}
 	self._destructionStateRemote:FireAllClients(payload)
+
+	-- Invoke state callbacks after firing the Damage payload so re-entrant
+	-- Repair calls (e.g. Aegis Shield) always emit strictly newer sequences.
+	if stateChanged or nextState == "Damaged" then
+		self._onStateChanged(player, record.structure, nextState)
+	end
 
 	return true
 end
@@ -321,20 +327,22 @@ function DestructionService:Repair(structure: Model, amount: number): boolean
 		then "Intact"
 		else "Damaged"
 	structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, nextHealth)
-	self:_setState(record, nextState, nil)
-	local payload: DestructionEvent = {
-		structureId = record.structureId,
-		state = nextState,
-		stateSequence = record.sequence,
-		impactSequence = record.impactSequence,
-		position = record.components.damageHitbox.Position,
-		normal = Vector3.yAxis,
-		attackType = "Smash",
-		zoneIndex = 1,
-		zoneState = record.damageZoneState,
-		materialProfile = record.materialProfile,
-	}
-	self._destructionStateRemote:FireAllClients(payload)
+	local stateChanged = self:_setState(record, nextState, nil)
+	if stateChanged then
+		local payload: DestructionEvent = {
+			structureId = record.structureId,
+			state = nextState,
+			stateSequence = record.sequence,
+			impactSequence = record.impactSequence,
+			position = record.components.damageHitbox.Position,
+			normal = Vector3.yAxis,
+			attackType = "Smash",
+			zoneIndex = 1,
+			zoneState = record.damageZoneState,
+			materialProfile = record.materialProfile,
+		}
+		self._destructionStateRemote:FireAllClients(payload)
+	end
 	return true
 end
 

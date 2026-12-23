@@ -465,9 +465,9 @@ function CityCoreService:HandleStructureState(
 				self._onCoreDestroyed(record.cityId, player)
 				self:_notifyEvacuationNeeded(record.cityId)
 				self._onCoreChanged()
-			elseif newState == "Damaged" and record.state == CityCoreContract.State.Intact then
-				-- Rechargeable Aegis Shield absorbs a portion of damage while the
-				-- Aegis Shield Pylon city remains alive.
+			elseif newState == "Damaged" and record.state ~= CityCoreContract.State.Destroyed then
+				-- Rechargeable Aegis Shield absorbs a portion of damage every
+				-- 25s while the Aegis Shield Pylon city remains alive.
 				if
 					self:IsPerkActive(CityCoreContract.Perk.AegisShield)
 					and os.clock() >= record.aegisReadyAt
