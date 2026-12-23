@@ -138,6 +138,36 @@ function RoadNavigator.NodeCount(): number
 	return #getNodes()
 end
 
+-- Connected road junctions within a horizontal ring around `center`, sorted so
+-- candidates closest to the middle of the ring come first.
+function RoadNavigator.NodesNear(
+	center: Vector3,
+	minRadius: number,
+	maxRadius: number,
+	maxResults: number?
+): { Vector3 }
+	local graph = getNodes()
+	local mid = (minRadius + maxRadius) * 0.5
+	local found: { { pos: Vector3, err: number } } = {}
+	for _, node in graph do
+		if #node.links > 0 then
+			local d = flatDistance(node.position, center)
+			if d >= minRadius and d <= maxRadius then
+				table.insert(found, { pos = node.position, err = math.abs(d - mid) })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.err < b.err
+	end)
+	local cap = math.min(#found, maxResults or 18)
+	local result = table.create(cap) :: { Vector3 }
+	for index = 1, cap do
+		result[index] = found[index].pos
+	end
+	return result
+end
+
 -- Points along the road from the one nearest `from` to the one nearest `to`.
 function RoadNavigator.Route(from: Vector3, to: Vector3): { Vector3 }
 	local graph = getNodes()

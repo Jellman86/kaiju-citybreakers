@@ -40,6 +40,17 @@ type BeamSession = {
 	endsAt: number,
 }
 
+export type KaijuThreat = {
+	id: number,
+	kind: "Quake" | "Charge" | "Beam",
+	origin: Vector3,
+	direction: Vector3,
+	radius: number,
+	range: number,
+	startedAt: number,
+	endsAt: number,
+}
+
 local COOLDOWN_GRACE_SECONDS = 0.08
 
 -- A gunship on its usual circle is just inside this.
@@ -47,6 +58,57 @@ local QUAKE_ROCK_HEIGHT = 72
 
 local CombatService = {}
 CombatService.__index = CombatService
+
+-- Server-only snapshot of the kaiju's current telegraphed special so units can
+-- react after a human-like delay without extra replication traffic.
+local activeThreat: KaijuThreat? = nil
+local nextThreatId = 0
+
+local function publishThreat(
+	kind: "Quake" | "Charge" | "Beam",
+	origin: Vector3,
+	direction: Vector3,
+	radius: number,
+	range: number,
+	duration: number
+): number
+	nextThreatId += 1
+	local now = os.clock()
+	activeThreat = {
+		id = nextThreatId,
+		kind = kind,
+		origin = origin,
+		direction = direction,
+		radius = radius,
+		range = range,
+		startedAt = now,
+		endsAt = now + duration,
+	}
+	return nextThreatId
+end
+
+local function updateThreatAim(threatId: number, origin: Vector3, direction: Vector3)
+	local current = activeThreat
+	if current and current.id == threatId then
+		current.origin = origin
+		current.direction = direction
+	end
+end
+
+local function clearThreat(threatId: number?)
+	if threatId == nil or (activeThreat and activeThreat.id == threatId) then
+		activeThreat = nil
+	end
+end
+
+function CombatService.GetActiveThreat(): KaijuThreat?
+	local current = activeThreat
+	if current and os.clock() > current.endsAt then
+		activeThreat = nil
+		return nil
+	end
+	return current
+end
 
 local function findDestructible(part: BasePart): Model?
 	local candidate: Instance? = part
@@ -630,6 +692,14 @@ function CombatService:_launchCharge(
 	forward: Vector3,
 	onImpact: (position: Vector3) -> ()
 )
+	local chargeThreatId = publishThreat(
+		"Charge",
+		rootPart.Position,
+		forward,
+		Config.Combat.ChargeImpactHitboxSize.X * 0.5,
+		Config.StarterKaiju.ChargeSpeed * Config.Combat.ChargeDurationSeconds,
+		Config.Combat.ChargeDurationSeconds
+	)
 	rootPart.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + forward)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "ChargeAttachment"
@@ -731,6 +801,7 @@ function CombatService:_launchCharge(
 	end)
 
 	task.delay(Config.Combat.ChargeDurationSeconds, function()
+		clearThreat(chargeThreatId)
 		velocity:Destroy()
 		attachment:Destroy()
 	end)
@@ -998,6 +1069,16 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 		direction = getValidatedBeamDirection(rootPart, requestedDirection),
 		endsAt = now + Config.Combat.BeamDurationSeconds,
 	}
+	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
+	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
+	local beamThreatId = publishThreat(
+		"Beam",
+		rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
+		session.direction,
+		Config.Combat.BeamCastRadius,
+		beamRange,
+		Config.Combat.BeamDurationSeconds
+	)
 	self._beamSessions[player] = session
 	self:_sendResult(player, {
 		accepted = true,
@@ -1008,11 +1089,20 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 
 	task.spawn(function()
 		while self._beamSessions[player] == session and os.clock() < session.endsAt do
+			local _, liveRoot = self:_getLivingCharacter(player)
+			if liveRoot then
+				updateThreatAim(
+					beamThreatId,
+					liveRoot.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
+					session.direction
+				)
+			end
 			if not self:_sampleBeam(player, session) then
 				break
 			end
 			task.wait(Config.Combat.BeamSampleIntervalSeconds)
 		end
+		clearThreat(beamThreatId)
 		if self._beamSessions[player] == session then
 			self._beamSessions[player] = nil
 			self:_sendResult(player, {
@@ -1151,19 +1241,34 @@ end
 function CombatService:_launchQuake(player: Player?, character: Model, rootPart: BasePart)
 	-- It lands where the warning was drawn, wherever the kaiju has got to since.
 	local origin = rootPart.Position - Vector3.new(0, rootPart.Size.Y, 0)
+	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
+	local reach = if overbeam then 1.2 else 1
+	local outerRing = Config.Combat.QuakeRings[#Config.Combat.QuakeRings]
+	local quakeRadius = (if outerRing then outerRing.radius else 104) * reach
+	local quakeDuration = Config.Combat.QuakeWindupSeconds
+		+ Config.Combat.QuakeRingIntervalSeconds * math.max(0, #Config.Combat.QuakeRings - 1)
+		+ 0.2
+	local quakeThreatId = publishThreat(
+		"Quake",
+		origin,
+		rootPart.CFrame.LookVector,
+		quakeRadius,
+		quakeRadius,
+		quakeDuration
+	)
 	task.delay(Config.Combat.QuakeWindupSeconds, function()
-		local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
-		local reach = if overbeam then 1.2 else 1
 		local seen = {} :: { [any]: boolean }
 		for index, ring in Config.Combat.QuakeRings do
 			if index > 1 then
 				task.wait(Config.Combat.QuakeRingIntervalSeconds)
 			end
 			if not self:_canAct(character) then
+				clearThreat(quakeThreatId)
 				return
 			end
 			self:_landQuakeRing(player, character, origin, ring, reach, seen)
 		end
+		clearThreat(quakeThreatId)
 	end)
 end
 
@@ -1273,6 +1378,17 @@ function CombatService:AiBeam(
 	seconds: number
 )
 	local userId = KaijuLocator.AiUserId
+	local initialDir = getDirection() or rootPart.CFrame.LookVector
+	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
+	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
+	local aiBeamThreatId = publishThreat(
+		"Beam",
+		rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
+		initialDir,
+		Config.Combat.BeamCastRadius,
+		beamRange,
+		seconds
+	)
 	self:_broadcastEffect(
 		nil,
 		userId,
@@ -1284,6 +1400,11 @@ function CombatService:AiBeam(
 		if not direction then
 			break
 		end
+		updateThreatAim(
+			aiBeamThreatId,
+			rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
+			direction
+		)
 		local hitCount, origin, target = self:_castBeam(nil, character, rootPart, direction)
 		self:_broadcastEffect(nil, userId, {
 			accepted = true,
@@ -1295,6 +1416,7 @@ function CombatService:AiBeam(
 		})
 		task.wait(Config.Combat.BeamSampleIntervalSeconds)
 	end
+	clearThreat(aiBeamThreatId)
 	self:_broadcastEffect(
 		nil,
 		userId,
@@ -1508,6 +1630,7 @@ function CombatService:Stop()
 	table.clear(self._rateStates)
 	table.clear(self._lastContactDamage)
 	table.clear(self._beamSessions)
+	clearThreat(nil)
 	self._contactAccumulator = 0
 end
 

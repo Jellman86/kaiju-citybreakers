@@ -178,6 +178,89 @@ function UnitPilot.Drive(
 	return false
 end
 
+-- Turns a halted tank's hull toward `target` without moving off its slot.
+function UnitPilot.Face(pilot: Pilot, target: Vector3, dt: number)
+	local current = pilot.model:GetPivot()
+	local toTarget = flat(target - current.Position)
+	if toTarget.Magnitude <= 0.5 then
+		return
+	end
+	local look = turnTowards(current, toTarget.Unit, dt)
+	pilot.model:PivotTo(CFrame.lookAt(current.Position, current.Position + look))
+end
+
+local obstacleParams = RaycastParams.new()
+obstacleParams.FilterType = Enum.RaycastFilterType.Exclude
+obstacleParams.IgnoreWater = true
+
+-- Backs a tank toward `destination` while keeping its front pointed at `faceTarget`.
+-- Stops cleanly at water, steep slopes or solid obstacles behind it.
+function UnitPilot.Reverse(
+	pilot: Pilot,
+	destination: Vector3,
+	faceTarget: Vector3,
+	others: { Model },
+	dt: number
+): boolean
+	local current = pilot.model:GetPivot()
+	local position = current.Position
+	local offset = flat(destination - position)
+	local toFace = flat(faceTarget - position)
+	local faceDir = if toFace.Magnitude > 0.5 then toFace.Unit else flat(current.LookVector).Unit
+	local look = turnTowards(current, faceDir, dt)
+	if offset.Magnitude <= 4 then
+		pilot.model:PivotTo(CFrame.lookAt(position, position + look))
+		return true
+	end
+
+	local direction = offset.Unit
+	-- Avoid backing straight into another friendly tank.
+	for _, other in others do
+		if other ~= pilot.model then
+			local gap = flat(other:GetPivot().Position - position)
+			if
+				gap.Magnitude < FOLLOW_GAP * 0.75
+				and gap.Magnitude > 0.1
+				and gap.Unit:Dot(direction) > 0.7
+			then
+				pilot.model:PivotTo(CFrame.lookAt(position, position + look))
+				return false
+			end
+		end
+	end
+
+	local reverseSpeed = pilot.speed * Config.Factories.TankPlayerReverseSpeedMultiplier
+	local step = math.min(offset.Magnitude, reverseSpeed * dt)
+	local probeOrigin = position + Vector3.new(0, Config.Factories.TankDriverObstacleProbeHeight, 0)
+	obstacleParams.FilterDescendantsInstances = { pilot.model }
+	local blocked = Workspace:Raycast(
+		probeOrigin,
+		direction * (step + Config.Factories.TankDriverObstaclePadding + 3),
+		obstacleParams
+	)
+	if blocked and blocked.Normal.Y < 0.7 then
+		pilot.model:PivotTo(CFrame.lookAt(position, position + look))
+		return true
+	end
+
+	local travelled = position + direction * step
+	local ground = groundAt(travelled)
+	if not ground or ground.Material == Enum.Material.Water or ground.Normal.Y < STEEPEST then
+		pilot.model:PivotTo(CFrame.lookAt(position, position + look))
+		return true
+	end
+
+	-- Clear any cached forward route so resuming forward travel replans cleanly.
+	pilot.routeGoal = nil
+	local seated = Vector3.new(
+		travelled.X,
+		ground.Position.Y + Config.Factories.TankDriverGroundClearance,
+		travelled.Z
+	)
+	pilot.model:PivotTo(CFrame.lookAt(seated, seated + look))
+	return false
+end
+
 local skyParams = RaycastParams.new()
 skyParams.FilterType = Enum.RaycastFilterType.Exclude
 skyParams.IgnoreWater = false
@@ -189,6 +272,36 @@ local function roofAt(position: Vector3): number
 		skyParams
 	)
 	return if hit then hit.Position.Y else 0
+end
+
+-- Flies an aircraft smoothly toward `goal` at `clearance` above roofs and terrain.
+-- Returns true once horizontally close enough to the waypoint.
+function UnitPilot.FlyTo(
+	pilot: Pilot,
+	goal: Vector3,
+	clearance: number,
+	face: Vector3?,
+	ignore: { Instance },
+	dt: number
+): boolean
+	local current = pilot.model:GetPivot()
+	local position = current.Position
+	local offset = flat(goal - position)
+	local arrived = offset.Magnitude <= ARRIVE
+	local direction = if offset.Magnitude > 0.5 then offset.Unit else flat(current.LookVector).Unit
+	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
+
+	skyParams.FilterDescendantsInstances = ignore
+	local floor = math.max(roofAt(travelled), roofAt(travelled + direction * LOOK_AHEAD))
+	local height = floor + clearance
+	local climbSpeed = if height > position.Y then CLIMB_RATE * 1.35 else CLIMB_RATE
+	local climb = math.clamp(height - position.Y, -climbSpeed * dt, climbSpeed * dt)
+	local at = Vector3.new(travelled.X, position.Y + climb, travelled.Z)
+	local faceOffset = if face then flat(face - at) else direction
+	local look =
+		turnTowards(current, if faceOffset.Magnitude > 0.5 then faceOffset.Unit else direction, dt)
+	pilot.model:PivotTo(CFrame.lookAt(at, at + look))
+	return arrived
 end
 
 -- Flies to the circle round `center` and then along it.
