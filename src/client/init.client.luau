@@ -13,6 +13,7 @@ local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveCo
 local HudController = require(script.Controllers.HudController)
 local RoundController = require(script.Controllers.RoundController)
 local TurretEffectsController = require(script.Controllers.TurretEffectsController)
+local TurretPilotController = require(script.Controllers.TurretPilotController)
 local VehicleController = require(script.Controllers.VehicleController)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -36,6 +37,7 @@ local destructionController = DestructionController.new(destructionStateRemote)
 local enemyEffectsController = EnemyEffectsController.new()
 local factoryObjectiveController = FactoryObjectiveController.new()
 local turretEffectsController = TurretEffectsController.new(turretFiredRemote)
+local turretPilotController = TurretPilotController.new(turretActionRemote, aimController)
 local vehicleController = VehicleController.new(vehicleControlRemote, aimController)
 
 roundController:Start()
@@ -48,6 +50,7 @@ destructionController:Start()
 enemyEffectsController:Start()
 factoryObjectiveController:Start()
 turretEffectsController:Start()
+turretPilotController:Start()
 vehicleController:Start()
 
 -- Never load Studio-only test dependencies in a live client. In particular,

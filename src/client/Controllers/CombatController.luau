@@ -72,6 +72,7 @@ function CombatController.new(
 	self._touchLayoutPositionConnection = nil :: RBXScriptConnection?
 	self._roleConnection = nil :: RBXScriptConnection?
 	self._vehicleConnection = nil :: RBXScriptConnection?
+	self._turretPilotConnection = nil :: RBXScriptConnection?
 	self._aimReticleGui = nil :: ScreenGui?
 	self._reticleRenderConnection = nil :: RBXScriptConnection?
 	self._actionsBound = false
@@ -147,9 +148,11 @@ end
 
 function CombatController:_requestHumanFire()
 	local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
+	local activeTurretId = player:GetAttribute("ActiveTurretId")
 	if
 		not PlayerRole.IsHuman(player)
 		or (type(activeVehicleId) == "string" and activeVehicleId ~= "")
+		or (type(activeTurretId) == "string" and activeTurretId ~= "")
 	then
 		return
 	end
@@ -1108,7 +1111,11 @@ function CombatController:_bindActions()
 	self:_createAimReticle()
 	if role == PlayerRole.Human then
 		local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-		if type(activeVehicleId) == "string" and activeVehicleId ~= "" then
+		local activeTurretId = player:GetAttribute("ActiveTurretId")
+		if
+			(type(activeVehicleId) == "string" and activeVehicleId ~= "")
+			or (type(activeTurretId) == "string" and activeTurretId ~= "")
+		then
 			return
 		end
 		ContextActionService:BindAction(ACTION_HUMAN_FIRE, function(_actionName, inputState)
@@ -1219,6 +1226,11 @@ function CombatController:Start()
 		:Connect(function()
 			self:_updateRoleBindings()
 		end)
+	self._turretPilotConnection = player
+		:GetAttributeChangedSignal("ActiveTurretId")
+		:Connect(function()
+			self:_updateRoleBindings()
+		end)
 	self:_updateRoleBindings()
 
 	self._resultConnection = self._abilityResultRemote.OnClientEvent:Connect(
@@ -1310,6 +1322,10 @@ function CombatController:Destroy()
 	if self._vehicleConnection then
 		self._vehicleConnection:Disconnect()
 		self._vehicleConnection = nil
+	end
+	if self._turretPilotConnection then
+		self._turretPilotConnection:Disconnect()
+		self._turretPilotConnection = nil
 	end
 end
 

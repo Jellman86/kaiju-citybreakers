@@ -250,11 +250,13 @@ function BuildController:Start()
 	self._renderConnection = RunService.RenderStepped:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
 		local activeVehicle = player:GetAttribute(VehicleContract.PlayerAttribute)
-		local driving = type(activeVehicle) == "string" and activeVehicle ~= ""
+		local activeTurret = player:GetAttribute("ActiveTurretId")
+		local piloting = (type(activeVehicle) == "string" and activeVehicle ~= "")
+			or (type(activeTurret) == "string" and activeTurret ~= "")
 		local visible = snapshot ~= nil
 			and snapshot.phase == "Active"
 			and PlayerRole.IsHuman(player)
-			and not driving
+			and not piloting
 		tray.Visible = visible
 		if not visible then
 			self:_select(nil)

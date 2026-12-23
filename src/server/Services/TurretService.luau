@@ -51,6 +51,11 @@ type TurretRecord = {
 	crestPart: Part?,
 	upgradePrompt: ProximityPrompt?,
 	upgradeConnection: RBXScriptConnection?,
+	pilot: Player?,
+	pilotLastInputAt: number,
+	pilotSequence: number,
+	pilotPrompt: ProximityPrompt?,
+	pilotPromptConnection: RBXScriptConnection?,
 	partStates: { [BasePart]: { transparency: number, canQuery: boolean } },
 }
 
@@ -310,6 +315,215 @@ function TurretService:_syncTierVisuals(record: TurretRecord)
 			record.upgradePrompt.ActionText = `Upgrade T{nextTier} ({cost} pts)`
 		end
 	end
+	if record.pilotPrompt then
+		local ownerTeam = record.model:GetAttribute(TurretContract.Attribute.OwnerTeam)
+		local show = record.health > 0 and ownerTeam == PlayerRole.Human
+		record.pilotPrompt.Enabled = show
+		if show then
+			record.pilotPrompt.ActionText = if record.pilot then "Reclaim Seat" else "Pilot Turret"
+		end
+	end
+end
+
+local function applySafeEjection(character: Model?)
+	if not character then
+		return
+	end
+	local ff = Instance.new("ForceField")
+	ff.Name = "EjectionShield"
+	ff.Parent = character
+	task.delay(3, function()
+		if ff.Parent then
+			ff:Destroy()
+		end
+	end)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.AssemblyLinearVelocity = Vector3.new(
+			math.clamp(root.AssemblyLinearVelocity.X, -18, 18),
+			math.max(root.AssemblyLinearVelocity.Y, 18),
+			math.clamp(root.AssemblyLinearVelocity.Z, -18, 18)
+		)
+		local attach = Instance.new("Attachment")
+		attach.Name = "ParachuteAttach"
+		attach.Parent = root
+		local brake = Instance.new("LinearVelocity")
+		brake.Name = "ParachuteBrake"
+		brake.Attachment0 = attach
+		brake.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+		brake.LineDirection = Vector3.yAxis
+		brake.LineVelocity = -14
+		brake.MaxForce = 0
+		brake.Parent = root
+		local startedAt = os.clock()
+		task.spawn(function()
+			while brake.Parent and root.Parent and os.clock() - startedAt < 4 do
+				brake.MaxForce = if root.AssemblyLinearVelocity.Y < -14 then 45000 else 0
+				task.wait(0.1)
+			end
+			if brake.Parent then
+				brake:Destroy()
+			end
+			if attach.Parent then
+				attach:Destroy()
+			end
+		end)
+	end
+end
+
+function TurretService:_releasePilot(record: TurretRecord, safeEject: boolean)
+	local pilot = record.pilot
+	record.pilot = nil
+	record.pilotLastInputAt = -math.huge
+	setAttributeIfChanged(record.model, TurretContract.Attribute.PilotUserId, 0)
+	if pilot then
+		if
+			pilot:GetAttribute("ActiveTurretId")
+			== record.model:GetAttribute(TurretContract.Attribute.Id)
+		then
+			pilot:SetAttribute("ActiveTurretId", "")
+		end
+		if safeEject then
+			applySafeEjection(pilot.Character)
+		end
+	end
+	self:_syncTierVisuals(record)
+end
+
+function TurretService:TryPilot(turretId: string, player: Player): boolean
+	local model = self._ids[turretId]
+	local record = model and self._records[model]
+	if
+		not record
+		or record.health <= 0
+		or not PlayerRole.IsHuman(player)
+		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
+	then
+		return false
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+		or (root.Position - model:GetPivot().Position).Magnitude > 30
+	then
+		return false
+	end
+	if record.pilot == player then
+		return true
+	end
+	if record.pilot ~= nil then
+		-- Anti-griefing: only the turret owner can reclaim an occupied seat.
+		if record.ownerUserId == player.UserId then
+			self:_releasePilot(record, true)
+		else
+			return false
+		end
+	end
+	for _, other in self._records do
+		if other ~= record and other.pilot == player then
+			self:_releasePilot(other, false)
+		end
+	end
+	record.pilot = player
+	record.pilotLastInputAt = os.clock()
+	record.pilotSequence = 0
+	setAttributeIfChanged(model, TurretContract.Attribute.PilotUserId, player.UserId)
+	player:SetAttribute("ActiveTurretId", turretId)
+	self:_syncTierVisuals(record)
+	return true
+end
+
+function TurretService:HandlePilotControl(player: Player, payload: any)
+	if not PlayerRole.IsHuman(player) or type(payload) ~= "table" then
+		return
+	end
+	local turretId = payload.turretId
+	if type(turretId) ~= "string" then
+		return
+	end
+	local model = self._ids[turretId]
+	local record = model and self._records[model]
+	if not record or record.pilot ~= player or record.health <= 0 then
+		return
+	end
+	local action = payload.action
+	if action == "pilotExit" then
+		self:_releasePilot(record, false)
+		return
+	end
+	local aimDir = payload.aimDirection
+	if typeof(aimDir) ~= "Vector3" or aimDir.Magnitude < 0.5 or aimDir.Magnitude > 1.5 then
+		return
+	end
+	local dir = aimDir.Unit
+	local now = os.clock()
+	record.pilotLastInputAt = now
+	local targetPos = record.muzzle.Position + dir * record.profile.Range
+	setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, true)
+	setAttributeIfChanged(record.model, TurretContract.Attribute.AimTargetPosition, targetPos)
+	if action ~= "pilotFire" then
+		return
+	end
+	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	-- Manual piloting grants a modest 1.2x overclock cadence bonus.
+	local fireInterval = record.profile.FireIntervalSeconds / (tierStats.cadenceMultiplier * 1.2)
+	if now - record.lastShotAt < fireInterval then
+		return
+	end
+	record.lastShotAt = now
+	record.shotSequence += 1
+	setAttributeIfChanged(record.model, TurretContract.Attribute.ShotSequence, record.shotSequence)
+	if record.profile.AttackKind == "Hitscan" then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local filter: { Instance } = { record.model }
+		if player.Character then
+			table.insert(filter, player.Character)
+		end
+		params.FilterDescendantsInstances = filter
+		local hit = workspace:Raycast(record.muzzle.Position, dir * record.profile.Range, params)
+		local endPos = if hit then hit.Position else targetPos
+		if hit then
+			local modelHit = hit.Instance:FindFirstAncestorOfClass("Model")
+			local humanoid = modelHit and modelHit:FindFirstChildOfClass("Humanoid")
+			local targetPlayer = modelHit and Players:GetPlayerFromCharacter(modelHit)
+			if
+				humanoid
+				and humanoid.Health > 0
+				and targetPlayer
+				and PlayerRole.IsKaiju(targetPlayer)
+			then
+				local dmg = record.profile.KaijuDamage * tierStats.damageMultiplier
+				if self._getKaijuDamageMultiplier then
+					dmg *= self._getKaijuDamageMultiplier()
+				end
+				humanoid:TakeDamage(dmg)
+				if self._onTurretDamagedKaiju then
+					self._onTurretDamagedKaiju(
+						player.UserId,
+						dmg * EconomyContract.ManualPilotPointBonus
+					)
+				end
+			end
+		end
+		self._effectRemote:FireAllClients({
+			phase = "Hitscan",
+			turretId = turretId,
+			effect = record.profile.Effect,
+			ownerTeam = PlayerRole.Human,
+			origin = record.muzzle.Position,
+			target = endPos,
+			sequence = record.shotSequence,
+		})
+	else
+		self:_launchProjectile(record, PlayerRole.Human, targetPos, now)
+	end
 end
 
 function TurretService:SetCallbacks(callbacks: {
@@ -381,6 +595,18 @@ function TurretService:_register(instance: Instance)
 	upgradePrompt.Enabled = false
 	upgradePrompt.Parent = muzzle
 
+	local pilotPrompt = Instance.new("ProximityPrompt")
+	pilotPrompt.Name = "PilotTurretPrompt"
+	pilotPrompt.ObjectText = profile.Id
+	pilotPrompt.ActionText = "Pilot Turret"
+	pilotPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	pilotPrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	pilotPrompt.HoldDuration = 0
+	pilotPrompt.MaxActivationDistance = 24
+	pilotPrompt.RequiresLineOfSight = false
+	pilotPrompt.Enabled = false
+	pilotPrompt.Parent = muzzle
+
 	local record: TurretRecord = {
 		model = instance,
 		muzzle = muzzle,
@@ -402,6 +628,11 @@ function TurretService:_register(instance: Instance)
 		crestPart = nil,
 		upgradePrompt = upgradePrompt,
 		upgradeConnection = nil,
+		pilot = nil,
+		pilotLastInputAt = -math.huge,
+		pilotSequence = 0,
+		pilotPrompt = pilotPrompt,
+		pilotPromptConnection = nil,
 		partStates = partStates,
 	}
 	self._records[instance] = record
@@ -410,6 +641,9 @@ function TurretService:_register(instance: Instance)
 		if self._economyServiceRef then
 			self:TryUpgrade(turretId, player, self._economyServiceRef)
 		end
+	end)
+	record.pilotPromptConnection = pilotPrompt.Triggered:Connect(function(player)
+		self:TryPilot(turretId, player)
 	end)
 	self:_reset(record)
 end
@@ -483,6 +717,7 @@ function TurretService:_unregister(instance: Instance)
 		return
 	end
 	self:_clearTarget(record)
+	self:_releasePilot(record, false)
 	if record.upgradeConnection then
 		record.upgradeConnection:Disconnect()
 		record.upgradeConnection = nil
@@ -490,6 +725,14 @@ function TurretService:_unregister(instance: Instance)
 	if record.upgradePrompt then
 		record.upgradePrompt:Destroy()
 		record.upgradePrompt = nil
+	end
+	if record.pilotPromptConnection then
+		record.pilotPromptConnection:Disconnect()
+		record.pilotPromptConnection = nil
+	end
+	if record.pilotPrompt then
+		record.pilotPrompt:Destroy()
+		record.pilotPrompt = nil
 	end
 	if record.crestPart then
 		record.crestPart:Destroy()
@@ -772,6 +1015,18 @@ function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, 
 		return
 	end
 
+	if record.pilot then
+		-- AFK auto-handback after 30s without pilot input.
+		if
+			os.clock() - record.pilotLastInputAt > 30
+			or record.pilot.Parent ~= Players
+			or not PlayerRole.IsHuman(record.pilot)
+		then
+			self:_releasePilot(record, false)
+		else
+			return
+		end
+	end
 	local target, targetPosition = self:_findTarget(record, ownerTeam, targets)
 	if not target or not targetPosition then
 		self:_clearTarget(record)
@@ -1023,6 +1278,7 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	end
 
 	self:_clearTarget(record)
+	self:_releasePilot(record, true)
 	self:_setCaptureState(
 		record,
 		TurretContract.NeutralTeam,

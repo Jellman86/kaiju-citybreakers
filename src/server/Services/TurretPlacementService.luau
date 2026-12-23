@@ -201,6 +201,12 @@ function TurretPlacementService:Start()
 			self:_handlePlace(player, payload)
 		elseif payload.action == "upgrade" then
 			self:_handleUpgrade(player, payload)
+		elseif
+			payload.action == "pilotAim"
+			or payload.action == "pilotFire"
+			or payload.action == "pilotExit"
+		then
+			self._turretService:HandlePilotControl(player, payload)
 		end
 	end)
 end
