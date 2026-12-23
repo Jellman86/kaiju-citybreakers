@@ -480,7 +480,8 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			assert(weakSpot, "the kaiju has no weak spot")
 			kaijuRoot.CFrame = CFrame.lookAt(arena + Vector3.new(0, 0, 90), arena)
 			humanRoot.CFrame = CFrame.lookAt(arena, kaijuRoot.Position)
-			task.wait(0.15)
+			-- Both plain shots above must be in, or the blaster is still cooling down.
+			task.wait(1.2)
 			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
 			testRemote:FireClient(
 				human,

@@ -1,5 +1,7 @@
 # Factory objectives and vehicle reinforcement hubs
 
+> **Current behaviour (December 2026).** A captured factory no longer produces vehicles for free. It opens a shop with three tiers and a Defend or Strike order; prices, limits and strengths are in `src/shared/UnitContract.luau`. Cities with no commander still produce their own units. The capture, ownership and server-authority rules below still hold. See the 2026-12-23 entries in [DECISIONS.md](DECISIONS.md).
+
 This specification defines vehicle-producing factories under the asymmetric **1-Kaiju vs. 3–4 City Commanders** design ([GAME_DESIGN.md](GAME_DESIGN.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)). A city factory produces bounded outward interception waves (tanks, helicopters, and scout patrols that turn the Kaiju's march into fighting strife) and supplies pilotable allied vehicles for defenders.
 
 ## Map shape and city relationship

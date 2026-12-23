@@ -790,3 +790,26 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 
 - Any physical iPad or phone, any human, any poor connection, and the sound mix.
 - The other placement refusals (too steep, another city, too close, limit reached), and the gamepad controls for building.
+
+## 2026-12-23 — Sculpted kaiju, city kit and unit tactics, scripted Studio checks
+
+- Build: `68aa2b0`, plus the one-line harness fix described below. Environment: Roblox Studio on one Mac. **Zero human testers and zero physical devices.**
+
+### Three-player regression
+
+- `KaijuLivingIslandV9` passed all 57 checks in 298 seconds. This is its first full pass, including the core siege, evacuation, repair and leaving steps.
+- Two runs before it failed. In the first, the second copy of the game was still opening when the 40-second limit ran out, on a busy Mac. In the second, the harness fired at a weak spot while the blaster was still cooling down from the step before; it now waits.
+
+### Seen working in single-player Play
+
+- Both kaiju as statues and run by the computer: walking, smash wind-up, beam from the mouth, glowing weak spots.
+- Found and fixed: a folded chest plate that drew black, a chin plate covering the storm heart, tusks breaking up at a distance, and bare white bodies before the textures arrive. The last two were fixed after that session and have not been looked at again.
+- Units defending Titan Fortress: tanks held junctions and fired every two to three seconds, and moved when the kaiju left their range. Tecton went from 2,832 to 1,395 health in about 40 seconds. The scout kept 320 to 535 studs away and was never hit.
+- Left completely alone, the core fell to Brontide about 2m40s after the round began, with no damage taken.
+
+### Not tested
+
+- Any physical iPad or phone, any human, any poor connection, and the sound mix.
+- Frame rate with the new kaiju and city kit together, at tablet graphics quality.
+- Broken weak spots going dark on the new bodies, the kaiju's later phases, and what undefended cities buy.
+- Whether a commander on a normal income can win.

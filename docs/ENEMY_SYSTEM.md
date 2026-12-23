@@ -1,5 +1,7 @@
 # Enemy-system plan
 
+> **Current behaviour (December 2026).** Two pure modules now make the decisions: `KaijuMind` for the computer-run kaiju and `UnitTactics` for tanks, gunships and scouts. Both have Lune tests in `tests/lune/`. Scouts are bought by commanders and do not attack. The rest of this document is the original plan.
+
 Enemies should make the kaiju fantasy clearer, not turn the game into a crowded humanoid simulator. The original plan began with one readable scout drone. The owner-requested four-turret feasibility slice now runs first because candidate placements already exist; this is a bounded scheduling exception, not permission to populate the map before the turret and later drone pass their own mobile readability and server-cost gates.
 
 ## Evidence boundary

@@ -82,7 +82,7 @@ Players spawn into an elevated staging deck overlooking the live map on join, be
   - If the **Kaiju disconnects**, the round concludes cleanly as a Defender Victory (rather than ripping a human commander out of their city) and starts a fresh countdown.
   - If a **Defender disconnects**, their city seamlessly switches to AI defence until destroyed or round end.
 - **Solo and low-player-count scaling (hard product invariant):**
-  - **1 player (Solo):** Plays as the **Kaiju** raiding an AI-defended city (with AI turrets and factory vehicles—cheap because defender AI already exists). *(Solo Defender vs. AI Kaiju is deferred to a post-slice milestone once giant core-seeking AI is justified.)*
+  - **1 player (Solo):** Plays as either **Kaiju** against AI-defended cities, or as a **Commander** against a computer-run kaiju.
   - **2 players:** `1` Kaiju vs. `1` Human Defender in `1` active city (deterministic city #1).
   - **3–5 players:** `1` Kaiju vs. `2–4` Human Defenders activating deterministic cities `1..N`. *(During Slice B single-city testing, 2 defenders share 1 city intentionally as the host/guest permissions test.)*
 
@@ -151,6 +151,8 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 
 Allied defences share one server-validated `PlayerControlled` possession pattern (walk-up `ProximityPrompt`, shared reticle from [AimController.luau](../src/client/Controllers/AimController.luau), automatic AI handback on exit/AFK/disconnect, safe parachute ejection on destruction):
 
+Commanders buy their own tanks, gunships, siege tank and scouts at a captured factory, over three tiers, and give them all one order: Defend or Strike. Shooting a kaiju's glowing weak spots in person does 2.5 times the damage, which is the main reason to fight alongside your units.
+
 | Unit Class | Speed Band (Provisional) | Primary Role | Mobile / Touch Control Model |
 | --- | --- | --- | --- |
 | **Turret** | Stationary | High-firepower city defence (street or rooftop) | Aim reticle + `FIRE` + `EXIT` (distinct manual overclock/burst, not raw AI obsolescence) |
@@ -177,7 +179,7 @@ Start with **Brontide** through the single-city and multi-city vertical slices, 
 
 1. **Brontide (Armoured Siege Brawler — starter):** Balanced `~65`-stud titan; Smash, Charge, 4-second sustained Energy Beam. Punishes street corridors and grounded defences.
 2. **Tempest (Agile Rooftop Leaper / Glider — post-slice):** Faster traversal, leaps onto skyscrapers or glides across gaps; hard-counters rooftop-heavy turret nests, weaker against Miniguns/AA.
-3. **Tecton (Colossal Seismic Juggernaut — post-slice):** Slower, massive HP, seismic stomps that topple whole blocks and flip tanks; forces defenders into helicopters and long-range Rockets.
+3. **Tecton (Colossal Seismic Juggernaut — in the game):** Slower, massive HP, seismic stomps that topple whole blocks and flip tanks; forces defenders into helicopters and long-range Rockets.
 4. **Voltscale (Ranged Bio-Sieger — post-slice):** Lower melee bulk, long-range arc/plasma barrages that out-range static turrets; forces defenders to dispatch outward tank/helicopter counter-attacks during its march.
 
 ---

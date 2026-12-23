@@ -18,7 +18,7 @@ print(game:GetService("HttpService"):JSONEncode(result))
 
 The `1` is deliberate: the harness adds the other players itself, so that they really do join late. Four copies of the game on one Mac run well below full speed, so the siege step allows 90 seconds. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
 
-## What the 40 checks cover
+## What the 57 checks cover
 
 | Part | Checks |
 | --- | --- |
@@ -28,12 +28,18 @@ The `1` is deliberate: the harness adds the other players itself, so that they r
 | Next round | Killing the kaiju ends the round. The next one has one kaiju and one commander, every building is rebuilt, and the role goes to the player who had not had it. |
 | Roles | Each client has only its own controls and camera. A commander cannot Smash. |
 | Combat | The blaster hurts the kaiju, a Smash defeats the commander, and the commander redeploys in their city. |
+| Guns | Standing at a gun captures it, a commander can build one, a charge hits it once, and a destroyed gun clears away. |
+| Factory | A factory nobody holds sells nothing. A captured one opens the shop, sells a scout, refuses the wrong tier and the kaiju, and takes a strike order. |
+| Weak spots | One aimed shot at the chest does more than a plain hit. |
+| New round | Guns, factories and orders from the last round are gone. |
 | Two cities | With a third player there are two commanders, each with their own city. One core falls to Smashes without ending the round. |
 | Evacuation | Only that city's commander is told to evacuate. They get catch-up points, see their choices, and land in the other city. |
 | Repair | They can repair the second core once, and a second repair has to wait. |
-| Leaving | The kaiju leaving ends the round and the remaining pair get a new one. |
+| Leaving | The kaiju leaving ends the round and the remaining pair get a new one. Someone arriving in the countdown joins the round, and a kaiju who leaves the countdown is replaced. |
 
-Not covered: vehicles, manned and placed guns, the computer-run kaiju, Tecton, factories and evolutions.
+Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Lune tests cover the decisions in `KaijuMind` and `UnitTactics`, not how they look in play.
+
+If the first check fails with nothing after it, the Mac was too busy to open the second copy of the game in time. Close other work and run it again.
 
 ## Production safety
 
