@@ -87,6 +87,7 @@ local kaijuService: any = nil
 local turretService: any = nil
 local factoryService: any = nil
 local transportService: any = nil
+local aiKaijuService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 local destructionService = DestructionService.new(
@@ -213,9 +214,15 @@ factoryService:SetCallbacks({
 			player,
 			damage * (pointShare or EconomyContract.DamagePointMultiplier)
 		)
+		if aiKaijuService then
+			aiKaijuService:RecordPlayerDamage(player, damage, "Vehicle")
+		end
 	end,
 	onKaijuSlowed = function()
 		kaijuService:Slow()
+		if aiKaijuService then
+			aiKaijuService:RecordSlowed()
+		end
 	end,
 	onVehicleDestroyed = rewardVehicleDestroyed,
 })
@@ -236,6 +243,9 @@ turretService:SetCallbacks({
 			economyService:AwardPoints(owner, damage * EconomyContract.DamagePointMultiplier)
 			roundService:RecordKaijuDamage(owner, damage)
 		end
+		if aiKaijuService then
+			aiKaijuService:RecordOwnerDamage(ownerUserId, damage, "Turret")
+		end
 	end,
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
 	getCadenceMultiplier = function()
@@ -244,9 +254,12 @@ turretService:SetCallbacks({
 			else 1.0
 	end,
 })
-local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, _body)
+local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body)
 	kaijuService:Stagger()
 	economyService:AwardPoints(player, WeakSpotContract.BreakPoints)
+	if aiKaijuService then
+		aiKaijuService:RecordWeakSpotBroken(player, body)
+	end
 end)
 factoryService:SetWeakSpotService(weakSpotService)
 turretService:SetWeakSpotService(weakSpotService)
@@ -268,6 +281,9 @@ local combatService = CombatService.new(
 	function(attacker, amount)
 		roundService:RecordKaijuDamage(attacker, amount)
 		economyService:AwardPoints(attacker, amount * EconomyContract.DamagePointMultiplier)
+		if aiKaijuService then
+			aiKaijuService:RecordPlayerDamage(attacker, amount, "Blaster")
+		end
 	end,
 	function(evolutionId)
 		return economyService:HasEvolution(evolutionId)
@@ -276,7 +292,7 @@ local combatService = CombatService.new(
 	weakSpotService
 )
 
-local aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
+aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 end)
 economyService:SetAiEvolutionCallback(function(evolutionId)

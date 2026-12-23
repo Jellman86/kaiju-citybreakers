@@ -298,7 +298,7 @@ local Config = {
 		SettlementMargin = 70,
 	},
 
-	-- The computer-run Brontide. Every value is a provisional starting point.
+	-- The computer-run kaiju. Every value below is a provisional starting point.
 	AiKaiju = {
 		WalkSpeed = 31,
 		ThinkIntervalSeconds = 0.15,
@@ -308,6 +308,18 @@ local Config = {
 		BeamCooldownSeconds = 14,
 		QuakeCooldownSeconds = 15,
 		BeamSeconds = 3,
+		-- Audio and pose warning before the first beam damage tick lands.
+		BeamWindupSeconds = 0.45,
+		-- Maximum angular speed (rad/s) when sweeping the beam across targets.
+		BeamSweepRate = 1.35,
+		-- How far ahead Brontide leads a moving gunship or tank before scaling.
+		BeamMaxLeadSeconds = 0.45,
+		-- Tracking lag so players can juke a sweeping beam.
+		BeamReactionLagSeconds = 0.28,
+		-- Deliberate angular aim spread so the beam is never laser-perfect.
+		BeamAimErrorRadians = 0.055,
+		-- Slight angular error on AI charge so commanders can sidestep it.
+		ChargeAimErrorRadians = 0.08,
 		ChargeCooldownSeconds = 11,
 		-- How long it stays angry with an emplacement that hurt it.
 		GrudgeSeconds = 9,
@@ -315,10 +327,69 @@ local Config = {
 		TurretNoticeRange = 340,
 		CommanderNoticeRange = 95,
 		CommanderAttackCooldownSeconds = 7,
+		-- Extra pause between commander swipes when only one player defends.
+		SoloCommanderCooldownMultiplier = 1.35,
 		-- How long it stays to wreck each stop. This sets the pace of a round:
 		-- four stops, the walk between them and the core.
 		RampageSeconds = 34,
 		RampageStops = 3,
+		-- Cap on the early town raid so the kaiju reaches a city promptly.
+		TownRampageSeconds = 22,
+		-- Cap on rampaging inside one city before pushing its core.
+		MaxCityRampageSeconds = 75,
+		-- Boss health phases; downward transitions trigger a warning roar.
+		PhaseAngryHealthFraction = 0.6,
+		PhaseDesperateHealthFraction = 0.25,
+		-- Must heal this far past a threshold before stepping back up a phase.
+		PhaseHysteresisFraction = 0.12,
+		AngryCooldownMultiplier = 0.86,
+		DesperateCooldownMultiplier = 0.72,
+		-- Gentle difficulty scaling from a lone beginner up to a full squad.
+		SoloDifficultyScale = 0.78,
+		MaxDifficultyScale = 1.15,
+		-- Threat scoring weights and target commitment hysteresis.
+		ThreatDpsWeight = 1.85,
+		ThreatBurstWeight = 1.0,
+		ThreatDamageMemoryWeight = 0.55,
+		DamageMemoryHalfLifeSeconds = 7.5,
+		ThreatPilotedMultiplier = 1.45,
+		ThreatLowHealthMultiplier = 1.25,
+		ThreatDistanceScale = 160,
+		FocusCommitSeconds = 3.2,
+		FocusStickinessMultiplier = 1.38,
+		FocusPreemptRatio = 1.55,
+		-- Strategy, city selection, and core finish thresholds.
+		FinishCoreHealthFraction = 0.35,
+		CoreFinishScore = 155,
+		CoreBaseScore = 66,
+		CoreUrgencyPerSecond = 0.85,
+		RampageBuildingScore = 38,
+		TravelBaseScore = 22,
+		CityDistancePenalty = 0.018,
+		CityDefencePenalty = 0.32,
+		CityCommanderPenalty = 14,
+		CityDamagedCoreWeight = 95,
+		CityFinishCoreBonus = 110,
+		CityAbandonedPenalty = 95,
+		CityScoreRandomness = 18,
+		-- Abandonment, flanking, and tall-building cover under heavy fire.
+		RetreatWindowSeconds = 8,
+		RetreatDamageFraction = 0.1,
+		HeavyCrossfireDps = 95,
+		AbandonedCityCooldownSeconds = 45,
+		AbandonCooldownSeconds = 22,
+		FlankDurationSeconds = 6.5,
+		CoverMinBuildingHeight = 42,
+		CoverDurationSeconds = 3.8,
+		CoverCooldownSeconds = 15,
+		-- Tecton quake patience, strafing, feints, and weak-spot reactions.
+		QuakeImmediateThreshold = 2.2,
+		QuakeMaxHoldSeconds = 5.0,
+		StrafeFlipSeconds = 3.2,
+		FeintCooldownSeconds = 18,
+		FeintDurationSeconds = 1.1,
+		WeakSpotReactionCooldownSeconds = 11,
+		WeakSpotGuardSeconds = 2.8,
 	},
 
 	StarterKaiju = {

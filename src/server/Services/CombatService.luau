@@ -1265,12 +1265,14 @@ function CombatService:AiQuake(character: Model, rootPart: BasePart)
 end
 
 -- Yields for the whole beam. The direction is asked for on every sample so the
--- beam can follow what it is burning.
+-- beam can follow what it is burning. An optional wind-up warns players before
+-- the first damage sample fires.
 function CombatService:AiBeam(
 	character: Model,
 	rootPart: BasePart,
 	getDirection: () -> Vector3?,
-	seconds: number
+	seconds: number,
+	windupSeconds: number?
 )
 	local userId = KaijuLocator.AiUserId
 	self:_broadcastEffect(
@@ -1278,6 +1280,9 @@ function CombatService:AiBeam(
 		userId,
 		{ accepted = true, abilityId = "beamStart", sequence = 0, hitCount = 0 }
 	)
+	if windupSeconds and windupSeconds > 0 then
+		task.wait(windupSeconds)
+	end
 	local endsAt = os.clock() + seconds
 	while os.clock() < endsAt and self:_canAct(character) do
 		local direction = getDirection()

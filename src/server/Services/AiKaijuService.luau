@@ -1,9 +1,8 @@
 --!strict
 
--- A kaiju without a player. It comes ashore, wrecks a town on the way, works
--- its way through the city, turns on whatever is hurting it, and then goes for
--- the core. It has the same body, hitboxes and damage as a player's kaiju, but
--- walks slower, attacks less often and shows its hand before each blow.
+-- A kaiju without a player. Gathers world facts cheaply, hands them to the pure
+-- KaijuMind decision core, and carries out the resulting movement, positioning,
+-- and telegraphed attacks through CombatService.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,13 +10,18 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuMind = require(script.Parent.Parent.World.KaijuMind)
 local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Structure = {
@@ -26,24 +30,8 @@ type Structure = {
 	position: Vector3,
 	radius: number,
 	height: number,
-}
-
-type Goal = {
-	kind: "Rampage" | "Core",
-	position: Vector3,
-	structure: Structure?,
-	-- Set once nothing is left standing near this stop.
-	exhausted: boolean?,
-	deadline: number?,
-	announce: boolean,
-}
-
-type Focus = {
-	kind: "Building" | "Turret" | "Commander" | "Travel",
-	position: Vector3,
-	radius: number,
-	aim: Vector3,
-	structure: Structure?,
+	isCore: boolean,
+	cityId: string?,
 }
 
 type Body = {
@@ -55,16 +43,38 @@ type Body = {
 	walk: AnimationTrack?,
 }
 
+type TrackedPos = {
+	position: Vector3,
+	velocity: Vector3,
+	at: number,
+}
+
+type ThreatHandle = {
+	id: string,
+	kind: "Turret" | "Vehicle" | "Commander",
+	model: Model,
+	root: BasePart?,
+	obs: KaijuMind.ThreatObs,
+}
+
+type TownIndex = {
+	position: Vector3,
+	structures: { Structure },
+}
+
 local WALK_ANIMATION = "rbxassetid://507777826"
 local IDLE_ANIMATION = "rbxassetid://507766388"
 
 local STRIKE_REACH = 40
--- Inside the first two rings, so a quake is never wasted on empty ground.
-local QUAKE_REACH = 62
 local ARRIVAL_RADIUS = 48
-local TURN_RATE = math.rad(110)
-local STUCK_SECONDS = 1.1
+local TURN_RATE_TRAVEL = math.rad(98)
+local TURN_RATE_COMBAT = math.rad(140)
+local TURN_DEADZONE = 0.015
+local STUCK_SECONDS = 1.15
 local STUCK_DISTANCE = 9
+local BUCKET_SIZE = 240
+local MAX_LOCAL_BUILDINGS = 28
+local DEFENCE_SCAN_INTERVAL = 0.6
 local HORIZONTAL = Vector3.new(1, 0, 1)
 
 local settings = Config.AiKaiju
@@ -76,9 +86,34 @@ local function flat(vector: Vector3): Vector3
 	return vector * HORIZONTAL
 end
 
+local function bucketKey(x: number, z: number): string
+	return `{math.floor(x / BUCKET_SIZE)}:{math.floor(z / BUCKET_SIZE)}`
+end
+
 local function isStanding(structure: Structure): boolean
 	return structure.model.Parent ~= nil
 		and structure.model:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
+end
+
+local function isHostileModel(model: Instance): boolean
+	if not model:IsA("Model") or not model:IsDescendantOf(workspace) then
+		return false
+	end
+	if model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human then
+		return false
+	end
+	local health = model:GetAttribute(TurretContract.Attribute.Health)
+		or model:GetAttribute(VehicleContract.Attribute.Health)
+	return type(health) ~= "number" or health > 0
+end
+
+local function buildMindConfig(): KaijuMind.MindConfig
+	local cfg = table.clone(Config.AiKaiju) :: any
+	cfg.BeamRange = Config.Combat.BeamRange
+	cfg.StrikeReach = STRIKE_REACH
+	cfg.QuakeInnerRadius = Config.Combat.QuakeRings[2].radius
+	cfg.QuakeOuterRadius = Config.Combat.QuakeRings[3].radius
+	return cfg :: KaijuMind.MindConfig
 end
 
 function AiKaijuService.new(
@@ -95,27 +130,43 @@ function AiKaijuService.new(
 	self._navigator = KaijuNavigator.new()
 	self._template = nil :: Model?
 	self._body = nil :: Body?
+	self._mind = nil :: KaijuMind.Mind?
 	self._connections = {} :: { RBXScriptConnection }
 	self._diedConnection = nil :: RBXScriptConnection?
 	self._structures = {} :: { [string]: Structure }
-	self._goals = {} :: { Goal }
-	self._visitedTown = false
+	self._structureBuckets = {} :: { [string]: { Structure } }
+	self._coreStructureByCity = {} :: { [string]: Structure }
+	self._townIndex = {} :: { TownIndex }
 	self._path = {} :: { Vector3 }
 	self._pathIndex = 1
 	self._pathTarget = Vector3.zero
 	self._pathAt = -math.huge
 	self._thinkAccumulator = 0
+	self._desiredMove = Vector3.zero
 	self._moveDirection = Vector3.zero
 	self._facing = nil :: Vector3?
+	self._turnRate = TURN_RATE_TRAVEL
 	self._busyUntil = 0
 	self._beaming = false
+	self._spawnedAt = 0
 	self._nextSmashAt = 0
-	self._nextBeamAt = 0
+	self._nextSpecialAt = 0
 	self._nextChargeAt = 0
 	self._nextCommanderAt = 0
 	self._lastHealth = 0
-	self._grudge = nil :: Model?
-	self._grudgeUntil = 0
+	self._staggeredUntil = 0
+	self._slowedUntil = 0
+	self._lastWeakSpotEvent = nil :: KaijuMind.WeakSpotEvent?
+	self._pendingSources = {} :: { KaijuMind.DamageSourceObs }
+	self._pendingRecordedDamage = 0
+	self._lastShotSeq = setmetatable({}, { __mode = "k" }) :: { [Instance]: number }
+	self._lastFiredAt = {} :: { [string]: number }
+	self._trackedPos = {} :: { [string]: TrackedPos }
+	self._threatHandles = {} :: { [string]: ThreatHandle }
+	self._cityDefenceCache = {} :: { [string]: number }
+	self._cityCommandersCache = {} :: { [string]: number }
+	self._activeTurretCount = 0
+	self._lastDefenceScanAt = -math.huge
 	self._stuckPosition = Vector3.zero
 	self._stuckAt = 0
 	self._stuckCount = 0
@@ -215,6 +266,176 @@ local function loadTrack(
 	return track
 end
 
+function AiKaijuService:_indexStructures()
+	table.clear(self._structures)
+	table.clear(self._structureBuckets)
+	table.clear(self._coreStructureByCity)
+	table.clear(self._townIndex)
+
+	local plan = WorldPlan.Get()
+	for _, town in plan.towns do
+		table.insert(self._townIndex, {
+			position = town.center,
+			structures = {},
+		})
+	end
+
+	for _, instance in CollectionService:GetTagged(DestructibleContract.Tag) do
+		local id = instance:GetAttribute(DestructibleContract.Attribute.StructureId)
+		if instance:IsA("Model") and type(id) == "string" then
+			local bPlan = plan.buildingById[id]
+			local size = if bPlan then bPlan.size else instance:GetExtentsSize()
+			local pos = if bPlan then bPlan.cframe.Position else instance:GetPivot().Position
+			local cityAttr = instance:GetAttribute("CityId")
+			local cityId = if type(cityAttr) == "string" and cityAttr ~= ""
+				then cityAttr
+				elseif bPlan then bPlan.cityId
+				else nil
+			local isCore = instance:GetAttribute("CoreId") ~= nil
+			local structure: Structure = {
+				id = id,
+				model = instance,
+				position = pos,
+				radius = math.max(size.X, size.Z) * 0.5,
+				height = size.Y,
+				isCore = isCore,
+				cityId = cityId,
+			}
+			self._structures[id] = structure
+			local key = bucketKey(pos.X, pos.Z)
+			local list = self._structureBuckets[key]
+			if not list then
+				list = {}
+				self._structureBuckets[key] = list
+			end
+			table.insert(list, structure)
+
+			if isCore and cityId then
+				self._coreStructureByCity[cityId] = structure
+			else
+				for _, entry in self._townIndex do
+					if flat(pos - entry.position).Magnitude < 230 then
+						table.insert(entry.structures, structure)
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Called by server wiring when a player damages the kaiju directly or from a vehicle.
+function AiKaijuService:RecordPlayerDamage(player: Player, amount: number, sourceKind: string)
+	local body = self._body
+	if not body or amount <= 0 then
+		return
+	end
+	local now = os.clock()
+	local sourceId: string? = nil
+	if sourceKind == "Vehicle" then
+		local vehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
+		if type(vehicleId) == "string" and vehicleId ~= "" then
+			sourceId = `veh:{vehicleId}`
+		end
+	elseif sourceKind == "Turret" then
+		local turretId = player:GetAttribute("ActiveTurretId")
+		if type(turretId) == "string" and turretId ~= "" then
+			sourceId = `turret:{turretId}`
+		end
+	else
+		sourceId = `cmd:{player.UserId}`
+		-- Blaster hits deal 2.5x on weak spots, so a spike signals a weak-spot hit.
+		if amount >= Config.Combat.HumanFireDamage * 1.8 then
+			local character = player.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			local shooterPos = if root and root:IsA("BasePart") then root.Position else nil
+			local spotId = "chest"
+			if shooterPos then
+				local toShooter = flat(shooterPos - body.root.Position)
+				local look = flat(body.root.CFrame.LookVector)
+				if
+					toShooter.Magnitude > 0.5
+					and look.Magnitude > 0.5
+					and toShooter:Dot(look) < 0
+				then
+					spotId = "back"
+				end
+			end
+			self._lastWeakSpotEvent = {
+				spotId = spotId,
+				shooterPosition = shooterPos,
+				shooterId = sourceId,
+				broken = false,
+				at = now,
+			}
+		end
+	end
+
+	if sourceId then
+		self._pendingRecordedDamage += amount
+		table.insert(self._pendingSources, { id = sourceId, amount = amount })
+		self._lastFiredAt[sourceId] = now
+	end
+end
+
+function AiKaijuService:RecordOwnerDamage(ownerUserId: number, amount: number, sourceKind: string)
+	if not self._body or amount <= 0 then
+		return
+	end
+	local player = Players:GetPlayerByUserId(ownerUserId)
+	if player then
+		self:RecordPlayerDamage(player, amount, sourceKind)
+	end
+end
+
+function AiKaijuService:RecordWeakSpotBroken(player: Player, bodyModel: Model)
+	local body = self._body
+	if not body or body.model ~= bodyModel then
+		return
+	end
+	local now = os.clock()
+	self._staggeredUntil = now + WeakSpotContract.StaggerSeconds
+
+	local spotId = "chest"
+	local shell = bodyModel:FindFirstChild(KaijuRoster.ShellName)
+	if shell then
+		for _, id in { "chest", "back" } do
+			local part = shell:FindFirstChild(`{WeakSpotContract.PartName}_{id}`)
+			if part and part:GetAttribute(WeakSpotContract.Attribute.Broken) == true then
+				spotId = id
+				break
+			end
+		end
+	end
+
+	local shooterId: string? = `cmd:{player.UserId}`
+	local vehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
+	local turretId = player:GetAttribute("ActiveTurretId")
+	if type(vehicleId) == "string" and vehicleId ~= "" then
+		shooterId = `veh:{vehicleId}`
+	elseif type(turretId) == "string" and turretId ~= "" then
+		shooterId = `turret:{turretId}`
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local shooterPos = if root and root:IsA("BasePart") then root.Position else nil
+
+	self._lastWeakSpotEvent = {
+		spotId = spotId,
+		shooterPosition = shooterPos,
+		shooterId = shooterId,
+		broken = true,
+		at = now,
+	}
+end
+
+function AiKaijuService:RecordSlowed()
+	if not self._body then
+		return
+	end
+	self._slowedUntil = os.clock() + UnitContract.GunshipSlowSeconds
+end
+
 -- Yields briefly the first time while the rig is prepared.
 function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind)
 	self:Despawn()
@@ -282,38 +503,37 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind)
 		KaijuRig.Topple(model, root)
 	end)
 
-	table.clear(self._structures)
-	for _, instance in CollectionService:GetTagged(DestructibleContract.Tag) do
-		local id = instance:GetAttribute(DestructibleContract.Attribute.StructureId)
-		if instance:IsA("Model") and type(id) == "string" then
-			local plan = WorldPlan.Get().buildingById[id]
-			local size = if plan then plan.size else instance:GetExtentsSize()
-			self._structures[id] = {
-				id = id,
-				model = instance,
-				position = if plan then plan.cframe.Position else instance:GetPivot().Position,
-				radius = math.max(size.X, size.Z) * 0.5,
-				height = size.Y,
-			}
-		end
-	end
+	self:_indexStructures()
 
 	local now = os.clock()
-	table.clear(self._goals)
+	local seed = self._random:NextInteger(1, 2000000000)
+	self._mind = KaijuMind.new(kind.id, kind.special, buildMindConfig(), seed)
 	table.clear(self._path)
-	self._visitedTown = false
+	table.clear(self._pendingSources)
+	table.clear(self._lastFiredAt)
+	table.clear(self._trackedPos)
+	table.clear(self._threatHandles)
+	table.clear(self._cityDefenceCache)
+	table.clear(self._cityCommandersCache)
+	self._pendingRecordedDamage = 0
+	self._lastWeakSpotEvent = nil
+	self._staggeredUntil = 0
+	self._slowedUntil = 0
+	self._activeTurretCount = 0
+	self._lastDefenceScanAt = -math.huge
 	self._pathAt = -math.huge
+	self._desiredMove = Vector3.zero
 	self._moveDirection = Vector3.zero
 	self._facing = nil
+	self._turnRate = TURN_RATE_TRAVEL
 	self._beaming = false
+	self._spawnedAt = now
 	self._busyUntil = now + settings.LandfallPauseSeconds
 	self._nextSmashAt = self._busyUntil
-	self._nextBeamAt = self._busyUntil + 12
+	self._nextSpecialAt = self._busyUntil + 10
 	self._nextChargeAt = self._busyUntil + 6
 	self._nextCommanderAt = self._busyUntil
 	self._lastHealth = maxHealth
-	self._grudge = nil
-	self._grudgeUntil = 0
 	self._stuckPosition = root.Position
 	self._stuckAt = now
 	self._stuckCount = 0
@@ -322,6 +542,7 @@ end
 
 function AiKaijuService:Despawn()
 	self._generation += 1
+	self._mind = nil
 	if self._diedConnection then
 		self._diedConnection:Disconnect()
 		self._diedConnection = nil
@@ -332,281 +553,489 @@ function AiKaijuService:Despawn()
 	end
 end
 
-function AiKaijuService:_planCity(position: Vector3)
-	-- Every city is about as far from the volcano, so the first one is drawn by
-	-- lot; after that it carries on to whichever is closest.
-	local firstCity = not self._visitedTown
-	local nearest: any = nil
-	local nearestDistance = math.huge
-	local bestScore = math.huge
-	for _, core in self._cityCoreService:GetSnapshots() do
-		if core.position and core.state ~= "Destroyed" then
-			local distance = flat(core.position - position).Magnitude
-			local score = if firstCity then self._random:NextNumber() else distance
-			if score < bestScore then
-				nearest, nearestDistance, bestScore = core, distance, score
-			end
-		end
+-- Tracks live velocity from position deltas so anchored CFrame-driven vehicles
+-- can still be led accurately by Brontide's beam.
+function AiKaijuService:_estimateVelocity(id: string, position: Vector3, now: number): Vector3
+	local prev = self._trackedPos[id]
+	if not prev then
+		self._trackedPos[id] = { position = position, velocity = Vector3.zero, at = now }
+		return Vector3.zero
 	end
-	if not nearest then
+	local dt = now - prev.at
+	if dt < 0.05 then
+		return prev.velocity
+	end
+	local raw = (position - prev.position) / dt
+	if raw.Magnitude > 130 then
+		raw = Vector3.zero
+	end
+	local blended = prev.velocity:Lerp(raw, 0.55)
+	prev.position = position
+	prev.velocity = blended
+	prev.at = now
+	return blended
+end
+
+function AiKaijuService:_turretThreatStats(model: Model): (number, number, number, number)
+	local archetype = model:GetAttribute(TurretContract.Attribute.Archetype)
+	local profile = TurretDefinitions.Get(archetype)
+	local tierAttr = model:GetAttribute(TurretContract.Attribute.Tier)
+	local tier = if type(tierAttr) == "number" then math.clamp(math.floor(tierAttr), 1, 3) else 1
+	local tierStats = EconomyContract.TurretTiers[tier] or EconomyContract.TurretTiers[1]
+	if not profile then
+		return 15 * tierStats.damageMultiplier, 15, 250, tier
+	end
+	local burst = profile.KaijuDamage * tierStats.damageMultiplier
+	local interval = math.max(0.1, profile.FireIntervalSeconds / tierStats.cadenceMultiplier)
+	local dps = burst / interval
+	return dps, burst, profile.Range, tier
+end
+
+function AiKaijuService:_vehicleThreatStats(model: Model): (number, number, number, string, boolean)
+	local unitAttr = model:GetAttribute(UnitContract.VehicleAttribute.Unit)
+	local unit = UnitContract.Get(unitAttr)
+	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
+	local isAirborne = archetype == VehicleContract.Archetype.Helicopter
+	local piloted = (tonumber(model:GetAttribute(VehicleContract.Attribute.DriverUserId)) or 0) > 0
+	if unit then
+		local burst = unit.damage
+		local interval = math.max(0.15, unit.fireInterval)
+		if piloted and unit.archetype == "Tank" then
+			burst *= Config.Factories.TankDriverDamageMultiplier
+			interval *= Config.Factories.TankDriverIntervalMultiplier
+		end
+		local dps = if burst > 0 then burst / interval else 0
+		return dps, burst, unit.range, unit.id, isAirborne
+	end
+	-- Fallback if a vehicle lacks UnitKind.
+	if isAirborne then
+		return 10, 4, 210, "Gunship", true
+	end
+	return 12, 26, 240, "Tank", false
+end
+
+function AiKaijuService:_refreshCityDefences(now: number)
+	if now - self._lastDefenceScanAt < DEFENCE_SCAN_INTERVAL then
 		return
 	end
-	local corePosition: Vector3 = nearest.position
+	self._lastDefenceScanAt = now
+	table.clear(self._cityDefenceCache)
+	table.clear(self._cityCommandersCache)
 
-	-- One town on the way, if there is one that is not a long detour.
-	if not self._visitedTown then
-		self._visitedTown = true
-		local bestTown: Vector3? = nil
-		local bestTrip = nearestDistance * 1.4
-		for _, town in WorldPlan.Get().towns do
-			local trip = flat(town.center - position).Magnitude
-				+ flat(corePosition - town.center).Magnitude
-			if trip < bestTrip then
-				bestTown, bestTrip = town.center, trip
-			end
-		end
-		if bestTown then
-			table.insert(
-				self._goals,
-				{
-					kind = "Rampage",
-					position = bestTown,
-					structure = nil,
-					deadline = nil,
-					announce = true,
-				} :: Goal
-			)
-			position = bestTown
-		end
-	end
-
-	local city = WorldPlan.CityById(nearest.cityId)
-	local radius = if city then city.radius else 300
-	local approach = flat(position - corePosition)
-	approach = if approach.Magnitude > 1 then approach.Unit else Vector3.zAxis
-	for stop = 1, settings.RampageStops do
-		local reach = radius * (0.78 - 0.5 * (stop - 1) / math.max(1, settings.RampageStops - 1))
-		local swing = math.rad(self._random:NextNumber(-48, 48))
-		table.insert(
-			self._goals,
-			{
-				kind = "Rampage",
-				position = corePosition
-					+ CFrame.Angles(0, swing, 0):VectorToWorldSpace(approach) * reach,
-				structure = nil,
-				deadline = nil,
-				announce = stop == 1,
-			} :: Goal
-		)
-	end
-
-	-- The core's model is whichever registered structure stands on its spot.
-	local coreStructure: Structure? = nil
-	local coreDistance = 60
-	for _, structure in self._structures do
-		local distance = flat(structure.position - corePosition).Magnitude
-		if distance < coreDistance then
-			coreStructure, coreDistance = structure, distance
-		end
-	end
-	if coreStructure then
-		table.insert(
-			self._goals,
-			{
-				kind = "Core",
-				position = corePosition,
-				structure = coreStructure,
-				deadline = nil,
-				announce = true,
-			} :: Goal
-		)
-	end
-end
-
-function AiKaijuService:_currentGoal(position: Vector3, now: number): Goal?
-	while true do
-		if #self._goals == 0 then
-			self:_planCity(position)
-			if #self._goals == 0 then
-				return nil
-			end
-		end
-		local goal: Goal = self._goals[1]
-		local finished = if goal.kind == "Core"
-			then not goal.structure or not isStanding(goal.structure)
-			else goal.exhausted or (goal.deadline ~= nil and now > goal.deadline)
-		if not finished then
-			return goal
-		end
-		table.remove(self._goals, 1)
-	end
-end
-
-function AiKaijuService:_isCore(id: string): boolean
-	local structure = self._structures[id]
-	return structure ~= nil and structure.model:GetAttribute("CoreId") ~= nil
-end
-
-function AiKaijuService:_rampageVictim(goal: Goal, position: Vector3): Structure?
-	local current = goal.structure
-	if current and isStanding(current) then
-		return current
-	end
-	local best: Structure? = nil
-	local bestScore = math.huge
-	for id, structure in self._structures do
-		local fromGoal = flat(structure.position - goal.position).Magnitude
-		if fromGoal < 190 and isStanding(structure) and not self:_isCore(id) then
-			local score = flat(structure.position - position).Magnitude + fromGoal * 0.4
-			if score < bestScore then
-				best, bestScore = structure, score
+	local activeTurrets = 0
+	for _, instance in CollectionService:GetTagged(TurretContract.Tag) do
+		if isHostileModel(instance) then
+			local model = instance :: Model
+			activeTurrets += 1
+			local pos = model:GetPivot().Position
+			local city = WorldPlan.CityAt(pos)
+			if city then
+				local dps, burst = self:_turretThreatStats(model)
+				local piloted = (
+					tonumber(model:GetAttribute(TurretContract.Attribute.PilotUserId)) or 0
+				) > 0
+				local power = (dps + burst * 0.4) * (if piloted then 1.35 else 1.0)
+				self._cityDefenceCache[city.cityId] = (self._cityDefenceCache[city.cityId] or 0)
+					+ power
 			end
 		end
 	end
-	goal.exhausted = best == nil
-	goal.structure = best
-	return best
+	self._activeTurretCount = activeTurrets
+
+	for _, instance in CollectionService:GetTagged(VehicleContract.Tag) do
+		if isHostileModel(instance) then
+			local model = instance :: Model
+			local pos = model:GetPivot().Position
+			local city = WorldPlan.CityAt(pos)
+			if city then
+				local dps, burst = self:_vehicleThreatStats(model)
+				local power = dps + burst * 0.45
+				self._cityDefenceCache[city.cityId] = (self._cityDefenceCache[city.cityId] or 0)
+					+ power
+			end
+		end
+	end
+
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsHuman(player) then
+			local character = player.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if root and root:IsA("BasePart") then
+				local city = WorldPlan.CityAt(root.Position)
+				if city then
+					self._cityCommandersCache[city.cityId] = (
+						self._cityCommandersCache[city.cityId] or 0
+					) + 1
+				end
+			end
+		end
+	end
 end
 
--- A gun or a vehicle that is still able to hurt it.
-local function isHostile(model: Instance): boolean
-	local health = model:GetAttribute(TurretContract.Attribute.Health)
-		or model:GetAttribute(VehicleContract.Attribute.Health)
-	return model:IsA("Model")
-		and model:IsDescendantOf(workspace)
-		and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
-		and (type(health) ~= "number" or health > 0)
-end
-
-function AiKaijuService:_updateGrudge(
+function AiKaijuService:_gatherThreats(
 	position: Vector3,
-	health: number,
-	canReachSky: boolean,
 	now: number
-)
-	local hurt = health < self._lastHealth - 1
-	self._lastHealth = health
-	local grudge = self._grudge
-	if grudge and (now > self._grudgeUntil or not isHostile(grudge)) then
-		self._grudge = nil
-		-- Let it get on with the city before it turns on the next gun.
-		self._grudgeUntil = now + 5
-		return
+): ({ KaijuMind.ThreatObs }, number)
+	local threats = {} :: { KaijuMind.ThreatObs }
+	table.clear(self._threatHandles)
+	local scanRange = math.max(settings.TurretNoticeRange, 430)
+
+	-- 1. Hostile turrets.
+	for _, instance in CollectionService:GetTagged(TurretContract.Tag) do
+		if not isHostileModel(instance) then
+			continue
+		end
+		local model = instance :: Model
+		local pos = model:GetPivot().Position
+		local dist = flat(pos - position).Magnitude
+		if dist > scanRange then
+			continue
+		end
+		local rawId = model:GetAttribute(TurretContract.Attribute.Id)
+		local id = if type(rawId) == "string" and rawId ~= ""
+			then `turret:{rawId}`
+			else `turret:{model.Name}`
+
+		local seq = tonumber(model:GetAttribute(TurretContract.Attribute.ShotSequence)) or 0
+		local prevSeq = self._lastShotSeq[model]
+		if prevSeq ~= nil and seq > prevSeq then
+			local targetId = model:GetAttribute(TurretContract.Attribute.TargetEntityId)
+			if targetId == "kaiju:ai" or targetId == "" or targetId == nil then
+				self._lastFiredAt[id] = now
+			end
+		end
+		self._lastShotSeq[model] = seq
+
+		local dps, burst, range, tier = self:_turretThreatStats(model)
+		local health = tonumber(model:GetAttribute(TurretContract.Attribute.Health))
+			or Config.Turrets.MaximumHealth
+		local maxHealth = tonumber(model:GetAttribute(TurretContract.Attribute.MaxHealth))
+			or Config.Turrets.MaximumHealth
+		local piloted = (tonumber(model:GetAttribute(TurretContract.Attribute.PilotUserId)) or 0)
+			> 0
+		local archetype = model:GetAttribute(TurretContract.Attribute.Archetype)
+		local subKind = if type(archetype) == "string" then archetype else "Turret"
+
+		local supportId: string? = nil
+		local supportPos: Vector3? = nil
+		local supportRadius: number? = nil
+		local supportAttr = model:GetAttribute(TurretContract.Attribute.SupportStructureId)
+		if type(supportAttr) == "string" and supportAttr ~= "" then
+			local structure = self._structures[supportAttr]
+			if structure and isStanding(structure) then
+				supportId = supportAttr
+				supportPos = structure.position
+				supportRadius = structure.radius
+			end
+		end
+
+		local obs: KaijuMind.ThreatObs = {
+			id = id,
+			kind = "Turret",
+			subKind = subKind,
+			position = pos,
+			velocity = Vector3.zero,
+			radius = 8,
+			health = health,
+			maxHealth = maxHealth,
+			dps = dps,
+			burstDamage = burst,
+			range = range,
+			tier = tier,
+			isPiloted = piloted,
+			isAirborne = false,
+			altitudeOffset = pos.Y - position.Y,
+			supportStructureId = supportId,
+			supportPosition = supportPos,
+			supportRadius = supportRadius,
+			recentlyFiredAtKaiju = (now - (self._lastFiredAt[id] or -math.huge)) < 2.4,
+			hasSpawnShield = false,
+			cityId = nil,
+		}
+		table.insert(threats, obs)
+		self._threatHandles[id] = {
+			id = id,
+			kind = "Turret",
+			model = model,
+			root = model.PrimaryPart,
+			obs = obs,
+		}
 	end
-	if grudge or not hurt or now < self._grudgeUntil then
-		return
+
+	-- 2. Hostile vehicles (tanks, siege tanks, gunships, scouts).
+	for _, instance in CollectionService:GetTagged(VehicleContract.Tag) do
+		if not isHostileModel(instance) then
+			continue
+		end
+		local model = instance :: Model
+		local pos = model:GetPivot().Position
+		local dist = flat(pos - position).Magnitude
+		if dist > scanRange then
+			continue
+		end
+		local rawId = model:GetAttribute(VehicleContract.Attribute.Id)
+		local id = if type(rawId) == "string" and rawId ~= ""
+			then `veh:{rawId}`
+			else `veh:{model.Name}`
+
+		local seq = tonumber(model:GetAttribute(VehicleContract.Attribute.AttackSequence)) or 0
+		local prevSeq = self._lastShotSeq[model]
+		if prevSeq ~= nil and seq > prevSeq then
+			local targetId = model:GetAttribute(VehicleContract.Attribute.TargetEntityId)
+			if targetId == "kaiju:ai" or targetId == "" or targetId == nil then
+				self._lastFiredAt[id] = now
+			end
+		end
+		self._lastShotSeq[model] = seq
+
+		local dps, burst, range, subKind, isAirborne = self:_vehicleThreatStats(model)
+		local health = tonumber(model:GetAttribute(VehicleContract.Attribute.Health)) or 150
+		local maxHealth = tonumber(model:GetAttribute(VehicleContract.Attribute.MaxHealth)) or 150
+		local piloted = (tonumber(model:GetAttribute(VehicleContract.Attribute.DriverUserId)) or 0)
+			> 0
+		local velocity = self:_estimateVelocity(id, pos, now)
+
+		local obs: KaijuMind.ThreatObs = {
+			id = id,
+			kind = "Vehicle",
+			subKind = subKind,
+			position = pos,
+			velocity = velocity,
+			radius = if subKind == "SiegeTank" then 11 else 8,
+			health = health,
+			maxHealth = maxHealth,
+			dps = dps,
+			burstDamage = burst,
+			range = range,
+			tier = 1,
+			isPiloted = piloted,
+			isAirborne = isAirborne,
+			altitudeOffset = pos.Y - position.Y,
+			supportStructureId = nil,
+			supportPosition = nil,
+			supportRadius = nil,
+			recentlyFiredAtKaiju = (now - (self._lastFiredAt[id] or -math.huge)) < 2.6,
+			hasSpawnShield = false,
+			cityId = nil,
+		}
+		table.insert(threats, obs)
+		self._threatHandles[id] = {
+			id = id,
+			kind = "Vehicle",
+			model = model,
+			root = model.PrimaryPart,
+			obs = obs,
+		}
 	end
-	local best: Model? = nil
-	local bestDistance = settings.TurretNoticeRange
-	for _, tag in { TurretContract.Tag, VehicleContract.Tag } do
-		for _, attacker in CollectionService:GetTagged(tag) do
-			if attacker:IsA("Model") and isHostile(attacker) then
-				local offset = attacker:GetPivot().Position - position
-				-- Without a beam there is no point in chasing something in the air.
-				if canReachSky or offset.Y < 30 then
-					local distance = flat(offset).Magnitude
-					if distance < bestDistance then
-						best, bestDistance = attacker, distance
+
+	-- 3. Commanders on foot (or count total human defenders for scaling).
+	local commanderCount = 0
+	local blasterDps = Config.Combat.HumanFireDamage
+		/ math.max(0.1, Config.Combat.HumanFireCooldownSeconds)
+	for _, player in Players:GetPlayers() do
+		if not PlayerRole.IsHuman(player) then
+			continue
+		end
+		commanderCount += 1
+		local character = player.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if
+			not character
+			or not humanoid
+			or humanoid.Health <= 0
+			or not root
+			or not root:IsA("BasePart")
+			or not VehicleContract.IsOnFoot(player)
+		then
+			continue
+		end
+		local pos = root.Position
+		local dist = flat(pos - position).Magnitude
+		if dist > settings.CommanderNoticeRange + 35 then
+			continue
+		end
+		local id = `cmd:{player.UserId}`
+		local hasShield = character:FindFirstChildOfClass("ForceField") ~= nil
+		local obs: KaijuMind.ThreatObs = {
+			id = id,
+			kind = "Commander",
+			subKind = "Commander",
+			position = pos,
+			velocity = self:_estimateVelocity(id, pos, now),
+			radius = 2,
+			health = humanoid.Health,
+			maxHealth = humanoid.MaxHealth,
+			dps = blasterDps,
+			burstDamage = Config.Combat.HumanFireDamage,
+			range = Config.Combat.HumanFireRange,
+			tier = 1,
+			isPiloted = true,
+			isAirborne = false,
+			altitudeOffset = pos.Y - position.Y,
+			supportStructureId = nil,
+			supportPosition = nil,
+			supportRadius = nil,
+			recentlyFiredAtKaiju = (now - (self._lastFiredAt[id] or -math.huge)) < 2.2,
+			hasSpawnShield = hasShield,
+			cityId = nil,
+		}
+		table.insert(threats, obs)
+		self._threatHandles[id] = {
+			id = id,
+			kind = "Commander",
+			model = character,
+			root = root,
+			obs = obs,
+		}
+	end
+
+	return threats, commanderCount
+end
+
+-- Pulls only buildings in the 3x3 spatial buckets around the kaiju plus active cores.
+function AiKaijuService:_gatherLocalBuildings(
+	position: Vector3,
+	cities: { KaijuMind.CityObs }
+): { KaijuMind.BuildingObs }
+	local bx = math.floor(position.X / BUCKET_SIZE)
+	local bz = math.floor(position.Z / BUCKET_SIZE)
+	local nearby = {} :: { { structure: Structure, dist: number } }
+	local included = {} :: { [string]: boolean }
+
+	for dx = -1, 1 do
+		for dz = -1, 1 do
+			local list = self._structureBuckets[`{bx + dx}:{bz + dz}`]
+			if not list then
+				continue
+			end
+			for _, structure in list do
+				if isStanding(structure) then
+					local dist = flat(structure.position - position).Magnitude
+					if dist <= 340 then
+						table.insert(nearby, { structure = structure, dist = dist })
 					end
 				end
 			end
 		end
 	end
-	if best then
-		self._grudge = best
-		self._grudgeUntil = now + settings.GrudgeSeconds
+
+	table.sort(nearby, function(a, b)
+		return a.dist < b.dist
+	end)
+
+	local result = {} :: { KaijuMind.BuildingObs }
+	for index = 1, math.min(#nearby, MAX_LOCAL_BUILDINGS) do
+		local s = nearby[index].structure
+		included[s.id] = true
+		table.insert(result, {
+			id = s.id,
+			position = s.position,
+			radius = s.radius,
+			height = s.height,
+			isCore = s.isCore,
+			cityId = s.cityId,
+		})
 	end
+
+	-- Always include living active cores so core radius and height are exact.
+	for _, city in cities do
+		local core = self._coreStructureByCity[city.cityId]
+		if core and isStanding(core) and not included[core.id] then
+			included[core.id] = true
+			table.insert(result, {
+				id = core.id,
+				position = core.position,
+				radius = core.radius,
+				height = core.height,
+				isCore = true,
+				cityId = core.cityId,
+			})
+		end
+	end
+	return result
 end
 
-function AiKaijuService:_nearestCommander(position: Vector3): BasePart?
-	local best: BasePart? = nil
-	local bestDistance = settings.CommanderNoticeRange
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		if
-			PlayerRole.IsHuman(player)
-			and character
-			and humanoid
-			and humanoid.Health > 0
-			and root
-			and root:IsA("BasePart")
-			and not character:FindFirstChildOfClass("ForceField")
-		then
-			local offset = root.Position - position
-			if flat(offset).Magnitude < bestDistance and math.abs(offset.Y) < 60 then
-				best, bestDistance = root, flat(offset).Magnitude
+function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
+	local cities = {} :: { KaijuMind.CityObs }
+	for _, core in self._cityCoreService:GetSnapshots() do
+		if core.position then
+			local planCity = WorldPlan.CityById(core.cityId)
+			local coreStructure = self._coreStructureByCity[core.cityId]
+			table.insert(cities, {
+				cityId = core.cityId,
+				position = core.position,
+				radius = if planCity then planCity.radius else 340,
+				coreHealth = core.health,
+				coreMaxHealth = core.maxHealth,
+				coreState = core.state,
+				perk = core.perk,
+				coreStructureId = if coreStructure then coreStructure.id else nil,
+				defencePower = self._cityDefenceCache[core.cityId] or 0,
+				commanderCount = self._cityCommandersCache[core.cityId] or 0,
+			})
+		end
+	end
+	return cities
+end
+
+function AiKaijuService:_gatherTowns(): { KaijuMind.TownObs }
+	local towns = {} :: { KaijuMind.TownObs }
+	for _, entry in self._townIndex do
+		local standing = 0
+		for _, s in entry.structures do
+			if isStanding(s) then
+				standing += 1
+				if standing >= 3 then
+					break
+				end
 			end
 		end
+		table.insert(towns, {
+			position = entry.position,
+			standingBuildings = standing,
+		})
 	end
-	return best
+	return towns
 end
 
-function AiKaijuService:_chooseFocus(body: Body, now: number): Focus?
-	local position = body.root.Position
-	if now >= self._nextCommanderAt then
-		local commander = self:_nearestCommander(position)
-		if commander then
-			return {
-				kind = "Commander",
-				position = commander.Position,
-				radius = 0,
-				aim = commander.Position,
-				structure = nil,
-			}
+-- Attributes any damage not already credited by player callbacks to the turrets
+-- or vehicles that most likely fired it.
+function AiKaijuService:_attributeUncreditedDamage(
+	damageDelta: number,
+	threats: { KaijuMind.ThreatObs },
+	position: Vector3,
+	sources: { KaijuMind.DamageSourceObs }
+)
+	local uncredited = damageDelta - self._pendingRecordedDamage
+	if uncredited <= 1 then
+		return
+	end
+	local weights = {} :: { { id: string, weight: number } }
+	local totalWeight = 0
+	for _, threat in threats do
+		if threat.kind == "Commander" or threat.dps <= 0 then
+			continue
+		end
+		local dist = flat(threat.position - position).Magnitude
+		if dist <= math.max(threat.range, 200) * 1.15 then
+			local w = (threat.burstDamage + threat.dps * 0.5) / (1 + dist / 220)
+			if threat.recentlyFiredAtKaiju then
+				w *= 3.5
+			end
+			totalWeight += w
+			table.insert(weights, { id = threat.id, weight = w })
 		end
 	end
-	local grudge = self._grudge
-	if grudge then
-		local turretPosition = grudge:GetPivot().Position
-		return {
-			kind = "Turret",
-			position = turretPosition,
-			radius = 8,
-			aim = turretPosition + Vector3.new(0, 6, 0),
-			structure = nil,
-		}
+	if totalWeight <= 0 then
+		return
 	end
-	local goal = self:_currentGoal(position, now)
-	if not goal then
-		return nil
-	end
-	local distance = flat(goal.position - position).Magnitude
-	if distance < 330 and goal.announce then
-		goal.announce = false
-		self._combatService:AiRoar(body.root)
-	end
-	if goal.kind == "Core" then
-		local core = goal.structure :: Structure
-		return {
-			kind = "Building",
-			position = core.position,
-			radius = core.radius,
-			aim = core.position + Vector3.new(0, math.min(core.height * 0.6, 60), 0),
-			structure = core,
-		}
-	end
-	if distance < 230 then
-		goal.deadline = goal.deadline or (now + settings.RampageSeconds)
-		local victim = self:_rampageVictim(goal, position)
-		if victim then
-			return {
-				kind = "Building",
-				position = victim.position,
-				radius = victim.radius,
-				aim = victim.position + Vector3.new(0, math.min(victim.height * 0.6, 60), 0),
-				structure = victim,
-			}
+	for _, entry in weights do
+		local share = uncredited * (entry.weight / totalWeight)
+		if share >= 1 then
+			table.insert(sources, { id = entry.id, amount = share })
 		end
 	end
-	return {
-		kind = "Travel",
-		position = goal.position,
-		radius = 0,
-		aim = goal.position,
-		structure = nil,
-	}
 end
 
 function AiKaijuService:_directionTo(position: Vector3, target: Vector3, now: number): Vector3
@@ -616,8 +1045,8 @@ function AiKaijuService:_directionTo(position: Vector3, target: Vector3, now: nu
 	end
 	if
 		#self._path == 0
-		or flat(target - self._pathTarget).Magnitude > 50
-		or now - self._pathAt > 12
+		or flat(target - self._pathTarget).Magnitude > 55
+		or now - self._pathAt > 11
 	then
 		self._path = self._navigator:FindPath(position, target, function(building)
 			local structure = self._structures[building.id]
@@ -633,7 +1062,6 @@ function AiKaijuService:_directionTo(position: Vector3, target: Vector3, now: nu
 	do
 		self._pathIndex += 1
 	end
-	-- Looking two cells ahead rounds the corners off the grid.
 	local waypoint = self._path[math.min(self._pathIndex + 1, #self._path)]
 	local offset = flat(waypoint - position)
 	return if offset.Magnitude > 0.5 then offset.Unit else Vector3.zero
@@ -656,47 +1084,157 @@ function AiKaijuService:_checkStuck(body: Body, now: number)
 	if self._stuckCount >= 9 then
 		-- Nothing worked for ten seconds. Step over whatever this is.
 		local direction = self._facing or body.root.CFrame.LookVector
-		local ahead = position + flat(direction).Unit * 60
+		local horiz = flat(direction)
+		local unit = if horiz.Magnitude > 0.01 then horiz.Unit else -Vector3.zAxis
+		local ahead = position + unit * 60
 		body.root.CFrame = CFrame.new(ahead + Vector3.new(0, 26, 0)) * body.root.CFrame.Rotation
 		self._stuckCount = 0
 	elseif self._stuckCount % 3 == 0 then
 		local side = if self._random:NextNumber() < 0.5 then 1 else -1
-		self._sidestep = body.root.CFrame.RightVector * side
-		self._sidestepUntil = now + 1.3
+		self._sidestep = flat(body.root.CFrame.RightVector) * side
+		self._sidestepUntil = now + 1.35
 	elseif now >= self._nextSmashAt then
 		-- Usually it is a building in the way, and that is not a problem.
-		self:_smash(body, self._facing or body.root.CFrame.LookVector, now)
+		self:_smash(body, self._facing or body.root.CFrame.LookVector, now, 1)
 	end
 end
 
-function AiKaijuService:_smash(body: Body, direction: Vector3, now: number)
-	self._nextSmashAt = now + settings.SmashIntervalSeconds * self._random:NextNumber(0.88, 1.18)
-	self._busyUntil = now + 0.6
+function AiKaijuService:_smash(body: Body, direction: Vector3, now: number, cooldownScale: number)
+	self._nextSmashAt = now
+		+ settings.SmashIntervalSeconds * cooldownScale * self._random:NextNumber(0.9, 1.15)
+	self._busyUntil = now + 0.58
 	local forward = flat(direction)
 	if forward.Magnitude > 0.01 then
 		self._combatService:AiSmash(body.model, body.root, forward.Unit)
 	end
 end
 
-function AiKaijuService:_beam(body: Body, focus: Focus, now: number)
-	self._nextBeamAt = now + settings.BeamCooldownSeconds
+-- Resolves a target's live world aim position and velocity for dynamic beam lead.
+function AiKaijuService:_resolveLiveTarget(targetId: string?, now: number): (Vector3?, Vector3)
+	if not targetId then
+		return nil, Vector3.zero
+	end
+	local handle = self._threatHandles[targetId]
+	if not handle then
+		return nil, Vector3.zero
+	end
+	if handle.kind == "Commander" then
+		local humanoid = handle.model:FindFirstChildOfClass("Humanoid")
+		if not handle.root or not handle.root.Parent or not humanoid or humanoid.Health <= 0 then
+			return nil, Vector3.zero
+		end
+		local pos = handle.root.Position
+		return pos, self:_estimateVelocity(targetId, pos, now)
+	end
+	if not isHostileModel(handle.model) then
+		return nil, Vector3.zero
+	end
+	local pos = handle.model:GetPivot().Position + Vector3.new(0, 6, 0)
+	return pos, self:_estimateVelocity(targetId, pos, now)
+end
+
+function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: number)
+	self._nextSpecialAt = now + settings.BeamCooldownSeconds * decision.cooldownScale
 	self._beaming = true
+	self._turnRate = TURN_RATE_COMBAT
 	local generation = self._generation
-	local startedAt = now
+	local startedAt = now + settings.BeamWindupSeconds
 	local head = body.model:FindFirstChild("Head")
+
+	local sweepList = table.clone(decision.sweepTargetIds)
+	if #sweepList == 0 and decision.aimTargetId then
+		table.insert(sweepList, decision.aimTargetId)
+	end
+	local currentAimPos = decision.aimPosition
+	local currentBeamDir: Vector3? = nil
+	local lastSampleAt = startedAt
+	local aimErrorAngle =
+		self._random:NextNumber(-decision.aimErrorRadians, decision.aimErrorRadians)
+	local aimErrorPitch = self._random:NextNumber(
+		-decision.aimErrorRadians,
+		decision.aimErrorRadians
+	) * 0.55
+
 	task.spawn(function()
 		self._combatService:AiBeam(body.model, body.root, function(): Vector3?
 			if generation ~= self._generation then
 				return nil
 			end
+			local sampleNow = os.clock()
+			local sampleDt = math.clamp(sampleNow - lastSampleAt, 0.05, 0.5)
+			lastSampleAt = sampleNow
 			local mouth = if head and head:IsA("BasePart")
 				then head.Position
 				else body.root.Position
-			-- The beam rakes across its target rather than drilling one point.
-			local sweep = math.sin((os.clock() - startedAt) * 2.4) * 0.07
-			local direction = (focus.aim - mouth).Unit
-			return (CFrame.Angles(0, sweep, 0) * direction).Unit
-		end, settings.BeamSeconds)
+
+			-- Sweep smoothly across clustered vehicles/turrets if several were queued.
+			local desiredPos = decision.aimPosition
+			if #sweepList > 0 then
+				local elapsed = math.max(0, sampleNow - startedAt)
+				local slotDuration = math.max(0.85, decision.beamDurationSeconds / #sweepList)
+				local slot = math.clamp(math.floor(elapsed / slotDuration) + 1, 1, #sweepList)
+				local chosenPos: Vector3? = nil
+				local chosenVel = Vector3.zero
+				-- Skip ahead if the current target in the sweep was already destroyed.
+				for offset = 0, #sweepList - 1 do
+					local idx = ((slot - 1 + offset) % #sweepList) + 1
+					local livePos, liveVel = self:_resolveLiveTarget(sweepList[idx], sampleNow)
+					if livePos then
+						chosenPos = livePos
+						chosenVel = liveVel
+						break
+					end
+				end
+				if chosenPos then
+					desiredPos = chosenPos + chosenVel * decision.aimLeadSeconds
+				end
+			end
+
+			-- Reaction lag softens tracking so fast players can dodge the sweep.
+			local alpha =
+				math.clamp(sampleDt / math.max(0.12, decision.reactionLagSeconds), 0.15, 0.75)
+			currentAimPos = currentAimPos:Lerp(desiredPos, alpha)
+
+			local rawOffset = currentAimPos - mouth
+			if rawOffset.Magnitude < 1 then
+				return body.root.CFrame.LookVector
+			end
+			local desiredDir = rawOffset.Unit
+			-- Cap angular swing speed so the beam visibly rakes across targets.
+			if currentBeamDir then
+				local dot = math.clamp(currentBeamDir:Dot(desiredDir), -1, 1)
+				local angle = math.acos(dot)
+				local maxStep = settings.BeamSweepRate * sampleDt
+				if angle > maxStep and angle > 1e-4 then
+					local axis = currentBeamDir:Cross(desiredDir)
+					if axis.Magnitude > 1e-4 then
+						currentBeamDir = CFrame.fromAxisAngle(axis.Unit, maxStep)
+							:VectorToWorldSpace(currentBeamDir).Unit
+					else
+						currentBeamDir = desiredDir
+					end
+				else
+					currentBeamDir = desiredDir
+				end
+			else
+				currentBeamDir = desiredDir
+			end
+
+			-- Keep the body turning with the beam so it stays inside the 75-degree cone.
+			local toAimFlat = flat(currentBeamDir :: Vector3)
+			if toAimFlat.Magnitude > 0.05 then
+				self._facing = toAimFlat.Unit
+			end
+
+			local sweepWobble = math.sin((sampleNow - startedAt) * 2.1) * 0.03
+			local drifted = (CFrame.Angles(0, aimErrorAngle + sweepWobble, 0) * CFrame.Angles(
+				aimErrorPitch,
+				0,
+				0
+			)):VectorToWorldSpace(currentBeamDir :: Vector3)
+			return drifted.Unit
+		end, decision.beamDurationSeconds, settings.BeamWindupSeconds)
+
 		if generation == self._generation then
 			self._beaming = false
 			self._nextSmashAt = os.clock() + 0.5
@@ -704,106 +1242,195 @@ function AiKaijuService:_beam(body: Body, focus: Focus, now: number)
 	end)
 end
 
-function AiKaijuService:_think(body: Body, now: number)
+function AiKaijuService:_think(body: Body, now: number, dt: number)
+	local mind = self._mind
+	if not mind then
+		return
+	end
 	local position = body.root.Position
-	self:_updateGrudge(position, body.humanoid.Health, body.kind.special == "Beam", now)
+	local health = body.humanoid.Health
+	local damageDelta = math.max(0, self._lastHealth - health)
+	self._lastHealth = health
+
+	self:_refreshCityDefences(now)
+	local threats, commanderCount = self:_gatherThreats(position, now)
+	local cities = self:_gatherCities()
+	local buildings = self:_gatherLocalBuildings(position, cities)
+	local towns = self:_gatherTowns()
+
+	local sources = table.clone(self._pendingSources)
+	table.clear(self._pendingSources)
+	self:_attributeUncreditedDamage(damageDelta, threats, position, sources)
+	self._pendingRecordedDamage = 0
+
+	local forward = flat(body.root.CFrame.LookVector)
+	forward = if forward.Magnitude > 0.01 then forward.Unit else -Vector3.zAxis
+
+	local obs: KaijuMind.Observation = {
+		now = now,
+		dt = dt,
+		position = position,
+		forward = forward,
+		health = health,
+		maxHealth = body.humanoid.MaxHealth,
+		roundTimeLeft = math.max(0, Config.Round.ActiveSeconds - (now - self._spawnedAt)),
+		isBusy = self._beaming or now < self._busyUntil,
+		isStaggered = now < self._staggeredUntil,
+		isSlowed = now < self._slowedUntil,
+		weakSpotEvent = self._lastWeakSpotEvent,
+		recentDamage = damageDelta,
+		recentDamageSources = sources,
+		commanderCount = commanderCount,
+		activeTurretCount = self._activeTurretCount,
+		cooldowns = {
+			smashReadyAt = self._nextSmashAt,
+			specialReadyAt = self._nextSpecialAt,
+			chargeReadyAt = self._nextChargeAt,
+			commanderReadyAt = self._nextCommanderAt,
+		},
+		cities = cities,
+		towns = towns,
+		threats = threats,
+		buildings = buildings,
+	}
+
+	local decision = mind:Step(obs)
+
+	if decision.roar then
+		self._combatService:AiRoar(body.root)
+	end
+
 	if self._beaming or now < self._busyUntil then
-		self._moveDirection = Vector3.zero
+		self._desiredMove = Vector3.zero
 		self._stuckAt = now
 		self._stuckPosition = position
 		return
 	end
 
-	local focus = self:_chooseFocus(body, now)
-	if not focus then
-		self._moveDirection = Vector3.zero
-		return
-	end
-	local offset = flat(focus.position - position)
-	local gap = offset.Magnitude - focus.radius
-	local towards = if offset.Magnitude > 0.5 then offset.Unit else body.root.CFrame.LookVector
-	local aligned = flat(body.root.CFrame.LookVector):Dot(towards) > 0.8
+	self._turnRate = if decision.mode == "Travel" or decision.mode == "TownRaid"
+		then TURN_RATE_TRAVEL
+		else TURN_RATE_COMBAT
 
-	if
-		body.kind.special == "Quake"
-		and now >= self._nextBeamAt
-		and focus.kind ~= "Travel"
-		and gap <= QUAKE_REACH
-	then
-		self._nextBeamAt = now + settings.QuakeCooldownSeconds
+	if decision.action == "Quake" then
+		self._nextSpecialAt = now + settings.QuakeCooldownSeconds * decision.cooldownScale
 		self._busyUntil = now + Config.Combat.QuakeWindupSeconds + 0.7
 		self._nextSmashAt = self._busyUntil + 0.3
-		self._moveDirection = Vector3.zero
-		self._facing = towards
+		self._desiredMove = Vector3.zero
+		self._facing = decision.facing
+		self._stuckAt = now
+		self._stuckPosition = position
 		self._combatService:AiQuake(body.model, body.root)
 		return
 	end
-	if focus.kind ~= "Travel" and gap <= STRIKE_REACH then
-		self._moveDirection = Vector3.zero
-		self._facing = towards
+
+	if decision.action == "Beam" then
+		self._desiredMove = Vector3.zero
+		self._facing = decision.facing
 		self._stuckAt = now
 		self._stuckPosition = position
-		if aligned and now >= self._nextSmashAt then
-			if focus.kind == "Commander" then
-				self._nextCommanderAt = now + settings.CommanderAttackCooldownSeconds
-			end
-			self:_smash(body, towards, now)
-		end
-		return
-	end
-	if
-		aligned
-		and body.kind.special == "Beam"
-		and now >= self._nextBeamAt
-		and focus.kind ~= "Travel"
-		and focus.kind ~= "Commander"
-		and gap > 55
-		and gap < Config.Combat.BeamRange * 0.7
-	then
-		self._moveDirection = Vector3.zero
-		self._facing = towards
-		self:_beam(body, focus, now)
-		return
-	end
-	if
-		aligned
-		and now >= self._nextChargeAt
-		and focus.kind ~= "Commander"
-		and gap > 70
-		and gap < 210
-	then
-		self._nextChargeAt = now + settings.ChargeCooldownSeconds
-		self._busyUntil = now + Config.Combat.ChargeDurationSeconds + 0.3
-		self._combatService:AiCharge(body.model, body.root, towards)
+		self:_beam(body, decision, now)
 		return
 	end
 
-	if now < self._sidestepUntil then
-		self._moveDirection = self._sidestep
-	else
-		self._moveDirection = self:_directionTo(position, focus.position, now)
-		self:_checkStuck(body, now)
+	if decision.action == "Charge" then
+		self._nextChargeAt = now + settings.ChargeCooldownSeconds * decision.cooldownScale
+		self._busyUntil = now + Config.Combat.ChargeDurationSeconds + 0.3
+		self._desiredMove = Vector3.zero
+		local err = self._random:NextNumber(-decision.aimErrorRadians, decision.aimErrorRadians)
+		local chargeDir = (CFrame.Angles(0, err, 0):VectorToWorldSpace(decision.facing))
+			* HORIZONTAL
+		chargeDir = if chargeDir.Magnitude > 0.01 then chargeDir.Unit else decision.facing
+		self._facing = chargeDir
+		self._stuckAt = now
+		self._stuckPosition = position
+		self._combatService:AiCharge(body.model, body.root, chargeDir)
+		return
 	end
-	if self._moveDirection.Magnitude > 0.1 then
-		self._facing = self._moveDirection
+
+	if decision.action == "Smash" then
+		self._desiredMove = Vector3.zero
+		self._facing = decision.facing
+		self._stuckAt = now
+		self._stuckPosition = position
+		if decision.attackedCommander then
+			local mult = if commanderCount <= 1 then settings.SoloCommanderCooldownMultiplier else 1
+			self._nextCommanderAt = now + settings.CommanderAttackCooldownSeconds * mult
+		end
+		self:_smash(body, decision.facing, now, decision.cooldownScale)
+		return
+	end
+
+	if decision.action == "Hold" then
+		self._desiredMove = Vector3.zero
+		self._facing = decision.facing
+		self._stuckAt = now
+		self._stuckPosition = position
+		return
+	end
+
+	-- Move action.
+	if now < self._sidestepUntil then
+		self._desiredMove = self._sidestep
+		self._facing = self._sidestep
+		return
+	end
+
+	local moveDir = decision.moveDirection
+	if decision.usePathfinder and decision.moveTarget then
+		moveDir = self:_directionTo(position, decision.moveTarget, now)
+	end
+	self._desiredMove = moveDir
+
+	-- During long travel, face where the path is actually turning.
+	if decision.usePathfinder and moveDir.Magnitude > 0.1 then
+		self._facing = moveDir
+	else
+		self._facing = decision.facing
+	end
+
+	-- Only check for getting wedged when trying to make travel progress;
+	-- intentional strafing, cover, weak-spot guarding, and stagger are not stuck.
+	local checkStuck = decision.mode ~= "Strafe"
+		and decision.mode ~= "Cover"
+		and decision.mode ~= "GuardWeakSpot"
+		and not obs.isStaggered
+	if checkStuck then
+		self:_checkStuck(body, now)
+	else
+		self._stuckAt = now
+		self._stuckPosition = position
 	end
 end
 
 -- Runs every frame so turning and the walk cycle stay smooth between thoughts.
 function AiKaijuService:_animate(body: Body, dt: number)
+	local blend = math.clamp(dt * 10, 0, 1)
+	if self._desiredMove.Magnitude < 0.05 then
+		self._moveDirection = Vector3.zero
+	elseif self._moveDirection.Magnitude < 0.05 then
+		self._moveDirection = self._desiredMove
+	else
+		local nextMove = self._moveDirection:Lerp(self._desiredMove, blend)
+		self._moveDirection = if nextMove.Magnitude > 0.05 then nextMove.Unit else Vector3.zero
+	end
 	body.humanoid:Move(self._moveDirection)
+
 	local facing = self._facing
-	if facing then
+	if facing and facing.Magnitude > 0.01 then
 		local look = flat(body.root.CFrame.LookVector)
 		if look.Magnitude > 0.01 then
-			local angle =
-				math.atan2(look.Unit:Cross(facing).Y, math.clamp(look.Unit:Dot(facing), -1, 1))
-			local turn = math.clamp(angle, -TURN_RATE * dt, TURN_RATE * dt)
-			if math.abs(turn) > 0.0005 then
+			local angle = math.atan2(
+				look.Unit:Cross(facing.Unit).Y,
+				math.clamp(look.Unit:Dot(facing.Unit), -1, 1)
+			)
+			if math.abs(angle) > TURN_DEADZONE then
+				local maxStep = self._turnRate * dt
+				local turn = math.clamp(angle, -maxStep, maxStep)
 				body.root.CFrame *= CFrame.Angles(0, turn, 0)
 			end
 		end
 	end
+
 	local walk = body.walk
 	if walk then
 		local speed = flat(body.root.AssemblyLinearVelocity).Magnitude
@@ -836,8 +1463,9 @@ function AiKaijuService:Start()
 			self:_animate(body, dt)
 			self._thinkAccumulator += dt
 			if self._thinkAccumulator >= settings.ThinkIntervalSeconds then
+				local elapsed = self._thinkAccumulator
 				self._thinkAccumulator = 0
-				self:_think(body, os.clock())
+				self:_think(body, os.clock(), elapsed)
 			end
 		end)
 	)
