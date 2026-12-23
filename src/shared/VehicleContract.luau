@@ -51,4 +51,21 @@ VehicleContract.Authoring = table.freeze({
 	BarrelName = "Barrel",
 })
 
+local OPERATING = table.freeze({
+	VehicleContract.PlayerAttribute,
+	"ActiveMobilityVehicleId",
+	"ActiveTurretId",
+})
+
+-- False while the player is driving, flying or manning a gun.
+function VehicleContract.IsOnFoot(player: Player): boolean
+	for _, attribute in OPERATING do
+		local id = player:GetAttribute(attribute)
+		if type(id) == "string" and id ~= "" then
+			return false
+		end
+	end
+	return true
+end
+
 return table.freeze(VehicleContract)

@@ -77,7 +77,7 @@ function TurretPlacementRules.Problem(
 		end
 	end
 
-	local owned = 0
+	local owned, total = 0, 0
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 		if not turret:IsA("Model") or not turret:IsDescendantOf(workspace) then
 			continue
@@ -85,6 +85,7 @@ function TurretPlacementRules.Problem(
 		if (turret:GetPivot().Position - position).Magnitude < EconomyContract.MinTurretSpacing then
 			return "TOO CLOSE TO ANOTHER GUN"
 		end
+		total += 1
 		if
 			turret:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
 			and turret:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
@@ -96,6 +97,10 @@ function TurretPlacementRules.Problem(
 	end
 	if owned >= Config.Turrets.MaximumPlacedPerPlayer then
 		return `LIMIT REACHED ({Config.Turrets.MaximumPlacedPerPlayer} GUNS)`
+	end
+
+	if total >= Config.Turrets.MaximumActive then
+		return "THE ISLAND HAS NO ROOM FOR MORE GUNS"
 	end
 
 	-- Vehicle hitboxes sit in a collision group that overlap tests cannot see.

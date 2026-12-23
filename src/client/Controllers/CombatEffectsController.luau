@@ -77,9 +77,9 @@ function CombatEffectsController:_handle(payload: any)
 		end
 	elseif kind == "quake" and character then
 		local shaker: Model = character
-		CombatVisuals.QuakeWindup(shaker)
+		local center = CombatVisuals.QuakeWindup(shaker)
 		self:_attacker(payload.userId).poser:Play(shaker, "Quake", function()
-			CombatVisuals.Quake(shaker)
+			CombatVisuals.Quake(shaker, center)
 		end)
 	elseif kind == "chargeImpact" and target then
 		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)

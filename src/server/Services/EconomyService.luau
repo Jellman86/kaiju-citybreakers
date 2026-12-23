@@ -237,6 +237,8 @@ function EconomyService:UnlockEvolution(kaijuPlayer: Player, evolutionId: string
 	self._unlocked[evolutionId] = true
 	self._evolutionLevel += 1
 	table.clear(self._pendingChoices)
+	-- Energy gathered while choosing may already be enough for the next one.
+	self:_checkEvolutionThreshold(kaijuPlayer)
 	self:_syncKaijuEnergy(kaijuPlayer)
 	return true
 end

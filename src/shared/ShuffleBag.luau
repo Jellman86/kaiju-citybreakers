@@ -85,6 +85,14 @@ function ShuffleBag.Draw(self: ShuffleBagInstance, candidates: { Candidate }): (
 	return pickedId, usedFallback
 end
 
+-- Gives back a turn that was drawn but never played.
+function ShuffleBag.Return(self: ShuffleBagInstance, id: number)
+	self._remaining[id] = true
+	if self._lastPickedId == id then
+		self._lastPickedId = nil
+	end
+end
+
 function ShuffleBag.Remove(self: ShuffleBagInstance, id: number)
 	self._remaining[id] = nil
 end

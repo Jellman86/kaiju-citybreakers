@@ -50,6 +50,7 @@ function CombatController.new(
 	self._sequence = 0
 	self._lastRequestedAt = -math.huge
 	self._lastChargeRequestedAt = -math.huge
+	self._plantedUntil = -math.huge
 	self._lastBeamRequestedAt = -math.huge
 	self._lastHumanFireRequestedAt = -math.huge
 	self._predictedSmashSequence = nil :: number?
@@ -200,12 +201,31 @@ function CombatController:_requestQuake()
 	self._lastBeamRequestedAt = now
 	self._sequence += 1
 	self._abilityRequestRemote:FireServer({ abilityId = "quake", sequence = self._sequence })
-	CombatVisuals.QuakeWindup(character)
+	local center = CombatVisuals.QuakeWindup(character)
+	self:_plant(character)
 	self._poser:Play(character, "Quake", function()
-		CombatVisuals.Quake(character)
+		CombatVisuals.Quake(character, center)
 		self:_pulseCamera(9, 0.06, 0.4)
 	end)
 	self:_startBeamCooldownVisual()
+end
+
+-- Both fists are in the air: the kaiju stands still until they land, so the quake
+-- goes off under it and where the warning showed.
+function CombatController:_plant(character: Model)
+	self._plantedUntil = os.clock() + Config.Combat.QuakeWindupSeconds
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.WalkSpeed == 0 then
+		return
+	end
+	local speed = humanoid.WalkSpeed
+	humanoid.WalkSpeed = 0
+	task.delay(Config.Combat.QuakeWindupSeconds + 0.1, function()
+		-- An evolution may have set a new speed meanwhile; leave that alone.
+		if humanoid.Parent and humanoid.WalkSpeed == 0 then
+			humanoid.WalkSpeed = speed
+		end
+	end)
 end
 
 function CombatController:_requestBeam()
@@ -335,7 +355,10 @@ function CombatController:_requestCharge()
 		return
 	end
 	local now = os.clock()
-	if now - self._lastChargeRequestedAt < Config.Combat.ChargeCooldownSeconds then
+	if
+		now - self._lastChargeRequestedAt < Config.Combat.ChargeCooldownSeconds
+		or now < self._plantedUntil
+	then
 		return
 	end
 
@@ -699,6 +722,17 @@ function CombatController:_watchJumpButton(instance: Instance)
 	relayout()
 end
 
+function CombatController:_disconnectTouchLayout()
+	if self._touchLayoutConnection then
+		self._touchLayoutConnection:Disconnect()
+		self._touchLayoutConnection = nil
+	end
+	if self._touchLayoutPositionConnection then
+		self._touchLayoutPositionConnection:Disconnect()
+		self._touchLayoutPositionConnection = nil
+	end
+end
+
 function CombatController:_unbindActions()
 	if not self._actionsBound then
 		return
@@ -716,14 +750,7 @@ function CombatController:_unbindActions()
 	ContextActionService:UnbindAction(ACTION_CHARGE)
 	ContextActionService:UnbindAction(ACTION_BEAM)
 	ContextActionService:UnbindAction(ACTION_HUMAN_FIRE)
-	if self._touchLayoutConnection then
-		self._touchLayoutConnection:Disconnect()
-		self._touchLayoutConnection = nil
-	end
-	if self._touchLayoutPositionConnection then
-		self._touchLayoutPositionConnection:Disconnect()
-		self._touchLayoutPositionConnection = nil
-	end
+	self:_disconnectTouchLayout()
 end
 
 function CombatController:_bindActions()
@@ -763,6 +790,7 @@ function CombatController:_bindActions()
 			local button = ContextActionService:GetButton(ACTION_HUMAN_FIRE)
 			local buttonFrame = button and button.Parent
 			if buttonFrame and buttonFrame:IsA("GuiObject") then
+				self:_disconnectTouchLayout()
 				self._touchLayoutConnection = buttonFrame
 					:GetPropertyChangedSignal("AbsoluteSize")
 					:Connect(function()
@@ -810,6 +838,7 @@ function CombatController:_bindActions()
 		local button = ContextActionService:GetButton(ACTION_BASIC_ATTACK)
 		local buttonFrame = button and button.Parent
 		if buttonFrame and buttonFrame:IsA("GuiObject") then
+			self:_disconnectTouchLayout()
 			self._touchLayoutConnection = buttonFrame
 				:GetPropertyChangedSignal("AbsoluteSize")
 				:Connect(function()
@@ -952,14 +981,7 @@ function CombatController:Destroy()
 		self._playerGuiDescendantAddedConnection:Disconnect()
 		self._playerGuiDescendantAddedConnection = nil
 	end
-	if self._touchLayoutConnection then
-		self._touchLayoutConnection:Disconnect()
-		self._touchLayoutConnection = nil
-	end
-	if self._touchLayoutPositionConnection then
-		self._touchLayoutPositionConnection:Disconnect()
-		self._touchLayoutPositionConnection = nil
-	end
+	self:_disconnectTouchLayout()
 	if self._roleConnection then
 		self._roleConnection:Disconnect()
 		self._roleConnection = nil

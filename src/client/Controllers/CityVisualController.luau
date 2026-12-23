@@ -53,6 +53,12 @@ local SCAN_PER_FRAME = 150
 local MAXIMUM_WOUNDS = 7
 local FADE_TRANSPARENCY = 0.82
 local FALLING_PIECES = 8
+-- A quake can bring down two dozen buildings at once. Past these limits the rest
+-- still fall, with less thrown off them.
+local MAXIMUM_LOOSE_PIECES = 40
+local MAXIMUM_DUSTY_FALLS = 6
+local MAXIMUM_SMOKE_COLUMNS = 12
+local REDUCED_SMOKE_COLUMNS = 4
 
 local GREY_DUST = Color3.fromRGB(176, 168, 156)
 
@@ -79,6 +85,27 @@ end
 
 function CityVisualController:IsReady(): boolean
 	return self._ready
+end
+
+local loosePieces = 0
+local dustyFalls = 0
+
+local function reducedEffects(): boolean
+	return Players.LocalPlayer:GetAttribute("ReducedEffects") == true
+end
+
+-- Only the nearest damaged buildings smoke.
+local function rationSmoke(smoking: { Record })
+	table.sort(smoking, function(a, b)
+		return a.distance < b.distance
+	end)
+	local limit = if reducedEffects() then REDUCED_SMOKE_COLUMNS else MAXIMUM_SMOKE_COLUMNS
+	for index, record in smoking do
+		local emitter = record.smoke and record.smoke:FindFirstChildOfClass("ParticleEmitter")
+		if emitter then
+			emitter.Enabled = index <= limit
+		end
+	end
 end
 
 local function setFade(built: Built, faded: boolean)
@@ -296,12 +323,17 @@ function CityVisualController:_scan(cameraPosition: Vector3)
 		end
 		if self._scanIndex == 1 then
 			local nearby = {} :: { Record }
+			local smoking = {} :: { Record }
 			for _, candidate in records do
+				if candidate.smoke then
+					table.insert(smoking, candidate)
+				end
 				if candidate.distance < 190 then
 					table.insert(nearby, candidate)
 				end
 			end
 			self._nearby = nearby
+			rationSmoke(smoking)
 			table.sort(self._queue, function(a, b)
 				return a.distance > b.distance
 			end)
@@ -328,10 +360,10 @@ local function segmentHitsBox(a: Vector3, b: Vector3, frame: CFrame, half: Vecto
 	local origin = frame:PointToObjectSpace(a)
 	local direction = frame:VectorToObjectSpace(b - a)
 	local enter, exit = 0, 1
-	for _, axis in { "X", "Y", "Z" } do
-		local o = (origin :: any)[axis] :: number
-		local d = (direction :: any)[axis] :: number
-		local h = (half :: any)[axis] :: number
+	for axis = 1, 3 do
+		local o = if axis == 1 then origin.X elseif axis == 2 then origin.Y else origin.Z
+		local d = if axis == 1 then direction.X elseif axis == 2 then direction.Y else direction.Z
+		local h = if axis == 1 then half.X elseif axis == 2 then half.Y else half.Z
 		if math.abs(d) < 1e-5 then
 			if math.abs(o) > h then
 				return false
@@ -401,35 +433,44 @@ function CityVisualController:_collapse(record: Record)
 	local duration = 1.15 + size.Y / 130
 	local footprint = Vector3.new(size.X * 1.1, 2, size.Z * 1.1)
 	local dustSize = math.clamp(size.Y * 0.22, 12, 44)
+	local reduced = reducedEffects()
+	local dusty = not reduced and dustyFalls < MAXIMUM_DUSTY_FALLS
+	dustyFalls += 1
+	task.delay(duration, function()
+		dustyFalls -= 1
+	end)
 
 	CameraShake.AddAt(base.Position, 0.35 + size.Y / 320, 520)
 	Sfx.Play(if size.Y > 34 then "Collapse" else "SmallCollapse", base.Position + Vector3.yAxis * 8)
 	DustPool.Burst(base * CFrame.new(0, 4, 0), {
-		count = 26,
+		count = if dusty then 26 else 9,
 		size = dustSize,
 		speed = 34,
 		lifetime = 4.5,
 		color = GREY_DUST,
 		area = footprint,
 	})
-	DustPool.Burst(base * CFrame.new(0, size.Y * 0.55, 0), {
-		count = 16,
-		size = dustSize * 0.7,
-		speed = 18,
-		lifetime = 3,
-		color = GREY_DUST,
-		area = Vector3.new(size.X, size.Y * 0.4, size.Z),
-	})
+	if dusty then
+		DustPool.Burst(base * CFrame.new(0, size.Y * 0.55, 0), {
+			count = 16,
+			size = dustSize * 0.7,
+			speed = 18,
+			lifetime = 3,
+			color = GREY_DUST,
+			area = Vector3.new(size.X, size.Y * 0.4, size.Z),
+		})
+	end
 
 	-- Shed some cladding outwards before the frame goes down.
 	local shed = 0
 	for index = #built.parts, 1, -1 do
 		local part = built.parts[index]
-		if shed >= FALLING_PIECES then
+		if reduced or shed >= FALLING_PIECES or loosePieces >= MAXIMUM_LOOSE_PIECES then
 			break
 		end
 		if not built.core[part] and part.Size.Magnitude < 42 and random:NextNumber() < 0.4 then
 			shed += 1
+			loosePieces += 1
 			table.remove(built.parts, index)
 			part.Parent = self._folder
 			part.Anchored = false
@@ -443,6 +484,7 @@ function CityVisualController:_collapse(record: Record)
 				random:NextNumber(-3, 3)
 			)
 			task.delay(2.6, function()
+				loosePieces -= 1
 				part:Destroy()
 			end)
 		end
@@ -476,7 +518,7 @@ function CityVisualController:_collapse(record: Record)
 			if t > 0.6 and not puffed then
 				puffed = true
 				DustPool.Burst(base * CFrame.new(0, 3, 0), {
-					count = 30,
+					count = if dusty then 30 else 9,
 					size = dustSize * 1.2,
 					speed = 42,
 					lifetime = 6,

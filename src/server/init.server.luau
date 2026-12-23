@@ -27,6 +27,7 @@ local LivingWorldService = require(script.Services.LivingWorldService)
 local LobbyService = require(script.Services.LobbyService)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructionService = require(script.Services.ModularDestructionService)
+local PlayerReadiness = require(script.Services.PlayerReadiness)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
@@ -149,7 +150,8 @@ local function rewardVehicleDestroyed()
 end
 
 local enemyService = EnemyService.new(roundService)
-factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
+factoryService =
+	FactoryService.new(roundService, enemyService, vehicleControlRemote, turretFiredRemote)
 transportService =
 	TransportService.new(mobilityControlRemote, roundService, enemyService, rewardVehicleDestroyed)
 transportService:SetRespawnMultiplierProvider(function()
@@ -304,6 +306,10 @@ roundService:SetHooks({
 })
 
 local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(player, payload)
+	if type(payload) == "table" and payload.settled == true then
+		PlayerReadiness.MarkSettled(player)
+		return
+	end
 	if type(payload) ~= "table" or not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
 	end
@@ -359,6 +365,7 @@ end)
 
 local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
 	remoteRateLimiter:ClearPlayer(player)
+	PlayerReadiness.Forget(player)
 end)
 
 playtestService:Start()

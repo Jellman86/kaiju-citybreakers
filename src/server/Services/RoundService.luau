@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundPhase = Types.RoundPhase
@@ -52,6 +53,7 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._coresDestroyedByUserId = {} :: { [number]: number }
 	self._playerNames = {} :: { [number]: string }
 	self._running = false
+	self._abandoned = false
 	self._playerAddedConnection = nil :: RBXScriptConnection?
 
 	return self
@@ -226,8 +228,8 @@ function RoundService:_waitForMinimumPlayers(): boolean
 	self._winReason = nil
 	self:_setPhase("Waiting", nil)
 
-	while self._running and #Players:GetPlayers() < Config.Round.MinimumPlayers do
-		task.wait(0.5)
+	while self._running and #PlayerReadiness.GetReady() < Config.Round.MinimumPlayers do
+		task.wait(0.25)
 	end
 
 	return self._running
@@ -256,6 +258,29 @@ function RoundService:RedrawRoles()
 	self:_setPhase("Countdown", Config.Round.CountdownSeconds)
 end
 
+-- Whether people have come or gone in a way that spoils the draw: the kaiju left,
+-- the last commander left, or somebody arrived in time to take part.
+function RoundService:_isDrawStale(): boolean
+	local defenders, newcomers, present = 0, 0, 0
+	local kaijuPresent = false
+	for _, player in PlayerReadiness.GetReady() do
+		present += 1
+		if player.UserId == self._kaijuUserId then
+			kaijuPresent = true
+		elseif self._assignedCities[tostring(player.UserId)] then
+			defenders += 1
+		else
+			newcomers += 1
+		end
+	end
+	if present == 0 then
+		return false
+	end
+	return (self._kaijuUserId ~= nil and not kaijuPresent)
+		or (defenders == 0 and next(self._assignedCities) ~= nil)
+		or (newcomers > 0 and defenders < Config.Round.MaxDefenders)
+end
+
 function RoundService:_runCountdown(): boolean
 	self._roundNumber += 1
 	self._winnerTeam = "None"
@@ -266,10 +291,24 @@ function RoundService:_runCountdown(): boolean
 	self:_clearStats()
 
 	self:_prepareRoles()
-	self:_setPhase("Countdown", Config.Round.CountdownSeconds)
+	self:_setPhase(
+		"Countdown",
+		if self._roundNumber == 1
+			then Config.Round.FirstCountdownSeconds
+			else Config.Round.CountdownSeconds
+	)
 
 	-- Read the deadline each time: a solo player switching sides restarts it.
 	while self._running and workspace:GetServerTimeNow() < (self._endsAt or 0) do
+		if #PlayerReadiness.GetReady() < Config.Round.MinimumPlayers then
+			-- Everyone who was going to play has gone. Wait for somebody.
+			self._abandoned = true
+			return self._running
+		end
+		if self:_isDrawStale() then
+			self:_prepareRoles()
+			self:_setPhase("Countdown", Config.Round.CountdownSeconds)
+		end
 		task.wait(0.25)
 	end
 
@@ -342,8 +381,12 @@ function RoundService:_runLoop()
 		if not self:_waitForMinimumPlayers() then
 			break
 		end
+		self._abandoned = false
 		if not self:_runCountdown() then
 			break
+		end
+		if self._abandoned then
+			continue
 		end
 		if not self:_runActive() then
 			break

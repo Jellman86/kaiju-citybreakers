@@ -3,6 +3,7 @@
 -- Gives commanders something to go out for: crates of build points that land in
 -- the streets of their own city. Touching one is enough, on foot or in a
 -- vehicle, and the kaiju can flatten it first.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +11,7 @@ local RunService = game:GetService("RunService")
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local ATTRIBUTE = SupplyContract.Attribute
@@ -17,6 +19,7 @@ local STATE = SupplyContract.State
 local STEP_SECONDS = 0.2
 local PLACEMENT_ATTEMPTS = 24
 local CRATE_SPACING = 60
+local GUN_CLEARANCE = 26
 -- Long enough for every client to show what happened to it.
 local FAREWELL_SECONDS = 3
 local FLAT = Vector3.new(1, 0, 1)
@@ -42,7 +45,8 @@ function SupplyDropService.new(
 	self._economyService = economyService
 	self._isCityStanding = isCityStanding
 	self._onCrushed = onCrushed
-	self._folder = nil :: Folder?
+	-- Made at once, because clients look for it before the island is finished.
+	self._folder = SupplyContract.GetFolder()
 	self._drops = {} :: { Drop }
 	self._nextDropAt = {} :: { [Player]: number }
 	self._random = Random.new()
@@ -88,6 +92,14 @@ function SupplyDropService:_findSpot(cityId: string, commander: Vector3, kaiju: 
 			and (not kaiju or ((spot - kaiju) * FLAT).Magnitude >= SupplyContract.KaijuClearance)
 		for _, drop in self._drops do
 			if ((drop.position - spot) * FLAT).Magnitude < CRATE_SPACING then
+				clear = false
+			end
+		end
+		for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+			if
+				gun:IsA("Model")
+				and ((gun:GetPivot().Position - spot) * FLAT).Magnitude < GUN_CLEARANCE
+			then
 				clear = false
 			end
 		end
@@ -206,7 +218,6 @@ function SupplyDropService:Clear()
 end
 
 function SupplyDropService:Start()
-	self._folder = SupplyContract.GetFolder()
 	table.insert(
 		self._connections,
 		RunService.Heartbeat:Connect(function(dt)

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 export type Target = {
 	id: string,
@@ -342,7 +343,7 @@ function EnemyService:_selectTarget(record: EnemyRecord): SensedTarget?
 	local selectedScore = math.huge
 	for _, player in Players:GetPlayers() do
 		local character, root = livingCharacter(player)
-		if character and root then
+		if character and root and not PlayerRole.IsSpectator(player) then
 			local distance = (root.Position - record.rootPart.Position).Magnitude
 			if
 				distance <= Config.Enemies.PerceptionRange
@@ -406,6 +407,10 @@ function EnemyService:_recomputePath(record: EnemyRecord, targetPosition: Vector
 	if succeeded and path.Status == Enum.PathStatus.Success then
 		record.pathWaypoints = path:GetWaypoints()
 		record.pathIndex = math.min(2, #record.pathWaypoints)
+		-- Another search may have finished while this one was waiting.
+		if record.pathBlockedConnection then
+			record.pathBlockedConnection:Disconnect()
+		end
 		record.pathBlockedConnection = path.Blocked:Connect(function(blockedWaypointIndex)
 			if blockedWaypointIndex >= record.pathIndex then
 				record.forcePathRecompute = true
@@ -420,11 +425,17 @@ end
 function EnemyService:_moveToward(record: EnemyRecord, targetPosition: Vector3, dt: number)
 	local now = os.clock()
 	local targetMoved = (targetPosition - record.lastPathTarget).Magnitude
+	local sincePath = now - record.lastPathAt
+	-- However urgent, never faster than this: a target it cannot reach would
+	-- otherwise have it searching for a path on every step.
 	if
-		record.forcePathRecompute
-		or now - record.lastPathAt >= Config.Enemies.PathRecomputeSeconds
-		or targetMoved >= Config.Enemies.PathTargetMovementThreshold
-		or record.pathIndex > #record.pathWaypoints
+		sincePath >= Config.Enemies.PathMinimumSeconds
+		and (
+			record.forcePathRecompute
+			or sincePath >= Config.Enemies.PathRecomputeSeconds
+			or targetMoved >= Config.Enemies.PathTargetMovementThreshold
+			or record.pathIndex > #record.pathWaypoints
+		)
 	then
 		self:_recomputePath(record, targetPosition, now)
 	end

@@ -84,6 +84,8 @@ local TEAM_COLORS = table.freeze({
 	Contested = Color3.fromRGB(255, 210, 68),
 })
 
+local WRECK_SECONDS = 4
+
 local TurretService = {}
 TurretService.__index = TurretService
 
@@ -108,8 +110,10 @@ local function getRoster(): { RosterEntry }
 		local character = player.Character
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 		local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		-- Spectators are not part of the fight, wherever they wander.
 		if
 			role
+			and role ~= PlayerRole.Spectator
 			and character
 			and humanoid
 			and humanoid.Health > 0
@@ -277,7 +281,10 @@ function TurretService:_reset(record: TurretRecord)
 	self:_releasePilot(record, false)
 	record.lastShotAt = -math.huge
 	record.shotSequence = 0
-	record.health = record.maxHealth
+	if not record.isRuntimePlaced then
+		record.ownerUserId = 0
+		setAttributeIfChanged(record.model, TurretContract.Attribute.OwnerUserId, 0)
+	end
 	for part, state in record.partStates do
 		if part.Parent then
 			part.Transparency = state.transparency
@@ -1391,6 +1398,13 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 			self._projectiles[projectileId] = nil
 			self._effectRemote:FireAllClients({ phase = "Expire", projectileId = projectileId })
 		end
+	end
+	if record.isRuntimePlaced then
+		-- The wreck of a built gun clears away, which frees its spot and its
+		-- place in the island's limit.
+		task.delay(WRECK_SECONDS, function()
+			record.model:Destroy()
+		end)
 	end
 	return true
 end

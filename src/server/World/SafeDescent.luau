@@ -1,8 +1,8 @@
 --!strict
 
--- Gets a commander safely out of a gun or a vehicle. Being blown out earns a
--- short shield, and so does stepping out in mid-air. Stepping off on the ground
--- earns nothing, or hopping on and off a gun would be a way to never be hit.
+-- Gets a commander safely out of a gun or a vehicle. Only being blown out earns a
+-- short shield. Stepping out by choice never does, on the ground or in mid-air, or
+-- hopping in and out would be a way to never be hit.
 local SHIELD_NAME = "EjectionShield"
 local SHIELD_SECONDS = 3
 local AIRBORNE_HEIGHT = 14
@@ -73,7 +73,7 @@ function SafeDescent.Begin(character: Model?, blownOut: boolean)
 		return
 	end
 	local airborne = heightAboveGround(character, root) > AIRBORNE_HEIGHT
-	if blownOut or airborne then
+	if blownOut then
 		shield(character)
 	end
 	if airborne then

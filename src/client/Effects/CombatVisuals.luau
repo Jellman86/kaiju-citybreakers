@@ -192,15 +192,17 @@ local function appearThenGo(
 end
 
 -- Fair warning: the ground glows under a kaiju that is about to bring its fists down.
-function CombatVisuals.QuakeWindup(character: Model)
+-- Returns the spot, which is where the quake will land.
+function CombatVisuals.QuakeWindup(character: Model): Vector3?
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
-		return
+		return nil
 	end
+	local center = root.Position
 	Sfx.Play("QuakeWindup", root.Position)
-	local ground = groundAt(root.Position.X, root.Position.Z, root.Position.Y)
+	local ground = groundAt(center.X, center.Z, center.Y)
 	if not ground then
-		return
+		return center
 	end
 	local accent = KaijuRoster.Of(character).accent
 	local rings = Config.Combat.QuakeRings
@@ -220,15 +222,14 @@ function CombatVisuals.QuakeWindup(character: Model)
 		{ Size = Vector3.new(0.6, reach, reach), Transparency = 0.93 }
 	):Play()
 	Debris:AddItem(warning, Config.Combat.QuakeWindupSeconds + 0.05)
+	return center
 end
 
 -- Slabs of ground thrown up in widening rings, with glowing cracks between them.
-function CombatVisuals.Quake(character: Model)
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
+function CombatVisuals.Quake(character: Model, center: Vector3?)
+	if not center then
 		return
 	end
-	local center = root.Position
 	local accent = KaijuRoster.Of(character).accent
 	Sfx.Play("Quake", center)
 	CameraShake.AddAt(center, 0.95, 700)

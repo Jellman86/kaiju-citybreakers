@@ -26,6 +26,8 @@ type RateState = {
 	lastBasicAttack: number,
 	lastCharge: number,
 	lastBeam: number,
+	-- Rooted to the spot until a quake lands.
+	plantedUntil: number,
 }
 
 -- One kaiju body and the player to credit for it, if a player is driving.
@@ -178,6 +180,7 @@ function CombatService:_consumeRateToken(player: Player): boolean
 			lastBasicAttack = -math.huge,
 			lastCharge = -math.huge,
 			lastBeam = -math.huge,
+			plantedUntil = -math.huge,
 		}
 		self._rateStates[player] = state
 	end
@@ -285,12 +288,14 @@ function CombatService:_damageTurretsInBox(
 	attackerCharacter: Model,
 	hitboxCFrame: CFrame,
 	hitboxSize: Vector3,
-	damage: number
+	damage: number,
+	alreadyHit: { [string]: boolean }?
 ): number
 	local overlapParams = OverlapParams.new()
 	overlapParams.FilterType = Enum.RaycastFilterType.Exclude
 	overlapParams.FilterDescendantsInstances = { attackerCharacter }
-	local seen = {} :: { [string]: boolean }
+	-- A charge keeps the list between samples; a single blow needs its own.
+	local seen = alreadyHit or {} :: { [string]: boolean }
 	local hitCount = 0
 	for _, part in workspace:GetPartBoundsInBox(hitboxCFrame, hitboxSize, overlapParams) do
 		local turretId = findTurretId(part)
@@ -636,10 +641,11 @@ function CombatService:_launchCharge(
 	local seen = {} :: { [Model]: boolean }
 	local seenVehicles = {} :: { [string]: boolean }
 	local seenChunks = {} :: { [BasePart]: boolean }
+	local seenTurrets = {} :: { [string]: boolean }
 	local impactCount = 0
 	task.spawn(function()
 		local endsAt = os.clock() + Config.Combat.ChargeDurationSeconds
-		while os.clock() < endsAt and rootPart.Parent and character.Parent do
+		while os.clock() < endsAt and rootPart.Parent and self:_canAct(character) do
 			local impactCFrame = rootPart.CFrame
 				* CFrame.new(0, 0, -Config.Combat.ChargeImpactForwardOffset)
 			local parts = workspace:GetPartBoundsInBox(
@@ -703,7 +709,8 @@ function CombatService:_launchCharge(
 				character,
 				impactCFrame,
 				Config.Combat.ChargeImpactHitboxSize,
-				Config.Combat.ChargeTurretDamage
+				Config.Combat.ChargeTurretDamage,
+				seenTurrets
 			)
 			if impactCount >= Config.Combat.MaximumChargeStructures then
 				break
@@ -723,7 +730,10 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	assert(state, "Rate state must exist before performing a charge")
 
 	local now = os.clock()
-	if not isReady(state.lastCharge, Config.Combat.ChargeCooldownSeconds, now) then
+	if
+		not isReady(state.lastCharge, Config.Combat.ChargeCooldownSeconds, now)
+		or now < state.plantedUntil
+	then
 		self:_sendResult(player, {
 			accepted = false,
 			abilityId = "charge",
@@ -813,7 +823,14 @@ function CombatService:_castBeam(
 	local aaPulse = self._hasEvolution and self._hasEvolution("mob_aa_pulse")
 	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
 	local beamTurretDmg = Config.Combat.BeamTurretDamage * (if overbeam then 1.3 else 1.0)
-	local direction = aimDirection * beamRange
+	-- The attack query cannot see terrain, so hills are found separately.
+	local landParams = RaycastParams.new()
+	landParams.FilterType = Enum.RaycastFilterType.Include
+	landParams.FilterDescendantsInstances = { workspace.Terrain }
+	landParams.IgnoreWater = true
+	local land = workspace:Raycast(origin, aimDirection * beamRange, landParams)
+	local reach = if land then land.Distance else beamRange
+	local direction = aimDirection * reach
 	local raycastParams = RaycastParams.new()
 	raycastParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -861,6 +878,9 @@ function CombatService:_castBeam(
 		end
 	end
 
+	-- A gun is only burned when nothing solid stopped the beam first. Both casts
+	-- use the same radius, so their distances compare directly.
+	local turretReach = if raycastResult then raycastResult.Distance else reach
 	local turretModels = CollectionService:GetTagged(TurretContract.Tag)
 	if #turretModels > 0 then
 		local turretParams = RaycastParams.new()
@@ -869,7 +889,7 @@ function CombatService:_castBeam(
 		turretParams.IgnoreWater = true
 		local turretResult =
 			workspace:Spherecast(origin, Config.Combat.BeamCastRadius, direction, turretParams)
-		if turretResult then
+		if turretResult and turretResult.Distance <= turretReach then
 			local turretId = findTurretId(turretResult.Instance)
 			if turretId and self._turretService:Damage(turretId, beamTurretDmg) then
 				hitCount += 1
@@ -1118,22 +1138,17 @@ end
 -- Waits out the wind-up, then sends the rings through the ground. The kaiju can
 -- be stopped by being brought down before its fists land.
 function CombatService:_launchQuake(player: Player?, character: Model, rootPart: BasePart)
+	-- It lands where the warning was drawn, wherever the kaiju has got to since.
+	local origin = rootPart.Position - Vector3.new(0, rootPart.Size.Y, 0)
 	task.delay(Config.Combat.QuakeWindupSeconds, function()
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
 		local reach = if overbeam then 1.2 else 1
-		local origin = rootPart.Position - Vector3.new(0, rootPart.Size.Y, 0)
 		local seen = {} :: { [any]: boolean }
 		for index, ring in Config.Combat.QuakeRings do
 			if index > 1 then
 				task.wait(Config.Combat.QuakeRingIntervalSeconds)
 			end
-			if
-				self._roundService:GetPhase() ~= "Active"
-				or not character:IsDescendantOf(workspace)
-				or not humanoid
-				or humanoid.Health <= 0
-			then
+			if not self:_canAct(character) then
 				return
 			end
 			self:_landQuakeRing(player, character, origin, ring, reach, seen)
@@ -1167,6 +1182,8 @@ function CombatService:_performQuake(player: Player, sequence: number)
 		return
 	end
 	state.lastBeam = nextUse(state.lastBeam, Config.Combat.QuakeCooldownSeconds, now)
+	-- A little short, so a charge pressed as the fists land is not lost to lag.
+	state.plantedUntil = now + Config.Combat.QuakeWindupSeconds - 0.15
 	self:_sendResult(player, {
 		accepted = true,
 		abilityId = "quake",
@@ -1190,7 +1207,7 @@ function CombatService:AiSmash(character: Model, rootPart: BasePart, forward: Ve
 		effectTarget = rootPart.Position + forward * Config.Combat.BasicAttackForwardOffset,
 	})
 	task.delay(Config.Combat.SmashWindupSeconds + Config.Combat.SmashStrikeSeconds, function()
-		if self:_aiCanAct(character) then
+		if self:_canAct(character) then
 			self:_landSmash(nil, character, rootPart, forward, Config.AiKaiju.SmashHumanDamage)
 		end
 	end)
@@ -1251,7 +1268,7 @@ function CombatService:AiBeam(
 		{ accepted = true, abilityId = "beamStart", sequence = 0, hitCount = 0 }
 	)
 	local endsAt = os.clock() + seconds
-	while os.clock() < endsAt and self:_aiCanAct(character) do
+	while os.clock() < endsAt and self:_canAct(character) do
 		local direction = getDirection()
 		if not direction then
 			break
@@ -1274,7 +1291,7 @@ function CombatService:AiBeam(
 	)
 end
 
-function CombatService:_aiCanAct(character: Model): boolean
+function CombatService:_canAct(character: Model): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	return self._roundService:GetPhase() == "Active"
 		and character:IsDescendantOf(workspace)

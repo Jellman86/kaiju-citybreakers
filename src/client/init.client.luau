@@ -35,9 +35,13 @@ local TurretStatusController = require(script.Controllers.TurretStatusController
 local VehicleController = require(script.Controllers.VehicleController)
 local VehicleMotionController = require(script.Controllers.VehicleMotionController)
 
-TitleController.Start()
-
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
+TitleController.Start(function()
+	-- The server gives nobody a part in a round until they can see it.
+	local settings = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
+	settings:FireServer({ settled = true })
+end)
+
 local roundStateRemote = remotes:WaitForChild("RoundState") :: RemoteEvent
 local abilityRequestRemote = remotes:WaitForChild("AbilityRequest") :: RemoteEvent
 local abilityResultRemote = remotes:WaitForChild("AbilityResult") :: RemoteEvent

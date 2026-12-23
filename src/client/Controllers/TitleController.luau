@@ -48,7 +48,7 @@ local function label(
 	return created
 end
 
-function TitleController.Start()
+function TitleController.Start(onSettled: () -> ())
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TitleCard"
 	gui.DisplayOrder = 100
@@ -133,6 +133,7 @@ function TitleController.Start()
 		-- One more beat for the character to be placed on the command deck.
 		task.wait(0.6)
 		canvas.Active = false
+		onSettled()
 		local fade = TweenService:Create(canvas, TweenInfo.new(0.6), { GroupTransparency = 1 })
 		fade:Play()
 		fade.Completed:Wait()

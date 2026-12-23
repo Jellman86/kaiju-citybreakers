@@ -94,6 +94,18 @@ function MultiplayerDestructionRegression.TryStart(
 					abilityRequestRemote:FireServer({ abilityId = "basic", sequence = sequence })
 					task.wait(0.72)
 				end
+			elseif payload.command == "ability" then
+				sequence += 1
+				abilityRequestRemote:FireServer({
+					abilityId = payload.abilityId,
+					sequence = sequence,
+					aimDirection = payload.aimDirection,
+				})
+			elseif payload.command == "turret" then
+				local turretAction = remotes:FindFirstChild("TurretAction")
+				if turretAction and turretAction:IsA("RemoteEvent") then
+					turretAction:FireServer(payload.request)
+				end
 			elseif payload.command == "human_fire" then
 				for _ = 1, payload.shots do
 					local character = Players.LocalPlayer.Character

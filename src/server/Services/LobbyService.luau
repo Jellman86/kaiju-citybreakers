@@ -5,10 +5,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type RoundSnapshot = Types.RoundSnapshot
+
+-- How far below the deck somebody has to be before they are lifted back up.
+local FALLEN_STUDS = 16
+local FALL_CHECK_SECONDS = 1
 
 local LobbyService = {}
 LobbyService.__index = LobbyService
@@ -44,6 +49,7 @@ end
 function LobbyService.new()
 	local self = setmetatable({}, LobbyService)
 	self._folder = nil :: Folder?
+	self._running = false
 	self._spawnPart = nil :: BasePart?
 	self._plinths = {} :: { CFrame }
 	self._boardStatusLabel = nil :: TextLabel?
@@ -65,6 +71,13 @@ function LobbyService:Start()
 	folder.Name = "CommandOverlook"
 	folder.Parent = workspace
 	self._folder = folder
+	self._running = true
+	task.spawn(function()
+		while self._running do
+			self:_returnTheFallen()
+			task.wait(FALL_CHECK_SECONDS)
+		end
+	end)
 
 	local center = Config.Lobby.OverlookPosition
 	local size = Config.Lobby.OverlookSize
@@ -519,6 +532,30 @@ function LobbyService:Start()
 end
 
 -- Stands a finished model of a kaiju on its plinth.
+-- The rail can be jumped from the stores. Anyone waiting who goes over it is put
+-- back on deck, or they would be left standing in the middle of the battle.
+function LobbyService:_returnTheFallen()
+	local spawnPart = self._spawnPart
+	if not spawnPart then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if
+			character
+			and root
+			and root:IsA("BasePart")
+			and character:GetAttribute(PlayerRole.Attribute) == PlayerRole.Spectator
+			and PlayerRole.IsSpectator(player)
+			and root.Position.Y < spawnPart.Position.Y - FALLEN_STUDS
+		then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = spawnPart.CFrame * CFrame.new(0, 5, 0)
+		end
+	end
+end
+
 function LobbyService:SetStatue(index: number, statue: Model?)
 	local folder, plinth = self._folder, self._plinths[index]
 	if not statue then
@@ -588,6 +625,7 @@ function LobbyService:UpdateBoard(snapshot: RoundSnapshot)
 end
 
 function LobbyService:Stop()
+	self._running = false
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil

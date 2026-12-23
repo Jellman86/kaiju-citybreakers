@@ -16,6 +16,9 @@ local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
+-- How big a shell's burst looks. Its damage is only ever a direct hit.
+local SHELL_BURST_STUDS = 11
+
 type VehicleArchetype = "Tank" | "Helicopter"
 
 type FactoryRecord = {
@@ -83,7 +86,6 @@ type Callbacks = {
 type ProjectileRecord = {
 	id: string,
 	sourceModel: Model,
-	visual: BasePart,
 	position: Vector3,
 	velocity: Vector3,
 	damage: number,
@@ -210,6 +212,7 @@ local function getLivingPlayerTargets(
 		local role = PlayerRole.Get(player)
 		if
 			role
+			and role ~= PlayerRole.Spectator
 			and isHostileToPlayer(ownerTeam, role)
 			and character
 			and humanoid
@@ -482,11 +485,18 @@ local function makeVehicleProxy(archetype: VehicleArchetype): (
 	return model, root, aimPart, barrelPart, driverSeat, driverPrompt
 end
 
-function FactoryService.new(roundService: any, enemyService: any, vehicleControlRemote: RemoteEvent)
+function FactoryService.new(
+	roundService: any,
+	enemyService: any,
+	vehicleControlRemote: RemoteEvent,
+	effectRemote: RemoteEvent
+)
 	local self = setmetatable({}, FactoryService)
 	self._roundService = roundService
 	self._enemyService = enemyService
 	self._vehicleControlRemote = vehicleControlRemote
+	-- Shells are drawn by the same client code that draws the guns' shells.
+	self._effectRemote = effectRemote
 	self._factories = {} :: { [Model]: FactoryRecord }
 	self._factoryIds = {} :: { [string]: Model }
 	self._vehicles = {} :: { [string]: VehicleRecord }
@@ -727,6 +737,7 @@ function FactoryService:_assignDriver(record: VehicleRecord, player: Player)
 	if
 		record.driver
 		or record.health <= 0
+		or self._roundService:GetPhase() ~= "Active"
 		or record.ownerTeam ~= FactoryContract.Team.Human
 		or record.archetype ~= VehicleContract.Archetype.Tank
 		or not PlayerRole.IsHuman(player)
@@ -1230,16 +1241,6 @@ function FactoryService:_launchProjectileAt(
 	local kind = if isTank
 		then VehicleContract.Attack.CannonShell
 		else VehicleContract.Attack.HelicopterBullet
-	local visual = makePart(
-		self:_ensureRuntimeFolder(),
-		kind,
-		if isTank then Vector3.new(2.4, 2.4, 2.4) else Vector3.new(0.45, 0.45, 3.5),
-		if isTank then Color3.fromRGB(255, 112, 38) else Color3.fromRGB(255, 236, 92),
-		Enum.Material.Neon
-	)
-	visual.CanQuery = false
-	visual.Shape = if isTank then Enum.PartType.Ball else Enum.PartType.Block
-	visual.CFrame = CFrame.lookAt(origin, targetPosition)
 	record.attackSequence += 1
 	local id = `{record.id}:shot:{record.attackSequence}`
 	record.lastShotAt = now
@@ -1249,19 +1250,43 @@ function FactoryService:_launchProjectileAt(
 		VehicleContract.Attribute.AttackSequence,
 		record.attackSequence
 	)
+	local velocity = offset.Unit * speed
+	local lifetime = if isTank
+		then Config.Factories.TankProjectileLifetimeSeconds
+		else Config.Factories.HelicopterProjectileLifetimeSeconds
+	if isTank then
+		self._effectRemote:FireAllClients({
+			phase = "Launch",
+			projectileId = id,
+			effect = "CannonShell",
+			ownerTeam = record.ownerTeam,
+			origin = origin,
+			velocity = velocity,
+			lifetime = lifetime,
+		})
+	else
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { record.model }
+		local hit = workspace:Raycast(origin, velocity * lifetime, params)
+		self._effectRemote:FireAllClients({
+			phase = "Hitscan",
+			effect = "Bullet",
+			ownerTeam = record.ownerTeam,
+			origin = origin,
+			target = if hit then hit.Position else origin + velocity * lifetime,
+		})
+	end
 	self._projectiles[id] = {
 		id = id,
 		sourceModel = record.model,
-		visual = visual,
 		position = origin,
-		velocity = offset.Unit * speed,
+		velocity = velocity,
 		damage = if isTank then Config.Factories.TankDamage else Config.Factories.HelicopterDamage,
 		kind = kind,
 		ownerTeam = record.ownerTeam,
 		sourceCharacter = sourceCharacter,
-		expiresAt = now + (if isTank
-			then Config.Factories.TankProjectileLifetimeSeconds
-			else Config.Factories.HelicopterProjectileLifetimeSeconds),
+		expiresAt = now + lifetime,
 	}
 end
 
@@ -1503,12 +1528,25 @@ function FactoryService:_stepVehicle(record: VehicleRecord, dt: number, now: num
 	end
 end
 
-function FactoryService:_finishProjectile(id: string, projectile: ProjectileRecord, hit: BasePart?)
+function FactoryService:_finishProjectile(
+	id: string,
+	projectile: ProjectileRecord,
+	result: RaycastResult?
+)
 	self._projectiles[id] = nil
-	projectile.visual:Destroy()
-	if not hit then
+	if projectile.kind == VehicleContract.Attack.CannonShell then
+		self._effectRemote:FireAllClients({
+			phase = if result then "Impact" else "Expire",
+			projectileId = id,
+			effect = "CannonShell",
+			position = if result then result.Position else projectile.position,
+			radius = SHELL_BURST_STUDS,
+		})
+	end
+	if not result then
 		return
 	end
+	local hit = result.Instance
 	local player, humanoid = findPlayerFromPart(hit)
 	local role = if player then PlayerRole.Get(player) else nil
 	if
@@ -1545,7 +1583,7 @@ function FactoryService:_stepProjectiles(dt: number, now: number)
 		local displacement = projectile.velocity * dt
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
-		local filter = { projectile.sourceModel, projectile.visual }
+		local filter = { projectile.sourceModel }
 		if projectile.sourceCharacter then
 			table.insert(filter, projectile.sourceCharacter)
 		end
@@ -1553,11 +1591,9 @@ function FactoryService:_stepProjectiles(dt: number, now: number)
 		params.IgnoreWater = false
 		local result = workspace:Raycast(projectile.position, displacement, params)
 		if result then
-			self:_finishProjectile(id, projectile, result.Instance)
+			self:_finishProjectile(id, projectile, result)
 		else
 			projectile.position += displacement
-			projectile.visual.CFrame =
-				CFrame.lookAt(projectile.position, projectile.position + projectile.velocity)
 		end
 	end
 end
@@ -1625,10 +1661,10 @@ function FactoryService:Damage(vehicleId: string, amount: number): boolean
 end
 
 function FactoryService:_clearRuntime()
-	for id, projectile in self._projectiles do
-		self._projectiles[id] = nil
-		projectile.visual:Destroy()
+	for id in self._projectiles do
+		self._effectRemote:FireAllClients({ phase = "Expire", projectileId = id })
 	end
+	table.clear(self._projectiles)
 	for id, record in self._vehicles do
 		self._vehicles[id] = nil
 		self:_disconnectVehicle(record)

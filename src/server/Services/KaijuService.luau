@@ -11,7 +11,11 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
+local StreamHold = require(script.Parent.Parent.World.StreamHold)
+
+local LOAD_WAIT_SECONDS = 6
 
 type ControlGrantedCallback = (player: Player) -> ()
 type Role = PlayerRole.Value
@@ -19,21 +23,6 @@ type LobbySpawnProvider = () -> BasePart?
 
 local KaijuService = {}
 KaijuService.__index = KaijuService
-
--- Holds a character still until the ground around its spawn has reached the
--- client, so nobody drops through terrain that has not streamed in yet.
-local function holdUntilStreamed(player: Player, character: Model, rootPart: BasePart)
-	rootPart.Anchored = true
-	task.spawn(function()
-		pcall(function()
-			player:RequestStreamAroundAsync(rootPart.Position, 5)
-		end)
-		task.wait(0.35)
-		if character.Parent and rootPart.Parent then
-			rootPart.Anchored = false
-		end
-	end)
-end
 
 function KaijuService.new(
 	onControlGranted: ControlGrantedCallback,
@@ -53,6 +42,8 @@ function KaijuService.new(
 	self._characterConnections = {} :: { [Model]: { RBXScriptConnection } }
 	self._playerConnections = {} :: { [Player]: { RBXScriptConnection } }
 	self._loadingPlayers = {} :: { [Player]: boolean }
+	self._reloadPlayers = {} :: { [Player]: boolean }
+	self._drawnUserId = nil :: number?
 	self._roles = {} :: { [Player]: Role }
 	self._kaijuOptOut = {} :: { [Player]: boolean }
 	self._shuffleBag = ShuffleBag.new()
@@ -197,7 +188,7 @@ function KaijuService:AssignRolesForRound(
 	activeCityCount: number
 ): (Player?, { Player }, { Player }, { string })
 	self._activeCityCount = math.max(1, activeCityCount)
-	local players = Players:GetPlayers()
+	local players = PlayerReadiness.GetReady()
 	local candidates = {} :: { ShuffleBag.Candidate }
 	local diceCandidates = {} :: { string }
 	for _, player in players do
@@ -214,11 +205,26 @@ function KaijuService:AssignRolesForRound(
 	for _, candidate in candidates do
 		everyoneOptedOut = everyoneOptedOut and candidate.optOut
 	end
+	if self._drawnUserId then
+		-- The last draw was redone before its round began, so nobody used a turn.
+		if Players:GetPlayerByUserId(self._drawnUserId) then
+			self._shuffleBag:Return(self._drawnUserId)
+		end
+		self._drawnUserId = nil
+	end
 	local pickedUserId = if everyoneOptedOut then nil else self._shuffleBag:Draw(candidates)
+	self._drawnUserId = pickedUserId
 	local kaijuPlayer: Player? = nil
 	local defenders = {} :: { Player }
 	local spectators = {} :: { Player }
 
+	-- Anyone still loading watches until the next draw.
+	for _, player in Players:GetPlayers() do
+		if not PlayerReadiness.IsReady(player) then
+			self:_setRole(player, PlayerRole.Spectator)
+			table.insert(spectators, player)
+		end
+	end
 	for _, player in players do
 		if pickedUserId and player.UserId == pickedUserId and not kaijuPlayer then
 			kaijuPlayer = player
@@ -242,6 +248,7 @@ end
 function KaijuService:SetRoundActive(active: boolean)
 	self._roundActive = active
 	if active then
+		self._drawnUserId = nil
 		self._roundKind = self:GetRoundKind()
 	else
 		if self._roundKind and not self._kaijuPlayer then
@@ -255,11 +262,22 @@ function KaijuService:SetRoundActive(active: boolean)
 			if self._roundKind then self._roundKind.id else nil
 		)
 	end
+	-- Everyone is loaded side by side, so one slow connection does not hold up
+	-- the rest for longer than the limit below.
+	local waiting = 0
 	for _, player in Players:GetPlayers() do
 		if not active then
 			self:_setRole(player, PlayerRole.Spectator)
 		end
-		self:_loadCharacter(player)
+		waiting += 1
+		task.spawn(function()
+			self:_loadCharacter(player)
+			waiting -= 1
+		end)
+	end
+	local deadline = os.clock() + LOAD_WAIT_SECONDS
+	while waiting > 0 and os.clock() < deadline do
+		task.wait()
 	end
 end
 
@@ -356,6 +374,8 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 	end
 
 	if role == PlayerRole.Kaiju and self._roundActive then
+		-- It has to be on the threat marker and the map from across the island.
+		character.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		character:ScaleTo(Config.StarterKaiju.PrototypeScale)
 		local kind = self:GetRoundKind()
 		character:SetAttribute(KaijuRoster.CharacterAttribute, kind.id)
@@ -426,7 +446,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
 	end
 	humanoid.Health = humanoid.MaxHealth
-	holdUntilStreamed(player, character, rootPart)
+	StreamHold.Begin(player, character, rootPart)
 
 	local charConns = self._characterConnections[character]
 	if not charConns then
@@ -447,7 +467,13 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 				then Config.Round.DefenderRespawnSeconds
 				else 2
 			task.delay(delaySeconds, function()
-				if not self._stopped and player.Parent == Players then
+				-- A new round may have given them another body in the meantime.
+				local current = player.Character
+				if
+					not self._stopped
+					and player.Parent == Players
+					and (current == nil or current == character)
+				then
 					self:_loadCharacter(player)
 				end
 			end)
@@ -458,15 +484,25 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 end
 
 function KaijuService:_loadCharacter(player: Player)
-	if self._stopped or player.Parent ~= Players or self._loadingPlayers[player] then
+	if self._stopped or player.Parent ~= Players then
+		return
+	end
+	if self._loadingPlayers[player] then
+		-- Their role may have changed since that load began, so go again after it.
+		self._reloadPlayers[player] = true
 		return
 	end
 
 	self._loadingPlayers[player] = true
-	local succeeded, message = pcall(function()
-		player:LoadCharacterAsync()
-	end)
+	local succeeded, message
+	repeat
+		self._reloadPlayers[player] = nil
+		succeeded, message = pcall(function()
+			player:LoadCharacterAsync()
+		end)
+	until not self._reloadPlayers[player] or self._stopped or player.Parent ~= Players
 	self._loadingPlayers[player] = nil
+	self._reloadPlayers[player] = nil
 
 	if not succeeded and not self._stopped and player.Parent == Players then
 		warn(`[KaijuService] Failed to load {player.Name}: {message}`)
@@ -536,6 +572,7 @@ function KaijuService:Start()
 				self:_cleanupCharacterConnections(player.Character)
 			end
 			self._loadingPlayers[player] = nil
+			self._reloadPlayers[player] = nil
 			self._roles[player] = nil
 			self._kaijuOptOut[player] = nil
 			self._shuffleBag:Remove(player.UserId)

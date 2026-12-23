@@ -4,7 +4,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
@@ -15,6 +14,7 @@ local Seating = require(ReplicatedStorage.Shared.World.Seating)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local TurretPlacementService = {}
 TurretPlacementService.__index = TurretPlacementService
@@ -100,7 +100,11 @@ function TurretPlacementService:_captureTemplates()
 end
 
 function TurretPlacementService:_handlePlace(player: Player, payload: any)
-	if self._roundService:GetPhase() ~= "Active" or not PlayerRole.IsHuman(player) then
+	if
+		self._roundService:GetPhase() ~= "Active"
+		or not PlayerRole.IsHuman(player)
+		or not VehicleContract.IsOnFoot(player)
+	then
 		return
 	end
 	local archetype = payload.archetype
@@ -112,10 +116,6 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	if not cost then
 		return
 	end
-	if self._turretService:GetRegisteredCount() >= Config.Turrets.MaximumActive then
-		return
-	end
-
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil

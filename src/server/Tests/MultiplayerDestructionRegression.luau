@@ -4,7 +4,7 @@
 -- as the kaiju, a second joins late, and the pair play through a role roll, a
 -- fight in both directions and a respawn. A third then joins so that there are two
 -- cities to defend: one falls, its commander evacuates and repairs the other, and
--- finally the kaiju quits. See
+-- the kaiju quits. Last, people come and go during a countdown. See
 -- docs/MULTIPLAYER_TESTING.md for how to run it and what it does not prove.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -22,9 +22,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
-type RoundService = { GetPhase: (self: RoundService) -> string }
+type RoundService = { GetPhase: (self: RoundService) -> string, _endsAt: number? }
 
 local MultiplayerDestructionRegression = {}
 
@@ -274,8 +276,119 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					.. `kaiju {kaijuView.role} fire {kaijuView.hasFire} zoom {kaijuView.cameraMax}`
 			end)
 
-			-- A commander cannot use kaiju attacks, but their blaster works.
 			local humanRoot, kaijuRoot = rootOf(human), rootOf(kaiju)
+
+			-- A gun is captured by standing at it, and is nobody's again next round.
+			local captured: Model? = nil
+			for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+				if
+					gun:IsA("Model")
+					and gun:GetAttribute("HomeCityId") == (assigned :: any).cityId
+					and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) ~= true
+				then
+					captured = gun
+					break
+				end
+			end
+			assert(captured, "no gun in the commander's city")
+			local cityGun = captured :: Model
+			local hubFrame = humanRoot.CFrame
+			humanRoot.CFrame = cityGun:GetPivot() * CFrame.new(9, 4, 9)
+			expect("standing at a gun captures it for the commander", 9, function()
+				return cityGun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+					and cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId)
+						== human.UserId
+			end)
+			humanRoot.CFrame = hubFrame
+			task.wait(1)
+
+			-- A built gun survives one charge, falls to the next blows, and its wreck
+			-- clears away so that the spot can be used again.
+			local character = human.Character :: Model
+			local buildSpot: Vector3? = nil
+			for ring = 22, 40, 6 do
+				for angle = 0, 345, 15 do
+					local offset = CFrame.Angles(0, math.rad(angle), 0) * Vector3.new(0, 14, ring)
+					local params = RaycastParams.new()
+					params.FilterDescendantsInstances = { character }
+					local ground = workspace:Raycast(
+						humanRoot.Position + offset,
+						Vector3.new(0, -32, 0),
+						params
+					)
+					if
+						ground
+						and not TurretPlacementRules.Problem(
+							human,
+							character,
+							ground,
+							{ character } :: { Instance }
+						)
+					then
+						buildSpot = ground.Position
+						break
+					end
+				end
+				if buildSpot then
+					break
+				end
+			end
+			assert(buildSpot, "nowhere to build a gun")
+			testRemote:FireClient(human, {
+				command = "turret",
+				request = { action = "place", archetype = "Minigun", position = buildSpot },
+			})
+			local built: Model? = nil
+			expect("the commander builds a gun", 5, function()
+				for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+					if
+						gun:IsA("Model")
+						and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
+					then
+						built = gun
+						return true
+					end
+				end
+				return false
+			end)
+			local gun = built :: Model
+			local function gunHealth(): number
+				return gun:GetAttribute(TurretContract.Attribute.Health) :: number
+			end
+			-- Out of reach of what happens to the gun.
+			humanRoot.Anchored = true
+			humanRoot.CFrame = hubFrame + Vector3.new(0, 300, 0)
+			local charger = humanoidOf(kaiju) :: Humanoid
+			charger.MaxHealth, charger.Health = 1e6, 1e6
+			local gunAt = gun:GetPivot().Position
+			local lane = Vector3.new(gunAt.X, gunAt.Y + 28, gunAt.Z + 40)
+			kaiju:RequestStreamAroundAsync(lane, 5)
+			kaijuRoot.CFrame = CFrame.lookAt(lane, lane - Vector3.zAxis)
+			task.wait(0.5)
+			local sound = gunHealth()
+			testRemote:FireClient(
+				kaiju,
+				{ command = "ability", abilityId = "charge", aimDirection = -Vector3.zAxis }
+			)
+			task.wait(1.5)
+			expect("a charge hits a gun once", 0, function()
+				return gunHealth() == sound - Config.Combat.ChargeTurretDamage
+			end, function()
+				return `{sound} to {gunHealth()}`
+			end)
+			kaijuRoot.Anchored = true
+			local stance = Vector3.new(gunAt.X, gunAt.Y + 13, gunAt.Z + 30)
+			kaijuRoot.CFrame = CFrame.lookAt(stance, stance - Vector3.zAxis)
+			task.wait(0.5)
+			testRemote:FireClient(kaiju, { command = "attack", hits = 6 })
+			expect("Smashes finish the gun and its wreck clears away", 14, function()
+				return gun.Parent == nil
+			end, function()
+				return `health {gunHealth()}`
+			end)
+			kaijuRoot.Anchored = false
+
+			-- A commander cannot use kaiju attacks, but their blaster works.
 			humanRoot.Anchored, kaijuRoot.Anchored = true, true
 			humanRoot.CFrame = face
 			testRemote:FireClient(human, { command = "attack", hits = 1 })
@@ -338,6 +451,9 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					end
 				end
 				return roundService:GetPhase() == "Active" and attackers == 1 and #commanders == 2
+			end)
+			expect("last round's guns belong to nobody", 1, function()
+				return cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId) == 0
 			end)
 			local evacuee, host = commanders[1], commanders[2]
 			local lostCity = tostring(evacuee:GetAttribute("AssignedCityId"))
@@ -477,6 +593,61 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 						(isDeployed(a, PlayerRole.Kaiju) and isDeployed(b, PlayerRole.Human))
 						or (isDeployed(b, PlayerRole.Kaiju) and isDeployed(a, PlayerRole.Human))
 					)
+			end)
+
+			-- Coming or going during the countdown redraws the teams in time.
+			local departing = if isDeployed(evacuee, PlayerRole.Kaiju) then evacuee else host
+			local ended = humanoidOf(departing) :: Humanoid
+			ended.Health = 0
+			expect("the last countdown begins", 40, function()
+				return roundService:GetPhase() == "Countdown"
+			end)
+			-- Long enough for another copy of the game to start.
+			roundService._endsAt = workspace:GetServerTimeNow() + 90
+			local alreadyHere = {} :: { [Player]: boolean }
+			for _, player in Players:GetPlayers() do
+				alreadyHere[player] = true
+			end
+			StudioTestService:AddPlayers(1)
+			local arrival: Player? = nil
+			expect("someone arriving in the countdown joins the round", 80, function()
+				for _, player in Players:GetPlayers() do
+					if not alreadyHere[player] then
+						arrival = player
+					end
+				end
+				local role = if arrival
+					then (arrival :: Player):GetAttribute(PlayerRole.Attribute)
+					else nil
+				return role == PlayerRole.Human or role == PlayerRole.Kaiju
+			end)
+			expect("the arrival is ready", 40, function()
+				return ready[arrival :: Player] == true
+			end)
+			roundService._endsAt = workspace:GetServerTimeNow() + 30
+			local quitter = evacuee
+			for _, player in Players:GetPlayers() do
+				if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then
+					quitter = player
+				end
+			end
+			testRemote:FireClient(quitter, { command = "leave" })
+			expect("the kaiju leaving the countdown is replaced", 25, function()
+				local attackers = 0
+				for _, player in Players:GetPlayers() do
+					if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then
+						attackers += 1
+					end
+				end
+				return #Players:GetPlayers() == 2 and attackers == 1
+			end)
+			expect("and that round starts with a kaiju and a commander", 45, function()
+				local attackers, defenders = 0, 0
+				for _, player in Players:GetPlayers() do
+					attackers += if isDeployed(player, PlayerRole.Kaiju) then 1 else 0
+					defenders += if isDeployed(player, PlayerRole.Human) then 1 else 0
+				end
+				return roundService:GetPhase() == "Active" and attackers == 1 and defenders == 1
 			end)
 		end)
 

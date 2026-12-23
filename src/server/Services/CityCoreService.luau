@@ -9,7 +9,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local StreamHold = require(script.Parent.Parent.World.StreamHold)
 local Types = require(ReplicatedStorage.Shared.Types)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 type CoreSnapshot = Types.CoreSnapshot
 type DestructionState = Types.DestructionState
@@ -380,10 +382,8 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 		then hub.Position + Vector3.new(0, 5, 0)
 		else record.linkedStructure:GetPivot().Position + Vector3.new(60, 8, 60)
 	root.CFrame = CFrame.new(dest)
-	task.spawn(function()
-		player:RequestStreamAroundAsync(dest, 4)
-	end)
 	root.AssemblyLinearVelocity = Vector3.zero
+	StreamHold.Begin(player, character, root)
 	self._assignedCities[player.UserId] = targetCityId
 	player:SetAttribute("AssignedCityId", targetCityId)
 	player:SetAttribute("NeedsEvacuation", false)
@@ -395,6 +395,7 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 	if
 		not PlayerRole.IsHuman(player)
 		or not self._economyService
+		or not VehicleContract.IsOnFoot(player)
 		or (self._roundService and self._roundService:GetPhase() ~= "Active")
 	then
 		return false
@@ -513,8 +514,8 @@ function CityCoreService:HandleStructureState(
 	end
 end
 
+-- Called while a round snapshot is being built, so it must not publish one.
 function CityCoreService:SyncCoreHealth()
-	local changed = false
 	for _, record in self._cores do
 		if
 			record.active
@@ -525,12 +526,8 @@ function CityCoreService:SyncCoreHealth()
 				record.linkedStructure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
 			if type(current) == "number" and current ~= record.health then
 				record.health = math.max(0, current)
-				changed = true
 			end
 		end
-	end
-	if changed then
-		self._onCoreChanged()
 	end
 end
 
