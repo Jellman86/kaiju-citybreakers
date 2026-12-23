@@ -153,6 +153,8 @@ function FactoryObjectiveController:_register(instance: Instance)
 			and authoredRadius == authoredRadius
 		then math.max(1, authoredRadius)
 		else Config.Factories.DefaultCaptureRadius
+	ring.InnerRadius = ring.Radius - 1.6
+	ring.CFrame = CFrame.Angles(math.pi / 2, 0, 0)
 	ring.ZIndex = 1
 	ring.Parent = zone
 

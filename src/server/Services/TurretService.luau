@@ -207,8 +207,16 @@ function TurretService:_setPresentation(record: TurretRecord, state: string, tea
 		return
 	end
 	local colorKey = if state == TurretContract.State.Contested then "Contested" else team
-	zone.Color = TEAM_COLORS[colorKey] or TEAM_COLORS.Neutral
-	zone.Transparency = if state == TurretContract.State.Capturing then 0.48 else 0.72
+	local color = TEAM_COLORS[colorKey] or TEAM_COLORS.Neutral
+	local capturing = state == TurretContract.State.Capturing
+	local ring = zone:FindFirstChild("CaptureRing")
+	if ring and ring:IsA("CylinderHandleAdornment") then
+		ring.Color3 = color
+		ring.Transparency = if capturing then 0.1 else 0.45
+		return
+	end
+	zone.Color = color
+	zone.Transparency = if capturing then 0.48 else 0.72
 end
 
 function TurretService:_setCaptureState(

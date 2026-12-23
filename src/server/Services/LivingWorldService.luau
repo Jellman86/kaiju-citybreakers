@@ -164,6 +164,7 @@ function LivingWorldService:_placeTurrets(
 			)
 			turret:SetAttribute("HomeCityId", city.cityId)
 			self:_seatOnGround(turret, site, 3)
+			self:_drawCaptureRing(turret, site)
 			turret.Parent = folder
 			CollectionService:AddTag(turret, TurretContract.Tag)
 
@@ -181,6 +182,28 @@ function LivingWorldService:_placeTurrets(
 			end
 		end
 	end
+end
+
+-- Shows the real capture radius as a thin ring instead of a filled disc.
+function LivingWorldService:_drawCaptureRing(turret: Model, site: CFrame)
+	local zone = turret:FindFirstChild("CaptureZone", true)
+	if not zone or not zone:IsA("BasePart") then
+		return
+	end
+	zone.Transparency = 1
+	local radius = turret:GetAttribute(TurretContract.Attribute.CaptureRadius)
+	local ring = Instance.new("CylinderHandleAdornment")
+	ring.Name = "CaptureRing"
+	ring.Adornee = zone
+	ring.Radius = if type(radius) == "number" then radius else 32
+	ring.InnerRadius = ring.Radius - 1.1
+	ring.Height = 0.3
+	ring.Color3 = Color3.fromRGB(96, 224, 232)
+	ring.Transparency = 0.45
+	ring.CFrame = zone.CFrame:ToObjectSpace(
+		CFrame.new(site.Position + Vector3.new(0, 0.7, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
+	)
+	ring.Parent = zone
 end
 
 -- Rests a model on the ground using its solid, visible geometry; capture-zone
@@ -287,6 +310,10 @@ function LivingWorldService:_placeFactories(world: Instance, plan: WorldPlan.Pla
 			end
 		end
 		move(FactoryContract.Authoring.CaptureZoneName, CFrame.new(0, 0.6, -16))
+		local zone = factory:FindFirstChild(FactoryContract.Authoring.CaptureZoneName)
+		if zone and zone:IsA("BasePart") then
+			zone.Transparency = 1
+		end
 		move(FactoryContract.Authoring.TankSpawnName, CFrame.new(0, 2, -30))
 		move(FactoryContract.Authoring.HelicopterSpawnName, CFrame.new(30, 70, -10))
 
@@ -581,7 +608,16 @@ function LivingWorldService:Start()
 		folder:SetAttribute(name, nil)
 	end
 
-	for _, name in { "HeliBody", "HeliTailRotor", "ReconBuggy" } do
+	for _, name in
+		{
+			"HeliBody",
+			"HeliTailRotor",
+			"ReconBuggy",
+			"TankHull",
+			"TankTurret",
+			"TankBarrel",
+		}
+	do
 		task.spawn(PropKit.Load, name)
 	end
 	local plan = WorldPlan.Get()

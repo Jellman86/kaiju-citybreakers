@@ -11,6 +11,7 @@ local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
@@ -277,6 +278,21 @@ local function makePart(
 	return part
 end
 
+-- Swaps in a generated mesh when it has loaded; otherwise the plain part stays.
+local function meshPart(parent: Instance, prop: string, name: string, scale: number): MeshPart?
+	local part = PropKit.Clone(prop, scale)
+	if part then
+		part.Name = name
+		part.CanQuery = true
+		part.CastShadow = true
+		part.Parent = parent
+	end
+	return part
+end
+
+local TANK_SCALE = 1.65
+local HELICOPTER_SCALE = 1.7
+
 local function makeVehicleProxy(archetype: VehicleArchetype): (
 	Model,
 	BasePart,
@@ -338,6 +354,21 @@ local function makeVehicleProxy(archetype: VehicleArchetype): (
 		barrel.CFrame = CFrame.new(0, 5.7, -8)
 		aimPart = turret
 		barrelPart = barrel
+		local hullMesh = meshPart(model, "TankHull", "Hull", TANK_SCALE)
+		local turretMesh = meshPart(model, "TankTurret", "Turret", TANK_SCALE)
+		local barrelMesh =
+			meshPart(model, "TankBarrel", VehicleContract.Authoring.BarrelName, TANK_SCALE)
+		if hullMesh and turretMesh and barrelMesh then
+			hullMesh.CFrame = CFrame.new(0, hullMesh.Size.Y / 2, 0)
+			turretMesh.CFrame = CFrame.new(0, hullMesh.Size.Y + turretMesh.Size.Y * 0.36, 0.6)
+			barrelMesh.CFrame = turretMesh.CFrame
+				* CFrame.new(0, 0, -(turretMesh.Size.Z + barrelMesh.Size.Z) / 2 + 1)
+			for _, plain in { hull, tracksLeft, tracksRight, turret, barrel } do
+				plain:Destroy()
+			end
+			aimPart = turretMesh
+			barrelPart = barrelMesh
+		end
 
 		local seat = Instance.new("VehicleSeat")
 		seat.Name = VehicleContract.Authoring.DriverSeatName
@@ -400,6 +431,18 @@ local function makeVehicleProxy(archetype: VehicleArchetype): (
 		)
 		skids.CFrame = CFrame.new(0, -4, 1)
 		aimPart = body
+		local bodyMesh = meshPart(model, "HeliBody", "Fuselage", HELICOPTER_SCALE)
+		if bodyMesh then
+			body:Destroy()
+			tail:Destroy()
+			skids:Destroy()
+			bodyMesh.CFrame = CFrame.new(0, -1, 0)
+			rotor.CFrame = CFrame.new(0, bodyMesh.Size.Y / 2 - 0.4, -1)
+			aimPart = bodyMesh
+		end
+		local crossRotor = rotor:Clone()
+		crossRotor.CFrame = rotor.CFrame * CFrame.Angles(0, math.pi / 2, 0)
+		crossRotor.Parent = model
 	end
 	model.PrimaryPart = root
 	for _, descendant in model:GetDescendants() do
@@ -1109,7 +1152,8 @@ function FactoryService:_setVehicleAim(record: VehicleRecord, targetPosition: Ve
 		return
 	end
 	local direction = offset.Unit
-	local barrelCenter = origin + direction * (barrel.Size.Z * 0.5 + 1.8)
+	local reach = barrel.Size.Z * 0.5 + turret.Size.Z * 0.5 - (turret.Size.Z * 0.12 + 1.2)
+	local barrelCenter = origin + direction * reach
 	barrel.CFrame = CFrame.lookAt(barrelCenter, barrelCenter + direction)
 end
 

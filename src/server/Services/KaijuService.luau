@@ -5,6 +5,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BrontideBody = require(script.Parent.Parent.World.BrontideBody)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -14,10 +15,6 @@ type ControlGrantedCallback = (player: Player) -> ()
 type Role = PlayerRole.Value
 type LobbySpawnProvider = () -> BasePart?
 
-local BODY_COLOR = Color3.fromRGB(31, 48, 55)
-local ARMOR_COLOR = Color3.fromRGB(22, 33, 42)
-local ENERGY_COLOR = Color3.fromRGB(53, 225, 211)
-local EYE_COLOR = Color3.fromRGB(255, 190, 64)
 local SPAWN_CLEARANCE_STUDS = 1
 
 local function scaledOffset(offset: CFrame, scale: number): CFrame
@@ -66,15 +63,25 @@ local function createShellPart(
 	offset: CFrame,
 	color: Color3,
 	material: Enum.Material,
-	shape: Enum.PartType
-): Part
-	local part = Instance.new("Part")
+	shape: string
+): BasePart
+	local part: BasePart
+	if shape == "Wedge" then
+		part = Instance.new("WedgePart")
+	else
+		part = Instance.new("Part")
+		if shape == "Ellipsoid" then
+			-- Ball parts cannot stretch, so rounded anatomy uses a sphere mesh.
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = part
+		end
+	end
 	part.Name = name
 	part.Size = size
 	part.CFrame = target.CFrame * offset
 	part.Color = color
 	part.Material = material
-	part.Shape = shape
 	part.Anchored = false
 	part.CanCollide = false
 	part.CanQuery = false
@@ -107,7 +114,7 @@ local function attachShellPart(
 	offset: CFrame,
 	color: Color3,
 	material: Enum.Material,
-	shape: Enum.PartType
+	shape: string
 )
 	local target = getBodyPart(character, targetName)
 	if target then
@@ -155,300 +162,16 @@ local function createBrontideShell(character: Model)
 	shell.Parent = character
 	createHeadAimPivot(character, shell)
 
-	attachShellPart(
-		character,
-		shell,
-		"UpperTorso",
-		"Chest",
-		Vector3.new(10, 7.5, 6),
-		CFrame.new(0, 0.3, 0),
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Block
-	)
-	attachShellPart(
-		character,
-		shell,
-		"LowerTorso",
-		"Belly",
-		Vector3.new(7.5, 4.5, 5.5),
-		CFrame.new(0, 0, 0),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Block
-	)
-	attachShellPart(
-		character,
-		shell,
-		"UpperTorso",
-		"LeftShoulder",
-		Vector3.new(5, 5, 5),
-		CFrame.new(-5.2, 1.5, 0),
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"UpperTorso",
-		"RightShoulder",
-		Vector3.new(5, 5, 5),
-		CFrame.new(5.2, 1.5, 0),
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"Skull",
-		Vector3.new(7, 5.8, 6.5),
-		CFrame.new(0, 0.2, 0),
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"Muzzle",
-		Vector3.new(5.8, 2.8, 5),
-		CFrame.new(0, -1.1, -4),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Block
-	)
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"LeftEye",
-		Vector3.new(0.8, 0.8, 0.8),
-		CFrame.new(-1.65, 0.65, -3),
-		EYE_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"RightEye",
-		Vector3.new(0.8, 0.8, 0.8),
-		CFrame.new(1.65, 0.65, -3),
-		EYE_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"CrownLeft",
-		Vector3.new(1.4, 4.5, 1.4),
-		CFrame.new(-2, 3, 0.4) * CFrame.Angles(0, 0, math.rad(-24)),
-		ENERGY_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Block
-	)
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"CrownCentre",
-		Vector3.new(1.6, 5.5, 1.6),
-		CFrame.new(0, 3.5, 0.8) * CFrame.Angles(math.rad(-10), 0, 0),
-		ENERGY_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Block
-	)
-	attachShellPart(
-		character,
-		shell,
-		"HeadAimPivot",
-		"CrownRight",
-		Vector3.new(1.4, 4.5, 1.4),
-		CFrame.new(2, 3, 0.4) * CFrame.Angles(0, 0, math.rad(24)),
-		ENERGY_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Block
-	)
-
-	attachShellPart(
-		character,
-		shell,
-		"LeftUpperArm",
-		"LeftUpperArmShell",
-		Vector3.new(4.2, 7.5, 4.2),
-		CFrame.identity,
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"RightUpperArm",
-		"RightUpperArmShell",
-		Vector3.new(4.2, 7.5, 4.2),
-		CFrame.identity,
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"LeftLowerArm",
-		"LeftForearmShell",
-		Vector3.new(4.5, 7, 4.5),
-		CFrame.new(0, -0.2, 0),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"RightLowerArm",
-		"RightForearmShell",
-		Vector3.new(4.5, 7, 4.5),
-		CFrame.new(0, -0.2, 0),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"LeftHand",
-		"LeftClaw",
-		Vector3.new(5.5, 2.4, 6),
-		CFrame.new(0, -0.5, -1.2),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"RightHand",
-		"RightClaw",
-		Vector3.new(5.5, 2.4, 6),
-		CFrame.new(0, -0.5, -1.2),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-
-	attachShellPart(
-		character,
-		shell,
-		"LeftUpperLeg",
-		"LeftThighShell",
-		Vector3.new(5.2, 8, 5.2),
-		CFrame.identity,
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"RightUpperLeg",
-		"RightThighShell",
-		Vector3.new(5.2, 8, 5.2),
-		CFrame.identity,
-		BODY_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"LeftLowerLeg",
-		"LeftShinShell",
-		Vector3.new(4.7, 7.5, 4.7),
-		CFrame.identity,
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"RightLowerLeg",
-		"RightShinShell",
-		Vector3.new(4.7, 7.5, 4.7),
-		CFrame.identity,
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Ball
-	)
-	attachShellPart(
-		character,
-		shell,
-		"LeftFoot",
-		"LeftFootShell",
-		Vector3.new(5.5, 2.5, 8),
-		CFrame.new(0, -0.2, -1.5),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Block
-	)
-	attachShellPart(
-		character,
-		shell,
-		"RightFoot",
-		"RightFootShell",
-		Vector3.new(5.5, 2.5, 8),
-		CFrame.new(0, -0.2, -1.5),
-		ARMOR_COLOR,
-		Enum.Material.Slate,
-		Enum.PartType.Block
-	)
-
-	for index = 1, 4 do
-		local height = 5 - index * 0.55
-		attachShellPart(
-			character,
-			shell,
-			if index <= 2 then "UpperTorso" else "LowerTorso",
-			`EnergySpine{index}`,
-			Vector3.new(1.4, height, 1.4),
-			CFrame.new(0, 3.2 - index * 2.25, 3.5) * CFrame.Angles(math.rad(38), 0, math.rad(45)),
-			ENERGY_COLOR,
-			Enum.Material.Neon,
-			Enum.PartType.Block
-		)
-	end
-
-	for index = 1, 5 do
-		local width = 4.8 - index * 0.55
-		attachShellPart(
-			character,
-			shell,
-			"LowerTorso",
-			`Tail{index}`,
-			Vector3.new(width, width, 4.8),
-			CFrame.new(0, -0.7 - index * 0.45, 3.5 + index * 3.35)
-				* CFrame.Angles(math.rad(8 + index * 2), 0, 0),
-			if index == 5 then ENERGY_COLOR else BODY_COLOR,
-			if index == 5 then Enum.Material.Neon else Enum.Material.Slate,
-			Enum.PartType.Ball
-		)
-	end
+	BrontideBody.Attach(function(target, name, size, offset, color, material, shape)
+		attachShellPart(character, shell, target, name, size, offset, color, material, shape)
+	end)
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReadabilityOutline"
 	highlight.Adornee = shell
 	highlight.FillTransparency = 1
 	highlight.OutlineColor = Color3.fromRGB(13, 26, 31)
-	highlight.OutlineTransparency = 0.25
+	highlight.OutlineTransparency = 0.45
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = shell
 end
