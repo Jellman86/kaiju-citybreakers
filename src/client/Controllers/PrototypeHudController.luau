@@ -72,7 +72,7 @@ function PrototypeHudController:Start()
 		"Title",
 		UDim2.new(0.5, 0, 0, 8),
 		UDim2.new(0.9, 0, 0, 44),
-		"BRONTIDE: CITYBREAKERS",
+		"KAIJU: CITYBREAKERS",
 		24,
 		screenGui
 	)

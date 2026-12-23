@@ -1,5 +1,7 @@
 # Hand-authored map workflow
 
+> **Since M8 the playable map is generated.** `WorldPlan` lays out the island from a seed and the captured models below are no longer what players see. This workflow still works for landmarks and for capturing a hand-made place. To change the island itself, edit `src/shared/World/WorldPlan.luau`. See the 2026-12-23 entries in [DECISIONS.md](DECISIONS.md).
+
 The playable environment is authored visually in Roblox Studio. `Workspace.KaijuFeelLab` owns roads, buildings, props, landmarks, tags, attributes, and destruction packages; `Workspace.Terrain` owns sculpted land and water. Rojo-managed scripts remain owned by `src/` and must not be edited in Studio.
 
 The canonical map sources are:

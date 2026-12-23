@@ -5,10 +5,11 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BrontideRig = require(script.Parent.Parent.World.BrontideRig)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 
@@ -58,6 +59,9 @@ function KaijuService.new(
 	self._kaijuPlayer = nil :: Player?
 	self._roundActive = false
 	self._activeCityCount = 1
+	self._roundKind = nil :: KaijuRoster.Kind?
+	-- Which kaiju the computer brings next; it takes turns.
+	self._aiKindIndex = Random.new():NextInteger(1, #KaijuRoster.Order)
 	self._stopped = false
 
 	return self
@@ -167,6 +171,28 @@ function KaijuService:SetKaijuOptOut(player: Player, optOut: boolean)
 	player:SetAttribute("KaijuOptOut", optOut)
 end
 
+-- Takes effect from the next time a round starts, never in the middle of one.
+function KaijuService:SetKaijuChoice(player: Player, kindId: string): boolean
+	local kind = KaijuRoster.Find(kindId)
+	if not kind or player:GetAttribute(KaijuRoster.ChoiceAttribute) == kind.id then
+		return false
+	end
+	player:SetAttribute(KaijuRoster.ChoiceAttribute, kind.id)
+	return true
+end
+
+-- The kaiju for this round, or the one the coming round will bring.
+function KaijuService:GetRoundKind(): KaijuRoster.Kind
+	if self._roundKind then
+		return self._roundKind
+	end
+	local kaijuPlayer = self._kaijuPlayer
+	if kaijuPlayer then
+		return KaijuRoster.Get(kaijuPlayer:GetAttribute(KaijuRoster.ChoiceAttribute))
+	end
+	return KaijuRoster.Order[self._aiKindIndex]
+end
+
 function KaijuService:AssignRolesForRound(
 	activeCityCount: number
 ): (Player?, { Player }, { Player }, { string })
@@ -183,7 +209,7 @@ function KaijuService:AssignRolesForRound(
 	end
 
 	-- When everybody would rather defend, nobody is drawn and the computer
-	-- plays Brontide. That is also how one person can defend a city alone.
+	-- plays the kaiju. That is also how one person can defend a city alone.
 	local everyoneOptedOut = #candidates > 0
 	for _, candidate in candidates do
 		everyoneOptedOut = everyoneOptedOut and candidate.optOut
@@ -215,6 +241,20 @@ end
 
 function KaijuService:SetRoundActive(active: boolean)
 	self._roundActive = active
+	if active then
+		self._roundKind = self:GetRoundKind()
+	else
+		if self._roundKind and not self._kaijuPlayer then
+			self._aiKindIndex = self._aiKindIndex % #KaijuRoster.Order + 1
+		end
+		self._roundKind = nil
+	end
+	if self._kaijuPlayer then
+		self._kaijuPlayer:SetAttribute(
+			KaijuRoster.ActiveAttribute,
+			if self._roundKind then self._roundKind.id else nil
+		)
+	end
 	for _, player in Players:GetPlayers() do
 		if not active then
 			self:_setRole(player, PlayerRole.Spectator)
@@ -251,7 +291,7 @@ function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
 		local base = if self._kaijuPlayer
 			then Config.StarterKaiju.WalkSpeed
 			else Config.AiKaiju.WalkSpeed
-		humanoid.WalkSpeed = base * math.clamp(multiplier, 0.5, 2)
+		humanoid.WalkSpeed = base * self:GetRoundKind().speed * math.clamp(multiplier, 0.5, 2)
 	end
 end
 
@@ -265,8 +305,9 @@ end
 
 -- What this round's kaiju starts with; more cities mean more guns against it.
 function KaijuService:GetStartingKaijuHealth(): number
-	return Config.Round.KaijuHealthBase
+	local base = Config.Round.KaijuHealthBase
 		+ math.max(0, self._activeCityCount - 1) * Config.Round.KaijuHealthPerExtraCity
+	return math.round(base * self:GetRoundKind().health)
 end
 
 function KaijuService:GetKaijuPlayer(): Player?
@@ -316,15 +357,16 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 
 	if role == PlayerRole.Kaiju and self._roundActive then
 		character:ScaleTo(Config.StarterKaiju.PrototypeScale)
-		character:SetAttribute("KaijuId", Config.StarterKaiju.Id)
-		BrontideRig.Dress(character)
-		BrontideRig.AddContactHull(character, rootPart)
-		if not BrontideRig.PlaceAtSpawn(character, rootPart, "KaijuSpawn") then
+		local kind = self:GetRoundKind()
+		character:SetAttribute(KaijuRoster.CharacterAttribute, kind.id)
+		KaijuRig.Dress(character, kind.id)
+		KaijuRig.AddContactHull(character, rootPart)
+		if not KaijuRig.PlaceAtSpawn(character, rootPart, "KaijuSpawn") then
 			return
 		end
 		humanoid.MaxHealth = self:GetStartingKaijuHealth()
 		humanoid.BreakJointsOnDeath = false
-		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed
+		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed * kind.speed
 		humanoid.CameraOffset = Vector3.new(0, Config.StarterKaiju.CameraFocusHeight, 0)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
 		humanoid.NameDisplayDistance = 0
@@ -333,13 +375,13 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMinZoomDistance = Config.StarterKaiju.CameraMinZoom
 		player.CameraMaxZoomDistance = Config.StarterKaiju.CameraMaxZoom
 	elseif role == PlayerRole.Human and self._roundActive then
-		character:SetAttribute("KaijuId", nil)
+		character:SetAttribute(KaijuRoster.CharacterAttribute, nil)
 		-- Each commander deploys inside the city they were assigned.
 		local cityId = player:GetAttribute("AssignedCityId")
 		local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 		local citySpawn = `HumanSpawn_{cityId}`
 		if
-			not BrontideRig.PlaceAtSpawn(
+			not KaijuRig.PlaceAtSpawn(
 				character,
 				rootPart,
 				if world and world:FindFirstChild(citySpawn) then citySpawn else "HumanSpawn"
@@ -367,7 +409,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		end)
 	else
 		-- Spectator / Command Overlook staging avatar.
-		character:SetAttribute("KaijuId", nil)
+		character:SetAttribute(KaijuRoster.CharacterAttribute, nil)
 		local lobbySpawn = if self._getLobbySpawn then self._getLobbySpawn() else nil
 		if lobbySpawn then
 			local targetPos = lobbySpawn.Position + Vector3.new(0, 4, 0)
@@ -375,7 +417,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 			rootPart.AssemblyLinearVelocity = Vector3.zero
 			rootPart.AssemblyAngularVelocity = Vector3.zero
 		else
-			BrontideRig.PlaceAtSpawn(character, rootPart, "HumanSpawn")
+			KaijuRig.PlaceAtSpawn(character, rootPart, "HumanSpawn")
 		end
 		humanoid.MaxHealth = Config.Human.MaxHealth
 		humanoid.WalkSpeed = Config.Human.WalkSpeed
@@ -398,7 +440,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 				if self._onKaijuDefeated then
 					self._onKaijuDefeated()
 				end
-				BrontideRig.Topple(character, rootPart)
+				KaijuRig.Topple(character, rootPart)
 				return
 			end
 			local delaySeconds = if self._roundActive
@@ -439,7 +481,7 @@ function KaijuService:_watchPlayer(player: Player)
 		pConns,
 		player.CharacterAppearanceLoaded:Connect(function(character)
 			if self._roles[player] == PlayerRole.Kaiju then
-				BrontideRig.HideAvatar(character)
+				KaijuRig.HideAvatar(character)
 			end
 		end)
 	)

@@ -8,10 +8,17 @@ local TweenService = game:GetService("TweenService")
 
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
+-- A bright bolt that travels from the barrel to where the shot landed.
 type TracerEntry = {
 	part: Part,
-	generation: number,
+	origin: Vector3,
+	direction: Vector3,
+	distance: number,
+	startedAt: number,
+	active: boolean,
 }
+
+type FlashEntry = { part: Part, light: PointLight, expiresAt: number }
 
 type ProjectileEntry = {
 	part: Part,
@@ -55,14 +62,53 @@ type AimEntry = {
 	muzzle: BasePart?,
 	direction: Vector3,
 	restDirection: Vector3,
+	shots: number,
+	recoil: number,
 }
 
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local MAXIMUM_TRACERS = 24
 local MAXIMUM_PROJECTILES = 16
 local MAXIMUM_IMPACTS = 12
 local MAXIMUM_LOCKS = 12
+local MAXIMUM_FLASHES = 14
+
+local TRACER_SPEED = 950
+local TRACER_LENGTH = 15
+local FLASH_SECONDS = 0.055
+-- Hits on the ground and on the kaiju kick up a little dust, but not every shot
+-- of every minigun at once.
+local HIT_PUFF_SPACING = 0.07
+
+-- Where each barrel ends, measured on the models from the muzzle marker. Shots
+-- leave them in turn.
+local BARREL_TIPS: { [string]: { Vector3 } } = {
+	MachineGun = {
+		Vector3.new(-6.9, 3.8, -3.2),
+		Vector3.new(6.9, 1.7, -3.2),
+		Vector3.new(-6.9, 1.7, -3.2),
+		Vector3.new(6.9, 3.8, -3.2),
+	},
+	Minigun = { Vector3.new(-11.5, 4.8, 1.5), Vector3.new(11.5, 4.8, 1.5) },
+	Cannon = { Vector3.new(0, 0.8, -9.9) },
+	Rocket = {
+		Vector3.new(-5.8, 3.4, 3),
+		Vector3.new(5.8, 3.4, 3),
+		Vector3.new(-10.4, 3.4, 3),
+		Vector3.new(10.4, 3.4, 3),
+		Vector3.new(-5.8, -1, 3),
+		Vector3.new(5.8, -1, 3),
+		Vector3.new(-10.4, -1, 3),
+		Vector3.new(10.4, -1, 3),
+	},
+}
+
+-- How far the gun kicks back, how big its flash is.
+local KICK: { [string]: number } = { Bullet = 0.7, Minigun = 0.3, CannonShell = 3.4, Rocket = 1.6 }
+local FLASH_SIZE: { [string]: number } =
+	{ Bullet = 2.6, Minigun = 2.2, CannonShell = 6.5, Rocket = 4.5 }
 
 local TEAM_COLORS = table.freeze({
 	Human = Color3.fromRGB(65, 190, 255),
@@ -94,6 +140,24 @@ local function createTracer(): Part
 	part.Material = Enum.Material.Neon
 	preparePart(part)
 	return part
+end
+
+local function createFlash(): FlashEntry
+	local part = Instance.new("Part")
+	part.Name = "TurretFlash"
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(255, 214, 130)
+	preparePart(part)
+	local round = Instance.new("SpecialMesh")
+	round.MeshType = Enum.MeshType.Sphere
+	round.Parent = part
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 190, 110)
+	light.Range = 26
+	light.Brightness = 3
+	light.Shadows = false
+	light.Parent = part
+	return { part = part, light = light, expiresAt = 0 }
 end
 
 local function createProjectile(): ProjectileEntry
@@ -187,6 +251,9 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 	self._aimByModel = {} :: { [Model]: AimEntry }
 	self._aimByTurretId = {} :: { [string]: AimEntry }
 	self._connections = {} :: { RBXScriptConnection }
+	self._flashes = {} :: { FlashEntry }
+	self._nextFlash = 1
+	self._nextPuffAt = 0
 	self._nextTracer = 1
 	self._nextProjectile = 1
 	self._nextImpact = 1
@@ -194,7 +261,17 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 	self._remoteConnection = nil :: RBXScriptConnection?
 	self._renderConnection = nil :: RBXScriptConnection?
 	for _ = 1, MAXIMUM_TRACERS do
-		table.insert(self._tracers, { part = createTracer(), generation = 0 })
+		table.insert(self._tracers, {
+			part = createTracer(),
+			origin = Vector3.zero,
+			direction = Vector3.zAxis,
+			distance = 0,
+			startedAt = 0,
+			active = false,
+		})
+	end
+	for _ = 1, MAXIMUM_FLASHES do
+		table.insert(self._flashes, createFlash())
 	end
 	for _ = 1, MAXIMUM_PROJECTILES do
 		table.insert(self._projectiles, createProjectile())
@@ -289,6 +366,8 @@ function TurretEffectsController:_registerAim(instance: Instance)
 		muzzle = if muzzle and muzzle:IsA("BasePart") then muzzle else nil,
 		direction = restDirection,
 		restDirection = restDirection,
+		shots = 0,
+		recoil = 0,
 	}
 	self._aimByModel[instance] = entry
 	if turretId then
@@ -315,6 +394,38 @@ function TurretEffectsController:_visualOrigin(turretId: any, fallback: Vector3)
 		return entry.visualMuzzle.Position
 	end
 	return fallback
+end
+
+-- The flash and the kick, for whichever barrel is next. Returns its tip.
+function TurretEffectsController:_fireFrom(
+	turretId: any,
+	effect: string,
+	fallback: Vector3
+): Vector3
+	local entry: AimEntry? = if type(turretId) == "string"
+		then self._aimByTurretId[turretId]
+		else nil
+	local muzzle = if entry then entry.visualMuzzle else nil
+	if not entry or not muzzle or not muzzle:IsDescendantOf(workspace) then
+		return fallback
+	end
+	entry.shots += 1
+	entry.recoil = KICK[effect] or 0
+	local archetype = entry.model:GetAttribute(TurretContract.Attribute.Archetype)
+	local tips = BARREL_TIPS[archetype]
+	local tip = if tips
+		then muzzle.CFrame:PointToWorldSpace(tips[(entry.shots - 1) % #tips + 1])
+		else muzzle.Position
+
+	local flash = self._flashes[self._nextFlash]
+	self._nextFlash = self._nextFlash % #self._flashes + 1
+	local size = (FLASH_SIZE[effect] or 2) * (0.85 + math.random() * 0.3)
+	flash.part.Size = Vector3.new(size, size, size * 1.9)
+	flash.part.CFrame = CFrame.lookAt(tip, tip + entry.direction) * CFrame.new(0, 0, -size * 0.7)
+	flash.part.Transparency = 0.12
+	flash.part.Parent = workspace
+	flash.expiresAt = os.clock() + FLASH_SECONDS
+	return tip
 end
 
 function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
@@ -353,7 +464,9 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 		entry.currentYaw = stepAngle(entry.currentYaw, desiredYaw, alpha)
 		entry.currentPitch += (desiredPitch - entry.currentPitch) * alpha
 		entry.yawMotor.Transform = CFrame.Angles(0, entry.currentYaw, 0)
+		entry.recoil *= math.exp(-13 * math.min(dt, 0.1))
 		entry.pitchMotor.Transform = CFrame.Angles(entry.currentPitch, 0, 0)
+			* CFrame.new(0, 0, entry.recoil)
 		return
 	end
 
@@ -452,24 +565,52 @@ function TurretEffectsController:_showHitscan(payload: any)
 	end
 	self:_cancelLock(payload.turretId)
 	Sfx.Play("Bullet", origin)
+	origin = self:_fireFrom(payload.turretId, effect, origin)
+	local offset = target - origin
+	if offset.Magnitude < 1 or offset.Magnitude > 700 then
+		return
+	end
 	local entry = self._tracers[self._nextTracer]
 	self._nextTracer = self._nextTracer % #self._tracers + 1
-	entry.generation += 1
-	local generation = entry.generation
-	local part = entry.part
-	part.Color = if effect == "Minigun"
-		then Color3.fromRGB(255, 239, 145)
+	entry.origin = origin
+	entry.direction = offset.Unit
+	entry.distance = offset.Magnitude
+	entry.startedAt = os.clock()
+	entry.active = true
+	entry.part.Color = if effect == "Minigun"
+		then Color3.fromRGB(255, 226, 120)
 		else TEAM_COLORS[ownerTeam]
-	local width = if effect == "Minigun" then 0.14 else 0.34
-	origin = self:_visualOrigin(payload.turretId, origin)
-	setLine(part, origin, target, width)
-	part.Transparency = if effect == "Minigun" then 0.15 else 0.06
-	local lifetime = if effect == "Minigun" then 0.045 else 0.09
-	task.delay(lifetime, function()
-		if entry.generation == generation then
-			part.Parent = nil
+	local width = if effect == "Minigun" then 0.42 else 0.6
+	entry.part.Size = Vector3.new(width, width, 1)
+	entry.part.Transparency = 0.05
+end
+
+function TurretEffectsController:_renderTracer(entry: TracerEntry, now: number)
+	local front = (now - entry.startedAt) * TRACER_SPEED
+	local back = math.max(0, front - TRACER_LENGTH)
+	if back >= entry.distance then
+		entry.active = false
+		entry.part.Parent = nil
+		if now >= self._nextPuffAt then
+			self._nextPuffAt = now + HIT_PUFF_SPACING
+			DustPool.Burst(CFrame.new(entry.origin + entry.direction * entry.distance), {
+				count = 2,
+				size = 3.2,
+				speed = 9,
+				lifetime = 0.45,
+				color = Color3.fromRGB(196, 188, 176),
+				spread = 60,
+				opacity = 0.55,
+			})
 		end
-	end)
+		return
+	end
+	front = math.min(math.max(front, 2), entry.distance)
+	local length = math.max(0.5, front - back)
+	local centre = entry.origin + entry.direction * (back + length / 2)
+	entry.part.Size = Vector3.new(entry.part.Size.X, entry.part.Size.Y, length)
+	entry.part.CFrame = CFrame.lookAt(centre, centre + entry.direction)
+	entry.part.Parent = workspace
 end
 
 function TurretEffectsController:_deactivateProjectile(entry: ProjectileEntry)
@@ -508,7 +649,20 @@ function TurretEffectsController:_launchProjectile(payload: any)
 	self:_deactivateProjectile(entry)
 	entry.generation += 1
 	entry.activeId = projectileId
-	entry.origin = self:_visualOrigin(payload.turretId, origin)
+	origin = self:_fireFrom(payload.turretId, effect, origin)
+	DustPool.Burst(CFrame.new(origin), {
+		count = if effect == "Rocket" then 6 else 5,
+		size = if effect == "Rocket" then 6 else 5,
+		speed = 10,
+		lifetime = 0.9,
+		color = Color3.fromRGB(176, 172, 168),
+		area = Vector3.one * 2,
+		spread = 70,
+		opacity = 0.5,
+	})
+	-- Felt by whoever is at the gun, and barely by anyone else.
+	CameraShake.AddAt(origin, if effect == "Rocket" then 0.12 else 0.22, 70)
+	entry.origin = origin
 	entry.velocity = velocity
 	entry.startedAt = os.clock()
 	entry.expiresAt = entry.startedAt + lifetime + 0.35
@@ -641,6 +795,16 @@ function TurretEffectsController:_render(now: number, dt: number)
 	for _, entry in self._aimByModel do
 		self:_renderAim(entry, dt)
 	end
+	for _, entry in self._tracers do
+		if entry.active then
+			self:_renderTracer(entry, now)
+		end
+	end
+	for _, flash in self._flashes do
+		if flash.part.Parent and now >= flash.expiresAt then
+			flash.part.Parent = nil
+		end
+	end
 	for _, entry in self._projectiles do
 		if entry.activeId then
 			if now >= entry.expiresAt then
@@ -736,6 +900,10 @@ function TurretEffectsController:Destroy()
 	for _, entry in self._locks do
 		entry.part:Destroy()
 	end
+	for _, flash in self._flashes do
+		flash.part:Destroy()
+	end
+	table.clear(self._flashes)
 	table.clear(self._tracers)
 	table.clear(self._projectiles)
 	table.clear(self._impacts)

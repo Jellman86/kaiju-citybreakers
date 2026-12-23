@@ -10,13 +10,15 @@ local HudScale = require(script.Parent.HudScale)
 local ScreenMarker = {}
 
 local SIDE_FRACTION = 0.1
-local SIDE_MINIMUM = 80
+local SIDE_MINIMUM = 88
 local TOP = 104
 local BOTTOM = 150
 -- Touch screens have the thumbstick and buttons down there.
 local TOUCH_BOTTOM = 230
 -- The minimap and the buttons below it, measured from the top right corner.
 local FULL_CORNER = Vector2.new(250, 320)
+-- On a phone the kaiju's Bio-Energy bar sits in the top left corner instead.
+local COMPACT_LEFT_CORNER = Vector2.new(250, 100)
 
 export type Placement = { position: Vector2, inside: boolean, direction: Vector2 }
 
@@ -69,6 +71,13 @@ function ScreenMarker.Place(
 	position -= Vector2.new(0, if position.Y > view.Y / 2 then lift or 0 else -(lift or 0))
 	if position.X > view.X - corner.X and position.Y < corner.Y then
 		position = Vector2.new(view.X - corner.X, position.Y)
+	end
+	if
+		HudScale.IsCompact()
+		and position.X < COMPACT_LEFT_CORNER.X
+		and position.Y < COMPACT_LEFT_CORNER.Y
+	then
+		position = Vector2.new(position.X, COMPACT_LEFT_CORNER.Y)
 	end
 	return { position = position, inside = false, direction = offset.Unit }
 end

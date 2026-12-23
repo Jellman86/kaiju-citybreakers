@@ -7,8 +7,10 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local HudScale = require(script.Parent.Parent.HudScale)
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -24,6 +26,7 @@ local COLOR_MUTED = Color3.fromRGB(162, 180, 200)
 local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
 local COLOR_AMBER = Color3.fromRGB(255, 186, 62)
 local COLOR_RED = Color3.fromRGB(239, 82, 72)
+local COLOR_BLUE = Color3.fromRGB(92, 170, 255)
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -50,11 +53,21 @@ end
 
 local function getControlsSummary(preferredInput: Enum.PreferredInput): string
 	if preferredInput == Enum.PreferredInput.Touch then
-		return "Touch: Left stick move • Tap SMASH / CHARGE / BEAM (Kaiju) or FIRE (Defender) • Tap prompt to drive"
+		return "Touch: Left stick move • Tap SMASH / CHARGE / BEAM or QUAKE (Kaiju) or FIRE (Defender) • Tap prompt to drive"
 	elseif preferredInput == Enum.PreferredInput.Gamepad then
-		return "Gamepad: Sticks move/look • RT Smash/Fire • LT/B Charge • X Beam • ButtonX Drive/Exit"
+		return "Gamepad: Sticks move/look • RT Smash/Fire • LT/B Charge • X Beam or Quake • ButtonX Drive/Exit"
 	end
-	return "Desktop: WASD move • Mouse aim • LMB/E Smash or Fire • Q/Shift Charge • RMB/R Beam • E Drive/Exit"
+	return "Desktop: WASD move • Mouse aim • LMB/E Smash or Fire • Q/Shift Charge • RMB/R Beam or Quake • E Drive/Exit"
+end
+
+-- Names the city this commander was given, and what holding it is worth.
+local function commanderBrief(): string
+	local cityId = player:GetAttribute("AssignedCityId")
+	local city = if type(cityId) == "string" then CityCoreContract.GetDefinition(cityId) else nil
+	if not city then
+		return "DEFEND THE CITY!\nBuild guns and protect the core"
+	end
+	return `DEFEND {string.upper(city.displayName)}!\n{CityCoreContract.PerkLabel[city.perk] or ""}`
 end
 
 local HudController = {}
@@ -413,13 +426,20 @@ function HudController:_setKaijuOptOut(optOut: boolean)
 	self._playerSettingsRemote:FireServer({ kaijuOptOut = optOut })
 end
 
--- Which side to play next, asked between rounds where everyone can see it.
+function HudController:_chooseKaiju(kindId: string)
+	player:SetAttribute(KaijuRoster.ChoiceAttribute, kindId)
+	self._kaijuOptOut = false
+	player:SetAttribute("KaijuOptOut", false)
+	self._playerSettingsRemote:FireServer({ kaijuOptOut = false, kaijuChoice = kindId })
+end
+
+-- Who to play next, asked between rounds where everyone can see it.
 function HudController:_buildRolePicker(parent: ScreenGui): Frame
 	local picker = Instance.new("Frame")
 	picker.Name = "RolePicker"
 	picker.AnchorPoint = Vector2.new(0.5, 0)
 	picker.Position = UDim2.new(0.5, 0, 0.44, 104)
-	picker.Size = UDim2.new(0.76, 0, 0, 84)
+	picker.Size = UDim2.new(0.84, 0, 0, 92)
 	picker.BackgroundColor3 = COLOR_BG
 	picker.BackgroundTransparency = 0.08
 	picker.BorderSizePixel = 0
@@ -432,7 +452,7 @@ function HudController:_buildRolePicker(parent: ScreenGui): Frame
 		picker.Position = UDim2.new(0.5, 0, 0.44, math.round(104 * HudScale.Get(0.72)))
 	end)
 	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(440, 84)
+	constraint.MaxSize = Vector2.new(560, 92)
 	constraint.Parent = picker
 
 	local caption = Instance.new("TextLabel")
@@ -445,40 +465,61 @@ function HudController:_buildRolePicker(parent: ScreenGui): Frame
 	caption.Text = "I WANT TO PLAY AS"
 	caption.Parent = picker
 
-	local function option(name: string, label: string, scale: number, accent: Color3): TextButton
+	local count = #KaijuRoster.Order + 1
+	local function option(
+		index: number,
+		name: string,
+		label: string,
+		detail: string,
+		accent: Color3
+	): TextButton
 		local button = Instance.new("TextButton")
 		button.Name = name
-		button.Position = UDim2.new(scale, if scale == 0 then 12 else 5, 0, 28)
-		button.Size = UDim2.new(0.5, -17, 0, 46)
+		button.Position = UDim2.new((index - 1) / count, 6, 0, 28)
+		button.Size = UDim2.new(1 / count, -12, 0, 54)
 		button.BorderSizePixel = 0
 		button.Font = Enum.Font.GothamBlack
 		button.TextSize = 15
-		button.Text = label
+		button.RichText = true
+		button.Text = `{label}\n<font size="11" face="GothamMedium">{detail}</font>`
 		button.AutoButtonColor = true
 		button.Parent = picker
 		addCorner(button, 10)
 		addStroke(button, accent, 1.5, 0.3)
 		return button
 	end
-	local kaijuButton = option("KaijuOption", "KAIJU", 0, COLOR_RED)
-	local commanderButton = option("CommanderOption", "COMMANDER", 0.5, COLOR_CYAN)
+
+	local options = {} :: { { button: TextButton, accent: Color3, kindId: string? } }
+	for index, kind in KaijuRoster.Order do
+		local button =
+			option(index, `{kind.name}Option`, string.upper(kind.name), kind.title, kind.accent)
+		button.Activated:Connect(function()
+			self:_chooseKaiju(kind.id)
+		end)
+		table.insert(options, { button = button, accent = kind.accent, kindId = kind.id })
+	end
+	local commander = option(count, "CommanderOption", "COMMANDER", "Defend a city", COLOR_BLUE)
+	commander.Activated:Connect(function()
+		self:_setKaijuOptOut(true)
+	end)
+	table.insert(options, { button = commander, accent = COLOR_BLUE, kindId = nil })
 
 	local function paint()
 		local defending = player:GetAttribute("KaijuOptOut") == true
-		local function style(button: TextButton, chosen: boolean, accent: Color3)
-			button.BackgroundColor3 = if chosen then accent else COLOR_PANEL
-			button.TextColor3 = if chosen then COLOR_BG else COLOR_TEXT
+		local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute))
+		for _, entry in options do
+			local chosen = if entry.kindId
+				then not defending and entry.kindId == kind.id
+				else defending
+			entry.button.BackgroundColor3 = if chosen then entry.accent else COLOR_PANEL
+			entry.button.TextColor3 = if chosen then COLOR_BG else COLOR_TEXT
 		end
-		style(kaijuButton, not defending, COLOR_RED)
-		style(commanderButton, defending, COLOR_CYAN)
+		caption.Text = if defending
+			then "I WANT TO PLAY AS"
+			else `I WANT TO PLAY AS  •  {string.upper(kind.summary)}`
 	end
-	kaijuButton.Activated:Connect(function()
-		self:_setKaijuOptOut(false)
-	end)
-	commanderButton.Activated:Connect(function()
-		self:_setKaijuOptOut(true)
-	end)
 	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(paint)
+	player:GetAttributeChangedSignal(KaijuRoster.ChoiceAttribute):Connect(paint)
 	paint()
 	return picker
 end
@@ -664,7 +705,7 @@ function HudController:Start()
 				local computerPlays = #Players:GetPlayers() == 1
 					and player:GetAttribute("KaijuOptOut") == true
 				diceCard.title.Text = if computerPlays
-					then "BRONTIDE IS COMING"
+					then `{string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)} IS COMING`
 					else "ROLLING FOR KAIJU..."
 				diceCard.body.Text = if computerPlays
 					then "The computer plays the kaiju. You defend."
@@ -673,12 +714,15 @@ function HudController:Start()
 					`Round #{snapshot.roundNumber or 1} starts in {math.ceil(remaining)}s`
 			else
 				local roleText = if snapshot.kaijuUserId == player.UserId
-					then "YOU ARE THE KAIJU!\nDestroy the City Core"
+					then `YOU ARE {string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)}!\nDestroy the City Core`
 					elseif
 						PlayerRole.IsSpectator(player)
 					then "SPECTATING ROUND\nNext dice roll waits for you"
-					else "DEFEND THE CITY!\nProtect the Core & pilot units"
-				diceCard.title.Text = `KAIJU: {string.upper(snapshot.kaijuName or "BRONTIDE")}`
+					else commanderBrief()
+				local kindName = string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)
+				diceCard.title.Text = if snapshot.kaijuName
+					then `{string.upper(snapshot.kaijuName)} IS {kindName}`
+					else `{kindName} IS COMING`
 				diceCard.body.Text = roleText
 				diceCard.footer.Text = `Deploying in {math.ceil(remaining)}s`
 			end

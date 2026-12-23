@@ -1,16 +1,23 @@
 --!strict
 
--- Turns an ordinary character rig into Brontide. Players and the computer-run
--- kaiju wear exactly the same body, hull and placement rules.
+-- Turns an ordinary character rig into a kaiju. Players and the computer-run
+-- kaiju wear exactly the same bodies, hull and placement rules.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BodyKit = require(script.Parent.BodyKit)
 local BrontideBody = require(script.Parent.BrontideBody)
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local TectonBody = require(script.Parent.TectonBody)
 
 local SPAWN_CLEARANCE_STUDS = 1
+local BODIES: { [string]: (attach: BodyKit.Attach) -> () } = {
+	brontide = BrontideBody.Attach,
+	tecton = TectonBody.Attach,
+}
 
-local BrontideRig = {}
+local KaijuRig = {}
 
 local function scaledOffset(offset: CFrame, scale: number): CFrame
 	return CFrame.new(offset.Position * scale) * offset.Rotation
@@ -88,7 +95,7 @@ local function createShellPart(
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 
-	-- A dedicated shell motor keeps the procedural Brontide skin attached to the
+	-- A dedicated shell motor keeps the procedural skin attached to the
 	-- invisible avatar while giving client-side attack poses a persistent visual
 	-- pivot. Animator-owned body-joint transforms are cleared by the avatar pass;
 	-- this motor's C0 is not.
@@ -130,8 +137,8 @@ local function attachShellPart(
 	end
 end
 
-function BrontideRig.HideAvatar(character: Model)
-	local shell = character:FindFirstChild("BrontideVisual")
+function KaijuRig.HideAvatar(character: Model)
+	local shell = character:FindFirstChild(KaijuRoster.ShellName)
 	for _, descendant in character:GetDescendants() do
 		if shell and descendant:IsDescendantOf(shell) then
 			continue
@@ -145,21 +152,22 @@ function BrontideRig.HideAvatar(character: Model)
 	end
 end
 
-function BrontideRig.Dress(character: Model)
-	local previousShell = character:FindFirstChild("BrontideVisual")
+function KaijuRig.Dress(character: Model, kindId: string)
+	local previousShell = character:FindFirstChild(KaijuRoster.ShellName)
 	if previousShell then
 		previousShell:Destroy()
 	end
 
-	BrontideRig.HideAvatar(character)
+	KaijuRig.HideAvatar(character)
 
 	local shell = Instance.new("Model")
-	shell.Name = "BrontideVisual"
-	shell:SetAttribute("OriginalCharacter", "Brontide")
+	shell.Name = KaijuRoster.ShellName
+	shell:SetAttribute("OriginalCharacter", KaijuRoster.Get(kindId).name)
 	shell.Parent = character
 	createHeadAimPivot(character, shell)
 
-	BrontideBody.Attach(function(target, name, size, offset, color, material, shape)
+	local attachBody = BODIES[kindId] or BrontideBody.Attach
+	attachBody(function(target, name, size, offset, color, material, shape)
 		attachShellPart(character, shell, target, name, size, offset, color, material, shape)
 	end)
 
@@ -173,7 +181,7 @@ function BrontideRig.Dress(character: Model)
 	highlight.Parent = shell
 end
 
-function BrontideRig.AddContactHull(character: Model, rootPart: BasePart)
+function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)
 	local previousHull = character:FindFirstChild("KaijuContactHull")
 	if previousHull then
 		previousHull:Destroy()
@@ -203,11 +211,11 @@ function BrontideRig.AddContactHull(character: Model, rootPart: BasePart)
 	weld.Parent = hull
 end
 
-function BrontideRig.PlaceAtSpawn(character: Model, rootPart: BasePart, spawnName: string): boolean
+function KaijuRig.PlaceAtSpawn(character: Model, rootPart: BasePart, spawnName: string): boolean
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	local spawn = world and world:FindFirstChild(spawnName)
 	if not spawn or not spawn:IsA("SpawnLocation") then
-		warn(`[BrontideRig] Generated {spawnName} is unavailable`)
+		warn(`[KaijuRig] Generated {spawnName} is unavailable`)
 		return false
 	end
 
@@ -235,7 +243,7 @@ function BrontideRig.PlaceAtSpawn(character: Model, rootPart: BasePart, spawnNam
 end
 
 -- A defeated kaiju pitches forward and lies still until the round is cleared.
-function BrontideRig.Topple(model: Model, rootPart: BasePart)
+function KaijuRig.Topple(model: Model, rootPart: BasePart)
 	rootPart.Anchored = true
 	local start = model:GetPivot()
 	local _, size = model:GetBoundingBox()
@@ -251,4 +259,4 @@ function BrontideRig.Topple(model: Model, rootPart: BasePart)
 	end
 end
 
-return table.freeze(BrontideRig)
+return table.freeze(KaijuRig)

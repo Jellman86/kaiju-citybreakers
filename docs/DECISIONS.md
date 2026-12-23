@@ -350,3 +350,16 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 
 - **Decision:** the crosshair's `ScreenGui` uses `ScreenInsets.DeviceSafeInsets`, which shares the camera viewport's origin.
 - **Why:** the earlier code added the top-bar inset to a point that did not need it, so the mark sat 58 pixels below where shots went. A probe part placed on the true aim ray now appears in the centre of the mark on a simulated Galaxy A06.
+
+## 2026-12-23 — Add Tecton before the vertical slice has been playtested
+
+- **Decision:** a second playable kaiju is in the game now. `AGENTS.md` places extra kaiju after the vertical-slice gate; the stakeholder agreed an order of work that includes them, so this is a deliberate exception.
+- **Shape:** Tecton follows the design in `docs/GAME_DESIGN.md`. It is defined in `KaijuRoster` as a set of differences from the shared kaiju: 0.86 speed, 1.18 health, 1.25 smash damage, and a quake in place of the beam. Both kaiju share one body rig, one set of poses and all combat rules.
+- **Counterplay:** the quake has a 0.62-second wind-up and does not touch anyone airborne, so commanders can jump it or fly.
+- **Hypothesis:** the two feel different enough that players switch between them. Measure: share of kaiju rounds per character, and win rate for each.
+- **Provisional balance:** every number above is untested by people. In one scripted run with nobody defending, the computer's Tecton destroyed the core about 2m50s into the round, against 3m35s for Brontide. Its quake cooldown was then raised from 12 to 15 seconds; the time was not measured again.
+
+## 2026-12-23 — Decide gun placement in one shared module
+
+- **Decision:** `TurretPlacementRules` answers "why can a gun not go here?" for both the client preview and the server. The server's answer is final.
+- **Why:** the two had drifted apart. The preview showed green for spots the server refused, and neither checked for vehicles or walls.

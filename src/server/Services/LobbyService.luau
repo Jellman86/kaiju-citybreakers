@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -44,7 +45,7 @@ function LobbyService.new()
 	local self = setmetatable({}, LobbyService)
 	self._folder = nil :: Folder?
 	self._spawnPart = nil :: BasePart?
-	self._plinth = nil :: CFrame?
+	self._plinths = {} :: { CFrame }
 	self._boardStatusLabel = nil :: TextLabel?
 	self._boardMetaLabel = nil :: TextLabel?
 	return self
@@ -399,9 +400,9 @@ function LobbyService:Start()
 	)
 	self._spawnPart = spawnPart
 
-	-- Live battle board, on legs beside the briefing table.
+	-- Live battle board, on legs along the right-hand rail.
 	local boardFrame =
-		CFrame.lookAt(center + Vector3.new(30, top + 11, -20), center + Vector3.new(4, top + 9, 14))
+		CFrame.lookAt(center + Vector3.new(47, top + 11, -2), center + Vector3.new(0, top + 9, 16))
 	createPart(
 		folder,
 		"StatusFrame",
@@ -468,18 +469,58 @@ function LobbyService:Start()
 	metaLabel.Parent = gui
 	self._boardMetaLabel = metaLabel
 
-	-- Brontide's plinth. The statue itself arrives through SetStatue.
-	local plinth = Vector3.new(-30, top, -18)
-	self._plinth =
-		CFrame.lookAt(center + plinth + Vector3.new(0, 3, 0), center + Vector3.new(6, top + 3, 16))
-	disc("PlinthBase", 23, 1.6, plinth + Vector3.new(0, 0.8, 0), DARK, Enum.Material.Metal)
-	disc("PlinthGlow", 20.6, 0.3, plinth + Vector3.new(0, 1.7, 0), CYAN, Enum.Material.Neon)
-	disc("PlinthTop", 19.6, 1.4, plinth + Vector3.new(0, 2.3, 0), STEEL, Enum.Material.Slate)
+	-- One plinth per kaiju, left and right of the view over the city so arrivals
+	-- see both at once. The statues themselves arrive through SetStatue.
+	table.clear(self._plinths)
+	for index, kind in KaijuRoster.Order do
+		local side = if index % 2 == 1 then -1 else 1
+		local plinth = Vector3.new(side * 30, top, -23)
+		local facing = CFrame.lookAt(
+			center + plinth + Vector3.new(0, 3, 0),
+			center + Vector3.new(0, top + 3, 14)
+		)
+		self._plinths[index] = facing
+		disc("PlinthBase", 23, 1.6, plinth + Vector3.new(0, 0.8, 0), DARK, Enum.Material.Metal)
+		disc(
+			"PlinthGlow",
+			20.6,
+			0.3,
+			plinth + Vector3.new(0, 1.7, 0),
+			kind.accent,
+			Enum.Material.Neon
+		)
+		disc("PlinthTop", 19.6, 1.4, plinth + Vector3.new(0, 2.3, 0), STEEL, Enum.Material.Slate)
+
+		local plate = createPart(
+			folder,
+			"PlinthPlate",
+			Vector3.new(11, 2.6, 0.4),
+			facing * CFrame.new(0, -1.4, -12.4) * CFrame.Angles(math.rad(-24), 0, 0),
+			DARK,
+			Enum.Material.Metal,
+			0,
+			false
+		)
+		local plateGui = Instance.new("SurfaceGui")
+		plateGui.Face = Enum.NormalId.Front
+		plateGui.CanvasSize = Vector2.new(440, 104)
+		plateGui.Parent = plate
+		local plateText = Instance.new("TextLabel")
+		plateText.Size = UDim2.fromScale(1, 1)
+		plateText.BackgroundTransparency = 1
+		plateText.Font = Enum.Font.GothamBlack
+		plateText.TextSize = 44
+		plateText.RichText = true
+		plateText.TextColor3 = kind.accent
+		plateText.Text =
+			`{string.upper(kind.name)}\n<font size="26" color="#D8E2EE">{kind.title}</font>`
+		plateText.Parent = plateGui
+	end
 end
 
--- Stands a finished model of this round's threat on the plinth.
-function LobbyService:SetStatue(statue: Model?)
-	local folder, plinth = self._folder, self._plinth
+-- Stands a finished model of a kaiju on its plinth.
+function LobbyService:SetStatue(index: number, statue: Model?)
+	local folder, plinth = self._folder, self._plinths[index]
 	if not statue then
 		return
 	end
@@ -533,8 +574,9 @@ function LobbyService:UpdateBoard(snapshot: RoundSnapshot)
 			else "Active"
 		self._boardStatusLabel.Text =
 			`{string.upper(stageLabel)} • CORES {aliveCores}/{totalCores}`
-		self._boardMetaLabel.Text =
-			`Kaiju: {snapshot.kaijuName or "Brontide"} ({kaijuHp}) • Players: {playerCount}`
+		self._boardMetaLabel.Text = `Kaiju: {snapshot.kaijuName or KaijuRoster.Get(
+			snapshot.kaijuKind
+		).name} ({kaijuHp}) • Players: {playerCount}`
 	else
 		local winner = snapshot.winnerTeam or "None"
 		self._boardStatusLabel.Text = if winner == "Kaiju"

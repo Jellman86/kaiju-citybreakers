@@ -754,4 +754,39 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
 ### Not tested
 
 - Any physical iPad or phone, any human, any poor connection, and the sound mix, which nobody has listened to.
-- Evacuation, core repair and sitting at a gun the player has placed.
+- Evacuation, core repair and sitting at a gun the player has placed. (Tested in the next entry.)
+
+## 2026-12-23 — Tecton, new animation and commander tools, scripted Studio checks
+
+- Branch: `feat/m8-living-cities`, on the commit that adds this entry. Environment: Roblox Studio on one Mac. **Zero human testers and zero physical devices.**
+
+### Three-player regression
+
+- `KaijuLivingIslandV7` passed all 40 checks. Two earlier runs failed on the harness itself: too little time for the siege step, and an assertion that ignored the kaiju still attacking.
+
+### Seen working in single-player Play
+
+- Tecton as a player: quake collapsed nine buildings around it; health 3,363 and the expected walk speed. Brontide's smash and roar poses.
+- Tecton run by the computer: over 45 seconds in towns and a city it used roar, charge, quake (every 12 to 16 seconds) and smash, and collapsed 37 buildings.
+- Undefended, the core fell to it about 2m50s into the round.
+- Building a gun by click, manning it and firing, and leaving it on the ground without gaining a shield. The preview refused a spot beside a parked helicopter and said why.
+- Bailing out of a helicopter at about 150 studs: shield for three seconds, parachute all the way down, no damage. The descent was then made faster, from 14 to 24 studs a second, and not flown again.
+- This is where the tipped-over minigun was found and fixed.
+- Simulated Galaxy A06: the three-way picker, Tecton and the QUAKE button.
+
+### Rendering cost, simulated iPad (9th generation)
+
+Measured on the Mac before Tecton was added. These are scene costs, not iPad frame rates.
+
+| View | Triangles | Draw calls |
+| --- | --- | --- |
+| Central City street | 150,000 to 217,000 | 177 to 273 |
+| Skyline from outside | 514,000 | 602 |
+| From the air | 729,000 | 771 |
+
+Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held about 19,000 instances; heartbeat took 0.58 ms and physics 0.34 ms. The view from the air is the most likely to struggle on a real iPad.
+
+### Not tested
+
+- Any physical iPad or phone, any human, any poor connection, and the sound mix.
+- The other placement refusals (too steep, another city, too close, limit reached), and the gamepad controls for building.

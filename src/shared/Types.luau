@@ -24,6 +24,8 @@ export type CoreSnapshot = {
 	health: number,
 	maxHealth: number,
 	position: Vector3?,
+	-- Server time from which this core can be repaired again.
+	repairReadyAt: number?,
 }
 
 export type RoundSnapshot = {
@@ -37,6 +39,8 @@ export type RoundSnapshot = {
 	winReason: string?,
 	kaijuUserId: number?,
 	kaijuName: string?,
+	-- Which kaiju it is, as opposed to who is playing it.
+	kaijuKind: string?,
 	kaijuHealth: number?,
 	kaijuMaxHealth: number?,
 	isSoloAiCity: boolean?,
@@ -48,6 +52,7 @@ export type RoundSnapshot = {
 
 export type PlayerSettingsPayload = {
 	kaijuOptOut: boolean?,
+	kaijuChoice: string?,
 }
 
 export type AbilityRequest = {

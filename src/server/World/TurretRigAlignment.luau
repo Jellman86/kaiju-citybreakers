@@ -14,9 +14,33 @@ local MISALIGNED = { MachineGun = true, Cannon = true, Rocket = true }
 
 local TurretRigAlignment = {}
 
+-- The models were saved with pivots that ignore which way the gun points: three
+-- face sideways and the minigun lay on its back. Every gun is set down by its
+-- pivot, so the pivot is made to agree with the rig: up is up, and forward is
+-- where the barrel rests.
+local function facePivotAlongBarrel(turret: Model)
+	local rig = turret:FindFirstChild(TurretContract.Rig.ModelName)
+	local root = rig and rig:FindFirstChild(TurretContract.Rig.RootName, true)
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local pivot = CFrame.new(turret:GetPivot().Position) * root.CFrame.Rotation
+	local primary = turret.PrimaryPart
+	if primary then
+		primary.PivotOffset = primary.CFrame:ToObjectSpace(pivot)
+	else
+		turret.WorldPivot = pivot
+	end
+end
+
 function TurretRigAlignment.Apply(turret: Model)
 	local archetype = turret:GetAttribute(TurretContract.Attribute.Archetype)
-	if turret:GetAttribute(ALIGNED_ATTRIBUTE) == true or not MISALIGNED[archetype] then
+	if turret:GetAttribute(ALIGNED_ATTRIBUTE) == true then
+		return
+	end
+	facePivotAlongBarrel(turret)
+	if not MISALIGNED[archetype] then
+		turret:SetAttribute(ALIGNED_ATTRIBUTE, true)
 		return
 	end
 	local rig = turret:FindFirstChild(TurretContract.Rig.ModelName)

@@ -21,6 +21,7 @@ local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
 local LivingWorldService = require(script.Services.LivingWorldService)
 local LobbyService = require(script.Services.LobbyService)
@@ -133,19 +134,21 @@ end, function(defender)
 	cityCoreService:HandleDefenderRemoved(defender)
 end)
 
+local function kaijuDamageMultiplier(): number
+	return if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
+end
+
+local function rewardVehicleDestroyed()
+	economyService:AwardBioEnergy(
+		if kaijuService then kaijuService:GetKaijuPlayer() else nil,
+		EconomyContract.BioEnergyReward.VehicleDestroyed
+	)
+end
+
 local enemyService = EnemyService.new(roundService)
 factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
-transportService = TransportService.new(
-	mobilityControlRemote,
-	roundService,
-	enemyService,
-	function()
-		economyService:AwardBioEnergy(
-			if kaijuService then kaijuService:GetKaijuPlayer() else nil,
-			EconomyContract.BioEnergyReward.VehicleDestroyed
-		)
-	end
-)
+transportService =
+	TransportService.new(mobilityControlRemote, roundService, enemyService, rewardVehicleDestroyed)
 transportService:SetRespawnMultiplierProvider(function()
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost) then 0.5 else 1.0
 end)
@@ -180,6 +183,14 @@ local modularDestructionService = ModularDestructionService.new(
 		turretService:HandleStructureCollapsed(towerId)
 	end
 )
+factoryService:SetCallbacks({
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
+	onKaijuDamaged = function(player, damage)
+		roundService:RecordKaijuDamage(player, damage)
+		economyService:AwardPoints(player, damage * EconomyContract.DamagePointMultiplier)
+	end,
+	onVehicleDestroyed = rewardVehicleDestroyed,
+})
 turretService:SetEconomyService(economyService)
 turretService:SetCallbacks({
 	onTurretCaptured = function(player, _turretId)
@@ -198,9 +209,7 @@ turretService:SetCallbacks({
 			roundService:RecordKaijuDamage(owner, damage)
 		end
 	end,
-	getKaijuDamageMultiplier = function()
-		return if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
-	end,
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
 	getCadenceMultiplier = function()
 		return if cityCoreService:IsPerkActive(CityCoreContract.Perk.TurretOvercharge)
 			then 1.2
@@ -256,7 +265,7 @@ roundService:SetHooks({
 	onActiveStart = function(isSoloAiCity)
 		kaijuService:SetRoundActive(true)
 		if not kaijuService:GetKaijuPlayer() then
-			aiKaijuService:Spawn(kaijuService:GetStartingKaijuHealth())
+			aiKaijuService:Spawn(kaijuService:GetStartingKaijuHealth(), kaijuService:GetRoundKind())
 		end
 		if isSoloAiCity then
 			turretService:ActivateAllForAiDefence()
@@ -277,6 +286,9 @@ roundService:SetHooks({
 	getKaijuHealth = function()
 		return kaijuService:GetKaijuHealth()
 	end,
+	getKaijuKind = function()
+		return kaijuService:GetRoundKind().id
+	end,
 	onSnapshotPublished = function(snapshot)
 		lobbyService:UpdateBoard(snapshot)
 	end,
@@ -285,6 +297,11 @@ roundService:SetHooks({
 local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(player, payload)
 	if type(payload) ~= "table" or not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
+	end
+	if type(payload.kaijuChoice) == "string" and #payload.kaijuChoice <= 32 then
+		if kaijuService:SetKaijuChoice(player, payload.kaijuChoice) then
+			roundService:PublishState()
+		end
 	end
 	if type(payload.kaijuOptOut) == "boolean" then
 		if player:GetAttribute("KaijuOptOut") ~= payload.kaijuOptOut then
@@ -352,7 +369,12 @@ turretPlacementService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
-	lobbyService:SetStatue(aiKaijuService:CreateStatue(Config.Lobby.StatueScale))
+	for index, kind in KaijuRoster.Order do
+		lobbyService:SetStatue(
+			index,
+			aiKaijuService:CreateStatue(kind.id, Config.Lobby.StatueScale)
+		)
+	end
 end)
 roundService:Start()
 

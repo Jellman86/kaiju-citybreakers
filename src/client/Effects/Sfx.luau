@@ -73,6 +73,20 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 0.5,
 		layers = { { assets = ROAR, volume = 1.1, speed = range(0.86, 0.95), length = 1.5 } },
 	},
+	QuakeWindup = {
+		range = 1100,
+		gap = 0.5,
+		layers = { { assets = ROAR, volume = 1.1, speed = range(0.44, 0.5), length = 1.6 } },
+	},
+	Quake = {
+		range = 1800,
+		gap = 0.5,
+		layers = {
+			{ assets = { BOOM }, volume = 1.5, speed = range(0.24, 0.28), length = 2.6 },
+			{ assets = ROCK, volume = 1.4, speed = range(0.28, 0.34) },
+			{ assets = { RUBBLE }, volume = 1, speed = range(0.5, 0.6), length = 3, delay = 0.15 },
+		},
+	},
 	SmashHit = {
 		range = 800,
 		gap = 0.1,

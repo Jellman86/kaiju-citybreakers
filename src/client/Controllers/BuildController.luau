@@ -1,6 +1,7 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +15,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Seating = require(ReplicatedStorage.Shared.World.Seating)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
 
 local player = Players.LocalPlayer
 
@@ -25,10 +27,19 @@ local COLOR_RED = Color3.fromRGB(239, 82, 72)
 local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
 
 local ARCHETYPES = {
-	{ id = "MachineGun", label = "MG" },
-	{ id = "Minigun", label = "MINI" },
-	{ id = "Cannon", label = "CANN" },
-	{ id = "Rocket", label = "RCKT" },
+	{ id = "MachineGun", label = "Gun" },
+	{ id = "Minigun", label = "Minigun" },
+	{ id = "Cannon", label = "Cannon" },
+	{ id = "Rocket", label = "Rockets" },
+}
+
+local PLACE_ACTION = "PlaceGun"
+local CANCEL_ACTION = "CancelGun"
+local SLOT_KEYS = {
+	Enum.KeyCode.One,
+	Enum.KeyCode.Two,
+	Enum.KeyCode.Three,
+	Enum.KeyCode.Four,
 }
 
 local function addCorner(parent: Instance, radius: number)
@@ -155,10 +166,30 @@ function BuildController:_clearPreview()
 end
 
 function BuildController:_select(archetype: string?)
+	if archetype == self._selectedArchetype then
+		return
+	end
 	self:_clearPreview()
 	self._selectedArchetype = archetype
 	if archetype then
 		self:_ensurePreview()
+		-- Bound last, so while a gun is in hand the trigger places it instead of
+		-- firing the blaster.
+		ContextActionService:BindAction(PLACE_ACTION, function(_, state)
+			if state == Enum.UserInputState.Begin then
+				self:_confirmPlace()
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.Return, Enum.KeyCode.ButtonR2)
+		ContextActionService:BindAction(CANCEL_ACTION, function(_, state)
+			if state == Enum.UserInputState.Begin then
+				self:_select(nil)
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.UserInputType.MouseButton2, Enum.KeyCode.X, Enum.KeyCode.ButtonB)
+	else
+		ContextActionService:UnbindAction(PLACE_ACTION)
+		ContextActionService:UnbindAction(CANCEL_ACTION)
 	end
 end
 
@@ -254,40 +285,57 @@ function BuildController:Start()
 	placeBar.BackgroundTransparency = 1
 	placeBar.Visible = false
 	placeBar.Parent = gui
+	local confirmBtn = Instance.new("TextButton")
+	local cancelBtn = Instance.new("TextButton")
 	HudScale.Bind(placeBar, function()
+		local touch = HudScale.IsTouch()
+		confirmBtn.Text = if touch then "PLACE" else "CLICK: PLACE"
+		cancelBtn.Text = if touch then "CANCEL" else "X: CANCEL"
 		placeBar.Position = if HudScale.IsCompact()
 			then UDim2.new(0.5, -35, 1, -64)
 			else UDim2.new(0.5, 0, 1, -76)
 	end)
 
-	local confirmBtn = Instance.new("TextButton")
 	confirmBtn.Size = UDim2.fromOffset(100, 38)
 	confirmBtn.BackgroundColor3 = COLOR_GREEN
 	confirmBtn.BorderSizePixel = 0
 	confirmBtn.Font = Enum.Font.GothamBlack
-	confirmBtn.TextSize = 13
+	confirmBtn.TextSize = 12
 	confirmBtn.TextColor3 = Color3.fromRGB(10, 20, 16)
-	confirmBtn.Text = "PLACE"
 	confirmBtn.Parent = placeBar
 	addCorner(confirmBtn, 8)
 	confirmBtn.Activated:Connect(function()
 		self:_confirmPlace()
 	end)
 
-	local cancelBtn = Instance.new("TextButton")
 	cancelBtn.Position = UDim2.fromOffset(110, 0)
 	cancelBtn.Size = UDim2.fromOffset(100, 38)
 	cancelBtn.BackgroundColor3 = COLOR_RED
 	cancelBtn.BorderSizePixel = 0
 	cancelBtn.Font = Enum.Font.GothamBlack
-	cancelBtn.TextSize = 13
+	cancelBtn.TextSize = 12
 	cancelBtn.TextColor3 = COLOR_TEXT
-	cancelBtn.Text = "CANCEL"
 	cancelBtn.Parent = placeBar
 	addCorner(cancelBtn, 8)
 	cancelBtn.Activated:Connect(function()
 		self:_select(nil)
 	end)
+
+	-- Says why a spot is refused. Without it a red preview is a guessing game.
+	local reasonLabel = Instance.new("TextLabel")
+	reasonLabel.Name = "Reason"
+	reasonLabel.AnchorPoint = Vector2.new(0.5, 1)
+	reasonLabel.Position = UDim2.new(0.5, 0, 0, -8)
+	reasonLabel.Size = UDim2.fromOffset(250, 28)
+	reasonLabel.BackgroundColor3 = COLOR_BG
+	reasonLabel.BackgroundTransparency = 0.16
+	reasonLabel.BorderSizePixel = 0
+	reasonLabel.Font = Enum.Font.GothamBold
+	reasonLabel.TextSize = 13
+	reasonLabel.TextColor3 = Color3.fromRGB(255, 142, 130)
+	reasonLabel.Visible = false
+	reasonLabel.Parent = placeBar
+	addCorner(reasonLabel, 8)
 
 	local function updatePoints()
 		local pts = player:GetAttribute(EconomyContract.PlayerAttribute.DefenderPoints)
@@ -302,18 +350,21 @@ function BuildController:Start()
 		if processed or not self._trayVisible or player:GetAttribute("MenuOpen") == true then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.One then
-			self:_select("MachineGun")
-		elseif input.KeyCode == Enum.KeyCode.Two then
-			self:_select("Minigun")
-		elseif input.KeyCode == Enum.KeyCode.Three then
-			self:_select("Cannon")
-		elseif input.KeyCode == Enum.KeyCode.Four then
-			self:_select("Rocket")
-		elseif self._selectedArchetype and input.KeyCode == Enum.KeyCode.Escape then
-			self:_select(nil)
-		elseif self._selectedArchetype and input.KeyCode == Enum.KeyCode.Return then
-			self:_confirmPlace()
+		local slot = table.find(SLOT_KEYS, input.KeyCode)
+		if slot then
+			-- The same key again puts it away. Roblox keeps Escape for its own menu.
+			local archetype = ARCHETYPES[slot].id
+			self:_select(if self._selectedArchetype == archetype then nil else archetype)
+		elseif input.KeyCode == Enum.KeyCode.DPadRight then
+			-- A gamepad steps through the guns, then back to none.
+			local current = 0
+			for index, entry in ARCHETYPES do
+				if entry.id == self._selectedArchetype then
+					current = index
+				end
+			end
+			local nextEntry = ARCHETYPES[current + 1]
+			self:_select(if nextEntry then nextEntry.id else nil)
 		end
 	end)
 
@@ -369,16 +420,23 @@ function BuildController:Start()
 			ray.Direction * EconomyContract.MaxPlacementDistance,
 			params
 		)
-		local valid = false
+		local problem: string? = "AIM AT THE GROUND"
 		local pos = root.Position + root.CFrame.LookVector * 20
 		if hit then
 			pos = hit.Position
 			local cost = EconomyContract.GetPlacementCost(self._selectedArchetype) or math.huge
-			valid = hit.Normal.Y >= EconomyContract.MinPlacementNormalY
-				and (pos - root.Position).Magnitude <= EconomyContract.MaxPlacementDistance
-				and balance >= cost
+			problem = if balance < cost
+				then `NEED {cost - balance} MORE POINTS`
+				else TurretPlacementRules.Problem(player, character, hit, filter)
 		end
+		local valid = problem == nil
 		self._validPlacement = valid
+		reasonLabel.Visible = not valid
+		reasonLabel.Text = problem or ""
+		confirmBtn.BackgroundColor3 = if valid then COLOR_GREEN else COLOR_PANEL
+		confirmBtn.TextColor3 = if valid
+			then Color3.fromRGB(10, 20, 16)
+			else Color3.fromRGB(130, 140, 155)
 		self._placementPos = pos
 
 		local color = if valid then COLOR_GREEN else COLOR_RED
@@ -394,7 +452,7 @@ function BuildController:Start()
 			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 			look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
 			local at = pos + Vector3.new(0, self._ghostHeight, 0)
-			self._ghost:PivotTo(CFrame.lookAt(at, at - look))
+			self._ghost:PivotTo(CFrame.lookAt(at, at + look))
 		end
 		local profile = TurretDefinitions.Get(self._selectedArchetype)
 		if self._rangeRing and profile then

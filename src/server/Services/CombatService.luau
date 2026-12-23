@@ -9,6 +9,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -517,7 +518,7 @@ function CombatService:_landSmash(
 				self._destructionService:Damage(
 					player,
 					structure,
-					Config.Combat.BasicAttackDamage * smashMult,
+					Config.Combat.BasicAttackDamage * smashMult * KaijuRoster.Of(character).smash,
 					{
 						attackType = "Smash",
 						position = hitboxCFrame.Position,
@@ -623,11 +624,9 @@ function CombatService:_launchCharge(
 	velocity.Attachment0 = attachment
 	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
 	velocity.MaxForce = math.huge
-	velocity.VectorVelocity = Vector3.new(
-		forward.X * Config.StarterKaiju.ChargeSpeed,
-		Config.Combat.ChargeVerticalVelocity,
-		forward.Z * Config.StarterKaiju.ChargeSpeed
-	)
+	local speed = Config.StarterKaiju.ChargeSpeed * KaijuRoster.Of(character).chargeSpeed
+	velocity.VectorVelocity =
+		Vector3.new(forward.X * speed, Config.Combat.ChargeVerticalVelocity, forward.Z * speed)
 	velocity.Parent = rootPart
 
 	local overlapParams = OverlapParams.new()
@@ -636,6 +635,7 @@ function CombatService:_launchCharge(
 	overlapParams.MaxParts = Config.Combat.MaximumChargeStructures * 2
 	local seen = {} :: { [Model]: boolean }
 	local seenVehicles = {} :: { [string]: boolean }
+	local seenChunks = {} :: { [BasePart]: boolean }
 	local impactCount = 0
 	task.spawn(function()
 		local endsAt = os.clock() + Config.Combat.ChargeDurationSeconds
@@ -654,6 +654,22 @@ function CombatService:_launchCharge(
 				Config.Combat.ChargeHumanDamage
 			)
 			for _, part in parts do
+				if
+					self._modularDestructionService
+					and CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag)
+				then
+					if
+						not seenChunks[part]
+						and impactCount < Config.Combat.MaximumChargeStructures
+					then
+						seenChunks[part] = true
+						if self._modularDestructionService:DamageChunk(part, forward, player) then
+							impactCount += 1
+							onImpact(part.Position)
+						end
+					end
+					continue
+				end
 				local vehicleId = findVehicleId(part)
 				if vehicleId and not seenVehicles[vehicleId] then
 					seenVehicles[vehicleId] = true
@@ -929,6 +945,9 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 	if not character or not rootPart then
 		rejectionReason = "invalid_character"
 	end
+	if character and KaijuRoster.Of(character).special ~= "Beam" then
+		rejectionReason = "wrong_kaiju"
+	end
 	if rejectionReason or not rootPart then
 		self:_sendResult(player, {
 			accepted = false,
@@ -986,7 +1005,179 @@ function CombatService:_updateBeamAim(player: Player, sequence: number, requeste
 	end
 end
 
--- The computer-run kaiju fights with exactly these three attacks. They share the
+local function groundBelow(root: BasePart, reach: number, character: Model): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.IgnoreWater = false
+	return workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), params) ~= nil
+end
+
+-- One ring of a quake. `seen` carries over between rings, so each thing is hit
+-- once, by the first and strongest ring that reaches it.
+function CombatService:_landQuakeRing(
+	player: Player?,
+	character: Model,
+	origin: Vector3,
+	ring: any,
+	reach: number,
+	seen: { [any]: boolean }
+): number
+	local radius = ring.radius * reach
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	overlapParams.ExcludeInstances = { character }
+	local parts = workspace:GetPartBoundsInRadius(origin, radius, overlapParams)
+	local distances = {} :: { [BasePart]: number }
+	for _, part in parts do
+		distances[part] = (part:GetClosestPointOnSurface(origin) - origin).Magnitude
+	end
+	table.sort(parts, function(a, b)
+		return distances[a] < distances[b]
+	end)
+
+	local hitCount, structures, chunks = 0, 0, 0
+	local smash = KaijuRoster.Of(character).smash
+	local shockwave = self._hasEvolution and self._hasEvolution("siege_shockwave")
+	local damage = ring.damage * smash * (if shockwave then 1.35 else 1)
+	for _, part in parts do
+		if CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag) then
+			if
+				self._modularDestructionService
+				and not seen[part]
+				and chunks < Config.Combat.QuakeChunksPerRing
+			then
+				seen[part] = true
+				chunks += 1
+				local away = (part.Position - origin) * Vector3.new(1, 0, 1)
+				local push = if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis
+				if self._modularDestructionService:DamageChunk(part, push, player) then
+					hitCount += 1
+				end
+			end
+			continue
+		end
+		local structure = findDestructible(part)
+		if
+			structure
+			and not seen[structure]
+			and structures < Config.Combat.QuakeStructuresPerRing
+		then
+			seen[structure] = true
+			structures += 1
+			if
+				self._destructionService:Damage(player, structure, damage, {
+					attackType = "Smash",
+					position = part:GetClosestPointOnSurface(origin),
+				})
+			then
+				hitCount += 1
+			end
+		end
+	end
+
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if turret:IsA("Model") and not seen[turret] and turret:IsDescendantOf(workspace) then
+			if (turret:GetPivot().Position - origin).Magnitude <= radius then
+				seen[turret] = true
+				local id = turret:GetAttribute(TurretContract.Attribute.Id)
+				if type(id) == "string" and self._turretService:Damage(id, ring.turretDamage) then
+					hitCount += 1
+				end
+			end
+		end
+	end
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		if vehicle:IsA("Model") and not seen[vehicle] and vehicle:IsDescendantOf(workspace) then
+			local offset = vehicle:GetPivot().Position - origin
+			-- Ground shaking does nothing to a helicopter in the air.
+			if offset.Magnitude <= radius and offset.Y < 14 then
+				seen[vehicle] = true
+				local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
+				if type(id) == "string" and self._enemyService:Damage(id, ring.humanDamage) then
+					hitCount += 1
+				end
+			end
+		end
+	end
+	for _, target in Players:GetPlayers() do
+		local body, root, humanoid = self:_getLivingCharacterForRole(target, PlayerRole.Human)
+		if body and root and humanoid and not seen[target] then
+			if (root.Position - origin).Magnitude <= radius then
+				seen[target] = true
+				if groundBelow(root, Config.Combat.QuakeClearanceStuds, body) then
+					humanoid:TakeDamage(ring.humanDamage)
+					hitCount += 1
+				end
+			end
+		end
+	end
+	return hitCount
+end
+
+-- Waits out the wind-up, then sends the rings through the ground. The kaiju can
+-- be stopped by being brought down before its fists land.
+function CombatService:_launchQuake(player: Player?, character: Model, rootPart: BasePart)
+	task.delay(Config.Combat.QuakeWindupSeconds, function()
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
+		local reach = if overbeam then 1.2 else 1
+		local origin = rootPart.Position - Vector3.new(0, rootPart.Size.Y, 0)
+		local seen = {} :: { [any]: boolean }
+		for index, ring in Config.Combat.QuakeRings do
+			if index > 1 then
+				task.wait(Config.Combat.QuakeRingIntervalSeconds)
+			end
+			if
+				self._roundService:GetPhase() ~= "Active"
+				or not character:IsDescendantOf(workspace)
+				or not humanoid
+				or humanoid.Health <= 0
+			then
+				return
+			end
+			self:_landQuakeRing(player, character, origin, ring, reach, seen)
+		end
+	end)
+end
+
+function CombatService:_performQuake(player: Player, sequence: number)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before performing a quake")
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	local reason = nil :: string?
+	if not isReady(state.lastBeam, Config.Combat.QuakeCooldownSeconds, now) then
+		reason = "cooldown"
+	elseif self._roundService:GetPhase() ~= "Active" then
+		reason = "round_inactive"
+	elseif not character or not rootPart then
+		reason = "invalid_character"
+	elseif KaijuRoster.Of(character).special ~= "Quake" then
+		reason = "wrong_kaiju"
+	end
+	if reason or not character or not rootPart then
+		self:_sendResult(player, {
+			accepted = false,
+			abilityId = "quake",
+			sequence = sequence,
+			hitCount = 0,
+			reason = reason,
+		})
+		return
+	end
+	state.lastBeam = nextUse(state.lastBeam, Config.Combat.QuakeCooldownSeconds, now)
+	self:_sendResult(player, {
+		accepted = true,
+		abilityId = "quake",
+		sequence = sequence,
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+	})
+	self:_launchQuake(player, character, rootPart)
+end
+
+-- The computer-run kaiju fights with exactly these attacks. They share the
 -- player's hitboxes and damage, but announce themselves first: clients see the
 -- wind-up before the blow lands, so a commander can get out of the way.
 function CombatService:AiSmash(character: Model, rootPart: BasePart, forward: Vector3)
@@ -1032,6 +1223,17 @@ function CombatService:AiCharge(character: Model, rootPart: BasePart, forward: V
 			effectTarget = position,
 		})
 	end)
+end
+
+function CombatService:AiQuake(character: Model, rootPart: BasePart)
+	self:_broadcastEffect(nil, KaijuLocator.AiUserId, {
+		accepted = true,
+		abilityId = "quake",
+		sequence = 0,
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+	})
+	self:_launchQuake(nil, character, rootPart)
 end
 
 -- Yields for the whole beam. The direction is asked for on every sample so the
@@ -1098,6 +1300,7 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 			and abilityId ~= "charge"
 			and abilityId ~= "beam"
 			and abilityId ~= "beamAim"
+			and abilityId ~= "quake"
 		)
 		or typeof(sequence) ~= "number"
 		or sequence % 1 ~= 0
@@ -1114,6 +1317,8 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		self:_performCharge(player, sequence, payload.aimDirection)
 	elseif abilityId == "beamAim" then
 		self:_updateBeamAim(player, sequence, payload.aimDirection)
+	elseif abilityId == "quake" then
+		self:_performQuake(player, sequence)
 	else
 		self:_performBeam(player, sequence, payload.aimDirection)
 	end

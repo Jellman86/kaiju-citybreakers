@@ -1,6 +1,6 @@
-# Two-player Studio regression
+# Three-player Studio regression
 
-The harness in `src/server/Tests/MultiplayerDestructionRegression.luau` plays a short scripted game between two real Studio clients, one of which joins late. It uses Roblox's own [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package or cost.
+The harness in `src/server/Tests/MultiplayerDestructionRegression.luau` plays a short scripted game between three real Studio clients, two of which join late. It uses Roblox's own [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package or cost.
 
 ## What it does and does not prove
 
@@ -9,16 +9,16 @@ It proves that the server's decisions, replication and role changes hold up betw
 ## Run it
 
 1. Run `./scripts/check.sh` and open `build/KaijuCitybreakers.rbxlx` freshly in Studio. A place that has already been played in is not a clean start.
-2. In Edit mode, run this with plugin-level permissions (the command bar, or Studio MCP `execute_luau` with a timeout of about 420 seconds):
+2. In Edit mode, run this with plugin-level permissions (the command bar, or Studio MCP `execute_luau` with a timeout of about 600 seconds):
 
 ```lua
-local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV6")
+local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV7")
 print(game:GetService("HttpService"):JSONEncode(result))
 ```
 
-The `1` is deliberate: the harness adds the second player itself, so that one of them really does join late. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
+The `1` is deliberate: the harness adds the other players itself, so that they really do join late. Four copies of the game on one Mac run well below full speed, so the siege step allows 90 seconds. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
 
-## What the 25 checks cover
+## What the 40 checks cover
 
 | Part | Checks |
 | --- | --- |
@@ -28,9 +28,12 @@ The `1` is deliberate: the harness adds the second player itself, so that one of
 | Next round | Killing the kaiju ends the round. The next one has one kaiju and one commander, every building is rebuilt, and the role goes to the player who had not had it. |
 | Roles | Each client has only its own controls and camera. A commander cannot Smash. |
 | Combat | The blaster hurts the kaiju, a Smash defeats the commander, and the commander redeploys in their city. |
-| Leaving | The kaiju leaving ends the round and the remaining player gets a solo kaiju round. |
+| Two cities | With a third player there are two commanders, each with their own city. One core falls to Smashes without ending the round. |
+| Evacuation | Only that city's commander is told to evacuate. They get catch-up points, see their choices, and land in the other city. |
+| Repair | They can repair the second core once, and a second repair has to wait. |
+| Leaving | The kaiju leaving ends the round and the remaining pair get a new one. |
 
-Not covered: vehicles, manned and placed guns, the computer-run Brontide, factories, evacuation, repairs and evolutions.
+Not covered: vehicles, manned and placed guns, the computer-run kaiju, Tecton, factories and evolutions.
 
 ## Production safety
 

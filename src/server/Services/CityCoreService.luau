@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -33,9 +34,7 @@ type CoreRecord = {
 	aegisReadyAt: number,
 }
 
-local REPAIR_COST = 180
-local REPAIR_COOLDOWN_SECONDS = 30
-local REPAIR_MAX_DISTANCE = 260
+local REPAIR = EconomyContract.CoreRepair
 local EVACUATE_COOLDOWN_SECONDS = 2
 local CATCH_UP_GRANT_POINTS = 120
 local AEGIS_COOLDOWN_SECONDS = 25
@@ -418,19 +417,19 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		or not root
 		or not root:IsA("BasePart")
 		or (root.Position - record.linkedStructure:GetPivot().Position).Magnitude
-			> REPAIR_MAX_DISTANCE
+			> REPAIR.MaxDistance
 	then
 		return false
 	end
 	local now = os.clock()
-	if now - record.lastRepairAt < REPAIR_COOLDOWN_SECONDS then
+	if now - record.lastRepairAt < REPAIR.CooldownSeconds then
 		return false
 	end
-	if not self._economyService:TrySpend(player, REPAIR_COST) then
+	if not self._economyService:TrySpend(player, REPAIR.Cost) then
 		return false
 	end
 	record.lastRepairAt = now
-	local repairAmount = math.max(1, math.ceil(record.maxHealth * 0.25))
+	local repairAmount = math.max(1, math.ceil(record.maxHealth * REPAIR.Fraction))
 	if self._destructionService then
 		self._destructionService:Repair(record.linkedStructure, repairAmount)
 		local syncedHealth =
@@ -585,6 +584,8 @@ function CityCoreService:GetSnapshots(): { CoreSnapshot }
 				position = if record.linkedStructure
 					then record.linkedStructure:GetPivot().Position
 					else nil,
+				repairReadyAt = workspace:GetServerTimeNow()
+					+ math.max(0, record.lastRepairAt + REPAIR.CooldownSeconds - os.clock()),
 			})
 		end
 	end

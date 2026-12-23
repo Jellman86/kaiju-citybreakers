@@ -231,7 +231,12 @@ function EvolutionController:Start()
 	table.insert(
 		self._connections,
 		UserInputService.InputBegan:Connect(function(input, processed)
-			if processed or #self._pendingIds == 0 then
+			if
+				processed
+				or #self._pendingIds == 0
+				or player:GetAttribute("MenuOpen") == true
+				or player:GetAttribute("MapOpen") == true
+			then
 				return
 			end
 			if input.KeyCode == Enum.KeyCode.One and self._pendingIds[1] then

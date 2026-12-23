@@ -74,6 +74,13 @@ EconomyContract.MinPlacementNormalY = 0.85
 EconomyContract.MinTurretSpacing = 14
 EconomyContract.MaxTurretTier = 3
 
+EconomyContract.CoreRepair = table.freeze({
+	Cost = 180,
+	Fraction = 0.25,
+	CooldownSeconds = 30,
+	MaxDistance = 260,
+})
+
 EconomyContract.EvolutionThresholds = table.freeze({ 140, 380, 760 })
 
 export type EvolutionDef = {
@@ -93,8 +100,8 @@ EconomyContract.Evolutions = table.freeze({
 	table.freeze({
 		id = "siege_overbeam",
 		branch = "Siege",
-		title = "Focused Beam",
-		description = "+30% Beam range & turret damage",
+		title = "Focused Power",
+		description = "Beam: +30% range & turret damage. Quake: +20% reach",
 	}),
 	table.freeze({
 		id = "jug_mineral_hide",

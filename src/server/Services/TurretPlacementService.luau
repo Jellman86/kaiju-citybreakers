@@ -14,8 +14,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local Seating = require(ReplicatedStorage.Shared.World.Seating)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
-local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
-local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
 
 local TurretPlacementService = {}
 TurretPlacementService.__index = TurretPlacementService
@@ -39,23 +38,6 @@ local function findAncestorDestructibleId(instance: Instance?): string?
 		current = current.Parent
 	end
 	return nil
-end
-
-local function isInvalidPlacementSurface(instance: Instance): boolean
-	local current: Instance? = instance
-	while current and current ~= workspace do
-		if current:IsA("Model") then
-			if
-				current:FindFirstChildOfClass("Humanoid") ~= nil
-				or CollectionService:HasTag(current, VehicleContract.Tag)
-				or CollectionService:HasTag(current, TurretContract.Tag)
-			then
-				return true
-			end
-		end
-		current = current.Parent
-	end
-	return false
 end
 
 function TurretPlacementService.new(
@@ -117,34 +99,6 @@ function TurretPlacementService:_captureTemplates()
 	end
 end
 
-function TurretPlacementService:_isTooCloseToOtherTurret(position: Vector3): boolean
-	for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
-		if tagged:IsA("Model") then
-			if
-				(tagged:GetPivot().Position - position).Magnitude < EconomyContract.MinTurretSpacing
-			then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-function TurretPlacementService:_countOwned(player: Player): number
-	local count = 0
-	for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
-		if
-			tagged:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
-			and tagged:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
-			and tagged:GetAttribute(TurretContract.Attribute.CaptureState)
-				~= TurretContract.State.Destroyed
-		then
-			count += 1
-		end
-	end
-	return count
-end
-
 function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	if self._roundService:GetPhase() ~= "Active" or not PlayerRole.IsHuman(player) then
 		return
@@ -184,23 +138,9 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 		workspace:Raycast(requestedPos + Vector3.new(0, 14, 0), Vector3.new(0, -32, 0), params)
 	if
 		not hit
-		or hit.Normal.Y < EconomyContract.MinPlacementNormalY
-		or isInvalidPlacementSurface(hit.Instance)
+		or TurretPlacementRules.Problem(player, character, hit, { character } :: { Instance })
 	then
 		return
-	end
-	if self:_isTooCloseToOtherTurret(hit.Position) then
-		return
-	end
-	if self:_countOwned(player) >= Config.Turrets.MaximumPlacedPerPlayer then
-		return
-	end
-	if Config.World.LivingIsland then
-		-- Guns belong to the city their commander is assigned to defend.
-		local city = WorldPlan.CityAt(hit.Position)
-		if not city or city.cityId ~= player:GetAttribute("AssignedCityId") then
-			return
-		end
 	end
 
 	local supportStructureId = findAncestorDestructibleId(hit.Instance)
@@ -220,7 +160,7 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
 	local position = hit.Position + Vector3.new(0, Seating.PivotHeight(clone), 0)
-	clone:PivotTo(CFrame.lookAt(position, position - look))
+	clone:PivotTo(CFrame.lookAt(position, position + look))
 	clone:SetAttribute(TurretContract.Attribute.Id, turretId)
 	clone:SetAttribute(TurretContract.Attribute.Archetype, archetype)
 	clone:SetAttribute(TurretContract.Attribute.OwnerTeam, PlayerRole.Human)

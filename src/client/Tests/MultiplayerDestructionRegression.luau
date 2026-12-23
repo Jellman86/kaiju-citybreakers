@@ -1,6 +1,6 @@
 --!strict
 
--- Client half of the two-player Studio regression. It performs requested inputs
+-- Client half of the three-player Studio regression. It performs requested inputs
 -- and reports observations; the server alone decides whether the run passed.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -41,6 +41,15 @@ local function observe(stage: string): { [string]: any }
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local visuals = workspace:FindFirstChild("LocalCityVisuals")
+	local evacuation = player.PlayerGui:FindFirstChild("EvacuationMapGui")
+	local panel = if evacuation then evacuation:FindFirstChild("EvacuationPanel") else nil
+	local repair = if evacuation then evacuation:FindFirstChild("RepairCoreButton") else nil
+	local choices = 0
+	if panel and panel:IsA("GuiObject") and panel.Visible then
+		for _, descendant in panel:GetDescendants() do
+			choices += if descendant:IsA("TextButton") then 1 else 0
+		end
+	end
 	return {
 		kind = "report",
 		stage = stage,
@@ -50,6 +59,12 @@ local function observe(stage: string): { [string]: any }
 		cameraMax = player.CameraMaxZoomDistance,
 		hasSmash = ContextActionService:GetButton("KaijuBasicAttack") ~= nil,
 		hasFire = ContextActionService:GetButton("HumanBlasterFire") ~= nil,
+		evacuationChoices = choices,
+		repairLabel = if repair
+				and repair:IsA("TextButton")
+				and repair.Visible
+			then repair.Text
+			else "",
 		health = if humanoid then humanoid.Health else -1,
 	}
 end
@@ -92,6 +107,11 @@ function MultiplayerDestructionRegression.TryStart(
 						})
 					end
 					task.wait(0.42)
+				end
+			elseif payload.command == "city" then
+				local cityAction = remotes:FindFirstChild("CityAction")
+				if cityAction and cityAction:IsA("RemoteEvent") then
+					cityAction:FireServer(payload.request)
 				end
 			elseif payload.command == "leave" then
 				if StudioTestService:CanLeaveTest() then

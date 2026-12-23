@@ -1,0 +1,388 @@
+--!strict
+
+-- Attack poses for a kaiju's visible body. Roblox's own animation drives the
+-- hidden avatar underneath; this bends the shell on top of it at the waist, neck,
+-- shoulders and elbows, carrying every plate, fin and claw along with its limb.
+-- It works from the avatar's joints rather than part names, so any body fits.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+
+-- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
+-- Arms are written for the right side and mirrored for the left.
+type Pose = {
+	waist: Vector3,
+	neck: Vector3,
+	shoulder: Vector3,
+	elbow: Vector3,
+	wrist: Vector3,
+}
+type Key = { at: number, pose: Pose, ease: (alpha: number) -> number }
+type Clip = { keys: { Key }, impactAt: number?, holdAt: number? }
+type Limb = { part: BasePart, motors: { Motor6D } }
+type Rig = { character: Model, shell: Instance, limbs: { [string]: Limb }, head: Motor6D? }
+
+export type ClipName = "Smash" | "Charge" | "Beam" | "Quake" | "Roar"
+
+local KaijuPoser = {}
+KaijuPoser.__index = KaijuPoser
+
+local RENDER_STEP_PREFIX = "KaijuPose"
+local LIMBS = {
+	"UpperTorso",
+	"Head",
+	"LeftUpperArm",
+	"LeftLowerArm",
+	"LeftHand",
+	"RightUpperArm",
+	"RightLowerArm",
+	"RightHand",
+}
+
+local function pose(
+	waist: Vector3,
+	neck: Vector3,
+	shoulder: Vector3,
+	elbow: Vector3,
+	wrist: Vector3?
+): Pose
+	return table.freeze({
+		waist = waist,
+		neck = neck,
+		shoulder = shoulder,
+		elbow = elbow,
+		wrist = wrist or Vector3.zero,
+	})
+end
+
+local function easeIn(alpha: number): number
+	return alpha * alpha * alpha
+end
+local function easeOut(alpha: number): number
+	return 1 - (1 - alpha) ^ 3
+end
+local function smooth(alpha: number): number
+	return alpha * alpha * (3 - 2 * alpha)
+end
+
+local v3 = Vector3.new
+local REST = pose(Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero)
+
+local combat = Config.Combat
+local smashStrike = combat.SmashWindupSeconds + combat.SmashStrikeSeconds
+local smashHold = smashStrike + combat.SmashImpactHoldSeconds
+local quakeHold = combat.QuakeWindupSeconds + 0.42
+
+local SMASH_UP = pose(v3(14, 0, 0), v3(6, 0, 0), v3(132, 0, 14), v3(30, 0, 0), v3(-16, 0, 0))
+local SMASH_DOWN = pose(v3(-30, 0, 0), v3(20, 0, 0), v3(48, 0, -8), v3(6, 0, 0), v3(18, 0, 0))
+local QUAKE_UP = pose(v3(22, 0, 0), v3(14, 0, 0), v3(138, 0, 16), v3(16, 0, 0), v3(-20, 0, 0))
+local QUAKE_DOWN = pose(v3(-46, 0, 0), v3(34, 0, 0), v3(42, 0, 10), v3(0, 0, 0), v3(20, 0, 0))
+
+local CLIPS: { [string]: Clip } = {
+	Smash = {
+		impactAt = combat.SmashWindupSeconds + combat.SmashStrikeSeconds * 0.72,
+		keys = {
+			{ at = combat.SmashWindupSeconds, pose = SMASH_UP, ease = easeOut },
+			{ at = smashStrike, pose = SMASH_DOWN, ease = easeIn },
+			{ at = smashHold, pose = SMASH_DOWN, ease = smooth },
+			{ at = smashHold + combat.SmashRecoverySeconds, pose = REST, ease = smooth },
+		},
+	},
+	-- Head down, arms swept back, shoulders first.
+	Charge = {
+		keys = {
+			{
+				at = 0.12,
+				pose = pose(v3(-40, 0, 0), v3(34, 0, 0), v3(-34, 0, 24), v3(26, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = combat.ChargeDurationSeconds,
+				pose = pose(v3(-44, 0, 0), v3(38, 0, 0), v3(-42, 0, 28), v3(20, 0, 0)),
+				ease = smooth,
+			},
+			{ at = combat.ChargeDurationSeconds + 0.35, pose = REST, ease = smooth },
+		},
+	},
+	-- Rears back, then braces against its own beam until told to stop.
+	Beam = {
+		holdAt = 0.34,
+		keys = {
+			{
+				at = 0.16,
+				pose = pose(v3(12, 0, 0), v3(10, 0, 0), v3(-18, 0, 30), v3(40, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = 0.34,
+				pose = pose(v3(-10, 0, 0), v3(8, 0, 0), v3(-24, 0, 44), v3(54, 0, 0)),
+				ease = easeOut,
+			},
+			{ at = 0.74, pose = REST, ease = smooth },
+		},
+	},
+	Quake = {
+		impactAt = combat.QuakeWindupSeconds,
+		keys = {
+			{ at = combat.QuakeWindupSeconds - 0.14, pose = QUAKE_UP, ease = easeOut },
+			{ at = combat.QuakeWindupSeconds, pose = QUAKE_DOWN, ease = easeIn },
+			{ at = quakeHold, pose = QUAKE_DOWN, ease = smooth },
+			{ at = quakeHold + 0.5, pose = REST, ease = smooth },
+		},
+	},
+	Roar = {
+		keys = {
+			{
+				at = 0.3,
+				pose = pose(v3(-8, 0, 0), v3(-6, 0, 0), v3(-10, 0, 10), v3(20, 0, 0)),
+				ease = smooth,
+			},
+			{
+				at = 0.62,
+				pose = pose(v3(18, 0, 0), v3(24, 0, 0), v3(-20, 0, 46), v3(46, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = 1.7,
+				pose = pose(v3(14, 0, 0), v3(26, 0, 0), v3(-16, 0, 42), v3(40, 0, 0)),
+				ease = smooth,
+			},
+			{ at = 2.2, pose = REST, ease = smooth },
+		},
+	},
+}
+
+local function blend(from: Pose, to: Pose, alpha: number): Pose
+	return {
+		waist = from.waist:Lerp(to.waist, alpha),
+		neck = from.neck:Lerp(to.neck, alpha),
+		shoulder = from.shoulder:Lerp(to.shoulder, alpha),
+		elbow = from.elbow:Lerp(to.elbow, alpha),
+		wrist = from.wrist:Lerp(to.wrist, alpha),
+	}
+end
+
+local function turn(degrees: Vector3, side: number): CFrame
+	return CFrame.Angles(
+		math.rad(degrees.X),
+		math.rad(degrees.Y) * side,
+		math.rad(degrees.Z) * side
+	)
+end
+
+-- A rotation about a point given in a part's own space.
+local function about(pivot: Vector3, rotation: CFrame): CFrame
+	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
+end
+
+-- Every shell motor's rest offset, remembered from before it was first posed.
+local restOffsets = setmetatable({} :: { [Motor6D]: CFrame }, { __mode = "k" })
+
+local function findRig(character: Model): Rig?
+	local shell = character:FindFirstChild(KaijuRoster.ShellName)
+	if not shell then
+		return nil
+	end
+	local limbs = {} :: { [string]: Limb }
+	local byPart = {} :: { [Instance]: Limb }
+	for _, name in LIMBS do
+		local part = character:FindFirstChild(name)
+		if not part or not part:IsA("BasePart") then
+			return nil
+		end
+		local limb: Limb = { part = part, motors = {} }
+		limbs[name] = limb
+		byPart[part] = limb
+	end
+	local head: Motor6D? = nil
+	for _, descendant in shell:GetDescendants() do
+		if not descendant:IsA("Motor6D") then
+			continue
+		end
+		if descendant.Name == "HeadAimMotor" then
+			head = descendant
+		else
+			local limb = if descendant.Part0 then byPart[descendant.Part0] else nil
+			if limb then
+				restOffsets[descendant] = restOffsets[descendant] or descendant.C0
+				table.insert(limb.motors, descendant)
+			end
+		end
+	end
+	return { character = character, shell = shell, limbs = limbs, head = head }
+end
+
+local instanceCount = 0
+
+function KaijuPoser.new()
+	local self = setmetatable({}, KaijuPoser)
+	instanceCount += 1
+	self._stepName = `{RENDER_STEP_PREFIX}{instanceCount}`
+	self._rig = nil :: Rig?
+	self._clip = nil :: Clip?
+	self._from = REST
+	self._current = REST
+	self._elapsed = 0
+	self._holding = false
+	self._onImpact = nil :: (() -> ())?
+	return self
+end
+
+function KaijuPoser:_apply(rig: Rig, current: Pose)
+	local function move(name: string, posed: CFrame)
+		local limb = rig.limbs[name]
+		local shift = limb.part.CFrame:ToObjectSpace(posed)
+		for _, motor in limb.motors do
+			motor.C0 = shift * restOffsets[motor]
+		end
+	end
+	local function frame(name: string): CFrame
+		return rig.limbs[name].part.CFrame
+	end
+	local function joint(name: string, height: number): Vector3
+		return Vector3.new(0, rig.limbs[name].part.Size.Y * height, 0)
+	end
+
+	local torso = frame("UpperTorso") * about(joint("UpperTorso", -0.5), turn(current.waist, 1))
+	move("UpperTorso", torso)
+
+	local function carried(posedParent: CFrame, parent: string, child: string): CFrame
+		return posedParent * frame(parent):ToObjectSpace(frame(child))
+	end
+
+	local headMotor = rig.head
+	if headMotor then
+		local head = carried(torso, "UpperTorso", "Head")
+			* about(joint("Head", -0.5), turn(current.neck, 1))
+		-- The aim controller owns this motor's C0, so the pose goes in C1.
+		local shift = frame("Head"):ToObjectSpace(head)
+		local aim = headMotor.C0
+		headMotor.C1 = (aim:Inverse() * shift * aim):Inverse()
+	end
+
+	for _, side in { "Left", "Right" } do
+		local sign = if side == "Left" then -1 else 1
+		local upperName, lowerName, handName = `{side}UpperArm`, `{side}LowerArm`, `{side}Hand`
+		local upper = carried(torso, "UpperTorso", upperName)
+			* about(joint(upperName, 0.4), turn(current.shoulder, sign))
+		move(upperName, upper)
+		local lower = carried(upper, upperName, lowerName)
+			* about(joint(lowerName, 0.45), turn(current.elbow, sign))
+		move(lowerName, lower)
+		local hand = carried(lower, lowerName, handName)
+			* about(joint(handName, 0.5), turn(current.wrist, sign))
+		move(handName, hand)
+	end
+end
+
+function KaijuPoser:_sample(clip: Clip, elapsed: number): (Pose, boolean)
+	local from, startedAt = self._from, 0
+	for _, key in clip.keys do
+		if elapsed < key.at then
+			local alpha = math.clamp((elapsed - startedAt) / (key.at - startedAt), 0, 1)
+			return blend(from, key.pose, key.ease(alpha)), false
+		end
+		from, startedAt = key.pose, key.at
+	end
+	return REST, true
+end
+
+function KaijuPoser:_step(dt: number)
+	local rig, clip = self._rig, self._clip
+	if not rig or not clip or not rig.shell.Parent or not rig.character.Parent then
+		self:Reset()
+		return
+	end
+	self._elapsed += dt
+	if self._holding and clip.holdAt then
+		self._elapsed = math.min(self._elapsed, clip.holdAt - 0.0001)
+	end
+	local impactAt = clip.impactAt
+	if impactAt and self._elapsed >= impactAt then
+		local onImpact = self._onImpact
+		self._onImpact = nil
+		if onImpact then
+			onImpact()
+		end
+		-- The callback may have started something else.
+		if self._clip ~= clip or self._rig ~= rig then
+			return
+		end
+	end
+	local current, finished = self:_sample(clip, self._elapsed)
+	if finished then
+		self:Reset()
+		return
+	end
+	self._current = current
+	self:_apply(rig, current)
+end
+
+-- Returns false, and runs the impact at once, if this body cannot be posed.
+function KaijuPoser:Play(character: Model, clipName: ClipName, onImpact: (() -> ())?): boolean
+	local rig = self._rig
+	if not rig or rig.character ~= character or not rig.shell.Parent then
+		self:Reset()
+		rig = findRig(character)
+	end
+	if not rig then
+		if onImpact then
+			onImpact()
+		end
+		return false
+	end
+	local clip = CLIPS[clipName]
+	-- Start from wherever the last pose had got to, so blows flow together.
+	self._from = self._current
+	self._rig = rig
+	self._clip = clip
+	self._elapsed = 0
+	self._holding = clip.holdAt ~= nil
+	self._onImpact = onImpact
+	character:SetAttribute("ClientPose", clipName)
+	RunService:UnbindFromRenderStep(self._stepName)
+	-- After the aim controller has turned the head for this frame.
+	RunService:BindToRenderStep(self._stepName, Enum.RenderPriority.Camera.Value + 6, function(dt)
+		self:_step(dt)
+	end)
+	return true
+end
+
+-- Lets a held pose, such as the beam, finish.
+function KaijuPoser:Release()
+	self._holding = false
+end
+
+function KaijuPoser:Reset()
+	RunService:UnbindFromRenderStep(self._stepName)
+	local rig = self._rig
+	if rig then
+		for _, limb in rig.limbs do
+			for _, motor in limb.motors do
+				if motor.Parent then
+					motor.C0 = restOffsets[motor]
+				end
+			end
+		end
+		if rig.head then
+			rig.head.C1 = CFrame.identity
+		end
+		if rig.character.Parent then
+			rig.character:SetAttribute("ClientPose", nil)
+		end
+	end
+	self._rig = nil
+	self._clip = nil
+	self._onImpact = nil
+	self._holding = false
+	self._current = REST
+	self._from = REST
+end
+
+function KaijuPoser:Destroy()
+	self:Reset()
+end
+
+return KaijuPoser

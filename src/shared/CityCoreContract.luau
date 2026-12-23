@@ -29,6 +29,14 @@ CityCoreContract.Perk = table.freeze({
 	AegisShield = "AegisShield",
 })
 
+-- What each city's core does for its defenders, in words a player can use.
+CityCoreContract.PerkLabel = table.freeze({
+	[CityCoreContract.Perk.TurretOvercharge] = "While it stands, guns fire 20% faster",
+	[CityCoreContract.Perk.EconomyBoost] = "While it stands, you earn 35% more points",
+	[CityCoreContract.Perk.AirSortieBoost] = "While it stands, lost vehicles return twice as fast",
+	[CityCoreContract.Perk.AegisShield] = "While it stands, cores patch themselves up",
+} :: { [string]: string })
+
 export type CityDefinition = {
 	cityId: string,
 	displayName: string,

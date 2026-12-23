@@ -2,7 +2,11 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -35,6 +39,8 @@ function EvacuationController.new(cityActionRemote: RemoteEvent, roundController
 	self._listContainer = nil :: Frame?
 	self._buttons = {} :: { [string]: TextButton }
 	self._repairBtn = nil :: TextButton?
+	self._repairReady = false
+	self._sinceSync = 0
 	self._unsubscribe = nil :: (() -> ())?
 	self._connections = {} :: { RBXScriptConnection }
 	return self
@@ -65,13 +71,35 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 	local damaged = assignedCore ~= nil
 		and assignedCore.state ~= "Destroyed"
 		and assignedCore.health < assignedCore.maxHealth
-	local canAfford = damaged and pts >= 180
 	-- Nothing to repair, nothing to show.
 	repairBtn.Visible = damaged
-	repairBtn.Active = canAfford
-	repairBtn.AutoButtonColor = canAfford
-	repairBtn.Text = if canAfford then "REPAIR CORE (180)" else "REPAIR: NEED 180"
-	repairBtn.TextColor3 = if canAfford then COLOR_CYAN else Color3.fromRGB(130, 144, 160)
+	if not damaged or not assignedCore then
+		return
+	end
+	local repair = EconomyContract.CoreRepair
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local wait = (assignedCore.repairReadyAt or 0) - Workspace:GetServerTimeNow()
+	local near = root ~= nil
+		and root:IsA("BasePart")
+		and assignedCore.position ~= nil
+		and (root.Position - assignedCore.position).Magnitude <= repair.MaxDistance
+	local label: string
+	local ready = false
+	if wait > 0 then
+		label = `REPAIR IN {math.ceil(wait)}s`
+	elseif pts < repair.Cost then
+		label = `REPAIR: NEED {repair.Cost}`
+	elseif not near then
+		label = "REPAIR: GET CLOSER"
+	else
+		label = `REPAIR CORE ({repair.Cost})`
+		ready = true
+	end
+	repairBtn.Active = ready
+	repairBtn.AutoButtonColor = ready
+	repairBtn.Text = label
+	repairBtn.TextColor3 = if ready then COLOR_CYAN else Color3.fromRGB(130, 144, 160)
+	self._repairReady = ready
 end
 
 function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
@@ -120,7 +148,7 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 			btn.Position = UDim2.fromOffset(0, y)
 			btn.Text = `AIRLIFT → {core.displayName} ({math.ceil(core.health)}/{math.ceil(
 				core.maxHealth
-			)}) • {core.perk}`
+			)}) • {CityCoreContract.PerkLabel[core.perk] or ""}`
 			y += 50
 		end
 	end
@@ -190,7 +218,6 @@ function EvacuationController:Start()
 	repairBtn.Font = Enum.Font.GothamBlack
 	repairBtn.TextSize = 11
 	repairBtn.TextColor3 = COLOR_CYAN
-	repairBtn.Text = "REPAIR CORE (180)"
 	repairBtn.Visible = false
 	repairBtn.Parent = gui
 	HudScale.Bind(repairBtn, function()
@@ -200,7 +227,7 @@ function EvacuationController:Start()
 	addCorner(repairBtn, 10)
 	repairBtn.Activated:Connect(function()
 		local cityId = player:GetAttribute("AssignedCityId")
-		if type(cityId) == "string" and cityId ~= "" then
+		if self._repairReady and type(cityId) == "string" and cityId ~= "" then
 			self._remote:FireServer({
 				action = "repairCore",
 				cityId = cityId,
@@ -223,6 +250,17 @@ function EvacuationController:Start()
 		self._connections,
 		player:GetAttributeChangedSignal("DefenderPoints"):Connect(function()
 			self:_syncRepairButton(self._roundController:GetSnapshot())
+		end)
+	)
+	-- Distance and the cooldown change without anyone sending a message.
+	table.insert(
+		self._connections,
+		RunService.Heartbeat:Connect(function(dt)
+			self._sinceSync += dt
+			if self._sinceSync >= 0.25 then
+				self._sinceSync = 0
+				self:_syncRepairButton(self._roundController:GetSnapshot())
+			end
 		end)
 	)
 	table.insert(

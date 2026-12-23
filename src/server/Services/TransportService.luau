@@ -12,6 +12,7 @@ local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
+local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -71,54 +72,6 @@ local function makePart(
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
-end
-
-local function applySafeEjection(character: Model?, withParachute: boolean)
-	if not character then
-		return
-	end
-	local existing = character:FindFirstChild("MobilityEjectShield")
-	if existing and existing:IsA("ForceField") then
-		existing:Destroy()
-	end
-	local ff = Instance.new("ForceField")
-	ff.Name = "MobilityEjectShield"
-	ff.Parent = character
-	task.delay(3, function()
-		if ff.Parent then
-			ff:Destroy()
-		end
-	end)
-	if not withParachute then
-		return
-	end
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		local attach = Instance.new("Attachment")
-		attach.Name = "MobilityParachuteAttach"
-		attach.Parent = root
-		local brake = Instance.new("LinearVelocity")
-		brake.Name = "MobilityParachuteBrake"
-		brake.Attachment0 = attach
-		brake.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
-		brake.LineDirection = Vector3.yAxis
-		brake.LineVelocity = -14
-		brake.MaxForce = 0
-		brake.Parent = root
-		local startedAt = os.clock()
-		task.spawn(function()
-			while brake.Parent and root.Parent and os.clock() - startedAt < 5 do
-				brake.MaxForce = if root.AssemblyLinearVelocity.Y < -14 then 45000 else 0
-				task.wait(0.1)
-			end
-			if brake.Parent then
-				brake:Destroy()
-			end
-			if attach.Parent then
-				attach:Destroy()
-			end
-		end)
-	end
 end
 
 function TransportService.new(
@@ -336,7 +289,7 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 	end)
 end
 
-function TransportService:_releaseDriver(record: MobilityRecord, safeEject: boolean)
+function TransportService:_releaseDriver(record: MobilityRecord, blownOut: boolean)
 	local driver = record.driver
 	record.driver = nil
 	record.throttle = 0
@@ -365,31 +318,25 @@ function TransportService:_releaseDriver(record: MobilityRecord, safeEject: bool
 		if root and root:IsA("BasePart") then
 			local base = record.model:GetPivot()
 			local exitPos = base.Position + base.RightVector * 9 + Vector3.new(0, 3, 0)
-			if record.kind == "Recon" then
-				local params = self._groundParams
-				params.FilterDescendantsInstances = { record.model, char }
-				for _, offset in
-					{
-						base.RightVector * 9,
-						-base.RightVector * 9,
-						-base.LookVector * 12,
-						Vector3.new(0, 9, 0),
-					}
-				do
-					if
-						not workspace:Raycast(base.Position + Vector3.new(0, 3, 0), offset, params)
-					then
-						exitPos = base.Position + offset + Vector3.new(0, 2, 0)
-						break
-					end
+			local params = self._groundParams
+			params.FilterDescendantsInstances = { record.model, char }
+			for _, offset in
+				{
+					base.RightVector * 9,
+					-base.RightVector * 9,
+					-base.LookVector * 12,
+					Vector3.new(0, 9, 0),
+				}
+			do
+				if not workspace:Raycast(base.Position + Vector3.new(0, 3, 0), offset, params) then
+					exitPos = base.Position + offset + Vector3.new(0, 2, 0)
+					break
 				end
 			end
 			root.CFrame = CFrame.new(exitPos)
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
-		if safeEject then
-			applySafeEjection(char, record.kind == "ArcadeHeli")
-		end
+		SafeDescent.Begin(char, blownOut)
 	end
 end
 
@@ -416,7 +363,7 @@ function TransportService:_handleControl(player: Player, payload: any)
 		return
 	end
 	if payload.action == "exit" then
-		self:_releaseDriver(record, record.kind == "ArcadeHeli")
+		self:_releaseDriver(record, false)
 		return
 	end
 	if

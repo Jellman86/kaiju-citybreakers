@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local DELAY_SECONDS = 0.1
@@ -23,6 +24,9 @@ local MAX_SLOPE = math.rad(32)
 local WHEEL_LENGTH = 5
 local WHEEL_WIDTH = 3.6
 local GROUND_PROBE = 14
+local ROTOR_HEARD = 400
+-- A helicopter that has not moved for this long has its engine off.
+local ENGINE_IDLE_SECONDS = 1.5
 
 type Snapshot = { at: number, frame: CFrame }
 type Entry = {
@@ -197,6 +201,33 @@ local function remember(entry: Entry)
 	end
 end
 
+local rotorSound: Sfx.LoopHandle? = nil
+local rotorLevel = 0
+
+-- One engine note, for whichever flying helicopter is nearest.
+local function updateRotorSound(nearest: Entry?, dt: number)
+	local wanted = if nearest then 1 else 0
+	rotorLevel += math.clamp(wanted - rotorLevel, -dt * 1.4, dt * 1.4)
+	local sound = rotorSound
+	if nearest then
+		local position = nearest.drawn.Position
+		if not sound then
+			sound = Sfx.Loop("Rotor", position)
+			rotorSound = sound
+		end
+		if sound then
+			sound:MoveTo(position)
+		end
+	end
+	if sound then
+		sound:SetVolume(rotorLevel)
+		if rotorLevel <= 0 then
+			sound:Stop()
+			rotorSound = nil
+		end
+	end
+end
+
 function VehicleMotionController.Start()
 	local function forget(instance: Instance)
 		if instance:IsA("Model") then
@@ -238,9 +269,18 @@ function VehicleMotionController.Start()
 		if #moveParts > 0 then
 			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
+		local nearest: Entry? = nil
+		local nearestDistance = ROTOR_HEARD
 		for _, entry in drawn do
 			remember(entry)
+			if entry.flies and now - entry.lastChangeAt < ENGINE_IDLE_SECONDS then
+				local distance = (entry.drawn.Position - eye).Magnitude
+				if distance < nearestDistance then
+					nearest, nearestDistance = entry, distance
+				end
+			end
 		end
+		updateRotorSound(nearest, dt)
 	end)
 end
 

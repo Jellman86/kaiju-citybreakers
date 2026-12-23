@@ -89,6 +89,20 @@ local Config = {
 		BeamSampleIntervalSeconds = 0.2,
 		BeamAimUpdateIntervalSeconds = 0.15,
 		BeamDamage = 1.6,
+		-- Tecton's special. Three rings, each wider and weaker than the last; a
+		-- commander who is off the ground when one passes is not hurt by it.
+		QuakeCooldownSeconds = 8.5,
+		QuakeWindupSeconds = 0.62,
+		QuakeRingIntervalSeconds = 0.16,
+		QuakeRings = {
+			{ radius = 42, damage = 10, turretDamage = 150, humanDamage = 90 },
+			{ radius = 74, damage = 7, turretDamage = 110, humanDamage = 60 },
+			{ radius = 104, damage = 4.5, turretDamage = 80, humanDamage = 35 },
+		},
+		QuakeStructuresPerRing = 9,
+		QuakeChunksPerRing = 3,
+		-- How far off the ground counts as out of reach.
+		QuakeClearanceStuds = 6,
 		BeamHumanDamage = 100,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,
@@ -292,6 +306,7 @@ local Config = {
 		SmashIntervalSeconds = 1.7,
 		SmashHumanDamage = 55,
 		BeamCooldownSeconds = 14,
+		QuakeCooldownSeconds = 15,
 		BeamSeconds = 3,
 		ChargeCooldownSeconds = 11,
 		-- How long it stays angry with an emplacement that hurt it.

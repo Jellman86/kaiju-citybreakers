@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Brontide's arms had stopped moving when it attacked, because the animator looked for parts the rebuilt body no longer had. `KaijuPoser` replaces `SmashAnimator` and drives both kaiju's smash, charge, beam, quake and roar, for every player watching.
+- Guns could be built on top of a parked helicopter, and a refused spot gave no reason. The preview and the server now share `TurretPlacementRules`, and the preview says what is wrong.
+- Every minigun lay on its back with its barrels pointing at the ground, and its capture area stood on edge. Guns a commander built faced to one side. All four kinds now stand upright and face forward.
+- A gun in hand could not be put away from the keyboard, because Roblox keeps Escape for its own menu. `X`, right-click or the same number key now cancels, and a click places it instead of firing the blaster. Gamepads step through the guns with D-pad right.
+- Hopping on and off a gun gave a three-second shield every time. Only being blown out, or stepping out in mid-air, does now (`SafeDescent`).
+- Leaving a helicopter could put the pilot inside a wall.
+- The core repair button looked ready when the server would refuse it. It now says when to get closer, wait, or earn more points.
+- Mineral Hide did not reduce damage from tanks and helicopters as its card says. Tank shots fired by a commander now earn points and count toward their results, and destroying a tank gives the kaiju Bio-Energy.
+- Charge did nothing to the hero tower. Guns could be manned outside an active round. The gun perk and manual fire did not stack.
+- On a phone, off-screen markers slid under the Bio-Energy bar.
 - The crosshair was drawn 58 pixels below the point shots actually went to, on every device. It now shares the camera viewport's origin.
 - Touch and gamepad cameras started far too close to the kaiju, helicopter and vehicles, because the minimum zoom was set before the maximum and clamped. They now start at the same distance as mouse players.
 - On touch, the view from a manned gun hung from the moving muzzle and swung off-centre; it now sits on a fixed point above the gun.
@@ -21,13 +31,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Tecton, a second kaiju:** a walking quarry that is slower and tougher than Brontide, hits harder, and pounds the ground instead of firing a beam. The quake spreads in three rings, collapses buildings on every side, and misses anyone in the air. Players pick Brontide, Tecton or Commander; the computer alternates between the two.
+- Both kaiju stand as statues in the lobby, either side of the view over Central City.
+- The round briefing names a commander's city and says what its core gives everyone.
+- Guns flash, kick back and light the street when they fire. Bullets are bolts that travel from each barrel in turn, instead of one faint line.
+- Rotor sound for the nearest flying helicopter.
 - **Living island (M8):** a seeded, generated map with four cities, eight villages, a harbour, hills and roads. Clients draw their own buildings, streets, trees and traffic by distance; the server keeps collision, health and collapses.
 - A rebuilt Brontide, and a computer-run version so one player can defend. Players choose a side between rounds.
 - Flyable helicopters, drivable buggies and factory tanks, with prompts the size of a thumb. They push cars aside and topple street trees.
 - Captured guns can be manned from behind the barrel; captured factories send out tanks.
 - A command deck lobby, title card, end-of-round camera, tactical map, minimap and objective markers.
 - Sound: layered effects, city, country and sea ambience, and music for the lobby, mobilization and siege.
-- `KaijuLivingIslandV6`, a two-player Studio regression with 25 checks.
+- `KaijuLivingIslandV7`, a three-player Studio regression with 40 checks, including losing a core, evacuating and repairing.
 - Shared `MathValidation` and per-player `RateLimiter` modules hardening all client remotes against NaN/Inf direction vectors, teleport/ForceField spam, and rapid-fire request floods.
 - Client-side `HorizonController` (bay water rim, broad overlapping `WedgePart` coastal mountain ridges, four stepped satellite-city skylines with warm/cyan window bands and beacons, distant suspension-bridge silhouettes, and `ReducedEffects` Bloom gating) replacing server-side `OuterHorizonService` so the skyline renders locally regardless of `StreamingEnabled` radius.
 - Nine original `£0` stylized tokusatsu Blender source assets (`.blend` under `assets/blender/`, `.glb` under gitignored `exports/models/`, documented in `assets/ASSET_REGISTER.md` and `exports/README.md`): `ENV_Skyscraper_Modular_A`, `ENV_DistrictTower_B`, `ENV_CityCore_Reactor`, `ENV_BridgePylon_A`, `ENV_CityTree_A`, `ENV_CityProp_StreetKit`, `DEF_ReconTransport_A`, `DEF_ArcadeHeli_A`, and `KJ_Tecton_Blockout`.

@@ -74,6 +74,12 @@ type VehicleRecord = {
 	lastProgressAt: number,
 }
 
+type Callbacks = {
+	getKaijuDamageMultiplier: () -> number,
+	onKaijuDamaged: (player: Player, damage: number) -> (),
+	onVehicleDestroyed: () -> (),
+}
+
 type ProjectileRecord = {
 	id: string,
 	sourceModel: Model,
@@ -490,7 +496,26 @@ function FactoryService.new(roundService: any, enemyService: any, vehicleControl
 	self._accumulator = 0
 	self._lastRoundPhase = roundService:GetPhase()
 	self._runtimeFolder = nil :: Folder?
+	self._callbacks = nil :: Callbacks?
 	return self
+end
+
+function FactoryService:SetCallbacks(callbacks: Callbacks)
+	self._callbacks = callbacks
+end
+
+function FactoryService:_hurtKaiju(humanoid: Humanoid, projectile: ProjectileRecord)
+	local callbacks: Callbacks? = self._callbacks
+	local damage = projectile.damage
+		* (if callbacks then callbacks.getKaijuDamageMultiplier() else 1)
+	humanoid:TakeDamage(damage)
+	-- A shell fired by a commander at the wheel counts for that commander.
+	local driver = if projectile.sourceCharacter
+		then Players:GetPlayerFromCharacter(projectile.sourceCharacter)
+		else nil
+	if callbacks and driver then
+		callbacks.onKaijuDamaged(driver, damage)
+	end
 end
 
 function FactoryService:_ensureRuntimeFolder(): Folder
@@ -1493,12 +1518,16 @@ function FactoryService:_finishProjectile(id: string, projectile: ProjectileReco
 		and isHostileToPlayer(projectile.ownerTeam, role)
 		and humanoid.Health > 0
 	then
-		humanoid:TakeDamage(projectile.damage)
+		if role == PlayerRole.Kaiju then
+			self:_hurtKaiju(humanoid, projectile)
+		else
+			humanoid:TakeDamage(projectile.damage)
+		end
 		return
 	end
 	local _, aiHumanoid = KaijuLocator.AiFromPart(hit)
 	if aiHumanoid and isHostileToPlayer(projectile.ownerTeam, PlayerRole.Kaiju) then
-		aiHumanoid:TakeDamage(projectile.damage)
+		self:_hurtKaiju(aiHumanoid, projectile)
 		return
 	end
 	local enemyId = findStringAttributeFromAncestor(hit, EnemyContract.Attribute.Id)
@@ -1570,6 +1599,9 @@ function FactoryService:Damage(vehicleId: string, amount: number): boolean
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.Health, record.health)
 	if record.health <= 0 then
 		self:_disconnectVehicle(record)
+		if record.ownerTeam == FactoryContract.Team.Human and self._callbacks then
+			self._callbacks.onVehicleDestroyed()
+		end
 		setAttributeIfChanged(
 			record.model,
 			VehicleContract.Attribute.State,

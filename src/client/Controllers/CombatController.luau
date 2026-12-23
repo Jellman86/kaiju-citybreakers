@@ -8,13 +8,14 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
-local SmashAnimator = require(script.Parent.Parent.Effects.SmashAnimator)
 
 type AbilityResult = Types.AbilityResult
 
@@ -52,8 +53,8 @@ function CombatController.new(
 	self._lastBeamRequestedAt = -math.huge
 	self._lastHumanFireRequestedAt = -math.huge
 	self._predictedSmashSequence = nil :: number?
-	self._smashAnimationCount = 0
-	self._smashAnimator = SmashAnimator.new()
+	self._poser = KaijuPoser.new()
+	self._kindConnection = nil :: RBXScriptConnection?
 	self._jumpLayoutConnections = {} :: { RBXScriptConnection }
 	self._playerGuiDescendantAddedConnection = nil :: RBXScriptConnection?
 	self._resultConnection = nil :: RBXScriptConnection?
@@ -70,7 +71,6 @@ function CombatController.new(
 	self._beamVisual = BeamVisual.new(function()
 		self:_pulseCamera(3.5, 0.025, 0.11)
 	end)
-	player:SetAttribute("ClientSmashAnimationCount", 0)
 
 	return self
 end
@@ -169,6 +169,45 @@ function CombatController:_requestHumanFire()
 	})
 end
 
+local function activeKind(): KaijuRoster.Kind
+	return KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
+end
+
+local function specialCooldown(): number
+	return if activeKind().special == "Quake"
+		then Config.Combat.QuakeCooldownSeconds
+		else Config.Combat.BeamCooldownSeconds
+end
+
+-- The third attack is whatever this kaiju is known for.
+function CombatController:_requestSpecial()
+	if activeKind().special == "Quake" then
+		self:_requestQuake()
+	else
+		self:_requestBeam()
+	end
+end
+
+function CombatController:_requestQuake()
+	local character = player.Character
+	if not PlayerRole.IsKaiju(player) or not character then
+		return
+	end
+	local now = os.clock()
+	if now - self._lastBeamRequestedAt < Config.Combat.QuakeCooldownSeconds then
+		return
+	end
+	self._lastBeamRequestedAt = now
+	self._sequence += 1
+	self._abilityRequestRemote:FireServer({ abilityId = "quake", sequence = self._sequence })
+	CombatVisuals.QuakeWindup(character)
+	self._poser:Play(character, "Quake", function()
+		CombatVisuals.Quake(character)
+		self:_pulseCamera(9, 0.06, 0.4)
+	end)
+	self:_startBeamCooldownVisual()
+end
+
 function CombatController:_requestBeam()
 	if not PlayerRole.IsKaiju(player) then
 		return
@@ -209,6 +248,9 @@ function CombatController:_requestBeam()
 		end
 	end)
 	self:_emitBeamMuzzleFeedback(aimDirection)
+	if player.Character then
+		self._poser:Play(player.Character, "Beam")
+	end
 	local head = player.Character and player.Character:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		Sfx.Play("BeamStart", head.Position)
@@ -239,7 +281,7 @@ function CombatController:_requestBasicAttack()
 		return
 	end
 
-	local played = self._smashAnimator:Play(character, function()
+	self._poser:Play(character, "Smash", function()
 		if
 			self._predictedSmashSequence == sequence
 			and player.Character == character
@@ -252,26 +294,11 @@ function CombatController:_requestBasicAttack()
 			})
 		end
 	end)
-	if played then
-		self._smashAnimationCount += 1
-		player:SetAttribute("ClientSmashAnimationCount", self._smashAnimationCount)
-	end
-end
-
-function CombatController:_playConfirmedSmashAnimation()
-	local character = player.Character
-	if not character then
-		return
-	end
-	if self._smashAnimator:Play(character, function() end) then
-		self._smashAnimationCount += 1
-		player:SetAttribute("ClientSmashAnimationCount", self._smashAnimationCount)
-	end
 end
 
 function CombatController:_resetBeamCooldownVisual()
 	self._beamCooldownVisualToken += 1
-	ContextActionService:SetTitle(ACTION_BEAM, "BEAM")
+	ContextActionService:SetTitle(ACTION_BEAM, activeKind().specialLabel)
 	local button = ContextActionService:GetButton(ACTION_BEAM)
 	if button and button:IsA("ImageButton") then
 		button.ImageTransparency = 0
@@ -284,8 +311,7 @@ function CombatController:_startBeamCooldownVisual()
 
 	task.spawn(function()
 		while visualToken == self._beamCooldownVisualToken do
-			local remaining = Config.Combat.BeamCooldownSeconds
-				- (os.clock() - self._lastBeamRequestedAt)
+			local remaining = specialCooldown() - (os.clock() - self._lastBeamRequestedAt)
 			if remaining <= 0 then
 				break
 			end
@@ -320,6 +346,9 @@ function CombatController:_requestCharge()
 		sequence = self._sequence,
 		aimDirection = self._aimController:GetAimDirection(),
 	})
+	if player.Character then
+		self._poser:Play(player.Character, "Charge")
+	end
 	self:_startChargeCooldownVisual()
 end
 
@@ -394,7 +423,7 @@ function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
 		return
 	end
 
-	local shell = character:FindFirstChild("BrontideVisual")
+	local shell = character:FindFirstChild(KaijuRoster.ShellName)
 	local muzzle = shell and shell:FindFirstChild("Muzzle")
 	local origin = if muzzle and muzzle:IsA("BasePart")
 		then muzzle.Position + aimDirection * (muzzle.Size.Z * 0.5)
@@ -403,7 +432,7 @@ function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
 			+ aimDirection * 5
 
 	local attachment = Instance.new("Attachment")
-	attachment.Name = "BrontideBeamMuzzleBurst"
+	attachment.Name = "BeamMuzzleBurst"
 	attachment.Position = origin
 	attachment.Parent = workspace.Terrain
 
@@ -577,7 +606,13 @@ function CombatController:_layoutTouchButtons()
 	ContextActionService:SetPosition(ACTION_BEAM, UDim2.fromOffset(beamPosition.X, beamPosition.Y))
 	styleTouchButton(smashButton, Color3.fromRGB(230, 105, 59), buttonSize)
 	styleTouchButton(chargeButton, Color3.fromRGB(35, 190, 178), buttonSize)
-	styleTouchButton(beamButton, Color3.fromRGB(34, 133, 222), buttonSize)
+	styleTouchButton(
+		beamButton,
+		if activeKind().special == "Quake"
+			then activeKind().accent
+			else Color3.fromRGB(34, 133, 222),
+		buttonSize
+	)
 end
 
 function CombatController:_layoutHumanTouchButton()
@@ -670,7 +705,7 @@ function CombatController:_unbindActions()
 	end
 	self._actionsBound = false
 	self._predictedSmashSequence = nil
-	self._smashAnimator:Reset()
+	self._poser:Reset()
 	self:_destroyAimReticle()
 	self:_resetChargeCooldownVisual()
 	self:_resetBeamCooldownVisual()
@@ -719,7 +754,7 @@ function CombatController:_bindActions()
 			return Enum.ContextActionResult.Sink
 		end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
 		ContextActionService:SetTitle(ACTION_HUMAN_FIRE, "FIRE")
-		ContextActionService:SetDescription(ACTION_HUMAN_FIRE, "Fire at Brontide")
+		ContextActionService:SetDescription(ACTION_HUMAN_FIRE, "Fire at the kaiju")
 		task.defer(function()
 			if not self._actionsBound or not PlayerRole.IsHuman(player) then
 				return
@@ -750,10 +785,7 @@ function CombatController:_bindActions()
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.E, Enum.KeyCode.ButtonR2)
 	ContextActionService:SetTitle(ACTION_BASIC_ATTACK, "SMASH")
-	ContextActionService:SetDescription(
-		ACTION_BASIC_ATTACK,
-		"Smash structures in front of Brontide"
-	)
+	ContextActionService:SetDescription(ACTION_BASIC_ATTACK, "Smash whatever is in front of you")
 	ContextActionService:BindAction(ACTION_CHARGE, function(_actionName, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			self:_requestCharge()
@@ -761,18 +793,15 @@ function CombatController:_bindActions()
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.KeyCode.Q, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2, Enum.KeyCode.ButtonB)
 	ContextActionService:SetTitle(ACTION_CHARGE, "CHARGE")
-	ContextActionService:SetDescription(
-		ACTION_CHARGE,
-		"Charge quickly in the direction Brontide faces"
-	)
+	ContextActionService:SetDescription(ACTION_CHARGE, "Charge the way you are facing")
 	ContextActionService:BindAction(ACTION_BEAM, function(_actionName, inputState)
 		if inputState == Enum.UserInputState.Begin then
-			self:_requestBeam()
+			self:_requestSpecial()
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.UserInputType.MouseButton2, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
-	ContextActionService:SetTitle(ACTION_BEAM, "BEAM")
-	ContextActionService:SetDescription(ACTION_BEAM, "Fire Brontide's energy beam")
+	ContextActionService:SetTitle(ACTION_BEAM, activeKind().specialLabel)
+	ContextActionService:SetDescription(ACTION_BEAM, "Use this kaiju's special attack")
 	task.defer(function()
 		if not self._actionsBound then
 			return
@@ -818,6 +847,11 @@ function CombatController:Start()
 	self._roundConnection = player:GetAttributeChangedSignal("RoundActive"):Connect(function()
 		self:_updateRoleBindings()
 	end)
+	self._kindConnection = player
+		:GetAttributeChangedSignal(KaijuRoster.ActiveAttribute)
+		:Connect(function()
+			self:_updateRoleBindings()
+		end)
 	self._vehicleConnection = player
 		:GetAttributeChangedSignal(VehicleContract.PlayerAttribute)
 		:Connect(function()
@@ -846,7 +880,11 @@ function CombatController:Start()
 				end
 				if result.abilityId == "charge" then
 					self:_resetChargeCooldownVisual()
+				elseif result.abilityId == "quake" then
+					self._poser:Reset()
+					self:_resetBeamCooldownVisual()
 				elseif result.abilityId == "beam" then
+					self._poser:Release()
 					self._beamChannelToken += 1
 					self._activeBeamSequence = nil
 					self._beamVisual:Finish()
@@ -858,8 +896,8 @@ function CombatController:Start()
 				local wasPredicted = result.sequence == self._predictedSmashSequence
 				if wasPredicted then
 					self._predictedSmashSequence = nil
-				else
-					self:_playConfirmedSmashAnimation()
+				elseif player.Character then
+					self._poser:Play(player.Character, "Smash")
 				end
 				if result.effectTarget then
 					CombatVisuals.SmashImpact(result.effectTarget, result.hitCount > 0)
@@ -883,6 +921,7 @@ function CombatController:Start()
 				self._beamChannelToken += 1
 				self._activeBeamSequence = nil
 				self._beamVisual:Finish()
+				self._poser:Release()
 			elseif
 				result.abilityId == "humanFire"
 				and result.effectOrigin
@@ -903,7 +942,7 @@ end
 function CombatController:Destroy()
 	self:_unbindActions()
 	self._beamVisual:Destroy()
-	self._smashAnimator:Destroy()
+	self._poser:Destroy()
 	self:_disconnectJumpLayoutConnections()
 	if self._resultConnection then
 		self._resultConnection:Disconnect()
@@ -928,6 +967,10 @@ function CombatController:Destroy()
 	if self._roundConnection then
 		self._roundConnection:Disconnect()
 		self._roundConnection = nil
+	end
+	if self._kindConnection then
+		self._kindConnection:Disconnect()
+		self._kindConnection = nil
 	end
 	if self._vehicleConnection then
 		self._vehicleConnection:Disconnect()

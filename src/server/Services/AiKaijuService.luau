@@ -1,19 +1,20 @@
 --!strict
 
--- Brontide without a player. It comes ashore, wrecks a town on the way, works
+-- A kaiju without a player. It comes ashore, wrecks a town on the way, works
 -- its way through the city, turns on whatever is hurting it, and then goes for
--- the core. It has the same body, hitboxes and damage as a player's Brontide,
--- but walks slower, attacks less often and shows its hand before each blow.
+-- the core. It has the same body, hitboxes and damage as a player's kaiju, but
+-- walks slower, attacks less often and shows its hand before each blow.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local BrontideRig = require(script.Parent.Parent.World.BrontideRig)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
+local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -46,6 +47,7 @@ type Focus = {
 
 type Body = {
 	model: Model,
+	kind: KaijuRoster.Kind,
 	humanoid: Humanoid,
 	root: BasePart,
 	idle: AnimationTrack?,
@@ -56,6 +58,8 @@ local WALK_ANIMATION = "rbxassetid://507777826"
 local IDLE_ANIMATION = "rbxassetid://507766388"
 
 local STRIKE_REACH = 40
+-- Inside the first two rings, so a quake is never wasted on empty ground.
+local QUAKE_REACH = 62
 local ARRIVAL_RADIUS = 48
 local TURN_RATE = math.rad(110)
 local STUCK_SECONDS = 1.1
@@ -133,7 +137,7 @@ function AiKaijuService:_createTemplate(): Model?
 			)
 		end)
 		if ok and result then
-			result.Name = Config.StarterKaiju.DisplayName
+			result.Name = "Kaiju"
 			self._template = result
 			return result
 		end
@@ -143,14 +147,14 @@ function AiKaijuService:_createTemplate(): Model?
 	return nil
 end
 
--- A still, anchored Brontide for display. Yields while the rig loads.
-function AiKaijuService:CreateStatue(scale: number): Model?
+-- A still, anchored kaiju for display. Yields while the rig loads.
+function AiKaijuService:CreateStatue(kindId: string, scale: number): Model?
 	local template = self:_createTemplate()
 	if not template then
 		return nil
 	end
 	local statue = template:Clone()
-	statue.Name = "BrontideStatue"
+	statue.Name = "KaijuStatue"
 	statue:ScaleTo(Config.StarterKaiju.PrototypeScale)
 	local root = statue:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
@@ -160,7 +164,7 @@ function AiKaijuService:CreateStatue(scale: number): Model?
 	root.Anchored = true
 	statue:PivotTo(CFrame.new(0, 900, 0))
 	statue.Parent = workspace
-	BrontideRig.Dress(statue)
+	KaijuRig.Dress(statue, kindId)
 	-- Let the joints pull every piece into place, then freeze that pose. Scaling
 	-- plain parts is exact; scaling live joints is not.
 	task.wait(0.5)
@@ -211,7 +215,7 @@ local function loadTrack(
 end
 
 -- Yields briefly the first time while the rig is prepared.
-function AiKaijuService:Spawn(maxHealth: number)
+function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind)
 	self:Despawn()
 	self._generation += 1
 	local generation = self._generation
@@ -230,7 +234,8 @@ function AiKaijuService:Spawn(maxHealth: number)
 	-- It has to be on the threat marker and the map from across the island.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model:SetAttribute(PlayerRole.Attribute, PlayerRole.Kaiju)
-	model:SetAttribute("KaijuId", Config.StarterKaiju.Id)
+	model:SetAttribute(KaijuRoster.CharacterAttribute, kind.id)
+	model.Name = kind.name
 	humanoid.BreakJointsOnDeath = false
 	humanoid.RequiresNeck = false
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
@@ -245,12 +250,12 @@ function AiKaijuService:Spawn(maxHealth: number)
 			descendant.CollisionGroup = PlayerRole.CollisionGroup.Kaiju
 		end
 	end
-	BrontideRig.Dress(model)
-	BrontideRig.AddContactHull(model, root)
-	BrontideRig.PlaceAtSpawn(model, root, "KaijuSpawn")
+	KaijuRig.Dress(model, kind.id)
+	KaijuRig.AddContactHull(model, root)
+	KaijuRig.PlaceAtSpawn(model, root, "KaijuSpawn")
 	humanoid.MaxHealth = maxHealth
 	humanoid.Health = maxHealth
-	humanoid.WalkSpeed = settings.WalkSpeed
+	humanoid.WalkSpeed = settings.WalkSpeed * kind.speed
 	humanoid.AutoRotate = false
 	root.Anchored = false
 	root:SetNetworkOwner(nil)
@@ -258,6 +263,7 @@ function AiKaijuService:Spawn(maxHealth: number)
 
 	local body: Body = {
 		model = model,
+		kind = kind,
 		humanoid = humanoid,
 		root = root,
 		idle = loadTrack(humanoid, IDLE_ANIMATION, Enum.AnimationPriority.Idle),
@@ -272,7 +278,7 @@ function AiKaijuService:Spawn(maxHealth: number)
 		if body.walk then
 			body.walk:Stop(0.4)
 		end
-		BrontideRig.Topple(model, root)
+		KaijuRig.Topple(model, root)
 	end)
 
 	table.clear(self._structures)
@@ -699,6 +705,20 @@ function AiKaijuService:_think(body: Body, now: number)
 	local towards = if offset.Magnitude > 0.5 then offset.Unit else body.root.CFrame.LookVector
 	local aligned = flat(body.root.CFrame.LookVector):Dot(towards) > 0.8
 
+	if
+		body.kind.special == "Quake"
+		and now >= self._nextBeamAt
+		and focus.kind ~= "Travel"
+		and gap <= QUAKE_REACH
+	then
+		self._nextBeamAt = now + settings.QuakeCooldownSeconds
+		self._busyUntil = now + Config.Combat.QuakeWindupSeconds + 0.7
+		self._nextSmashAt = self._busyUntil + 0.3
+		self._moveDirection = Vector3.zero
+		self._facing = towards
+		self._combatService:AiQuake(body.model, body.root)
+		return
+	end
 	if focus.kind ~= "Travel" and gap <= STRIKE_REACH then
 		self._moveDirection = Vector3.zero
 		self._facing = towards
@@ -714,6 +734,7 @@ function AiKaijuService:_think(body: Body, now: number)
 	end
 	if
 		aligned
+		and body.kind.special == "Beam"
 		and now >= self._nextBeamAt
 		and focus.kind ~= "Travel"
 		and focus.kind ~= "Commander"

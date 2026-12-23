@@ -212,3 +212,9 @@ No dependency, external asset, paid service, or new runtime permission is added.
 | Custom unanchored chassis | Original constraints and client network ownership | **Defer** | A full physics vehicle is materially larger and creates latency, collision, exploit, and mobile-tuning work. Consider it only if the bounded anchored prototype fails the driving-feel gate. |
 
 No external asset, runtime dependency, paid service, royalty, revenue share, or new permission is added. Replacement plan: retain the driver/AI state and validated input contract if later profiling justifies an original constrained chassis; replace only motion presentation and visual descendants.
+
+## 2026-12-23 — Living island audit
+
+- **Native first:** terrain, streaming, plain parts, `AudioPlayer` graphs, `ProximityPrompt`, `StudioTestService` and the Device Simulator cover the island, vehicles, sound and testing. No package was added.
+- **Custom, because nothing suitable exists:** the seeded city plan and the distance-based city drawing. Generic city kits would have replicated every building to every client.
+- **Assets:** meshes were made with Studio's own generator and audio comes only from Roblox-distributed libraries. Both are listed in `assets/ASSET_REGISTER.md`.

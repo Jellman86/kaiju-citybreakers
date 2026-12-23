@@ -4,10 +4,11 @@
 -- swept bull horns, layered basalt plate and a split mantle of crystal fins.
 -- Every piece hangs off the player's (hidden) R15 rig, so stock animation and
 -- the client-side attack poses drive it. Units are the 4x reference avatar.
+local BodyKit = require(script.Parent.BodyKit)
+
 local BrontideBody = {}
 
-type Shape = "Block" | "Ellipsoid" | "Wedge"
-type Finish = { color: Color3, material: Enum.Material }
+type Finish = BodyKit.Finish
 
 local rgb = Color3.fromRGB
 local HIDE: Finish = { color = rgb(62, 78, 102), material = Enum.Material.Slate }
@@ -21,78 +22,10 @@ local CRYSTAL_DEEP: Finish = { color = rgb(18, 112, 148), material = Enum.Materi
 local EYE: Finish = { color = rgb(255, 178, 48), material = Enum.Material.Neon }
 local MOUTH: Finish = { color = rgb(76, 34, 40), material = Enum.Material.SmoothPlastic }
 
-export type Attach = (
-	target: string,
-	name: string,
-	size: Vector3,
-	offset: CFrame,
-	color: Color3,
-	material: Enum.Material,
-	shape: Shape
-) -> ()
+local angles = BodyKit.Angles
 
-local function angles(x: number, y: number, z: number): CFrame
-	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
-end
-
-function BrontideBody.Attach(attach: Attach)
-	local function piece(
-		target: string,
-		name: string,
-		shape: Shape,
-		finish: Finish,
-		size: Vector3,
-		position: Vector3,
-		rotation: CFrame?
-	)
-		attach(
-			target,
-			name,
-			size,
-			CFrame.new(position) * (rotation or CFrame.identity),
-			finish.color,
-			finish.material,
-			shape
-		)
-	end
-
-	-- A tapering run of blocks through a list of points, ending in a point.
-	local function spur(
-		target: string,
-		name: string,
-		finish: Finish,
-		points: { Vector3 },
-		thickness: number
-	)
-		local count = #points - 1
-		for index = 1, count do
-			local a, b = points[index], points[index + 1]
-			local width = thickness * (1 - (index - 1) / count * 0.62)
-			local length = (b - a).Magnitude
-			local frame = CFrame.lookAt(a:Lerp(b, 0.5), b)
-			if index == count then
-				attach(
-					target,
-					name,
-					Vector3.new(width, length * 1.1, width),
-					frame * angles(-90, 0, 0),
-					finish.color,
-					finish.material,
-					"Wedge"
-				)
-			else
-				attach(
-					target,
-					name,
-					Vector3.new(width, width, length + width * 0.45),
-					frame,
-					finish.color,
-					finish.material,
-					"Block"
-				)
-			end
-		end
-	end
+function BrontideBody.Attach(attach: BodyKit.Attach)
+	local piece, spur = BodyKit.Tools(attach)
 
 	-- Torso: a barrel chest under a high, hunched back.
 	piece(

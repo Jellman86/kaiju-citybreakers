@@ -20,6 +20,7 @@ export type RoundHooks = {
 	getCoreSnapshots: () -> { Types.CoreSnapshot },
 	areAllCoresDestroyed: () -> boolean,
 	getKaijuHealth: () -> (number?, number?),
+	getKaijuKind: (() -> string)?,
 	onSnapshotPublished: ((snapshot: RoundSnapshot) -> ())?,
 }
 
@@ -124,6 +125,9 @@ function RoundService:_snapshot(): RoundSnapshot
 		winReason = self._winReason,
 		kaijuUserId = self._kaijuUserId,
 		kaijuName = self._kaijuName,
+		kaijuKind = if self._hooks and self._hooks.getKaijuKind
+			then self._hooks.getKaijuKind()
+			else nil,
 		kaijuHealth = kaijuHealth,
 		kaijuMaxHealth = kaijuMaxHealth,
 		isSoloAiCity = self._isSoloAiCity,
@@ -352,10 +356,6 @@ end
 
 function RoundService:GetPhase(): RoundPhase
 	return self._phase
-end
-
-function RoundService:GetStage(): RoundStage
-	return self._stage
 end
 
 function RoundService:Start()

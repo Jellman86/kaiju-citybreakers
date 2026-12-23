@@ -1,8 +1,10 @@
 --!strict
 
--- Two-player Studio regression for the living island. One client starts a round
+-- Three-player Studio regression for the living island. One client starts a round
 -- as the kaiju, a second joins late, and the pair play through a role roll, a
--- fight in both directions, a respawn and the kaiju quitting. See
+-- fight in both directions and a respawn. A third then joins so that there are two
+-- cities to defend: one falls, its commander evacuates and repairs the other, and
+-- finally the kaiju quits. See
 -- docs/MULTIPLAYER_TESTING.md for how to run it and what it does not prove.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,6 +17,7 @@ if RunService:IsStudio() then
 end
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -53,7 +56,7 @@ local function isDeployed(player: Player, role: string): boolean
 		and character:FindFirstChild("HumanoidRootPart") ~= nil
 		and humanoid ~= nil
 		and humanoid.Health > 0
-		and (role ~= PlayerRole.Kaiju or character:FindFirstChild("BrontideVisual") ~= nil)
+		and (role ~= PlayerRole.Kaiju or character:FindFirstChild("KaijuVisual") ~= nil)
 end
 
 local function flatDistance(a: Vector3, b: Vector3): number
@@ -311,13 +314,169 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 						< (assigned :: any).radius
 			end)
 
-			-- If the kaiju quits, the round ends and the remaining player takes over.
+			-- With a third player there are two commanders and so two cities at stake.
+			StudioTestService:AddPlayers(1)
+			expect("third client ready", 60, function()
+				local count = 0
+				for _, player in Players:GetPlayers() do
+					count += if ready[player] then 1 else 0
+				end
+				return count == 3
+			end)
+			local ending = humanoidOf(kaiju) :: Humanoid
+			ending.Health = 0
+			local commanders = {} :: { Player }
+			expect("the next round has one kaiju and two commanders", 70, function()
+				table.clear(commanders)
+				local attackers = 0
+				for _, player in Players:GetPlayers() do
+					if isDeployed(player, PlayerRole.Kaiju) then
+						attackers += 1
+						kaiju = player
+					elseif isDeployed(player, PlayerRole.Human) then
+						table.insert(commanders, player)
+					end
+				end
+				return roundService:GetPhase() == "Active" and attackers == 1 and #commanders == 2
+			end)
+			local evacuee, host = commanders[1], commanders[2]
+			local lostCity = tostring(evacuee:GetAttribute("AssignedCityId"))
+			local refuge = tostring(host:GetAttribute("AssignedCityId"))
+			expect("each commander was given their own city", 1, function()
+				return lostCity ~= refuge
+					and CityCoreContract.GetDefinition(lostCity) ~= nil
+					and CityCoreContract.GetDefinition(refuge) ~= nil
+			end)
+			task.wait(Config.Round.SpawnProtectionSeconds + 1)
+
+			local function coreOf(cityId: string): Model
+				for _, tagged in CollectionService:GetTagged(DestructibleContract.Tag) do
+					if
+						tagged:IsA("Model")
+						and tagged:GetAttribute(CityCoreContract.Attribute.CoreId) ~= nil
+						and tagged:GetAttribute(CityCoreContract.Attribute.CityId) == cityId
+					then
+						return tagged
+					end
+				end
+				error(`no core in {cityId}`, 0)
+			end
+			local function coreHealth(core: Model): number
+				return core:GetAttribute(DestructibleContract.Attribute.CurrentHealth) :: number
+			end
+			local function besiege(core: Model)
+				local id = core:GetAttribute(DestructibleContract.Attribute.StructureId) :: string
+				local corePlan = plan.buildingById[id]
+				assert(corePlan, `{id} is not in the plan`)
+				local spot = corePlan.cframe
+					* CFrame.new(0, 38, -corePlan.size.Z / 2 - 30)
+					* CFrame.Angles(0, math.pi, 0)
+				kaiju:RequestStreamAroundAsync(spot.Position, 5)
+				local body = rootOf(kaiju)
+				body.Anchored = true
+				body.CFrame = spot
+			end
+
+			local lostCore, refugeCore = coreOf(lostCity), coreOf(refuge)
+			local points = evacuee:GetAttribute("DefenderPoints") :: number
+			besiege(lostCore)
+			local blows = math.ceil(coreHealth(lostCore) / Config.Combat.BasicAttackDamage) + 2
+			-- The city's own guns must not decide how this check ends.
+			local besieger = humanoidOf(kaiju) :: Humanoid
+			besieger.MaxHealth, besieger.Health = 1e6, 1e6
+			local blowTimes = {} :: { string }
+			local siegeStartedAt = os.clock()
+			lostCore
+				:GetAttributeChangedSignal(DestructibleContract.Attribute.CurrentHealth)
+				:Connect(function()
+					table.insert(
+						blowTimes,
+						`{math.floor((os.clock() - siegeStartedAt) * 10) / 10}s {coreHealth(
+							lostCore
+						)}`
+					)
+				end)
+			testRemote:FireClient(kaiju, { command = "attack", hits = blows + 12 })
+			-- Four copies of the game on one machine can run well below full speed.
+			expect("a core falls to repeated Smashes", 90, function()
+				return lostCore:GetAttribute(CityCoreContract.Attribute.CoreState)
+					== CityCoreContract.State.Destroyed
+			end, function()
+				return `core health {coreHealth(lostCore)}, phase {roundService:GetPhase()}, `
+					.. table.concat(blowTimes, " ")
+			end)
+			expect("one core falling does not end the round", 1, function()
+				return roundService:GetPhase() == "Active"
+			end)
+			expect("only its commander is told to evacuate, with points to rebuild", 3, function()
+				return evacuee:GetAttribute("NeedsEvacuation") == true
+					and host:GetAttribute("NeedsEvacuation") ~= true
+					and (evacuee:GetAttribute("DefenderPoints") :: number) >= points + 120
+			end)
+			task.wait(0.5)
+			local stranded = report(evacuee, "stranded")
+			expect("the evacuation choices are on screen", 1, function()
+				return stranded.evacuationChoices == 1
+			end, function()
+				return `{stranded.evacuationChoices} choices`
+			end)
+			testRemote:FireClient(evacuee, {
+				command = "city",
+				request = { action = "evacuate", cityId = refuge },
+			})
+			expect("the evacuee lands in the other city", 6, function()
+				local city = WorldPlan.CityById(refuge) :: any
+				return evacuee:GetAttribute("AssignedCityId") == refuge
+					and evacuee:GetAttribute("NeedsEvacuation") == false
+					and flatDistance(rootOf(evacuee).Position, city.center) < city.radius
+			end)
+
+			besiege(refugeCore)
+			local intact = coreHealth(refugeCore)
+			testRemote:FireClient(kaiju, { command = "attack", hits = 4 })
+			expect("the second core is damaged", 8, function()
+				return coreHealth(refugeCore) <= intact - Config.Combat.BasicAttackDamage * 3
+			end)
+			task.wait(1.5)
+			expect("the evacuee has earned enough for a repair", 60, function()
+				return (evacuee:GetAttribute("DefenderPoints") :: number) >= 180
+			end)
+			task.wait(0.6)
+			local offered = report(evacuee, "repair").repairLabel
+			expect("the repair button is ready", 1, function()
+				return offered == "REPAIR CORE (180)"
+			end, function()
+				return tostring(offered)
+			end)
+			local damaged = coreHealth(refugeCore)
+			local repairRequest = {
+				command = "city",
+				request = { action = "repairCore", cityId = refuge },
+			}
+			testRemote:FireClient(evacuee, repairRequest)
+			expect("the evacuee repairs the core", 5, function()
+				return coreHealth(refugeCore) > damaged
+			end)
+			local repaired = coreHealth(refugeCore)
+			testRemote:FireClient(evacuee, repairRequest)
+			task.wait(1)
+			expect("a second repair has to wait", 1, function()
+				-- Lower is fine: the kaiju may still be swinging.
+				return coreHealth(refugeCore) <= repaired
+			end)
+
+			-- If the kaiju quits, the round ends and the others play on without them.
 			testRemote:FireClient(kaiju, { command = "leave" })
 			expect("the kaiju leaving ends the round", 20, function()
-				return #Players:GetPlayers() == 1 and roundService:GetPhase() ~= "Active"
+				return #Players:GetPlayers() == 2 and roundService:GetPhase() ~= "Active"
 			end)
-			expect("the remaining player gets a solo kaiju round", 60, function()
-				return roundService:GetPhase() == "Active" and isDeployed(human, PlayerRole.Kaiju)
+			expect("the remaining pair get a new round", 60, function()
+				local a, b = evacuee, host
+				return roundService:GetPhase() == "Active"
+					and (
+						(isDeployed(a, PlayerRole.Kaiju) and isDeployed(b, PlayerRole.Human))
+						or (isDeployed(b, PlayerRole.Kaiju) and isDeployed(a, PlayerRole.Human))
+					)
 			end)
 		end)
 

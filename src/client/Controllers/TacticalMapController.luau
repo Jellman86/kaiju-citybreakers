@@ -11,8 +11,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local HudScale = require(script.Parent.Parent.HudScale)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
-local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -387,7 +387,7 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			(if large then 20 else 13) + 5,
 			aiRoot.Position,
 			yawDegrees(aiRoot.CFrame),
-			if large then Config.StarterKaiju.DisplayName else nil
+			if large then KaijuRoster.Of(KaijuLocator.Character()).name else nil
 		)
 	end
 end

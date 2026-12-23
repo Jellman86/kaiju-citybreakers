@@ -212,11 +212,7 @@ end
 -- volumes would otherwise skew the bounding box.
 function LivingWorldService:_seatOnGround(model: Model, site: CFrame, lift: number)
 	local offset = Seating.PivotHeight(model)
-	model:PivotTo(
-		CFrame.new(site.Position + Vector3.new(0, lift + offset, 0))
-			* site.Rotation
-			* CFrame.Angles(0, math.pi, 0)
-	)
+	model:PivotTo(CFrame.new(site.Position + Vector3.new(0, lift + offset, 0)) * site.Rotation)
 end
 
 local function streetRoute(

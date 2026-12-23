@@ -10,13 +10,13 @@ local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
-local SmashAnimator = require(script.Parent.Parent.Effects.SmashAnimator)
 
 local CombatEffectsController = {}
 CombatEffectsController.__index = CombatEffectsController
 
-type Attacker = { beam: any, animator: any, beamToken: number }
+type Attacker = { beam: any, poser: any, beamToken: number }
 
 -- The server ticks the beam five times a second; silence this long means it ended.
 local BEAM_TIMEOUT = 0.8
@@ -34,8 +34,7 @@ function CombatEffectsController:_attacker(userId: number): Attacker
 	if existing then
 		return existing
 	end
-	local created: Attacker =
-		{ beam = BeamVisual.new(), animator = SmashAnimator.new(), beamToken = 0 }
+	local created: Attacker = { beam = BeamVisual.new(), poser = KaijuPoser.new(), beamToken = 0 }
 	self._attackers[userId] = created
 	return created
 end
@@ -66,11 +65,22 @@ function CombatEffectsController:_handle(payload: any)
 			CombatVisuals.SmashImpact(target, hit)
 			CameraShake.AddAt(target, 0.35, 260)
 		end
-		if not character or not self:_attacker(payload.userId).animator:Play(character, land) then
+		if character then
+			self:_attacker(payload.userId).poser:Play(character, "Smash", land)
+		else
 			land()
 		end
 	elseif kind == "charge" then
 		CombatVisuals.Charge(character)
+		if character then
+			self:_attacker(payload.userId).poser:Play(character, "Charge")
+		end
+	elseif kind == "quake" and character then
+		local shaker: Model = character
+		CombatVisuals.QuakeWindup(shaker)
+		self:_attacker(payload.userId).poser:Play(shaker, "Quake", function()
+			CombatVisuals.Quake(shaker)
+		end)
 	elseif kind == "chargeImpact" and target then
 		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)
 	elseif kind == "beamStart" then
@@ -78,9 +88,15 @@ function CombatEffectsController:_handle(payload: any)
 		if head and head:IsA("BasePart") then
 			Sfx.Play("BeamStart", head.Position)
 		end
+		if character then
+			self:_attacker(payload.userId).poser:Play(character, "Beam")
+		end
 	elseif kind == "roar" and origin then
 		Sfx.Play("Roar", origin)
 		CameraShake.AddAt(origin, 0.3, 500)
+		if character then
+			self:_attacker(payload.userId).poser:Play(character, "Roar")
+		end
 	elseif kind == "beamTick" and origin and target then
 		local attacker = self:_attacker(payload.userId)
 		attacker.beam:Emit(origin, target, hit)
@@ -89,12 +105,14 @@ function CombatEffectsController:_handle(payload: any)
 		task.delay(BEAM_TIMEOUT, function()
 			if attacker.beamToken == token then
 				attacker.beam:Finish()
+				attacker.poser:Release()
 			end
 		end)
 	elseif kind == "beamEnd" then
 		local attacker = self:_attacker(payload.userId)
 		attacker.beamToken += 1
 		attacker.beam:Finish()
+		attacker.poser:Release()
 	end
 end
 
@@ -113,7 +131,7 @@ function CombatEffectsController:Start()
 				self._attackers[player.UserId] = nil
 				attacker.beamToken += 1
 				attacker.beam:Destroy()
-				attacker.animator:Destroy()
+				attacker.poser:Destroy()
 			end
 		end)
 	)
@@ -126,7 +144,7 @@ function CombatEffectsController:Destroy()
 	table.clear(self._connections)
 	for _, attacker in self._attackers do
 		attacker.beam:Destroy()
-		attacker.animator:Destroy()
+		attacker.poser:Destroy()
 	end
 	table.clear(self._attackers)
 end

@@ -10,6 +10,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -350,53 +351,7 @@ function TurretService:_syncTierVisuals(record: TurretRecord)
 	end
 end
 
-local function applySafeEjection(character: Model?)
-	if not character then
-		return
-	end
-	local ff = Instance.new("ForceField")
-	ff.Name = "EjectionShield"
-	ff.Parent = character
-	task.delay(3, function()
-		if ff.Parent then
-			ff:Destroy()
-		end
-	end)
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		root.AssemblyLinearVelocity = Vector3.new(
-			math.clamp(root.AssemblyLinearVelocity.X, -18, 18),
-			math.max(root.AssemblyLinearVelocity.Y, 18),
-			math.clamp(root.AssemblyLinearVelocity.Z, -18, 18)
-		)
-		local attach = Instance.new("Attachment")
-		attach.Name = "ParachuteAttach"
-		attach.Parent = root
-		local brake = Instance.new("LinearVelocity")
-		brake.Name = "ParachuteBrake"
-		brake.Attachment0 = attach
-		brake.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
-		brake.LineDirection = Vector3.yAxis
-		brake.LineVelocity = -14
-		brake.MaxForce = 0
-		brake.Parent = root
-		local startedAt = os.clock()
-		task.spawn(function()
-			while brake.Parent and root.Parent and os.clock() - startedAt < 4 do
-				brake.MaxForce = if root.AssemblyLinearVelocity.Y < -14 then 45000 else 0
-				task.wait(0.1)
-			end
-			if brake.Parent then
-				brake:Destroy()
-			end
-			if attach.Parent then
-				attach:Destroy()
-			end
-		end)
-	end
-end
-
-function TurretService:_releasePilot(record: TurretRecord, safeEject: boolean)
+function TurretService:_releasePilot(record: TurretRecord, blownOut: boolean)
 	local pilot = record.pilot
 	record.pilot = nil
 	record.pilotLastInputAt = -math.huge
@@ -409,9 +364,7 @@ function TurretService:_releasePilot(record: TurretRecord, safeEject: boolean)
 		then
 			pilot:SetAttribute("ActiveTurretId", "")
 		end
-		if safeEject then
-			applySafeEjection(pilot.Character)
-		end
+		SafeDescent.Begin(pilot.Character, blownOut)
 	end
 	self:_syncTierVisuals(record)
 end
@@ -430,6 +383,7 @@ function TurretService:TryPilot(turretId: string, player: Player): boolean
 	if
 		not record
 		or record.health <= 0
+		or self._roundService:GetPhase() ~= "Active"
 		or not PlayerRole.IsHuman(player)
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
 	then
@@ -462,7 +416,7 @@ function TurretService:TryPilot(turretId: string, player: Player): boolean
 	if record.pilot ~= nil then
 		-- Anti-griefing: only the turret owner can reclaim an occupied seat.
 		if record.ownerUserId == player.UserId then
-			self:_releasePilot(record, true)
+			self:_releasePilot(record, false)
 		else
 			return false
 		end
@@ -526,6 +480,9 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 		self:_releasePilot(record, false)
 		return
 	end
+	if self._roundService:GetPhase() ~= "Active" then
+		return
+	end
 	if not self:_isPilotValid(record) then
 		self:_releasePilot(record, false)
 		return
@@ -553,7 +510,9 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 	end
 	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
 	-- Manual piloting grants a modest 1.2x overclock cadence bonus.
-	local fireInterval = record.profile.FireIntervalSeconds / (tierStats.cadenceMultiplier * 1.2)
+	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
+	local fireInterval = record.profile.FireIntervalSeconds
+		/ (tierStats.cadenceMultiplier * perkCadence * 1.2)
 	if now - record.lastShotAt < fireInterval then
 		return
 	end
