@@ -136,13 +136,19 @@ type VehicleRecord = {
 
 type Callbacks = {
 	getKaijuDamageMultiplier: () -> number,
-	onKaijuDamaged: (player: Player, damage: number, pointShare: number?) -> (),
+	onKaijuDamaged: (
+		player: Player,
+		damage: number,
+		vehicleId: string,
+		pointShare: number?
+	) -> (),
 	onKaijuSlowed: () -> (),
 	onVehicleDestroyed: () -> (),
 }
 
 type ProjectileRecord = {
 	id: string,
+	sourceId: string,
 	sourceModel: Model,
 	position: Vector3,
 	velocity: Vector3,
@@ -433,11 +439,16 @@ function FactoryService:_hurtKaiju(
 		callbacks.onKaijuSlowed()
 	end
 	if driver then
-		callbacks.onKaijuDamaged(driver, damage)
+		callbacks.onKaijuDamaged(driver, damage, projectile.sourceId)
 	elseif projectile.ownerUserId > 0 then
 		local owner = Players:GetPlayerByUserId(projectile.ownerUserId)
 		if owner then
-			callbacks.onKaijuDamaged(owner, damage, UnitContract.DamagePointShare)
+			callbacks.onKaijuDamaged(
+				owner,
+				damage,
+				projectile.sourceId,
+				UnitContract.DamagePointShare
+			)
 		end
 	end
 end
@@ -2207,6 +2218,7 @@ function FactoryService:_launchProjectileAt(
 		* (if sourceCharacter then Config.Factories.TankDriverDamageMultiplier else 1)
 	self._projectiles[id] = {
 		id = id,
+		sourceId = record.id,
 		sourceModel = record.model,
 		position = origin,
 		velocity = velocity,

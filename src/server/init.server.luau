@@ -208,14 +208,14 @@ local modularDestructionService = ModularDestructionService.new(
 )
 factoryService:SetCallbacks({
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
-	onKaijuDamaged = function(player, damage, pointShare)
+	onKaijuDamaged = function(player, damage, vehicleId, pointShare)
 		roundService:RecordKaijuDamage(player, damage)
 		economyService:AwardPoints(
 			player,
 			damage * (pointShare or EconomyContract.DamagePointMultiplier)
 		)
 		if aiKaijuService then
-			aiKaijuService:RecordPlayerDamage(player, damage, "Vehicle")
+			aiKaijuService:RecordVehicleDamage(vehicleId, damage)
 		end
 	end,
 	onKaijuSlowed = function()

@@ -346,7 +346,13 @@ function KaijuService:_applySpeed()
 		else 1
 	local stagger = if os.clock() < self._staggeredUntil then WeakSpotContract.StaggerSpeed else 1
 	local slow = if os.clock() < self._slowedUntil then UnitContract.GunshipSlow else 1
-	local speed = base * self:GetRoundKind().speed * self._speedMultiplier * stride * stagger * slow
+	-- The computer kaiju runs at units that are hurting it, and both kinds run at
+	-- the same speed: a slow one would never reach a tank that is backing away.
+	-- Open country is already a run, so the two do not add up.
+	local pace = tonumber(humanoid:GetAttribute(KaijuLocator.PaceAttribute)) or 1
+	local walk = self:GetRoundKind().speed
+	local gait = math.max(walk * stride, if pace > 1 then math.max(walk, 1) * pace else 0)
+	local speed = base * gait * self._speedMultiplier * stagger * slow
 	if math.abs(humanoid.WalkSpeed - speed) > 0.1 then
 		humanoid.WalkSpeed = speed
 	end

@@ -76,6 +76,9 @@ export type MindConfig = {
 	CityScoreRandomness: number,
 	RetreatWindowSeconds: number,
 	RetreatDamageFraction: number,
+	PressureDamageFraction: number,
+	PressureThreatBoost: number,
+	HuntPaceBoost: number,
 	HeavyCrossfireDps: number,
 	AbandonedCityCooldownSeconds: number,
 	AbandonCooldownSeconds: number,
@@ -208,6 +211,9 @@ export type Decision = {
 	focusId: string?,
 	targetCityId: string?,
 	cooldownScale: number,
+	chargeCooldownScale: number,
+	-- Walking speed for this move. Above 1 while it runs down whoever is hurting it.
+	paceScale: number,
 	aimErrorRadians: number,
 	aimLeadSeconds: number,
 	reactionLagSeconds: number,
@@ -799,8 +805,9 @@ end
 function KaijuMind:_localCrossfireStats(
 	obs: Observation,
 	position: Vector3
-): (number, number, Vector3)
+): (number, number, Vector3, number)
 	local totalDps = 0
+	local groundVehicleDps = 0
 	local activeCount = 0
 	local fireDirSum = Vector3.zero
 	for _, threat in obs.threats do
@@ -817,13 +824,20 @@ function KaijuMind:_localCrossfireStats(
 			end
 			if weight > 1 then
 				totalDps += weight
+				if
+					threat.kind == "Vehicle"
+					and not threat.isAirborne
+					and dist <= self._cfg.TurretNoticeRange
+				then
+					groundVehicleDps += weight
+				end
 				activeCount += 1
 				fireDirSum += safeUnitFlat(offset, DEFAULT_FORWARD) * weight
 			end
 		end
 	end
 	local threatDir = safeUnitFlat(fireDirSum, DEFAULT_FORWARD)
-	return totalDps, activeCount, threatDir
+	return totalDps, activeCount, threatDir, groundVehicleDps
 end
 
 function KaijuMind:_checkAbandonOrCover(
@@ -853,7 +867,8 @@ function KaijuMind:_checkAbandonOrCover(
 		return false
 	end
 
-	local localDps, activeShooters, threatDir = self:_localCrossfireStats(obs, position)
+	local localDps, activeShooters, threatDir, groundVehicleDps =
+		self:_localCrossfireStats(obs, position)
 	local threshold = cfg.RetreatDamageFraction * retreatToleranceMult
 	local heavyLoss = recentDamageFraction >= threshold
 	local killbox = localDps >= cfg.HeavyCrossfireDps
@@ -861,6 +876,11 @@ function KaijuMind:_checkAbandonOrCover(
 		and recentDamageFraction >= threshold * 0.55
 
 	if not (heavyLoss or killbox) then
+		return false
+	end
+	-- Leaving works against turrets, which stay put. Tanks follow and keep
+	-- shooting, so when they do most of the damage it turns and fights them.
+	if groundVehicleDps > localDps * 0.5 then
 		return false
 	end
 
@@ -1037,10 +1057,16 @@ function KaijuMind:_buildCandidates(
 	stagePos: Vector3?,
 	position: Vector3,
 	aggressionMult: number,
+	recentDamageFraction: number,
 	now: number
 ): { Candidate }
 	local cfg = self._cfg
 	local candidates = {} :: { Candidate }
+	-- Each unit in a group looks harmless alone. How fast health is dropping says
+	-- how dangerous they are together.
+	local pressureMult = 1
+		+ cfg.PressureThreatBoost
+			* math.clamp(recentDamageFraction / cfg.PressureDamageFraction, 0, 1)
 	local beamRange = (cfg.BeamRange or DEFAULT_BEAM_RANGE) * 0.82
 	local specialSoon = (obs.cooldowns.specialReadyAt - now) <= 2.5
 
@@ -1114,6 +1140,10 @@ function KaijuMind:_buildCandidates(
 					reach = 0.08
 				end
 			end
+		end
+
+		if threat.kind ~= "Commander" and (threat.recentlyFiredAtKaiju or memory > 0) then
+			danger *= pressureMult
 		end
 
 		local score = danger * distFactor * reach * aggressionMult
@@ -1510,6 +1540,12 @@ function KaijuMind:Step(obs: Observation): Decision
 		elseif self._phase == "Angry" then 1.25
 		else 1.0
 
+	-- How fast it runs at whoever is hurting it: a walk at no pressure.
+	local huntPace = 1
+		+ cfg.HuntPaceBoost
+			* math.clamp(recentDamageFraction / cfg.PressureDamageFraction, 0, 1)
+	local running = huntPace >= 1 + cfg.HuntPaceBoost * 0.6
+
 	local cooldownScale = math.clamp(phaseCooldownMult / difficultyScale, 0.58, 1.45)
 	local beamError = cfg.BeamAimErrorRadians / difficultyScale
 	local chargeError = cfg.ChargeAimErrorRadians / difficultyScale
@@ -1565,6 +1601,11 @@ function KaijuMind:Step(obs: Observation): Decision
 			focusId = focusId,
 			targetCityId = self._targetCityId,
 			cooldownScale = cooldownScale,
+			chargeCooldownScale = cooldownScale / huntPace,
+			paceScale = if action == "Move"
+					and (focusKind == "Vehicle" or focusKind == "Turret")
+				then huntPace
+				else 1,
 			aimErrorRadians = aimError,
 			aimLeadSeconds = aimLeadSeconds,
 			reactionLagSeconds = reactionLag,
@@ -1734,8 +1775,15 @@ function KaijuMind:Step(obs: Observation): Decision
 	end
 
 	-- 6. Score all threats and objectives with commitment hysteresis.
-	local candidates =
-		self:_buildCandidates(obs, targetCity, stagePos, position, aggressionMult, now)
+	local candidates = self:_buildCandidates(
+		obs,
+		targetCity,
+		stagePos,
+		position,
+		aggressionMult,
+		recentDamageFraction,
+		now
+	)
 	local focus = self:_selectFocus(candidates, now)
 	if not focus then
 		return buildDecision(
@@ -2031,7 +2079,9 @@ function KaijuMind:Step(obs: Observation): Decision
 	local usePathfinder = dist > PATHFIND_THRESHOLD
 	local moveDir = towards
 	local moveFacing = towards
-	if not usePathfinder and focus.kind ~= "Travel" and gap > strikeReach then
+	-- Weaving spoils aim on the way in, but it also loses the race to a tank that
+	-- is backing off, so it runs straight once it is running.
+	if not usePathfinder and not running and focus.kind ~= "Travel" and gap > strikeReach then
 		if self._special == "Quake" and recentDamageFraction > 0.025 then
 			-- Tecton weaves and shows its armoured shoulder while wading through fire.
 			moveDir = safeUnitFlat(rotateY(towards, math.rad(24) * self._weaveSign), towards)

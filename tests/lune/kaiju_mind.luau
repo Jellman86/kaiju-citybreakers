@@ -55,6 +55,10 @@ local function assertDecisionValid(decision: any, context: string)
 		isFinite(decision.cooldownScale) and decision.cooldownScale > 0,
 		`{context}: cooldownScale invalid`
 	)
+	assert(
+		isFinite(decision.paceScale) and decision.paceScale >= 1 and decision.paceScale <= 2,
+		`{context}: paceScale invalid`
+	)
 	assert(isFinite(decision.aimErrorRadians), `{context}: aimErrorRadians invalid`)
 	assert(isFinite(decision.aimLeadSeconds), `{context}: aimLeadSeconds invalid`)
 	assert(isFinite(decision.reactionLagSeconds), `{context}: reactionLagSeconds invalid`)
@@ -426,6 +430,98 @@ runTest("abandons a losing attack", function()
 		end
 	end
 	assert(tookCoverOrFlank, "expected kaiju to take Cover or Flank when shelled in the last city")
+end)
+
+-- 4b. A group of tanks that is killing it matters more than the next building or
+-- a healthy core.
+local function tankPackFocus(stage: string, tankCount: number, damagePerStep: number, core: number)
+	local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 61)
+	local hp = 4200
+	local onTanks, steps = 0, 0
+	local retreated = false
+	local slowest = math.huge
+	for step = 0, 60 do
+		local tanks, sources = {}, {}
+		for index = 1, tankCount do
+			local id = `veh:pack{index}`
+			table.insert(
+				tanks,
+				makeThreat(id, {
+					position = Vector3.new(170, 15, (index - (tankCount + 1) / 2) * 24),
+					recentlyFiredAtKaiju = true,
+				})
+			)
+			table.insert(sources, { id = id, amount = damagePerStep / tankCount })
+		end
+		hp -= damagePerStep
+		local buildings = if stage == "Core"
+			then {
+				{
+					id = "core_ArcPowerPlant",
+					position = Vector3.new(-90, 15, 0),
+					radius = 22,
+					height = 60,
+					isCore = true,
+				},
+			}
+			else {
+				{
+					id = "block",
+					position = Vector3.new(-50, 15, 0),
+					radius = 14,
+					height = 40,
+					isCore = false,
+				},
+			}
+		local d = mind:Step(makeBaseObs({
+			now = 20 + step * 0.15,
+			health = hp,
+			maxHealth = 4200,
+			recentDamage = damagePerStep,
+			recentDamageSources = sources,
+			threats = tanks,
+			buildings = buildings,
+			-- Late enough in the round that the city stage goes straight to the core.
+			roundTimeLeft = if stage == "Core" then 69 else 360,
+			cities = {
+				makeCity("ArcPowerPlant", Vector3.new(-90, 15, 0), { coreHealth = core }),
+			},
+			cooldowns = {
+				smashReadyAt = 0,
+				specialReadyAt = 1000,
+				chargeReadyAt = 1000,
+				commanderReadyAt = 0,
+			},
+		}))
+		assertDecisionValid(d, `tank pack {stage} step {step}`)
+		if step >= 33 and d.action == "Move" and d.focusKind == "Vehicle" then
+			slowest = math.min(slowest, d.paceScale)
+		end
+		if d.mode == "Flank" or d.mode == "Cover" then
+			retreated = true
+		end
+		-- Give it five seconds to notice, then watch the next four.
+		if step >= 33 then
+			steps += 1
+			if d.focusId and string.sub(d.focusId, 1, 4) == "veh:" then
+				onTanks += 1
+			end
+		end
+	end
+	return onTanks / steps, retreated, slowest
+end
+
+runTest("turns on a tank group that is killing it", function()
+	-- Six tanks took 3,500 health in a minute in the recorded round: 9 a step.
+	local share, retreated, slowest = tankPackFocus("Rampage", 6, 9, 600)
+	assert(share > 0.8, `should fight the tanks instead of a building, got {share}`)
+	assert(not retreated, "running from tanks that can follow only costs it health")
+	assert(slowest > 1.4, `should run at them, a tank reverses faster than it walks: {slowest}`)
+end)
+
+runTest("still finishes a dying core under tank fire", function()
+	local share = tankPackFocus("Core", 6, 9, 60)
+	assert(share < 0.2, `a nearly dead core comes first, got {share}`)
 end)
 
 -- 5. Still finishes a nearly dead core even under heavy fire.

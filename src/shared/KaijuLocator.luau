@@ -12,6 +12,8 @@ local KaijuLocator = {}
 KaijuLocator.Tag = "AiKaiju"
 -- Roblox never issues user id 0, so effects can name the computer with it.
 KaijuLocator.AiUserId = 0
+-- On the computer kaiju's Humanoid: how much faster than a walk it is moving.
+KaijuLocator.PaceAttribute = "HuntPace"
 
 -- The computer-run kaiju, if one is standing in the world.
 function KaijuLocator.Ai(): (Model?, Humanoid?, BasePart?)

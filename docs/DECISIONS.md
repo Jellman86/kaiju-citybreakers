@@ -407,6 +407,13 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Trade-off:** changing a shape now means a rebuild, an upload and new asset IDs. A kaiju's head stays at full detail at any distance, because Roblox's simplified version dropped the middle of its tusks.
 - **Unproven:** cost on an iPad. Each kaiju is about 34,000 triangles.
 
+## 2026-12-23 — Make the computer's kaiju answer a group of tanks
+
+- **Decision:** the computer's kaiju measures how much health it lost in the last 8 seconds. At 8% or more, units that hit it count double when it picks a target, it runs up to 1.55 times faster at them, and it charges more often. Both kaiju run at the same speed. It keeps breaking off from guns, but no longer from tanks. All provisional.
+- **Why:** at 4,200 health the commander bot won in 130 seconds with its core at 162 of 170 and no tank lost. The kaiju walked at 31 studs a second (Tecton 27) and a tank reverses at 34, so chasing one was hopeless.
+- **Evidence:** first it was given a reason to turn on tanks, but not the speed: Tecton still died in 187 seconds with the core untouched. After the final change, three complete rounds in three cities: the bot won two, one of them with its core on 13 of 170, and lost one. The kaiju destroyed 6, 12 and 7 tanks. Kaiju health stays at 4,200.
+- **Limits:** three rounds, one bot, one commander. The bot never drives a tank, so how fair the run feels to somebody at the wheel is unknown.
+
 ## 2026-12-23 — Set both sides' balance with bots
 
 - **Decision:** kaiju health 4,200 plus 800 per extra city. A lone kaiju player faces three cities, whose units and guns do 1.35 times damage. A destroyed factory can be replaced by a field depot for 200 points. All provisional.

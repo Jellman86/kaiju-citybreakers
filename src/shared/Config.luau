@@ -445,6 +445,13 @@ local Config = {
 		-- Abandonment, flanking, and tall-building cover under heavy fire.
 		RetreatWindowSeconds = 8,
 		RetreatDamageFraction = 0.1,
+		-- Losing this share of its health inside the retreat window counts as full
+		-- pressure, which multiplies the pull of whoever is shooting by 1 + boost.
+		PressureDamageFraction = 0.08,
+		PressureThreatBoost = 1.0,
+		-- Full pressure also makes it run at units, this much faster than it walks.
+		-- A tank reverses at 34 studs a second, so at a walk it never catches one.
+		HuntPaceBoost = 0.55,
 		HeavyCrossfireDps = 95,
 		AbandonedCityCooldownSeconds = 45,
 		AbandonCooldownSeconds = 22,

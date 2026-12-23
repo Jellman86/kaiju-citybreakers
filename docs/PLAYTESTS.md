@@ -836,5 +836,39 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 
 ### Not tested
 
-- The final numbers (4,200 health, 1.35 damage) were set after these runs.
+- 1.35 damage was set after these runs and has not been replayed. The next section covers 4,200 health.
 - Tecton played by a person or a bot, two or more commanders, and any human.
+
+## 2026-12-23 — The computer's kaiju against tanks, scripted commander in Studio
+
+- Build: working copies on top of `e92dbdc`. Environment: single-player Play in Roblox Studio on one Mac. **Zero human testers and zero physical devices.** The bot starts with the normal 150 points, takes the factory and five guns, buys tanks, and shoots at the kaiju on foot. Kaiju health was 4,200 for Brontide and 4,956 for Tecton.
+
+| Kaiju behaviour | Kaiju | City | Result | Core left | Tanks lost |
+| --- | --- | --- | --- | --- | --- |
+| Before | not noted | not noted | Commander won at 130 s | 162 of 170 | 0 |
+| Turns on tanks, walking | Tecton | Azure Harbour | Commander won at 187 s | 170 | not counted |
+| Also runs at them | Brontide | Azure Harbour | Commander won at 203 s | 144 | 11 |
+| Also runs at them | Tecton | Titan Fortress | Commander won at 174 s | 162 | 1 |
+| Also runs at them | Brontide | Arc Power Plant | Kaiju won at 181 s with 2,121 health | 0 | 5 |
+| Final: both run equally fast, no weaving | Tecton | Titan Fortress | Commander won at 235 s | 123 | 6 |
+| Final | Brontide | Arc Power Plant | Commander won at 231 s | 13 | 12 |
+| Final | Tecton | Central City | Kaiju won at 197 s with 501 health | 0 | 7 |
+
+- Core and health figures come from the last reading, up to 10 seconds before the end. A fourth final round was cut off at 120 seconds by the time limit on the test.
+- In an earlier attempt the click on Commander did not register, so the player became the kaiju. That round is left out. A lone player who chooses nothing is meant to be the kaiju.
+- `KaijuLivingIslandV10Rounds` passed 37 of 37 checks in 118 seconds and `KaijuLivingIslandV10Siege` passed 23 of 23 in 138 seconds, on the final code.
+
+### Rendering, same Mac, graphics level 8
+
+| View | Triangles | Draw calls |
+| --- | --- | --- |
+| Street | 270,000 | 356 |
+| Skyline | 139,000 | 251 |
+| From the air | 668,000 | 712 |
+| Beside the kaiju | 36,000 | 73 |
+
+- All four held 60 frames a second. A MacBook M5 says little about an iPad, and the view from the air is the one to check first.
+
+### Not tested
+
+- Anybody driving a tank against the running kaiju, two or more commanders, and any human or physical device.

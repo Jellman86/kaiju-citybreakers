@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- The computer's kaiju ignored groups of tanks that were killing it, and could not catch one when it tried, because a tank reverses faster than it walked. Losing health quickly now draws it to the units shooting it. It runs straight at them, charges more often and no longer retreats from tanks that would only follow.
+- Damage from a tank nobody was driving was blamed on whichever tank its owner was driving. The kaiju now blames the tank that fired.
 - Weak spots lost their damage count at random, so breaking one took a different number of hits every time, and often never happened. The count sat in a table with weak keys, and Luau may drop an Instance from such a table while it is still in the world. The computer's kaiju kept its record of who had fired at it in the same kind of table. In Studio, both of Tecton's spots now break on the 14th hit, as the numbers say.
 - Tecton's chest target was centred behind its jaw, so about a third of well-aimed shots counted. It now covers the crack that shows below the jaw, and 14 of 15 did.
 - Some containers on the harbour quay hung in mid-air.

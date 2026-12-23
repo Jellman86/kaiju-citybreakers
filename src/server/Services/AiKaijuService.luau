@@ -324,7 +324,7 @@ function AiKaijuService:_indexStructures()
 	end
 end
 
--- Called by server wiring when a player damages the kaiju directly or from a vehicle.
+-- Called by server wiring when a player damages the kaiju directly or from a turret.
 function AiKaijuService:RecordPlayerDamage(player: Player, amount: number, sourceKind: string)
 	local body = self._body
 	if not body or amount <= 0 then
@@ -332,12 +332,7 @@ function AiKaijuService:RecordPlayerDamage(player: Player, amount: number, sourc
 	end
 	local now = os.clock()
 	local sourceId: string? = nil
-	if sourceKind == "Vehicle" then
-		local vehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-		if type(vehicleId) == "string" and vehicleId ~= "" then
-			sourceId = `veh:{vehicleId}`
-		end
-	elseif sourceKind == "Turret" then
+	if sourceKind == "Turret" then
 		local turretId = player:GetAttribute("ActiveTurretId")
 		if type(turretId) == "string" and turretId ~= "" then
 			sourceId = `turret:{turretId}`
@@ -372,9 +367,20 @@ function AiKaijuService:RecordPlayerDamage(player: Player, amount: number, sourc
 	end
 
 	if sourceId then
-		self._pendingRecordedDamage += amount
-		table.insert(self._pendingSources, { id = sourceId, amount = amount })
-		self._lastFiredAt[sourceId] = now
+		self:_creditDamage(sourceId, amount, now)
+	end
+end
+
+function AiKaijuService:_creditDamage(sourceId: string, amount: number, now: number)
+	self._pendingRecordedDamage += amount
+	table.insert(self._pendingSources, { id = sourceId, amount = amount })
+	self._lastFiredAt[sourceId] = now
+end
+
+-- Blames the vehicle that fired, whoever owns it and whether or not it has a driver.
+function AiKaijuService:RecordVehicleDamage(vehicleId: string, amount: number)
+	if self._body and amount > 0 then
+		self:_creditDamage(`veh:{vehicleId}`, amount, os.clock())
 	end
 end
 
@@ -1308,6 +1314,11 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		return
 	end
 
+	local pace = math.round(decision.paceScale * 10) / 10
+	if body.humanoid:GetAttribute(KaijuLocator.PaceAttribute) ~= pace then
+		body.humanoid:SetAttribute(KaijuLocator.PaceAttribute, pace)
+	end
+
 	self._turnRate = if decision.mode == "Travel" or decision.mode == "TownRaid"
 		then TURN_RATE_TRAVEL
 		else TURN_RATE_COMBAT
@@ -1334,7 +1345,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	end
 
 	if decision.action == "Charge" then
-		self._nextChargeAt = now + settings.ChargeCooldownSeconds * decision.cooldownScale
+		self._nextChargeAt = now + settings.ChargeCooldownSeconds * decision.chargeCooldownScale
 		self._busyUntil = now + Config.Combat.ChargeDurationSeconds + 0.3
 		self._desiredMove = Vector3.zero
 		local err = self._random:NextNumber(-decision.aimErrorRadians, decision.aimErrorRadians)
