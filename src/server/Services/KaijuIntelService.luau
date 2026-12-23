@@ -32,6 +32,8 @@ function KaijuIntelService.new(roundService: any)
 	self._spotted = false
 	self._active = false
 	self._position = Vector3.zero
+	self._velocity = Vector3.zero
+	self._lastSampleAt = -math.huge
 	self._seenAt = -math.huge
 	return self
 end
@@ -47,6 +49,15 @@ function KaijuIntelService:Get(): (Vector3?, boolean)
 		return nil, false
 	end
 	return self._position, self._spotted
+end
+
+-- Last sighting, visibility, estimated horizontal velocity and seconds since last seen.
+function KaijuIntelService:GetTracking(): (Vector3?, boolean, Vector3, number)
+	if not self._active then
+		return nil, false, Vector3.zero, 0
+	end
+	local now = Workspace:GetServerTimeNow()
+	return self._position, self._spotted, self._velocity, math.max(0, now - self._seenAt)
 end
 
 local function kaijuPosition(): Vector3?
@@ -106,6 +117,8 @@ function KaijuIntelService:_step()
 		if self._active then
 			self._active = false
 			self._spotted = false
+			self._velocity = Vector3.zero
+			self._lastSampleAt = -math.huge
 			folder:SetAttribute(ATTRIBUTE.Active, false)
 			folder:SetAttribute(ATTRIBUTE.Spotted, false)
 		end
@@ -116,6 +129,8 @@ function KaijuIntelService:_step()
 		-- Everyone watched it wake up.
 		self._active = true
 		self._position = position
+		self._velocity = Vector3.zero
+		self._lastSampleAt = now
 		self._seenAt = now
 		folder:SetAttribute(ATTRIBUTE.SpottedBy, "")
 		folder:SetAttribute(ATTRIBUTE.SeenAt, now)
@@ -128,6 +143,13 @@ function KaijuIntelService:_step()
 	end
 	local spotted = now - self._seenAt <= KaijuIntel.LingerSeconds
 	if spotted then
+		local dt = now - self._lastSampleAt
+		if dt >= 0.1 and dt <= 4 then
+			local observed = ((position - self._position) * HORIZONTAL) / dt
+			-- Smooth velocity so a single stutter does not flip scout search headings.
+			self._velocity = self._velocity:Lerp(observed, 0.45)
+		end
+		self._lastSampleAt = now
 		self._position = position
 		folder:SetAttribute(ATTRIBUTE.Position, position)
 		folder:SetAttribute(ATTRIBUTE.SeenAt, now)

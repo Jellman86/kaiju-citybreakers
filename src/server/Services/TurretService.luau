@@ -7,13 +7,17 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type TurretProfile = TurretDefinitions.Profile
 
@@ -61,6 +65,9 @@ type TurretRecord = {
 	pilotSequence: number,
 	pilotPrompt: ProximityPrompt?,
 	pilotPromptConnection: RBXScriptConnection?,
+	restDirection: Vector3,
+	seed: number,
+	smoothedAimPosition: Vector3?,
 	partStates: { [BasePart]: { transparency: number, canQuery: boolean } },
 }
 
@@ -74,6 +81,8 @@ type ProjectileRecord = {
 	pilot: Player?,
 	damageMultiplier: number,
 	profile: TurretProfile,
+	targetEntityId: string?,
+	expectedDamage: number,
 	position: Vector3,
 	velocity: Vector3,
 	expiresAt: number,
@@ -181,6 +190,7 @@ function TurretService.new(effectRemote: RemoteEvent, roundService: any, enemySe
 	self._perceptionAccumulator = 0
 	self._projectileAccumulator = 0
 	self._lastRoundPhase = roundService:GetPhase()
+	self._nextTurretSeed = 0
 	return self
 end
 
@@ -258,7 +268,7 @@ function TurretService:_setCaptureState(
 	self:_setPresentation(record, state, presentationTeam)
 end
 
-function TurretService:_clearTarget(record: TurretRecord)
+function TurretService:_clearTarget(record: TurretRecord, keepAimPose: boolean?)
 	if record.targetEntityId ~= "" then
 		self._effectRemote:FireAllClients({
 			phase = "CancelLock",
@@ -270,7 +280,10 @@ function TurretService:_clearTarget(record: TurretRecord)
 	record.targetAcquiredAt = 0
 	setAttributeIfChanged(record.model, TurretContract.Attribute.TargetUserId, 0)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.TargetEntityId, "")
-	setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, false)
+	if not keepAimPose then
+		record.smoothedAimPosition = nil
+		setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, false)
+	end
 	setAttributeIfChanged(
 		record.model,
 		TurretContract.Attribute.TargetingState,
@@ -686,6 +699,13 @@ function TurretService:_register(instance: Instance)
 	pilotPrompt.Enabled = false
 	pilotPrompt.Parent = promptAnchor
 
+	self._nextTurretSeed += 1
+	local rig = instance:FindFirstChild(TurretContract.Rig.ModelName)
+	local rigRoot = if rig then rig:FindFirstChild(TurretContract.Rig.RootName) else nil
+	local restDirection = if rigRoot and rigRoot:IsA("BasePart")
+		then rigRoot.CFrame.LookVector
+		else muzzle.CFrame.LookVector
+
 	local record: TurretRecord = {
 		model = instance,
 		muzzle = muzzle,
@@ -713,6 +733,9 @@ function TurretService:_register(instance: Instance)
 		pilotSequence = 0,
 		pilotPrompt = pilotPrompt,
 		pilotPromptConnection = nil,
+		restDirection = restDirection,
+		seed = self._nextTurretSeed,
+		smoothedAimPosition = nil,
 		partStates = partStates,
 	}
 	self._records[instance] = record
@@ -946,28 +969,135 @@ function TurretService:_hasLineOfSight(record: TurretRecord, entry: TargetEntry)
 	return result == nil or result.Instance:IsDescendantOf(entry.character), targetPosition
 end
 
+local function targetHealthOf(entry: TargetEntry): (number, number)
+	if entry.humanoid then
+		return entry.humanoid.Health, entry.humanoid.MaxHealth
+	end
+	local enemyHp = entry.character:GetAttribute(EnemyContract.Attribute.Health)
+	local enemyMax = entry.character:GetAttribute(EnemyContract.Attribute.MaxHealth)
+	if type(enemyHp) == "number" then
+		return enemyHp, if type(enemyMax) == "number" then enemyMax else enemyHp
+	end
+	local vehicleHp = entry.character:GetAttribute(VehicleContract.Attribute.Health)
+	local vehicleMax = entry.character:GetAttribute(VehicleContract.Attribute.MaxHealth)
+	if type(vehicleHp) == "number" then
+		return vehicleHp, if type(vehicleMax) == "number" then vehicleMax else vehicleHp
+	end
+	return 0, 0
+end
+
+local function nearestCoreDistance(position: Vector3): number?
+	local plan = WorldPlan.Get()
+	local nearest = math.huge
+	for _, city in plan.cities do
+		local dx = position.X - city.corePosition.X
+		local dz = position.Z - city.corePosition.Z
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < nearest then
+			nearest = d
+		end
+	end
+	return if nearest < math.huge then nearest else nil
+end
+
+function TurretService:_computeAimPoint(
+	record: TurretRecord,
+	entry: TargetEntry,
+	rawPosition: Vector3,
+	validateObstruction: boolean
+): Vector3
+	if record.profile.AttackKind ~= "Projectile" or record.profile.ProjectileSpeed <= 0 then
+		return rawPosition
+	end
+	local maxLead =
+		math.min(Config.Turrets.MaxLeadSeconds, record.profile.ProjectileLifetimeSeconds * 0.85)
+	local predicted = UnitTactics.PredictIntercept(
+		record.muzzle.Position,
+		rawPosition,
+		entry.rootPart.AssemblyLinearVelocity,
+		record.profile.ProjectileSpeed,
+		maxLead
+	)
+	if validateObstruction then
+		local offset = predicted - record.muzzle.Position
+		if offset.Magnitude > 1 then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { record.model, entry.character }
+			params.IgnoreWater = true
+			local hit = workspace:Raycast(record.muzzle.Position, offset, params)
+			if hit and hit.Distance < offset.Magnitude * 0.78 then
+				-- Leading straight into a corner; pull aim halfway back toward visible mass.
+				return rawPosition:Lerp(predicted, 0.45)
+			end
+		end
+	end
+	return predicted
+end
+
+function TurretService:_smoothAim(record: TurretRecord, desired: Vector3): Vector3
+	local previous = record.smoothedAimPosition
+	if not previous then
+		record.smoothedAimPosition = desired
+		return desired
+	end
+	local blended = previous:Lerp(desired, Config.Turrets.AimLeadBlendRate)
+	record.smoothedAimPosition = blended
+	return blended
+end
+
 function TurretService:_findTarget(
 	record: TurretRecord,
 	ownerTeam: string,
-	targets: { TargetEntry }
+	targets: { TargetEntry },
+	incomingDamage: { [string]: number }
 ): (TargetEntry?, Vector3?)
-	local nearest = nil :: TargetEntry?
-	local nearestTargetPosition = nil :: Vector3?
-	local nearestDistance = math.huge
+	local byId: { [string]: TargetEntry } = {}
+	local positionsById: { [string]: Vector3 } = {}
+	local candidates: { UnitTactics.CombatTargetInfo } = {}
+	local muzzlePos = record.muzzle.Position
 	for _, entry in targets do
 		if entry.team ~= ownerTeam then
-			local distance = (entry.rootPart.Position - record.muzzle.Position).Magnitude
-			if distance <= record.profile.Range and distance < nearestDistance then
+			local distance = (entry.rootPart.Position - muzzlePos).Magnitude
+			if distance <= record.profile.Range then
 				local visible, targetPosition = self:_hasLineOfSight(record, entry)
 				if visible then
-					nearest = entry
-					nearestTargetPosition = targetPosition
-					nearestDistance = distance
+					local hp, maxHp = targetHealthOf(entry)
+					byId[entry.id] = entry
+					positionsById[entry.id] = targetPosition
+					table.insert(candidates, {
+						id = entry.id,
+						position = targetPosition,
+						velocity = entry.rootPart.AssemblyLinearVelocity,
+						distance = distance,
+						health = hp,
+						maxHealth = maxHp,
+						incomingDamage = incomingDamage[entry.id] or 0,
+						isKaiju = entry.team == PlayerRole.Kaiju,
+						distToCore = nearestCoreDistance(targetPosition),
+					})
 				end
 			end
 		end
 	end
-	return nearest, nearestTargetPosition
+	if #candidates == 0 then
+		return nil, nil
+	end
+	local chosenId = UnitTactics.SelectTurretTarget(
+		muzzlePos,
+		record.profile.Range,
+		record.profile.ProjectileSpeed,
+		record.targetEntityId,
+		candidates,
+		{
+			stickinessBonus = Config.Turrets.TargetStickinessBonus,
+			overkillPenalty = Config.Turrets.OverkillPenalty,
+		}
+	)
+	if not chosenId then
+		return nil, nil
+	end
+	return byId[chosenId], positionsById[chosenId]
 end
 
 function TurretService:_acquireTarget(
@@ -1069,7 +1199,9 @@ function TurretService:_launchProjectile(
 	targetPosition: Vector3,
 	now: number,
 	pilot: Player?,
-	pointMultiplier: number?
+	pointMultiplier: number?,
+	targetEntityId: string?,
+	expectedDamage: number?
 ): boolean
 	if self:GetActiveProjectileCount() >= Config.Turrets.MaximumActiveProjectiles then
 		warn("[TurretService] Projectile cap reached; launch skipped")
@@ -1093,6 +1225,9 @@ function TurretService:_launchProjectile(
 		pointMultiplier = pointMultiplier or 1.0,
 		damageMultiplier = tierStats.damageMultiplier,
 		profile = record.profile,
+		targetEntityId = targetEntityId,
+		expectedDamage = expectedDamage
+			or (record.profile.KaijuDamage * tierStats.damageMultiplier),
 		position = origin,
 		velocity = velocity,
 		expiresAt = now + record.profile.ProjectileLifetimeSeconds,
@@ -1111,7 +1246,13 @@ function TurretService:_launchProjectile(
 	return true
 end
 
-function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, now: number)
+function TurretService:_tryFire(
+	record: TurretRecord,
+	targets: { TargetEntry },
+	incomingDamage: { [string]: number },
+	lastSeenKaiju: Vector3?,
+	now: number
+)
 	if record.pilot and not self:_isPilotValid(record) then
 		self:_releasePilot(record, false)
 	end
@@ -1138,17 +1279,40 @@ function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, 
 	if record.pilot then
 		return
 	end
-	local target, targetPosition = self:_findTarget(record, ownerTeam, targets)
+	local target, targetPosition = self:_findTarget(record, ownerTeam, targets, incomingDamage)
 	if not target or not targetPosition then
-		self:_clearTarget(record)
+		-- Owned idle guns sweep the horizon smoothly and return to rest, never snapping.
+		self:_clearTarget(record, true)
+		local idleActive, idleTarget = UnitTactics.ComputeTurretIdleAim(
+			record.muzzle.Position,
+			record.restDirection,
+			record.seed,
+			now,
+			lastSeenKaiju,
+			{
+				scanIntervalSeconds = Config.Turrets.IdleScanIntervalSeconds,
+				scanAngleDegrees = Config.Turrets.IdleScanAngleDegrees,
+				restFraction = Config.Turrets.IdleRestFraction,
+			}
+		)
+		if idleActive then
+			local smoothIdle = self:_smoothAim(record, idleTarget)
+			setAttributeIfChanged(model, TurretContract.Attribute.AimActive, true)
+			setAttributeIfChanged(model, TurretContract.Attribute.AimTargetPosition, smoothIdle)
+		else
+			record.smoothedAimPosition = nil
+			setAttributeIfChanged(model, TurretContract.Attribute.AimActive, false)
+		end
 		return
 	end
+	local desiredAim = self:_computeAimPoint(record, target, targetPosition, false)
+	local smoothedAim = self:_smoothAim(record, desiredAim)
 	if target.id ~= record.targetEntityId then
-		self:_acquireTarget(record, target, targetPosition, now)
+		self:_acquireTarget(record, target, smoothedAim, now)
 		return
 	end
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, true)
-	setAttributeIfChanged(record.model, TurretContract.Attribute.AimTargetPosition, targetPosition)
+	setAttributeIfChanged(record.model, TurretContract.Attribute.AimTargetPosition, smoothedAim)
 	if now - record.targetAcquiredAt < record.profile.TargetLockSeconds then
 		return
 	end
@@ -1165,12 +1329,41 @@ function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, 
 		return
 	end
 
+	-- Hold slow shells if in-flight shots are already lethal to a non-kaiju target.
+	local hp = targetHealthOf(target)
+	if
+		record.profile.AttackKind == "Projectile"
+		and target.team ~= PlayerRole.Kaiju
+		and hp > 0
+		and (incomingDamage[target.id] or 0) >= hp
+	then
+		return
+	end
+
 	record.shotSequence += 1
 	local fired = true
 	if record.profile.AttackKind == "Hitscan" then
 		self:_resolveHitscan(record, ownerTeam, target, targetPosition)
 	else
-		fired = self:_launchProjectile(record, ownerTeam, targetPosition, now)
+		local leadPoint = self:_computeAimPoint(record, target, targetPosition, true)
+		local expectedDamage = (
+			if target.team == PlayerRole.Human
+				then record.profile.HumanDamage
+				else record.profile.KaijuDamage
+		) * tierStats.damageMultiplier
+		fired = self:_launchProjectile(
+			record,
+			ownerTeam,
+			leadPoint,
+			now,
+			nil,
+			nil,
+			target.id,
+			expectedDamage
+		)
+		if fired then
+			incomingDamage[target.id] = (incomingDamage[target.id] or 0) + expectedDamage
+		end
 	end
 	if fired then
 		record.lastShotAt = now
@@ -1313,9 +1506,18 @@ end
 function TurretService:_stepPerception(dt: number, now: number)
 	local roster = getRoster()
 	local targets = self:_getTargets(roster)
+	local incomingDamage: { [string]: number } = {}
+	for _, projectile in self._projectiles do
+		local tid = projectile.targetEntityId
+		if tid and tid ~= "" then
+			incomingDamage[tid] = (incomingDamage[tid] or 0) + projectile.expectedDamage
+		end
+	end
+	local intel = KaijuIntel.Read()
+	local lastSeenKaiju = if intel then intel.position else nil
 	for _, record in self._records do
 		self:_updateCapture(record, roster, dt)
-		self:_tryFire(record, targets, now)
+		self:_tryFire(record, targets, incomingDamage, lastSeenKaiju, now)
 	end
 end
 
