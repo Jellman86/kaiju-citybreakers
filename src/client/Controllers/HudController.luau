@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -146,6 +147,7 @@ function HudController:_buildTopBar(parent: ScreenGui)
 	bar.Parent = parent
 	addCorner(bar, 12)
 	addStroke(bar, COLOR_CYAN, 1.5, 0.55)
+	HudScale.Attach(bar, 0.82)
 
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(580, 48)
@@ -248,6 +250,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 	drawer.AnchorPoint = Vector2.new(1, 0)
 	drawer.Position = UDim2.new(1, -10, 0, 58)
 	drawer.Size = UDim2.fromOffset(290, 232)
+	HudScale.Attach(drawer, 0.82)
 	drawer.BackgroundColor3 = COLOR_BG
 	drawer.BackgroundTransparency = 0.08
 	drawer.BorderSizePixel = 0
@@ -359,6 +362,7 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	card.Parent = parent
 	addCorner(card, 16)
 	addStroke(card, accent, 2.5, 0.2)
+	HudScale.Attach(card, 0.72)
 
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(440, 196)
@@ -423,6 +427,10 @@ function HudController:_buildRolePicker(parent: ScreenGui): Frame
 	picker.Parent = parent
 	addCorner(picker, 14)
 	addStroke(picker, COLOR_MUTED, 1.5, 0.6)
+	HudScale.Attach(picker, 0.72)
+	HudScale.Bind(picker, function()
+		picker.Position = UDim2.new(0.5, 0, 0.44, math.round(104 * HudScale.Get(0.72)))
+	end)
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(440, 84)
 	constraint.Parent = picker
@@ -652,8 +660,15 @@ function HudController:Start()
 					self._diceTickerAt = 0
 					self._diceIndex = (self._diceIndex % #candidates) + 1
 				end
-				diceCard.title.Text = "ROLLING FOR KAIJU..."
-				diceCard.body.Text = `🎲 {candidates[self._diceIndex]}`
+				-- Alone and defending, there is nothing to roll for.
+				local computerPlays = #Players:GetPlayers() == 1
+					and player:GetAttribute("KaijuOptOut") == true
+				diceCard.title.Text = if computerPlays
+					then "BRONTIDE IS COMING"
+					else "ROLLING FOR KAIJU..."
+				diceCard.body.Text = if computerPlays
+					then "The computer plays the kaiju. You defend."
+					else `🎲 {candidates[self._diceIndex]}`
 				diceCard.footer.Text =
 					`Round #{snapshot.roundNumber or 1} starts in {math.ceil(remaining)}s`
 			else

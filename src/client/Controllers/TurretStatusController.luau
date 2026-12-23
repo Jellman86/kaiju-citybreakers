@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local HudScale = require(script.Parent.Parent.HudScale)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -85,6 +86,12 @@ function TurretStatusController:Start()
 	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.Parent = gui
+	HudScale.Attach(panel, 0.85)
+	HudScale.Bind(panel, function()
+		panel.Position = if HudScale.IsCompact()
+			then UDim2.new(0.5, -35, 1, -106)
+			else UDim2.new(0.5, 0, 1, -126)
+	end)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = panel

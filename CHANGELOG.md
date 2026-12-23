@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Fixed
+
+- The crosshair was drawn 58 pixels below the point shots actually went to, on every device. It now shares the camera viewport's origin.
+- Touch and gamepad cameras started far too close to the kaiju, helicopter and vehicles, because the minimum zoom was set before the maximum and clamped. They now start at the same distance as mouse players.
+- On touch, the view from a manned gun hung from the moving muzzle and swung off-centre; it now sits on a fixed point above the gun.
+- Attack buttons no longer appear in the lobby, where they did nothing.
+- A lone player who picks Commander is told the computer plays the kaiju, instead of seeing a dice roll for their own name.
+
+### Changed
+
+- Phone and iPad HUD: panels shrink on short screens (`HudScale`), the Bio-Energy bar and evolution cards move clear of the thumbs, helicopter buttons no longer overlap, the tactical map's side column keeps a readable width, and the core repair button only appears when there is something to repair. Checked in the Device Simulator (iPad 9th generation, Galaxy A06), not on a physical device.
+- `assets/ASSET_REGISTER.md` now lists every generated mesh and audio asset used by the living island.
+
 ### Added
 
 - Shared `MathValidation` and per-player `RateLimiter` modules hardening all client remotes against NaN/Inf direction vectors, teleport/ForceField spam, and rapid-fire request floods.

@@ -5,14 +5,18 @@
 -- the round bar, the minimap or the action bar.
 local GuiService = game:GetService("GuiService")
 
+local HudScale = require(script.Parent.HudScale)
+
 local ScreenMarker = {}
 
 local SIDE_FRACTION = 0.1
 local SIDE_MINIMUM = 80
 local TOP = 104
 local BOTTOM = 150
+-- Touch screens have the thumbstick and buttons down there.
+local TOUCH_BOTTOM = 230
 -- The minimap and the buttons below it, measured from the top right corner.
-local CORNER = Vector2.new(250, 320)
+local FULL_CORNER = Vector2.new(250, 320)
 
 export type Placement = { position: Vector2, inside: boolean, direction: Vector2 }
 
@@ -29,13 +33,14 @@ function ScreenMarker.Place(
 	local projected = camera:WorldToViewportPoint(world)
 	local point = Vector2.new(projected.X, projected.Y) - inset - gui.AbsolutePosition
 
+	local corner = FULL_CORNER * HudScale.Get(0.6)
 	local side = math.max(SIDE_MINIMUM, view.X * SIDE_FRACTION)
 	-- Short screens keep at least a band in the middle to put markers in.
 	local top = math.min(TOP, view.Y * 0.3)
-	local bottom = math.min(BOTTOM, view.Y * 0.3)
+	local bottom = math.min(if HudScale.IsTouch() then TOUCH_BOTTOM else BOTTOM, view.Y * 0.3)
 	local low = Vector2.new(side, top)
 	local high = Vector2.new(view.X - side, view.Y - bottom)
-	local inCorner = point.X > view.X - CORNER.X and point.Y < CORNER.Y
+	local inCorner = point.X > view.X - corner.X and point.Y < corner.Y
 	local inside = projected.Z > 0
 		and not inCorner
 		and point.X >= low.X
@@ -62,8 +67,8 @@ function ScreenMarker.Place(
 	)
 	local position = center + offset * scale
 	position -= Vector2.new(0, if position.Y > view.Y / 2 then lift or 0 else -(lift or 0))
-	if position.X > view.X - CORNER.X and position.Y < CORNER.Y then
-		position = Vector2.new(view.X - CORNER.X, position.Y)
+	if position.X > view.X - corner.X and position.Y < corner.Y then
+		position = Vector2.new(view.X - corner.X, position.Y)
 	end
 	return { position = position, inside = false, direction = offset.Unit }
 end

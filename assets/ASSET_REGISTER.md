@@ -23,6 +23,66 @@ Every external, Creator Store, commissioned, generated, or permissively licensed
 | `def_arcade_heli_a` | Model (`.blend`/`.glb`) | Twin-turbine arcade helicopter shell (separate rotor pivots) | Original project asset (procedural `bpy` via Blender MCP) | Original local source | Original project creation (no external meshes/textures) | `£0` | `assets/blender/environment/DEF_ArcadeHeli_A.blend` | Built, fixed skid tips/swept fin/tail rotor tips, visually inspected 2026-12-23 | N/A (geometry only, zero scripts) | 960 tris total (Body 752 / MainRotor 132 / TailRotor 76), 56 KB `.glb`, Studio import pending | Ready for Studio import |
 | `kj_tecton_blockout` | Model (`.blend`/`.glb`) | Original playable Kaiju roster blockout (*Tecton*, armored seismic quadruped) | Original project asset (procedural `bpy` via Blender MCP) | Original local source | Original project creation (100% original silhouette, zero franchise likeness) | `£0` | `assets/blender/kaiju/KJ_Tecton_Blockout.blend` | Built & visually inspected 2026-12-23 in Blender 5.3.1 | N/A (geometry only, zero scripts) | 548 tris, 36 KB `.glb`, rigging/animations pending | Early blockout |
 
+## Generated meshes (living island)
+
+All rows: made for this project with Roblox Studio's built-in mesh generation (`generate_mesh`, December 2026) from original written prompts that name no brand, film, game or real vehicle; `£0`; owned by the generating Roblox account; no scripts can be contained in a mesh or texture. Each result was looked at in Studio before adoption. A sports coupe that resembled a real supercar and a mislabelled "station wagon" were rejected. Local source: the asset IDs in `src/shared/World/PropKit.luau`; the prompts were not archived. Performance: seen only in Studio on a Mac, **not measured on an iPad**. Status: Adopted, provisional.
+
+| Asset key | Purpose | Mesh ID | Texture ID |
+| --- | --- | --- | --- |
+| `Hatchback` | Street traffic and parked vehicle | `116584887586455` | `80599901545860` |
+| `Taxi` | Street traffic and parked vehicle | `124949599231809` | `81849872458894` |
+| `Pickup` | Street traffic and parked vehicle | `73632426462487` | `120731061695790` |
+| `Sedan` | Street traffic and parked vehicle | `96108089945810` | `91064165676643` |
+| `Van` | Street traffic and parked vehicle | `127343086938340` | `70732677170209` |
+| `RedCar` | Street traffic and parked vehicle | `104637287129407` | `129127412145273` |
+| `TealSedan` | Street traffic and parked vehicle | `123326608481380` | `91034270116873` |
+| `OrangeVan` | Street traffic and parked vehicle | `107295647567989` | `113406093551146` |
+| `CreamCar` | Street traffic and parked vehicle | `78561160435065` | `110574142711663` |
+| `RedTruck` | Street traffic and parked vehicle | `78320869157913` | `77257074691976` |
+| `Bus` | Street traffic and parked vehicle | `72263804102852` | `134412478979179` |
+| `Broadleaf` | Park and countryside tree | `96625328809801` | `87904335980323` |
+| `Maple` | Red accent tree | `124412934146704` | `105218344466063` |
+| `Palm` | Harbour palm | `85802540320324` | `70417289135198` |
+| `Pine` | Upland tree | `87062153773398` | `126411084876084` |
+| `HarbourCrane` | Harbour landmark | `82136912771260` | `117931726936817` |
+| `CargoShip` | Harbour landmark | `91405767889163` | `99884255388467` |
+| `HeliBody` | Flyable helicopter | `88641150934596` | `130278658604467` |
+| `HeliTailRotor` | Flyable helicopter tail rotor | `129094388885947` | `139772067334614` |
+| `ReconBuggy` | Drivable buggy | `103268988374479` | `119179830966049` |
+| `WaterTank` | Rooftop prop (not placed yet) | `104128969513715` | `140214298282177` |
+| `Sailboat` | Harbour prop | `112577083169921` | `103431785210181` |
+| `TankHull` | Allied tank | `93472674188066` | `76360745038210` |
+| `TankTurret` | Allied tank | `133256999620871` | `137434045584333` |
+| `TankBarrel` | Allied tank | `108616672377046` | `79341696747960` |
+
+## Audio
+
+All rows: free Creator Store audio published by Roblox's licensed library accounts, `£0`, played by asset ID and unmodified apart from volume and speed at run time. Sounds from `rbxasset://sounds/` ship with Roblox itself. Only these two publishers are allowed; a new publisher needs its own review. **Nobody has listened to the mix yet**: the choices were made from titles, lengths and in-engine loudness, so they are provisional.
+
+| Asset ID | Title | Publisher | Use |
+| --- | --- | --- | --- |
+| `9118617342` | Rock Impact Large Hit Scrape 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118617344` | Rock Impact Large Hit Scrape 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118617328` | Rock Impact Large Hit Scrape 3 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116272374` | Lightning Flashes Quick Electrical Bursts 7 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116277062` | Lightning Flashes Quick Electrical Bursts 23 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116277954` | Lightning Flashes Quick Electrical Bursts 32 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113980319` | Creature Mix Giant Crab Monster Roar Growl 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113980512` | Creature Mix Giant Crab Monster Roar Growl 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9114221752` | Earthquake Debris 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118770617` | Sand Silt 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116537007` | Metal Can Large Sized Hit Drop 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120256999` | Trash Can Kick Metal Garbage Can 6 (SFX) | ProSoundEffects | Sound effect layer |
+| `9119845261` | Synth Tone Constant Big Pulsing Low Pitch 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9119852293` | Synth Tone Sci Fi Low End Buzzy 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9117114723` | Nightmare Helicopters 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9114531425` | Freeway Traffic 2 (SFX) | ProSoundEffects | Ambience |
+| `9112835056` | Neighborhood Birds 1 (SFX) | ProSoundEffects | Ambience |
+| `9112878496` | Stern Wash 1 (SFX) | ProSoundEffects | Ambience |
+| `9045942872` | Secret Warrior - Alternative Mix | APMOfficial | Mobilization music |
+| `9046497002` | The final Battle | APMOfficial | Siege music |
+| `1835248722` | Stalking the Prey 60 | APMOfficial | Lobby music |
+
 ## Rejected candidates
 
 | Asset key | Type | Intended purpose | Source | Cost claim | Inspection | Rejection reason | Status |

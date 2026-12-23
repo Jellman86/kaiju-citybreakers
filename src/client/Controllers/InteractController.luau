@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local UserInputService = game:GetService("UserInputService")
 
+local HudScale = require(script.Parent.Parent.HudScale)
+
 local player = Players.LocalPlayer
 
 local COLOR_PANEL = Color3.fromRGB(14, 20, 32)
@@ -110,12 +112,25 @@ function InteractController.Start()
 	stack.AutomaticSize = Enum.AutomaticSize.Y
 	stack.BackgroundTransparency = 1
 	stack.Parent = gui
+	HudScale.Attach(stack, 0.85)
+	HudScale.Bind(stack, function()
+		stack.Position = if HudScale.IsCompact()
+			then UDim2.new(0.5, -35, 1, -148)
+			else UDim2.new(0.5, 0, 1, -184)
+	end)
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Padding = UDim.new(0, 8)
 	list.Parent = stack
 	gui.Parent = player:WaitForChild("PlayerGui")
+	local function syncVisible()
+		gui.Enabled = player:GetAttribute("MapOpen") ~= true
+			and player:GetAttribute("MenuOpen") ~= true
+	end
+	player:GetAttributeChangedSignal("MapOpen"):Connect(syncVisible)
+	player:GetAttributeChangedSignal("MenuOpen"):Connect(syncVisible)
+	syncVisible()
 
 	ProximityPromptService.PromptShown:Connect(function(prompt)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then

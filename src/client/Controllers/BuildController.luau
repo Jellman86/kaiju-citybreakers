@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local HudScale = require(script.Parent.Parent.HudScale)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -201,6 +202,12 @@ function BuildController:Start()
 	stroke.Transparency = 0.45
 	stroke.Parent = tray
 
+	HudScale.Attach(tray, 0.85)
+	HudScale.Bind(tray, function()
+		-- Shifted on a phone to sit between the thumbstick and the fire button.
+		tray.Position = UDim2.new(0.5, if HudScale.IsCompact() then -35 else 0, 1, -12)
+	end)
+
 	local pointsLabel = Instance.new("TextLabel")
 	pointsLabel.Name = "Points"
 	pointsLabel.Position = UDim2.fromOffset(10, 8)
@@ -247,6 +254,11 @@ function BuildController:Start()
 	placeBar.BackgroundTransparency = 1
 	placeBar.Visible = false
 	placeBar.Parent = gui
+	HudScale.Bind(placeBar, function()
+		placeBar.Position = if HudScale.IsCompact()
+			then UDim2.new(0.5, -35, 1, -64)
+			else UDim2.new(0.5, 0, 1, -76)
+	end)
 
 	local confirmBtn = Instance.new("TextButton")
 	confirmBtn.Size = UDim2.fromOffset(100, 38)

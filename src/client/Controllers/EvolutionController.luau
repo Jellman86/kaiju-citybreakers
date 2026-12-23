@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local HudScale = require(script.Parent.Parent.HudScale)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
@@ -72,6 +73,7 @@ function EvolutionController:Start()
 	gui.IgnoreGuiInset = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ClipToDeviceSafeArea = true
+	gui.DisplayOrder = 10
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._screenGui = gui
 
@@ -93,7 +95,7 @@ function EvolutionController:Start()
 	meterLabel.BackgroundTransparency = 1
 	meterLabel.Font = Enum.Font.GothamBlack
 	meterLabel.TextXAlignment = Enum.TextXAlignment.Left
-	meterLabel.TextSize = 11
+	meterLabel.TextSize = 12
 	meterLabel.TextColor3 = COLOR_CYAN
 	meterLabel.Text = "BIO-ENERGY 0/60"
 	meterLabel.Parent = meter
@@ -139,6 +141,21 @@ function EvolutionController:Start()
 	header.TextColor3 = COLOR_AMBER
 	header.Text = "EVOLUTION READY"
 	header.Parent = picker
+
+	-- Thumbs own the bottom corners on a touch screen, so everything moves up.
+	HudScale.Attach(meter, 0.72)
+	HudScale.Attach(picker, 0.72)
+	HudScale.Bind(meter, function()
+		local touch = HudScale.IsTouch()
+		-- A phone has no room beside the round bar, so the meter goes below it.
+		local top = if HudScale.IsCompact() then 50 else 6
+		meter.AnchorPoint = Vector2.new(0, if touch then 0 else 1)
+		meter.Position = if touch then UDim2.fromOffset(12, top) else UDim2.new(0, 12, 1, -16)
+		picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
+		picker.Position = if touch
+			then UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 50 else 64)
+			else UDim2.new(0.5, 0, 1, -68)
+	end)
 
 	local cards = {} :: { TextButton }
 	for i = 1, 3 do
@@ -195,7 +212,7 @@ function EvolutionController:Start()
 				if def then
 					local title = card:FindFirstChild("CardTitle") :: TextLabel
 					local desc = card:FindFirstChild("CardDesc") :: TextLabel
-					title.Text = `[{i}] {def.title}`
+					title.Text = if HudScale.IsTouch() then def.title else `[{i}] {def.title}`
 					title.TextColor3 = BRANCH_COLORS[def.branch] or COLOR_CYAN
 					desc.Text = def.description
 				end
@@ -254,7 +271,8 @@ function EvolutionController:Start()
 			picker.Visible = #self._pendingIds > 0
 			if #self._pendingIds > 0 and self._autoPickDeadline > 0 then
 				local rem = math.max(0, math.ceil(self._autoPickDeadline - os.clock()))
-				header.Text = `EVOLUTION READY — Pick 1/2/3 ({rem}s)`
+				local how = if HudScale.IsTouch() then "Tap one" else "Press 1, 2 or 3"
+				header.Text = `EVOLUTION READY • {how} ({rem}s)`
 				if rem <= 0 then
 					self:_choose(self._pendingIds[1])
 				end

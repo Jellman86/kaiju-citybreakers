@@ -18,6 +18,7 @@ CameraController.__index = CameraController
 
 local RENDER_STEP_NAME = "SharedThirdPersonCamera"
 local FOLLOW_STEP_NAME = "VehicleTurnFollow"
+local ZOOM_SETTLE_SECONDS = 0.15
 local player = Players.LocalPlayer
 
 local function isKaiju(): boolean
@@ -43,6 +44,14 @@ local function getCameraMetrics()
 			else Config.Lobby
 	end
 	return if isKaiju() then Config.StarterKaiju else Config.Human
+end
+
+-- In a round everyone starts zoomed out; on the command deck that is over the rail.
+local function getStartingDistance(): number
+	local metrics = getCameraMetrics()
+	return if metrics == Config.Lobby
+		then metrics.CameraMinZoom + (metrics.CameraMaxZoom - metrics.CameraMinZoom) * 0.25
+		else metrics.CameraMaxZoom
 end
 
 local function usesMouseCamera(): boolean
@@ -92,14 +101,41 @@ function CameraController.new()
 	self._roleConnection = nil :: RBXScriptConnection?
 	self._modeConnections = {} :: { RBXScriptConnection }
 	self._turret = nil :: Model?
+	self._turretAnchor = nil :: Part?
 	self._vehicleYaw = nil :: number?
 	self._menuConnection = nil :: RBXScriptConnection?
 	self._mouseCameraEnabled = false
+	self._zoomToken = 0
 	self._yaw = 0
 	self._pitch = 0
 	self._distance = Config.StarterKaiju.CameraMaxZoom
 
 	return self
+end
+
+local function setZoomRange(minimum: number, maximum: number)
+	-- Roblox clamps each limit against the other, so open the range before closing it.
+	player.CameraMaxZoomDistance = math.max(maximum, player.CameraMinZoomDistance)
+	player.CameraMinZoomDistance = minimum
+	player.CameraMaxZoomDistance = maximum
+end
+
+-- Puts the camera at a distance the player can then zoom away from. Roblox's own
+-- camera (touch and gamepad) has no setter for it, so its range closes for a moment.
+function CameraController:_moveToDistance(distance: number)
+	self._distance = distance
+	self._zoomToken += 1
+	local token = self._zoomToken
+	if usesMouseCamera() then
+		return
+	end
+	setZoomRange(distance, distance)
+	task.delay(ZOOM_SETTLE_SECONDS, function()
+		if token == self._zoomToken then
+			local metrics = getCameraMetrics()
+			setZoomRange(metrics.CameraMinZoom, metrics.CameraMaxZoom)
+		end
+	end)
 end
 
 function CameraController:_configureCharacter(character: Model)
@@ -117,8 +153,7 @@ function CameraController:_configureCharacter(character: Model)
 	if camera then
 		camera.FieldOfView = metrics.CameraFieldOfView
 	end
-	player.CameraMinZoomDistance = metrics.CameraMinZoom
-	player.CameraMaxZoomDistance = metrics.CameraMaxZoom
+	setZoomRange(metrics.CameraMinZoom, metrics.CameraMaxZoom)
 	self._distance = math.clamp(self._distance, metrics.CameraMinZoom, metrics.CameraMaxZoom)
 end
 
@@ -126,10 +161,28 @@ function CameraController:_applySubject()
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local muzzle = self._turret and self._turret:FindFirstChild("Muzzle", true)
+	local turret = self._turret
+	if self._turretAnchor then
+		self._turretAnchor:Destroy()
+		self._turretAnchor = nil
+	end
 	if camera then
-		if muzzle and muzzle:IsA("BasePart") then
-			camera.CameraSubject = muzzle
+		if turret and turret.Parent then
+			-- A still point above the gun: the muzzle swings with the aim, and a view
+			-- hung from it would swing too.
+			local anchor = Instance.new("Part")
+			anchor.Name = "TurretCameraAnchor"
+			anchor.Anchored = true
+			anchor.CanCollide = false
+			anchor.CanQuery = false
+			anchor.CanTouch = false
+			anchor.Transparency = 1
+			anchor.Size = Vector3.one
+			anchor.Position = turret:GetPivot().Position
+				+ Vector3.new(0, Config.TurretCamera.CameraFocusHeight, 0)
+			anchor.Parent = Workspace
+			self._turretAnchor = anchor
+			camera.CameraSubject = anchor
 		elseif humanoid then
 			camera.CameraSubject = humanoid
 		end
@@ -302,11 +355,13 @@ end
 
 function CameraController:Start()
 	local metrics = getCameraMetrics()
-	player.CameraMinZoomDistance = metrics.CameraMinZoom
-	player.CameraMaxZoomDistance = metrics.CameraMaxZoom
+	setZoomRange(metrics.CameraMinZoom, metrics.CameraMaxZoom)
 
 	self._characterAddedConnection = player.CharacterAdded:Connect(function(character)
 		self:_configureCharacter(character)
+		if player.Character == character then
+			self:_moveToDistance(getStartingDistance())
+		end
 		self._mouseCameraEnabled = false
 		self:_updateInputMode()
 	end)
@@ -320,7 +375,7 @@ function CameraController:Start()
 		if player.Character then
 			self:_configureCharacter(player.Character)
 		end
-		self._distance = getCameraMetrics().CameraMaxZoom
+		self:_moveToDistance(getStartingDistance())
 		self:_updateInputMode()
 	end)
 	self._modeConnections = ControlMode.OnChanged(function()
@@ -332,7 +387,7 @@ function CameraController:Start()
 		end
 		self:_applySubject()
 		local zoom = getCameraMetrics()
-		self._distance = zoom.CameraMinZoom + (zoom.CameraMaxZoom - zoom.CameraMinZoom) * 0.7
+		self:_moveToDistance(zoom.CameraMinZoom + (zoom.CameraMaxZoom - zoom.CameraMinZoom) * 0.7)
 		self:_updateInputMode()
 		self._yaw, self._pitch = yaw, pitch
 	end)
@@ -347,7 +402,7 @@ function CameraController:Start()
 		if player.Character then
 			self:_configureCharacter(player.Character)
 		end
-		self._distance = getCameraMetrics().CameraMaxZoom
+		self:_moveToDistance(getStartingDistance())
 		self:_updateInputMode()
 	end)
 	self._evacConnection = player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
@@ -423,6 +478,10 @@ function CameraController:Destroy()
 		self._inputChangedConnection = nil
 	end
 	self:_disableMouseCamera()
+	if self._turretAnchor then
+		self._turretAnchor:Destroy()
+		self._turretAnchor = nil
+	end
 end
 
 return CameraController

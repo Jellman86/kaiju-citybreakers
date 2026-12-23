@@ -51,9 +51,11 @@ local function layout(buttons: { Button })
 		local area = frame.AbsoluteSize
 		local size = math.clamp(math.round(area.Y * HEIGHT_RATIO), MIN_SIZE, MAX_SIZE)
 		local gap = math.max(14, math.round(size * 0.18))
-		-- Two to a column, filling upwards and then towards the middle.
-		local column = (index - 1) // 2
-		local row = (index - 1) % 2
+		-- Two to a column, filling upwards and then towards the middle. A phone's
+		-- button area is too short for that and gets a single row.
+		local rows = if area.Y >= (size + gap) * 2 then 2 else 1
+		local column = (index - 1) // rows
+		local row = (index - 1) % rows
 		ContextActionService:SetPosition(
 			entry.action,
 			UDim2.fromOffset(

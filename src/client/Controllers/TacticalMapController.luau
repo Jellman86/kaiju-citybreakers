@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local HudScale = require(script.Parent.Parent.HudScale)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -414,6 +415,7 @@ function TacticalMapController:_updateCoreRows()
 			name.Position = UDim2.fromOffset(10, 6)
 			name.Size = UDim2.new(1, -20, 0, 18)
 			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.TextTruncate = Enum.TextTruncate.AtEnd
 			local back =
 				piece(frame, UDim2.new(0.5, 0, 0, 33), UDim2.new(1, -20, 0, 8), rgb(36, 44, 58), 1)
 			corner(back, 4)
@@ -426,6 +428,7 @@ function TacticalMapController:_updateCoreRows()
 			detail.Position = UDim2.fromOffset(10, 41)
 			detail.Size = UDim2.new(1, -20, 0, 16)
 			detail.TextXAlignment = Enum.TextXAlignment.Left
+			detail.TextTruncate = Enum.TextTruncate.AtEnd
 			row = { frame = frame, name = name, fill = fill, detail = detail }
 			self._coreRows[index] = row
 		end
@@ -558,6 +561,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	button.Parent = gui
 	corner(button, 12)
 	stroke(button, COLOR_CYAN, 1.5, 0.45)
+	HudScale.Attach(button, 0.6)
 	local inner = Instance.new("Frame")
 	inner.Position = UDim2.fromOffset(3, 3)
 	inner.Size = UDim2.new(1, -6, 1, -6)
@@ -640,7 +644,6 @@ function TacticalMapController:_build(gui: ScreenGui)
 	side.Name = "Side"
 	side.AnchorPoint = Vector2.new(1, 0)
 	side.Position = UDim2.new(1, -12, 0, 12)
-	side.Size = UDim2.new(0.255, -14, 1, -24)
 	side.BackgroundTransparency = 1
 	side.Parent = panel
 	local heading = text(side, "ACTIVE CORES", 13, COLOR_CYAN)
@@ -673,6 +676,25 @@ function TacticalMapController:_build(gui: ScreenGui)
 		self:_setOpen(false)
 	end)
 	self._fullPanel = panel
+
+	-- The map is square; the column beside it needs a readable width whatever the
+	-- screen, so the panel's shape follows from the two.
+	local sideScale = Instance.new("UIScale")
+	sideScale.Parent = side
+	local function layoutPanel()
+		local height = math.max(gui.AbsoluteSize.Y * panel.Size.Y.Scale, 1)
+		local column = math.clamp(height * 0.34, 176, 260)
+		local scale = HudScale.Get(0.82)
+		aspect.AspectRatio = (height + column) / height
+		sideScale.Scale = scale
+		side.Size = UDim2.new(0, (column - 12) / scale, 1 / scale, -24 / scale)
+		legend.Visible = not HudScale.IsCompact()
+	end
+	HudScale.Bind(panel, layoutPanel)
+	table.insert(
+		self._connections,
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPanel)
+	)
 
 	task.spawn(drawSurface, minimap.canvas, false)
 end

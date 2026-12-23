@@ -2,7 +2,6 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local Debris = game:GetService("Debris")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -61,6 +60,7 @@ function CombatController.new(
 	self._touchLayoutConnection = nil :: RBXScriptConnection?
 	self._touchLayoutPositionConnection = nil :: RBXScriptConnection?
 	self._roleConnection = nil :: RBXScriptConnection?
+	self._roundConnection = nil :: RBXScriptConnection?
 	self._vehicleConnection = nil :: RBXScriptConnection?
 	self._turretPilotConnection = nil :: RBXScriptConnection?
 	self._mobilityConnection = nil :: RBXScriptConnection?
@@ -86,8 +86,8 @@ function CombatController:_createAimReticle()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "CombatAimHud"
-	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	-- Same origin as the camera viewport, so an aim point needs no conversion.
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 15
 
@@ -127,8 +127,7 @@ function CombatController:_createAimReticle()
 		gui.Enabled = player:GetAttribute("RoundActive") == true and not busy
 		if gui.Enabled then
 			local point = self._aimController:GetAimViewportPoint()
-			local topLeftInset = GuiService:GetGuiInset()
-			reticle.Position = UDim2.fromOffset(point.X + topLeftInset.X, point.Y + topLeftInset.Y)
+			reticle.Position = UDim2.fromOffset(point.X, point.Y)
 		end
 	end)
 end
@@ -697,6 +696,9 @@ function CombatController:_bindActions()
 	if self._actionsBound or not role or role == PlayerRole.Spectator then
 		return
 	end
+	if player:GetAttribute("RoundActive") ~= true then
+		return
+	end
 	self._actionsBound = true
 	self:_createAimReticle()
 	if role == PlayerRole.Human then
@@ -813,6 +815,9 @@ function CombatController:Start()
 	self._roleConnection = player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(function()
 		self:_updateRoleBindings()
 	end)
+	self._roundConnection = player:GetAttributeChangedSignal("RoundActive"):Connect(function()
+		self:_updateRoleBindings()
+	end)
 	self._vehicleConnection = player
 		:GetAttributeChangedSignal(VehicleContract.PlayerAttribute)
 		:Connect(function()
@@ -919,6 +924,10 @@ function CombatController:Destroy()
 	if self._roleConnection then
 		self._roleConnection:Disconnect()
 		self._roleConnection = nil
+	end
+	if self._roundConnection then
+		self._roundConnection:Disconnect()
+		self._roundConnection = nil
 	end
 	if self._vehicleConnection then
 		self._vehicleConnection:Disconnect()

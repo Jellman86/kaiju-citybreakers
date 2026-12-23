@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local HudScale = require(script.Parent.Parent.HudScale)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -45,8 +46,8 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 		return
 	end
 	local visible = snapshot ~= nil and snapshot.phase == "Active" and PlayerRole.IsHuman(player)
-	repairBtn.Visible = visible
 	if not visible or not snapshot then
+		repairBtn.Visible = false
 		return
 	end
 	local assignedId = player:GetAttribute("AssignedCityId")
@@ -65,12 +66,11 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 		and assignedCore.state ~= "Destroyed"
 		and assignedCore.health < assignedCore.maxHealth
 	local canAfford = damaged and pts >= 180
+	-- Nothing to repair, nothing to show.
+	repairBtn.Visible = damaged
 	repairBtn.Active = canAfford
 	repairBtn.AutoButtonColor = canAfford
-	repairBtn.Text = if not damaged
-		then "CORE INTACT"
-		elseif canAfford then "REPAIR (180)"
-		else "NEED 180 PTS"
+	repairBtn.Text = if canAfford then "REPAIR CORE (180)" else "REPAIR: NEED 180"
 	repairBtn.TextColor3 = if canAfford then COLOR_CYAN else Color3.fromRGB(130, 144, 160)
 end
 
@@ -153,6 +153,7 @@ function EvacuationController:Start()
 	panel.Visible = false
 	panel.Parent = gui
 	addCorner(panel, 14)
+	HudScale.Attach(panel, 0.72)
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = COLOR_AMBER
@@ -192,6 +193,10 @@ function EvacuationController:Start()
 	repairBtn.Text = "REPAIR CORE (180)"
 	repairBtn.Visible = false
 	repairBtn.Parent = gui
+	HudScale.Bind(repairBtn, function()
+		-- Hangs below the minimap, which shrinks on a phone.
+		repairBtn.Position = UDim2.new(1, -12, 0, 72 + math.round(148 * HudScale.Get(0.6)))
+	end)
 	addCorner(repairBtn, 10)
 	repairBtn.Activated:Connect(function()
 		local cityId = player:GetAttribute("AssignedCityId")
