@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 -- the Command Overlook or active role spawn.
 Players.CharacterAutoLoads = false
 
+local AiKaijuService = require(script.Services.AiKaijuService)
 local AtmosphereService = require(script.Services.AtmosphereService)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityCoreService = require(script.Services.CityCoreService)
@@ -19,6 +20,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuService = require(script.Services.KaijuService)
 local LivingWorldService = require(script.Services.LivingWorldService)
 local LobbyService = require(script.Services.LobbyService)
@@ -225,6 +227,19 @@ local combatService = CombatService.new(
 	modularDestructionService
 )
 
+local aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
+	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
+end)
+economyService:SetAiEvolutionCallback(function(evolutionId)
+	if evolutionId == "mob_stride" then
+		kaijuService:SetKaijuSpeedMultiplier(1.22)
+	end
+	local _, _, root = KaijuLocator.Ai()
+	if root then
+		combatService:AiRoar(root)
+	end
+end)
+
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		turretPlacementService:ClearRuntimeTurrets()
@@ -240,6 +255,9 @@ roundService:SetHooks({
 	end,
 	onActiveStart = function(isSoloAiCity)
 		kaijuService:SetRoundActive(true)
+		if not kaijuService:GetKaijuPlayer() then
+			aiKaijuService:Spawn(kaijuService:GetStartingKaijuHealth())
+		end
 		if isSoloAiCity then
 			turretService:ActivateAllForAiDefence()
 			factoryService:ActivateAllForAiDefence()
@@ -247,6 +265,7 @@ roundService:SetHooks({
 	end,
 	onActiveEnd = function()
 		kaijuService:SetRoundActive(false)
+		aiKaijuService:Despawn()
 	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
@@ -268,7 +287,10 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 		return
 	end
 	if type(payload.kaijuOptOut) == "boolean" then
-		kaijuService:SetKaijuOptOut(player, payload.kaijuOptOut)
+		if player:GetAttribute("KaijuOptOut") ~= payload.kaijuOptOut then
+			kaijuService:SetKaijuOptOut(player, payload.kaijuOptOut)
+			roundService:RedrawRoles()
+		end
 	end
 	if MathValidation.IsFiniteNumber(payload.sfxVolume) then
 		player:SetAttribute("SfxVolume", math.clamp(payload.sfxVolume, 0, 1))
@@ -328,6 +350,7 @@ transportService:Start()
 turretService:Start()
 turretPlacementService:Start()
 combatService:Start()
+aiKaijuService:Start()
 roundService:Start()
 
 -- StudioTestService is unavailable to live experience servers. Keep the test
@@ -344,6 +367,7 @@ game:BindToClose(function()
 	cityActionConnection:Disconnect()
 	rateCleanupConnection:Disconnect()
 	remoteRateLimiter:ClearAll()
+	aiKaijuService:Stop()
 	combatService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()

@@ -10,6 +10,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -372,6 +374,19 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				if large then (if mine then "YOU" else other.DisplayName) else nil
 			)
 		end
+	end
+	local _, aiHumanoid, aiRoot = KaijuLocator.Ai()
+	if aiHumanoid and aiRoot and aiHumanoid.Health > 0 then
+		setMarker(
+			surface,
+			"kaiju_ai",
+			"▲",
+			COLOR_RED,
+			(if large then 20 else 13) + 5,
+			aiRoot.Position,
+			yawDegrees(aiRoot.CFrame),
+			if large then Config.StarterKaiju.DisplayName else nil
+		)
 	end
 end
 

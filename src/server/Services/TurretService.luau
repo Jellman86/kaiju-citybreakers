@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
@@ -186,6 +187,17 @@ function TurretService:_getTargets(roster: { RosterEntry }): { TargetEntry }
 			humanoid = entry.humanoid,
 			rootPart = entry.rootPart,
 			userId = entry.player.UserId,
+		})
+	end
+	local aiModel, aiHumanoid, aiRoot = KaijuLocator.Ai()
+	if aiModel and aiHumanoid and aiRoot and aiHumanoid.Health > 0 then
+		table.insert(targets, {
+			id = "kaiju:ai",
+			team = PlayerRole.Kaiju,
+			character = aiModel,
+			humanoid = aiHumanoid,
+			rootPart = aiRoot,
+			userId = KaijuLocator.AiUserId,
 		})
 	end
 	for _, entry in self._enemyService:GetTargets() do
@@ -565,8 +577,10 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 			if
 				humanoid
 				and humanoid.Health > 0
-				and targetPlayer
-				and PlayerRole.IsKaiju(targetPlayer)
+				and (
+					(targetPlayer and PlayerRole.IsKaiju(targetPlayer))
+					or KaijuLocator.AiFromPart(hit.Instance) ~= nil
+				)
 			then
 				local dmg = record.profile.KaijuDamage * tierStats.damageMultiplier
 				if self._getKaijuDamageMultiplier then

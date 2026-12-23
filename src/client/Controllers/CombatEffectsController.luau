@@ -4,9 +4,12 @@
 -- learns about it here, so a commander sees the beam that is coming for them.
 local Players = game:GetService("Players")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SmashAnimator = require(script.Parent.Parent.Effects.SmashAnimator)
 
@@ -41,11 +44,16 @@ function CombatEffectsController:_handle(payload: any)
 	if type(payload) ~= "table" or type(payload.userId) ~= "number" then
 		return
 	end
-	local source = Players:GetPlayerByUserId(payload.userId)
-	if not source or source == Players.LocalPlayer then
-		return
+	local character: Model? = nil
+	if payload.userId == KaijuLocator.AiUserId then
+		character = (KaijuLocator.Ai())
+	else
+		local source = Players:GetPlayerByUserId(payload.userId)
+		if not source or source == Players.LocalPlayer then
+			return
+		end
+		character = source.Character
 	end
-	local character = source.Character
 	local origin: Vector3? = payload.origin
 	local target: Vector3? = payload.target
 	local hit = payload.hit == true
@@ -70,6 +78,9 @@ function CombatEffectsController:_handle(payload: any)
 		if head and head:IsA("BasePart") then
 			Sfx.Play("BeamStart", head.Position)
 		end
+	elseif kind == "roar" and origin then
+		Sfx.Play("Roar", origin)
+		CameraShake.AddAt(origin, 0.3, 500)
 	elseif kind == "beamTick" and origin and target then
 		local attacker = self:_attacker(payload.userId)
 		attacker.beam:Emit(origin, target, hit)

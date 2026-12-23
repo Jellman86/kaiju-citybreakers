@@ -10,6 +10,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -222,6 +223,27 @@ local function getLivingPlayerTargets(
 					team = role,
 				})
 			end
+		end
+	end
+	local aiModel, aiHumanoid, aiRoot = KaijuLocator.Ai()
+	if
+		aiModel
+		and aiHumanoid
+		and aiRoot
+		and aiHumanoid.Health > 0
+		and isHostileToPlayer(ownerTeam, PlayerRole.Kaiju)
+	then
+		local distance = (aiRoot.Position - origin).Magnitude
+		if distance <= range then
+			table.insert(targets, {
+				player = nil,
+				character = aiModel,
+				humanoid = aiHumanoid,
+				rootPart = aiRoot,
+				distance = distance,
+				entityId = "kaiju:ai",
+				team = PlayerRole.Kaiju,
+			})
 		end
 	end
 	table.sort(targets, function(a, b)
@@ -1470,6 +1492,11 @@ function FactoryService:_finishProjectile(id: string, projectile: ProjectileReco
 		and humanoid.Health > 0
 	then
 		humanoid:TakeDamage(projectile.damage)
+		return
+	end
+	local _, aiHumanoid = KaijuLocator.AiFromPart(hit)
+	if aiHumanoid and isHostileToPlayer(projectile.ownerTeam, PlayerRole.Kaiju) then
+		aiHumanoid:TakeDamage(projectile.damage)
 		return
 	end
 	local enemyId = findStringAttributeFromAncestor(hit, EnemyContract.Attribute.Id)

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -246,13 +247,14 @@ function HudController:_buildSettings(parent: ScreenGui)
 		reducedBtn.TextColor3 = if self._reducedEffects then COLOR_CYAN else COLOR_TEXT
 	end)
 
-	local optOutBtn = makeToggle(84, "Kaiju Opt-Out: OFF")
+	local optOutBtn = makeToggle(84, "Next round: KAIJU")
 	optOutBtn.Activated:Connect(function()
-		self._kaijuOptOut = not self._kaijuOptOut
-		player:SetAttribute("KaijuOptOut", self._kaijuOptOut)
-		optOutBtn.Text = `Kaiju Opt-Out: {if self._kaijuOptOut then "ON" else "OFF"}`
-		optOutBtn.TextColor3 = if self._kaijuOptOut then COLOR_AMBER else COLOR_TEXT
-		self._playerSettingsRemote:FireServer({ kaijuOptOut = self._kaijuOptOut })
+		self:_setKaijuOptOut(not self._kaijuOptOut)
+	end)
+	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(function()
+		local defending = player:GetAttribute("KaijuOptOut") == true
+		optOutBtn.Text = `Next round: {if defending then "COMMANDER" else "KAIJU"}`
+		optOutBtn.TextColor3 = if defending then COLOR_CYAN else COLOR_TEXT
 	end)
 
 	local volBtn = makeToggle(128, "SFX Volume: 100%")
@@ -358,6 +360,78 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	}
 end
 
+function HudController:_setKaijuOptOut(optOut: boolean)
+	self._kaijuOptOut = optOut
+	player:SetAttribute("KaijuOptOut", optOut)
+	self._playerSettingsRemote:FireServer({ kaijuOptOut = optOut })
+end
+
+-- Which side to play next, asked between rounds where everyone can see it.
+function HudController:_buildRolePicker(parent: ScreenGui): Frame
+	local picker = Instance.new("Frame")
+	picker.Name = "RolePicker"
+	picker.AnchorPoint = Vector2.new(0.5, 0)
+	picker.Position = UDim2.new(0.5, 0, 0.44, 104)
+	picker.Size = UDim2.new(0.76, 0, 0, 84)
+	picker.BackgroundColor3 = COLOR_BG
+	picker.BackgroundTransparency = 0.08
+	picker.BorderSizePixel = 0
+	picker.Visible = false
+	picker.Parent = parent
+	addCorner(picker, 14)
+	addStroke(picker, COLOR_MUTED, 1.5, 0.6)
+	local constraint = Instance.new("UISizeConstraint")
+	constraint.MaxSize = Vector2.new(440, 84)
+	constraint.Parent = picker
+
+	local caption = Instance.new("TextLabel")
+	caption.Position = UDim2.fromOffset(14, 6)
+	caption.Size = UDim2.new(1, -28, 0, 18)
+	caption.BackgroundTransparency = 1
+	caption.Font = Enum.Font.GothamBold
+	caption.TextSize = 12
+	caption.TextColor3 = COLOR_MUTED
+	caption.Text = "I WANT TO PLAY AS"
+	caption.Parent = picker
+
+	local function option(name: string, label: string, scale: number, accent: Color3): TextButton
+		local button = Instance.new("TextButton")
+		button.Name = name
+		button.Position = UDim2.new(scale, if scale == 0 then 12 else 5, 0, 28)
+		button.Size = UDim2.new(0.5, -17, 0, 46)
+		button.BorderSizePixel = 0
+		button.Font = Enum.Font.GothamBlack
+		button.TextSize = 15
+		button.Text = label
+		button.AutoButtonColor = true
+		button.Parent = picker
+		addCorner(button, 10)
+		addStroke(button, accent, 1.5, 0.3)
+		return button
+	end
+	local kaijuButton = option("KaijuOption", "KAIJU", 0, COLOR_RED)
+	local commanderButton = option("CommanderOption", "COMMANDER", 0.5, COLOR_CYAN)
+
+	local function paint()
+		local defending = player:GetAttribute("KaijuOptOut") == true
+		local function style(button: TextButton, chosen: boolean, accent: Color3)
+			button.BackgroundColor3 = if chosen then accent else COLOR_PANEL
+			button.TextColor3 = if chosen then COLOR_BG else COLOR_TEXT
+		end
+		style(kaijuButton, not defending, COLOR_RED)
+		style(commanderButton, defending, COLOR_CYAN)
+	end
+	kaijuButton.Activated:Connect(function()
+		self:_setKaijuOptOut(false)
+	end)
+	commanderButton.Activated:Connect(function()
+		self:_setKaijuOptOut(true)
+	end)
+	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(paint)
+	paint()
+	return picker
+end
+
 function HudController:Start()
 	player:SetAttribute("ReducedEffects", false)
 	player:SetAttribute("KaijuOptOut", false)
@@ -377,6 +451,8 @@ function HudController:Start()
 	local controlsLabel = self:_buildSettings(screenGui)
 	local diceCard = self:_buildOverlayCard(screenGui, "DiceRollCard", COLOR_CYAN)
 	local resultsCard = self:_buildOverlayCard(screenGui, "ResultsCard", COLOR_AMBER)
+
+	local rolePicker = self:_buildRolePicker(screenGui)
 
 	local spectateBtn = Instance.new("TextButton")
 	spectateBtn.Name = "SpectateButton"
@@ -421,6 +497,7 @@ function HudController:Start()
 		end)
 
 	local function applySnapshot(snapshot: RoundSnapshot)
+		rolePicker.Visible = snapshot.phase ~= "Active"
 		if snapshot.phase == "Active" then
 			diceCard.frame.Visible = false
 			resultsCard.frame.Visible = false
@@ -567,13 +644,10 @@ function HudController:Start()
 		-- Always-on Kaiju horizon threat marker for defenders and spectators.
 		local showMarker = snapshot.phase == "Active"
 			and not PlayerRole.IsKaiju(player)
-			and snapshot.kaijuUserId ~= nil
 			and camera ~= nil
 		if showMarker and camera then
-			local kaijuPlayer = Players:GetPlayerByUserId(snapshot.kaijuUserId :: number)
-			local root = kaijuPlayer
-				and kaijuPlayer.Character
-				and kaijuPlayer.Character:FindFirstChild("HumanoidRootPart")
+			local kaiju = KaijuLocator.Character()
+			local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				local worldPos = root.Position + Vector3.new(0, 56, 0)
 				local viewportPos, onScreen = camera:WorldToViewportPoint(worldPos)

@@ -4,14 +4,13 @@
 -- parked cars, live traffic, forests and harbour shipping. All of it is local
 -- and cosmetic, and all of it reacts when a kaiju walks through.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
-local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -827,16 +826,10 @@ local function crushProp(prop: Prop, giant: Vector3)
 end
 
 function CityDecorController:_crushStep()
-	for _, player in Players:GetPlayers() do
-		if player:GetAttribute(PlayerRole.Attribute) ~= PlayerRole.Kaiju then
-			continue
-		end
-		local character = player.Character
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		if not character or not root or not root:IsA("BasePart") or not humanoid then
-			continue
-		end
+	local character = KaijuLocator.Character()
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if character and root and root:IsA("BasePart") and humanoid then
 		local position = root.Position
 		for chunk in self._active do
 			if
@@ -897,9 +890,9 @@ function CityDecorController:_crushStep()
 			})
 		end
 	end
-	for character in self._footsteps do
-		if not character.Parent then
-			self._footsteps[character] = nil
+	for tracked in self._footsteps do
+		if not tracked.Parent then
+			self._footsteps[tracked] = nil
 		end
 	end
 end

@@ -5,206 +5,16 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BrontideBody = require(script.Parent.Parent.World.BrontideBody)
+local BrontideRig = require(script.Parent.Parent.World.BrontideRig)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 
 type ControlGrantedCallback = (player: Player) -> ()
 type Role = PlayerRole.Value
 type LobbySpawnProvider = () -> BasePart?
-
-local SPAWN_CLEARANCE_STUDS = 1
-
-local function scaledOffset(offset: CFrame, scale: number): CFrame
-	return CFrame.new(offset.Position * scale) * offset.Rotation
-end
-
-local function getBodyPart(character: Model, name: string): BasePart?
-	local bodyPart = character:FindFirstChild(name, true)
-	if bodyPart and bodyPart:IsA("BasePart") then
-		return bodyPart
-	end
-	return nil
-end
-
-local function createHeadAimPivot(character: Model, shell: Model)
-	local head = getBodyPart(character, "Head")
-	if not head then
-		return
-	end
-
-	local pivot = Instance.new("Part")
-	pivot.Name = "HeadAimPivot"
-	pivot.Size = Vector3.one
-	pivot.CFrame = head.CFrame
-	pivot.Transparency = 1
-	pivot.Anchored = false
-	pivot.CanCollide = false
-	pivot.CanQuery = false
-	pivot.CanTouch = false
-	pivot.Massless = true
-	pivot.CastShadow = false
-	pivot.Parent = shell
-
-	local motor = Instance.new("Motor6D")
-	motor.Name = "HeadAimMotor"
-	motor.Part0 = head
-	motor.Part1 = pivot
-	motor.Parent = pivot
-end
-
-local function createShellPart(
-	parent: Instance,
-	target: BasePart,
-	name: string,
-	size: Vector3,
-	offset: CFrame,
-	color: Color3,
-	material: Enum.Material,
-	shape: string
-): BasePart
-	local part: BasePart
-	if shape == "Wedge" then
-		part = Instance.new("WedgePart")
-	else
-		part = Instance.new("Part")
-		if shape == "Ellipsoid" then
-			-- Ball parts cannot stretch, so rounded anatomy uses a sphere mesh.
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = part
-		end
-	end
-	part.Name = name
-	part.Size = size
-	part.CFrame = target.CFrame * offset
-	part.Color = color
-	part.Material = material
-	part.Anchored = false
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Massless = true
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
-
-	-- A dedicated shell motor keeps the procedural Brontide skin attached to the
-	-- invisible avatar while giving client-side attack poses a persistent visual
-	-- pivot. Animator-owned body-joint transforms are cleared by the avatar pass;
-	-- this motor's C0 is not.
-	local motor = Instance.new("Motor6D")
-	motor.Name = "ShellMotor"
-	motor.Part0 = target
-	motor.Part1 = part
-	motor.C0 = offset
-	motor.Parent = part
-
-	return part
-end
-
-local function attachShellPart(
-	character: Model,
-	parent: Instance,
-	targetName: string,
-	name: string,
-	size: Vector3,
-	offset: CFrame,
-	color: Color3,
-	material: Enum.Material,
-	shape: string
-)
-	local target = getBodyPart(character, targetName)
-	if target then
-		local shellScale = Config.StarterKaiju.PrototypeScale
-			/ Config.StarterKaiju.ShellReferenceScale
-		createShellPart(
-			parent,
-			target,
-			name,
-			size * shellScale,
-			scaledOffset(offset, shellScale),
-			color,
-			material,
-			shape
-		)
-	end
-end
-
-local function hideAvatarAppearance(character: Model)
-	local shell = character:FindFirstChild("BrontideVisual")
-	for _, descendant in character:GetDescendants() do
-		if shell and descendant:IsDescendantOf(shell) then
-			continue
-		end
-		if descendant:IsA("BasePart") then
-			descendant.Transparency = 1
-			descendant.CastShadow = false
-		elseif descendant:IsA("Decal") then
-			descendant.Transparency = 1
-		end
-	end
-end
-
-local function createBrontideShell(character: Model)
-	local previousShell = character:FindFirstChild("BrontideVisual")
-	if previousShell then
-		previousShell:Destroy()
-	end
-
-	hideAvatarAppearance(character)
-
-	local shell = Instance.new("Model")
-	shell.Name = "BrontideVisual"
-	shell:SetAttribute("OriginalCharacter", "Brontide")
-	shell.Parent = character
-	createHeadAimPivot(character, shell)
-
-	BrontideBody.Attach(function(target, name, size, offset, color, material, shape)
-		attachShellPart(character, shell, target, name, size, offset, color, material, shape)
-	end)
-
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "ReadabilityOutline"
-	highlight.Adornee = shell
-	highlight.FillTransparency = 1
-	highlight.OutlineColor = Color3.fromRGB(13, 26, 31)
-	highlight.OutlineTransparency = 0.45
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Parent = shell
-end
-
-local function createKaijuContactHull(character: Model, rootPart: BasePart)
-	local previousHull = character:FindFirstChild("KaijuContactHull")
-	if previousHull then
-		previousHull:Destroy()
-	end
-
-	local hull = Instance.new("Part")
-	hull.Name = "KaijuContactHull"
-	hull.Shape = Enum.PartType.Cylinder
-	hull.Size = Config.MixedScale.ContactHullSize
-	hull.CFrame = rootPart.CFrame
-		* CFrame.new(Config.MixedScale.ContactHullOffset)
-		* CFrame.Angles(0, 0, math.rad(90))
-	hull.Transparency = 1
-	hull.Anchored = false
-	hull.CanCollide = true
-	hull.CanQuery = false
-	hull.CanTouch = false
-	hull.Massless = true
-	hull.CastShadow = false
-	hull.Parent = character
-	hull.CollisionGroup = PlayerRole.CollisionGroup.KaijuContact
-
-	local weld = Instance.new("WeldConstraint")
-	weld.Name = "KaijuContactWeld"
-	weld.Part0 = rootPart
-	weld.Part1 = hull
-	weld.Parent = hull
-end
 
 local KaijuService = {}
 KaijuService.__index = KaijuService
@@ -222,41 +32,6 @@ local function holdUntilStreamed(player: Player, character: Model, rootPart: Bas
 			rootPart.Anchored = false
 		end
 	end)
-end
-
-local function placeCharacterAtSpawn(
-	character: Model,
-	rootPart: BasePart,
-	spawnName: string
-): boolean
-	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
-	local spawn = world and world:FindFirstChild(spawnName)
-	if not spawn or not spawn:IsA("SpawnLocation") then
-		warn(`[KaijuService] Generated {spawnName} is unavailable`)
-		return false
-	end
-
-	local boundingCFrame, boundingSize = character:GetBoundingBox()
-	local characterBottom = boundingCFrame.Position.Y - boundingSize.Y / 2
-	local rootToBottom = math.max(rootPart.Position.Y - characterBottom, 0)
-	local spawnTop = spawn.Position.Y + spawn.Size.Y / 2
-	local rootPosition = Vector3.new(
-		spawn.Position.X,
-		spawnTop + rootToBottom + SPAWN_CLEARANCE_STUDS,
-		spawn.Position.Z
-	)
-	local lookVector = spawn.CFrame.LookVector
-	local horizontalLook = Vector3.new(lookVector.X, 0, lookVector.Z)
-	if horizontalLook.Magnitude < 0.001 then
-		horizontalLook = Vector3.new(0, 0, -1)
-	else
-		horizontalLook = horizontalLook.Unit
-	end
-
-	rootPart.CFrame = CFrame.lookAt(rootPosition, rootPosition + horizontalLook)
-	rootPart.AssemblyLinearVelocity = Vector3.zero
-	rootPart.AssemblyAngularVelocity = Vector3.zero
-	return true
 end
 
 function KaijuService.new(
@@ -407,7 +182,13 @@ function KaijuService:AssignRolesForRound(
 		table.insert(diceCandidates, player.DisplayName)
 	end
 
-	local pickedUserId = self._shuffleBag:Draw(candidates)
+	-- When everybody would rather defend, nobody is drawn and the computer
+	-- plays Brontide. That is also how one person can defend a city alone.
+	local everyoneOptedOut = #candidates > 0
+	for _, candidate in candidates do
+		everyoneOptedOut = everyoneOptedOut and candidate.optOut
+	end
+	local pickedUserId = if everyoneOptedOut then nil else self._shuffleBag:Draw(candidates)
 	local kaijuPlayer: Player? = nil
 	local defenders = {} :: { Player }
 	local spectators = {} :: { Player }
@@ -442,13 +223,19 @@ function KaijuService:SetRoundActive(active: boolean)
 	end
 end
 
-function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
+-- The living body of whoever is the kaiju this round, player or computer.
+function KaijuService:_kaijuHumanoid(): Humanoid?
 	local kaijuPlayer = self._kaijuPlayer
-	if not kaijuPlayer or not self._roundActive then
-		return
+	if kaijuPlayer then
+		local character = kaijuPlayer.Character
+		return if character then character:FindFirstChildOfClass("Humanoid") else nil
 	end
-	local character = kaijuPlayer.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local _, humanoid = KaijuLocator.Ai()
+	return humanoid
+end
+
+function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
+	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
 	if humanoid and humanoid.Health > 0 then
 		if bonusMaxHealth and bonusMaxHealth > 0 then
 			humanoid.MaxHealth += bonusMaxHealth
@@ -459,25 +246,27 @@ function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
 end
 
 function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
-	local kaijuPlayer = self._kaijuPlayer
-	if not kaijuPlayer or not self._roundActive then
-		return
-	end
-	local character = kaijuPlayer.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
 	if humanoid then
-		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed * math.clamp(multiplier, 0.5, 2)
+		local base = if self._kaijuPlayer
+			then Config.StarterKaiju.WalkSpeed
+			else Config.AiKaiju.WalkSpeed
+		humanoid.WalkSpeed = base * math.clamp(multiplier, 0.5, 2)
 	end
 end
 
 function KaijuService:GetKaijuHealth(): (number?, number?)
-	local kaijuPlayer = self._kaijuPlayer
-	local character = kaijuPlayer and kaijuPlayer.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local humanoid = self:_kaijuHumanoid()
 	if humanoid then
 		return humanoid.Health, humanoid.MaxHealth
 	end
 	return nil, nil
+end
+
+-- What this round's kaiju starts with; more cities mean more guns against it.
+function KaijuService:GetStartingKaijuHealth(): number
+	return Config.Round.KaijuHealthBase
+		+ math.max(0, self._activeCityCount - 1) * Config.Round.KaijuHealthPerExtraCity
 end
 
 function KaijuService:GetKaijuPlayer(): Player?
@@ -528,14 +317,12 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 	if role == PlayerRole.Kaiju and self._roundActive then
 		character:ScaleTo(Config.StarterKaiju.PrototypeScale)
 		character:SetAttribute("KaijuId", Config.StarterKaiju.Id)
-		createBrontideShell(character)
-		createKaijuContactHull(character, rootPart)
-		if not placeCharacterAtSpawn(character, rootPart, "KaijuSpawn") then
+		BrontideRig.Dress(character)
+		BrontideRig.AddContactHull(character, rootPart)
+		if not BrontideRig.PlaceAtSpawn(character, rootPart, "KaijuSpawn") then
 			return
 		end
-		local scaledMaxHealth = Config.Round.KaijuHealthBase
-			+ math.max(0, self._activeCityCount - 1) * Config.Round.KaijuHealthPerExtraCity
-		humanoid.MaxHealth = scaledMaxHealth
+		humanoid.MaxHealth = self:GetStartingKaijuHealth()
 		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed
 		humanoid.CameraOffset = Vector3.new(0, Config.StarterKaiju.CameraFocusHeight, 0)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
@@ -551,7 +338,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 		local citySpawn = `HumanSpawn_{cityId}`
 		if
-			not placeCharacterAtSpawn(
+			not BrontideRig.PlaceAtSpawn(
 				character,
 				rootPart,
 				if world and world:FindFirstChild(citySpawn) then citySpawn else "HumanSpawn"
@@ -586,7 +373,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 			rootPart.AssemblyLinearVelocity = Vector3.zero
 			rootPart.AssemblyAngularVelocity = Vector3.zero
 		else
-			placeCharacterAtSpawn(character, rootPart, "HumanSpawn")
+			BrontideRig.PlaceAtSpawn(character, rootPart, "HumanSpawn")
 		end
 		humanoid.MaxHealth = Config.Human.MaxHealth
 		humanoid.WalkSpeed = Config.Human.WalkSpeed
@@ -649,7 +436,7 @@ function KaijuService:_watchPlayer(player: Player)
 		pConns,
 		player.CharacterAppearanceLoaded:Connect(function(character)
 			if self._roles[player] == PlayerRole.Kaiju then
-				hideAvatarAppearance(character)
+				BrontideRig.HideAvatar(character)
 			end
 		end)
 	)

@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
-local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -114,12 +114,10 @@ function AudioController:_applyRound(snapshot: any)
 		self._destroyedCores = 0
 		if snapshot.phase == "Active" and previous ~= "" then
 			-- The kaiju announces itself across the whole island.
-			for _, player in Players:GetPlayers() do
-				local root = player.Character
-					and player.Character:FindFirstChild("HumanoidRootPart")
-				if PlayerRole.IsKaiju(player) and root and root:IsA("BasePart") then
-					Sfx.Play("Roar", root.Position)
-				end
+			local kaiju = KaijuLocator.Character()
+			local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				Sfx.Play("Roar", root.Position)
 			end
 		end
 	end

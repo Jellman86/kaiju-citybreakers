@@ -229,6 +229,29 @@ function RoundService:_waitForMinimumPlayers(): boolean
 	return self._running
 end
 
+function RoundService:_prepareRoles()
+	if not self._hooks then
+		return
+	end
+	local kaijuPlayer, _defenders, candidates, assignedCities, isSoloAiCity =
+		self._hooks.onPrepareRound(self._roundNumber)
+	self._kaijuUserId = if kaijuPlayer then kaijuPlayer.UserId else nil
+	self._kaijuName = if kaijuPlayer then kaijuPlayer.DisplayName else nil
+	self._diceCandidates = candidates
+	self._assignedCities = assignedCities
+	self._isSoloAiCity = isSoloAiCity
+end
+
+-- Someone playing alone can change sides during the countdown. With others in
+-- the server the draw stands, so nobody can reroll it.
+function RoundService:RedrawRoles()
+	if self._phase ~= "Countdown" or #Players:GetPlayers() ~= 1 then
+		return
+	end
+	self:_prepareRoles()
+	self:_setPhase("Countdown", Config.Round.CountdownSeconds)
+end
+
 function RoundService:_runCountdown(): boolean
 	self._roundNumber += 1
 	self._winnerTeam = "None"
@@ -238,21 +261,11 @@ function RoundService:_runCountdown(): boolean
 	self._stage = "Mobilization"
 	self:_clearStats()
 
-	if self._hooks then
-		local kaijuPlayer, _defenders, candidates, assignedCities, isSoloAiCity =
-			self._hooks.onPrepareRound(self._roundNumber)
-		self._kaijuUserId = if kaijuPlayer then kaijuPlayer.UserId else nil
-		self._kaijuName = if kaijuPlayer then kaijuPlayer.DisplayName else nil
-		self._diceCandidates = candidates
-		self._assignedCities = assignedCities
-		self._isSoloAiCity = isSoloAiCity
-	end
-
+	self:_prepareRoles()
 	self:_setPhase("Countdown", Config.Round.CountdownSeconds)
-	local endsAt = self._endsAt
-	assert(endsAt ~= nil, "Countdown must have an end timestamp")
 
-	while self._running and workspace:GetServerTimeNow() < endsAt do
+	-- Read the deadline each time: a solo player switching sides restarts it.
+	while self._running and workspace:GetServerTimeNow() < (self._endsAt or 0) do
 		task.wait(0.25)
 	end
 

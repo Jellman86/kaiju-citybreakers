@@ -13,7 +13,7 @@ local Config = {
 		MinimumPlayers = 1,
 		MaxPlayers = 6,
 		MaxDefenders = 4,
-		CountdownSeconds = 6,
+		CountdownSeconds = 8,
 		ActiveSeconds = 7 * 60,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 10,
@@ -44,7 +44,9 @@ local Config = {
 		ReticleSafeMarginFraction = 0.08,
 		AbilityRequestRatePerSecond = 8,
 		HumanFireCooldownSeconds = 0.35,
-		HumanFireDamage = 40,
+		-- A sidearm, not an artillery piece: held on target it does about half
+		-- the damage of one emplacement. Provisional.
+		HumanFireDamage = 6,
 		HumanFireRange = 320,
 		HumanFireMaximumAimAngleDegrees = 100,
 		HumanFireOriginHeight = 1.4,
@@ -242,6 +244,26 @@ local Config = {
 		CameraZoomStep = 2,
 		MouseCameraSensitivity = 0.003,
 		CameraShoulderOffset = 2.6,
+	},
+
+	-- The computer-run Brontide. Every value is a provisional starting point.
+	AiKaiju = {
+		WalkSpeed = 34,
+		ThinkIntervalSeconds = 0.15,
+		LandfallPauseSeconds = 7,
+		SmashIntervalSeconds = 1.7,
+		SmashHumanDamage = 55,
+		BeamCooldownSeconds = 14,
+		BeamSeconds = 3,
+		ChargeCooldownSeconds = 11,
+		-- How long it stays angry with an emplacement that hurt it.
+		GrudgeSeconds = 9,
+		TurretNoticeRange = 230,
+		CommanderNoticeRange = 95,
+		CommanderAttackCooldownSeconds = 7,
+		RampageSeconds = 24,
+		RampageCollapses = 7,
+		RampageStops = 3,
 	},
 
 	StarterKaiju = {

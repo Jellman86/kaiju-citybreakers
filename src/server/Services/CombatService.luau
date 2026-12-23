@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -25,6 +26,9 @@ type RateState = {
 	lastCharge: number,
 	lastBeam: number,
 }
+
+-- One kaiju body and the player to credit for it, if a player is driving.
+type KaijuBody = { character: Model, rootPart: BasePart, player: Player? }
 
 type BeamSession = {
 	token: number,
@@ -127,10 +131,14 @@ function CombatService:_sendResult(player: Player, result: AbilityResult)
 		return
 	end
 	-- Everyone else draws the same attack; the attacker already has.
+	self:_broadcastEffect(player, player.UserId, result)
+end
+
+function CombatService:_broadcastEffect(except: Player?, userId: number, result: AbilityResult)
 	for _, other in Players:GetPlayers() do
-		if other ~= player then
+		if other ~= except then
 			self._abilityEffectRemote:FireClient(other, {
-				userId = player.UserId,
+				userId = userId,
 				abilityId = result.abilityId,
 				hit = result.hitCount > 0,
 				origin = result.effectOrigin,
@@ -138,6 +146,22 @@ function CombatService:_sendResult(player: Player, result: AbilityResult)
 			})
 		end
 	end
+end
+
+-- Every living kaiju body this round, whether a player or the computer runs it.
+function CombatService:_kaijuBodies(): { KaijuBody }
+	local bodies = {} :: { KaijuBody }
+	for _, player in Players:GetPlayers() do
+		local character, rootPart = self:_getLivingCharacter(player)
+		if character and rootPart then
+			table.insert(bodies, { character = character, rootPart = rootPart, player = player })
+		end
+	end
+	local model, humanoid, root = KaijuLocator.Ai()
+	if model and humanoid and root and humanoid.Health > 0 then
+		table.insert(bodies, { character = model, rootPart = root, player = nil })
+	end
+	return bodies
 end
 
 function CombatService:_consumeRateToken(player: Player): boolean
@@ -391,6 +415,15 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 				self._onKaijuDamaged(player, Config.Combat.HumanFireDamage)
 			end
 			hitCount = 1
+		elseif KaijuLocator.AiFromPart(result.Instance) then
+			local _, aiHumanoid = KaijuLocator.AiFromPart(result.Instance)
+			if aiHumanoid then
+				aiHumanoid:TakeDamage(Config.Combat.HumanFireDamage)
+				if self._onKaijuDamaged then
+					self._onKaijuDamaged(player, Config.Combat.HumanFireDamage)
+				end
+				hitCount = 1
+			end
 		else
 			local vehicleId = findVehicleId(result.Instance)
 			if
@@ -413,56 +446,18 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 	})
 end
 
-function CombatService:_performBasicAttack(
-	player: Player,
-	sequence: number,
-	requestedDirection: any
-)
-	local state = self._rateStates[player]
-	assert(state, "Rate state must exist before performing an attack")
-
-	local now = os.clock()
-	if now - state.lastBasicAttack < Config.Combat.BasicAttackCooldownSeconds then
-		self:_sendResult(player, {
-			accepted = false,
-			abilityId = "basic",
-			sequence = sequence,
-			hitCount = 0,
-			reason = "cooldown",
-		})
-		return
-	end
-
-	if self._roundService:GetPhase() ~= "Active" then
-		self:_sendResult(player, {
-			accepted = false,
-			abilityId = "basic",
-			sequence = sequence,
-			hitCount = 0,
-			reason = "round_inactive",
-		})
-		return
-	end
-
-	local character, rootPart = self:_getLivingCharacter(player)
-	if not character or not rootPart then
-		self:_sendResult(player, {
-			accepted = false,
-			abilityId = "basic",
-			sequence = sequence,
-			hitCount = 0,
-			reason = "invalid_character",
-		})
-		return
-	end
-
-	state.lastBasicAttack = now
-
+-- Lands one smash in front of a kaiju. Returns what it hit and where.
+function CombatService:_landSmash(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	forward: Vector3,
+	humanDamage: number
+): (number, Vector3)
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
 
-	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
 	local attackCFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + forward)
 	local hitboxCFrame = attackCFrame * CFrame.new(0, 0, -Config.Combat.BasicAttackForwardOffset)
 	local parts = workspace:GetPartBoundsInBox(
@@ -527,7 +522,7 @@ function CombatService:_performBasicAttack(
 		character,
 		hitboxCFrame,
 		Config.Combat.BasicAttackHitboxSize,
-		Config.Combat.BasicAttackHumanDamage
+		humanDamage
 	)
 	hitCount += self:_damageTurretsInBox(
 		character,
@@ -535,26 +530,22 @@ function CombatService:_performBasicAttack(
 		Config.Combat.BasicAttackHitboxSize,
 		Config.Combat.BasicAttackTurretDamage
 	)
-
-	self:_sendResult(player, {
-		accepted = true,
-		abilityId = "basic",
-		sequence = sequence,
-		hitCount = hitCount,
-		effectOrigin = rootPart.Position,
-		effectTarget = hitboxCFrame.Position,
-	})
+	return hitCount, hitboxCFrame.Position
 end
 
-function CombatService:_performCharge(player: Player, sequence: number, requestedDirection: any)
+function CombatService:_performBasicAttack(
+	player: Player,
+	sequence: number,
+	requestedDirection: any
+)
 	local state = self._rateStates[player]
-	assert(state, "Rate state must exist before performing a charge")
+	assert(state, "Rate state must exist before performing an attack")
 
 	local now = os.clock()
-	if now - state.lastCharge < Config.Combat.ChargeCooldownSeconds then
+	if now - state.lastBasicAttack < Config.Combat.BasicAttackCooldownSeconds then
 		self:_sendResult(player, {
 			accepted = false,
-			abilityId = "charge",
+			abilityId = "basic",
 			sequence = sequence,
 			hitCount = 0,
 			reason = "cooldown",
@@ -565,7 +556,7 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	if self._roundService:GetPhase() ~= "Active" then
 		self:_sendResult(player, {
 			accepted = false,
-			abilityId = "charge",
+			abilityId = "basic",
 			sequence = sequence,
 			hitCount = 0,
 			reason = "round_inactive",
@@ -577,7 +568,7 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	if not character or not rootPart then
 		self:_sendResult(player, {
 			accepted = false,
-			abilityId = "charge",
+			abilityId = "basic",
 			sequence = sequence,
 			hitCount = 0,
 			reason = "invalid_character",
@@ -585,8 +576,29 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 		return
 	end
 
-	state.lastCharge = now
+	state.lastBasicAttack = now
+
 	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
+	local hitCount, struckAt =
+		self:_landSmash(player, character, rootPart, forward, Config.Combat.BasicAttackHumanDamage)
+	self:_sendResult(player, {
+		accepted = true,
+		abilityId = "basic",
+		sequence = sequence,
+		hitCount = hitCount,
+		effectOrigin = rootPart.Position,
+		effectTarget = struckAt,
+	})
+end
+
+-- Launches a kaiju forward and breaks whatever it meets on the way.
+function CombatService:_launchCharge(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	forward: Vector3,
+	onImpact: (position: Vector3) -> ()
+)
 	rootPart.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + forward)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "ChargeAttachment"
@@ -650,13 +662,7 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 						)
 					then
 						impactCount += 1
-						self:_sendResult(player, {
-							accepted = true,
-							abilityId = "chargeImpact",
-							sequence = sequence,
-							hitCount = 1,
-							effectTarget = part.Position,
-						})
+						onImpact(part.Position)
 						if impactCount >= Config.Combat.MaximumChargeStructures then
 							break
 						end
@@ -679,6 +685,58 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	task.delay(Config.Combat.ChargeDurationSeconds, function()
 		velocity:Destroy()
 		attachment:Destroy()
+	end)
+end
+
+function CombatService:_performCharge(player: Player, sequence: number, requestedDirection: any)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before performing a charge")
+
+	local now = os.clock()
+	if now - state.lastCharge < Config.Combat.ChargeCooldownSeconds then
+		self:_sendResult(player, {
+			accepted = false,
+			abilityId = "charge",
+			sequence = sequence,
+			hitCount = 0,
+			reason = "cooldown",
+		})
+		return
+	end
+
+	if self._roundService:GetPhase() ~= "Active" then
+		self:_sendResult(player, {
+			accepted = false,
+			abilityId = "charge",
+			sequence = sequence,
+			hitCount = 0,
+			reason = "round_inactive",
+		})
+		return
+	end
+
+	local character, rootPart = self:_getLivingCharacter(player)
+	if not character or not rootPart then
+		self:_sendResult(player, {
+			accepted = false,
+			abilityId = "charge",
+			sequence = sequence,
+			hitCount = 0,
+			reason = "invalid_character",
+		})
+		return
+	end
+
+	state.lastCharge = now
+	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
+	self:_launchCharge(player, character, rootPart, forward, function(position)
+		self:_sendResult(player, {
+			accepted = true,
+			abilityId = "chargeImpact",
+			sequence = sequence,
+			hitCount = 1,
+			effectTarget = position,
+		})
 	end)
 	self:_sendResult(
 		player,
@@ -707,16 +765,14 @@ local function getValidatedBeamDirection(rootPart: BasePart, requestedDirection:
 	return horizontalDirection.Unit * horizontalScale + Vector3.new(0, clampedY, 0)
 end
 
-function CombatService:_sampleBeam(player: Player, session: BeamSession): boolean
-	if self._roundService:GetPhase() ~= "Active" then
-		return false
-	end
-	local character, rootPart = self:_getLivingCharacter(player)
-	if not character or not rootPart then
-		return false
-	end
-
-	local aimDirection = getValidatedBeamDirection(rootPart, session.direction)
+-- One beam sample. Returns hits, the mouth it left and the point it reached.
+function CombatService:_castBeam(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	requestedDirection: Vector3
+): (number, Vector3, Vector3)
+	local aimDirection = getValidatedBeamDirection(rootPart, requestedDirection)
 	local head = character:FindFirstChild("Head")
 	local origin = if head and head:IsA("BasePart")
 		then head.Position
@@ -820,7 +876,19 @@ function CombatService:_sampleBeam(player: Player, session: BeamSession): boolea
 			end
 		end
 	end
+	return hitCount, origin, target
+end
 
+function CombatService:_sampleBeam(player: Player, session: BeamSession): boolean
+	if self._roundService:GetPhase() ~= "Active" then
+		return false
+	end
+	local character, rootPart = self:_getLivingCharacter(player)
+	if not character or not rootPart then
+		return false
+	end
+
+	local hitCount, origin, target = self:_castBeam(player, character, rootPart, session.direction)
 	self:_sendResult(player, {
 		accepted = true,
 		abilityId = "beamTick",
@@ -904,6 +972,100 @@ function CombatService:_updateBeamAim(player: Player, sequence: number, requeste
 	end
 end
 
+-- The computer-run kaiju fights with exactly these three attacks. They share the
+-- player's hitboxes and damage, but announce themselves first: clients see the
+-- wind-up before the blow lands, so a commander can get out of the way.
+function CombatService:AiSmash(character: Model, rootPart: BasePart, forward: Vector3)
+	self:_broadcastEffect(nil, KaijuLocator.AiUserId, {
+		accepted = true,
+		abilityId = "basic",
+		sequence = 0,
+		hitCount = 1,
+		effectOrigin = rootPart.Position,
+		effectTarget = rootPart.Position + forward * Config.Combat.BasicAttackForwardOffset,
+	})
+	task.delay(Config.Combat.SmashWindupSeconds + Config.Combat.SmashStrikeSeconds, function()
+		if self:_aiCanAct(character) then
+			self:_landSmash(nil, character, rootPart, forward, Config.AiKaiju.SmashHumanDamage)
+		end
+	end)
+end
+
+-- A warning, not an attack: it has chosen where to go next.
+function CombatService:AiRoar(rootPart: BasePart)
+	self:_broadcastEffect(nil, KaijuLocator.AiUserId, {
+		accepted = true,
+		abilityId = "roar",
+		sequence = 0,
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+	})
+end
+
+function CombatService:AiCharge(character: Model, rootPart: BasePart, forward: Vector3)
+	local userId = KaijuLocator.AiUserId
+	self:_broadcastEffect(
+		nil,
+		userId,
+		{ accepted = true, abilityId = "charge", sequence = 0, hitCount = 0 }
+	)
+	self:_launchCharge(nil, character, rootPart, forward, function(position)
+		self:_broadcastEffect(nil, userId, {
+			accepted = true,
+			abilityId = "chargeImpact",
+			sequence = 0,
+			hitCount = 1,
+			effectTarget = position,
+		})
+	end)
+end
+
+-- Yields for the whole beam. The direction is asked for on every sample so the
+-- beam can follow what it is burning.
+function CombatService:AiBeam(
+	character: Model,
+	rootPart: BasePart,
+	getDirection: () -> Vector3?,
+	seconds: number
+)
+	local userId = KaijuLocator.AiUserId
+	self:_broadcastEffect(
+		nil,
+		userId,
+		{ accepted = true, abilityId = "beamStart", sequence = 0, hitCount = 0 }
+	)
+	local endsAt = os.clock() + seconds
+	while os.clock() < endsAt and self:_aiCanAct(character) do
+		local direction = getDirection()
+		if not direction then
+			break
+		end
+		local hitCount, origin, target = self:_castBeam(nil, character, rootPart, direction)
+		self:_broadcastEffect(nil, userId, {
+			accepted = true,
+			abilityId = "beamTick",
+			sequence = 0,
+			hitCount = hitCount,
+			effectOrigin = origin,
+			effectTarget = target,
+		})
+		task.wait(Config.Combat.BeamSampleIntervalSeconds)
+	end
+	self:_broadcastEffect(
+		nil,
+		userId,
+		{ accepted = true, abilityId = "beamEnd", sequence = 0, hitCount = 0 }
+	)
+end
+
+function CombatService:_aiCanAct(character: Model): boolean
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	return self._roundService:GetPhase() == "Active"
+		and character:IsDescendantOf(workspace)
+		and humanoid ~= nil
+		and humanoid.Health > 0
+end
+
 function CombatService:_onAbilityRequest(player: Player, payload: any)
 	if not self:_consumeRateToken(player) then
 		return
@@ -948,13 +1110,10 @@ function CombatService:_applyContactDamage()
 		return
 	end
 
-	for _, kaijuPlayer in Players:GetPlayers() do
-		if not PlayerRole.IsKaiju(kaijuPlayer) then
-			continue
-		end
-		local character, rootPart = self:_getLivingCharacter(kaijuPlayer)
-		local hull = if character then character:FindFirstChild("KaijuContactHull") else nil
-		if not character or not rootPart or not hull or not hull:IsA("BasePart") then
+	for _, body in self:_kaijuBodies() do
+		local character, rootPart = body.character, body.rootPart
+		local hull = character:FindFirstChild("KaijuContactHull")
+		if not hull or not hull:IsA("BasePart") then
 			continue
 		end
 
@@ -1013,14 +1172,8 @@ function CombatService:_applyTrample()
 	if self._roundService:GetPhase() ~= "Active" then
 		return
 	end
-	for _, player in Players:GetPlayers() do
-		if not PlayerRole.IsKaiju(player) then
-			continue
-		end
-		local character, rootPart = self:_getLivingCharacter(player)
-		if not character or not rootPart then
-			continue
-		end
+	for _, body in self:_kaijuBodies() do
+		local character, rootPart, player = body.character, body.rootPart, body.player
 		local velocity = rootPart.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 		if velocity.Magnitude < 4 then
 			continue

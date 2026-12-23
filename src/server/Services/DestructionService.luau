@@ -16,7 +16,7 @@ type DestructionEvent = Types.DestructionEvent
 type DestructionState = Types.DestructionState
 type StructureDamageContext = Types.StructureDamageContext
 type SurfaceProfile = LocalizedDamage.SurfaceProfile
-type StateCallback = (player: Player, structure: Model, state: DestructionState) -> ()
+type StateCallback = (player: Player?, structure: Model, state: DestructionState) -> ()
 
 type StructureRecord = {
 	structure: Model,
@@ -242,7 +242,7 @@ function DestructionService:Start()
 end
 
 function DestructionService:Damage(
-	player: Player,
+	player: Player?,
 	structure: Model,
 	amount: number,
 	context: StructureDamageContext

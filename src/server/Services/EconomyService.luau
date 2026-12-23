@@ -20,6 +20,8 @@ function EconomyService.new(
 	self._roundService = roundService
 	self._onEvolutionThreshold = onEvolutionThreshold
 	self._getUpkeepMultiplier = nil :: (() -> number)?
+	self._onAiEvolved = nil :: ((evolutionId: string) -> ())?
+	self._aiKaiju = false
 	self._defenderPoints = {} :: { [Player]: number }
 	self._bioEnergy = 0
 	self._evolutionLevel = 0
@@ -71,6 +73,7 @@ end
 
 function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player?)
 	table.clear(self._defenderPoints)
+	self._aiKaiju = kaijuPlayer == nil
 	self._bioEnergy = 0
 	self._evolutionLevel = 0
 	table.clear(self._pendingChoices)
@@ -153,6 +156,30 @@ function EconomyService:AwardBioEnergy(kaijuPlayer: Player?, amount: number)
 	if targetKaiju then
 		self:_checkEvolutionThreshold(targetKaiju)
 		self:_syncKaijuEnergy(targetKaiju)
+	elseif self._aiKaiju then
+		self:_evolveAi()
+	end
+end
+
+function EconomyService:SetAiEvolutionCallback(callback: (evolutionId: string) -> ())
+	self._onAiEvolved = callback
+end
+
+-- The computer-run kaiju evolves on the same thresholds, choosing at random.
+function EconomyService:_evolveAi()
+	local threshold = EconomyContract.EvolutionThresholds[self._evolutionLevel + 1]
+	if not threshold or self._bioEnergy < threshold then
+		return
+	end
+	local choices = self:_pickEvolutionChoices()
+	if #choices == 0 then
+		return
+	end
+	local evolutionId = choices[math.random(1, #choices)]
+	self._unlocked[evolutionId] = true
+	self._evolutionLevel += 1
+	if self._onAiEvolved then
+		self._onAiEvolved(evolutionId)
 	end
 end
 

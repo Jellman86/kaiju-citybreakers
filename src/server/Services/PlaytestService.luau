@@ -53,7 +53,10 @@ function PlaytestService:MarkControlGranted(player: Player)
 	print(`[H1] ftue_control_granted tester={self._testers[player].ordinal}`)
 end
 
-function PlaytestService:RecordStructureState(player: Player, state: DestructionState)
+function PlaytestService:RecordStructureState(player: Player?, state: DestructionState)
+	if not player then
+		return
+	end
 	local tester = self._testers[player]
 	if not tester then
 		return
