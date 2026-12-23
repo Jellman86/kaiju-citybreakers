@@ -1,6 +1,6 @@
 # Mixed-scale human and kaiju feasibility
 
-Status: feasibility implementation in progress; physical-device and human playtest gates remain open.
+Status: mixed-scale foundation implemented and automated two-client regression passed; physical iPad/phone feel and the mandatory uncoached `1v1` `H9` combat test remain open gates before `M2` progression (see the 2026-12-23 standards exception in [DECISIONS.md](DECISIONS.md)).
 
 ## Conclusion
 
@@ -13,9 +13,8 @@ The exact stable upper scale for this experience is not documented by Roblox. It
 ## What is true now
 
 - A classic avatar is approximately `5` studs tall; more humanoid avatars are commonly `6–6.5` studs tall.
-- Current Brontide uses `Model:ScaleTo(4)` and measures approximately `15.6 × 24.7 × 28.1` studs. It is already physically larger than a human avatar, including its character assembly and spatial bounds; the camera and city cues strengthen that real difference rather than creating it from nothing.
-- Every player currently becomes Brontide. There is no human role, role-specific spawn pipeline, or dual-scale traversal layer yet.
-- The current `1400 × 1100` world, `24–42` stud kaiju camera arm, road widths, attacks, building hitboxes, and destruction timings were derived from the current 24.7-stud Brontide. Increasing only the character scale would invalidate those metrics.
+- `KaijuService` now implements replicated `Kaiju` and `Human` roles with `Model:ScaleTo(10)` (`~61.37`-stud Brontide beside a `~5.50`-stud human, `11.17:1` standing ratio), role-specific spawns/cameras/metrics, non-flinging collision groups, a smooth kaiju contact hull, and the cross-device human blaster.
+- The current `1520 × 1220` five-zone greybox proves single-district mixed-scale combat; the target multi-city game scales outward to `3,500–5,000+` studs with `StreamingEnabled` so ground vehicles and helicopters become essential for traversal (see [GAME_DESIGN.md](GAME_DESIGN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)).
 
 Roblox documents one stud as approximately `28 cm`. A `60–75` stud kaiju would therefore read as roughly `17–21 m` tall and stand around `10–13` human avatar heights. That is genuinely giant while remaining a practical first feasibility band. A 100-metre kaiju would be roughly `357` studs tall and would require a fundamentally larger world, much longer visibility, different streaming assumptions, and much more distant cameras; defer that scale until the mixed-role prototype proves its value.
 

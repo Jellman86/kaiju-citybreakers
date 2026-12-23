@@ -4,11 +4,14 @@ This is the implementation contract for the Phase 2 destruction sandbox. It tran
 
 ## Decision boundary
 
-Use authored `Intact`, `Damaged`, and `Collapsed` states for gameplay structures. The server owns health, state, collision, rewards, and objective consequences. Clients select the visible authored state and create bounded cosmetic effects.
+Use **iPad-safe hybrid destruction** rather than unconstrained per-brick physics fracture or live runtime CSG carving:
 
-Do not use unrestricted fracture, joint-breaking explosions, voxel destruction, or authoritative physical rubble for the vertical slice. Roblox documents that additional simulated assemblies and precise collision increase physics cost, while state changes and effects that do not affect outcomes can be handled with compact replication and client-local visuals. See [Improve performance](https://create.roblox.com/docs/performance-optimization/improve) and [Securing the client-server boundary](https://create.roblox.com/docs/scripting/security/client-server-boundary).
+1. **Staged Destruction (active baseline — peripheral & smaller buildings):** Authored `Intact`, `Damaged` (with server-derived impact-local rupture zones), and `Collapsed` variants with simple collision proxies and bounded local debris.
+2. **Modular Structural-Chunk Dynamic Destruction (planned `M6` — hero skyscrapers & landmark blocks):** Build hero towers from `6–16` **anchored** structural chunks (ground columns, facade bays, upper floors, rooftop slab) replicated via a compact bitmask (`DestroyedChunkMask`). Attacks remove the exact chunks struck to create real sightline and traversal openings; collapsing load-bearing base chunks triggers a progressive collapse of unsupported upper floors—taking any player-placed rooftop turrets down with them—while pooled client slabs provide dynamic tumbling spectacle without idle physics cost.
 
-This establishes technical feasibility, not fun. H1 and H6 in [RESEARCH.md](RESEARCH.md) remain open until uncoached human and representative-device evidence exists.
+In both tiers, the server owns health, chunk/state transitions, collision proxies, rewards, and rooftop-turret collapse linkage; clients render local visuals and pooled debris within modern consumer iPad FPS (`45–60` target, `>= 30` collapse floor) and client memory budgets. Roblox documents that additional simulated assemblies and precise collision increase physics cost, while state changes and outcome-independent visuals can use compact replication and local pools. See [Improve performance](https://create.roblox.com/docs/performance-optimization/improve) and [Securing the client-server boundary](https://create.roblox.com/docs/scripting/security/client-server-boundary).
+
+This establishes technical feasibility, not fun. `H1`, `H6`, and `H21` in [RESEARCH.md](RESEARCH.md) remain open until uncoached human and physical iPad evidence exists.
 
 ## Reusable model contract
 

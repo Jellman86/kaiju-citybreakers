@@ -1,18 +1,12 @@
-# Factory objectives and reinforcement lanes
+# Factory objectives and vehicle reinforcement hubs
 
-This specification adds MOBA-compatible territory structure to the current cooperative destruction prototype without committing the whole game to a competitive MOBA. A factory is an objective, a bounded reinforcement producer, and a link between a city district and its defensive network.
+This specification defines vehicle-producing factories under the asymmetric **1-Kaiju vs. 3–4 City Commanders** design ([GAME_DESIGN.md](GAME_DESIGN.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)). A city factory produces bounded outward interception waves (tanks, helicopters, and scout patrols that turn the Kaiju's march into fighting strife) and supplies pilotable allied vehicles for defenders.
 
-## Intended map shape
+## Map shape and city relationship
 
-The map is a chain of dense urban islands separated by broad traversal land. Each island contains a short readable objective sequence; open land provides anticipation, route choice, enemy encounters, and recovery space. The golden path ends at an enemy base, while cross-routes and optional objectives can later support lanes, flanking, allied waves, or opposing teams.
+The canonical multi-city layout and deterministic `1..4` city activation order are owned by [GAME_DESIGN.md](GAME_DESIGN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (`M7`), replacing the earlier linear enemy-base sketch. Each active city contains a starter vehicle hub/factory (activated during Stage-1 Mobilization for startup points, then owned by that city's defender via `CityId` and `OwnerUserId`) plus baseline transport/helipad access so losing any single city never removes vehicles or helicopters from the round. Optional neutral factories or outposts placed in the open terrain between cities retain classic human-capture play.
 
-```text
-Start island -> open-land encounter -> factory city -> recovery route -> power/park city -> enemy base
-                                      |             |
-                                      + optional turret / resource branches
-```
-
-Greybox and test one island-to-island sequence before increasing map size. The map owner decides terrain, city composition, sightlines, landmarks, and exact placement; code reads visible authored markers and never procedurally replaces the saved map.
+Greybox and test one city before expanding to four cities. The map owner decides terrain, city composition, sightlines, landmarks, and exact placement; code reads visible authored markers and never procedurally replaces the saved map.
 
 ## Objective contract
 
@@ -49,6 +43,7 @@ Route markers are level-design data. Keep ground nodes on roads with enough clea
 - Human capture starts bounded allied production and transfers factory-linked turrets to the Human side.
 - Collapsing the linked destructible stops production permanently for that round.
 - Human-owned vehicles ignore humans and engage opposing kaiju/rogue targets using server line-of-sight, sticky target selection, velocity-based projectile lead, short target memory, and route-stuck recovery.
+- Direct player control rolls out incrementally per [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md): drivable allied tanks (`M0`, preserved on `wip/mac-handoff-20261018/kaiju-citybreakers`), fast city transports (`M5`), and arcade piloted helicopters (`M5`, gated on tank server-movement latency measurements).
 - Existing defenders remain after destruction in the first slice; playtesting decides whether they should clear or retreat.
 
 All capture, ownership, spawn timing, movement, target selection, projectile travel, damage, health, and defeat are authoritative on the server. Replicated attributes drive presentation and diagnostics. There is no client remote that can request a spawn, capture, hit, or ownership change.

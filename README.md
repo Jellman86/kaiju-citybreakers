@@ -2,13 +2,13 @@
 
 [![CI](https://github.com/Jellman86/kaiju-citybreakers/actions/workflows/ci.yml/badge.svg)](https://github.com/Jellman86/kaiju-citybreakers/actions/workflows/ci.yml)
 
-Working title for a free-to-build, cooperative Roblox kaiju roguelite.
+Working title for a free-to-build, asymmetric Roblox kaiju action-defence game.
 
-One to four players become original kaiju, break through a modular city, absorb unstable energy, choose mutations, and survive an escalating robotic defence force. The first release target is a short, replayable vertical slice rather than a large open world.
+One randomly selected player becomes a giant original kaiju rampaging across a chain of distinct cities, while three to four human commanders earn personal points, upgrade their city's turrets, defend their city's unique core, and take direct control of any allied turret, tank, or helicopter. The first release target is a short, replayable single-city vertical slice that works solo and scales cleanly to multi-city rounds.
 
 ## Current status
 
-Phase 2D mixed-district blockout, following the playable Phase 1 Kaiju Feel Lab. The repository currently contains:
+Asymmetric mixed-scale combat, turret, factory, and drivable-tank feasibility slices on top of the Phase 2D hand-authored city and destruction foundation. The repository currently contains:
 
 - A scoped game design and sixteen-week roadmap.
 - A free/open-source Roblox toolchain managed by Rokit.
@@ -23,23 +23,26 @@ Phase 2D mixed-district blockout, following the playable Phase 1 Kaiju Feel Lab.
 
 ## First playable target
 
-- One greybox city district.
-- One original kaiju.
-- One basic attack and one signature ability.
-- Three destructible building states.
-- One defence-drone enemy.
-- One five-to-eight-minute round.
-- Solo play plus two-client Studio testing.
+- One active city district with one unique destructible city core.
+- One original giant kaiju (`Brontide`: Smash, Charge, sustained Energy Beam) versus human city defenders (`10:1` scale).
+- Server-authoritative personal defender points and three-tier upgradable turrets.
+- Unified direct human control of allied turrets and tanks (followed by arcade helicopters before expanding to 3–4 cities).
+- Three destructible building states with impact-local damage and pooled debris.
+- One five-to-eight-minute win/loss round with automatic fair dice-roll kaiju rotation.
+- Solo play plus multi-client Studio testing.
 
-The first gate is simple: moving and breaking buildings must feel good before progression, cosmetics, persistence, or extra kaiju are added.
+The first gate is simple: breaking the city as the kaiju and defending/upgrading/piloting as a commander must feel great in one city before multiplying to four cities, cosmetics, persistence, or extra kaiju.
 
 ## Prototype controls
 
 | Action | Keyboard and mouse | Gamepad | Touchscreen |
 | --- | --- | --- | --- |
-| Move / aim / camera | `WASD` / mouse look | Left stick / right stick | Roblox thumbstick / drag |
-| Charge | `Q` or Shift | Left trigger or `B` | `CHARGE` button |
-| Smash | `E` or click | Right trigger | `SMASH` button |
+| Move / aim / camera | `WASD` / mouse look (shoulder reticle) | Left stick / right stick (centred reticle) | Roblox thumbstick / drag (centred reticle) |
+| Kaiju Smash | `E` or left click | Right trigger | `SMASH` button |
+| Kaiju Charge | `Q` or Shift | Left trigger or `B` | `CHARGE` button |
+| Kaiju Beam (4s sweep) | Right click or `R` | Left bumper / `X` | `BEAM` button |
+| Human Blaster | Left click | Right trigger | `FIRE` button |
+| Allied Vehicles & Turrets *(M0 / M3 / M5)* | `ProximityPrompt` enter, `WASD` drive/fly, click fire, exit prompt | Prompt enter, stick drive/fly, right trigger fire | Prompt enter, thumbstick + contextual `FIRE` / `UP` / `DOWN` / `EXIT` |
 
 The HUD follows Roblox's preferred input and changes its prompt when a player switches between keyboard/mouse, gamepad, and touch.
 On keyboard and mouse, moving the mouse orbits the third-person camera and Brontide turns with its forward direction, keeping the creature's back toward the camera. The scroll wheel zooms, camera collision prevents wall clipping, and `WASD` remains camera-relative. Gamepad and touchscreen players retain Roblox's native camera and character facing.
@@ -77,6 +80,8 @@ Then open Roblox Studio, open the Rojo plugin, and connect it to the local serve
 - [Release process](docs/RELEASE.md)
 - [Security policy](SECURITY.md)
 - [Game design](docs/GAME_DESIGN.md)
+- [Master implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Ethical monetization strategy](docs/MONETIZATION.md)
 - [Research and validation ledger](docs/RESEARCH.md)
 - [Reuse audit](docs/REUSE_AUDIT.md)
 - [Dependency register](docs/DEPENDENCIES.md)

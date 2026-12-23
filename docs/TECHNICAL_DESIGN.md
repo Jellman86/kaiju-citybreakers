@@ -41,11 +41,23 @@ Workspace
 
 ### RoundService
 
-Controls Waiting, Countdown, Active, and Results phases. Publishes timestamps rather than trusting client timers.
+Controls Waiting (Command Overlook), Dice-Roll Countdown, Active (Stage 1 Mobilization & Stage 2 Siege), and Results phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, win/loss resolution (all City Cores destroyed vs. Kaiju defeated vs. timer expiry), and mid-round disconnect recovery.
+
+### LobbyService *(planned M1)*
+
+Manages the Command Overlook Waiting Area, live round status board, late-joiner spectate camera handoff, and safe spawning into or out of active rounds.
 
 ### KaijuService
 
-Owns the replicated `Human`/`Kaiju` role, loads characters only after role-specific spawns exist, applies server-owned scale and movement metrics, assigns collision groups, builds the Brontide shell, and promotes a human if the kaiju leaves. The first player is the solo-safe kaiju; later players are humans during the feasibility slice.
+Owns replicated `Human`/`Kaiju` roles assigned via a fair server **Shuffle Bag** (with Kaiju Opt-Out support; solo `1`-player servers assign Kaiju against an AI-defended city, superseding the prototype first-player-always-kaiju rule). Loads characters only after role/city spawns exist, applies server-owned `10:1` scale and movement metrics, assigns collision groups, builds the Brontide shell (and future original kaiju rigs), manages single-life Kaiju HP + core-collapse heals, and handles defender bunker respawns with spawn protection.
+
+### CityCoreService & EconomyService *(planned M1–M2)*
+
+`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models, global live perks, deterministic `1..4` city activation, and map-pick evacuation transport. `EconomyService` owns per-player personal Defender Points (Stage-1 captures, combat/piloting bonuses, intact-building upkeep, first-hit catch-up grants, host-safe guest spending) and Kaiju Bio-Energy / Evolution upgrade selection.
+
+### PossessionService *(planned M3/M5, building on `VehicleControl`)*
+
+Unifies server-validated human control across allied turrets, fast transports, tanks, and arcade helicopters (`PlayerControlled` state), enforcing AFK auto-handback, host-priority seat claims, automatic AI resumption on exit/disconnect, and safe parachute/zero-fall-damage ejection on destruction.
 
 ### CombatService
 
@@ -65,7 +77,7 @@ Runs a modest number of server-owned decisions. Uses simple state machines and t
 
 ### FactoryService and TurretService
 
-Neutral factories are dormant server-owned objectives. Human capture starts capped allied vehicle production and linked-turret ownership; kaiju attacks destroy turrets or the linked factory structure instead of capturing. Vehicle targeting uses throttled line of sight, target hysteresis/memory, travel-time lead and route-stuck recovery. Turret health, ownership, firing, projectile travel and reset remain authoritative.
+City starter turrets and factories begin dormant for Stage-1 Mobilization capture (configurable to pre-owned if playtesting warrants), then operate as defender-owned assets (`CityId`, `OwnerUserId`). `TurretService` supports manual surface-snapping street and rooftop placement (`SupportStructureId` linked to `DestructionService` so building collapse destroys rooftop turrets), three upgrade tiers, and manual possession. `FactoryService` spawns bounded outward interception waves and pilotable transports/tanks/helicopters. Optional neutral outposts between cities retain capture play. Vehicle targeting uses throttled line of sight, target hysteresis/memory, travel-time lead, and route-stuck recovery. Health, ownership, firing, projectile travel, placement validation, and reset remain strictly server-authoritative.
 
 ### RewardService
 
@@ -114,6 +126,15 @@ Server-owned runtime attributes:
 - `DamageSurfaceProfile: Box | Cylinder`
 
 The full hierarchy, collision/query rules, evidence basis, and provisional gates are defined in [DESTRUCTION_SYSTEM.md](DESTRUCTION_SYSTEM.md).
+
+### `CityCore` and City Ownership *(planned M1–M2)*
+
+Required attributes on city cores and defender-owned emplacements:
+
+- `CityId: string` — deterministic district ID (`ArcPowerPlant`, `CentralCity`, `AzureHarbour`, `TitanFortress`).
+- `OwnerUserId: number` — assigned defender (`0` for AI-controlled or dormant Stage-1 emplacements).
+- `CorePerk: string` — global perk ID while intact (`TurretOvercharge`, `EconomyBoost`, `AirSortieBoost`, `AegisShield`).
+- `SupportStructureId: string` *(optional, rooftop turrets)* — binds a manually placed rooftop turret to its supporting destructible building so collapse destroys the turret and safely ejects any pilot.
 
 ### `ObjectiveTarget`
 
@@ -185,16 +206,18 @@ Concrete, metal, and lightweight material profiles vary fragment material, colou
 
 ## Performance budgets
 
-Initial targets, adjusted after device testing:
+Initial targets anchored to **reasonably modern consumer iPads and mid-tier mobile devices**, adjusted after physical-device testing:
 
-- 30 FPS minimum on a representative lower-end mobile profile.
-- 60 FPS target on desktop.
-- At most 100 visible cosmetic debris parts per client.
-- Cosmetic debris lifetime of roughly 4–6 seconds.
-- At most 20 simultaneously active simple enemies in the slice.
-- No per-frame server raycasts for every enemy.
-- Streamed city districts and simple collision proxies.
-- Texture sizes normally 1024 or lower for reusable environment assets.
+- `45–60 FPS` target on modern consumer iPads, with a hard provisional `>= 30 FPS` floor during heavy multi-building collapse + combat.
+- `60 FPS` target on desktop.
+- Strict client memory stability across consecutive rounds (zero leaked debris, emitters, or streaming chunks to prevent Roblox iPad OOM crashes).
+- At most `100` visible cosmetic debris parts per client (`~4–6` second lifetime).
+- At most `20` simultaneously active AI defender/enemy units across active cities.
+- Articulated turret rigs profiled incrementally (`4` proven baseline -> measure `8` -> measure `12` on an iPad before multiplying cities).
+- Hybrid destruction: `6–16` anchored modular structural chunks on hero skyscrapers (compact bitmask replication) + lightweight 3-state staged destruction on peripheral filler buildings.
+- No per-frame server raycasts for every AI unit.
+- Streamed multi-city districts (`StreamingEnabled`) with an always-visible lightweight distant Kaiju horizon marker and simple collision proxies.
+- Texture sizes normally `1024` or lower for reusable environment assets.
 
 ## Testing strategy
 

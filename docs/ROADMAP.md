@@ -127,51 +127,39 @@ Prove one human-scale player and one physically giant Brontide in the same serve
 
 The size difference exists in replicated model bounds rather than camera presentation alone; both roles remain controllable and useful; contact cannot fling either player; server authority and solo play remain intact; and the representative phone passes the provisional performance gate.
 
-## Phase 3 — Complete round loop (weeks 6–7)
+## Phase 3 — Complete asymmetric round loop & single-city vertical slice (weeks 6–7)
+
+See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (`M0–M3`) for the exact milestone checklists, contracts, and acceptance gates.
 
 ### Deliverables
 
-- Waiting, countdown, active, and results states.
-- Two district objectives and one route-changing event.
-- Energy collection and three mutation choices.
-- Solo scaling and two-player scaling.
-- Win, loss, restart, and disconnect recovery.
+- **M0 (Slice A):** Runtime-verify and land the preserved drivable-tank + particle-beam WIP (`wip/mac-handoff-20261018/kaiju-citybreakers`), measure tank server-movement latency, and run the mandatory uncoached 1v1 `H9` combat test.
+- **M1 (Slice B1):** Command Overlook playable Waiting Area, iPad-first menus/HUD/Settings (`Reduced Effects`, Kaiju Opt-Out), fair Shuffle-Bag Dice-Roll role reveal, max `6`-player server rules, single-life Kaiju + core-kill heal, solo Kaiju vs. AI-defended city, and one unique destructible City Core with full win/loss/rematch recovery.
+- **M2 (Slice B2):** Stage-1 Mobilization capture of dormant starter emplacements, server-authoritative personal defender points (combat > idle), manual surface-snapping street + rooftop turret placement (linked to building collapse via `SupportStructureId`), street-to-roof access, 3-tier turret upgrades, and incremental iPad rig profiling (`4 -> 8 -> 12`).
+- **M3 (Slice B3):** Unified server-validated manual turret possession (shared reticle, safe rooftop parachute ejection, AFK handback, host-priority seat claim, and host-safe guest spending permissions).
 
 ### Exit gate
 
-One complete five-to-eight-minute run works from join to replay with no manual intervention.
+One complete 6–8 minute round works end-to-end from Command Overlook through Shuffle-Bag Dice Roll, Stage-1 mobilization, manual turret placement/upgrades, unit possession, win/loss resolution, and automatic rematch on desktop and iPad with zero manual intervention.
 
-## Phase 4 — Defenders and boss (weeks 8–9)
+## Phase 4 — Kaiju march economy, full vehicles, dynamic skyscrapers & 4-city scale (weeks 8–9)
+
+See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (`M4–M7`) for detailed slice gates.
 
 ### Deliverables
 
-- Bounded capturable-turret feasibility slice using four sanitized shells, distinct bullet/minigun/cannon/rocket attacks, and native two-client validation.
-- One smaller original rogue-kaiju target from an Edit-visible articulated template, with server-owned patrol/perception/memory/investigation, bounded pathfinding, swipe and lunge attacks, stagger, enrage, turret targeting, health, and defeat.
-- One MOBA-compatible factory-objective feasibility slice: a hostile neutral factory, authored road and air routes, bounded tank/helicopter production, human-only capture with reinforcement/turret allegiance transfer, kaiju demolition shutdown, and distinct server-owned projectiles. See [FACTORY_OBJECTIVES.md](FACTORY_OBJECTIVES.md).
-- Dense urban islands separated by broad traversal terrain, tested as one golden-path sequence before multiplying districts; each island combines one primary objective, optional branches, a pressure spike, and recovery space on the route toward an enemy base.
-- Expand and reuse the existing generated smooth terrain as the island chain requires, with streaming and representative-phone profiling at each bounded expansion rather than treating the current `1520 × 1220` authoring boundary as a permanent map limit.
-- Scout-drone navigation and attack behaviour after the turret and rogue-kaiju integration gates.
-- Greybox defence-mech boss with telegraphed attacks and phases.
-- Difficulty director based on player count and round performance.
-- Server-side reward calculation.
+- **M4 (Slice C1):** Visible Kaiju Bio-Energy economy (`EnergyValue` + frontier depots + outward interception mobs + core collapses), bounded outward patrol waves (tanks, helicopters, lightweight aerial scout drones), and three diverse Kaiju Evolution branches (Siege, Juggernaut, Mobility/Anti-Air) with safe core-collapse/timeout upgrade UI.
+- **M5 (Slice C2):** Fast Recon/Transport ground vehicle (`45–65 studs/s`) for essential city traversal, plus arcade piloted helicopters (`55–80 studs/s`, auto altitude hold, optional `UP`/`DOWN`, airspace ceiling near Kaiju reach, rooftop landing, safe parachute ejection) gated on M0 tank latency data.
+- **M6 (Slice D1):** Hybrid **Modular Structural-Chunk Dynamic Destruction** for hero skyscrapers (`6–16` anchored chunks, compact bitmask replication, structural collapse bringing down rooftop turrets, pooled client falling slabs) paired with lightweight staged filler buildings, iPad stress-tested before rollout.
+- **M7 (Slice D2):** Massive streamed multi-city world (`3,500–5,000+` studs) with atmospheric haze, always-on Kaiju horizon marker, 3–4 deterministically activated cities, four unique City Core global perks, optional neutral between-city capture outposts, and map-pick evacuation preserving individual personal points with capped late-game sinks.
 
-### Enemy implementation order
+### Enemy and defender AI rules
 
-1. Complete the owner-requested turret feasibility slice: sanitized assets, server-owned capture/targeting, actual-shell traverse/elevation and moving muzzle, first-shot wind-up, four distinct attack profiles, bounded projectile simulation, fixed-cap cosmetics, cover, and two-client tests. The rig and synthetic motion gate are implemented; physical-device orientation and multiplayer gates remain. Do not multiply it across the map yet; see [TURRET_SYSTEM.md](TURRET_SYSTEM.md).
-2. Maintain the shared server-owned enemy contract and bounded state machine: patrol, acquire, chase, investigate, telegraph, attack, recover, stagger, enrage, and defeated.
-3. Validate the articulated original `Riftback` rogue kaiju from the visible `EnemyTemplates` contract. Replace only after the map owner supplies a commercially royalty-free, underlying-IP-authorised model that passes security and mobile review.
-4. Add one scout drone using authored aerial patrol nodes and line-of-sight checks; it fires a slow, dodgeable projectile and never needs ground pathfinding.
-5. Consolidate the proven turret and enemy damage, team, telegraph, projectile, and pooling contracts without changing their distinct presentations.
-6. Place one Edit-visible factory contract and routes in a map-owner-selected city; validate neutral hostility, human-only capture, kaiju destruction, reinforcement/turret transfer, vehicle combat, multiplayer authority, and phone budgets before adding a second factory.
-7. Add enemy-base shield dependencies only after the one-factory capture/demolition choice and allied production are understood in play; these are the bridge to a future MOBA mode, not assumptions baked into the current round.
-8. Add another ground defence unit only after the rogue-kaiju path and mobile budget are proven.
-9. Build the defence-mech boss only after the drone, turret, and factory are readable and performant on mobile.
-
-Enemy decisions, health, damage, targeting, and rewards remain server-owned. Clients predict only harmless presentation such as wind-up effects and projectile trails. Active counts, perception frequency, path recomputation, projectiles, and effects receive explicit budgets before content multiplication; see [ENEMY_SYSTEM.md](ENEMY_SYSTEM.md).
+Enemy and allied AI decisions, health, damage, targeting, points, and rewards remain strictly server-owned. Clients predict only harmless presentation. Active unit counts (`<= 20` active AI units), perception frequency (`<= 5 Hz`), articulated turret rigs (incrementally profiled `4 -> 8 -> 12`), projectiles, and pooled effects remain explicitly budgeted for modern consumer iPads; see [ENEMY_SYSTEM.md](ENEMY_SYSTEM.md) and [TURRET_SYSTEM.md](TURRET_SYSTEM.md). *(Legacy co-op boss mech and Dominion enemy-base shield mechanics are moved to the post-slice backlog.)*
 
 ### Exit gate
 
-Solo and two-player teams can win through readable play rather than damage racing or exploits.
+Solo Kaiju runs and 5-player (`1` Kaiju vs. `4` Defenders) matches complete cleanly in 6–8 minutes on mixed desktop + iPad hardware at `>= 30 FPS` during heavy collapse, with players naturally relying on vehicles to traverse cities and evacuate without griefing.
 
 ## Phase 5 — Original art production (weeks 10–11)
 
@@ -248,22 +236,24 @@ Three consecutive group sessions complete without data loss, blocking defects, o
 
 ## Post-slice backlog
 
-Ordered only after the vertical-slice gate:
+Ordered only after the vertical-slice and multi-city gates (`M0–M7`):
 
-1. Second kaiju with a genuinely different movement and combat role.
-2. Additional district event and boss modifier.
-3. Lightweight mastery and cosmetic saves.
-4. Social harbour improvements and party flow.
-5. Third kaiju and second district.
-6. Dominion competitive prototype.
-7. Optional atmospheric human-survival event.
+1. Diverse original Kaiju roster in Blender (*Tempest* rooftop-leaper, *Tecton* seismic juggernaut, *Voltscale* ranged bio-sieger) (`M8`).
+2. Full original/free audio pass and iPad multi-round soak hardening (`M8`).
+3. Solo Defender vs. AI Kaiju mode (giant core-seeking AI).
+4. Ethical cosmetic-only monetization & Private Server host controls ([MONETIZATION.md](MONETIZATION.md)).
+5. Optional boss mech / cooperative survival event or Dominion competitive variant.
 
 ## Immediate implementation sequence
 
-1. Validate the implemented `61.37`-stud Brontide and `5.50`-stud human foundation on a physical phone; retain, reduce or reject the measured `11.17:1` scale from evidence.
-2. Give the human one small, useful interaction and run an uncoached two-player navigation/destruction session before adding production human content.
-3. Implement Phase 2D's sustained Beam and tiered collapse presentation against the retained physical scale in one five-to-eight-building Central City street.
-4. Tune on a physical phone, then run the twenty-building destruction/performance and full-round reset gates before rolling the presentation across all structures.
-5. Revise mixed-scale routes from the two-player evidence before rebuilding scenery.
-6. Prototype exactly one scout drone only after mixed scale, Beam and destruction spectacle pass their mobile and readability gates; do not populate the whole map yet.
-7. Add energy collection and mutation choice only after both roles, Beam, Charge, Smash and the scout are readable together on phone.
+Follow the detailed checklists in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):
+
+1. **M0 (Slice A):** Runtime-verify and land the preserved drivable-tank + particle-beam WIP (`cbbc444`), measure tank server-movement latency, and complete the uncoached 1v1 `H9` playtest gate.
+2. **M1 (Slice B1):** Build the Command Overlook Waiting Area, iPad-first menus/HUD/Settings, Shuffle-Bag Dice-Roll role reveal, single-life Kaiju rules, solo Kaiju vs. AI-city scaling, and one unique destructible City Core win/loss/rematch loop.
+3. **M2 (Slice B2):** Implement Stage-1 Mobilization capture, server-authoritative personal defender points, manual ground + rooftop turret placement (with building-collapse linkage), rooftop elevators/jump-pads, 3-tier turret upgrades, and incremental iPad rig profiling.
+4. **M3 (Slice B3):** Extend unified possession to allied turrets with safe rooftop parachute ejection, AFK handback, host seat priority, and host-safe guest spending.
+5. **M4 (Slice C1):** Implement Kaiju Bio-Energy economy, outward interception mobs along the march, and three diverse Evolution branches with safe mid-combat upgrade UI.
+6. **M5 (Slice C2):** Add Fast Recon/Transport vehicles and arcade piloted helicopters (auto altitude hold, airspace ceiling, rooftop landing), gated on M0 latency measurements.
+7. **M6 (Slice D1):** Prototype and iPad-profile hybrid Modular Structural-Chunk Dynamic Destruction on hero skyscrapers.
+8. **M7 (Slice D2):** Expand to the massive `3,500–5,000+` stud streamed 4-city world with unique global core perks and map-pick evacuation.
+9. **M8 (Slice E):** Produce the diverse original Kaiju roster in Blender, add the full audio pass, and run iPad beta hardening.

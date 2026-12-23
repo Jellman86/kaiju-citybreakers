@@ -10,9 +10,11 @@ Basis: direct stakeholder feedback correctly identified that screenshot sampling
 
 Risk and review condition: XML world models are large and visually opaque in code review, so each capture must be rebuilt and inspected in Edit mode, with gameplay and device regression proportional to the change. Revisit asset partitioning if repeated captures materially consume the project's free Git LFS allowance or create merge contention.
 
-## 2026-08-01 — Core format
+## 2026-08-01 — Core format *(Superseded 2026-12-23)*
 
 Choose a cooperative kaiju rampage roguelite as the first product. Treat competitive territory control as a later mode, not the initial build.
+
+*Superseded on 2026-12-23 by the asymmetric 1-Kaiju vs. 3–4 City Commanders decision below.*
 
 Basis: platform evidence plus project inference. Roblox's design guidance supports social play, while solo support prevents the first prototype from depending on server population. The superiority of this format for our players remains a testable hypothesis.
 
@@ -287,3 +289,29 @@ Captured vehicles retain authored routes but only fire with server-confirmed lin
 Beam is now a four-second server-owned session fired by right-click, `R`, gamepad, or touch. The client sends rate-limited aim intent; the server validates the living kaiju, round, cooldown, direction cone, duration and cadence, resolves fixed-rate sphere casts, and sends cosmetic endpoints. The client reuses two thick beam parts and emits capped impact particles instead of allocating a new beam every sample.
 
 Basis: stakeholder playtests requested human capture as the strategic reward, kaiju destruction as the asymmetric alternative, dormant neutral factories, more credible vehicle behaviour, and a longer, stronger mouse-following Beam. Roblox's authority, raycast, and performance guidance supports bounded server outcomes and client-local transient effects. Four seconds, damage, health, target-memory, lead and stuck thresholds remain provisional playtest values.
+
+## 2026-12-23 — Pivot to asymmetric 1-Kaiju vs. 3–4 City Commanders on a massive iPad-targeted map
+
+Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary design north star, documented end-to-end in [GAME_DESIGN.md](GAME_DESIGN.md) and sequenced for execution in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (`M0–M8`).
+
+**Superseded earlier decisions:**
+- `2026-08-01 — Core format` (co-op-only PvE roguelite first, competitive deferred).
+- First-player-always-Kaiju role assignment in `KaijuService` (replaced by server Shuffle Bag with animated Dice-Roll reveal + Kaiju Opt-Out toggle; solo `1`-player servers remain Kaiju vs. AI-defended city).
+- Permanently neutral city defences (replaced by a **two-stage match rhythm**: quick Stage-1 Mobilization capture/activation of dormant starter city emplacements for startup points while the Kaiju smashes frontier depots/patrols, transitioning into defender-owned cities with manual ground + rooftop turret placement; neutral capture remains for optional between-city side outposts).
+
+**Core design commitments adopted:**
+- **Waiting Area & Menus:** Playable Command Overlook waiting deck with live battle overlook, showcase pedestals, test pad, late-joiner spectate/reinforcement flow, animated Shuffle-Bag Dice Roll, Settings (`Reduced Effects`, Kaiju Opt-Out), and Results/MVP auto-rematch.
+- **Complete Round Rules:** Max server size `6` (`1` Kaiju + up to `4` active City Commanders); single large Kaiju HP bar (no Kaiju respawn, healing ~`20–25%` + Evolution pick on each Core collapse); Defender bunker respawns with spawn protection; clean mid-round disconnect handling.
+- **Individual Economies & Grief-Free Evacuation:** Server-authoritative personal points per defender (combat/piloting income > idle upkeep); fallen-city defenders receive a first-hit catch-up grant, pick a surviving city on a map picker, and teleport there while keeping their own points (never spending the host's bank or overriding host turret choices), with AFK seat handback, host seat priority, and capped late-game sinks.
+- **Manual Ground & Rooftop Turret Placement + 3 Tiers:** Surface-snapping placement of the 4 sanitized turret shells onto streets and intact destructible rooftops (`SupportStructureId` collapse linkage) with 3 crisp visual tiers and incremental iPad rig profiling (`4 -> 8 -> 12`).
+- **Massive Vehicle-Scale World & Full Possession:** `3,500–5,000+` stud streamed map where Fast Transports, Combat Tanks, and Arcade Helicopters (auto altitude hold, airspace ceiling, rooftop landing, safe parachute ejection) feel essential, paired with an always-on Kaiju horizon marker and Kaiju Bio-Energy earned from buildings + outward interception mobs.
+- **Hybrid Modular Dynamic Destruction on Consumer iPads:** Explicitly target reasonably modern consumer iPads (`45–60 FPS` target, `>= 30 FPS` collapse floor, strict client memory headroom) using `6–16`-chunk anchored modular destruction on hero skyscrapers and fast staged destruction on peripheral blocks.
+- **Ethical Monetization Policy:** Strictly zero pay-to-win and zero paid Kaiju priority; optional post-slice cosmetics and Private Server host controls are documented separately in [MONETIZATION.md](MONETIZATION.md).
+
+**Basis:** Direct stakeholder direction plus Opus 5.5 design review findings, aligned to the already-implemented mixed-scale/turret/factory/vehicle architecture and Roblox's server-authority, streaming, and hardware-profiling guidance. All gameplay-balance, economy, evacuation, placement, helicopter, scale, and modular-destruction claims are registered as testable hypotheses `H15–H21` in [RESEARCH.md](RESEARCH.md).
+
+**Standards Exception Record (`PROJECT_STANDARDS.md`):**
+- **Owner:** Project owner (`Jellman86`).
+- **Exception:** Moves asymmetric PvP/territory gameplay ahead of the original co-op PvE vertical-slice gate and begins planning defender progression (`M2+`) before uncoached `H9` combat evidence is logged.
+- **Risk:** Expanding progression, multi-city scale, or dynamic skyscrapers before proving basic `1v1` mixed-scale combat (`H9`), Stage-1 mobilization feel (`H15`), and tank latency (`M0`) could build complexity on an unproven foundation or exceed iPad rig/memory budgets.
+- **Review Condition & Mandatory Gate:** **Do not begin `M2` progression or `M5–M7` expansion** until `M0` records an uncoached `1v1` `H9` playtest and tank latency measurement in [PLAYTESTS.md](PLAYTESTS.md), and revisit Stage-1 starter capture (`H15`) via its config flag if testers report opening activation feels repetitive.

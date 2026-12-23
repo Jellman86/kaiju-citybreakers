@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- Master execution blueprint and milestone goal list (`M0–M8`) in `docs/IMPLEMENTATION_PLAN.md` covering the Command Overlook Waiting Area, iPad-first menus, Shuffle-Bag Dice Roll, Stage-1 Mobilization capture, manual street/rooftop turret placement, Kaiju Bio-Energy/Evolution branches, vehicle ecosystem, hybrid modular dynamic destruction, massive 4-city scale, and diverse original Kaiju roster.
+- Post-slice ethical monetization reference in `docs/MONETIZATION.md` (zero pay-to-win, zero paid Kaiju selection, transparent cosmetics, Private Server host controls, and realistic Creator Rewards/DevEx expectations).
 - Four-second server-owned Beam channel with rate-limited aim updates, fixed-rate destructive samples, reusable thick beam presentation, impact sparks, and right-click input.
 - Destructible turrets with replicated health, human-only capture, kaiju Smash/Charge/Beam damage, disabled presentation, and round reset.
 - Vehicle line-of-sight firing, sticky targets, travel-time projectile lead, short target memory, stable target IDs, and route-stuck recovery.
@@ -57,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- Realigned `README.md`, `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/RESEARCH.md`, `docs/DECISIONS.md`, `docs/TECHNICAL_DESIGN.md`, `docs/TURRET_SYSTEM.md`, `docs/FACTORY_OBJECTIVES.md`, `docs/DESTRUCTION_SYSTEM.md`, and `docs/MIXED_SCALE_PLAYERS.md` around the asymmetric 1-Kaiju vs. 3–4 City Commanders design, consumer iPad hardware baseline, manual rooftop turret placement, vehicle-essential scale, and Opus 5.5 review refinements (including the formal `PROJECT_STANDARDS.md` exception record and mandatory `M0` `H9` gate).
 - Desktop aiming now uses a stable shoulder reticle just right of screen centre, and Brontide Smash and Charge consume the same server-validated reticle direction as the human blaster and Beam.
 - The first reinforcement factory now begins neutral and dormant; verified human capture starts bounded allied production.
 - The desktop reticle now renders with Roblox's top inset accounted for while its world ray remains in camera viewport coordinates, keeping the visible crosshair and attack point aligned.

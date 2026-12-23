@@ -2,7 +2,14 @@
 
 ## Purpose and evidence boundary
 
-Turrets are asymmetric territory objectives: a living human holds a clearly marked zone to capture a neutral turret, while a kaiju attacks and destroys the emplacement instead of capturing it. An owned turret automatically attacks opposing targets. The first slice exists to test whether this produces readable movement and counterplay in the mixed-scale game; it is not evidence that a conventional MOBA rule set fits this project.
+Turrets are core asymmetric city-defence emplacements under [GAME_DESIGN.md](GAME_DESIGN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):
+
+- **Stage-1 Mobilization & City Ownership:** Dormant starter city turret pads can be quickly captured/activated by living humans during Stage 1 to earn startup points and bring defences online (configurable to pre-owned if `H15` playtests prefer it), after which turrets operate under city ownership (`CityId`, `OwnerUserId`). Optional neutral turrets between cities retain classic capture play.
+- **Manual Street & Rooftop Placement (`M2`):** Defenders spend personal points to manually place any of the four sanitized archetypes onto flat street pads or intact destructible rooftops (`SupportStructureId` binds rooftop turrets so collapsing the building destroys the turret and safely ejects any pilot).
+- **Three Upgrade Tiers (`M2`) & Direct Possession (`M3`):** Turrets upgrade across `Tier 1 (Base) -> Tier 2 (Reinforced) -> Tier 3 (Overcharged)` using readable silhouette cues, and any unoccupied allied turret may be directly piloted by a human defender using the shared reticle (with AFK handback and host seat priority).
+- **Kaiju Counterplay:** The kaiju never captures turrets—it smashes, charges, or beams them directly, or collapses the skyscraper beneath a rooftop turret.
+
+*Budget note:* Four articulated turret rigs are currently proven in Studio (`Articulated turret physics: 4`). Expanding toward the `12`-turret multi-city registration ceiling (`3` per city across `4` cities) and scaling projectile caps for Tier-3 bursts requires incremental iPad frame-time profiling (`4 -> 8 -> 12` rigs) before multiplying cities. Target priority in single-kaiju matches prefers the player Kaiju over secondary AI targets within line of sight.
 
 Roblox provides the platform facts used here:
 
