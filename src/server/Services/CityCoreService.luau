@@ -35,7 +35,11 @@ type CoreRecord = {
 
 local REPAIR_COST = 180
 local REPAIR_COOLDOWN_SECONDS = 30
+local REPAIR_MAX_DISTANCE = 260
+local EVACUATE_COOLDOWN_SECONDS = 2
 local CATCH_UP_GRANT_POINTS = 120
+local AEGIS_COOLDOWN_SECONDS = 25
+local AEGIS_HEAL_FRACTION = 0.15
 
 local CityCoreService = {}
 CityCoreService.__index = CityCoreService
@@ -112,12 +116,41 @@ function CityCoreService.new(
 	self._isSoloAiCity = false
 	self._firstCityCollapsed = false
 	self._economyService = nil :: any
+	self._destructionService = nil :: any
+	self._roundService = nil :: any
+	self._releasePlayerControl = nil :: ((player: Player) -> ())?
 	self._assignedCities = {} :: { [number]: string }
+	self._lastEvacuateAt = {} :: { [Player]: number }
 	return self
 end
 
 function CityCoreService:SetEconomyService(economyService: any)
 	self._economyService = economyService
+end
+
+function CityCoreService:SetDependencies(
+	destructionService: any,
+	roundService: any,
+	releasePlayerControl: (player: Player) -> ()
+)
+	self._destructionService = destructionService
+	self._roundService = roundService
+	self._releasePlayerControl = releasePlayerControl
+end
+
+local function applySingleShield(character: Model, name: string, duration: number)
+	local existing = character:FindFirstChild(name)
+	if existing and existing:IsA("ForceField") then
+		existing:Destroy()
+	end
+	local ff = Instance.new("ForceField")
+	ff.Name = name
+	ff.Parent = character
+	task.delay(duration, function()
+		if ff.Parent then
+			ff:Destroy()
+		end
+	end)
 end
 
 function CityCoreService:_clearBeacons()
@@ -293,7 +326,16 @@ function CityCoreService:_notifyEvacuationNeeded(collapsedCityId: string)
 end
 
 function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string): boolean
-	if not PlayerRole.IsHuman(player) then
+	if
+		not PlayerRole.IsHuman(player)
+		or (self._roundService and self._roundService:GetPhase() ~= "Active")
+		or player:GetAttribute("NeedsEvacuation") ~= true
+	then
+		return false
+	end
+	local now = os.clock()
+	local lastEvac = self._lastEvacuateAt[player]
+	if lastEvac ~= nil and (now - lastEvac) < EVACUATE_COOLDOWN_SECONDS then
 		return false
 	end
 	local record = self._cores[targetCityId]
@@ -317,25 +359,30 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 	then
 		return false
 	end
+	self._lastEvacuateAt[player] = now
+	if self._releasePlayerControl then
+		self._releasePlayerControl(player)
+	end
+	humanoid.Sit = false
 	local dest = record.linkedStructure:GetPivot().Position + Vector3.new(28, 8, 28)
 	root.CFrame = CFrame.new(dest)
 	root.AssemblyLinearVelocity = Vector3.zero
 	self._assignedCities[player.UserId] = targetCityId
 	player:SetAttribute("AssignedCityId", targetCityId)
 	player:SetAttribute("NeedsEvacuation", false)
-	local ff = Instance.new("ForceField")
-	ff.Name = "EvacuationShield"
-	ff.Parent = character
-	task.delay(Config.Round.SpawnProtectionSeconds, function()
-		if ff.Parent then
-			ff:Destroy()
-		end
-	end)
+	applySingleShield(character, "EvacuationShield", Config.Round.SpawnProtectionSeconds)
 	return true
 end
 
 function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boolean
-	if not PlayerRole.IsHuman(player) or not self._economyService then
+	if
+		not PlayerRole.IsHuman(player)
+		or not self._economyService
+		or (self._roundService and self._roundService:GetPhase() ~= "Active")
+	then
+		return false
+	end
+	if self._assignedCities[player.UserId] ~= cityId then
 		return false
 	end
 	local record = self._cores[cityId]
@@ -348,6 +395,20 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 	then
 		return false
 	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+		or (root.Position - record.linkedStructure:GetPivot().Position).Magnitude
+			> REPAIR_MAX_DISTANCE
+	then
+		return false
+	end
 	local now = os.clock()
 	if now - record.lastRepairAt < REPAIR_COOLDOWN_SECONDS then
 		return false
@@ -356,13 +417,24 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		return false
 	end
 	record.lastRepairAt = now
-	local nextHealth =
-		math.min(record.maxHealth, record.health + math.max(1, math.ceil(record.maxHealth * 0.25)))
-	record.health = nextHealth
-	record.linkedStructure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, nextHealth)
-	if nextHealth >= record.maxHealth then
-		record.state = CityCoreContract.State.Intact
+	local repairAmount = math.max(1, math.ceil(record.maxHealth * 0.25))
+	if self._destructionService then
+		self._destructionService:Repair(record.linkedStructure, repairAmount)
+		local syncedHealth =
+			record.linkedStructure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
+		record.health = if type(syncedHealth) == "number"
+			then math.min(record.maxHealth, syncedHealth)
+			else math.min(record.maxHealth, record.health + repairAmount)
+	else
+		record.health = math.min(record.maxHealth, record.health + repairAmount)
+		record.linkedStructure:SetAttribute(
+			DestructibleContract.Attribute.CurrentHealth,
+			record.health
+		)
 	end
+	record.state = if record.health >= record.maxHealth
+		then CityCoreContract.State.Intact
+		else CityCoreContract.State.Damaged
 	self:_syncStructureAttributes(record)
 	self:_updateBeacon(record)
 	self._onCoreChanged()
@@ -394,17 +466,27 @@ function CityCoreService:HandleStructureState(
 				self:_notifyEvacuationNeeded(record.cityId)
 				self._onCoreChanged()
 			elseif newState == "Damaged" and record.state == CityCoreContract.State.Intact then
-				-- Aegis Shield perk grants one brief recharge notice when first struck.
+				-- Rechargeable Aegis Shield absorbs a portion of damage while the
+				-- Aegis Shield Pylon city remains alive.
 				if
 					self:IsPerkActive(CityCoreContract.Perk.AegisShield)
 					and os.clock() >= record.aegisReadyAt
 				then
-					record.aegisReadyAt = os.clock() + 20
-					local restore = math.min(record.maxHealth, record.health + 1)
-					record.health = restore
-					structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, restore)
+					record.aegisReadyAt = os.clock() + AEGIS_COOLDOWN_SECONDS
+					local shieldRestore =
+						math.max(1, math.ceil(record.maxHealth * AEGIS_HEAL_FRACTION))
+					if self._destructionService then
+						self._destructionService:Repair(structure, shieldRestore)
+					end
+					local synced =
+						structure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
+					record.health = if type(synced) == "number"
+						then math.min(record.maxHealth, synced)
+						else math.min(record.maxHealth, record.health + shieldRestore)
 				end
-				record.state = CityCoreContract.State.Damaged
+				record.state = if record.health >= record.maxHealth
+					then CityCoreContract.State.Intact
+					else CityCoreContract.State.Damaged
 				self:_syncStructureAttributes(record)
 				self:_updateBeacon(record)
 				self._onCoreChanged()
@@ -437,6 +519,7 @@ end
 
 function CityCoreService:HandleDefenderRemoved(player: Player)
 	self._assignedCities[player.UserId] = nil
+	self._lastEvacuateAt[player] = nil
 	for _, record in self._cores do
 		if record.ownerUserId == player.UserId then
 			record.ownerUserId = 0
@@ -504,6 +587,7 @@ function CityCoreService:Stop()
 	table.clear(self._cores)
 	table.clear(self._activeCityIds)
 	table.clear(self._assignedCities)
+	table.clear(self._lastEvacuateAt)
 end
 
 return CityCoreService

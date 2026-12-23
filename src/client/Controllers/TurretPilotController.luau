@@ -22,19 +22,22 @@ function TurretPilotController.new(turretActionRemote: RemoteEvent, aimControlle
 	self._turretId = ""
 	self._bound = false
 	self._accumulator = 0
+	self._lastAimDir = nil :: Vector3?
 	self._attrConnection = nil :: RBXScriptConnection?
 	self._renderConnection = nil :: RBXScriptConnection?
 	return self
 end
 
-function TurretPilotController:_send(action: string)
+function TurretPilotController:_send(action: string, aimDir: Vector3?)
 	if self._turretId == "" then
 		return
 	end
+	local dir = aimDir or self._aimController:GetAimDirection()
+	self._lastAimDir = dir
 	self._turretActionRemote:FireServer({
 		action = action,
 		turretId = self._turretId,
-		aimDirection = self._aimController:GetAimDirection(),
+		aimDirection = dir,
 	})
 end
 
@@ -78,22 +81,25 @@ function TurretPilotController:_refresh()
 		return
 	end
 	self._turretId = id
+	self._lastAimDir = nil
 	self:_bind()
 end
 
 function TurretPilotController:Start()
-	player:SetAttribute("ActiveTurretId", "")
 	self._attrConnection = player:GetAttributeChangedSignal("ActiveTurretId"):Connect(function()
 		self:_refresh()
 	end)
-	self._renderConnection = RunService.RenderStepped:Connect(function(dt)
+	self._renderConnection = RunService.Heartbeat:Connect(function(dt)
 		if self._turretId == "" then
 			return
 		end
 		self._accumulator += dt
 		if self._accumulator >= AIM_SEND_INTERVAL then
 			self._accumulator %= AIM_SEND_INTERVAL
-			self:_send("pilotAim")
+			local dir = self._aimController:GetAimDirection()
+			if not self._lastAimDir or self._lastAimDir:Dot(dir) < 0.9994 then
+				self:_send("pilotAim", dir)
+			end
 		end
 	end)
 	self:_refresh()

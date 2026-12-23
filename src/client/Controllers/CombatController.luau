@@ -73,6 +73,7 @@ function CombatController.new(
 	self._roleConnection = nil :: RBXScriptConnection?
 	self._vehicleConnection = nil :: RBXScriptConnection?
 	self._turretPilotConnection = nil :: RBXScriptConnection?
+	self._mobilityConnection = nil :: RBXScriptConnection?
 	self._aimReticleGui = nil :: ScreenGui?
 	self._reticleRenderConnection = nil :: RBXScriptConnection?
 	self._actionsBound = false
@@ -149,10 +150,12 @@ end
 function CombatController:_requestHumanFire()
 	local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
 	local activeTurretId = player:GetAttribute("ActiveTurretId")
+	local activeMobilityId = player:GetAttribute("ActiveMobilityVehicleId")
 	if
 		not PlayerRole.IsHuman(player)
 		or (type(activeVehicleId) == "string" and activeVehicleId ~= "")
 		or (type(activeTurretId) == "string" and activeTurretId ~= "")
+		or (type(activeMobilityId) == "string" and activeMobilityId ~= "")
 	then
 		return
 	end
@@ -1112,9 +1115,11 @@ function CombatController:_bindActions()
 	if role == PlayerRole.Human then
 		local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
 		local activeTurretId = player:GetAttribute("ActiveTurretId")
+		local activeMobilityId = player:GetAttribute("ActiveMobilityVehicleId")
 		if
 			(type(activeVehicleId) == "string" and activeVehicleId ~= "")
 			or (type(activeTurretId) == "string" and activeTurretId ~= "")
+			or (type(activeMobilityId) == "string" and activeMobilityId ~= "")
 		then
 			return
 		end
@@ -1231,6 +1236,11 @@ function CombatController:Start()
 		:Connect(function()
 			self:_updateRoleBindings()
 		end)
+	self._mobilityConnection = player
+		:GetAttributeChangedSignal("ActiveMobilityVehicleId")
+		:Connect(function()
+			self:_updateRoleBindings()
+		end)
 	self:_updateRoleBindings()
 
 	self._resultConnection = self._abilityResultRemote.OnClientEvent:Connect(
@@ -1326,6 +1336,10 @@ function CombatController:Destroy()
 	if self._turretPilotConnection then
 		self._turretPilotConnection:Disconnect()
 		self._turretPilotConnection = nil
+	end
+	if self._mobilityConnection then
+		self._mobilityConnection:Disconnect()
+		self._mobilityConnection = nil
 	end
 end
 

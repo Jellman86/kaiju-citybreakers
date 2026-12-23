@@ -29,7 +29,11 @@ end
 
 local function isDrivingVehicle(): boolean
 	local vehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-	return type(vehicleId) == "string" and vehicleId ~= ""
+	local mobilityId = player:GetAttribute("ActiveMobilityVehicleId")
+	local turretId = player:GetAttribute("ActiveTurretId")
+	return (type(vehicleId) == "string" and vehicleId ~= "")
+		or (type(mobilityId) == "string" and mobilityId ~= "")
+		or (type(turretId) == "string" and turretId ~= "")
 end
 
 local function getCharacterParts(): (Humanoid?, BasePart?)

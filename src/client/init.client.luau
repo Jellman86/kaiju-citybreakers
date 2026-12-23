@@ -1,5 +1,7 @@
 --!strict
 
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,6 +16,7 @@ local EvacuationController = require(script.Controllers.EvacuationController)
 local EvolutionController = require(script.Controllers.EvolutionController)
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local HudController = require(script.Controllers.HudController)
+local HorizonController = require(script.Controllers.HorizonController)
 local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
 local ModularDestructionController = require(script.Controllers.ModularDestructionController)
 local RoundController = require(script.Controllers.RoundController)
@@ -37,6 +40,7 @@ local cityActionRemote = remotes:WaitForChild("CityAction") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
+local horizonController = HorizonController.new()
 local audioController = AudioController.new()
 local buildController = BuildController.new(turretActionRemote, roundController)
 local evacuationController = EvacuationController.new(cityActionRemote, roundController)
@@ -56,6 +60,7 @@ local vehicleController = VehicleController.new(vehicleControlRemote, aimControl
 
 roundController:Start()
 hudController:Start()
+horizonController:Start()
 audioController:Start()
 buildController:Start()
 evacuationController:Start()
@@ -71,6 +76,23 @@ factoryObjectiveController:Start()
 turretEffectsController:Start()
 turretPilotController:Start()
 vehicleController:Start()
+
+-- Disable world ProximityPrompts while seated or piloting so pressing E to
+-- exit a vehicle or turret can never trigger another E prompt behind it.
+local localPlayer = Players.LocalPlayer
+local function syncPromptEnabled()
+	local v = localPlayer:GetAttribute("ActiveVehicleId")
+	local t = localPlayer:GetAttribute("ActiveTurretId")
+	local m = localPlayer:GetAttribute("ActiveMobilityVehicleId")
+	local busy = (type(v) == "string" and v ~= "")
+		or (type(t) == "string" and t ~= "")
+		or (type(m) == "string" and m ~= "")
+	ProximityPromptService.Enabled = not busy
+end
+for _, attr in { "ActiveVehicleId", "ActiveTurretId", "ActiveMobilityVehicleId" } do
+	localPlayer:GetAttributeChangedSignal(attr):Connect(syncPromptEnabled)
+end
+syncPromptEnabled()
 
 -- Never load Studio-only test dependencies in a live client. In particular,
 -- this lets the HUD and controls start even though StudioTestService does not

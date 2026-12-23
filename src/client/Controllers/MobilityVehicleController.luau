@@ -25,6 +25,10 @@ function MobilityVehicleController.new(mobilityRemote: RemoteEvent)
 	self._climb = 0
 	self._bound = false
 	self._accumulator = 0
+	self._seatRetryAt = 0
+	self._lastThrottle = 0
+	self._lastSteer = 0
+	self._lastClimb = 0
 	self._connections = {} :: { RBXScriptConnection }
 	return self
 end
@@ -94,12 +98,14 @@ function MobilityVehicleController:_refresh()
 	self._vehicleId = id
 	self._kind = if type(kindRaw) == "string" then kindRaw else ""
 	self._seat = self:_findSeat(id)
+	self._seatRetryAt = os.clock() + 0.5
+	self._lastThrottle = 0
+	self._lastSteer = 0
+	self._lastClimb = 0
 	self:_bind()
 end
 
 function MobilityVehicleController:Start()
-	player:SetAttribute("ActiveMobilityVehicleId", "")
-	player:SetAttribute("ActiveMobilityKind", "")
 	table.insert(
 		self._connections,
 		player:GetAttributeChangedSignal("ActiveMobilityVehicleId"):Connect(function()
@@ -108,21 +114,32 @@ function MobilityVehicleController:Start()
 	)
 	table.insert(
 		self._connections,
-		RunService.RenderStepped:Connect(function(dt)
+		RunService.Heartbeat:Connect(function(dt)
 			if self._vehicleId == "" then
 				return
 			end
-			if not self._seat then
+			local now = os.clock()
+			if not self._seat and now >= self._seatRetryAt then
+				self._seatRetryAt = now + 0.5
 				self._seat = self:_findSeat(self._vehicleId)
 			end
+			local throttle = if self._seat then self._seat.ThrottleFloat else 0
+			local steer = if self._seat then self._seat.SteerFloat else 0
+			local changed = throttle ~= self._lastThrottle
+				or steer ~= self._lastSteer
+				or self._climb ~= self._lastClimb
+			local active = throttle ~= 0 or steer ~= 0 or self._climb ~= 0
 			self._accumulator += dt
-			if self._accumulator >= 0.08 then
-				self._accumulator %= 0.08
+			if changed or (active and self._accumulator >= 0.25) then
+				self._accumulator = 0
+				self._lastThrottle = throttle
+				self._lastSteer = steer
+				self._lastClimb = self._climb
 				self._remote:FireServer({
 					action = "input",
 					vehicleId = self._vehicleId,
-					throttle = if self._seat then self._seat.ThrottleFloat else 0,
-					steer = if self._seat then self._seat.SteerFloat else 0,
+					throttle = throttle,
+					steer = steer,
 					altitude = self._climb,
 				})
 			end

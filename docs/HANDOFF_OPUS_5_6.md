@@ -1,62 +1,69 @@
 # Handoff brief for Opus 5.6
 
-Written: `2026-12-23T08:02Z` (scheduled continuation once Opus 5.6 weekly usage resets around `14:00Z` / 2pm Europe/London).
+Updated: `2026-12-23T08:21Z` (scheduled continuation once Opus 5.6 weekly usage resets around `14:00Z` / 2pm Europe/London).
 
 ## 1. Where the project stands right now
 
-The full **asymmetric 1-Kaiju vs. 3–4 City Commanders** blueprint is published on `origin/main` (`ca1ddc3`):
-- [GAME_DESIGN.md](GAME_DESIGN.md)
-- [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (`M0–M8` goals & exit gates)
-- [MONETIZATION.md](MONETIZATION.md) (ethical, zero pay-to-win cosmetic strategy)
-- [RESEARCH.md](RESEARCH.md) (`H15–H21`), [DECISIONS.md](DECISIONS.md), [ROADMAP.md](ROADMAP.md), [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md), [TURRET_SYSTEM.md](TURRET_SYSTEM.md), [FACTORY_OBJECTIVES.md](FACTORY_OBJECTIVES.md), [DESTRUCTION_SYSTEM.md](DESTRUCTION_SYSTEM.md), [MIXED_SCALE_PLAYERS.md](MIXED_SCALE_PLAYERS.md).
+The **asymmetric 1-Kaiju vs. 3–4 City Commanders** blueprint is published on `origin/main` (`ca1ddc3`) and intentionally left clean until multi-client & physical-iPad sign-off:
+- [GAME_DESIGN.md](GAME_DESIGN.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (`M0–M8`), [MONETIZATION.md](MONETIZATION.md) (ethical, zero pay-to-win), [RESEARCH.md](RESEARCH.md) (`H15–H21`), [DECISIONS.md](DECISIONS.md) (now includes `M1–M7` decisions, provisional thresholds, and remote build-out record), [ROADMAP.md](ROADMAP.md), [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md), [TURRET_SYSTEM.md](TURRET_SYSTEM.md), [FACTORY_OBJECTIVES.md](FACTORY_OBJECTIVES.md), [DESTRUCTION_SYSTEM.md](DESTRUCTION_SYSTEM.md), [MIXED_SCALE_PLAYERS.md](MIXED_SCALE_PLAYERS.md).
 
-**Feature branches built, verified (`./scripts/check.sh` 0 errors / 0 warnings), and pushed to `origin`:**
-1. `feat/m0-tank-and-beam` (`27b5c0b`) — restored drivable allied tanks + pooled native `Beam` VFX + 4 Studio-caught fixes (`VehicleSeat.Disabled`, raycast exit clearance, `HoldDuration = 0`, cancelable fade tweens).
-2. `feat/m1-core-loop-and-lobby` (`9bcb8e3`) — Command Overlook staging deck, `ShuffleBag` + animated Dice-Roll reveal + Kaiju Opt-Out, `CityCoreService` + skybeam beacon, single-life Kaiju HP (`2400` base + `22%` core-kill heal), defender bunker respawns + `3s` `ForceField`, solo AI city auto-activation, `DEFENDERS VICTORY` + `KAIJU VICTORY` + full building reset rematch, MVP results card, `Spectate Live Battle` orbit toggle, Settings drawer (`M` / gear button), `ReducedEffects`, always-on Kaiju horizon marker.
-3. `feat/m2-economy-and-turrets` (`ab8af3f`) — `EconomyContract`, `EconomyService`, `TurretPlacementService`, `BuildController` (iPad-safe Build Tray, surface-snapping green/red ghost + range ring onto streets & intact destructible rooftops with `SupportStructureId` collapse linkage), 3 upgrade tiers (`T1 -> T2 -> T3` with Tier Crest halos & walk-up upgrade prompts), host-safe Tier-3 ownership.
-4. `feat/m3-turret-possession` (`593f121`) — unified turret possession (`TurretPilotController`), `1.2x` manual overclock cadence, `1.35x` manual point bonus, `30s` AFK auto-handback, owner-priority seat reclaim, safe parachute ejection (`ForceField` + damped `LinearVelocity`).
-5. `feat/m4-kaiju-evolution` (`8b83ea3`) — `EvolutionController` Bio-Energy bar + 3-card quick picker (`1`/`2`/`3` or tap, `12s` auto-pick) across Siege / Juggernaut / Mobility wired directly into `CombatService`, `TurretService`, and `KaijuService`.
-6. `feat/m5-m6-vehicles-and-modular-destruction` *(HEAD — latest pushed commit)* — `TransportService` + `MobilityVehicleController` (`FastReconTransport` `55 studs/s`, `ArcadeHelicopter` `68 studs/s`, auto terrain hover, `UP`/`DOWN`, `105`-stud ceiling, safe ejection), `ModularDestructibleContract` + `ModularDestructionService` + `ModularDestructionController` (12-chunk anchored prototype hero skyscraper, compact `DestroyedChunkMask` replication, **tier-based progressive collapse so upper floors never float**, rooftop-turret collapse hook, fixed-cap `32`-slab client pool), plus `AtmosphereService` (golden-hour `Atmosphere` haze, `Bloom`, `ColorCorrection` with zero dynamic-light spam).
+**Stacked branches pushed to `origin` (`./scripts/check.sh` 0 errors / 0 warnings / 0 parse errors):**
+1. `feat/m0-tank-and-beam` (`27b5c0b`) — drivable allied tanks + pooled 3-layer native `Beam` VFX.
+2. `feat/m1-core-loop-and-lobby` (`9bcb8e3`) — Command Overlook, `ShuffleBag` + Dice Roll + Opt-Out, `CityCoreService`, solo AI city, win/loss/rematch, `HudController`, Settings (`M`).
+3. `feat/m2-economy-and-turrets` (`ab8af3f`) — `EconomyService`, `TurretPlacementService`, `BuildController`, 3 upgrade tiers with Tier Crest halos.
+4. `feat/m3-turret-possession` (`593f121`) — `TurretPilotController`, `1.2x` cadence, `1.35x` manual bonus, parachute ejection.
+5. `feat/m4-kaiju-evolution` (`8b83ea3`) — `EvolutionController` Bio-Energy bar + 3-card quick picker wired into `CombatService`, `TurretService`, `KaijuService`.
+6. `feat/m5-m6-vehicles-and-modular-destruction` (`2dafa14`) — `TransportService`, `MobilityVehicleController`, `ModularDestructionService` (tier-based progressive collapse), `AtmosphereService`.
+7. **`feat/m7-multi-city-and-evacuation` *(HEAD — latest branch)*** —
+   - Multi-city `1..4` core activation, global core perks (`TurretOvercharge`, `EconomyBoost`, `AirSortieBoost`, `AegisShield` rechargeable `15%` pulse), `EvacuationController` (in-place button updates + `+120` catch-up + `180 pts` proximity-gated `Emergency Core Repair` via `DestructionService:Repair`), modern Roblox Audio API foundation (`AudioController`).
+   - **All 9 must-fix Opus 5.5 review findings resolved & live-verified** (`MathValidation`, `RateLimiter`, evacuation exploit/ForceField fix, NaN vector rejection, pilot lifecycle/tether/AFK/round-end release, single control mode server check, `ProximityPromptService` `E`-conflict suppression, `TransportService` `DamageHitbox` CG + hijack guard + safe exit/parachute + round-gen home respawn + `VehicleDestroyed` Bio-Energy, `ModularChunk` CG + rooftop turret link + non-farming Bio-Energy, Kaiju HP active-city scaling, `KaijuService` connection pruning, `AtmosphereService` Lighting restore).
+   - **Client-side `HorizonController`** replacing server `OuterHorizonService` (zero server cost, always visible under `StreamingEnabled`, `ReducedEffects` Bloom gate): ocean bay rim, overlapping `WedgePart` coastal mountain ridges, four stepped warm-lit satellite-city skylines, distant suspension bridge pylons.
+   - **Nine original `£0` stylized tokusatsu Blender assets** saved as `.blend` (Git LFS tracked under `assets/blender/`) and exported as `.glb` (gitignored under `exports/models/`), registered in [ASSET_REGISTER.md](../assets/ASSET_REGISTER.md) with export settings (`1 stud = 0.28 m`, `scale 3.5714`) in [README.md](../exports/README.md):
+     - `ENV_Skyscraper_Modular_A.blend` (2,636 tris, 4 floor tiers + helipad roof)
+     - `ENV_DistrictTower_B.blend` (732 tris, terraced mid-rise + green shelves + solar panels)
+     - `ENV_CityCore_Reactor.blend` (1,396 tris, Arc Turbine Core monument)
+     - `ENV_BridgePylon_A.blend` (372 tris, cable-stayed coastal highway arch pylon)
+     - `ENV_CityTree_A.blend` (104 tris, layered park/avenue tree)
+     - `ENV_CityProp_StreetKit.blend` (456 tris, streetlamp, water tower, transit shelter, bollard)
+     - `DEF_ReconTransport_A.blend` (892 tris, 6×6 armored scout responder)
+     - `DEF_ArcadeHeli_A.blend` (960 tris, twin-turbine chopper w/ separate `MainRotor`/`TailRotor` pivots)
+     - `KJ_Tecton_Blockout.blend` (548 tris, original armored seismic quadruped Kaiju blockout)
 
-**Studio live proofs already passed (`0` project-script errors):**
-- `M0` Beam pooled `0` leftover Parts, collapsed 7 buildings; factory capture spawned `Tank_1`; `seat.Disabled = true`, `HoldDuration = 0`, `MaxActivationDistance = 20`.
-- `M1` Command Overlook, Dice-Roll card, Settings drawer, Solo AI city (`4` turrets + tank + heli), `DEFENDERS VICTORY`, `KAIJU VICTORY`, and `100%` building reset on rematch.
-- `M4–M6` All 11 remotes registered; `5/5` pure unit checks (`ShuffleBag` + `ModularDestructibleContract`) passed; Bio-Energy hit `100/60` and auto-picked `siege_shockwave`; `ModularHeroTower_Alpha` carved individual chunks (`destroyedMask: 19 -> 819`); `FastReconTransport` & `ArcadeHelicopter` spawned cleanly.
-
-*(NOTE: `origin/main` was intentionally left clean at `ca1ddc3` until multi-client & physical-iPad tests are signed off.)*
+**Key verified Studio proofs (see [PLAYTESTS.md](PLAYTESTS.md)):**
+- `0` project-script errors; `14/14` fuzz + `5×` `Evacuate` + `NaN` exploits blocked (`Moved=0`, `ForceFields=0`); `ServerHumanFireWhilePilotingReason=piloting`; `PromptsEnabledWhilePiloting=false`; `SeatHijackBlocked=true`; `RoofCG=ModularChunk`, `RoofRaycastHit=RoofSlab`, `LinkedModularId=modular_hero_tower_alpha`; `ReconCG=DestructibleQuery`, `HeliCG=DestructibleQuery`; `ClientHorizonParts=251`, `BloomGate=true`; live `TurretRig` tracking (`yawDeg: 0.0 -> 90.0`, `shotSeq: 57`).
+- Both reviews run before handoff: **Opus 5.5** (`thread:delegated-task:command%3Amcp%3A267cc3ad-8ae9-40da-b6b0-a8201a19480a%3Adelegate-task%3Ad69e2e89-d07a-4c71-ae49-2cd618f9453f`, all 9 must-fix resolved) + **Gemini Neon** final pass (see latest commit/notes).
 
 ## 2. Tools & permissions you have access to
 
 - **Local CLI:** `rokit`, `rojo 7.7.0`, `stylua 2.5.2`, `selene 0.31.0`, `git-lfs`, `./scripts/check.sh`.
-- **Roblox Studio MCP (`roblox_studio`):** Live connection to Studio (`list_roblox_studios`, `open_place`, `start_stop_play`, `execute_luau`, `screen_capture`, `video_capture`, `user_keyboard_input`, `get_console_output`, `rbx-device-simulator-lua`, `rbx-network-simulator`, `rbx-perf-profiling`, `rbx-scene-analysis`, `rbx-unit-test`, `rbx-import-asset`, `get_best_practices`).
-  - **Pro tip:** Check `get_best_practices` first! Newer engine features available: **SLIM distant models** (keep giant Kaiju visible on huge streamed maps!), **Orthographic camera** (top-down Evacuation / Tactical Map!), **Input Action System**, **Audio API**.
-  - **Tip on stuck Studio save dialog:** If `close_place` stalls on a dirty-file dialog, restart cleanly with `pkill -x RobloxStudio && sleep 2 && open -a RobloxStudio <abs-path-to-build/KaijuCitybreakers.rbxlx>`.
-- **Blender MCP (`blender`):** `Blender.app` is installed locally (launch it if needed). Free procedural `bpy` modeling + `look` inspections are great for modular city kits, skyscrapers, City Core monuments, Fast Transport shells, and low-poly kaiju blockouts (skip paid/credit-consuming tools per `£0` rule in `PROJECT_STANDARDS.md`).
-- **Original & free-to-use assets:** User explicitly confirmed you may **build custom original models or adopt audited free-to-use `£0` commercial-use models** (always audit scripts/remotes and enforce original IP — zero Godzilla/franchise IP!).
+- **Roblox Studio MCP (`roblox_studio`):** Live Studio access (`list_roblox_studios`, `open_place`, `start_stop_play`, `execute_luau`, `screen_capture`, `video_capture`, `user_keyboard_input`, `get_console_output`, `rbx-device-simulator-lua`, `rbx-network-simulator`, `rbx-perf-profiling`, `rbx-scene-analysis`, `rbx-unit-test`, `rbx-import-asset`, `get_best_practices`).
+  - Always check `get_best_practices` first (notably **SLIM distant models**, **Orthographic camera** for the Evacuation Map, **Input Action System**, **Audio API**).
+  - If `close_place` stalls on a dirty `.rbxlx` dialog, restart cleanly with `pkill -x RobloxStudio || true; sleep 2; open -a RobloxStudio /Users/powdrill/Developer/kaiju-citybreakers/build/KaijuCitybreakers.rbxlx`. Never run `save_place` on `build/KaijuCitybreakers.rbxlx` before rebuilding.
+- **Blender MCP (`blender`):** Blender 5.3.1 installed locally (launch if needed). Pure procedural `bpy` geometry + `look` inspections (`£0`, never paid generators/renderboy/media). Remember `execute_blender_code` requires `user_prompt` set verbatim to the user's request, and reset scenes with `bpy.ops.wm.read_homefile(use_empty=True)` (never `read_factory_settings`).
+- **Original & free-to-use assets:** Stakeholder explicitly confirmed you may **build as many original models as needed OR adopt audited `£0` commercial-use models** (zero scripts, zero protected IP, register in `assets/ASSET_REGISTER.md`).
 
 ## 3. Stakeholder priorities (do NOT drop these!)
 
-1. **Massive, organic, non-prescriptive map:** The current greybox looks sparse and boxy. Make the world feel **dense, pretty, atmospheric, and genuinely massive** (`3,500–5,000+` studs across 3–4 organic city districts connected by wide curved roads, bridges, terrain hills/coastlines, parks, and dense varied skyscrapers — NOT rigid grid boxes!). Players should feel they **need** Recon Transports, Tanks, and Helicopters to cross cities.
-2. **Real turret tracking:** `TurretEffectsController` already articulates `YawMotor`/`PitchMotor` via `CollectionService`. Visually verify in Studio (including runtime-placed + rooftop + piloted turrets!) that barrels visibly track moving Kaiju, tanks, and helicopters smoothly and fire right from `VisualMuzzle`.
-3. **Visual polish & density pass:** Upgrade the visual look meaningfully (windows/facades/rooftop details, street props, parks, varied building silhouettes, atmospheric haze, Brontide polish, richer particles/collapse dust, and **original free Audio API sound effects**).
-4. **Explicit review passes:** After each major chunk, run a **dedicated critical review pass** (self-review + subagent / cross-model review if available) covering security/trust boundaries, iPad memory/FPS budgets (`>= 30 FPS` floor, `45–60` target), visual quality screenshots, and `./scripts/check.sh`!
+1. **Massive, organic, non-prescriptive map:** The *outer horizon* now looks strong (`WedgePart` coastal ridges, bay water, warm-lit stepped satellite skylines, bridge pylons), **but the inner playable district still looks sparse and boxy.** Make the playable world genuinely **massive (`3,500–5,000+` studs), organic, dense, and pretty** across 3–4 distinct city districts connected by wide curved avenues, bridges, parks, hills/coastlines, and real buildings — so Recon Transports, Tanks, and Helicopters feel essential!
+2. **Real turret tracking:** Visually verify runtime-placed, rooftop, and piloted turrets smoothly track moving targets (`Kaiju`, `Tank`, `Helicopter`) and fire from `VisualMuzzle`.
+3. **Explicit review passes:** After every major chunk, run a **dedicated critical review pass** (security/trust boundaries, iPad `45–60 FPS` / `>= 30 FPS` collapse floor, visual screenshots, `./scripts/check.sh`).
+4. **Honesty & evidence:** Clearly separate Studio single-client proofs, two-client regressions, and pending physical-iPad / uncoached human tests (`H9`, `H15–H21`). Keep `origin/main` clean until human sign-off.
 
-## 4. Exact recommended continuation plan
+## 4. Exact recommended continuation plan (start on `feat/m7-multi-city-and-evacuation`)
 
-1. **Verify `M5`/`M6` live in Studio (quick pass):**
-   - Confirm `ModularDestructionService` tier-based progressive collapse (no floating roof/crown when `Upper_W`/`Upper_E` break!).
-   - Test placing a **rooftop turret** on `ModularHeroTower_Alpha`'s `RoofSlab`, collapsing the tower, and confirming the turret destroys + ejects any pilot safely with parachute brake!
-   - Test boarding & flying `ArcadeHelicopter` (`UP`/`DOWN`/`EXIT`, ceiling clamp, rooftop landing) and `FastReconTransport` (`55 studs/s`) + **real `DrivePrompt` boarding** on captured `Tank_1` (plus `VehicleControl` exploit rejection!).
-   - Fix the minor `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` warning (find where that asset ID lives).
-   - Run a **native two-client Studio regression** (check `ShuffleBag` alternation, `Spectator` late join, defender respawn `ForceField`, guest vs. host Tier-3 restriction, host seat reclaim).
-2. **Build `M7` — Massive Organic Multi-City Expansion (`3,500–5,000+` studs) & Evacuation:**
-   - Extend `CityCoreService` for deterministic `1..4` active cities with live **global perks** (`TurretOvercharge` faster fire, `EconomyBoost` upkeep bonus, `AirSortieBoost` faster heli/vehicle respawn, `AegisShield` rechargeable shield on cores & nearby turrets).
-   - Build the **top-down Orthographic Evacuation Map Picker** (tap surviving city → catch-up grant + emergency airlift, keeping personal points — never a shared host bank) + capped late-game sinks.
-   - Author / generate an **organic, dense, pretty** multi-city map with `StreamingEnabled` + **SLIM** distant silhouettes / always-on Kaiju horizon marker (remember to capture authored Studio map changes via `python3 scripts/capture-map.py` when editing `Workspace.KaijuFeelLab` / `Terrain`, or modularize cleanly!).
-3. **Visual Density, Blender Modular Assets & `M8` Audio/Roster:**
-   - Build a cohesive low-poly **modular city kit** (windowed skyscraper chunks, facade trims, rooftop props, City Core monuments, Fast Recon Transport + Arcade Chopper shells) via Blender MCP or clean procedural geometry, keeping triangle/part counts iPad-safe!
-   - Wire Roblox's modern **Audio API** (`AudioPlayer`, `AudioEmitter`, `AudioListener`, `Wire`) with free/original SFX hooked to the existing `SfxVolume` player attribute!
-   - Add original Kaiju roster variety (*Tempest* rooftop leaper, *Tecton* seismic juggernaut, *Voltscale* ranged bio-sieger).
-4. **Dedicated Review Passes & Clean PR/Merge Strategy:**
-   - Run a thorough security, performance (iPad Device Simulator + `rbx-perf-profiling` + `rbx-scene-analysis`), and visual-screenshot review pass after every milestone.
-   - Push verified branches to `origin`, log all evidence in [PLAYTESTS.md](PLAYTESTS.md) and [DECISIONS.md](DECISIONS.md), and keep `CHANGELOG.md` updated.
+1. **Import & integrate the 9 original Blender `.glb` assets into Studio** (check `rbx-import-asset` Open Cloud permissions first; or script clean Roblox-native architectural shells matching the Blender dimensions if Open Cloud upload isn't authorized remotely!):
+   - Swap `FastReconTransport` and `ArcadeHelicopter` visuals to `DEF_ReconTransport_A` & `DEF_ArcadeHeli_A` (spin `MainRotor`/`TailRotor` smoothly!).
+   - Replace plain greybox City Cores with `ENV_CityCore_Reactor` silhouettes + build varied district skylines using `ENV_Skyscraper_Modular_A`, `ENV_DistrictTower_B`, `ENV_CityTree_A`, `ENV_CityProp_StreetKit`, and `ENV_BridgePylon_A`!
+2. **Complete `M7` — Massive Organic 4-City Map & Orthographic Evacuation Map:**
+   - Replace the list-based `EvacuationController` with a crisp **Orthographic top-down Tactical / Evacuation Map** showing all 4 cities, live core HP, active perk icons, Kaiju marker, and tap-to-airlift!
+   - Expand terrain/roads/bridges across `3,500–5,000+` studs organically with `StreamingEnabled` + `SLIM` distant silhouettes; capture intentional Studio map changes cleanly via `python3 scripts/capture-map.py` (`Workspace.KaijuFeelLab` and `Workspace.Terrain` only).
+   - Also apply `AirSortieBoost` to factory helicopters (currently speeds up `TransportService` only!) and evaluate remaining Opus 5.5 nice-to-fix items (`VehicleDestroyed` Bio-Energy on tanks, tank Kaiju-hit points + Mineral Hide, `SoundService.DefaultListenerLocation = None` set in Studio Edit properties, `BuildController` placement failure toast feedback, `AimController` mobility vehicle feel, `EvolutionController` rollback on server reject).
+3. **Live Studio & Multi-Client Verifications:**
+   - Verify actual `TurretPlacementService` rooftop turret placement + collapse drop + parachute ejection (granting points via `EconomyService` in test probe).
+   - Verify `ArcadeHelicopter` horizontal flight, `UP`/`DOWN`, `105`-stud ceiling clamp, rooftop landing, and safe parachute exit + real `DrivePrompt` tank boarding.
+   - Run a **native two-client Studio regression** (Shuffle-Bag alternation, `Spectator` late join, guest vs. host Tier-3 restriction, owner seat reclaim, multi-city `KaijuHealth` scaling).
+   - Profile with `rbx-device-simulator-lua` (iPad viewport), `rbx-scene-analysis`, and `rbx-perf-profiling`.
+4. **Build `M8` — Audio API SFX, Original Kaiju Roster & Polish:**
+   - Create/source `£0` Audacity-edited original SFX (`AudioPlayer` + `AudioEmitter` wired into `AudioController`'s `CitybreakersMasterFader`).
+   - Rig/integrate *Tecton* (`KJ_Tecton_Blockout.blend`) plus a 3rd original Kaiju (*Tempest* rooftop leaper or *Voltscale* bio-sieger).
+   - Run full security + iPad-perf + visual-screenshot review pass, commit, push, and update `docs/PLAYTESTS.md`, `docs/DECISIONS.md`, and `CHANGELOG.md`.

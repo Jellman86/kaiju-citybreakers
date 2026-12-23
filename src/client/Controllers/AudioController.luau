@@ -54,6 +54,18 @@ function AudioController:Start()
 		self._output = output
 		self._fader = fader
 		self._listener = listener
+
+		pcall(function()
+			SoundService.DefaultListenerLocation = Enum.ListenerLocation.None
+		end)
+		table.insert(
+			self._connections,
+			workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+				if self._listener and workspace.CurrentCamera then
+					self._listener.Parent = workspace.CurrentCamera
+				end
+			end)
+		)
 	end)
 	if not ok then
 		return

@@ -23,6 +23,9 @@ type TowerRecord = {
 	tierIndices: { [number]: { number } },
 	destroyedMask: number,
 	collapsed: boolean,
+	collapsedRewardPaid: boolean,
+	roofCollapsedNotified: boolean,
+	cascadingTiers: { [number]: boolean },
 	threshold: number,
 }
 
@@ -32,14 +35,17 @@ ModularDestructionService.__index = ModularDestructionService
 function ModularDestructionService.new(
 	modularEventRemote: RemoteEvent,
 	onTowerCollapsed: ((towerId: string, killerPlayer: Player?) -> ())?,
-	onChunkDestroyed: ((towerId: string, killerPlayer: Player?) -> ())?
+	onChunkDestroyed: ((towerId: string, killerPlayer: Player?) -> ())?,
+	onRoofCollapsed: ((towerId: string) -> ())?
 )
 	local self = setmetatable({}, ModularDestructionService)
 	self._eventRemote = modularEventRemote
 	self._onTowerCollapsed = onTowerCollapsed
 	self._onChunkDestroyed = onChunkDestroyed
+	self._onRoofCollapsed = onRoofCollapsed
 	self._towers = {} :: { [string]: TowerRecord }
 	self._prototypeFolder = nil :: Folder?
+	self._resetGeneration = 0
 	return self
 end
 
@@ -88,7 +94,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		chunk.CanCollide = true
 		chunk.CanTouch = false
 		chunk.CanQuery = true
-		chunk.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
+		chunk.CollisionGroup = "ModularChunk"
 		chunk:SetAttribute(ModularDestructibleContract.Attribute.Id, "modular_hero_tower_alpha")
 		chunk:SetAttribute(ModularDestructibleContract.Attribute.ChunkIndex, idx)
 		chunk:SetAttribute(ModularDestructibleContract.Attribute.IsBaseChunk, tier == 1)
@@ -223,6 +229,9 @@ function ModularDestructionService:_registerTower(model: Model)
 		tierIndices = {},
 		destroyedMask = 0,
 		collapsed = false,
+		collapsedRewardPaid = false,
+		roofCollapsedNotified = false,
+		cascadingTiers = {},
 		threshold = if type(threshold) == "number"
 			then threshold
 			else ModularDestructibleContract.DefaultCollapseBaseFraction,
@@ -268,7 +277,8 @@ function ModularDestructionService:_destroyChunkInternal(
 	record: TowerRecord,
 	chunk: ChunkRecord,
 	impulseDir: Vector3,
-	killerPlayer: Player?
+	killerPlayer: Player?,
+	isCascade: boolean
 )
 	if ModularDestructibleContract.IsChunkDestroyed(record.destroyedMask, chunk.index) then
 		return
@@ -291,7 +301,9 @@ function ModularDestructionService:_destroyChunkInternal(
 		material = chunk.part.Material.Name,
 		impulse = impulseDir,
 	})
-	if self._onChunkDestroyed then
+	-- Only pay chunk Bio-Energy for direct Kaiju strikes, never cascaded
+	-- slabs, so one tower cannot farm 165+ Bio-Energy.
+	if not isCascade and self._onChunkDestroyed then
 		self._onChunkDestroyed(record.id, killerPlayer)
 	end
 end
@@ -314,7 +326,7 @@ function ModularDestructionService:DamageChunk(
 	if ModularDestructibleContract.IsChunkDestroyed(record.destroyedMask, index) then
 		return false
 	end
-	self:_destroyChunkInternal(record, chunk, impulseDir, killerPlayer)
+	self:_destroyChunkInternal(record, chunk, impulseDir, killerPlayer, false)
 
 	-- Collapse unsupported tiers above any tier losing more than 50% of its
 	-- chunks so upper floors or rooftop slabs never float in mid-air.
@@ -341,13 +353,27 @@ function ModularDestructionService:DamageChunk(
 	end
 
 	if collapseFromTier ~= nil then
-		if collapseFromTier == 1 then
+		if collapseFromTier == 1 and not record.collapsed then
 			record.collapsed = true
 			record.model:SetAttribute(ModularDestructibleContract.Attribute.IsCollapsed, true)
+			if not record.collapsedRewardPaid then
+				record.collapsedRewardPaid = true
+				if self._onTowerCollapsed then
+					self._onTowerCollapsed(record.id, killerPlayer)
+				end
+			end
 		end
-		if self._onTowerCollapsed then
-			self._onTowerCollapsed(record.id, killerPlayer)
+		if not record.roofCollapsedNotified then
+			record.roofCollapsedNotified = true
+			if self._onRoofCollapsed then
+				self._onRoofCollapsed(record.id)
+			end
 		end
+		if record.cascadingTiers[collapseFromTier] then
+			return true
+		end
+		record.cascadingTiers[collapseFromTier] = true
+		local gen = self._resetGeneration
 		local remaining = {} :: { ChunkRecord }
 		for _, c in record.chunks do
 			if
@@ -362,15 +388,17 @@ function ModularDestructionService:DamageChunk(
 		end)
 		task.spawn(function()
 			for _, c in remaining do
-				if c.part.Parent then
-					self:_destroyChunkInternal(
-						record,
-						c,
-						impulseDir * 0.4 + Vector3.new(0, -1, 0),
-						killerPlayer
-					)
-					task.wait(0.08)
+				if self._resetGeneration ~= gen or not c.part.Parent then
+					return
 				end
+				self:_destroyChunkInternal(
+					record,
+					c,
+					impulseDir * 0.4 + Vector3.new(0, -1, 0),
+					killerPlayer,
+					true
+				)
+				task.wait(0.08)
 			end
 		end)
 	end
@@ -378,9 +406,13 @@ function ModularDestructionService:DamageChunk(
 end
 
 function ModularDestructionService:ResetAll()
+	self._resetGeneration += 1
 	for _, record in self._towers do
 		record.destroyedMask = 0
 		record.collapsed = false
+		record.collapsedRewardPaid = false
+		record.roofCollapsedNotified = false
+		table.clear(record.cascadingTiers)
 		record.model:SetAttribute(ModularDestructibleContract.Attribute.DestroyedMask, 0)
 		record.model:SetAttribute(ModularDestructibleContract.Attribute.IsCollapsed, false)
 		for _, chunk in record.chunks do

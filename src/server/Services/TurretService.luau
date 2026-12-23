@@ -7,9 +7,11 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 type TurretProfile = TurretDefinitions.Profile
 
@@ -53,6 +55,7 @@ type TurretRecord = {
 	upgradeConnection: RBXScriptConnection?,
 	pilot: Player?,
 	pilotLastInputAt: number,
+	pilotLastAimDir: Vector3?,
 	pilotSequence: number,
 	pilotPrompt: ProximityPrompt?,
 	pilotPromptConnection: RBXScriptConnection?,
@@ -64,6 +67,7 @@ type ProjectileRecord = {
 	sourceModel: Model,
 	ownerTeam: PlayerRole.Value,
 	ownerUserId: number,
+	pointMultiplier: number,
 	damageMultiplier: number,
 	profile: TurretProfile,
 	position: Vector3,
@@ -249,6 +253,7 @@ end
 
 function TurretService:_reset(record: TurretRecord)
 	self:_clearTarget(record)
+	self:_releasePilot(record, false)
 	record.lastShotAt = -math.huge
 	record.shotSequence = 0
 	record.health = record.maxHealth
@@ -375,6 +380,7 @@ function TurretService:_releasePilot(record: TurretRecord, safeEject: boolean)
 	local pilot = record.pilot
 	record.pilot = nil
 	record.pilotLastInputAt = -math.huge
+	record.pilotLastAimDir = nil
 	setAttributeIfChanged(record.model, TurretContract.Attribute.PilotUserId, 0)
 	if pilot then
 		if
@@ -390,6 +396,14 @@ function TurretService:_releasePilot(record: TurretRecord, safeEject: boolean)
 	self:_syncTierVisuals(record)
 end
 
+function TurretService:ReleasePlayerPilot(player: Player)
+	for _, record in self._records do
+		if record.pilot == player then
+			self:_releasePilot(record, false)
+		end
+	end
+end
+
 function TurretService:TryPilot(turretId: string, player: Player): boolean
 	local model = self._ids[turretId]
 	local record = model and self._records[model]
@@ -398,6 +412,14 @@ function TurretService:TryPilot(turretId: string, player: Player): boolean
 		or record.health <= 0
 		or not PlayerRole.IsHuman(player)
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
+	then
+		return false
+	end
+	local activeVehicle = player:GetAttribute(VehicleContract.PlayerAttribute)
+	local activeMobility = player:GetAttribute("ActiveMobilityVehicleId")
+	if
+		(type(activeVehicle) == "string" and activeVehicle ~= "")
+		or (type(activeMobility) == "string" and activeMobility ~= "")
 	then
 		return false
 	end
@@ -432,10 +454,37 @@ function TurretService:TryPilot(turretId: string, player: Player): boolean
 	end
 	record.pilot = player
 	record.pilotLastInputAt = os.clock()
+	record.pilotLastAimDir = nil
 	record.pilotSequence = 0
 	setAttributeIfChanged(model, TurretContract.Attribute.PilotUserId, player.UserId)
 	player:SetAttribute("ActiveTurretId", turretId)
 	self:_syncTierVisuals(record)
+	return true
+end
+
+function TurretService:_isPilotValid(record: TurretRecord): boolean
+	local pilot = record.pilot
+	if not pilot or pilot.Parent ~= Players or not PlayerRole.IsHuman(pilot) then
+		return false
+	end
+	if os.clock() - record.pilotLastInputAt > 30 then
+		return false
+	end
+	local character = pilot.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+	then
+		return false
+	end
+	if (root.Position - record.model:GetPivot().Position).Magnitude > 36 then
+		return false
+	end
 	return true
 end
 
@@ -457,13 +506,25 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 		self:_releasePilot(record, false)
 		return
 	end
-	local aimDir = payload.aimDirection
-	if typeof(aimDir) ~= "Vector3" or aimDir.Magnitude < 0.5 or aimDir.Magnitude > 1.5 then
+	if not self:_isPilotValid(record) then
+		self:_releasePilot(record, false)
 		return
 	end
-	local dir = aimDir.Unit
+	local dir = MathValidation.NormalizeFiniteDirection(payload.aimDirection)
+	if not dir then
+		return
+	end
 	local now = os.clock()
-	record.pilotLastInputAt = now
+	-- Only refresh the 30s AFK handback timer when the pilot genuinely changes
+	-- aim direction or fires, never on idle 10 Hz heartbeat packets.
+	if
+		action == "pilotFire"
+		or not record.pilotLastAimDir
+		or record.pilotLastAimDir:Dot(dir) < 0.9994
+	then
+		record.pilotLastAimDir = dir
+		record.pilotLastInputAt = now
+	end
 	local targetPos = record.muzzle.Position + dir * record.profile.Range
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, true)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimTargetPosition, targetPos)
@@ -522,7 +583,14 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 			sequence = record.shotSequence,
 		})
 	else
-		self:_launchProjectile(record, PlayerRole.Human, targetPos, now)
+		self:_launchProjectile(
+			record,
+			PlayerRole.Human,
+			targetPos,
+			now,
+			player.UserId,
+			EconomyContract.ManualPilotPointBonus
+		)
 	end
 end
 
@@ -632,6 +700,7 @@ function TurretService:_register(instance: Instance)
 		upgradeConnection = nil,
 		pilot = nil,
 		pilotLastInputAt = -math.huge,
+		pilotLastAimDir = nil,
 		pilotSequence = 0,
 		pilotPrompt = pilotPrompt,
 		pilotPromptConnection = nil,
@@ -662,6 +731,19 @@ function TurretService:TryUpgrade(turretId: string, player: Player, economyServi
 		or record.health <= 0
 		or not PlayerRole.IsHuman(player)
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
+	then
+		return false
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not character
+		or not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+		or (root.Position - model:GetPivot().Position).Magnitude > 40
 	then
 		return false
 	end
@@ -913,7 +995,12 @@ function TurretService:_acquireTarget(
 	})
 end
 
-function TurretService:_damageTarget(target: TargetEntry, amount: number, ownerUserId: number?)
+function TurretService:_damageTarget(
+	target: TargetEntry,
+	amount: number,
+	ownerUserId: number?,
+	pointMultiplier: number?
+)
 	if target.humanoid then
 		local finalAmount = amount
 		if target.team == PlayerRole.Kaiju and self._getKaijuDamageMultiplier then
@@ -926,7 +1013,7 @@ function TurretService:_damageTarget(target: TargetEntry, amount: number, ownerU
 			and ownerUserId > 0
 			and self._onTurretDamagedKaiju
 		then
-			self._onTurretDamagedKaiju(ownerUserId, finalAmount)
+			self._onTurretDamagedKaiju(ownerUserId, finalAmount * (pointMultiplier or 1.0))
 		end
 	else
 		self._enemyService:Damage(target.id, amount)
@@ -961,7 +1048,9 @@ function TurretService:_launchProjectile(
 	record: TurretRecord,
 	ownerTeam: PlayerRole.Value,
 	targetPosition: Vector3,
-	now: number
+	now: number,
+	creditUserId: number?,
+	pointMultiplier: number?
 ): boolean
 	if self:GetActiveProjectileCount() >= Config.Turrets.MaximumActiveProjectiles then
 		warn("[TurretService] Projectile cap reached; launch skipped")
@@ -980,7 +1069,8 @@ function TurretService:_launchProjectile(
 		id = projectileId,
 		sourceModel = record.model,
 		ownerTeam = ownerTeam,
-		ownerUserId = record.ownerUserId,
+		ownerUserId = creditUserId or record.ownerUserId,
+		pointMultiplier = pointMultiplier or 1.0,
 		damageMultiplier = tierStats.damageMultiplier,
 		profile = record.profile,
 		position = origin,
@@ -1002,8 +1092,14 @@ function TurretService:_launchProjectile(
 end
 
 function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, now: number)
+	if record.pilot and not self:_isPilotValid(record) then
+		self:_releasePilot(record, false)
+	end
 	if record.health <= 0 then
 		self:_clearTarget(record)
+		if record.pilot then
+			self:_releasePilot(record, true)
+		end
 		return
 	end
 	local model = record.model
@@ -1014,20 +1110,13 @@ function TurretService:_tryFire(record: TurretRecord, targets: { TargetEntry }, 
 		or state ~= TurretContract.State.Owned
 	then
 		self:_clearTarget(record)
+		if record.pilot then
+			self:_releasePilot(record, false)
+		end
 		return
 	end
-
 	if record.pilot then
-		-- AFK auto-handback after 30s without pilot input.
-		if
-			os.clock() - record.pilotLastInputAt > 30
-			or record.pilot.Parent ~= Players
-			or not PlayerRole.IsHuman(record.pilot)
-		then
-			self:_releasePilot(record, false)
-		else
-			return
-		end
+		return
 	end
 	local target, targetPosition = self:_findTarget(record, ownerTeam, targets)
 	if not target or not targetPosition then
@@ -1112,7 +1201,8 @@ function TurretService:_applyProjectileDamage(
 				self:_damageTarget(
 					entry,
 					baseDamage * scale * projectile.damageMultiplier,
-					projectile.ownerUserId
+					projectile.ownerUserId,
+					projectile.pointMultiplier
 				)
 			end
 		end
@@ -1175,6 +1265,9 @@ function TurretService:_handleRoundPhase(phase: string)
 		self:_cancelAllProjectiles()
 		for _, record in self._records do
 			self:_clearTarget(record)
+			if record.pilot then
+				self:_releasePilot(record, false)
+			end
 		end
 	end
 	if phase == "Countdown" then
@@ -1209,6 +1302,12 @@ function TurretService:Start()
 		self._connections,
 		CollectionService:GetInstanceAddedSignal(TurretContract.Tag):Connect(function(instance)
 			self:_register(instance)
+		end)
+	)
+	table.insert(
+		self._connections,
+		Players.PlayerRemoving:Connect(function(player)
+			self:ReleasePlayerPilot(player)
 		end)
 	)
 	table.insert(

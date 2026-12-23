@@ -537,6 +537,7 @@ function KaijuService.new(
 	self._onDefenderRemoved = onDefenderRemoved
 	self._connections = {} :: { RBXScriptConnection }
 	self._characterConnections = {} :: { [Model]: { RBXScriptConnection } }
+	self._playerConnections = {} :: { [Player]: { RBXScriptConnection } }
 	self._loadingPlayers = {} :: { [Player]: boolean }
 	self._roles = {} :: { [Player]: Role }
 	self._kaijuOptOut = {} :: { [Player]: boolean }
@@ -563,6 +564,7 @@ function KaijuService:_configureCollisionGroups()
 	ensureCollisionGroup(groups.KaijuDamageQuery)
 	ensureCollisionGroup(groups.HumanWeaponQuery)
 	ensureCollisionGroup(groups.HumanScaleGeometry)
+	ensureCollisionGroup("ModularChunk")
 
 	PhysicsService:CollisionGroupSetCollidable(groups.Kaiju, groups.Human, false)
 	PhysicsService:CollisionGroupSetCollidable(groups.Kaiju, groups.Kaiju, false)
@@ -587,6 +589,9 @@ function KaijuService:_configureCollisionGroups()
 		DestructibleContract.DamageHitboxCollisionGroup,
 		true
 	)
+	PhysicsService:CollisionGroupSetCollidable(groups.HumanWeaponQuery, "ModularChunk", true)
+	PhysicsService:CollisionGroupSetCollidable(groups.Kaiju, "ModularChunk", true)
+	PhysicsService:CollisionGroupSetCollidable(groups.Human, "ModularChunk", true)
 	PhysicsService:CollisionGroupSetCollidable(groups.Kaiju, groups.HumanScaleGeometry, false)
 	PhysicsService:CollisionGroupSetCollidable(groups.Human, groups.HumanScaleGeometry, true)
 
@@ -683,6 +688,10 @@ function KaijuService:AssignRolesForRound(
 	end
 
 	return kaijuPlayer, defenders, spectators, diceCandidates
+end
+
+function KaijuService:SetActiveCityCount(count: number)
+	self._activeCityCount = math.max(1, count)
 end
 
 function KaijuService:SetRoundActive(active: boolean)
@@ -839,8 +848,13 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 	end
 	humanoid.Health = humanoid.MaxHealth
 
+	local charConns = self._characterConnections[character]
+	if not charConns then
+		charConns = {}
+		self._characterConnections[character] = charConns
+	end
 	table.insert(
-		self._connections,
+		charConns,
 		humanoid.Died:Once(function()
 			if self._roles[player] == PlayerRole.Kaiju and self._roundActive then
 				if self._onKaijuDefeated then
@@ -880,8 +894,10 @@ end
 
 function KaijuService:_watchPlayer(player: Player)
 	self:_assignInitialRole(player)
+	local pConns = {} :: { RBXScriptConnection }
+	self._playerConnections[player] = pConns
 	table.insert(
-		self._connections,
+		pConns,
 		player.CharacterAppearanceLoaded:Connect(function(character)
 			if self._roles[player] == PlayerRole.Kaiju then
 				hideAvatarAppearance(character)
@@ -889,14 +905,14 @@ function KaijuService:_watchPlayer(player: Player)
 		end)
 	)
 	table.insert(
-		self._connections,
+		pConns,
 		player.CharacterRemoving:Connect(function(character)
 			self:_cleanupCharacterConnections(character)
 		end)
 	)
 
 	table.insert(
-		self._connections,
+		pConns,
 		player.CharacterAdded:Connect(function(character)
 			task.defer(function()
 				self:_configureCharacter(player, character)
@@ -928,6 +944,16 @@ function KaijuService:Start()
 		self._connections,
 		Players.PlayerRemoving:Connect(function(player)
 			local previousRole = self._roles[player]
+			local pConns = self._playerConnections[player]
+			if pConns then
+				for _, conn in pConns do
+					conn:Disconnect()
+				end
+				self._playerConnections[player] = nil
+			end
+			if player.Character then
+				self:_cleanupCharacterConnections(player.Character)
+			end
 			self._loadingPlayers[player] = nil
 			self._roles[player] = nil
 			self._kaijuOptOut[player] = nil
@@ -956,6 +982,12 @@ function KaijuService:Stop()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	for _, pConns in self._playerConnections do
+		for _, conn in pConns do
+			conn:Disconnect()
+		end
+	end
+	table.clear(self._playerConnections)
 	for character in self._characterConnections do
 		self:_cleanupCharacterConnections(character)
 	end

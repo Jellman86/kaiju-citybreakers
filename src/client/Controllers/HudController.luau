@@ -470,7 +470,14 @@ function HudController:Start()
 		end
 
 		if snapshot.coreSnapshots and #snapshot.coreSnapshots > 0 then
+			local assignedId = player:GetAttribute("AssignedCityId")
 			local core = snapshot.coreSnapshots[1]
+			for _, candidate in snapshot.coreSnapshots do
+				if candidate.cityId == assignedId then
+					core = candidate
+					break
+				end
+			end
 			if core.state == "Destroyed" then
 				topBar.coreLabel.Text = "CORE: DESTROYED"
 				topBar.coreLabel.TextColor3 = COLOR_RED

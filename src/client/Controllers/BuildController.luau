@@ -46,6 +46,10 @@ function BuildController.new(turretActionRemote: RemoteEvent, roundController: a
 	self._rangeRing = nil :: Part?
 	self._validPlacement = false
 	self._placementPos = Vector3.zero
+	self._raycastParams = RaycastParams.new()
+	self._raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+	self._raycastParams.IgnoreWater = true
+	self._trayVisible = false
 	self._renderConnection = nil :: RBXScriptConnection?
 	self._inputConnection = nil :: RBXScriptConnection?
 	self._pointsConnection = nil :: RBXScriptConnection?
@@ -229,7 +233,7 @@ function BuildController:Start()
 	updatePoints()
 
 	self._inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not self._selectedArchetype then
+		if processed or not self._trayVisible or player:GetAttribute("MenuOpen") == true then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.One then
@@ -240,14 +244,14 @@ function BuildController:Start()
 			self:_select("Cannon")
 		elseif input.KeyCode == Enum.KeyCode.Four then
 			self:_select("Rocket")
-		elseif input.KeyCode == Enum.KeyCode.Escape then
+		elseif self._selectedArchetype and input.KeyCode == Enum.KeyCode.Escape then
 			self:_select(nil)
-		elseif input.KeyCode == Enum.KeyCode.Return then
+		elseif self._selectedArchetype and input.KeyCode == Enum.KeyCode.Return then
 			self:_confirmPlace()
 		end
 	end)
 
-	self._renderConnection = RunService.RenderStepped:Connect(function()
+	self._renderConnection = RunService.Heartbeat:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
 		local activeVehicle = player:GetAttribute(VehicleContract.PlayerAttribute)
 		local activeTurret = player:GetAttribute("ActiveTurretId")
@@ -259,6 +263,7 @@ function BuildController:Start()
 			and snapshot.phase == "Active"
 			and PlayerRole.IsHuman(player)
 			and not piloting
+		self._trayVisible = visible
 		tray.Visible = visible
 		if not visible then
 			self:_select(nil)
@@ -289,8 +294,7 @@ function BuildController:Start()
 		self:_ensurePreview()
 		local vp = camera.ViewportSize
 		local ray = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
+		local params = self._raycastParams
 		local filter: { Instance } = { character }
 		if self._ghost then
 			table.insert(filter, self._ghost)
@@ -299,7 +303,6 @@ function BuildController:Start()
 			table.insert(filter, self._rangeRing)
 		end
 		params.FilterDescendantsInstances = filter
-		params.IgnoreWater = true
 
 		local hit = Workspace:Raycast(
 			ray.Origin,

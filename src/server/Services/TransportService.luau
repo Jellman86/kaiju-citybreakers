@@ -5,8 +5,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 type MobilityKind = "Recon" | "ArcadeHeli"
@@ -14,6 +17,7 @@ type MobilityKind = "Recon" | "ArcadeHeli"
 type MobilityRecord = {
 	id: string,
 	kind: MobilityKind,
+	homePos: Vector3,
 	model: Model,
 	seat: VehicleSeat,
 	prompt: ProximityPrompt,
@@ -57,15 +61,20 @@ local function makePart(
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = true
+	part.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
 end
 
-local function applySafeEjection(character: Model?)
+local function applySafeEjection(character: Model?, withParachute: boolean)
 	if not character then
 		return
+	end
+	local existing = character:FindFirstChild("MobilityEjectShield")
+	if existing and existing:IsA("ForceField") then
+		existing:Destroy()
 	end
 	local ff = Instance.new("ForceField")
 	ff.Name = "MobilityEjectShield"
@@ -75,19 +84,60 @@ local function applySafeEjection(character: Model?)
 			ff:Destroy()
 		end
 	end)
+	if not withParachute then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local attach = Instance.new("Attachment")
+		attach.Name = "MobilityParachuteAttach"
+		attach.Parent = root
+		local brake = Instance.new("LinearVelocity")
+		brake.Name = "MobilityParachuteBrake"
+		brake.Attachment0 = attach
+		brake.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+		brake.LineDirection = Vector3.yAxis
+		brake.LineVelocity = -14
+		brake.MaxForce = 0
+		brake.Parent = root
+		local startedAt = os.clock()
+		task.spawn(function()
+			while brake.Parent and root.Parent and os.clock() - startedAt < 5 do
+				brake.MaxForce = if root.AssemblyLinearVelocity.Y < -14 then 45000 else 0
+				task.wait(0.1)
+			end
+			if brake.Parent then
+				brake:Destroy()
+			end
+			if attach.Parent then
+				attach:Destroy()
+			end
+		end)
+	end
 end
 
-function TransportService.new(mobilityRemote: RemoteEvent, roundService: any, enemyService: any)
+function TransportService.new(
+	mobilityRemote: RemoteEvent,
+	roundService: any,
+	enemyService: any,
+	onVehicleDestroyed: (() -> ())?
+)
 	local self = setmetatable({}, TransportService)
 	self._remote = mobilityRemote
 	self._roundService = roundService
 	self._enemyService = enemyService
+	self._onVehicleDestroyed = onVehicleDestroyed
 	self._getRespawnMultiplier = nil :: (() -> number)?
 	self._folder = nil :: Folder?
 	self._records = {} :: { [string]: MobilityRecord }
 	self._connections = {} :: { RBXScriptConnection }
 	self._heartbeat = nil :: RBXScriptConnection?
 	self._lastPhase = "Waiting"
+	self._roundGeneration = 0
+	self._rateLimiter = RateLimiter.new()
+	self._groundParams = RaycastParams.new()
+	self._groundParams.FilterType = Enum.RaycastFilterType.Exclude
+	self._groundParams.IgnoreWater = false
 	return self
 end
 
@@ -156,6 +206,7 @@ function TransportService:_buildVehicle(kind: MobilityKind, spawnPos: Vector3): 
 	local record: MobilityRecord = {
 		id = id,
 		kind = kind,
+		homePos = spawnPos,
 		model = model,
 		seat = seat,
 		prompt = prompt,
@@ -205,6 +256,16 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 	if record.driver or record.health <= 0 or not PlayerRole.IsHuman(player) then
 		return
 	end
+	local activeTank = player:GetAttribute(VehicleContract.PlayerAttribute)
+	local activeTurret = player:GetAttribute("ActiveTurretId")
+	local activeMobility = player:GetAttribute("ActiveMobilityVehicleId")
+	if
+		(type(activeTank) == "string" and activeTank ~= "")
+		or (type(activeTurret) == "string" and activeTurret ~= "")
+		or (type(activeMobility) == "string" and activeMobility ~= "")
+	then
+		return
+	end
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -246,23 +307,66 @@ function TransportService:_releaseDriver(record: MobilityRecord, safeEject: bool
 	record.prompt.Enabled = record.health > 0
 	record.model:SetAttribute(VehicleContract.Attribute.DriverUserId, 0)
 	record.model:SetAttribute(VehicleContract.Attribute.State, VehicleContract.State.Advancing)
+	local weld = record.seat:FindFirstChild("SeatWeld")
+	if weld then
+		weld:Destroy()
+	end
 	if driver then
 		if driver:GetAttribute("ActiveMobilityVehicleId") == record.id then
 			driver:SetAttribute("ActiveMobilityVehicleId", "")
 			driver:SetAttribute("ActiveMobilityKind", "")
 		end
-		local weld = record.seat:FindFirstChild("SeatWeld")
-		if weld then
-			weld:Destroy()
+		local char = driver.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if hum then
+			hum.Sit = false
+		end
+		if root and root:IsA("BasePart") then
+			local base = record.model:GetPivot()
+			local exitPos = base.Position + base.RightVector * 9 + Vector3.new(0, 3, 0)
+			if record.kind == "Recon" then
+				local params = self._groundParams
+				params.FilterDescendantsInstances = { record.model, char }
+				for _, offset in
+					{
+						base.RightVector * 9,
+						-base.RightVector * 9,
+						-base.LookVector * 12,
+						Vector3.new(0, 9, 0),
+					}
+				do
+					if
+						not workspace:Raycast(base.Position + Vector3.new(0, 3, 0), offset, params)
+					then
+						exitPos = base.Position + offset + Vector3.new(0, 2, 0)
+						break
+					end
+				end
+			end
+			root.CFrame = CFrame.new(exitPos)
+			root.AssemblyLinearVelocity = Vector3.zero
 		end
 		if safeEject then
-			applySafeEjection(driver.Character)
+			applySafeEjection(char, record.kind == "ArcadeHeli")
+		end
+	end
+end
+
+function TransportService:ReleasePlayer(player: Player)
+	for _, record in self._records do
+		if record.driver == player then
+			self:_releaseDriver(record, false)
 		end
 	end
 end
 
 function TransportService:_handleControl(player: Player, payload: any)
-	if type(payload) ~= "table" or not PlayerRole.IsHuman(player) then
+	if
+		type(payload) ~= "table"
+		or not PlayerRole.IsHuman(player)
+		or not self._rateLimiter:Allow(player, "mobility", 0.04)
+	then
 		return
 	end
 	local id = payload.vehicleId
@@ -275,14 +379,12 @@ function TransportService:_handleControl(player: Player, payload: any)
 		return
 	end
 	if
-		typeof(payload.throttle) == "number"
-		and typeof(payload.steer) == "number"
-		and payload.throttle == payload.throttle
-		and payload.steer == payload.steer
+		MathValidation.IsFiniteNumber(payload.throttle)
+		and MathValidation.IsFiniteNumber(payload.steer)
 	then
 		record.throttle = math.clamp(payload.throttle, -1, 1)
 		record.steer = math.clamp(payload.steer, -1, 1)
-		record.altitudeInput = if typeof(payload.altitude) == "number"
+		record.altitudeInput = if MathValidation.IsFiniteNumber(payload.altitude)
 			then math.clamp(payload.altitude, -1, 1)
 			else 0
 		record.lastControlAt = os.clock()
@@ -311,14 +413,15 @@ end
 
 function TransportService:Damage(id: string, amount: number): boolean
 	local record = self._records[id]
-	if not record or record.health <= 0 or amount <= 0 then
+	if not record or record.health <= 0 or not MathValidation.IsFinitePositiveNumber(amount) then
 		return false
 	end
 	record.health = math.max(0, record.health - amount)
 	record.model:SetAttribute(VehicleContract.Attribute.Health, record.health)
 	if record.health <= 0 then
 		local kind = record.kind
-		local spawnPos = record.model:GetPivot().Position
+		local homePos = record.homePos
+		local gen = self._roundGeneration
 		self:_releaseDriver(record, true)
 		if record.promptConn then
 			record.promptConn:Disconnect()
@@ -328,14 +431,19 @@ function TransportService:Damage(id: string, amount: number): boolean
 		end
 		record.model:Destroy()
 		self._records[id] = nil
+		if self._onVehicleDestroyed then
+			self._onVehicleDestroyed()
+		end
 		local delaySeconds = RESPAWN_SECONDS
 			* (if self._getRespawnMultiplier then self._getRespawnMultiplier() else 1.0)
 		task.delay(delaySeconds, function()
-			if self._folder and self._roundService:GetPhase() == "Active" then
-				self:_buildVehicle(
-					kind,
-					Vector3.new(spawnPos.X, if kind == "ArcadeHeli" then 18 else 4, spawnPos.Z)
-				)
+			if
+				self._roundGeneration == gen
+				and self._folder
+				and self._roundService:GetPhase() == "Active"
+				and not self._records[id]
+			then
+				self:_buildVehicle(kind, homePos)
 			end
 		end)
 	end
@@ -357,6 +465,7 @@ function TransportService:_spawnHubVehicles()
 end
 
 function TransportService:_clear()
+	self._roundGeneration += 1
 	for id, record in self._records do
 		self:_releaseDriver(record, false)
 		if record.promptConn then
@@ -384,6 +493,17 @@ function TransportService:_step(dt: number)
 			end
 		end
 		if not record.driver then
+			-- Defensive seat-hijack guard in case a forced Seat:Sit bypassed
+			-- Disabled = true before Occupant changed signals settled.
+			local stray = record.seat.Occupant
+			if stray then
+				local weld = record.seat:FindFirstChild("SeatWeld")
+				if weld then
+					weld:Destroy()
+				end
+				stray.Sit = false
+				record.seat.Disabled = true
+			end
 			continue
 		end
 		local active = now - record.lastControlAt <= 0.75
@@ -396,14 +516,12 @@ function TransportService:_step(dt: number)
 		local rotated = current * CFrame.Angles(0, yaw, 0)
 		local nextPos = current.Position + rotated.LookVector * throttle * speed * dt
 
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
+		local params = self._groundParams
 		local filter: { Instance } = { record.model }
 		if record.driver.Character then
 			table.insert(filter, record.driver.Character)
 		end
 		params.FilterDescendantsInstances = filter
-		params.IgnoreWater = false
 		local ground =
 			workspace:Raycast(nextPos + Vector3.new(0, 60, 0), Vector3.new(0, -180, 0), params)
 		if record.kind == "ArcadeHeli" then
@@ -431,11 +549,8 @@ function TransportService:Start()
 	table.insert(
 		self._connections,
 		Players.PlayerRemoving:Connect(function(player)
-			for _, record in self._records do
-				if record.driver == player then
-					self:_releaseDriver(record, false)
-				end
-			end
+			self._rateLimiter:ClearPlayer(player)
+			self:ReleasePlayer(player)
 		end)
 	)
 	self._heartbeat = RunService.Heartbeat:Connect(function(dt)
@@ -444,7 +559,7 @@ function TransportService:Start()
 			self._lastPhase = phase
 			if phase == "Active" then
 				self:_spawnHubVehicles()
-			elseif phase == "Waiting" or phase == "Countdown" then
+			elseif phase == "Waiting" or phase == "Countdown" or phase == "Results" then
 				self:_clear()
 			end
 		end
@@ -463,6 +578,7 @@ function TransportService:Stop()
 		conn:Disconnect()
 	end
 	table.clear(self._connections)
+	self._rateLimiter:ClearAll()
 	self._enemyService:UnregisterTargetProvider("MobilityVehicles")
 	self:_clear()
 end

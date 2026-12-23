@@ -1,38 +1,59 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
+local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local TurretPlacementService = {}
 TurretPlacementService.__index = TurretPlacementService
 
-local function isFiniteVector3(value: any): boolean
-	return typeof(value) == "Vector3"
-		and value.X == value.X
-		and value.Y == value.Y
-		and value.Z == value.Z
-		and math.abs(value.X) < math.huge
-		and math.abs(value.Y) < math.huge
-		and math.abs(value.Z) < math.huge
-end
+local isFiniteVector3 = MathValidation.IsFiniteVector3
 
 local function findAncestorDestructibleId(instance: Instance?): string?
 	local current = instance
 	while current and current ~= workspace do
-		if current:IsA("Model") and CollectionService:HasTag(current, DestructibleContract.Tag) then
-			local structureId = current:GetAttribute(DestructibleContract.Attribute.StructureId)
-			return if type(structureId) == "string" and structureId ~= "" then structureId else nil
+		if current:IsA("Model") then
+			if CollectionService:HasTag(current, DestructibleContract.Tag) then
+				local structureId = current:GetAttribute(DestructibleContract.Attribute.StructureId)
+				return if type(structureId) == "string" and structureId ~= ""
+					then structureId
+					else nil
+			elseif CollectionService:HasTag(current, ModularDestructibleContract.Tag) then
+				local modularId = current:GetAttribute(ModularDestructibleContract.Attribute.Id)
+				return if type(modularId) == "string" and modularId ~= "" then modularId else nil
+			end
 		end
 		current = current.Parent
 	end
 	return nil
+end
+
+local function isInvalidPlacementSurface(instance: Instance): boolean
+	local current: Instance? = instance
+	while current and current ~= workspace do
+		if current:IsA("Model") then
+			if
+				current:FindFirstChildOfClass("Humanoid") ~= nil
+				or CollectionService:HasTag(current, VehicleContract.Tag)
+				or CollectionService:HasTag(current, TurretContract.Tag)
+			then
+				return true
+			end
+		end
+		current = current.Parent
+	end
+	return false
 end
 
 function TurretPlacementService.new(
@@ -50,6 +71,8 @@ function TurretPlacementService.new(
 	self._runtimeFolder = nil :: Folder?
 	self._sequence = 0
 	self._connection = nil :: RBXScriptConnection?
+	self._playerRemovingConn = nil :: RBXScriptConnection?
+	self._rateLimiter = RateLimiter.new()
 	return self
 end
 
@@ -142,7 +165,11 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	params.IgnoreWater = true
 	local hit =
 		workspace:Raycast(requestedPos + Vector3.new(0, 14, 0), Vector3.new(0, -32, 0), params)
-	if not hit or hit.Normal.Y < EconomyContract.MinPlacementNormalY then
+	if
+		not hit
+		or hit.Normal.Y < EconomyContract.MinPlacementNormalY
+		or isInvalidPlacementSurface(hit.Instance)
+	then
 		return
 	end
 	if self:_isTooCloseToOtherTurret(hit.Position) then
@@ -197,17 +224,31 @@ function TurretPlacementService:Start()
 		if type(payload) ~= "table" or type(payload.action) ~= "string" then
 			return
 		end
-		if payload.action == "place" then
-			self:_handlePlace(player, payload)
-		elseif payload.action == "upgrade" then
-			self:_handleUpgrade(player, payload)
-		elseif
-			payload.action == "pilotAim"
-			or payload.action == "pilotFire"
-			or payload.action == "pilotExit"
-		then
-			self._turretService:HandlePilotControl(player, payload)
+		local action = payload.action
+		if action == "place" then
+			if self._rateLimiter:Allow(player, "place", 0.25) then
+				self:_handlePlace(player, payload)
+			end
+		elseif action == "upgrade" then
+			if self._rateLimiter:Allow(player, "upgrade", 0.25) then
+				self:_handleUpgrade(player, payload)
+			end
+		elseif action == "pilotAim" then
+			if self._rateLimiter:Allow(player, "pilotAim", 0.06) then
+				self._turretService:HandlePilotControl(player, payload)
+			end
+		elseif action == "pilotFire" then
+			if self._rateLimiter:Allow(player, "pilotFire", 0.06) then
+				self._turretService:HandlePilotControl(player, payload)
+			end
+		elseif action == "pilotExit" then
+			if self._rateLimiter:Allow(player, "pilotExit", 0.15) then
+				self._turretService:HandlePilotControl(player, payload)
+			end
 		end
+	end)
+	self._playerRemovingConn = Players.PlayerRemoving:Connect(function(player)
+		self._rateLimiter:ClearPlayer(player)
 	end)
 end
 
@@ -230,6 +271,11 @@ function TurretPlacementService:Stop()
 		self._connection:Disconnect()
 		self._connection = nil
 	end
+	if self._playerRemovingConn then
+		self._playerRemovingConn:Disconnect()
+		self._playerRemovingConn = nil
+	end
+	self._rateLimiter:ClearAll()
 	for _, template in self._templates do
 		template:Destroy()
 	end

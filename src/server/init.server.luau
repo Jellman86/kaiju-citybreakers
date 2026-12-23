@@ -21,10 +21,11 @@ local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuService = require(script.Services.KaijuService)
 local LobbyService = require(script.Services.LobbyService)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructionService = require(script.Services.ModularDestructionService)
-local OuterHorizonService = require(script.Services.OuterHorizonService)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
+local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
@@ -61,7 +62,6 @@ local cityActionRemote = getOrCreateRemoteEvent("CityAction")
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
 local atmosphereService = AtmosphereService.new()
-local outerHorizonService = OuterHorizonService.new()
 local lobbyService = LobbyService.new()
 local roundService = RoundService.new(roundStateRemote)
 local economyService = EconomyService.new(roundService)
@@ -69,6 +69,9 @@ local economyService = EconomyService.new(roundService)
 local cityCoreService: any = nil
 local kaijuService: any = nil
 local turretService: any = nil
+local factoryService: any = nil
+local transportService: any = nil
+local remoteRateLimiter = RateLimiter.new()
 
 local destructionService = DestructionService.new(
 	destructionStateRemote,
@@ -125,10 +128,31 @@ end, function(defender)
 end)
 
 local enemyService = EnemyService.new(roundService)
-local factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
-local transportService = TransportService.new(mobilityControlRemote, roundService, enemyService)
+factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
+transportService = TransportService.new(
+	mobilityControlRemote,
+	roundService,
+	enemyService,
+	function()
+		economyService:AwardBioEnergy(
+			if kaijuService then kaijuService:GetKaijuPlayer() else nil,
+			EconomyContract.BioEnergyReward.VehicleDestroyed
+		)
+	end
+)
 transportService:SetRespawnMultiplierProvider(function()
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost) then 0.5 else 1.0
+end)
+cityCoreService:SetDependencies(destructionService, roundService, function(player)
+	if turretService then
+		turretService:ReleasePlayerPilot(player)
+	end
+	if factoryService then
+		factoryService:ReleasePlayer(player)
+	end
+	if transportService then
+		transportService:ReleasePlayer(player)
+	end
 end)
 turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
 local modularDestructionService = ModularDestructionService.new(
@@ -145,6 +169,9 @@ local modularDestructionService = ModularDestructionService.new(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback
 		)
+	end,
+	function(towerId)
+		turretService:HandleStructureCollapsed(towerId)
 	end
 )
 turretService:SetEconomyService(economyService)
@@ -202,6 +229,7 @@ roundService:SetHooks({
 			kaijuService:AssignRolesForRound(Config.Round.SoloAiCityCount)
 		economyService:ResetForRound(defenders, kaijuPlayer)
 		local assignedCities = cityCoreService:ResetForRound(defenders)
+		kaijuService:SetActiveCityCount(cityCoreService:GetActiveCityCount())
 		local isSoloAiCity = #defenders == 0
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
 	end,
@@ -231,16 +259,24 @@ roundService:SetHooks({
 })
 
 local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(player, payload)
-	if type(payload) ~= "table" then
+	if type(payload) ~= "table" or not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
 	end
 	if type(payload.kaijuOptOut) == "boolean" then
 		kaijuService:SetKaijuOptOut(player, payload.kaijuOptOut)
 	end
+	if MathValidation.IsFiniteNumber(payload.sfxVolume) then
+		player:SetAttribute("SfxVolume", math.clamp(payload.sfxVolume, 0, 1))
+	end
 end)
 
 local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function(player, payload)
-	if type(payload) ~= "table" or type(payload.evolutionId) ~= "string" then
+	if
+		type(payload) ~= "table"
+		or type(payload.evolutionId) ~= "string"
+		or #payload.evolutionId > 64
+		or not remoteRateLimiter:Allow(player, "evolutionSelect", 0.25)
+	then
 		return
 	end
 	if economyService:UnlockEvolution(player, payload.evolutionId) then
@@ -251,7 +287,11 @@ local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function
 end)
 
 local cityActionConnection = cityActionRemote.OnServerEvent:Connect(function(player, payload)
-	if type(payload) ~= "table" or type(payload.action) ~= "string" then
+	if
+		type(payload) ~= "table"
+		or type(payload.action) ~= "string"
+		or not remoteRateLimiter:Allow(player, "cityAction", 0.25)
+	then
 		return
 	end
 	if type(payload.cityId) ~= "string" or #payload.cityId > 64 then
@@ -264,10 +304,13 @@ local cityActionConnection = cityActionRemote.OnServerEvent:Connect(function(pla
 	end
 end)
 
+local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
+	remoteRateLimiter:ClearPlayer(player)
+end)
+
 playtestService:Start()
 prototypeWorldService:Start()
 atmosphereService:Start()
-outerHorizonService:Start()
 lobbyService:Start()
 destructionService:Start()
 economyService:Start()
@@ -294,6 +337,8 @@ game:BindToClose(function()
 	settingsConnection:Disconnect()
 	evolutionConnection:Disconnect()
 	cityActionConnection:Disconnect()
+	rateCleanupConnection:Disconnect()
+	remoteRateLimiter:ClearAll()
 	combatService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
@@ -307,7 +352,6 @@ game:BindToClose(function()
 	kaijuService:Stop()
 	roundService:Stop()
 	lobbyService:Stop()
-	outerHorizonService:Stop()
 	atmosphereService:Stop()
 	playtestService:Stop()
 end)

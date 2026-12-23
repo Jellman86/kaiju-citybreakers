@@ -328,6 +328,24 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 		return
 	end
 
+	local activeVehicle = player:GetAttribute("ActiveVehicleId")
+	local activeTurret = player:GetAttribute("ActiveTurretId")
+	local activeMobility = player:GetAttribute("ActiveMobilityVehicleId")
+	if
+		(type(activeVehicle) == "string" and activeVehicle ~= "")
+		or (type(activeTurret) == "string" and activeTurret ~= "")
+		or (type(activeMobility) == "string" and activeMobility ~= "")
+	then
+		self:_sendResult(player, {
+			accepted = false,
+			abilityId = "humanFire",
+			sequence = sequence,
+			hitCount = 0,
+			reason = "piloting",
+		})
+		return
+	end
+
 	local character, rootPart = self:_getLivingCharacterForRole(player, PlayerRole.Human)
 	if not character or not rootPart then
 		self:_sendResult(player, {

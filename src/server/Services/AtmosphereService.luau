@@ -10,10 +10,22 @@ AtmosphereService.__index = AtmosphereService
 function AtmosphereService.new()
 	local self = setmetatable({}, AtmosphereService)
 	self._created = {} :: { Instance }
+	self._savedLighting = nil :: { [string]: any }?
 	return self
 end
 
 function AtmosphereService:Start()
+	self._savedLighting = {
+		ClockTime = Lighting.ClockTime,
+		GeographicLatitude = Lighting.GeographicLatitude,
+		Brightness = Lighting.Brightness,
+		EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+		EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+		Ambient = Lighting.Ambient,
+		OutdoorAmbient = Lighting.OutdoorAmbient,
+		ExposureCompensation = Lighting.ExposureCompensation,
+		ShadowSoftness = Lighting.ShadowSoftness,
+	}
 	Lighting.ClockTime = 16.4
 	Lighting.GeographicLatitude = 32
 	Lighting.Brightness = 2.6
@@ -69,6 +81,18 @@ function AtmosphereService:Stop()
 		end
 	end
 	table.clear(self._created)
+	if self._savedLighting then
+		Lighting.ClockTime = self._savedLighting.ClockTime
+		Lighting.GeographicLatitude = self._savedLighting.GeographicLatitude
+		Lighting.Brightness = self._savedLighting.Brightness
+		Lighting.EnvironmentDiffuseScale = self._savedLighting.EnvironmentDiffuseScale
+		Lighting.EnvironmentSpecularScale = self._savedLighting.EnvironmentSpecularScale
+		Lighting.Ambient = self._savedLighting.Ambient
+		Lighting.OutdoorAmbient = self._savedLighting.OutdoorAmbient
+		Lighting.ExposureCompensation = self._savedLighting.ExposureCompensation
+		Lighting.ShadowSoftness = self._savedLighting.ShadowSoftness
+		self._savedLighting = nil
+	end
 end
 
 return AtmosphereService

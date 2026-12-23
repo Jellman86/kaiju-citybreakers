@@ -32,10 +32,46 @@ function EvacuationController.new(cityActionRemote: RemoteEvent, roundController
 	self._screenGui = nil :: ScreenGui?
 	self._panel = nil :: Frame?
 	self._listContainer = nil :: Frame?
+	self._buttons = {} :: { [string]: TextButton }
 	self._repairBtn = nil :: TextButton?
 	self._unsubscribe = nil :: (() -> ())?
 	self._connections = {} :: { RBXScriptConnection }
 	return self
+end
+
+function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
+	local repairBtn = self._repairBtn
+	if not repairBtn then
+		return
+	end
+	local visible = snapshot ~= nil and snapshot.phase == "Active" and PlayerRole.IsHuman(player)
+	repairBtn.Visible = visible
+	if not visible or not snapshot then
+		return
+	end
+	local assignedId = player:GetAttribute("AssignedCityId")
+	local ptsRaw = player:GetAttribute("DefenderPoints")
+	local pts = if type(ptsRaw) == "number" then ptsRaw else 0
+	local assignedCore = nil
+	if snapshot.coreSnapshots then
+		for _, core in snapshot.coreSnapshots do
+			if core.cityId == assignedId then
+				assignedCore = core
+				break
+			end
+		end
+	end
+	local damaged = assignedCore ~= nil
+		and assignedCore.state ~= "Destroyed"
+		and assignedCore.health < assignedCore.maxHealth
+	local canAfford = damaged and pts >= 180
+	repairBtn.Active = canAfford
+	repairBtn.AutoButtonColor = canAfford
+	repairBtn.Text = if not damaged
+		then "CORE INTACT"
+		elseif canAfford then "REPAIR (180)"
+		else "NEED 180 PTS"
+	repairBtn.TextColor3 = if canAfford then COLOR_CYAN else Color3.fromRGB(130, 144, 160)
 end
 
 function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
@@ -43,11 +79,6 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 	local panel = self._panel
 	if not container or not panel then
 		return
-	end
-	for _, child in container:GetChildren() do
-		if child:IsA("TextButton") then
-			child:Destroy()
-		end
 	end
 	local needsEvac = player:GetAttribute("NeedsEvacuation") == true
 		and PlayerRole.IsHuman(player)
@@ -57,29 +88,46 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 	if not needsEvac or not snapshot or not snapshot.coreSnapshots then
 		return
 	end
+	-- Update buttons in place by cityId so 1 Hz snapshot updates never cancel
+	-- an active touch tap on iPad.
+	local aliveIds: { [string]: boolean } = {}
 	local y = 0
 	for _, core in snapshot.coreSnapshots do
 		if core.state ~= "Destroyed" then
-			local btn = Instance.new("TextButton")
-			btn.Size = UDim2.new(1, 0, 0, 44)
+			aliveIds[core.cityId] = true
+			local btn = self._buttons[core.cityId]
+			if not btn or not btn.Parent then
+				local newBtn = Instance.new("TextButton")
+				newBtn.Name = `Evac_{core.cityId}`
+				newBtn.Size = UDim2.new(1, 0, 0, 44)
+				newBtn.BackgroundColor3 = COLOR_PANEL
+				newBtn.BorderSizePixel = 0
+				newBtn.Font = Enum.Font.GothamBold
+				newBtn.TextSize = 13
+				newBtn.TextColor3 = COLOR_TEXT
+				newBtn.Parent = container
+				addCorner(newBtn, 8)
+				local targetCityId = core.cityId
+				newBtn.Activated:Connect(function()
+					self._remote:FireServer({
+						action = "evacuate",
+						cityId = targetCityId,
+					})
+				end)
+				self._buttons[core.cityId] = newBtn
+				btn = newBtn
+			end
 			btn.Position = UDim2.fromOffset(0, y)
-			btn.BackgroundColor3 = COLOR_PANEL
-			btn.BorderSizePixel = 0
-			btn.Font = Enum.Font.GothamBold
-			btn.TextSize = 13
-			btn.TextColor3 = COLOR_TEXT
 			btn.Text = `AIRLIFT → {core.displayName} ({math.ceil(core.health)}/{math.ceil(
 				core.maxHealth
 			)}) • {core.perk}`
-			btn.Parent = container
-			addCorner(btn, 8)
-			btn.Activated:Connect(function()
-				self._remote:FireServer({
-					action = "evacuate",
-					cityId = core.cityId,
-				})
-			end)
 			y += 50
+		end
+	end
+	for cityId, btn in self._buttons do
+		if not aliveIds[cityId] then
+			btn:Destroy()
+			self._buttons[cityId] = nil
 		end
 	end
 end
@@ -133,8 +181,8 @@ function EvacuationController:Start()
 	local repairBtn = Instance.new("TextButton")
 	repairBtn.Name = "RepairCoreButton"
 	repairBtn.AnchorPoint = Vector2.new(1, 0)
-	repairBtn.Position = UDim2.new(1, -62, 0, 8)
-	repairBtn.Size = UDim2.fromOffset(128, 44)
+	repairBtn.Position = UDim2.new(1, -12, 0, 60)
+	repairBtn.Size = UDim2.fromOffset(128, 40)
 	repairBtn.BackgroundColor3 = COLOR_PANEL
 	repairBtn.BackgroundTransparency = 0.14
 	repairBtn.BorderSizePixel = 0
@@ -158,12 +206,24 @@ function EvacuationController:Start()
 
 	self._unsubscribe = self._roundController:OnChanged(function(snapshot: RoundSnapshot)
 		self:_rebuildButtons(snapshot)
-		repairBtn.Visible = snapshot.phase == "Active" and PlayerRole.IsHuman(player)
+		self:_syncRepairButton(snapshot)
 	end)
 	table.insert(
 		self._connections,
 		player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
 			self:_rebuildButtons(self._roundController:GetSnapshot())
+		end)
+	)
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal("DefenderPoints"):Connect(function()
+			self:_syncRepairButton(self._roundController:GetSnapshot())
+		end)
+	)
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal("AssignedCityId"):Connect(function()
+			self:_syncRepairButton(self._roundController:GetSnapshot())
 		end)
 	)
 end
@@ -177,6 +237,7 @@ function EvacuationController:Destroy()
 		conn:Disconnect()
 	end
 	table.clear(self._connections)
+	table.clear(self._buttons)
 	if self._screenGui then
 		self._screenGui:Destroy()
 		self._screenGui = nil

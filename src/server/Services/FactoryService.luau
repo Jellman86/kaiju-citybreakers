@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -124,16 +125,8 @@ local function readNumber(
 	return fallback
 end
 
-local function isFiniteNumber(value: any): boolean
-	return type(value) == "number" and value == value and math.abs(value) < math.huge
-end
-
-local function normalizedDirection(value: any): Vector3?
-	if typeof(value) ~= "Vector3" or value.Magnitude < 0.5 or value.Magnitude > 1.5 then
-		return nil
-	end
-	return value.Unit
-end
+local isFiniteNumber = MathValidation.IsFiniteNumber
+local normalizedDirection = MathValidation.NormalizeFiniteDirection
 
 local function findNamedPart(model: Model, name: string): BasePart?
 	local candidate = model:FindFirstChild(name, true)
@@ -631,6 +624,14 @@ function FactoryService:_releasePlayerFromOtherVehicle(player: Player, except: V
 	end
 end
 
+function FactoryService:ReleasePlayer(player: Player)
+	for _, vehicle in self._vehicles do
+		if vehicle.driver == player then
+			self:_releaseDriver(vehicle, false)
+		end
+	end
+end
+
 function FactoryService:_assignDriver(record: VehicleRecord, player: Player)
 	if
 		record.driver
@@ -640,6 +641,14 @@ function FactoryService:_assignDriver(record: VehicleRecord, player: Player)
 		or not PlayerRole.IsHuman(player)
 		or not record.driverSeat
 		or record.driverSeat.Occupant ~= nil
+	then
+		return
+	end
+	local activeTurret = player:GetAttribute("ActiveTurretId")
+	local activeMobility = player:GetAttribute("ActiveMobilityVehicleId")
+	if
+		(type(activeTurret) == "string" and activeTurret ~= "")
+		or (type(activeMobility) == "string" and activeMobility ~= "")
 	then
 		return
 	end

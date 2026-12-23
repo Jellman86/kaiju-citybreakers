@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LocalizedDamage = require(ReplicatedStorage.Shared.LocalizedDamage)
+local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type Components = DestructibleContract.Components
@@ -32,19 +33,8 @@ type StructureRecord = {
 local DestructionService = {}
 DestructionService.__index = DestructionService
 
-local function isFinitePositiveNumber(value: any): boolean
-	return typeof(value) == "number" and value == value and value > 0 and value < math.huge
-end
-
-local function isFiniteVector3(value: any): boolean
-	return typeof(value) == "Vector3"
-		and value.X == value.X
-		and value.Y == value.Y
-		and value.Z == value.Z
-		and math.abs(value.X) < math.huge
-		and math.abs(value.Y) < math.huge
-		and math.abs(value.Z) < math.huge
-end
+local isFinitePositiveNumber = MathValidation.IsFinitePositiveNumber
+local isFiniteVector3 = MathValidation.IsFiniteVector3
 
 local function configureCollisionGroup(name: string)
 	if not PhysicsService:IsCollisionGroupRegistered(name) then
@@ -94,6 +84,7 @@ end
 function DestructionService:_configureCollisionGroups()
 	configureCollisionGroup(DestructibleContract.DamageHitboxCollisionGroup)
 	configureCollisionGroup(DestructibleContract.AttackQueryCollisionGroup)
+	configureCollisionGroup("ModularChunk")
 
 	PhysicsService:CollisionGroupSetCollidable(
 		DestructibleContract.AttackQueryCollisionGroup,
@@ -106,6 +97,11 @@ function DestructionService:_configureCollisionGroups()
 		true
 	)
 	PhysicsService:CollisionGroupSetCollidable(
+		DestructibleContract.AttackQueryCollisionGroup,
+		"ModularChunk",
+		true
+	)
+	PhysicsService:CollisionGroupSetCollidable(
 		DestructibleContract.DamageHitboxCollisionGroup,
 		"Default",
 		false
@@ -115,6 +111,8 @@ function DestructionService:_configureCollisionGroups()
 		DestructibleContract.DamageHitboxCollisionGroup,
 		false
 	)
+	PhysicsService:CollisionGroupSetCollidable("ModularChunk", "Default", true)
+	PhysicsService:CollisionGroupSetCollidable("ModularChunk", "ModularChunk", false)
 end
 
 function DestructionService:_applyCollisionState(record: StructureRecord, state: DestructionState)
@@ -306,6 +304,37 @@ function DestructionService:Damage(
 	}
 	self._destructionStateRemote:FireAllClients(payload)
 
+	return true
+end
+
+function DestructionService:Repair(structure: Model, amount: number): boolean
+	local record = self._records[structure]
+	if not record or not isFinitePositiveNumber(amount) or record.state == "Collapsed" then
+		return false
+	end
+	local currentHealth = structure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
+	if not isFinitePositiveNumber(currentHealth) or currentHealth >= record.maxHealth then
+		return false
+	end
+	local nextHealth = math.min(record.maxHealth, currentHealth + amount)
+	local nextState: DestructionState = if nextHealth >= record.maxHealth
+		then "Intact"
+		else "Damaged"
+	structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, nextHealth)
+	self:_setState(record, nextState, nil)
+	local payload: DestructionEvent = {
+		structureId = record.structureId,
+		state = nextState,
+		stateSequence = record.sequence,
+		impactSequence = record.impactSequence,
+		position = record.components.damageHitbox.Position,
+		normal = Vector3.yAxis,
+		attackType = "Smash",
+		zoneIndex = 1,
+		zoneState = record.damageZoneState,
+		materialProfile = record.materialProfile,
+	}
+	self._destructionStateRemote:FireAllClients(payload)
 	return true
 end
 
