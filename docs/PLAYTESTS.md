@@ -715,6 +715,6 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
 
 ### Still pending (handed off to Opus 5.6 in `docs/HANDOFF_OPUS_5_6.md`)
 
-- Re-verify the tier-based progressive collapse fix and `AtmosphereService` visuals live in Studio.
+- **Re-verified live on `066d7f2`:** `AtmosphereService` (`ClockTime = 16.4`, `Atmosphere`, `Bloom`, `ColorCorrection`) rendered cleanly with warmer horizon depth; smashing `ModularHeroTower_Alpha` cascaded `Upper_E`, `Upper_W`, `CrownCore`, and `RoofSlab` cleanly (`mask: 3891`), leaving `Base_SE/SW` + `Mid_SE/SW` standing solid with **zero floating roof or crown**, while filling `BIO-ENERGY 165/60` and opening the 3-card Evolution Quick Picker (`0` script errors).
 - Verify rooftop turret placement + collapse safe ejection, Arcade Helicopter flight/ceiling/landing, real `DrivePrompt` tank boarding, and native two-client regression.
 - Expand into `M7` (massive organic 4-city streamed map + perks + Orthographic Evacuation Map) and `M8` (Blender city/kaiju kit + Audio API SFX + iPad profiling).
