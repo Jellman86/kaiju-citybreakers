@@ -9,6 +9,7 @@ local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDest
 type ChunkRecord = {
 	part: BasePart,
 	index: number,
+	tier: number,
 	isBase: boolean,
 	originalColor: Color3,
 	originalTransparency: number,
@@ -19,6 +20,7 @@ type TowerRecord = {
 	model: Model,
 	chunks: { [number]: ChunkRecord },
 	baseIndices: { number },
+	tierIndices: { [number]: { number } },
 	destroyedMask: number,
 	collapsed: boolean,
 	threshold: number,
@@ -73,7 +75,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		offset: Vector3,
 		color: Color3,
 		material: Enum.Material,
-		isBase: boolean
+		tier: number
 	)
 		idx += 1
 		local chunk = Instance.new("Part")
@@ -89,13 +91,14 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		chunk.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
 		chunk:SetAttribute(ModularDestructibleContract.Attribute.Id, "modular_hero_tower_alpha")
 		chunk:SetAttribute(ModularDestructibleContract.Attribute.ChunkIndex, idx)
-		chunk:SetAttribute(ModularDestructibleContract.Attribute.IsBaseChunk, isBase)
+		chunk:SetAttribute(ModularDestructibleContract.Attribute.IsBaseChunk, tier == 1)
+		chunk:SetAttribute("StructuralTier", tier)
 		chunk:SetAttribute(DestructibleContract.Attribute.StructureId, "modular_hero_tower_alpha")
 		chunk.Parent = tower
 		CollectionService:AddTag(chunk, ModularDestructibleContract.ChunkTag)
 	end
 
-	-- 4 load-bearing ground-floor pillars/bays (indices 1..4).
+	-- Tier 1: 4 load-bearing ground-floor pillars/bays (indices 1..4).
 	local baseColor = Color3.fromRGB(82, 96, 114)
 	addChunk(
 		"Base_NW",
@@ -103,7 +106,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(-11, 13, -11),
 		baseColor,
 		Enum.Material.Concrete,
-		true
+		1
 	)
 	addChunk(
 		"Base_NE",
@@ -111,7 +114,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(11, 13, -11),
 		baseColor,
 		Enum.Material.Concrete,
-		true
+		1
 	)
 	addChunk(
 		"Base_SW",
@@ -119,7 +122,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(-11, 13, 11),
 		baseColor,
 		Enum.Material.Concrete,
-		true
+		1
 	)
 	addChunk(
 		"Base_SE",
@@ -127,10 +130,10 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(11, 13, 11),
 		baseColor,
 		Enum.Material.Concrete,
-		true
+		1
 	)
 
-	-- 4 mid-floor facade bays (indices 5..8).
+	-- Tier 2: 4 mid-floor facade bays (indices 5..8).
 	local midColor = Color3.fromRGB(108, 128, 152)
 	addChunk(
 		"Mid_NW",
@@ -138,7 +141,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(-11, 40, -11),
 		midColor,
 		Enum.Material.Glass,
-		false
+		2
 	)
 	addChunk(
 		"Mid_NE",
@@ -146,7 +149,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(11, 40, -11),
 		midColor,
 		Enum.Material.Glass,
-		false
+		2
 	)
 	addChunk(
 		"Mid_SW",
@@ -154,7 +157,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(-11, 40, 11),
 		midColor,
 		Enum.Material.Glass,
-		false
+		2
 	)
 	addChunk(
 		"Mid_SE",
@@ -162,10 +165,10 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(11, 40, 11),
 		midColor,
 		Enum.Material.Glass,
-		false
+		2
 	)
 
-	-- 3 upper-floor blocks (indices 9..11).
+	-- Tier 3: 2 upper-floor structural wings (indices 9..10).
 	local topColor = Color3.fromRGB(64, 82, 102)
 	addChunk(
 		"Upper_W",
@@ -173,7 +176,7 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(-11, 68, 0),
 		topColor,
 		Enum.Material.SmoothPlastic,
-		false
+		3
 	)
 	addChunk(
 		"Upper_E",
@@ -181,25 +184,25 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		Vector3.new(11, 68, 0),
 		topColor,
 		Enum.Material.SmoothPlastic,
-		false
+		3
 	)
+
+	-- Tier 4 & 5: Crown core and reinforced rooftop slab (indices 11..12).
 	addChunk(
 		"CrownCore",
 		Vector3.new(28, 20, 28),
 		Vector3.new(0, 92, 0),
 		Color3.fromRGB(52, 70, 90),
 		Enum.Material.Metal,
-		false
+		4
 	)
-
-	-- 1 reinforced rooftop slab suitable for rooftop turrets (index 12).
 	addChunk(
 		"RoofSlab",
 		Vector3.new(46, 5, 46),
 		Vector3.new(0, 104.5, 0),
 		Color3.fromRGB(48, 60, 74),
 		Enum.Material.Concrete,
-		false
+		5
 	)
 
 	tower:SetAttribute(ModularDestructibleContract.Attribute.ChunkCount, idx)
@@ -217,6 +220,7 @@ function ModularDestructionService:_registerTower(model: Model)
 		model = model,
 		chunks = {},
 		baseIndices = {},
+		tierIndices = {},
 		destroyedMask = 0,
 		collapsed = false,
 		threshold = if type(threshold) == "number"
@@ -237,13 +241,20 @@ function ModularDestructionService:_registerTower(model: Model)
 				local isBase = descendant:GetAttribute(
 					ModularDestructibleContract.Attribute.IsBaseChunk
 				) == true
+				local tierAttr = descendant:GetAttribute("StructuralTier")
+				local tier = if type(tierAttr) == "number" then tierAttr elseif isBase then 1 else 2
 				record.chunks[index] = {
 					part = descendant,
 					index = index,
+					tier = tier,
 					isBase = isBase,
 					originalColor = descendant.Color,
 					originalTransparency = descendant.Transparency,
 				}
+				if not record.tierIndices[tier] then
+					record.tierIndices[tier] = {}
+				end
+				table.insert(record.tierIndices[tier], index)
 				if isBase then
 					table.insert(record.baseIndices, index)
 				end
@@ -305,23 +316,44 @@ function ModularDestructionService:DamageChunk(
 	end
 	self:_destroyChunkInternal(record, chunk, impulseDir, killerPlayer)
 
+	-- Collapse unsupported tiers above any tier losing more than 50% of its
+	-- chunks so upper floors or rooftop slabs never float in mid-air.
+	local tierIndices = record.tierIndices[chunk.tier]
+	local collapseFromTier: number? = nil
 	if
-		not record.collapsed
-		and ModularDestructibleContract.ShouldCollapse(
+		ModularDestructibleContract.ShouldCollapse(
 			record.destroyedMask,
 			record.baseIndices,
 			record.threshold
 		)
 	then
-		record.collapsed = true
-		record.model:SetAttribute(ModularDestructibleContract.Attribute.IsCollapsed, true)
+		collapseFromTier = 1
+	elseif
+		tierIndices
+		and #tierIndices > 0
+		and ModularDestructibleContract.ShouldCollapse(
+			record.destroyedMask,
+			tierIndices,
+			record.threshold
+		)
+	then
+		collapseFromTier = chunk.tier
+	end
+
+	if collapseFromTier ~= nil then
+		if collapseFromTier == 1 then
+			record.collapsed = true
+			record.model:SetAttribute(ModularDestructibleContract.Attribute.IsCollapsed, true)
+		end
 		if self._onTowerCollapsed then
 			self._onTowerCollapsed(record.id, killerPlayer)
 		end
-		-- Staggered progressive collapse of all remaining upper chunks.
 		local remaining = {} :: { ChunkRecord }
 		for _, c in record.chunks do
-			if not ModularDestructibleContract.IsChunkDestroyed(record.destroyedMask, c.index) then
+			if
+				c.tier >= collapseFromTier
+				and not ModularDestructibleContract.IsChunkDestroyed(record.destroyedMask, c.index)
+			then
 				table.insert(remaining, c)
 			end
 		end
@@ -330,7 +362,7 @@ function ModularDestructionService:DamageChunk(
 		end)
 		task.spawn(function()
 			for _, c in remaining do
-				if record.collapsed and c.part.Parent then
+				if c.part.Parent then
 					self:_destroyChunkInternal(
 						record,
 						c,

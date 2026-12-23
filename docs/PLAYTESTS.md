@@ -698,3 +698,23 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
 
 - Native multi-client Studio regression across `M0` + `M1` (verifying `ShuffleBag` alternation, `Spectator` late join, defender respawn `ForceField`, and real `DrivePrompt` tank boarding/driving/fire/exit).
 - Uncoached `1v1` `H9` physical-iPad/phone playtest and tank server-movement latency measurement (required before public rollout).
+
+## 2026-12-23 — M4–M6 live Studio verification & progressive-collapse fix
+
+- Branch: `feat/m5-m6-vehicles-and-modular-destruction` (stacked on `M0–M4`).
+- Environment: Roblox Studio `0.751.0.7511598`, single-server/single-client Play on rebuilt `build/KaijuCitybreakers.rbxlx`; **zero human testers**.
+
+### Results
+
+- Booted cleanly with `0` project-script errors and zero 1 Hz `RoundController` log spam. All `11` remotes registered (`AbilityRequest`, `AbilityResult`, `DestructionState`, `EvolutionSelect`, `MobilityVehicleControl`, `ModularChunkEvent`, `PlayerSettings`, `RoundState`, `TurretAction`, `TurretFired`, `VehicleControl`).
+- Runtime systems verified: `CommandOverlook`, `CityCoreBeacons`, `ModularHeroTower_Alpha` (`12` anchored chunks), `MobilityVehicles` (`FastReconTransport` `hp=120`, `ArcadeHelicopter` `hp=140`), `4` registered turrets with `4` `UpgradeTurretPrompt` and `4` `PilotTurretPrompt`.
+- Pure module checks passed `5/5` (`ShuffleBag` fair full cycle + opt-out skip; `ModularDestructibleContract` bitmask collapse threshold).
+- Bio-Energy & Evolution: Smashing `ModularHeroTower_Alpha` filled `BIO-ENERGY 45/60 -> 100/60`, popped the 3-card Evolution Quick Picker (`[1] Seismic Smash`, `[2] Mineral Hide`, `[3] Titanic Stride`), and auto-picked `siege_shockwave` (`EvolutionLevel = 1`) after timeout.
+- **Defect caught & fixed:** In `ModularDestructionService`, destroying `Upper_W`/`Upper_E` while `2/4` base chunks survived left `CrownCore` and `RoofSlab` floating visually in mid-air. Fixed with **tier-based progressive collapse** (`StructuralTier` `1..5`): any tier losing `>50%` of its chunks collapses itself and every tier above it sequentially (and drops mounted rooftop turrets).
+- Added reversible `AtmosphereService` (`Atmosphere` haze, golden-hour `ClockTime`, subtle `Bloom`, and `ColorCorrection` with zero extra dynamic lights).
+
+### Still pending (handed off to Opus 5.6 in `docs/HANDOFF_OPUS_5_6.md`)
+
+- Re-verify the tier-based progressive collapse fix and `AtmosphereService` visuals live in Studio.
+- Verify rooftop turret placement + collapse safe ejection, Arcade Helicopter flight/ceiling/landing, real `DrivePrompt` tank boarding, and native two-client regression.
+- Expand into `M7` (massive organic 4-city streamed map + perks + Orthographic Evacuation Map) and `M8` (Blender city/kaiju kit + Audio API SFX + iPad profiling).

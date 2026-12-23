@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 -- the Command Overlook or active role spawn.
 Players.CharacterAutoLoads = false
 
+local AtmosphereService = require(script.Services.AtmosphereService)
 local CityCoreService = require(script.Services.CityCoreService)
 local CombatService = require(script.Services.CombatService)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -56,6 +57,7 @@ local modularChunkRemote = getOrCreateRemoteEvent("ModularChunkEvent")
 
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
+local atmosphereService = AtmosphereService.new()
 local lobbyService = LobbyService.new()
 local roundService = RoundService.new(roundStateRemote)
 local economyService = EconomyService.new(roundService)
@@ -234,6 +236,7 @@ end)
 
 playtestService:Start()
 prototypeWorldService:Start()
+atmosphereService:Start()
 lobbyService:Start()
 destructionService:Start()
 economyService:Start()
@@ -272,6 +275,7 @@ game:BindToClose(function()
 	kaijuService:Stop()
 	roundService:Stop()
 	lobbyService:Stop()
+	atmosphereService:Stop()
 	playtestService:Stop()
 end)
 
