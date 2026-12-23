@@ -822,6 +822,20 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	return true
 end
 
+function TurretService:ActivateAllForAiDefence()
+	for _, record in self._records do
+		if record.health > 0 then
+			self:_setCaptureState(
+				record,
+				PlayerRole.Human,
+				TurretContract.State.Owned,
+				PlayerRole.Human,
+				1
+			)
+		end
+	end
+end
+
 function TurretService:Stop()
 	for _, connection in self._connections do
 		connection:Disconnect()

@@ -8,9 +8,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 
 type ControlGrantedCallback = (player: Player) -> ()
 type Role = PlayerRole.Value
+type LobbySpawnProvider = () -> BasePart?
 
 local BODY_COLOR = Color3.fromRGB(31, 48, 55)
 local ARMOR_COLOR = Color3.fromRGB(22, 33, 42)
@@ -519,15 +521,29 @@ local function placeCharacterAtSpawn(
 	return true
 end
 
-function KaijuService.new(onControlGranted: ControlGrantedCallback)
+function KaijuService.new(
+	onControlGranted: ControlGrantedCallback,
+	getLobbySpawn: LobbySpawnProvider?,
+	onKaijuDefeated: (() -> ())?,
+	onKaijuDisconnected: (() -> ())?,
+	onDefenderRemoved: ((player: Player) -> ())?
+)
 	local self = setmetatable({}, KaijuService)
 
 	self._onControlGranted = onControlGranted
+	self._getLobbySpawn = getLobbySpawn
+	self._onKaijuDefeated = onKaijuDefeated
+	self._onKaijuDisconnected = onKaijuDisconnected
+	self._onDefenderRemoved = onDefenderRemoved
 	self._connections = {} :: { RBXScriptConnection }
 	self._characterConnections = {} :: { [Model]: { RBXScriptConnection } }
 	self._loadingPlayers = {} :: { [Player]: boolean }
 	self._roles = {} :: { [Player]: Role }
+	self._kaijuOptOut = {} :: { [Player]: boolean }
+	self._shuffleBag = ShuffleBag.new()
 	self._kaijuPlayer = nil :: Player?
+	self._roundActive = false
+	self._activeCityCount = 1
 	self._stopped = false
 
 	return self
@@ -623,32 +639,107 @@ function KaijuService:_setRole(player: Player, role: Role)
 	player:SetAttribute(PlayerRole.Attribute, role)
 	if role == PlayerRole.Kaiju then
 		self._kaijuPlayer = player
+	elseif self._kaijuPlayer == player then
+		self._kaijuPlayer = nil
 	end
 end
 
+function KaijuService:SetKaijuOptOut(player: Player, optOut: boolean)
+	self._kaijuOptOut[player] = optOut
+	player:SetAttribute("KaijuOptOut", optOut)
+end
+
+function KaijuService:AssignRolesForRound(
+	activeCityCount: number
+): (Player?, { Player }, { Player }, { string })
+	self._activeCityCount = math.max(1, activeCityCount)
+	local players = Players:GetPlayers()
+	local candidates = {} :: { ShuffleBag.Candidate }
+	local diceCandidates = {} :: { string }
+	for _, player in players do
+		table.insert(candidates, {
+			id = player.UserId,
+			optOut = self._kaijuOptOut[player] == true,
+		})
+		table.insert(diceCandidates, player.DisplayName)
+	end
+
+	local pickedUserId = self._shuffleBag:Draw(candidates)
+	local kaijuPlayer: Player? = nil
+	local defenders = {} :: { Player }
+	local spectators = {} :: { Player }
+
+	for _, player in players do
+		if pickedUserId and player.UserId == pickedUserId and not kaijuPlayer then
+			kaijuPlayer = player
+			self:_setRole(player, PlayerRole.Kaiju)
+		elseif #defenders < Config.Round.MaxDefenders then
+			table.insert(defenders, player)
+			self:_setRole(player, PlayerRole.Human)
+		else
+			table.insert(spectators, player)
+			self:_setRole(player, PlayerRole.Spectator)
+		end
+	end
+
+	return kaijuPlayer, defenders, spectators, diceCandidates
+end
+
+function KaijuService:SetRoundActive(active: boolean)
+	self._roundActive = active
+	for _, player in Players:GetPlayers() do
+		if not active then
+			self:_setRole(player, PlayerRole.Spectator)
+		end
+		self:_loadCharacter(player)
+	end
+end
+
+function KaijuService:HealKaiju(fraction: number)
+	local kaijuPlayer = self._kaijuPlayer
+	if not kaijuPlayer or not self._roundActive then
+		return
+	end
+	local character = kaijuPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid and humanoid.Health > 0 then
+		local amount = humanoid.MaxHealth * math.clamp(fraction, 0, 1)
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+function KaijuService:GetKaijuHealth(): (number?, number?)
+	local kaijuPlayer = self._kaijuPlayer
+	local character = kaijuPlayer and kaijuPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		return humanoid.Health, humanoid.MaxHealth
+	end
+	return nil, nil
+end
+
+function KaijuService:GetKaijuPlayer(): Player?
+	return self._kaijuPlayer
+end
+
 function KaijuService:_assignInitialRole(player: Player): Role
+	if not self._roundActive then
+		self:_setRole(player, PlayerRole.Spectator)
+		return PlayerRole.Spectator
+	end
 	if not Config.MixedScale.Enabled then
 		self:_setRole(player, PlayerRole.Kaiju)
 		return PlayerRole.Kaiju
 	end
-	local role = if not self._kaijuPlayer or self._kaijuPlayer.Parent ~= Players
-		then PlayerRole.Kaiju
-		else PlayerRole.Human
-	self:_setRole(player, role)
-	return role
+	-- Mid-round joiners spawn safely in the Command Overlook until the next
+	-- shuffle-bag roll so they never disrupt an active city assignment.
+	self:_setRole(player, PlayerRole.Spectator)
+	return PlayerRole.Spectator
 end
 
 function KaijuService:_promoteHumanIfNeeded()
-	if self._stopped or (self._kaijuPlayer and self._kaijuPlayer.Parent == Players) then
-		return
-	end
-	for _, player in Players:GetPlayers() do
-		if self._roles[player] == PlayerRole.Human then
-			self:_setRole(player, PlayerRole.Kaiju)
-			self:_loadCharacter(player)
-			return
-		end
-	end
+	-- Active-round Kaiju disconnects end the round cleanly via RoundService
+	-- rather than pulling a human defender out of their city.
 end
 
 function KaijuService:_configureCharacter(player: Player, character: Model)
@@ -672,7 +763,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		passiveHealthScript.Enabled = false
 	end
 
-	if role == PlayerRole.Kaiju then
+	if role == PlayerRole.Kaiju and self._roundActive then
 		character:ScaleTo(Config.StarterKaiju.PrototypeScale)
 		character:SetAttribute("KaijuId", Config.StarterKaiju.Id)
 		createBrontideShell(character)
@@ -680,7 +771,9 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		if not placeCharacterAtSpawn(character, rootPart, "KaijuSpawn") then
 			return
 		end
-		humanoid.MaxHealth = Config.StarterKaiju.MaxHealth
+		local scaledMaxHealth = Config.Round.KaijuHealthBase
+			+ math.max(0, self._activeCityCount - 1) * Config.Round.KaijuHealthPerExtraCity
+		humanoid.MaxHealth = scaledMaxHealth
 		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed
 		humanoid.CameraOffset = Vector3.new(0, Config.StarterKaiju.CameraFocusHeight, 0)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
@@ -689,7 +782,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 		player.CameraMinZoomDistance = Config.StarterKaiju.CameraMinZoom
 		player.CameraMaxZoomDistance = Config.StarterKaiju.CameraMaxZoom
-	else
+	elseif role == PlayerRole.Human and self._roundActive then
 		character:SetAttribute("KaijuId", nil)
 		if not placeCharacterAtSpawn(character, rootPart, "HumanSpawn") then
 			return
@@ -703,13 +796,47 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 		player.CameraMinZoomDistance = Config.Human.CameraMinZoom
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
+		local ff = Instance.new("ForceField")
+		ff.Name = "SpawnProtection"
+		ff.Parent = character
+		task.delay(Config.Round.SpawnProtectionSeconds, function()
+			if ff.Parent then
+				ff:Destroy()
+			end
+		end)
+	else
+		-- Spectator / Command Overlook staging avatar.
+		character:SetAttribute("KaijuId", nil)
+		local lobbySpawn = if self._getLobbySpawn then self._getLobbySpawn() else nil
+		if lobbySpawn then
+			local targetPos = lobbySpawn.Position + Vector3.new(0, 4, 0)
+			rootPart.CFrame = CFrame.lookAt(targetPos, targetPos + lobbySpawn.CFrame.LookVector)
+			rootPart.AssemblyLinearVelocity = Vector3.zero
+			rootPart.AssemblyAngularVelocity = Vector3.zero
+		else
+			placeCharacterAtSpawn(character, rootPart, "HumanSpawn")
+		end
+		humanoid.MaxHealth = Config.Human.MaxHealth
+		humanoid.WalkSpeed = Config.Human.WalkSpeed
+		humanoid.CameraOffset = Vector3.new(0, Config.Human.CameraFocusHeight, 0)
+		player.CameraMinZoomDistance = Config.Human.CameraMinZoom
+		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
 	end
 	humanoid.Health = humanoid.MaxHealth
 
 	table.insert(
 		self._connections,
 		humanoid.Died:Once(function()
-			task.delay(Players.RespawnTime, function()
+			if self._roles[player] == PlayerRole.Kaiju and self._roundActive then
+				if self._onKaijuDefeated then
+					self._onKaijuDefeated()
+				end
+				return
+			end
+			local delaySeconds = if self._roundActive
+				then Config.Round.DefenderRespawnSeconds
+				else 2
+			task.delay(delaySeconds, function()
 				if not self._stopped and player.Parent == Players then
 					self:_loadCharacter(player)
 				end
@@ -785,13 +912,20 @@ function KaijuService:Start()
 	table.insert(
 		self._connections,
 		Players.PlayerRemoving:Connect(function(player)
+			local previousRole = self._roles[player]
 			self._loadingPlayers[player] = nil
 			self._roles[player] = nil
+			self._kaijuOptOut[player] = nil
+			self._shuffleBag:Remove(player.UserId)
 			if self._kaijuPlayer == player then
 				self._kaijuPlayer = nil
-				task.defer(function()
-					self:_promoteHumanIfNeeded()
-				end)
+				if self._roundActive and self._onKaijuDisconnected then
+					self._onKaijuDisconnected()
+				end
+			elseif previousRole == PlayerRole.Human and self._roundActive then
+				if self._onDefenderRemoved then
+					self._onDefenderRemoved(player)
+				end
 			end
 		end)
 	)
@@ -812,7 +946,9 @@ function KaijuService:Stop()
 	end
 	table.clear(self._loadingPlayers)
 	table.clear(self._roles)
+	table.clear(self._kaijuOptOut)
 	self._kaijuPlayer = nil
+	self._roundActive = false
 end
 
 return KaijuService

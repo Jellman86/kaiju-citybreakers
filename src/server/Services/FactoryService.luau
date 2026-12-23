@@ -1608,6 +1608,28 @@ function FactoryService:Start()
 	end)
 end
 
+function FactoryService:ActivateAllForAiDefence()
+	for _, record in self._factories do
+		if
+			record.state ~= FactoryContract.State.Destroyed
+			and record.ownerTeam ~= FactoryContract.Team.Human
+		then
+			record.ownerTeam = FactoryContract.Team.Human
+			record.captureProgress = 0
+			record.captureTeam = FactoryContract.Team.Neutral
+			setAttributeIfChanged(
+				record.model,
+				FactoryContract.Attribute.OwnerTeam,
+				record.ownerTeam
+			)
+			self:_setFactoryState(record, FactoryContract.State.Captured)
+			record.nextSpawnAt = os.clock() + 1.5
+			self:_captureNearbyTurrets(record, record.ownerTeam)
+			self:_transferVehicles(record, record.ownerTeam)
+		end
+	end
+end
+
 function FactoryService:Stop()
 	if self._heartbeat then
 		self._heartbeat:Disconnect()

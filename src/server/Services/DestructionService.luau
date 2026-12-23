@@ -325,6 +325,16 @@ function DestructionService:Reset(structure: Model): boolean
 	return true
 end
 
+function DestructionService:ResetAll(): number
+	local count = 0
+	for structure in self._records do
+		if self:Reset(structure) then
+			count += 1
+		end
+	end
+	return count
+end
+
 function DestructionService:GetRegisteredCount(): number
 	local count = 0
 	for _ in self._records do

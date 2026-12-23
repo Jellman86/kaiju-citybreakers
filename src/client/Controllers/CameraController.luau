@@ -30,7 +30,8 @@ local function getCameraMetrics()
 end
 
 local function usesMouseCamera(): boolean
-	return PlayerRole.Get(player) ~= nil
+	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
+		and player:GetAttribute("MenuOpen") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
 
@@ -56,6 +57,7 @@ function CameraController.new()
 	self._preferredInputConnection = nil :: RBXScriptConnection?
 	self._roleConnection = nil :: RBXScriptConnection?
 	self._vehicleConnection = nil :: RBXScriptConnection?
+	self._menuConnection = nil :: RBXScriptConnection?
 	self._mouseCameraEnabled = false
 	self._yaw = 0
 	self._pitch = 0
@@ -88,7 +90,7 @@ function CameraController:_setMouseCaptured(isCaptured: boolean)
 end
 
 function CameraController:_enableMouseCamera()
-	if self._mouseCameraEnabled or not PlayerRole.Get(player) then
+	if self._mouseCameraEnabled or not usesMouseCamera() then
 		return
 	end
 
@@ -235,6 +237,9 @@ function CameraController:Start()
 			self._distance = getCameraMetrics().CameraMaxZoom
 			self:_updateInputMode()
 		end)
+	self._menuConnection = player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
+		self:_updateInputMode()
+	end)
 
 	self._inputChangedConnection = UserInputService.InputChanged:Connect(
 		function(input, gameProcessedEvent)
@@ -279,6 +284,10 @@ function CameraController:Destroy()
 	if self._vehicleConnection then
 		self._vehicleConnection:Disconnect()
 		self._vehicleConnection = nil
+	end
+	if self._menuConnection then
+		self._menuConnection:Disconnect()
+		self._menuConnection = nil
 	end
 	if self._inputChangedConnection then
 		self._inputChangedConnection:Disconnect()

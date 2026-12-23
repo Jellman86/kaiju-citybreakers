@@ -357,6 +357,9 @@ function CombatController:_pulseCamera(
 	kickSeconds: number,
 	settleSeconds: number
 )
+	if player:GetAttribute("ReducedEffects") == true then
+		return
+	end
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return
@@ -1098,7 +1101,7 @@ end
 
 function CombatController:_bindActions()
 	local role = PlayerRole.Get(player)
-	if self._actionsBound or not role then
+	if self._actionsBound or not role or role == PlayerRole.Spectator then
 		return
 	end
 	self._actionsBound = true

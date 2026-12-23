@@ -6,9 +6,30 @@ local KAIJU_METRIC_SCALE = KAIJU_PROTOTYPE_SCALE / 4
 local Config = {
 	Round = {
 		MinimumPlayers = 1,
-		CountdownSeconds = 5,
-		ActiveSeconds = 8 * 60,
-		ResultsSeconds = 8,
+		MaxPlayers = 6,
+		MaxDefenders = 4,
+		CountdownSeconds = 6,
+		ActiveSeconds = 7 * 60,
+		Stage1MobilizationSeconds = 75,
+		ResultsSeconds = 10,
+		DefenderRespawnSeconds = 6,
+		SpawnProtectionSeconds = 3,
+		KaijuHealthBase = 1200,
+		KaijuHealthPerExtraCity = 350,
+		KaijuCoreKillHealFraction = 0.22,
+		SoloAiCityCount = 1,
+	},
+
+	CityCore = {
+		DefaultMaxHealth = 600,
+		BeaconHeight = 160,
+		BeaconRadius = 5.5,
+	},
+
+	Lobby = {
+		OverlookPosition = Vector3.new(0, 220, 440),
+		OverlookSize = Vector3.new(108, 4, 72),
+		StatueScale = 0.14,
 	},
 
 	Combat = {

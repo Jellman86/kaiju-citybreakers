@@ -7,7 +7,21 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundPhase = Types.RoundPhase
+type RoundStage = Types.RoundStage
 type RoundSnapshot = Types.RoundSnapshot
+type WinnerTeam = Types.WinnerTeam
+
+export type RoundHooks = {
+	onPrepareRound: (
+		roundNumber: number
+	) -> (Player?, { Player }, { string }, { [string]: string }, boolean),
+	onActiveStart: (isSoloAiCity: boolean) -> (),
+	onActiveEnd: () -> (),
+	getCoreSnapshots: () -> { Types.CoreSnapshot },
+	areAllCoresDestroyed: () -> boolean,
+	getKaijuHealth: () -> (number?, number?),
+	onSnapshotPublished: ((snapshot: RoundSnapshot) -> ())?,
+}
 
 local RoundService = {}
 RoundService.__index = RoundService
@@ -16,22 +30,123 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	local self = setmetatable({}, RoundService)
 
 	self._roundStateRemote = roundStateRemote
+	self._hooks = nil :: RoundHooks?
 	self._phase = "Waiting" :: RoundPhase
+	self._stage = "Mobilization" :: RoundStage
 	self._endsAt = nil :: number?
+	self._activeStartedAt = 0
 	self._sequence = 0
+	self._roundNumber = 0
+	self._winnerTeam = "None" :: WinnerTeam
+	self._winReason = nil :: string?
+	self._earlyEndReason = nil :: string?
+	self._earlyEndWinner = nil :: WinnerTeam?
+	self._kaijuUserId = nil :: number?
+	self._kaijuName = nil :: string?
+	self._isSoloAiCity = false
+	self._diceCandidates = {} :: { string }
+	self._assignedCities = {} :: { [string]: string }
+	self._collapsesByUserId = {} :: { [number]: number }
+	self._damageByUserId = {} :: { [number]: number }
+	self._coresDestroyedByUserId = {} :: { [number]: number }
+	self._playerNames = {} :: { [number]: string }
 	self._running = false
 	self._playerAddedConnection = nil :: RBXScriptConnection?
 
 	return self
 end
 
+function RoundService:SetHooks(hooks: RoundHooks)
+	self._hooks = hooks
+end
+
+function RoundService:_buildMvpCallouts(): { [string]: string }
+	local callouts = {} :: { [string]: string }
+
+	local topWreckerId: number? = nil
+	local topWreckerCount = 0
+	for userId, count in self._collapsesByUserId do
+		if count > topWreckerCount then
+			topWreckerCount = count
+			topWreckerId = userId
+		end
+	end
+	if topWreckerId then
+		callouts.TopWrecker =
+			`{self._playerNames[topWreckerId] or "Kaiju"} ({topWreckerCount} buildings)`
+	end
+
+	local topDamagerId: number? = nil
+	local topDamage = 0
+	for userId, amount in self._damageByUserId do
+		if amount > topDamage then
+			topDamage = amount
+			topDamagerId = userId
+		end
+	end
+	if topDamagerId then
+		callouts.TopDefender =
+			`{self._playerNames[topDamagerId] or "Defender"} ({math.round(topDamage)} dmg)`
+	end
+
+	local topBreakerId: number? = nil
+	local topCores = 0
+	for userId, count in self._coresDestroyedByUserId do
+		if count > topCores then
+			topCores = count
+			topBreakerId = userId
+		end
+	end
+	if topBreakerId then
+		callouts.CoreBreaker = `{self._playerNames[topBreakerId] or "Kaiju"} ({topCores} core)`
+	end
+
+	return callouts
+end
+
 function RoundService:_snapshot(): RoundSnapshot
+	local kaijuHealth: number? = nil
+	local kaijuMaxHealth: number? = nil
+	local coreSnapshots = {} :: { Types.CoreSnapshot }
+	if self._hooks then
+		kaijuHealth, kaijuMaxHealth = self._hooks.getKaijuHealth()
+		coreSnapshots = self._hooks.getCoreSnapshots()
+	end
 	return {
 		phase = self._phase,
 		serverNow = workspace:GetServerTimeNow(),
 		endsAt = self._endsAt,
 		sequence = self._sequence,
+		roundNumber = self._roundNumber,
+		stage = if self._phase == "Active" then self._stage else nil,
+		winnerTeam = self._winnerTeam,
+		winReason = self._winReason,
+		kaijuUserId = self._kaijuUserId,
+		kaijuName = self._kaijuName,
+		kaijuHealth = kaijuHealth,
+		kaijuMaxHealth = kaijuMaxHealth,
+		isSoloAiCity = self._isSoloAiCity,
+		diceCandidates = self._diceCandidates,
+		assignedCities = self._assignedCities,
+		coreSnapshots = coreSnapshots,
+		mvpCallouts = if self._phase == "Results" then self:_buildMvpCallouts() else nil,
 	}
+end
+
+function RoundService:_publish()
+	self._sequence += 1
+	local snapshot = self:_snapshot()
+	self._roundStateRemote:FireAllClients(snapshot)
+	if self._hooks and self._hooks.onSnapshotPublished then
+		self._hooks.onSnapshotPublished(snapshot)
+	end
+end
+
+function RoundService:PublishState()
+	if not self._running then
+		return
+	end
+	self:_publish()
 end
 
 function RoundService:_sendToPlayer(player: Player)
@@ -40,19 +155,70 @@ end
 
 function RoundService:_setPhase(phase: RoundPhase, durationSeconds: number?)
 	self._phase = phase
-	self._sequence += 1
-
 	if durationSeconds then
 		self._endsAt = workspace:GetServerTimeNow() + durationSeconds
 	else
 		self._endsAt = nil
 	end
 
-	self._roundStateRemote:FireAllClients(self:_snapshot())
+	self:_publish()
 	print(("[RoundService] Phase %s (sequence %d)"):format(phase, self._sequence))
 end
 
+function RoundService:_clearStats()
+	table.clear(self._collapsesByUserId)
+	table.clear(self._damageByUserId)
+	table.clear(self._coresDestroyedByUserId)
+	table.clear(self._playerNames)
+	for _, player in Players:GetPlayers() do
+		self._playerNames[player.UserId] = player.DisplayName
+	end
+end
+
+function RoundService:RecordStructureCollapsed(player: Player?)
+	if not player or self._phase ~= "Active" then
+		return
+	end
+	self._playerNames[player.UserId] = player.DisplayName
+	self._collapsesByUserId[player.UserId] = (self._collapsesByUserId[player.UserId] or 0) + 1
+end
+
+function RoundService:RecordKaijuDamage(player: Player?, amount: number)
+	if not player or self._phase ~= "Active" or amount <= 0 then
+		return
+	end
+	self._playerNames[player.UserId] = player.DisplayName
+	self._damageByUserId[player.UserId] = (self._damageByUserId[player.UserId] or 0) + amount
+end
+
+function RoundService:RecordCoreDestroyed(killer: Player?)
+	if self._phase ~= "Active" then
+		return
+	end
+	if killer then
+		self._playerNames[killer.UserId] = killer.DisplayName
+		self._coresDestroyedByUserId[killer.UserId] = (
+			self._coresDestroyedByUserId[killer.UserId] or 0
+		) + 1
+	end
+	if self._hooks and self._hooks.areAllCoresDestroyed() then
+		self:EndRoundEarly("Kaiju", "All City Cores destroyed!")
+	else
+		self:PublishState()
+	end
+end
+
+function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string)
+	if self._phase ~= "Active" or self._earlyEndWinner ~= nil then
+		return
+	end
+	self._earlyEndWinner = winnerTeam
+	self._earlyEndReason = reason
+end
+
 function RoundService:_waitForMinimumPlayers(): boolean
+	self._winnerTeam = "None"
+	self._winReason = nil
 	self:_setPhase("Waiting", nil)
 
 	while self._running and #Players:GetPlayers() < Config.Round.MinimumPlayers do
@@ -62,11 +228,87 @@ function RoundService:_waitForMinimumPlayers(): boolean
 	return self._running
 end
 
-function RoundService:_runTimedPhase(phase: RoundPhase, durationSeconds: number): boolean
-	self:_setPhase(phase, durationSeconds)
+function RoundService:_runCountdown(): boolean
+	self._roundNumber += 1
+	self._winnerTeam = "None"
+	self._winReason = nil
+	self._earlyEndWinner = nil
+	self._earlyEndReason = nil
+	self._stage = "Mobilization"
+	self:_clearStats()
+
+	if self._hooks then
+		local kaijuPlayer, _defenders, candidates, assignedCities, isSoloAiCity =
+			self._hooks.onPrepareRound(self._roundNumber)
+		self._kaijuUserId = if kaijuPlayer then kaijuPlayer.UserId else nil
+		self._kaijuName = if kaijuPlayer then kaijuPlayer.DisplayName else nil
+		self._diceCandidates = candidates
+		self._assignedCities = assignedCities
+		self._isSoloAiCity = isSoloAiCity
+	end
+
+	self:_setPhase("Countdown", Config.Round.CountdownSeconds)
+	local endsAt = self._endsAt
+	assert(endsAt ~= nil, "Countdown must have an end timestamp")
+
+	while self._running and workspace:GetServerTimeNow() < endsAt do
+		task.wait(0.25)
+	end
+
+	return self._running
+end
+
+function RoundService:_runActive(): boolean
+	self._activeStartedAt = workspace:GetServerTimeNow()
+	self._stage = "Mobilization"
+	if self._hooks then
+		self._hooks.onActiveStart(self._isSoloAiCity)
+	end
+	self:_setPhase("Active", Config.Round.ActiveSeconds)
 
 	local endsAt = self._endsAt
-	assert(endsAt ~= nil, "Timed round phase must have an end timestamp")
+	assert(endsAt ~= nil, "Active phase must have an end timestamp")
+
+	local lastHudPush = os.clock()
+	while self._running and workspace:GetServerTimeNow() < endsAt do
+		if self._earlyEndWinner then
+			self._winnerTeam = self._earlyEndWinner
+			self._winReason = self._earlyEndReason
+			break
+		end
+		if self._hooks and self._hooks.areAllCoresDestroyed() then
+			self._winnerTeam = "Kaiju"
+			self._winReason = "All City Cores destroyed!"
+			break
+		end
+		local elapsed = workspace:GetServerTimeNow() - self._activeStartedAt
+		if self._stage == "Mobilization" and elapsed >= Config.Round.Stage1MobilizationSeconds then
+			self._stage = "Siege"
+			self:_publish()
+			lastHudPush = os.clock()
+		elseif os.clock() - lastHudPush >= 1 then
+			self:_publish()
+			lastHudPush = os.clock()
+		end
+		task.wait(0.25)
+	end
+
+	if self._winnerTeam == "None" then
+		self._winnerTeam = "Defenders"
+		self._winReason = "City Core survived!"
+	end
+
+	if self._hooks then
+		self._hooks.onActiveEnd()
+	end
+
+	return self._running
+end
+
+function RoundService:_runResults(): boolean
+	self:_setPhase("Results", Config.Round.ResultsSeconds)
+	local endsAt = self._endsAt
+	assert(endsAt ~= nil, "Results phase must have an end timestamp")
 
 	while self._running and workspace:GetServerTimeNow() < endsAt do
 		task.wait(0.25)
@@ -80,16 +322,13 @@ function RoundService:_runLoop()
 		if not self:_waitForMinimumPlayers() then
 			break
 		end
-
-		if not self:_runTimedPhase("Countdown", Config.Round.CountdownSeconds) then
+		if not self:_runCountdown() then
 			break
 		end
-
-		if not self:_runTimedPhase("Active", Config.Round.ActiveSeconds) then
+		if not self:_runActive() then
 			break
 		end
-
-		if not self:_runTimedPhase("Results", Config.Round.ResultsSeconds) then
+		if not self:_runResults() then
 			break
 		end
 	end
@@ -99,6 +338,10 @@ function RoundService:GetPhase(): RoundPhase
 	return self._phase
 end
 
+function RoundService:GetStage(): RoundStage
+	return self._stage
+end
+
 function RoundService:Start()
 	if self._running then
 		return
@@ -106,10 +349,12 @@ function RoundService:Start()
 
 	self._running = true
 	self._playerAddedConnection = Players.PlayerAdded:Connect(function(player)
+		self._playerNames[player.UserId] = player.DisplayName
 		self:_sendToPlayer(player)
 	end)
 
 	for _, player in Players:GetPlayers() do
+		self._playerNames[player.UserId] = player.DisplayName
 		self:_sendToPlayer(player)
 	end
 

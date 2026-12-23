@@ -89,7 +89,8 @@ function CombatService.new(
 	destructionService: any,
 	roundService: any,
 	enemyService: any,
-	turretService: any
+	turretService: any,
+	onKaijuDamaged: ((attacker: Player, amount: number) -> ())?
 )
 	local self = setmetatable({}, CombatService)
 
@@ -99,6 +100,7 @@ function CombatService.new(
 	self._roundService = roundService
 	self._enemyService = enemyService
 	self._turretService = turretService
+	self._onKaijuDamaged = onKaijuDamaged
 	self._rateStates = {} :: { [Player]: RateState }
 	self._lastContactDamage = {} :: { [Player]: number }
 	self._contactAccumulator = 0
@@ -358,6 +360,9 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 			and humanoid.Health > 0
 		then
 			humanoid:TakeDamage(Config.Combat.HumanFireDamage)
+			if self._onKaijuDamaged then
+				self._onKaijuDamaged(player, Config.Combat.HumanFireDamage)
+			end
 			hitCount = 1
 		else
 			local vehicleId = findVehicleId(result.Instance)

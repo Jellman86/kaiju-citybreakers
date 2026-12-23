@@ -1,8 +1,10 @@
 --!strict
 
 export type RoundPhase = "Waiting" | "Countdown" | "Active" | "Results"
+export type RoundStage = "Mobilization" | "Siege"
+export type WinnerTeam = "Kaiju" | "Defenders" | "None"
 export type DestructionState = "Intact" | "Damaged" | "Collapsed"
-export type PlayerRole = "Kaiju" | "Human"
+export type PlayerRole = "Kaiju" | "Human" | "Spectator"
 export type DamageAttackType = "Smash" | "Charge" | "Beam"
 
 export type StructureDamageContext = {
@@ -11,11 +13,41 @@ export type StructureDamageContext = {
 	normal: Vector3?,
 }
 
+export type CoreSnapshot = {
+	cityId: string,
+	displayName: string,
+	coreId: string,
+	coreDisplayName: string,
+	perk: string,
+	ownerUserId: number,
+	state: string,
+	health: number,
+	maxHealth: number,
+	position: Vector3?,
+}
+
 export type RoundSnapshot = {
 	phase: RoundPhase,
 	serverNow: number,
 	endsAt: number?,
 	sequence: number,
+	roundNumber: number?,
+	stage: RoundStage?,
+	winnerTeam: WinnerTeam?,
+	winReason: string?,
+	kaijuUserId: number?,
+	kaijuName: string?,
+	kaijuHealth: number?,
+	kaijuMaxHealth: number?,
+	isSoloAiCity: boolean?,
+	diceCandidates: { string }?,
+	assignedCities: { [string]: string }?,
+	coreSnapshots: { CoreSnapshot }?,
+	mvpCallouts: { [string]: string }?,
+}
+
+export type PlayerSettingsPayload = {
+	kaijuOptOut: boolean?,
 }
 
 export type AbilityRequest = {
