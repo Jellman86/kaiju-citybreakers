@@ -17,6 +17,7 @@ local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Structure = {
@@ -467,19 +468,26 @@ function AiKaijuService:_rampageVictim(goal: Goal, position: Vector3): Structure
 	return best
 end
 
-local function isHostileTurret(model: Instance): boolean
+-- A gun or a vehicle that is still able to hurt it.
+local function isHostile(model: Instance): boolean
 	local health = model:GetAttribute(TurretContract.Attribute.Health)
+		or model:GetAttribute(VehicleContract.Attribute.Health)
 	return model:IsA("Model")
 		and model:IsDescendantOf(workspace)
 		and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
 		and (type(health) ~= "number" or health > 0)
 end
 
-function AiKaijuService:_updateGrudge(position: Vector3, health: number, now: number)
+function AiKaijuService:_updateGrudge(
+	position: Vector3,
+	health: number,
+	canReachSky: boolean,
+	now: number
+)
 	local hurt = health < self._lastHealth - 1
 	self._lastHealth = health
 	local grudge = self._grudge
-	if grudge and (now > self._grudgeUntil or not isHostileTurret(grudge)) then
+	if grudge and (now > self._grudgeUntil or not isHostile(grudge)) then
 		self._grudge = nil
 		-- Let it get on with the city before it turns on the next gun.
 		self._grudgeUntil = now + 5
@@ -490,11 +498,17 @@ function AiKaijuService:_updateGrudge(position: Vector3, health: number, now: nu
 	end
 	local best: Model? = nil
 	local bestDistance = settings.TurretNoticeRange
-	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
-		if turret:IsA("Model") and isHostileTurret(turret) then
-			local distance = flat(turret:GetPivot().Position - position).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = turret, distance
+	for _, tag in { TurretContract.Tag, VehicleContract.Tag } do
+		for _, attacker in CollectionService:GetTagged(tag) do
+			if attacker:IsA("Model") and isHostile(attacker) then
+				local offset = attacker:GetPivot().Position - position
+				-- Without a beam there is no point in chasing something in the air.
+				if canReachSky or offset.Y < 30 then
+					local distance = flat(offset).Magnitude
+					if distance < bestDistance then
+						best, bestDistance = attacker, distance
+					end
+				end
 			end
 		end
 	end
@@ -692,7 +706,7 @@ end
 
 function AiKaijuService:_think(body: Body, now: number)
 	local position = body.root.Position
-	self:_updateGrudge(position, body.humanoid.Health, now)
+	self:_updateGrudge(position, body.humanoid.Health, body.kind.special == "Beam", now)
 	if self._beaming or now < self._busyUntil then
 		self._moveDirection = Vector3.zero
 		self._stuckAt = now

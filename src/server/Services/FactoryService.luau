@@ -11,13 +11,29 @@ local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local UnitPilot = require(script.Parent.Parent.World.UnitPilot)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleKit = require(script.Parent.Parent.World.VehicleKit)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 -- How big a shell's burst looks. Its damage is only ever a direct hit.
 local SHELL_BURST_STUDS = 11
+local HORIZONTAL = Vector3.new(1, 0, 1)
+-- How far outside its city each kind of unit goes to meet the kaiju on Defend.
+local TANK_DEFENCE_REACH = 380
+local GUNSHIP_DEFENCE_REACH = 1000
+-- Share of its range a unit closes to before it stops, or circles.
+local STANDOFF_SHARE = 0.72
+local SCOUT_ORBIT = 170
+local SCOUT_CLEARANCE = 95
+local GUNSHIP_CLEARANCE = 48
+local GUNSHIP_ORBIT = 95
+local FIELD_REPORT_SECONDS = 1
 
 type VehicleArchetype = "Tank" | "Helicopter"
 
@@ -27,7 +43,6 @@ type FactoryRecord = {
 	initialOwnerTeam: string,
 	ownerTeam: string,
 	state: string,
-	spawnProfile: string,
 	spawnInterval: number,
 	captureRadius: number,
 	captureSeconds: number,
@@ -35,12 +50,18 @@ type FactoryRecord = {
 	captureTeam: string,
 	spawnSequence: number,
 	nextSpawnAt: number,
+	cityId: string,
+	shop: Configuration,
+	tier: number,
+	-- Run by the city itself, in a round where nobody chose to defend.
+	automatic: boolean,
+	automaticSince: number,
+	orders: { { unit: UnitContract.Definition, buyer: Player? } },
 	linkedStructure: Model?,
 	captureZone: BasePart?,
 	tankSpawn: BasePart?,
 	helicopterSpawn: BasePart?,
 	groundRoute: { BasePart },
-	airRoute: { BasePart },
 }
 
 type VehicleRecord = {
@@ -63,6 +84,11 @@ type VehicleRecord = {
 	lastControlRequestAt: number,
 	lastFireRequestAt: number,
 	archetype: VehicleArchetype,
+	unit: UnitContract.Definition,
+	ownerUserId: number,
+	cityId: string,
+	pilot: UnitPilot.Pilot,
+	searchGoal: Vector3?,
 	ownerTeam: string,
 	health: number,
 	maxHealth: number,
@@ -73,13 +99,12 @@ type VehicleRecord = {
 	targetEntityId: string,
 	targetLastSeenAt: number,
 	lastKnownTargetPosition: Vector3?,
-	lastProgressPosition: Vector3,
-	lastProgressAt: number,
 }
 
 type Callbacks = {
 	getKaijuDamageMultiplier: () -> number,
-	onKaijuDamaged: (player: Player, damage: number) -> (),
+	onKaijuDamaged: (player: Player, damage: number, pointShare: number?) -> (),
+	onKaijuSlowed: () -> (),
 	onVehicleDestroyed: () -> (),
 }
 
@@ -90,7 +115,9 @@ type ProjectileRecord = {
 	velocity: Vector3,
 	damage: number,
 	kind: string,
+	burst: number,
 	ownerTeam: string,
+	ownerUserId: number,
 	sourceCharacter: Model?,
 	expiresAt: number,
 }
@@ -288,208 +315,14 @@ local function findPlayerFromPart(part: BasePart): (Player?, Humanoid?)
 	return nil, nil
 end
 
-local function makePart(
-	parent: Instance,
-	name: string,
-	size: Vector3,
-	color: Color3,
-	material: Enum.Material
-): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.Color = color
-	part.Material = material
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = true
-	part.CastShadow = true
-	part.Parent = parent
-	return part
-end
-
--- Swaps in a generated mesh when it has loaded; otherwise the plain part stays.
-local function meshPart(parent: Instance, prop: string, name: string, scale: number): MeshPart?
-	local part = PropKit.Clone(prop, scale)
-	if part then
-		part.Name = name
-		part.CanQuery = true
-		part.CastShadow = true
-		part.Parent = parent
-	end
-	return part
-end
-
-local TANK_SCALE = 1.65
-local HELICOPTER_SCALE = 1.7
-
-local function makeVehicleProxy(archetype: VehicleArchetype): (
-	Model,
-	BasePart,
-	BasePart?,
-	BasePart?,
-	VehicleSeat?,
-	ProximityPrompt?
-)
-	local model = Instance.new("Model")
-	model.Name = `{archetype}Proxy`
-	local root = makePart(
-		model,
-		"VehicleRoot",
-		Vector3.new(1, 1, 1),
-		Color3.new(),
-		Enum.Material.SmoothPlastic
-	)
-	root.Transparency = 1
-	local aimPart: BasePart? = nil
-	local barrelPart: BasePart? = nil
-	local driverSeat: VehicleSeat? = nil
-	local driverPrompt: ProximityPrompt? = nil
-	if archetype == VehicleContract.Archetype.Tank then
-		local hull = makePart(
-			model,
-			"Hull",
-			Vector3.new(12, 4, 18),
-			Color3.fromRGB(63, 83, 55),
-			Enum.Material.Metal
-		)
-		hull.CFrame = CFrame.new(0, 2.5, 0)
-		local tracksLeft = makePart(
-			model,
-			"LeftTrack",
-			Vector3.new(3, 3, 20),
-			Color3.fromRGB(32, 35, 32),
-			Enum.Material.DiamondPlate
-		)
-		tracksLeft.CFrame = CFrame.new(-6, 1.5, 0)
-		local tracksRight = tracksLeft:Clone()
-		tracksRight.Name = "RightTrack"
-		tracksRight.CFrame = CFrame.new(6, 1.5, 0)
-		tracksRight.Parent = model
-		local turret = makePart(
-			model,
-			"Turret",
-			Vector3.new(7, 3, 8),
-			Color3.fromRGB(72, 94, 61),
-			Enum.Material.Metal
-		)
-		turret.CFrame = CFrame.new(0, 5.5, 0)
-		local barrel = makePart(
-			model,
-			VehicleContract.Authoring.BarrelName,
-			Vector3.new(1.4, 1.4, 12),
-			Color3.fromRGB(48, 58, 45),
-			Enum.Material.Metal
-		)
-		barrel.CFrame = CFrame.new(0, 5.7, -8)
-		aimPart = turret
-		barrelPart = barrel
-		local hullMesh = meshPart(model, "TankHull", "Hull", TANK_SCALE)
-		local turretMesh = meshPart(model, "TankTurret", "Turret", TANK_SCALE)
-		local barrelMesh =
-			meshPart(model, "TankBarrel", VehicleContract.Authoring.BarrelName, TANK_SCALE)
-		if hullMesh and turretMesh and barrelMesh then
-			hullMesh.CFrame = CFrame.new(0, hullMesh.Size.Y / 2, 0)
-			turretMesh.CFrame = CFrame.new(0, hullMesh.Size.Y + turretMesh.Size.Y * 0.36, 0.6)
-			barrelMesh.CFrame = turretMesh.CFrame
-				* CFrame.new(0, 0, -(turretMesh.Size.Z + barrelMesh.Size.Z) / 2 + 1)
-			for _, plain in { hull, tracksLeft, tracksRight, turret, barrel } do
-				plain:Destroy()
-			end
-			aimPart = turretMesh
-			barrelPart = barrelMesh
-		end
-
-		local seat = Instance.new("VehicleSeat")
-		seat.Name = VehicleContract.Authoring.DriverSeatName
-		seat.Size = Vector3.new(3.5, 1, 3.5)
-		seat.CFrame = CFrame.new(0, 6.2, 3.1)
-		seat.Transparency = 1
-		seat.Anchored = true
-		seat.CanCollide = false
-		seat.CanTouch = false
-		seat.CanQuery = false
-		seat.CastShadow = false
-		seat.HeadsUpDisplay = false
-		seat.Disabled = true
-		seat.Parent = model
-		driverSeat = seat
-
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Style = Enum.ProximityPromptStyle.Custom
-		prompt.Name = VehicleContract.Authoring.DriverPromptName
-		prompt.ActionText = "Drive Tank"
-		prompt.ObjectText = "Allied Tank"
-		prompt.KeyboardKeyCode = Enum.KeyCode.E
-		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = Config.Factories.TankDriverEntryDistance
-		prompt.RequiresLineOfSight = false
-		prompt.Enabled = false
-		prompt.Parent = seat
-		driverPrompt = prompt
-	else
-		local body = makePart(
-			model,
-			"Fuselage",
-			Vector3.new(8, 6, 17),
-			Color3.fromRGB(54, 67, 75),
-			Enum.Material.Metal
-		)
-		body.CFrame = CFrame.new(0, 0, 0)
-		local tail = makePart(
-			model,
-			"Tail",
-			Vector3.new(2.5, 2.5, 14),
-			Color3.fromRGB(47, 58, 65),
-			Enum.Material.Metal
-		)
-		tail.CFrame = CFrame.new(0, 1, 14)
-		local rotor = makePart(
-			model,
-			"Rotor",
-			Vector3.new(28, 0.35, 2),
-			Color3.fromRGB(28, 31, 34),
-			Enum.Material.Metal
-		)
-		rotor.CFrame = CFrame.new(0, 5, 0)
-		local skids = makePart(
-			model,
-			"Skids",
-			Vector3.new(10, 0.5, 12),
-			Color3.fromRGB(28, 31, 34),
-			Enum.Material.Metal
-		)
-		skids.CFrame = CFrame.new(0, -4, 1)
-		aimPart = body
-		local bodyMesh = meshPart(model, "HeliBody", "Fuselage", HELICOPTER_SCALE)
-		if bodyMesh then
-			body:Destroy()
-			tail:Destroy()
-			skids:Destroy()
-			bodyMesh.CFrame = CFrame.new(0, -1, 0)
-			rotor.CFrame = CFrame.new(0, bodyMesh.Size.Y / 2 - 0.4, -1)
-			aimPart = bodyMesh
-		end
-		local crossRotor = rotor:Clone()
-		crossRotor.CFrame = rotor.CFrame * CFrame.Angles(0, math.pi / 2, 0)
-		crossRotor.Parent = model
-	end
-	model.PrimaryPart = root
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			descendant.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
-		end
-	end
-	return model, root, aimPart, barrelPart, driverSeat, driverPrompt
-end
-
 function FactoryService.new(
 	roundService: any,
 	enemyService: any,
 	vehicleControlRemote: RemoteEvent,
-	effectRemote: RemoteEvent
+	effectRemote: RemoteEvent,
+	unitActionRemote: RemoteEvent,
+	economyService: any,
+	intelService: any
 )
 	local self = setmetatable({}, FactoryService)
 	self._roundService = roundService
@@ -497,6 +330,16 @@ function FactoryService.new(
 	self._vehicleControlRemote = vehicleControlRemote
 	-- Shells are drawn by the same client code that draws the guns' shells.
 	self._effectRemote = effectRemote
+	self._unitActionRemote = unitActionRemote
+	self._economyService = economyService
+	self._intelService = intelService
+	self._rateLimiter = RateLimiter.new()
+	self._nextFieldReportAt = 0
+	local shopFolder = Instance.new("Folder")
+	shopFolder.Name = UnitContract.ShopsName
+	shopFolder.Parent = ReplicatedStorage
+	self._shopFolder = shopFolder
+	self._random = Random.new()
 	self._factories = {} :: { [Model]: FactoryRecord }
 	self._factoryIds = {} :: { [string]: Model }
 	self._vehicles = {} :: { [string]: VehicleRecord }
@@ -507,24 +350,48 @@ function FactoryService.new(
 	self._lastRoundPhase = roundService:GetPhase()
 	self._runtimeFolder = nil :: Folder?
 	self._callbacks = nil :: Callbacks?
+	self._weakSpotService = nil :: any
 	return self
+end
+
+function FactoryService:SetWeakSpotService(weakSpotService: any)
+	self._weakSpotService = weakSpotService
 end
 
 function FactoryService:SetCallbacks(callbacks: Callbacks)
 	self._callbacks = callbacks
 end
 
-function FactoryService:_hurtKaiju(humanoid: Humanoid, projectile: ProjectileRecord)
+function FactoryService:_hurtKaiju(
+	humanoid: Humanoid,
+	projectile: ProjectileRecord,
+	result: RaycastResult
+)
 	local callbacks: Callbacks? = self._callbacks
 	local damage = projectile.damage
 		* (if callbacks then callbacks.getKaijuDamageMultiplier() else 1)
-	humanoid:TakeDamage(damage)
 	-- A shell fired by a commander at the wheel counts for that commander.
 	local driver = if projectile.sourceCharacter
 		then Players:GetPlayerFromCharacter(projectile.sourceCharacter)
 		else nil
-	if callbacks and driver then
+	if driver and self._weakSpotService then
+		damage =
+			self._weakSpotService:Strike(driver, result.Instance, humanoid, result.Position, damage)
+	end
+	humanoid:TakeDamage(damage)
+	if not callbacks then
+		return
+	end
+	if projectile.kind == VehicleContract.Attack.HelicopterBullet then
+		callbacks.onKaijuSlowed()
+	end
+	if driver then
 		callbacks.onKaijuDamaged(driver, damage)
+	elseif projectile.ownerUserId > 0 then
+		local owner = Players:GetPlayerByUserId(projectile.ownerUserId)
+		if owner then
+			callbacks.onKaijuDamaged(owner, damage, UnitContract.DamagePointShare)
+		end
 	end
 end
 
@@ -545,17 +412,25 @@ function FactoryService:_setFactoryState(record: FactoryRecord, state: string)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.State, state)
 end
 
+function FactoryService:_setTier(record: FactoryRecord, tier: number)
+	record.tier = tier
+end
+
 function FactoryService:_resetFactory(record: FactoryRecord)
 	record.ownerTeam = record.initialOwnerTeam
 	record.captureProgress = 0
 	record.captureTeam = FactoryContract.Team.Neutral
 	record.spawnSequence = 0
 	record.nextSpawnAt = os.clock() + 2
+	record.automatic = false
+	table.clear(record.orders)
+	self:_setTier(record, 1)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.OwnerTeam, record.ownerTeam)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.CaptureTeam, record.captureTeam)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.CaptureProgress, 0)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.SpawnSequence, 0)
 	self:_setFactoryState(record, FactoryContract.State.Operational)
+	self:_publishShop(record)
 end
 
 function FactoryService:_register(instance: Instance)
@@ -568,25 +443,27 @@ function FactoryService:_register(instance: Instance)
 	end
 	local id = instance:GetAttribute(FactoryContract.Attribute.Id)
 	local ownerTeam = instance:GetAttribute(FactoryContract.Attribute.OwnerTeam)
-	local spawnProfile = instance:GetAttribute(FactoryContract.Attribute.SpawnProfile)
 	if
 		type(id) ~= "string"
 		or id == ""
 		or self._factoryIds[id] ~= nil
 		or not FactoryContract.IsTeam(ownerTeam)
-		or not FactoryContract.IsSpawnProfile(spawnProfile)
 	then
 		warn(`[FactoryService] Rejected malformed or duplicate factory {instance:GetFullName()}`)
 		return
 	end
 	local linkedStructureId = instance:GetAttribute(FactoryContract.Attribute.LinkedStructureId)
+	local cityId = tostring(instance:GetAttribute("HomeCityId") or "")
+	local shop = Instance.new("Configuration")
+	shop.Name = cityId
+	shop:SetAttribute(UnitContract.ShopAttribute.Position, instance:GetPivot().Position)
+	shop.Parent = self._shopFolder
 	local record: FactoryRecord = {
 		model = instance,
 		id = id,
 		initialOwnerTeam = ownerTeam,
 		ownerTeam = ownerTeam,
 		state = FactoryContract.State.Operational,
-		spawnProfile = spawnProfile,
 		spawnInterval = readNumber(
 			instance,
 			FactoryContract.Attribute.SpawnInterval,
@@ -609,6 +486,12 @@ function FactoryService:_register(instance: Instance)
 		captureTeam = FactoryContract.Team.Neutral,
 		spawnSequence = 0,
 		nextSpawnAt = os.clock() + 2,
+		cityId = cityId,
+		shop = shop,
+		tier = 1,
+		automatic = false,
+		automaticSince = 0,
+		orders = {},
 		linkedStructure = if type(linkedStructureId) == "string"
 			then findLinkedStructure(linkedStructureId)
 			else nil,
@@ -616,7 +499,6 @@ function FactoryService:_register(instance: Instance)
 		tankSpawn = findNamedPart(instance, FactoryContract.Authoring.TankSpawnName),
 		helicopterSpawn = findNamedPart(instance, FactoryContract.Authoring.HelicopterSpawnName),
 		groundRoute = collectRoute(instance, FactoryContract.Authoring.GroundRouteName),
-		airRoute = collectRoute(instance, FactoryContract.Authoring.AirRouteName),
 	}
 	self._factories[instance] = record
 	self._factoryIds[id] = instance
@@ -628,9 +510,6 @@ function FactoryService:_register(instance: Instance)
 	hideAuthoringMarker(record.tankSpawn)
 	hideAuthoringMarker(record.helicopterSpawn)
 	for _, node in record.groundRoute do
-		hideAuthoringMarker(node)
-	end
-	for _, node in record.airRoute do
 		hideAuthoringMarker(node)
 	end
 	self:_resetFactory(record)
@@ -646,6 +525,7 @@ function FactoryService:_unregister(instance: Instance)
 	end
 	self._factories[instance] = nil
 	self._factoryIds[record.id] = nil
+	record.shop:Destroy()
 end
 
 function FactoryService:_syncDriverPrompt(record: VehicleRecord)
@@ -861,13 +741,15 @@ function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 	local origin = if record.captureZone
 		then record.captureZone.Position
 		else record.model:GetPivot().Position
-	local humanPresent = false
+	local captor: Player? = nil
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 		local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if
 			PlayerRole.IsHuman(player)
+			-- A factory only takes orders from its own city's commanders.
+			and (record.cityId == "" or player:GetAttribute("AssignedCityId") == record.cityId)
 			and humanoid
 			and humanoid.Health > 0
 			and rootPart
@@ -880,11 +762,11 @@ function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 			and math.abs(rootPart.Position.Y - origin.Y)
 				<= Config.Factories.MaximumCaptureVerticalDistance
 		then
-			humanPresent = true
+			captor = player
 			break
 		end
 	end
-	if not humanPresent then
+	if not captor then
 		record.captureProgress = math.max(0, record.captureProgress - dt / record.captureSeconds)
 		if record.captureProgress == 0 then
 			record.captureTeam = FactoryContract.Team.Neutral
@@ -908,6 +790,8 @@ function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 			)
 			self:_setFactoryState(record, FactoryContract.State.Captured)
 			record.nextSpawnAt = os.clock() + 0.75
+			-- The first tank is already on the line.
+			table.insert(record.orders, { unit = UnitContract.Units.Tank, buyer = captor })
 			self:_captureNearbyTurrets(record, record.ownerTeam)
 			self:_transferVehicles(record, record.ownerTeam)
 		end
@@ -920,30 +804,53 @@ function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 	)
 end
 
-function FactoryService:_countFactoryVehicles(
-	factoryId: string,
-	archetype: VehicleArchetype
-): number
-	local count = 0
+-- Units alive or on order, in all and of one kind.
+function FactoryService:_countUnits(record: FactoryRecord, unitId: string?): (number, number)
+	local total, ofKind = 0, 0
 	for _, vehicle in self._vehicles do
-		if
-			vehicle.factoryId == factoryId
-			and vehicle.archetype == archetype
-			and vehicle.health > 0
-		then
-			count += 1
+		if vehicle.factoryId == record.id and vehicle.health > 0 then
+			total += 1
+			if vehicle.unit.id == unitId then
+				ofKind += 1
+			end
 		end
 	end
-	return count
+	for _, order in record.orders do
+		total += 1
+		if order.unit.id == unitId then
+			ofKind += 1
+		end
+	end
+	return total, ofKind
 end
 
-function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleArchetype): boolean
-	local maximum = if archetype == VehicleContract.Archetype.Tank
-		then Config.Factories.MaximumTanksPerFactory
-		else Config.Factories.MaximumHelicoptersPerFactory
-	if self:_countFactoryVehicles(record.id, archetype) >= maximum then
-		return false
+-- Copies what the shop needs to know to where every client can read it.
+function FactoryService:_publishShop(record: FactoryRecord)
+	local shop, attribute = record.shop, UnitContract.ShopAttribute
+	setAttributeIfChanged(shop, attribute.Tier, record.tier)
+	setAttributeIfChanged(
+		shop,
+		attribute.Open,
+		record.state == FactoryContract.State.Captured and not record.automatic
+	)
+	setAttributeIfChanged(
+		shop,
+		attribute.Destroyed,
+		record.state == FactoryContract.State.Destroyed
+	)
+	for _, unitId in UnitContract.Shelf do
+		local total, ofKind = self:_countUnits(record, unitId)
+		setAttributeIfChanged(shop, attribute.Units, total)
+		setAttributeIfChanged(shop, attribute.CountPrefix .. unitId, ofKind)
 	end
+end
+
+function FactoryService:_spawnVehicle(
+	record: FactoryRecord,
+	unit: UnitContract.Definition,
+	owner: Player?
+): boolean
+	local archetype = unit.archetype
 	local spawn = if archetype == VehicleContract.Archetype.Tank
 		then record.tankSpawn
 		else record.helicopterSpawn
@@ -951,16 +858,18 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 		warn(`[FactoryService] {record.id} has no {archetype} spawn marker`)
 		return false
 	end
-	local model, rootPart, aimPart, barrelPart, driverSeat, driverPrompt =
-		makeVehicleProxy(archetype)
+	local build = VehicleKit.Build(unit)
+	local model, rootPart = build.model, build.root
+	local driverSeat, driverPrompt = build.driverSeat, build.driverPrompt
 	record.spawnSequence += 1
-	local id = `{record.id}:{string.lower(archetype)}:{record.spawnSequence}`
-	model.Name = `{archetype}_{record.spawnSequence}`
+	local id = `{record.id}:{string.lower(unit.id)}:{record.spawnSequence}`
+	model.Name = `{unit.id}_{record.spawnSequence}`
 	model.Parent = self:_ensureRuntimeFolder()
 	model:PivotTo(spawn.CFrame)
-	local maximumHealth = if archetype == VehicleContract.Archetype.Tank
-		then Config.Factories.TankHealth
-		else Config.Factories.HelicopterHealth
+	local maximumHealth = math.round(unit.health * UnitContract.TierHealth[record.tier])
+	local ownerUserId = if owner then owner.UserId else 0
+	model:SetAttribute(UnitContract.VehicleAttribute.Unit, unit.id)
+	model:SetAttribute(UnitContract.VehicleAttribute.Owner, ownerUserId)
 	model:SetAttribute(VehicleContract.Attribute.Id, id)
 	model:SetAttribute(VehicleContract.Attribute.FactoryId, record.id)
 	model:SetAttribute(VehicleContract.Attribute.OwnerTeam, record.ownerTeam)
@@ -979,8 +888,8 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 		factoryId = record.id,
 		model = model,
 		rootPart = rootPart,
-		aimPart = aimPart,
-		barrelPart = barrelPart,
+		aimPart = build.aimPart,
+		barrelPart = build.barrelPart,
 		driverSeat = driverSeat,
 		driverPrompt = driverPrompt,
 		driver = nil,
@@ -994,20 +903,21 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 		lastControlRequestAt = -math.huge,
 		lastFireRequestAt = -math.huge,
 		archetype = archetype,
+		unit = unit,
+		ownerUserId = ownerUserId,
+		cityId = record.cityId,
+		pilot = UnitPilot.new(model, unit.speed, record.spawnSequence),
+		searchGoal = nil,
 		ownerTeam = record.ownerTeam,
 		health = maximumHealth,
 		maxHealth = maximumHealth,
-		route = if archetype == VehicleContract.Archetype.Tank
-			then record.groundRoute
-			else record.airRoute,
+		route = if archetype == VehicleContract.Archetype.Tank then record.groundRoute else {},
 		routeIndex = 1,
 		lastShotAt = -math.huge,
 		attackSequence = 0,
 		targetEntityId = "",
 		targetLastSeenAt = -math.huge,
 		lastKnownTargetPosition = nil,
-		lastProgressPosition = spawn.Position,
-		lastProgressAt = os.clock(),
 	}
 	self._vehicles[id] = vehicleRecord
 	if driverPrompt then
@@ -1054,26 +964,116 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 	return true
 end
 
-function FactoryService:_trySpawn(record: FactoryRecord, now: number)
-	if
-		record.state ~= FactoryContract.State.Captured
-		or record.ownerTeam ~= FactoryContract.Team.Human
-		or now < record.nextSpawnAt
-	then
+-- A city with no commander runs its own factory: it buys nothing, but builds up
+-- through the tiers at the pace a commander might.
+local AUTOMATIC_LINE = { "Tank", "Tank", "Gunship" }
+local AUTOMATIC_CAPACITY = { 2, 3, 4 }
+local AUTOMATIC_TIER_SECONDS = 110
+
+function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
+	local tier = math.clamp(
+		1 + math.floor((now - record.automaticSince) / AUTOMATIC_TIER_SECONDS),
+		1,
+		UnitContract.MaxTier
+	)
+	self:_setTier(record, tier)
+	if now < record.nextSpawnAt or self:_countUnits(record) >= AUTOMATIC_CAPACITY[tier] then
 		return
 	end
 	record.nextSpawnAt = now + record.spawnInterval
-	local archetype: VehicleArchetype
-	if record.spawnProfile == FactoryContract.SpawnProfile.Tank then
-		archetype = VehicleContract.Archetype.Tank
-	elseif record.spawnProfile == FactoryContract.SpawnProfile.Helicopter then
-		archetype = VehicleContract.Archetype.Helicopter
-	else
-		archetype = if record.spawnSequence % 3 == 2
-			then VehicleContract.Archetype.Helicopter
-			else VehicleContract.Archetype.Tank
+	local unitId = AUTOMATIC_LINE[record.spawnSequence % #AUTOMATIC_LINE + 1]
+	self:_spawnVehicle(record, UnitContract.Get(unitId) :: UnitContract.Definition, nil)
+end
+
+function FactoryService:_deploy(record: FactoryRecord, now: number)
+	if
+		record.state ~= FactoryContract.State.Captured
+		or record.ownerTeam ~= FactoryContract.Team.Human
+	then
+		return
 	end
-	self:_spawnVehicle(record, archetype)
+	if record.automatic then
+		self:_runAutomatically(record, now)
+	elseif #record.orders > 0 and now >= record.nextSpawnAt then
+		record.nextSpawnAt = now + UnitContract.DeploySeconds
+		local order = table.remove(record.orders, 1) :: any
+		self:_spawnVehicle(record, order.unit, order.buyer)
+	end
+end
+
+-- The factory that takes this player's orders, if they hold it.
+function FactoryService:_factoryFor(player: Player): FactoryRecord?
+	local cityId = player:GetAttribute("AssignedCityId")
+	if type(cityId) ~= "string" or cityId == "" or not PlayerRole.IsHuman(player) then
+		return nil
+	end
+	for _, record in self._factories do
+		if
+			record.cityId == cityId
+			and record.state == FactoryContract.State.Captured
+			and record.ownerTeam == FactoryContract.Team.Human
+		then
+			return record
+		end
+	end
+	return nil
+end
+
+function FactoryService:_handleUnitAction(player: Player, payload: any)
+	if
+		type(payload) ~= "table"
+		or self._roundService:GetPhase() ~= "Active"
+		or not PlayerRole.IsHuman(player)
+		or not self._rateLimiter:Allow(player, "unitAction", 0.12)
+	then
+		return
+	end
+	if payload.action == UnitContract.Action.Order then
+		if
+			payload.order == UnitContract.Order.Defend
+			or payload.order == UnitContract.Order.Strike
+		then
+			player:SetAttribute(UnitContract.OrderAttribute, payload.order)
+		end
+		return
+	end
+	local record = self:_factoryFor(player)
+	if not record then
+		return
+	end
+	local points = self._economyService:GetPoints(player)
+	if payload.action == UnitContract.Action.Upgrade then
+		if UnitContract.UpgradeProblem(record.tier, points) == nil then
+			if self._economyService:TrySpend(player, UnitContract.UpgradeCost[record.tier + 1]) then
+				self:_setTier(record, record.tier + 1)
+			end
+		end
+	elseif payload.action == UnitContract.Action.Buy then
+		local unit = UnitContract.Get(payload.unit)
+		if not unit then
+			return
+		end
+		local total, ofKind = self:_countUnits(record, unit.id)
+		local problem = UnitContract.BuyProblem(
+			unit,
+			{ tier = record.tier, units = total, ofKind = ofKind },
+			points
+		)
+		if problem == nil and self._economyService:TrySpend(player, unit.cost) then
+			table.insert(record.orders, { unit = unit, buyer = player })
+			self:_publishShop(record)
+		end
+	end
+end
+
+-- A factory that falls takes its unfinished orders with it, but not the money.
+function FactoryService:_refundOrders(record: FactoryRecord)
+	for _, order in record.orders do
+		if order.buyer then
+			self._economyService:AwardPoints(order.buyer, order.unit.cost)
+		end
+	end
+	table.clear(record.orders)
 end
 
 function FactoryService:_getVehicleTargets(record: VehicleRecord, range: number): { CombatTarget }
@@ -1146,55 +1146,150 @@ function FactoryService:_selectVehicleTarget(
 	return best
 end
 
-function FactoryService:_moveVehicle(record: VehicleRecord, dt: number, now: number)
-	if #record.route == 0 then
+function FactoryService:_orderFor(record: VehicleRecord): string
+	local owner = if record.ownerUserId > 0
+		then Players:GetPlayerByUserId(record.ownerUserId)
+		else nil
+	return if owner
+			and owner:GetAttribute(UnitContract.OrderAttribute) == UnitContract.Order.Strike
+		then UnitContract.Order.Strike
+		else UnitContract.Order.Defend
+end
+
+-- Where a scout looks once it reaches the last sighting and finds nothing: the
+-- kaiju is most likely on its way to somewhere worth wrecking.
+function FactoryService:_nextSearch(lastSeen: Vector3): Vector3
+	local plan = WorldPlan.Get()
+	local places = {} :: { Vector3 }
+	for _, group in { plan.cities, plan.towns } do
+		for _, settlement in group do
+			table.insert(places, settlement.center)
+		end
+	end
+	table.sort(places, function(a, b)
+		return (a - lastSeen).Magnitude < (b - lastSeen).Magnitude
+	end)
+	return places[self._random:NextInteger(1, math.min(5, #places))]
+end
+
+-- Units belong to their commander, so they move house with them after an
+-- evacuation.
+function FactoryService:_followOwner(record: VehicleRecord)
+	local owner = if record.ownerUserId > 0
+		then Players:GetPlayerByUserId(record.ownerUserId)
+		else nil
+	local cityId = if owner then owner:GetAttribute("AssignedCityId") else nil
+	if type(cityId) ~= "string" or cityId == "" or cityId == record.cityId then
 		return
 	end
+	for _, factory in self._factories do
+		if factory.cityId == cityId then
+			record.cityId = cityId
+			record.route = if record.archetype == VehicleContract.Archetype.Tank
+				then factory.groundRoute
+				else {}
+			record.routeIndex = 1
+			return
+		end
+	end
+end
+
+function FactoryService:_steerScout(record: VehicleRecord, ignore: { Instance }, dt: number)
+	local position: Vector3 = record.rootPart.Position
+	local lastSeen, spotted = self._intelService:Get()
+	local center: Vector3 = position
+	if lastSeen and spotted then
+		center = lastSeen
+		record.searchGoal = nil
+	elseif lastSeen then
+		local goal = record.searchGoal or lastSeen
+		if ((goal - position) * HORIZONTAL).Magnitude < SCOUT_ORBIT * 1.3 then
+			goal = self:_nextSearch(lastSeen)
+		end
+		record.searchGoal = goal
+		center = goal
+	end
+	UnitPilot.Fly(
+		record.pilot,
+		{ center = center, radius = SCOUT_ORBIT, clearance = SCOUT_CLEARANCE },
+		ignore,
+		dt
+	)
+end
+
+-- The kaiju's position, if this unit's orders are to go to it.
+function FactoryService:_kaijuGoal(record: VehicleRecord, reach: number): Vector3?
+	local lastSeen, spotted = self._intelService:Get()
+	if not lastSeen then
+		return nil
+	end
+	if self:_orderFor(record) == UnitContract.Order.Strike then
+		return lastSeen
+	end
+	local city = WorldPlan.CityById(record.cityId)
+	if
+		spotted
+		and city
+		and ((lastSeen - city.center) * HORIZONTAL).Magnitude < city.radius + reach
+	then
+		return lastSeen
+	end
+	return nil
+end
+
+function FactoryService:_steerGunship(
+	record: VehicleRecord,
+	target: CombatTarget?,
+	ignore: { Instance },
+	dt: number
+)
+	local goal = self:_kaijuGoal(record, GUNSHIP_DEFENCE_REACH)
+	local city = WorldPlan.CityById(record.cityId)
+	local flight: UnitPilot.Flight = {
+		center = goal or (if city then city.center else record.rootPart.Position),
+		radius = if goal then GUNSHIP_ORBIT elseif city then city.radius * 0.6 else GUNSHIP_ORBIT,
+		clearance = GUNSHIP_CLEARANCE,
+		face = if target then target.rootPart.Position else nil,
+	}
+	UnitPilot.Fly(record.pilot, flight, ignore, dt)
+end
+
+function FactoryService:_steerTank(
+	record: VehicleRecord,
+	target: CombatTarget?,
+	others: { Model },
+	dt: number,
+	now: number
+)
+	local goal = self:_kaijuGoal(record, TANK_DEFENCE_REACH)
+	if goal then
+		UnitPilot.Drive(record.pilot, goal, record.unit.range * STANDOFF_SHARE, others, dt, now)
+		return
+	end
+	-- On patrol it stops to deal with whatever it meets.
 	local node = record.route[record.routeIndex]
-	if not node or not node.Parent then
-		record.routeIndex = record.routeIndex % #record.route + 1
-		return
-	end
-	local current = record.model:GetPivot()
-	local target = node.Position
-	if record.archetype == VehicleContract.Archetype.Tank then
-		target = Vector3.new(target.X, current.Position.Y, target.Z)
-	end
-	local offset = target - current.Position
-	if offset.Magnitude <= Config.Factories.RouteArrivalDistance then
-		record.routeIndex = record.routeIndex % #record.route + 1
-		record.lastProgressPosition = current.Position
-		record.lastProgressAt = now
+	if target or not node then
 		return
 	end
 	if
-		(current.Position - record.lastProgressPosition).Magnitude
-		>= Config.Factories.VehicleStuckDistance
+		UnitPilot.Drive(
+			record.pilot,
+			node.Position,
+			Config.Factories.RouteArrivalDistance * 3,
+			others,
+			dt,
+			now
+		)
 	then
-		record.lastProgressPosition = current.Position
-		record.lastProgressAt = now
-	elseif now - record.lastProgressAt >= Config.Factories.VehicleStuckSeconds then
 		record.routeIndex = record.routeIndex % #record.route + 1
-		record.lastProgressPosition = current.Position
-		record.lastProgressAt = now
-		return
 	end
-	local speed = if record.archetype == VehicleContract.Archetype.Tank
-		then Config.Factories.TankMoveSpeed
-		else Config.Factories.HelicopterMoveSpeed
-	local distance = math.min(offset.Magnitude, speed * dt)
-	local nextPosition = current.Position + offset.Unit * distance
-	local flatDirection = Vector3.new(offset.X, 0, offset.Z)
-	local lookDirection = if flatDirection.Magnitude > 0.01
-		then flatDirection.Unit
-		else current.LookVector
-	record.model:PivotTo(CFrame.lookAt(nextPosition, nextPosition + lookDirection))
 end
 
 function FactoryService:_setVehicleAim(record: VehicleRecord, targetPosition: Vector3)
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.AimTargetPosition, targetPosition)
 	local turret = record.aimPart
-	if not turret then
+	-- An aircraft points its whole body, which is the pilot's job.
+	if not turret or record.archetype ~= VehicleContract.Archetype.Tank then
 		return
 	end
 	local flatOffset =
@@ -1282,9 +1377,13 @@ function FactoryService:_launchProjectileAt(
 		sourceModel = record.model,
 		position = origin,
 		velocity = velocity,
-		damage = if isTank then Config.Factories.TankDamage else Config.Factories.HelicopterDamage,
+		-- A commander's own aim is worth more than the crew's.
+		damage = record.unit.damage
+			* (if sourceCharacter then Config.Factories.TankDriverDamageMultiplier else 1),
 		kind = kind,
+		burst = SHELL_BURST_STUDS * record.unit.scale ^ 2,
 		ownerTeam = record.ownerTeam,
+		ownerUserId = record.ownerUserId,
 		sourceCharacter = sourceCharacter,
 		expiresAt = now + lifetime,
 	}
@@ -1342,7 +1441,7 @@ function FactoryService:_stepDrivenTank(record: VehicleRecord, dt: number, now: 
 		* reverseSteering
 		* dt
 	local rotated = current * CFrame.Angles(0, yaw, 0)
-	local moveSpeed = Config.Factories.TankPlayerMoveSpeed
+	local moveSpeed = record.unit.speed
 		* (if throttle < 0 then Config.Factories.TankPlayerReverseSpeedMultiplier else 1)
 	local displacement = rotated.LookVector * throttle * moveSpeed * dt
 	local candidatePosition = current.Position + displacement
@@ -1388,7 +1487,7 @@ function FactoryService:_stepDrivenTank(record: VehicleRecord, dt: number, now: 
 	record.model:PivotTo(CFrame.lookAt(candidatePosition, candidatePosition + rotated.LookVector))
 	self:_setVehicleAim(
 		record,
-		record.rootPart.Position + record.controlAimDirection * Config.Factories.TankAttackRange
+		record.rootPart.Position + record.controlAimDirection * record.unit.range
 	)
 	setAttributeIfChanged(
 		record.model,
@@ -1463,17 +1562,24 @@ function FactoryService:_handleVehicleControl(player: Player, payload: any)
 		end
 		record.lastFireRequestAt = now
 		record.controlSequence = sequence
-		if now - record.lastShotAt >= Config.Factories.TankPlayerFireIntervalSeconds then
+		if
+			now - record.lastShotAt
+			>= record.unit.fireInterval * Config.Factories.TankDriverIntervalMultiplier
+		then
 			record.controlAimDirection = aimDirection
-			local targetPosition = record.rootPart.Position
-				+ aimDirection * Config.Factories.TankAttackRange
+			local targetPosition = record.rootPart.Position + aimDirection * record.unit.range
 			self:_setVehicleAim(record, targetPosition)
 			self:_launchProjectileAt(record, targetPosition, now, player.Character)
 		end
 	end
 end
 
-function FactoryService:_stepVehicle(record: VehicleRecord, dt: number, now: number)
+function FactoryService:_stepVehicle(
+	record: VehicleRecord,
+	field: { ground: { Model }, ignore: { Instance } },
+	dt: number,
+	now: number
+)
 	if record.health <= 0 or not record.model.Parent then
 		return
 	end
@@ -1481,14 +1587,17 @@ function FactoryService:_stepVehicle(record: VehicleRecord, dt: number, now: num
 		self:_stepDrivenTank(record, dt, now)
 		return
 	end
-	local attackRange = if record.archetype == VehicleContract.Archetype.Tank
-		then Config.Factories.TankAttackRange
-		else Config.Factories.HelicopterAttackRange
-	local target = self:_selectVehicleTarget(
-		record,
-		math.min(attackRange, Config.Factories.VehicleDetectionRange),
-		now
-	)
+	self:_followOwner(record)
+	if record.unit.range <= 0 then
+		self:_steerScout(record, field.ignore, dt)
+		return
+	end
+	local target = self:_selectVehicleTarget(record, record.unit.range, now)
+	if record.archetype == VehicleContract.Archetype.Tank then
+		self:_steerTank(record, target, field.ground, dt, now)
+	else
+		self:_steerGunship(record, target, field.ignore, dt)
+	end
 	if target then
 		setAttributeIfChanged(
 			record.model,
@@ -1506,10 +1615,7 @@ function FactoryService:_stepVehicle(record: VehicleRecord, dt: number, now: num
 			target.entityId
 		)
 		self:_setVehicleAim(record, target.rootPart.Position)
-		local interval = if record.archetype == VehicleContract.Archetype.Tank
-			then Config.Factories.TankFireIntervalSeconds
-			else Config.Factories.HelicopterFireIntervalSeconds
-		if now - record.lastShotAt >= interval then
+		if now - record.lastShotAt >= record.unit.fireInterval then
 			self:_launchProjectile(record, target, now)
 		end
 	else
@@ -1524,7 +1630,6 @@ function FactoryService:_stepVehicle(record: VehicleRecord, dt: number, now: num
 			setAttributeIfChanged(record.model, VehicleContract.Attribute.TargetUserId, 0)
 			setAttributeIfChanged(record.model, VehicleContract.Attribute.TargetEntityId, "")
 		end
-		self:_moveVehicle(record, dt, now)
 	end
 end
 
@@ -1540,7 +1645,7 @@ function FactoryService:_finishProjectile(
 			projectileId = id,
 			effect = "CannonShell",
 			position = if result then result.Position else projectile.position,
-			radius = SHELL_BURST_STUDS,
+			radius = projectile.burst,
 		})
 	end
 	if not result then
@@ -1557,7 +1662,7 @@ function FactoryService:_finishProjectile(
 		and humanoid.Health > 0
 	then
 		if role == PlayerRole.Kaiju then
-			self:_hurtKaiju(humanoid, projectile)
+			self:_hurtKaiju(humanoid, projectile, result)
 		else
 			humanoid:TakeDamage(projectile.damage)
 		end
@@ -1565,7 +1670,7 @@ function FactoryService:_finishProjectile(
 	end
 	local _, aiHumanoid = KaijuLocator.AiFromPart(hit)
 	if aiHumanoid and isHostileToPlayer(projectile.ownerTeam, PlayerRole.Kaiju) then
-		self:_hurtKaiju(aiHumanoid, projectile)
+		self:_hurtKaiju(aiHumanoid, projectile, result)
 		return
 	end
 	local enemyId = findStringAttributeFromAncestor(hit, EnemyContract.Attribute.Id)
@@ -1676,6 +1781,49 @@ function FactoryService:_clearRuntime()
 	end
 end
 
+-- Tells every map where the units are, near or far.
+function FactoryService:_reportField()
+	local intel = KaijuIntel.Folder()
+	local units = if intel then intel:FindFirstChild(KaijuIntel.UnitsName) else nil
+	if not units then
+		return
+	end
+	local seen = {} :: { [string]: boolean }
+	for _, record in self._vehicles do
+		if record.health > 0 then
+			local key = string.gsub(record.id, "%W", "_")
+			local position = record.rootPart.Position
+			seen[key] = true
+			units:SetAttribute(
+				key,
+				`{record.unit.id}|{record.ownerUserId}|{math.round(position.X)}|{math.round(
+					position.Z
+				)}`
+			)
+		end
+	end
+	for key in units:GetAttributes() do
+		if not seen[key] then
+			units:SetAttribute(key, nil)
+		end
+	end
+end
+
+-- Units that can report the kaiju, for the intel service.
+function FactoryService:GetLookouts(): { { name: string, position: Vector3, sight: number } }
+	local lookouts = {}
+	for _, record in self._vehicles do
+		if record.health > 0 and record.ownerTeam == FactoryContract.Team.Human then
+			table.insert(lookouts, {
+				name = record.unit.label,
+				position = record.rootPart.Position,
+				sight = record.unit.sight,
+			})
+		end
+	end
+	return lookouts
+end
+
 function FactoryService:_step(dt: number, now: number)
 	for _, record in self._factories do
 		if
@@ -1683,14 +1831,33 @@ function FactoryService:_step(dt: number, now: number)
 			and record.linkedStructure:GetAttribute(DestructibleContract.Attribute.State)
 				== "Collapsed"
 		then
+			self:_refundOrders(record)
 			self:_setFactoryState(record, FactoryContract.State.Destroyed)
 		else
 			self:_updateCapture(record, dt)
-			self:_trySpawn(record, now)
+			self:_deploy(record, now)
+		end
+		self:_publishShop(record)
+	end
+	local field = { ground = {} :: { Model }, ignore = {} :: { Instance } }
+	if self._runtimeFolder then
+		table.insert(field.ignore, self._runtimeFolder)
+	end
+	local kaiju = KaijuLocator.Character()
+	if kaiju then
+		table.insert(field.ignore, kaiju)
+	end
+	for _, record in self._vehicles do
+		if record.health > 0 and record.archetype == VehicleContract.Archetype.Tank then
+			table.insert(field.ground, record.model)
 		end
 	end
 	for _, record in self._vehicles do
-		self:_stepVehicle(record, dt, now)
+		self:_stepVehicle(record, field, dt, now)
+	end
+	if now >= self._nextFieldReportAt then
+		self._nextFieldReportAt = now + FIELD_REPORT_SECONDS
+		self:_reportField()
 	end
 	self:_stepProjectiles(dt, now)
 end
@@ -1722,6 +1889,7 @@ function FactoryService:Start()
 	table.insert(
 		self._connections,
 		Players.PlayerRemoving:Connect(function(player)
+			self._rateLimiter:ClearPlayer(player)
 			for _, vehicle in self._vehicles do
 				if vehicle.driver == player then
 					self:_releaseDriver(vehicle, false)
@@ -1733,6 +1901,12 @@ function FactoryService:Start()
 		self._connections,
 		self._vehicleControlRemote.OnServerEvent:Connect(function(player, payload)
 			self:_handleVehicleControl(player, payload)
+		end)
+	)
+	table.insert(
+		self._connections,
+		self._unitActionRemote.OnServerEvent:Connect(function(player, payload)
+			self:_handleUnitAction(player, payload)
 		end)
 	)
 	table.insert(
@@ -1754,6 +1928,10 @@ function FactoryService:Start()
 			end
 			if phase == "Countdown" then
 				self:_clearRuntime()
+				self:_reportField()
+				for _, player in Players:GetPlayers() do
+					player:SetAttribute(UnitContract.OrderAttribute, UnitContract.Order.Defend)
+				end
 				for _, record in self._factories do
 					self:_resetFactory(record)
 				end
@@ -1788,6 +1966,8 @@ function FactoryService:ActivateAllForAiDefence()
 				record.ownerTeam
 			)
 			self:_setFactoryState(record, FactoryContract.State.Captured)
+			record.automatic = true
+			record.automaticSince = os.clock()
 			record.nextSpawnAt = os.clock() + 1.5
 			self:_captureNearbyTurrets(record, record.ownerTeam)
 			self:_transferVehicles(record, record.ownerTeam)

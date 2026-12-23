@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -27,8 +28,7 @@ local function usesCameraFacing(): boolean
 	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
 		-- Between rounds the pointer belongs to the menus.
 		and player:GetAttribute("RoundActive") == true
-		and player:GetAttribute("MenuOpen") ~= true
-		and player:GetAttribute("MapOpen") ~= true
+		and not PanelState.IsOpen()
 		and player:GetAttribute("NeedsEvacuation") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end

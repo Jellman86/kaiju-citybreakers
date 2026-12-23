@@ -70,6 +70,8 @@ type ProjectileRecord = {
 	ownerTeam: PlayerRole.Value,
 	ownerUserId: number,
 	pointMultiplier: number,
+	-- The commander who aimed it by hand, if one did.
+	pilot: Player?,
 	damageMultiplier: number,
 	profile: TurretProfile,
 	position: Vector3,
@@ -546,6 +548,15 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 				if self._getKaijuDamageMultiplier then
 					dmg *= self._getKaijuDamageMultiplier()
 				end
+				if self._weakSpotService then
+					dmg = self._weakSpotService:Strike(
+						player,
+						hit.Instance,
+						humanoid,
+						hit.Position,
+						dmg
+					)
+				end
 				humanoid:TakeDamage(dmg)
 				if self._onTurretDamagedKaiju then
 					self._onTurretDamagedKaiju(
@@ -570,10 +581,14 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 			PlayerRole.Human,
 			targetPos,
 			now,
-			player.UserId,
+			player,
 			EconomyContract.ManualPilotPointBonus
 		)
 	end
+end
+
+function TurretService:SetWeakSpotService(weakSpotService: any)
+	self._weakSpotService = weakSpotService
 end
 
 function TurretService:SetCallbacks(callbacks: {
@@ -993,12 +1008,22 @@ function TurretService:_damageTarget(
 	target: TargetEntry,
 	amount: number,
 	ownerUserId: number?,
-	pointMultiplier: number?
+	pointMultiplier: number?,
+	aimed: { pilot: Player, part: Instance, position: Vector3 }?
 )
 	if target.humanoid then
 		local finalAmount = amount
 		if target.team == PlayerRole.Kaiju and self._getKaijuDamageMultiplier then
 			finalAmount = amount * self._getKaijuDamageMultiplier()
+		end
+		if target.team == PlayerRole.Kaiju and aimed and self._weakSpotService then
+			finalAmount = self._weakSpotService:Strike(
+				aimed.pilot,
+				aimed.part,
+				target.humanoid,
+				aimed.position,
+				finalAmount
+			)
 		end
 		target.humanoid:TakeDamage(finalAmount)
 		if
@@ -1043,7 +1068,7 @@ function TurretService:_launchProjectile(
 	ownerTeam: PlayerRole.Value,
 	targetPosition: Vector3,
 	now: number,
-	creditUserId: number?,
+	pilot: Player?,
 	pointMultiplier: number?
 ): boolean
 	if self:GetActiveProjectileCount() >= Config.Turrets.MaximumActiveProjectiles then
@@ -1063,7 +1088,8 @@ function TurretService:_launchProjectile(
 		id = projectileId,
 		sourceModel = record.model,
 		ownerTeam = ownerTeam,
-		ownerUserId = creditUserId or record.ownerUserId,
+		ownerUserId = if pilot then pilot.UserId else record.ownerUserId,
+		pilot = pilot,
 		pointMultiplier = pointMultiplier or 1.0,
 		damageMultiplier = tierStats.damageMultiplier,
 		profile = record.profile,
@@ -1196,7 +1222,12 @@ function TurretService:_applyProjectileDamage(
 					entry,
 					baseDamage * scale * projectile.damageMultiplier,
 					projectile.ownerUserId,
-					projectile.pointMultiplier
+					projectile.pointMultiplier,
+					if direct
+							and projectile.pilot
+							and directHit
+						then { pilot = projectile.pilot, part = directHit, position = position }
+						else nil
 				)
 			end
 		end

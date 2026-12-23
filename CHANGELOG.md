@@ -31,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- Factory shop: a captured factory sells scout drones, tanks, gunships and a siege tank for points, over three tiers, with a Defend/Strike order for everything a commander owns. It replaces free automatic production; cities with no commander still run their own factory. All prices and strengths are provisional.
+- Scouting: commanders see the kaiju only while a settlement, a commander or a unit can see it, and its last known place otherwise.
+- Weak spots: two glowing places on each kaiju take 2.5 times the damage from a commander's own aim, and break for a time.
+- `scripts/check-keys.sh` fails the build when code uses a constant that does not exist.
 - **Tecton, a second kaiju:** a walking quarry that is slower and tougher than Brontide, hits harder, and pounds the ground instead of firing a beam. The quake spreads in three rings, collapses buildings on every side, and misses anyone in the air. Players pick Brontide, Tecton or Commander; the computer alternates between the two.
 - Both kaiju stand as statues in the lobby, either side of the view over Central City.
 - The round briefing names a commander's city and says what its core gives everyone.

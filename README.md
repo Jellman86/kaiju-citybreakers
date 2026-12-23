@@ -54,7 +54,7 @@ An accepted charge surges Brontide roughly 48 studs over 0.6 seconds and layers 
 - Roblox Studio and its built-in MCP server.
 - Blender and BlenderMCP.
 - Git and GitHub Free.
-- Rokit, Rojo, StyLua, and Selene.
+- Rokit, Rojo, StyLua, Selene, and luau-lsp.
 - Krita/GIMP and Audacity if texture or audio editing is needed.
 
 No paid assets, premium APIs, licensed character IP, or paid development dependencies are required.

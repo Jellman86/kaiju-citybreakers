@@ -11,6 +11,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
+local FIRE_REQUEST_SECONDS = 0.15
 local ACTION_FIRE = "TankCannonFire"
 local ACTION_EXIT = "TankDriverExit"
 -- Above Roblox's own jump and vehicle-seat bindings, which share these keys.
@@ -89,7 +90,8 @@ function VehicleController:_bindActions()
 		function(_actionName, inputState)
 			if inputState == Enum.UserInputState.Begin then
 				local now = os.clock()
-				if now - self._lastFireAt >= Config.Factories.TankPlayerFireIntervalSeconds then
+				-- The server knows how long this gun takes to reload.
+				if now - self._lastFireAt >= FIRE_REQUEST_SECONDS then
 					self._lastFireAt = now
 					self:_send(VehicleContract.ControlAction.Fire)
 				end

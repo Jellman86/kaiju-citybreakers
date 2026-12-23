@@ -12,7 +12,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundSnapshot = Types.RoundSnapshot
@@ -567,22 +566,6 @@ function HudController:Start()
 		spectateBtn.Text = if self._spectating then "RETURN TO OVERLOOK" else "SPECTATE LIVE BATTLE"
 	end)
 
-	-- Always-on Kaiju horizon threat marker (never gated behind a city perk).
-	local threatMarker = Instance.new("TextLabel")
-	threatMarker.Name = "KaijuThreatMarker"
-	threatMarker.AnchorPoint = Vector2.new(0.5, 0.5)
-	threatMarker.Size = UDim2.fromOffset(118, 28)
-	threatMarker.BackgroundColor3 = COLOR_RED
-	threatMarker.BackgroundTransparency = 0.18
-	threatMarker.BorderSizePixel = 0
-	threatMarker.Font = Enum.Font.GothamBlack
-	threatMarker.TextSize = 12
-	threatMarker.TextColor3 = COLOR_TEXT
-	threatMarker.Text = "▲ KAIJU"
-	threatMarker.Visible = false
-	threatMarker.Parent = screenGui
-	addCorner(threatMarker, 14)
-
 	self._preferredInputConnection = UserInputService:GetPropertyChangedSignal("PreferredInput")
 		:Connect(function()
 			controlsLabel.Text = getControlsSummary(UserInputService.PreferredInput)
@@ -753,28 +736,6 @@ function HudController:Start()
 					math.sin(self._spectateAngle) * 280
 				)
 			camera.CFrame = CFrame.lookAt(eye, focus)
-		end
-
-		-- Always-on Kaiju horizon threat marker for defenders and spectators.
-		local showMarker = snapshot.phase == "Active"
-			and not PlayerRole.IsKaiju(player)
-			and camera ~= nil
-		if showMarker and camera then
-			local kaiju = KaijuLocator.Character()
-			local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				local worldPos = root.Position + Vector3.new(0, 56, 0)
-				local placement = ScreenMarker.Place(screenGui, camera, worldPos)
-				local dist = math.round((worldPos - camera.CFrame.Position).Magnitude)
-				threatMarker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
-				local side = if placement.direction.X < 0 then "◀" else "▶"
-				threatMarker.Text = `{if placement.inside then "▼" else side} KAIJU {dist}m`
-				threatMarker.Visible = true
-			else
-				threatMarker.Visible = false
-			end
-		else
-			threatMarker.Visible = false
 		end
 	end)
 end

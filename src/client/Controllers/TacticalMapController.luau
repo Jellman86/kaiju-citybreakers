@@ -11,11 +11,13 @@ local UserInputService = game:GetService("UserInputService")
 
 local HudScale = require(script.Parent.Parent.HudScale)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -50,6 +52,13 @@ local GROUND_COLORS: { [string]: Color3 } = {
 	Lava = rgb(206, 82, 40),
 	Volcano = rgb(62, 56, 62),
 }
+local UNIT_SYMBOLS: { [string]: string } = {
+	Scout = "○",
+	Tank = "■",
+	Gunship = "✚",
+	SiegeTank = "▣",
+}
+
 local STYLE_COLORS: { [string]: Color3 } = {
 	Downtown = rgb(176, 188, 204),
 	Harbour = rgb(236, 226, 204),
@@ -403,8 +412,15 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	for _, other in Players:GetPlayers() do
 		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 		local role = PlayerRole.Get(other)
-		if root and root:IsA("BasePart") and role and role ~= PlayerRole.Spectator then
-			local isKaiju = role == PlayerRole.Kaiju
+		local isKaiju = role == PlayerRole.Kaiju
+		if
+			root
+			and root:IsA("BasePart")
+			and role
+			and role ~= PlayerRole.Spectator
+			-- To the commanders the kaiju is only as visible as their lookouts make it.
+			and not (isKaiju and PlayerRole.IsHuman(player))
+		then
 			local mine = other == player
 			setMarker(
 				surface,
@@ -418,6 +434,10 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			)
 		end
 	end
+	if PlayerRole.IsHuman(player) then
+		self:_drawIntel(surface, large)
+		return
+	end
 	local _, aiHumanoid, aiRoot = KaijuLocator.Ai()
 	if aiHumanoid and aiRoot and aiHumanoid.Health > 0 then
 		setMarker(
@@ -429,6 +449,54 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			aiRoot.Position,
 			yawDegrees(aiRoot.CFrame),
 			if large then KaijuRoster.Of(KaijuLocator.Character()).name else nil
+		)
+	end
+end
+
+-- The kaiju's last known place, and the units in the field.
+function TacticalMapController:_drawIntel(surface: Surface, large: boolean)
+	local folder = KaijuIntel.Folder()
+	local units = if folder then folder:FindFirstChild(KaijuIntel.UnitsName) else nil
+	for key, entry in if units then units:GetAttributes() else {} do
+		local unitId, owner, x, z = string.match(tostring(entry), "^(%a+)|(%d+)|(-?%d+)|(-?%d+)$")
+		if unitId and x and z then
+			setMarker(
+				surface,
+				`unit_{key}`,
+				UNIT_SYMBOLS[unitId] or "■",
+				if tonumber(owner) == player.UserId then COLOR_TEXT else COLOR_BLUE,
+				if large then 14 else 9,
+				Vector3.new(tonumber(x) or 0, 0, tonumber(z) or 0)
+			)
+		end
+	end
+	local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName)
+	local cityId = player:GetAttribute("AssignedCityId")
+	local shop = if shops and type(cityId) == "string" then shops:FindFirstChild(cityId) else nil
+	local place = if shop then shop:GetAttribute(UnitContract.ShopAttribute.Position) else nil
+	if shop and typeof(place) == "Vector3" then
+		local lost = shop:GetAttribute(UnitContract.ShopAttribute.Destroyed) == true
+		setMarker(
+			surface,
+			"factory",
+			if lost then "X" else "⌂",
+			if lost then COLOR_RED else COLOR_AMBER,
+			if large then 24 else 15,
+			place
+		)
+	end
+	local report = KaijuIntel.Read()
+	if report then
+		local ago = math.round(workspace:GetServerTimeNow() - report.seenAt)
+		setMarker(
+			surface,
+			"kaiju_intel",
+			if report.spotted then "▲" else "?",
+			if report.spotted then COLOR_RED else COLOR_AMBER,
+			(if large then 20 else 13) + 5,
+			report.position,
+			nil,
+			if not large then nil elseif report.spotted then "KAIJU" else `LAST SEEN {ago}s AGO`
 		)
 	end
 end
@@ -697,8 +765,12 @@ function TacticalMapController:_build(gui: ScreenGui)
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	self._coreColumn = side
 
-	local legend =
-		text(side, "◆ Core    X Lost\n● Turret   ▲ Player\nDark red: ruins", 11, COLOR_MUTED)
+	local legend = text(
+		side,
+		"◆ Core    X Lost\n● Turret   ▲ Player\n■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",
+		11,
+		COLOR_MUTED
+	)
 	legend.AnchorPoint = Vector2.new(0, 1)
 	legend.Position = UDim2.new(0, 0, 1, -54)
 	legend.Size = UDim2.new(1, 0, 0, 48)

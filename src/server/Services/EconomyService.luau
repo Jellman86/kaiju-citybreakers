@@ -111,7 +111,8 @@ function EconomyService:AwardPoints(player: Player?, amount: number)
 	then
 		return
 	end
-	self._defenderPoints[player] = (self._defenderPoints[player] or 0) + math.floor(amount)
+	-- Fractions are kept: a gunship earns less than one point a round.
+	self._defenderPoints[player] = (self._defenderPoints[player] or 0) + amount
 	self:_syncPlayerPoints(player)
 end
 

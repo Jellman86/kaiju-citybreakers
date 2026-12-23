@@ -1,0 +1,170 @@
+--!strict
+
+-- Shows what is known about where the kaiju is: a marker while someone can see
+-- it, its last known place when nobody can, and a line of text when that changes.
+-- The kaiju's own player is told whether they are being watched.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+
+local rgb = Color3.fromRGB
+local RED = rgb(239, 82, 72)
+local AMBER = rgb(196, 128, 28)
+local TEXT = rgb(241, 245, 249)
+local PANEL = rgb(13, 18, 28)
+local HEAD_HEIGHT = 56
+local NOTICE_SECONDS = 3.5
+
+local player = Players.LocalPlayer
+
+local KaijuIntelController = {}
+KaijuIntelController.__index = KaijuIntelController
+
+function KaijuIntelController.new(roundController: any)
+	return setmetatable({
+		_roundController = roundController,
+		_gui = nil :: ScreenGui?,
+		_marker = nil :: TextLabel?,
+		_notice = nil :: TextLabel?,
+		_noticeUntil = 0,
+		_wasSpotted = false,
+		_known = false,
+		_connection = nil :: RBXScriptConnection?,
+	}, KaijuIntelController)
+end
+
+local function pill(parent: Instance, name: string, size: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, 28)
+	label.BackgroundColor3 = PANEL
+	label.BackgroundTransparency = 0.18
+	label.BorderSizePixel = 0
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = size
+	label.TextColor3 = TEXT
+	label.Visible = false
+	label.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = label
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 14)
+	padding.PaddingRight = UDim.new(0, 14)
+	padding.Parent = label
+	return label
+end
+
+function KaijuIntelController:_say(message: string, color: Color3)
+	local notice = self._notice :: TextLabel
+	notice.Text = message
+	notice.BackgroundColor3 = color
+	self._noticeUntil = os.clock() + NOTICE_SECONDS
+end
+
+function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
+	local marker, gui = self._marker :: TextLabel, self._gui :: ScreenGui
+	local camera = Workspace.CurrentCamera
+	if not report or not camera or PlayerRole.IsKaiju(player) then
+		marker.Visible = false
+		return
+	end
+	local place = report.position
+	if report.spotted then
+		-- Smoother than the server's half-second reports, when it is near enough.
+		local body = KaijuLocator.Character()
+		local root = if body then body:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			place = root.Position
+		end
+	end
+	place += Vector3.new(0, HEAD_HEIGHT, 0)
+	local placement = ScreenMarker.Place(gui, camera, place)
+	local distance = math.round((place - camera.CFrame.Position).Magnitude)
+	local arrow = if placement.inside
+		then "▼"
+		elseif placement.direction.X < 0 then "◀"
+		else "▶"
+	marker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
+	marker.BackgroundColor3 = if report.spotted then RED else AMBER
+	marker.Text = if report.spotted
+		then `{arrow} KAIJU {distance}m`
+		else `{arrow} LAST SEEN {distance}m`
+	marker.Visible = true
+end
+
+function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
+	local notice = self._notice :: TextLabel
+	local spotted = report ~= nil and report.spotted
+	if not report then
+		self._known = false
+	elseif not self._known then
+		-- The start of a round: everyone can see it wake.
+		self._known = true
+		self._wasSpotted = spotted
+	elseif spotted ~= self._wasSpotted then
+		self._wasSpotted = spotted
+		if PlayerRole.IsKaiju(player) then
+			self:_say(
+				if spotted then "THE COMMANDERS CAN SEE YOU" else "YOU ARE OUT OF SIGHT",
+				if spotted then RED else PANEL
+			)
+		elseif spotted then
+			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED)
+			Sfx.Play("Click")
+		else
+			self:_say("LOST SIGHT OF THE KAIJU: SEND A SCOUT", AMBER)
+		end
+	end
+	notice.Visible = os.clock() < self._noticeUntil
+		and report ~= nil
+		and not PlayerRole.IsSpectator(player)
+end
+
+function KaijuIntelController:Start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "KaijuIntelHud"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.Parent = player:WaitForChild("PlayerGui")
+	self._gui = gui
+	local marker = pill(gui, "KaijuMarker", 12)
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	self._marker = marker
+	local notice = pill(gui, "Notice", 14)
+	notice.AnchorPoint = Vector2.new(0.5, 0)
+	HudScale.Attach(notice, 0.8)
+	HudScale.Bind(notice, function()
+		notice.Position = UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 54 else 68)
+	end)
+	self._notice = notice
+
+	self._connection = RunService.RenderStepped:Connect(function()
+		local snapshot = self._roundController:GetSnapshot()
+		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
+		self:_updateMarker(report)
+		self:_updateNotices(report)
+	end)
+end
+
+function KaijuIntelController:Destroy()
+	if self._connection then
+		self._connection:Disconnect()
+		self._connection = nil
+	end
+	if self._gui then
+		self._gui:Destroy()
+		self._gui = nil
+	end
+end
+
+return KaijuIntelController

@@ -1,0 +1,179 @@
+--!strict
+
+-- The units a commander can buy from a captured factory, what each tier of that
+-- factory adds, and the one order they all follow. The client uses the same rules
+-- to grey out a button that the server uses to refuse a purchase.
+-- Every price and number here is provisional until people have played with it.
+local UnitContract = {}
+
+UnitContract.RemoteName = "UnitAction"
+
+export type Definition = {
+	id: string,
+	label: string,
+	role: string,
+	archetype: "Tank" | "Helicopter",
+	tier: number,
+	cost: number,
+	-- Most of this kind alive at one factory.
+	limit: number,
+	health: number,
+	speed: number,
+	-- How far it can see the kaiju from.
+	sight: number,
+	range: number,
+	damage: number,
+	fireInterval: number,
+	scale: number,
+}
+
+UnitContract.Order = table.freeze({ Defend = "Defend", Strike = "Strike" })
+UnitContract.OrderAttribute = "UnitOrder"
+
+UnitContract.Action = table.freeze({
+	Buy = "buy",
+	Upgrade = "upgrade",
+	Order = "order",
+})
+
+-- One entry per city in ReplicatedStorage, named after the city. The factory
+-- itself may be too far away to be streamed to the commander giving the orders.
+UnitContract.ShopsName = "FactoryShops"
+UnitContract.ShopAttribute = table.freeze({
+	Open = "Open",
+	Destroyed = "Destroyed",
+	Tier = "Tier",
+	Units = "Units",
+	Position = "Position",
+	-- Followed by the unit's id.
+	CountPrefix = "Count",
+})
+
+-- Written on each vehicle.
+UnitContract.VehicleAttribute = table.freeze({
+	Unit = "UnitKind",
+	Owner = "UnitOwnerUserId",
+})
+
+UnitContract.MaxTier = 3
+UnitContract.Capacity = table.freeze({ 3, 5, 7 })
+UnitContract.UpgradeCost = table.freeze({ [2] = 200, [3] = 350 })
+-- Units built at a tier 3 factory are tougher.
+UnitContract.TierHealth = table.freeze({ 1, 1, 1.4 })
+-- Seconds between two units leaving the same factory.
+UnitContract.DeploySeconds = 2.5
+-- Points paid to the owner for damage done by a unit nobody is driving. Lower
+-- than a commander's own shots, so sending units is help, not a second income.
+UnitContract.DamagePointShare = 0.2
+-- What a gunship's rounds do to the kaiju's walk. Several do not add up.
+UnitContract.GunshipSlow = 0.8
+UnitContract.GunshipSlowSeconds = 1.4
+
+UnitContract.Units = table.freeze({
+	Scout = table.freeze({
+		id = "Scout",
+		label = "Scout drone",
+		role = "Finds the kaiju and follows it",
+		archetype = "Helicopter",
+		tier = 1,
+		cost = 40,
+		limit = 2,
+		health = 60,
+		speed = 78,
+		sight = 480,
+		range = 0,
+		damage = 0,
+		fireInterval = 1,
+		scale = 1,
+	}),
+	Tank = table.freeze({
+		id = "Tank",
+		label = "Tank",
+		role = "Guards your city. You can drive it",
+		archetype = "Tank",
+		tier = 1,
+		cost = 90,
+		limit = 6,
+		health = 180,
+		speed = 34,
+		sight = 280,
+		range = 240,
+		damage = 26,
+		fireInterval = 2.4,
+		scale = 1,
+	}),
+	Gunship = table.freeze({
+		id = "Gunship",
+		label = "Gunship",
+		role = "Flies out and slows the kaiju",
+		archetype = "Helicopter",
+		tier = 2,
+		cost = 130,
+		limit = 3,
+		health = 130,
+		speed = 56,
+		sight = 320,
+		range = 210,
+		damage = 4,
+		fireInterval = 0.42,
+		scale = 1,
+	}),
+	SiegeTank = table.freeze({
+		id = "SiegeTank",
+		label = "Siege tank",
+		role = "Slow, tough and hits hard. One only",
+		archetype = "Tank",
+		tier = 3,
+		cost = 260,
+		limit = 1,
+		health = 420,
+		speed = 26,
+		sight = 320,
+		range = 300,
+		damage = 80,
+		fireInterval = 4.5,
+		scale = 1.35,
+	}),
+} :: { [string]: Definition })
+
+UnitContract.Shelf = table.freeze({ "Scout", "Tank", "Gunship", "SiegeTank" })
+
+function UnitContract.Get(id: any): Definition?
+	if type(id) ~= "string" then
+		return nil
+	end
+	return (UnitContract.Units :: { [string]: Definition })[id]
+end
+
+export type FactoryState = {
+	tier: number,
+	units: number,
+	-- How many of the kind being asked about.
+	ofKind: number,
+}
+
+-- Why this unit cannot be bought now, or nil when it can.
+function UnitContract.BuyProblem(unit: Definition, factory: FactoryState, points: number): string?
+	if factory.tier < unit.tier then
+		return `NEEDS TIER {unit.tier}`
+	elseif factory.ofKind >= unit.limit then
+		return if unit.limit == 1 then "ALREADY OUT" else `LIMIT {unit.limit}`
+	elseif factory.units >= UnitContract.Capacity[factory.tier] then
+		return "FACTORY FULL"
+	elseif points < unit.cost then
+		return `NEED {unit.cost - points} MORE`
+	end
+	return nil
+end
+
+function UnitContract.UpgradeProblem(tier: number, points: number): string?
+	local cost = UnitContract.UpgradeCost[tier + 1]
+	if not cost then
+		return "TOP TIER"
+	elseif points < cost then
+		return `NEED {cost - points} MORE`
+	end
+	return nil
+end
+
+return table.freeze(UnitContract)

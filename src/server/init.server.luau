@@ -20,6 +20,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
+local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
@@ -37,6 +38,9 @@ local SupplyDropService = require(script.Services.SupplyDropService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
 local TurretService = require(script.Services.TurretService)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+local WeakSpotService = require(script.Services.WeakSpotService)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -66,6 +70,8 @@ local evolutionSelectRemote = getOrCreateRemoteEvent("EvolutionSelect")
 local mobilityControlRemote = getOrCreateRemoteEvent("MobilityVehicleControl")
 local modularChunkRemote = getOrCreateRemoteEvent("ModularChunkEvent")
 local cityActionRemote = getOrCreateRemoteEvent("CityAction")
+local unitActionRemote = getOrCreateRemoteEvent(UnitContract.RemoteName)
+local weakSpotRemote = getOrCreateRemoteEvent(WeakSpotContract.RemoteName)
 
 local playtestService = PlaytestService.new()
 local worldService: any = if Config.World.LivingIsland
@@ -150,8 +156,19 @@ local function rewardVehicleDestroyed()
 end
 
 local enemyService = EnemyService.new(roundService)
-factoryService =
-	FactoryService.new(roundService, enemyService, vehicleControlRemote, turretFiredRemote)
+local kaijuIntelService = KaijuIntelService.new(roundService)
+factoryService = FactoryService.new(
+	roundService,
+	enemyService,
+	vehicleControlRemote,
+	turretFiredRemote,
+	unitActionRemote,
+	economyService,
+	kaijuIntelService
+)
+kaijuIntelService:SetLookoutProvider(function()
+	return factoryService:GetLookouts()
+end)
 transportService =
 	TransportService.new(mobilityControlRemote, roundService, enemyService, rewardVehicleDestroyed)
 transportService:SetRespawnMultiplierProvider(function()
@@ -190,9 +207,15 @@ local modularDestructionService = ModularDestructionService.new(
 )
 factoryService:SetCallbacks({
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
-	onKaijuDamaged = function(player, damage)
+	onKaijuDamaged = function(player, damage, pointShare)
 		roundService:RecordKaijuDamage(player, damage)
-		economyService:AwardPoints(player, damage * EconomyContract.DamagePointMultiplier)
+		economyService:AwardPoints(
+			player,
+			damage * (pointShare or EconomyContract.DamagePointMultiplier)
+		)
+	end,
+	onKaijuSlowed = function()
+		kaijuService:Slow()
 	end,
 	onVehicleDestroyed = rewardVehicleDestroyed,
 })
@@ -221,6 +244,12 @@ turretService:SetCallbacks({
 			else 1.0
 	end,
 })
+local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, _body)
+	kaijuService:Stagger()
+	economyService:AwardPoints(player, WeakSpotContract.BreakPoints)
+end)
+factoryService:SetWeakSpotService(weakSpotService)
+turretService:SetWeakSpotService(weakSpotService)
 local turretPlacementService =
 	TurretPlacementService.new(turretActionRemote, roundService, economyService, turretService)
 local supplyDropService = SupplyDropService.new(roundService, economyService, function(cityId)
@@ -243,7 +272,8 @@ local combatService = CombatService.new(
 	function(evolutionId)
 		return economyService:HasEvolution(evolutionId)
 	end,
-	modularDestructionService
+	modularDestructionService,
+	weakSpotService
 )
 
 local aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
@@ -378,6 +408,7 @@ modularDestructionService:Start()
 cityCoreService:Start()
 kaijuService:Start()
 enemyService:Start()
+kaijuIntelService:Start()
 factoryService:Start()
 transportService:Start()
 turretService:Start()
@@ -416,6 +447,7 @@ game:BindToClose(function()
 	turretService:Stop()
 	transportService:Stop()
 	factoryService:Stop()
+	kaijuIntelService:Stop()
 	enemyService:Stop()
 	cityCoreService:Stop()
 	modularDestructionService:Stop()

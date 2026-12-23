@@ -15,6 +15,8 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local LOAD_WAIT_SECONDS = 6
@@ -54,7 +56,9 @@ function KaijuService.new(
 	self._activeCityCount = 1
 	self._roundKind = nil :: KaijuRoster.Kind?
 	self._speedMultiplier = 1
+	self._slowedUntil = 0
 	self._nextStrideCheckAt = 0
+	self._staggeredUntil = 0
 	-- Which kaiju the computer brings next; it takes turns.
 	self._aiKindIndex = Random.new():NextInteger(1, #KaijuRoster.Order)
 	self._stopped = false
@@ -254,6 +258,7 @@ function KaijuService:SetRoundActive(active: boolean)
 	if active then
 		self._drawnUserId = nil
 		self._speedMultiplier = 1
+		self._staggeredUntil = 0
 		self._roundKind = self:GetRoundKind()
 	else
 		if self._roundKind and not self._kaijuPlayer then
@@ -315,6 +320,17 @@ function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
 	end
 end
 
+-- A broken weak spot nearly stops the kaiju for a moment.
+function KaijuService:Stagger()
+	self._staggeredUntil = os.clock() + WeakSpotContract.StaggerSeconds
+	self:_applySpeed()
+end
+
+-- Fire from gunships makes it wade. Several at once are no worse than one.
+function KaijuService:Slow()
+	self._slowedUntil = os.clock() + UnitContract.GunshipSlowSeconds
+end
+
 -- Walking speed depends on where the kaiju is: it strides out in the open.
 function KaijuService:_applySpeed()
 	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
@@ -328,7 +344,9 @@ function KaijuService:_applySpeed()
 	local stride = if WorldPlan.IsOpenCountry(root.Position, Config.KaijuStride.SettlementMargin)
 		then Config.KaijuStride.OpenCountryMultiplier
 		else 1
-	local speed = base * self:GetRoundKind().speed * self._speedMultiplier * stride
+	local stagger = if os.clock() < self._staggeredUntil then WeakSpotContract.StaggerSpeed else 1
+	local slow = if os.clock() < self._slowedUntil then UnitContract.GunshipSlow else 1
+	local speed = base * self:GetRoundKind().speed * self._speedMultiplier * stride * stagger * slow
 	if math.abs(humanoid.WalkSpeed - speed) > 0.1 then
 		humanoid.WalkSpeed = speed
 	end

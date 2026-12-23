@@ -106,6 +106,11 @@ function MultiplayerDestructionRegression.TryStart(
 				if turretAction and turretAction:IsA("RemoteEvent") then
 					turretAction:FireServer(payload.request)
 				end
+			elseif payload.command == "unit" then
+				local unitAction = remotes:FindFirstChild("UnitAction")
+				if unitAction and unitAction:IsA("RemoteEvent") then
+					unitAction:FireServer(payload.request)
+				end
 			elseif payload.command == "human_fire" then
 				for _ = 1, payload.shots do
 					local character = Players.LocalPlayer.Character

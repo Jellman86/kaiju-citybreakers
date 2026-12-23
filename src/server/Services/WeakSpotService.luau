@@ -1,0 +1,94 @@
+--!strict
+
+-- Decides what a commander's own shot is worth. The part that was hit comes from
+-- the server's ray, so a client can only aim; it cannot claim a weak spot.
+local KaijuRoster = require(game:GetService("ReplicatedStorage").Shared.KaijuRoster)
+local WeakSpotContract = require(game:GetService("ReplicatedStorage").Shared.WeakSpotContract)
+local WeakSpotRig = require(script.Parent.Parent.World.WeakSpotRig)
+
+local ATTRIBUTE = WeakSpotContract.Attribute
+local DARK = Color3.fromRGB(46, 42, 50)
+
+local WeakSpotService = {}
+WeakSpotService.__index = WeakSpotService
+
+function WeakSpotService.new(remote: RemoteEvent, onBroken: (player: Player, body: Model) -> ())
+	return setmetatable({
+		_remote = remote,
+		_onBroken = onBroken,
+		-- Parts vanish with the body at the end of a round, and take this with them.
+		_damage = setmetatable({}, { __mode = "k" }) :: { [Instance]: number },
+	}, WeakSpotService)
+end
+
+local function setGlow(shell: Model, kindId: string, spotId: string, lit: boolean)
+	for _, spot in WeakSpotRig.For(kindId) do
+		if spot.id ~= spotId then
+			continue
+		end
+		for _, piece in shell:GetChildren() do
+			if piece:IsA("BasePart") and table.find(spot.glow, piece.Name) then
+				local own = piece:GetAttribute("LitColor")
+				if typeof(own) ~= "Color3" then
+					own = piece.Color
+					piece:SetAttribute("LitColor", own)
+				end
+				piece.Color = if lit then own :: Color3 else DARK
+				piece.Material = if lit then Enum.Material.Neon else Enum.Material.Basalt
+			end
+		end
+	end
+end
+
+-- Returns the damage this shot should do. Call it only for a shot a player aimed.
+function WeakSpotService:Strike(
+	player: Player,
+	part: Instance,
+	humanoid: Humanoid,
+	position: Vector3,
+	damage: number
+): number
+	local spotId = part:GetAttribute(ATTRIBUTE.Id)
+	local shell = part.Parent
+	local body = humanoid.Parent
+	if
+		type(spotId) ~= "string"
+		or part:GetAttribute(ATTRIBUTE.Broken) == true
+		or not shell
+		or not shell:IsA("Model")
+		or not body
+		or not body:IsA("Model")
+	then
+		return damage
+	end
+	local dealt = damage * WeakSpotContract.DamageMultiplier
+	local total = (self._damage[part] or 0) + dealt
+	local broken = total >= humanoid.MaxHealth * WeakSpotContract.BreakFraction
+	self._damage[part] = if broken then 0 else total
+	local message = {
+		position = position,
+		damage = dealt,
+		label = part:GetAttribute(ATTRIBUTE.Label),
+		broken = broken,
+		shooterUserId = player.UserId,
+	}
+	if not broken then
+		self._remote:FireClient(player, message)
+		return dealt
+	end
+	self._remote:FireAllClients(message)
+	local kindId = body:GetAttribute(KaijuRoster.CharacterAttribute)
+	local kind = if type(kindId) == "string" then kindId else ""
+	part:SetAttribute(ATTRIBUTE.Broken, true)
+	setGlow(shell, kind, spotId, false)
+	self._onBroken(player, body)
+	task.delay(WeakSpotContract.BrokenSeconds, function()
+		if part:IsDescendantOf(workspace) then
+			part:SetAttribute(ATTRIBUTE.Broken, false)
+			setGlow(shell, kind, spotId, true)
+		end
+	end)
+	return dealt
+end
+
+return WeakSpotService

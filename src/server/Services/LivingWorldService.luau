@@ -309,26 +309,23 @@ function LivingWorldService:_placeFactories(world: Instance, plan: WorldPlan.Pla
 		local inward =
 			city.center:Lerp(Vector3.new(0, city.center.Y, 0), city.radius / city.center.Magnitude)
 		local route = streetRoute(plan, city, yard.Position, inward)
-		for _, info in
-			{
-				{ FactoryContract.Authoring.GroundRouteName, 1 },
-				{ FactoryContract.Authoring.AirRouteName, 80 },
-			}
-		do
-			local routeFolder = factory:FindFirstChild(info[1] :: string)
-			local node = if routeFolder then routeFolder:FindFirstChildWhichIsA("BasePart") else nil
-			if routeFolder and node then
-				local source = node:Clone()
-				routeFolder:ClearAllChildren()
-				for number, position in route do
-					local marker = source:Clone()
-					marker.Name =
-						string.format("%s%02d", FactoryContract.Authoring.NodePrefix, number)
-					marker.CFrame = CFrame.new(position + Vector3.new(0, info[2] :: number, 0))
-					marker.Parent = routeFolder
-				end
-				source:Destroy()
+		local routeFolder = factory:FindFirstChild(FactoryContract.Authoring.GroundRouteName)
+		local node = if routeFolder then routeFolder:FindFirstChildWhichIsA("BasePart") else nil
+		if routeFolder and node then
+			local source = node:Clone()
+			routeFolder:ClearAllChildren()
+			for number, position in route do
+				local marker = source:Clone()
+				marker.Name = string.format("%s%02d", FactoryContract.Authoring.NodePrefix, number)
+				marker.CFrame = CFrame.new(position + Vector3.new(0, 1, 0))
+				marker.Parent = routeFolder
 			end
+			source:Destroy()
+		end
+		-- Aircraft circle the city; the authored air route is from an older map.
+		local airRoute = factory:FindFirstChild("AirRoute")
+		if airRoute then
+			airRoute:Destroy()
 		end
 		factory.Parent = folder
 		CollectionService:AddTag(factory, FactoryContract.Tag)

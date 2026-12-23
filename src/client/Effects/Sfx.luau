@@ -190,6 +190,20 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 0.3,
 		layers = { { assets = METAL, volume = 0.6, speed = range(1.3, 1.4), length = 0.8 } },
 	},
+	WeakSpotHit = {
+		range = 0,
+		gap = 0.06,
+		layers = { { assets = METAL, volume = 0.5, speed = range(2.1, 2.4), length = 0.4 } },
+	},
+	WeakSpotBreak = {
+		range = 1400,
+		gap = 0.5,
+		layers = {
+			{ assets = ZAP, volume = 1.2, speed = range(0.6, 0.7) },
+			{ assets = ROCK, volume = 1.2, speed = range(0.8, 0.95) },
+			{ assets = ROAR, volume = 0.9, speed = range(0.95, 1.05), length = 1.4 },
+		},
+	},
 	Click = {
 		range = 0,
 		gap = 0.03,

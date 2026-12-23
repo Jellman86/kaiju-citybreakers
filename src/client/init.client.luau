@@ -19,6 +19,7 @@ local EvacuationController = require(script.Controllers.EvacuationController)
 local EvolutionController = require(script.Controllers.EvolutionController)
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local HudController = require(script.Controllers.HudController)
+local KaijuIntelController = require(script.Controllers.KaijuIntelController)
 local HorizonController = require(script.Controllers.HorizonController)
 local InteractController = require(script.Controllers.InteractController)
 local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
@@ -32,8 +33,10 @@ local TitleController = require(script.Controllers.TitleController)
 local TurretEffectsController = require(script.Controllers.TurretEffectsController)
 local TurretPilotController = require(script.Controllers.TurretPilotController)
 local TurretStatusController = require(script.Controllers.TurretStatusController)
+local UnitShopController = require(script.Controllers.UnitShopController)
 local VehicleController = require(script.Controllers.VehicleController)
 local VehicleMotionController = require(script.Controllers.VehicleMotionController)
+local WeakSpotController = require(script.Controllers.WeakSpotController)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 TitleController.Start(function()
@@ -55,6 +58,8 @@ local evolutionSelectRemote = remotes:WaitForChild("EvolutionSelect") :: RemoteE
 local mobilityControlRemote = remotes:WaitForChild("MobilityVehicleControl") :: RemoteEvent
 local modularChunkRemote = remotes:WaitForChild("ModularChunkEvent") :: RemoteEvent
 local cityActionRemote = remotes:WaitForChild("CityAction") :: RemoteEvent
+local unitActionRemote = remotes:WaitForChild("UnitAction") :: RemoteEvent
+local weakSpotRemote = remotes:WaitForChild("WeakSpot") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
@@ -82,6 +87,9 @@ local turretEffectsController = TurretEffectsController.new(turretFiredRemote)
 local turretPilotController = TurretPilotController.new(turretActionRemote, aimController)
 local turretStatusController = TurretStatusController.new()
 local vehicleController = VehicleController.new(vehicleControlRemote, aimController)
+local kaijuIntelController = KaijuIntelController.new(roundController)
+local unitShopController = UnitShopController.new(unitActionRemote, roundController)
+local weakSpotController = WeakSpotController.new(weakSpotRemote)
 
 roundController:Start()
 hudController:Start()
@@ -116,6 +124,9 @@ turretEffectsController:Start()
 turretPilotController:Start()
 turretStatusController:Start()
 vehicleController:Start()
+kaijuIntelController:Start()
+unitShopController:Start()
+weakSpotController:Start()
 VehicleMotionController.Start()
 InteractController.Start()
 SeatController.Start()

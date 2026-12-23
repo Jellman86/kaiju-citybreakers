@@ -1,7 +1,7 @@
 --!strict
 
 local StudioTestProtocol = {
-	MultiplayerDestructionTest = "KaijuLivingIslandV8",
+	MultiplayerDestructionTest = "KaijuLivingIslandV9",
 	RemoteName = "__StudioMultiplayerDestructionTest",
 }
 

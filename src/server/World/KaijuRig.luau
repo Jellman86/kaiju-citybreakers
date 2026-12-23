@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TectonBody = require(script.Parent.TectonBody)
+local WeakSpotRig = require(script.Parent.WeakSpotRig)
 
 local SPAWN_CLEARANCE_STUDS = 1
 local BODIES: { [string]: (attach: BodyKit.Attach) -> () } = {
@@ -167,9 +168,11 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	createHeadAimPivot(character, shell)
 
 	local attachBody = BODIES[kindId] or BrontideBody.Attach
-	attachBody(function(target, name, size, offset, color, material, shape)
+	local function attach(target, name, size, offset, color, material, shape)
 		attachShellPart(character, shell, target, name, size, offset, color, material, shape)
-	end)
+	end
+	attachBody(attach)
+	WeakSpotRig.Attach(kindId, shell, attach)
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReadabilityOutline"

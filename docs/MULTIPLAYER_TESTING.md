@@ -12,7 +12,7 @@ It proves that the server's decisions, replication and role changes hold up betw
 2. In Edit mode, run this with plugin-level permissions (the command bar, or Studio MCP `execute_luau` with a timeout of about 600 seconds):
 
 ```lua
-local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV8")
+local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV9")
 print(game:GetService("HttpService"):JSONEncode(result))
 ```
 

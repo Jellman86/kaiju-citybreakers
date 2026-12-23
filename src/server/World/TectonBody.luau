@@ -177,6 +177,19 @@ function TectonBody.Attach(attach: BodyKit.Attach)
 		)
 	end
 
+	-- Three vents across the back of the hump, which only a flanker can see.
+	for index, x in { -2.9, 0, 2.9 } do
+		piece(
+			"UpperTorso",
+			"VentHeat",
+			"Block",
+			if index == 2 then HEAT else HEAT_DEEP,
+			Vector3.new(1.7, 4.6, 1.5),
+			Vector3.new(x, 5.2, 9.9 - math.abs(x) * 0.22),
+			angles(-14, 0, x * -4)
+		)
+	end
+
 	piece(
 		"LowerTorso",
 		"Belly",

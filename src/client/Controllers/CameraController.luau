@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -58,8 +59,7 @@ local function usesMouseCamera(): boolean
 	return (PlayerRole.IsKaiju(player) or PlayerRole.IsHuman(player))
 		-- Between rounds the pointer belongs to the menus.
 		and player:GetAttribute("RoundActive") == true
-		and player:GetAttribute("MenuOpen") ~= true
-		and player:GetAttribute("MapOpen") ~= true
+		and not PanelState.IsOpen()
 		and player:GetAttribute("NeedsEvacuation") ~= true
 		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
@@ -103,7 +103,7 @@ function CameraController.new()
 	self._turret = nil :: Model?
 	self._turretAnchor = nil :: Part?
 	self._vehicleYaw = nil :: number?
-	self._menuConnection = nil :: RBXScriptConnection?
+	self._panelConnections = {} :: { RBXScriptConnection }
 	self._mouseCameraEnabled = false
 	self._zoomToken = 0
 	self._yaw = 0
@@ -391,10 +391,7 @@ function CameraController:Start()
 		self:_updateInputMode()
 		self._yaw, self._pitch = yaw, pitch
 	end)
-	self._menuConnection = player:GetAttributeChangedSignal("MenuOpen"):Connect(function()
-		self:_updateInputMode()
-	end)
-	self._mapConnection = player:GetAttributeChangedSignal("MapOpen"):Connect(function()
+	self._panelConnections = PanelState.OnChanged(function()
 		self:_updateInputMode()
 	end)
 	self._roundConnection = player:GetAttributeChangedSignal("RoundActive"):Connect(function()
@@ -457,17 +454,13 @@ function CameraController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._modeConnections)
-	if self._mapConnection then
-		self._mapConnection:Disconnect()
-		self._mapConnection = nil
+	for _, connection in self._panelConnections do
+		connection:Disconnect()
 	end
+	table.clear(self._panelConnections)
 	if self._roundConnection then
 		self._roundConnection:Disconnect()
 		self._roundConnection = nil
-	end
-	if self._menuConnection then
-		self._menuConnection:Disconnect()
-		self._menuConnection = nil
 	end
 	if self._evacConnection then
 		self._evacConnection:Disconnect()

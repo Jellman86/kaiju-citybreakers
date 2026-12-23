@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local HudScale = require(script.Parent.Parent.HudScale)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Seating = require(ReplicatedStorage.Shared.World.Seating)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -347,7 +348,7 @@ function BuildController:Start()
 	updatePoints()
 
 	self._inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not self._trayVisible or player:GetAttribute("MenuOpen") == true then
+		if processed or not self._trayVisible or PanelState.IsOpen() then
 			return
 		end
 		local slot = table.find(SLOT_KEYS, input.KeyCode)

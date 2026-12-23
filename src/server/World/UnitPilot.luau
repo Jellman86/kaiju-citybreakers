@@ -1,0 +1,223 @@
+--!strict
+
+-- Moves the vehicles nobody is driving. Tanks keep to the roads and leave them
+-- only in open country; aircraft fly straight, over whatever is in the way, and
+-- circle what they are sent to.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local RoadNavigator = require(script.Parent.RoadNavigator)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+local HORIZONTAL = Vector3.new(1, 0, 1)
+local ARRIVE = 12
+local REPLAN_DISTANCE = 90
+local REPLAN_SECONDS = 2.5
+local TURN_RATE = math.rad(140)
+local STEEPEST = 0.62
+-- How close behind another tank one of them waits.
+local FOLLOW_GAP = 30
+local CLIMB_RATE = 42
+local LOOK_AHEAD = 50
+
+export type Pilot = {
+	model: Model,
+	speed: number,
+	-- Offset from the middle of the road, so a column does not drive in one line.
+	lane: number,
+	route: { Vector3 },
+	routeIndex: number,
+	routeGoal: Vector3?,
+	routeAt: number,
+	orbit: number,
+}
+
+export type Flight = {
+	center: Vector3,
+	radius: number,
+	clearance: number,
+	-- What the nose points at. Along the flight path when nil.
+	face: Vector3?,
+}
+
+local UnitPilot = {}
+
+local function flat(vector: Vector3): Vector3
+	return vector * HORIZONTAL
+end
+
+function UnitPilot.new(model: Model, speed: number, sequence: number): Pilot
+	return {
+		model = model,
+		speed = speed,
+		lane = 6 + (sequence % 3) * 3,
+		route = {},
+		routeIndex = 1,
+		routeGoal = nil,
+		routeAt = -math.huge,
+		-- The golden angle keeps any number of aircraft spread round the circle.
+		orbit = sequence * 2.4,
+	}
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.IgnoreWater = false
+local bridges: Instance? = nil
+
+local function groundAt(position: Vector3): RaycastResult?
+	if not bridges or not bridges.Parent then
+		local world = Workspace:FindFirstChild(Config.Prototype.WorldName)
+		bridges = if world then world:FindFirstChild("Bridges") else nil
+		groundParams.FilterDescendantsInstances = if bridges
+			then { Workspace.Terrain, bridges }
+			else { Workspace.Terrain }
+	end
+	return Workspace:Raycast(position + Vector3.new(0, 24, 0), Vector3.new(0, -90, 0), groundParams)
+end
+
+local function turnTowards(current: CFrame, direction: Vector3, dt: number): Vector3
+	local look = flat(current.LookVector)
+	look = if look.Magnitude > 0.01 then look.Unit else direction
+	local angle = math.atan2(look:Cross(direction).Y, look:Dot(direction))
+	local turn = math.clamp(angle, -TURN_RATE * dt, TURN_RATE * dt)
+	return CFrame.Angles(0, turn, 0):VectorToWorldSpace(look)
+end
+
+-- True when another ground vehicle is just ahead and going the same way.
+local function isQueued(
+	position: Vector3,
+	direction: Vector3,
+	others: { Model },
+	own: Model
+): boolean
+	for _, other in others do
+		if other ~= own then
+			local offset = flat(other:GetPivot().Position - position)
+			if
+				offset.Magnitude < FOLLOW_GAP
+				and offset.Magnitude > 0.1
+				and offset.Unit:Dot(direction) > 0.75
+				and flat(other:GetPivot().LookVector):Dot(direction) > 0
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Drives towards the goal and stops `standoff` studs short of it. Returns true
+-- once it has got as near as it can.
+function UnitPilot.Drive(
+	pilot: Pilot,
+	goal: Vector3,
+	standoff: number,
+	others: { Model },
+	dt: number,
+	now: number
+): boolean
+	local current = pilot.model:GetPivot()
+	local position = current.Position
+	if flat(goal - position).Magnitude <= standoff then
+		return true
+	end
+	local planned = pilot.routeGoal
+	if
+		not planned
+		or (
+			flat(goal - planned).Magnitude > REPLAN_DISTANCE
+			and now - pilot.routeAt > REPLAN_SECONDS
+		)
+	then
+		pilot.route = RoadNavigator.Route(position, goal)
+		pilot.routeIndex = 1
+		pilot.routeGoal = goal
+		pilot.routeAt = now
+	end
+
+	local waypoint = pilot.route[pilot.routeIndex]
+	local target: Vector3
+	if waypoint then
+		local following = pilot.route[pilot.routeIndex + 1]
+		local along = flat((following or waypoint) - (if following then waypoint else position))
+		local side = if along.Magnitude > 1
+			then along.Unit:Cross(Vector3.yAxis) * pilot.lane
+			else Vector3.zero
+		target = waypoint + side
+		if flat(target - position).Magnitude <= ARRIVE then
+			pilot.routeIndex += 1
+			return false
+		end
+	elseif WorldPlan.IsOpenCountry(position, 0) then
+		target = goal
+	else
+		-- The end of the road, and buildings on every side of it.
+		return true
+	end
+
+	local offset = flat(target - position)
+	local direction = offset.Unit
+	if isQueued(position, direction, others, pilot.model) then
+		return false
+	end
+	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
+	local ground = groundAt(travelled)
+	if not ground or ground.Material == Enum.Material.Water then
+		return true
+	elseif not waypoint and ground.Normal.Y < STEEPEST then
+		return true
+	end
+	local seated = Vector3.new(
+		travelled.X,
+		ground.Position.Y + Config.Factories.TankDriverGroundClearance,
+		travelled.Z
+	)
+	pilot.model:PivotTo(CFrame.lookAt(seated, seated + turnTowards(current, direction, dt)))
+	return false
+end
+
+local skyParams = RaycastParams.new()
+skyParams.FilterType = Enum.RaycastFilterType.Exclude
+skyParams.IgnoreWater = false
+
+local function roofAt(position: Vector3): number
+	local hit = Workspace:Raycast(
+		Vector3.new(position.X, 900, position.Z),
+		Vector3.new(0, -1000, 0),
+		skyParams
+	)
+	return if hit then hit.Position.Y else 0
+end
+
+-- Flies to the circle round `center` and then along it.
+function UnitPilot.Fly(pilot: Pilot, flight: Flight, ignore: { Instance }, dt: number)
+	local current = pilot.model:GetPivot()
+	local position = current.Position
+	local fromCenter = flat(position - flight.center)
+	local target: Vector3
+	if fromCenter.Magnitude > flight.radius * 1.5 then
+		-- Join the circle at this aircraft's own place on it.
+		pilot.orbit = math.atan2(fromCenter.Z, fromCenter.X)
+		target = flight.center + fromCenter.Unit * flight.radius
+	else
+		pilot.orbit += pilot.speed * 0.7 / flight.radius * dt
+		target = flight.center
+			+ Vector3.new(math.cos(pilot.orbit), 0, math.sin(pilot.orbit)) * flight.radius
+	end
+	local offset = flat(target - position)
+	local direction = if offset.Magnitude > 0.5 then offset.Unit else flat(current.LookVector).Unit
+	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
+
+	skyParams.FilterDescendantsInstances = ignore
+	local floor = math.max(roofAt(travelled), roofAt(travelled + direction * LOOK_AHEAD))
+	local height = floor + flight.clearance
+	local climb = math.clamp(height - position.Y, -CLIMB_RATE * dt, CLIMB_RATE * dt)
+	local at = Vector3.new(travelled.X, position.Y + climb, travelled.Z)
+	local face = if flight.face then flat(flight.face - at) else direction
+	local look = turnTowards(current, if face.Magnitude > 0.5 then face.Unit else direction, dt)
+	pilot.model:PivotTo(CFrame.lookAt(at, at + look))
+end
+
+return table.freeze(UnitPilot)

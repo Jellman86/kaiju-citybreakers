@@ -42,6 +42,9 @@ type BeamSession = {
 
 local COOLDOWN_GRACE_SECONDS = 0.08
 
+-- A gunship on its usual circle is just inside this.
+local QUAKE_ROCK_HEIGHT = 72
+
 local CombatService = {}
 CombatService.__index = CombatService
 
@@ -105,7 +108,8 @@ function CombatService.new(
 	turretService: any,
 	onKaijuDamaged: ((attacker: Player, amount: number) -> ())?,
 	hasEvolution: ((evolutionId: string) -> boolean)?,
-	modularDestructionService: any?
+	modularDestructionService: any?,
+	weakSpotService: any?
 )
 	local self = setmetatable({}, CombatService)
 
@@ -119,6 +123,7 @@ function CombatService.new(
 	self._onKaijuDamaged = onKaijuDamaged
 	self._hasEvolution = hasEvolution
 	self._modularDestructionService = modularDestructionService
+	self._weakSpotService = weakSpotService
 	self._rateStates = {} :: { [Player]: RateState }
 	self._lastContactDamage = {} :: { [Player]: number }
 	self._contactAccumulator = 0
@@ -349,6 +354,18 @@ local function getValidatedKaijuHorizontalAimDirection(
 	return horizontalDirection.Unit
 end
 
+-- One blaster shot that landed; where it landed decides what it is worth.
+function CombatService:_shootKaiju(player: Player, humanoid: Humanoid, hit: RaycastResult)
+	local damage = Config.Combat.HumanFireDamage
+	if self._weakSpotService then
+		damage = self._weakSpotService:Strike(player, hit.Instance, humanoid, hit.Position, damage)
+	end
+	humanoid:TakeDamage(damage)
+	if self._onKaijuDamaged then
+		self._onKaijuDamaged(player, damage)
+	end
+end
+
 function CombatService:_performHumanFire(player: Player, sequence: number, requestedDirection: any)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before firing")
@@ -429,18 +446,12 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 			and PlayerRole.IsKaiju(targetPlayer)
 			and humanoid.Health > 0
 		then
-			humanoid:TakeDamage(Config.Combat.HumanFireDamage)
-			if self._onKaijuDamaged then
-				self._onKaijuDamaged(player, Config.Combat.HumanFireDamage)
-			end
+			self:_shootKaiju(player, humanoid, result)
 			hitCount = 1
 		elseif KaijuLocator.AiFromPart(result.Instance) then
 			local _, aiHumanoid = KaijuLocator.AiFromPart(result.Instance)
 			if aiHumanoid then
-				aiHumanoid:TakeDamage(Config.Combat.HumanFireDamage)
-				if self._onKaijuDamaged then
-					self._onKaijuDamaged(player, Config.Combat.HumanFireDamage)
-				end
+				self:_shootKaiju(player, aiHumanoid, result)
 				hitCount = 1
 			end
 		else
@@ -872,7 +883,7 @@ function CombatService:_castBeam(
 			hitCount += 1
 		end
 		local vehicleId = findVehicleId(raycastResult.Instance)
-		local vehicleDmg = Config.Combat.BeamHumanDamage * (if aaPulse then 2.0 else 1.0)
+		local vehicleDmg = Config.Combat.BeamVehicleDamage * (if aaPulse then 2.0 else 1.0)
 		if vehicleId and self._enemyService:Damage(vehicleId, vehicleDmg) then
 			hitCount += 1
 		end
@@ -1110,8 +1121,8 @@ function CombatService:_landQuakeRing(
 	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
 		if vehicle:IsA("Model") and not seen[vehicle] and vehicle:IsDescendantOf(workspace) then
 			local offset = vehicle:GetPivot().Position - origin
-			-- Ground shaking does nothing to a helicopter in the air.
-			if offset.Magnitude <= radius and offset.Y < 14 then
+			-- The quake throws up rocks, so flying low is no protection from it.
+			if offset.Magnitude <= radius and offset.Y < QUAKE_ROCK_HEIGHT then
 				seen[vehicle] = true
 				local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
 				if type(id) == "string" and self._enemyService:Damage(id, ring.humanDamage) then

@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -123,9 +124,7 @@ function CombatController:_createAimReticle()
 	self._aimReticleGui = gui
 	self._reticleRenderConnection = RunService.RenderStepped:Connect(function()
 		-- Only show a sight when there is something to aim at.
-		local busy = player:GetAttribute("MenuOpen") == true
-			or player:GetAttribute("MapOpen") == true
-		gui.Enabled = player:GetAttribute("RoundActive") == true and not busy
+		gui.Enabled = player:GetAttribute("RoundActive") == true and not PanelState.IsOpen()
 		if gui.Enabled then
 			local point = self._aimController:GetAimViewportPoint()
 			reticle.Position = UDim2.fromOffset(point.X, point.Y)

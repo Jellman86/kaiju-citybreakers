@@ -154,8 +154,8 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 		"StormHeart",
 		"Block",
 		BOLT,
-		Vector3.new(1.7, 1.7, 1),
-		Vector3.new(0, 1.1, -5),
+		Vector3.new(3, 3, 1.4),
+		Vector3.new(0, 1.1, -5.4),
 		angles(0, 0, 45)
 	)
 	piece(
@@ -163,10 +163,23 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 		"StormHeartRim",
 		"Block",
 		PLATE_DARK,
-		Vector3.new(2.7, 2.7, 1),
-		Vector3.new(0, 1.1, -4.75),
+		Vector3.new(4.4, 4.4, 1.2),
+		Vector3.new(0, 1.1, -4.9),
 		angles(0, 0, 45)
 	)
+
+	-- The same power knotted between the shoulder blades, for anyone behind it.
+	for _, tilt in { 0, 60, 120 } do
+		piece(
+			"UpperTorso",
+			"StormKnot",
+			"Block",
+			BOLT,
+			Vector3.new(1.3, 5.6, 1.3),
+			Vector3.new(0, 4.6, 9.2),
+			angles(0, 0, tilt)
+		)
+	end
 
 	piece(
 		"LowerTorso",

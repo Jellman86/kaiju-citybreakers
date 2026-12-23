@@ -24,6 +24,8 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type RoundService = { GetPhase: (self: RoundService) -> string, _endsAt: number? }
@@ -299,6 +301,61 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					and cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId)
 						== human.UserId
 			end)
+
+			-- The factory shop: closed until it is captured, then it sells what its
+			-- tier allows to its own commander and to nobody else.
+			local shop = (
+					ReplicatedStorage:FindFirstChild(UnitContract.ShopsName) :: Instance
+				):FindFirstChild((assigned :: any).cityId) :: Instance
+			local shopAttribute = UnitContract.ShopAttribute
+			local function stock(unitId: string): number
+				return (shop:GetAttribute(shopAttribute.CountPrefix .. unitId) or 0) :: number
+			end
+			local function pointsOf(player: Player): number
+				return (player:GetAttribute("DefenderPoints") or 0) :: number
+			end
+			testRemote:FireClient(
+				human,
+				{ command = "unit", request = { action = "buy", unit = "Scout" } }
+			)
+			task.wait(0.8)
+			expect("a factory nobody holds sells nothing", 0, function()
+				return stock("Scout") == 0 and shop:GetAttribute(shopAttribute.Open) ~= true
+			end)
+			local factory =
+				workspace:FindFirstChild(`{(assigned :: any).cityId}Factory`, true) :: Model
+			local zone = factory:FindFirstChild("CaptureZone") :: BasePart
+			humanRoot.CFrame = CFrame.new(zone.Position + Vector3.new(0, 5, 0))
+			expect("standing at the factory opens the shop with a free tank", 14, function()
+				return shop:GetAttribute(shopAttribute.Open) == true and stock("Tank") == 1
+			end)
+			local purse = pointsOf(human)
+			testRemote:FireClient(
+				human,
+				{ command = "unit", request = { action = "buy", unit = "Scout" } }
+			)
+			expect("buying a scout takes the points and builds it", 5, function()
+				return stock("Scout") == 1 and pointsOf(human) < purse
+			end)
+			testRemote:FireClient(
+				human,
+				{ command = "unit", request = { action = "buy", unit = "SiegeTank" } }
+			)
+			testRemote:FireClient(
+				kaiju,
+				{ command = "unit", request = { action = "buy", unit = "Tank" } }
+			)
+			task.wait(0.8)
+			expect("the shop refuses the wrong tier, and the kaiju", 0, function()
+				return stock("SiegeTank") == 0 and stock("Tank") == 1
+			end)
+			testRemote:FireClient(
+				human,
+				{ command = "unit", request = { action = "order", order = "Strike" } }
+			)
+			expect("a commander can order a strike", 3, function()
+				return human:GetAttribute(UnitContract.OrderAttribute) == UnitContract.Order.Strike
+			end)
 			humanRoot.CFrame = hubFrame
 			task.wait(1)
 
@@ -410,6 +467,34 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					<= before - Config.Combat.HumanFireDamage
 			end)
 
+			-- A shot that lands on a weak spot is worth more than one that does not.
+			local weakSpot: BasePart? = nil
+			for _, part in (kaiju.Character :: Model):GetDescendants() do
+				if
+					part:IsA("BasePart")
+					and part:GetAttribute(WeakSpotContract.Attribute.Id) == "chest"
+				then
+					weakSpot = part
+				end
+			end
+			assert(weakSpot, "the kaiju has no weak spot")
+			kaijuRoot.CFrame = CFrame.lookAt(arena + Vector3.new(0, 0, 90), arena)
+			humanRoot.CFrame = CFrame.lookAt(arena, kaijuRoot.Position)
+			task.wait(0.15)
+			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
+			testRemote:FireClient(
+				human,
+				{ command = "human_fire", shots = 1, target = (weakSpot :: BasePart).Position }
+			)
+			expect("one shot on a weak spot does more than a plain hit", 3, function()
+				return (humanoidOf(kaiju) :: Humanoid).Health
+					<= beforeSpot
+						- Config.Combat.HumanFireDamage * WeakSpotContract.DamageMultiplier
+						+ 0.01
+			end, function()
+				return `lost {beforeSpot - (humanoidOf(kaiju) :: Humanoid).Health}`
+			end)
+
 			-- The kaiju flattens the commander, who redeploys in the same city.
 			local fallen = human.Character
 			humanRoot.CFrame = kaijuRoot.CFrame
@@ -455,6 +540,12 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("last round's guns belong to nobody", 1, function()
 				return cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId) == 0
 			end)
+			expect("last round's factory and orders are gone", 1, function()
+				return shop:GetAttribute(shopAttribute.Open) ~= true
+					and shop:GetAttribute(shopAttribute.Units) == 0
+					and human:GetAttribute(UnitContract.OrderAttribute)
+						== UnitContract.Order.Defend
+			end)
 			local evacuee, host = commanders[1], commanders[2]
 			local lostCity = tostring(evacuee:GetAttribute("AssignedCityId"))
 			local refuge = tostring(host:GetAttribute("AssignedCityId"))
@@ -496,7 +587,6 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local lostCore, refugeCore = coreOf(lostCity), coreOf(refuge)
 			local points = evacuee:GetAttribute("DefenderPoints") :: number
 			besiege(lostCore)
-			local blows = math.ceil(coreHealth(lostCore) / Config.Combat.BasicAttackDamage) + 2
 			-- The city's own guns must not decide how this check ends.
 			local besieger = humanoidOf(kaiju) :: Humanoid
 			besieger.MaxHealth, besieger.Health = 1e6, 1e6
@@ -512,12 +602,19 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 						)}`
 					)
 				end)
-			testRemote:FireClient(kaiju, { command = "attack", hits = blows + 12 })
-			-- Four copies of the game on one machine can run well below full speed.
-			expect("a core falls to repeated Smashes", 90, function()
+			local function hasFallen(): boolean
 				return lostCore:GetAttribute(CityCoreContract.Attribute.CoreState)
 					== CityCoreContract.State.Destroyed
-			end, function()
+			end
+			-- Four copies of the game on one machine can run well below full speed, and
+			-- some cities mend their own cores, so it hits until the job is done.
+			task.spawn(function()
+				while not hasFallen() and os.clock() - siegeStartedAt < 90 do
+					testRemote:FireClient(kaiju, { command = "attack", hits = 4 })
+					task.wait(4 * 0.72)
+				end
+			end)
+			expect("a core falls to repeated Smashes", 90, hasFallen, function()
 				return `core health {coreHealth(lostCore)}, phase {roundService:GetPhase()}, `
 					.. table.concat(blowTimes, " ")
 			end)

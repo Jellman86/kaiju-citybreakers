@@ -7,6 +7,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local UserInputService = game:GetService("UserInputService")
 
 local HudScale = require(script.Parent.Parent.HudScale)
+local PanelState = require(script.Parent.Parent.PanelState)
 
 local player = Players.LocalPlayer
 
@@ -125,11 +126,9 @@ function InteractController.Start()
 	list.Parent = stack
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local function syncVisible()
-		gui.Enabled = player:GetAttribute("MapOpen") ~= true
-			and player:GetAttribute("MenuOpen") ~= true
+		gui.Enabled = not PanelState.IsOpen()
 	end
-	player:GetAttributeChangedSignal("MapOpen"):Connect(syncVisible)
-	player:GetAttributeChangedSignal("MenuOpen"):Connect(syncVisible)
+	PanelState.OnChanged(syncVisible)
 	syncVisible()
 
 	ProximityPromptService.PromptShown:Connect(function(prompt)
