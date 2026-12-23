@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- Human-drivable allied tanks (`VehicleController`, `FactoryService`, `VehicleContract`) with native `ProximityPrompt` entry, keyboard/gamepad/touch steering, reticle-aimed cannon fire, server-validated `VehicleControl` messages, raycast-cleared exit, disabled-seat hijack protection, automatic AI resumption, and vehicle-scale camera framing.
+- Reusable client-local energy-stream presentation (`CombatController`) using three animated `Beam` layers, travelling particles, mouth energy, impact sparks/smoke, endpoint lighting, and cancel-safe fade tweens without visible beam Parts.
 - Master execution blueprint and milestone goal list (`M0–M8`) in `docs/IMPLEMENTATION_PLAN.md` covering the Command Overlook Waiting Area, iPad-first menus, Shuffle-Bag Dice Roll, Stage-1 Mobilization capture, manual street/rooftop turret placement, Kaiju Bio-Energy/Evolution branches, vehicle ecosystem, hybrid modular dynamic destruction, massive 4-city scale, and diverse original Kaiju roster.
 - Post-slice ethical monetization reference in `docs/MONETIZATION.md` (zero pay-to-win, zero paid Kaiju selection, transparent cosmetics, Private Server host controls, and realistic Creator Rewards/DevEx expectations).
 - Four-second server-owned Beam channel with rate-limited aim updates, fixed-rate destructive samples, reusable thick beam presentation, impact sparks, and right-click input.
@@ -103,6 +105,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Security
 
+- Tank entry validates human role, allegiance, life, occupancy, and server-measured range; unoccupied `VehicleSeat` instances stay disabled and reject unprompted occupants; driving and cannon requests validate active driver identity, monotonic sequence, finite/clamped inputs, cadence, round state, and vehicle state.
 - Quarantined, inspected, and removed a free `Mire Godzilla` fan model rather than shipping protected IP, four embedded scripts/modules, and an unprofiled 119-mesh enemy.
 - Turret registration now rejects malformed motor chains and any unanchored visual part outside the expected anchored-root assembly.
 - Client ability requests are type-, state-, cooldown-, character-, rate-, and server-hitbox validated.

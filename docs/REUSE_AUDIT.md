@@ -200,3 +200,15 @@ No dependency, external asset, texture, paid service, or new permission is added
 | Third-party terrain/city plugin | Creator Store and external editor plugins | **Do not add** | Native tools already solve the authoring requirement with less security, maintenance, provenance, and cost surface. |
 
 No dependency, external asset, paid service, or new runtime permission is added. Replacement plan: split the map into additional district model sources only if file size, merge contention, or streaming ownership makes the two-source layout measurably inadequate.
+
+## 2026-08-02 — Beam presentation and drivable-tank audit
+
+| Need | Candidate | Decision | Reason |
+| --- | --- | --- | --- |
+| Continuous beam body | Native layered `Beam` objects between two attachments | **Use** | Directly follows moving mouth/impact endpoints, supports animated textures and widths, creates no collidable beam geometry, and replaces the existing rectangular Parts without a dependency. |
+| Beam turbulence and impact | Native bounded `ParticleEmitter` and `PointLight` instances | **Use** | One reusable client-local effect stack provides motion, mouth charge, sparks, smoke, and light while authoritative casts remain unchanged. Built-in Roblox textures avoid a new asset/licence dependency. |
+| Human tank input | Native `VehicleSeat`, `ProximityPrompt`, and `ContextActionService` | **Use** | Reuses Roblox's occupant, contextual interaction, keyboard/gamepad, and touch pathways while the existing service continues to own motion and attacks. |
+| Physics vehicle/chassis package | Creator Store vehicle kits and general chassis frameworks | **Reject for this slice** | They would replace the already-proven route/AI/projectile contract, add unknown scripts and physics/network ownership, and require asset/licence/security review without answering the control-handoff hypothesis better. |
+| Custom unanchored chassis | Original constraints and client network ownership | **Defer** | A full physics vehicle is materially larger and creates latency, collision, exploit, and mobile-tuning work. Consider it only if the bounded anchored prototype fails the driving-feel gate. |
+
+No external asset, runtime dependency, paid service, royalty, revenue share, or new permission is added. Replacement plan: retain the driver/AI state and validated input contract if later profiling justifies an original constrained chassis; replace only motion presentation and visual descendants.

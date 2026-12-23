@@ -11,6 +11,7 @@ local EnemyEffectsController = require(script.Controllers.EnemyEffectsController
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local RoundController = require(script.Controllers.RoundController)
 local TurretEffectsController = require(script.Controllers.TurretEffectsController)
+local VehicleController = require(script.Controllers.VehicleController)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local roundStateRemote = remotes:WaitForChild("RoundState") :: RemoteEvent
@@ -18,6 +19,7 @@ local abilityRequestRemote = remotes:WaitForChild("AbilityRequest") :: RemoteEve
 local abilityResultRemote = remotes:WaitForChild("AbilityResult") :: RemoteEvent
 local destructionStateRemote = remotes:WaitForChild("DestructionState") :: RemoteEvent
 local turretFiredRemote = remotes:WaitForChild("TurretFired") :: RemoteEvent
+local vehicleControlRemote = remotes:WaitForChild("VehicleControl") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local aimController = AimController.new()
@@ -28,6 +30,7 @@ local destructionController = DestructionController.new(destructionStateRemote)
 local enemyEffectsController = EnemyEffectsController.new()
 local factoryObjectiveController = FactoryObjectiveController.new()
 local turretEffectsController = TurretEffectsController.new(turretFiredRemote)
+local vehicleController = VehicleController.new(vehicleControlRemote, aimController)
 
 roundController:Start()
 aimController:Start()
@@ -37,6 +40,7 @@ destructionController:Start()
 enemyEffectsController:Start()
 factoryObjectiveController:Start()
 turretEffectsController:Start()
+vehicleController:Start()
 
 -- Never load Studio-only test dependencies in a live client. In particular,
 -- this lets the HUD and controls start even though StudioTestService does not

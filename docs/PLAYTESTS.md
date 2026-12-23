@@ -653,3 +653,23 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
 - The exact artifact overwrote the existing `Kaiju Citybreakers` place (`137103245194702`) at 15:17 BST. Studio displayed `Successfully published!`.
 - Studio granted the destination experience access to the nine requested asset IDs (`5590111085`, `5590111156`, `5590111209`, `5590112509`, `5590111661`, `5590112408`, `5590111714`, `5590112161`, and `5590112319`) before completing the upload.
 - The experience remains private. An unauthenticated production-page check therefore returned `Content not accessible`, and the Mac locked before an authenticated Roblox-client smoke could begin. A fresh owner-device session remains required for live-server bootstrap, aim feel, capture interaction, vehicle behavior, beam impact, and representative-device performance.
+
+## 2026-12-23 — M0 tank possession & particle-beam initial Studio probe
+
+- Branch: `feat/m0-tank-and-beam` (restored code from preservation snapshot `cbbc444`).
+- Environment: Roblox Studio `0.751.0.7511598`, single-server/single-client Play on local `build/KaijuCitybreakers.rbxlx`; **zero human testers**.
+
+### Results (pre-fix probe)
+
+- Booted cleanly to `Active` with `0` project-script errors (`1` articulated rogue kaiju, `4` capturable turrets, `1` dormant factory `Neutral/Operational/seq=0`, `VehicleControl` remote present, Brontide bounds `44.8 × 66.6 × 75.0`).
+- Particle-stream Beam fired cleanly via `R`, collapsed `7` destructible structures across its sweep (`north_tower`, `feel_lab_wall`, `market_east`, `gate_tower_east`, `canal_east_block`, `south_tower`, `harbour_substation`), and kept `0` leftover beam Parts in `Workspace` (`1` `BrontideBeamOrigin`, `1` `BrontideBeamImpact`, `3` `Beam` instances, `4` `ParticleEmitter` instances, all cleanly faded/disabled after completion).
+- Factory captured under `Human` role (`Neutral -> Human/Captured`, `SpawnSequence = 1`) and spawned `Tank_1` (`OwnerTeam = Human`, `VehicleState = Advancing`, anchored `DriverSeat`, enabled `DrivePrompt`).
+- **Defects caught and fixed in `feat/m0-tank-and-beam`:**
+  1. `VehicleSeat.Disabled` defaulted to `false`, allowing direct seating to bypass `DrivePrompt` and leave `DriverUserId = 0` / `VehicleState = Advancing`. Fixed in `FactoryService.luau` (`Disabled = true` whenever unoccupied; unauthorized occupants unseated cleanly).
+  2. `_releaseDriver(..., true)` placed exiting drivers at a fixed side offset without checking walls. Fixed with multi-direction raycast clearance (`Right`, `-Right`, `-Look`, fallback roof).
+  3. `DrivePrompt` `HoldDuration = 0.2` and `MaxActivationDistance = 16` made boarding a moving AI tank difficult. Tuned to `HoldDuration = 0` and `TankDriverEntryDistance = 20`.
+  4. `CombatController:_finishBeamVisual()` did not cancel active fade tweens when a new Beam started. Fixed by tracking and cancelling `self._beamFadeTweens`.
+
+### Still pending
+
+- Reload freshly rebuilt `build/KaijuCitybreakers.rbxlx` to confirm the four M0 fixes live, measure tank movement latency, run the native two-client regression, and complete the uncoached `1v1` `H9` physical-device playtest before starting `M2` progression.

@@ -12,6 +12,7 @@ VehicleContract.Archetype = table.freeze({
 VehicleContract.State = table.freeze({
 	Advancing = "Advancing",
 	Engaging = "Engaging",
+	PlayerControlled = "PlayerControlled",
 	Defeated = "Defeated",
 })
 
@@ -33,6 +34,21 @@ VehicleContract.Attribute = table.freeze({
 	AimTargetPosition = "AimTargetPosition",
 	AttackKind = "VehicleAttackKind",
 	AttackSequence = "VehicleAttackSequence",
+	DriverUserId = "DriverUserId",
+})
+
+VehicleContract.PlayerAttribute = "ActiveVehicleId"
+
+VehicleContract.ControlAction = table.freeze({
+	Input = "input",
+	Fire = "fire",
+	Exit = "exit",
+})
+
+VehicleContract.Authoring = table.freeze({
+	DriverSeatName = "DriverSeat",
+	DriverPromptName = "DrivePrompt",
+	BarrelName = "Barrel",
 })
 
 return table.freeze(VehicleContract)
