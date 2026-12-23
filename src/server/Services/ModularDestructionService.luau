@@ -3,8 +3,10 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type ChunkRecord = {
 	part: BasePart,
@@ -71,8 +73,10 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 	tower.Parent = folder
 	CollectionService:AddTag(tower, ModularDestructibleContract.Tag)
 
-	-- Positioned in an open test plot clear of existing authored blocks.
-	local origin = Vector3.new(-215, 0, -210)
+	-- The island reserves a downtown block; the feel lab uses an open plot.
+	local origin = if Config.World.LivingIsland
+		then WorldPlan.Get().heroTower.Position
+		else Vector3.new(-215, 0, -210)
 	local idx = 0
 
 	local function addChunk(

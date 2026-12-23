@@ -227,24 +227,35 @@ function EconomyService:SetUpkeepMultiplierProvider(fn: () -> number)
 end
 
 function EconomyService:_awardIntactCityUpkeep()
-	local total = 0
-	local intact = 0
+	-- Commanders are paid for the city they are defending, not the whole island.
+	local total = {} :: { [string]: number }
+	local intact = {} :: { [string]: number }
 	for _, instance in CollectionService:GetTagged(DestructibleContract.Tag) do
-		if instance:IsA("Model") then
-			total += 1
+		local cityId = instance:GetAttribute("HomeCityId")
+		if type(cityId) == "string" then
+			total[cityId] = (total[cityId] or 0) + 1
 			if instance:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed" then
-				intact += 1
+				intact[cityId] = (intact[cityId] or 0) + 1
 			end
 		end
 	end
-	local ratio = if total > 0 then intact / total else 0
 	local mult = if self._getUpkeepMultiplier then self._getUpkeepMultiplier() else 1.0
-	local payout = math.round(
-		(EconomyContract.UpkeepBasePoints + EconomyContract.UpkeepMaxBuildingBonus * ratio) * mult
-	)
 	for _, player in Players:GetPlayers() do
 		if PlayerRole.IsHuman(player) then
-			self:AwardPoints(player, payout)
+			local cityId = player:GetAttribute("AssignedCityId")
+			local ratio = 0
+			if type(cityId) == "string" and total[cityId] then
+				ratio = (intact[cityId] or 0) / total[cityId]
+			end
+			self:AwardPoints(
+				player,
+				math.round(
+					(
+						EconomyContract.UpkeepBasePoints
+						+ EconomyContract.UpkeepMaxBuildingBonus * ratio
+					) * mult
+				)
+			)
 		end
 	end
 end

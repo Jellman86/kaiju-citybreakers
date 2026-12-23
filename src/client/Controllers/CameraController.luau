@@ -193,6 +193,13 @@ function CameraController:_updateCamera()
 		table.insert(cameraFilter, seatedModel)
 	end
 	raycastParams.FilterDescendantsInstances = cameraFilter
+	if PlayerRole.IsKaiju(player) then
+		-- A giant's camera only respects the land; buildings in the way turn
+		-- translucent instead (see CityVisualController).
+		raycastParams.FilterType = Enum.RaycastFilterType.Include
+		raycastParams.FilterDescendantsInstances = { Workspace.Terrain }
+		raycastParams.IgnoreWater = true
+	end
 
 	local collision =
 		Workspace:Raycast(focusPosition, desiredPosition - focusPosition, raycastParams)

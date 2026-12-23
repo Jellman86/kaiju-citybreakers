@@ -37,13 +37,26 @@
     },
     "Workspace": {
       "$properties": {
-        "StreamingEnabled": true
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 320,
+        "StreamingTargetRadius": 2600,
+        "StreamingIntegrityMode": "Disabled",
+        "FallenPartsDestroyHeight": -450
       },
       "Terrain": {
         "$path": "src/world/Terrain.rbxmx"
       },
       "KaijuFeelLab": {
         "$path": "src/world/KaijuFeelLab.rbxmx"
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": false,
+        "ClockTime": 16.6
       }
     }
   }

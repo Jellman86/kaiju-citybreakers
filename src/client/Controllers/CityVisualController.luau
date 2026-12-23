@@ -1,0 +1,717 @@
+--!strict
+
+-- Draws every building in WorldPlan locally. Each one is a silhouette, a banded
+-- mid model or a full facade depending on distance, and swaps happen inside a
+-- small per-frame budget. The server only ever sees collision boxes.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local BuildingKit = require(script.Parent.Parent.World.BuildingKit)
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+type BuildingPlan = WorldPlan.BuildingPlan
+type Built = BuildingKit.Built
+
+type Wound = { offset: CFrame, radius: number }
+
+type Record = {
+	plan: BuildingPlan,
+	center: Vector3,
+	reach: number,
+	detail: number,
+	wanted: number,
+	distance: number,
+	built: Built?,
+	silhouette: Built?,
+	rubble: Built?,
+	collapsed: boolean,
+	collapsing: boolean,
+	health: number,
+	wounds: { Wound },
+	faded: boolean,
+	queued: boolean,
+	smoke: BasePart?,
+}
+
+local CityVisualController = {}
+CityVisualController.__index = CityVisualController
+
+local NEAR_DISTANCE = 430
+local MID_DISTANCE = 1050
+local HYSTERESIS = 60
+local BUILD_BUDGET_SECONDS = 0.0024
+local SCAN_PER_FRAME = 150
+local MAXIMUM_WOUNDS = 7
+local FADE_TRANSPARENCY = 0.82
+local FALLING_PIECES = 8
+
+local GREY_DUST = Color3.fromRGB(176, 168, 156)
+
+function CityVisualController.new(destructionStateRemote: RemoteEvent)
+	local self = setmetatable({}, CityVisualController)
+	self._remote = destructionStateRemote
+	self._records = {} :: { Record }
+	self._byId = {} :: { [string]: Record }
+	self._queue = {} :: { Record }
+	self._scanIndex = 1
+	self._folder = nil :: Folder?
+	self._connections = {} :: { RBXScriptConnection }
+	self._structureConnections = {} :: { [Instance]: RBXScriptConnection }
+	self._quality = if UserInputService.TouchEnabled then 0.8 else 1
+	self._frameTime = 1 / 60
+	self._nearby = {} :: { Record }
+	self._ready = false
+	return self
+end
+
+function CityVisualController:GetQuality(): number
+	return self._quality
+end
+
+function CityVisualController:IsReady(): boolean
+	return self._ready
+end
+
+local function setFade(built: Built, faded: boolean)
+	for _, part in built.parts do
+		part.LocalTransparencyModifier = if faded then FADE_TRANSPARENCY else 0
+	end
+end
+
+local function woundParts(record: Record, wound: Wound, parent: Instance): { BasePart }
+	-- A blackened cavity ringed with broken wall and embers.
+	local created = {} :: { BasePart }
+	local frame = record.plan.cframe * wound.offset
+	local random = Random.new(math.floor(wound.offset.X * 91 + wound.offset.Y * 37) % 100000 + 1)
+	local radius = wound.radius
+	local function add(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Size = size
+		part.CFrame = frame * offset
+		part.Color = color
+		part.Material = material
+		part.Parent = parent
+		table.insert(created, part)
+	end
+	for _ = 1, 3 do
+		add(
+			Vector3.new(
+				radius * random:NextNumber(1, 1.5),
+				radius * random:NextNumber(0.9, 1.3),
+				1.4
+			),
+			CFrame.new(
+				random:NextNumber(-0.25, 0.25) * radius,
+				random:NextNumber(-0.25, 0.25) * radius,
+				0
+			) * CFrame.Angles(0, 0, random:NextNumber(0, 3.14)),
+			Color3.fromRGB(33, 30, 31),
+			Enum.Material.Slate
+		)
+	end
+	for index = 1, 6 do
+		local angle = index / 6 * math.pi * 2 + random:NextNumber(-0.3, 0.3)
+		add(
+			Vector3.new(radius * 0.4, radius * random:NextNumber(0.25, 0.5), 2.4),
+			CFrame.new(math.cos(angle) * radius * 0.72, math.sin(angle) * radius * 0.68, -0.3)
+				* CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(-0.4, 0.4), angle),
+			Color3.fromRGB(126, 118, 110),
+			Enum.Material.Concrete
+		)
+	end
+	for _ = 1, 3 do
+		add(
+			Vector3.new(random:NextNumber(0.8, 2.2), random:NextNumber(0.5, 1.2), 0.6),
+			CFrame.new(
+				random:NextNumber(-0.4, 0.4) * radius,
+				random:NextNumber(-0.45, 0.2) * radius,
+				-0.9
+			),
+			Color3.fromRGB(255, 122, 40),
+			Enum.Material.Neon
+		)
+	end
+	return created
+end
+
+local function addSmoke(record: Record, parent: Instance): BasePart
+	local size = record.plan.size
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.new(size.X * 0.4, 1, size.Z * 0.4)
+	part.CFrame = record.plan.cframe * CFrame.new(0, size.Y * 0.9, 0)
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(58, 54, 54))
+	smoke.Rate = 6
+	smoke.Lifetime = NumberRange.new(5, 8)
+	smoke.Speed = NumberRange.new(12, 18)
+	smoke.SpreadAngle = Vector2.new(9, 9)
+	smoke.Acceleration = Vector3.new(4, 2, 0)
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 7),
+		NumberSequenceKeypoint.new(1, 30),
+	})
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-14, 14)
+	smoke.Parent = part
+	part.Parent = parent
+	return part
+end
+
+function CityVisualController:_clearBuilt(record: Record)
+	if record.built then
+		record.built.model:Destroy()
+		record.built = nil
+	end
+	if record.rubble then
+		record.rubble.model:Destroy()
+		record.rubble = nil
+	end
+	record.smoke = nil
+	record.faded = false
+end
+
+-- Structures under half health lean and smoke, so remaining strength is legible.
+function CityVisualController:_applyWear(record: Record)
+	local built = record.built
+	if not built or record.collapsed or record.collapsing then
+		return
+	end
+	local plan = record.plan
+	local missing = 1 - math.clamp(record.health / plan.health, 0, 1)
+	if missing >= 0.5 then
+		if not record.smoke and record.detail >= 1 then
+			record.smoke = addSmoke(record, built.model)
+		end
+	elseif record.smoke then
+		record.smoke:Destroy()
+		record.smoke = nil
+	end
+end
+
+function CityVisualController:_applyDetail(record: Record)
+	local folder = self._folder
+	if not folder or record.collapsing then
+		return
+	end
+	local detail = record.wanted
+	record.detail = detail
+	self:_clearBuilt(record)
+
+	if record.collapsed then
+		if record.silhouette then
+			record.silhouette.model.Parent = nil
+		end
+		if detail >= 1 then
+			local rubble = BuildingKit.BuildRubble(record.plan)
+			rubble.model.Parent = folder
+			record.rubble = rubble
+		end
+		return
+	end
+
+	if detail == 0 then
+		local silhouette = record.silhouette
+		if not silhouette then
+			silhouette = BuildingKit.BuildSilhouette(record.plan)
+			record.silhouette = silhouette
+		end
+		silhouette.model.Parent = folder
+		return
+	end
+
+	local built = BuildingKit.Build(record.plan, detail)
+	for _, wound in record.wounds do
+		for _, part in woundParts(record, wound, built.model) do
+			table.insert(built.parts, part)
+		end
+	end
+	built.model.Parent = folder
+	record.built = built
+	if record.silhouette then
+		record.silhouette.model.Parent = nil
+	end
+	self:_applyWear(record)
+end
+
+function CityVisualController:_enqueue(record: Record)
+	if not record.queued then
+		record.queued = true
+		table.insert(self._queue, record)
+	end
+end
+
+function CityVisualController:_wantedDetail(record: Record, cameraPosition: Vector3): number
+	local distance = math.max(0, (record.center - cameraPosition).Magnitude - record.reach)
+	record.distance = distance
+	local quality = self._quality
+	local near = NEAR_DISTANCE * quality
+	local mid = MID_DISTANCE * quality
+	local slack = if record.detail == 2 then HYSTERESIS else 0
+	if distance < near + slack then
+		return 2
+	end
+	slack = if record.detail >= 1 then HYSTERESIS else 0
+	return if distance < mid + slack then 1 else 0
+end
+
+function CityVisualController:_scan(cameraPosition: Vector3)
+	local records = self._records
+	local total = #records
+	if total == 0 then
+		return
+	end
+	for _ = 1, math.min(SCAN_PER_FRAME, total) do
+		local record = records[self._scanIndex]
+		self._scanIndex = self._scanIndex % total + 1
+		local wanted = self:_wantedDetail(record, cameraPosition)
+		if wanted ~= record.detail then
+			record.wanted = wanted
+			self:_enqueue(record)
+		end
+		if self._scanIndex == 1 then
+			local nearby = {} :: { Record }
+			for _, candidate in records do
+				if candidate.distance < 190 then
+					table.insert(nearby, candidate)
+				end
+			end
+			self._nearby = nearby
+			table.sort(self._queue, function(a, b)
+				return a.distance > b.distance
+			end)
+		end
+	end
+end
+
+function CityVisualController:_drain(budget: number)
+	local startedAt = os.clock()
+	local queue = self._queue
+	while #queue > 0 do
+		local record = table.remove(queue) :: Record
+		record.queued = false
+		if record.wanted ~= record.detail and not record.collapsing then
+			self:_applyDetail(record)
+		end
+		if os.clock() - startedAt > budget then
+			return
+		end
+	end
+end
+
+local function segmentHitsBox(a: Vector3, b: Vector3, frame: CFrame, half: Vector3): boolean
+	local origin = frame:PointToObjectSpace(a)
+	local direction = frame:VectorToObjectSpace(b - a)
+	local enter, exit = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		local o = (origin :: any)[axis] :: number
+		local d = (direction :: any)[axis] :: number
+		local h = (half :: any)[axis] :: number
+		if math.abs(d) < 1e-5 then
+			if math.abs(o) > h then
+				return false
+			end
+		else
+			local t1, t2 = (-h - o) / d, (h - o) / d
+			if t1 > t2 then
+				t1, t2 = t2, t1
+			end
+			enter, exit = math.max(enter, t1), math.min(exit, t2)
+			if enter > exit then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Buildings between the camera and the player's body turn ghostly instead of
+-- shoving the camera around, which matters when the player is a giant.
+function CityVisualController:_updateFading(cameraPosition: Vector3)
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	for _, record in self._nearby do
+		local built = record.built
+		if built and not record.collapsed then
+			local blocked = false
+			if root and root:IsA("BasePart") then
+				local size = record.plan.size
+				blocked = segmentHitsBox(
+					cameraPosition,
+					root.Position,
+					record.plan.cframe * CFrame.new(0, size.Y / 2, 0),
+					size / 2 + Vector3.new(2, 2, 2)
+				)
+			end
+			if blocked ~= record.faded then
+				record.faded = blocked
+				setFade(built, blocked)
+			end
+		end
+	end
+end
+
+function CityVisualController:_collapse(record: Record)
+	if record.collapsed then
+		return
+	end
+	record.collapsed = true
+	local built = record.built
+	local plan = record.plan
+	local size = plan.size
+	local base = plan.cframe
+	if not built or record.detail == 0 then
+		self:_applyDetail(record)
+		return
+	end
+
+	record.collapsing = true
+	if record.faded then
+		record.faded = false
+		setFade(built, false)
+	end
+	local random = Random.new()
+	local lean =
+		CFrame.Angles(math.rad(random:NextNumber(-8, 8)), 0, math.rad(random:NextNumber(-8, 8)))
+	local duration = 1.15 + size.Y / 130
+	local footprint = Vector3.new(size.X * 1.1, 2, size.Z * 1.1)
+	local dustSize = math.clamp(size.Y * 0.22, 12, 44)
+
+	CameraShake.AddAt(base.Position, 0.35 + size.Y / 320, 520)
+	DustPool.Burst(base * CFrame.new(0, 4, 0), {
+		count = 26,
+		size = dustSize,
+		speed = 34,
+		lifetime = 4.5,
+		color = GREY_DUST,
+		area = footprint,
+	})
+	DustPool.Burst(base * CFrame.new(0, size.Y * 0.55, 0), {
+		count = 16,
+		size = dustSize * 0.7,
+		speed = 18,
+		lifetime = 3,
+		color = GREY_DUST,
+		area = Vector3.new(size.X, size.Y * 0.4, size.Z),
+	})
+
+	-- Shed some cladding outwards before the frame goes down.
+	local shed = 0
+	for index = #built.parts, 1, -1 do
+		local part = built.parts[index]
+		if shed >= FALLING_PIECES then
+			break
+		end
+		if not built.core[part] and part.Size.Magnitude < 42 and random:NextNumber() < 0.4 then
+			shed += 1
+			table.remove(built.parts, index)
+			part.Parent = self._folder
+			part.Anchored = false
+			part.AssemblyLinearVelocity = (part.Position - base.Position)
+					* Vector3.new(1, 0, 1)
+					* 0.9
+				+ Vector3.new(0, random:NextNumber(10, 30), 0)
+			part.AssemblyAngularVelocity = Vector3.new(
+				random:NextNumber(-3, 3),
+				random:NextNumber(-3, 3),
+				random:NextNumber(-3, 3)
+			)
+			task.delay(2.6, function()
+				part:Destroy()
+			end)
+		end
+	end
+
+	task.spawn(function()
+		local offsets = table.create(#built.parts) :: { CFrame }
+		for index, part in built.parts do
+			offsets[index] = base:ToObjectSpace(part.CFrame)
+		end
+		local elapsed = 0
+		local puffed = false
+		local frames = table.create(#built.parts) :: { CFrame }
+		while elapsed < duration do
+			local dt = RunService.Heartbeat:Wait()
+			elapsed += dt
+			local t = math.min(elapsed / duration, 1)
+			local drop = (size.Y + 8) * t * t
+			local shake = (1 - t) * 0.7
+			local frame = base
+				* CFrame.new(
+					random:NextNumber(-shake, shake),
+					-drop,
+					random:NextNumber(-shake, shake)
+				)
+				* CFrame.new():Lerp(lean, t)
+			for index, offset in offsets do
+				frames[index] = frame * offset
+			end
+			workspace:BulkMoveTo(built.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			if t > 0.6 and not puffed then
+				puffed = true
+				DustPool.Burst(base * CFrame.new(0, 3, 0), {
+					count = 30,
+					size = dustSize * 1.2,
+					speed = 42,
+					lifetime = 6,
+					color = GREY_DUST,
+					area = footprint,
+				})
+			end
+		end
+		record.collapsing = false
+		record.wanted = record.detail
+		self:_applyDetail(record)
+	end)
+end
+
+function CityVisualController:_restore(record: Record)
+	if not record.collapsed and #record.wounds == 0 and record.health == record.plan.health then
+		return
+	end
+	record.collapsed = false
+	record.health = record.plan.health
+	table.clear(record.wounds)
+	if not record.collapsing then
+		record.wanted = record.detail
+		record.detail = -1
+		self:_enqueue(record)
+	end
+end
+
+function CityVisualController:_onImpact(payload: any)
+	if type(payload) ~= "table" or type(payload.structureId) ~= "string" then
+		return
+	end
+	local record = self._byId[payload.structureId]
+	if
+		not record
+		or typeof(payload.position) ~= "Vector3"
+		or typeof(payload.normal) ~= "Vector3"
+	then
+		return
+	end
+	local position, normal = payload.position :: Vector3, payload.normal :: Vector3
+	local radius = if payload.attackType == "Charge"
+		then 15
+		elseif payload.attackType == "Beam" then 8
+		else 12
+	radius = math.min(radius, record.plan.size.Y * 0.35)
+	if record.distance < 700 then
+		DustPool.Burst(
+			CFrame.lookAt(position, position + normal) * CFrame.Angles(-math.pi / 2, 0, 0),
+			{
+				count = 9,
+				size = radius * 0.8,
+				speed = 22,
+				lifetime = 1.8,
+				color = if payload.attackType == "Beam"
+					then Color3.fromRGB(150, 226, 232)
+					else GREY_DUST,
+				spread = 50,
+				glow = if payload.attackType == "Beam" then 0.5 else 0,
+			}
+		)
+	end
+	CameraShake.AddAt(position, if payload.attackType == "Beam" then 0.1 else 0.28, 320)
+	if record.collapsed or math.abs(normal.Y) > 0.6 then
+		return
+	end
+	if #record.wounds >= MAXIMUM_WOUNDS then
+		return
+	end
+	local surface = CFrame.lookAt(position, position + normal)
+	local offset = record.plan.cframe:ToObjectSpace(surface)
+	for _, existing in record.wounds do
+		if (existing.offset.Position - offset.Position).Magnitude < radius * 0.6 then
+			return
+		end
+	end
+	local wound: Wound = { offset = offset, radius = radius }
+	table.insert(record.wounds, wound)
+	local built = record.built
+	if built and record.detail == 2 and not record.collapsing then
+		for _, part in woundParts(record, wound, built.model) do
+			table.insert(built.parts, part)
+		end
+	end
+end
+
+function CityVisualController:_watchStructure(instance: Instance)
+	local id = instance:GetAttribute(CityState.BlueprintAttribute)
+	local record = if type(id) == "string" then self._byId[id] else nil
+	if not record or self._structureConnections[instance] then
+		return
+	end
+	local function sync()
+		local health = instance:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
+		if type(health) == "number" then
+			record.health = health
+			if health >= record.plan.health and #record.wounds > 0 and not record.collapsed then
+				self:_restore(record)
+			else
+				self:_applyWear(record)
+			end
+		end
+	end
+	self._structureConnections[instance] = instance
+		:GetAttributeChangedSignal(DestructibleContract.Attribute.CurrentHealth)
+		:Connect(sync)
+	sync()
+end
+
+function CityVisualController:_updateQuality(dt: number)
+	-- Trade draw distance for frame rate instead of letting slow devices stutter.
+	self._frameTime += (dt - self._frameTime) * 0.02
+	if self._frameTime > 1 / 38 then
+		self._quality = math.max(0.45, self._quality - dt * 0.04)
+	elseif self._frameTime < 1 / 54 then
+		self._quality = math.min(
+			if UserInputService.TouchEnabled then 0.95 else 1.2,
+			self._quality + dt * 0.012
+		)
+	end
+end
+
+function CityVisualController:Start()
+	CameraShake.Start()
+	local folder = Instance.new("Folder")
+	folder.Name = "LocalCityVisuals"
+	folder.Parent = workspace
+	self._folder = folder
+
+	local plan = WorldPlan.Get()
+	for _, building in plan.buildings do
+		local record: Record = {
+			plan = building,
+			center = building.cframe.Position + Vector3.new(0, building.size.Y / 2, 0),
+			reach = math.max(building.size.X, building.size.Z) / 2,
+			detail = -1,
+			wanted = 0,
+			distance = math.huge,
+			built = nil,
+			silhouette = nil,
+			rubble = nil,
+			collapsed = false,
+			collapsing = false,
+			health = building.health,
+			wounds = {},
+			faded = false,
+			queued = false,
+			smoke = nil,
+		}
+		table.insert(self._records, record)
+		self._byId[building.id] = record
+	end
+
+	task.spawn(function()
+		local state = CityState.GetFolder()
+		local function sync(name: string)
+			local record = self._byId[name]
+			if record then
+				if state:GetAttribute(name) == true then
+					self:_collapse(record)
+				else
+					self:_restore(record)
+				end
+			end
+		end
+		for name in state:GetAttributes() do
+			sync(name)
+		end
+		table.insert(self._connections, state.AttributeChanged:Connect(sync))
+	end)
+
+	for _, instance in CollectionService:GetTagged(DestructibleContract.Tag) do
+		self:_watchStructure(instance)
+	end
+	table.insert(
+		self._connections,
+		CollectionService:GetInstanceAddedSignal(DestructibleContract.Tag)
+			:Connect(function(instance)
+				self:_watchStructure(instance)
+			end)
+	)
+	table.insert(
+		self._connections,
+		CollectionService:GetInstanceRemovedSignal(DestructibleContract.Tag)
+			:Connect(function(instance)
+				local connection = self._structureConnections[instance]
+				if connection then
+					connection:Disconnect()
+					self._structureConnections[instance] = nil
+				end
+			end)
+	)
+	table.insert(
+		self._connections,
+		self._remote.OnClientEvent:Connect(function(payload)
+			self:_onImpact(payload)
+		end)
+	)
+	table.insert(
+		self._connections,
+		RunService.Heartbeat:Connect(function(dt)
+			local camera = workspace.CurrentCamera
+			if not camera then
+				return
+			end
+			local position = camera.CFrame.Position
+			self:_scan(position)
+			-- Catch up quickly after a spawn or evacuation, then settle down.
+			local backlog = #self._queue
+			self:_drain(
+				if backlog > 120 then 0.009 elseif backlog > 40 then 0.005 else BUILD_BUDGET_SECONDS
+			)
+			if not self._ready and self._scanIndex == 1 and backlog == 0 then
+				self._ready = true
+			end
+			self:_updateFading(position)
+			self:_updateQuality(dt)
+		end)
+	)
+end
+
+function CityVisualController:Destroy()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	for _, connection in self._structureConnections do
+		connection:Disconnect()
+	end
+	table.clear(self._structureConnections)
+	if self._folder then
+		self._folder:Destroy()
+		self._folder = nil
+	end
+	table.clear(self._records)
+	table.clear(self._byId)
+	table.clear(self._queue)
+end
+
+return CityVisualController

@@ -45,7 +45,7 @@ CityCoreContract.CityOrder = table.freeze({
 		coreId = "arc_grid_reactor",
 		coreDisplayName = "Grid Reactor Core",
 		perk = CityCoreContract.Perk.TurretOvercharge,
-		fallbackStructureId = "arc_turbine_hall",
+		fallbackStructureId = "core_ArcPowerPlant",
 	}),
 	table.freeze({
 		cityId = "CentralCity",
@@ -53,7 +53,7 @@ CityCoreContract.CityOrder = table.freeze({
 		coreId = "central_command_spire",
 		coreDisplayName = "Command Spire",
 		perk = CityCoreContract.Perk.EconomyBoost,
-		fallbackStructureId = "north_tower",
+		fallbackStructureId = "core_CentralCity",
 	}),
 	table.freeze({
 		cityId = "AzureHarbour",
@@ -61,7 +61,7 @@ CityCoreContract.CityOrder = table.freeze({
 		coreId = "azure_aero_hangar",
 		coreDisplayName = "Aero-Naval Hangar",
 		perk = CityCoreContract.Perk.AirSortieBoost,
-		fallbackStructureId = "azure_marina_hotel",
+		fallbackStructureId = "core_AzureHarbour",
 	}),
 	table.freeze({
 		cityId = "TitanFortress",
@@ -69,7 +69,7 @@ CityCoreContract.CityOrder = table.freeze({
 		coreId = "titan_aegis_pylon",
 		coreDisplayName = "Aegis Shield Pylon",
 		perk = CityCoreContract.Perk.AegisShield,
-		fallbackStructureId = "titan_park_pavilion",
+		fallbackStructureId = "core_TitanFortress",
 	}),
 } :: { CityDefinition })
 

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
@@ -110,6 +111,7 @@ function CombatService.new(
 	self._rateStates = {} :: { [Player]: RateState }
 	self._lastContactDamage = {} :: { [Player]: number }
 	self._contactAccumulator = 0
+	self._trampleAccumulator = 0
 	self._connections = {} :: { RBXScriptConnection }
 	self._beamSessions = {} :: { [Player]: BeamSession }
 	self._nextBeamToken = 0
@@ -981,6 +983,66 @@ function CombatService:_applyContactDamage()
 	end
 end
 
+-- Low-rise buildings crumble under a walking kaiju. The server finds them, so a
+-- client can never nominate what it stepped on.
+function CombatService:_applyTrample()
+	if self._roundService:GetPhase() ~= "Active" then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		if not PlayerRole.IsKaiju(player) then
+			continue
+		end
+		local character, rootPart = self:_getLivingCharacter(player)
+		if not character or not rootPart then
+			continue
+		end
+		local velocity = rootPart.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		if velocity.Magnitude < 4 then
+			continue
+		end
+		local overlapParams = OverlapParams.new()
+		overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+		overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+		overlapParams.FilterDescendantsInstances = { character }
+		local crushed = 0
+		local seen = {} :: { [Model]: boolean }
+		for _, part in
+			workspace:GetPartBoundsInBox(
+				CFrame.new(rootPart.Position + velocity.Unit * 6),
+				Config.Combat.TrampleSize,
+				overlapParams
+			)
+		do
+			local structure = findDestructible(part)
+			if
+				structure
+				and not seen[structure]
+				and structure:GetAttribute(CityState.CrushableAttribute) == true
+			then
+				seen[structure] = true
+				if
+					self._destructionService:Damage(
+						player,
+						structure,
+						Config.Combat.TrampleDamage,
+						{
+							attackType = "Charge",
+							position = part.Position,
+							normal = Vector3.yAxis,
+						}
+					)
+				then
+					crushed += 1
+					if crushed >= Config.Combat.MaximumTramplesPerStep then
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
 function CombatService:Start()
 	table.insert(
 		self._connections,
@@ -991,6 +1053,11 @@ function CombatService:Start()
 	table.insert(
 		self._connections,
 		RunService.Heartbeat:Connect(function(deltaTime)
+			self._trampleAccumulator += deltaTime
+			if self._trampleAccumulator >= Config.Combat.TrampleIntervalSeconds then
+				self._trampleAccumulator = 0
+				self:_applyTrample()
+			end
 			self._contactAccumulator += deltaTime
 			if self._contactAccumulator < Config.MixedScale.ContactQueryIntervalSeconds then
 				return

@@ -486,6 +486,21 @@ end
 local KaijuService = {}
 KaijuService.__index = KaijuService
 
+-- Holds a character still until the ground around its spawn has reached the
+-- client, so nobody drops through terrain that has not streamed in yet.
+local function holdUntilStreamed(player: Player, character: Model, rootPart: BasePart)
+	rootPart.Anchored = true
+	task.spawn(function()
+		pcall(function()
+			player:RequestStreamAroundAsync(rootPart.Position, 5)
+		end)
+		task.wait(0.35)
+		if character.Parent and rootPart.Parent then
+			rootPart.Anchored = false
+		end
+	end)
+end
+
 local function placeCharacterAtSpawn(
 	character: Model,
 	rootPart: BasePart,
@@ -808,7 +823,17 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMaxZoomDistance = Config.StarterKaiju.CameraMaxZoom
 	elseif role == PlayerRole.Human and self._roundActive then
 		character:SetAttribute("KaijuId", nil)
-		if not placeCharacterAtSpawn(character, rootPart, "HumanSpawn") then
+		-- Each commander deploys inside the city they were assigned.
+		local cityId = player:GetAttribute("AssignedCityId")
+		local world = workspace:FindFirstChild(Config.Prototype.WorldName)
+		local citySpawn = `HumanSpawn_{cityId}`
+		if
+			not placeCharacterAtSpawn(
+				character,
+				rootPart,
+				if world and world:FindFirstChild(citySpawn) then citySpawn else "HumanSpawn"
+			)
+		then
 			return
 		end
 		humanoid.MaxHealth = Config.Human.MaxHealth
@@ -847,6 +872,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
 	end
 	humanoid.Health = humanoid.MaxHealth
+	holdUntilStreamed(player, character, rootPart)
 
 	local charConns = self._characterConnections[character]
 	if not charConns then

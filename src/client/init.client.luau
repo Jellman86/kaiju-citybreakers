@@ -5,10 +5,14 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local AimController = require(script.Controllers.AimController)
 local AudioController = require(script.Controllers.AudioController)
 local BuildController = require(script.Controllers.BuildController)
 local CameraController = require(script.Controllers.CameraController)
+local CityDecorController = require(script.Controllers.CityDecorController)
+local CityVisualController = require(script.Controllers.CityVisualController)
 local CombatController = require(script.Controllers.CombatController)
 local DestructionController = require(script.Controllers.DestructionController)
 local EnemyEffectsController = require(script.Controllers.EnemyEffectsController)
@@ -19,6 +23,7 @@ local HudController = require(script.Controllers.HudController)
 local HorizonController = require(script.Controllers.HorizonController)
 local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
 local ModularDestructionController = require(script.Controllers.ModularDestructionController)
+local RotorController = require(script.Controllers.RotorController)
 local RoundController = require(script.Controllers.RoundController)
 local TurretEffectsController = require(script.Controllers.TurretEffectsController)
 local TurretPilotController = require(script.Controllers.TurretPilotController)
@@ -41,6 +46,8 @@ local cityActionRemote = remotes:WaitForChild("CityAction") :: RemoteEvent
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
 local horizonController = HorizonController.new()
+local cityVisualController = CityVisualController.new(destructionStateRemote)
+local cityDecorController = CityDecorController.new(cityVisualController)
 local audioController = AudioController.new()
 local buildController = BuildController.new(turretActionRemote, roundController)
 local evacuationController = EvacuationController.new(cityActionRemote, roundController)
@@ -61,6 +68,16 @@ local vehicleController = VehicleController.new(vehicleControlRemote, aimControl
 roundController:Start()
 hudController:Start()
 horizonController:Start()
+if Config.World.LivingIsland then
+	cityVisualController:Start()
+	cityDecorController:Start()
+	ReplicatedStorage:WaitForChild("CityState")
+	roundController:OnChanged(function(snapshot)
+		if snapshot.phase == "Countdown" then
+			cityDecorController:ResetProps()
+		end
+	end)
+end
 audioController:Start()
 buildController:Start()
 evacuationController:Start()
@@ -76,6 +93,7 @@ factoryObjectiveController:Start()
 turretEffectsController:Start()
 turretPilotController:Start()
 vehicleController:Start()
+RotorController.Start()
 
 -- Disable world ProximityPrompts while seated or piloting so pressing E to
 -- exit a vehicle or turret can never trigger another E prompt behind it.

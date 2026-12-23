@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LocalizedDamage = require(ReplicatedStorage.Shared.LocalizedDamage)
@@ -65,7 +66,8 @@ local function setCollisionProxyActive(proxy: BasePart, active: boolean)
 	proxy.Anchored = true
 	proxy.CanCollide = active
 	proxy.CanTouch = false
-	proxy.CanQuery = false
+	-- Queryable so buildings block turret sight lines and support rooftop guns.
+	proxy.CanQuery = active
 	proxy.CastShadow = false
 end
 
@@ -135,6 +137,10 @@ function DestructionService:_setState(
 	self:_applyCollisionState(record, state)
 	record.structure:SetAttribute(DestructibleContract.Attribute.State, state)
 	record.structure:SetAttribute(DestructibleContract.Attribute.StateSequence, record.sequence)
+	local blueprintId = record.structure:GetAttribute(CityState.BlueprintAttribute)
+	if type(blueprintId) == "string" then
+		CityState.GetFolder():SetAttribute(blueprintId, if state == "Collapsed" then true else nil)
+	end
 
 	if changed and player then
 		self._onStateChanged(player, record.structure, state)

@@ -1,0 +1,622 @@
+--!strict
+
+-- Builds the playable island from WorldPlan. Only gameplay objects are created
+-- here: terrain, collision, health and markers. Clients draw the buildings.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local TerrainSculptor = require(script.Parent.Parent.World.TerrainSculptor)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+type BuildingPlan = WorldPlan.BuildingPlan
+type CityPlan = WorldPlan.CityPlan
+
+local LivingWorldService = {}
+LivingWorldService.__index = LivingWorldService
+
+local TURRET_SCALE = 2.1
+local BOUNDARY_RADIUS = 2230
+local BOUNDARY_SEGMENTS = 28
+
+local function makePart(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Anchored = true
+	part.CanTouch = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function makeProxy(
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	parent: Instance,
+	collide: boolean
+): Part
+	local part = makePart(name, size, cframe, parent)
+	part.Transparency = 1
+	part.CanCollide = collide
+	part.CanQuery = false
+	part.CastShadow = false
+	return part
+end
+
+local function groundAt(position: Vector3): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(
+		Vector3.new(position.X, position.Y + 200, position.Z),
+		Vector3.new(0, -500, 0),
+		params
+	)
+	return if hit then hit.Position.Y else position.Y
+end
+
+local function buildStructure(plan: BuildingPlan): Model
+	local size = plan.size
+	local structure = Instance.new("Model")
+	structure.Name = plan.id
+	structure.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	structure:SetAttribute(DestructibleContract.Attribute.StructureId, plan.id)
+	structure:SetAttribute(DestructibleContract.Attribute.MaxHealth, plan.health)
+	structure:SetAttribute(DestructibleContract.Attribute.EnergyValue, plan.energy)
+	structure:SetAttribute(DestructibleContract.Attribute.MaterialProfile, plan.material)
+	structure:SetAttribute(DestructibleContract.Attribute.DamageSurfaceProfile, plan.surface)
+	structure:SetAttribute(CityState.BlueprintAttribute, plan.id)
+	structure:SetAttribute("HomeCityId", plan.cityId)
+	if plan.crushable then
+		structure:SetAttribute(CityState.CrushableAttribute, true)
+	end
+
+	local visuals = Instance.new("Model")
+	visuals.Name = "Visuals"
+	for _, name in { "Intact", "Damaged", "Collapsed" } do
+		local variant = Instance.new("Model")
+		variant.Name = name
+		variant.Parent = visuals
+	end
+	visuals.Parent = structure
+
+	local collision = Instance.new("Model")
+	collision.Name = "Collision"
+	local center = plan.cframe * CFrame.new(0, size.Y / 2, 0)
+	local intact = makeProxy("IntactProxy", size, center, collision, true)
+	if plan.crushable then
+		CollectionService:AddTag(intact, PlayerRole.HumanScaleGeometryTag)
+	end
+	makeProxy(
+		"CollapsedProxy",
+		Vector3.new(size.X * 0.8, 2, size.Z * 0.8),
+		plan.cframe * CFrame.new(0, 1, 0),
+		collision,
+		false
+	)
+	collision.Parent = structure
+
+	local hitboxSize = size + Vector3.new(2, 1, 2)
+	local hitbox = makeProxy("DamageHitbox", hitboxSize, center, structure, false)
+	hitbox.CanQuery = true
+	local origin = Instance.new("Attachment")
+	origin.Name = "FxOrigin"
+	origin.Parent = hitbox
+	structure.PrimaryPart = hitbox
+	return structure
+end
+
+function LivingWorldService.new()
+	local self = setmetatable({}, LivingWorldService)
+	self._world = nil :: Instance?
+	return self
+end
+
+function LivingWorldService:_buildCities(world: Instance, plan: WorldPlan.Plan)
+	local folder = Instance.new("Folder")
+	folder.Name = "Cities"
+	folder.Parent = world
+	local startedAt = os.clock()
+	for _, building in plan.buildings do
+		local structure = buildStructure(building)
+		structure.Parent = folder
+		CollectionService:AddTag(structure, DestructibleContract.Tag)
+		if os.clock() - startedAt > 0.03 then
+			task.wait()
+			startedAt = os.clock()
+		end
+	end
+end
+
+function LivingWorldService:_placeTurrets(
+	world: Instance,
+	plan: WorldPlan.Plan,
+	templates: { [string]: Model }
+)
+	local folder = Instance.new("Folder")
+	folder.Name = "Turrets"
+	folder.Parent = world
+	local rotation = { "Cannon", "MachineGun", "Rocket", "Cannon", "Minigun", "Rocket" }
+	for _, city in plan.cities do
+		for index, site in city.turretSites do
+			local archetype = rotation[(index - 1) % #rotation + 1]
+			local template = templates[archetype]
+			if not template then
+				continue
+			end
+			local turret = template:Clone()
+			turret.Name = `{city.cityId}_{archetype}_{index}`
+			turret:SetAttribute(
+				TurretContract.Attribute.Id,
+				`{string.lower(city.cityId)}_turret_{index}`
+			)
+			turret:SetAttribute("HomeCityId", city.cityId)
+			self:_seatOnGround(turret, site, 3)
+			turret.Parent = folder
+			CollectionService:AddTag(turret, TurretContract.Tag)
+
+			-- A raised hexagonal bastion lifts the gun clear of street clutter.
+			for step = 0, 2 do
+				local base = makePart(
+					"TurretBastion",
+					Vector3.new(27, 3, 15.6),
+					CFrame.new(site.Position + Vector3.new(0, 1.5, 0))
+						* CFrame.Angles(0, step * math.pi / 3, 0),
+					folder
+				)
+				base.Color = Color3.fromRGB(96, 101, 108)
+				base.Material = Enum.Material.Concrete
+			end
+		end
+	end
+end
+
+-- Rests a model on the ground using its solid, visible geometry; capture-zone
+-- volumes would otherwise skew the bounding box.
+function LivingWorldService:_seatOnGround(model: Model, site: CFrame, lift: number)
+	local lowest = math.huge
+	for _, descendant in model:GetDescendants() do
+		if
+			descendant:IsA("BasePart")
+			and descendant.Transparency < 0.95
+			and descendant.Name ~= "CaptureZone"
+		then
+			local half = descendant.Size / 2
+			local frame = descendant.CFrame
+			local extent = math.abs(frame.RightVector.Y) * half.X
+				+ math.abs(frame.UpVector.Y) * half.Y
+				+ math.abs(frame.LookVector.Y) * half.Z
+			lowest = math.min(lowest, frame.Position.Y - extent)
+		end
+	end
+	local pivot = model:GetPivot()
+	local offset = pivot.Position.Y - lowest
+	model:PivotTo(
+		CFrame.new(site.Position + Vector3.new(0, lift + offset, 0))
+			* site.Rotation
+			* CFrame.Angles(0, math.pi, 0)
+	)
+end
+
+local function streetRoute(
+	plan: WorldPlan.Plan,
+	city: CityPlan,
+	from: Vector3,
+	towards: Vector3
+): { Vector3 }
+	local positions = {} :: { [number]: Vector3 }
+	local links = {} :: { [number]: { number } }
+	for _, street in plan.streets do
+		if street.cityId == city.cityId then
+			positions[street.fromKey] = street.from
+			positions[street.toKey] = street.to
+			links[street.fromKey] = links[street.fromKey] or {}
+			links[street.toKey] = links[street.toKey] or {}
+			table.insert(links[street.fromKey], street.toKey)
+			table.insert(links[street.toKey], street.fromKey)
+		end
+	end
+	local function nearest(target: Vector3): number
+		local best, bestDistance = 0, math.huge
+		for key, position in positions do
+			local distance = (position - target).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = key, distance
+			end
+		end
+		return best
+	end
+	local start, goal = nearest(from), nearest(towards)
+	local previous = { [start] = start }
+	local queue, head = { start }, 1
+	while head <= #queue and not previous[goal] do
+		local current = queue[head]
+		head += 1
+		for _, neighbour in links[current] do
+			if not previous[neighbour] then
+				previous[neighbour] = current
+				table.insert(queue, neighbour)
+			end
+		end
+	end
+	local route = {} :: { Vector3 }
+	local cursor = if previous[goal] then goal else start
+	while cursor ~= start do
+		table.insert(route, 1, positions[cursor])
+		cursor = previous[cursor]
+	end
+	table.insert(route, 1, positions[start])
+	return route
+end
+
+function LivingWorldService:_placeFactories(world: Instance, plan: WorldPlan.Plan, template: Model?)
+	if not template then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "FactoryObjectives"
+	folder.Parent = world
+	for index, city in plan.cities do
+		local factory = template:Clone()
+		factory.Name = `{city.cityId}Factory`
+		factory:SetAttribute(FactoryContract.Attribute.Id, `factory_{string.lower(city.cityId)}`)
+		factory:SetAttribute(
+			FactoryContract.Attribute.ObjectiveId,
+			`capture_{string.lower(city.cityId)}`
+		)
+		factory:SetAttribute(FactoryContract.Attribute.LaneId, city.cityId)
+		factory:SetAttribute(FactoryContract.Attribute.LinkedStructureId, `factory_{city.cityId}`)
+		factory:SetAttribute("HomeCityId", city.cityId)
+		local yard = city.factory
+		local function move(name: string, offset: CFrame)
+			local part = factory:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				part.CFrame = yard * offset
+			end
+		end
+		move(FactoryContract.Authoring.CaptureZoneName, CFrame.new(0, 0.6, -16))
+		move(FactoryContract.Authoring.TankSpawnName, CFrame.new(0, 2, -30))
+		move(FactoryContract.Authoring.HelicopterSpawnName, CFrame.new(30, 70, -10))
+
+		local inward =
+			city.center:Lerp(Vector3.new(0, city.center.Y, 0), city.radius / city.center.Magnitude)
+		local route = streetRoute(plan, city, yard.Position, inward)
+		for _, info in
+			{
+				{ FactoryContract.Authoring.GroundRouteName, 1 },
+				{ FactoryContract.Authoring.AirRouteName, 80 },
+			}
+		do
+			local routeFolder = factory:FindFirstChild(info[1] :: string)
+			local node = if routeFolder then routeFolder:FindFirstChildWhichIsA("BasePart") else nil
+			if routeFolder and node then
+				local source = node:Clone()
+				routeFolder:ClearAllChildren()
+				for number, position in route do
+					local marker = source:Clone()
+					marker.Name =
+						string.format("%s%02d", FactoryContract.Authoring.NodePrefix, number)
+					marker.CFrame = CFrame.new(position + Vector3.new(0, info[2] :: number, 0))
+					marker.Parent = routeFolder
+				end
+				source:Destroy()
+			end
+		end
+		factory.Parent = folder
+		CollectionService:AddTag(factory, FactoryContract.Tag)
+		if index >= Config.Factories.MaximumActiveFactories then
+			break
+		end
+	end
+end
+
+function LivingWorldService:_placeSpawns(world: Instance, plan: WorldPlan.Plan)
+	local function spawnAt(name: string, frame: CFrame, size: Vector3)
+		local existing = world:FindFirstChild(name)
+		if existing then
+			existing:Destroy()
+		end
+		local location = Instance.new("SpawnLocation")
+		location.Name = name
+		location.Enabled = false
+		location.Anchored = true
+		location.Size = size
+		location.Transparency = 1
+		location.CanCollide = false
+		location.CanQuery = false
+		location.CanTouch = false
+		location.CFrame = CFrame.new(
+			frame.Position.X,
+			groundAt(frame.Position) + size.Y / 2,
+			frame.Position.Z
+		) * frame.Rotation
+		for _, child in location:GetChildren() do
+			child:Destroy()
+		end
+		location.Parent = world
+	end
+	spawnAt("KaijuSpawn", plan.kaijuSpawn, Vector3.new(30, 1, 30))
+	for _, city in plan.cities do
+		spawnAt(`HumanSpawn_{city.cityId}`, city.spawn, Vector3.new(12, 1, 12))
+	end
+	spawnAt("HumanSpawn", plan.cities[1].spawn, Vector3.new(12, 1, 12))
+end
+
+function LivingWorldService:_buildBridges(world: Instance, plan: WorldPlan.Plan)
+	local folder = Instance.new("Folder")
+	folder.Name = "Bridges"
+	folder.Parent = world
+	local steel = Color3.fromRGB(186, 82, 58)
+	for _, highway in plan.highways do
+		local run = {} :: { Vector3 }
+		local function finish()
+			if #run >= 3 then
+				self:_buildBridge(folder, run, highway.halfWidth, steel)
+			end
+			table.clear(run)
+		end
+		for index, point in highway.points do
+			local previous = highway.points[index - 1]
+			local following = highway.points[index + 1]
+			if
+				point.bridge
+				or (previous and previous.bridge)
+				or (following and following.bridge)
+			then
+				table.insert(run, point.position)
+			else
+				finish()
+			end
+		end
+		finish()
+	end
+end
+
+function LivingWorldService:_buildBridge(
+	parent: Instance,
+	points: { Vector3 },
+	halfWidth: number,
+	steel: Color3
+)
+	local model = Instance.new("Model")
+	model.Name = "SuspensionBridge"
+	local function beam(
+		name: string,
+		a: Vector3,
+		b: Vector3,
+		thickness: Vector2,
+		color: Color3,
+		material: Enum.Material,
+		collide: boolean
+	)
+		local part = makePart(
+			name,
+			Vector3.new(thickness.X, thickness.Y, (b - a).Magnitude + 0.6),
+			CFrame.lookAt((a + b) / 2, b),
+			model
+		)
+		part.Color = color
+		part.Material = material
+		part.CanCollide = collide
+		part.CanQuery = collide
+		return part
+	end
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		local drop = Vector3.new(0, -0.9, 0)
+		beam(
+			"Deck",
+			a + drop,
+			b + drop,
+			Vector2.new(halfWidth * 2, 2),
+			Color3.fromRGB(70, 73, 78),
+			Enum.Material.Asphalt,
+			true
+		)
+		local side = (b - a).Unit:Cross(Vector3.yAxis) * (halfWidth - 1)
+		for _, direction in { -1, 1 } do
+			local offset = side * direction + Vector3.new(0, 1.6, 0)
+			beam(
+				"Rail",
+				a + offset,
+				b + offset,
+				Vector2.new(0.8, 2.4),
+				steel,
+				Enum.Material.Metal,
+				true
+			)
+		end
+	end
+	local first, last =
+		math.max(2, math.floor(#points * 0.22)), math.min(#points - 1, math.ceil(#points * 0.8))
+	local crest = 78
+	local function sideAt(index: number): Vector3
+		return (points[math.min(index + 1, #points)] - points[index]).Unit:Cross(Vector3.yAxis)
+			* (halfWidth + 2)
+	end
+	for _, index in { first, last } do
+		local side = sideAt(index)
+		for _, direction in { -1, 1 } do
+			local foot = points[index] + side * direction
+			local leg = makePart(
+				"Tower",
+				Vector3.new(6, crest + 40, 7),
+				CFrame.new(foot + Vector3.new(0, crest / 2 - 20, 0)),
+				model
+			)
+			leg.Color = steel
+			leg.Material = Enum.Material.Metal
+		end
+		for _, height in { 34, crest - 6 } do
+			beam(
+				"Crossbeam",
+				points[index] + side + Vector3.new(0, height, 0),
+				points[index] - side + Vector3.new(0, height, 0),
+				Vector2.new(5, 5),
+				steel,
+				Enum.Material.Metal,
+				false
+			)
+		end
+	end
+	for _, direction in { -1, 1 } do
+		local previous: Vector3? = nil
+		for index = 1, #points do
+			local height
+			if index <= first then
+				height = 3 + (crest - 3) * (index - 1) / math.max(1, first - 1)
+			elseif index >= last then
+				height = 3 + (crest - 3) * (#points - index) / math.max(1, #points - last)
+			else
+				local t = (index - first) / math.max(1, last - first) * 2 - 1
+				height = 12 + (crest - 12) * t * t
+			end
+			local side = sideAt(math.min(index, #points - 1)) * direction
+			local cable = points[index] + side + Vector3.new(0, height, 0)
+			if previous then
+				beam(
+					"Cable",
+					previous,
+					cable,
+					Vector2.new(1.3, 1.3),
+					steel,
+					Enum.Material.Metal,
+					false
+				)
+			end
+			if height > 8 then
+				beam(
+					"Hanger",
+					points[index] + side,
+					cable,
+					Vector2.new(0.5, 0.5),
+					Color3.fromRGB(190, 190, 186),
+					Enum.Material.Metal,
+					false
+				)
+			end
+			previous = cable
+		end
+	end
+	model.Parent = parent
+end
+
+function LivingWorldService:_buildBoundary(world: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Boundary"
+	for index = 1, BOUNDARY_SEGMENTS do
+		local angle = index / BOUNDARY_SEGMENTS * math.pi * 2
+		local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * BOUNDARY_RADIUS
+		makeProxy(
+			"Edge",
+			Vector3.new(2 * math.pi * BOUNDARY_RADIUS / BOUNDARY_SEGMENTS + 20, 1200, 8),
+			CFrame.lookAt(position + Vector3.new(0, 300, 0), Vector3.new(0, 300, 0)),
+			folder,
+			true
+		)
+	end
+	folder.Parent = world
+end
+
+function LivingWorldService:Start()
+	local startedAt = os.clock()
+	local worldName = Config.Prototype.WorldName
+	local authored = workspace:FindFirstChild(worldName)
+
+	-- The feel-lab map still supplies the audited turret, factory and enemy
+	-- templates. Everything else it contains is replaced by the island.
+	local turretTemplates = {} :: { [string]: Model }
+	local factoryTemplate: Model? = nil
+	local kept = {} :: { Instance }
+	if authored then
+		for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
+			local archetype = tagged:GetAttribute(TurretContract.Attribute.Archetype)
+			if
+				tagged:IsA("Model")
+				and type(archetype) == "string"
+				and not turretTemplates[archetype]
+			then
+				local clone = tagged:Clone()
+				CollectionService:RemoveTag(clone, TurretContract.Tag)
+				clone:ScaleTo(clone:GetScale() * TURRET_SCALE)
+				turretTemplates[archetype] = clone
+			end
+		end
+		for _, tagged in CollectionService:GetTagged(FactoryContract.Tag) do
+			if tagged:IsA("Model") and not factoryTemplate then
+				local clone = tagged:Clone()
+				CollectionService:RemoveTag(clone, FactoryContract.Tag)
+				factoryTemplate = clone
+			end
+		end
+		for _, name in { "EnemyTemplates", "GameplayMarkers" } do
+			local folder = authored:FindFirstChild(name)
+			if folder then
+				folder.Parent = nil
+				table.insert(kept, folder)
+			end
+		end
+		authored:Destroy()
+	end
+
+	local world = Instance.new("Folder")
+	world.Name = worldName
+	world.Parent = workspace
+	self._world = world
+
+	local folder = CityState.GetFolder()
+	for name in folder:GetAttributes() do
+		folder:SetAttribute(name, nil)
+	end
+
+	for _, name in { "HeliBody", "HeliTailRotor", "ReconBuggy" } do
+		task.spawn(PropKit.Load, name)
+	end
+	local plan = WorldPlan.Get()
+	local terrainSeconds = TerrainSculptor.Build(workspace.Terrain, plan)
+	self:_buildCities(world, plan)
+	self:_placeTurrets(world, plan, turretTemplates)
+	self:_placeFactories(world, plan, factoryTemplate)
+	self:_placeSpawns(world, plan)
+	self:_buildBridges(world, plan)
+	self:_buildBoundary(world)
+
+	for _, instance in kept do
+		instance.Parent = world
+		if instance.Name == "GameplayMarkers" then
+			for _, marker in instance:GetDescendants() do
+				if marker:IsA("BasePart") and CollectionService:HasTag(marker, "EnemySpawn") then
+					-- The rogue prowls the crater's far shore.
+					local site = Vector3.new(250, 30, -330)
+					marker.CFrame = CFrame.new(site.X, groundAt(site) + 2, site.Z)
+				end
+			end
+		end
+	end
+	for _, template in turretTemplates do
+		template:Destroy()
+	end
+	print(
+		string.format(
+			"[LivingWorldService] %d buildings, %d streets; terrain %.1fs, total %.1fs",
+			#plan.buildings,
+			#plan.streets,
+			terrainSeconds,
+			os.clock() - startedAt
+		)
+	)
+end
+
+return LivingWorldService

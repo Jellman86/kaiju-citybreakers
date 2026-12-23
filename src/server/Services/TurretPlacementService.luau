@@ -14,6 +14,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local TurretPlacementService = {}
 TurretPlacementService.__index = TurretPlacementService
@@ -128,6 +129,21 @@ function TurretPlacementService:_isTooCloseToOtherTurret(position: Vector3): boo
 	return false
 end
 
+function TurretPlacementService:_countOwned(player: Player): number
+	local count = 0
+	for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			tagged:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
+			and tagged:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
+			and tagged:GetAttribute(TurretContract.Attribute.CaptureState)
+				~= TurretContract.State.Destroyed
+		then
+			count += 1
+		end
+	end
+	return count
+end
+
 function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	if self._roundService:GetPhase() ~= "Active" or not PlayerRole.IsHuman(player) then
 		return
@@ -174,6 +190,16 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	end
 	if self:_isTooCloseToOtherTurret(hit.Position) then
 		return
+	end
+	if self:_countOwned(player) >= Config.Turrets.MaximumPlacedPerPlayer then
+		return
+	end
+	if Config.World.LivingIsland then
+		-- Guns belong to the city their commander is assigned to defend.
+		local city = WorldPlan.CityAt(hit.Position)
+		if not city or city.cityId ~= player:GetAttribute("AssignedCityId") then
+			return
+		end
 	end
 
 	local supportStructureId = findAncestorDestructibleId(hit.Instance)

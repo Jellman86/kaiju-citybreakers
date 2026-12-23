@@ -4,6 +4,11 @@ local KAIJU_PROTOTYPE_SCALE = 10
 local KAIJU_METRIC_SCALE = KAIJU_PROTOTYPE_SCALE / 4
 
 local Config = {
+	World = {
+		-- The generated four-city island. Turn off to load the original feel lab.
+		LivingIsland = true,
+	},
+
 	Round = {
 		MinimumPlayers = 1,
 		MaxPlayers = 6,
@@ -17,7 +22,7 @@ local Config = {
 		KaijuHealthBase = 2400,
 		KaijuHealthPerExtraCity = 450,
 		KaijuCoreKillHealFraction = 0.22,
-		SoloAiCityCount = 1,
+		SoloAiCityCount = 2,
 	},
 
 	CityCore = {
@@ -27,7 +32,7 @@ local Config = {
 	},
 
 	Lobby = {
-		OverlookPosition = Vector3.new(0, 145, 420),
+		OverlookPosition = Vector3.new(0, 190, 420),
 		OverlookSize = Vector3.new(108, 4, 72),
 		StatueScale = 0.14,
 	},
@@ -44,7 +49,7 @@ local Config = {
 		HumanFireMaximumAimAngleDegrees = 100,
 		HumanFireOriginHeight = 1.4,
 		BasicAttackCooldownSeconds = 0.65,
-		BasicAttackDamage = 1,
+		BasicAttackDamage = 5,
 		BasicAttackHumanDamage = 100,
 		BasicAttackHitboxSize = Vector3.new(30, 24, 26) * KAIJU_METRIC_SCALE,
 		BasicAttackForwardOffset = 13 * KAIJU_METRIC_SCALE,
@@ -53,10 +58,15 @@ local Config = {
 		SmashImpactHoldSeconds = 0.09,
 		SmashRecoverySeconds = 0.3,
 		MaximumStructuresPerAttack = 3,
+		-- Low buildings give way underfoot instead of blocking the kaiju.
+		TrampleIntervalSeconds = 0.18,
+		TrampleSize = Vector3.new(34, 40, 34),
+		TrampleDamage = 40,
+		MaximumTramplesPerStep = 2,
 		ChargeCooldownSeconds = 2.5,
 		ChargeDurationSeconds = 0.6,
 		ChargeVerticalVelocity = 2,
-		ChargeImpactDamage = 2,
+		ChargeImpactDamage = 8,
 		ChargeHumanDamage = 100,
 		ChargeImpactHitboxSize = Vector3.new(26, 24, 22) * KAIJU_METRIC_SCALE,
 		ChargeImpactForwardOffset = 11 * KAIJU_METRIC_SCALE,
@@ -65,14 +75,14 @@ local Config = {
 		BeamDurationSeconds = 4,
 		BeamSampleIntervalSeconds = 0.2,
 		BeamAimUpdateIntervalSeconds = 0.15,
-		BeamDamage = 3,
+		BeamDamage = 1.6,
 		BeamHumanDamage = 100,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,
 		BeamOriginHeight = 18,
 		BeamMouthForwardOffset = 6.5 * KAIJU_METRIC_SCALE,
 		BeamMouthVerticalOffset = -1.1 * KAIJU_METRIC_SCALE,
-		BeamCastRadius = 12 * KAIJU_METRIC_SCALE,
+		BeamCastRadius = 13,
 		BeamVisualSeconds = 0.3,
 		BeamTurretDamage = 55,
 		BasicAttackTurretDamage = 110,
@@ -109,7 +119,8 @@ local Config = {
 	},
 
 	Turrets = {
-		MaximumActive = 12,
+		MaximumActive = 48,
+		MaximumPlacedPerPlayer = 8,
 		MaximumHealth = 300,
 		SampleIntervalSeconds = 0.2,
 		MaximumCaptureVerticalDistance = 65,
@@ -237,12 +248,12 @@ local Config = {
 		Id = "brontide",
 		DisplayName = "Brontide",
 		MaxHealth = 1000,
-		WalkSpeed = 32,
+		WalkSpeed = 46,
 		ChargeSpeed = 120,
 		PrototypeScale = KAIJU_PROTOTYPE_SCALE,
 		ShellReferenceScale = 4,
 		CameraMinZoom = 58,
-		CameraMaxZoom = 105,
+		CameraMaxZoom = 130,
 		CameraFieldOfView = 67,
 		CameraFocusHeight = 16,
 		CameraPitchMinDegrees = -20,

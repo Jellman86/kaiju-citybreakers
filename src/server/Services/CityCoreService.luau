@@ -65,8 +65,9 @@ local function createBeacon(parent: Instance, position: Vector3, cityName: strin
 		Config.CityCore.BeaconRadius,
 		Config.CityCore.BeaconRadius
 	)
-	beacon.CFrame = CFrame.new(position + Vector3.new(0, Config.CityCore.BeaconHeight * 0.5, 0))
-		* CFrame.Angles(0, 0, math.rad(90))
+	beacon.CFrame = CFrame.new(
+		position + Vector3.new(0, Config.CityCore.BeaconHeight * 0.5 + 60, 0)
+	) * CFrame.Angles(0, 0, math.rad(90))
 	beacon.Color = Color3.fromRGB(64, 198, 255)
 	beacon.Material = Enum.Material.Neon
 	beacon.Transparency = 0.68
@@ -121,6 +122,7 @@ function CityCoreService.new(
 	self._releasePlayerControl = nil :: ((player: Player) -> ())?
 	self._assignedCities = {} :: { [number]: string }
 	self._lastEvacuateAt = {} :: { [Player]: number }
+	self._rotation = math.random(0, #CityCoreContract.CityOrder - 1)
 	return self
 end
 
@@ -229,7 +231,9 @@ function CityCoreService:ResetForRound(defenders: { Player }): { [string]: strin
 	table.clear(self._cores)
 	table.clear(self._activeCityIds)
 	table.clear(self._assignedCities)
+	table.clear(self._lastEvacuateAt)
 	self._firstCityCollapsed = false
+	self._rotation += 1
 
 	local assignedCities = {} :: { [string]: string }
 	-- Activate 1..4 cities deterministically based on defender count (1 in solo
@@ -247,7 +251,9 @@ function CityCoreService:ResetForRound(defenders: { Player }): { [string]: strin
 	end
 
 	for index = 1, activeCount do
-		local def = CityCoreContract.CityOrder[index]
+		-- Rotate which cities are in play so short-handed rounds see them all.
+		local def =
+			CityCoreContract.CityOrder[(index + self._rotation - 1) % #CityCoreContract.CityOrder + 1]
 		if not def then
 			break
 		end
@@ -364,8 +370,15 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 		self._releasePlayerControl(player)
 	end
 	humanoid.Sit = false
-	local dest = record.linkedStructure:GetPivot().Position + Vector3.new(28, 8, 28)
+	-- Evacuees arrive at the refuge city's own cleared hub, never inside a wall.
+	local hub = workspace:FindFirstChild(`HumanSpawn_{targetCityId}`, true)
+	local dest = if hub and hub:IsA("BasePart")
+		then hub.Position + Vector3.new(0, 5, 0)
+		else record.linkedStructure:GetPivot().Position + Vector3.new(60, 8, 60)
 	root.CFrame = CFrame.new(dest)
+	task.spawn(function()
+		player:RequestStreamAroundAsync(dest, 4)
+	end)
 	root.AssemblyLinearVelocity = Vector3.zero
 	self._assignedCities[player.UserId] = targetCityId
 	player:SetAttribute("AssignedCityId", targetCityId)

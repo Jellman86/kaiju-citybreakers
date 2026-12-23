@@ -13,8 +13,8 @@ EconomyContract.PlayerAttribute = table.freeze({
 EconomyContract.StartingDefenderPoints = 150
 EconomyContract.CaptureRewardPoints = 120
 EconomyContract.UpkeepIntervalSeconds = 4
-EconomyContract.UpkeepBasePoints = 6
-EconomyContract.UpkeepMaxBuildingBonus = 14
+EconomyContract.UpkeepBasePoints = 2
+EconomyContract.UpkeepMaxBuildingBonus = 5
 EconomyContract.DamagePointMultiplier = 0.8
 EconomyContract.ManualPilotPointBonus = 1.35
 
@@ -74,7 +74,7 @@ EconomyContract.MinPlacementNormalY = 0.85
 EconomyContract.MinTurretSpacing = 14
 EconomyContract.MaxTurretTier = 3
 
-EconomyContract.EvolutionThresholds = table.freeze({ 60, 140, 240 })
+EconomyContract.EvolutionThresholds = table.freeze({ 140, 380, 760 })
 
 export type EvolutionDef = {
 	id: string,

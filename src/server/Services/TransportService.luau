@@ -5,19 +5,23 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type MobilityKind = "Recon" | "ArcadeHeli"
 
 type MobilityRecord = {
 	id: string,
 	kind: MobilityKind,
-	homePos: Vector3,
+	homeFrame: CFrame,
+	hubId: string,
 	model: Model,
 	seat: VehicleSeat,
 	prompt: ProximityPrompt,
@@ -33,11 +37,11 @@ type MobilityRecord = {
 	occupantConn: RBXScriptConnection?,
 }
 
-local RECON_SPEED = 55
-local HELI_SPEED = 68
-local HELI_CLIMB_SPEED = 32
+local RECON_SPEED = 78
+local HELI_SPEED = 96
+local HELI_CLIMB_SPEED = 40
 local HELI_MIN_HEIGHT_ABOVE_GROUND = 10
-local HELI_MAX_ALTITUDE = 105
+local HELI_MAX_ALTITUDE = 320
 local RESPAWN_SECONDS = 15
 
 local TransportService = {}
@@ -141,32 +145,54 @@ function TransportService.new(
 	return self
 end
 
-function TransportService:_buildVehicle(kind: MobilityKind, spawnPos: Vector3): MobilityRecord
+function TransportService:_buildVehicle(
+	kind: MobilityKind,
+	hubId: string,
+	spawnFrame: CFrame
+): MobilityRecord
 	local folder = self._folder
 	assert(folder ~= nil, "Transport folder must exist")
 	local model = Instance.new("Model")
-	local id = `hub_{string.lower(kind)}`
+	local id = `hub_{string.lower(hubId)}_{string.lower(kind)}`
 	model.Name = if kind == "Recon" then "FastReconTransport" else "ArcadeHelicopter"
 
 	local isHeli = kind == "ArcadeHeli"
 	local root = makePart(
 		model,
 		"VehicleRoot",
-		if isHeli then Vector3.new(9, 6, 18) else Vector3.new(8, 4.5, 13),
+		if isHeli then Vector3.new(9, 8, 18) else Vector3.new(9, 6, 14),
 		CFrame.new(0, 3, 0),
 		if isHeli then Color3.fromRGB(58, 122, 168) else Color3.fromRGB(224, 178, 56),
 		Enum.Material.Metal
 	)
 	model.PrimaryPart = root
+	local body =
+		PropKit.Clone(if isHeli then "HeliBody" else "ReconBuggy", if isHeli then 1.75 else 1.15)
+	if body then
+		-- The simple root stays as the hit volume; the mesh is what players see.
+		root.Transparency = 1
+		root.CastShadow = false
+		body.CFrame = CFrame.new(0, if isHeli then 4.2 else 3.6, 0)
+		body.Parent = model
+	end
 	if isHeli then
-		makePart(
-			model,
-			"Rotor",
-			Vector3.new(24, 0.5, 2.2),
-			CFrame.new(0, 7, 0),
-			Color3.fromRGB(36, 42, 48),
-			Enum.Material.Metal
-		)
+		for blade = 0, 1 do
+			local rotor = makePart(
+				model,
+				"Rotor",
+				Vector3.new(27, 0.3, 1.8),
+				CFrame.new(0, 11.8, -1) * CFrame.Angles(0, blade * math.pi / 2, 0),
+				Color3.fromRGB(36, 42, 48),
+				Enum.Material.Metal
+			)
+			rotor.CanCollide = false
+			rotor.CanQuery = false
+		end
+		local tail = PropKit.Clone("HeliTailRotor", 1.6)
+		if tail then
+			tail.CFrame = CFrame.new(1.1, 8, 12.6) * CFrame.Angles(0, math.pi / 2, 0)
+			tail.Parent = model
+		end
 	end
 
 	local seat = Instance.new("VehicleSeat")
@@ -192,7 +218,7 @@ function TransportService:_buildVehicle(kind: MobilityKind, spawnPos: Vector3): 
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = seat
 
-	model:PivotTo(CFrame.new(spawnPos))
+	model:PivotTo(spawnFrame)
 	model:SetAttribute(VehicleContract.Attribute.Id, id)
 	model:SetAttribute(VehicleContract.Attribute.OwnerTeam, FactoryContract.Team.Human)
 	model:SetAttribute(VehicleContract.Attribute.Archetype, kind)
@@ -206,7 +232,8 @@ function TransportService:_buildVehicle(kind: MobilityKind, spawnPos: Vector3): 
 	local record: MobilityRecord = {
 		id = id,
 		kind = kind,
-		homePos = spawnPos,
+		homeFrame = spawnFrame,
+		hubId = hubId,
 		model = model,
 		seat = seat,
 		prompt = prompt,
@@ -214,7 +241,7 @@ function TransportService:_buildVehicle(kind: MobilityKind, spawnPos: Vector3): 
 		throttle = 0,
 		steer = 0,
 		altitudeInput = 0,
-		targetAltitude = spawnPos.Y,
+		targetAltitude = spawnFrame.Position.Y,
 		lastControlAt = -math.huge,
 		health = if isHeli then 140 else 120,
 		maxHealth = if isHeli then 140 else 120,
@@ -426,7 +453,7 @@ function TransportService:Damage(id: string, amount: number): boolean
 	record.model:SetAttribute(VehicleContract.Attribute.Health, record.health)
 	if record.health <= 0 then
 		local kind = record.kind
-		local homePos = record.homePos
+		local homeFrame, hubId = record.homeFrame, record.hubId
 		local gen = self._roundGeneration
 		self:_releaseDriver(record, true)
 		if record.promptConn then
@@ -449,7 +476,7 @@ function TransportService:Damage(id: string, amount: number): boolean
 				and self._roundService:GetPhase() == "Active"
 				and not self._records[id]
 			then
-				self:_buildVehicle(kind, homePos)
+				self:_buildVehicle(kind, hubId, homeFrame)
 			end
 		end)
 	end
@@ -462,12 +489,19 @@ function TransportService:_spawnHubVehicles()
 	folder.Name = "MobilityVehicles"
 	folder.Parent = workspace
 	self._folder = folder
+	if Config.World.LivingIsland then
+		for _, city in WorldPlan.Get().cities do
+			self:_buildVehicle("ArcadeHeli", city.cityId, city.hub * CFrame.new(0, 3, 0))
+			self:_buildVehicle("Recon", city.cityId, city.hub * CFrame.new(-26, 2.5, 16))
+		end
+		return
+	end
 	local humanSpawn = workspace:FindFirstChild("HumanSpawn", true)
 	local base = if humanSpawn and humanSpawn:IsA("BasePart")
 		then humanSpawn.Position
 		else Vector3.new(200, 4, 180)
-	self:_buildVehicle("Recon", base + Vector3.new(22, 2, 0))
-	self:_buildVehicle("ArcadeHeli", base + Vector3.new(-24, 16, 0))
+	self:_buildVehicle("Recon", "lab", CFrame.new(base + Vector3.new(22, 2, 0)))
+	self:_buildVehicle("ArcadeHeli", "lab", CFrame.new(base + Vector3.new(-24, 16, 0)))
 end
 
 function TransportService:_clear()
@@ -492,12 +526,6 @@ end
 function TransportService:_step(dt: number)
 	local now = os.clock()
 	for _, record in self._records do
-		if record.kind == "ArcadeHeli" then
-			local rotor = record.model:FindFirstChild("Rotor")
-			if rotor and rotor:IsA("BasePart") then
-				rotor.CFrame = rotor.CFrame * CFrame.Angles(0, dt * 16, 0)
-			end
-		end
 		if not record.driver then
 			-- Defensive seat-hijack guard in case a forced Seat:Sit bypassed
 			-- Disabled = true before Occupant changed signals settled.
@@ -541,17 +569,43 @@ function TransportService:_step(dt: number)
 			table.insert(filter, record.driver.Character)
 		end
 		params.FilterDescendantsInstances = filter
-		local ground =
-			workspace:Raycast(nextPos + Vector3.new(0, 60, 0), Vector3.new(0, -180, 0), params)
-		if record.kind == "ArcadeHeli" then
+		-- Neither vehicle may drive or fly through a wall.
+		local travel = nextPos - current.Position
+		if travel.Magnitude > 0.01 then
+			local reach = if record.kind == "ArcadeHeli" then 11 else 9
+			local blocked = workspace:Raycast(
+				current.Position + Vector3.new(0, 2, 0),
+				travel.Unit * (travel.Magnitude + reach),
+				params
+			)
+			if blocked and blocked.Normal.Y < 0.6 then
+				nextPos = current.Position
+			end
+		end
+		local isHeli = record.kind == "ArcadeHeli"
+		-- Probe from just above the vehicle so a street never snaps to a roof.
+		local ground = workspace:Raycast(
+			nextPos + Vector3.new(0, if isHeli then 4 else 9, 0),
+			Vector3.new(0, -400, 0),
+			params
+		)
+		if isHeli then
+			local floor = if ground then ground.Position.Y else 0
+			local minimum = floor + HELI_MIN_HEIGHT_ABOVE_GROUND
+			-- The ceiling rises with the ground, so towers and peaks can never
+			-- push the minimum above the maximum.
 			record.targetAltitude = math.clamp(
 				record.targetAltitude + alt * HELI_CLIMB_SPEED * dt,
-				if ground then ground.Position.Y + HELI_MIN_HEIGHT_ABOVE_GROUND else 12,
-				HELI_MAX_ALTITUDE
+				minimum,
+				math.max(HELI_MAX_ALTITUDE, minimum + 30)
 			)
 			nextPos = Vector3.new(nextPos.X, record.targetAltitude, nextPos.Z)
 		elseif ground then
-			nextPos = Vector3.new(nextPos.X, ground.Position.Y + 2.5, nextPos.Z)
+			if ground.Material == Enum.Material.Water or ground.Position.Y < 0.5 then
+				nextPos = current.Position
+			else
+				nextPos = Vector3.new(nextPos.X, ground.Position.Y + 2.5, nextPos.Z)
+			end
 		end
 		record.model:PivotTo(CFrame.lookAt(nextPos, nextPos + rotated.LookVector))
 	end

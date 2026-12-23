@@ -1,0 +1,175 @@
+--!strict
+
+-- Original props generated for this project with Roblox's own mesh generator.
+-- Every prop is a single textured mesh facing -Z, so hundreds of copies batch
+-- into very few draw calls. See assets/ASSET_REGISTER.md for provenance.
+local AssetService = game:GetService("AssetService")
+
+export type Definition = { mesh: string, texture: string, size: Vector3 }
+
+local PropKit = {}
+
+local DEFINITIONS: { [string]: Definition } = {
+	Hatchback = {
+		mesh = "rbxassetid://116584887586455",
+		texture = "rbxassetid://80599901545860",
+		size = Vector3.new(6.955, 5.5, 10.399),
+	},
+	Taxi = {
+		mesh = "rbxassetid://124949599231809",
+		texture = "rbxassetid://81849872458894",
+		size = Vector3.new(5.786, 5.5, 8.57),
+	},
+	Pickup = {
+		mesh = "rbxassetid://73632426462487",
+		texture = "rbxassetid://120731061695790",
+		size = Vector3.new(6.784, 7, 11.974),
+	},
+	Bus = {
+		mesh = "rbxassetid://72263804102852",
+		texture = "rbxassetid://134412478979179",
+		size = Vector3.new(9, 8.275, 31.424),
+	},
+	Broadleaf = {
+		mesh = "rbxassetid://110121468853249",
+		texture = "rbxassetid://127788057546929",
+		size = Vector3.new(16, 20.17, 15.925),
+	},
+	Palm = {
+		mesh = "rbxassetid://119431792230832",
+		texture = "rbxassetid://111616011637936",
+		size = Vector3.new(18, 21.023, 17.604),
+	},
+	Pine = {
+		mesh = "rbxassetid://87062153773398",
+		texture = "rbxassetid://126411084876084",
+		size = Vector3.new(14.902, 17.883, 15),
+	},
+	HarbourCrane = {
+		mesh = "rbxassetid://82136912771260",
+		texture = "rbxassetid://117931726936817",
+		size = Vector3.new(26.738, 90, 105.649),
+	},
+	CargoShip = {
+		mesh = "rbxassetid://91405767889163",
+		texture = "rbxassetid://99884255388467",
+		size = Vector3.new(46, 58.091, 71.621),
+	},
+	HeliBody = {
+		mesh = "rbxassetid://88641150934596",
+		texture = "rbxassetid://130278658604467",
+		size = Vector3.new(6.087, 8.318, 15.894),
+	},
+	HeliTailRotor = {
+		mesh = "rbxassetid://129094388885947",
+		texture = "rbxassetid://139772067334614",
+		size = Vector3.new(3.636, 4.465, 0.557),
+	},
+	ReconBuggy = {
+		mesh = "rbxassetid://103268988374479",
+		texture = "rbxassetid://119179830966049",
+		size = Vector3.new(8.797, 8, 14.18),
+	},
+	WaterTank = {
+		mesh = "rbxassetid://104128969513715",
+		texture = "rbxassetid://140214298282177",
+		size = Vector3.new(7.467, 18, 7.509),
+	},
+	Sailboat = {
+		mesh = "rbxassetid://112577083169921",
+		texture = "rbxassetid://103431785210181",
+		size = Vector3.new(10, 19.83, 15.236),
+	},
+	Boulder = {
+		mesh = "rbxassetid://98804950727007",
+		texture = "rbxassetid://86002132328201",
+		size = Vector3.new(13.403, 13, 13.285),
+	},
+	TankHull = {
+		mesh = "rbxassetid://93472674188066",
+		texture = "rbxassetid://76360745038210",
+		size = Vector3.new(10.247, 5.31, 11.32),
+	},
+	TankTurret = {
+		mesh = "rbxassetid://133256999620871",
+		texture = "rbxassetid://137434045584333",
+		size = Vector3.new(7.062, 4.326, 7.008),
+	},
+	TankBarrel = {
+		mesh = "rbxassetid://108616672377046",
+		texture = "rbxassetid://79341696747960",
+		size = Vector3.new(1.29, 1.33, 6.581),
+	},
+}
+
+local templates = {} :: { [string]: MeshPart }
+local loading = {} :: { [string]: boolean }
+
+function PropKit.GetDefinition(name: string): Definition?
+	return DEFINITIONS[name]
+end
+
+-- Yields. Returns nil when the asset cannot load so callers can fall back.
+function PropKit.Load(name: string): MeshPart?
+	if templates[name] then
+		return templates[name]
+	end
+	local definition = DEFINITIONS[name]
+	if not definition then
+		return nil
+	end
+	while loading[name] do
+		task.wait(0.05)
+	end
+	if templates[name] then
+		return templates[name]
+	end
+	loading[name] = true
+	for attempt = 1, 3 do
+		local succeeded, result = pcall(function()
+			return AssetService:CreateMeshPartAsync(Content.fromUri(definition.mesh), {
+				CollisionFidelity = Enum.CollisionFidelity.Box,
+				RenderFidelity = Enum.RenderFidelity.Automatic,
+			})
+		end)
+		if succeeded then
+			local part = result :: MeshPart
+			part.Name = name
+			part.TextureID = definition.texture
+			part.Size = definition.size
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			templates[name] = part
+			break
+		elseif attempt == 3 then
+			warn(`[PropKit] {name} is unavailable: {result}`)
+		else
+			task.wait(attempt)
+		end
+	end
+	loading[name] = nil
+	return templates[name]
+end
+
+function PropKit.LoadAll()
+	for name in DEFINITIONS do
+		task.spawn(PropKit.Load, name)
+	end
+end
+
+-- Non-yielding; returns nil until the prop has loaded.
+function PropKit.Clone(name: string, scale: number?): MeshPart?
+	local template = templates[name]
+	if not template then
+		return nil
+	end
+	local part = template:Clone()
+	if scale and scale ~= 1 then
+		part.Size = template.Size * scale
+	end
+	return part
+end
+
+return table.freeze(PropKit)
