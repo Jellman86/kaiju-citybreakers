@@ -1,0 +1,33 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "Hatchback",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://80599901545860"
+      }
+    },
+    {
+      "name": "Sedan",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91064165676643"
+      }
+    },
+    {
+      "name": "Van",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://70732677170209"
+      }
+    },
+    {
+      "name": "BoxTruck",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91651967267103"
+      }
+    }
+  ]
+}

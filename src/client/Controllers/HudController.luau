@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundSnapshot = Types.RoundSnapshot
@@ -704,19 +705,11 @@ function HudController:Start()
 			local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				local worldPos = root.Position + Vector3.new(0, 56, 0)
-				local viewportPos, onScreen = camera:WorldToViewportPoint(worldPos)
-				local vp = camera.ViewportSize
-				local px = viewportPos.X
-				local py = viewportPos.Y
-				if viewportPos.Z < 0 then
-					px = vp.X - px
-					py = vp.Y - 40
-				end
-				px = math.clamp(px, 70, math.max(70, vp.X - 70))
-				py = math.clamp(py, 78, math.max(78, vp.Y - 64))
+				local placement = ScreenMarker.Place(screenGui, camera, worldPos)
 				local dist = math.round((worldPos - camera.CFrame.Position).Magnitude)
-				threatMarker.Position = UDim2.fromOffset(px, py)
-				threatMarker.Text = if onScreen then `▼ KAIJU {dist}m` else `▲ KAIJU {dist}m`
+				threatMarker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
+				local side = if placement.direction.X < 0 then "◀" else "▶"
+				threatMarker.Text = `{if placement.inside then "▼" else side} KAIJU {dist}m`
 				threatMarker.Visible = true
 			else
 				threatMarker.Visible = false

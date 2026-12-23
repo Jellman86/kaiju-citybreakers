@@ -3,7 +3,8 @@
 -- The server moves vehicles, and its updates reach a client only 20-30 times a
 -- second. This draws them slightly in the past, blended between the last two
 -- updates, so they glide at the client's own frame rate. It also adds the parts
--- nobody else needs to know about: spinning rotors and leaning into turns.
+-- nobody else needs to know about: spinning rotors, leaning into turns and sitting
+-- on the slope of the ground.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +19,10 @@ local ROTOR_SPEED = 26
 local DRAW_DISTANCE = 1400
 local MAX_PITCH = math.rad(11)
 local MAX_BANK = math.rad(16)
+local MAX_SLOPE = math.rad(32)
+local WHEEL_LENGTH = 5
+local WHEEL_WIDTH = 3.6
+local GROUND_PROBE = 14
 
 type Snapshot = { at: number, frame: CFrame }
 type Entry = {
@@ -132,20 +137,49 @@ local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
 	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
 end
 
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.FilterDescendantsInstances = { Workspace.Terrain }
+
+local function groundHeight(point: Vector3): number?
+	local hit = Workspace:Raycast(
+		point + Vector3.new(0, GROUND_PROBE, 0),
+		Vector3.new(0, -GROUND_PROBE * 2, 0),
+		groundParams
+	)
+	return if hit then hit.Position.Y else nil
+end
+
+-- The server keeps wheeled vehicles level; the land under them is not.
+local function settleOnGround(entry: Entry, frame: CFrame, dt: number): CFrame
+	local front = groundHeight((frame * CFrame.new(0, 0, -WHEEL_LENGTH)).Position)
+	local back = groundHeight((frame * CFrame.new(0, 0, WHEEL_LENGTH)).Position)
+	local left = groundHeight((frame * CFrame.new(-WHEEL_WIDTH, 0, 0)).Position)
+	local right = groundHeight((frame * CFrame.new(WHEEL_WIDTH, 0, 0)).Position)
+	local pitch, bank = 0, 0
+	if front and back then
+		pitch = math.clamp(math.atan2(front - back, WHEEL_LENGTH * 2), -MAX_SLOPE, MAX_SLOPE)
+	end
+	if left and right then
+		bank = math.clamp(math.atan2(right - left, WHEEL_WIDTH * 2), -MAX_SLOPE, MAX_SLOPE)
+	end
+	local blend = 1 - math.exp(-dt * 9)
+	entry.pitch += (pitch - entry.pitch) * blend
+	entry.bank += (bank - entry.bank) * blend
+	entry.drawn = frame
+	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
+end
+
 local moveParts = {} :: { BasePart }
 local moveFrames = {} :: { CFrame }
 
 local function draw(entry: Entry, dt: number, now: number)
 	readServer(entry, now)
-	local settled = now - entry.lastChangeAt > SETTLE_SECONDS
-		and math.abs(entry.pitch) + math.abs(entry.bank) < 0.002
-	if settled and not entry.flies then
+	if not entry.flies and now - entry.lastChangeAt > SETTLE_SECONDS then
 		return
 	end
 	local frame = sample(entry.snapshots, now - DELAY_SECONDS)
-	if entry.flies then
-		frame = lean(entry, frame, dt)
-	end
+	frame = if entry.flies then lean(entry, frame, dt) else settleOnGround(entry, frame, dt)
 	for index, part in entry.parts do
 		local offset = entry.offsets[index]
 		local target = if entry.rotors[index]

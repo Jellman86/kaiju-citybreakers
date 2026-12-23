@@ -109,6 +109,11 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 0.12,
 		layers = { { assets = METAL, volume = 0.55, speed = range(0.7, 0.95), length = 1.1 } },
 	},
+	Bump = {
+		range = 160,
+		gap = 0.2,
+		layers = { { assets = METAL, volume = 0.24, speed = range(1.15, 1.4), length = 0.5 } },
+	},
 	BeamStart = {
 		range = 1600,
 		gap = 0.5,

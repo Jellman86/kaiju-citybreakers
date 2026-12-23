@@ -199,7 +199,7 @@ function TransportService:_buildVehicle(
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
 	seat.Size = Vector3.new(3, 1, 3)
-	seat.CFrame = CFrame.new(0, 5.4, 0)
+	seat.CFrame = if isHeli then CFrame.new(0, 5.4, 0) else CFrame.new(-1.1, 3.6, 1.5)
 	seat.Transparency = 1
 	seat.Anchored = true
 	seat.CanCollide = false

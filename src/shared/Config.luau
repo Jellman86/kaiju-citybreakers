@@ -230,16 +230,16 @@ local Config = {
 	},
 
 	Vehicle = {
-		CameraMinZoom = 20,
-		CameraMaxZoom = 38,
-		CameraFieldOfView = 72,
-		CameraFocusHeight = 5,
-		CameraPitchMinDegrees = -24,
+		CameraMinZoom = 26,
+		CameraMaxZoom = 56,
+		CameraFieldOfView = 74,
+		CameraFocusHeight = 11,
+		CameraPitchMinDegrees = -34,
 		CameraPitchMaxDegrees = 38,
 		CameraCollisionPadding = 0.75,
 		CameraZoomStep = 3,
 		MouseCameraSensitivity = 0.003,
-		CameraShoulderOffset = 2.2,
+		CameraShoulderOffset = 0,
 	},
 
 	-- Flying needs to see the ground below, so it can look a long way down.

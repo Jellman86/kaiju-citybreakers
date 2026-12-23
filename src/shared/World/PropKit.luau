@@ -25,6 +25,21 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "rbxassetid://120731061695790",
 		size = Vector3.new(6.784, 7, 11.974),
 	},
+	Sedan = {
+		mesh = "rbxassetid://96108089945810",
+		texture = "rbxassetid://91064165676643",
+		size = Vector3.new(6.6, 4.8, 10.8),
+	},
+	Van = {
+		mesh = "rbxassetid://127343086938340",
+		texture = "rbxassetid://70732677170209",
+		size = Vector3.new(7.2, 7.9, 12.6),
+	},
+	BoxTruck = {
+		mesh = "rbxassetid://109822339416189",
+		texture = "rbxassetid://91651967267103",
+		size = Vector3.new(8, 10.8, 17.4),
+	},
 	Bus = {
 		mesh = "rbxassetid://72263804102852",
 		texture = "rbxassetid://134412478979179",
@@ -176,6 +191,46 @@ function PropKit.Clone(name: string, scale: number?): MeshPart?
 	local part = template:Clone()
 	if scale and scale ~= 1 then
 		part.Size = template.Size * scale
+	end
+	return part
+end
+
+-- Paint for the vehicles whose texture is plain white. Scripts may tint a surface
+-- but not give it a texture, so the coats themselves ship in CarPaint. Each kind keeps to a few
+-- colours because every extra one is another draw call.
+local PAINTS: { [string]: { Color3 } } = {
+	Hatchback = {
+		Color3.fromRGB(214, 74, 62),
+		Color3.fromRGB(94, 158, 132),
+		Color3.fromRGB(238, 238, 232),
+		Color3.fromRGB(226, 172, 74),
+	},
+	Sedan = {
+		Color3.fromRGB(72, 112, 168),
+		Color3.fromRGB(150, 58, 66),
+		Color3.fromRGB(108, 114, 122),
+		Color3.fromRGB(196, 178, 142),
+	},
+	Van = {
+		Color3.fromRGB(240, 238, 230),
+		Color3.fromRGB(232, 142, 62),
+		Color3.fromRGB(86, 150, 176),
+	},
+	BoxTruck = {
+		Color3.fromRGB(236, 236, 230),
+		Color3.fromRGB(122, 164, 112),
+		Color3.fromRGB(206, 92, 74),
+	},
+}
+
+function PropKit.ClonePainted(name: string, scale: number?, random: Random): MeshPart?
+	local part = PropKit.Clone(name, scale)
+	local paints = PAINTS[name]
+	local template = script.Parent.CarPaint:FindFirstChild(name)
+	if part and paints and template then
+		local coat = template:Clone() :: SurfaceAppearance
+		coat.Color = paints[random:NextInteger(1, #paints)]
+		coat.Parent = part
 	end
 	return part
 end

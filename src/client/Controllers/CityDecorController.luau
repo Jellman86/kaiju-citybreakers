@@ -4,6 +4,7 @@
 -- parked cars, live traffic, forests and harbour shipping. All of it is local
 -- and cosmetic, and all of it reacts when a kaiju walks through.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -12,9 +13,16 @@ local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
-type Prop = { parts: { BasePart }, position: Vector3, kind: string, crushed: boolean }
+type Prop = {
+	parts: { BasePart },
+	position: Vector3,
+	kind: string,
+	crushed: boolean,
+	shovedAt: number?,
+}
 
 type Chunk = {
 	center: Vector3,
@@ -37,6 +45,8 @@ type Car = {
 	lane: number,
 	height: number,
 	wrecked: boolean,
+	-- Shoved out of its lane; it waits until this time before driving back.
+	haltedUntil: number,
 }
 
 local CityDecorController = {}
@@ -49,6 +59,9 @@ local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
 local CRUSH_RADIUS = 19
+local VEHICLE_RADIUS = 6.5
+-- A helicopter passing overhead leaves the street alone.
+local VEHICLE_REACH_UP = 11
 local rgb = Color3.fromRGB
 local Material = Enum.Material
 
@@ -177,7 +190,9 @@ function CityDecorController.new(cityVisualController: any)
 	self._streetLinks = {} :: { [string]: { WorldPlan.StreetPlan } }
 	self._connections = {} :: { RBXScriptConnection }
 	self._crushClock = 0
-	self._trafficClock = 0
+	self._faded = {} :: { [BasePart]: boolean }
+	self._fadeClock = 0
+	self._vehiclePositions = {} :: { [Model]: Vector3 }
 	self._footsteps = {} :: { [Model]: { position: Vector3, travelled: number } }
 	return self
 end
@@ -213,10 +228,21 @@ local function plantTree(
 	addProp(chunk, "Tree", position, { tree })
 end
 
-local PARKED = { "Hatchback", "Hatchback", "Taxi", "Pickup", "Hatchback", "Pickup" }
+local PARKED = {
+	"Hatchback",
+	"Sedan",
+	"Taxi",
+	"Pickup",
+	"Hatchback",
+	"Sedan",
+	"Van",
+	"Sedan",
+	"Hatchback",
+	"BoxTruck",
+}
 
 local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random)
-	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], 1.12)
+	local car = PropKit.ClonePainted(PARKED[random:NextInteger(1, #PARKED)], 1.12, random)
 	if not car then
 		return
 	end
@@ -797,6 +823,47 @@ function CityDecorController:_drain()
 	end
 end
 
+-- A tree standing between the camera and what it is following turns to glass.
+function CityDecorController:_fadeStep(camera: Camera)
+	local eye, focus = camera.CFrame.Position, camera.Focus.Position
+	local toFocus = focus - eye
+	local length = toFocus.Magnitude
+	local blocking = {} :: { [BasePart]: boolean }
+	if length > 4 and length < 140 then
+		local along = toFocus / length
+		for chunk in self._active do
+			if
+				#chunk.props == 0
+				or ((chunk.center - eye) * Vector3.new(1, 0, 1)).Magnitude
+					> chunk.reach + length
+			then
+				continue
+			end
+			for _, prop in chunk.props do
+				if prop.kind ~= "Tree" or prop.crushed then
+					continue
+				end
+				local tree = prop.parts[1]
+				local canopy = tree.Position + Vector3.new(0, tree.Size.Y * 0.14, 0)
+				local reach = math.clamp((canopy - eye):Dot(along), 0, length)
+				local gap = (canopy - (eye + along * reach)).Magnitude
+				if gap < math.max(tree.Size.X, tree.Size.Z) * 0.62 then
+					blocking[tree] = true
+				end
+			end
+		end
+	end
+	for tree in self._faded do
+		if not blocking[tree] then
+			tree.LocalTransparencyModifier = 0
+		end
+	end
+	for tree in blocking do
+		tree.LocalTransparencyModifier = 0.82
+	end
+	self._faded = blocking
+end
+
 local function crushProp(prop: Prop, giant: Vector3)
 	prop.crushed = true
 	local away = (prop.position - giant) * Vector3.new(1, 0, 1)
@@ -917,7 +984,7 @@ function CityDecorController:_spawnCar()
 	local kind = if random:NextNumber() < 0.14
 		then "Bus"
 		else PARKED[random:NextInteger(1, #PARKED)]
-	local part = PropKit.Clone(kind, 1.12)
+	local part = PropKit.ClonePainted(kind, 1.12, random)
 	if not part then
 		return
 	end
@@ -931,13 +998,96 @@ function CityDecorController:_spawnCar()
 		lane = 5.5,
 		height = part.Size.Y,
 		wrecked = false,
+		haltedUntil = 0,
 	})
+end
+
+-- How far a parked or moving car must slide to get out of a vehicle's way.
+local function getShove(car: BasePart, vehicle: Vector3): Vector3?
+	local offset = car.Position - vehicle
+	if math.abs(offset.Y) > VEHICLE_REACH_UP then
+		return nil
+	end
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	local gap = VEHICLE_RADIUS + math.min(car.Size.Z, 14) * 0.36
+	if flat.Magnitude >= gap then
+		return nil
+	end
+	local direction = if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis
+	return direction * (gap - flat.Magnitude)
+end
+
+-- Commander vehicles are heavy: cars are nudged aside and street trees go over.
+function CityDecorController:_vehicleStep(cameraPosition: Vector3)
+	local now = os.clock()
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		if not vehicle:IsA("Model") then
+			continue
+		end
+		local position = vehicle:GetPivot().Position
+		local previous = self._vehiclePositions[vehicle]
+		self._vehiclePositions[vehicle] = position
+		if
+			not previous
+			or (position - previous).Magnitude < 0.02
+			or (position - cameraPosition).Magnitude > 420
+		then
+			continue
+		end
+		for _, car in self._cars do
+			local shove = if car.wrecked then nil else getShove(car.part, position)
+			if shove then
+				if car.haltedUntil < now then
+					Sfx.Play("Bump", car.part.Position)
+				end
+				car.part.CFrame += shove
+				car.haltedUntil = now + 1.6
+			end
+		end
+		for chunk in self._active do
+			if
+				#chunk.props == 0
+				or ((chunk.center - position) * Vector3.new(1, 0, 1)).Magnitude
+					> chunk.reach + 20
+			then
+				continue
+			end
+			for _, prop in chunk.props do
+				if prop.crushed then
+					continue
+				end
+				if prop.kind == "Car" then
+					local shove = getShove(prop.parts[1], position)
+					if shove then
+						if not prop.shovedAt or now - prop.shovedAt > 1 then
+							Sfx.Play("Bump", prop.position)
+						end
+						prop.shovedAt = now
+						prop.position += shove
+						prop.parts[1].CFrame += shove
+					end
+				elseif math.abs(prop.position.Y - position.Y) < VEHICLE_REACH_UP then
+					local offset = (prop.position - position) * Vector3.new(1, 0, 1)
+					if offset.Magnitude < VEHICLE_RADIUS then
+						Sfx.Play("Bump", prop.position)
+						crushProp(prop, position)
+					end
+				end
+			end
+		end
+	end
+	for vehicle in self._vehiclePositions do
+		if not vehicle.Parent then
+			self._vehiclePositions[vehicle] = nil
+		end
+	end
 end
 
 function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 	if #self._cars < math.floor(MAXIMUM_CARS * self._visuals:GetQuality()) then
 		self:_spawnCar()
 	end
+	local now = os.clock()
 	local parts = {} :: { BasePart }
 	local frames = {} :: { CFrame }
 	for index = #self._cars, 1, -1 do
@@ -947,7 +1097,7 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			table.remove(self._cars, index)
 			continue
 		end
-		if car.wrecked then
+		if car.wrecked or car.haltedUntil > now then
 			continue
 		end
 		local street = car.street
@@ -1051,6 +1201,9 @@ function CityDecorController:Start()
 				"Hatchback",
 				"Taxi",
 				"Pickup",
+				"Sedan",
+				"Van",
+				"BoxTruck",
 				"Bus",
 				"HarbourCrane",
 				"CargoShip",
@@ -1070,6 +1223,12 @@ function CityDecorController:Start()
 				self:_scan(position)
 				self:_drain()
 				self:_trafficStep(dt, position)
+				self:_vehicleStep(position)
+				self._fadeClock += dt
+				if self._fadeClock > 0.1 then
+					self._fadeClock = 0
+					self:_fadeStep(camera)
+				end
 				self._crushClock += dt
 				if self._crushClock > 0.08 then
 					self._crushClock = 0

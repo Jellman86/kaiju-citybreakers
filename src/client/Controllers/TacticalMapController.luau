@@ -15,6 +15,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local TacticalMapController = {}
@@ -521,8 +522,8 @@ end
 
 function TacticalMapController:_updateObjective()
 	local marker, arrow = self._objective, self._objectiveArrow
-	local camera = workspace.CurrentCamera
-	if not marker or not arrow or not camera then
+	local camera, gui = workspace.CurrentCamera, self._gui
+	if not marker or not arrow or not camera or not gui then
 		return
 	end
 	local target, name = self:_objectiveTarget()
@@ -532,37 +533,14 @@ function TacticalMapController:_updateObjective()
 		arrow.Visible = false
 		return
 	end
-	local view = camera.ViewportSize
-	local point = camera:WorldToViewportPoint(target + Vector3.new(0, 90, 0))
-	local x, y = point.X, point.Y
-	local center = view / 2
-	local margin = Vector2.new(110, 96)
-	local inside = point.Z > 0
-		and x > margin.X
-		and x < view.X - margin.X
-		and y > margin.Y
-		and y < view.Y - margin.Y
-	if not inside then
-		-- Slide along the line from the screen centre to the edge of a safe box.
-		local direction = Vector2.new(x, y) - center
-		if point.Z < 0 then
-			direction = -direction
-		end
-		if direction.Magnitude < 1 then
-			direction = Vector2.new(0, 1)
-		end
-		local reach = center - margin
-		local scale = math.min(
-			reach.X / math.max(math.abs(direction.X), 0.001),
-			reach.Y / math.max(math.abs(direction.Y), 0.001)
-		)
-		local edge = center + direction * scale
-		x, y = edge.X, edge.Y
+	local placement = ScreenMarker.Place(gui, camera, target + Vector3.new(0, 90, 0), 58)
+	local position, direction = placement.position, placement.direction
+	if not placement.inside then
 		arrow.Rotation = math.deg(math.atan2(direction.Y, direction.X)) + 90
-		arrow.Position = UDim2.fromOffset(x, y - 28)
+		arrow.Position = UDim2.fromOffset(position.X, position.Y - 28)
 	end
-	arrow.Visible = not inside
-	marker.Position = UDim2.fromOffset(x, y)
+	arrow.Visible = not placement.inside
+	marker.Position = UDim2.fromOffset(position.X, position.Y)
 	marker.Text = `◆ {name}  {math.round(distance)}m`
 	marker.Visible = true
 end
