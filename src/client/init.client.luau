@@ -12,6 +12,8 @@ local EnemyEffectsController = require(script.Controllers.EnemyEffectsController
 local EvolutionController = require(script.Controllers.EvolutionController)
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local HudController = require(script.Controllers.HudController)
+local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
+local ModularDestructionController = require(script.Controllers.ModularDestructionController)
 local RoundController = require(script.Controllers.RoundController)
 local TurretEffectsController = require(script.Controllers.TurretEffectsController)
 local TurretPilotController = require(script.Controllers.TurretPilotController)
@@ -27,11 +29,15 @@ local vehicleControlRemote = remotes:WaitForChild("VehicleControl") :: RemoteEve
 local playerSettingsRemote = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
 local turretActionRemote = remotes:WaitForChild("TurretAction") :: RemoteEvent
 local evolutionSelectRemote = remotes:WaitForChild("EvolutionSelect") :: RemoteEvent
+local mobilityControlRemote = remotes:WaitForChild("MobilityVehicleControl") :: RemoteEvent
+local modularChunkRemote = remotes:WaitForChild("ModularChunkEvent") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
 local buildController = BuildController.new(turretActionRemote, roundController)
 local evolutionController = EvolutionController.new(evolutionSelectRemote, roundController)
+local mobilityVehicleController = MobilityVehicleController.new(mobilityControlRemote)
+local modularDestructionController = ModularDestructionController.new(modularChunkRemote)
 local aimController = AimController.new()
 local cameraController = CameraController.new()
 local combatController =
@@ -47,6 +53,8 @@ roundController:Start()
 hudController:Start()
 buildController:Start()
 evolutionController:Start()
+mobilityVehicleController:Start()
+modularDestructionController:Start()
 aimController:Start()
 cameraController:Start()
 combatController:Start()

@@ -19,9 +19,11 @@ local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuService = require(script.Services.KaijuService)
 local LobbyService = require(script.Services.LobbyService)
+local ModularDestructionService = require(script.Services.ModularDestructionService)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local RoundService = require(script.Services.RoundService)
+local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
 local TurretService = require(script.Services.TurretService)
 
@@ -49,6 +51,8 @@ local vehicleControlRemote = getOrCreateRemoteEvent("VehicleControl")
 local playerSettingsRemote = getOrCreateRemoteEvent("PlayerSettings")
 local turretActionRemote = getOrCreateRemoteEvent("TurretAction")
 local evolutionSelectRemote = getOrCreateRemoteEvent("EvolutionSelect")
+local mobilityControlRemote = getOrCreateRemoteEvent("MobilityVehicleControl")
+local modularChunkRemote = getOrCreateRemoteEvent("ModularChunkEvent")
 
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
@@ -112,7 +116,24 @@ end)
 
 local enemyService = EnemyService.new(roundService)
 local factoryService = FactoryService.new(roundService, enemyService, vehicleControlRemote)
+local transportService = TransportService.new(mobilityControlRemote, roundService, enemyService)
 turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
+local modularDestructionService = ModularDestructionService.new(
+	modularChunkRemote,
+	function(towerId, _killerPlayer)
+		turretService:HandleStructureCollapsed(towerId)
+		economyService:AwardBioEnergy(
+			kaijuService:GetKaijuPlayer(),
+			EconomyContract.BioEnergyReward.StructureBaseFallback * 3
+		)
+	end,
+	function(_towerId, _killerPlayer)
+		economyService:AwardBioEnergy(
+			kaijuService:GetKaijuPlayer(),
+			EconomyContract.BioEnergyReward.StructureBaseFallback
+		)
+	end
+)
 turretService:SetEconomyService(economyService)
 turretService:SetCallbacks({
 	onTurretCaptured = function(player, _turretId)
@@ -150,13 +171,15 @@ local combatService = CombatService.new(
 	end,
 	function(evolutionId)
 		return economyService:HasEvolution(evolutionId)
-	end
+	end,
+	modularDestructionService
 )
 
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		turretPlacementService:ClearRuntimeTurrets()
 		destructionService:ResetAll()
+		modularDestructionService:ResetAll()
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
 			kaijuService:AssignRolesForRound(Config.Round.SoloAiCityCount)
 		economyService:ResetForRound(defenders, kaijuPlayer)
@@ -214,10 +237,12 @@ prototypeWorldService:Start()
 lobbyService:Start()
 destructionService:Start()
 economyService:Start()
+modularDestructionService:Start()
 cityCoreService:Start()
 kaijuService:Start()
 enemyService:Start()
 factoryService:Start()
+transportService:Start()
 turretService:Start()
 turretPlacementService:Start()
 combatService:Start()
@@ -237,9 +262,11 @@ game:BindToClose(function()
 	combatService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
+	transportService:Stop()
 	factoryService:Stop()
 	enemyService:Stop()
 	cityCoreService:Stop()
+	modularDestructionService:Stop()
 	economyService:Stop()
 	destructionService:Stop()
 	kaijuService:Stop()

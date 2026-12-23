@@ -251,8 +251,10 @@ function BuildController:Start()
 		local snapshot = self._roundController:GetSnapshot()
 		local activeVehicle = player:GetAttribute(VehicleContract.PlayerAttribute)
 		local activeTurret = player:GetAttribute("ActiveTurretId")
+		local activeMobility = player:GetAttribute("ActiveMobilityVehicleId")
 		local piloting = (type(activeVehicle) == "string" and activeVehicle ~= "")
 			or (type(activeTurret) == "string" and activeTurret ~= "")
+			or (type(activeMobility) == "string" and activeMobility ~= "")
 		local visible = snapshot ~= nil
 			and snapshot.phase == "Active"
 			and PlayerRole.IsHuman(player)

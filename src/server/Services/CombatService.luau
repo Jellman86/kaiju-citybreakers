@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -91,7 +92,8 @@ function CombatService.new(
 	enemyService: any,
 	turretService: any,
 	onKaijuDamaged: ((attacker: Player, amount: number) -> ())?,
-	hasEvolution: ((evolutionId: string) -> boolean)?
+	hasEvolution: ((evolutionId: string) -> boolean)?,
+	modularDestructionService: any?
 )
 	local self = setmetatable({}, CombatService)
 
@@ -103,6 +105,7 @@ function CombatService.new(
 	self._turretService = turretService
 	self._onKaijuDamaged = onKaijuDamaged
 	self._hasEvolution = hasEvolution
+	self._modularDestructionService = modularDestructionService
 	self._rateStates = {} :: { [Player]: RateState }
 	self._lastContactDamage = {} :: { [Player]: number }
 	self._contactAccumulator = 0
@@ -451,6 +454,15 @@ function CombatService:_performBasicAttack(
 	local hitCount = 0
 
 	for _, part in parts do
+		if
+			self._modularDestructionService
+			and CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag)
+		then
+			if self._modularDestructionService:DamageChunk(part, forward, player) then
+				hitCount += 1
+			end
+			continue
+		end
 		local vehicleId = findVehicleId(part)
 		if vehicleId and not seenVehicles[vehicleId] then
 			seenVehicles[vehicleId] = true
@@ -708,6 +720,23 @@ function CombatService:_sampleBeam(player: Player, session: BeamSession): boolea
 	local hitCount = 0
 	if raycastResult then
 		target = raycastResult.Position
+		if
+			self._modularDestructionService
+			and CollectionService:HasTag(
+				raycastResult.Instance,
+				ModularDestructibleContract.ChunkTag
+			)
+		then
+			if
+				self._modularDestructionService:DamageChunk(
+					raycastResult.Instance,
+					aimDirection,
+					player
+				)
+			then
+				hitCount += 1
+			end
+		end
 		local structure = findDestructible(raycastResult.Instance)
 		if
 			structure

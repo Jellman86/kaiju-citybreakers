@@ -1,0 +1,142 @@
+--!strict
+
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+
+local ACTION_UP = "HeliClimb"
+local ACTION_DOWN = "HeliDescend"
+local ACTION_EXIT = "MobilityExit"
+local player = Players.LocalPlayer
+
+local MobilityVehicleController = {}
+MobilityVehicleController.__index = MobilityVehicleController
+
+function MobilityVehicleController.new(mobilityRemote: RemoteEvent)
+	local self = setmetatable({}, MobilityVehicleController)
+	self._remote = mobilityRemote
+	self._vehicleId = ""
+	self._kind = ""
+	self._seat = nil :: VehicleSeat?
+	self._climb = 0
+	self._bound = false
+	self._accumulator = 0
+	self._connections = {} :: { RBXScriptConnection }
+	return self
+end
+
+function MobilityVehicleController:_findSeat(id: string): VehicleSeat?
+	for _, tagged in CollectionService:GetTagged(VehicleContract.Tag) do
+		if tagged:IsA("Model") and tagged:GetAttribute(VehicleContract.Attribute.Id) == id then
+			local seat = tagged:FindFirstChild(VehicleContract.Authoring.DriverSeatName, true)
+			if seat and seat:IsA("VehicleSeat") then
+				return seat
+			end
+		end
+	end
+	return nil
+end
+
+function MobilityVehicleController:_bind()
+	if self._bound then
+		return
+	end
+	self._bound = true
+	ContextActionService:BindAction(ACTION_EXIT, function(_name, state)
+		if state == Enum.UserInputState.Begin and self._vehicleId ~= "" then
+			self._remote:FireServer({ action = "exit", vehicleId = self._vehicleId })
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
+	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
+
+	if self._kind == "ArcadeHeli" then
+		ContextActionService:BindAction(ACTION_UP, function(_name, state)
+			self._climb = if state == Enum.UserInputState.Begin then 1 else 0
+			return Enum.ContextActionResult.Sink
+		end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+		ContextActionService:SetTitle(ACTION_UP, "UP")
+
+		ContextActionService:BindAction(ACTION_DOWN, function(_name, state)
+			self._climb = if state == Enum.UserInputState.Begin then -1 else 0
+			return Enum.ContextActionResult.Sink
+		end, true, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonL1)
+		ContextActionService:SetTitle(ACTION_DOWN, "DOWN")
+	end
+end
+
+function MobilityVehicleController:_unbind()
+	if not self._bound then
+		return
+	end
+	self._bound = false
+	self._climb = 0
+	ContextActionService:UnbindAction(ACTION_EXIT)
+	ContextActionService:UnbindAction(ACTION_UP)
+	ContextActionService:UnbindAction(ACTION_DOWN)
+end
+
+function MobilityVehicleController:_refresh()
+	local idRaw = player:GetAttribute("ActiveMobilityVehicleId")
+	local kindRaw = player:GetAttribute("ActiveMobilityKind")
+	local id = if type(idRaw) == "string" then idRaw else ""
+	if id == "" then
+		self._vehicleId = ""
+		self._kind = ""
+		self._seat = nil
+		self:_unbind()
+		return
+	end
+	self._vehicleId = id
+	self._kind = if type(kindRaw) == "string" then kindRaw else ""
+	self._seat = self:_findSeat(id)
+	self:_bind()
+end
+
+function MobilityVehicleController:Start()
+	player:SetAttribute("ActiveMobilityVehicleId", "")
+	player:SetAttribute("ActiveMobilityKind", "")
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal("ActiveMobilityVehicleId"):Connect(function()
+			self:_refresh()
+		end)
+	)
+	table.insert(
+		self._connections,
+		RunService.RenderStepped:Connect(function(dt)
+			if self._vehicleId == "" then
+				return
+			end
+			if not self._seat then
+				self._seat = self:_findSeat(self._vehicleId)
+			end
+			self._accumulator += dt
+			if self._accumulator >= 0.08 then
+				self._accumulator %= 0.08
+				self._remote:FireServer({
+					action = "input",
+					vehicleId = self._vehicleId,
+					throttle = if self._seat then self._seat.ThrottleFloat else 0,
+					steer = if self._seat then self._seat.SteerFloat else 0,
+					altitude = self._climb,
+				})
+			end
+		end)
+	)
+	self:_refresh()
+end
+
+function MobilityVehicleController:Destroy()
+	self:_unbind()
+	for _, conn in self._connections do
+		conn:Disconnect()
+	end
+	table.clear(self._connections)
+end
+
+return MobilityVehicleController
