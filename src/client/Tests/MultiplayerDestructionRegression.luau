@@ -24,7 +24,7 @@ local function isRequestedTest(): boolean
 	local ok, args = pcall(function()
 		return StudioTestService:GetTestArgs()
 	end)
-	return ok and args == StudioTestProtocol.MultiplayerDestructionTest
+	return ok and StudioTestProtocol.IsTest(args)
 end
 
 local function collapsedList(): string

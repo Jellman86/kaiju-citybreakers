@@ -382,7 +382,7 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 
 - **Decision:** each kaiju has two glowing weak spots. Only a commander's own shots do 2.5 times the damage there. Enough damage breaks the spot: it goes dark for 20 seconds and the kaiju staggers.
 - **Why:** the stakeholder wanted players to have a reason to attack in person, and ruled out a universal bonus.
-- **Measured in Studio:** aimed rays from nine positions, level and 35 degrees to either side, hit Brontide's back spot every time and its chest spot at least 88% of the time while it moved. Its hands cover the chest now and then. Tecton was not measured.
+- **Measured in Studio:** aimed rays from nine positions, level and 35 degrees to either side, hit Brontide's back spot every time and its chest spot at least 88% of the time while it moved. Its hands cover the chest now and then. Tecton was measured later: see "Set both sides' balance with bots".
 
 ## 2026-12-23 — Redesign Brontide as a storm bull
 
@@ -391,14 +391,14 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 
 ## 2026-12-23 — Make a lone player's round fair, and wait for slow devices
 
-- **Decision:** computer-run guns do 0.65 of normal damage to a kaiju played by someone alone. The countdown waits for players still loading, and the first one lasts 14 seconds. Leaving a gun or vehicle by choice gives no shield. Commanders can race for parachuted supply crates, and the light moves to sunset over the round.
+- **Decision:** computer-run guns do 0.65 of normal damage to a kaiju played by someone alone (replaced later the same day, see "Set both sides' balance with bots"). The countdown waits for players still loading, and the first one lasts 14 seconds. Leaving a gun or vehicle by choice gives no shield. Commanders can race for parachuted supply crates, and the light moves to sunset over the round.
 - **Provisional:** 0.65 and 14 seconds are project thresholds with no player evidence.
 
 ## 2026-12-23 — Let tanks stop and shoot
 
 - **Decision:** a tank with a clear shot in range holds and fires. It moves when it is hit, loses the shot or is blocked. Tanks in cities use junctions with a view of the kaiju; off-road spots are for open country only. Scouts keep outside the range at which the computer's kaiju fires at them.
 - **Evidence:** before, tanks spent fights driving to a better corner. After, four tanks and a siege tank in Titan Fortress took Tecton from 2,832 to 1,395 health in about 40 seconds. That is one scripted fight.
-- **Balance risk:** that squad was bought with a test budget of 4,000 points, not the normal 150. Whether a normal income can win is untested.
+- **Balance risk:** that squad was bought with a test budget of 4,000 points, not the normal 150. "Set both sides' balance with bots" covers a normal income.
 
 ## 2026-12-23 — Make the buildings and kaiju in Blender, by script
 
@@ -406,3 +406,11 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Why:** bodies and buildings made of Roblox parts looked like placeholders. Scripts can be reviewed and rebuilt, and contain no outside meshes or textures.
 - **Trade-off:** changing a shape now means a rebuild, an upload and new asset IDs. A kaiju's head stays at full detail at any distance, because Roblox's simplified version dropped the middle of its tusks.
 - **Unproven:** cost on an iPad. Each kaiju is about 34,000 triangles.
+
+## 2026-12-23 — Set both sides' balance with bots
+
+- **Decision:** kaiju health 4,200 plus 800 per extra city. A lone kaiju player faces three cities, whose units and guns do 1.35 times damage. A destroyed factory can be replaced by a field depot for 200 points. All provisional.
+- **Commander, evidence:** once tanks could shoot properly, a simple bot on the normal 150 points killed Tecton in about 40 seconds of contact. With 4,800 health and a kaiju that turns on its attackers, the same bot lost twice, with the kaiju on 457 and about 1,100 health. That bot never repairs its core, aims half its shots at the body, and ended one round with 593 points unspent, so a person playing with attention should do better. Health was then lowered to 4,200, which has not been replayed.
+- **Kaiju, evidence:** a bot that walks at the nearest core pressing one attack beat two cities in 140 seconds and finished on 4,643 of 5,000 health. With three cities, more tanks and 1.5 times damage it took two, then died at the third with its core at half. The multiplier was then eased to 1.35, not replayed.
+- **Field depot, why:** a commander whose factory fell had hundreds of points and only guns to spend them on. The kaiju still takes the tiers, the queue and the time.
+- **Limits:** one bot run for each setting. A bot does not dodge, evolve or plan. The real measure is win rate by role over human rounds. Provisional target: neither side above 60%.

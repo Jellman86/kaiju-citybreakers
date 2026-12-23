@@ -19,6 +19,7 @@ end
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
@@ -32,14 +33,14 @@ type RoundService = { GetPhase: (self: RoundService) -> string, _endsAt: number?
 
 local MultiplayerDestructionRegression = {}
 
-local function isRequestedTest(): boolean
+local function requestedTest(): string?
 	if StudioTestService == nil then
-		return false
+		return nil
 	end
 	local ok, args = pcall(function()
 		return StudioTestService:GetTestArgs()
 	end)
-	return ok and args == StudioTestProtocol.MultiplayerDestructionTest
+	return if ok and StudioTestProtocol.IsTest(args) then args else nil
 end
 
 local function rootOf(player: Player): BasePart
@@ -68,7 +69,8 @@ local function flatDistance(a: Vector3, b: Vector3): number
 end
 
 function MultiplayerDestructionRegression.TryStart(roundService: RoundService, remotes: Folder)
-	if not isRequestedTest() then
+	local requested = requestedTest()
+	if not requested then
 		return
 	end
 
@@ -126,7 +128,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			return count
 		end
 
-		local succeeded, failure = pcall(function()
+		local function testRounds()
 			-- A lone player gets a full round as the kaiju.
 			expect("first client ready", 40, function()
 				local first = Players:GetPlayers()[1]
@@ -513,19 +515,59 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 						< (assigned :: any).radius
 			end)
 
-			-- With a third player there are two commanders and so two cities at stake.
-			StudioTestService:AddPlayers(1)
-			expect("third client ready", 60, function()
+			-- Nothing carries over into the next round.
+			local ending = humanoidOf(kaiju) :: Humanoid
+			ending.Health = 0
+			expect("that round ends too", 10, function()
+				return roundService:GetPhase() ~= "Active"
+			end)
+			expect("another round follows", 60, function()
+				return roundService:GetPhase() == "Active"
+			end)
+			expect("last round's guns belong to nobody", 1, function()
+				return cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId) == 0
+			end)
+			expect("last round's factory and orders are gone", 1, function()
+				return shop:GetAttribute(shopAttribute.Open) ~= true
+					and shop:GetAttribute(shopAttribute.Units) == 0
+					and human:GetAttribute(UnitContract.OrderAttribute)
+						== UnitContract.Order.Defend
+			end)
+		end
+
+		local function testSiege()
+			-- With three players there are two commanders and so two cities at stake.
+			local plan = WorldPlan.Get()
+			expect("three clients ready", 100, function()
 				local count = 0
 				for _, player in Players:GetPlayers() do
 					count += if ready[player] then 1 else 0
 				end
 				return count == 3
 			end)
-			local ending = humanoidOf(kaiju) :: Humanoid
-			ending.Health = 0
+			-- Whoever loaded first may already be playing alone.
+			local kaiju = Players:GetPlayers()[1]
+			expect("a round is running", 60, function()
+				return roundService:GetPhase() == "Active"
+			end)
+			local waiting = false
+			for _, player in Players:GetPlayers() do
+				waiting = waiting
+					or player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Spectator
+			end
+			if waiting then
+				for _, player in Players:GetPlayers() do
+					local humanoid = humanoidOf(player)
+					if
+						humanoid
+						and player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju
+					then
+						humanoid.Health = 0
+					end
+				end
+			end
 			local commanders = {} :: { Player }
-			expect("the next round has one kaiju and two commanders", 70, function()
+			expect("the round has one kaiju and two commanders", 70, function()
 				table.clear(commanders)
 				local attackers = 0
 				for _, player in Players:GetPlayers() do
@@ -537,15 +579,6 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					end
 				end
 				return roundService:GetPhase() == "Active" and attackers == 1 and #commanders == 2
-			end)
-			expect("last round's guns belong to nobody", 1, function()
-				return cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId) == 0
-			end)
-			expect("last round's factory and orders are gone", 1, function()
-				return shop:GetAttribute(shopAttribute.Open) ~= true
-					and shop:GetAttribute(shopAttribute.Units) == 0
-					and human:GetAttribute(UnitContract.OrderAttribute)
-						== UnitContract.Order.Defend
 			end)
 			local evacuee, host = commanders[1], commanders[2]
 			local lostCity = tostring(evacuee:GetAttribute("AssignedCityId"))
@@ -645,12 +678,31 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					and flatDistance(rootOf(evacuee).Position, city.center) < city.radius
 			end)
 
+			-- Some cities land their commanders too far from the core to mend it.
+			local mender = rootOf(evacuee)
+			local corePosition = refugeCore:GetPivot().Position
+			local away = (mender.Position - corePosition) * Vector3.new(1, 0, 1)
+			local reach = EconomyContract.CoreRepair.MaxDistance * 0.7
+			if away.Magnitude > reach then
+				mender.CFrame += away.Unit * (reach - away.Magnitude)
+			end
 			besiege(refugeCore)
 			local intact = coreHealth(refugeCore)
-			testRemote:FireClient(kaiju, { command = "attack", hits = 4 })
-			expect("the second core is damaged", 8, function()
-				return coreHealth(refugeCore) <= intact - Config.Combat.BasicAttackDamage * 3
+			-- With Titan Fortress standing, a shield gives back more than one hit does.
+			local mending = false
+			task.spawn(function()
+				while not mending do
+					testRemote:FireClient(kaiju, { command = "attack", hits = 2 })
+					task.wait(2 * 0.72)
+				end
 			end)
+			local bruised, bruise = pcall(expect, "the second core is damaged", 30, function()
+				return coreHealth(refugeCore) <= intact - Config.Combat.BasicAttackDamage * 3
+			end, function()
+				return `{coreHealth(refugeCore)} of {intact} in {refuge}`
+			end)
+			mending = true
+			assert(bruised, bruise)
 			task.wait(1.5)
 			expect("the evacuee has earned enough for a repair", 60, function()
 				return (evacuee:GetAttribute("DefenderPoints") :: number) >= 180
@@ -747,6 +799,14 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				end
 				return roundService:GetPhase() == "Active" and attackers == 1 and defenders == 1
 			end)
+		end
+
+		local succeeded, failure = pcall(function()
+			if requested == StudioTestProtocol.RoundsTest then
+				testRounds()
+			else
+				testSiege()
+			end
 		end)
 
 		testRemote:Destroy()

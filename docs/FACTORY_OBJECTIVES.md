@@ -38,7 +38,7 @@ Route markers are level-design data. Keep ground nodes on roads with enough clea
 
 ## Server-owned lifecycle
 
-`Operational -> Capturing -> Captured` or `Operational -> Destroyed`.
+`Operational -> Capturing -> Captured`, or any of them `-> Destroyed`. A commander can pay to reopen their own destroyed factory as a field depot (`Destroyed -> Captured`, tier 1); the building stays in ruins, so a depot cannot be destroyed again.
 
 - A neutral operational factory is dormant and emits no vehicles.
 - Only living human players advance capture; kaiju cannot capture or contest the zone.

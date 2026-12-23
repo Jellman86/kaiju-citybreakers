@@ -811,5 +811,30 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 
 - Any physical iPad or phone, any human, any poor connection, and the sound mix.
 - Frame rate with the new kaiju and city kit together, at tablet graphics quality.
-- Broken weak spots going dark on the new bodies, the kaiju's later phases, and what undefended cities buy.
-- Whether a commander on a normal income can win.
+- The kaiju's later phases.
+
+## 2026-12-23 — Balance and weak spots, scripted bots in Studio
+
+- Build: working copies on the way to `3b48712`. Environment: single-player Play in Roblox Studio on one Mac. **Zero human testers and zero physical devices.**
+
+| Bot | Setting | Result |
+| --- | --- | --- |
+| Commander, normal income | 4,800 health | Lost at 213 s; Brontide on 457 health; five tanks and a siege tank destroyed |
+| Commander, normal income | 4,800 health, other city | Lost at 192 s; Brontide on about 1,100; it went for the core and mostly ignored the tanks |
+| Brontide, alone | two cities, 0.65 damage | Won at 140 s with 4,643 of 5,000 health |
+| Brontide, alone | three cities, 1.1 damage | Won at 221 s, never below 4,609 of 5,800 |
+| Brontide, alone | three cities, more tanks, 1.5 damage | Lost at 235 s; two cores destroyed, the third at 89 of 170 |
+
+- Weak spots on Tecton while it walked, firing from 70 studs: chest 14 of 15 shots and back 14 of 15 counted, and both broke on the 14th. Before the fix the chest took 23 counted hits out of 57 shots. A broken crack goes dark and lights again after its 20 seconds. From well above, the head covers the chest spot.
+- Field depot: refused while the factory stood and while the commander was short of points, charged once, then built a scout. The collapse was set by script.
+
+### Multi-client regression
+
+- On the final numbers: `KaijuLivingIslandV10Rounds` passed 37 of 37 checks in 142 seconds and `KaijuLivingIslandV10Siege` passed 23 of 23 in 193 seconds.
+- Before that, the single V9 test failed at two different siege steps. Both depended on which cities were drawn: Arc Power Plant lands its commander too far from the core to repair it, and Titan Fortress's shield gives back more than the few hits the test landed. The test now moves the commander into range and keeps hitting. The game was right both times.
+- Two more attempts never got going: one client missed the 40-second start limit, and one test started from an already used window never launched its clients.
+
+### Not tested
+
+- The final numbers (4,200 health, 1.35 damage) were set after these runs.
+- Tecton played by a person or a bot, two or more commanders, and any human.

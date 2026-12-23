@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Weak spots lost their damage count at random, so breaking one took a different number of hits every time, and often never happened. The count sat in a table with weak keys, and Luau may drop an Instance from such a table while it is still in the world. The computer's kaiju kept its record of who had fired at it in the same kind of table. In Studio, both of Tecton's spots now break on the 14th hit, as the numbers say.
+- Tecton's chest target was centred behind its jaw, so about a third of well-aimed shots counted. It now covers the crack that shows below the jaw, and 14 of 15 did.
+- Some containers on the harbour quay hung in mid-air.
 - The factory marker on the map stood up to 300 studs from the factory. It now points at the place where you capture it.
 - Tanks spent most of a fight driving to a better corner. One that has a clear shot now stops and fires, moves off only when it is being hit, and pulls out round a parked tank instead of queueing behind it. In one Studio fight the first tank fired at its full rate until it was destroyed; before, one tank fired 8 shots in 40 seconds and another none.
 - Scouts flew straight over the kaiju to reach their place on its far side. They now follow the edge of a circle outside the range at which the computer's kaiju fires at them.
@@ -29,11 +32,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Balance:** a kaiju has 4,200 health and 800 more for each extra city (was 2,400 and 450), a weak spot breaks after 3.5% of it, and the computer's kaiju turns on tanks and guns that are hurting it more readily before it settles on a core.
+- **Playing the kaiju alone:** three cities instead of two, and computer-run cities field more tanks, count their scout separately, and do 1.35 times damage instead of 0.65.
+- Containers are modelled in Blender, with ribs, doors and lock bars, instead of being plain boxes.
 - Phone and iPad HUD: panels shrink on short screens (`HudScale`), the Bio-Energy bar and evolution cards move clear of the thumbs, helicopter buttons no longer overlap, the tactical map's side column keeps a readable width, and the core repair button only appears when there is something to repair. Checked in the Device Simulator (iPad 9th generation, Galaxy A06), not on a physical device.
 - `assets/ASSET_REGISTER.md` now lists every generated mesh and audio asset used by the living island.
 
 ### Added
 
+- **Field depot:** when the kaiju destroys a commander's factory, 200 points sets up a depot in its ruins that builds units again from tier 1.
 - **Sculpted kaiju:** Brontide and Tecton are now detailed Blender sculpts (`assets/blender/kaiju/`) with painted colour, relief and glow, about 34,000 triangles each, replacing bodies built from Roblox parts. Horns, vents and the storm heart are separate glowing pieces, so a broken weak spot still goes dark.
 - **City kit:** every building is now assembled from 189 original meshes with twelve surface sheets, made by scripts in Blender (`assets/blender/citykit/`): brick, stucco, siding, deco, concrete, office and factory walls, shop fronts, roofs and rooftop equipment. Windows light up towards sunset, and collapsed buildings leave pieces of their own walls behind.
 - **Smarter kaiju:** the computer's kaiju weighs targets, changes its approach as it is hurt, dodges, and reacts to being surrounded (`KaijuMind`).
@@ -53,7 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - Captured guns can be manned from behind the barrel; captured factories send out tanks.
 - A command deck lobby, title card, end-of-round camera, tactical map, minimap and objective markers.
 - Sound: layered effects, city, country and sea ambience, and music for the lobby, mobilization and siege.
-- `KaijuLivingIslandV9`, a three-player Studio regression, including losing a core, evacuating and repairing.
+- `KaijuLivingIslandV10Rounds` and `KaijuLivingIslandV10Siege`, a Studio regression with up to four clients in two halves, including losing a core, evacuating and repairing.
 - Shared `MathValidation` and per-player `RateLimiter` modules hardening all client remotes against NaN/Inf direction vectors, teleport/ForceField spam, and rapid-fire request floods.
 - Client-side `HorizonController` (bay water rim, broad overlapping `WedgePart` coastal mountain ridges, four stepped satellite-city skylines with warm/cyan window bands and beacons, distant suspension-bridge silhouettes, and `ReducedEffects` Bloom gating) replacing server-side `OuterHorizonService` so the skyline renders locally regardless of `StreamingEnabled` radius.
 - Nine original `£0` stylized tokusatsu Blender source assets (`.blend` under `assets/blender/`, `.glb` under gitignored `exports/models/`, documented in `assets/ASSET_REGISTER.md` and `exports/README.md`): `ENV_Skyscraper_Modular_A`, `ENV_DistrictTower_B`, `ENV_CityCore_Reactor`, `ENV_BridgePylon_A`, `ENV_CityTree_A`, `ENV_CityProp_StreetKit`, `DEF_ReconTransport_A`, `DEF_ArcadeHeli_A`, and `KJ_Tecton_Blockout`.

@@ -1,6 +1,6 @@
 # Three-player Studio regression
 
-The harness in `src/server/Tests/MultiplayerDestructionRegression.luau` plays a short scripted game between three real Studio clients, two of which join late. It uses Roblox's own [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package or cost.
+The harness in `src/server/Tests/MultiplayerDestructionRegression.luau` plays short scripted games between two to four real Studio clients. It runs in two halves, so a problem in one does not cost a run of the other. It uses Roblox's own [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package or cost.
 
 ## What it does and does not prove
 
@@ -9,16 +9,23 @@ It proves that the server's decisions, replication and role changes hold up betw
 ## Run it
 
 1. Run `./scripts/check.sh` and open `build/KaijuCitybreakers.rbxlx` freshly in Studio. A place that has already been played in is not a clean start.
-2. In Edit mode, run this with plugin-level permissions (the command bar, or Studio MCP `execute_luau` with a timeout of about 600 seconds):
+2. In Edit mode, run this with plugin-level permissions (the command bar, or Studio MCP `execute_luau` with a timeout of about 260 seconds):
 
 ```lua
-local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV9")
+-- Rounds, late joining, guns, factory, combat: about 2m20s.
+local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "KaijuLivingIslandV10Rounds")
+-- Or, from another fresh window, losing a core, evacuating, repairing, leaving: about 3m15s.
+-- local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, "KaijuLivingIslandV10Siege")
 print(game:GetService("HttpService"):JSONEncode(result))
 ```
 
-The `1` is deliberate: the harness adds the other players itself, so that they really do join late. Four copies of the game on one Mac run well below full speed, so the siege step allows 90 seconds. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
+Use a freshly opened window for each half: in one attempt, a second test started from the same window never launched its clients. Run them one after the other, because together they would open seven copies of Studio.
 
-## What the 57 checks cover
+The `1` is deliberate: the harness adds the other player itself, so that they really do join late. Four copies of the game on one Mac run well below full speed, so the siege step allows 90 seconds. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
+
+## What the 60 checks cover
+
+The rounds half has 37, down to "New round"; the siege half has the other 23.
 
 | Part | Checks |
 | --- | --- |
@@ -32,15 +39,15 @@ The `1` is deliberate: the harness adds the other players itself, so that they r
 | Factory | A factory nobody holds sells nothing. A captured one opens the shop, sells a scout, refuses the wrong tier and the kaiju, and takes a strike order. |
 | Weak spots | One aimed shot at the chest does more than a plain hit. |
 | New round | Guns, factories and orders from the last round are gone. |
-| Two cities | With a third player there are two commanders, each with their own city. One core falls to Smashes without ending the round. |
+| Two cities | With three players there are two commanders, each with their own city. One core falls to Smashes without ending the round. |
 | Evacuation | Only that city's commander is told to evacuate. They get catch-up points, see their choices, and land in the other city. |
 | Repair | They can repair the second core once, and a second repair has to wait. |
 | Leaving | The kaiju leaving ends the round and the remaining pair get a new one. Someone arriving in the countdown joins the round, and a kaiju who leaves the countdown is replaced. |
 
 Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Lune tests cover the decisions in `KaijuMind` and `UnitTactics`, not how they look in play.
 
-If the first check fails with nothing after it, the Mac was too busy to open the second copy of the game in time. Close other work and run it again.
+If the first check fails with nothing after it, the Mac was too busy to open the game in time. Close other work and run it again.
 
 ## Production safety
 
-The test entry points return at once unless `RunService:IsStudio()` is true and `StudioTestService:GetTestArgs()` exactly matches the versioned name. Clients only submit observations; the server decides pass or fail. GitHub Actions lints and builds the harness but cannot run Studio. Record each run against its commit in [PLAYTESTS.md](PLAYTESTS.md).
+The test entry points return at once unless `RunService:IsStudio()` is true and `StudioTestService:GetTestArgs()` exactly matches one of the versioned names. Clients only submit observations; the server decides pass or fail. GitHub Actions lints and builds the harness but cannot run Studio. Record each run against its commit in [PLAYTESTS.md](PLAYTESTS.md).
