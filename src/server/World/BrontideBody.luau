@@ -1,7 +1,9 @@
 --!strict
 
--- Brontide: an armoured siege brawler. A hunched, heavy-armed storm beast with
--- swept bull horns, layered basalt plate and a split mantle of crystal fins.
+-- Brontide: distant thunder on two legs. A hunched storm bull with a thundercloud
+-- for a mane, wide horns with lightning strung between them, and a short tufted
+-- tail. It has no back spines and no long finned tail on purpose: glowing spines
+-- on a dark upright reptile belong to somebody else's monster.
 -- Every piece hangs off the player's (hidden) R15 rig, so stock animation and
 -- the client-side attack poses drive it. Units are the 4x reference avatar.
 local BodyKit = require(script.Parent.BodyKit)
@@ -11,15 +13,17 @@ local BrontideBody = {}
 type Finish = BodyKit.Finish
 
 local rgb = Color3.fromRGB
-local HIDE: Finish = { color = rgb(62, 78, 102), material = Enum.Material.Slate }
-local HIDE_DARK: Finish = { color = rgb(44, 54, 74), material = Enum.Material.Slate }
-local PLATE: Finish = { color = rgb(104, 118, 138), material = Enum.Material.Basalt }
-local PLATE_DARK: Finish = { color = rgb(74, 84, 102), material = Enum.Material.Basalt }
-local UNDER: Finish = { color = rgb(168, 156, 138), material = Enum.Material.Limestone }
-local BONE: Finish = { color = rgb(226, 214, 188), material = Enum.Material.SmoothPlastic }
-local CRYSTAL: Finish = { color = rgb(34, 176, 196), material = Enum.Material.Neon }
-local CRYSTAL_DEEP: Finish = { color = rgb(18, 112, 148), material = Enum.Material.Neon }
-local EYE: Finish = { color = rgb(255, 178, 48), material = Enum.Material.Neon }
+local HIDE: Finish = { color = rgb(98, 82, 128), material = Enum.Material.Slate }
+local HIDE_DARK: Finish = { color = rgb(72, 60, 100), material = Enum.Material.Slate }
+local PLATE: Finish = { color = rgb(132, 126, 146), material = Enum.Material.Basalt }
+local PLATE_DARK: Finish = { color = rgb(92, 86, 108), material = Enum.Material.Basalt }
+local UNDER: Finish = { color = rgb(196, 176, 158), material = Enum.Material.Limestone }
+local BONE: Finish = { color = rgb(232, 218, 190), material = Enum.Material.SmoothPlastic }
+local CLOUD: Finish = { color = rgb(226, 224, 238), material = Enum.Material.SmoothPlastic }
+local CLOUD_MID: Finish = { color = rgb(182, 178, 208), material = Enum.Material.SmoothPlastic }
+local CLOUD_DARK: Finish = { color = rgb(124, 116, 156), material = Enum.Material.SmoothPlastic }
+local BOLT: Finish = { color = rgb(160, 108, 255), material = Enum.Material.Neon }
+local EYE: Finish = { color = rgb(255, 206, 72), material = Enum.Material.Neon }
 local MOUTH: Finish = { color = rgb(76, 34, 40), material = Enum.Material.SmoothPlastic }
 
 local angles = BodyKit.Angles
@@ -98,58 +102,58 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 			Vector3.new(side * 8.7, 3.2, 0),
 			angles(0, 0, side * -56)
 		)
-		piece(
-			"UpperTorso",
-			"ShoulderCrystal",
-			"Wedge",
-			CRYSTAL,
-			Vector3.new(1.3, 5, 3),
-			Vector3.new(side * 6.4, 7.6, 0.8),
-			angles(16, 0, side * -20)
-		)
-		piece(
-			"UpperTorso",
-			"ShoulderCrystal",
-			"Wedge",
-			CRYSTAL_DEEP,
-			Vector3.new(1.1, 3.4, 2.2),
-			Vector3.new(side * 8.6, 5.9, 0.6),
-			angles(12, 0, side * -44)
-		)
-		-- The mantle: two rows of fins that open away from the spine.
-		for index, fin in
+	end
+
+	-- The mane: a thunderhead piled over the neck, shoulders and upper back.
+	for _, side in { -1, 1 } do
+		for _, puff in
 			{
-				{ height = 7.6, depth = 3.6, y = 7, z = 4.4, x = 2.1 },
-				{ height = 6.6, depth = 3.3, y = 4, z = 6.4, x = 2.4 },
-				{ height = 5, depth = 2.8, y = 0.9, z = 6.8, x = 2 },
-				{ height = 3.6, depth = 2.2, y = -1.8, z = 6, x = 1.5 },
+				{ size = 7.4, x = 3.1, y = 8.2, z = 1.4, finish = CLOUD },
+				{ size = 6.4, x = 6.7, y = 7.1, z = 1.6, finish = CLOUD },
+				{ size = 5.2, x = 9, y = 5.4, z = 1.8, finish = CLOUD_MID },
+				{ size = 6.8, x = 2.6, y = 6.4, z = 5.6, finish = CLOUD_MID },
+				{ size = 6, x = 6.2, y = 4.8, z = 5, finish = CLOUD_MID },
+				{ size = 5.8, x = 2.4, y = 2.6, z = 7, finish = CLOUD_DARK },
+				{ size = 4.6, x = 5.4, y = 1.6, z = 5.8, finish = CLOUD_DARK },
+				{ size = 4.6, x = 4.6, y = 6.2, z = -2.4, finish = CLOUD },
 			}
 		do
 			piece(
 				"UpperTorso",
-				"MantleFin",
-				"Wedge",
-				if index % 2 == 1 then CRYSTAL else CRYSTAL_DEEP,
-				Vector3.new(1.15, fin.height, fin.depth),
-				Vector3.new(side * fin.x, fin.y, fin.z),
-				angles(38 + index * 7, 0, side * -15)
-			)
-			piece(
-				"UpperTorso",
-				"MantleSocket",
-				"Block",
-				PLATE_DARK,
-				Vector3.new(2.6, 2, 2.8),
-				Vector3.new(side * fin.x * 0.95, fin.y - fin.height * 0.33, fin.z - 1.5),
-				angles(34 + index * 7, 0, side * -15)
+				"CloudMane",
+				"Ellipsoid",
+				puff.finish,
+				Vector3.new(puff.size, puff.size * 0.84, puff.size),
+				Vector3.new(side * puff.x, puff.y, puff.z)
 			)
 		end
+		-- Lightning caught in the cloud, running down either shoulder.
+		spur("UpperTorso", "CloudBolt", BOLT, {
+			Vector3.new(side * 5, 10.2, 1.8),
+			Vector3.new(side * 6.8, 8.6, 4.4),
+			Vector3.new(side * 5.4, 7, 6.8),
+			Vector3.new(side * 7.6, 4.2, 7.4),
+		}, 0.85)
 	end
+	piece(
+		"UpperTorso",
+		"CloudCrown",
+		"Ellipsoid",
+		CLOUD,
+		Vector3.new(8, 6.6, 7.4),
+		Vector3.new(0, 9.4, 3)
+	)
+	spur("UpperTorso", "CloudBolt", BOLT, {
+		Vector3.new(0.6, 9.4, 6.2),
+		Vector3.new(-1.4, 7, 8.6),
+		Vector3.new(1.2, 5.4, 9.2),
+		Vector3.new(-0.6, 1.4, 10.4),
+	}, 0.95)
 	piece(
 		"UpperTorso",
 		"StormHeart",
 		"Block",
-		CRYSTAL,
+		BOLT,
 		Vector3.new(1.7, 1.7, 1),
 		Vector3.new(0, 1.1, -5),
 		angles(0, 0, 45)
@@ -206,8 +210,8 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 		"Muzzle",
 		"Block",
 		HIDE,
-		Vector3.new(4.4, 2.2, 4.8),
-		Vector3.new(0, 0, -5.6),
+		Vector3.new(5.2, 2.8, 4.8),
+		Vector3.new(0, 0.1, -5.6),
 		angles(-5, 0, 0)
 	)
 	piece(
@@ -264,12 +268,20 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 			Vector3.new(side * 3.1, -0.9, -2),
 			angles(0, side * -8, side * 8)
 		)
+		piece(
+			"HeadAimPivot",
+			"HornBase",
+			"Ellipsoid",
+			PLATE_DARK,
+			Vector3.new(3.4, 3, 3),
+			Vector3.new(side * 3, 2.4, -1.4)
+		)
 		spur("HeadAimPivot", "Horn", BONE, {
-			Vector3.new(side * 2.8, 2.4, -1.2),
-			Vector3.new(side * 5.6, 3.4, -1.6),
-			Vector3.new(side * 7, 5.8, -2),
-			Vector3.new(side * 6.7, 8.8, -3.4),
-		}, 1.9)
+			Vector3.new(side * 3, 2.4, -1.4),
+			Vector3.new(side * 7.4, 2.6, -2),
+			Vector3.new(side * 10, 5.2, -3),
+			Vector3.new(side * 9.4, 9.4, -4.2),
+		}, 2.5)
 		spur("HeadAimPivot", "Tusk", BONE, {
 			Vector3.new(side * 2.1, -1.9, -7.4),
 			Vector3.new(side * 2.4, 1, -8.2),
@@ -280,14 +292,34 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 		}, 0.6)
 		piece(
 			"HeadAimPivot",
-			"CrestFin",
-			"Wedge",
-			CRYSTAL,
-			Vector3.new(0.8, 3, 2.4),
-			Vector3.new(side * 1.2, 4.1, 0.4),
-			angles(34, 0, side * -14)
+			"Nostril",
+			"Ellipsoid",
+			MOUTH,
+			Vector3.new(0.9, 0.7, 0.5),
+			Vector3.new(side * 1.3, 0.7, -8)
+		)
+		piece(
+			"HeadAimPivot",
+			"Forelock",
+			"Ellipsoid",
+			CLOUD,
+			Vector3.new(3.8, 3, 4),
+			Vector3.new(side * 1.3, 3.6, -0.8)
 		)
 	end
+	-- The arc between the horns: Brontide's signature from any direction.
+	spur("HeadAimPivot", "HornArc", BOLT, {
+		Vector3.new(-9.4, 8.6, -4),
+		Vector3.new(-6, 10.2, -3.4),
+		Vector3.new(-3.4, 8.2, -4.2),
+		Vector3.new(0, 10.4, -3.6),
+	}, 0.55)
+	spur("HeadAimPivot", "HornArc", BOLT, {
+		Vector3.new(9.4, 8.6, -4),
+		Vector3.new(5.6, 7.8, -3.4),
+		Vector3.new(3, 10.4, -4.2),
+		Vector3.new(0, 10.4, -3.6),
+	}, 0.55)
 
 	for _, side in { "Left", "Right" } do
 		local sign = if side == "Left" then -1 else 1
@@ -326,15 +358,17 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 			Vector3.new(sign * 3.2, -0.2, 0),
 			angles(0, 0, sign * -5)
 		)
-		piece(
-			lowerArm,
-			"ForearmFin",
-			"Wedge",
-			CRYSTAL_DEEP,
-			Vector3.new(0.9, 4.2, 2.4),
-			Vector3.new(sign * 3, 1.4, 3),
-			angles(34, 0, sign * -18)
-		)
+		for cuff = 0, 2 do
+			local around = angles(0, cuff * 120 + 30, 0)
+			piece(
+				lowerArm,
+				"CloudCuff",
+				"Ellipsoid",
+				if cuff == 1 then CLOUD else CLOUD_MID,
+				Vector3.new(4.4, 3.2, 4.4),
+				Vector3.new(sign * 0.5, 3, 0) + around.LookVector * 2.4
+			)
+		end
 		piece(
 			hand,
 			"Palm",
@@ -411,54 +445,36 @@ function BrontideBody.Attach(attach: BodyKit.Attach)
 		end
 	end
 
-	-- Tail: overlapping segments that sag, then lift into a crystal mace.
-	local previous = Vector3.new(0, -0.4, 3.2)
-	for index = 1, 7 do
-		local t = (index - 1) / 6
-		local center = Vector3.new(0, -0.8 - math.sin(t * math.pi * 0.85) * 2.8, 4.4 + index * 2.9)
-		local width = 6.6 - t * 4.3
-		local frame = CFrame.lookAt(center, previous)
+	-- Tail: short and roped like a bull's, with a scrap of cloud on the end.
+	local previous = Vector3.new(0, 0.6, 3.4)
+	for index = 1, 4 do
+		local center = Vector3.new(0, 0.2 - index * index * 0.34, 4 + index * 1.9)
+		local width = 3.4 - index * 0.45
 		piece(
 			"LowerTorso",
 			`Tail{index}`,
 			"Ellipsoid",
 			if index % 2 == 0 then HIDE else HIDE_DARK,
-			Vector3.new(width, width * 0.92, 5.6),
+			Vector3.new(width, width, 3.8),
 			center,
-			frame.Rotation
+			CFrame.lookAt(center, previous).Rotation
 		)
-		piece(
-			"LowerTorso",
-			"TailPlate",
-			"Block",
-			PLATE_DARK,
-			Vector3.new(width * 0.7, 0.9, 2.6),
-			center + Vector3.new(0, width * 0.42, 0),
-			frame.Rotation
-		)
-		if index <= 5 then
-			piece(
-				"LowerTorso",
-				"TailFin",
-				"Wedge",
-				CRYSTAL_DEEP,
-				Vector3.new(0.8, 2.9 - t * 1.3, 1.9),
-				center + Vector3.new(0, width * 0.5 + 1, 0.4),
-				angles(36, 0, 0)
-			)
-		end
 		previous = center
 	end
-	for spike = 0, 5 do
-		local direction = CFrame.Angles(0, 0, spike * math.pi / 3)
+	for _, tuft in
+		{
+			{ size = 3.8, offset = Vector3.new(0, -1.2, 1), finish = CLOUD },
+			{ size = 3, offset = Vector3.new(1.2, -2.6, 1.2), finish = CLOUD_MID },
+			{ size = 2.8, offset = Vector3.new(-1.1, -3, 1), finish = CLOUD_DARK },
+		}
+	do
 		piece(
 			"LowerTorso",
-			"TailMace",
-			"Wedge",
-			if spike % 2 == 0 then CRYSTAL else CRYSTAL_DEEP,
-			Vector3.new(1.1, 3.4, 2),
-			previous + Vector3.new(0, 0, 1.2) + direction.UpVector * 1.5,
-			direction * angles(42, 0, 0)
+			"TailTuft",
+			"Ellipsoid",
+			tuft.finish,
+			Vector3.new(tuft.size, tuft.size * 1.15, tuft.size),
+			previous + tuft.offset
 		)
 	end
 end

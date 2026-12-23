@@ -358,6 +358,10 @@ function RoundService:GetPhase(): RoundPhase
 	return self._phase
 end
 
+function RoundService:GetStage(): string?
+	return self._stage
+end
+
 function RoundService:Start()
 	if self._running then
 		return

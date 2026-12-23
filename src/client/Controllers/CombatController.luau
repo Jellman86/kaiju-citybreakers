@@ -439,8 +439,8 @@ function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "BeamChargeSparks"
 	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 255, 251)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(19, 168, 219)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(250, 226, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 78, 255)),
 	})
 	emitter.LightEmission = 1
 	emitter.Lifetime = NumberRange.new(0.12, 0.22)
@@ -457,7 +457,7 @@ function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
 
 	local light = Instance.new("PointLight")
 	light.Name = "BeamMuzzleLight"
-	light.Color = Color3.fromRGB(75, 224, 255)
+	light.Color = Color3.fromRGB(204, 128, 255)
 	light.Brightness = 4
 	light.Range = 22
 	light.Shadows = false

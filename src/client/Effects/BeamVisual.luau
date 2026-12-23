@@ -1,6 +1,7 @@
 --!strict
 
--- Brontide's energy beam. Each firing kaiju on screen owns one of these, so the
+-- Brontide's lightning beam: a solid white-hot core in a violet glow, with forks
+-- that jump around it. Each firing kaiju on screen owns one of these, so the
 -- caster and every other player draw exactly the same effect.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -9,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Sfx = require(script.Parent.Sfx)
 
 type BeamVfx = {
+	forks: { Part },
 	originAttachment: Attachment,
 	impactAttachment: Attachment,
 	beams: { Beam },
@@ -18,6 +20,13 @@ type BeamVfx = {
 	impactSmoke: ParticleEmitter,
 	impactLight: PointLight,
 }
+
+local WIDTHS = { 15, 7.5, 3 }
+local FORKS = 2
+local FORK_SEGMENTS = 9
+local FORK_REACH = 5.5
+local FORK_INTERVAL = 0.05
+local FORK_COLOR = Color3.fromRGB(160, 108, 255)
 
 local BeamVisual = {}
 BeamVisual.__index = BeamVisual
@@ -29,6 +38,7 @@ function BeamVisual.new(onImpact: (() -> ())?)
 	self._fadeTweens = {} :: { Tween }
 	self._token = 0
 	self._lastImpactAt = -math.huge
+	self._forkedAt = -math.huge
 	self._sound = nil :: Sfx.LoopHandle?
 	return self
 end
@@ -52,7 +62,6 @@ function BeamVisual:_ensure(): BeamVfx
 		width: number,
 		color: ColorSequence,
 		transparency: NumberSequence,
-		textureSpeed: number,
 		zOffset: number
 	): Beam
 		local beam = Instance.new("Beam")
@@ -68,10 +77,6 @@ function BeamVisual:_ensure(): BeamVfx
 		beam.Brightness = 5
 		beam.FaceCamera = true
 		beam.Segments = 10
-		beam.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		beam.TextureMode = Enum.TextureMode.Wrap
-		beam.TextureLength = 7
-		beam.TextureSpeed = textureSpeed
 		beam.ZOffset = zOffset
 		beam.Enabled = false
 		beam.Parent = originAttachment
@@ -81,41 +86,38 @@ function BeamVisual:_ensure(): BeamVfx
 
 	createBeam(
 		"EnergyCorona",
-		18,
-		ColorSequence.new(Color3.fromRGB(8, 91, 175), Color3.fromRGB(35, 225, 255)),
+		WIDTHS[1],
+		ColorSequence.new(Color3.fromRGB(86, 24, 168), Color3.fromRGB(198, 86, 255)),
 		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.5, 0.36),
-			NumberSequenceKeypoint.new(1, 0.7),
+			NumberSequenceKeypoint.new(0, 0.9),
+			NumberSequenceKeypoint.new(0.5, 0.82),
+			NumberSequenceKeypoint.new(1, 0.88),
 		}),
-		1.7,
 		0
 	)
 	createBeam(
 		"EnergyFlow",
-		11,
-		ColorSequence.new(Color3.fromRGB(34, 186, 242), Color3.fromRGB(142, 255, 246)),
+		WIDTHS[2],
+		ColorSequence.new(Color3.fromRGB(168, 78, 255), Color3.fromRGB(232, 176, 255)),
 		NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.28),
-			NumberSequenceKeypoint.new(0.5, 0.08),
-			NumberSequenceKeypoint.new(1, 0.34),
+			NumberSequenceKeypoint.new(0, 0.62),
+			NumberSequenceKeypoint.new(0.5, 0.5),
+			NumberSequenceKeypoint.new(1, 0.58),
 		}),
-		3.1,
 		0.02
 	)
 	createBeam(
 		"EnergyCore",
-		4.5,
-		ColorSequence.new(Color3.fromRGB(245, 255, 255), Color3.fromRGB(183, 255, 247)),
+		WIDTHS[3],
+		ColorSequence.new(Color3.fromRGB(255, 248, 255), Color3.fromRGB(246, 218, 255)),
 		NumberSequence.new(0.02),
-		4.6,
 		0.04
 	)
 
 	local streamParticles = Instance.new("ParticleEmitter")
 	streamParticles.Name = "BeamStreamParticles"
 	streamParticles.Color =
-		ColorSequence.new(Color3.fromRGB(218, 255, 251), Color3.fromRGB(20, 154, 231))
+		ColorSequence.new(Color3.fromRGB(250, 226, 255), Color3.fromRGB(148, 58, 236))
 	streamParticles.LightEmission = 1
 	streamParticles.LightInfluence = 0
 	streamParticles.Orientation = Enum.ParticleOrientation.VelocityParallel
@@ -196,14 +198,29 @@ function BeamVisual:_ensure(): BeamVfx
 
 	local impactLight = Instance.new("PointLight")
 	impactLight.Name = "BeamImpactLight"
-	impactLight.Color = Color3.fromRGB(92, 225, 255)
+	impactLight.Color = Color3.fromRGB(204, 128, 255)
 	impactLight.Brightness = 4
 	impactLight.Range = 28
 	impactLight.Shadows = false
 	impactLight.Enabled = false
 	impactLight.Parent = impactAttachment
 
+	local forks = {} :: { Part }
+	for _ = 1, FORKS * FORK_SEGMENTS do
+		local part = Instance.new("Part")
+		part.Name = "BeamFork"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = FORK_COLOR
+		table.insert(forks, part)
+	end
+
 	local vfx: BeamVfx = {
+		forks = forks,
 		originAttachment = originAttachment,
 		impactAttachment = impactAttachment,
 		beams = beams,
@@ -224,6 +241,42 @@ function BeamVisual:_cancelFades()
 	table.clear(self._fadeTweens)
 end
 
+-- Redraws the forks along new jagged paths that start and end on the beam.
+function BeamVisual:_fork(vfx: BeamVfx, origin: Vector3, target: Vector3)
+	local now = os.clock()
+	if now - self._forkedAt < FORK_INTERVAL then
+		return
+	end
+	self._forkedAt = now
+	local frame = CFrame.lookAt(origin, target)
+	local length = (target - origin).Magnitude
+	local reach = math.min(FORK_REACH, length * 0.08)
+	for fork = 1, FORKS do
+		local previous = origin
+		for segment = 1, FORK_SEGMENTS do
+			local along = segment / FORK_SEGMENTS
+			local spread = if segment == FORK_SEGMENTS then 0 else reach
+			local point = (frame * CFrame.new(
+				(math.random() * 2 - 1) * spread,
+				(math.random() * 2 - 1) * spread,
+				-length * along
+			)).Position
+			local part = vfx.forks[(fork - 1) * FORK_SEGMENTS + segment]
+			local thickness = 0.35 + math.random() * 0.55
+			part.Size = Vector3.new(thickness, thickness, (point - previous).Magnitude)
+			part.CFrame = CFrame.lookAt(previous:Lerp(point, 0.5), point)
+			part.Parent = workspace
+			previous = point
+		end
+	end
+end
+
+local function hideForks(vfx: BeamVfx)
+	for _, part in vfx.forks do
+		part.Parent = nil
+	end
+end
+
 function BeamVisual:Emit(origin: Vector3, target: Vector3, hit: boolean)
 	local delta = target - origin
 	local length = delta.Magnitude
@@ -242,11 +295,11 @@ function BeamVisual:Emit(origin: Vector3, target: Vector3, hit: boolean)
 	end
 	vfx.originAttachment.CFrame = CFrame.lookAt(origin, target)
 	vfx.impactAttachment.Position = target
-	local widths = { 18, 11, 4.5 }
+	self:_fork(vfx, origin, target)
 	local wave = math.sin(os.clock() * 18) * math.min(3.5, length * 0.012)
 	for index, beam in vfx.beams do
-		beam.Width0 = widths[index]
-		beam.Width1 = widths[index] * 0.82
+		beam.Width0 = WIDTHS[index]
+		beam.Width1 = WIDTHS[index] * 0.82
 		beam.CurveSize0 = if index == 3 then 0 else wave
 		beam.CurveSize1 = if index == 3 then 0 else -wave * 0.7
 		beam.Enabled = true
@@ -284,6 +337,7 @@ function BeamVisual:Finish()
 	self._token += 1
 	local visualToken = self._token
 	self:_cancelFades()
+	hideForks(vfx)
 	vfx.streamParticles.Enabled = false
 	vfx.mouthParticles.Enabled = false
 	vfx.impactSparks.Enabled = false
@@ -326,6 +380,9 @@ function BeamVisual:Destroy()
 	self._vfx = nil
 	if not vfx then
 		return
+	end
+	for _, part in vfx.forks do
+		part:Destroy()
 	end
 	vfx.originAttachment:Destroy()
 	vfx.impactAttachment:Destroy()

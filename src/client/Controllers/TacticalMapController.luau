@@ -14,6 +14,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
@@ -359,6 +360,28 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			end
 		end
 	end
+	if PlayerRole.IsHuman(player) then
+		local supplies = ReplicatedStorage:FindFirstChild(SupplyContract.FolderName)
+		for index, record in if supplies then supplies:GetChildren() else {} do
+			local position = record:GetAttribute(SupplyContract.Attribute.Position)
+			if
+				typeof(position) == "Vector3"
+				and record:GetAttribute(SupplyContract.Attribute.State)
+					== SupplyContract.State.Open
+			then
+				setMarker(
+					surface,
+					`supply_{index}`,
+					"■",
+					COLOR_AMBER,
+					if large then 18 else 11,
+					position,
+					nil,
+					if large then "SUPPLIES" else nil
+				)
+			end
+		end
+	end
 	for _, other in Players:GetPlayers() do
 		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 		local role = PlayerRole.Get(other)
@@ -521,6 +544,10 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string)
 		end
 	end
 	return best, name
+end
+
+function TacticalMapController:IsOpen(): boolean
+	return self._open
 end
 
 function TacticalMapController:_updateObjective()

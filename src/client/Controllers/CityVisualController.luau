@@ -532,7 +532,7 @@ function CityVisualController:_onImpact(payload: any)
 				speed = 22,
 				lifetime = 1.8,
 				color = if payload.attackType == "Beam"
-					then Color3.fromRGB(150, 226, 232)
+					then Color3.fromRGB(214, 186, 240)
 					else GREY_DUST,
 				spread = 50,
 				glow = if payload.attackType == "Beam" then 0.5 else 0,

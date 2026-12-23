@@ -45,13 +45,15 @@ function CombatVisuals.Charge(character: Model?)
 		return
 	end
 
+	local accent = KaijuRoster.Of(character).accent
+	local pale = accent:Lerp(Color3.new(1, 1, 1), 0.8)
 	Sfx.Play("Charge", rootPart.Position)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "ChargeEnergyBurst"
 	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 255, 251)),
-		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(53, 225, 211)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(31, 126, 155)),
+		ColorSequenceKeypoint.new(0, pale),
+		ColorSequenceKeypoint.new(0.35, accent),
+		ColorSequenceKeypoint.new(1, accent:Lerp(Color3.new(), 0.45)),
 	})
 	emitter.LightEmission = 0.9
 	emitter.Lifetime = NumberRange.new(0.28, 0.48)
@@ -79,9 +81,9 @@ function CombatVisuals.Charge(character: Model?)
 	highlight.Name = "ChargeEnergyHighlight"
 	highlight.Adornee = character
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.FillColor = Color3.fromRGB(53, 225, 211)
+	highlight.FillColor = accent
 	highlight.FillTransparency = 0.72
-	highlight.OutlineColor = Color3.fromRGB(224, 255, 251)
+	highlight.OutlineColor = pale
 	highlight.OutlineTransparency = 0.08
 	highlight.Parent = character
 

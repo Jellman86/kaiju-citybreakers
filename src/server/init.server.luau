@@ -31,6 +31,8 @@ local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
+local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
+local SupplyDropService = require(script.Services.SupplyDropService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
 local TurretService = require(script.Services.TurretService)
@@ -135,7 +137,8 @@ end, function(defender)
 end)
 
 local function kaijuDamageMultiplier(): number
-	return if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
+	local hide = if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
+	return hide * (if cityCoreService:IsSoloAiCity() then Config.Round.SoloAiDamageScale else 1)
 end
 
 local function rewardVehicleDestroyed()
@@ -218,6 +221,11 @@ turretService:SetCallbacks({
 })
 local turretPlacementService =
 	TurretPlacementService.new(turretActionRemote, roundService, economyService, turretService)
+local supplyDropService = SupplyDropService.new(roundService, economyService, function(cityId)
+	return cityCoreService:IsCityStanding(cityId)
+end, function()
+	economyService:AwardBioEnergy(kaijuService:GetKaijuPlayer(), SupplyContract.CrushBioEnergy)
+end)
 local combatService = CombatService.new(
 	abilityRequestRemote,
 	abilityResultRemote,
@@ -252,6 +260,7 @@ end)
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		turretPlacementService:ClearRuntimeTurrets()
+		supplyDropService:Clear()
 		destructionService:ResetAll()
 		modularDestructionService:ResetAll()
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
@@ -366,6 +375,7 @@ factoryService:Start()
 transportService:Start()
 turretService:Start()
 turretPlacementService:Start()
+supplyDropService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
@@ -394,6 +404,7 @@ game:BindToClose(function()
 	remoteRateLimiter:ClearAll()
 	aiKaijuService:Stop()
 	combatService:Stop()
+	supplyDropService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
 	transportService:Stop()

@@ -25,6 +25,8 @@ local Config = {
 		KaijuHealthPerExtraCity = 450,
 		KaijuCoreKillHealFraction = 0.22,
 		SoloAiCityCount = 2,
+		-- Computer-run guns never miss a turn, so a lone kaiju player takes less.
+		SoloAiDamageScale = 0.65,
 	},
 
 	CityCore = {

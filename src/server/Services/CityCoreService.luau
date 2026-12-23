@@ -212,6 +212,11 @@ function CityCoreService:_updateBeacon(record: CoreRecord)
 	end
 end
 
+function CityCoreService:IsCityStanding(cityId: string): boolean
+	local record = self._cores[cityId]
+	return record ~= nil and record.active and record.state ~= CityCoreContract.State.Destroyed
+end
+
 function CityCoreService:IsPerkActive(perkName: string): boolean
 	for _, record in self._cores do
 		if

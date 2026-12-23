@@ -47,6 +47,8 @@ type Car = {
 	wrecked: boolean,
 	-- Shoved out of its lane; it waits until this time before driving back.
 	haltedUntil: number,
+	-- Fleeing the kaiju; it may not turn round again before this time.
+	turnedAt: number,
 }
 
 local CityDecorController = {}
@@ -59,6 +61,8 @@ local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
 local CRUSH_RADIUS = 19
+local PANIC_RADIUS = 170
+local PANIC_SPEED = 2.1
 local VEHICLE_RADIUS = 6.5
 -- A helicopter passing overhead leaves the street alone.
 local VEHICLE_REACH_UP = 11
@@ -1003,6 +1007,7 @@ function CityDecorController:_spawnCar()
 		height = part.Size.Y,
 		wrecked = false,
 		haltedUntil = 0,
+		turnedAt = 0,
 	})
 end
 
@@ -1092,6 +1097,8 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 		self:_spawnCar()
 	end
 	local now = os.clock()
+	local kaiju = KaijuLocator.Character()
+	local threat = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil
 	local parts = {} :: { BasePart }
 	local frames = {} :: { CFrame }
 	for index = #self._cars, 1, -1 do
@@ -1105,11 +1112,25 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			continue
 		end
 		local street = car.street
+		local speed = car.speed
+		if threat and threat:IsA("BasePart") then
+			-- Nobody drives calmly past a kaiju: turn round, then put a foot down.
+			local offset = (car.part.Position - threat.Position) * Vector3.new(1, 0, 1)
+			if offset.Magnitude < PANIC_RADIUS then
+				speed *= PANIC_SPEED
+				local heading = (street.to - street.from) * (if car.forward then 1 else -1)
+				if heading:Dot(offset) < 0 and now - car.turnedAt > 2.5 then
+					car.turnedAt = now
+					car.forward = not car.forward
+					car.travelled = math.max(0, (street.to - street.from).Magnitude - car.travelled)
+				end
+			end
+		end
 		local from = if car.forward then street.from else street.to
 		local to = if car.forward then street.to else street.from
 		local along = to - from
 		local length = along.Magnitude
-		car.travelled += car.speed * dt
+		car.travelled += speed * dt
 		if car.travelled >= length - 14 then
 			local vertex = if car.forward then street.toKey else street.fromKey
 			local links = self._streetLinks[streetKey(street.cityId, vertex)]
