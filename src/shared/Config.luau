@@ -303,6 +303,13 @@ local Config = {
 		CameraShoulderOffset = 2.6,
 	},
 
+	-- Any kaiju strides out between settlements and slows down to fight inside
+	-- them. Provisional: it keeps the walk to a city under half a minute.
+	KaijuStride = {
+		OpenCountryMultiplier = 1.45,
+		SettlementMargin = 70,
+	},
+
 	-- The computer-run Brontide. Every value is a provisional starting point.
 	AiKaiju = {
 		WalkSpeed = 31,

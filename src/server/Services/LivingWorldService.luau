@@ -25,8 +25,8 @@ local LivingWorldService = {}
 LivingWorldService.__index = LivingWorldService
 
 local TURRET_SCALE = 2.1
-local BOUNDARY_RADIUS = 2230
-local BOUNDARY_SEGMENTS = 28
+local BOUNDARY_RADIUS = 2980
+local BOUNDARY_SEGMENTS = 36
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -221,6 +221,13 @@ local function streetRoute(
 	from: Vector3,
 	towards: Vector3
 ): { Vector3 }
+	-- Tanks go round a crossing that has a gun in the middle of it.
+	local blocked = {} :: { [number]: boolean }
+	for _, junction in plan.junctions do
+		if junction.cityId == city.cityId and junction.gun then
+			blocked[junction.key] = true
+		end
+	end
 	local positions = {} :: { [number]: Vector3 }
 	local links = {} :: { [number]: { number } }
 	for _, street in plan.streets do
@@ -237,7 +244,7 @@ local function streetRoute(
 		local best, bestDistance = 0, math.huge
 		for key, position in positions do
 			local distance = (position - target).Magnitude
-			if distance < bestDistance then
+			if distance < bestDistance and not blocked[key] then
 				best, bestDistance = key, distance
 			end
 		end
@@ -250,7 +257,7 @@ local function streetRoute(
 		local current = queue[head]
 		head += 1
 		for _, neighbour in links[current] do
-			if not previous[neighbour] then
+			if not previous[neighbour] and not blocked[neighbour] then
 				previous[neighbour] = current
 				table.insert(queue, neighbour)
 			end
@@ -430,9 +437,19 @@ function LivingWorldService:_buildBridge(
 			a + drop,
 			b + drop,
 			Vector2.new(halfWidth * 2, 2),
-			Color3.fromRGB(70, 73, 78),
+			Color3.fromRGB(66, 69, 75),
 			Enum.Material.Asphalt,
 			true
+		)
+		local paintLift = Vector3.new(0, 0.12, 0)
+		beam(
+			"CentreLine",
+			a + paintLift,
+			b + paintLift,
+			Vector2.new(1.6, 0.1),
+			Color3.fromRGB(240, 186, 62),
+			Enum.Material.SmoothPlastic,
+			false
 		)
 		local side = (b - a).Unit:Cross(Vector3.yAxis) * (halfWidth - 1)
 		for _, direction in { -1, 1 } do
@@ -617,8 +634,8 @@ function LivingWorldService:Start()
 		if instance.Name == "GameplayMarkers" then
 			for _, marker in instance:GetDescendants() do
 				if marker:IsA("BasePart") and CollectionService:HasTag(marker, "EnemySpawn") then
-					-- The rogue prowls the crater's far shore.
-					local site = Vector3.new(250, 30, -330)
+					-- The rogue prowls the open country outside the volcano.
+					local site = Vector3.new(-300, 30, -780)
 					marker.CFrame = CFrame.new(site.X, groundAt(site) + 2, site.Z)
 				end
 			end

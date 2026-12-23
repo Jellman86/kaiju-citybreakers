@@ -39,8 +39,12 @@ export type BlockPlan = {
 	cityId: string,
 	style: string,
 	kind: string, -- "Built" | "Park" | "Core" | "Yard" | "Hero" | "Suburb"
-	corners: { Vector3 }, -- clockwise kerb line
+	corners: { Vector3 }, -- clockwise kerb line, always a rectangle
 	center: Vector3,
+	frame: CFrame, -- on the ground, X along the first side
+	size: Vector2, -- kerb to kerb
+	cornerRadius: number,
+	cutCorners: boolean, -- chamfered like Barcelona instead of rounded
 	seed: number,
 	centrality: number,
 }
@@ -53,9 +57,33 @@ export type StreetPlan = {
 	avenue: boolean,
 	fromKey: number,
 	toKey: number,
+	-- Distance from each end to the edge of the junction it meets.
+	fromInset: number,
+	toInset: number,
+	-- Whether that junction is a real crossing with zebras and stop lines.
+	fromCrossing: boolean,
+	toCrossing: boolean,
+	-- No block on that side, looking from `from` to `to`.
+	leftOpen: boolean,
+	rightOpen: boolean,
 }
 
-export type RoadPoint = { position: Vector3, bridge: boolean }
+export type JunctionPlan = {
+	cityId: string,
+	key: number,
+	frame: CFrame,
+	halfX: number,
+	halfZ: number,
+	-- Which sides a road leaves by, in the junction's own axes.
+	east: boolean,
+	west: boolean,
+	south: boolean,
+	north: boolean,
+	gun: boolean,
+}
+
+-- `street` marks the stretch that a town's own main street already covers.
+export type RoadPoint = { position: Vector3, bridge: boolean, street: boolean }
 export type HighwayPlan = { name: string, points: { RoadPoint }, halfWidth: number }
 
 export type Plan = {
@@ -65,6 +93,7 @@ export type Plan = {
 	buildingById: { [string]: BuildingPlan },
 	blocks: { BlockPlan },
 	streets: { StreetPlan },
+	junctions: { JunctionPlan },
 	highways: { HighwayPlan },
 	kaijuSpawn: CFrame,
 	heroTower: CFrame,
@@ -83,15 +112,26 @@ type CityDefinition = {
 	rotation: number,
 	heightScale: number,
 	parkChance: number,
+	-- How much neighbouring blocks differ in length; 0 is a drilled parade ground.
+	variety: number,
+	-- Chance that two blocks merge into one long one, which breaks up the grid.
+	mergeChance: number,
+	cornerRadius: number,
+	cutCorners: boolean,
 	seed: number,
 }
 
 local WorldPlan = {}
 
 WorldPlan.Seed = 74119
-WorldPlan.HalfExtent = 2304
+WorldPlan.HalfExtent = 3072
 WorldPlan.SeaLevel = 0
-WorldPlan.CraterRadius = 150
+-- The volcano where the kaiju wakes: a flat floor, a ring of peaks around it and
+-- open country beyond. Nothing is built inside the outer radius.
+WorldPlan.LairFloorRadius = 270
+WorldPlan.LairRimRadius = 400
+WorldPlan.LairOuterRadius = 640
+WorldPlan.LairFloorHeight = 24
 WorldPlan.RiverHalfWidth = 40
 
 local CITY_DEFINITIONS: { CityDefinition } = {
@@ -99,74 +139,90 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		cityId = "ArcPowerPlant",
 		displayName = "Arc Power Plant",
 		style = "Industrial",
-		x = -1310,
-		z = 210,
+		x = -1790,
+		z = 290,
 		y = 18,
 		radius = 450,
-		pitchX = 146,
-		pitchZ = 126,
+		pitchX = 178,
+		pitchZ = 150,
 		rotation = 14,
 		heightScale = 0.55,
 		parkChance = 0.05,
+		variety = 0.16,
+		mergeChance = 0.3,
+		cornerRadius = 9,
+		cutCorners = false,
 		seed = 311,
 	},
 	{
 		cityId = "CentralCity",
 		displayName = "Central City",
 		style = "Downtown",
-		x = -150,
-		z = -1290,
+		x = -210,
+		z = -1760,
 		y = 14,
 		radius = 530,
-		pitchX = 136,
-		pitchZ = 120,
+		pitchX = 176,
+		pitchZ = 112,
 		rotation = -9,
 		heightScale = 1.12,
 		parkChance = 0.09,
+		variety = 0.14,
+		mergeChance = 0.1,
+		cornerRadius = 8,
+		cutCorners = false,
 		seed = 127,
 	},
 	{
 		cityId = "AzureHarbour",
 		displayName = "Azure Harbour",
 		style = "Harbour",
-		x = 1210,
-		z = -290,
+		x = 1680,
+		z = -400,
 		y = 10,
 		radius = 480,
-		pitchX = 134,
-		pitchZ = 118,
+		pitchX = 138,
+		pitchZ = 138,
 		rotation = 23,
 		heightScale = 0.68,
 		parkChance = 0.11,
+		variety = 0.06,
+		mergeChance = 0.08,
+		cornerRadius = 15,
+		cutCorners = true,
 		seed = 509,
 	},
 	{
 		cityId = "TitanFortress",
 		displayName = "Titan Fortress",
 		style = "Fortress",
-		x = 170,
-		z = 1330,
+		x = 230,
+		z = 1820,
 		y = 42,
 		radius = 440,
-		pitchX = 142,
-		pitchZ = 126,
+		pitchX = 144,
+		pitchZ = 144,
 		rotation = -21,
 		heightScale = 0.6,
 		parkChance = 0.07,
+		variety = 0,
+		mergeChance = 0.06,
+		cornerRadius = 6,
+		cutCorners = false,
 		seed = 743,
 	},
 }
 
 local TOWN_DEFINITIONS: { CityDefinition } = {}
 do
-	-- Unwalled settlements between the crater and the cities give the kaiju
+	-- Unwalled settlements between the volcano and the cities give the kaiju
 	-- something to smash, and defenders something to lose, before first contact.
 	local sites = {
-		{ "Pinegate", -640, -560, 16, 2 },
-		{ "Saltmarsh", 640, -700, 14, 4 },
-		{ "Cinder Row", -760, 610, 20, 6 },
-		{ "Highfold", 470, 560, 24, 8 },
-		{ "Lakeside", 610, -40, 14, 10 },
+		{ "Pinegate", -1010, -790, 16, 2 },
+		{ "Saltmarsh", 900, -1300, 14, 4 },
+		{ "Cinder Row", -850, 1080, 20, 6 },
+		{ "Lakeside", 760, 920, 18, 8 },
+		{ "Highfold", 430, -830, 24, 10 },
 	}
 	for index, site in sites do
 		table.insert(TOWN_DEFINITIONS, {
@@ -177,30 +233,67 @@ do
 			z = site[3] :: number,
 			y = site[4] :: number,
 			radius = 205,
-			pitchX = 112,
-			pitchZ = 98,
-			rotation = index * 37,
+			pitchX = 118,
+			pitchZ = 104,
+			-- Replaced by the direction of the highway that runs through it.
+			rotation = 0,
 			heightScale = 1,
 			parkChance = 0.12,
+			variety = 0.12,
+			mergeChance = 0,
+			cornerRadius = 7,
+			cutCorners = false,
 			seed = 900 + (site[5] :: number),
 		})
 	end
 end
 
--- Town blocks closer than this to a highway are dropped, so the highway itself
--- becomes the main street.
-local HIGHWAY_CLEARANCE = 74
+local AVENUE_HALF_WIDTH = 22
+local STREET_HALF_WIDTH = 14
+local TOWN_HALF_WIDTH = 12
+local HIGHWAY_HALF_WIDTH = 20
+-- How far a highway runs dead straight on either side of a town's centre.
+local MAIN_STREET_REACH = 200
 
 local RIVER: { Vector2 } = {
-	Vector2.new(60, 90),
-	Vector2.new(250, 290),
-	Vector2.new(640, 330),
-	Vector2.new(860, 560),
-	Vector2.new(1010, 830),
-	Vector2.new(1290, 1010),
-	Vector2.new(1540, 1300),
-	Vector2.new(1800, 1560),
+	Vector2.new(560, 560),
+	Vector2.new(870, 500),
+	Vector2.new(1170, 760),
+	Vector2.new(1390, 1130),
+	Vector2.new(1755, 1375),
+	Vector2.new(2095, 1770),
+	Vector2.new(2480, 2160),
 }
+-- The mountain lake it runs out of.
+local LAKE = Vector2.new(560, 560)
+local LAKE_RADIUS = 125
+
+-- A small generator of our own keeps the island identical in every tool that
+-- can run Luau, so the plan can be drawn and checked outside Studio.
+type Dice = {
+	NextNumber: (self: Dice, minimum: number?, maximum: number?) -> number,
+	NextInteger: (self: Dice, minimum: number, maximum: number) -> number,
+}
+
+local function newDice(seed: number): Dice
+	local state = (seed * 48271 + 11) % 2147483647
+	local function roll(): number
+		state = state * 48271 % 2147483647
+		return state / 2147483647
+	end
+	for _ = 1, 8 do
+		roll()
+	end
+	local dice = {}
+	function dice.NextNumber(_self: Dice, minimum: number?, maximum: number?): number
+		local low = minimum or 0
+		return low + ((maximum or 1) - low) * roll()
+	end
+	function dice.NextInteger(_self: Dice, minimum: number, maximum: number): number
+		return minimum + math.floor(roll() * (maximum - minimum + 1))
+	end
+	return dice
+end
 
 local function smoothstep(edge0: number, edge1: number, value: number): number
 	local t = math.clamp((value - edge0) / (edge1 - edge0), 0, 1)
@@ -227,7 +320,7 @@ end
 
 function WorldPlan.RiverDistance(x: number, z: number): number
 	-- Only the south-east quadrant contains the river.
-	if x < -160 or z < -160 then
+	if x < 180 or z < 180 then
 		return math.huge
 	end
 	local wobble = math.noise(x * 0.006, z * 0.006, 41.7) * 34
@@ -236,8 +329,25 @@ function WorldPlan.RiverDistance(x: number, z: number): number
 		best =
 			math.min(best, segmentDistance(x + wobble, z - wobble, RIVER[index], RIVER[index + 1]))
 	end
-	return best
+	-- Distances from the lake are measured from its middle, like a very wide river.
+	local lx, lz = x - LAKE.X + wobble, z - LAKE.Y - wobble
+	return math.min(best, math.max(0, math.sqrt(lx * lx + lz * lz) - LAKE_RADIUS + 40))
 end
+
+-- Where the ring of peaks is cut through, one way out towards every city: 0 in the
+-- middle of a pass, 1 where the peaks stand at full height.
+local function lairWall(x: number, z: number): number
+	local wall = 1
+	for _, city in CITY_DEFINITIONS do
+		local reach = math.sqrt(city.x * city.x + city.z * city.z)
+		local ux, uz = city.x / reach, city.z / reach
+		if x * ux + z * uz > 0 then
+			wall = math.min(wall, smoothstep(58, 165, math.abs(x * uz - z * ux)))
+		end
+	end
+	return wall
+end
+WorldPlan.LairWall = lairWall
 
 -- Positive inland, negative out to sea.
 function WorldPlan.CoastDistance(x: number, z: number): number
@@ -246,12 +356,12 @@ function WorldPlan.CoastDistance(x: number, z: number): number
 	if r > 1 then
 		ux, uz = x / r, z / r
 	end
-	local radius = 1960
-		+ math.noise(ux * 1.7, uz * 1.7, 5.3) * 330
-		+ math.noise(ux * 6, uz * 6, 9.1) * 90
+	local radius = 2690
+		+ math.noise(ux * 1.7, uz * 1.7, 5.3) * 400
+		+ math.noise(ux * 6, uz * 6, 9.1) * 120
 	-- The sea bites in beside Azure Harbour so its downtown has a waterfront.
 	local bay = math.max(0, ux * 0.9755 - uz * 0.22)
-	radius -= smoothstep(0.9, 0.99, bay) * 340
+	radius -= smoothstep(0.9, 0.99, bay) * 430
 	return radius - r + math.noise(x * 0.012, z * 0.012, 3.1) * 26
 end
 
@@ -262,7 +372,8 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	local land = 15 + fbm(x * 0.0021, z * 0.0021, 11.5, 4) * 34
 
 	-- Mountain ridges fill the space between settlements.
-	local openness = smoothstep(90, 420, coast) * smoothstep(380, 760, r)
+	local openness = smoothstep(90, 420, coast)
+		* smoothstep(WorldPlan.LairOuterRadius, WorldPlan.LairOuterRadius + 380, r)
 	for _, city in CITY_DEFINITIONS do
 		local dx, dz = x - city.x, z - city.z
 		openness *= smoothstep(city.radius + 20, city.radius + 380, math.sqrt(dx * dx + dz * dz))
@@ -274,19 +385,24 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	if openness > 0.001 then
 		local ridge = 1 - math.abs(fbm(x * 0.0016 + 7, z * 0.0016 - 3, 23.9, 5) * 2.3)
 		ridge = math.max(0, ridge)
-		land += ridge * ridge * ridge * 250 * openness
+		land += ridge * ridge * ridge * 285 * openness
 	end
 
-	-- Crater lake where the kaiju wakes.
-	if r < 620 then
-		local rim = math.exp(-((r - 285) / 85) ^ 2)
-			* 34
-			* (0.65 + fbm(x * 0.006, z * 0.006, 2.2, 2))
-		land = land * smoothstep(120, 330, r) + rim
-		if r < WorldPlan.CraterRadius + 60 then
-			local bowl = smoothstep(WorldPlan.CraterRadius - 70, WorldPlan.CraterRadius + 60, r)
-			land = -13 + (land + 13) * bowl
-		end
+	-- Only the river and the sea may reach the water.
+	land = math.max(land, 10 + fbm(x * 0.01, z * 0.01, 4.4, 2) * 4)
+
+	-- The volcano the kaiju wakes in.
+	if r < WorldPlan.LairOuterRadius then
+		local calm = smoothstep(WorldPlan.LairRimRadius, WorldPlan.LairOuterRadius, r)
+		land = WorldPlan.LairFloorHeight + (land - WorldPlan.LairFloorHeight) * calm
+		-- Steep inside, longer slopes outside.
+		local away = r - WorldPlan.LairRimRadius
+		local spread = if away < 0 then 62 else 98
+		local peaks = 150 + fbm(x * 0.009, z * 0.009, 2.2, 3) * 170
+		land += math.exp(-(away / spread) ^ 2) * peaks * lairWall(x, z)
+		-- A low shelf in the middle, and rough ground around it.
+		land += 9 * (1 - smoothstep(60, 105, r))
+		land += fbm(x * 0.02, z * 0.02, 7.7, 2) * 5 * smoothstep(100, 160, r) * (1 - calm)
 	end
 
 	-- River valley.
@@ -320,56 +436,6 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 		land = -26 + (land + 26) * shore
 	end
 	return land
-end
-
-local function lineIntersection(p: Vector2, r: Vector2, q: Vector2, s: Vector2): Vector2?
-	local cross = r.X * s.Y - r.Y * s.X
-	if math.abs(cross) < 1e-4 then
-		return nil
-	end
-	local d = q - p
-	local t = (d.X * s.Y - d.Y * s.X) / cross
-	return p + r * t
-end
-
--- Moves each side of a convex quad towards its centre by its own distance.
-local function insetQuad(quad: { Vector2 }, insets: { number }): { Vector2 }?
-	local center = (quad[1] + quad[2] + quad[3] + quad[4]) / 4
-	local origins, directions = {} :: { Vector2 }, {} :: { Vector2 }
-	for index = 1, 4 do
-		local a, b = quad[index], quad[index % 4 + 1]
-		local direction = b - a
-		if direction.Magnitude < 24 then
-			return nil
-		end
-		direction = direction.Unit
-		local normal = Vector2.new(-direction.Y, direction.X)
-		if normal:Dot(center - a) < 0 then
-			normal = -normal
-		end
-		origins[index] = a + normal * insets[index]
-		directions[index] = direction
-	end
-	local result = {} :: { Vector2 }
-	for index = 1, 4 do
-		local previous = (index + 2) % 4 + 1
-		local point = lineIntersection(
-			origins[previous],
-			directions[previous],
-			origins[index],
-			directions[index]
-		)
-		if not point then
-			return nil
-		end
-		result[index] = point
-	end
-	for index = 1, 4 do
-		if (result[index % 4 + 1] - result[index]).Magnitude < 30 then
-			return nil
-		end
-	end
-	return result
 end
 
 local function bilinear(quad: { Vector2 }, u: number, v: number): Vector2
@@ -477,7 +543,7 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	BrutalTower = "Concrete",
 }
 
-local function pickKind(rules: { KindRule }, random: Random): string
+local function pickKind(rules: { KindRule }, random: Dice): string
 	local total = 0
 	for _, rule in rules do
 		total += rule.weight
@@ -497,7 +563,7 @@ local function heightFor(
 	tier: string,
 	centrality: number,
 	scale: number,
-	random: Random
+	random: Dice
 ): number
 	if kind == "House" then
 		return random:NextNumber(15, 22)
@@ -551,131 +617,245 @@ local function generateSettlement(
 	output: Plan,
 	isTown: boolean
 ): CityPlan
-	local random = Random.new(WorldPlan.Seed + definition.seed)
+	local random = newDice(WorldPlan.Seed + definition.seed)
 	local center = Vector2.new(definition.x, definition.z)
 	local rotation = math.rad(definition.rotation)
 	local cosine, sine = math.cos(rotation), math.sin(rotation)
 	local y = definition.y
-	local countX = math.ceil(definition.radius * 1.25 / definition.pitchX)
-	local countZ = math.ceil(definition.radius * 1.25 / definition.pitchZ)
+	local countX = math.ceil(definition.radius * 1.3 / definition.pitchX)
+	local countZ = math.ceil(definition.radius * 1.3 / definition.pitchZ)
 	local noiseSeed = definition.seed * 0.37
+	local layout = newDice(WorldPlan.Seed * 3 + definition.seed)
 
-	-- Street lines are a grid that has been bent by low-frequency noise, which
-	-- keeps blocks buildable while no two streets run parallel for long.
-	local vertices = {} :: { [number]: Vector2 }
+	local function toWorld(lx: number, lz: number): Vector2
+		return center + Vector2.new(lx * cosine - lz * sine, lx * sine + lz * cosine)
+	end
+	local function toLocal(point: Vector2): Vector2
+		local offset = point - center
+		return Vector2.new(offset.X * cosine + offset.Y * sine, offset.Y * cosine - offset.X * sine)
+	end
+
+	-- Streets are dead straight and meet at right angles. Interest comes from
+	-- blocks of different lengths, merged blocks, parks and a ragged outline.
+	local function streetLines(count: number, pitch: number, first: number): { [number]: number }
+		local lines = { [0] = first }
+		for index = 1, count + 1 do
+			lines[index] = lines[index - 1]
+				+ pitch * (1 + layout:NextInteger(-1, 1) * definition.variety)
+		end
+		for index = -1, -count, -1 do
+			lines[index] = lines[index + 1]
+				- pitch * (1 + layout:NextInteger(-1, 1) * definition.variety)
+		end
+		return lines
+	end
+	local lineX = streetLines(countX, definition.pitchX, -definition.pitchX / 2)
+	-- A town grows along the highway, so its middle line is the highway itself.
+	local lineZ =
+		streetLines(countZ, definition.pitchZ, if isTown then 0 else -definition.pitchZ / 2)
+
 	local function key(i: number, j: number): number
 		return (i + 64) * 256 + (j + 64)
 	end
-	for i = -countX, countX + 1 do
-		for j = -countZ, countZ + 1 do
-			local gx = (i - 0.5) * definition.pitchX
-			local gz = (j - 0.5) * definition.pitchZ
-			local warp = if isTown then 20 else 46
-			local wx = math.noise(gx * 0.0031, gz * 0.0031, noiseSeed) * warp * 2
-				+ math.noise(gx * 0.011, gz * 0.011, noiseSeed + 8) * 26
-			local wz = math.noise(gx * 0.0031, gz * 0.0031, noiseSeed + 50) * warp * 2
-				+ math.noise(gx * 0.011, gz * 0.011, noiseSeed + 58) * 26
-			local lx, lz = gx + wx, gz + wz
-			vertices[key(i, j)] = center
-				+ Vector2.new(lx * cosine - lz * sine, lx * sine + lz * cosine)
-		end
-	end
-
-	local function roadHalfWidth(line: number): number
+	local function widthX(i: number): number
 		if isTown then
-			return 11
+			return TOWN_HALF_WIDTH
 		end
-		return if line % 3 == 0 then 22 else 14
+		return if i % 3 == 0 then AVENUE_HALF_WIDTH else STREET_HALF_WIDTH
+	end
+	local function widthZ(j: number): number
+		if isTown then
+			return if j == 0 then HIGHWAY_HALF_WIDTH else TOWN_HALF_WIDTH
+		end
+		return if j % 3 == 0 then AVENUE_HALF_WIDTH else STREET_HALF_WIDTH
 	end
 
 	local cityId = definition.cityId
 	local included = {} :: { [number]: boolean }
-	local blocks =
-		{} :: { { i: number, j: number, quad: { Vector2 }, center: Vector2, centrality: number } }
+	type Block = {
+		i: number,
+		j: number,
+		quad: { Vector2 },
+		center: Vector2,
+		size: Vector2,
+		centrality: number,
+	}
+	local blocks = {} :: { Block }
+
+	local highwayPoints = {} :: { Vector2 }
+	for _, highway in output.highways do
+		for _, point in highway.points do
+			local position = toLocal(Vector2.new(point.position.X, point.position.Z))
+			if position.Magnitude < definition.radius * 2 then
+				table.insert(highwayPoints, position)
+			end
+		end
+	end
+
+	local function makeBlock(i: number, j: number, lastI: number): Block?
+		local x0, x1 = lineX[i] + widthX(i), lineX[lastI + 1] - widthX(lastI + 1)
+		local z0, z1 = lineZ[j] + widthZ(j), lineZ[j + 1] - widthZ(j + 1)
+		local middle = toWorld((x0 + x1) / 2, (z0 + z1) / 2)
+		local offset = middle - center
+		return {
+			i = i,
+			j = j,
+			quad = { toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1) },
+			center = middle,
+			size = Vector2.new(x1 - x0, z1 - z0),
+			centrality = math.clamp(1 - offset.Magnitude / definition.radius, 0, 1),
+		}
+	end
+
+	local function isBuildable(block: Block): boolean
+		local offset = block.center - center
+		local angle = math.atan2(offset.Y, offset.X)
+		local edge = definition.radius
+			* (
+				0.94
+				+ math.noise(math.cos(angle) * 1.6, math.sin(angle) * 1.6, noiseSeed + 3) * 0.3
+				+ math.noise(block.i * 0.71, block.j * 0.83, noiseSeed + 7) * 0.42
+			)
+		if offset.Magnitude > edge then
+			return false
+		end
+		for _, corner in block.quad do
+			if
+				WorldPlan.CoastDistance(corner.X, corner.Y) < 72
+				or WorldPlan.RiverDistance(corner.X, corner.Y) < 120
+			then
+				return false
+			end
+		end
+		local middle = toLocal(block.center)
+		for _, point in highwayPoints do
+			local dx = math.max(math.abs(point.X - middle.X) - block.size.X / 2, 0)
+			local dz = math.max(math.abs(point.Y - middle.Y) - block.size.Y / 2, 0)
+			if dx * dx + dz * dz < (HIGHWAY_HALF_WIDTH - 1) ^ 2 then
+				return false
+			end
+		end
+		return true
+	end
 
 	for i = -countX, countX do
 		for j = -countZ, countZ do
-			local quad = {
-				vertices[key(i, j)],
-				vertices[key(i + 1, j)],
-				vertices[key(i + 1, j + 1)],
-				vertices[key(i, j + 1)],
-			}
-			local middle = (quad[1] + quad[2] + quad[3] + quad[4]) / 4
-			local offset = middle - center
-			local distance = offset.Magnitude
-			local angle = math.atan2(offset.Y, offset.X)
-			local edge = definition.radius
-				* (
-					0.9
-					+ math.noise(math.cos(angle) * 1.4, math.sin(angle) * 1.4, noiseSeed + 3)
-						* 0.34
-				)
-			local dry = true
-			for _, highway in output.highways do
-				for _, point in highway.points do
-					local dx, dz = point.position.X - middle.X, point.position.Z - middle.Y
-					if dx * dx + dz * dz < HIGHWAY_CLEARANCE * HIGHWAY_CLEARANCE then
-						dry = false
-						break
-					end
-				end
+			local block = makeBlock(i, j, i)
+			if block and isBuildable(block) then
+				included[key(i, j)] = true
 			end
-			for _, corner in quad do
+		end
+	end
+	-- Merging removes the side street between two neighbours, never an avenue.
+	local merged = {} :: { [number]: boolean }
+	for j = -countZ, countZ do
+		local i = -countX
+		while i <= countX do
+			if included[key(i, j)] then
+				local last = i
 				if
-					WorldPlan.CoastDistance(corner.X, corner.Y) < 72
-					or WorldPlan.RiverDistance(corner.X, corner.Y) < 120
+					included[key(i + 1, j)]
+					and (i + 1) % 3 ~= 0
+					and not (i == 0 and j == 0)
+					and not (i == -1 and j == 0)
+					and layout:NextNumber() < definition.mergeChance
 				then
-					dry = false
+					last = i + 1
+					merged[key(i + 1, j)] = true
 				end
+				local block = makeBlock(i, j, last)
+				if block then
+					table.insert(blocks, block)
+				end
+				i = last + 1
+			else
+				i += 1
 			end
-			if distance > edge or not dry then
-				continue
-			end
-			local insets = {
-				roadHalfWidth(j),
-				roadHalfWidth(i + 1),
-				roadHalfWidth(j + 1),
-				roadHalfWidth(i),
-			}
-			local kerb = insetQuad(quad, insets)
-			if not kerb then
-				continue
-			end
-			included[key(i, j)] = true
-			table.insert(blocks, {
-				i = i,
-				j = j,
-				quad = kerb,
-				center = (kerb[1] + kerb[2] + kerb[3] + kerb[4]) / 4,
-				centrality = math.clamp(1 - distance / definition.radius, 0, 1),
-			})
 		end
 	end
 
 	-- Streets exist wherever they border at least one block.
+	local alongX, alongZ = {} :: { [number]: boolean }, {} :: { [number]: boolean }
 	for i = -countX, countX + 1 do
 		for j = -countZ, countZ + 1 do
-			if i <= countX and (included[key(i, j)] or included[key(i, j - 1)]) then
+			local id = key(i, j)
+			if i <= countX and (included[id] or included[key(i, j - 1)]) then
+				alongX[id] = true
+			end
+			if j <= countZ and (included[id] or included[key(i - 1, j)]) and not merged[id] then
+				alongZ[id] = true
+			end
+		end
+	end
+	local junctionByKey = {} :: { [number]: JunctionPlan }
+	local yawFrame = CFrame.Angles(0, -rotation, 0)
+	for i = -countX, countX + 1 do
+		for j = -countZ, countZ + 1 do
+			local id = key(i, j)
+			local east, west = alongX[id] == true, alongX[key(i - 1, j)] == true
+			local south, north = alongZ[id] == true, alongZ[key(i, j - 1)] == true
+			if east or west or south or north then
+				local junction: JunctionPlan = {
+					cityId = cityId,
+					key = id,
+					frame = CFrame.new(to3(toWorld(lineX[i], lineZ[j]), y)) * yawFrame,
+					halfX = widthX(i),
+					halfZ = widthZ(j),
+					east = east,
+					west = west,
+					south = south,
+					north = north,
+					gun = false,
+				}
+				junctionByKey[id] = junction
+				table.insert(output.junctions, junction)
+			end
+		end
+	end
+	local function isCrossing(junction: JunctionPlan): boolean
+		local arms = 0
+		for _, arm in { junction.east, junction.west, junction.south, junction.north } do
+			arms += if arm then 1 else 0
+		end
+		return arms >= 3
+	end
+	for i = -countX, countX + 1 do
+		for j = -countZ, countZ + 1 do
+			local id = key(i, j)
+			if alongX[id] then
+				local from, to = junctionByKey[id], junctionByKey[key(i + 1, j)]
 				table.insert(output.streets, {
 					cityId = cityId,
-					from = to3(vertices[key(i, j)], y),
-					to = to3(vertices[key(i + 1, j)], y),
-					halfWidth = roadHalfWidth(j),
-					avenue = not isTown and j % 3 == 0,
-					fromKey = key(i, j),
+					from = from.frame.Position,
+					to = to.frame.Position,
+					halfWidth = widthZ(j),
+					avenue = widthZ(j) >= HIGHWAY_HALF_WIDTH,
+					fromKey = id,
 					toKey = key(i + 1, j),
+					fromInset = from.halfX,
+					toInset = to.halfX,
+					fromCrossing = isCrossing(from),
+					toCrossing = isCrossing(to),
+					leftOpen = not included[key(i, j - 1)],
+					rightOpen = not included[id],
 				})
 			end
-			if j <= countZ and (included[key(i, j)] or included[key(i - 1, j)]) then
+			if alongZ[id] then
+				local from, to = junctionByKey[id], junctionByKey[key(i, j + 1)]
 				table.insert(output.streets, {
 					cityId = cityId,
-					from = to3(vertices[key(i, j)], y),
-					to = to3(vertices[key(i, j + 1)], y),
-					halfWidth = roadHalfWidth(i),
-					avenue = not isTown and i % 3 == 0,
-					fromKey = key(i, j),
+					from = from.frame.Position,
+					to = to.frame.Position,
+					halfWidth = widthX(i),
+					avenue = widthX(i) >= HIGHWAY_HALF_WIDTH,
+					fromKey = id,
 					toKey = key(i, j + 1),
+					fromInset = from.halfZ,
+					toInset = to.halfZ,
+					fromCrossing = isCrossing(from),
+					toCrossing = isCrossing(to),
+					leftOpen = not included[id],
+					rightOpen = not included[key(i - 1, j)],
 				})
 			end
 		end
@@ -797,7 +977,7 @@ local function generateSettlement(
 			end
 			local lengthU = math.min((quad[2] - quad[1]).Magnitude, (quad[3] - quad[4]).Magnitude)
 			local lengthV = math.min((quad[4] - quad[1]).Magnitude, (quad[3] - quad[2]).Magnitude)
-			local sidewalk = 6
+			local sidewalk = if definition.cutCorners then 9 else 7
 			local lotU, lotV
 			local single = tier == "High" and random:NextNumber() < 0.14
 			if single then
@@ -882,6 +1062,10 @@ local function generateSettlement(
 			kind = kind,
 			corners = corners,
 			center = to3(block.center, y),
+			frame = CFrame.new(to3(block.center, y)) * yawFrame,
+			size = block.size,
+			cornerRadius = definition.cornerRadius,
+			cutCorners = definition.cutCorners,
 			seed = random:NextInteger(1, 1_000_000),
 			centrality = block.centrality,
 		})
@@ -896,30 +1080,35 @@ local function generateSettlement(
 			local angle = rotation + slot * math.pi / 3 + 0.4
 			local reach = definition.radius * (if slot % 2 == 0 then 0.72 else 0.42)
 			local target = center + Vector2.new(math.cos(angle), math.sin(angle)) * reach
-			local bestKey, bestDistance = 0, math.huge
-			for i = -countX + 1, countX do
-				for j = -countZ + 1, countZ do
-					local surrounded = included[key(i, j)]
-						and included[key(i - 1, j)]
-						and included[key(i, j - 1)]
-						and included[key(i - 1, j - 1)]
-					local vertexKey = key(i, j)
-					if surrounded and not used[vertexKey] then
-						local distance = (vertices[vertexKey] - target).Magnitude
-						if distance < bestDistance then
-							bestKey, bestDistance = vertexKey, distance
-						end
-					end
+			local best: JunctionPlan? = nil
+			local bestDistance = math.huge
+			for _, junction in junctionByKey do
+				if
+					used[junction.key]
+					or not (junction.east and junction.west and junction.south and junction.north)
+				then
+					continue
+				end
+				local position = junction.frame.Position
+				-- A gun needs room for traffic to pass, so wide crossings win.
+				local distance = (Vector2.new(position.X, position.Z) - target).Magnitude
+					+ (AVENUE_HALF_WIDTH * 2 - junction.halfX - junction.halfZ) * 9
+				if
+					distance < bestDistance
+					or (distance == bestDistance and best and junction.key < best.key)
+				then
+					best, bestDistance = junction, distance
 				end
 			end
-			if bestKey ~= 0 then
-				used[bestKey] = true
-				local point = vertices[bestKey]
-				local facing = point - center
+			if best then
+				used[best.key] = true
+				best.gun = true
+				local point = best.frame.Position
+				local facing = (point - to3(center, y)) * Vector3.new(1, 0, 1)
 				if facing.Magnitude < 1 then
-					facing = Vector2.xAxis
+					facing = Vector3.xAxis
 				end
-				table.insert(turretSites, CFrame.lookAt(to3(point, y), to3(point + facing, y)))
+				table.insert(turretSites, CFrame.lookAt(point, point + facing))
 			end
 		end
 	end
@@ -950,35 +1139,47 @@ local function generateSettlement(
 	}
 end
 
+-- `heading` fixes the direction of travel; otherwise it follows the neighbours.
+type RouteStop = { position: Vector2, heading: Vector2? }
+
 local function buildHighway(
 	name: string,
-	controls: { Vector2 },
+	stops: { RouteStop },
 	startY: number,
 	endY: number
 ): HighwayPlan
-	-- Catmull-Rom through the control points, sampled at a steady spacing.
+	-- Hermite curves whose tangents scale with each leg, so a route can bend
+	-- hard but never doubles back on itself in a loop.
 	local points = {} :: { RoadPoint }
 	local raw = {} :: { Vector2 }
-	for index = 1, #controls - 1 do
-		local p0 = controls[math.max(1, index - 1)]
-		local p1, p2 = controls[index], controls[index + 1]
-		local p3 = controls[math.min(#controls, index + 2)]
-		local steps = math.max(2, math.floor((p2 - p1).Magnitude / 12))
+	local function headingAt(index: number): Vector2
+		local stop = stops[index]
+		if stop.heading then
+			return stop.heading
+		end
+		local before = stop.position - stops[index - 1].position
+		local after = stops[index + 1].position - stop.position
+		-- Lean towards the shorter leg, which has less room to turn.
+		return (before.Unit / before.Magnitude + after.Unit / after.Magnitude).Unit
+	end
+	for index = 1, #stops - 1 do
+		local p1, p2 = stops[index].position, stops[index + 1].position
+		local span = (p2 - p1).Magnitude
+		local m1, m2 = headingAt(index) * span, headingAt(index + 1) * span
+		local steps = math.max(2, math.floor(span / 12))
 		for step = 0, steps - 1 do
 			local t = step / steps
 			local t2, t3 = t * t, t * t * t
 			table.insert(
 				raw,
-				(
-					p1 * 2
-					+ (p2 - p0) * t
-					+ (p0 * 2 - p1 * 5 + p2 * 4 - p3) * t2
-					+ (p1 * 3 - p0 - p2 * 3 + p3) * t3
-				) * 0.5
+				p1 * (2 * t3 - 3 * t2 + 1)
+					+ m1 * (t3 - 2 * t2 + t)
+					+ p2 * (3 * t2 - 2 * t3)
+					+ m2 * (t3 - t2)
 			)
 		end
 	end
-	table.insert(raw, controls[#controls])
+	table.insert(raw, stops[#stops].position)
 
 	local heights = {} :: { number }
 	for index, point in raw do
@@ -988,19 +1189,35 @@ local function buildHighway(
 		-- Follow the land loosely; cut through peaks and never dip to the water.
 		heights[index] = math.max(11, ends + math.clamp(ground - ends, -14, 34) * 0.55)
 	end
-	for _ = 1, 26 do
+	-- A road is level with the settlement for as long as it is inside it.
+	local pinned = {} :: { [number]: number }
+	for index, point in raw do
+		for _, group in { CITY_DEFINITIONS, TOWN_DEFINITIONS } do
+			for _, settlement in group do
+				local dx, dz = point.X - settlement.x, point.Y - settlement.z
+				if dx * dx + dz * dz < (settlement.radius * 1.12) ^ 2 then
+					pinned[index] = settlement.y
+				end
+			end
+		end
+	end
+	pinned[1], pinned[#raw] = startY, endY
+	for _ = 1, 220 do
 		for index = 2, #heights - 1 do
 			heights[index] = (heights[index - 1] + heights[index] * 2 + heights[index + 1]) * 0.25
 		end
-		heights[1], heights[#heights] = startY, endY
+		for index, height in pinned do
+			heights[index] = height
+		end
 	end
 	for index, point in raw do
 		table.insert(points, {
 			position = to3(point, heights[index]),
 			bridge = WorldPlan.RiverDistance(point.X, point.Y) < 96,
+			street = false,
 		})
 	end
-	return { name = name, points = points, halfWidth = 20 }
+	return { name = name, points = points, halfWidth = HIGHWAY_HALF_WIDTH }
 end
 
 function WorldPlan.Get(): Plan
@@ -1014,66 +1231,166 @@ function WorldPlan.Get(): Plan
 		buildingById = {},
 		blocks = {},
 		streets = {},
+		junctions = {},
 		highways = {},
 		heroTower = CFrame.identity,
-		-- On the crater's northern beach, facing the open island.
-		kaijuSpawn = CFrame.lookAt(Vector3.new(-30, 24, -215), Vector3.new(-60, 24, -500)),
+		-- On the shelf in the middle of the volcano, facing the pass to Central City.
+		kaijuSpawn = CFrame.lookAt(
+			Vector3.new(0, WorldPlan.LairFloorHeight + 9, 0),
+			Vector3.new(CITY_DEFINITIONS[2].x, WorldPlan.LairFloorHeight + 9, CITY_DEFINITIONS[2].z)
+		),
 	}
 	for _, definition in CITY_DEFINITIONS do
 		table.insert(output.cities, generateSettlement(definition, output, false))
 	end
 
-	-- Highways join a city at its outermost intersection in their direction.
-	local function gateway(id: number, towards: Vector2): (Vector2, number)
+	-- Highways carry straight on from a street that would otherwise end at the
+	-- edge of the city, in the direction the highway is heading.
+	local taken = {} :: { [JunctionPlan]: boolean }
+	local function gateway(id: number, towards: Vector2): (Vector2, Vector2, number)
 		local definition = CITY_DEFINITIONS[id]
 		local center = Vector2.new(definition.x, definition.z)
 		local direction = (towards - center).Unit
-		local best, bestScore = center, -math.huge
-		for _, street in output.streets do
-			if street.cityId == definition.cityId then
-				for _, position in { street.from, street.to } do
-					local offset = Vector2.new(position.X, position.Z) - center
-					local along = offset:Dot(direction)
-					local score = along
-						- math.abs(offset.X * direction.Y - offset.Y * direction.X) * 1.6
+		local best: JunctionPlan? = nil
+		local bestExit, bestScore = direction, -math.huge
+		for _, junction in output.junctions do
+			if junction.cityId ~= definition.cityId or taken[junction] then
+				continue
+			end
+			local position = Vector2.new(junction.frame.Position.X, junction.frame.Position.Z)
+			local offset = position - center
+			local x, z = junction.frame.XVector, junction.frame.ZVector
+			for _, exit in
+				{
+					{ junction.east, x.X, x.Z, junction.halfZ },
+					{ junction.west, -x.X, -x.Z, junction.halfZ },
+					{ junction.south, z.X, z.Z, junction.halfX },
+					{ junction.north, -z.X, -z.Z, junction.halfX },
+				} :: { { any } }
+			do
+				local heading = Vector2.new(exit[2], exit[3])
+				-- The way out must be empty, not the back of a merged block.
+				local clear = not exit[1]
+				for _, block in output.blocks do
+					if
+						clear
+						and block.cityId == junction.cityId
+						and (
+								Vector2.new(block.center.X, block.center.Z)
+								- position
+								- heading * 130
+							).Magnitude
+							< block.size.Magnitude / 2 + 30
+					then
+						clear = false
+					end
+				end
+				if clear then
+					local score = offset:Dot(direction)
+						- math.abs(offset.X * direction.Y - offset.Y * direction.X) * 0.9
+						+ heading:Dot(direction) * 420
+						+ (if exit[4] >= AVENUE_HALF_WIDTH then 70 else 0)
 					if score > bestScore then
-						best, bestScore = center + offset, score
+						best, bestExit, bestScore = junction, heading, score
 					end
 				end
 			end
 		end
-		return best, definition.y
-	end
-	local function town(id: number): Vector2
-		return Vector2.new(TOWN_DEFINITIONS[id].x, TOWN_DEFINITIONS[id].z)
-	end
-	local function link(name: string, fromId: number, toId: number, via: { Vector2 })
-		local fromPoint, fromY = gateway(fromId, via[1])
-		local toPoint, toY = gateway(toId, via[#via])
-		local controls = { fromPoint }
-		for _, point in via do
-			table.insert(controls, point)
+		if not best then
+			return center, direction, definition.y
 		end
-		table.insert(controls, toPoint)
-		table.insert(output.highways, buildHighway(name, controls, fromY, toY))
+		taken[best] = true
+		for _, side in
+			{ { "east", 1, 0 }, { "west", -1, 0 }, { "south", 0, 1 }, { "north", 0, -1 } } :: { { any } }
+		do
+			local heading = best.frame:VectorToWorldSpace(Vector3.new(side[2], 0, side[3]))
+			if heading.X * bestExit.X + heading.Z * bestExit.Y > 0.99 then
+				(best :: any)[side[1]] = true
+			end
+		end
+		return Vector2.new(best.frame.Position.X, best.frame.Position.Z), bestExit, definition.y
 	end
-	link("Northwest Pass", 1, 2, { Vector2.new(-960, -330), town(1), Vector2.new(-470, -790) })
-	link("Coast Road", 2, 3, { Vector2.new(330, -900), town(2), Vector2.new(870, -560) })
-	link("Rivergate Highway", 3, 4, {
-		Vector2.new(1060, 230),
-		Vector2.new(930, 520),
-		Vector2.new(640, 800),
-		Vector2.new(430, 960),
-	})
-	link("Ember Trail", 4, 1, { Vector2.new(-300, 1010), town(3), Vector2.new(-980, 480) })
-	link(
-		"Lake Road",
-		3,
-		2,
-		{ Vector2.new(870, -150), town(5), Vector2.new(400, -390), Vector2.new(80, -760) }
-	)
+	-- `via` holds points, or the number of a town to run straight through.
+	local function link(name: string, fromId: number, toId: number, via: { Vector2 | number })
+		local function pointOf(stop: Vector2 | number): Vector2
+			if type(stop) == "number" then
+				return Vector2.new(TOWN_DEFINITIONS[stop].x, TOWN_DEFINITIONS[stop].z)
+			end
+			return stop
+		end
+		local fromPoint, fromExit, fromY = gateway(fromId, pointOf(via[1]))
+		local toPoint, toExit, toY = gateway(toId, pointOf(via[#via]))
+		local stops: { RouteStop } = { { position = fromPoint, heading = fromExit } }
+		for index, stop in via do
+			local point = pointOf(stop)
+			if type(stop) == "number" then
+				local before = if index > 1 then pointOf(via[index - 1]) else fromPoint
+				local after = if index < #via then pointOf(via[index + 1]) else toPoint
+				local along = (after - before).Unit
+				TOWN_DEFINITIONS[stop].rotation = math.deg(math.atan2(along.Y, along.X))
+				for _, side in { -1, 1 } do
+					table.insert(stops, {
+						position = point + along * side * MAIN_STREET_REACH,
+						heading = along,
+					})
+				end
+			else
+				table.insert(stops, { position = point, heading = nil })
+			end
+		end
+		table.insert(stops, { position = toPoint, heading = -toExit })
+		table.insert(output.highways, buildHighway(name, stops, fromY, toY))
+	end
+	link("Northwest Pass", 1, 2, { 1 })
+	link("Coast Road", 2, 3, { 2 })
+	link("Rivergate Highway", 3, 4, { 4 })
+	link("Ember Trail", 4, 1, { 3 })
+	link("Highfold Road", 3, 2, { 5 })
 	for _, definition in TOWN_DEFINITIONS do
 		table.insert(output.towns, generateSettlement(definition, output, true))
+	end
+	-- A highway leaves a town by the end of its main street, so nothing may be
+	-- built across the junction there.
+	for _, junction in output.junctions do
+		if junction.cityId:sub(1, 4) ~= "Town" then
+			continue
+		end
+		for _, highway in output.highways do
+			for index = 2, #highway.points do
+				local point = highway.points[index].position
+				if (point - junction.frame.Position).Magnitude > 9 then
+					continue
+				end
+				local along = (point - highway.points[index - 1].position).Unit
+				local x = math.abs(along:Dot(junction.frame.XVector))
+				if x > 0.9 then
+					junction.east, junction.west = true, true
+				elseif x < 0.4 then
+					junction.south, junction.north = true, true
+				end
+			end
+		end
+	end
+	-- Town main streets replace the highway surface where they overlap.
+	for _, street in output.streets do
+		if not (street.avenue and street.cityId:sub(1, 4) == "Town") then
+			continue
+		end
+		local along = (street.to - street.from).Unit
+		local length = (street.to - street.from).Magnitude
+		for _, highway in output.highways do
+			for _, point in highway.points do
+				local offset = point.position - street.from
+				local travelled = offset:Dot(along)
+				if
+					travelled > 2
+					and travelled < length - 2
+					and (offset - along * travelled).Magnitude < 3
+				then
+					point.street = true
+				end
+			end
+		end
 	end
 	plan = output
 	return output
@@ -1088,7 +1405,20 @@ function WorldPlan.CityById(cityId: string): CityPlan?
 	return nil
 end
 
--- Which settlement, if any, a world position belongs to.
+-- Whether a place is clear of every city and town, `margin` studs or more away.
+function WorldPlan.IsOpenCountry(position: Vector3, margin: number): boolean
+	for _, group in { CITY_DEFINITIONS, TOWN_DEFINITIONS } do
+		for _, settlement in group do
+			local dx, dz = position.X - settlement.x, position.Z - settlement.z
+			if dx * dx + dz * dz < (settlement.radius * 1.1 + margin) ^ 2 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Which city, if any, a world position belongs to.
 function WorldPlan.CityAt(position: Vector3): CityPlan?
 	for _, city in WorldPlan.Get().cities do
 		local dx, dz = position.X - city.center.X, position.Z - city.center.Z

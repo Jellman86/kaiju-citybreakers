@@ -332,13 +332,18 @@ function AiKaijuService:Despawn()
 end
 
 function AiKaijuService:_planCity(position: Vector3)
+	-- Every city is about as far from the volcano, so the first one is drawn by
+	-- lot; after that it carries on to whichever is closest.
+	local firstCity = not self._visitedTown
 	local nearest: any = nil
 	local nearestDistance = math.huge
+	local bestScore = math.huge
 	for _, core in self._cityCoreService:GetSnapshots() do
 		if core.position and core.state ~= "Destroyed" then
 			local distance = flat(core.position - position).Magnitude
-			if distance < nearestDistance then
-				nearest, nearestDistance = core, distance
+			local score = if firstCity then self._random:NextNumber() else distance
+			if score < bestScore then
+				nearest, nearestDistance, bestScore = core, distance, score
 			end
 		end
 	end

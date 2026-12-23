@@ -14,6 +14,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Prop = {
@@ -55,7 +56,9 @@ local CityDecorController = {}
 CityDecorController.__index = CityDecorController
 
 local STREET_RANGE = 460
-local PAVEMENT_RANGE = 1500
+local PAVEMENT_RANGE = 760
+local MARKING_RANGE = 900
+local HIGHWAY_CHUNK = 14
 local FOREST_RANGE = 640
 local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
@@ -92,99 +95,11 @@ local function makePart(
 	return part
 end
 
--- Fills any flat triangle with two wedges.
-local function triangle(
-	a: Vector3,
-	b: Vector3,
-	c: Vector3,
-	thickness: number,
-	color: Color3,
-	material: Enum.Material,
-	parent: Instance
-)
-	local ab, ac, bc = b - a, c - a, c - b
-	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
-	if abd > acd and abd > bcd then
-		c, a = a, c
-	elseif acd > bcd and acd > abd then
-		a, b = b, a
-	end
-	ab, ac, bc = b - a, c - a, c - b
-	local right = ac:Cross(ab).Unit
-	local up = bc:Cross(right).Unit
-	local back = bc.Unit
-	local height = math.abs(ab:Dot(up))
-	local function side(size: Vector3, frame: CFrame)
-		local part = Instance.new("WedgePart")
-		part.Anchored = true
-		part.CanCollide = true
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Size = size
-		part.CFrame = frame
-		part.Color = color
-		part.Material = material
-		part.Parent = parent
-	end
-	local first = math.abs(ab:Dot(back))
-	local second = math.abs(ac:Dot(back))
-	if height < 0.05 then
-		return
-	end
-	if first > 0.05 then
-		side(Vector3.new(thickness, height, first), CFrame.fromMatrix((a + b) / 2, right, up, back))
-	end
-	if second > 0.05 then
-		side(
-			Vector3.new(thickness, height, second),
-			CFrame.fromMatrix((a + c) / 2, -right, up, -back)
-		)
-	end
-end
-
-local function plate(
-	corners: { Vector3 },
-	top: number,
-	thickness: number,
-	color: Color3,
-	material: Enum.Material,
-	parent: Instance
-)
-	local lift = Vector3.new(0, top - thickness / 2, 0)
-	triangle(
-		corners[1] + lift,
-		corners[2] + lift,
-		corners[3] + lift,
-		thickness,
-		color,
-		material,
-		parent
-	)
-	triangle(
-		corners[1] + lift,
-		corners[3] + lift,
-		corners[4] + lift,
-		thickness,
-		color,
-		material,
-		parent
-	)
-end
-
-local function shrink(corners: { Vector3 }, center: Vector3, amount: number): { Vector3 }
-	local result = {} :: { Vector3 }
-	for index, corner in corners do
-		local inward = center - corner
-		result[index] = corner + inward.Unit * amount * 1.35
-	end
-	return result
-end
-
 function CityDecorController.new(cityVisualController: any)
 	local self = setmetatable({}, CityDecorController)
 	self._visuals = cityVisualController
 	self._folder = nil :: Folder?
+	self._roads = nil :: Folder?
 	self._chunks = {} :: { Chunk }
 	self._active = {} :: { [Chunk]: boolean }
 	self._queue = {} :: { Chunk }
@@ -192,6 +107,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._forest = {} :: { [string]: Chunk }
 	self._cars = {} :: { Car }
 	self._streetLinks = {} :: { [string]: { WorldPlan.StreetPlan } }
+	self._gunJunctions = {} :: { [string]: boolean }
 	self._connections = {} :: { RBXScriptConnection }
 	self._crushClock = 0
 	self._faded = {} :: { [BasePart]: boolean }
@@ -285,49 +201,16 @@ local function lamp(chunk: Chunk, model: Model, frame: CFrame)
 end
 
 function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
-	-- Pavement is cheap and visible from far away, so it streams separately.
-	local reach = (block.corners[1] - block.corners[3]).Magnitude / 2
-	local function pavement(_chunk: Chunk, model: Model)
-		local kind = block.kind
-		if kind == "Suburb" or kind == "Park" then
-			plate(block.corners, 0.55, 1.6, rgb(170, 168, 160), Material.Pavement, model)
-			plate(
-				shrink(block.corners, block.center, 8),
-				0.75,
-				1.2,
-				if block.style == "Harbour" then rgb(122, 152, 82) else rgb(104, 134, 74),
-				Material.Grass,
-				model
-			)
-		elseif kind == "Core" then
-			plate(block.corners, 0.6, 1.6, rgb(206, 200, 188), Material.Marble, model)
-			plate(
-				shrink(block.corners, block.center, 9),
-				0.75,
-				1.2,
-				rgb(150, 152, 156),
-				Material.CeramicTiles,
-				model
-			)
-		elseif kind == "Yard" then
-			plate(block.corners, 0.6, 1.6, rgb(122, 126, 128), Material.Concrete, model)
-		else
-			plate(
-				block.corners,
-				0.6,
-				1.6,
-				if block.style == "Fortress" then rgb(142, 144, 140) else rgb(176, 173, 165),
-				Material.Pavement,
-				model
-			)
-		end
-	end
-	self:_addChunk(block.center, reach, PAVEMENT_RANGE, pavement)
+	-- Rounded kerbs stream separately from what stands on them.
+	local reach = block.size.Magnitude / 2
+	self:_addChunk(block.center, reach, PAVEMENT_RANGE, function(_chunk, model)
+		RoadKit.BuildPavement(block, model)
+	end)
 
 	self:_addChunk(block.center, reach, STREET_RANGE, function(chunk, model)
 		local random = Random.new(block.seed)
 		local species = TREE_BY_STYLE[block.style] or "Broadleaf"
-		local y = block.center.Y + 0.6
+		local y = block.center.Y + RoadKit.PavementTop
 		if block.kind == "Park" then
 			for _ = 1, 15 do
 				local u, v = random:NextNumber(0.12, 0.88), random:NextNumber(0.12, 0.88)
@@ -478,86 +361,38 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 end
 
 function CityDecorController:_streetChunk(street: WorldPlan.StreetPlan)
-	local along = street.to - street.from
-	local length = along.Magnitude
-	local center = (street.from + street.to) / 2
+	local frame, length = RoadKit.StreetFrame(street)
+	local center = frame.Position
+	self:_addChunk(center, length / 2, MARKING_RANGE, function(_chunk, model)
+		RoadKit.BuildStreetDetail(street, model)
+	end)
 	local chunk = self:_addChunk(center, length / 2, STREET_RANGE, function(streetChunk, model)
 		local random = Random.new(math.floor(math.abs(center.X * 13 + center.Z * 7)) + 1)
-		local frame = CFrame.lookAt(center, street.to)
-		local clear = length - 62
-		if clear < 20 then
-			return
-		end
-		local lift = 0.32
-		if street.avenue then
-			for _, x in { -0.8, 0.8 } do
-				makePart(
-					Vector3.new(0.6, 0.3, clear),
-					frame * CFrame.new(x, lift, 0),
-					rgb(236, 186, 70),
-					Material.SmoothPlastic,
-					model
-				)
-			end
-			for _, x in { -11, 11 } do
-				local dashes = math.floor(clear / 18)
-				for index = 1, dashes do
-					makePart(
-						Vector3.new(0.6, 0.3, 8),
-						frame * CFrame.new(x, lift, -clear / 2 + (index - 0.5) * clear / dashes),
-						rgb(226, 226, 220),
-						Material.SmoothPlastic,
-						model
-					)
-				end
-			end
-		else
-			local dashes = math.floor(clear / 16)
-			for index = 1, dashes do
-				makePart(
-					Vector3.new(0.6, 0.3, 7),
-					frame * CFrame.new(0, lift, -clear / 2 + (index - 0.5) * clear / dashes),
-					rgb(226, 226, 220),
-					Material.SmoothPlastic,
-					model
-				)
-			end
-		end
-		-- Zebra crossings at both ends.
-		local bars = math.floor(street.halfWidth * 2 / 5) - 1
-		for _, zEnd in { -1, 1 } do
-			for index = 1, bars do
-				makePart(
-					Vector3.new(2.3, 0.3, 8),
-					frame * CFrame.new((index - (bars + 1) / 2) * 5, lift, zEnd * (clear / 2 + 7)),
-					rgb(228, 228, 222),
-					Material.SmoothPlastic,
-					model
-				)
-			end
-		end
 		local kerb = street.halfWidth
-		for step = 0, math.floor(clear / 50) do
-			local z = -clear / 2 + 8 + step * 50
-			local sideSign = if step % 2 == 0 then 1 else -1
+		local lamps = math.max(1, math.floor(length / 52))
+		for step = 1, lamps do
+			local z = -length / 2 + (step - 0.5) * length / lamps
+			local side = if step % 2 == 0 then 1 else -1
 			lamp(
 				streetChunk,
 				model,
 				frame
-					* CFrame.new(sideSign * (kerb + 1.6), 0.4, z)
-					* CFrame.Angles(0, sideSign * math.pi / 2, 0)
+					* CFrame.new(side * (kerb + 1.8), 0.5, z)
+					* CFrame.Angles(0, side * math.pi / 2, 0)
 			)
 		end
-		for _, sideSign in { -1, 1 } do
+		-- Parked cars keep clear of the crossings at either end.
+		local clear = length - 46
+		for _, side in { -1, 1 } do
 			for step = 1, math.floor(clear / 17) do
-				if random:NextNumber() < 0.4 then
-					local z = -clear / 2 + step * 17 - 6
+				if random:NextNumber() < (if street.avenue then 0.55 else 0.4) then
+					local z = -clear / 2 + (step - 0.5) * 17
 					parkCar(
 						streetChunk,
 						model,
 						frame
-							* CFrame.new(sideSign * (kerb - 5), 0.1, z)
-							* CFrame.Angles(0, if sideSign > 0 then 0 else math.pi, 0),
+							* CFrame.new(side * (kerb - 3.4), 0.26, z)
+							* CFrame.Angles(0, if side > 0 then 0 else math.pi, 0),
 						random
 					)
 				end
@@ -565,6 +400,27 @@ function CityDecorController:_streetChunk(street: WorldPlan.StreetPlan)
 		end
 	end)
 	chunk.street = street
+end
+
+function CityDecorController:_highway(
+	highway: WorldPlan.HighwayPlan,
+	base: Instance,
+	breathe: () -> ()
+)
+	local stretches = RoadKit.HighwayStretches(highway)
+	RoadKit.BuildHighwayBase(highway, stretches, base, breathe)
+	for first = 1, #stretches, HIGHWAY_CHUNK do
+		local last = math.min(first + HIGHWAY_CHUNK - 1, #stretches)
+		local from, to = stretches[first].from, stretches[last].to
+		self:_addChunk(
+			(from + to) / 2,
+			(to - from).Magnitude / 2,
+			MARKING_RANGE,
+			function(_chunk, model)
+				RoadKit.BuildHighwayDetail(highway, stretches, first, last, model)
+			end
+		)
+	end
 end
 
 function CityDecorController:_addChunk(
@@ -976,6 +832,14 @@ local function streetKey(cityId: string, vertex: number): string
 	return `{cityId}:{vertex}`
 end
 
+-- Avenues have two lanes each way; every other street has one.
+local function laneFor(street: WorldPlan.StreetPlan, outer: boolean): number
+	if not street.avenue then
+		return 5
+	end
+	return if outer then 12.2 else 5
+end
+
 function CityDecorController:_spawnCar()
 	local options = {} :: { WorldPlan.StreetPlan }
 	for chunk in self._active do
@@ -996,14 +860,16 @@ function CityDecorController:_spawnCar()
 	if not part then
 		return
 	end
+	local frame, length = RoadKit.StreetFrame(street)
+	part.CFrame = frame
 	part.Parent = self._folder
 	table.insert(self._cars, {
 		part = part,
 		street = street,
 		forward = random:NextNumber() < 0.5,
-		travelled = random:NextNumber(0, 60),
+		travelled = random:NextNumber(0, length),
 		speed = random:NextNumber(20, 32),
-		lane = 5.5,
+		lane = laneFor(street, random:NextNumber() < 0.5),
 		height = part.Size.Y,
 		wrecked = false,
 		haltedUntil = 0,
@@ -1122,37 +988,42 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 				if heading:Dot(offset) < 0 and now - car.turnedAt > 2.5 then
 					car.turnedAt = now
 					car.forward = not car.forward
-					car.travelled = math.max(0, (street.to - street.from).Magnitude - car.travelled)
+					local _, stretch = RoadKit.StreetFrame(street)
+					car.travelled = math.max(0, stretch - car.travelled)
 				end
 			end
 		end
-		local from = if car.forward then street.from else street.to
-		local to = if car.forward then street.to else street.from
-		local along = to - from
-		local length = along.Magnitude
+		-- Cars drive from one junction's edge to the next, then pick an exit.
+		local middle, length = RoadKit.StreetFrame(street)
 		car.travelled += speed * dt
-		if car.travelled >= length - 14 then
+		if car.travelled >= length then
 			local vertex = if car.forward then street.toKey else street.fromKey
-			local links = self._streetLinks[streetKey(street.cityId, vertex)]
+			local junction = streetKey(street.cityId, vertex)
+			local heading = (street.to - street.from).Unit * (if car.forward then 1 else -1)
 			local choices = {} :: { WorldPlan.StreetPlan }
-			for _, link in links or {} do
-				if link ~= street then
+			for _, link in self._streetLinks[junction] or {} do
+				if link == street then
+					continue
+				end
+				-- With a gun standing in the middle there is only room to turn right.
+				local exit = (link.to - link.from) * (if link.fromKey == vertex then 1 else -1)
+				if not self._gunJunctions[junction] or heading:Cross(exit).Y < -1 then
 					table.insert(choices, link)
 				end
 			end
 			if #choices == 0 then
 				car.forward = not car.forward
-				car.travelled = 14
 			else
 				local nextStreet = choices[math.random(1, #choices)]
 				car.street = nextStreet
 				car.forward = nextStreet.fromKey == vertex
-				car.travelled = 14
+				car.lane = laneFor(nextStreet, math.random() < 0.6)
 			end
+			car.travelled = 0
 			continue
 		end
-		local lane = CFrame.lookAt(from, to)
-			* CFrame.new(car.lane, 0.3 + car.height / 2, -car.travelled)
+		local lane = (if car.forward then middle else middle * CFrame.Angles(0, math.pi, 0))
+			* CFrame.new(car.lane, 0.26 + car.height / 2, length / 2 - car.travelled)
 		-- Ease between streets rather than snapping round corners.
 		local current = car.part.CFrame
 		local blend = if (current.Position - lane.Position).Magnitude > 60
@@ -1213,6 +1084,28 @@ function CityDecorController:Start()
 			table.insert(self._streetLinks[key], street)
 		end
 	end
+	for _, junction in plan.junctions do
+		if junction.gun then
+			self._gunJunctions[streetKey(junction.cityId, junction.key)] = true
+		end
+	end
+	local roads = Instance.new("Folder")
+	roads.Name = "LocalRoads"
+	roads.Parent = workspace
+	self._roads = roads
+	task.spawn(function()
+		local sliceStartedAt = os.clock()
+		local function breathe()
+			if os.clock() - sliceStartedAt > 0.004 then
+				task.wait()
+				sliceStartedAt = os.clock()
+			end
+		end
+		RoadKit.BuildBase(plan, roads, breathe)
+		for _, highway in plan.highways do
+			self:_highway(highway, roads, breathe)
+		end
+	end)
 	self:_harbour()
 
 	task.spawn(function()
@@ -1281,6 +1174,10 @@ function CityDecorController:Destroy()
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil
+	end
+	if self._roads then
+		self._roads:Destroy()
+		self._roads = nil
 	end
 	table.clear(self._chunks)
 	table.clear(self._active)

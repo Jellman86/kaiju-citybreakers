@@ -13,13 +13,21 @@ local TerrainSculptor = {}
 
 local CELL = 4
 local SURFACE_BIAS = 2
-local TILE_CELLS = 64
+-- Small tiles keep mountains cheap: each one is only as tall as its own ground.
+local TILE_CELLS = 32
 local HALF = WorldPlan.HalfExtent
 local CELLS = HALF * 2 / CELL
 local HIGHWAY_BLEND = 92
 local NO_ROAD = 1e6
+-- Past the sea bed shelf and half a tile.
+local OPEN_SEA_DISTANCE = 260
 
-local PAINT_NONE, PAINT_STREET, PAINT_URBAN, PAINT_GREEN = 0, 1, 2, 3
+local AIR_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Air))
+local ROCK_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Rock))
+local ZERO_ROW = table.freeze(table.create(TILE_CELLS, 0))
+local FULL_ROW = table.freeze(table.create(TILE_CELLS, 1))
+
+local PAINT_NONE, PAINT_STREET, PAINT_URBAN, PAINT_SHOULDER = 0, 1, 2, 3
 
 local function cellIndex(x: number, z: number): number?
 	local cx = math.floor((x + HALF) / CELL)
@@ -63,21 +71,19 @@ local function stampRoads(plan: WorldPlan.Plan): (buffer, buffer, buffer)
 		end
 	end
 
+	-- Clients lay crisp road slabs over this paint, so it only has to stop trees
+	-- and grass showing through, and must stay inside the slab's edge.
 	for _, block in plan.blocks do
-		local value = if block.kind == "Suburb" or block.kind == "Park"
-			then PAINT_GREEN
-			else PAINT_URBAN
-		local a = (block.corners[1] + block.corners[4]) / 2
-		local b = (block.corners[2] + block.corners[3]) / 2
-		local reach = (block.corners[4] - block.corners[1]).Magnitude / 2
-		stampSegment(a, b, reach, function(index)
-			if buffer.readu8(paint, index) == PAINT_NONE then
-				buffer.writeu8(paint, index, value)
+		local along = block.frame.XVector * block.size.X / 2
+		local reach = block.size.Y / 2
+		stampSegment(block.center - along, block.center + along, reach, function(index, distance, t)
+			if t > 0 and t < 1 and distance < reach - 1 then
+				buffer.writeu8(paint, index, PAINT_URBAN)
 			end
 		end)
 	end
 	for _, street in plan.streets do
-		stampSegment(street.from, street.to, street.halfWidth + 3, function(index)
+		stampSegment(street.from, street.to, street.halfWidth - 1, function(index)
 			buffer.writeu8(paint, index, PAINT_STREET)
 		end)
 	end
@@ -96,8 +102,13 @@ local function stampRoads(plan: WorldPlan.Plan): (buffer, buffer, buffer)
 						a.position.Y + (b.position.Y - a.position.Y) * t
 					)
 				end
-				if distance <= highway.halfWidth then
+				if distance <= highway.halfWidth - 1 then
 					buffer.writeu8(paint, cell, PAINT_STREET)
+				elseif
+					distance <= highway.halfWidth + 6
+					and buffer.readu8(paint, cell) == PAINT_NONE
+				then
+					buffer.writeu8(paint, cell, PAINT_SHOULDER)
 				end
 			end)
 		end
@@ -117,10 +128,12 @@ local function configureAppearance(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 96, 74))
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(104, 100, 96))
 	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(92, 94, 100))
-	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(58, 60, 68))
+	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(40, 38, 43))
+	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 96, 24))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(206, 186, 140))
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 73, 78))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(142, 142, 138))
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(126, 110, 84))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(226, 234, 240))
 end
 
@@ -135,10 +148,28 @@ local function surfaceMaterial(
 		return Enum.Material.Asphalt
 	elseif paint == PAINT_URBAN then
 		return Enum.Material.Pavement
+	elseif paint == PAINT_SHOULDER then
+		return Enum.Material.Mud
+	end
+	local r = math.sqrt(x * x + z * z)
+	if r < WorldPlan.LairOuterRadius then
+		-- Black rock that fades into the countryside, with lava in the cracks of
+		-- the crater floor.
+		if r < WorldPlan.LairFloorRadius + 60 and slope < 0.7 then
+			local crack = math.abs(math.noise(x * 0.013, z * 0.013, 33.3))
+			local reach = 0.05 * math.clamp((r - 45) / 60, 0, 1)
+			if crack < reach then
+				return Enum.Material.CrackedLava
+			end
+			return Enum.Material.Basalt
+		end
+		local edge = 1 - r / WorldPlan.LairOuterRadius
+		if edge * 3.2 + math.noise(x * 0.012, z * 0.012, 27.1) > 0.42 then
+			return Enum.Material.Basalt
+		end
 	end
 	if height < 5.5 + math.noise(x * 0.03, z * 0.03, 1.3) * 3 then
-		local r = math.sqrt(x * x + z * z)
-		return if r < 420 then Enum.Material.Basalt else Enum.Material.Sand
+		return Enum.Material.Sand
 	end
 	if slope > 1.05 then
 		return Enum.Material.Rock
@@ -159,17 +190,25 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 	terrain:Clear()
 	configureAppearance(terrain)
 	local roadDistance, roadHeight, paint = stampRoads(plan)
+	print(string.format("[TerrainSculptor] roads stamped in %.1fs", os.clock() - startedAt))
 	task.wait()
 
 	local tiles = CELLS / TILE_CELLS
 	local stride = TILE_CELLS + 1
 	local heights = table.create(stride * stride, 0)
+	local surfaces = table.create(TILE_CELLS, Enum.Material.Grass)
 	local sliceStartedAt = os.clock()
 
 	for tileX = 0, tiles - 1 do
 		for tileZ = 0, tiles - 1 do
 			local originX = -HALF + tileX * TILE_CELLS * CELL
 			local originZ = -HALF + tileZ * TILE_CELLS * CELL
+			-- Open sea has nothing in it but water, which clients already draw.
+			local middleX = originX + TILE_CELLS * CELL / 2
+			local middleZ = originZ + TILE_CELLS * CELL / 2
+			if WorldPlan.CoastDistance(middleX, middleZ) < -OPEN_SEA_DISTANCE then
+				continue
+			end
 			local lowest, highest = math.huge, -math.huge
 			for cx = 0, TILE_CELLS do
 				for cz = 0, TILE_CELLS do
@@ -203,16 +242,12 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 			local solidOccupancy = table.create(TILE_CELLS)
 			local liquidOccupancy = table.create(TILE_CELLS)
 			for cx = 1, TILE_CELLS do
-				local materialX = table.create(layers)
-				local solidX = table.create(layers)
-				local liquidX = table.create(layers)
-				for layer = 1, layers do
-					materialX[layer] = table.create(TILE_CELLS, Enum.Material.Air)
-					solidX[layer] = table.create(TILE_CELLS, 0)
-					liquidX[layer] = table.create(TILE_CELLS, 0)
-				end
+				local rowLow, rowHigh = math.huge, -math.huge
+				local sandy = false
 				for cz = 1, TILE_CELLS do
 					local height = heights[(cx - 1) * stride + cz]
+					rowLow = math.min(rowLow, height)
+					rowHigh = math.max(rowHigh, height)
 					local slope = math.max(
 						math.abs(heights[cx * stride + cz] - height),
 						math.abs(heights[(cx - 1) * stride + cz + 1] - height)
@@ -221,21 +256,45 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 					local z = originZ + (cz - 1) * CELL + 2
 					local paintValue = buffer.readu8(paint, cellIndex(x, z) or 0)
 					local surface = surfaceMaterial(x, z, height, slope, paintValue)
-					local under = if surface == Enum.Material.Sand
-						then Enum.Material.Sand
-						else Enum.Material.Rock
-					for layer = 1, layers do
-						local floor = bottom + (layer - 1) * CELL
-						local fill = (height - floor) / CELL
+					surfaces[cz] = surface
+					sandy = sandy or surface == Enum.Material.Sand
+				end
+				local materialX = table.create(layers)
+				local solidX = table.create(layers)
+				local liquidX = table.create(layers)
+				for layer = 1, layers do
+					local floor = bottom + (layer - 1) * CELL
+					-- Mountains are mostly rows of nothing but air or nothing but
+					-- rock, and every one of those can be the same table.
+					if floor >= rowHigh and floor >= WorldPlan.SeaLevel then
+						materialX[layer], solidX[layer], liquidX[layer] =
+							AIR_ROW, ZERO_ROW, ZERO_ROW
+						continue
+					elseif not sandy and floor + 3 * CELL < rowLow then
+						materialX[layer], solidX[layer], liquidX[layer] =
+							ROCK_ROW, FULL_ROW, ZERO_ROW
+						continue
+					end
+					local materialRow = table.create(TILE_CELLS, Enum.Material.Air)
+					local solidRow = table.create(TILE_CELLS, 0)
+					local liquidRow = table.create(TILE_CELLS, 0)
+					for cz = 1, TILE_CELLS do
+						local fill = (heights[(cx - 1) * stride + cz] - floor) / CELL
 						if fill > 0 then
-							solidX[layer][cz] = math.min(fill, 1)
-							materialX[layer][cz] = if fill < 2.2 then surface else under
+							local surface = surfaces[cz]
+							solidRow[cz] = math.min(fill, 1)
+							materialRow[cz] = if fill < 2.2
+									or surface == Enum.Material.Sand
+								then surface
+								else Enum.Material.Rock
 						end
 						if fill < 1 and floor < WorldPlan.SeaLevel then
-							liquidX[layer][cz] =
+							liquidRow[cz] =
 								math.min(1, (WorldPlan.SeaLevel - SURFACE_BIAS - floor) / CELL)
 						end
 					end
+					materialX[layer], solidX[layer], liquidX[layer] =
+						materialRow, solidRow, liquidRow
 				end
 				solidMaterial[cx] = materialX
 				solidOccupancy[cx] = solidX
@@ -253,7 +312,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 					LiquidOccupancy = liquidOccupancy,
 				} :: any
 			)
-			if os.clock() - sliceStartedAt > 0.03 then
+			if os.clock() - sliceStartedAt > 0.05 then
 				task.wait()
 				sliceStartedAt = os.clock()
 			end

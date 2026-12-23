@@ -26,7 +26,8 @@ TacticalMapController.__index = TacticalMapController
 local rgb = Color3.fromRGB
 local player = Players.LocalPlayer
 
-local WORLD_REACH = 2000
+-- The coast reaches about 2,900 studs from the middle.
+local WORLD_REACH = 2900
 local MINIMAP_SIZE = 148
 local MARKER_INTERVAL = 0.1
 
@@ -46,6 +47,8 @@ local GROUND_COLORS: { [string]: Color3 } = {
 	Wood = rgb(72, 118, 66),
 	Rock = rgb(112, 106, 100),
 	Peak = rgb(210, 214, 220),
+	Lava = rgb(206, 82, 40),
+	Volcano = rgb(62, 56, 62),
 }
 local STYLE_COLORS: { [string]: Color3 } = {
 	Downtown = rgb(176, 188, 204),
@@ -107,6 +110,12 @@ local function groundAt(x: number, z: number): string?
 	local coast = WorldPlan.CoastDistance(x, z)
 	if coast < 0 or WorldPlan.RiverDistance(x, z) < WorldPlan.RiverHalfWidth then
 		return nil
+	end
+	local r = math.sqrt(x * x + z * z)
+	if r < WorldPlan.LairFloorRadius then
+		return "Lava"
+	elseif r < WorldPlan.LairRimRadius + 110 and WorldPlan.LairWall(x, z) > 0.5 then
+		return "Volcano"
 	end
 	local height = WorldPlan.BaseHeight(x, z)
 	if height > 235 then
@@ -206,6 +215,15 @@ local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame 
 	end
 	local buildings = {} :: { [string]: Frame }
 	if detailed then
+		for _, street in plan.streets do
+			drawLine(
+				canvas,
+				street.from,
+				street.to,
+				if street.avenue then 3 else 1,
+				rgb(70, 74, 82)
+			)
+		end
 		for index, building in plan.buildings do
 			local color = STYLE_COLORS[building.style] or STYLE_COLORS.Town
 			local span = WORLD_REACH * 2

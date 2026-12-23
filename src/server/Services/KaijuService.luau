@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -14,6 +15,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local LOAD_WAIT_SECONDS = 6
 
@@ -51,6 +53,8 @@ function KaijuService.new(
 	self._roundActive = false
 	self._activeCityCount = 1
 	self._roundKind = nil :: KaijuRoster.Kind?
+	self._speedMultiplier = 1
+	self._nextStrideCheckAt = 0
 	-- Which kaiju the computer brings next; it takes turns.
 	self._aiKindIndex = Random.new():NextInteger(1, #KaijuRoster.Order)
 	self._stopped = false
@@ -249,6 +253,7 @@ function KaijuService:SetRoundActive(active: boolean)
 	self._roundActive = active
 	if active then
 		self._drawnUserId = nil
+		self._speedMultiplier = 1
 		self._roundKind = self:GetRoundKind()
 	else
 		if self._roundKind and not self._kaijuPlayer then
@@ -304,12 +309,28 @@ function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
 end
 
 function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
+	if self._roundActive then
+		self._speedMultiplier = math.clamp(multiplier, 0.5, 2)
+		self:_applySpeed()
+	end
+end
+
+-- Walking speed depends on where the kaiju is: it strides out in the open.
+function KaijuService:_applySpeed()
 	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
-	if humanoid then
-		local base = if self._kaijuPlayer
-			then Config.StarterKaiju.WalkSpeed
-			else Config.AiKaiju.WalkSpeed
-		humanoid.WalkSpeed = base * self:GetRoundKind().speed * math.clamp(multiplier, 0.5, 2)
+	local root = if humanoid then humanoid.RootPart else nil
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return
+	end
+	local base = if self._kaijuPlayer
+		then Config.StarterKaiju.WalkSpeed
+		else Config.AiKaiju.WalkSpeed
+	local stride = if WorldPlan.IsOpenCountry(root.Position, Config.KaijuStride.SettlementMargin)
+		then Config.KaijuStride.OpenCountryMultiplier
+		else 1
+	local speed = base * self:GetRoundKind().speed * self._speedMultiplier * stride
+	if math.abs(humanoid.WalkSpeed - speed) > 0.1 then
+		humanoid.WalkSpeed = speed
 	end
 end
 
@@ -551,6 +572,16 @@ end
 function KaijuService:Start()
 	self._stopped = false
 	self:_configureCollisionGroups()
+	table.insert(
+		self._connections,
+		RunService.Heartbeat:Connect(function()
+			local now = os.clock()
+			if Config.World.LivingIsland and now >= self._nextStrideCheckAt then
+				self._nextStrideCheckAt = now + 0.25
+				self:_applySpeed()
+			end
+		end)
+	)
 	table.insert(
 		self._connections,
 		Players.PlayerAdded:Connect(function(player)
