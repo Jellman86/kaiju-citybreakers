@@ -836,7 +836,7 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 
 ### Not tested
 
-- 1.35 damage was set after these runs and has not been replayed. The next section covers 4,200 health.
+- 1.35 damage and 4,200 health were set after these runs. The next section covers both.
 - Tecton played by a person or a bot, two or more commanders, and any human.
 
 ## 2026-12-23 — The computer's kaiju against tanks, scripted commander in Studio
@@ -857,6 +857,11 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 - Core and health figures come from the last reading, up to 10 seconds before the end. A fourth final round was cut off at 120 seconds by the time limit on the test.
 - In an earlier attempt the click on Commander did not register, so the player became the kaiju. That round is left out. A lone player who chooses nothing is meant to be the kaiju.
 - `KaijuLivingIslandV10Rounds` passed 37 of 37 checks in 118 seconds and `KaijuLivingIslandV10Siege` passed 23 of 23 in 138 seconds, on the final code.
+
+### Tecton played alone, three cities, 1.35 damage
+
+- Build `4e199d1`. A bot that walks at the nearest core pressing smash and quake won at 245 seconds. The last reading before the third core fell was 337 of 6,844 health, after fighting up to nine units at once.
+- It does not dodge or evolve, so a person has room to do better.
 
 ### Rendering, same Mac, graphics level 8
 

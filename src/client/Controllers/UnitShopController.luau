@@ -31,7 +31,9 @@ local PANEL_WIDTH = 360
 local ROW_HEIGHT = 54
 local SHELF_HEIGHT = #UnitContract.Shelf * ROW_HEIGHT + ROW_HEIGHT + 84
 local OPEN_HEIGHT = 44 + SHELF_HEIGHT
-local LOCKED_HEIGHT = 180
+local LOCKED_HEIGHT = 112
+-- Room for the field depot button as well.
+local LOST_HEIGHT = 180
 local REFRESH_SECONDS = 0.1
 local BUY_KEYS = {
 	Enum.KeyCode.One,
@@ -230,13 +232,13 @@ function UnitShopController:_refresh()
 		return
 	end
 	local open = shop ~= nil and shop:GetAttribute(SHOP.Open) == true
+	local lost = shop ~= nil and shop:GetAttribute(SHOP.Destroyed) == true
+	local height = if open then OPEN_HEIGHT elseif lost then LOST_HEIGHT else LOCKED_HEIGHT;
 	(self._shelf :: Frame).Visible = open;
-	(self._panel :: Frame).Size =
-		UDim2.fromOffset(PANEL_WIDTH, if open then OPEN_HEIGHT else LOCKED_HEIGHT)
+	(self._panel :: Frame).Size = UDim2.fromOffset(PANEL_WIDTH, height)
 	local locked = self._locked :: TextLabel
 	locked.Visible = not open
 	local balance = points()
-	local lost = shop ~= nil and shop:GetAttribute(SHOP.Destroyed) == true
 	local depot = self._depot :: TextButton
 	depot.Visible = lost
 	if lost then
