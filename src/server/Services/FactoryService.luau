@@ -62,6 +62,8 @@ type FactoryRecord = {
 	tier: number,
 	-- Run by the city itself, in a round where nobody chose to defend.
 	automatic: boolean,
+	-- Working from the ruins, after its commander paid to start again.
+	depot: boolean,
 	automaticSince: number,
 	orders: { { unit: UnitContract.Definition, buyer: Player? } },
 	linkedStructure: Model?,
@@ -468,6 +470,7 @@ function FactoryService:_resetFactory(record: FactoryRecord)
 	record.spawnSequence = 0
 	record.nextSpawnAt = os.clock() + 2
 	record.automatic = false
+	record.depot = false
 	table.clear(record.orders)
 	self:_setTier(record, 1)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.OwnerTeam, record.ownerTeam)
@@ -541,6 +544,7 @@ function FactoryService:_register(instance: Instance)
 		shop = shop,
 		tier = 1,
 		automatic = false,
+		depot = false,
 		automaticSince = 0,
 		orders = {},
 		linkedStructure = if type(linkedStructureId) == "string"
@@ -1057,9 +1061,10 @@ function FactoryService:_spawnVehicle(
 	return true
 end
 
--- A city with no commander runs its own factory: it keeps the same tier pace
--- and capacities, choosing units to match what the kaiju is doing.
-local AUTOMATIC_CAPACITY = { 2, 3, 4 }
+-- A city with no commander runs its own factory, one unit short of what a
+-- commander could field, choosing units to match what the kaiju is doing. Its
+-- one scout does not take the place of something that can shoot.
+local AUTOMATIC_CAPACITY = { 3, 5, 6 }
 local AUTOMATIC_TIER_SECONDS = 110
 
 function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
@@ -1067,7 +1072,8 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 	local tier =
 		math.clamp(1 + math.floor(elapsed / AUTOMATIC_TIER_SECONDS), 1, UnitContract.MaxTier)
 	self:_setTier(record, tier)
-	local total = self:_countUnits(record)
+	local units, scouts = self:_countUnits(record, "Scout")
+	local total = units - scouts
 	local capacity = AUTOMATIC_CAPACITY[tier]
 	if now < record.nextSpawnAt or total >= capacity then
 		return
@@ -1079,7 +1085,7 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 		local _, ofKind = self:_countUnits(record, unitId)
 		counts[unitId] = ofKind
 		local def = UnitContract.Get(unitId)
-		limits[unitId] = if def then def.limit else 1
+		limits[unitId] = if unitId == "Scout" then 1 elseif def then def.limit else 1
 	end
 
 	local lastSeen, spotted, kaijuVelocity = self._intelService:GetTracking()
@@ -1164,8 +1170,9 @@ function FactoryService:_deploy(record: FactoryRecord, now: number)
 	end
 end
 
--- The factory that takes this player's orders, if they hold it.
-function FactoryService:_factoryFor(player: Player): FactoryRecord?
+-- The factory that takes this player's orders, if they hold it. Asked for
+-- `fallen`, it is the one the kaiju has flattened instead.
+function FactoryService:_factoryFor(player: Player, fallen: boolean?): FactoryRecord?
 	local cityId = player:GetAttribute("AssignedCityId")
 	if type(cityId) ~= "string" or cityId == "" or not PlayerRole.IsHuman(player) then
 		return nil
@@ -1173,13 +1180,36 @@ function FactoryService:_factoryFor(player: Player): FactoryRecord?
 	for _, record in self._factories do
 		if
 			record.cityId == cityId
-			and record.state == FactoryContract.State.Captured
-			and record.ownerTeam == FactoryContract.Team.Human
+			and (
+				if fallen
+					then record.state == FactoryContract.State.Destroyed
+					else record.state == FactoryContract.State.Captured
+						and record.ownerTeam == FactoryContract.Team.Human
+			)
 		then
 			return record
 		end
 	end
 	return nil
+end
+
+function FactoryService:_openDepot(player: Player)
+	local record = self:_factoryFor(player, true)
+	if
+		not record
+		or UnitContract.DepotProblem(self._economyService:GetPoints(player)) ~= nil
+		or not self._economyService:TrySpend(player, UnitContract.DepotCost)
+	then
+		return
+	end
+	record.depot = true
+	record.automatic = false
+	record.ownerTeam = FactoryContract.Team.Human
+	record.nextSpawnAt = os.clock() + UnitContract.DepotSeconds
+	setAttributeIfChanged(record.model, FactoryContract.Attribute.OwnerTeam, record.ownerTeam)
+	self:_setTier(record, 1)
+	self:_setFactoryState(record, FactoryContract.State.Captured)
+	self:_publishShop(record)
 end
 
 function FactoryService:_handleUnitAction(player: Player, payload: any)
@@ -1198,6 +1228,9 @@ function FactoryService:_handleUnitAction(player: Player, payload: any)
 		then
 			player:SetAttribute(UnitContract.OrderAttribute, payload.order)
 		end
+		return
+	elseif payload.action == UnitContract.Action.Depot then
+		self:_openDepot(player)
 		return
 	end
 	local record = self:_factoryFor(player)
@@ -2671,7 +2704,8 @@ function FactoryService:_step(dt: number, now: number)
 	self:_refreshAiReinforcement(now)
 	for _, record in self._factories do
 		if
-			record.linkedStructure
+			not record.depot
+			and record.linkedStructure
 			and record.linkedStructure:GetAttribute(DestructibleContract.Attribute.State)
 				== "Collapsed"
 		then

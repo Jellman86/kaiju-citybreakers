@@ -16,8 +16,9 @@ function WeakSpotService.new(remote: RemoteEvent, onBroken: (player: Player, bod
 	return setmetatable({
 		_remote = remote,
 		_onBroken = onBroken,
-		-- Parts vanish with the body at the end of a round, and take this with them.
-		_damage = setmetatable({}, { __mode = "k" }) :: { [Instance]: number },
+		-- Never a weak table: Luau drops a part from one while the part is still in
+		-- the world, and the progress towards breaking the spot goes with it.
+		_damage = {} :: { [Instance]: number },
 	}, WeakSpotService)
 end
 
@@ -61,8 +62,14 @@ function WeakSpotService:Strike(
 	then
 		return damage
 	end
+	if not self._damage[part] then
+		self._damage[part] = 0
+		part.Destroying:Once(function()
+			self._damage[part] = nil
+		end)
+	end
 	local dealt = damage * WeakSpotContract.DamageMultiplier
-	local total = (self._damage[part] or 0) + dealt
+	local total = self._damage[part] + dealt
 	local broken = total >= humanoid.MaxHealth * WeakSpotContract.BreakFraction
 	self._damage[part] = if broken then 0 else total
 	local message = {

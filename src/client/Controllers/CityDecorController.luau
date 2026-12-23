@@ -95,6 +95,42 @@ local function makePart(
 	return part
 end
 
+-- Containers one on another, each set down a little crooked.
+local function stackContainers(
+	base: CFrame,
+	levels: number,
+	colours: { Color3 },
+	random: Random,
+	parent: Instance
+)
+	for level = 0, levels - 1 do
+		local frame = base
+			* CFrame.new(random:NextNumber(-0.3, 0.3), level * 8.06, random:NextNumber(-0.5, 0.5))
+			* CFrame.Angles(
+				0,
+				random:NextNumber(-0.03, 0.03) + random:NextInteger(0, 1) * math.pi,
+				0
+			)
+		local colour = colours[random:NextInteger(1, #colours)]
+		local container = PropKit.Clone("Container")
+		if container then
+			container.CFrame = frame * CFrame.new(0, container.Size.Y / 2, 0)
+			container.Color = colour
+			container.Material = Material.SmoothPlastic
+			container.CastShadow = level < 2
+			container.Parent = parent
+		else
+			makePart(
+				Vector3.new(8, 8, 20),
+				frame * CFrame.new(0, 4, 0),
+				colour,
+				Material.Metal,
+				parent
+			)
+		end
+	end
+end
+
 function CityDecorController.new(cityVisualController: any)
 	local self = setmetatable({}, CityDecorController)
 	self._visuals = cityVisualController
@@ -280,16 +316,13 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				local corner = block.corners[index]:Lerp(block.center, 0.24)
 				local toward = block.corners[index % 4 + 1]
 				local frame = CFrame.lookAt(corner, Vector3.new(toward.X, corner.Y, toward.Z))
-				for level = 0, random:NextInteger(0, 1) do
-					makePart(
-						Vector3.new(8, 8, 20),
-						frame * CFrame.new(0, 4.6 + level * 8, -8),
-						colours[random:NextInteger(1, 4)],
-						Material.CorrodedMetal,
-						model
-					).CastShadow =
-						true
-				end
+				stackContainers(
+					frame * CFrame.new(0, 0.6, -8),
+					random:NextInteger(1, 2),
+					colours,
+					random,
+					model
+				)
 			end
 			local pad = makePart(
 				Vector3.new(0.4, 38, 38),
@@ -496,20 +529,18 @@ function CityDecorController:_harbour()
 					rgb(98, 132, 92),
 					rgb(214, 210, 200),
 				}
-				for _ = 1, 9 do
-					local level = random:NextInteger(0, 2)
-					makePart(
-						Vector3.new(8, 8, 20),
-						quay
-							* CFrame.new(
-								random:NextNumber(-14, 8),
-								12 + level * 8,
-								random:NextInteger(-2, 2) * 22
-							),
-						colours[random:NextInteger(1, #colours)],
-						Material.CorrodedMetal,
-						model
-					)
+				for row = -2, 2 do
+					for column = 0, 2 do
+						if random:NextNumber() < 0.5 then
+							stackContainers(
+								quay * CFrame.new(-13 + column * 9.5, 7.9, row * 22),
+								random:NextInteger(1, 3),
+								colours,
+								random,
+								model
+							)
+						end
+					end
 				end
 			end)
 		end
@@ -1127,6 +1158,7 @@ function CityDecorController:Start()
 				"Van",
 				"RedTruck",
 				"Bus",
+				"Container",
 				"HarbourCrane",
 				"CargoShip",
 			}

@@ -34,6 +34,7 @@ UnitContract.Action = table.freeze({
 	Buy = "buy",
 	Upgrade = "upgrade",
 	Order = "order",
+	Depot = "depot",
 })
 
 -- One entry per city in ReplicatedStorage, named after the city. The factory
@@ -58,6 +59,10 @@ UnitContract.VehicleAttribute = table.freeze({
 UnitContract.MaxTier = 3
 UnitContract.Capacity = table.freeze({ 3, 5, 7 })
 UnitContract.UpgradeCost = table.freeze({ [2] = 200, [3] = 350 })
+-- What it costs to build units from the ruins of a fallen factory. The kaiju has
+-- still taken the tiers, the orders and the time.
+UnitContract.DepotCost = 200
+UnitContract.DepotSeconds = 8
 -- Units built at a tier 3 factory are tougher.
 UnitContract.TierHealth = table.freeze({ 1, 1, 1.4 })
 -- Seconds between two units leaving the same factory.
@@ -174,6 +179,12 @@ function UnitContract.UpgradeProblem(tier: number, points: number): string?
 		return `NEED {cost - points} MORE`
 	end
 	return nil
+end
+
+function UnitContract.DepotProblem(points: number): string?
+	return if points < UnitContract.DepotCost
+		then `NEED {UnitContract.DepotCost - points} MORE`
+		else nil
 end
 
 return table.freeze(UnitContract)

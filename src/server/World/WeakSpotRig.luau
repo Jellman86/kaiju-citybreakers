@@ -43,8 +43,10 @@ local SPOTS: { [string]: { Spot } } = {
 			id = "chest",
 			label = "FURNACE CRACK",
 			target = "UpperTorso",
-			size = Vector3.new(4.6, 10, 3.4),
-			position = Vector3.new(0, -1.2, -6.6),
+			-- Centred on the crack that shows below the jaw, not on the whole seam:
+			-- a shot at the middle of the seam meets the head when it walks.
+			size = Vector3.new(6, 8, 4),
+			position = Vector3.new(0, -3.4, -7),
 			glow = { "ChestHeat" },
 		},
 		{

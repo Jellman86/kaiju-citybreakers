@@ -44,7 +44,7 @@ local HITS: { [string]: Hits } = {
 			{ limb = "UpperTorso", size = v3(22, 9, 12), position = v3(0, 4, 1.6) },
 			{ limb = "UpperTorso", size = v3(14, 8, 12), position = v3(0, 11.4, 3.4) },
 			{ limb = "LowerTorso", size = v3(12, 8, 9.6), position = v3(0, -0.2, 0.2) },
-			{ limb = "HeadAimPivot", size = v3(9, 8, 10), position = v3(0, -2.4, -7.4) },
+			{ limb = "HeadAimPivot", size = v3(9, 6.6, 10), position = v3(0, -1.7, -7.4) },
 		},
 		right = {
 			{ limb = "UpperArm", size = v3(7.4, 9.4, 7.6), position = v3(2.6, -0.4, -0.4) },

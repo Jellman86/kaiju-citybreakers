@@ -159,7 +159,7 @@ function AiKaijuService.new(
 	self._lastWeakSpotEvent = nil :: KaijuMind.WeakSpotEvent?
 	self._pendingSources = {} :: { KaijuMind.DamageSourceObs }
 	self._pendingRecordedDamage = 0
-	self._lastShotSeq = setmetatable({}, { __mode = "k" }) :: { [Instance]: number }
+	self._lastShotSeq = {} :: { [string]: number }
 	self._lastFiredAt = {} :: { [string]: number }
 	self._trackedPos = {} :: { [string]: TrackedPos }
 	self._threatHandles = {} :: { [string]: ThreatHandle }
@@ -511,6 +511,7 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind)
 	table.clear(self._path)
 	table.clear(self._pendingSources)
 	table.clear(self._lastFiredAt)
+	table.clear(self._lastShotSeq)
 	table.clear(self._trackedPos)
 	table.clear(self._threatHandles)
 	table.clear(self._cityDefenceCache)
@@ -697,14 +698,14 @@ function AiKaijuService:_gatherThreats(
 			else `turret:{model.Name}`
 
 		local seq = tonumber(model:GetAttribute(TurretContract.Attribute.ShotSequence)) or 0
-		local prevSeq = self._lastShotSeq[model]
+		local prevSeq = self._lastShotSeq[id]
 		if prevSeq ~= nil and seq > prevSeq then
 			local targetId = model:GetAttribute(TurretContract.Attribute.TargetEntityId)
 			if targetId == "kaiju:ai" or targetId == "" or targetId == nil then
 				self._lastFiredAt[id] = now
 			end
 		end
-		self._lastShotSeq[model] = seq
+		self._lastShotSeq[id] = seq
 
 		local dps, burst, range, tier = self:_turretThreatStats(model)
 		local health = tonumber(model:GetAttribute(TurretContract.Attribute.Health))
@@ -779,14 +780,14 @@ function AiKaijuService:_gatherThreats(
 			else `veh:{model.Name}`
 
 		local seq = tonumber(model:GetAttribute(VehicleContract.Attribute.AttackSequence)) or 0
-		local prevSeq = self._lastShotSeq[model]
+		local prevSeq = self._lastShotSeq[id]
 		if prevSeq ~= nil and seq > prevSeq then
 			local targetId = model:GetAttribute(VehicleContract.Attribute.TargetEntityId)
 			if targetId == "kaiju:ai" or targetId == "" or targetId == nil then
 				self._lastFiredAt[id] = now
 			end
 		end
-		self._lastShotSeq[model] = seq
+		self._lastShotSeq[id] = seq
 
 		local dps, burst, range, subKind, isAirborne = self:_vehicleThreatStats(model)
 		local health = tonumber(model:GetAttribute(VehicleContract.Attribute.Health)) or 150

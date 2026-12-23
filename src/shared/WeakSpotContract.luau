@@ -17,7 +17,7 @@ WeakSpotContract.Attribute = table.freeze({
 -- All provisional until people have played with them.
 WeakSpotContract.DamageMultiplier = 2.5
 -- Share of the kaiju's full health, counted after the multiplier.
-WeakSpotContract.BreakFraction = 0.06
+WeakSpotContract.BreakFraction = 0.035
 WeakSpotContract.BrokenSeconds = 20
 WeakSpotContract.StaggerSeconds = 1.3
 WeakSpotContract.StaggerSpeed = 0.25

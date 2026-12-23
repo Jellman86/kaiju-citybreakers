@@ -23,12 +23,15 @@ local Config = {
 		FinaleSeconds = 5,
 		DefenderRespawnSeconds = 6,
 		SpawnProtectionSeconds = 3,
-		KaijuHealthBase = 2400,
-		KaijuHealthPerExtraCity = 450,
+		-- Sized for a city with five captured guns and five tanks, which together
+		-- do about 200 damage a second when they can all see it. Provisional.
+		KaijuHealthBase = 4200,
+		KaijuHealthPerExtraCity = 800,
 		KaijuCoreKillHealFraction = 0.22,
-		SoloAiCityCount = 2,
-		-- Computer-run guns never miss a turn, so a lone kaiju player takes less.
-		SoloAiDamageScale = 0.65,
+		SoloAiCityCount = 3,
+		-- What a lone kaiju player takes from cities the computer runs. Their guns
+		-- sit behind buildings and nobody aims for the weak spots, so more than one.
+		SoloAiDamageScale = 1.35,
 	},
 
 	CityCore = {
@@ -428,8 +431,8 @@ local Config = {
 		-- Strategy, city selection, and core finish thresholds.
 		FinishCoreHealthFraction = 0.35,
 		CoreFinishScore = 155,
-		CoreBaseScore = 66,
-		CoreUrgencyPerSecond = 0.85,
+		CoreBaseScore = 50,
+		CoreUrgencyPerSecond = 0.7,
 		RampageBuildingScore = 38,
 		TravelBaseScore = 22,
 		CityDistancePenalty = 0.018,

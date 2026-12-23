@@ -29,6 +29,9 @@ local COLOR_MUTED = rgb(150, 164, 184)
 local SHOP = UnitContract.ShopAttribute
 local PANEL_WIDTH = 360
 local ROW_HEIGHT = 54
+local SHELF_HEIGHT = #UnitContract.Shelf * ROW_HEIGHT + ROW_HEIGHT + 84
+local OPEN_HEIGHT = 44 + SHELF_HEIGHT
+local LOCKED_HEIGHT = 180
 local REFRESH_SECONDS = 0.1
 local BUY_KEYS = {
 	Enum.KeyCode.One,
@@ -59,6 +62,7 @@ function UnitShopController.new(remote: RemoteEvent, roundController: any)
 		_title = nil :: TextLabel?,
 		_points = nil :: TextLabel?,
 		_locked = nil :: TextLabel?,
+		_depot = nil :: TextButton?,
 		_shelf = nil :: Frame?,
 		_rows = {} :: { [string]: Row },
 		_upgrade = nil :: TextButton?,
@@ -156,6 +160,10 @@ function UnitShopController:_buy(unitId: string)
 	self:_send({ action = UnitContract.Action.Buy, unit = unitId })
 end
 
+function UnitShopController:_openDepot()
+	self:_send({ action = UnitContract.Action.Depot })
+end
+
 function UnitShopController:_setOrder(chosen: string)
 	self:_send({ action = UnitContract.Action.Order, order = chosen })
 end
@@ -192,8 +200,9 @@ function UnitShopController:_refreshOpener(shop: Instance?)
 	end
 	opener.Visible = true
 	if shop:GetAttribute(SHOP.Destroyed) == true then
-		opener.Text = "FACTORY\nLOST"
-		opener.TextColor3 = COLOR_MUTED
+		local problem = UnitContract.DepotProblem(points())
+		opener.Text = `FACTORY LOST\n{problem or "START AGAIN" .. key}`
+		opener.TextColor3 = if problem then COLOR_MUTED else COLOR_AMBER
 	elseif shop:GetAttribute(SHOP.Open) == true then
 		local tier = number(shop, SHOP.Tier, 1)
 		opener.Text =
@@ -221,15 +230,25 @@ function UnitShopController:_refresh()
 		return
 	end
 	local open = shop ~= nil and shop:GetAttribute(SHOP.Open) == true
-	(self._shelf :: Frame).Visible = open
+	(self._shelf :: Frame).Visible = open;
+	(self._panel :: Frame).Size =
+		UDim2.fromOffset(PANEL_WIDTH, if open then OPEN_HEIGHT else LOCKED_HEIGHT)
 	local locked = self._locked :: TextLabel
 	locked.Visible = not open
-	local balance = points();
+	local balance = points()
+	local lost = shop ~= nil and shop:GetAttribute(SHOP.Destroyed) == true
+	local depot = self._depot :: TextButton
+	depot.Visible = lost
+	if lost then
+		local problem = UnitContract.DepotProblem(balance)
+		depot.Text = `BUILD FIELD DEPOT\n{problem or UnitContract.DepotCost}`
+		setReady(depot, problem == nil)
+	end
 	(self._points :: TextLabel).Text = `{balance} PTS`
 	if not shop or not open then
 		(self._title :: TextLabel).Text = "FACTORY"
-		locked.Text = if shop and shop:GetAttribute(SHOP.Destroyed) == true
-			then "The kaiju has destroyed this factory. Units already built keep fighting."
+		locked.Text = if lost
+			then "The kaiju has destroyed your factory. Set up a depot in the ruins to build units again, starting from tier 1."
 			else "Stand in the ring at your city's factory to capture it. It is marked ⌂ on the map. The first tank is free."
 		return
 	end
@@ -282,11 +301,10 @@ function UnitShopController:_build(gui: ScreenGui)
 	end)
 	self._opener = opener
 
-	local shelfHeight = #UnitContract.Shelf * ROW_HEIGHT + ROW_HEIGHT + 84
 	local panel = Instance.new("Frame")
 	panel.Name = "UnitShop"
 	panel.AnchorPoint = Vector2.new(1, 0)
-	panel.Size = UDim2.fromOffset(PANEL_WIDTH, 44 + shelfHeight)
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, OPEN_HEIGHT)
 	panel.BackgroundColor3 = COLOR_BG
 	panel.BackgroundTransparency = 0.05
 	panel.BorderSizePixel = 0
@@ -320,15 +338,22 @@ function UnitShopController:_build(gui: ScreenGui)
 		self:_setOpen(false)
 	end)
 	local locked =
-		label(panel, "", 14, COLOR_TEXT, UDim2.fromOffset(18, 54), UDim2.new(1, -36, 0, 90))
+		label(panel, "", 14, COLOR_TEXT, UDim2.fromOffset(18, 54), UDim2.new(1, -36, 0, 54))
 	locked.TextWrapped = true
 	locked.TextYAlignment = Enum.TextYAlignment.Top
 	self._locked = locked
+	local depot =
+		button(panel, "Depot", UDim2.fromOffset(18, 112), UDim2.new(1, -36, 0, ROW_HEIGHT))
+	depot.Visible = false
+	depot.Activated:Connect(function()
+		self:_openDepot()
+	end)
+	self._depot = depot
 
 	local shelf = Instance.new("Frame")
 	shelf.Name = "Shelf"
 	shelf.Position = UDim2.fromOffset(0, 44)
-	shelf.Size = UDim2.new(1, 0, 0, shelfHeight)
+	shelf.Size = UDim2.new(1, 0, 0, SHELF_HEIGHT)
 	shelf.BackgroundTransparency = 1
 	shelf.Parent = panel
 	self._shelf = shelf

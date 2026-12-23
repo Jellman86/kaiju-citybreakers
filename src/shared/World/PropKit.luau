@@ -5,6 +5,7 @@
 -- into very few draw calls. See assets/ASSET_REGISTER.md for provenance.
 local AssetService = game:GetService("AssetService")
 
+-- A prop with no texture is painted by its part colour.
 export type Definition = { mesh: string, texture: string, size: Vector3 }
 
 local PropKit = {}
@@ -85,6 +86,12 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "rbxassetid://126411084876084",
 		size = Vector3.new(14.902, 17.883, 15),
 	},
+	-- Modelled in Blender: assets/blender/citykit/container.py.
+	Container = {
+		mesh = "rbxassetid://80565834495587",
+		texture = "",
+		size = Vector3.new(8, 8.06, 20.12),
+	},
 	HarbourCrane = {
 		mesh = "rbxassetid://82136912771260",
 		texture = "rbxassetid://117931726936817",
@@ -147,7 +154,9 @@ end
 function PropKit.TextureIds(): { string }
 	local ids = {}
 	for _, definition in DEFINITIONS do
-		table.insert(ids, definition.texture)
+		if definition.texture ~= "" then
+			table.insert(ids, definition.texture)
+		end
 	end
 	return ids
 end
