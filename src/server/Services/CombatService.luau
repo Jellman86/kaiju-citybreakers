@@ -90,7 +90,8 @@ function CombatService.new(
 	roundService: any,
 	enemyService: any,
 	turretService: any,
-	onKaijuDamaged: ((attacker: Player, amount: number) -> ())?
+	onKaijuDamaged: ((attacker: Player, amount: number) -> ())?,
+	hasEvolution: ((evolutionId: string) -> boolean)?
 )
 	local self = setmetatable({}, CombatService)
 
@@ -101,6 +102,7 @@ function CombatService.new(
 	self._enemyService = enemyService
 	self._turretService = turretService
 	self._onKaijuDamaged = onKaijuDamaged
+	self._hasEvolution = hasEvolution
 	self._rateStates = {} :: { [Player]: RateState }
 	self._lastContactDamage = {} :: { [Player]: number }
 	self._contactAccumulator = 0
@@ -459,11 +461,14 @@ function CombatService:_performBasicAttack(
 		local structure = findDestructible(part)
 		if structure and not seen[structure] then
 			seen[structure] = true
+			local smashMult = if self._hasEvolution and self._hasEvolution("siege_shockwave")
+				then 1.35
+				else 1.0
 			if
 				self._destructionService:Damage(
 					player,
 					structure,
-					Config.Combat.BasicAttackDamage,
+					Config.Combat.BasicAttackDamage * smashMult,
 					{
 						attackType = "Smash",
 						position = hitboxCFrame.Position,
@@ -686,7 +691,11 @@ function CombatService:_sampleBeam(player: Player, session: BeamSession): boolea
 			+ Vector3.new(0, Config.Combat.BeamMouthVerticalOffset, 0)
 			+ aimDirection * Config.Combat.BeamMouthForwardOffset
 		else rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0)
-	local direction = aimDirection * Config.Combat.BeamRange
+	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
+	local aaPulse = self._hasEvolution and self._hasEvolution("mob_aa_pulse")
+	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
+	local beamTurretDmg = Config.Combat.BeamTurretDamage * (if overbeam then 1.3 else 1.0)
+	local direction = aimDirection * beamRange
 	local raycastParams = RaycastParams.new()
 	raycastParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -711,7 +720,8 @@ function CombatService:_sampleBeam(player: Player, session: BeamSession): boolea
 			hitCount += 1
 		end
 		local vehicleId = findVehicleId(raycastResult.Instance)
-		if vehicleId and self._enemyService:Damage(vehicleId, Config.Combat.BeamHumanDamage) then
+		local vehicleDmg = Config.Combat.BeamHumanDamage * (if aaPulse then 2.0 else 1.0)
+		if vehicleId and self._enemyService:Damage(vehicleId, vehicleDmg) then
 			hitCount += 1
 		end
 	end
@@ -726,10 +736,7 @@ function CombatService:_sampleBeam(player: Player, session: BeamSession): boolea
 			workspace:Spherecast(origin, Config.Combat.BeamCastRadius, direction, turretParams)
 		if turretResult then
 			local turretId = findTurretId(turretResult.Instance)
-			if
-				turretId
-				and self._turretService:Damage(turretId, Config.Combat.BeamTurretDamage)
-			then
+			if turretId and self._turretService:Damage(turretId, beamTurretDmg) then
 				hitCount += 1
 				if (turretResult.Position - origin).Magnitude < (target - origin).Magnitude then
 					target = turretResult.Position

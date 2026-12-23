@@ -48,6 +48,7 @@ local turretFiredRemote = getOrCreateRemoteEvent("TurretFired")
 local vehicleControlRemote = getOrCreateRemoteEvent("VehicleControl")
 local playerSettingsRemote = getOrCreateRemoteEvent("PlayerSettings")
 local turretActionRemote = getOrCreateRemoteEvent("TurretAction")
+local evolutionSelectRemote = getOrCreateRemoteEvent("EvolutionSelect")
 
 local playtestService = PlaytestService.new()
 local prototypeWorldService = PrototypeWorldService.new()
@@ -86,7 +87,11 @@ local destructionService = DestructionService.new(
 cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 	economyService:AwardBioEnergy(killerPlayer, EconomyContract.BioEnergyReward.CoreDestroyed)
 	if kaijuService then
-		kaijuService:HealKaiju(Config.Round.KaijuCoreKillHealFraction)
+		local feast = economyService:HasEvolution("jug_core_feast")
+		kaijuService:HealKaiju(
+			if feast then 0.35 else Config.Round.KaijuCoreKillHealFraction,
+			if feast then 400 else 0
+		)
 	end
 	roundService:RecordCoreDestroyed(killerPlayer)
 end, function()
@@ -142,6 +147,9 @@ local combatService = CombatService.new(
 	function(attacker, amount)
 		roundService:RecordKaijuDamage(attacker, amount)
 		economyService:AwardPoints(attacker, amount * EconomyContract.DamagePointMultiplier)
+	end,
+	function(evolutionId)
+		return economyService:HasEvolution(evolutionId)
 	end
 )
 
@@ -190,6 +198,17 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 	end
 end)
 
+local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function(player, payload)
+	if type(payload) ~= "table" or type(payload.evolutionId) ~= "string" then
+		return
+	end
+	if economyService:UnlockEvolution(player, payload.evolutionId) then
+		if payload.evolutionId == "mob_stride" then
+			kaijuService:SetKaijuSpeedMultiplier(1.22)
+		end
+	end
+end)
+
 playtestService:Start()
 prototypeWorldService:Start()
 lobbyService:Start()
@@ -214,6 +233,7 @@ end
 
 game:BindToClose(function()
 	settingsConnection:Disconnect()
+	evolutionConnection:Disconnect()
 	combatService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()

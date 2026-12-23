@@ -9,6 +9,7 @@ local CameraController = require(script.Controllers.CameraController)
 local CombatController = require(script.Controllers.CombatController)
 local DestructionController = require(script.Controllers.DestructionController)
 local EnemyEffectsController = require(script.Controllers.EnemyEffectsController)
+local EvolutionController = require(script.Controllers.EvolutionController)
 local FactoryObjectiveController = require(script.Controllers.FactoryObjectiveController)
 local HudController = require(script.Controllers.HudController)
 local RoundController = require(script.Controllers.RoundController)
@@ -25,10 +26,12 @@ local turretFiredRemote = remotes:WaitForChild("TurretFired") :: RemoteEvent
 local vehicleControlRemote = remotes:WaitForChild("VehicleControl") :: RemoteEvent
 local playerSettingsRemote = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
 local turretActionRemote = remotes:WaitForChild("TurretAction") :: RemoteEvent
+local evolutionSelectRemote = remotes:WaitForChild("EvolutionSelect") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController, playerSettingsRemote)
 local buildController = BuildController.new(turretActionRemote, roundController)
+local evolutionController = EvolutionController.new(evolutionSelectRemote, roundController)
 local aimController = AimController.new()
 local cameraController = CameraController.new()
 local combatController =
@@ -43,6 +46,7 @@ local vehicleController = VehicleController.new(vehicleControlRemote, aimControl
 roundController:Start()
 hudController:Start()
 buildController:Start()
+evolutionController:Start()
 aimController:Start()
 cameraController:Start()
 combatController:Start()

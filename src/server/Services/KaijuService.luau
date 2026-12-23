@@ -695,7 +695,7 @@ function KaijuService:SetRoundActive(active: boolean)
 	end
 end
 
-function KaijuService:HealKaiju(fraction: number)
+function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
 	local kaijuPlayer = self._kaijuPlayer
 	if not kaijuPlayer or not self._roundActive then
 		return
@@ -703,8 +703,23 @@ function KaijuService:HealKaiju(fraction: number)
 	local character = kaijuPlayer.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if humanoid and humanoid.Health > 0 then
+		if bonusMaxHealth and bonusMaxHealth > 0 then
+			humanoid.MaxHealth += bonusMaxHealth
+		end
 		local amount = humanoid.MaxHealth * math.clamp(fraction, 0, 1)
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
+	local kaijuPlayer = self._kaijuPlayer
+	if not kaijuPlayer or not self._roundActive then
+		return
+	end
+	local character = kaijuPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed * math.clamp(multiplier, 0.5, 2)
 	end
 end
 
