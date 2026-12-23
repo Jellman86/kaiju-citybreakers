@@ -72,8 +72,9 @@ function RoundService:_buildMvpCallouts(): { [string]: string }
 		end
 	end
 	if topWreckerId then
+		local unit = if topWreckerCount == 1 then "building" else "buildings"
 		callouts.TopWrecker =
-			`{self._playerNames[topWreckerId] or "Kaiju"} ({topWreckerCount} buildings)`
+			`{self._playerNames[topWreckerId] or "Kaiju"} ({topWreckerCount} {unit})`
 	end
 
 	local topDamagerId: number? = nil

@@ -45,11 +45,14 @@ function RoundController:Start()
 				return
 			end
 
+			local previousPhase = if self._snapshot then self._snapshot.phase else nil
 			self._snapshot = snapshot
 			for _, listener in self._listeners do
 				listener(snapshot)
 			end
-			print(("[RoundController] Phase changed to %s"):format(snapshot.phase))
+			if snapshot.phase ~= previousPhase then
+				print(("[RoundController] Phase changed to %s"):format(snapshot.phase))
+			end
 		end
 	)
 end

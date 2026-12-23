@@ -673,3 +673,28 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
 ### Still pending
 
 - Reload freshly rebuilt `build/KaijuCitybreakers.rbxlx` to confirm the four M0 fixes live, measure tank movement latency, run the native two-client regression, and complete the uncoached `1v1` `H9` physical-device playtest before starting `M2` progression.
+
+## 2026-12-23 — M1 core loop, Command Overlook, Shuffle Bag, solo AI city, and M0 verification
+
+- Branch: `feat/m1-core-loop-and-lobby` (`87c3dc5` + post-run polish commit).
+- Environment: Roblox Studio `0.751.0.7511598`, single-server/single-client Play on rebuilt `build/KaijuCitybreakers.rbxlx`; **zero human testers**.
+
+### Results
+
+- Booted cleanly with `0` project-script errors. `CommandOverlook` deck (`20` parts) and `CityCoreBeacons` (`1` skybeam over `arc_turbine_hall`) created cleanly at runtime with zero `src/world/` edits.
+- **Dice-Roll Reveal (`Countdown`):** Top bar (`DICE ROLL | 0:01 | CORE: 3/3`), Settings gear, and reveal card (`KAIJU: JELLMAN_86 / YOU ARE THE KAIJU! / Destroy the City Core`) rendered crisply inside safe areas.
+- **Settings Drawer (`M` key):** Toggled cleanly with `Reduced Effects`, `Kaiju Opt-Out`, `SFX Volume`, and `PreferredInput` controls summary.
+- **Solo AI city (`Active`):** Automatically activated all `4` turrets (`Human/Owned`) and `factory_alpha_temp` (`Human/Captured/seq=1`), spawned AI tank and helicopter, and actively fought the Kaiju (`1200 -> 256 -> 0 HP`).
+- **Both Win Conditions & Auto-Rematch:**
+  - Kaiju defeated by AI city → `DEFENDERS VICTORY` Results card (`Top Wrecker: 3 buildings`), no mid-round Kaiju respawn, clean return to `CommandOverlook` as `Spectator`.
+  - Round #2 rematch reset **100%** of collapsed buildings back to `Intact` (`notIntactAfterRematch = []`), then collapsing `arc_turbine_hall` triggered `KAIJU VICTORY` (`All City Cores destroyed!`, `Core Breaker: 1 core`) and returned cleanly to `CommandOverlook`.
+- **M0 live checks & polish caught:**
+  - Verified `seat.Disabled = true`, `HoldDuration = 0`, and `MaxActivationDistance = 20` live on `Tank_1`.
+  - Caught that script-forced `seat:Sit` needed `SeatWeld` destruction + deferred `occupant.Sit = false` to eject unauthorized occupants reliably; fixed in `FactoryService.luau`.
+  - Caught `RoundController` logging every 1s snapshot while in `Active`; fixed to log only on actual phase transitions.
+  - Tuned `Config.Round.KaijuHealthBase` from `1200` to `2400` after the solo AI city melted Brontide in ~30s, lowered `OverlookPosition.Y` from `220` to `145` for stronger skyline framing, and fixed `1 building` singularization in `RoundService.luau`.
+
+### Still pending
+
+- Native multi-client Studio regression across `M0` + `M1` (verifying `ShuffleBag` alternation, `Spectator` late join, defender respawn `ForceField`, and real `DrivePrompt` tank boarding/driving/fire/exit).
+- Uncoached `1v1` `H9` physical-iPad/phone playtest and tank server-movement latency measurement (required before public rollout).

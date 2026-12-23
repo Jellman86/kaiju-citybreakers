@@ -911,7 +911,15 @@ function FactoryService:_spawnVehicle(record: FactoryRecord, archetype: VehicleA
 				if not driver then
 					local occupant = driverSeat.Occupant
 					if occupant then
-						occupant.Sit = false
+						local weld = driverSeat:FindFirstChild("SeatWeld")
+						if weld then
+							weld:Destroy()
+						end
+						task.defer(function()
+							if occupant.Parent then
+								occupant.Sit = false
+							end
+						end)
 					end
 					driverSeat.Disabled = true
 					return

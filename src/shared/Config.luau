@@ -14,8 +14,8 @@ local Config = {
 		ResultsSeconds = 10,
 		DefenderRespawnSeconds = 6,
 		SpawnProtectionSeconds = 3,
-		KaijuHealthBase = 1200,
-		KaijuHealthPerExtraCity = 350,
+		KaijuHealthBase = 2400,
+		KaijuHealthPerExtraCity = 450,
 		KaijuCoreKillHealFraction = 0.22,
 		SoloAiCityCount = 1,
 	},
@@ -27,7 +27,7 @@ local Config = {
 	},
 
 	Lobby = {
-		OverlookPosition = Vector3.new(0, 220, 440),
+		OverlookPosition = Vector3.new(0, 145, 420),
 		OverlookSize = Vector3.new(108, 4, 72),
 		StatueScale = 0.14,
 	},
