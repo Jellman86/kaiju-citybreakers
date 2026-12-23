@@ -92,7 +92,8 @@ if grep --recursive --include='*.luau' --extended-regexp --line-number \
 fi
 
 for authored_world_source in src/world/Terrain.rbxmx src/world/KaijuFeelLab.rbxmx \
-  src/world/CityKitMeshes.rbxmx src/world/CityKitSheets.rbxm; do
+  src/world/CityKitMeshes.rbxmx src/world/CityKitSheets.rbxm \
+  src/world/KaijuMeshes.rbxmx src/world/KaijuSheets.rbxm; do
   if [[ ! -s "${authored_world_source}" ]]; then
     echo "Canonical authored world source is missing or empty: ${authored_world_source}" >&2
     exit 1
@@ -101,7 +102,7 @@ done
 
 if grep --extended-regexp --line-number \
   '<Item class="(Script|LocalScript|ModuleScript)"' src/world/KaijuFeelLab.rbxmx \
-  src/world/CityKitMeshes.rbxmx; then
+  src/world/CityKitMeshes.rbxmx src/world/KaijuMeshes.rbxmx; then
   echo "Captured world models must not contain executable scripts; audit and strip AuthoringInbox candidates first." >&2
   exit 1
 fi
@@ -142,7 +143,7 @@ if grep --extended-regexp --ignore-case --line-number \
 fi
 
 tracked_generated="$(git ls-files -- '*.rbxl' '*.rbxlx' '*.rbxm' '*.rbxmx' \
-  | grep -Ev '^src/world/((Terrain|KaijuFeelLab|CityKitMeshes)\.rbxmx|CityKitSheets\.rbxm)$' || true)"
+  | grep -Ev '^src/world/((Terrain|KaijuFeelLab|CityKitMeshes|KaijuMeshes)\.rbxmx|(CityKit|Kaiju)Sheets\.rbxm)$' || true)"
 if [[ -n "${tracked_generated}" ]]; then
   echo "Generated Roblox files must not be tracked:" >&2
   echo "${tracked_generated}" >&2

@@ -22,6 +22,7 @@
 /exports/models/*.gltf
 /exports/models/*.glb
 /exports/models/citykit/
+/exports/models/kaiju/
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga
@@ -30,3 +31,4 @@
 *.blend1
 *.blend2
 *.blend@
+__pycache__/

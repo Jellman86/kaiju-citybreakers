@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Sculpted kaiju:** Brontide and Tecton are now detailed Blender sculpts (`assets/blender/kaiju/`) with painted colour, relief and glow, about 34,000 triangles each, replacing bodies built from Roblox parts. Horns, vents and the storm heart are separate glowing pieces, so a broken weak spot still goes dark.
 - **City kit:** every building is now assembled from 189 original meshes with twelve surface sheets, made by scripts in Blender (`assets/blender/citykit/`): brick, stucco, siding, deco, concrete, office and factory walls, shop fronts, roofs and rooftop equipment. Windows light up towards sunset, and collapsed buildings leave pieces of their own walls behind.
 - **Smarter kaiju:** the computer's kaiju weighs targets, changes its approach as it is hurt, dodges, and reacts to being surrounded (`KaijuMind`).
 - **Smarter units:** tanks spread out and concentrate fire, wounded units fall back, gunships make attack passes, scouts search along the kaiju's heading, and undefended cities choose what to buy and help their neighbours (`UnitTactics`). Lune tests cover both modules.
@@ -52,7 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - Captured guns can be manned from behind the barrel; captured factories send out tanks.
 - A command deck lobby, title card, end-of-round camera, tactical map, minimap and objective markers.
 - Sound: layered effects, city, country and sea ambience, and music for the lobby, mobilization and siege.
-- `KaijuLivingIslandV7`, a three-player Studio regression with 40 checks, including losing a core, evacuating and repairing.
+- `KaijuLivingIslandV9`, a three-player Studio regression, including losing a core, evacuating and repairing.
 - Shared `MathValidation` and per-player `RateLimiter` modules hardening all client remotes against NaN/Inf direction vectors, teleport/ForceField spam, and rapid-fire request floods.
 - Client-side `HorizonController` (bay water rim, broad overlapping `WedgePart` coastal mountain ridges, four stepped satellite-city skylines with warm/cyan window bands and beacons, distant suspension-bridge silhouettes, and `ReducedEffects` Bloom gating) replacing server-side `OuterHorizonService` so the skyline renders locally regardless of `StreamingEnabled` radius.
 - Nine original `£0` stylized tokusatsu Blender source assets (`.blend` under `assets/blender/`, `.glb` under gitignored `exports/models/`, documented in `assets/ASSET_REGISTER.md` and `exports/README.md`): `ENV_Skyscraper_Modular_A`, `ENV_DistrictTower_B`, `ENV_CityCore_Reactor`, `ENV_BridgePylon_A`, `ENV_CityTree_A`, `ENV_CityProp_StreetKit`, `DEF_ReconTransport_A`, `DEF_ArcadeHeli_A`, and `KJ_Tecton_Blockout`.

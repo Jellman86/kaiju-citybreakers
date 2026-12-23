@@ -4,7 +4,7 @@
 -- than the glow it covers, so it can be hit with a thumb on a tablet, and it sits
 -- proud of the body so the shot meets it before the hide.
 -- Units are the 4x reference avatar, like the bodies themselves.
-local BodyKit = require(script.Parent.BodyKit)
+local KaijuBody = require(script.Parent.KaijuBody)
 local WeakSpotContract = require(game:GetService("ReplicatedStorage").Shared.WeakSpotContract)
 
 export type Spot = {
@@ -62,31 +62,19 @@ function WeakSpotRig.For(kindId: string): { Spot }
 	return SPOTS[kindId] or {}
 end
 
-function WeakSpotRig.Attach(kindId: string, shell: Model, attach: BodyKit.Attach)
+function WeakSpotRig.Attach(kindId: string, scale: number, fit: KaijuBody.Fit)
 	for _, spot in WeakSpotRig.For(kindId) do
-		attach(
-			spot.target,
-			`{WeakSpotContract.PartName}_{spot.id}`,
-			spot.size,
-			CFrame.new(spot.position),
-			Color3.new(1, 1, 1),
-			Enum.Material.SmoothPlastic,
-			"Block"
-		)
-		local part = shell:FindFirstChild(`{WeakSpotContract.PartName}_{spot.id}`)
-		if part and part:IsA("BasePart") then
-			part.Transparency = 1
-			part.CastShadow = false
-			part.CanQuery = true
-			-- The aiming ring hangs here, on the side that faces out of the body.
-			local face = Instance.new("Attachment")
-			face.Name = WeakSpotContract.FaceName
-			face.Position = Vector3.new(0, 0, math.sign(spot.position.Z) * part.Size.Z * 0.5)
-			face.Parent = part
-			part:SetAttribute(WeakSpotContract.Attribute.Id, spot.id)
-			part:SetAttribute(WeakSpotContract.Attribute.Label, spot.label)
-			part:SetAttribute(WeakSpotContract.Attribute.Broken, false)
-		end
+		local part =
+			KaijuBody.Volume(`{WeakSpotContract.PartName}_{spot.id}`, spot.size * scale, true)
+		-- The aiming ring hangs here, on the side that faces out of the body.
+		local face = Instance.new("Attachment")
+		face.Name = WeakSpotContract.FaceName
+		face.Position = Vector3.new(0, 0, math.sign(spot.position.Z) * part.Size.Z * 0.5)
+		face.Parent = part
+		part:SetAttribute(WeakSpotContract.Attribute.Id, spot.id)
+		part:SetAttribute(WeakSpotContract.Attribute.Label, spot.label)
+		part:SetAttribute(WeakSpotContract.Attribute.Broken, false)
+		fit(spot.target, part, CFrame.new(spot.position * scale))
 	end
 end
 

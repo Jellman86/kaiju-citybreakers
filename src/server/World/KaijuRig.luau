@@ -4,25 +4,15 @@
 -- kaiju wear exactly the same bodies, hull and placement rules.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BodyKit = require(script.Parent.BodyKit)
-local BrontideBody = require(script.Parent.BrontideBody)
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuBody = require(script.Parent.KaijuBody)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local TectonBody = require(script.Parent.TectonBody)
 local WeakSpotRig = require(script.Parent.WeakSpotRig)
 
 local SPAWN_CLEARANCE_STUDS = 1
-local BODIES: { [string]: (attach: BodyKit.Attach) -> () } = {
-	brontide = BrontideBody.Attach,
-	tecton = TectonBody.Attach,
-}
 
 local KaijuRig = {}
-
-local function scaledOffset(offset: CFrame, scale: number): CFrame
-	return CFrame.new(offset.Position * scale) * offset.Rotation
-end
 
 local function getBodyPart(character: Model, name: string): BasePart?
 	local bodyPart = character:FindFirstChild(name, true)
@@ -58,84 +48,20 @@ local function createHeadAimPivot(character: Model, shell: Model)
 	motor.Parent = pivot
 end
 
-local function createShellPart(
-	parent: Instance,
-	target: BasePart,
-	name: string,
-	size: Vector3,
-	offset: CFrame,
-	color: Color3,
-	material: Enum.Material,
-	shape: string
-): BasePart
-	local part: BasePart
-	if shape == "Wedge" then
-		part = Instance.new("WedgePart")
-	else
-		part = Instance.new("Part")
-		if shape == "Ellipsoid" then
-			-- Ball parts cannot stretch, so rounded anatomy uses a sphere mesh.
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = part
-		end
-	end
-	part.Name = name
-	part.Size = size
-	part.CFrame = target.CFrame * offset
-	part.Color = color
-	part.Material = material
+-- Hangs one piece on its limb. A motor of its own, rather than a weld, gives the
+-- client's attack poses something to turn: the hidden avatar's joints are cleared
+-- by the animator, this motor's C0 is not.
+local function hang(shell: Model, target: BasePart, part: BasePart, offset: CFrame)
 	part.Anchored = false
-	part.CanCollide = false
-	-- The rounded pieces are the flesh: what a player can see, a shell can hit. The
-	-- avatar underneath has no tail, hunch or shoulders of its own.
-	part.CanQuery = shape == "Ellipsoid"
-	part.CanTouch = false
-	part.Massless = true
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
+	part.CFrame = target.CFrame * offset
+	part.Parent = shell
 
-	-- A dedicated shell motor keeps the procedural skin attached to the
-	-- invisible avatar while giving client-side attack poses a persistent visual
-	-- pivot. Animator-owned body-joint transforms are cleared by the avatar pass;
-	-- this motor's C0 is not.
 	local motor = Instance.new("Motor6D")
 	motor.Name = "ShellMotor"
 	motor.Part0 = target
 	motor.Part1 = part
 	motor.C0 = offset
 	motor.Parent = part
-
-	return part
-end
-
-local function attachShellPart(
-	character: Model,
-	parent: Instance,
-	targetName: string,
-	name: string,
-	size: Vector3,
-	offset: CFrame,
-	color: Color3,
-	material: Enum.Material,
-	shape: string
-)
-	local target = getBodyPart(character, targetName)
-	if target then
-		local shellScale = Config.StarterKaiju.PrototypeScale
-			/ Config.StarterKaiju.ShellReferenceScale
-		createShellPart(
-			parent,
-			target,
-			name,
-			size * shellScale,
-			scaledOffset(offset, shellScale),
-			color,
-			material,
-			shape
-		)
-	end
 end
 
 function KaijuRig.HideAvatar(character: Model)
@@ -167,12 +93,17 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	shell.Parent = character
 	createHeadAimPivot(character, shell)
 
-	local attachBody = BODIES[kindId] or BrontideBody.Attach
-	local function attach(target, name, size, offset, color, material, shape)
-		attachShellPart(character, shell, target, name, size, offset, color, material, shape)
+	local scale = Config.StarterKaiju.PrototypeScale / Config.StarterKaiju.ShellReferenceScale
+	local function fit(limb: string, part: BasePart, offset: CFrame)
+		local target = getBodyPart(character, limb)
+		if target then
+			hang(shell, target, part, offset)
+		else
+			part:Destroy()
+		end
 	end
-	attachBody(attach)
-	WeakSpotRig.Attach(kindId, shell, attach)
+	KaijuBody.Attach(KaijuRoster.Get(kindId).name, scale, fit)
+	WeakSpotRig.Attach(kindId, scale, fit)
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReadabilityOutline"

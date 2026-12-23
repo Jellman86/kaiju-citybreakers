@@ -27,6 +27,17 @@
         }
       }
     },
+    "ServerStorage": {
+      "KaijuKit": {
+        "$className": "Folder",
+        "Meshes": {
+          "$path": "src/world/KaijuMeshes.rbxmx"
+        },
+        "Sheets": {
+          "$path": "src/world/KaijuSheets.rbxm"
+        }
+      }
+    },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
