@@ -37,6 +37,8 @@ type BeamSession = {
 	endsAt: number,
 }
 
+local COOLDOWN_GRACE_SECONDS = 0.08
+
 local CombatService = {}
 CombatService.__index = CombatService
 
@@ -222,6 +224,17 @@ function CombatService:_getLivingCharacter(player: Player): (Model?, BasePart?)
 	return character, rootPart
 end
 
+-- Requests from an honest client arrive a little early or late as the network
+-- breathes. An early one is accepted, but it is recorded at the time it was due,
+-- so nobody can attack faster than the cooldown for more than a moment.
+local function isReady(last: number, cooldown: number, now: number): boolean
+	return now - last >= cooldown - COOLDOWN_GRACE_SECONDS
+end
+
+local function nextUse(last: number, cooldown: number, now: number): number
+	return math.max(now, last + cooldown)
+end
+
 local function findPlayerCharacterFromPart(part: BasePart): (Player?, Humanoid?, Model?)
 	local candidate: Instance? = part
 	while candidate and candidate ~= workspace do
@@ -335,7 +348,7 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 	assert(state, "Rate state must exist before firing")
 
 	local now = os.clock()
-	if now - state.lastHumanFire < Config.Combat.HumanFireCooldownSeconds then
+	if not isReady(state.lastHumanFire, Config.Combat.HumanFireCooldownSeconds, now) then
 		self:_sendResult(player, {
 			accepted = false,
 			abilityId = "humanFire",
@@ -386,7 +399,7 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 		return
 	end
 
-	state.lastHumanFire = now
+	state.lastHumanFire = nextUse(state.lastHumanFire, Config.Combat.HumanFireCooldownSeconds, now)
 	local direction = getValidatedHumanAimDirection(rootPart, requestedDirection)
 	local head = character:FindFirstChild("Head")
 	local origin = if head and head:IsA("BasePart")
@@ -542,7 +555,7 @@ function CombatService:_performBasicAttack(
 	assert(state, "Rate state must exist before performing an attack")
 
 	local now = os.clock()
-	if now - state.lastBasicAttack < Config.Combat.BasicAttackCooldownSeconds then
+	if not isReady(state.lastBasicAttack, Config.Combat.BasicAttackCooldownSeconds, now) then
 		self:_sendResult(player, {
 			accepted = false,
 			abilityId = "basic",
@@ -576,7 +589,8 @@ function CombatService:_performBasicAttack(
 		return
 	end
 
-	state.lastBasicAttack = now
+	state.lastBasicAttack =
+		nextUse(state.lastBasicAttack, Config.Combat.BasicAttackCooldownSeconds, now)
 
 	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
 	local hitCount, struckAt =
@@ -693,7 +707,7 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	assert(state, "Rate state must exist before performing a charge")
 
 	local now = os.clock()
-	if now - state.lastCharge < Config.Combat.ChargeCooldownSeconds then
+	if not isReady(state.lastCharge, Config.Combat.ChargeCooldownSeconds, now) then
 		self:_sendResult(player, {
 			accepted = false,
 			abilityId = "charge",
@@ -727,7 +741,7 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 		return
 	end
 
-	state.lastCharge = now
+	state.lastCharge = nextUse(state.lastCharge, Config.Combat.ChargeCooldownSeconds, now)
 	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
 	self:_launchCharge(player, character, rootPart, forward, function(position)
 		self:_sendResult(player, {
@@ -906,7 +920,7 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 
 	local now = os.clock()
 	local rejectionReason = nil :: string?
-	if now - state.lastBeam < Config.Combat.BeamCooldownSeconds then
+	if not isReady(state.lastBeam, Config.Combat.BeamCooldownSeconds, now) then
 		rejectionReason = "cooldown"
 	elseif self._roundService:GetPhase() ~= "Active" then
 		rejectionReason = "round_inactive"
@@ -926,7 +940,7 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 		return
 	end
 
-	state.lastBeam = now
+	state.lastBeam = nextUse(state.lastBeam, Config.Combat.BeamCooldownSeconds, now)
 	self._nextBeamToken += 1
 	local session: BeamSession = {
 		token = self._nextBeamToken,

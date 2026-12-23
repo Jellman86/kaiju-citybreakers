@@ -35,10 +35,30 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "rbxassetid://70732677170209",
 		size = Vector3.new(7.2, 7.9, 12.6),
 	},
-	BoxTruck = {
-		mesh = "rbxassetid://109822339416189",
-		texture = "rbxassetid://91651967267103",
-		size = Vector3.new(8, 10.8, 17.4),
+	RedCar = {
+		mesh = "rbxassetid://104637287129407",
+		texture = "rbxassetid://129127412145273",
+		size = Vector3.new(6, 5.6, 8.4),
+	},
+	TealSedan = {
+		mesh = "rbxassetid://123326608481380",
+		texture = "rbxassetid://91034270116873",
+		size = Vector3.new(6.5, 4.9, 10.8),
+	},
+	OrangeVan = {
+		mesh = "rbxassetid://107295647567989",
+		texture = "rbxassetid://113406093551146",
+		size = Vector3.new(7, 6.9, 10.6),
+	},
+	CreamCar = {
+		mesh = "rbxassetid://78561160435065",
+		texture = "rbxassetid://110574142711663",
+		size = Vector3.new(5.6, 5.3, 8),
+	},
+	RedTruck = {
+		mesh = "rbxassetid://78320869157913",
+		texture = "rbxassetid://77257074691976",
+		size = Vector3.new(7.4, 10.6, 12.6),
 	},
 	Bus = {
 		mesh = "rbxassetid://72263804102852",
@@ -191,46 +211,6 @@ function PropKit.Clone(name: string, scale: number?): MeshPart?
 	local part = template:Clone()
 	if scale and scale ~= 1 then
 		part.Size = template.Size * scale
-	end
-	return part
-end
-
--- Paint for the vehicles whose texture is plain white. Scripts may tint a surface
--- but not give it a texture, so the coats themselves ship in CarPaint. Each kind keeps to a few
--- colours because every extra one is another draw call.
-local PAINTS: { [string]: { Color3 } } = {
-	Hatchback = {
-		Color3.fromRGB(214, 74, 62),
-		Color3.fromRGB(94, 158, 132),
-		Color3.fromRGB(238, 238, 232),
-		Color3.fromRGB(226, 172, 74),
-	},
-	Sedan = {
-		Color3.fromRGB(72, 112, 168),
-		Color3.fromRGB(150, 58, 66),
-		Color3.fromRGB(108, 114, 122),
-		Color3.fromRGB(196, 178, 142),
-	},
-	Van = {
-		Color3.fromRGB(240, 238, 230),
-		Color3.fromRGB(232, 142, 62),
-		Color3.fromRGB(86, 150, 176),
-	},
-	BoxTruck = {
-		Color3.fromRGB(236, 236, 230),
-		Color3.fromRGB(122, 164, 112),
-		Color3.fromRGB(206, 92, 74),
-	},
-}
-
-function PropKit.ClonePainted(name: string, scale: number?, random: Random): MeshPart?
-	local part = PropKit.Clone(name, scale)
-	local paints = PAINTS[name]
-	local template = script.Parent.CarPaint:FindFirstChild(name)
-	if part and paints and template then
-		local coat = template:Clone() :: SurfaceAppearance
-		coat.Color = paints[random:NextInteger(1, #paints)]
-		coat.Parent = part
 	end
 	return part
 end

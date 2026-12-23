@@ -230,19 +230,23 @@ end
 
 local PARKED = {
 	"Hatchback",
-	"Sedan",
+	"RedCar",
 	"Taxi",
+	"TealSedan",
 	"Pickup",
-	"Hatchback",
+	"CreamCar",
 	"Sedan",
+	"OrangeVan",
+	"TealSedan",
+	"RedCar",
 	"Van",
-	"Sedan",
+	"RedTruck",
 	"Hatchback",
-	"BoxTruck",
+	"CreamCar",
 }
 
 local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random)
-	local car = PropKit.ClonePainted(PARKED[random:NextInteger(1, #PARKED)], 1.12, random)
+	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], 1.12)
 	if not car then
 		return
 	end
@@ -984,7 +988,7 @@ function CityDecorController:_spawnCar()
 	local kind = if random:NextNumber() < 0.14
 		then "Bus"
 		else PARKED[random:NextInteger(1, #PARKED)]
-	local part = PropKit.ClonePainted(kind, 1.12, random)
+	local part = PropKit.Clone(kind, 1.12)
 	if not part then
 		return
 	end
@@ -1202,8 +1206,12 @@ function CityDecorController:Start()
 				"Taxi",
 				"Pickup",
 				"Sedan",
+				"RedCar",
+				"TealSedan",
+				"CreamCar",
+				"OrangeVan",
 				"Van",
-				"BoxTruck",
+				"RedTruck",
 				"Bus",
 				"HarbourCrane",
 				"CargoShip",

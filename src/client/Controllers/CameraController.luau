@@ -103,8 +103,12 @@ function CameraController.new()
 end
 
 function CameraController:_configureCharacter(character: Model)
-	local metrics = getCameraMetrics()
 	local humanoid = character:WaitForChild("Humanoid", 10)
+	if player.Character ~= character then
+		return
+	end
+	-- Read after the wait: the round may have started in the meantime.
+	local metrics = getCameraMetrics()
 	if humanoid and humanoid:IsA("Humanoid") then
 		humanoid.CameraOffset = Vector3.new(0, metrics.CameraFocusHeight, 0)
 	end

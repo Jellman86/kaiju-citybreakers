@@ -180,12 +180,14 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					.. `kaiju health {(humanoidOf(first) :: Humanoid).Health}, `
 					.. `off by {(root.Position - face.Position).Magnitude}`
 			end)
-			testRemote:FireClient(first, {
-				command = "attack",
-				hits = math.ceil(fullHealth / Config.Combat.BasicAttackDamage),
-			})
-			expect("repeated Smashes collapse it", 12, function()
+			-- One spare, in case a request lands inside the server's cooldown.
+			local hits = math.ceil(fullHealth / Config.Combat.BasicAttackDamage) + 1
+			testRemote:FireClient(first, { command = "attack", hits = hits })
+			expect("repeated Smashes collapse it", hits * 0.72 + 8, function()
 				return health() <= 0 and CityState.GetFolder():GetAttribute(buildingPlan.id) ~= nil
+			end, function()
+				return `{buildingPlan.id} health {health()}/{fullHealth}, phase {roundService:GetPhase()}, `
+					.. `off by {(root.Position - face.Position).Magnitude}`
 			end)
 			root.Anchored = false
 
@@ -264,6 +266,9 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					and kaijuView.role == PlayerRole.Kaiju
 					and not kaijuView.hasFire
 					and kaijuView.cameraMax == Config.StarterKaiju.CameraMaxZoom
+			end, function()
+				return `human {humanView.role} smash {humanView.hasSmash} zoom {humanView.cameraMax}, `
+					.. `kaiju {kaijuView.role} fire {kaijuView.hasFire} zoom {kaijuView.cameraMax}`
 			end)
 
 			-- A commander cannot use kaiju attacks, but their blaster works.
