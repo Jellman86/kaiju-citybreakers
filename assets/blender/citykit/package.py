@@ -41,8 +41,7 @@ for path in sorted(glob.glob(os.path.join(out, "*_C.png"))):
         sep = t.nodes.new("ShaderNodeSeparateColor")
         t.links.new(image("R").outputs[0], sep.inputs[0])
         t.links.new(sep.outputs[1], bsdf.inputs["Roughness"])
-        t.links.new(image("E", False).outputs[0], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 1.0
+        # The importer drops emissive maps, so <Sheet>_E.png is uploaded as its own image.
     me.materials.append(m)
     bpy.context.scene.collection.objects.link(bpy.data.objects.new("Sheet_" + sheet, me))
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"sheet_{sheet}.glb"), export_format="GLB")

@@ -534,6 +534,29 @@ if __name__ == "__main__":
             tris=sum(len(f) - 2 for f in mesh.f))
     swatch(os.path.join(out, "Swatch_C.png"))
     json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"), indent=0)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out, "citykit.glb"), export_format="GLB", export_materials="NONE",
-                              export_tangents=False, export_normals=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, "citykit.glb"), export_format="GLB", export_materials="NONE")
+    # Uploads go in groups: the converter fails now and then, and a small file is cheap to resend.
+    m = bpy.data.materials.new("Swatch")
+    m.use_nodes = True
+    m.use_backface_culling = True
+    tree = m.node_tree
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(os.path.join(out, "Swatch_C.png"))
+    tree.links.new(tex.outputs[0], next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+    names = sorted(manifest)
+    groups = {"PanelsA": [], "PanelsB": [], "Boxes": [], "Street": [], "Parts": []}
+    for name in names:
+        family = name.split("_")[0]
+        key = ("Boxes" if family == "Box" else "Street" if family.startswith("Street")
+               else "Parts" if family not in RELIEF else "PanelsA" if family < "F" else "PanelsB")
+        groups[key].append(name)
+    for key, members in groups.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        for name in members:
+            obj = bpy.data.objects[name]
+            obj.data.materials.clear()
+            obj.data.materials.append(m)
+            obj.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"group_{key}.glb"), export_format="GLB", use_selection=True)
+        print(key, len(members))
     print("MESHES", len(manifest), "TRIS", sum(m["tris"] for m in manifest.values()))

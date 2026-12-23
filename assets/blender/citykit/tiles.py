@@ -730,7 +730,8 @@ def pack(name, out):
     orm = np.zeros_like(mask)
     orm[..., 0], orm[..., 1], orm[..., 3] = 1.0, mask[..., 2], 1.0
     save(os.path.join(out, f"{name}_R.png"), orm)
-    glow = np.clip(color[..., :3] ** 0.7 * mask[..., 1:2] * np.array([1.25, 1.12, 0.95], np.float32), 0, 1)
+    # Greyscale: the engine multiplies it by the colour map and its own tint.
+    glow = np.repeat(mask[..., 1:2], 3, axis=2)
     save(os.path.join(out, f"{name}_E.png"), glow)
     os.replace(os.path.join(out, f"{name}_normal.png"), os.path.join(out, f"{name}_N.png"))
     for m in ("color", "mask"):

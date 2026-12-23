@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -52,13 +53,6 @@ function ModularDestructionService.new(
 end
 
 local FRAME_COLOR = Color3.fromRGB(226, 224, 214)
-local GLASS_COLOR = Color3.fromRGB(38, 74, 98)
-local LIT_COLORS = {
-	Color3.fromRGB(255, 205, 96),
-	Color3.fromRGB(255, 170, 60),
-	Color3.fromRGB(206, 226, 240),
-}
-
 -- Trim is parented to its chunk, so it disappears when the chunk breaks off.
 local function addTrim(
 	chunk: BasePart,
@@ -81,30 +75,64 @@ local function addTrim(
 	part.Parent = chunk
 end
 
-local function addWindows(chunk: BasePart, faces: { Vector3 }, rows: number, random: Random)
+-- Kit panels have windows set back into the wall, so they hang clear of the chunk.
+local CLADDING_GAP = 1.4
+
+local function addKitPiece(
+	chunk: BasePart,
+	mesh: string,
+	sheet: string?,
+	offset: CFrame,
+	scale: Vector3
+)
+	local part = KitPieces.Place(mesh, sheet, chunk.CFrame * offset, scale, FRAME_COLOR)
+	part.Name = "Trim"
+	part.Parent = chunk
+end
+
+-- Faces are given as outward normals. `hasLobby` puts a street floor at the foot.
+local function addCladding(chunk: BasePart, faces: { Vector3 }, hasLobby: boolean)
 	for _, normal in faces do
-		local facing = CFrame.lookAt(Vector3.zero, normal)
-		local alongX = math.abs(normal.X) > 0.5
-		local width = if alongX then chunk.Size.Z else chunk.Size.X
-		local depth = (if alongX then chunk.Size.X else chunk.Size.Z) / 2
-		local columns = math.max(2, math.round(width / 9))
-		local rowHeight = chunk.Size.Y / rows
-		local columnWidth = width / columns
-		for row = 1, rows do
-			local y = -chunk.Size.Y / 2 + rowHeight * (row - 0.5)
-			for column = 1, columns do
-				local x = -width / 2 + columnWidth * (column - 0.5)
-				local color = if random:NextNumber() < 0.24
-					then LIT_COLORS[random:NextInteger(1, #LIT_COLORS)]
-					else GLASS_COLOR:Lerp(Color3.fromRGB(70, 128, 150), random:NextNumber())
-				addTrim(
+		local alongX = math.abs(normal.Z) > 0.5
+		local along = if alongX then Vector3.xAxis else Vector3.zAxis
+		local width = if alongX then chunk.Size.X else chunk.Size.Z
+		local reach = (if alongX then chunk.Size.Z else chunk.Size.X) / 2 + CLADDING_GAP
+		-- Stretch past the chunk wherever a neighbouring face turns the corner.
+		local low = if table.find(faces, -along) then CLADDING_GAP else 0
+		local high = if table.find(faces, along) then CLADDING_GAP else 0
+		local span = width + low + high
+		local foot = CFrame.new(normal * reach + along * (high - low) / 2)
+			* CFrame.new(0, -chunk.Size.Y / 2, 0)
+			* CFrame.Angles(0, math.atan2(normal.X, normal.Z), 0)
+		local split, count = KitPieces.SplitBays(span)
+		local stretch = span / (count * KitPieces.BayWidth)
+		local lobby = if hasLobby then KitPieces.StreetHeight else 0
+		local floors = math.max(1, math.round((chunk.Size.Y - lobby) / KitPieces.FloorHeight))
+		local rise = (chunk.Size.Y - lobby) / (floors * KitPieces.FloorHeight)
+		local at = -span / 2
+		for _, bays in split do
+			local middle = at + bays * KitPieces.BayWidth * stretch / 2
+			if hasLobby then
+				addKitPiece(
 					chunk,
-					Vector3.new(columnWidth - 1.4, rowHeight - 2, 0.5),
-					facing * CFrame.new(x, y, -depth),
-					color,
-					Enum.Material.SmoothPlastic
+					`Street1_{bays}`,
+					"Street",
+					foot * CFrame.new(middle, 0, 0),
+					Vector3.new(stretch, 1, 1)
 				)
 			end
+			local level = lobby
+			for _, stack in KitPieces.SplitFloors(floors, 4) do
+				addKitPiece(
+					chunk,
+					`Glass_{bays}x{stack}`,
+					"Glass",
+					foot * CFrame.new(middle, level, 0),
+					Vector3.new(stretch, rise, 1)
+				)
+				level += stack * KitPieces.FloorHeight * rise
+			end
+			at += bays * KitPieces.BayWidth * stretch
 		end
 	end
 end
@@ -282,7 +310,6 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 		5
 	)
 
-	local random = Random.new(11)
 	for _, chunk in tower:GetChildren() do
 		if not chunk:IsA("BasePart") then
 			continue
@@ -304,37 +331,22 @@ function ModularDestructionService:_buildPrototypeSkyscraper(): Model
 			faces = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
 		end
 		if tier ~= 5 then
-			addWindows(chunk, faces, if tier == 4 then 2 else 3, random)
+			addCladding(chunk, faces, tier == 1)
 			-- A belt course hides the joint between one tier and the next.
 			addTrim(
 				chunk,
-				Vector3.new(chunk.Size.X + 1.8, 1.6, chunk.Size.Z + 1.8),
+				Vector3.new(chunk.Size.X + 4, 1.6, chunk.Size.Z + 4),
 				CFrame.new(0, chunk.Size.Y / 2 - 0.4, 0),
 				if tier == 1 then Color3.fromRGB(46, 60, 82) else FRAME_COLOR,
 				Enum.Material.Concrete
 			)
 		else
-			addTrim(
-				chunk,
-				Vector3.new(chunk.Size.X + 0.6, 1.4, chunk.Size.Z + 0.6),
-				CFrame.new(0, 0.6, 0),
-				Color3.fromRGB(62, 214, 200),
-				Enum.Material.SmoothPlastic
-			)
-			addTrim(
-				chunk,
-				Vector3.new(14, 7, 10),
-				CFrame.new(-4, 6, 3),
-				FRAME_COLOR,
-				Enum.Material.Concrete
-			)
-			addTrim(
-				chunk,
-				Vector3.new(1, 34, 1),
-				CFrame.new(8, 19, -6),
-				Color3.fromRGB(150, 160, 172),
-				Enum.Material.Metal
-			)
+			local top = CFrame.new(0, chunk.Size.Y / 2, 0)
+			local across = Vector3.new(chunk.Size.X / 40, 1, chunk.Size.Z / 40)
+			addKitPiece(chunk, "RingFin", "Trim", top, across)
+			addKitPiece(chunk, "Deck", "Roof", top * CFrame.new(0, 0.5, 0), across)
+			addKitPiece(chunk, "StairHead", nil, top * CFrame.new(-6, 0.5, 6), Vector3.one)
+			addKitPiece(chunk, "Mast", nil, top * CFrame.new(9, 0.5, -7), Vector3.one)
 		end
 	end
 

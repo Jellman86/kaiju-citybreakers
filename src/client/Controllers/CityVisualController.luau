@@ -5,6 +5,7 @@
 -- small per-frame budget. The server only ever sees collision boxes.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,6 +16,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -40,6 +42,7 @@ type Record = {
 	faded: boolean,
 	queued: boolean,
 	smoke: BasePart?,
+	glow: number,
 }
 
 local CityVisualController = {}
@@ -60,6 +63,11 @@ local MAXIMUM_DUSTY_FALLS = 6
 local MAXIMUM_SMOKE_COLUMNS = 12
 local REDUCED_SMOKE_COLUMNS = 4
 
+-- Lit windows, from the bright start of a round to sunset. The steps are coarse
+-- because each one touches every wall on the island.
+local GLOW_START_CLOCK, GLOW_END_CLOCK = 16, 17.62
+local GLOW_MINIMUM, GLOW_MAXIMUM, GLOW_STEP = 0.8, 2.6, 0.3
+
 local GREY_DUST = Color3.fromRGB(176, 168, 156)
 
 function CityVisualController.new(destructionStateRemote: RemoteEvent)
@@ -76,6 +84,7 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._frameTime = 1 / 60
 	self._nearby = {} :: { Record }
 	self._ready = false
+	self._glow = 0
 	return self
 end
 
@@ -210,6 +219,33 @@ local function addSmoke(record: Record, parent: Instance): BasePart
 	return part
 end
 
+-- Windows grow brighter as the sun drops. Buildings pick the new level up as the
+-- scan reaches them.
+function CityVisualController:_updateGlow()
+	local t = math.clamp(
+		(Lighting.ClockTime - GLOW_START_CLOCK) / (GLOW_END_CLOCK - GLOW_START_CLOCK),
+		0,
+		1
+	)
+	local glow = GLOW_MINIMUM
+		+ math.round((GLOW_MAXIMUM - GLOW_MINIMUM) * t / GLOW_STEP) * GLOW_STEP
+	if glow ~= self._glow then
+		self._glow = glow
+		KitPieces.SetGlow(glow)
+	end
+end
+
+local function light(record: Record, glow: number)
+	record.glow = glow
+	for _, visual in { record.built or false, record.silhouette or false } do
+		if visual then
+			for _, part in visual.parts do
+				KitPieces.Light(part)
+			end
+		end
+	end
+end
+
 function CityVisualController:_clearBuilt(record: Record)
 	if record.built then
 		record.built.model:Destroy()
@@ -316,12 +352,16 @@ function CityVisualController:_scan(cameraPosition: Vector3)
 	for _ = 1, math.min(SCAN_PER_FRAME, total) do
 		local record = records[self._scanIndex]
 		self._scanIndex = self._scanIndex % total + 1
+		if record.glow ~= self._glow then
+			light(record, self._glow)
+		end
 		local wanted = self:_wantedDetail(record, cameraPosition)
 		if wanted ~= record.detail then
 			record.wanted = wanted
 			self:_enqueue(record)
 		end
 		if self._scanIndex == 1 then
+			self:_updateGlow()
 			local nearby = {} :: { Record }
 			local smoking = {} :: { Record }
 			for _, candidate in records do
@@ -667,6 +707,7 @@ function CityVisualController:Start()
 			faded = false,
 			queued = false,
 			smoke = nil,
+			glow = 0,
 		}
 		table.insert(self._records, record)
 		self._byId[building.id] = record

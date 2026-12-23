@@ -1,11 +1,12 @@
 --!strict
 
--- Assembles buildings out of native parts. Two tricks keep a whole facade cheap:
--- a floor band wraps all four walls with one part, and a pier spans the full
--- depth so one part draws a column on the front and the back at once.
+-- Assembles buildings from the Blender city kit, with native parts for the odd
+-- shapes. Up close walls are modelled panels; further off each stack of storeys
+-- is one textured box, so the skyline keeps its windows for a handful of parts.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -22,7 +23,6 @@ type Finish = { color: Color3, material: Enum.Material }
 type Palette = {
 	walls: { Finish },
 	trims: { Color3 },
-	glass: { Color3 },
 	roofs: { Color3 },
 	accents: { Color3 },
 }
@@ -32,40 +32,37 @@ local PALETTES: { [string]: Palette } = {
 		walls = {
 			{ color = rgb(214, 202, 180), material = Material.Limestone },
 			{ color = rgb(176, 160, 138), material = Material.Limestone },
-			{ color = rgb(150, 84, 62), material = Material.Brick },
-			{ color = rgb(120, 130, 142), material = Material.Concrete },
+			{ color = rgb(196, 116, 88), material = Material.Brick },
+			{ color = rgb(158, 170, 184), material = Material.Concrete },
 			{ color = rgb(196, 188, 176), material = Material.Concrete },
-			{ color = rgb(112, 74, 60), material = Material.Brick },
+			{ color = rgb(160, 106, 86), material = Material.Brick },
 		},
 		trims = { rgb(232, 226, 212), rgb(74, 80, 90), rgb(160, 140, 104) },
-		glass = { rgb(46, 84, 112), rgb(38, 98, 106), rgb(62, 78, 104), rgb(92, 82, 70) },
 		roofs = { rgb(84, 86, 92), rgb(104, 100, 96) },
 		accents = { rgb(80, 200, 240), rgb(255, 190, 92), rgb(246, 96, 92) },
 	},
 	Harbour = {
 		walls = {
-			{ color = rgb(240, 234, 222), material = Material.Plaster },
-			{ color = rgb(244, 208, 170), material = Material.Plaster },
-			{ color = rgb(236, 170, 146), material = Material.Plaster },
-			{ color = rgb(176, 214, 214), material = Material.Plaster },
-			{ color = rgb(246, 226, 164), material = Material.Plaster },
-			{ color = rgb(196, 214, 232), material = Material.Plaster },
+			{ color = rgb(234, 222, 198), material = Material.Plaster },
+			{ color = rgb(236, 172, 118), material = Material.Plaster },
+			{ color = rgb(226, 130, 104), material = Material.Plaster },
+			{ color = rgb(116, 186, 188), material = Material.Plaster },
+			{ color = rgb(240, 198, 96), material = Material.Plaster },
+			{ color = rgb(138, 176, 218), material = Material.Plaster },
 		},
 		trims = { rgb(255, 252, 244), rgb(58, 116, 140), rgb(226, 214, 192) },
-		glass = { rgb(54, 122, 140), rgb(44, 100, 130), rgb(76, 138, 146) },
-		roofs = { rgb(188, 96, 68), rgb(172, 82, 60), rgb(70, 126, 138) },
+		roofs = { rgb(200, 138, 112), rgb(186, 120, 98), rgb(112, 146, 152) },
 		accents = { rgb(64, 214, 214), rgb(255, 146, 104), rgb(255, 214, 110) },
 	},
 	Industrial = {
 		walls = {
-			{ color = rgb(138, 74, 56), material = Material.Brick },
-			{ color = rgb(164, 100, 70), material = Material.Brick },
+			{ color = rgb(184, 104, 78), material = Material.Brick },
+			{ color = rgb(200, 134, 98), material = Material.Brick },
 			{ color = rgb(144, 148, 150), material = Material.Metal },
 			{ color = rgb(182, 170, 146), material = Material.Concrete },
-			{ color = rgb(118, 92, 74), material = Material.Brick },
+			{ color = rgb(158, 126, 102), material = Material.Brick },
 		},
 		trims = { rgb(70, 74, 78), rgb(196, 178, 140), rgb(222, 156, 52) },
-		glass = { rgb(70, 90, 98), rgb(96, 104, 92) },
 		roofs = { rgb(92, 80, 74), rgb(110, 114, 116), rgb(134, 74, 52) },
 		accents = { rgb(255, 176, 58), rgb(255, 116, 54), rgb(110, 226, 255) },
 	},
@@ -77,7 +74,6 @@ local PALETTES: { [string]: Palette } = {
 			{ color = rgb(158, 154, 144), material = Material.Limestone },
 		},
 		trims = { rgb(76, 82, 84), rgb(202, 116, 52), rgb(92, 98, 82) },
-		glass = { rgb(60, 80, 84), rgb(84, 100, 90) },
 		roofs = { rgb(88, 94, 90), rgb(104, 104, 98) },
 		accents = { rgb(255, 126, 60), rgb(150, 120, 255), rgb(120, 255, 190) },
 	},
@@ -90,14 +86,11 @@ local PALETTES: { [string]: Palette } = {
 			{ color = rgb(226, 194, 140), material = Material.Plaster },
 			{ color = rgb(170, 108, 82), material = Material.Brick },
 		},
-		trims = { rgb(248, 246, 240), rgb(92, 72, 56) },
-		glass = { rgb(78, 112, 128) },
+		trims = { rgb(248, 246, 240), rgb(150, 122, 98) },
 		roofs = { rgb(104, 62, 52), rgb(78, 84, 92), rgb(126, 88, 60) },
 		accents = { rgb(255, 206, 120) },
 	},
 }
-
-local LIT = { rgb(255, 206, 132), rgb(240, 176, 104), rgb(186, 206, 226) }
 
 export type Built = { model: Model, parts: { BasePart }, core: { [BasePart]: boolean } }
 
@@ -110,10 +103,11 @@ type Builder = {
 	core: { [BasePart]: boolean },
 	wall: Finish,
 	trim: Color3,
-	glass: Color3,
 	roof: Color3,
 	accent: Color3,
 	size: Vector3,
+	variant: number,
+	barn: boolean,
 }
 
 local function pick<T>(random: Random, list: { T }): T
@@ -212,145 +206,218 @@ local function ball(
 	return part
 end
 
-type FacadeOptions = {
-	floor: number?,
-	bay: number?,
-	band: number?,
-	pier: number?,
-	wall: Color3?,
-	material: Enum.Material?,
-	glass: Color3?,
-	lit: number?,
-	maxFloors: number?,
-	maxBays: number?,
-	noPiers: boolean?,
-}
-
--- Fills a box with a windowed facade on all four sides.
-local function facade(
+-- One piece of the city kit, placed by its own origin. Kit fronts face +Z and
+-- plan fronts face -Z, so street-facing pieces are turned by half a circle.
+local function piece(
 	builder: Builder,
+	mesh: string,
+	sheet: string?,
+	offset: CFrame,
+	scale: Vector3,
+	color: Color3?
+): MeshPart
+	local part = KitPieces.Place(mesh, sheet, builder.origin * offset, scale, color)
+	part.Parent = builder.model
+	table.insert(builder.parts, part)
+	return part
+end
+
+local FRONT = CFrame.Angles(0, math.pi, 0)
+local INTERIOR = rgb(34, 40, 48)
+
+-- Recessed windows stop short of this. When a collapse sheds panels it is what
+-- shows behind them.
+local function interior(
+	builder: Builder,
+	x: number,
+	z: number,
+	width: number,
+	depth: number,
+	y: number,
+	height: number
+)
+	local core = box(
+		builder,
+		Vector3.new(math.max(1, width - 3.6), height, math.max(1, depth - 3.6)),
+		CFrame.new(x, y + height / 2, z),
+		INTERIOR,
+		Material.SmoothPlastic
+	)
+	builder.core[core] = true
+end
+
+-- Calls back once per panel position around a rectangle, with the frame at the
+-- foot of the wall, the panel's width in bays and how far to stretch it.
+local function eachPanel(
+	width: number,
+	depth: number,
+	callback: (
+		frame: CFrame,
+		bays: number,
+		stretch: number,
+		facesStreet: boolean
+	) -> ()
+)
+	for side = 0, 3 do
+		local alongX = side % 2 == 0
+		local length = if alongX then width else depth
+		local reach = (if alongX then depth else width) / 2
+		local split, count = KitPieces.SplitBays(length)
+		local stretch = length / (count * KitPieces.BayWidth)
+		local at = -length / 2
+		for _, bays in split do
+			local span = bays * KitPieces.BayWidth * stretch
+			callback(
+				CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(at + span / 2, 0, reach),
+				bays,
+				stretch,
+				alongX
+			)
+			at += span
+		end
+	end
+end
+
+-- Four-sided stack of windowed storeys. Up close each wall is modelled panels;
+-- further off the same texture sheet wraps a plain box.
+local function walls(
+	builder: Builder,
+	family: string,
 	x: number,
 	z: number,
 	width: number,
 	depth: number,
 	y: number,
 	height: number,
-	options: FacadeOptions
+	tint: Color3?
 )
-	local near = builder.detail >= 2
-	local wallColor = options.wall or builder.wall.color
-	local wallMaterial = options.material or builder.wall.material
-	local glassColor = options.glass or builder.glass
-	local bandHeight = options.band or 3.4
-	local pierWidth = options.pier or 2.4
-
-	local core = box(
-		builder,
-		Vector3.new(width - 1.4, height, depth - 1.4),
-		CFrame.new(x, y + height / 2, z),
-		glassColor,
-		Material.Glass
-	)
-	core.Reflectance = 0.12
-	builder.core[core] = true
-
-	local maxFloors = options.maxFloors or 18
-	if not near then
-		maxFloors = math.min(maxFloors, 9)
-	end
-	local floors = math.clamp(math.floor(height / (options.floor or 10)), 1, maxFloors)
-	local step = height / floors
-	for index = 0, floors do
-		local thickness =
-			math.min(if index == 0 or index == floors then bandHeight * 0.9 else bandHeight, height)
-		local bandY = math.clamp(index * step, thickness / 2, height - thickness / 2)
-		local band = box(
-			builder,
-			Vector3.new(width, thickness, depth),
-			CFrame.new(x, y + bandY, z),
-			wallColor,
-			wallMaterial
-		)
-		band.CastShadow = index == floors
-	end
-	if options.noPiers then
+	local color = tint or builder.wall.color
+	local sheet = if family == "Balcony" then "Stucco" else family
+	local floors = math.max(1, math.round(height / KitPieces.FloorHeight))
+	local rise = height / (floors * KitPieces.FloorHeight)
+	if builder.detail >= 2 then
+		interior(builder, x, z, width, depth, y, height)
+		local stacks = KitPieces.SplitFloors(floors, 4)
+		eachPanel(width, depth, function(frame, bays, stretch, facesStreet)
+			-- Balconies look over the street and the yard, not the neighbours.
+			local face = if family == "Balcony" and not facesStreet then "Stucco" else family
+			local level = y
+			for _, stack in stacks do
+				piece(
+					builder,
+					`{face}_{bays}x{stack}`,
+					sheet,
+					CFrame.new(x, level, z) * frame,
+					Vector3.new(stretch, rise, 1),
+					color
+				)
+				level += stack * KitPieces.FloorHeight * rise
+			end
+		end)
 		return
 	end
-
-	local bay = options.bay or 8.5
-	local maxBays = if near then (options.maxBays or 7) else 2
-	local baysX = math.clamp(math.round(width / bay), 1, maxBays)
-	local baysZ = math.clamp(math.round(depth / bay), 1, maxBays)
-	for index = 0, baysX do
-		local px = -width / 2 + pierWidth / 2 + (width - pierWidth) * index / baysX
-		trim(
+	local baysX, baysZ = KitPieces.BoxBays(width), KitPieces.BoxBays(depth)
+	local turned = baysX > baysZ
+	local short, long = math.min(baysX, baysZ), math.max(baysX, baysZ)
+	local scale = Vector3.new(
+		(if turned then depth else width) / (short * KitPieces.BayWidth),
+		rise,
+		(if turned then width else depth) / (long * KitPieces.BayWidth)
+	)
+	local level = y
+	for _, stack in KitPieces.SplitFloors(floors, 8) do
+		local part = piece(
 			builder,
-			Vector3.new(pierWidth, height, depth + 0.3),
-			CFrame.new(x + px, y + height / 2, z),
-			wallColor,
-			wallMaterial
+			`Box_{short}x{long}x{stack}`,
+			sheet,
+			CFrame.new(x, level, z) * CFrame.Angles(0, if turned then math.pi / 2 else 0, 0),
+			scale,
+			color
 		)
-	end
-	for index = 1, baysZ - 1 do
-		local pz = -depth / 2 + pierWidth / 2 + (depth - pierWidth) * index / baysZ
-		trim(
-			builder,
-			Vector3.new(width + 0.3, height, pierWidth),
-			CFrame.new(x, y + height / 2, z + pz),
-			wallColor,
-			wallMaterial
-		)
-	end
-
-	-- Occupied rooms: each slab shows on two opposite faces.
-	if near and step > bandHeight + 2 then
-		for _ = 1, options.lit or 2 do
-			local floorIndex = builder.random:NextInteger(0, floors - 1)
-			local bayIndex = builder.random:NextInteger(0, baysX - 1)
-			local pitch = (width - pierWidth) / baysX
-			local room = trim(
-				builder,
-				Vector3.new(pitch - pierWidth, step - bandHeight, depth - 1.1),
-				CFrame.new(
-					x - width / 2 + pierWidth / 2 + pitch * (bayIndex + 0.5),
-					y + step * (floorIndex + 0.5),
-					z
-				),
-				pick(builder.random, LIT),
-				Material.Neon
-			)
-			room.Transparency = 0.25
-		end
+		builder.core[part] = true
+		level += stack * KitPieces.FloorHeight * rise
 	end
 end
 
-local function roofDeck(
+-- Rows of the street sheet.
+local SHOPS, LOBBY, LOADING, FLATS = 0, 1, 2, 3
+
+local function street(
 	builder: Builder,
+	row: number,
+	width: number,
+	depth: number,
+	height: number,
+	tint: Color3?
+)
+	local color = tint or builder.wall.color
+	local rise = height / KitPieces.StreetHeight
+	if builder.detail < 2 then
+		local part = piece(
+			builder,
+			`StreetBox{row}`,
+			"Street",
+			CFrame.identity,
+			Vector3.new(width / 32, rise, depth / 32),
+			color
+		)
+		builder.core[part] = true
+		return
+	end
+	interior(builder, 0, 0, width, depth, 0, height)
+	eachPanel(width, depth, function(frame, bays, stretch)
+		piece(builder, `Street{row}_{bays}`, "Street", frame, Vector3.new(stretch, rise, 1), color)
+	end)
+end
+
+local DECK_HEIGHT = 1.6
+
+-- Parapet and roof surface. The next storey up, and anything standing on the
+-- roof, starts DECK_HEIGHT above `y`.
+local function roof(
+	builder: Builder,
+	ring: string,
 	x: number,
 	z: number,
 	width: number,
 	depth: number,
 	y: number,
-	color: Color3?
+	tint: Color3?
 )
-	local lip = color or builder.trim
-	box(
+	-- A full parapet looks like a crown on a corner shop.
+	local lift = math.clamp(y / 55, 0.5, 1)
+	local across, along = width / 40, depth / 40
+	piece(
 		builder,
-		Vector3.new(width + 1.6, 1.8, depth + 1.6),
-		CFrame.new(x, y + 0.9, z),
-		lip,
-		builder.wall.material
+		ring,
+		"Trim",
+		CFrame.new(x, y, z),
+		Vector3.new(across, lift, along),
+		tint or builder.trim
 	)
-	trim(
+	piece(
 		builder,
-		Vector3.new(width - 1.6, 0.3, depth - 1.6),
-		CFrame.new(x, y + 1.85, z),
-		builder.roof,
-		Material.Concrete
+		"Deck",
+		"Roof",
+		CFrame.new(x, y + DECK_HEIGHT, z),
+		Vector3.new(across, 1, along),
+		builder.roof
 	)
 end
 
-local function roofClutter(
+local ROOFTOP = {
+	{ name = "HvacRow", width = 21, depth = 10 },
+	{ name = "Solar", width = 15, depth = 12 },
+	{ name = "WaterTower", width = 10, depth = 10 },
+	{ name = "StairHead", width = 10, depth = 9 },
+	{ name = "Skylight", width = 11, depth = 6 },
+	{ name = "Dish", width = 8, depth = 7 },
+	{ name = "Vents", width = 8, depth = 5 },
+	{ name = "Hvac", width = 7, depth = 5 },
+}
+
+-- Scatters roof equipment, one item to a cell so nothing overlaps.
+local function rooftop(
 	builder: Builder,
 	x: number,
 	z: number,
@@ -363,591 +430,264 @@ local function roofClutter(
 		return
 	end
 	local random = builder.random
-	local usableX, usableZ = math.max(2, width / 2 - 6), math.max(2, depth / 2 - 6)
-	local function spot(): CFrame
-		return CFrame.new(
-			x + random:NextNumber(-usableX, usableX),
-			y + 1.8,
-			z + random:NextNumber(-usableZ, usableZ)
-		)
-	end
-	for _ = 1, amount do
-		local roll = random:NextNumber()
-		if roll < 0.55 then
-			local size = Vector3.new(
-				random:NextNumber(3, 6),
-				random:NextNumber(2, 3.6),
-				random:NextNumber(3, 6)
-			)
-			box(
-				builder,
-				size,
-				spot() * CFrame.new(0, size.Y / 2, 0),
-				rgb(168, 174, 178),
-				Material.Metal
-			)
-		elseif roll < 0.8 and width > 24 and depth > 24 then
-			box(
-				builder,
-				Vector3.new(9, 7, 7),
-				spot() * CFrame.new(0, 3.5, 0),
-				builder.wall.color,
-				builder.wall.material
-			)
-		elseif width > 22 and depth > 22 then
-			-- A tank on stilts reads instantly as a city skyline.
-			local frame = spot()
-			cylinder(
-				builder,
-				7,
-				7.5,
-				frame * CFrame.new(0, 8, 0),
-				rgb(134, 94, 64),
-				Material.WoodPlanks
-			)
-			cylinder(
-				builder,
-				7.8,
-				0.8,
-				frame * CFrame.new(0, 12, 0),
-				rgb(84, 70, 62),
-				Material.Metal
-			)
-			for _, sx in { -2, 2 } do
-				for _, sz in { -2, 2 } do
-					trim(
-						builder,
-						Vector3.new(0.5, 4.4, 0.5),
-						frame * CFrame.new(sx, 2.2, sz),
-						rgb(74, 78, 82),
-						Material.Metal
-					)
-				end
-			end
+	local usableX, usableZ = width - 5, depth - 5
+	local columns = math.clamp(math.floor(usableX / 15), 1, 3)
+	local rows = math.clamp(math.floor(usableZ / 13), 1, 3)
+	local cellX, cellZ = usableX / columns, usableZ / rows
+	local cells = {}
+	for column = 1, columns do
+		for row = 1, rows do
+			table.insert(cells, Vector2.new(column - 0.5, row - 0.5))
 		end
 	end
+	random:Shuffle(cells)
+	for index = 1, math.min(amount, #cells) do
+		local fitting = {}
+		for _, item in ROOFTOP do
+			if item.width <= cellX and item.depth <= cellZ then
+				table.insert(fitting, item.name)
+			end
+		end
+		if #fitting == 0 then
+			return
+		end
+		local cell = cells[index]
+		piece(
+			builder,
+			pick(random, fitting),
+			nil,
+			CFrame.new(
+				x - usableX / 2 + cell.X * cellX,
+				y + DECK_HEIGHT,
+				z - usableZ / 2 + cell.Y * cellZ
+			) * CFrame.Angles(0, if random:NextNumber() < 0.5 then math.pi else 0, 0),
+			Vector3.one
+		)
+	end
 end
 
-local function antenna(builder: Builder, x: number, z: number, y: number, height: number)
-	cylinder(
-		builder,
-		1.6,
-		height * 0.55,
-		CFrame.new(x, y + height * 0.275, z),
-		rgb(196, 200, 204),
-		Material.Metal
-	)
-	cylinder(
-		builder,
-		0.7,
-		height * 0.5,
-		CFrame.new(x, y + height * 0.75, z),
-		rgb(196, 200, 204),
-		Material.Metal
-	)
-	ball(builder, 1.9, CFrame.new(x, y + height, z), rgb(255, 72, 64), Material.Neon).CastShadow =
-		false
+local function mast(builder: Builder, x: number, z: number, y: number, height: number)
+	piece(builder, "Mast", nil, CFrame.new(x, y, z), Vector3.new(1, height / 32, 1))
 end
 
-local function shopfront(builder: Builder, width: number, depth: number, height: number)
-	-- Dark plinth, lit glazing on all sides, then an accent fascia.
-	local glazing = box(
-		builder,
-		Vector3.new(width - 1, height, depth - 1),
-		CFrame.new(0, height / 2, 0),
-		rgb(255, 226, 170),
-		Material.Glass
-	)
-	glazing.Reflectance = 0.05
-	builder.core[glazing] = true
-	trim(
-		builder,
-		Vector3.new(width + 0.4, 1.4, depth + 0.4),
-		CFrame.new(0, 0.7, 0),
-		rgb(66, 66, 70),
-		Material.Concrete
-	)
-	trim(
-		builder,
-		Vector3.new(width + 0.8, 2, depth + 0.8),
-		CFrame.new(0, height, 0),
-		builder.trim,
-		Material.Concrete
-	)
-	if builder.detail < 2 then
+-- The wall material in the palette decides what a plain building is made of.
+local FAMILY: { [Enum.Material]: { string } } = {
+	[Material.Brick] = { "Brick" },
+	[Material.Limestone] = { "Brick", "Deco" },
+	[Material.Concrete] = { "Balcony", "Stucco" },
+	[Material.Plaster] = { "Balcony", "Stucco" },
+	[Material.WoodPlanks] = { "Siding" },
+	[Material.Metal] = { "Factory" },
+}
+
+local function familyFor(builder: Builder): string
+	local families = FAMILY[builder.wall.material] or FAMILY[Material.Brick]
+	return families[1 + builder.variant % #families]
+end
+
+local function ringFor(family: string): string
+	return if family == "Brick" or family == "Deco" then "RingCornice" else "RingPlain"
+end
+
+-- A street floor with storeys above it, for anything that is one plain block.
+local function block(builder: Builder, family: string, row: number, height: number)
+	local size = builder.size
+	local above = height - KitPieces.StreetHeight
+	if above < 5 then
+		street(builder, row, size.X, size.Z, height)
 		return
 	end
-	local bays = math.clamp(math.round(width / 11), 1, 5)
-	for index = 0, bays do
-		trim(
-			builder,
-			Vector3.new(1.6, height, depth + 0.2),
-			CFrame.new(-width / 2 + 0.8 + (width - 1.6) * index / bays, height / 2, 0),
-			builder.wall.color,
-			builder.wall.material
-		)
-	end
-	if builder.random:NextNumber() < 0.75 then
-		local awning = wedge(
-			builder,
-			Vector3.new(width * 0.86, 2.2, 5),
-			CFrame.new(0, height - 2.4, -depth / 2 - 2.5),
-			builder.accent,
-			Material.Fabric
-		)
-		awning.CastShadow = false
-	end
+	street(builder, row, size.X, size.Z, KitPieces.StreetHeight)
+	walls(builder, family, 0, 0, size.X, size.Z, KitPieces.StreetHeight, above)
 end
+
+local FRAMES = { rgb(206, 212, 216), rgb(66, 74, 86), rgb(188, 170, 134) }
 
 local function glassTower(builder: Builder)
 	local size = builder.size
-	local random = builder.random
-	local podium = math.min(24, size.Y * 0.16)
-	shopfront(builder, size.X, size.Z, math.min(13, podium * 0.6))
-	facade(
-		builder,
-		0,
-		0,
-		size.X,
-		size.Z,
-		math.min(13, podium * 0.6) + 1,
-		podium - 8,
-		{ maxFloors = 2, lit = 1 }
-	)
-	local y = math.min(13, podium * 0.6) + podium - 7
-	roofDeck(builder, 0, 0, size.X, size.Z, y)
-	y += 1.8
-	local remaining = size.Y - y
+	local frame = FRAMES[1 + builder.variant % #FRAMES]
+	street(builder, LOBBY, size.X, size.Z, 13, frame)
+	local y = 13
 	local setbacks = if size.Y > 150 then 3 elseif size.Y > 90 then 2 else 1
-	local width, depth = size.X * 0.86, size.Z * 0.86
-	local frame = pick(random, { rgb(206, 212, 216), rgb(66, 74, 86), rgb(188, 170, 134) })
+	local width, depth = size.X, size.Z
+	if size.Y > 60 then
+		walls(builder, "Glass", 0, 0, width, depth, y, 10, frame)
+		roof(builder, "RingPlain", 0, 0, width, depth, y + 10, frame)
+		y += 10 + DECK_HEIGHT
+		width *= 0.88
+		depth *= 0.88
+	end
+	local remaining = size.Y - y - 5
 	for index = 1, setbacks do
 		local share = if setbacks == 1 then 1 elseif index == 1 then 0.5 else 0.5 / (setbacks - 1)
 		local height = remaining * share
-		facade(builder, 0, 0, width, depth, y, height, {
-			floor = 11,
-			band = 1.5,
-			pier = 1.1,
-			bay = 13,
-			maxBays = 4,
-			maxFloors = 13,
-			wall = frame,
-			material = Material.Metal,
-			lit = 4,
-		})
+		walls(builder, "Glass", 0, 0, width, depth, y, height, frame)
 		y += height
-		roofDeck(builder, 0, 0, width, depth, y, frame)
-		width *= 0.8
-		depth *= 0.8
+		roof(
+			builder,
+			if index == setbacks then "RingFin" else "RingPlain",
+			0,
+			0,
+			width,
+			depth,
+			y,
+			frame
+		)
+		if index < setbacks then
+			y += DECK_HEIGHT
+			width *= 0.82
+			depth *= 0.82
+		end
 	end
-	local crown = box(
-		builder,
-		Vector3.new(width * 0.7, 9, depth * 0.7),
-		CFrame.new(0, y + 6, 0),
-		frame,
-		Material.Metal
-	)
-	crown.Reflectance = 0.05
-	trim(
-		builder,
-		Vector3.new(width * 0.74, 1.2, depth * 0.74),
-		CFrame.new(0, y + 9, 0),
-		builder.accent,
-		Material.Neon
-	)
-	if size.Y > 130 or random:NextNumber() < 0.4 then
-		antenna(builder, 0, 0, y + 10, random:NextNumber(24, 46))
+	if size.Y > 130 or builder.variant % 5 < 2 then
+		mast(builder, 0, 0, y + DECK_HEIGHT, 24 + builder.variant % 20)
+	else
+		rooftop(builder, 0, 0, width, depth, y, 3)
 	end
 end
 
 local function decoTower(builder: Builder)
 	local size = builder.size
-	shopfront(builder, size.X, size.Z, 13)
-	local y = 14
+	street(builder, if builder.variant % 2 == 0 then SHOPS else LOBBY, size.X, size.Z, 13)
+	local y = 13
 	local width, depth = size.X, size.Z
 	local tiers = if size.Y > 140 then 4 elseif size.Y > 80 then 3 else 2
-	local remaining = size.Y - y
+	local crown = math.clamp(size.Y * 0.12, 8, 20)
+	local remaining = size.Y - y - crown
 	local shares = { { 0.7, 0.3 }, { 0.5, 0.3, 0.2 }, { 0.44, 0.27, 0.17, 0.12 } }
 	for index = 1, tiers do
 		local height = remaining * shares[tiers - 1][index]
-		facade(builder, 0, 0, width, depth, y, height, {
-			floor = 11,
-			band = 3.2,
-			pier = 2.6,
-			bay = 8,
-			maxBays = 5,
-			maxFloors = 9,
-			lit = if index == 1 then 4 else 2,
-		})
+		walls(builder, "Deco", 0, 0, width, depth, y, height)
 		y += height
-		roofDeck(builder, 0, 0, width, depth, y)
-		if builder.detail >= 2 and index < tiers then
-			for _, sx in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					box(
-						builder,
-						Vector3.new(3, 7, 3),
-						CFrame.new(sx * (width / 2 - 1.5), y + 5, sz * (depth / 2 - 1.5)),
-						builder.trim,
-						Material.Limestone
-					)
-				end
-			end
+		roof(builder, "RingCornice", 0, 0, width, depth, y)
+		y += DECK_HEIGHT
+		if index < tiers then
+			width *= 0.78
+			depth *= 0.78
 		end
-		width *= 0.76
-		depth *= 0.76
 	end
+	-- Stepped cap in the trim colour, then a mast.
 	local cap = math.min(width, depth)
-	for step = 1, 3 do
-		local shrink = cap * (1 - step * 0.24)
-		box(
+	local step = crown / 3
+	for index = 1, 3 do
+		local shrink = cap * (0.86 - index * 0.2)
+		local part = box(
 			builder,
-			Vector3.new(shrink, 7, shrink),
-			CFrame.new(0, y + step * 7 - 2, 0),
+			Vector3.new(shrink, step, shrink),
+			CFrame.new(0, y + step * (index - 0.5), 0),
 			builder.trim,
 			Material.Metal
 		)
+		part.CastShadow = index == 1
 	end
-	antenna(builder, 0, 0, y + 22, 22)
+	mast(builder, 0, 0, y + crown, 24)
 end
 
 local function officeSlab(builder: Builder)
 	local size = builder.size
-	shopfront(builder, size.X * 0.94, size.Z * 0.94, 12)
-	facade(builder, 0, 0, size.X, size.Z, 13, size.Y - 13, {
-		floor = 10,
-		band = 4,
-		pier = 1.6,
-		bay = 7,
-		maxFloors = 14,
-		lit = 5,
-	})
-	roofDeck(builder, 0, 0, size.X, size.Z, size.Y)
-	roofClutter(builder, 0, 0, size.X, size.Z, size.Y, 4)
-	if builder.detail >= 2 and builder.random:NextNumber() < 0.4 then
-		-- Rooftop billboard: colour blocks only, never brand names.
-		local width = math.min(size.X * 0.7, 30)
-		box(
-			builder,
-			Vector3.new(width, 12, 1),
-			CFrame.new(0, size.Y + 11, -size.Z / 2 + 3),
-			rgb(40, 44, 54),
-			Material.Metal
-		)
-		trim(
-			builder,
-			Vector3.new(width - 2, 10, 0.4),
-			CFrame.new(0, size.Y + 11, -size.Z / 2 + 2.4),
-			builder.accent,
-			Material.Neon
-		).Transparency =
-			0.15
-		trim(
-			builder,
-			Vector3.new(width * 0.4, 5, 0.4),
-			CFrame.new(-width * 0.18, size.Y + 12, -size.Z / 2 + 2.1),
-			rgb(250, 250, 244),
-			Material.SmoothPlastic
-		)
+	block(builder, "Office", LOBBY, size.Y)
+	roof(builder, "RingPlain", 0, 0, size.X, size.Z, size.Y)
+	-- Rooftop billboard: colour blocks only, never brand names.
+	if size.X > 30 and size.Z > 34 and builder.variant % 5 < 2 then
+		if builder.detail >= 1 then
+			piece(
+				builder,
+				"Billboard",
+				nil,
+				CFrame.new(0, size.Y + DECK_HEIGHT, -size.Z / 2 + 7) * FRONT,
+				Vector3.one
+			)
+		end
+		rooftop(builder, 0, 8, size.X, size.Z - 16, size.Y, 4)
+	else
+		rooftop(builder, 0, 0, size.X, size.Z, size.Y, 5)
 	end
 end
 
 local function apartment(builder: Builder)
 	local size = builder.size
-	local ground = 12
-	shopfront(builder, size.X * 0.97, size.Z * 0.97, ground)
-	facade(builder, 0, 0, size.X, size.Z, ground + 1, size.Y - ground - 1, {
-		floor = 10,
-		band = 4.4,
-		pier = 3.6,
-		bay = 9,
-		maxBays = 6,
-		maxFloors = 10,
-		lit = 4,
-	})
-	roofDeck(builder, 0, 0, size.X, size.Z, size.Y)
-	roofClutter(builder, 0, 0, size.X, size.Z, size.Y, 3)
-	if builder.detail >= 2 then
-		-- Balcony or fire-escape stack down the front.
-		local floors = math.clamp(math.floor((size.Y - ground) / 10), 1, 8)
-		local column = builder.random:NextNumber(-0.25, 0.25) * size.X
-		for index = 1, floors do
-			local y = ground + index * (size.Y - ground) / floors - 7
-			trim(
-				builder,
-				Vector3.new(9, 0.6, 4),
-				CFrame.new(column, y, -size.Z / 2 - 2),
-				builder.trim,
-				Material.Metal
-			)
-			trim(
-				builder,
-				Vector3.new(9, 2.4, 0.4),
-				CFrame.new(column, y + 1.4, -size.Z / 2 - 3.9),
-				builder.trim,
-				Material.Metal
-			)
-		end
+	local family = familyFor(builder)
+	block(builder, family, if builder.variant % 3 == 0 then FLATS else SHOPS, size.Y)
+	roof(builder, ringFor(family), 0, 0, size.X, size.Z, size.Y)
+	rooftop(builder, 0, 0, size.X, size.Z, size.Y, 4)
+	if builder.detail >= 2 and family == "Brick" and size.Y > 50 and size.X > 22 then
+		local column = (builder.variant % 3 - 1) * KitPieces.BayWidth
+		piece(
+			builder,
+			"FireEscape",
+			nil,
+			CFrame.new(column, KitPieces.StreetHeight, -size.Z / 2 - 0.4) * FRONT,
+			Vector3.one
+		)
 	end
 end
 
 local function hotel(builder: Builder)
 	local size = builder.size
-	shopfront(builder, size.X, size.Z, 13)
-	local width, depth = size.X * 0.92, size.Z * 0.7
-	facade(
-		builder,
-		0,
-		size.Z * 0.1,
-		width,
-		depth,
-		14,
-		size.Y - 14,
-		{ floor = 10, band = 2.6, pier = 1.8, bay = 9, maxFloors = 12, lit = 5 }
-	)
-	if builder.detail >= 2 then
-		local floors = math.clamp(math.floor((size.Y - 14) / 10), 1, 12)
-		local step = (size.Y - 14) / floors
-		for index = 1, floors do
-			local z = size.Z * 0.1 - depth / 2 - 2.2
-			trim(
-				builder,
-				Vector3.new(width * 0.94, 0.8, 5),
-				CFrame.new(0, 14 + (index - 1) * step + 1.4, z),
-				rgb(250, 248, 240),
-				Material.Plaster
-			)
-			local rail = trim(
-				builder,
-				Vector3.new(width * 0.94, 2.6, 0.3),
-				CFrame.new(0, 14 + (index - 1) * step + 3, z - 2.4),
-				builder.glass,
-				Material.Glass
-			)
-			rail.Transparency = 0.45
-		end
-	end
-	roofDeck(builder, 0, size.Z * 0.1, width, depth, size.Y, rgb(250, 248, 240))
-	-- Curved crown and rooftop pool colour give Azure its silhouette.
-	cylinder(
-		builder,
-		math.min(width, depth) * 0.72,
-		7,
-		CFrame.new(0, size.Y + 5, size.Z * 0.1),
-		builder.trim,
-		Material.Plaster
-	)
-	trim(
-		builder,
-		Vector3.new(math.min(width, depth) * 0.74, 1, math.min(width, depth) * 0.74),
-		CFrame.new(0, size.Y + 2.4, size.Z * 0.1),
-		builder.accent,
-		Material.Neon
-	)
-end
-
-local function gable(
-	builder: Builder,
-	width: number,
-	depth: number,
-	y: number,
-	rise: number,
-	color: Color3,
-	material: Enum.Material
-)
-	local half = depth / 2 + 1.4
-	wedge(
-		builder,
-		Vector3.new(width + 2.4, rise, half),
-		CFrame.new(0, y + rise / 2, -half / 2),
-		color,
-		material
-	)
-	wedge(
-		builder,
-		Vector3.new(width + 2.4, rise, half),
-		CFrame.new(0, y + rise / 2, half / 2) * CFrame.Angles(0, math.pi, 0),
-		color,
-		material
-	)
+	local width, depth = size.X * 0.94, size.Z * 0.74
+	local z = size.Z * 0.1
+	street(builder, LOBBY, size.X, size.Z, 13)
+	roof(builder, "RingPlain", 0, 0, size.X, size.Z, 13, rgb(250, 248, 240))
+	local y = 13 + DECK_HEIGHT
+	walls(builder, "Balcony", 0, z, width, depth, y, size.Y - y)
+	roof(builder, "RingCornice", 0, z, width, depth, size.Y, rgb(250, 248, 240))
+	rooftop(builder, 0, z, width, depth, size.Y, 4)
 end
 
 local function house(builder: Builder)
 	local size = builder.size
-	local walls = size.Y * 0.62
-	box(
-		builder,
-		Vector3.new(size.X + 0.8, 1.6, size.Z + 0.8),
-		CFrame.new(0, 0.8, 0),
-		rgb(150, 146, 138),
-		Material.Cobblestone
-	)
-	local body = box(
-		builder,
-		Vector3.new(size.X, walls, size.Z),
-		CFrame.new(0, walls / 2 + 1, 0),
-		builder.wall.color,
-		builder.wall.material
-	)
-	builder.core[body] = true
-	gable(builder, size.X, size.Z, walls + 1, size.Y - walls, builder.roof, Material.RoofShingles)
-	if builder.detail < 2 then
+	local shape = if builder.barn or builder.variant % 3 > 0 then "Gable" else "Hip"
+	-- The kit's house is 24 by 16 with a ridge a little under 18 studs up.
+	local rise = size.Y / 17.8
+	local scale = Vector3.new(size.X / 24, rise, size.Z / 16)
+	local wall = if builder.barn then rgb(156, 62, 52) else builder.wall.color
+	builder.core[piece(builder, `House{shape}`, "Siding", CFrame.identity, scale, wall)] = true
+	piece(builder, `Roof{shape}`, "Tiles", CFrame.new(0, 9.6 * rise, 0), scale, builder.roof)
+	if builder.detail < 2 or builder.barn then
 		return
 	end
-	-- One slab per window row shows through both long walls.
-	for _, wx in { -0.3, 0.3 } do
-		trim(
-			builder,
-			Vector3.new(4.4, 4.4, size.Z + 0.3),
-			CFrame.new(size.X * wx, walls * 0.55 + 1, 0),
-			builder.trim,
-			Material.Wood
-		)
-		trim(
-			builder,
-			Vector3.new(3.4, 3.4, size.Z + 0.6),
-			CFrame.new(size.X * wx, walls * 0.55 + 1, 0),
-			builder.glass,
-			Material.Glass
-		).Reflectance =
-			0.15
-	end
-	trim(
+	piece(
 		builder,
-		Vector3.new(size.X + 0.5, 3.4, 4),
-		CFrame.new(0, walls * 0.55 + 1, 0),
-		builder.glass,
-		Material.Glass
-	).Reflectance =
-		0.15
-	trim(
-		builder,
-		Vector3.new(3.6, 6.6, 0.8),
-		CFrame.new(0, 4.6, -size.Z / 2 - 0.2),
-		builder.accent:Lerp(rgb(110, 60, 44), 0.7),
-		Material.Wood
+		"Porch",
+		nil,
+		CFrame.new(0, 0, -size.Z / 2) * FRONT,
+		Vector3.one * math.min(1.1, rise)
 	)
-	box(
+	piece(
 		builder,
-		Vector3.new(9, 0.8, 5),
-		CFrame.new(0, 9, -size.Z / 2 - 2.4),
-		builder.roof,
-		Material.RoofShingles
-	)
-	for _, px in { -3.8, 3.8 } do
-		trim(
-			builder,
-			Vector3.new(0.7, 8, 0.7),
-			CFrame.new(px, 5, -size.Z / 2 - 4.2),
-			builder.trim,
-			Material.Wood
-		)
-	end
-	box(
-		builder,
-		Vector3.new(3, 8, 3),
-		CFrame.new(size.X * 0.28, size.Y - 1, size.Z * 0.18),
-		rgb(140, 84, 66),
-		Material.Brick
+		"Chimney",
+		nil,
+		CFrame.new(size.X * 0.25, 11 * rise, size.Z * 0.18),
+		Vector3.one * rise
 	)
 end
 
 local function shop(builder: Builder)
 	local size = builder.size
-	shopfront(builder, size.X, size.Z, 11)
-	if size.Y > 21 then
-		facade(
-			builder,
-			0,
-			0,
-			size.X,
-			size.Z,
-			12,
-			size.Y - 12,
-			{ floor = 10, band = 3.6, pier = 3, bay = 9, maxBays = 5, lit = 2 }
-		)
-	else
-		box(
-			builder,
-			Vector3.new(size.X, size.Y - 12, size.Z),
-			CFrame.new(0, 12 + (size.Y - 12) / 2, 0),
-			builder.wall.color,
-			builder.wall.material
-		)
-	end
-	roofDeck(builder, 0, 0, size.X, size.Z, size.Y)
-	roofClutter(builder, 0, 0, size.X, size.Z, size.Y, 3)
-	if builder.detail >= 2 then
-		trim(
-			builder,
-			Vector3.new(1, 9, 3.6),
-			CFrame.new(size.X * 0.42, 17, -size.Z / 2 - 2),
-			builder.accent,
-			Material.Neon
-		)
-	end
+	local family = familyFor(builder)
+	-- Two storeys with a balcony would hang over the awnings.
+	block(builder, if family == "Balcony" then "Stucco" else family, SHOPS, size.Y)
+	roof(builder, ringFor(family), 0, 0, size.X, size.Z, size.Y)
+	rooftop(builder, 0, 0, size.X, size.Z, size.Y, 3)
 end
 
 local function warehouse(builder: Builder)
 	local size = builder.size
-	local walls = size.Y * 0.72
-	local body = box(
-		builder,
-		Vector3.new(size.X, walls, size.Z),
-		CFrame.new(0, walls / 2, 0),
-		builder.wall.color,
-		builder.wall.material
-	)
-	builder.core[body] = true
-	trim(
-		builder,
-		Vector3.new(size.X + 0.8, 2.6, size.Z + 0.8),
-		CFrame.new(0, 1.3, 0),
-		rgb(96, 98, 100),
-		Material.Concrete
-	)
+	local eaves = size.Y * 0.74
+	block(builder, "Factory", LOADING, eaves)
 	-- Saw-tooth roof with north lights.
-	local teeth = if builder.detail >= 2 then math.clamp(math.round(size.X / 14), 2, 5) else 2
+	local teeth = if builder.detail >= 1 then math.clamp(math.round(size.X / 14), 2, 5) else 2
 	local pitch = size.X / teeth
 	for index = 1, teeth do
 		local x = -size.X / 2 + pitch * (index - 0.5)
 		wedge(
 			builder,
-			Vector3.new(size.Z + 1, size.Y - walls, pitch),
-			CFrame.new(x, walls + (size.Y - walls) / 2, 0) * CFrame.Angles(0, math.pi / 2, 0),
+			Vector3.new(size.Z + 1, size.Y - eaves, pitch),
+			CFrame.new(x, eaves + (size.Y - eaves) / 2, 0) * CFrame.Angles(0, math.pi / 2, 0),
 			builder.roof,
-			Material.CorrodedMetal
+			Material.Metal
 		)
 	end
-	if builder.detail < 2 then
-		return
-	end
-	trim(
-		builder,
-		Vector3.new(size.X + 0.5, 3.4, size.Z * 0.86),
-		CFrame.new(0, walls * 0.74, 0),
-		builder.glass,
-		Material.Glass
-	)
-	for index = -1, 1 do
-		if size.X > 34 or index == 0 then
-			trim(
-				builder,
-				Vector3.new(9, 11, 0.8),
-				CFrame.new(index * size.X * 0.3, 6.5, -size.Z / 2 - 0.2),
-				rgb(178, 184, 186),
-				Material.CorrodedMetal
-			)
-			trim(
-				builder,
-				Vector3.new(10.4, 1, 1.2),
-				CFrame.new(index * size.X * 0.3, 12.6, -size.Z / 2 - 0.3),
-				builder.accent,
-				Material.SmoothPlastic
-			)
-		end
-	end
-	roofClutter(builder, 0, 0, size.X * 0.6, size.Z * 0.6, walls, 1)
 end
 
 local function silo(builder: Builder)
@@ -1078,24 +818,22 @@ end
 local function plant(builder: Builder)
 	local size = builder.size
 	local base = size.Y * 0.5
-	facade(
+	block(builder, "Factory", LOADING, base)
+	roof(builder, "RingPlain", 0, 0, size.X, size.Z, base)
+	base += DECK_HEIGHT
+	-- Boiler house on one end of the roof.
+	walls(
 		builder,
+		"Factory",
+		-size.X * 0.18,
 		0,
-		0,
-		size.X,
-		size.Z,
-		0,
+		size.X * 0.5,
+		size.Z * 0.6,
 		base,
-		{ floor = 14, band = 4, pier = 3, bay = 9, maxBays = 5, lit = 3 }
+		size.Y * 0.28,
+		rgb(176, 180, 182)
 	)
-	roofDeck(builder, 0, 0, size.X, size.Z, base)
-	box(
-		builder,
-		Vector3.new(size.X * 0.5, size.Y * 0.28, size.Z * 0.6),
-		CFrame.new(-size.X * 0.18, base + size.Y * 0.14, 0),
-		rgb(150, 154, 156),
-		Material.CorrodedMetal
-	)
+	roof(builder, "RingPlain", -size.X * 0.18, 0, size.X * 0.5, size.Z * 0.6, base + size.Y * 0.28)
 	local stacks = if size.X > 30 then 3 else 2
 	for index = 1, stacks do
 		local x = size.X * (0.02 + index * 0.13)
@@ -1132,65 +870,21 @@ local function plant(builder: Builder)
 			Material.Metal
 		)
 	end
-	trim(
-		builder,
-		Vector3.new(size.X * 0.36, 2, size.Z * 0.62),
-		CFrame.new(-size.X * 0.18, base + size.Y * 0.2, 0),
-		builder.accent,
-		Material.Neon
-	)
 end
 
 local function brutalTower(builder: Builder)
 	local size = builder.size
-	-- Buttressed slab with slit windows; heavy base, lighter shaft.
-	box(
-		builder,
-		Vector3.new(size.X, 16, size.Z),
-		CFrame.new(0, 8, 0),
-		builder.wall.color,
-		Material.Concrete
-	)
-	facade(
-		builder,
-		0,
-		0,
-		size.X * 0.8,
-		size.Z * 0.8,
-		16,
-		size.Y - 16,
-		{ floor = 12, band = 7, pier = 4.4, bay = 10, maxBays = 4, maxFloors = 11, lit = 3 }
-	)
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			local height = size.Y * 0.62
-			wedge(
-				builder,
-				Vector3.new(5, height, size.Z * 0.24),
-				CFrame.new(sx * size.X * 0.36, 16 + height / 2, sz * size.Z * 0.46)
-					* CFrame.Angles(0, if sz > 0 then math.pi else 0, 0),
-				builder.wall.color,
-				Material.Concrete
-			)
-		end
-	end
-	box(
-		builder,
-		Vector3.new(size.X * 0.94, 9, size.Z * 0.94),
-		CFrame.new(0, size.Y + 1, 0),
-		builder.trim,
-		Material.Concrete
-	)
-	trim(
-		builder,
-		Vector3.new(size.X * 0.96, 1.4, size.Z * 0.96),
-		CFrame.new(0, size.Y + 1, 0),
-		builder.accent,
-		Material.Neon
-	)
-	roofClutter(builder, 0, 0, size.X * 0.8, size.Z * 0.8, size.Y + 4, 3)
-	if builder.random:NextNumber() < 0.45 then
-		antenna(builder, size.X * 0.2, 0, size.Y + 5, 26)
+	street(builder, LOADING, size.X, size.Z, 13)
+	roof(builder, "RingPlain", 0, 0, size.X, size.Z, 13)
+	local y = 13 + DECK_HEIGHT
+	local width, depth = size.X * 0.88, size.Z * 0.88
+	walls(builder, "Brutal", 0, 0, width, depth, y, size.Y - y)
+	-- A heavier top storey gives the fortress its overhung skyline.
+	walls(builder, "Brutal", 0, 0, size.X, size.Z, size.Y, 10, builder.trim)
+	roof(builder, "RingPlain", 0, 0, size.X, size.Z, size.Y + 10)
+	rooftop(builder, 0, 0, size.X, size.Z, size.Y + 10, 4)
+	if builder.variant % 9 < 4 then
+		mast(builder, size.X * 0.2, 0, size.Y + 10 + DECK_HEIGHT, 26)
 	end
 end
 
@@ -1243,20 +937,14 @@ local function bunker(builder: Builder)
 			rgb(72, 76, 78),
 			Material.DiamondPlate
 		)
-		roofClutter(builder, 0, 0, size.X * 0.6, size.Z * 0.6, size.Y - 1.8, 2)
+		rooftop(builder, 0, 0, size.X * 0.6, size.Z * 0.6, size.Y - DECK_HEIGHT, 2)
 	end
 end
 
 local function radar(builder: Builder)
 	local size = builder.size
-	box(
-		builder,
-		Vector3.new(size.X, 14, size.Z),
-		CFrame.new(0, 7, 0),
-		builder.wall.color,
-		Material.Concrete
-	)
-	roofDeck(builder, 0, 0, size.X, size.Z, 14)
+	street(builder, LOADING, size.X, size.Z, 14)
+	roof(builder, "RingPlain", 0, 0, size.X, size.Z, 14)
 	cylinder(
 		builder,
 		size.X * 0.42,
@@ -1296,17 +984,7 @@ local function coreDowntown(builder: Builder)
 	)
 	for index, share in { 0.3, 0.26, 0.22, 0.14 } do
 		local height = (size.Y - 4) * share
-		facade(builder, 0, 0, width, width, 4 + y, height, {
-			floor = 11,
-			band = 1.8,
-			pier = 1.6,
-			bay = 10,
-			maxBays = 5,
-			wall = rgb(236, 228, 208),
-			material = Material.Limestone,
-			glass = rgb(40, 92, 128),
-			lit = 5,
-		})
+		walls(builder, "Deco", 0, 0, width, width, 4 + y, height, rgb(236, 228, 208))
 		y += height
 		trim(
 			builder,
@@ -1331,22 +1009,15 @@ local function coreDowntown(builder: Builder)
 		width *= 0.78
 	end
 	ball(builder, 18, CFrame.new(0, y + 14, 0), rgb(96, 226, 255), Material.Neon)
-	antenna(builder, 0, 0, y + 20, 46)
+	mast(builder, 0, 0, y + 20, 46)
 end
 
 local function coreHarbour(builder: Builder)
 	local size = builder.size
 	-- Hangar base with a sail-shaped control tower.
-	facade(builder, 0, 0, size.X, size.Z, 0, 34, {
-		floor = 16,
-		band = 4,
-		pier = 2.4,
-		bay = 10,
-		wall = rgb(246, 244, 238),
-		material = Material.Plaster,
-		lit = 5,
-	})
-	roofDeck(builder, 0, 0, size.X, size.Z, 34, rgb(58, 116, 140))
+	street(builder, LOBBY, size.X, size.Z, 14, rgb(246, 244, 238))
+	walls(builder, "Glass", 0, 0, size.X, size.Z, 14, 20, rgb(246, 244, 238))
+	roof(builder, "RingFin", 0, 0, size.X, size.Z, 34, rgb(58, 116, 140))
 	local rise = size.Y - 40
 	for index, offset in { -7, 7 } do
 		wedge(
@@ -1357,14 +1028,7 @@ local function coreHarbour(builder: Builder)
 			Material.SmoothPlastic
 		)
 	end
-	facade(builder, 0, 12, 12, 20, 36, rise * 0.72, {
-		floor = 10,
-		band = 1.6,
-		noPiers = true,
-		wall = rgb(70, 206, 214),
-		material = Material.Metal,
-		maxFloors = 10,
-	})
+	walls(builder, "Glass", 0, 12, 14, 20, 36, rise * 0.72, rgb(70, 206, 214))
 	trim(
 		builder,
 		Vector3.new(1.4, rise, 1.4),
@@ -1380,7 +1044,7 @@ local function coreHarbour(builder: Builder)
 		rgb(250, 250, 250),
 		Material.SmoothPlastic
 	)
-	antenna(builder, -7, 22, size.Y - 6, 24)
+	mast(builder, -7, 22, size.Y - 6, 24)
 end
 
 local function coreIndustrial(builder: Builder)
@@ -1542,10 +1206,11 @@ local function makeBuilder(plan: BuildingPlan, detail: number): Builder
 		core = {},
 		wall = pick(paint, palette.walls),
 		trim = pick(paint, palette.trims),
-		glass = pick(paint, palette.glass),
 		roof = pick(paint, palette.roofs),
 		accent = pick(paint, palette.accents),
 		size = plan.size,
+		variant = Random.new(plan.seed + 5):NextInteger(0, 999),
+		barn = plan.kind == "Barn",
 	}
 end
 
@@ -1556,68 +1221,81 @@ function BuildingKit.Build(plan: BuildingPlan, detail: number): Built
 	return { model = builder.model, parts = builder.parts, core = builder.core }
 end
 
+local SILHOUETTE_FAMILY: { [string]: string } = {
+	GlassTower = "Glass",
+	DecoTower = "Deco",
+	OfficeSlab = "Office",
+	Hotel = "Balcony",
+	Warehouse = "Factory",
+	Plant = "Factory",
+	BrutalTower = "Brutal",
+	Bunker = "Brutal",
+	Radar = "Brutal",
+}
+
+-- One textured box, stretched to whatever height is asked for.
+local function distantBlock(
+	builder: Builder,
+	family: string,
+	width: number,
+	depth: number,
+	y: number,
+	height: number,
+	tint: Color3?
+)
+	local floors = height / KitPieces.FloorHeight
+	local stack = if floors >= 6 then 8 elseif floors >= 3 then 4 elseif floors >= 1.5 then 2 else 1
+	local baysX, baysZ = KitPieces.BoxBays(width), KitPieces.BoxBays(depth)
+	local turned = baysX > baysZ
+	local short, long = math.min(baysX, baysZ), math.max(baysX, baysZ)
+	piece(
+		builder,
+		`Box_{short}x{long}x{stack}`,
+		if family == "Balcony" then "Stucco" else family,
+		CFrame.new(0, y, 0) * CFrame.Angles(0, if turned then math.pi / 2 else 0, 0),
+		Vector3.new(
+			(if turned then depth else width) / (short * KitPieces.BayWidth),
+			height / (stack * KitPieces.FloorHeight),
+			(if turned then width else depth) / (long * KitPieces.BayWidth)
+		),
+		tint or builder.wall.color
+	)
+end
+
 -- One or two parts that stand in for a building across the island.
 function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 	local builder = makeBuilder(plan, 0)
 	local size = plan.size
-	local glassy = plan.kind == "GlassTower"
-	local color = if glassy
-		then builder.glass:Lerp(rgb(190, 200, 210), 0.35)
-		else builder.wall.color:Lerp(builder.glass, 0.3)
-	local function add(part: Part)
-		part.CastShadow = false
-	end
-	if CYLINDRICAL[plan.kind] then
-		add(
-			cylinder(
-				builder,
-				size.X * 0.8,
-				size.Y,
-				CFrame.new(0, size.Y / 2, 0),
-				if plan.kind == "CoreIndustrial" then rgb(190, 186, 176) else rgb(202, 200, 194),
-				Material.Concrete
-			)
-		)
-	elseif plan.kind == "House" or plan.kind == "Barn" then
-		add(
-			box(
-				builder,
-				Vector3.new(size.X, size.Y * 0.62, size.Z),
-				CFrame.new(0, size.Y * 0.31, 0),
-				builder.wall.color,
-				Material.Concrete
-			)
-		)
-		gable(
+	local kind = plan.kind
+	if CYLINDRICAL[kind] then
+		cylinder(
 			builder,
-			size.X,
-			size.Z,
-			size.Y * 0.62,
-			size.Y * 0.38,
-			builder.roof,
+			size.X * 0.8,
+			size.Y,
+			CFrame.new(0, size.Y / 2, 0),
+			if kind == "CoreIndustrial" then rgb(190, 186, 176) else rgb(202, 200, 194),
 			Material.Concrete
 		)
-	elseif size.Y > 90 then
-		add(
-			box(
-				builder,
-				Vector3.new(size.X * 0.92, size.Y * 0.58, size.Z * 0.92),
-				CFrame.new(0, size.Y * 0.29, 0),
-				color,
-				Material.Concrete
-			)
-		)
-		add(
-			box(
-				builder,
-				Vector3.new(size.X * 0.68, size.Y * 0.42, size.Z * 0.68),
-				CFrame.new(0, size.Y * 0.79, 0),
-				color,
-				Material.Concrete
-			)
-		)
+	elseif kind == "House" or kind == "Barn" then
+		house(builder)
+	elseif string.sub(kind, 1, 4) == "Core" then
+		-- Four landmarks on the whole island, so they can afford their real shape.
+		return BuildingKit.Build(plan, 1)
 	else
-		add(box(builder, size, CFrame.new(0, size.Y / 2, 0), color, Material.Concrete))
+		local family = SILHOUETTE_FAMILY[kind] or familyFor(builder)
+		local tint = if kind == "GlassTower"
+			then FRAMES[1 + builder.variant % #FRAMES]
+			else builder.wall.color
+		if size.Y > 90 then
+			local lower = size.Y * 0.58
+			distantBlock(builder, family, size.X * 0.92, size.Z * 0.92, 0, lower, tint)
+			distantBlock(builder, family, size.X * 0.7, size.Z * 0.7, lower, size.Y - lower, tint)
+		else
+			distantBlock(builder, family, size.X, size.Z, 0, size.Y, tint)
+		end
+	end
+	for _, part in builder.parts do
+		part.CastShadow = false
 	end
 	return { model = builder.model, parts = builder.parts, core = builder.core }
 end
@@ -1649,6 +1327,41 @@ function BuildingKit.BuildRubble(plan: BuildingPlan): Built
 			dusty,
 			if index % 3 == 0 then Material.Rock else builder.wall.material
 		)
+	end
+	-- A few lengths of the real wall stick out, so the wreck still reads as the
+	-- building it was. Panels are one-sided, hence the slab behind each.
+	if not CYLINDRICAL[plan.kind] and string.sub(plan.kind, 1, 4) ~= "Core" then
+		local family = SILHOUETTE_FAMILY[plan.kind]
+			or if plan.kind == "House" or plan.kind == "Barn" then "Siding" else familyFor(builder)
+		local tall = size.Y > 40
+		for index = 1, if tall then 4 elseif size.Y > 24 then 2 else 1 do
+			local frame = CFrame.new(
+				random:NextNumber(-0.3, 0.3) * size.X,
+				-random:NextNumber(1, 4),
+				random:NextNumber(-0.3, 0.3) * size.Z
+			) * CFrame.Angles(0, random:NextNumber(0, 6.28), random:NextNumber(-0.3, 0.3)) * CFrame.Angles(
+				-random:NextNumber(0.25, 1.1),
+				0,
+				0
+			)
+			local bays = if tall and index % 2 == 0 then 3 else 2
+			local floors = if tall and index <= 2 then 2 else 1
+			piece(
+				builder,
+				`{family}_{bays}x{floors}`,
+				if family == "Balcony" then "Stucco" else family,
+				frame,
+				Vector3.one,
+				builder.wall.color
+			)
+			box(
+				builder,
+				Vector3.new(bays * 8 - 0.4, floors * 10 - 0.4, 1.4),
+				frame * CFrame.new(0, floors * 5, -2.2),
+				rgb(128, 122, 114),
+				Material.Concrete
+			)
+		end
 	end
 	for _ = 1, 5 do
 		trim(

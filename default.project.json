@@ -16,6 +16,15 @@
       },
       "Remotes": {
         "$className": "Folder"
+      },
+      "CityKit": {
+        "$className": "Folder",
+        "Meshes": {
+          "$path": "src/world/CityKitMeshes.rbxmx"
+        },
+        "Sheets": {
+          "$path": "src/world/CityKitSheets.rbxm"
+        }
       }
     },
     "ServerScriptService": {

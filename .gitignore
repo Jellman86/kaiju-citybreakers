@@ -21,6 +21,7 @@
 /exports/models/*.fbx
 /exports/models/*.gltf
 /exports/models/*.glb
+/exports/models/citykit/
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga
