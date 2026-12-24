@@ -274,6 +274,14 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 0,
 		layers = { { assets = { ROTOR }, volume = 0.4, speed = range(1.15) } },
 	},
+	Bombers = {
+		range = 1900,
+		gap = 0,
+		layers = {
+			{ assets = { ROTOR }, volume = 1.1, speed = range(0.62) },
+			{ assets = { ROTOR }, volume = 0.8, speed = range(0.41) },
+		},
+	},
 	CoreDestroyed = {
 		range = 6000,
 		gap = 1,

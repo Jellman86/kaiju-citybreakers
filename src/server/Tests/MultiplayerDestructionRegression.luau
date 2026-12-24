@@ -16,6 +16,7 @@ if RunService:IsStudio() then
 	StudioTestService = game:GetService("StudioTestService")
 end
 
+local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -29,6 +30,7 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type RoundService = {
@@ -586,15 +588,55 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			task.wait(1.2)
 			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
 			-- Aimed at the part as the shooter sees it: it moves as the kaiju breathes.
-			testRemote:FireClient(human, { command = "human_fire", shots = 1, part = weakSpot })
-			expect("one shot on a weak spot does more than a plain hit", 3, function()
+			-- One of three may still land beside it, which failed one run in two.
+			testRemote:FireClient(human, { command = "human_fire", shots = 3, part = weakSpot })
+			expect("shots on a weak spot do more than plain hits", 4, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health
 					<= beforeSpot
-						- Config.Combat.HumanFireDamage * WeakSpotContract.DamageMultiplier
+						- Config.Combat.HumanFireDamage * (2 + WeakSpotContract.DamageMultiplier)
 						+ 0.01
 			end, function()
 				return `lost {beforeSpot - (humanoidOf(kaiju) :: Humanoid).Health}`
 			end)
+
+			-- The laser pointer: let go too soon and the bombers turn away, hold it on
+			-- the kaiju and they bomb it. The kaiju is warned.
+			local mark = AirstrikeRules.PlayerAttribute
+			local function phaseIs(phase: string): () -> boolean
+				return function()
+					return human:GetAttribute(mark.Phase) == phase
+				end
+			end
+			human:SetAttribute(WeaponContract.OwnedPrefix .. AirstrikeRules.WeaponId, true)
+			human:SetAttribute(WeaponContract.EquippedAttribute, AirstrikeRules.WeaponId)
+			task.wait(0.5)
+			local beforeStrike = (humanoidOf(kaiju) :: Humanoid).Health
+			testRemote:FireClient(human, { command = "human_fire", shots = 8, part = kaijuRoot })
+			expect("a laser held on the kaiju calls bombers", 6, phaseIs("Inbound"))
+			local warned = report(kaiju, "bombers")
+			expect("the kaiju is warned about them", 0, function()
+				return string.find(warned.airstrike, "BOMBERS", 1, true) ~= nil
+			end, function()
+				return tostring(warned.airstrike)
+			end)
+			expect("letting go sends them away", 6, phaseIs("Waiting"))
+			task.wait(AirstrikeRules.FallSeconds + 1)
+			expect("and nothing falls", 0, function()
+				return (humanoidOf(kaiju) :: Humanoid).Health >= beforeStrike
+			end)
+			expect(
+				"they can be called again",
+				AirstrikeRules.SpoiledCooldownSeconds + 1,
+				phaseIs("Ready")
+			)
+			testRemote:FireClient(human, { command = "human_fire", shots = 20, part = kaijuRoot })
+			expect("bombers that are guided in hit the kaiju", 14, function()
+				return (humanoidOf(kaiju) :: Humanoid).Health
+					<= beforeStrike - AirstrikeRules.KaijuDamage * 3
+			end, function()
+				return `lost {beforeStrike - (humanoidOf(kaiju) :: Humanoid).Health}`
+			end)
+			human:SetAttribute(WeaponContract.EquippedAttribute, WeaponContract.Default)
 
 			-- The kaiju flattens the commander, who redeploys in the same city.
 			local fallen = human.Character

@@ -1012,3 +1012,11 @@ One copy, scripted input. Sections A and B of the hit list.
 - **Gaps under cliffs:** one was seen beside the quarry. After the fix, 6,608 places where two tiles of ground meet were read back from the terrain, and none had a gap.
 - **Routes over the new mountains:** from both lairs to all four cities a path was found, 2,190 to 3,497 studs long, which is 38 to 61 seconds at walking speed. The steepest step on any of them is 0.85.
 - The two regressions have not been run again since these changes, which are on the player's own device apart from the shape of the ground.
+
+### The airstrike, added afterwards
+
+- **Played in Studio as a commander,** against the computer's kaiju: the pointer called bombers 2.4 seconds after it was first on the kaiju, and five of nine bombs hit (350 damage, a tenth of its health). The laser, the meter, the planes, the marks on the ground and the bombs all drew, with no script errors.
+- **`KaijuLivingIslandV10Rounds`: 53 of 53,** two clients. New checks: holding the laser calls bombers, the kaiju's screen warns it, letting go sends them away and nothing falls, and a guided strike hurts it. The run before stopped at an older check, where one shot at a weak spot landed beside it. That check now takes three shots.
+- **`KaijuLivingIslandV10Siege`** then passed with three clients, on the build with the harbour, birds and airstrike.
+- `tests/lune/airstrike.luau`: 8 of 8. Standing still is hit by most bombs, running straight does not help, and turning back when they drop does.
+- **Not tested:** by a person, on a touch screen or a controller, or with more than one commander calling at once.

@@ -216,6 +216,7 @@ function CombatService.new(
 	self._nextPulseAt = 0
 	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
 	self._callBrood = nil :: ((player: Player?) -> string?)?
+	self._airstrikeService = nil :: any
 
 	return self
 end
@@ -223,6 +224,10 @@ end
 -- Asks for hatchlings. Returns why not, or nil when they are on their way.
 function CombatService:SetBroodCallback(callBrood: (player: Player?) -> string?)
 	self._callBrood = callBrood
+end
+
+function CombatService:SetAirstrikeService(airstrikeService: any)
+	self._airstrikeService = airstrikeService
 end
 
 function CombatService:_sendResult(player: Player, result: AbilityResult)
@@ -520,6 +525,13 @@ function CombatService:_performHumanFire(
 	local origin = if head and head:IsA("BasePart")
 		then head.Position
 		else rootPart.Position + Vector3.new(0, Config.Combat.HumanFireOriginHeight, 0)
+	if weapon.kind == "Laser" then
+		local airstrikes = self._airstrikeService
+		if airstrikes then
+			airstrikes:Paint(player, character, origin, direction, weapon.range)
+		end
+		return
+	end
 	if weapon.kind == "Rocket" then
 		self._turretService:LaunchHandRocket(player, character, origin, direction, weapon)
 		self._turretService:GuideHandRockets(player, requestedPoint)

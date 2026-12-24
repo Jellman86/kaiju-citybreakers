@@ -4,7 +4,7 @@
 -- bought at the factory and kept for the round. They are meant as choices rather
 -- than upgrades: each does about the same damage over time in a different way.
 -- All numbers are provisional.
-export type Kind = "Hitscan" | "Rocket"
+export type Kind = "Hitscan" | "Rocket" | "Laser"
 export type Definition = {
 	id: string,
 	label: string,
@@ -65,7 +65,22 @@ local LAUNCHER: Definition = table.freeze({
 	color = Color3.fromRGB(255, 150, 70),
 })
 
-WeaponContract.Order = table.freeze({ BLASTER, LONGSHOT, LAUNCHER }) :: { Definition }
+-- Harmless itself: it is what it calls in that hurts. See AirstrikeRules.
+local DESIGNATOR: Definition = table.freeze({
+	id = "Designator",
+	label = "Laser pointer",
+	short = "LASER",
+	role = "Hold it on the kaiju to call in bombers.",
+	cost = 160,
+	kind = "Laser" :: Kind,
+	-- How often it says where it is pointing.
+	cooldown = 0.2,
+	damage = 0,
+	range = 900,
+	color = Color3.fromRGB(255, 64, 92),
+})
+
+WeaponContract.Order = table.freeze({ BLASTER, LONGSHOT, LAUNCHER, DESIGNATOR }) :: { Definition }
 
 function WeaponContract.Get(id: any): Definition?
 	for _, weapon in WeaponContract.Order do

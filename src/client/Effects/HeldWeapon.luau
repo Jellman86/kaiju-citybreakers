@@ -41,6 +41,7 @@ local LOOKS: { [string]: Look } = table.freeze({
 	Blaster = { scale = 1, muzzle = Vector3.new(0, 0.66, -2.05), kick = 0.16, flash = 1.1 },
 	Longshot = { scale = 0.86, muzzle = Vector3.new(0, 0.66, -3.9), kick = 0.4, flash = 2 },
 	Launcher = { scale = 0.92, muzzle = Vector3.new(0, 0.92, -2.2), kick = 0.5, flash = 2.6 },
+	Designator = { scale = 1, muzzle = Vector3.new(0, 0.78, -1.62), kick = 0, flash = 0 },
 })
 local MODEL_NAME = "HeldWeapon"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
@@ -250,9 +251,11 @@ function HeldWeapon.Fire(owner: Player, aim: Vector3?)
 		current.aim = aim.Unit
 	end
 	current.raisedUntil = os.clock() + RAISED_SECONDS
-	current.kick = look.kick
-	current.litUntil = os.clock() + 0.06
-	current.flash:Emit(if look.flash > 2 then 9 else 5)
+	if look.flash > 0 then
+		current.kick = look.kick
+		current.litUntil = os.clock() + 0.06
+		current.flash:Emit(if look.flash > 2 then 9 else 5)
+	end
 end
 
 -- Where a shot should seem to start: the end of the barrel, or `otherwise`.

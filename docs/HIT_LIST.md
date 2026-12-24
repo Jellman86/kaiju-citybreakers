@@ -29,7 +29,8 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 
 - [x] **C1. A map about twice the size.**
 - [ ] **C2. An underwater area**, with something like a sunken base, and a kaiju that sometimes comes out of the sea.
-- [ ] **C3. A laser pointer that calls in an airstrike**: hold it on the kaiju long enough and bombers fly in from off the map. Losing the target spoils the strike.
+- [x] **C3. A laser pointer that calls in an airstrike**: hold it on the kaiju long enough and bombers fly in from off the map. Losing the target spoils the strike.
+  - Three bombers, nine bombs, about a tenth of a kaiju's health when they land well. Then 45 seconds before the next.
 - [x] **C4. A map to choose**, because this will not be the only one, and a starting area where everything a player picks is spaced out and makes sense.
   - The lobby is somewhere to stay: nobody has to play, and there are viewing platforms over the battle.
   - Stepping on the PLAY pad opens a short set of steps: vote for the map, then kaiju or commander, then which kaiju (only those that belong to that map). The choice is locked in and shown.

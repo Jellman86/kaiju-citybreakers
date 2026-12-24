@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 -- the Command Overlook or active role spawn.
 Players.CharacterAutoLoads = false
 
+local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
+local AirstrikeService = require(script.Services.AirstrikeService)
 local AiKaijuService = require(script.Services.AiKaijuService)
 local AtmosphereService = require(script.Services.AtmosphereService)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
@@ -359,6 +361,25 @@ local combatService = CombatService.new(
 	modularDestructionService,
 	weakSpotService
 )
+local airstrikeService = AirstrikeService.new(
+	roundService,
+	enemyService,
+	kaijuDamageMultiplier,
+	function(player, amount)
+		roundService:RecordKaijuDamage(player, amount)
+		economyService:AwardPoints(player, amount * EconomyContract.DamagePointMultiplier)
+		if aiKaijuService then
+			aiKaijuService:RecordPlayerDamage(player, amount, "Airstrike")
+		end
+	end,
+	function(player)
+		-- The computer's kaiju looks for whoever is pointing a laser at it.
+		if aiKaijuService then
+			aiKaijuService:RecordPlayerDamage(player, AirstrikeRules.KaijuDamage, "Airstrike")
+		end
+	end
+)
+combatService:SetAirstrikeService(airstrikeService)
 
 local broodService =
 	BroodService.new(roundService, enemyService, economyService, turretService, destructionService)
@@ -428,6 +449,7 @@ roundService:SetHooks({
 		kaijuService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
 		supplyDropService:Clear()
+		airstrikeService:Clear()
 		destructionService:ResetAll()
 		modularDestructionService:ResetAll()
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
@@ -522,6 +544,7 @@ roundService:SetHooks({
 		enemyService:ClearRound()
 		broodService:ClearRound()
 		supplyDropService:Clear()
+		airstrikeService:Clear()
 	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
@@ -684,6 +707,7 @@ transportService:Start()
 turretService:Start()
 turretPlacementService:Start()
 supplyDropService:Start()
+airstrikeService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
@@ -739,6 +763,7 @@ game:BindToClose(function()
 	aiKaijuService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()
+	airstrikeService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
 	transportService:Stop()

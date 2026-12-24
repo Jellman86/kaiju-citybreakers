@@ -105,6 +105,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Airstrikes.** A fourth commander weapon, the laser pointer, bought at the factory. Held on the kaiju for 2.4 seconds it calls three bombers, which need it held there until they drop. Letting it slip sends them away. The kaiju is warned, sees where the bombs will land, and can hide or turn (`AirstrikeRules`, `AirstrikeService`, `AirstrikeController`).
 - **Watch the battle** from the lobby, through the scopes or a button: a camera that circles the kaiju and each city, and climbs when a hill is in the way.
 - **Birds** burst out of the trees when a kaiju comes near, and gulls circle the harbour (`FlockController`). Each player's own device flies them.
 - **A working harbour:** ships at the quays, boats that ride the swell, buoys, and a lighthouse with a turning lamp (`HarbourScene`). A kaiju can knock the cranes over. Trees and lamps now fall instead of snapping flat.

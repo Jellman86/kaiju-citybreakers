@@ -46,6 +46,8 @@ local function observe(stage: string): { [string]: any }
 	local evacuation = player.PlayerGui:FindFirstChild("EvacuationMapGui")
 	local panel = if evacuation then evacuation:FindFirstChild("EvacuationPanel") else nil
 	local repair = if evacuation then evacuation:FindFirstChild("RepairCoreButton") else nil
+	local airstrike = player.PlayerGui:FindFirstChild("AirstrikeHud")
+	local message = if airstrike then airstrike:FindFirstChild("Message", true) else nil
 	local choices = 0
 	if panel and panel:IsA("GuiObject") and panel.Visible then
 		for _, descendant in panel:GetDescendants() do
@@ -66,6 +68,13 @@ local function observe(stage: string): { [string]: any }
 				and repair:IsA("TextButton")
 				and repair.Visible
 			then repair.Text
+			else "",
+		airstrike = if airstrike
+				and airstrike:IsA("ScreenGui")
+				and airstrike.Enabled
+				and message
+				and message:IsA("TextLabel")
+			then message.Text
 			else "",
 		health = if humanoid then humanoid.Health else -1,
 	}

@@ -345,7 +345,7 @@ function AiKaijuService:RecordPlayerDamage(player: Player, amount: number, sourc
 	else
 		sourceId = `cmd:{player.UserId}`
 		-- Blaster hits deal 2.5x on weak spots, so a spike signals a weak-spot hit.
-		if amount >= Config.Combat.HumanFireDamage * 1.8 then
+		if sourceKind ~= "Airstrike" and amount >= Config.Combat.HumanFireDamage * 1.8 then
 			local character = player.Character
 			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 			local shooterPos = if root and root:IsA("BasePart") then root.Position else nil

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
@@ -338,7 +339,7 @@ function CombatController:_fire()
 		self._guideUntil = now + MissileFlight.LifeSeconds
 		self._guidedAt = now
 	end
-	if weapon.id ~= WeaponContract.Default then
+	if weapon.id ~= WeaponContract.Default and weapon.kind ~= "Laser" then
 		self:_pulseCamera(-3, 0.03, 0.16)
 		CameraShake.Add(0.22)
 	end
@@ -361,8 +362,26 @@ end
 -- Seconds until the weapon in hand can fire again, and how long that takes.
 function CombatController:GetWeaponWait(): (number, number)
 	local weapon = WeaponContract.Equipped(player)
+	if weapon.kind == "Laser" then
+		local ends = player:GetAttribute(AirstrikeRules.PlayerAttribute.Until)
+		local waiting = player:GetAttribute(AirstrikeRules.PlayerAttribute.Phase) == "Waiting"
+		return if waiting and type(ends) == "number"
+			then math.max(0, ends - workspace:GetServerTimeNow())
+			else 0,
+			AirstrikeRules.CooldownSeconds
+	end
 	return math.max(0, weapon.cooldown - (os.clock() - (self._usedAt.fire or -math.huge))),
 		weapon.cooldown
+end
+
+-- Whether this player is holding the trigger of the laser pointer.
+function CombatController:IsPointing(): boolean
+	local pad = self._pad
+	return pad ~= nil
+		and PlayerRole.IsHuman(player)
+		and ControlMode.Get() == "OnFoot"
+		and WeaponContract.Equipped(player).kind == "Laser"
+		and pad:IsDown("fire")
 end
 
 function CombatController:_nextWeapon()
@@ -837,6 +856,10 @@ function CombatController:_syncWeapon()
 		local following = WeaponContract.Next(player)
 		pad:SetEnabled("weapon", following ~= WeaponContract.Equipped(player))
 		pad:SetLabel("weapon", following.short)
+		pad:SetLabel(
+			"fire",
+			if WeaponContract.Equipped(player).kind == "Laser" then "POINT" else "FIRE"
+		)
 	end
 end
 

@@ -488,3 +488,10 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **The kaiju is drawn only from those who asked,** and whoever has waited longest goes first. If nobody asked, the computer plays it. Measure: how often a player who asks gets the part, and how many rounds the computer plays it with two or more people present.
 - **Kaiju belong to maps.** A vote for a map also decides which kaiju can be picked, so a player whose map loses the vote may play a different kaiju. The card says so. Measure: whether testers are surprised.
 - **Three steps, not one page.** Measure: seconds from stepping on the pad to being in line, and how many step off again first. Provisional target: under 15 seconds the first time.
+
+## 2026-12-24 — An airstrike that needs a steady hand
+
+- **Basis:** the owner asked for a laser pointer that calls bombers for as long as the commander keeps it on the kaiju. The numbers are provisional.
+- **Everybody can answer it.** The commander has to stand and point for about seven seconds, so they can be found. The kaiju is warned, and can break the line of sight, attack whoever is pointing, or turn as the bombs drop.
+- **Bombs do not hurt buildings or commanders,** so calling one near your own city is never a mistake.
+- **Measures:** strikes called against strikes spoiled, bombs that hit per strike, and whether kaiju players say it was fair. Provisional target: between a third and two thirds of strikes land.

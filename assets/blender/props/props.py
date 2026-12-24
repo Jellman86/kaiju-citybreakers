@@ -20,7 +20,7 @@ from mathutils import Matrix, Vector, Euler
 out, job = sys.argv[sys.argv.index("--") + 1:][:2]
 SET = os.environ.get("SET", "props")
 TITLE = SET.capitalize()
-SIZE = 1024 if os.environ.get("QUICK") == "1" or SET == "weapons" else 2048
+SIZE = 1024 if os.environ.get("QUICK") == "1" or SET in ("weapons", "pointer") else 2048
 BLEND = os.path.join(out, f"{SET}.blend")
 t0 = time.time()
 def say(*a): print(f"[{time.time() - t0:5.1f}s]", *a, flush=True)
@@ -533,6 +533,26 @@ def launcher():
     g.box((0.2, 0.05, 0.2), (-0.5, 0.13, 1.18), "white", bevel=0)
     for s in (-1, 1):
         g.box((0.05, 0.7, 0.08), (s * 0.41, -0.3, 0.92), "white", bevel=0)
+    return [p, g]
+
+
+def designator():
+    p, g = Prop("Designator"), Prop("Designator_Glow")
+    # A fat camera on a pistol grip: one big eye, a dish of a sight, a stub aerial.
+    grip(p)
+    p.box((0.72, 1.5, 0.66), (0, 0.2, 0.74), "white", bevel=0.12, taper=(0.86, 0.9))
+    p.box((0.78, 0.5, 0.72), (0, -0.38, 0.74), "gun", bevel=0.1, taper=(0.86, 0.86))
+    p.box((0.8, 0.16, 0.74), (0, 0.18, 0.74), "red", bevel=0.05)
+    p.lathe([(0.24, 0), (0.34, 0.04), (0.34, 0.4), (0.4, 0.46), (0.4, 0.68), (0.32, 0.72), (0.27, 0.62), (0, 0.56)], (0, 0.9, 0.78), "gun", 16, rot=(-90, 0, 0))
+    # The finder on top, and a battery slung underneath.
+    p.lathe([(0.13, 0), (0.16, 0.04), (0.16, 0.7), (0.2, 0.76), (0.2, 0.94), (0.15, 0.96), (0, 0.9)], (0.16, -0.36, 1.2), "dark", 10, rot=(-90, 0, 0))
+    p.box((0.18, 0.4, 0.16), (0.16, 0.02, 1.06), "steel", bevel=0.03)
+    p.box((0.46, 0.62, 0.22), (0, 0.6, 0.34), "blue", bevel=0.06)
+    p.lathe([(0.05, 0), (0.05, 0.12), (0.022, 0.14), (0.022, 0.72), (0.05, 0.74), (0.05, 0.82), (0, 0.84)], (-0.24, -0.34, 1.06), "steel", 8)
+    for s in (-1, 1):
+        g.box((0.05, 0.62, 0.08), (s * 0.35, 0.52, 0.8), "white", bevel=0)
+    g.lathe([(0.27, 0.62), (0, 0.66)], (0, 0.9, 0.78), "white", 16, rot=(-90, 0, 0))
+    g.box((0.3, 0.05, 0.2), (0, -0.64, 0.8), "white", bevel=0)
     return [p, g]
 
 
@@ -1440,10 +1460,10 @@ def whale():
     return [p, t]
 
 
-MAKERS = {"wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+MAKERS = {"wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
+DENSITY = {"Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
 def material(name):
@@ -1712,7 +1732,7 @@ else:
         # The small ones are shown larger than life.
         places = {"Bird": (8, 40, 14, 1.2, 40), "BirdWingLeft": (8, 40, 14, 1.2, 40), "BirdWingRight": (8, 40, 14, 1.2, 40), "ReefFish": (0, 40, 14, 1.6, 60), "DartFish": (-6, 40, 15, 1.6, 100), "Turtle": (12, 34, 7, 1, 50), "Ray": (-12, 30, 8, 1, 30), "RayWingLeft": (-12, 30, 8, 1, 30), "RayWingRight": (-12, 30, 8, 1, 30), "Jelly": (0, 34, 8, 1, 0), "Whale": (0, -14, 12, 1, 70), "WhaleTail": (17.85, -20.5, 12, 1, 70),
                   "ContainerShip": (0, 0, 9, 1, 0), "DockCrane": (90, -20, 0, 1, 0), "Tug": (60, 90, 3.4, 1, 30), "Yacht": (100, 96, 4.4, 1, 60), "Lighthouse": (-80, 50, 5, 1, 0), "Buoy": (30, 110, 2.4, 1, 0),
-                  "PlayGate": (0, -8, 0, 1, 0), "ViewScope": (-13, 12, 0, 1, 150), "DeckSofa": (14, 10, 0, 1, -20), "Planter": (24, 4, 0, 1, 0), "DeckLamp": (-22, 6, 0, 1, 20), "BigScreen": (0, -40, 0, 1, 0), "Blaster": (13, 20, 7, 7, 60), "Longshot": (0, 12, 17, 5, 60), "Launcher": (-14, 18, 6, 5, 60), "Jetpack": (-14, 10, 4.2, 3.2, 200), "Rumbler": (-5.5, 10, 3.2, 1, 20), "Stand": (6, 7, 0, 1, 0), "ButtonStand": (15, 10, 0, 1, 0),
+                  "PlayGate": (0, -8, 0, 1, 0), "ViewScope": (-13, 12, 0, 1, 150), "DeckSofa": (14, 10, 0, 1, -20), "Planter": (24, 4, 0, 1, 0), "DeckLamp": (-22, 6, 0, 1, 20), "BigScreen": (0, -40, 0, 1, 0), "Blaster": (13, 20, 7, 7, 60), "Designator": (0, 20, 7, 7, 60), "Longshot": (0, 12, 17, 5, 60), "Launcher": (-14, 18, 6, 5, 60), "Jetpack": (-14, 10, 4.2, 3.2, 200), "Rumbler": (-5.5, 10, 3.2, 1, 20), "Stand": (6, 7, 0, 1, 0), "ButtonStand": (15, 10, 0, 1, 0),
                   "GunWreck": (-20, -10, 0, 1, 0), "RolePad": (1, -9, 0, 1, 0), "InfoBoard": (21, -10, 0, 1, -8),
                   "Stormwing": (-2, 0, 11, 1, 24), "StormwingWingLeft": (-2, 0, 11, 1, 24), "StormwingWingRight": (-2, 0, 11, 1, 24),
                   "Buggy": (17, 26, 0, 1, 35), "BuggyWheel": (8, 30, 6, 1, 30), "GunArmour": (-14, 14, 0, 0.8, 200), "GunCoils": (-14, 14, 0, 0.8, 200),
