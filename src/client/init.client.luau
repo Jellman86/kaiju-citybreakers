@@ -166,7 +166,7 @@ HeldWeapon.Start(function()
 	return aimController:GetAimDirection()
 end)
 TutorialController.Start(playerSettingsRemote)
-LobbyController.Start()
+LobbyController.Start(roundController)
 
 -- Never load Studio-only test dependencies in a live client. In particular,
 -- this lets the HUD and controls start even though StudioTestService does not

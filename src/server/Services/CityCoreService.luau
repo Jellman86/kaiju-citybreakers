@@ -597,6 +597,37 @@ function CityCoreService:HandleDefenderRemoved(player: Player): string?
 	return record.cityId
 end
 
+-- Gives a city to somebody who joins a round already under way: one the computer
+-- is running if there is one, or a share of somebody else's. Nil when none stands.
+function CityCoreService:AddDefender(player: Player): string?
+	local best: CoreRecord? = nil
+	local bestScore = -math.huge
+	self:SyncCoreHealth()
+	for _, cityId in self._activeCityIds do
+		local record = self._cores[cityId]
+		if record and record.active and record.state ~= CityCoreContract.State.Destroyed then
+			local score = record.health / math.max(1, record.maxHealth)
+				+ (if self:_hasCommander(cityId) then 0 else 10)
+			if score > bestScore then
+				best, bestScore = record, score
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	if best.ownerUserId == 0 then
+		best.ownerUserId = player.UserId
+		self:_syncStructureAttributes(best)
+	end
+	self._assignedCities[player.UserId] = best.cityId
+	player:SetAttribute("AssignedCityId", best.cityId)
+	player:SetAttribute("NeedsEvacuation", false)
+	-- It is no longer one player against nothing but the computer.
+	self._isSoloAiCity = false
+	return best.cityId
+end
+
 function CityCoreService:IsCityInPlay(cityId: string): boolean
 	return self._cores[cityId] ~= nil
 end

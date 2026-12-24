@@ -23,6 +23,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local RolePads = require(ReplicatedStorage.Shared.RolePads)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
@@ -129,6 +130,17 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			return count
 		end
 
+		local function walkOnto(player: Player, padId: string)
+			local pad: Model? = nil
+			for _, model in CollectionService:GetTagged(RolePads.Tag) do
+				if model:IsA("Model") and model:GetAttribute(RolePads.IdAttribute) == padId then
+					pad = model
+				end
+			end
+			assert(pad, `there is no {padId} pad`)
+			rootOf(player).CFrame = CFrame.new(pad:GetPivot().Position + Vector3.new(0, 4, 0))
+		end
+
 		local function testRounds()
 			-- A lone player gets a full round as the kaiju.
 			expect("first client ready", 40, function()
@@ -229,6 +241,30 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			end)
 			expect("the late client drew the city", 1, function()
 				return lateView.buildingsDrawn > 100
+			end)
+
+			-- They need not only watch: the commanders' pad drops them into a city that
+			-- the computer was running, and its factory takes their orders.
+			walkOnto(second, RolePads.CommanderId)
+			expect("a late arrival joins the round from the commanders' pad", 15, function()
+				local cityId = tostring(second:GetAttribute("AssignedCityId"))
+				local city = WorldPlan.CityById(cityId)
+				return isDeployed(second, PlayerRole.Human)
+					and city ~= nil
+					and flatDistance(rootOf(second).Position, city.center) < city.radius
+					and roundService:GetPhase() == "Active"
+			end)
+			expect("with points to spend and a factory that is theirs", 5, function()
+				local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName) :: Instance
+				local shop =
+					shops:FindFirstChild(tostring(second:GetAttribute("AssignedCityId"))) :: Instance
+				return (tonumber(second:GetAttribute("DefenderPoints")) or 0) >= 150
+					and shop:GetAttribute(UnitContract.ShopAttribute.Open) == true
+			end, function()
+				return `points {second:GetAttribute("DefenderPoints")}`
+			end)
+			expect("and they stay in the draw to be the kaiju", 0, function()
+				return second:GetAttribute("KaijuOptOut") ~= true
 			end)
 
 			-- Defeating the kaiju ends the round, and the next one resets the world.
@@ -475,6 +511,18 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			kaijuRoot.CFrame = CFrame.lookAt(arena + Vector3.new(0, 0, 90), arena)
 			humanRoot.CFrame = CFrame.lookAt(arena, kaijuRoot.Position)
 			task.wait(0.5)
+			-- Something to stand on, or it plays its falling animation and swings about.
+			local stand = Instance.new("Part")
+			stand.Anchored = true
+			stand.Size = Vector3.new(60, 4, 60)
+			stand.Position = kaijuRoot.Position
+				- Vector3.new(
+					0,
+					(humanoidOf(kaiju) :: Humanoid).HipHeight + kaijuRoot.Size.Y / 2 + 2,
+					0
+				)
+			stand.Parent = workspace
+			task.wait(1)
 			local before = (humanoidOf(kaiju) :: Humanoid).Health
 			testRemote:FireClient(
 				human,
@@ -501,8 +549,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			-- Both plain shots above must be in, or the blaster is still cooling down.
 			task.wait(1.2)
 			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
-			-- Aimed at the part as the shooter sees it: held up here the kaiju plays its
-			-- falling animation, and the spot has moved on by the time a point arrives.
+			-- Aimed at the part as the shooter sees it: it moves as the kaiju breathes.
 			testRemote:FireClient(human, { command = "human_fire", shots = 1, part = weakSpot })
 			expect("one shot on a weak spot does more than a plain hit", 3, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health
@@ -524,6 +571,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				return humanoid ~= nil and humanoid.Health <= 0
 			end)
 			local fellAt = os.clock()
+			stand:Destroy()
 			expect("the commander redeploys in their city", 35, function()
 				return human.Character ~= fallen
 					and isDeployed(human, PlayerRole.Human)
@@ -796,6 +844,25 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			end)
 			expect("the arrival is ready", 40, function()
 				return ready[arrival :: Player] == true
+			end)
+			-- The pads count for everybody: a kaiju who would rather defend is let off.
+			local reluctant = evacuee
+			for _, player in Players:GetPlayers() do
+				if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then
+					reluctant = player
+				end
+			end
+			walkOnto(reluctant, RolePads.CommanderId)
+			expect("a kaiju who walks onto the commanders' pad swaps with somebody", 6, function()
+				local attackers = 0
+				for _, player in Players:GetPlayers() do
+					if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then
+						attackers += 1
+					end
+				end
+				return attackers == 1
+					and reluctant:GetAttribute(PlayerRole.Attribute) == PlayerRole.Human
+					and roundService:GetPhase() == "Countdown"
 			end)
 			roundService._endsAt = workspace:GetServerTimeNow() + 30
 			local quitter = evacuee

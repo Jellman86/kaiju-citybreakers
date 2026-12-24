@@ -493,12 +493,41 @@ roundService:SetHooks({
 	end,
 })
 
+-- Somebody who arrives in the middle of a round need not sit it out: the
+-- commanders' pad drops them into a city, and they take over from the computer.
+local function joinLate(player: Player)
+	local elapsed, left = roundService:GetActiveSeconds()
+	if
+		left < Config.Round.LateJoinSeconds
+		or not PlayerReadiness.IsReady(player)
+		or not kaijuService:CanJoinRound(player)
+	then
+		return
+	end
+	local cityId = cityCoreService:AddDefender(player)
+	if not cityId then
+		return
+	end
+	-- The result no longer says anything about how somebody does alone.
+	soloPlayer = nil
+	economyService:AddDefender(player, elapsed)
+	kaijuService:JoinRound(player)
+	roundService:RecordLateDefender(player, cityId)
+end
+
 -- No kaiju means they would rather defend.
 function chooseSide(player: Player, kaijuId: string?)
 	if kaijuId and kaijuService:SetKaijuChoice(player, kaijuId) then
 		roundService:PublishState()
 	end
 	local optOut = kaijuId == nil
+	if roundService:GetPhase() == "Active" then
+		-- Joining now says nothing about next time, so they stay in the draw.
+		if optOut then
+			joinLate(player)
+			return
+		end
+	end
 	if (player:GetAttribute("KaijuOptOut") == true) ~= optOut then
 		kaijuService:SetKaijuOptOut(player, optOut)
 		roundService:RedrawRoles()

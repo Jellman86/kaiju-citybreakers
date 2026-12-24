@@ -44,6 +44,7 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._activeStartedAt = 0
 	self._sequence = 0
 	self._roundNumber = 0
+	self._redraws = 0
 	self._winnerTeam = "None" :: WinnerTeam
 	self._winReason = nil :: string?
 	self._earlyEndReason = nil :: string?
@@ -263,16 +264,58 @@ function RoundService:_prepareRoles()
 	self._isSoloAiCity = isSoloAiCity
 end
 
+-- Whether the draw goes against what somebody has since asked for: the one drawn
+-- as the kaiju would rather defend, or nobody was drawn and now somebody is willing.
+function RoundService:_isDrawUnwanted(): boolean
+	local kaiju = if self._kaijuUserId then Players:GetPlayerByUserId(self._kaijuUserId) else nil
+	if kaiju then
+		return kaiju:GetAttribute("KaijuOptOut") == true
+	end
+	for _, player in PlayerReadiness.GetReady() do
+		if player:GetAttribute("KaijuOptOut") ~= true then
+			return true
+		end
+	end
+	return false
+end
+
 -- Someone playing alone can change sides during the countdown. With others in
--- the server the draw stands, so nobody can reroll it.
+-- the server a draw that suits everybody in it stands, so nobody can reroll it.
 function RoundService:RedrawRoles()
-	if self._phase ~= "Countdown" or #Players:GetPlayers() ~= 1 then
+	if self._phase ~= "Countdown" then
+		return
+	end
+	local alone = #Players:GetPlayers() == 1
+	if not alone and not self:_isDrawUnwanted() then
 		return
 	end
 	self:_prepareRoles()
-	-- The time already waited is not started again, only topped up.
+	-- The time already waited is not started again, only topped up, and not for
+	-- ever: hopping between the pads must not keep the others waiting.
 	local left = (self._endsAt or 0) - workspace:GetServerTimeNow()
-	self:_setPhase("Countdown", math.max(left, Config.Round.SoloRedrawSeconds))
+	local least = if alone then Config.Round.SoloRedrawSeconds else Config.Round.CountdownSeconds
+	self._redraws += 1
+	if not alone and self._redraws > Config.Round.SharedRedraws then
+		least = 1
+	end
+	self:_setPhase("Countdown", math.max(left, least))
+end
+
+-- Somebody who arrived after the start has been given a city.
+function RoundService:RecordLateDefender(player: Player, cityId: string)
+	if self._phase ~= "Active" then
+		return
+	end
+	self._assignedCities[tostring(player.UserId)] = cityId
+	self._playerNames[player.UserId] = player.DisplayName
+	self._isSoloAiCity = false
+	self:_publish()
+end
+
+-- How long the round has been going, and how long it has left.
+function RoundService:GetActiveSeconds(): (number, number)
+	local now = workspace:GetServerTimeNow()
+	return math.max(0, now - self._activeStartedAt), math.max(0, (self._endsAt or now) - now)
 end
 
 -- Nobody else is waiting for someone who plays alone, so the round waits while
@@ -333,6 +376,7 @@ end
 
 function RoundService:_runCountdown(): boolean
 	self._roundNumber += 1
+	self._redraws = 0
 	self._winnerTeam = "None"
 	self._winReason = nil
 	self._earlyEndWinner = nil

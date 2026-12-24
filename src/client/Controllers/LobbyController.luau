@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RolePads = require(ReplicatedStorage.Shared.RolePads)
 local TutorialController = require(script.Parent.TutorialController)
 
@@ -41,8 +42,15 @@ local function whoChose(padId: string): string
 	return if #names > 0 then `▲ {shown}` else "Walk on to choose"
 end
 
+local secondsLeft: () -> number = function()
+	return 0
+end
+
 local function paint()
-	local mine = RolePads.ChosenBy(player)
+	-- While a round is on, the pads say what they do for somebody who is watching.
+	local watching = player:GetAttribute("RoundActive") == true and PlayerRole.IsSpectator(player)
+	local joinable = watching and RolePads.CanJoinNow(player, secondsLeft())
+	local mine = if joinable then RolePads.CommanderId else RolePads.ChosenBy(player)
 	for _, model in CollectionService:GetTagged(RolePads.Tag) do
 		local pad = RolePads.Get(model:GetAttribute(RolePads.IdAttribute))
 		if not pad then
@@ -56,7 +64,10 @@ local function paint()
 		end
 		local who = model:FindFirstChild("Who", true)
 		if who and who:IsA("TextLabel") then
-			local words = whoChose(pad.id)
+			local words = if joinable and pad.id == RolePads.CommanderId
+				then "Walk on to JOIN NOW"
+				elseif watching and pad.id ~= mine then "Walk on for the next round"
+				else whoChose(pad.id)
 			if who.Text ~= words then
 				who.Text = words
 			end
@@ -86,7 +97,10 @@ local function watchButton(model: Instance)
 	end)
 end
 
-function LobbyController.Start()
+function LobbyController.Start(roundController: any)
+	secondsLeft = function()
+		return roundController:GetRemainingSeconds()
+	end
 	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(paint)
 	player:GetAttributeChangedSignal("KaijuChoice"):Connect(paint)
 	CollectionService:GetInstanceAddedSignal(RolePads.ButtonTag):Connect(watchButton)

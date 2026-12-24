@@ -17,6 +17,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RolePads = require(ReplicatedStorage.Shared.RolePads)
 local TutorialController = require(script.Parent.TutorialController)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -645,6 +646,27 @@ function HudController:Start()
 	spectateBtn.Parent = screenGui
 	addCorner(spectateBtn, 10)
 	addStroke(spectateBtn, COLOR_CYAN, 1.5, 0.35)
+	-- Tells somebody who arrived late that they need not only watch.
+	local joinHint = Instance.new("TextLabel")
+	joinHint.Name = "JoinHint"
+	joinHint.AnchorPoint = Vector2.new(0.5, 0)
+	joinHint.Position = UDim2.new(0.5, 0, 0, 74)
+	joinHint.Size = UDim2.new(0.84, 0, 0, 44)
+	joinHint.BackgroundColor3 = COLOR_PANEL
+	joinHint.BackgroundTransparency = 0.12
+	joinHint.BorderSizePixel = 0
+	joinHint.Font = Enum.Font.GothamBold
+	joinHint.TextSize = 15
+	joinHint.TextScaled = false
+	joinHint.TextWrapped = true
+	joinHint.TextColor3 = COLOR_TEXT
+	joinHint.Visible = false
+	joinHint.Parent = screenGui
+	local joinLimit = Instance.new("UISizeConstraint")
+	joinLimit.MaxSize = Vector2.new(470, 44)
+	joinLimit.Parent = joinHint
+	addCorner(joinHint, 10)
+	addStroke(joinHint, COLOR_AMBER, 1.5, 0.35)
 	spectateBtn.Activated:Connect(function()
 		self:_setSpectating(not self._spectating)
 	end)
@@ -790,6 +812,12 @@ function HudController:Start()
 
 		spectateBtn.Visible = snapshot.phase == "Active" and PlayerRole.IsSpectator(player)
 		spectateBtn.Text = if self._spectating then "BACK TO THE DECK" else "WATCH THE BATTLE"
+		joinHint.Visible = spectateBtn.Visible and not self._spectating
+		if joinHint.Visible then
+			joinHint.Text = if RolePads.CanJoinNow(player, remaining)
+				then "A round is on. Walk onto the blue COMMANDER pad to join it!"
+				else "A round is on. You will be in the next one."
+		end
 
 		if snapshot.phase ~= "Countdown" then
 			startButton.Visible = false
@@ -824,7 +852,10 @@ function HudController:Start()
 			end
 			diceCard.footer.Text = if alone
 				then `Starts in {math.ceil(remaining)}s. Walk onto a pad to change sides.`
-				else `Round {snapshot.roundNumber or 1} starts in {math.ceil(remaining)}s`
+				elseif
+					PlayerRole.IsHuman(player) and player:GetAttribute("KaijuOptOut") ~= true
+				then `Starts in {math.ceil(remaining)}s. Everyone gets a turn as the kaiju.`
+				else `Starts in {math.ceil(remaining)}s. Walk onto a pad to change sides.`
 		elseif snapshot.phase == "Results" then
 			local showing = self:_updateFinale(dt)
 			resultsCard.frame.Visible = not showing

@@ -254,6 +254,29 @@ function KaijuService:AssignRolesForRound(
 	return kaijuPlayer, defenders, spectators, diceCandidates
 end
 
+-- Whether there is room for one more commander in the round being played.
+function KaijuService:CanJoinRound(player: Player): boolean
+	if not self._roundActive or self._roles[player] ~= PlayerRole.Spectator then
+		return false
+	end
+	local commanders = 0
+	for _, role in self._roles do
+		if role == PlayerRole.Human then
+			commanders += 1
+		end
+	end
+	return commanders < Config.Round.MaxDefenders
+end
+
+-- Puts somebody who was watching into the round. Their city is already theirs.
+function KaijuService:JoinRound(player: Player)
+	self:_setRole(player, PlayerRole.Human)
+	self._timesDown[player] = nil
+	task.spawn(function()
+		self:_loadCharacter(player)
+	end)
+end
+
 -- Applies to the kaiju that the coming round brings.
 function KaijuService:SetHealthScale(scale: number)
 	self._healthScale = scale

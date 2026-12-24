@@ -100,6 +100,13 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	self:_syncKaijuEnergy(kaijuPlayer)
 end
 
+-- What a commander who joins late starts with: about what they would have been
+-- paid for their city by now.
+function EconomyService:AddDefender(player: Player, elapsedSeconds: number)
+	self._defenderPoints[player] = EconomyContract.LateStartingPoints(elapsedSeconds)
+	self:_syncPlayerPoints(player)
+end
+
 function EconomyService:GetPoints(player: Player): number
 	return math.floor(self._defenderPoints[player] or 0)
 end

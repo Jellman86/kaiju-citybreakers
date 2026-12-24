@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Somebody who arrived during a round had to watch until it ended, up to seven minutes. Walking onto the commanders' pad now drops them into a city that the computer was running, with points for the time they missed, while there are fewer than four commanders.
+- With two or more players, walking onto a pad during the countdown did nothing until the round after. A player drawn as the kaiju who walks onto the commanders' pad now swaps with somebody, and a round nobody wanted to be the kaiju for changes when somebody does. The pads and the lobby card say what they will do.
 - The beam's burn marks hung in front of balconies as solid orange discs. They are smaller and see-through.
 - **From the first console playtest.** Missiles were bullets with smoke: they now launch, arc, steer after their target and can be dodged (`MissileFlight`). The kaiju's beam left the chest and ignored the sights: it now goes to the crosshair (`BeamAim`). Units and capture rings from one round could stay into the next.
 - Tanks could stop inside one another, because overtaking a parked tank drove through it. No step now takes a tank into another, and tanks that stopped too close shuffle apart. In Studio the closest pair went from 5.4 studs to 17.6 (a tank is 17 wide).

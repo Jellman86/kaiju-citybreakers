@@ -20,6 +20,10 @@ local Config = {
 		SoloCountdownSeconds = 25,
 		-- What is left at least after changing sides in it.
 		SoloRedrawSeconds = 14,
+		-- With others waiting, how many times that can top the countdown up.
+		SharedRedraws = 3,
+		-- Too late to be worth joining a round that is under way.
+		LateJoinSeconds = 20,
 		-- What is left when somebody playing alone puts the tutorial down.
 		ReadingSeconds = 12,
 		ActiveSeconds = 7 * 60,

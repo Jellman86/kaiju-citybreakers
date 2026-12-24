@@ -3,9 +3,12 @@
 -- The pads on the command deck that a player walks onto to pick a side: one for
 -- each kaiju and one for the commanders. LobbyService builds and watches them;
 -- LobbyController lights them up.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 export type Pad = {
 	id: string,
@@ -68,6 +71,25 @@ function RolePads.ChosenBy(player: Player): string
 		return RolePads.CommanderId
 	end
 	return KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute)).id
+end
+
+-- Whether a player who is only watching can still walk onto the commanders' pad and
+-- take part in the round being played.
+function RolePads.CanJoinNow(player: Player, secondsLeft: number): boolean
+	if
+		player:GetAttribute("RoundActive") ~= true
+		or not PlayerRole.IsSpectator(player)
+		or secondsLeft < Config.Round.LateJoinSeconds
+	then
+		return false
+	end
+	local commanders = 0
+	for _, other in Players:GetPlayers() do
+		if PlayerRole.IsHuman(other) then
+			commanders += 1
+		end
+	end
+	return commanders < Config.Round.MaxDefenders
 end
 
 -- Whether somebody standing here is on a pad with its middle there.
