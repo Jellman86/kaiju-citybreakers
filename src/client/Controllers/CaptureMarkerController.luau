@@ -1,6 +1,6 @@
 --!strict
 
--- Rings, beacons and labels on the guns and the factory a commander can take.
+-- Rings and beacons on, and labels pointing at, the guns and the factory a commander can take.
 -- Everything is worked out again from the world several times a second, so a new
 -- round, a new city or a gun that streams in late can never leave a marker out.
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
 local player = Players.LocalPlayer
@@ -22,6 +23,10 @@ local REFRESH_SECONDS = 0.1
 local DRAW_SECONDS = 1 / 15
 local BEACON_HEIGHT = 90
 local BEACON_WIDTH = 1.6
+-- Labels for the nearest few. Closer than this the panel at the bottom of the
+-- screen says it instead.
+local LABELS = 2
+local LABEL_FROM = 44
 
 local AMBER = Color3.fromRGB(255, 184, 48)
 local BLUE = Color3.fromRGB(64, 190, 255)
@@ -40,7 +45,6 @@ type Site = {
 	radius: number,
 	progress: number,
 	title: string,
-	action: string,
 	color: Color3,
 	ring: boolean,
 	distance: number,
@@ -51,12 +55,6 @@ type Marker = {
 	model: Model?,
 	segments: { Part },
 	beacon: Part,
-	anchor: Part,
-	billboard: BillboardGui,
-	title: TextLabel,
-	action: TextLabel,
-	track: Frame,
-	fill: Frame,
 }
 
 local CaptureMarkerController = {}
@@ -75,7 +73,7 @@ local function effectPart(name: string, parent: Instance): Part
 	return part
 end
 
-local function createMarker(index: number, folder: Folder, gui: Instance): Marker
+local function createMarker(folder: Folder): Marker
 	local segments = {}
 	for _ = 1, SEGMENTS do
 		table.insert(segments, effectPart("CaptureSegment", folder))
@@ -84,69 +82,11 @@ local function createMarker(index: number, folder: Folder, gui: Instance): Marke
 	beacon.Shape = Enum.PartType.Cylinder
 	beacon.Size = Vector3.new(BEACON_HEIGHT, BEACON_WIDTH, BEACON_WIDTH)
 	beacon.Transparency = 0.72
-	local anchor = effectPart("CaptureLabelAnchor", folder)
-	anchor.Size = Vector3.one
-	anchor.Transparency = 1
-
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = `CaptureLabel{index}`
-	billboard.Adornee = anchor
-	billboard.AlwaysOnTop = true
-	billboard.LightInfluence = 0
-	billboard.ResetOnSpawn = false
-	billboard.Size = UDim2.fromOffset(196, 58)
-	billboard.Enabled = false
-	billboard.Parent = gui
-	local card = Instance.new("Frame")
-	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(12, 17, 26)
-	card.BackgroundTransparency = 0.16
-	card.BorderSizePixel = 0
-	card.Parent = billboard
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = card
-	local function line(name: string, y: number, height: number, size: number): TextLabel
-		local label = Instance.new("TextLabel")
-		label.Name = name
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(8, y)
-		label.Size = UDim2.new(1, -16, 0, height)
-		label.Font = Enum.Font.GothamBold
-		label.TextSize = size
-		label.TextColor3 = Color3.fromRGB(244, 248, 255)
-		label.Parent = card
-		return label
-	end
-	local title = line("Title", 6, 18, 15)
-	local action = line("Action", 25, 14, 11)
-	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 12, 1, -13)
-	track.Size = UDim2.new(1, -24, 0, 6)
-	track.BackgroundColor3 = Color3.fromRGB(42, 52, 68)
-	track.BorderSizePixel = 0
-	track.Parent = card
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	for _, bar in { track, fill } do
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(1, 0)
-		round.Parent = bar
-	end
 	return {
 		site = nil,
 		model = nil,
 		segments = segments,
 		beacon = beacon,
-		anchor = anchor,
-		billboard = billboard,
-		title = title,
-		action = action,
-		track = track,
-		fill = fill,
 	}
 end
 
@@ -154,7 +94,6 @@ function CaptureMarkerController.new()
 	local self = setmetatable({}, CaptureMarkerController)
 	self._markers = {} :: { Marker }
 	self._folder = nil :: Folder?
-	self._gui = nil :: ScreenGui?
 	self._connection = nil :: RBXScriptConnection?
 	self._sinceRefresh = 0
 	self._sinceDrawn = 0
@@ -195,7 +134,6 @@ local function gunSite(model: Model, from: Vector3, cityId: any): Site?
 		radius = numberOf(model, attribute.CaptureRadius, 32),
 		progress = progress,
 		title = GUN_NAMES[tostring(model:GetAttribute(attribute.Archetype))] or "GUN",
-		action = if taking then `CAPTURING  {math.floor(progress * 100)}%` else "STAND IN THE RING",
 		color = if taking then BLUE else AMBER,
 		ring = true,
 		distance = distance,
@@ -221,8 +159,7 @@ local function factorySite(model: Model, from: Vector3, isHuman: boolean, cityId
 				centre = centre,
 				radius = 0,
 				progress = 0,
-				title = "FACTORY",
-				action = "SMASH IT TO STOP THEIR TANKS",
+				title = "SMASH THE FACTORY",
 				color = RED,
 				ring = false,
 				distance = distance,
@@ -240,7 +177,6 @@ local function factorySite(model: Model, from: Vector3, isHuman: boolean, cityId
 		radius = numberOf(model, attribute.CaptureRadius, Config.Factories.DefaultCaptureRadius),
 		progress = progress,
 		title = "FACTORY",
-		action = if taking then `CAPTURING  {math.floor(progress * 100)}%` else "STAND IN THE RING",
 		color = if taking then BLUE else AMBER,
 		ring = true,
 		distance = distance,
@@ -320,13 +256,11 @@ local function layRing(marker: Marker, site: Site)
 	end
 	marker.beacon.CFrame = CFrame.new(site.centre + Vector3.new(0, BEACON_HEIGHT / 2 + 14, 0))
 		* CFrame.Angles(0, 0, math.pi / 2)
-	marker.anchor.CFrame = CFrame.new(site.centre + Vector3.new(0, 24, 0))
 end
 
 local function hide(marker: Marker)
 	marker.site = nil
 	marker.model = nil
-	marker.billboard.Enabled = false
 	marker.beacon.Transparency = 1
 	for _, segment in marker.segments do
 		segment.Transparency = 1
@@ -361,19 +295,27 @@ function CaptureMarkerController:_refresh()
 		end
 	end
 	for _, marker in self._markers do
-		local site = marker.site
-		if site then
-			marker.title.Text = site.title
-			marker.title.TextColor3 = site.color
-			marker.action.Text = if site.distance > site.radius + 60
-				then `{site.action}  •  {math.floor(site.distance / 10) * 10}`
-				else site.action
-			marker.fill.BackgroundColor3 = site.color
-			marker.fill.Size = UDim2.fromScale(site.progress, 1)
-			marker.track.Visible = site.ring
-			marker.billboard.Enabled = true
-			marker.beacon.Color = site.color
+		if marker.site then
+			marker.beacon.Color = marker.site.color
 		end
+	end
+	local labelled = 0
+	for _, site in sites do
+		if labelled < LABELS and site.distance > LABEL_FROM then
+			labelled += 1
+			MarkerLayer.Show(`Site{labelled}`, {
+				world = site.centre + Vector3.new(0, 26, 0),
+				text = if site.progress > 0
+					then `{site.title} {math.floor(site.progress * 100)}%`
+					else site.title,
+				color = site.color,
+				priority = MarkerLayer.Priority.Site,
+				distance = site.distance,
+			})
+		end
+	end
+	for index = labelled + 1, LABELS do
+		MarkerLayer.Hide(`Site{index}`)
 	end
 end
 
@@ -401,13 +343,8 @@ function CaptureMarkerController:Start()
 	folder.Name = "CaptureMarkers"
 	folder.Parent = workspace
 	self._folder = folder
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CaptureMarkerHud"
-	gui.ResetOnSpawn = false
-	gui.Parent = player:WaitForChild("PlayerGui")
-	self._gui = gui
-	for index = 1, MARKERS do
-		local marker = createMarker(index, folder, gui)
+	for _ = 1, MARKERS do
+		local marker = createMarker(folder)
 		hide(marker)
 		table.insert(self._markers, marker)
 	end
@@ -433,10 +370,6 @@ function CaptureMarkerController:Destroy()
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil
-	end
-	if self._gui then
-		self._gui:Destroy()
-		self._gui = nil
 	end
 	table.clear(self._markers)
 end

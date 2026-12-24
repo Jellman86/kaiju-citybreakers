@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
+local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -62,8 +63,7 @@ function AirstrikeController.new(aimController: any, combatController: any)
 		_gui = nil :: ScreenGui?,
 		_panel = nil :: Frame?,
 		_label = nil :: TextLabel?,
-		_track = nil :: Frame?,
-		_fill = nil :: Frame?,
+		_bar = nil :: Bar.Bar?,
 		_phase = "Ready",
 		_ticks = 0,
 		_message = "",
@@ -447,16 +447,14 @@ function AirstrikeController:_updateMeter(now: number)
 	if not message then
 		return
 	end
-	local label, fill = self._label :: TextLabel, self._fill :: Frame
+	local label, bar = self._label :: TextLabel, self._bar :: Bar.Bar
 	local sights = self._aimController:GetAimViewportPoint()
 	local gap = if HudScale.IsCompact() then 40 else 58
 	panel.Position = UDim2.fromOffset(sights.X, sights.Y + gap)
 	label.Text = message
 	label.TextColor3 = if color == HOT then HOT else TEXT
-	fill.Size = UDim2.fromScale(math.clamp(full, 0, 1), 1)
-	fill.BackgroundColor3 = color
-	local track = self._track :: Frame
-	track.Visible = full > 0
+	bar.Set(full, color, true)
+	bar.frame.Visible = full > 0
 end
 
 function AirstrikeController:_buildMeter()
@@ -497,27 +495,12 @@ function AirstrikeController:_buildMeter()
 	label.Font = Enum.Font.GothamBlack
 	label.TextSize = 14
 	label.Parent = panel
-	local track = Instance.new("Frame")
-	track.Name = "Track"
-	track.LayoutOrder = 2
-	track.Size = UDim2.fromOffset(190, 8)
-	track.BackgroundColor3 = rgb(44, 56, 76)
-	track.BorderSizePixel = 0
-	track.Parent = panel
-	local trackCorner = Instance.new("UICorner")
-	trackCorner.CornerRadius = UDim.new(1, 0)
-	trackCorner.Parent = track
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	local fillCorner = Instance.new("UICorner")
-	fillCorner.CornerRadius = UDim.new(1, 0)
-	fillCorner.Parent = fill
+	local bar = Bar.New(panel, UDim2.new(), UDim2.fromOffset(190, 8))
+	bar.frame.LayoutOrder = 2
 	HudScale.Attach(panel, 0.8)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui, self._panel, self._label = gui, panel, label
-	self._track, self._fill = track, fill
+	self._bar = bar
 end
 
 function AirstrikeController:Start()

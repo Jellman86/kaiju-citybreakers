@@ -79,29 +79,6 @@ local function createBeacon(parent: Instance, position: Vector3, cityName: strin
 	beacon.CastShadow = false
 	beacon.Parent = parent
 
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "CoreMarker"
-	gui.Size = UDim2.fromOffset(180, 44)
-	gui.StudsOffset = Vector3.new(0, Config.CityCore.BeaconHeight * 0.45, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 6000
-	gui.Parent = beacon
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(14, 22, 36)
-	label.BackgroundTransparency = 0.25
-	label.BorderSizePixel = 0
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 15
-	label.TextColor3 = Color3.fromRGB(130, 232, 255)
-	label.Text = `CORE: {string.upper(cityName)}`
-	label.Parent = gui
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = label
-
 	return beacon
 end
 
@@ -210,10 +187,6 @@ function CityCoreService:_updateBeacon(record: CoreRecord)
 	if record.state == CityCoreContract.State.Destroyed then
 		beacon.Color = Color3.fromRGB(235, 72, 62)
 		beacon.Transparency = 0.92
-		local marker = beacon:FindFirstChild("CoreMarker")
-		if marker and marker:IsA("BillboardGui") then
-			marker.Enabled = false
-		end
 	elseif record.state == CityCoreContract.State.Damaged then
 		beacon.Color = Color3.fromRGB(255, 178, 56)
 		beacon.Transparency = 0.56

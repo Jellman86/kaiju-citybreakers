@@ -1020,3 +1020,10 @@ One copy, scripted input. Sections A and B of the hit list.
 - **`KaijuLivingIslandV10Siege`** then passed with three clients, on the build with the harbour, birds and airstrike.
 - `tests/lune/airstrike.luau`: 8 of 8. Standing still is hit by most bombs, running straight does not help, and turning back when they drop does.
 - **Not tested:** by a person, on a touch screen or a controller, or with more than one commander calling at once.
+
+### Bars, labels and new vehicles, added afterwards
+
+- **Seen in Studio:** the commander's screen on a desktop, a phone and an iPad layout; the kaiju's on a PlayStation layout; a tank driven on the iPad layout, with its turret and gun following the sights; all four units and the waiting helicopter up close.
+- **`KaijuLivingIslandV10Siege`: 28 of 28,** three clients. Its first run stopped on the wording of the repair button, which had changed: the test was updated. Its second could not connect three clients while the Mac was short of memory.
+- **`KaijuLivingIslandV10Rounds`: 53 of 53,** two clients. One run before that read the kaiju's bomber warning in the same instant the bombers were called, before the screen could draw it. The test now waits half a second.
+- **Not tested:** by a person or on a real device; the commander's screen on a PlayStation layout since the change; how many frames the new models cost on an iPad.

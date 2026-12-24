@@ -6,8 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
-local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 export type Build = {
@@ -19,8 +20,12 @@ export type Build = {
 	driverPrompt: ProximityPrompt?,
 }
 
-local TANK_SCALE = 1.65
-local HELICOPTER_SCALE = 1.7
+local GLOW = Color3.fromRGB(92, 226, 255)
+-- The middle of a flying gunship, measured up from its wheels, and of its rotor.
+local GUNSHIP_MIDDLE = 7
+local GUNSHIP_ROTOR = 12.3
+local GUNSHIP_TAIL_ROTOR = Vector3.new(1.3, 10, 20)
+local TURRET_RING = 6.9
 
 local VehicleKit = {}
 
@@ -45,65 +50,35 @@ local function makePart(
 	return part
 end
 
--- Swaps in a generated mesh when it has loaded; otherwise the plain part stays.
-local function meshPart(parent: Instance, prop: string, name: string, scale: number): MeshPart?
-	local part = PropKit.Clone(prop, scale)
-	if part then
-		part.Name = name
-		part.CanQuery = true
-		part.CastShadow = true
-		part.Parent = parent
-	end
+-- Pieces of a vehicle can be shot at, whatever the prop they came from says.
+local function piece(
+	model: Model,
+	prop: string,
+	name: string,
+	frame: CFrame,
+	scale: number
+): MeshPart
+	local part = PropPieces.Place(prop, frame, model, scale)
+	part.Name = name
+	part.CanQuery = true
 	return part
 end
 
+local function lights(model: Model, prop: string, frame: CFrame, scale: number)
+	local part = PropPieces.Place(`{prop}_Glow`, frame, model, scale)
+	part.Name = "Lights"
+	part.Color = GLOW
+end
+
 -- A small four-rotor drone with one bright eye, easy to pick out against the sky.
-local function buildScout(model: Model): BasePart
-	local shell = Color3.fromRGB(226, 231, 236)
-	local dark = Color3.fromRGB(38, 44, 52)
-	local body =
-		makePart(model, "Fuselage", Vector3.new(4, 1.6, 5.4), shell, Enum.Material.SmoothPlastic)
-	local spine =
-		makePart(model, "Spine", Vector3.new(1.8, 1, 6.4), dark, Enum.Material.SmoothPlastic)
-	spine.CFrame = CFrame.new(0, 0.7, 0.2)
-	local eye = makePart(
-		model,
-		"Eye",
-		Vector3.new(1.7, 1.7, 1.7),
-		Color3.fromRGB(64, 232, 255),
-		Enum.Material.Neon
-	)
-	eye.Shape = Enum.PartType.Ball
-	eye.CFrame = CFrame.new(0, -0.7, -2.3)
-	for _, corner in
-		{
-			Vector3.new(-1, 0, -1),
-			Vector3.new(1, 0, -1),
-			Vector3.new(-1, 0, 1),
-			Vector3.new(1, 0, 1),
-		}
-	do
-		local tip = Vector3.new(corner.X * 4, 0.5, corner.Z * 3.6)
-		local arm = makePart(
-			model,
-			"Arm",
-			Vector3.new(0.6, 0.5, tip.Magnitude),
-			dark,
-			Enum.Material.SmoothPlastic
-		)
-		arm.CFrame = CFrame.lookAt(tip / 2, tip)
-		local hub = makePart(
-			model,
-			"Hub",
-			Vector3.new(1.5, 1.3, 1.3),
-			Color3.fromRGB(255, 178, 58),
-			Enum.Material.SmoothPlastic
-		)
-		hub.Shape = Enum.PartType.Cylinder
-		hub.CFrame = CFrame.new(tip) * CFrame.Angles(0, 0, math.pi / 2)
-		local rotor =
-			makePart(model, "Rotor", Vector3.new(5, 0.14, 0.7), dark, Enum.Material.SmoothPlastic)
-		rotor.CFrame = CFrame.new(tip + Vector3.new(0, 0.9, 0))
+local function buildScout(model: Model, scale: number): BasePart
+	local body = piece(model, "Drone", "Fuselage", CFrame.identity, scale)
+	lights(model, "Drone", CFrame.identity, scale)
+	for x = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			local at = CFrame.new(Vector3.new(x * 4.1, 1, z * 3.5) * scale)
+			piece(model, "DroneBlades", "Rotor", at * CFrame.Angles(0, x * z * 0.6, 0), scale)
+		end
 	end
 	return body
 end
@@ -160,114 +135,44 @@ function VehicleKit.Build(unit: UnitContract.Definition): Build
 	local barrelPart: BasePart? = nil
 	local driverSeat: VehicleSeat? = nil
 	local driverPrompt: ProximityPrompt? = nil
+	local scale = unit.scale
 	if unit.id == "Scout" then
-		aimPart = buildScout(model)
+		aimPart = buildScout(model, scale)
 	elseif archetype == VehicleContract.Archetype.Tank then
-		local hull = makePart(
+		local siege = unit.id == "SiegeTank"
+		piece(model, "TankBody", "Hull", CFrame.identity, scale)
+		lights(model, "TankBody", CFrame.identity, scale)
+		-- Turret and gun are aimed by their own CFrames, so they are not placed by pivot.
+		local turret =
+			piece(model, if siege then "SiegeTop" else "TankTop", "Turret", CFrame.identity, scale)
+		local barrel = piece(
 			model,
-			"Hull",
-			Vector3.new(12, 4, 18),
-			Color3.fromRGB(63, 83, 55),
-			Enum.Material.Metal
-		)
-		hull.CFrame = CFrame.new(0, 2.5, 0)
-		local tracksLeft = makePart(
-			model,
-			"LeftTrack",
-			Vector3.new(3, 3, 20),
-			Color3.fromRGB(32, 35, 32),
-			Enum.Material.DiamondPlate
-		)
-		tracksLeft.CFrame = CFrame.new(-6, 1.5, 0)
-		local tracksRight = tracksLeft:Clone()
-		tracksRight.Name = "RightTrack"
-		tracksRight.CFrame = CFrame.new(6, 1.5, 0)
-		tracksRight.Parent = model
-		local turret = makePart(
-			model,
-			"Turret",
-			Vector3.new(7, 3, 8),
-			Color3.fromRGB(72, 94, 61),
-			Enum.Material.Metal
-		)
-		turret.CFrame = CFrame.new(0, 5.5, 0)
-		local barrel = makePart(
-			model,
+			if siege then "SiegeGun" else "TankGun",
 			VehicleContract.Authoring.BarrelName,
-			Vector3.new(1.4, 1.4, 12),
-			Color3.fromRGB(48, 58, 45),
-			Enum.Material.Metal
+			CFrame.identity,
+			scale
 		)
-		barrel.CFrame = CFrame.new(0, 5.7, -8)
+		turret.CFrame, barrel.CFrame = VehicleAim.Pose(
+			Vector3.new(0, TURRET_RING * scale + turret.Size.Y / 2, 0),
+			turret.Size,
+			barrel.Size,
+			-Vector3.zAxis
+		)
 		aimPart = turret
 		barrelPart = barrel
-		local hullMesh = meshPart(model, "TankHull", "Hull", TANK_SCALE * unit.scale)
-		local turretMesh = meshPart(model, "TankTurret", "Turret", TANK_SCALE * unit.scale)
-		local barrelMesh = meshPart(
-			model,
-			"TankBarrel",
-			VehicleContract.Authoring.BarrelName,
-			TANK_SCALE * unit.scale
-		)
-		if hullMesh and turretMesh and barrelMesh then
-			hullMesh.CFrame = CFrame.new(0, hullMesh.Size.Y / 2, 0)
-			turretMesh.CFrame = CFrame.new(0, hullMesh.Size.Y + turretMesh.Size.Y * 0.36, 0.6)
-			barrelMesh.CFrame = turretMesh.CFrame
-				* CFrame.new(0, 0, -(turretMesh.Size.Z + barrelMesh.Size.Z) / 2 + 1)
-			for _, plain in { hull, tracksLeft, tracksRight, turret, barrel } do
-				plain:Destroy()
-			end
-			aimPart = turretMesh
-			barrelPart = barrelMesh
-		end
-
-		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * unit.scale)
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * scale)
 	else
-		local body = makePart(
+		local foot = CFrame.new(0, -GUNSHIP_MIDDLE * scale, 0)
+		aimPart = piece(model, "Gunship", "Fuselage", foot, scale)
+		lights(model, "Gunship", foot, scale)
+		piece(model, "HeliBlades", "Rotor", foot * CFrame.new(0, GUNSHIP_ROTOR * scale, 0), scale)
+		piece(
 			model,
-			"Fuselage",
-			Vector3.new(8, 6, 17),
-			Color3.fromRGB(54, 67, 75),
-			Enum.Material.Metal
+			"TailBlades",
+			"TailRotor",
+			foot * CFrame.new(GUNSHIP_TAIL_ROTOR * scale),
+			scale
 		)
-		body.CFrame = CFrame.new(0, 0, 0)
-		local tail = makePart(
-			model,
-			"Tail",
-			Vector3.new(2.5, 2.5, 14),
-			Color3.fromRGB(47, 58, 65),
-			Enum.Material.Metal
-		)
-		tail.CFrame = CFrame.new(0, 1, 14)
-		local rotor = makePart(
-			model,
-			"Rotor",
-			Vector3.new(28, 0.35, 2),
-			Color3.fromRGB(28, 31, 34),
-			Enum.Material.Metal
-		)
-		rotor.CFrame = CFrame.new(0, 5, 0)
-		local skids = makePart(
-			model,
-			"Skids",
-			Vector3.new(10, 0.5, 12),
-			Color3.fromRGB(28, 31, 34),
-			Enum.Material.Metal
-		)
-		skids.CFrame = CFrame.new(0, -4, 1)
-		aimPart = body
-		local bodyMesh = meshPart(model, "HeliBody", "Fuselage", HELICOPTER_SCALE * unit.scale)
-		if bodyMesh then
-			body:Destroy()
-			tail:Destroy()
-			skids:Destroy()
-			bodyMesh.CFrame = CFrame.new(0, -1, 0)
-			rotor.CFrame = CFrame.new(0, bodyMesh.Size.Y / 2 - 0.4, -1)
-			aimPart = bodyMesh
-		end
-		local crossRotor = rotor:Clone()
-		crossRotor.CFrame = rotor.CFrame * CFrame.Angles(0, math.pi / 2, 0)
-		crossRotor.Parent = model
 		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 0.4, -3))
 	end
 	model.PrimaryPart = root

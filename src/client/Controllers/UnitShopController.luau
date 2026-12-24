@@ -354,13 +354,13 @@ function UnitShopController:_refreshChip(shop: Instance?)
 		return
 	end
 	local device = Buttons.Device()
-	local key = if device == "Touch"
-		then "TAP TO CHANGE"
-		else Buttons.Name(if device == "Gamepad" then KEY.DPadDown else KEY.G)
 	local tier = number(shop, SHOP.Tier, 1)
+	local change = if strike then "CALL BACK" else "SEND TO ATTACK"
 	chip.Text = `{units}/{UnitContract.Capacity[tier]} UNITS {if strike
 		then "ATTACKING"
-		else "GUARDING"}\n{key}`
+		else "GUARDING"}\n{if device == "Touch"
+		then `TAP: {change}`
+		else `{Buttons.Name(if device == "Gamepad" then KEY.DPadDown else KEY.G)}: {change}`}`
 	chip.TextColor3 = if strike then COLOR_AMBER else COLOR_TEXT
 end
 
@@ -436,7 +436,7 @@ function UnitShopController:_press(index: number)
 end
 
 function UnitShopController:_build(gui: ScreenGui)
-	local chip = button(gui, "UnitOrders", UDim2.new(), UDim2.fromOffset(150, 44))
+	local chip = button(gui, "UnitOrders", UDim2.new(), UDim2.fromOffset(172, 44))
 	chip.AnchorPoint = Vector2.new(1, 0)
 	chip.BackgroundColor3 = COLOR_BG
 	chip.BackgroundTransparency = 0.1

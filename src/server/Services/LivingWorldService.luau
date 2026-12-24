@@ -11,7 +11,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local TerrainSculptor = require(script.Parent.Parent.World.TerrainSculptor)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Seating = require(ReplicatedStorage.Shared.World.Seating)
@@ -580,6 +579,13 @@ function LivingWorldService:Start()
 	local factoryTemplate: Model? = nil
 	local kept = {} :: { Instance }
 	if authored then
+		-- Signs that helped whoever laid the map out. They show through walls, so
+		-- players saw "TEMP FACTORY CAPTURE" across the whole island.
+		for _, descendant in authored:GetDescendants() do
+			if descendant:IsA("BillboardGui") then
+				descendant:Destroy()
+			end
+		end
 		for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
 			local archetype = tagged:GetAttribute(TurretContract.Attribute.Archetype)
 			if
@@ -621,18 +627,6 @@ function LivingWorldService:Start()
 		folder:SetAttribute(name, nil)
 	end
 
-	for _, name in
-		{
-			"HeliBody",
-			"HeliTailRotor",
-			"ReconBuggy",
-			"TankHull",
-			"TankTurret",
-			"TankBarrel",
-		}
-	do
-		task.spawn(PropKit.Load, name)
-	end
 	local plan = WorldPlan.Get()
 	local terrainSeconds = TerrainSculptor.Build(workspace.Terrain, plan)
 	self:_buildCities(world, plan)

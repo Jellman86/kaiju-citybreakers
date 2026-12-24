@@ -132,19 +132,19 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 	if wait > 0 then
 		label = `REPAIR IN {math.ceil(wait)}s`
 	elseif pts < repair.Cost then
-		label = `REPAIR: NEED {repair.Cost}`
+		label = `REPAIR CORE\nNEEDS {repair.Cost} POINTS`
 	elseif not near then
-		label = "REPAIR: GET CLOSER"
+		label = "REPAIR CORE\nGET CLOSER TO IT"
 	elseif ControlMode.Get() ~= "OnFoot" then
-		label = "REPAIR: GET OUT FIRST"
+		label = "REPAIR CORE\nGET OUT FIRST"
 	else
 		local device = Buttons.Device()
 		local key = if device == "Touch"
 			then ""
-			else `\n{Buttons.Name(
+			else `{Buttons.Name(
 				if device == "Gamepad" then Enum.KeyCode.DPadLeft else Enum.KeyCode.H
-			)}`
-		label = `REPAIR CORE ({repair.Cost}){key}`
+			)}: `
+		label = `{key}REPAIR CORE\n{repair.Cost} POINTS`
 		ready = true
 	end
 	repairBtn.Active = ready
@@ -280,7 +280,7 @@ function EvacuationController:Start()
 	repairBtn.Name = "RepairCoreButton"
 	repairBtn.AnchorPoint = Vector2.new(1, 0)
 	repairBtn.Position = UDim2.new(1, -12, 0, 220)
-	repairBtn.Size = UDim2.fromOffset(148, 44)
+	repairBtn.Size = UDim2.fromOffset(172, 44)
 	repairBtn.BackgroundColor3 = COLOR_PANEL
 	repairBtn.BackgroundTransparency = 0.14
 	repairBtn.BorderSizePixel = 0

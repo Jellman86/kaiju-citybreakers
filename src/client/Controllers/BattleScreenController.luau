@@ -10,10 +10,11 @@ local Workspace = game:GetService("Workspace")
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Bar = require(script.Parent.Parent.Bar)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 type RoundSnapshot = Types.RoundSnapshot
-type Bar = { name: TextLabel, fill: Frame, frame: Frame }
+type Row = { name: TextLabel, bar: Bar.Bar, frame: Frame }
 
 local player = Players.LocalPlayer
 local COLOR = UiKit.Color
@@ -27,7 +28,7 @@ local MOST_CITIES = 4
 
 local BattleScreenController = {}
 
-local function makeBar(parent: Instance, y: number): Bar
+local function makeBar(parent: Instance, y: number): Row
 	local frame = Instance.new("Frame")
 	frame.Position = UDim2.fromOffset(0, y)
 	frame.Size = UDim2.new(1, 0, 0, 44)
@@ -37,26 +38,14 @@ local function makeBar(parent: Instance, y: number): Bar
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.TextWrapped = false
-	local back = Instance.new("Frame")
-	back.Position = UDim2.fromOffset(0, 25)
-	back.Size = UDim2.new(1, 0, 0, 12)
-	back.BackgroundColor3 = COLOR.Panel
-	back.BorderSizePixel = 0
-	back.Parent = frame
-	UiKit.Corner(back, 6)
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BorderSizePixel = 0
-	fill.Parent = back
-	UiKit.Corner(fill, 6)
-	return { name = name, fill = fill, frame = frame }
+	local bar = Bar.New(frame, UDim2.fromOffset(0, 25), UDim2.new(1, 0, 0, 12))
+	return { name = name, bar = bar, frame = frame }
 end
 
-local function setBar(bar: Bar, words: string, fraction: number, color: Color3)
-	bar.frame.Visible = true
-	bar.name.Text = words
-	bar.fill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
-	bar.fill.BackgroundColor3 = color
+local function setBar(row: Row, words: string, fraction: number, color: Color3)
+	row.frame.Visible = true
+	row.name.Text = words
+	row.bar.Set(fraction, color)
 end
 
 function BattleScreenController.Start(roundController: any, tacticalMap: any)

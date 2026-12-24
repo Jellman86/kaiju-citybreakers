@@ -1,12 +1,15 @@
 --!strict
 
--- Tells a commander what the nearest emplacement needs from them: how to take
+-- Tells a commander what the nearest gun or factory needs from them: how to take
 -- it, how the capture is going, or how much punishment it can still stand.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Bar = require(script.Parent.Parent.Bar)
+local ControlMode = require(script.Parent.Parent.ControlMode)
+local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -17,9 +20,9 @@ local player = Players.LocalPlayer
 -- Inside the 30 studs at which the server accepts a gunner.
 local PROMPT_REACH = 28
 local NOTICE_RANGE = 46
+local FACTORY_RANGE = 46
 local BLUE = Color3.fromRGB(65, 177, 255)
 local AMBER = Color3.fromRGB(255, 186, 62)
-local RED = Color3.fromRGB(239, 82, 72)
 local NAMES: { [string]: string } = table.freeze({
 	MachineGun = "MACHINE GUN",
 	Minigun = "MINIGUN",
@@ -44,28 +47,51 @@ local function numberAttribute(model: Instance, name: string, fallback: number):
 	return if type(value) == "number" then value else fallback
 end
 
-local function describe(turret: Model): (string, number, Color3)
+local function yardOf(factory: Model): Vector3
+	local zone = factory:FindFirstChild(FactoryContract.Authoring.CaptureZoneName, true)
+	return if zone and zone:IsA("BasePart") then zone.Position else factory:GetPivot().Position
+end
+
+-- Words, how full the bar is, and its colour. Nothing for a factory that is
+-- already ours: its own console says the rest.
+local function describe(model: Model): (string?, number, Color3)
+	if CollectionService:HasTag(model, FactoryContract.Tag) then
+		local attribute = FactoryContract.Attribute
+		local state = model:GetAttribute(attribute.State)
+		if
+			state == FactoryContract.State.Destroyed
+			or model:GetAttribute(attribute.OwnerTeam) == FactoryContract.Team.Human
+			or model:GetAttribute("HomeCityId") ~= player:GetAttribute("AssignedCityId")
+		then
+			return nil, 0, AMBER
+		end
+		local progress = numberAttribute(model, attribute.CaptureProgress, 0)
+		if state == FactoryContract.State.Capturing then
+			return `CAPTURING FACTORY  •  {math.floor(progress * 100)}%`, progress, BLUE
+		end
+		return "FACTORY  •  STAND IN THE RING", progress, AMBER
+	end
 	local attributes = TurretContract.Attribute
-	local archetype = turret:GetAttribute(attributes.Archetype)
+	local archetype = model:GetAttribute(attributes.Archetype)
 	local name = if type(archetype) == "string" then NAMES[archetype] or "GUN" else "GUN"
-	local health = numberAttribute(turret, attributes.Health, 1)
-	local maximum = math.max(1, numberAttribute(turret, attributes.MaxHealth, 1))
+	local health = numberAttribute(model, attributes.Health, 1)
+	local maximum = math.max(1, numberAttribute(model, attributes.MaxHealth, 1))
 	if health <= 0 then
-		return `{name}  •  DESTROYED`, 0, RED
+		return `{name}  •  DESTROYED`, 0, Bar.Color.Bad
 	end
-	if turret:GetAttribute(attributes.OwnerTeam) == PlayerRole.Human then
-		local fraction = math.clamp(health / maximum, 0, 1)
-		return `{name}  •  TIER {numberAttribute(turret, attributes.Tier, 1)}  •  {math.ceil(
-			fraction * 100
+	if model:GetAttribute(attributes.OwnerTeam) == PlayerRole.Human then
+		local share = health / maximum
+		return `{name}  •  TIER {numberAttribute(model, attributes.Tier, 1)}  •  {math.ceil(
+			share * 100
 		)}%`,
-			fraction,
-			if fraction > 0.4 then BLUE else RED
+			share,
+			Bar.HealthColor(share)
 	end
-	if turret:GetAttribute(attributes.CaptureState) == TurretContract.State.Capturing then
-		local progress = math.clamp(numberAttribute(turret, attributes.CaptureProgress, 0), 0, 1)
+	if model:GetAttribute(attributes.CaptureState) == TurretContract.State.Capturing then
+		local progress = numberAttribute(model, attributes.CaptureProgress, 0)
 		return `CAPTURING {name}  •  {math.floor(progress * 100)}%`, progress, BLUE
 	end
-	return `{name}  •  STAND IN RING TO CAPTURE`, 0, AMBER
+	return `{name}  •  STAND IN THE RING`, 0, AMBER
 end
 
 function TurretStatusController:Start()
@@ -79,7 +105,6 @@ function TurretStatusController:Start()
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	panel.Position = UDim2.new(0.5, 0, 1, -126)
 	panel.Size = UDim2.fromOffset(330, 44)
 	panel.BackgroundColor3 = Color3.fromRGB(13, 18, 28)
 	panel.BackgroundTransparency = 0.18
@@ -89,8 +114,8 @@ function TurretStatusController:Start()
 	HudScale.Attach(panel, 0.85)
 	HudScale.Bind(panel, function()
 		panel.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, -35, 1, -106)
-			else UDim2.new(0.5, 0, 1, -126)
+			then UDim2.new(0.5, -35, 1, -100)
+			else UDim2.new(0.5, 0, 1, -138)
 	end)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
@@ -106,22 +131,8 @@ function TurretStatusController:Start()
 	label.TextColor3 = Color3.fromRGB(241, 245, 249)
 	label.Parent = panel
 
-	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(12, 29)
-	track.Size = UDim2.new(1, -24, 0, 7)
-	track.BackgroundColor3 = Color3.fromRGB(42, 52, 68)
-	track.BorderSizePixel = 0
-	track.Parent = panel
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.Parent = track
-	for _, bar in { track, fill } do
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(1, 0)
-		round.Parent = bar
-	end
+	local bar = Bar.New(panel, UDim2.fromOffset(12, 28), UDim2.new(1, -24, 0, 8))
+	local shown: Model? = nil
 
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self._accumulator += dt
@@ -132,14 +143,14 @@ function TurretStatusController:Start()
 
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local flying = player:GetAttribute("ActiveMobilityVehicleId")
 		if
 			not root
 			or not root:IsA("BasePart")
 			or not PlayerRole.IsHuman(player)
 			or player:GetAttribute("RoundActive") ~= true
 			or player:GetAttribute("PlacingGun") == true
-			or (type(flying) == "string" and flying ~= "")
+			-- Its own health is on the panel below while somebody is on it.
+			or ControlMode.Get() ~= "OnFoot"
 		then
 			panel.Visible = false
 			return
@@ -166,8 +177,18 @@ function TurretStatusController:Start()
 				self._owned[turret] = nil
 			end
 		end
+		for _, factory in CollectionService:GetTagged(FactoryContract.Tag) do
+			local distance = if factory:IsA("Model") and describe(factory)
+				then (yardOf(factory) - root.Position).Magnitude
+				else math.huge
+			if distance < math.min(nearestDistance, FACTORY_RANGE) then
+				nearest, nearestDistance = factory :: Model, distance
+			end
+		end
 		panel.Visible = nearest ~= nil
-		local anchor = nearest and nearest:FindFirstChild("PromptAnchor", true)
+		local anchor = nearest
+			and CollectionService:HasTag(nearest, TurretContract.Tag)
+			and nearest:FindFirstChild("PromptAnchor", true)
 		local camera = workspace.CurrentCamera
 		if anchor and anchor:IsA("Attachment") and camera then
 			-- Roblox hides a prompt whose anchor is off screen, and a gun this
@@ -179,14 +200,17 @@ function TurretStatusController:Start()
 				else pivot + Vector3.new(0, 6, 0)
 		end
 		if nearest then
-			local text, progress, color = describe(nearest)
-			-- "Yours, undamaged" is not worth the middle of a phone screen.
-			if HudScale.IsCompact() and progress >= 1 then
+			local text, progress, color = describe(nearest :: Model)
+			-- A phone needs the room for what can be done with a gun that is ours.
+			if
+				HudScale.IsCompact()
+				and nearest:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+			then
 				panel.Visible = false
 			end
-			label.Text = text
-			fill.Size = UDim2.fromScale(progress, 1)
-			fill.BackgroundColor3 = color
+			label.Text = text or ""
+			bar.Set(progress, color, shown ~= nearest)
+			shown = nearest
 		end
 	end)
 end

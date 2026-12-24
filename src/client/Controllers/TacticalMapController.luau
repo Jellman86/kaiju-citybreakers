@@ -13,7 +13,9 @@ local UserInputService = game:GetService("UserInputService")
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
+local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -24,7 +26,6 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local PanelState = require(script.Parent.Parent.PanelState)
-local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local TacticalMapController = {}
@@ -81,7 +82,7 @@ type Surface = {
 	scale: number,
 	buildings: { [string]: Frame },
 }
-type CoreRow = { frame: Frame, name: TextLabel, fill: Frame, detail: TextLabel }
+type CoreRow = { frame: Frame, name: TextLabel, bar: Bar.Bar, detail: TextLabel }
 
 local function corner(parent: Instance, radius: number)
 	local instance = Instance.new("UICorner")
@@ -290,8 +291,6 @@ function TacticalMapController.new(roundController: any)
 	self._closeButton = nil :: TextButton?
 	self._coreColumn = nil :: Frame?
 	self._coreRows = {} :: { CoreRow }
-	self._objective = nil :: TextLabel?
-	self._objectiveArrow = nil :: TextLabel?
 	self._pad = nil :: any
 	self._open = false
 	self._clock = 0
@@ -552,20 +551,13 @@ function TacticalMapController:_updateCoreRows()
 			name.Size = UDim2.new(1, -20, 0, 18)
 			name.TextXAlignment = Enum.TextXAlignment.Left
 			name.TextTruncate = Enum.TextTruncate.AtEnd
-			local back =
-				piece(frame, UDim2.new(0.5, 0, 0, 33), UDim2.new(1, -20, 0, 8), rgb(36, 44, 58), 1)
-			corner(back, 4)
-			local fill = Instance.new("Frame")
-			fill.BorderSizePixel = 0
-			fill.Size = UDim2.fromScale(1, 1)
-			fill.Parent = back
-			corner(fill, 4)
+			local bar = Bar.New(frame, UDim2.fromOffset(10, 29), UDim2.new(1, -20, 0, 8))
 			local detail = text(frame, "", 11, COLOR_MUTED)
 			detail.Position = UDim2.fromOffset(10, 41)
 			detail.Size = UDim2.new(1, -20, 0, 16)
 			detail.TextXAlignment = Enum.TextXAlignment.Left
 			detail.TextTruncate = Enum.TextTruncate.AtEnd
-			row = { frame = frame, name = name, fill = fill, detail = detail }
+			row = { frame = frame, name = name, bar = bar, detail = detail }
 			self._coreRows[index] = row
 		end
 		local fraction = if core.maxHealth > 0
@@ -577,11 +569,7 @@ function TacticalMapController:_updateCoreRows()
 		row.frame.Position = UDim2.fromOffset(0, 26 + (index - 1) * (height + 8))
 		row.detail.Visible = height >= 60
 		row.name.Text = string.upper(core.displayName)
-		row.fill.Size = UDim2.fromScale(if destroyed then 0 else fraction, 1)
-		row.fill.BackgroundColor3 = if fraction < 0.4
-			then COLOR_RED
-			elseif fraction < 1 then COLOR_AMBER
-			else COLOR_CYAN
+		row.bar.Set(if destroyed then 0 else fraction, Bar.HealthColor(fraction))
 		local owner = Players:GetPlayerByUserId(core.ownerUserId)
 		row.detail.Text = if destroyed
 			then "Core destroyed"
@@ -683,33 +671,21 @@ function TacticalMapController:Mirror(parent: Frame, isSeen: () -> boolean)
 	task.spawn(drawSurface, surface.canvas, false)
 end
 
-function TacticalMapController:IsOpen(): boolean
-	return self._open
-end
-
 function TacticalMapController:_updateObjective()
-	local marker, arrow = self._objective, self._objectiveArrow
-	local camera, gui = workspace.CurrentCamera, self._gui
-	if not marker or not arrow or not camera or not gui then
-		return
-	end
+	local camera = workspace.CurrentCamera
 	local target, name = self:_objectiveTarget()
-	local distance = if target then (target - camera.CFrame.Position).Magnitude else 0
-	if not target or self._open or distance < 170 then
-		marker.Visible = false
-		arrow.Visible = false
+	local distance = if target and camera then (target - camera.CFrame.Position).Magnitude else 0
+	if not target or distance < 170 then
+		MarkerLayer.Hide("Core")
 		return
 	end
-	local placement = ScreenMarker.Place(gui, camera, target + Vector3.new(0, 90, 0), 58)
-	local position, direction = placement.position, placement.direction
-	if not placement.inside then
-		arrow.Rotation = math.deg(math.atan2(direction.Y, direction.X)) + 90
-		arrow.Position = UDim2.fromOffset(position.X, position.Y - 28)
-	end
-	arrow.Visible = not placement.inside
-	marker.Position = UDim2.fromOffset(position.X, position.Y)
-	marker.Text = `◆ {name}  {math.round(distance)}m`
-	marker.Visible = true
+	MarkerLayer.Show("Core", {
+		world = target + Vector3.new(0, 90, 0),
+		text = name,
+		color = COLOR_CYAN,
+		priority = MarkerLayer.Priority.Core,
+		distance = distance,
+	})
 end
 
 function TacticalMapController:_build(gui: ScreenGui)
@@ -754,29 +730,6 @@ function TacticalMapController:_build(gui: ScreenGui)
 	end
 	syncHint()
 	table.insert(self._connections, InputKind.Changed:Connect(syncHint))
-
-	local objective = text(gui, "", 13, COLOR_TEXT)
-	objective.Name = "ObjectiveMarker"
-	objective.AnchorPoint = Vector2.new(0.5, 0.5)
-	objective.AutomaticSize = Enum.AutomaticSize.X
-	objective.Size = UDim2.fromOffset(0, 26)
-	objective.BackgroundColor3 = rgb(12, 74, 82)
-	objective.BackgroundTransparency = 0.15
-	objective.BorderSizePixel = 0
-	objective.Visible = false
-	corner(objective, 13)
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = objective
-	self._objective = objective
-	HudScale.Attach(objective, 0.78)
-	local arrow = text(gui, "▲", 20, COLOR_CYAN)
-	arrow.Name = "ObjectiveArrow"
-	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
-	arrow.Size = UDim2.fromOffset(24, 24)
-	arrow.Visible = false
-	self._objectiveArrow = arrow
 
 	local panel = Instance.new("Frame")
 	panel.Name = "TacticalMap"

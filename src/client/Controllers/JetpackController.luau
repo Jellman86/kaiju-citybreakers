@@ -10,7 +10,6 @@ local RunService = game:GetService("RunService")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local ControlMode = require(script.Parent.Parent.ControlMode)
-local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -40,7 +39,6 @@ local burning = false
 local touchHeld = false
 local walkSpeed: number? = nil
 local pad: ActionPad.Pad? = nil
-local bar: Frame, fill: Frame
 
 local function body(owner: Player): (Model?, Humanoid?, BasePart?)
 	local character = owner.Character
@@ -249,31 +247,9 @@ local function drawFlames()
 	end
 end
 
-local function buildBar()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "JetpackHud"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 7
-	gui.Parent = player:WaitForChild("PlayerGui")
-	bar = Instance.new("Frame")
-	bar.Name = "Fuel"
-	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.fromScale(0.5, 0.7)
-	bar.Size = UDim2.fromOffset(150, 10)
-	bar.BackgroundColor3 = Color3.fromRGB(13, 18, 28)
-	bar.BackgroundTransparency = 0.25
-	bar.Visible = false
-	bar.Parent = gui
-	HudScale.Attach(bar, 0.85)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = bar
-	fill = Instance.new("Frame")
-	fill.BorderSizePixel = 0
-	fill.Position = UDim2.fromOffset(2, 2)
-	fill.Size = UDim2.new(1, -4, 1, -4)
-	fill.Parent = bar
-	corner:Clone().Parent = fill
+-- What is left in the tank, or nothing while there is no jetpack to use.
+function JetpackController.Fuel(): number?
+	return if pad then fuel else nil
 end
 
 -- Roblox's own jump button, on a touch screen.
@@ -307,7 +283,6 @@ local function watchTouchJump()
 end
 
 function JetpackController.Start()
-	buildBar()
 	task.spawn(watchTouchJump)
 	ControlMode.OnChanged(sync)
 	for _, attribute in { "RoundActive", PlayerRole.Attribute, "RespawnAt" } do
@@ -321,10 +296,6 @@ function JetpackController.Start()
 	RunService.PreSimulation:Connect(fly)
 	local clock = 0
 	RunService.Heartbeat:Connect(function(dt)
-		bar.Visible = pad ~= nil and fuel < 0.995 and not PanelState.TakesInput()
-		fill.Size = UDim2.new(math.max(0.02, fuel), -4, 1, -4)
-		fill.BackgroundColor3 = Color3.fromRGB(255, 96, 72)
-			:Lerp(Color3.fromRGB(62, 214, 200), math.min(1, fuel * 2))
 		clock += dt
 		if clock >= LOOK_SECONDS then
 			clock = 0

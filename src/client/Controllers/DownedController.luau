@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PanelState = require(script.Parent.Parent.PanelState)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
@@ -38,7 +39,7 @@ function DownedController.new(roundController: any)
 		_gui = nil :: ScreenGui?,
 		_count = nil :: TextLabel?,
 		_tip = nil :: TextLabel?,
-		_fill = nil :: Frame?,
+		_bar = nil :: Bar.Bar?,
 		_startedAt = 0,
 		_length = 1,
 		_angle = 0,
@@ -91,23 +92,7 @@ function DownedController:_build()
 	local tip = label(card, 14, MUTED, 98, 38)
 	tip.Font = Enum.Font.GothamMedium
 	self._tip = tip
-	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(16, 84)
-	track.Size = UDim2.new(1, -32, 0, 7)
-	track.BackgroundColor3 = Color3.fromRGB(36, 44, 58)
-	track.BorderSizePixel = 0
-	track.Parent = card
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = RED
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	for _, bar in { track, fill } do
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(1, 0)
-		round.Parent = bar
-	end
-	self._fill = fill
+	self._bar = Bar.New(card, UDim2.fromOffset(16, 84), UDim2.new(1, -32, 0, 8))
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
 end
@@ -185,8 +170,7 @@ function DownedController:Start()
 					Sfx.Play("Click")
 				end
 			end
-			(self._fill :: Frame).Size =
-				UDim2.fromScale(math.clamp(1 - left / self._length, 0, 1), 1)
+			(self._bar :: Bar.Bar).Set(1 - left / self._length, RED, true)
 			self:_watchCity(dt)
 		end)
 	)

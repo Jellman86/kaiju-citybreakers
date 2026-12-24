@@ -115,6 +115,8 @@ local function build(model: Model): Entry?
 			entry.written[index] = part.CFrame
 			if part.Name == "Rotor" then
 				entry.rotors[index] = true
+			elseif part.Name == "TailRotor" then
+				entry.rotors[index] = false
 			elseif part.Name == "Wheel" or part.Name == "SteeringWheel" then
 				entry.wheels[index] = part.Name == "SteeringWheel"
 			elseif part.Name == "Turret" then
@@ -277,7 +279,9 @@ local function draw(entry: Entry, dt: number, now: number)
 	for index, part in entry.parts do
 		local offset = entry.offsets[index]
 		local target
-		if entry.rotors[index] then
+		if entry.rotors[index] == false then
+			target = frame * offset * CFrame.Angles(rotorAngle, 0, 0)
+		elseif entry.rotors[index] then
 			target = frame
 				* CFrame.new(offset.Position)
 				* CFrame.Angles(0, rotorAngle, 0)

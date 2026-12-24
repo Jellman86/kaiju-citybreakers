@@ -10,7 +10,6 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
@@ -41,6 +40,8 @@ type MobilityRecord = {
 }
 
 local RESPAWN_SECONDS = 15
+local SKYLARK_GLOW = Color3.fromRGB(255, 236, 170)
+local SKYLARK_FOOT = CFrame.new(0, -4.4, 0)
 local BUGGY_GLOW = Color3.fromRGB(255, 214, 120)
 -- Where the wheels turn, measured from the ground in the middle of the buggy.
 local BUGGY_AXLES = table.freeze({
@@ -125,17 +126,10 @@ function TransportService:_buildVehicle(
 		Enum.Material.Metal
 	)
 	model.PrimaryPart = root
-	-- The simple root stays as the hit volume; the mesh is what players see.
-	local body = if isHeli then PropKit.Clone("HeliBody", 1.75) else nil
-	if body then
-		root.Transparency = 1
-		root.CastShadow = false
-		body.CFrame = CFrame.new(0, 4.2, 0)
-		body.Parent = model
-	end
+	-- The simple root stays as the hit volume; the props are what players see.
+	root.Transparency = 1
+	root.CastShadow = false
 	if not isHeli then
-		root.Transparency = 1
-		root.CastShadow = false
 		PropPieces.PlaceLit("Buggy", CFrame.identity, model, BUGGY_GLOW)
 		for name, axle in BUGGY_AXLES do
 			for _, side in { -1, 1 } do
@@ -147,23 +141,13 @@ function TransportService:_buildVehicle(
 		end
 	end
 	if isHeli then
-		for blade = 0, 1 do
-			local rotor = makePart(
-				model,
-				"Rotor",
-				Vector3.new(27, 0.3, 1.8),
-				CFrame.new(0, 11.8, -1) * CFrame.Angles(0, blade * math.pi / 2, 0),
-				Color3.fromRGB(36, 42, 48),
-				Enum.Material.Metal
-			)
-			rotor.CanCollide = false
-			rotor.CanQuery = false
-		end
-		local tail = PropKit.Clone("HeliTailRotor", 1.6)
-		if tail then
-			tail.CFrame = CFrame.new(1.1, 8, 12.6) * CFrame.Angles(0, math.pi / 2, 0)
-			tail.Parent = model
-		end
+		PropPieces.PlaceLit("Skylark", SKYLARK_FOOT, model, SKYLARK_GLOW)
+		-- Clients spin these by name.
+		local rotor = PropPieces.Place("HeliBlades", SKYLARK_FOOT * CFrame.new(0, 12.3, 0), model)
+		rotor.Name = "Rotor"
+		local tail =
+			PropPieces.Place("TailBlades", SKYLARK_FOOT * CFrame.new(1.3, 9.4, 18.6), model)
+		tail.Name = "TailRotor"
 	end
 
 	local seat = Instance.new("VehicleSeat")

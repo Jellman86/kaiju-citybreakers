@@ -8,9 +8,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
-local HudScale = require(script.Parent.Parent.HudScale)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 
@@ -22,8 +21,6 @@ local CRATE_HEIGHT = 6.4
 local BEAM_HEIGHT = 170
 -- The marker steps aside once the crate itself is easy to see.
 local MARKER_HIDE_DISTANCE = 45
--- Clear of the kaiju marker and the core marker when all three share an edge.
-local MARKER_LIFT = 116
 
 type Crate = {
 	model: Model,
@@ -41,15 +38,12 @@ local player = Players.LocalPlayer
 local SupplyDropController = {}
 SupplyDropController.__index = SupplyDropController
 
-function SupplyDropController.new(roundController: any, tacticalMapController: any)
+function SupplyDropController.new(roundController: any)
 	return setmetatable({
 		_roundController = roundController,
-		_map = tacticalMapController,
 		_crates = {} :: { [Instance]: Crate },
 		_connections = {} :: { RBXScriptConnection },
 		_folder = nil :: Folder?,
-		_gui = nil :: ScreenGui?,
-		_marker = nil :: TextLabel?,
 	}, SupplyDropController)
 end
 
@@ -299,16 +293,11 @@ function SupplyDropController:_animate()
 end
 
 function SupplyDropController:_updateMarker()
-	local marker, gui = self._marker, self._gui
-	local camera = workspace.CurrentCamera
-	if not marker or not gui or not camera then
-		return
-	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local best: Crate? = nil
 	local bestDistance = math.huge
-	if root and root:IsA("BasePart") and PlayerRole.IsHuman(player) and not self._map:IsOpen() then
+	if root and root:IsA("BasePart") and PlayerRole.IsHuman(player) then
 		local cityId = player:GetAttribute("AssignedCityId")
 		for record, crate in self._crates do
 			local distance = (crate.position - root.Position).Magnitude
@@ -318,18 +307,16 @@ function SupplyDropController:_updateMarker()
 		end
 	end
 	if not best or bestDistance < MARKER_HIDE_DISTANCE then
-		marker.Visible = false
+		MarkerLayer.Hide("Supplies")
 		return
 	end
-	local placement =
-		ScreenMarker.Place(gui, camera, best.base.Position + Vector3.new(0, 16, 0), MARKER_LIFT)
-	local arrow = if placement.inside
-		then "▼"
-		elseif placement.direction.X < 0 then "◀"
-		else "▶"
-	marker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
-	marker.Text = `{arrow} SUPPLIES {math.round(bestDistance)}m`
-	marker.Visible = true
+	MarkerLayer.Show("Supplies", {
+		world = best.base.Position + Vector3.new(0, 16, 0),
+		text = "SUPPLIES",
+		color = AMBER,
+		priority = MarkerLayer.Priority.Supplies,
+		distance = bestDistance,
+	})
 end
 
 function SupplyDropController:Start()
@@ -337,36 +324,6 @@ function SupplyDropController:Start()
 	folder.Name = "LocalSupplies"
 	folder.Parent = workspace
 	self._folder = folder
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SupplyMarkers"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 4
-	gui.Parent = player:WaitForChild("PlayerGui")
-	self._gui = gui
-	local marker = Instance.new("TextLabel")
-	marker.Name = "SupplyMarker"
-	HudScale.Attach(marker, 0.78)
-	marker.AnchorPoint = Vector2.new(0.5, 0.5)
-	marker.AutomaticSize = Enum.AutomaticSize.X
-	marker.Size = UDim2.fromOffset(0, 26)
-	marker.BackgroundColor3 = rgb(112, 74, 16)
-	marker.BackgroundTransparency = 0.15
-	marker.BorderSizePixel = 0
-	marker.Font = Enum.Font.GothamBold
-	marker.TextSize = 13
-	marker.TextColor3 = rgb(255, 240, 214)
-	marker.Visible = false
-	marker.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 13)
-	corner.Parent = marker
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = marker
-	HudScale.Attach(marker, 0.75)
-	self._marker = marker
 
 	task.spawn(function()
 		local records = SupplyContract.GetFolder()
@@ -393,8 +350,8 @@ function SupplyDropController:Start()
 			if next(self._crates) ~= nil then
 				self:_animate()
 				self:_updateMarker()
-			elseif marker.Visible then
-				marker.Visible = false
+			else
+				MarkerLayer.Hide("Supplies")
 			end
 		end)
 	)
@@ -409,10 +366,6 @@ function SupplyDropController:Destroy()
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil
-	end
-	if self._gui then
-		self._gui:Destroy()
-		self._gui = nil
 	end
 end
 

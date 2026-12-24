@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -115,20 +116,7 @@ function EvolutionController:Start()
 	meterLabel.Text = "ENERGY 0/140"
 	meterLabel.Parent = meter
 
-	local fillBack = Instance.new("Frame")
-	fillBack.Position = UDim2.fromOffset(10, 26)
-	fillBack.Size = UDim2.new(1, -20, 0, 9)
-	fillBack.BackgroundColor3 = Color3.fromRGB(36, 44, 58)
-	fillBack.BorderSizePixel = 0
-	fillBack.Parent = meter
-	addCorner(fillBack, 5)
-
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = COLOR_CYAN
-	fill.BorderSizePixel = 0
-	fill.Parent = fillBack
-	addCorner(fill, 5)
+	local bar = Bar.New(meter, UDim2.fromOffset(10, 26), UDim2.new(1, -20, 0, 9))
 
 	local picker = Instance.new("Frame")
 	picker.Name = "EvolutionPicker"
@@ -307,10 +295,10 @@ function EvolutionController:Start()
 			local nextThresh = EconomyContract.EvolutionThresholds[lVal + 1]
 			if nextThresh then
 				meterLabel.Text = `ENERGY {eVal}/{nextThresh}  (Lv {lVal})`
-				fill.Size = UDim2.fromScale(math.clamp(eVal / nextThresh, 0, 1), 1)
+				bar.Set(eVal / nextThresh, COLOR_CYAN)
 			else
 				meterLabel.Text = `ENERGY {eVal}  (MAX Lv {lVal})`
-				fill.Size = UDim2.fromScale(1, 1)
+				bar.Set(1, COLOR_CYAN)
 			end
 
 			picker.Visible = #self._pendingIds > 0

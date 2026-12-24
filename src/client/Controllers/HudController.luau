@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
+local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -33,6 +34,8 @@ local COLOR_MUTED = Color3.fromRGB(162, 180, 200)
 local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
 local COLOR_AMBER = Color3.fromRGB(255, 186, 62)
 local COLOR_RED = Color3.fromRGB(239, 82, 72)
+-- How long the top bar stays on a core after the last blow to it.
+local CORE_HIT_SECONDS = 5
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -86,6 +89,9 @@ function HudController.new(roundController: any)
 	self._reducedEffects = false
 	self._sfxVolume = 1
 	self._sawActive = false
+	self._coreHealth = {} :: { [string]: number }
+	self._coreHitAt = {} :: { [string]: number }
+	self._coreAbout = ""
 	self._finaleAngle = 0
 	self._finaleStartedAt = nil :: number?
 	self._finaleFocus = nil :: Vector3?
@@ -185,7 +191,7 @@ function HudController:_buildTopBar(parent: ScreenGui)
 	timerLabel.Parent = bar
 
 	-- Two gauges side by side: what the city has left, and what the kaiju has left.
-	local function gauge(name: string, position: UDim2, color: Color3): (TextLabel, Frame, Frame)
+	local function gauge(name: string, position: UDim2, color: Color3): (TextLabel, Bar.Bar, Frame)
 		local holder = Instance.new("Frame")
 		holder.Name = name
 		holder.Position = position
@@ -206,35 +212,21 @@ function HudController:_buildTopBar(parent: ScreenGui)
 		label.Text = ""
 		label.Parent = holder
 
-		local back = Instance.new("Frame")
-		back.Name = "Track"
-		back.Position = UDim2.fromOffset(0, 27)
-		back.Size = UDim2.new(1, 0, 0, 10)
-		back.BackgroundColor3 = Color3.fromRGB(36, 44, 58)
-		back.BorderSizePixel = 0
-		back.Parent = holder
-		addCorner(back, 5)
-
-		local fill = Instance.new("Frame")
-		fill.Name = "Fill"
-		fill.Size = UDim2.fromScale(1, 1)
-		fill.BackgroundColor3 = color
-		fill.BorderSizePixel = 0
-		fill.Parent = back
-		addCorner(fill, 5)
-		return label, fill, holder
+		local strip = Bar.New(holder, UDim2.fromOffset(0, 27), UDim2.new(1, 0, 0, 10))
+		strip.Set(1, color, true)
+		return label, strip, holder
 	end
-	local coreLabel, coreFill, coreGauge = gauge("CoreGauge", UDim2.fromOffset(196, 0), COLOR_CYAN)
-	local hpText, hpFill, hpGauge = gauge("KaijuGauge", UDim2.new(0.5, 96, 0, 0), COLOR_RED)
+	local coreLabel, coreBar, coreGauge = gauge("CoreGauge", UDim2.fromOffset(196, 0), COLOR_CYAN)
+	local hpText, hpBar, hpGauge = gauge("KaijuGauge", UDim2.new(0.5, 96, 0, 0), COLOR_RED)
 
 	return {
 		frame = bar,
 		stageLabel = stageLabel,
 		timerLabel = timerLabel,
 		coreLabel = coreLabel,
-		coreFill = coreFill,
+		coreBar = coreBar,
 		coreGauge = coreGauge,
-		hpFill = hpFill,
+		hpBar = hpBar,
 		hpText = hpText,
 		hpGauge = hpGauge,
 	}
@@ -576,12 +568,31 @@ function HudController:Start()
 			local coreColor = COLOR_CYAN
 			if PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
 				local broken = 0
+				local hit = nil
+				local now = os.clock()
 				for _, core in cores do
 					broken += if core.state == "Destroyed" then 1 else 0
+					local before = self._coreHealth[core.cityId]
+					if before and core.health < before - 0.01 then
+						self._coreHitAt[core.cityId] = now
+					end
+					self._coreHealth[core.cityId] = core.health
+					local hitAt = self._coreHitAt[core.cityId]
+					if hitAt and now - hitAt < CORE_HIT_SECONDS and core.state ~= "Destroyed" then
+						hit = core
+					end
 				end
-				topBar.coreLabel.Text = `CORES BROKEN: {broken}/{#cores}`
-				coreShare = broken / #cores
-				coreColor = if broken > 0 then COLOR_AMBER else COLOR_CYAN
+				if hit then
+					-- The one being broken right now, so every blow is seen to count.
+					coreShare = math.clamp(hit.health / math.max(1, hit.maxHealth), 0, 1)
+					topBar.coreLabel.Text =
+						`{string.upper(hit.displayName)}: {math.ceil(coreShare * 100)}%`
+					coreColor = COLOR_AMBER
+				else
+					topBar.coreLabel.Text = `CORES BROKEN: {broken}/{#cores}`
+					coreShare = broken / #cores
+					coreColor = if broken > 0 then COLOR_AMBER else COLOR_CYAN
+				end
 			else
 				local assignedId = player:GetAttribute("AssignedCityId")
 				local core = cores[1]
@@ -604,17 +615,16 @@ function HudController:Start()
 				end
 			end
 			topBar.coreLabel.TextColor3 = coreColor
-			topBar.coreFill.BackgroundColor3 = coreColor
-			topBar.coreFill.Size = UDim2.fromScale(coreShare, 1)
+			local about = string.match(topBar.coreLabel.Text, "^[^:]*") or ""
+			topBar.coreBar.Set(coreShare, coreColor, about ~= self._coreAbout)
+			self._coreAbout = about
 		end
 
 		local maximum = snapshot.kaijuMaxHealth or 0
-		topBar.hpGauge.Visible = snapshot.phase == "Active"
-			and maximum > 0
-			and (snapshot.phase == "Active" or snapshot.phase == "Results")
+		topBar.hpGauge.Visible = snapshot.phase == "Active" and maximum > 0
 		if topBar.hpGauge.Visible then
 			local frac = math.clamp((snapshot.kaijuHealth or 0) / maximum, 0, 1)
-			topBar.hpFill.Size = UDim2.fromScale(frac, 1)
+			topBar.hpBar.Set(frac, COLOR_RED)
 			topBar.hpText.Text = if PlayerRole.IsKaiju(player)
 				then `YOUR HEALTH: {math.ceil(frac * 100)}%`
 				else `{string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)}: {math.ceil(

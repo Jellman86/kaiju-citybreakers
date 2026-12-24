@@ -24,14 +24,8 @@ local COMPACT_LEFT_CORNER = Vector2.new(262, 156)
 
 export type Placement = { position: Vector2, inside: boolean, direction: Vector2 }
 
--- The position is an offset inside the given gui, whatever insets it uses. A
--- second marker passes a lift so two pointing the same way do not cover each other.
-function ScreenMarker.Place(
-	gui: ScreenGui,
-	camera: Camera,
-	world: Vector3,
-	lift: number?
-): Placement
+-- The position is an offset inside the given gui, whatever insets it uses.
+function ScreenMarker.Place(gui: ScreenGui, camera: Camera, world: Vector3): Placement
 	local inset = GuiService:GetGuiInset()
 	local view = gui.AbsoluteSize
 	local projected = camera:WorldToViewportPoint(world)
@@ -70,7 +64,11 @@ function ScreenMarker.Place(
 		reach.Y / math.max(math.abs(offset.Y), 0.001)
 	)
 	local position = center + offset * scale
-	position -= Vector2.new(0, if position.Y > view.Y / 2 then lift or 0 else -(lift or 0))
+	if position.Y > high.Y - 1 then
+		-- Behind you. The middle of that edge is where you and your health are, so it
+		-- goes to the side you would turn to.
+		position = Vector2.new(if offset.X < 0 then low.X else high.X, position.Y)
+	end
 	if position.X > view.X - corner.X and position.Y < corner.Y then
 		position = Vector2.new(view.X - corner.X, position.Y)
 	end

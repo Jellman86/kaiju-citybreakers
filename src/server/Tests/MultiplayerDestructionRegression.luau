@@ -613,6 +613,8 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local beforeStrike = (humanoidOf(kaiju) :: Humanoid).Health
 			testRemote:FireClient(human, { command = "human_fire", shots = 8, part = kaijuRoot })
 			expect("a laser held on the kaiju calls bombers", 6, phaseIs("Inbound"))
+			-- The kaiju's screen needs a frame or two to draw it.
+			task.wait(0.5)
 			local warned = report(kaiju, "bombers")
 			expect("the kaiju is warned about them", 0, function()
 				return string.find(warned.airstrike, "BOMBERS", 1, true) ~= nil
@@ -902,7 +904,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local offered = report(evacuee, "repair").repairLabel
 			expect("the repair button is ready", 1, function()
 				return type(offered) == "string"
-					and string.sub(offered, 1, 17) == "REPAIR CORE (180)"
+					and string.match(offered, "REPAIR CORE\n180 POINTS$") ~= nil
 			end, function()
 				return tostring(offered)
 			end)

@@ -11,8 +11,8 @@ local Workspace = game:GetService("Workspace")
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -40,7 +40,6 @@ function KaijuIntelController.new(roundController: any)
 	return setmetatable({
 		_roundController = roundController,
 		_gui = nil :: ScreenGui?,
-		_marker = nil :: TextLabel?,
 		_notice = nil :: TextLabel?,
 		_noticeUntil = 0,
 		_wasSpotted = false,
@@ -83,10 +82,9 @@ function KaijuIntelController:_say(message: string, color: Color3)
 end
 
 function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
-	local marker, gui = self._marker :: TextLabel, self._gui :: ScreenGui
 	local camera = Workspace.CurrentCamera
 	if not report or not camera or PlayerRole.IsKaiju(player) then
-		marker.Visible = false
+		MarkerLayer.Hide("Kaiju")
 		return
 	end
 	local place = report.position
@@ -99,18 +97,14 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 		end
 	end
 	place += Vector3.new(0, HEAD_HEIGHT, 0)
-	local placement = ScreenMarker.Place(gui, camera, place)
-	local distance = math.round((place - camera.CFrame.Position).Magnitude)
-	local arrow = if placement.inside
-		then "▼"
-		elseif placement.direction.X < 0 then "◀"
-		else "▶"
-	marker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
-	marker.BackgroundColor3 = if report.spotted then RED else AMBER
-	marker.Text = if report.spotted
-		then `{arrow} KAIJU {distance}m`
-		else `{arrow} LAST SEEN {distance}m`
-	marker.Visible = true
+	MarkerLayer.Show("Kaiju", {
+		world = place,
+		text = if report.spotted then "KAIJU" else "LAST SEEN",
+		color = if report.spotted then RED else AMBER,
+		solid = report.spotted,
+		priority = MarkerLayer.Priority.Kaiju,
+		distance = (place - camera.CFrame.Position).Magnitude,
+	})
 end
 
 -- There is no sense in asking for a scout before there is a factory to build it.
@@ -199,13 +193,9 @@ function KaijuIntelController:Start()
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
-	local marker = pill(gui, "KaijuMarker", 12)
-	marker.AnchorPoint = Vector2.new(0.5, 0.5)
-	self._marker = marker
 	local notice = pill(gui, "Notice", 14)
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	HudScale.Attach(notice, 0.8)
-	HudScale.Attach(marker, 0.78)
 	HudScale.Bind(notice, function()
 		notice.Position = UDim2.new(
 			0.5,

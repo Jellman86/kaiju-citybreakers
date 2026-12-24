@@ -19,6 +19,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
   - Upgrades happened but could not be seen. See Added.
   - Walking onto the commanders' pad while the title card was still closing did nothing until the player stepped off and on again.
   - Brontide's pulse no longer spends its lightning on empty parked vehicles.
+  - Progress bars came and went. Health, capture, fuel and charge now share one bar (`Bar`). A commander always sees their own health, or that of the vehicle or gun they are in. Your own units always show a bar, and anything else shows one for five seconds after it is hurt.
+  - Labels pointing at places covered each other, the sights and the buttons. `MarkerLayer` lays them all out together and shows at most six, or four on a phone.
+  - Building signs such as "TEMP FACTORY CAPTURE" and "CORE" could be read through walls, and Roblox's player list covered the settings button and the map.
 - **From a review before the family playtest:**
   - The hand rocket said "Follows your sights" and never did. It now steers to the crosshair for as long as it flies.
   - The vehicle station counted tanks still being built, or with somebody in them, as free. GET IN could then do nothing, or buy a second one without saying so. It now offers only what can be climbed into, and never spends points under a GET IN label.
@@ -105,6 +108,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- New models for the whole fleet, made in Blender in place of generated ones: a rescue helicopter that waits at each city, a gunship with rockets under its wings, a scout drone, a tank, and a siege tank with a turret and gun of its own. The tail rotor turns. Autumn trees look like trees instead of red crystals.
 - **Airstrikes.** A fourth commander weapon, the laser pointer, bought at the factory. Held on the kaiju for 2.4 seconds it calls three bombers, which need it held there until they drop. Letting it slip sends them away. The kaiju is warned, sees where the bombs will land, and can hide or turn (`AirstrikeRules`, `AirstrikeService`, `AirstrikeController`).
 - **Watch the battle** from the lobby, through the scopes or a button: a camera that circles the kaiju and each city, and climbs when a hill is in the way.
 - **Birds** burst out of the trees when a kaiju comes near, and gulls circle the harbour (`FlockController`). Each player's own device flies them.

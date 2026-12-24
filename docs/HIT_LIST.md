@@ -42,8 +42,10 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 
 ## D. Polish
 
-- [ ] **D2. The ship on the land, and better models.** The quay faced inland. Fixed, and the harbour has a new set of models. Still to do: look at the older generated models one by one.
-- [ ] **D1. Progress bars and other parts of the screen are inconsistent**: sometimes shown, sometimes not.
+- [x] **D2. The ship on the land, and better models.** The quay faced inland. Fixed, and the harbour has a new set of models.
+  - The helicopters, drone, tanks and red trees were the weakest of the older models and have been made again. The cars and the other trees were looked at and kept.
+- [x] **D1. Progress bars and other parts of the screen are inconsistent**: sometimes shown, sometimes not.
+  - One look for every bar, your own health always on screen, and labels that no longer sit on top of each other.
 
 ## E. Who can play
 

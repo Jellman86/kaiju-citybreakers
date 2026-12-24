@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Bar = require(script.Parent.Parent.Bar)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
@@ -20,9 +21,9 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -60,10 +61,8 @@ function GuideController.new(
 		_card = nil :: Frame?,
 		_title = nil :: TextLabel?,
 		_detail = nil :: TextLabel?,
-		_track = nil :: Frame?,
-		_fill = nil :: Frame?,
+		_bar = nil :: Bar.Bar?,
 		_stroke = nil :: UIStroke?,
-		_marker = nil :: TextLabel?,
 		_beacon = nil :: Part?,
 		_step = nil :: GuideRules.Step?,
 		_doneUntil = 0,
@@ -321,9 +320,9 @@ function GuideController:_show(step: GuideRules.Step)
 	(self._title :: TextLabel).TextColor3 = GOLD;
 	(self._stroke :: UIStroke).Color = GOLD;
 	(self._detail :: TextLabel).Text = step.detail
-	local track = self._track :: Frame
-	track.Visible = step.progress ~= nil
-	(self._fill :: Frame).Size = UDim2.fromScale(math.clamp(step.progress or 0, 0, 1), 1)
+	local bar = self._bar :: Bar.Bar
+	bar.frame.Visible = step.progress ~= nil
+	bar.Set(step.progress or 0)
 	if previous and previous.id == step.id then
 		return
 	end
@@ -349,7 +348,7 @@ function GuideController:_celebrate()
 	(self._title :: TextLabel).TextColor3 = GREEN;
 	(self._stroke :: UIStroke).Color = GREEN;
 	(self._detail :: TextLabel).Text = "Done!"
-	(self._track :: Frame).Visible = false
+	(self._bar :: Bar.Bar).frame.Visible = false
 	-- Forgotten, or the next look finds it done again and never moves on.
 	self._step = nil
 	Sfx.Play("Capture")
@@ -399,27 +398,31 @@ function GuideController:_refresh()
 end
 
 function GuideController:_drawMarker()
-	local marker, beacon = self._marker :: TextLabel, self._beacon :: Part
+	local beacon = self._beacon :: Part
 	local gui, camera = self._gui :: ScreenGui, Workspace.CurrentCamera
 	local step = self._step
 	local target = if step and os.clock() >= self._doneUntil then step.target else nil
 	local root = rootPart()
 	if not step or not target or not camera or not root or not gui.Enabled then
-		marker.Visible = false
+		MarkerLayer.Hide("Goal")
 		beacon.Transparency = 1
 		return
 	end
 	local distance = flatDistance(target, root.Position)
 	beacon.Transparency = if distance > 24 then 0.55 else 1
 	beacon.Position = target + Vector3.new(0, BEACON_HEIGHT / 2, 0)
-	local placement = ScreenMarker.Place(gui, camera, target + Vector3.new(0, 22, 0), 30)
-	marker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
-	local arrow = if placement.inside
-		then "▼"
-		elseif placement.direction.X < 0 then "◀"
-		else "▶"
-	marker.Text = `{arrow} {step.targetName or "GO HERE"}  {math.round(distance)}m`
-	marker.Visible = distance > 24
+	if distance <= 24 then
+		MarkerLayer.Hide("Goal")
+		return
+	end
+	MarkerLayer.Show("Goal", {
+		world = target + Vector3.new(0, 22, 0),
+		text = step.targetName or "GO HERE",
+		color = GOLD,
+		solid = true,
+		priority = MarkerLayer.Priority.Goal,
+		distance = distance,
+	})
 end
 
 function GuideController:_build(gui: ScreenGui)
@@ -477,42 +480,9 @@ function GuideController:_build(gui: ScreenGui)
 	detail.Name = "Detail"
 	self._detail = detail
 
-	local track = Instance.new("Frame")
-	track.Name = "Progress"
-	track.Position = UDim2.new(0, 14, 1, -8)
-	track.Size = UDim2.new(1, -28, 0, 4)
-	track.BackgroundColor3 = rgb(46, 56, 74)
-	track.BorderSizePixel = 0
-	track.Parent = card
-	self._track = track
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = GOLD
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.Parent = track
-	self._fill = fill
-
-	local marker = Instance.new("TextLabel")
-	marker.Name = "GuideMarker"
-	marker.AnchorPoint = Vector2.new(0.5, 0.5)
-	marker.AutomaticSize = Enum.AutomaticSize.X
-	marker.Size = UDim2.fromOffset(0, 28)
-	marker.BackgroundColor3 = GOLD
-	marker.BorderSizePixel = 0
-	marker.Font = Enum.Font.GothamBlack
-	marker.TextSize = 13
-	marker.TextColor3 = INK
-	marker.Visible = false
-	marker.Parent = gui
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = marker
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 14)
-	padding.PaddingRight = UDim.new(0, 14)
-	padding.Parent = marker
-	self._marker = marker
-	HudScale.Attach(marker, 0.78)
+	local bar = Bar.New(card, UDim2.new(0, 14, 1, -9), UDim2.new(1, -28, 0, 5))
+	bar.Set(0, GOLD, true)
+	self._bar = bar
 
 	local beacon = Instance.new("Part")
 	beacon.Name = "GuideBeacon"

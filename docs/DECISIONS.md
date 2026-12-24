@@ -495,3 +495,11 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Everybody can answer it.** The commander has to stand and point for about seven seconds, so they can be found. The kaiju is warned, and can break the line of sight, attack whoever is pointing, or turn as the bombs drop.
 - **Bombs do not hurt buildings or commanders,** so calling one near your own city is never a mistake.
 - **Measures:** strikes called against strikes spoiled, bombs that hit per strike, and whether kaiju players say it was fair. Provisional target: between a third and two thirds of strikes land.
+
+## 2026-12-24 — One bar, one place for labels
+
+- **Basis:** the owner saw progress bars that were sometimes there and sometimes not. Before this, eight controllers each drew their own.
+- **What shows a bar:** yourself, always. Your own units, always. Anything else for five seconds after it is hurt, so a full map is not a map full of bars.
+- **Labels compete for space,** and the kaiju wins, then the current goal. The rest wait. Provisional limits: six at once, four on a phone.
+- **Check signs in the Studio window itself.** Studio's own screenshot tool leaves out signs that are always on top. That is how leftover building signs went unnoticed until now.
+- **Measure:** whether testers can say how hurt they are, and what they should do next, without being told where to look.

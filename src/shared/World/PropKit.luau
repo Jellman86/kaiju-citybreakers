@@ -72,9 +72,9 @@ local DEFINITIONS: { [string]: Definition } = {
 		size = Vector3.new(19.4, 20, 16.97),
 	},
 	Maple = {
-		mesh = "rbxassetid://124412934146704",
-		texture = "rbxassetid://105218344466063",
-		size = Vector3.new(16.44, 19, 15.42),
+		mesh = "rbxassetid://99685268874183",
+		texture = "rbxassetid://85445429920095",
+		size = Vector3.new(14.1, 19, 15.2),
 	},
 	Palm = {
 		mesh = "rbxassetid://85802540320324",
@@ -91,36 +91,6 @@ local DEFINITIONS: { [string]: Definition } = {
 		mesh = "rbxassetid://80565834495587",
 		texture = "",
 		size = Vector3.new(8, 8.06, 20.12),
-	},
-	HeliBody = {
-		mesh = "rbxassetid://88641150934596",
-		texture = "rbxassetid://130278658604467",
-		size = Vector3.new(6.087, 8.318, 15.894),
-	},
-	HeliTailRotor = {
-		mesh = "rbxassetid://129094388885947",
-		texture = "rbxassetid://139772067334614",
-		size = Vector3.new(3.636, 4.465, 0.557),
-	},
-	ReconBuggy = {
-		mesh = "rbxassetid://103268988374479",
-		texture = "rbxassetid://119179830966049",
-		size = Vector3.new(8.797, 8, 14.18),
-	},
-	TankHull = {
-		mesh = "rbxassetid://93472674188066",
-		texture = "rbxassetid://76360745038210",
-		size = Vector3.new(10.247, 5.31, 11.32),
-	},
-	TankTurret = {
-		mesh = "rbxassetid://133256999620871",
-		texture = "rbxassetid://137434045584333",
-		size = Vector3.new(7.062, 4.326, 7.008),
-	},
-	TankBarrel = {
-		mesh = "rbxassetid://108616672377046",
-		texture = "rbxassetid://79341696747960",
-		size = Vector3.new(1.29, 1.33, 6.581),
 	},
 }
 

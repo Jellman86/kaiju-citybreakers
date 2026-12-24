@@ -50,8 +50,9 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	button.Name = "Interact"
 	button.AutoButtonColor = true
 	button.Text = ""
-	-- Beside the guide card on a phone, so there is less room.
-	button.Size = UDim2.fromOffset(if HudScale.IsCompact() then 232 else 268, 56)
+	-- Side by side on a phone, between the thumbs, with no room for a "TAP".
+	local small = HudScale.IsCompact()
+	button.Size = if small then UDim2.fromOffset(188, 48) else UDim2.fromOffset(268, 56)
 	button.BackgroundColor3 = COLOR_PANEL
 	button.BackgroundTransparency = 0.12
 	button.LayoutOrder = if prompt.KeyboardKeyCode == Enum.KeyCode.E then 2 else 1
@@ -65,15 +66,17 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	stroke.Parent = button
 
 	local key = Buttons.CreateCap(button, 36, keyFor(prompt))
-	key.frame.Position = UDim2.fromOffset(10, 10)
+	key.frame.Position = UDim2.fromOffset(10, if small then 6 else 10)
+	key.frame.Visible = not small or not HudScale.IsTouch()
+	local left, top = if key.frame.Visible then 58 else 12, if small then 6 else 9
 
 	local action = text(button, 15, COLOR_TEXT, Enum.FontWeight.Bold)
-	action.Position = UDim2.fromOffset(58, 9)
-	action.Size = UDim2.new(1, -66, 0, 20)
+	action.Position = UDim2.fromOffset(left, top)
+	action.Size = UDim2.new(1, -left - 8, 0, 20)
 	action.TextTruncate = Enum.TextTruncate.AtEnd
 	local object = text(button, 11, COLOR_MUTED, Enum.FontWeight.Medium)
-	object.Position = UDim2.fromOffset(58, 30)
-	object.Size = UDim2.new(1, -66, 0, 16)
+	object.Position = UDim2.fromOffset(left, top + 20)
+	object.Size = UDim2.new(1, -left - 8, 0, 16)
 
 	local function refresh()
 		key.Set(keyFor(prompt))
@@ -93,7 +96,7 @@ function InteractController.Start()
 	local stack = Instance.new("Frame")
 	stack.Name = "Stack"
 	stack.AnchorPoint = Vector2.new(0.5, 1)
-	stack.Position = UDim2.new(0.5, 0, 1, -184)
+	stack.Position = UDim2.new(0.5, 0, 1, -192)
 	stack.Size = UDim2.fromOffset(280, 0)
 	stack.AutomaticSize = Enum.AutomaticSize.Y
 	stack.BackgroundTransparency = 1
@@ -101,14 +104,19 @@ function InteractController.Start()
 	HudScale.Attach(stack, 0.85)
 	HudScale.Bind(stack, function()
 		stack.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, 14, 1, -82)
-			else UDim2.new(0.5, 0, 1, -184)
+			then UDim2.new(0.5, -35, 1, -100)
+			else UDim2.new(0.5, 0, 1, -192)
 	end)
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Padding = UDim.new(0, 8)
 	list.Parent = stack
+	HudScale.Bind(list, function()
+		list.FillDirection = if HudScale.IsCompact()
+			then Enum.FillDirection.Horizontal
+			else Enum.FillDirection.Vertical
+	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local function syncVisible()
 		gui.Enabled = not PanelState.IsOpen() and player:GetAttribute("NeedsEvacuation") ~= true
