@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Sounds that fit what they play for.** Footsteps, roars, guns, rockets, crashes, thunder, buildings coming down, sirens and hatchlings use new recordings, started where the sound begins and evened out for loudness. Tecton has a roar of its own. Ground vehicles have an engine that revs with speed, bombs whistle as they fall, and birds can be heard leaving the trees.
 - **The lobby is somewhere to stay.** Nobody has to play. It is now one wide deck with seats, plants, viewing scopes and a big screen that shows the battle live. The two pads for the two sides are gone.
 - **Choosing a game takes three short steps** on the PLAY pad: vote for a map, then kaiju or commander, then which kaiju. Votes and names are shown while they come in. The kaiju is drawn from everybody who asked to be one, and whoever has waited longest goes first.
 - **Mountains look like mountains:** long ridges with passes and spurs instead of flat-topped blocks, with grey cliffs, dark rock on Storm Peak and snow only on the highest tops.

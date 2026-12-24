@@ -139,7 +139,7 @@ Screenshots of this game taken in Studio, December 2026; `£0`; used by the boar
 
 ## Audio
 
-All rows: free Creator Store audio published by Roblox's licensed library accounts, `£0`, played by asset ID and unmodified apart from volume and speed at run time. Sounds from `rbxasset://sounds/` ship with Roblox itself. Only these two publishers are allowed; a new publisher needs its own review. **Nobody has listened to the mix yet**: the choices were made from titles, lengths and in-engine loudness, so they are provisional.
+All rows: free Creator Store audio published by Roblox's licensed library accounts, `£0`, played by asset ID and unmodified apart from volume and speed at run time. Sounds from `rbxasset://sounds/` ship with Roblox itself. Only these two publishers are allowed; a new publisher needs its own review. **Nobody has listened to the mix yet**: the choices were made from titles, descriptions, lengths and measured loudness, so they are provisional.
 
 | Asset ID | Title | Publisher | Use |
 | --- | --- | --- | --- |
@@ -153,11 +153,48 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9113980512` | Creature Mix Giant Crab Monster Roar Growl 2 (SFX) | ProSoundEffects | Sound effect layer |
 | `9114221752` | Earthquake Debris 2 (SFX) | ProSoundEffects | Sound effect layer |
 | `9118770617` | Sand Silt 2 (SFX) | ProSoundEffects | Sound effect layer |
-| `9116537007` | Metal Can Large Sized Hit Drop 2 (SFX) | ProSoundEffects | Sound effect layer |
-| `9120256999` | Trash Can Kick Metal Garbage Can 6 (SFX) | ProSoundEffects | Sound effect layer |
 | `9119845261` | Synth Tone Constant Big Pulsing Low Pitch 1 (SFX) | ProSoundEffects | Sound effect layer |
-| `9119852293` | Synth Tone Sci Fi Low End Buzzy 2 (SFX) | ProSoundEffects | Sound effect layer |
 | `9117114723` | Nightmare Helicopters 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9112812185` | Landing Craft Interior 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113073742` | Air Raid Siren Old Fashioned 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113176321` | Assault Rifle 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113176384` | Assault Rifle 3 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113176480` | Assault Rifle 4 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113980507` | Creature Mix Giant Crab Monster Roar Growl 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9114361755` | Explosion Oxyacetylene Gas 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9114363398` | Explosion Soft Crack 8 (SFX) | ProSoundEffects | Sound effect layer |
+| `9114524356` | Force Field Constant Sci Fi 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9114776377` | Harbor Background Constant Machine Idle 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116302323` | Lion Roar Short Blast Attack Angry Sharp 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116302511` | Lion Roar Short Blast Attack Angry Sharp 4 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116546593` | Metal Crash 4 (SFX) | ProSoundEffects | Sound effect layer |
+| `9116546968` | Metal Crash 8 (SFX) | ProSoundEffects | Sound effect layer |
+| `9117876319` | Power Explosions Big Heavy Searing Boom 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9117876706` | Power Explosions Big Heavy Searing Boom 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118792577` | Sci- Fi Weapon 11 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118792593` | Sci- Fi Weapon 12 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118793089` | Sci- Fi Weapon 16 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118795907` | Sci- Fi Weapon 9 (SFX) | ProSoundEffects | Sound effect layer |
+| `9118795909` | Sci- Fi Weapon 11 (SFX) | ProSoundEffects | Sound effect layer |
+| `9119414082` | Spaceship Interior Rocket Engine Constant 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120021237` | Thunder Rumbling 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120021794` | Thunder Sharp Booming Strikes Rumbling 4 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120387061` | Vehicle Impact 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120479801` | Wall Crash 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120479831` | Wall Crash 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9125404769` | Boomy Footsteps Giant Thumpy Dinosaur Footst (SFX) | ProSoundEffects | Sound effect layer |
+| `9125404774` | Boomy Footsteps Giant Thumpy Dinosaur Footst (SFX) | ProSoundEffects | Sound effect layer |
+| `9125445726` | Comet Pass By Intense Fiery Whoosh By Sizzli (SFX) | ProSoundEffects | Sound effect layer |
+| `9125466463` | Creature Bite Pterodactyl Crunch Flying Bug  (SFX) | ProSoundEffects | Sound effect layer |
+| `9125466992` | Creature Bite Pterodactyl Crunch Flying Bug  (SFX) | ProSoundEffects | Sound effect layer |
+| `9125467223` | Creature Bite Pterodactyl Crunch Flying Bug  (SFX) | ProSoundEffects | Sound effect layer |
+| `9125693640` | Missile Pass Bys Rizzy Buzzy Synth Fly By Zo (SFX) | ProSoundEffects | Sound effect layer |
+| `9125738421` | Pigeon Surges Sudden Bursts Of Birds Flying  (SFX) | ProSoundEffects | Sound effect layer |
+| `9126009951` | Super Animal Rocket By Hissing Jet Whooshes  (SFX) | ProSoundEffects | Sound effect layer |
+| `9126010171` | Super Animal Rocket By Hissing Jet Whooshes  (SFX) | ProSoundEffects | Sound effect layer |
+| `9126073001` | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) | ProSoundEffects | Sound effect layer |
+| `9126073026` | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) | ProSoundEffects | Sound effect layer |
+| `9126073318` | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) | ProSoundEffects | Sound effect layer |
 | `9114531425` | Freeway Traffic 2 (SFX) | ProSoundEffects | Ambience |
 | `9112835056` | Neighborhood Birds 1 (SFX) | ProSoundEffects | Ambience |
 | `9112878496` | Stern Wash 1 (SFX) | ProSoundEffects | Ambience |

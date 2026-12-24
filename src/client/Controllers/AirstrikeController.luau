@@ -27,6 +27,8 @@ local HOT = rgb(255, 214, 96)
 local TEXT = rgb(241, 245, 249)
 local PANEL = rgb(13, 18, 28)
 local MESSAGE_SECONDS = 2.2
+-- How long a row of bombs can be heard falling.
+local WHISTLE_SECONDS = 1.4
 
 type Laser = {
 	from: Attachment,
@@ -266,6 +268,11 @@ function AirstrikeController:_dropBombs(flight: Flight, heading: Vector3, landsA
 		ring.Transparency = 0.8
 		ring.CFrame = CFrame.new(lands + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 		ring.Parent = self._folder
+		-- One whistle for each row of bombs, over as the row lands.
+		if index % AirstrikeRules.Planes == 1 then
+			local wait = landsAt + delay - WHISTLE_SECONDS - workspace:GetServerTimeNow()
+			task.delay(math.max(0, wait), Sfx.Play, "BombFall", lands)
+		end
 		table.insert(flight.bombs, {
 			part = part,
 			ring = ring,

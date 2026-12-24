@@ -54,5 +54,5 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 
 ## F. Sound
 
-- [ ] **F1. Some of the sounds are a bit funny.** Listen to every one next to what it plays for, and replace the ones that do not fit: weapons, engines, footsteps, roars, hatchlings, buttons and warnings.
+- [x] **F1. Some of the sounds are a bit funny.** Listen to every one next to what it plays for, and replace the ones that do not fit: weapons, engines, footsteps, roars, hatchlings, buttons and warnings. **Done:** most of the 44 effects are rebuilt from 40 recordings chosen for what they play for. Every one was played in Studio and its loudness measured. How they sound is still for a person to judge.
   - Free packs are fine, but only with a licence that covers a game that earns money: CC0, or Roblox's own library. No "non-commercial" sounds. Each one is recorded in `assets/ASSET_REGISTER.md` with its licence.

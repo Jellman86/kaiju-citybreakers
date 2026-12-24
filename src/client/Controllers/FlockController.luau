@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Bird = {
@@ -169,6 +170,7 @@ function FlockController:_startle(cameraPosition: Vector3)
 		local away = (from - giant) * Vector3.new(1, 0, 1)
 		away = if away.Magnitude > 1 then away.Unit else Vector3.xAxis
 		local heading = CFrame.Angles(0, random:NextNumber(-0.7, 0.7), 0):VectorToWorldSpace(away)
+		Sfx.Play("Wings", from)
 		self:_gather(
 			from,
 			heading * random:NextNumber(26, 34) + Vector3.new(0, 24, 0),

@@ -1027,3 +1027,9 @@ One copy, scripted input. Sections A and B of the hit list.
 - **`KaijuLivingIslandV10Siege`: 28 of 28,** three clients. Its first run stopped on the wording of the repair button, which had changed: the test was updated. Its second could not connect three clients while the Mac was short of memory.
 - **`KaijuLivingIslandV10Rounds`: 53 of 53,** two clients. One run before that read the kaiju's bomber warning in the same instant the bombers were called, before the screen could draw it. The test now waits half a second.
 - **Not tested:** by a person or on a real device; the commander's screen on a PlayStation layout since the change; how many frames the new models cost on an iPad.
+
+### Sounds, added afterwards
+
+- **Measured in Studio, not listened to:** all 44 effects were played one after another 40 studs from the ears. Every recording loaded and could be heard within a tenth of a second. The loudest, the quake and a boulder landing, were then turned down. A limiter catches what still goes over.
+- A tank driven in a round had its engine running and changing pitch.
+- **Not tested:** whether any of it sounds right. That needs ears.

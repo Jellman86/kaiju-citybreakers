@@ -37,6 +37,9 @@ local WHEEL_WIDTH = 3.6
 local GROUND_PROBE = 14
 local PROBE_STEP = 1.5
 local ROTOR_HEARD = 400
+local ENGINE_HEARD = 240
+-- Studs a second at which an engine is flat out.
+local REVS_AT = 60
 -- A helicopter that has not moved for this long has its engine off.
 local ENGINE_IDLE_SECONDS = 1.5
 
@@ -314,29 +317,38 @@ local function remember(entry: Entry)
 	end
 end
 
-local rotorSound: Sfx.LoopHandle? = nil
-local rotorLevel = 0
+-- One note each for the nearest aircraft and the nearest thing on wheels or tracks.
+type Note = { name: string, sound: Sfx.LoopHandle?, level: number, last: Vector3?, pace: number }
+local rotorNote: Note = { name = "Rotor", level = 0, pace = 0 }
+local engineNote: Note = { name = "Engine", level = 0, pace = 0 }
 
--- One engine note, for whichever flying helicopter is nearest.
-local function updateRotorSound(nearest: Entry?, dt: number)
+local function updateNote(note: Note, nearest: Entry?, dt: number)
 	local wanted = if nearest then 1 else 0
-	rotorLevel += math.clamp(wanted - rotorLevel, -dt * 1.4, dt * 1.4)
-	local sound = rotorSound
+	note.level += math.clamp(wanted - note.level, -dt * 1.4, dt * 1.4)
 	if nearest then
 		local position = nearest.drawn.Position
-		if not sound then
-			sound = Sfx.Loop("Rotor", position)
-			rotorSound = sound
+		local sound = note.sound or Sfx.Loop(note.name, position)
+		note.sound = sound
+		local last = note.last or position
+		note.last = position
+		-- It revs as it picks up speed. A jump is a different vehicle, not a fast one.
+		local pace = (position - last).Magnitude / dt
+		if pace < REVS_AT * 3 then
+			note.pace += (pace - note.pace) * math.min(1, dt * 3)
 		end
 		if sound then
 			sound:MoveTo(position)
+			sound:SetPitch(0.86 + 0.4 * math.min(1, note.pace / REVS_AT))
 		end
+	else
+		note.last = nil
 	end
+	local sound = note.sound
 	if sound then
-		sound:SetVolume(rotorLevel)
-		if rotorLevel <= 0 then
+		sound:SetVolume(note.level)
+		if note.level <= 0 then
 			sound:Stop()
-			rotorSound = nil
+			note.sound = nil
 		end
 	end
 end
@@ -383,18 +395,21 @@ function VehicleMotionController.Start()
 		if #moveParts > 0 then
 			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		local nearest: Entry? = nil
-		local nearestDistance = ROTOR_HEARD
+		local flying: Entry?, rolling: Entry? = nil, nil
+		local flyingAt, rollingAt = ROTOR_HEARD, ENGINE_HEARD
 		for _, entry in drawn do
 			remember(entry)
-			if entry.flies and now - entry.lastChangeAt < ENGINE_IDLE_SECONDS then
+			if now - entry.lastChangeAt < ENGINE_IDLE_SECONDS then
 				local distance = (entry.drawn.Position - eye).Magnitude
-				if distance < nearestDistance then
-					nearest, nearestDistance = entry, distance
+				if entry.flies and distance < flyingAt then
+					flying, flyingAt = entry, distance
+				elseif not entry.flies and distance < rollingAt then
+					rolling, rollingAt = entry, distance
 				end
 			end
 		end
-		updateRotorSound(nearest, dt)
+		updateNote(rotorNote, flying, math.max(dt, 1 / 240))
+		updateNote(engineNote, rolling, math.max(dt, 1 / 240))
 	end)
 end
 

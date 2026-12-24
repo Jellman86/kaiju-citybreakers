@@ -13,6 +13,7 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local CombatEffectsController = {}
@@ -117,7 +118,7 @@ function CombatEffectsController:_handle(payload: any)
 		end
 		CombatVisuals.Boulder(character, origin, payload.velocity, target, payload.seconds or 1)
 	elseif (kind == "roar" or kind == "brood") and origin then
-		Sfx.Play("Roar", origin)
+		Sfx.Roar(KaijuRoster.Of(character).id, origin)
 		CameraShake.AddAt(origin, 0.3, 500)
 		if character then
 			self:_attacker(payload.userId).poser:Play(character, "Roar")

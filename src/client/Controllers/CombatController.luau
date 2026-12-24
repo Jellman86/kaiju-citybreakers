@@ -659,7 +659,7 @@ function CombatController:_callBrood()
 		self._poser:Play(player.Character, "Roar")
 		local root = player.Character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
-			Sfx.Play("Roar", root.Position)
+			Sfx.Roar(KaijuRoster.Of(player.Character).id, root.Position)
 		end
 	end
 end

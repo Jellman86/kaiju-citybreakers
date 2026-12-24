@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -117,7 +118,7 @@ function AudioController:_applyRound(snapshot: any)
 			local kaiju = KaijuLocator.Character()
 			local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
-				Sfx.Play("Roar", root.Position)
+				Sfx.Roar(KaijuRoster.Of(kaiju).id, root.Position)
 			end
 		end
 	end

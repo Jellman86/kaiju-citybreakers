@@ -901,7 +901,7 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	end
 	local accent = KaijuRoster.Of(character).accent
 	local at = root.Position
-	Sfx.Play("Roar", at)
+	Sfx.Roar(KaijuRoster.Of(character).id, at)
 	Sfx.Play("Evolve", at)
 	CameraShake.AddAt(at, 0.7, 700)
 	CombatVisuals.Flash(at + Vector3.new(0, 14, 0), accent, 16)
