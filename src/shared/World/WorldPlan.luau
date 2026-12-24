@@ -459,12 +459,14 @@ end
 function WorldPlan.BaseHeight(x: number, z: number): number
 	local coast = WorldPlan.CoastDistance(x, z)
 	local peak = WorldPlan.LairReach(STORM_PEAK, x, z)
+	local quarry = WorldPlan.LairReach(QUARRY, x, z)
 
 	local land = 15 + fbm(x * 0.0021, z * 0.0021, 11.5, 4) * 34
 
 	-- Mountain ridges fill the space between settlements.
 	local openness = smoothstep(90, 420, coast)
 		* smoothstep(STORM_PEAK.outerRadius, STORM_PEAK.outerRadius + 380, peak)
+		* smoothstep(QUARRY.outerRadius, QUARRY.outerRadius + 380, quarry)
 	for _, city in CITY_DEFINITIONS do
 		local dx, dz = x - city.x, z - city.z
 		openness *= smoothstep(city.radius + 20, city.radius + 380, math.sqrt(dx * dx + dz * dz))
@@ -495,7 +497,6 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	end
 
 	-- The quarry Tecton breaks out of: benches cut into a hill, a ramp out each way.
-	local quarry = WorldPlan.LairReach(QUARRY, x, z)
 	if quarry < QUARRY.outerRadius + 60 then
 		local floor = QUARRY.center.Y
 		local calm = smoothstep(QUARRY.floorRadius, QUARRY.outerRadius + 60, quarry)

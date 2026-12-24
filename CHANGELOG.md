@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - **From the second family playtest (version 27):**
   - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.
+  - Steep cliffs could show daylight under their crust where two tiles of ground met, and the quarry's outer edge was a sheer drop where a mountain ran into it.
   - The kaiju and players could walk off the island into the sea, or drop through the ground before it had loaded. The boundary follows the coast, streaming waits for the ground, and `FallGuard` puts back anything that still falls.
   - A commander who was down could buy units, and the repair button stayed up. Both now need somebody standing.
   - The kaiju could use the shops, prompts and guns of the commanders.
@@ -105,6 +106,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 ### Added
 
 - **Watch the battle** from the lobby, through the scopes or a button: a camera that circles the kaiju and each city, and climbs when a hill is in the way.
+- **Birds** burst out of the trees when a kaiju comes near, and gulls circle the harbour (`FlockController`). Each player's own device flies them.
+- **A working harbour:** ships at the quays, boats that ride the swell, buoys, and a lighthouse with a turning lamp (`HarbourScene`). A kaiju can knock the cranes over. Trees and lamps now fall instead of snapping flat.
 - **PLAY AGAIN** on the results card puts you back in line with the same choices.
 - `MapRoster`: each map lists the kaiju that belong to it. The underwater map is shown as coming soon.
 - `assets/blender/props/` `SET=lobby` and `SET=harbour`: the lobby's furniture, and a container ship, dockside crane, tug, sailing boat, lighthouse and buoy.

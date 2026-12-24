@@ -16,6 +16,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local HarbourScene = require(script.Parent.Parent.World.HarbourScene)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -116,14 +117,16 @@ local function makePart(
 	return part
 end
 
+local CONTAINER_COLOURS = {
+	rgb(196, 92, 62),
+	rgb(66, 124, 148),
+	rgb(222, 168, 66),
+	rgb(98, 132, 92),
+	rgb(214, 210, 200),
+}
+
 -- Containers one on another, each set down a little crooked.
-local function stackContainers(
-	base: CFrame,
-	levels: number,
-	colours: { Color3 },
-	random: Random,
-	parent: Instance
-)
+local function stackContainers(base: CFrame, levels: number, random: Random, parent: Instance)
 	for level = 0, levels - 1 do
 		local frame = base
 			* CFrame.new(random:NextNumber(-0.3, 0.3), level * 8.06, random:NextNumber(-0.5, 0.5))
@@ -132,7 +135,7 @@ local function stackContainers(
 				random:NextNumber(-0.03, 0.03) + random:NextInteger(0, 1) * math.pi,
 				0
 			)
-		local colour = colours[random:NextInteger(1, #colours)]
+		local colour = CONTAINER_COLOURS[random:NextInteger(1, #CONTAINER_COLOURS)]
 		local container = PropKit.Clone("Container")
 		if container then
 			container.CFrame = frame * CFrame.new(0, container.Size.Y / 2, 0)
@@ -345,8 +348,6 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 		end
 		if block.kind == "Yard" then
 			-- Container stacks around the edge, painted landing pad in the middle.
-			local colours =
-				{ rgb(196, 92, 62), rgb(66, 124, 148), rgb(222, 168, 66), rgb(98, 132, 92) }
 			for index = 1, 4 do
 				local corner = block.corners[index]:Lerp(block.center, 0.24)
 				local toward = block.corners[index % 4 + 1]
@@ -354,7 +355,6 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				stackContainers(
 					frame * CFrame.new(0, 0.6, -8),
 					random:NextInteger(1, 2),
-					colours,
 					random,
 					model
 				)
@@ -520,93 +520,16 @@ function CityDecorController:_addChunk(
 end
 
 function CityDecorController:_harbour()
-	local city = WorldPlan.CityById("AzureHarbour")
-	if not city then
-		return
-	end
-	local seaward = Vector3.new(0.974, 0, -0.22).Unit
-	local across = Vector3.new(-seaward.Z, 0, seaward.X)
-	local function shoreline(offset: number): Vector3?
-		local start = city.center + across * offset
-		for step = 0, 160 do
-			local point = start + seaward * step * 8
-			if WorldPlan.CoastDistance(point.X, point.Z) < 12 then
-				return point
-			end
-		end
-		return nil
-	end
-	for index, offset in { -330, -190, 200, 340 } do
-		local shore = shoreline(offset)
-		if shore then
-			self:_addChunk(shore, 160, 1500, function(_chunk, model)
-				-- Facing along the shore so that +X is out to sea.
-				local quay = CFrame.lookAt(
-					Vector3.new(shore.X, 0, shore.Z),
-					Vector3.new(shore.X, 0, shore.Z) - across
-				)
-				makePart(
-					Vector3.new(74, 15, 128),
-					quay * CFrame.new(16, 0.4, 0),
-					rgb(150, 148, 142),
-					Material.Concrete,
-					model
-				)
-				local crane = PropKit.Clone("HarbourCrane", 1.1)
-				if crane then
-					crane.CFrame = quay
-						* CFrame.new(20, 7.9 + crane.Size.Y / 2, 0)
-						* CFrame.Angles(0, -math.pi / 2, 0)
-					crane.Parent = model
-				end
-				local ship = PropKit.Clone("CargoShip", 1.9)
-				if ship and index % 2 == 0 then
-					ship.CFrame = quay * CFrame.new(108, ship.Size.Y / 2 - 16, 0)
-					ship.Parent = model
-				end
-				local random = Random.new(index * 71)
-				local colours = {
-					rgb(196, 92, 62),
-					rgb(66, 124, 148),
-					rgb(222, 168, 66),
-					rgb(98, 132, 92),
-					rgb(214, 210, 200),
-				}
-				for row = -2, 2 do
-					for column = 0, 2 do
-						if random:NextNumber() < 0.5 then
-							stackContainers(
-								quay * CFrame.new(-13 + column * 9.5, 7.9, row * 22),
-								random:NextInteger(1, 3),
-								colours,
-								random,
-								model
-							)
-						end
-					end
-				end
-			end)
-		end
-	end
-
-	-- Sailing boats moored across the bay between the working quays.
-	local moorings = Random.new(4417)
-	for index = 1, 14 do
-		local shore = shoreline(moorings:NextNumber(-420, 420))
-		if shore then
-			local out = seaward * moorings:NextNumber(150, 420)
-			local spot = Vector3.new(shore.X, 0, shore.Z) + out
-			local heading = moorings:NextNumber(0, 6.28)
-			self:_addChunk(spot, 20, 1300, function(_chunk, model)
-				local boat = PropKit.Clone("Sailboat", 1.3 + (index % 3) * 0.2)
-				if boat then
-					boat.CFrame = CFrame.new(spot + Vector3.new(0, boat.Size.Y / 2 - 1.6, 0))
-						* CFrame.Angles(0, heading, 0)
-					boat.Parent = model
-				end
-			end)
-		end
-	end
+	HarbourScene.Build({
+		addChunk = function(center, reach, range, build)
+			self:_addChunk(center, reach, range, build)
+		end,
+		addProp = function(chunk, kind, position, parts, reach)
+			addProp(chunk, kind, position, parts)
+			chunk.props[#chunk.props].reach = reach
+		end,
+		stack = stackContainers,
+	})
 end
 
 local QUARRY = WorldPlan.Lairs.Quarry
@@ -857,6 +780,37 @@ function CityDecorController:_fadeStep(camera: Camera)
 	self._faded = blocking
 end
 
+-- Things on their way down, gathering speed as they go.
+type Fall = { parts: { BasePart }, from: { CFrame }, pivot: CFrame, seconds: number, at: number }
+local falls = {} :: { Fall }
+local FALLEN = math.rad(-84)
+
+function CityDecorController:_fallStep(dt: number)
+	for index = #falls, 1, -1 do
+		local fall = falls[index]
+		fall.at = math.min(fall.at + dt / fall.seconds, 1)
+		local turn = fall.pivot * CFrame.Angles(FALLEN * fall.at ^ 2.4, 0, 0) * fall.pivot:Inverse()
+		for slot, part in fall.parts do
+			part.CFrame = turn * fall.from[slot]
+		end
+		if fall.at >= 1 then
+			table.remove(falls, index)
+			if fall.seconds > 1 then
+				local middle = fall.parts[1].Position
+				CameraShake.AddAt(middle, 0.5, 500)
+				DustPool.Burst(CFrame.new(middle), {
+					count = 16,
+					size = 18,
+					speed = 26,
+					lifetime = 2.2,
+					color = Color3.fromRGB(150, 146, 138),
+					area = Vector3.new(40, 2, 40),
+				})
+			end
+		end
+	end
+end
+
 local function crushProp(prop: Prop, giant: Vector3)
 	prop.crushed = true
 	if prop.kind == "Machine" then
@@ -886,12 +840,23 @@ local function crushProp(prop: Prop, giant: Vector3)
 			color = Color3.fromRGB(70, 66, 66),
 		})
 	else
-		-- Trees and lamps topple away from the foot that caught them.
-		local pivot = CFrame.lookAt(prop.position, prop.position + direction)
-		local fall = pivot * CFrame.Angles(math.rad(-84), 0, 0) * pivot:Inverse()
+		-- Trees, lamps and cranes topple away from the foot that caught them.
+		local from = {} :: { CFrame }
 		for _, part in prop.parts do
-			part.CFrame = fall * part.CFrame
+			table.insert(from, part.CFrame)
 		end
+		local tall = prop.kind == "Tower"
+		if tall then
+			Sfx.Play("Crunch", prop.position)
+			CombatVisuals.Explosion(prop.position + Vector3.new(0, 14, 0), 20)
+		end
+		table.insert(falls, {
+			parts = prop.parts,
+			from = from,
+			pivot = CFrame.lookAt(prop.position, prop.position + direction),
+			seconds = if tall then 2.4 else 0.65,
+			at = 0,
+		})
 	end
 end
 
@@ -1330,6 +1295,29 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 	end
 end
 
+-- Every standing tree within `reach` of a place.
+function CityDecorController:VisitTrees(
+	position: Vector3,
+	reach: number,
+	visit: (tree: BasePart) -> ()
+)
+	local flat = Vector3.new(1, 0, 1)
+	for chunk in self._active do
+		if ((chunk.center - position) * flat).Magnitude > chunk.reach + reach then
+			continue
+		end
+		for _, prop in chunk.props do
+			if
+				prop.kind == "Tree"
+				and not prop.crushed
+				and ((prop.position - position) * flat).Magnitude < reach
+			then
+				visit(prop.parts[1])
+			end
+		end
+	end
+end
+
 function CityDecorController:ResetProps()
 	-- Rebuild anything that was flattened last round.
 	for chunk in self._active do
@@ -1407,7 +1395,6 @@ function CityDecorController:Start()
 			{
 				"Broadleaf",
 				"Maple",
-				"Sailboat",
 				"Pine",
 				"Palm",
 				"Hatchback",
@@ -1422,8 +1409,6 @@ function CityDecorController:Start()
 				"RedTruck",
 				"Bus",
 				"Container",
-				"HarbourCrane",
-				"CargoShip",
 			}
 		do
 			PropKit.Load(name)
@@ -1440,6 +1425,8 @@ function CityDecorController:Start()
 				self:_scan(position)
 				self:_drain()
 				self:_trafficStep(dt, position)
+				self:_fallStep(dt)
+				HarbourScene.Step(position)
 				self._vehicleClock += dt
 				if self._vehicleClock > 0.06 then
 					self._vehicleClock = 0

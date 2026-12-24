@@ -92,16 +92,6 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "",
 		size = Vector3.new(8, 8.06, 20.12),
 	},
-	HarbourCrane = {
-		mesh = "rbxassetid://82136912771260",
-		texture = "rbxassetid://117931726936817",
-		size = Vector3.new(26.738, 90, 105.649),
-	},
-	CargoShip = {
-		mesh = "rbxassetid://91405767889163",
-		texture = "rbxassetid://99884255388467",
-		size = Vector3.new(46, 58.091, 71.621),
-	},
 	HeliBody = {
 		mesh = "rbxassetid://88641150934596",
 		texture = "rbxassetid://130278658604467",
@@ -116,16 +106,6 @@ local DEFINITIONS: { [string]: Definition } = {
 		mesh = "rbxassetid://103268988374479",
 		texture = "rbxassetid://119179830966049",
 		size = Vector3.new(8.797, 8, 14.18),
-	},
-	WaterTank = {
-		mesh = "rbxassetid://104128969513715",
-		texture = "rbxassetid://140214298282177",
-		size = Vector3.new(7.467, 18, 7.509),
-	},
-	Sailboat = {
-		mesh = "rbxassetid://112577083169921",
-		texture = "rbxassetid://103431785210181",
-		size = Vector3.new(10, 19.83, 15.236),
 	},
 	TankHull = {
 		mesh = "rbxassetid://93472674188066",

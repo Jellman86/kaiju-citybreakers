@@ -28,7 +28,7 @@ local ISLAND: Map = table.freeze({
 	detail = "Four cities, a stormy peak and an old quarry.",
 	kaiju = table.freeze({ "brontide", "tecton" }) :: { string },
 	open = true,
-	image = "rbxassetid://123156439717897",
+	image = "rbxassetid://128249776985899",
 	accent = Color3.fromRGB(96, 214, 140),
 })
 

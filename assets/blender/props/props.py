@@ -8,7 +8,8 @@ JOB is `build` (meshes, layout, manifest), then `C`, `N` and `R` to bake one map
 SET=weapons in the environment makes what commanders carry instead, and SET=arsenal the buggy,
 the parts that upgraded guns and evolved kaiju grow, and the bomber, and SET=site the machines and
 broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET=harbour the ships,
-the dockside crane and the lighthouse, each on a sheet of its own.
+the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, each on a sheet of
+its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -56,6 +57,18 @@ MATS = {
     "enamel": ("c6392f", "8f4a3e", 0.42, 0.35, 0.5, "paint"),
     "plank": ("9a6b42", "d0a676", 0.75, 0.6, 0.7, "paint"),
     "roof": ("a8452f", "d98a62", 0.85, 0.5, 0.7, "ribs"),
+    "feather": ("dfe3e6", "ffffff", 0.85, 0.1, 0.3, "cloth"),
+    "quill": ("3c4450", "6a7482", 0.85, 0.1, 0.3, "cloth"),
+    "beak": ("e79a2c", "ffd98a", 0.5, 0.2, 0.3, "cloth"),
+    "scaleA": ("f0772a", "ffc58a", 0.4, 0.1, 0.25, "hide"),
+    "scaleB": ("f4f2ea", "ffffff", 0.4, 0.1, 0.25, "hide"),
+    "scaleC": ("2d86c9", "a8ddf5", 0.35, 0.1, 0.3, "hide"),
+    "scaleD": ("f2c531", "fff0a6", 0.4, 0.1, 0.25, "hide"),
+    "ink": ("20242c", "4a525e", 0.35, 0.05, 0.1, "cloth"),
+    "slate": ("3f5468", "7e95a8", 0.6, 0.15, 0.4, "cloth"),
+    "belly": ("d3dde0", "ffffff", 0.6, 0.1, 0.35, "cloth"),
+    "shell": ("6b7a3a", "c2c47a", 0.6, 0.35, 0.7, "hide"),
+    "flipper": ("5f8f6b", "b4d6a8", 0.65, 0.2, 0.5, "hide"),
     "boxred": ("b8432f", "e0a48c", 0.6, 0.5, 0.6, "ribs"),
     "boxblue": ("2c6c96", "a8c4d4", 0.6, 0.5, 0.6, "ribs"),
     "boxteal": ("2c8f84", "a6d8d0", 0.6, 0.5, 0.6, "ribs"),
@@ -1308,10 +1321,129 @@ def buoy():
     return [p, g]
 
 
-MAKERS = {"harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+def body(p, rings, mat, sides=10, power=1.0):
+    """A body along +y from (y, half width, half height, middle height) rings. `mat` may be a list, one for each stretch."""
+    made = []
+    for y, w, h, z in rings:
+        made.append([(w * math.copysign(abs(math.cos(t)) ** power, math.cos(t)), y, z + h * math.copysign(abs(math.sin(t)) ** power, math.sin(t))) for t in (2 * math.pi * i / sides for i in range(sides))])
+    if isinstance(mat, str):
+        p.loft(made, mat, smooth=True)
+    else:
+        for i, m in enumerate(mat):
+            p.loft(made[i:i + 2], m, smooth=True, caps=(i == 0, i == len(mat) - 1))
+
+
+def fin(p, outline, mat, thick=0.1, axis=0):
+    """A flat piece with a sharp edge; `axis` is the way it is thin."""
+    c = Vector([sum(q[i] for q in outline) / len(outline) for i in range(3)])
+    n = Vector([thick if i == axis else 0 for i in range(3)])
+    bm = bmesh.new()
+    ring = [bm.verts.new(q) for q in outline]
+    for side in (1, -1):
+        top = bm.verts.new(c + n * side)
+        for i in range(len(ring)):
+            bm.faces.new((ring[i], ring[(i + 1) % len(ring)], top)[::side])
+    p.add(bm, mat)
+
+
+def bird():
+    """Wings are parts of their own, hinged at the origin, to be flapped by the game."""
+    p = Prop("Bird")
+    body(p, [(-1.5, 0.1, 0.06, 0.06), (-0.9, 0.3, 0.26, 0), (0, 0.44, 0.42, -0.04), (0.8, 0.36, 0.36, 0.02), (1.2, 0.27, 0.29, 0.14), (1.55, 0.22, 0.22, 0.18), (1.75, 0.08, 0.08, 0.14)], "feather", 8)
+    fin(p, [(-0.14, -1.2, 0.06), (0.14, -1.2, 0.06), (0.62, -2.5, 0.02), (0, -2.3, 0.02), (-0.62, -2.5, 0.02)], "quill", 0.07, 2)
+    p.lathe([(0.1, 0), (0.07, 0.24), (0, 0.44)], (0, 1.68, 0.14), "beak", 6, rot=(-96, 0, 0))
+    for s in (-1, 1):
+        p.box((0.05, 0.1, 0.1), (s * 0.2, 1.44, 0.24), "ink", bevel=0)
+    wings = []
+    for s, name in ((-1, "BirdWingLeft"), (1, "BirdWingRight")):
+        w = Prop(name)
+        fin(w, [(0, 0.7, 0.1), (s * 1.3, 0.86, 0.16), (s * 1.6, -0.5, 0.1), (0, -0.62, 0.08)], "feather", 0.1, 2)
+        fin(w, [(s * 1.28, 0.86, 0.16), (s * 2.4, 0.5, 0.1), (s * 3.3, -0.5, 0.02), (s * 2.5, -0.56, 0.04), (s * 1.58, -0.5, 0.1)], "quill", 0.07, 2)
+        wings.append(w)
+    return [p, *wings]
+
+
+def fishes():
+    reef = Prop("ReefFish")
+    body(reef, [(-1.5, 0.08, 0.3, 0), (-1.05, 0.2, 0.62, 0), (-0.55, 0.36, 1.05, 0), (-0.2, 0.42, 1.2, 0), (0.35, 0.44, 1.18, 0), (0.7, 0.4, 0.98, 0), (1.2, 0.27, 0.58, -0.04), (1.55, 0.1, 0.2, -0.08)], ["scaleA", "scaleB", "scaleA", "scaleA", "scaleB", "scaleA", "scaleA"], 10)
+    fin(reef, [(0, -1.4, 0.24), (0, -2.4, 1.0), (0, -2.15, 0), (0, -2.4, -1.0), (0, -1.4, -0.24)], "scaleA", 0.09)
+    fin(reef, [(0, 0.6, 0.95), (0, -0.1, 1.85), (0, -1.1, 1.25), (0, -1.0, 0.55)], "scaleA", 0.09)
+    fin(reef, [(0, 0.1, -1.1), (0, -0.7, -1.6), (0, -1.0, -0.6)], "scaleA", 0.09)
+    slim = Prop("DartFish")
+    body(slim, [(-1.6, 0.06, 0.16, 0), (-0.9, 0.2, 0.36, 0), (0.1, 0.3, 0.5, 0), (0.9, 0.26, 0.42, 0), (1.5, 0.14, 0.22, 0), (1.8, 0.04, 0.06, -0.02)], ["scaleD", "scaleC", "scaleC", "scaleC", "scaleC"], 8)
+    fin(slim, [(0, -1.5, 0.14), (0, -2.5, 0.72), (0, -2.05, 0), (0, -2.5, -0.72), (0, -1.5, -0.14)], "scaleD", 0.06)
+    fin(slim, [(0, 0.5, 0.42), (0, -0.2, 0.95), (0, -0.6, 0.38)], "scaleD", 0.06)
+    for f, y, z, x, k in ((reef, 1.02, 0.2, 0.34, 0.17), (slim, 1.32, 0.08, 0.17, 0.1)):
+        for s in (-1, 1):
+            f.lathe([(k * 1.5, 0), (k * 1.3, 0.05), (0, 0.06)], (s * x, y, z), "scaleB", 8, rot=(0, s * 90, 0))
+            f.lathe([(k, 0.05), (k * 0.8, 0.1), (0, 0.11)], (s * x, y, z), "ink", 8, rot=(0, s * 90, 0))
+        for s in (-1, 1):
+            fin(f, [(s * x, y - 0.6, -0.1), (s * (x + 0.7), y - 1.25, -0.4), (s * x, y - 1.1, -0.3)], "scaleA" if f is reef else "scaleD", 0.05, 2)
+    return [reef, slim]
+
+
+def turtle():
+    p = Prop("Turtle")
+    p.hull([(r * 2.5 * math.cos(t), r * 3.2 * math.sin(t) - 0.2, z) for r, z in ((0.96, 0.1), (1, 0.35), (0.74, 1.2), (0.36, 1.65)) for t in (2 * math.pi * i / 10 + 0.3 for i in range(10))], "shell", 0.1)
+    p.hull([(r * 2.3 * math.cos(t), r * 3.0 * math.sin(t) - 0.2, z) for r, z in ((1, 0.2), (0.8, -0.5)) for t in (2 * math.pi * i / 10 for i in range(10))], "belly", 0.08)
+    body(p, [(2.5, 0.42, 0.4, 0.2), (3.2, 0.6, 0.56, 0.36), (3.9, 0.58, 0.54, 0.46), (4.5, 0.36, 0.3, 0.36), (4.75, 0.12, 0.12, 0.26)], "flipper", 8)
+    for s in (-1, 1):
+        fin(p, [(s * 1.9, 2.1, 0.1), (s * 4.0, 1.9, 0.3), (s * 5.2, 0.2, 0.1), (s * 3.6, 0.8, 0.1), (s * 2.2, 0.9, 0.0)], "flipper", 0.22, 2)
+        fin(p, [(s * 1.5, -2.2, 0.0), (s * 2.7, -3.2, 0.0), (s * 2.0, -4.0, 0.0), (s * 1.0, -2.8, 0.0)], "flipper", 0.16, 2)
+        p.lathe([(0.15, 0), (0.12, 0.08), (0, 0.1)], (s * 0.5, 4.0, 0.62), "ink", 8, rot=(0, s * 90, 0))
+    return [p]
+
+
+def ray():
+    p = Prop("Ray")
+    body(p, [(-3.2, 0.1, 0.1, 0), (-2.4, 0.9, 0.34, 0), (0, 1.7, 0.75, 0.06), (1.8, 1.5, 0.62, 0.05), (2.6, 1.0, 0.36, 0)], "slate", 10)
+    p.pipe([(0, -3, 0), (0, -5.4, 0.12), (0.2, -8.4, 0)], 0.13, "slate", 5, 0.2)
+    for s in (-1, 1):
+        fin(p, [(s * 0.6, 2.4, 0), (s * 0.95, 3.6, -0.14), (s * 1.25, 3.5, -0.2), (s * 1.3, 2.2, 0)], "slate", 0.14, 2)
+    wings = []
+    for s, name in ((-1, "RayWingLeft"), (1, "RayWingRight")):
+        w = Prop(name)
+        fin(w, [(0, 2.3, 0), (s * 3.0, 1.9, 0.05), (s * 6.4, -0.8, 0), (s * 3.4, -1.0, 0), (0, -2.4, 0)], "slate", 0.42, 2)
+        wings.append(w)
+    return [p, *wings]
+
+
+def jelly():
+    """All light: a bell, and arms that hang below it."""
+    p = Prop("Jelly_Glow")
+    p.lathe([(0, 2.0), (1.0, 1.8), (1.8, 1.1), (2.1, 0.2), (1.9, -0.2), (1.7, 0.1), (0.6, 0.7), (0, 0.8)], (0, 0, 0), "white", 14)
+    rng = random.Random(3)
+    for i in range(8):
+        t = 2 * math.pi * i / 8
+        k = 1.5 if i % 2 else 0.7
+        p.pipe([(k * math.cos(t), k * math.sin(t), 0.2), (k * 1.1 * math.cos(t + 0.3), k * 1.1 * math.sin(t + 0.3), -1.6), (k * 0.8 * math.cos(t), k * 0.8 * math.sin(t), -3.4), (k * math.cos(t - 0.4), k * math.sin(t - 0.4), -5.2 - rng.random())], 0.13, "white", 4, 0.3)
+    return [p]
+
+
+def whale():
+    """60 long. The tail is hinged at its own origin, 19 behind the middle."""
+    p = Prop("Whale")
+    rings = [(-19, 1.9, 2.2, 0.6), (-12, 3.6, 4.0, 0.5), (-3, 5.6, 5.6, 0.2), (7, 6.6, 6.4, 0), (15, 6.4, 6.0, 0), (21, 5.0, 4.6, 0.1), (25.5, 2.9, 2.5, 0.2), (27.4, 1.0, 0.9, 0.2)]
+    p.loft([[(w * math.cos(t), y, z + h * math.sin(t)) for t in (-0.35 + (math.pi + 0.7) * i / 11 for i in range(12))] for y, w, h, z in rings], "slate", smooth=True)
+    p.loft([[(w * 0.985 * math.cos(t), y, z + h * 0.985 * math.sin(t)) for t in (math.pi + 0.3 + (math.pi - 0.6) * i / 7 for i in range(8))] for y, w, h, z in rings], "belly", smooth=True)
+    for i in range(7):  # The pleats under the jaw.
+        t = math.pi * 1.5 + (i - 3) * 0.27
+        p.pipe([(w * 0.98 * math.cos(t), y, z + h * 0.98 * math.sin(t)) for y, w, h, z in rings[2:7]], 0.16, "slate", 4, 0.6)
+    for s in (-1, 1):
+        fin(p, [(s * 5.6, 12, -2.6), (s * 10.5, 9.4, -5.0), (s * 14.5, 3.6, -6.4), (s * 10, 5.6, -5.0), (s * 5.8, 7.4, -3.0)], "slate", 0.7, 2)
+        p.lathe([(0.5, 0), (0.4, 0.2), (0, 0.3)], (s * 5.2, 19.6, 0.8), "ink", 8, rot=(0, s * 90, 0))
+    fin(p, [(0, -7, 5.0), (0, -11, 7.6), (0, -12.4, 7.0), (0, -12, 4.2)], "slate", 0.5)
+    t = Prop("WhaleTail")
+    body(t, [(-9, 0.5, 0.5, 0.2), (-5, 1.0, 1.2, 0.3), (0.4, 1.95, 2.25, 0.6)], "slate", 12)
+    for s in (-1, 1):
+        fin(t, [(0, -6.6, 0.2), (s * 3.6, -7.6, 0.3), (s * 8.4, -11.6, 0.6), (s * 4.0, -11.0, 0.3), (0, -10, 0.2)], "slate", 0.5, 2)
+    return [p, t]
+
+
+MAKERS = {"wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
+DENSITY = {"Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
 def material(name):
@@ -1578,7 +1710,8 @@ else:
         sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sun.data.energy, sun.data.angle = 3.2, 0.03
         sun.rotation_euler = (math.radians(-48), 0, math.radians(-30)); scene.collection.objects.link(sun)
         # The small ones are shown larger than life.
-        places = {"ContainerShip": (0, 0, 9, 1, 0), "DockCrane": (90, -20, 0, 1, 0), "Tug": (60, 90, 3.4, 1, 30), "Yacht": (100, 96, 4.4, 1, 60), "Lighthouse": (-80, 50, 5, 1, 0), "Buoy": (30, 110, 2.4, 1, 0),
+        places = {"Bird": (8, 40, 14, 1.2, 40), "BirdWingLeft": (8, 40, 14, 1.2, 40), "BirdWingRight": (8, 40, 14, 1.2, 40), "ReefFish": (0, 40, 14, 1.6, 60), "DartFish": (-6, 40, 15, 1.6, 100), "Turtle": (12, 34, 7, 1, 50), "Ray": (-12, 30, 8, 1, 30), "RayWingLeft": (-12, 30, 8, 1, 30), "RayWingRight": (-12, 30, 8, 1, 30), "Jelly": (0, 34, 8, 1, 0), "Whale": (0, -14, 12, 1, 70), "WhaleTail": (17.85, -20.5, 12, 1, 70),
+                  "ContainerShip": (0, 0, 9, 1, 0), "DockCrane": (90, -20, 0, 1, 0), "Tug": (60, 90, 3.4, 1, 30), "Yacht": (100, 96, 4.4, 1, 60), "Lighthouse": (-80, 50, 5, 1, 0), "Buoy": (30, 110, 2.4, 1, 0),
                   "PlayGate": (0, -8, 0, 1, 0), "ViewScope": (-13, 12, 0, 1, 150), "DeckSofa": (14, 10, 0, 1, -20), "Planter": (24, 4, 0, 1, 0), "DeckLamp": (-22, 6, 0, 1, 20), "BigScreen": (0, -40, 0, 1, 0), "Blaster": (13, 20, 7, 7, 60), "Longshot": (0, 12, 17, 5, 60), "Launcher": (-14, 18, 6, 5, 60), "Jetpack": (-14, 10, 4.2, 3.2, 200), "Rumbler": (-5.5, 10, 3.2, 1, 20), "Stand": (6, 7, 0, 1, 0), "ButtonStand": (15, 10, 0, 1, 0),
                   "GunWreck": (-20, -10, 0, 1, 0), "RolePad": (1, -9, 0, 1, 0), "InfoBoard": (21, -10, 0, 1, -8),
                   "Stormwing": (-2, 0, 11, 1, 24), "StormwingWingLeft": (-2, 0, 11, 1, 24), "StormwingWingRight": (-2, 0, 11, 1, 24),

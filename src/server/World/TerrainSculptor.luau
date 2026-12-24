@@ -291,6 +291,16 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 				end
 			end
 
+			-- The ground just outside counts too, or a cliff on the edge of a tile would
+			-- show daylight under its crust.
+			for along = 0, TILE_CELLS, 2 do
+				local x, z = originX + along * CELL + 2, originZ + along * CELL + 2
+				lowest = math.min(
+					lowest,
+					WorldPlan.BaseHeight(originX - 2, z),
+					WorldPlan.BaseHeight(x, originZ - 2)
+				)
+			end
 			-- Three cells of crust are enough to look solid from every playable angle.
 			local bottom = math.floor((lowest - 14) / CELL) * CELL
 			local top = math.max(math.ceil((highest + 1) / CELL) * CELL, CELL)

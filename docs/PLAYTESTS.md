@@ -998,10 +998,17 @@ One copy, scripted input. Sections A and B of the hit list.
 
 - One Mac, one or more local Studio copies, scripted input. Nobody has played it yet.
 - **Seen working, with no script errors:** the deck; the three steps on the PLAY pad with a keyboard, a PlayStation 5 controller and an iPad (device simulator); the reveal; a round begun as kaiju and as commander; the results card; the big screen with no round running; and the watch camera on iPad and PlayStation layouts.
-- **`KaijuLivingIslandV10Siege`: 27 of 27**, three clients. New checks: with nobody in line no game starts, and the kaiju comes from those who asked for it.
-- **`KaijuLivingIslandV10Rounds`: 44 of 44**, two clients, with the Mac locked. New checks: watching, the next view, stopping, and a late commander joining. An earlier run stopped at the rotation check because the test itself had asked for commander.
+- **`KaijuLivingIslandV10Siege`: 28 of 28**, three clients. New checks: with nobody in line no game starts, and the kaiju comes from those who asked for it.
+- **`KaijuLivingIslandV10Rounds`: 46 of 46**, two clients, with the Mac locked. New checks: watching, the next view, stopping, and a late commander joining. An earlier run stopped at the rotation check because the test itself had asked for commander.
 - **Slopes:** about 4% of the land is steeper than the kaiju can climb, down from 31.5%, measured outside Studio on the real height formula.
 
 ### Not tested
 
 - Anything by a person or on a real device; the big screen during a round; the chooser on a phone.
+
+### Harbour, birds and ground, added afterwards
+
+- **Seen in Studio, no script errors:** the harbour from the air and from the lighthouse; Tecton walking into a crane, which fell across the ship; flocks leaving the trees near Tecton; gulls.
+- **Gaps under cliffs:** one was seen beside the quarry. After the fix, 6,608 places where two tiles of ground meet were read back from the terrain, and none had a gap.
+- **Routes over the new mountains:** from both lairs to all four cities a path was found, 2,190 to 3,497 studs long, which is 38 to 61 seconds at walking speed. The steepest step on any of them is 0.85.
+- The two regressions have not been run again since these changes, which are on the player's own device apart from the shape of the ground.

@@ -27,21 +27,21 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 
 ## C. Bigger
 
-- [ ] **C1. A map about twice the size.**
+- [x] **C1. A map about twice the size.**
 - [ ] **C2. An underwater area**, with something like a sunken base, and a kaiju that sometimes comes out of the sea.
 - [ ] **C3. A laser pointer that calls in an airstrike**: hold it on the kaiju long enough and bombers fly in from off the map. Losing the target spoils the strike.
 - [x] **C4. A map to choose**, because this will not be the only one, and a starting area where everything a player picks is spaced out and makes sense.
   - The lobby is somewhere to stay: nobody has to play, and there are viewing platforms over the battle.
   - Stepping on the PLAY pad opens a short set of steps: vote for the map, then kaiju or commander, then which kaiju (only those that belong to that map). The choice is locked in and shown.
   - The map with the most votes wins. The kaiju is drawn at random from everybody who asked to be one.
-- [ ] **C5. Each map has its own kaiju, and each kaiju its own lair.** Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak. The sea is kept for an underwater kaiju on a map of its own.
+- [x] **C5. Each map has its own kaiju, and each kaiju its own lair.** Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak. The sea is kept for an underwater kaiju on a map of its own.
 
-- [ ] **C6. Birds** burst out of the trees when the kaiju walks past, and **shoals of fish** move about under water. *(Asked for later the same day.)*
+- [ ] **C6. Birds** burst out of the trees when the kaiju walks past (done, with gulls over the harbour), and **shoals of fish** move about under water (with C2). *(Asked for later the same day.)*
   - Roblox has no custom shaders. Each player's own device draws and moves the flocks, so they cost the server nothing.
 
 ## D. Polish
 
-- [ ] **D2. The ship on the land, and better models.** The quay faced inland. The harbour gets a new set of models, and the older generated models are looked at one by one.
+- [ ] **D2. The ship on the land, and better models.** The quay faced inland. Fixed, and the harbour has a new set of models. Still to do: look at the older generated models one by one.
 - [ ] **D1. Progress bars and other parts of the screen are inconsistent**: sometimes shown, sometimes not.
 
 ## E. Who can play
