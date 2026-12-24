@@ -942,3 +942,15 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 - Store page after publishing: icon, five pictures, four active home-page pictures, the new description and a server size of 6.
 - **Not checked:** joining a live server from the Roblox app.
 - **Audience:** Studio reported the game as "available to players ages 16+". See `RELEASE.md`.
+
+## 2026-12-24 — Review and polish before the second family playtest
+
+- Build: `37cbb0b`. Another model reviewed the whole branch and reported 13 findings. All were checked against the code; 12 were acted on (one as a precaution, because testing did not reproduce it, and one only for the capture rings). Not changed: prompts overlapping the gun status bar on small phones, because this test is on PlayStation and iPad.
+- Studio, one copy, Roblox's device simulator, controller actions fired by script:
+  - **PlayStation 5:** Settings and the map open and close with Circle and never both at once; other buttons are off while a menu is open and come back after; GET IN appears only with a free vehicle; the launcher's rocket turned 90 degrees to follow the sights; a round that ends while the player is down shows the ending and clears the respawn; a downed player picks a new city with a button and comes back there with full health.
+  - **iPad (9th generation):** the kaiju's other moves do nothing while the beam fires, and the server refuses them too; walking speed comes back afterwards; the hint for late arrivals is readable.
+  - No script errors in either.
+- Module tests: kaiju mind 12 of 12, unit tactics 21 of 21, player guide 16 of 16, brood balance 10 of 10, missile flight 7 of 7.
+- **The multi-client regression needs an unlocked Mac.** With the screen locked, macOS starves the hidden test windows. Siege failed five times on the new code, at different early points. The control was version 26, which had passed 23 of 23: run locked, it failed too, at the same Smash check the new code had failed at. Those failures say nothing about the build.
+- `KaijuLivingIslandV10Rounds` on `37cbb0b`: **42 of 42 in 200 seconds**, two clients, with the Mac locked. It covers late arrivals, the pads, the shop, the respawn and the clean start of the next round.
+- **Still to pass before publishing:** `KaijuLivingIslandV10Siege` on `37cbb0b`, with the Mac unlocked. Its new checks, for a downed commander choosing a city, have only been done by hand with one player.
