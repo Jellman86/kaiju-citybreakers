@@ -3076,14 +3076,7 @@ function FactoryService:Start()
 				end
 			end
 			if phase == "Countdown" then
-				self:_clearRuntime()
-				self:_reportField()
-				for _, player in Players:GetPlayers() do
-					player:SetAttribute(UnitContract.OrderAttribute, UnitContract.Order.Defend)
-				end
-				for _, record in self._factories do
-					self:_resetFactory(record)
-				end
+				self:ClearRound()
 			end
 		end
 		if phase ~= "Active" then
@@ -3098,6 +3091,18 @@ function FactoryService:Start()
 		self._accumulator = 0
 		self:_step(sampleDt, os.clock())
 	end)
+end
+
+-- Takes the last round's units off the island and gives every factory back.
+function FactoryService:ClearRound()
+	self:_clearRuntime()
+	self:_reportField()
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute(UnitContract.OrderAttribute, UnitContract.Order.Defend)
+	end
+	for _, record in self._factories do
+		self:_resetFactory(record)
+	end
 end
 
 function FactoryService:ActivateForAiDefence(isDefended: (cityId: string) -> boolean)

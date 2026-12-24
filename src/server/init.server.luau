@@ -431,6 +431,11 @@ roundService:SetHooks({
 	onActiveEnd = function()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
+		-- Everybody is on the deck now, so nothing from the round stays behind.
+		factoryService:ClearRound()
+		turretService:ClearRound()
+		enemyService:ClearRound()
+		supplyDropService:Clear()
 	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()

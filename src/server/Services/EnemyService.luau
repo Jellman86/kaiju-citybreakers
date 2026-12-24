@@ -186,7 +186,7 @@ function EnemyService:_clearPath(record: EnemyRecord)
 	record.forcePathRecompute = true
 end
 
-function EnemyService:_clearRuntimeActors()
+function EnemyService:ClearRound()
 	for _, record in self._records do
 		self:_clearPath(record)
 		record.model:Destroy()
@@ -200,7 +200,7 @@ function EnemyService:_clearRuntimeActors()
 end
 
 function EnemyService:_spawnActors()
-	self:_clearRuntimeActors()
+	self:ClearRound()
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	if not world then
 		return
@@ -813,7 +813,7 @@ function EnemyService:Stop()
 		self._heartbeat:Disconnect()
 		self._heartbeat = nil
 	end
-	self:_clearRuntimeActors()
+	self:ClearRound()
 	if self._templateSource then
 		self._templateSource:Destroy()
 		self._templateSource = nil

@@ -166,7 +166,11 @@ function LivingWorldService:_placeTurrets(
 			)
 			turret:SetAttribute("HomeCityId", city.cityId)
 			self:_seatOnGround(turret, site, 3)
-			self:_drawCaptureRing(turret, site)
+			local zone = turret:FindFirstChild("CaptureZone", true)
+			if zone and zone:IsA("BasePart") then
+				-- Each commander's own client draws the ring.
+				zone.Transparency = 1
+			end
 			turret.Parent = folder
 			CollectionService:AddTag(turret, TurretContract.Tag)
 
@@ -184,28 +188,6 @@ function LivingWorldService:_placeTurrets(
 			end
 		end
 	end
-end
-
--- Shows the real capture radius as a thin ring instead of a filled disc.
-function LivingWorldService:_drawCaptureRing(turret: Model, site: CFrame)
-	local zone = turret:FindFirstChild("CaptureZone", true)
-	if not zone or not zone:IsA("BasePart") then
-		return
-	end
-	zone.Transparency = 1
-	local radius = turret:GetAttribute(TurretContract.Attribute.CaptureRadius)
-	local ring = Instance.new("CylinderHandleAdornment")
-	ring.Name = "CaptureRing"
-	ring.Adornee = zone
-	ring.Radius = if type(radius) == "number" then radius else 32
-	ring.InnerRadius = ring.Radius - 1.1
-	ring.Height = 0.3
-	ring.Color3 = Color3.fromRGB(96, 224, 232)
-	ring.Transparency = 0.45
-	ring.CFrame = zone.CFrame:ToObjectSpace(
-		CFrame.new(site.Position + Vector3.new(0, 0.7, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
-	)
-	ring.Parent = zone
 end
 
 -- Rests a model on the ground using its solid, visible geometry; capture-zone

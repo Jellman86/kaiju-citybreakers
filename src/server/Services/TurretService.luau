@@ -88,13 +88,6 @@ type ProjectileRecord = {
 	expiresAt: number,
 }
 
-local TEAM_COLORS = table.freeze({
-	Neutral = Color3.fromRGB(145, 150, 160),
-	Human = Color3.fromRGB(65, 171, 255),
-	Kaiju = Color3.fromRGB(255, 111, 62),
-	Contested = Color3.fromRGB(255, 210, 68),
-})
-
 local WRECK_SECONDS = 4
 
 local TurretService = {}
@@ -230,24 +223,6 @@ function TurretService:_getTargets(roster: { RosterEntry }): { TargetEntry }
 	return targets
 end
 
-function TurretService:_setPresentation(record: TurretRecord, state: string, team: string)
-	local zone = record.captureZone
-	if not zone then
-		return
-	end
-	local colorKey = if state == TurretContract.State.Contested then "Contested" else team
-	local color = TEAM_COLORS[colorKey] or TEAM_COLORS.Neutral
-	local capturing = state == TurretContract.State.Capturing
-	local ring = zone:FindFirstChild("CaptureRing")
-	if ring and ring:IsA("CylinderHandleAdornment") then
-		ring.Color3 = color
-		ring.Transparency = if capturing then 0.1 else 0.45
-		return
-	end
-	zone.Color = color
-	zone.Transparency = if capturing then 0.48 else 0.72
-end
-
 function TurretService:_setCaptureState(
 	record: TurretRecord,
 	ownerTeam: string,
@@ -262,10 +237,6 @@ function TurretService:_setCaptureState(
 	setAttributeIfChanged(model, TurretContract.Attribute.CaptureState, state)
 	setAttributeIfChanged(model, TurretContract.Attribute.CaptureTeam, captureTeam)
 	setAttributeIfChanged(model, TurretContract.Attribute.CaptureProgress, progress)
-	local presentationTeam = if state == TurretContract.State.Capturing
-		then captureTeam
-		else ownerTeam
-	self:_setPresentation(record, state, presentationTeam)
 end
 
 function TurretService:_clearTarget(record: TurretRecord, keepAimPose: boolean?)
@@ -1498,17 +1469,22 @@ function TurretService:_handleRoundPhase(phase: string)
 		end
 	end
 	if phase == "Countdown" then
-		local runtimeToRemove = {} :: { Model }
-		for model, record in self._records do
-			if record.isRuntimePlaced then
-				table.insert(runtimeToRemove, model)
-			else
-				self:_reset(record)
-			end
+		self:ClearRound()
+	end
+end
+
+-- Every gun back to how the round found it, and the built ones gone.
+function TurretService:ClearRound()
+	local built = {} :: { Model }
+	for model, record in self._records do
+		if record.isRuntimePlaced then
+			table.insert(built, model)
+		else
+			self:_reset(record)
 		end
-		for _, model in runtimeToRemove do
-			model:Destroy()
-		end
+	end
+	for _, model in built do
+		model:Destroy()
 	end
 end
 

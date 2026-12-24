@@ -234,7 +234,6 @@ local Config = {
 		DefaultCaptureRadius = 38,
 		DefaultCaptureSeconds = 8,
 		MaximumCaptureVerticalDistance = 55,
-		ObjectiveFeedbackDistance = 320,
 		VehicleTargetMemorySeconds = 2.5,
 		VehicleCurrentTargetScoreMultiplier = 0.78,
 		VehicleMaximumLeadSeconds = 1.1,
