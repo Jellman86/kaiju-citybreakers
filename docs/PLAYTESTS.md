@@ -906,3 +906,10 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 - Repair, set up by hand by moving the kaiju away once a tank was nearly destroyed: the tank went from 45 of 180 health and 339 studs away to the yard within 9 seconds, and had 126 health 9 seconds after that.
 - Brontide's beam now completes its step on the goal card. Unit health bars exist during a round; before, they never did.
 - Still no human and no physical device.
+
+### Published for a family playtest
+
+- Source commit: `528feda3b713e8ac398cfaea2b89e1e73f438c7b`, artifact `KaijuCitybreakers-528feda3b713.rbxlx`, SHA-256 `4c2522369222e3f7d38832736ac0d1c2e761cb4e8ab3241a1566c2ad0690492b`. Studio logged `Published "Kaiju Citybreakers" to Roblox.` for place `137103245194702` in universe `10609698937`. **Place version 25.**
+- Published from `feat/m8-living-cities`, not `main`, at the owner's request, because `main` waits for exactly this test. This is an exception to `RELEASE.md`. Roll back from the place's version history.
+- Checked on the published version through a cloud Luau session: 170 scripts, four cities, 952 buildings and the new wording. Checked in Studio with the published place open: a solo Brontide round started and all 331 meshes, textures and sounds loaded.
+- **Not checked:** joining a live server from the Roblox app, because it was signed out on the test Mac. The first person to join is that check.
