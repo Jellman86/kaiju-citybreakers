@@ -32,3 +32,15 @@ Do not use **Publish to Roblox** from a live Rojo-synced editing session as the 
 - Creator Hub's Error Report has no new server or client bootstrap error for the published version.
 
 If any check fails, stop testing that version. Use Creator Hub place version history to restore the last known-good version, then diagnose from a clean artifact before publishing again.
+
+## Who can play it
+
+Checked on 2026-12-24 for version 26. The published game is open to players whose age Roblox has checked as 16 or over, and to the owner's Trusted Friends. Players of 9 to 15, the audience this game is designed for, cannot find or join it otherwise.
+
+- **Testers under 16:** become Trusted Friends with them on Roblox. They can also be invited with **File → Invite early testers** in Studio, up to ten people. Under-9s need a parent's approval.
+- **Everyone from 9 up:** verify the owner's account with government ID, switch on 2-step verification, complete the content questionnaire, and either pay a refundable 1,000 Robux per game or hold Roblox Plus or Premium for two months. The game must then pass Roblox's evaluation, which needs 100 unique plays by highly engaged, age-checked players of 16 and over within 60 days.
+
+The fee, the subscription and the questionnaire are the owner's decisions. Nothing here pays for or answers them.
+
+- [Roblox: Publish games and places](https://create.roblox.com/docs/en-us/production/publishing/publish-games-and-places)
+- [Roblox: Kids and Select](https://create.roblox.com/docs/en-us/production/publishing/kids-and-select)

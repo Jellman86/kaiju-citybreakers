@@ -111,6 +111,8 @@ Captured on 2026-12-24 from the running game in Studio, at 1920 by 1080, with th
 | `thumb-4-tecton.jpg` | `137741199321602` |
 | `thumb-5-pick-a-side.jpg` | `128445304472352` |
 
+Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867`, `105911601144778`, `124769193611948` and `139033195990691`. All are approved and active.
+
 ## Tutorial pictures
 
 Screenshots of this game taken in Studio, December 2026; `£0`; used by the boards on the command deck and the tutorial (`TutorialRules`).

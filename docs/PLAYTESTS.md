@@ -932,3 +932,13 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 ### Not tested
 
 - The new version by any human or on any physical device, a real controller's stick feel, sound, two or more commanders for balance, or a slow connection.
+
+### Published as version 26
+
+- Source commit: `b5f85233c5bfac099e754a0666a966981e4e6c6f`, artifact `KaijuCitybreakers-b5f85233c5bf.rbxlx`, SHA-256 `28e358889d759a157683ada1e04db34ef174aa122ce91d0d2e8b4f4f03906a32`. Studio logged `Published "Kaiju Citybreakers" to Roblox.` for place `137103245194702`. **Place version 26.** From `feat/m8-living-cities`, at the owner's request, as for version 25.
+- Before publishing, in that exact file: a solo Brontide round, the beam dragged across a wall with the softer burn marks, and no script errors.
+- Checked on the published version: 197 scripts and the new modules through a cloud Luau session. In a fresh Studio with the published place open, all 368 meshes, textures and pictures loaded. The sound players were not part of that check.
+- A first load check reported 278 failures. It passed asset IDs as text, which Roblox requests as pictures, and it left textures missing for that session. `PreloadAsync` has to be given the instances.
+- Store page after publishing: icon, five pictures, four active home-page pictures, the new description and a server size of 6.
+- **Not checked:** joining a live server from the Roblox app.
+- **Audience:** Studio reported the game as "available to players ages 16+". See `RELEASE.md`.
