@@ -2,7 +2,7 @@
 
     python3 template.py DIR_WITH_MANIFESTS
 
-The manifests (Brontide.json, Tecton.json) come out of run.py and the uploaded ids live in
+The manifests (Brontide.json and the others) come out of run.py and the uploaded ids live in
 mesh_ids.json next to this file. Layout: Meshes / <Kaiju> / <avatar part> / <mesh>. A limb's own
 mesh is called Body and takes a sheet from src/world/KaijuSheets.rbxm; the rest are plain neon.
 Each pivot is the middle of the avatar part the mesh hangs on.
@@ -13,7 +13,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 ids = json.load(open(os.path.join(here, "mesh_ids.json")))
 NEON, PLASTIC = 288, 272
 # Shown until a sheet has loaded, so a slow connection sees a plain kaiju and not a white one.
-PLAIN = {"Brontide": (112, 98, 158), "Tecton": (150, 138, 120)}
+PLAIN = {"Brontide": (112, 98, 158), "Tecton": (150, 138, 120), "Maelgrim": (38, 92, 108)}
 count = 0
 
 
@@ -28,7 +28,7 @@ def vector(tag, v):
 
 
 kinds = ""
-for kind in ("Brontide", "Tecton"):
+for kind in ("Brontide", "Tecton", "Maelgrim"):
     limbs = {}
     for name, m in json.load(open(os.path.join(sys.argv[1], kind + ".json")))["meshes"].items():
         short = "Body" if m["sheet"] else name.split("_", 1)[1]

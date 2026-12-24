@@ -67,7 +67,7 @@ Mesh source uploads: Street `71637158193700`, PanelsA `71178077775608`, PanelsB 
 
 ## Kaiju bodies
 
-All rows: original work for this project, sculpted and painted by the Blender scripts in `assets/blender/kaiju/` (shapes, textures and glow are all computed; no outside meshes, photos, textures or characters), December 2026; `£0`; uploaded to the project owner's Roblox account; no scripts can be contained. The game loads them through `src/world/KaijuMeshes.rbxmx` (37 meshes, each ID listed in `assets/blender/kaiju/mesh_ids.json`) and `src/world/KaijuSheets.rbxm`. Rebuild with `run.py`, then `template.py`. About 34,000 triangles and two 1024-pixel sheets per kaiju. Status: adopted; seen in Studio on a MacBook only, **not measured on an iPad**.
+All rows: original work for this project, sculpted and painted by the Blender scripts in `assets/blender/kaiju/` (shapes, textures and glow are all computed; no outside meshes, photos, textures or characters), December 2026; `£0`; uploaded to the project owner's Roblox account; no scripts can be contained. The game loads them through `src/world/KaijuMeshes.rbxmx` (each ID listed in `assets/blender/kaiju/mesh_ids.json`) and `src/world/KaijuSheets.rbxm`. Rebuild with `run.py`, then `template.py`. About 34,000 triangles and two 1024-pixel sheets per kaiju. Status: adopted; seen in Studio on a MacBook only, **not measured on an iPad**.
 
 | Sheet | Colour | Normal | Roughness | Glow image | Texture pack |
 | --- | --- | --- | --- | --- | --- |
@@ -75,8 +75,10 @@ All rows: original work for this project, sculpted and painted by the Blender sc
 | `Brontide_Lower` | `105507966645585` | `128163592392633` | `125708758489845` | `87895003074329` | `90930905645707` |
 | `Tecton_Upper` | `109710238848215` | `76279942418248` | `110382376201221` | `75169400520143` | `84278891222268` |
 | `Tecton_Lower` | `84943846000879` | `75599020371294` | `105986196589055` | `139279661816263` | `125885829101333` |
+| `Maelgrim_Upper` | `104895469447893` | `77116215089143` | `118863921987062` | `139384889481260` | not made |
+| `Maelgrim_Lower` | `103037893569134` | `115374984773188` | `128592802829633` | `106518697305198` | not made |
 
-Mesh source uploads: Brontide `131483479972282`, Brontide chest and head `100911894749874` (replaces those two meshes of the first), Tecton `125489293861927`.
+Mesh source uploads: Brontide `131483479972282`, Brontide chest and head `100911894749874` (replaces those two meshes of the first), Tecton `125489293861927`, Maelgrim `118030917377252`.
 
 ## Props, weapons and creatures
 
@@ -94,6 +96,9 @@ All rows: original work for this project, modelled and painted by the Blender sc
 | `126980172082849` Laser pointer | Designator `96061295834303`, glow `133240295427548` | `86116377926247`, `106868206536038`, `91673181409974`, `128402232243478` |
 | `98846447399939` Kaiju Citybreakers fleet | Skylark `99690613598918`, glow `138356778164597`; Gunship `136109113346820`, glow `94260539464534`; HeliBlades `109081589503177`; TailBlades `99319432370192`; Drone `92399440430613`, glow `122378495459505`; DroneBlades `74743471008888`; TankBody `78076916245777`, glow `115872423350133`; TankTop `135141478394035`; SiegeTop `71735211767378` (TankGun `119465271604869` and SiegeGun `116519868336961` are not used: their muzzles were closed) | `94078961549860`, `129528832193150`, `108047625368802`, `140733213446211` |
 | `115675781768046` Kaiju Citybreakers yard | TankGun `125744995551077`; SiegeGun `119309771167496`; Maple `99685268874183` (loaded through `PropKit`) | `85445429920095`, `100306453057693`, `91321372750393`, `129561064095600` |
+| `87383181256149` Kaiju Citybreakers Reef | CoralBrain `83028856313358`; CoralBranch `88501969003401`; CoralFan `70576171695823`; CoralTable `91830716395960`; CoralTube `125988645139822`; DomeCrown `135375509197931`, glow `129034991245249`; DomeFrame `127489618696280`; DomePane_A `131929291672666`; DomePane_B `125299336769776`; DomePane_C `74575100979275`; DomeSill `126970707868180`, glow `121347773133184`; ForgeCore `71533273739538`, glow `98234244109575`; HabPod `102521776007980`, glow `96701745561403`; KelpShort `129915539175394`; KelpTall `93216532545810`; LabCap `87032287330369`, glow `92784194193508`; LabDrum `119523435284683`, glow `133661952543982`; LabFoot `128494596688565`, glow `131239214208113`; PearlCore `77946382739626`, glow `100213722717380`; SeaGate `81645141524774`; SeaGate_Curtain `138951311748059`, glow `90433151390021`; SeaLamp `127729982882190`, glow `117438152612362`; Shipwreck `86269955303868`; Vent `112044305124562`, glow `137023166072151` | `105922523610205`, `100657056943145`, `98905383663290` |
+| `98555525831128` Kaiju Citybreakers submarines | SeaBus `117587739561614`, glow `124835551509277`; SeaHawk `129148918401700`, glow `118192866538702`; SeaManta `139122411639549`, glow `127307461841983`; SeaScout `130383416495635`, glow `100243969176538`; SeaScrew `83095779097693` | `84064624775509`, `99186443028477`, `109708355905682` |
+| `115749285600916` Kaiju Citybreakers sea floor rocks | ReefRock `78319110414647`; RiftRock `108127322460471` | `117827379674632`, `79578918621572`, `114493778005936` |
 
 ## Pictures on the chooser
 
@@ -104,6 +109,21 @@ Captured from the running game in Studio on 2026-12-24 with the interface hidden
 | `brontide.jpg` | `71723431381047` |
 | `tecton.jpg` | `127112991074900` |
 | `island.jpg` | `128249776985899` (retaken with the new harbour; replaces `123156439717897`) |
+| `deep.jpg` | `120528606324500` |
+| `maelgrim.jpg` | `131295317982182` |
+
+## Light and water in The Deep
+
+Original work: every pixel is computed by `assets/sky/sea_sky.py`. No photos or outside images. December 2026, `£0`.
+
+| Picture | Used for | Image ID |
+| --- | --- | --- |
+| Sky, up | The surface seen from below | `117202782948542` |
+| Sky, sides | Open water all round | `114199742520391` |
+| Sky, down | Darkness below | `126377638203875` |
+| Light shaft | Sunlight coming through the water | `111704995833487` |
+| Speck | Drifting plankton | `101964117264922` |
+| Bubble | Bubbles from vents and wrecks | `97802141678799` |
 
 ## Store page pictures
 
@@ -198,6 +218,15 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9114531425` | Freeway Traffic 2 (SFX) | ProSoundEffects | Ambience |
 | `9112835056` | Neighborhood Birds 1 (SFX) | ProSoundEffects | Ambience |
 | `9112878496` | Stern Wash 1 (SFX) | ProSoundEffects | Ambience |
+| `9112889917` | Underwater Ambience 1 (SFX) | ProSoundEffects | Ambience |
+| `9114590265` | Glass Break 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113966327` | Crash Wood Glass 3 (SFX) | ProSoundEffects | Sound effect layer |
+| `9126210261` | Whale Vocal Underwater Talk With Sea Creatur (SFX) | ProSoundEffects | Sound effect layer |
+| `9126210253` | Whale Vocal Underwater Talk With Sea Creatur (SFX) | ProSoundEffects | Sound effect layer |
+| `9126210358` | Whale Vocal Underwater Talk With Sea Creatur (SFX) | ProSoundEffects | Sound effect layer |
+| `9120549564` | Waterfall Background Water Roar 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113604121` | Bubble Pass By 8 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113604075` | Bubble Pass By 7 (SFX) | ProSoundEffects | Sound effect layer |
 | `9045942872` | Secret Warrior - Alternative Mix | APMOfficial | Mobilization music |
 | `9046497002` | The final Battle | APMOfficial | Siege music |
 | `1835248722` | Stalking the Prey 60 | APMOfficial | Lobby music |

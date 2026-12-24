@@ -8,14 +8,15 @@ JOB is `build` (meshes, layout, manifest), then `C`, `N` and `R` to bake one map
 SET=weapons in the environment makes what commanders carry instead, and SET=arsenal the buggy,
 the parts that upgraded guns and evolved kaiju grow, and the bomber, and SET=site the machines and
 broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET=harbour the ships,
-the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, each on a sheet of
-its own.
+the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
+on the sea floor, and SET=subs what moves about down there, each on a sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
 import json, math, os, random, sys, time
 import bpy, bmesh
 from mathutils import Matrix, Vector, Euler
+from mathutils.bvhtree import BVHTree
 
 out, job = sys.argv[sys.argv.index("--") + 1:][:2]
 SET = os.environ.get("SET", "props")
@@ -71,6 +72,16 @@ MATS = {
     "flipper": ("5f8f6b", "b4d6a8", 0.65, 0.2, 0.5, "hide"),
     "lens": ("35e1d3", "c8fff8", 0.2, 0.2, 0.1, "cloth"),
     "bark": ("6a4a34", "9a7a58", 0.9, 0.5, 0.8, "cut"),
+    "coralA": ("e8557a", "ffb3c4", 0.75, 0.5, 0.6, "hide"),
+    "coralB": ("f5a23e", "ffe0a0", 0.75, 0.5, 0.6, "hide"),
+    "coralC": ("9a5bd0", "d9b2f5", 0.75, 0.5, 0.6, "hide"),
+    "coralD": ("7fb34a", "d8ec98", 0.8, 0.5, 0.75, "hide"),
+    "coralE": ("f2d04c", "fff4b0", 0.75, 0.5, 0.6, "hide"),
+    "coralF": ("3aa8b8", "a8ecec", 0.75, 0.5, 0.6, "hide"),
+    "kelpA": ("4a6b28", "8fae4a", 0.7, 0.3, 0.5, "cloth"),
+    "kelpB": ("7a8f2e", "c8d060", 0.65, 0.3, 0.4, "cloth"),
+    "plankOld": ("6b5a44", "9c8a68", 0.9, 0.6, 0.8, "cut"),
+    "plankDark": ("443a30", "7a6a52", 0.9, 0.6, 0.8, "cut"),
     "autumnA": ("cf4327", "f08a4a", 0.9, 0.5, 0.8, "cut"),
     "autumnB": ("e0662a", "f7a758", 0.9, 0.5, 0.8, "cut"),
     "autumnC": ("d85528", "f49a50", 0.9, 0.5, 0.8, "cut"),
@@ -1743,10 +1754,537 @@ def maple():
     return [p]
 
 
-MAKERS = {"fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+def dome_point(across, up, grow=0.0):
+    """On the dome: 410 across, 300 high. Angles in degrees; 0 across is +Y."""
+    a, t = math.radians(across), math.radians(up)
+    r, h = (410 + grow) * math.cos(t), (300 + grow) * math.sin(t)
+    return (r * math.sin(a), r * math.cos(a), h)
+
+
+DOME_BANDS = ((0, 27), (27, 54), (54, 84))
+
+
+def dome():
+    """A twelfth of the glass over a city: the frame, a pane for each band, the sill and the crown."""
+    f = Prop("DomeFrame")
+    f.pipe([dome_point(-15, t, 1) for t in range(0, 85, 7)], 3.4, "steel", 8, 0.55)
+    f.pipe([dome_point(-15, t, 5) for t in range(0, 85, 7)], 1.3, "hazard", 6, 0.6)
+    for low, _ in DOME_BANDS[1:]:
+        f.pipe([dome_point(a, low, 1) for a in range(-15, 16, 5)], 2.3, "steel", 8)
+    for low, high in DOME_BANDS[:2]:
+        f.pipe([dome_point(0, t, 0.5) for t in range(low, high + 1, 9)], 1.1, "white", 6)
+    for up in (0, 27, 54):
+        x, y, z = dome_point(-15, up, 1)
+        out = Vector((x, y, 0)).normalized()
+        f.lathe([(5.6, -4), (6.2, -2.6), (6.2, 2.6), (5.6, 4)], (x, y, z), "gun", 10, rot=(-90 + up, 0, 15))
+    made = [f]
+    for name, (low, high) in zip("ABC", DOME_BANDS):
+        p = Prop(f"DomePane_{name}")
+        bm = bmesh.new()
+        n = 6
+        for side, order in ((0, 1), (-0.9, -1)):  # Seen from inside and out.
+            grid = [[bm.verts.new(dome_point(-15 + 30 * i / n, low + (high - low) * j / 4, side)) for i in range(n + 1)] for j in range(5)]
+            for j in range(4):
+                for i in range(n):
+                    bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])[::order])
+        me = bpy.data.meshes.new(p.name); bm.to_mesh(me); bm.free(); me.shade_smooth()
+        me.materials.append(bpy.data.materials["white"])
+        ob = bpy.data.objects.new(p.name, me); bpy.context.scene.collection.objects.link(ob); p.parts.append(ob)
+        made.append(p)
+    # Five degrees of the wall the glass stands on, by its own middle, facing out.
+    s, g = Prop("DomeSill"), Prop("DomeSill_Glow")
+    s.hull([(x, y, z) for x in (-18, 18) for y, z in ((-7, -6), (8, -6), (-6, 5), (-4, 7.5), (4.5, 7.5), (7, 4.5))], "white", 0.4)
+    for x in (-12, 0, 12):
+        s.box((2.4, 1.6, 9), (x, 7.4, 0.5), "steel", bevel=0.2)
+        s.box((2.4, 1.6, 9), (x, -6.8, 0.5), "steel", bevel=0.2)
+    s.box((36, 1.2, 1.4), (0, 7.4, 2.4), "hazard", bevel=0.1)
+    for x in (-6, 6):
+        g.box((6, 0.5, 1.2), (x, 7.7, -0.2), "white", bevel=0)
+        g.box((6, 0.5, 1.2), (x, -6.9, 1.0), "white", bevel=0)
+    crown, cg = Prop("DomeCrown"), Prop("DomeCrown_Glow")
+    crown.lathe([(47, -3.5), (49, -1.5), (48, 2), (30, 9), (14, 13), (13, 18), (0, 18)], (0, 0, 0), "steel", 24)
+    crown.lathe([(47, -3.5), (40, -6), (12, -7), (0, -7)], (0, 0, 0), "white", 24, caps=False)
+    for i in range(12):
+        a = i * math.pi / 6
+        crown.box((3, 26, 3), (32 * math.sin(a), 32 * math.cos(a), 8.4), "hazard", rot=(-20, 0, -math.degrees(a)), bevel=0.3)
+        cg.box((7, 1.4, 1.2), (48.6 * math.sin(a + 0.26), 48.6 * math.cos(a + 0.26), 0.4), "white", rot=(0, 0, -math.degrees(a + 0.26)), bevel=0)
+    cg.lathe([(11, -7.1), (9, -8), (0, -8.4)], (0, 0, 0), "white", 20)
+    return [*made, s, g, crown, cg]
+
+
+def sea_gate():
+    """Where a road goes through the glass. The road runs along Y."""
+    p, g = Prop("SeaGate"), Prop("SeaGate_Glow")
+    span = [math.radians(a) for a in range(-8, 189, 14)]
+    for y0, y1, r0, r1, mat in ((-13, 13, 27.5, 32, "white"), (-16, -12, 26.5, 34.5, "steel"), (12, 16, 26.5, 34.5, "steel"), (-3, 3, 31, 36, "hazard")):
+        rings = [[(r * math.cos(a), y, r * math.sin(a) + 4) for r, y in ((r0, y0), (r1, y0), (r1, y1), (r0, y1))] for a in span]
+        p.loft(rings, mat, bevel=0.35)
+    for s in (-1, 1):
+        for y in (-14, 14):
+            p.box((9, 8, 13), (s * 31, y, 4), "gun", bevel=0.6, taper=(0.8, 0.8))
+            p.box((9.4, 8.4, 1.4), (s * 31, y, 1.4), "hazard", bevel=0.15)
+            g.lathe([(1.6, 0), (1.6, 2.2), (0, 3.4)], (s * 31, y, 10.6), "white", 10)
+        p.pipe([(s * 35, -11, 1), (s * 36.5, -9, 14), (s * 34, -7, 24)], 1.1, "brass", 8)
+        p.pipe([(s * 35, 11, 1), (s * 36.5, 9, 14), (s * 34, 7, 24)], 1.1, "brass", 8)
+    for y in (-16.3, 16.3):
+        for a in range(20, 161, 20):
+            t = math.radians(a)
+            g.box((5, 0.6, 1.1), (30.4 * math.cos(t), y, 30.4 * math.sin(t) + 4), "white", rot=(0, 90 - a, 0), bevel=0)
+    # The big wheel over the way in.
+    for s in (-1, 1):
+        ring(p, 4.2, (0, 0, 0), 0.6, "red", 6, 14)
+        for i in range(3):
+            a = i * math.pi / 3
+            p.pipe([(-4.2 * math.cos(a), -4.2 * math.sin(a), 0), (4.2 * math.cos(a), 4.2 * math.sin(a), 0)], 0.35, "red", 6)
+        for ob in p.parts[-4:]:
+            ob.data.transform(Matrix.Translation((0, s * 17.6, 36)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    curtain = Prop("SeaGate_Curtain")
+    curtain.hull([(27 * math.cos(a), y, 27 * math.sin(a) + 4) for a in span[1:-1] for y in (-0.4, 0.4)], "white")
+    return [p, g, curtain]
+
+
+def corals():
+    rng = random.Random(5)
+    branch = Prop("CoralBranch")
+    def grow(at, way, r, depth):
+        end = at + way * r * rng.uniform(4.2, 5.6)
+        mid = (at + end) / 2 + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)) * r * 0.5
+        branch.pipe([at, mid, end], r, "coralA" if depth else "coralB", 6 if depth > 1 else 5, 0.72)
+        if depth == 0:
+            branch.lathe([(r * 0.86, -r * 0.4), (r * 0.8, r * 0.5), (0, r * 0.9)], end, "coralB", 6)
+            return
+        for i in range(3 if depth > 1 else 2):
+            a = rng.uniform(0, 6.28)
+            grow(end - way * r * rng.uniform(0, 1.5), (way + Vector((math.cos(a), math.sin(a), 0.25)) * rng.uniform(0.5, 0.95)).normalized(), r * 0.74, depth - 1)
+    for i in range(4):
+        a = i * math.pi / 2 + 0.4
+        grow(Vector((math.cos(a) * 0.9, math.sin(a) * 0.9, -0.4)), Vector((math.cos(a) * 0.5, math.sin(a) * 0.5, 1)).normalized(), 1.05, 2)
+    fan = Prop("CoralFan")
+    fan.pipe([(0, 0, -0.5), (0.2, 0, 3.4)], 0.8, "coralC", 6, 0.8)
+    for i in range(9):
+        a = math.radians(18 + i * 18)
+        fan.pipe([(0.2, 0, 3), (4.5 * math.cos(a), rng.uniform(-0.2, 0.2), 3 + 4.2 * math.sin(a)), (9.6 * math.cos(a), rng.uniform(-0.5, 0.5), 3 + 9.4 * math.sin(a) * rng.uniform(0.9, 1.06))], 0.42, "coralC", 5, 0.5)
+    for r in (3, 5, 7, 8.8):
+        fan.pipe([(r * math.cos(math.radians(a)), rng.uniform(-0.1, 0.1), 3 + r * 0.97 * math.sin(math.radians(a))) for a in range(14, 167, 12)], 0.26, "coralC", 4)
+    brain = Prop("CoralBrain")
+    for x, y, r in ((0, 0, 4.2), (4.4, 1.4, 2.6), (-2.8, 3.4, 2.1)):
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=11, radius=r)
+        for v in bm.verts:
+            v.co *= rng.uniform(0.95, 1.05); v.co.z = max(v.co.z * 0.86, -r * 0.3)
+        bm.transform(Matrix.Translation((x, y, r * 0.24)))
+        brain.add(bm, "coralD", smooth=True)
+    tubes = Prop("CoralTube")
+    for i in range(9):
+        a, d = i * 2.4, 0.9 * math.sqrt(i) * 1.15
+        h, r = rng.uniform(4, 9.5) * (1.15 - d * 0.16), rng.uniform(0.7, 1.05)
+        tubes.lathe([(r * 0.7, -0.6), (r * 0.8, h * 0.4), (r * 1.12, h * 0.95), (r * 1.05, h), (r * 0.72, h), (r * 0.6, h - 1.6), (0, h - 1.7)], (d * math.cos(a), d * math.sin(a), 0), "coralE" if i % 3 else "coralC", 9, rot=(rng.uniform(-9, 9), rng.uniform(-9, 9), 0))
+    table = Prop("CoralTable")
+    for x, y, z, r in ((0, 0, 6.2, 8.2), (3.8, -3.2, 3.6, 5.0), (-3.4, 3.4, 8.6, 5.4)):
+        table.pipe([(x * 0.35, y * 0.35, -0.5), (x * 0.8, y * 0.8, z * 0.6), (x, y, z)], 1.0, "coralF", 7, 1.5)
+        rim = [(r * (0.86 + 0.14 * math.sin(i * 2.7 + x)) * math.cos(i * math.pi / 9), r * (0.86 + 0.14 * math.sin(i * 2.7 + x)) * math.sin(i * math.pi / 9)) for i in range(18)]
+        table.loft([[(x + u * 0.25, y + v * 0.25, z - 0.6) for u, v in rim], [(x + u, y + v, z + 0.5) for u, v in rim], [(x + u * 0.97, y + v * 0.97, z + 1.0) for u, v in rim], [(x + u * 0.2, y + v * 0.2, z + 0.7) for u, v in rim]], "coralF", smooth=True)
+    return [branch, fan, brain, tubes, table]
+
+
+def kelp():
+    rng = random.Random(9)
+    made = []
+    for name, stems, high in (("KelpTall", 3, 44), ("KelpShort", 5, 13)):
+        p = Prop(name)
+        for s in range(stems):
+            a = s * 2.3
+            x, y = (1.6 if stems == 3 else 1.9) * math.cos(a), (1.6 if stems == 3 else 1.9) * math.sin(a)
+            h = high * rng.uniform(0.72, 1)
+            curve = [Vector((x + 1.6 * math.sin(k * 0.9 + s) * (k / 7), y + 1.6 * math.cos(k * 0.8 + s) * (k / 7), h * k / 7 - 0.5)) for k in range(8)]
+            p.pipe(curve, 0.3 if stems == 3 else 0.2, "kelpA", 5, 0.4)
+            leaves = 15 if stems == 3 else 6
+            for i in range(leaves):
+                k = 0.8 + i / leaves * 6.1
+                base = curve[int(k)].lerp(curve[min(int(k) + 1, 7)], k % 1)
+                t = i * 2.4 + s
+                out, size = Vector((math.cos(t), math.sin(t), 0)), (5.6 if stems == 3 else 3.2) * rng.uniform(0.8, 1.15)
+                side = Vector((-math.sin(t), math.cos(t), 0)) * size * 0.14
+                fin(p, [tuple(base), tuple(base + out * size * 0.4 + side + Vector((0, 0, size * 0.34))), tuple(base + out * size + Vector((0, 0, size * 0.5))), tuple(base + out * size * 0.45 - side + Vector((0, 0, size * 0.1)))], "kelpB" if i % 3 else "kelpA", 0.07, 2)
+                if stems == 3 and i % 3 == 0:
+                    p.lathe([(0, -0.6), (0.45, 0), (0, 0.7)], tuple(base + out * 0.5), "coralE", 6)
+        made.append(p)
+    return made
+
+
+def sea_rocks():
+    rng = random.Random(21)
+    vent, g = Prop("Vent"), Prop("Vent_Glow")
+    for x, y, h, r in ((0, 0, 27, 6.6), (6.4, 3, 16, 4.4), (-4.6, 5, 11, 3.8), (-3, -5.6, 7, 3.2)):
+        steps = 7
+        prof = [(r * (1 - 0.62 * (i / steps) ** 0.8) * rng.uniform(0.86, 1.12), h * i / steps - 1) for i in range(steps + 1)]
+        top = prof[-1][0]
+        prof += [(top * 0.66, h - 1), (top * 0.58, h - 3), (0, h - 3.2)]
+        vent.lathe(prof, (x, y, 0), "basalt", 9, rot=(rng.uniform(-5, 5), rng.uniform(-5, 5), 0), smooth=False)
+        for i in range(4):
+            a = rng.uniform(0, 6.28)
+            boulder(vent, (x + r * 0.95 * math.cos(a), y + r * 0.95 * math.sin(a), 0.8), r * 0.32, "basalt", rng)
+        g.lathe([(top * 0.62, h - 1.7), (0, h - 1.3)], (x, y, 0), "white", 9)
+        for i in range(3):
+            a = rng.uniform(0, 6.28); z = h * rng.uniform(0.15, 0.6); q = r * (1 - 0.62 * (z / h) ** 0.8) * 0.97
+            g.box((0.5, 0.5, h * 0.2), (x + q * math.cos(a), y + q * math.sin(a), z), "white", rot=(rng.uniform(-12, 12), rng.uniform(-12, 12), 45), bevel=0)
+    lamp, lg = Prop("SeaLamp"), Prop("SeaLamp_Glow")
+    lamp.lathe([(1.9, -1), (1.9, 0.7), (1.0, 1.6), (0.55, 2.6), (0.45, 12)], (0, 0, 0), "gun", 10)
+    lamp.lathe([(1.7, 11.8), (1.9, 12.4), (1.2, 12.9)], (0, 0, 0), "brass", 12)
+    lamp.lathe([(1.5, 16.0), (1.1, 16.9), (0, 17.4)], (0, 0, 0), "brass", 12)
+    for i in range(4):
+        a = i * math.pi / 2
+        lamp.pipe([(1.75 * math.cos(a), 1.75 * math.sin(a), 12.4), (2.1 * math.cos(a), 2.1 * math.sin(a), 14.3), (1.4 * math.cos(a), 1.4 * math.sin(a), 16.2)], 0.16, "brass", 5)
+    lg.lathe([(0.9, 12.8), (1.6, 13.6), (1.7, 14.6), (1.3, 15.7), (0.6, 16.1)], (0, 0, 0), "white", 12)
+    return [vent, g, lamp, lg]
+
+
+def reef_stones():
+    """What lies about on the sea floor: a rock with things living on it, and the bare spikes of the rift."""
+    rng = random.Random(21)
+    reef = Prop("ReefRock")
+    stones = ((0, 0, 2.4, 7.2), (6.8, 1.6, 1.2, 4.6), (-5.8, 3.4, 1.0, 4.2), (1.2, -5.8, 0.8, 4.2), (-1.4, 1.2, 6.6, 4.6))
+    for x, y, z, r in stones:
+        boulder(reef, (x, y, z), r, "stone", rng, 0.72)
+    solid = []
+    for ob in reef.parts:
+        n = sum(len(v) for v, _ in solid)
+        solid.append(([v.co.copy() for v in ob.data.vertices], [[i + n for i in f.vertices] for f in ob.data.polygons]))
+    tree = BVHTree.FromPolygons([v for vs, _ in solid for v in vs], [f for _, fs in solid for f in fs])
+    def on(k, a, d):  # A spot on the upper side of one of them, and the way out of it.
+        x, y, z, r = stones[k]
+        out = Vector((math.cos(a) * d, math.sin(a) * d, math.sqrt(max(0.05, 1 - d * d)))).normalized()
+        at, normal, _, _ = tree.ray_cast(Vector((x, y, z)) + out * 30, -out)
+        return at, (out + normal * 1.5).normalized()
+    for k, a, d, m in ((4, 0.4, 0.45, "coralA"), (1, 0.2, 0.5, "coralC"), (2, 2.6, 0.55, "coralB"), (3, 4.4, 0.5, "coralA"), (0, 5.6, 0.8, "coralC")):
+        at, out = on(k, a, d)
+        for i in range(7):  # A tuft of little fingers.
+            t = i * 2.4
+            way = (out + Vector((math.cos(t), math.sin(t), 0.2)) * (0.15 + i * 0.075)).normalized()
+            size = rng.uniform(1.3, 2.3)
+            reef.pipe([at - out * 0.4, at + way * size + Vector((0, 0, 0.3))], 0.32, m, 4, 0.7)
+    for k, a, d, r in ((4, 3.3, 0.7, 2.1), (0, 2.2, 0.92, 2.9), (1, 5.4, 0.75, 1.9)):  # Shelves.
+        at, out = on(k, a, d)
+        flat = Vector((out.x, out.y, 0)).normalized()
+        c = at + flat * r * 0.4
+        rim = [(c.x + r * math.cos(i * math.pi / 5) * rng.uniform(0.84, 1), c.y + r * math.sin(i * math.pi / 5) * rng.uniform(0.84, 1)) for i in range(10)]
+        reef.hull([(x, y, at.z + 0.1) for x, y in rim] + [tuple(at - out * 0.5 - Vector((0, 0, r * 0.4)))] + [(c.x + (x - c.x) * 0.8, c.y + (y - c.y) * 0.8, at.z + 0.34) for x, y in rim], "coralF" if k else "coralE", 0.06)
+    for k, a, d in ((3, 3.5, 0.62), (0, 0.9, 0.88)):  # Starfish.
+        at, out = on(k, a, d)
+        side = out.cross(Vector((0, 0, 1))).normalized(); up = side.cross(out)
+        for i in range(5):
+            t = i * math.tau / 5
+            way = side * math.cos(t) + up * math.sin(t)
+            across = side * -math.sin(t) + up * math.cos(t)
+            reef.hull([tuple(at + out * h + w) for h in (0, 0.42) for w in (across * 0.42, across * -0.42)] + [tuple(at + way * 1.75 + out * 0.1), tuple(at + way * 1.75 + out * 0.3)], "coralB", 0.05)
+    rift = Prop("RiftRock")
+    for x, y, h, r, lean in ((0, 0, 17, 4.4, 8), (4.6, 1.6, 10.5, 3.2, 20), (-3.8, 2.6, 8, 3.0, -22), (1.2, -4.4, 6.4, 2.8, 10)):
+        top = Vector((x + math.sin(math.radians(lean)) * h * 0.6, y + rng.uniform(-1.5, 1.5), h))
+        points = [(x + r * math.cos(i * 1.05) * rng.uniform(0.8, 1.1), y + r * math.sin(i * 1.05) * rng.uniform(0.8, 1.1), -1.2) for i in range(6)]
+        points += [tuple(Vector((x, y, h * 0.5)).lerp(Vector((top.x, top.y, h * 0.5)), 0.5) + Vector((r * 0.62 * math.cos(i * 1.26 + 0.4), r * 0.62 * math.sin(i * 1.26 + 0.4), rng.uniform(-1, 1)))) for i in range(5)]
+        points += [tuple(top), tuple(top + Vector((rng.uniform(-0.8, 0.8), rng.uniform(-0.8, 0.8), -1.4)))]
+        rift.hull(points, "basalt", 0.12)
+    for i in range(5):
+        a = i * 1.3
+        boulder(rift, (6.4 * math.cos(a), 6.2 * math.sin(a), 0.2), rng.uniform(1.0, 2.1), "basalt", rng)
+    return [reef, rift]
+
+
+def shipwreck():
+    """An old sailing ship, broken in two and settled into the sand."""
+    p, rng = Prop("Shipwreck"), random.Random(4)
+    def hull(rings, roll, at, turn):
+        first = len(p.parts)
+        made = []
+        for y, w, h, keel in rings:
+            curve = [(w * math.sin(t) ** 0.7 if t < math.pi / 2 else w, keel + h * (1 - math.cos(t)) if t < math.pi / 2 else keel + h) for t in (math.pi / 2 * i / 5 for i in range(6))]
+            curve = [(0 if i == 0 else x, z) for i, (x, z) in enumerate(curve)] + [(w * 1.03, keel + h * 1.45)]
+            outer = [(-x, y, z) for x, z in curve[::-1]] + [(x, y, z) for x, z in curve[1:]]
+            inner = [(x * 0.9, y, z + (0.9 if i in range(4, 9) else 0)) for i, (x, y, z) in enumerate(outer)]
+            made.append(outer + inner[::-1])
+        for i in range(len(made) - 1):  # Strake by strake, with a few gone.
+            n = len(made[0])
+            p.loft(made[i:i + 2], "plankOld", caps=(i == 0, i == len(made) - 2))
+            p.pipe([(x * 1.01, made[i][0][1], z) for x, _, z in made[i][:13]], 0.5, "plankDark", 5)
+        for ob in p.parts[first:]:
+            ob.data.transform(Matrix.Translation(at) @ Euler((math.radians(turn[0]), math.radians(roll), math.radians(turn[1]))).to_matrix().to_4x4())
+    hull([(4, 11, 9, 0), (14, 11, 9, 0), (24, 9.4, 9.4, 0.6), (33, 6.2, 10.4, 2.2), (40, 1.2, 11, 5)], 24, (3, 3, -3.5), (-9, 6))
+    hull([(-38, 6.5, 12, 4.5), (-30, 8.6, 11.4, 2.4), (-20, 10.6, 10, 0.6), (-8, 11.4, 9, 0)], -16, (-3, -2, -2.5), (7, -8))
+    for y, x, z, tip in ((20, 6, 10, (24, 26, 40)), (-18, -2, 9, (-20, -30, 47))):  # Masts.
+        p.pipe([(x, y, z - 8), ((x + tip[0]) / 2, (y + tip[1]) / 2, (z + tip[2]) / 2 + 1), tip], 1.2, "plankDark", 8, 0.55)
+        for k in (0.55, 0.8):
+            c = Vector((x, y, z)).lerp(Vector(tip), k)
+            p.pipe([tuple(c + Vector((-3, 11, -2.6))), tuple(c + Vector((0, 0, 0.8))), tuple(c + Vector((2, -11, 1.6)))], 0.5, "plankDark", 6)
+    p.pipe([(5, 41, 11), (8, 56, 19)], 0.9, "plankDark", 7, 0.5)
+    for i in range(9):  # Loose timber.
+        a, d = rng.uniform(0, 6.28), rng.uniform(13, 24)
+        p.box((1.4, rng.uniform(7, 14), 0.6), (d * math.cos(a), d * 1.3 * math.sin(a), 0.4), "plankOld", rot=(rng.uniform(-8, 8), rng.uniform(-10, 10), rng.uniform(0, 180)), bevel=0.08)
+    for x, y, z, r, m in ((15, 24, 0.6, 2.6, "coralD"), (-15, -18, 0.6, 3.0, "coralE"), (13, -8, 0.6, 3.4, "coralA"), (-11, -32, 0.4, 2.2, "coralB"), (-12, 12, 0.6, 2.8, "coralC")):
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=9, v_segments=6, radius=r); bm.transform(Matrix.Translation((x, y, z))); p.add(bm, m, smooth=True)
+    return [p]
+
+
+def habitats():
+    """Homes on the sea floor (32 x 22 x 24), and the drum a laboratory is stacked from (radius 10)."""
+    p, g = Prop("HabPod"), Prop("HabPod_Glow")
+    along = (0, 90, 0)
+    p.lathe([(0, -16), (3.5, -15.4), (6.8, -13.6), (8.6, -10.6), (9, -8), (9, 8), (8.6, 10.6), (6.8, 13.6), (3.5, 15.4), (0, 16)], (0, 0, 12), "white", 20, rot=along)
+    for x in (-8.4, 0, 8.4):
+        p.lathe([(9.1, -0.8), (9.6, -0.6), (9.6, 0.6), (9.1, 0.8)], (x, 0, 12), "steel", 20, rot=along)
+    p.lathe([(9.05, -7.4), (9.12, -7.3), (9.12, -5.9), (9.05, -5.8)], (0, 0, 12), "hazard", 20, rot=along)
+    for x in (-10, 10):
+        for s in (-1, 1):
+            p.pipe([(x, s * 5.5, 6.4), (x, s * 7.6, 3), (x, s * 8.4, 0.4)], 0.9, "steel", 8)
+            p.lathe([(2.2, -0.6), (2.2, 0.4), (1.2, 0.9)], (x, s * 8.4, 0), "gun", 10)
+    for s in (-1, 1):
+        for x in (-4.2, 4.2):
+            c, n = 0.94, 0.34
+            p.lathe([(2.9, -0.3), (2.9, 0.5), (2.3, 0.8), (2.2, 0.4)], (x, s * 9 * c, 12 + 9 * n), "steel", 14, rot=(-s * 70, 0, 0))
+            g.lathe([(2.2, 0.42), (0, 0.6)], (x, s * 9 * c, 12 + 9 * n), "white", 14, rot=(-s * 70, 0, 0))
+        p.lathe([(4.4, -0.2), (4.4, 0.7), (3.7, 1.0), (3.6, 0.4)], (s * 15.2, 0, 12.6), "steel", 16, rot=(0, s * 90, 0))
+        g.lathe([(3.6, 0.45), (0, 1.1)], (s * 15.2, 0, 12.6), "white", 16, rot=(0, s * 90, 0))
+    # The way in: a short tube with a round door.
+    p.lathe([(4.2, 0), (4.2, 5.2), (4.8, 5.3), (4.8, 6.4), (3.6, 6.6), (3.6, 6.0), (0, 6.0)], (0, 5.4, 5.6), "white", 16, rot=(-90, 0, 0))
+    p.lathe([(1.4, 5.9), (1.4, 6.5), (0.6, 6.6)], (0, 5.4, 5.6), "red", 10, rot=(-90, 0, 0))
+    p.box((7, 5, 1.4), (0, 10.6, 0.5), "steel", bevel=0.15)
+    # On top: a hatch, tanks and an aerial with a light.
+    p.lathe([(3.4, 20.4), (3.4, 22.4), (2.6, 23.4), (0, 23.8)], (-4.5, 0, 0), "steel", 14)
+    for y in (-2.6, 2.6):
+        p.lathe([(0, -4.6), (1.6, -4), (1.8, -3), (1.8, 3), (1.6, 4), (0, 4.6)], (6.5, y, 21), "yellow", 10, rot=along)
+    p.pipe([(1, 0, 20.6), (1, 0, 27.5)], 0.2, "gun", 5)
+    g.lathe([(0, -0.6), (0.6, 0), (0, 0.6)], (1, 0, 27.6), "white", 8)
+
+    foot, fg = Prop("LabFoot"), Prop("LabFoot_Glow")
+    foot.lathe([(12, -1), (12, 1.2), (11, 1.8), (11, 9.6), (12, 10.4), (12, 12.4), (10, 13)], (0, 0, 0), "white", 24)
+    storey, sg = Prop("LabDrum"), Prop("LabDrum_Glow")
+    prof = []
+    for k in range(4):  # Four floors, each with a waist of glass.
+        z = k * 10
+        prof += [(10, z), (10, z + 3.4), (9.3, z + 3.8), (9.3, z + 7.6), (10, z + 8), (10, z + 10)]
+    storey.lathe(prof, (0, 0, 0), "white", 24)
+    for k in range(4):
+        z = k * 10 + 5.7
+        storey.lathe([(9.34, z - 1.7), (9.4, z - 1.6), (9.4, z + 1.6), (9.34, z + 1.7)], (0, 0, 0), "glass", 24, caps=False)
+        for i in range(12):
+            a = i * math.pi / 6 + (k % 2) * 0.26
+            at = (9.5 * math.cos(a), 9.5 * math.sin(a), z)
+            storey.box((0.7, 0.5, 4), (9.75 * math.cos(a + 0.26), 9.75 * math.sin(a + 0.26), z), "steel", rot=(0, 0, math.degrees(a + 0.26)), bevel=0)
+            if (i * 7 + k * 5) % 11 < 6:
+                sg.box((0.2, 3.2, 2.7), at, "white", rot=(0, 0, math.degrees(a)), bevel=0)
+    for a in (0.8, 2.9, 5.0):
+        storey.pipe([(10.6 * math.cos(a), 10.6 * math.sin(a), 0), (10.6 * math.cos(a), 10.6 * math.sin(a), 40)], 0.7, "hazard", 6)
+    for i in range(8):
+        a = i * math.pi / 4
+        foot.box((1.4, 5.6, 5.4), (11.1 * math.cos(a), 11.1 * math.sin(a), 5), "steel", rot=(0, 0, math.degrees(a)), bevel=0.15)
+        fg.box((0.4, 4.4, 4.2), (11.75 * math.cos(a), 11.75 * math.sin(a), 5), "white", rot=(0, 0, math.degrees(a)), bevel=0)
+    cap, cg = Prop("LabCap"), Prop("LabCap_Glow")
+    cap.lathe([(10, 0), (11.6, 0.8), (11.6, 2.4), (10.4, 3)], (0, 0, 0), "steel", 24)
+    cap.lathe([(9.6, 2.8), (9.2, 5.4), (7.4, 8.4), (4.4, 10.4), (1.6, 11), (1.4, 13), (0, 13)], (0, 0, 0), "glass", 24)
+    for i in range(6):
+        a = i * math.pi / 3
+        cap.pipe([(9.7 * math.cos(a), 9.7 * math.sin(a), 2.8), (9.3 * math.cos(a), 9.3 * math.sin(a), 5.4), (7.5 * math.cos(a), 7.5 * math.sin(a), 8.5), (1.6 * math.cos(a), 1.6 * math.sin(a), 11.2)], 0.4, "white", 6)
+    cg.lathe([(11.7, 1.1), (11.8, 1.6), (11.7, 2.1)], (0, 0, 0), "white", 24, caps=False)
+    cg.lathe([(0, 12.9), (1, 13.6), (0, 14.8)], (0, 0, 0), "white", 10)
+    return [p, g, foot, fg, storey, sg, cap, cg]
+
+
+def deep_cores():
+    """The two things a kaiju is after down here. Both stand 62 across and 168 high."""
+    p, g = Prop("PearlCore"), Prop("PearlCore_Glow")
+    p.lathe([(31, 0), (31, 3), (27, 5), (22, 9), (15, 16), (11, 30), (9.6, 52), (10.4, 74), (14, 90), (20, 99), (20, 102)], (0, 0, 0), "white", 28)
+    for i in range(6):  # Roots of coral climbing the stem.
+        a = i * math.pi / 3
+        p.pipe([((29 - 19 * k ** 0.5) * math.cos(a + k * 1.6), (29 - 19 * k ** 0.5) * math.sin(a + k * 1.6), 3 + 88 * k) for k in (0, 0.12, 0.25, 0.45, 0.7, 1)], 2.4, "coralA" if i % 2 else "coralC", 7, 0.6)
+    for z, r in ((34, 11.6), (52, 10.4), (70, 11.0)):
+        g.lathe([(r - 0.6, z - 1), (r + 0.5, z), (r - 0.6, z + 1)], (0, 0, 0), "white", 24, caps=False)
+    # A great open shell: two ribbed halves, one lying, one standing behind.
+    def valve(tilt, at, mat):
+        rows = []
+        for j in range(7):
+            v = j / 6
+            row = []
+            for i in range(25):
+                u = math.radians(-78 + 156 * i / 24)
+                r = 40 * v * (1 + 0.045 * math.cos(i * math.pi / 2)) + 3
+                row.append((r * math.sin(u), r * math.cos(u) - 12, -13 * math.sin(min(v, 0.98) * math.pi * 0.62) + 1.1 * math.cos(i * math.pi / 2) * v))
+            rows.append(row)
+        for off, m, order in ((0, mat, 1), (2.0, "belly", -1)):
+            bm = bmesh.new()
+            made = [[bm.verts.new((x, y, z + off)) for x, y, z in row] for row in rows]
+            for a, b in zip(made, made[1:]):
+                for i in range(24):
+                    bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])[::order])
+            bm.transform(Matrix.Translation(at) @ Matrix.Rotation(math.radians(tilt), 4, "X"))
+            me = bpy.data.meshes.new(p.name); bm.normal_update(); bm.to_mesh(me); bm.free(); me.shade_smooth(); me.materials.append(bpy.data.materials[m])
+            ob = bpy.data.objects.new(p.name, me); bpy.context.scene.collection.objects.link(ob); p.parts.append(ob)
+    valve(12, (0, -2, 113), "coralC")
+    valve(100, (0, -10, 118), "coralC")
+    g.lathe([(17 * math.sin(t), -17 * math.cos(t)) for t in (math.pi * i / 14 for i in range(15))], (0, 5, 128), "white", 26)
+
+    f, h = Prop("ForgeCore"), Prop("ForgeCore_Glow")
+    f.lathe([(31, 0), (31, 6), (26, 9), (26, 16), (22, 19)], (0, 0, 0), "gun", 16, smooth=False)
+    f.lathe([(27, 9.5), (27.4, 10), (27.4, 14), (27, 14.5)], (0, 0, 0), "hazard", 16, smooth=False, caps=False)
+    h.lathe([(8, 16), (7, 40), (8.4, 70), (7, 100), (8, 128)], (0, 0, 0), "white", 18)
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        c, s = math.cos(a), math.sin(a)
+        f.pipe([(27 * c, 27 * s, 6), (20 * c, 20 * s, 60), (14 * c, 14 * s, 120), (12 * c, 12 * s, 140)], 2.6, "steel", 8, 0.7)
+        n = i * math.pi / 2 + 3 * math.pi / 4
+        for z0, z1 in ((20, 50), (50, 80), (80, 108)):
+            r0, r1 = 27 - 13 * z0 / 120, 27 - 13 * z1 / 120
+            f.pipe([(r0 * c, r0 * s, z0), (r1 * math.cos(n), r1 * math.sin(n), z1)], 0.9, "red", 6)
+            f.pipe([(r0 * math.cos(n), r0 * math.sin(n), z0), (r1 * c, r1 * s, z1)], 0.9, "red", 6)
+        f.pipe([(24 * math.cos(a + 0.78), 24 * math.sin(a + 0.78), 4), (18 * math.cos(a + 0.78), 18 * math.sin(a + 0.78), 24), (17 * math.cos(a + 0.78), 17 * math.sin(a + 0.78), 44), (10 * math.cos(a + 0.78), 10 * math.sin(a + 0.78), 52)], 2.0, "brass", 8)
+    for z in (50, 80, 108):
+        r = 28 - 13 * z / 120
+        f.lathe([(r, z - 1.4), (r + 1.6, z - 1), (r + 1.6, z + 1), (r, z + 1.4), (10.5, z + 1.4), (10.5, z - 1.4)], (0, 0, 0), "steel", 16, smooth=False)
+        h.lathe([(r + 1.7, z - 0.5), (r + 1.9, z), (r + 1.7, z + 0.5)], (0, 0, 0), "white", 16, caps=False)
+    f.lathe([(17, 126), (20, 130), (20, 140), (15, 148), (9, 151), (8, 160), (0, 162)], (0, 0, 0), "gun", 16, smooth=False)
+    h.lathe([(20.1, 133), (20.6, 135), (20.1, 137)], (0, 0, 0), "white", 16, caps=False)
+    h.lathe([(0, 161), (3, 163), (3, 166), (0, 168)], (0, 0, 0), "white", 12)
+    return [p, g, f, h]
+
+
+def screw():
+    """A ship's screw lying flat, to be turned about its own middle like the rotors are."""
+    p = Prop("SeaScrew")
+    p.lathe([(0, -1.5), (0.7, -1.1), (0.95, 0), (0.8, 0.8), (0, 1.4)], (0, 0, 0), "brass", 12)
+    for i in range(5):
+        a = i * 2 * math.pi / 5
+        m = Matrix.Rotation(a, 4, "Z")
+        first = len(p.parts)
+        p.hull([(0.6, -0.5, -0.4), (0.6, 0.5, 0.4), (2.6, -1.25, -0.75), (2.8, 1.2, 0.65), (3.9, -0.5, -0.4), (3.9, 0.7, 0.35), (2.6, -1.2, -0.6), (2.8, 1.2, 0.8)], "brass", 0.05)
+        for ob in p.parts[first:]:
+            ob.data.transform(m)
+    return [p]
+
+
+def duct(p, x, y, z, r, mat="gun", long=5.0):
+    p.lathe([(r * 0.92, -long / 2), (r * 1.05, -long * 0.4), (r * 1.14, long * 0.1), (r * 1.08, long / 2), (r * 0.96, long * 0.52), (r * 0.95, 0), (r * 0.9, -long / 2)], (x, y, z), mat, 18, rot=(-90, 0, 0), caps=False)
+    for i in range(3):
+        a = i * math.pi / 3
+        p.pipe([(x - r * math.cos(a), y - long * 0.34, z - r * math.sin(a)), (x + r * math.cos(a), y - long * 0.34, z + r * math.sin(a))], 0.2, mat, 5)
+
+
+def sea_bus():
+    """Stands where the helicopter would: a round yellow submersible, all window at the front."""
+    p, g = Prop("SeaBus"), Prop("SeaBus_Glow")
+    body(p, [(6.5, 3.4, 3.2, 5.4), (4.5, 4.2, 4.0, 5.5), (0, 4.5, 4.3, 5.6), (-5, 4.2, 3.9, 5.7), (-9, 2.9, 2.7, 5.9), (-12.5, 1.5, 1.5, 6.1)], ["yellow", "yellow", "white", "yellow", "yellow"], 20, 0.85)
+    body(p, [(6.3, 3.5, 3.3, 5.4), (8.2, 3.1, 2.9, 5.4), (9.6, 2.1, 2.0, 5.4), (10.3, 0.7, 0.6, 5.4)], "glass", 20, 0.9)
+    p.lathe([(3.6, -0.5), (4.1, -0.3), (4.1, 0.4), (3.5, 0.6)], (0, 6.5, 5.4), "steel", 20, rot=(-90, 0, 0), caps=False)
+    for a in (0, 60, 120):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        p.pipe([(k * r * c, y, 5.4 + k * r * s) for k, y, r in ((-1, 6.6, 3.55), (-1, 8.3, 3.15), (-1, 9.7, 2.1), (0, 10.4, 0), (1, 9.7, 2.1), (1, 8.3, 3.15), (1, 6.6, 3.55))], 0.14, "steel", 5)
+    p.lathe([(2.3, 9.2), (2.1, 11.4), (1.5, 12), (0, 12.1)], (0, -1, 0), "yellow", 16)
+    p.lathe([(2.35, 10.6), (2.45, 10.7), (2.35, 11.1)], (0, -1, 0), "steel", 16, caps=False)
+    p.pipe([(0, -1.8, 11.8), (0, -1.8, 14.4), (0, -0.9, 14.8)], 0.22, "gun", 6)
+    for s in (-1, 1):
+        for y in (2.4, -1.4, -5):
+            p.lathe([(1.25, -0.2), (1.25, 0.35), (0.95, 0.5)], (s * 4.25, y, 6.6), "steel", 14, rot=(0, s * 78, 0))
+            g.lathe([(0.92, 0.51), (0, 0.66)], (s * 4.25, y, 6.6), "white", 14, rot=(0, s * 78, 0))
+        p.pipe([(s * 3.6, 5.6, 1.4), (s * 3.6, 4.6, 0.5), (s * 3.6, -5.4, 0.5), (s * 3.6, -6.4, 1.2)], 0.45, "gun", 8)
+        for y in (3, -4):
+            p.pipe([(s * 2.6, y, 2.4), (s * 3.6, y, 0.6)], 0.35, "gun", 7)
+        # Side thrusters and tail planes.
+        p.pipe([(s * 3.6, -5.2, 5.6), (s * 6.2, -5.8, 5.6)], 0.5, "gun", 8)
+        duct(p, s * 7.4, -5.8, 5.6, 1.7, "gun", 3.4)
+        p.hull([(s * x, y, z) for x, y in ((1.4, -9.6), (1.2, -13.2), (6.2, -12.2), (6.2, -14.2)) for z in (6.0, 6.4)], "hazard", 0.06)
+        # Lamps on a bar over the window.
+        p.lathe([(0.7, -0.8), (0.9, 0.2), (0.9, 0.5)], (s * 2.6, 6.8, 9.0), "gun", 12, rot=(-96, 0, 0))
+        g.lathe([(0.82, 0.45), (0, 0.6)], (s * 2.6, 6.8, 9.0), "white", 12, rot=(-96, 0, 0))
+        p.pipe([(s * 2.0, 8.4, 2.2), (s * 2.6, 11.0, 1.4), (s * 1.6, 13.0, 2.0)], 0.28, "steel", 6)
+        p.pipe([(s * 1.6, 13.0, 2.0), (s * 0.8, 14.0, 2.0)], 0.2, "steel", 5)
+        p.pipe([(s * 1.6, 13.0, 2.0), (s * 1.9, 14.2, 2.0)], 0.2, "steel", 5)
+    p.pipe([(-2.6, 6.8, 9.0), (0, 6.6, 9.7), (2.6, 6.8, 9.0)], 0.25, "gun", 6)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.25, -9.5, 7.8), (0.25, -13.4, 7.2), (0.15, -12.6, 12.4), (0.15, -14.6, 12.4))], "red", 0.06)
+    duct(p, 0, -14.6, 6.1, 3.7, "white", 4.0)
+    return [p, g]
+
+
+def sea_hawk():
+    """The gunship of the deep: a flat hunter with torpedoes under its wings."""
+    p, g = Prop("SeaHawk"), Prop("SeaHawk_Glow")
+    body(p, [(12.5, 0.6, 0.4, 5.2), (10, 2.0, 1.3, 5.3), (5, 3.2, 2.2, 5.6), (-2, 3.4, 2.5, 5.8), (-8, 2.7, 2.1, 6.0), (-13, 1.6, 1.4, 6.2), (-16, 1.0, 1.0, 6.3)], ["red", "gun", "gun", "gun", "gun", "hazard"], 14, 0.72)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.9, 9.2, 6.4), (1.7, 4.4, 7.4), (1.0, 6.4, 8.5), (1.2, 3.4, 9.0), (1.7, 0.6, 8.0))], "glass", 0.16)
+    p.pipe([(0, 9.3, 6.6), (0, 6.4, 8.7), (0, 3.2, 9.15), (0, 0.4, 8.6)], 0.16, "gun", 6)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.4, 1.5, 7.8), (1.2, -7.5, 7.8), (0.7, 0.2, 11.4), (0.6, -5.2, 11.4))], "blue", 0.18)
+    p.pipe([(0, -3.6, 11.2), (0, -3.6, 13.4)], 0.2, "steel", 6)
+    g.box((0.9, 0.2, 0.7), (0, 0.15, 10.4), "white", rot=(-14, 0, 0), bevel=0)
+    for s in (-1, 1):
+        # Swept wings with a turned-up tip.
+        p.hull([(s * x, y, z) for x, y, z in ((2.6, 4.2, 5.2), (2.6, -6.0, 5.2), (2.6, 3.6, 6.3), (2.6, -5.6, 6.3), (10.6, -3.2, 4.9), (10.6, -7.4, 4.9), (10.6, -3.4, 5.3), (10.6, -7.2, 5.3))], "gun", 0.1)
+        p.hull([(s * x, y, z) for x, y, z in ((10.4, -2.9, 4.8), (10.4, -7.8, 4.8), (10.9, -2.9, 4.8), (10.9, -7.8, 4.8), (11.6, -5.6, 8.0), (11.6, -8.8, 8.0), (11.9, -5.6, 8.0), (11.9, -8.8, 8.0))], "red", 0.05)
+        p.hull([(s * x, y, z) for x, y, z in ((3.0, 3.9, 6.32), (3.0, 1.2, 6.4), (9.6, -2.9, 5.42), (9.6, -4.2, 5.45), (3.0, 3.7, 6.1), (9.6, -3.0, 5.2))], "blue", 0.03)
+        for x, y in ((5.0, 0.6), (8.0, -1.4)):
+            p.box((0.3, 2.4, 1.0), (s * x, y - 1.6, 4.6), "dark", bevel=0.04)
+            p.lathe([(0, 4.2), (0.5, 3.9), (0.72, 3.0), (0.72, -2.8), (0.4, -4.2), (0, -4.3)], (s * x, y - 0.6, 3.7), "white", 12, rot=(-90, 0, 0))
+            p.lathe([(0.74, 2.2), (0.74, 2.9)], (s * x, y - 0.6, 3.7), "red", 12, rot=(-90, 0, 0))
+        # Water intakes, side lamps and the tail.
+        p.box((1.2, 5.0, 1.8), (s * 3.3, 1.0, 5.6), "dark", rot=(0, s * 8, s * 5), bevel=0.3)
+        g.box((0.2, 4.4, 0.24), (s * 3.7, -4.6, 6.7), "white", rot=(0, 0, s * 4), bevel=0)
+        p.hull([(s * x, y, z) for x, y in ((0.8, -11.6), (0.8, -15.6), (5.4, -14.4), (5.4, -16.4)) for z in (6.1, 6.45)], "blue", 0.06)
+        g.lathe([(0, -0.35), (0.35, 0), (0, 0.35)], (s * 11.75, -6.4, 8.1), "white", 8)
+        # Three-toed skids.
+        p.pipe([(s * 1.8, 3.5, 3.8), (s * 2.6, 3.8, 1.6), (s * 2.6, 3.8, 0.4)], 0.32, "steel", 7)
+        p.box((1.4, 3.4, 0.5), (s * 2.6, 3.8, 0.25), "steel", bevel=0.1)
+    p.pipe([(0, -9.5, 4.4), (0, -10.2, 1.4), (0, -10.4, 0.4)], 0.3, "steel", 7)
+    p.box((1.4, 3.0, 0.5), (0, -10.4, 0.25), "steel", bevel=0.1)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.28, -10.5, 7.4), (0.28, -15.8, 7.0), (0.16, -14.6, 12.2), (0.16, -17.2, 12.2))], "red", 0.06)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.25, -11.5, 5.2), (0.25, -15.4, 5.4), (0.16, -14.2, 2.0), (0.16, -16.0, 2.0))], "gun", 0.06)
+    duct(p, 0, -18.4, 6.3, 3.5, "gun", 3.6)
+    # Chin gun and its eye.
+    p.lathe([(1.1, 0.7), (1.2, 0), (0.7, -0.8), (0, -1)], (0, 7.6, 3.6), "dark", 12)
+    for x in (-0.3, 0.3):
+        p.pipe([(x, 7.6, 3.3), (x, 12.4, 3.1)], 0.18, "steel", 8)
+    p.lathe([(0.75, -0.3), (0.85, 0.3), (0.7, 0.6)], (0, 11.9, 5.0), "dark", 12, rot=(-90, 0, 0))
+    g.lathe([(0.66, 0.5), (0, 0.8)], (0, 11.9, 5.0), "white", 12, rot=(-90, 0, 0))
+    return [p, g]
+
+
+def sea_scout():
+    """The drone of the deep: one big eye, a shell and four small ducts."""
+    p, g = Prop("SeaScout"), Prop("SeaScout_Glow")
+    body(p, [(3.0, 1.2, 1.2, 0), (2.4, 1.9, 1.8, 0), (0, 2.3, 2.1, 0), (-2.4, 1.8, 1.6, 0), (-4.0, 0.7, 0.7, 0)], ["white", "white", "orange", "white"], 18)
+    p.lathe([(1.4, -0.4), (1.7, 0), (1.7, 0.5), (1.4, 0.8)], (0, 2.6, 0), "dark", 18, rot=(-90, 0, 0))
+    g.lathe([(1.32, 0.7), (1.0, 1.15), (0, 1.5)], (0, 2.6, 0), "white", 18, rot=(-90, 0, 0))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 4.1, sy * 3.5
+            p.pipe([(sx * 1.5, sy * 1.1, 0.4), (x - sx * 2.2, y - sy * 0.8, 0.6)], 0.4, "gun", 7)
+            p.lathe([(2.6, 0.1), (2.85, 0.3), (2.85, 1.4), (2.6, 1.6), (2.5, 0.8)], (x, y, 0), "orange" if sy > 0 else "white", 18, caps=False)
+            p.box((5.0, 0.34, 0.34), (x, y, 0.3), "gun", rot=(0, 0, 45 * sx * sy), bevel=0)
+            g.lathe([(0, -0.2), (0.24, 0), (0, 0.2)], (x + sx * 2.1, y + sy * 2.1, 0.9), "white", 6)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.2, -1.4, 1.6), (0.2, -4.4, 0.4), (0.1, -4.0, 3.4), (0.1, -5.2, 3.4))], "orange", 0.05)
+    p.pipe([(0, 0.6, 2.0), (0, 0.4, 3.8)], 0.08, "rubber", 5)
+    g.lathe([(0, -0.22), (0.25, 0), (0, 0.24)], (0, 0.4, 3.9), "white", 8)
+    return [p, g]
+
+
+def sea_manta():
+    """What the airstrike flies in with, down here: a great steel ray."""
+    p, g = Prop("SeaManta"), Prop("SeaManta_Glow")
+    body(p, [(19, 1.4, 0.8, 0), (15, 3.4, 2.0, 0.1), (7, 4.6, 3.0, 0.2), (-4, 4.0, 2.7, 0.2), (-13, 2.2, 1.6, 0.4), (-20, 0.9, 0.9, 0.5)], ["white", "slate", "slate", "slate", "hazard"], 16, 0.8)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.0, 16.4, 1.8), (2.0, 11, 2.6), (1.0, 12.8, 3.7), (1.2, 8.4, 3.8))], "glass", 0.15)
+    p.box((3.4, 11, 0.6), (0, 0, -2.6), "gun", bevel=0.15)
+    for s in (-1, 1):
+        p.hull([(s * x, y, z) for x, y, z in ((3.6, 13, -0.5), (3.6, -11, -0.2), (4.0, 11, 1.6), (4.0, -10, 1.5), (17, 4.5, 0.6), (17, -8.0, 0.8), (17, 3.6, 1.8), (17, -7.4, 1.7))], "slate", 0.14)
+        p.hull([(s * x, y, z) for x, y, z in ((17, 4.5, 0.6), (17, -8.0, 0.8), (17, 3.6, 1.8), (17, -7.4, 1.7), (30, -7.5, 4.4), (30, -11, 4.5), (30, -7.8, 4.7), (30, -10.8, 4.8))], "slate", 0.1)
+        p.hull([(s * x, y, z) for x, y, z in ((24.5, -2.4, 3.0), (24.5, -9.7, 3.1), (24.5, -2.8, 3.55), (24.5, -9.4, 3.5), (30.3, -7.4, 4.35), (30.3, -11.1, 4.45), (30.3, -7.7, 4.85), (30.3, -10.9, 4.9))], "hazard", 0.05)
+        p.hull([(s * x, y, z) for x, y, z in ((1.0, 17.6, 0.4), (2.4, 17.2, 0.4), (1.2, 17.6, -0.4), (2.4, 17.0, -0.4), (2.6, 23.4, -0.4), (3.6, 22.8, -0.4), (2.8, 23.0, -0.9))], "slate", 0.08)
+        duct(p, s * 9.5, -9.4, 1.0, 2.5, "gun", 6)
+        g.lathe([(2.1, -3.0), (1.3, -4.6), (0, -6.4)], (s * 9.5, -9.4, 1.0), "white", 14, rot=(-90, 0, 0))
+        g.lathe([(0, -0.4), (0.45, 0), (0, 0.4)], (s * 30.3, -9.2, 4.7), "white", 8)
+        g.box((5, 0.3, 0.3), (s * 9, 8.5, 1.4), "white", rot=(0, s * -2, s * -30), bevel=0)
+    p.pipe([(0, -19, 0.5), (0, -26, 0.9), (0, -33, 0.5)], 0.6, "gun", 8, 0.3)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.3, -11, 1.8), (0.3, -19, 1.2), (0.2, -16.5, 6.8), (0.2, -20.4, 6.8))], "red", 0.06)
+    return [p, g]
+
+
+MAKERS = {"stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
+DENSITY = {"DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
+           "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
 def material(name):
@@ -1937,8 +2475,11 @@ elif job in ("C", "N", "R"):
     for ob in bpy.data.objects:
         ob.hide_render = ob not in bodies
     # Each on its own spot, so they do not shade each other.
-    for i, ob in enumerate(bodies):
-        ob.location = (i * 60, 0, 0)
+    at = 0
+    for ob in bodies:
+        reach = max(abs(c[0]) for c in ob.bound_box) + 14
+        ob.location = (at + reach, 0, 0)
+        at += 2 * reach
     scene.render.bake.margin = 0
     for i, ob in enumerate(bodies):
         for x in bpy.data.objects:
@@ -2013,7 +2554,8 @@ else:
         sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sun.data.energy, sun.data.angle = 3.2, 0.03
         sun.rotation_euler = (math.radians(-48), 0, math.radians(-30)); scene.collection.objects.link(sun)
         # The small ones are shown larger than life.
-        places = {"Maple": (0, 20, 0, 1, 0), "Skylark": (-20, 0, 0, 1, 30), "Gunship": (16, -6, 0, 1, -25), "HeliBlades": (-20, 0, 12.4, 1, 20), "TailBlades": (0, 30, 6, 1, 60), "Drone": (0, 22, 6, 1, 20), "DroneBlades": (8, 28, 4, 1, 20),
+        places = {"DomeFrame": (0, -300, 0, 0.3, 0), "DomePane": (0, -3000, -900, 0.1, 0), "DomeSill": (-60, -40, 6, 1, 0), "DomeCrown": (90, -90, 10, 0.6, 0), "SeaGate": (0, -50, 0, 1, 0), "CoralBranch": (-34, 20, 0, 1, 0), "CoralFan": (-14, 22, 0, 1, 0), "CoralBrain": (4, 24, 0, 1, 0), "CoralTube": (20, 22, 0, 1, 0), "CoralTable": (38, 20, 0, 1, 0), "KelpTall": (-54, 0, 0, 1, 0), "KelpShort": (54, 20, 0, 1, 0), "ReefRock": (0, 0, 0, 1, 0), "RiftRock": (30, 0, 0, 1, 0), "Vent": (60, -6, 0, 1, 0), "SeaLamp": (-24, 0, 0, 1, 0), "Shipwreck": (-110, -30, 0, 1, 50), "HabPod": (26, -8, 0, 1, 20), "LabFoot": (130, 0, 0, 1, 0), "LabDrum": (130, 0, 13, 1, 0), "LabCap": (130, 0, 53, 1, 0), "PearlCore": (190, -60, 0, 1, 180), "ForgeCore": (-190, -60, 0, 1, 0),
+                  "SeaScrew": (0, 30, 5, 1, 0), "SeaBus": (-20, 0, 0, 1, 30), "SeaHawk": (18, -4, 0, 1, -28), "SeaScout": (0, 22, 4, 1, 20), "SeaManta": (0, -40, 22, 1, 25), "Maple": (0, 20, 0, 1, 0), "Skylark": (-20, 0, 0, 1, 30), "Gunship": (16, -6, 0, 1, -25), "HeliBlades": (-20, 0, 12.4, 1, 20), "TailBlades": (0, 30, 6, 1, 60), "Drone": (0, 22, 6, 1, 20), "DroneBlades": (8, 28, 4, 1, 20),
                   "TankBody": (-14, 30, 0, 1, 40), "TankTop": (-14, 30, 6.9, 1, 220), "TankGun": (-26, 40, 2, 1, 90), "SiegeTop": (16, 26, 0, 1, 150), "SiegeGun": (30, 30, 2.2, 1, 90),
                   "Bird": (8, 40, 14, 1.2, 40), "BirdWingLeft": (8, 40, 14, 1.2, 40), "BirdWingRight": (8, 40, 14, 1.2, 40), "ReefFish": (0, 40, 14, 1.6, 60), "DartFish": (-6, 40, 15, 1.6, 100), "Turtle": (12, 34, 7, 1, 50), "Ray": (-12, 30, 8, 1, 30), "RayWingLeft": (-12, 30, 8, 1, 30), "RayWingRight": (-12, 30, 8, 1, 30), "Jelly": (0, 34, 8, 1, 0), "Whale": (0, -14, 12, 1, 70), "WhaleTail": (17.85, -20.5, 12, 1, 70),
                   "ContainerShip": (0, 0, 9, 1, 0), "DockCrane": (90, -20, 0, 1, 0), "Tug": (60, 90, 3.4, 1, 30), "Yacht": (100, 96, 4.4, 1, 60), "Lighthouse": (-80, 50, 5, 1, 0), "Buoy": (30, 110, 2.4, 1, 0),
