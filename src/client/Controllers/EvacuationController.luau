@@ -66,7 +66,8 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 				id = "repair",
 				label = "REPAIR CORE",
 				keys = { Enum.KeyCode.H },
-				pad = { Enum.KeyCode.DPadDown },
+				-- Down gives the units their orders. R1 still changes weapon.
+				pad = { Enum.KeyCode.DPadLeft },
 				pressed = self._repair,
 			},
 		})
@@ -134,7 +135,7 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 		local key = if device == "Touch"
 			then ""
 			else `\n{Buttons.Name(
-				if device == "Gamepad" then Enum.KeyCode.DPadDown else Enum.KeyCode.H
+				if device == "Gamepad" then Enum.KeyCode.DPadLeft else Enum.KeyCode.H
 			)}`
 		label = `REPAIR CORE ({repair.Cost}){key}`
 		ready = true

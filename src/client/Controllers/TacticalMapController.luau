@@ -4,9 +4,11 @@
 -- is drawn from WorldPlan with plain frames, so it always matches the island,
 -- needs no uploaded image and costs nothing to redraw.
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
@@ -278,6 +280,7 @@ function TacticalMapController.new(roundController: any)
 	self._minimap = nil :: Surface?
 	self._fullMap = nil :: Surface?
 	self._fullPanel = nil :: Frame?
+	self._closeButton = nil :: TextButton?
 	self._coreColumn = nil :: Frame?
 	self._coreRows = {} :: { CoreRow }
 	self._objective = nil :: TextLabel?
@@ -592,6 +595,18 @@ function TacticalMapController:_setOpen(open: boolean)
 	Sfx.Play("Click")
 	PanelState.Set(PanelState.Attribute.Map, open)
 	panel.Visible = open
+	local close = self._closeButton :: TextButton
+	local device = Buttons.Device()
+	close.Text = if device == "Touch"
+		then "CLOSE"
+		else `CLOSE ({Buttons.Name(
+			if device == "Gamepad" then Enum.KeyCode.ButtonB else Enum.KeyCode.N
+		)})`
+	if open and device == "Gamepad" then
+		GuiService.SelectedObject = close
+	elseif GuiService.SelectedObject == close then
+		GuiService.SelectedObject = nil
+	end
 	if open and not self._fullMap then
 		local holder = panel:FindFirstChild("Holder") :: Frame
 		local surface = self:_surface(holder)
@@ -812,6 +827,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	close.Activated:Connect(function()
 		self:_setOpen(false)
 	end)
+	self._closeButton = close
 	self._fullPanel = panel
 
 	-- The map is square; the column beside it needs a readable width whatever the
@@ -862,18 +878,32 @@ function TacticalMapController:Start()
 	})
 	self._pad = pad
 	-- The D-pad moves between the buttons of the other panels.
-	for _, attribute in { PanelState.Attribute.Menu, PanelState.Attribute.Shop } do
+	local others = {
+		PanelState.Attribute.Menu,
+		PanelState.Attribute.Shop,
+		PanelState.Attribute.Tutorial,
+		"NeedsEvacuation",
+	}
+	for _, attribute in others do
 		table.insert(
 			self._connections,
 			player:GetAttributeChangedSignal(attribute):Connect(function()
-				pad:SetEnabled(
-					"map",
-					player:GetAttribute(PanelState.Attribute.Menu) ~= true
-						and player:GetAttribute(PanelState.Attribute.Shop) ~= true
-				)
+				local free = true
+				for _, other in others do
+					free = free and player:GetAttribute(other) ~= true
+				end
+				pad:SetEnabled("map", free)
 			end)
 		)
 	end
+	table.insert(
+		self._connections,
+		UserInputService.InputBegan:Connect(function(input)
+			if self._open and input.KeyCode == Enum.KeyCode.ButtonB then
+				self:_setOpen(false)
+			end
+		end)
+	)
 	table.insert(
 		self._connections,
 		RunService.RenderStepped:Connect(function(dt)

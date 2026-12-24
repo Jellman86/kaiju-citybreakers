@@ -50,6 +50,8 @@ local REPAIR_SECONDS = 1
 -- Further than this and the world around a unit has to be sent to its new driver.
 local STREAM_DISTANCE = 220
 local GUNSHIP_BODY = 7
+-- Just inside the sea wall, as for the transports.
+local MAX_RADIUS = 2940
 
 type VehicleArchetype = "Tank" | "Helicopter"
 
@@ -961,6 +963,20 @@ function FactoryService:_countUnits(record: FactoryRecord, unitId: string?): (nu
 	return total, ofKind
 end
 
+local function isFree(vehicle: VehicleRecord): boolean
+	return vehicle.health > 0 and vehicle.driver == nil and vehicle.driverSeat ~= nil
+end
+
+function FactoryService:_countFree(record: FactoryRecord, unitId: string): number
+	local free = 0
+	for _, vehicle in self._vehicles do
+		if vehicle.factoryId == record.id and vehicle.unit.id == unitId and isFree(vehicle) then
+			free += 1
+		end
+	end
+	return free
+end
+
 -- Copies what the shop needs to know to where every client can read it.
 function FactoryService:_publishShop(record: FactoryRecord)
 	local shop, attribute = record.shop, UnitContract.ShopAttribute
@@ -979,6 +995,7 @@ function FactoryService:_publishShop(record: FactoryRecord)
 		local total, ofKind = self:_countUnits(record, unitId)
 		setAttributeIfChanged(shop, attribute.Units, total)
 		setAttributeIfChanged(shop, attribute.CountPrefix .. unitId, ofKind)
+		setAttributeIfChanged(shop, attribute.FreePrefix .. unitId, self:_countFree(record, unitId))
 	end
 end
 
@@ -1372,7 +1389,7 @@ function FactoryService:_handleUnitAction(player: Player, payload: any)
 			self:_publishShop(record)
 		end
 	elseif payload.action == UnitContract.Action.Ride then
-		self:_ride(player, record, UnitContract.Get(payload.unit))
+		self:_ride(player, record, UnitContract.Get(payload.unit), payload.onlyFree == true)
 	elseif payload.action == UnitContract.Action.Weapon then
 		local weapon = WeaponContract.Get(payload.weapon)
 		if
@@ -1404,25 +1421,28 @@ end
 
 -- Puts a commander straight into a unit: the nearest of theirs that is free, or a
 -- new one if they can pay for it.
-function FactoryService:_ride(player: Player, record: FactoryRecord, unit: UnitContract.Definition?)
+function FactoryService:_ride(
+	player: Player,
+	record: FactoryRecord,
+	unit: UnitContract.Definition?,
+	onlyFree: boolean
+)
 	if not unit or not table.find(UnitContract.Rides, unit.id) then
 		return
 	end
 	local chosen: VehicleRecord? = nil
 	local nearest = math.huge
 	for _, vehicle in self._vehicles do
-		if
-			vehicle.factoryId == record.id
-			and vehicle.unit.id == unit.id
-			and vehicle.health > 0
-			and vehicle.driver == nil
-			and vehicle.driverSeat
-		then
+		if vehicle.factoryId == record.id and vehicle.unit.id == unit.id and isFree(vehicle) then
 			local distance = (vehicle.rootPart.Position - record.station).Magnitude
 			if distance < nearest then
 				chosen, nearest = vehicle, distance
 			end
 		end
+	end
+	if not chosen and onlyFree then
+		-- They were told it was free, so they have not agreed to pay for one.
+		return
 	end
 	if not chosen then
 		local total, ofKind = self:_countUnits(record, unit.id)
@@ -2695,7 +2715,12 @@ function FactoryService:_flyDrivenGunship(
 	if height > ground + config.GunshipPlayerCeiling then
 		height = math.max(ground + config.GunshipPlayerCeiling, current.Position.Y - 30 * dt)
 	end
-	position = Vector3.new(position.X, height, position.Z)
+	-- The sea wall stops players, but this is moved by hand and passes through it.
+	local out = Vector2.new(position.X, position.Z)
+	if out.Magnitude > MAX_RADIUS then
+		out = out.Unit * MAX_RADIUS
+	end
+	position = Vector3.new(out.X, height, out.Y)
 	record.flightVelocity = velocity
 
 	local look = current.LookVector * HORIZONTAL

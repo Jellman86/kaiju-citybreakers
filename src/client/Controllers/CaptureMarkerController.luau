@@ -19,6 +19,7 @@ local MARKERS = 4
 local SEGMENTS = 24
 local VISIBLE_RANGE = 460
 local REFRESH_SECONDS = 0.1
+local DRAW_SECONDS = 1 / 15
 local BEACON_HEIGHT = 90
 local BEACON_WIDTH = 1.6
 
@@ -156,6 +157,7 @@ function CaptureMarkerController.new()
 	self._gui = nil :: ScreenGui?
 	self._connection = nil :: RBXScriptConnection?
 	self._sinceRefresh = 0
+	self._sinceDrawn = 0
 	return self
 end
 
@@ -415,7 +417,11 @@ function CaptureMarkerController:Start()
 			self._sinceRefresh = 0
 			self:_refresh()
 		end
-		self:_animate()
+		self._sinceDrawn += dt
+		if self._sinceDrawn >= DRAW_SECONDS then
+			self._sinceDrawn = 0
+			self:_animate()
+		end
 	end)
 end
 

@@ -390,6 +390,10 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 	then
 		return false
 	end
+	self._lastEvacuateAt[player] = now
+	self._assignedCities[player.UserId] = targetCityId
+	player:SetAttribute("AssignedCityId", targetCityId)
+	player:SetAttribute("NeedsEvacuation", false)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -400,9 +404,9 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 		or not root
 		or not root:IsA("BasePart")
 	then
-		return false
+		-- Out of the fight for now, so that is where they will come back.
+		return true
 	end
-	self._lastEvacuateAt[player] = now
 	if self._releasePlayerControl then
 		self._releasePlayerControl(player)
 	end
@@ -415,9 +419,6 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 	root.CFrame = CFrame.new(dest)
 	root.AssemblyLinearVelocity = Vector3.zero
 	StreamHold.Begin(player, character, root)
-	self._assignedCities[player.UserId] = targetCityId
-	player:SetAttribute("AssignedCityId", targetCityId)
-	player:SetAttribute("NeedsEvacuation", false)
 	applySingleShield(character, "EvacuationShield", Config.Round.SpawnProtectionSeconds)
 	return true
 end

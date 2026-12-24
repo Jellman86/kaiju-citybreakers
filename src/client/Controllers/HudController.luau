@@ -4,6 +4,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local InputKind = require(script.Parent.Parent.InputKind)
@@ -98,6 +99,7 @@ function HudController.new(roundController: any, playerSettingsRemote: RemoteEve
 	self._renderConnection = nil :: RBXScriptConnection?
 	self._preferredInputConnection = nil :: RBXScriptConnection?
 	self._settingsPad = nil :: any
+	self._settingsConnections = {} :: { RBXScriptConnection }
 	self._reducedEffects = false
 	self._kaijuOptOut = false
 	self._sfxVolume = 1
@@ -342,6 +344,8 @@ function HudController:_buildSettings(parent: ScreenGui)
 	end)
 	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(function()
 		local defending = player:GetAttribute("KaijuOptOut") == true
+		-- The pads on the command deck change it too.
+		self._kaijuOptOut = defending
 		optOutBtn.Text = `Play as kaiju: {if defending then "NO" else "YES"}`
 		optOutBtn.TextColor3 = if defending then COLOR_CYAN else COLOR_TEXT
 	end)
@@ -381,14 +385,38 @@ function HudController:_buildSettings(parent: ScreenGui)
 	controlsLabel.Parent = drawer
 
 	local function setSettingsOpen(open: boolean)
+		-- One panel at a time, or a controller loses its place in the first.
+		if open == self._settingsOpen or (open and PanelState.IsOpen()) then
+			return
+		end
 		self._settingsOpen = open
 		controlsLabel.Text = getControlsSummary()
 		drawer.Visible = open
 		PanelState.Set(PanelState.Attribute.Menu, open)
 		-- A controller has no pointer, so it starts on the first choice.
 		local controller = Buttons.Device() == "Gamepad"
-		GuiService.SelectedObject = if open and controller then reducedBtn else nil
+		header.Text = if controller
+			then `SETTINGS   ({Buttons.Name(Enum.KeyCode.ButtonB)} TO CLOSE)`
+			else "SETTINGS"
+		if open and controller then
+			GuiService.SelectedObject = reducedBtn
+		elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(drawer) then
+			GuiService.SelectedObject = nil
+		end
 	end
+	self._settingsConnections = {
+		UserInputService.InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.ButtonB then
+				setSettingsOpen(false)
+			end
+		end),
+		-- Choosing a new city comes before anything in here.
+		player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
+			if player:GetAttribute("NeedsEvacuation") == true then
+				setSettingsOpen(false)
+			end
+		end),
+	}
 	local tutorialBtn = makeToggle(216, "HOW TO PLAY")
 	tutorialBtn.Activated:Connect(function()
 		setSettingsOpen(false)
@@ -408,7 +436,9 @@ function HudController:_buildSettings(parent: ScreenGui)
 			quiet = true,
 			always = true,
 			pressed = function()
-				setSettingsOpen(not self._settingsOpen)
+				setSettingsOpen(
+					not self._settingsOpen and player:GetAttribute("NeedsEvacuation") ~= true
+				)
 			end,
 		},
 	})
@@ -485,6 +515,45 @@ function HudController:_setKaijuOptOut(optOut: boolean)
 	self._playerSettingsRemote:FireServer({ kaijuOptOut = optOut })
 end
 
+-- A tap, or the same button on a controller or a keyboard with its symbol to say so.
+-- It is only listened for while it is on screen.
+local function bindButton(button: TextButton, id: string, label: string, run: () -> ())
+	button.Activated:Connect(run)
+	local padding = Instance.new("UIPadding")
+	padding.Parent = button
+	local cap = Buttons.CreateCap(button, 26, START_KEYS.Gamepad)
+	cap.frame.AnchorPoint = Vector2.new(0, 0.5)
+	local function mark()
+		local device = Buttons.Device()
+		cap.frame.Visible = device ~= "Touch"
+		cap.Set(if device == "Gamepad" then START_KEYS.Gamepad else START_KEYS.Keyboard)
+		local room = if cap.frame.Visible then cap.frame.Size.X.Offset + 10 else 0
+		padding.PaddingLeft = UDim.new(0, room)
+		cap.frame.Position = UDim2.new(0, 10 - room, 0.5, 0)
+	end
+	InputKind.Changed:Connect(mark)
+	mark()
+	local pad: ActionPad.Pad? = nil
+	button:GetPropertyChangedSignal("Visible"):Connect(function()
+		if pad then
+			pad:Close()
+			pad = nil
+		end
+		if button.Visible then
+			pad = ActionPad.Open(id, ActionPad.Priority.Menu, {
+				{
+					id = string.lower(id),
+					label = label,
+					keys = { START_KEYS.Keyboard },
+					pad = { START_KEYS.Gamepad },
+					quiet = true,
+					pressed = run,
+				},
+			})
+		end
+	end)
+end
+
 -- Three numbered lines and, for somebody on their own, a button to begin.
 function HudController:_buildBriefing(card: Frame)
 	local holder = Instance.new("Frame")
@@ -539,41 +608,7 @@ function HudController:_buildBriefing(card: Frame)
 	local function begin()
 		self._playerSettingsRemote:FireServer({ startNow = true })
 	end
-	start.Activated:Connect(begin)
-	-- The same button on a controller or a keyboard, and its symbol to say so.
-	local padding = Instance.new("UIPadding")
-	padding.Parent = start
-	local cap = Buttons.CreateCap(start, 26, START_KEYS.Gamepad)
-	cap.frame.AnchorPoint = Vector2.new(0, 0.5)
-	local function mark()
-		local device = Buttons.Device()
-		cap.frame.Visible = device ~= "Touch"
-		cap.Set(if device == "Gamepad" then START_KEYS.Gamepad else START_KEYS.Keyboard)
-		local room = if cap.frame.Visible then cap.frame.Size.X.Offset + 10 else 0
-		padding.PaddingLeft = UDim.new(0, room)
-		cap.frame.Position = UDim2.new(0, 10 - room, 0.5, 0)
-	end
-	InputKind.Changed:Connect(mark)
-	mark()
-	local pad: ActionPad.Pad? = nil
-	start:GetPropertyChangedSignal("Visible"):Connect(function()
-		if pad then
-			pad:Close()
-			pad = nil
-		end
-		if start.Visible then
-			pad = ActionPad.Open("Start", ActionPad.Priority.Menu, {
-				{
-					id = "start",
-					label = "START NOW",
-					keys = { START_KEYS.Keyboard },
-					pad = { START_KEYS.Gamepad },
-					quiet = true,
-					pressed = begin,
-				},
-			})
-		end
-	end)
+	bindButton(start, "Start", "START NOW", begin)
 	return holder, lines, start
 end
 
@@ -634,7 +669,7 @@ function HudController:Start()
 	spectateBtn.Name = "SpectateButton"
 	spectateBtn.AnchorPoint = Vector2.new(0.5, 1)
 	spectateBtn.Position = UDim2.new(0.5, 0, 1, -18)
-	spectateBtn.Size = UDim2.fromOffset(210, 46)
+	spectateBtn.Size = UDim2.fromOffset(236, 46)
 	spectateBtn.BackgroundColor3 = COLOR_PANEL
 	spectateBtn.BackgroundTransparency = 0.12
 	spectateBtn.BorderSizePixel = 0
@@ -667,7 +702,7 @@ function HudController:Start()
 	joinLimit.Parent = joinHint
 	addCorner(joinHint, 10)
 	addStroke(joinHint, COLOR_AMBER, 1.5, 0.35)
-	spectateBtn.Activated:Connect(function()
+	bindButton(spectateBtn, "Watch", "WATCH", function()
 		self:_setSpectating(not self._spectating)
 	end)
 
@@ -901,6 +936,10 @@ function HudController:Destroy()
 		self._preferredInputConnection:Disconnect()
 		self._preferredInputConnection = nil
 	end
+	for _, connection in self._settingsConnections do
+		connection:Disconnect()
+	end
+	table.clear(self._settingsConnections)
 	if self._settingsPad then
 		self._settingsPad:Close()
 		self._settingsPad = nil

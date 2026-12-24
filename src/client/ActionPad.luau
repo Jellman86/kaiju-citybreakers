@@ -68,6 +68,7 @@ local canvas: Frame? = nil
 local listeners = {} :: { () -> () }
 local layoutKey = ""
 local clock = 0
+local panelsTake, menuTakes = false, false
 
 local function announce()
 	layoutKey = ""
@@ -80,6 +81,43 @@ local function blocked(always: boolean?): boolean
 	return (not always and PanelState.TakesInput())
 		or GuiService.MenuIsOpen
 		or UserInputService:GetFocusedTextBox() ~= nil
+end
+
+local function release(entry: Entry)
+	if entry.held then
+		entry.held = false
+		if entry.action.released then
+			entry.action.released()
+		end
+	end
+end
+
+-- A button that cannot be used now is let go of altogether, so a panel, or anything
+-- lower down, is never left waiting for a press this pad takes and then ignores.
+local function syncInput(entry: Entry)
+	local enabled = entry.enabled
+		and not menuTakes
+		and (entry.action.always == true or not panelsTake)
+	if entry.input.Enabled ~= enabled then
+		entry.input.Enabled = enabled
+	end
+	if not enabled then
+		release(entry)
+	end
+end
+
+local function syncInputs()
+	local panels, menu = PanelState.TakesInput(), blocked(true)
+	if panels == panelsTake and menu == menuTakes then
+		return
+	end
+	panelsTake, menuTakes = panels, menu
+	-- Letting go of a button can close a pad, so this goes over a copy.
+	for _, pad in table.clone(open) do
+		for _, entry in pad._entries do
+			syncInput(entry)
+		end
+	end
 end
 
 local function ensureCanvas(): Frame
@@ -223,15 +261,11 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			table.insert(
 				self._connections,
 				input.Released:Connect(function()
-					if entry.held then
-						entry.held = false
-						if action.released then
-							action.released()
-						end
-					end
+					release(entry)
 				end)
 			)
 		end
+		syncInput(entry)
 		input.Parent = context
 		table.insert(self._entries, entry)
 		self._byId[action.id] = entry
@@ -256,12 +290,7 @@ function ActionPad.Close(self: Pad)
 		connection:Disconnect()
 	end
 	for _, entry in self._entries do
-		if entry.held then
-			entry.held = false
-			if entry.action.released then
-				entry.action.released()
-			end
-		end
+		release(entry)
 		if entry.button then
 			entry.button:Destroy()
 		end
@@ -319,7 +348,7 @@ function ActionPad.SetEnabled(self: Pad, id: string, enabled: boolean)
 	local entry = self._byId[id]
 	if entry and entry.enabled ~= enabled then
 		entry.enabled = enabled
-		entry.input.Enabled = enabled
+		syncInput(entry)
 		announce()
 	end
 end
@@ -460,7 +489,11 @@ local function layout()
 end
 
 function ActionPad.Start()
+	-- The touchpad opens the settings. Left alone, Roblox also uses it to highlight
+	-- any button it can find, and the two fight over what is chosen.
+	GuiService.AutoSelectGuiEnabled = false
 	RunService.Heartbeat:Connect(function(dt)
+		syncInputs()
 		clock += dt
 		if clock < LAYOUT_SECONDS and layoutKey ~= "" then
 			return

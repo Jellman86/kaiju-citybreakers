@@ -439,7 +439,12 @@ function CombatService:_shootKaiju(
 	end
 end
 
-function CombatService:_performHumanFire(player: Player, sequence: number, requestedDirection: any)
+function CombatService:_performHumanFire(
+	player: Player,
+	sequence: number,
+	requestedDirection: any,
+	requestedPoint: any
+)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before firing")
 
@@ -506,6 +511,7 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 		else rootPart.Position + Vector3.new(0, Config.Combat.HumanFireOriginHeight, 0)
 	if weapon.kind == "Rocket" then
 		self._turretService:LaunchHandRocket(player, character, origin, direction, weapon)
+		self._turretService:GuideHandRockets(player, requestedPoint)
 		self:_sendResult(player, {
 			accepted = true,
 			abilityId = "humanFire",
@@ -667,6 +673,13 @@ function CombatService:_landSmash(
 	return hitCount, hitboxCFrame.Position
 end
 
+-- Whether the beam is coming out. A blow already swinging as it was called for still
+-- lands while it gathers.
+function CombatService:_isBeaming(player: Player, now: number): boolean
+	local session = self._beamSessions[player]
+	return session ~= nil and now >= session.firesAt and now < session.endsAt
+end
+
 function CombatService:_performBasicAttack(
 	player: Player,
 	sequence: number,
@@ -676,6 +689,10 @@ function CombatService:_performBasicAttack(
 	assert(state, "Rate state must exist before performing an attack")
 
 	local now = os.clock()
+	if self:_isBeaming(player, now) then
+		self:_refuse(player, "basic", sequence, "busy")
+		return
+	end
 	if not isReady(state.lastBasicAttack, Config.Combat.BasicAttackCooldownSeconds, now) then
 		self:_sendResult(player, {
 			accepted = false,
@@ -859,6 +876,10 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	assert(state, "Rate state must exist before performing a charge")
 
 	local now = os.clock()
+	if self:_isBeaming(player, now) then
+		self:_refuse(player, "charge", sequence, "busy")
+		return
+	end
 	if
 		not isReady(state.lastCharge, Config.Combat.ChargeCooldownSeconds, now)
 		or now < state.plantedUntil
@@ -1089,7 +1110,7 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedP
 		mouth,
 		session.direction,
 		combat.BeamUnitCastRadius,
-		combat.BeamRange * (if overbeam then 1.3 else 1),
+		combat.BeamRange * (if overbeam then combat.OverbeamRangeScale else 1),
 		combat.BeamWindupSeconds + combat.BeamDurationSeconds
 	)
 	self._beamSessions[player] = session
@@ -1405,6 +1426,9 @@ function CombatService:_performPower(player: Player, sequence: number, requested
 	local character, rootPart = self:_getLivingCharacter(player)
 	if not character or not rootPart then
 		self:_refuse(player, "power", sequence, "invalid_character")
+		return
+	elseif self:_isBeaming(player, now) then
+		self:_refuse(player, "power", sequence, "busy")
 		return
 	end
 	local isClap = KaijuRoster.Of(character).power == "Clap"
@@ -1741,7 +1765,8 @@ function CombatService:AiBeam(
 	local userId = KaijuLocator.AiUserId
 	local initialDir = getDirection() or rootPart.CFrame.LookVector
 	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
-	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
+	local beamRange = Config.Combat.BeamRange
+		* (if overbeam then Config.Combat.OverbeamRangeScale else 1)
 	local aiBeamThreatId = publishThreat(
 		"Beam",
 		rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
@@ -1821,7 +1846,7 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		return
 	end
 	if abilityId == "humanFire" then
-		self:_performHumanFire(player, sequence, payload.aimDirection)
+		self:_performHumanFire(player, sequence, payload.aimDirection, payload.aimPoint)
 	elseif abilityId == "weapon" then
 		self:_chooseWeapon(player, payload.weapon)
 	elseif abilityId == "basic" then

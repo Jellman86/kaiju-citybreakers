@@ -160,6 +160,8 @@ local Config = {
 		BeamVehicleDamage = 42,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,
+		-- With the Overbeam upgrade.
+		OverbeamRangeScale = 1.3,
 		BeamOriginHeight = 18,
 		BeamMouthForwardOffset = 6.5 * KAIJU_METRIC_SCALE,
 		BeamMouthVerticalOffset = -1.1 * KAIJU_METRIC_SCALE,

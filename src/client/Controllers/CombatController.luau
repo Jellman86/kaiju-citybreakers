@@ -16,9 +16,11 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -37,6 +39,8 @@ export type Ability = {
 }
 
 local KEY = Enum.KeyCode
+-- Slow enough to leave the server room for the shots fired meanwhile.
+local GUIDE_SECONDS = 0.2
 local combat = Config.Combat
 local player = Players.LocalPlayer
 
@@ -96,6 +100,8 @@ function CombatController.new(
 	self._beamDirection = nil :: Vector3?
 	self._beamFiresAt = 0
 	self._beamSentAt = 0
+	self._guideUntil = -math.huge
+	self._guidedAt = 0
 	self._walkSpeed = nil :: number?
 	self._predictedSmash = nil :: number?
 	self._poser = KaijuPoser.new()
@@ -127,6 +133,8 @@ function CombatController:_use(id: string): boolean
 		not PlayerRole.IsKaiju(player)
 		or self:_remaining(id) > 0
 		or os.clock() < self._plantedUntil
+		-- The beam takes all of it: no blow until the last of it has gone out.
+		or self._beamSequence ~= nil
 	then
 		return false
 	end
@@ -323,10 +331,28 @@ function CombatController:_fire()
 		aimDirection = self._aimController:GetAimDirection(),
 		aimPoint = self._aimController:GetAimPoint(),
 	})
+	if weapon.kind == "Rocket" then
+		self._guideUntil = now + MissileFlight.LifeSeconds
+		self._guidedAt = now
+	end
 	if weapon.id ~= WeaponContract.Default then
 		self:_pulseCamera(-3, 0.03, 0.16)
 		CameraShake.Add(0.22)
 	end
+end
+
+-- A rocket in the air goes where the sights are, wherever they move to.
+function CombatController:_guideRocket()
+	local now = os.clock()
+	if now >= self._guideUntil or now - self._guidedAt < GUIDE_SECONDS then
+		return
+	end
+	self._guidedAt = now
+	self._abilityRequestRemote:FireServer({
+		abilityId = "guide",
+		sequence = self:_nextSequence(),
+		aimPoint = self._aimController:GetAimPoint(),
+	})
 end
 
 -- Seconds until the weapon in hand can fire again, and how long that takes.
@@ -468,7 +494,9 @@ function CombatController:_traceBeam(dt: number, mouth: Vector3): (Vector3, Vect
 	)
 	local direction = BeamAim.Swing(self._beamDirection or wanted, wanted, dt)
 	self._beamDirection = direction
-	local reach = direction * combat.BeamRange
+	local unlocked = player:GetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions)
+	local far = type(unlocked) == "string" and string.find(unlocked, "siege_overbeam", 1, true)
+	local reach = direction * combat.BeamRange * (if far then combat.OverbeamRangeScale else 1)
 	beamParams.FilterDescendantsInstances = { character }
 	local solid = workspace:Raycast(mouth, reach, beamParams)
 	local land = workspace:Raycast(mouth, reach, landParams)
@@ -625,6 +653,7 @@ function CombatController:_step(_dt: number)
 		if pad:IsDown("fire") then
 			self:_fire()
 		end
+		self:_guideRocket()
 		pad:SetWait("fire", if self:GetWeaponWait() > 0.5 then (self:GetWeaponWait()) else 0)
 		return
 	end

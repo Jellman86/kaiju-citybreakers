@@ -263,7 +263,9 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 	for _, unitId in UnitContract.Rides do
 		local unit = UnitContract.Get(unitId) :: UnitContract.Definition
 		local owned = number(shop, SHOP.CountPrefix .. unitId, 0)
-		local problem = if owned > 0
+		-- One still being built, or with somebody in it, cannot be climbed into.
+		local free = number(shop, SHOP.FreePrefix .. unitId, 0)
+		local problem = if free > 0
 			then nil
 			else UnitContract.BuyProblem(unit, {
 				tier = tier,
@@ -272,17 +274,23 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 			}, balance)
 		table.insert(offers, {
 			title = unit.label,
-			note = if owned > 0
-				then `{owned} of yours is out there. Jump straight in.`
+			note = if free > 0
+				then `{free} of yours is ready. Jump straight in.`
+				elseif owned > 0 then "Yours is taken or still being built"
 				elseif unit.tier > tier then `Upgrade the factory to tier {unit.tier} first`
 				else "Buy one and drive it out yourself",
-			button = if owned > 0
+			button = if free > 0
 				then "GET IN"
 				elseif problem then `{unit.cost}\n{problem}`
 				else `BUY + GET IN\n{unit.cost}`,
 			ready = problem == nil,
 			press = function()
-				self:_send({ action = UnitContract.Action.Ride, unit = unitId })
+				self:_send({
+					action = UnitContract.Action.Ride,
+					unit = unitId,
+					-- Somebody may take it first. That is no reason to spend points.
+					onlyFree = free > 0,
+				})
 			end,
 		})
 	end

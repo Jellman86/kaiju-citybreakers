@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **From a review before the family playtest:**
+  - The hand rocket said "Follows your sights" and never did. It now steers to the crosshair for as long as it flies.
+  - The vehicle station counted tanks still being built, or with somebody in them, as free. GET IN could then do nothing, or buy a second one without saying so. It now offers only what can be climbed into, and never spends points under a GET IN label.
+  - A gunship flown by hand could leave through the sea wall.
+  - Circle closes Settings and the map, and both say so. One panel opens at a time. The PlayStation touchpad opened Settings and at the same moment made Roblox highlight a random button. WATCH THE BATTLE had no controller button.
+  - D-pad down meant both "units: attack" and "repair core". Repair is now D-pad left.
+  - A smash, charge or thunderclap in the middle of Brontide's beam broke its pose and let it run. Nothing else starts until the beam is over.
+  - A commander who was down when their city fell saw a choice of new city that did nothing. It now works, and they come back there.
+  - When a round ended while a commander was down, two cameras fought over the view.
+  - The Overbeam upgrade reached 30% further than it was drawn.
+  - "Play as kaiju" in Settings needed two presses after a pad had changed it.
+  - Capture rings are redrawn 15 times a second instead of every frame.
 - Somebody who arrived during a round had to watch until it ended, up to seven minutes. Walking onto the commanders' pad now drops them into a city that the computer was running, with points for the time they missed, while there are fewer than four commanders.
 - With two or more players, walking onto a pad during the countdown did nothing until the round after. A player drawn as the kaiju who walks onto the commanders' pad now swaps with somebody, and a round nobody wanted to be the kaiju for changes when somebody does. The pads and the lobby card say what they will do.
 - The beam's burn marks hung in front of balconies as solid orange discs. They are smaller and see-through.

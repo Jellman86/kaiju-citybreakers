@@ -35,6 +35,7 @@ local PlayerReadiness = require(script.Services.PlayerReadiness)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
@@ -441,6 +442,12 @@ roundService:SetHooks({
 		end
 	end,
 	onDecided = function(winner)
+		-- Nobody is waiting to come back, or for a new city, once it is over: the
+		-- camera is wanted for the last moments and the prompts for the deck.
+		for _, player in Players:GetPlayers() do
+			player:SetAttribute(RespawnRules.Attribute, nil)
+			player:SetAttribute("NeedsEvacuation", false)
+		end
 		local alone = soloPlayer
 		if not alone or alone.Parent ~= Players or #Players:GetPlayers() ~= 1 then
 			return

@@ -696,6 +696,17 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			besieger.MaxHealth, besieger.Health = 1e6, 1e6
 			local blowTimes = {} :: { string }
 			local siegeStartedAt = os.clock()
+			-- Tells a kaiju that never swung from one that swung and missed.
+			local swings, lastSwing = 0, 0
+			local folder = ReplicatedStorage:FindFirstChild("Remotes") :: Instance
+			local swingConnection = (folder:FindFirstChild("AbilityRequest") :: RemoteEvent).OnServerEvent:Connect(
+				function(player)
+					if player == kaiju then
+						swings += 1
+						lastSwing = math.floor(os.clock() - siegeStartedAt)
+					end
+				end
+			)
 			lostCore
 				:GetAttributeChangedSignal(DestructibleContract.Attribute.CurrentHealth)
 				:Connect(function()
@@ -720,8 +731,13 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			end)
 			expect("a core falls to repeated Smashes", 90, hasFallen, function()
 				return `core health {coreHealth(lostCore)}, phase {roundService:GetPhase()}, `
+					.. `{lostCity}, {swings} swings asked for, the last at {lastSwing}s, `
+					.. `the kaiju {math.floor(
+						(rootOf(kaiju).Position - lostCore:GetPivot().Position).Magnitude
+					)} studs away, `
 					.. table.concat(blowTimes, " ")
 			end)
+			swingConnection:Disconnect()
 			expect("one core falling does not end the round", 1, function()
 				return roundService:GetPhase() == "Active"
 			end)
@@ -745,6 +761,33 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				local city = WorldPlan.CityById(refuge) :: any
 				return evacuee:GetAttribute("AssignedCityId") == refuge
 					and evacuee:GetAttribute("NeedsEvacuation") == false
+					and flatDistance(rootOf(evacuee).Position, city.center) < city.radius
+			end)
+
+			-- The same choice, made by somebody who is down when they are asked.
+			local deployedTo = evacuee:GetAttribute("AssignedCityId")
+			task.wait(2.2)
+			evacuee:SetAttribute("AssignedCityId", "")
+			evacuee:SetAttribute("NeedsEvacuation", true);
+			(humanoidOf(evacuee) :: Humanoid).Health = 0
+			expect("a downed commander is told when they are back", 3, function()
+				return type(evacuee:GetAttribute("RespawnAt")) == "number"
+			end)
+			testRemote:FireClient(evacuee, {
+				command = "city",
+				request = { action = "evacuate", cityId = refuge },
+			})
+			expect("a downed commander can choose a city", 4, function()
+				return evacuee:GetAttribute("AssignedCityId") == deployedTo
+					and evacuee:GetAttribute("NeedsEvacuation") == false
+					and evacuee:GetAttribute("RespawnAt") ~= nil
+			end)
+			expect("and comes back in it", 40, function()
+				local city = WorldPlan.CityById(refuge) :: any
+				local humanoid = humanoidOf(evacuee)
+				return humanoid ~= nil
+					and humanoid.Health > 0
+					and evacuee:GetAttribute("RespawnAt") == nil
 					and flatDistance(rootOf(evacuee).Position, city.center) < city.radius
 			end)
 

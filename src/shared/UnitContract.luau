@@ -54,6 +54,8 @@ UnitContract.ShopAttribute = table.freeze({
 	Station = "Station",
 	-- Followed by the unit's id.
 	CountPrefix = "Count",
+	-- The same, but only those a commander could climb into now.
+	FreePrefix = "Free",
 })
 
 -- Written on each vehicle.
