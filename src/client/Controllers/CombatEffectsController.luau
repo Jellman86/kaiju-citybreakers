@@ -15,6 +15,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local WhirlpoolVisual = require(script.Parent.Parent.Effects.WhirlpoolVisual)
 
 local CombatEffectsController = {}
 CombatEffectsController.__index = CombatEffectsController
@@ -101,6 +102,9 @@ function CombatEffectsController:_handle(payload: any)
 		self:_attacker(payload.userId).poser:Play(clapper, "Clap", function()
 			CombatVisuals.Clap(clapper)
 		end)
+	elseif kind == "whirlpool" and character and target then
+		WhirlpoolVisual.Play(character, target)
+		self:_attacker(payload.userId).poser:Play(character, "Whirl")
 	elseif kind == "barrageLift" and character then
 		CombatVisuals.BarrageLift(character, payload.seconds or Config.Combat.BarrageRocks)
 		self:_attacker(payload.userId).poser:Play(character, "Raise")

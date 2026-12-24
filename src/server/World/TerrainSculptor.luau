@@ -15,12 +15,17 @@ local CELL = 4
 local SURFACE_BIAS = 2
 -- Small tiles keep mountains cheap: each one is only as tall as its own ground.
 local TILE_CELLS = 32
-local HALF = WorldPlan.HalfExtent
+-- The region being built.
+local region = WorldPlan.Island
+local deep = false
+local HALF = region.halfExtent
+local WEST = region.originX - HALF
 local CELLS = HALF * 2 / CELL
 local HIGHWAY_BLEND = 92
 local NO_ROAD = 1e6
 local STORM_PEAK = WorldPlan.Lairs.StormPeak
 local QUARRY = WorldPlan.Lairs.Quarry
+local RIFT = WorldPlan.Lairs.Rift
 -- Past the sea bed shelf and half a tile.
 local OPEN_SEA_DISTANCE = 260
 local FLAT = Vector3.new(1, 0, 1)
@@ -34,12 +39,16 @@ local FULL_ROW = table.freeze(table.create(TILE_CELLS, 1))
 local PAINT_NONE, PAINT_STREET, PAINT_URBAN, PAINT_SHOULDER = 0, 1, 2, 3
 
 local function cellIndex(x: number, z: number): number?
-	local cx = math.floor((x + HALF) / CELL)
+	local cx = math.floor((x - WEST) / CELL)
 	local cz = math.floor((z + HALF) / CELL)
 	if cx < 0 or cz < 0 or cx >= CELLS or cz >= CELLS then
 		return nil
 	end
 	return cz * CELLS + cx
+end
+
+local function isHere(position: Vector3): boolean
+	return WorldPlan.RegionAt(position.X) == region
 end
 
 local function stampRoads(plan: WorldPlan.Plan): (buffer, buffer, buffer)
@@ -78,6 +87,9 @@ local function stampRoads(plan: WorldPlan.Plan): (buffer, buffer, buffer)
 	-- Clients lay crisp road slabs over this paint, so it only has to stop trees
 	-- and grass showing through, and must stay inside the slab's edge.
 	for _, block in plan.blocks do
+		if not isHere(block.center) then
+			continue
+		end
 		local along = block.frame.XVector * block.size.X / 2
 		local reach = block.size.Y / 2
 		stampSegment(block.center - along, block.center + along, reach, function(index, distance, t)
@@ -87,11 +99,17 @@ local function stampRoads(plan: WorldPlan.Plan): (buffer, buffer, buffer)
 		end)
 	end
 	for _, street in plan.streets do
+		if not isHere(street.from) then
+			continue
+		end
 		stampSegment(street.from, street.to, street.halfWidth - 1, function(index)
 			buffer.writeu8(paint, index, PAINT_STREET)
 		end)
 	end
 	for _, highway in plan.highways do
+		if not isHere(highway.points[1].position) then
+			continue
+		end
 		for index = 1, #highway.points - 1 do
 			local a, b = highway.points[index], highway.points[index + 1]
 			if a.bridge or b.bridge then
@@ -142,6 +160,30 @@ local function configureAppearance(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(146, 122, 96))
 end
 
+-- Sand on the flat, with old shell beds and mud in the hollows. Dark rock on anything
+-- steep, and heat showing through the floor of the rift.
+local function seaFloorMaterial(x: number, z: number, slope: number): Enum.Material
+	local reach = WorldPlan.LairReach(RIFT, x, z)
+	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
+	if reach < RIFT.rimRadius then
+		if slope < 0.7 and math.abs(math.noise(x * 0.012, z * 0.012, 21.3)) < 0.035 then
+			return Enum.Material.CrackedLava
+		end
+		return Enum.Material.Basalt
+	end
+	local steep = slope + rough * 0.35 + math.max(0, 1 - (reach - RIFT.rimRadius) / 200) * 0.5
+	if steep > 0.95 then
+		return Enum.Material.Basalt
+	elseif steep > 0.62 then
+		return Enum.Material.Slate
+	elseif math.noise(x * 0.008, z * 0.008, 61.2) > 0.42 then
+		return Enum.Material.Limestone
+	elseif math.noise(x * 0.012, z * 0.012, 17.4) > 0.5 then
+		return Enum.Material.Mud
+	end
+	return Enum.Material.Sand
+end
+
 local function surfaceMaterial(
 	x: number,
 	z: number,
@@ -154,7 +196,10 @@ local function surfaceMaterial(
 	elseif paint == PAINT_URBAN then
 		return Enum.Material.Pavement
 	elseif paint == PAINT_SHOULDER then
-		return Enum.Material.Mud
+		return if deep then Enum.Material.Limestone else Enum.Material.Mud
+	end
+	if deep then
+		return seaFloorMaterial(x, z, slope)
 	end
 	local r = WorldPlan.LairReach(STORM_PEAK, x, z)
 	if r < STORM_PEAK.outerRadius then
@@ -211,10 +256,25 @@ local function surfaceMaterial(
 	return Enum.Material.Grass
 end
 
-function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
-	local startedAt = os.clock()
+function TerrainSculptor.Prepare(terrain: Terrain)
 	terrain:Clear()
 	configureAppearance(terrain)
+end
+
+-- Builds one region. Not to be called again until it has finished. `sliceSeconds` says
+-- how much of the next frame it may take.
+function TerrainSculptor.Build(
+	terrain: Terrain,
+	plan: WorldPlan.Plan,
+	where: WorldPlan.Region,
+	sliceSeconds: () -> number
+): number
+	local startedAt = os.clock()
+	region = where
+	deep = where == WorldPlan.Deep
+	HALF = where.halfExtent
+	WEST = where.originX - HALF
+	CELLS = HALF * 2 / CELL
 	local roadDistance, roadHeight, paint = stampRoads(plan)
 	print(string.format("[TerrainSculptor] roads stamped in %.1fs", os.clock() - startedAt))
 	task.wait()
@@ -225,10 +285,11 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 	local surfaces = table.create(TILE_CELLS, Enum.Material.Grass)
 	local cut = table.create(TILE_CELLS, false)
 	local sliceStartedAt = os.clock()
+	local slice = sliceSeconds()
 
 	for tileX = 0, tiles - 1 do
 		for tileZ = 0, tiles - 1 do
-			local originX = -HALF + tileX * TILE_CELLS * CELL
+			local originX = WEST + tileX * TILE_CELLS * CELL
 			local originZ = -HALF + tileZ * TILE_CELLS * CELL
 			-- Open sea has nothing in it but water, which clients already draw.
 			local middleX = originX + TILE_CELLS * CELL / 2
@@ -242,8 +303,9 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 				< QUARRY.outerRadius + 200
 			local spacing = if nearQuarry then 1 else 2
 			-- What shows where a slope is too steep for its surface to cover.
-			local dark = WorldPlan.LairReach(STORM_PEAK, middleX, middleZ)
-				< STORM_PEAK.outerRadius - 40
+			local dark = deep
+				or WorldPlan.LairReach(STORM_PEAK, middleX, middleZ)
+					< STORM_PEAK.outerRadius - 40
 			local core = if dark then Enum.Material.Basalt else Enum.Material.Slate
 			local coreRow = if dark then BASALT_ROW else SLATE_ROW
 			for cx = 0, TILE_CELLS, spacing do
@@ -326,7 +388,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 					surfaces[cz] = surface
 					cut[cz] = nearQuarry
 						and WorldPlan.LairReach(QUARRY, x, z) < QUARRY.rimRadius + 30
-					sandy = sandy or surface == Enum.Material.Sand
+					sandy = sandy or (surface == Enum.Material.Sand and not deep)
 				end
 				local materialX = table.create(layers)
 				local solidX = table.create(layers)
@@ -357,7 +419,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 							local surface = surfaces[cz]
 							solidRow[cz] = math.min(fill, 1)
 							materialRow[cz] = if fill < 2.2
-									or surface == Enum.Material.Sand
+									or (surface == Enum.Material.Sand and not deep)
 								then surface
 								elseif cut[cz] then stone
 								else core
@@ -386,9 +448,10 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 					LiquidOccupancy = liquidOccupancy,
 				} :: any
 			)
-			if os.clock() - sliceStartedAt > 0.05 then
+			if os.clock() - sliceStartedAt > slice then
 				task.wait()
 				sliceStartedAt = os.clock()
+				slice = sliceSeconds()
 			end
 		end
 	end

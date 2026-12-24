@@ -18,8 +18,6 @@ type IndexedBuilding = {
 }
 
 local CELL = 36
-local COLUMNS = math.floor(WorldPlan.HalfExtent * 2 / CELL)
-local ORIGIN = -WorldPlan.HalfExtent + CELL / 2
 -- Deeper than this and even a kaiju would be swimming.
 local WADING_DEPTH = -14
 local BUILDING_COST = 5
@@ -43,46 +41,54 @@ local NEIGHBOURS = {
 local KaijuNavigator = {}
 KaijuNavigator.__index = KaijuNavigator
 
-local function cellOf(position: Vector3): (number, number)
-	local column = math.clamp(math.round((position.X - ORIGIN) / CELL), 0, COLUMNS - 1)
-	local row = math.clamp(math.round((position.Z - ORIGIN) / CELL), 0, COLUMNS - 1)
+-- One of these for each region. Columns run east from `west`, rows south from `north`.
+function KaijuNavigator.new(region: WorldPlan.Region)
+	local columns = math.floor(region.halfExtent * 2 / CELL)
+	local self = setmetatable({}, KaijuNavigator)
+	self._region = region
+	self._columns = columns
+	self._west = region.originX - region.halfExtent + CELL / 2
+	self._north = -region.halfExtent + CELL / 2
+	self._heights = table.create(columns * columns, 0) :: { number }
+	self._roads = table.create(columns * columns, false) :: { boolean }
+	self._buildingIndex = {} :: { IndexedBuilding }
+	self._ready = false
+	return self
+end
+
+function KaijuNavigator:_cellOf(position: Vector3): (number, number)
+	local last = self._columns - 1
+	local column = math.clamp(math.round((position.X - self._west) / CELL), 0, last)
+	local row = math.clamp(math.round((position.Z - self._north) / CELL), 0, last)
 	return column, row
 end
 
-local function cellIndex(column: number, row: number): number
-	return row * COLUMNS + column + 1
-end
-
-local function markSegment(roads: { boolean }, from: Vector3, to: Vector3)
+function KaijuNavigator:_markSegment(from: Vector3, to: Vector3)
+	local roads: { boolean } = self._roads
 	local dx = to.X - from.X
 	local dz = to.Z - from.Z
 	local length = math.sqrt(dx * dx + dz * dz)
 	local steps = math.max(1, math.ceil(length / (CELL * 0.6)))
 	for step = 0, steps do
 		local t = step / steps
-		local col, row = cellOf(Vector3.new(from.X + dx * t, 0, from.Z + dz * t))
-		roads[cellIndex(col, row)] = true
+		local col, row = self:_cellOf(Vector3.new(from.X + dx * t, 0, from.Z + dz * t))
+		roads[row * self._columns + col + 1] = true
 	end
 end
 
-function KaijuNavigator.new()
-	local self = setmetatable({}, KaijuNavigator)
-	self._heights = table.create(COLUMNS * COLUMNS, 0) :: { number }
-	self._roads = table.create(COLUMNS * COLUMNS, false) :: { boolean }
-	self._buildingIndex = {} :: { IndexedBuilding }
-	self._ready = false
-	return self
-end
-
--- Samples the island once, a few rows per frame, and pre-indexes streets and buildings.
+-- Samples the ground once, a few rows per frame, and pre-indexes streets and buildings.
 function KaijuNavigator:Prepare()
 	if self._ready then
 		return
 	end
-	for row = 0, COLUMNS - 1 do
-		for column = 0, COLUMNS - 1 do
-			self._heights[cellIndex(column, row)] =
-				WorldPlan.BaseHeight(ORIGIN + column * CELL, ORIGIN + row * CELL)
+	local columns, west, north = self._columns, self._west, self._north
+	local function isHere(position: Vector3): boolean
+		return WorldPlan.RegionAt(position.X) == self._region
+	end
+	for row = 0, columns - 1 do
+		for column = 0, columns - 1 do
+			self._heights[row * columns + column + 1] =
+				WorldPlan.BaseHeight(west + column * CELL, north + row * CELL)
 		end
 		if row % 8 == 7 then
 			task.wait()
@@ -91,15 +97,16 @@ function KaijuNavigator:Prepare()
 
 	local plan = WorldPlan.Get()
 	for _, street in plan.streets do
-		markSegment(self._roads, street.from, street.to)
+		if isHere(street.from) then
+			self:_markSegment(street.from, street.to)
+		end
 	end
 	for _, highway in plan.highways do
+		if not isHere(highway.points[1].position) then
+			continue
+		end
 		for index = 2, #highway.points do
-			markSegment(
-				self._roads,
-				highway.points[index - 1].position,
-				highway.points[index].position
-			)
+			self:_markSegment(highway.points[index - 1].position, highway.points[index].position)
 		end
 	end
 	task.wait()
@@ -107,15 +114,15 @@ function KaijuNavigator:Prepare()
 	-- Pre-index non-crushable building footprints so per-path cost fills stay fast.
 	local buildingIndex = {} :: { IndexedBuilding }
 	for _, building in plan.buildings do
-		if not building.crushable then
+		if not building.crushable and isHere(building.cframe.Position) then
 			local reach = math.max(building.size.X, building.size.Z) * 0.5
 			local position = building.cframe.Position
-			local minColumn, minRow = cellOf(position - Vector3.new(reach, 0, reach))
-			local maxColumn, maxRow = cellOf(position + Vector3.new(reach, 0, reach))
+			local minColumn, minRow = self:_cellOf(position - Vector3.new(reach, 0, reach))
+			local maxColumn, maxRow = self:_cellOf(position + Vector3.new(reach, 0, reach))
 			local cells = {} :: { number }
 			for row = minRow, maxRow do
 				for column = minColumn, maxColumn do
-					table.insert(cells, cellIndex(column, row))
+					table.insert(cells, row * columns + column + 1)
 				end
 			end
 			table.insert(buildingIndex, {
@@ -152,6 +159,7 @@ function KaijuNavigator:_lineClear(
 	costs: { [number]: number }
 ): boolean
 	local heights: { number } = self._heights
+	local COLUMNS: number = self._columns
 	local c0 = (fromIndex - 1) % COLUMNS
 	local r0 = (fromIndex - 1) // COLUMNS
 	local c1 = (toIndex - 1) % COLUMNS
@@ -167,7 +175,7 @@ function KaijuNavigator:_lineClear(
 		local t = step / steps
 		local col = math.round(c0 + dc * t)
 		local row = math.round(r0 + dr * t)
-		local idx = cellIndex(col, row)
+		local idx = row * COLUMNS + col + 1
 		local h = heights[idx]
 		if h < WADING_DEPTH or costs[idx] ~= nil or math.abs(h - prevHeight) > 16 then
 			return false
@@ -189,9 +197,13 @@ function KaijuNavigator:FindPath(
 	end
 	local heights: { number } = self._heights
 	local roads: { boolean } = self._roads
+	local COLUMNS: number = self._columns
+	local function cellIndex(column: number, row: number): number
+		return row * COLUMNS + column + 1
+	end
 	local costs = self:_buildingCosts(isStanding)
-	local startColumn, startRow = cellOf(from)
-	local goalColumn, goalRow = cellOf(to)
+	local startColumn, startRow = self:_cellOf(from)
+	local goalColumn, goalRow = self:_cellOf(to)
 	local startIndex = cellIndex(startColumn, startRow)
 	local goalIndex = cellIndex(goalColumn, goalRow)
 
@@ -318,7 +330,10 @@ function KaijuNavigator:FindPath(
 		local idx = cells[i]
 		local column = (idx - 1) % COLUMNS
 		local row = (idx - 1) // COLUMNS
-		table.insert(path, Vector3.new(ORIGIN + column * CELL, heights[idx], ORIGIN + row * CELL))
+		table.insert(
+			path,
+			Vector3.new(self._west + column * CELL, heights[idx], self._north + row * CELL)
+		)
 		local nextI = i + 1
 		local limit = math.min(count, i + SMOOTH_LOOKAHEAD)
 		for probe = limit, i + 2, -1 do

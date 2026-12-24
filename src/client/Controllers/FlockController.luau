@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local Realm = require(script.Parent.Parent.World.Realm)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -147,6 +148,9 @@ function FlockController:_startle(cameraPosition: Vector3)
 		if not tree.Parent then
 			self._startled[tree] = nil
 		end
+	end
+	if Realm.IsDeep() then
+		return
 	end
 	local character = KaijuLocator.Character()
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil

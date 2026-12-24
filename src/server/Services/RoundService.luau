@@ -28,6 +28,8 @@ export type RoundHooks = {
 	getKaijuKind: (() -> string)?,
 	getMapId: (() -> string)?,
 	getNotice: (() -> string?)?,
+	-- Whether every map somebody has voted for is there to be played on.
+	areMapsReady: (() -> boolean)?,
 }
 
 local RoundService = {}
@@ -316,11 +318,18 @@ function RoundService:_gather(): boolean
 		for _, player in Players:GetPlayers() do
 			busy = busy or PlayerReadiness.IsBusy(player)
 		end
+		local isBuilding = self._hooks ~= nil
+			and self._hooks.areMapsReady ~= nil
+			and not self._hooks.areMapsReady()
 		local left = self:_secondsLeft()
-		if busy then
+		if busy or isBuilding then
 			if
 				left < Config.Round.ChoosingSeconds - 1
-				and (not waiting or os.clock() - openedAt < Config.Round.GatherMaxSeconds)
+				and (
+					isBuilding
+					or not waiting
+					or os.clock() - openedAt < Config.Round.GatherMaxSeconds
+				)
 			then
 				self:_setPhase("Countdown", Config.Round.ChoosingSeconds)
 			end

@@ -22,6 +22,7 @@ LairController.__index = LairController
 
 local PEAK = WorldPlan.Lairs.StormPeak
 local QUARRY = WorldPlan.Lairs.Quarry
+local RIFT = WorldPlan.Lairs.Rift
 local CLOUD_HEIGHT = 400
 local CLOUD_DARK = Color3.fromRGB(50, 52, 72)
 local CLOUD_TOP = Color3.fromRGB(84, 88, 110)
@@ -254,6 +255,39 @@ function LairController:_quarryArrival(root: BasePart)
 	CombatVisuals.Explosion(center + Vector3.new(0, 4, 0), 26)
 end
 
+-- A column of water comes up out of the rift, and Maelgrim comes up in it.
+function LairController:_riftArrival(root: BasePart)
+	local center = Vector3.new(
+		root.Position.X,
+		WorldPlan.BaseHeight(root.Position.X, root.Position.Z),
+		root.Position.Z
+	)
+	local accent = KaijuRoster.Get("maelgrim").accent
+	local count = if reduced() then 10 else 34
+	for index = 0, 4 do
+		task.delay(index * 0.22, function()
+			DustPool.Burst(CFrame.new(center + Vector3.new(0, 4 + index * 14, 0)), {
+				count = count,
+				size = 20 + index * 5,
+				speed = 90,
+				lifetime = 3,
+				color = accent:Lerp(Color3.new(1, 1, 1), 0.55),
+				area = Vector3.new(56, 4, 56),
+				spread = 16,
+				opacity = 0.7,
+				glow = 0.35,
+				acceleration = Vector3.new(0, 10, 0),
+			})
+			CombatVisuals.Shockring(
+				center + Vector3.new(0, 3 + index * 6, 0),
+				70 + index * 26,
+				accent
+			)
+			CameraShake.AddAt(center, 0.4, 600)
+		end)
+	end
+end
+
 function LairController:_arrive()
 	-- The kaiju is moved into its lair just before the round is announced, but its
 	-- body can take a moment to reach this client.
@@ -268,6 +302,9 @@ function LairController:_arrive()
 				return
 			elseif lair == QUARRY then
 				self:_quarryArrival(root)
+				return
+			elseif lair == RIFT then
+				self:_riftArrival(root)
 				return
 			end
 		end

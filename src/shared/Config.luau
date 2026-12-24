@@ -142,6 +142,27 @@ local Config = {
 		ClapHumanDamage = 30,
 		ClapStunSeconds = 3.2,
 		ClapKnockback = 78,
+		-- Maelgrim's: a whirlpool wherever its sights are. It takes hold of everything
+		-- around it, drags whoever is on foot to the middle, then throws it all out
+		-- again. There is time to run for the edge, or fly over it with the jetpack.
+		WhirlpoolCooldownSeconds = 12,
+		WhirlpoolWindupSeconds = 0.5,
+		WhirlpoolSeconds = 2.6,
+		WhirlpoolRange = 200,
+		WhirlpoolRadius = 72,
+		-- What the burst reaches: whoever got this far out only gets wet.
+		WhirlpoolBurstRadius = 46,
+		-- How high it reaches: a gunship above this is out of it.
+		WhirlpoolHeight = 95,
+		-- Slower than somebody running, at the edge; faster than them near the middle.
+		WhirlpoolPull = 26,
+		WhirlpoolDamage = 5,
+		WhirlpoolStructures = 7,
+		WhirlpoolVehicleDamage = 70,
+		WhirlpoolTurretDamage = 80,
+		WhirlpoolHumanDamage = 55,
+		WhirlpoolStunSeconds = 1.6,
+		WhirlpoolThrow = 82,
 		-- Tecton's answer to the beam: rocks torn out of the ground and hurled one
 		-- after another at wherever the sights are. All of them on one building do
 		-- about what a whole beam does to it.
@@ -282,7 +303,7 @@ local Config = {
 	},
 
 	Factories = {
-		MaximumActiveFactories = 4,
+		MaximumActiveFactories = 8,
 		SampleIntervalSeconds = 0.1,
 		DefaultSpawnIntervalSeconds = 12,
 		MinimumSpawnIntervalSeconds = 5,

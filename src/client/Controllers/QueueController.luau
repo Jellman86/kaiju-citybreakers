@@ -98,6 +98,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 			foot = if snapshot.phase ~= "Countdown"
 				then "Getting ready..."
 				elseif #waitingFor > 0 then `{listOf(waitingFor)} still choosing. {seconds}s`
+				elseif not MapRoster.IsReady(map) then `Building {map.name}...`
 				else `Starts in {seconds}s`,
 			change = true,
 			leave = true,

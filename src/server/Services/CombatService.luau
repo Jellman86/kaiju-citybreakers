@@ -21,6 +21,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
 
 type AbilityResult = Types.AbilityResult
 
@@ -38,6 +39,19 @@ type RateState = {
 
 -- One kaiju body and the player to credit for it, if a player is driving.
 type KaijuBody = { character: Model, rootPart: BasePart, player: Player? }
+
+-- What a blow does to each kind of thing its `reaches` says yes to.
+type Blast = {
+	radius: number,
+	reaches: (position: Vector3) -> boolean,
+	damage: number,
+	structures: number,
+	turretDamage: number,
+	vehicleDamage: number,
+	humanDamage: number,
+	stunSeconds: number,
+	throw: number,
+}
 
 type BeamSession = {
 	sequence: number,
@@ -60,6 +74,7 @@ export type KaijuThreat = {
 }
 
 local COOLDOWN_GRACE_SECONDS = 0.08
+local WHIRLPOOL_TICK = 0.25
 
 -- A gunship on its usual circle is just inside this.
 -- How far off a gunship the sights can be for a rock still to be thrown at it.
@@ -1336,25 +1351,27 @@ function CombatService:_updateBeamAim(player: Player, sequence: number, requeste
 	end
 end
 
--- The thunderclap: hardly any damage, but every gun and unit near it stops dead
--- for a few seconds and anybody on foot is thrown back.
-function CombatService:_landClap(player: Player?, character: Model, rootPart: BasePart)
-	local combat = Config.Combat
-	local center = rootPart.Position
-	-- Missiles on their way in are blown out of the air.
-	local hitCount = self._turretService:SwatMissiles(center, combat.ClapRadius)
+-- One blow to everything round a point: missiles, buildings, guns, units and
+-- anybody on foot, who is thrown away from the middle.
+function CombatService:_landBlast(
+	player: Player?,
+	character: Model,
+	center: Vector3,
+	blast: Blast
+): number
+	local hitCount = self._turretService:SwatMissiles(center, blast.radius)
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
 	local seen = {} :: { [Model]: boolean }
 	local shaken = 0
-	for _, part in workspace:GetPartBoundsInRadius(center, combat.ClapRadius * 0.6, overlapParams) do
+	for _, part in workspace:GetPartBoundsInRadius(center, blast.radius * 0.6, overlapParams) do
 		local structure = findDestructible(part)
-		if structure and not seen[structure] and shaken < combat.ClapStructures then
+		if structure and not seen[structure] and shaken < blast.structures then
 			seen[structure] = true
 			shaken += 1
 			if
-				self._destructionService:Damage(player, structure, combat.ClapDamage, {
+				self._destructionService:Damage(player, structure, blast.damage, {
 					attackType = "Smash",
 					position = part.Position,
 				})
@@ -1364,13 +1381,10 @@ function CombatService:_landClap(player: Player?, character: Model, rootPart: Ba
 		end
 	end
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
-		if
-			turret:IsA("Model")
-			and (turret:GetPivot().Position - center).Magnitude <= combat.ClapRadius
-		then
+		if turret:IsA("Model") and blast.reaches(turret:GetPivot().Position) then
 			local id = turret:GetAttribute(TurretContract.Attribute.Id)
-			if type(id) == "string" and self._turretService:Damage(id, combat.ClapTurretDamage) then
-				self._turretService:Stun(id, combat.ClapStunSeconds)
+			if type(id) == "string" and self._turretService:Damage(id, blast.turretDamage) then
+				self._turretService:Stun(id, blast.stunSeconds)
 				hitCount += 1
 			end
 		end
@@ -1379,33 +1393,120 @@ function CombatService:_landClap(player: Player?, character: Model, rootPart: Ba
 		if
 			target.team == PlayerRole.Human
 			and target.rootPart
-			and (target.rootPart.Position - center).Magnitude <= combat.ClapRadius
+			and blast.reaches(target.rootPart.Position)
 		then
 			if
 				self._enemyService:Damage(
 					target.id,
-					combat.ClapVehicleDamage * self:_vehicleMultiplier()
+					blast.vehicleDamage * self:_vehicleMultiplier()
 				)
 			then
-				self._enemyService:Stun(target.id, combat.ClapStunSeconds)
+				self._enemyService:Stun(target.id, blast.stunSeconds)
 				hitCount += 1
 			end
 		end
 	end
 	for _, other in Players:GetPlayers() do
 		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if root and humanoid and (root.Position - center).Magnitude <= combat.ClapRadius then
-			humanoid:TakeDamage(combat.ClapHumanDamage)
+		if root and humanoid and blast.reaches(root.Position) then
+			humanoid:TakeDamage(blast.humanDamage)
 			local away = (root.Position - center) * Vector3.new(1, 0, 1)
 			root.AssemblyLinearVelocity = (
 				if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
 			)
-					* combat.ClapKnockback
-				+ Vector3.new(0, combat.ClapKnockback * 0.5, 0)
+					* blast.throw
+				+ Vector3.new(0, blast.throw * 0.5, 0)
 			hitCount += 1
 		end
 	end
 	return hitCount
+end
+
+-- The thunderclap: hardly any damage, but every gun and unit near it stops dead
+-- for a few seconds and anybody on foot is thrown back.
+function CombatService:_landClap(player: Player?, character: Model, rootPart: BasePart): number
+	local combat = Config.Combat
+	local center = rootPart.Position
+	return self:_landBlast(player, character, center, {
+		radius = combat.ClapRadius,
+		reaches = function(position)
+			return (position - center).Magnitude <= combat.ClapRadius
+		end,
+		damage = combat.ClapDamage,
+		structures = combat.ClapStructures,
+		turretDamage = combat.ClapTurretDamage,
+		vehicleDamage = combat.ClapVehicleDamage,
+		humanDamage = combat.ClapHumanDamage,
+		stunSeconds = combat.ClapStunSeconds,
+		throw = combat.ClapKnockback,
+	})
+end
+
+-- Maelgrim's whirlpool from wind-up to burst. While it turns it holds units where
+-- they are and swallows missiles; commanders on foot are dragged by their own
+-- device (WhirlpoolVisual), and what the burst does to them is decided here.
+function CombatService:_launchWhirlpool(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	aimPoint: Vector3,
+	announce: (result: any) -> ()
+)
+	local combat = Config.Combat
+	local center = Whirlpool.Center(rootPart.Position, aimPoint)
+	local threatId = publishThreat(
+		"Quake",
+		center,
+		rootPart.CFrame.LookVector,
+		combat.WhirlpoolRadius,
+		combat.WhirlpoolRadius,
+		combat.WhirlpoolWindupSeconds + combat.WhirlpoolSeconds
+	)
+	announce({
+		abilityId = "whirlpool",
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+		effectTarget = center,
+	})
+	task.delay(combat.WhirlpoolWindupSeconds, function()
+		local burstsAt = os.clock() + combat.WhirlpoolSeconds
+		while os.clock() < burstsAt and self:_canAct(character) do
+			self._turretService:SwatMissiles(center, combat.WhirlpoolRadius)
+			for _, target in self._enemyService:GetTargets() do
+				if
+					target.team == PlayerRole.Human
+					and target.rootPart
+					and Whirlpool.Reaches(
+						center,
+						target.rootPart.Position,
+						combat.WhirlpoolBurstRadius
+					)
+				then
+					self._enemyService:Stun(target.id, WHIRLPOOL_TICK * 2)
+				end
+			end
+			task.wait(WHIRLPOOL_TICK)
+		end
+		clearThreat(threatId)
+		if not self:_canAct(character) then
+			return
+		end
+		local power = self:_specialMultiplier()
+		local hitCount = self:_landBlast(player, character, center, {
+			radius = combat.WhirlpoolBurstRadius,
+			reaches = function(position)
+				return Whirlpool.Reaches(center, position, combat.WhirlpoolBurstRadius)
+			end,
+			damage = combat.WhirlpoolDamage * power * self:_structureMultiplier(),
+			structures = combat.WhirlpoolStructures,
+			turretDamage = combat.WhirlpoolTurretDamage * power,
+			vehicleDamage = combat.WhirlpoolVehicleDamage * power,
+			humanDamage = combat.WhirlpoolHumanDamage,
+			stunSeconds = combat.WhirlpoolStunSeconds,
+			throw = combat.WhirlpoolThrow,
+		})
+		announce({ abilityId = "whirlpoolHit", hitCount = hitCount, effectOrigin = center })
+	end)
 end
 
 -- Where a boulder thrown at `aimPoint` would come down, worked out before it
@@ -1726,7 +1827,8 @@ function CombatService:_performBarrage(player: Player, sequence: number, request
 	end)
 end
 
-function CombatService:_performPower(player: Player, sequence: number)
+-- The second special of whichever kaiju has one that is not a quake.
+function CombatService:_performPower(player: Player, sequence: number, requestedPoint: any)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before using a power")
 	local combat = Config.Combat
@@ -1739,27 +1841,37 @@ function CombatService:_performPower(player: Player, sequence: number)
 		self:_refuse(player, "power", sequence, "busy")
 		return
 	end
-	if KaijuRoster.Of(character).power ~= "Clap" then
+	local power = KaijuRoster.Of(character).power
+	if power == "Quake" then
 		self:_refuse(player, "power", sequence, "wrong_kaiju")
 		return
 	end
-	if
-		not isReady(state.lastPower, combat.ClapCooldownSeconds, now)
-		or now < state.plantedUntil
-	then
+	local isWhirlpool = power == "Whirlpool"
+	local cooldown = if isWhirlpool
+		then combat.WhirlpoolCooldownSeconds
+		else combat.ClapCooldownSeconds
+	local windup = if isWhirlpool then combat.WhirlpoolWindupSeconds else combat.ClapWindupSeconds
+	if not isReady(state.lastPower, cooldown, now) or now < state.plantedUntil then
 		self:_refuse(player, "power", sequence, "cooldown")
 		return
 	elseif self._roundService:GetPhase() ~= "Active" then
 		self:_refuse(player, "power", sequence, "round_inactive")
 		return
 	end
-	state.lastPower = nextUse(state.lastPower, combat.ClapCooldownSeconds, now)
-	state.plantedUntil = now + combat.ClapWindupSeconds - 0.15
-	self:_launchClap(player, character, rootPart, function(result)
+	state.lastPower = nextUse(state.lastPower, cooldown, now)
+	state.plantedUntil = now + windup - 0.15
+	local function announce(result: any)
 		result.accepted = true
 		result.sequence = sequence
 		self:_sendResult(player, result)
-	end)
+	end
+	if isWhirlpool then
+		local aimPoint = validAimPoint(rootPart, requestedPoint)
+			or rootPart.Position + rootPart.CFrame.LookVector * 120
+		self:_launchWhirlpool(player, character, rootPart, aimPoint, announce)
+	else
+		self:_launchClap(player, character, rootPart, announce)
+	end
 end
 
 function CombatService:_performBrood(player: Player, sequence: number)
@@ -2064,6 +2176,14 @@ function CombatService:AiClap(character: Model, rootPart: BasePart)
 	end)
 end
 
+function CombatService:AiWhirlpool(character: Model, rootPart: BasePart, aimPoint: Vector3)
+	self:_launchWhirlpool(nil, character, rootPart, aimPoint, function(result)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end)
+end
+
 -- Returns how long it will be busy throwing.
 function CombatService:AiBarrage(
 	character: Model,
@@ -2184,7 +2304,7 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 	elseif abilityId == "quake" then
 		self:_performQuake(player, sequence)
 	elseif abilityId == "power" then
-		self:_performPower(player, sequence)
+		self:_performPower(player, sequence, payload.aimPoint)
 	elseif abilityId == "barrage" then
 		self:_performBarrage(player, sequence, payload.aimPoint)
 	elseif abilityId == "brood" then

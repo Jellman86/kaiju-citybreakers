@@ -13,6 +13,7 @@ local Bar = require(script.Parent.Parent.Bar)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackController = require(script.Parent.JetpackController)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -81,12 +82,19 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 			share(model, VehicleContract.Attribute.Health, VehicleContract.Attribute.MaxHealth)
 		if mode == "Mobility" then
 			local kind = player:GetAttribute("ActiveMobilityKind")
+			if kind == "ArcadeHeli" and MapRoster.InPlay().id == "deep" then
+				return "SCOUT SUBMARINE", left, id
+			end
 			return RIDE_NAMES[tostring(kind)] or "BUGGY", left, id
 		end
 		local unit = UnitContract.Get(
 			tostring(model and model:GetAttribute(UnitContract.VehicleAttribute.Unit))
 		)
-		return if unit then string.upper(unit.label) else "VEHICLE", left, id
+		return if unit
+			then string.upper(UnitContract.Label(unit, MapRoster.InPlay().id == "deep"))
+			else "VEHICLE",
+			left,
+			id
 	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")

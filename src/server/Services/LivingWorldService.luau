@@ -10,6 +10,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TerrainSculptor = require(script.Parent.Parent.World.TerrainSculptor)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -27,6 +28,10 @@ local TURRET_SCALE = 2.1
 local BOUNDARY_SEGMENTS = 120
 local BOUNDARY_THICKNESS = 40
 local BOUNDARY_HEIGHT = 1600
+-- How long at a time building the land may hold up everything else the server does.
+-- Less while a round is being played on a map that is already finished.
+local SLICE_SECONDS = 0.05
+local BATTLE_SLICE_SECONDS = 0.006
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -56,6 +61,8 @@ local function makeProxy(
 	return part
 end
 
+-- The land the plan asks for stands in for land that has not been built yet. The two
+-- are never as much as half a stud apart.
 local function groundAt(position: Vector3): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -66,7 +73,7 @@ local function groundAt(position: Vector3): number
 		Vector3.new(0, -500, 0),
 		params
 	)
-	return if hit then hit.Position.Y else position.Y
+	return if hit then hit.Position.Y else WorldPlan.BaseHeight(position.X, position.Z)
 end
 
 local function buildStructure(plan: BuildingPlan): Model
@@ -120,10 +127,23 @@ local function buildStructure(plan: BuildingPlan): Model
 	return structure
 end
 
-function LivingWorldService.new()
+function LivingWorldService.new(isRoundActive: () -> boolean)
 	local self = setmetatable({}, LivingWorldService)
+	self._isRoundActive = isRoundActive
 	self._world = nil :: Instance?
 	return self
+end
+
+-- One map after another, in the background: it takes longer than everything else a
+-- server does to start, and nobody should wait for it in front of an empty sky.
+function LivingWorldService:_buildLand(plan: WorldPlan.Plan)
+	for _, region in WorldPlan.Regions do
+		local seconds = TerrainSculptor.Build(workspace.Terrain, plan, region, function()
+			return if self._isRoundActive() then BATTLE_SLICE_SECONDS else SLICE_SECONDS
+		end)
+		MapRoster.SetReady(region.id)
+		print(string.format("[LivingWorldService] %s built in %.1fs", region.id, seconds))
+	end
 end
 
 function LivingWorldService:_buildCities(world: Instance, plan: WorldPlan.Plan)
@@ -290,8 +310,8 @@ function LivingWorldService:_placeFactories(world: Instance, plan: WorldPlan.Pla
 		move(FactoryContract.Authoring.TankSpawnName, CFrame.new(0, 2, -30))
 		move(FactoryContract.Authoring.HelicopterSpawnName, CFrame.new(30, 70, -10))
 
-		local inward =
-			city.center:Lerp(Vector3.new(0, city.center.Y, 0), city.radius / city.center.Magnitude)
+		local middle = Vector3.new(WorldPlan.RegionAt(city.center.X).originX, city.center.Y, 0)
+		local inward = city.center:Lerp(middle, city.radius / (city.center - middle).Magnitude)
 		local route = streetRoute(plan, city, yard.Position, inward)
 		local routeFolder = factory:FindFirstChild(FactoryContract.Authoring.GroundRouteName)
 		local node = if routeFolder then routeFolder:FindFirstChildWhichIsA("BasePart") else nil
@@ -542,15 +562,15 @@ end
 
 -- An unseen wall that keeps to the shape of the coast. It has to stand where there
 -- is still sea bed under it, or whoever reaches it falls out of the world.
-function LivingWorldService:_buildBoundary(world: Instance)
+function LivingWorldService:_buildBoundary(world: Instance, region: WorldPlan.Region)
 	local folder = Instance.new("Model")
-	folder.Name = "Boundary"
+	folder.Name = `Boundary_{region.id}`
 	-- Never streamed: it matters most to a player whose surroundings are late.
 	folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local previous = WorldPlan.CoastPoint(0, WorldPlan.SeaEdge)
+	local previous = WorldPlan.CoastPoint(0, WorldPlan.SeaEdge, region)
 	for index = 1, BOUNDARY_SEGMENTS do
 		local following =
-			WorldPlan.CoastPoint(index / BOUNDARY_SEGMENTS * math.pi * 2, WorldPlan.SeaEdge)
+			WorldPlan.CoastPoint(index / BOUNDARY_SEGMENTS * math.pi * 2, WorldPlan.SeaEdge, region)
 		local along = following - previous
 		local out = Vector3.new(along.Z, 0, -along.X).Unit
 		local middle = (previous + following) / 2
@@ -628,22 +648,30 @@ function LivingWorldService:Start()
 	end
 
 	local plan = WorldPlan.Get()
-	local terrainSeconds = TerrainSculptor.Build(workspace.Terrain, plan)
+	TerrainSculptor.Prepare(workspace.Terrain)
 	self:_buildCities(world, plan)
 	self:_placeTurrets(world, plan, turretTemplates)
 	self:_placeFactories(world, plan, factoryTemplate)
 	self:_placeSpawns(world, plan)
 	self:_buildBridges(world, plan)
-	self:_buildBoundary(world)
+	for _, region in WorldPlan.Regions do
+		self:_buildBoundary(world, region)
+	end
 
 	for _, instance in kept do
 		instance.Parent = world
 		if instance.Name == "GameplayMarkers" then
 			for _, marker in instance:GetDescendants() do
 				if marker:IsA("BasePart") and CollectionService:HasTag(marker, "EnemySpawn") then
-					-- The rogue prowls the open country between the two lairs.
-					local site = Vector3.new(-160, 30, -1040)
-					marker.CFrame = CFrame.new(site.X, groundAt(site) + 2, site.Z)
+					-- The rogue prowls the open country between the two lairs, and in
+					-- The Deep somewhere between the rift and the outposts.
+					local function stand(at: BasePart, site: Vector3)
+						at.CFrame = CFrame.new(site.X, groundAt(site) + 2, site.Z)
+					end
+					stand(marker, Vector3.new(-160, 30, -1040))
+					local other = marker:Clone()
+					stand(other, Vector3.new(WorldPlan.Deep.originX - 760, 30, 260))
+					other.Parent = marker.Parent
 				end
 			end
 		end
@@ -653,13 +681,15 @@ function LivingWorldService:Start()
 	end
 	print(
 		string.format(
-			"[LivingWorldService] %d buildings, %d streets; terrain %.1fs, total %.1fs",
+			"[LivingWorldService] %d buildings, %d streets in %.1fs",
 			#plan.buildings,
 			#plan.streets,
-			terrainSeconds,
 			os.clock() - startedAt
 		)
 	)
+	task.spawn(function()
+		self:_buildLand(plan)
+	end)
 end
 
 return LivingWorldService

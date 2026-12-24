@@ -11,6 +11,8 @@ UnitContract.RemoteName = "UnitAction"
 export type Definition = {
 	id: string,
 	label: string,
+	-- What it is called on the sea floor, when that is something else.
+	deepLabel: string?,
 	role: string,
 	archetype: "Tank" | "Helicopter",
 	tier: number,
@@ -95,6 +97,7 @@ UnitContract.Units = table.freeze({
 	Scout = table.freeze({
 		id = "Scout",
 		label = "Scout drone",
+		deepLabel = "Sea drone",
 		role = "Finds the kaiju and follows it",
 		archetype = "Helicopter",
 		tier = 1,
@@ -127,7 +130,8 @@ UnitContract.Units = table.freeze({
 	Gunship = table.freeze({
 		id = "Gunship",
 		label = "Gunship",
-		role = "Slows the kaiju. You can fly it",
+		deepLabel = "Attack sub",
+		role = "Slows the kaiju. You can drive it",
 		archetype = "Helicopter",
 		tier = 2,
 		cost = 130,
@@ -176,6 +180,10 @@ export type FactoryState = {
 	-- How many of the kind being asked about.
 	ofKind: number,
 }
+
+function UnitContract.Label(unit: Definition, isDeep: boolean): string
+	return if isDeep then unit.deepLabel or unit.label else unit.label
+end
 
 -- Why this unit cannot be bought now, or nil when it can.
 function UnitContract.BuyProblem(unit: Definition, factory: FactoryState, points: number): string?

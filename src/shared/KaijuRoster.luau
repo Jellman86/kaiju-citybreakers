@@ -4,7 +4,7 @@
 -- what differs is the body, the pace, the toughness and the special attack.
 -- All multipliers are provisional and relative to Brontide.
 export type Special = "Beam" | "Barrage"
-export type Power = "Clap" | "Quake"
+export type Power = "Clap" | "Quake" | "Whirlpool"
 export type Kind = {
 	id: string,
 	name: string,
@@ -16,7 +16,7 @@ export type Kind = {
 	powerLabel: string,
 	-- What its hatchlings are called together.
 	broodLabel: string,
-	-- Where on the island it wakes: a key of WorldPlan.Lairs.
+	-- Where on its map it wakes: a key of WorldPlan.Lairs.
 	lair: string,
 	accent: Color3,
 	-- Its picture in the chooser.
@@ -25,6 +25,8 @@ export type Kind = {
 	chargeSpeed: number,
 	health: number,
 	smash: number,
+	-- How much higher the camera sits, so that it sees over this one's back.
+	cameraRise: number,
 }
 
 local KaijuRoster = {}
@@ -53,6 +55,7 @@ local BRONTIDE: Kind = table.freeze({
 	chargeSpeed = 1,
 	health = 1,
 	smash = 1,
+	cameraRise = 0,
 })
 
 local TECTON: Kind = table.freeze({
@@ -72,9 +75,30 @@ local TECTON: Kind = table.freeze({
 	chargeSpeed = 0.9,
 	health = 1.18,
 	smash = 1.25,
+	cameraRise = 0,
 })
 
-KaijuRoster.Order = table.freeze({ BRONTIDE, TECTON }) :: { Kind }
+local MAELGRIM: Kind = table.freeze({
+	id = "maelgrim",
+	name = "Maelgrim",
+	title = "Beast of the deep",
+	summary = "Burns with a cold beam and drags whole squads into its whirlpool.",
+	special = "Beam" :: Special,
+	specialLabel = "BEAM",
+	power = "Whirlpool" :: Power,
+	powerLabel = "WHIRLPOOL",
+	broodLabel = "REEF PACK",
+	lair = "Rift",
+	accent = Color3.fromRGB(96, 255, 230),
+	portrait = "rbxassetid://131295317982182",
+	speed = 0.94,
+	chargeSpeed = 1,
+	health = 1.08,
+	smash = 1.08,
+	cameraRise = 13,
+})
+
+KaijuRoster.Order = table.freeze({ BRONTIDE, TECTON, MAELGRIM }) :: { Kind }
 
 function KaijuRoster.Find(id: any): Kind?
 	for _, kind in KaijuRoster.Order do

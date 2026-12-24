@@ -35,10 +35,10 @@ If any check fails, stop testing that version. Use Creator Hub place version his
 
 ## Who can play it
 
-Checked on 2026-12-24 for version 26. The published game is open to players whose age Roblox has checked as 16 or over, and to the owner's Trusted Friends. Players of 9 to 15, the audience this game is designed for, cannot find or join it otherwise.
+Checked on 2026-12-24, and read again the same day when Roblox's rating page changed. The steps are the same. The published game is open to players whose age Roblox has checked as 16 or over, and to the owner's Trusted Friends. Players of 9 to 15, the audience this game is designed for, cannot find or join it otherwise.
 
 - **Testers under 16:** become Trusted Friends with them on Roblox. They can also be invited with **File → Invite early testers** in Studio, up to ten people. Under-9s need a parent's approval.
-- **Everyone from 9 up:** verify the owner's account with government ID, switch on 2-step verification, complete the content questionnaire, and either pay a refundable 1,000 Robux per game or hold Roblox Plus or Premium for two months. The game must then pass Roblox's evaluation, which needs 100 unique plays by highly engaged, age-checked players of 16 and over within 60 days.
+- **Everyone from 9 up:** verify the owner's account with government ID, switch on 2-step verification, complete the content questionnaire ([drafted answers](CONTENT_RATING.md)), and either pay a refundable 1,000 Robux per game or hold Roblox Plus or Premium for two months. The game must then pass Roblox's evaluation, which needs 100 unique plays by highly engaged, age-checked players of 16 and over within 60 days.
 
 The fee, the subscription and the questionnaire are the owner's decisions. Nothing here pays for or answers them.
 

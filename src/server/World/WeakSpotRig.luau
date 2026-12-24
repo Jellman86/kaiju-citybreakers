@@ -58,6 +58,24 @@ local SPOTS: { [string]: { Spot } } = {
 			glow = { "VentHeat" },
 		},
 	},
+	maelgrim = {
+		{
+			id = "chest",
+			label = "PEARL",
+			target = "UpperTorso",
+			size = Vector3.new(5.4, 5.4, 3.6),
+			position = Vector3.new(0, -3, -6.2),
+			glow = { "Pearl" },
+		},
+		{
+			id = "back",
+			label = "REEF LIGHT",
+			target = "UpperTorso",
+			size = Vector3.new(6.6, 6, 3.4),
+			position = Vector3.new(0, 4.5, 9.4),
+			glow = { "ReefLight" },
+		},
+	},
 }
 
 function WeakSpotRig.For(kindId: string): { Spot }

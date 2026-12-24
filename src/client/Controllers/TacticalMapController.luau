@@ -20,6 +20,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -34,8 +35,10 @@ TacticalMapController.__index = TacticalMapController
 local rgb = Color3.fromRGB
 local player = Players.LocalPlayer
 
--- The coast reaches about 2,900 studs from the middle.
-local WORLD_REACH = 4110
+-- What is drawn: the map the round is on, and how far it reaches from its middle.
+local REACH = { island = 4110, deep = 3040 }
+local region: WorldPlan.Region = WorldPlan.Island
+local reachOut = REACH.island
 local MINIMAP_SIZE = 148
 local MARKER_INTERVAL = 0.1
 
@@ -59,6 +62,12 @@ local GROUND_COLORS: { [string]: Color3 } = {
 	Volcano = rgb(62, 56, 62),
 	Quarry = rgb(176, 142, 98),
 	QuarryFloor = rgb(206, 194, 168),
+	Cliff = rgb(26, 42, 58),
+	SeaBed = rgb(112, 164, 172),
+	Weed = rgb(62, 130, 118),
+	Shelf = rgb(60, 98, 126),
+	Rift = rgb(24, 34, 54),
+	RiftWall = rgb(56, 72, 92),
 }
 local UNIT_SYMBOLS: { [string]: string } = {
 	Scout = "○",
@@ -73,6 +82,9 @@ local STYLE_COLORS: { [string]: Color3 } = {
 	Industrial = rgb(196, 150, 118),
 	Fortress = rgb(158, 164, 156),
 	Town = rgb(214, 196, 172),
+	Reef = rgb(170, 238, 232),
+	Foundry = rgb(232, 176, 104),
+	Outpost = rgb(216, 226, 220),
 }
 
 type Marker = { frame: GuiObject, label: TextLabel? }
@@ -110,7 +122,7 @@ local function text(parent: Instance, content: string, size: number, color: Colo
 end
 
 local function toMap(x: number, z: number): (number, number)
-	return (x + WORLD_REACH) / (WORLD_REACH * 2), (z + WORLD_REACH) / (WORLD_REACH * 2)
+	return (x - region.originX + reachOut) / (reachOut * 2), (z + reachOut) / (reachOut * 2)
 end
 
 local function mapPosition(position: Vector3): UDim2
@@ -123,7 +135,26 @@ local function yawDegrees(frame: CFrame): number
 	return math.deg(math.atan2(look.X, -look.Z))
 end
 
+local function seaBedAt(x: number, z: number): string
+	if WorldPlan.CoastDistance(x, z) < 40 then
+		return "Cliff"
+	end
+	local rift = WorldPlan.Lairs.Rift
+	local reach = WorldPlan.LairReach(rift, x, z)
+	if reach < rift.floorRadius then
+		return "Rift"
+	elseif reach < rift.rimRadius + 110 and WorldPlan.LairWall(rift, x, z) > 0.5 then
+		return "RiftWall"
+	elseif WorldPlan.BaseHeight(x, z) > 78 then
+		return "Shelf"
+	end
+	return if math.noise(x * 0.0042, z * 0.0042, 12.6) > 0.12 then "Weed" else "SeaBed"
+end
+
 local function groundAt(x: number, z: number): string?
+	if WorldPlan.IsDeep(x) then
+		return seaBedAt(x, z)
+	end
 	local coast = WorldPlan.CoastDistance(x, z)
 	if coast < 0 or WorldPlan.RiverDistance(x, z) < WorldPlan.RiverHalfWidth then
 		return nil
@@ -168,15 +199,14 @@ end
 
 -- Scan-lines: neighbouring cells of the same ground merge into one frame.
 local function drawGround(canvas: Frame, rows: number)
-	local step = WORLD_REACH * 2 / rows
+	local step = reachOut * 2 / rows
+	local west = region.originX - reachOut
 	for row = 0, rows - 1 do
-		local z = -WORLD_REACH + (row + 0.5) * step
+		local z = -reachOut + (row + 0.5) * step
 		local runKind: string? = nil
 		local runStart = 0
 		for column = 0, rows do
-			local kind = if column < rows
-				then groundAt(-WORLD_REACH + (column + 0.5) * step, z)
-				else nil
+			local kind = if column < rows then groundAt(west + (column + 0.5) * step, z) else nil
 			if kind ~= runKind then
 				if runKind then
 					local width = column - runStart
@@ -204,7 +234,7 @@ local function drawLine(canvas: Frame, a: Vector3, b: Vector3, width: number, co
 	local line = piece(
 		canvas,
 		mapPosition((a + b) / 2),
-		UDim2.new(length / (WORLD_REACH * 2), 1, 0, width),
+		UDim2.new(length / (reachOut * 2), 1, 0, width),
 		color,
 		3
 	)
@@ -214,8 +244,14 @@ end
 local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame }
 	local plan = WorldPlan.Get()
 	drawGround(canvas, if detailed then 92 else 46)
+	local function isShown(position: Vector3): boolean
+		return WorldPlan.RegionAt(position.X) == region
+	end
 	for _, highway in plan.highways do
 		local from = highway.points[1]
+		if not isShown(from.position) then
+			continue
+		end
 		for index = 2, #highway.points do
 			local point = highway.points[index]
 			if
@@ -236,6 +272,9 @@ local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame 
 	local buildings = {} :: { [string]: Frame }
 	if detailed then
 		for _, street in plan.streets do
+			if not isShown(street.from) then
+				continue
+			end
 			drawLine(
 				canvas,
 				street.from,
@@ -245,8 +284,11 @@ local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame 
 			)
 		end
 		for index, building in plan.buildings do
+			if not isShown(building.cframe.Position) then
+				continue
+			end
 			local color = STYLE_COLORS[building.style] or STYLE_COLORS.Town
-			local span = WORLD_REACH * 2
+			local span = reachOut * 2
 			local block = piece(
 				canvas,
 				mapPosition(building.cframe.Position),
@@ -263,7 +305,10 @@ local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame 
 	else
 		for _, group in { plan.cities, plan.towns } do
 			for _, city in group do
-				local size = city.radius * 1.6 / (WORLD_REACH * 2)
+				if city.region ~= region.id then
+					continue
+				end
+				local size = city.radius * 1.6 / (reachOut * 2)
 				local blob = piece(
 					canvas,
 					mapPosition(city.center),
@@ -298,7 +343,7 @@ function TacticalMapController.new(roundController: any)
 	return self
 end
 
-function TacticalMapController:_surface(parent: Frame): Surface
+local function newCanvas(parent: Instance): Frame
 	local canvas = Instance.new("Frame")
 	canvas.Name = "Canvas"
 	canvas.Size = UDim2.fromScale(1, 1)
@@ -307,7 +352,49 @@ function TacticalMapController:_surface(parent: Frame): Surface
 	canvas.ClipsDescendants = true
 	canvas.Parent = parent
 	corner(canvas, 10)
-	return { canvas = canvas, markers = {}, scale = 1, buildings = {} }
+	return canvas
+end
+
+function TacticalMapController:_surface(parent: Frame): Surface
+	return { canvas = newCanvas(parent), markers = {}, scale = 1, buildings = {} }
+end
+
+local function legendText(): string
+	local flyer = if region == WorldPlan.Deep then "Sub" else "Gunship"
+	return `◆ Core    X Lost\n● Gun     ▲ Player\n■ Tank  ✚ {flyer}  ○ Scout  ⌂ Factory`
+end
+
+-- Draws everything again when a round is on the other map.
+function TacticalMapController:_changeMap()
+	local wanted = if MapRoster.InPlay().id == WorldPlan.Deep.id
+		then WorldPlan.Deep
+		else WorldPlan.Island
+	if wanted == region then
+		return
+	end
+	region = wanted
+	if self._legend then
+		self._legend.Text = legendText()
+	end
+	reachOut = if wanted == WorldPlan.Deep then REACH.deep else REACH.island
+	for _, surface in { self._minimap or false, self._fullMap or false, self._mirror or false } do
+		if not surface then
+			continue
+		end
+		local parent = surface.canvas.Parent :: Instance
+		surface.canvas:Destroy()
+		surface.canvas = newCanvas(parent)
+		surface.markers = {}
+		surface.buildings = {}
+		local canvas = surface.canvas
+		task.spawn(function()
+			local buildings = drawSurface(canvas, surface == self._fullMap)
+			-- It may have changed again meanwhile.
+			if surface.canvas == canvas then
+				surface.buildings = buildings
+			end
+		end)
+	end
 end
 
 local function setMarker(
@@ -320,6 +407,10 @@ local function setMarker(
 	rotation: number?,
 	caption: string?
 )
+	-- Both maps stand in the same world. The guns of the other one are far off this one.
+	if WorldPlan.RegionAt(position.X) ~= region then
+		return
+	end
 	local marker = surface.markers[key]
 	if not marker then
 		local label = text(surface.canvas, symbol, size, color)
@@ -769,12 +860,8 @@ function TacticalMapController:_build(gui: ScreenGui)
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	self._coreColumn = side
 
-	local legend = text(
-		side,
-		"◆ Core    X Lost\n● Gun     ▲ Player\n■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",
-		11,
-		COLOR_MUTED
-	)
+	local legend = text(side, legendText(), 11, COLOR_MUTED)
+	self._legend = legend
 	legend.AnchorPoint = Vector2.new(0, 1)
 	legend.Position = UDim2.new(0, 0, 1, -54)
 	legend.Size = UDim2.new(1, 0, 0, 62)
@@ -831,7 +918,14 @@ function TacticalMapController:Start()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
+	self:_changeMap()
 	self:_build(gui)
+	table.insert(
+		self._connections,
+		MapRoster.InPlayChanged():Connect(function()
+			self:_changeMap()
+		end)
+	)
 
 	local pad = ActionPad.Open("Map", ActionPad.Priority.Menu, {
 		{

@@ -96,7 +96,7 @@ local function fight(pack: { any }, hitShare: number, strength: number, might: n
 	}
 end
 
-for _, kaiju in { "brontide", "tecton" } do
+for _, kaiju in { "brontide", "tecton", "maelgrim" } do
 	local pack = BroodContract.Pack(kaiju)
 	test(`{kaiju}: four creatures of two kinds in a call`, function()
 		local kinds = {}
@@ -140,10 +140,13 @@ for _, kaiju in { "brontide", "tecton" } do
 	end)
 end
 
-test("both kaiju's calls are worth about the same", function()
-	local a = fight(BroodContract.Pack("brontide"), 0.6, 1, 1)
-	local b = fight(BroodContract.Pack("tecton"), 0.6, 1, 1)
-	assert(math.abs(a.seconds - b.seconds) < 5, `{a.seconds} and {b.seconds} seconds`)
+test("every kaiju's call is worth about the same", function()
+	local least, most = math.huge, 0
+	for _, kaiju in { "brontide", "tecton", "maelgrim" } do
+		local seconds = fight(BroodContract.Pack(kaiju), 0.6, 1, 1).seconds
+		least, most = math.min(least, seconds), math.max(most, seconds)
+	end
+	assert(most - least < 5, `from {least} to {most} seconds`)
 end)
 
 test("packs grow with the round, within limits", function()

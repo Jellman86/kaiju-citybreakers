@@ -503,3 +503,12 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Labels compete for space,** and the kaiju wins, then the current goal. The rest wait. Provisional limits: six at once, four on a phone.
 - **Check signs in the Studio window itself.** Studio's own screenshot tool leaves out signs that are always on top. That is how leftover building signs went unnoticed until now.
 - **Measure:** whether testers can say how hurt they are, and what they should do next, without being told where to look.
+
+## 2026-12-24 — The underwater area is a map, not a bay
+
+- **Basis:** the owner asked for an underwater biome, "maybe an underwater base", and for each map to have its own kaiju. This goes past the one-district slice on the owner's instruction.
+- **A map of its own** instead of water beside the island. A kaiju that walks in and out of the sea would have needed two sets of moves, and commanders two sets of vehicles, in one round.
+- **Same rules, different look.** Cities, cores, guns, factories and round length match Storm Island, so one balance covers both and nobody has to learn a second game. Hypothesis. Measure: win share of the kaiju on each map; investigate a gap over 15 points once there are 20 rounds on each.
+- **Commanders walk on the sea floor as on land.** Swimming would have changed aiming, the jetpack and every path. Measure: whether testers find it odd without being asked.
+- **The whirlpool pulls at most 26 studs a second, and a commander walks at 16.** A jetpack or a wall gets them out. Provisional. Measure: share of whirlpools that catch somebody who saw them start.
+- **Both maps stand in every server.** Switching is then instant between rounds. The cost is memory on the server and about ten more seconds of building, now done in the background. Not measured on a live server.

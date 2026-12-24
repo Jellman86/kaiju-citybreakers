@@ -17,6 +17,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local MARK = AirstrikeRules.PlayerAttribute
 local ATTRIBUTE = AirstrikeRules.Attribute
@@ -223,7 +224,9 @@ function AirstrikeController:_add(record: Instance)
 	for index = 1, AirstrikeRules.Planes do
 		local model = Instance.new("Model")
 		model.Name = `Bomber{index}`
-		local body, lit = PropPieces.PlaceLit("Bomber", CFrame.new(point), model, RED)
+		-- Under water they are great metal rays.
+		local kind = if WorldPlan.IsDeep(point.X) then "SeaManta" else "Bomber"
+		local body, lit = PropPieces.PlaceLit(kind, CFrame.new(point), model, RED)
 		vaporTrail(body)
 		model.Parent = folder
 		flight.planes[index] = { model = model, body = body, lit = lit }

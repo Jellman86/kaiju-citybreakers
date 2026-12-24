@@ -52,6 +52,8 @@ export type CommanderState = {
 	-- From the kaiju to this commander's core.
 	kaijuToCore: number?,
 	kaijuName: string,
+	-- On the sea floor what flies is a submarine.
+	isDeep: boolean?,
 	hasHitWeakSpot: boolean,
 	-- The step on the card now. Its limits are wider than those for starting it, so
 	-- that standing on a boundary does not swap two steps back and forth.
@@ -328,15 +330,17 @@ function GuideRules.Commander(state: CommanderState): Step
 		return shop(
 			"scout",
 			"FIND THE KAIJU",
-			"Pick BUY on Scout drone.",
-			`Buy a scout drone at your factory. It finds and tracks {state.kaijuName}.`
+			`Pick BUY on {if state.isDeep then "Sea drone" else "Scout drone"}.`,
+			`Buy a {if state.isDeep then "sea" else "scout"} drone at your factory. It finds and tracks {state.kaijuName}.`
 		)
 	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost and worthTheWalk then
 		return shop(
 			"upgrade",
 			"UPGRADE YOUR FACTORY",
-			"Pick UPGRADE. It unlocks gunships.",
-			"Go to the blue stand and pick UPGRADE. It unlocks gunships and more units."
+			`Pick UPGRADE. It unlocks {if state.isDeep then "attack subs" else "gunships"}.`,
+			`Go to the blue stand and pick UPGRADE. It unlocks {if state.isDeep
+				then "attack subs"
+				else "gunships"} and more units.`
 		)
 	elseif hasRoom and state.points >= GuideRules.TankCost and worthTheWalk then
 		local step = shop(
@@ -440,6 +444,9 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = `TRY YOUR {power}`,
 			detail = if power == "QUAKE"
 				then `{usePower}. It hits everything around you.`
+				elseif power == "WHIRLPOOL" then `Aim at a group, then {string.lower(
+					string.sub(usePower, 1, 1)
+				)}{string.sub(usePower, 2)}. It drags them in.`
 				else `{usePower}. It knocks missiles away and stops guns for a moment.`,
 		}
 	elseif state.canCallBrood and not state.hasCalledBrood then

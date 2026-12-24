@@ -9,7 +9,9 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
 
 export type Target = {
@@ -230,7 +232,11 @@ function EnemyService:_spawnActors()
 		if spawned >= Config.Enemies.MaximumActive then
 			break
 		end
-		if not spawn:IsA("BasePart") or not spawn:IsDescendantOf(world) then
+		if
+			not spawn:IsA("BasePart")
+			or not spawn:IsDescendantOf(world)
+			or WorldPlan.RegionAt(spawn.Position.X).id ~= MapRoster.InPlay().id
+		then
 			continue
 		end
 		spawn.Transparency = 1

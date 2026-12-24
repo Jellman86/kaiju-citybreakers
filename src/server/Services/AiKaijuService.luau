@@ -130,7 +130,10 @@ function AiKaijuService.new(
 	self._combatService = combatService
 	self._cityCoreService = cityCoreService
 	self._onDefeated = onDefeated
-	self._navigator = KaijuNavigator.new()
+	self._navigators = {} :: { [string]: any }
+	for _, region in WorldPlan.Regions do
+		self._navigators[region.id] = KaijuNavigator.new(region)
+	end
 	self._template = nil :: Model?
 	self._body = nil :: Body?
 	self._mind = nil :: KaijuMind.Mind?
@@ -1068,7 +1071,8 @@ function AiKaijuService:_directionTo(position: Vector3, target: Vector3, now: nu
 		or flat(target - self._pathTarget).Magnitude > 55
 		or now - self._pathAt > 11
 	then
-		self._path = self._navigator:FindPath(position, target, function(building)
+		local navigator = self._navigators[WorldPlan.RegionAt(position.X).id]
+		self._path = navigator:FindPath(position, target, function(building)
 			local structure = self._structures[building.id]
 			return structure ~= nil and isStanding(structure)
 		end)
@@ -1262,6 +1266,45 @@ function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: num
 	end)
 end
 
+-- On whoever has the most company, out of reach of its hands or not. One thing alone
+-- is only worth it if that is a commander on foot.
+function AiKaijuService:_whirlpool(
+	body: Body,
+	threats: { KaijuMind.ThreatObs },
+	now: number
+): boolean
+	local combat = Config.Combat
+	local position = body.root.Position
+	local best, most = nil :: KaijuMind.ThreatObs?, 1.5
+	for _, threat in threats do
+		if threat.isAirborne or flat(threat.position - position).Magnitude > 240 then
+			continue
+		end
+		local worth = 0
+		for _, other in threats do
+			local offset = flat(other.position - threat.position)
+			if offset.Magnitude < combat.WhirlpoolBurstRadius then
+				worth += if other.kind == "Commander" then 1.6 else 1
+			end
+		end
+		if worth > most then
+			best, most = threat, worth
+		end
+	end
+	if not best then
+		return false
+	end
+	local aim = best.position + best.velocity * combat.WhirlpoolWindupSeconds
+	local facing = flat(aim - position)
+	if facing.Magnitude > 0.1 then
+		self._facing = facing.Unit
+	end
+	self._nextPowerAt = now + combat.WhirlpoolCooldownSeconds * POWER_COOLDOWN_SCALE
+	self._busyUntil = now + combat.WhirlpoolWindupSeconds + 0.6
+	self._combatService:AiWhirlpool(body.model, body.root, aim)
+	return true
+end
+
 -- Its second special, whenever there is a good moment for it: the clap when it is
 -- surrounded, a few rocks at a gun or a tank that is out of reach.
 function AiKaijuService:_usePower(
@@ -1285,6 +1328,9 @@ function AiKaijuService:_usePower(
 		self._busyUntil = now + combat.ClapWindupSeconds + 0.4
 		self._combatService:AiClap(body.model, body.root)
 		return true
+	end
+	if body.kind.power == "Whirlpool" then
+		return self:_whirlpool(body, threats, now)
 	end
 	local best: KaijuMind.ThreatObs? = nil
 	for _, threat in threats do
@@ -1552,8 +1598,10 @@ end
 
 function AiKaijuService:Start()
 	task.spawn(function()
-		self._navigator:Prepare()
 		self:_createTemplate()
+		for _, region in WorldPlan.Regions do
+			self._navigators[region.id]:Prepare()
+		end
 	end)
 	table.insert(
 		self._connections,

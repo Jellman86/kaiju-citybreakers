@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Realm = require(script.Parent.Parent.World.Realm)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local HorizonController = {}
@@ -49,8 +50,13 @@ end
 function HorizonController:Start()
 	local folder = Instance.new("Folder")
 	folder.Name = "LocalHorizon"
-	folder.Parent = workspace
 	self._folder = folder
+	table.insert(
+		self._connections,
+		Realm.Observe(function(region)
+			folder.Parent = if region == WorldPlan.Island then workspace else nil
+		end)
+	)
 
 	-- The sea runs under the island too, so land that has not streamed in yet
 	-- reads as water rather than a hole.

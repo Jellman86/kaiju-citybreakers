@@ -18,6 +18,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -45,9 +46,21 @@ local REFRESH_SECONDS = 0.1
 local LEAVE_DISTANCE = UnitContract.ConsoleReach + 8
 local ROW_KEYS = { KEY.One, KEY.Two, KEY.Three, KEY.Four, KEY.Five }
 local TIER_ADDS = table.freeze({
-	[2] = "Gunships and room for 5 units",
+	[2] = "%ss and room for 5 units",
 	[3] = "Siege tank, tougher units, room for 7",
 })
+local function isDeep(): boolean
+	return MapRoster.InPlay().id == "deep"
+end
+
+local function tierAdds(tier: number): string?
+	local gunship = UnitContract.Get("Gunship")
+	local adds = TIER_ADDS[tier]
+	return if adds and gunship
+		then string.format(adds, UnitContract.Label(gunship, isDeep()))
+		else adds
+end
+
 local TABS = {
 	{ page = PAGE.Units, title = "UNITS" },
 	{ page = PAGE.Drive, title = "DRIVE" },
@@ -230,7 +243,7 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 			ofKind = number(shop, SHOP.CountPrefix .. unitId, 0),
 		}, balance)
 		table.insert(offers, {
-			title = unit.label,
+			title = UnitContract.Label(unit, isDeep()),
 			note = unit.role,
 			button = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`,
 			ready = problem == nil,
@@ -243,7 +256,7 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 	local problem = UnitContract.UpgradeProblem(tier, balance)
 	table.insert(offers, {
 		title = if cost then `Upgrade to tier {tier + 1}` else "Factory",
-		note = TIER_ADDS[tier + 1] or "This factory is as good as it gets",
+		note = tierAdds(tier + 1) or "This factory is as good as it gets",
 		button = if not cost
 			then "TOP TIER"
 			elseif problem then `{cost}\n{problem}`
@@ -273,7 +286,7 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 				ofKind = owned,
 			}, balance)
 		table.insert(offers, {
-			title = unit.label,
+			title = UnitContract.Label(unit, isDeep()),
 			note = if free > 0
 				then `{free} of yours is ready. Jump straight in.`
 				elseif owned > 0 then "Yours is taken or still being built"

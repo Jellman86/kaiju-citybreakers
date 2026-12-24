@@ -45,6 +45,9 @@ local PAVEMENT_BY_STYLE: { [string]: Color3 } = {
 	Industrial = rgb(150, 150, 146),
 	Fortress = rgb(142, 146, 144),
 	Town = rgb(172, 164, 150),
+	Reef = rgb(206, 214, 212),
+	Foundry = rgb(142, 142, 146),
+	Outpost = rgb(168, 176, 172),
 }
 
 local function slab(
@@ -269,40 +272,6 @@ local function buildJunction(junction: WorldPlan.JunctionPlan, style: string, pa
 	end
 end
 
--- Everything that must be visible from any distance.
-function RoadKit.BuildBase(plan: WorldPlan.Plan, parent: Instance, breathe: () -> ())
-	local styles = {} :: { [string]: string }
-	for _, group in { plan.cities, plan.towns } do
-		for _, city in group do
-			styles[city.cityId] = city.style
-		end
-	end
-	for _, street in plan.streets do
-		buildStreetBase(street, styles[street.cityId], parent)
-		breathe()
-	end
-	for _, junction in plan.junctions do
-		buildJunction(junction, styles[junction.cityId], parent)
-		breathe()
-	end
-	for _, block in plan.blocks do
-		local green = block.kind == "Park" or block.kind == "Suburb"
-		sheet(
-			block.frame,
-			0,
-			0,
-			block.size.X - FAR_INSET * 2,
-			block.size.Y - FAR_INSET * 2,
-			FAR_PAVEMENT_TOP,
-			1.6,
-			if green then rgb(104, 134, 74) else PAVEMENT_BY_STYLE[block.style],
-			if green then Material.Grass else Material.Pavement,
-			parent
-		)
-		breathe()
-	end
-end
-
 type Stretch = { from: Vector3, to: Vector3 }
 
 -- Highway surface as short slabs; bridges and town main streets draw their own.
@@ -332,7 +301,7 @@ function RoadKit.HighwayStretches(highway: WorldPlan.HighwayPlan): { Stretch }
 	return stretches
 end
 
-function RoadKit.BuildHighwayBase(
+local function buildHighwayBase(
 	highway: WorldPlan.HighwayPlan,
 	stretches: { Stretch },
 	parent: Instance,
@@ -359,6 +328,64 @@ function RoadKit.BuildHighwayBase(
 			paint(frame, x, 0, 0.8, length - 1, YELLOW, parent)
 		end
 		breathe()
+	end
+end
+
+-- Outposts have no air for a lawn.
+local function isGreen(block: WorldPlan.BlockPlan): boolean
+	return (block.kind == "Park" or block.kind == "Suburb") and block.style ~= "Outpost"
+end
+
+-- Everything on one map that must be visible from any distance.
+function RoadKit.BuildBase(
+	plan: WorldPlan.Plan,
+	region: WorldPlan.Region,
+	parent: Instance,
+	breathe: () -> ()
+)
+	local styles = {} :: { [string]: string }
+	for _, group in { plan.cities, plan.towns } do
+		for _, city in group do
+			styles[city.cityId] = city.style
+		end
+	end
+	for _, street in plan.streets do
+		if WorldPlan.RegionAt(street.from.X) ~= region then
+			continue
+		end
+		buildStreetBase(street, styles[street.cityId], parent)
+		breathe()
+	end
+	for _, junction in plan.junctions do
+		if WorldPlan.RegionAt(junction.frame.X) ~= region then
+			continue
+		end
+		buildJunction(junction, styles[junction.cityId], parent)
+		breathe()
+	end
+	for _, block in plan.blocks do
+		if WorldPlan.RegionAt(block.center.X) ~= region then
+			continue
+		end
+		local green = isGreen(block)
+		sheet(
+			block.frame,
+			0,
+			0,
+			block.size.X - FAR_INSET * 2,
+			block.size.Y - FAR_INSET * 2,
+			FAR_PAVEMENT_TOP,
+			1.6,
+			if green then rgb(104, 134, 74) else PAVEMENT_BY_STYLE[block.style],
+			if green then Material.Grass else Material.Pavement,
+			parent
+		)
+		breathe()
+	end
+	for _, highway in plan.highways do
+		if WorldPlan.RegionAt(highway.points[1].position.X) == region then
+			buildHighwayBase(highway, RoadKit.HighwayStretches(highway), parent, breathe)
+		end
 	end
 end
 
@@ -475,7 +502,7 @@ function RoadKit.BuildPavement(block: WorldPlan.BlockPlan, parent: Instance)
 		material,
 		parent
 	)
-	if block.kind == "Suburb" or block.kind == "Park" then
+	if isGreen(block) then
 		RoadKit.Plate(
 			frame,
 			size - Vector2.one * 16,

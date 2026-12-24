@@ -53,7 +53,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 - **PLAY pad:** stepping on it opens three short steps. Vote for a map, choose kaiju or commander, then choose which of that map's kaiju. The choice is locked in, shown on a card, and can be changed until the draw.
 - **The draw:** the map with the most votes wins. The kaiju is drawn from everybody who asked for one. If nobody did, the computer plays it. A round needs one player in line.
-- **Kaiju belong to maps** (`MapRoster`), and each has its own lair: Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak.
+- **Kaiju belong to maps** (`MapRoster`), and each has its own lair: Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak, and Maelgrim wakes in a rift on the sea floor.
 - **Arriving during a round:** a player who asks for commander joins at once if a city is free. Anybody else is in line for the next round and can watch.
 - **HOW TO PLAY button:** a picture tutorial.
 
@@ -101,6 +101,8 @@ At full scale (4 cities), each city occupies a distinct urban district separated
 | 2 | **Central City** | **Command Spire** | Boosts city upkeep economy across surviving cities | Skyline collapse spectacle; bonus income ends + Kaiju heal/evolution |
 | 3 | **Azure Harbour** | **Aero-Naval Hangar** | Faster helicopter/vehicle respawn & extra air sortie cap *(every city still has a baseline vehicle/helipad so air play never vanishes)* | Halts bonus air wave rate + Kaiju heal/evolution |
 | 4 | **Titan Fortress** | **Aegis Shield Pylon** | Projects a rechargeable defensive shield onto active city cores & nearby turrets *(replaces any Kaiju slow so the solo Kaiju never loses movement feel)* | Drops global shield + Kaiju heal/evolution |
+
+The table is Storm Island. **The Deep** is the second map, with the same rules and the same four perks: Pearl Haven, Lantern Bay, Vent Works and Fort Fathom, each under a glass dome. A dome's panes break where they are hit, which looks dramatic and changes no rule.
 
 *(Always-on Kaiju horizon tracking is baseline HUD for every defender—never gated behind Central City's core.)*
 
@@ -186,12 +188,13 @@ To deliver genuinely dynamic building destruction while keeping modern iPads smo
 
 ## Diverse original Kaiju roster (zero IP risk)
 
-Start with **Brontide** through the single-city and multi-city vertical slices, then expand via original Blender rigs (or strictly audited zero-IP commercial-use assets) to a diverse 4-kaiju roster where each monster forces defenders to adapt their turret placement and vehicles:
+Start with **Brontide** through the single-city and multi-city vertical slices, then expand via original Blender rigs (or strictly audited zero-IP commercial-use assets) to a diverse roster where each monster forces defenders to adapt their turret placement and vehicles:
 
 1. **Brontide (Armoured Siege Brawler — starter):** Balanced `~65`-stud titan; Smash, Charge, 4-second sustained Energy Beam. Punishes street corridors and grounded defences.
 2. **Tempest (Agile Rooftop Leaper / Glider — post-slice):** Faster traversal, leaps onto skyscrapers or glides across gaps; hard-counters rooftop-heavy turret nests, weaker against Miniguns/AA.
 3. **Tecton (Colossal Seismic Juggernaut — in the game):** Slower, massive HP, seismic stomps that topple whole blocks and flip tanks; forces defenders into helicopters and long-range Rockets.
 4. **Voltscale (Ranged Bio-Sieger — post-slice):** Lower melee bulk, long-range arc/plasma barrages that out-range static turrets; forces defenders to dispatch outward tank/helicopter counter-attacks during its march.
+5. **Maelgrim (Beast of the Deep — in the game):** the only kaiju of The Deep. A cold beam, and a whirlpool that pulls a group together and bursts; it punishes commanders who bunch up and is weaker against spread-out submarines.
 
 ---
 

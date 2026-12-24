@@ -17,6 +17,8 @@ local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local HarbourScene = require(script.Parent.Parent.World.HarbourScene)
+local DeepScene = require(script.Parent.Parent.World.DeepScene)
+local Realm = require(script.Parent.Parent.World.Realm)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -160,7 +162,10 @@ function CityDecorController.new(cityVisualController: any)
 	self._visuals = cityVisualController
 	self._folder = nil :: Folder?
 	self._roads = nil :: Folder?
+	-- The chunks of the map the camera is over, and of every map by its id.
 	self._chunks = {} :: { Chunk }
+	self._chunksOf = {} :: { [string]: { Chunk } }
+	self._paving = nil :: thread?
 	self._active = {} :: { [Chunk]: boolean }
 	self._queue = {} :: { Chunk }
 	self._scanIndex = 1
@@ -184,12 +189,28 @@ local function addProp(chunk: Chunk, kind: string, position: Vector3, parts: { B
 	table.insert(chunk.props, { parts = parts, position = position, kind = kind, crushed = false })
 end
 
+-- The same, for something wide enough to be trodden on from further away.
+local function addPropWithin(
+	chunk: Chunk,
+	kind: string,
+	position: Vector3,
+	parts: { BasePart },
+	reach: number?
+)
+	addProp(chunk, kind, position, parts)
+	chunk.props[#chunk.props].reach = reach
+end
+
 local TREE_BY_STYLE: { [string]: string } = {
 	Downtown = "Broadleaf",
 	Harbour = "Palm",
 	Industrial = "Broadleaf",
 	Fortress = "Pine",
 	Town = "Broadleaf",
+	Reef = "Palm",
+	Foundry = "Broadleaf",
+	-- Outposts stand on the open sea floor.
+	Outpost = "KelpShort",
 }
 
 local function plantTree(
@@ -201,6 +222,11 @@ local function plantTree(
 	scale: number
 )
 	local size = scale * random:NextNumber(0.8, 1.2)
+	if species == "KelpShort" then
+		local frame = CFrame.new(position) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
+		addProp(chunk, "Reef", position, { PropPieces.Place(species, frame, model, size) })
+		return
+	end
 	local tree = PropKit.Clone(species, size)
 	if not tree then
 		return
@@ -209,6 +235,11 @@ local function plantTree(
 		* CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
 	tree.Parent = model
 	addProp(chunk, "Tree", position, { tree })
+end
+
+-- A town on the sea floor with no dome over it. Nobody drives there.
+local function isOutpost(street: WorldPlan.StreetPlan): boolean
+	return string.sub(street.cityId, 1, 5) == "TownD"
 end
 
 -- Two lanes and two rows of parked cars have to fit side by side.
@@ -296,7 +327,7 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				plantTree(
 					chunk,
 					model,
-					if random:NextNumber() < 0.7 then species else "Maple",
+					if species == "KelpShort" or random:NextNumber() < 0.7 then species else "Maple",
 					top:Lerp(bottom, v) + Vector3.new(0, 0.6, 0),
 					random,
 					1.15
@@ -453,7 +484,9 @@ function CityDecorController:_streetChunk(street: WorldPlan.StreetPlan)
 		local clear = length - 46
 		-- The narrower avenues need their whole width for the lanes.
 		local parking = 0.34
-		if kerb < TOWN_HALF_WIDTH then
+		if isOutpost(street) then
+			parking = 0
+		elseif kerb < TOWN_HALF_WIDTH then
 			parking = TOWN_PARKING
 		elseif street.avenue then
 			parking = if kerb < 22 then 0 else 0.45
@@ -479,11 +512,8 @@ end
 
 function CityDecorController:_highway(
 	highway: WorldPlan.HighwayPlan,
-	base: Instance,
-	breathe: () -> ()
+	stretches: { { from: Vector3, to: Vector3 } }
 )
-	local stretches = RoadKit.HighwayStretches(highway)
-	RoadKit.BuildHighwayBase(highway, stretches, base, breathe)
 	for first = 1, #stretches, HIGHWAY_CHUNK do
 		local last = math.min(first + HIGHWAY_CHUNK - 1, #stretches)
 		local from, to = stretches[first].from, stretches[last].to
@@ -515,7 +545,7 @@ function CityDecorController:_addChunk(
 		distance = math.huge,
 		street = nil,
 	}
-	table.insert(self._chunks, chunk)
+	table.insert(self._chunksOf[WorldPlan.RegionAt(center.X).id], chunk)
 	return chunk
 end
 
@@ -524,10 +554,7 @@ function CityDecorController:_harbour()
 		addChunk = function(center, reach, range, build)
 			self:_addChunk(center, reach, range, build)
 		end,
-		addProp = function(chunk, kind, position, parts, reach)
-			addProp(chunk, kind, position, parts)
-			chunk.props[#chunk.props].reach = reach
-		end,
+		addProp = addPropWithin,
 		stack = stackContainers,
 	})
 end
@@ -552,6 +579,10 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 		distance = math.huge,
 		street = nil,
 		build = function(forest, model)
+			if Realm.IsDeep() then
+				self:_plantDeep(forest, model, cx, cz)
+				return
+			end
 			local random = Random.new((cx + 200) * 977 + (cz + 200) * 131)
 			local density = math.noise(center.X * 0.0026, center.Z * 0.0026, 77.3) + 0.35
 			local count = math.clamp(math.floor(density * 22), 1, 14)
@@ -599,6 +630,45 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 		end,
 	}
 	return chunk
+end
+
+local deepTools = {
+	addChunk = function() end,
+	addProp = addPropWithin,
+}
+
+-- Palms on the sand under the glass, and the sea bed everywhere else.
+function CityDecorController:_plantDeep(chunk: Chunk, model: Model, cx: number, cz: number)
+	local corner = Vector2.new(cx, cz) * FOREST_CELL
+	local city = WorldPlan.CityAt(chunk.center)
+	if not DeepScene.PlantSeaBed(deepTools, chunk, model, corner, FOREST_CELL) then
+		-- Terrain may still be streaming in; try again shortly.
+		chunk.model = nil
+		model:Destroy()
+		return
+	end
+	if not city then
+		return
+	end
+	local random = Random.new(math.floor(math.abs(corner.X + corner.Y * 13)) + 3)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	for _ = 1, 5 do
+		local x = corner.X + random:NextNumber(0, FOREST_CELL)
+		local z = corner.Y + random:NextNumber(0, FOREST_CELL)
+		local out = (Vector3.new(x, city.center.Y, z) - city.center).Magnitude
+		if out < WorldPlan.DomeRadius - 30 then
+			local hit = workspace:Raycast(
+				Vector3.new(x, city.center.Y + 60, z),
+				Vector3.new(0, -120, 0),
+				params
+			)
+			if hit and hit.Material == Material.Sand then
+				plantTree(chunk, model, "Palm", hit.Position, random, 1.1)
+			end
+		end
+	end
 end
 
 -- What the workers left in the old quarry, by its own square axes. They stand
@@ -649,6 +719,7 @@ local function isOpenSea(center: Vector3): boolean
 end
 
 function CityDecorController:_updateForest(cameraPosition: Vector3)
+	local region = Realm.Get()
 	local range = FOREST_RANGE * self._visuals:GetQuality()
 	local span = math.ceil(range / FOREST_CELL)
 	local cx, cz =
@@ -662,8 +733,8 @@ function CityDecorController:_updateForest(cameraPosition: Vector3)
 			local distance = ((center - cameraPosition) * Vector3.new(1, 0, 1)).Magnitude
 			if distance < range and (not chunk or (not chunk.model and not chunk.queued)) then
 				if
-					math.abs(center.X) < WorldPlan.HalfExtent
-					and math.abs(center.Z) < WorldPlan.HalfExtent
+					math.abs(center.X - region.originX) < region.halfExtent
+					and math.abs(center.Z) < region.halfExtent
 					and not isOpenSea(center)
 				then
 					if not chunk then
@@ -696,6 +767,7 @@ end
 function CityDecorController:_scan(cameraPosition: Vector3)
 	local quality = self._visuals:GetQuality()
 	local total = #self._chunks
+	self._scanIndex = math.min(self._scanIndex, math.max(total, 1))
 	for _ = 1, math.min(130, total) do
 		local chunk = self._chunks[self._scanIndex]
 		self._scanIndex = self._scanIndex % total + 1
@@ -756,10 +828,13 @@ function CityDecorController:_fadeStep(camera: Camera)
 				continue
 			end
 			for _, prop in chunk.props do
-				if prop.kind ~= "Tree" or prop.crushed then
+				if (prop.kind ~= "Tree" and prop.kind ~= "Reef") or prop.crushed then
 					continue
 				end
 				local tree = prop.parts[1]
+				if tree.Size.Y < 14 then
+					continue
+				end
 				local canopy = tree.Position + Vector3.new(0, tree.Size.Y * 0.14, 0)
 				local reach = math.clamp((canopy - eye):Dot(along), 0, length)
 				local gap = (canopy - (eye + along * reach)).Magnitude
@@ -839,6 +914,21 @@ local function crushProp(prop: Prop, giant: Vector3)
 			lifetime = 1.6,
 			color = Color3.fromRGB(70, 66, 66),
 		})
+	elseif prop.kind == "Reef" and prop.parts[1].Size.Y < 34 then
+		-- Coral and rock are trodden into the sand.
+		for _, part in prop.parts do
+			local sunk = part.Size.Y * 0.62
+			part.Size *= Vector3.new(1.12, 0.38, 1.12)
+			part.CFrame += Vector3.new(0, -sunk / 2, 0)
+		end
+		DustPool.Burst(CFrame.new(prop.position + Vector3.new(0, 2, 0)), {
+			count = 5,
+			size = 9,
+			speed = 12,
+			lifetime = 2.4,
+			color = Color3.fromRGB(196, 184, 156),
+			opacity = 0.5,
+		})
 	else
 		-- Trees, lamps and cranes topple away from the foot that caught them.
 		local from = {} :: { CFrame }
@@ -866,6 +956,9 @@ function CityDecorController:_crushStep()
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if character and root and root:IsA("BasePart") and humanoid then
 		local position = root.Position
+		if Realm.IsDeep() then
+			DeepScene.Trample(position)
+		end
 		for chunk in self._active do
 			if
 				#chunk.props > 0
@@ -981,6 +1074,7 @@ function CityDecorController:_spawnCar()
 		local street = chunk.street
 		if
 			street
+			and not isOutpost(street)
 			and street.halfWidth >= TOWN_HALF_WIDTH
 			and chunk.distance > 70
 			and chunk.distance < 380
@@ -1319,6 +1413,7 @@ function CityDecorController:VisitTrees(
 end
 
 function CityDecorController:ResetProps()
+	DeepScene.Reset()
 	-- Rebuild anything that was flattened last round.
 	for chunk in self._active do
 		local damaged = false
@@ -1347,12 +1442,67 @@ function CityDecorController:ResetProps()
 	end
 end
 
+-- Puts one map's scenery away and starts on the other's.
+function CityDecorController:_enter(region: WorldPlan.Region)
+	for _, chunk in self._queue do
+		chunk.queued = false
+	end
+	table.clear(self._queue)
+	for chunk in self._active do
+		if chunk.model then
+			chunk.model:Destroy()
+			chunk.model = nil
+		end
+		table.clear(chunk.props)
+	end
+	table.clear(self._active)
+	table.clear(self._forest)
+	table.clear(self._faded)
+	for _, car in self._cars do
+		car.part:Destroy()
+	end
+	table.clear(self._cars)
+	table.clear(self._junctionHolders)
+	self._chunks = self._chunksOf[region.id]
+	self._scanIndex = 1
+	if region == WorldPlan.Deep then
+		DeepScene.Show()
+	else
+		DeepScene.Hide()
+	end
+
+	if self._paving then
+		task.cancel(self._paving)
+	end
+	if self._roads then
+		self._roads:Destroy()
+	end
+	local roads = Instance.new("Folder")
+	roads.Name = "LocalRoads"
+	roads.Parent = workspace
+	self._roads = roads
+	self._paving = task.spawn(function()
+		local sliceStartedAt = os.clock()
+		local function breathe()
+			if os.clock() - sliceStartedAt > 0.004 then
+				task.wait()
+				sliceStartedAt = os.clock()
+			end
+		end
+		RoadKit.BuildBase(WorldPlan.Get(), region, roads, breathe)
+		self._paving = nil
+	end)
+end
+
 function CityDecorController:Start()
 	local folder = Instance.new("Folder")
 	folder.Name = "LocalCityDecor"
 	folder.Parent = workspace
 	self._folder = folder
 
+	for _, region in WorldPlan.Regions do
+		self._chunksOf[region.id] = {}
+	end
 	local plan = WorldPlan.Get()
 	for _, block in plan.blocks do
 		self:_blockChunk(block)
@@ -1370,25 +1520,23 @@ function CityDecorController:Start()
 			self._gunJunctions[streetKey(junction.cityId, junction.key)] = true
 		end
 	end
-	local roads = Instance.new("Folder")
-	roads.Name = "LocalRoads"
-	roads.Parent = workspace
-	self._roads = roads
-	task.spawn(function()
-		local sliceStartedAt = os.clock()
-		local function breathe()
-			if os.clock() - sliceStartedAt > 0.004 then
-				task.wait()
-				sliceStartedAt = os.clock()
-			end
-		end
-		RoadKit.BuildBase(plan, roads, breathe)
-		for _, highway in plan.highways do
-			self:_highway(highway, roads, breathe)
-		end
-	end)
+	for _, highway in plan.highways do
+		self:_highway(highway, RoadKit.HighwayStretches(highway))
+	end
+	DeepScene.Plan({
+		addChunk = function(center, reach, range, build)
+			self:_addChunk(center, reach, range, build)
+		end,
+		addProp = addPropWithin,
+	})
 	self:_harbour()
 	self:_quarryChunk()
+	table.insert(
+		self._connections,
+		Realm.Observe(function(region)
+			self:_enter(region)
+		end)
+	)
 
 	task.spawn(function()
 		for _, name in

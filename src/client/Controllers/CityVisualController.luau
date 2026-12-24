@@ -16,6 +16,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local Realm = require(script.Parent.Parent.World.Realm)
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -50,6 +51,8 @@ type Record = {
 local CityVisualController = {}
 CityVisualController.__index = CityVisualController
 
+-- Nothing at all is drawn of a building on the other map.
+local HIDDEN = -1
 local NEAR_DISTANCE = 430
 local MID_DISTANCE = 1050
 local HYSTERESIS = 60
@@ -313,6 +316,13 @@ function CityVisualController:_applyDetail(record: Record)
 	local detail = record.wanted
 	record.detail = detail
 	self:_clearBuilt(record)
+	if detail == HIDDEN then
+		if record.silhouette then
+			record.silhouette.model:Destroy()
+			record.silhouette = nil
+		end
+		return
+	end
 
 	if record.collapsed then
 		if record.silhouette then
@@ -362,6 +372,9 @@ end
 function CityVisualController:_wantedDetail(record: Record, cameraPosition: Vector3): number
 	local distance = math.max(0, (record.center - cameraPosition).Magnitude - record.reach)
 	record.distance = distance
+	if not Realm.Has(record.center) then
+		return HIDDEN
+	end
 	local quality = self._quality
 	local near = NEAR_DISTANCE * quality
 	local mid = MID_DISTANCE * quality
@@ -493,7 +506,7 @@ function CityVisualController:_collapse(record: Record)
 	local plan = record.plan
 	local size = plan.size
 	local base = plan.cframe
-	if not built or record.detail == 0 then
+	if not built or record.detail <= 0 then
 		self:_applyDetail(record)
 		return
 	end
@@ -754,8 +767,8 @@ function CityVisualController:Start()
 			plan = building,
 			center = building.cframe.Position + Vector3.new(0, building.size.Y / 2, 0),
 			reach = math.max(building.size.X, building.size.Z) / 2,
-			detail = -1,
-			wanted = 0,
+			detail = HIDDEN,
+			wanted = HIDDEN,
 			distance = math.huge,
 			built = nil,
 			silhouette = nil,

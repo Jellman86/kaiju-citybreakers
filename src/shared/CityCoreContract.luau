@@ -39,6 +39,8 @@ CityCoreContract.PerkLabel = table.freeze({
 
 export type CityDefinition = {
 	cityId: string,
+	-- The id of its map.
+	map: string,
 	displayName: string,
 	coreId: string,
 	coreDisplayName: string,
@@ -49,6 +51,7 @@ export type CityDefinition = {
 CityCoreContract.CityOrder = table.freeze({
 	table.freeze({
 		cityId = "ArcPowerPlant",
+		map = "island",
 		displayName = "Arc Power Plant",
 		coreId = "arc_grid_reactor",
 		coreDisplayName = "Grid Reactor Core",
@@ -57,6 +60,7 @@ CityCoreContract.CityOrder = table.freeze({
 	}),
 	table.freeze({
 		cityId = "CentralCity",
+		map = "island",
 		displayName = "Central City",
 		coreId = "central_command_spire",
 		coreDisplayName = "Command Spire",
@@ -65,6 +69,7 @@ CityCoreContract.CityOrder = table.freeze({
 	}),
 	table.freeze({
 		cityId = "AzureHarbour",
+		map = "island",
 		displayName = "Azure Harbour",
 		coreId = "azure_aero_hangar",
 		coreDisplayName = "Aero-Naval Hangar",
@@ -73,13 +78,60 @@ CityCoreContract.CityOrder = table.freeze({
 	}),
 	table.freeze({
 		cityId = "TitanFortress",
+		map = "island",
 		displayName = "Titan Fortress",
 		coreId = "titan_aegis_pylon",
 		coreDisplayName = "Aegis Shield Pylon",
 		perk = CityCoreContract.Perk.AegisShield,
 		fallbackStructureId = "core_TitanFortress",
 	}),
+	table.freeze({
+		cityId = "PearlHaven",
+		map = "deep",
+		displayName = "Pearl Haven",
+		coreId = "pearl_light",
+		coreDisplayName = "Pearl Light",
+		perk = CityCoreContract.Perk.EconomyBoost,
+		fallbackStructureId = "core_PearlHaven",
+	}),
+	table.freeze({
+		cityId = "VentWorks",
+		map = "deep",
+		displayName = "Vent Works",
+		coreId = "vent_heart",
+		coreDisplayName = "Heat Engine",
+		perk = CityCoreContract.Perk.TurretOvercharge,
+		fallbackStructureId = "core_VentWorks",
+	}),
+	table.freeze({
+		cityId = "LanternBay",
+		map = "deep",
+		displayName = "Lantern Bay",
+		coreId = "lantern_dock",
+		coreDisplayName = "Lantern Dock",
+		perk = CityCoreContract.Perk.AirSortieBoost,
+		fallbackStructureId = "core_LanternBay",
+	}),
+	table.freeze({
+		cityId = "FortFathom",
+		map = "deep",
+		displayName = "Fort Fathom",
+		coreId = "fathom_shield",
+		coreDisplayName = "Pressure Shield",
+		perk = CityCoreContract.Perk.AegisShield,
+		fallbackStructureId = "core_FortFathom",
+	}),
 } :: { CityDefinition })
+
+function CityCoreContract.CitiesOf(mapId: string): { CityDefinition }
+	local found = {}
+	for _, definition in CityCoreContract.CityOrder do
+		if definition.map == mapId then
+			table.insert(found, definition)
+		end
+	end
+	return found
+end
 
 function CityCoreContract.GetDefinition(cityId: string): CityDefinition?
 	for _, definition in CityCoreContract.CityOrder do

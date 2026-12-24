@@ -21,6 +21,8 @@ local MapRoster = {}
 
 -- What a player has voted for.
 MapRoster.VoteAttribute = "MapVote"
+local IN_PLAY = "MapInPlay"
+local READY = "MapReady_"
 
 local ISLAND: Map = table.freeze({
 	id = "island",
@@ -36,9 +38,9 @@ local DEEP: Map = table.freeze({
 	id = "deep",
 	name = "THE DEEP",
 	detail = "Cities under glass at the bottom of the sea.",
-	kaiju = table.freeze({}) :: { string },
-	open = false,
-	image = "",
+	kaiju = table.freeze({ "maelgrim" }) :: { string },
+	open = true,
+	image = "rbxassetid://120528606324500",
 	accent = Color3.fromRGB(64, 156, 255),
 })
 
@@ -71,6 +73,31 @@ end
 -- The kaiju asked for, if it lives there, and otherwise that map's first.
 function MapRoster.KaijuOn(map: Map, kaijuId: any): KaijuRoster.Kind
 	return KaijuRoster.Get(if table.find(map.kaiju, kaijuId) then kaijuId else map.kaiju[1])
+end
+
+-- The map this round is on, or the last one was. Both stand in the same world, so
+-- anything that works through every city has to leave the other map's out.
+function MapRoster.InPlay(): Map
+	return MapRoster.Get(ReplicatedStorage:GetAttribute(IN_PLAY))
+end
+
+-- Only the server says so.
+function MapRoster.SetInPlay(map: Map)
+	ReplicatedStorage:SetAttribute(IN_PLAY, map.id)
+end
+
+function MapRoster.InPlayChanged(): RBXScriptSignal
+	return ReplicatedStorage:GetAttributeChangedSignal(IN_PLAY)
+end
+
+-- A new server builds its maps while players are already in the lobby. Only the
+-- server says when one is finished.
+function MapRoster.SetReady(id: string)
+	ReplicatedStorage:SetAttribute(READY .. id, true)
+end
+
+function MapRoster.IsReady(map: Map): boolean
+	return ReplicatedStorage:GetAttribute(READY .. map.id) == true
 end
 
 -- The map with the most votes. `pick` breaks a tie: given how many are level, it

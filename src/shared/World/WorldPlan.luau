@@ -2,13 +2,16 @@
 --!native
 --!optimize 2
 
--- Deterministic description of the whole island. The server turns this plan into
+-- Deterministic description of every map: Storm Island, and The Deep far out to the
+-- east of it. Both stand in the one world at once, and a round is played on one. The server turns this plan into
 -- collision, health and gameplay objects; every client turns the same plan into
 -- detailed local visuals. Nothing here creates an Instance, so both sides can
 -- evaluate it cheaply and always agree about where every building stands.
 
 export type CityPlan = {
 	cityId: string,
+	-- The region it stands in, which is also the id of its map.
+	region: string,
 	displayName: string,
 	style: string,
 	center: Vector3,
@@ -100,6 +103,7 @@ export type Plan = {
 
 type CityDefinition = {
 	cityId: string,
+	region: string,
 	displayName: string,
 	style: string,
 	x: number,
@@ -123,14 +127,33 @@ type CityDefinition = {
 local WorldPlan = {}
 
 WorldPlan.Seed = 74119
-WorldPlan.HalfExtent = 4352
 WorldPlan.SeaLevel = 0
+
+-- A square of ground around an origin on the X axis. Far enough apart that neither
+-- can be seen, streamed or walked to from the other.
+export type Region = { id: string, originX: number, halfExtent: number }
+local ISLAND: Region = table.freeze({ id = "island", originX = 0, halfExtent = 4352 })
+local DEEP: Region = table.freeze({ id = "deep", originX = 20480, halfExtent = 3072 })
+WorldPlan.Island = ISLAND
+WorldPlan.Deep = DEEP
+WorldPlan.Regions = table.freeze({ ISLAND, DEEP }) :: { Region }
+local BORDER = 11000
+
+function WorldPlan.RegionAt(x: number): Region
+	return if x > BORDER then DEEP else ISLAND
+end
+
+function WorldPlan.IsDeep(x: number): boolean
+	return x > BORDER
+end
+
 -- Where kaiju wake: a flat floor, high ground around it, and one way out towards
 -- each city. Nothing is built inside the outer radius. They stand either side of the
 -- island's middle, so that no city has one on its doorstep and neither kaiju has a
 -- shorter walk to its first city than the other.
 export type Lair = {
 	id: string,
+	region: string,
 	name: string,
 	center: Vector3, -- on the ground
 	floorRadius: number,
@@ -144,6 +167,7 @@ WorldPlan.Lairs = table.freeze({
 	-- A dead volcano that a thunderstorm never leaves.
 	StormPeak = table.freeze({
 		id = "StormPeak",
+		region = "island",
 		name = "Storm Peak",
 		center = Vector3.new(430, 33, 300),
 		floorRadius = 270,
@@ -155,6 +179,7 @@ WorldPlan.Lairs = table.freeze({
 	-- Cut into a hill in square steps.
 	Quarry = table.freeze({
 		id = "Quarry",
+		region = "island",
 		name = "The Old Quarry",
 		center = Vector3.new(-560, 22, -390),
 		floorRadius = 175,
@@ -163,9 +188,22 @@ WorldPlan.Lairs = table.freeze({
 		gapInner = 44,
 		gapOuter = 76,
 	}) :: Lair,
+	-- A hole in the sea floor that nobody has seen the bottom of.
+	Rift = table.freeze({
+		id = "Rift",
+		region = "deep",
+		name = "The Rift",
+		center = Vector3.new(20480, 16, 0),
+		floorRadius = 230,
+		rimRadius = 360,
+		outerRadius = 600,
+		gapInner = 60,
+		gapOuter = 150,
+	}) :: Lair,
 })
 local STORM_PEAK: Lair = WorldPlan.Lairs.StormPeak
 local QUARRY: Lair = WorldPlan.Lairs.Quarry
+local RIFT: Lair = WorldPlan.Lairs.Rift
 local PEAK_FLOOR_HEIGHT = 24
 local QUARRY_BENCH_WIDTH = 38
 local QUARRY_BENCH_HEIGHT = 26
@@ -174,6 +212,7 @@ WorldPlan.RiverHalfWidth = 40
 local CITY_DEFINITIONS: { CityDefinition } = {
 	{
 		cityId = "ArcPowerPlant",
+		region = "island",
 		displayName = "Arc Power Plant",
 		style = "Industrial",
 		x = -2536,
@@ -193,6 +232,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 	},
 	{
 		cityId = "CentralCity",
+		region = "island",
 		displayName = "Central City",
 		style = "Downtown",
 		x = -298,
@@ -212,6 +252,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 	},
 	{
 		cityId = "AzureHarbour",
+		region = "island",
 		displayName = "Azure Harbour",
 		style = "Harbour",
 		x = 2380,
@@ -231,6 +272,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 	},
 	{
 		cityId = "TitanFortress",
+		region = "island",
 		displayName = "Titan Fortress",
 		style = "Fortress",
 		x = 326,
@@ -250,7 +292,93 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 	},
 }
 
+-- Four cities under glass. Smaller and closer built than the ones on the island,
+-- because everything has to fit under its dome.
+local DEEP_CITIES: { CityDefinition } = {
+	{
+		cityId = "PearlHaven",
+		region = "deep",
+		displayName = "Pearl Haven",
+		style = "Reef",
+		x = 20480 + 420,
+		z = -2110,
+		y = 34,
+		radius = 300,
+		pitchX = 138,
+		pitchZ = 124,
+		rotation = 12,
+		heightScale = 0.62,
+		parkChance = 0.12,
+		variety = 0.1,
+		mergeChance = 0.12,
+		cornerRadius = 15,
+		cutCorners = true,
+		seed = 1213,
+	},
+	{
+		cityId = "VentWorks",
+		region = "deep",
+		displayName = "Vent Works",
+		style = "Foundry",
+		x = 20480 + 2120,
+		z = 380,
+		y = 28,
+		radius = 300,
+		pitchX = 150,
+		pitchZ = 132,
+		rotation = -17,
+		heightScale = 0.5,
+		parkChance = 0.05,
+		variety = 0.14,
+		mergeChance = 0.2,
+		cornerRadius = 9,
+		cutCorners = false,
+		seed = 1427,
+	},
+	{
+		cityId = "LanternBay",
+		region = "deep",
+		displayName = "Lantern Bay",
+		style = "Reef",
+		x = 20480 - 390,
+		z = 2130,
+		y = 30,
+		radius = 300,
+		pitchX = 132,
+		pitchZ = 132,
+		rotation = 28,
+		heightScale = 0.68,
+		parkChance = 0.1,
+		variety = 0.08,
+		mergeChance = 0.1,
+		cornerRadius = 15,
+		cutCorners = true,
+		seed = 1613,
+	},
+	{
+		cityId = "FortFathom",
+		region = "deep",
+		displayName = "Fort Fathom",
+		style = "Foundry",
+		x = 20480 - 2140,
+		z = -330,
+		y = 40,
+		radius = 300,
+		pitchX = 140,
+		pitchZ = 140,
+		rotation = 7,
+		heightScale = 0.56,
+		parkChance = 0.06,
+		variety = 0,
+		mergeChance = 0.08,
+		cornerRadius = 6,
+		cutCorners = false,
+		seed = 1811,
+	},
+}
+
 local TOWN_DEFINITIONS: { CityDefinition } = {}
+local DEEP_TOWNS: { CityDefinition } = {}
 do
 	-- Unwalled settlements between the lairs and the cities give the kaiju
 	-- something to smash, and defenders something to lose, before first contact.
@@ -268,6 +396,7 @@ do
 	for index, site in sites do
 		table.insert(TOWN_DEFINITIONS, {
 			cityId = `Town{index}`,
+			region = "island",
 			displayName = site[1] :: string,
 			style = "Town",
 			x = site[2] :: number,
@@ -287,7 +416,41 @@ do
 			seed = 900 + (site[5] :: number),
 		})
 	end
+	-- Outposts on the sea floor, without a dome.
+	local outposts = {
+		{ "Kelp Farm", 1450, -1190, 30, 32 },
+		{ "Barnacle Row", 1130, 1500, 26, 34 },
+		{ "Wreck Point", -1480, 1180, 32, 36 },
+		{ "Station Nine", -1130, -1470, 36, 38 },
+	}
+	for index, site in outposts do
+		table.insert(DEEP_TOWNS, {
+			cityId = `TownD{index}`,
+			region = "deep",
+			displayName = site[1] :: string,
+			style = "Outpost",
+			x = DEEP.originX + (site[2] :: number),
+			z = site[3] :: number,
+			y = site[4] :: number,
+			radius = 190,
+			pitchX = 118,
+			pitchZ = 104,
+			rotation = 0,
+			heightScale = 1,
+			parkChance = 0.1,
+			variety = 0.12,
+			mergeChance = 0,
+			cornerRadius = 12,
+			cutCorners = true,
+			seed = 900 + (site[5] :: number),
+		})
+	end
 end
+local ALL_SETTLEMENTS =
+	{ CITY_DEFINITIONS, DEEP_CITIES, TOWN_DEFINITIONS, DEEP_TOWNS } :: { { CityDefinition } }
+-- How far the glass over a city stands from its middle, and how high.
+WorldPlan.DomeRadius = 410
+WorldPlan.DomeHeight = 300
 
 local AVENUE_HALF_WIDTH = 22
 local STREET_HALF_WIDTH = 14
@@ -363,7 +526,7 @@ end
 
 function WorldPlan.RiverDistance(x: number, z: number): number
 	-- Only the south-east quadrant contains the river.
-	if x < 600 or z < 500 then
+	if x < 600 or z < 500 or x > BORDER then
 		return math.huge
 	end
 	local wobble = math.noise(x * 0.006, z * 0.006, 41.7) * 34
@@ -382,7 +545,7 @@ end
 local function lairWall(lair: Lair, x: number, z: number): number
 	local wall = 1
 	local fromX, fromZ = x - lair.center.X, z - lair.center.Z
-	for _, city in CITY_DEFINITIONS do
+	for _, city in if lair == RIFT then DEEP_CITIES else CITY_DEFINITIONS do
 		local cx, cz = city.x - lair.center.X, city.z - lair.center.Z
 		local reach = math.sqrt(cx * cx + cz * cz)
 		local ux, uz = cx / reach, cz / reach
@@ -424,7 +587,7 @@ function WorldPlan.LairAt(position: Vector3): Lair?
 end
 
 -- Positive inland, negative out to sea.
-function WorldPlan.CoastDistance(x: number, z: number): number
+local function islandCoast(x: number, z: number): number
 	local r = math.sqrt(x * x + z * z)
 	local ux, uz = 1, 0
 	if r > 1 then
@@ -437,6 +600,30 @@ function WorldPlan.CoastDistance(x: number, z: number): number
 	local bay = math.max(0, ux * 0.9755 - uz * 0.22)
 	radius -= smoothstep(0.9, 0.99, bay) * BAY_DEPTH
 	return radius - r + math.noise(x * 0.012, z * 0.012, 3.1) * 26
+end
+
+-- The Deep lies in a basin: this is how far a place is from the cliffs around it.
+local function basinEdge(x: number, z: number): number
+	local dx = x - DEEP.originX
+	local r = math.sqrt(dx * dx + z * z)
+	local ux, uz = 1, 0
+	if r > 1 then
+		ux, uz = dx / r, z / r
+	end
+	return 2790
+		+ math.noise(ux * 1.6, uz * 1.6, 91.3) * 190
+		+ math.noise(ux * 6, uz * 6, 17.9) * 70
+		- r
+		+ math.noise(x * 0.014, z * 0.014, 5.7) * 24
+end
+
+-- Positive inside the map, negative past the edge of it: out to sea from the island,
+-- and up the cliffs in The Deep.
+function WorldPlan.CoastDistance(x: number, z: number): number
+	if x > BORDER then
+		return basinEdge(x, z)
+	end
+	return islandCoast(x, z)
 end
 
 -- Long ridges that wander across the country, high in some parts and only hills in
@@ -456,8 +643,79 @@ local function mountainAt(x: number, z: number): number
 	return height + fbm(x * 0.011, z * 0.011, 14.8, 3) * 24 * rise
 end
 
+local function levelSettlements(
+	x: number,
+	z: number,
+	land: number,
+	cities: { CityDefinition },
+	towns: { CityDefinition }
+): number
+	for _, city in cities do
+		local dx, dz = x - city.x, z - city.z
+		local distance = math.sqrt(dx * dx + dz * dz)
+		local flat = if city.region == "deep" then 1.5 else 1.12
+		local clear = if city.region == "deep" then 1.95 else 1.6
+		if distance < city.radius * clear then
+			local blend = smoothstep(city.radius * flat, city.radius * clear, distance)
+			land = city.y + (land - city.y) * blend
+		end
+	end
+	for _, town in towns do
+		local dx, dz = x - town.x, z - town.z
+		local distance = math.sqrt(dx * dx + dz * dz)
+		if distance < town.radius * 1.9 then
+			local blend = smoothstep(town.radius * 1.1, town.radius * 1.9, distance)
+			land = town.y + (land - town.y) * blend
+		end
+	end
+	return land
+end
+
+-- The sea floor: rippled sand, shelves and long reefs of rock, a rift in the middle
+-- and cliffs all the way round.
+local function seaFloor(x: number, z: number): number
+	local edge = basinEdge(x, z)
+	local reach = WorldPlan.LairReach(RIFT, x, z)
+	local land = 34 + fbm(x * 0.0019, z * 0.0019, 61.5, 3) * 40
+	land += math.noise(x * 0.012, z * 0.005, 8.8) * 3.4
+
+	local openness = smoothstep(RIFT.outerRadius, RIFT.outerRadius + 260, reach)
+	for _, city in DEEP_CITIES do
+		local dx, dz = x - city.x, z - city.z
+		openness *= smoothstep(430, 760, math.sqrt(dx * dx + dz * dz))
+	end
+	for _, town in DEEP_TOWNS do
+		local dx, dz = x - town.x, z - town.z
+		openness *= smoothstep(town.radius, town.radius + 200, math.sqrt(dx * dx + dz * dz))
+	end
+	if openness > 0.001 then
+		land += mountainAt(x, z) * openness * 0.62
+	end
+	land = math.max(land, 12)
+
+	if reach < RIFT.outerRadius then
+		local floor = RIFT.center.Y
+		local calm = smoothstep(RIFT.rimRadius, RIFT.outerRadius, reach)
+		land = floor + (land - floor) * calm
+		local away = reach - RIFT.rimRadius
+		local spread = if away < 0 then 56 else 92
+		local crags = 105 + fbm(x * 0.012, z * 0.012, 72.2, 3) * 150
+		land += math.exp(-(away / spread) ^ 2) * crags * lairWall(RIFT, x, z)
+		land += fbm(x * 0.02, z * 0.02, 17.7, 2) * 6 * smoothstep(60, 130, reach) * (1 - calm)
+	end
+
+	land = levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS)
+	if edge < 150 then
+		land += (1 - smoothstep(-160, 150, edge)) * (250 + fbm(x * 0.01, z * 0.01, 3.7, 3) * 110)
+	end
+	return land
+end
+
 function WorldPlan.BaseHeight(x: number, z: number): number
-	local coast = WorldPlan.CoastDistance(x, z)
+	if x > BORDER then
+		return seaFloor(x, z)
+	end
+	local coast = islandCoast(x, z)
 	local peak = WorldPlan.LairReach(STORM_PEAK, x, z)
 	local quarry = WorldPlan.LairReach(QUARRY, x, z)
 
@@ -520,23 +778,7 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 		land = -11 + (land + 11) * bank
 	end
 
-	-- Settlement plateaus.
-	for _, city in CITY_DEFINITIONS do
-		local dx, dz = x - city.x, z - city.z
-		local distance = math.sqrt(dx * dx + dz * dz)
-		if distance < city.radius * 1.6 then
-			local blend = smoothstep(city.radius * 1.12, city.radius * 1.6, distance)
-			land = city.y + (land - city.y) * blend
-		end
-	end
-	for _, town in TOWN_DEFINITIONS do
-		local dx, dz = x - town.x, z - town.z
-		local distance = math.sqrt(dx * dx + dz * dz)
-		if distance < town.radius * 1.9 then
-			local blend = smoothstep(town.radius * 1.1, town.radius * 1.9, distance)
-			land = town.y + (land - town.y) * blend
-		end
-	end
+	land = levelSettlements(x, z, land, CITY_DEFINITIONS, TOWN_DEFINITIONS)
 
 	-- Beaches, then the sea bed.
 	if coast < 90 then
@@ -550,20 +792,21 @@ end
 -- built past here, and the wall that stops everybody stands on it.
 WorldPlan.SeaEdge = 130
 
--- The point on the line out from the island's middle that is `offshore` studs from
--- the beach.
-function WorldPlan.CoastPoint(angle: number, offshore: number): Vector3
+-- The point on the line out from the middle of a region that is `offshore` studs from
+-- its beach.
+function WorldPlan.CoastPoint(angle: number, offshore: number, region: Region?): Vector3
 	local x, z = math.cos(angle), math.sin(angle)
-	local near, far = 0, WorldPlan.HalfExtent
+	local where = region or ISLAND
+	local near, far = 0, where.halfExtent
 	for _ = 1, 24 do
 		local middle = (near + far) / 2
-		if WorldPlan.CoastDistance(x * middle, z * middle) > -offshore then
+		if WorldPlan.CoastDistance(where.originX + x * middle, z * middle) > -offshore then
 			near = middle
 		else
 			far = middle
 		end
 	end
-	return Vector3.new(x * near, 0, z * near)
+	return Vector3.new(where.originX + x * near, 0, z * near)
 end
 
 -- For what is moved by hand and so passes through walls: the same place, or the
@@ -573,7 +816,9 @@ function WorldPlan.KeepInside(position: Vector3): Vector3
 	if WorldPlan.CoastDistance(position.X, position.Z) >= -offshore then
 		return position
 	end
-	local edge = WorldPlan.CoastPoint(math.atan2(position.Z, position.X), offshore)
+	local region = WorldPlan.RegionAt(position.X)
+	local angle = math.atan2(position.Z, position.X - region.originX)
+	local edge = WorldPlan.CoastPoint(angle, offshore, region)
 	return Vector3.new(edge.X, position.Y, edge.Z)
 end
 
@@ -657,6 +902,48 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 			{ kind = "Warehouse", weight = 1 },
 		},
 	},
+	-- White towers and portholes.
+	Reef = {
+		High = {
+			{ kind = "Lab", weight = 4 },
+			{ kind = "Hotel", weight = 3 },
+			{ kind = "GlassTower", weight = 2 },
+		},
+		Mid = {
+			{ kind = "Lab", weight = 2 },
+			{ kind = "Hotel", weight = 3 },
+			{ kind = "Habitat", weight = 3 },
+			{ kind = "Shop", weight = 1 },
+		},
+		Low = {
+			{ kind = "Habitat", weight = 6 },
+			{ kind = "Shop", weight = 1 },
+		},
+	},
+	Foundry = {
+		High = {
+			{ kind = "Plant", weight = 4 },
+			{ kind = "Lab", weight = 2 },
+			{ kind = "OfficeSlab", weight = 2 },
+			{ kind = "Radar", weight = 1 },
+		},
+		Mid = {
+			{ kind = "Plant", weight = 3 },
+			{ kind = "Silo", weight = 2 },
+			{ kind = "Warehouse", weight = 2 },
+			{ kind = "Habitat", weight = 2 },
+		},
+		Low = {
+			{ kind = "Habitat", weight = 4 },
+			{ kind = "Warehouse", weight = 2 },
+			{ kind = "Bunker", weight = 1 },
+		},
+	},
+	Outpost = {
+		High = { { kind = "Habitat", weight = 3 }, { kind = "Silo", weight = 1 } },
+		Mid = { { kind = "Habitat", weight = 5 }, { kind = "Silo", weight = 1 } },
+		Low = { { kind = "Habitat", weight = 6 }, { kind = "Radar", weight = 1 } },
+	},
 	Town = {
 		High = { { kind = "Shop", weight = 4 }, { kind = "House", weight = 2 } },
 		Mid = { { kind = "House", weight = 4 }, { kind = "Shop", weight = 2 } },
@@ -680,6 +967,8 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	CoolingTower = "Concrete",
 	Bunker = "Concrete",
 	BrutalTower = "Concrete",
+	Habitat = "Metal",
+	Lab = "Glass",
 }
 
 local function pickKind(rules: { KindRule }, random: Dice): string
@@ -708,6 +997,8 @@ local function heightFor(
 		return random:NextNumber(15, 22)
 	elseif kind == "Barn" then
 		return random:NextNumber(20, 26)
+	elseif kind == "Habitat" then
+		return random:NextNumber(18, 27)
 	elseif kind == "Shop" then
 		return random:NextNumber(17, 30)
 	elseif kind == "Warehouse" then
@@ -1024,7 +1315,8 @@ local function generateSettlement(
 		coreIndex = 1
 		reserved[1] = "Core"
 		-- Hubs sit on the far side of the city from the crater.
-		local outward = if center.Magnitude > 1 then center.Unit else Vector2.xAxis
+		local fromMiddle = center - Vector2.new(WorldPlan.RegionAt(center.X).originX, 0)
+		local outward = if fromMiddle.Magnitude > 1 then fromMiddle.Unit else Vector2.xAxis
 		if definition.style == "Harbour" then
 			outward = Vector2.new(-0.35, -0.94)
 		end
@@ -1063,7 +1355,11 @@ local function generateSettlement(
 			energy = math.clamp(math.round(size.X * size.Y * size.Z / 9000), 3, 34),
 			material = MATERIAL_BY_KIND[kind] or "Concrete",
 			crushable = health == nil and size.Y <= 34,
-			surface = if kind == "CoolingTower" or kind == "Silo" then "Cylinder" else "Box",
+			surface = if kind == "CoolingTower"
+					or kind == "Silo"
+					or kind == "Lab"
+				then "Cylinder"
+				else "Box",
 		}
 		table.insert(output.buildings, building)
 		output.buildingById[building.id] = building
@@ -1166,6 +1462,7 @@ local function generateSettlement(
 						buildingKind == "CoolingTower"
 						or buildingKind == "Silo"
 						or buildingKind == "Radar"
+						or buildingKind == "Lab"
 					then
 						local diameter = math.min(width, depth)
 						width, depth = diameter, diameter
@@ -1267,6 +1564,7 @@ local function generateSettlement(
 	local hub = blockFrame(hubIndex)
 	return {
 		cityId = cityId,
+		region = definition.region,
 		displayName = definition.displayName,
 		style = definition.style,
 		center = Vector3.new(definition.x, y, definition.z),
@@ -1333,10 +1631,11 @@ local function buildHighway(
 	-- A road is level with the settlement for as long as it is inside it.
 	local pinned = {} :: { [number]: number }
 	for index, point in raw do
-		for _, group in { CITY_DEFINITIONS, TOWN_DEFINITIONS } do
+		for _, group in ALL_SETTLEMENTS do
 			for _, settlement in group do
 				local dx, dz = point.X - settlement.x, point.Y - settlement.z
-				if dx * dx + dz * dz < (settlement.radius * 1.12) ^ 2 then
+				local level = if settlement.region == "deep" then 1.4 else 1.12
+				if dx * dx + dz * dz < (settlement.radius * level) ^ 2 then
 					pinned[index] = settlement.y
 				end
 			end
@@ -1376,15 +1675,18 @@ function WorldPlan.Get(): Plan
 		highways = {},
 		heroTower = CFrame.identity,
 	}
-	for _, definition in CITY_DEFINITIONS do
-		table.insert(output.cities, generateSettlement(definition, output, false))
+	for _, group in { CITY_DEFINITIONS, DEEP_CITIES } do
+		for _, definition in group do
+			table.insert(output.cities, generateSettlement(definition, output, false))
+		end
 	end
 
 	-- Highways carry straight on from a street that would otherwise end at the
 	-- edge of the city, in the direction the highway is heading.
 	local taken = {} :: { [JunctionPlan]: boolean }
+	local cities, towns = CITY_DEFINITIONS, TOWN_DEFINITIONS
 	local function gateway(id: number, towards: Vector2): (Vector2, Vector2, number)
-		local definition = CITY_DEFINITIONS[id]
+		local definition = cities[id]
 		local center = Vector2.new(definition.x, definition.z)
 		local direction = (towards - center).Unit
 		local best: JunctionPlan? = nil
@@ -1450,7 +1752,7 @@ function WorldPlan.Get(): Plan
 	local function link(name: string, fromId: number, toId: number, via: { Vector2 | number })
 		local function pointOf(stop: Vector2 | number): Vector2
 			if type(stop) == "number" then
-				return Vector2.new(TOWN_DEFINITIONS[stop].x, TOWN_DEFINITIONS[stop].z)
+				return Vector2.new(towns[stop].x, towns[stop].z)
 			end
 			return stop
 		end
@@ -1463,7 +1765,7 @@ function WorldPlan.Get(): Plan
 				local before = if index > 1 then pointOf(via[index - 1]) else fromPoint
 				local after = if index < #via then pointOf(via[index + 1]) else toPoint
 				local along = (after - before).Unit
-				TOWN_DEFINITIONS[stop].rotation = math.deg(math.atan2(along.Y, along.X))
+				towns[stop].rotation = math.deg(math.atan2(along.Y, along.X))
 				for _, side in { -1, 1 } do
 					table.insert(stops, {
 						position = point + along * side * MAIN_STREET_REACH,
@@ -1482,8 +1784,15 @@ function WorldPlan.Get(): Plan
 	link("Rivergate Highway", 3, 4, { 8, 4 })
 	link("Ember Trail", 4, 1, { 3, 9 })
 	link("Highfold Road", 3, 2, { 5 })
-	for _, definition in TOWN_DEFINITIONS do
-		table.insert(output.towns, generateSettlement(definition, output, true))
+	cities, towns = DEEP_CITIES, DEEP_TOWNS
+	link("Kelp Road", 1, 2, { 1 })
+	link("Hot Water Road", 2, 3, { 2 })
+	link("Wreckers' Way", 3, 4, { 3 })
+	link("Cold Current Road", 4, 1, { 4 })
+	for _, group in { TOWN_DEFINITIONS, DEEP_TOWNS } do
+		for _, definition in group do
+			table.insert(output.towns, generateSettlement(definition, output, true))
+		end
 	end
 	-- A highway leaves a town by the end of its main street, so nothing may be
 	-- built across the junction there.
@@ -1532,6 +1841,17 @@ function WorldPlan.Get(): Plan
 	return output
 end
 
+-- The cities of one map.
+function WorldPlan.CitiesOf(regionId: string): { CityPlan }
+	local found = {}
+	for _, city in WorldPlan.Get().cities do
+		if city.region == regionId then
+			table.insert(found, city)
+		end
+	end
+	return found
+end
+
 function WorldPlan.CityById(cityId: string): CityPlan?
 	for _, city in WorldPlan.Get().cities do
 		if city.cityId == cityId then
@@ -1549,7 +1869,7 @@ end
 
 -- Whether a place is clear of every city and town, `margin` studs or more away.
 function WorldPlan.IsOpenCountry(position: Vector3, margin: number): boolean
-	for _, group in { CITY_DEFINITIONS, TOWN_DEFINITIONS } do
+	for _, group in ALL_SETTLEMENTS do
 		for _, settlement in group do
 			local dx, dz = position.X - settlement.x, position.Z - settlement.z
 			if dx * dx + dz * dz < (settlement.radius * 1.1 + margin) ^ 2 then

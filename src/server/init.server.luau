@@ -88,12 +88,14 @@ local watchRemote = getOrCreateRemoteEvent(LobbyContract.WatchRemote)
 local weakSpotRemote = getOrCreateRemoteEvent(WeakSpotContract.RemoteName)
 
 local playtestService = PlaytestService.new()
+local roundService = RoundService.new(roundStateRemote)
 local worldService: any = if Config.World.LivingIsland
-	then LivingWorldService.new()
+	then LivingWorldService.new(function()
+		return roundService:GetPhase() == "Active"
+	end)
 	else PrototypeWorldService.new()
 local atmosphereService = AtmosphereService.new()
 local lobbyService = LobbyService.new()
-local roundService = RoundService.new(roundStateRemote)
 local cityCoreService: any = nil
 local spectateService = SpectateService.new({
 	isRoundActive = function()
@@ -441,11 +443,15 @@ roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		local votes = {}
 		for _, player in PlayerReadiness.GetReady() do
-			table.insert(votes, player:GetAttribute(MapRoster.VoteAttribute))
+			local vote = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute))
+			if MapRoster.IsReady(vote) then
+				table.insert(votes, vote.id)
+			end
 		end
 		currentMap = MapRoster.Winner(votes, function(count)
 			return math.random(count)
 		end)
+		MapRoster.SetInPlay(currentMap)
 		kaijuService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
 		supplyDropService:Clear()
@@ -455,7 +461,7 @@ roundService:SetHooks({
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
 			kaijuService:AssignRolesForRound(Config.Round.SoloAiCityCount)
 		economyService:ResetForRound(defenders, kaijuPlayer)
-		local assignedCities = cityCoreService:ResetForRound(defenders)
+		local assignedCities = cityCoreService:ResetForRound(defenders, currentMap.id)
 		kaijuService:SetActiveCityCount(cityCoreService:GetActiveCityCount())
 		local isSoloAiCity = #defenders == 0
 		local taking = #defenders + (if kaijuPlayer then 1 else 0)
@@ -561,6 +567,16 @@ roundService:SetHooks({
 	end,
 	getMapId = function()
 		return currentMap.id
+	end,
+	areMapsReady = function()
+		for _, player in PlayerReadiness.GetReady() do
+			if
+				not MapRoster.IsReady(MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)))
+			then
+				return false
+			end
+		end
+		return true
 	end,
 })
 
@@ -692,6 +708,11 @@ end)
 
 playtestService:Start()
 worldService:Start()
+if not Config.World.LivingIsland then
+	for _, map in MapRoster.Order do
+		MapRoster.SetReady(map.id)
+	end
+end
 atmosphereService:Start()
 lobbyService:Start()
 destructionService:Start()

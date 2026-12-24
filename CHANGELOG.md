@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **The first player into a new server waited about 28 seconds** under an empty sky while the land was built. Players now stand in the lobby within seconds and the maps are built behind it. A round waits only for a map somebody voted for, and the card says so.
+- **On touch and gamepad every spawn could face the wrong way.** Roblox's camera turned to a direction of its own just after ours was set. The view is now held for the first moments, so a kaiju starts out looking at its way out.
 - **From the second family playtest (version 27):**
   - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.
   - Steep cliffs could show daylight under their crust where two tiles of ground met, and the quarry's outer edge was a sheer drop where a mountain ran into it.
@@ -109,6 +111,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The Deep, a second map at the bottom of the sea.** Four cities under glass domes that break when they are hit, outposts of round houses, reefs, kelp, wrecks, hot vents, shoals, jellyfish, rays and a whale. The sky, the light and the sound are those of deep water. Each server holds both maps, and players vote.
+- **Maelgrim, a third kaiju,** which lives only in The Deep: a cold beam, a whirlpool that drags commanders on foot and vehicles in before it bursts, and a Reef pack of Snaplings and Raylings. It has its own growths and weak spots.
+- **Submarines** take the place of helicopters in The Deep: a scout, a sea drone and an attack sub.
 - New models for the whole fleet, made in Blender in place of generated ones: a rescue helicopter that waits at each city, a gunship with rockets under its wings, a scout drone, a tank, and a siege tank with a turret and gun of its own. The tail rotor turns. Autumn trees look like trees instead of red crystals.
 - **Airstrikes.** A fourth commander weapon, the laser pointer, bought at the factory. Held on the kaiju for 2.4 seconds it calls three bombers, which need it held there until they drop. Letting it slip sends them away. The kaiju is warned, sees where the bombs will land, and can hide or turn (`AirstrikeRules`, `AirstrikeService`, `AirstrikeController`).
 - **Watch the battle** from the lobby, through the scopes or a button: a camera that circles the kaiju and each city, and climbs when a hill is in the way.

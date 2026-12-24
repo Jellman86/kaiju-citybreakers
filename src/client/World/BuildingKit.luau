@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type BuildingPlan = WorldPlan.BuildingPlan
@@ -89,6 +90,40 @@ local PALETTES: { [string]: Palette } = {
 		trims = { rgb(248, 246, 240), rgb(150, 122, 98) },
 		roofs = { rgb(104, 62, 52), rgb(78, 84, 92), rgb(126, 88, 60) },
 		accents = { rgb(255, 206, 120) },
+	},
+	-- Under the domes of The Deep: white shell and pastel paint.
+	Reef = {
+		walls = {
+			{ color = rgb(238, 240, 234), material = Material.Plaster },
+			{ color = rgb(150, 212, 210), material = Material.Plaster },
+			{ color = rgb(246, 176, 158), material = Material.Plaster },
+			{ color = rgb(246, 220, 166), material = Material.Plaster },
+			{ color = rgb(172, 188, 226), material = Material.Plaster },
+		},
+		trims = { rgb(250, 252, 250), rgb(62, 128, 144), rgb(228, 206, 168) },
+		roofs = { rgb(88, 160, 168), rgb(216, 142, 126), rgb(214, 220, 218) },
+		accents = { rgb(120, 244, 232), rgb(255, 170, 190), rgb(255, 224, 140) },
+	},
+	Foundry = {
+		walls = {
+			{ color = rgb(150, 156, 160), material = Material.Metal },
+			{ color = rgb(196, 122, 84), material = Material.Metal },
+			{ color = rgb(110, 126, 134), material = Material.Metal },
+			{ color = rgb(192, 176, 146), material = Material.Concrete },
+		},
+		trims = { rgb(70, 76, 84), rgb(226, 160, 54), rgb(202, 206, 204) },
+		roofs = { rgb(84, 90, 98), rgb(142, 80, 56), rgb(104, 112, 118) },
+		accents = { rgb(255, 184, 82), rgb(255, 132, 66), rgb(140, 232, 255) },
+	},
+	Outpost = {
+		walls = {
+			{ color = rgb(228, 232, 228), material = Material.Metal },
+			{ color = rgb(240, 172, 74), material = Material.Metal },
+			{ color = rgb(110, 170, 178), material = Material.Metal },
+		},
+		trims = { rgb(74, 82, 90), rgb(250, 250, 246) },
+		roofs = { rgb(92, 104, 112), rgb(196, 112, 62) },
+		accents = { rgb(140, 246, 236), rgb(255, 212, 120) },
 	},
 }
 
@@ -1175,6 +1210,87 @@ local function coreFortress(builder: Builder)
 	ball(builder, 15, CFrame.new(0, size.Y + 6, 0), rgb(196, 170, 255), Material.Neon)
 end
 
+-- A prop from Blender, stretched to fit. Its lit half is dimmed like any window.
+local function placed(builder: Builder, name: string, offset: CFrame, scale: Vector3, tint: Color3?)
+	for _, half in { name, `{name}_Glow` } do
+		local part = PropPieces.Place(half, CFrame.identity)
+		local pivot = part.PivotOffset
+		part.Size *= scale
+		part.PivotOffset = pivot.Rotation + pivot.Position * scale
+		part:PivotTo(builder.origin * offset)
+		if half ~= name then
+			part.Material = Material.Neon
+			part.Color = builder.accent:Lerp(Color3.new(), 0.25)
+		elseif tint then
+			local sheet = part:FindFirstChildOfClass("SurfaceAppearance")
+			if sheet then
+				sheet.Color = tint
+			end
+		end
+		part.Parent = builder.model
+		table.insert(builder.parts, part)
+	end
+end
+
+-- Sea bed homes: round pods on legs, one or two side by side.
+local POD = Vector3.new(32, 28, 24)
+local function habitat(builder: Builder)
+	local size = builder.size
+	local tint = Color3.new(1, 1, 1):Lerp(builder.wall.color, 0.55)
+	local wide = size.X > size.Z
+	local long, short = math.max(size.X, size.Z), math.min(size.X, size.Z)
+	local turn = CFrame.Angles(0, if wide then 0 else math.pi / 2, 0)
+	local count = math.clamp(math.round(long / 34), 1, 3)
+	local fit = math.min(long / count / POD.X, short / POD.Z)
+	local scale = Vector3.new(
+		math.min(long / count / POD.X, fit * 1.3),
+		size.Y / POD.Y,
+		math.min(short / POD.Z, fit * 1.3)
+	)
+	for index = 1, count do
+		placed(
+			builder,
+			"HabPod",
+			turn * CFrame.new((index - (count + 1) / 2) * long / count, 0, 0),
+			scale,
+			tint
+		)
+	end
+end
+
+-- A foot, as many glass drums as it takes, and a cap.
+local LAB_RADIUS, LAB_FOOT, LAB_DRUM, LAB_CAP = 12, 13, 40, 13
+local function lab(builder: Builder)
+	local size = builder.size
+	local tint = Color3.new(1, 1, 1):Lerp(builder.wall.color, 0.4)
+	local across = math.min(size.X, size.Z) / 2 / LAB_RADIUS
+	local ends = math.min(across, size.Y * 0.45 / (LAB_FOOT + LAB_CAP))
+	local shaft = size.Y - (LAB_FOOT + LAB_CAP) * ends
+	local drums = math.max(1, math.round(shaft / (LAB_DRUM * across)))
+	local rise = shaft / drums
+	placed(builder, "LabFoot", CFrame.identity, Vector3.new(across, ends, across), tint)
+	local y = LAB_FOOT * ends
+	for index = 1, drums do
+		placed(
+			builder,
+			"LabDrum",
+			CFrame.new(0, y, 0) * CFrame.Angles(0, index * 0.7, 0),
+			Vector3.new(across, rise / LAB_DRUM, across),
+			tint
+		)
+		y += rise
+	end
+	placed(builder, "LabCap", CFrame.new(0, y, 0), Vector3.new(across, ends, across), tint)
+end
+
+local function coreReef(builder: Builder)
+	placed(builder, "PearlCore", CFrame.identity, Vector3.one)
+end
+
+local function coreFoundry(builder: Builder)
+	placed(builder, "ForgeCore", CFrame.identity, Vector3.one)
+end
+
 local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	GlassTower = glassTower,
 	DecoTower = decoTower,
@@ -1195,9 +1311,13 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	CoreHarbour = coreHarbour,
 	CoreIndustrial = coreIndustrial,
 	CoreFortress = coreFortress,
+	Habitat = habitat,
+	Lab = lab,
+	CoreReef = coreReef,
+	CoreFoundry = coreFoundry,
 }
 
-local CYLINDRICAL = { CoolingTower = true, Silo = true, CoreIndustrial = true }
+local CYLINDRICAL = { CoolingTower = true, Silo = true, CoreIndustrial = true, Lab = true }
 
 local function makeBuilder(plan: BuildingPlan, detail: number): Builder
 	-- Colours come from their own stream so every detail level matches.
@@ -1281,8 +1401,19 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 			size.X * 0.8,
 			size.Y,
 			CFrame.new(0, size.Y / 2, 0),
-			if kind == "CoreIndustrial" then rgb(190, 186, 176) else rgb(202, 200, 194),
+			if kind == "CoreIndustrial"
+				then rgb(190, 186, 176)
+				elseif kind == "Lab" then rgb(150, 190, 198)
+				else rgb(202, 200, 194),
 			Material.Concrete
+		)
+	elseif kind == "Habitat" then
+		box(
+			builder,
+			size * Vector3.new(0.9, 0.86, 0.9),
+			CFrame.new(0, size.Y * 0.43, 0),
+			builder.wall.color,
+			Material.SmoothPlastic
 		)
 	elseif kind == "House" or kind == "Barn" then
 		house(builder)
@@ -1340,7 +1471,10 @@ function BuildingKit.BuildRubble(plan: BuildingPlan): Built
 	-- building it was. Panels are one-sided, hence the slab behind each.
 	if not CYLINDRICAL[plan.kind] and string.sub(plan.kind, 1, 4) ~= "Core" then
 		local family = SILHOUETTE_FAMILY[plan.kind]
-			or if plan.kind == "House" or plan.kind == "Barn" then "Siding" else familyFor(builder)
+			or if plan.kind == "House" or plan.kind == "Barn"
+				then "Siding"
+				elseif plan.kind == "Habitat" then "Factory"
+				else familyFor(builder)
 		local tall = size.Y > 40
 		for index = 1, if tall then 4 elseif size.Y > 24 then 2 else 1 do
 			local frame = CFrame.new(

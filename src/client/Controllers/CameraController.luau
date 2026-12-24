@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
@@ -20,6 +21,9 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local SPAWN_SETTLE_SECONDS = 2
 local SPAWN_JUMP_STUDS = 30
+-- Roblox's camera turns to a direction of its own a frame or two after a character
+-- appears, so ours is held for a moment on touch and gamepad.
+local SPAWN_HOLD_SECONDS = 0.35
 
 local CameraController = {}
 CameraController.__index = CameraController
@@ -55,6 +59,11 @@ local function getCameraMetrics()
 			else Config.Lobby
 	end
 	return if isKaiju() then Config.StarterKaiju else Config.Human
+end
+
+local function focusHeight(metrics: any): number
+	return metrics.CameraFocusHeight
+		+ if metrics == Config.StarterKaiju then KaijuRoster.Of(player.Character).cameraRise else 0
 end
 
 -- A commander on foot in a round is seen over the shoulder, whatever they play on.
@@ -194,7 +203,7 @@ function CameraController:_configureCharacter(character: Model)
 	-- Read after the wait: the round may have started in the meantime.
 	local metrics = getCameraMetrics()
 	if humanoid and humanoid:IsA("Humanoid") then
-		humanoid.CameraOffset = Vector3.new(0, metrics.CameraFocusHeight, 0)
+		humanoid.CameraOffset = Vector3.new(0, focusHeight(metrics), 0)
 	end
 
 	local camera = Workspace.CurrentCamera
@@ -246,20 +255,23 @@ function CameraController:_faceForward(character: Model)
 		return
 	end
 	local started, last = os.clock(), nil :: Vector3?
+	local holdUntil = 0
 	while player.Character == character and os.clock() - started < SPAWN_SETTLE_SECONDS do
 		local position = root.Position
 		local camera = Workspace.CurrentCamera
-		if camera and (not last or (position - last).Magnitude > SPAWN_JUMP_STUDS) then
-			local look = root.CFrame.LookVector
+		local look = root.CFrame.LookVector
+		if not last or (position - last).Magnitude > SPAWN_JUMP_STUDS then
+			holdUntil = os.clock() + SPAWN_HOLD_SECONDS
 			if last then
 				self:_moveToDistance(getStartingDistance())
 			end
 			if self._mouseCameraEnabled then
 				self._yaw = math.atan2(-look.X, -look.Z)
-			else
-				local eye = position - look * getStartingDistance() + Vector3.new(0, 6, 0)
-				camera.CFrame = CFrame.lookAt(eye, position + Vector3.new(0, 2, 0))
 			end
+		end
+		if camera and os.clock() < holdUntil and not self._mouseCameraEnabled then
+			local eye = position - look * getStartingDistance() + Vector3.new(0, 6, 0)
+			camera.CFrame = CFrame.lookAt(eye, position + Vector3.new(0, 2, 0))
 		end
 		last = position
 		RunService.Heartbeat:Wait()
@@ -293,7 +305,7 @@ function CameraController:_enableMouseCamera()
 		math.rad(metrics.CameraPitchMaxDegrees)
 	)
 
-	local focusPosition = rootPart.Position + Vector3.new(0, metrics.CameraFocusHeight, 0)
+	local focusPosition = rootPart.Position + Vector3.new(0, focusHeight(metrics), 0)
 	self._distance = math.clamp(
 		(camera.CFrame.Position - focusPosition).Magnitude,
 		metrics.CameraMinZoom,
@@ -438,7 +450,7 @@ function CameraController:_updateCamera()
 		then turret:GetPivot().Position
 		else rootPart.Position
 	local focusPosition = anchor
-		+ Vector3.new(0, metrics.CameraFocusHeight, 0)
+		+ Vector3.new(0, focusHeight(metrics), 0)
 		+ cameraRotation.RightVector * metrics.CameraShoulderOffset
 	local desiredPosition = focusPosition - cameraRotation.LookVector * self._distance
 

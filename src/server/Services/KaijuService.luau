@@ -499,7 +499,8 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		humanoid.MaxHealth = self:GetStartingKaijuHealth()
 		humanoid.BreakJointsOnDeath = false
 		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed * kind.speed
-		humanoid.CameraOffset = Vector3.new(0, Config.StarterKaiju.CameraFocusHeight, 0)
+		humanoid.CameraOffset =
+			Vector3.new(0, Config.StarterKaiju.CameraFocusHeight + kind.cameraRise, 0)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
 		humanoid.NameDisplayDistance = 0
 		humanoid.HealthDisplayDistance = Config.Combat.HumanFireRange

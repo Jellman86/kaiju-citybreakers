@@ -1033,3 +1033,22 @@ One copy, scripted input. Sections A and B of the hit list.
 - **Measured in Studio, not listened to:** all 44 effects were played one after another 40 studs from the ears. Every recording loaded and could be heard within a tenth of a second. The loudest, the quake and a boulder landing, were then turned down. A limiter catches what still goes over.
 - A tank driven in a round had its engine running and changing pitch.
 - **Not tested:** whether any of it sounds right. That needs ears.
+
+### Version 28 published
+
+- Place version 28, built from commit `c42ed47`, 2026-12-24. All 392 pictures, meshes and sounds loaded in the published place with no failures.
+
+## 2026-12-24 — The Deep, Maelgrim and a faster start, before release
+
+- One Mac, local Studio copies, scripted input. Nobody has played it yet.
+- **Server start:** the first player used to stand under an empty sky for about 28 seconds. They now have their character on a finished deck 5.6 seconds after the server starts. Storm Island was ready to play at about 31 seconds and The Deep at about 33 to 40. Studio on a laptop; a live server has not been timed.
+- **Choosing a map that is not ready:** the card said "Building THE DEEP...", the round waited, and it started 9 seconds after the map was done.
+- **Storm Island, back to the lobby, then The Deep, on one server:** no script errors.
+- **As a commander in The Deep:** captured the factory, bought tier 2 and an attack sub, and drove it round the core while the computer's Maelgrim attacked. A whirlpool 45 studs away pulled the commander to 8 studs in 2.6 seconds, where a parked car stopped them.
+- **As Maelgrim:** wrecked an outpost, called the Reef pack, which attacked a tank, and took an evolution.
+- **Found on the way and fixed:** on touch and gamepad every spawn could face the wrong way; the full map drew the other map's guns down its edge. After the fix the view matched the kaiju's own direction on a PlayStation layout.
+- **iPad (9th generation) and PlayStation 5 layouts** in the device simulator: the chooser with two maps, and Maelgrim's buttons. Nothing overlapped.
+- **Frame rate in Studio at the highest quality,** with the server on the same laptop: 41 on Storm Island and 36 in The Deep. 268,000 triangles and 161 draw calls in the view measured in The Deep.
+- **`KaijuLivingIslandV10Siege`: 28 of 28,** three clients. **`KaijuLivingIslandV10Rounds`: 53 of 53,** two clients. Both on Storm Island.
+- Module tests: airstrike 8 of 8, missile flight 7 of 7, brood balance 14 of 14, player guide 16 of 16, kaiju mind 12 of 12, unit tactics 21 of 21.
+- **Not tested:** by a person or on a real device; The Deep with more than one player; how it sounds; memory on an iPad with two maps in one server.

@@ -57,11 +57,30 @@ local HITS: { [string]: Hits } = {
 			{ limb = "Foot", size = v3(8.6, 4, 10), position = v3(1.2, 0, -1) },
 		},
 	},
+	-- The fins on its shoulders are for show: a shot goes through them.
+	Maelgrim = {
+		center = {
+			{ limb = "UpperTorso", size = v3(13, 12, 9), position = v3(0, 0, -0.6) },
+			{ limb = "UpperTorso", size = v3(17, 13, 7), position = v3(0, 3.6, 4.8) },
+			{ limb = "LowerTorso", size = v3(10.6, 8, 8.6), position = v3(0, 0, 0.2) },
+			{ limb = "LowerTorso", size = v3(4.6, 6, 11), position = v3(0, -3.4, 9.6) },
+			{ limb = "HeadAimPivot", size = v3(12, 9.4, 9.6), position = v3(0, -0.6, -4) },
+		},
+		right = {
+			{ limb = "UpperArm", size = v3(6.4, 8.6, 6.4), position = v3(1, 0.4, 0) },
+			{ limb = "LowerArm", size = v3(7.2, 10, 7.6), position = v3(1, 0.4, 0.6) },
+			{ limb = "Hand", size = v3(6.6, 6.4, 6.4), position = v3(0, -1.8, -1) },
+			{ limb = "UpperLeg", size = v3(7, 9, 7.6), position = v3(1, 0.3, 0) },
+			{ limb = "LowerLeg", size = v3(6, 8.4, 7), position = v3(0.6, 0, 0) },
+			{ limb = "Foot", size = v3(7, 3.6, 9.4), position = v3(0.7, 0, -1.6) },
+		},
+	},
 }
 -- Where the beam leaves the mouth; the client looks for this part by name.
 local MUZZLES: { [string]: Volume } = {
 	Brontide = { limb = "HeadAimPivot", size = v3(2, 1, 5), position = v3(0, -0.6, -6.6) },
 	Tecton = { limb = "HeadAimPivot", size = v3(2, 1, 4), position = v3(0, -3.6, -10.6) },
+	Maelgrim = { limb = "HeadAimPivot", size = v3(2, 1, 4), position = v3(0, -1.6, -8.4) },
 }
 -- Which half of the texture sheets a limb is painted on.
 local UPPER = { UpperTorso = true, Head = true }

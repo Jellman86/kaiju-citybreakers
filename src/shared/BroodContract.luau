@@ -140,11 +140,48 @@ local RUMBLER: Mob = table.freeze({
 	blastRadius = 14,
 })
 
-BroodContract.Mobs = table.freeze({ ZAPLING, STORMWING, CRAGLING, RUMBLER }) :: { Mob }
+-- Maelgrim's: a pair that snaps at anything with legs or tracks, and a pair that
+-- glides over the walls the first two have to go round. The gliders are the
+-- quickest things out there and fall to a few shots.
+local SNAPLING: Mob = table.freeze({
+	id = "Snapling",
+	name = "Snapling",
+	move = "Walk" :: Move,
+	count = 2,
+	health = 32,
+	speed = 34,
+	size = Vector3.new(6, 7, 8),
+	bodyHeight = 8.5,
+	reach = 8,
+	biteSeconds = 0.95,
+	bite = table.freeze({ turret = 7, unit = 10, human = 6, structure = 0.7, core = 0.7 }),
+	taste = table.freeze({ Unit = 0.6, Turret = 0.8, Human = 0.9, Core = 1.4 }),
+	points = 13,
+})
+local RAYLING: Mob = table.freeze({
+	id = "Rayling",
+	name = "Rayling",
+	move = "Fly" :: Move,
+	count = 2,
+	health = 18,
+	speed = 46,
+	size = Vector3.new(9, 5, 8),
+	bodyHeight = 6,
+	reach = 34,
+	biteSeconds = 1.6,
+	bite = table.freeze({ turret = 6, unit = 7, human = 5, structure = 0.4, core = 0.4 }),
+	taste = table.freeze({ Turret = 0.6, Human = 0.8, Unit = 0.9, Core = 1.8 }),
+	points = 12,
+	hover = 11,
+})
+
+BroodContract.Mobs =
+	table.freeze({ ZAPLING, STORMWING, CRAGLING, RUMBLER, SNAPLING, RAYLING }) :: { Mob }
 
 local PACKS: { [string]: { Mob } } = table.freeze({
 	brontide = table.freeze({ ZAPLING, STORMWING }) :: { Mob },
 	tecton = table.freeze({ CRAGLING, RUMBLER }) :: { Mob },
+	maelgrim = table.freeze({ SNAPLING, RAYLING }) :: { Mob },
 })
 
 function BroodContract.GetMob(id: any): Mob

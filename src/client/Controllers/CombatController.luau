@@ -29,6 +29,8 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
+local WhirlpoolVisual = require(script.Parent.Parent.Effects.WhirlpoolVisual)
 
 type AbilityResult = Types.AbilityResult
 export type Ability = {
@@ -71,6 +73,7 @@ local function cooldownOf(id: string): number
 	elseif id == "power" then
 		return if kind.power == "Quake"
 			then combat.QuakeCooldownSeconds
+			elseif kind.power == "Whirlpool" then combat.WhirlpoolCooldownSeconds
 			else combat.ClapCooldownSeconds
 	end
 	return BroodContract.CooldownSeconds
@@ -626,11 +629,33 @@ function CombatController:_endBeam()
 end
 
 function CombatController:_power()
-	if activeKind().power == "Quake" then
+	local power = activeKind().power
+	if power == "Quake" then
 		self:_quake()
+	elseif power == "Whirlpool" then
+		self:_whirlpool()
 	else
 		self:_clap()
 	end
+end
+
+function CombatController:_whirlpool()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not root or not root:IsA("BasePart") or not self:_use("power") then
+		return
+	end
+	local aimPoint = self._aimController:GetAimPoint()
+	self._abilityRequestRemote:FireServer({
+		abilityId = "power",
+		sequence = self:_nextSequence(),
+		aimPoint = aimPoint,
+	})
+	self:_plant(combat.WhirlpoolWindupSeconds)
+	WhirlpoolVisual.Play(character, Whirlpool.Center(root.Position, aimPoint))
+	self._poser:Play(character, "Whirl", function()
+		self:_pulseCamera(8, 0.08, 0.6)
+	end)
 end
 
 function CombatController:_clap()

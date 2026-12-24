@@ -21,6 +21,7 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -214,6 +215,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			then flatDistance(report.position, corePosition)
 			else nil,
 		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
+		isDeep = MapRoster.InPlay().id == "deep",
 		hasHitWeakSpot = self._hasHitWeakSpot,
 		current = current,
 	}
@@ -520,7 +522,11 @@ function GuideController:Start()
 					self._hasCharged = true
 				elseif result.abilityId == "beamStart" or result.abilityId == "barrageLift" then
 					self._hasUsedSpecial = true
-				elseif result.abilityId == "clap" or result.abilityId == "quake" then
+				elseif
+					result.abilityId == "clap"
+					or result.abilityId == "quake"
+					or result.abilityId == "whirlpool"
+				then
 					self._hasUsedPower = true
 				elseif result.abilityId == "brood" then
 					self._hasCalledBrood = true

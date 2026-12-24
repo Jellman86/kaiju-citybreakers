@@ -21,6 +21,7 @@ local AMBIENCE: { [string]: { asset: string, volume: number } } = {
 	City = { asset = "rbxassetid://9114531425", volume = 0.2 },
 	Country = { asset = "rbxassetid://9112835056", volume = 0.3 },
 	Sea = { asset = "rbxassetid://9112878496", volume = 0.16 },
+	Deep = { asset = "rbxassetid://9112889917", volume = 0.42 },
 }
 local MUSIC: { [string]: { asset: string, volume: number } } = {
 	Mobilize = { asset = "rbxassetid://9045942872", volume = 0.2 },
@@ -84,6 +85,7 @@ local function stepBeds(beds: { [string]: Bed }, dt: number)
 end
 
 function AudioController:_updateAmbience(position: Vector3)
+	local deep = WorldPlan.IsDeep(position.X)
 	local urban = 0
 	for _, city in WorldPlan.Get().cities do
 		local distance = ((city.center - position) * Vector3.new(1, 0, 1)).Magnitude
@@ -91,10 +93,14 @@ function AudioController:_updateAmbience(position: Vector3)
 	end
 	local coast = math.clamp((150 - WorldPlan.CoastDistance(position.X, position.Z)) / 170, 0, 1)
 	local height = math.clamp(1 - (position.Y - 120) / 500, 0.25, 1)
+	if deep then
+		coast = 0
+	end
 	local levels = {
 		City = urban * height,
-		Country = (1 - urban) * (1 - coast) * height,
+		Country = if deep then 0 else (1 - urban) * (1 - coast) * height,
 		Sea = coast * height,
+		Deep = if deep then 1 - urban * 0.6 else 0,
 	}
 	for name, bed in self._ambience do
 		bed.target = AMBIENCE[name].volume * levels[name]

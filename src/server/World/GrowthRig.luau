@@ -142,15 +142,76 @@ local GROWTHS: { [string]: { [string]: { Growth } } } = {
 			},
 		},
 	},
+	maelgrim = {
+		[KaijuGrowth.Smash] = {
+			{
+				piece = "GrowthFist",
+				limb = "Hand",
+				at = v3(0, -1.8, -1),
+				size = 1.15,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Power] = {
+			{
+				piece = "GrowthCrystal",
+				limb = "UpperTorso",
+				at = v3(5, 11, 4.6),
+				turn = v3(0, 0, -18),
+				size = 0.85,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Hide] = {
+			{
+				piece = "GrowthPlate",
+				limb = "UpperArm",
+				at = v3(3.4, 1.2, 0),
+				size = 0.8,
+				pair = true,
+			},
+			{
+				piece = "GrowthPlate",
+				limb = "UpperLeg",
+				at = v3(3.4, 0.6, 0),
+				size = 0.7,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Core] = {
+			{ piece = "GrowthCore", limb = "LowerTorso", at = v3(0, 0, -4.4), size = 0.72 },
+		},
+		[KaijuGrowth.Stride] = {
+			{
+				piece = "GrowthSpur",
+				limb = "LowerLeg",
+				at = v3(0.6, 0.4, 3.2),
+				size = 0.92,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Pulse] = {
+			{
+				piece = "GrowthRod",
+				limb = "UpperTorso",
+				at = v3(8.6, 7.4, 3.4),
+				turn = v3(0, 0, -30),
+				size = 0.85,
+				pair = true,
+			},
+		},
+	},
 }
 -- What burns inside them, and the shade of the stone around it.
 local GLOWS: { [string]: Color3 } = {
 	brontide = Color3.fromRGB(196, 124, 255),
 	tecton = Color3.fromRGB(255, 118, 22),
+	maelgrim = Color3.fromRGB(70, 255, 226),
 }
 local STONES: { [string]: Color3 } = {
 	brontide = Color3.fromRGB(214, 206, 232),
 	tecton = Color3.fromRGB(150, 144, 150),
+	maelgrim = Color3.fromRGB(150, 178, 176),
 }
 -- Limbs that come in twos.
 local SIDED =

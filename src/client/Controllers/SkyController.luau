@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Realm = require(script.Parent.Parent.World.Realm)
 
 local SkyController = {}
 SkyController.__index = SkyController
@@ -71,6 +72,36 @@ local MOODS: { Mood } = {
 		density = 0.3,
 	},
 }
+-- Under the sea there is no sunset: it only gets darker.
+local DEEP_MOODS: { Mood } = {
+	{
+		at = 0,
+		clock = 13.2,
+		brightness = 3.1,
+		sun = rgb(190, 236, 232),
+		ambient = rgb(128, 176, 186),
+		air = rgb(70, 168, 184),
+		decay = rgb(18, 74, 104),
+		haze = 2.6,
+		density = 0.41,
+	},
+	{
+		at = 1,
+		clock = 15.4,
+		brightness = 2.5,
+		sun = rgb(122, 176, 214),
+		ambient = rgb(108, 138, 170),
+		air = rgb(44, 104, 146),
+		decay = rgb(14, 40, 78),
+		haze = 2.8,
+		density = 0.44,
+	},
+}
+-- The surface seen from the bottom (assets/sky/sea_sky.py). The picture is the same
+-- after a quarter turn, so one does for all four sides.
+local SEA_ABOVE = "rbxassetid://117202782948542"
+local SEA_AROUND = "rbxassetid://114199742520391"
+local SEA_BELOW = "rbxassetid://126377638203875"
 -- Moving the sun redraws every shadow, so it moves in small steps.
 local STEP = 0.004
 local CHECK_SECONDS = 0.25
@@ -80,17 +111,46 @@ function SkyController.new(roundController: any)
 	return setmetatable({
 		_roundController = roundController,
 		_connection = nil :: RBXScriptConnection?,
+		_realm = nil :: RBXScriptConnection?,
 		_applied = -1,
 		_wanted = 0,
 		_clock = 0,
 	}, SkyController)
 end
 
+local seaSky: Sky? = nil
+
+-- The sky over the island comes back by itself when this one is taken away.
+local function showSea(isDeep: boolean)
+	if not isDeep then
+		if seaSky then
+			seaSky:Destroy()
+			seaSky = nil
+		end
+		return
+	elseif seaSky then
+		return
+	end
+	local sky = Instance.new("Sky")
+	sky.Name = "SeaAbove"
+	sky.SkyboxUp = SEA_ABOVE
+	sky.SkyboxDn = SEA_BELOW
+	sky.SkyboxBk = SEA_AROUND
+	sky.SkyboxFt = SEA_AROUND
+	sky.SkyboxLf = SEA_AROUND
+	sky.SkyboxRt = SEA_AROUND
+	sky.CelestialBodiesShown = false
+	sky.StarCount = 0
+	sky.Parent = Lighting
+	seaSky = sky
+end
+
 local function apply(progress: number)
-	local before, after = MOODS[1], MOODS[#MOODS]
-	for index = 1, #MOODS - 1 do
-		if progress >= MOODS[index].at and progress <= MOODS[index + 1].at then
-			before, after = MOODS[index], MOODS[index + 1]
+	local moods = if Realm.IsDeep() then DEEP_MOODS else MOODS
+	local before, after = moods[1], moods[#moods]
+	for index = 1, #moods - 1 do
+		if progress >= moods[index].at and progress <= moods[index + 1].at then
+			before, after = moods[index], moods[index + 1]
 			break
 		end
 	end
@@ -108,6 +168,7 @@ local function apply(progress: number)
 		atmosphere.Decay = before.decay:Lerp(after.decay, t)
 		atmosphere.Haze = blend(before.haze, after.haze)
 		atmosphere.Density = blend(before.density, after.density)
+		atmosphere.Glare = if Realm.IsDeep() then 0 else 0.35
 	end
 end
 
@@ -132,6 +193,10 @@ function SkyController:_step(dt: number)
 end
 
 function SkyController:Start()
+	self._realm = Realm.Observe(function()
+		showSea(Realm.IsDeep())
+		apply(math.max(self._applied, 0))
+	end)
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self._clock += dt
 		local rewinding = self._applied > self._wanted + STEP
@@ -143,10 +208,15 @@ function SkyController:Start()
 end
 
 function SkyController:Destroy()
+	if self._realm then
+		self._realm:Disconnect()
+		self._realm = nil
+	end
 	if self._connection then
 		self._connection:Disconnect()
 		self._connection = nil
 	end
+	showSea(false)
 end
 
 return SkyController

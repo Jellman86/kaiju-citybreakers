@@ -12,6 +12,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local FactoryConsole = require(script.Parent.Parent.World.FactoryConsole)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -1003,7 +1004,7 @@ function FactoryService:_spawnVehicle(
 		warn(`[FactoryService] {record.id} has no {archetype} spawn marker`)
 		return nil
 	end
-	local build = VehicleKit.Build(unit)
+	local build = VehicleKit.Build(unit, MapRoster.InPlay().id == WorldPlan.Deep.id)
 	local model, rootPart = build.model, build.root
 	local driverSeat, driverPrompt = build.driverSeat, build.driverPrompt
 	record.spawnSequence += 1
@@ -1631,8 +1632,7 @@ function FactoryService:_refreshCoreStatuses(now: number)
 		}
 	end
 
-	local plan = WorldPlan.Get()
-	for _, city in plan.cities do
+	for _, city in WorldPlan.CitiesOf(MapRoster.InPlay().id) do
 		local info = coreHealthByCity[city.cityId]
 		local status: UnitTactics.AiCityStatus = {
 			cityId = city.cityId,
@@ -2097,9 +2097,9 @@ function FactoryService:_refreshScreens(now: number)
 end
 
 function FactoryService:_collectScoutSettlements(): { UnitTactics.SearchSettlement }
-	local plan = WorldPlan.Get()
+	local mapId = MapRoster.InPlay().id
 	local settlements: { UnitTactics.SearchSettlement } = {}
-	for _, city in plan.cities do
+	for _, city in WorldPlan.CitiesOf(mapId) do
 		local status = self._coreStatusByCity[city.cityId]
 		table.insert(settlements, {
 			id = city.cityId,
@@ -2108,7 +2108,10 @@ function FactoryService:_collectScoutSettlements(): { UnitTactics.SearchSettleme
 			isStanding = if status then status.standing else true,
 		})
 	end
-	for _, town in plan.towns do
+	for _, town in WorldPlan.Get().towns do
+		if town.region ~= mapId then
+			continue
+		end
 		table.insert(settlements, {
 			id = town.cityId,
 			position = town.center,
@@ -3155,7 +3158,7 @@ function FactoryService:GetLookouts(): { { name: string, position: Vector3, sigh
 	for _, record in self._vehicles do
 		if record.health > 0 and record.ownerTeam == FactoryContract.Team.Human then
 			table.insert(lookouts, {
-				name = record.unit.label,
+				name = UnitContract.Label(record.unit, MapRoster.InPlay().id == WorldPlan.Deep.id),
 				position = record.rootPart.Position,
 				sight = record.unit.sight,
 			})

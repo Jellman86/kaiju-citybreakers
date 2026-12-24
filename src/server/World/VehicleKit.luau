@@ -26,6 +26,11 @@ local GUNSHIP_MIDDLE = 7
 local GUNSHIP_ROTOR = 12.3
 local GUNSHIP_TAIL_ROTOR = Vector3.new(1.3, 10, 20)
 local TURRET_RING = 6.9
+-- The screws of the submarines: where they turn, and how much of the full size.
+local ASTERN = CFrame.Angles(math.pi / 2, 0, 0)
+local HAWK_SCREW = CFrame.new(0, 6.3, 18.4) * ASTERN
+local HAWK_SCREW_SCALE = 0.82
+local SEA_SCOUT_SCREW_SCALE = 0.62
 
 local VehicleKit = {}
 
@@ -71,13 +76,20 @@ local function lights(model: Model, prop: string, frame: CFrame, scale: number)
 end
 
 -- A small four-rotor drone with one bright eye, easy to pick out against the sky.
-local function buildScout(model: Model, scale: number): BasePart
-	local body = piece(model, "Drone", "Fuselage", CFrame.identity, scale)
-	lights(model, "Drone", CFrame.identity, scale)
+local function buildScout(model: Model, scale: number, isDeep: boolean): BasePart
+	local prop = if isDeep then "SeaScout" else "Drone"
+	local body = piece(model, prop, "Fuselage", CFrame.identity, scale)
+	lights(model, prop, CFrame.identity, scale)
 	for x = -1, 1, 2 do
 		for z = -1, 1, 2 do
 			local at = CFrame.new(Vector3.new(x * 4.1, 1, z * 3.5) * scale)
-			piece(model, "DroneBlades", "Rotor", at * CFrame.Angles(0, x * z * 0.6, 0), scale)
+			piece(
+				model,
+				if isDeep then "SeaScrew" else "DroneBlades",
+				"Rotor",
+				at * CFrame.Angles(0, x * z * 0.6, 0),
+				if isDeep then scale * SEA_SCOUT_SCREW_SCALE else scale
+			)
 		end
 	end
 	return body
@@ -87,7 +99,8 @@ end
 local function addSeat(
 	model: Model,
 	unit: UnitContract.Definition,
-	at: Vector3
+	at: Vector3,
+	isDeep: boolean
 ): (VehicleSeat, ProximityPrompt)
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
@@ -107,7 +120,9 @@ local function addSeat(
 	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt.Name = VehicleContract.Authoring.DriverPromptName
 	prompt.ActionText =
-		`{if unit.archetype == "Tank" then "Drive" else "Fly"} {string.lower(unit.label)}`
+		`{if isDeep or unit.archetype == "Tank" then "Drive" else "Fly"} {string.lower(
+			UnitContract.Label(unit, isDeep)
+		)}`
 	prompt.ObjectText = "Your unit"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
@@ -119,7 +134,8 @@ local function addSeat(
 	return seat, prompt
 end
 
-function VehicleKit.Build(unit: UnitContract.Definition): Build
+-- In The Deep whatever would fly is a submarine instead. It moves just the same.
+function VehicleKit.Build(unit: UnitContract.Definition, isDeep: boolean): Build
 	local archetype = unit.archetype
 	local model = Instance.new("Model")
 	model.Name = unit.id
@@ -137,7 +153,7 @@ function VehicleKit.Build(unit: UnitContract.Definition): Build
 	local driverPrompt: ProximityPrompt? = nil
 	local scale = unit.scale
 	if unit.id == "Scout" then
-		aimPart = buildScout(model, scale)
+		aimPart = buildScout(model, scale, isDeep)
 	elseif archetype == VehicleContract.Archetype.Tank then
 		local siege = unit.id == "SiegeTank"
 		piece(model, "TankBody", "Hull", CFrame.identity, scale)
@@ -160,20 +176,27 @@ function VehicleKit.Build(unit: UnitContract.Definition): Build
 		)
 		aimPart = turret
 		barrelPart = barrel
-		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * scale)
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * scale, isDeep)
 	else
 		local foot = CFrame.new(0, -GUNSHIP_MIDDLE * scale, 0)
-		aimPart = piece(model, "Gunship", "Fuselage", foot, scale)
-		lights(model, "Gunship", foot, scale)
-		piece(model, "HeliBlades", "Rotor", foot * CFrame.new(0, GUNSHIP_ROTOR * scale, 0), scale)
-		piece(
-			model,
-			"TailBlades",
-			"TailRotor",
-			foot * CFrame.new(GUNSHIP_TAIL_ROTOR * scale),
-			scale
-		)
-		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 0.4, -3))
+		local prop = if isDeep then "SeaHawk" else "Gunship"
+		aimPart = piece(model, prop, "Fuselage", foot, scale)
+		lights(model, prop, foot, scale)
+		if isDeep then
+			local screw = HAWK_SCREW.Rotation + HAWK_SCREW.Position * scale
+			piece(model, "SeaScrew", "Rotor", foot * screw, scale * HAWK_SCREW_SCALE)
+		else
+			local top = foot * CFrame.new(0, GUNSHIP_ROTOR * scale, 0)
+			piece(model, "HeliBlades", "Rotor", top, scale)
+			piece(
+				model,
+				"TailBlades",
+				"TailRotor",
+				foot * CFrame.new(GUNSHIP_TAIL_ROTOR * scale),
+				scale
+			)
+		end
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 0.4, -3), isDeep)
 	end
 	model.PrimaryPart = root
 	for _, descendant in model:GetDescendants() do

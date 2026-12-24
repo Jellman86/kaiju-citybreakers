@@ -100,7 +100,7 @@ function CityCoreService.new(
 	self._releasePlayerControl = nil :: ((player: Player) -> ())?
 	self._assignedCities = {} :: { [number]: string }
 	self._lastEvacuateAt = {} :: { [Player]: number }
-	self._rotation = math.random(0, #CityCoreContract.CityOrder - 1)
+	self._rotation = math.random(0, 3)
 	return self
 end
 
@@ -228,7 +228,7 @@ function CityCoreService:IsPerkActive(perkName: string): boolean
 	return false
 end
 
-function CityCoreService:ResetForRound(defenders: { Player }): { [string]: string }
+function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { [string]: string }
 	self:_clearBeacons()
 	-- A city that sits this round out must not still look like a core in play.
 	for _, record in self._cores do
@@ -248,11 +248,9 @@ function CityCoreService:ResetForRound(defenders: { Player }): { [string]: strin
 	local assignedCities = {} :: { [string]: string }
 	-- Activate 1..4 cities deterministically based on defender count (1 in solo
 	-- mode against AI city, up to 4 when 4 defenders join).
-	local activeCount = math.clamp(
-		if #defenders > 0 then #defenders else Config.Round.SoloAiCityCount,
-		1,
-		#CityCoreContract.CityOrder
-	)
+	local order = CityCoreContract.CitiesOf(mapId)
+	local activeCount =
+		math.clamp(if #defenders > 0 then #defenders else Config.Round.SoloAiCityCount, 1, #order)
 	self._isSoloAiCity = #defenders == 0
 
 	for _, player in Players:GetPlayers() do
@@ -262,8 +260,7 @@ function CityCoreService:ResetForRound(defenders: { Player }): { [string]: strin
 
 	for index = 1, activeCount do
 		-- Rotate which cities are in play so short-handed rounds see them all.
-		local def =
-			CityCoreContract.CityOrder[(index + self._rotation - 1) % #CityCoreContract.CityOrder + 1]
+		local def = order[(index + self._rotation - 1) % #order + 1]
 		if not def then
 			break
 		end

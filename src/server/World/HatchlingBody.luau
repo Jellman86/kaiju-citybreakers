@@ -95,6 +95,36 @@ local function stormwing(mob: BroodContract.Mob, accent: Color3)
 	end)
 end
 
+-- A ray that glows from below, with a lit sting at the end of its tail.
+local function rayling(mob: BroodContract.Mob, accent: Color3)
+	assemble(mob, function(model)
+		local shine = accent:Lerp(Color3.new(1, 1, 1), 0.35)
+		local function tint(piece: BasePart, name: string)
+			piece.Name = name
+			local sheet = piece:FindFirstChildOfClass("SurfaceAppearance")
+			if sheet then
+				sheet.Color = shine
+			end
+		end
+		tint(PropPieces.Place("Ray", CFrame.identity, model), "Ray")
+		for _, side in { "Left", "Right" } do
+			tint(PropPieces.Place(`RayWing{side}`, CFrame.identity, model), `Wing{side}`)
+		end
+		for _, light in
+			{ { Vector3.new(0, -0.7, -0.6), 1.7 }, { Vector3.new(0, 0.1, 8), 1.1 } } :: { { any } }
+		do
+			local glow = Instance.new("Part")
+			glow.Name = "Glow"
+			glow.Shape = Enum.PartType.Ball
+			glow.Size = Vector3.one * light[2]
+			glow.Position = light[1]
+			glow.Color = accent
+			glow.Material = Enum.Material.Neon
+			glow.Parent = model
+		end
+	end)
+end
+
 -- A boulder with a temper: broken rock over a hot middle that shows at the joins.
 local function rumbler(mob: BroodContract.Mob, accent: Color3)
 	assemble(mob, function(model)
@@ -122,7 +152,11 @@ function HatchlingBody.PublishAll(createStatue: (kaijuId: string) -> Model?)
 				rumbler(mob, kind.accent)
 				continue
 			elseif mob.move == "Fly" then
-				stormwing(mob, kind.accent)
+				if mob.id == "Rayling" then
+					rayling(mob, kind.accent)
+				else
+					stormwing(mob, kind.accent)
+				end
 				continue
 			end
 			local statue = createStatue(kind.id)

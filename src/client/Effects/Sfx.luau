@@ -75,6 +75,10 @@ local COMET = { clip(9125445726, 0.7, 1.3) }
 local ARC = { clip(9114524356, 0.2, 1.1) }
 local DIESEL = { clip(9114776377, 2, 2.4) }
 local WINGS = { clip(9125738421, 0.8, 3) }
+local GLASS = { clip(9114590265, 0, 1.4), clip(9113966327, 0, 1.2) }
+local WHALE = { clip(9126210261, 0, 1.6), clip(9126210253, 0, 1.6), clip(9126210358, 0, 1.6) }
+local GUSH = { clip(9120549564, 1, 1.4) }
+local BUBBLE = { clip(9113604121, 0, 2), clip(9113604075, 0, 2) }
 local PULSE = "rbxassetid://9119845261"
 local ROTOR = "rbxassetid://9117114723"
 
@@ -112,6 +116,51 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = LION, volume = 1.5, speed = range(0.42, 0.48), length = 4 },
 			{ assets = ROAR, volume = 0.7, speed = range(0.34, 0.38) },
 			{ assets = STOMP, volume = 0.6, speed = range(0.5), length = 3 },
+		},
+	},
+	-- Maelgrim sings before it roars.
+	RoarMaelgrim = {
+		range = 2600,
+		gap = 2,
+		layers = {
+			{ assets = WHALE, volume = 1.4, speed = range(0.62, 0.7), length = 4.5 },
+			{ assets = ROAR, volume = 1, speed = range(0.5, 0.55), delay = 0.35 },
+			{ assets = BUBBLE, volume = 0.5, speed = range(0.6), length = 3 },
+		},
+	},
+	WhaleSong = {
+		range = 1700,
+		gap = 10,
+		layers = { { assets = WHALE, volume = 0.7, speed = range(0.8, 0.95), length = 9 } },
+	},
+	-- The glass over a city coming down.
+	DomeBreak = {
+		range = 2200,
+		gap = 0.3,
+		layers = {
+			{ assets = GLASS, volume = 1.5, speed = range(0.62, 0.72) },
+			{ assets = GLASS, volume = 1, speed = range(0.42, 0.5), delay = 0.2 },
+			{ assets = GUSH, volume = 1, speed = range(0.6), length = 4 },
+			{ assets = { BOOM }, volume = 0.9, speed = range(0.4), length = 2 },
+		},
+	},
+	-- Water turning faster and faster, then everything thrown out of it.
+	WhirlpoolStart = {
+		range = 1300,
+		gap = 0.5,
+		layers = {
+			{ assets = GUSH, volume = 1.3, speed = range(0.8, 0.9), length = 2.6 },
+			{ assets = BUBBLE, volume = 0.9, speed = range(0.8), length = 2.4 },
+			{ assets = ROAR, volume = 0.8, speed = range(0.6), length = 1.5 },
+		},
+	},
+	WhirlpoolBurst = {
+		range = 1500,
+		gap = 0.4,
+		layers = {
+			{ assets = { SPLASH }, volume = 1.5, speed = range(0.34, 0.4) },
+			{ assets = { BOOM }, volume = 1, speed = range(0.42, 0.48), length = 2 },
+			{ assets = GUSH, volume = 0.9, speed = range(0.7), length = 2.5 },
 		},
 	},
 	Charge = {
@@ -625,7 +674,13 @@ end
 
 -- Each kaiju has a voice of its own.
 function Sfx.Roar(kaijuId: string, position: Vector3)
-	Sfx.Play(if kaijuId == "tecton" then "RoarTecton" else "Roar", position)
+	Sfx.Play(
+		if kaijuId == "tecton"
+			then "RoarTecton"
+			elseif kaijuId == "maelgrim" then "RoarMaelgrim"
+			else "Roar",
+		position
+	)
 end
 
 -- Fetches every recording early so the first stomp is not silent.

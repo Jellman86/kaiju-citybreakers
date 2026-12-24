@@ -28,7 +28,8 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 ## C. Bigger
 
 - [x] **C1. A map about twice the size.**
-- [ ] **C2. An underwater area**, with something like a sunken base, and a kaiju that sometimes comes out of the sea.
+- [x] **C2. An underwater area**, with something like a sunken base, and a kaiju that sometimes comes out of the sea.
+  - It is a map of its own, **The Deep**: four cities under glass domes, four outposts, reefs, wrecks and hot vents. Its kaiju is Maelgrim, which wakes in a rift, burns with a cold beam and drags things into a whirlpool. Commanders drive submarines there instead of helicopters.
 - [x] **C3. A laser pointer that calls in an airstrike**: hold it on the kaiju long enough and bombers fly in from off the map. Losing the target spoils the strike.
   - Three bombers, nine bombs, about a tenth of a kaiju's health when they land well. Then 45 seconds before the next.
 - [x] **C4. A map to choose**, because this will not be the only one, and a starting area where everything a player picks is spaced out and makes sense.
@@ -37,7 +38,7 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
   - The map with the most votes wins. The kaiju is drawn at random from everybody who asked to be one.
 - [x] **C5. Each map has its own kaiju, and each kaiju its own lair.** Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak. The sea is kept for an underwater kaiju on a map of its own.
 
-- [ ] **C6. Birds** burst out of the trees when the kaiju walks past (done, with gulls over the harbour), and **shoals of fish** move about under water (with C2). *(Asked for later the same day.)*
+- [x] **C6. Birds** burst out of the trees when the kaiju walks past (with gulls over the harbour), and **shoals of fish** move about under water. *(Asked for later the same day.)*
   - Roblox has no custom shaders. Each player's own device draws and moves the flocks, so they cost the server nothing.
 
 ## D. Polish
@@ -50,7 +51,7 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 ## E. Who can play
 
 - [ ] **E1. The game should be open to young children, not 16 and over.** The content is meant to suit a Minimal or Mild label. The limit is Roblox's rule for games that have not been evaluated, not a judgement of this one. The steps are in `RELEASE.md` under "Who can play it". The ID check, the questionnaire and the refundable fee are the owner's to do.
-  - Before the questionnaire: go through every attack, sound, word and picture against Roblox's Minimal and Mild descriptions, and draft the answers for the owner.
+  - The game was checked against Roblox's descriptions, and suggested answers are in [CONTENT_RATING.md](CONTENT_RATING.md). The likely result is Mild, which reaches ages 5 and up. **What is left is the owner's.**
 
 ## F. Sound
 

@@ -31,6 +31,7 @@ export type ClipName =
 	| "Quake"
 	| "Roar"
 	| "Clap"
+	| "Whirl"
 	| "Raise"
 	| "TossLeft"
 	| "TossRight"
@@ -185,6 +186,40 @@ local CLIPS: { [string]: Clip } = {
 				ease = smooth,
 			},
 			{ at = combat.ClapWindupSeconds + 0.7, pose = REST, ease = smooth },
+		},
+	},
+	-- Winds both arms up round its head, then throws the water down and leans on it.
+	Whirl = {
+		impactAt = combat.WhirlpoolWindupSeconds,
+		keys = {
+			{
+				at = combat.WhirlpoolWindupSeconds * 0.45,
+				pose = pose(v3(14, 38, 0), v3(12, -20, 0), v3(104, 0, 52), v3(40, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = combat.WhirlpoolWindupSeconds,
+				pose = pose(
+					v3(-22, -30, 0),
+					v3(16, 16, 0),
+					v3(74, 0, 8),
+					v3(6, 0, 0),
+					v3(24, 0, 0)
+				),
+				ease = easeIn,
+			},
+			{
+				at = combat.WhirlpoolWindupSeconds + 0.7,
+				pose = pose(
+					v3(-16, -8, 0),
+					v3(12, 4, 0),
+					v3(66, 0, 18),
+					v3(12, 0, 0),
+					v3(18, 0, 0)
+				),
+				ease = smooth,
+			},
+			{ at = combat.WhirlpoolWindupSeconds + 1.3, pose = REST, ease = smooth },
 		},
 	},
 	-- Digs both hands in and hauls the street up with them, then holds it there.

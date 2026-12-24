@@ -1,6 +1,6 @@
 --!strict
 
--- Brontide's lightning beam. It gathers in the mouth, bursts out, then pours along
+-- The beam: Brontide's lightning, or the cold light Maelgrim keeps in its throat. It gathers in the mouth, bursts out, then pours along
 -- a white-hot core inside a violet glow, scorching whatever it is dragged across.
 -- Each firing kaiju on screen owns one of these, drawn every frame from the live
 -- mouth, so the beam stays attached to the jaw however the body moves.
@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local DustPool = require(script.Parent.DustPool)
 local Sfx = require(script.Parent.Sfx)
 
@@ -43,6 +44,19 @@ local FORK_SEGMENTS = 9
 local FORK_REACH = 7
 local FORK_INTERVAL = 0.05
 local VIOLET = rgb(160, 108, 255)
+-- Everything here is painted for lightning; another kaiju's beam is the same colours
+-- moved this far round the wheel.
+local HUE_SHIFT: { [string]: number } = { maelgrim = -0.29 }
+-- What Focused Power turns the two outer layers.
+local HOT = table.freeze({
+	{ rgb(196, 30, 150), rgb(255, 92, 168) },
+	{ rgb(255, 120, 190), rgb(255, 206, 160) },
+})
+local LAYERS = table.freeze({
+	{ rgb(86, 24, 168), rgb(198, 86, 255) },
+	{ rgb(168, 78, 255), rgb(232, 176, 255) },
+	{ rgb(255, 250, 255), rgb(246, 222, 255) },
+})
 local PALE = rgb(250, 230, 255)
 local SCORCHES = 26
 local SCORCH_SPACING = 7
@@ -135,7 +149,7 @@ function BeamVisual:_ensure(): Vfx
 		return existing
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "BrontideBeam"
+	folder.Name = "KaijuBeam"
 	folder.Parent = workspace
 	local mouth = Instance.new("Attachment")
 	mouth.Name = "BeamMouth"
@@ -147,23 +161,23 @@ function BeamVisual:_ensure(): Vfx
 	local beams = {} :: { Beam }
 	for index, look in
 		{
-			{ rgb(86, 24, 168), rgb(198, 86, 255), 0.86, 0 },
-			{ rgb(168, 78, 255), rgb(232, 176, 255), 0.5, 0.02 },
-			{ rgb(255, 250, 255), rgb(246, 222, 255), 0, 0.04 },
+			{ 0.86, 0 },
+			{ 0.5, 0.02 },
+			{ 0, 0.04 },
 		}
 	do
 		local beam = Instance.new("Beam")
 		beam.Name = `Layer{index}`
 		beam.Attachment0 = mouth
 		beam.Attachment1 = impact
-		beam.Color = ColorSequence.new(look[1] :: Color3, look[2] :: Color3)
-		beam.Transparency = NumberSequence.new(look[3] :: number)
+		beam.Color = ColorSequence.new(LAYERS[index][1], LAYERS[index][2])
+		beam.Transparency = NumberSequence.new(look[1])
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
 		beam.Brightness = 5
 		beam.FaceCamera = true
 		beam.Segments = 12
-		beam.ZOffset = look[4] :: number
+		beam.ZOffset = look[2]
 		beam.Enabled = false
 		beam.Parent = mouth
 		beams[index] = beam
@@ -243,6 +257,27 @@ function BeamVisual:_ensure(): Vfx
 	}
 	self._vfx = vfx
 	return vfx
+end
+
+local function paint(vfx: Vfx, shift: number, isHot: boolean)
+	local function mix(color: Color3): Color3
+		local hue, saturation, value = color:ToHSV()
+		return Color3.fromHSV((hue + shift) % 1, saturation, value)
+	end
+	for index, beam in vfx.beams do
+		local colors = if isHot then HOT[index] or LAYERS[index] else LAYERS[index]
+		beam.Color = ColorSequence.new(mix(colors[1]), mix(colors[2]))
+	end
+	for _, emitter in { vfx.gather, vfx.spray, vfx.stream, vfx.sparks } do
+		emitter.Color = ColorSequence.new(mix(PALE), mix(rgb(148, 58, 236)))
+	end
+	for _, glow in { vfx.mouthLight, vfx.impactLight } do
+		glow.Color = mix(rgb(204, 128, 255))
+	end
+	vfx.halo.Color = mix(VIOLET)
+	for _, fork in vfx.forks do
+		fork.Color = mix(VIOLET)
+	end
 end
 
 -- Redraws the forks along new jagged paths that start and end on the beam.
@@ -479,12 +514,7 @@ function BeamVisual:Charge(character: Model, seconds: number, trace: Trace?)
 	self._character = character
 	local hot = KaijuGrowth.Has(character, KaijuGrowth.Power)
 	self._scale = KaijuGrowth.Size(character) * (if hot then 1.4 else 1)
-	vfx.beams[1].Color = if hot
-		then ColorSequence.new(rgb(196, 30, 150), rgb(255, 92, 168))
-		else ColorSequence.new(rgb(86, 24, 168), rgb(198, 86, 255))
-	vfx.beams[2].Color = if hot
-		then ColorSequence.new(rgb(255, 120, 190), rgb(255, 206, 160))
-		else ColorSequence.new(rgb(168, 78, 255), rgb(232, 176, 255))
+	paint(vfx, HUE_SHIFT[KaijuRoster.Of(character).id] or 0, hot)
 	vfx.sparks.Size = sizes(3.2 * self._scale, 1.6 * self._scale, 0)
 	vfx.smoke.Size = sizes(5 * self._scale, 13 * self._scale, 18 * self._scale)
 	self._trace = trace
