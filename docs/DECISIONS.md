@@ -480,3 +480,11 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Measured** with `SceneAnalysisService` in Studio, Central City, middle of a round, worst of 18 views from street, kaiju and gunship height: 585 draw calls and 473,000 triangles without shadows. All client scripts together hold 6 MB.
 - **Basis:** Roblox gives about 600 draw calls and 800,000 triangles as the range where most devices hold 60 FPS, and advises excluding shadows. The city already reuses meshes, streams, and keeps cosmetic parts on the client, as its [guide](https://create.roblox.com/docs/performance-optimization/improve) recommends.
 - **Unproven:** frame rate and memory on a real iPad, phone or console. Studio on a laptop cannot show either.
+
+## 2026-12-24 — A lobby to stay in, and asking instead of assigning
+
+- **Basis:** the owner asked for a lobby where people can chill, with places to watch from, and for steps that pick the map, the side and the kaiju. The rest is a hypothesis.
+- **Nobody is made to play.** The game used to put everybody present into the next round. Now a round starts only when somebody is in line.
+- **The kaiju is drawn only from those who asked,** and whoever has waited longest goes first. If nobody asked, the computer plays it. Measure: how often a player who asks gets the part, and how many rounds the computer plays it with two or more people present.
+- **Kaiju belong to maps.** A vote for a map also decides which kaiju can be picked, so a player whose map loses the vote may play a different kaiju. The card says so. Measure: whether testers are surprised.
+- **Three steps, not one page.** Measure: seconds from stepping on the pad to being in line, and how many step off again first. Provisional target: under 15 seconds the first time.

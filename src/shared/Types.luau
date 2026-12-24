@@ -44,6 +44,10 @@ export type RoundSnapshot = {
 	kaijuHealth: number?,
 	kaijuMaxHealth: number?,
 	isSoloAiCity: boolean?,
+	mapId: string?,
+	-- In a countdown: whether the sides have been drawn yet, or players are still
+	-- joining in, and who asked to be the kaiju.
+	drawn: boolean?,
 	diceCandidates: { string }?,
 	assignedCities: { [string]: string }?,
 	coreSnapshots: { CoreSnapshot }?,
@@ -53,10 +57,11 @@ export type RoundSnapshot = {
 }
 
 export type PlayerSettingsPayload = {
-	kaijuOptOut: boolean?,
-	kaijuChoice: string?,
-	startNow: boolean?,
-	-- Whether the tutorial is open.
+	-- What somebody chose in the lobby, or that they would rather stay there.
+	play: { map: string, side: string, kaiju: string? }?,
+	sitOut: boolean?,
+	-- Whether the chooser is open, and whether the tutorial is.
+	choosing: boolean?,
 	reading: boolean?,
 }
 

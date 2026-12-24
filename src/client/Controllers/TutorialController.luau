@@ -2,7 +2,7 @@
 
 -- How to play, in pictures: five pages for each side, with the buttons of whatever
 -- the player is holding. Opened from the big button on the command deck or from
--- the settings. A round with nobody else in it waits until it is closed.
+-- the settings. A game about to begin waits a while for whoever is reading.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +10,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -261,7 +262,7 @@ function TutorialController.Open()
 	local gui = screen or build()
 	screen = gui
 	-- The side they have picked is the one they are about to need.
-	side = if player:GetAttribute("KaijuOptOut") == true then "Commander" else "Kaiju"
+	side = if LobbyContract.SideOf(player) == "Commander" then "Commander" else "Kaiju"
 	index = 1
 	render()
 	gui.Enabled = true

@@ -26,8 +26,8 @@ export type RoundHooks = {
 	hasParticipants: () -> boolean,
 	getKaijuHealth: () -> (number?, number?),
 	getKaijuKind: (() -> string)?,
+	getMapId: (() -> string)?,
 	getNotice: (() -> string?)?,
-	onSnapshotPublished: ((snapshot: RoundSnapshot) -> ())?,
 }
 
 local RoundService = {}
@@ -44,7 +44,7 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._activeStartedAt = 0
 	self._sequence = 0
 	self._roundNumber = 0
-	self._redraws = 0
+	self._drawn = false
 	self._winnerTeam = "None" :: WinnerTeam
 	self._winReason = nil :: string?
 	self._earlyEndReason = nil :: string?
@@ -61,7 +61,6 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._running = false
 	self._abandoned = false
 	self._starting = false
-	self._reader = nil :: Player?
 	self._playerAddedConnection = nil :: RBXScriptConnection?
 
 	return self
@@ -143,6 +142,8 @@ function RoundService:_snapshot(): RoundSnapshot
 		kaijuHealth = kaijuHealth,
 		kaijuMaxHealth = kaijuMaxHealth,
 		isSoloAiCity = self._isSoloAiCity,
+		mapId = if self._hooks and self._hooks.getMapId then self._hooks.getMapId() else nil,
+		drawn = self._drawn,
 		diceCandidates = self._diceCandidates,
 		assignedCities = self._assignedCities,
 		coreSnapshots = coreSnapshots,
@@ -159,9 +160,6 @@ function RoundService:_publish()
 	self._sequence += 1
 	local snapshot = self:_snapshot()
 	self._roundStateRemote:FireAllClients(snapshot)
-	if self._hooks and self._hooks.onSnapshotPublished then
-		self._hooks.onSnapshotPublished(snapshot)
-	end
 end
 
 function RoundService:PublishState()
@@ -264,43 +262,6 @@ function RoundService:_prepareRoles()
 	self._isSoloAiCity = isSoloAiCity
 end
 
--- Whether the draw goes against what somebody has since asked for: the one drawn
--- as the kaiju would rather defend, or nobody was drawn and now somebody is willing.
-function RoundService:_isDrawUnwanted(): boolean
-	local kaiju = if self._kaijuUserId then Players:GetPlayerByUserId(self._kaijuUserId) else nil
-	if kaiju then
-		return kaiju:GetAttribute("KaijuOptOut") == true
-	end
-	for _, player in PlayerReadiness.GetReady() do
-		if player:GetAttribute("KaijuOptOut") ~= true then
-			return true
-		end
-	end
-	return false
-end
-
--- Someone playing alone can change sides during the countdown. With others in
--- the server a draw that suits everybody in it stands, so nobody can reroll it.
-function RoundService:RedrawRoles()
-	if self._phase ~= "Countdown" then
-		return
-	end
-	local alone = #Players:GetPlayers() == 1
-	if not alone and not self:_isDrawUnwanted() then
-		return
-	end
-	self:_prepareRoles()
-	-- The time already waited is not started again, only topped up, and not for
-	-- ever: hopping between the pads must not keep the others waiting.
-	local left = (self._endsAt or 0) - workspace:GetServerTimeNow()
-	local least = if alone then Config.Round.SoloRedrawSeconds else Config.Round.CountdownSeconds
-	self._redraws += 1
-	if not alone and self._redraws > Config.Round.SharedRedraws then
-		least = 1
-	end
-	self:_setPhase("Countdown", math.max(left, least))
-end
-
 -- Somebody who arrived after the start has been given a city.
 function RoundService:RecordLateDefender(player: Player, cityId: string)
 	if self._phase ~= "Active" then
@@ -318,65 +279,71 @@ function RoundService:GetActiveSeconds(): (number, number)
 	return math.max(0, now - self._activeStartedAt), math.max(0, (self._endsAt or now) - now)
 end
 
--- Nobody else is waiting for someone who plays alone, so the round waits while
--- they read how to play.
-function RoundService:SetReading(player: Player, reading: boolean)
-	self._reader = if reading then player elseif self._reader == player then nil else self._reader
-end
-
-function RoundService:_waitForReader()
-	local reader = self._reader
-	if not reader or reader.Parent ~= Players or #Players:GetPlayers() ~= 1 then
-		return
-	end
-	local left = (self._endsAt or 0) - workspace:GetServerTimeNow()
-	if left < Config.Round.ReadingSeconds / 2 then
-		self:_setPhase("Countdown", Config.Round.ReadingSeconds)
-	end
-end
-
--- Someone playing alone can skip the rest of the countdown.
-function RoundService:StartNow()
-	if self._phase ~= "Countdown" or #Players:GetPlayers() ~= 1 then
-		return
-	end
-	local soon = workspace:GetServerTimeNow() + 0.6
-	if self._endsAt and self._endsAt > soon then
-		self._endsAt = soon
-		self:_publish()
-	end
-end
-
--- Whether people have come or gone in a way that spoils the draw: the kaiju left,
--- a commander left their city empty, or somebody arrived in time to take part.
+-- Whether somebody who was drawn has gone. People who arrive after the draw do not
+-- count: it stands, and there is a way into the round for them once it runs.
 function RoundService:_isDrawStale(): boolean
-	local defenders, newcomers, present = 0, 0, 0
-	local kaijuPresent = false
+	local drawn = 0
 	for _, player in PlayerReadiness.GetReady() do
-		present += 1
-		if player.UserId == self._kaijuUserId then
-			kaijuPresent = true
-		elseif self._assignedCities[tostring(player.UserId)] then
-			defenders += 1
-		else
-			newcomers += 1
+		if player.UserId == self._kaijuUserId or self._assignedCities[tostring(player.UserId)] then
+			drawn += 1
 		end
 	end
-	if present == 0 then
-		return false
-	end
-	local expected = 0
+	local expected = if self._kaijuUserId then 1 else 0
 	for _ in self._assignedCities do
 		expected += 1
 	end
-	return (self._kaijuUserId ~= nil and not kaijuPresent)
-		or defenders < expected
-		or (newcomers > 0 and defenders < Config.Round.MaxDefenders)
+	return drawn < expected
+end
+
+function RoundService:_secondsLeft(): number
+	return (self._endsAt or 0) - workspace:GetServerTimeNow()
+end
+
+-- Players join in until the time is up, or until everybody here has.
+function RoundService:_gather(): boolean
+	local openedAt = os.clock()
+	self:_setPhase("Countdown", Config.Round.GatherSeconds)
+	while self._running and self:_secondsLeft() > 0 do
+		local ready = PlayerReadiness.GetReady()
+		if #ready < Config.Round.MinimumPlayers then
+			return false
+		end
+		local waiting = false
+		for _, player in ready do
+			waiting = waiting or not PlayerReadiness.IsBusy(player)
+		end
+		local busy = false
+		for _, player in Players:GetPlayers() do
+			busy = busy or PlayerReadiness.IsBusy(player)
+		end
+		local left = self:_secondsLeft()
+		if busy then
+			if
+				left < Config.Round.ChoosingSeconds - 1
+				and (not waiting or os.clock() - openedAt < Config.Round.GatherMaxSeconds)
+			then
+				self:_setPhase("Countdown", Config.Round.ChoosingSeconds)
+			end
+		elseif left > Config.Round.AllInSeconds and PlayerReadiness.IsEverybodyReady() then
+			self:_setPhase("Countdown", Config.Round.AllInSeconds)
+		end
+		task.wait(0.25)
+	end
+	return #PlayerReadiness.GetReady() >= Config.Round.MinimumPlayers
+end
+
+function RoundService:_draw()
+	self:_prepareRoles()
+	self._drawn = true
+	self:_setPhase("Countdown", Config.Round.RevealSeconds)
 end
 
 function RoundService:_runCountdown(): boolean
 	self._roundNumber += 1
-	self._redraws = 0
+	self._drawn = false
+	self._kaijuUserId, self._kaijuName = nil, nil
+	table.clear(self._diceCandidates)
+	self._assignedCities = {}
 	self._winnerTeam = "None"
 	self._winReason = nil
 	self._earlyEndWinner = nil
@@ -384,26 +351,19 @@ function RoundService:_runCountdown(): boolean
 	self._stage = "Mobilization"
 	self:_clearStats()
 
-	self:_prepareRoles()
-	self:_setPhase(
-		"Countdown",
-		if #Players:GetPlayers() == 1
-			then Config.Round.SoloCountdownSeconds
-			elseif self._roundNumber == 1 then Config.Round.FirstCountdownSeconds
-			else Config.Round.CountdownSeconds
-	)
-
-	-- Read the deadline each time: a solo player switching sides restarts it.
-	while self._running and workspace:GetServerTimeNow() < (self._endsAt or 0) do
+	if not self:_gather() then
+		-- Everyone who was going to play has gone. Wait for somebody.
+		self._abandoned = true
+		return self._running
+	end
+	self:_draw()
+	while self._running and self:_secondsLeft() > 0 do
 		if #PlayerReadiness.GetReady() < Config.Round.MinimumPlayers then
-			-- Everyone who was going to play has gone. Wait for somebody.
 			self._abandoned = true
 			return self._running
 		end
-		self:_waitForReader()
 		if self:_isDrawStale() then
-			self:_prepareRoles()
-			self:_setPhase("Countdown", Config.Round.CountdownSeconds)
+			self:_draw()
 		end
 		task.wait(0.25)
 	end
@@ -489,11 +449,21 @@ function RoundService:_runResults(): boolean
 		self._hooks.onActiveEnd()
 	end
 
-	while self._running and workspace:GetServerTimeNow() < endsAt do
+	-- Nobody is kept waiting once everybody has asked for another game.
+	while
+		self._running
+		and workspace:GetServerTimeNow() < endsAt
+		and not PlayerReadiness.IsEverybodyReady()
+	do
 		task.wait(0.25)
 	end
 
 	return self._running
+end
+
+-- Whether the sides are drawn, so that nobody can drop out quietly any more.
+function RoundService:IsDrawn(): boolean
+	return self._phase == "Countdown" and self._drawn
 end
 
 function RoundService:_runLoop()

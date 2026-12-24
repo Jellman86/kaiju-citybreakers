@@ -1,0 +1,355 @@
+--!strict
+
+-- The card at the top of the screen in the lobby. It says what is going on for
+-- somebody who is only looking around, that you are in and what you asked for once
+-- you are, and then who drew the kaiju and what your side has to do.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local ChooserController = require(script.Parent.ChooserController)
+local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local SpectateController = require(script.Parent.SpectateController)
+local Types = require(ReplicatedStorage.Shared.Types)
+local UiKit = require(script.Parent.Parent.UiKit)
+
+type RoundSnapshot = Types.RoundSnapshot
+type View = {
+	title: string,
+	accent: Color3,
+	body: string,
+	foot: string,
+	lines: { string }?,
+	change: boolean?,
+	leave: boolean?,
+	watch: boolean?,
+}
+
+local player = Players.LocalPlayer
+local COLOR = UiKit.Color
+
+local REFRESH_SECONDS = 0.1
+-- How long the names spin before the draw is shown.
+local ROLL_SECONDS = 2.4
+local WIDTH = 580
+
+local QueueController = {}
+
+local remote: RemoteEvent? = nil
+local drawnAt = 0
+local wasDrawn = false
+
+local function others(matches: (Player) -> boolean): { string }
+	local names = {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player and LobbyContract.IsQueued(other) and matches(other) then
+			table.insert(names, other.DisplayName)
+		end
+	end
+	return names
+end
+
+local function listOf(names: { string }): string
+	if #names > 3 then
+		return `{names[1]}, {names[2]} and {#names - 2} more`
+	elseif #names > 1 then
+		return `{table.concat(names, ", ", 1, #names - 1)} and {names[#names]}`
+	end
+	return names[1] or ""
+end
+
+local function wishWords(): string
+	if LobbyContract.SideOf(player) == "Commander" then
+		return "You want to be a commander."
+	end
+	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute))
+	local rivals = others(function(other)
+		return LobbyContract.SideOf(other) == "Kaiju"
+	end)
+	local wish = `You want to be {kind.name}.`
+	return if #rivals == 0
+		then wish
+		else `{wish} So {if #rivals == 1 then "does" else "do"} {listOf(rivals)}: one of you is drawn.`
+end
+
+-- Before the draw: who is in, and how long there is left to join them.
+local function gathering(snapshot: RoundSnapshot, seconds: number): View
+	local names = others(function()
+		return true
+	end)
+	local map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute))
+	if LobbyContract.IsQueued(player) then
+		local waitingFor = {}
+		for _, other in Players:GetPlayers() do
+			if other ~= player and other:GetAttribute(LobbyContract.Attribute.Choosing) == true then
+				table.insert(waitingFor, other.DisplayName)
+			end
+		end
+		return {
+			title = "YOU'RE IN!",
+			accent = COLOR.Cyan,
+			body = `{wishWords()}\nYour vote: {map.name}.`,
+			foot = if snapshot.phase ~= "Countdown"
+				then "Getting ready..."
+				elseif #waitingFor > 0 then `{listOf(waitingFor)} still choosing. {seconds}s`
+				else `Starts in {seconds}s`,
+			change = true,
+			leave = true,
+		}
+	end
+	return {
+		title = if #names > 0
+			then string.upper(`{listOf(names)} {if #names == 1 then "wants" else "want"} to play!`)
+			else "WELCOME ABOARD",
+		accent = COLOR.Amber,
+		body = if #names > 0
+			then "Step on the glowing pad to join in, or stay here and watch."
+			else "Step on the glowing pad to play. Or take a look around first.",
+		foot = if #names > 0 and snapshot.phase == "Countdown" then `Starts in {seconds}s` else "",
+	}
+end
+
+local function drawn(snapshot: RoundSnapshot, seconds: number): View
+	local kind = KaijuRoster.Get(snapshot.kaijuKind)
+	local foot = `Starts in {seconds}s`
+	local candidates = snapshot.diceCandidates or {}
+	local since = os.clock() - drawnAt
+	if #candidates > 1 and since < ROLL_SECONDS then
+		return {
+			title = "WHO WILL BE THE KAIJU?",
+			accent = COLOR.Purple,
+			body = string.upper(candidates[math.floor(since / 0.12) % #candidates + 1]),
+			foot = foot,
+		}
+	end
+	local cities = #(snapshot.coreSnapshots or {})
+	if snapshot.kaijuUserId == player.UserId then
+		return {
+			title = `YOU ARE {string.upper(kind.name)}!`,
+			accent = kind.accent,
+			body = "",
+			lines = GuideRules.Briefing(true, cities, ""),
+			foot = foot,
+		}
+	elseif PlayerRole.IsHuman(player) then
+		local cityId = player:GetAttribute("AssignedCityId")
+		local city = if type(cityId) == "string"
+			then CityCoreContract.GetDefinition(cityId)
+			else nil
+		local place = if city then city.displayName else "your city"
+		local lines = GuideRules.Briefing(false, cities, place)
+		return {
+			title = `YOU DEFEND {string.upper(place)}`,
+			accent = COLOR.Blue,
+			body = "",
+			lines = lines,
+			foot = `{if snapshot.kaijuName then `{snapshot.kaijuName} is` else "The computer plays"} {kind.name}. {foot}`,
+		}
+	end
+	return {
+		title = `{string.upper(kind.name)} IS ON THE WAY`,
+		accent = kind.accent,
+		body = if LobbyContract.IsQueued(player)
+			then "This game is full. You go first in the next one."
+			else "Look through a scope on the glass deck to watch.",
+		foot = foot,
+	}
+end
+
+local function running(remaining: number): View
+	local joinable = LobbyContract.CanJoinNow(player, remaining)
+	local queued = LobbyContract.IsQueued(player)
+	return {
+		title = if queued then "YOU'RE NEXT!" else "A GAME IS ON",
+		accent = if queued then COLOR.Cyan else COLOR.Amber,
+		body = if queued
+			then wishWords()
+			elseif joinable then "Step on the glowing pad and choose COMMANDER to jump in now!"
+			else "Step on the glowing pad to be in the next one.",
+		foot = `Ends in {math.floor(remaining / 60)}:{string.format("%02d", remaining % 60)}`,
+		change = queued,
+		watch = true,
+	}
+end
+
+local function viewOf(snapshot: RoundSnapshot, remaining: number): View?
+	if PanelState.IsOpen() or SpectateController.IsWatching() then
+		return nil
+	end
+	local seconds = math.ceil(remaining)
+	if snapshot.phase == "Countdown" and snapshot.drawn then
+		return drawn(snapshot, seconds)
+	elseif not PlayerRole.IsSpectator(player) or snapshot.phase == "Results" then
+		return nil
+	elseif snapshot.phase == "Active" then
+		return running(seconds)
+	end
+	return gathering(snapshot, seconds)
+end
+
+-- The same again, for somebody who has just finished a game.
+function QueueController.PlayAgain()
+	if remote and not LobbyContract.IsQueued(player) then
+		local map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute))
+		local side = LobbyContract.SideOf(player)
+		remote:FireServer({
+			play = {
+				map = map.id,
+				side = side,
+				kaiju = if side == "Kaiju"
+					then MapRoster.KaijuOn(map, player:GetAttribute(KaijuRoster.ChoiceAttribute)).id
+					else nil,
+			},
+		})
+	end
+end
+
+function QueueController.Start(roundController: any, settingsRemote: RemoteEvent)
+	remote = settingsRemote
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "QueueHud"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 10
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.AnchorPoint = Vector2.new(0.5, 0)
+	card.Position = UDim2.new(0.5, 0, 0, 10)
+	card.Size = UDim2.fromOffset(WIDTH, 0)
+	card.AutomaticSize = Enum.AutomaticSize.Y
+	card.BackgroundColor3 = COLOR.Ink
+	card.BackgroundTransparency = 0.1
+	card.BorderSizePixel = 0
+	card.Visible = false
+	card.Parent = gui
+	UiKit.Corner(card, 16)
+	local stroke = UiKit.Stroke(card, COLOR.Cyan, 2.5, 0.2)
+	HudScale.Attach(card, 0.72)
+	local stack = Instance.new("UIListLayout")
+	stack.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	stack.SortOrder = Enum.SortOrder.LayoutOrder
+	stack.Padding = UDim.new(0, 6)
+	stack.Parent = card
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 12)
+	padding.PaddingBottom = UDim.new(0, 12)
+	padding.PaddingLeft = UDim.new(0, 20)
+	padding.PaddingRight = UDim.new(0, 20)
+	padding.Parent = card
+
+	local function row(order: number, textSize: number, color: Color3, heavy: boolean?): TextLabel
+		local label = UiKit.Label(card, UDim2.new(), UDim2.fromScale(1, 0), textSize, color, heavy)
+		label.AutomaticSize = Enum.AutomaticSize.Y
+		label.LayoutOrder = order
+		return label
+	end
+	local title = row(1, 25, COLOR.Cyan, true)
+	local body = row(2, 17, COLOR.Text)
+	local lines = {} :: { TextLabel }
+	for index = 1, 3 do
+		local line = row(2 + index, 16, COLOR.Text)
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		lines[index] = line
+	end
+	local foot = row(6, 15, COLOR.Muted)
+	local buttons = Instance.new("Frame")
+	buttons.Name = "Buttons"
+	buttons.LayoutOrder = 7
+	buttons.Size = UDim2.new(1, 0, 0, 46)
+	buttons.BackgroundTransparency = 1
+	buttons.Parent = card
+	local across = Instance.new("UIListLayout")
+	across.FillDirection = Enum.FillDirection.Horizontal
+	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	across.SortOrder = Enum.SortOrder.LayoutOrder
+	across.Padding = UDim.new(0, 12)
+	across.Parent = buttons
+	local watch = UiKit.KeyButton(
+		buttons,
+		"Watch",
+		"WATCH THE BATTLE",
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonY,
+		COLOR.Blue,
+		function()
+			SpectateController.Begin()
+		end
+	)
+	watch.button.Size = UDim2.fromOffset(230, 46)
+	local change = UiKit.KeyButton(
+		buttons,
+		"Change",
+		"CHANGE",
+		Enum.KeyCode.C,
+		Enum.KeyCode.ButtonX,
+		COLOR.Cyan,
+		function()
+			ChooserController.Open()
+		end
+	)
+	local leave = UiKit.KeyButton(
+		buttons,
+		"Leave",
+		"NOT NOW",
+		Enum.KeyCode.X,
+		Enum.KeyCode.ButtonB,
+		COLOR.Panel,
+		function()
+			settingsRemote:FireServer({ sitOut = true })
+		end
+	)
+
+	local function show(label: TextLabel, words: string, color: Color3?)
+		if label.Text ~= words then
+			label.Text = words
+		end
+		label.Visible = words ~= ""
+		if color then
+			label.TextColor3 = color
+		end
+	end
+	local function paint()
+		local snapshot = roundController:GetSnapshot() :: RoundSnapshot?
+		local isDrawn = snapshot ~= nil and snapshot.phase == "Countdown" and snapshot.drawn == true
+		if isDrawn and not wasDrawn then
+			drawnAt = os.clock()
+			ChooserController.Close()
+		end
+		wasDrawn = isDrawn
+		local view = if snapshot
+			then viewOf(snapshot, roundController:GetRemainingSeconds())
+			else nil
+		card.Visible = view ~= nil
+		watch.SetShown(view ~= nil and view.watch == true)
+		change.SetShown(view ~= nil and view.change == true)
+		leave.SetShown(view ~= nil and view.leave == true)
+		buttons.Visible = watch.button.Visible or change.button.Visible or leave.button.Visible
+		if not view then
+			return
+		end
+		show(title, view.title, view.accent)
+		stroke.Color = view.accent
+		show(body, view.body)
+		for index, line in lines do
+			local words = if view.lines then view.lines[index] else nil
+			show(line, if words then `{index}.  {words}` else "")
+		end
+		show(foot, view.foot)
+	end
+	task.spawn(function()
+		while true do
+			paint()
+			task.wait(REFRESH_SECONDS)
+		end
+	end)
+end
+
+return QueueController

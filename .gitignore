@@ -35,3 +35,4 @@
 __pycache__/
 
 /exports/models/store/
+/exports/models/cards/

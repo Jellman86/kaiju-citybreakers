@@ -28,7 +28,7 @@ Asymmetric mixed-scale combat, turret, factory, and drivable-tank feasibility sl
 - Server-authoritative personal defender points and three-tier upgradable turrets.
 - Unified direct human control of allied turrets and tanks (followed by arcade helicopters before expanding to 3–4 cities).
 - Three destructible building states with impact-local damage and pooled debris.
-- One five-to-eight-minute win/loss round with automatic fair dice-roll kaiju rotation.
+- One five-to-eight-minute win/loss round with a fair draw for the kaiju among the players who asked for it.
 - Solo play plus multi-client Studio testing.
 
 The first gate is simple: breaking the city as the kaiju and defending/upgrading/piloting as a commander must feel great in one city before multiplying to four cities, cosmetics, persistence, or extra kaiju.

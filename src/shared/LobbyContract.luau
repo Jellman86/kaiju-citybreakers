@@ -1,0 +1,75 @@
+--!strict
+
+-- What the server and the clients agree on about the lobby: the pad that starts a
+-- game, the scopes to watch one through, and what a player has asked to be.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+
+export type Side = "Kaiju" | "Commander"
+-- What the chooser sends. The server checks every part of it.
+export type Choice = { map: string, side: Side, kaiju: string? }
+
+local LobbyContract = {}
+
+LobbyContract.FolderName = "CommandOverlook"
+LobbyContract.PadTag = "PlayPad"
+LobbyContract.PadRadius = 10.4
+LobbyContract.ButtonTag = "TutorialButton"
+LobbyContract.ScopeTag = "ViewScope"
+LobbyContract.ScreenTag = "BattleScreen"
+LobbyContract.PromptName = "LobbyPrompt"
+LobbyContract.Reach = 14
+
+LobbyContract.Attribute = table.freeze({
+	-- On a player: whether they are in line for the next game, and whether they are
+	-- still making up their mind.
+	Queued = "Queued",
+	Choosing = "Choosing",
+	WouldDefend = "KaijuOptOut",
+	-- On a player who is watching: what, and where it was a moment ago.
+	Watching = "Watching",
+	WatchName = "WatchName",
+	WatchAt = "WatchAt",
+})
+LobbyContract.WatchRemote = "WatchBattle"
+
+function LobbyContract.IsQueued(player: Player): boolean
+	return player:GetAttribute(LobbyContract.Attribute.Queued) == true
+end
+
+function LobbyContract.SideOf(player: Player): Side
+	return if player:GetAttribute(LobbyContract.Attribute.WouldDefend) == true
+		then "Commander"
+		else "Kaiju"
+end
+
+-- Whether somebody in the lobby can still take a city in the game being played.
+function LobbyContract.CanJoinNow(player: Player, secondsLeft: number): boolean
+	if
+		player:GetAttribute("RoundActive") ~= true
+		or not PlayerRole.IsSpectator(player)
+		or secondsLeft < Config.Round.LateJoinSeconds
+	then
+		return false
+	end
+	local commanders = 0
+	for _, other in Players:GetPlayers() do
+		if PlayerRole.IsHuman(other) then
+			commanders += 1
+		end
+	end
+	return commanders < Config.Round.MaxDefenders
+end
+
+-- Whether somebody standing here is on the pad with its middle there.
+function LobbyContract.IsOnPad(position: Vector3, middle: Vector3): boolean
+	local offset = position - middle
+	return Vector2.new(offset.X, offset.Z).Magnitude < LobbyContract.PadRadius
+		and offset.Y > -1
+		and offset.Y < 12
+end
+
+return table.freeze(LobbyContract)

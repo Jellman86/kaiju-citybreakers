@@ -540,9 +540,10 @@ function CityDecorController:_harbour()
 		local shore = shoreline(offset)
 		if shore then
 			self:_addChunk(shore, 160, 1500, function(_chunk, model)
+				-- Facing along the shore so that +X is out to sea.
 				local quay = CFrame.lookAt(
 					Vector3.new(shore.X, 0, shore.Z),
-					Vector3.new(shore.X, 0, shore.Z) + across
+					Vector3.new(shore.X, 0, shore.Z) - across
 				)
 				makePart(
 					Vector3.new(74, 15, 128),

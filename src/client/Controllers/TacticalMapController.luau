@@ -284,6 +284,8 @@ function TacticalMapController.new(roundController: any)
 	self._gui = nil :: ScreenGui?
 	self._minimap = nil :: Surface?
 	self._fullMap = nil :: Surface?
+	self._mirror = nil :: Surface?
+	self._mirrorSeen = nil :: (() -> boolean)?
 	self._fullPanel = nil :: Frame?
 	self._closeButton = nil :: TextButton?
 	self._coreColumn = nil :: Frame?
@@ -672,6 +674,15 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string)
 	return best, name
 end
 
+-- The same map again somewhere else, such as on the lobby's big screen. It is only
+-- kept up to date while somebody can see it.
+function TacticalMapController:Mirror(parent: Frame, isSeen: () -> boolean)
+	local surface = self:_surface(parent)
+	self._mirror = surface
+	self._mirrorSeen = isSeen
+	task.spawn(drawSurface, surface.canvas, false)
+end
+
 function TacticalMapController:IsOpen(): boolean
 	return self._open
 end
@@ -887,6 +898,7 @@ function TacticalMapController:Start()
 		PanelState.Attribute.Menu,
 		PanelState.Attribute.Shop,
 		PanelState.Attribute.Tutorial,
+		PanelState.Attribute.Play,
 		"NeedsEvacuation",
 	}
 	for _, attribute in others do
@@ -937,6 +949,10 @@ function TacticalMapController:Start()
 				self:_drawMarkers(self._minimap, false)
 				forgetStale(self._minimap)
 			end
+			if self._mirror and self._mirrorSeen and self._mirrorSeen() then
+				self:_drawMarkers(self._mirror, true)
+				forgetStale(self._mirror)
+			end
 		end)
 	)
 end
@@ -956,6 +972,7 @@ function TacticalMapController:Destroy()
 	end
 	self._minimap = nil
 	self._fullMap = nil
+	self._mirror = nil
 	player:SetAttribute("MapOpen", false)
 end
 

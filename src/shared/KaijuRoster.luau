@@ -19,6 +19,8 @@ export type Kind = {
 	-- Where on the island it wakes: a key of WorldPlan.Lairs.
 	lair: string,
 	accent: Color3,
+	-- Its picture in the chooser.
+	portrait: string,
 	speed: number,
 	chargeSpeed: number,
 	health: number,
@@ -46,6 +48,7 @@ local BRONTIDE: Kind = table.freeze({
 	broodLabel = "STORM PACK",
 	lair = "StormPeak",
 	accent = Color3.fromRGB(196, 124, 255),
+	portrait = "rbxassetid://71723431381047",
 	speed = 1,
 	chargeSpeed = 1,
 	health = 1,
@@ -64,6 +67,7 @@ local TECTON: Kind = table.freeze({
 	broodLabel = "ROCK PACK",
 	lair = "Quarry",
 	accent = Color3.fromRGB(255, 150, 56),
+	portrait = "rbxassetid://127112991074900",
 	speed = 0.86,
 	chargeSpeed = 0.9,
 	health = 1.18,

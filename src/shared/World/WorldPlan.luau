@@ -439,6 +439,23 @@ function WorldPlan.CoastDistance(x: number, z: number): number
 	return radius - r + math.noise(x * 0.012, z * 0.012, 3.1) * 26
 end
 
+-- Long ridges that wander across the country, high in some parts and only hills in
+-- others, with smaller spurs running off them.
+local function mountainAt(x: number, z: number): number
+	local bend = 150
+	local wx = x + math.noise(x * 0.0017, z * 0.0017, 71.3) * bend
+	local wz = z + math.noise(x * 0.0017, z * 0.0017, 83.9) * bend
+	local ridge = math.max(0, 1 - math.abs(math.noise(wx * 0.00125, wz * 0.00125, 23.9)) * 2.5)
+	local spur = math.max(0, 1 - math.abs(math.noise(wx * 0.0034, wz * 0.0034, 52.3)) * 2.2)
+	local range = smoothstep(-0.35, 0.4, math.noise(x * 0.0007, z * 0.0007, 37.1))
+	-- Summits and passes along the crest of a ridge.
+	local crest = 0.78 + math.noise(x * 0.0031, z * 0.0031, 66.2) * 0.75
+	local rise = ridge ^ 1.6
+	local height = rise * (90 + 215 * range) * crest
+	height += spur * spur * (0.25 + 0.75 * ridge) * (16 + 38 * range)
+	return height + fbm(x * 0.011, z * 0.011, 14.8, 3) * 24 * rise
+end
+
 function WorldPlan.BaseHeight(x: number, z: number): number
 	local coast = WorldPlan.CoastDistance(x, z)
 	local peak = WorldPlan.LairReach(STORM_PEAK, x, z)
@@ -457,9 +474,7 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 		openness *= smoothstep(town.radius, town.radius + 220, math.sqrt(dx * dx + dz * dz))
 	end
 	if openness > 0.001 then
-		local ridge = 1 - math.abs(fbm(x * 0.0016 + 7, z * 0.0016 - 3, 23.9, 5) * 2.3)
-		ridge = math.max(0, ridge)
-		land += ridge * ridge * ridge * 285 * openness
+		land += mountainAt(x, z) * openness
 	end
 
 	-- Only the river and the sea may reach the water.

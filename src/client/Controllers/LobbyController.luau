@@ -1,145 +1,161 @@
 --!strict
 
--- Brings the command deck to life: the pad you have chosen shines, every pad says
--- who is on that side, and the tutorial button goes down when it is pressed.
+-- Brings the lobby deck to life: stepping on the pad opens the chooser, the gate says
+-- how many are in, the scopes let you watch, and the big button explains the game.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
+local ChooserController = require(script.Parent.ChooserController)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local RolePads = require(ReplicatedStorage.Shared.RolePads)
+local SpectateController = require(script.Parent.SpectateController)
 local TutorialController = require(script.Parent.TutorialController)
+local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
+local COLOR = UiKit.Color
 
-local WHITE = Color3.new(1, 1, 1)
-local NIGHT = Color3.fromRGB(24, 30, 44)
-local REFRESH_SECONDS = 0.3
-local NAMES_SHOWN = 3
+local PAD_SECONDS = 0.1
+-- The title card is still up for a moment after the first body appears.
+local SETTLE_SECONDS = 1
 
 local LobbyController = {}
 
--- Who has picked a side, as it reads on the sign above its pad.
-local function whoChose(padId: string): string
-	local names = {}
-	for _, other in Players:GetPlayers() do
-		if RolePads.ChosenBy(other) == padId then
-			if other == player then
-				table.insert(names, 1, "YOU")
-			else
-				table.insert(names, other.DisplayName)
-			end
+local function padModel(): Model?
+	for _, model in CollectionService:GetTagged(LobbyContract.PadTag) do
+		if model:IsA("Model") and model.PrimaryPart then
+			return model
 		end
 	end
-	local extra = #names - NAMES_SHOWN
-	local shown = table.concat(names, ", ", 1, math.min(#names, NAMES_SHOWN))
-	if extra > 0 then
-		return `{shown} +{extra}`
-	end
-	return if #names > 0 then `▲ {shown}` else "Walk on to choose"
+	return nil
 end
 
-local secondsLeft: () -> number = function()
-	return 0
-end
-
-local function paint()
-	-- While a round is on, the pads say what they do for somebody who is watching.
-	local watching = player:GetAttribute("RoundActive") == true and PlayerRole.IsSpectator(player)
-	local joinable = watching and RolePads.CanJoinNow(player, secondsLeft())
-	local mine = if joinable then RolePads.CommanderId else RolePads.ChosenBy(player)
-	for _, model in CollectionService:GetTagged(RolePads.Tag) do
-		local pad = RolePads.Get(model:GetAttribute(RolePads.IdAttribute))
-		if not pad then
+-- Stepping on is what asks. Standing still on it does not ask again.
+local function watchPad()
+	local wasOn = false
+	while true do
+		task.wait(PAD_SECONDS)
+		local model = padModel()
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if
+			not model
+			or not root
+			or not root:IsA("BasePart")
+			or not PlayerRole.IsSpectator(player)
+		then
+			wasOn = false
 			continue
 		end
-		local glow = model:FindFirstChild("RolePad_Glow")
-		if glow and glow:IsA("BasePart") then
-			glow.Color = if pad.id == mine
-				then pad.accent:Lerp(WHITE, 0.35)
-				else pad.accent:Lerp(NIGHT, 0.62)
-		end
-		local who = model:FindFirstChild("Who", true)
-		if who and who:IsA("TextLabel") then
-			local words = if joinable and pad.id == RolePads.CommanderId
-				then "Walk on to JOIN NOW"
-				elseif watching and pad.id ~= mine then "Walk on for the next round"
-				else whoChose(pad.id)
-			if who.Text ~= words then
-				who.Text = words
+		local middle = (model.PrimaryPart :: BasePart).Position
+		local on = LobbyContract.IsOnPad(root.Position, middle)
+		if on and not wasOn then
+			if LobbyContract.IsQueued(player) or not ChooserController.CanOpen() then
+				-- In already, or reading something else: walking about changes nothing.
+				wasOn = LobbyContract.IsQueued(player)
+				continue
 			end
+			ChooserController.Open()
 		end
+		wasOn = on
 	end
 end
 
-local function watchButton(model: Instance)
+local function paintGate(roundController: any)
+	local model = padModel()
+	local small = if model then model:FindFirstChild("Small", true) else nil
+	if not model or not small or not small:IsA("TextLabel") then
+		return
+	end
+	local ready, here = 0, 0
+	for _, other in Players:GetPlayers() do
+		here += 1
+		ready += if LobbyContract.IsQueued(other) then 1 else 0
+	end
+	local joinable = LobbyContract.CanJoinNow(player, roundController:GetRemainingSeconds())
+	small.Text = if LobbyContract.IsQueued(player)
+		then "YOU'RE IN!"
+		elseif joinable then "JOIN THE BATTLE NOW"
+		elseif ready > 0 then `{ready} OF {here} READY`
+		else "STEP ON THE PAD"
+	small.TextColor3 = if LobbyContract.IsQueued(player) then COLOR.Amber else COLOR.Cyan
+end
+
+local function pressCap(model: Instance)
+	local cap = model:FindFirstChild("Cap")
+	if cap and cap:IsA("BasePart") then
+		local up = cap:GetAttribute("Up") or cap.Position
+		cap:SetAttribute("Up", up)
+		cap.Position = up - Vector3.new(0, 0.45, 0)
+		TweenService:Create(
+			cap,
+			TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Position = up }
+		):Play()
+	end
+end
+
+local scopes = {} :: { ProximityPrompt }
+
+local function watchThing(model: Instance)
 	local solid = model:WaitForChild("Solid", 10)
-	local prompt = if solid then solid:WaitForChild(RolePads.PromptName, 10) else nil
+	local prompt = if solid then solid:WaitForChild(LobbyContract.PromptName, 10) else nil
 	if not prompt or not prompt:IsA("ProximityPrompt") then
 		return
 	end
-	prompt.Triggered:Connect(function()
-		local cap = model:FindFirstChild("Cap")
-		if cap and cap:IsA("BasePart") then
-			local up = cap:GetAttribute("Up") or cap.Position
-			cap:SetAttribute("Up", up)
-			cap.Position = up - Vector3.new(0, 0.45, 0)
-			TweenService:Create(
-				cap,
-				TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Position = up }
-			):Play()
+	if prompt:GetAttribute("Does") == "Watch" then
+		table.insert(scopes, prompt)
+		prompt.Triggered:Connect(function()
+			SpectateController.Begin()
+		end)
+	else
+		prompt.Triggered:Connect(function()
+			pressCap(model)
+			TutorialController.Open()
+		end)
+	end
+end
+
+-- The rings of the pad breathe, so that the eye goes to it.
+local function pulsePad()
+	local glow: BasePart? = nil
+	RunService.Heartbeat:Connect(function()
+		if not glow or not glow.Parent then
+			local model = padModel()
+			local found = if model then model:FindFirstChild("RolePad_Glow") else nil
+			glow = if found and found:IsA("BasePart") then found else nil
+			return
 		end
-		TutorialController.Open()
+		local wave = 0.5 + 0.5 * math.sin(os.clock() * 3)
+		local base = if LobbyContract.IsQueued(player) then COLOR.Amber else COLOR.Cyan;
+		(glow :: BasePart).Color = base:Lerp(Color3.new(1, 1, 1), wave * 0.45)
 	end)
 end
 
 function LobbyController.Start(roundController: any)
-	secondsLeft = function()
-		return roundController:GetRemainingSeconds()
+	for _, tag in { LobbyContract.ButtonTag, LobbyContract.ScopeTag } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(watchThing)
+		for _, model in CollectionService:GetTagged(tag) do
+			task.spawn(watchThing, model)
+		end
 	end
-	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(paint)
-	player:GetAttributeChangedSignal("KaijuChoice"):Connect(paint)
-	CollectionService:GetInstanceAddedSignal(RolePads.ButtonTag):Connect(watchButton)
-	for _, model in CollectionService:GetTagged(RolePads.ButtonTag) do
-		task.spawn(watchButton, model)
-	end
+	pulsePad()
+	task.delay(SETTLE_SECONDS, watchPad)
 	task.spawn(function()
 		while true do
-			paint()
-			task.wait(REFRESH_SECONDS)
-		end
-	end)
-
-	-- The pack over the commanders' pad turns slowly, so the pad reads from afar.
-	local pieces = {} :: { { part: BasePart, rest: CFrame } }
-	local middle: CFrame? = nil
-	RunService.Heartbeat:Connect(function()
-		local camera = Workspace.CurrentCamera
-		if not middle or #pieces < 2 or not pieces[1].part.Parent or not pieces[2].part.Parent then
-			table.clear(pieces)
-			local deck = Workspace:FindFirstChild("CommandOverlook")
-			for _, name in { "CommanderPack", "Jetpack_Glow" } do
-				local part = if deck then deck:FindFirstChild(name) else nil
-				if part and part:IsA("BasePart") then
-					table.insert(pieces, { part = part, rest = part:GetPivot() })
-				end
+			paintGate(roundController)
+			-- There is only something to see while a game is on.
+			local active = player:GetAttribute("RoundActive") == true
+			for _, prompt in scopes do
+				prompt.Enabled = active and not PanelState.IsOpen()
 			end
-			middle = if pieces[1] then pieces[1].rest else nil
-			return
-		end
-		if (camera.CFrame.Position - middle.Position).Magnitude > 160 then
-			return
-		end
-		local now = os.clock()
-		local turn = CFrame.new(0, math.sin(now * 1.4) * 0.4, 0) * CFrame.Angles(0, now * 0.6, 0)
-		for _, piece in pieces do
-			piece.part:PivotTo(middle * turn)
+			task.wait(0.3)
 		end
 	end)
 end
 
-return table.freeze(LobbyController)
+return LobbyController

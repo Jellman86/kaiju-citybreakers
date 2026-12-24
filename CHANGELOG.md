@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 ### Fixed
 
 - **From the second family playtest (version 27):**
+  - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.
   - The kaiju and players could walk off the island into the sea, or drop through the ground before it had loaded. The boundary follows the coast, streaming waits for the ground, and `FallGuard` puts back anything that still falls.
   - A commander who was down could buy units, and the repair button stayed up. Both now need somebody standing.
   - The kaiju could use the shops, prompts and guns of the commanders.
@@ -78,6 +79,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **The lobby is somewhere to stay.** Nobody has to play. It is now one wide deck with seats, plants, viewing scopes and a big screen that shows the battle live. The two pads for the two sides are gone.
+- **Choosing a game takes three short steps** on the PLAY pad: vote for a map, then kaiju or commander, then which kaiju. Votes and names are shown while they come in. The kaiju is drawn from everybody who asked to be one, and whoever has waited longest goes first.
+- **Mountains look like mountains:** long ridges with passes and spurs instead of flat-topped blocks, with grey cliffs, dark rock on Storm Peak and snow only on the highest tops.
 - **A gunship can be shot down.** The kaiju can aim nearly straight up and down, and two direct hits from a beam or a rock destroy any aircraft. In return a gunship does 2.6 times the damage it did.
 - **The large cannon lobs a shell** in an arc that bursts over an area. Its barrel lifts to match.
 - **Tecton throws a barrage of rocks** where Brontide has a beam, and its quake is the second special move.
@@ -100,6 +104,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Watch the battle** from the lobby, through the scopes or a button: a camera that circles the kaiju and each city, and climbs when a hill is in the way.
+- **PLAY AGAIN** on the results card puts you back in line with the same choices.
+- `MapRoster`: each map lists the kaiju that belong to it. The underwater map is shown as coming soon.
+- `assets/blender/props/` `SET=lobby` and `SET=harbour`: the lobby's furniture, and a container ship, dockside crane, tug, sailing boat, lighthouse and buoy.
 - **Upgrades you can see:** each of the kaiju's upgrades grows something on its body and changes how its attacks look, hatchlings grow with it, and guns gain armour at tier 2 and glowing coils at tier 3.
 - **New effects for three upgrades:** a smash sends out a shock ring, the beam and rocks get stronger and larger, and lightning jumps to the nearest vehicle by itself.
 - A real page on Roblox: an icon, five pictures with descriptions for screen readers, and a description of the game as it is now. A server now holds 6 players, as designed, instead of 12.

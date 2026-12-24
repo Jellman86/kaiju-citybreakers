@@ -11,22 +11,20 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
-local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
-local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local RolePads = require(ReplicatedStorage.Shared.RolePads)
+local QueueController = require(script.Parent.QueueController)
 local TutorialController = require(script.Parent.TutorialController)
+local UiKit = require(script.Parent.Parent.UiKit)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundSnapshot = Types.RoundSnapshot
 
 local player = Players.LocalPlayer
-
-local START_KEYS = table.freeze({ Gamepad = Enum.KeyCode.ButtonY, Keyboard = Enum.KeyCode.Return })
 
 local COLOR_BG = Color3.fromRGB(13, 18, 28)
 local COLOR_PANEL = Color3.fromRGB(20, 28, 42)
@@ -72,27 +70,12 @@ local function getControlsSummary(): string
 	return table.concat(parts, ".  ")
 end
 
--- The side this player is about to take, and what it has to do to win.
-local function briefing(snapshot: RoundSnapshot): (string, { string })
-	local isKaiju = snapshot.kaijuUserId == player.UserId
-	local cities = #(snapshot.coreSnapshots or {})
-	if isKaiju then
-		return `YOU ARE {string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)}`,
-			GuideRules.Briefing(true, cities, "")
-	end
-	local cityId = player:GetAttribute("AssignedCityId")
-	local city = if type(cityId) == "string" then CityCoreContract.GetDefinition(cityId) else nil
-	local place = if city then city.displayName else "your city"
-	return `YOU DEFEND {string.upper(place)}`, GuideRules.Briefing(false, cities, place)
-end
-
 local HudController = {}
 HudController.__index = HudController
 
-function HudController.new(roundController: any, playerSettingsRemote: RemoteEvent)
+function HudController.new(roundController: any)
 	local self = setmetatable({}, HudController)
 	self._roundController = roundController
-	self._playerSettingsRemote = playerSettingsRemote
 	self._screenGui = nil :: ScreenGui?
 	self._settingsGui = nil :: ScreenGui?
 	self._unsubscribeRound = nil :: (() -> ())?
@@ -101,26 +84,19 @@ function HudController.new(roundController: any, playerSettingsRemote: RemoteEve
 	self._settingsPad = nil :: any
 	self._settingsConnections = {} :: { RBXScriptConnection }
 	self._reducedEffects = false
-	self._kaijuOptOut = false
 	self._sfxVolume = 1
-	self._spectating = false
 	self._sawActive = false
-	self._spectateAngle = 0
+	self._finaleAngle = 0
 	self._finaleStartedAt = nil :: number?
 	self._finaleFocus = nil :: Vector3?
-	self._diceTickerAt = 0
-	self._diceIndex = 1
 	self._settingsOpen = false
 	return self
 end
 
-function HudController:_setSpectating(enabled: boolean)
-	if self._spectating == enabled then
-		return
-	end
-	self._spectating = enabled
+-- Gives the camera back to the player's own body.
+local function releaseCamera()
 	local camera = Workspace.CurrentCamera
-	if not enabled and camera then
+	if camera then
 		camera.CameraType = Enum.CameraType.Custom
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -154,14 +130,13 @@ function HudController:_updateFinale(dt: number): boolean
 	end
 	if os.clock() - startedAt > Config.Round.FinaleSeconds - 0.2 then
 		self._finaleStartedAt = nil
-		self._spectating = true
-		self:_setSpectating(false)
+		releaseCamera()
 		return false
 	end
-	self._spectateAngle += dt * 0.16
+	self._finaleAngle += dt * 0.16
 	camera.CameraType = Enum.CameraType.Scriptable
 	local eye = focus
-		+ Vector3.new(math.cos(self._spectateAngle) * 170, 92, math.sin(self._spectateAngle) * 170)
+		+ Vector3.new(math.cos(self._finaleAngle) * 170, 92, math.sin(self._finaleAngle) * 170)
 	camera.CFrame = CFrame.lookAt(eye, focus + Vector3.new(0, 14, 0))
 	return true
 end
@@ -253,6 +228,7 @@ function HudController:_buildTopBar(parent: ScreenGui)
 	local hpText, hpFill, hpGauge = gauge("KaijuGauge", UDim2.new(0.5, 96, 0, 0), COLOR_RED)
 
 	return {
+		frame = bar,
 		stageLabel = stageLabel,
 		timerLabel = timerLabel,
 		coreLabel = coreLabel,
@@ -285,7 +261,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 	drawer.Name = "SettingsDrawer"
 	drawer.AnchorPoint = Vector2.new(1, 0)
 	drawer.Position = UDim2.new(1, -10, 0, 58)
-	drawer.Size = UDim2.fromOffset(310, 330)
+	drawer.Size = UDim2.fromOffset(310, 286)
 	HudScale.Attach(drawer, 0.82)
 	drawer.BackgroundColor3 = COLOR_BG
 	drawer.BackgroundTransparency = 0.08
@@ -338,19 +314,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 		reducedBtn.TextColor3 = if self._reducedEffects then COLOR_CYAN else COLOR_TEXT
 	end)
 
-	local optOutBtn = makeToggle(84, "Play as kaiju: YES")
-	optOutBtn.Activated:Connect(function()
-		self:_setKaijuOptOut(not self._kaijuOptOut)
-	end)
-	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(function()
-		local defending = player:GetAttribute("KaijuOptOut") == true
-		-- The pads on the command deck change it too.
-		self._kaijuOptOut = defending
-		optOutBtn.Text = `Play as kaiju: {if defending then "NO" else "YES"}`
-		optOutBtn.TextColor3 = if defending then COLOR_CYAN else COLOR_TEXT
-	end)
-
-	local volBtn = makeToggle(128, "Sound: 100%")
+	local volBtn = makeToggle(84, "Sound: 100%")
 	volBtn.Activated:Connect(function()
 		self._sfxVolume = if self._sfxVolume == 1
 			then 0.5
@@ -362,7 +326,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 			else `Sound: {math.round(self._sfxVolume * 100)}%`
 	end)
 
-	local guideBtn = makeToggle(172, "Show me what to do: ON")
+	local guideBtn = makeToggle(128, "Show me what to do: ON")
 	guideBtn.Activated:Connect(function()
 		local off = player:GetAttribute("GuideOff") ~= true
 		player:SetAttribute("GuideOff", off)
@@ -372,7 +336,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 
 	local controlsLabel = Instance.new("TextLabel")
 	controlsLabel.Name = "ControlsSummary"
-	controlsLabel.Position = UDim2.fromOffset(14, 262)
+	controlsLabel.Position = UDim2.fromOffset(14, 218)
 	controlsLabel.Size = UDim2.new(1, -28, 0, 60)
 	controlsLabel.BackgroundTransparency = 1
 	controlsLabel.Font = Enum.Font.GothamMedium
@@ -417,7 +381,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 			end
 		end),
 	}
-	local tutorialBtn = makeToggle(216, "HOW TO PLAY")
+	local tutorialBtn = makeToggle(172, "HOW TO PLAY")
 	tutorialBtn.Activated:Connect(function()
 		setSettingsOpen(false)
 		TutorialController.Open()
@@ -452,7 +416,7 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	-- High up, so the pads and whoever is walking to them stay in view.
 	card.AnchorPoint = Vector2.new(0.5, 0)
 	card.Position = UDim2.new(0.5, 0, 0, 62)
-	card.Size = UDim2.new(0.76, 0, 0, 176)
+	card.Size = UDim2.new(0.8, 0, 0, 250)
 	card.BackgroundColor3 = COLOR_BG
 	card.BackgroundTransparency = 0.08
 	card.BorderSizePixel = 0
@@ -467,7 +431,7 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	end)
 
 	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(440, 196)
+	constraint.MaxSize = Vector2.new(480, 250)
 	constraint.Parent = card
 
 	local title = Instance.new("TextLabel")
@@ -483,7 +447,7 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	local body = Instance.new("TextLabel")
 	body.Name = "Body"
 	body.Position = UDim2.fromOffset(20, 56)
-	body.Size = UDim2.new(1, -40, 0, 80)
+	body.Size = UDim2.new(1, -40, 0, 100)
 	body.BackgroundTransparency = 1
 	body.Font = Enum.Font.GothamBold
 	body.TextSize = 18
@@ -493,7 +457,7 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 
 	local footer = Instance.new("TextLabel")
 	footer.Name = "Footer"
-	footer.Position = UDim2.fromOffset(20, 140)
+	footer.Position = UDim2.new(0, 20, 1, -32)
 	footer.Size = UDim2.new(1, -40, 0, 24)
 	footer.BackgroundTransparency = 1
 	footer.Font = Enum.Font.GothamMedium
@@ -509,112 +473,8 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	}
 end
 
-function HudController:_setKaijuOptOut(optOut: boolean)
-	self._kaijuOptOut = optOut
-	player:SetAttribute("KaijuOptOut", optOut)
-	self._playerSettingsRemote:FireServer({ kaijuOptOut = optOut })
-end
-
--- A tap, or the same button on a controller or a keyboard with its symbol to say so.
--- It is only listened for while it is on screen.
-local function bindButton(button: TextButton, id: string, label: string, run: () -> ())
-	button.Activated:Connect(run)
-	local padding = Instance.new("UIPadding")
-	padding.Parent = button
-	local cap = Buttons.CreateCap(button, 26, START_KEYS.Gamepad)
-	cap.frame.AnchorPoint = Vector2.new(0, 0.5)
-	local function mark()
-		local device = Buttons.Device()
-		cap.frame.Visible = device ~= "Touch"
-		cap.Set(if device == "Gamepad" then START_KEYS.Gamepad else START_KEYS.Keyboard)
-		local room = if cap.frame.Visible then cap.frame.Size.X.Offset + 10 else 0
-		padding.PaddingLeft = UDim.new(0, room)
-		cap.frame.Position = UDim2.new(0, 10 - room, 0.5, 0)
-	end
-	InputKind.Changed:Connect(mark)
-	mark()
-	local pad: ActionPad.Pad? = nil
-	button:GetPropertyChangedSignal("Visible"):Connect(function()
-		if pad then
-			pad:Close()
-			pad = nil
-		end
-		if button.Visible then
-			pad = ActionPad.Open(id, ActionPad.Priority.Menu, {
-				{
-					id = string.lower(id),
-					label = label,
-					keys = { START_KEYS.Keyboard },
-					pad = { START_KEYS.Gamepad },
-					quiet = true,
-					pressed = run,
-				},
-			})
-		end
-	end)
-end
-
--- Three numbered lines and, for somebody on their own, a button to begin.
-function HudController:_buildBriefing(card: Frame)
-	local holder = Instance.new("Frame")
-	holder.Name = "Briefing"
-	holder.Position = UDim2.fromOffset(22, 54)
-	holder.Size = UDim2.new(1, -44, 0, 84)
-	holder.BackgroundTransparency = 1
-	holder.Visible = false
-	holder.Parent = card
-	local lines = {} :: { TextLabel }
-	for index = 1, 3 do
-		local badge = Instance.new("TextLabel")
-		badge.Position = UDim2.fromOffset(0, (index - 1) * 28 + 1)
-		badge.Size = UDim2.fromOffset(22, 22)
-		badge.BackgroundColor3 = COLOR_CYAN
-		badge.BorderSizePixel = 0
-		badge.Font = Enum.Font.GothamBlack
-		badge.TextSize = 13
-		badge.TextColor3 = COLOR_BG
-		badge.Text = tostring(index)
-		badge.Parent = holder
-		addCorner(badge, 11)
-		local line = Instance.new("TextLabel")
-		line.Position = UDim2.fromOffset(32, (index - 1) * 28)
-		line.Size = UDim2.new(1, -32, 0, 24)
-		line.BackgroundTransparency = 1
-		line.Font = Enum.Font.GothamBold
-		line.TextScaled = true
-		line.TextXAlignment = Enum.TextXAlignment.Left
-		line.TextColor3 = COLOR_TEXT
-		line.Parent = holder
-		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 14
-		limit.Parent = line
-		table.insert(lines, line)
-	end
-
-	local start = Instance.new("TextButton")
-	start.Name = "StartButton"
-	start.AnchorPoint = Vector2.new(1, 1)
-	start.Position = UDim2.new(1, -18, 1, -12)
-	start.Size = UDim2.fromOffset(190, 44)
-	start.BackgroundColor3 = COLOR_CYAN
-	start.BorderSizePixel = 0
-	start.Font = Enum.Font.GothamBlack
-	start.TextSize = 15
-	start.TextColor3 = COLOR_BG
-	start.Text = "START NOW"
-	start.Visible = false
-	start.Parent = card
-	addCorner(start, 10)
-	local function begin()
-		self._playerSettingsRemote:FireServer({ startNow = true })
-	end
-	bindButton(start, "Start", "START NOW", begin)
-	return holder, lines, start
-end
-
 function HudController:Start()
 	player:SetAttribute("ReducedEffects", false)
-	player:SetAttribute("KaijuOptOut", false)
 	player:SetAttribute("SfxVolume", 1)
 	player:SetAttribute("MenuOpen", false)
 	player:SetAttribute("GuideOff", false)
@@ -630,81 +490,20 @@ function HudController:Start()
 
 	local topBar = self:_buildTopBar(screenGui)
 	local controlsLabel = self:_buildSettings(screenGui)
-	local diceCard = self:_buildOverlayCard(screenGui, "DiceRollCard", COLOR_CYAN)
-	diceCard.frame.Size = UDim2.new(0.84, 0, 0, 204);
-	(diceCard.frame:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint).MaxSize =
-		Vector2.new(560, 204)
-	diceCard.footer.Position = UDim2.fromOffset(22, 148)
-	diceCard.footer.Size = UDim2.new(1, -244, 0, 44)
-	diceCard.footer.TextXAlignment = Enum.TextXAlignment.Left
-	diceCard.footer.TextWrapped = true
-	local brief, briefLines, startButton = self:_buildBriefing(diceCard.frame)
-	-- On a phone the full card hides the pads it tells the player to walk to. There it
-	-- is a bar with the side, the clock and the button; the boards hold the rest.
-	local slimCard: boolean? = nil
-	local function layoutDiceCard()
-		local slim = HudScale.IsCompact() and brief.Visible
-		if slim == slimCard then
-			return
-		end
-		slimCard = slim
-		diceCard.frame.Size = UDim2.new(0.84, 0, 0, if slim then 78 else 204)
-		diceCard.title.Position = UDim2.fromOffset(if slim then 22 else 18, if slim then 12 else 16)
-		diceCard.title.Size = UDim2.new(1, if slim then -244 else -36, 0, if slim then 28 else 34)
-		diceCard.title.TextScaled = slim
-		diceCard.title.TextXAlignment = if slim
-			then Enum.TextXAlignment.Left
-			else Enum.TextXAlignment.Center
-		diceCard.footer.Position = UDim2.fromOffset(22, if slim then 40 else 148)
-		diceCard.footer.Size = UDim2.new(1, -244, 0, if slim then 28 else 44)
-		startButton.Position = UDim2.new(1, -18, 1, if slim then -17 else -12)
-		brief.Size = UDim2.new(1, -44, 0, if slim then 0 else 84)
-		for _, child in brief:GetChildren() do
-			(child :: GuiObject).Visible = not slim
-		end
-	end
 	local resultsCard = self:_buildOverlayCard(screenGui, "ResultsCard", COLOR_AMBER)
 
-	local spectateBtn = Instance.new("TextButton")
-	spectateBtn.Name = "SpectateButton"
-	spectateBtn.AnchorPoint = Vector2.new(0.5, 1)
-	spectateBtn.Position = UDim2.new(0.5, 0, 1, -18)
-	spectateBtn.Size = UDim2.fromOffset(236, 46)
-	spectateBtn.BackgroundColor3 = COLOR_PANEL
-	spectateBtn.BackgroundTransparency = 0.12
-	spectateBtn.BorderSizePixel = 0
-	spectateBtn.Font = Enum.Font.GothamBlack
-	spectateBtn.TextSize = 14
-	spectateBtn.TextColor3 = COLOR_CYAN
-	spectateBtn.Text = "WATCH THE BATTLE"
-	spectateBtn.Visible = false
-	spectateBtn.Parent = screenGui
-	addCorner(spectateBtn, 10)
-	addStroke(spectateBtn, COLOR_CYAN, 1.5, 0.35)
-	-- Tells somebody who arrived late that they need not only watch.
-	local joinHint = Instance.new("TextLabel")
-	joinHint.Name = "JoinHint"
-	joinHint.AnchorPoint = Vector2.new(0.5, 0)
-	joinHint.Position = UDim2.new(0.5, 0, 0, 74)
-	joinHint.Size = UDim2.new(0.84, 0, 0, 44)
-	joinHint.BackgroundColor3 = COLOR_PANEL
-	joinHint.BackgroundTransparency = 0.12
-	joinHint.BorderSizePixel = 0
-	joinHint.Font = Enum.Font.GothamBold
-	joinHint.TextSize = 15
-	joinHint.TextScaled = false
-	joinHint.TextWrapped = true
-	joinHint.TextColor3 = COLOR_TEXT
-	joinHint.Visible = false
-	joinHint.Parent = screenGui
-	local joinLimit = Instance.new("UISizeConstraint")
-	joinLimit.MaxSize = Vector2.new(470, 44)
-	joinLimit.Parent = joinHint
-	addCorner(joinHint, 10)
-	addStroke(joinHint, COLOR_AMBER, 1.5, 0.35)
-	bindButton(spectateBtn, "Watch", "WATCH", function()
-		self:_setSpectating(not self._spectating)
-	end)
+	local again = UiKit.KeyButton(
+		resultsCard.frame,
+		"PlayAgain",
+		"PLAY AGAIN",
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonY,
+		COLOR_CYAN,
+		QueueController.PlayAgain
+	)
+	again.button.AnchorPoint = Vector2.new(0.5, 1)
+	again.button.Position = UDim2.new(0.5, 0, 1, -40)
+	again.button.Size = UDim2.fromOffset(220, 46)
 
 	self._preferredInputConnection = InputKind.Changed:Connect(function()
 		controlsLabel.Text = getControlsSummary()
@@ -721,24 +520,13 @@ function HudController:Start()
 			self._finaleStartedAt = os.clock()
 		end
 		if snapshot.phase == "Active" then
-			diceCard.frame.Visible = false
 			resultsCard.frame.Visible = false
 			local stageText = if snapshot.stage == "Siege" then "FIGHT" else "PREPARE"
 			topBar.stageLabel.Text = stageText
 			topBar.stageLabel.TextColor3 = if snapshot.stage == "Siege"
 				then COLOR_RED
 				else COLOR_AMBER
-			if not PlayerRole.IsSpectator(player) then
-				self:_setSpectating(false)
-			end
-		elseif snapshot.phase == "Countdown" then
-			resultsCard.frame.Visible = false
-			diceCard.frame.Visible = true
-			topBar.stageLabel.Text = "GET READY"
-			topBar.stageLabel.TextColor3 = COLOR_CYAN
-			self:_setSpectating(false)
 		elseif snapshot.phase == "Results" then
-			diceCard.frame.Visible = false
 			resultsCard.frame.Visible = true
 			topBar.stageLabel.Text = "RESULTS"
 			topBar.stageLabel.TextColor3 = COLOR_AMBER
@@ -774,13 +562,12 @@ function HudController:Start()
 			end
 			resultsCard.body.TextSize = if #lines > 3 then 15 else 17
 			resultsCard.body.Text = table.concat(lines, "\n")
-			self:_setSpectating(false)
 		else
-			diceCard.frame.Visible = false
 			resultsCard.frame.Visible = false
-			topBar.stageLabel.Text = "GET READY"
-			topBar.stageLabel.TextColor3 = COLOR_CYAN
 		end
+		-- In the lobby there is nothing to time and nobody to keep an eye on.
+		local playing = snapshot.phase == "Active" or snapshot.phase == "Results"
+		topBar.frame.Visible = playing
 
 		local cores = snapshot.coreSnapshots or {}
 		topBar.coreGauge.Visible = snapshot.phase == "Active" and #cores > 0
@@ -822,7 +609,8 @@ function HudController:Start()
 		end
 
 		local maximum = snapshot.kaijuMaxHealth or 0
-		topBar.hpGauge.Visible = maximum > 0
+		topBar.hpGauge.Visible = snapshot.phase == "Active"
+			and maximum > 0
 			and (snapshot.phase == "Active" or snapshot.phase == "Results")
 		if topBar.hpGauge.Visible then
 			local frac = math.clamp((snapshot.kaijuHealth or 0) / maximum, 0, 1)
@@ -845,85 +633,21 @@ function HudController:Start()
 		local remaining = self._roundController:GetRemainingSeconds()
 		topBar.timerLabel.Text = if snapshot.endsAt then formatClock(remaining) else "--:--"
 
-		spectateBtn.Visible = snapshot.phase == "Active" and PlayerRole.IsSpectator(player)
-		spectateBtn.Text = if self._spectating then "BACK TO THE DECK" else "WATCH THE BATTLE"
-		joinHint.Visible = spectateBtn.Visible and not self._spectating
-		if joinHint.Visible then
-			joinHint.Text = if RolePads.CanJoinNow(player, remaining)
-				then "A round is on. Walk onto the blue COMMANDER pad to join it!"
-				else "A round is on. You will be in the next one."
-		end
-
-		if snapshot.phase ~= "Countdown" then
-			startButton.Visible = false
-		end
-		if snapshot.phase == "Countdown" then
-			local candidates = snapshot.diceCandidates
-			local alone = #Players:GetPlayers() == 1
-			-- With one player there is nothing to draw, so they get their orders at once.
-			local rolling = not alone and remaining > 4 and candidates and #candidates > 0
-			brief.Visible = not rolling and not PlayerRole.IsSpectator(player)
-			diceCard.body.Visible = not brief.Visible
-			layoutDiceCard()
-			startButton.Visible = alone and brief.Visible
-			startButton.Text = if remaining > 1 then "START NOW" else "STARTING..."
-			if rolling and candidates then
-				self._diceTickerAt += dt
-				if self._diceTickerAt >= 0.12 then
-					self._diceTickerAt = 0
-					self._diceIndex = (self._diceIndex % #candidates) + 1
-				end
-				diceCard.title.Text = "WHO WILL BE THE KAIJU?"
-				diceCard.body.Text = candidates[self._diceIndex]
-			elseif brief.Visible then
-				local title, lines = briefing(snapshot)
-				diceCard.title.Text = title
-				for index, line in briefLines do
-					line.Text = lines[index] or ""
-				end
-			else
-				diceCard.title.Text = "WATCHING THIS ROUND"
-				diceCard.body.Text = "You are in the draw for the next one."
-			end
-			diceCard.footer.Text = if alone
-				then `Starts in {math.ceil(remaining)}s. Walk onto a pad to change sides.`
-				elseif
-					PlayerRole.IsHuman(player) and player:GetAttribute("KaijuOptOut") ~= true
-				then `Starts in {math.ceil(remaining)}s. Everyone gets a turn as the kaiju.`
-				else `Starts in {math.ceil(remaining)}s. Walk onto a pad to change sides.`
-		elseif snapshot.phase == "Results" then
+		if snapshot.phase ~= "Results" then
+			again.SetShown(false)
+		else
 			local showing = self:_updateFinale(dt)
-			resultsCard.frame.Visible = not showing
-			resultsCard.footer.Text =
-				`Next round in {math.ceil(remaining)}s. Walk onto a pad to pick a side.`
-		end
-
-		-- Spectate orbit camera over the live city core / kaiju.
-		local camera = Workspace.CurrentCamera
-		if self._spectating and snapshot.phase == "Active" and camera then
-			self._spectateAngle += dt * 0.22
-			local focus = Vector3.new(0, 35, -60)
-			if
-				snapshot.coreSnapshots
-				and snapshot.coreSnapshots[1]
-				and snapshot.coreSnapshots[1].position
-			then
-				focus = (snapshot.coreSnapshots[1].position :: Vector3) + Vector3.new(0, 30, 0)
-			end
-			camera.CameraType = Enum.CameraType.Scriptable
-			local eye = focus
-				+ Vector3.new(
-					math.cos(self._spectateAngle) * 280,
-					180,
-					math.sin(self._spectateAngle) * 280
-				)
-			camera.CFrame = CFrame.lookAt(eye, focus)
+			resultsCard.frame.Visible = not showing and not PanelState.IsOpen()
+			local isIn = LobbyContract.IsQueued(player)
+			again.SetShown(resultsCard.frame.Visible and not isIn)
+			resultsCard.footer.Text = if isIn
+				then "You're in the next game!"
+				else "Or step on the glowing pad to change sides."
 		end
 	end)
 end
 
 function HudController:Destroy()
-	self:_setSpectating(false)
 	if self._unsubscribeRound then
 		self._unsubscribeRound()
 		self._unsubscribeRound = nil

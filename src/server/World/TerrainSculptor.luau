@@ -26,7 +26,8 @@ local OPEN_SEA_DISTANCE = 260
 local FLAT = Vector3.new(1, 0, 1)
 
 local AIR_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Air))
-local ROCK_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Rock))
+local SLATE_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Slate))
+local BASALT_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Basalt))
 local ZERO_ROW = table.freeze(table.create(TILE_CELLS, 0))
 local FULL_ROW = table.freeze(table.create(TILE_CELLS, 1))
 
@@ -129,8 +130,7 @@ local function configureAppearance(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(94, 122, 66))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(78, 108, 56))
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 96, 74))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(104, 100, 96))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(92, 94, 100))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(134, 128, 120))
 	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(40, 38, 43))
 	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 96, 24))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(206, 186, 140))
@@ -191,12 +191,18 @@ local function surfaceMaterial(
 	if height < 5.5 + math.noise(x * 0.03, z * 0.03, 1.3) * 3 then
 		return Enum.Material.Sand
 	end
-	if slope > 1.05 then
-		return Enum.Material.Rock
-	elseif slope > 0.72 then
-		return Enum.Material.Slate
-	elseif height > 172 + math.noise(x * 0.02, z * 0.02, 8.8) * 30 then
+	-- Green up to where grass could hold on, bare stone on the steep parts and round the
+	-- tops, and snow only on the highest of them.
+	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
+	if height > 218 + rough * 26 and slope < 1.1 then
 		return Enum.Material.Snow
+	end
+	local steep = slope + rough * 0.3 + math.max(0, height - 120) / 150
+	if steep > 1.12 then
+		-- Rock turns into pink speckles from far away. Slate does not.
+		return Enum.Material.Slate
+	elseif steep > 1 then
+		return Enum.Material.Ground
 	elseif math.noise(x * 0.009, z * 0.009, 61.2) > 0.3 then
 		return Enum.Material.LeafyGrass
 	elseif math.noise(x * 0.014, z * 0.014, 17.4) > 0.42 then
@@ -235,6 +241,11 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 			local nearQuarry = (Vector3.new(middleX, 0, middleZ) - QUARRY.center * FLAT).Magnitude
 				< QUARRY.outerRadius + 200
 			local spacing = if nearQuarry then 1 else 2
+			-- What shows where a slope is too steep for its surface to cover.
+			local dark = WorldPlan.LairReach(STORM_PEAK, middleX, middleZ)
+				< STORM_PEAK.outerRadius - 40
+			local core = if dark then Enum.Material.Basalt else Enum.Material.Slate
+			local coreRow = if dark then BASALT_ROW else SLATE_ROW
 			for cx = 0, TILE_CELLS, spacing do
 				for cz = 0, TILE_CELLS, spacing do
 					heights[cx * stride + cz + 1] =
@@ -320,7 +331,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 						continue
 					elseif not sandy and not nearQuarry and floor + 3 * CELL < rowLow then
 						materialX[layer], solidX[layer], liquidX[layer] =
-							ROCK_ROW, FULL_ROW, ZERO_ROW
+							coreRow, FULL_ROW, ZERO_ROW
 						continue
 					end
 					-- A cut face shows what is under the surface, in level bands.
@@ -339,7 +350,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 									or surface == Enum.Material.Sand
 								then surface
 								elseif cut[cz] then stone
-								else Enum.Material.Rock
+								else core
 						end
 						if fill < 1 and floor < WorldPlan.SeaLevel then
 							liquidRow[cz] =

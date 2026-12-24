@@ -13,19 +13,18 @@ local Config = {
 		MinimumPlayers = 1,
 		MaxPlayers = 6,
 		MaxDefenders = 4,
-		CountdownSeconds = 8,
-		-- Long enough to read the choice of sides for the first time.
-		FirstCountdownSeconds = 14,
-		-- Playing alone there is nobody to keep waiting, and a button to start now.
-		SoloCountdownSeconds = 25,
-		-- What is left at least after changing sides in it.
-		SoloRedrawSeconds = 14,
-		-- With others waiting, how many times that can top the countdown up.
-		SharedRedraws = 3,
+		-- From the first player asking to play, for the others to decide.
+		GatherSeconds = 20,
+		-- Left at least while somebody is still choosing, but not for longer in all
+		-- than the second number when others are waiting for them.
+		ChoosingSeconds = 8,
+		GatherMaxSeconds = 60,
+		-- Everybody here is in: no need to wait any longer.
+		AllInSeconds = 1.5,
+		-- To see who drew the kaiju and what your own side has to do.
+		RevealSeconds = 7,
 		-- Too late to be worth joining a round that is under way.
 		LateJoinSeconds = 20,
-		-- What is left when somebody playing alone puts the tutorial down.
-		ReadingSeconds = 12,
 		ActiveSeconds = 8 * 60,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 20,
@@ -50,9 +49,11 @@ local Config = {
 	},
 
 	Lobby = {
-		OverlookPosition = Vector3.new(430, 190, 720),
-		OverlookSize = Vector3.new(108, 4, 72),
-		StatueScale = 3.4,
+		-- In the clear air between Storm Peak and Azure Harbour, turned so that the
+		-- viewing deck on its right looks at the city.
+		OverlookPosition = Vector3.new(1560, 330, -60),
+		OverlookYawDegrees = 31.7,
+		StatueScale = 4,
 		CameraMinZoom = 8,
 		CameraMaxZoom = 40,
 		CameraFieldOfView = 70,

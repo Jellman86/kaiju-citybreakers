@@ -4,7 +4,7 @@ Major design claims and provisional playtest gates are traced in [RESEARCH.md](R
 
 ## One-sentence pitch
 
-One player selected via a fair shuffle-bag dice roll becomes a colossal original kaiju marching across a massive, vehicle-scale map to smash distinct cities and their unique cores, while three to four human commanders race to activate and place ground and rooftop turrets, upgrade defences with personal points, and directly pilot any allied turret, tank, fast transport, or helicopter to stop the monster.
+One player selected via a fair draw becomes a colossal original kaiju marching across a massive, vehicle-scale map to smash distinct cities and their unique cores, while three to four human commanders race to activate and place ground and rooftop turrets, upgrade defences with personal points, and directly pilot any allied turret, tank, fast transport, or helicopter to stop the monster.
 
 ## Audience, rating, and primary hardware baseline
 
@@ -41,25 +41,25 @@ Allied turrets, tanks, fast transports, and helicopters run automatically under 
 
 ### 6. Fair, replayable rounds—zero pay-to-win
 
-A fair **shuffle bag** (presented as an animated **Dice Roll**, with a *"Prefer Defender / Opt Out of Kaiju"* toggle) picks the next kaiju each round. Paid Kaiju priority or gameplay stat advantages are permanently prohibited; any future optional Robux features are strictly kind, transparent cosmetics or private-server friend tools (see [MONETIZATION.md](MONETIZATION.md)).
+A fair **shuffle bag** picks the next kaiju from the players who asked to be one, and whoever has waited longest goes first. Nobody is made to be the kaiju, or to play at all. Paid Kaiju priority or gameplay stat advantages are permanently prohibited; any future optional Robux features are strictly kind, transparent cosmetics or private-server friend tools (see [MONETIZATION.md](MONETIZATION.md)).
 
 ---
 
 ## Lobby, waiting area, and menu flow
 
-### Command Overlook (playable waiting area)
+### Command deck (somewhere to stay)
 
-Players spawn into an elevated staging deck overlooking the live map on join, between rounds, or when joining mid-round:
-- **Live battle overlook:** Clear sightline down onto the active cities so waiting players can watch the kaiju rampage.
-- **Interactive lobby stations:**
-  - *Kaiju Showcase Pedestals:* Inspect Brontide and future original kaiju kits/stats.
-  - *Live Round Status Board:* Remaining cities, Kaiju HP, round timer, player count, and next-round countdown.
-  - *Mini Firing & Vehicle Pad:* Try the shared reticle, blaster, or a test transport while waiting.
-- **Late-joiner handling:** Players joining during an active round wait safely in the Command Overlook with a **Spectate Live Battle** camera toggle (and optional **Drop In as Reinforcements** if a surviving city has room under the active-defender cap) until the next round's dice roll.
+Players arrive on a wide deck above the island, and come back to it between rounds. Nobody has to join a game: the deck has seats, a big screen with the live battle map, and scopes that open the watch camera.
+
+- **PLAY pad:** stepping on it opens three short steps. Vote for a map, choose kaiju or commander, then choose which of that map's kaiju. The choice is locked in, shown on a card, and can be changed until the draw.
+- **The draw:** the map with the most votes wins. The kaiju is drawn from everybody who asked for one. If nobody did, the computer plays it. A round needs one player in line.
+- **Kaiju belong to maps** (`MapRoster`), and each has its own lair: Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak.
+- **Arriving during a round:** a player who asks for commander joins at once if a city is free. Anybody else is in line for the next round and can watch.
+- **HOW TO PLAY button:** a picture tutorial.
 
 ### Core UI screens (iPad-first, icon-driven, minimal text)
 
-1. **Dice-Roll Role Reveal (5–8s):** Animated dice/wheel reveal showing who rolled the Kaiju (drawn from the server shuffle bag) and each defender's assigned city.
+1. **Reveal (5–8s):** who the kaiju is, which kaiju it is, and the city each commander defends.
 2. **In-Round HUD:**
    - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk).
    - *Kaiju HUD:* Bio-Energy meter, Smash / Charge / Beam cooldown controls, and a flashing **Evolution Upgrade** 3-card quick picker (opens cleanly during core-collapse invulnerability or on button tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
@@ -68,14 +68,14 @@ Players spawn into an elevated staging deck overlooking the live map on join, be
    - *Controls:* only the buttons of the device in use are ever drawn.
    - *Both sides:* one goal at a time, as a small card and a marker in the world, naming the buttons of the device in use. It can be switched off in Settings.
 3. **Evacuation Map Picker:** Opens automatically when a defender's city core collapses; shows surviving cities, core HP, and defender counts; tap a city for immediate emergency airlift with brief spawn protection.
-4. **Round Results & Auto-Rematch (10–12s):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), automatic return to the Command Overlook, and next shuffle-bag dice roll.
-5. **Settings Drawer:** Volume sliders, **Reduced Effects / Camera Shake**, iPad/mobile comfort hints, Kaiju Opt-Out toggle, and a visual controls card.
+4. **Round Results & Auto-Rematch (10–12s):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), return to the command deck, and a PLAY AGAIN button that keeps the last choices.
+5. **Settings Drawer:** Volume sliders, **Reduced Effects / Camera Shake**, iPad/mobile comfort hints, and a visual controls card.
 
 ---
 
 ## Server size, round rules, and edge cases
 
-- **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays in the Command Overlook to spectate or queue for the next shuffle-bag roll).
+- **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays on the command deck to watch or wait in line).
 - **Round duration:** Provisional **6–8 minutes** (scales with active city count so 1v1 and 1v4 both finish crisply).
 - **Kaiju health & death:** **One large server-scaled health bar—no Kaiju respawn.** Destroying a City Core restores a meaningful chunk of Kaiju health (provisional `20–25%`) and grants an Evolution Upgrade so 1v4 final stands stay winnable. If Kaiju HP reaches `0`, **Defenders win immediately**.
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.

@@ -21,9 +21,9 @@ local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
-local RolePads = require(ReplicatedStorage.Shared.RolePads)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
@@ -31,7 +31,10 @@ local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
-type RoundService = { GetPhase: (self: RoundService) -> string, _endsAt: number? }
+type RoundService = {
+	GetPhase: (self: RoundService) -> string,
+	IsDrawn: (self: RoundService) -> boolean,
+}
 
 local MultiplayerDestructionRegression = {}
 
@@ -130,15 +133,18 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			return count
 		end
 
-		local function walkOnto(player: Player, padId: string)
-			local pad: Model? = nil
-			for _, model in CollectionService:GetTagged(RolePads.Tag) do
-				if model:IsA("Model") and model:GetAttribute(RolePads.IdAttribute) == padId then
-					pad = model
-				end
-			end
-			assert(pad, `there is no {padId} pad`)
-			rootOf(player).CFrame = CFrame.new(pad:GetPivot().Position + Vector3.new(0, 4, 0))
+		-- What a player asks for in the lobby's chooser. Nothing is staying in the lobby.
+		local function wish(player: Player, side: LobbyContract.Side?)
+			testRemote:FireClient(player, {
+				command = "wish",
+				wish = if side
+					then {
+						map = "island",
+						side = side,
+						kaiju = if side == "Kaiju" then "brontide" else nil,
+					}
+					else nil,
+			})
 		end
 
 		local function testRounds()
@@ -243,10 +249,37 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				return lateView.buildingsDrawn > 100
 			end)
 
-			-- They need not only watch: the commanders' pad drops them into a city that
-			-- the computer was running, and its factory takes their orders.
-			walkOnto(second, RolePads.CommanderId)
-			expect("a late arrival joins the round from the commanders' pad", 15, function()
+			expect("and is in line for the next one", 5, function()
+				return LobbyContract.IsQueued(second)
+			end)
+
+			-- Watching brings the battle to them and leaves their body on the deck.
+			testRemote:FireClient(second, { command = "watch", step = 1 })
+			expect("they can watch the kaiju from the lobby", 5, function()
+				local at = second:GetAttribute(LobbyContract.Attribute.WatchAt)
+				return second:GetAttribute(LobbyContract.Attribute.Watching) == "kaiju"
+					and typeof(at) == "Vector3"
+					and flatDistance(at, rootOf(first).Position) < 60
+					and second.ReplicationFocus ~= nil
+					and rootOf(second).Anchored
+			end)
+			testRemote:FireClient(second, { command = "watch", step = 1 })
+			expect("and go on to the next view", 5, function()
+				return second:GetAttribute(LobbyContract.Attribute.Watching) == "city"
+			end, function()
+				return tostring(second:GetAttribute(LobbyContract.Attribute.Watching))
+			end)
+			testRemote:FireClient(second, { command = "watch" })
+			expect("and stop", 5, function()
+				return second:GetAttribute(LobbyContract.Attribute.Watching) == nil
+					and second.ReplicationFocus == nil
+					and not rootOf(second).Anchored
+			end)
+
+			-- They need not only watch: asking to be a commander drops them into a city
+			-- that the computer was running, and its factory takes their orders.
+			wish(second, "Commander")
+			expect("a late arrival joins the round as a commander", 15, function()
 				local cityId = tostring(second:GetAttribute("AssignedCityId"))
 				local city = WorldPlan.CityById(cityId)
 				return isDeployed(second, PlayerRole.Human)
@@ -263,9 +296,12 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			end, function()
 				return `points {second:GetAttribute("DefenderPoints")}`
 			end)
-			expect("and they stay in the draw to be the kaiju", 0, function()
-				return second:GetAttribute("KaijuOptOut") ~= true
+			expect("and is no longer waiting in line", 1, function()
+				return not LobbyContract.IsQueued(second)
 			end)
+
+			-- Both want to be the kaiju next time, and one of them has just had a turn.
+			wish(second, "Kaiju")
 
 			-- Defeating the kaiju ends the round, and the next one resets the world.
 			local kaijuHumanoid = humanoidOf(first) :: Humanoid
@@ -859,55 +895,52 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					)
 			end)
 
-			-- Coming or going during the countdown redraws the teams in time.
-			local departing = if isDeployed(evacuee, PlayerRole.Kaiju) then evacuee else host
-			local ended = humanoidOf(departing) :: Humanoid
+			-- Nobody has to play. A game waits until somebody asks for one.
+			local ending = if isDeployed(evacuee, PlayerRole.Kaiju) then evacuee else host
+			wish(evacuee, nil)
+			wish(host, nil)
+			local ended = humanoidOf(ending) :: Humanoid
 			ended.Health = 0
-			expect("the last countdown begins", 60, function()
-				return roundService:GetPhase() == "Countdown"
+			expect("both are back in the lobby", 60, function()
+				return isDeployed(evacuee, PlayerRole.Spectator)
+					and isDeployed(host, PlayerRole.Spectator)
+					and roundService:GetPhase() ~= "Results"
 			end)
-			-- Long enough for another copy of the game to start.
-			roundService._endsAt = workspace:GetServerTimeNow() + 90
+			task.wait(6)
+			expect("with nobody in line no game starts", 0, function()
+				return roundService:GetPhase() ~= "Active" and not roundService:IsDrawn()
+			end)
+
+			-- One of them wants to defend; the other and a newcomer both want the kaiju.
 			local alreadyHere = {} :: { [Player]: boolean }
 			for _, player in Players:GetPlayers() do
 				alreadyHere[player] = true
 			end
 			StudioTestService:AddPlayers(1)
 			local arrival: Player? = nil
-			expect("someone arriving in the countdown joins the round", 80, function()
+			expect("somebody new asks for a game", 80, function()
 				for _, player in Players:GetPlayers() do
 					if not alreadyHere[player] then
 						arrival = player
 					end
 				end
-				local role = if arrival
-					then (arrival :: Player):GetAttribute(PlayerRole.Attribute)
-					else nil
-				return role == PlayerRole.Human or role == PlayerRole.Kaiju
+				return arrival ~= nil and LobbyContract.IsQueued(arrival :: Player)
 			end)
-			expect("the arrival is ready", 40, function()
-				return ready[arrival :: Player] == true
+			wish(evacuee, "Kaiju")
+			wish(host, "Commander")
+			expect("the teams are drawn once everybody is in", 30, function()
+				return roundService:IsDrawn()
 			end)
-			-- The pads count for everybody: a kaiju who would rather defend is let off.
-			local reluctant = evacuee
-			for _, player in Players:GetPlayers() do
-				if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then
-					reluctant = player
-				end
-			end
-			walkOnto(reluctant, RolePads.CommanderId)
-			expect("a kaiju who walks onto the commanders' pad swaps with somebody", 6, function()
+			expect("from those who asked for the kaiju", 1, function()
 				local attackers = 0
-				for _, player in Players:GetPlayers() do
+				for _, player in { evacuee, arrival :: Player } do
 					if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then
 						attackers += 1
 					end
 				end
 				return attackers == 1
-					and reluctant:GetAttribute(PlayerRole.Attribute) == PlayerRole.Human
-					and roundService:GetPhase() == "Countdown"
+					and host:GetAttribute(PlayerRole.Attribute) == PlayerRole.Human
 			end)
-			roundService._endsAt = workspace:GetServerTimeNow() + 30
 			local quitter = evacuee
 			for _, player in Players:GetPlayers() do
 				if player:GetAttribute(PlayerRole.Attribute) == PlayerRole.Kaiju then

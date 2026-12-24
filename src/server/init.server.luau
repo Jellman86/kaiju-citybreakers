@@ -30,7 +30,9 @@ local HatchlingBody = require(script.World.HatchlingBody)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
 local LivingWorldService = require(script.Services.LivingWorldService)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local LobbyService = require(script.Services.LobbyService)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructionService = require(script.Services.ModularDestructionService)
 local PlayerReadiness = require(script.Services.PlayerReadiness)
@@ -41,6 +43,7 @@ local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
+local SpectateService = require(script.Services.SpectateService)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local SupplyDropService = require(script.Services.SupplyDropService)
 local TransportService = require(script.Services.TransportService)
@@ -79,6 +82,7 @@ local mobilityControlRemote = getOrCreateRemoteEvent("MobilityVehicleControl")
 local modularChunkRemote = getOrCreateRemoteEvent("ModularChunkEvent")
 local cityActionRemote = getOrCreateRemoteEvent("CityAction")
 local unitActionRemote = getOrCreateRemoteEvent(UnitContract.RemoteName)
+local watchRemote = getOrCreateRemoteEvent(LobbyContract.WatchRemote)
 local weakSpotRemote = getOrCreateRemoteEvent(WeakSpotContract.RemoteName)
 
 local playtestService = PlaytestService.new()
@@ -86,17 +90,19 @@ local worldService: any = if Config.World.LivingIsland
 	then LivingWorldService.new()
 	else PrototypeWorldService.new()
 local atmosphereService = AtmosphereService.new()
--- Set below, once there is a round to choose a side for.
-local chooseSide: (player: Player, kaijuId: string?) -> boolean = function()
-	return true
-end
-local lobbyService = LobbyService.new(function(player, pad)
-	return chooseSide(player, pad.kaijuId)
-end)
+local lobbyService = LobbyService.new()
 local roundService = RoundService.new(roundStateRemote)
+local cityCoreService: any = nil
+local spectateService = SpectateService.new({
+	isRoundActive = function()
+		return roundService:GetPhase() == "Active"
+	end,
+	getCityIds = function()
+		return cityCoreService:GetActiveCityIds()
+	end,
+})
 local economyService = EconomyService.new(roundService)
 
-local cityCoreService: any = nil
 local kaijuService: any = nil
 local turretService: any = nil
 local factoryService: any = nil
@@ -406,8 +412,20 @@ economyService:SetAiEvolutionCallback(function(evolutionId)
 	end
 end)
 
+-- Where the round is, or the one before it was.
+local currentMap = MapRoster.Default
+local joinLate: (player: Player) -> boolean
+
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
+		local votes = {}
+		for _, player in PlayerReadiness.GetReady() do
+			table.insert(votes, player:GetAttribute(MapRoster.VoteAttribute))
+		end
+		currentMap = MapRoster.Winner(votes, function(count)
+			return math.random(count)
+		end)
+		kaijuService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
 		supplyDropService:Clear()
 		destructionService:ResetAll()
@@ -456,6 +474,12 @@ roundService:SetHooks({
 			end
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
+		end
+		-- Whoever has a part in this game is no longer waiting for one.
+		for _, player in Players:GetPlayers() do
+			if not PlayerRole.IsSpectator(player) then
+				PlayerReadiness.SetQueued(player, false)
+			end
 		end
 	end,
 	onDecided = function(winner)
@@ -512,83 +536,97 @@ roundService:SetHooks({
 	getKaijuKind = function()
 		return kaijuService:GetRoundKind().id
 	end,
-	onSnapshotPublished = function(snapshot)
-		lobbyService:UpdateBoard(snapshot)
+	getMapId = function()
+		return currentMap.id
 	end,
 })
 
--- Somebody who arrives in the middle of a round need not sit it out: the
--- commanders' pad drops them into a city, and they take over from the computer.
-local function joinLate(player: Player)
+-- Somebody who arrives in the middle of a round need not sit it out: as a commander
+-- they drop into a city, and take over from the computer.
+function joinLate(player: Player): boolean
 	local elapsed, left = roundService:GetActiveSeconds()
 	if left < Config.Round.LateJoinSeconds or not kaijuService:CanJoinRound(player) then
-		return
+		return false
 	end
 	local cityId = cityCoreService:AddDefender(player)
 	if not cityId then
-		return
+		return false
 	end
 	-- The result no longer says anything about how somebody does alone.
 	soloPlayer = nil
+	spectateService:Stop(player)
+	PlayerReadiness.SetQueued(player, false)
 	economyService:AddDefender(player, elapsed)
 	kaijuService:JoinRound(player)
 	roundService:RecordLateDefender(player, cityId)
-end
-
--- No kaiju means they would rather defend. False means it is too soon to say: they
--- walked onto the pad before their title card had gone.
-function chooseSide(player: Player, kaijuId: string?): boolean
-	if kaijuId and kaijuService:SetKaijuChoice(player, kaijuId) then
-		roundService:PublishState()
-	end
-	local optOut = kaijuId == nil
-	if roundService:GetPhase() == "Active" then
-		-- Joining now says nothing about next time, so they stay in the draw.
-		if optOut then
-			if not PlayerReadiness.IsReady(player) then
-				return false
-			end
-			joinLate(player)
-			return true
-		end
-	end
-	if (player:GetAttribute("KaijuOptOut") == true) ~= optOut then
-		kaijuService:SetKaijuOptOut(player, optOut)
-		roundService:RedrawRoles()
-	end
 	return true
 end
 
+-- What somebody asked for in the lobby. Every part of it is checked here: the map has
+-- to be one that is open and the kaiju has to live on it.
+local function play(player: Player, choice: { [any]: any })
+	local map = MapRoster.FindOpen(choice.map)
+	if not map or not PlayerRole.IsSpectator(player) and roundService:GetPhase() == "Active" then
+		return
+	end
+	local wouldDefend = choice.side == "Commander"
+	if not wouldDefend and choice.side ~= "Kaiju" then
+		return
+	end
+	if roundService:IsDrawn() and LobbyContract.IsQueued(player) then
+		return
+	end
+	player:SetAttribute(MapRoster.VoteAttribute, map.id)
+	if not wouldDefend then
+		if type(choice.kaiju) ~= "string" or not table.find(map.kaiju, choice.kaiju) then
+			return
+		end
+		kaijuService:SetKaijuChoice(player, choice.kaiju)
+	end
+	kaijuService:SetKaijuOptOut(player, wouldDefend)
+	PlayerReadiness.SetChoosing(player, false)
+	PlayerReadiness.SetQueued(player, true)
+	if wouldDefend and roundService:GetPhase() == "Active" then
+		joinLate(player)
+	end
+end
+
 local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(player, payload)
-	if type(payload) == "table" and payload.settled == true then
+	if type(payload) ~= "table" then
+		return
+	end
+	if payload.settled == true then
 		PlayerReadiness.MarkSettled(player)
 		return
 	end
-	-- Neither may be dropped: a lost "I have finished reading" would hold the round.
-	if type(payload) == "table" and type(payload.reading) == "boolean" then
-		roundService:SetReading(player, payload.reading)
+	-- None of these may be dropped: a lost "I have finished" would hold the others up.
+	if type(payload.reading) == "boolean" then
+		PlayerReadiness.SetReading(player, payload.reading)
 		return
 	end
-	if type(payload) ~= "table" or not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
+	if type(payload.choosing) == "boolean" then
+		PlayerReadiness.SetChoosing(player, payload.choosing)
 		return
 	end
-	if payload.startNow == true then
-		roundService:StartNow()
+	if not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
 	end
-	if type(payload.kaijuChoice) == "string" and #payload.kaijuChoice <= 32 then
-		if kaijuService:SetKaijuChoice(player, payload.kaijuChoice) then
-			roundService:PublishState()
-		end
-	end
-	if type(payload.kaijuOptOut) == "boolean" then
-		if (player:GetAttribute("KaijuOptOut") == true) ~= payload.kaijuOptOut then
-			kaijuService:SetKaijuOptOut(player, payload.kaijuOptOut)
-			roundService:RedrawRoles()
-		end
+	if type(payload.play) == "table" then
+		play(player, payload.play)
+	elseif payload.sitOut == true and not roundService:IsDrawn() then
+		PlayerReadiness.SetQueued(player, false)
 	end
 	if MathValidation.IsFiniteNumber(payload.sfxVolume) then
 		player:SetAttribute("SfxVolume", math.clamp(payload.sfxVolume, 0, 1))
+	end
+end)
+
+local watchConnection = watchRemote.OnServerEvent:Connect(function(player, step)
+	-- Nil, or anything but a step, stops watching. That is never held back.
+	if step ~= 1 and step ~= -1 then
+		spectateService:Stop(player)
+	elseif remoteRateLimiter:Allow(player, "watch", 0.15) then
+		spectateService:Watch(player, step)
 	end
 end)
 
@@ -660,6 +698,25 @@ task.spawn(function()
 	end)
 end)
 roundService:Start()
+spectateService:Start()
+task.spawn(function()
+	-- Whoever asked to be a commander too late for the draw, or before a place came
+	-- free, drops in as soon as they can.
+	while true do
+		task.wait(1)
+		if roundService:GetPhase() == "Active" then
+			for _, player in PlayerReadiness.GetReady() do
+				if
+					PlayerRole.IsSpectator(player)
+					and LobbyContract.SideOf(player) == "Commander"
+					and joinLate(player)
+				then
+					break
+				end
+			end
+		end
+	end
+end)
 local stopFallGuard = FallGuard.Start()
 
 -- StudioTestService is unavailable to live experience servers. Keep the test
@@ -672,6 +729,8 @@ end
 
 game:BindToClose(function()
 	settingsConnection:Disconnect()
+	watchConnection:Disconnect()
+	spectateService:Destroy()
 	evolutionConnection:Disconnect()
 	cityActionConnection:Disconnect()
 	rateCleanupConnection:Disconnect()

@@ -41,11 +41,11 @@ Workspace
 
 ### RoundService
 
-Controls Waiting (Command Overlook), Dice-Roll Countdown, Active (Stage 1 Mobilization & Stage 2 Siege), and Results phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, win/loss resolution (all City Cores destroyed vs. Kaiju defeated vs. timer expiry), and mid-round disconnect recovery.
+Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (Stage 1 Mobilization & Stage 2 Siege), and Results phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, win/loss resolution (all City Cores destroyed vs. Kaiju defeated vs. timer expiry), and mid-round disconnect recovery.
 
-### LobbyService *(planned M1)*
+### LobbyService, PlayerReadiness and SpectateService
 
-Manages the Command Overlook Waiting Area, live round status board, late-joiner spectate camera handoff, and safe spawning into or out of active rounds.
+`LobbyDeck` builds the deck. `PlayerReadiness` holds what each player asked for (map, side, kaiju), checks it against `MapRoster` and `KaijuRoster`, and publishes the votes. `RoundService` draws the teams from it. `SpectateService` streams the world round whoever a watching player is looking at.
 
 ### KaijuService
 

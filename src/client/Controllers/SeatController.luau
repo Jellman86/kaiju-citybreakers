@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -58,6 +59,8 @@ local function sync()
 	end
 
 	local holdStill = mode == "Turret"
+		or player:GetAttribute(PanelState.Attribute.Play) == true
+		or player:GetAttribute(LobbyContract.Attribute.Watching) ~= nil
 	if holdStill ~= walkingDisabled then
 		local current = getControls()
 		if current then
@@ -73,7 +76,15 @@ end
 
 function SeatController.Start()
 	ControlMode.OnChanged(sync)
-	for _, attribute in { PlayerRole.Attribute, RespawnRules.Attribute, "RoundActive" } do
+	for _, attribute in
+		{
+			PlayerRole.Attribute,
+			RespawnRules.Attribute,
+			"RoundActive",
+			PanelState.Attribute.Play,
+			LobbyContract.Attribute.Watching,
+		}
+	do
 		player:GetAttributeChangedSignal(attribute):Connect(sync)
 	end
 	player.CharacterAdded:Connect(function(character)

@@ -13,6 +13,8 @@ end
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 
 local MultiplayerDestructionRegression = {}
@@ -84,6 +86,23 @@ function MultiplayerDestructionRegression.TryStart(
 		local testRemote = remoteInstance :: RemoteEvent
 		local sequence = 9000
 
+		-- What this client would press in the chooser, again before every game.
+		local wish: LobbyContract.Choice? = { map = "island", side = "Kaiju", kaiju = "brontide" }
+		local settings = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
+		task.spawn(function()
+			local player = Players.LocalPlayer
+			while testRemote.Parent do
+				if
+					wish
+					and PlayerRole.IsSpectator(player)
+					and not LobbyContract.IsQueued(player)
+				then
+					settings:FireServer({ play = wish })
+				end
+				task.wait(0.5)
+			end
+		end)
+
 		testRemote.OnClientEvent:Connect(function(payload)
 			if type(payload) ~= "table" then
 				return
@@ -134,6 +153,13 @@ function MultiplayerDestructionRegression.TryStart(
 				if cityAction and cityAction:IsA("RemoteEvent") then
 					cityAction:FireServer(payload.request)
 				end
+			elseif payload.command == "wish" then
+				-- Without one they stay in the lobby.
+				wish = payload.wish
+				settings:FireServer(if wish then { play = wish } else { sitOut = true })
+			elseif payload.command == "watch" then
+				local watch = remotes:WaitForChild(LobbyContract.WatchRemote) :: RemoteEvent
+				watch:FireServer(payload.step)
 			elseif payload.command == "leave" then
 				if StudioTestService:CanLeaveTest() then
 					StudioTestService:LeaveTest()

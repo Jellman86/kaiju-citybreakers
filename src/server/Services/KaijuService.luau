@@ -12,6 +12,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local JetpackModel = require(script.Parent.Parent.World.JetpackModel)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
@@ -66,6 +67,10 @@ function KaijuService.new(
 	self._staggeredUntil = 0
 	-- Which kaiju the computer brings next; it takes turns.
 	self._aiKindIndex = Random.new():NextInteger(1, #KaijuRoster.Order)
+	self._map = MapRoster.Default
+	-- How many games in a row each player asked for and had no room in.
+	self._satOut = {} :: { [Player]: number }
+	self._pending = {} :: { Player }
 	self._stopped = false
 
 	return self
@@ -192,9 +197,15 @@ function KaijuService:GetRoundKind(): KaijuRoster.Kind
 	end
 	local kaijuPlayer = self._kaijuPlayer
 	if kaijuPlayer then
-		return KaijuRoster.Get(kaijuPlayer:GetAttribute(KaijuRoster.ChoiceAttribute))
+		return MapRoster.KaijuOn(self._map, kaijuPlayer:GetAttribute(KaijuRoster.ChoiceAttribute))
 	end
-	return KaijuRoster.Order[self._aiKindIndex]
+	local kinds = MapRoster.KaijuOf(self._map)
+	return kinds[(self._aiKindIndex - 1) % #kinds + 1]
+end
+
+-- Where the coming round is played, which decides which kaiju it can bring.
+function KaijuService:SetMap(map: MapRoster.Map)
+	self._map = map
 end
 
 function KaijuService:AssignRolesForRound(
@@ -202,6 +213,14 @@ function KaijuService:AssignRolesForRound(
 ): (Player?, { Player }, { Player }, { string })
 	self._activeCityCount = math.max(1, activeCityCount)
 	local players = PlayerReadiness.GetReady()
+	-- Whoever had no room last time goes first.
+	local place = {} :: { [Player]: number }
+	for index, player in players do
+		place[player] = index - 100 * (self._satOut[player] or 0)
+	end
+	table.sort(players, function(a, b)
+		return place[a] < place[b]
+	end)
 	local candidates = {} :: { ShuffleBag.Candidate }
 	local diceCandidates = {} :: { string }
 	for _, player in players do
@@ -209,7 +228,9 @@ function KaijuService:AssignRolesForRound(
 			id = player.UserId,
 			optOut = self._kaijuOptOut[player] == true,
 		})
-		table.insert(diceCandidates, player.DisplayName)
+		if self._kaijuOptOut[player] ~= true then
+			table.insert(diceCandidates, player.DisplayName)
+		end
 	end
 
 	-- When everybody would rather defend, nobody is drawn and the computer
@@ -231,7 +252,7 @@ function KaijuService:AssignRolesForRound(
 	local defenders = {} :: { Player }
 	local spectators = {} :: { Player }
 
-	-- Anyone still loading watches until the next draw.
+	-- Anyone still loading, or happy in the lobby, watches.
 	for _, player in Players:GetPlayers() do
 		if not PlayerReadiness.IsReady(player) then
 			self:_setRole(player, PlayerRole.Spectator)
@@ -250,6 +271,7 @@ function KaijuService:AssignRolesForRound(
 			self:_setRole(player, PlayerRole.Spectator)
 		end
 	end
+	self._pending = spectators
 
 	return kaijuPlayer, defenders, spectators, diceCandidates
 end
@@ -291,12 +313,19 @@ function KaijuService:SetRoundActive(active: boolean)
 	table.clear(self._timesDown)
 	if active then
 		self._drawnUserId = nil
+		local before = self._satOut
+		self._satOut = {}
+		for _, player in self._pending do
+			if PlayerReadiness.IsReady(player) then
+				self._satOut[player] = (before[player] or 0) + 1
+			end
+		end
 		self._speedMultiplier = 1
 		self._staggeredUntil = 0
 		self._roundKind = self:GetRoundKind()
 	else
 		if self._roundKind and not self._kaijuPlayer then
-			self._aiKindIndex = self._aiKindIndex % #KaijuRoster.Order + 1
+			self._aiKindIndex += 1
 		end
 		self._roundKind = nil
 	end
@@ -679,6 +708,7 @@ function KaijuService:Start()
 			self._reloadPlayers[player] = nil
 			self._roles[player] = nil
 			self._kaijuOptOut[player] = nil
+			self._satOut[player] = nil
 			self._shuffleBag:Remove(player.UserId)
 			if self._kaijuPlayer == player then
 				self._kaijuPlayer = nil

@@ -21,6 +21,7 @@ PanelState.Attribute = table.freeze({
 	Map = "MapOpen",
 	Shop = "ShopOpen",
 	Tutorial = "TutorialOpen",
+	Play = "PlayOpen",
 })
 
 function PanelState.IsOpen(): boolean
