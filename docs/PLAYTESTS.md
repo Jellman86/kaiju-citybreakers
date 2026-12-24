@@ -1062,3 +1062,7 @@ One copy, scripted input. Sections A and B of the hit list.
 - PLAY AGAIN pressed with the keyboard: the next round was drawn 2.5 seconds later.
 - **Multi-client, The Deep:** the rounds half ran five times. It failed three of them, on the first, third and fourth, each time because of the test. It expected Brontide's damage from Maelgrim, it staged the shots over the other map, and it sent the kaiju at a gun from one fixed side. All three are corrected in the test; nothing in the game changed for them. The failure over the gun was not traced to an object in the way, only stopped by choosing the clearest side.
 - **On the final code, one fresh Studio each:** Siege 28 of 28 and Rounds 53 of 53, on Storm Island and again in The Deep. Module tests unchanged, all passing.
+
+### Version 29 published
+
+- Place version 29, built from commit `41961666d88b`, 2026-12-24. All 507 pictures, meshes and sounds loaded in the published place with no failures. This is the first published version with The Deep.
