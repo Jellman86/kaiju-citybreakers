@@ -1066,3 +1066,11 @@ One copy, scripted input. Sections A and B of the hit list.
 ### Version 29 published
 
 - Place version 29, built from commit `41961666d88b`, 2026-12-24. All 507 pictures, meshes and sounds loaded in the published place with no failures. This is the first published version with The Deep.
+
+### After version 29, not published yet
+
+- **Memory:** the game's own scripts hold 13 MB on a player's device and 14 MB on the server, the same after a whole round as before it. Measured with Roblox's heap profiler in Studio. Models and textures on a real iPad are still not measured.
+- **A whole round in The Deep** on a small phone's layout, against the computer's Maelgrim, with a commander who did nothing: 60 frames a second, longest frame 67 ms, no script errors, and the kaiju never went below the ground. It reached the city after about 80 seconds and won after about two and a half minutes. Whether that is enough warning for somebody who is playing is for the testers to say.
+- **iPad layout:** the console, the laser pointer and its meter. Found labels under other panels and fixed them.
+- **The end of a battle:** a commander sees the closing shot and lands in the lobby. Somebody in the lobby stays there. The lobby case used made-up round messages, not a real second player.
+- **`KaijuLivingIslandV10Rounds`: 53 of 53** on Storm Island. The run before it stopped at "and go on to the next view": the test pressed twice within the 0.15 seconds in which the server drops a second press. It now waits half a second. The siege half and The Deep were not run again, because only screen code changed.

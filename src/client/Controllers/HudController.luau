@@ -15,10 +15,12 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local QueueController = require(script.Parent.QueueController)
+local SpectateController = require(script.Parent.SpectateController)
 local TutorialController = require(script.Parent.TutorialController)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Realm = require(script.Parent.Parent.World.Realm)
@@ -128,6 +130,12 @@ local function findFinaleFocus(snapshot: RoundSnapshot): Vector3?
 	return nil
 end
 
+local function tookPart(snapshot: RoundSnapshot): boolean
+	local assigned = snapshot.assignedCities
+	return snapshot.kaijuUserId == player.UserId
+		or (assigned ~= nil and assigned[tostring(player.UserId)] ~= nil)
+end
+
 -- Circles the deciding moment for a few seconds before the results card.
 function HudController:_updateFinale(dt: number): boolean
 	local startedAt, focus = self._finaleStartedAt, self._finaleFocus
@@ -161,6 +169,7 @@ function HudController:_buildTopBar(parent: ScreenGui)
 	addCorner(bar, 12)
 	addStroke(bar, COLOR_CYAN, 1.5, 0.55)
 	HudScale.Attach(bar, 0.82)
+	MarkerLayer.KeepClear(bar)
 
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(580, 48)
@@ -509,8 +518,10 @@ function HudController:Start()
 			self._sawActive = snapshot.phase == "Active"
 		elseif self._sawActive then
 			self._sawActive = false
-			-- Whoever is in the lobby while the battle was on the other map stays there.
-			local focus = findFinaleFocus(snapshot)
+			-- For whoever fought in it or was watching. Anybody else stays in the lobby.
+			local focus = if tookPart(snapshot) or SpectateController.IsWatching()
+				then findFinaleFocus(snapshot)
+				else nil
 			self._finaleFocus = if focus and Realm.Has(focus) then focus else nil
 			self._finaleStartedAt = os.clock()
 		end
@@ -527,12 +538,10 @@ function HudController:Start()
 			topBar.stageLabel.TextColor3 = COLOR_AMBER
 			local winner = snapshot.winnerTeam or "None"
 			local wasKaiju = snapshot.kaijuUserId == player.UserId
-			local assigned = snapshot.assignedCities
-			local wasCommander = assigned ~= nil and assigned[tostring(player.UserId)] ~= nil
 			local side = if winner == "Kaiju" then "THE KAIJU" else "THE COMMANDERS"
 			if winner == "None" then
 				resultsCard.title.Text = "ROUND OVER"
-			elseif wasKaiju or wasCommander then
+			elseif tookPart(snapshot) then
 				local won = (winner == "Kaiju") == wasKaiju
 				resultsCard.title.Text = if won then "YOU WON!" else `{side} WON`
 				resultsCard.title.TextColor3 = if won then COLOR_CYAN else COLOR_AMBER

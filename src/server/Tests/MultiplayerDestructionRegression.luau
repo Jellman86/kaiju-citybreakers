@@ -270,6 +270,8 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					and second.ReplicationFocus ~= nil
 					and rootOf(second).Anchored
 			end)
+			-- The server drops a second press within 0.15 seconds of the first.
+			task.wait(0.5)
 			testRemote:FireClient(second, { command = "watch", step = 1 })
 			expect("and go on to the next view", 5, function()
 				return second:GetAttribute(LobbyContract.Attribute.Watching) == "city"

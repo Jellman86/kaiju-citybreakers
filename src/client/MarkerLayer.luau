@@ -52,6 +52,8 @@ type Label = {
 local player = Players.LocalPlayer
 local labels = {} :: { [string]: Label }
 local gui: ScreenGui? = nil
+-- Cards and buttons that no label may slide under.
+local fixed = {} :: { GuiObject }
 local sightsAt: (() -> Vector2)? = nil
 
 local function word(parent: Instance, name: string, order: number, size: number): TextLabel
@@ -121,6 +123,17 @@ function MarkerLayer.Show(id: string, request: Request)
 		labels[id] = label
 	end
 	label.request = request
+end
+
+-- Labels make way for this for as long as it is on the screen.
+function MarkerLayer.KeepClear(panel: GuiObject)
+	table.insert(fixed, panel)
+	panel.Destroying:Once(function()
+		local index = table.find(fixed, panel)
+		if index then
+			table.remove(fixed, index)
+		end
+	end)
 end
 
 function MarkerLayer.Hide(id: string)
@@ -237,6 +250,14 @@ local function layout(dt: number)
 		local card = Vector2.new(280, 250) * size
 		table.insert(rects, { x = card.X / 2, y = view.Y - card.Y / 2, w = card.X, h = card.Y })
 	end
+	for _, panel in fixed do
+		local holder = panel:FindFirstAncestorWhichIsA("LayerCollector")
+		if panel.Visible and holder and holder.Enabled then
+			local extent = panel.AbsoluteSize
+			local middle = panel.AbsolutePosition - layer.AbsolutePosition + extent / 2
+			table.insert(rects, { x = middle.X, y = middle.Y, w = extent.X, h = extent.Y })
+		end
+	end
 	local places = {} :: { Vector3 }
 	for index, label in queue do
 		local request = label.request :: Request
@@ -279,9 +300,14 @@ local function layout(dt: number)
 		label.frame.BackgroundTransparency = math.max(fade, if solid then 0.05 else 0.2)
 		label.stroke.Color = request.color
 		label.stroke.Transparency = math.max(fade, 0.25)
+		-- Up is for straight ahead but above the view, as a kaiju close by is.
 		write(
 			label.arrow,
-			if placement.inside then "▼" elseif placement.direction.X < 0 then "◀" else "▶",
+			if placement.inside
+				then "▼"
+				elseif placement.direction.Y < -math.abs(placement.direction.X) then "▲"
+				elseif placement.direction.X < 0 then "◀"
+				else "▶",
 			if solid then ink else request.color,
 			fade
 		)

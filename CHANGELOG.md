@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
   - Aiming Maelgrim's whirlpool at open water put it in mid-water instead of on the sea bed, and it went on pulling after Maelgrim had fallen.
   - Somebody in the lobby was flown to the other map for the end of a battle, and saw labels pointing 19 kilometres away.
   - The map could raise errors when the round changed maps while it was still being drawn.
+- Labels pointing at places could slide under the goal card, the map and the units button. They now make way for them, and point up at a kaiju that towers over the view.
+- Somebody sitting in the lobby was flown to the last core when a battle ended. Only people who fought in it or were watching it are now.
 - The laser pointer's messages stayed on the screen in vehicles and in guns, where it cannot be used. The label for your units touched the edges of its box on a controller.
 - **From the second family playtest (version 27):**
   - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.

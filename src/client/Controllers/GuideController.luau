@@ -436,6 +436,7 @@ function GuideController:_build(gui: ScreenGui)
 	card.BorderSizePixel = 0
 	card.Parent = gui
 	self._card = card
+	MarkerLayer.KeepClear(card)
 	HudScale.Attach(card, 0.74)
 	HudScale.Bind(card, function()
 		-- On touch the kaiju's energy bar is in this corner, and the card goes below it.

@@ -19,6 +19,7 @@ local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -471,6 +472,7 @@ function UnitShopController:_build(gui: ScreenGui)
 		self:_toggleOrder()
 	end)
 	self._chip = chip
+	MarkerLayer.KeepClear(chip)
 
 	local panel = Instance.new("Frame")
 	panel.Name = "UnitShop"
