@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - **The first player into a new server waited about 28 seconds** under an empty sky while the land was built. Players now stand in the lobby within seconds and the maps are built behind it. A round waits only for a map somebody voted for, and the card says so.
 - **On touch and gamepad every spawn could face the wrong way.** Roblox's camera turned to a direction of its own just after ours was set. The view is now held for the first moments, so a kaiju starts out looking at its way out.
+- **From a review of The Deep:**
+  - If the draw had to be done again while The Deep was still being built, a round could start on the unfinished map.
+  - The rogue robot was put on the map of the round before, so changing map left it alone on the other one.
+  - The screw of a submarine swung round its tail instead of turning on its shaft.
+  - Aiming Maelgrim's whirlpool at open water put it in mid-water instead of on the sea bed, and it went on pulling after Maelgrim had fallen.
+  - Somebody in the lobby was flown to the other map for the end of a battle, and saw labels pointing 19 kilometres away.
+  - The map could raise errors when the round changed maps while it was still being drawn.
+- The laser pointer's messages stayed on the screen in vehicles and in guns, where it cannot be used. The label for your units touched the edges of its box on a controller.
 - **From the second family playtest (version 27):**
   - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.
   - Steep cliffs could show daylight under their crust where two tiles of ground met, and the quarry's outer edge was a sheer drop where a mountain ran into it.

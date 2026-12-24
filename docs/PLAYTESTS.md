@@ -1049,6 +1049,16 @@ One copy, scripted input. Sections A and B of the hit list.
 - **Found on the way and fixed:** on touch and gamepad every spawn could face the wrong way; the full map drew the other map's guns down its edge. After the fix the view matched the kaiju's own direction on a PlayStation layout.
 - **iPad (9th generation) and PlayStation 5 layouts** in the device simulator: the chooser with two maps, and Maelgrim's buttons. Nothing overlapped.
 - **Frame rate in Studio at the highest quality,** with the server on the same laptop: 41 on Storm Island and 36 in The Deep. 268,000 triangles and 161 draw calls in the view measured in The Deep.
-- **`KaijuLivingIslandV10Siege`: 28 of 28,** three clients. **`KaijuLivingIslandV10Rounds`: 53 of 53,** two clients. Both on Storm Island.
+- **`KaijuLivingIslandV10Siege`: 28 of 28,** three clients. **`KaijuLivingIslandV10Rounds`: 53 of 53,** two clients. Both on Storm Island; The Deep follows below.
 - Module tests: airstrike 8 of 8, missile flight 7 of 7, brood balance 14 of 14, player guide 16 of 16, kaiju mind 12 of 12, unit tactics 21 of 21.
-- **Not tested:** by a person or on a real device; The Deep with more than one player; how it sounds; memory on an iPad with two maps in one server.
+- **Not tested:** by a person or on a real device; how it sounds; memory on an iPad with two maps in one server.
+
+### After a second reviewer had read it
+
+- Gemini Neon reviewed the whole change and reported ten problems. Each was checked against the code, all ten were real, and they are listed in the changelog. From the last, about small costs per frame, only the changes that save something were made.
+- **Checked in Studio afterwards:** with The Deep unbuilt, four draws out of four fell on Storm Island. The rogue robot stood in The Deep for a round there. A whirlpool aimed at open water landed on the same spot as one aimed at the ground. The map was switched six times in under a second while it was being drawn, with no errors.
+- **Read but not seen:** the end of a battle for somebody who stayed in the lobby.
+- **As a commander on a PlayStation 5 layout:** the shop's three pages, the laser pointer and its meter, a tank and a cannon. This found the pointer's hints showing in vehicles and guns. Moving between shop buttons with a real controller cannot be simulated; the button was marked, but not pressed.
+- PLAY AGAIN pressed with the keyboard: the next round was drawn 2.5 seconds later.
+- **Multi-client, The Deep:** the rounds half ran five times. It failed three of them, on the first, third and fourth, each time because of the test. It expected Brontide's damage from Maelgrim, it staged the shots over the other map, and it sent the kaiju at a gun from one fixed side. All three are corrected in the test; nothing in the game changed for them. The failure over the gun was not traced to an object in the way, only stopped by choosing the clearest side.
+- **On the final code, one fresh Studio each:** Siege 28 of 28 and Rounds 53 of 53, on Storm Island and again in The Deep. Module tests unchanged, all passing.

@@ -1448,6 +1448,7 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 		chunk.queued = false
 	end
 	table.clear(self._queue)
+	table.clear(falls)
 	for chunk in self._active do
 		if chunk.model then
 			chunk.model:Destroy()

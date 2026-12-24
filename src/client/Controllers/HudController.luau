@@ -21,6 +21,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local QueueController = require(script.Parent.QueueController)
 local TutorialController = require(script.Parent.TutorialController)
 local UiKit = require(script.Parent.Parent.UiKit)
+local Realm = require(script.Parent.Parent.World.Realm)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundSnapshot = Types.RoundSnapshot
@@ -508,7 +509,9 @@ function HudController:Start()
 			self._sawActive = snapshot.phase == "Active"
 		elseif self._sawActive then
 			self._sawActive = false
-			self._finaleFocus = findFinaleFocus(snapshot)
+			-- Whoever is in the lobby while the battle was on the other map stays there.
+			local focus = findFinaleFocus(snapshot)
+			self._finaleFocus = if focus and Realm.Has(focus) then focus else nil
 			self._finaleStartedAt = os.clock()
 		end
 		if snapshot.phase == "Active" then

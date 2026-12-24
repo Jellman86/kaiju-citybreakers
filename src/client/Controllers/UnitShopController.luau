@@ -454,6 +454,13 @@ function UnitShopController:_build(gui: ScreenGui)
 	chip.BackgroundColor3 = COLOR_BG
 	chip.BackgroundTransparency = 0.1
 	chip.TextSize = 12
+	-- A controller's button names are the longest.
+	chip.TextWrapped = false
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	local margin = Instance.new("UIPadding")
+	margin.PaddingLeft = UDim.new(0, 14)
+	margin.PaddingRight = UDim.new(0, 14)
+	margin.Parent = chip
 	chip.Visible = false
 	HudScale.Attach(chip, 0.75)
 	HudScale.Bind(chip, function()

@@ -180,8 +180,12 @@ function ShoalController:_release(shoal: Shoal)
 	end
 end
 
+local deepCities: { WorldPlan.CityPlan }? = nil
+
 local function insideDome(position: Vector3): boolean
-	for _, city in WorldPlan.CitiesOf(WorldPlan.Deep.id) do
+	local cities = deepCities or WorldPlan.CitiesOf(WorldPlan.Deep.id)
+	deepCities = cities
+	for _, city in cities do
 		if ((position - city.center) * FLAT).Magnitude < WorldPlan.DomeRadius + 40 then
 			return true
 		end

@@ -17,6 +17,7 @@ local DustPool = require(script.Parent.DustPool)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Sfx)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
 
 type Ribbon = {
@@ -179,11 +180,8 @@ local function drag(center: Vector3, dt: number)
 	if localPlayer:GetAttribute(PlayerRole.Attribute) ~= PlayerRole.Human then
 		return
 	end
-	for _, name in { "ActiveVehicleId", "ActiveTurretId", "ActiveMobilityVehicleId" } do
-		local id = localPlayer:GetAttribute(name)
-		if type(id) == "string" and id ~= "" then
-			return
-		end
+	if not VehicleContract.IsOnFoot(localPlayer) then
+		return
 	end
 	local character = localPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -238,7 +236,8 @@ local function burst(center: Vector3, accent: Color3, reduced: boolean)
 	})
 end
 
--- `character` is the kaiju: if it falls before the burst, the water just drops.
+-- `character` is the kaiju: if it falls or the round ends before the burst, the
+-- water just drops and lets go.
 function WhirlpoolVisual.Play(character: Model, center: Vector3)
 	local accent = KaijuRoster.Of(character).accent
 	local reduced = localPlayer:GetAttribute("ReducedEffects") == true
@@ -278,15 +277,22 @@ function WhirlpoolVisual.Play(character: Model, center: Vector3)
 	local beams = column(folder, center, accent)
 
 	local startedAt = os.clock()
-	local dustAt, hasBurst = 0, false
+	local dustAt, hasBurst, shown = 0, false, -1
+	local function isOver(): boolean
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		return not humanoid
+			or humanoid.Health <= 0
+			or not character:IsDescendantOf(workspace)
+			or localPlayer:GetAttribute("RoundActive") ~= true
+	end
 	local connection: RBXScriptConnection
 	connection = RunService.PreSimulation:Connect(function(dt)
 		local elapsed = os.clock() - startedAt - windup
-		if elapsed >= seconds then
+		local over = isOver()
+		if over or elapsed >= seconds then
 			if not hasBurst then
 				hasBurst = true
-				local humanoid = character:FindFirstChildOfClass("Humanoid")
-				if humanoid and humanoid.Health > 0 and character:IsDescendantOf(workspace) then
+				if not over then
 					burst(center, accent, reduced)
 				end
 				for _, flat in { disc, inner } do
@@ -304,7 +310,10 @@ function WhirlpoolVisual.Play(character: Model, center: Vector3)
 			return
 		end
 		local strength = math.clamp(elapsed / 0.8, 0, 1)
-		showColumn(beams, strength)
+		if strength ~= shown then
+			shown = strength
+			showColumn(beams, strength)
+		end
 		for _, each in ribbons do
 			-- Quick over the ground, slow up the spout, so that it winds round it.
 			local pace = if each.along < INWARD_SHARE then 0.6 + each.along else 0.55

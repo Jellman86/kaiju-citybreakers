@@ -198,6 +198,7 @@ local function piece(
 end
 
 -- Scan-lines: neighbouring cells of the same ground merge into one frame.
+-- Stops when the map has been thrown away to draw the other one.
 local function drawGround(canvas: Frame, rows: number)
 	local step = reachOut * 2 / rows
 	local west = region.originX - reachOut
@@ -224,6 +225,9 @@ local function drawGround(canvas: Frame, rows: number)
 		end
 		if row % 8 == 7 then
 			task.wait()
+			if not canvas.Parent then
+				return
+			end
 		end
 	end
 end
@@ -244,6 +248,9 @@ end
 local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame }
 	local plan = WorldPlan.Get()
 	drawGround(canvas, if detailed then 92 else 46)
+	if not canvas.Parent then
+		return {}
+	end
 	local function isShown(position: Vector3): boolean
 		return WorldPlan.RegionAt(position.X) == region
 	end
@@ -300,6 +307,9 @@ local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame 
 			buildings[building.id] = block
 			if index % 90 == 0 then
 				task.wait()
+				if not canvas.Parent then
+					return buildings
+				end
 			end
 		end
 	else
@@ -698,8 +708,12 @@ function TacticalMapController:_setOpen(open: boolean)
 		local surface = self:_surface(holder)
 		self._fullMap = surface
 		task.spawn(function()
-			surface.buildings = drawSurface(surface.canvas, true)
-			self:_paintRuins()
+			local canvas = surface.canvas
+			local buildings = drawSurface(canvas, true)
+			if surface.canvas == canvas then
+				surface.buildings = buildings
+				self:_paintRuins()
+			end
 		end)
 	elseif open then
 		self:_paintRuins()

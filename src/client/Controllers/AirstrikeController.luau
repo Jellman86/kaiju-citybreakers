@@ -16,6 +16,7 @@ local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -382,7 +383,9 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 	if os.clock() < self._messageUntil then
 		return self._message, 0, HOT
 	end
-	if WeaponContract.Equipped(player).kind ~= "Laser" and phase ~= "Inbound" then
+	local inHand = WeaponContract.Equipped(player).kind == "Laser"
+		and VehicleContract.IsOnFoot(player)
+	if not inHand and phase ~= "Inbound" then
 		return nil, 0, RED
 	end
 	local pointing = self._combatController:IsPointing()

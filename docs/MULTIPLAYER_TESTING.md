@@ -19,6 +19,8 @@ local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(
 print(game:GetService("HttpService"):JSONEncode(result))
 ```
 
+Add `Deep` to either name, as in `KaijuLivingIslandV10SiegeDeep`, to play the same half in The Deep with Maelgrim.
+
 Use a freshly opened window for each half: in one attempt, a second test started from the same window never launched its clients. Run them one after the other, because together they would open seven copies of Studio.
 
 The `1` is deliberate: the harness adds the other player itself, so that they really do join late. Four copies of the game on one Mac run well below full speed, so the siege step allows 90 seconds. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
@@ -43,6 +45,8 @@ The rounds half has 37, down to "New round"; the siege half has the other 23.
 | Evacuation | Only that city's commander is told to evacuate. They get catch-up points, see their choices, and land in the other city. |
 | Repair | They can repair the second core once, and a second repair has to wait. |
 | Leaving | The kaiju leaving ends the round and the remaining pair get a new one. Someone arriving in the countdown joins the round, and a kaiju who leaves the countdown is replaced. |
+
+The rounds half has since grown to 53 checks and the siege half to 28. The additions cover watching from the lobby, joining late as a commander, airstrikes, and who the kaiju is drawn from.
 
 Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Lune tests cover the decisions in `KaijuMind` and `UnitTactics`, not how they look in play.
 

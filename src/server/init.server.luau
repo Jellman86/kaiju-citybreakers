@@ -443,10 +443,7 @@ roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		local votes = {}
 		for _, player in PlayerReadiness.GetReady() do
-			local vote = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute))
-			if MapRoster.IsReady(vote) then
-				table.insert(votes, vote.id)
-			end
+			table.insert(votes, MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)).id)
 		end
 		currentMap = MapRoster.Winner(votes, function(count)
 			return math.random(count)

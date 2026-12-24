@@ -22,10 +22,12 @@ function Whirlpool.Center(from: Vector3, aimPoint: Vector3): Vector3
 		offset = offset.Unit * combat.WhirlpoolRange
 	end
 	local at = from + offset
+	-- From above both to well below both: the sights may be on open sky.
 	local top = math.max(from.Y, aimPoint.Y) + 60
+	local bottom = math.min(from.Y, aimPoint.Y) - GROUND_SEARCH
 	local hit = workspace:Raycast(
 		Vector3.new(at.X, top, at.Z),
-		Vector3.new(0, -GROUND_SEARCH, 0),
+		Vector3.new(0, bottom - top, 0),
 		groundParams
 	)
 	return if hit then hit.Position else Vector3.new(at.X, from.Y, at.Z)

@@ -800,12 +800,12 @@ function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?)
 end
 
 function EnemyService:Start()
-	self:_spawnActors()
 	self._heartbeat = RunService.Heartbeat:Connect(function(dt)
 		local phase = self._roundService:GetPhase()
 		if phase ~= self._lastRoundPhase then
 			self._lastRoundPhase = phase
-			if phase == "Countdown" then
+			if phase == "Active" then
+				-- Not before: until the draw is over, the map can still change.
 				self:_spawnActors()
 			end
 		end

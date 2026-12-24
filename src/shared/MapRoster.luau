@@ -100,21 +100,21 @@ function MapRoster.IsReady(map: Map): boolean
 	return ReplicatedStorage:GetAttribute(READY .. map.id) == true
 end
 
--- The map with the most votes. `pick` breaks a tie: given how many are level, it
+-- The finished map with the most votes. `pick` breaks a tie: given how many are level, it
 -- says which one.
 function MapRoster.Winner(votes: { any }, pick: (count: number) -> number): Map
 	local counts = {} :: { [string]: number }
 	local most = 0
 	for _, id in votes do
 		local map = MapRoster.FindOpen(id)
-		if map then
+		if map and MapRoster.IsReady(map) then
 			counts[map.id] = (counts[map.id] or 0) + 1
 			most = math.max(most, counts[map.id])
 		end
 	end
 	local level = {} :: { Map }
 	for _, map in MapRoster.Order do
-		if map.open and (counts[map.id] or 0) == most then
+		if map.open and MapRoster.IsReady(map) and (counts[map.id] or 0) == most then
 			table.insert(level, map)
 		end
 	end

@@ -269,7 +269,12 @@ function CameraController:_faceForward(character: Model)
 				self._yaw = math.atan2(-look.X, -look.Z)
 			end
 		end
-		if camera and os.clock() < holdUntil and not self._mouseCameraEnabled then
+		if
+			camera
+			and os.clock() < holdUntil
+			and not self._mouseCameraEnabled
+			and camera.CameraType == Enum.CameraType.Custom
+		then
 			local eye = position - look * getStartingDistance() + Vector3.new(0, 6, 0)
 			camera.CFrame = CFrame.lookAt(eye, position + Vector3.new(0, 2, 0))
 		end

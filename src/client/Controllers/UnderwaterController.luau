@@ -148,7 +148,7 @@ function UnderwaterController:Start()
 		RunService.Heartbeat:Connect(function(dt)
 			self._clock += dt
 			local camera = workspace.CurrentCamera
-			if camera and self._clock > UPDATE_SECONDS and Realm.IsDeep() then
+			if camera and self._clock > UPDATE_SECONDS and Realm.IsDeep() and not reduced() then
 				self._clock = 0
 				self:_step(camera.CFrame.Position, os.clock())
 			end

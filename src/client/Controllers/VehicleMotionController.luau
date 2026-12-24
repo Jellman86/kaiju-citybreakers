@@ -285,10 +285,8 @@ local function draw(entry: Entry, dt: number, now: number)
 		if entry.rotors[index] == false then
 			target = frame * offset * CFrame.Angles(rotorAngle, 0, 0)
 		elseif entry.rotors[index] then
-			target = frame
-				* CFrame.new(offset.Position)
-				* CFrame.Angles(0, rotorAngle, 0)
-				* offset.Rotation
+			-- About its own shaft: a submarine's screw lies on its back.
+			target = frame * offset * CFrame.Angles(0, rotorAngle, 0)
 			-- Whoever flies it looks down through the blades.
 			part.LocalTransparencyModifier = if driven then 0.82 else 0
 		elseif entry.wheels[index] ~= nil then

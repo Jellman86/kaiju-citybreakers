@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local HudScale = require(script.Parent.HudScale)
 local PanelState = require(script.Parent.PanelState)
+local Realm = require(script.Parent.World.Realm)
 local ScreenMarker = require(script.Parent.ScreenMarker)
 
 local MarkerLayer = {}
@@ -197,7 +198,7 @@ local function layout(dt: number)
 	end
 	local queue = {} :: { Label }
 	for _, label in labels do
-		if label.request then
+		if label.request and Realm.Has(label.request.world) then
 			table.insert(queue, label)
 		elseif label.shown then
 			label.shown = false

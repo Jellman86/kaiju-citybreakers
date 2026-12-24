@@ -14,19 +14,22 @@ end
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 
 local MultiplayerDestructionRegression = {}
 
-local function isRequestedTest(): boolean
+-- The map the requested test plays on, or nil when there is no test.
+local function requestedMap(): MapRoster.Map?
 	if StudioTestService == nil then
-		return false
+		return nil
 	end
 	local ok, args = pcall(function()
 		return StudioTestService:GetTestArgs()
 	end)
-	return ok and StudioTestProtocol.IsTest(args)
+	local requested, mapId = StudioTestProtocol.Read(if ok then args else nil)
+	return if requested then MapRoster.Get(mapId) else nil
 end
 
 local function collapsedList(): string
@@ -84,7 +87,8 @@ function MultiplayerDestructionRegression.TryStart(
 	abilityRequestRemote: RemoteEvent,
 	remotes: Folder
 )
-	if not isRequestedTest() then
+	local map = requestedMap()
+	if not map then
 		return
 	end
 	task.spawn(function()
@@ -96,7 +100,11 @@ function MultiplayerDestructionRegression.TryStart(
 		local sequence = 9000
 
 		-- What this client would press in the chooser, again before every game.
-		local wish: LobbyContract.Choice? = { map = "island", side = "Kaiju", kaiju = "brontide" }
+		local wish: LobbyContract.Choice? = {
+			map = map.id,
+			side = "Kaiju",
+			kaiju = map.kaiju[1],
+		}
 		local settings = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
 		task.spawn(function()
 			local player = Players.LocalPlayer

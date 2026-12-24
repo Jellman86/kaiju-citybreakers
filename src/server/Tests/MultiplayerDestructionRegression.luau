@@ -23,6 +23,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
@@ -40,14 +42,14 @@ type RoundService = {
 
 local MultiplayerDestructionRegression = {}
 
-local function requestedTest(): string?
+local function requestedTest(): (string?, string)
 	if StudioTestService == nil then
-		return nil
+		return nil, "island"
 	end
 	local ok, args = pcall(function()
 		return StudioTestService:GetTestArgs()
 	end)
-	return if ok and StudioTestProtocol.IsTest(args) then args else nil
+	return StudioTestProtocol.Read(if ok then args else nil)
 end
 
 local function rootOf(player: Player): BasePart
@@ -76,7 +78,9 @@ local function flatDistance(a: Vector3, b: Vector3): number
 end
 
 function MultiplayerDestructionRegression.TryStart(roundService: RoundService, remotes: Folder)
-	local requested = requestedTest()
+	local requested, mapId = requestedTest()
+	local mapKaiju = MapRoster.Get(mapId).kaiju[1]
+	local smashDamage = Config.Combat.BasicAttackDamage * KaijuRoster.Get(mapKaiju).smash
 	if not requested then
 		return
 	end
@@ -141,9 +145,9 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				command = "wish",
 				wish = if side
 					then {
-						map = "island",
+						map = mapId,
 						side = side,
-						kaiju = if side == "Kaiju" then "brontide" else nil,
+						kaiju = if side == "Kaiju" then mapKaiju else nil,
 					}
 					else nil,
 			})
@@ -180,6 +184,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					plan_
 					and tagged:IsA("Model")
 					and not plan_.crushable
+					and WorldPlan.RegionAt(plan_.cframe.X).id == mapId
 					and plan_.size.Y > 70
 					and plan_.health <= 20
 				then
@@ -202,7 +207,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local fullHealth = health()
 			testRemote:FireClient(first, { command = "attack", hits = 1 })
 			expect("one Smash damages the building by the configured amount", 5, function()
-				return health() == fullHealth - Config.Combat.BasicAttackDamage
+				return math.abs(health() - (fullHealth - smashDamage)) < 0.01
 			end, function()
 				local character = first.Character
 				return `{buildingPlan.id} health {health()}/{fullHealth}, phase {roundService:GetPhase()}, `
@@ -211,7 +216,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					.. `off by {(root.Position - face.Position).Magnitude}`
 			end)
 			-- One spare, in case a request lands inside the server's cooldown.
-			local hits = math.ceil(fullHealth / Config.Combat.BasicAttackDamage) + 1
+			local hits = math.ceil(fullHealth / smashDamage) + 1
 			testRemote:FireClient(first, { command = "attack", hits = hits })
 			expect("repeated Smashes collapse it", hits * 0.72 + 8, function()
 				return health() <= 0 and CityState.GetFolder():GetAttribute(buildingPlan.id) ~= nil
@@ -510,24 +515,47 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local charger = humanoidOf(kaiju) :: Humanoid
 			charger.MaxHealth, charger.Health = 1e6, 1e6
 			local gunAt = gun:GetPivot().Position
-			local lane = Vector3.new(gunAt.X, gunAt.Y + 28, gunAt.Z + 40)
+			-- From whichever side has the least standing in the way.
+			local laneParams = OverlapParams.new()
+			laneParams.FilterDescendantsInstances =
+				{ gun, character, kaiju.Character :: Model, workspace.Terrain }
+			local approach, fewest = Vector3.zAxis, math.huge
+			for angle = 0, 315, 45 do
+				local side = CFrame.Angles(0, math.rad(angle), 0) * Vector3.zAxis
+				local middle = gunAt + side * 28 + Vector3.new(0, 24, 0)
+				local inTheWay = 0
+				for _, part in
+					workspace:GetPartBoundsInBox(
+						CFrame.lookAt(middle, middle + side),
+						Vector3.new(26, 40, 60),
+						laneParams
+					)
+				do
+					inTheWay += if part.CanCollide then 1 else 0
+				end
+				if inTheWay < fewest then
+					approach, fewest = side, inTheWay
+				end
+			end
+			local lane = gunAt + approach * 40 + Vector3.new(0, 28, 0)
 			kaiju:RequestStreamAroundAsync(lane, 5)
-			kaijuRoot.CFrame = CFrame.lookAt(lane, lane - Vector3.zAxis)
+			kaijuRoot.CFrame = CFrame.lookAt(lane, lane - approach)
 			task.wait(0.5)
 			local sound = gunHealth()
 			testRemote:FireClient(
 				kaiju,
-				{ command = "ability", abilityId = "charge", aimDirection = -Vector3.zAxis }
+				{ command = "ability", abilityId = "charge", aimDirection = -approach }
 			)
 			task.wait(1.5)
 			expect("a charge hits a gun once", 0, function()
 				return gunHealth() == sound - Config.Combat.ChargeTurretDamage
 			end, function()
-				return `{sound} to {gunHealth()}`
+				local away = kaijuRoot.Position - gunAt
+				return `{sound} to {gunHealth()}, {fewest} in the way, kaiju {away} from it`
 			end)
 			kaijuRoot.Anchored = true
-			local stance = Vector3.new(gunAt.X, gunAt.Y + 13, gunAt.Z + 30)
-			kaijuRoot.CFrame = CFrame.lookAt(stance, stance - Vector3.zAxis)
+			local stance = gunAt + approach * 30 + Vector3.new(0, 13, 0)
+			kaijuRoot.CFrame = CFrame.lookAt(stance, stance - approach)
 			task.wait(0.5)
 			testRemote:FireClient(kaiju, { command = "attack", hits = 6 })
 			expect("Smashes finish the gun and its wreck clears away", 14, function()
@@ -545,7 +573,16 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("a commander cannot Smash", 0, function()
 				return health() == fullHealth
 			end)
-			local arena = Vector3.new(0, 420, 0)
+			-- Over the map being played: the other one is too far off to load in time.
+			local middle = 0
+			for _, region in WorldPlan.Regions do
+				if region.id == mapId then
+					middle = region.originX
+				end
+			end
+			local arena = Vector3.new(middle, 420, 0)
+			human:RequestStreamAroundAsync(arena, 5)
+			kaiju:RequestStreamAroundAsync(arena, 5)
 			kaijuRoot.CFrame = CFrame.lookAt(arena + Vector3.new(0, 0, 90), arena)
 			humanRoot.CFrame = CFrame.lookAt(arena, kaijuRoot.Position)
 			task.wait(0.5)
