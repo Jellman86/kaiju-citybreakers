@@ -48,7 +48,9 @@ local function getCharacterParts(): (Humanoid?, BasePart?)
 	return humanoid, rootPart
 end
 
-local function getAimJoint(character: Model): AimJoint?
+local cachedJoint: AimJoint? = nil
+
+local function findAimJoint(character: Model): AimJoint?
 	local aimMotor = character:FindFirstChild("HeadAimMotor", true)
 	if aimMotor and aimMotor:IsA("Motor6D") then
 		return aimMotor
@@ -63,6 +65,18 @@ local function getAimJoint(character: Model): AimJoint?
 	end
 	return nil
 end
+
+-- Looked for once per body; walking the whole kaiju every frame is not free.
+local function getAimJoint(character: Model): AimJoint?
+	if not cachedJoint or not cachedJoint:IsDescendantOf(character) then
+		cachedJoint = findAimJoint(character)
+	end
+	return cachedJoint
+end
+
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Exclude
+aimParams.IgnoreWater = false
 
 local function setAimJointPose(aimJoint: AimJoint, pose: CFrame)
 	if aimJoint:IsA("Motor6D") and aimJoint.Name == "HeadAimMotor" then
@@ -148,9 +162,7 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 		return rootPart.CFrame.LookVector
 	end
 
-	local raycastParams = RaycastParams.new()
-	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	local aimFilter = if player.Character then { player.Character } else {}
+	local aimFilter: { Instance } = if player.Character then { player.Character } else {}
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	local seatPart = humanoid and humanoid.SeatPart
 	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
@@ -165,12 +177,11 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 			end
 		end
 	end
-	raycastParams.FilterDescendantsInstances = aimFilter
-	raycastParams.IgnoreWater = false
+	aimParams.FilterDescendantsInstances = aimFilter
 	local result = Workspace:Raycast(
 		aimRay.Origin,
 		aimRay.Direction.Unit * Config.Combat.AimQueryRange,
-		raycastParams
+		aimParams
 	)
 	local targetPosition = if result
 		then result.Position

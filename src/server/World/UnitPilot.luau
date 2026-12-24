@@ -194,6 +194,18 @@ function UnitPilot.Drive(
 	return false
 end
 
+-- Sends the tank along a route chosen elsewhere. Drive follows it while the goal
+-- it is given stays near the end of that route.
+function UnitPilot.SetRoute(pilot: Pilot, route: { Vector3 }, now: number)
+	pilot.route = route
+	pilot.routeIndex = 1
+	pilot.routeGoal = route[#route]
+	pilot.routeAt = now
+	-- Whoever is in the way gets driven round, not waited for.
+	pilot.passUntil = now + Config.Factories.TankPassSeconds
+	pilot.queuedAt = nil
+end
+
 -- Turns a halted tank's hull toward `target` without moving off its slot.
 function UnitPilot.Face(pilot: Pilot, target: Vector3, dt: number)
 	local current = pilot.model:GetPivot()

@@ -35,6 +35,8 @@ type Chunk = {
 	queued: boolean,
 	distance: number,
 	street: WorldPlan.StreetPlan?,
+	-- Dropped while it waited to be built.
+	discarded: boolean?,
 }
 
 type Car = {
@@ -146,6 +148,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._gunJunctions = {} :: { [string]: boolean }
 	self._connections = {} :: { RBXScriptConnection }
 	self._crushClock = 0
+	self._vehicleClock = 0
 	self._faded = {} :: { [BasePart]: boolean }
 	self._fadeClock = 0
 	self._vehiclePositions = {} :: { [Model]: Vector3 }
@@ -633,6 +636,12 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 	return chunk
 end
 
+-- Nothing grows out at sea, and with no ground to find there a chunk would be
+-- built and thrown away again for as long as the player stood on the beach.
+local function isOpenSea(center: Vector3): boolean
+	return WorldPlan.CoastDistance(center.X, center.Z) < -FOREST_CELL
+end
+
 function CityDecorController:_updateForest(cameraPosition: Vector3)
 	local range = FOREST_RANGE * self._visuals:GetQuality()
 	local span = math.ceil(range / FOREST_CELL)
@@ -646,7 +655,11 @@ function CityDecorController:_updateForest(cameraPosition: Vector3)
 			local center = Vector3.new((x + 0.5) * FOREST_CELL, 0, (z + 0.5) * FOREST_CELL)
 			local distance = ((center - cameraPosition) * Vector3.new(1, 0, 1)).Magnitude
 			if distance < range and (not chunk or (not chunk.model and not chunk.queued)) then
-				if math.abs(center.X) < 2200 and math.abs(center.Z) < 2200 then
+				if
+					math.abs(center.X) < 2200
+					and math.abs(center.Z) < 2200
+					and not isOpenSea(center)
+				then
 					if not chunk then
 						chunk = self:_forestChunk(x, z)
 						self._forest[key] = chunk
@@ -668,6 +681,8 @@ function CityDecorController:_updateForest(cameraPosition: Vector3)
 			table.clear(chunk.props)
 			self._active[chunk] = nil
 			self._forest[key] = nil
+			-- It may still be waiting in the queue, where nobody would find it again.
+			chunk.discarded = true
 		end
 	end
 end
@@ -704,7 +719,7 @@ function CityDecorController:_drain()
 	while #self._queue > 0 and os.clock() - startedAt < budget do
 		local chunk = table.remove(self._queue) :: Chunk
 		chunk.queued = false
-		if chunk.model then
+		if chunk.model or chunk.discarded then
 			continue
 		end
 		local model = Instance.new("Model")
@@ -1177,7 +1192,11 @@ function CityDecorController:Start()
 				self:_scan(position)
 				self:_drain()
 				self:_trafficStep(dt, position)
-				self:_vehicleStep(position)
+				self._vehicleClock += dt
+				if self._vehicleClock > 0.06 then
+					self._vehicleClock = 0
+					self:_vehicleStep(position)
+				end
 				self._fadeClock += dt
 				if self._fadeClock > 0.1 then
 					self._fadeClock = 0
@@ -1186,6 +1205,7 @@ function CityDecorController:Start()
 				self._crushClock += dt
 				if self._crushClock > 0.08 then
 					self._crushClock = 0
+					self._vehicleClock = 0
 					self:_crushStep()
 				end
 				forestClock += dt

@@ -16,11 +16,11 @@ local MAXIMUM_SECONDS = 10
 local INK = Color3.fromRGB(8, 14, 24)
 local CYAN = Color3.fromRGB(53, 225, 211)
 local HINTS = {
-	"Capture emplacements before the kaiju reaches your city.",
-	"Kaiju: towns on the way are worth Bio-Energy. Evolve before the core.",
-	"Commanders: the helicopter on your pad can carry you between guns.",
-	"Low buildings give way underfoot. Towers do not.",
-	"When a core falls, its commander can evacuate to another city.",
+	"Commanders: stand in a gun's ring to capture it. It then shoots by itself.",
+	"Kaiju: break a town on the way for energy, and evolve before you reach a city.",
+	"Commanders: a buggy and a helicopter wait where you start.",
+	"Kaiju: you can walk through low buildings. Tall ones have to be smashed.",
+	"The kaiju's glowing spots take far more damage. Aim for them.",
 }
 
 local TitleController = {}

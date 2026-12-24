@@ -35,6 +35,14 @@ VehicleContract.Attribute = table.freeze({
 	AttackKind = "VehicleAttackKind",
 	AttackSequence = "VehicleAttackSequence",
 	DriverUserId = "DriverUserId",
+	-- What it is doing instead of fighting, or an empty string.
+	Duty = "VehicleDuty",
+})
+
+VehicleContract.Duty = table.freeze({
+	Repairing = "Repairing",
+	Retreating = "Retreating",
+	Fleeing = "Fleeing",
 })
 
 VehicleContract.PlayerAttribute = "ActiveVehicleId"

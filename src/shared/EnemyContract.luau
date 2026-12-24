@@ -1,5 +1,7 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
+
 local EnemyContract = {}
 
 EnemyContract.Tag = "EnemyKaiju"
@@ -37,5 +39,18 @@ EnemyContract.Attack = table.freeze({
 	Swipe = "Swipe",
 	Lunge = "Lunge",
 })
+
+-- The living enemy a part belongs to, if any.
+function EnemyContract.IdFromPart(part: BasePart): string?
+	local candidate: Instance? = part
+	while candidate and candidate ~= workspace do
+		if candidate:IsA("Model") and CollectionService:HasTag(candidate, EnemyContract.Tag) then
+			local id = candidate:GetAttribute(EnemyContract.Attribute.Id)
+			return if type(id) == "string" and id ~= "" then id else nil
+		end
+		candidate = candidate.Parent
+	end
+	return nil
+end
 
 return table.freeze(EnemyContract)

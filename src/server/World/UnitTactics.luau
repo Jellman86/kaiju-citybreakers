@@ -46,6 +46,24 @@ export type TankMoveDecision = {
 	faceTarget: Vector3?,
 }
 
+export type RoadNode = { position: Vector3, links: { { to: number, cost: number } } }
+
+export type EscapeOptions = {
+	-- Longest way worth driving, how far the kaiju's arms reach, and how much
+	-- further from it the end has to be than the start.
+	maxLength: number?,
+	threatReach: number?,
+	minimumGain: number?,
+}
+
+export type ScreenUnit = {
+	id: string,
+	position: Vector3,
+	isSiege: boolean,
+	orderIndex: number,
+	currentSlot: Vector3?,
+}
+
 export type PreservationState = "Fighting" | "Retreating" | "HoldingReserve"
 
 export type PreservationInput = {
@@ -797,9 +815,226 @@ function UnitTactics.DecideTankMovement(
 	}
 end
 
--- Self-preservation with hysteresis and no free repair: wounded units withdraw
--- toward their city and hold reserve out of range, returning only if the kaiju
--- follows them or their city core is threatened.
+-- The next point to fly to on the way from `from` to `goal` without passing over
+-- the kaiju: straight there when the way is clear, otherwise round its near side.
+function UnitTactics.SkirtPoint(
+	from: Vector3,
+	goal: Vector3,
+	center: Vector3,
+	keepOut: number
+): Vector3
+	if not isFiniteVec(from) or not isFiniteVec(goal) or not isFiniteVec(center) then
+		return goal
+	end
+	local path = flat(goal - from)
+	local length = path.Magnitude
+	local toCenter = flat(center - from)
+	local distance = toCenter.Magnitude
+	if length < EPSILON or distance < EPSILON then
+		return goal
+	end
+	local direction = path / length
+	local along = toCenter:Dot(direction)
+	if distance <= keepOut then
+		-- Already too close: go outwards first, bending towards the goal.
+		local out = toCenter / -distance
+		local bent = out + direction * 0.6
+		if bent.Magnitude < 0.5 then
+			bent = out + Vector3.new(-out.Z, 0, out.X)
+		end
+		return from + bent.Unit * (keepOut - distance + 40)
+	end
+	if along <= 0 or along - keepOut >= length then
+		return goal
+	end
+	local miss = toCenter - direction * along
+	if miss.Magnitude >= keepOut then
+		return goal
+	end
+	-- Leave along the edge of the circle, on whichever side is already nearer.
+	local bearing = toCenter / distance
+	local side = if bearing.X * direction.Z - bearing.Z * direction.X >= 0 then 1 else -1
+	local angle = math.asin(math.clamp(keepOut / distance, 0, 1)) + 0.06
+	local reach = math.sqrt(math.max(distance * distance - keepOut * keepOut, 0))
+	return from + rotateFlat(bearing, angle * side) * math.max(reach, 40)
+end
+
+-- Whether the kaiju is coming for this unit, rather than just being near it.
+function UnitTactics.IsHunted(
+	unitPos: Vector3,
+	kaijuPos: Vector3,
+	kaijuVelocity: Vector3,
+	reverseDistance: number
+): boolean
+	local toUnit = flat(unitPos - kaijuPos)
+	local distance = toUnit.Magnitude
+	if not isFinite(distance) or distance < EPSILON then
+		return false
+	end
+	local velocity = if isFiniteVec(kaijuVelocity) then flat(kaijuVelocity) else Vector3.zero
+	local speed = velocity.Magnitude
+	if distance >= reverseDistance * 1.4 or speed < 8 then
+		return false
+	end
+	return velocity:Dot(toUnit) / (speed * distance) > 0.8
+end
+
+-- The way out for a tank that is being chased: the junction it can reach before
+-- the kaiju does that puts the most ground between them. Nil when cornered.
+function UnitTactics.FindEscapeRoute(
+	graph: { RoadNode },
+	starts: { { index: number, cost: number } },
+	threat: Vector3,
+	threatSpeed: number,
+	unitSpeed: number,
+	refuge: Vector3?,
+	options: EscapeOptions?
+): { Vector3 }?
+	local opts = options or {} :: EscapeOptions
+	local maxLength = opts.maxLength or 420
+	local reach = opts.threatReach or 45
+	local minimumGain = opts.minimumGain or 40
+	local pursuit = math.max(threatSpeed, 1)
+	local pace = math.max(unitSpeed, 1)
+
+	-- It has to be past each junction before the kaiju can be standing on it.
+	local function isSafe(index: number, cost: number): boolean
+		local threatTime = math.max(0, flatDist(graph[index].position, threat) - reach) / pursuit
+		return threatTime > cost / pace
+	end
+
+	local best = {} :: { [number]: number }
+	local cameFrom = {} :: { [number]: number }
+	local closed = {} :: { [number]: boolean }
+	local open = {} :: { number }
+	local nearestStart = math.huge
+	for _, start in starts do
+		if graph[start.index] then
+			nearestStart = math.min(nearestStart, flatDist(graph[start.index].position, threat))
+			if isSafe(start.index, start.cost) then
+				best[start.index] = start.cost
+				table.insert(open, start.index)
+			end
+		end
+	end
+
+	local goal: number? = nil
+	local goalScore = -math.huge
+	while #open > 0 do
+		local pick = 1
+		for slot = 2, #open do
+			if best[open[slot]] < best[open[pick]] then
+				pick = slot
+			end
+		end
+		local current = open[pick]
+		open[pick] = open[#open]
+		table.remove(open)
+		if closed[current] then
+			continue
+		end
+		closed[current] = true
+		local cost = best[current]
+		local position = graph[current].position
+		local gap = flatDist(position, threat)
+		if gap >= nearestStart + minimumGain then
+			local score = gap - cost * 0.3
+			if refuge then
+				score -= flatDist(position, refuge) * 0.2
+			end
+			if score > goalScore then
+				goal, goalScore = current, score
+			end
+		end
+		for _, edge in graph[current].links do
+			local total = cost + edge.cost
+			if
+				total <= maxLength
+				and not closed[edge.to]
+				and (not best[edge.to] or total < best[edge.to])
+				and isSafe(edge.to, total)
+			then
+				best[edge.to] = total
+				cameFrom[edge.to] = current
+				table.insert(open, edge.to)
+			end
+		end
+	end
+
+	if not goal then
+		return nil
+	end
+	local route = {} :: { Vector3 }
+	local cursor: number? = goal
+	while cursor do
+		table.insert(route, 1, graph[cursor].position)
+		cursor = cameFrom[cursor]
+	end
+	return route
+end
+
+-- Where a city's tanks wait for a kaiju that is on its way: spread across the
+-- side it is coming from, heavier ones further back.
+function UnitTactics.AssignScreenSlots(
+	center: Vector3,
+	radius: number,
+	threat: Vector3,
+	units: { ScreenUnit },
+	junctions: { Vector3 },
+	minSeparation: number?
+): { [string]: Vector3 }
+	local result: { [string]: Vector3 } = {}
+	if #units == 0 or not isFiniteVec(threat) or flatDist(center, threat) < EPSILON then
+		return result
+	end
+	local separation = minSeparation or 64
+	local bearing = safeFlatUnit(threat - center, Vector3.new(0, 0, 1))
+	local ordered = table.clone(units)
+	table.sort(ordered, function(a, b)
+		if a.isSiege ~= b.isSiege then
+			return not a.isSiege
+		end
+		return a.orderIndex < b.orderIndex
+	end)
+
+	local claimed = {} :: { Vector3 }
+	for _, unit in ordered do
+		local depth = if unit.isSiege then 0.35 else 0.75
+		local bestScore, chosen = -math.huge, nil :: Vector3?
+		for _, point in junctions do
+			local offset = flat(point - center)
+			local forward = offset:Dot(bearing)
+			local aside = (offset - bearing * forward).Magnitude
+			-- Never on the far side of town.
+			if forward < radius * 0.1 then
+				continue
+			end
+			local score = -math.abs(forward - radius * depth) - aside * 0.45
+			for _, other in claimed do
+				local gap = flatDist(point, other)
+				if gap < separation then
+					score -= (1 - gap / separation) * 400 + 60
+				end
+			end
+			score -= flatDist(point, unit.position) * 0.12
+			if unit.currentSlot and flatDist(unit.currentSlot, point) < 5 then
+				score += 45
+			end
+			if score > bestScore then
+				bestScore, chosen = score, point
+			end
+		end
+		if chosen then
+			result[unit.id] = chosen
+			table.insert(claimed, chosen)
+		end
+	end
+	return result
+end
+
+-- Self-preservation with hysteresis: wounded units withdraw toward their city,
+-- where the caller may send them to be repaired. They come back once they are fit
+-- again, or sooner if the kaiju follows them or their city core is threatened.
 function UnitTactics.DecidePreservation(
 	input: PreservationInput,
 	options: PreservationOptions?

@@ -19,6 +19,7 @@ local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+local PanelState = require(script.Parent.Parent.PanelState)
 local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -340,6 +341,19 @@ local function setMarker(
 	end
 end
 
+-- Units and built guns come and go all evening, and each has its own marker.
+local function forgetStale(surface: Surface)
+	for key, marker in surface.markers do
+		if not marker.frame.Visible then
+			marker.frame:Destroy()
+			if marker.label then
+				marker.label:Destroy()
+			end
+			surface.markers[key] = nil
+		end
+	end
+end
+
 function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	for _, marker in surface.markers do
 		marker.frame.Visible = false
@@ -510,12 +524,12 @@ function TacticalMapController:_updateCoreRows()
 	local cores = if snapshot and snapshot.phase == "Active"
 		then snapshot.coreSnapshots or {}
 		else {}
+	-- A phone has no room for four full rows above the button.
+	local height = if HudScale.IsCompact() then 44 else 62
 	for index, core in cores do
 		local row = self._coreRows[index]
 		if not row then
 			local frame = Instance.new("Frame")
-			frame.Size = UDim2.new(1, 0, 0, 62)
-			frame.Position = UDim2.fromOffset(0, 26 + (index - 1) * 70)
 			frame.BackgroundColor3 = COLOR_PANEL
 			frame.BorderSizePixel = 0
 			frame.Parent = column
@@ -546,6 +560,9 @@ function TacticalMapController:_updateCoreRows()
 			else 0
 		local destroyed = core.state == "Destroyed"
 		row.frame.Visible = true
+		row.frame.Size = UDim2.new(1, 0, 0, height)
+		row.frame.Position = UDim2.fromOffset(0, 26 + (index - 1) * (height + 8))
+		row.detail.Visible = height >= 60
 		row.name.Text = string.upper(core.displayName)
 		row.fill.Size = UDim2.fromScale(if destroyed then 0 else fraction, 1)
 		row.fill.BackgroundColor3 = if fraction < 0.4
@@ -570,7 +587,7 @@ function TacticalMapController:_setOpen(open: boolean)
 	end
 	self._open = open
 	Sfx.Play("Click")
-	player:SetAttribute("MapOpen", open)
+	PanelState.Set(PanelState.Attribute.Map, open)
 	panel.Visible = open
 	if open and not self._fullMap then
 		local holder = panel:FindFirstChild("Holder") :: Frame
@@ -720,6 +737,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	padding.PaddingRight = UDim.new(0, 12)
 	padding.Parent = objective
 	self._objective = objective
+	HudScale.Attach(objective, 0.78)
 	local arrow = text(gui, "▲", 20, COLOR_CYAN)
 	arrow.Name = "ObjectiveArrow"
 	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -773,7 +791,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	)
 	legend.AnchorPoint = Vector2.new(0, 1)
 	legend.Position = UDim2.new(0, 0, 1, -54)
-	legend.Size = UDim2.new(1, 0, 0, 48)
+	legend.Size = UDim2.new(1, 0, 0, 62)
 	legend.TextXAlignment = Enum.TextXAlignment.Left
 	legend.TextWrapped = true
 
@@ -848,11 +866,24 @@ function TacticalMapController:Start()
 				return
 			end
 			self._clock = 0
+			local snapshot = self._roundController:GetSnapshot()
+			if
+				self._open
+				and (
+					player:GetAttribute("NeedsEvacuation") == true
+					or (snapshot and snapshot.phase == "Results")
+				)
+			then
+				-- Something needs the screen more than the map does.
+				self:_setOpen(false)
+			end
 			if self._open and self._fullMap then
 				self:_drawMarkers(self._fullMap, true)
+				forgetStale(self._fullMap)
 				self:_updateCoreRows()
 			elseif self._minimap then
 				self:_drawMarkers(self._minimap, false)
+				forgetStale(self._minimap)
 			end
 		end)
 	)

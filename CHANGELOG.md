@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- A round everybody had left kept running, a kaiju who left while characters were loading was replaced by the computer, and a core that fell in the last quarter of a second did not count.
+- The computer switched on guns and factories in cities that were not in the round, and did nothing for a city whose commander had left. It now defends the cities in play and takes over an abandoned one.
+- A commander could capture guns in somebody else's city, from the ground below a rooftop as well. Only the city's own commander can now, and has to be level with the gun.
+- Nothing could hurt the rogue robot. Smash, charge, beam, quake, the blaster and manned guns now do.
+- Evolutions that promise more damage to vehicles or buildings only changed one attack each. They now apply to every attack their card names.
+- Holding fire or climb stopped as soon as a finger or trigger moved. Clicks on a panel also fired the weapon behind it.
+- Forests, map markers and rotor sounds that were no longer needed were never cleaned up.
+- The computer's kaiju could search most of the island for a path to a place in deep water. A helicopter could leave the map.
 - The computer's kaiju ignored groups of tanks that were killing it, and could not catch one when it tried, because a tank reverses faster than it walked. Losing health quickly now draws it to the units shooting it. It runs straight at them, charges more often and no longer retreats from tanks that would only follow.
 - Damage from a tank nobody was driving was blamed on whichever tank its owner was driving. The kaiju now blames the tank that fired.
 - Weak spots lost their damage count at random, so breaking one took a different number of hits every time, and often never happened. The count sat in a table with weak keys, and Luau may drop an Instance from such a table while it is still in the world. The computer's kaiju kept its record of who had fired at it in the same kind of table. In Studio, both of Tecton's spots now break on the 14th hit, as the numbers say.
@@ -34,6 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Playing alone:** the round starts after 25 seconds or on START NOW, and the computer gets a little easier after each loss and a little harder after each win. A lone kaiju meets half-strength cities at first, which reach full strength after two and a half minutes, and heals slowly when nothing is hitting it. A lone commander gets a head start of up to 48 seconds. The numbers are provisional (`SoloTuning`).
+- The bar at the top of the screen is now two gauges, for the cores and for the kaiju's health.
+- The kaiju starts facing a city that is in the round, and the core of a city that is not has stopped glowing.
 - **Balance:** a kaiju has 4,200 health and 800 more for each extra city (was 2,400 and 450), a weak spot breaks after 3.5% of it, and the computer's kaiju turns on tanks and guns that are hurting it more readily before it settles on a core.
 - **Playing the kaiju alone:** three cities instead of two, and computer-run cities field more tanks, count their scout separately, and do 1.35 times damage instead of 0.65.
 - Containers are modelled in Blender, with ribs, doors and lock bars, instead of being plain boxes.
@@ -42,6 +53,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **What to do next:** a small card and a marker in the world give each player one goal at a time, from leaving the volcano or taking the factory up to breaking or holding the cores. It follows what the player has done, uses the names of the buttons they are holding, and can be switched off in Settings (`GuideRules`).
+- A briefing before each round names the player's side and gives its three aims.
+- The kaiju's three attacks, their keys and their cooldowns are shown along the bottom for keyboard and gamepad players. Touch players already had them on the buttons.
+- **Units look after themselves:** tanks run from a kaiju that is chasing them, go back to the factory for repairs and return, and put themselves between it and the core. Gunships circle outside its reach. Health bars over a commander's own units say what a retreating one is doing.
+- `H` or D-pad down repairs the core.
 - **Field depot:** when the kaiju destroys a commander's factory, 200 points sets up a depot in its ruins that builds units again from tier 1.
 - **Sculpted kaiju:** Brontide and Tecton are now detailed Blender sculpts (`assets/blender/kaiju/`) with painted colour, relief and glow, about 34,000 triangles each, replacing bodies built from Roblox parts. Horns, vents and the storm heart are separate glowing pieces, so a broken weak spot still goes dark.
 - **City kit:** every building is now assembled from 189 original meshes with twelve surface sheets, made by scripts in Blender (`assets/blender/citykit/`): brick, stucco, siding, deco, concrete, office and factory walls, shop fronts, roofs and rooftop equipment. Windows light up towards sunset, and collapsed buildings leave pieces of their own walls behind.

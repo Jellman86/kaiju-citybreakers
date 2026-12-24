@@ -26,6 +26,19 @@ local BRANCH_COLORS = {
 }
 
 local AUTO_PICK_SECONDS = 12
+local PICK_KEYS: { [Enum.KeyCode]: number } = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+	[Enum.KeyCode.DPadLeft] = 1,
+	[Enum.KeyCode.DPadDown] = 2,
+	[Enum.KeyCode.DPadRight] = 3,
+}
+local PAD_MARKS = table.freeze({ "◀", "▼", "▶" })
+
+local function onGamepad(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+end
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -119,7 +132,7 @@ function EvolutionController:Start()
 	local picker = Instance.new("Frame")
 	picker.Name = "EvolutionPicker"
 	picker.AnchorPoint = Vector2.new(0.5, 1)
-	picker.Position = UDim2.new(0.5, 0, 1, -68)
+	picker.Position = UDim2.new(0.5, 0, 1, -78)
 	picker.Size = UDim2.fromOffset(510, 126)
 	picker.BackgroundColor3 = COLOR_BG
 	picker.BackgroundTransparency = 0.08
@@ -155,7 +168,7 @@ function EvolutionController:Start()
 		picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
 		picker.Position = if touch
 			then UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 50 else 64)
-			else UDim2.new(0.5, 0, 1, -68)
+			else UDim2.new(0.5, 0, 1, -78)
 	end)
 
 	local cards = {} :: { TextButton }
@@ -176,7 +189,10 @@ function EvolutionController:Start()
 		bTitle.Size = UDim2.new(1, -16, 0, 20)
 		bTitle.BackgroundTransparency = 1
 		bTitle.Font = Enum.Font.GothamBlack
-		bTitle.TextSize = 13
+		bTitle.TextScaled = true
+		local titleSize = Instance.new("UITextSizeConstraint")
+		titleSize.MaxTextSize = 13
+		titleSize.Parent = bTitle
 		bTitle.TextColor3 = COLOR_TEXT
 		bTitle.Parent = btn
 
@@ -213,7 +229,10 @@ function EvolutionController:Start()
 				if def then
 					local title = card:FindFirstChild("CardTitle") :: TextLabel
 					local desc = card:FindFirstChild("CardDesc") :: TextLabel
-					title.Text = if HudScale.IsTouch() then def.title else `[{i}] {def.title}`
+					title.Text = if HudScale.IsTouch()
+						then def.title
+						elseif onGamepad() then `{PAD_MARKS[i]} {def.title}`
+						else `[{i}] {def.title}`
 					title.TextColor3 = BRANCH_COLORS[def.branch] or COLOR_CYAN
 					desc.Text = def.description
 				end
@@ -235,12 +254,9 @@ function EvolutionController:Start()
 			if processed or #self._pendingIds == 0 or PanelState.IsOpen() then
 				return
 			end
-			if input.KeyCode == Enum.KeyCode.One and self._pendingIds[1] then
-				self:_choose(self._pendingIds[1])
-			elseif input.KeyCode == Enum.KeyCode.Two and self._pendingIds[2] then
-				self:_choose(self._pendingIds[2])
-			elseif input.KeyCode == Enum.KeyCode.Three and self._pendingIds[3] then
-				self:_choose(self._pendingIds[3])
+			local slot = PICK_KEYS[input.KeyCode]
+			if slot and self._pendingIds[slot] then
+				self:_choose(self._pendingIds[slot])
 			end
 		end)
 	)
@@ -270,9 +286,14 @@ function EvolutionController:Start()
 			end
 
 			picker.Visible = #self._pendingIds > 0
+			-- They share a corner on a phone.
+			meter.Visible = not (picker.Visible and HudScale.IsCompact())
 			if #self._pendingIds > 0 and self._autoPickDeadline > 0 then
 				local rem = math.max(0, math.ceil(self._autoPickDeadline - os.clock()))
-				local how = if HudScale.IsTouch() then "Tap one" else "Press 1, 2 or 3"
+				local how = if HudScale.IsTouch()
+					then "Tap one"
+					elseif onGamepad() then "D-pad left, down or right"
+					else "Press 1, 2 or 3"
 				header.Text = `EVOLUTION READY • {how} ({rem}s)`
 				if rem <= 0 then
 					self:_choose(self._pendingIds[1])

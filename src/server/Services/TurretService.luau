@@ -556,6 +556,13 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 			local humanoid = kaiju
 				and hit.Instance:IsDescendantOf(kaiju)
 				and kaiju:FindFirstChildOfClass("Humanoid")
+			local enemyId = EnemyContract.IdFromPart(hit.Instance)
+			if enemyId then
+				self._enemyService:Damage(
+					enemyId,
+					record.profile.KaijuDamage * tierStats.damageMultiplier
+				)
+			end
 			if humanoid and humanoid.Health > 0 then
 				local dmg = record.profile.KaijuDamage * tierStats.damageMultiplier
 				if self._getKaijuDamageMultiplier then
@@ -650,6 +657,9 @@ function TurretService:_register(instance: Instance)
 		warn(`[TurretService] Invalid or unsafe turret contract: {instance:GetFullName()}`)
 		return
 	end
+
+	-- Clients turn the barrels, which needs every part of the gun at once.
+	instance.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
 	local partStates = {} :: { [BasePart]: { transparency: number, canQuery: boolean } }
 	for _, descendant in instance:GetDescendants() do
@@ -881,19 +891,26 @@ function TurretService:_updateCapture(record: TurretRecord, roster: { RosterEntr
 	local centre = if record.captureZone
 		then record.captureZone.Position
 		else model:GetPivot().Position
-	local humanPresent = false
+	-- A city's guns are for its own commander, as its factory is. Otherwise guns in
+	-- cities that are not even in play are free points.
+	local homeCity = model:GetAttribute("HomeCityId")
+	local capturing = {} :: { Player }
 	for _, entry in roster do
 		local offset = entry.rootPart.Position - centre
-		local horizontalDistance = Vector2.new(offset.X, offset.Z).Magnitude
 		if
-			horizontalDistance <= radius
+			entry.role == PlayerRole.Human
+			and Vector2.new(offset.X, offset.Z).Magnitude <= radius
 			and math.abs(offset.Y) <= Config.Turrets.MaximumCaptureVerticalDistance
+			and (
+				type(homeCity) ~= "string"
+				or homeCity == ""
+				or entry.player:GetAttribute("AssignedCityId") == homeCity
+			)
 		then
-			if entry.role == PlayerRole.Human then
-				humanPresent = true
-			end
+			table.insert(capturing, entry.player)
 		end
 	end
+	local humanPresent = #capturing > 0
 
 	local ownerTeam = model:GetAttribute(TurretContract.Attribute.OwnerTeam)
 	if not TurretContract.IsTeam(ownerTeam) then
@@ -927,24 +944,16 @@ function TurretService:_updateCapture(record: TurretRecord, roster: { RosterEntr
 		self:_syncTierVisuals(record)
 		if self._onTurretCaptured then
 			local turretId = record.model:GetAttribute(TurretContract.Attribute.Id)
-			for _, entry in roster do
-				if entry.role == PlayerRole.Human then
-					local offset = entry.rootPart.Position - centre
-					if Vector2.new(offset.X, offset.Z).Magnitude <= radius then
-						if record.ownerUserId == 0 then
-							record.ownerUserId = entry.player.UserId
-							setAttributeIfChanged(
-								record.model,
-								TurretContract.Attribute.OwnerUserId,
-								record.ownerUserId
-							)
-						end
-						self._onTurretCaptured(
-							entry.player,
-							if type(turretId) == "string" then turretId else ""
-						)
-					end
+			for _, captor in capturing do
+				if record.ownerUserId == 0 then
+					record.ownerUserId = captor.UserId
+					setAttributeIfChanged(
+						record.model,
+						TurretContract.Attribute.OwnerUserId,
+						record.ownerUserId
+					)
 				end
+				self._onTurretCaptured(captor, if type(turretId) == "string" then turretId else "")
 			end
 		end
 	else
@@ -1642,9 +1651,10 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	return true
 end
 
-function TurretService:ActivateAllForAiDefence()
+function TurretService:ActivateForAiDefence(isDefended: (cityId: string) -> boolean)
 	for _, record in self._records do
-		if record.health > 0 then
+		local cityId = record.model:GetAttribute("HomeCityId")
+		if record.health > 0 and type(cityId) == "string" and isDefended(cityId) then
 			self:_setCaptureState(
 				record,
 				PlayerRole.Human,

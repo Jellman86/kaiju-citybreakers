@@ -8,6 +8,11 @@ local player = Players.LocalPlayer
 
 local PanelState = {}
 
+-- One press of a button should not close a panel and also do what the button does
+-- in the world, whichever of the two hears it first.
+local CLOSING_SECONDS = 0.15
+local closedAt = -math.huge
+
 PanelState.Attribute = table.freeze({
 	Menu = "MenuOpen",
 	Map = "MapOpen",
@@ -21,6 +26,20 @@ function PanelState.IsOpen(): boolean
 		end
 	end
 	return false
+end
+
+function PanelState.Set(attribute: string, open: boolean)
+	if not open and player:GetAttribute(attribute) == true then
+		closedAt = os.clock()
+	end
+	player:SetAttribute(attribute, open)
+end
+
+-- Whether buttons belong to a panel, or to the choice of a new city, right now.
+function PanelState.TakesInput(): boolean
+	return PanelState.IsOpen()
+		or os.clock() - closedAt < CLOSING_SECONDS
+		or player:GetAttribute("NeedsEvacuation") == true
 end
 
 function PanelState.OnChanged(callback: () -> ()): { RBXScriptConnection }

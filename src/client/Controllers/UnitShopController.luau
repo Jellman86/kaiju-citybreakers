@@ -177,7 +177,7 @@ function UnitShopController:_setOpen(open: boolean)
 	end
 	self._open = open
 	panel.Visible = open
-	player:SetAttribute(PanelState.Attribute.Shop, open)
+	PanelState.Set(PanelState.Attribute.Shop, open)
 	Sfx.Play("Click")
 	if open then
 		self:_refresh()
@@ -213,15 +213,9 @@ function UnitShopController:_refreshOpener(shop: Instance?)
 			)}`
 		opener.TextColor3 = COLOR_TEXT
 	else
-		local place = shop:GetAttribute(SHOP.Position)
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local away = if typeof(place) == "Vector3"
-				and root
-				and root:IsA("BasePart")
-			then ` {math.round((place - root.Position).Magnitude)}m`
-			else ""
-		opener.Text = `CAPTURE YOUR\nFACTORY{away}`
-		opener.TextColor3 = COLOR_AMBER
+		-- The guide card says how to open it, so this only holds its place.
+		opener.Text = "UNITS\nFACTORY LOCKED"
+		opener.TextColor3 = COLOR_MUTED
 	end
 end
 
@@ -334,7 +328,7 @@ function UnitShopController:_build(gui: ScreenGui)
 		label(panel, "0 PTS", 14, COLOR_AMBER, UDim2.new(1, -150, 0, 10), UDim2.fromOffset(92, 24))
 	balance.TextXAlignment = Enum.TextXAlignment.Right
 	self._points = balance
-	local close = button(panel, "Close", UDim2.new(1, -46, 0, 5), UDim2.fromOffset(38, 34))
+	local close = button(panel, "Close", UDim2.new(1, -48, 0, 3), UDim2.fromOffset(44, 40))
 	close.Text = "X"
 	close.Activated:Connect(function()
 		self:_setOpen(false)

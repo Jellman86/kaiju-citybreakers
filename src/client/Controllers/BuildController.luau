@@ -52,8 +52,13 @@ end
 local BuildController = {}
 BuildController.__index = BuildController
 
-function BuildController.new(turretActionRemote: RemoteEvent, roundController: any)
+function BuildController.new(
+	turretActionRemote: RemoteEvent,
+	roundController: any,
+	aimController: any
+)
 	local self = setmetatable({}, BuildController)
+	self._aimController = aimController
 	self._turretActionRemote = turretActionRemote
 	self._roundController = roundController
 	self._screenGui = nil :: ScreenGui?
@@ -172,6 +177,8 @@ function BuildController:_select(archetype: string?)
 	end
 	self:_clearPreview()
 	self._selectedArchetype = archetype
+	-- The panel about the nearest gun makes way for the reason a spot is refused.
+	player:SetAttribute("PlacingGun", archetype ~= nil)
 	if archetype then
 		self:_ensurePreview()
 		-- Bound last, so while a gun is in hand the trigger places it instead of
@@ -282,7 +289,7 @@ function BuildController:Start()
 	placeBar.Name = "PlaceConfirmBar"
 	placeBar.AnchorPoint = Vector2.new(0.5, 1)
 	placeBar.Position = UDim2.new(0.5, 0, 1, -76)
-	placeBar.Size = UDim2.fromOffset(210, 40)
+	placeBar.Size = UDim2.fromOffset(210, 44)
 	placeBar.BackgroundTransparency = 1
 	placeBar.Visible = false
 	placeBar.Parent = gui
@@ -290,14 +297,15 @@ function BuildController:Start()
 	local cancelBtn = Instance.new("TextButton")
 	HudScale.Bind(placeBar, function()
 		local touch = HudScale.IsTouch()
-		confirmBtn.Text = if touch then "PLACE" else "CLICK: PLACE"
-		cancelBtn.Text = if touch then "CANCEL" else "X: CANCEL"
+		local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		confirmBtn.Text = if touch then "PLACE" elseif gamepad then "RT: PLACE" else "CLICK: PLACE"
+		cancelBtn.Text = if touch then "CANCEL" elseif gamepad then "B: CANCEL" else "X: CANCEL"
 		placeBar.Position = if HudScale.IsCompact()
 			then UDim2.new(0.5, -35, 1, -64)
 			else UDim2.new(0.5, 0, 1, -76)
 	end)
 
-	confirmBtn.Size = UDim2.fromOffset(100, 38)
+	confirmBtn.Size = UDim2.fromOffset(100, 44)
 	confirmBtn.BackgroundColor3 = COLOR_GREEN
 	confirmBtn.BorderSizePixel = 0
 	confirmBtn.Font = Enum.Font.GothamBlack
@@ -310,7 +318,7 @@ function BuildController:Start()
 	end)
 
 	cancelBtn.Position = UDim2.fromOffset(110, 0)
-	cancelBtn.Size = UDim2.fromOffset(100, 38)
+	cancelBtn.Size = UDim2.fromOffset(100, 44)
 	cancelBtn.BackgroundColor3 = COLOR_RED
 	cancelBtn.BorderSizePixel = 0
 	cancelBtn.Font = Enum.Font.GothamBlack
@@ -375,6 +383,7 @@ function BuildController:Start()
 			and snapshot.phase == "Active"
 			and PlayerRole.IsHuman(player)
 			and ControlMode.Get() == "OnFoot"
+			and not PanelState.TakesInput()
 		self._trayVisible = visible
 		tray.Visible = visible
 		if not visible then
@@ -404,8 +413,9 @@ function BuildController:Start()
 		end
 
 		self:_ensurePreview()
-		local vp = camera.ViewportSize
-		local ray = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5)
+		-- Where the sights are, which on a desktop is not quite the middle.
+		local sights = self._aimController:GetAimViewportPoint()
+		local ray = camera:ViewportPointToRay(sights.X, sights.Y)
 		local params = self._raycastParams
 		local filter: { Instance } = { character }
 		if self._ghost then

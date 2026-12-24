@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
@@ -134,6 +135,11 @@ local function findVehicleId(part: BasePart): string?
 		candidate = candidate.Parent
 	end
 	return nil
+end
+
+-- What EnemyService knows it by: a vehicle, or the rogue robot.
+local function findTargetId(part: BasePart): string?
+	return findVehicleId(part) or EnemyContract.IdFromPart(part)
 end
 
 local function findVehicleOwnerTeam(part: BasePart): string?
@@ -517,7 +523,7 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 				hitCount = 1
 			end
 		else
-			local vehicleId = findVehicleId(result.Instance)
+			local vehicleId = findTargetId(result.Instance)
 			if
 				vehicleId
 				and findVehicleOwnerTeam(result.Instance) ~= PlayerRole.Human
@@ -536,6 +542,15 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 		effectOrigin = origin,
 		effectTarget = target,
 	})
+end
+
+-- What the kaiju's chosen evolutions add to every attack.
+function CombatService:_structureMultiplier(): number
+	return if self._hasEvolution and self._hasEvolution("siege_shockwave") then 1.35 else 1
+end
+
+function CombatService:_vehicleMultiplier(): number
+	return if self._hasEvolution and self._hasEvolution("mob_aa_pulse") then 2 else 1
 end
 
 -- Lands one smash in front of a kaiju. Returns what it hit and where.
@@ -579,7 +594,7 @@ function CombatService:_landSmash(
 			end
 			continue
 		end
-		local vehicleId = findVehicleId(part)
+		local vehicleId = findTargetId(part)
 		if vehicleId and not seenVehicles[vehicleId] then
 			seenVehicles[vehicleId] = true
 			if self._enemyService:Damage(vehicleId, Config.Combat.BasicAttackHumanDamage) then
@@ -589,9 +604,7 @@ function CombatService:_landSmash(
 		local structure = findDestructible(part)
 		if structure and not seen[structure] then
 			seen[structure] = true
-			local smashMult = if self._hasEvolution and self._hasEvolution("siege_shockwave")
-				then 1.35
-				else 1.0
+			local smashMult = self:_structureMultiplier()
 			if
 				self._destructionService:Damage(
 					player,
@@ -757,10 +770,15 @@ function CombatService:_launchCharge(
 					end
 					continue
 				end
-				local vehicleId = findVehicleId(part)
+				local vehicleId = findTargetId(part)
 				if vehicleId and not seenVehicles[vehicleId] then
 					seenVehicles[vehicleId] = true
-					if self._enemyService:Damage(vehicleId, Config.Combat.ChargeHumanDamage) then
+					if
+						self._enemyService:Damage(
+							vehicleId,
+							Config.Combat.ChargeHumanDamage * self:_vehicleMultiplier()
+						)
+					then
 						impactCount += 1
 					end
 				end
@@ -771,7 +789,7 @@ function CombatService:_launchCharge(
 						self._destructionService:Damage(
 							player,
 							structure,
-							Config.Combat.ChargeImpactDamage,
+							Config.Combat.ChargeImpactDamage * self:_structureMultiplier(),
 							{
 								attackType = "Charge",
 								position = impactCFrame.Position,
@@ -902,7 +920,7 @@ function CombatService:_castBeam(
 			+ aimDirection * Config.Combat.BeamMouthForwardOffset
 		else rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0)
 	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
-	local aaPulse = self._hasEvolution and self._hasEvolution("mob_aa_pulse")
+	local vehicleDmg = Config.Combat.BeamVehicleDamage * self:_vehicleMultiplier()
 	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
 	local beamTurretDmg = Config.Combat.BeamTurretDamage * (if overbeam then 1.3 else 1.0)
 	-- The attack query cannot see terrain, so hills are found separately.
@@ -953,8 +971,7 @@ function CombatService:_castBeam(
 		then
 			hitCount += 1
 		end
-		local vehicleId = findVehicleId(raycastResult.Instance)
-		local vehicleDmg = Config.Combat.BeamVehicleDamage * (if aaPulse then 2.0 else 1.0)
+		local vehicleId = findTargetId(raycastResult.Instance)
 		if vehicleId and self._enemyService:Damage(vehicleId, vehicleDmg) then
 			hitCount += 1
 		end
@@ -1159,8 +1176,8 @@ function CombatService:_landQuakeRing(
 
 	local hitCount, structures, chunks = 0, 0, 0
 	local smash = KaijuRoster.Of(character).smash
-	local shockwave = self._hasEvolution and self._hasEvolution("siege_shockwave")
-	local damage = ring.damage * smash * (if shockwave then 1.35 else 1)
+	local damage = ring.damage * smash * self:_structureMultiplier()
+	local vehicleDamage = ring.humanDamage * self:_vehicleMultiplier()
 	for _, part in parts do
 		if CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag) then
 			if
@@ -1215,6 +1232,17 @@ function CombatService:_landQuakeRing(
 			if offset.Magnitude <= radius and offset.Y < QUAKE_ROCK_HEIGHT then
 				seen[vehicle] = true
 				local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
+				if type(id) == "string" and self._enemyService:Damage(id, vehicleDamage) then
+					hitCount += 1
+				end
+			end
+		end
+	end
+	for _, enemy in CollectionService:GetTagged(EnemyContract.Tag) do
+		if enemy:IsA("Model") and not seen[enemy] and enemy:IsDescendantOf(workspace) then
+			if (enemy:GetPivot().Position - origin).Magnitude <= radius then
+				seen[enemy] = true
+				local id = enemy:GetAttribute(EnemyContract.Attribute.Id)
 				if type(id) == "string" and self._enemyService:Damage(id, ring.humanDamage) then
 					hitCount += 1
 				end

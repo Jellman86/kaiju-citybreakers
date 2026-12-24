@@ -54,6 +54,7 @@ function KaijuService.new(
 	self._kaijuPlayer = nil :: Player?
 	self._roundActive = false
 	self._activeCityCount = 1
+	self._healthScale = 1
 	self._roundKind = nil :: KaijuRoster.Kind?
 	self._speedMultiplier = 1
 	self._slowedUntil = 0
@@ -249,6 +250,11 @@ function KaijuService:AssignRolesForRound(
 	return kaijuPlayer, defenders, spectators, diceCandidates
 end
 
+-- Applies to the kaiju that the coming round brings.
+function KaijuService:SetHealthScale(scale: number)
+	self._healthScale = scale
+end
+
 function KaijuService:SetActiveCityCount(count: number)
 	self._activeCityCount = math.max(1, count)
 end
@@ -370,7 +376,7 @@ end
 function KaijuService:GetStartingKaijuHealth(): number
 	local base = Config.Round.KaijuHealthBase
 		+ math.max(0, self._activeCityCount - 1) * Config.Round.KaijuHealthPerExtraCity
-	return math.round(base * self:GetRoundKind().health)
+	return math.round(base * self:GetRoundKind().health * self._healthScale)
 end
 
 function KaijuService:GetKaijuPlayer(): Player?
@@ -407,6 +413,10 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		or not rootPart:IsA("BasePart")
 	then
 		warn(`[KaijuService] Character for {player.Name} is incomplete`)
+		return
+	end
+	-- They may have left, or been given another body, while this one loaded.
+	if player.Parent ~= Players or player.Character ~= character then
 		return
 	end
 

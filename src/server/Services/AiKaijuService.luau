@@ -443,7 +443,7 @@ function AiKaijuService:RecordSlowed()
 end
 
 -- Yields briefly the first time while the rig is prepared.
-function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind)
+function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headStart: number?)
 	self:Despawn()
 	self._generation += 1
 	local generation = self._generation
@@ -535,7 +535,7 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind)
 	self._turnRate = TURN_RATE_TRAVEL
 	self._beaming = false
 	self._spawnedAt = now
-	self._busyUntil = now + settings.LandfallPauseSeconds
+	self._busyUntil = now + settings.LandfallPauseSeconds + (headStart or 0)
 	self._nextSmashAt = self._busyUntil
 	self._nextSpecialAt = self._busyUntil + 10
 	self._nextChargeAt = self._busyUntil + 6

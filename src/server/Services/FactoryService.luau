@@ -41,6 +41,8 @@ local CORE_SCAN_SECONDS = 0.5
 local SQUAD_SLOT_SECONDS = 0.55
 local MAX_SLOT_PROBES = 8
 local AI_REINFORCE_SECONDS = 1.0
+local SCREEN_SECONDS = 2
+local REPAIR_SECONDS = 1
 
 type VehicleArchetype = "Tank" | "Helicopter"
 
@@ -116,6 +118,12 @@ type VehicleRecord = {
 	-- Parked with a clear shot, and until when it is moving off after being hit.
 	holding: boolean,
 	scootUntil: number,
+	-- Running from a kaiju that is coming for it, and where to.
+	fleeUntil: number,
+	fleePlannedAt: number,
+	fleeGoal: Vector3?,
+	-- Its place on the side of the city the kaiju is coming from.
+	screenSlot: Vector3?,
 	lostLosSince: number,
 	preservationState: UnitTactics.PreservationState,
 	preservationChangedAt: number,
@@ -391,10 +399,13 @@ function FactoryService.new(
 	self._runtimeFolder = nil :: Folder?
 	self._callbacks = nil :: Callbacks?
 	self._weakSpotService = nil :: any
+	self._getCores = nil :: (() -> { any })?
 	self._nextVehicleOrderIndex = 0
 	self._coreStatuses = {} :: { UnitTactics.AiCityStatus }
 	self._coreStatusByCity = {} :: { [string]: UnitTactics.AiCityStatus }
 	self._nextCoreScanAt = 0
+	self._nextScreenAt = 0
+	self._nextRepairAt = 0
 	self._squadSlots = {} :: { [string]: Vector3 }
 	self._squadSlotsDirty = true
 	self._nextSquadSlotsAt = 0
@@ -405,6 +416,11 @@ function FactoryService.new(
 	self._squadFocusCounts = {} :: { [string]: number }
 	self._incomingDamage = {} :: { [string]: number }
 	return self
+end
+
+-- The cores in play, as the round snapshot describes them.
+function FactoryService:SetCoreProvider(provider: () -> { any })
+	self._getCores = provider
 end
 
 function FactoryService:SetWeakSpotService(weakSpotService: any)
@@ -995,6 +1011,10 @@ function FactoryService:_spawnVehicle(
 		shotsSinceRelocate = 0,
 		holding = false,
 		scootUntil = -math.huge,
+		fleeUntil = -math.huge,
+		fleePlannedAt = -math.huge,
+		fleeGoal = nil,
+		screenSlot = nil,
 		lostLosSince = 0,
 		preservationState = "Fighting",
 		preservationChangedAt = 0,
@@ -1422,25 +1442,11 @@ function FactoryService:_refreshCoreStatuses(now: number)
 	table.clear(self._coreStatusByCity)
 
 	local coreHealthByCity: { [string]: { frac: number, standing: boolean } } = {}
-	for _, tagged in CollectionService:GetTagged(DestructibleContract.Tag) do
-		if tagged:IsA("Model") then
-			local cityId = tagged:GetAttribute(CityCoreContract.Attribute.CityId)
-			local coreId = tagged:GetAttribute(CityCoreContract.Attribute.CoreId)
-			if type(cityId) == "string" and cityId ~= "" and coreId ~= nil then
-				local state = tagged:GetAttribute(CityCoreContract.Attribute.CoreState)
-				local cur = tagged:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
-				local maxHp = tagged:GetAttribute(DestructibleContract.Attribute.MaxHealth)
-				local frac = if type(cur) == "number"
-						and type(maxHp) == "number"
-						and maxHp > 0
-					then math.clamp(cur / maxHp, 0, 1)
-					else 1
-				coreHealthByCity[cityId] = {
-					frac = frac,
-					standing = state ~= CityCoreContract.State.Destroyed,
-				}
-			end
-		end
+	for _, core in if self._getCores then self._getCores() else {} do
+		coreHealthByCity[core.cityId] = {
+			frac = if core.maxHealth > 0 then math.clamp(core.health / core.maxHealth, 0, 1) else 1,
+			standing = core.state ~= CityCoreContract.State.Destroyed,
+		}
 	end
 
 	local plan = WorldPlan.Get()
@@ -1724,7 +1730,188 @@ function FactoryService:_updatePreservation(record: VehicleRecord, kaijuPos: Vec
 		record.preservationChangedAt = now
 		self._squadSlotsDirty = true
 	end
-	record.fallbackGoal = decision.fallbackGoal
+	record.fallbackGoal = if decision.fallbackGoal
+		then self:_repairPoint(record, kaijuPos) or decision.fallbackGoal
+		else nil
+end
+
+-- The yard of the factory that looks after this unit, unless the kaiju is there.
+function FactoryService:_repairPoint(record: VehicleRecord, kaijuPos: Vector3?): Vector3?
+	for _, factory in self._factories do
+		if
+			factory.cityId == record.cityId
+			and factory.state == FactoryContract.State.Captured
+			and factory.ownerTeam == record.ownerTeam
+		then
+			local yard = if record.archetype == VehicleContract.Archetype.Tank
+				then factory.tankSpawn
+				else factory.helicopterSpawn
+			if
+				yard
+				and (
+					not kaijuPos
+					or ((yard.Position - kaijuPos) * HORIZONTAL).Magnitude
+						> Config.Factories.RepairKaijuDistance
+				)
+			then
+				return yard.Position
+			end
+		end
+	end
+	return nil
+end
+
+-- Mends whatever has made it back to its own factory and is not being shot at,
+-- including a tank somebody drove there.
+function FactoryService:_repairUnits(now: number)
+	if now < self._nextRepairAt then
+		return
+	end
+	self._nextRepairAt = now + REPAIR_SECONDS
+	for _, record in self._vehicles do
+		local mending = false
+		if
+			record.health > 0
+			and record.health < record.maxHealth
+			and now - record.lastDamagedAt > Config.Factories.RepairDelaySeconds
+		then
+			local yard = self:_repairPoint(record, nil)
+			if
+				yard
+				and ((yard - record.rootPart.Position) * HORIZONTAL).Magnitude
+					< Config.Factories.RepairRadius
+			then
+				mending = true
+				record.health = math.min(
+					record.maxHealth,
+					record.health + record.maxHealth * Config.Factories.RepairShare * REPAIR_SECONDS
+				)
+				setAttributeIfChanged(
+					record.model,
+					VehicleContract.Attribute.Health,
+					math.round(record.health)
+				)
+			end
+		end
+		setAttributeIfChanged(
+			record.model,
+			VehicleContract.Attribute.Duty,
+			if mending
+				then VehicleContract.Duty.Repairing
+				elseif now < record.fleeUntil then VehicleContract.Duty.Fleeing
+				elseif record.preservationState ~= "Fighting" then VehicleContract.Duty.Retreating
+				else ""
+		)
+	end
+end
+
+-- Breaks away from a kaiju that is running at this tank, along streets it can
+-- reach first. The crew keep shooting over the back. Returns true while fleeing.
+function FactoryService:_flee(
+	record: VehicleRecord,
+	others: { Model },
+	dt: number,
+	now: number,
+	thinking: boolean
+): boolean
+	local kaijuPos, spotted, velocity = self._intelService:GetTracking()
+	if not kaijuPos or not spotted then
+		record.fleeUntil = -math.huge
+		return false
+	end
+	local position = record.rootPart.Position
+	local settings = Config.Factories
+	local reverseDistance = if record.unit.id == "SiegeTank"
+		then settings.SiegeReverseDistance
+		else settings.TankReverseDistance
+	if
+		now < record.fleeUntil
+		and ((position - kaijuPos) * HORIZONTAL).Magnitude > settings.FleeSafeDistance
+	then
+		record.fleeUntil = -math.huge
+		self._squadSlotsDirty = true
+	end
+	if
+		thinking
+		and now - record.fleePlannedAt >= settings.FleeReplanSeconds
+		and UnitTactics.IsHunted(position, kaijuPos, velocity, reverseDistance)
+	then
+		record.fleePlannedAt = now
+		local route = UnitTactics.FindEscapeRoute(
+			RoadNavigator.Graph(),
+			RoadNavigator.Exits(position),
+			kaijuPos,
+			(velocity * HORIZONTAL).Magnitude,
+			record.unit.speed,
+			self:_repairPoint(record, kaijuPos)
+		)
+		if route then
+			UnitPilot.SetRoute(record.pilot, route, now)
+			record.fleeGoal = route[#route]
+			record.fleeUntil = now + settings.FleeSeconds
+			record.holding = false
+			record.slotPosition = nil
+			record.shotsSinceRelocate = 0
+		end
+	end
+	local goal = record.fleeGoal
+	if now >= record.fleeUntil or not goal then
+		return false
+	end
+	if UnitPilot.Drive(record.pilot, goal, 10, others, dt, now) then
+		record.fleeUntil = -math.huge
+		self._squadSlotsDirty = true
+	end
+	return true
+end
+
+-- Forms each city's waiting tanks up on the side the kaiju was last seen.
+function FactoryService:_refreshScreens(now: number)
+	if now < self._nextScreenAt then
+		return
+	end
+	self._nextScreenAt = now + SCREEN_SECONDS
+	local lastSeen, _, _, seenAgo = self._intelService:GetTracking()
+	local waiting = {} :: { [string]: { UnitTactics.ScreenUnit } }
+	for _, record in self._vehicles do
+		if
+			record.archetype == VehicleContract.Archetype.Tank
+			and record.health > 0
+			and not record.driver
+			and record.preservationState == "Fighting"
+			and lastSeen
+			and seenAgo < Config.Factories.ScreenMemorySeconds
+			and not self:_kaijuGoal(record, TANK_DEFENCE_REACH)
+		then
+			local units = waiting[record.cityId] or {}
+			waiting[record.cityId] = units
+			table.insert(units, {
+				id = record.id,
+				position = record.rootPart.Position,
+				isSiege = record.unit.id == "SiegeTank",
+				orderIndex = record.orderIndex,
+				currentSlot = record.screenSlot,
+			})
+		else
+			record.screenSlot = nil
+		end
+	end
+	for cityId, units in waiting do
+		local city = WorldPlan.CityById(cityId)
+		if city and lastSeen then
+			local slots = UnitTactics.AssignScreenSlots(
+				city.center,
+				city.radius,
+				lastSeen,
+				units,
+				RoadNavigator.NodesNear(city.center, 0, city.radius + 60, math.huge),
+				Config.Factories.SlotMinimumSeparation
+			)
+			for _, unit in units do
+				self._vehicles[unit.id].screenSlot = slots[unit.id]
+			end
+		end
+	end
 end
 
 function FactoryService:_collectScoutSettlements(): { UnitTactics.SearchSettlement }
@@ -1942,7 +2129,13 @@ function FactoryService:_steerGunship(
 		end
 		local activePlan = record.gunshipPlan :: UnitTactics.GunshipFlightPlan
 		local face = if target then target.rootPart.Position else activePlan.face
-		UnitPilot.FlyTo(record.pilot, activePlan.goal, activePlan.clearance, face, ignore, dt)
+		local leg = UnitTactics.SkirtPoint(
+			record.rootPart.Position,
+			activePlan.goal,
+			goal,
+			Config.Factories.GunshipKeepOut
+		)
+		UnitPilot.FlyTo(record.pilot, leg, activePlan.clearance, face, ignore, dt)
 		return
 	end
 
@@ -1987,6 +2180,9 @@ function FactoryService:_steerTank(
 		UnitPilot.Drive(record.pilot, record.dodgeGoal, 14, others, dt, now)
 		return
 	end
+	if self:_flee(record, others, dt, now, thinking) then
+		return
+	end
 
 	local goal = self:_kaijuGoal(record, TANK_DEFENCE_REACH)
 	if record.preservationState == "Retreating" and record.fallbackGoal then
@@ -2021,6 +2217,9 @@ function FactoryService:_steerTank(
 				record.holding
 				and record.shotsSinceRelocate >= Config.Factories.SlotRelocateShots
 				and now - record.lastDamagedAt < Config.Factories.TankUnderFireSeconds
+				-- With the kaiju on a core, every shot counts more than the tank does.
+				and (self:_nearestCoreDistance(goal) or math.huge)
+					> Config.Factories.LastStandDistance
 			then
 				record.holding = false
 				record.scootUntil = now + Config.Factories.TankScootSeconds
@@ -2107,6 +2306,16 @@ function FactoryService:_steerTank(
 	record.shouldRally = false
 	record.rallyStartedAt = nil
 	record.holding = false
+	local screenSlot = record.screenSlot
+	if screenSlot then
+		if UnitPilot.Drive(record.pilot, screenSlot, 18, others, dt, now) then
+			local lastSeen = self._intelService:Get()
+			if lastSeen then
+				UnitPilot.Face(record.pilot, lastSeen, dt)
+			end
+		end
+		return
+	end
 	-- On patrol, keep moving smoothly along the city route even if skirmishing.
 	local node = record.route[record.routeIndex]
 	if not node then
@@ -2764,6 +2973,8 @@ function FactoryService:_step(dt: number, now: number)
 	if lastSeen then
 		self:_refreshSquadSlots(lastSeen, now)
 	end
+	self:_refreshScreens(now)
+	self:_repairUnits(now)
 	local threat = CombatService.GetActiveThreat()
 	for _, record in self._vehicles do
 		self:_stepVehicle(record, field, threat, lastSeen, dt, now)
@@ -2864,12 +3075,20 @@ function FactoryService:Start()
 	end)
 end
 
-function FactoryService:ActivateAllForAiDefence()
+function FactoryService:ActivateForAiDefence(isDefended: (cityId: string) -> boolean)
 	for _, record in self._factories do
-		if
-			record.state ~= FactoryContract.State.Destroyed
-			and record.ownerTeam ~= FactoryContract.Team.Human
-		then
+		if record.state == FactoryContract.State.Destroyed or not isDefended(record.cityId) then
+			continue
+		end
+		if record.ownerTeam == FactoryContract.Team.Human then
+			-- Its commander has left; the factory carries on without orders.
+			if not record.automatic then
+				table.clear(record.orders)
+				record.automatic = true
+				record.automaticSince = os.clock()
+				record.nextSpawnAt = os.clock() + 1.5
+			end
+		else
 			record.ownerTeam = FactoryContract.Team.Human
 			record.captureProgress = 0
 			record.captureTeam = FactoryContract.Team.Neutral

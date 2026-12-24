@@ -15,6 +15,8 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+
 local rgb = Color3.fromRGB
 local RED = rgb(239, 82, 72)
 local AMBER = rgb(196, 128, 28)
@@ -102,6 +104,18 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 	marker.Visible = true
 end
 
+-- There is no sense in asking for a scout before there is a factory to build it.
+local function canSendScout(): boolean
+	local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName)
+	local cityId = player:GetAttribute("AssignedCityId")
+	local shop = if shops
+			and type(cityId) == "string"
+			and cityId ~= ""
+		then shops:FindFirstChild(cityId)
+		else nil
+	return shop ~= nil and shop:GetAttribute(UnitContract.ShopAttribute.Open) == true
+end
+
 function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 	local notice = self._notice :: TextLabel
 	local spotted = report ~= nil and report.spotted
@@ -122,7 +136,12 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED)
 			Sfx.Play("Click")
 		else
-			self:_say("LOST SIGHT OF THE KAIJU: SEND A SCOUT", AMBER)
+			self:_say(
+				if canSendScout()
+					then "LOST SIGHT OF THE KAIJU: SEND A SCOUT"
+					else "THE KAIJU IS OUT OF SIGHT",
+				AMBER
+			)
 		end
 	end
 	notice.Visible = os.clock() < self._noticeUntil
@@ -143,6 +162,7 @@ function KaijuIntelController:Start()
 	local notice = pill(gui, "Notice", 14)
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	HudScale.Attach(notice, 0.8)
+	HudScale.Attach(marker, 0.78)
 	HudScale.Bind(notice, function()
 		notice.Position = UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 54 else 68)
 	end)

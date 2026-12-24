@@ -44,6 +44,8 @@ local HELI_SPEED = 96
 local HELI_CLIMB_SPEED = 40
 local HELI_MIN_HEIGHT_ABOVE_GROUND = 10
 local HELI_MAX_ALTITUDE = 320
+-- Just inside the invisible wall around the island.
+local MAX_RADIUS = 2940
 local RESPAWN_SECONDS = 15
 
 local TransportService = {}
@@ -570,6 +572,12 @@ function TransportService:_step(dt: number)
 			else
 				nextPos = Vector3.new(nextPos.X, ground.Position.Y + 2.5, nextPos.Z)
 			end
+		end
+		-- The sea wall stops players, but a vehicle is moved by hand and passes through it.
+		local out = Vector2.new(nextPos.X, nextPos.Z)
+		if out.Magnitude > MAX_RADIUS then
+			out = out.Unit * MAX_RADIUS
+			nextPos = Vector3.new(out.X, nextPos.Y, out.Y)
 		end
 		record.model:PivotTo(CFrame.lookAt(nextPos, nextPos + rotated.LookVector))
 	end

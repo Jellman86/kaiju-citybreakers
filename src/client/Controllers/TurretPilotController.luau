@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -73,9 +74,12 @@ function TurretPilotController:_bind()
 	ContextActionService:BindActionAtPriority(
 		ACTION_FIRE,
 		function(_name, state)
-			self._firing = state == Enum.UserInputState.Begin
-			if self._firing then
+			-- A trigger, or a thumb that slides, also reports Change while held.
+			if state == Enum.UserInputState.Begin and not PanelState.TakesInput() then
+				self._firing = true
 				self:_send("pilotFire")
+			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+				self._firing = false
 			end
 			return Enum.ContextActionResult.Sink
 		end,
@@ -88,7 +92,7 @@ function TurretPilotController:_bind()
 	ContextActionService:SetTitle(ACTION_FIRE, "FIRE")
 
 	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_name, state)
-		if state == Enum.UserInputState.Begin then
+		if state == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 			self:_send("pilotExit")
 		end
 		return Enum.ContextActionResult.Sink

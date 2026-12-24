@@ -346,6 +346,7 @@ function SupplyDropController:Start()
 	self._gui = gui
 	local marker = Instance.new("TextLabel")
 	marker.Name = "SupplyMarker"
+	HudScale.Attach(marker, 0.78)
 	marker.AnchorPoint = Vector2.new(0.5, 0.5)
 	marker.AutomaticSize = Enum.AutomaticSize.X
 	marker.Size = UDim2.fromOffset(0, 26)

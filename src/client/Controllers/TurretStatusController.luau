@@ -138,6 +138,7 @@ function TurretStatusController:Start()
 			or not root:IsA("BasePart")
 			or not PlayerRole.IsHuman(player)
 			or player:GetAttribute("RoundActive") ~= true
+			or player:GetAttribute("PlacingGun") == true
 			or (type(flying) == "string" and flying ~= "")
 		then
 			panel.Visible = false
@@ -179,6 +180,10 @@ function TurretStatusController:Start()
 		end
 		if nearest then
 			local text, progress, color = describe(nearest)
+			-- "Yours, undamaged" is not worth the middle of a phone screen.
+			if HudScale.IsCompact() and progress >= 1 then
+				panel.Visible = false
+			end
 			label.Text = text
 			fill.Size = UDim2.fromScale(progress, 1)
 			fill.BackgroundColor3 = color

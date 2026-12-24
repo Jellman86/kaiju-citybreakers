@@ -1,0 +1,555 @@
+--!strict
+
+-- The "what do I do now" card: one goal at a time, how to do it on this device,
+-- and a marker over the place to go. GuideRules decides the goal; this gathers
+-- what it needs to know and draws the answer.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local ControlMode = require(script.Parent.Parent.ControlMode)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local ScreenMarker = require(script.Parent.Parent.ScreenMarker)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+local rgb = Color3.fromRGB
+local INK = rgb(13, 18, 28)
+local GOLD = rgb(255, 214, 92)
+local GREEN = rgb(94, 226, 138)
+local TEXT = rgb(233, 239, 247)
+local HORIZONTAL = Vector3.new(1, 0, 1)
+local REFRESH_SECONDS = 0.25
+local DONE_SECONDS = 1.1
+local DETOUR = 1.6
+-- Guns further from the core than this belong to somebody else's city.
+local OWN_GUN_REACH = 750
+local BEACON_HEIGHT = 240
+
+local player = Players.LocalPlayer
+
+local GuideController = {}
+GuideController.__index = GuideController
+
+function GuideController.new(
+	roundController: any,
+	abilityResult: RemoteEvent,
+	weakSpot: RemoteEvent
+)
+	return setmetatable({
+		_roundController = roundController,
+		_abilityResult = abilityResult,
+		_weakSpot = weakSpot,
+		_gui = nil :: ScreenGui?,
+		_card = nil :: Frame?,
+		_title = nil :: TextLabel?,
+		_detail = nil :: TextLabel?,
+		_track = nil :: Frame?,
+		_fill = nil :: Frame?,
+		_stroke = nil :: UIStroke?,
+		_marker = nil :: TextLabel?,
+		_beacon = nil :: Part?,
+		_step = nil :: GuideRules.Step?,
+		_doneUntil = 0,
+		_clock = 0,
+		-- Learnt once, not once a round.
+		_hasSmashed = false,
+		_hasCharged = false,
+		_hasUsedSpecial = false,
+		_hasHitWeakSpot = false,
+		_connections = {} :: { RBXScriptConnection },
+	}, GuideController)
+end
+
+local function rootPart(): BasePart?
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return ((a - b) * HORIZONTAL).Magnitude
+end
+
+local function inputKind(): GuideRules.Input
+	local preferred = UserInputService.PreferredInput
+	return if preferred == Enum.PreferredInput.Touch
+		then "Touch"
+		elseif preferred == Enum.PreferredInput.Gamepad then "Gamepad"
+		else "Keyboard"
+end
+
+local function numberOn(instance: Instance?, name: string, fallback: number): number
+	local value = if instance then instance:GetAttribute(name) else nil
+	return if type(value) == "number" then value else fallback
+end
+
+function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRules.Step, any)
+	local shop = UnitContract.ShopAttribute
+	local cityId = player:GetAttribute("AssignedCityId")
+	local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName)
+	local mine = if shops
+			and type(cityId) == "string"
+			and cityId ~= ""
+		then shops:FindFirstChild(cityId)
+		else nil
+	local corePosition: Vector3? = nil
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.cityId == cityId then
+			corePosition = core.position
+		end
+	end
+
+	local gunsHeld = 0
+	local freeGun, ownGun = nil :: Vector3?, nil :: Vector3?
+	local freeDistance, ownDistance = math.huge, math.huge
+	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			not gun:IsA("Model")
+			or not gun:IsDescendantOf(Workspace)
+			or numberOn(gun, TurretContract.Attribute.Health, 1) <= 0
+		then
+			continue
+		end
+		local position = gun:GetPivot().Position
+		if corePosition and flatDistance(position, corePosition) > OWN_GUN_REACH then
+			continue
+		end
+		local distance = flatDistance(position, root.Position)
+		if gun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human then
+			gunsHeld += 1
+			if
+				distance < ownDistance
+				and numberOn(gun, TurretContract.Attribute.PilotUserId, 0) == 0
+			then
+				ownGun, ownDistance = position, distance
+			end
+		elseif distance < freeDistance then
+			freeGun, freeDistance = position, distance
+		end
+	end
+
+	local factoryPosition = if mine then mine:GetAttribute(shop.Position) else nil
+	local factoryDistance = if typeof(factoryPosition) == "Vector3"
+		then flatDistance(factoryPosition, root.Position)
+		else nil
+	local factoryProgress: number? = nil
+	if factoryDistance and factoryDistance < 60 then
+		for _, factory in CollectionService:GetTagged(FactoryContract.Tag) do
+			if
+				factory:IsA("Model")
+				and flatDistance(factory:GetPivot().Position, root.Position) < 220
+			then
+				factoryProgress = numberOn(factory, FactoryContract.Attribute.CaptureProgress, 0)
+			end
+		end
+	end
+
+	local report = KaijuIntel.Read()
+	local tier = numberOn(mine, shop.Tier, 1)
+	local state: GuideRules.CommanderState = {
+		input = inputKind(),
+		mode = (ControlMode.Get()),
+		factoryOpen = mine ~= nil and mine:GetAttribute(shop.Open) == true,
+		factoryLost = mine ~= nil and mine:GetAttribute(shop.Destroyed) == true,
+		factoryPosition = if typeof(factoryPosition) == "Vector3" then factoryPosition else nil,
+		factoryDistance = factoryDistance,
+		factoryProgress = factoryProgress,
+		gunsHeld = gunsHeld,
+		freeGun = freeGun,
+		ownGun = ownGun,
+		ownGunDistance = ownDistance,
+		points = numberOn(player, EconomyContract.PlayerAttribute.DefenderPoints, 0),
+		tier = tier,
+		units = numberOn(mine, shop.Units, 0),
+		capacity = UnitContract.Capacity[tier] or 0,
+		tanks = numberOn(mine, shop.CountPrefix .. "Tank", 0)
+			+ numberOn(mine, shop.CountPrefix .. "SiegeTank", 0),
+		scouts = numberOn(mine, shop.CountPrefix .. "Scout", 0),
+		shopOpen = player:GetAttribute(PanelState.Attribute.Shop) == true,
+		kaijuSpotted = report ~= nil and report.spotted,
+		kaijuToCore = if report and corePosition
+			then flatDistance(report.position, corePosition)
+			else nil,
+		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
+		hasHitWeakSpot = self._hasHitWeakSpot,
+	}
+	return GuideRules.Commander(state), state
+end
+
+function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.Step, any)
+	local coreName: string? = nil
+	local coreDistance = math.huge
+	local left, total = 0, 0
+	local standing: { [string]: boolean } = {}
+	for _, core in snapshot.coreSnapshots or {} do
+		total += 1
+		if core.state ~= "Destroyed" then
+			left += 1
+			standing[core.cityId] = true
+			local distance = if core.position
+				then flatDistance(core.position, root.Position)
+				else math.huge
+			if distance < coreDistance then
+				coreName, coreDistance = core.displayName, distance
+			end
+		end
+	end
+	local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
+	local hasDefender = false
+	for _, other in Players:GetPlayers() do
+		hasDefender = hasDefender or PlayerRole.IsHuman(other)
+	end
+	local plan = WorldPlan.Get()
+	-- The crater wall is only cut through towards the cities, so until it is behind
+	-- the kaiju everything is reached through one of those gaps.
+	local wayOut: Vector3? = nil
+	if (root.Position * HORIZONTAL).Magnitude < WorldPlan.LairOuterRadius then
+		local nearest = math.huge
+		for _, city in plan.cities do
+			-- A round can leave a city out, and there is nothing to win in that one.
+			if not standing[city.cityId] then
+				continue
+			end
+			local gap = (city.center * HORIZONTAL).Unit * (WorldPlan.LairOuterRadius + 40)
+			local distance = flatDistance(gap, root.Position)
+			local facing = root.CFrame.LookVector:Dot((gap - root.Position * HORIZONTAL).Unit)
+			-- From the middle they are all as near; the one ahead wins.
+			local cost = distance * (1.5 - facing * 0.5)
+			if cost < nearest then
+				wayOut, nearest = gap, cost
+			end
+		end
+	end
+	local settlementName, settlementPosition = nil :: string?, nil :: Vector3?
+	local settlementDistance, best = math.huge, math.huge
+	for _, group in { plan.cities, plan.towns } :: { { any } } do
+		for _, place in group do
+			local distance = math.max(0, flatDistance(place.center, root.Position) - place.radius)
+			settlementDistance = math.min(settlementDistance, distance)
+			-- A city with a core to break is worth a longer walk than anywhere else.
+			local cost = if standing[place.cityId] then distance else (distance + 60) * DETOUR
+			if cost < best then
+				settlementName, settlementPosition, best = place.displayName, place.center, cost
+			end
+		end
+	end
+	local attributes = EconomyContract.PlayerAttribute
+	local energy = numberOn(player, attributes.BioEnergy, 0)
+	local level = numberOn(player, attributes.EvolutionLevel, 0)
+	local pending = player:GetAttribute(attributes.EvolutionChoicesPending)
+	local state: GuideRules.KaijuState = {
+		input = inputKind(),
+		specialName = KaijuRoster.Get(snapshot.kaijuKind).specialLabel,
+		evolutionReady = type(pending) == "string" and pending ~= "",
+		-- Trees and cars go down underfoot, which teaches nobody to smash.
+		hasBroken = level > 0 or (self._hasSmashed and energy > 0),
+		hasCharged = self._hasCharged,
+		hasUsedSpecial = self._hasUsedSpecial,
+		energy = energy,
+		nextEvolutionAt = EconomyContract.EvolutionThresholds[level + 1],
+		coresLeft = left,
+		coresTotal = total,
+		coreName = coreName,
+		coreDistance = coreDistance,
+		settlementName = settlementName,
+		settlementPosition = settlementPosition,
+		settlementDistance = settlementDistance,
+		wayOut = wayOut,
+		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
+		canRest = not hasDefender,
+	}
+	return GuideRules.Kaiju(state), state
+end
+
+function GuideController:_show(step: GuideRules.Step)
+	local previous = self._step
+	self._step = step;
+	(self._title :: TextLabel).Text = step.title;
+	(self._title :: TextLabel).TextColor3 = GOLD;
+	(self._stroke :: UIStroke).Color = GOLD;
+	(self._detail :: TextLabel).Text = step.detail
+	local track = self._track :: Frame
+	track.Visible = step.progress ~= nil
+	(self._fill :: Frame).Size = UDim2.fromScale(math.clamp(step.progress or 0, 0, 1), 1)
+	if previous and previous.id == step.id then
+		return
+	end
+	-- A new goal steps in from the side, so the change is noticed.
+	local card = self._card :: Frame
+	if player:GetAttribute("ReducedEffects") ~= true then
+		card.BackgroundTransparency = 0.6
+		TweenService
+			:Create(
+				card,
+				TweenInfo.new(0.35, Enum.EasingStyle.Quad),
+				{ BackgroundTransparency = 0.12 }
+			)
+			:Play()
+	end
+end
+
+function GuideController:_celebrate()
+	self._doneUntil = os.clock() + DONE_SECONDS
+	-- Without its count, which was true a moment ago and is not now.
+	local title = string.gsub((self._step :: GuideRules.Step).title, "%s*%b()$", "");
+	(self._title :: TextLabel).Text = `✓  {title}`
+	(self._title :: TextLabel).TextColor3 = GREEN;
+	(self._stroke :: UIStroke).Color = GREEN;
+	(self._detail :: TextLabel).Text = "Done!"
+	(self._track :: Frame).Visible = false
+	-- Forgotten, or the next look finds it done again and never moves on.
+	self._step = nil
+	Sfx.Play("Capture")
+end
+
+function GuideController:_refresh()
+	local snapshot = self._roundController:GetSnapshot()
+	local root = rootPart()
+	local isKaiju = PlayerRole.IsKaiju(player)
+	if
+		not snapshot
+		or snapshot.phase ~= "Active"
+		or not root
+		or player:GetAttribute("GuideOff") == true
+		or player:GetAttribute("NeedsEvacuation") == true
+		or not (isKaiju or PlayerRole.IsHuman(player))
+	then
+		self._step = nil
+		self._doneUntil = 0
+		return
+	end
+	if os.clock() < self._doneUntil then
+		return
+	end
+	local step: GuideRules.Step, state: any
+	if isKaiju then
+		step, state = self:_kaijuStep(snapshot, root)
+	else
+		step, state = self:_commanderStep(snapshot, root)
+	end
+	local previous = self._step
+	if previous and previous.id ~= step.id then
+		local done = if isKaiju
+			then GuideRules.IsKaijuStepDone(previous.id, state)
+			else GuideRules.IsCommanderStepDone(previous.id, state)
+		if done then
+			self:_celebrate()
+			return
+		end
+	end
+	self:_show(step)
+end
+
+function GuideController:_drawMarker()
+	local marker, beacon = self._marker :: TextLabel, self._beacon :: Part
+	local gui, camera = self._gui :: ScreenGui, Workspace.CurrentCamera
+	local step = self._step
+	local target = if step and os.clock() >= self._doneUntil then step.target else nil
+	local root = rootPart()
+	if not step or not target or not camera or not root or not gui.Enabled then
+		marker.Visible = false
+		beacon.Transparency = 1
+		return
+	end
+	local distance = flatDistance(target, root.Position)
+	beacon.Transparency = if distance > 24 then 0.55 else 1
+	beacon.Position = target + Vector3.new(0, BEACON_HEIGHT / 2, 0)
+	local placement = ScreenMarker.Place(gui, camera, target + Vector3.new(0, 22, 0), 30)
+	marker.Position = UDim2.fromOffset(placement.position.X, placement.position.Y)
+	local arrow = if placement.inside
+		then "▼"
+		elseif placement.direction.X < 0 then "◀"
+		else "▶"
+	marker.Text = `{arrow} {step.targetName or "GO HERE"}  {math.round(distance)}m`
+	marker.Visible = distance > 24
+end
+
+function GuideController:_build(gui: ScreenGui)
+	local card = Instance.new("Frame")
+	card.Name = "GuideCard"
+	card.Size = UDim2.fromOffset(312, 74)
+	card.BackgroundColor3 = INK
+	card.BackgroundTransparency = 0.12
+	card.BorderSizePixel = 0
+	card.Parent = gui
+	self._card = card
+	HudScale.Attach(card, 0.74)
+	HudScale.Bind(card, function()
+		-- On touch the kaiju's energy bar is in this corner, and the card goes below it.
+		local top = if HudScale.IsCompact() then 88 elseif HudScale.IsTouch() then 58 else 12
+		card.Position = UDim2.fromOffset(12, top)
+	end)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = GOLD
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.35
+	stroke.Parent = card
+	self._stroke = stroke
+
+	local function text(
+		size: number,
+		color: Color3,
+		font: Enum.Font,
+		y: number,
+		height: number
+	): TextLabel
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromOffset(14, y)
+		label.Size = UDim2.new(1, -28, 0, height)
+		label.Font = font
+		label.TextSize = size
+		label.TextColor3 = color
+		label.TextWrapped = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.Parent = card
+		return label
+	end
+	local title = text(15, GOLD, Enum.Font.GothamBlack, 9, 18)
+	title.Name = "Title"
+	title.TextWrapped = false
+	title.TextScaled = false
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	self._title = title
+	local detail = text(12, TEXT, Enum.Font.GothamMedium, 30, 32)
+	detail.Name = "Detail"
+	self._detail = detail
+
+	local track = Instance.new("Frame")
+	track.Name = "Progress"
+	track.Position = UDim2.new(0, 14, 1, -8)
+	track.Size = UDim2.new(1, -28, 0, 4)
+	track.BackgroundColor3 = rgb(46, 56, 74)
+	track.BorderSizePixel = 0
+	track.Parent = card
+	self._track = track
+	local fill = Instance.new("Frame")
+	fill.BackgroundColor3 = GOLD
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.Parent = track
+	self._fill = fill
+
+	local marker = Instance.new("TextLabel")
+	marker.Name = "GuideMarker"
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	marker.AutomaticSize = Enum.AutomaticSize.X
+	marker.Size = UDim2.fromOffset(0, 28)
+	marker.BackgroundColor3 = GOLD
+	marker.BorderSizePixel = 0
+	marker.Font = Enum.Font.GothamBlack
+	marker.TextSize = 13
+	marker.TextColor3 = INK
+	marker.Visible = false
+	marker.Parent = gui
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = marker
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 14)
+	padding.PaddingRight = UDim.new(0, 14)
+	padding.Parent = marker
+	self._marker = marker
+	HudScale.Attach(marker, 0.78)
+
+	local beacon = Instance.new("Part")
+	beacon.Name = "GuideBeacon"
+	beacon.Size = Vector3.new(3, BEACON_HEIGHT, 3)
+	beacon.Color = GOLD
+	beacon.Material = Enum.Material.Neon
+	beacon.Transparency = 1
+	beacon.Anchored = true
+	beacon.CanCollide = false
+	beacon.CanQuery = false
+	beacon.CanTouch = false
+	beacon.CastShadow = false
+	beacon.Parent = Workspace
+	self._beacon = beacon
+end
+
+function GuideController:Start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "GuideHud"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 8
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.Parent = player:WaitForChild("PlayerGui")
+	gui.Enabled = false
+	self._gui = gui
+	self:_build(gui)
+
+	table.insert(
+		self._connections,
+		self._abilityResult.OnClientEvent:Connect(function(result: any)
+			if type(result) == "table" and result.accepted == true then
+				if result.abilityId == "basic" then
+					self._hasSmashed = true
+				elseif result.abilityId == "charge" then
+					self._hasCharged = true
+				elseif result.abilityId == "beam" or result.abilityId == "quake" then
+					self._hasUsedSpecial = true
+				end
+			end
+		end)
+	)
+	table.insert(
+		self._connections,
+		self._weakSpot.OnClientEvent:Connect(function(message: any)
+			-- Breaking one is announced to everybody; a hit only to whoever made it.
+			if type(message) == "table" and not message.broken then
+				self._hasHitWeakSpot = true
+			end
+		end)
+	)
+	table.insert(
+		self._connections,
+		RunService.RenderStepped:Connect(function(dt)
+			self._clock += dt
+			if self._clock >= REFRESH_SECONDS then
+				self._clock = 0
+				self:_refresh()
+				local step = self._step
+				gui.Enabled = (step ~= nil or os.clock() < self._doneUntil)
+					-- The cards say it themselves, and need the room on a phone.
+					and not (step ~= nil and step.id == "evolve" and HudScale.IsCompact())
+					and player:GetAttribute(PanelState.Attribute.Map) ~= true
+			end
+			self:_drawMarker()
+		end)
+	)
+end
+
+function GuideController:Destroy()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	if self._gui then
+		self._gui:Destroy()
+		self._gui = nil
+	end
+	if self._beacon then
+		self._beacon:Destroy()
+		self._beacon = nil
+	end
+end
+
+return GuideController

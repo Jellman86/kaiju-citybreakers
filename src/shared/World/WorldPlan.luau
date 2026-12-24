@@ -1131,7 +1131,8 @@ local function generateSettlement(
 		style = definition.style,
 		center = Vector3.new(definition.x, y, definition.z),
 		radius = definition.radius,
-		spawn = hub * CFrame.new(0, 0, 14),
+		-- Beside the buggy, with both vehicles ahead and neither filling the view.
+		spawn = hub * CFrame.new(-13, 0, 34),
 		hub = hub,
 		factory = blockFrame(factoryIndex),
 		corePosition = blockFrame(coreIndex).Position,

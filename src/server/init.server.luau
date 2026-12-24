@@ -31,8 +31,10 @@ local ModularDestructionService = require(script.Services.ModularDestructionServ
 local PlayerReadiness = require(script.Services.PlayerReadiness)
 local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
+local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local SupplyDropService = require(script.Services.SupplyDropService)
 local TransportService = require(script.Services.TransportService)
@@ -141,13 +143,57 @@ end, function()
 end, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju left the match")
 end, function(defender)
-	cityCoreService:HandleDefenderRemoved(defender)
+	-- The rest play on, so the computer takes over the city that was left.
+	local cityId = cityCoreService:HandleDefenderRemoved(defender)
+	if cityId then
+		local function isLeft(candidate: string): boolean
+			return candidate == cityId
+		end
+		turretService:ActivateForAiDefence(isLeft)
+		factoryService:ActivateForAiDefence(isLeft)
+	end
 end)
+
+-- Whoever is playing this round alone against the computer, and the word on how
+-- the next one will differ.
+local soloPlayer: Player? = nil
+local soloNotice: string? = nil
+local activeSince = 0
 
 local function kaijuDamageMultiplier(): number
 	local hide = if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
-	return hide * (if cityCoreService:IsSoloAiCity() then Config.Round.SoloAiDamageScale else 1)
+	if not cityCoreService:IsSoloAiCity() then
+		return hide
+	end
+	local level = if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else 0
+	return hide
+		* Config.Round.SoloAiDamageScale
+		* SoloTuning.CityDamage(level)
+		* SoloTuning.Mobilised(os.clock() - activeSince)
 end
+
+-- A lone kaiju gets its breath back when nothing is hitting it.
+task.spawn(function()
+	local lastHealth, hurtAt = 0, 0
+	while true do
+		task.wait(1)
+		local health = if kaijuService and cityCoreService:IsSoloAiCity()
+			then kaijuService:GetKaijuHealth()
+			else nil
+		if not health then
+			lastHealth, hurtAt = 0, os.clock()
+			continue
+		end
+		if health < lastHealth - 0.5 then
+			hurtAt = os.clock()
+		end
+		local rest = SoloTuning.Rest(os.clock() - hurtAt)
+		if rest > 0 then
+			kaijuService:HealKaiju(rest)
+		end
+		lastHealth = kaijuService:GetKaijuHealth() or 0
+	end
+end)
 
 local function rewardVehicleDestroyed()
 	economyService:AwardBioEnergy(
@@ -167,6 +213,10 @@ factoryService = FactoryService.new(
 	economyService,
 	kaijuIntelService
 )
+factoryService:SetCoreProvider(function()
+	cityCoreService:SyncCoreHealth()
+	return cityCoreService:GetSnapshots()
+end)
 kaijuIntelService:SetLookoutProvider(function()
 	return factoryService:GetLookouts()
 end)
@@ -316,18 +366,67 @@ roundService:SetHooks({
 		economyService:ResetForRound(defenders, kaijuPlayer)
 		local assignedCities = cityCoreService:ResetForRound(defenders)
 		kaijuService:SetActiveCityCount(cityCoreService:GetActiveCityCount())
+		if Config.World.LivingIsland then
+			worldService:FaceKaijuSpawn(cityCoreService:GetActiveCityIds())
+		end
 		local isSoloAiCity = #defenders == 0
+		local taking = #defenders + (if kaijuPlayer then 1 else 0)
+		soloPlayer = if taking == 1 then kaijuPlayer or defenders[1] else nil
+		soloNotice = nil
+		kaijuService:SetHealthScale(
+			if soloPlayer and not kaijuPlayer
+				then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
+				else 1
+		)
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
 	end,
 	onActiveStart = function(isSoloAiCity)
+		-- Asked before characters load: a kaiju who leaves while they do has lost,
+		-- and the computer does not step in.
+		local isComputer = kaijuService:GetKaijuPlayer() == nil
 		kaijuService:SetRoundActive(true)
-		if not kaijuService:GetKaijuPlayer() then
-			aiKaijuService:Spawn(kaijuService:GetStartingKaijuHealth(), kaijuService:GetRoundKind())
+		activeSince = os.clock()
+		if isComputer then
+			aiKaijuService:Spawn(
+				kaijuService:GetStartingKaijuHealth(),
+				kaijuService:GetRoundKind(),
+				if soloPlayer
+					then SoloTuning.HeadStart(soloPlayer:GetAttribute(SoloTuning.Attribute))
+					else 0
+			)
 		end
 		if isSoloAiCity then
-			turretService:ActivateAllForAiDefence()
-			factoryService:ActivateAllForAiDefence()
+			local function isInPlay(cityId: string): boolean
+				return cityCoreService:IsCityInPlay(cityId)
+			end
+			turretService:ActivateForAiDefence(isInPlay)
+			factoryService:ActivateForAiDefence(isInPlay)
 		end
+	end,
+	onDecided = function(winner)
+		local alone = soloPlayer
+		if not alone or alone.Parent ~= Players or #Players:GetPlayers() ~= 1 then
+			return
+		end
+		local wasKaiju = kaijuService:GetKaijuPlayer() == alone
+		local won = (winner == "Kaiju") == wasKaiju
+		local level = alone:GetAttribute(SoloTuning.Attribute)
+		soloNotice = SoloTuning.Notice(level, won)
+		alone:SetAttribute(SoloTuning.Attribute, SoloTuning.After(level, won))
+	end,
+	hasParticipants = function()
+		if kaijuService:GetKaijuPlayer() then
+			return true
+		end
+		for _, player in Players:GetPlayers() do
+			if PlayerRole.IsHuman(player) then
+				return true
+			end
+		end
+		return false
+	end,
+	getNotice = function()
+		return soloNotice
 	end,
 	onActiveEnd = function()
 		kaijuService:SetRoundActive(false)
@@ -359,13 +458,17 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 	if type(payload) ~= "table" or not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
 	end
+	if payload.startNow == true then
+		roundService:StartNow()
+		return
+	end
 	if type(payload.kaijuChoice) == "string" and #payload.kaijuChoice <= 32 then
 		if kaijuService:SetKaijuChoice(player, payload.kaijuChoice) then
 			roundService:PublishState()
 		end
 	end
 	if type(payload.kaijuOptOut) == "boolean" then
-		if player:GetAttribute("KaijuOptOut") ~= payload.kaijuOptOut then
+		if (player:GetAttribute("KaijuOptOut") == true) ~= payload.kaijuOptOut then
 			kaijuService:SetKaijuOptOut(player, payload.kaijuOptOut)
 			roundService:RedrawRoles()
 		end

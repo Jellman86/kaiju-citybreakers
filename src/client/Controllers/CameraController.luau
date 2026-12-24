@@ -14,6 +14,9 @@ local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
+local SPAWN_SETTLE_SECONDS = 2
+local SPAWN_JUMP_STUDS = 30
+
 local CameraController = {}
 CameraController.__index = CameraController
 
@@ -186,6 +189,32 @@ function CameraController:_applySubject()
 		elseif humanoid then
 			camera.CameraSubject = humanoid
 		end
+	end
+end
+
+-- A new character starts by looking the way it is facing: spawns point at whatever
+-- the player should see first. The server moves it to its spawn a moment after it
+-- appears here, so a jump in the first seconds turns the view again.
+function CameraController:_faceForward(character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local started, last = os.clock(), nil :: Vector3?
+	while player.Character == character and os.clock() - started < SPAWN_SETTLE_SECONDS do
+		local position = root.Position
+		local camera = Workspace.CurrentCamera
+		if camera and (not last or (position - last).Magnitude > SPAWN_JUMP_STUDS) then
+			local look = root.CFrame.LookVector
+			if self._mouseCameraEnabled then
+				self._yaw = math.atan2(-look.X, -look.Z)
+			else
+				local eye = position - look * 14 + Vector3.new(0, 6, 0)
+				camera.CFrame = CFrame.lookAt(eye, position + Vector3.new(0, 2, 0))
+			end
+		end
+		last = position
+		RunService.Heartbeat:Wait()
 	end
 end
 
@@ -362,8 +391,16 @@ function CameraController:Start()
 		if player.Character == character then
 			self:_moveToDistance(getStartingDistance())
 		end
-		self._mouseCameraEnabled = false
+		self:_disableMouseCamera()
+		-- Roblox moves its own camera to a new character only when nothing has
+		-- changed the camera's type. Touch and gamepad rely on it, so make sure.
+		local camera = Workspace.CurrentCamera
+		if camera and player.Character == character and not usesMouseCamera() then
+			camera.CameraType = Enum.CameraType.Custom
+			self:_applySubject()
+		end
 		self:_updateInputMode()
+		self:_faceForward(character)
 	end)
 
 	self._preferredInputConnection = UserInputService:GetPropertyChangedSignal("PreferredInput")

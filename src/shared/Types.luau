@@ -48,11 +48,14 @@ export type RoundSnapshot = {
 	assignedCities: { [string]: string }?,
 	coreSnapshots: { CoreSnapshot }?,
 	mvpCallouts: { [string]: string }?,
+	-- Something to add under the result.
+	notice: string?,
 }
 
 export type PlayerSettingsPayload = {
 	kaijuOptOut: boolean?,
 	kaijuChoice: string?,
+	startNow: boolean?,
 }
 
 export type AbilityRequest = {

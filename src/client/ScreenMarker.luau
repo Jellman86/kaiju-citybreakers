@@ -15,10 +15,12 @@ local TOP = 104
 local BOTTOM = 150
 -- Touch screens have the thumbstick and buttons down there.
 local TOUCH_BOTTOM = 230
--- The minimap and the buttons below it, measured from the top right corner.
-local FULL_CORNER = Vector2.new(250, 320)
--- On a phone the kaiju's Bio-Energy bar sits in the top left corner instead.
-local COMPACT_LEFT_CORNER = Vector2.new(250, 100)
+-- The minimap, the units button beside it and the buttons below, measured from the
+-- top right corner, with room for half a marker.
+local FULL_CORNER = Vector2.new(370, 320)
+-- The guide card, below the kaiju's Bio-Energy bar on a touch screen.
+local LEFT_CORNER = Vector2.new(330, 150)
+local COMPACT_LEFT_CORNER = Vector2.new(262, 156)
 
 export type Placement = { position: Vector2, inside: boolean, direction: Vector2 }
 
@@ -72,12 +74,9 @@ function ScreenMarker.Place(
 	if position.X > view.X - corner.X and position.Y < corner.Y then
 		position = Vector2.new(view.X - corner.X, position.Y)
 	end
-	if
-		HudScale.IsCompact()
-		and position.X < COMPACT_LEFT_CORNER.X
-		and position.Y < COMPACT_LEFT_CORNER.Y
-	then
-		position = Vector2.new(position.X, COMPACT_LEFT_CORNER.Y)
+	local left = if HudScale.IsCompact() then COMPACT_LEFT_CORNER else LEFT_CORNER
+	if position.X < left.X and position.Y < left.Y then
+		position = Vector2.new(position.X, left.Y)
 	end
 	return { position = position, inside = false, direction = offset.Unit }
 end

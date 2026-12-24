@@ -26,6 +26,8 @@ local BUILDING_COST = 5
 -- Mild discount on streets and highways so the kaiju naturally favours open lanes.
 local ROAD_COST_MULTIPLIER = 0.78
 local SMOOTH_LOOKAHEAD = 6
+-- About a third of the island; the longest walk between two cities needs less.
+local MAX_VISITED = 10000
 
 local NEIGHBOURS = {
 	{ 1, 0, 1 },
@@ -235,8 +237,22 @@ function KaijuNavigator:FindPath(
 		return top
 	end
 
+	-- Something flying over open water cannot be walked to, and finding that out
+	-- the long way means visiting the whole island.
+	local reachable = heights[goalIndex] >= WADING_DEPTH
+	for _, step in NEIGHBOURS do
+		local column, row = goalColumn + step[1], goalRow + step[2]
+		if column >= 0 and row >= 0 and column < COLUMNS and row < COLUMNS then
+			reachable = reachable or heights[cellIndex(column, row)] >= WADING_DEPTH
+		end
+	end
+	if not reachable then
+		return { to }
+	end
+
 	local found = false
-	while size > 0 do
+	local visited = 0
+	while size > 0 and visited < MAX_VISITED do
 		local current = pop()
 		if current == goalIndex then
 			found = true
@@ -246,6 +262,7 @@ function KaijuNavigator:FindPath(
 			continue
 		end
 		closed[current] = true
+		visited += 1
 		local column = (current - 1) % COLUMNS
 		local row = (current - 1) // COLUMNS
 		local height = heights[current]

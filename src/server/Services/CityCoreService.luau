@@ -180,6 +180,15 @@ function CityCoreService:_ensureBeaconFolder(): Folder
 	return folder
 end
 
+local CORE_ATTRIBUTES = table.freeze({
+	CityCoreContract.Attribute.CityId,
+	CityCoreContract.Attribute.DisplayName,
+	CityCoreContract.Attribute.CoreId,
+	CityCoreContract.Attribute.OwnerUserId,
+	CityCoreContract.Attribute.CorePerk,
+	CityCoreContract.Attribute.CoreState,
+})
+
 function CityCoreService:_syncStructureAttributes(record: CoreRecord)
 	local structure = record.linkedStructure
 	if not structure then
@@ -234,6 +243,14 @@ end
 
 function CityCoreService:ResetForRound(defenders: { Player }): { [string]: string }
 	self:_clearBeacons()
+	-- A city that sits this round out must not still look like a core in play.
+	for _, record in self._cores do
+		if record.linkedStructure then
+			for _, name in CORE_ATTRIBUTES do
+				record.linkedStructure:SetAttribute(name, nil)
+			end
+		end
+	end
 	table.clear(self._cores)
 	table.clear(self._activeCityIds)
 	table.clear(self._assignedCities)
@@ -531,20 +548,34 @@ function CityCoreService:SyncCoreHealth()
 	end
 end
 
-function CityCoreService:HandleDefenderRemoved(player: Player)
+-- Returns the city they leave without a commander, if it still stands.
+function CityCoreService:HandleDefenderRemoved(player: Player): string?
+	local abandoned: string? = nil
 	self._assignedCities[player.UserId] = nil
 	self._lastEvacuateAt[player] = nil
 	for _, record in self._cores do
 		if record.ownerUserId == player.UserId then
 			record.ownerUserId = 0
 			self:_syncStructureAttributes(record)
+			if record.active and record.state ~= CityCoreContract.State.Destroyed then
+				abandoned = record.cityId
+			end
 		end
 	end
 	self._onCoreChanged()
+	return abandoned
+end
+
+function CityCoreService:IsCityInPlay(cityId: string): boolean
+	return self._cores[cityId] ~= nil
 end
 
 function CityCoreService:IsSoloAiCity(): boolean
 	return self._isSoloAiCity
+end
+
+function CityCoreService:GetActiveCityIds(): { string }
+	return table.clone(self._activeCityIds)
 end
 
 function CityCoreService:GetActiveCityCount(): number

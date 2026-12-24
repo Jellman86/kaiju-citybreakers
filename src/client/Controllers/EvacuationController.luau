@@ -1,13 +1,17 @@
 --!strict
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -91,8 +95,15 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 		label = `REPAIR: NEED {repair.Cost}`
 	elseif not near then
 		label = "REPAIR: GET CLOSER"
+	elseif ControlMode.Get() ~= "OnFoot" then
+		label = "REPAIR: GET OUT FIRST"
 	else
-		label = `REPAIR CORE ({repair.Cost})`
+		local preferred = UserInputService.PreferredInput
+		local key = if preferred == Enum.PreferredInput.Touch
+			then ""
+			elseif preferred == Enum.PreferredInput.Gamepad then "\nD-PAD DOWN"
+			else "\nH"
+		label = `REPAIR CORE ({repair.Cost}){key}`
 		ready = true
 	end
 	repairBtn.Active = ready
@@ -113,6 +124,12 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 		and snapshot ~= nil
 		and snapshot.phase == "Active"
 	panel.Visible = needsEvac
+	if not needsEvac then
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(panel) then
+			GuiService.SelectedObject = nil
+		end
+	end
 	if not needsEvac or not snapshot or not snapshot.coreSnapshots then
 		return
 	end
@@ -127,7 +144,9 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 			if not btn or not btn.Parent then
 				local newBtn = Instance.new("TextButton")
 				newBtn.Name = `Evac_{core.cityId}`
-				newBtn.Size = UDim2.new(1, 0, 0, 44)
+				newBtn.Size = UDim2.new(1, 0, 0, 60)
+				newBtn.TextWrapped = true
+				newBtn.LineHeight = 1.15
 				newBtn.BackgroundColor3 = COLOR_PANEL
 				newBtn.BorderSizePixel = 0
 				newBtn.Font = Enum.Font.GothamBold
@@ -146,10 +165,10 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 				btn = newBtn
 			end
 			btn.Position = UDim2.fromOffset(0, y)
-			btn.Text = `AIRLIFT → {core.displayName} ({math.ceil(core.health)}/{math.ceil(
-				core.maxHealth
-			)}) • {CityCoreContract.PerkLabel[core.perk] or ""}`
-			y += 50
+			local share = math.ceil(core.health / math.max(1, core.maxHealth) * 100)
+			btn.Text =
+				`GO TO {string.upper(core.displayName)}  (CORE {share}%)\n{CityCoreContract.PerkLabel[core.perk] or ""}`
+			y += 66
 		end
 	end
 	for cityId, btn in self._buttons do
@@ -158,12 +177,20 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 			self._buttons[cityId] = nil
 		end
 	end
+	if
+		UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		and not (GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(container))
+	then
+		GuiService:Select(container)
+	end
 end
 
 function EvacuationController:Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "EvacuationMapGui"
 	gui.ResetOnSpawn = false
+	-- Over the markers: nothing else matters until a city is chosen.
+	gui.DisplayOrder = 20
 	gui.IgnoreGuiInset = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ClipToDeviceSafeArea = true
@@ -179,6 +206,7 @@ function EvacuationController:Start()
 	panel.BackgroundTransparency = 0.08
 	panel.BorderSizePixel = 0
 	panel.Visible = false
+	panel.Active = true
 	panel.Parent = gui
 	addCorner(panel, 14)
 	HudScale.Attach(panel, 0.72)
@@ -195,7 +223,7 @@ function EvacuationController:Start()
 	title.Font = Enum.Font.GothamBlack
 	title.TextSize = 17
 	title.TextColor3 = COLOR_AMBER
-	title.Text = "CITY CORE FALLEN — CHOOSE EVACUATION CITY"
+	title.Text = "YOUR CORE FELL. CHOOSE A NEW CITY"
 	title.Parent = panel
 
 	local container = Instance.new("Frame")
@@ -211,7 +239,7 @@ function EvacuationController:Start()
 	repairBtn.Name = "RepairCoreButton"
 	repairBtn.AnchorPoint = Vector2.new(1, 0)
 	repairBtn.Position = UDim2.new(1, -12, 0, 220)
-	repairBtn.Size = UDim2.fromOffset(128, 40)
+	repairBtn.Size = UDim2.fromOffset(148, 44)
 	repairBtn.BackgroundColor3 = COLOR_PANEL
 	repairBtn.BackgroundTransparency = 0.14
 	repairBtn.BorderSizePixel = 0
@@ -225,7 +253,7 @@ function EvacuationController:Start()
 		repairBtn.Position = UDim2.new(1, -12, 0, 72 + math.round(148 * HudScale.Get(0.6)))
 	end)
 	addCorner(repairBtn, 10)
-	repairBtn.Activated:Connect(function()
+	local function repair()
 		local cityId = player:GetAttribute("AssignedCityId")
 		if self._repairReady and type(cityId) == "string" and cityId ~= "" then
 			self._remote:FireServer({
@@ -233,7 +261,22 @@ function EvacuationController:Start()
 				cityId = cityId,
 			})
 		end
-	end)
+	end
+	repairBtn.Activated:Connect(repair)
+	-- The pointer is locked to the sights on a desktop, so it needs a key too.
+	table.insert(
+		self._connections,
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if
+				not processed
+				and repairBtn.Visible
+				and not PanelState.TakesInput()
+				and (input.KeyCode == Enum.KeyCode.H or input.KeyCode == Enum.KeyCode.DPadDown)
+			then
+				repair()
+			end
+		end)
+	)
 	self._repairBtn = repairBtn
 
 	self._unsubscribe = self._roundController:OnChanged(function(snapshot: RoundSnapshot)

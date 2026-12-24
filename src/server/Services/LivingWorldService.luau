@@ -367,6 +367,23 @@ function LivingWorldService:_placeSpawns(world: Instance, plan: WorldPlan.Plan)
 	spawnAt("HumanSpawn", plan.cities[1].spawn, Vector3.new(12, 1, 12))
 end
 
+-- Turns the kaiju's starting point towards a city that is in the round, so the
+-- pass it is looking at is one worth taking.
+function LivingWorldService:FaceKaijuSpawn(cityIds: { string })
+	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
+	local spawn = world and world:FindFirstChild("KaijuSpawn")
+	if not spawn or not spawn:IsA("BasePart") or #cityIds == 0 then
+		return
+	end
+	local cityId = cityIds[math.random(#cityIds)]
+	for _, city in WorldPlan.Get().cities do
+		if city.cityId == cityId then
+			local from = spawn.Position
+			spawn.CFrame = CFrame.lookAt(from, Vector3.new(city.center.X, from.Y, city.center.Z))
+		end
+	end
+end
+
 function LivingWorldService:_buildBridges(world: Instance, plan: WorldPlan.Plan)
 	local folder = Instance.new("Folder")
 	folder.Name = "Bridges"

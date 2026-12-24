@@ -1,0 +1,275 @@
+--!strict
+
+-- Standalone Lune tests for what a lone player is told (GuideRules) and how the
+-- computer adjusts to them (SoloTuning).
+-- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/player_guide.luau
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+local Vector3 = roblox.Vector3
+
+local function load(path: string): any
+	return luau.load(fs.readFile(path), {
+		debugName = path,
+		environment = {
+			math = math,
+			table = table,
+			string = string,
+			type = type,
+			tostring = tostring,
+		} :: { [string]: any },
+	})()
+end
+
+local GuideRules = load("src/shared/GuideRules.luau")
+local SoloTuning = load("src/shared/SoloTuning.luau")
+
+local passed, failed = 0, 0
+local function test(name: string, body: () -> ())
+	local ok, problem = pcall(body)
+	if ok then
+		passed += 1
+		print(`  ok    {name}`)
+	else
+		failed += 1
+		print(`  FAIL  {name}: {problem}`)
+	end
+end
+
+local function commander(changes: { [string]: any }): any
+	local state: { [string]: any } = {
+		input = "Keyboard",
+		mode = "OnFoot",
+		factoryOpen = false,
+		factoryLost = false,
+		factoryPosition = Vector3.new(280, 0, 0),
+		factoryDistance = 280,
+		gunsHeld = 0,
+		freeGun = Vector3.new(50, 0, 0),
+		points = 0,
+		tier = 1,
+		units = 0,
+		capacity = 3,
+		tanks = 0,
+		scouts = 0,
+		shopOpen = false,
+		kaijuSpotted = false,
+		kaijuName = "Tecton",
+		hasHitWeakSpot = false,
+	}
+	for key, value in changes do
+		state[key] = value
+	end
+	return state
+end
+
+local function kaiju(changes: { [string]: any }): any
+	local state: { [string]: any } = {
+		input = "Keyboard",
+		specialName = "Quake",
+		evolutionReady = false,
+		hasBroken = false,
+		hasCharged = false,
+		hasUsedSpecial = false,
+		energy = 0,
+		nextEvolutionAt = 140,
+		coresLeft = 3,
+		coresTotal = 3,
+		coreName = "Central City",
+		coreDistance = 1500,
+		settlementName = "Millbrook",
+		settlementPosition = Vector3.new(0, 0, 400),
+		settlementDistance = 300,
+	}
+	for key, value in changes do
+		state[key] = value
+	end
+	return state
+end
+
+test("a new commander is walked from the factory to an army in order", function()
+	local steps = {
+		{ id = "factory", state = commander({}) },
+		{ id = "factory", state = commander({ factoryDistance = 10 }) },
+		{ id = "buyTank", state = commander({ factoryOpen = true, points = 120 }) },
+		{ id = "guns", state = commander({ factoryOpen = true, tanks = 1, points = 20 }) },
+		{
+			id = "scout",
+			state = commander({ factoryOpen = true, tanks = 1, gunsHeld = 3, points = 60 }),
+		},
+		{
+			id = "upgrade",
+			state = commander({
+				factoryOpen = true,
+				tanks = 1,
+				scouts = 1,
+				gunsHeld = 3,
+				points = 220,
+			}),
+		},
+		{
+			id = "army",
+			state = commander({
+				factoryOpen = true,
+				tanks = 1,
+				scouts = 1,
+				gunsHeld = 3,
+				points = 100,
+				tier = 2,
+				units = 2,
+				capacity = 5,
+			}),
+		},
+	}
+	for index, step in steps do
+		local id = GuideRules.Commander(step.state).id
+		assert(id == step.id, `step {index}: wanted {step.id}, got {id}`)
+	end
+end)
+
+test("the kaiju near the core comes before everything but a capture in hand", function()
+	local near = { kaijuSpotted = true, kaijuToCore = 400 }
+	assert(GuideRules.Commander(commander(near)).id == "fight", "should fight")
+	near.factoryDistance = 60
+	assert(GuideRules.Commander(commander(near)).id == "factory", "should finish the capture")
+	near.kaijuToCore = 120
+	assert(GuideRules.Commander(commander(near)).id == "fight", "the core is being hit")
+	near.kaijuSpotted = false
+	assert(GuideRules.Commander(commander(near)).id == "factory", "nobody can see it")
+end)
+
+test("a commander is sent to an empty gun only when one is close", function()
+	local state = { kaijuSpotted = true, kaijuToCore = 300, ownGun = Vector3.new(30, 0, 0) }
+	state.ownGunDistance = 90
+	assert(GuideRules.Commander(commander(state)).id == "manGun", "close")
+	state.ownGunDistance = 900
+	assert(GuideRules.Commander(commander(state)).id == "fight", "far")
+end)
+
+test("losing the factory explains the depot", function()
+	assert(GuideRules.Commander(commander({ factoryLost = true })).id == "depot", "depot")
+end)
+
+test("a new kaiju walks, smashes, tries its attacks and then hunts cores", function()
+	local steps = {
+		{ id = "leave", state = kaiju({ wayOut = Vector3.new(0, 0, 680) }) },
+		{ id = "walk", state = kaiju({}) },
+		{ id = "smash", state = kaiju({ settlementDistance = 20 }) },
+		{ id = "special", state = kaiju({ settlementDistance = 20, hasBroken = true }) },
+		{ id = "charge", state = kaiju({ hasBroken = true, hasUsedSpecial = true }) },
+		{
+			id = "city",
+			state = kaiju({ hasBroken = true, hasUsedSpecial = true, hasCharged = true }),
+		},
+		{ id = "core", state = kaiju({ coreDistance = 200 }) },
+		{ id = "evolve", state = kaiju({ coreDistance = 200, evolutionReady = true }) },
+	}
+	for index, step in steps do
+		local id = GuideRules.Kaiju(step.state).id
+		assert(id == step.id, `step {index}: wanted {step.id}, got {id}`)
+	end
+end)
+
+test("no input is told to press another input's buttons", function()
+	for _, input in { "Touch", "Gamepad" } do
+		for _, state in
+			{
+				commander({ input = input, factoryOpen = true, points = 500 }),
+				commander({ input = input, kaijuSpotted = true, kaijuToCore = 300 }),
+				commander({ input = input, factoryLost = true }),
+			}
+		do
+			local detail = GuideRules.Commander(state).detail
+			assert(not detail:find("Press B%f[%A]") and not detail:find("^Click"), detail)
+		end
+		local detail = GuideRules.Kaiju(kaiju({ input = input, settlementDistance = 5 })).detail
+		assert(not detail:find("Click"), detail)
+	end
+end)
+
+test("every line fits the card", function()
+	local longest = 0
+	local function check(step: any)
+		assert(#step.title <= 40, step.title)
+		longest = math.max(longest, #step.detail)
+		assert(#step.detail <= 104, step.detail)
+	end
+	for _, input in { "Touch", "Keyboard", "Gamepad" } do
+		for _, open in { true, false } do
+			for _, points in { 0, 50, 100, 500 } do
+				for _, mode in { "OnFoot", "Tank", "Mobility", "Turret" } do
+					for _, toCore in { 100, 400, 2000 } do
+						check(GuideRules.Commander(commander({
+							input = input,
+							mode = mode,
+							factoryOpen = open,
+							points = points,
+							kaijuSpotted = true,
+							kaijuToCore = toCore,
+							ownGun = Vector3.new(1, 0, 0),
+							ownGunDistance = 50,
+						})))
+					end
+				end
+			end
+		end
+		for _, distance in { 5, 400 } do
+			for _, broken in { true, false } do
+				check(GuideRules.Kaiju(kaiju({
+					input = input,
+					settlementDistance = distance,
+					hasBroken = broken,
+				})))
+			end
+		end
+	end
+end)
+
+test("a lesson the player ignores gives way once a core is down", function()
+	local step = GuideRules.Kaiju(kaiju({ hasBroken = true, coresLeft = 2 }))
+	assert(step.id == "city", `was told to {step.id}`)
+end)
+
+test("a badly hurt kaiju is told to back off, unless the core will heal it", function()
+	local hurt = { hasBroken = true, health = 0.2, canRest = true, coreDistance = 250 }
+	assert(GuideRules.Kaiju(kaiju(hurt)).id == "rest", "back off")
+	hurt.coreDistance = 60
+	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "the core heals it")
+	hurt.coreDistance, hurt.canRest = 250, false
+	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "no resting against people")
+end)
+
+test("losing makes the computer easier, winning harder, within limits", function()
+	local level: any = nil
+	assert(SoloTuning.Clamp(level) == SoloTuning.First, "a new player starts at the first level")
+	for _ = 1, 10 do
+		local nextLevel = SoloTuning.After(level, false)
+		assert(SoloTuning.KaijuHealth(nextLevel) <= SoloTuning.KaijuHealth(level), "kaiju")
+		assert(SoloTuning.CityDamage(nextLevel) <= SoloTuning.CityDamage(level), "city")
+		assert(SoloTuning.HeadStart(nextLevel) >= SoloTuning.HeadStart(level), "head start")
+		level = nextLevel
+	end
+	assert(level == SoloTuning.Easiest, "stops at the easiest")
+	assert(
+		SoloTuning.KaijuHealth(level) > 0.6 and SoloTuning.CityDamage(level) > 0.5,
+		"still a fight"
+	)
+	assert(SoloTuning.Notice(level, false) == nil, "says nothing when nothing changes")
+	for _ = 1, 12 do
+		level = SoloTuning.After(level, true)
+	end
+	assert(level == SoloTuning.Hardest, "stops at the hardest")
+	assert(SoloTuning.HeadStart(level) == 0, "no head start for a strong player")
+	assert(SoloTuning.Mobilised(0) < 1 and SoloTuning.Mobilised(300) == 1, "cities wake up")
+	assert(SoloTuning.Rest(0) == 0, "no healing under fire")
+	assert(SoloTuning.Rest(SoloTuning.RestAfter) > 0, "heals after a pause")
+	assert(SoloTuning.Clamp(0 / 0) == SoloTuning.First, "not a number")
+end)
+
+print(`\nSummary: {passed} passed, {failed} failed`)
+if failed > 0 then
+	process.exit(1)
+end

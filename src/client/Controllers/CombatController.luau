@@ -277,12 +277,23 @@ function CombatController:_requestBeam()
 	self:_startBeamCooldownVisual()
 end
 
+-- Seconds until charge and the special can be used again.
+function CombatController:GetCooldowns(): (number, number)
+	local now = os.clock()
+	return math.max(0, Config.Combat.ChargeCooldownSeconds - (now - self._lastChargeRequestedAt)),
+		math.max(0, specialCooldown() - (now - self._lastBeamRequestedAt))
+end
+
 function CombatController:_requestBasicAttack()
 	if not PlayerRole.IsKaiju(player) then
 		return
 	end
 	local now = os.clock()
-	if now - self._lastRequestedAt < Config.Combat.BasicAttackCooldownSeconds then
+	if
+		now - self._lastRequestedAt < Config.Combat.BasicAttackCooldownSeconds
+		-- A swing now would replace the quake it is in the middle of.
+		or now < self._plantedUntil
+	then
 		return
 	end
 
@@ -774,7 +785,7 @@ function CombatController:_bindActions()
 			return
 		end
 		ContextActionService:BindAction(ACTION_HUMAN_FIRE, function(_actionName, inputState)
-			if inputState == Enum.UserInputState.Begin then
+			if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 				self:_requestHumanFire()
 			end
 			return Enum.ContextActionResult.Sink
@@ -806,7 +817,7 @@ function CombatController:_bindActions()
 	end
 
 	ContextActionService:BindAction(ACTION_BASIC_ATTACK, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin then
+		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 			self:_requestBasicAttack()
 		end
 		return Enum.ContextActionResult.Sink
@@ -814,7 +825,7 @@ function CombatController:_bindActions()
 	ContextActionService:SetTitle(ACTION_BASIC_ATTACK, "SMASH")
 	ContextActionService:SetDescription(ACTION_BASIC_ATTACK, "Smash whatever is in front of you")
 	ContextActionService:BindAction(ACTION_CHARGE, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin then
+		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 			self:_requestCharge()
 		end
 		return Enum.ContextActionResult.Sink
@@ -822,7 +833,7 @@ function CombatController:_bindActions()
 	ContextActionService:SetTitle(ACTION_CHARGE, "CHARGE")
 	ContextActionService:SetDescription(ACTION_CHARGE, "Charge the way you are facing")
 	ContextActionService:BindAction(ACTION_BEAM, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin then
+		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 			self:_requestSpecial()
 		end
 		return Enum.ContextActionResult.Sink
@@ -906,7 +917,17 @@ function CombatController:Start()
 				then
 					self._predictedSmashSequence = nil
 				end
-				if result.abilityId == "charge" then
+				-- Nothing happened, so it can be tried again as soon as it looks ready.
+				local retry = result.reason ~= "cooldown"
+				if retry and result.abilityId == "charge" then
+					self._lastChargeRequestedAt = -math.huge
+				elseif retry and (result.abilityId == "quake" or result.abilityId == "beam") then
+					self._lastBeamRequestedAt = -math.huge
+					self._plantedUntil = -math.huge
+				end
+				if result.reason == "cooldown" and result.abilityId == "charge" then
+					return
+				elseif result.abilityId == "charge" then
 					self:_resetChargeCooldownVisual()
 				elseif result.abilityId == "quake" then
 					self._poser:Reset()

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
@@ -116,6 +117,8 @@ local function prepareActor(model: Model): BasePart?
 				descendant.CanCollide = false
 				descendant.CanTouch = false
 				descendant.CanQuery = true
+				-- The group every attack looks for. Without it nothing could hurt it.
+				descendant.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
 				descendant.Massless = descendant ~= rootPart
 			end
 		end

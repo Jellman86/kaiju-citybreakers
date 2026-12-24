@@ -28,7 +28,7 @@ type Voice = {
 	token: number,
 	freeAt: number,
 }
-type Loop = { layers: { Voice }, volumes: { number }, stopped: boolean }
+type Loop = { layers: { Voice }, volumes: { number }, scale: number, stopped: boolean }
 
 local BOOM = "rbxasset://sounds/impact_explosion_03.mp3"
 local SPLASH = "rbxasset://sounds/impact_water.mp3"
@@ -346,6 +346,7 @@ function LoopHandle.MoveTo(self: LoopHandle, position: Vector3)
 end
 
 function LoopHandle.SetVolume(self: LoopHandle, scale: number)
+	self.scale = scale
 	for index, voice in self.layers do
 		voice.player.Volume = self.volumes[index] * scale
 	end
@@ -357,8 +358,9 @@ function LoopHandle.Stop(self: LoopHandle)
 	end
 	self.stopped = true
 	task.spawn(function()
-		for step = 1, 6 do
-			self:SetVolume(1 - step / 6)
+		local from = self.scale
+		for step = 1, if from > 0 then 6 else 0 do
+			self:SetVolume(from * (1 - step / 6))
 			task.wait(0.04)
 		end
 		for _, voice in self.layers do
@@ -375,7 +377,7 @@ function Sfx.Loop(name: string, position: Vector3): LoopHandle?
 	if not definition then
 		return nil
 	end
-	local loop: Loop = { layers = {}, volumes = {}, stopped = false }
+	local loop: Loop = { layers = {}, volumes = {}, scale = 1, stopped = false }
 	for _, layer in definition.layers do
 		local voice = createVoice()
 		voice.player.Looping = true

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -88,7 +89,7 @@ function VehicleController:_bindActions()
 	ContextActionService:BindActionAtPriority(
 		ACTION_FIRE,
 		function(_actionName, inputState)
-			if inputState == Enum.UserInputState.Begin then
+			if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 				local now = os.clock()
 				-- The server knows how long this gun takes to reload.
 				if now - self._lastFireAt >= FIRE_REQUEST_SECONDS then
@@ -108,7 +109,7 @@ function VehicleController:_bindActions()
 	ContextActionService:SetDescription(ACTION_FIRE, "Fire the tank cannon at the reticle")
 
 	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin then
+		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
 			self:_send(VehicleContract.ControlAction.Exit)
 		end
 		return Enum.ContextActionResult.Sink

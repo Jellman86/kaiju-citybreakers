@@ -95,7 +95,7 @@ EconomyContract.Evolutions = table.freeze({
 		id = "siege_shockwave",
 		branch = "Siege",
 		title = "Seismic Smash",
-		description = "+35% Smash & Charge damage vs structures & turrets",
+		description = "Smash, Charge & Quake: +35% damage to buildings",
 	}),
 	table.freeze({
 		id = "siege_overbeam",
@@ -125,7 +125,7 @@ EconomyContract.Evolutions = table.freeze({
 		id = "mob_aa_pulse",
 		branch = "Mobility",
 		title = "Skybreaker Pulse",
-		description = "Beam & Charge shatter nearby helicopters cleanly",
+		description = "Beam, Quake & Charge: double damage to tanks and aircraft",
 	}),
 } :: { EvolutionDef })
 

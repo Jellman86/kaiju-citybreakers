@@ -1089,6 +1089,160 @@ check("400 randomised fuzz runs produce no errors or NaN", function()
 	end
 end)
 
+-- Going round the kaiju instead of over it
+check("aircraft skirt the kaiju from any side and still arrive", function()
+	local center = Vector3.new(40, 0, -30)
+	for step = 0, 35 do
+		local angle = step / 36 * math.pi * 2
+		local position = center + Vector3.new(math.cos(angle) * 240, 60, math.sin(angle) * 240)
+		for turn = 1, 5 do
+			local heading = angle + math.pi * (0.5 + turn / 6)
+			local goal = center + Vector3.new(math.cos(heading) * 200, 60, math.sin(heading) * 200)
+			local at, closest, arrived = position, math.huge, false
+			for _ = 1, 260 do
+				local leg = UnitTactics.SkirtPoint(at, goal, center, 95)
+				assert(isFiniteVec(leg), "non-finite leg")
+				local offset = Vector3.new(leg.X - at.X, 0, leg.Z - at.Z)
+				if offset.Magnitude > 0.1 then
+					at += offset.Unit * math.min(offset.Magnitude, 5.6)
+				end
+				closest = math.min(closest, flatDist(at, center))
+				if flatDist(at, goal) < 12 then
+					arrived = true
+					break
+				end
+			end
+			assert(arrived, `never arrived, from {step} turn {turn}`)
+			assert(closest > 85, `flew within {closest} of the kaiju`)
+		end
+	end
+	local inside = UnitTactics.SkirtPoint(center + Vector3.new(20, 0, 0), center, center, 95)
+	assert(flatDist(inside, center) > 60, "stayed on top of the kaiju")
+	local on = UnitTactics.SkirtPoint(center, center, center, 95)
+	assert(isFiniteVec(on), "directly above gives a bad point")
+end)
+
+check("a tank knows a charge at it from a kaiju passing by", function()
+	local unit, kaiju = Vector3.new(120, 0, 0), Vector3.zero
+	assert(UnitTactics.IsHunted(unit, kaiju, Vector3.new(40, 0, 0), 128), "missed a charge")
+	assert(not UnitTactics.IsHunted(unit, kaiju, Vector3.new(0, 0, 40), 128), "walking past")
+	assert(not UnitTactics.IsHunted(unit, kaiju, Vector3.new(-40, 0, 0), 128), "walking away")
+	assert(not UnitTactics.IsHunted(unit, kaiju, Vector3.zero, 128), "standing still")
+	assert(not UnitTactics.IsHunted(unit * 3, kaiju, Vector3.new(40, 0, 0), 128), "far away")
+end)
+
+-- A street grid, 60 studs a block.
+local function streetGrid(size: number): any
+	local graph = {}
+	for x = 1, size do
+		for z = 1, size do
+			table.insert(graph, { position = Vector3.new(x * 60, 0, z * 60), links = {} })
+		end
+	end
+	for index in graph do
+		local x, z = (index - 1) // size + 1, (index - 1) % size + 1
+		for _, step in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local nx, nz = x + step[1], z + step[2]
+			if nx >= 1 and nx <= size and nz >= 1 and nz <= size then
+				table.insert(graph[index].links, { to = (nx - 1) * size + nz, cost = 60 })
+			end
+		end
+	end
+	return graph
+end
+
+check("a hunted tank gets further along the streets than by backing up", function()
+	local graph = streetGrid(9)
+	-- On the middle junction, with the kaiju running at it from 110 studs west.
+	local start = (5 - 1) * 9 + 5
+	local unit = graph[start].position
+	local threat = unit - Vector3.new(110, 0, 0)
+	local route =
+		UnitTactics.FindEscapeRoute(graph, { { index = start, cost = 0 } }, threat, 48, 34)
+	assert(route and #route >= 3, "no way out on an open grid")
+	for index = 2, #route do
+		assert(flatDist(route[index], threat) > 100, "the way out passes the kaiju")
+	end
+
+	local function survive(speed: number, drive: (any, number) -> any): number
+		local tank, kaiju, time = unit, threat, 0
+		while flatDist(tank, kaiju) > 45 and time < 20 do
+			time += 0.1
+			tank = drive(tank, speed * 0.1)
+			local offset = Vector3.new(tank.X - kaiju.X, 0, tank.Z - kaiju.Z)
+			kaiju += offset.Unit * math.min(offset.Magnitude, 4.8)
+		end
+		return time
+	end
+	local leg = 2
+	local fleeing = survive(34, function(tank, step)
+		local target = route[leg]
+		if target and flatDist(tank, target) < step then
+			leg += 1
+			return target
+		end
+		return if target then tank + (target - tank).Unit * step else tank
+	end)
+	local reversing = survive(34 * 0.62, function(tank, step)
+		return tank + Vector3.new(step, 0, 0)
+	end)
+	assert(fleeing > reversing * 1.4, `fled {fleeing}s, backed up {reversing}s`)
+end)
+
+check("a cornered tank is told there is no way out", function()
+	local graph = streetGrid(2)
+	local route = UnitTactics.FindEscapeRoute(
+		graph,
+		{ { index = 1, cost = 0 } },
+		Vector3.new(80, 0, 80),
+		48,
+		34
+	)
+	assert(route == nil, "ran past the kaiju")
+	assert(
+		UnitTactics.FindEscapeRoute(graph, {}, Vector3.zero, 48, 34) == nil,
+		"no exits still gave a route"
+	)
+end)
+
+check("waiting tanks form up on the side the kaiju is coming from", function()
+	local graph = streetGrid(9)
+	local junctions = {}
+	for _, node in graph do
+		table.insert(junctions, node.position)
+	end
+	local center = Vector3.new(300, 0, 300)
+	local units = {}
+	for index = 1, 5 do
+		table.insert(units, {
+			id = `t{index}`,
+			position = Vector3.new(60 * index, 0, 60),
+			isSiege = index == 5,
+			orderIndex = index,
+		})
+	end
+	local slots =
+		UnitTactics.AssignScreenSlots(center, 240, Vector3.new(2000, 0, 300), units, junctions, 55)
+	for index, unit in units do
+		local slot = slots[unit.id]
+		assert(slot and slot.X > center.X, `{unit.id} waits on the wrong side`)
+		for other = index + 1, #units do
+			assert(flatDist(slot, slots[units[other].id]) >= 55, "two tanks share a junction")
+		end
+	end
+	assert(slots.t5.X < slots.t1.X, "the siege tank is not behind")
+	-- Asked again from where they now stand, nobody moves.
+	for _, unit in units do
+		unit.currentSlot = slots[unit.id]
+		unit.position = slots[unit.id]
+	end
+	local again =
+		UnitTactics.AssignScreenSlots(center, 240, Vector3.new(1990, 0, 330), units, junctions, 55)
+	for _, unit in units do
+		assert(flatDist(again[unit.id], slots[unit.id]) < 1, `{unit.id} shuffled for nothing`)
+	end
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

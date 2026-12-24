@@ -17,11 +17,16 @@ export type RoundHooks = {
 		roundNumber: number
 	) -> (Player?, { Player }, { string }, { [string]: string }, boolean),
 	onActiveStart: (isSoloAiCity: boolean) -> (),
+	-- The round has a winner, before anybody is told.
+	onDecided: ((winner: WinnerTeam) -> ())?,
 	onActiveEnd: () -> (),
 	getCoreSnapshots: () -> { Types.CoreSnapshot },
 	areAllCoresDestroyed: () -> boolean,
+	-- Whether anybody is still playing, as opposed to watching.
+	hasParticipants: () -> boolean,
 	getKaijuHealth: () -> (number?, number?),
 	getKaijuKind: (() -> string)?,
+	getNotice: (() -> string?)?,
 	onSnapshotPublished: ((snapshot: RoundSnapshot) -> ())?,
 }
 
@@ -54,6 +59,7 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._playerNames = {} :: { [number]: string }
 	self._running = false
 	self._abandoned = false
+	self._starting = false
 	self._playerAddedConnection = nil :: RBXScriptConnection?
 
 	return self
@@ -136,6 +142,11 @@ function RoundService:_snapshot(): RoundSnapshot
 		diceCandidates = self._diceCandidates,
 		assignedCities = self._assignedCities,
 		coreSnapshots = coreSnapshots,
+		notice = if self._phase == "Results"
+				and self._hooks
+				and self._hooks.getNotice
+			then self._hooks.getNotice()
+			else nil,
 		mvpCallouts = if self._phase == "Results" then self:_buildMvpCallouts() else nil,
 	}
 end
@@ -216,7 +227,8 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 end
 
 function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string)
-	if self._phase ~= "Active" or self._earlyEndWinner ~= nil then
+	-- Characters load before the phase changes, and the kaiju can leave in between.
+	if (self._phase ~= "Active" and not self._starting) or self._earlyEndWinner ~= nil then
 		return
 	end
 	self._earlyEndWinner = winnerTeam
@@ -255,11 +267,25 @@ function RoundService:RedrawRoles()
 		return
 	end
 	self:_prepareRoles()
-	self:_setPhase("Countdown", Config.Round.CountdownSeconds)
+	-- The time already waited is not started again, only topped up.
+	local left = (self._endsAt or 0) - workspace:GetServerTimeNow()
+	self:_setPhase("Countdown", math.max(left, Config.Round.SoloRedrawSeconds))
+end
+
+-- Someone playing alone can skip the rest of the countdown.
+function RoundService:StartNow()
+	if self._phase ~= "Countdown" or #Players:GetPlayers() ~= 1 then
+		return
+	end
+	local soon = workspace:GetServerTimeNow() + 0.6
+	if self._endsAt and self._endsAt > soon then
+		self._endsAt = soon
+		self:_publish()
+	end
 end
 
 -- Whether people have come or gone in a way that spoils the draw: the kaiju left,
--- the last commander left, or somebody arrived in time to take part.
+-- a commander left their city empty, or somebody arrived in time to take part.
 function RoundService:_isDrawStale(): boolean
 	local defenders, newcomers, present = 0, 0, 0
 	local kaijuPresent = false
@@ -276,8 +302,12 @@ function RoundService:_isDrawStale(): boolean
 	if present == 0 then
 		return false
 	end
+	local expected = 0
+	for _ in self._assignedCities do
+		expected += 1
+	end
 	return (self._kaijuUserId ~= nil and not kaijuPresent)
-		or (defenders == 0 and next(self._assignedCities) ~= nil)
+		or defenders < expected
 		or (newcomers > 0 and defenders < Config.Round.MaxDefenders)
 end
 
@@ -293,8 +323,9 @@ function RoundService:_runCountdown(): boolean
 	self:_prepareRoles()
 	self:_setPhase(
 		"Countdown",
-		if self._roundNumber == 1
-			then Config.Round.FirstCountdownSeconds
+		if #Players:GetPlayers() == 1
+			then Config.Round.SoloCountdownSeconds
+			elseif self._roundNumber == 1 then Config.Round.FirstCountdownSeconds
 			else Config.Round.CountdownSeconds
 	)
 
@@ -312,31 +343,50 @@ function RoundService:_runCountdown(): boolean
 		task.wait(0.25)
 	end
 
+	if #PlayerReadiness.GetReady() < Config.Round.MinimumPlayers then
+		-- They left in the very last moment of the countdown.
+		self._abandoned = true
+	end
 	return self._running
+end
+
+-- Settles the round if something has already decided it.
+function RoundService:_readDecision(): boolean
+	if self._earlyEndWinner then
+		self._winnerTeam = self._earlyEndWinner
+		self._winReason = self._earlyEndReason
+		return true
+	elseif self._hooks and self._hooks.areAllCoresDestroyed() then
+		self._winnerTeam = "Kaiju"
+		self._winReason = "All City Cores destroyed!"
+		return true
+	end
+	return false
 end
 
 function RoundService:_runActive(): boolean
 	self._activeStartedAt = workspace:GetServerTimeNow()
 	self._stage = "Mobilization"
+	self._starting = true
 	if self._hooks then
 		self._hooks.onActiveStart(self._isSoloAiCity)
 	end
 	self:_setPhase("Active", Config.Round.ActiveSeconds)
+	self._starting = false
 
 	local endsAt = self._endsAt
 	assert(endsAt ~= nil, "Active phase must have an end timestamp")
 
 	local lastHudPush = os.clock()
 	while self._running and workspace:GetServerTimeNow() < endsAt do
-		if self._earlyEndWinner then
-			self._winnerTeam = self._earlyEndWinner
-			self._winReason = self._earlyEndReason
+		if self:_readDecision() then
 			break
 		end
-		if self._hooks and self._hooks.areAllCoresDestroyed() then
-			self._winnerTeam = "Kaiju"
-			self._winReason = "All City Cores destroyed!"
-			break
+		if self._hooks and not self._hooks.hasParticipants() then
+			-- Nobody is playing any more. Do not make the next person watch.
+			self._abandoned = true
+			self._hooks.onActiveEnd()
+			return self._running
 		end
 		local elapsed = workspace:GetServerTimeNow() - self._activeStartedAt
 		if self._stage == "Mobilization" and elapsed >= Config.Round.Stage1MobilizationSeconds then
@@ -350,9 +400,13 @@ function RoundService:_runActive(): boolean
 		task.wait(0.25)
 	end
 
-	if self._winnerTeam == "None" then
+	-- A core that fell in the last quarter second still counts.
+	if self._winnerTeam == "None" and not self:_readDecision() then
 		self._winnerTeam = "Defenders"
-		self._winReason = "City Core survived!"
+		self._winReason = "Time ran out with a core still standing!"
+	end
+	if self._hooks and self._hooks.onDecided then
+		self._hooks.onDecided(self._winnerTeam)
 	end
 
 	return self._running
@@ -390,6 +444,9 @@ function RoundService:_runLoop()
 		end
 		if not self:_runActive() then
 			break
+		end
+		if self._abandoned then
+			continue
 		end
 		if not self:_runResults() then
 			break

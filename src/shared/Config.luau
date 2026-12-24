@@ -16,6 +16,10 @@ local Config = {
 		CountdownSeconds = 8,
 		-- Long enough to read the choice of sides for the first time.
 		FirstCountdownSeconds = 14,
+		-- Playing alone there is nobody to keep waiting, and a button to start now.
+		SoloCountdownSeconds = 25,
+		-- What is left at least after changing sides in it.
+		SoloRedrawSeconds = 14,
 		ActiveSeconds = 7 * 60,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 14,
@@ -277,7 +281,21 @@ local Config = {
 		StrikeRallyDistance = 360,
 		StrikeRallyRadius = 115,
 		RetreatEnterHealthFraction = 0.32,
-		RetreatExitHealthFraction = 0.5,
+		RetreatExitHealthFraction = 0.85,
+		-- What a unit gets back each second at its own factory, once nothing has hit
+		-- it for a while. The kaiju being this near keeps units from going there.
+		RepairShare = 0.05,
+		RepairRadius = 95,
+		RepairDelaySeconds = 5,
+		RepairKaijuDistance = 260,
+		-- A tank the kaiju is running at drives off instead of backing away.
+		FleeSeconds = 5,
+		FleeReplanSeconds = 1.2,
+		FleeSafeDistance = 230,
+		-- How long a sighting keeps tanks waiting on that side of their city.
+		ScreenMemorySeconds = 60,
+		-- A kaiju this near a core is met with everything, standing still.
+		LastStandDistance = 170,
 		RetreatMinHoldSeconds = 3.5,
 		RetreatFollowCommitDistance = 150,
 		RetreatFollowReleaseDistance = 235,
@@ -288,6 +306,8 @@ local Config = {
 		DodgeDelayMaxSeconds = 0.8,
 		DodgeFailChance = 0.28,
 		DodgeDurationSeconds = 1.7,
+		-- Wide enough to go round the kaiju rather than through it.
+		GunshipKeepOut = 95,
 		GunshipPassSeconds = 3.2,
 		GunshipBreakAwaySeconds = 2.2,
 		GunshipClearanceMin = 42,

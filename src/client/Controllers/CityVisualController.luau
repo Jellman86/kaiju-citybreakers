@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local BuildingKit = require(script.Parent.Parent.World.BuildingKit)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
@@ -43,6 +44,8 @@ type Record = {
 	queued: boolean,
 	smoke: BasePart?,
 	glow: number,
+	-- Set on the core of a city that is not in this round.
+	coreAsleep: boolean?,
 }
 
 local CityVisualController = {}
@@ -80,6 +83,7 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._folder = nil :: Folder?
 	self._connections = {} :: { RBXScriptConnection }
 	self._structureConnections = {} :: { [Instance]: RBXScriptConnection }
+	self._coreConnections = {} :: { [Instance]: RBXScriptConnection }
 	self._quality = if UserInputService.TouchEnabled then 0.8 else 1
 	self._frameTime = 1 / 60
 	self._nearby = {} :: { Record }
@@ -246,6 +250,32 @@ local function light(record: Record, glow: number)
 	end
 end
 
+-- The core of a city that sits this round out does not glow: a kaiju would take
+-- it for a target.
+local function showCoreState(record: Record)
+	if record.coreAsleep == nil then
+		return
+	end
+	for _, visual in { record.built or false, record.silhouette or false } do
+		if visual then
+			for _, part in visual.parts do
+				if record.coreAsleep and part.Material == Enum.Material.Neon then
+					part:SetAttribute("Lit", part.Color)
+					part.Material = Enum.Material.SmoothPlastic
+					part.Color = Color3.fromRGB(58, 66, 78)
+				elseif not record.coreAsleep then
+					local lit = part:GetAttribute("Lit")
+					if typeof(lit) == "Color3" then
+						part:SetAttribute("Lit", nil)
+						part.Material = Enum.Material.Neon
+						part.Color = lit
+					end
+				end
+			end
+		end
+	end
+end
+
 function CityVisualController:_clearBuilt(record: Record)
 	if record.built then
 		record.built.model:Destroy()
@@ -305,6 +335,7 @@ function CityVisualController:_applyDetail(record: Record)
 			record.silhouette = silhouette
 		end
 		silhouette.model.Parent = folder
+		showCoreState(record)
 		return
 	end
 
@@ -319,6 +350,7 @@ function CityVisualController:_applyDetail(record: Record)
 	if record.silhouette then
 		record.silhouette.model.Parent = nil
 	end
+	showCoreState(record)
 	self:_applyWear(record)
 end
 
@@ -370,6 +402,12 @@ function CityVisualController:_scan(cameraPosition: Vector3)
 				end
 				if candidate.distance < 190 then
 					table.insert(nearby, candidate)
+				elseif candidate.faded then
+					-- Out of reach of the check that would have made it solid again.
+					candidate.faded = false
+					if candidate.built then
+						setFade(candidate.built, false)
+					end
 				end
 			end
 			self._nearby = nearby
@@ -645,6 +683,28 @@ function CityVisualController:_onImpact(payload: any)
 	end
 end
 
+-- Before the first round no city is in play, and every core is left glowing.
+function CityVisualController:_updateCores()
+	local anyInPlay = false
+	for instance in self._coreConnections do
+		if instance:GetAttribute(CityCoreContract.Attribute.CityId) ~= nil then
+			anyInPlay = true
+		end
+	end
+	for instance in self._coreConnections do
+		local id = instance:GetAttribute(CityState.BlueprintAttribute)
+		local record = if type(id) == "string" then self._byId[id] else nil
+		if record then
+			local asleep = anyInPlay
+				and instance:GetAttribute(CityCoreContract.Attribute.CityId) == nil
+			if record.coreAsleep ~= asleep then
+				record.coreAsleep = asleep
+				showCoreState(record)
+			end
+		end
+	end
+end
+
 function CityVisualController:_watchStructure(instance: Instance)
 	local id = instance:GetAttribute(CityState.BlueprintAttribute)
 	local record = if type(id) == "string" then self._byId[id] else nil
@@ -661,6 +721,15 @@ function CityVisualController:_watchStructure(instance: Instance)
 				self:_applyWear(record)
 			end
 		end
+	end
+	if string.sub(record.plan.kind, 1, 4) == "Core" then
+		self._coreConnections[instance] = instance
+			:GetAttributeChangedSignal(CityCoreContract.Attribute.CityId)
+			:Connect(function()
+				-- After the whole round has been set up, not once for each city.
+				task.defer(self._updateCores, self)
+			end)
+		task.defer(self._updateCores, self)
 	end
 	self._structureConnections[instance] = instance
 		:GetAttributeChangedSignal(DestructibleContract.Attribute.CurrentHealth)
@@ -750,6 +819,11 @@ function CityVisualController:Start()
 					connection:Disconnect()
 					self._structureConnections[instance] = nil
 				end
+				local core = self._coreConnections[instance]
+				if core then
+					core:Disconnect()
+					self._coreConnections[instance] = nil
+				end
 			end)
 	)
 	table.insert(
@@ -790,6 +864,10 @@ function CityVisualController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._structureConnections)
+	for _, connection in self._coreConnections do
+		connection:Disconnect()
+	end
+	table.clear(self._coreConnections)
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil

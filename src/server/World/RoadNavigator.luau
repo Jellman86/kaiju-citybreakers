@@ -11,6 +11,8 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local JOIN_DISTANCE = 34
 -- Highways stop at the edge of a settlement; this reaches the nearest street.
 local END_JOIN_DISTANCE = 170
+-- How far from the middle of a street still counts as being on it.
+local STREET_REACH = 24
 
 type Node = { position: Vector3, links: { { to: number, cost: number } } }
 
@@ -166,6 +168,33 @@ function RoadNavigator.NodesNear(
 		result[index] = found[index].pos
 	end
 	return result
+end
+
+-- The junctions a vehicle at `from` can drive straight to: the nearest one, and
+-- the far end of any street it is already on.
+function RoadNavigator.Exits(from: Vector3): { { index: number, cost: number } }
+	local graph = getNodes()
+	local first = nearest(graph, from)
+	local origin = graph[first].position
+	local exits = { { index = first, cost = flatDistance(origin, from) } }
+	for _, edge in graph[first].links do
+		local finish = graph[edge.to].position
+		local alongX, alongZ = finish.X - origin.X, finish.Z - origin.Z
+		local length = math.sqrt(alongX * alongX + alongZ * alongZ)
+		if length > 1 then
+			local offX, offZ = from.X - origin.X, from.Z - origin.Z
+			local along = (offX * alongX + offZ * alongZ) / length
+			local aside = math.abs(offX * alongZ - offZ * alongX) / length
+			if along > 0 and aside < STREET_REACH then
+				table.insert(exits, { index = edge.to, cost = flatDistance(finish, from) })
+			end
+		end
+	end
+	return exits
+end
+
+function RoadNavigator.Graph(): { Node }
+	return getNodes()
 end
 
 -- Points along the road from the one nearest `from` to the one nearest `to`.

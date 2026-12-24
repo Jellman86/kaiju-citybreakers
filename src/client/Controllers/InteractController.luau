@@ -57,7 +57,8 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	button.Name = "Interact"
 	button.AutoButtonColor = true
 	button.Text = ""
-	button.Size = UDim2.fromOffset(268, 56)
+	-- Beside the guide card on a phone, so there is less room.
+	button.Size = UDim2.fromOffset(if HudScale.IsCompact() then 232 else 268, 56)
 	button.BackgroundColor3 = COLOR_PANEL
 	button.BackgroundTransparency = 0.12
 	button.LayoutOrder = if prompt.KeyboardKeyCode == Enum.KeyCode.E then 2 else 1
@@ -116,7 +117,7 @@ function InteractController.Start()
 	HudScale.Attach(stack, 0.85)
 	HudScale.Bind(stack, function()
 		stack.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, -35, 1, -148)
+			then UDim2.new(0.5, 14, 1, -138)
 			else UDim2.new(0.5, 0, 1, -184)
 	end)
 	local list = Instance.new("UIListLayout")
@@ -126,8 +127,9 @@ function InteractController.Start()
 	list.Parent = stack
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local function syncVisible()
-		gui.Enabled = not PanelState.IsOpen()
+		gui.Enabled = not PanelState.IsOpen() and player:GetAttribute("NeedsEvacuation") ~= true
 	end
+	player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(syncVisible)
 	PanelState.OnChanged(syncVisible)
 	syncVisible()
 

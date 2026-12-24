@@ -24,6 +24,7 @@ local MAX_SLOPE = math.rad(32)
 local WHEEL_LENGTH = 5
 local WHEEL_WIDTH = 3.6
 local GROUND_PROBE = 14
+local PROBE_STEP = 1.5
 local ROTOR_HEARD = 400
 -- A helicopter that has not moved for this long has its engine off.
 local ENGINE_IDLE_SECONDS = 1.5
@@ -42,6 +43,10 @@ type Entry = {
 	drawn: CFrame,
 	pitch: number,
 	bank: number,
+	slopePitch: number,
+	slopeBank: number,
+	-- Where the ground under it was last felt for.
+	probedAt: CFrame?,
 	lastChangeAt: number,
 }
 
@@ -69,6 +74,9 @@ local function build(model: Model): Entry?
 		drawn = root.CFrame,
 		pitch = 0,
 		bank = 0,
+		slopePitch = 0,
+		slopeBank = 0,
+		probedAt = nil,
 		lastChangeAt = os.clock(),
 	}
 	for _, part in model:GetDescendants() do
@@ -156,20 +164,28 @@ end
 
 -- The server keeps wheeled vehicles level; the land under them is not.
 local function settleOnGround(entry: Entry, frame: CFrame, dt: number): CFrame
-	local front = groundHeight((frame * CFrame.new(0, 0, -WHEEL_LENGTH)).Position)
-	local back = groundHeight((frame * CFrame.new(0, 0, WHEEL_LENGTH)).Position)
-	local left = groundHeight((frame * CFrame.new(-WHEEL_WIDTH, 0, 0)).Position)
-	local right = groundHeight((frame * CFrame.new(WHEEL_WIDTH, 0, 0)).Position)
-	local pitch, bank = 0, 0
-	if front and back then
-		pitch = math.clamp(math.atan2(front - back, WHEEL_LENGTH * 2), -MAX_SLOPE, MAX_SLOPE)
-	end
-	if left and right then
-		bank = math.clamp(math.atan2(right - left, WHEEL_WIDTH * 2), -MAX_SLOPE, MAX_SLOPE)
+	-- The slope only changes as the vehicle moves over it.
+	local probed = entry.probedAt
+	if
+		not probed
+		or (probed.Position - frame.Position).Magnitude > PROBE_STEP
+		or probed.LookVector:Dot(frame.LookVector) < 0.98
+	then
+		entry.probedAt = frame
+		local front = groundHeight((frame * CFrame.new(0, 0, -WHEEL_LENGTH)).Position)
+		local back = groundHeight((frame * CFrame.new(0, 0, WHEEL_LENGTH)).Position)
+		local left = groundHeight((frame * CFrame.new(-WHEEL_WIDTH, 0, 0)).Position)
+		local right = groundHeight((frame * CFrame.new(WHEEL_WIDTH, 0, 0)).Position)
+		entry.slopePitch = if front and back
+			then math.clamp(math.atan2(front - back, WHEEL_LENGTH * 2), -MAX_SLOPE, MAX_SLOPE)
+			else 0
+		entry.slopeBank = if left and right
+			then math.clamp(math.atan2(right - left, WHEEL_WIDTH * 2), -MAX_SLOPE, MAX_SLOPE)
+			else 0
 	end
 	local blend = 1 - math.exp(-dt * 9)
-	entry.pitch += (pitch - entry.pitch) * blend
-	entry.bank += (bank - entry.bank) * blend
+	entry.pitch += (entry.slopePitch - entry.pitch) * blend
+	entry.bank += (entry.slopeBank - entry.bank) * blend
 	entry.drawn = frame
 	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
 end
@@ -249,6 +265,12 @@ function VehicleMotionController.Start()
 			if not model:IsA("Model") or not model:IsDescendantOf(Workspace) then
 				continue
 			end
+			local body = model.PrimaryPart
+			if not body or (body.Position - eye).Magnitude > DRAW_DISTANCE then
+				-- Too far to see it judder. Take the server's word for it.
+				entries[model] = nil
+				continue
+			end
 			local entry = entries[model]
 			if not entry or not entry.root.Parent then
 				local created = build(model)
@@ -257,11 +279,6 @@ function VehicleMotionController.Start()
 				end
 				entries[model] = created
 				entry = created
-			end
-			if (entry.root.Position - eye).Magnitude > DRAW_DISTANCE then
-				-- Too far to see it judder. Take the server's word for it.
-				entries[model] = nil
-				continue
 			end
 			draw(entry, math.max(dt, 1 / 240), now)
 			table.insert(drawn, entry)
