@@ -963,5 +963,5 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 
 - Source commit: `37cbb0b34453`, artifact `KaijuCitybreakers-37cbb0b34453.rbxlx`, SHA-256 `59d865891a81adb7515c2122b7d516b88aa959805802bb0b379ce1ed2883e6af`. Studio logged `Published "Kaiju Citybreakers" to Roblox.` for place `137103245194702`. **Place version 27.** From `feat/m8-living-cities`, at the owner's request, as for versions 25 and 26.
 - Before publishing, in that exact file: a solo Brontide round, the beam, and no script errors.
-- Checked on the published version: a cloud Luau session reported version 27 with the new settings, and all 153 project scripts are there. In a fresh Studio with the published place open, all 376 meshes, textures, pictures and sounds loaded, and a solo round started with no script errors.
+- Checked on the published version: a cloud Luau session reported version 27 with the new settings, and all 153 project scripts are there. In a fresh Studio with the published place open, all 376 meshes, textures and pictures and, checked separately, all 17 sounds loaded, and a solo round started with no script errors.
 - **Not checked:** joining a live server from the Roblox app. The audience is still "ages 16+".
