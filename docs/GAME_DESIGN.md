@@ -64,6 +64,7 @@ Players spawn into an elevated staging deck overlooking the live map on join, be
    - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk).
    - *Kaiju HUD:* Bio-Energy meter, Smash / Charge / Beam cooldown controls, and a flashing **Evolution Upgrade** 3-card quick picker (opens cleanly during core-collapse invulnerability or on button tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
    - *Commander HUD:* Personal Points, **Turret Build Tray** (Machine Gun / Minigun / Cannon / Rocket with cost + ground/rooftop ghost preview), **Call/Spawn Vehicle** indicator, **Tactical Map** toggle, and contextual unit pilot controls (`FIRE`, `UP`/`DOWN` for helicopter, `EXIT`).
+   - *Both sides:* one goal at a time, as a small card and a marker in the world, naming the buttons of the device in use. It can be switched off in Settings.
 3. **Evacuation Map Picker:** Opens automatically when a defender's city core collapses; shows surviving cities, core HP, and defender counts; tap a city for immediate emergency airlift with brief spawn protection.
 4. **Round Results & Auto-Rematch (10–12s):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), automatic return to the Command Overlook, and next shuffle-bag dice roll.
 5. **Settings Drawer:** Volume sliders, **Reduced Effects / Camera Shake**, iPad/mobile comfort hints, Kaiju Opt-Out toggle, and a visual controls card.
@@ -80,9 +81,9 @@ Players spawn into an elevated staging deck overlooking the live map on join, be
 - **Safe ejection:** When a piloted turret, tank, transport, or helicopter is destroyed, the human pilot is safely ejected with brief invulnerability and **parachute / zero fall damage** from rooftops or altitude.
 - **Mid-round disconnects:**
   - If the **Kaiju disconnects**, the round concludes cleanly as a Defender Victory (rather than ripping a human commander out of their city) and starts a fresh countdown.
-  - If a **Defender disconnects**, their city seamlessly switches to AI defence until destroyed or round end.
+  - If a **Defender disconnects**, their city seamlessly switches to AI defence until destroyed or round end. Guns belong to a city, and only its own commander can capture them.
 - **Solo and low-player-count scaling (hard product invariant):**
-  - **1 player (Solo):** Plays as either **Kaiju** against AI-defended cities, or as a **Commander** against a computer-run kaiju.
+  - **1 player (Solo):** Plays as either **Kaiju** against three AI-defended cities, or as a **Commander** against a computer-run kaiju. The computer gets a step easier after a loss and a step harder after a win. A lone kaiju meets cities that take time to wake up, and heals when nothing is hitting it.
   - **2 players:** `1` Kaiju vs. `1` Human Defender in `1` active city (deterministic city #1).
   - **3–5 players:** `1` Kaiju vs. `2–4` Human Defenders activating deterministic cities `1..N`. *(During Slice B single-city testing, 2 defenders share 1 city intentionally as the host/guest permissions test.)*
 

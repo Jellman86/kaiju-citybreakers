@@ -877,3 +877,24 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 ### Not tested
 
 - Anybody driving a tank against the running kaiju, two or more commanders, and any human or physical device.
+
+## 2026-12-24 — Unit AI, solo tuning and the guide, scripted bots in Studio
+
+- Build: working copies up to `4272ace`. Environment: single-player Play in Roblox Studio on one Mac, with some rounds in the Device Simulator (iPad 9th generation, Galaxy A06). **Zero human testers and zero physical devices.** Kaiju health and city damage are at the first solo step unless noted.
+
+| Side | Kaiju | City | Result | Notes |
+| --- | --- | --- | --- | --- |
+| Commander, idle for the first 100 s | Tecton | Titan Fortress | Kaiju won at about 170 s | A player who does nothing loses |
+| Commander | Brontide | Arc Power Plant | Commander won at 221 s | Core 41 of 170, next step harder |
+| Commander, with the head start | Brontide | Arc Power Plant | Commander won at 166 s | Core 41 of 170 |
+| Commander, with the head start | Brontide | Central City | Commander won at 205 s | Core 108 of 170 |
+| Kaiju, full-strength cities | Tecton | three cities | Cities won at 224 s | Two cores broken, third at about 100 of 170 |
+| Kaiju, sleepy cities and rest | Tecton | three cities | Kaiju won at 249 s | About 2,600 of 6,844 health left |
+
+- Units in the last commander round: a gunship lived 171 seconds and a tank 169. Two tanks got back 238 and 276 health at the factory. Units in range fired 52 to 70% of the time and stood idle 0 to 5%. Before, gunships came within 10 studs of the kaiju; now 13 at the closest and 85 for the second one.
+- The siege tank spent 40 seconds of its 123 running away and was never repaired.
+- Real key presses were used for the opening as Brontide: out of the volcano, to the city and a first smash. Everything else was scripted.
+
+### Not tested
+
+- Any human, any physical device, driving a tank against the running kaiju, two or more commanders over a full round for balance, a gamepad, sound, or a slow connection.

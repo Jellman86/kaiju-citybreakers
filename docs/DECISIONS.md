@@ -421,3 +421,26 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Kaiju, evidence:** a bot that walks at the nearest core pressing one attack beat two cities in 140 seconds and finished on 4,643 of 5,000 health. With three cities, more tanks and 1.5 times damage it took two, then died at the third with its core at half. The multiplier was then eased to 1.35. Replayed as Tecton, the bot won at 245 seconds on its last few hundred health.
 - **Field depot, why:** a commander whose factory fell had hundreds of points and only guns to spend them on. The kaiju still takes the tiers, the queue and the time.
 - **Limits:** one bot run for each setting. A bot does not dodge, evolve or plan. The real measure is win rate by role over human rounds. Provisional target: neither side above 60%.
+
+## 2026-12-24 — Tell each player one thing to do at a time
+
+- **Decision:** a card and a marker in the world show one goal, chosen from the state of the round on every update (`GuideRules`), instead of a scripted tutorial. It names the buttons of the device in use and can be switched off. A kaiju player starts facing a city that is in the round, and the core of a city that is not in it stays dark.
+- **Basis:** `RESEARCH.md`, "Design visual, mobile-first onboarding" and "Deliver destruction during the first minute". Which steps, and in which order, is a hypothesis.
+- **Why not a script:** a player who skips ahead, dies or loses the factory has to be told about now, not about step four.
+- **Found by playing it:** the first version never moved on from a finished step. The kaiju was sent to the nearest village through a crater wall it could not climb, and then towards a city that was not in the round. Trampling a tree counted as smashing a building.
+- **Measure:** at least 80% of first-time testers collapse a building (kaiju) or open the factory shop (commander) within 60 and 90 seconds, uncoached. Provisional.
+
+## 2026-12-24 — Let solo rounds follow the player's results
+
+- **Decision:** with one person in the round, the computer moves one step easier after a loss and one step harder after a win, and says so. Kaiju health changes by 7% a step and city damage by 9%, between -4 and +3, starting at -1. The computer's kaiju waits 12 seconds longer for each step below zero. Never used when a second person is playing.
+- **A lone kaiju also** meets cities at half damage for 45 seconds, rising to full at 150, and gets back 0.6% of its health a second after 6 seconds without being hurt.
+- **Why:** standing still in a city as a new kaiju cost 90% of its health in 44 seconds, with nothing to do about it. A player who is still reading the screen should not lose the round to it.
+- **Evidence:** one bot, one round for each row in `PLAYTESTS.md`. The kaiju bot lost at 224 seconds before the last two changes and won at 249 after them.
+- **Measure:** a first-time solo player wins one of their first three rounds. Provisional.
+
+## 2026-12-24 — Give units a sense of self-preservation
+
+- **Decision:** a tank that is being chased or is nearly destroyed goes back to the factory along a route away from the kaiju, is repaired and returns. Tanks without a target stand between the kaiju and the core. Gunships circle outside its reach.
+- **Why:** units died where they stood, gunships flew within 10 studs of the kaiju, and the player lost points without having done anything wrong.
+- **Rule change:** a gun belongs to its city, so only that city's commander can capture it. If a commander leaves, the computer takes over the guns and the factory.
+- **Measure:** how often a player says a unit did something stupid, and how many units outlive their first fight.
