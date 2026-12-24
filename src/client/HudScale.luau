@@ -2,14 +2,18 @@
 
 -- The HUD is drawn for an iPad or a monitor. Short screens (phones held sideways)
 -- shrink each panel by the same amount, down to a floor that keeps its text legible.
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+
+local InputKind = require(script.Parent.InputKind)
 
 local HudScale = {}
 
 -- Provisional: checked against the simulated phones and iPads, not on a device.
 local FULL_SIZE_HEIGHT = 620
 local COMPACT_HEIGHT = 500
+-- A controller on a tall screen is a television seen from a sofa. Provisional.
+local SOFA_HEIGHT = 1000
+local SOFA_SCALE = 1.22
 
 local function viewportHeight(): number
 	local camera = Workspace.CurrentCamera
@@ -17,6 +21,9 @@ local function viewportHeight(): number
 end
 
 function HudScale.Get(floor: number): number
+	if InputKind.Get() == Enum.PreferredInput.Gamepad and viewportHeight() >= SOFA_HEIGHT then
+		return SOFA_SCALE
+	end
 	return math.clamp(viewportHeight() / FULL_SIZE_HEIGHT, floor, 1)
 end
 
@@ -25,7 +32,7 @@ function HudScale.IsCompact(): boolean
 end
 
 function HudScale.IsTouch(): boolean
-	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	return InputKind.Get() == Enum.PreferredInput.Touch
 end
 
 -- Runs the layout now and whenever the screen or the input device changes, until
@@ -45,8 +52,7 @@ function HudScale.Bind(owner: Instance, layout: () -> ())
 	end
 	local cameraConnection = Workspace:GetPropertyChangedSignal("CurrentCamera")
 		:Connect(watchCamera)
-	local inputConnection = UserInputService:GetPropertyChangedSignal("PreferredInput")
-		:Connect(layout)
+	local inputConnection = InputKind.Changed:Connect(layout)
 	watchCamera()
 	owner.Destroying:Once(function()
 		cameraConnection:Disconnect()

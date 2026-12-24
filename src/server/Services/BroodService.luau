@@ -1,0 +1,671 @@
+--!strict
+
+-- The kaiju's hatchlings. The server moves one plain part for each and decides
+-- what it bites; clients draw the creature over it. They go for whatever is
+-- nearest that belongs to a commander, and for the city's core when nothing is.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+
+local HORIZONTAL = Vector3.new(1, 0, 1)
+local STEP_SECONDS = 1 / 12
+local THINK_SECONDS = 0.6
+-- Further than this it follows the roads; nearer, it runs straight at its target.
+local ROAD_DISTANCE = 130
+local WAYPOINT_REACHED = 14
+local TURN_RATE = math.rad(420)
+local SPACING = 7
+local STEEPEST_STEP = 9
+local BLOCKED_SECONDS = 4
+-- A commander this far above it is out of reach, on a roof or in the air.
+local OUT_OF_REACH = 14
+
+type Prey = {
+	kind: "Turret" | "Unit" | "Human" | "Core" | "Structure",
+	id: string?,
+	model: Model,
+	part: BasePart,
+	radius: number,
+}
+
+type Hatchling = {
+	id: string,
+	mob: BroodContract.Mob,
+	model: Model,
+	root: Part,
+	health: number,
+	-- How hard this one bites, for the round it was called in.
+	might: number,
+	caller: Player?,
+	bornAt: number,
+	nextThinkAt: number,
+	nextBiteAt: number,
+	bites: number,
+	prey: Prey?,
+	route: { Vector3 },
+	routeIndex: number,
+	routeGoal: Vector3?,
+	blockedSince: number?,
+	side: number,
+}
+
+local BroodService = {}
+BroodService.__index = BroodService
+
+function BroodService.new(
+	roundService: any,
+	enemyService: any,
+	economyService: any,
+	turretService: any,
+	destructionService: any
+)
+	local self = setmetatable({}, BroodService)
+	self._roundService = roundService
+	self._enemyService = enemyService
+	self._economyService = economyService
+	self._turretService = turretService
+	self._destructionService = destructionService
+	self._brood = {} :: { [string]: Hatchling }
+	self._sequence = 0
+	self._lastCallAt = -math.huge
+	self._folder = nil :: Folder?
+	self._connection = nil :: RBXScriptConnection?
+	self._accumulator = 0
+	self._random = Random.new()
+	self._getCores = function(): { Model }
+		return {}
+	end
+	self._getStrength = function(): (number, number)
+		return 1, 1
+	end
+	return self
+end
+
+function BroodService:GetAliveCount(): number
+	local count = 0
+	for _ in self._brood do
+		count += 1
+	end
+	return count
+end
+
+function BroodService:_publishCount()
+	local alive = self:GetAliveCount()
+	for _, player in Players:GetPlayers() do
+		local shown = if PlayerRole.IsKaiju(player) then alive else 0
+		if player:GetAttribute(BroodContract.PlayerAttribute.Alive) ~= shown then
+			player:SetAttribute(BroodContract.PlayerAttribute.Alive, shown)
+		end
+	end
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.IgnoreWater = false
+
+function BroodService:_ground(position: Vector3): Vector3?
+	local filter = {} :: { Instance }
+	if self._folder then
+		table.insert(filter, self._folder)
+	end
+	local kaiju = KaijuLocator.Character()
+	if kaiju then
+		table.insert(filter, kaiju)
+	end
+	groundParams.FilterDescendantsInstances = filter
+	local hit =
+		Workspace:Raycast(position + Vector3.new(0, 16, 0), Vector3.new(0, -120, 0), groundParams)
+	return if hit and hit.Material ~= Enum.Material.Water then hit.Position else nil
+end
+
+-- Calls a clutch up round the kaiju. Returns why not, or nil.
+function BroodService:Call(player: Player?): string?
+	local kaiju = KaijuLocator.Character()
+	local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
+	if not kaiju or not root or not root:IsA("BasePart") then
+		return "invalid_character"
+	end
+	local now = os.clock()
+	if now - self._lastCallAt < BroodContract.CooldownSeconds - 0.25 then
+		return "cooldown"
+	end
+	local problem =
+		BroodContract.Problem(self._economyService:GetBroodEnergy(), self:GetAliveCount())
+	if problem then
+		return problem
+	end
+	local kindId = KaijuRoster.Of(kaiju).id
+	local pack = BroodContract.Pack(kindId)
+	local spots = {} :: { Vector3 }
+	for index in pack do
+		local angle = (index - 0.5) / #pack * math.pi * 2
+		for _, distance in { 26, 40, 16 } do
+			local at = root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+			local ground = self:_ground(at)
+			-- Not on top of a tower the kaiju happens to be standing beside.
+			if ground and math.abs(ground.Y - root.Position.Y) < 45 then
+				table.insert(spots, ground)
+				break
+			end
+		end
+	end
+	if #spots == 0 then
+		return "no_room"
+	end
+	if not self._economyService:TrySpendBrood(BroodContract.Cost) then
+		return "NEED MORE"
+	end
+	self._lastCallAt = now
+	for index, spot in spots do
+		self:_hatch(player, spot, kindId, pack[index], now)
+	end
+	self:_publishCount()
+	return nil
+end
+
+function BroodService:_hatch(
+	player: Player?,
+	position: Vector3,
+	kindId: string,
+	mob: BroodContract.Mob,
+	now: number
+)
+	local folder = self._folder
+	if not folder or not folder.Parent then
+		folder = Instance.new("Folder")
+		folder.Name = BroodContract.FolderName
+		folder.Parent = Workspace
+		self._folder = folder
+	end
+	self._sequence += 1
+	local id = `{BroodContract.IdPrefix}{self._sequence}`
+	local toughness, might = self._getStrength()
+	local health = math.round(mob.health * toughness)
+	local model = Instance.new("Model")
+	model.Name = mob.name
+	local root = Instance.new("Part")
+	root.Name = "Body"
+	root.Size = mob.size
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanTouch = false
+	root.CastShadow = false
+	root.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
+	root.CFrame = CFrame.new(position + Vector3.new(0, mob.size.Y / 2, 0))
+		* CFrame.Angles(0, self._random:NextNumber(0, math.pi * 2), 0)
+	root.Parent = model
+	model.PrimaryPart = root
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:SetAttribute(EnemyContract.Attribute.Id, id)
+	model:SetAttribute(EnemyContract.Attribute.Health, health)
+	model:SetAttribute(EnemyContract.Attribute.MaxHealth, health)
+	model:SetAttribute(BroodContract.MobAttribute, mob.id)
+	model:SetAttribute(KaijuRoster.CharacterAttribute, kindId)
+	model:SetAttribute(BroodContract.BiteAttribute, 0)
+	CollectionService:AddTag(model, BroodContract.Tag)
+	model.Parent = folder
+	self._brood[id] = {
+		id = id,
+		mob = mob,
+		model = model,
+		root = root,
+		health = health,
+		might = might,
+		caller = player,
+		bornAt = now,
+		-- They climb out of the ground before they run.
+		nextThinkAt = now + 0.9 + self._random:NextNumber(0, 0.4),
+		nextBiteAt = now + 1.4,
+		bites = 0,
+		prey = nil,
+		route = {},
+		routeIndex = 1,
+		routeGoal = nil,
+		blockedSince = nil,
+		side = if self._sequence % 2 == 0 then 1 else -1,
+	}
+end
+
+function BroodService:_remove(record: Hatchling, how: "Defeated" | "Burst" | "Gone")
+	if self._brood[record.id] ~= record then
+		return
+	end
+	self._brood[record.id] = nil
+	CollectionService:RemoveTag(record.model, BroodContract.Tag)
+	record.model:SetAttribute(BroodContract.StateAttribute, how)
+	record.root.CanQuery = false
+	-- Long enough for clients to see why it went.
+	task.delay(1, record.model.Destroy, record.model)
+	self:_publishCount()
+end
+
+function BroodService:GetTargets(): { any }
+	local targets = {}
+	for _, record in self._brood do
+		table.insert(targets, {
+			id = record.id,
+			team = PlayerRole.Kaiju,
+			character = record.model,
+			rootPart = record.root,
+			userId = 0,
+		})
+	end
+	return targets
+end
+
+function BroodService:Damage(id: string, amount: number, attacker: Player?): boolean
+	local record = self._brood[id]
+	if not record then
+		return false
+	end
+	record.health -= amount
+	record.model:SetAttribute(EnemyContract.Attribute.Health, math.max(0, record.health))
+	if record.health <= 0 then
+		self._economyService:AwardPoints(attacker, record.mob.points)
+		self:_remove(record, "Defeated")
+	end
+	return true
+end
+
+local function isStanding(structure: Instance): boolean
+	return structure:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
+end
+
+function BroodService:_isPreyAlive(prey: Prey): boolean
+	if not prey.model:IsDescendantOf(Workspace) then
+		return false
+	end
+	if prey.kind == "Turret" then
+		return prey.model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and (tonumber(prey.model:GetAttribute(TurretContract.Attribute.Health)) or 0) > 0
+	elseif prey.kind == "Unit" then
+		return (tonumber(prey.model:GetAttribute(VehicleContract.Attribute.Health)) or 0) > 0
+	elseif prey.kind == "Human" then
+		local humanoid = prey.model:FindFirstChildOfClass("Humanoid")
+		return humanoid ~= nil and humanoid.Health > 0
+	end
+	return isStanding(prey.model)
+end
+
+-- The nearest thing worth biting. Commanders and their guns count as nearer than
+-- they are, so a clutch gives somebody something to do.
+function BroodService:_choosePrey(record: Hatchling): Prey?
+	local origin = record.root.Position
+	local mob = record.mob
+	local flies = mob.move == "Fly"
+	local best: Prey? = nil
+	local bestScore = math.huge
+	local function consider(prey: Prey, furthest: number)
+		local offset = (prey.part.Position - origin) * HORIZONTAL
+		local distance = offset.Magnitude
+		if distance > furthest or not self:_isPreyAlive(prey) then
+			return
+		end
+		-- What it is already after stays attractive, or it would dither.
+		local current = record.prey
+		local score = distance
+			* (mob.taste[prey.kind] or 1)
+			* (if current and current.model == prey.model then 0.7 else 1)
+		if score < bestScore then
+			best, bestScore = prey, score
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if
+			character
+			and root
+			and root:IsA("BasePart")
+			and PlayerRole.IsHuman(player)
+			and VehicleContract.IsOnFoot(player)
+			and (flies or math.abs(root.Position.Y - origin.Y) < OUT_OF_REACH)
+		then
+			consider(
+				{ kind = "Human", model = character, part = root, radius = 2 },
+				BroodContract.SightRange * 0.6
+			)
+		end
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		local part = if turret:IsA("Model") then turret.PrimaryPart else nil
+		local id = turret:GetAttribute(TurretContract.Attribute.Id)
+		if part and type(id) == "string" then
+			-- Guns on rooftops are the kaiju's business.
+			if flies or math.abs(turret:GetPivot().Position.Y - origin.Y) < 30 then
+				consider(
+					{ kind = "Turret", id = id, model = turret, part = part, radius = 9 },
+					BroodContract.SightRange
+				)
+			end
+		end
+	end
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		local part = if vehicle:IsA("Model") then vehicle.PrimaryPart else nil
+		local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
+		if
+			part
+			and type(id) == "string"
+			and vehicle:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and (flies or math.abs(part.Position.Y - origin.Y) < OUT_OF_REACH)
+		then
+			consider(
+				{ kind = "Unit", id = id, model = vehicle, part = part, radius = 8 },
+				BroodContract.SightRange
+			)
+		end
+	end
+	for _, core in self._getCores() do
+		local hitbox = core:FindFirstChild("DamageHitbox", true)
+		local part = if hitbox and hitbox:IsA("BasePart") then hitbox else core.PrimaryPart
+		if part then
+			consider({
+				kind = "Core",
+				model = core,
+				part = part,
+				radius = math.max(part.Size.X, part.Size.Z) / 2,
+			}, math.huge)
+		end
+	end
+	return best
+end
+
+-- The buildings that hold the cores still standing.
+function BroodService:SetCoreProvider(getCores: () -> { Model })
+	self._getCores = getCores
+end
+
+-- What this round makes of a pack: how tough it is, and how hard it bites.
+function BroodService:SetStrengthProvider(getStrength: () -> (number, number))
+	self._getStrength = getStrength
+end
+
+function BroodService:_hurt(record: Hatchling, prey: Prey)
+	local bite, might = record.mob.bite, record.might
+	if prey.kind == "Turret" and prey.id then
+		self._turretService:Damage(prey.id, bite.turret * might)
+		local stun = record.mob.stunSeconds
+		if stun and record.bites % BroodContract.StunEveryBites == 1 then
+			self._turretService:Stun(prey.id, stun)
+		end
+	elseif prey.kind == "Unit" and prey.id then
+		self._enemyService:Damage(prey.id, bite.unit * might)
+	elseif prey.kind == "Human" then
+		local humanoid = prey.model:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid:TakeDamage(bite.human * might)
+		end
+	else
+		local caller = record.caller
+		self._destructionService:Damage(
+			if caller and PlayerRole.IsKaiju(caller) then caller else nil,
+			prey.model,
+			(if prey.kind == "Core" then bite.core else bite.structure) * might,
+			{ attackType = "Smash", position = record.root.Position }
+		)
+	end
+end
+
+function BroodService:_bite(record: Hatchling, prey: Prey, now: number)
+	if now < record.nextBiteAt then
+		return
+	end
+	local mob = record.mob
+	record.nextBiteAt = now + mob.biteSeconds * self._random:NextNumber(0.9, 1.15)
+	record.bites += 1
+	if mob.move == "Fly" then
+		record.model:SetAttribute(BroodContract.ZapAttribute, prey.part.Position)
+	end
+	record.model:SetAttribute(BroodContract.BiteAttribute, record.bites)
+	self:_hurt(record, prey)
+	local blast = mob.blastRadius
+	if not blast then
+		return
+	end
+	-- Anybody standing too near what it went for is caught as well.
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if
+			character
+			and character ~= prey.model
+			and root
+			and root:IsA("BasePart")
+			and PlayerRole.IsHuman(player)
+			and VehicleContract.IsOnFoot(player)
+			and (root.Position - record.root.Position).Magnitude < blast
+		then
+			self:_hurt(record, { kind = "Human", model = character, part = root, radius = 2 })
+		end
+	end
+	self:_remove(record, "Burst")
+end
+
+local aheadParams = RaycastParams.new()
+aheadParams.FilterType = Enum.RaycastFilterType.Exclude
+aheadParams.IgnoreWater = true
+
+local function structureOf(part: Instance): Model?
+	local candidate: Instance? = part
+	while candidate and candidate ~= Workspace do
+		if
+			candidate:IsA("Model") and CollectionService:HasTag(candidate, DestructibleContract.Tag)
+		then
+			return candidate
+		end
+		candidate = candidate.Parent
+	end
+	return nil
+end
+
+-- Where to run next on the way to `goal`.
+function BroodService:_waypoint(record: Hatchling, goal: Vector3): Vector3
+	local position = record.root.Position
+	if ((goal - position) * HORIZONTAL).Magnitude < ROAD_DISTANCE then
+		record.routeGoal = nil
+		return goal
+	end
+	local planned = record.routeGoal
+	if not planned or (planned - goal).Magnitude > ROAD_DISTANCE then
+		record.route = RoadNavigator.Route(position, goal)
+		record.routeIndex = 1
+		record.routeGoal = goal
+		-- The road may start behind it.
+		while
+			record.route[record.routeIndex + 1]
+			and ((record.route[record.routeIndex + 1] - position) * HORIZONTAL).Magnitude
+				< ((record.route[record.routeIndex] - position) * HORIZONTAL).Magnitude
+		do
+			record.routeIndex += 1
+		end
+	end
+	local waypoint = record.route[record.routeIndex]
+	while waypoint and ((waypoint - position) * HORIZONTAL).Magnitude < WAYPOINT_REACHED do
+		record.routeIndex += 1
+		waypoint = record.route[record.routeIndex]
+	end
+	return waypoint or goal
+end
+
+function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now: number)
+	local root = record.root
+	local position = root.Position
+	local offset = (toward - position) * HORIZONTAL
+	if offset.Magnitude < 0.5 then
+		return
+	end
+	local direction = offset.Unit
+	-- Keep out of each other's way.
+	for _, other in self._brood do
+		if other ~= record then
+			local apart = (position - other.root.Position) * HORIZONTAL
+			if apart.Magnitude < SPACING and apart.Magnitude > 0.05 then
+				direction += apart.Unit * (1 - apart.Magnitude / SPACING) * 1.4
+			end
+		end
+	end
+	direction = if direction.Magnitude > 0.05 then direction.Unit else offset.Unit
+
+	local filter = { self._folder :: Instance }
+	local kaiju = KaijuLocator.Character()
+	if kaiju then
+		table.insert(filter, kaiju)
+	end
+	aheadParams.FilterDescendantsInstances = filter
+	local size = record.mob.size
+	local step = record.mob.speed * dt
+	local ahead = Workspace:Raycast(position, direction * (step + size.Z / 2 + 2), aheadParams)
+	if ahead and ahead.Normal.Y < 0.6 and not ahead.Instance:IsA("Terrain") then
+		record.blockedSince = record.blockedSince or now
+		local structure = structureOf(ahead.Instance)
+		if structure and isStanding(structure) and now - (record.blockedSince :: number) > 0.8 then
+			-- A building in the way is as good as anything else to bite.
+			self:_bite(record, {
+				kind = "Structure",
+				model = structure,
+				part = root,
+				radius = 0,
+			}, now)
+			if self._brood[record.id] ~= record then
+				return
+			end
+		end
+		-- Round it, the same way every time so it does not shuffle on the spot.
+		if now - (record.blockedSince :: number) > BLOCKED_SECONDS then
+			record.side = -record.side
+			record.blockedSince = now
+		end
+		local along = ahead.Normal:Cross(Vector3.yAxis) * record.side
+		direction = (along * HORIZONTAL).Magnitude > 0.05 and (along * HORIZONTAL).Unit or direction
+		if Workspace:Raycast(position, direction * (step + size.Z / 2), aheadParams) then
+			return
+		end
+	else
+		record.blockedSince = nil
+	end
+
+	local look = root.CFrame.LookVector
+	local from = math.atan2(-look.X, -look.Z)
+	local difference = (math.atan2(-direction.X, -direction.Z) - from + math.pi) % (math.pi * 2)
+		- math.pi
+	local turn = math.clamp(difference, -TURN_RATE * dt, TURN_RATE * dt)
+	local facing = CFrame.Angles(0, from + turn, 0)
+	local following = position + direction * step
+	local ground = self:_ground(following - Vector3.new(0, size.Y / 2, 0))
+	if not ground or ground.Y - (position.Y - size.Y / 2) > STEEPEST_STEP then
+		-- Water or a wall. Try the other way round.
+		record.side = -record.side
+		root.CFrame = CFrame.new(position) * facing
+		return
+	end
+	root.CFrame = CFrame.new(ground + Vector3.new(0, size.Y / 2, 0)) * facing
+end
+
+-- Straight over everything, rising to stay above whatever it is after.
+function BroodService:_fly(record: Hatchling, prey: Prey, dt: number, now: number)
+	local mob, root = record.mob, record.root
+	local position = root.Position
+	local hover = mob.hover or 15
+	local offset = (prey.part.Position - position) * HORIZONTAL
+	-- Circles once it is close, so it is a moving target and never sits on a roof.
+	local wanted = mob.reach * 0.55
+	local direction = if offset.Magnitude > 0.1 then offset.Unit else root.CFrame.LookVector
+	local aside = direction:Cross(Vector3.yAxis) * record.side
+	local travel = if offset.Magnitude > wanted + 8
+		then direction
+		elseif offset.Magnitude < wanted - 8 then (aside - direction * 0.6).Unit
+		else aside
+	local speed = if travel == direction then mob.speed else mob.speed * 0.45
+	local following = position + travel * speed * dt
+	local ground = self:_ground(following + Vector3.new(0, 30, 0))
+	local height = math.max(
+		if ground then ground.Y + hover else position.Y - 40,
+		prey.part.Position.Y + hover * 0.7
+	)
+	local climb = math.clamp(height - position.Y, -30 * dt, 34 * dt)
+	root.CFrame = CFrame.lookAlong(following + Vector3.new(0, climb, 0), direction)
+	if (prey.part.Position - root.Position).Magnitude <= mob.reach + prey.radius then
+		self:_bite(record, prey, now)
+	end
+end
+
+function BroodService:_step(dt: number, now: number)
+	for _, record in table.clone(self._brood) do
+		if now - record.bornAt > BroodContract.LifetimeSeconds then
+			self:_remove(record, "Gone")
+			continue
+		end
+		if now >= record.nextThinkAt then
+			record.nextThinkAt = now + THINK_SECONDS * self._random:NextNumber(0.8, 1.3)
+			record.prey = self:_choosePrey(record)
+		end
+		local prey = record.prey
+		if not prey or now - record.bornAt < 0.9 or not self:_isPreyAlive(prey) then
+			continue
+		end
+		if record.mob.move == "Fly" then
+			self:_fly(record, prey, dt, now)
+			continue
+		end
+		local offset = (prey.part.Position - record.root.Position) * HORIZONTAL
+		if offset.Magnitude <= prey.radius + record.mob.reach then
+			record.blockedSince = nil
+			if offset.Magnitude > 0.1 then
+				record.root.CFrame =
+					CFrame.lookAt(record.root.Position, record.root.Position + offset.Unit)
+			end
+			self:_bite(record, prey, now)
+		else
+			self:_move(record, self:_waypoint(record, prey.part.Position), dt, now)
+		end
+	end
+end
+
+function BroodService:ClearRound()
+	for _, record in self._brood do
+		record.model:Destroy()
+	end
+	table.clear(self._brood)
+	self._lastCallAt = -math.huge
+	self:_publishCount()
+end
+
+function BroodService:Start()
+	self._enemyService:RegisterTargetProvider("Brood", self)
+	self._connection = RunService.Heartbeat:Connect(function(dt)
+		if self._roundService:GetPhase() ~= "Active" or next(self._brood) == nil then
+			self._accumulator = 0
+			return
+		end
+		self._accumulator += dt
+		if self._accumulator >= STEP_SECONDS then
+			local step = math.min(self._accumulator, 0.25)
+			self._accumulator = 0
+			self:_step(step, os.clock())
+		end
+	end)
+end
+
+function BroodService:Stop()
+	if self._connection then
+		self._connection:Disconnect()
+		self._connection = nil
+	end
+	self._enemyService:UnregisterTargetProvider("Brood")
+	self:ClearRound()
+end
+
+return BroodService

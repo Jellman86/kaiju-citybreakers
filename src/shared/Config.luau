@@ -20,12 +20,13 @@ local Config = {
 		SoloCountdownSeconds = 25,
 		-- What is left at least after changing sides in it.
 		SoloRedrawSeconds = 14,
+		-- What is left when somebody playing alone puts the tutorial down.
+		ReadingSeconds = 12,
 		ActiveSeconds = 7 * 60,
 		Stage1MobilizationSeconds = 75,
-		ResultsSeconds = 14,
+		ResultsSeconds = 20,
 		-- The battlefield stays on screen this long after the last blow.
 		FinaleSeconds = 5,
-		DefenderRespawnSeconds = 6,
 		SpawnProtectionSeconds = 3,
 		-- Sized for a city with five captured guns and five tanks, which together
 		-- do about 200 damage a second when they can all see it. Provisional.
@@ -61,7 +62,8 @@ local Config = {
 
 	Combat = {
 		MaximumAimDistance = 250,
-		AimQueryRange = 600,
+		AimQueryRange = 800,
+		KaijuReticleHeightFraction = 0.4,
 		DesktopReticleHorizontalOffsetFraction = 0.055,
 		ReticleSafeMarginFraction = 0.08,
 		AbilityRequestRatePerSecond = 8,
@@ -99,7 +101,18 @@ local Config = {
 		BeamDurationSeconds = 4,
 		BeamSampleIntervalSeconds = 0.2,
 		BeamAimUpdateIntervalSeconds = 0.15,
-		BeamDamage = 1.6,
+		BeamDamage = 2,
+		-- The beam builds up, then lands with a shove and swings like something heavy.
+		BeamWindupSeconds = 0.55,
+		BeamSwingDegreesPerSecond = 62,
+		BeamBodyTurnDegreesPerSecond = 105,
+		BeamWalkScale = 0.35,
+		-- Whatever stands close to where it lands is scorched as well.
+		BeamSplashRadius = 15,
+		BeamSplashStructures = 2,
+		BeamSplashShare = 0.6,
+		-- More forgiving against small moving things than against walls.
+		BeamUnitCastRadius = 9,
 		-- Tecton's special. Three rings, each wider and weaker than the last; a
 		-- commander who is off the ground when one passes is not hurt by it.
 		QuakeCooldownSeconds = 8.5,
@@ -112,6 +125,30 @@ local Config = {
 		},
 		QuakeStructuresPerRing = 9,
 		QuakeChunksPerRing = 3,
+		-- Brontide's second special: a clap of thunder that knocks out guns and units
+		-- for a moment. It frees a surrounded kaiju; it does not level a street.
+		ClapCooldownSeconds = 11,
+		ClapWindupSeconds = 0.42,
+		ClapRadius = 96,
+		ClapDamage = 3,
+		ClapStructures = 8,
+		ClapVehicleDamage = 45,
+		ClapTurretDamage = 40,
+		ClapHumanDamage = 30,
+		ClapStunSeconds = 3.2,
+		ClapKnockback = 78,
+		-- Tecton's second special: a boulder, thrown to where the sights are.
+		BoulderCooldownSeconds = 9,
+		BoulderWindupSeconds = 0.72,
+		BoulderRange = 380,
+		BoulderSpeed = 150,
+		BoulderGravity = 110,
+		BoulderSplash = 27,
+		BoulderDamage = 13,
+		BoulderStructures = 5,
+		BoulderVehicleDamage = 140,
+		BoulderTurretDamage = 160,
+		BoulderHumanDamage = 90,
 		-- How far off the ground counts as out of reach.
 		QuakeClearanceStuds = 6,
 		BeamHumanDamage = 100,
@@ -122,7 +159,7 @@ local Config = {
 		BeamOriginHeight = 18,
 		BeamMouthForwardOffset = 6.5 * KAIJU_METRIC_SCALE,
 		BeamMouthVerticalOffset = -1.1 * KAIJU_METRIC_SCALE,
-		BeamCastRadius = 13,
+		BeamCastRadius = 4,
 		BeamVisualSeconds = 0.3,
 		BeamTurretDamage = 55,
 		BasicAttackTurretDamage = 110,
@@ -165,7 +202,7 @@ local Config = {
 		SampleIntervalSeconds = 0.2,
 		MaximumCaptureVerticalDistance = 65,
 		ProjectileSampleIntervalSeconds = 0.05,
-		MaximumActiveProjectiles = 16,
+		MaximumActiveProjectiles = 26,
 		-- Provisional tactics thresholds for lead prediction, scoring and idle sweeps.
 		MaxLeadSeconds = 2.4,
 		TargetStickinessBonus = 0.18,
@@ -254,6 +291,18 @@ local Config = {
 		VehicleControlTimeoutSeconds = 0.65,
 		VehicleControlMinimumIntervalSeconds = 0.025,
 		VehicleFireRequestMinimumIntervalSeconds = 0.05,
+		-- A commander at the stick flies faster than the crew and sees further ahead.
+		GunshipPlayerSpeedMultiplier = 1.5,
+		GunshipPlayerClimbSpeed = 38,
+		GunshipPlayerResponse = 2.6,
+		GunshipPlayerTurnDegrees = 150,
+		GunshipPlayerCeiling = 260,
+		GunshipPlayerFloor = 9,
+		GunshipDamageMultiplier = 2,
+		GunshipMissileSeconds = 5,
+		GunshipMissileDamage = 26,
+		GunshipMissileUnitDamage = 45,
+		GunshipMissileSplash = 13,
 		HelicopterProjectileSpeed = 700,
 		HelicopterProjectileLifetimeSeconds = 0.45,
 		RouteArrivalDistance = 8,
@@ -329,7 +378,8 @@ local Config = {
 		CameraMinZoom = 26,
 		CameraMaxZoom = 56,
 		CameraFieldOfView = 74,
-		CameraFocusHeight = 11,
+		-- High enough for the sights to pass over the turret.
+		CameraFocusHeight = 16,
 		CameraPitchMinDegrees = -34,
 		CameraPitchMaxDegrees = 38,
 		CameraCollisionPadding = 0.75,
@@ -343,7 +393,7 @@ local Config = {
 		CameraMinZoom = 26,
 		CameraMaxZoom = 62,
 		CameraFieldOfView = 74,
-		CameraFocusHeight = 6,
+		CameraFocusHeight = 15,
 		CameraPitchMinDegrees = -62,
 		CameraPitchMaxDegrees = 40,
 		CameraCollisionPadding = 0.75,
@@ -370,14 +420,24 @@ local Config = {
 		WalkSpeed = 16,
 		CameraMinZoom = 6,
 		CameraMaxZoom = 18,
+		CameraStartZoom = 11,
 		CameraFieldOfView = 70,
-		CameraFocusHeight = 1.5,
-		CameraPitchMinDegrees = -20,
-		CameraPitchMaxDegrees = 35,
+		CameraFocusHeight = 1.8,
+		-- Far enough up to find the head of a kaiju standing over them, and far
+		-- enough down to shoot from a roof. Provisional.
+		CameraPitchMinDegrees = -65,
+		CameraPitchMaxDegrees = 65,
 		CameraCollisionPadding = 0.5,
 		CameraZoomStep = 2,
 		MouseCameraSensitivity = 0.003,
+		-- Over the right shoulder, so that the player never hides their own target.
 		CameraShoulderOffset = 2.6,
+		-- Taking careful aim. Provisional.
+		SightedZoom = 7,
+		SightedShoulderOffset = 2.7,
+		SightedFieldOfView = 48,
+		SightedSensitivity = 0.55,
+		SightedSeconds = 0.09,
 	},
 
 	-- Any kaiju strides out between settlements and slows down to fight inside

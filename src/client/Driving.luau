@@ -1,0 +1,81 @@
+--!strict
+
+-- Turns a stick or a thumb into steering. On a keyboard W is forward and A and D
+-- turn, as in any car. On a stick the vehicle goes wherever the stick is pushed on
+-- the screen, so nobody has to work out which way the hull is facing first.
+local Workspace = game:GetService("Workspace")
+
+local InputKind = require(script.Parent.InputKind)
+
+local Driving = {}
+
+local DEAD_ZONE = 0.14
+local HORIZONTAL = Vector3.new(1, 0, 1)
+local FULL_STEER = math.rad(26)
+-- Pulled this far back it reverses, and it takes less to keep reversing.
+local START_REVERSE = math.rad(128)
+local KEEP_REVERSE = math.rad(92)
+
+local function clean(value: Vector2): Vector2
+	local size = value.Magnitude
+	if size < DEAD_ZONE then
+		return Vector2.zero
+	end
+	return value / size * math.min(1, (size - DEAD_ZONE) / (0.95 - DEAD_ZONE))
+end
+
+-- Right and forward, each from -1 to 1. A seat already carries what the keyboard
+-- or Roblox's own thumbstick is doing.
+function Driving.Stick(pad: any, seat: VehicleSeat?): Vector2
+	if InputKind.Get() == Enum.PreferredInput.Gamepad then
+		local value = if pad then pad:Value("drive") else nil
+		return if typeof(value) == "Vector2" then clean(value) else Vector2.zero
+	end
+	return if seat then clean(Vector2.new(seat.SteerFloat, seat.ThrottleFloat)) else Vector2.zero
+end
+
+-- Where the stick points in the world, going by the camera.
+function Driving.World(stick: Vector2): Vector3
+	local camera = Workspace.CurrentCamera
+	if not camera or stick == Vector2.zero then
+		return Vector3.zero
+	end
+	local look = camera.CFrame.LookVector * HORIZONTAL
+	look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
+	return look * stick.Y + look:Cross(Vector3.yAxis) * stick.X
+end
+
+-- Throttle, steer, and whether it is reversing. `carReverse` is for a vehicle
+-- whose steering swaps sides when it backs up.
+function Driving.Steer(
+	stick: Vector2,
+	facing: Vector3,
+	wasReversing: boolean,
+	carReverse: boolean
+): (number, number, boolean)
+	if InputKind.Get() == Enum.PreferredInput.KeyboardAndMouse then
+		return stick.Y, stick.X, false
+	end
+	local wanted = Driving.World(stick)
+	local size = wanted.Magnitude
+	if size < 0.01 then
+		return 0, 0, false
+	end
+	local look = facing * HORIZONTAL
+	look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
+	local right = look:Cross(Vector3.yAxis)
+	local angle = math.atan2(wanted:Dot(right), wanted:Dot(look))
+	local reversing = math.abs(angle) > (if wasReversing then KEEP_REVERSE else START_REVERSE)
+	if reversing then
+		-- Bring the tail round to where the stick points.
+		angle = (angle + math.pi * 2) % (math.pi * 2) - math.pi
+	end
+	local steer = math.clamp(angle / FULL_STEER, -1, 1)
+	if reversing and carReverse then
+		steer = -steer
+	end
+	local throttle = size * math.max(0.2, math.cos(angle))
+	return if reversing then -throttle else throttle, steer, reversing
+end
+
+return table.freeze(Driving)

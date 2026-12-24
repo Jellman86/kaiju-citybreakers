@@ -451,3 +451,23 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Why:** the main audience is about 9 to 15 and on an iPad, and several things had two or three names on screen. That plainer wording helps is a hypothesis.
 - **How:** a language model drafted it and every line was checked against what the code does. Lines that promised something the game does not do, or could be read the wrong way, were changed.
 - **Measure:** first-time testers can say, after one round, what the core, the factory and the glowing spots are for.
+
+## 2026-12-24 — Act on the first console playtest
+
+- **Evidence:** one adult, the project owner, on a PlayStation, playing published version 25 (`528feda`). First human and first console session. Findings are in `PLAYTESTS.md`. Sample size 1, so these fix what was reported; they do not prove a design.
+- **Decision:** missiles that fly, a beam that goes to the crosshair, packs for the kaiju, purchases at the factory instead of anywhere, a vehicle station, a jetpack, weapons, a 15 to 30 second respawn, guns that can be destroyed, and controls drawn only for the device in use.
+- **Why a console and a station:** the owner bought units without understanding where they came from, and never found out how to get into a tank. A place with a sign and one button answers both, and makes the player choose between shopping and fighting.
+- **Why packs:** the owner asked for something for commanders to do. Small enemies also feed the kaiju's energy, so both sides have a reason to care. Hypothesis. Measure: share of commander deaths and shots that involve a pack, and whether testers mention them unprompted.
+- **Limits:** only bots and one developer in Studio have played the new version. Balance with packs, weapons and two or more commanders is unknown.
+
+## 2026-12-24 — Keep one camera on every device
+
+- **Decision:** the commander is seen over the shoulder on mouse, controller and touch, with careful aim on L2, LT or right mouse. On touch there is no separate aim button, because the right thumb is already on the view and on FIRE. In vehicles the camera follows the player's body, never the seat.
+- **Basis:** Roblox switches the camera to a `VehicleSeat` when somebody sits in one, and its vehicle camera turns to follow it. Our tanks steer towards where the view points, so the two pulled against each other. That fits the report that driving on PlayStation was "a bit iffy", but the owner has not tried the fix.
+- **Measure:** a first-time controller player drives a tank from the station to a gun without hitting a building more than twice. Provisional.
+
+## 2026-12-24 — Performance reference for the living island
+
+- **Measured** with `SceneAnalysisService` in Studio, Central City, middle of a round, worst of 18 views from street, kaiju and gunship height: 585 draw calls and 473,000 triangles without shadows. All client scripts together hold 6 MB.
+- **Basis:** Roblox gives about 600 draw calls and 800,000 triangles as the range where most devices hold 60 FPS, and advises excluding shadows. The city already reuses meshes, streams, and keeps cosmetic parts on the client, as its [guide](https://create.roblox.com/docs/performance-optimization/improve) recommends.
+- **Unproven:** frame rate and memory on a real iPad, phone or console. Studio on a laptop cannot show either.

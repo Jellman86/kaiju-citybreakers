@@ -6,9 +6,11 @@ local Players = game:GetService("Players")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -59,7 +61,13 @@ function CombatEffectsController:_handle(payload: any)
 	local kind = payload.abilityId
 
 	if kind == "humanFire" and origin and target then
-		CombatVisuals.BlasterShot(origin, target, hit)
+		local shooter = Players:GetPlayerByUserId(payload.userId)
+		local from: Vector3 = origin
+		if shooter then
+			HeldWeapon.Fire(shooter, target - origin)
+			from = HeldWeapon.Muzzle(shooter, origin)
+		end
+		CombatVisuals.CommanderShot(payload.weapon, from, target, hit)
 	elseif kind == "basic" and target then
 		local function land()
 			CombatVisuals.SmashImpact(target, hit)
@@ -83,15 +91,21 @@ function CombatEffectsController:_handle(payload: any)
 		end)
 	elseif kind == "chargeImpact" and target then
 		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)
-	elseif kind == "beamStart" then
-		local head = character and character:FindFirstChild("Head")
-		if head and head:IsA("BasePart") then
-			Sfx.Play("BeamStart", head.Position)
-		end
-		if character then
-			self:_attacker(payload.userId).poser:Play(character, "Beam")
-		end
-	elseif kind == "roar" and origin then
+	elseif kind == "beamStart" and character then
+		local attacker = self:_attacker(payload.userId)
+		attacker.poser:Play(character, "Beam")
+		attacker.beam:Charge(character, payload.seconds or Config.Combat.BeamWindupSeconds)
+	elseif kind == "clap" and character then
+		local clapper: Model = character
+		self:_attacker(payload.userId).poser:Play(clapper, "Clap", function()
+			CombatVisuals.Clap(clapper)
+		end)
+	elseif kind == "boulderLift" and character then
+		CombatVisuals.BoulderLift(character)
+		self:_attacker(payload.userId).poser:Play(character, "Throw")
+	elseif kind == "boulder" and origin and target and payload.velocity then
+		CombatVisuals.Boulder(character, origin, payload.velocity, target, payload.seconds or 1)
+	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Play("Roar", origin)
 		CameraShake.AddAt(origin, 0.3, 500)
 		if character then
@@ -99,7 +113,7 @@ function CombatEffectsController:_handle(payload: any)
 		end
 	elseif kind == "beamTick" and origin and target then
 		local attacker = self:_attacker(payload.userId)
-		attacker.beam:Emit(origin, target, hit)
+		attacker.beam:Track(character, target, hit)
 		attacker.beamToken += 1
 		local token = attacker.beamToken
 		task.delay(BEAM_TIMEOUT, function()

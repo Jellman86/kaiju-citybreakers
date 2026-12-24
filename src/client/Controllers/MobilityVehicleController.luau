@@ -1,20 +1,15 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local PanelState = require(script.Parent.Parent.PanelState)
-local TouchButtons = require(script.Parent.Parent.TouchButtons)
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Driving = require(script.Parent.Parent.Driving)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
-local ACTION_UP = "HeliClimb"
-local ACTION_DOWN = "HeliDescend"
-local ACTION_EXIT = "MobilityExit"
--- Above Roblox's own jump and vehicle-seat bindings, which share these keys.
-local SEAT_PRIORITY = Enum.ContextActionPriority.High.Value
+local KEY = Enum.KeyCode
 local player = Players.LocalPlayer
 
 local MobilityVehicleController = {}
@@ -26,10 +21,8 @@ function MobilityVehicleController.new(mobilityRemote: RemoteEvent)
 	self._vehicleId = ""
 	self._kind = ""
 	self._seat = nil :: VehicleSeat?
-	self._climb = 0
-	self._held = {} :: { [string]: boolean }
-	self._bound = false
-	self._releaseButtons = nil :: (() -> ())?
+	self._pad = nil :: any
+	self._reversing = false
 	self._accumulator = 0
 	self._seatRetryAt = 0
 	self._lastThrottle = 0
@@ -51,69 +44,91 @@ function MobilityVehicleController:_findSeat(id: string): VehicleSeat?
 	return nil
 end
 
--- A thumb that slides on a held button reports Change, which is not letting go.
-function MobilityVehicleController:_hold(which: string, state: Enum.UserInputState)
-	if state == Enum.UserInputState.Begin then
-		self._held[which] = true
-	elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-		self._held[which] = nil
-	end
-	self._climb = (if self._held.up then 1 else 0) - (if self._held.down then 1 else 0)
-end
-
 function MobilityVehicleController:_bind()
-	if self._bound then
+	if self._pad then
 		return
 	end
-	self._bound = true
-	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_name, state)
-		if
-			state == Enum.UserInputState.Begin
-			and self._vehicleId ~= ""
-			and not PanelState.TakesInput()
-		then
-			self._remote:FireServer({ action = "exit", vehicleId = self._vehicleId })
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, SEAT_PRIORITY, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
-	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
-	local buttons = { { action = ACTION_EXIT, color = TouchButtons.Color.Exit } }
-
-	if self._kind == "ArcadeHeli" then
-		ContextActionService:BindActionAtPriority(ACTION_UP, function(_name, state)
-			self:_hold("up", state)
-			return Enum.ContextActionResult.Sink
-		end, true, SEAT_PRIORITY, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
-		ContextActionService:SetTitle(ACTION_UP, "UP")
-
-		ContextActionService:BindActionAtPriority(ACTION_DOWN, function(_name, state)
-			self:_hold("down", state)
-			return Enum.ContextActionResult.Sink
-		end, true, SEAT_PRIORITY, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonL1)
-		ContextActionService:SetTitle(ACTION_DOWN, "DOWN")
-		buttons = {
-			{ action = ACTION_DOWN, color = TouchButtons.Color.Move },
-			{ action = ACTION_UP, color = TouchButtons.Color.Move },
-			{ action = ACTION_EXIT, color = TouchButtons.Color.Exit },
-		}
+	local color = ActionPad.Color
+	local actions = {} :: { ActionPad.Action }
+	local flying = self._kind == "ArcadeHeli"
+	if flying then
+		table.insert(actions, {
+			id = "up",
+			label = "UP",
+			keys = { KEY.Space },
+			pad = { KEY.ButtonA, KEY.ButtonR2 },
+			color = color.Move,
+		})
+		table.insert(actions, {
+			id = "down",
+			label = "DOWN",
+			keys = { KEY.C, KEY.LeftControl },
+			pad = { KEY.ButtonL1, KEY.ButtonL2 },
+			color = color.Move,
+		})
+	else
+		-- For anyone whose hands expect a racing game.
+		table.insert(actions, {
+			id = "go",
+			label = "GO",
+			kind = "Axis",
+			pad = { KEY.ButtonR2 },
+			quiet = true,
+		})
+		table.insert(actions, {
+			id = "back",
+			label = "BACK",
+			kind = "Axis",
+			pad = { KEY.ButtonL2 },
+			quiet = true,
+		})
 	end
-	self._releaseButtons = TouchButtons.Arrange(buttons)
+	table.insert(actions, {
+		id = "exit",
+		label = "GET OUT",
+		keys = { KEY.E },
+		pad = { KEY.ButtonB },
+		color = color.Exit,
+		pressed = function()
+			if self._vehicleId ~= "" then
+				self._remote:FireServer({ action = "exit", vehicleId = self._vehicleId })
+			end
+		end,
+	})
+	table.insert(actions, {
+		id = "drive",
+		label = if flying then "FLY" else "DRIVE",
+		kind = "Stick",
+		pad = { KEY.Thumbstick1 },
+	})
+	self._pad = ActionPad.Open("Transport", ActionPad.Priority.Seat, actions)
 end
 
 function MobilityVehicleController:_unbind()
-	if not self._bound then
-		return
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
 	end
-	self._bound = false
-	self._climb = 0
-	table.clear(self._held)
-	if self._releaseButtons then
-		self._releaseButtons()
-		self._releaseButtons = nil
+	self._reversing = false
+end
+
+-- Throttle, steering and climb, from whatever is in the player's hands.
+function MobilityVehicleController:_read(): (number, number, number)
+	local pad = self._pad
+	local seat = self._seat
+	if not pad or not seat then
+		return 0, 0, 0
 	end
-	ContextActionService:UnbindAction(ACTION_EXIT)
-	ContextActionService:UnbindAction(ACTION_UP)
-	ContextActionService:UnbindAction(ACTION_DOWN)
+	local stick = Driving.Stick(pad, seat)
+	local climb = (if pad:IsDown("up") then 1 else 0) - (if pad:IsDown("down") then 1 else 0)
+	local trigger = (tonumber(pad:Value("go")) or 0) - (tonumber(pad:Value("back")) or 0)
+	if math.abs(trigger) > 0.05 then
+		return trigger, stick.X, climb
+	end
+	local throttle, steer, reversing =
+		Driving.Steer(stick, seat.CFrame.LookVector, self._reversing, false)
+	self._reversing = reversing
+	return throttle, steer, climb
 end
 
 function MobilityVehicleController:_refresh()
@@ -169,24 +184,32 @@ function MobilityVehicleController:Start()
 				self._seatRetryAt = now + 0.5
 				self._seat = self:_findSeat(self._vehicleId)
 			end
-			local throttle = if self._seat then self._seat.ThrottleFloat else 0
-			local steer = if self._seat then self._seat.SteerFloat else 0
-			local changed = throttle ~= self._lastThrottle
-				or steer ~= self._lastSteer
-				or self._climb ~= self._lastClimb
-			local active = throttle ~= 0 or steer ~= 0 or self._climb ~= 0
+			local throttle, steer, climb = self:_read()
+			local active = throttle ~= 0 or steer ~= 0 or climb ~= 0
+			-- Starting, stopping and climbing go at once. A stick is never quite
+			-- still, so the rest goes at a steady pace.
+			local sudden = climb ~= self._lastClimb
+				or active
+					~= (self._lastThrottle ~= 0 or self._lastSteer ~= 0 or self._lastClimb ~= 0)
+			local changed = math.abs(throttle - self._lastThrottle)
+					+ math.abs(steer - self._lastSteer)
+				> 0.02
 			self._accumulator += dt
-			if changed or (active and self._accumulator >= 0.25) then
+			if
+				sudden
+				or (changed and self._accumulator >= 0.08)
+				or (active and self._accumulator >= 0.25)
+			then
 				self._accumulator = 0
 				self._lastThrottle = throttle
 				self._lastSteer = steer
-				self._lastClimb = self._climb
+				self._lastClimb = climb
 				self._remote:FireServer({
 					action = "input",
 					vehicleId = self._vehicleId,
 					throttle = throttle,
 					steer = steer,
-					altitude = self._climb,
+					altitude = climb,
 				})
 			end
 		end)

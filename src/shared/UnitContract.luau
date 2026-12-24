@@ -35,6 +35,9 @@ UnitContract.Action = table.freeze({
 	Upgrade = "upgrade",
 	Order = "order",
 	Depot = "depot",
+	-- Get into a unit, buying it first if none of that kind is free.
+	Ride = "ride",
+	Weapon = "weapon",
 })
 
 -- One entry per city in ReplicatedStorage, named after the city. The factory
@@ -46,6 +49,9 @@ UnitContract.ShopAttribute = table.freeze({
 	Tier = "Tier",
 	Units = "Units",
 	Position = "Position",
+	-- Where to stand to buy things, and to get into them.
+	Console = "Console",
+	Station = "Station",
 	-- Followed by the unit's id.
 	CountPrefix = "Count",
 })
@@ -55,6 +61,15 @@ UnitContract.VehicleAttribute = table.freeze({
 	Unit = "UnitKind",
 	Owner = "UnitOwnerUserId",
 })
+
+-- The two consoles in every factory yard. Buying is done standing at one of them,
+-- which leaves the city to look after itself for a moment.
+UnitContract.ConsoleTag = "FactoryConsole"
+UnitContract.ConsolePage = "ConsolePage"
+UnitContract.Page = table.freeze({ Units = "Units", Drive = "Drive", Gear = "Gear" })
+UnitContract.ConsoleReach = 16
+-- The server allows for the player having moved while the request was on its way.
+UnitContract.ConsoleGrace = 14
 
 UnitContract.MaxTier = 3
 UnitContract.Capacity = table.freeze({ 3, 5, 7 })
@@ -110,7 +125,7 @@ UnitContract.Units = table.freeze({
 	Gunship = table.freeze({
 		id = "Gunship",
 		label = "Gunship",
-		role = "Flies out and slows the kaiju",
+		role = "Slows the kaiju. You can fly it",
 		archetype = "Helicopter",
 		tier = 2,
 		cost = 130,
@@ -126,7 +141,7 @@ UnitContract.Units = table.freeze({
 	SiegeTank = table.freeze({
 		id = "SiegeTank",
 		label = "Siege tank",
-		role = "Slow, tough and hits hard. One only",
+		role = "Slow, tough and hits hard. Drive it",
 		archetype = "Tank",
 		tier = 3,
 		cost = 260,
@@ -140,6 +155,9 @@ UnitContract.Units = table.freeze({
 		scale = 1.35,
 	}),
 } :: { [string]: Definition })
+
+-- What a commander can get into themselves, in the order the station lists them.
+UnitContract.Rides = table.freeze({ "Tank", "Gunship", "SiegeTank" })
 
 UnitContract.Shelf = table.freeze({ "Scout", "Tank", "Gunship", "SiegeTank" })
 

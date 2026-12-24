@@ -162,7 +162,12 @@ function KaijuIntelController:Start()
 	HudScale.Attach(notice, 0.8)
 	HudScale.Attach(marker, 0.78)
 	HudScale.Bind(notice, function()
-		notice.Position = UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 54 else 68)
+		notice.Position = UDim2.new(
+			0.5,
+			0,
+			0,
+			if HudScale.IsCompact() then 54 elseif HudScale.Get(1) > 1 then 82 else 68
+		)
 	end)
 	self._notice = notice
 

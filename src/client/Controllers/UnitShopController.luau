@@ -1,20 +1,28 @@
 --!strict
 
--- The factory shop: buy units, raise the factory's tier, and tell everything you
--- own to defend your city or go after the kaiju. The server checks every request
--- again; this only shows what it will say.
+-- The factory shop. It opens at the two stands in the factory yard and nowhere
+-- else, so stocking up means leaving something unguarded. One stand orders units,
+-- upgrades and weapons; the other puts the commander straight into a vehicle. The
+-- server checks every request again; this only shows what it will say.
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local InputKind = require(script.Parent.Parent.InputKind)
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Buttons = require(script.Parent.Parent.Buttons)
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 
 local rgb = Color3.fromRGB
 local COLOR_BG = rgb(13, 18, 28)
@@ -22,34 +30,47 @@ local COLOR_PANEL = rgb(22, 32, 48)
 local COLOR_CYAN = rgb(53, 225, 211)
 local COLOR_READY = rgb(28, 116, 108)
 local COLOR_AMBER = rgb(255, 186, 62)
-local COLOR_RED = rgb(206, 62, 54)
 local COLOR_TEXT = rgb(241, 245, 249)
 local COLOR_MUTED = rgb(150, 164, 184)
 
+local KEY = Enum.KeyCode
 local SHOP = UnitContract.ShopAttribute
-local PANEL_WIDTH = 360
-local ROW_HEIGHT = 54
-local SHELF_HEIGHT = #UnitContract.Shelf * ROW_HEIGHT + ROW_HEIGHT + 84
-local OPEN_HEIGHT = 44 + SHELF_HEIGHT
-local LOCKED_HEIGHT = 112
--- Room for the field depot button as well.
-local LOST_HEIGHT = 180
+local PAGE = UnitContract.Page
+local PANEL_WIDTH = 430
+local ROW_HEIGHT = 64
+local TOP = 100
+local ROWS = 5
 local REFRESH_SECONDS = 0.1
-local BUY_KEYS = {
-	Enum.KeyCode.One,
-	Enum.KeyCode.Two,
-	Enum.KeyCode.Three,
-	Enum.KeyCode.Four,
-}
-local UPGRADE_KEY = Enum.KeyCode.Five
+-- Further than this from both stands and the panel shuts.
+local LEAVE_DISTANCE = UnitContract.ConsoleReach + 8
+local ROW_KEYS = { KEY.One, KEY.Two, KEY.Three, KEY.Four, KEY.Five }
 local TIER_ADDS = table.freeze({
 	[2] = "Gunships and room for 5 units",
 	[3] = "Siege tank, tougher units, room for 7",
 })
+local TABS = {
+	{ page = PAGE.Units, title = "UNITS" },
+	{ page = PAGE.Drive, title = "DRIVE" },
+	{ page = PAGE.Gear, title = "WEAPONS" },
+}
 
 local player = Players.LocalPlayer
 
-type Row = { button: TextButton, note: TextLabel }
+type Row = {
+	frame: Frame,
+	title: TextLabel,
+	note: TextLabel,
+	button: TextButton,
+	press: (() -> ())?,
+}
+-- What one row says and does.
+type Offer = {
+	title: string,
+	note: string,
+	button: string,
+	ready: boolean,
+	press: (() -> ())?,
+}
 
 local UnitShopController = {}
 UnitShopController.__index = UnitShopController
@@ -59,18 +80,15 @@ function UnitShopController.new(remote: RemoteEvent, roundController: any)
 		_remote = remote,
 		_roundController = roundController,
 		_gui = nil :: ScreenGui?,
-		_opener = nil :: TextButton?,
+		_chip = nil :: TextButton?,
 		_panel = nil :: Frame?,
 		_title = nil :: TextLabel?,
 		_points = nil :: TextLabel?,
-		_locked = nil :: TextLabel?,
-		_depot = nil :: TextButton?,
-		_shelf = nil :: Frame?,
-		_rows = {} :: { [string]: Row },
-		_upgrade = nil :: TextButton?,
-		_upgradeNote = nil :: TextLabel?,
-		_orders = {} :: { [string]: TextButton },
-		_orderNote = nil :: TextLabel?,
+		_footer = nil :: TextLabel?,
+		_tabs = {} :: { [string]: TextButton },
+		_rows = {} :: { Row },
+		_page = PAGE.Units :: string,
+		_pad = nil :: any,
 		_connections = {} :: { RBXScriptConnection },
 		_open = false,
 		_usable = false,
@@ -110,7 +128,7 @@ local function button(parent: Instance, name: string, position: UDim2, extent: U
 	local created = Instance.new("TextButton")
 	created.Name = name
 	created.Font = Enum.Font.GothamBlack
-	created.TextSize = 12
+	created.TextSize = 13
 	created.TextColor3 = COLOR_TEXT
 	created.BackgroundColor3 = COLOR_PANEL
 	created.BorderSizePixel = 0
@@ -147,32 +165,29 @@ local function number(shop: Instance, attribute: string, fallback: number): numb
 	return if type(value) == "number" then value else fallback
 end
 
-local function setReady(target: TextButton, ready: boolean)
-	target.BackgroundColor3 = if ready then COLOR_READY else COLOR_PANEL
-	target.TextColor3 = if ready then COLOR_TEXT else COLOR_MUTED
-	target.AutoButtonColor = ready
-end
-
 function UnitShopController:_send(payload: { [string]: any })
 	Sfx.Play("Click")
 	self._remote:FireServer(payload)
 end
 
-function UnitShopController:_buy(unitId: string)
-	self:_send({ action = UnitContract.Action.Buy, unit = unitId })
+function UnitShopController:_toggleOrder()
+	self:_send({
+		action = UnitContract.Action.Order,
+		order = if order() == UnitContract.Order.Strike
+			then UnitContract.Order.Defend
+			else UnitContract.Order.Strike,
+	})
 end
 
-function UnitShopController:_openDepot()
-	self:_send({ action = UnitContract.Action.Depot })
-end
-
-function UnitShopController:_setOrder(chosen: string)
-	self:_send({ action = UnitContract.Action.Order, order = chosen })
-end
-
-function UnitShopController:_setOpen(open: boolean)
+function UnitShopController:_setOpen(open: boolean, page: string?)
 	local panel = self._panel
-	if not panel or self._open == open then
+	if not panel then
+		return
+	end
+	if page then
+		self._page = page
+	end
+	if self._open == open then
 		return
 	end
 	self._open = open
@@ -181,126 +196,259 @@ function UnitShopController:_setOpen(open: boolean)
 	Sfx.Play("Click")
 	if open then
 		self:_refresh()
-		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-			GuiService:Select(panel)
+		if InputKind.Get() == Enum.PreferredInput.Gamepad then
+			self:_selectFirst()
 		end
 	elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then
 		GuiService.SelectedObject = nil
 	end
 end
 
-function UnitShopController:_refreshOpener(shop: Instance?)
-	local opener = self._opener :: TextButton
-	local preferred = UserInputService.PreferredInput
-	local key = if preferred == Enum.PreferredInput.Touch
-		then ""
-		elseif preferred == Enum.PreferredInput.Gamepad then "  D-PAD LEFT"
-		else "  B"
-	if not shop then
-		opener.Visible = false
-		return
+-- A controller starts on the first thing it can buy.
+function UnitShopController:_selectFirst()
+	for _, row in self._rows do
+		if row.frame.Visible and row.press then
+			GuiService.SelectedObject = row.button
+			return
+		end
 	end
-	opener.Visible = true
-	if shop:GetAttribute(SHOP.Destroyed) == true then
-		local problem = UnitContract.DepotProblem(points())
-		opener.Text = `FACTORY LOST\n{problem or "REBUILD" .. key}`
-		opener.TextColor3 = if problem then COLOR_MUTED else COLOR_AMBER
-	elseif shop:GetAttribute(SHOP.Open) == true then
-		local tier = number(shop, SHOP.Tier, 1)
-		opener.Text =
-			`UNITS{key}\n{number(shop, SHOP.Units, 0)}/{UnitContract.Capacity[tier]}  {string.upper(
-				order()
-			)}`
-		opener.TextColor3 = COLOR_TEXT
-	else
-		-- The guide card says how to open it, so this only holds its place.
-		opener.Text = "UNITS\nFACTORY LOCKED"
-		opener.TextColor3 = COLOR_MUTED
-	end
+	GuiService:Select(self._panel :: Instance)
 end
 
-function UnitShopController:_refresh()
-	local shop = myShop()
-	self:_refreshOpener(shop)
-	if not self._open then
-		return
-	end
-	local open = shop ~= nil and shop:GetAttribute(SHOP.Open) == true
-	local lost = shop ~= nil and shop:GetAttribute(SHOP.Destroyed) == true
-	local height = if open then OPEN_HEIGHT elseif lost then LOST_HEIGHT else LOCKED_HEIGHT;
-	(self._shelf :: Frame).Visible = open;
-	(self._panel :: Frame).Size = UDim2.fromOffset(PANEL_WIDTH, height)
-	local locked = self._locked :: TextLabel
-	locked.Visible = not open
+-- What each page has on it --------------------------------------------------
+
+function UnitShopController:_unitOffers(shop: Instance): { Offer }
 	local balance = points()
-	local depot = self._depot :: TextButton
-	depot.Visible = lost
-	if lost then
-		local problem = UnitContract.DepotProblem(balance)
-		depot.Text = `REBUILD FACTORY\n{problem or UnitContract.DepotCost}`
-		setReady(depot, problem == nil)
-	end
-	(self._points :: TextLabel).Text = `{balance} PTS`
-	if not shop or not open then
-		(self._title :: TextLabel).Text = "FACTORY"
-		locked.Text = if lost
-			then "Your factory is gone. Rebuild it in the ruins to make units again (starts at tier 1)."
-			else "Stand in your factory's ring (⌂ on the map) to capture it. Your first tank is free."
-		return
-	end
 	local tier = number(shop, SHOP.Tier, 1)
-	local total = number(shop, SHOP.Units, 0);
-	(self._title :: TextLabel).Text = `TIER {tier} FACTORY   {total}/{UnitContract.Capacity[tier]}`
+	local total = number(shop, SHOP.Units, 0)
+	local offers = {} :: { Offer }
 	for _, unitId in UnitContract.Shelf do
 		local unit = UnitContract.Get(unitId) :: UnitContract.Definition
-		local row = self._rows[unitId]
 		local problem = UnitContract.BuyProblem(unit, {
 			tier = tier,
 			units = total,
 			ofKind = number(shop, SHOP.CountPrefix .. unitId, 0),
 		}, balance)
-		row.button.Text = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`
-		setReady(row.button, problem == nil)
+		table.insert(offers, {
+			title = unit.label,
+			note = unit.role,
+			button = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`,
+			ready = problem == nil,
+			press = function()
+				self:_send({ action = UnitContract.Action.Buy, unit = unitId })
+			end,
+		})
 	end
-	local upgrade = self._upgrade :: TextButton
-	local problem = UnitContract.UpgradeProblem(tier, balance)
 	local cost = UnitContract.UpgradeCost[tier + 1]
-	upgrade.Text = if not cost
-		then "TOP TIER"
-		elseif problem then `{cost}\n{problem}`
-		else `UPGRADE\n{cost}`
-	setReady(upgrade, problem == nil);
-	(self._upgradeNote :: TextLabel).Text = TIER_ADDS[tier + 1] or "Max tier reached"
-	local current = order()
-	for name, choice in self._orders do
-		local chosen = name == current
-		choice.BackgroundColor3 = if not chosen
-			then COLOR_PANEL
-			elseif name == UnitContract.Order.Strike then COLOR_RED
-			else COLOR_READY
+	local problem = UnitContract.UpgradeProblem(tier, balance)
+	table.insert(offers, {
+		title = if cost then `Upgrade to tier {tier + 1}` else "Factory",
+		note = TIER_ADDS[tier + 1] or "This factory is as good as it gets",
+		button = if not cost
+			then "TOP TIER"
+			elseif problem then `{cost}\n{problem}`
+			else `UPGRADE\n{cost}`,
+		ready = problem == nil,
+		press = function()
+			self:_send({ action = UnitContract.Action.Upgrade })
+		end,
+	})
+	return offers
+end
+
+function UnitShopController:_rideOffers(shop: Instance): { Offer }
+	local balance = points()
+	local tier = number(shop, SHOP.Tier, 1)
+	local offers = {} :: { Offer }
+	for _, unitId in UnitContract.Rides do
+		local unit = UnitContract.Get(unitId) :: UnitContract.Definition
+		local owned = number(shop, SHOP.CountPrefix .. unitId, 0)
+		local problem = if owned > 0
+			then nil
+			else UnitContract.BuyProblem(unit, {
+				tier = tier,
+				units = number(shop, SHOP.Units, 0),
+				ofKind = owned,
+			}, balance)
+		table.insert(offers, {
+			title = unit.label,
+			note = if owned > 0
+				then `{owned} of yours is out there. Jump straight in.`
+				elseif unit.tier > tier then `Upgrade the factory to tier {unit.tier} first`
+				else "Buy one and drive it out yourself",
+			button = if owned > 0
+				then "GET IN"
+				elseif problem then `{unit.cost}\n{problem}`
+				else `BUY + GET IN\n{unit.cost}`,
+			ready = problem == nil,
+			press = function()
+				self:_send({ action = UnitContract.Action.Ride, unit = unitId })
+			end,
+		})
+	end
+	return offers
+end
+
+function UnitShopController:_weaponOffers(): { Offer }
+	local balance = points()
+	local offers = {} :: { Offer }
+	for _, weapon in WeaponContract.Order do
+		local inHand = WeaponContract.Equipped(player).id == weapon.id
+		local owned = WeaponContract.Owns(player, weapon.id)
+		local short = weapon.cost - balance
+		table.insert(offers, {
+			title = weapon.label,
+			note = weapon.role,
+			button = if inHand
+				then "IN HAND"
+				elseif owned then "USE"
+				elseif short > 0 then `{weapon.cost}\nNEED {short} MORE`
+				else `BUY\n{weapon.cost}`,
+			ready = not inHand and (owned or short <= 0),
+			press = function()
+				self:_send({ action = UnitContract.Action.Weapon, weapon = weapon.id })
+			end,
+		})
+	end
+	return offers
+end
+
+function UnitShopController:_ruinOffers(): { Offer }
+	local problem = UnitContract.DepotProblem(points())
+	return {
+		{
+			title = "Rebuild the factory",
+			note = "Make units again from the ruins. Starts at tier 1.",
+			button = if problem
+				then `{UnitContract.DepotCost}\n{problem}`
+				else `REBUILD\n{UnitContract.DepotCost}`,
+			ready = problem == nil,
+			press = function()
+				self:_send({ action = UnitContract.Action.Depot })
+			end,
+		},
+	}
+end
+
+-- Drawing -------------------------------------------------------------------
+
+function UnitShopController:_refreshChip(shop: Instance?)
+	local chip = self._chip :: TextButton
+	local working = shop ~= nil and shop:GetAttribute(SHOP.Open) == true
+	local units = if shop then number(shop, SHOP.Units, 0) else 0
+	chip.Visible = working and units > 0
+	local strike = order() == UnitContract.Order.Strike
+	if self._pad then
+		self._pad:SetEnabled("orders", chip.Visible)
+		self._pad:SetLabel("orders", if strike then "UNITS: GO HOME" else "UNITS: ATTACK")
+	end
+	if not shop or not chip.Visible then
+		return
+	end
+	local device = Buttons.Device()
+	local key = if device == "Touch"
+		then "TAP TO CHANGE"
+		else Buttons.Name(if device == "Gamepad" then KEY.DPadDown else KEY.G)
+	local tier = number(shop, SHOP.Tier, 1)
+	chip.Text = `{units}/{UnitContract.Capacity[tier]} UNITS {if strike
+		then "ATTACKING"
+		else "GUARDING"}\n{key}`
+	chip.TextColor3 = if strike then COLOR_AMBER else COLOR_TEXT
+end
+
+function UnitShopController:_refresh()
+	local shop = myShop()
+	self:_refreshChip(shop)
+	if not self._open then
+		return
+	end
+	local lost = shop ~= nil and shop:GetAttribute(SHOP.Destroyed) == true
+	if not shop or (not lost and shop:GetAttribute(SHOP.Open) ~= true) then
+		self:_setOpen(false)
+		return
+	end
+	(self._points :: TextLabel).Text = `{points()} PTS`
+	local offers: { Offer }
+	local footer: string
+	if lost then
+		(self._title :: TextLabel).Text = "FACTORY RUINS"
+		offers, footer = self:_ruinOffers(), "Everything this factory had was lost with it."
+	else
+		local tier = number(shop, SHOP.Tier, 1);
+		(self._title :: TextLabel).Text =
+			`TIER {tier} FACTORY   {number(shop, SHOP.Units, 0)}/{UnitContract.Capacity[tier]} UNITS`
+		if self._page == PAGE.Drive then
+			local device = Buttons.Device()
+			local exit = if device == "Touch"
+				then "Tap GET OUT"
+				else `Press {Buttons.Name(if device == "Gamepad" then KEY.ButtonB else KEY.E)}`
+			offers, footer = self:_rideOffers(shop), `{exit} at any time to climb out again.`
+		elseif self._page == PAGE.Gear then
+			offers, footer = self:_weaponOffers(), "Weapons are yours until the round ends."
+		else
+			offers, footer = self:_unitOffers(shop), "Units guard your city on their own."
+		end
+	end
+	for _, tab in TABS do
+		local choice = self._tabs[tab.page]
+		choice.Visible = not lost
+		local chosen = tab.page == self._page
+		choice.BackgroundColor3 = if chosen then COLOR_READY else COLOR_PANEL
 		choice.TextColor3 = if chosen then COLOR_TEXT else COLOR_MUTED
 	end
-	(self._orderNote :: TextLabel).Text = if current == UnitContract.Order.Strike
-		then "All units hunt the kaiju. Your city is unguarded."
-		else "Your units guard your city."
+	for index, row in self._rows do
+		local offer = offers[index]
+		row.frame.Visible = offer ~= nil
+		if offer then
+			row.title.Text = offer.title
+			row.note.Text = offer.note
+			row.button.Text = offer.button
+			row.button.BackgroundColor3 = if offer.ready then COLOR_READY else COLOR_PANEL
+			row.button.TextColor3 = if offer.ready then COLOR_TEXT else COLOR_MUTED
+			row.button.AutoButtonColor = offer.ready
+			row.press = if offer.ready then offer.press else nil
+		else
+			row.press = nil
+		end
+	end
+	if Buttons.Device() == "Gamepad" and not lost and self._page ~= PAGE.Drive then
+		footer =
+			`{Buttons.Name(KEY.ButtonL1)} or {Buttons.Name(KEY.ButtonR1)} to turn the page, {Buttons.Name(
+				KEY.ButtonB
+			)} to leave.`
+	end
+	(self._footer :: TextLabel).Text = footer
+end
+
+function UnitShopController:_press(index: number)
+	local row = self._rows[index]
+	if self._open and row and row.press then
+		row.press()
+	end
 end
 
 function UnitShopController:_build(gui: ScreenGui)
-	local opener = button(gui, "UnitsButton", UDim2.new(), UDim2.fromOffset(124, 48))
-	opener.AnchorPoint = Vector2.new(1, 0)
-	opener.BackgroundColor3 = COLOR_BG
-	opener.BackgroundTransparency = 0.1
-	opener.Visible = false
-	HudScale.Attach(opener, 0.75)
-	opener.Activated:Connect(function()
-		self:_setOpen(not self._open)
+	local chip = button(gui, "UnitOrders", UDim2.new(), UDim2.fromOffset(150, 44))
+	chip.AnchorPoint = Vector2.new(1, 0)
+	chip.BackgroundColor3 = COLOR_BG
+	chip.BackgroundTransparency = 0.1
+	chip.TextSize = 12
+	chip.Visible = false
+	HudScale.Attach(chip, 0.75)
+	HudScale.Bind(chip, function()
+		-- To the left of the minimap, which shrinks on a phone.
+		chip.Position = UDim2.new(1, -22 - math.round(148 * HudScale.Get(0.6)), 0, 60)
 	end)
-	self._opener = opener
+	chip.Activated:Connect(function()
+		self:_toggleOrder()
+	end)
+	self._chip = chip
 
 	local panel = Instance.new("Frame")
 	panel.Name = "UnitShop"
-	panel.AnchorPoint = Vector2.new(1, 0)
-	panel.Size = UDim2.fromOffset(PANEL_WIDTH, OPEN_HEIGHT)
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, TOP + ROWS * ROW_HEIGHT + 34)
 	panel.BackgroundColor3 = COLOR_BG
 	panel.BackgroundTransparency = 0.05
 	panel.BorderSizePixel = 0
@@ -313,125 +461,118 @@ function UnitShopController:_build(gui: ScreenGui)
 	stroke.Thickness = 1.5
 	stroke.Transparency = 0.45
 	stroke.Parent = panel
-	HudScale.Attach(panel, 0.66)
-	HudScale.Bind(panel, function()
-		-- Both sit to the left of the minimap, which shrinks on a phone.
-		local left = -22 - math.round(148 * HudScale.Get(0.6))
-		opener.Position = UDim2.new(1, left, 0, 60)
-		panel.Position = UDim2.new(1, left, 0, if HudScale.IsCompact() then 8 else 116)
-	end)
+	HudScale.Attach(panel, 0.61)
 	self._panel = panel
 
 	self._title =
-		label(panel, "FACTORY", 15, COLOR_CYAN, UDim2.fromOffset(14, 10), UDim2.new(1, -170, 0, 24))
+		label(panel, "FACTORY", 15, COLOR_CYAN, UDim2.fromOffset(14, 12), UDim2.new(1, -170, 0, 24))
 	local balance =
-		label(panel, "0 PTS", 14, COLOR_AMBER, UDim2.new(1, -150, 0, 10), UDim2.fromOffset(92, 24))
+		label(panel, "0 PTS", 15, COLOR_AMBER, UDim2.new(1, -150, 0, 12), UDim2.fromOffset(92, 24))
 	balance.TextXAlignment = Enum.TextXAlignment.Right
 	self._points = balance
-	local close = button(panel, "Close", UDim2.new(1, -48, 0, 3), UDim2.fromOffset(44, 40))
+	local close = button(panel, "Close", UDim2.new(1, -50, 0, 4), UDim2.fromOffset(46, 40))
 	close.Text = "X"
 	close.Activated:Connect(function()
 		self:_setOpen(false)
 	end)
-	local locked =
-		label(panel, "", 14, COLOR_TEXT, UDim2.fromOffset(18, 54), UDim2.new(1, -36, 0, 54))
-	locked.TextWrapped = true
-	locked.TextYAlignment = Enum.TextYAlignment.Top
-	self._locked = locked
-	local depot =
-		button(panel, "Depot", UDim2.fromOffset(18, 112), UDim2.new(1, -36, 0, ROW_HEIGHT))
-	depot.Visible = false
-	depot.Activated:Connect(function()
-		self:_openDepot()
-	end)
-	self._depot = depot
-
-	local shelf = Instance.new("Frame")
-	shelf.Name = "Shelf"
-	shelf.Position = UDim2.fromOffset(0, 44)
-	shelf.Size = UDim2.new(1, 0, 0, SHELF_HEIGHT)
-	shelf.BackgroundTransparency = 1
-	shelf.Parent = panel
-	self._shelf = shelf
-	local function row(index: number, name: string, title: string, note: string): Row
-		local top = (index - 1) * ROW_HEIGHT
-		label(
-			shelf,
-			title,
-			14,
-			COLOR_TEXT,
-			UDim2.fromOffset(14, top + 7),
-			UDim2.fromOffset(230, 18)
-		)
-		local detail = label(
-			shelf,
-			note,
-			11,
-			COLOR_MUTED,
-			UDim2.fromOffset(14, top + 26),
-			UDim2.fromOffset(236, 16)
-		)
-		local buy = button(
-			shelf,
-			name,
-			UDim2.new(1, -108, 0, top + 4),
-			UDim2.fromOffset(98, ROW_HEIGHT - 8)
-		)
-		return { button = buy, note = detail }
-	end
-	for index, unitId in UnitContract.Shelf do
-		local unit = UnitContract.Get(unitId) :: UnitContract.Definition
-		local created = row(index, `Buy_{unitId}`, unit.label, unit.role)
-		created.button.Activated:Connect(function()
-			self:_buy(unitId)
-		end)
-		self._rows[unitId] = created
-	end
-	local upgrade = row(#UnitContract.Shelf + 1, "Upgrade", "Next tier", "")
-	upgrade.button.Activated:Connect(function()
-		self:_send({ action = UnitContract.Action.Upgrade })
-	end)
-	self._upgrade = upgrade.button
-	self._upgradeNote = upgrade.note
-
-	local top = (#UnitContract.Shelf + 1) * ROW_HEIGHT + 6
-	for index, name in { UnitContract.Order.Defend, UnitContract.Order.Strike } do
+	for index, tab in TABS do
 		local choice = button(
-			shelf,
-			`Order_{name}`,
-			UDim2.new((index - 1) * 0.5, if index == 1 then 10 else 4, 0, top),
-			UDim2.new(0.5, -14, 0, 44)
+			panel,
+			`Tab{tab.page}`,
+			UDim2.new((index - 1) / 3, if index == 1 then 12 else 6, 0, 50),
+			UDim2.new(1 / 3, if index == 2 then -12 else -15, 0, 42)
 		)
-		choice.Text = if name == UnitContract.Order.Defend then "DEFEND CITY" else "STRIKE KAIJU"
+		choice.Text = tab.title
 		choice.Activated:Connect(function()
-			self:_setOrder(name)
+			self._page = tab.page
+			Sfx.Play("Click")
+			self:_refresh()
 		end)
-		self._orders[name] = choice
+		self._tabs[tab.page] = choice
 	end
-	self._orderNote =
-		label(shelf, "", 11, COLOR_MUTED, UDim2.fromOffset(14, top + 50), UDim2.new(1, -28, 0, 16))
+	for index = 1, ROWS do
+		local frame = Instance.new("Frame")
+		frame.Name = `Row{index}`
+		frame.Position = UDim2.fromOffset(12, TOP + (index - 1) * ROW_HEIGHT)
+		frame.Size = UDim2.new(1, -24, 0, ROW_HEIGHT - 6)
+		frame.BackgroundColor3 = COLOR_PANEL
+		frame.BackgroundTransparency = 0.6
+		frame.BorderSizePixel = 0
+		frame.Parent = panel
+		round(frame, 10)
+		local title =
+			label(frame, "", 16, COLOR_TEXT, UDim2.fromOffset(12, 7), UDim2.new(1, -144, 0, 20))
+		local note =
+			label(frame, "", 12, COLOR_MUTED, UDim2.fromOffset(12, 27), UDim2.new(1, -144, 0, 28))
+		note.TextWrapped = true
+		note.TextYAlignment = Enum.TextYAlignment.Top
+		note.Font = Enum.Font.GothamMedium
+		local press = button(frame, "Press", UDim2.new(1, -122, 0, 5), UDim2.new(0, 116, 1, -10))
+		press.Activated:Connect(function()
+			self:_press(index)
+		end)
+		self._rows[index] =
+			{ frame = frame, title = title, note = note, button = press, press = nil }
+	end
+	local footer =
+		label(panel, "", 12, COLOR_MUTED, UDim2.new(0, 14, 1, -30), UDim2.new(1, -28, 0, 22))
+	footer.Font = Enum.Font.GothamMedium
+	self._footer = footer
 end
 
-function UnitShopController:_handleKey(keyCode: Enum.KeyCode)
-	if keyCode == Enum.KeyCode.B or keyCode == Enum.KeyCode.DPadLeft then
-		self:_setOpen(not self._open)
-	elseif keyCode == Enum.KeyCode.G then
-		self:_setOrder(
-			if order() == UnitContract.Order.Strike
-				then UnitContract.Order.Defend
-				else UnitContract.Order.Strike
-		)
-	elseif not self._open then
-		return
-	elseif keyCode == Enum.KeyCode.ButtonB then
-		self:_setOpen(false)
-	elseif keyCode == UPGRADE_KEY then
-		self:_send({ action = UnitContract.Action.Upgrade })
-	else
-		local slot = table.find(BUY_KEYS, keyCode)
-		if slot then
-			self:_buy(UnitContract.Shelf[slot])
+-- The stands ------------------------------------------------------------------
+
+-- Each commander sees only their own factory's stands light up, and only while
+-- there is something to buy at them.
+function UnitShopController:_syncConsoles(shop: Instance?)
+	local cityId = player:GetAttribute("AssignedCityId")
+	local offered = self._usable
+		and shop ~= nil
+		and ControlMode.Get() == "OnFoot"
+		and (shop:GetAttribute(SHOP.Open) == true or shop:GetAttribute(SHOP.Destroyed) == true)
+	for _, console in CollectionService:GetTagged(UnitContract.ConsoleTag) do
+		local prompt = console:FindFirstChild("ConsolePrompt", true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.Enabled = offered and console:GetAttribute("HomeCityId") == cityId
 		end
+	end
+end
+
+function UnitShopController:_leftConsole(shop: Instance?): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not shop or not root or not root:IsA("BasePart") or ControlMode.Get() ~= "OnFoot" then
+		return true
+	end
+	for _, attribute in { SHOP.Console, SHOP.Station } do
+		local position = shop:GetAttribute(attribute)
+		if
+			typeof(position) == "Vector3"
+			and (root.Position - position).Magnitude <= LEAVE_DISTANCE
+		then
+			return false
+		end
+	end
+	return true
+end
+
+function UnitShopController:_syncPad()
+	if self._usable and not self._pad then
+		local actions: { ActionPad.Action } = {
+			{
+				id = "orders",
+				label = "UNITS: ATTACK",
+				keys = { KEY.G },
+				pad = { KEY.DPadDown },
+				pressed = function()
+					self:_toggleOrder()
+				end,
+			},
+		}
+		self._pad = ActionPad.Open("Units", ActionPad.Priority.OnFoot, actions)
+	elseif not self._usable and self._pad then
+		self._pad:Close()
+		self._pad = nil
 	end
 end
 
@@ -440,16 +581,52 @@ function UnitShopController:Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "UnitShopHud"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 9
+	gui.DisplayOrder = 16
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
 	self:_build(gui)
 	table.insert(
 		self._connections,
+		ProximityPromptService.PromptTriggered:Connect(function(prompt)
+			if prompt.Name ~= "ConsolePrompt" or not self._usable then
+				return
+			end
+			local console = prompt:FindFirstAncestorOfClass("Model")
+			local page = console and console:GetAttribute(UnitContract.ConsolePage)
+			-- The same button again puts it away.
+			self:_setOpen(not self._open, if type(page) == "string" then page else nil)
+		end)
+	)
+	table.insert(
+		self._connections,
 		UserInputService.InputBegan:Connect(function(input)
-			if self._usable and not UserInputService:GetFocusedTextBox() then
-				self:_handleKey(input.KeyCode)
+			if not self._open or UserInputService:GetFocusedTextBox() then
+				return
+			end
+			if input.KeyCode == KEY.ButtonB then
+				self:_setOpen(false)
+				return
+			end
+			local step = if input.KeyCode == KEY.ButtonR1
+				then 1
+				elseif input.KeyCode == KEY.ButtonL1 then -1
+				else 0
+			if step ~= 0 then
+				for index, tab in TABS do
+					if tab.page == self._page then
+						self._page = TABS[(index - 1 + step) % #TABS + 1].page
+						break
+					end
+				end
+				Sfx.Play("Click")
+				self:_refresh()
+				self:_selectFirst()
+				return
+			end
+			local slot = table.find(ROW_KEYS, input.KeyCode)
+			if slot then
+				self:_press(slot)
 			end
 		end)
 	)
@@ -466,13 +643,17 @@ function UnitShopController:Start()
 				and snapshot.phase == "Active"
 				and PlayerRole.IsHuman(player)
 				and player:GetAttribute("NeedsEvacuation") ~= true
+			local shop = myShop()
+			self:_syncPad()
+			self:_syncConsoles(shop)
+			gui.Enabled = self._usable
 				and player:GetAttribute(PanelState.Attribute.Menu) ~= true
 				and player:GetAttribute(PanelState.Attribute.Map) ~= true
-			gui.Enabled = self._usable
+			if not self._usable or self:_leftConsole(shop) then
+				self:_setOpen(false)
+			end
 			if self._usable then
 				self:_refresh()
-			else
-				self:_setOpen(false)
 			end
 		end)
 	)
@@ -484,6 +665,10 @@ function UnitShopController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
 	if self._gui then
 		self._gui:Destroy()
 		self._gui = nil

@@ -4,8 +4,9 @@
 -- above the build tray instead of small bubbles floating in the world.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local UserInputService = game:GetService("UserInputService")
 
+local InputKind = require(script.Parent.Parent.InputKind)
+local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PanelState = require(script.Parent.Parent.PanelState)
 
@@ -16,23 +17,15 @@ local COLOR_ACCENT = Color3.fromRGB(62, 214, 200)
 local COLOR_TEXT = Color3.fromRGB(240, 246, 255)
 local COLOR_MUTED = Color3.fromRGB(160, 174, 194)
 
-local GAMEPAD_LABELS = {
-	[Enum.KeyCode.ButtonX] = "X",
-	[Enum.KeyCode.ButtonY] = "Y",
-	[Enum.KeyCode.ButtonA] = "A",
-	[Enum.KeyCode.ButtonB] = "B",
-}
-
 local InteractController = {}
 
-local function keyLabel(prompt: ProximityPrompt): string
-	local preferred = UserInputService.PreferredInput
-	if preferred == Enum.PreferredInput.Touch then
-		return "TAP"
-	elseif preferred == Enum.PreferredInput.Gamepad then
-		return GAMEPAD_LABELS[prompt.GamepadKeyCode] or prompt.GamepadKeyCode.Name
-	end
-	return prompt.KeyboardKeyCode.Name
+-- Nil on a touch screen, where the button itself is what to press.
+local function keyFor(prompt: ProximityPrompt): Enum.KeyCode?
+	local device = Buttons.Device()
+	return if device == "Touch"
+		then nil
+		elseif device == "Gamepad" then prompt.GamepadKeyCode
+		else prompt.KeyboardKeyCode
 end
 
 local function text(
@@ -71,16 +64,8 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	stroke.Thickness = 1.5
 	stroke.Parent = button
 
-	local key = text(button, 15, COLOR_PANEL, Enum.FontWeight.Heavy)
-	key.BackgroundTransparency = 0
-	key.BackgroundColor3 = COLOR_ACCENT
-	key.TextXAlignment = Enum.TextXAlignment.Center
-	key.Position = UDim2.fromOffset(10, 10)
-	key.Size = UDim2.fromOffset(36, 36)
-	key.TextScaled = false
-	local keyCorner = Instance.new("UICorner")
-	keyCorner.CornerRadius = UDim.new(0, 8)
-	keyCorner.Parent = key
+	local key = Buttons.CreateCap(button, 36, keyFor(prompt))
+	key.frame.Position = UDim2.fromOffset(10, 10)
 
 	local action = text(button, 15, COLOR_TEXT, Enum.FontWeight.Bold)
 	action.Position = UDim2.fromOffset(58, 9)
@@ -91,8 +76,7 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	object.Size = UDim2.new(1, -66, 0, 16)
 
 	local function refresh()
-		key.Text = keyLabel(prompt)
-		key.TextSize = if #key.Text > 1 then 11 else 16
+		key.Set(keyFor(prompt))
 		action.Text = prompt.ActionText
 		object.Text = string.upper(prompt.ObjectText)
 	end
@@ -117,7 +101,7 @@ function InteractController.Start()
 	HudScale.Attach(stack, 0.85)
 	HudScale.Bind(stack, function()
 		stack.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, 14, 1, -138)
+			then UDim2.new(0.5, 14, 1, -82)
 			else UDim2.new(0.5, 0, 1, -184)
 	end)
 	local list = Instance.new("UIListLayout")
@@ -141,7 +125,7 @@ function InteractController.Start()
 		local connections = {
 			prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh),
 			prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh),
-			UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh),
+			InputKind.Changed:Connect(refresh),
 			button.InputBegan:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch

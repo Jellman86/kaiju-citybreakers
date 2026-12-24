@@ -37,6 +37,8 @@ VehicleContract.Attribute = table.freeze({
 	DriverUserId = "DriverUserId",
 	-- What it is doing instead of fighting, or an empty string.
 	Duty = "VehicleDuty",
+	-- Server time until which it is stunned.
+	StunnedUntil = "StunnedUntil",
 })
 
 VehicleContract.Duty = table.freeze({
@@ -46,10 +48,13 @@ VehicleContract.Duty = table.freeze({
 })
 
 VehicleContract.PlayerAttribute = "ActiveVehicleId"
+-- Which kind of unit that is.
+VehicleContract.PlayerKindAttribute = "ActiveVehicleKind"
 
 VehicleContract.ControlAction = table.freeze({
 	Input = "input",
 	Fire = "fire",
+	Missile = "missile",
 	Exit = "exit",
 })
 

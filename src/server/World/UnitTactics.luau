@@ -1907,4 +1907,41 @@ function UnitTactics.DecideRogueAction(input: RogueInput, options: RogueOptions?
 	}
 end
 
+-- Whether a step keeps a tank out of its neighbours. A tank already inside one may
+-- always take a step that leads out of it.
+function UnitTactics.StepIsClear(
+	position: Vector3,
+	travelled: Vector3,
+	others: { Vector3 },
+	body: number
+): boolean
+	for _, other in others do
+		local after = flatDist(other, travelled)
+		if after < body and after < flatDist(other, position) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Which way a halted tank shuffles to stop standing in another one, or nil when
+-- there is room. `sideways` settles it for two in exactly the same place.
+function UnitTactics.WayToRoom(
+	position: Vector3,
+	sideways: Vector3,
+	others: { Vector3 },
+	room: number
+): Vector3?
+	local push = Vector3.zero
+	for _, other in others do
+		local away = flat(position - other)
+		local distance = away.Magnitude
+		if distance < room then
+			local unit = if distance > 0.5 then away / distance else sideways
+			push += unit * (1 - distance / room)
+		end
+	end
+	return if push.Magnitude > 0.02 then push.Unit else nil
+end
+
 return table.freeze(UnitTactics)

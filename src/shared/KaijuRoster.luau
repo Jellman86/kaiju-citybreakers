@@ -4,6 +4,7 @@
 -- what differs is the body, the pace, the toughness and the special attack.
 -- All multipliers are provisional and relative to Brontide.
 export type Special = "Beam" | "Quake"
+export type Power = "Clap" | "Boulder"
 export type Kind = {
 	id: string,
 	name: string,
@@ -11,6 +12,10 @@ export type Kind = {
 	summary: string,
 	special: Special,
 	specialLabel: string,
+	power: Power,
+	powerLabel: string,
+	-- What its hatchlings are called together.
+	broodLabel: string,
 	accent: Color3,
 	speed: number,
 	chargeSpeed: number,
@@ -31,9 +36,12 @@ local BRONTIDE: Kind = table.freeze({
 	id = "brontide",
 	name = "Brontide",
 	title = "Storm bull",
-	summary = "Fast, with a long lightning beam.",
+	summary = "Fast. Burns with a lightning beam and stuns with thunder.",
 	special = "Beam" :: Special,
 	specialLabel = "BEAM",
+	power = "Clap" :: Power,
+	powerLabel = "THUNDER",
+	broodLabel = "STORM PACK",
 	accent = Color3.fromRGB(196, 124, 255),
 	speed = 1,
 	chargeSpeed = 1,
@@ -45,9 +53,12 @@ local TECTON: Kind = table.freeze({
 	id = "tecton",
 	name = "Tecton",
 	title = "Rock giant",
-	summary = "Slow and tough. Its quake breaks whole blocks.",
+	summary = "Slow and tough. Shakes whole blocks and hurls boulders.",
 	special = "Quake" :: Special,
 	specialLabel = "QUAKE",
+	power = "Boulder" :: Power,
+	powerLabel = "BOULDER",
+	broodLabel = "ROCK PACK",
 	accent = Color3.fromRGB(255, 150, 56),
 	speed = 0.86,
 	chargeSpeed = 0.9,

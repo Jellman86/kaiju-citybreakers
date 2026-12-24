@@ -56,12 +56,15 @@ export type PlayerSettingsPayload = {
 	kaijuOptOut: boolean?,
 	kaijuChoice: string?,
 	startNow: boolean?,
+	-- Whether the tutorial is open.
+	reading: boolean?,
 }
 
 export type AbilityRequest = {
 	abilityId: string,
 	sequence: number,
 	aimDirection: Vector3?,
+	aimPoint: Vector3?,
 }
 
 export type AbilityResult = {
@@ -72,6 +75,10 @@ export type AbilityResult = {
 	reason: string?,
 	effectOrigin: Vector3?,
 	effectTarget: Vector3?,
+	effectVelocity: Vector3?,
+	effectSeconds: number?,
+	-- Which weapon a commander's shot came from.
+	weapon: string?,
 }
 
 export type DestructionEvent = {

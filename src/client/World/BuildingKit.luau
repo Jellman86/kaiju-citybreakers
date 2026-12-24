@@ -993,6 +993,14 @@ local function coreDowntown(builder: Builder)
 			rgb(80, 214, 255),
 			Material.Neon
 		)
+		-- Only the edge glows: from the air a whole glowing ledge is a flat slab.
+		box(
+			builder,
+			Vector3.new(width + 0.2, 0.6, width + 0.2),
+			CFrame.new(0, 4 + y + 0.9, 0),
+			rgb(74, 82, 96),
+			Material.Slate
+		)
 		if index < 4 then
 			for _, sx in { -1, 1 } do
 				for _, sz in { -1, 1 } do

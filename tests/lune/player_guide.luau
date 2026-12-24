@@ -56,6 +56,12 @@ local function commander(changes: { [string]: any }): any
 		tanks = 0,
 		scouts = 0,
 		shopOpen = false,
+		console = Vector3.new(270, 0, 0),
+		consoleDistance = 40,
+		station = Vector3.new(290, 0, 0),
+		stationDistance = 40,
+		hasDriven = true,
+		hasFlown = true,
 		kaijuSpotted = false,
 		kaijuName = "Tecton",
 		hasHitWeakSpot = false,
@@ -70,6 +76,10 @@ local function kaiju(changes: { [string]: any }): any
 	local state: { [string]: any } = {
 		input = "Keyboard",
 		specialName = "Quake",
+		powerName = "Boulder",
+		hasUsedPower = false,
+		canCallBrood = false,
+		hasCalledBrood = false,
 		evolutionReady = false,
 		hasBroken = false,
 		hasCharged = false,
@@ -94,6 +104,10 @@ test("a new commander is walked from the factory to an army in order", function(
 	local steps = {
 		{ id = "factory", state = commander({}) },
 		{ id = "factory", state = commander({ factoryDistance = 10 }) },
+		{
+			id = "ride",
+			state = commander({ factoryOpen = true, tanks = 1, hasDriven = false }),
+		},
 		{ id = "buyTank", state = commander({ factoryOpen = true, points = 120 }) },
 		{ id = "guns", state = commander({ factoryOpen = true, tanks = 1, points = 20 }) },
 		{
@@ -149,6 +163,48 @@ test("a commander is sent to an empty gun only when one is close", function()
 	assert(GuideRules.Commander(commander(state)).id == "fight", "far")
 end)
 
+test("shopping sends a commander to the stand, and only when it is worth it", function()
+	local rich = { factoryOpen = true, points = 100, gunsHeld = 3, scouts = 1, tier = 2 }
+	rich.units, rich.capacity, rich.tanks = 1, 5, 1
+	local step = GuideRules.Commander(commander(rich))
+	assert(step.id == "army" and step.targetName == "SHOP" and step.target, "points at the stand")
+	rich.consoleDistance = 9
+	step = GuideRules.Commander(commander(rich))
+	assert(step.target == nil and step.detail:find("Press E"), step.detail)
+	rich.consoleDistance = 900
+	assert(GuideRules.Commander(commander(rich)).id ~= "army", "too far for one tank")
+	rich.points = 300
+	assert(GuideRules.Commander(commander(rich)).id == "army", "worth going back for")
+end)
+
+test("the jetpack reaches a rooftop, runs dry, and fills again on the ground", function()
+	local JetpackRules = load("src/shared/JetpackRules.luau")
+	local fuel, burned, speed, height, dt = 1, true, 0, 0, 1 / 60
+	while burned do
+		fuel, burned = JetpackRules.Step(fuel, true, false, dt)
+		if burned then
+			speed = JetpackRules.Climb(speed, dt) - 196.2 * dt
+			height += speed * dt
+		end
+	end
+	assert(fuel == 0, "a tank has an end")
+	assert(height > 85 and height < 140, `climbed {height}`)
+	assert(JetpackRules.Climb(90, dt) == 90, "never slows a faster climb")
+	for _ = 1, 100 do
+		fuel = JetpackRules.Step(fuel, true, true, dt)
+	end
+	assert(fuel == 1, "full again")
+end)
+
+test("a commander waits 15 seconds, then a little longer each time, up to 30", function()
+	local RespawnRules = load("src/shared/RespawnRules.luau")
+	local waits = {}
+	for times = 1, 6 do
+		table.insert(waits, RespawnRules.Wait(times))
+	end
+	assert(table.concat(waits, ",") == "15,20,25,30,30,30", table.concat(waits, ","))
+end)
+
 test("losing the factory explains the depot", function()
 	assert(GuideRules.Commander(commander({ factoryLost = true })).id == "depot", "depot")
 end)
@@ -159,6 +215,14 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 		{ id = "walk", state = kaiju({}) },
 		{ id = "smash", state = kaiju({ settlementDistance = 20 }) },
 		{ id = "special", state = kaiju({ settlementDistance = 20, hasBroken = true }) },
+		{
+			id = "power",
+			state = kaiju({ settlementDistance = 20, hasBroken = true, hasUsedSpecial = true }),
+		},
+		{
+			id = "brood",
+			state = kaiju({ hasBroken = true, hasUsedSpecial = true, canCallBrood = true }),
+		},
 		{ id = "charge", state = kaiju({ hasBroken = true, hasUsedSpecial = true }) },
 		{
 			id = "city",
@@ -174,7 +238,7 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 end)
 
 test("no input is told to press another input's buttons", function()
-	for _, input in { "Touch", "Gamepad" } do
+	for _, input in { "Touch", "Gamepad", "PlayStation" } do
 		for _, state in
 			{
 				commander({ input = input, factoryOpen = true, points = 500 }),
@@ -183,7 +247,11 @@ test("no input is told to press another input's buttons", function()
 			}
 		do
 			local detail = GuideRules.Commander(state).detail
-			assert(not detail:find("Press B%f[%A]") and not detail:find("^Click"), detail)
+			assert(not detail:find("Press E%f[%A]") and not detail:find("^Click"), detail)
+			assert(not detail:find("SPACE"), detail)
+			if input == "PlayStation" then
+				assert(not detail:find("RT%f[%A]") and not detail:find("Press X"), detail)
+			end
 		end
 		local detail = GuideRules.Kaiju(kaiju({ input = input, settlementDistance = 5 })).detail
 		assert(not detail:find("Click"), detail)
@@ -197,7 +265,7 @@ test("every line fits the card", function()
 		longest = math.max(longest, #step.detail)
 		assert(#step.detail <= 104, step.detail)
 	end
-	for _, input in { "Touch", "Keyboard", "Gamepad" } do
+	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
 		for _, open in { true, false } do
 			for _, points in { 0, 50, 100, 500 } do
 				for _, mode in { "OnFoot", "Tank", "Mobility", "Turret" } do

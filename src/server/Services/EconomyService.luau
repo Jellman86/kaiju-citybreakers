@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 local EconomyService = {}
@@ -24,6 +25,7 @@ function EconomyService.new(
 	self._aiKaiju = false
 	self._defenderPoints = {} :: { [Player]: number }
 	self._bioEnergy = 0
+	self._broodEnergy = 0
 	self._evolutionLevel = 0
 	self._pendingChoices = {} :: { string }
 	self._unlocked = {} :: { [string]: boolean }
@@ -53,6 +55,7 @@ function EconomyService:_syncKaijuEnergy(kaijuPlayer: Player?)
 		return
 	end
 	target:SetAttribute(EconomyContract.PlayerAttribute.BioEnergy, math.floor(self._bioEnergy))
+	target:SetAttribute(BroodContract.PlayerAttribute.Energy, math.floor(self._broodEnergy))
 	target:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, self._evolutionLevel)
 	target:SetAttribute(
 		EconomyContract.PlayerAttribute.EvolutionChoicesPending,
@@ -75,6 +78,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	table.clear(self._defenderPoints)
 	self._aiKaiju = kaijuPlayer == nil
 	self._bioEnergy = 0
+	self._broodEnergy = 0
 	self._evolutionLevel = 0
 	table.clear(self._pendingChoices)
 	table.clear(self._unlocked)
@@ -83,6 +87,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	for _, player in Players:GetPlayers() do
 		self._defenderPoints[player] = 0
 		player:SetAttribute(EconomyContract.PlayerAttribute.BioEnergy, 0)
+		player:SetAttribute(BroodContract.PlayerAttribute.Energy, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending, "")
 		player:SetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions, "")
@@ -145,6 +150,7 @@ function EconomyService:AwardBioEnergy(kaijuPlayer: Player?, amount: number)
 		return
 	end
 	self._bioEnergy += amount
+	self._broodEnergy = math.min(BroodContract.MaximumEnergy, self._broodEnergy + amount)
 	local targetKaiju = kaijuPlayer
 	if not targetKaiju then
 		for _, p in Players:GetPlayers() do
@@ -248,8 +254,26 @@ function EconomyService:HasEvolution(evolutionId: string): boolean
 	return self._unlocked[evolutionId] == true
 end
 
+function EconomyService:GetEvolutionLevel(): number
+	return self._evolutionLevel
+end
+
 function EconomyService:GetBioEnergy(): number
 	return self._bioEnergy
+end
+
+-- What is left to call hatchlings with. Evolutions count everything ever eaten.
+function EconomyService:GetBroodEnergy(): number
+	return self._broodEnergy
+end
+
+function EconomyService:TrySpendBrood(cost: number): boolean
+	if self._broodEnergy < cost then
+		return false
+	end
+	self._broodEnergy -= cost
+	self:_syncKaijuEnergy(nil)
+	return true
 end
 
 function EconomyService:SetUpkeepMultiplierProvider(fn: () -> number)

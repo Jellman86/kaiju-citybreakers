@@ -7,7 +7,7 @@
 -- script. Distances are in studs and all thresholds are provisional.
 local GuideRules = {}
 
-export type Input = "Touch" | "Keyboard" | "Gamepad"
+export type Input = "Touch" | "Keyboard" | "Gamepad" | "PlayStation"
 
 export type Step = {
 	id: string,
@@ -41,6 +41,13 @@ export type CommanderState = {
 	tanks: number,
 	scouts: number,
 	shopOpen: boolean,
+	-- The two stands in the factory yard: the shop, and the way into a vehicle.
+	console: Vector3?,
+	consoleDistance: number?,
+	station: Vector3?,
+	stationDistance: number?,
+	hasDriven: boolean,
+	hasFlown: boolean,
 	kaijuSpotted: boolean,
 	-- From the kaiju to this commander's core.
 	kaijuToCore: number?,
@@ -54,6 +61,11 @@ export type CommanderState = {
 export type KaijuState = {
 	input: Input,
 	specialName: string,
+	powerName: string,
+	hasUsedPower: boolean,
+	-- Whether there is energy to call hatchlings with, and whether it has been done.
+	canCallBrood: boolean,
+	hasCalledBrood: boolean,
 	evolutionReady: boolean,
 	hasBroken: boolean,
 	hasCharged: boolean,
@@ -91,35 +103,62 @@ GuideRules.InTown = 60
 GuideRules.TankCost = 90
 GuideRules.ScoutCost = 40
 GuideRules.TierTwoCost = 200
+-- This near a stand, the only thing left to say is which button to press.
+GuideRules.AtStand = 18
+-- A commander with this much to spend is sent back to the shop from anywhere.
+GuideRules.WorthTheWalk = 220
+GuideRules.ShortWalk = 260
 
 local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 	Touch = table.freeze({
-		shop = "Tap UNITS",
 		shoot = "Tap FIRE",
-		board = "Tap the prompt",
+		aim = "Drag to look",
+		board = "Tap the button",
+		jet = "Hold the jump button",
 		smash = "Tap SMASH",
 		charge = "Tap CHARGE",
 		special = "Tap",
+		power = "Tap",
+		brood = "Tap PACK",
 		walk = "Push the left stick",
 		pick = "Tap a card",
 	}),
 	Keyboard = table.freeze({
-		shop = "Press B",
 		shoot = "Click",
+		aim = "Hold the right mouse button to aim",
 		board = "Press E",
+		jet = "Hold SPACE",
 		smash = "Click",
 		charge = "Press Q",
 		special = "Press R",
+		power = "Press F",
+		brood = "Press G",
 		walk = "Hold W",
 		pick = "Press 1, 2 or 3",
 	}),
 	Gamepad = table.freeze({
-		shop = "Press D-pad left",
 		shoot = "Pull RT",
+		aim = "Hold LT to aim",
 		board = "Press X",
+		jet = "Hold A",
 		smash = "Pull RT",
 		charge = "Pull LT",
 		special = "Press X",
+		power = "Press RB",
+		brood = "Press LB",
+		walk = "Push the left stick",
+		pick = "Press D-pad left, down or right",
+	}),
+	PlayStation = table.freeze({
+		shoot = "Pull R2",
+		aim = "Hold L2 to aim",
+		board = "Press SQUARE",
+		jet = "Hold CROSS",
+		smash = "Pull R2",
+		charge = "Pull L2",
+		special = "Press SQUARE",
+		power = "Press R1",
+		brood = "Press L1",
 		walk = "Push the left stick",
 		pick = "Press D-pad left, down or right",
 	}),
@@ -127,6 +166,11 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 
 local ALARM_STEPS: { [string]: boolean } =
 	table.freeze({ shoot = true, manGun = true, fight = true })
+
+-- How to do each thing on what the player is holding.
+function GuideRules.Controls(input: Input): { [string]: string }
+	return CONTROLS[input]
+end
 
 function GuideRules.IsAlarm(id: string?): boolean
 	return id ~= nil and ALARM_STEPS[id] == true
@@ -188,12 +232,31 @@ function GuideRules.Commander(state: CommanderState): Step
 	end
 
 	local hasRoom = state.units < state.capacity
-	if state.factoryLost then
+	-- Sends the player to the shop, then says what to do once they are there.
+	local function shop(id: string, title: string, there: string, away: string): Step
+		local atStand = (state.consoleDistance or math.huge) < GuideRules.AtStand
 		return {
-			id = "depot",
-			title = "REBUILD YOUR FACTORY",
-			detail = `{controls.shop} to rebuild your factory. Costs 200 points.`,
+			id = id,
+			title = title,
+			detail = if state.shopOpen
+				then there
+				elseif atStand then `{controls.board} to open the shop. {there}`
+				else away,
+			target = if atStand or state.shopOpen then nil else state.console,
+			targetName = "SHOP",
 		}
+	end
+	local nearShop = state.shopOpen or (state.consoleDistance or math.huge) < GuideRules.ShortWalk
+	local worthTheWalk = nearShop or state.points >= GuideRules.WorthTheWalk
+	local stationReach = if state.current == "ride" then 170 else 120
+
+	if state.factoryLost then
+		return shop(
+			"depot",
+			"REBUILD YOUR FACTORY",
+			"Pick REBUILD. It costs 200 points.",
+			"Go to the blue stand in the ruins. Rebuilding costs 200 points."
+		)
 	elseif not state.factoryOpen then
 		local near = (state.factoryDistance or math.huge) < 45
 		return {
@@ -203,54 +266,86 @@ function GuideRules.Commander(state: CommanderState): Step
 				then "Stay inside until the bar is full. Your first tank is free."
 				elseif
 					state.mode == "OnFoot" and (state.factoryDistance or 0) > 180
-				then `{controls.board} beside a vehicle. It is a fast ride to your factory.`
+				then `{controls.board} beside a vehicle for a fast ride. Or {string.lower(
+					string.sub(controls.jet, 1, 1)
+				)}{string.sub(controls.jet, 2)} to fly.`
 				elseif state.mode == "Mobility" then "Go to the marker, get out, stand in the ring."
 				else "Follow the marker and stand in the ring.",
 			target = if near then nil else state.factoryPosition,
 			targetName = "FACTORY",
 			progress = state.factoryProgress,
 		}
-	elseif state.tanks == 0 and hasRoom and state.points >= GuideRules.TankCost then
+	elseif
+		not state.hasDriven
+		and state.tanks > 0
+		and state.mode == "OnFoot"
+		and state.station
+		and (state.stationDistance or math.huge) < stationReach
+	then
+		local atStand = (state.stationDistance or math.huge) < GuideRules.AtStand
 		return {
-			id = "buyTank",
-			title = "BUY A TANK",
+			id = "ride",
+			title = "JUMP IN YOUR TANK",
 			detail = if state.shopOpen
-				then "Choose BUY on Tank. It guards your city on its own."
-				else `{controls.shop} to buy a tank. It guards your city on its own.`,
+				then "Pick GET IN. You can get out whenever you like."
+				elseif atStand then `{controls.board}, then pick GET IN.`
+				else "Go to the yellow stand to drive the tank you just got.",
+			target = if atStand or state.shopOpen then nil else state.station,
+			targetName = "VEHICLES",
 		}
+	elseif state.tanks == 0 and hasRoom and state.points >= GuideRules.TankCost and nearShop then
+		return shop(
+			"buyTank",
+			"BUY A TANK",
+			"Pick BUY on Tank. It guards your city.",
+			"Go to the blue stand at your factory. A tank guards your city on its own."
+		)
 	elseif state.gunsHeld < GuideRules.GunGoal and state.freeGun then
 		return {
 			id = "guns",
 			title = `TAKE {GuideRules.GunGoal} GUNS  ({state.gunsHeld}/{GuideRules.GunGoal})`,
-			detail = "Stand in a gun's ring. It fires on its own and earns points.",
+			detail = if state.mode == "Tank" or state.mode == "Mobility"
+				then "Go to a gun, get out and stand in its ring. Guns earn points."
+				else "Stand in a gun's ring. It fires on its own and earns points.",
 			target = state.freeGun,
 			targetName = "GUN",
 			progress = state.gunsHeld / GuideRules.GunGoal,
+		}
+	elseif not state.hasFlown and state.mode == "OnFoot" then
+		return {
+			id = "jet",
+			title = "FLY TO A ROOFTOP",
+			detail = `{controls.jet} to use your jetpack. Roofs are great places to shoot from.`,
 		}
 	elseif
 		not state.kaijuSpotted
 		and state.scouts == 0
 		and hasRoom
 		and state.points >= GuideRules.ScoutCost
+		and worthTheWalk
 	then
-		return {
-			id = "scout",
-			title = "FIND THE KAIJU",
-			detail = `{controls.shop} to buy a scout drone. It finds and tracks {state.kaijuName}.`,
-		}
-	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost then
-		return {
-			id = "upgrade",
-			title = "UPGRADE YOUR FACTORY",
-			detail = `{controls.shop}, pick UPGRADE. Unlocks gunships and more units.`,
-		}
-	elseif hasRoom and state.points >= GuideRules.TankCost then
-		return {
-			id = "army",
-			title = `BUILD YOUR ARMY  ({state.units}/{state.capacity})`,
-			detail = `You have {state.points} points. {controls.shop} to buy more units.`,
-			progress = if state.capacity > 0 then state.units / state.capacity else nil,
-		}
+		return shop(
+			"scout",
+			"FIND THE KAIJU",
+			"Pick BUY on Scout drone.",
+			`Buy a scout drone at your factory. It finds and tracks {state.kaijuName}.`
+		)
+	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost and worthTheWalk then
+		return shop(
+			"upgrade",
+			"UPGRADE YOUR FACTORY",
+			"Pick UPGRADE. It unlocks gunships.",
+			"Go to the blue stand and pick UPGRADE. It unlocks gunships and more units."
+		)
+	elseif hasRoom and state.points >= GuideRules.TankCost and worthTheWalk then
+		local step = shop(
+			"army",
+			`BUILD YOUR ARMY  ({state.units}/{state.capacity})`,
+			"Pick a unit to buy.",
+			`You have {state.points} points to spend at your factory's blue stand.`
+		)
+		step.progress = if state.capacity > 0 then state.units / state.capacity else nil
+		return step
 	elseif not state.hasHitWeakSpot and state.kaijuSpotted then
 		return {
 			id = "strike",
@@ -282,12 +377,15 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	local useSpecial = if state.input == "Touch"
 		then `{controls.special} {special}`
 		else controls.special
+	local power = string.upper(state.powerName)
+	local usePower = if state.input == "Touch" then `{controls.power} {power}` else controls.power
 
 	-- Whoever has broken a core without these attacks does not need telling.
 	local isLearning = state.coresLeft == state.coresTotal
 	local current = state.current
 	local inTown = settlementDistance
-		< GuideRules.InTown + (if current == "smash" or current == "special" then 50 else 0)
+		< GuideRules.InTown
+			+ (if current == "smash" or current == "special" or current == "power" then 50 else 0)
 	local hurtBelow = if current == "rest" then GuideRules.Rested else GuideRules.BadlyHurt
 
 	if state.canRest and (state.health or 1) < hurtBelow and coreDistance > 140 then
@@ -333,7 +431,21 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = `USE YOUR {special}`,
 			detail = if special == "QUAKE"
 				then `{useSpecial}. Hits everything around you.`
-				else `{useSpecial} and aim. Reaches right across the city.`,
+				else `{useSpecial}, then aim. It hits whatever your sights are on.`,
+		}
+	elseif not state.hasUsedPower and inTown and isLearning then
+		return {
+			id = "power",
+			title = `TRY YOUR {power}`,
+			detail = if power == "BOULDER"
+				then `{usePower} to throw a boulder where you aim. Great against guns.`
+				else `{usePower}. It knocks missiles away and stops guns for a moment.`,
+		}
+	elseif state.canCallBrood and not state.hasCalledBrood then
+		return {
+			id = "brood",
+			title = "CALL YOUR PACK",
+			detail = `{controls.brood}. Uses 90 energy. They bite guns and tanks and bring energy back.`,
 		}
 	elseif not state.hasCharged and isLearning then
 		return {
@@ -370,6 +482,10 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 		return state.tier >= 2
 	elseif id == "manGun" then
 		return state.mode == "Turret"
+	elseif id == "ride" then
+		return state.mode == "Tank"
+	elseif id == "jet" then
+		return state.hasFlown
 	end
 	return false
 end
@@ -383,6 +499,10 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 		return state.hasBroken
 	elseif id == "special" then
 		return state.hasUsedSpecial
+	elseif id == "power" then
+		return state.hasUsedPower
+	elseif id == "brood" then
+		return state.hasCalledBrood
 	elseif id == "charge" then
 		return state.hasCharged
 	elseif id == "evolve" then
@@ -395,7 +515,7 @@ end
 function GuideRules.Briefing(isKaiju: boolean, cities: number, place: string): { string }
 	if isKaiju then
 		return {
-			"Smash buildings for energy to evolve.",
+			"Smash buildings for energy. Use it to evolve and call your pack.",
 			"March into a city and break its glowing core.",
 			if cities == 1
 				then "Break the core before time runs out to win."
@@ -404,7 +524,7 @@ function GuideRules.Briefing(isKaiju: boolean, cities: number, place: string): {
 	end
 	return {
 		"Stand in the rings to capture your factory and guns.",
-		"Buy tanks. Shoot the kaiju's glowing spots.",
+		"Drive tanks, fly to rooftops, shoot the kaiju's glowing spots.",
 		`Beat the kaiju, or hold {place} until time runs out.`,
 	}
 end

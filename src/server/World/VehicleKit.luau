@@ -108,6 +108,42 @@ local function buildScout(model: Model): BasePart
 	return body
 end
 
+-- A seat for a commander, and the prompt that puts them in it.
+local function addSeat(
+	model: Model,
+	unit: UnitContract.Definition,
+	at: Vector3
+): (VehicleSeat, ProximityPrompt)
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = VehicleContract.Authoring.DriverSeatName
+	seat.Size = Vector3.new(3.5, 1, 3.5)
+	seat.CFrame = CFrame.new(at)
+	seat.Transparency = 1
+	seat.Anchored = true
+	seat.CanCollide = false
+	seat.CanTouch = false
+	seat.CanQuery = false
+	seat.CastShadow = false
+	seat.HeadsUpDisplay = false
+	seat.Disabled = true
+	seat.Parent = model
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt.Name = VehicleContract.Authoring.DriverPromptName
+	prompt.ActionText =
+		`{if unit.archetype == "Tank" then "Drive" else "Fly"} {string.lower(unit.label)}`
+	prompt.ObjectText = "Your unit"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Factories.TankDriverEntryDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = seat
+	return seat, prompt
+end
+
 function VehicleKit.Build(unit: UnitContract.Definition): Build
 	local archetype = unit.archetype
 	local model = Instance.new("Model")
@@ -185,34 +221,7 @@ function VehicleKit.Build(unit: UnitContract.Definition): Build
 			barrelPart = barrelMesh
 		end
 
-		local seat = Instance.new("VehicleSeat")
-		seat.Name = VehicleContract.Authoring.DriverSeatName
-		seat.Size = Vector3.new(3.5, 1, 3.5)
-		seat.CFrame = CFrame.new(Vector3.new(0, 6.2, 3.1) * unit.scale)
-		seat.Transparency = 1
-		seat.Anchored = true
-		seat.CanCollide = false
-		seat.CanTouch = false
-		seat.CanQuery = false
-		seat.CastShadow = false
-		seat.HeadsUpDisplay = false
-		seat.Disabled = true
-		seat.Parent = model
-		driverSeat = seat
-
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Style = Enum.ProximityPromptStyle.Custom
-		prompt.Name = VehicleContract.Authoring.DriverPromptName
-		prompt.ActionText = `Drive {string.lower(unit.label)}`
-		prompt.ObjectText = "Your unit"
-		prompt.KeyboardKeyCode = Enum.KeyCode.E
-		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = Config.Factories.TankDriverEntryDistance
-		prompt.RequiresLineOfSight = false
-		prompt.Enabled = false
-		prompt.Parent = seat
-		driverPrompt = prompt
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * unit.scale)
 	else
 		local body = makePart(
 			model,
@@ -259,6 +268,7 @@ function VehicleKit.Build(unit: UnitContract.Definition): Build
 		local crossRotor = rotor:Clone()
 		crossRotor.CFrame = rotor.CFrame * CFrame.Angles(0, math.pi / 2, 0)
 		crossRotor.Parent = model
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 0.4, -3))
 	end
 	model.PrimaryPart = root
 	for _, descendant in model:GetDescendants() do

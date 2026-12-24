@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
@@ -236,7 +237,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("defeating the kaiju ends the round", 10, function()
 				return roundService:GetPhase() == "Results"
 			end)
-			expect("the next round starts with one kaiju and one commander", 60, function()
+			expect("the next round starts with one kaiju and one commander", 90, function()
 				if roundService:GetPhase() ~= "Active" then
 					return false
 				end
@@ -331,7 +332,22 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("standing at the factory opens the shop with a free tank", 14, function()
 				return shop:GetAttribute(shopAttribute.Open) == true and stock("Tank") == 1
 			end)
+			-- Buying means going to the stand: from across town it does nothing.
 			local purse = pointsOf(human)
+			humanRoot.CFrame = cityGun:GetPivot() * CFrame.new(9, 4, 9)
+			task.wait(0.4)
+			testRemote:FireClient(
+				human,
+				{ command = "unit", request = { action = "buy", unit = "Scout" } }
+			)
+			task.wait(0.8)
+			expect("the shop sells nothing to somebody across town", 0, function()
+				return stock("Scout") == 0
+			end)
+			humanRoot.CFrame = CFrame.new(
+				(shop:GetAttribute(shopAttribute.Console) :: Vector3) + Vector3.new(0, 4, 0)
+			)
+			task.wait(0.6)
 			testRemote:FireClient(
 				human,
 				{ command = "unit", request = { action = "buy", unit = "Scout" } }
@@ -485,10 +501,9 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			-- Both plain shots above must be in, or the blaster is still cooling down.
 			task.wait(1.2)
 			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
-			testRemote:FireClient(
-				human,
-				{ command = "human_fire", shots = 1, target = (weakSpot :: BasePart).Position }
-			)
+			-- Aimed at the part as the shooter sees it: held up here the kaiju plays its
+			-- falling animation, and the spot has moved on by the time a point arrives.
+			testRemote:FireClient(human, { command = "human_fire", shots = 1, part = weakSpot })
 			expect("one shot on a weak spot does more than a plain hit", 3, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health
 					<= beforeSpot
@@ -508,11 +523,18 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				local humanoid = humanoidOf(human)
 				return humanoid ~= nil and humanoid.Health <= 0
 			end)
-			expect("the commander redeploys in their city", 25, function()
+			local fellAt = os.clock()
+			expect("the commander redeploys in their city", 35, function()
 				return human.Character ~= fallen
 					and isDeployed(human, PlayerRole.Human)
 					and flatDistance(rootOf(human).Position, (assigned :: any).center)
 						< (assigned :: any).radius
+			end)
+
+			expect("after sitting out for the respawn time", 0, function()
+				return os.clock() - fellAt >= RespawnRules.FirstSeconds - 2
+			end, function()
+				return `{os.clock() - fellAt} seconds`
 			end)
 
 			-- Nothing carries over into the next round.
@@ -521,7 +543,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("that round ends too", 10, function()
 				return roundService:GetPhase() ~= "Active"
 			end)
-			expect("another round follows", 60, function()
+			expect("another round follows", 90, function()
 				return roundService:GetPhase() == "Active"
 			end)
 			expect("last round's guns belong to nobody", 1, function()
@@ -567,7 +589,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				end
 			end
 			local commanders = {} :: { Player }
-			expect("the round has one kaiju and two commanders", 70, function()
+			expect("the round has one kaiju and two commanders", 100, function()
 				table.clear(commanders)
 				local attackers = 0
 				for _, player in Players:GetPlayers() do
@@ -737,7 +759,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("the kaiju leaving ends the round", 20, function()
 				return #Players:GetPlayers() == 2 and roundService:GetPhase() ~= "Active"
 			end)
-			expect("the remaining pair get a new round", 60, function()
+			expect("the remaining pair get a new round", 90, function()
 				local a, b = evacuee, host
 				return roundService:GetPhase() == "Active"
 					and (
@@ -750,7 +772,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local departing = if isDeployed(evacuee, PlayerRole.Kaiju) then evacuee else host
 			local ended = humanoidOf(departing) :: Humanoid
 			ended.Health = 0
-			expect("the last countdown begins", 40, function()
+			expect("the last countdown begins", 60, function()
 				return roundService:GetPhase() == "Countdown"
 			end)
 			-- Long enough for another copy of the game to start.

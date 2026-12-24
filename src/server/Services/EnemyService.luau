@@ -22,7 +22,9 @@ export type Target = {
 
 export type TargetProvider = {
 	GetTargets: (self: any) -> { Target },
-	Damage: (self: any, enemyId: string, amount: number) -> boolean,
+	Damage: (self: any, enemyId: string, amount: number, attacker: Player?) -> boolean,
+	-- Stops it dead for a while. Not everything can be.
+	Stun: ((self: any, enemyId: string, seconds: number) -> ())?,
 }
 
 type SensedTarget = {
@@ -732,14 +734,22 @@ function EnemyService:GetTargets(): { Target }
 	return targets
 end
 
-function EnemyService:Damage(enemyId: string, amount: number): boolean
+function EnemyService:Stun(enemyId: string, seconds: number)
+	for _, provider in self._targetProviders do
+		if provider.Stun then
+			provider:Stun(enemyId, seconds)
+		end
+	end
+end
+
+function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?): boolean
 	local record = self._records[enemyId]
 	if amount <= 0 or amount ~= amount then
 		return false
 	end
 	if not record then
 		for _, provider in self._targetProviders do
-			if provider:Damage(enemyId, amount) then
+			if provider:Damage(enemyId, amount, attacker) then
 				return true
 			end
 		end

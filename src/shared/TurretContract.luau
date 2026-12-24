@@ -36,6 +36,8 @@ TurretContract.Attribute = table.freeze({
 	SupportStructureId = "SupportStructureId",
 	IsRuntimePlaced = "IsRuntimePlaced",
 	PilotUserId = "PilotUserId",
+	-- Server time until which it is stunned.
+	StunnedUntil = "StunnedUntil",
 })
 
 TurretContract.Aim = table.freeze({

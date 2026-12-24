@@ -23,6 +23,7 @@
 /exports/models/*.glb
 /exports/models/citykit/
 /exports/models/kaiju/
+/exports/models/props/
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga

@@ -1,37 +1,84 @@
 --!strict
 
-local ContextActionService = game:GetService("ContextActionService")
-local Debris = game:GetService("Debris")
+-- Turns a player's attack buttons into requests, and shows the attack at once
+-- instead of waiting for the server to agree. The server decides what was hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
+local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
+local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
+local ControlMode = require(script.Parent.Parent.ControlMode)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
+local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
+local Sights = require(script.Parent.Parent.Sights)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local Types = require(ReplicatedStorage.Shared.Types)
-local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
-local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
-local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
-local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 
 type AbilityResult = Types.AbilityResult
+export type Ability = {
+	id: string,
+	label: string,
+	wait: number,
+	length: number,
+	-- Why it cannot be used, other than still recovering.
+	problem: string?,
+}
 
-local ACTION_BASIC_ATTACK = "KaijuBasicAttack"
-local ACTION_CHARGE = "KaijuCharge"
-local ACTION_BEAM = "KaijuEnergyBeam"
-local ACTION_HUMAN_FIRE = "HumanBlasterFire"
-local TOUCH_BUTTON_MIN_SIZE = 72
-local TOUCH_BUTTON_MAX_SIZE = 96
-local TOUCH_BUTTON_FRAME_HEIGHT_RATIO = 0.25
-local TOUCH_BUTTON_GAP_RATIO = 0.16
+local KEY = Enum.KeyCode
+local combat = Config.Combat
 local player = Players.LocalPlayer
 
 local CombatController = {}
 CombatController.__index = CombatController
+
+local function activeKind(): KaijuRoster.Kind
+	return KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
+end
+
+local function number(attribute: string): number
+	local value = player:GetAttribute(attribute)
+	return if type(value) == "number" then value else 0
+end
+
+local function cooldownOf(id: string): number
+	local kind = activeKind()
+	if id == "smash" then
+		return combat.BasicAttackCooldownSeconds
+	elseif id == "charge" then
+		return combat.ChargeCooldownSeconds
+	elseif id == "special" then
+		return if kind.special == "Quake"
+			then combat.QuakeCooldownSeconds
+			else combat.BeamCooldownSeconds
+	elseif id == "power" then
+		return if kind.power == "Boulder"
+			then combat.BoulderCooldownSeconds
+			else combat.ClapCooldownSeconds
+	end
+	return BroodContract.CooldownSeconds
+end
+
+-- What the server calls it, and the slot it takes up here.
+local SLOTS: { [string]: string } = {
+	basic = "smash",
+	charge = "charge",
+	beam = "special",
+	quake = "special",
+	power = "power",
+	brood = "brood",
+}
 
 function CombatController.new(
 	abilityRequestRemote: RemoteEvent,
@@ -39,383 +86,184 @@ function CombatController.new(
 	aimController: any
 )
 	local self = setmetatable({}, CombatController)
-
 	self._abilityRequestRemote = abilityRequestRemote
 	self._abilityResultRemote = abilityResultRemote
 	self._aimController = aimController
-	self._chargeCooldownVisualToken = 0
-	self._beamCooldownVisualToken = 0
-	self._beamChannelToken = 0
-	self._activeBeamSequence = nil :: number?
-	self._beamVisual = nil :: any
 	self._sequence = 0
-	self._lastRequestedAt = -math.huge
-	self._lastChargeRequestedAt = -math.huge
+	self._usedAt = {} :: { [string]: number }
 	self._plantedUntil = -math.huge
-	self._lastBeamRequestedAt = -math.huge
-	self._lastHumanFireRequestedAt = -math.huge
-	self._predictedSmashSequence = nil :: number?
+	self._beamSequence = nil :: number?
+	self._beamDirection = nil :: Vector3?
+	self._beamFiresAt = 0
+	self._beamSentAt = 0
+	self._walkSpeed = nil :: number?
+	self._predictedSmash = nil :: number?
 	self._poser = KaijuPoser.new()
-	self._kindConnection = nil :: RBXScriptConnection?
-	self._jumpLayoutConnections = {} :: { RBXScriptConnection }
-	self._playerGuiDescendantAddedConnection = nil :: RBXScriptConnection?
-	self._resultConnection = nil :: RBXScriptConnection?
-	self._touchLayoutConnection = nil :: RBXScriptConnection?
-	self._touchLayoutPositionConnection = nil :: RBXScriptConnection?
-	self._roleConnection = nil :: RBXScriptConnection?
-	self._roundConnection = nil :: RBXScriptConnection?
-	self._vehicleConnection = nil :: RBXScriptConnection?
-	self._turretPilotConnection = nil :: RBXScriptConnection?
-	self._mobilityConnection = nil :: RBXScriptConnection?
-	self._aimReticleGui = nil :: ScreenGui?
-	self._reticleRenderConnection = nil :: RBXScriptConnection?
-	self._actionsBound = false
+	self._pad = nil :: any
+	self._reticle = nil :: ScreenGui?
+	self._reticleConnection = nil :: RBXScriptConnection?
+	self._hitMarker = nil :: Frame?
+	self._hitTween = nil :: Tween?
+	self._connections = {} :: { RBXScriptConnection }
 	self._beamVisual = BeamVisual.new(function()
-		self:_pulseCamera(3.5, 0.025, 0.11)
+		CameraShake.Add(0.05)
 	end)
-
 	return self
 end
 
-function CombatController:_createAimReticle()
-	if self._aimReticleGui then
-		return
-	end
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	if not playerGui then
-		return
-	end
+function CombatController:_nextSequence(): number
+	self._sequence += 1
+	return self._sequence
+end
 
+function CombatController:_remaining(id: string): number
+	return math.max(0, cooldownOf(id) - (os.clock() - (self._usedAt[id] or -math.huge)))
+end
+
+-- Marks an attack as used. False while it is recovering, or while the body is
+-- busy with a blow that has not landed yet.
+function CombatController:_use(id: string): boolean
+	if
+		not PlayerRole.IsKaiju(player)
+		or self:_remaining(id) > 0
+		or os.clock() < self._plantedUntil
+	then
+		return false
+	end
+	self._usedAt[id] = os.clock()
+	return true
+end
+
+-- The sights: a dot with a ring for a kaiju, a cross for a commander, and four
+-- ticks that snap in when a shot lands.
+function CombatController:_createReticle()
+	if self._reticle then
+		return
+	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "CombatAimHud"
 	-- Same origin as the camera viewport, so an aim point needs no conversion.
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 15
-
 	local reticle = Instance.new("Frame")
 	reticle.Name = "AimReticle"
 	reticle.AnchorPoint = Vector2.new(0.5, 0.5)
-	reticle.Position = UDim2.fromScale(0.5, 0.5)
-	reticle.Size = UDim2.fromOffset(26, 26)
+	reticle.Size = UDim2.fromOffset(44, 44)
 	reticle.BackgroundTransparency = 1
-	reticle.Active = false
 	reticle.Parent = gui
 
-	for _, definition in
-		{
-			{ name = "Top", position = UDim2.fromOffset(12, 1), size = UDim2.fromOffset(2, 7) },
-			{ name = "Bottom", position = UDim2.fromOffset(12, 18), size = UDim2.fromOffset(2, 7) },
-			{ name = "Left", position = UDim2.fromOffset(1, 12), size = UDim2.fromOffset(7, 2) },
-			{ name = "Right", position = UDim2.fromOffset(18, 12), size = UDim2.fromOffset(7, 2) },
-		}
-	do
+	local function bar(parent: Instance, size: UDim2, position: UDim2, color: Color3): Frame
 		local line = Instance.new("Frame")
-		line.Name = definition.name
-		line.Position = definition.position
-		line.Size = definition.size
-		line.BackgroundColor3 = Color3.fromRGB(230, 249, 255)
-		line.BackgroundTransparency = 0.12
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Size = size
+		line.Position = position
+		line.BackgroundColor3 = color
 		line.BorderSizePixel = 0
-		line.Parent = reticle
+		local edge = Instance.new("UIStroke")
+		edge.Color = Color3.fromRGB(8, 14, 24)
+		edge.Transparency = 0.45
+		edge.Parent = line
+		line.Parent = parent
+		return line
 	end
-
-	gui.Parent = playerGui
-	self._aimReticleGui = gui
-	self._reticleRenderConnection = RunService.RenderStepped:Connect(function()
-		-- Only show a sight when there is something to aim at.
+	local pale = Color3.fromRGB(236, 250, 255)
+	local dot = bar(reticle, UDim2.fromOffset(5, 5), UDim2.fromScale(0.5, 0.5), pale)
+	local dotCorner = Instance.new("UICorner")
+	dotCorner.CornerRadius = UDim.new(1, 0)
+	dotCorner.Parent = dot
+	if PlayerRole.IsKaiju(player) then
+		local ring = Instance.new("Frame")
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.fromOffset(38, 38)
+		ring.BackgroundTransparency = 1
+		local ringCorner = Instance.new("UICorner")
+		ringCorner.CornerRadius = UDim.new(1, 0)
+		ringCorner.Parent = ring
+		local ringStroke = Instance.new("UIStroke")
+		ringStroke.Color = activeKind().accent:Lerp(Color3.new(1, 1, 1), 0.45)
+		ringStroke.Thickness = 2.5
+		ringStroke.Transparency = 0.15
+		ringStroke.Parent = ring
+		ring.Parent = reticle
+	else
+		for _, side in
+			{ Vector2.new(0, -1), Vector2.new(0, 1), Vector2.new(-1, 0), Vector2.new(1, 0) }
+		do
+			bar(
+				reticle,
+				if side.X == 0 then UDim2.fromOffset(2, 8) else UDim2.fromOffset(8, 2),
+				UDim2.new(0.5, side.X * 13, 0.5, side.Y * 13),
+				pale
+			)
+		end
+	end
+	local marker = Instance.new("Frame")
+	marker.Name = "HitMarker"
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	marker.Position = UDim2.fromScale(0.5, 0.5)
+	marker.Size = UDim2.fromScale(1, 1)
+	marker.BackgroundTransparency = 1
+	marker.Visible = false
+	for _, corner in
+		{ Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) }
+	do
+		local tick = bar(
+			marker,
+			UDim2.fromOffset(3, 13),
+			UDim2.fromScale(0.5 + corner.X * 0.36, 0.5 + corner.Y * 0.36),
+			Color3.fromRGB(255, 214, 96)
+		)
+		tick.Rotation = corner.X * corner.Y * -45
+	end
+	marker.Parent = reticle
+	gui.Parent = player:WaitForChild("PlayerGui")
+	self._reticle = gui
+	self._hitMarker = marker
+	self._reticleConnection = RunService.RenderStepped:Connect(function(dt)
 		gui.Enabled = player:GetAttribute("RoundActive") == true and not PanelState.IsOpen()
 		if gui.Enabled then
 			local point = self._aimController:GetAimViewportPoint()
 			reticle.Position = UDim2.fromOffset(point.X, point.Y)
 		end
+		self:_step(dt)
 	end)
 end
 
-function CombatController:_destroyAimReticle()
-	if self._reticleRenderConnection then
-		self._reticleRenderConnection:Disconnect()
-		self._reticleRenderConnection = nil
+function CombatController:_destroyReticle()
+	if self._reticleConnection then
+		self._reticleConnection:Disconnect()
+		self._reticleConnection = nil
 	end
-	if self._aimReticleGui then
-		self._aimReticleGui:Destroy()
-		self._aimReticleGui = nil
+	if self._reticle then
+		self._reticle:Destroy()
+		self._reticle = nil
+		self._hitMarker = nil
 	end
 end
 
-function CombatController:_requestHumanFire()
-	local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-	local activeTurretId = player:GetAttribute("ActiveTurretId")
-	local activeMobilityId = player:GetAttribute("ActiveMobilityVehicleId")
-	if
-		not PlayerRole.IsHuman(player)
-		or (type(activeVehicleId) == "string" and activeVehicleId ~= "")
-		or (type(activeTurretId) == "string" and activeTurretId ~= "")
-		or (type(activeMobilityId) == "string" and activeMobilityId ~= "")
-	then
+-- The small snap that says "that hit".
+function CombatController:_markHit()
+	local marker = self._hitMarker
+	if not marker then
 		return
 	end
-	local now = os.clock()
-	if now - self._lastHumanFireRequestedAt < Config.Combat.HumanFireCooldownSeconds then
-		return
+	if self._hitTween then
+		self._hitTween:Cancel()
 	end
-
-	self._lastHumanFireRequestedAt = now
-	self._sequence += 1
-	self._abilityRequestRemote:FireServer({
-		abilityId = "humanFire",
-		sequence = self._sequence,
-		aimDirection = self._aimController:GetAimDirection(),
-	})
-end
-
-local function activeKind(): KaijuRoster.Kind
-	return KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
-end
-
-local function specialCooldown(): number
-	return if activeKind().special == "Quake"
-		then Config.Combat.QuakeCooldownSeconds
-		else Config.Combat.BeamCooldownSeconds
-end
-
--- The third attack is whatever this kaiju is known for.
-function CombatController:_requestSpecial()
-	if activeKind().special == "Quake" then
-		self:_requestQuake()
-	else
-		self:_requestBeam()
-	end
-end
-
-function CombatController:_requestQuake()
-	local character = player.Character
-	if not PlayerRole.IsKaiju(player) or not character then
-		return
-	end
-	local now = os.clock()
-	if now - self._lastBeamRequestedAt < Config.Combat.QuakeCooldownSeconds then
-		return
-	end
-	self._lastBeamRequestedAt = now
-	self._sequence += 1
-	self._abilityRequestRemote:FireServer({ abilityId = "quake", sequence = self._sequence })
-	local center = CombatVisuals.QuakeWindup(character)
-	self:_plant(character)
-	self._poser:Play(character, "Quake", function()
-		CombatVisuals.Quake(character, center)
-		self:_pulseCamera(9, 0.06, 0.4)
-	end)
-	self:_startBeamCooldownVisual()
-end
-
--- Both fists are in the air: the kaiju stands still until they land, so the quake
--- goes off under it and where the warning showed.
-function CombatController:_plant(character: Model)
-	self._plantedUntil = os.clock() + Config.Combat.QuakeWindupSeconds
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.WalkSpeed == 0 then
-		return
-	end
-	local speed = humanoid.WalkSpeed
-	humanoid.WalkSpeed = 0
-	task.delay(Config.Combat.QuakeWindupSeconds + 0.1, function()
-		-- An evolution may have set a new speed meanwhile; leave that alone.
-		if humanoid.Parent and humanoid.WalkSpeed == 0 then
-			humanoid.WalkSpeed = speed
-		end
-	end)
-end
-
-function CombatController:_requestBeam()
-	if not PlayerRole.IsKaiju(player) then
-		return
-	end
-	local now = os.clock()
-	if now - self._lastBeamRequestedAt < Config.Combat.BeamCooldownSeconds then
-		return
-	end
-
-	self._lastBeamRequestedAt = now
-	self._sequence += 1
-	local sequence = self._sequence
-	local aimDirection = self._aimController:GetAimDirection()
-	self._abilityRequestRemote:FireServer({
-		abilityId = "beam",
-		sequence = sequence,
-		aimDirection = aimDirection,
-	})
-	self._activeBeamSequence = sequence
-	self._beamChannelToken += 1
-	local channelToken = self._beamChannelToken
-	task.spawn(function()
-		local endsAt = os.clock() + Config.Combat.BeamDurationSeconds
-		while
-			self._beamChannelToken == channelToken
-			and self._activeBeamSequence == sequence
-			and os.clock() < endsAt
-		do
-			task.wait(Config.Combat.BeamAimUpdateIntervalSeconds)
-			if self._beamChannelToken ~= channelToken then
-				break
-			end
-			self._abilityRequestRemote:FireServer({
-				abilityId = "beamAim",
-				sequence = sequence,
-				aimDirection = self._aimController:GetAimDirection(),
-			})
-		end
-	end)
-	self:_emitBeamMuzzleFeedback(aimDirection)
-	if player.Character then
-		self._poser:Play(player.Character, "Beam")
-	end
-	local head = player.Character and player.Character:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		Sfx.Play("BeamStart", head.Position)
-	end
-	self:_startBeamCooldownVisual()
-end
-
--- Seconds until charge and the special can be used again.
-function CombatController:GetCooldowns(): (number, number)
-	local now = os.clock()
-	return math.max(0, Config.Combat.ChargeCooldownSeconds - (now - self._lastChargeRequestedAt)),
-		math.max(0, specialCooldown() - (now - self._lastBeamRequestedAt))
-end
-
-function CombatController:_requestBasicAttack()
-	if not PlayerRole.IsKaiju(player) then
-		return
-	end
-	local now = os.clock()
-	if
-		now - self._lastRequestedAt < Config.Combat.BasicAttackCooldownSeconds
-		-- A swing now would replace the quake it is in the middle of.
-		or now < self._plantedUntil
-	then
-		return
-	end
-
-	self._lastRequestedAt = now
-	self._sequence += 1
-	local sequence = self._sequence
-	local character = player.Character
-	self._predictedSmashSequence = sequence
-	if not character then
-		self._abilityRequestRemote:FireServer({
-			abilityId = "basic",
-			sequence = sequence,
-			aimDirection = self._aimController:GetAimDirection(),
-		})
-		return
-	end
-
-	self._poser:Play(character, "Smash", function()
-		if
-			self._predictedSmashSequence == sequence
-			and player.Character == character
-			and PlayerRole.IsKaiju(player)
-		then
-			self._abilityRequestRemote:FireServer({
-				abilityId = "basic",
-				sequence = sequence,
-				aimDirection = self._aimController:GetAimDirection(),
-			})
-		end
-	end)
-end
-
-function CombatController:_resetBeamCooldownVisual()
-	self._beamCooldownVisualToken += 1
-	ContextActionService:SetTitle(ACTION_BEAM, activeKind().specialLabel)
-	local button = ContextActionService:GetButton(ACTION_BEAM)
-	if button and button:IsA("ImageButton") then
-		button.ImageTransparency = 0
-	end
-end
-
-function CombatController:_startBeamCooldownVisual()
-	self._beamCooldownVisualToken += 1
-	local visualToken = self._beamCooldownVisualToken
-
-	task.spawn(function()
-		while visualToken == self._beamCooldownVisualToken do
-			local remaining = specialCooldown() - (os.clock() - self._lastBeamRequestedAt)
-			if remaining <= 0 then
-				break
-			end
-
-			ContextActionService:SetTitle(ACTION_BEAM, string.format("%.1f", remaining))
-			local button = ContextActionService:GetButton(ACTION_BEAM)
-			if button and button:IsA("ImageButton") then
-				button.ImageTransparency = 0.42
-			end
-			task.wait(0.1)
-		end
-
-		if visualToken == self._beamCooldownVisualToken then
-			self:_resetBeamCooldownVisual()
-		end
-	end)
-end
-
-function CombatController:_requestCharge()
-	if not PlayerRole.IsKaiju(player) then
-		return
-	end
-	local now = os.clock()
-	if
-		now - self._lastChargeRequestedAt < Config.Combat.ChargeCooldownSeconds
-		or now < self._plantedUntil
-	then
-		return
-	end
-
-	self._lastChargeRequestedAt = now
-	self._sequence += 1
-	self._abilityRequestRemote:FireServer({
-		abilityId = "charge",
-		sequence = self._sequence,
-		aimDirection = self._aimController:GetAimDirection(),
-	})
-	if player.Character then
-		self._poser:Play(player.Character, "Charge")
-	end
-	self:_startChargeCooldownVisual()
-end
-
-function CombatController:_resetChargeCooldownVisual()
-	self._chargeCooldownVisualToken += 1
-	ContextActionService:SetTitle(ACTION_CHARGE, "CHARGE")
-	local button = ContextActionService:GetButton(ACTION_CHARGE)
-	if button and button:IsA("ImageButton") then
-		button.ImageTransparency = 0
-	end
-end
-
-function CombatController:_startChargeCooldownVisual()
-	self._chargeCooldownVisualToken += 1
-	local visualToken = self._chargeCooldownVisualToken
-
-	task.spawn(function()
-		while visualToken == self._chargeCooldownVisualToken do
-			local remaining = Config.Combat.ChargeCooldownSeconds
-				- (os.clock() - self._lastChargeRequestedAt)
-			if remaining <= 0 then
-				break
-			end
-
-			ContextActionService:SetTitle(ACTION_CHARGE, string.format("%.1f", remaining))
-			local button = ContextActionService:GetButton(ACTION_CHARGE)
-			if button and button:IsA("ImageButton") then
-				button.ImageTransparency = 0.42
-			end
-			task.wait(0.1)
-		end
-
-		if visualToken == self._chargeCooldownVisualToken then
-			self:_resetChargeCooldownVisual()
+	marker.Visible = true
+	marker.Size = UDim2.fromScale(1.5, 1.5)
+	local tween = TweenService:Create(
+		marker,
+		TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Size = UDim2.fromScale(0.95, 0.95) }
+	)
+	self._hitTween = tween
+	tween:Play()
+	task.delay(0.24, function()
+		if self._hitTween == tween then
+			marker.Visible = false
 		end
 	end)
 end
@@ -433,599 +281,642 @@ function CombatController:_pulseCamera(
 		return
 	end
 
+	-- From wherever the view is now, so one pulse can take over from another.
+	local rest = if PlayerRole.IsKaiju(player)
+		then Config.StarterKaiju.CameraFieldOfView
+		else Config.Human.CameraFieldOfView
 	local outward = TweenService:Create(camera, TweenInfo.new(kickSeconds, Enum.EasingStyle.Quad), {
-		FieldOfView = Config.StarterKaiju.CameraFieldOfView + fieldOfViewKick,
+		FieldOfView = rest + fieldOfViewKick,
 	})
 	local inward = TweenService:Create(
 		camera,
 		TweenInfo.new(settleSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{
-			FieldOfView = Config.StarterKaiju.CameraFieldOfView,
+			FieldOfView = rest,
 		}
 	)
 	outward:Play()
-	outward.Completed:Once(function()
-		inward:Play()
+	outward.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed then
+			inward:Play()
+		end
 	end)
 end
 
-function CombatController:_emitBeamMuzzleFeedback(aimDirection: Vector3)
+-- Commander ---------------------------------------------------------------
+
+function CombatController:_fire()
+	if not PlayerRole.IsHuman(player) or ControlMode.Get() ~= "OnFoot" then
+		return
+	end
+	local weapon = WeaponContract.Equipped(player)
+	local now = os.clock()
+	if now - (self._usedAt.fire or -math.huge) < weapon.cooldown then
+		return
+	end
+	self._usedAt.fire = now
+	self._aimController:FaceFor(1.4)
+	HeldWeapon.Fire(player)
+	self._abilityRequestRemote:FireServer({
+		abilityId = "humanFire",
+		sequence = self:_nextSequence(),
+		aimDirection = self._aimController:GetAimDirection(),
+		aimPoint = self._aimController:GetAimPoint(),
+	})
+	if weapon.id ~= WeaponContract.Default then
+		self:_pulseCamera(-3, 0.03, 0.16)
+		CameraShake.Add(0.22)
+	end
+end
+
+-- Seconds until the weapon in hand can fire again, and how long that takes.
+function CombatController:GetWeaponWait(): (number, number)
+	local weapon = WeaponContract.Equipped(player)
+	return math.max(0, weapon.cooldown - (os.clock() - (self._usedAt.fire or -math.huge))),
+		weapon.cooldown
+end
+
+function CombatController:_nextWeapon()
+	local weapon = WeaponContract.Next(player)
+	if weapon ~= WeaponContract.Equipped(player) then
+		Sfx.Play("Click")
+		self._abilityRequestRemote:FireServer({
+			abilityId = "weapon",
+			sequence = self:_nextSequence(),
+			weapon = weapon.id,
+		})
+	end
+end
+
+-- Kaiju -------------------------------------------------------------------
+
+function CombatController:_smash()
+	if not self:_use("smash") then
+		return
+	end
+	local sequence = self:_nextSequence()
 	local character = player.Character
-	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-	if not rootPart or not rootPart:IsA("BasePart") then
-		return
+	self._predictedSmash = sequence
+	self._aimController:FaceFor(0.75)
+	local function land()
+		if self._predictedSmash == sequence and PlayerRole.IsKaiju(player) then
+			self._abilityRequestRemote:FireServer({
+				abilityId = "basic",
+				sequence = sequence,
+				aimDirection = self._aimController:GetAimDirection(),
+			})
+		end
 	end
-
-	local shell = character:FindFirstChild(KaijuRoster.ShellName)
-	local muzzle = shell and shell:FindFirstChild("Muzzle")
-	local origin = if muzzle and muzzle:IsA("BasePart")
-		then muzzle.Position + aimDirection * (muzzle.Size.Z * 0.5)
-		else rootPart.Position
-			+ Vector3.new(0, Config.Combat.BeamOriginHeight, 0)
-			+ aimDirection * 5
-
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "BeamMuzzleBurst"
-	attachment.Position = origin
-	attachment.Parent = workspace.Terrain
-
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "BeamChargeSparks"
-	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(250, 226, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 78, 255)),
-	})
-	emitter.LightEmission = 1
-	emitter.Lifetime = NumberRange.new(0.12, 0.22)
-	emitter.Speed = NumberRange.new(10, 18)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Rate = 0
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1.2),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Parent = attachment
-	emitter:Emit(26)
-
-	local light = Instance.new("PointLight")
-	light.Name = "BeamMuzzleLight"
-	light.Color = Color3.fromRGB(204, 128, 255)
-	light.Brightness = 4
-	light.Range = 22
-	light.Shadows = false
-	light.Parent = attachment
-	TweenService:Create(
-		light,
-		TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Brightness = 0, Range = 5 }
-	):Play()
-	Debris:AddItem(attachment, 0.45)
-end
-
-local function styleTouchButton(button: ImageButton, color: Color3, buttonSize: number)
-	button.AnchorPoint = Vector2.zero
-	button.Size = UDim2.fromOffset(buttonSize, buttonSize)
-	button.ImageColor3 = color
-
-	local stroke = button:FindFirstChild("KaijuButtonStroke")
-	if not stroke then
-		stroke = Instance.new("UIStroke")
-		stroke.Name = "KaijuButtonStroke"
-		stroke.Color = Color3.fromRGB(235, 248, 245)
-		stroke.Thickness = 3
-		stroke.Transparency = 0.2
-		stroke.Parent = button
-	end
-
-	local corner = button:FindFirstChild("KaijuButtonCorner")
-	if not corner then
-		corner = Instance.new("UICorner")
-		corner.Name = "KaijuButtonCorner"
-		corner.CornerRadius = UDim.new(1, 0)
-		corner.Parent = button
-	end
-end
-
-local function overlapsGuiObject(
-	localPosition: Vector2,
-	buttonSize: number,
-	buttonFrame: GuiObject,
-	other: GuiObject,
-	clearance: number
-): boolean
-	if not other.Visible or other.AbsoluteSize.X <= 0 or other.AbsoluteSize.Y <= 0 then
-		return false
-	end
-
-	local buttonTopLeft = buttonFrame.AbsolutePosition + localPosition
-	local buttonBottomRight = buttonTopLeft + Vector2.new(buttonSize, buttonSize)
-	local clearanceVector = Vector2.new(clearance, clearance)
-	local otherTopLeft = other.AbsolutePosition - clearanceVector
-	local otherBottomRight = other.AbsolutePosition + other.AbsoluteSize + clearanceVector
-
-	return buttonTopLeft.X < otherBottomRight.X
-		and buttonBottomRight.X > otherTopLeft.X
-		and buttonTopLeft.Y < otherBottomRight.Y
-		and buttonBottomRight.Y > otherTopLeft.Y
-end
-
-function CombatController:_layoutTouchButtons()
-	local smashButton = ContextActionService:GetButton(ACTION_BASIC_ATTACK)
-	local chargeButton = ContextActionService:GetButton(ACTION_CHARGE)
-	local beamButton = ContextActionService:GetButton(ACTION_BEAM)
-	if
-		not smashButton
-		or not smashButton:IsA("ImageButton")
-		or not chargeButton
-		or not chargeButton:IsA("ImageButton")
-		or not beamButton
-		or not beamButton:IsA("ImageButton")
-	then
-		return
-	end
-	smashButton.Name = "SmashTouchButton"
-	chargeButton.Name = "ChargeTouchButton"
-	beamButton.Name = "BeamTouchButton"
-
-	local buttonFrame = smashButton.Parent
-	if not buttonFrame or not buttonFrame:IsA("GuiObject") then
-		return
-	end
-
-	local frameSize = buttonFrame.AbsoluteSize
-	local buttonSize = math.clamp(
-		math.round(frameSize.Y * TOUCH_BUTTON_FRAME_HEIGHT_RATIO),
-		TOUCH_BUTTON_MIN_SIZE,
-		TOUCH_BUTTON_MAX_SIZE
-	)
-	local gap = math.max(12, math.round(buttonSize * TOUCH_BUTTON_GAP_RATIO))
-	local margin = gap
-	local rightColumnX = math.max(margin, math.round(frameSize.X - margin - buttonSize))
-	local bottomRowY = math.max(margin, math.round(frameSize.Y - margin - buttonSize))
-	local requiredSideBySideWidth = buttonSize * 3 + gap * 2 + margin * 2
-
-	local smashPosition = Vector2.new(rightColumnX, bottomRowY)
-	local chargePosition: Vector2
-	local beamPosition: Vector2
-	if frameSize.X >= requiredSideBySideWidth then
-		chargePosition = Vector2.new(rightColumnX - buttonSize - gap, bottomRowY)
-		beamPosition = Vector2.new(rightColumnX - (buttonSize + gap) * 2, bottomRowY)
+	if character then
+		self._poser:Play(character, "Smash", land)
 	else
-		chargePosition = Vector2.new(rightColumnX, math.max(margin, bottomRowY - buttonSize - gap))
-		beamPosition =
-			Vector2.new(rightColumnX, math.max(margin, bottomRowY - (buttonSize + gap) * 2))
-	end
-
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local jumpButton = playerGui and playerGui:FindFirstChild("JumpButton", true)
-	if
-		jumpButton
-		and jumpButton:IsA("GuiObject")
-		and (
-			overlapsGuiObject(smashPosition, buttonSize, buttonFrame, jumpButton, gap)
-			or overlapsGuiObject(chargePosition, buttonSize, buttonFrame, jumpButton, gap)
-			or overlapsGuiObject(beamPosition, buttonSize, buttonFrame, jumpButton, gap)
-		)
-	then
-		local jumpLeftInFrame = jumpButton.AbsolutePosition.X - buttonFrame.AbsolutePosition.X
-		local screenLeftInFrame = -buttonFrame.AbsolutePosition.X
-		local smashLeftOfJumpX = math.round(jumpLeftInFrame - gap - buttonSize)
-		local chargeLeftOfJumpX = smashLeftOfJumpX - buttonSize - gap
-		local beamLeftOfJumpX = chargeLeftOfJumpX - buttonSize - gap
-
-		if beamLeftOfJumpX >= screenLeftInFrame + margin then
-			smashPosition = Vector2.new(smashLeftOfJumpX, bottomRowY)
-			chargePosition = Vector2.new(chargeLeftOfJumpX, bottomRowY)
-			beamPosition = Vector2.new(beamLeftOfJumpX, bottomRowY)
-		else
-			local obstacleColumnX = math.max(screenLeftInFrame + margin, smashLeftOfJumpX)
-			smashPosition = Vector2.new(obstacleColumnX, bottomRowY)
-			chargePosition =
-				Vector2.new(obstacleColumnX, math.max(margin, bottomRowY - buttonSize - gap))
-			beamPosition =
-				Vector2.new(obstacleColumnX, math.max(margin, bottomRowY - (buttonSize + gap) * 2))
-		end
-	end
-
-	ContextActionService:SetPosition(
-		ACTION_BASIC_ATTACK,
-		UDim2.fromOffset(smashPosition.X, smashPosition.Y)
-	)
-	ContextActionService:SetPosition(
-		ACTION_CHARGE,
-		UDim2.fromOffset(chargePosition.X, chargePosition.Y)
-	)
-	ContextActionService:SetPosition(ACTION_BEAM, UDim2.fromOffset(beamPosition.X, beamPosition.Y))
-	styleTouchButton(smashButton, Color3.fromRGB(230, 105, 59), buttonSize)
-	styleTouchButton(chargeButton, Color3.fromRGB(35, 190, 178), buttonSize)
-	styleTouchButton(
-		beamButton,
-		if activeKind().special == "Quake"
-			then activeKind().accent
-			else Color3.fromRGB(34, 133, 222),
-		buttonSize
-	)
-end
-
-function CombatController:_layoutHumanTouchButton()
-	local fireButton = ContextActionService:GetButton(ACTION_HUMAN_FIRE)
-	if not fireButton or not fireButton:IsA("ImageButton") then
-		return
-	end
-	fireButton.Name = "HumanFireTouchButton"
-	local buttonFrame = fireButton.Parent
-	if not buttonFrame or not buttonFrame:IsA("GuiObject") then
-		return
-	end
-
-	local frameSize = buttonFrame.AbsoluteSize
-	local buttonSize = math.clamp(
-		math.round(frameSize.Y * TOUCH_BUTTON_FRAME_HEIGHT_RATIO),
-		TOUCH_BUTTON_MIN_SIZE,
-		TOUCH_BUTTON_MAX_SIZE
-	)
-	local gap = math.max(12, math.round(buttonSize * TOUCH_BUTTON_GAP_RATIO))
-	local position = Vector2.new(
-		math.max(gap, math.round(frameSize.X - gap - buttonSize)),
-		math.max(gap, math.round(frameSize.Y - gap - buttonSize))
-	)
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local jumpButton = playerGui and playerGui:FindFirstChild("JumpButton", true)
-	if
-		jumpButton
-		and jumpButton:IsA("GuiObject")
-		and overlapsGuiObject(position, buttonSize, buttonFrame, jumpButton, gap)
-	then
-		local jumpLeftInFrame = jumpButton.AbsolutePosition.X - buttonFrame.AbsolutePosition.X
-		local screenLeftInFrame = -buttonFrame.AbsolutePosition.X
-		position = Vector2.new(
-			math.max(screenLeftInFrame + gap, math.round(jumpLeftInFrame - gap - buttonSize)),
-			position.Y
-		)
-	end
-
-	ContextActionService:SetPosition(ACTION_HUMAN_FIRE, UDim2.fromOffset(position.X, position.Y))
-	styleTouchButton(fireButton, Color3.fromRGB(52, 145, 230), buttonSize)
-end
-
-function CombatController:_layoutRoleTouchButtons()
-	if PlayerRole.IsKaiju(player) then
-		self:_layoutTouchButtons()
-	elseif PlayerRole.IsHuman(player) then
-		local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-		if type(activeVehicleId) == "string" and activeVehicleId ~= "" then
-			return
-		end
-		self:_layoutHumanTouchButton()
+		land()
 	end
 end
 
-function CombatController:_disconnectJumpLayoutConnections()
-	for _, connection in self._jumpLayoutConnections do
-		connection:Disconnect()
-	end
-	table.clear(self._jumpLayoutConnections)
-end
-
-function CombatController:_watchJumpButton(instance: Instance)
-	if instance.Name ~= "JumpButton" or not instance:IsA("GuiObject") then
+function CombatController:_charge()
+	if not self:_use("charge") then
 		return
 	end
-
-	self:_disconnectJumpLayoutConnections()
-	local jumpButton = instance :: GuiObject
-	local function relayout()
-		task.defer(function()
-			if jumpButton.Parent then
-				self:_layoutRoleTouchButtons()
-			end
-		end)
-	end
-
-	for _, propertyName in { "AbsolutePosition", "AbsoluteSize", "Visible" } do
-		table.insert(
-			self._jumpLayoutConnections,
-			jumpButton:GetPropertyChangedSignal(propertyName):Connect(relayout)
-		)
-	end
-	relayout()
-end
-
-function CombatController:_disconnectTouchLayout()
-	if self._touchLayoutConnection then
-		self._touchLayoutConnection:Disconnect()
-		self._touchLayoutConnection = nil
-	end
-	if self._touchLayoutPositionConnection then
-		self._touchLayoutPositionConnection:Disconnect()
-		self._touchLayoutPositionConnection = nil
+	self._aimController:FaceFor(combat.ChargeDurationSeconds)
+	self._abilityRequestRemote:FireServer({
+		abilityId = "charge",
+		sequence = self:_nextSequence(),
+		aimDirection = self._aimController:GetAimDirection(),
+	})
+	if player.Character then
+		self._poser:Play(player.Character, "Charge")
 	end
 end
 
-function CombatController:_unbindActions()
-	if not self._actionsBound then
-		return
+-- Slows the kaiju to a share of its walk while it is busy, then lets it go.
+function CombatController:_brace(share: number)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		self._walkSpeed = self._walkSpeed or humanoid.WalkSpeed
+		humanoid.WalkSpeed = (self._walkSpeed :: number) * share
 	end
-	self._actionsBound = false
-	self._predictedSmashSequence = nil
-	self._poser:Reset()
-	self:_destroyAimReticle()
-	self:_resetChargeCooldownVisual()
-	self:_resetBeamCooldownVisual()
-	self._beamChannelToken += 1
-	self._activeBeamSequence = nil
-	self._beamVisual:Finish()
-	ContextActionService:UnbindAction(ACTION_BASIC_ATTACK)
-	ContextActionService:UnbindAction(ACTION_CHARGE)
-	ContextActionService:UnbindAction(ACTION_BEAM)
-	ContextActionService:UnbindAction(ACTION_HUMAN_FIRE)
-	self:_disconnectTouchLayout()
 end
 
-function CombatController:_bindActions()
-	local role = PlayerRole.Get(player)
-	if self._actionsBound or not role or role == PlayerRole.Spectator then
-		return
+function CombatController:_unbrace()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local speed = self._walkSpeed
+	self._walkSpeed = nil
+	-- An evolution may have set a new, higher speed meanwhile; leave that alone.
+	if humanoid and speed and humanoid.WalkSpeed < speed then
+		humanoid.WalkSpeed = speed
 	end
-	if player:GetAttribute("RoundActive") ~= true then
-		return
-	end
-	self._actionsBound = true
-	self:_createAimReticle()
-	if role == PlayerRole.Human then
-		local activeVehicleId = player:GetAttribute(VehicleContract.PlayerAttribute)
-		local activeTurretId = player:GetAttribute("ActiveTurretId")
-		local activeMobilityId = player:GetAttribute("ActiveMobilityVehicleId")
-		if
-			(type(activeVehicleId) == "string" and activeVehicleId ~= "")
-			or (type(activeTurretId) == "string" and activeTurretId ~= "")
-			or (type(activeMobilityId) == "string" and activeMobilityId ~= "")
-		then
-			return
-		end
-		ContextActionService:BindAction(ACTION_HUMAN_FIRE, function(_actionName, inputState)
-			if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-				self:_requestHumanFire()
-			end
-			return Enum.ContextActionResult.Sink
-		end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
-		ContextActionService:SetTitle(ACTION_HUMAN_FIRE, "FIRE")
-		ContextActionService:SetDescription(ACTION_HUMAN_FIRE, "Fire at the kaiju")
-		task.defer(function()
-			if not self._actionsBound or not PlayerRole.IsHuman(player) then
-				return
-			end
-			self:_layoutRoleTouchButtons()
-			local button = ContextActionService:GetButton(ACTION_HUMAN_FIRE)
-			local buttonFrame = button and button.Parent
-			if buttonFrame and buttonFrame:IsA("GuiObject") then
-				self:_disconnectTouchLayout()
-				self._touchLayoutConnection = buttonFrame
-					:GetPropertyChangedSignal("AbsoluteSize")
-					:Connect(function()
-						self:_layoutRoleTouchButtons()
-					end)
-				self._touchLayoutPositionConnection = buttonFrame
-					:GetPropertyChangedSignal("AbsolutePosition")
-					:Connect(function()
-						self:_layoutRoleTouchButtons()
-					end)
-			end
-		end)
-		return
-	end
+end
 
-	ContextActionService:BindAction(ACTION_BASIC_ATTACK, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-			self:_requestBasicAttack()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.E, Enum.KeyCode.ButtonR2)
-	ContextActionService:SetTitle(ACTION_BASIC_ATTACK, "SMASH")
-	ContextActionService:SetDescription(ACTION_BASIC_ATTACK, "Smash whatever is in front of you")
-	ContextActionService:BindAction(ACTION_CHARGE, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-			self:_requestCharge()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.Q, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2, Enum.KeyCode.ButtonB)
-	ContextActionService:SetTitle(ACTION_CHARGE, "CHARGE")
-	ContextActionService:SetDescription(ACTION_CHARGE, "Charge the way you are facing")
-	ContextActionService:BindAction(ACTION_BEAM, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-			self:_requestSpecial()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.UserInputType.MouseButton2, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
-	ContextActionService:SetTitle(ACTION_BEAM, activeKind().specialLabel)
-	ContextActionService:SetDescription(ACTION_BEAM, "Use this kaiju's special attack")
-	task.defer(function()
-		if not self._actionsBound then
-			return
-		end
-		self:_layoutRoleTouchButtons()
-		local button = ContextActionService:GetButton(ACTION_BASIC_ATTACK)
-		local buttonFrame = button and button.Parent
-		if buttonFrame and buttonFrame:IsA("GuiObject") then
-			self:_disconnectTouchLayout()
-			self._touchLayoutConnection = buttonFrame
-				:GetPropertyChangedSignal("AbsoluteSize")
-				:Connect(function()
-					self:_layoutRoleTouchButtons()
-				end)
-			self._touchLayoutPositionConnection = buttonFrame
-				:GetPropertyChangedSignal("AbsolutePosition")
-				:Connect(function()
-					self:_layoutRoleTouchButtons()
-				end)
+-- The kaiju stands still until its blow lands, so it goes off where it was aimed.
+function CombatController:_plant(seconds: number)
+	local plantedUntil = os.clock() + seconds
+	self._plantedUntil = plantedUntil
+	self:_brace(0)
+	task.delay(seconds + 0.1, function()
+		if self._plantedUntil == plantedUntil then
+			self:_unbrace()
 		end
 	end)
 end
 
-function CombatController:_updateRoleBindings()
-	self:_unbindActions()
-	self:_bindActions()
+function CombatController:_special()
+	if activeKind().special == "Quake" then
+		self:_quake()
+	else
+		self:_beam()
+	end
+end
+
+function CombatController:_quake()
+	local character = player.Character
+	if not character or not self:_use("special") then
+		return
+	end
+	self._abilityRequestRemote:FireServer({ abilityId = "quake", sequence = self:_nextSequence() })
+	local center = CombatVisuals.QuakeWindup(character)
+	self:_plant(combat.QuakeWindupSeconds)
+	self._poser:Play(character, "Quake", function()
+		CombatVisuals.Quake(character, center)
+		self:_pulseCamera(9, 0.06, 0.4)
+	end)
+end
+
+local beamParams = RaycastParams.new()
+beamParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+beamParams.FilterType = Enum.RaycastFilterType.Exclude
+beamParams.IgnoreWater = true
+local landParams = RaycastParams.new()
+landParams.FilterType = Enum.RaycastFilterType.Include
+landParams.FilterDescendantsInstances = { workspace.Terrain }
+landParams.IgnoreWater = false
+
+-- Where the beam lands this frame. It chases the sights at the same steady rate
+-- as on the server, so it can be drawn every frame without waiting to be told.
+function CombatController:_traceBeam(dt: number, mouth: Vector3): (Vector3, Vector3?, boolean)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not root or not root:IsA("BasePart") then
+		return mouth + Vector3.zAxis, nil, false
+	end
+	local offset = self._aimController:GetAimPoint() - mouth
+	local wanted = BeamAim.Within(
+		root.CFrame,
+		if offset.Magnitude > 1 then offset.Unit else root.CFrame.LookVector
+	)
+	local direction = BeamAim.Swing(self._beamDirection or wanted, wanted, dt)
+	self._beamDirection = direction
+	local reach = direction * combat.BeamRange
+	beamParams.FilterDescendantsInstances = { character }
+	local solid = workspace:Raycast(mouth, reach, beamParams)
+	local land = workspace:Raycast(mouth, reach, landParams)
+	local hit = if solid and land
+		then (if solid.Distance < land.Distance then solid else land)
+		else solid or land
+	if hit then
+		return hit.Position, hit.Normal, true
+	end
+	return mouth + reach, nil, false
+end
+
+function CombatController:_beam()
+	local character = player.Character
+	if not character or not self:_use("special") then
+		return
+	end
+	local sequence = self:_nextSequence()
+	self._abilityRequestRemote:FireServer({
+		abilityId = "beam",
+		sequence = sequence,
+		aimPoint = self._aimController:GetAimPoint(),
+	})
+	self._beamSequence = sequence
+	self._beamDirection = nil
+	self._beamFiresAt = os.clock() + combat.BeamWindupSeconds
+	self._aimController:SetBraced(true)
+	self:_brace(combat.BeamWalkScale)
+	self._poser:Play(character, "Beam")
+	-- Drawn in while it gathers, then thrown out as it lets go.
+	self:_pulseCamera(-5, combat.BeamWindupSeconds * 0.9, 0.3)
+	self._beamVisual:Charge(character, combat.BeamWindupSeconds, function(dt, mouth)
+		return self:_traceBeam(dt, mouth)
+	end)
+	task.delay(combat.BeamWindupSeconds, function()
+		if self._beamSequence == sequence then
+			self:_pulseCamera(11, 0.05, 0.6)
+			CameraShake.Add(0.7)
+			self:_recoil(character, 26)
+		end
+	end)
+	task.delay(combat.BeamWindupSeconds + combat.BeamDurationSeconds + 0.4, function()
+		-- In case the server's word that it is over never arrives.
+		if self._beamSequence == sequence then
+			self:_endBeam()
+		end
+	end)
+end
+
+-- A shove backwards, felt through the feet.
+function CombatController:_recoil(character: Model, speed: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local back = root.CFrame.LookVector * Vector3.new(-1, 0, -1)
+		root:ApplyImpulse(back * speed * root.AssemblyMass)
+	end
+end
+
+function CombatController:_endBeam()
+	if not self._beamSequence then
+		return
+	end
+	self._beamSequence = nil
+	self._beamDirection = nil
+	self._aimController:SetBraced(false)
+	self:_unbrace()
+	self._beamVisual:Finish()
+	self._poser:Release()
+	CameraShake.Sustain(0)
+end
+
+function CombatController:_power()
+	local character = player.Character
+	if not character or not self:_use("power") then
+		return
+	end
+	self._abilityRequestRemote:FireServer({
+		abilityId = "power",
+		sequence = self:_nextSequence(),
+		aimPoint = self._aimController:GetAimPoint(),
+	})
+	if activeKind().power == "Boulder" then
+		self._aimController:FaceFor(combat.BoulderWindupSeconds + 0.35)
+		self:_plant(combat.BoulderWindupSeconds)
+		CombatVisuals.BoulderLift(character)
+		self._poser:Play(character, "Throw", function()
+			self:_pulseCamera(7, 0.05, 0.3)
+			CameraShake.Add(0.3)
+		end)
+	else
+		self:_plant(combat.ClapWindupSeconds)
+		self._poser:Play(character, "Clap", function()
+			CombatVisuals.Clap(character)
+			self:_pulseCamera(10, 0.05, 0.45)
+		end)
+	end
+end
+
+function CombatController:_callBrood()
+	local problem = BroodContract.Problem(
+		number(BroodContract.PlayerAttribute.Energy),
+		number(BroodContract.PlayerAttribute.Alive)
+	)
+	if problem or not self:_use("brood") then
+		return
+	end
+	self._abilityRequestRemote:FireServer({ abilityId = "brood", sequence = self:_nextSequence() })
+	if player.Character then
+		self._poser:Play(player.Character, "Roar")
+		local root = player.Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			Sfx.Play("Roar", root.Position)
+		end
+	end
+end
+
+-- Every attack this kaiju has, for whoever draws them.
+function CombatController:GetAbilities(): { Ability }
+	local kind = activeKind()
+	local list = {} :: { Ability }
+	for _, entry in
+		{
+			{ "smash", "SMASH" },
+			{ "charge", "CHARGE" },
+			{ "special", kind.specialLabel },
+			{ "power", kind.powerLabel },
+			{ "brood", kind.broodLabel },
+		}
+	do
+		local id = entry[1]
+		table.insert(list, {
+			id = id,
+			label = entry[2],
+			-- A smash is always nearly ready; counting it down only flickers.
+			wait = if id == "smash" then 0 else self:_remaining(id),
+			length = cooldownOf(id),
+			problem = if id == "brood"
+				then BroodContract.Problem(
+					number(BroodContract.PlayerAttribute.Energy),
+					number(BroodContract.PlayerAttribute.Alive)
+				)
+				else nil,
+		})
+	end
+	return list
+end
+
+function CombatController:_step(_dt: number)
+	local pad = self._pad
+	if not pad then
+		return
+	end
+	if PlayerRole.IsHuman(player) then
+		if pad:IsDown("fire") then
+			self:_fire()
+		end
+		pad:SetWait("fire", if self:GetWeaponWait() > 0.5 then (self:GetWeaponWait()) else 0)
+		return
+	end
+	if pad:IsDown("smash") then
+		self:_smash()
+	end
+	for _, ability in self:GetAbilities() do
+		if ability.id ~= "smash" then
+			pad:SetWait(ability.id, ability.wait)
+		end
+		if ability.id == "brood" then
+			pad:SetLabel("brood", if ability.problem then ability.problem else "PACK")
+		end
+	end
+	local sequence = self._beamSequence
+	if sequence then
+		local now = os.clock()
+		if now >= self._beamFiresAt then
+			CameraShake.Sustain(0.3)
+		end
+		if now - self._beamSentAt >= combat.BeamAimUpdateIntervalSeconds then
+			self._beamSentAt = now
+			self._abilityRequestRemote:FireServer({
+				abilityId = "beamAim",
+				sequence = sequence,
+				aimPoint = self._aimController:GetAimPoint(),
+			})
+		end
+	end
+end
+
+function CombatController:_bind()
+	local role = PlayerRole.Get(player)
+	if
+		self._pad
+		or not role
+		or role == PlayerRole.Spectator
+		or player:GetAttribute("RoundActive") ~= true
+	then
+		return
+	end
+	self:_createReticle()
+	local color = ActionPad.Color
+	if role == PlayerRole.Human then
+		if ControlMode.Get() ~= "OnFoot" then
+			return
+		end
+		self._pad = ActionPad.Open("Commander", ActionPad.Priority.OnFoot, {
+			{
+				id = "fire",
+				label = "FIRE",
+				keys = { KEY.MouseLeftButton, KEY.F },
+				pad = { KEY.ButtonR2 },
+				color = color.Fire,
+				pressed = function()
+					self:_fire()
+				end,
+			},
+			{
+				id = "aim",
+				label = "AIM",
+				keys = { KEY.MouseRightButton },
+				pad = { KEY.ButtonL2 },
+				pressed = function()
+					Sights.Set(true)
+				end,
+				released = function()
+					Sights.Set(false)
+				end,
+			},
+			{
+				id = "weapon",
+				label = "SWAP",
+				keys = { KEY.Q },
+				pad = { KEY.ButtonR1, KEY.DPadLeft },
+				color = color.Move,
+				pressed = function()
+					self:_nextWeapon()
+				end,
+			},
+		})
+		self:_syncWeapon()
+		return
+	end
+	local kind = activeKind()
+	self._pad = ActionPad.Open("Kaiju", ActionPad.Priority.OnFoot, {
+		{
+			id = "smash",
+			label = "SMASH",
+			keys = { KEY.MouseLeftButton, KEY.E },
+			pad = { KEY.ButtonR2 },
+			color = color.Fire,
+			quiet = true,
+			pressed = function()
+				self:_smash()
+			end,
+		},
+		{
+			id = "charge",
+			label = "CHARGE",
+			keys = { KEY.Q, KEY.LeftShift },
+			pad = { KEY.ButtonL2, KEY.ButtonB },
+			color = color.Help,
+			quiet = true,
+			pressed = function()
+				self:_charge()
+			end,
+		},
+		{
+			id = "special",
+			label = kind.specialLabel,
+			keys = { KEY.R, KEY.MouseRightButton },
+			pad = { KEY.ButtonX },
+			color = color.Power,
+			quiet = true,
+			pressed = function()
+				self:_special()
+			end,
+		},
+		{
+			id = "power",
+			label = kind.powerLabel,
+			keys = { KEY.F },
+			pad = { KEY.ButtonR1, KEY.ButtonY },
+			color = color.Move,
+			quiet = true,
+			pressed = function()
+				self:_power()
+			end,
+		},
+		{
+			id = "brood",
+			label = "PACK",
+			keys = { KEY.G },
+			pad = { KEY.ButtonL1 },
+			color = Color3.fromRGB(120, 160, 52),
+			quiet = true,
+			pressed = function()
+				self:_callBrood()
+			end,
+		},
+	})
+end
+
+-- The touch button carries the name of the weapon a tap would change to.
+function CombatController:_syncWeapon()
+	local pad = self._pad
+	if pad and PlayerRole.IsHuman(player) then
+		local following = WeaponContract.Next(player)
+		pad:SetEnabled("weapon", following ~= WeaponContract.Equipped(player))
+		pad:SetLabel("weapon", following.short)
+	end
+end
+
+function CombatController:_unbind()
+	self._predictedSmash = nil
+	self:_endBeam()
+	self._poser:Reset()
+	self:_destroyReticle()
+	Sights.Set(false)
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
+end
+
+function CombatController:_rebind()
+	self:_unbind()
+	self:_bind()
+end
+
+function CombatController:_refused(result: AbilityResult)
+	if result.abilityId == "basic" and result.sequence == self._predictedSmash then
+		self._predictedSmash = nil
+	end
+	-- Nothing happened, so it can be tried again as soon as it looks ready.
+	local slot = SLOTS[result.abilityId]
+	if slot and result.reason ~= "cooldown" then
+		self._usedAt[slot] = nil
+	end
+	if result.abilityId == "beam" then
+		self:_endBeam()
+	elseif result.abilityId == "quake" or result.abilityId == "power" then
+		self._plantedUntil = -math.huge
+		self:_unbrace()
+		self._poser:Reset()
+	end
+end
+
+function CombatController:_landed(result: AbilityResult)
+	local id = result.abilityId
+	local hit = result.hitCount > 0
+	local target = result.effectTarget
+	if hit and id ~= "charge" then
+		self:_markHit()
+	end
+	if id == "basic" then
+		if result.sequence == self._predictedSmash then
+			self._predictedSmash = nil
+		elseif player.Character then
+			self._poser:Play(player.Character, "Smash")
+		end
+		if target then
+			CombatVisuals.SmashImpact(target, hit)
+		end
+		if hit then
+			self:_pulseCamera(5, 0.055, 0.2)
+			CameraShake.Add(0.32)
+		end
+	elseif id == "charge" then
+		self:_pulseCamera(8, 0.06, 0.28)
+		CombatVisuals.Charge(player.Character)
+	elseif id == "chargeImpact" and target then
+		self:_pulseCamera(5, 0.04, 0.2)
+		CameraShake.Add(0.3)
+		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)
+	elseif id == "beamEnd" then
+		self:_endBeam()
+	elseif id == "boulder" and target and result.effectOrigin and result.effectVelocity then
+		CombatVisuals.Boulder(
+			player.Character,
+			result.effectOrigin,
+			result.effectVelocity,
+			target,
+			result.effectSeconds or 1
+		)
+	elseif id == "humanFire" and result.effectOrigin and target then
+		CombatVisuals.CommanderShot(
+			result.weapon,
+			HeldWeapon.Muzzle(player, result.effectOrigin),
+			target,
+			hit
+		)
+	end
 end
 
 function CombatController:Start()
-	local playerGui = player:WaitForChild("PlayerGui")
-	self._playerGuiDescendantAddedConnection = playerGui.DescendantAdded:Connect(function(instance)
-		if instance.Name == "JumpButton" then
-			self:_watchJumpButton(instance)
-		end
-	end)
-	local existingJumpButton = playerGui:FindFirstChild("JumpButton", true)
-	if existingJumpButton then
-		self:_watchJumpButton(existingJumpButton)
+	for _, attribute in { PlayerRole.Attribute, "RoundActive", KaijuRoster.ActiveAttribute } do
+		table.insert(
+			self._connections,
+			player:GetAttributeChangedSignal(attribute):Connect(function()
+				self:_rebind()
+			end)
+		)
 	end
-
-	self._roleConnection = player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(function()
-		self:_updateRoleBindings()
-	end)
-	self._roundConnection = player:GetAttributeChangedSignal("RoundActive"):Connect(function()
-		self:_updateRoleBindings()
-	end)
-	self._kindConnection = player
-		:GetAttributeChangedSignal(KaijuRoster.ActiveAttribute)
-		:Connect(function()
-			self:_updateRoleBindings()
+	for _, connection in
+		ControlMode.OnChanged(function()
+			self:_rebind()
 		end)
-	self._vehicleConnection = player
-		:GetAttributeChangedSignal(VehicleContract.PlayerAttribute)
-		:Connect(function()
-			self:_updateRoleBindings()
-		end)
-	self._turretPilotConnection = player
-		:GetAttributeChangedSignal("ActiveTurretId")
-		:Connect(function()
-			self:_updateRoleBindings()
-		end)
-	self._mobilityConnection = player
-		:GetAttributeChangedSignal("ActiveMobilityVehicleId")
-		:Connect(function()
-			self:_updateRoleBindings()
-		end)
-	self:_updateRoleBindings()
-
-	self._resultConnection = self._abilityResultRemote.OnClientEvent:Connect(
-		function(result: AbilityResult)
-			if not result.accepted then
-				if
-					result.abilityId == "basic"
-					and result.sequence == self._predictedSmashSequence
-				then
-					self._predictedSmashSequence = nil
-				end
-				-- Nothing happened, so it can be tried again as soon as it looks ready.
-				local retry = result.reason ~= "cooldown"
-				if retry and result.abilityId == "charge" then
-					self._lastChargeRequestedAt = -math.huge
-				elseif retry and (result.abilityId == "quake" or result.abilityId == "beam") then
-					self._lastBeamRequestedAt = -math.huge
-					self._plantedUntil = -math.huge
-				end
-				if result.reason == "cooldown" and result.abilityId == "charge" then
-					return
-				elseif result.abilityId == "charge" then
-					self:_resetChargeCooldownVisual()
-				elseif result.abilityId == "quake" then
-					self._poser:Reset()
-					self:_resetBeamCooldownVisual()
-				elseif result.abilityId == "beam" then
-					self._poser:Release()
-					self._beamChannelToken += 1
-					self._activeBeamSequence = nil
-					self._beamVisual:Finish()
-					self:_resetBeamCooldownVisual()
-				end
-				return
-			end
-			if result.abilityId == "basic" then
-				local wasPredicted = result.sequence == self._predictedSmashSequence
-				if wasPredicted then
-					self._predictedSmashSequence = nil
-				elseif player.Character then
-					self._poser:Play(player.Character, "Smash")
-				end
-				if result.effectTarget then
-					CombatVisuals.SmashImpact(result.effectTarget, result.hitCount > 0)
-				end
-				if result.hitCount > 0 then
-					self:_pulseCamera(5, 0.055, 0.2)
-				end
-			elseif result.abilityId == "charge" then
-				self:_pulseCamera(8, 0.06, 0.28)
-				CombatVisuals.Charge(player.Character)
-			elseif result.abilityId == "chargeImpact" and result.effectTarget then
-				self:_pulseCamera(5, 0.04, 0.2)
-				CombatVisuals.Flash(result.effectTarget, Color3.fromRGB(255, 147, 61), 5)
-			elseif
-				result.abilityId == "beamTick"
-				and result.effectOrigin
-				and result.effectTarget
+	do
+		table.insert(self._connections, connection)
+	end
+	table.insert(
+		self._connections,
+		player.AttributeChanged:Connect(function(attribute)
+			if
+				attribute == WeaponContract.EquippedAttribute
+				or string.sub(attribute, 1, #WeaponContract.OwnedPrefix)
+					== WeaponContract.OwnedPrefix
 			then
-				self._beamVisual:Emit(result.effectOrigin, result.effectTarget, result.hitCount > 0)
-			elseif result.abilityId == "beamEnd" then
-				self._beamChannelToken += 1
-				self._activeBeamSequence = nil
-				self._beamVisual:Finish()
-				self._poser:Release()
-			elseif
-				result.abilityId == "humanFire"
-				and result.effectOrigin
-				and result.effectTarget
-			then
-				CombatVisuals.BlasterShot(
-					result.effectOrigin,
-					result.effectTarget,
-					result.hitCount > 0
-				)
-			elseif result.hitCount > 0 then
-				self:_pulseCamera(3, 0.08, 0.18)
+				self:_syncWeapon()
 			end
-		end
+		end)
 	)
+	table.insert(
+		self._connections,
+		player.CharacterAdded:Connect(function()
+			self._walkSpeed = nil
+			self:_endBeam()
+		end)
+	)
+	table.insert(
+		self._connections,
+		self._abilityResultRemote.OnClientEvent:Connect(function(result: AbilityResult)
+			if result.accepted then
+				self:_landed(result)
+			else
+				self:_refused(result)
+			end
+		end)
+	)
+	self:_rebind()
 end
 
 function CombatController:Destroy()
-	self:_unbindActions()
+	self:_unbind()
 	self._beamVisual:Destroy()
 	self._poser:Destroy()
-	self:_disconnectJumpLayoutConnections()
-	if self._resultConnection then
-		self._resultConnection:Disconnect()
-		self._resultConnection = nil
+	for _, connection in self._connections do
+		connection:Disconnect()
 	end
-	if self._playerGuiDescendantAddedConnection then
-		self._playerGuiDescendantAddedConnection:Disconnect()
-		self._playerGuiDescendantAddedConnection = nil
-	end
-	self:_disconnectTouchLayout()
-	if self._roleConnection then
-		self._roleConnection:Disconnect()
-		self._roleConnection = nil
-	end
-	if self._roundConnection then
-		self._roundConnection:Disconnect()
-		self._roundConnection = nil
-	end
-	if self._kindConnection then
-		self._kindConnection:Disconnect()
-		self._kindConnection = nil
-	end
-	if self._vehicleConnection then
-		self._vehicleConnection:Disconnect()
-		self._vehicleConnection = nil
-	end
-	if self._turretPilotConnection then
-		self._turretPilotConnection:Disconnect()
-		self._turretPilotConnection = nil
-	end
-	if self._mobilityConnection then
-		self._mobilityConnection:Disconnect()
-		self._mobilityConnection = nil
-	end
+	table.clear(self._connections)
 end
 
 return CombatController

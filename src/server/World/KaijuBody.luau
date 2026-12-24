@@ -14,6 +14,8 @@ local KaijuBody = {}
 local IMPORT_TURN = CFrame.Angles(0, math.pi, 0)
 -- How strongly the lightning and lava painted on the hide shine.
 local GLOW = 2
+-- Brontide's fleece is near white, and full sun bleaches the shape out of it.
+local TINT = table.freeze({ Brontide = Color3.fromRGB(205, 200, 222) })
 
 -- What a shot can hit. Meshes answer no raycasts: these follow the same shape and
 -- cost next to nothing. Arms and legs are written for the right side.
@@ -100,6 +102,7 @@ function KaijuBody.Attach(kindName: string, scale: number, fit: Fit)
 				local appearance = sheet:Clone() :: SurfaceAppearance
 				appearance.Name = "Hide"
 				appearance.EmissiveStrength = GLOW
+				appearance.Color = TINT[kindName] or Color3.new(1, 1, 1)
 				appearance.Parent = part
 			else
 				part.CastShadow = false

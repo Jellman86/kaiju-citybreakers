@@ -24,7 +24,7 @@ type Clip = { keys: { Key }, impactAt: number?, holdAt: number? }
 type Limb = { part: BasePart, motors: { Motor6D } }
 type Rig = { character: Model, shell: Instance, limbs: { [string]: Limb }, head: Motor6D? }
 
-export type ClipName = "Smash" | "Charge" | "Beam" | "Quake" | "Roar"
+export type ClipName = "Smash" | "Charge" | "Beam" | "Quake" | "Roar" | "Clap" | "Throw"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -106,21 +106,81 @@ local CLIPS: { [string]: Clip } = {
 			{ at = combat.ChargeDurationSeconds + 0.35, pose = REST, ease = smooth },
 		},
 	},
-	-- Rears back, then braces against its own beam until told to stop.
+	-- Sinks and rears back as the beam gathers, is thrown forward as it lets go, then
+	-- braces against it until told to stop.
 	Beam = {
-		holdAt = 0.34,
+		holdAt = combat.BeamWindupSeconds + 0.3,
 		keys = {
 			{
-				at = 0.16,
-				pose = pose(v3(12, 0, 0), v3(10, 0, 0), v3(-18, 0, 30), v3(40, 0, 0)),
+				at = combat.BeamWindupSeconds * 0.8,
+				pose = pose(v3(20, 0, 0), v3(16, 0, 0), v3(-34, 0, 26), v3(48, 0, 0)),
 				ease = easeOut,
 			},
 			{
-				at = 0.34,
-				pose = pose(v3(-10, 0, 0), v3(8, 0, 0), v3(-24, 0, 44), v3(54, 0, 0)),
+				at = combat.BeamWindupSeconds + 0.09,
+				pose = pose(v3(-24, 0, 0), v3(18, 0, 0), v3(-30, 0, 52), v3(64, 0, 0)),
+				ease = easeIn,
+			},
+			{
+				at = combat.BeamWindupSeconds + 0.3,
+				pose = pose(v3(-13, 0, 0), v3(10, 0, 0), v3(-26, 0, 46), v3(56, 0, 0)),
+				ease = smooth,
+			},
+			{
+				at = combat.BeamWindupSeconds + 0.6,
+				pose = pose(v3(-20, 0, 0), v3(2, 0, 0), v3(8, 0, 14), v3(18, 0, 0)),
+				ease = smooth,
+			},
+			{ at = combat.BeamWindupSeconds + 1.05, pose = REST, ease = smooth },
+		},
+	},
+	-- Arms flung wide, then brought together in front.
+	Clap = {
+		impactAt = combat.ClapWindupSeconds,
+		keys = {
+			{
+				at = combat.ClapWindupSeconds - 0.12,
+				pose = pose(v3(16, 0, 0), v3(10, 0, 0), v3(78, 0, 74), v3(12, 0, 0)),
 				ease = easeOut,
 			},
-			{ at = 0.74, pose = REST, ease = smooth },
+			{
+				at = combat.ClapWindupSeconds,
+				pose = pose(v3(-20, 0, 0), v3(16, 0, 0), v3(88, 0, -24), v3(10, 0, 0)),
+				ease = easeIn,
+			},
+			{
+				at = combat.ClapWindupSeconds + 0.26,
+				pose = pose(v3(-22, 0, 0), v3(18, 0, 0), v3(86, 0, -20), v3(10, 0, 0)),
+				ease = smooth,
+			},
+			{ at = combat.ClapWindupSeconds + 0.7, pose = REST, ease = smooth },
+		},
+	},
+	-- Digs both hands in, heaves the rock overhead and hurls it.
+	Throw = {
+		impactAt = combat.BoulderWindupSeconds,
+		keys = {
+			{
+				at = combat.BoulderWindupSeconds * 0.36,
+				pose = pose(v3(-44, 0, 0), v3(30, 0, 0), v3(46, 0, 6), v3(8, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = combat.BoulderWindupSeconds * 0.84,
+				pose = pose(v3(24, 0, 0), v3(10, 0, 0), v3(158, 0, 4), v3(22, 0, 0)),
+				ease = smooth,
+			},
+			{
+				at = combat.BoulderWindupSeconds,
+				pose = pose(v3(-26, 0, 0), v3(18, 0, 0), v3(76, 0, 2), v3(4, 0, 0)),
+				ease = easeIn,
+			},
+			{
+				at = combat.BoulderWindupSeconds + 0.16,
+				pose = pose(v3(-34, 0, 0), v3(24, 0, 0), v3(40, 0, 6), v3(4, 0, 0)),
+				ease = easeOut,
+			},
+			{ at = combat.BoulderWindupSeconds + 0.6, pose = REST, ease = smooth },
 		},
 	},
 	Quake = {

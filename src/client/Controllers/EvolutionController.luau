@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local InputKind = require(script.Parent.Parent.InputKind)
+local ActionPad = require(script.Parent.Parent.ActionPad)
 local HudScale = require(script.Parent.Parent.HudScale)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -30,14 +32,12 @@ local PICK_KEYS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.One] = 1,
 	[Enum.KeyCode.Two] = 2,
 	[Enum.KeyCode.Three] = 3,
-	[Enum.KeyCode.DPadLeft] = 1,
-	[Enum.KeyCode.DPadDown] = 2,
-	[Enum.KeyCode.DPadRight] = 3,
 }
+local PAD_KEYS = { Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadRight }
 local PAD_MARKS = table.freeze({ "◀", "▼", "▶" })
 
 local function onGamepad(): boolean
-	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	return InputKind.Get() == Enum.PreferredInput.Gamepad
 end
 
 local function addCorner(parent: Instance, radius: number)
@@ -67,6 +67,7 @@ function EvolutionController.new(evolutionSelectRemote: RemoteEvent, roundContro
 	self._screenGui = nil :: ScreenGui?
 	self._pendingIds = {} :: { string }
 	self._autoPickDeadline = 0
+	self._pad = nil :: any
 	self._connections = {} :: { RBXScriptConnection }
 	return self
 end
@@ -216,10 +217,37 @@ function EvolutionController:Start()
 		table.insert(cards, btn)
 	end
 
+	local function syncPad(ids: { string })
+		if self._pad then
+			self._pad:Close()
+			self._pad = nil
+		end
+		if #ids == 0 then
+			return
+		end
+		local actions = {} :: { ActionPad.Action }
+		for index, id in ids do
+			local definition = EconomyContract.GetEvolutionDef(id)
+			if definition and PAD_KEYS[index] then
+				table.insert(actions, {
+					id = `evolve{index}`,
+					label = string.upper(definition.title),
+					pad = { PAD_KEYS[index] },
+					quiet = true,
+					pressed = function()
+						self:_choose(id)
+					end,
+				})
+			end
+		end
+		self._pad = ActionPad.Open("Evolution", ActionPad.Priority.Menu, actions)
+	end
+
 	local function refreshPending()
 		local raw = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
 		local ids = parseIds(raw)
 		self._pendingIds = ids
+		syncPad(ids)
 		if #ids > 0 then
 			self._autoPickDeadline = os.clock() + AUTO_PICK_SECONDS
 			for i, card in cards do
@@ -309,6 +337,10 @@ function EvolutionController:Destroy()
 		conn:Disconnect()
 	end
 	table.clear(self._connections)
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
 	if self._screenGui then
 		self._screenGui:Destroy()
 		self._screenGui = nil

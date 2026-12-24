@@ -8,14 +8,16 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
+local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -72,6 +74,9 @@ function GuideController.new(
 		_hasSmashed = false,
 		_hasCharged = false,
 		_hasUsedSpecial = false,
+		_hasUsedPower = false,
+		_hasCalledBrood = false,
+		_hasDriven = false,
 		_hasHitWeakSpot = false,
 		_connections = {} :: { RBXScriptConnection },
 	}, GuideController)
@@ -88,11 +93,8 @@ local function flatDistance(a: Vector3, b: Vector3): number
 end
 
 local function inputKind(): GuideRules.Input
-	local preferred = UserInputService.PreferredInput
-	return if preferred == Enum.PreferredInput.Touch
-		then "Touch"
-		elseif preferred == Enum.PreferredInput.Gamepad then "Gamepad"
-		else "Keyboard"
+	local device = Buttons.Device()
+	return if device == "Gamepad" and Buttons.IsPlayStation() then "PlayStation" else device
 end
 
 local function numberOn(instance: Instance?, name: string, fallback: number): number
@@ -158,6 +160,18 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		end
 	end
 
+	local function stand(attribute: string): (Vector3?, number?)
+		local position = if mine then mine:GetAttribute(attribute) else nil
+		if typeof(position) ~= "Vector3" then
+			return nil, nil
+		end
+		return position, flatDistance(position, root.Position)
+	end
+	local console, consoleDistance = stand(shop.Console)
+	local station, stationDistance = stand(shop.Station)
+	local mode = ControlMode.Get()
+	self._hasDriven = self._hasDriven or mode == "Tank"
+
 	local report = KaijuIntel.Read()
 	local current = if self._step then self._step.id else nil
 	-- Losing sight of it for a moment in a fight does not end the fight.
@@ -172,7 +186,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	local tier = numberOn(mine, shop.Tier, 1)
 	local state: GuideRules.CommanderState = {
 		input = inputKind(),
-		mode = (ControlMode.Get()),
+		mode = mode,
 		factoryOpen = mine ~= nil and mine:GetAttribute(shop.Open) == true,
 		factoryLost = mine ~= nil and mine:GetAttribute(shop.Destroyed) == true,
 		factoryPosition = if typeof(factoryPosition) == "Vector3" then factoryPosition else nil,
@@ -190,6 +204,12 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			+ numberOn(mine, shop.CountPrefix .. "SiegeTank", 0),
 		scouts = numberOn(mine, shop.CountPrefix .. "Scout", 0),
 		shopOpen = player:GetAttribute(PanelState.Attribute.Shop) == true,
+		console = console,
+		consoleDistance = consoleDistance,
+		station = station,
+		stationDistance = stationDistance,
+		hasDriven = self._hasDriven,
+		hasFlown = player:GetAttribute(JetpackRules.UsedAttribute) == true,
 		kaijuSpotted = spotted,
 		kaijuToCore = if report and corePosition
 			then flatDistance(report.position, corePosition)
@@ -258,9 +278,17 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	local energy = numberOn(player, attributes.BioEnergy, 0)
 	local level = numberOn(player, attributes.EvolutionLevel, 0)
 	local pending = player:GetAttribute(attributes.EvolutionChoicesPending)
+	local kind = KaijuRoster.Get(snapshot.kaijuKind)
 	local state: GuideRules.KaijuState = {
 		input = inputKind(),
-		specialName = KaijuRoster.Get(snapshot.kaijuKind).specialLabel,
+		specialName = kind.specialLabel,
+		powerName = kind.powerLabel,
+		hasUsedPower = self._hasUsedPower,
+		canCallBrood = BroodContract.Problem(
+			numberOn(player, BroodContract.PlayerAttribute.Energy, 0),
+			numberOn(player, BroodContract.PlayerAttribute.Alive, 0)
+		) == nil,
+		hasCalledBrood = self._hasCalledBrood,
 		evolutionReady = type(pending) == "string" and pending ~= "",
 		-- Trees and cars go down underfoot, which teaches nobody to smash.
 		hasBroken = level > 0 or (self._hasSmashed and energy > 0),
@@ -334,6 +362,7 @@ function GuideController:_refresh()
 		or not root
 		or player:GetAttribute("GuideOff") == true
 		or player:GetAttribute("NeedsEvacuation") == true
+		or PanelState.IsDown()
 		or not (isKaiju or PlayerRole.IsHuman(player))
 	then
 		if not snapshot or snapshot.phase ~= "Active" then
@@ -518,6 +547,10 @@ function GuideController:Start()
 					self._hasCharged = true
 				elseif result.abilityId == "beamStart" or result.abilityId == "quake" then
 					self._hasUsedSpecial = true
+				elseif result.abilityId == "clap" or result.abilityId == "boulderLift" then
+					self._hasUsedPower = true
+				elseif result.abilityId == "brood" then
+					self._hasCalledBrood = true
 				end
 			end
 		end)

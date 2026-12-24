@@ -1,21 +1,16 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local PanelState = require(script.Parent.Parent.PanelState)
+local ActionPad = require(script.Parent.Parent.ActionPad)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
-local ACTION_FIRE = "TurretPilotFire"
-local ACTION_EXIT = "TurretPilotExit"
 local AIM_SEND_INTERVAL = 0.1
--- Above Roblox's own jump and vehicle-seat bindings, which share these keys.
-local SEAT_PRIORITY = Enum.ContextActionPriority.High.Value
+local KEY = Enum.KeyCode
 local player = Players.LocalPlayer
 
 local TurretPilotController = {}
@@ -27,11 +22,8 @@ function TurretPilotController.new(turretActionRemote: RemoteEvent, aimControlle
 	self._aimController = aimController
 	self._turretId = ""
 	self._muzzle = nil :: BasePart?
-	self._releaseButtons = nil :: (() -> ())?
-	self._firing = false
-	self._bound = false
+	self._pad = nil :: any
 	self._accumulator = 0
-	self._lastAimDir = nil :: Vector3?
 	self._attrConnection = nil :: RBXScriptConnection?
 	self._renderConnection = nil :: RBXScriptConnection?
 	return self
@@ -53,69 +45,57 @@ function TurretPilotController:_aim(): Vector3
 	return self._aimController:GetAimDirectionFrom(if muzzle then muzzle.Position else nil)
 end
 
-function TurretPilotController:_send(action: string, aimDir: Vector3?)
+function TurretPilotController:_send(action: string)
 	if self._turretId == "" then
 		return
 	end
-	local dir = aimDir or self:_aim()
-	self._lastAimDir = dir
 	self._turretActionRemote:FireServer({
 		action = action,
 		turretId = self._turretId,
-		aimDirection = dir,
+		aimDirection = self:_aim(),
+		aimPoint = self._aimController:GetAimPoint(),
 	})
 end
 
 function TurretPilotController:_bind()
-	if self._bound then
+	if self._pad then
 		return
 	end
-	self._bound = true
-	ContextActionService:BindActionAtPriority(
-		ACTION_FIRE,
-		function(_name, state)
-			-- A trigger, or a thumb that slides, also reports Change while held.
-			if state == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-				self._firing = true
+	self._pad = ActionPad.Open("Gun", ActionPad.Priority.Seat, {
+		{
+			id = "fire",
+			label = "FIRE",
+			keys = { KEY.MouseLeftButton, KEY.F },
+			pad = { KEY.ButtonR2 },
+			color = ActionPad.Color.Fire,
+			pressed = function()
 				self:_send("pilotFire")
-			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-				self._firing = false
-			end
-			return Enum.ContextActionResult.Sink
-		end,
-		true,
-		SEAT_PRIORITY,
-		Enum.UserInputType.MouseButton1,
-		Enum.KeyCode.F,
-		Enum.KeyCode.ButtonR2
-	)
-	ContextActionService:SetTitle(ACTION_FIRE, "FIRE")
-
-	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_name, state)
-		if state == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-			self:_send("pilotExit")
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, SEAT_PRIORITY, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
-	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
-	self._releaseButtons = TouchButtons.Arrange({
-		{ action = ACTION_FIRE, color = TouchButtons.Color.Fire },
-		{ action = ACTION_EXIT, color = TouchButtons.Color.Exit },
+			end,
+		},
+		{
+			id = "exit",
+			label = "GET OFF",
+			keys = { KEY.E },
+			pad = { KEY.ButtonB },
+			color = ActionPad.Color.Exit,
+			pressed = function()
+				self:_send("pilotExit")
+			end,
+		},
+		{
+			id = "aim",
+			label = "AIM",
+			kind = "Stick",
+			pad = { KEY.Thumbstick2 },
+		},
 	})
 end
 
 function TurretPilotController:_unbind()
-	if not self._bound then
-		return
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
 	end
-	self._bound = false
-	self._firing = false
-	if self._releaseButtons then
-		self._releaseButtons()
-		self._releaseButtons = nil
-	end
-	ContextActionService:UnbindAction(ACTION_FIRE)
-	ContextActionService:UnbindAction(ACTION_EXIT)
 end
 
 function TurretPilotController:_refresh()
@@ -128,7 +108,6 @@ function TurretPilotController:_refresh()
 		return
 	end
 	self._turretId = id
-	self._lastAimDir = nil
 	self._muzzle = findMuzzle(id)
 	self:_bind()
 end
@@ -144,13 +123,9 @@ function TurretPilotController:Start()
 		self._accumulator += dt
 		if self._accumulator >= AIM_SEND_INTERVAL then
 			self._accumulator %= AIM_SEND_INTERVAL
-			local dir = self:_aim()
-			if self._firing then
-				-- Holding the trigger keeps firing; the server sets the pace.
-				self:_send("pilotFire", dir)
-			elseif not self._lastAimDir or self._lastAimDir:Dot(dir) < 0.9994 then
-				self:_send("pilotAim", dir)
-			end
+			-- Always, even with the trigger up: missiles already in the air follow
+			-- the sights. Holding it down keeps firing, and the server sets the pace.
+			self:_send(if self._pad and self._pad:IsDown("fire") then "pilotFire" else "pilotAim")
 		end
 	end)
 	self:_refresh()

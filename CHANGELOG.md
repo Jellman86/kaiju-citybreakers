@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **From the first console playtest.** Missiles were bullets with smoke: they now launch, arc, steer after their target and can be dodged (`MissileFlight`). The kaiju's beam left the chest and ignored the sights: it now goes to the crosshair (`BeamAim`). Units and capture rings from one round could stay into the next.
+- Tanks could stop inside one another, because overtaking a parked tank drove through it. No step now takes a tank into another, and tanks that stopped too close shuffle apart. In Studio the closest pair went from 5.4 studs to 17.6 (a tank is 17 wide).
+- On a controller or a touch screen, Roblox's own camera took over in vehicles: it dropped to the seat, hid the sights behind the vehicle and turned by itself against the driver's steering. Every device now keeps the game's camera.
+- Parked vehicles in villages overlapped, and small villages had too many of them.
+- START NOW and Settings had no controller button, and the control hints stayed hidden after a panel was closed.
+- The glowing core of Central City showed flat slabs of light from the air. Brontide's back turned plain white in the sun and in the light of its own beam.
+- On a phone, the card before a round covered the pads it tells players to walk to, and prompts covered the crosshair.
 - The health bars and messages over a commander's own units never showed, because Roblox throws away a folder in PlayerGui when a character spawns.
 - A badly hurt tank stopped at the edge of its city instead of driving into the factory yard, so it was never repaired. A siege tank could turn back towards the kaiju just inside the distance that made it run away.
 - When a commander left, the computer could take over a city that another commander had moved into. A commander who moves into a city the computer runs now gets its factory.
@@ -47,6 +54,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Commanders aim over the shoulder** on every device. Holding L2, LT or the right mouse button moves the camera in, narrows the view and slows the stick.
+- **Buying means going there.** Units and weapons are sold at a console beside the factory and vehicles at a station next to it, instead of from a button anywhere on the island. The station puts the player straight into a vehicle, and one button gets them out.
+- **Controls shown are the controls in hand.** PlayStation, Xbox, keyboard and touch each see their own buttons and nothing else, with a D-pad diagram on controllers and larger text on a television. Attacks and vehicles use Roblox's Input Action System.
+- A fallen commander waits 15 seconds, and 5 more each time up to 30, instead of coming back at once.
+- The kaiju's beam has weight: it charges, kicks, scorches what it crosses and shakes the camera.
 - **Playing alone:** the round starts after 25 seconds or on START NOW, and the computer gets a little easier after each loss and a little harder after each win. A lone kaiju meets half-strength cities at first, which reach full strength after two and a half minutes, and heals slowly when nothing is hitting it. A lone commander gets a head start of up to 48 seconds. The numbers are provisional (`SoloTuning`).
 - **Plainer words:** every line a player reads was rewritten in short everyday English for about ages 9 to 15, with one name for each thing: core, factory, gun, unit, points, energy, glowing spots.
 - The bar at the top of the screen is now two gauges, for the cores and for the kaiju's health.
@@ -59,6 +71,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Packs:** a kaiju spends the energy it eats on a pack that hunts guns, units and commanders, and brings back more energy. Brontide calls Zaplings and a flying Stormwing, Tecton calls Craglings and exploding Rumblers. They are easy to shoot and worth points.
+- **Kaiju have their own moves:** Brontide's thunderclap stuns, Tecton throws a boulder at the crosshair.
+- **Jetpack** for commanders, with fuel that refills on the ground, and two weapons to buy: the Longshot rifle and a missile launcher that follows the sights.
+- **Guns can be destroyed for good,** leaving a wreck for the rest of the round.
+- **A command deck to walk around:** a pad with a statue for each side, boards with pictures, and a big button that opens a picture tutorial (`TutorialRules`).
+- Gunship missiles, steered by the pilot.
+- `assets/blender/props/`: original models for the jetpack, weapons, creatures, pads, boards and wrecks.
+- Lune tests for missile flight and pack balance.
 - **What to do next:** a small card and a marker in the world give each player one goal at a time, from leaving the volcano or taking the factory up to breaking or holding the cores. It follows what the player has done, uses the names of the buttons they are holding, and can be switched off in Settings (`GuideRules`).
 - A briefing before each round names the player's side and gives its three aims.
 - The kaiju's three attacks, their keys and their cooldowns are shown along the bottom for keyboard and gamepad players. Touch players already had them on the buttons.

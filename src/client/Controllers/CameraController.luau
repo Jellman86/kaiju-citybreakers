@@ -9,10 +9,14 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local Sights = require(script.Parent.Parent.Sights)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local SPAWN_SETTLE_SECONDS = 2
 local SPAWN_JUMP_STUDS = 30
@@ -22,6 +26,7 @@ CameraController.__index = CameraController
 
 local RENDER_STEP_NAME = "SharedThirdPersonCamera"
 local FOLLOW_STEP_NAME = "VehicleTurnFollow"
+local SHOULDER_STEP_NAME = "CommanderShoulderCamera"
 local ZOOM_SETTLE_SECONDS = 0.15
 local player = Players.LocalPlayer
 
@@ -32,7 +37,9 @@ end
 local function getCameraMetrics()
 	local mode = ControlMode.Get()
 	if mode == "Tank" then
-		return Config.Vehicle
+		return if player:GetAttribute(VehicleContract.PlayerKindAttribute) == "Gunship"
+			then Config.HelicopterCamera
+			else Config.Vehicle
 	elseif mode == "Mobility" then
 		return if player:GetAttribute("ActiveMobilityKind") == "ArcadeHeli"
 			then Config.HelicopterCamera
@@ -50,11 +57,45 @@ local function getCameraMetrics()
 	return if isKaiju() then Config.StarterKaiju else Config.Human
 end
 
+-- A commander on foot in a round is seen over the shoulder, whatever they play on.
+local function usesShoulderCamera(): boolean
+	return getCameraMetrics() == Config.Human and PlayerRole.IsHuman(player)
+end
+
+-- Where the camera goes: out to the shoulder, then back, stopping at walls.
+local function shoulderPosition(
+	focus: Vector3,
+	rotation: CFrame,
+	shoulder: number,
+	distance: number,
+	padding: number,
+	params: RaycastParams
+): (Vector3, Vector3)
+	local side = rotation.RightVector * shoulder
+	local wall = Workspace:Raycast(focus, side * 1.3, params)
+	if wall then
+		side = side.Unit * math.max(0, wall.Distance - math.abs(shoulder) * 0.3)
+	end
+	local from = focus + side
+	local back = -rotation.LookVector * distance
+	local behind = Workspace:Raycast(from, back, params)
+	return if behind then behind.Position + behind.Normal * padding else from + back, from
+end
+
+local function shoulderParams(character: Model): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	return params
+end
+
 -- In a round everyone starts zoomed out; on the command deck that is over the rail.
 local function getStartingDistance(): number
 	local metrics = getCameraMetrics()
 	return if metrics == Config.Lobby
 		then metrics.CameraMinZoom + (metrics.CameraMaxZoom - metrics.CameraMinZoom) * 0.25
+		elseif metrics == Config.Human then Config.Human.CameraStartZoom
 		else metrics.CameraMaxZoom
 end
 
@@ -64,7 +105,8 @@ local function usesMouseCamera(): boolean
 		and player:GetAttribute("RoundActive") == true
 		and not PanelState.IsOpen()
 		and player:GetAttribute("NeedsEvacuation") ~= true
-		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		and not PanelState.IsDown()
+		and InputKind.Get() == Enum.PreferredInput.KeyboardAndMouse
 end
 
 local function getCharacterRoot(): (Model?, BasePart?)
@@ -112,6 +154,9 @@ function CameraController.new()
 	self._yaw = 0
 	self._pitch = 0
 	self._distance = Config.StarterKaiju.CameraMaxZoom
+	-- 0 is the ordinary view, 1 is careful aim.
+	self._sighted = 0
+	self._lastRotation = nil :: CFrame?
 
 	return self
 end
@@ -283,14 +328,38 @@ function CameraController:_updateInputMode()
 	end
 end
 
+-- Sitting in a vehicle makes Roblox's camera follow the seat: it drops our height
+-- above the vehicle and swings round by itself. Sticks and thumbs steer by where the
+-- camera looks, so a view that turns on its own would fight the driver.
+local function keepOwnSubject()
+	local camera = Workspace.CurrentCamera
+	local subject = camera and camera.CameraSubject
+	if camera and subject and subject:IsA("VehicleSeat") then
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end
+end
+
 -- Steering turns the view with the vehicle, on top of whatever the player is
--- doing with the mouse, stick or thumb.
+-- doing with the mouse. Not with a stick or a thumb, where a vehicle is steered by
+-- where the camera looks, and never in a gunship, which turns to face the sights.
 function CameraController:_followVehicleTurn()
 	local mode = ControlMode.Get()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
-	if not seat or (mode ~= "Tank" and mode ~= "Mobility") then
+	if
+		not seat
+		or (mode ~= "Tank" and mode ~= "Mobility")
+		or InputKind.Get() ~= Enum.PreferredInput.KeyboardAndMouse
+		or (
+			mode == "Tank"
+			and player:GetAttribute(VehicleContract.PlayerKindAttribute) == "Gunship"
+		)
+	then
 		self._vehicleYaw = nil
 		return
 	end
@@ -335,15 +404,35 @@ function CameraController:_updateCamera()
 	self:_setMouseCaptured(not menuIsOpen)
 	if not menuIsOpen then
 		local mouseDelta = UserInputService:GetMouseDelta()
-		self._yaw -= mouseDelta.X * metrics.MouseCameraSensitivity
+		local sensitivity = metrics.MouseCameraSensitivity
+			* (1 + (Config.Human.SightedSensitivity - 1) * self._sighted)
+		self._yaw -= mouseDelta.X * sensitivity
 		self._pitch = math.clamp(
-			self._pitch - mouseDelta.Y * metrics.MouseCameraSensitivity,
+			self._pitch - mouseDelta.Y * sensitivity,
 			math.rad(metrics.CameraPitchMinDegrees),
 			math.rad(metrics.CameraPitchMaxDegrees)
 		)
 	end
 
 	local cameraRotation = CFrame.fromOrientation(self._pitch, self._yaw, 0)
+	if usesShoulderCamera() then
+		local human = Config.Human
+		local head = rootPart.Position + Vector3.new(0, human.CameraFocusHeight, 0)
+		local position, from = shoulderPosition(
+			head,
+			cameraRotation,
+			human.CameraShoulderOffset
+				+ (human.SightedShoulderOffset - human.CameraShoulderOffset) * self._sighted,
+			self._distance + (human.SightedZoom - self._distance) * self._sighted,
+			human.CameraCollisionPadding,
+			shoulderParams(character)
+		)
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(position, position + cameraRotation.LookVector)
+		camera.Focus = CFrame.new(from)
+		return
+	end
+
 	local turret = self._turret
 	local anchor = if turret and turret.Parent
 		then turret:GetPivot().Position
@@ -385,6 +474,63 @@ function CameraController:_updateCamera()
 	camera.Focus = CFrame.new(focusPosition)
 end
 
+-- Moves in while the player takes aim, and out again.
+function CameraController:_updateSights(deltaTime: number)
+	local human = Config.Human
+	local wanted = if usesShoulderCamera() and Sights.Held() then 1 else 0
+	local before = self._sighted
+	self._sighted += (wanted - before) * (1 - math.exp(-deltaTime / human.SightedSeconds))
+	if math.abs(self._sighted - wanted) < 0.004 then
+		self._sighted = wanted
+	end
+	local camera = Workspace.CurrentCamera
+	if camera and (self._sighted > 0 or before > 0) then
+		camera.FieldOfView = getCameraMetrics().CameraFieldOfView
+			+ (human.SightedFieldOfView - human.CameraFieldOfView) * self._sighted
+	end
+end
+
+-- Roblox's own camera, which sticks and thumbs drive, looks at the middle of the
+-- player's back. This moves it over the shoulder after it has done its work; it
+-- only keeps the way it looks from one frame to the next, so it never notices.
+function CameraController:_updateShoulder(deltaTime: number)
+	self:_updateSights(deltaTime)
+	local camera = Workspace.CurrentCamera
+	local character, rootPart = getCharacterRoot()
+	if
+		self._mouseCameraEnabled
+		or not camera
+		or not character
+		or not rootPart
+		or camera.CameraType ~= Enum.CameraType.Custom
+		or not usesShoulderCamera()
+	then
+		self._lastRotation = nil
+		return
+	end
+	local human = Config.Human
+	local rotation = camera.CFrame.Rotation
+	local last = self._lastRotation
+	if last and self._sighted > 0 then
+		-- A gentler stick while aiming.
+		local share = 1 + (human.SightedSensitivity - 1) * self._sighted
+		local slowed = last:Lerp(rotation, share).LookVector
+		rotation = CFrame.lookAt(Vector3.zero, slowed)
+	end
+	self._lastRotation = rotation
+	local distance = (camera.CFrame.Position - camera.Focus.Position).Magnitude
+	local position = shoulderPosition(
+		rootPart.Position + Vector3.new(0, human.CameraFocusHeight, 0),
+		rotation,
+		human.CameraShoulderOffset
+			+ (human.SightedShoulderOffset - human.CameraShoulderOffset) * self._sighted,
+		distance + (math.min(distance, human.SightedZoom) - distance) * self._sighted,
+		human.CameraCollisionPadding,
+		shoulderParams(character)
+	)
+	camera.CFrame = rotation + position
+end
+
 function CameraController:Start()
 	local metrics = getCameraMetrics()
 	setZoomRange(metrics.CameraMinZoom, metrics.CameraMaxZoom)
@@ -406,10 +552,9 @@ function CameraController:Start()
 		self:_faceForward(character)
 	end)
 
-	self._preferredInputConnection = UserInputService:GetPropertyChangedSignal("PreferredInput")
-		:Connect(function()
-			self:_updateInputMode()
-		end)
+	self._preferredInputConnection = InputKind.Changed:Connect(function()
+		self:_updateInputMode()
+	end)
 	self._roleConnection = player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(function()
 		self:_disableMouseCamera()
 		if player.Character then
@@ -442,6 +587,24 @@ function CameraController:Start()
 		self:_moveToDistance(getStartingDistance())
 		self:_updateInputMode()
 	end)
+	-- While they are down the camera belongs to DownedController.
+	self._downConnection = player
+		:GetAttributeChangedSignal(RespawnRules.Attribute)
+		:Connect(function()
+			if PanelState.IsDown() then
+				self:_disableMouseCamera()
+				return
+			end
+			local camera = Workspace.CurrentCamera
+			if camera then
+				camera.CameraType = Enum.CameraType.Custom
+			end
+			self:_applySubject()
+			self:_updateInputMode()
+			if player.Character then
+				self:_faceForward(player.Character)
+			end
+		end)
 	self._evacConnection = player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
 		self:_updateInputMode()
 	end)
@@ -463,11 +626,19 @@ function CameraController:Start()
 	)
 
 	RunService:BindToRenderStep(FOLLOW_STEP_NAME, Enum.RenderPriority.Camera.Value - 1, function()
+		keepOwnSubject()
 		self:_followVehicleTurn()
 	end)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value, function()
 		self:_updateCamera()
 	end)
+	RunService:BindToRenderStep(
+		SHOULDER_STEP_NAME,
+		Enum.RenderPriority.Camera.Value + 1,
+		function(deltaTime)
+			self:_updateShoulder(deltaTime)
+		end
+	)
 
 	if player.Character then
 		self:_configureCharacter(player.Character)
@@ -478,6 +649,7 @@ end
 function CameraController:Destroy()
 	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
 	RunService:UnbindFromRenderStep(FOLLOW_STEP_NAME)
+	RunService:UnbindFromRenderStep(SHOULDER_STEP_NAME)
 	if self._characterAddedConnection then
 		self._characterAddedConnection:Disconnect()
 		self._characterAddedConnection = nil
@@ -501,6 +673,10 @@ function CameraController:Destroy()
 	if self._roundConnection then
 		self._roundConnection:Disconnect()
 		self._roundConnection = nil
+	end
+	if self._downConnection then
+		self._downConnection:Disconnect()
+		self._downConnection = nil
 	end
 	if self._evacConnection then
 		self._evacConnection:Disconnect()

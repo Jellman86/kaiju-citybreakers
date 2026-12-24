@@ -2,7 +2,6 @@
 
 -- Client half of the three-player Studio regression. It performs requested inputs
 -- and reports observations; the server alone decides whether the run passed.
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +12,7 @@ if RunService:IsStudio() then
 end
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local ActionPad = require(script.Parent.Parent.ActionPad)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 
 local MultiplayerDestructionRegression = {}
@@ -57,8 +57,8 @@ local function observe(stage: string): { [string]: any }
 		collapsed = collapsedList(),
 		buildingsDrawn = if visuals then #visuals:GetChildren() else 0,
 		cameraMax = player.CameraMaxZoomDistance,
-		hasSmash = ContextActionService:GetButton("KaijuBasicAttack") ~= nil,
-		hasFire = ContextActionService:GetButton("HumanBlasterFire") ~= nil,
+		hasSmash = ActionPad.KeyFor("smash", false) ~= nil,
+		hasFire = ActionPad.KeyFor("fire", false) ~= nil,
 		evacuationChoices = choices,
 		repairLabel = if repair
 				and repair:IsA("TextButton")
@@ -100,6 +100,7 @@ function MultiplayerDestructionRegression.TryStart(
 					abilityId = payload.abilityId,
 					sequence = sequence,
 					aimDirection = payload.aimDirection,
+					aimPoint = payload.aimPoint,
 				})
 			elseif payload.command == "turret" then
 				local turretAction = remotes:FindFirstChild("TurretAction")
@@ -116,11 +117,14 @@ function MultiplayerDestructionRegression.TryStart(
 					local character = Players.LocalPlayer.Character
 					local head = character and character:FindFirstChild("Head")
 					if head and head:IsA("BasePart") then
+						local target = if payload.part
+							then payload.part.Position
+							else payload.target
 						sequence += 1
 						abilityRequestRemote:FireServer({
 							abilityId = "humanFire",
 							sequence = sequence,
-							aimDirection = (payload.target - head.Position).Unit,
+							aimDirection = (target - head.Position).Unit,
 						})
 					end
 					task.wait(0.42)

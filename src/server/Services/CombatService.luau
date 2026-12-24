@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -18,6 +19,8 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
+local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+
 type AbilityResult = Types.AbilityResult
 
 type RateState = {
@@ -27,6 +30,7 @@ type RateState = {
 	lastBasicAttack: number,
 	lastCharge: number,
 	lastBeam: number,
+	lastPower: number,
 	-- Rooted to the spot until a quake lands.
 	plantedUntil: number,
 }
@@ -35,9 +39,11 @@ type RateState = {
 type KaijuBody = { character: Model, rootPart: BasePart, player: Player? }
 
 type BeamSession = {
-	token: number,
 	sequence: number,
+	-- Where the player wants it, and where it has swung to so far.
+	aimPoint: Vector3,
 	direction: Vector3,
+	firesAt: number,
 	endsAt: number,
 }
 
@@ -198,9 +204,14 @@ function CombatService.new(
 	self._trampleAccumulator = 0
 	self._connections = {} :: { RBXScriptConnection }
 	self._beamSessions = {} :: { [Player]: BeamSession }
-	self._nextBeamToken = 0
+	self._callBrood = nil :: ((player: Player?) -> string?)?
 
 	return self
+end
+
+-- Asks for hatchlings. Returns why not, or nil when they are on their way.
+function CombatService:SetBroodCallback(callBrood: (player: Player?) -> string?)
+	self._callBrood = callBrood
 end
 
 function CombatService:_sendResult(player: Player, result: AbilityResult)
@@ -221,6 +232,9 @@ function CombatService:_broadcastEffect(except: Player?, userId: number, result:
 				hit = result.hitCount > 0,
 				origin = result.effectOrigin,
 				target = result.effectTarget,
+				velocity = result.effectVelocity,
+				seconds = result.effectSeconds,
+				weapon = result.weapon,
 			})
 		end
 	end
@@ -253,6 +267,7 @@ function CombatService:_consumeRateToken(player: Player): boolean
 			lastBasicAttack = -math.huge,
 			lastCharge = -math.huge,
 			lastBeam = -math.huge,
+			lastPower = -math.huge,
 			plantedUntil = -math.huge,
 		}
 		self._rateStates[player] = state
@@ -382,49 +397,39 @@ function CombatService:_damageTurretsInBox(
 	return hitCount
 end
 
-local function getValidatedHumanAimDirection(rootPart: BasePart, requestedDirection: any): Vector3
-	local fallback = rootPart.CFrame.LookVector
-	local direction = MathValidation.NormalizeFiniteDirection(requestedDirection)
-	if not direction then
-		return fallback
-	end
-	if
-		direction:Dot(fallback) < math.cos(math.rad(Config.Combat.HumanFireMaximumAimAngleDegrees))
-	then
-		return fallback
-	end
-	return direction
+-- Any direction is fair: the body turns to its sights as it attacks, and the
+-- server may not have heard about the turn yet. What limits an attack is its
+-- reach and its cooldown, and those are checked here.
+local function aimOr(fallback: Vector3, requested: any): Vector3
+	return MathValidation.NormalizeFiniteDirection(requested) or fallback
 end
 
-local function getValidatedKaijuHorizontalAimDirection(
-	rootPart: BasePart,
-	requestedDirection: any
-): Vector3
-	local rootForward = rootPart.CFrame.LookVector
-	local fallback = Vector3.new(rootForward.X, 0, rootForward.Z)
-	if fallback.Magnitude <= 0.001 then
-		fallback = -Vector3.zAxis
-	else
-		fallback = fallback.Unit
+local function levelAim(rootPart: BasePart, requested: any): Vector3
+	local direction = aimOr(rootPart.CFrame.LookVector, requested) * Vector3.new(1, 0, 1)
+	if direction.Magnitude <= 0.05 then
+		direction = rootPart.CFrame.LookVector * Vector3.new(1, 0, 1)
 	end
-	local unit = MathValidation.NormalizeFiniteDirection(requestedDirection)
-	if not unit then
-		return fallback
-	end
+	return if direction.Magnitude > 0.001 then direction.Unit else -Vector3.zAxis
+end
 
-	local horizontalDirection = Vector3.new(unit.X, 0, unit.Z)
-	if
-		horizontalDirection.Magnitude <= 0.001
-		or horizontalDirection.Unit:Dot(fallback) < math.cos(math.rad(75))
-	then
-		return fallback
+-- What the player's sights are on, or nil if that cannot be true.
+local function validAimPoint(rootPart: BasePart, requested: any): Vector3?
+	if typeof(requested) ~= "Vector3" or not MathValidation.IsFiniteVector3(requested) then
+		return nil
 	end
-	return horizontalDirection.Unit
+	return if (requested - rootPart.Position).Magnitude
+			<= Config.Combat.AimQueryRange * 1.5
+		then requested
+		else nil
 end
 
 -- One blaster shot that landed; where it landed decides what it is worth.
-function CombatService:_shootKaiju(player: Player, humanoid: Humanoid, hit: RaycastResult)
-	local damage = Config.Combat.HumanFireDamage
+function CombatService:_shootKaiju(
+	player: Player,
+	humanoid: Humanoid,
+	hit: RaycastResult,
+	damage: number
+)
 	if self._weakSpotService then
 		damage = self._weakSpotService:Strike(player, hit.Instance, humanoid, hit.Position, damage)
 	end
@@ -439,7 +444,9 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 	assert(state, "Rate state must exist before firing")
 
 	local now = os.clock()
-	if not isReady(state.lastHumanFire, Config.Combat.HumanFireCooldownSeconds, now) then
+	local weapon = WeaponContract.Equipped(player)
+	-- The wait belongs to the last shot, so changing weapons does not skip it.
+	if now < state.lastHumanFire - COOLDOWN_GRACE_SECONDS then
 		self:_sendResult(player, {
 			accepted = false,
 			abilityId = "humanFire",
@@ -490,20 +497,33 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 		return
 	end
 
-	state.lastHumanFire = nextUse(state.lastHumanFire, Config.Combat.HumanFireCooldownSeconds, now)
-	local direction = getValidatedHumanAimDirection(rootPart, requestedDirection)
+	-- For a commander this is when the next shot is due, not when the last one was.
+	state.lastHumanFire = math.max(now, state.lastHumanFire) + weapon.cooldown
+	local direction = aimOr(rootPart.CFrame.LookVector, requestedDirection)
 	local head = character:FindFirstChild("Head")
 	local origin = if head and head:IsA("BasePart")
 		then head.Position
 		else rootPart.Position + Vector3.new(0, Config.Combat.HumanFireOriginHeight, 0)
+	if weapon.kind == "Rocket" then
+		self._turretService:LaunchHandRocket(player, character, origin, direction, weapon)
+		self:_sendResult(player, {
+			accepted = true,
+			abilityId = "humanFire",
+			sequence = sequence,
+			hitCount = 0,
+			effectOrigin = origin,
+			effectTarget = origin + direction * weapon.range,
+			weapon = weapon.id,
+		})
+		return
+	end
 	local raycastParams = RaycastParams.new()
 	raycastParams.CollisionGroup = PlayerRole.CollisionGroup.HumanWeaponQuery
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 	raycastParams.FilterDescendantsInstances = { character }
 	raycastParams.IgnoreWater = true
-	local result =
-		workspace:Raycast(origin, direction * Config.Combat.HumanFireRange, raycastParams)
-	local target = origin + direction * Config.Combat.HumanFireRange
+	local result = workspace:Raycast(origin, direction * weapon.range, raycastParams)
+	local target = origin + direction * weapon.range
 	local hitCount = 0
 	if result then
 		target = result.Position
@@ -514,20 +534,21 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 			and PlayerRole.IsKaiju(targetPlayer)
 			and humanoid.Health > 0
 		then
-			self:_shootKaiju(player, humanoid, result)
+			self:_shootKaiju(player, humanoid, result, weapon.damage)
 			hitCount = 1
 		elseif KaijuLocator.AiFromPart(result.Instance) then
 			local _, aiHumanoid = KaijuLocator.AiFromPart(result.Instance)
 			if aiHumanoid then
-				self:_shootKaiju(player, aiHumanoid, result)
+				self:_shootKaiju(player, aiHumanoid, result, weapon.damage)
 				hitCount = 1
 			end
 		else
-			local vehicleId = findTargetId(result.Instance)
+			local vehicleId = findVehicleId(result.Instance)
+				or EnemyContract.IdFromPart(result.Instance, true)
 			if
 				vehicleId
 				and findVehicleOwnerTeam(result.Instance) ~= PlayerRole.Human
-				and self._enemyService:Damage(vehicleId, Config.Combat.HumanFireDamage)
+				and self._enemyService:Damage(vehicleId, weapon.damage, player)
 			then
 				hitCount = 1
 			end
@@ -541,7 +562,15 @@ function CombatService:_performHumanFire(player: Player, sequence: number, reque
 		hitCount = hitCount,
 		effectOrigin = origin,
 		effectTarget = target,
+		weapon = weapon.id,
 	})
+end
+
+function CombatService:_chooseWeapon(player: Player, requested: any)
+	local weapon = WeaponContract.Get(requested)
+	if weapon and PlayerRole.IsHuman(player) and WeaponContract.Owns(player, weapon.id) then
+		player:SetAttribute(WeaponContract.EquippedAttribute, weapon.id)
+	end
 end
 
 -- What the kaiju's chosen evolutions add to every attack.
@@ -684,7 +713,7 @@ function CombatService:_performBasicAttack(
 	state.lastBasicAttack =
 		nextUse(state.lastBasicAttack, Config.Combat.BasicAttackCooldownSeconds, now)
 
-	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
+	local forward = levelAim(rootPart, requestedDirection)
 	local hitCount, struckAt =
 		self:_landSmash(player, character, rootPart, forward, Config.Combat.BasicAttackHumanDamage)
 	self:_sendResult(player, {
@@ -868,7 +897,7 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	end
 
 	state.lastCharge = nextUse(state.lastCharge, Config.Combat.ChargeCooldownSeconds, now)
-	local forward = getValidatedKaijuHorizontalAimDirection(rootPart, requestedDirection)
+	local forward = levelAim(rootPart, requestedDirection)
 	self:_launchCharge(player, character, rootPart, forward, function(position)
 		self:_sendResult(player, {
 			accepted = true,
@@ -884,217 +913,184 @@ function CombatService:_performCharge(player: Player, sequence: number, requeste
 	)
 end
 
-local function getValidatedBeamDirection(rootPart: BasePart, requestedDirection: any): Vector3
-	local fallback = rootPart.CFrame.LookVector
-	local direction = MathValidation.NormalizeFiniteDirection(requestedDirection)
-	if not direction then
-		return fallback
-	end
-	local horizontalDirection = Vector3.new(direction.X, 0, direction.Z)
-	local horizontalForward = Vector3.new(fallback.X, 0, fallback.Z)
-	if
-		horizontalDirection.Magnitude < 0.1
-		or horizontalForward.Magnitude < 0.1
-		or horizontalDirection.Unit:Dot(horizontalForward.Unit) < math.cos(math.rad(75))
-	then
-		return fallback
-	end
-
-	local clampedY = math.clamp(direction.Y, -0.7, 0.7)
-	local horizontalScale = math.sqrt(math.max(0, 1 - clampedY * clampedY))
-	return horizontalDirection.Unit * horizontalScale + Vector3.new(0, clampedY, 0)
-end
-
--- One beam sample. Returns hits, the mouth it left and the point it reached.
+-- One beam sample along `aimDirection`. Returns hits, the mouth it left and the
+-- point it reached.
 function CombatService:_castBeam(
 	player: Player?,
 	character: Model,
 	rootPart: BasePart,
-	requestedDirection: Vector3
+	aimDirection: Vector3
 ): (number, Vector3, Vector3)
-	local aimDirection = getValidatedBeamDirection(rootPart, requestedDirection)
-	local head = character:FindFirstChild("Head")
-	local origin = if head and head:IsA("BasePart")
-		then head.Position
-			+ Vector3.new(0, Config.Combat.BeamMouthVerticalOffset, 0)
-			+ aimDirection * Config.Combat.BeamMouthForwardOffset
-		else rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0)
+	local combat = Config.Combat
+	local origin = BeamAim.Mouth(character)
+		or rootPart.Position + Vector3.new(0, combat.BeamOriginHeight, 0)
 	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
-	local vehicleDmg = Config.Combat.BeamVehicleDamage * self:_vehicleMultiplier()
-	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
-	local beamTurretDmg = Config.Combat.BeamTurretDamage * (if overbeam then 1.3 else 1.0)
+	local power = if overbeam then 1.3 else 1
+	local range = combat.BeamRange * power
 	-- The attack query cannot see terrain, so hills are found separately.
 	local landParams = RaycastParams.new()
 	landParams.FilterType = Enum.RaycastFilterType.Include
 	landParams.FilterDescendantsInstances = { workspace.Terrain }
 	landParams.IgnoreWater = true
-	local land = workspace:Raycast(origin, aimDirection * beamRange, landParams)
-	local reach = if land then land.Distance else beamRange
-	local direction = aimDirection * reach
-	local raycastParams = RaycastParams.new()
-	raycastParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
-	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	raycastParams.FilterDescendantsInstances = { character }
-	raycastParams.IgnoreWater = true
-
-	local raycastResult =
-		workspace:Spherecast(origin, Config.Combat.BeamCastRadius, direction, raycastParams)
-	local target = origin + direction
+	local land = workspace:Raycast(origin, aimDirection * range, landParams)
+	local reach = if land then land.Distance else range
+	local solidParams = RaycastParams.new()
+	solidParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	solidParams.FilterType = Enum.RaycastFilterType.Exclude
+	solidParams.FilterDescendantsInstances = { character }
+	solidParams.IgnoreWater = true
+	-- A thin ray first, so the beam lands exactly under the sights. A fatter one
+	-- then forgives a near miss.
+	local solid = workspace:Raycast(origin, aimDirection * reach, solidParams)
+		or workspace:Spherecast(origin, combat.BeamCastRadius, aimDirection * reach, solidParams)
+	if solid then
+		reach = math.min(reach, solid.Distance)
+	end
+	local target = origin + aimDirection * reach
 	local hitCount = 0
-	if raycastResult then
-		target = raycastResult.Position
+	local function count(did: boolean?)
+		if did then
+			hitCount += 1
+		end
+	end
+
+	if solid then
+		target = solid.Position
 		if
 			self._modularDestructionService
-			and CollectionService:HasTag(
-				raycastResult.Instance,
-				ModularDestructibleContract.ChunkTag
-			)
+			and CollectionService:HasTag(solid.Instance, ModularDestructibleContract.ChunkTag)
 		then
-			if
-				self._modularDestructionService:DamageChunk(
-					raycastResult.Instance,
-					aimDirection,
-					player
-				)
-			then
-				hitCount += 1
-			end
+			count(self._modularDestructionService:DamageChunk(solid.Instance, aimDirection, player))
 		end
-		local structure = findDestructible(raycastResult.Instance)
-		if
-			structure
-			and self._destructionService:Damage(player, structure, Config.Combat.BeamDamage, {
+		local struck = findDestructible(solid.Instance)
+		if struck then
+			count(self._destructionService:Damage(player, struck, combat.BeamDamage, {
 				attackType = "Beam",
-				position = raycastResult.Position,
-				normal = raycastResult.Normal,
-			})
-		then
-			hitCount += 1
+				position = solid.Position,
+				normal = solid.Normal,
+			}))
 		end
-		local vehicleId = findTargetId(raycastResult.Instance)
-		if vehicleId and self._enemyService:Damage(vehicleId, vehicleDmg) then
-			hitCount += 1
+		-- Whatever stands next to it is caught in the blast.
+		local nearParams = OverlapParams.new()
+		nearParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+		nearParams.ExcludeInstances = { character }
+		nearParams.MaxParts = 24
+		local seen = {} :: { [Model]: boolean }
+		if struck then
+			seen[struck] = true
 		end
-	end
-
-	-- A gun is only burned when nothing solid stopped the beam first. Both casts
-	-- use the same radius, so their distances compare directly.
-	local turretReach = if raycastResult then raycastResult.Distance else reach
-	local turretModels = CollectionService:GetTagged(TurretContract.Tag)
-	if #turretModels > 0 then
-		local turretParams = RaycastParams.new()
-		turretParams.FilterType = Enum.RaycastFilterType.Include
-		turretParams.FilterDescendantsInstances = turretModels
-		turretParams.IgnoreWater = true
-		local turretResult =
-			workspace:Spherecast(origin, Config.Combat.BeamCastRadius, direction, turretParams)
-		if turretResult and turretResult.Distance <= turretReach then
-			local turretId = findTurretId(turretResult.Instance)
-			if turretId and self._turretService:Damage(turretId, beamTurretDmg) then
-				hitCount += 1
-				if (turretResult.Position - origin).Magnitude < (target - origin).Magnitude then
-					target = turretResult.Position
-				end
+		local scorched = 0
+		for _, part in workspace:GetPartBoundsInRadius(target, combat.BeamSplashRadius, nearParams) do
+			local structure = findDestructible(part)
+			if structure and not seen[structure] and scorched < combat.BeamSplashStructures then
+				seen[structure] = true
+				scorched += 1
+				count(
+					self._destructionService:Damage(
+						player,
+						structure,
+						combat.BeamDamage * combat.BeamSplashShare,
+						{ attackType = "Beam", position = part.Position }
+					)
+				)
 			end
 		end
 	end
 
-	local characterRaycastParams = RaycastParams.new()
-	characterRaycastParams.CollisionGroup = PlayerRole.CollisionGroup.HumanWeaponQuery
-	characterRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	characterRaycastParams.FilterDescendantsInstances = { character }
-	characterRaycastParams.IgnoreWater = true
-	local characterResult = workspace:Spherecast(
-		origin,
-		Config.Combat.BeamHumanCastRadius,
-		direction,
-		characterRaycastParams
-	)
-	if characterResult then
-		local targetPlayer, humanoid = findPlayerCharacterFromPart(characterResult.Instance)
-		if
-			targetPlayer
-			and humanoid
-			and PlayerRole.IsHuman(targetPlayer)
-			and humanoid.Health > 0
-		then
-			humanoid:TakeDamage(Config.Combat.BeamHumanDamage)
-			hitCount += 1
-			if (characterResult.Position - origin).Magnitude < (target - origin).Magnitude then
-				target = characterResult.Position
+	-- Units, guns and people: anything along the beam up to where it stopped, and
+	-- anything close to where it landed.
+	local function touches(position: Vector3, extra: number): boolean
+		local offset = position - origin
+		local along = offset:Dot(aimDirection)
+		if (position - target).Magnitude <= combat.BeamSplashRadius then
+			return true
+		end
+		return along > 0
+			and along <= reach + 4
+			and (offset - aimDirection * along).Magnitude <= combat.BeamUnitCastRadius + extra
+	end
+	local vehicleDamage = combat.BeamVehicleDamage * self:_vehicleMultiplier()
+	for _, tag in { VehicleContract.Tag, EnemyContract.Tag } do
+		for _, model in CollectionService:GetTagged(tag) do
+			local body = if model:IsA("Model") then model.PrimaryPart else nil
+			if body and touches(body.Position, 2) then
+				local id = findTargetId(body)
+				count(id ~= nil and self._enemyService:Damage(id, vehicleDamage))
 			end
+		end
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if turret:IsA("Model") and turret:IsDescendantOf(workspace) then
+			local id = turret:GetAttribute(TurretContract.Attribute.Id)
+			if type(id) == "string" and touches(turret:GetPivot().Position, 3) then
+				count(self._turretService:Damage(id, combat.BeamTurretDamage * power))
+			end
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if root and humanoid and touches(root.Position, -2) then
+			humanoid:TakeDamage(combat.BeamHumanDamage)
+			hitCount += 1
 		end
 	end
 	return hitCount, origin, target
 end
 
-function CombatService:_sampleBeam(player: Player, session: BeamSession): boolean
-	if self._roundService:GetPhase() ~= "Active" then
-		return false
-	end
-	local character, rootPart = self:_getLivingCharacter(player)
-	if not character or not rootPart then
-		return false
-	end
-
-	local hitCount, origin, target = self:_castBeam(player, character, rootPart, session.direction)
+function CombatService:_refuse(player: Player, abilityId: string, sequence: number, reason: string?)
 	self:_sendResult(player, {
-		accepted = true,
-		abilityId = "beamTick",
-		sequence = session.sequence,
-		hitCount = hitCount,
-		effectOrigin = origin,
-		effectTarget = target,
+		accepted = false,
+		abilityId = abilityId,
+		sequence = sequence,
+		hitCount = 0,
+		reason = reason,
 	})
-	return true
 end
 
-function CombatService:_performBeam(player: Player, sequence: number, requestedDirection: any)
+function CombatService:_performBeam(player: Player, sequence: number, requestedPoint: any)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before performing a beam")
-
+	local combat = Config.Combat
 	local now = os.clock()
-	local rejectionReason = nil :: string?
-	if not isReady(state.lastBeam, Config.Combat.BeamCooldownSeconds, now) then
-		rejectionReason = "cooldown"
-	elseif self._roundService:GetPhase() ~= "Active" then
-		rejectionReason = "round_inactive"
-	end
 	local character, rootPart = self:_getLivingCharacter(player)
-	if not character or not rootPart then
-		rejectionReason = "invalid_character"
+	local reason = nil :: string?
+	if not isReady(state.lastBeam, combat.BeamCooldownSeconds, now) then
+		reason = "cooldown"
+	elseif self._roundService:GetPhase() ~= "Active" then
+		reason = "round_inactive"
+	elseif not character or not rootPart then
+		reason = "invalid_character"
+	elseif KaijuRoster.Of(character).special ~= "Beam" then
+		reason = "wrong_kaiju"
 	end
-	if character and KaijuRoster.Of(character).special ~= "Beam" then
-		rejectionReason = "wrong_kaiju"
-	end
-	if rejectionReason or not rootPart then
-		self:_sendResult(player, {
-			accepted = false,
-			abilityId = "beam",
-			sequence = sequence,
-			hitCount = 0,
-			reason = rejectionReason,
-		})
+	if reason or not character or not rootPart then
+		self:_refuse(player, "beam", sequence, reason)
 		return
 	end
 
-	state.lastBeam = nextUse(state.lastBeam, Config.Combat.BeamCooldownSeconds, now)
-	self._nextBeamToken += 1
+	state.lastBeam = nextUse(state.lastBeam, combat.BeamCooldownSeconds, now)
+	local mouth = BeamAim.Mouth(character) or rootPart.Position
+	local forward = rootPart.CFrame.LookVector
+	local aimPoint = validAimPoint(rootPart, requestedPoint) or mouth + forward * 200
+	local offset = aimPoint - mouth
 	local session: BeamSession = {
-		token = self._nextBeamToken,
 		sequence = sequence,
-		direction = getValidatedBeamDirection(rootPart, requestedDirection),
-		endsAt = now + Config.Combat.BeamDurationSeconds,
+		aimPoint = aimPoint,
+		direction = BeamAim.Within(
+			rootPart.CFrame,
+			if offset.Magnitude > 1 then offset.Unit else forward
+		),
+		firesAt = now + combat.BeamWindupSeconds,
+		endsAt = now + combat.BeamWindupSeconds + combat.BeamDurationSeconds,
 	}
 	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
-	local beamRange = Config.Combat.BeamRange * (if overbeam then 1.3 else 1.0)
-	local beamThreatId = publishThreat(
+	local threatId = publishThreat(
 		"Beam",
-		rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
+		mouth,
 		session.direction,
-		Config.Combat.BeamCastRadius,
-		beamRange,
-		Config.Combat.BeamDurationSeconds
+		combat.BeamUnitCastRadius,
+		combat.BeamRange * (if overbeam then 1.3 else 1),
+		combat.BeamWindupSeconds + combat.BeamDurationSeconds
 	)
 	self._beamSessions[player] = session
 	self:_sendResult(player, {
@@ -1102,24 +1098,46 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 		abilityId = "beamStart",
 		sequence = sequence,
 		hitCount = 0,
+		effectSeconds = combat.BeamWindupSeconds,
 	})
 
 	task.spawn(function()
+		local sampledAt = -math.huge
 		while self._beamSessions[player] == session and os.clock() < session.endsAt do
-			local _, liveRoot = self:_getLivingCharacter(player)
-			if liveRoot then
-				updateThreatAim(
-					beamThreatId,
-					liveRoot.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
-					session.direction
-				)
-			end
-			if not self:_sampleBeam(player, session) then
+			local dt = RunService.Heartbeat:Wait()
+			local body, root = self:_getLivingCharacter(player)
+			if self._roundService:GetPhase() ~= "Active" or not body or not root then
 				break
 			end
-			task.wait(Config.Combat.BeamSampleIntervalSeconds)
+			local from = BeamAim.Mouth(body) or root.Position
+			local wanted = session.aimPoint - from
+			local direction = BeamAim.Within(
+				root.CFrame,
+				if wanted.Magnitude > 1 then wanted.Unit else session.direction
+			)
+			local clock = os.clock()
+			if clock < session.firesAt then
+				-- Nothing is coming out yet, so it can still be pointed anywhere.
+				session.direction = direction
+				continue
+			end
+			session.direction = BeamAim.Swing(session.direction, direction, dt)
+			updateThreatAim(threatId, from, session.direction)
+			if clock - sampledAt >= combat.BeamSampleIntervalSeconds then
+				sampledAt = clock
+				local hitCount, origin, target =
+					self:_castBeam(player, body, root, session.direction)
+				self:_sendResult(player, {
+					accepted = true,
+					abilityId = "beamTick",
+					sequence = sequence,
+					hitCount = hitCount,
+					effectOrigin = origin,
+					effectTarget = target,
+				})
+			end
 		end
-		clearThreat(beamThreatId)
+		clearThreat(threatId)
 		if self._beamSessions[player] == session then
 			self._beamSessions[player] = nil
 			self:_sendResult(player, {
@@ -1132,15 +1150,308 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedD
 	end)
 end
 
-function CombatService:_updateBeamAim(player: Player, sequence: number, requestedDirection: any)
+function CombatService:_updateBeamAim(player: Player, sequence: number, requestedPoint: any)
 	local session = self._beamSessions[player]
-	if not session or session.sequence ~= sequence or os.clock() >= session.endsAt then
+	local _, rootPart = self:_getLivingCharacter(player)
+	if session and rootPart and session.sequence == sequence then
+		session.aimPoint = validAimPoint(rootPart, requestedPoint) or session.aimPoint
+	end
+end
+
+-- The thunderclap: hardly any damage, but every gun and unit near it stops dead
+-- for a few seconds and anybody on foot is thrown back.
+function CombatService:_landClap(player: Player?, character: Model, rootPart: BasePart)
+	local combat = Config.Combat
+	local center = rootPart.Position
+	-- Missiles on their way in are blown out of the air.
+	local hitCount = self._turretService:SwatMissiles(center, combat.ClapRadius)
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	overlapParams.ExcludeInstances = { character }
+	local seen = {} :: { [Model]: boolean }
+	local shaken = 0
+	for _, part in workspace:GetPartBoundsInRadius(center, combat.ClapRadius * 0.6, overlapParams) do
+		local structure = findDestructible(part)
+		if structure and not seen[structure] and shaken < combat.ClapStructures then
+			seen[structure] = true
+			shaken += 1
+			if
+				self._destructionService:Damage(player, structure, combat.ClapDamage, {
+					attackType = "Smash",
+					position = part.Position,
+				})
+			then
+				hitCount += 1
+			end
+		end
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			turret:IsA("Model")
+			and (turret:GetPivot().Position - center).Magnitude <= combat.ClapRadius
+		then
+			local id = turret:GetAttribute(TurretContract.Attribute.Id)
+			if type(id) == "string" and self._turretService:Damage(id, combat.ClapTurretDamage) then
+				self._turretService:Stun(id, combat.ClapStunSeconds)
+				hitCount += 1
+			end
+		end
+	end
+	for _, target in self._enemyService:GetTargets() do
+		if
+			target.team == PlayerRole.Human
+			and target.rootPart
+			and (target.rootPart.Position - center).Magnitude <= combat.ClapRadius
+		then
+			if
+				self._enemyService:Damage(
+					target.id,
+					combat.ClapVehicleDamage * self:_vehicleMultiplier()
+				)
+			then
+				self._enemyService:Stun(target.id, combat.ClapStunSeconds)
+				hitCount += 1
+			end
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if root and humanoid and (root.Position - center).Magnitude <= combat.ClapRadius then
+			humanoid:TakeDamage(combat.ClapHumanDamage)
+			local away = (root.Position - center) * Vector3.new(1, 0, 1)
+			root.AssemblyLinearVelocity = (
+				if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+			)
+					* combat.ClapKnockback
+				+ Vector3.new(0, combat.ClapKnockback * 0.5, 0)
+			hitCount += 1
+		end
+	end
+	return hitCount
+end
+
+-- Where a boulder thrown at `aimPoint` would come down, worked out before it
+-- leaves so every client can draw the very same throw.
+local function planBoulder(character: Model, rootPart: BasePart, aimPoint: Vector3)
+	local combat = Config.Combat
+	local origin = (rootPart.CFrame * CFrame.new(0, 27, -13)).Position
+	local offset = aimPoint - origin
+	if offset.Magnitude > combat.BoulderRange then
+		offset = offset.Unit * combat.BoulderRange
+	end
+	local flight = math.clamp(offset.Magnitude / combat.BoulderSpeed, 0.45, 3)
+	local fall = Vector3.new(0, -combat.BoulderGravity, 0)
+	local velocity = offset / flight - fall * flight * 0.5
+	local params = RaycastParams.new()
+	params.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local landParams = RaycastParams.new()
+	landParams.FilterType = Enum.RaycastFilterType.Include
+	landParams.FilterDescendantsInstances = { workspace.Terrain }
+	landParams.IgnoreWater = false
+	local from = origin
+	local step = 0.05
+	local elapsed = 0
+	while elapsed < flight + 2 do
+		elapsed += step
+		local to = origin + velocity * elapsed + fall * elapsed * elapsed * 0.5
+		local hit = workspace:Raycast(from, to - from, params)
+			or workspace:Raycast(from, to - from, landParams)
+		if hit then
+			local share = hit.Distance / math.max(0.01, (to - from).Magnitude)
+			return origin, velocity, hit.Position, elapsed - step + step * share
+		end
+		from = to
+	end
+	return origin, velocity, from, elapsed
+end
+
+function CombatService:_landBoulder(player: Player?, character: Model, position: Vector3): number
+	local combat = Config.Combat
+	local hitCount = 0
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	overlapParams.ExcludeInstances = { character }
+	local seen = {} :: { [Model]: boolean }
+	local broken, chunks = 0, 0
+	local damage = combat.BoulderDamage * self:_structureMultiplier()
+	for _, part in workspace:GetPartBoundsInRadius(position, combat.BoulderSplash, overlapParams) do
+		if CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag) then
+			if self._modularDestructionService and chunks < 3 then
+				chunks += 1
+				local push = part.Position - position
+				if
+					self._modularDestructionService:DamageChunk(
+						part,
+						if push.Magnitude > 0.1 then push.Unit else Vector3.yAxis,
+						player
+					)
+				then
+					hitCount += 1
+				end
+			end
+			continue
+		end
+		local structure = findDestructible(part)
+		if structure and not seen[structure] and broken < combat.BoulderStructures then
+			seen[structure] = true
+			broken += 1
+			if
+				self._destructionService:Damage(
+					player,
+					structure,
+					damage,
+					{ attackType = "Smash", position = position }
+				)
+			then
+				hitCount += 1
+			end
+		end
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			turret:IsA("Model")
+			and (turret:GetPivot().Position - position).Magnitude <= combat.BoulderSplash
+		then
+			local id = turret:GetAttribute(TurretContract.Attribute.Id)
+			if
+				type(id) == "string"
+				and self._turretService:Damage(id, combat.BoulderTurretDamage)
+			then
+				hitCount += 1
+			end
+		end
+	end
+	for _, target in self._enemyService:GetTargets() do
+		if
+			target.team ~= PlayerRole.Kaiju
+			and target.rootPart
+			and (target.rootPart.Position - position).Magnitude <= combat.BoulderSplash
+			and self._enemyService:Damage(
+				target.id,
+				combat.BoulderVehicleDamage * self:_vehicleMultiplier()
+			)
+		then
+			hitCount += 1
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if root and humanoid and (root.Position - position).Magnitude <= combat.BoulderSplash then
+			humanoid:TakeDamage(combat.BoulderHumanDamage)
+			hitCount += 1
+		end
+	end
+	return hitCount
+end
+
+-- Runs a kaiju's second special from wind-up to blow. `announce` tells everyone.
+function CombatService:_launchPower(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	aimPoint: Vector3,
+	announce: (result: any) -> ()
+)
+	local combat = Config.Combat
+	if KaijuRoster.Of(character).power == "Clap" then
+		local threatId = publishThreat(
+			"Quake",
+			rootPart.Position,
+			rootPart.CFrame.LookVector,
+			combat.ClapRadius,
+			combat.ClapRadius,
+			combat.ClapWindupSeconds
+		)
+		announce({ abilityId = "clap", hitCount = 0, effectOrigin = rootPart.Position })
+		task.delay(combat.ClapWindupSeconds, function()
+			clearThreat(threatId)
+			if self:_canAct(character) then
+				local hitCount = self:_landClap(player, character, rootPart)
+				announce({ abilityId = "clapHit", hitCount = hitCount })
+			end
+		end)
 		return
 	end
-	local _, rootPart = self:_getLivingCharacter(player)
-	if rootPart then
-		session.direction = getValidatedBeamDirection(rootPart, requestedDirection)
+	announce({ abilityId = "boulderLift", hitCount = 0, effectOrigin = rootPart.Position })
+	task.delay(combat.BoulderWindupSeconds, function()
+		if not self:_canAct(character) then
+			return
+		end
+		local origin, velocity, target, seconds = planBoulder(character, rootPart, aimPoint)
+		announce({
+			abilityId = "boulder",
+			hitCount = 0,
+			effectOrigin = origin,
+			effectTarget = target,
+			effectVelocity = velocity,
+			effectSeconds = seconds,
+		})
+		task.wait(seconds)
+		-- A rock already in the air lands even if its thrower has fallen.
+		if self._roundService:GetPhase() == "Active" then
+			local hitCount = self:_landBoulder(player, character, target)
+			announce({ abilityId = "boulderHit", hitCount = hitCount })
+		end
+	end)
+end
+
+function CombatService:_performPower(player: Player, sequence: number, requestedPoint: any)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before using a power")
+	local combat = Config.Combat
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	if not character or not rootPart then
+		self:_refuse(player, "power", sequence, "invalid_character")
+		return
 	end
+	local isClap = KaijuRoster.Of(character).power == "Clap"
+	local cooldown = if isClap then combat.ClapCooldownSeconds else combat.BoulderCooldownSeconds
+	if not isReady(state.lastPower, cooldown, now) or now < state.plantedUntil then
+		self:_refuse(player, "power", sequence, "cooldown")
+		return
+	elseif self._roundService:GetPhase() ~= "Active" then
+		self:_refuse(player, "power", sequence, "round_inactive")
+		return
+	end
+	state.lastPower = nextUse(state.lastPower, cooldown, now)
+	state.plantedUntil = now
+		+ (if isClap then combat.ClapWindupSeconds else combat.BoulderWindupSeconds)
+		- 0.15
+	self:_launchPower(
+		player,
+		character,
+		rootPart,
+		validAimPoint(rootPart, requestedPoint)
+			or rootPart.Position + rootPart.CFrame.LookVector * 160,
+		function(result)
+			result.accepted = true
+			result.sequence = sequence
+			self:_sendResult(player, result)
+		end
+	)
+end
+
+function CombatService:_performBrood(player: Player, sequence: number)
+	local character, rootPart = self:_getLivingCharacter(player)
+	local reason = if self._roundService:GetPhase() ~= "Active"
+		then "round_inactive"
+		elseif not character or not rootPart then "invalid_character"
+		elseif self._callBrood then self._callBrood(player)
+		else "unavailable"
+	if reason or not rootPart then
+		self:_refuse(player, "brood", sequence, reason)
+		return
+	end
+	self:_sendResult(player, {
+		accepted = true,
+		abilityId = "brood",
+		sequence = sequence,
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+	})
 end
 
 local function groundBelow(root: BasePart, reach: number, character: Model): boolean
@@ -1400,6 +1711,26 @@ end
 -- Yields for the whole beam. The direction is asked for on every sample so the
 -- beam can follow what it is burning. An optional wind-up warns players before
 -- the first damage sample fires.
+function CombatService:AiBrood(rootPart: BasePart)
+	if self._callBrood and self._callBrood(nil) == nil then
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, {
+			accepted = true,
+			abilityId = "brood",
+			sequence = 0,
+			hitCount = 0,
+			effectOrigin = rootPart.Position,
+		})
+	end
+end
+
+function CombatService:AiPower(character: Model, rootPart: BasePart, aimPoint: Vector3)
+	self:_launchPower(nil, character, rootPart, aimPoint, function(result)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end)
+end
+
 function CombatService:AiBeam(
 	character: Model,
 	rootPart: BasePart,
@@ -1419,20 +1750,30 @@ function CombatService:AiBeam(
 		beamRange,
 		seconds
 	)
-	self:_broadcastEffect(
-		nil,
-		userId,
-		{ accepted = true, abilityId = "beamStart", sequence = 0, hitCount = 0 }
-	)
+	self:_broadcastEffect(nil, userId, {
+		accepted = true,
+		abilityId = "beamStart",
+		sequence = 0,
+		hitCount = 0,
+		effectSeconds = windupSeconds or 0,
+	})
 	if windupSeconds and windupSeconds > 0 then
 		task.wait(windupSeconds)
 	end
 	local endsAt = os.clock() + seconds
+	local swung = BeamAim.Within(rootPart.CFrame, initialDir)
 	while os.clock() < endsAt and self:_canAct(character) do
-		local direction = getDirection()
-		if not direction then
+		local wanted = getDirection()
+		if not wanted then
 			break
 		end
+		-- As heavy to swing as a player's.
+		local direction = BeamAim.Swing(
+			swung,
+			BeamAim.Within(rootPart.CFrame, wanted),
+			Config.Combat.BeamSampleIntervalSeconds
+		)
+		swung = direction
 		updateThreatAim(
 			aiBeamThreatId,
 			rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
@@ -1476,34 +1817,29 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 
 	local abilityId = payload.abilityId
 	local sequence = payload.sequence
-	if
-		(
-			abilityId ~= "humanFire"
-			and abilityId ~= "basic"
-			and abilityId ~= "charge"
-			and abilityId ~= "beam"
-			and abilityId ~= "beamAim"
-			and abilityId ~= "quake"
-		)
-		or typeof(sequence) ~= "number"
-		or sequence % 1 ~= 0
-		or sequence < 1
-	then
+	if typeof(sequence) ~= "number" or sequence % 1 ~= 0 or sequence < 1 then
 		return
 	end
-
 	if abilityId == "humanFire" then
 		self:_performHumanFire(player, sequence, payload.aimDirection)
+	elseif abilityId == "weapon" then
+		self:_chooseWeapon(player, payload.weapon)
 	elseif abilityId == "basic" then
 		self:_performBasicAttack(player, sequence, payload.aimDirection)
 	elseif abilityId == "charge" then
 		self:_performCharge(player, sequence, payload.aimDirection)
+	elseif abilityId == "beam" then
+		self:_performBeam(player, sequence, payload.aimPoint)
 	elseif abilityId == "beamAim" then
-		self:_updateBeamAim(player, sequence, payload.aimDirection)
+		self:_updateBeamAim(player, sequence, payload.aimPoint)
 	elseif abilityId == "quake" then
 		self:_performQuake(player, sequence)
-	else
-		self:_performBeam(player, sequence, payload.aimDirection)
+	elseif abilityId == "power" then
+		self:_performPower(player, sequence, payload.aimPoint)
+	elseif abilityId == "brood" then
+		self:_performBrood(player, sequence)
+	elseif abilityId == "guide" then
+		self._turretService:GuideHandRockets(player, payload.aimPoint)
 	end
 end
 

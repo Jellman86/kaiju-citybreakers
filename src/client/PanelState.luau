@@ -3,6 +3,9 @@
 -- Whether a panel that needs the pointer is open. While one is, the mouse is free,
 -- the camera and the sights stand still and the world's own prompts step aside.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 
 local player = Players.LocalPlayer
 
@@ -17,6 +20,7 @@ PanelState.Attribute = table.freeze({
 	Menu = "MenuOpen",
 	Map = "MapOpen",
 	Shop = "ShopOpen",
+	Tutorial = "TutorialOpen",
 })
 
 function PanelState.IsOpen(): boolean
@@ -35,11 +39,17 @@ function PanelState.Set(attribute: string, open: boolean)
 	player:SetAttribute(attribute, open)
 end
 
+-- Whether this commander is out of the fight and waiting to come back.
+function PanelState.IsDown(): boolean
+	return player:GetAttribute(RespawnRules.Attribute) ~= nil
+end
+
 -- Whether buttons belong to a panel, or to the choice of a new city, right now.
 function PanelState.TakesInput(): boolean
 	return PanelState.IsOpen()
 		or os.clock() - closedAt < CLOSING_SECONDS
 		or player:GetAttribute("NeedsEvacuation") == true
+		or PanelState.IsDown()
 end
 
 function PanelState.OnChanged(callback: () -> ()): { RBXScriptConnection }

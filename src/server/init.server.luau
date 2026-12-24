@@ -10,6 +10,8 @@ Players.CharacterAutoLoads = false
 
 local AiKaijuService = require(script.Services.AiKaijuService)
 local AtmosphereService = require(script.Services.AtmosphereService)
+local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local BroodService = require(script.Services.BroodService)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityCoreService = require(script.Services.CityCoreService)
 local CombatService = require(script.Services.CombatService)
@@ -22,6 +24,7 @@ local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local HatchlingBody = require(script.World.HatchlingBody)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
 local LivingWorldService = require(script.Services.LivingWorldService)
@@ -80,7 +83,11 @@ local worldService: any = if Config.World.LivingIsland
 	then LivingWorldService.new()
 	else PrototypeWorldService.new()
 local atmosphereService = AtmosphereService.new()
-local lobbyService = LobbyService.new()
+-- Set below, once there is a round to choose a side for.
+local chooseSide: (player: Player, kaijuId: string?) -> () = function() end
+local lobbyService = LobbyService.new(function(player, pad)
+	chooseSide(player, pad.kaijuId)
+end)
 local roundService = RoundService.new(roundStateRemote)
 local economyService = EconomyService.new(roundService)
 
@@ -342,6 +349,36 @@ local combatService = CombatService.new(
 	weakSpotService
 )
 
+local broodService =
+	BroodService.new(roundService, enemyService, economyService, turretService, destructionService)
+broodService:SetCoreProvider(function()
+	return cityCoreService:GetStandingCores()
+end)
+broodService:SetStrengthProvider(function()
+	local commanders = 0
+	local alone: Player? = nil
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsHuman(player) then
+			commanders += 1
+			alone = player
+		end
+	end
+	local againstComputer = commanders == 1 and kaijuService:GetKaijuPlayer() == nil
+	return BroodContract.Strength(
+		commanders,
+		economyService:GetEvolutionLevel(),
+		if againstComputer and alone
+			then SoloTuning.Clamp(alone:GetAttribute(SoloTuning.Attribute))
+			else 0
+	)
+end)
+combatService:SetBroodCallback(function(player)
+	return broodService:Call(player)
+end)
+factoryService:SetMissileLauncher(function(order)
+	return turretService:LaunchMissile(order)
+end)
+
 aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 end)
@@ -435,6 +472,7 @@ roundService:SetHooks({
 		factoryService:ClearRound()
 		turretService:ClearRound()
 		enemyService:ClearRound()
+		broodService:ClearRound()
 		supplyDropService:Clear()
 	end,
 	getCoreSnapshots = function()
@@ -455,9 +493,26 @@ roundService:SetHooks({
 	end,
 })
 
+-- No kaiju means they would rather defend.
+function chooseSide(player: Player, kaijuId: string?)
+	if kaijuId and kaijuService:SetKaijuChoice(player, kaijuId) then
+		roundService:PublishState()
+	end
+	local optOut = kaijuId == nil
+	if (player:GetAttribute("KaijuOptOut") == true) ~= optOut then
+		kaijuService:SetKaijuOptOut(player, optOut)
+		roundService:RedrawRoles()
+	end
+end
+
 local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(player, payload)
 	if type(payload) == "table" and payload.settled == true then
 		PlayerReadiness.MarkSettled(player)
+		return
+	end
+	-- Neither may be dropped: a lost "I have finished reading" would hold the round.
+	if type(payload) == "table" and type(payload.reading) == "boolean" then
+		roundService:SetReading(player, payload.reading)
 		return
 	end
 	if type(payload) ~= "table" or not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
@@ -532,6 +587,7 @@ modularDestructionService:Start()
 cityCoreService:Start()
 kaijuService:Start()
 enemyService:Start()
+broodService:Start()
 kaijuIntelService:Start()
 factoryService:Start()
 transportService:Start()
@@ -547,6 +603,9 @@ task.spawn(function()
 			aiKaijuService:CreateStatue(kind.id, Config.Lobby.StatueScale)
 		)
 	end
+	HatchlingBody.PublishAll(function(kaijuId)
+		return aiKaijuService:CreateStatue(kaijuId, 1)
+	end)
 end)
 roundService:Start()
 
@@ -572,6 +631,7 @@ game:BindToClose(function()
 	transportService:Stop()
 	factoryService:Stop()
 	kaijuIntelService:Stop()
+	broodService:Stop()
 	enemyService:Stop()
 	cityCoreService:Stop()
 	modularDestructionService:Stop()

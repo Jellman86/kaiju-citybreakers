@@ -1,0 +1,163 @@
+--!strict
+
+-- Standalone Lune test: plays a pack of hatchlings against one commander and one
+-- gun, in time steps, and checks the fight is neither a walkover nor a wipe-out.
+-- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/brood_balance.luau
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+local function load(path: string): any
+	return luau.load(fs.readFile(path), {
+		debugName = path,
+		environment = {
+			math = math,
+			table = table,
+			string = string,
+			Vector3 = roblox.Vector3,
+			Color3 = roblox.Color3,
+			tostring = tostring,
+			type = type,
+		} :: { [string]: any },
+	})()
+end
+
+local BroodContract = load("src/shared/BroodContract.luau")
+local BLASTER = { damage = 6, cooldown = 0.35 }
+local GUN_HEALTH = 300
+local COMMANDER_HEALTH = 100
+local START = 170
+local STEP = 0.05
+
+local passed, failed = 0, 0
+local function test(name: string, body: () -> ())
+	local ok, problem = pcall(body)
+	if ok then
+		passed += 1
+		print(`  ok    {name}`)
+	else
+		failed += 1
+		print(`  FAIL  {name}: {problem}`)
+	end
+end
+
+type Result = { seconds: number, gun: number, commander: number, cleared: boolean }
+
+-- Everything runs at the gun; the commander stands beside it and shoots the
+-- nearest. Whoever arrives bites whichever its kind prefers.
+local function fight(pack: { any }, hitShare: number, strength: number, might: number): Result
+	local alive = {}
+	for _, mob in pack do
+		table.insert(alive, {
+			mob = mob,
+			health = mob.health * strength,
+			distance = START,
+			nextBite = 0,
+		})
+	end
+	local gun, commander, clock, aim = GUN_HEALTH, COMMANDER_HEALTH, 0, 0
+	while #alive > 0 and clock < 60 and commander > 0 do
+		clock += STEP
+		aim += STEP
+		table.sort(alive, function(a, b)
+			return a.distance < b.distance
+		end)
+		if aim >= BLASTER.cooldown then
+			aim = 0
+			alive[1].health -= BLASTER.damage * hitShare
+		end
+		for index = #alive, 1, -1 do
+			local each = alive[index]
+			local mob = each.mob
+			each.distance = math.max(mob.reach, each.distance - mob.speed * STEP)
+			if each.health <= 0 then
+				table.remove(alive, index)
+			elseif each.distance <= mob.reach and clock >= each.nextBite then
+				each.nextBite = clock + mob.biteSeconds
+				if (mob.taste.Human or 1) < (mob.taste.Turret or 1) then
+					commander -= mob.bite.human * might
+				else
+					gun -= mob.bite.turret * might
+				end
+				if mob.blastRadius then
+					commander -= mob.bite.human * might * 0.5
+					table.remove(alive, index)
+				end
+			end
+		end
+	end
+	return {
+		seconds = clock,
+		gun = math.max(0, gun) / GUN_HEALTH,
+		commander = math.max(0, commander) / COMMANDER_HEALTH,
+		cleared = #alive == 0,
+	}
+end
+
+for _, kaiju in { "brontide", "tecton" } do
+	local pack = BroodContract.Pack(kaiju)
+	test(`{kaiju}: four creatures of two kinds in a call`, function()
+		local kinds = {}
+		for _, mob in pack do
+			kinds[mob.id] = true
+		end
+		local count = 0
+		for _ in kinds do
+			count += 1
+		end
+		assert(#pack == BroodContract.PerCall, `{#pack} in a call`)
+		assert(count == 2, `{count} kinds`)
+	end)
+	test(`{kaiju}: an average commander clears a call without losing the gun`, function()
+		local result = fight(pack, 0.6, 1, 1)
+		print(
+			string.format(
+				"        %.1f s, gun %d%%, commander %d%%",
+				result.seconds,
+				result.gun * 100,
+				result.commander * 100
+			)
+		)
+		assert(result.cleared, "not cleared")
+		assert(result.seconds >= 8 and result.seconds <= 18, `took {result.seconds}`)
+		assert(result.gun >= 0.5, `gun left with {result.gun}`)
+		assert(result.commander >= 0.5, `commander left with {result.commander}`)
+	end)
+	test(`{kaiju}: ignored, a call costs a gun most of its health`, function()
+		local gun = GUN_HEALTH
+		for _, mob in pack do
+			local bites = if mob.blastRadius then 1 else 12 // mob.biteSeconds
+			gun -= mob.bite.turret * bites
+		end
+		assert(gun < GUN_HEALTH * 0.45, `still had {gun} after 12 seconds`)
+	end)
+	test(`{kaiju}: a beginner on the easiest level still copes`, function()
+		local strength, might = BroodContract.Strength(1, 0, -4)
+		local result = fight(pack, 0.38, strength, might)
+		assert(result.cleared and result.commander > 0.3, `commander {result.commander}`)
+	end)
+end
+
+test("both kaiju's calls are worth about the same", function()
+	local a = fight(BroodContract.Pack("brontide"), 0.6, 1, 1)
+	local b = fight(BroodContract.Pack("tecton"), 0.6, 1, 1)
+	assert(math.abs(a.seconds - b.seconds) < 5, `{a.seconds} and {b.seconds} seconds`)
+end)
+
+test("packs grow with the round, within limits", function()
+	local one, oneBite = BroodContract.Strength(1, 0, 0)
+	local four, fourBite = BroodContract.Strength(4, 0, 0)
+	local late = BroodContract.Strength(4, 9, 3)
+	assert(one == 1 and oneBite == 1, "a plain round changes nothing")
+	assert(four > one and fourBite == oneBite, "more commanders make them tougher, not fiercer")
+	assert(late < 3.2, `{late} times as tough`)
+	assert(BroodContract.Problem(0, 0) ~= nil and BroodContract.Problem(90, 0) == nil, "price")
+	assert(BroodContract.Problem(360, 5) ~= nil, "room")
+end)
+
+print(`\nSummary: {passed} passed, {failed} failed`)
+if failed > 0 then
+	process.exit(1)
+end

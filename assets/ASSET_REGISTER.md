@@ -89,6 +89,32 @@ All rows: original work for this project, sculpted and painted by the Blender sc
 
 Mesh source uploads: Brontide `131483479972282`, Brontide chest and head `100911894749874` (replaces those two meshes of the first), Tecton `125489293861927`.
 
+## Props, weapons and creatures
+
+All rows: original work for this project, modelled and painted by the Blender scripts in `assets/blender/props/` (geometry and textures are computed; no outside meshes, photos or textures), December 2026; `£0`; uploaded to the project owner's Roblox account. The meshes are kept in `src/world/Props.rbxm`. Not yet profiled on a physical device.
+
+| Upload | Pieces (mesh IDs) | Textures |
+| --- | --- | --- |
+| `116783619266095` Citybreakers hero props | Stormwing `83058026653904`, glow `105255969977221`, right wing `94782431074073`, glow `107992448505235`, left wing `129113789383195`, glow `116736185174656`; Rumbler `79111846754460`; Jetpack `91196620213912`, glow `87082058156139`; GunWreck `124214912013217`; RolePad `117439702318447`, glow `90971421518796`; InfoBoard `138460328770441`, glow `120512024383371`; ButtonStand `126870889354436`, cap `112821145077818`; Stand `133451482449873`, glow `120297191432544` | `84355814408808`, `75193767470421`, `136853528473660`, `108712580845017` |
+| `80595674855758` Citybreakers commander weapons | Blaster `133418099750531`, glow `120444481265017`; Longshot `70376041446613`, glow `120319237193769`; Launcher `70526545910065`, glow `129850235916305` | `75758409791823`, `78946847257875`, `80006258317509`, `92331103932774` |
+
+## Tutorial pictures
+
+Screenshots of this game taken in Studio, December 2026; `£0`; used by the boards on the command deck and the tutorial (`TutorialRules`).
+
+| Picture | Image ID |
+| --- | --- |
+| Smash | `106941394410113` |
+| Break the core | `89525026338855` |
+| Beam | `97470266143156` |
+| Pack | `87130578638171` |
+| Evolve | `96121636305335` |
+| Capture | `99859871752161` |
+| Shop | `139674791518963` |
+| Jetpack | `126649713654482` |
+| Shoot | `118663989924054` |
+| Hold the core | `111263537086940` |
+
 ## Audio
 
 All rows: free Creator Store audio published by Roblox's licensed library accounts, `£0`, played by asset ID and unmodified apart from volume and speed at run time. Sounds from `rbxasset://sounds/` ship with Roblox itself. Only these two publishers are allowed; a new publisher needs its own review. **Nobody has listened to the mix yet**: the choices were made from titles, lengths and in-engine loudness, so they are provisional.

@@ -5,7 +5,6 @@
 -- firing from the same key that leaves the seat.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local UserInputService = game:GetService("UserInputService")
 
 local ControlMode = require(script.Parent.Parent.ControlMode)
 
@@ -34,67 +33,7 @@ end
 
 local walkingDisabled = false
 
--- Touch players see labelled buttons instead.
-local KEYBOARD_HINTS = {
-	Tank = "WASD  drive     CLICK  fire     E  get out",
-	Recon = "WASD  drive     E  get out",
-	ArcadeHeli = "WASD  fly     SPACE  climb     C  descend     E  get out",
-	Turret = "MOUSE  aim     HOLD CLICK  fire     E  get out",
-}
-local GAMEPAD_HINTS = {
-	Tank = "STICK  drive     RT  fire     B  get out",
-	Recon = "STICK  drive     B  get out",
-	ArcadeHeli = "STICK  fly     A  climb     LB  descend     B  get out",
-	Turret = "STICK  aim     HOLD RT  fire     B  get out",
-}
-
-local hint: TextLabel? = nil
-
-local function createHint(): TextLabel
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SeatHintHud"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 12
-	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, -14)
-	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, 36)
-	label.BackgroundColor3 = Color3.fromRGB(14, 20, 32)
-	label.BackgroundTransparency = 0.2
-	label.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-	label.TextColor3 = Color3.fromRGB(240, 246, 255)
-	label.TextSize = 13
-	label.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = label
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 18)
-	padding.PaddingRight = UDim.new(0, 18)
-	padding.Parent = label
-	label.Parent = gui
-	gui.Parent = player:WaitForChild("PlayerGui")
-	return label
-end
-
-local function syncHint()
-	local label = hint or createHint()
-	hint = label
-	local mode = ControlMode.Get()
-	local kind = if mode == "Mobility" then player:GetAttribute("ActiveMobilityKind") else mode
-	local preferred = UserInputService.PreferredInput
-	local hints = if preferred == Enum.PreferredInput.KeyboardAndMouse
-		then KEYBOARD_HINTS
-		elseif preferred == Enum.PreferredInput.Gamepad then GAMEPAD_HINTS
-		else {}
-	local text = if type(kind) == "string" then (hints :: any)[kind] else nil
-	label.Text = text or ""
-	label.Visible = text ~= nil
-end
-
 local function sync()
-	syncHint()
 	local mode = ControlMode.Get()
 	ProximityPromptService.Enabled = mode == "OnFoot"
 
@@ -125,8 +64,6 @@ end
 
 function SeatController.Start()
 	ControlMode.OnChanged(sync)
-	player:GetAttributeChangedSignal("ActiveMobilityKind"):Connect(syncHint)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(syncHint)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Humanoid", 10)
 		sync()

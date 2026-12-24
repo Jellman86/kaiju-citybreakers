@@ -1243,6 +1243,50 @@ check("waiting tanks form up on the side the kaiju is coming from", function()
 	end
 end)
 
+check("a tank never steps into another, but may always step out", function()
+	local other = { Vector3.new(20, 0, 0) }
+	local at = Vector3.new(0, 0, 0)
+	assert(UnitTactics.StepIsClear(at, Vector3.new(2, 0, 0), other, 17.5), "stopped too soon")
+	assert(not UnitTactics.StepIsClear(at, Vector3.new(4, 0, 0), other, 17.5), "drove into it")
+	local inside = Vector3.new(14, 0, 0)
+	assert(UnitTactics.StepIsClear(inside, Vector3.new(12, 0, 0), other, 17.5), "is trapped")
+	-- Height is ignored: one on a bridge is judged like one beside it.
+	assert(not UnitTactics.StepIsClear(at, Vector3.new(4, 9, 0), other, 17.5), "went by height")
+end)
+
+check("tanks that stopped in a heap shuffle apart and then stand still", function()
+	local tanks = {
+		Vector3.new(0, 0, 0),
+		Vector3.new(0, 0, 0),
+		Vector3.new(5, 0, 1),
+		Vector3.new(-3, 0, 6),
+	}
+	for _ = 1, 100 do
+		for index, position in tanks do
+			local others = {}
+			for other, at in tanks do
+				if other ~= index then
+					table.insert(others, at)
+				end
+			end
+			local way = UnitTactics.WayToRoom(position, Vector3.xAxis, others, 25)
+			if way then
+				tanks[index] = position + way * 0.9
+			end
+		end
+	end
+	for index, position in tanks do
+		for other = index + 1, #tanks do
+			local gap = flatDist(position, tanks[other])
+			assert(gap > 17.5, `tanks {index} and {other} are still {gap} apart`)
+		end
+	end
+	assert(
+		UnitTactics.WayToRoom(Vector3.zero, Vector3.xAxis, { Vector3.new(26, 0, 0) }, 25) == nil,
+		"moved with room to spare"
+	)
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

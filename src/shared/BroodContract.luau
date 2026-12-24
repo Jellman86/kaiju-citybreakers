@@ -1,0 +1,189 @@
+--!strict
+
+-- The small creatures a kaiju calls up with the energy it has eaten. They keep
+-- commanders busy and bring back more energy when they break something. Each
+-- kaiju has two kinds of its own, and each kind asks for a different answer.
+--
+-- The numbers are set so that one commander with the first weapon, missing four
+-- shots in ten, clears a pack in 8 to 18 seconds and loses less than half of a
+-- gun to it (tests/lune/brood_balance.luau plays that out). They are provisional
+-- until people have tried them.
+local BroodContract = {}
+
+export type Move = "Walk" | "Roll" | "Fly"
+export type Bite = {
+	turret: number,
+	unit: number,
+	human: number,
+	structure: number,
+	core: number,
+}
+export type Mob = {
+	id: string,
+	name: string,
+	move: Move,
+	-- How many of them are in one call.
+	count: number,
+	health: number,
+	speed: number,
+	size: Vector3,
+	bodyHeight: number,
+	reach: number,
+	biteSeconds: number,
+	bite: Bite,
+	-- How much further away than it is each kind of prey seems. Lower is keener.
+	taste: { [string]: number },
+	points: number,
+	-- Every few bites on a gun shut it down for this long.
+	stunSeconds: number?,
+	-- Goes off when it arrives, hurting everything this near.
+	blastRadius: number?,
+	-- Studs above the ground, or above whatever it is after.
+	hover: number?,
+}
+
+BroodContract.Tag = "KaijuHatchling"
+BroodContract.FolderName = "Hatchlings"
+BroodContract.IdPrefix = "hatchling_"
+BroodContract.MobAttribute = "HatchlingMob"
+BroodContract.StateAttribute = "HatchlingState"
+BroodContract.BiteAttribute = "HatchlingBites"
+-- What a flier's bolt is aimed at, set just before the bite that fires it.
+BroodContract.ZapAttribute = "HatchlingZapAt"
+-- Where the server leaves one small body per kind for clients to copy.
+BroodContract.BodiesName = "HatchlingBodies"
+
+BroodContract.PlayerAttribute = table.freeze({
+	-- Energy that can still be spent. Evolutions count everything ever eaten, so
+	-- calling hatchlings never puts one off.
+	Energy = "BroodEnergy",
+	Alive = "BroodAlive",
+})
+
+BroodContract.Cost = 90
+BroodContract.PerCall = 4
+BroodContract.MaximumAlive = 8
+BroodContract.CooldownSeconds = 16
+BroodContract.MaximumEnergy = 360
+BroodContract.SightRange = 420
+BroodContract.LifetimeSeconds = 100
+BroodContract.StunEveryBites = 4
+
+-- Brontide's: quick and brittle. They switch guns off, so somebody has to come.
+local ZAPLING: Mob = table.freeze({
+	id = "Zapling",
+	name = "Zapling",
+	move = "Walk" :: Move,
+	count = 3,
+	health = 24,
+	speed = 40,
+	size = Vector3.new(5, 6, 7),
+	bodyHeight = 7,
+	reach = 8,
+	biteSeconds = 0.75,
+	bite = table.freeze({ turret = 5, unit = 5, human = 4, structure = 0.4, core = 0.4 }),
+	taste = table.freeze({ Turret = 0.6, Human = 0.9, Unit = 1, Core = 1.6 }),
+	points = 10,
+	stunSeconds = 1.4,
+})
+-- The answer to a commander who has made a roof their home.
+local STORMWING: Mob = table.freeze({
+	id = "Stormwing",
+	name = "Stormwing",
+	move = "Fly" :: Move,
+	count = 1,
+	health = 30,
+	speed = 36,
+	size = Vector3.new(9, 7, 8),
+	bodyHeight = 9,
+	reach = 46,
+	biteSeconds = 1.5,
+	bite = table.freeze({ turret = 6, unit = 9, human = 7, structure = 0.5, core = 0.5 }),
+	taste = table.freeze({ Human = 0.5, Unit = 0.8, Turret = 1.2, Core = 2 }),
+	points = 18,
+	hover = 15,
+})
+-- Tecton's: slow and stubborn. They walk past a commander to get at the city.
+local CRAGLING: Mob = table.freeze({
+	id = "Cragling",
+	name = "Cragling",
+	move = "Walk" :: Move,
+	count = 2,
+	health = 46,
+	speed = 25,
+	size = Vector3.new(7, 8, 9),
+	bodyHeight = 9.5,
+	reach = 9,
+	biteSeconds = 1.3,
+	bite = table.freeze({ turret = 11, unit = 12, human = 9, structure = 1.1, core = 1.1 }),
+	taste = table.freeze({ Core = 0.8, Turret = 0.9, Unit = 0.9, Human = 1.2 }),
+	points = 16,
+})
+-- Rolls at a gun or a tank and goes off. Shoot it on the way in.
+local RUMBLER: Mob = table.freeze({
+	id = "Rumbler",
+	name = "Rumbler",
+	move = "Roll" :: Move,
+	count = 2,
+	health = 20,
+	speed = 44,
+	size = Vector3.new(6.5, 6.5, 6.5),
+	bodyHeight = 6.5,
+	reach = 5,
+	biteSeconds = 1,
+	bite = table.freeze({ turret = 62, unit = 55, human = 28, structure = 4, core = 3 }),
+	taste = table.freeze({ Unit = 0.5, Turret = 0.6, Human = 1.4, Core = 1.8 }),
+	points = 12,
+	blastRadius = 14,
+})
+
+BroodContract.Mobs = table.freeze({ ZAPLING, STORMWING, CRAGLING, RUMBLER }) :: { Mob }
+
+local PACKS: { [string]: { Mob } } = table.freeze({
+	brontide = table.freeze({ ZAPLING, STORMWING }) :: { Mob },
+	tecton = table.freeze({ CRAGLING, RUMBLER }) :: { Mob },
+})
+
+function BroodContract.GetMob(id: any): Mob
+	for _, mob in BroodContract.Mobs do
+		if mob.id == id then
+			return mob
+		end
+	end
+	return ZAPLING
+end
+
+-- One entry for each creature in a call, by the kaiju making it.
+function BroodContract.Pack(kaijuId: string): { Mob }
+	local pack = {} :: { Mob }
+	for _, mob in PACKS[kaijuId] or PACKS.brontide do
+		for _ = 1, mob.count do
+			table.insert(pack, mob)
+		end
+	end
+	return pack
+end
+
+-- How much tougher, and how much harder biting, a pack is in this round. More
+-- commanders can shoot more of them; an evolved kaiju has bigger young; and
+-- against a lone commander they follow the level of the computer's kaiju.
+function BroodContract.Strength(
+	commanders: number,
+	evolutions: number,
+	soloLevel: number?
+): (number, number)
+	local grown = 1 + 0.08 * math.clamp(evolutions, 0, 4)
+	local solo = 1 + 0.08 * math.clamp(soloLevel or 0, -4, 3)
+	return grown * solo * (1 + 0.25 * math.clamp(commanders - 1, 0, 3)), grown * solo
+end
+
+function BroodContract.Problem(energy: number, alive: number): string?
+	if alive > BroodContract.MaximumAlive - BroodContract.PerCall then
+		return "ENOUGH OUT"
+	elseif energy < BroodContract.Cost then
+		return `NEED {BroodContract.Cost - energy}`
+	end
+	return nil
+end
+
+return table.freeze(BroodContract)

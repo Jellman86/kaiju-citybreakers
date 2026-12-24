@@ -136,6 +136,41 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = ROAR, volume = 0.9, speed = range(0.55, 0.6) },
 		},
 	},
+	-- A rising whine under a growl while the beam gathers.
+	BeamCharge = {
+		range = 1200,
+		gap = 0.5,
+		layers = {
+			{ assets = { PULSE }, volume = 1, speed = range(2.1), length = 0.7 },
+			{ assets = ROAR, volume = 0.8, speed = range(0.38, 0.42), length = 1.2 },
+		},
+	},
+	Thunder = {
+		range = 1700,
+		gap = 0.4,
+		layers = {
+			{ assets = { BOOM }, volume = 1.5, speed = range(0.5, 0.56), length = 2 },
+			{ assets = ZAP, volume = 1.4, speed = range(0.62, 0.72) },
+			{ assets = { BOOM }, volume = 0.8, speed = range(0.24, 0.27), length = 3, delay = 0.2 },
+		},
+	},
+	Heave = {
+		range = 900,
+		gap = 0.4,
+		layers = {
+			{ assets = ROCK, volume = 1.2, speed = range(0.42, 0.5) },
+			{ assets = ROAR, volume = 0.9, speed = range(0.58, 0.64), length = 1.2, delay = 0.2 },
+		},
+	},
+	BoulderHit = {
+		range = 1500,
+		gap = 0.2,
+		layers = {
+			{ assets = { BOOM }, volume = 1.3, speed = range(0.42, 0.5), length = 1.8 },
+			{ assets = ROCK, volume = 1.4, speed = range(0.4, 0.5) },
+			{ assets = { SAND }, volume = 1, speed = range(0.6, 0.7), delay = 0.15 },
+		},
+	},
 	Beam = {
 		range = 1600,
 		gap = 0,
@@ -149,6 +184,29 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 0.05,
 		layers = { { assets = ZAP, volume = 0.5, speed = range(1.9, 2.3), length = 0.4 } },
 	},
+	Longshot = {
+		range = 900,
+		gap = 0.2,
+		layers = {
+			{ assets = { BOOM }, volume = 0.7, speed = range(1.7, 1.9), length = 0.7 },
+			{ assets = ZAP, volume = 0.7, speed = range(1.2, 1.35), length = 0.6 },
+		},
+	},
+	Jetpack = {
+		range = 260,
+		gap = 0,
+		layers = { { assets = { ROTOR }, volume = 0.5, speed = range(2.3) } },
+	},
+	Bite = {
+		range = 240,
+		gap = 0.08,
+		layers = { { assets = METAL, volume = 0.4, speed = range(1.3, 1.6), length = 0.4 } },
+	},
+	HatchlingCry = {
+		range = 420,
+		gap = 0.25,
+		layers = { { assets = ROAR, volume = 0.5, speed = range(1.9, 2.4), length = 0.9 } },
+	},
 	Bullet = {
 		range = 520,
 		gap = 0.07,
@@ -160,11 +218,19 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = { { assets = { BOOM }, volume = 0.75, speed = range(1.05, 1.25), length = 1.3 } },
 	},
 	Rocket = {
-		range = 1000,
-		gap = 0.12,
+		range = 1100,
+		gap = 0.1,
 		layers = {
-			{ assets = { SPLASH }, volume = 0.5, speed = range(1.5, 1.8) },
-			{ assets = ZAP, volume = 0.35, speed = range(0.7, 0.8) },
+			{ assets = { SPLASH }, volume = 0.8, speed = range(0.9, 1.05) },
+			{ assets = { BOOM }, volume = 0.45, speed = range(1.3, 1.5), length = 0.8 },
+		},
+	},
+	BigExplosion = {
+		range = 1500,
+		gap = 0.08,
+		layers = {
+			{ assets = { BOOM }, volume = 1.2, speed = range(0.5, 0.62), length = 2 },
+			{ assets = ROCK, volume = 0.6, speed = range(0.7, 0.85), delay = 0.05 },
 		},
 	},
 	Explosion = {

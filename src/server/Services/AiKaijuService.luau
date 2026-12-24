@@ -66,6 +66,8 @@ local WALK_ANIMATION = "rbxassetid://507777826"
 local IDLE_ANIMATION = "rbxassetid://507766388"
 
 local STRIKE_REACH = 40
+-- It has the other attacks to think about too, and no thumbs to slow it down.
+local POWER_COOLDOWN_SCALE = 1.8
 local ARRIVAL_RADIUS = 48
 local TURN_RATE_TRAVEL = math.rad(98)
 local TURN_RATE_COMBAT = math.rad(140)
@@ -151,6 +153,8 @@ function AiKaijuService.new(
 	self._spawnedAt = 0
 	self._nextSmashAt = 0
 	self._nextSpecialAt = 0
+	self._nextPowerAt = 0
+	self._nextBroodAt = 0
 	self._nextChargeAt = 0
 	self._nextCommanderAt = 0
 	self._lastHealth = 0
@@ -538,6 +542,8 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headSta
 	self._busyUntil = now + settings.LandfallPauseSeconds + (headStart or 0)
 	self._nextSmashAt = self._busyUntil
 	self._nextSpecialAt = self._busyUntil + 10
+	self._nextPowerAt = self._busyUntil + 16
+	self._nextBroodAt = self._busyUntil + 40
 	self._nextChargeAt = self._busyUntil + 6
 	self._nextCommanderAt = self._busyUntil
 	self._lastHealth = maxHealth
@@ -1249,6 +1255,61 @@ function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: num
 	end)
 end
 
+-- Its second special, whenever there is a good moment for it: the clap when it is
+-- surrounded, the boulder at a gun or a tank that is out of reach.
+function AiKaijuService:_usePower(
+	body: Body,
+	threats: { KaijuMind.ThreatObs },
+	now: number
+): boolean
+	local combat = Config.Combat
+	local position = body.root.Position
+	if body.kind.power == "Clap" then
+		local near = 0
+		for _, threat in threats do
+			if (threat.position - position).Magnitude < combat.ClapRadius * 0.85 then
+				near += 1
+			end
+		end
+		if near < 2 then
+			return false
+		end
+		self._nextPowerAt = now + combat.ClapCooldownSeconds * POWER_COOLDOWN_SCALE
+		self._busyUntil = now + combat.ClapWindupSeconds + 0.4
+		self._combatService:AiPower(body.model, body.root, position)
+		return true
+	end
+	local best: KaijuMind.ThreatObs? = nil
+	for _, threat in threats do
+		local distance = (threat.position - position).Magnitude
+		if
+			not threat.isAirborne
+			and threat.kind ~= "Commander"
+			and distance > 80
+			and distance < combat.BoulderRange * 0.85
+			and (not best or threat.dps > best.dps)
+		then
+			best = threat
+		end
+	end
+	if not best then
+		return false
+	end
+	local flight = (best.position - position).Magnitude / combat.BoulderSpeed
+	local miss = combat.BoulderSplash * 0.45
+	local aim = best.position
+		+ best.velocity * math.min(flight + combat.BoulderWindupSeconds, 1.6)
+		+ Vector3.new(self._random:NextNumber(-miss, miss), 0, self._random:NextNumber(-miss, miss))
+	local facing = flat(aim - position)
+	if facing.Magnitude > 0.1 then
+		self._facing = facing.Unit
+	end
+	self._nextPowerAt = now + combat.BoulderCooldownSeconds * POWER_COOLDOWN_SCALE
+	self._busyUntil = now + combat.BoulderWindupSeconds + 0.3
+	self._combatService:AiPower(body.model, body.root, aim)
+	return true
+end
+
 function AiKaijuService:_think(body: Body, now: number, dt: number)
 	local mind = self._mind
 	if not mind then
@@ -1307,7 +1368,23 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		self._combatService:AiRoar(body.root)
 	end
 
+	if now >= self._nextBroodAt and commanderCount > 0 and not self._beaming then
+		self._nextBroodAt = now + 9
+		self._combatService:AiBrood(body.root)
+	end
+
 	if self._beaming or now < self._busyUntil then
+		self._desiredMove = Vector3.zero
+		self._stuckAt = now
+		self._stuckPosition = position
+		return
+	end
+
+	if
+		now >= self._nextPowerAt
+		and now >= self._staggeredUntil
+		and self:_usePower(body, threats, now)
+	then
 		self._desiredMove = Vector3.zero
 		self._stuckAt = now
 		self._stuckPosition = position

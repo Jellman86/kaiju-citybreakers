@@ -1,22 +1,18 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ActionPad = require(script.Parent.Parent.ActionPad)
 local Config = require(ReplicatedStorage.Shared.Config)
-local PanelState = require(script.Parent.Parent.PanelState)
+local Driving = require(script.Parent.Parent.Driving)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local TouchButtons = require(script.Parent.Parent.TouchButtons)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local FIRE_REQUEST_SECONDS = 0.15
-local ACTION_FIRE = "TankCannonFire"
-local ACTION_EXIT = "TankDriverExit"
--- Above Roblox's own jump and vehicle-seat bindings, which share these keys.
-local SEAT_PRIORITY = Enum.ContextActionPriority.High.Value
+local KEY = Enum.KeyCode
 local player = Players.LocalPlayer
 
 local VehicleController = {}
@@ -44,12 +40,14 @@ function VehicleController.new(vehicleControlRemote: RemoteEvent, aimController:
 	self._sequence = 0
 	self._sendAccumulator = 0
 	self._lastFireAt = -math.huge
-	self._actionsBound = false
+	self._pad = nil :: any
+	self._flying = false
+	self._reversing = false
+	self._missileAt = -math.huge
 	self._attributeConnection = nil :: RBXScriptConnection?
 	self._tagAddedConnection = nil :: RBXScriptConnection?
 	self._tagRemovedConnection = nil :: RBXScriptConnection?
 	self._renderConnection = nil :: RBXScriptConnection?
-	self._releaseButtons = nil :: (() -> ())?
 	return self
 end
 
@@ -68,71 +66,116 @@ function VehicleController:_send(action: string)
 	end
 	self._sequence += 1
 	local seat = self._seat
+	local pad = self._pad
+	local stick = Driving.Stick(pad, seat)
+	local throttle, steer, move = 0, 0, nil :: Vector3?
+	if self._flying then
+		local climb = if pad
+			then (if pad:IsDown("up") then 1 else 0) - (if pad:IsDown("down") then 1 else 0)
+			else 0
+		move = Driving.World(stick) + Vector3.new(0, climb, 0)
+	else
+		throttle, steer, self._reversing =
+			Driving.Steer(stick, self._vehicle:GetPivot().LookVector, self._reversing, true)
+	end
 	local barrel = self._vehicle:FindFirstChild(VehicleContract.Authoring.BarrelName, true)
 	self._vehicleControlRemote:FireServer({
 		action = action,
 		vehicleId = self._vehicleId,
 		sequence = self._sequence,
-		throttle = if seat then seat.ThrottleFloat else 0,
-		steer = if seat then seat.SteerFloat else 0,
+		throttle = throttle,
+		steer = steer,
+		move = move,
+		aimPoint = self._aimController:GetAimPoint(),
 		aimDirection = self._aimController:GetAimDirectionFrom(
 			if barrel and barrel:IsA("BasePart") then barrel.Position else nil
 		),
 	})
 end
 
-function VehicleController:_bindActions()
-	if self._actionsBound then
-		return
+function VehicleController:_fire()
+	local now = os.clock()
+	-- The server knows how long this gun takes to reload.
+	if now - self._lastFireAt >= FIRE_REQUEST_SECONDS then
+		self._lastFireAt = now
+		self:_send(VehicleContract.ControlAction.Fire)
 	end
-	self._actionsBound = true
-	ContextActionService:BindActionAtPriority(
-		ACTION_FIRE,
-		function(_actionName, inputState)
-			if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-				local now = os.clock()
-				-- The server knows how long this gun takes to reload.
-				if now - self._lastFireAt >= FIRE_REQUEST_SECONDS then
-					self._lastFireAt = now
-					self:_send(VehicleContract.ControlAction.Fire)
-				end
-			end
-			return Enum.ContextActionResult.Sink
-		end,
-		true,
-		SEAT_PRIORITY,
-		Enum.UserInputType.MouseButton1,
-		Enum.KeyCode.F,
-		Enum.KeyCode.ButtonR2
-	)
-	ContextActionService:SetTitle(ACTION_FIRE, "FIRE")
-	ContextActionService:SetDescription(ACTION_FIRE, "Fire the tank cannon")
-
-	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_actionName, inputState)
-		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
-			self:_send(VehicleContract.ControlAction.Exit)
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, SEAT_PRIORITY, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
-	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
-	ContextActionService:SetDescription(ACTION_EXIT, "Get out of the tank")
-
-	self._releaseButtons = TouchButtons.Arrange({
-		{ action = ACTION_FIRE, color = TouchButtons.Color.Fire },
-		{ action = ACTION_EXIT, color = TouchButtons.Color.Exit },
-	})
 end
 
-function VehicleController:_unbindActions()
-	if not self._actionsBound then
+function VehicleController:_fireMissiles()
+	local now = os.clock()
+	if now - self._missileAt >= Config.Factories.GunshipMissileSeconds then
+		self._missileAt = now
+		self:_send(VehicleContract.ControlAction.Missile)
+	end
+end
+
+function VehicleController:_openPad()
+	if self._pad then
 		return
 	end
-	self._actionsBound = false
-	ContextActionService:UnbindAction(ACTION_FIRE)
-	ContextActionService:UnbindAction(ACTION_EXIT)
-	if self._releaseButtons then
-		self._releaseButtons()
-		self._releaseButtons = nil
+	local color = ActionPad.Color
+	local actions: { ActionPad.Action } = {
+		{
+			id = "fire",
+			label = "FIRE",
+			keys = { KEY.MouseLeftButton, KEY.F },
+			pad = { KEY.ButtonR2 },
+			color = color.Fire,
+			pressed = function()
+				self:_fire()
+			end,
+		},
+	}
+	if self._flying then
+		table.insert(actions, {
+			id = "missile",
+			label = "MISSILES",
+			keys = { KEY.MouseRightButton, KEY.R },
+			pad = { KEY.ButtonL2, KEY.ButtonX },
+			color = color.Power,
+			pressed = function()
+				self:_fireMissiles()
+			end,
+		})
+		table.insert(actions, {
+			id = "up",
+			label = "UP",
+			keys = { KEY.Space },
+			pad = { KEY.ButtonA },
+			color = color.Move,
+		})
+		table.insert(actions, {
+			id = "down",
+			label = "DOWN",
+			keys = { KEY.C, KEY.LeftControl },
+			pad = { KEY.ButtonL1 },
+			color = color.Move,
+		})
+	end
+	table.insert(actions, {
+		id = "exit",
+		label = "GET OUT",
+		keys = { KEY.E },
+		pad = { KEY.ButtonB },
+		color = color.Exit,
+		pressed = function()
+			self:_send(VehicleContract.ControlAction.Exit)
+		end,
+	})
+	table.insert(actions, {
+		id = "drive",
+		label = if self._flying then "FLY" else "DRIVE",
+		kind = "Stick",
+		pad = { KEY.Thumbstick1 },
+	})
+	self._pad = ActionPad.Open("Vehicle", ActionPad.Priority.Seat, actions)
+end
+
+function VehicleController:_closePad()
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
 	end
 end
 
@@ -140,7 +183,7 @@ function VehicleController:_refreshVehicle()
 	local value = player:GetAttribute(VehicleContract.PlayerAttribute)
 	local vehicleId = if type(value) == "string" then value else ""
 	if vehicleId == "" or not PlayerRole.IsHuman(player) then
-		self:_unbindActions()
+		self:_closePad()
 		self._vehicle = nil
 		self._seat = nil
 		self._vehicleId = ""
@@ -152,7 +195,6 @@ function VehicleController:_refreshVehicle()
 	local vehicle = findVehicle(vehicleId)
 	if
 		not vehicle
-		or vehicle:GetAttribute(VehicleContract.Attribute.Archetype) ~= VehicleContract.Archetype.Tank
 		or vehicle:GetAttribute(VehicleContract.Attribute.DriverUserId) ~= player.UserId
 	then
 		return
@@ -167,13 +209,30 @@ function VehicleController:_refreshVehicle()
 	self._sequence = 0
 	self._sendAccumulator = 0
 	self._lastFireAt = -math.huge
-	self:_bindActions()
+	self._flying = vehicle:GetAttribute(VehicleContract.Attribute.Archetype)
+		== VehicleContract.Archetype.Helicopter
+	self._reversing = false
+	self._missileAt = -math.huge
+	self:_closePad()
+	self:_openPad()
 end
 
 function VehicleController:_update(deltaTime: number)
 	if not self:_isDriving() then
 		self:_refreshVehicle()
 		return
+	end
+	local pad = self._pad
+	if pad then
+		if pad:IsDown("fire") then
+			self:_fire()
+		end
+		if self._flying then
+			pad:SetWait(
+				"missile",
+				Config.Factories.GunshipMissileSeconds - (os.clock() - self._missileAt)
+			)
+		end
 	end
 	self._sendAccumulator += deltaTime
 	if self._sendAccumulator < Config.Factories.VehicleControlSendIntervalSeconds then
@@ -206,7 +265,7 @@ function VehicleController:Start()
 end
 
 function VehicleController:Destroy()
-	self:_unbindActions()
+	self:_closePad()
 	for _, connection in
 		{
 			self._attributeConnection,

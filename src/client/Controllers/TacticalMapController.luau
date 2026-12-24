@@ -7,8 +7,10 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
+local InputKind = require(script.Parent.Parent.InputKind)
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
@@ -280,6 +282,7 @@ function TacticalMapController.new(roundController: any)
 	self._coreRows = {} :: { CoreRow }
 	self._objective = nil :: TextLabel?
 	self._objectiveArrow = nil :: TextLabel?
+	self._pad = nil :: any
 	self._open = false
 	self._clock = 0
 	self._connections = {} :: { RBXScriptConnection }
@@ -710,17 +713,16 @@ function TacticalMapController:_build(gui: ScreenGui)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
 	hint.ZIndex = 9
 	local function syncHint()
-		local preferred = UserInputService.PreferredInput
+		local preferred = InputKind.Get()
 		hint.Text = if preferred == Enum.PreferredInput.Touch
 			then "TAP"
-			elseif preferred == Enum.PreferredInput.Gamepad then "D-PAD UP"
+			elseif preferred == Enum.PreferredInput.Gamepad then Buttons.Name(
+				Enum.KeyCode.DPadUp
+			)
 			else "N  MAP"
 	end
 	syncHint()
-	table.insert(
-		self._connections,
-		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(syncHint)
-	)
+	table.insert(self._connections, InputKind.Changed:Connect(syncHint))
 
 	local objective = text(gui, "", 13, COLOR_TEXT)
 	objective.Name = "ObjectiveMarker"
@@ -846,17 +848,32 @@ function TacticalMapController:Start()
 	self._gui = gui
 	self:_build(gui)
 
-	table.insert(
-		self._connections,
-		UserInputService.InputBegan:Connect(function(input, processed)
-			if
-				not processed
-				and (input.KeyCode == Enum.KeyCode.N or input.KeyCode == Enum.KeyCode.DPadUp)
-			then
+	local pad = ActionPad.Open("Map", ActionPad.Priority.Menu, {
+		{
+			id = "map",
+			label = "MAP",
+			keys = { Enum.KeyCode.N },
+			pad = { Enum.KeyCode.DPadUp },
+			always = true,
+			pressed = function()
 				self:_setOpen(not self._open)
-			end
-		end)
-	)
+			end,
+		},
+	})
+	self._pad = pad
+	-- The D-pad moves between the buttons of the other panels.
+	for _, attribute in { PanelState.Attribute.Menu, PanelState.Attribute.Shop } do
+		table.insert(
+			self._connections,
+			player:GetAttributeChangedSignal(attribute):Connect(function()
+				pad:SetEnabled(
+					"map",
+					player:GetAttribute(PanelState.Attribute.Menu) ~= true
+						and player:GetAttribute(PanelState.Attribute.Shop) ~= true
+				)
+			end)
+		)
+	end
 	table.insert(
 		self._connections,
 		RunService.RenderStepped:Connect(function(dt)
@@ -894,6 +911,10 @@ function TacticalMapController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
 	if self._gui then
 		self._gui:Destroy()
 		self._gui = nil

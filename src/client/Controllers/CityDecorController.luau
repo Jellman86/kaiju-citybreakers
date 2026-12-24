@@ -52,6 +52,21 @@ type Car = {
 	haltedUntil: number,
 	-- Fleeing the kaiju; it may not turn round again before this time.
 	turnedAt: number,
+	length: number,
+	-- How fast it is really going, which depends on what is in front of it.
+	pace: number,
+	crossing: Crossing?,
+}
+
+-- Driving through a junction, from one street's lane to the next one's.
+type Crossing = {
+	from: Vector3,
+	bend: Vector3,
+	to: Vector3,
+	length: number,
+	junction: string,
+	-- From 0 to 1.
+	done: number,
 }
 
 local CityDecorController = {}
@@ -146,6 +161,8 @@ function CityDecorController.new(cityVisualController: any)
 	self._cars = {} :: { Car }
 	self._streetLinks = {} :: { [string]: { WorldPlan.StreetPlan } }
 	self._gunJunctions = {} :: { [string]: boolean }
+	-- Whoever is in the middle of each junction; the rest wait their turn.
+	self._junctionHolders = {} :: { [string]: Car }
 	self._connections = {} :: { RBXScriptConnection }
 	self._crushClock = 0
 	self._vehicleClock = 0
@@ -187,6 +204,17 @@ local function plantTree(
 	addProp(chunk, "Tree", position, { tree })
 end
 
+-- Two lanes and two rows of parked cars have to fit side by side.
+local CAR_SCALE = 0.95
+local BUS_SCALE = 0.82
+-- Streets narrower than this belong to towns. They have a few parked cars and no
+-- traffic, and nothing on them is wide enough to pass a parked car.
+local TOWN_HALF_WIDTH = 13
+local TOWN_PARKING = 0.16
+local BUMPER_GAP = 5
+local CAR_BRAKING = 46
+local CAR_PULLING_AWAY = 16
+local JUNCTION_SPEED = 17
 local PARKED = {
 	"Hatchback",
 	"RedCar",
@@ -205,7 +233,7 @@ local PARKED = {
 }
 
 local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random)
-	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], 1.12)
+	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], CAR_SCALE)
 	if not car then
 		return
 	end
@@ -419,9 +447,16 @@ function CityDecorController:_streetChunk(street: WorldPlan.StreetPlan)
 		end
 		-- Parked cars keep clear of the crossings at either end.
 		local clear = length - 46
+		-- The narrower avenues need their whole width for the lanes.
+		local parking = 0.34
+		if kerb < TOWN_HALF_WIDTH then
+			parking = TOWN_PARKING
+		elseif street.avenue then
+			parking = if kerb < 22 then 0 else 0.45
+		end
 		for _, side in { -1, 1 } do
 			for step = 1, math.floor(clear / 17) do
-				if random:NextNumber() < (if street.avenue then 0.55 else 0.4) then
+				if random:NextNumber() < parking then
 					local z = -clear / 2 + (step - 0.5) * 17
 					parkCar(
 						streetChunk,
@@ -881,16 +916,52 @@ end
 -- Avenues have two lanes each way; every other street has one.
 local function laneFor(street: WorldPlan.StreetPlan, outer: boolean): number
 	if not street.avenue then
-		return 5
+		return 3.8
 	end
-	return if outer then 12.2 else 5
+	return if outer then 11.4 else 4.1
+end
+
+-- Everyone driving the same way in the same lane, for keeping their distance.
+local function laneKey(street: WorldPlan.StreetPlan, forward: boolean, lane: number): string
+	return `{street.cityId}:{street.fromKey}:{street.toKey}:{forward}:{lane > 8}`
+end
+
+local function lanePoint(
+	street: WorldPlan.StreetPlan,
+	forward: boolean,
+	lane: number,
+	travelled: number
+): (Vector3, Vector3)
+	local middle, length = RoadKit.StreetFrame(street)
+	local frame = (if forward then middle else middle * CFrame.Angles(0, math.pi, 0))
+		* CFrame.new(lane, 0.26, length / 2 - travelled)
+	return frame.Position, frame.LookVector
+end
+
+-- Whether a stretch of a lane is free for a car of this length.
+function CityDecorController:_isLaneFree(key: string, at: number, length: number): boolean
+	for _, car in self._cars do
+		if
+			not car.wrecked
+			and laneKey(car.street, car.forward, car.lane) == key
+			and math.abs(car.travelled - at) < (car.length + length) / 2 + BUMPER_GAP
+		then
+			return false
+		end
+	end
+	return true
 end
 
 function CityDecorController:_spawnCar()
 	local options = {} :: { WorldPlan.StreetPlan }
 	for chunk in self._active do
 		local street = chunk.street
-		if street and chunk.distance > 70 and chunk.distance < 380 then
+		if
+			street
+			and street.halfWidth >= TOWN_HALF_WIDTH
+			and chunk.distance > 70
+			and chunk.distance < 380
+		then
 			table.insert(options, street)
 		end
 	end
@@ -899,27 +970,39 @@ function CityDecorController:_spawnCar()
 	end
 	local random = Random.new()
 	local street = options[random:NextInteger(1, #options)]
-	local kind = if random:NextNumber() < 0.14
+	local kind = if street.avenue and random:NextNumber() < 0.16
 		then "Bus"
 		else PARKED[random:NextInteger(1, #PARKED)]
-	local part = PropKit.Clone(kind, 1.12)
+	local forward = random:NextNumber() < 0.5
+	local lane = laneFor(street, random:NextNumber() < 0.5)
+	local _, length = RoadKit.StreetFrame(street)
+	local travelled = random:NextNumber(0, math.max(0, length - 20))
+	local part = PropKit.Clone(kind, if kind == "Bus" then BUS_SCALE else CAR_SCALE)
 	if not part then
 		return
 	end
-	local frame, length = RoadKit.StreetFrame(street)
-	part.CFrame = frame
+	if not self:_isLaneFree(laneKey(street, forward, lane), travelled, part.Size.Z + 14) then
+		part:Destroy()
+		return
+	end
+	local position, look = lanePoint(street, forward, lane, travelled)
+	position += Vector3.new(0, part.Size.Y / 2, 0)
+	part.CFrame = CFrame.lookAt(position, position + look)
 	part.Parent = self._folder
 	table.insert(self._cars, {
 		part = part,
 		street = street,
-		forward = random:NextNumber() < 0.5,
-		travelled = random:NextNumber(0, length),
+		forward = forward,
+		travelled = travelled,
 		speed = random:NextNumber(20, 32),
-		lane = laneFor(street, random:NextNumber() < 0.5),
+		lane = lane,
 		height = part.Size.Y,
 		wrecked = false,
 		haltedUntil = 0,
 		turnedAt = 0,
+		length = part.Size.Z,
+		pace = 0,
+		crossing = nil,
 	})
 end
 
@@ -1004,6 +1087,54 @@ function CityDecorController:_vehicleStep(cameraPosition: Vector3)
 	end
 end
 
+-- Picks a way out of the junction ahead, if there is room to come out of it.
+function CityDecorController:_enterJunction(car: Car, now: number): boolean
+	local street = car.street
+	local vertex = if car.forward then street.toKey else street.fromKey
+	local junction = streetKey(street.cityId, vertex)
+	local held = self._junctionHolders[junction]
+	if held and held ~= car and held.crossing and not held.wrecked and held.haltedUntil < now then
+		return false
+	end
+	local heading = (street.to - street.from).Unit * (if car.forward then 1 else -1)
+	local choices = {} :: { WorldPlan.StreetPlan }
+	for _, link in self._streetLinks[junction] or {} do
+		if link == street then
+			continue
+		end
+		-- With a gun standing in the middle there is only room to turn right.
+		local exit = (link.to - link.from) * (if link.fromKey == vertex then 1 else -1)
+		if not self._gunJunctions[junction] or heading:Cross(exit).Y < -1 then
+			table.insert(choices, link)
+		end
+	end
+	local nextStreet = if #choices > 0 then choices[math.random(1, #choices)] else street
+	local forward = if #choices > 0 then nextStreet.fromKey == vertex else not car.forward
+	-- A bus keeps to the avenues.
+	if car.length > 20 and not nextStreet.avenue then
+		nextStreet, forward = street, not car.forward
+	end
+	local lane = laneFor(nextStreet, math.random() < 0.6)
+	local start = car.length / 2
+	if not self:_isLaneFree(laneKey(nextStreet, forward, lane), start, car.length) then
+		return false
+	end
+	local from, out = lanePoint(street, car.forward, car.lane, car.travelled)
+	local to = lanePoint(nextStreet, forward, lane, start)
+	local bend = from + out * math.max(12, (to - from):Dot(out) * 0.8)
+	car.crossing = {
+		from = from,
+		bend = bend,
+		to = to,
+		length = math.max(6, ((bend - from).Magnitude + (to - bend).Magnitude) * 0.9),
+		junction = junction,
+		done = 0,
+	}
+	self._junctionHolders[junction] = car
+	car.street, car.forward, car.lane, car.travelled = nextStreet, forward, lane, start
+	return true
+end
+
 function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 	if #self._cars < math.floor(MAXIMUM_CARS * self._visuals:GetQuality()) then
 		self:_spawnCar()
@@ -1013,6 +1144,7 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 	local threat = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil
 	local parts = {} :: { BasePart }
 	local frames = {} :: { CFrame }
+	local lanes = {} :: { [string]: { Car } }
 	for index = #self._cars, 1, -1 do
 		local car = self._cars[index]
 		if (car.part.Position - cameraPosition).Magnitude > 620 and car.travelled > 5 then
@@ -1020,63 +1152,120 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			table.remove(self._cars, index)
 			continue
 		end
-		if car.wrecked or car.haltedUntil > now then
-			continue
-		end
-		local street = car.street
-		local speed = car.speed
-		if threat and threat:IsA("BasePart") then
-			-- Nobody drives calmly past a kaiju: turn round, then put a foot down.
-			local offset = (car.part.Position - threat.Position) * Vector3.new(1, 0, 1)
-			if offset.Magnitude < PANIC_RADIUS then
-				speed *= PANIC_SPEED
-				local heading = (street.to - street.from) * (if car.forward then 1 else -1)
-				if heading:Dot(offset) < 0 and now - car.turnedAt > 2.5 then
-					car.turnedAt = now
-					car.forward = not car.forward
-					local _, stretch = RoadKit.StreetFrame(street)
-					car.travelled = math.max(0, stretch - car.travelled)
-				end
+		if not car.wrecked then
+			local key = laneKey(car.street, car.forward, car.lane)
+			local lane = lanes[key]
+			if lane then
+				table.insert(lane, car)
+			else
+				lanes[key] = { car }
 			end
 		end
-		-- Cars drive from one junction's edge to the next, then pick an exit.
-		local middle, length = RoadKit.StreetFrame(street)
-		car.travelled += speed * dt
-		if car.travelled >= length then
-			local vertex = if car.forward then street.toKey else street.fromKey
-			local junction = streetKey(street.cityId, vertex)
-			local heading = (street.to - street.from).Unit * (if car.forward then 1 else -1)
-			local choices = {} :: { WorldPlan.StreetPlan }
-			for _, link in self._streetLinks[junction] or {} do
-				if link == street then
+	end
+	for key, lane in lanes do
+		-- Whoever is furthest along goes first; everyone else minds the one ahead.
+		table.sort(lane, function(a, b)
+			return a.travelled > b.travelled
+		end)
+		local ahead: Car? = nil
+		for _, car in lane do
+			local leader = ahead
+			ahead = car
+			if car.haltedUntil > now then
+				car.pace = 0
+				continue
+			end
+			local street = car.street
+			local speed = car.speed
+			if threat and threat:IsA("BasePart") then
+				-- Nobody drives calmly past a kaiju: turn round, then put a foot down.
+				local offset = (car.part.Position - threat.Position) * Vector3.new(1, 0, 1)
+				if offset.Magnitude < PANIC_RADIUS then
+					speed *= PANIC_SPEED
+					local heading = (street.to - street.from) * (if car.forward then 1 else -1)
+					local _, stretch = RoadKit.StreetFrame(street)
+					local across = math.max(0, stretch - car.travelled)
+					if
+						not car.crossing
+						and heading:Dot(offset) < 0
+						and now - car.turnedAt > 2.5
+						and self:_isLaneFree(
+							laneKey(street, not car.forward, car.lane),
+							across,
+							car.length
+						)
+					then
+						car.turnedAt = now
+						car.forward = not car.forward
+						car.travelled = across
+						ahead = leader
+						leader = nil
+					end
+				end
+			end
+			local _, length = RoadKit.StreetFrame(street)
+			local limit = speed
+			if car.crossing then
+				limit = math.min(limit, JUNCTION_SPEED * (speed / car.speed))
+			elseif leader then
+				local gap = leader.travelled
+					- car.travelled
+					- (leader.length + car.length) / 2
+					- BUMPER_GAP
+				limit = math.min(limit, leader.pace + math.max(-leader.pace, gap * 1.4))
+			end
+			local stopLine = length - car.length / 2
+			if not car.crossing and car.travelled < stopLine then
+				-- Slows for the junction, then drives into it if it is clear.
+				limit = math.min(limit, JUNCTION_SPEED + (stopLine - car.travelled) * 0.6)
+			end
+			limit = math.max(0, limit)
+			car.pace = if limit < car.pace
+				then math.max(limit, car.pace - CAR_BRAKING * dt)
+				else math.min(limit, car.pace + CAR_PULLING_AWAY * dt)
+
+			local position: Vector3
+			local look: Vector3
+			local crossing = car.crossing
+			if crossing then
+				-- `travelled` stays at the start of the new street until it is there.
+				local t = math.min(1, crossing.done + car.pace * dt / crossing.length)
+				crossing.done = t
+				position =
+					crossing.from:Lerp(crossing.bend, t):Lerp(crossing.bend:Lerp(crossing.to, t), t)
+				look = (crossing.bend - crossing.from):Lerp(crossing.to - crossing.bend, t)
+				if t >= 1 then
+					car.crossing = nil
+					if self._junctionHolders[crossing.junction] == car then
+						self._junctionHolders[crossing.junction] = nil
+					end
+				end
+			else
+				car.travelled += car.pace * dt
+				if car.travelled >= stopLine then
+					car.travelled = stopLine
+					if not self:_enterJunction(car, now) then
+						car.pace = 0
+					end
+				end
+				if car.crossing then
 					continue
 				end
-				-- With a gun standing in the middle there is only room to turn right.
-				local exit = (link.to - link.from) * (if link.fromKey == vertex then 1 else -1)
-				if not self._gunJunctions[junction] or heading:Cross(exit).Y < -1 then
-					table.insert(choices, link)
-				end
+				position, look = lanePoint(street, car.forward, car.lane, car.travelled)
 			end
-			if #choices == 0 then
-				car.forward = not car.forward
-			else
-				local nextStreet = choices[math.random(1, #choices)]
-				car.street = nextStreet
-				car.forward = nextStreet.fromKey == vertex
-				car.lane = laneFor(nextStreet, math.random() < 0.6)
-			end
-			car.travelled = 0
-			continue
+			position += Vector3.new(0, car.height / 2, 0)
+			local frame = if look.Magnitude > 0.05
+				then CFrame.lookAt(position, position + look)
+				else CFrame.new(position)
+			-- Eases back into its lane after being shoved out of it.
+			local current = car.part.CFrame
+			local blend = if (current.Position - position).Magnitude > 60
+				then 1
+				else math.min(1, dt * 9)
+			table.insert(parts, car.part)
+			table.insert(frames, current:Lerp(frame, blend))
 		end
-		local lane = (if car.forward then middle else middle * CFrame.Angles(0, math.pi, 0))
-			* CFrame.new(car.lane, 0.26 + car.height / 2, length / 2 - car.travelled)
-		-- Ease between streets rather than snapping round corners.
-		local current = car.part.CFrame
-		local blend = if (current.Position - lane.Position).Magnitude > 60
-			then 1
-			else math.min(1, dt * 5)
-		table.insert(parts, car.part)
-		table.insert(frames, current:Lerp(lane, blend))
+		lanes[key] = nil
 	end
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

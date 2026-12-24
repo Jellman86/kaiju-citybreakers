@@ -228,6 +228,20 @@ function CityCoreService:IsCityStanding(cityId: string): boolean
 	return record ~= nil and record.active and record.state ~= CityCoreContract.State.Destroyed
 end
 
+function CityCoreService:GetStandingCores(): { Model }
+	local cores = {}
+	for _, record in self._cores do
+		if
+			record.active
+			and record.linkedStructure
+			and record.state ~= CityCoreContract.State.Destroyed
+		then
+			table.insert(cores, record.linkedStructure)
+		end
+	end
+	return cores
+end
+
 function CityCoreService:IsPerkActive(perkName: string): boolean
 	for _, record in self._cores do
 		if

@@ -1,0 +1,289 @@
+--!strict
+
+-- Draws the hatchlings. The server only moves a box about twelve times a second;
+-- this puts a small, busy animal on it that climbs out of the ground, scampers,
+-- rolls or flaps, snaps at what it is eating and goes off with a squeak.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+
+local RISE_SECONDS = 0.9
+local LUNGE_SECONDS = 0.3
+local FOLLOW_RATE = 11
+local STRIDE = 7.5
+local HOP = 1.5
+local EARTH = Color3.fromRGB(128, 104, 82)
+
+type Wing = { weld: Weld, rest: CFrame, side: number }
+type Hatchling = {
+	mob: BroodContract.Mob,
+	wings: { Wing },
+	rolled: number,
+	model: Model,
+	root: BasePart,
+	body: Model?,
+	drop: number,
+	frame: CFrame,
+	bornAt: number,
+	phase: number,
+	pace: number,
+	lungedAt: number,
+	accent: Color3,
+	connections: { RBXScriptConnection },
+}
+
+local HatchlingController = {}
+HatchlingController.__index = HatchlingController
+
+function HatchlingController.new()
+	return setmetatable({
+		_brood = {} :: { [Model]: Hatchling },
+		_connections = {} :: { RBXScriptConnection },
+	}, HatchlingController)
+end
+
+local function burst(position: Vector3, color: Color3, count: number, size: number, speed: number)
+	DustPool.Burst(CFrame.new(position), {
+		count = count,
+		size = size,
+		speed = speed,
+		lifetime = 0.8,
+		color = color,
+		area = Vector3.new(4, 1, 4),
+		spread = 60,
+		opacity = 0.75,
+	})
+end
+
+function HatchlingController:_dress(record: Hatchling)
+	local bodies = ReplicatedStorage:FindFirstChild(BroodContract.BodiesName)
+	local template = if bodies then bodies:FindFirstChild(record.mob.id) else nil
+	if not template or not template:IsA("Model") then
+		return
+	end
+	local body = template:Clone()
+	local drop = body:GetAttribute("SoleDrop")
+	record.drop = if type(drop) == "number" then drop else record.mob.bodyHeight / 2
+	body.Name = "HatchlingBody"
+	for _, weld in body:GetDescendants() do
+		local wing = weld.Parent
+		if weld:IsA("Weld") and wing and string.sub(wing.Name, 1, 4) == "Wing" then
+			table.insert(record.wings, {
+				weld = weld,
+				rest = weld.C0,
+				side = if wing.Name == "WingLeft" then -1 else 1,
+			})
+		end
+	end
+	body.Parent = Workspace
+	record.body = body
+end
+
+function HatchlingController:_add(instance: Instance)
+	if not instance:IsA("Model") or self._brood[instance] then
+		return
+	end
+	local root = instance:WaitForChild("Body", 5)
+	if not root or not root:IsA("BasePart") or not instance:IsDescendantOf(Workspace) then
+		return
+	end
+	local kind = KaijuRoster.Get(instance:GetAttribute(KaijuRoster.CharacterAttribute))
+	local record: Hatchling = {
+		mob = BroodContract.GetMob(instance:GetAttribute(BroodContract.MobAttribute)),
+		wings = {},
+		rolled = 0,
+		model = instance,
+		root = root,
+		body = nil,
+		drop = 0,
+		frame = root.CFrame,
+		bornAt = os.clock(),
+		phase = math.random() * 6,
+		pace = 0,
+		lungedAt = -math.huge,
+		accent = kind.accent,
+		connections = {},
+	}
+	self._brood[instance] = record
+	self:_dress(record)
+	local feet = root.Position - Vector3.new(0, root.Size.Y / 2, 0)
+	burst(feet, EARTH, 7, 5, 16)
+	Sfx.Play("Crunch", feet, 0.7)
+	local health = math.huge
+	table.insert(
+		record.connections,
+		instance:GetAttributeChangedSignal(BroodContract.BiteAttribute):Connect(function()
+			record.lungedAt = os.clock()
+			local target = instance:GetAttribute(BroodContract.ZapAttribute)
+			if record.mob.move == "Fly" and typeof(target) == "Vector3" then
+				CombatVisuals.Zap(record.frame.Position, target, record.accent)
+			else
+				Sfx.Play("Bite", record.frame.Position)
+			end
+		end)
+	)
+	table.insert(
+		record.connections,
+		instance:GetAttributeChangedSignal(EnemyContract.Attribute.Health):Connect(function()
+			local now = instance:GetAttribute(EnemyContract.Attribute.Health)
+			if type(now) == "number" and now < health then
+				health = now
+				CombatVisuals.Flash(record.frame.Position, Color3.fromRGB(255, 236, 190), 4)
+			end
+		end)
+	)
+	table.insert(
+		record.connections,
+		instance:GetAttributeChangedSignal(BroodContract.StateAttribute):Connect(function()
+			self:_remove(instance)
+		end)
+	)
+end
+
+function HatchlingController:_remove(instance: Instance)
+	local record = self._brood[instance :: Model]
+	if not record then
+		return
+	end
+	self._brood[instance :: Model] = nil
+	for _, connection in record.connections do
+		connection:Disconnect()
+	end
+	local position = record.frame.Position
+	local state = instance:GetAttribute(BroodContract.StateAttribute)
+	if state == "Burst" then
+		CombatVisuals.Explosion(position, record.mob.blastRadius or 12)
+	elseif state == "Defeated" then
+		-- It bursts into light and dust. Nothing here bleeds.
+		CombatVisuals.Flash(position, record.accent, 9)
+		DustPool.Burst(CFrame.new(position), {
+			count = 9,
+			size = 3.4,
+			speed = 22,
+			lifetime = 0.7,
+			color = record.accent,
+			area = Vector3.one * 3,
+			spread = 180,
+			glow = 1,
+			opacity = 0.85,
+		})
+		Sfx.Play("HatchlingCry", position)
+	else
+		burst(position - Vector3.new(0, 3, 0), EARTH, 5, 4, 10)
+	end
+	if record.body then
+		record.body:Destroy()
+	end
+end
+
+function HatchlingController:_step(record: Hatchling, now: number, dt: number)
+	local body = record.body
+	if not record.root:IsDescendantOf(Workspace) then
+		self:_remove(record.model)
+		return
+	end
+	local before = record.frame.Position
+	record.frame = record.frame:Lerp(record.root.CFrame, 1 - math.exp(-FOLLOW_RATE * dt))
+	local position = record.frame.Position
+	local moved = ((position - before) * Vector3.new(1, 0, 1)).Magnitude
+	local speed = if dt > 0 then moved / dt else 0
+	record.pace += (math.clamp(speed / record.mob.speed, 0, 1) - record.pace) * (1 - math.exp(
+		-9 * dt
+	))
+	record.phase += moved / STRIDE * math.pi + dt * (1 - record.pace) * 2.2
+	if not body then
+		self:_dress(record)
+		return
+	end
+	if record.mob.move == "Fly" then
+		local flap = math.sin(now * 8.5 + record.phase)
+		body:PivotTo(
+			record.frame
+				* CFrame.new(0, flap * -0.5, 0)
+				* CFrame.Angles(math.rad(-12 * record.pace), 0, math.rad(math.sin(now * 2.3) * 8))
+		)
+		for _, wing in record.wings do
+			wing.weld.C0 = CFrame.Angles(0, 0, wing.side * math.rad(8 + flap * 34)) * wing.rest
+		end
+		return
+	elseif record.mob.move == "Roll" then
+		local out = math.clamp((now - record.bornAt) / RISE_SECONDS, 0, 1)
+		record.rolled += moved / (record.mob.bodyHeight / 2)
+		body:PivotTo(
+			record.frame
+				* CFrame.new(0, (1 - out) ^ 2 * -record.mob.bodyHeight, 0)
+				* CFrame.Angles(-record.rolled, 0, 0)
+		)
+		return
+	end
+	local swing = math.sin(record.phase)
+	local hop = math.abs(swing) * HOP * record.pace
+	local breath = math.abs(swing) * 0.12 * (1 - record.pace)
+	local risen = math.clamp((now - record.bornAt) / RISE_SECONDS, 0, 1)
+	local buried = (1 - risen) ^ 2 * -record.mob.bodyHeight
+	-- A quick lunge forward and back, head first.
+	local bite = math.clamp((now - record.lungedAt) / LUNGE_SECONDS, 0, 1)
+	local lunge = math.sin(bite * math.pi)
+	local ground = -record.root.Size.Y / 2 + record.drop
+	body:PivotTo(
+		record.frame
+			* CFrame.new(0, ground + hop + breath + buried, -lunge * 2.8)
+			* CFrame.Angles(
+				math.rad(-7 * record.pace - 20 * lunge),
+				math.rad(swing * 5 * record.pace),
+				math.rad(math.cos(record.phase) * 9 * record.pace)
+			)
+	)
+end
+
+function HatchlingController:Start()
+	table.insert(
+		self._connections,
+		CollectionService:GetInstanceAddedSignal(BroodContract.Tag):Connect(function(instance)
+			self:_add(instance)
+		end)
+	)
+	table.insert(
+		self._connections,
+		CollectionService:GetInstanceRemovedSignal(BroodContract.Tag):Connect(function(instance)
+			-- The reason arrives with it, or a moment later.
+			task.delay(0.1, function()
+				self:_remove(instance)
+			end)
+		end)
+	)
+	for _, instance in CollectionService:GetTagged(BroodContract.Tag) do
+		task.spawn(function()
+			self:_add(instance)
+		end)
+	end
+	table.insert(
+		self._connections,
+		RunService.RenderStepped:Connect(function(dt)
+			local now = os.clock()
+			for _, record in self._brood do
+				self:_step(record, now, math.min(dt, 0.1))
+			end
+		end)
+	)
+end
+
+function HatchlingController:Destroy()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	for model in table.clone(self._brood) do
+		self:_remove(model)
+	end
+end
+
+return HatchlingController

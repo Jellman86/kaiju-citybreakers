@@ -913,3 +913,22 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 - Published from `feat/m8-living-cities`, not `main`, at the owner's request, because `main` waits for exactly this test. This is an exception to `RELEASE.md`. Roll back from the place's version history.
 - Checked on the published version through a cloud Luau session: 170 scripts, four cities, 952 buildings and the new wording. Checked in Studio with the published place open: a solo Brontide round started and all 331 meshes, textures and sounds loaded.
 - **Not checked:** joining a live server from the Roblox app, because it was signed out on the test Mac. The first person to join is that check.
+
+## 2026-12-24 — First human playtest, PlayStation, version 25
+
+- One tester, the project owner, on a PlayStation, published build `528feda`. Uncoached, notes by voice afterwards. "Pretty good as a first attempt."
+- Reported: vehicles in the small towns overlap; the beam comes out of the chest and cannot be aimed; missiles do not behave like missiles; driving is "a bit iffy"; nothing says what the D-pad does; the shop can be opened anywhere with no clue where; getting into a tank or helicopter is hard to discover; units stayed after the round and capture rings were missing in the second round.
+- Asked for: creatures the kaiju can call, a jetpack, more weapons, a vehicle station, moves that differ between kaiju, a 15 to 30 second respawn, guns that can be destroyed (from somebody else, passed on by the owner), over-the-shoulder aiming, and instructions with pictures.
+- Joining from the Roblox app works, which version 25 had not been checked for.
+
+### What was checked afterwards, in Studio
+
+- Single-player Play with Roblox's device simulator as a PlayStation 5, an iPad (9th generation) and a Galaxy A06. Controller actions were fired by script, not by a physical controller.
+- PlayStation commander: start button, shop pages, rifle and launcher, tank and gunship (drive, fire, missiles, get out), careful aim. PlayStation kaiju, both: beam, thunderclap, boulder, packs, D-pad evolution picker, destroying a gun. iPad kaiju. Phone commander: tutorial, shop and tank.
+- Tanks in a fight, all pairs, sampled twice a second for 56 seconds: closest 17.6 studs, never overlapping. Before the fix a pair sat 5.4 studs apart for 16 seconds.
+- Glowing spots, computer-run kaiju walking 307 studs in 35 seconds, 2,062 rays from 90 studs aimed at where the spot was a moment before: 97% counted with no delay, 97% at 0.1 s, 95% at 0.2 s and 94% at 0.3 s. Late aim on a slow connection costs little.
+- Multi-client regression in fresh Studio sessions: **Siege 23 of 23, Rounds 39 of 39.** Rounds failed twice first at the glowing-spot check. The harness holds the kaiju in mid-air, where the falling animation swings the spot 9 studs in a quarter of a second, and it aimed at where the spot had been; the ray hit the head. It now aims at the spot as the shooter's own client sees it. Only the test changed. Siege was not run again after that.
+
+### Not tested
+
+- The new version by any human or on any physical device, a real controller's stick feel, sound, two or more commanders for balance, or a slow connection.

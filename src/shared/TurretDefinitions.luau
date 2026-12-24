@@ -9,6 +9,8 @@ export type Profile = {
 	Range: number,
 	HumanDamage: number,
 	KaijuDamage: number,
+	-- What it does to robots and hatchlings, where that differs.
+	UnitDamage: number?,
 	ProjectileSpeed: number,
 	ProjectileLifetimeSeconds: number,
 	ImpactRadius: number,
@@ -60,10 +62,11 @@ local PROFILES: { [string]: Profile } = {
 		AttackKind = "Projectile",
 		FireIntervalSeconds = 2.4,
 		TargetLockSeconds = 1.1,
-		Range = 320,
+		Range = 420,
 		HumanDamage = 30,
 		KaijuDamage = 75,
-		ProjectileSpeed = 90,
+		-- Missiles make their own speed; this is what the aim is led by.
+		ProjectileSpeed = 150,
 		ProjectileLifetimeSeconds = 4,
 		ImpactRadius = 20,
 	},

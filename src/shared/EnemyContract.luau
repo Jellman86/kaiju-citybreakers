@@ -2,6 +2,8 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local BroodContract = require(script.Parent.BroodContract)
+
 local EnemyContract = {}
 
 EnemyContract.Tag = "EnemyKaiju"
@@ -40,11 +42,18 @@ EnemyContract.Attack = table.freeze({
 	Lunge = "Lunge",
 })
 
--- The living enemy a part belongs to, if any.
-function EnemyContract.IdFromPart(part: BasePart): string?
+-- The living enemy a part belongs to, if any. Hatchlings are a commander's enemies
+-- but not the kaiju's, so they only count when asked for.
+function EnemyContract.IdFromPart(part: BasePart, hatchlingsToo: boolean?): string?
 	local candidate: Instance? = part
 	while candidate and candidate ~= workspace do
-		if candidate:IsA("Model") and CollectionService:HasTag(candidate, EnemyContract.Tag) then
+		if
+			candidate:IsA("Model")
+			and (
+				CollectionService:HasTag(candidate, EnemyContract.Tag)
+				or (hatchlingsToo and CollectionService:HasTag(candidate, BroodContract.Tag))
+			)
+		then
 			local id = candidate:GetAttribute(EnemyContract.Attribute.Id)
 			return if type(id) == "string" and id ~= "" then id else nil
 		end

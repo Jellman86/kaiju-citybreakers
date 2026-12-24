@@ -60,6 +60,7 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._running = false
 	self._abandoned = false
 	self._starting = false
+	self._reader = nil :: Player?
 	self._playerAddedConnection = nil :: RBXScriptConnection?
 
 	return self
@@ -274,6 +275,23 @@ function RoundService:RedrawRoles()
 	self:_setPhase("Countdown", math.max(left, Config.Round.SoloRedrawSeconds))
 end
 
+-- Nobody else is waiting for someone who plays alone, so the round waits while
+-- they read how to play.
+function RoundService:SetReading(player: Player, reading: boolean)
+	self._reader = if reading then player elseif self._reader == player then nil else self._reader
+end
+
+function RoundService:_waitForReader()
+	local reader = self._reader
+	if not reader or reader.Parent ~= Players or #Players:GetPlayers() ~= 1 then
+		return
+	end
+	local left = (self._endsAt or 0) - workspace:GetServerTimeNow()
+	if left < Config.Round.ReadingSeconds / 2 then
+		self:_setPhase("Countdown", Config.Round.ReadingSeconds)
+	end
+end
+
 -- Someone playing alone can skip the rest of the countdown.
 function RoundService:StartNow()
 	if self._phase ~= "Countdown" or #Players:GetPlayers() ~= 1 then
@@ -338,6 +356,7 @@ function RoundService:_runCountdown(): boolean
 			self._abandoned = true
 			return self._running
 		end
+		self:_waitForReader()
 		if self:_isDrawStale() then
 			self:_prepareRoles()
 			self:_setPhase("Countdown", Config.Round.CountdownSeconds)

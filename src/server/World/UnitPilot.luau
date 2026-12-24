@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local RoadNavigator = require(script.Parent.RoadNavigator)
+local UnitTactics = require(script.Parent.UnitTactics)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local HORIZONTAL = Vector3.new(1, 0, 1)
@@ -18,6 +19,14 @@ local TURN_RATE = math.rad(140)
 local STEEPEST = 0.62
 -- How close behind another tank one of them waits.
 local FOLLOW_GAP = 30
+-- A tank is 17 studs wide and 24 long. No step brings two closer than the first
+-- of these, and tanks that have stopped shuffle apart to the second.
+local BODY = 17.5
+local PARKED_GAP = 25
+local SHUFFLE_SPEED = 9
+local SHUFFLE_CLEARANCE = 11
+-- Nose to nose at a junction neither can move, so in the end they squeeze by.
+local GIVE_UP_SECONDS = 6
 local CLIMB_RATE = 42
 local LOOK_AHEAD = 50
 
@@ -33,6 +42,8 @@ export type Pilot = {
 	-- When it started waiting behind another tank, and until when it is passing one.
 	queuedAt: number?,
 	passUntil: number,
+	-- Since when another tank has kept it from moving at all.
+	stuckAt: number?,
 	orbit: number,
 }
 
@@ -54,13 +65,15 @@ function UnitPilot.new(model: Model, speed: number, sequence: number): Pilot
 	return {
 		model = model,
 		speed = speed,
-		lane = 6 + (sequence % 3) * 3,
+		-- Far enough out for two to pass on the narrowest street.
+		lane = 9 + sequence % 3,
 		route = {},
 		routeIndex = 1,
 		routeGoal = nil,
 		routeAt = -math.huge,
 		queuedAt = nil,
 		passUntil = -math.huge,
+		stuckAt = nil,
 		-- The golden angle keeps any number of aircraft spread round the circle.
 		orbit = sequence * 2.4,
 	}
@@ -88,6 +101,16 @@ local function turnTowards(current: CFrame, direction: Vector3, dt: number): Vec
 	local angle = math.atan2(look:Cross(direction).Y, look:Dot(direction))
 	local turn = math.clamp(angle, -TURN_RATE * dt, TURN_RATE * dt)
 	return CFrame.Angles(0, turn, 0):VectorToWorldSpace(look)
+end
+
+local function positionsOf(others: { Model }, own: Model): { Vector3 }
+	local positions = {}
+	for _, other in others do
+		if other ~= own then
+			table.insert(positions, other:GetPivot().Position)
+		end
+	end
+	return positions
 end
 
 -- True when another ground vehicle is just ahead and going the same way.
@@ -164,21 +187,29 @@ function UnitPilot.Drive(
 
 	local offset = flat(target - position)
 	local direction = offset.Unit
-	if now >= pilot.passUntil then
-		if isQueued(position, direction, others, pilot.model) then
-			local queuedAt = pilot.queuedAt or now
-			pilot.queuedAt = queuedAt
-			-- The one in front may have parked to shoot. Pull out onto the other side.
-			if now - queuedAt > Config.Factories.TankQueueSeconds then
-				pilot.lane = -pilot.lane
-				pilot.passUntil = now + Config.Factories.TankPassSeconds
-				pilot.queuedAt = nil
-			end
-			return false
-		end
-		pilot.queuedAt = nil
-	end
 	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
+	local passing = now < pilot.passUntil
+	local clear =
+		UnitTactics.StepIsClear(position, travelled, positionsOf(others, pilot.model), BODY)
+	if clear then
+		pilot.stuckAt = nil
+	else
+		local stuckAt = pilot.stuckAt or now
+		pilot.stuckAt = stuckAt
+		clear = now - stuckAt > GIVE_UP_SECONDS
+	end
+	if not clear or (not passing and isQueued(position, direction, others, pilot.model)) then
+		local queuedAt = pilot.queuedAt or now
+		pilot.queuedAt = queuedAt
+		-- The one in front may have parked to shoot. Pull out onto the other side.
+		if now - queuedAt > Config.Factories.TankQueueSeconds then
+			pilot.lane = -pilot.lane
+			pilot.passUntil = now + Config.Factories.TankPassSeconds
+			pilot.queuedAt = nil
+		end
+		return false
+	end
+	pilot.queuedAt = nil
 	local ground = groundAt(travelled)
 	if not ground or ground.Material == Enum.Material.Water then
 		return true
@@ -206,20 +237,50 @@ function UnitPilot.SetRoute(pilot: Pilot, route: { Vector3 }, now: number)
 	pilot.queuedAt = nil
 end
 
--- Turns a halted tank's hull toward `target` without moving off its slot.
-function UnitPilot.Face(pilot: Pilot, target: Vector3, dt: number)
-	local current = pilot.model:GetPivot()
-	local toTarget = flat(target - current.Position)
-	if toTarget.Magnitude <= 0.5 then
-		return
-	end
-	local look = turnTowards(current, toTarget.Unit, dt)
-	pilot.model:PivotTo(CFrame.lookAt(current.Position, current.Position + look))
-end
-
 local obstacleParams = RaycastParams.new()
 obstacleParams.FilterType = Enum.RaycastFilterType.Exclude
 obstacleParams.IgnoreWater = true
+
+-- Turns a halted tank's hull toward `target`, and moves it only if it stopped too
+-- close to another one.
+function UnitPilot.Face(pilot: Pilot, target: Vector3, others: { Model }, dt: number)
+	local current = pilot.model:GetPivot()
+	local position = current.Position
+	local toTarget = flat(target - position)
+	local look = if toTarget.Magnitude > 0.5
+		then turnTowards(current, toTarget.Unit, dt)
+		else flat(current.LookVector).Unit
+	local way = UnitTactics.WayToRoom(
+		position,
+		current.RightVector,
+		positionsOf(others, pilot.model),
+		PARKED_GAP
+	)
+	if way then
+		local moved = position + way * SHUFFLE_SPEED * dt
+		-- Only walls count: another tank in the way is what it is moving off.
+		obstacleParams.FilterDescendantsInstances = others
+		local blocked = Workspace:Raycast(
+			position + Vector3.new(0, Config.Factories.TankDriverObstacleProbeHeight, 0),
+			way * SHUFFLE_CLEARANCE,
+			obstacleParams
+		)
+		local ground = groundAt(moved)
+		if
+			not (blocked and blocked.Normal.Y < 0.7)
+			and ground
+			and ground.Material ~= Enum.Material.Water
+			and ground.Normal.Y >= STEEPEST
+		then
+			position = Vector3.new(
+				moved.X,
+				ground.Position.Y + Config.Factories.TankDriverGroundClearance,
+				moved.Z
+			)
+		end
+	end
+	pilot.model:PivotTo(CFrame.lookAt(position, position + look))
+end
 
 -- Backs a tank toward `destination` while keeping its front pointed at `faceTarget`.
 -- Stops cleanly at water, steep slopes or solid obstacles behind it.

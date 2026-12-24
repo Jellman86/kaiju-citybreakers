@@ -1,13 +1,15 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local InputKind = require(script.Parent.Parent.InputKind)
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
@@ -34,8 +36,7 @@ local ARCHETYPES = {
 	{ id = "Rocket", label = "Rockets" },
 }
 
-local PLACE_ACTION = "PlaceGun"
-local CANCEL_ACTION = "CancelGun"
+local KEY = Enum.KeyCode
 local SLOT_KEYS = {
 	Enum.KeyCode.One,
 	Enum.KeyCode.Two,
@@ -73,6 +74,8 @@ function BuildController.new(
 	self._raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 	self._raycastParams.IgnoreWater = true
 	self._trayVisible = false
+	self._trayPad = nil :: any
+	self._placePad = nil :: any
 	self._renderConnection = nil :: RBXScriptConnection?
 	self._inputConnection = nil :: RBXScriptConnection?
 	self._pointsConnection = nil :: RBXScriptConnection?
@@ -181,23 +184,62 @@ function BuildController:_select(archetype: string?)
 	player:SetAttribute("PlacingGun", archetype ~= nil)
 	if archetype then
 		self:_ensurePreview()
-		-- Bound last, so while a gun is in hand the trigger places it instead of
-		-- firing the blaster.
-		ContextActionService:BindAction(PLACE_ACTION, function(_, state)
-			if state == Enum.UserInputState.Begin then
-				self:_confirmPlace()
-			end
-			return Enum.ContextActionResult.Sink
-		end, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.Return, Enum.KeyCode.ButtonR2)
-		ContextActionService:BindAction(CANCEL_ACTION, function(_, state)
-			if state == Enum.UserInputState.Begin then
-				self:_select(nil)
-			end
-			return Enum.ContextActionResult.Sink
-		end, false, Enum.UserInputType.MouseButton2, Enum.KeyCode.X, Enum.KeyCode.ButtonB)
-	else
-		ContextActionService:UnbindAction(PLACE_ACTION)
-		ContextActionService:UnbindAction(CANCEL_ACTION)
+		if not self._placePad then
+			-- Above the blaster, so while a gun is in hand the trigger places it.
+			self._placePad = ActionPad.Open("Placing", ActionPad.Priority.Placing, {
+				{
+					id = "place",
+					label = "PLACE",
+					keys = { KEY.MouseLeftButton, KEY.Return },
+					pad = { KEY.ButtonR2 },
+					pressed = function()
+						self:_confirmPlace()
+					end,
+				},
+				{
+					id = "cancel",
+					label = "CANCEL",
+					keys = { KEY.X, KEY.MouseRightButton },
+					pad = { KEY.ButtonB },
+					pressed = function()
+						self:_select(nil)
+					end,
+				},
+			})
+		end
+	elseif self._placePad then
+		self._placePad:Close()
+		self._placePad = nil
+	end
+end
+
+-- A gamepad steps through the guns, then back to none.
+function BuildController:_step()
+	local current = 0
+	for index, entry in ARCHETYPES do
+		if entry.id == self._selectedArchetype then
+			current = index
+		end
+	end
+	local following = ARCHETYPES[current + 1]
+	self:_select(if following then following.id else nil)
+end
+
+function BuildController:_syncPad(visible: boolean)
+	if visible and not self._trayPad then
+		self._trayPad = ActionPad.Open("Build", ActionPad.Priority.OnFoot, {
+			{
+				id = "build",
+				label = "BUILD A GUN",
+				pad = { KEY.DPadRight },
+				pressed = function()
+					self:_step()
+				end,
+			},
+		})
+	elseif not visible and self._trayPad then
+		self._trayPad:Close()
+		self._trayPad = nil
 	end
 end
 
@@ -297,9 +339,11 @@ function BuildController:Start()
 	local cancelBtn = Instance.new("TextButton")
 	HudScale.Bind(placeBar, function()
 		local touch = HudScale.IsTouch()
-		local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-		confirmBtn.Text = if touch then "PLACE" elseif gamepad then "RT: PLACE" else "CLICK: PLACE"
-		cancelBtn.Text = if touch then "CANCEL" elseif gamepad then "B: CANCEL" else "X: CANCEL"
+		local gamepad = InputKind.Get() == Enum.PreferredInput.Gamepad
+		local place = Buttons.Name(if gamepad then KEY.ButtonR2 else KEY.MouseLeftButton)
+		local cancel = Buttons.Name(if gamepad then KEY.ButtonB else KEY.X)
+		confirmBtn.Text = if touch then "PLACE" else `{place}: PLACE`
+		cancelBtn.Text = if touch then "CANCEL" else `{cancel}: CANCEL`
 		placeBar.Position = if HudScale.IsCompact()
 			then UDim2.new(0.5, -35, 1, -64)
 			else UDim2.new(0.5, 0, 1, -76)
@@ -364,16 +408,6 @@ function BuildController:Start()
 			-- The same key again puts it away. Roblox keeps Escape for its own menu.
 			local archetype = ARCHETYPES[slot].id
 			self:_select(if self._selectedArchetype == archetype then nil else archetype)
-		elseif input.KeyCode == Enum.KeyCode.DPadRight then
-			-- A gamepad steps through the guns, then back to none.
-			local current = 0
-			for index, entry in ARCHETYPES do
-				if entry.id == self._selectedArchetype then
-					current = index
-				end
-			end
-			local nextEntry = ARCHETYPES[current + 1]
-			self:_select(if nextEntry then nextEntry.id else nil)
 		end
 	end)
 
@@ -386,6 +420,7 @@ function BuildController:Start()
 			and not PanelState.TakesInput()
 		self._trayVisible = visible
 		tray.Visible = visible
+		self:_syncPad(visible)
 		if not visible then
 			self:_select(nil)
 			placeBar.Visible = false
@@ -479,6 +514,8 @@ function BuildController:Start()
 end
 
 function BuildController:Destroy()
+	self:_select(nil)
+	self:_syncPad(false)
 	self:_clearPreview()
 	for _, conn in { self._renderConnection, self._inputConnection, self._pointsConnection } do
 		if conn then

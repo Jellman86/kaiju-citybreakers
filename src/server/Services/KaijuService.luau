@@ -9,10 +9,12 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local JetpackModel = require(script.Parent.Parent.World.JetpackModel)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -53,6 +55,8 @@ function KaijuService.new(
 	self._shuffleBag = ShuffleBag.new()
 	self._kaijuPlayer = nil :: Player?
 	self._roundActive = false
+	-- How often each commander has been taken down this round.
+	self._timesDown = {} :: { [Player]: number }
 	self._activeCityCount = 1
 	self._healthScale = 1
 	self._roundKind = nil :: KaijuRoster.Kind?
@@ -261,6 +265,7 @@ end
 
 function KaijuService:SetRoundActive(active: boolean)
 	self._roundActive = active
+	table.clear(self._timesDown)
 	if active then
 		self._drawnUserId = nil
 		self._speedMultiplier = 1
@@ -470,6 +475,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 		humanoid.NameDisplayDistance = 80
 		humanoid.HealthDisplayDistance = 100
+		JetpackModel.Wear(character)
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 		player.CameraMinZoomDistance = Config.Human.CameraMinZoom
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
@@ -501,6 +507,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
 	end
 	humanoid.Health = humanoid.MaxHealth
+	player:SetAttribute(RespawnRules.Attribute, nil)
 	StreamHold.Begin(player, character, rootPart)
 
 	local charConns = self._characterConnections[character]
@@ -518,9 +525,16 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 				KaijuRig.Topple(character, rootPart)
 				return
 			end
-			local delaySeconds = if self._roundActive
-				then Config.Round.DefenderRespawnSeconds
-				else 2
+			local delaySeconds = 2
+			if self._roundActive and self._roles[player] == PlayerRole.Human then
+				local times = (self._timesDown[player] or 0) + 1
+				self._timesDown[player] = times
+				delaySeconds = RespawnRules.Wait(times)
+				player:SetAttribute(
+					RespawnRules.Attribute,
+					workspace:GetServerTimeNow() + delaySeconds
+				)
+			end
 			task.delay(delaySeconds, function()
 				-- A new round may have given them another body in the meantime.
 				local current = player.Character
@@ -571,7 +585,8 @@ function KaijuService:_watchPlayer(player: Player)
 	table.insert(
 		pConns,
 		player.CharacterAppearanceLoaded:Connect(function(character)
-			if self._roles[player] == PlayerRole.Kaiju then
+			-- Only once it wears the kaiju: on the command deck they are still themselves.
+			if character:GetAttribute(KaijuRoster.CharacterAttribute) then
 				KaijuRig.HideAvatar(character)
 			end
 		end)
@@ -637,6 +652,7 @@ function KaijuService:Start()
 				self:_cleanupCharacterConnections(player.Character)
 			end
 			self._loadingPlayers[player] = nil
+			self._timesDown[player] = nil
 			self._reloadPlayers[player] = nil
 			self._roles[player] = nil
 			self._kaijuOptOut[player] = nil

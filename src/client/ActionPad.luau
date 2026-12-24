@@ -1,0 +1,482 @@
+--!strict
+
+-- One place for every control in the game. A controller opens a pad (a named set
+-- of actions) while its controls apply and closes it when they do not. The pad
+-- binds keyboard, mouse and gamepad through Roblox's Input Action System, draws
+-- thumb-sized buttons on a touch screen, and tells the on-screen hints what each
+-- button does right now, so the hints can never disagree with the controls.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local InputKind = require(script.Parent.InputKind)
+local PanelState = require(script.Parent.PanelState)
+
+local player = Players.LocalPlayer
+
+export type Kind = "Press" | "Axis" | "Stick"
+export type Action = {
+	id: string,
+	label: string,
+	-- Press: the first is the one the hints show. Axis and Stick leave this empty.
+	keys: { Enum.KeyCode }?,
+	pad: { Enum.KeyCode }?,
+	kind: Kind?,
+	-- A touch button is only made for an action with a colour. The first in a pad
+	-- is the biggest and the easiest to reach.
+	color: Color3?,
+	-- Left out of the hints when something else on screen already explains it.
+	quiet: boolean?,
+	-- Still works while a panel is open: what opens and closes the panels.
+	always: boolean?,
+	pressed: (() -> ())?,
+	released: (() -> ())?,
+}
+type Entry = {
+	action: Action,
+	label: string,
+	input: InputAction,
+	button: TextButton?,
+	cover: Frame?,
+	held: boolean,
+	hidden: boolean,
+	enabled: boolean,
+}
+export type Hint = { id: string, label: string, key: Enum.KeyCode, pad: string }
+
+local ActionPad = {}
+ActionPad.__index = ActionPad
+
+-- Higher wins a button that two open pads both want.
+ActionPad.Priority = table.freeze({ OnFoot = 1200, Menu = 1300, Seat = 1500, Placing = 1600 })
+ActionPad.Color = table.freeze({
+	Fire = Color3.fromRGB(230, 105, 59),
+	Move = Color3.fromRGB(52, 145, 230),
+	Power = Color3.fromRGB(150, 88, 226),
+	Help = Color3.fromRGB(35, 170, 158),
+	Exit = Color3.fromRGB(70, 86, 105),
+})
+
+local MARGIN = 14
+local GAP = 12
+local LAYOUT_SECONDS = 0.2
+local DEFAULT_JUMP = Vector2.new(104, 104)
+
+local open = {} :: { any }
+local canvas: Frame? = nil
+local listeners = {} :: { () -> () }
+local layoutKey = ""
+local clock = 0
+
+local function announce()
+	layoutKey = ""
+	for _, listener in listeners do
+		listener()
+	end
+end
+
+local function blocked(always: boolean?): boolean
+	return (not always and PanelState.TakesInput())
+		or GuiService.MenuIsOpen
+		or UserInputService:GetFocusedTextBox() ~= nil
+end
+
+local function ensureCanvas(): Frame
+	if canvas and canvas.Parent then
+		return canvas
+	end
+	local created = Instance.new("ScreenGui")
+	created.Name = "ActionPadHud"
+	created.ResetOnSpawn = false
+	created.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	created.DisplayOrder = 13
+	created.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	local frame = Instance.new("Frame")
+	frame.Name = "Canvas"
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.Parent = created
+	created.Parent = player:WaitForChild("PlayerGui")
+	canvas = frame
+	return frame
+end
+
+local function createButton(action: Action): (TextButton, Frame)
+	local button = Instance.new("TextButton")
+	button.Name = action.id
+	button.AutoButtonColor = true
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.BackgroundColor3 = action.color :: Color3
+	button.BackgroundTransparency = 0.18
+	button.Font = Enum.Font.GothamBlack
+	button.TextColor3 = Color3.fromRGB(250, 252, 255)
+	button.TextScaled = true
+	button.Text = action.label
+	button.Visible = false
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = Color3.fromRGB(240, 246, 255)
+	stroke.Thickness = 2.5
+	stroke.Transparency = 0.25
+	stroke.Parent = button
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 16
+	limit.MinTextSize = 8
+	limit.Parent = button
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.1, 0)
+	padding.PaddingRight = UDim.new(0.1, 0)
+	padding.PaddingTop = UDim.new(0.3, 0)
+	padding.PaddingBottom = UDim.new(0.3, 0)
+	padding.Parent = button
+	local cover = Instance.new("Frame")
+	cover.Name = "Cooldown"
+	cover.AnchorPoint = Vector2.new(0.5, 0.5)
+	cover.Position = UDim2.fromScale(0.5, 0.5)
+	-- The padding insets children; this fills the whole circle again.
+	cover.Size = UDim2.fromScale(1.25, 2.5)
+	cover.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
+	cover.BackgroundTransparency = 0.45
+	cover.BorderSizePixel = 0
+	cover.ZIndex = 0
+	cover.Visible = false
+	local coverCorner = Instance.new("UICorner")
+	coverCorner.CornerRadius = UDim.new(1, 0)
+	coverCorner.Parent = cover
+	cover.Parent = button
+	button.Parent = ensureCanvas()
+	return button, cover
+end
+
+local INPUT_TYPES = {
+	Press = Enum.InputActionType.Bool,
+	Axis = Enum.InputActionType.Direction1D,
+	Stick = Enum.InputActionType.Direction2D,
+}
+
+function ActionPad.Open(name: string, priority: number, actions: { Action })
+	local context = Instance.new("InputContext")
+	context.Name = name
+	context.Priority = priority
+	-- Only the buttons this pad binds; the rest carry on to whatever is below.
+	context.Sink = true
+	local self = setmetatable({
+		name = name,
+		priority = priority,
+		_context = context,
+		_entries = {} :: { Entry },
+		_byId = {} :: { [string]: Entry },
+		_connections = {} :: { RBXScriptConnection },
+		_closed = false,
+	}, ActionPad)
+	for _, action in actions do
+		local input = Instance.new("InputAction")
+		input.Name = action.id
+		input.Type = INPUT_TYPES[action.kind or "Press"]
+		local entry: Entry = {
+			action = action,
+			label = action.label,
+			input = input,
+			button = nil,
+			cover = nil,
+			held = false,
+			hidden = false,
+			enabled = true,
+		}
+		local function bind(key: Enum.KeyCode)
+			local binding = Instance.new("InputBinding")
+			binding.Name = key.Name
+			binding.KeyCode = key
+			binding.Parent = input
+		end
+		for _, key in action.keys or {} do
+			bind(key)
+		end
+		for _, key in action.pad or {} do
+			bind(key)
+		end
+		if action.color then
+			local button, cover = createButton(action)
+			entry.button, entry.cover = button, cover
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.UIButton = button
+			binding.Parent = input
+		end
+		if (action.kind or "Press") == "Press" then
+			table.insert(
+				self._connections,
+				input.Pressed:Connect(function()
+					if entry.held or not entry.enabled or blocked(action.always) then
+						return
+					end
+					entry.held = true
+					if action.pressed then
+						action.pressed()
+					end
+				end)
+			)
+			table.insert(
+				self._connections,
+				input.Released:Connect(function()
+					if entry.held then
+						entry.held = false
+						if action.released then
+							action.released()
+						end
+					end
+				end)
+			)
+		end
+		input.Parent = context
+		table.insert(self._entries, entry)
+		self._byId[action.id] = entry
+	end
+	context.Parent = player
+	table.insert(open, self)
+	table.sort(open, function(a, b)
+		return a.priority > b.priority
+	end)
+	announce()
+	return self
+end
+
+export type Pad = typeof(ActionPad.Open("", 0, {} :: { Action }))
+
+function ActionPad.Close(self: Pad)
+	if self._closed then
+		return
+	end
+	self._closed = true
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	for _, entry in self._entries do
+		if entry.held then
+			entry.held = false
+			if entry.action.released then
+				entry.action.released()
+			end
+		end
+		if entry.button then
+			entry.button:Destroy()
+		end
+	end
+	self._context:Destroy()
+	local index = table.find(open, self)
+	if index then
+		table.remove(open, index)
+	end
+	announce()
+end
+
+function ActionPad.IsDown(self: Pad, id: string): boolean
+	local entry = self._byId[id]
+	return entry ~= nil and entry.held and not blocked()
+end
+
+-- How far a stick or trigger is pushed.
+function ActionPad.Value(self: Pad, id: string): any
+	local entry = self._byId[id]
+	if not entry or self._closed then
+		return nil
+	end
+	local stick = entry.action.kind == "Stick"
+	if blocked() then
+		return if stick then Vector2.zero else 0
+	end
+	return entry.input:GetState() or (if stick then Vector2.zero else 0)
+end
+
+function ActionPad.SetLabel(self: Pad, id: string, label: string)
+	local entry = self._byId[id]
+	if entry and entry.label ~= label then
+		entry.label = label
+		if entry.button then
+			entry.button.Text = label
+		end
+		announce()
+	end
+end
+
+-- Counts down on the touch button. Zero means ready.
+function ActionPad.SetWait(self: Pad, id: string, seconds: number)
+	local entry = self._byId[id]
+	if not entry or not entry.button then
+		return
+	end
+	local waiting = seconds > 0.04
+	(entry.cover :: Frame).Visible = waiting
+	entry.button.Text = if waiting then string.format("%.1f", seconds) else entry.label
+end
+
+-- A hidden action still belongs to the pad but cannot be used and is not shown.
+function ActionPad.SetEnabled(self: Pad, id: string, enabled: boolean)
+	local entry = self._byId[id]
+	if entry and entry.enabled ~= enabled then
+		entry.enabled = enabled
+		entry.input.Enabled = enabled
+		announce()
+	end
+end
+
+-- Every control that works right now, most important pad first.
+function ActionPad.Hints(gamepad: boolean): { Hint }
+	local taken = {} :: { [Enum.KeyCode]: boolean }
+	local hints = {} :: { Hint }
+	for _, pad in open do
+		for _, entry in pad._entries do
+			local action = entry.action
+			local keys = (if gamepad then action.pad else action.keys) or {}
+			local first: Enum.KeyCode? = nil
+			for _, key in keys do
+				if entry.enabled and not taken[key] then
+					first = first or key
+					taken[key] = true
+				end
+			end
+			if first and not action.quiet then
+				table.insert(
+					hints,
+					{ id = action.id, label = entry.label, key = first, pad = pad.name }
+				)
+			end
+		end
+	end
+	return hints
+end
+
+-- What every button on this device does right now, by button.
+function ActionPad.Labels(gamepad: boolean): { [Enum.KeyCode]: string }
+	local labels = {} :: { [Enum.KeyCode]: string }
+	for _, pad in open do
+		for _, entry in pad._entries do
+			local keys = if gamepad then entry.action.pad else entry.action.keys
+			for _, key in keys or {} do
+				if entry.enabled and not labels[key] then
+					labels[key] = entry.label
+				end
+			end
+		end
+	end
+	return labels
+end
+
+-- The key to show for one action, or nil if nothing offers it now.
+function ActionPad.KeyFor(id: string, gamepad: boolean): Enum.KeyCode?
+	for _, pad in open do
+		local entry = pad._byId[id]
+		if entry then
+			local keys = if gamepad then entry.action.pad else entry.action.keys
+			return if keys then keys[1] else nil
+		end
+	end
+	return nil
+end
+
+function ActionPad.OnChanged(listener: () -> ())
+	table.insert(listeners, listener)
+	listener()
+end
+
+local function findJump(): GuiObject?
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local touch = playerGui and playerGui:FindFirstChild("TouchGui")
+	local jump = touch and touch:FindFirstChild("JumpButton", true)
+	return if jump and jump:IsA("GuiObject") and jump.Visible then jump else nil
+end
+
+-- Buttons fan out around Roblox's jump button, or around the main action when
+-- there is no jumping to be done, so a thumb reaches all of them from one spot.
+local function layout()
+	local frame = ensureCanvas()
+	local touch = InputKind.Get() == Enum.PreferredInput.Touch
+	local shown = {} :: { TextButton }
+	for _, pad in open do
+		for _, entry in pad._entries do
+			local button = entry.button
+			if button then
+				local visible = touch and entry.enabled and not PanelState.TakesInput()
+				button.Visible = visible
+				if visible then
+					table.insert(shown, button)
+				end
+			end
+		end
+	end
+	if #shown == 0 then
+		return
+	end
+	local area = frame.AbsoluteSize
+	local size = math.clamp(math.round(area.Y * 0.145), 56, 84)
+	local main = math.round(size * 1.18)
+	local jump = findJump()
+	local centre: Vector2
+	local inner: number
+	local first = 1
+	if jump then
+		centre = jump.AbsolutePosition + jump.AbsoluteSize / 2 - frame.AbsolutePosition
+		inner = jump.AbsoluteSize.X / 2
+	else
+		centre = area
+			- Vector2.new(
+				math.min(DEFAULT_JUMP.X, area.X * 0.13),
+				math.min(DEFAULT_JUMP.Y, area.Y * 0.2)
+			)
+		inner = main / 2
+		shown[1].Size = UDim2.fromOffset(main, main)
+		shown[1].Position = UDim2.fromOffset(centre.X, centre.Y)
+		first = 2
+	end
+	local radius = inner + GAP + (if first == 1 then main else size) / 2
+	local function start(distance: number, extent: number): number
+		local below = (area.Y - MARGIN - extent / 2 - centre.Y) / distance
+		return -math.asin(math.clamp(below, -1, 0.9))
+	end
+	local function finish(distance: number): number
+		local beside = (area.X - MARGIN - size / 2 - centre.X) / distance
+		return math.acos(math.clamp(-beside, -1, 1))
+	end
+	local angle = start(radius, main)
+	for index = first, #shown do
+		local extent = if index == 1 then main else size
+		if angle > finish(radius) then
+			radius += size + GAP
+			angle = start(radius, size)
+		end
+		local button = shown[index]
+		button.Size = UDim2.fromOffset(extent, extent)
+		button.Position = UDim2.fromOffset(
+			math.round(centre.X - math.cos(angle) * radius),
+			math.round(centre.Y - math.sin(angle) * radius)
+		)
+		local following = if index == 1 then (main + size) / 2 else size
+		angle += 2 * math.asin(math.clamp((following + GAP) / 2 / radius, 0, 1))
+	end
+end
+
+function ActionPad.Start()
+	RunService.Heartbeat:Connect(function(dt)
+		clock += dt
+		if clock < LAYOUT_SECONDS and layoutKey ~= "" then
+			return
+		end
+		clock = 0
+		local frame = ensureCanvas()
+		local jump = findJump()
+		local key = `{frame.AbsoluteSize}{InputKind.Get()}{PanelState.TakesInput()}{if jump
+			then `{jump.AbsolutePosition}{jump.AbsoluteSize}`
+			else "-"}`
+		if key ~= layoutKey then
+			layoutKey = key
+			layout()
+		end
+	end)
+	InputKind.Changed:Connect(announce)
+end
+
+return ActionPad

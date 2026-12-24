@@ -4,9 +4,11 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local InputKind = require(script.Parent.Parent.InputKind)
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Buttons = require(script.Parent.Parent.Buttons)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
@@ -44,6 +46,8 @@ function EvacuationController.new(cityActionRemote: RemoteEvent, roundController
 	self._buttons = {} :: { [string]: TextButton }
 	self._repairBtn = nil :: TextButton?
 	self._repairReady = false
+	self._repair = nil :: (() -> ())?
+	self._pad = nil :: any
 	self._sinceSync = 0
 	self._unsubscribe = nil :: (() -> ())?
 	self._connections = {} :: { RBXScriptConnection }
@@ -51,6 +55,29 @@ function EvacuationController.new(cityActionRemote: RemoteEvent, roundController
 end
 
 function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
+	self:_describeRepair(snapshot)
+	local offered = self._repairReady
+		and self._repairBtn ~= nil
+		and self._repairBtn.Visible
+		and self._repair ~= nil
+	if offered and not self._pad then
+		self._pad = ActionPad.Open("Repair", ActionPad.Priority.Menu, {
+			{
+				id = "repair",
+				label = "REPAIR CORE",
+				keys = { Enum.KeyCode.H },
+				pad = { Enum.KeyCode.DPadDown },
+				pressed = self._repair,
+			},
+		})
+	elseif not offered and self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
+end
+
+function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
+	self._repairReady = false
 	local repairBtn = self._repairBtn
 	if not repairBtn then
 		return
@@ -103,11 +130,12 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 	elseif ControlMode.Get() ~= "OnFoot" then
 		label = "REPAIR: GET OUT FIRST"
 	else
-		local preferred = UserInputService.PreferredInput
-		local key = if preferred == Enum.PreferredInput.Touch
+		local device = Buttons.Device()
+		local key = if device == "Touch"
 			then ""
-			elseif preferred == Enum.PreferredInput.Gamepad then "\nD-PAD DOWN"
-			else "\nH"
+			else `\n{Buttons.Name(
+				if device == "Gamepad" then Enum.KeyCode.DPadDown else Enum.KeyCode.H
+			)}`
 		label = `REPAIR CORE ({repair.Cost}){key}`
 		ready = true
 	end
@@ -183,7 +211,7 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 		end
 	end
 	if
-		UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		InputKind.Get() == Enum.PreferredInput.Gamepad
 		and not (GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(container))
 	then
 		GuiService:Select(container)
@@ -269,19 +297,7 @@ function EvacuationController:Start()
 	end
 	repairBtn.Activated:Connect(repair)
 	-- The pointer is locked to the sights on a desktop, so it needs a key too.
-	table.insert(
-		self._connections,
-		UserInputService.InputBegan:Connect(function(input, processed)
-			if
-				not processed
-				and repairBtn.Visible
-				and not PanelState.TakesInput()
-				and (input.KeyCode == Enum.KeyCode.H or input.KeyCode == Enum.KeyCode.DPadDown)
-			then
-				repair()
-			end
-		end)
-	)
+	self._repair = repair
 	self._repairBtn = repairBtn
 
 	self._unsubscribe = self._roundController:OnChanged(function(snapshot: RoundSnapshot)
@@ -329,6 +345,10 @@ function EvacuationController:Destroy()
 	end
 	table.clear(self._connections)
 	table.clear(self._buttons)
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
 	if self._screenGui then
 		self._screenGui:Destroy()
 		self._screenGui = nil

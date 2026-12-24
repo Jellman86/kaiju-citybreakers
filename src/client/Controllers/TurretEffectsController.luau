@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local MissileVisual = require(script.Parent.Parent.Effects.MissileVisual)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
 -- A bright bolt that travels from the barrel to where the shot landed.
@@ -23,6 +24,8 @@ type FlashEntry = { part: Part, light: PointLight, expiresAt: number }
 type ProjectileEntry = {
 	part: Part,
 	trail: Trail,
+	-- Set while this one is a missile, which steers instead of flying straight.
+	missile: MissileVisual.Missile?,
 	generation: number,
 	activeId: string?,
 	origin: Vector3,
@@ -67,13 +70,18 @@ type AimEntry = {
 }
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local MAXIMUM_TRACERS = 24
 local MAXIMUM_PROJECTILES = 28
 local MAXIMUM_IMPACTS = 12
 local MAXIMUM_LOCKS = 12
 local MAXIMUM_FLASHES = 14
+local STUN_SPARK_SECONDS = 0.16
+-- How far a stunned gun hangs its head.
+local STUN_DROOP = math.rad(-16)
 
 local TRACER_SPEED = 950
 local TRACER_LENGTH = 15
@@ -183,6 +191,7 @@ local function createProjectile(): ProjectileEntry
 	return {
 		part = part,
 		trail = trail,
+		missile = nil,
 		generation = 0,
 		activeId = nil,
 		origin = Vector3.zero,
@@ -254,6 +263,7 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 	self._flashes = {} :: { FlashEntry }
 	self._nextFlash = 1
 	self._nextPuffAt = 0
+	self._nextSparkAt = 0
 	self._nextTracer = 1
 	self._nextProjectile = 1
 	self._nextImpact = 1
@@ -445,6 +455,11 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 			desired = offset.Unit
 		end
 	end
+	local stunnedUntil = entry.model:GetAttribute(TurretContract.Attribute.StunnedUntil)
+	if type(stunnedUntil) == "number" and stunnedUntil > workspace:GetServerTimeNow() then
+		local flat = horizontalUnit(entry.direction, entry.restDirection)
+		desired = (flat + Vector3.yAxis * math.tan(STUN_DROOP)).Unit
+	end
 	local alpha = 1 - math.exp(-8 * math.min(dt, 0.1))
 	local blended = entry.direction:Lerp(desired, alpha)
 	if blended.Magnitude >= 0.001 then
@@ -618,6 +633,10 @@ function TurretEffectsController:_deactivateProjectile(entry: ProjectileEntry)
 		self._projectileById[entry.activeId] = nil
 	end
 	entry.activeId = nil
+	if entry.missile then
+		MissileVisual.Release(entry.missile)
+		entry.missile = nil
+	end
 	entry.trail.Enabled = false
 	entry.part.Parent = nil
 end
@@ -638,7 +657,7 @@ function TurretEffectsController:_launchProjectile(payload: any)
 		or velocity.Magnitude > 300
 		or type(lifetime) ~= "number"
 		or lifetime <= 0
-		or lifetime > 4.1
+		or lifetime > 6
 	then
 		return
 	end
@@ -666,24 +685,24 @@ function TurretEffectsController:_launchProjectile(payload: any)
 	entry.velocity = velocity
 	entry.startedAt = os.clock()
 	entry.expiresAt = entry.startedAt + lifetime + 0.35
-	entry.part.Shape = if effect == "CannonShell" then Enum.PartType.Ball else Enum.PartType.Block
-	entry.part.Size = if effect == "CannonShell"
-		then Vector3.new(1.8, 1.8, 1.8)
-		else Vector3.new(1.25, 1.25, 3.5)
-	entry.part.Color = if effect == "CannonShell"
-		then Color3.fromRGB(255, 195, 76)
-		else Color3.fromRGB(255, 72, 38)
+	self._projectileById[projectileId] = entry
+	if effect == "Rocket" then
+		entry.missile = MissileVisual.Launch(origin, velocity, TEAM_COLORS[ownerTeam])
+		return
+	end
+	entry.part.Shape = Enum.PartType.Ball
+	entry.part.Size = Vector3.new(1.8, 1.8, 1.8)
+	entry.part.Color = Color3.fromRGB(255, 195, 76)
 	entry.part.Transparency = 0.02
 	entry.trail.Color = ColorSequence.new(entry.part.Color, TEAM_COLORS[ownerTeam])
-	entry.trail.Lifetime = if effect == "CannonShell" then 0.16 else 0.38
+	entry.trail.Lifetime = 0.16
 	entry.trail.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, if effect == "CannonShell" then 0.55 else 1.1),
+		NumberSequenceKeypoint.new(0, 0.55),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	entry.trail.Enabled = true
 	entry.part.CFrame = CFrame.lookAt(origin, origin + velocity)
 	entry.part.Parent = workspace
-	self._projectileById[projectileId] = entry
 end
 
 function TurretEffectsController:_showImpact(payload: any)
@@ -705,6 +724,10 @@ function TurretEffectsController:_showImpact(payload: any)
 	if projectile then
 		self:_deactivateProjectile(projectile)
 	end
+	if effect == "Rocket" then
+		CombatVisuals.Explosion(position, math.max(radius, 8))
+		return
+	end
 	local entry = self._impacts[self._nextImpact]
 	self._nextImpact = self._nextImpact % #self._impacts + 1
 	entry.generation += 1
@@ -712,20 +735,18 @@ function TurretEffectsController:_showImpact(payload: any)
 		entry.tween:Cancel()
 	end
 	local part = entry.part
-	part.Color = if effect == "Rocket"
-		then Color3.fromRGB(255, 83, 38)
-		else Color3.fromRGB(255, 202, 82)
+	part.Color = Color3.fromRGB(255, 202, 82)
 	part.Size = Vector3.new(1, 1, 1)
 	part.CFrame = CFrame.new(position)
 	part.Transparency = 0.1
 	part.Parent = workspace
-	Sfx.Play("Explosion", position, if effect == "Rocket" then 1 else 0.7)
+	Sfx.Play("Explosion", position, 0.7)
 	-- A brief flash, then fire and smoke. The flash stays small so a barrage
 	-- never paints over the screen of the player being shot at.
 	local visualRadius = math.clamp(radius * 0.28, 2, 4.5)
 	local duration = 0.11
 	DustPool.Burst(CFrame.new(position), {
-		count = if effect == "Rocket" then 7 else 4,
+		count = 4,
 		size = math.clamp(radius * 0.5, 4, 8),
 		speed = 13,
 		lifetime = 0.4,
@@ -736,7 +757,7 @@ function TurretEffectsController:_showImpact(payload: any)
 		opacity = 0.25,
 	})
 	DustPool.Burst(CFrame.new(position), {
-		count = if effect == "Rocket" then 6 else 3,
+		count = 3,
 		size = math.clamp(radius * 0.6, 5, 10),
 		speed = 8,
 		lifetime = 1.3,
@@ -772,6 +793,44 @@ function TurretEffectsController:_expireProjectile(payload: any)
 	end
 end
 
+-- Where the server has the missiles that are in the air.
+function TurretEffectsController:_steerMissiles(missiles: any)
+	if type(missiles) ~= "table" then
+		return
+	end
+	for _, update in missiles do
+		local entry = if type(update) == "table" then self._projectileById[update.id] else nil
+		if
+			entry
+			and entry.missile
+			and isFiniteVector3(update.position)
+			and isFiniteVector3(update.velocity)
+		then
+			MissileVisual.Steer(entry.missile, update.position, update.velocity)
+		end
+	end
+end
+
+-- Out of fuel, or knocked out of the air: a pop and a puff instead of a blast.
+function TurretEffectsController:_fizzle(payload: any)
+	local position = payload.position
+	if isFiniteVector3(position) then
+		CombatVisuals.Flash(position, Color3.fromRGB(255, 190, 110), 5)
+		DustPool.Burst(CFrame.new(position), {
+			count = 5,
+			size = 5,
+			speed = 9,
+			lifetime = 1.1,
+			color = Color3.fromRGB(110, 106, 104),
+			area = Vector3.one * 2,
+			spread = 180,
+			opacity = 0.6,
+		})
+		Sfx.Play("Explosion", position, 0.4)
+	end
+	self:_expireProjectile(payload)
+end
+
 function TurretEffectsController:_handle(payload: any)
 	if type(payload) ~= "table" then
 		return
@@ -786,12 +845,45 @@ function TurretEffectsController:_handle(payload: any)
 		self:_launchProjectile(payload)
 	elseif payload.phase == "Impact" then
 		self:_showImpact(payload)
+	elseif payload.phase == "Steer" then
+		self:_steerMissiles(payload.missiles)
+	elseif payload.phase == "Fizzle" then
+		self:_fizzle(payload)
 	elseif payload.phase == "Expire" then
 		self:_expireProjectile(payload)
 	end
 end
 
+-- Sparks over anything a kaiju has knocked senseless.
+function TurretEffectsController:_sparkStunned(now: number)
+	if now < self._nextSparkAt then
+		return
+	end
+	self._nextSparkAt = now + STUN_SPARK_SECONDS
+	local serverNow = workspace:GetServerTimeNow()
+	for _, tag in { TurretContract.Tag, VehicleContract.Tag } do
+		for _, model in CollectionService:GetTagged(tag) do
+			local until_ = model:GetAttribute(VehicleContract.Attribute.StunnedUntil)
+			if type(until_) == "number" and until_ > serverNow and model:IsA("Model") then
+				local offset = Vector3.new(math.random() * 10 - 5, 7, math.random() * 10 - 5)
+				DustPool.Burst(CFrame.new(model:GetPivot().Position + offset), {
+					count = 2,
+					size = 1.6,
+					speed = 14,
+					lifetime = 0.35,
+					color = Color3.fromRGB(150, 226, 255),
+					area = Vector3.one,
+					spread = 180,
+					glow = 1,
+					opacity = 0.95,
+				})
+			end
+		end
+	end
+end
+
 function TurretEffectsController:_render(now: number, dt: number)
+	self:_sparkStunned(now)
 	for _, entry in self._aimByModel do
 		self:_renderAim(entry, dt)
 	end
@@ -809,6 +901,8 @@ function TurretEffectsController:_render(now: number, dt: number)
 		if entry.activeId then
 			if now >= entry.expiresAt then
 				self:_deactivateProjectile(entry)
+			elseif entry.missile then
+				MissileVisual.Step(entry.missile, dt)
 			else
 				local position = entry.origin + entry.velocity * (now - entry.startedAt)
 				entry.part.CFrame = CFrame.lookAt(position, position + entry.velocity)

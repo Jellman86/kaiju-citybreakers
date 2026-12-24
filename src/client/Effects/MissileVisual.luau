@@ -1,0 +1,242 @@
+--!strict
+
+-- A missile as a player sees it: a finned body on a tongue of flame that lights,
+-- gathers speed, leans into its turns and leaves its path hanging in the air. The
+-- server flies the real one and says where it is a few times a second; this fills
+-- in the rest and closes the gap a little every frame, so it never jumps.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
+
+local MissileVisual = {}
+
+export type Missile = {
+	root: Part,
+	flame: Part,
+	light: PointLight,
+	band: Part,
+	trail: Trail,
+	smoke: ParticleEmitter,
+	position: Vector3,
+	velocity: Vector3,
+	heading: Vector3,
+	-- What is still to be made up between here and where the server has it.
+	gap: Vector3,
+	roll: number,
+	age: number,
+	token: number,
+}
+
+local BODY = Color3.fromRGB(226, 230, 236)
+local DARK = Color3.fromRGB(52, 58, 70)
+local GAP_RATE = 7
+local TURN_RATE = 13
+-- Long enough for the trail to fade before the body is used again.
+local REST_SECONDS = 1.3
+
+local pool = {} :: { Missile }
+
+local function piece(root: Part, size: Vector3, offset: CFrame, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	part.CFrame = root.CFrame * offset
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.C0 = offset
+	weld.Parent = part
+	part.Parent = root
+	return part
+end
+
+local function ball(part: Part): Part
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+local function build(): Missile
+	local root = Instance.new("Part")
+	root.Name = "Missile"
+	root.Size = Vector3.new(0.2, 0.2, 0.2)
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.CanTouch = false
+	root.CastShadow = false
+
+	local along = CFrame.Angles(0, math.pi / 2, 0)
+	local tube = piece(root, Vector3.new(4.8, 1.15, 1.15), along, BODY)
+	tube.Shape = Enum.PartType.Cylinder
+	ball(piece(root, Vector3.new(1.15, 1.15, 2.6), CFrame.new(0, 0, -2.4), DARK))
+	local band = piece(root, Vector3.new(0.5, 1.24, 1.24), CFrame.new(0, 0, -1) * along, DARK)
+	band.Shape = Enum.PartType.Cylinder
+	for _, tilt in { 45, 135 } do
+		local turned = CFrame.Angles(0, 0, math.rad(tilt))
+		piece(root, Vector3.new(3.6, 0.14, 1.3), CFrame.new(0, 0, 1.9) * turned, DARK)
+	end
+	local flame = ball(
+		piece(root, Vector3.new(1.1, 1.1, 4), CFrame.new(0, 0, 4), Color3.fromRGB(255, 196, 96))
+	)
+	flame.Material = Enum.Material.Neon
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 170, 84)
+	light.Range = 22
+	light.Brightness = 3
+	light.Shadows = false
+	light.Parent = flame
+
+	local left = Instance.new("Attachment")
+	left.Position = Vector3.new(-1.1, 0, 2.6)
+	left.Parent = root
+	local right = Instance.new("Attachment")
+	right.Position = Vector3.new(1.1, 0, 2.6)
+	right.Parent = root
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = left
+	trail.Attachment1 = right
+	trail.FaceCamera = true
+	trail.Lifetime = 1.1
+	trail.LightEmission = 0.15
+	trail.LightInfluence = 0.6
+	trail.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 188, 104)),
+		ColorSequenceKeypoint.new(0.1, Color3.fromRGB(226, 220, 214)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 156)),
+	})
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.3, 0.4),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(1, 1.6),
+	})
+	trail.Enabled = false
+	trail.Parent = root
+
+	local tail = Instance.new("Attachment")
+	tail.Position = Vector3.new(0, 0, 3)
+	tail.Orientation = Vector3.new(0, 180, 0)
+	tail.Parent = root
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(190, 188, 188))
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.4),
+		NumberSequenceKeypoint.new(1, 5),
+	})
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Lifetime = NumberRange.new(0.6, 1)
+	smoke.Rate = 26
+	smoke.Speed = NumberRange.new(2, 6)
+	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.EmissionDirection = Enum.NormalId.Front
+	smoke.Enabled = false
+	smoke.Parent = tail
+
+	return {
+		root = root,
+		flame = flame,
+		light = light,
+		band = band,
+		trail = trail,
+		smoke = smoke,
+		position = Vector3.zero,
+		velocity = Vector3.zero,
+		heading = -Vector3.zAxis,
+		gap = Vector3.zero,
+		roll = 0,
+		age = 0,
+		token = 0,
+	}
+end
+
+function MissileVisual.Launch(origin: Vector3, velocity: Vector3, team: Color3): Missile
+	local missile = table.remove(pool) or build()
+	missile.token += 1
+	missile.position = origin
+	missile.velocity = velocity
+	missile.heading = if velocity.Magnitude > 0.1 then velocity.Unit else Vector3.yAxis
+	missile.gap = Vector3.zero
+	missile.roll = math.random() * math.pi * 2
+	missile.age = 0
+	missile.band.Color = team
+	missile.root.CFrame = CFrame.lookAt(origin, origin + missile.heading)
+	for _, part in missile.root:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 0
+		end
+	end
+	missile.light.Enabled = true
+	missile.root.Parent = Workspace
+	missile.trail:Clear()
+	missile.trail.Enabled = true
+	missile.smoke.Enabled = true
+	return missile
+end
+
+function MissileVisual.Steer(missile: Missile, position: Vector3, velocity: Vector3)
+	missile.gap = position - missile.position
+	missile.velocity = velocity
+end
+
+function MissileVisual.Step(missile: Missile, dt: number)
+	missile.age += dt
+	local speed = missile.velocity.Magnitude
+	if speed < 0.1 then
+		return
+	end
+	if missile.age > MissileFlight.BoostSeconds then
+		speed = math.min(MissileFlight.TopSpeed, speed + MissileFlight.Acceleration * dt)
+	end
+	local direction = missile.velocity.Unit
+	missile.velocity = direction * speed
+	local closing = missile.gap * (1 - math.exp(-GAP_RATE * dt))
+	missile.gap -= closing
+	missile.position += missile.velocity * dt + closing
+	local before = missile.heading
+	local blended = before:Lerp(direction, 1 - math.exp(-TURN_RATE * dt))
+	missile.heading = if blended.Magnitude > 0.01 then blended.Unit else direction
+	missile.roll += dt * 1.6
+	missile.root.CFrame = CFrame.lookAt(missile.position, missile.position + missile.heading)
+		* CFrame.Angles(0, 0, missile.roll)
+	-- The flame lights with a cough, then roars as the missile picks up speed.
+	local burn = math.clamp(missile.age / 0.25, 0.25, 1) * (0.8 + math.random() * 0.4)
+	missile.flame.Size = Vector3.new(1.1 * burn, 1.1 * burn, 4.4 * burn)
+	missile.light.Brightness = 3 * burn
+end
+
+function MissileVisual.Release(missile: Missile)
+	missile.trail.Enabled = false
+	missile.smoke.Enabled = false
+	missile.light.Enabled = false
+	for _, part in missile.root:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 1
+		end
+	end
+	local token = missile.token
+	task.delay(REST_SECONDS, function()
+		if missile.token == token then
+			missile.root.Parent = nil
+			table.insert(pool, missile)
+		end
+	end)
+end
+
+return table.freeze(MissileVisual)

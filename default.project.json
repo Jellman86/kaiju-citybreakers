@@ -25,6 +25,9 @@
         "Sheets": {
           "$path": "src/world/CityKitSheets.rbxm"
         }
+      },
+      "Props": {
+        "$path": "src/world/Props.rbxm"
       }
     },
     "ServerStorage": {

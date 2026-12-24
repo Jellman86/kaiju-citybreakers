@@ -64,6 +64,8 @@ Players spawn into an elevated staging deck overlooking the live map on join, be
    - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk).
    - *Kaiju HUD:* Bio-Energy meter, Smash / Charge / Beam cooldown controls, and a flashing **Evolution Upgrade** 3-card quick picker (opens cleanly during core-collapse invulnerability or on button tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
    - *Commander HUD:* Personal Points, **Turret Build Tray** (Machine Gun / Minigun / Cannon / Rocket with cost + ground/rooftop ghost preview), **Call/Spawn Vehicle** indicator, **Tactical Map** toggle, and contextual unit pilot controls (`FIRE`, `UP`/`DOWN` for helicopter, `EXIT`).
+   - *Aiming:* everybody aims with a crosshair in the middle of the view. Commanders are seen over the shoulder, and hold L2, LT or right mouse for careful aim.
+   - *Controls:* only the buttons of the device in use are ever drawn.
    - *Both sides:* one goal at a time, as a small card and a marker in the world, naming the buttons of the device in use. It can be switched off in Settings.
 3. **Evacuation Map Picker:** Opens automatically when a defender's city core collapses; shows surviving cities, core HP, and defender counts; tap a city for immediate emergency airlift with brief spawn protection.
 4. **Round Results & Auto-Rematch (10–12s):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), automatic return to the Command Overlook, and next shuffle-bag dice roll.
@@ -77,7 +79,7 @@ Players spawn into an elevated staging deck overlooking the live map on join, be
 - **Round duration:** Provisional **6–8 minutes** (scales with active city count so 1v1 and 1v4 both finish crisply).
 - **Kaiju health & death:** **One large server-scaled health bar—no Kaiju respawn.** Destroying a City Core restores a meaningful chunk of Kaiju health (provisional `20–25%`) and grants an Evolution Upgrade so 1v4 final stands stay winnable. If Kaiju HP reaches `0`, **Defenders win immediately**.
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.
-- **Defender respawn & spawn protection:** Defeated defenders respawn at their own city's fortified bunker (or their evacuated host city) after a short timer (`~5–7s`) with brief spawn invulnerability so the Kaiju cannot camp a spawn point.
+- **Defender respawn & spawn protection:** Defeated defenders respawn at their own city's fortified bunker (or their evacuated host city) after `15s`, plus `5s` for each further defeat up to `30s` (`RespawnRules`), with brief spawn invulnerability so the Kaiju cannot camp a spawn point. The owner asked for a wait of this length so that defeating a commander matters.
 - **Safe ejection:** When a piloted turret, tank, transport, or helicopter is destroyed, the human pilot is safely ejected with brief invulnerability and **parachute / zero fall damage** from rooftops or altitude.
 - **Mid-round disconnects:**
   - If the **Kaiju disconnects**, the round concludes cleanly as a Defender Victory (rather than ripping a human commander out of their city) and starts a fresh countdown.
@@ -105,6 +107,14 @@ At full scale (4 cities), each city occupies a distinct urban district separated
 ---
 
 ## Two-sided economies, manual rooftop placement, and anti-griefing
+
+### Kaiju packs
+
+Broken buildings feed two things: evolutions, and a store of pack energy. A full store calls a pack that is different for each kaiju. It hunts guns, units and commanders, and what it breaks gives energy back. Packs are meant to be easy to shoot: they keep commanders busy, and are not how a kaiju wins. Costs and health are provisional (`BroodContract`, `tests/lune/brood_balance.luau`).
+
+### Factory console and vehicle station
+
+Units and weapons are bought at a console beside the factory and vehicles are taken at a station next to it. A commander has to be there, so shopping costs time away from the fight and the factory is worth defending.
 
 ### Defender personal economy
 

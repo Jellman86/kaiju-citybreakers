@@ -6,14 +6,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RolePads = require(ReplicatedStorage.Shared.RolePads)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+local OverlookPads = require(script.Parent.Parent.World.OverlookPads)
 
 type RoundSnapshot = Types.RoundSnapshot
 
 -- How far below the deck somebody has to be before they are lifted back up.
 local FALLEN_STUDS = 16
 local FALL_CHECK_SECONDS = 1
+local PAD_CHECK_SECONDS = 0.15
 
 local LobbyService = {}
 LobbyService.__index = LobbyService
@@ -46,8 +50,12 @@ local function createPart(
 	return part
 end
 
-function LobbyService.new()
+-- `onChoose` hears which pad somebody has just walked onto.
+function LobbyService.new(onChoose: (player: Player, pad: RolePads.Pad) -> ())
 	local self = setmetatable({}, LobbyService)
+	self._onChoose = onChoose
+	self._pads = {} :: { [string]: Vector3 }
+	self._standingOn = {} :: { [Player]: string }
 	self._folder = nil :: Folder?
 	self._running = false
 	self._spawnPart = nil :: BasePart?
@@ -76,6 +84,12 @@ function LobbyService:Start()
 		while self._running do
 			self:_returnTheFallen()
 			task.wait(FALL_CHECK_SECONDS)
+		end
+	end)
+	task.spawn(function()
+		while self._running do
+			self:_watchPads()
+			task.wait(PAD_CHECK_SECONDS)
 		end
 	end)
 
@@ -319,7 +333,7 @@ function LobbyService:Start()
 	)
 
 	-- Briefing table: a glowing model of the island and its four cities.
-	local tableAt = Vector3.new(0, top, -12)
+	local tableAt = Vector3.new(0, top, -25)
 	disc("BriefingBase", 17, 3, tableAt + Vector3.new(0, 1.5, 0), DARK, Enum.Material.Metal)
 	disc(
 		"BriefingSea",
@@ -367,6 +381,8 @@ function LobbyService:Start()
 			false
 		)
 	end
+
+	self._pads = OverlookPads.Build(folder, deckCFrame * CFrame.new(0, top, 0))
 
 	-- Stores lashed to the deck.
 	for index, crate in
@@ -531,7 +547,6 @@ function LobbyService:Start()
 	end
 end
 
--- Stands a finished model of a kaiju on its plinth.
 -- The rail can be jumped from the stores. Anyone waiting who goes over it is put
 -- back on deck, or they would be left standing in the middle of the battle.
 function LobbyService:_returnTheFallen()
@@ -556,6 +571,37 @@ function LobbyService:_returnTheFallen()
 	end
 end
 
+-- Walking onto a pad is the choice. Standing still on one is not a new one, so the
+-- choice can still be changed somewhere else.
+function LobbyService:_watchPads()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		local on: string? = nil
+		if root and root:IsA("BasePart") then
+			for id, middle in self._pads do
+				if RolePads.IsOn(root.Position, middle) then
+					on = id
+					break
+				end
+			end
+		end
+		if on ~= self._standingOn[player] then
+			self._standingOn[player] = on :: any
+			local pad = if on then RolePads.Get(on) else nil
+			if pad then
+				self._onChoose(player, pad)
+			end
+		end
+	end
+	for player in self._standingOn do
+		if player.Parent ~= Players then
+			self._standingOn[player] = nil
+		end
+	end
+end
+
+-- Stands a finished model of a kaiju on its plinth.
 function LobbyService:SetStatue(index: number, statue: Model?)
 	local folder, plinth = self._folder, self._plinths[index]
 	if not statue then
