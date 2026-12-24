@@ -953,4 +953,15 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 - Module tests: kaiju mind 12 of 12, unit tactics 21 of 21, player guide 16 of 16, brood balance 10 of 10, missile flight 7 of 7.
 - **The multi-client regression needs an unlocked Mac.** With the screen locked, macOS starves the hidden test windows. Siege failed five times on the new code, at different early points. The control was version 26, which had passed 23 of 23: run locked, it failed too, at the same Smash check the new code had failed at. Those failures say nothing about the build.
 - `KaijuLivingIslandV10Rounds` on `37cbb0b`: **42 of 42 in 200 seconds**, two clients, with the Mac locked. It covers late arrivals, the pads, the shop, the respawn and the clean start of the next round.
-- **Still to pass before publishing:** `KaijuLivingIslandV10Siege` on `37cbb0b`, with the Mac unlocked. Its new checks, for a downed commander choosing a city, have only been done by hand with one player.
+- `KaijuLivingIslandV10Siege` on `37cbb0b`, once the Mac was unlocked: **27 of 27 in 201 seconds**, three clients. The new checks cover a downed commander choosing a city and coming back in it, somebody arriving in the countdown, and a kaiju swapping on the commanders' pad.
+
+### Not tested
+
+- The new version by any human or on any physical device, a real controller, how it sounds, two or more commanders for balance, or a slow connection.
+
+### Published as version 27
+
+- Source commit: `37cbb0b34453`, artifact `KaijuCitybreakers-37cbb0b34453.rbxlx`, SHA-256 `59d865891a81adb7515c2122b7d516b88aa959805802bb0b379ce1ed2883e6af`. Studio logged `Published "Kaiju Citybreakers" to Roblox.` for place `137103245194702`. **Place version 27.** From `feat/m8-living-cities`, at the owner's request, as for versions 25 and 26.
+- Before publishing, in that exact file: a solo Brontide round, the beam, and no script errors.
+- Checked on the published version: a cloud Luau session reported version 27 with the new settings, and all 153 project scripts are there. In a fresh Studio with the published place open, all 376 meshes, textures, pictures and sounds loaded, and a solo round started with no script errors.
+- **Not checked:** joining a live server from the Roblox app. The audience is still "ages 16+".
