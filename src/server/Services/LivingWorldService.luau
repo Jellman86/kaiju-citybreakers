@@ -345,28 +345,31 @@ function LivingWorldService:_placeSpawns(world: Instance, plan: WorldPlan.Plan)
 		end
 		location.Parent = world
 	end
-	spawnAt("KaijuSpawn", plan.kaijuSpawn, Vector3.new(30, 1, 30))
+	spawnAt("KaijuSpawn", WorldPlan.KaijuSpawn("StormPeak"), Vector3.new(30, 1, 30))
 	for _, city in plan.cities do
 		spawnAt(`HumanSpawn_{city.cityId}`, city.spawn, Vector3.new(12, 1, 12))
 	end
 	spawnAt("HumanSpawn", plan.cities[1].spawn, Vector3.new(12, 1, 12))
 end
 
--- Turns the kaiju's starting point towards a city that is in the round, so the
--- pass it is looking at is one worth taking.
-function LivingWorldService:FaceKaijuSpawn(cityIds: { string })
+-- Puts the kaiju's starting point in its own lair, turned towards a city that is in
+-- the round, so the way out it is looking at is one worth taking.
+function LivingWorldService:PlaceKaijuSpawn(lairId: string, cityIds: { string })
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	local spawn = world and world:FindFirstChild("KaijuSpawn")
-	if not spawn or not spawn:IsA("BasePart") or #cityIds == 0 then
+	if not spawn or not spawn:IsA("BasePart") then
 		return
 	end
-	local cityId = cityIds[math.random(#cityIds)]
+	local from = WorldPlan.KaijuSpawn(lairId).Position
+	from = Vector3.new(from.X, groundAt(from) + spawn.Size.Y / 2, from.Z)
+	local ahead = Vector3.zAxis
+	local cityId = if #cityIds > 0 then cityIds[math.random(#cityIds)] else nil
 	for _, city in WorldPlan.Get().cities do
 		if city.cityId == cityId then
-			local from = spawn.Position
-			spawn.CFrame = CFrame.lookAt(from, Vector3.new(city.center.X, from.Y, city.center.Z))
+			ahead = (city.center - from) * Vector3.new(1, 0, 1)
 		end
 	end
+	spawn.CFrame = CFrame.lookAt(from, from + ahead)
 end
 
 function LivingWorldService:_buildBridges(world: Instance, plan: WorldPlan.Plan)
@@ -644,8 +647,8 @@ function LivingWorldService:Start()
 		if instance.Name == "GameplayMarkers" then
 			for _, marker in instance:GetDescendants() do
 				if marker:IsA("BasePart") and CollectionService:HasTag(marker, "EnemySpawn") then
-					-- The rogue prowls the open country outside the volcano.
-					local site = Vector3.new(-300, 30, -780)
+					-- The rogue prowls the open country between the two lairs.
+					local site = Vector3.new(-160, 30, -1040)
 					marker.CFrame = CFrame.new(site.X, groundAt(site) + 2, site.Z)
 				end
 			end

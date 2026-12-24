@@ -9,10 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -22,6 +24,8 @@ type Prop = {
 	position: Vector3,
 	kind: string,
 	crushed: boolean,
+	-- How near a kaiju's foot has to come, where that is not the usual distance.
+	reach: number?,
 	shovedAt: number?,
 }
 
@@ -604,6 +608,7 @@ function CityDecorController:_harbour()
 	end
 end
 
+local QUARRY = WorldPlan.Lairs.Quarry
 local COUNTRY_MATERIALS: { [Enum.Material]: boolean } = {
 	[Enum.Material.Grass] = true,
 	[Enum.Material.LeafyGrass] = true,
@@ -642,10 +647,11 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 				end
 				if
 					COUNTRY_MATERIALS[hit.Material]
+					and WorldPlan.LairReach(QUARRY, x, z) > QUARRY.rimRadius + 36
 					and hit.Position.Y > 4
 					and hit.Normal.Y > 0.72
 				then
-					local high = hit.Position.Y > 52 or z > 700
+					local high = hit.Position.Y > 52 or z > 990
 					local species = if hit.Position.Y < 10
 						then "Palm"
 						elseif high or math.noise(x * 0.004, z * 0.004, 31) > 0.05 then "Pine"
@@ -671,6 +677,47 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 	return chunk
 end
 
+-- What the workers left in the old quarry, by its own square axes. They stand
+-- between the ways out, and a kaiju flattens the machines like it does cars.
+local QUARRY_SITES: { { name: string, a: number, b: number, turn: number, scale: number } } = {
+	{ name = "RockCrusher", a = -128, b = -96, turn = 20, scale = 1.5 },
+	{ name = "RockPile", a = -92, b = -138, turn = 60, scale = 1.5 },
+	{ name = "HaulTruck", a = -76, b = -112, turn = 205, scale = 1.25 },
+	{ name = "Excavator", a = 126, b = -112, turn = 130, scale = 1.35 },
+	{ name = "RockPile", a = 142, b = -78, turn = 10, scale = 1.7 },
+	{ name = "HaulTruck", a = 72, b = -136, turn = 80, scale = 1.25 },
+	{ name = "CutStone", a = 132, b = 122, turn = 40, scale = 1.3 },
+	{ name = "CutStone", a = 104, b = 142, turn = 95, scale = 1.3 },
+	{ name = "Excavator", a = 88, b = 112, turn = 300, scale = 1.35 },
+	{ name = "RockPile", a = 146, b = 86, turn = 200, scale = 1.4 },
+	{ name = "HaulTruck", a = -118, b = 122, turn = 320, scale = 1.25 },
+	{ name = "CutStone", a = -144, b = 88, turn = 100, scale = 1.3 },
+	{ name = "RockPile", a = -92, b = 142, turn = 30, scale = 1.6 },
+	{ name = "CutStone", a = -232, b = -150, turn = 85, scale = 1.2 },
+	{ name = "RockPile", a = 170, b = -226, turn = 0, scale = 1.4 },
+}
+local MACHINES = { HaulTruck = true, Excavator = true, RockCrusher = true }
+local LAMP_GLOW = rgb(255, 214, 130)
+
+function CityDecorController:_quarryChunk()
+	self:_addChunk(QUARRY.center, QUARRY.rimRadius, 900, function(chunk, model)
+		for _, site in QUARRY_SITES do
+			local offset = WorldPlan.QuarryPoint(site.a, site.b)
+			local x, z = offset.X, offset.Z
+			local position = Vector3.new(x, WorldPlan.BaseHeight(x, z), z)
+			local frame = CFrame.new(position) * CFrame.Angles(0, math.rad(site.turn), 0)
+			if MACHINES[site.name] then
+				local body, lit =
+					PropPieces.PlaceLit(site.name, frame, model, LAMP_GLOW, site.scale)
+				addProp(chunk, "Machine", position, { body, lit })
+				chunk.props[#chunk.props].reach = 30
+			else
+				PropPieces.Place(site.name, frame, model, site.scale)
+			end
+		end
+	end)
+end
+
 -- Nothing grows out at sea, and with no ground to find there a chunk would be
 -- built and thrown away again for as long as the player stood on the beach.
 local function isOpenSea(center: Vector3): boolean
@@ -691,8 +738,8 @@ function CityDecorController:_updateForest(cameraPosition: Vector3)
 			local distance = ((center - cameraPosition) * Vector3.new(1, 0, 1)).Magnitude
 			if distance < range and (not chunk or (not chunk.model and not chunk.queued)) then
 				if
-					math.abs(center.X) < 2200
-					and math.abs(center.Z) < 2200
+					math.abs(center.X) < WorldPlan.HalfExtent
+					and math.abs(center.Z) < WorldPlan.HalfExtent
 					and not isOpenSea(center)
 				then
 					if not chunk then
@@ -811,6 +858,16 @@ end
 
 local function crushProp(prop: Prop, giant: Vector3)
 	prop.crushed = true
+	if prop.kind == "Machine" then
+		local body, lit = prop.parts[1], prop.parts[2]
+		lit.Transparency = 1
+		body.Size *= Vector3.new(1.1, 0.42, 1.06)
+		body.CFrame = CFrame.new(prop.position + Vector3.new(0, body.Size.Y / 2 - 0.5, 0))
+			* body.CFrame.Rotation
+			* CFrame.Angles(0.06, 0.25, -0.09)
+		CombatVisuals.Explosion(prop.position + Vector3.new(0, 6, 0), 16)
+		return
+	end
 	local away = (prop.position - giant) * Vector3.new(1, 0, 1)
 	local direction = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
 	if prop.kind == "Car" then
@@ -852,7 +909,7 @@ function CityDecorController:_crushStep()
 				for _, prop in chunk.props do
 					if not prop.crushed then
 						local offset = (prop.position - position) * Vector3.new(1, 0, 1)
-						if offset.Magnitude < CRUSH_RADIUS then
+						if offset.Magnitude < (prop.reach or CRUSH_RADIUS) then
 							crushProp(prop, position)
 						end
 					end
@@ -1342,6 +1399,7 @@ function CityDecorController:Start()
 		end
 	end)
 	self:_harbour()
+	self:_quarryChunk()
 
 	task.spawn(function()
 		for _, name in

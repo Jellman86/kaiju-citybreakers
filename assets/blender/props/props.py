@@ -6,7 +6,8 @@ boards and button) on one shared texture sheet.
 JOB is `build` (meshes, layout, manifest), then `C`, `N` and `R` to bake one map each, then
 `pack` for the GLB and `shots` for the preview. The maps do not depend on each other.
 SET=weapons in the environment makes what commanders carry instead, and SET=arsenal the buggy,
-the parts that upgraded guns and evolved kaiju grow, and the bomber, each on a sheet of its own.
+the parts that upgraded guns and evolved kaiju grow, and the bomber, and SET=site the machines and
+broken stone of the quarry, each on a sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -41,6 +42,8 @@ MATS = {
     "skin": ("7a63c4", "b9a6ee", 0.62, 0.3, 0.5, "hide"),
     "cloud": ("e6e4f4", "ffffff", 0.95, 0.2, 0.75, "cloud"),
     "bone": ("e2d6b8", "fff6e0", 0.5, 0.4, 0.6, "hide"),
+    "yellow": ("dc9a22", "8a929a", 0.5, 0.65, 0.65, "paint"),
+    "sandstone": ("a98a62", "d8c3a0", 0.9, 0.7, 0.7, "cut"),
     "basalt": ("5a5450", "9c9186", 0.86, 0.75, 0.75, "rock"),
 }
 
@@ -715,10 +718,173 @@ def bomber():
     return [p, g, bomb]
 
 
-MAKERS = {"props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "arsenal": (buggy, gun_armour, growths, bomber)}
+def tyre(p, x, y, z, r, w):
+    """A big off-road tyre on an axle that runs along X."""
+    p.lathe([(r * 0.6, -w / 2), (r * 0.88, -w / 2), (r, -w * 0.36), (r, w * 0.36), (r * 0.88, w / 2), (r * 0.6, w / 2)], (x, y, z), "rubber", 16, rot=(0, 90, 0))
+    for i in range(12):
+        a = i / 12 * 2 * math.pi
+        p.box((w * 0.8, r * 0.2, r * 0.16), (x, y - r * math.sin(a), z + r * math.cos(a)), "rubber", rot=(math.degrees(a), 0, 0), bevel=0.04)
+    for side in (-1, 1):
+        p.lathe([(r * 0.62, w * 0.3), (r * 0.62, w * 0.44), (r * 0.3, w * 0.52), (0, w * 0.52)], (x, y, z), "steel", 12, rot=(0, side * 90, 0))
+
+
+def boulder(p, at, size, mat, rng, flat=0.75):
+    pts = []
+    for _ in range(16):
+        v = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized() * rng.uniform(0.82, 1.0) * size
+        pts.append((at[0] + v.x, at[1] + v.y, at[2] + v.z * flat))
+    p.hull(pts, mat, size * 0.05)
+
+
+def haul_truck():
+    """A quarry truck as big as a house, with its load on."""
+    p, g, rng = Prop("HaulTruck"), Prop("HaulTruck_Glow"), random.Random(4)
+    for s in (-1, 1):
+        tyre(p, s * 6.6, 8.6, 4.2, 4.2, 3.4)
+        tyre(p, s * 6.4, -7.6, 4.2, 4.2, 4.8)
+        p.box((3.6, 7.0, 0.7), (s * 6.4, 9.0, 9.4), "yellow", bevel=0.18)
+        p.box((0.9, 24, 1.8), (s * 2.6, 0, 5.2), "dark", bevel=0.15)
+        p.lathe([(0.75, 0), (0.75, 5.4), (0.55, 5.6)], (s * 4.0, 3.2, 5.4), "steel", 10, rot=(20, 0, 0))
+        p.pipe([(s * 7.8, 12.4, 10.0), (s * 7.8, 12.4, 13.2), (s * 7.8, 6.2, 13.2), (s * 7.8, 6.2, 10.0)], 0.16, "yellow", 6)
+        p.box((0.25, 0.3, 7.4), (s * 3.3, 13.9, 5.8), "steel", bevel=0.04)
+        g.box((1.7, 0.2, 0.9), (s * 5.2, 13.75, 9.0), "white", bevel=0)
+        g.box((0.9, 0.2, 0.6), (s * 5.6, -14.2, 7.4), "white", bevel=0)
+    p.box((7.6, 6.4, 6.0), (0, 10.2, 6.8), "yellow", bevel=0.35)
+    p.box((6.2, 0.4, 4.4), (0, 13.5, 6.6), "dark", bevel=0.1)
+    for i in range(6):
+        p.box((6.0, 0.35, 0.22), (0, 13.8, 5.0 + i * 0.66), "steel", bevel=0.03)
+    p.box((16.6, 7.4, 0.6), (0, 9.4, 10.1), "dark", bevel=0.1)
+    p.box((5.2, 5.4, 4.8), (-4.6, 9.2, 12.8), "yellow", bevel=0.3)
+    p.box((4.5, 0.3, 2.3), (-4.6, 11.95, 13.5), "dark", bevel=0.06)
+    for s in (-1, 1):
+        p.box((0.3, 3.8, 2.2), (-4.6 + s * 2.6, 9.4, 13.5), "dark", bevel=0.06)
+    p.lathe([(0.45, 0), (0.45, 0.4)], (-4.6, 9.2, 15.2), "dark", 10)
+    g.lathe([(0.4, 0), (0.4, 0.8), (0, 1.0)], (-4.6, 9.2, 15.6), "white", 10)
+    # The body: open at the back, with a roof over the cab.
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((6.6, 5.6, 8.0), (6.8, -14.6, 10.8), (6.6, 5.2, 7.0), (6.8, -14.4, 9.9))], "yellow", 0.12)
+    for s in (-1, 1):
+        p.hull([(s * x, y, z) for x in (7.4, 8.1) for y, z in ((6.0, 7.6), (6.4, 16.4), (-15.4, 14.4), (-14.8, 10.2))], "yellow", 0.12)
+        for i in range(6):
+            p.box((0.7, 0.8, 6.4 - i * 0.4), (s * 8.35, 4.2 - i * 3.5, 11.8 + i * 0.12), "yellow", bevel=0.1)
+        p.box((1.0, 21.4, 0.7), (s * 7.85, -4.4, 15.4), "hazard", rot=(5, 0, 0), bevel=0.08)
+    p.box((16, 0.8, 9.4), (0, 6.3, 12.2), "yellow", bevel=0.12)
+    p.box((16.4, 8.4, 0.8), (0, 10.0, 16.8), "yellow", rot=(4, 0, 0), bevel=0.14)
+    for i in range(18):
+        t = i / 17
+        boulder(p, (rng.uniform(-5, 5), 4.4 - t * 17, rng.uniform(12.6, 14.4) - t * 0.4), rng.uniform(2.3, 3.7), "sandstone", rng)
+    return [p, g]
+
+
+def excavator():
+    """Tracks, a cab and an arm that has just let go of a rock."""
+    p, g, rng = Prop("Excavator"), Prop("Excavator_Glow"), random.Random(9)
+    for s in (-1, 1):
+        p.hull([(s * x, y, z) for x in (4.2, 7.0) for y, z in ((-8.6, 1.0), (-9.6, 2.4), (-8.6, 3.9), (8.6, 3.9), (9.6, 2.4), (8.6, 1.0), (7.6, 0.2), (-7.6, 0.2))], "rubber", 0.12)
+        for i in range(15):
+            for z in (0.15, 3.95):
+                p.box((3.1, 0.7, 0.4), (s * 5.6, -8.0 + i * 1.14, z), "gun", bevel=0.06)
+        for i in range(5):
+            p.lathe([(1.15, 0), (1.15, 0.3), (0.5, 0.5), (0, 0.5)], (s * 6.95, -7 + i * 3.5, 2.05), "steel", 10, rot=(0, s * 90, 0))
+    p.lathe([(3.4, 0), (3.4, 1.4)], (0, 0, 3.6), "dark", 18)
+    p.box((11.4, 13.4, 1.0), (0, -1.4, 5.4), "dark", bevel=0.14)
+    p.box((11.2, 6.4, 5.2), (0, -5.2, 8.4), "yellow", bevel=0.5)
+    p.box((11.6, 1.6, 3.4), (0, -8.4, 7.4), "hazard", bevel=0.4)
+    p.box((4.2, 6.2, 6.4), (-3.4, 1.4, 9.0), "yellow", bevel=0.4)
+    p.box((3.4, 0.3, 4.2), (-3.4, 4.45, 9.8), "dark", bevel=0.08)
+    for s in (-1, 1):
+        p.box((0.3, 4.4, 3.4), (-3.4 + s * 2.05, 1.6, 10.2), "dark", bevel=0.08)
+    p.lathe([(0.55, 0), (0.55, 3.0), (0.7, 3.1), (0.7, 3.6)], (3.4, -6.4, 10.9), "gun", 10)
+    for x in (-4.6, -2.2):
+        g.box((1.2, 0.3, 0.8), (x, 4.6, 12.5), "white", bevel=0)
+    # Boom, stick and bucket.
+    for s in (-1, 1):
+        p.lathe([(0.5, 0), (0.5, 7.5)], (1.6 + s * 1.7, 4.6, 6.6), "dark", 10, rot=(-32, 0, 0))
+        p.lathe([(0.3, 7.5), (0.3, 11.5)], (1.6 + s * 1.7, 4.6, 6.6), "steel", 10, rot=(-32, 0, 0))
+    for bend in (((1.6, 6.6), (4.2, 5.6), (14.6, 19.6), (11.8, 21.8)), ((14.4, 19.2), (11.6, 21.8), (25.4, 19.0), (25.6, 21.0))):
+        p.hull([(1.6 + s * 1.0, y, z) for s in (-1, 1) for y, z in bend], "yellow", 0.14)
+    p.hull([(1.6 + s * 0.8, y, z) for s in (-1, 1) for y, z in ((22.6, 21.6), (26.2, 20.6), (27.4, 6.6), (26.0, 6.4))], "yellow", 0.12)
+    p.lathe([(0.42, 0), (0.42, 6.2)], (1.6, 15.5, 22.0), "dark", 10, rot=(-94, 0, 0))
+    p.lathe([(0.26, 6.2), (0.26, 8.6)], (1.6, 15.5, 22.0), "steel", 10, rot=(-94, 0, 0))
+    p.hull([(1.6 + s * x, y, z) for s in (-1, 1) for x, y, z in ((2.6, 27.6, 7.0), (2.6, 24.6, 7.4), (2.8, 22.6, 3.4), (2.8, 24.2, 1.6), (2.8, 28.0, 3.6))], "gun", 0.16)
+    for i in range(5):
+        p.hull([(1.6 - 2.3 + i * 1.15 + dx, y, z) for dx in (-0.32, 0.32) for y, z in ((22.9, 3.6), (22.5, 2.6), (20.6, 3.9))], "steel", 0)
+    for x, y, r in ((3.0, 24.0, 1.7), (-1.5, 26.5, 1.2), (4.6, 28.5, 1.0)):
+        boulder(p, (x, y, r * 0.4), r, "sandstone", rng)
+    return [p, g]
+
+
+def rock_crusher():
+    """A hopper on legs, and a belt that carries gravel up to a heap."""
+    p, g, rng = Prop("RockCrusher"), Prop("RockCrusher_Glow"), random.Random(21)
+    for x in (-5, 5):
+        for y in (-14, -5):
+            p.box((1.0, 1.0, 15), (x, y, 7.5), "gun", bevel=0.1)
+            p.box((2.2, 2.2, 0.8), (x, y, 0.4), "stone", bevel=0.1)
+        p.pipe([(x, -14, 1), (x, -5, 13)], 0.3, "gun", 6)
+        p.pipe([(x, -5, 1), (x, -14, 13)], 0.3, "gun", 6)
+    p.box((12, 11, 0.8), (0, -9.5, 14.6), "dark", bevel=0.1)
+    p.box((8, 7.6, 6.4), (0, -9.5, 11.0), "yellow", bevel=0.4)
+    p.lathe([(2.9, 0), (2.9, 1.1), (2.3, 1.3), (0.8, 1.3), (0.8, 1.8), (0, 1.8)], (4.2, -9.5, 11.0), "gun", 16, rot=(0, 90, 0))
+    bm = bmesh.new()  # The hopper: four leaning plates.
+    for a in range(4):
+        q = Matrix.Rotation(math.radians(90 * a), 4, "Z")
+        lo, hi, z0, z1 = 3.0, 7.2, 15.0, 21.5
+        ring = [Vector(v) for v in ((-lo, lo, z0), (lo, lo, z0), (hi, hi, z1), (-hi, hi, z1), (-lo, lo - 0.7, z0), (lo, lo - 0.7, z0), (hi, hi - 0.8, z1), (-hi, hi - 0.8, z1))]
+        vs = [bm.verts.new(q @ v + Vector((0, -9.5, 0))) for v in ring]
+        for f in ((0, 1, 2, 3), (5, 4, 7, 6), (0, 4, 5, 1), (3, 2, 6, 7), (1, 5, 6, 2), (0, 3, 7, 4)):
+            bm.faces.new([vs[i] for i in f])
+    p.add(bm, "yellow", 0)
+    for a in range(4):
+        q = Matrix.Rotation(math.radians(90 * a), 4, "Z") @ Vector((0, 7.3, 0))
+        p.box((15.2, 0.7, 1.0), (q.x, q.y - 9.5, 21.6), "hazard", rot=(0, 0, 90 * a), bevel=0.08)
+    for i in range(9):
+        boulder(p, (rng.uniform(-4, 4), -9.5 + rng.uniform(-4, 4), rng.uniform(19.5, 21.4)), rng.uniform(1.6, 2.7), "sandstone", rng)
+    # The belt runs up and away from under the crusher.
+    a, b = Vector((0, -6, 5.4)), Vector((0, 26, 17.4))
+    lean = math.degrees(math.atan2(b.z - a.z, b.y - a.y))
+    mid, far = (a + b) / 2, (b - a).length
+    p.box((4.2, far, 0.4), tuple(mid), "rubber", rot=(lean, 0, 0), bevel=0)
+    for s in (-1, 1):
+        p.box((0.5, far + 1, 1.3), (s * 2.4, mid.y, mid.z), "yellow", rot=(lean, 0, 0), bevel=0.08)
+        for y, z in ((8, 10.0), (20, 14.6)):
+            p.pipe([(s * 2.4, y, z), (s * 4.4, y, 0)], 0.34, "gun", 6)
+    for y, z in ((8, 5), (20, 7)):
+        p.pipe([(-3.4, y, z), (3.4, y, z)], 0.26, "gun", 6)
+    for i in range(16):
+        q = a.lerp(b, (i + 0.5) / 16)
+        boulder(p, (rng.uniform(-0.9, 0.9), q.y, q.z + 0.6), rng.uniform(0.7, 1.15), "sandstone", rng)
+    for y in (-14.4, -4.6):
+        g.box((2.4, 0.2, 0.8), (0, y, 16.0), "white", bevel=0)
+    p.lathe([(9.5, 0), (8.6, 1.2), (5.6, 5.0), (2.4, 9.0), (0.9, 10.6), (0, 11)], (0, 28.5, 0), "sandstone", 13, smooth=False)
+    for i in range(14):
+        t = rng.uniform(0, 2 * math.pi)
+        r = rng.uniform(7, 10.4)
+        boulder(p, (r * math.cos(t), 28.5 + r * math.sin(t), 0.5), rng.uniform(0.7, 1.5), "sandstone", rng)
+    return [p, g]
+
+
+def rock_piles():
+    """Broken stone, cut blocks, and the slabs Tecton shoulders aside."""
+    rng = random.Random(33)
+    pile = Prop("RockPile")
+    for i in range(22):
+        t, r = rng.uniform(0, 2 * math.pi), 11 * math.sqrt(rng.random())
+        size = rng.uniform(2.0, 4.6) * (1.15 - r / 20)
+        boulder(pile, (r * math.cos(t), r * math.sin(t) * 0.8, (11 - r) * 0.42), size, "sandstone" if i % 4 else "stone", rng)
+    blocks = Prop("CutStone")
+    for x, y, z, turn in ((-5, 0, 2.4, 3), (4.4, 0.4, 2.4, -4), (-0.6, 0.2, 7.2, 6), (13, -2, 2.4, 24)):
+        blocks.box((8.6, 6.2, 4.8), (x, y, z), "sandstone", rot=(0, 0, turn), bevel=0.35)
+    slab = Prop("BrokenSlab")
+    slab.hull([(rng.uniform(-9, 9) * (1 - z / 42), rng.uniform(-3, 3) * (1 - z / 60), z) for z in (-4, 0, 5, 10, 15, 20, 24) for _ in range(6)], "sandstone", 0.5)
+    for i in range(6):
+        boulder(slab, (rng.uniform(-10, 10), rng.uniform(-5, 5), 0.6), rng.uniform(1.6, 3.2), "sandstone", rng)
+    return [pile, blocks, slab]
+
+
+MAKERS = {"props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
+DENSITY = {"Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
 def material(name):
@@ -766,7 +932,7 @@ def material(name):
     inverse = math_("DIVIDE", 1.0, size.outputs["Fac"])
     geo = new("ShaderNodeNewGeometry")
     bevel = new("ShaderNodeBevel"); bevel.samples = 6
-    link(math_("MULTIPLY", inverse, 0.11 if kind == "rock" else 0.075), bevel.inputs["Radius"])
+    link(math_("MULTIPLY", inverse, 0.11 if kind in ("rock", "cut") else 0.075), bevel.inputs["Radius"])
     dot = new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
     link(bevel.outputs[0], dot.inputs[0]); link(geo.outputs["True Normal"], dot.inputs[1])
     corner = math_("SUBTRACT", 1.0, dot.outputs["Value"])
@@ -802,8 +968,8 @@ def material(name):
     c = mix(c, tuple(x * 0.12 for x in base[:3]) + (1,), grime)
     c = mix(c, tuple(x * 0.4 for x in base[:3]) + (1,), math_("MULTIPLY", step(up.outputs[2], -0.1, -0.9), 0.4))
 
-    height = math_("MULTIPLY", fine, 1.0 if kind in ("rock", "burnt") else 0.12)
-    if kind == "rock":
+    height = math_("MULTIPLY", fine, 1.0 if kind in ("rock", "burnt", "cut") else 0.12)
+    if kind in ("rock", "cut"):
         v = new("ShaderNodeTexVoronoi"); v.feature = "F1"; link(where, v.inputs["Vector"]); v.inputs["Scale"].default_value = 1.6
         height = math_("ADD", height, math_("MULTIPLY", v.outputs["Distance"], 1.1))
     if kind == "hide":
@@ -982,7 +1148,8 @@ else:
                   "Stormwing": (-2, 0, 11, 1, 24), "StormwingWingLeft": (-2, 0, 11, 1, 24), "StormwingWingRight": (-2, 0, 11, 1, 24),
                   "Buggy": (17, 26, 0, 1, 35), "BuggyWheel": (8, 30, 6, 1, 30), "GunArmour": (-14, 14, 0, 0.8, 200), "GunCoils": (-14, 14, 0, 0.8, 200),
                   "GrowthFist": (28, 6, 3, 1, 150), "GrowthCrystal": (18, 4, 2, 1, 0), "GrowthPlate": (8, 8, 5, 1, 90), "GrowthCore": (30, -8, 5, 1, 0), "GrowthSpur": (4, -4, 6, 1, 80), "GrowthRod": (18, -10, 1, 1, 0),
-                  "Bomber": (-16, -30, 26, 0.9, -30), "Bomb": (-2, 26, 2, 1, 60)}
+                  "Bomber": (-16, -30, 26, 0.9, -30), "Bomb": (-2, 26, 2, 1, 60),
+                  "HaulTruck": (20, -4, 0, 1, 35), "Excavator": (-16, 0, 0, 1, -20), "RockCrusher": (4, -50, 0, 1, 90), "RockPile": (-44, -30, 0, 1, 0), "CutStone": (-2, 16, 0, 1, 20), "BrokenSlab": (44, -40, 0, 1, 0)}
         for ob in everything:
             x, y, z, k, turn = places[ob.name.split("_")[0]]
             ob.location, ob.scale, ob.rotation_euler = (x, y, z), (k, k, k), (0, 0, math.radians(turn))

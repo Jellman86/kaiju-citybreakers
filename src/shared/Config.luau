@@ -26,7 +26,7 @@ local Config = {
 		LateJoinSeconds = 20,
 		-- What is left when somebody playing alone puts the tutorial down.
 		ReadingSeconds = 12,
-		ActiveSeconds = 7 * 60,
+		ActiveSeconds = 8 * 60,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 20,
 		-- The battlefield stays on screen this long after the last blow.
@@ -50,7 +50,7 @@ local Config = {
 	},
 
 	Lobby = {
-		OverlookPosition = Vector3.new(0, 190, 420),
+		OverlookPosition = Vector3.new(430, 190, 720),
 		OverlookSize = Vector3.new(108, 4, 72),
 		StatueScale = 3.4,
 		CameraMinZoom = 8,
@@ -531,7 +531,7 @@ local Config = {
 		CoreUrgencyPerSecond = 0.7,
 		RampageBuildingScore = 38,
 		TravelBaseScore = 22,
-		CityDistancePenalty = 0.018,
+		CityDistancePenalty = 0.0127,
 		CityDefencePenalty = 0.32,
 		CityCommanderPenalty = 14,
 		CityDamagedCoreWeight = 95,

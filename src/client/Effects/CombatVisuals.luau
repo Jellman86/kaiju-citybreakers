@@ -613,6 +613,27 @@ local function crookedBolt(
 	end
 end
 
+-- A stroke of lightning out of a cloud.
+function CombatVisuals.Lightning(cloud: Vector3, ground: Vector3, color: Color3, thickness: number)
+	crookedBolt(cloud, ground, color, thickness, 7, 0.34)
+	-- A fork that does not reach the ground.
+	local fork = cloud:Lerp(ground, 0.45)
+	local aside = Vector3.new(ground.Z - cloud.Z, 0, cloud.X - ground.X)
+	if aside.Magnitude < 1 then
+		aside = Vector3.xAxis
+	end
+	crookedBolt(
+		fork,
+		fork + aside.Unit * 60 + Vector3.new(0, -70, 0),
+		color,
+		thickness * 0.5,
+		4,
+		0.26
+	)
+	CombatVisuals.Flash(ground + Vector3.new(0, 4, 0), color, thickness * 9)
+	Sfx.Play("Thunder", ground)
+end
+
 function CombatVisuals.Zap(origin: Vector3, target: Vector3, color: Color3)
 	Sfx.Play("Blaster", origin, 0.7)
 	crookedBolt(origin, target, color, 0.45, 4, 0.22)

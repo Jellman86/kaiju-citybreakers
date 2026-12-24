@@ -19,8 +19,11 @@ local HALF = WorldPlan.HalfExtent
 local CELLS = HALF * 2 / CELL
 local HIGHWAY_BLEND = 92
 local NO_ROAD = 1e6
+local STORM_PEAK = WorldPlan.Lairs.StormPeak
+local QUARRY = WorldPlan.Lairs.Quarry
 -- Past the sea bed shelf and half a tile.
 local OPEN_SEA_DISTANCE = 260
+local FLAT = Vector3.new(1, 0, 1)
 
 local AIR_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Air))
 local ROCK_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Rock))
@@ -135,6 +138,8 @@ local function configureAppearance(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(142, 142, 138))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(126, 110, 84))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(226, 234, 240))
+	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(168, 152, 124))
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(146, 122, 96))
 end
 
 local function surfaceMaterial(
@@ -151,11 +156,11 @@ local function surfaceMaterial(
 	elseif paint == PAINT_SHOULDER then
 		return Enum.Material.Mud
 	end
-	local r = math.sqrt(x * x + z * z)
-	if r < WorldPlan.LairOuterRadius then
+	local r = WorldPlan.LairReach(STORM_PEAK, x, z)
+	if r < STORM_PEAK.outerRadius then
 		-- Black rock that fades into the countryside, with lava in the cracks of
 		-- the crater floor.
-		if r < WorldPlan.LairFloorRadius + 60 and slope < 0.7 then
+		if r < STORM_PEAK.floorRadius + 60 and slope < 0.7 then
 			local crack = math.abs(math.noise(x * 0.013, z * 0.013, 33.3))
 			local reach = 0.05 * math.clamp((r - 45) / 60, 0, 1)
 			if crack < reach then
@@ -163,9 +168,24 @@ local function surfaceMaterial(
 			end
 			return Enum.Material.Basalt
 		end
-		local edge = 1 - r / WorldPlan.LairOuterRadius
+		local edge = 1 - r / STORM_PEAK.outerRadius
 		if edge * 3.2 + math.noise(x * 0.012, z * 0.012, 27.1) > 0.42 then
 			return Enum.Material.Basalt
+		end
+	end
+	local quarry = WorldPlan.LairReach(QUARRY, x, z)
+	if quarry < QUARRY.outerRadius then
+		-- Bare cut stone on the faces, dust underfoot.
+		if slope > 0.6 and quarry < QUARRY.rimRadius + 30 then
+			return Enum.Material.Sandstone
+		elseif quarry < QUARRY.rimRadius - 6 then
+			return if math.noise(x * 0.022, z * 0.022, 12.6) > 0.24
+				then Enum.Material.Sandstone
+				else Enum.Material.Mud
+		elseif
+			math.noise(x * 0.016, z * 0.016, 19.8) + (QUARRY.outerRadius - quarry) / 160 > 0.4
+		then
+			return Enum.Material.Ground
 		end
 	end
 	if height < 5.5 + math.noise(x * 0.03, z * 0.03, 1.3) * 3 then
@@ -197,6 +217,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 	local stride = TILE_CELLS + 1
 	local heights = table.create(stride * stride, 0)
 	local surfaces = table.create(TILE_CELLS, Enum.Material.Grass)
+	local cut = table.create(TILE_CELLS, false)
 	local sliceStartedAt = os.clock()
 
 	for tileX = 0, tiles - 1 do
@@ -209,12 +230,37 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 			if WorldPlan.CoastDistance(middleX, middleZ) < -OPEN_SEA_DISTANCE then
 				continue
 			end
+			-- Hills are smooth enough to sample every other cell and draw the rest
+			-- between, for a quarter of the work. The quarry's steps are not.
+			local nearQuarry = (Vector3.new(middleX, 0, middleZ) - QUARRY.center * FLAT).Magnitude
+				< QUARRY.outerRadius + 200
+			local spacing = if nearQuarry then 1 else 2
+			for cx = 0, TILE_CELLS, spacing do
+				for cz = 0, TILE_CELLS, spacing do
+					heights[cx * stride + cz + 1] =
+						WorldPlan.BaseHeight(originX + cx * CELL + 2, originZ + cz * CELL + 2)
+				end
+			end
+			if spacing == 2 then
+				for cx = 0, TILE_CELLS, 2 do
+					for cz = 1, TILE_CELLS - 1, 2 do
+						local index = cx * stride + cz + 1
+						heights[index] = (heights[index - 1] + heights[index + 1]) / 2
+					end
+				end
+				for cx = 1, TILE_CELLS - 1, 2 do
+					for cz = 0, TILE_CELLS do
+						local index = cx * stride + cz + 1
+						heights[index] = (heights[index - stride] + heights[index + stride]) / 2
+					end
+				end
+			end
 			local lowest, highest = math.huge, -math.huge
 			for cx = 0, TILE_CELLS do
 				for cz = 0, TILE_CELLS do
 					local x = originX + cx * CELL + 2
 					local z = originZ + cz * CELL + 2
-					local height = WorldPlan.BaseHeight(x, z)
+					local height = heights[cx * stride + cz + 1]
 					local index = cellIndex(x, z)
 					if index then
 						local distance = buffer.readf32(roadDistance, index * 4)
@@ -257,6 +303,8 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 					local paintValue = buffer.readu8(paint, cellIndex(x, z) or 0)
 					local surface = surfaceMaterial(x, z, height, slope, paintValue)
 					surfaces[cz] = surface
+					cut[cz] = nearQuarry
+						and WorldPlan.LairReach(QUARRY, x, z) < QUARRY.rimRadius + 30
 					sandy = sandy or surface == Enum.Material.Sand
 				end
 				local materialX = table.create(layers)
@@ -270,11 +318,15 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 						materialX[layer], solidX[layer], liquidX[layer] =
 							AIR_ROW, ZERO_ROW, ZERO_ROW
 						continue
-					elseif not sandy and floor + 3 * CELL < rowLow then
+					elseif not sandy and not nearQuarry and floor + 3 * CELL < rowLow then
 						materialX[layer], solidX[layer], liquidX[layer] =
 							ROCK_ROW, FULL_ROW, ZERO_ROW
 						continue
 					end
+					-- A cut face shows what is under the surface, in level bands.
+					local stone = if (floor / CELL) % 6 == 0
+						then Enum.Material.Limestone
+						else Enum.Material.Sandstone
 					local materialRow = table.create(TILE_CELLS, Enum.Material.Air)
 					local solidRow = table.create(TILE_CELLS, 0)
 					local liquidRow = table.create(TILE_CELLS, 0)
@@ -286,6 +338,7 @@ function TerrainSculptor.Build(terrain: Terrain, plan: WorldPlan.Plan): number
 							materialRow[cz] = if fill < 2.2
 									or surface == Enum.Material.Sand
 								then surface
+								elseif cut[cz] then stone
 								else Enum.Material.Rock
 						end
 						if fill < 1 and floor < WorldPlan.SeaLevel then

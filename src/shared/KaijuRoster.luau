@@ -16,6 +16,8 @@ export type Kind = {
 	powerLabel: string,
 	-- What its hatchlings are called together.
 	broodLabel: string,
+	-- Where on the island it wakes: a key of WorldPlan.Lairs.
+	lair: string,
 	accent: Color3,
 	speed: number,
 	chargeSpeed: number,
@@ -42,6 +44,7 @@ local BRONTIDE: Kind = table.freeze({
 	power = "Clap" :: Power,
 	powerLabel = "THUNDER",
 	broodLabel = "STORM PACK",
+	lair = "StormPeak",
 	accent = Color3.fromRGB(196, 124, 255),
 	speed = 1,
 	chargeSpeed = 1,
@@ -59,6 +62,7 @@ local TECTON: Kind = table.freeze({
 	power = "Quake" :: Power,
 	powerLabel = "QUAKE",
 	broodLabel = "ROCK PACK",
+	lair = "Quarry",
 	accent = Color3.fromRGB(255, 150, 56),
 	speed = 0.86,
 	chargeSpeed = 0.9,

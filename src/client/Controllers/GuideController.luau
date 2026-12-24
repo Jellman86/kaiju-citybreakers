@@ -241,17 +241,19 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	end
 	local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
 	local plan = WorldPlan.Get()
-	-- The crater wall is only cut through towards the cities, so until it is behind
+	-- A lair's walls are only cut through towards the cities, so until it is behind
 	-- the kaiju everything is reached through one of those gaps.
 	local wayOut: Vector3? = nil
-	if (root.Position * HORIZONTAL).Magnitude < WorldPlan.LairOuterRadius then
+	local lair = WorldPlan.LairAt(root.Position)
+	if lair then
+		local middle = lair.center * HORIZONTAL
 		local nearest = math.huge
 		for _, city in plan.cities do
 			-- A round can leave a city out, and there is nothing to win in that one.
 			if not standing[city.cityId] then
 				continue
 			end
-			local gap = (city.center * HORIZONTAL).Unit * (WorldPlan.LairOuterRadius + 40)
+			local gap = middle + (city.center * HORIZONTAL - middle).Unit * (lair.outerRadius + 40)
 			local distance = flatDistance(gap, root.Position)
 			local facing = root.CFrame.LookVector:Dot((gap - root.Position * HORIZONTAL).Unit)
 			-- From the middle they are all as near; the one ahead wins.
@@ -304,6 +306,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		settlementPosition = settlementPosition,
 		settlementDistance = settlementDistance,
 		wayOut = wayOut,
+		lairName = if lair then lair.name else nil,
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
 		canRest = snapshot.isSoloAiCity == true,
 		current = if self._step then self._step.id else nil,

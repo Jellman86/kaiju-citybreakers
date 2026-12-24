@@ -27,7 +27,7 @@ local BUILDING_COST = 5
 local ROAD_COST_MULTIPLIER = 0.78
 local SMOOTH_LOOKAHEAD = 6
 -- About a third of the island; the longest walk between two cities needs less.
-local MAX_VISITED = 10000
+local MAX_VISITED = 20000
 
 local NEIGHBOURS = {
 	{ 1, 0, 1 },

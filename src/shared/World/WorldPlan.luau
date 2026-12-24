@@ -95,7 +95,6 @@ export type Plan = {
 	streets: { StreetPlan },
 	junctions: { JunctionPlan },
 	highways: { HighwayPlan },
-	kaijuSpawn: CFrame,
 	heroTower: CFrame,
 }
 
@@ -124,14 +123,52 @@ type CityDefinition = {
 local WorldPlan = {}
 
 WorldPlan.Seed = 74119
-WorldPlan.HalfExtent = 3072
+WorldPlan.HalfExtent = 4352
 WorldPlan.SeaLevel = 0
--- The volcano where the kaiju wakes: a flat floor, a ring of peaks around it and
--- open country beyond. Nothing is built inside the outer radius.
-WorldPlan.LairFloorRadius = 270
-WorldPlan.LairRimRadius = 400
-WorldPlan.LairOuterRadius = 640
-WorldPlan.LairFloorHeight = 24
+-- Where kaiju wake: a flat floor, high ground around it, and one way out towards
+-- each city. Nothing is built inside the outer radius. They stand either side of the
+-- island's middle, so that no city has one on its doorstep and neither kaiju has a
+-- shorter walk to its first city than the other.
+export type Lair = {
+	id: string,
+	name: string,
+	center: Vector3, -- on the ground
+	floorRadius: number,
+	rimRadius: number,
+	outerRadius: number,
+	-- Half the width of a way out where it is level, and where the walls are whole.
+	gapInner: number,
+	gapOuter: number,
+}
+WorldPlan.Lairs = table.freeze({
+	-- A dead volcano that a thunderstorm never leaves.
+	StormPeak = table.freeze({
+		id = "StormPeak",
+		name = "Storm Peak",
+		center = Vector3.new(430, 33, 300),
+		floorRadius = 270,
+		rimRadius = 400,
+		outerRadius = 640,
+		gapInner = 58,
+		gapOuter = 165,
+	}) :: Lair,
+	-- Cut into a hill in square steps.
+	Quarry = table.freeze({
+		id = "Quarry",
+		name = "The Old Quarry",
+		center = Vector3.new(-560, 22, -390),
+		floorRadius = 175,
+		rimRadius = 290,
+		outerRadius = 400,
+		gapInner = 44,
+		gapOuter = 76,
+	}) :: Lair,
+})
+local STORM_PEAK: Lair = WorldPlan.Lairs.StormPeak
+local QUARRY: Lair = WorldPlan.Lairs.Quarry
+local PEAK_FLOOR_HEIGHT = 24
+local QUARRY_BENCH_WIDTH = 38
+local QUARRY_BENCH_HEIGHT = 26
 WorldPlan.RiverHalfWidth = 40
 
 local CITY_DEFINITIONS: { CityDefinition } = {
@@ -139,8 +176,8 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		cityId = "ArcPowerPlant",
 		displayName = "Arc Power Plant",
 		style = "Industrial",
-		x = -1790,
-		z = 290,
+		x = -2536,
+		z = 411,
 		y = 18,
 		radius = 450,
 		pitchX = 178,
@@ -158,8 +195,8 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		cityId = "CentralCity",
 		displayName = "Central City",
 		style = "Downtown",
-		x = -210,
-		z = -1760,
+		x = -298,
+		z = -2493,
 		y = 14,
 		radius = 530,
 		pitchX = 176,
@@ -177,8 +214,8 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		cityId = "AzureHarbour",
 		displayName = "Azure Harbour",
 		style = "Harbour",
-		x = 1680,
-		z = -400,
+		x = 2380,
+		z = -567,
 		y = 10,
 		radius = 480,
 		pitchX = 138,
@@ -196,8 +233,8 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		cityId = "TitanFortress",
 		displayName = "Titan Fortress",
 		style = "Fortress",
-		x = 230,
-		z = 1820,
+		x = 326,
+		z = 2578,
 		y = 42,
 		radius = 440,
 		pitchX = 144,
@@ -215,14 +252,18 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 
 local TOWN_DEFINITIONS: { CityDefinition } = {}
 do
-	-- Unwalled settlements between the volcano and the cities give the kaiju
+	-- Unwalled settlements between the lairs and the cities give the kaiju
 	-- something to smash, and defenders something to lose, before first contact.
 	local sites = {
-		{ "Pinegate", -1010, -790, 16, 2 },
-		{ "Saltmarsh", 900, -1300, 14, 4 },
-		{ "Cinder Row", -850, 1080, 20, 6 },
-		{ "Lakeside", 760, 920, 18, 8 },
-		{ "Highfold", 430, -830, 24, 10 },
+		{ "Pinegate", -1431, -1300, 16, 2 },
+		{ "Saltmarsh", 1275, -1842, 14, 4 },
+		{ "Cinder Row", -1204, 1530, 20, 6 },
+		{ "Lakeside", 1077, 1303, 18, 8 },
+		{ "Highfold", 640, -1150, 24, 10 },
+		{ "Millbrook", -2080, -560, 17, 12 },
+		{ "Gullwing", 1960, -1560, 12, 14 },
+		{ "Fernhollow", 1950, 560, 16, 16 },
+		{ "Emberfield", -2050, 1330, 19, 18 },
 	}
 	for index, site in sites do
 		table.insert(TOWN_DEFINITIONS, {
@@ -256,17 +297,19 @@ local HIGHWAY_HALF_WIDTH = 20
 local MAIN_STREET_REACH = 200
 
 local RIVER: { Vector2 } = {
-	Vector2.new(560, 560),
-	Vector2.new(870, 500),
-	Vector2.new(1170, 760),
-	Vector2.new(1390, 1130),
-	Vector2.new(1755, 1375),
-	Vector2.new(2095, 1770),
-	Vector2.new(2480, 2160),
+	Vector2.new(1010, 900),
+	Vector2.new(1330, 800),
+	Vector2.new(1657, 1077),
+	Vector2.new(1969, 1601),
+	Vector2.new(2486, 1948),
+	Vector2.new(2968, 2508),
+	Vector2.new(3513, 3060),
 }
 -- The mountain lake it runs out of.
-local LAKE = Vector2.new(560, 560)
-local LAKE_RADIUS = 125
+local LAKE = Vector2.new(1010, 900)
+local LAKE_RADIUS = 160
+-- How far the sea bites in beside Azure Harbour.
+local BAY_DEPTH = 832
 
 -- A small generator of our own keeps the island identical in every tool that
 -- can run Luau, so the plan can be drawn and checked outside Studio.
@@ -320,7 +363,7 @@ end
 
 function WorldPlan.RiverDistance(x: number, z: number): number
 	-- Only the south-east quadrant contains the river.
-	if x < 180 or z < 180 then
+	if x < 600 or z < 500 then
 		return math.huge
 	end
 	local wobble = math.noise(x * 0.006, z * 0.006, 41.7) * 34
@@ -334,20 +377,51 @@ function WorldPlan.RiverDistance(x: number, z: number): number
 	return math.min(best, math.max(0, math.sqrt(lx * lx + lz * lz) - LAKE_RADIUS + 40))
 end
 
--- Where the ring of peaks is cut through, one way out towards every city: 0 in the
--- middle of a pass, 1 where the peaks stand at full height.
-local function lairWall(x: number, z: number): number
+-- Where the high ground round a lair is cut through, one way out towards every
+-- city: 0 in the middle of a gap, 1 where the walls stand at full height.
+local function lairWall(lair: Lair, x: number, z: number): number
 	local wall = 1
+	local fromX, fromZ = x - lair.center.X, z - lair.center.Z
 	for _, city in CITY_DEFINITIONS do
-		local reach = math.sqrt(city.x * city.x + city.z * city.z)
-		local ux, uz = city.x / reach, city.z / reach
-		if x * ux + z * uz > 0 then
-			wall = math.min(wall, smoothstep(58, 165, math.abs(x * uz - z * ux)))
+		local cx, cz = city.x - lair.center.X, city.z - lair.center.Z
+		local reach = math.sqrt(cx * cx + cz * cz)
+		local ux, uz = cx / reach, cz / reach
+		if fromX * ux + fromZ * uz > 0 then
+			wall = math.min(
+				wall,
+				smoothstep(lair.gapInner, lair.gapOuter, math.abs(fromX * uz - fromZ * ux))
+			)
 		end
 	end
 	return wall
 end
 WorldPlan.LairWall = lairWall
+
+-- How far out from the middle of a lair a place is. The quarry is square with
+-- rounded corners, because people cut it.
+function WorldPlan.LairReach(lair: Lair, x: number, z: number): number
+	local dx, dz = x - lair.center.X, z - lair.center.Z
+	if lair ~= QUARRY then
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	local a, b = dx * 0.927 - dz * 0.375, dx * 0.375 + dz * 0.927
+	return (a * a * a * a + b * b * b * b) ^ 0.25
+end
+
+-- The same axes the other way round: a place in the quarry, seen from its middle.
+function WorldPlan.QuarryPoint(a: number, b: number): Vector3
+	return QUARRY.center + Vector3.new(a * 0.927 + b * 0.375, 0, b * 0.927 - a * 0.375)
+end
+
+function WorldPlan.LairAt(position: Vector3): Lair?
+	for _, lair in WorldPlan.Lairs do
+		local dx, dz = position.X - lair.center.X, position.Z - lair.center.Z
+		if dx * dx + dz * dz < lair.outerRadius * lair.outerRadius then
+			return lair
+		end
+	end
+	return nil
+end
 
 -- Positive inland, negative out to sea.
 function WorldPlan.CoastDistance(x: number, z: number): number
@@ -356,24 +430,24 @@ function WorldPlan.CoastDistance(x: number, z: number): number
 	if r > 1 then
 		ux, uz = x / r, z / r
 	end
-	local radius = 2690
-		+ math.noise(ux * 1.7, uz * 1.7, 5.3) * 400
-		+ math.noise(ux * 6, uz * 6, 9.1) * 120
+	local radius = 3811
+		+ math.noise(ux * 1.7, uz * 1.7, 5.3) * 480
+		+ math.noise(ux * 6, uz * 6, 9.1) * 160
 	-- The sea bites in beside Azure Harbour so its downtown has a waterfront.
 	local bay = math.max(0, ux * 0.9755 - uz * 0.22)
-	radius -= smoothstep(0.9, 0.99, bay) * 430
+	radius -= smoothstep(0.9, 0.99, bay) * BAY_DEPTH
 	return radius - r + math.noise(x * 0.012, z * 0.012, 3.1) * 26
 end
 
 function WorldPlan.BaseHeight(x: number, z: number): number
 	local coast = WorldPlan.CoastDistance(x, z)
-	local r = math.sqrt(x * x + z * z)
+	local peak = WorldPlan.LairReach(STORM_PEAK, x, z)
 
 	local land = 15 + fbm(x * 0.0021, z * 0.0021, 11.5, 4) * 34
 
 	-- Mountain ridges fill the space between settlements.
 	local openness = smoothstep(90, 420, coast)
-		* smoothstep(WorldPlan.LairOuterRadius, WorldPlan.LairOuterRadius + 380, r)
+		* smoothstep(STORM_PEAK.outerRadius, STORM_PEAK.outerRadius + 380, peak)
 	for _, city in CITY_DEFINITIONS do
 		local dx, dz = x - city.x, z - city.z
 		openness *= smoothstep(city.radius + 20, city.radius + 380, math.sqrt(dx * dx + dz * dz))
@@ -391,18 +465,36 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	-- Only the river and the sea may reach the water.
 	land = math.max(land, 10 + fbm(x * 0.01, z * 0.01, 4.4, 2) * 4)
 
-	-- The volcano the kaiju wakes in.
-	if r < WorldPlan.LairOuterRadius then
-		local calm = smoothstep(WorldPlan.LairRimRadius, WorldPlan.LairOuterRadius, r)
-		land = WorldPlan.LairFloorHeight + (land - WorldPlan.LairFloorHeight) * calm
+	-- The crater Brontide wakes in.
+	if peak < STORM_PEAK.outerRadius then
+		local calm = smoothstep(STORM_PEAK.rimRadius, STORM_PEAK.outerRadius, peak)
+		land = PEAK_FLOOR_HEIGHT + (land - PEAK_FLOOR_HEIGHT) * calm
 		-- Steep inside, longer slopes outside.
-		local away = r - WorldPlan.LairRimRadius
+		local away = peak - STORM_PEAK.rimRadius
 		local spread = if away < 0 then 62 else 98
 		local peaks = 150 + fbm(x * 0.009, z * 0.009, 2.2, 3) * 170
-		land += math.exp(-(away / spread) ^ 2) * peaks * lairWall(x, z)
+		land += math.exp(-(away / spread) ^ 2) * peaks * lairWall(STORM_PEAK, x, z)
 		-- A low shelf in the middle, and rough ground around it.
-		land += 9 * (1 - smoothstep(60, 105, r))
-		land += fbm(x * 0.02, z * 0.02, 7.7, 2) * 5 * smoothstep(100, 160, r) * (1 - calm)
+		land += 9 * (1 - smoothstep(60, 105, peak))
+		land += fbm(x * 0.02, z * 0.02, 7.7, 2) * 5 * smoothstep(100, 160, peak) * (1 - calm)
+	end
+
+	-- The quarry Tecton breaks out of: benches cut into a hill, a ramp out each way.
+	local quarry = WorldPlan.LairReach(QUARRY, x, z)
+	if quarry < QUARRY.outerRadius + 60 then
+		local floor = QUARRY.center.Y
+		local calm = smoothstep(QUARRY.floorRadius, QUARRY.outerRadius + 60, quarry)
+		land = floor + (math.min(land, floor + 60) - floor) * calm
+		local cut = (quarry + math.noise(x * 0.02, z * 0.02, 51.7) * 10 - QUARRY.floorRadius)
+			/ QUARRY_BENCH_WIDTH
+		if cut > 0 then
+			local bench = math.min(math.floor(cut), 3)
+			local face = if bench == 3 then 0 else smoothstep(0, 0.22, cut - bench)
+			local high = (bench + face) * QUARRY_BENCH_HEIGHT
+			-- Outside, the hill falls away again.
+			high *= 1 - smoothstep(QUARRY.rimRadius + 10, QUARRY.outerRadius + 50, quarry)
+			land += high * lairWall(QUARRY, x, z)
+		end
 	end
 
 	-- River valley.
@@ -1267,11 +1359,6 @@ function WorldPlan.Get(): Plan
 		junctions = {},
 		highways = {},
 		heroTower = CFrame.identity,
-		-- On the shelf in the middle of the volcano, facing the pass to Central City.
-		kaijuSpawn = CFrame.lookAt(
-			Vector3.new(0, WorldPlan.LairFloorHeight + 9, 0),
-			Vector3.new(CITY_DEFINITIONS[2].x, WorldPlan.LairFloorHeight + 9, CITY_DEFINITIONS[2].z)
-		),
 	}
 	for _, definition in CITY_DEFINITIONS do
 		table.insert(output.cities, generateSettlement(definition, output, false))
@@ -1374,10 +1461,10 @@ function WorldPlan.Get(): Plan
 		table.insert(stops, { position = toPoint, heading = -toExit })
 		table.insert(output.highways, buildHighway(name, stops, fromY, toY))
 	end
-	link("Northwest Pass", 1, 2, { 1 })
-	link("Coast Road", 2, 3, { 2 })
-	link("Rivergate Highway", 3, 4, { 4 })
-	link("Ember Trail", 4, 1, { 3 })
+	link("Northwest Pass", 1, 2, { 6, 1 })
+	link("Coast Road", 2, 3, { 2, 7 })
+	link("Rivergate Highway", 3, 4, { 8, 4 })
+	link("Ember Trail", 4, 1, { 3, 9 })
 	link("Highfold Road", 3, 2, { 5 })
 	for _, definition in TOWN_DEFINITIONS do
 		table.insert(output.towns, generateSettlement(definition, output, true))
@@ -1436,6 +1523,12 @@ function WorldPlan.CityById(cityId: string): CityPlan?
 		end
 	end
 	return nil
+end
+
+-- Where a kaiju stands when the round starts. Whoever places it turns it round.
+function WorldPlan.KaijuSpawn(lairId: string): CFrame
+	local lair: Lair = (WorldPlan.Lairs :: any)[lairId] or STORM_PEAK
+	return CFrame.new(lair.center)
 end
 
 -- Whether a place is clear of every city and town, `margin` studs or more away.

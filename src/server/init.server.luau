@@ -417,9 +417,6 @@ roundService:SetHooks({
 		economyService:ResetForRound(defenders, kaijuPlayer)
 		local assignedCities = cityCoreService:ResetForRound(defenders)
 		kaijuService:SetActiveCityCount(cityCoreService:GetActiveCityCount())
-		if Config.World.LivingIsland then
-			worldService:FaceKaijuSpawn(cityCoreService:GetActiveCityIds())
-		end
 		local isSoloAiCity = #defenders == 0
 		local taking = #defenders + (if kaijuPlayer then 1 else 0)
 		soloPlayer = if taking == 1 then kaijuPlayer or defenders[1] else nil
@@ -435,6 +432,13 @@ roundService:SetHooks({
 		-- Asked before characters load: a kaiju who leaves while they do has lost,
 		-- and the computer does not step in.
 		local isComputer = kaijuService:GetKaijuPlayer() == nil
+		-- Which kaiju it is can change until now, and with it where it wakes.
+		if Config.World.LivingIsland then
+			worldService:PlaceKaijuSpawn(
+				kaijuService:GetRoundKind().lair,
+				cityCoreService:GetActiveCityIds()
+			)
+		end
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
 		if isComputer then

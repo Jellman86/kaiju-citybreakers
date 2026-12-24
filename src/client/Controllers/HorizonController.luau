@@ -13,7 +13,7 @@ local HorizonController = {}
 HorizonController.__index = HorizonController
 
 local TILE = 2048
-local RINGS = 3
+local RINGS = 4
 
 function HorizonController.new()
 	return setmetatable({
@@ -68,7 +68,7 @@ function HorizonController:Start()
 	local random = Random.new(WorldPlan.Seed)
 	for index = 1, 26 do
 		local angle = index / 26 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
-		local distance = random:NextNumber(4500, 7200)
+		local distance = random:NextNumber(6000, 8600)
 		local base = Vector3.new(math.cos(angle) * distance, -20, math.sin(angle) * distance)
 		for _ = 1, random:NextInteger(2, 4) do
 			local peak = Instance.new("Part")

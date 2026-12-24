@@ -83,8 +83,9 @@ export type KaijuState = {
 	-- 0 to 1, and whether this kaiju heals by getting away from the guns.
 	health: number?,
 	canRest: boolean?,
-	-- The nearest gap in the crater wall, while the kaiju is still behind it.
+	-- The nearest gap in the walls of its lair, while the kaiju is still inside.
 	wayOut: Vector3?,
+	lairName: string?,
 	-- As for a commander.
 	current: string?,
 }
@@ -412,7 +413,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		if state.wayOut then
 			return {
 				id = "leave",
-				title = "LEAVE THE VOLCANO",
+				title = `LEAVE {string.upper(state.lairName or "the Lair")}`,
 				detail = `{controls.walk} and follow the marker through the gap in the rocks.`,
 				target = state.wayOut,
 				targetName = "WAY OUT",

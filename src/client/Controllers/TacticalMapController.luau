@@ -34,7 +34,7 @@ local rgb = Color3.fromRGB
 local player = Players.LocalPlayer
 
 -- The coast reaches about 2,900 studs from the middle.
-local WORLD_REACH = 2900
+local WORLD_REACH = 4110
 local MINIMAP_SIZE = 148
 local MARKER_INTERVAL = 0.1
 
@@ -56,6 +56,8 @@ local GROUND_COLORS: { [string]: Color3 } = {
 	Peak = rgb(210, 214, 220),
 	Lava = rgb(206, 82, 40),
 	Volcano = rgb(62, 56, 62),
+	Quarry = rgb(176, 142, 98),
+	QuarryFloor = rgb(206, 194, 168),
 }
 local UNIT_SYMBOLS: { [string]: string } = {
 	Scout = "○",
@@ -125,11 +127,14 @@ local function groundAt(x: number, z: number): string?
 	if coast < 0 or WorldPlan.RiverDistance(x, z) < WorldPlan.RiverHalfWidth then
 		return nil
 	end
-	local r = math.sqrt(x * x + z * z)
-	if r < WorldPlan.LairFloorRadius then
-		return "Lava"
-	elseif r < WorldPlan.LairRimRadius + 110 and WorldPlan.LairWall(x, z) > 0.5 then
-		return "Volcano"
+	local lairs = WorldPlan.Lairs
+	for _, lair in lairs do
+		local reach = WorldPlan.LairReach(lair, x, z)
+		if reach < lair.floorRadius then
+			return if lair == lairs.Quarry then "QuarryFloor" else "Lava"
+		elseif reach < lair.rimRadius + 110 and WorldPlan.LairWall(lair, x, z) > 0.5 then
+			return if lair == lairs.Quarry then "Quarry" else "Volcano"
+		end
 	end
 	local height = WorldPlan.BaseHeight(x, z)
 	if height > 235 then
