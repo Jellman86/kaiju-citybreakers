@@ -33,3 +33,5 @@
 *.blend2
 *.blend@
 __pycache__/
+
+/exports/models/store/

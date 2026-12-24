@@ -98,6 +98,19 @@ All rows: original work for this project, modelled and painted by the Blender sc
 | `116783619266095` Citybreakers hero props | Stormwing `83058026653904`, glow `105255969977221`, right wing `94782431074073`, glow `107992448505235`, left wing `129113789383195`, glow `116736185174656`; Rumbler `79111846754460`; Jetpack `91196620213912`, glow `87082058156139`; GunWreck `124214912013217`; RolePad `117439702318447`, glow `90971421518796`; InfoBoard `138460328770441`, glow `120512024383371`; ButtonStand `126870889354436`, cap `112821145077818`; Stand `133451482449873`, glow `120297191432544` | `84355814408808`, `75193767470421`, `136853528473660`, `108712580845017` |
 | `80595674855758` Citybreakers commander weapons | Blaster `133418099750531`, glow `120444481265017`; Longshot `70376041446613`, glow `120319237193769`; Launcher `70526545910065`, glow `129850235916305` | `75758409791823`, `78946847257875`, `80006258317509`, `92331103932774` |
 
+## Store page pictures
+
+Captured on 2026-12-24 from the running game in Studio, at 1920 by 1080, with the interface hidden and the kaiju, camera and falling towers placed by script. Nothing was painted in afterwards; the icon is a crop. They follow Roblox's rules for icons and thumbnails: no crosshair, and no gun pointed at anybody. Sources are in `assets/store/`. All six passed moderation the same day.
+
+| Picture | Image ID |
+| --- | --- |
+| `icon.png` | `136808568109686` |
+| `thumb-1-jetpack.jpg` | `99814114919724` |
+| `thumb-2-brontide.jpg` | `121562130022946` |
+| `thumb-3-beam.jpg` | `114690381857766` |
+| `thumb-4-tecton.jpg` | `137741199321602` |
+| `thumb-5-pick-a-side.jpg` | `128445304472352` |
+
 ## Tutorial pictures
 
 Screenshots of this game taken in Studio, December 2026; `£0`; used by the boards on the command deck and the tutorial (`TutorialRules`).

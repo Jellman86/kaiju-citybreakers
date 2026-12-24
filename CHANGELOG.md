@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- The beam's burn marks hung in front of balconies as solid orange discs. They are smaller and see-through.
 - **From the first console playtest.** Missiles were bullets with smoke: they now launch, arc, steer after their target and can be dodged (`MissileFlight`). The kaiju's beam left the chest and ignored the sights: it now goes to the crosshair (`BeamAim`). Units and capture rings from one round could stay into the next.
 - Tanks could stop inside one another, because overtaking a parked tank drove through it. No step now takes a tank into another, and tanks that stopped too close shuffle apart. In Studio the closest pair went from 5.4 studs to 17.6 (a tank is 17 wide).
 - On a controller or a touch screen, Roblox's own camera took over in vehicles: it dropped to the seat, hid the sights behind the vehicle and turned by itself against the driver's steering. Every device now keeps the game's camera.
@@ -71,6 +72,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- A real page on Roblox: an icon, five pictures with descriptions for screen readers, and a description of the game as it is now. A server now holds 6 players, as designed, instead of 12.
 - **Packs:** a kaiju spends the energy it eats on a pack that hunts guns, units and commanders, and brings back more energy. Brontide calls Zaplings and a flying Stormwing, Tecton calls Craglings and exploding Rumblers. They are easy to shoot and worth points.
 - **Kaiju have their own moves:** Brontide's thunderclap stuns, Tecton throws a boulder at the crosshair.
 - **Jetpack** for commanders, with fuel that refills on the ground, and two weapons to buy: the Longshot rifle and a missile launcher that follows the sights.

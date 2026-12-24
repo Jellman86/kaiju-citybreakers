@@ -276,7 +276,7 @@ function BeamVisual:_scorch(vfx: Vfx, position: Vector3, normal: Vector3)
 	self._scorchedAt = position
 	self._scorchIndex = self._scorchIndex % SCORCHES + 1
 	local mark = vfx.scorches[self._scorchIndex]
-	local width = 10 + math.random() * 5
+	local width = 6 + math.random() * 3
 	mark.startedAt = os.clock()
 	mark.part.Size = Vector3.new(0.35, width, width)
 	mark.part.CFrame = CFrame.lookAt(position + normal * 0.12, position + normal)
@@ -292,8 +292,9 @@ local function coolScorches(vfx: Vfx, now: number): boolean
 			local heat = math.clamp(1 - age / 1.3, 0, 1)
 			mark.part.Color = rgb(34, 28, 34):Lerp(rgb(255, 176, 92), heat)
 			mark.part.Material = if heat > 0 then Enum.Material.Neon else Enum.Material.Slate
-			mark.part.Transparency = 0.12
-				+ 0.88 * math.clamp((age - 2.8) / (SCORCH_SECONDS - 2.8), 0, 1)
+			-- See-through, because on a front with balconies the mark hangs in the air.
+			mark.part.Transparency = 0.45
+				+ 0.55 * math.clamp((age - 2.8) / (SCORCH_SECONDS - 2.8), 0, 1)
 		elseif mark.part.Transparency < 1 then
 			mark.part.Transparency = 1
 		end

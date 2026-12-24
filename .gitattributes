@@ -13,3 +13,5 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 src/world/*.rbxm filter=lfs diff=lfs merge=lfs -text
 src/world/*.rbxmx filter=lfs diff=lfs merge=lfs -text
+assets/store/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets/store/*.png filter=lfs diff=lfs merge=lfs -text
