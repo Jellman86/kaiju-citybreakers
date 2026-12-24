@@ -1,0 +1,51 @@
+# Hit list — second family playtest
+
+Reported by the project owner while playing version 27 on 2026-12-24. Worked top to bottom: things that end or spoil a round first, then the big additions. A line is ticked when it has been seen working in Studio, and what was checked goes in `PLAYTESTS.md`.
+
+## A. Broken
+
+- [x] **A1. The kaiju and players fall out of the map**, in the sea and on land. When it is the kaiju, the round ends.
+  - The edge of the map now follows the coast, falling bodies are put back on the ground, and the game no longer runs before the ground has loaded.
+- [x] **A2. A dead commander can still buy units.**
+- [x] **A3. The kaiju can use buying stations and upgrade the commanders' guns.**
+- [x] **A4. The gunship stutters** for the player flying it, as if tied to the frame rate.
+  - The player's own machine moves the vehicle now, and the server checks it. The speed no longer depends on the frame rate.
+- [x] **A5. The buggy's wheels do not turn**, and it slides along clipping into the floor.
+- [x] **A6. Upgrades cannot be seen**, on the kaiju or on guns. They have to be seen and felt, by the kaiju (its attacks and its hatchlings) and by the commanders. Check first that they really happen.
+  - Six growths on each kaiju, stronger-looking attacks, bigger hatchlings, and armour and coils on guns.
+
+## B. Balance and feel
+
+- [x] **B1. A gunship is close to invulnerable.** It flies too high to be hit.
+  - The kaiju can aim almost straight up, and two direct hits from a beam or a rock destroy a gunship. A gunship also hits harder.
+- [x] **B2. Brontide's beam cannot go far enough up or down.**
+- [x] **B3. The large cannon should lob a shell** in an arc that bursts over an area, unlike the other guns.
+- [x] **B4. Fewer guns to start with**, so building your own matters.
+- [x] **B5. Not enough time to react** when the kaiju goes straight for your city.
+  - A city sees the kaiju from further away and sounds an alarm. The larger map (C1) adds to this.
+- [x] **B6. Tecton throws a barrage of rocks** as its answer to the beam, for about the same damage.
+
+## C. Bigger
+
+- [ ] **C1. A map about twice the size.**
+- [ ] **C2. An underwater area**, with something like a sunken base, and a kaiju that sometimes comes out of the sea.
+- [ ] **C3. A laser pointer that calls in an airstrike**: hold it on the kaiju long enough and bombers fly in from off the map. Losing the target spoils the strike.
+- [ ] **C4. A map to choose**, because this will not be the only one, and a starting area where everything a player picks is spaced out and makes sense.
+  - The lobby is somewhere to stay: nobody has to play, and there are viewing platforms over the battle.
+  - Stepping on the PLAY pad opens a short set of steps: vote for the map, then kaiju or commander, then which kaiju (only those that belong to that map). The choice is locked in and shown.
+  - The map with the most votes wins. The kaiju is drawn at random from everybody who asked to be one.
+- [ ] **C5. Each map has its own kaiju, and each kaiju its own lair.** Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak. The sea is kept for an underwater kaiju on a map of its own.
+
+## D. Polish
+
+- [ ] **D1. Progress bars and other parts of the screen are inconsistent**: sometimes shown, sometimes not.
+
+## E. Who can play
+
+- [ ] **E1. The game should be open to young children, not 16 and over.** The content is meant to suit a Minimal or Mild label. The limit is Roblox's rule for games that have not been evaluated, not a judgement of this one. The steps are in `RELEASE.md` under "Who can play it". The ID check, the questionnaire and the refundable fee are the owner's to do.
+  - Before the questionnaire: go through every attack, sound, word and picture against Roblox's Minimal and Mild descriptions, and draft the answers for the owner.
+
+## F. Sound
+
+- [ ] **F1. Some of the sounds are a bit funny.** Listen to every one next to what it plays for, and replace the ones that do not fit: weapons, engines, footsteps, roars, hatchlings, buttons and warnings.
+  - Free packs are fine, but only with a licence that covers a game that earns money: CC0, or Roblox's own library. No "non-commercial" sounds. Each one is recorded in `assets/ASSET_REGISTER.md` with its licence.

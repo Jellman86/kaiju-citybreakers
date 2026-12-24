@@ -48,6 +48,9 @@ BroodContract.IdPrefix = "hatchling_"
 BroodContract.MobAttribute = "HatchlingMob"
 BroodContract.StateAttribute = "HatchlingState"
 BroodContract.BiteAttribute = "HatchlingBites"
+-- How many times its parent had evolved when it hatched. It is bigger for each.
+BroodContract.GrowthAttribute = "HatchlingGrowth"
+BroodContract.SizePerGrowth = 0.2
 -- What a flier's bolt is aimed at, set just before the bite that fires it.
 BroodContract.ZapAttribute = "HatchlingZapAt"
 -- Where the server leaves one small body per kind for clients to copy.
@@ -172,7 +175,7 @@ function BroodContract.Strength(
 	evolutions: number,
 	soloLevel: number?
 ): (number, number)
-	local grown = 1 + 0.08 * math.clamp(evolutions, 0, 4)
+	local grown = 1 + 0.16 * math.clamp(evolutions, 0, 4)
 	local solo = 1 + 0.08 * math.clamp(soloLevel or 0, -4, 3)
 	return grown * solo * (1 + 0.25 * math.clamp(commanders - 1, 0, 3)), grown * solo
 end

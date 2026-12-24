@@ -14,6 +14,7 @@ local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
+local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
@@ -58,7 +59,6 @@ type TurretRecord = {
 	ownerUserId: number,
 	isRuntimePlaced: boolean,
 	supportStructureId: string,
-	crestPart: Part?,
 	upgradePrompt: ProximityPrompt?,
 	upgradeConnection: RBXScriptConnection?,
 	pilot: Player?,
@@ -93,6 +93,8 @@ type ProjectileRecord = {
 	position: Vector3,
 	velocity: Vector3,
 	expiresAt: number,
+	-- How far its blast reaches.
+	radius: number,
 	missile: Missile?,
 }
 
@@ -126,6 +128,7 @@ type MissileOrder = {
 	sequence: number?,
 }
 
+local AI_CITY_TIER = 2
 local WRECK_SECONDS = 4
 local SALVO = 2
 local SALVO_GAP_SECONDS = 0.17
@@ -357,35 +360,8 @@ function TurretService:_reset(record: TurretRecord)
 end
 
 function TurretService:_syncTierVisuals(record: TurretRecord)
-	local stats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	-- Clients build the armour that goes with it; see TurretTierController.
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Tier, record.tier)
-	if stats.crestColor and record.health > 0 then
-		if not record.crestPart or not record.crestPart.Parent then
-			local crest = Instance.new("Part")
-			crest.Name = "TurretTierCrest"
-			crest.Shape = Enum.PartType.Cylinder
-			crest.Size = Vector3.new(0.6, 11, 11)
-			crest.Material = Enum.Material.Neon
-			crest.Transparency = 0.35
-			crest.Anchored = true
-			crest.CanCollide = false
-			crest.CanTouch = false
-			crest.CanQuery = false
-			crest.CastShadow = false
-			local pivot = record.model:GetPivot()
-			crest.CFrame = CFrame.new(pivot.Position + Vector3.new(0, -1.8, 0))
-				* CFrame.Angles(0, 0, math.rad(90))
-			crest.Parent = record.model
-			record.crestPart = crest
-		end
-		if record.crestPart then
-			record.crestPart.Color = stats.crestColor
-			record.crestPart.Transparency = if record.tier >= 3 then 0.2 else 0.45
-		end
-	elseif record.crestPart then
-		record.crestPart:Destroy()
-		record.crestPart = nil
-	end
 	if record.upgradePrompt then
 		local nextTier = record.tier + 1
 		local cost = EconomyContract.GetUpgradeCost(nextTier)
@@ -776,7 +752,6 @@ function TurretService:_register(instance: Instance)
 		ownerUserId = if type(ownerAttr) == "number" then ownerAttr else 0,
 		isRuntimePlaced = isRuntimePlaced,
 		supportStructureId = if type(supportAttr) == "string" then supportAttr else "",
-		crestPart = nil,
 		upgradePrompt = upgradePrompt,
 		upgradeConnection = nil,
 		pilot = nil,
@@ -849,15 +824,19 @@ function TurretService:TryUpgrade(turretId: string, player: Player, economyServi
 		record.ownerUserId = player.UserId
 		setAttributeIfChanged(record.model, TurretContract.Attribute.OwnerUserId, player.UserId)
 	end
+	self:_raiseTo(record, nextTier)
+	return true
+end
+
+function TurretService:_raiseTo(record: TurretRecord, tier: number)
 	local previousMax = record.maxHealth
-	local stats = EconomyContract.TurretTiers[nextTier] or EconomyContract.TurretTiers[1]
-	record.tier = nextTier
+	local stats = EconomyContract.TurretTiers[tier] or EconomyContract.TurretTiers[1]
+	record.tier = tier
 	record.maxHealth = math.round(Config.Turrets.MaximumHealth * stats.healthMultiplier)
 	record.health = math.min(record.maxHealth, record.health + (record.maxHealth - previousMax))
 	setAttributeIfChanged(record.model, TurretContract.Attribute.MaxHealth, record.maxHealth)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
 	self:_syncTierVisuals(record)
-	return true
 end
 
 function TurretService:HandleStructureCollapsed(structureId: string)
@@ -903,10 +882,6 @@ function TurretService:_unregister(instance: Instance)
 	if record.pilotPrompt then
 		record.pilotPrompt:Destroy()
 		record.pilotPrompt = nil
-	end
-	if record.crestPart then
-		record.crestPart:Destroy()
-		record.crestPart = nil
 	end
 	local turretId = instance:GetAttribute(TurretContract.Attribute.Id)
 	if type(turretId) == "string" then
@@ -1318,7 +1293,7 @@ function TurretService:_launchProjectile(
 		end
 		return true
 	end
-	local velocity = offset.Unit * record.profile.ProjectileSpeed
+	local velocity = ShellArc.Launch(origin, targetPosition, record.profile.ProjectileSpeed)
 	self._projectiles[projectileId] = {
 		id = projectileId,
 		sourceModel = record.model,
@@ -1327,6 +1302,7 @@ function TurretService:_launchProjectile(
 		pilot = pilot,
 		pointMultiplier = pointMultiplier or 1.0,
 		damageMultiplier = tierStats.damageMultiplier,
+		radius = record.profile.ImpactRadius * tierStats.blastMultiplier,
 		profile = record.profile,
 		targetEntityId = targetEntityId,
 		expectedDamage = expected,
@@ -1363,6 +1339,7 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 		pilot = order.pilot,
 		pointMultiplier = order.pointMultiplier or 1.0,
 		damageMultiplier = order.damageMultiplier or 1.0,
+		radius = order.profile.ImpactRadius,
 		profile = order.profile,
 		targetEntityId = order.targetEntityId,
 		expectedDamage = order.expectedDamage or 0,
@@ -1599,6 +1576,17 @@ function TurretService:_splashHasLineOfSight(
 	return result == nil or result.Instance:IsDescendantOf(entry.character)
 end
 
+-- From a blast to whoever it might catch. A kaiju is caught at its feet, not only
+-- near its middle.
+local function gapTo(entry: TargetEntry, position: Vector3): number
+	local distance = (entry.rootPart.Position - position).Magnitude
+	local hull = entry.character:FindFirstChild("KaijuContactHull")
+	if hull and hull:IsA("BasePart") then
+		return math.min(distance, (hull:GetClosestPointOnSurface(position) - position).Magnitude)
+	end
+	return distance
+end
+
 function TurretService:_applyProjectileDamage(
 	projectile: ProjectileRecord,
 	position: Vector3,
@@ -1608,9 +1596,9 @@ function TurretService:_applyProjectileDamage(
 	for _, entry in targets do
 		if entry.team ~= projectile.ownerTeam then
 			local direct = directHit ~= nil and directHit:IsDescendantOf(entry.character)
-			local distance = (entry.rootPart.Position - position).Magnitude
+			local distance = gapTo(entry, position)
 			if
-				(direct or distance <= projectile.profile.ImpactRadius)
+				(direct or distance <= projectile.radius)
 				and (direct or self:_splashHasLineOfSight(projectile, entry, position))
 			then
 				local baseDamage = if entry.team == PlayerRole.Human
@@ -1619,9 +1607,9 @@ function TurretService:_applyProjectileDamage(
 						not entry.humanoid and projectile.profile.UnitDamage
 					then projectile.profile.UnitDamage
 					else projectile.profile.KaijuDamage
-				local scale = if direct or projectile.profile.ImpactRadius <= 0
+				local scale = if direct or projectile.radius <= 0
 					then 1
-					else math.max(0.35, 1 - 0.65 * distance / projectile.profile.ImpactRadius)
+					else math.max(0.35, 1 - 0.65 * distance / projectile.radius)
 				self:_damageTarget(
 					entry,
 					baseDamage * scale * projectile.damageMultiplier,
@@ -1654,7 +1642,7 @@ function TurretService:_finishProjectile(
 		effect = projectile.profile.Effect,
 		ownerTeam = projectile.ownerTeam,
 		position = position,
-		radius = projectile.profile.ImpactRadius,
+		radius = projectile.radius,
 	})
 end
 
@@ -1715,6 +1703,10 @@ function TurretService:_stepProjectiles(dt: number, now: number)
 			then self:_steerMissile(projectile, missile, targetsById, dt, now)
 			else nil
 		local displacement = projectile.velocity * dt
+		if not missile then
+			displacement += ShellArc.Gravity * (dt * dt / 2)
+			projectile.velocity += ShellArc.Gravity * dt
+		end
 		local raycastParams = RaycastParams.new()
 		raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 		raycastParams.FilterDescendantsInstances = { projectile.sourceModel }
@@ -1970,7 +1962,8 @@ function TurretService:ActivateForAiDefence(isDefended: (cityId: string) -> bool
 				PlayerRole.Human,
 				1
 			)
-			self:_syncTierVisuals(record)
+			-- Nobody is there to build it more guns, so the ones it has are better.
+			self:_raiseTo(record, math.max(record.tier, AI_CITY_TIER))
 		end
 	end
 end

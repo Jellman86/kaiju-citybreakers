@@ -23,7 +23,9 @@ local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
+local KaijuRig = require(script.World.KaijuRig)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local FallGuard = require(script.World.FallGuard)
 local HatchlingBody = require(script.World.HatchlingBody)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
@@ -85,9 +87,11 @@ local worldService: any = if Config.World.LivingIsland
 	else PrototypeWorldService.new()
 local atmosphereService = AtmosphereService.new()
 -- Set below, once there is a round to choose a side for.
-local chooseSide: (player: Player, kaijuId: string?) -> () = function() end
+local chooseSide: (player: Player, kaijuId: string?) -> boolean = function()
+	return true
+end
 local lobbyService = LobbyService.new(function(player, pad)
-	chooseSide(player, pad.kaijuId)
+	return chooseSide(player, pad.kaijuId)
 end)
 local roundService = RoundService.new(roundStateRemote)
 local economyService = EconomyService.new(roundService)
@@ -383,10 +387,19 @@ end)
 aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 end)
-economyService:SetAiEvolutionCallback(function(evolutionId)
+-- Everything an evolution changes that is not a number in somebody's sums.
+local function evolve(evolutionId: string)
 	if evolutionId == "mob_stride" then
 		kaijuService:SetKaijuSpeedMultiplier(1.22)
 	end
+	local character = KaijuLocator.Character()
+	if character then
+		KaijuRig.Grow(character, economyService:GetEvolutions())
+	end
+end
+
+economyService:SetAiEvolutionCallback(function(evolutionId)
+	evolve(evolutionId)
 	local _, _, root = KaijuLocator.Ai()
 	if root then
 		combatService:AiRoar(root)
@@ -504,11 +517,7 @@ roundService:SetHooks({
 -- commanders' pad drops them into a city, and they take over from the computer.
 local function joinLate(player: Player)
 	local elapsed, left = roundService:GetActiveSeconds()
-	if
-		left < Config.Round.LateJoinSeconds
-		or not PlayerReadiness.IsReady(player)
-		or not kaijuService:CanJoinRound(player)
-	then
+	if left < Config.Round.LateJoinSeconds or not kaijuService:CanJoinRound(player) then
 		return
 	end
 	local cityId = cityCoreService:AddDefender(player)
@@ -522,8 +531,9 @@ local function joinLate(player: Player)
 	roundService:RecordLateDefender(player, cityId)
 end
 
--- No kaiju means they would rather defend.
-function chooseSide(player: Player, kaijuId: string?)
+-- No kaiju means they would rather defend. False means it is too soon to say: they
+-- walked onto the pad before their title card had gone.
+function chooseSide(player: Player, kaijuId: string?): boolean
 	if kaijuId and kaijuService:SetKaijuChoice(player, kaijuId) then
 		roundService:PublishState()
 	end
@@ -531,14 +541,18 @@ function chooseSide(player: Player, kaijuId: string?)
 	if roundService:GetPhase() == "Active" then
 		-- Joining now says nothing about next time, so they stay in the draw.
 		if optOut then
+			if not PlayerReadiness.IsReady(player) then
+				return false
+			end
 			joinLate(player)
-			return
+			return true
 		end
 	end
 	if (player:GetAttribute("KaijuOptOut") == true) ~= optOut then
 		kaijuService:SetKaijuOptOut(player, optOut)
 		roundService:RedrawRoles()
 	end
+	return true
 end
 
 local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(player, payload)
@@ -584,9 +598,7 @@ local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function
 		return
 	end
 	if economyService:UnlockEvolution(player, payload.evolutionId) then
-		if payload.evolutionId == "mob_stride" then
-			kaijuService:SetKaijuSpeedMultiplier(1.22)
-		end
+		evolve(payload.evolutionId)
 	end
 end)
 
@@ -644,6 +656,7 @@ task.spawn(function()
 	end)
 end)
 roundService:Start()
+local stopFallGuard = FallGuard.Start()
 
 -- StudioTestService is unavailable to live experience servers. Keep the test
 -- module completely outside the production bootstrap dependency graph so a
@@ -659,6 +672,7 @@ game:BindToClose(function()
 	cityActionConnection:Disconnect()
 	rateCleanupConnection:Disconnect()
 	remoteRateLimiter:ClearAll()
+	stopFallGuard()
 	aiKaijuService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()

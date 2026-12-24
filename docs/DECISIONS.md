@@ -466,6 +466,15 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Basis:** Roblox switches the camera to a `VehicleSeat` when somebody sits in one, and its vehicle camera turns to follow it. Our tanks steer towards where the view points, so the two pulled against each other. That fits the report that driving on PlayStation was "a bit iffy", but the owner has not tried the fix.
 - **Measure:** a first-time controller player drives a tank from the station to a gun without hitting a building more than twice. Provisional.
 
+## 2026-12-24 — Act on the second family playtest
+
+- **Evidence:** version 27 (`37cbb0b`), reported by the owner after playing with family. Small, uncoached and not counted. These fix what was reported; they do not prove a balance.
+- **Aircraft die to two direct hits.** The owner asked for exactly that. It is a rule about hits, not a health number, so upgrades to either side do not change it. Measure: share of gunships shot down before they land again. Provisional target: between a third and two thirds.
+- **The driver's device moves the vehicle.** The server used to move it and the player saw late, uneven steps. The server still owns health, damage and shots, and refuses a step that is too long or leaves the map.
+- **Three guns, not six.** Hypothesis: with fewer free guns, commanders build. Measure: guns built per commander per round.
+- **An alarm before a bigger map.** 37 seconds of warning in one scripted round. Measure: whether testers still say they had no time.
+- **Upgrades change the body, the attack and the pack together,** because the owner upgraded and saw nothing. Measure: whether testers can say what an upgrade did without being asked.
+
 ## 2026-12-24 — Performance reference for the living island
 
 - **Measured** with `SceneAnalysisService` in Studio, Central City, middle of a round, worst of 18 views from street, kaiju and gunship height: 585 draw calls and 473,000 triangles without shadows. All client scripts together hold 6 MB.

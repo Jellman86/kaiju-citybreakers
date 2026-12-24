@@ -68,6 +68,7 @@ local IDLE_ANIMATION = "rbxassetid://507766388"
 local STRIKE_REACH = 40
 -- It has the other attacks to think about too, and no thumbs to slow it down.
 local POWER_COOLDOWN_SCALE = 1.8
+local AI_ROCKS = 4
 local ARRIVAL_RADIUS = 48
 local TURN_RATE_TRAVEL = math.rad(98)
 local TURN_RATE_COMBAT = math.rad(140)
@@ -517,7 +518,13 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headSta
 
 	local now = os.clock()
 	local seed = self._random:NextInteger(1, 2000000000)
-	self._mind = KaijuMind.new(kind.id, kind.special, buildMindConfig(), seed)
+	self._mind = KaijuMind.new(
+		kind.id,
+		-- What it does to everything around it, or along a line.
+		if kind.power == "Quake" then "Quake" else "Beam",
+		buildMindConfig(),
+		seed
+	)
 	table.clear(self._path)
 	table.clear(self._pendingSources)
 	table.clear(self._lastFiredAt)
@@ -1256,7 +1263,7 @@ function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: num
 end
 
 -- Its second special, whenever there is a good moment for it: the clap when it is
--- surrounded, the boulder at a gun or a tank that is out of reach.
+-- surrounded, a few rocks at a gun or a tank that is out of reach.
 function AiKaijuService:_usePower(
 	body: Body,
 	threats: { KaijuMind.ThreatObs },
@@ -1276,7 +1283,7 @@ function AiKaijuService:_usePower(
 		end
 		self._nextPowerAt = now + combat.ClapCooldownSeconds * POWER_COOLDOWN_SCALE
 		self._busyUntil = now + combat.ClapWindupSeconds + 0.4
-		self._combatService:AiPower(body.model, body.root, position)
+		self._combatService:AiClap(body.model, body.root)
 		return true
 	end
 	local best: KaijuMind.ThreatObs? = nil
@@ -1295,18 +1302,27 @@ function AiKaijuService:_usePower(
 	if not best then
 		return false
 	end
-	local flight = (best.position - position).Magnitude / combat.BoulderSpeed
-	local miss = combat.BoulderSplash * 0.45
-	local aim = best.position
-		+ best.velocity * math.min(flight + combat.BoulderWindupSeconds, 1.6)
-		+ Vector3.new(self._random:NextNumber(-miss, miss), 0, self._random:NextNumber(-miss, miss))
-	local facing = flat(aim - position)
+	local target = best
+	local flight = (target.position - position).Magnitude / combat.BoulderSpeed
+	local miss = combat.BoulderSplash * 0.7
+	local startedAt = os.clock()
+	local function getAim(): Vector3?
+		-- Where it will have got to, as far as anybody can tell from here.
+		local ahead = math.min(os.clock() - startedAt + flight, 2.2)
+		return target.position
+			+ target.velocity * ahead
+			+ Vector3.new(
+				self._random:NextNumber(-miss, miss),
+				0,
+				self._random:NextNumber(-miss, miss)
+			)
+	end
+	local facing = flat(target.position - position)
 	if facing.Magnitude > 0.1 then
 		self._facing = facing.Unit
 	end
-	self._nextPowerAt = now + combat.BoulderCooldownSeconds * POWER_COOLDOWN_SCALE
-	self._busyUntil = now + combat.BoulderWindupSeconds + 0.3
-	self._combatService:AiPower(body.model, body.root, aim)
+	self._nextPowerAt = now + combat.BarrageCooldownSeconds * POWER_COOLDOWN_SCALE
+	self._busyUntil = now + self._combatService:AiBarrage(body.model, body.root, AI_ROCKS, getAim)
 	return true
 end
 

@@ -70,7 +70,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 				title = "USE YOUR POWERS",
 				short = "Aim with the crosshair.",
 				text = `Put the crosshair on it, then {if input == "Touch"
-					then "tap BEAM or QUAKE"
+					then "tap BEAM or ROCKS"
 					else string.lower(controls.special)} for your big attack. {controls.charge} to charge through a street.`,
 				image = IMAGE.beam,
 			},

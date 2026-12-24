@@ -18,6 +18,7 @@ local ControlMode = require(script.Parent.Parent.ControlMode)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
@@ -63,12 +64,12 @@ local function cooldownOf(id: string): number
 	elseif id == "charge" then
 		return combat.ChargeCooldownSeconds
 	elseif id == "special" then
-		return if kind.special == "Quake"
-			then combat.QuakeCooldownSeconds
+		return if kind.special == "Barrage"
+			then combat.BarrageCooldownSeconds
 			else combat.BeamCooldownSeconds
 	elseif id == "power" then
-		return if kind.power == "Boulder"
-			then combat.BoulderCooldownSeconds
+		return if kind.power == "Quake"
+			then combat.QuakeCooldownSeconds
 			else combat.ClapCooldownSeconds
 	end
 	return BroodContract.CooldownSeconds
@@ -79,7 +80,8 @@ local SLOTS: { [string]: string } = {
 	basic = "smash",
 	charge = "charge",
 	beam = "special",
-	quake = "special",
+	barrage = "special",
+	quake = "power",
 	power = "power",
 	brood = "brood",
 }
@@ -99,6 +101,7 @@ function CombatController.new(
 	self._beamSequence = nil :: number?
 	self._beamDirection = nil :: Vector3?
 	self._beamFiresAt = 0
+	self._beamRumble = 0
 	self._beamSentAt = 0
 	self._guideUntil = -math.huge
 	self._guidedAt = 0
@@ -449,8 +452,8 @@ function CombatController:_plant(seconds: number)
 end
 
 function CombatController:_special()
-	if activeKind().special == "Quake" then
-		self:_quake()
+	if activeKind().special == "Barrage" then
+		self:_barrage()
 	else
 		self:_beam()
 	end
@@ -458,7 +461,7 @@ end
 
 function CombatController:_quake()
 	local character = player.Character
-	if not character or not self:_use("special") then
+	if not character or not self:_use("power") then
 		return
 	end
 	self._abilityRequestRemote:FireServer({ abilityId = "quake", sequence = self:_nextSequence() })
@@ -523,6 +526,7 @@ function CombatController:_beam()
 	self._beamSequence = sequence
 	self._beamDirection = nil
 	self._beamFiresAt = os.clock() + combat.BeamWindupSeconds
+	self._beamRumble = if KaijuGrowth.Has(character, KaijuGrowth.Power) then 0.42 else 0.3
 	self._aimController:SetBraced(true)
 	self:_brace(combat.BeamWalkScale)
 	self._poser:Play(character, "Beam")
@@ -539,6 +543,37 @@ function CombatController:_beam()
 		end
 	end)
 	task.delay(combat.BeamWindupSeconds + combat.BeamDurationSeconds + 0.4, function()
+		-- In case the server's word that it is over never arrives.
+		if self._beamSequence == sequence then
+			self:_endBeam()
+		end
+	end)
+end
+
+-- Rocks, one after another, each thrown at wherever the sights are by then. It
+-- holds the arms like the beam does, and is aimed the same way.
+function CombatController:_barrage()
+	local character = player.Character
+	if not character or not self:_use("special") then
+		return
+	end
+	local sequence = self:_nextSequence()
+	self._abilityRequestRemote:FireServer({
+		abilityId = "barrage",
+		sequence = sequence,
+		aimPoint = self._aimController:GetAimPoint(),
+	})
+	local rocks = combat.BarrageRocks
+		+ (if KaijuGrowth.Has(character, KaijuGrowth.Power) then combat.BarrageExtraRocks else 0)
+	self._beamSequence = sequence
+	self._beamFiresAt = os.clock() + combat.BarrageWindupSeconds
+	self._beamRumble = 0.12
+	self._aimController:SetBraced(true)
+	self:_brace(combat.BeamWalkScale)
+	self._poser:Play(character, "Raise")
+	self:_pulseCamera(-4, combat.BarrageWindupSeconds * 0.9, 0.3)
+	CombatVisuals.BarrageLift(character, rocks)
+	task.delay(combat.BarrageWindupSeconds + rocks * combat.BarrageIntervalSeconds + 0.6, function()
 		-- In case the server's word that it is over never arrives.
 		if self._beamSequence == sequence then
 			self:_endBeam()
@@ -564,35 +599,32 @@ function CombatController:_endBeam()
 	self._aimController:SetBraced(false)
 	self:_unbrace()
 	self._beamVisual:Finish()
+	if player.Character then
+		CombatVisuals.BarrageDrop(player.Character)
+	end
 	self._poser:Release()
 	CameraShake.Sustain(0)
 end
 
 function CombatController:_power()
+	if activeKind().power == "Quake" then
+		self:_quake()
+	else
+		self:_clap()
+	end
+end
+
+function CombatController:_clap()
 	local character = player.Character
 	if not character or not self:_use("power") then
 		return
 	end
-	self._abilityRequestRemote:FireServer({
-		abilityId = "power",
-		sequence = self:_nextSequence(),
-		aimPoint = self._aimController:GetAimPoint(),
-	})
-	if activeKind().power == "Boulder" then
-		self._aimController:FaceFor(combat.BoulderWindupSeconds + 0.35)
-		self:_plant(combat.BoulderWindupSeconds)
-		CombatVisuals.BoulderLift(character)
-		self._poser:Play(character, "Throw", function()
-			self:_pulseCamera(7, 0.05, 0.3)
-			CameraShake.Add(0.3)
-		end)
-	else
-		self:_plant(combat.ClapWindupSeconds)
-		self._poser:Play(character, "Clap", function()
-			CombatVisuals.Clap(character)
-			self:_pulseCamera(10, 0.05, 0.45)
-		end)
-	end
+	self._abilityRequestRemote:FireServer({ abilityId = "power", sequence = self:_nextSequence() })
+	self:_plant(combat.ClapWindupSeconds)
+	self._poser:Play(character, "Clap", function()
+		CombatVisuals.Clap(character)
+		self:_pulseCamera(10, 0.05, 0.45)
+	end)
 end
 
 function CombatController:_callBrood()
@@ -672,7 +704,7 @@ function CombatController:_step(_dt: number)
 	if sequence then
 		local now = os.clock()
 		if now >= self._beamFiresAt then
-			CameraShake.Sustain(0.3)
+			CameraShake.Sustain(self._beamRumble)
 		end
 		if now - self._beamSentAt >= combat.BeamAimUpdateIntervalSeconds then
 			self._beamSentAt = now
@@ -834,7 +866,7 @@ function CombatController:_refused(result: AbilityResult)
 	if slot and result.reason ~= "cooldown" then
 		self._usedAt[slot] = nil
 	end
-	if result.abilityId == "beam" then
+	if result.abilityId == "beam" or result.abilityId == "barrage" then
 		self:_endBeam()
 	elseif result.abilityId == "quake" or result.abilityId == "power" then
 		self._plantedUntil = -math.huge
@@ -857,7 +889,7 @@ function CombatController:_landed(result: AbilityResult)
 			self._poser:Play(player.Character, "Smash")
 		end
 		if target then
-			CombatVisuals.SmashImpact(target, hit)
+			CombatVisuals.SmashImpact(player.Character, target, hit)
 		end
 		if hit then
 			self:_pulseCamera(5, 0.055, 0.2)
@@ -869,10 +901,19 @@ function CombatController:_landed(result: AbilityResult)
 	elseif id == "chargeImpact" and target then
 		self:_pulseCamera(5, 0.04, 0.2)
 		CameraShake.Add(0.3)
-		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)
-	elseif id == "beamEnd" then
+		CombatVisuals.ChargeImpact(player.Character, target)
+	elseif id == "beamEnd" or id == "barrageEnd" then
 		self:_endBeam()
+	elseif id == "pulse" and target and result.effectOrigin then
+		CombatVisuals.Pulse(player.Character, result.effectOrigin, target)
 	elseif id == "boulder" and target and result.effectOrigin and result.effectVelocity then
+		local character = player.Character
+		local root = character and character.PrimaryPart
+		if character and root and self._beamSequence then
+			local left = root.CFrame:PointToObjectSpace(result.effectOrigin).X < 0
+			self._poser:Play(character, if left then "TossLeft" else "TossRight")
+			CameraShake.Add(0.16)
+		end
 		CombatVisuals.Boulder(
 			player.Character,
 			result.effectOrigin,

@@ -11,10 +11,15 @@ local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+-- The paving of a hub, which only clients have, over the ground the server knows.
+local HUB_PAVING = 0.7
 
 type MobilityKind = "Recon" | "ArcadeHeli"
 
@@ -27,26 +32,24 @@ type MobilityRecord = {
 	seat: VehicleSeat,
 	prompt: ProximityPrompt,
 	driver: Player?,
-	throttle: number,
-	steer: number,
-	altitudeInput: number,
-	speed: number,
-	targetAltitude: number,
-	lastControlAt: number,
+	allowance: VehicleDrive.Allowance,
+	resetAt: number,
 	health: number,
 	maxHealth: number,
 	promptConn: RBXScriptConnection?,
 	occupantConn: RBXScriptConnection?,
 }
 
-local RECON_SPEED = 78
-local HELI_SPEED = 96
-local HELI_CLIMB_SPEED = 40
-local HELI_MIN_HEIGHT_ABOVE_GROUND = 10
-local HELI_MAX_ALTITUDE = 320
--- Just inside the invisible wall around the island.
-local MAX_RADIUS = 2940
 local RESPAWN_SECONDS = 15
+local BUGGY_GLOW = Color3.fromRGB(255, 214, 120)
+-- Where the wheels turn, measured from the ground in the middle of the buggy.
+local BUGGY_AXLES = table.freeze({
+	SteeringWheel = Vector3.new(3.6, 1.75, -3.75),
+	Wheel = Vector3.new(3.6, 1.75, 3.6),
+})
+local BUGGY_SEAT = CFrame.new(-1.1, 3.2, 0.6)
+-- How often a driver the server disagrees with is put back.
+local RESET_SECONDS = 0.25
 
 local TransportService = {}
 TransportService.__index = TransportService
@@ -122,14 +125,26 @@ function TransportService:_buildVehicle(
 		Enum.Material.Metal
 	)
 	model.PrimaryPart = root
-	local body =
-		PropKit.Clone(if isHeli then "HeliBody" else "ReconBuggy", if isHeli then 1.75 else 1.15)
+	-- The simple root stays as the hit volume; the mesh is what players see.
+	local body = if isHeli then PropKit.Clone("HeliBody", 1.75) else nil
 	if body then
-		-- The simple root stays as the hit volume; the mesh is what players see.
 		root.Transparency = 1
 		root.CastShadow = false
-		body.CFrame = CFrame.new(0, if isHeli then 4.2 else 3.6, 0)
+		body.CFrame = CFrame.new(0, 4.2, 0)
 		body.Parent = model
+	end
+	if not isHeli then
+		root.Transparency = 1
+		root.CastShadow = false
+		PropPieces.PlaceLit("Buggy", CFrame.identity, model, BUGGY_GLOW)
+		for name, axle in BUGGY_AXLES do
+			for _, side in { -1, 1 } do
+				-- Clients roll and steer these by name.
+				local wheel =
+					PropPieces.Place("BuggyWheel", CFrame.new(side * axle.X, axle.Y, axle.Z), model)
+				wheel.Name = name
+			end
+		end
 	end
 	if isHeli then
 		for blade = 0, 1 do
@@ -154,7 +169,7 @@ function TransportService:_buildVehicle(
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
 	seat.Size = Vector3.new(3, 1, 3)
-	seat.CFrame = if isHeli then CFrame.new(0, 5.4, 0) else CFrame.new(-1.1, 3.6, 1.5)
+	seat.CFrame = if isHeli then CFrame.new(0, 5.4, 0) else BUGGY_SEAT
 	seat.Transparency = 1
 	seat.Anchored = true
 	seat.CanCollide = false
@@ -197,12 +212,8 @@ function TransportService:_buildVehicle(
 		seat = seat,
 		prompt = prompt,
 		driver = nil,
-		throttle = 0,
-		steer = 0,
-		altitudeInput = 0,
-		speed = 0,
-		targetAltitude = spawnFrame.Position.Y,
-		lastControlAt = -math.huge,
+		allowance = VehicleDrive.NewAllowance(os.clock()),
+		resetAt = -math.huge,
 		health = if isHeli then 140 else 120,
 		maxHealth = if isHeli then 140 else 120,
 		promptConn = nil,
@@ -267,12 +278,8 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 		return
 	end
 	record.driver = player
-	record.throttle = 0
-	record.steer = 0
-	record.altitudeInput = 0
-	record.speed = 0
-	record.targetAltitude = record.model:GetPivot().Position.Y
-	record.lastControlAt = os.clock()
+	record.allowance = VehicleDrive.NewAllowance(os.clock())
+	record.resetAt = -math.huge
 	record.prompt.Enabled = false
 	record.model:SetAttribute(VehicleContract.Attribute.DriverUserId, player.UserId)
 	record.model:SetAttribute(
@@ -294,10 +301,6 @@ end
 function TransportService:_releaseDriver(record: MobilityRecord, blownOut: boolean)
 	local driver = record.driver
 	record.driver = nil
-	record.throttle = 0
-	record.steer = 0
-	record.altitudeInput = 0
-	record.speed = 0
 	record.seat.Disabled = true
 	record.prompt.Enabled = record.health > 0
 	record.model:SetAttribute(VehicleContract.Attribute.DriverUserId, 0)
@@ -355,7 +358,7 @@ function TransportService:_handleControl(player: Player, payload: any)
 		return
 	end
 	local bucket = if payload.action == "exit" then "mobilityExit" else "mobility"
-	local minInterval = if payload.action == "exit" then 0.12 else 0.04
+	local minInterval = if payload.action == "exit" then 0.12 else 0.025
 	if not self._rateLimiter:Allow(player, bucket, minInterval) then
 		return
 	end
@@ -368,16 +371,36 @@ function TransportService:_handleControl(player: Player, payload: any)
 		self:_releaseDriver(record, false)
 		return
 	end
-	if
-		MathValidation.IsFiniteNumber(payload.throttle)
-		and MathValidation.IsFiniteNumber(payload.steer)
-	then
-		record.throttle = math.clamp(payload.throttle, -1, 1)
-		record.steer = math.clamp(payload.steer, -1, 1)
-		record.altitudeInput = if MathValidation.IsFiniteNumber(payload.altitude)
-			then math.clamp(payload.altitude, -1, 1)
-			else 0
-		record.lastControlAt = os.clock()
+	if not MathValidation.IsFiniteCFrame(payload.pose) then
+		return
+	end
+	-- The driver's device moves it; the server takes its word as far as it can be
+	-- true, and otherwise sends the vehicle back to where it was.
+	local claimed = payload.pose :: CFrame
+	local current = record.model:GetPivot()
+	local now = os.clock()
+	local isHeli = record.kind == "ArcadeHeli"
+	local accepted = VehicleDrive.Check(
+		{
+			kind = if isHeli then "Copter" else "Buggy",
+			speed = if isHeli then VehicleDrive.CopterSpeed else VehicleDrive.BuggySpeed,
+		},
+		record.allowance,
+		current.Position,
+		claimed.Position,
+		now,
+		VehicleDrive.Params({ record.model, player.Character :: any })
+	)
+	if accepted then
+		record.model:PivotTo(
+			CFrame.new(accepted) * CFrame.Angles(0, VehicleDrive.YawOf(claimed.LookVector), 0)
+		)
+	elseif now - record.resetAt > RESET_SECONDS then
+		record.resetAt = now
+		record.model:SetAttribute(
+			VehicleDrive.ResetAttribute,
+			current + Vector3.new(0, (now % 1) * 0.01, 0)
+		)
 	end
 end
 
@@ -391,6 +414,7 @@ function TransportService:GetTargets(): { any }
 				character = record.model,
 				rootPart = record.model.PrimaryPart,
 				userId = if record.driver then record.driver.UserId else 0,
+				parked = record.driver == nil,
 			})
 		end
 	end
@@ -440,6 +464,18 @@ function TransportService:Damage(id: string, amount: number): boolean
 	return true
 end
 
+-- The same spot with the buggy's wheels on the ground.
+function TransportService:_standing(frame: CFrame): CFrame
+	local below = workspace:Raycast(
+		frame.Position + Vector3.new(0, 20, 0),
+		Vector3.new(0, -80, 0),
+		self._groundParams
+	)
+	local height = if below then below.Position.Y else frame.Position.Y
+	return frame.Rotation
+		+ Vector3.new(frame.Position.X, height + VehicleDrive.BuggyClearance, frame.Position.Z)
+end
+
 function TransportService:_spawnHubVehicles()
 	self:_clear()
 	local folder = Instance.new("Folder")
@@ -448,8 +484,12 @@ function TransportService:_spawnHubVehicles()
 	self._folder = folder
 	if Config.World.LivingIsland then
 		for _, city in WorldPlan.Get().cities do
-			self:_buildVehicle("ArcadeHeli", city.cityId, city.hub * CFrame.new(0, 3, 0))
-			self:_buildVehicle("Recon", city.cityId, city.hub * CFrame.new(-26, 2.5, 16))
+			self:_buildVehicle("ArcadeHeli", city.cityId, city.hub * CFrame.new(0, 4.6, 0))
+			self:_buildVehicle(
+				"Recon",
+				city.cityId,
+				self:_standing(city.hub * CFrame.new(-26, 0, 16)) + Vector3.new(0, HUB_PAVING, 0)
+			)
 		end
 		return
 	end
@@ -480,8 +520,7 @@ function TransportService:_clear()
 	end
 end
 
-function TransportService:_step(dt: number)
-	local now = os.clock()
+function TransportService:_step()
 	for _, record in self._records do
 		if not record.driver then
 			-- Defensive seat-hijack guard in case a forced Seat:Sit bypassed
@@ -510,76 +549,6 @@ function TransportService:_step(dt: number)
 			self:_releaseDriver(record, false)
 			continue
 		end
-		local active = now - record.lastControlAt <= 0.75
-		local throttle = if active then record.throttle else 0
-		local steer = if active then record.steer else 0
-		local alt = if active then record.altitudeInput else 0
-		local current = record.model:GetPivot()
-		local isHeli = record.kind == "ArcadeHeli"
-		local topSpeed = throttle * (if isHeli then HELI_SPEED else RECON_SPEED)
-		-- Gathers pace over about half a second instead of snapping to full speed.
-		local change = (if isHeli then HELI_SPEED else RECON_SPEED) * 2.2 * dt
-		record.speed += math.clamp(topSpeed - record.speed, -change, change)
-		local yaw = math.rad(100) * -steer * dt
-		local rotated = current * CFrame.Angles(0, yaw, 0)
-		local nextPos = current.Position + rotated.LookVector * record.speed * dt
-
-		local params = self._groundParams
-		local filter: { Instance } = { record.model }
-		if record.driver.Character then
-			table.insert(filter, record.driver.Character)
-		end
-		params.FilterDescendantsInstances = filter
-		-- Neither vehicle may drive or fly through a wall.
-		local travel = nextPos - current.Position
-		if travel.Magnitude > 0.01 then
-			local reach = if record.kind == "ArcadeHeli" then 11 else 9
-			local blocked = workspace:Raycast(
-				current.Position + Vector3.new(0, 2, 0),
-				travel.Unit * (travel.Magnitude + reach),
-				params
-			)
-			if blocked and blocked.Normal.Y < 0.6 then
-				nextPos = current.Position
-				record.speed = 0
-				-- Holding forward into a building climbs over it, so nobody has
-				-- to juggle two controls to cross a city.
-				if isHeli then
-					alt = math.max(alt, 1)
-				end
-			end
-		end
-		-- Probe from just above the vehicle so a street never snaps to a roof.
-		local ground = workspace:Raycast(
-			nextPos + Vector3.new(0, if isHeli then 4 else 9, 0),
-			Vector3.new(0, -400, 0),
-			params
-		)
-		if isHeli then
-			local floor = if ground then ground.Position.Y else 0
-			local minimum = floor + HELI_MIN_HEIGHT_ABOVE_GROUND
-			-- The ceiling rises with the ground, so towers and peaks can never
-			-- push the minimum above the maximum.
-			record.targetAltitude = math.clamp(
-				record.targetAltitude + alt * HELI_CLIMB_SPEED * dt,
-				minimum,
-				math.max(HELI_MAX_ALTITUDE, minimum + 30)
-			)
-			nextPos = Vector3.new(nextPos.X, record.targetAltitude, nextPos.Z)
-		elseif ground then
-			if ground.Material == Enum.Material.Water or ground.Position.Y < 0.5 then
-				nextPos = current.Position
-			else
-				nextPos = Vector3.new(nextPos.X, ground.Position.Y + 2.5, nextPos.Z)
-			end
-		end
-		-- The sea wall stops players, but a vehicle is moved by hand and passes through it.
-		local out = Vector2.new(nextPos.X, nextPos.Z)
-		if out.Magnitude > MAX_RADIUS then
-			out = out.Unit * MAX_RADIUS
-			nextPos = Vector3.new(out.X, nextPos.Y, out.Y)
-		end
-		record.model:PivotTo(CFrame.lookAt(nextPos, nextPos + rotated.LookVector))
 	end
 end
 
@@ -598,7 +567,7 @@ function TransportService:Start()
 			self:ReleasePlayer(player)
 		end)
 	)
-	self._heartbeat = RunService.Heartbeat:Connect(function(dt)
+	self._heartbeat = RunService.Heartbeat:Connect(function()
 		local phase = self._roundService:GetPhase()
 		if phase ~= self._lastPhase then
 			self._lastPhase = phase
@@ -609,7 +578,7 @@ function TransportService:Start()
 			end
 		end
 		if phase == "Active" then
-			self:_step(dt)
+			self:_step()
 		end
 	end)
 end

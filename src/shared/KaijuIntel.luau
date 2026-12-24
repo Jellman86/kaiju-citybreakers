@@ -21,6 +21,8 @@ KaijuIntel.Attribute = table.freeze({
 
 -- Provisional. A town or city sees it this far beyond its last buildings.
 KaijuIntel.SettlementSight = 130
+-- A city has radar, so its commander has time to get ready.
+KaijuIntel.CityRadar = 640
 KaijuIntel.CommanderSight = 420
 -- How long it stays marked after everyone has lost it.
 KaijuIntel.LingerSeconds = 3

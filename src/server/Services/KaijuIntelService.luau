@@ -73,8 +73,11 @@ end
 local function settlementSeeing(position: Vector3): string?
 	local plan = WorldPlan.Get()
 	for _, group in { plan.cities, plan.towns } do
+		local sight = if group == plan.cities
+			then KaijuIntel.CityRadar
+			else KaijuIntel.SettlementSight
 		for _, settlement in group do
-			local reach = settlement.radius * 1.1 + KaijuIntel.SettlementSight
+			local reach = settlement.radius * 1.1 + sight
 			if ((settlement.center - position) * HORIZONTAL).Magnitude < reach then
 				return settlement.displayName
 			end

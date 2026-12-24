@@ -41,8 +41,10 @@ done
 
 if ! grep --quiet 'getOrCreateRemoteEvent("VehicleControl")' src/server/init.server.luau \
   || ! grep --quiet 'VehicleContract.State.PlayerControlled' src/server/Services/FactoryService.luau \
-  || ! grep --quiet 'VehicleControlSendIntervalSeconds' src/client/Controllers/VehicleController.luau; then
-  echo "Drivable tanks must retain their server-owned remote, explicit control state, and bounded client update cadence." >&2
+  || ! grep --quiet 'VehicleControlSendIntervalSeconds' src/client/Controllers/VehicleController.luau \
+  || ! grep --quiet 'VehicleDrive.Check(' src/server/Services/FactoryService.luau \
+  || ! grep --quiet 'VehicleDrive.Check(' src/server/Services/TransportService.luau; then
+  echo "Drivable tanks must retain their server-owned remote, explicit control state, bounded client update cadence, and server-side checks on where they say they are." >&2
   exit 1
 fi
 

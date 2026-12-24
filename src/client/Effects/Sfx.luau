@@ -162,6 +162,37 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = ROAR, volume = 0.9, speed = range(0.58, 0.64), length = 1.2, delay = 0.2 },
 		},
 	},
+	Hurl = {
+		range = 700,
+		gap = 0.15,
+		layers = { { assets = { SPLASH }, volume = 0.8, speed = range(0.62, 0.74), length = 0.8 } },
+	},
+	-- Skybreaker's bolt: thunder without the long roll.
+	Pulse = {
+		range = 1100,
+		gap = 0.5,
+		layers = {
+			{ assets = ZAP, volume = 1.1, speed = range(0.85, 1) },
+			{ assets = { BOOM }, volume = 0.6, speed = range(0.8, 0.9), length = 1 },
+		},
+	},
+	Evolve = {
+		range = 2200,
+		gap = 0.5,
+		layers = {
+			{ assets = { PULSE }, volume = 1, speed = range(1.3), length = 1.4 },
+			{ assets = { BOOM }, volume = 1, speed = range(0.34, 0.38), length = 2.2 },
+			{ assets = ZAP, volume = 0.8, speed = range(0.5, 0.55), delay = 0.15 },
+		},
+	},
+	Upgrade = {
+		range = 520,
+		gap = 0.2,
+		layers = {
+			{ assets = METAL, volume = 0.8, speed = range(0.8, 0.9), length = 0.9 },
+			{ assets = { PULSE }, volume = 0.7, speed = range(1.9), length = 0.8, delay = 0.12 },
+		},
+	},
 	BoulderHit = {
 		range = 1500,
 		gap = 0.2,
@@ -268,6 +299,15 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = ZAP, volume = 1.2, speed = range(0.6, 0.7) },
 			{ assets = ROCK, volume = 1.2, speed = range(0.8, 0.95) },
 			{ assets = ROAR, volume = 0.9, speed = range(0.95, 1.05), length = 1.4 },
+		},
+	},
+	-- A city's siren, twice.
+	Alarm = {
+		range = 0,
+		gap = 4,
+		layers = {
+			{ assets = { BUZZ }, volume = 0.5, speed = range(0.62), length = 0.9 },
+			{ assets = { BUZZ }, volume = 0.5, speed = range(0.62), length = 0.9, delay = 1.2 },
 		},
 	},
 	Click = {

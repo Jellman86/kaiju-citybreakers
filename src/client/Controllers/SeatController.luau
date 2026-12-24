@@ -5,8 +5,12 @@
 -- firing from the same key that leaves the seat.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 
 local player = Players.LocalPlayer
 
@@ -35,7 +39,12 @@ local walkingDisabled = false
 
 local function sync()
 	local mode = ControlMode.Get()
+	-- Guns, stations and vehicles belong to the commanders. The server never lets a
+	-- kaiju use one, so it is not offered them; nor is anybody who is down. In the
+	-- lobby everyone may use what is there.
 	ProximityPromptService.Enabled = mode == "OnFoot"
+		and not PanelState.IsDown()
+		and not (PlayerRole.IsKaiju(player) and player:GetAttribute("RoundActive") == true)
 
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -64,6 +73,9 @@ end
 
 function SeatController.Start()
 	ControlMode.OnChanged(sync)
+	for _, attribute in { PlayerRole.Attribute, RespawnRules.Attribute, "RoundActive" } do
+		player:GetAttributeChangedSignal(attribute):Connect(sync)
+	end
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Humanoid", 10)
 		sync()

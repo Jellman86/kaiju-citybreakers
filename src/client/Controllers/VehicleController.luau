@@ -8,8 +8,11 @@ local RunService = game:GetService("RunService")
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Driving = require(script.Parent.Parent.Driving)
+local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 
 local FIRE_REQUEST_SECONDS = 0.15
 local KEY = Enum.KeyCode
@@ -60,32 +63,45 @@ function VehicleController:_isDriving(): boolean
 		and self._vehicle:GetAttribute(VehicleContract.Attribute.DriverUserId) == player.UserId
 end
 
+-- What the driver is asking for right now, read once a frame.
+function VehicleController:_read(): VehicleDrive.Input
+	local pad = self._pad
+	local stick = Driving.Stick(pad, self._seat)
+	if self._flying then
+		local climb = if pad
+			then (if pad:IsDown("up") then 1 else 0) - (if pad:IsDown("down") then 1 else 0)
+			else 0
+		return {
+			throttle = 0,
+			steer = 0,
+			climb = climb,
+			move = Driving.World(stick) + Vector3.new(0, climb, 0),
+			aim = self._aimController:GetAimDirection(),
+		}
+	end
+	local pose = PilotedVehicle.Pose() or CFrame.identity
+	local throttle, steer, reversing = Driving.Steer(stick, pose.LookVector, self._reversing, true)
+	self._reversing = reversing
+	return {
+		throttle = throttle,
+		steer = steer,
+		climb = 0,
+		move = Vector3.zero,
+		aim = Vector3.zero,
+	}
+end
+
 function VehicleController:_send(action: string)
 	if not self:_isDriving() then
 		return
 	end
 	self._sequence += 1
-	local seat = self._seat
-	local pad = self._pad
-	local stick = Driving.Stick(pad, seat)
-	local throttle, steer, move = 0, 0, nil :: Vector3?
-	if self._flying then
-		local climb = if pad
-			then (if pad:IsDown("up") then 1 else 0) - (if pad:IsDown("down") then 1 else 0)
-			else 0
-		move = Driving.World(stick) + Vector3.new(0, climb, 0)
-	else
-		throttle, steer, self._reversing =
-			Driving.Steer(stick, self._vehicle:GetPivot().LookVector, self._reversing, true)
-	end
 	local barrel = self._vehicle:FindFirstChild(VehicleContract.Authoring.BarrelName, true)
 	self._vehicleControlRemote:FireServer({
 		action = action,
 		vehicleId = self._vehicleId,
 		sequence = self._sequence,
-		throttle = throttle,
-		steer = steer,
-		move = move,
+		pose = PilotedVehicle.Pose(),
 		aimPoint = self._aimController:GetAimPoint(),
 		aimDirection = self._aimController:GetAimDirectionFrom(
 			if barrel and barrel:IsA("BasePart") then barrel.Position else nil
@@ -184,6 +200,9 @@ function VehicleController:_refreshVehicle()
 	local vehicleId = if type(value) == "string" then value else ""
 	if vehicleId == "" or not PlayerRole.IsHuman(player) then
 		self:_closePad()
+		if self._vehicle then
+			PilotedVehicle.End()
+		end
 		self._vehicle = nil
 		self._seat = nil
 		self._vehicleId = ""
@@ -215,6 +234,17 @@ function VehicleController:_refreshVehicle()
 	self._missileAt = -math.huge
 	self:_closePad()
 	self:_openPad()
+	local kind = vehicle:GetAttribute(UnitContract.VehicleAttribute.Unit)
+	local unit = if type(kind) == "string" then UnitContract.Get(kind) else nil
+	if unit then
+		PilotedVehicle.Begin(
+			vehicle,
+			{ kind = if self._flying then "Gunship" else "Tank", speed = unit.speed },
+			function()
+				return self:_read()
+			end
+		)
+	end
 end
 
 function VehicleController:_update(deltaTime: number)
@@ -266,6 +296,9 @@ end
 
 function VehicleController:Destroy()
 	self:_closePad()
+	if self._vehicle then
+		PilotedVehicle.End()
+	end
 	for _, connection in
 		{
 			self._attributeConnection,

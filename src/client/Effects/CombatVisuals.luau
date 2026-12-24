@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local CameraShake = require(script.Parent.CameraShake)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.DustPool)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Sfx)
 
@@ -96,18 +97,30 @@ function CombatVisuals.Charge(character: Model?)
 	Debris:AddItem(highlight, 0.45)
 end
 
-function CombatVisuals.SmashImpact(position: Vector3, hit: boolean)
+function CombatVisuals.SmashImpact(character: Model?, position: Vector3, hit: boolean)
 	Sfx.Play(if hit then "SmashHit" else "SmashMiss", position)
+	local growth = KaijuGrowth.Size(character)
+	if KaijuGrowth.Has(character, KaijuGrowth.Smash) then
+		CombatVisuals.GroundShock(character, position)
+	end
 	DustPool.Burst(CFrame.new(position), {
 		count = if hit then 16 else 7,
-		size = 13,
-		speed = 30,
+		size = 13 * growth,
+		speed = 30 * growth,
 		lifetime = 1.3,
 		color = if hit then Color3.fromRGB(176, 158, 134) else Color3.fromRGB(150, 152, 150),
 		area = Vector3.new(10, 8, 10),
 		spread = 80,
 		opacity = 0.55,
 	})
+end
+
+function CombatVisuals.ChargeImpact(character: Model?, target: Vector3)
+	local growth = KaijuGrowth.Size(character)
+	CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5 * growth)
+	if KaijuGrowth.Has(character, KaijuGrowth.Stride) then
+		CombatVisuals.Shockring(target, 30, KaijuRoster.Of(character).accent)
+	end
 end
 
 function CombatVisuals.BlasterShot(origin: Vector3, target: Vector3, hit: boolean)
@@ -192,6 +205,13 @@ local function appearThenGo(
 	end)
 end
 
+-- Focused Power carries a quake further.
+local function quakeReach(character: Model): number
+	return if KaijuGrowth.Has(character, KaijuGrowth.Power)
+		then Config.Combat.OverbeamRangeScale
+		else 1
+end
+
 -- Fair warning: the ground glows under a kaiju that is about to bring its fists down.
 -- Returns the spot, which is where the quake will land.
 function CombatVisuals.QuakeWindup(character: Model): Vector3?
@@ -212,7 +232,7 @@ function CombatVisuals.QuakeWindup(character: Model): Vector3?
 	warning.Transparency = 0.86
 	warning.CFrame = CFrame.new(ground.Position + Vector3.new(0, 0.6, 0))
 		* CFrame.Angles(0, 0, math.rad(90))
-	local reach = rings[#rings].radius * 2
+	local reach = rings[#rings].radius * 2 * quakeReach(character)
 	TweenService:Create(
 		warning,
 		TweenInfo.new(
@@ -238,7 +258,9 @@ function CombatVisuals.Quake(character: Model, center: Vector3?)
 	local random = Random.new()
 
 	local cracks = if reduced then 5 else 9
-	local outer = Config.Combat.QuakeRings[#Config.Combat.QuakeRings].radius
+	local reachScale = quakeReach(character)
+	local sizeScale = KaijuGrowth.Size(character) * reachScale
+	local outer = Config.Combat.QuakeRings[#Config.Combat.QuakeRings].radius * reachScale
 	for index = 1, cracks do
 		local heading = (index + random:NextNumber(-0.25, 0.25)) / cracks * math.pi * 2
 		local previous = groundAt(center.X, center.Z, center.Y)
@@ -280,7 +302,7 @@ function CombatVisuals.Quake(character: Model, center: Vector3?)
 	for ringIndex, ring in Config.Combat.QuakeRings do
 		task.delay((ringIndex - 1) * Config.Combat.QuakeRingIntervalSeconds, function()
 			local slabs = if reduced then 6 else 9 + ringIndex * 3
-			local radius = ring.radius * 0.86
+			local radius = ring.radius * 0.86 * reachScale
 			for index = 1, slabs do
 				local heading = (index + random:NextNumber(-0.3, 0.3)) / slabs * math.pi * 2
 				local x = center.X + math.cos(heading) * radius
@@ -289,10 +311,14 @@ function CombatVisuals.Quake(character: Model, center: Vector3?)
 				if not ground then
 					continue
 				end
-				local height = random:NextNumber(12, 22) * (1 - (ringIndex - 1) * 0.2)
+				local height = random:NextNumber(12, 22) * (1 - (ringIndex - 1) * 0.2) * sizeScale
 				local slab = effectPart(
 					"QuakeSlab",
-					Vector3.new(random:NextNumber(7, 12), height, random:NextNumber(4, 6.5)),
+					Vector3.new(
+						random:NextNumber(7, 12) * sizeScale,
+						height,
+						random:NextNumber(4, 6.5) * sizeScale
+					),
 					Color3.fromRGB(112, 94, 78)
 						:Lerp(Color3.fromRGB(150, 128, 102), random:NextNumber()),
 					Enum.Material.Slate
@@ -403,6 +429,97 @@ local function fling(
 	end)
 end
 
+-- A ring of light running out over the ground, or through the air.
+function CombatVisuals.Shockring(position: Vector3, radius: number, color: Color3)
+	local count = if reducedEffects() then 14 else 26
+	local seconds = 0.32 + radius / 260
+	local parts = {} :: { Part }
+	for index = 1, count do
+		parts[index] = effectPart("Shockring", Vector3.one, color, Enum.Material.Neon)
+	end
+	animate(seconds, function(elapsed)
+		local alpha = elapsed / seconds
+		local out = radius * (1 - (1 - alpha) ^ 2.4)
+		local thick = math.max(0.15, radius * 0.045 * (1 - alpha))
+		local length = out * math.pi * 2 / count * 1.06
+		for index, part in parts do
+			local turned = CFrame.new(position) * CFrame.Angles(0, index / count * math.pi * 2, 0)
+			part.Size = Vector3.new(length, thick * 1.6, thick)
+			part.CFrame = turned * CFrame.new(0, 0, -out)
+			part.Transparency = 0.1 + 0.9 * alpha * alpha
+		end
+	end, function()
+		for _, part in parts do
+			part:Destroy()
+		end
+	end)
+end
+
+function CombatVisuals.Sparks(position: Vector3, color: Color3, count: number, speed: number)
+	local holder = Instance.new("Attachment")
+	holder.Name = "Sparks"
+	holder.WorldPosition = position
+	holder.Parent = workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.6), color)
+	emitter.LightEmission = 1
+	emitter.LightInfluence = 0
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Speed = NumberRange.new(speed * 0.4, speed)
+	emitter.Lifetime = NumberRange.new(0.5, 1.1)
+	emitter.Drag = 1.2
+	emitter.Acceleration = Vector3.new(0, -34, 0)
+	emitter.Size = NumberSequence.new(math.clamp(speed * 0.06, 1, 5), 0)
+	emitter.Enabled = false
+	emitter.Parent = holder
+	emitter:Emit(if reducedEffects() then count // 2 else count)
+	Debris:AddItem(holder, 1.4)
+end
+
+-- What Seismic Smash adds: the ground jumps in a wide ring round the fist.
+function CombatVisuals.GroundShock(character: Model?, position: Vector3)
+	local accent = KaijuRoster.Of(character).accent
+	local ground = groundAt(position.X, position.Z, position.Y)
+	local at = if ground then ground.Position else position
+	local radius = KaijuGrowth.ShockRadius
+	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), radius, accent)
+	Sfx.Play("BoulderHit", at)
+	CameraShake.AddAt(at, 0.4, 320)
+	fling(at + Vector3.new(0, 2, 0), 9, 62, 3, Color3.fromRGB(116, 98, 82))
+	local random = Random.new()
+	local slabs = if reducedEffects() then 5 else 10
+	for index = 1, slabs do
+		local heading = (index + random:NextNumber(-0.3, 0.3)) / slabs * math.pi * 2
+		local distance = radius * random:NextNumber(0.4, 0.85)
+		local spot =
+			groundAt(at.X + math.cos(heading) * distance, at.Z + math.sin(heading) * distance, at.Y)
+		if not spot then
+			continue
+		end
+		local height = random:NextNumber(7, 13)
+		local slab = effectPart(
+			"ShockSlab",
+			Vector3.new(random:NextNumber(4, 8), height, random:NextNumber(2.5, 4)),
+			Color3.fromRGB(126, 108, 90),
+			Enum.Material.Slate
+		)
+		local up = CFrame.new(spot.Position)
+			* CFrame.Angles(0, -heading - math.pi / 2, 0)
+			* CFrame.Angles(math.rad(random:NextNumber(16, 36)), 0, random:NextNumber(-0.2, 0.2))
+		slab.CFrame = up * CFrame.new(0, -height, 0)
+		appearThenGo(
+			slab,
+			distance / radius * 0.16,
+			TweenInfo.new(0.1, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ CFrame = up * CFrame.new(0, height * 0.1, 0) },
+			0.35,
+			TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ CFrame = up * CFrame.new(0, -height, 0) }
+		)
+	end
+end
+
 -- Bits of machine, thrown a long way.
 function CombatVisuals.Scrap(
 	center: Vector3,
@@ -464,12 +581,17 @@ function CombatVisuals.Explosion(position: Vector3, radius: number)
 	fling(position, 5, radius * 2.6, math.clamp(radius * 0.1, 0.7, 2.4), Color3.fromRGB(94, 86, 80))
 end
 
--- A small crooked bolt, over in a blink.
-function CombatVisuals.Zap(origin: Vector3, target: Vector3, color: Color3)
-	Sfx.Play("Blaster", origin, 0.7)
+-- A crooked bolt, over in a blink.
+local function crookedBolt(
+	origin: Vector3,
+	target: Vector3,
+	color: Color3,
+	thickness: number,
+	steps: number,
+	seconds: number
+)
 	local random = Random.new()
 	local from = origin
-	local steps = 4
 	for index = 1, steps do
 		local to = origin:Lerp(target, index / steps)
 		if index < steps then
@@ -477,24 +599,43 @@ function CombatVisuals.Zap(origin: Vector3, target: Vector3, color: Color3)
 		end
 		local length = (to - from).Magnitude
 		if length > 0.1 then
-			local bolt = effectPart(
+			local piece = effectPart(
 				"Zap",
-				Vector3.new(0.45, 0.45, length),
+				Vector3.new(thickness, thickness, length),
 				color:Lerp(Color3.new(1, 1, 1), 0.45),
 				Enum.Material.Neon
 			)
-			bolt.CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to)
-			TweenService:Create(bolt, TweenInfo.new(0.22), { Transparency = 1 }):Play()
-			Debris:AddItem(bolt, 0.25)
+			piece.CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to)
+			TweenService:Create(piece, TweenInfo.new(seconds), { Transparency = 1 }):Play()
+			Debris:AddItem(piece, seconds + 0.05)
 		end
 		from = to
 	end
+end
+
+function CombatVisuals.Zap(origin: Vector3, target: Vector3, color: Color3)
+	Sfx.Play("Blaster", origin, 0.7)
+	crookedBolt(origin, target, color, 0.45, 4, 0.22)
 	CombatVisuals.Flash(target, color, 3.5)
+end
+
+-- Skybreaker Pulse: a great bolt off the kaiju's horns into whatever flies too near.
+function CombatVisuals.Pulse(character: Model?, origin: Vector3, target: Vector3)
+	local accent = KaijuRoster.Of(character).accent
+	Sfx.Play("Pulse", origin)
+	CombatVisuals.Flash(origin, accent, 9)
+	for index = 1, if reducedEffects() then 1 else 3 do
+		crookedBolt(origin, target, accent, if index == 1 then 2.2 else 0.8, 9, 0.38)
+	end
+	CombatVisuals.Shockring(target, 20, accent)
+	CombatVisuals.Sparks(target, accent, 24, 44)
+	CombatVisuals.Flash(target, accent:Lerp(Color3.new(1, 1, 1), 0.5), 8)
+	CameraShake.AddAt(target, 0.35, 260)
 end
 
 local BOULDER_COLOR = Color3.fromRGB(116, 98, 82)
 
-local function createBoulder(accent: Color3): Model
+local function createBoulder(accent: Color3, scale: number): Model
 	local model = Instance.new("Model")
 	model.Name = "Boulder"
 	local core = effectPart("Rock", Vector3.new(13, 12, 14), BOULDER_COLOR, Enum.Material.Slate)
@@ -517,44 +658,79 @@ local function createBoulder(accent: Color3): Model
 	local seam = effectPart("Seam", Vector3.new(14.4, 1, 6), accent, Enum.Material.Neon)
 	seam.CFrame = CFrame.Angles(math.rad(24), 0.7, math.rad(16))
 	seam.Parent = model
+	model:ScaleTo(scale)
 	model.Parent = workspace
 	return model
 end
 
--- Torn out of the ground and heaved overhead, ready to throw.
-function CombatVisuals.BoulderLift(character: Model)
+-- Rocks waiting round each kaiju to be thrown.
+local hovering = setmetatable({} :: { [Model]: { Model } }, { __mode = "k" })
+
+local function rockScale(character: Model?): number
+	return 0.66 * KaijuGrowth.Size(character)
+end
+
+function CombatVisuals.BarrageDrop(character: Model)
+	local rocks = hovering[character]
+	hovering[character] = nil
+	for _, rock in rocks or {} do
+		rock:Destroy()
+	end
+end
+
+-- Torn out of the street all round it, and held in the air over its shoulders
+-- until each one's turn comes.
+function CombatVisuals.BarrageLift(character: Model, count: number)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return
 	end
-	local seconds = Config.Combat.BoulderWindupSeconds
+	CombatVisuals.BarrageDrop(character)
+	local combat = Config.Combat
+	local accent = KaijuRoster.Of(character).accent
+	local scale = rockScale(character)
+	local rocks = {} :: { Model }
+	for index = 1, count do
+		rocks[index] = createBoulder(accent, scale)
+	end
+	hovering[character] = rocks
 	Sfx.Play("Heave", root.Position)
-	local boulder = createBoulder(KaijuRoster.Of(character).accent)
-	local low = Vector3.new(0, -root.Size.Y * 0.9, -17)
-	local high = Vector3.new(0, 31, -2)
-	local away = Vector3.new(0, 27, -13)
-	DustPool.Burst(root.CFrame * CFrame.new(low), {
-		count = 14,
-		size = 12,
-		speed = 30,
-		lifetime = 1.2,
+	CameraShake.AddAt(root.Position, 0.4, 380)
+	local ground = groundAt(root.Position.X, root.Position.Z, root.Position.Y)
+	local low = if ground then ground.Position.Y - root.Position.Y else -30
+	CombatVisuals.Shockring(root.Position + Vector3.new(0, low + 2, 0), 44, accent)
+	DustPool.Burst(root.CFrame * CFrame.new(0, low, 0), {
+		count = 18,
+		size = 14,
+		speed = 34,
+		lifetime = 1.3,
 		color = Color3.fromRGB(150, 128, 102),
-		area = Vector3.new(12, 2, 12),
-		spread = 70,
+		area = Vector3.new(36, 2, 36),
+		spread = 60,
 		opacity = 0.6,
 	})
-	animate(seconds, function(elapsed)
-		local alpha = elapsed / seconds
-		local offset = if alpha < 0.36
-			then low
-			elseif alpha < 0.84 then low:Lerp(
-				high,
-				math.sin((alpha - 0.36) / 0.48 * math.pi / 2)
+	local lift = combat.BarrageWindupSeconds
+	animate(lift + count * combat.BarrageIntervalSeconds + 1, function(elapsed)
+		for index, rock in rocks do
+			if not rock.Parent then
+				continue
+			end
+			local late = (index - 1) / count * lift * 0.4
+			local alpha = math.clamp((elapsed - late) / (lift * 0.6), 0, 1)
+			local risen = 1 - (1 - alpha) ^ 3
+			local heading = index / count * math.pi * 2 + elapsed * 1.1
+			local reach = 27 - 5 * risen
+			local height = low + (30 + index % 3 * 7 - low) * risen + math.sin(elapsed * 3 + index)
+			rock:PivotTo(
+				CFrame.new(root.Position)
+					* CFrame.new(math.cos(heading) * reach, height, math.sin(heading) * reach)
+					* CFrame.Angles(elapsed * 1.4 + index, index, 0)
 			)
-			else high:Lerp(away, (alpha - 0.84) / 0.16)
-		boulder:PivotTo(root.CFrame * CFrame.new(offset) * CFrame.Angles(alpha, 0.4, 0))
+		end
 	end, function()
-		boulder:Destroy()
+		if hovering[character] == rocks then
+			CombatVisuals.BarrageDrop(character)
+		end
 	end)
 end
 
@@ -566,7 +742,23 @@ function CombatVisuals.Boulder(
 	target: Vector3,
 	seconds: number
 )
-	local boulder = createBoulder(KaijuRoster.Of(character).accent)
+	local rocks = if character then hovering[character] else nil
+	if rocks then
+		-- The one nearest the hand is the one it throws.
+		local nearest, best = nil :: number?, math.huge
+		for index, rock in rocks do
+			local distance = (rock:GetPivot().Position - origin).Magnitude
+			if rock.Parent and distance < best then
+				nearest, best = index, distance
+			end
+		end
+		if nearest then
+			rocks[nearest]:Destroy()
+		end
+	end
+	Sfx.Play("Hurl", origin)
+	local growth = KaijuGrowth.Size(character)
+	local boulder = createBoulder(KaijuRoster.Of(character).accent, rockScale(character))
 	local fall = Vector3.new(0, -Config.Combat.BoulderGravity / 2, 0)
 	local trailAt = 0
 	animate(seconds, function(elapsed)
@@ -590,10 +782,10 @@ function CombatVisuals.Boulder(
 	end, function()
 		boulder:Destroy()
 		Sfx.Play("BoulderHit", target)
-		CameraShake.AddAt(target, 0.7, 380)
+		CameraShake.AddAt(target, 0.45, 340)
 		DustPool.Burst(CFrame.new(target), {
-			count = 20,
-			size = 20,
+			count = 12,
+			size = 17 * growth,
 			speed = 46,
 			lifetime = 1.8,
 			color = Color3.fromRGB(170, 150, 124),
@@ -601,7 +793,7 @@ function CombatVisuals.Boulder(
 			spread = 85,
 			opacity = 0.65,
 		})
-		fling(target + Vector3.new(0, 3, 0), 12, 74, 3.6, BOULDER_COLOR)
+		fling(target + Vector3.new(0, 3, 0), 6, 70, 3 * growth, BOULDER_COLOR)
 	end)
 end
 
@@ -678,6 +870,68 @@ function CombatVisuals.Clap(character: Model)
 			})
 		end)
 	end
+end
+
+-- The moment it grows: a roar, a wave of light and its new strength by name.
+function CombatVisuals.Evolve(character: Model, title: string)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local accent = KaijuRoster.Of(character).accent
+	local at = root.Position
+	Sfx.Play("Roar", at)
+	Sfx.Play("Evolve", at)
+	CameraShake.AddAt(at, 0.7, 700)
+	CombatVisuals.Flash(at + Vector3.new(0, 14, 0), accent, 16)
+	CombatVisuals.Shockring(at - Vector3.new(0, 27, 0), 96, accent)
+	task.delay(0.16, CombatVisuals.Shockring, at + Vector3.new(0, 12, 0), 60, accent)
+	CombatVisuals.Sparks(at + Vector3.new(0, 16, 0), accent, 60, 74)
+	local glow = Instance.new("Highlight")
+	glow.Name = "EvolveGlow"
+	glow.Adornee = character
+	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.FillColor = accent
+	glow.FillTransparency = 0.1
+	glow.OutlineColor = Color3.new(1, 1, 1)
+	glow.OutlineTransparency = 0
+	glow.Parent = character
+	TweenService:Create(
+		glow,
+		TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ FillTransparency = 1, OutlineTransparency = 1 }
+	):Play()
+	Debris:AddItem(glow, 1.7)
+
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "EvolveName"
+	sign.Adornee = root
+	sign.Size = UDim2.fromScale(76, 13)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 44, 0)
+	sign.AlwaysOnTop = true
+	sign.LightInfluence = 0
+	sign.MaxDistance = 900
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.Text = string.upper(title)
+	label.TextScaled = true
+	label.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.35)
+	label.TextStrokeTransparency = 0.2
+	label.Parent = sign
+	sign.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	TweenService:Create(
+		sign,
+		TweenInfo.new(2.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ StudsOffsetWorldSpace = Vector3.new(0, 56, 0) }
+	):Play()
+	TweenService:Create(
+		label,
+		TweenInfo.new(0.7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 1.9),
+		{ TextTransparency = 1, TextStrokeTransparency = 1 }
+	):Play()
+	Debris:AddItem(sign, 2.7)
 end
 
 function CombatVisuals.CommanderShot(

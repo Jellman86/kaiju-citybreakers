@@ -10,6 +10,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
@@ -61,6 +62,8 @@ export type KaijuThreat = {
 local COOLDOWN_GRACE_SECONDS = 0.08
 
 -- A gunship on its usual circle is just inside this.
+-- How far off a gunship the sights can be for a rock still to be thrown at it.
+local FLIER_AIM_RADIANS = math.rad(8)
 local QUAKE_ROCK_HEIGHT = 72
 
 local CombatService = {}
@@ -144,6 +147,12 @@ local function findVehicleId(part: BasePart): string?
 end
 
 -- What EnemyService knows it by: a vehicle, or the rogue robot.
+local function isFlier(model: Model): boolean
+	local kind = model:GetAttribute(VehicleContract.Attribute.Archetype)
+	-- The second is the unarmed one that stands on every city's hub.
+	return kind == VehicleContract.Archetype.Helicopter or kind == "ArcadeHeli"
+end
+
 local function findTargetId(part: BasePart): string?
 	return findVehicleId(part) or EnemyContract.IdFromPart(part)
 end
@@ -204,6 +213,8 @@ function CombatService.new(
 	self._trampleAccumulator = 0
 	self._connections = {} :: { RBXScriptConnection }
 	self._beamSessions = {} :: { [Player]: BeamSession }
+	self._nextPulseAt = 0
+	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 
 	return self
@@ -588,6 +599,129 @@ function CombatService:_vehicleMultiplier(): number
 	return if self._hasEvolution and self._hasEvolution("mob_aa_pulse") then 2 else 1
 end
 
+-- A gunship goes down to two direct hits of a special, whatever its tier. The beam
+-- has to stay on it, or come back to it, for the second.
+function CombatService:_hitVehicle(model: Model, amount: number, restSeconds: number): boolean
+	local id = model:GetAttribute(VehicleContract.Attribute.Id)
+	if type(id) ~= "string" then
+		return false
+	end
+	if isFlier(model) then
+		local now = os.clock()
+		if now - (self._flierHitAt[model] or -math.huge) < restSeconds then
+			return false
+		end
+		self._flierHitAt[model] = now
+		local most = tonumber(model:GetAttribute(VehicleContract.Attribute.MaxHealth)) or 0
+		amount = math.max(amount, most * Config.Combat.FlierHitShare)
+	end
+	return self._enemyService:Damage(id, amount) == true
+end
+
+-- What Focused Power does to a special's damage.
+function CombatService:_specialMultiplier(): number
+	return if self._hasEvolution and self._hasEvolution(KaijuGrowth.Power) then 1.3 else 1
+end
+
+-- With Seismic Smash the ground carries the blow on to whatever stands around it.
+function CombatService:_shake(
+	player: Player?,
+	character: Model,
+	center: Vector3,
+	seen: { [Model]: boolean }
+): number
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	overlapParams.ExcludeInstances = { character }
+	overlapParams.MaxParts = 160
+	local share = KaijuGrowth.ShockShare
+	local hitCount, shaken = 0, 0
+	for _, part in workspace:GetPartBoundsInRadius(center, KaijuGrowth.ShockRadius, overlapParams) do
+		local structure = findDestructible(part)
+		if structure and not seen[structure] and shaken < KaijuGrowth.ShockStructures then
+			seen[structure] = true
+			shaken += 1
+			if
+				self._destructionService:Damage(
+					player,
+					structure,
+					Config.Combat.BasicAttackDamage * share * self:_structureMultiplier(),
+					{ attackType = "Smash", position = part.Position }
+				)
+			then
+				hitCount += 1
+			end
+		end
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			turret:IsA("Model")
+			and (turret:GetPivot().Position - center).Magnitude <= KaijuGrowth.ShockRadius
+		then
+			local id = turret:GetAttribute(TurretContract.Attribute.Id)
+			if
+				type(id) == "string"
+				and self._turretService:Damage(id, Config.Combat.BasicAttackTurretDamage * share)
+			then
+				hitCount += 1
+			end
+		end
+	end
+	for _, target in self._enemyService:GetTargets() do
+		if
+			target.team == PlayerRole.Human
+			and target.rootPart
+			and (target.rootPart.Position - center).Magnitude <= KaijuGrowth.ShockRadius
+			and self._enemyService:Damage(target.id, Config.Combat.BasicAttackHumanDamage * share)
+		then
+			hitCount += 1
+		end
+	end
+	return hitCount
+end
+
+-- With Skybreaker Pulse lightning leaps to the nearest vehicle by itself, so a
+-- gunship cannot hang overhead for nothing.
+function CombatService:_pulse(now: number)
+	if
+		now < self._nextPulseAt
+		or not self._hasEvolution
+		or not self._hasEvolution(KaijuGrowth.Pulse)
+		or self._roundService:GetPhase() ~= "Active"
+	then
+		return
+	end
+	self._nextPulseAt = now + 0.3
+	for _, body in self:_kaijuBodies() do
+		local from = body.rootPart.Position + Vector3.new(0, 34, 0)
+		local nearest, best = nil :: any, KaijuGrowth.PulseRange
+		for _, target in self._enemyService:GetTargets() do
+			if target.team == PlayerRole.Human and target.rootPart and target.parked ~= true then
+				local distance = (target.rootPart.Position - from).Magnitude
+				if distance < best then
+					nearest, best = target, distance
+				end
+			end
+		end
+		if nearest and self._enemyService:Damage(nearest.id, KaijuGrowth.PulseDamage) then
+			self._nextPulseAt = now + KaijuGrowth.PulseSeconds
+			local result = {
+				accepted = true,
+				abilityId = "pulse",
+				sequence = 1,
+				hitCount = 1,
+				effectOrigin = from,
+				effectTarget = nearest.rootPart.Position,
+			}
+			if body.player then
+				self:_sendResult(body.player, result)
+			else
+				self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+			end
+		end
+	end
+end
+
 -- Lands one smash in front of a kaiju. Returns what it hit and where.
 function CombatService:_landSmash(
 	player: Player?,
@@ -670,6 +804,9 @@ function CombatService:_landSmash(
 		Config.Combat.BasicAttackHitboxSize,
 		Config.Combat.BasicAttackTurretDamage
 	)
+	if self._hasEvolution and self._hasEvolution(KaijuGrowth.Smash) then
+		hitCount += self:_shake(player, character, hitboxCFrame.Position, seen)
+	end
 	return hitCount, hitboxCFrame.Position
 end
 
@@ -945,8 +1082,8 @@ function CombatService:_castBeam(
 	local combat = Config.Combat
 	local origin = BeamAim.Mouth(character)
 		or rootPart.Position + Vector3.new(0, combat.BeamOriginHeight, 0)
-	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
-	local power = if overbeam then 1.3 else 1
+	local power = self:_specialMultiplier()
+	local splash = combat.BeamSplashRadius * power
 	local range = combat.BeamRange * power
 	-- The attack query cannot see terrain, so hills are found separately.
 	local landParams = RaycastParams.new()
@@ -985,7 +1122,7 @@ function CombatService:_castBeam(
 		end
 		local struck = findDestructible(solid.Instance)
 		if struck then
-			count(self._destructionService:Damage(player, struck, combat.BeamDamage, {
+			count(self._destructionService:Damage(player, struck, combat.BeamDamage * power, {
 				attackType = "Beam",
 				position = solid.Position,
 				normal = solid.Normal,
@@ -1001,7 +1138,7 @@ function CombatService:_castBeam(
 			seen[struck] = true
 		end
 		local scorched = 0
-		for _, part in workspace:GetPartBoundsInRadius(target, combat.BeamSplashRadius, nearParams) do
+		for _, part in workspace:GetPartBoundsInRadius(target, splash, nearParams) do
 			local structure = findDestructible(part)
 			if structure and not seen[structure] and scorched < combat.BeamSplashStructures then
 				seen[structure] = true
@@ -1010,7 +1147,7 @@ function CombatService:_castBeam(
 					self._destructionService:Damage(
 						player,
 						structure,
-						combat.BeamDamage * combat.BeamSplashShare,
+						combat.BeamDamage * power * combat.BeamSplashShare,
 						{ attackType = "Beam", position = part.Position }
 					)
 				)
@@ -1023,18 +1160,26 @@ function CombatService:_castBeam(
 	local function touches(position: Vector3, extra: number): boolean
 		local offset = position - origin
 		local along = offset:Dot(aimDirection)
-		if (position - target).Magnitude <= combat.BeamSplashRadius then
+		if (position - target).Magnitude <= splash then
 			return true
 		end
 		return along > 0
 			and along <= reach + 4
 			and (offset - aimDirection * along).Magnitude <= combat.BeamUnitCastRadius + extra
 	end
-	local vehicleDamage = combat.BeamVehicleDamage * self:_vehicleMultiplier()
+	local vehicleDamage = combat.BeamVehicleDamage * power * self:_vehicleMultiplier()
 	for _, tag in { VehicleContract.Tag, EnemyContract.Tag } do
 		for _, model in CollectionService:GetTagged(tag) do
 			local body = if model:IsA("Model") then model.PrimaryPart else nil
-			if body and touches(body.Position, 2) then
+			if not body then
+				continue
+			end
+			if isFlier(model) then
+				-- As big as it looks: the beam has only to clip it.
+				if touches(body.Position, 9) then
+					count(self:_hitVehicle(model, vehicleDamage, combat.FlierBeamRestSeconds))
+				end
+			elseif touches(body.Position, 2) then
 				local id = findTargetId(body)
 				count(id ~= nil and self._enemyService:Damage(id, vehicleDamage))
 			end
@@ -1253,12 +1398,20 @@ end
 
 -- Where a boulder thrown at `aimPoint` would come down, worked out before it
 -- leaves so every client can draw the very same throw.
-local function planBoulder(character: Model, rootPart: BasePart, aimPoint: Vector3)
+local function planBoulder(
+	character: Model,
+	rootPart: BasePart,
+	aimPoint: Vector3,
+	side: number,
+	range: number,
+	-- Bursts there in the air instead of flying on to whatever is behind.
+	burstsAtAim: boolean
+)
 	local combat = Config.Combat
-	local origin = (rootPart.CFrame * CFrame.new(0, 27, -13)).Position
+	local origin = (rootPart.CFrame * CFrame.new(side * 15, 34, -9)).Position
 	local offset = aimPoint - origin
-	if offset.Magnitude > combat.BoulderRange then
-		offset = offset.Unit * combat.BoulderRange
+	if offset.Magnitude > range then
+		offset = offset.Unit * range
 	end
 	local flight = math.clamp(offset.Magnitude / combat.BoulderSpeed, 0.45, 3)
 	local fall = Vector3.new(0, -combat.BoulderGravity, 0)
@@ -1274,7 +1427,7 @@ local function planBoulder(character: Model, rootPart: BasePart, aimPoint: Vecto
 	local from = origin
 	local step = 0.05
 	local elapsed = 0
-	while elapsed < flight + 2 do
+	while elapsed < (if burstsAtAim then flight else flight + 2) do
 		elapsed += step
 		local to = origin + velocity * elapsed + fall * elapsed * elapsed * 0.5
 		local hit = workspace:Raycast(from, to - from, params)
@@ -1296,7 +1449,8 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 	overlapParams.ExcludeInstances = { character }
 	local seen = {} :: { [Model]: boolean }
 	local broken, chunks = 0, 0
-	local damage = combat.BoulderDamage * self:_structureMultiplier()
+	local power = self:_specialMultiplier()
+	local damage = combat.BoulderDamage * power * self:_structureMultiplier()
 	for _, part in workspace:GetPartBoundsInRadius(position, combat.BoulderSplash, overlapParams) do
 		if CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag) then
 			if self._modularDestructionService and chunks < 3 then
@@ -1338,7 +1492,7 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 			local id = turret:GetAttribute(TurretContract.Attribute.Id)
 			if
 				type(id) == "string"
-				and self._turretService:Damage(id, combat.BoulderTurretDamage)
+				and self._turretService:Damage(id, combat.BoulderTurretDamage * power)
 			then
 				hitCount += 1
 			end
@@ -1349,12 +1503,15 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 			target.team ~= PlayerRole.Kaiju
 			and target.rootPart
 			and (target.rootPart.Position - position).Magnitude <= combat.BoulderSplash
-			and self._enemyService:Damage(
-				target.id,
-				combat.BoulderVehicleDamage * self:_vehicleMultiplier()
-			)
 		then
-			hitCount += 1
+			local amount = combat.BoulderVehicleDamage * power * self:_vehicleMultiplier()
+			local model = target.rootPart:FindFirstAncestorOfClass("Model")
+			local hit = if model and isFlier(model)
+				then self:_hitVehicle(model, amount, 0)
+				else self._enemyService:Damage(target.id, amount)
+			if hit then
+				hitCount += 1
+			end
 		end
 	end
 	for _, other in Players:GetPlayers() do
@@ -1367,58 +1524,197 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 	return hitCount
 end
 
--- Runs a kaiju's second special from wind-up to blow. `announce` tells everyone.
-function CombatService:_launchPower(
+-- Brontide's second special from wind-up to blow. `announce` tells everyone.
+function CombatService:_launchClap(
 	player: Player?,
 	character: Model,
 	rootPart: BasePart,
-	aimPoint: Vector3,
 	announce: (result: any) -> ()
 )
 	local combat = Config.Combat
-	if KaijuRoster.Of(character).power == "Clap" then
-		local threatId = publishThreat(
-			"Quake",
-			rootPart.Position,
-			rootPart.CFrame.LookVector,
-			combat.ClapRadius,
-			combat.ClapRadius,
-			combat.ClapWindupSeconds
-		)
-		announce({ abilityId = "clap", hitCount = 0, effectOrigin = rootPart.Position })
-		task.delay(combat.ClapWindupSeconds, function()
-			clearThreat(threatId)
-			if self:_canAct(character) then
-				local hitCount = self:_landClap(player, character, rootPart)
-				announce({ abilityId = "clapHit", hitCount = hitCount })
-			end
-		end)
-		return
-	end
-	announce({ abilityId = "boulderLift", hitCount = 0, effectOrigin = rootPart.Position })
-	task.delay(combat.BoulderWindupSeconds, function()
-		if not self:_canAct(character) then
-			return
-		end
-		local origin, velocity, target, seconds = planBoulder(character, rootPart, aimPoint)
-		announce({
-			abilityId = "boulder",
-			hitCount = 0,
-			effectOrigin = origin,
-			effectTarget = target,
-			effectVelocity = velocity,
-			effectSeconds = seconds,
-		})
-		task.wait(seconds)
-		-- A rock already in the air lands even if its thrower has fallen.
-		if self._roundService:GetPhase() == "Active" then
-			local hitCount = self:_landBoulder(player, character, target)
-			announce({ abilityId = "boulderHit", hitCount = hitCount })
+	local threatId = publishThreat(
+		"Quake",
+		rootPart.Position,
+		rootPart.CFrame.LookVector,
+		combat.ClapRadius,
+		combat.ClapRadius,
+		combat.ClapWindupSeconds
+	)
+	announce({ abilityId = "clap", hitCount = 0, effectOrigin = rootPart.Position })
+	task.delay(combat.ClapWindupSeconds, function()
+		clearThreat(threatId)
+		if self:_canAct(character) then
+			local hitCount = self:_landClap(player, character, rootPart)
+			announce({ abilityId = "clapHit", hitCount = hitCount })
 		end
 	end)
 end
 
-function CombatService:_performPower(player: Player, sequence: number, requestedPoint: any)
+function CombatService:_barrageRocks(): number
+	local combat = Config.Combat
+	local extra = self._hasEvolution and self._hasEvolution(KaijuGrowth.Power)
+	return combat.BarrageRocks + (if extra then combat.BarrageExtraRocks else 0)
+end
+
+-- The gunship nearest the line from the hands through the sights, if any is close
+-- enough to it to be what is being aimed at.
+function CombatService:_flierAimedAt(origin: Vector3, aim: Vector3, range: number): Model?
+	local line = aim - origin
+	if line.Magnitude < 1 then
+		return nil
+	end
+	local direction = line.Unit
+	local found, best = nil :: Model?, FLIER_AIM_RADIANS
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		if model:IsA("Model") and isFlier(model) and model:IsDescendantOf(workspace) then
+			local offset = model:GetPivot().Position - origin
+			if offset.Magnitude > 1 and offset.Magnitude < range then
+				local off = math.acos(math.clamp(offset.Unit:Dot(direction), -1, 1))
+				if off < best then
+					found, best = model, off
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- Tecton's rocks, one after another. `getAim` is asked for each of them, so the
+-- barrage can be walked along a street like the beam.
+function CombatService:_launchBarrage(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	rocks: number,
+	getAim: () -> Vector3?,
+	announce: (result: any) -> ()
+)
+	local combat = Config.Combat
+	local range = combat.BoulderRange * self:_specialMultiplier()
+	local first = getAim() or rootPart.Position + rootPart.CFrame.LookVector * 160
+	local toward = first - rootPart.Position
+	local threatId = publishThreat(
+		"Beam",
+		rootPart.Position,
+		if toward.Magnitude > 1 then toward.Unit else rootPart.CFrame.LookVector,
+		combat.BoulderSplash,
+		range,
+		combat.BarrageWindupSeconds + rocks * combat.BarrageIntervalSeconds
+	)
+	announce({
+		abilityId = "barrageLift",
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+		effectSeconds = rocks,
+	})
+	task.delay(combat.BarrageWindupSeconds, function()
+		local random = Random.new()
+		-- Where the gunship being thrown at was, to throw ahead of it.
+		local flier, flierAt, flierSeenAt = nil :: Model?, Vector3.zero, 0
+		for index = 1, rocks do
+			local aim = getAim()
+			if not aim or not self:_canAct(character) then
+				break
+			end
+			local spread = if index == 1 then 0 else combat.BarrageSpread
+			local scattered = aim
+				+ Vector3.new(
+					random:NextNumber(-spread, spread),
+					random:NextNumber(-spread, spread) * 0.5,
+					random:NextNumber(-spread, spread)
+				)
+			local hands = rootPart.Position + Vector3.new(0, 34, 0)
+			local aimed = self:_flierAimedAt(hands, aim, range)
+			if aimed then
+				local now = os.clock()
+				local at = aimed:GetPivot().Position
+				local speed = if aimed == flier and now > flierSeenAt
+					then (at - flierAt) / (now - flierSeenAt)
+					else Vector3.zero
+				flier, flierAt, flierSeenAt = aimed, at, now
+				local ahead = math.max(0.45, (at - hands).Magnitude / combat.BoulderSpeed)
+				scattered = at + speed * ahead
+			end
+			local origin, velocity, target, seconds = planBoulder(
+				character,
+				rootPart,
+				scattered,
+				if index % 2 == 0 then -1 else 1,
+				range,
+				aimed ~= nil
+			)
+			announce({
+				abilityId = "boulder",
+				hitCount = 0,
+				effectOrigin = origin,
+				effectTarget = target,
+				effectVelocity = velocity,
+				effectSeconds = seconds,
+			})
+			task.delay(seconds, function()
+				-- A rock already in the air lands even if its thrower has fallen.
+				if self._roundService:GetPhase() == "Active" then
+					local hitCount = self:_landBoulder(player, character, target)
+					announce({ abilityId = "boulderHit", hitCount = hitCount })
+				end
+			end)
+			task.wait(combat.BarrageIntervalSeconds)
+		end
+		clearThreat(threatId)
+		announce({ abilityId = "barrageEnd", hitCount = 0 })
+	end)
+end
+
+function CombatService:_performBarrage(player: Player, sequence: number, requestedPoint: any)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before throwing rocks")
+	local combat = Config.Combat
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	local reason = nil :: string?
+	if
+		not isReady(state.lastBeam, combat.BarrageCooldownSeconds, now)
+		or now < state.plantedUntil
+	then
+		reason = "cooldown"
+	elseif self._roundService:GetPhase() ~= "Active" then
+		reason = "round_inactive"
+	elseif not character or not rootPart then
+		reason = "invalid_character"
+	elseif KaijuRoster.Of(character).special ~= "Barrage" then
+		reason = "wrong_kaiju"
+	end
+	if reason or not character or not rootPart then
+		self:_refuse(player, "barrage", sequence, reason)
+		return
+	end
+	state.lastBeam = nextUse(state.lastBeam, combat.BarrageCooldownSeconds, now)
+	state.plantedUntil = now + combat.BarrageWindupSeconds - 0.15
+	local rocks = self:_barrageRocks()
+	-- The same kind of session as the beam: it says where the sights are, and that
+	-- the arms are busy.
+	local session: BeamSession = {
+		sequence = sequence,
+		aimPoint = validAimPoint(rootPart, requestedPoint)
+			or rootPart.Position + rootPart.CFrame.LookVector * 160,
+		direction = rootPart.CFrame.LookVector,
+		firesAt = now + combat.BarrageWindupSeconds,
+		endsAt = now + combat.BarrageWindupSeconds + rocks * combat.BarrageIntervalSeconds,
+	}
+	self._beamSessions[player] = session
+	self:_launchBarrage(player, character, rootPart, rocks, function(): Vector3?
+		return if self._beamSessions[player] == session then session.aimPoint else nil
+	end, function(result)
+		result.accepted = true
+		result.sequence = sequence
+		if result.abilityId == "barrageEnd" and self._beamSessions[player] == session then
+			self._beamSessions[player] = nil
+		end
+		self:_sendResult(player, result)
+	end)
+end
+
+function CombatService:_performPower(player: Player, sequence: number)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before using a power")
 	local combat = Config.Combat
@@ -1431,31 +1727,27 @@ function CombatService:_performPower(player: Player, sequence: number, requested
 		self:_refuse(player, "power", sequence, "busy")
 		return
 	end
-	local isClap = KaijuRoster.Of(character).power == "Clap"
-	local cooldown = if isClap then combat.ClapCooldownSeconds else combat.BoulderCooldownSeconds
-	if not isReady(state.lastPower, cooldown, now) or now < state.plantedUntil then
+	if KaijuRoster.Of(character).power ~= "Clap" then
+		self:_refuse(player, "power", sequence, "wrong_kaiju")
+		return
+	end
+	if
+		not isReady(state.lastPower, combat.ClapCooldownSeconds, now)
+		or now < state.plantedUntil
+	then
 		self:_refuse(player, "power", sequence, "cooldown")
 		return
 	elseif self._roundService:GetPhase() ~= "Active" then
 		self:_refuse(player, "power", sequence, "round_inactive")
 		return
 	end
-	state.lastPower = nextUse(state.lastPower, cooldown, now)
-	state.plantedUntil = now
-		+ (if isClap then combat.ClapWindupSeconds else combat.BoulderWindupSeconds)
-		- 0.15
-	self:_launchPower(
-		player,
-		character,
-		rootPart,
-		validAimPoint(rootPart, requestedPoint)
-			or rootPart.Position + rootPart.CFrame.LookVector * 160,
-		function(result)
-			result.accepted = true
-			result.sequence = sequence
-			self:_sendResult(player, result)
-		end
-	)
+	state.lastPower = nextUse(state.lastPower, combat.ClapCooldownSeconds, now)
+	state.plantedUntil = now + combat.ClapWindupSeconds - 0.15
+	self:_launchClap(player, character, rootPart, function(result)
+		result.accepted = true
+		result.sequence = sequence
+		self:_sendResult(player, result)
+	end)
 end
 
 function CombatService:_performBrood(player: Player, sequence: number)
@@ -1641,13 +1933,18 @@ function CombatService:_performQuake(player: Player, sequence: number)
 	local now = os.clock()
 	local character, rootPart = self:_getLivingCharacter(player)
 	local reason = nil :: string?
-	if not isReady(state.lastBeam, Config.Combat.QuakeCooldownSeconds, now) then
+	if self:_isBeaming(player, now) then
+		reason = "busy"
+	elseif
+		not isReady(state.lastPower, Config.Combat.QuakeCooldownSeconds, now)
+		or now < state.plantedUntil
+	then
 		reason = "cooldown"
 	elseif self._roundService:GetPhase() ~= "Active" then
 		reason = "round_inactive"
 	elseif not character or not rootPart then
 		reason = "invalid_character"
-	elseif KaijuRoster.Of(character).special ~= "Quake" then
+	elseif KaijuRoster.Of(character).power ~= "Quake" then
 		reason = "wrong_kaiju"
 	end
 	if reason or not character or not rootPart then
@@ -1660,7 +1957,7 @@ function CombatService:_performQuake(player: Player, sequence: number)
 		})
 		return
 	end
-	state.lastBeam = nextUse(state.lastBeam, Config.Combat.QuakeCooldownSeconds, now)
+	state.lastPower = nextUse(state.lastPower, Config.Combat.QuakeCooldownSeconds, now)
 	-- A little short, so a charge pressed as the fists land is not lost to lag.
 	state.plantedUntil = now + Config.Combat.QuakeWindupSeconds - 0.15
 	self:_sendResult(player, {
@@ -1747,12 +2044,27 @@ function CombatService:AiBrood(rootPart: BasePart)
 	end
 end
 
-function CombatService:AiPower(character: Model, rootPart: BasePart, aimPoint: Vector3)
-	self:_launchPower(nil, character, rootPart, aimPoint, function(result)
+function CombatService:AiClap(character: Model, rootPart: BasePart)
+	self:_launchClap(nil, character, rootPart, function(result)
 		result.accepted = true
 		result.sequence = 0
 		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
 	end)
+end
+
+-- Returns how long it will be busy throwing.
+function CombatService:AiBarrage(
+	character: Model,
+	rootPart: BasePart,
+	rocks: number,
+	getAim: () -> Vector3?
+): number
+	self:_launchBarrage(nil, character, rootPart, rocks, getAim, function(result)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end)
+	return Config.Combat.BarrageWindupSeconds + rocks * Config.Combat.BarrageIntervalSeconds
 end
 
 function CombatService:AiBeam(
@@ -1860,7 +2172,9 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 	elseif abilityId == "quake" then
 		self:_performQuake(player, sequence)
 	elseif abilityId == "power" then
-		self:_performPower(player, sequence, payload.aimPoint)
+		self:_performPower(player, sequence)
+	elseif abilityId == "barrage" then
+		self:_performBarrage(player, sequence, payload.aimPoint)
 	elseif abilityId == "brood" then
 		self:_performBrood(player, sequence)
 	elseif abilityId == "guide" then
@@ -1993,6 +2307,7 @@ function CombatService:Start()
 	table.insert(
 		self._connections,
 		RunService.Heartbeat:Connect(function(deltaTime)
+			self:_pulse(os.clock())
 			self._trampleAccumulator += deltaTime
 			if self._trampleAccumulator >= Config.Combat.TrampleIntervalSeconds then
 				self._trampleAccumulator = 0

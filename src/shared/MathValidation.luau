@@ -22,6 +22,12 @@ function MathValidation.IsFiniteVector3(value: any): boolean
 		and math.abs(value.Z) < math.huge
 end
 
+function MathValidation.IsFiniteCFrame(value: any): boolean
+	return typeof(value) == "CFrame"
+		and MathValidation.IsFiniteVector3(value.Position)
+		and MathValidation.IsFiniteVector3(value.LookVector)
+end
+
 function MathValidation.NormalizeFiniteDirection(value: any): Vector3?
 	if not MathValidation.IsFiniteVector3(value) then
 		return nil

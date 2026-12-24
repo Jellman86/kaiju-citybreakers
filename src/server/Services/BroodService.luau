@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -197,14 +198,16 @@ function BroodService:_hatch(
 	model.Name = mob.name
 	local root = Instance.new("Part")
 	root.Name = "Body"
-	root.Size = mob.size
+	local growth = KaijuGrowth.Level(KaijuLocator.Character())
+	local size = mob.size * (1 + BroodContract.SizePerGrowth * growth)
+	root.Size = size
 	root.Transparency = 1
 	root.Anchored = true
 	root.CanCollide = false
 	root.CanTouch = false
 	root.CastShadow = false
 	root.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
-	root.CFrame = CFrame.new(position + Vector3.new(0, mob.size.Y / 2, 0))
+	root.CFrame = CFrame.new(position + Vector3.new(0, size.Y / 2, 0))
 		* CFrame.Angles(0, self._random:NextNumber(0, math.pi * 2), 0)
 	root.Parent = model
 	model.PrimaryPart = root
@@ -215,6 +218,7 @@ function BroodService:_hatch(
 	model:SetAttribute(BroodContract.MobAttribute, mob.id)
 	model:SetAttribute(KaijuRoster.CharacterAttribute, kindId)
 	model:SetAttribute(BroodContract.BiteAttribute, 0)
+	model:SetAttribute(BroodContract.GrowthAttribute, growth)
 	CollectionService:AddTag(model, BroodContract.Tag)
 	model.Parent = folder
 	self._brood[id] = {
@@ -525,7 +529,7 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 		table.insert(filter, kaiju)
 	end
 	aheadParams.FilterDescendantsInstances = filter
-	local size = record.mob.size
+	local size = record.root.Size
 	local step = record.mob.speed * dt
 	local ahead = Workspace:Raycast(position, direction * (step + size.Z / 2 + 2), aheadParams)
 	if ahead and ahead.Normal.Y < 0.6 and not ahead.Instance:IsA("Terrain") then

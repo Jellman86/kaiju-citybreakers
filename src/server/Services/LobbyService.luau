@@ -51,7 +51,8 @@ local function createPart(
 end
 
 -- `onChoose` hears which pad somebody has just walked onto.
-function LobbyService.new(onChoose: (player: Player, pad: RolePads.Pad) -> ())
+-- `onChoose` answers false to be asked again while they stand there.
+function LobbyService.new(onChoose: (player: Player, pad: RolePads.Pad) -> boolean)
 	local self = setmetatable({}, LobbyService)
 	self._onChoose = onChoose
 	self._pads = {} :: { [string]: Vector3 }
@@ -587,10 +588,9 @@ function LobbyService:_watchPads()
 			end
 		end
 		if on ~= self._standingOn[player] then
-			self._standingOn[player] = on :: any
 			local pad = if on then RolePads.Get(on) else nil
-			if pad then
-				self._onChoose(player, pad)
+			if not pad or self._onChoose(player, pad) then
+				self._standingOn[player] = on :: any
 			end
 		end
 	end

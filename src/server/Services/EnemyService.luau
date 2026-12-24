@@ -18,6 +18,8 @@ export type Target = {
 	character: Model,
 	rootPart: BasePart,
 	userId: number,
+	-- Left standing empty: nothing that aims for itself should waste a shot on it.
+	parked: boolean?,
 }
 
 export type TargetProvider = {

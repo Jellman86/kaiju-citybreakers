@@ -75,8 +75,8 @@ end
 local function kaiju(changes: { [string]: any }): any
 	local state: { [string]: any } = {
 		input = "Keyboard",
-		specialName = "Quake",
-		powerName = "Boulder",
+		specialName = "Rocks",
+		powerName = "Quake",
 		hasUsedPower = false,
 		canCallBrood = false,
 		hasCalledBrood = false,

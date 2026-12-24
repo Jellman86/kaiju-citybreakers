@@ -3,8 +3,8 @@
 -- Every kaiju a player can choose. They share the same rig, controls and rules;
 -- what differs is the body, the pace, the toughness and the special attack.
 -- All multipliers are provisional and relative to Brontide.
-export type Special = "Beam" | "Quake"
-export type Power = "Clap" | "Boulder"
+export type Special = "Beam" | "Barrage"
+export type Power = "Clap" | "Quake"
 export type Kind = {
 	id: string,
 	name: string,
@@ -53,11 +53,11 @@ local TECTON: Kind = table.freeze({
 	id = "tecton",
 	name = "Tecton",
 	title = "Rock giant",
-	summary = "Slow and tough. Shakes whole blocks and hurls boulders.",
-	special = "Quake" :: Special,
-	specialLabel = "QUAKE",
-	power = "Boulder" :: Power,
-	powerLabel = "BOULDER",
+	summary = "Slow and tough. Hurls a storm of rocks and shakes whole blocks.",
+	special = "Barrage" :: Special,
+	specialLabel = "ROCKS",
+	power = "Quake" :: Power,
+	powerLabel = "QUAKE",
 	broodLabel = "ROCK PACK",
 	accent = Color3.fromRGB(255, 150, 56),
 	speed = 0.86,

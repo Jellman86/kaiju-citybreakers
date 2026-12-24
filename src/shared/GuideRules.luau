@@ -429,16 +429,16 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		return {
 			id = "special",
 			title = `USE YOUR {special}`,
-			detail = if special == "QUAKE"
-				then `{useSpecial}. Hits everything around you.`
+			detail = if special == "ROCKS"
+				then `{useSpecial}, then keep aiming. Each rock goes where your sights are.`
 				else `{useSpecial}, then aim. It hits whatever your sights are on.`,
 		}
 	elseif not state.hasUsedPower and inTown and isLearning then
 		return {
 			id = "power",
 			title = `TRY YOUR {power}`,
-			detail = if power == "BOULDER"
-				then `{usePower} to throw a boulder where you aim. Great against guns.`
+			detail = if power == "QUAKE"
+				then `{usePower}. It hits everything around you.`
 				else `{usePower}. It knocks missiles away and stops guns for a moment.`,
 		}
 	elseif state.canCallBrood and not state.hasCalledBrood then

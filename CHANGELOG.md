@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **From the second family playtest (version 27):**
+  - The kaiju and players could walk off the island into the sea, or drop through the ground before it had loaded. The boundary follows the coast, streaming waits for the ground, and `FallGuard` puts back anything that still falls.
+  - A commander who was down could buy units, and the repair button stayed up. Both now need somebody standing.
+  - The kaiju could use the shops, prompts and guns of the commanders.
+  - Vehicles moved in steps when the frame rate dropped. The driver's own device now moves them every frame (`VehicleDrive`) and the server checks each step.
+  - Buggy wheels turn and steer, and parked and driven vehicles stand on the ground instead of in it.
+  - Upgrades happened but could not be seen. See Added.
+  - Walking onto the commanders' pad while the title card was still closing did nothing until the player stepped off and on again.
+  - Brontide's pulse no longer spends its lightning on empty parked vehicles.
 - **From a review before the family playtest:**
   - The hand rocket said "Follows your sights" and never did. It now steers to the crosshair for as long as it flies.
   - The vehicle station counted tanks still being built, or with somebody in them, as free. GET IN could then do nothing, or buy a second one without saying so. It now offers only what can be climbed into, and never spends points under a GET IN label.
@@ -69,6 +78,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **A gunship can be shot down.** The kaiju can aim nearly straight up and down, and two direct hits from a beam or a rock destroy any aircraft. In return a gunship does 2.6 times the damage it did.
+- **The large cannon lobs a shell** in an arc that bursts over an area. Its barrel lifts to match.
+- **Tecton throws a barrage of rocks** where Brontide has a beam, and its quake is the second special move.
+- **Three guns in a city instead of six,** so a commander's own guns matter. Cities run by the computer start with better ones.
+- **More warning:** a city sees the kaiju from 640 studs and sounds an alarm when it is coming your way.
 - **Commanders aim over the shoulder** on every device. Holding L2, LT or the right mouse button moves the camera in, narrows the view and slows the stick.
 - **Buying means going there.** Units and weapons are sold at a console beside the factory and vehicles at a station next to it, instead of from a button anywhere on the island. The station puts the player straight into a vehicle, and one button gets them out.
 - **Controls shown are the controls in hand.** PlayStation, Xbox, keyboard and touch each see their own buttons and nothing else, with a D-pad diagram on controllers and larger text on a television. Attacks and vehicles use Roblox's Input Action System.
@@ -86,6 +100,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Upgrades you can see:** each of the kaiju's upgrades grows something on its body and changes how its attacks look, hatchlings grow with it, and guns gain armour at tier 2 and glowing coils at tier 3.
+- **New effects for three upgrades:** a smash sends out a shock ring, the beam and rocks get stronger and larger, and lightning jumps to the nearest vehicle by itself.
 - A real page on Roblox: an icon, five pictures with descriptions for screen readers, and a description of the game as it is now. A server now holds 6 players, as designed, instead of 12.
 - **Packs:** a kaiju spends the energy it eats on a pack that hunts guns, units and commanders, and brings back more energy. Brontide calls Zaplings and a flying Stormwing, Tecton calls Craglings and exploding Rumblers. They are easy to shoot and worth points.
 - **Kaiju have their own moves:** Brontide's thunderclap stuns, Tecton throws a boulder at the crosshair.

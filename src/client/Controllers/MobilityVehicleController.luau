@@ -6,8 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Driving = require(script.Parent.Parent.Driving)
+local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 
 local KEY = Enum.KeyCode
 local player = Players.LocalPlayer
@@ -23,11 +26,9 @@ function MobilityVehicleController.new(mobilityRemote: RemoteEvent)
 	self._seat = nil :: VehicleSeat?
 	self._pad = nil :: any
 	self._reversing = false
+	self._piloting = false
 	self._accumulator = 0
 	self._seatRetryAt = 0
-	self._lastThrottle = 0
-	self._lastSteer = 0
-	self._lastClimb = 0
 	self._connections = {} :: { RBXScriptConnection }
 	return self
 end
@@ -110,6 +111,10 @@ function MobilityVehicleController:_unbind()
 		self._pad = nil
 	end
 	self._reversing = false
+	if self._piloting then
+		self._piloting = false
+		PilotedVehicle.End()
+	end
 end
 
 -- Throttle, steering and climb, from whatever is in the player's hands.
@@ -126,7 +131,7 @@ function MobilityVehicleController:_read(): (number, number, number)
 		return trigger, stick.X, climb
 	end
 	local throttle, steer, reversing =
-		Driving.Steer(stick, seat.CFrame.LookVector, self._reversing, false)
+		Driving.Steer(stick, seat.CFrame.LookVector, self._reversing, self._kind ~= "ArcadeHeli")
 	self._reversing = reversing
 	return throttle, steer, climb
 end
@@ -146,10 +151,32 @@ function MobilityVehicleController:_refresh()
 	self._kind = if type(kindRaw) == "string" then kindRaw else ""
 	self._seat = self:_findSeat(id)
 	self._seatRetryAt = os.clock() + 0.5
-	self._lastThrottle = 0
-	self._lastSteer = 0
-	self._lastClimb = 0
 	self:_bind()
+	self:_takeWheel()
+end
+
+-- The vehicle itself moves on this device; see PilotedVehicle.
+function MobilityVehicleController:_takeWheel()
+	local seat = self._seat
+	local vehicle = seat and seat:FindFirstAncestorOfClass("Model")
+	if not vehicle then
+		return
+	end
+	local flying = self._kind == "ArcadeHeli"
+	self._piloting = true
+	PilotedVehicle.Begin(vehicle, {
+		kind = if flying then "Copter" else "Buggy",
+		speed = if flying then VehicleDrive.CopterSpeed else VehicleDrive.BuggySpeed,
+	}, function()
+		local throttle, steer, climb = self:_read()
+		return {
+			throttle = throttle,
+			steer = steer,
+			climb = climb,
+			move = Vector3.zero,
+			aim = Vector3.zero,
+		}
+	end)
 end
 
 function MobilityVehicleController:Start()
@@ -183,33 +210,16 @@ function MobilityVehicleController:Start()
 			if not self._seat and now >= self._seatRetryAt then
 				self._seatRetryAt = now + 0.5
 				self._seat = self:_findSeat(self._vehicleId)
+				self:_takeWheel()
 			end
-			local throttle, steer, climb = self:_read()
-			local active = throttle ~= 0 or steer ~= 0 or climb ~= 0
-			-- Starting, stopping and climbing go at once. A stick is never quite
-			-- still, so the rest goes at a steady pace.
-			local sudden = climb ~= self._lastClimb
-				or active
-					~= (self._lastThrottle ~= 0 or self._lastSteer ~= 0 or self._lastClimb ~= 0)
-			local changed = math.abs(throttle - self._lastThrottle)
-					+ math.abs(steer - self._lastSteer)
-				> 0.02
 			self._accumulator += dt
-			if
-				sudden
-				or (changed and self._accumulator >= 0.08)
-				or (active and self._accumulator >= 0.25)
-			then
-				self._accumulator = 0
-				self._lastThrottle = throttle
-				self._lastSteer = steer
-				self._lastClimb = climb
+			local pose = PilotedVehicle.Pose()
+			if pose and self._accumulator >= Config.Factories.VehicleControlSendIntervalSeconds then
+				self._accumulator %= Config.Factories.VehicleControlSendIntervalSeconds
 				self._remote:FireServer({
 					action = "input",
 					vehicleId = self._vehicleId,
-					throttle = throttle,
-					steer = steer,
-					altitude = climb,
+					pose = pose,
 				})
 			end
 		end)

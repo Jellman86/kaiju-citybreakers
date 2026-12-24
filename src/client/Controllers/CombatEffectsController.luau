@@ -70,7 +70,7 @@ function CombatEffectsController:_handle(payload: any)
 		CombatVisuals.CommanderShot(payload.weapon, from, target, hit)
 	elseif kind == "basic" and target then
 		local function land()
-			CombatVisuals.SmashImpact(target, hit)
+			CombatVisuals.SmashImpact(character, target, hit)
 			CameraShake.AddAt(target, 0.35, 260)
 		end
 		if character then
@@ -90,7 +90,7 @@ function CombatEffectsController:_handle(payload: any)
 			CombatVisuals.Quake(shaker, center)
 		end)
 	elseif kind == "chargeImpact" and target then
-		CombatVisuals.Flash(target, Color3.fromRGB(255, 147, 61), 5)
+		CombatVisuals.ChargeImpact(character, target)
 	elseif kind == "beamStart" and character then
 		local attacker = self:_attacker(payload.userId)
 		attacker.poser:Play(character, "Beam")
@@ -100,10 +100,21 @@ function CombatEffectsController:_handle(payload: any)
 		self:_attacker(payload.userId).poser:Play(clapper, "Clap", function()
 			CombatVisuals.Clap(clapper)
 		end)
-	elseif kind == "boulderLift" and character then
-		CombatVisuals.BoulderLift(character)
-		self:_attacker(payload.userId).poser:Play(character, "Throw")
+	elseif kind == "barrageLift" and character then
+		CombatVisuals.BarrageLift(character, payload.seconds or Config.Combat.BarrageRocks)
+		self:_attacker(payload.userId).poser:Play(character, "Raise")
+	elseif kind == "barrageEnd" and character then
+		CombatVisuals.BarrageDrop(character)
+		self:_attacker(payload.userId).poser:Release()
+	elseif kind == "pulse" and origin and target then
+		CombatVisuals.Pulse(character, origin, target)
 	elseif kind == "boulder" and origin and target and payload.velocity then
+		if character then
+			local root = character.PrimaryPart
+			local left = root ~= nil and root.CFrame:PointToObjectSpace(origin).X < 0
+			self:_attacker(payload.userId).poser
+				:Play(character, if left then "TossLeft" else "TossRight")
+		end
 		CombatVisuals.Boulder(character, origin, payload.velocity, target, payload.seconds or 1)
 	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Play("Roar", origin)

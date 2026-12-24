@@ -24,6 +24,12 @@ local TEXT = rgb(241, 245, 249)
 local PANEL = rgb(13, 18, 28)
 local HEAD_HEIGHT = 56
 local NOTICE_SECONDS = 3.5
+-- The siren: how near, how fast it has to be coming, and how long before it can
+-- sound again for the same city.
+local ALARM_DISTANCE = 1250
+local ALARM_CLOSING = 12
+local ALARM_LOOK_SECONDS = 1.2
+local ALARM_REST_SECONDS = 50
 
 local player = Players.LocalPlayer
 
@@ -39,6 +45,9 @@ function KaijuIntelController.new(roundController: any)
 		_noticeUntil = 0,
 		_wasSpotted = false,
 		_known = false,
+		_alarmedAt = -math.huge,
+		_lookedAt = 0,
+		_lookedDistance = nil :: number?,
 		_connection = nil :: RBXScriptConnection?,
 	}, KaijuIntelController)
 end
@@ -147,6 +156,42 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		and not PlayerRole.IsSpectator(player)
 end
 
+-- Tells a commander that it is their own city it is coming for.
+function KaijuIntelController:_watchCity(report: KaijuIntel.Report?, snapshot: any)
+	local cityId = player:GetAttribute("AssignedCityId")
+	if not report or not report.spotted or not PlayerRole.IsHuman(player) then
+		self._lookedDistance = nil
+		return
+	end
+	local now = os.clock()
+	if now - self._lookedAt < ALARM_LOOK_SECONDS then
+		return
+	end
+	local elapsed = now - self._lookedAt
+	self._lookedAt = now
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.cityId ~= cityId then
+			continue
+		end
+		local distance = ((core.position - report.position) * Vector3.new(1, 0, 1)).Magnitude
+		local before = self._lookedDistance
+		self._lookedDistance = distance
+		local closing = if before then (before - distance) / elapsed else 0
+		if
+			distance < ALARM_DISTANCE
+			and distance > 260
+			and closing > ALARM_CLOSING
+			and now - self._alarmedAt > ALARM_REST_SECONDS
+		then
+			self._alarmedAt = now
+			self:_say(`KAIJU HEADING FOR {string.upper(core.displayName)}!`, RED)
+			self._noticeUntil = now + NOTICE_SECONDS * 2
+			Sfx.Play("Alarm")
+		end
+		return
+	end
+end
+
 function KaijuIntelController:Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "KaijuIntelHud"
@@ -176,6 +221,9 @@ function KaijuIntelController:Start()
 		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
 		self:_updateMarker(report)
 		self:_updateNotices(report)
+		if snapshot then
+			self:_watchCity(report, snapshot)
+		end
 	end)
 end
 

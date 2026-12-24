@@ -24,7 +24,16 @@ type Clip = { keys: { Key }, impactAt: number?, holdAt: number? }
 type Limb = { part: BasePart, motors: { Motor6D } }
 type Rig = { character: Model, shell: Instance, limbs: { [string]: Limb }, head: Motor6D? }
 
-export type ClipName = "Smash" | "Charge" | "Beam" | "Quake" | "Roar" | "Clap" | "Throw"
+export type ClipName =
+	"Smash"
+	| "Charge"
+	| "Beam"
+	| "Quake"
+	| "Roar"
+	| "Clap"
+	| "Raise"
+	| "TossLeft"
+	| "TossRight"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -79,6 +88,28 @@ local SMASH_UP = pose(v3(14, 0, 0), v3(6, 0, 0), v3(132, 0, 14), v3(30, 0, 0), v
 local SMASH_DOWN = pose(v3(-30, 0, 0), v3(20, 0, 0), v3(48, 0, -8), v3(6, 0, 0), v3(18, 0, 0))
 local QUAKE_UP = pose(v3(22, 0, 0), v3(14, 0, 0), v3(138, 0, 16), v3(16, 0, 0), v3(-20, 0, 0))
 local QUAKE_DOWN = pose(v3(-46, 0, 0), v3(34, 0, 0), v3(42, 0, 10), v3(0, 0, 0), v3(20, 0, 0))
+
+local LIFTED = pose(v3(12, 0, 0), v3(8, 0, 0), v3(120, 0, 34), v3(34, 0, 0))
+-- One shoulder, then the other: thrown from the waist, then back up for the next.
+local function toss(side: number): Clip
+	return {
+		holdAt = 0.33,
+		keys = {
+			{
+				at = 0.1,
+				pose = pose(
+					v3(-24, 34 * side, 0),
+					v3(14, -20 * side, 0),
+					v3(66, 0, 2),
+					v3(4, 0, 0)
+				),
+				ease = easeOut,
+			},
+			{ at = 0.33, pose = LIFTED, ease = smooth },
+			{ at = 0.8, pose = REST, ease = smooth },
+		},
+	}
+end
 
 local CLIPS: { [string]: Clip } = {
 	Smash = {
@@ -156,33 +187,21 @@ local CLIPS: { [string]: Clip } = {
 			{ at = combat.ClapWindupSeconds + 0.7, pose = REST, ease = smooth },
 		},
 	},
-	-- Digs both hands in, heaves the rock overhead and hurls it.
-	Throw = {
-		impactAt = combat.BoulderWindupSeconds,
+	-- Digs both hands in and hauls the street up with them, then holds it there.
+	Raise = {
+		holdAt = combat.BarrageWindupSeconds,
 		keys = {
 			{
-				at = combat.BoulderWindupSeconds * 0.36,
+				at = combat.BarrageWindupSeconds * 0.4,
 				pose = pose(v3(-44, 0, 0), v3(30, 0, 0), v3(46, 0, 6), v3(8, 0, 0)),
 				ease = easeOut,
 			},
-			{
-				at = combat.BoulderWindupSeconds * 0.84,
-				pose = pose(v3(24, 0, 0), v3(10, 0, 0), v3(158, 0, 4), v3(22, 0, 0)),
-				ease = smooth,
-			},
-			{
-				at = combat.BoulderWindupSeconds,
-				pose = pose(v3(-26, 0, 0), v3(18, 0, 0), v3(76, 0, 2), v3(4, 0, 0)),
-				ease = easeIn,
-			},
-			{
-				at = combat.BoulderWindupSeconds + 0.16,
-				pose = pose(v3(-34, 0, 0), v3(24, 0, 0), v3(40, 0, 6), v3(4, 0, 0)),
-				ease = easeOut,
-			},
-			{ at = combat.BoulderWindupSeconds + 0.6, pose = REST, ease = smooth },
+			{ at = combat.BarrageWindupSeconds, pose = LIFTED, ease = smooth },
+			{ at = combat.BarrageWindupSeconds + 0.6, pose = REST, ease = smooth },
 		},
 	},
+	TossLeft = toss(-1),
+	TossRight = toss(1),
 	Quake = {
 		impactAt = combat.QuakeWindupSeconds,
 		keys = {

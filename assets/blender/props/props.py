@@ -5,7 +5,8 @@ boards and button) on one shared texture sheet.
 
 JOB is `build` (meshes, layout, manifest), then `C`, `N` and `R` to bake one map each, then
 `pack` for the GLB and `shots` for the preview. The maps do not depend on each other.
-SET=weapons in the environment makes what commanders carry instead, on a sheet of its own.
+SET=weapons in the environment makes what commanders carry instead, and SET=arsenal the buggy,
+the parts that upgraded guns and evolved kaiju grow, and the bomber, each on a sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -50,6 +51,7 @@ class Prop:
 
     def add(self, bm, mat, bevel=0.0, smooth=False):
         if bevel:
+            bm.normal_update()  # A turned box still has its old normals, and the bevel would go outwards.
             edges = [e for e in bm.edges if e.is_manifold and e.calc_face_angle(0) > 0.6]
             bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, affect="EDGES", profile=0.5, clamp_overlap=True)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
@@ -484,10 +486,239 @@ def launcher():
     return [p, g]
 
 
-MAKERS = {"props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher)}
+def ring_wall(p, mat, r0, r1, h0, h1, a0, a1, lean=0.0, bevel=0.1, steps=6):
+    """A curved slab standing on a circle, from angle a0 to a1."""
+    bm = bmesh.new()
+    cols = []
+    for i in range(steps + 1):
+        a = a0 + (a1 - a0) * i / steps
+        c, s = math.cos(a), math.sin(a)
+        cols.append([bm.verts.new((r * c, r * s, z)) for r, z in ((r0, h0), (r1, h0), (r1 - lean, h1), (r0 - lean, h1))])
+    for x, y in zip(cols, cols[1:]):
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((x[i], y[i], y[j], x[j]))
+    bm.faces.new(cols[0]); bm.faces.new(cols[-1][::-1])
+    return p.add(bm, mat, bevel)
+
+
+def buggy():
+    """Stands on its wheels at z = 0. The wheels are props of their own, so they can turn."""
+    p, g = Prop("Buggy"), Prop("Buggy_Glow")
+    # Tub and floor, narrow at the nose.
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((2.5, 4.6, 1.5), (2.7, -4.9, 1.5), (2.9, 3.4, 2.5), (3.05, -4.6, 2.6), (1.9, 6.3, 1.8), (1.8, 6.4, 2.4))], "blue", 0.16)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((2.35, 2.2, 2.4), (2.2, 5.9, 2.3), (2.1, 2.3, 3.5), (1.75, 5.7, 2.75))], "blue", 0.14)
+    p.box((1.1, 3.0, 0.1), (0, 4.1, 3.2), "white", rot=(-11.5, 0, 0), bevel=0.02)
+    p.box((1.5, 0.9, 0.3), (0, 3.4, 3.5), "dark", rot=(-11, 0, 0), bevel=0.06)
+    # Cockpit well, seats and wheel.
+    p.box((4.4, 4.0, 0.3), (0, -0.4, 2.7), "dark", bevel=0.05)
+    for s in (-1, 1):
+        p.box((1.6, 1.6, 0.5), (s * 1.1, -0.6, 3.0), "rubber", bevel=0.15)
+        p.box((1.6, 0.5, 2.0), (s * 1.1, -1.55, 4.0), "rubber", rot=(-12, 0, 0), bevel=0.16, taper=(0.8, 0.9))
+        p.box((1.3, 0.12, 0.3), (s * 1.1, -1.22, 4.6), "red", rot=(-12, 0, 0), bevel=0.02)
+        # Sills, door bars.
+        p.box((0.5, 4.6, 0.7), (s * 2.75, -0.4, 2.75), "gun", bevel=0.1)
+        p.pipe([(s * 2.75, 2.1, 3.0), (s * 2.8, 0.6, 3.75), (s * 2.75, -1.9, 3.9)], 0.13, "steel", 8)
+    p.lathe([(0.52, 0), (0.6, 0.06), (0.52, 0.12), (0.44, 0.06)], (-1.1, 1.15, 3.95), "rubber", 14, rot=(62, 0, 0))
+    p.pipe([(-1.1, 1.15, 3.95), (-1.1, 1.9, 3.5)], 0.08, "steel", 6)
+    # Roll cage.
+    for s in (-1, 1):
+        p.pipe([(s * 2.35, 2.3, 3.3), (s * 2.05, 0.9, 6.0), (s * 2.05, -2.0, 6.25), (s * 2.5, -4.4, 2.8)], 0.17, "steel", 8)
+        p.pipe([(s * 2.05, -1.9, 6.25), (s * 2.45, -2.1, 2.8)], 0.15, "steel", 8)
+        p.pipe([(s * 2.05, -1.9, 6.1), (-s * 2.35, -2.05, 3.2)], 0.1, "steel", 6)
+    for y, z in ((0.9, 6.0), (-0.5, 6.18), (-2.0, 6.25)):
+        p.pipe([(-2.05, y, z), (2.05, y, z)], 0.15, "steel", 8)
+    p.box((3.6, 2.5, 0.12), (0, -0.55, 6.32), "blue", rot=(-3, 0, 0), bevel=0.05)
+    # Lamps on the roof bar and the nose.
+    p.box((3.3, 0.35, 0.5), (0, 1.0, 6.4), "dark", bevel=0.06)
+    for x in (-1.15, -0.4, 0.4, 1.15):
+        g.lathe([(0.21, 0), (0, 0.05)], (x, 1.18, 6.4), "white", 10, rot=(-90, 0, 0))
+    for s in (-1, 1):
+        p.lathe([(0.5, -0.3), (0.56, 0), (0.48, 0.12)], (s * 1.45, 5.75, 3.0), "dark", 12, rot=(-90, 0, 0))
+        g.lathe([(0.42, 0.06), (0, 0.16)], (s * 1.45, 5.75, 3.0), "white", 12, rot=(-90, 0, 0))
+        g.box((0.7, 0.08, 0.26), (s * 1.9, -5.03, 2.35), "white", bevel=0)
+    # Engine out the back, with pipes and a spare wheel.
+    p.box((2.6, 2.0, 1.5), (0, -3.6, 3.5), "gun", bevel=0.18)
+    for s in (-1, 1):
+        for y in (-3.1, -3.6, -4.1):
+            p.box((0.7, 0.32, 0.8), (s * 0.85, y, 4.4), "steel", rot=(0, s * 18, 0), bevel=0.05)
+        p.pipe([(s * 1.4, -3.4, 3.7), (s * 1.9, -4.4, 3.8), (s * 1.75, -5.6, 4.4)], 0.23, "brass", 8)
+        # Mudguards over all four wheels, and the arms that hold them.
+        for y in (3.75, -3.6):
+            bm = bmesh.new()
+            cols = []
+            for i in range(8):
+                a = math.radians(18 + i / 7 * 144)
+                cols.append([bm.verts.new((s * x, y + r * math.cos(a), 1.75 + r * math.sin(a))) for x, r in ((2.75, 2.3), (4.5, 2.3), (4.5, 2.12), (2.75, 2.12))])
+            for u, v in zip(cols, cols[1:]):
+                for k in range(4):
+                    m = (k + 1) % 4
+                    bm.faces.new((u[k], v[k], v[m], u[m]))
+            bm.faces.new(cols[0]); bm.faces.new(cols[-1][::-1])
+            p.add(bm, "white", 0)
+            for dy in (-0.7, 0.7):
+                p.pipe([(s * 2.3, y + dy, 2.0), (s * 3.3, y, 1.75)], 0.13, "steel", 6)
+            p.lathe([(0.26, 0), (0.26, 1.5)], (s * 2.7, y, 2.0), "brass", 8, rot=(0, s * -14, 0))
+    p.pipe([(-2.2, 6.2, 1.6), (-1.2, 7.0, 1.7), (1.2, 7.0, 1.7), (2.2, 6.2, 1.6)], 0.2, "steel", 8)
+    p.box((2.4, 0.4, 0.2), (0, 6.75, 1.35), "hazard", bevel=0.04)
+    p.pipe([(1.9, -4.3, 3.0), (1.95, -4.5, 6.6), (1.95, -4.9, 8.6)], 0.05, "rubber", 5)
+    p.hull([(1.95, -4.9, 8.6), (1.95, -4.85, 7.8), (1.95, -6.2, 8.1), (2.0, -4.9, 8.6), (2.0, -4.85, 7.8), (2.0, -6.2, 8.1)], "hazard", 0)
+    # The wheel turns about X.
+    w = Prop("BuggyWheel")
+    w.lathe([(1.0, -0.72), (1.45, -0.78), (1.66, -0.6), (1.7, 0), (1.66, 0.6), (1.45, 0.78), (1.0, 0.72)], (0, 0, 0), "rubber", 22, rot=(0, 90, 0))
+    for i in range(16):
+        a = i / 16 * 2 * math.pi
+        for side in (-1, 1):
+            b = a + side * 0.1
+            w.box((0.72, 0.34, 0.2), (side * 0.4, 1.68 * math.cos(b), 1.68 * math.sin(b)), "rubber", rot=(math.degrees(b) - 90, 0, side * 22), bevel=0.03)
+    for side in (-1, 1):
+        w.lathe([(1.12, 0.7), (1.12, 0.84), (1.0, 0.86), (0.94, 0.76), (0, 0.76)], (0, 0, 0), "steel", 20, rot=(0, side * 90, 0))
+        w.lathe([(0.36, 0.7), (0.36, 0.98), (0.2, 1.08), (0, 1.08)], (0, 0, 0), "brass", 8, rot=(0, side * 90, 0))
+        for i in range(5):
+            a = i / 5 * 2 * math.pi
+            w.box((0.2, 0.36, 0.72), (side * 0.84, 0.62 * -math.sin(a), 0.62 * math.cos(a)), "white", rot=(math.degrees(a), 0, 0), bevel=0.04)
+    return [p, g, w]
+
+
+def gun_armour():
+    """Round a gun once it has been upgraded: a wall of plates, and later a pair of coils."""
+    p, g = Prop("GunArmour"), Prop("GunArmour_Glow")
+    ring_wall(p, "dark", 9.9, 12.0, 0, 1.0, 0, 2 * math.pi, bevel=0, steps=36)
+    for i in range(6):
+        a = math.radians(i * 60 + 30)
+        half = math.radians(24)
+        front = i == 1
+        top = 4.2 if front else 7.0 if i in (0, 2) else 8.2
+        ring_wall(p, "gun", 10.6, 11.7, 0.9, top, a - half, a + half, lean=-0.8, bevel=0.14)
+        ring_wall(p, "white", 11.75, 12.05, 2.0, top - 1.0, a - half * 0.72, a + half * 0.72, lean=-0.75, bevel=0.06)
+        ring_wall(p, "hazard", 11.4, 12.4, 1.0, 1.7, a - half * 0.9, a + half * 0.9, lean=0, bevel=0.05)
+        ring_wall(g, "white", 12.0, 12.35, top * 0.52, top * 0.52 + 0.5, a - half * 0.5, a + half * 0.5, lean=-0.4, bevel=0, steps=4)
+        # Struts behind, and a bolt at each corner.
+        c, s = math.cos(a), math.sin(a)
+        p.pipe([(9.6 * c, 9.6 * s, 0.8), (10.9 * c, 10.9 * s, top * 0.7)], 0.35, "steel", 6)
+        for d in (-0.8, 0.8):
+            for h in (2.6, top - 1.5):
+                b = a + half * d * 0.75
+                r = 12.0 + 0.8 * (h / top)
+                p.lathe([(0.26, 0), (0.26, 0.16), (0, 0.24)], (r * math.cos(b), r * math.sin(b), h), "brass", 6, rot=(0, 90, math.degrees(b)))
+    c, k = Prop("GunCoils"), Prop("GunCoils_Glow")
+    for s in (-1, 1):
+        x, y = s * 9.4, -8.2
+        c.lathe([(2.5, 0), (2.5, 1.2), (1.7, 2.0), (1.2, 2.4), (1.2, 13.0), (1.6, 13.3), (1.6, 14.0), (0.9, 14.6), (0, 14.6)], (x, y, 0), "gun", 12)
+        for j in range(5):
+            z = 3.6 + j * 2.0
+            c.lathe([(1.3, z - 0.35), (2.3 - j * 0.12, z - 0.2), (2.3 - j * 0.12, z + 0.2), (1.3, z + 0.35)], (x, y, 0), "brass", 14)
+            k.lathe([(1.32, z + 0.55), (1.75, z + 0.75), (1.75, z + 1.25), (1.32, z + 1.45)], (x, y, 0), "white", 14)
+        k.lathe([(0, 14.6), (0.9, 15.0), (1.3, 16.0), (0.9, 17.0), (0, 17.4)], (x, y, 0), "white", 12)
+        for a in (0.6, 2.7, 4.8):
+            c.pipe([(x + 1.3 * math.cos(a), y + 1.3 * math.sin(a), 13.8), (x + 2.1 * math.cos(a), y + 2.1 * math.sin(a), 15.6), (x + 1.2 * math.cos(a), y + 1.2 * math.sin(a), 17.9)], 0.26, "steel", 6, tip=0.3)
+        c.pipe([(x, y, 2.2), (x * 0.8, y * 0.5, 4.2), (x * 0.45, y * 0.2, 5.2)], 0.45, "rubber", 8)
+        c.box((3.4, 3.4, 0.9), (x, y, 0.45), "hazard", bevel=0.12)
+    return [p, g, c, k]
+
+
+def shard(p, at, tip, wide, mat, rng, sides=5):
+    """A crystal or a broken spike, from a base to a point."""
+    at, tip = Vector(at), Vector(tip)
+    d = (tip - at)
+    u = d.cross(Vector((0.21, 0.37, 0.9))).normalized()
+    w = d.normalized().cross(u)
+    points = [tip + u * wide * 0.06, tip - u * wide * 0.06, tip + w * wide * 0.07]
+    for k in range(sides):
+        a = 2 * math.pi * k / sides + rng.uniform(-0.2, 0.2)
+        points.append(at + (u * math.cos(a) + w * math.sin(a)) * wide * 0.36)
+        points.append(at + d * rng.uniform(0.5, 0.68) + (u * math.cos(a) + w * math.sin(a)) * wide * rng.uniform(0.42, 0.52))
+    p.hull(points, mat, 0.04)
+
+
+def growths():
+    """What an evolved kaiju grows, one kind for each upgrade. Units are the 4x avatar's."""
+    rng = random.Random(8)
+    # Seismic Smash: a mace of stone over the fist.
+    a, ag = Prop("GrowthFist"), Prop("GrowthFist_Glow")
+    for x, y, z, tx, ty, tz, w in ((-2.0, 1.6, 0.2, -3.0, 5.6, -0.6, 2.4), (0.1, 2.2, 0.3, 0.1, 7.0, -0.5, 2.9), (2.1, 1.6, 0.2, 3.2, 5.5, -0.7, 2.4), (-2.7, 0.0, 0.5, -5.6, 1.6, 0.6, 2.2), (2.7, 0.0, 0.5, 5.6, 1.6, 0.6, 2.2)):
+        shard(a, (x, y, z), (tx, ty, tz), w, "bone", rng)
+    a.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((3.0, 2.0, 0.6), (3.3, -1.6, 0.7), (2.2, 2.4, 2.2), (2.6, -1.8, 2.5), (1.0, 3.0, 1.2), (2.9, 0.0, -0.6))], "stone", 0.12)
+    for x in (-1.3, 0, 1.3):
+        ag.box((0.42, 3.4, 0.4), (x, 0.4, 2.32), "white", rot=(-2, 0, x * 6), bevel=0)
+    # Focused Power: tall crystals down the back.
+    b, bg = Prop("GrowthCrystal"), Prop("GrowthCrystal_Glow")
+    b.hull([(3.0 * math.cos(t), 2.3 * math.sin(t), h) for t in (0, 1, 2, 3.1, 4.1, 5.2) for h in (-1.2, 0.5)] + [(0, 0, 1.4)], "basalt", 0.12)
+    for x, y, tx, ty, tz, w in ((0, 0, 0.4, -2.6, 11.5, 3.1), (-1.6, 0.6, -3.6, -0.8, 7.6, 2.3), (1.7, 0.4, 3.9, -1.2, 8.4, 2.4), (0.4, 1.4, 0.9, 2.2, 5.6, 1.9), (-0.6, -1.4, -1.4, -4.6, 6.2, 2.0)):
+        shard(bg, (x, y, 0), (tx, ty, tz), w, "white", rng, 6)
+    # Mineral Hide: three slabs of rock, one lapping over the next. Outside is +X.
+    c = Prop("GrowthPlate")
+    for i, (z, wide, tall, out_) in enumerate(((-3.1, 5.4, 4.2, 0.2), (0.0, 6.6, 4.6, 0.9), (3.3, 7.6, 5.0, 1.6))):
+        points = []
+        for y, zz, x in ((-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (-0.42, 0.5, 0.2), (0.42, 0.5, 0.2), (-0.24, -0.62, 0.9), (0.26, -0.6, 0.9), (0.0, 0.1, 1.7), (-0.2, 0.55, 1.2), (0.22, 0.52, 1.2)):
+            for t in (0, 0.9):
+                points.append((out_ + x * 1.1 + t, y * wide + rng.uniform(-0.2, 0.2), z + zz * tall + rng.uniform(-0.2, 0.2)))
+        c.hull(points, ("basalt", "stone", "basalt")[i], 0.14)
+    shard(c, (3.0, 1.1, 4.4), (5.0, 1.9, 8.4), 2.2, "stone", rng)
+    shard(c, (3.0, -1.3, 4.2), (4.8, -2.4, 7.2), 1.9, "basalt", rng)
+    # Core Feast: a stolen reactor, held in ribs. Out of the body is +Y.
+    d, dg = Prop("GrowthCore"), Prop("GrowthCore_Glow")
+    d.lathe([(3.6, -0.6), (3.7, 0.5), (3.0, 1.1), (2.6, 0.7), (2.6, -0.6)], (0, 0, 0), "gun", 18, rot=(-90, 0, 0))
+    dg.lathe([(2.6, 0.2), (2.2, 1.3), (1.2, 2.0), (0, 2.2)], (0, 0, 0), "white", 16, rot=(-90, 0, 0))
+    for i in range(6):
+        t = math.radians(i * 60 + 30)
+        co, si = math.cos(t), math.sin(t)
+        d.pipe([(4.4 * co, -0.4, 4.4 * si), (3.9 * co, 1.5, 3.9 * si), (2.5 * co, 2.7, 2.5 * si), (1.2 * co, 2.9, 1.2 * si)], 0.62, "bone", 7, tip=0.2)
+    # Titanic Stride: blades swept back off the calf. Back is -Y.
+    e, eg = Prop("GrowthSpur"), Prop("GrowthSpur_Glow")
+    for z, reach, rise, w in ((2.0, 7.2, 4.8, 2.5), (-0.4, 6.0, 2.6, 2.2), (-2.6, 4.4, 1.0, 1.8)):
+        e.hull([(x, y, h) for x in (-0.42, 0.42) for y, h in ((0.6, z - w * 0.5), (0.6, z + w * 0.55), (-reach * 0.55, z + rise * 0.55 + w * 0.42))] + [(0, -reach, z + rise)], "bone", 0.08)
+        for s in (-1, 1):
+            eg.hull([(s * (0.44 + t), y, h) for t in (0, 0.1) for y, h in ((-0.2, z - 0.25), (-0.2, z + 0.25), (-reach * 0.68, z + rise * 0.66 + 0.1), (-reach * 0.62, z + rise * 0.62 + 0.35))], "white", 0)
+    e.box((2.3, 1.5, 7.4), (0, 0.7, -0.2), "basalt", bevel=0.3, taper=(0.8, 0.9))
+    # Skybreaker Pulse: forked rods that stand up off the shoulders.
+    f, fg = Prop("GrowthRod"), Prop("GrowthRod_Glow")
+    f.lathe([(2.1, -0.8), (2.2, 0.6), (1.3, 1.6), (0.9, 2.2), (0.7, 8.0), (1.0, 8.4), (1.0, 9.0), (0, 9.3)], (0, 0, 0), "basalt", 9)
+    for i in range(3):
+        t = i * 2.0944 + 0.5
+        co, si = math.cos(t), math.sin(t)
+        f.pipe([(0.6 * co, 0.6 * si, 8.6), (2.2 * co, 2.2 * si, 10.2), (2.3 * co, 2.3 * si, 12.0), (1.1 * co, 1.1 * si, 14.0)], 0.42, "bone", 6, tip=0.15)
+    for z in (3.2, 4.8, 6.4):
+        fg.lathe([(0.8, z - 0.2), (1.45, z - 0.1), (1.45, z + 0.1), (0.8, z + 0.2)], (0, 0, 0), "white", 12)
+    fg.lathe([(0, 10.0), (0.9, 10.5), (1.15, 11.3), (0.9, 12.1), (0, 12.6)], (0, 0, 0), "white", 10)
+    return [a, ag, b, bg, c, d, dg, e, eg, f, fg]
+
+
+def bomber():
+    """Comes in from off the map: a fat body, long wings and four engines."""
+    p, g = Prop("Bomber"), Prop("Bomber_Glow")
+    along = (-90, 0, 0)
+    p.lathe([(0, -21), (0.7, -20.6), (1.5, -15), (2.7, -7), (3.1, 0), (3.1, 9), (2.8, 13), (1.9, 16), (0.9, 17.6), (0, 18)], (0, 0, 0), "white", 20, rot=along)
+    p.lathe([(3.13, -1.5), (3.2, -1.2), (3.2, 1.2), (3.13, 1.5)], (0, 0, 0), "red", 20, rot=along)
+    # Cockpit glass, bomb doors, a stripe.
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.5, 11.0, 2.4), (1.0, 15.4, 1.9), (1.0, 11.5, 3.6), (0.8, 13.6, 3.3), (1.7, 9.0, 2.6), (0.7, 8.8, 3.3))], "dark", 0.1)
+    p.box((2.6, 10, 0.5), (0, 0, -2.9), "gun", bevel=0.12)
+    p.box((0.12, 10.1, 0.56), (0, 0, -2.92), "dark", bevel=0)
+    for s in (-1, 1):
+        p.hull([(s * x, y, z) for x, y, z in ((2.4, 5.5, 0.6), (2.4, -4.0, 0.6), (2.4, 5.0, 1.7), (2.4, -3.8, 1.5), (30, -1.6, 2.6), (30, -5.0, 2.6), (30, -1.9, 2.95), (30, -4.9, 2.85))], "white", 0.08)
+        p.hull([(s * x, y, z) for x, y, z in ((25, -0.6, 2.2), (25, -4.9, 2.2), (25, -0.9, 3.05), (25, -4.8, 3.0), (30.4, -1.5, 2.5), (30.4, -5.0, 2.5), (30.4, -1.8, 3.1), (30.4, -4.9, 3.0))], "hazard", 0.05)
+        p.hull([(s * x, y, z) for x, y, z in ((0, -15.6, 0.3), (0, -19.6, 0.3), (0, -15.9, 1.5), (0, -19.5, 1.2), (10.5, -18.4, 1.6), (10.5, -20.6, 1.6), (10.5, -18.6, 1.9), (10.5, -20.5, 1.85))], "white", 0.06)
+        p.hull([(s * x, y, z) for x in (10.1, 10.7) for y, z in ((-17.6, 0.4), (-20.9, 0.4), (-19.2, 6.4), (-21.4, 6.2))], "red", 0.06)
+        for x, y in ((9.5, 3.6), (18.5, 1.6)):
+            z = 0.55 + (x - 2.4) / 27.6 * 1.7
+            p.lathe([(0, -7), (0.8, -6.4), (1.25, -4.6), (1.5, -1), (1.55, 1.6), (1.35, 2.3), (1.0, 2.4), (1.0, 1.4), (0, 1.4)], (s * x, y, z), "gun", 14, rot=along)
+            p.lathe([(1.56, 0.6), (1.62, 0.7), (1.62, 1.3), (1.56, 1.4)], (s * x, y, z), "red", 14, rot=along)
+            g.lathe([(0.75, -6.45), (0.6, -7.3), (0, -8.6)], (s * x, y, z), "white", 10, rot=along)
+            g.lathe([(0.95, 1.5), (0, 1.55)], (s * x, y, z), "white", 12, rot=along)
+        g.lathe([(0, -0.3), (0.35, 0), (0, 0.3)], (s * 30.5, -3.2, 2.8), "white", 8)
+    bomb = Prop("Bomb")
+    bomb.lathe([(0, 3.4), (0.7, 3.0), (1.15, 2.0), (1.25, 0.6), (1.0, -1.2), (0.6, -2.4), (0.4, -2.6), (0, -2.6)], (0, 0, 0), "gun", 14, rot=along)
+    bomb.lathe([(1.27, 0.9), (1.31, 1.0), (1.24, 1.5), (1.2, 1.55)], (0, 0, 0), "hazard", 14, rot=along)
+    for i in range(4):
+        t = i * 90 + 45
+        bomb.box((0.12, 1.5, 1.2), (0.95 * math.sin(math.radians(t)), -2.7, 0.95 * math.cos(math.radians(t))), "red", rot=(0, t, 0), bevel=0.02)
+    return [p, g, bomb]
+
+
+MAKERS = {"props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "arsenal": (buggy, gun_armour, growths, bomber)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
+DENSITY = {"Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
 def material(name):
@@ -748,14 +979,21 @@ else:
         # The small ones are shown larger than life.
         places = {"Blaster": (13, 20, 7, 7, 60), "Longshot": (0, 12, 17, 5, 60), "Launcher": (-14, 18, 6, 5, 60), "Jetpack": (-14, 10, 4.2, 3.2, 200), "Rumbler": (-5.5, 10, 3.2, 1, 20), "Stand": (6, 7, 0, 1, 0), "ButtonStand": (15, 10, 0, 1, 0),
                   "GunWreck": (-20, -10, 0, 1, 0), "RolePad": (1, -9, 0, 1, 0), "InfoBoard": (21, -10, 0, 1, -8),
-                  "Stormwing": (-2, 0, 11, 1, 24), "StormwingWingLeft": (-2, 0, 11, 1, 24), "StormwingWingRight": (-2, 0, 11, 1, 24)}
+                  "Stormwing": (-2, 0, 11, 1, 24), "StormwingWingLeft": (-2, 0, 11, 1, 24), "StormwingWingRight": (-2, 0, 11, 1, 24),
+                  "Buggy": (17, 26, 0, 1, 35), "BuggyWheel": (8, 30, 6, 1, 30), "GunArmour": (-14, 14, 0, 0.8, 200), "GunCoils": (-14, 14, 0, 0.8, 200),
+                  "GrowthFist": (28, 6, 3, 1, 150), "GrowthCrystal": (18, 4, 2, 1, 0), "GrowthPlate": (8, 8, 5, 1, 90), "GrowthCore": (30, -8, 5, 1, 0), "GrowthSpur": (4, -4, 6, 1, 80), "GrowthRod": (18, -10, 1, 1, 0),
+                  "Bomber": (-16, -30, 26, 0.9, -30), "Bomb": (-2, 26, 2, 1, 60)}
         for ob in everything:
             x, y, z, k, turn = places[ob.name.split("_")[0]]
             ob.location, ob.scale, ob.rotation_euler = (x, y, z), (k, k, k), (0, 0, math.radians(turn))
         ground = bpy.data.meshes.new("g"); ground.from_pydata([(-300, -300, 0), (300, -300, 0), (300, 300, 0), (-300, 300, 0)], [], [(0, 1, 2, 3)])
         scene.collection.objects.link(bpy.data.objects.new("g", ground))
         cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); cam.data.lens = 40; scene.collection.objects.link(cam); scene.camera = cam
-        cam.location = (0, 54, 22); cam.rotation_euler = (Vector((0, -2, 6)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        eye, mark = Vector((0, 54, 22)), Vector((0, -2, 6))
+        if os.environ.get("VIEW"):  # x,y,z,x,y,z: from where, at what
+            view = [float(v) for v in os.environ["VIEW"].split(",")]
+            eye, mark = Vector(view[:3]), Vector(view[3:])
+        cam.location = eye; cam.rotation_euler = (mark - cam.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(out, f"{TITLE}_shot.png")
         bpy.ops.render.render(write_still=True)
         say("rendered")

@@ -11,8 +11,8 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local BeamAim = {}
 
 local MAX_SIDE = math.rad(80)
-local MIN_PITCH = math.rad(-62)
-local MAX_PITCH = math.rad(48)
+local MIN_PITCH = math.rad(-86)
+local MAX_PITCH = math.rad(86)
 
 -- Where the beam leaves the body.
 function BeamAim.Mouth(character: Model): Vector3?

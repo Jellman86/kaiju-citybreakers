@@ -1,19 +1,30 @@
 --!strict
 
--- The server moves vehicles, and its updates reach a client only 20-30 times a
--- second. This draws them slightly in the past, blended between the last two
--- updates, so they glide at the client's own frame rate. It also adds the parts
--- nobody else needs to know about: spinning rotors, leaning into turns and sitting
--- on the slope of the ground.
+-- The server's updates reach a client only 20-30 times a second. This draws other
+-- people's vehicles slightly in the past, blended between the last two updates, so
+-- they glide at the client's own frame rate; the one this player drives is moved
+-- here and now by PilotedVehicle. It also adds the parts nobody else needs to know
+-- about: rotors and wheels turning, guns following their target, leaning into turns
+-- and sitting on the slope of the ground.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
-local DELAY_SECONDS = 0.1
+-- How far in the past the others are drawn: long enough to have the next update in
+-- hand, which on a slow device or a poor connection takes longer.
+local MIN_DELAY_SECONDS = 0.1
+local MAX_DELAY_SECONDS = 0.35
+local DELAY_IN_UPDATES = 2.4
+-- No news for this long means it was standing still.
+local PARKED_SECONDS = 0.3
+local WHEEL_RADIUS = 1.75
+local MAX_WHEEL_STEER = math.rad(30)
 local TELEPORT_DISTANCE = 60
 local SETTLE_SECONDS = 0.6
 local ROTOR_SPEED = 26
@@ -37,6 +48,16 @@ type Entry = {
 	offsets: { CFrame },
 	written: { CFrame },
 	rotors: { [number]: boolean },
+	-- Wheels, and whether each one steers.
+	wheels: { [number]: boolean },
+	wheelAngle: number,
+	wheelSteer: number,
+	-- A tank's gun, which follows its target by itself.
+	turretIndex: number?,
+	barrelIndex: number?,
+	aim: Vector3?,
+	-- Typical time between two updates of it.
+	gap: number,
 	flies: boolean,
 	snapshots: { Snapshot },
 	rootIndex: number,
@@ -68,6 +89,13 @@ local function build(model: Model): Entry?
 		offsets = {},
 		written = {},
 		rotors = {},
+		wheels = {},
+		wheelAngle = 0,
+		wheelSteer = 0,
+		turretIndex = nil,
+		barrelIndex = nil,
+		aim = nil,
+		gap = 0.05,
 		flies = archetype == "ArcadeHeli" or archetype == VehicleContract.Archetype.Helicopter,
 		snapshots = { { at = os.clock(), frame = root.CFrame } },
 		rootIndex = 0,
@@ -87,6 +115,12 @@ local function build(model: Model): Entry?
 			entry.written[index] = part.CFrame
 			if part.Name == "Rotor" then
 				entry.rotors[index] = true
+			elseif part.Name == "Wheel" or part.Name == "SteeringWheel" then
+				entry.wheels[index] = part.Name == "SteeringWheel"
+			elseif part.Name == "Turret" then
+				entry.turretIndex = index
+			elseif part.Name == VehicleContract.Authoring.BarrelName then
+				entry.barrelIndex = index
 			end
 			if part == root then
 				entry.rootIndex = index
@@ -105,21 +139,16 @@ local function readServer(entry: Entry, now: number)
 		if (root.Position - newest.frame.Position).Magnitude > TELEPORT_DISTANCE then
 			table.clear(snapshots)
 			entry.drawn = root
-		elseif now - newest.at > DELAY_SECONDS then
+		elseif now - newest.at > PARKED_SECONDS then
 			-- It was parked. Start the blend from now, not from when it stopped.
-			table.insert(snapshots, { at = now - 0.04, frame = newest.frame })
+			table.insert(snapshots, { at = now - entry.gap, frame = newest.frame })
+		else
+			entry.gap += (now - newest.at - entry.gap) * 0.1
 		end
 		table.insert(snapshots, { at = now, frame = root })
 		entry.lastChangeAt = now
-		while #snapshots > 8 do
+		while #snapshots > 12 do
 			table.remove(snapshots, 1)
-		end
-	end
-	local serverRoot = snapshots[#snapshots].frame
-	for index, part in entry.parts do
-		if not entry.rotors[index] and part.CFrame ~= entry.written[index] then
-			entry.offsets[index] = serverRoot:ToObjectSpace(part.CFrame)
-			entry.lastChangeAt = now
 		end
 	end
 end
@@ -136,6 +165,41 @@ local function sample(snapshots: { Snapshot }, at: number): CFrame
 	return snapshots[1].frame
 end
 
+-- Wheels roll as far as the vehicle has gone, and the front ones turn into a bend.
+local function rollWheels(entry: Entry, frame: CFrame, dt: number)
+	if not next(entry.wheels) then
+		return
+	end
+	local rolled = -entry.drawn:PointToObjectSpace(frame.Position).Z
+	local _, yaw = entry.drawn:ToObjectSpace(frame):ToOrientation()
+	entry.wheelAngle = (entry.wheelAngle - rolled / WHEEL_RADIUS) % (math.pi * 2)
+	local wanted = if math.abs(rolled) > 0.01
+		then math.clamp(math.atan2(yaw * 9, rolled), -MAX_WHEEL_STEER, MAX_WHEEL_STEER)
+		else 0
+	if rolled < -0.01 then
+		wanted = math.clamp(math.atan2(-yaw * 9, -rolled), -MAX_WHEEL_STEER, MAX_WHEEL_STEER)
+	end
+	entry.wheelSteer += (wanted - entry.wheelSteer) * (1 - math.exp(-dt * 10))
+end
+
+-- Where a tank's turret and barrel belong, swinging smoothly after the target.
+local function aimGun(entry: Entry, frame: CFrame, dt: number): (CFrame?, CFrame?)
+	local turretIndex, barrelIndex = entry.turretIndex, entry.barrelIndex
+	local target = entry.model:GetAttribute(VehicleContract.Attribute.AimTargetPosition)
+	if not turretIndex or not barrelIndex or typeof(target) ~= "Vector3" then
+		return nil, nil
+	end
+	local seat = frame * entry.offsets[turretIndex].Position
+	local offset = target - seat
+	if offset.Magnitude < 1 then
+		return nil, nil
+	end
+	local aim = (entry.aim or frame.LookVector):Lerp(offset.Unit, 1 - math.exp(-dt * 12))
+	aim = if aim.Magnitude > 0.05 then aim.Unit else offset.Unit
+	entry.aim = aim
+	return VehicleAim.Pose(seat, entry.parts[turretIndex].Size, entry.parts[barrelIndex].Size, aim)
+end
+
 local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
 	local travelled = entry.drawn:VectorToObjectSpace(frame.Position - entry.drawn.Position) / dt
 	local turn = entry.drawn:ToObjectSpace(frame)
@@ -145,7 +209,6 @@ local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
 	local bank = math.clamp(yaw / dt / math.rad(100), -1, 1) * MAX_BANK
 	entry.pitch += (pitch - entry.pitch) * blend
 	entry.bank += (bank - entry.bank) * blend
-	entry.drawn = frame
 	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
 end
 
@@ -186,7 +249,6 @@ local function settleOnGround(entry: Entry, frame: CFrame, dt: number): CFrame
 	local blend = 1 - math.exp(-dt * 9)
 	entry.pitch += (entry.slopePitch - entry.pitch) * blend
 	entry.bank += (entry.slopeBank - entry.bank) * blend
-	entry.drawn = frame
 	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
 end
 
@@ -195,16 +257,47 @@ local moveFrames = {} :: { CFrame }
 
 local function draw(entry: Entry, dt: number, now: number)
 	readServer(entry, now)
-	if not entry.flies and now - entry.lastChangeAt > SETTLE_SECONDS then
+	local driven = PilotedVehicle.Step(entry.model, dt)
+	if driven then
+		entry.lastChangeAt = now
+	elseif
+		not entry.flies
+		and not entry.turretIndex
+		and now - entry.lastChangeAt > SETTLE_SECONDS
+	then
 		return
 	end
-	local frame = sample(entry.snapshots, now - DELAY_SECONDS)
-	frame = if entry.flies then lean(entry, frame, dt) else settleOnGround(entry, frame, dt)
+	local delay = math.clamp(entry.gap * DELAY_IN_UPDATES, MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
+	local level = driven or sample(entry.snapshots, now - delay)
+	rollWheels(entry, level, dt)
+	local frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
+	entry.drawn = level
+	local turret, barrel = aimGun(entry, frame, dt)
+	local roll = CFrame.Angles(entry.wheelAngle, 0, 0)
 	for index, part in entry.parts do
 		local offset = entry.offsets[index]
-		local target = if entry.rotors[index]
-			then frame * CFrame.new(offset.Position) * CFrame.Angles(0, rotorAngle, 0) * offset.Rotation
-			else frame * offset
+		local target
+		if entry.rotors[index] then
+			target = frame
+				* CFrame.new(offset.Position)
+				* CFrame.Angles(0, rotorAngle, 0)
+				* offset.Rotation
+			-- Whoever flies it looks down through the blades.
+			part.LocalTransparencyModifier = if driven then 0.82 else 0
+		elseif entry.wheels[index] ~= nil then
+			local steer = if entry.wheels[index] then entry.wheelSteer else 0
+			target = frame
+				* CFrame.new(offset.Position)
+				* CFrame.Angles(0, steer, 0)
+				* roll
+				* offset.Rotation
+		elseif index == entry.turretIndex and turret then
+			target = turret
+		elseif index == entry.barrelIndex and barrel then
+			target = barrel
+		else
+			target = frame * offset
+		end
 		table.insert(moveParts, part)
 		table.insert(moveFrames, target)
 	end

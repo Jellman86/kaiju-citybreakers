@@ -965,3 +965,31 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 - Before publishing, in that exact file: a solo Brontide round, the beam, and no script errors.
 - Checked on the published version: a cloud Luau session reported version 27 with the new settings, and all 153 project scripts are there. In a fresh Studio with the published place open, all 376 meshes, textures and pictures and, checked separately, all 17 sounds loaded, and a solo round started with no script errors.
 - **Not checked:** joining a live server from the Roblox app. The audience is still "ages 16+".
+
+## 2026-12-24 — Second family playtest, version 27
+
+- Build `37cbb0b`, published version 27, on the owner's devices. Reported by voice, uncoached; how many people played was not recorded.
+- Reported as broken: people and the kaiju fall out of the map; buying while dead; the kaiju using shops and guns; a stuttering gunship; buggy wheels that do not turn; upgrades that cannot be seen.
+- Reported as unbalanced: a gunship cannot be killed; the beam cannot aim up; too many guns to start with; no time to react to the kaiju.
+- Everything reported and asked for is in `HIT_LIST.md`.
+
+### What was checked afterwards, in Studio
+
+One copy, scripted input. Sections A and B of the hit list.
+
+- **Buying while dead:** 24 shop requests sent with 613 points while down. Nothing bought, nothing spent.
+- **Kaiju at a gun and a shop:** prompts are off, and requests sent anyway change nothing.
+- **Vehicles at a low frame rate:** a helicopter held 96.0 ± 0.00 studs/s at 19 and at 44 frames a second. A tank held 34.0 ± 0.00 at 19.
+- **Buggy:** wheels turned 60.8 radians over 147 studs, which matches the distance.
+- **Beam at a hovering helicopter, about 70 degrees up:** half its health at 0.6 s, destroyed at 1.7 s.
+- **Upgrades:** both kaiju evolved through real play. The pulse fired every 3.5 s and took 45 from a tank. It also wasted three of six on an empty buggy, which is fixed.
+- **Alarm:** with the player standing still, the computer's Brontide set it off 1,010 studs away, 37 seconds before the first damage to the core.
+- Module tests: kaiju mind 12 of 12, unit tactics 21 of 21, player guide 16 of 16, brood balance 10 of 10, missile flight 7 of 7.
+- **Tecton's rocks at a hovering helicopter:** 140 to 65 to 0. Two rocks, two hits.
+- **PlayStation 5 and iPad (9th generation)** in the device simulator, as Tecton: buttons named for its own moves, nothing overlapping, no script errors.
+- **`KaijuLivingIslandV10Siege`: 27 of 27.** Three earlier runs failed: twice a test player never connected or got ready, and once a core fell too slowly. The load average was then 20 to 150, because four copies of Studio do not fit in 16 GB. Version 27 passed on the same Mac once it was calm, and so did this build. The change below came after that run.
+- **`KaijuLivingIslandV10Rounds`: failed at its 12th check, then 42 of 42 after a fix.** Somebody arriving late walked onto the commanders' pad before their title card had closed, and the choice was thrown away. The game now asks again while they stand there.
+
+### Not tested
+
+- The new version by any human or on any physical device, a real controller, how it sounds, or two or more commanders for balance.

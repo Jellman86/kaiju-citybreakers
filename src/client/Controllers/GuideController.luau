@@ -545,9 +545,9 @@ function GuideController:Start()
 					self._hasSmashed = true
 				elseif result.abilityId == "charge" then
 					self._hasCharged = true
-				elseif result.abilityId == "beamStart" or result.abilityId == "quake" then
+				elseif result.abilityId == "beamStart" or result.abilityId == "barrageLift" then
 					self._hasUsedSpecial = true
-				elseif result.abilityId == "clap" or result.abilityId == "boulderLift" then
+				elseif result.abilityId == "clap" or result.abilityId == "quake" then
 					self._hasUsedPower = true
 				elseif result.abilityId == "brood" then
 					self._hasCalledBrood = true

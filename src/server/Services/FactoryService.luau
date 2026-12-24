@@ -24,7 +24,9 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local UnitPilot = require(script.Parent.Parent.World.UnitPilot)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
+local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local VehicleKit = require(script.Parent.Parent.World.VehicleKit)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -49,9 +51,9 @@ local SCREEN_SECONDS = 2
 local REPAIR_SECONDS = 1
 -- Further than this and the world around a unit has to be sent to its new driver.
 local STREAM_DISTANCE = 220
-local GUNSHIP_BODY = 7
+-- How often a driver the server disagrees with is put back.
+local VEHICLE_RESET_SECONDS = 0.25
 -- Just inside the sea wall, as for the transports.
-local MAX_RADIUS = 2940
 
 type VehicleArchetype = "Tank" | "Helicopter"
 
@@ -99,19 +101,16 @@ type VehicleRecord = {
 	driver: Player?,
 	driverPromptConnection: RBXScriptConnection?,
 	occupantConnection: RBXScriptConnection?,
-	controlThrottle: number,
-	controlSteer: number,
 	controlAimDirection: Vector3,
 	controlAimPoint: Vector3?,
-	-- Which way a pilot is pushing, in the world, up and down included.
-	controlMove: Vector3,
-	flightVelocity: Vector3,
 	lastMissileAt: number,
 	missileSequence: number,
 	stunnedUntil: number,
 	controlSequence: number,
-	lastControlAt: number,
 	lastControlRequestAt: number,
+	-- How far the driver's word is still good for, and when it last was not.
+	allowance: VehicleDrive.Allowance,
+	resetAt: number,
 	lastFireRequestAt: number,
 	archetype: VehicleArchetype,
 	unit: UnitContract.Definition,
@@ -661,12 +660,7 @@ end
 function FactoryService:_releaseDriver(record: VehicleRecord, moveBesideTank: boolean)
 	local driver = record.driver
 	record.driver = nil
-	record.controlThrottle = 0
-	record.controlSteer = 0
-	record.controlMove = Vector3.zero
 	record.controlAimPoint = nil
-	record.flightVelocity = Vector3.zero
-	record.lastControlAt = -math.huge
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.DriverUserId, 0)
 	setAttributeIfChanged(
 		record.model,
@@ -783,14 +777,11 @@ function FactoryService:_assignDriver(record: VehicleRecord, player: Player, fro
 
 	self:_releasePlayerFromOtherVehicle(player, record)
 	record.driver = player
-	record.controlThrottle = 0
-	record.controlSteer = 0
 	record.controlAimDirection = record.model:GetPivot().LookVector
 	record.controlAimPoint = nil
-	record.controlMove = Vector3.zero
-	record.flightVelocity = Vector3.zero
 	record.controlSequence = 0
-	record.lastControlAt = os.clock()
+	record.allowance = VehicleDrive.NewAllowance(os.clock())
+	record.resetAt = -math.huge
 	record.lastControlRequestAt = -math.huge
 	record.lastFireRequestAt = -math.huge
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.DriverUserId, player.UserId)
@@ -1052,18 +1043,15 @@ function FactoryService:_spawnVehicle(
 		driver = nil,
 		driverPromptConnection = nil,
 		occupantConnection = nil,
-		controlThrottle = 0,
-		controlSteer = 0,
 		controlAimDirection = model:GetPivot().LookVector,
 		controlAimPoint = nil,
-		controlMove = Vector3.zero,
-		flightVelocity = Vector3.zero,
 		lastMissileAt = -math.huge,
 		missileSequence = 0,
 		stunnedUntil = 0,
 		controlSequence = 0,
-		lastControlAt = -math.huge,
 		lastControlRequestAt = -math.huge,
+		allowance = VehicleDrive.NewAllowance(now),
+		resetAt = -math.huge,
 		lastFireRequestAt = -math.huge,
 		archetype = archetype,
 		unit = unit,
@@ -1410,8 +1398,16 @@ end
 -- Buying is done standing in the yard, not from across the island.
 function FactoryService:_isAtConsole(player: Player, record: FactoryRecord): boolean
 	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if not root or not root:IsA("BasePart") or not VehicleContract.IsOnFoot(player) then
+	-- A fallen commander's body often lies in the yard, but it cannot shop.
+	if
+		not humanoid
+		or humanoid.Health <= 0
+		or not root
+		or not root:IsA("BasePart")
+		or not VehicleContract.IsOnFoot(player)
+	then
 		return false
 	end
 	local reach = UnitContract.ConsoleReach + UnitContract.ConsoleGrace
@@ -2535,24 +2531,15 @@ function FactoryService:_setVehicleAim(record: VehicleRecord, targetPosition: Ve
 	if not turret or record.archetype ~= VehicleContract.Archetype.Tank then
 		return
 	end
-	local flatOffset =
-		Vector3.new(targetPosition.X - turret.Position.X, 0, targetPosition.Z - turret.Position.Z)
-	if flatOffset.Magnitude > 0.01 then
-		turret.CFrame = CFrame.lookAt(turret.Position, turret.Position + flatOffset.Unit)
-	end
+	local offset = targetPosition - turret.Position
 	local barrel = record.barrelPart
-	if not barrel then
+	if not barrel or offset.Magnitude <= 0.01 then
 		return
 	end
-	local origin = turret.Position
-	local offset = targetPosition - origin
-	if offset.Magnitude <= 0.01 then
-		return
-	end
-	local direction = offset.Unit
-	local reach = barrel.Size.Z * 0.5 + turret.Size.Z * 0.5 - (turret.Size.Z * 0.12 + 1.2)
-	local barrelCenter = origin + direction * reach
-	barrel.CFrame = CFrame.lookAt(barrelCenter, barrelCenter + direction)
+	local turretFrame, barrelFrame =
+		VehicleAim.Pose(turret.Position, turret.Size, barrel.Size, offset.Unit)
+	turret.CFrame = turretFrame
+	barrel.CFrame = barrelFrame
 end
 
 function FactoryService:_launchProjectileAt(
@@ -2667,83 +2654,38 @@ end
 
 -- Flown by hand: goes where the pilot pushes, whatever way it is facing, with
 -- enough weight to feel like tonnes of helicopter.
-function FactoryService:_flyDrivenGunship(
-	record: VehicleRecord,
-	character: Model,
-	dt: number,
-	now: number
-)
-	local config = Config.Factories
-	local fresh = now - record.lastControlAt <= config.VehicleControlTimeoutSeconds
-	local move = if fresh then record.controlMove else Vector3.zero
-	local wanted = move * HORIZONTAL * record.unit.speed * config.GunshipPlayerSpeedMultiplier
-		+ Vector3.yAxis * (move.Y * config.GunshipPlayerClimbSpeed)
-	local velocity =
-		record.flightVelocity:Lerp(wanted, 1 - math.exp(-dt * config.GunshipPlayerResponse))
+-- Takes the driver's word for where their vehicle is, as far as it can be true.
+function FactoryService:_adoptPose(record: VehicleRecord, player: Player, pose: any, now: number)
+	if now < record.stunnedUntil or not MathValidation.IsFiniteCFrame(pose) then
+		return
+	end
+	local claimed = pose :: CFrame
 	local current = record.model:GetPivot()
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { record.model, character }
-	params.IgnoreWater = false
-	local step = velocity * dt
-	if step.Magnitude > 0.02 then
-		local hit = workspace:Spherecast(
-			current.Position,
-			GUNSHIP_BODY,
-			step.Unit * (step.Magnitude + 2),
-			params
+	local accepted = VehicleDrive.Check(
+		{
+			kind = if record.archetype == VehicleContract.Archetype.Helicopter
+				then "Gunship"
+				else "Tank",
+			speed = record.unit.speed,
+		},
+		record.allowance,
+		current.Position,
+		claimed.Position,
+		now,
+		VehicleDrive.Params({ record.model, player.Character :: any })
+	)
+	if accepted then
+		record.model:PivotTo(
+			CFrame.new(accepted) * CFrame.Angles(0, VehicleDrive.YawOf(claimed.LookVector), 0)
 		)
-		if hit then
-			-- Slide along whatever it is instead of stopping dead.
-			local into = velocity:Dot(hit.Normal)
-			if into < 0 then
-				velocity -= hit.Normal * into * 1.15
-				step = velocity * dt
-			end
-			local again =
-				workspace:Raycast(current.Position, step + step.Unit * GUNSHIP_BODY, params)
-			if again then
-				step = Vector3.zero
-				velocity *= 0.3
-			end
-		end
+	elseif now - record.resetAt > VEHICLE_RESET_SECONDS then
+		record.resetAt = now
+		-- Changes even when it is sent back to the same place twice.
+		record.model:SetAttribute(
+			VehicleDrive.ResetAttribute,
+			current + Vector3.new(0, (now % 1) * 0.01, 0)
+		)
 	end
-	local position = current.Position + step
-	local below = workspace:Raycast(position, Vector3.new(0, -600, 0), params)
-	local ground = if below then below.Position.Y else position.Y - config.GunshipPlayerFloor
-	local height = math.max(position.Y, ground + config.GunshipPlayerFloor)
-	if height > ground + config.GunshipPlayerCeiling then
-		height = math.max(ground + config.GunshipPlayerCeiling, current.Position.Y - 30 * dt)
-	end
-	-- The sea wall stops players, but this is moved by hand and passes through it.
-	local out = Vector2.new(position.X, position.Z)
-	if out.Magnitude > MAX_RADIUS then
-		out = out.Unit * MAX_RADIUS
-	end
-	position = Vector3.new(out.X, height, out.Y)
-	record.flightVelocity = velocity
-
-	local look = current.LookVector * HORIZONTAL
-	local aim = record.controlAimDirection * HORIZONTAL
-	local from = math.atan2(-look.X, -look.Z)
-	local turn = 0
-	if aim.Magnitude > 0.05 then
-		local most = math.rad(config.GunshipPlayerTurnDegrees) * dt
-		local difference = (math.atan2(-aim.X, -aim.Z) - from + math.pi) % (math.pi * 2) - math.pi
-		turn = math.clamp(difference, -most, most)
-	end
-	record.model:PivotTo(CFrame.new(position) * CFrame.Angles(0, from + turn, 0))
-	setAttributeIfChanged(
-		record.model,
-		VehicleContract.Attribute.AimTargetPosition,
-		record.controlAimPoint
-			or record.rootPart.Position + record.controlAimDirection * record.unit.range
-	)
-	setAttributeIfChanged(
-		record.model,
-		VehicleContract.Attribute.State,
-		VehicleContract.State.PlayerControlled
-	)
 end
 
 function FactoryService:SetMissileLauncher(launch: (order: any) -> boolean)
@@ -2782,7 +2724,7 @@ function FactoryService:_fireMissiles(record: VehicleRecord, player: Player, now
 	end
 end
 
-function FactoryService:_stepDrivenTank(record: VehicleRecord, dt: number, now: number)
+function FactoryService:_stepDrivenTank(record: VehicleRecord, now: number)
 	local driver = record.driver
 	local character = driver and driver.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -2799,77 +2741,22 @@ function FactoryService:_stepDrivenTank(record: VehicleRecord, dt: number, now: 
 		return
 	end
 	if now < record.stunnedUntil then
-		record.flightVelocity = Vector3.zero
 		return
 	end
+	-- The driver's device moves it (see VehicleDrive); here it only takes aim.
 	if record.archetype == VehicleContract.Archetype.Helicopter then
-		self:_flyDrivenGunship(record, character :: Model, dt, now)
-		return
-	end
-
-	local throttle = if now - record.lastControlAt
-			<= Config.Factories.VehicleControlTimeoutSeconds
-		then record.controlThrottle
-		else 0
-	local steer = if now - record.lastControlAt
-			<= Config.Factories.VehicleControlTimeoutSeconds
-		then record.controlSteer
-		else 0
-	local current = record.model:GetPivot()
-	local reverseSteering = if throttle < -0.05 then -1 else 1
-	local yaw = math.rad(Config.Factories.TankPlayerTurnSpeedDegrees)
-		* -steer
-		* reverseSteering
-		* dt
-	local rotated = current * CFrame.Angles(0, yaw, 0)
-	local moveSpeed = record.unit.speed
-		* (if throttle < 0 then Config.Factories.TankPlayerReverseSpeedMultiplier else 1)
-	local displacement = rotated.LookVector * throttle * moveSpeed * dt
-	local candidatePosition = current.Position + displacement
-
-	local filter = { record.model }
-	if character then
-		table.insert(filter, character)
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = filter
-	params.IgnoreWater = false
-	if displacement.Magnitude > 0.01 then
-		local obstacleOrigin = current.Position
-			+ Vector3.new(0, Config.Factories.TankDriverObstacleProbeHeight, 0)
-		local obstacle = workspace:Raycast(
-			obstacleOrigin,
-			displacement.Unit
-				* (displacement.Magnitude + Config.Factories.TankDriverObstaclePadding),
-			params
-		)
-		if obstacle and obstacle.Normal.Y < 0.7 then
-			candidatePosition = current.Position
-		end
-	end
-	local groundOrigin = candidatePosition
-		+ Vector3.new(0, Config.Factories.TankDriverGroundProbeHeight, 0)
-	local ground = workspace:Raycast(
-		groundOrigin,
-		Vector3.new(0, -Config.Factories.TankDriverGroundProbeDistance, 0),
-		params
-	)
-	if ground and ground.Material ~= Enum.Material.Water then
-		candidatePosition = Vector3.new(
-			candidatePosition.X,
-			ground.Position.Y + Config.Factories.TankDriverGroundClearance,
-			candidatePosition.Z
+		setAttributeIfChanged(
+			record.model,
+			VehicleContract.Attribute.AimTargetPosition,
+			record.controlAimPoint
+				or record.rootPart.Position + record.controlAimDirection * record.unit.range
 		)
 	else
-		candidatePosition = current.Position
+		self:_setVehicleAim(
+			record,
+			record.rootPart.Position + record.controlAimDirection * record.unit.range
+		)
 	end
-
-	record.model:PivotTo(CFrame.lookAt(candidatePosition, candidatePosition + rotated.LookVector))
-	self:_setVehicleAim(
-		record,
-		record.rootPart.Position + record.controlAimDirection * record.unit.range
-	)
 	setAttributeIfChanged(
 		record.model,
 		VehicleContract.Attribute.State,
@@ -2925,23 +2812,13 @@ function FactoryService:_handleVehicleControl(player: Player, payload: any)
 	end
 	if action == VehicleContract.ControlAction.Input then
 		if
-			not isFiniteNumber(payload.throttle)
-			or not isFiniteNumber(payload.steer)
-			or now - record.lastControlRequestAt
-				< Config.Factories.VehicleControlMinimumIntervalSeconds
+			now - record.lastControlRequestAt
+			< Config.Factories.VehicleControlMinimumIntervalSeconds
 		then
 			return
 		end
-		record.controlThrottle = math.clamp(payload.throttle, -1, 1)
-		record.controlSteer = math.clamp(payload.steer, -1, 1)
-		local move = payload.move
-		if MathValidation.IsFiniteVector3(move) then
-			local flat = move * HORIZONTAL
-			record.controlMove = (if flat.Magnitude > 1 then flat.Unit else flat)
-				+ Vector3.yAxis * math.clamp(move.Y, -1, 1)
-		end
+		self:_adoptPose(record, player, payload.pose, now)
 		record.controlAimDirection = aimDirection
-		record.lastControlAt = now
 		record.lastControlRequestAt = now
 		record.controlSequence = sequence
 		return
@@ -2998,7 +2875,7 @@ function FactoryService:_stepVehicle(
 		return
 	end
 	if record.driver then
-		self:_stepDrivenTank(record, dt, now)
+		self:_stepDrivenTank(record, now)
 		return
 	end
 	if now < record.stunnedUntil then

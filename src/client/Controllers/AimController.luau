@@ -32,7 +32,7 @@ local COMMANDER_ASSIST = math.rad(2.4)
 local ASSIST_RANGE = 700
 local ASSIST_SECONDS = 0.1
 local MAX_HEAD_YAW = math.rad(38)
-local MAX_HEAD_PITCH = math.rad(24)
+local MAX_HEAD_PITCH = math.rad(42)
 local player = Players.LocalPlayer
 
 type AimJoint = Motor6D | AnimationConstraint

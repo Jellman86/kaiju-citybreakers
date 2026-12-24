@@ -25,8 +25,9 @@ local LivingWorldService = {}
 LivingWorldService.__index = LivingWorldService
 
 local TURRET_SCALE = 2.1
-local BOUNDARY_RADIUS = 2980
-local BOUNDARY_SEGMENTS = 36
+local BOUNDARY_SEGMENTS = 120
+local BOUNDARY_THICKNESS = 40
+local BOUNDARY_HEIGHT = 1600
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -150,8 +151,10 @@ function LivingWorldService:_placeTurrets(
 	local folder = Instance.new("Folder")
 	folder.Name = "Turrets"
 	folder.Parent = world
-	local rotation = { "Cannon", "MachineGun", "Rocket", "Cannon", "Minigun", "Rocket" }
-	for _, city in plan.cities do
+	for cityIndex, city in plan.cities do
+		-- Each kind stands somewhere, because the ones players build are copied from it.
+		local rotation =
+			{ "Cannon", if cityIndex % 2 == 0 then "Minigun" else "MachineGun", "Rocket" }
 		for index, site in city.turretSites do
 			local archetype = rotation[(index - 1) % #rotation + 1]
 			local template = templates[archetype]
@@ -535,19 +538,30 @@ function LivingWorldService:_buildBridge(
 	model.Parent = parent
 end
 
+-- An unseen wall that keeps to the shape of the coast. It has to stand where there
+-- is still sea bed under it, or whoever reaches it falls out of the world.
 function LivingWorldService:_buildBoundary(world: Instance)
-	local folder = Instance.new("Folder")
+	local folder = Instance.new("Model")
 	folder.Name = "Boundary"
+	-- Never streamed: it matters most to a player whose surroundings are late.
+	folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local previous = WorldPlan.CoastPoint(0, WorldPlan.SeaEdge)
 	for index = 1, BOUNDARY_SEGMENTS do
-		local angle = index / BOUNDARY_SEGMENTS * math.pi * 2
-		local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * BOUNDARY_RADIUS
+		local following =
+			WorldPlan.CoastPoint(index / BOUNDARY_SEGMENTS * math.pi * 2, WorldPlan.SeaEdge)
+		local along = following - previous
+		local out = Vector3.new(along.Z, 0, -along.X).Unit
+		local middle = (previous + following) / 2
+			+ out * BOUNDARY_THICKNESS / 2
+			+ Vector3.new(0, BOUNDARY_HEIGHT / 2 - 200, 0)
 		makeProxy(
 			"Edge",
-			Vector3.new(2 * math.pi * BOUNDARY_RADIUS / BOUNDARY_SEGMENTS + 20, 1200, 8),
-			CFrame.lookAt(position + Vector3.new(0, 300, 0), Vector3.new(0, 300, 0)),
+			Vector3.new(BOUNDARY_THICKNESS, BOUNDARY_HEIGHT, along.Magnitude + BOUNDARY_THICKNESS),
+			CFrame.lookAt(middle, middle + along),
 			folder,
 			true
 		)
+		previous = following
 	end
 	folder.Parent = world
 end

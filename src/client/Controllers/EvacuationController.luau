@@ -36,6 +36,11 @@ end
 local EvacuationController = {}
 EvacuationController.__index = EvacuationController
 
+local function isAlive(): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
 function EvacuationController.new(cityActionRemote: RemoteEvent, roundController: any)
 	local self = setmetatable({}, EvacuationController)
 	self._remote = cityActionRemote
@@ -89,6 +94,8 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 		-- It lies over the panels, and none of them is a place to repair from.
 		and not PanelState.IsOpen()
 		and player:GetAttribute("NeedsEvacuation") ~= true
+		-- The server refuses a commander who is down, so do not offer it.
+		and isAlive()
 	if not visible or not snapshot then
 		repairBtn.Visible = false
 		return

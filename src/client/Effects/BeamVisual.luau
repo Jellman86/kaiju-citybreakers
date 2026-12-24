@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local DustPool = require(script.Parent.DustPool)
 local Sfx = require(script.Parent.Sfx)
 
@@ -64,6 +65,8 @@ function BeamVisual.new(onThump: (() -> ())?)
 		_startedAt = 0,
 		_firesAt = 0,
 		_character = nil :: Model?,
+		-- Bigger with every evolution, and hotter with Focused Power.
+		_scale = 1,
 		_trace = nil :: Trace?,
 		_origin = Vector3.zero,
 		_target = Vector3.zero,
@@ -364,7 +367,7 @@ function BeamVisual:_step(dt: number)
 			1
 		)
 		vfx.mouth.CFrame = CFrame.new(origin)
-		self:_showBall(vfx, 1.5 + 6.5 * alpha * alpha, 0.15)
+		self:_showBall(vfx, (1.5 + 6.5 * alpha * alpha) * self._scale, 0.15)
 		vfx.mouthLight.Brightness = 1.4 * alpha
 		if now >= self._firesAt then
 			self:_ignite(vfx, now)
@@ -389,7 +392,7 @@ function BeamVisual:_step(dt: number)
 		return
 	end
 	local age = now - self._firesAt
-	local swell = 1 + 0.9 * math.exp(-age / BURST_SECONDS * 3)
+	local swell = self._scale * (1 + 0.9 * math.exp(-age / BURST_SECONDS * 3))
 	-- A slow throb and a fast shimmer keep it from looking like a painted line.
 	local pulse = swell * (1 + math.sin(now * 23) * 0.07 + math.sin(now * 61) * 0.05)
 	if self._phase == "Fade" then
@@ -474,6 +477,16 @@ function BeamVisual:Charge(character: Model, seconds: number, trace: Trace?)
 	local vfx = self:_ensure()
 	self:_hide(vfx)
 	self._character = character
+	local hot = KaijuGrowth.Has(character, KaijuGrowth.Power)
+	self._scale = KaijuGrowth.Size(character) * (if hot then 1.4 else 1)
+	vfx.beams[1].Color = if hot
+		then ColorSequence.new(rgb(196, 30, 150), rgb(255, 92, 168))
+		else ColorSequence.new(rgb(86, 24, 168), rgb(198, 86, 255))
+	vfx.beams[2].Color = if hot
+		then ColorSequence.new(rgb(255, 120, 190), rgb(255, 206, 160))
+		else ColorSequence.new(rgb(168, 78, 255), rgb(232, 176, 255))
+	vfx.sparks.Size = sizes(3.2 * self._scale, 1.6 * self._scale, 0)
+	vfx.smoke.Size = sizes(5 * self._scale, 13 * self._scale, 18 * self._scale)
 	self._trace = trace
 	self._wanted = nil
 	self._wantedHit = false

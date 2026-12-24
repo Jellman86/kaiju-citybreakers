@@ -1,0 +1,78 @@
+--!strict
+
+-- The one vehicle this player is driving. It moves here, on their own device, so
+-- it answers at once and glides at any frame rate; the server is told where it went
+-- and may put it back.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
+
+local player = Players.LocalPlayer
+
+local PilotedVehicle = {}
+
+local model: Model? = nil
+local spec: VehicleDrive.Spec? = nil
+local state: VehicleDrive.State? = nil
+local params: RaycastParams? = nil
+local readInput: (() -> VehicleDrive.Input)? = nil
+local resetConnection: RBXScriptConnection? = nil
+
+function PilotedVehicle.End()
+	model, spec, state, params, readInput = nil, nil, nil, nil, nil
+	if resetConnection then
+		resetConnection:Disconnect()
+		resetConnection = nil
+	end
+end
+
+function PilotedVehicle.Begin(
+	vehicle: Model,
+	vehicleSpec: VehicleDrive.Spec,
+	read: () -> VehicleDrive.Input
+)
+	PilotedVehicle.End()
+	local ignored = { vehicle :: Instance }
+	if player.Character then
+		table.insert(ignored, player.Character)
+	end
+	model = vehicle
+	spec = vehicleSpec
+	state = VehicleDrive.Begin(vehicle:GetPivot())
+	params = VehicleDrive.Params(ignored)
+	readInput = read
+	resetConnection = vehicle
+		:GetAttributeChangedSignal(VehicleDrive.ResetAttribute)
+		:Connect(function()
+			local frame = vehicle:GetAttribute(VehicleDrive.ResetAttribute)
+			if typeof(frame) == "CFrame" then
+				state = VehicleDrive.Begin(frame)
+			end
+		end)
+end
+
+-- Moves the vehicle on by one frame, if this is the one being driven, and says
+-- where it is now.
+function PilotedVehicle.Step(vehicle: Model, dt: number): CFrame?
+	if vehicle ~= model or not spec or not state or not params or not readInput then
+		return nil
+	end
+	local stunnedUntil = vehicle:GetAttribute(VehicleContract.Attribute.StunnedUntil)
+	if type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil then
+		state.velocity = Vector3.zero
+		state.speed = 0
+	else
+		VehicleDrive.Step(spec, state, readInput(), dt, params)
+	end
+	return VehicleDrive.Frame(state)
+end
+
+-- For the server.
+function PilotedVehicle.Pose(): CFrame?
+	return if state then VehicleDrive.Frame(state) else nil
+end
+
+return table.freeze(PilotedVehicle)

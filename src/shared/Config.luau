@@ -117,7 +117,7 @@ local Config = {
 		BeamSplashShare = 0.6,
 		-- More forgiving against small moving things than against walls.
 		BeamUnitCastRadius = 9,
-		-- Tecton's special. Three rings, each wider and weaker than the last; a
+		-- Tecton's second special. Three rings, each wider and weaker than the last; a
 		-- commander who is off the ground when one passes is not hurt by it.
 		QuakeCooldownSeconds = 8.5,
 		QuakeWindupSeconds = 0.62,
@@ -141,23 +141,34 @@ local Config = {
 		ClapHumanDamage = 30,
 		ClapStunSeconds = 3.2,
 		ClapKnockback = 78,
-		-- Tecton's second special: a boulder, thrown to where the sights are.
-		BoulderCooldownSeconds = 9,
-		BoulderWindupSeconds = 0.72,
-		BoulderRange = 380,
-		BoulderSpeed = 150,
+		-- Tecton's answer to the beam: rocks torn out of the ground and hurled one
+		-- after another at wherever the sights are. All of them on one building do
+		-- about what a whole beam does to it.
+		BarrageCooldownSeconds = 7.5,
+		BarrageWindupSeconds = 0.72,
+		BarrageRocks = 9,
+		BarrageIntervalSeconds = 0.36,
+		-- With the Focused Power upgrade.
+		BarrageExtraRocks = 4,
+		BarrageSpread = 8,
+		BoulderRange = 420,
+		BoulderSpeed = 185,
 		BoulderGravity = 110,
-		BoulderSplash = 27,
-		BoulderDamage = 13,
-		BoulderStructures = 5,
-		BoulderVehicleDamage = 140,
-		BoulderTurretDamage = 160,
-		BoulderHumanDamage = 90,
+		BoulderSplash = 20,
+		BoulderDamage = 5,
+		BoulderStructures = 3,
+		BoulderVehicleDamage = 75,
+		BoulderTurretDamage = 95,
+		BoulderHumanDamage = 50,
 		-- How far off the ground counts as out of reach.
 		QuakeClearanceStuds = 6,
 		BeamHumanDamage = 100,
 		-- Per sample, five a second: a tank lasts about a second in the beam.
 		BeamVehicleDamage = 42,
+		-- A direct beam or rock takes this much of a whole gunship. A beam held on
+		-- one counts again after the rest.
+		FlierHitShare = 0.5,
+		FlierBeamRestSeconds = 0.9,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,
 		-- With the Overbeam upgrade.
@@ -167,7 +178,7 @@ local Config = {
 		BeamMouthVerticalOffset = -1.1 * KAIJU_METRIC_SCALE,
 		BeamCastRadius = 4,
 		BeamVisualSeconds = 0.3,
-		BeamTurretDamage = 55,
+		BeamTurretDamage = 42,
 		BasicAttackTurretDamage = 110,
 		ChargeTurretDamage = 150,
 	},
@@ -293,8 +304,7 @@ local Config = {
 		TankDriverGroundClearance = 0.25,
 		TankDriverObstacleProbeHeight = 3.5,
 		TankDriverObstaclePadding = 5,
-		VehicleControlSendIntervalSeconds = 0.1,
-		VehicleControlTimeoutSeconds = 0.65,
+		VehicleControlSendIntervalSeconds = 0.05,
 		VehicleControlMinimumIntervalSeconds = 0.025,
 		VehicleFireRequestMinimumIntervalSeconds = 0.05,
 		-- A commander at the stick flies faster than the crew and sees further ahead.
@@ -302,13 +312,14 @@ local Config = {
 		GunshipPlayerClimbSpeed = 38,
 		GunshipPlayerResponse = 2.6,
 		GunshipPlayerTurnDegrees = 150,
-		GunshipPlayerCeiling = 260,
+		-- Low enough for the kaiju to look up at it and hit it.
+		GunshipPlayerCeiling = 115,
 		GunshipPlayerFloor = 9,
-		GunshipDamageMultiplier = 2,
-		GunshipMissileSeconds = 5,
-		GunshipMissileDamage = 26,
-		GunshipMissileUnitDamage = 45,
-		GunshipMissileSplash = 13,
+		GunshipDamageMultiplier = 2.6,
+		GunshipMissileSeconds = 4,
+		GunshipMissileDamage = 90,
+		GunshipMissileUnitDamage = 70,
+		GunshipMissileSplash = 18,
 		HelicopterProjectileSpeed = 700,
 		HelicopterProjectileLifetimeSeconds = 0.45,
 		RouteArrivalDistance = 8,
@@ -566,8 +577,9 @@ local Config = {
 		CameraMaxZoom = 130,
 		CameraFieldOfView = 67,
 		CameraFocusHeight = 16,
-		CameraPitchMinDegrees = -20,
-		CameraPitchMaxDegrees = 35,
+		-- Far enough to look straight at a gunship overhead, or at its own feet.
+		CameraPitchMinDegrees = -72,
+		CameraPitchMaxDegrees = 68,
 		CameraCollisionPadding = 1.5,
 		CameraZoomStep = 6,
 		MouseCameraSensitivity = 0.003,

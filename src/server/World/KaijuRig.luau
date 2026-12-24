@@ -5,12 +5,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GrowthRig = require(script.Parent.GrowthRig)
 local KaijuBody = require(script.Parent.KaijuBody)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WeakSpotRig = require(script.Parent.WeakSpotRig)
 
 local SPAWN_CLEARANCE_STUDS = 1
+-- How much brighter the hide shines with each evolution.
+local GLOW_PER_GROWTH = 1.4
 
 local KaijuRig = {}
 
@@ -86,6 +90,7 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	end
 
 	KaijuRig.HideAvatar(character)
+	character:SetAttribute(KaijuGrowth.Attribute, nil)
 
 	local shell = Instance.new("Model")
 	shell.Name = KaijuRoster.ShellName
@@ -113,6 +118,43 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	highlight.OutlineTransparency = 0.45
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = shell
+end
+
+-- Puts on whatever this kaiju has grown that it is not wearing yet.
+function KaijuRig.Grow(character: Model, growths: { string })
+	local shell = character:FindFirstChild(KaijuRoster.ShellName)
+	if not shell or not shell:IsA("Model") then
+		return
+	end
+	local scale = Config.StarterKaiju.PrototypeScale / Config.StarterKaiju.ShellReferenceScale
+	local worn = KaijuGrowth.List(character)
+	for _, id in growths do
+		if table.find(worn, id) then
+			continue
+		end
+		GrowthRig.Attach(
+			KaijuRoster.Of(character).id,
+			id,
+			scale,
+			function(limb: string, part: BasePart, offset: CFrame)
+				local target = getBodyPart(character, limb)
+				if target then
+					hang(shell, target, part, offset)
+				else
+					part:Destroy()
+				end
+			end
+		)
+		table.insert(worn, id)
+		for _, part in shell:GetChildren() do
+			local hide = part:FindFirstChild("Hide")
+			if hide and hide:IsA("SurfaceAppearance") then
+				hide.EmissiveStrength += GLOW_PER_GROWTH
+			end
+		end
+	end
+	-- Last, so whoever hears of it finds the new pieces in place.
+	character:SetAttribute(KaijuGrowth.Attribute, table.concat(worn, ","))
 end
 
 function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)

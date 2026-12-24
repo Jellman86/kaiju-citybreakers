@@ -651,6 +651,7 @@ function UnitShopController:Start()
 				and snapshot.phase == "Active"
 				and PlayerRole.IsHuman(player)
 				and player:GetAttribute("NeedsEvacuation") ~= true
+				and not PanelState.IsDown()
 			local shop = myShop()
 			self:_syncPad()
 			self:_syncConsoles(shop)

@@ -31,6 +31,7 @@ type Hatchling = {
 	root: BasePart,
 	body: Model?,
 	drop: number,
+	size: number,
 	frame: CFrame,
 	bornAt: number,
 	phase: number,
@@ -73,6 +74,19 @@ function HatchlingController:_dress(record: Hatchling)
 	local drop = body:GetAttribute("SoleDrop")
 	record.drop = if type(drop) == "number" then drop else record.mob.bodyHeight / 2
 	body.Name = "HatchlingBody"
+	local growth = tonumber(record.model:GetAttribute(BroodContract.GrowthAttribute)) or 0
+	if growth > 0 then
+		record.size = 1 + BroodContract.SizePerGrowth * growth
+		body:ScaleTo(record.size)
+		record.drop *= record.size
+		local aura = Instance.new("Highlight")
+		aura.FillColor = record.accent
+		aura.FillTransparency = 0.9 - 0.08 * growth
+		aura.OutlineColor = record.accent
+		aura.OutlineTransparency = 0.5 - 0.12 * growth
+		aura.DepthMode = Enum.HighlightDepthMode.Occluded
+		aura.Parent = body
+	end
 	for _, weld in body:GetDescendants() do
 		local wing = weld.Parent
 		if weld:IsA("Weld") and wing and string.sub(wing.Name, 1, 4) == "Wing" then
@@ -104,6 +118,7 @@ function HatchlingController:_add(instance: Instance)
 		root = root,
 		body = nil,
 		drop = 0,
+		size = 1,
 		frame = root.CFrame,
 		bornAt = os.clock(),
 		phase = math.random() * 6,
@@ -216,10 +231,10 @@ function HatchlingController:_step(record: Hatchling, now: number, dt: number)
 		return
 	elseif record.mob.move == "Roll" then
 		local out = math.clamp((now - record.bornAt) / RISE_SECONDS, 0, 1)
-		record.rolled += moved / (record.mob.bodyHeight / 2)
+		record.rolled += moved / (record.mob.bodyHeight * record.size / 2)
 		body:PivotTo(
 			record.frame
-				* CFrame.new(0, (1 - out) ^ 2 * -record.mob.bodyHeight, 0)
+				* CFrame.new(0, (1 - out) ^ 2 * -record.mob.bodyHeight * record.size, 0)
 				* CFrame.Angles(-record.rolled, 0, 0)
 		)
 		return
@@ -228,7 +243,7 @@ function HatchlingController:_step(record: Hatchling, now: number, dt: number)
 	local hop = math.abs(swing) * HOP * record.pace
 	local breath = math.abs(swing) * 0.12 * (1 - record.pace)
 	local risen = math.clamp((now - record.bornAt) / RISE_SECONDS, 0, 1)
-	local buried = (1 - risen) ^ 2 * -record.mob.bodyHeight
+	local buried = (1 - risen) ^ 2 * -record.mob.bodyHeight * record.size
 	-- A quick lunge forward and back, head first.
 	local bite = math.clamp((now - record.lungedAt) / LUNGE_SECONDS, 0, 1)
 	local lunge = math.sin(bite * math.pi)

@@ -438,6 +438,37 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	return land
 end
 
+-- How far offshore a point may be and still be part of the island: the sea bed is
+-- built past here, and the wall that stops everybody stands on it.
+WorldPlan.SeaEdge = 130
+
+-- The point on the line out from the island's middle that is `offshore` studs from
+-- the beach.
+function WorldPlan.CoastPoint(angle: number, offshore: number): Vector3
+	local x, z = math.cos(angle), math.sin(angle)
+	local near, far = 0, WorldPlan.HalfExtent
+	for _ = 1, 24 do
+		local middle = (near + far) / 2
+		if WorldPlan.CoastDistance(x * middle, z * middle) > -offshore then
+			near = middle
+		else
+			far = middle
+		end
+	end
+	return Vector3.new(x * near, 0, z * near)
+end
+
+-- For what is moved by hand and so passes through walls: the same place, or the
+-- nearest one that is still inside the sea wall.
+function WorldPlan.KeepInside(position: Vector3): Vector3
+	local offshore = WorldPlan.SeaEdge - 20
+	if WorldPlan.CoastDistance(position.X, position.Z) >= -offshore then
+		return position
+	end
+	local edge = WorldPlan.CoastPoint(math.atan2(position.Z, position.X), offshore)
+	return Vector3.new(edge.X, position.Y, edge.Z)
+end
+
 local function bilinear(quad: { Vector2 }, u: number, v: number): Vector2
 	return quad[1]:Lerp(quad[2], u):Lerp(quad[4]:Lerp(quad[3], u), v)
 end
@@ -1072,13 +1103,14 @@ local function generateSettlement(
 	end
 
 	-- Turret emplacements occupy intersections around the inner ring so their
-	-- fields of fire look straight down the streets.
+	-- fields of fire look straight down the streets. Three to start with: enough to
+	-- hold a scout off, and few enough that a commander wants to build more.
 	local turretSites = {} :: { CFrame }
 	if not isTown then
 		local used = {} :: { [number]: boolean }
-		for slot = 1, 6 do
-			local angle = rotation + slot * math.pi / 3 + 0.4
-			local reach = definition.radius * (if slot % 2 == 0 then 0.72 else 0.42)
+		for slot = 1, 3 do
+			local angle = rotation + slot * math.pi * 2 / 3 + 0.4
+			local reach = definition.radius * 0.56
 			local target = center + Vector2.new(math.cos(angle), math.sin(angle)) * reach
 			local best: JunctionPlan? = nil
 			local bestDistance = math.huge

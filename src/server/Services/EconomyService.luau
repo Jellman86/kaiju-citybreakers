@@ -261,6 +261,16 @@ function EconomyService:HasEvolution(evolutionId: string): boolean
 	return self._unlocked[evolutionId] == true
 end
 
+function EconomyService:GetEvolutions(): { string }
+	local list = {}
+	for id, active in self._unlocked do
+		if active then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
 function EconomyService:GetEvolutionLevel(): number
 	return self._evolutionLevel
 end

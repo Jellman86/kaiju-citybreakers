@@ -10,7 +10,7 @@ local PropPieces = {}
 local props = ReplicatedStorage:WaitForChild("Props")
 
 -- `scale` resizes about the origin, so a prop stays where it was put.
-function PropPieces.Place(name: string, frame: CFrame, parent: Instance, scale: number?): MeshPart
+function PropPieces.Place(name: string, frame: CFrame, parent: Instance?, scale: number?): MeshPart
 	local source = props:WaitForChild(name, 10)
 	assert(source and source:IsA("MeshPart"), `there is no prop called {name}`)
 	local part = source:Clone()
