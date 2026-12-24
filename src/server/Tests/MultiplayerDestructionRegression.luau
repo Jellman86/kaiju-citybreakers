@@ -710,7 +710,8 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			task.wait(0.6)
 			local offered = report(evacuee, "repair").repairLabel
 			expect("the repair button is ready", 1, function()
-				return offered == "REPAIR CORE (180)"
+				return type(offered) == "string"
+					and string.sub(offered, 1, 17) == "REPAIR CORE (180)"
 			end, function()
 				return tostring(offered)
 			end)

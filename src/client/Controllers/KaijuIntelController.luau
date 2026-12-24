@@ -129,7 +129,7 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		self._wasSpotted = spotted
 		if PlayerRole.IsKaiju(player) then
 			self:_say(
-				if spotted then "THE COMMANDERS CAN SEE YOU" else "YOU ARE OUT OF SIGHT",
+				if spotted then "SPOTTED!" else "OUT OF SIGHT",
 				if spotted then RED else PANEL
 			)
 		elseif spotted then
@@ -137,9 +137,7 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 			Sfx.Play("Click")
 		else
 			self:_say(
-				if canSendScout()
-					then "LOST SIGHT OF THE KAIJU: SEND A SCOUT"
-					else "THE KAIJU IS OUT OF SIGHT",
+				if canSendScout() then "KAIJU OUT OF SIGHT: SEND A SCOUT" else "KAIJU OUT OF SIGHT",
 				AMBER
 			)
 		end

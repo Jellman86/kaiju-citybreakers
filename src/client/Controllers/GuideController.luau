@@ -35,6 +35,7 @@ local HORIZONTAL = Vector3.new(1, 0, 1)
 local REFRESH_SECONDS = 0.25
 local DONE_SECONDS = 1.1
 local DETOUR = 1.6
+local ALARM_MEMORY = 8
 -- Guns further from the core than this belong to somebody else's city.
 local OWN_GUN_REACH = 750
 local BEACON_HEIGHT = 240
@@ -64,6 +65,8 @@ function GuideController.new(
 		_beacon = nil :: Part?,
 		_step = nil :: GuideRules.Step?,
 		_doneUntil = 0,
+		-- Each step gets its tick once a round.
+		_ticked = {} :: { [string]: boolean },
 		_clock = 0,
 		-- Learnt once, not once a round.
 		_hasSmashed = false,
@@ -149,16 +152,23 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	local factoryProgress: number? = nil
 	if factoryDistance and factoryDistance < 60 then
 		for _, factory in CollectionService:GetTagged(FactoryContract.Tag) do
-			if
-				factory:IsA("Model")
-				and flatDistance(factory:GetPivot().Position, root.Position) < 220
-			then
+			if factory:IsA("Model") and factory:GetAttribute("HomeCityId") == cityId then
 				factoryProgress = numberOn(factory, FactoryContract.Attribute.CaptureProgress, 0)
 			end
 		end
 	end
 
 	local report = KaijuIntel.Read()
+	local current = if self._step then self._step.id else nil
+	-- Losing sight of it for a moment in a fight does not end the fight.
+	local spotted = report ~= nil
+		and (
+			report.spotted
+			or (
+				GuideRules.IsAlarm(current)
+				and Workspace:GetServerTimeNow() - report.seenAt < ALARM_MEMORY
+			)
+		)
 	local tier = numberOn(mine, shop.Tier, 1)
 	local state: GuideRules.CommanderState = {
 		input = inputKind(),
@@ -180,12 +190,13 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			+ numberOn(mine, shop.CountPrefix .. "SiegeTank", 0),
 		scouts = numberOn(mine, shop.CountPrefix .. "Scout", 0),
 		shopOpen = player:GetAttribute(PanelState.Attribute.Shop) == true,
-		kaijuSpotted = report ~= nil and report.spotted,
+		kaijuSpotted = spotted,
 		kaijuToCore = if report and corePosition
 			then flatDistance(report.position, corePosition)
 			else nil,
 		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
 		hasHitWeakSpot = self._hasHitWeakSpot,
+		current = current,
 	}
 	return GuideRules.Commander(state), state
 end
@@ -209,10 +220,6 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		end
 	end
 	local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
-	local hasDefender = false
-	for _, other in Players:GetPlayers() do
-		hasDefender = hasDefender or PlayerRole.IsHuman(other)
-	end
 	local plan = WorldPlan.Get()
 	-- The crater wall is only cut through towards the cities, so until it is behind
 	-- the kaiju everything is reached through one of those gaps.
@@ -270,7 +277,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		settlementDistance = settlementDistance,
 		wayOut = wayOut,
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
-		canRest = not hasDefender,
+		canRest = snapshot.isSoloAiCity == true,
+		current = if self._step then self._step.id else nil,
 	}
 	return GuideRules.Kaiju(state), state
 end
@@ -328,6 +336,9 @@ function GuideController:_refresh()
 		or player:GetAttribute("NeedsEvacuation") == true
 		or not (isKaiju or PlayerRole.IsHuman(player))
 	then
+		if not snapshot or snapshot.phase ~= "Active" then
+			table.clear(self._ticked)
+		end
 		self._step = nil
 		self._doneUntil = 0
 		return
@@ -346,7 +357,8 @@ function GuideController:_refresh()
 		local done = if isKaiju
 			then GuideRules.IsKaijuStepDone(previous.id, state)
 			else GuideRules.IsCommanderStepDone(previous.id, state)
-		if done then
+		if done and not self._ticked[previous.id] then
+			self._ticked[previous.id] = previous.id ~= "evolve"
 			self:_celebrate()
 			return
 		end
@@ -504,7 +516,7 @@ function GuideController:Start()
 					self._hasSmashed = true
 				elseif result.abilityId == "charge" then
 					self._hasCharged = true
-				elseif result.abilityId == "beam" or result.abilityId == "quake" then
+				elseif result.abilityId == "beamStart" or result.abilityId == "quake" then
 					self._hasUsedSpecial = true
 				end
 			end

@@ -13,7 +13,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local BuildingKit = require(script.Parent.Parent.World.BuildingKit)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
-local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
@@ -83,7 +82,6 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._folder = nil :: Folder?
 	self._connections = {} :: { RBXScriptConnection }
 	self._structureConnections = {} :: { [Instance]: RBXScriptConnection }
-	self._coreConnections = {} :: { [Instance]: RBXScriptConnection }
 	self._quality = if UserInputService.TouchEnabled then 0.8 else 1
 	self._frameTime = 1 / 60
 	self._nearby = {} :: { Record }
@@ -684,23 +682,25 @@ function CityVisualController:_onImpact(payload: any)
 end
 
 -- Before the first round no city is in play, and every core is left glowing.
-function CityVisualController:_updateCores()
-	local anyInPlay = false
-	for instance in self._coreConnections do
-		if instance:GetAttribute(CityCoreContract.Attribute.CityId) ~= nil then
-			anyInPlay = true
-		end
-	end
-	for instance in self._coreConnections do
-		local id = instance:GetAttribute(CityState.BlueprintAttribute)
-		local record = if type(id) == "string" then self._byId[id] else nil
-		if record then
-			local asleep = anyInPlay
-				and instance:GetAttribute(CityCoreContract.Attribute.CityId) == nil
-			if record.coreAsleep ~= asleep then
-				record.coreAsleep = asleep
-				showCoreState(record)
+-- Goes by the round and not by the buildings, which far off are not streamed in.
+function CityVisualController:SetCitiesInPlay(inPlay: { [string]: boolean })
+	local isRound = next(inPlay) ~= nil
+	for _, city in WorldPlan.Get().cities do
+		local record = nil
+		for _, candidate in self._records do
+			if
+				string.sub(candidate.plan.kind, 1, 4) == "Core"
+				and ((candidate.center - city.corePosition) * Vector3.new(1, 0, 1)).Magnitude
+					< 40
+			then
+				record = candidate
+				break
 			end
+		end
+		local asleep = isRound and inPlay[city.cityId] ~= true
+		if record and record.coreAsleep ~= asleep then
+			record.coreAsleep = asleep
+			showCoreState(record)
 		end
 	end
 end
@@ -721,15 +721,6 @@ function CityVisualController:_watchStructure(instance: Instance)
 				self:_applyWear(record)
 			end
 		end
-	end
-	if string.sub(record.plan.kind, 1, 4) == "Core" then
-		self._coreConnections[instance] = instance
-			:GetAttributeChangedSignal(CityCoreContract.Attribute.CityId)
-			:Connect(function()
-				-- After the whole round has been set up, not once for each city.
-				task.defer(self._updateCores, self)
-			end)
-		task.defer(self._updateCores, self)
 	end
 	self._structureConnections[instance] = instance
 		:GetAttributeChangedSignal(DestructibleContract.Attribute.CurrentHealth)
@@ -819,11 +810,6 @@ function CityVisualController:Start()
 					connection:Disconnect()
 					self._structureConnections[instance] = nil
 				end
-				local core = self._coreConnections[instance]
-				if core then
-					core:Disconnect()
-					self._coreConnections[instance] = nil
-				end
 			end)
 	)
 	table.insert(
@@ -864,10 +850,6 @@ function CityVisualController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._structureConnections)
-	for _, connection in self._coreConnections do
-		connection:Disconnect()
-	end
-	table.clear(self._coreConnections)
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil

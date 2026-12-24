@@ -573,7 +573,7 @@ function TacticalMapController:_updateCoreRows()
 		row.detail.Text = if destroyed
 			then "Core destroyed"
 			elseif owner then `Defended by {owner.DisplayName}`
-			else "Defended by city forces"
+			else "Defended by the computer"
 	end
 	for index = #cores + 1, #self._coreRows do
 		self._coreRows[index].frame.Visible = false
@@ -777,7 +777,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	side.Position = UDim2.new(1, -12, 0, 12)
 	side.BackgroundTransparency = 1
 	side.Parent = panel
-	local heading = text(side, "ACTIVE CORES", 13, COLOR_CYAN)
+	local heading = text(side, "CORES", 13, COLOR_CYAN)
 	heading.Font = Enum.Font.GothamBlack
 	heading.Size = UDim2.new(1, 0, 0, 20)
 	heading.TextXAlignment = Enum.TextXAlignment.Left
@@ -785,7 +785,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 
 	local legend = text(
 		side,
-		"◆ Core    X Lost\n● Turret   ▲ Player\n■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",
+		"◆ Core    X Lost\n● Gun     ▲ Player\n■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",
 		11,
 		COLOR_MUTED
 	)

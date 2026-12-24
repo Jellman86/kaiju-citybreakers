@@ -16,11 +16,11 @@ local MAXIMUM_SECONDS = 10
 local INK = Color3.fromRGB(8, 14, 24)
 local CYAN = Color3.fromRGB(53, 225, 211)
 local HINTS = {
-	"Commanders: stand in a gun's ring to capture it. It then shoots by itself.",
-	"Kaiju: break a town on the way for energy, and evolve before you reach a city.",
+	"Commanders: stand in a gun's ring to capture it. It fires on its own.",
+	"Kaiju: smash a town on the way for energy to evolve.",
 	"Commanders: a buggy and a helicopter wait where you start.",
-	"Kaiju: you can walk through low buildings. Tall ones have to be smashed.",
-	"The kaiju's glowing spots take far more damage. Aim for them.",
+	"Kaiju: stomp right through low buildings. Smash the tall ones.",
+	"Aim for the kaiju's glowing spots for far more damage.",
 }
 
 local TitleController = {}

@@ -95,37 +95,37 @@ EconomyContract.Evolutions = table.freeze({
 		id = "siege_shockwave",
 		branch = "Siege",
 		title = "Seismic Smash",
-		description = "Smash, Charge & Quake: +35% damage to buildings",
+		description = "Smash, Charge & Quake: +35% building damage",
 	}),
 	table.freeze({
 		id = "siege_overbeam",
 		branch = "Siege",
 		title = "Focused Power",
-		description = "Beam: +30% range & turret damage. Quake: +20% reach",
+		description = "Beam: +30% reach & gun damage. Quake: +20% reach",
 	}),
 	table.freeze({
 		id = "jug_mineral_hide",
 		branch = "Juggernaut",
 		title = "Mineral Hide",
-		description = "25% damage reduction vs turrets & vehicles",
+		description = "Take 25% less damage from guns and units",
 	}),
 	table.freeze({
 		id = "jug_core_feast",
 		branch = "Juggernaut",
 		title = "Core Feast",
-		description = "Core collapse heals +35% HP & grants +400 Max HP",
+		description = "Breaking a core heals 35% and adds 400 max health",
 	}),
 	table.freeze({
 		id = "mob_stride",
 		branch = "Mobility",
 		title = "Titanic Stride",
-		description = "+22% movement speed across the city",
+		description = "Move 22% faster everywhere",
 	}),
 	table.freeze({
 		id = "mob_aa_pulse",
 		branch = "Mobility",
 		title = "Skybreaker Pulse",
-		description = "Beam, Quake & Charge: double damage to tanks and aircraft",
+		description = "Beam, Quake & Charge: 2x damage to vehicles",
 	}),
 } :: { EvolutionDef })
 

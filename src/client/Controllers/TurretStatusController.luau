@@ -24,7 +24,7 @@ local NAMES: { [string]: string } = table.freeze({
 	MachineGun = "MACHINE GUN",
 	Minigun = "MINIGUN",
 	Cannon = "CANNON",
-	Rocket = "ROCKET BATTERY",
+	Rocket = "ROCKETS",
 })
 
 local TurretStatusController = {}
@@ -47,7 +47,7 @@ end
 local function describe(turret: Model): (string, number, Color3)
 	local attributes = TurretContract.Attribute
 	local archetype = turret:GetAttribute(attributes.Archetype)
-	local name = if type(archetype) == "string" then NAMES[archetype] or "TURRET" else "TURRET"
+	local name = if type(archetype) == "string" then NAMES[archetype] or "GUN" else "GUN"
 	local health = numberAttribute(turret, attributes.Health, 1)
 	local maximum = math.max(1, numberAttribute(turret, attributes.MaxHealth, 1))
 	if health <= 0 then
@@ -65,7 +65,7 @@ local function describe(turret: Model): (string, number, Color3)
 		local progress = math.clamp(numberAttribute(turret, attributes.CaptureProgress, 0), 0, 1)
 		return `CAPTURING {name}  •  {math.floor(progress * 100)}%`, progress, BLUE
 	end
-	return `{name}  •  STAND IN THE RING TO TAKE IT`, 0, AMBER
+	return `{name}  •  STAND IN RING TO CAPTURE`, 0, AMBER
 end
 
 function TurretStatusController:Start()

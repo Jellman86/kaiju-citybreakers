@@ -444,3 +444,10 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Why:** units died where they stood, gunships flew within 10 studs of the kaiju, and the player lost points without having done anything wrong.
 - **Rule change:** a gun belongs to its city, so only that city's commander can capture it. If a commander leaves, the computer takes over the guns and the factory.
 - **Measure:** how often a player says a unit did something stupid, and how many units outlive their first fight.
+
+## 2026-12-24 — One plain word for each thing
+
+- **Decision:** everything a player reads uses short, everyday English and one word for each idea: core, factory, gun, unit, points, energy, evolve, glowing spots. "Bio-Energy", "weak spot", "field depot" and "turret" stay in the code and these documents only.
+- **Why:** the main audience is about 9 to 15 and on an iPad, and several things had two or three names on screen. That plainer wording helps is a hypothesis.
+- **How:** a language model drafted it and every line was checked against what the code does. Lines that promised something the game does not do, or could be read the wrong way, were changed.
+- **Measure:** first-time testers can say, after one round, what the core, the factory and the glowing spots are for.

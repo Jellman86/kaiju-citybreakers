@@ -242,6 +242,38 @@ test("a badly hurt kaiju is told to back off, unless the core will heal it", fun
 	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "no resting against people")
 end)
 
+test("a full factory is not told to buy more", function()
+	local full = { factoryOpen = true, points = 150, units = 3, capacity = 3, gunsHeld = 3 }
+	local id = GuideRules.Commander(commander(full)).id
+	assert(id ~= "buyTank" and id ~= "scout" and id ~= "army", `was told to {id}`)
+end)
+
+test("a commander in an unarmed vehicle is told to get out before shooting", function()
+	local step = GuideRules.Commander(commander({
+		mode = "Mobility",
+		kaijuSpotted = true,
+		kaijuToCore = 400,
+		ownGun = Vector3.new(30, 0, 0),
+		ownGunDistance = 90,
+	}))
+	assert(step.id == "fight" and step.detail:find("get out"), step.detail)
+end)
+
+test("standing on a boundary does not swap two steps back and forth", function()
+	local alarm = { kaijuSpotted = true, kaijuToCore = 660 }
+	assert(GuideRules.Commander(commander(alarm)).id == "factory", "not near enough to start")
+	alarm.current = "fight"
+	assert(GuideRules.Commander(commander(alarm)).id == "fight", "still near enough to go on")
+	local town = { settlementDistance = 80 }
+	assert(GuideRules.Kaiju(kaiju(town)).id == "walk", "not in town yet")
+	town.current = "smash"
+	assert(GuideRules.Kaiju(kaiju(town)).id == "smash", "a step back from the houses")
+	local hurt = { hasBroken = true, health = 0.42, canRest = true, coreDistance = 900 }
+	assert(GuideRules.Kaiju(kaiju(hurt)).id ~= "rest", "not badly hurt")
+	hurt.current = "rest"
+	assert(GuideRules.Kaiju(kaiju(hurt)).id == "rest", "rests until it is worth going back")
+end)
+
 test("losing makes the computer easier, winning harder, within limits", function()
 	local level: any = nil
 	assert(SoloTuning.Clamp(level) == SoloTuning.First, "a new player starts at the first level")

@@ -67,7 +67,7 @@ function TurretPlacementRules.Problem(
 		return "TOO STEEP"
 	end
 	if taggedAncestor(surface.Instance, MOVING) or standsOnSomeone(surface.Instance) then
-		return "SOMETHING IS IN THE WAY"
+		return "SPOT IS BLOCKED"
 	end
 	if Config.World.LivingIsland then
 		-- Guns belong to the city their commander is assigned to defend.
@@ -96,11 +96,11 @@ function TurretPlacementRules.Problem(
 		end
 	end
 	if owned >= Config.Turrets.MaximumPlacedPerPlayer then
-		return `LIMIT REACHED ({Config.Turrets.MaximumPlacedPerPlayer} GUNS)`
+		return `YOUR LIMIT IS {Config.Turrets.MaximumPlacedPerPlayer} GUNS`
 	end
 
 	if total >= Config.Turrets.MaximumActive then
-		return "THE ISLAND HAS NO ROOM FOR MORE GUNS"
+		return "NO ROOM FOR MORE GUNS"
 	end
 
 	-- Vehicle hitboxes sit in a collision group that overlap tests cannot see.
@@ -111,7 +111,7 @@ function TurretPlacementRules.Problem(
 				Vector2.new(offset.X, offset.Z).Magnitude < VEHICLE_CLEARANCE
 				and math.abs(offset.Y) < VEHICLE_CLEARANCE
 			then
-				return "SOMETHING IS IN THE WAY"
+				return "SPOT IS BLOCKED"
 			end
 		end
 	end
@@ -123,7 +123,7 @@ function TurretPlacementRules.Problem(
 	for _, part in workspace:GetPartBoundsInBox(box, CLEARANCE_SIZE, overlap) do
 		local building = if part.CanCollide then taggedAncestor(part, BUILT) else nil
 		if building and building ~= support then
-			return "SOMETHING IS IN THE WAY"
+			return "SPOT IS BLOCKED"
 		end
 	end
 	return nil

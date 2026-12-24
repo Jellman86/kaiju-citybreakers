@@ -106,7 +106,7 @@ function VehicleController:_bindActions()
 		Enum.KeyCode.ButtonR2
 	)
 	ContextActionService:SetTitle(ACTION_FIRE, "FIRE")
-	ContextActionService:SetDescription(ACTION_FIRE, "Fire the tank cannon at the reticle")
+	ContextActionService:SetDescription(ACTION_FIRE, "Fire the tank cannon")
 
 	ContextActionService:BindActionAtPriority(ACTION_EXIT, function(_actionName, inputState)
 		if inputState == Enum.UserInputState.Begin and not PanelState.TakesInput() then
@@ -115,7 +115,7 @@ function VehicleController:_bindActions()
 		return Enum.ContextActionResult.Sink
 	end, true, SEAT_PRIORITY, Enum.KeyCode.E, Enum.KeyCode.ButtonB)
 	ContextActionService:SetTitle(ACTION_EXIT, "EXIT")
-	ContextActionService:SetDescription(ACTION_EXIT, "Leave the tank and return control to AI")
+	ContextActionService:SetDescription(ACTION_EXIT, "Get out of the tank")
 
 	self._releaseButtons = TouchButtons.Arrange({
 		{ action = ACTION_FIRE, color = TouchButtons.Color.Fire },

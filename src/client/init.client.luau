@@ -109,6 +109,11 @@ if Config.World.LivingIsland then
 		if snapshot.phase == "Countdown" then
 			cityDecorController:ResetProps()
 		end
+		local inPlay: { [string]: boolean } = {}
+		for _, core in snapshot.coreSnapshots or {} do
+			inPlay[core.cityId] = true
+		end
+		cityVisualController:SetCitiesInPlay(inPlay)
 	end)
 end
 audioController:Start()

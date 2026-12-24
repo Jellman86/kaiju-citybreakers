@@ -38,14 +38,14 @@ local walkingDisabled = false
 local KEYBOARD_HINTS = {
 	Tank = "WASD  drive     CLICK  fire     E  get out",
 	Recon = "WASD  drive     E  get out",
-	ArcadeHeli = "WASD  fly     SPACE  climb     C  descend     E  bail out",
-	Turret = "MOUSE  aim     HOLD CLICK  fire     E  leave gun",
+	ArcadeHeli = "WASD  fly     SPACE  climb     C  descend     E  get out",
+	Turret = "MOUSE  aim     HOLD CLICK  fire     E  get out",
 }
 local GAMEPAD_HINTS = {
-	Tank = "STICK  drive     R2  fire     B  get out",
+	Tank = "STICK  drive     RT  fire     B  get out",
 	Recon = "STICK  drive     B  get out",
-	ArcadeHeli = "STICK  fly     A  climb     L1  descend     B  bail out",
-	Turret = "STICK  aim     HOLD R2  fire     B  leave gun",
+	ArcadeHeli = "STICK  fly     A  climb     LB  descend     B  get out",
+	Turret = "STICK  aim     HOLD RT  fire     B  get out",
 }
 
 local hint: TextLabel? = nil

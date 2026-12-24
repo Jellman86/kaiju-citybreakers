@@ -1097,6 +1097,7 @@ end
 -- one scout does not take the place of something that can shoot.
 local AUTOMATIC_CAPACITY = { 3, 5, 6 }
 local AUTOMATIC_TIER_SECONDS = 110
+local FLEE_SAFE_SHARE = 1.65
 
 function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 	local elapsed = math.max(0, now - record.automaticSince)
@@ -1183,6 +1184,22 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 		else 1.0
 	record.nextSpawnAt = now + record.spawnInterval * cadenceScale
 	self:_spawnVehicle(record, unit, nil)
+end
+
+-- A commander who moves into a city the computer was running takes its factory on,
+-- at the tier it had reached.
+function FactoryService:_handOver()
+	for _, player in Players:GetPlayers() do
+		if not PlayerRole.IsHuman(player) then
+			continue
+		end
+		local cityId = player:GetAttribute("AssignedCityId")
+		for _, record in self._factories do
+			if record.automatic and record.cityId == cityId then
+				record.automatic = false
+			end
+		end
+	end
 end
 
 function FactoryService:_deploy(record: FactoryRecord, now: number)
@@ -1824,10 +1841,10 @@ function FactoryService:_flee(
 	local reverseDistance = if record.unit.id == "SiegeTank"
 		then settings.SiegeReverseDistance
 		else settings.TankReverseDistance
-	if
-		now < record.fleeUntil
-		and ((position - kaijuPos) * HORIZONTAL).Magnitude > settings.FleeSafeDistance
-	then
+	-- Always further than where the hunt begins, or the tank turns round and is
+	-- hunted again at once.
+	local safeDistance = math.max(settings.FleeSafeDistance, reverseDistance * FLEE_SAFE_SHARE)
+	if now < record.fleeUntil and ((position - kaijuPos) * HORIZONTAL).Magnitude > safeDistance then
 		record.fleeUntil = -math.huge
 		self._squadSlotsDirty = true
 	end
@@ -2185,11 +2202,18 @@ function FactoryService:_steerTank(
 	end
 
 	local goal = self:_kaijuGoal(record, TANK_DEFENCE_REACH)
-	if record.preservationState == "Retreating" and record.fallbackGoal then
-		UnitPilot.Drive(record.pilot, record.fallbackGoal, 22, others, dt, now)
-		return
-	elseif record.preservationState == "HoldingReserve" then
-		if goal then
+	if record.preservationState ~= "Fighting" and record.fallbackGoal then
+		-- All the way into the yard, not only back to town: that is where it is mended.
+		-- Several may be in there at once, so anywhere inside will do.
+		local parked = UnitPilot.Drive(
+			record.pilot,
+			record.fallbackGoal,
+			Config.Factories.RepairRadius * 0.6,
+			others,
+			dt,
+			now
+		)
+		if parked and goal then
 			UnitPilot.Face(record.pilot, goal, dt)
 		end
 		return
@@ -2923,6 +2947,7 @@ end
 function FactoryService:_step(dt: number, now: number)
 	self:_refreshCoreStatuses(now)
 	self:_refreshAiReinforcement(now)
+	self:_handOver()
 	for _, record in self._factories do
 		if
 			not record.depot

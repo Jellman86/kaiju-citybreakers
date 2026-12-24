@@ -66,9 +66,7 @@ function SoloTuning.Notice(level: any, won: boolean): string?
 	if SoloTuning.After(level, won) == SoloTuning.Clamp(level) then
 		return nil
 	end
-	return if won
-		then "The computer will fight a little harder next round."
-		else "The computer will go a little easier next round."
+	return if won then "Next round will be a bit harder." else "Next round will be a bit easier."
 end
 
 return table.freeze(SoloTuning)

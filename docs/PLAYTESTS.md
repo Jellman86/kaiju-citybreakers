@@ -898,3 +898,11 @@ Shadows add 200,000 to 780,000 triangles at graphics quality 21. The client held
 ### Not tested
 
 - Any human, any physical device, driving a tank against the running kaiju, two or more commanders over a full round for balance, a gamepad, sound, or a slow connection.
+
+### After the second review and the wording pass
+
+- Build: the commit that adds this section. Multi-client regression in fresh Studio sessions: **Rounds 37 of 37, Siege 23 of 23.** The Siege half had last run on `4272ace`, where it stopped at a check that compared the repair button's old label.
+- Commander bot, Brontide, Arc Power Plant, first solo step: commander won at 138 s, core 129 of 170. Nine units, firing 37 to 90% of the time in range. The siege tank fired in 90% of it and ran for 8 seconds.
+- Repair, set up by hand by moving the kaiju away once a tank was nearly destroyed: the tank went from 45 of 180 health and 339 studs away to the yard within 9 seconds, and had 126 health 9 seconds after that.
+- Brontide's beam now completes its step on the goal card. Unit health bars exist during a round; before, they never did.
+- Still no human and no physical device.

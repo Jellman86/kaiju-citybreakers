@@ -55,7 +55,12 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 	if not repairBtn then
 		return
 	end
-	local visible = snapshot ~= nil and snapshot.phase == "Active" and PlayerRole.IsHuman(player)
+	local visible = snapshot ~= nil
+		and snapshot.phase == "Active"
+		and PlayerRole.IsHuman(player)
+		-- It lies over the panels, and none of them is a place to repair from.
+		and not PanelState.IsOpen()
+		and player:GetAttribute("NeedsEvacuation") ~= true
 	if not visible or not snapshot then
 		repairBtn.Visible = false
 		return
@@ -167,7 +172,7 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 			btn.Position = UDim2.fromOffset(0, y)
 			local share = math.ceil(core.health / math.max(1, core.maxHealth) * 100)
 			btn.Text =
-				`GO TO {string.upper(core.displayName)}  (CORE {share}%)\n{CityCoreContract.PerkLabel[core.perk] or ""}`
+				`JOIN {string.upper(core.displayName)}  ({share}%)\n{CityCoreContract.PerkLabel[core.perk] or ""}`
 			y += 66
 		end
 	end
@@ -223,7 +228,7 @@ function EvacuationController:Start()
 	title.Font = Enum.Font.GothamBlack
 	title.TextSize = 17
 	title.TextColor3 = COLOR_AMBER
-	title.Text = "YOUR CORE FELL. CHOOSE A NEW CITY"
+	title.Text = "CORE LOST! PICK A NEW CITY"
 	title.Parent = panel
 
 	local container = Instance.new("Frame")

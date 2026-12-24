@@ -21,7 +21,7 @@ local HEIGHT = 13
 
 local DUTY_TEXT: { [string]: string } = table.freeze({
 	[VehicleContract.Duty.Repairing] = "REPAIRING",
-	[VehicleContract.Duty.Retreating] = "GOING FOR REPAIRS",
+	[VehicleContract.Duty.Retreating] = "HEADING TO REPAIR",
 	[VehicleContract.Duty.Fleeing] = "GETTING AWAY",
 })
 
@@ -36,7 +36,7 @@ function UnitStatusController.new()
 	return setmetatable({
 		_plates = {} :: { [Model]: Plate },
 		_connection = nil :: RBXScriptConnection?,
-		_folder = nil :: Folder?,
+		_playerGui = nil :: Instance?,
 		_clock = 0,
 	}, UnitStatusController)
 end
@@ -117,7 +117,7 @@ function UnitStatusController:_refresh()
 			seen[model] = true
 			local plate = self._plates[model]
 			if not plate then
-				plate = buildPlate(self._folder :: Folder)
+				plate = buildPlate(self._playerGui :: Instance)
 				self._plates[model] = plate
 			end
 			plate.gui.Adornee = model.PrimaryPart
@@ -139,10 +139,9 @@ function UnitStatusController:_refresh()
 end
 
 function UnitStatusController:Start()
-	local folder = Instance.new("Folder")
-	folder.Name = "UnitStatusHud"
-	folder.Parent = player:WaitForChild("PlayerGui")
-	self._folder = folder
+	-- Straight into PlayerGui: anything there that is not a gui, such as a folder,
+	-- is thrown away with the old character.
+	self._playerGui = player:WaitForChild("PlayerGui")
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self._clock += dt
 		if self._clock >= REFRESH_SECONDS then
@@ -159,10 +158,6 @@ function UnitStatusController:Destroy()
 	end
 	for model in self._plates do
 		self:_clear(model)
-	end
-	if self._folder then
-		self._folder:Destroy()
-		self._folder = nil
 	end
 end
 

@@ -141,7 +141,7 @@ end, function()
 end, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 end, function()
-	roundService:EndRoundEarly("Defenders", "Kaiju left the match")
+	roundService:EndRoundEarly("Defenders", "The kaiju left the game.")
 end, function(defender)
 	-- The rest play on, so the computer takes over the city that was left.
 	local cityId = cityCoreService:HandleDefenderRemoved(defender)

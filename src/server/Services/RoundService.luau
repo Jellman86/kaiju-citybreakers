@@ -96,7 +96,7 @@ function RoundService:_buildMvpCallouts(): { [string]: string }
 	end
 	if topDamagerId then
 		callouts.TopDefender =
-			`{self._playerNames[topDamagerId] or "Defender"} ({math.round(topDamage)} dmg)`
+			`{self._playerNames[topDamagerId] or "Commander"} ({math.round(topDamage)} dmg)`
 	end
 
 	local topBreakerId: number? = nil
@@ -108,7 +108,9 @@ function RoundService:_buildMvpCallouts(): { [string]: string }
 		end
 	end
 	if topBreakerId then
-		callouts.CoreBreaker = `{self._playerNames[topBreakerId] or "Kaiju"} ({topCores} core)`
+		local coreWord = if topCores == 1 then "core" else "cores"
+		callouts.CoreBreaker =
+			`{self._playerNames[topBreakerId] or "Kaiju"} ({topCores} {coreWord})`
 	end
 
 	return callouts
@@ -220,7 +222,7 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 		) + 1
 	end
 	if self._hooks and self._hooks.areAllCoresDestroyed() then
-		self:EndRoundEarly("Kaiju", "All City Cores destroyed!")
+		self:EndRoundEarly("Kaiju", "Every core is down!")
 	else
 		self:PublishState()
 	end
@@ -358,7 +360,7 @@ function RoundService:_readDecision(): boolean
 		return true
 	elseif self._hooks and self._hooks.areAllCoresDestroyed() then
 		self._winnerTeam = "Kaiju"
-		self._winReason = "All City Cores destroyed!"
+		self._winReason = "Every core is down!"
 		return true
 	end
 	return false
@@ -379,14 +381,15 @@ function RoundService:_runActive(): boolean
 
 	local lastHudPush = os.clock()
 	while self._running and workspace:GetServerTimeNow() < endsAt do
-		if self:_readDecision() then
-			break
-		end
+		-- Before the result: the last one leaving also decides the round.
 		if self._hooks and not self._hooks.hasParticipants() then
 			-- Nobody is playing any more. Do not make the next person watch.
 			self._abandoned = true
 			self._hooks.onActiveEnd()
 			return self._running
+		end
+		if self:_readDecision() then
+			break
 		end
 		local elapsed = workspace:GetServerTimeNow() - self._activeStartedAt
 		if self._stage == "Mobilization" and elapsed >= Config.Round.Stage1MobilizationSeconds then
@@ -403,7 +406,7 @@ function RoundService:_runActive(): boolean
 	-- A core that fell in the last quarter second still counts.
 	if self._winnerTeam == "None" and not self:_readDecision() then
 		self._winnerTeam = "Defenders"
-		self._winReason = "Time ran out with a core still standing!"
+		self._winReason = "Time ran out! A core survived!"
 	end
 	if self._hooks and self._hooks.onDecided then
 		self._hooks.onDecided(self._winnerTeam)

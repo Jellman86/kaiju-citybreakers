@@ -54,11 +54,11 @@ end
 
 local function getControlsSummary(preferredInput: Enum.PreferredInput): string
 	if preferredInput == Enum.PreferredInput.Touch then
-		return "Left stick: move.  Drag: look around.\nThe round buttons attack. Tap a prompt to get into a vehicle or onto a gun."
+		return "Left stick: move. Drag: look.\nTap buttons to attack. Tap prompts to hop in."
 	elseif preferredInput == Enum.PreferredInput.Gamepad then
-		return "Sticks: move and look.  RT: smash or fire.\nLT: charge.  X: special, or get in.  B: get out.\nD-pad: left units, right guns, up map, down repair."
+		return "Sticks: move and look.  RT: smash or fire.\nLT: charge.  X: special or get in.  B: get out.\nD-pad: left units, right guns, up map, down repair."
 	end
-	return "WASD: move.  Mouse: aim.  Click: smash or fire.\nQ: charge.  R: special.  E: get in or out.  B: units.  N: map.  H: repair core."
+	return "WASD: move.  Mouse: aim.  Click: smash or fire.\nQ: charge.  R: special.  E: get in or out.\nB: units.  N: map.  H: repair core."
 end
 
 -- The side this player is about to take, and what it has to do to win.
@@ -214,6 +214,7 @@ function HudController:_buildTopBar(parent: ScreenGui)
 		label.Font = Enum.Font.GothamBold
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextSize = 12
+		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.TextColor3 = color
 		label.Text = ""
 		label.Parent = holder
@@ -325,31 +326,33 @@ function HudController:_buildSettings(parent: ScreenGui)
 		reducedBtn.TextColor3 = if self._reducedEffects then COLOR_CYAN else COLOR_TEXT
 	end)
 
-	local optOutBtn = makeToggle(84, "Next round: KAIJU")
+	local optOutBtn = makeToggle(84, "Play as kaiju: YES")
 	optOutBtn.Activated:Connect(function()
 		self:_setKaijuOptOut(not self._kaijuOptOut)
 	end)
 	player:GetAttributeChangedSignal("KaijuOptOut"):Connect(function()
 		local defending = player:GetAttribute("KaijuOptOut") == true
-		optOutBtn.Text = `Next round: {if defending then "COMMANDER" else "KAIJU"}`
+		optOutBtn.Text = `Play as kaiju: {if defending then "NO" else "YES"}`
 		optOutBtn.TextColor3 = if defending then COLOR_CYAN else COLOR_TEXT
 	end)
 
-	local volBtn = makeToggle(128, "SFX Volume: 100%")
+	local volBtn = makeToggle(128, "Sound: 100%")
 	volBtn.Activated:Connect(function()
 		self._sfxVolume = if self._sfxVolume == 1
 			then 0.5
 			elseif self._sfxVolume == 0.5 then 0
 			else 1
 		player:SetAttribute("SfxVolume", self._sfxVolume)
-		volBtn.Text = `SFX Volume: {math.round(self._sfxVolume * 100)}%`
+		volBtn.Text = if self._sfxVolume == 0
+			then "Sound: OFF"
+			else `Sound: {math.round(self._sfxVolume * 100)}%`
 	end)
 
-	local guideBtn = makeToggle(172, "Show me what to do next: ON")
+	local guideBtn = makeToggle(172, "Show me what to do: ON")
 	guideBtn.Activated:Connect(function()
 		local off = player:GetAttribute("GuideOff") ~= true
 		player:SetAttribute("GuideOff", off)
-		guideBtn.Text = `Show me what to do next: {if off then "OFF" else "ON"}`
+		guideBtn.Text = `Show me what to do: {if off then "OFF" else "ON"}`
 		guideBtn.TextColor3 = if off then COLOR_MUTED else COLOR_TEXT
 	end)
 
@@ -715,7 +718,7 @@ function HudController:Start()
 					table.insert(lines, `Top Wrecker: {snapshot.mvpCallouts.TopWrecker}`)
 				end
 				if snapshot.mvpCallouts.TopDefender then
-					table.insert(lines, `Top Defender: {snapshot.mvpCallouts.TopDefender}`)
+					table.insert(lines, `Top Commander: {snapshot.mvpCallouts.TopDefender}`)
 				end
 				if snapshot.mvpCallouts.CoreBreaker then
 					table.insert(lines, `Core Breaker: {snapshot.mvpCallouts.CoreBreaker}`)
@@ -744,7 +747,7 @@ function HudController:Start()
 				for _, core in cores do
 					broken += if core.state == "Destroyed" then 1 else 0
 				end
-				topBar.coreLabel.Text = `CORES BROKEN: {broken} OF {#cores}`
+				topBar.coreLabel.Text = `CORES BROKEN: {broken}/{#cores}`
 				coreShare = broken / #cores
 				coreColor = if broken > 0 then COLOR_AMBER else COLOR_CYAN
 			else
@@ -816,7 +819,7 @@ function HudController:Start()
 					self._diceIndex = (self._diceIndex % #candidates) + 1
 				end
 				diceCard.title.Text = "WHO WILL BE THE KAIJU?"
-				diceCard.body.Text = `🎲 {candidates[self._diceIndex]}`
+				diceCard.body.Text = candidates[self._diceIndex]
 			elseif brief.Visible then
 				local title, lines = briefing(snapshot)
 				diceCard.title.Text = title
@@ -828,7 +831,7 @@ function HudController:Start()
 				diceCard.body.Text = "You are in the draw for the next one."
 			end
 			diceCard.footer.Text = if alone
-				then `Starts by itself in {math.ceil(remaining)}s`
+				then `Starts in {math.ceil(remaining)}s`
 				else `Round {snapshot.roundNumber or 1} starts in {math.ceil(remaining)}s`
 		elseif snapshot.phase == "Results" then
 			local showing = self:_updateFinale(dt)

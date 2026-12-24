@@ -368,7 +368,7 @@ function TurretService:_syncTierVisuals(record: TurretRecord)
 		local show = record.health > 0 and ownerTeam == PlayerRole.Human
 		record.pilotPrompt.Enabled = show
 		if show then
-			record.pilotPrompt.ActionText = if record.pilot then "Take it back" else "Man the gun"
+			record.pilotPrompt.ActionText = if record.pilot then "Take over" else "Use this gun"
 		end
 	end
 end
@@ -700,7 +700,7 @@ function TurretService:_register(instance: Instance)
 	pilotPrompt.Style = Enum.ProximityPromptStyle.Custom
 	pilotPrompt.Name = "PilotTurretPrompt"
 	pilotPrompt.ObjectText = displayName
-	pilotPrompt.ActionText = "Man the gun"
+	pilotPrompt.ActionText = "Use this gun"
 	pilotPrompt.KeyboardKeyCode = Enum.KeyCode.E
 	pilotPrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	pilotPrompt.HoldDuration = 0

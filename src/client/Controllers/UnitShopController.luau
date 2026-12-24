@@ -43,8 +43,8 @@ local BUY_KEYS = {
 }
 local UPGRADE_KEY = Enum.KeyCode.Five
 local TIER_ADDS = table.freeze({
-	[2] = "Gunships, and room for 5 units",
-	[3] = "A siege tank, tougher units, room for 7",
+	[2] = "Gunships and room for 5 units",
+	[3] = "Siege tank, tougher units, room for 7",
 })
 
 local player = Players.LocalPlayer
@@ -203,7 +203,7 @@ function UnitShopController:_refreshOpener(shop: Instance?)
 	opener.Visible = true
 	if shop:GetAttribute(SHOP.Destroyed) == true then
 		local problem = UnitContract.DepotProblem(points())
-		opener.Text = `FACTORY LOST\n{problem or "START AGAIN" .. key}`
+		opener.Text = `FACTORY LOST\n{problem or "REBUILD" .. key}`
 		opener.TextColor3 = if problem then COLOR_MUTED else COLOR_AMBER
 	elseif shop:GetAttribute(SHOP.Open) == true then
 		local tier = number(shop, SHOP.Tier, 1)
@@ -237,15 +237,15 @@ function UnitShopController:_refresh()
 	depot.Visible = lost
 	if lost then
 		local problem = UnitContract.DepotProblem(balance)
-		depot.Text = `BUILD FIELD DEPOT\n{problem or UnitContract.DepotCost}`
+		depot.Text = `REBUILD FACTORY\n{problem or UnitContract.DepotCost}`
 		setReady(depot, problem == nil)
 	end
 	(self._points :: TextLabel).Text = `{balance} PTS`
 	if not shop or not open then
 		(self._title :: TextLabel).Text = "FACTORY"
 		locked.Text = if lost
-			then "The kaiju has destroyed your factory. Set up a depot in the ruins to build units again, starting from tier 1."
-			else "Stand in the ring at your city's factory to capture it. It is marked ⌂ on the map. The first tank is free."
+			then "Your factory is gone. Rebuild it in the ruins to make units again (starts at tier 1)."
+			else "Stand in your factory's ring (⌂ on the map) to capture it. Your first tank is free."
 		return
 	end
 	local tier = number(shop, SHOP.Tier, 1)
@@ -270,7 +270,7 @@ function UnitShopController:_refresh()
 		elseif problem then `{cost}\n{problem}`
 		else `UPGRADE\n{cost}`
 	setReady(upgrade, problem == nil);
-	(self._upgradeNote :: TextLabel).Text = TIER_ADDS[tier + 1] or "Nothing left to add"
+	(self._upgradeNote :: TextLabel).Text = TIER_ADDS[tier + 1] or "Max tier reached"
 	local current = order()
 	for name, choice in self._orders do
 		local chosen = name == current
@@ -281,7 +281,7 @@ function UnitShopController:_refresh()
 		choice.TextColor3 = if chosen then COLOR_TEXT else COLOR_MUTED
 	end
 	(self._orderNote :: TextLabel).Text = if current == UnitContract.Order.Strike
-		then "All your units hunt the kaiju. Your city is on its own."
+		then "All units hunt the kaiju. Your city is unguarded."
 		else "Your units guard your city."
 end
 

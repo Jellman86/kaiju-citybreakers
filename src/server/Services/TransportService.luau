@@ -166,8 +166,8 @@ function TransportService:_buildVehicle(
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Style = Enum.ProximityPromptStyle.Custom
-	prompt.ActionText = if isHeli then "Fly Helicopter" else "Drive Recon"
-	prompt.ObjectText = if isHeli then "Arcade Chopper" else "Fast Transport"
+	prompt.ActionText = if isHeli then "Fly helicopter" else "Drive buggy"
+	prompt.ObjectText = if isHeli then "Helicopter" else "Buggy"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0

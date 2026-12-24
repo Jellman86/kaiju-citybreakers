@@ -44,7 +44,7 @@ local function stateText(model: Model): (string, Color3, number)
 		return "FACTORY DESTROYED", COLORS.Destroyed, 1
 	end
 	if ownerTeam == FactoryContract.Team.Human then
-		return "HUMAN FACTORY  •  REINFORCEMENTS ALLIED", COLORS.Human, 1
+		return "YOUR FACTORY", COLORS.Human, 1
 	end
 	if state == FactoryContract.State.Capturing then
 		return `CAPTURING FACTORY  •  {math.floor(resolvedProgress * 100 + 0.5)}%`,
@@ -55,9 +55,9 @@ local function stateText(model: Model): (string, Color3, number)
 		return "ENEMY FACTORY", COLORS.Enemy, resolvedProgress
 	end
 	if PlayerRole.IsHuman(player) then
-		return "NEUTRAL FACTORY  •  HOLD THIS ZONE", COLORS.Neutral, resolvedProgress
+		return "FACTORY  •  HOLD THE RING", COLORS.Neutral, resolvedProgress
 	end
-	return "NEUTRAL FACTORY  •  DESTROY THE PLANT", COLORS.Neutral, resolvedProgress
+	return "FACTORY  •  SMASH IT", COLORS.Neutral, resolvedProgress
 end
 
 function FactoryObjectiveController.new()

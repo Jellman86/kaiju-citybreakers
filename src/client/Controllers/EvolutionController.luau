@@ -111,7 +111,7 @@ function EvolutionController:Start()
 	meterLabel.TextXAlignment = Enum.TextXAlignment.Left
 	meterLabel.TextSize = 12
 	meterLabel.TextColor3 = COLOR_CYAN
-	meterLabel.Text = "BIO-ENERGY 0/60"
+	meterLabel.Text = "ENERGY 0/140"
 	meterLabel.Parent = meter
 
 	local fillBack = Instance.new("Frame")
@@ -278,10 +278,10 @@ function EvolutionController:Start()
 			local lVal = if type(level) == "number" then level else 0
 			local nextThresh = EconomyContract.EvolutionThresholds[lVal + 1]
 			if nextThresh then
-				meterLabel.Text = `BIO-ENERGY {eVal}/{nextThresh}  (Lv {lVal})`
+				meterLabel.Text = `ENERGY {eVal}/{nextThresh}  (Lv {lVal})`
 				fill.Size = UDim2.fromScale(math.clamp(eVal / nextThresh, 0, 1), 1)
 			else
-				meterLabel.Text = `BIO-ENERGY {eVal}  (MAX Lv {lVal})`
+				meterLabel.Text = `ENERGY {eVal}  (MAX Lv {lVal})`
 				fill.Size = UDim2.fromScale(1, 1)
 			end
 
@@ -291,7 +291,7 @@ function EvolutionController:Start()
 			if #self._pendingIds > 0 and self._autoPickDeadline > 0 then
 				local rem = math.max(0, math.ceil(self._autoPickDeadline - os.clock()))
 				local how = if HudScale.IsTouch()
-					then "Tap one"
+					then "Tap a card"
 					elseif onGamepad() then "D-pad left, down or right"
 					else "Press 1, 2 or 3"
 				header.Text = `EVOLUTION READY • {how} ({rem}s)`

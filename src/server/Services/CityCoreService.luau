@@ -548,22 +548,39 @@ function CityCoreService:SyncCoreHealth()
 	end
 end
 
+-- Whoever commands it now, whether they started there or moved in.
+function CityCoreService:_hasCommander(cityId: string): boolean
+	for _, assigned in self._assignedCities do
+		if assigned == cityId then
+			return true
+		end
+	end
+	return false
+end
+
 -- Returns the city they leave without a commander, if it still stands.
 function CityCoreService:HandleDefenderRemoved(player: Player): string?
-	local abandoned: string? = nil
+	-- The city they were in, which after moving is not the one they started with.
+	local left = self._assignedCities[player.UserId]
 	self._assignedCities[player.UserId] = nil
 	self._lastEvacuateAt[player] = nil
 	for _, record in self._cores do
 		if record.ownerUserId == player.UserId then
 			record.ownerUserId = 0
 			self:_syncStructureAttributes(record)
-			if record.active and record.state ~= CityCoreContract.State.Destroyed then
-				abandoned = record.cityId
-			end
 		end
 	end
 	self._onCoreChanged()
-	return abandoned
+	local record = if left then self._cores[left] else nil
+	if
+		not record
+		or not record.active
+		or record.state == CityCoreContract.State.Destroyed
+		or self:_hasCommander(record.cityId)
+	then
+		return nil
+	end
+	return record.cityId
 end
 
 function CityCoreService:IsCityInPlay(cityId: string): boolean

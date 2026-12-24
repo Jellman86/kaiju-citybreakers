@@ -478,7 +478,7 @@ function LobbyService:Start()
 	metaLabel.TextSize = 26
 	metaLabel.TextColor3 = Color3.fromRGB(190, 206, 224)
 	metaLabel.TextWrapped = true
-	metaLabel.Text = "Fair dice-roll rotation • Zero pay-to-win"
+	metaLabel.Text = "Fair dice roll • No pay-to-win"
 	metaLabel.Parent = gui
 	self._boardMetaLabel = metaLabel
 
@@ -597,30 +597,29 @@ function LobbyService:UpdateBoard(snapshot: RoundSnapshot)
 	if snapshot.phase == "Waiting" then
 		self._boardStatusLabel.Text = "WAITING FOR PLAYERS"
 		self._boardMetaLabel.Text =
-			`Players: {playerCount}/{Config.Round.MaxPlayers} • Next round starts automatically`
+			`Players: {playerCount}/{Config.Round.MaxPlayers} • Starting soon`
 	elseif snapshot.phase == "Countdown" then
 		local kaijuName = snapshot.kaijuName or "Rolling..."
 		self._boardStatusLabel.Text = if string.find(kaijuName, "...", 1, true)
 			then "DICE ROLL: ROLLING..."
 			else `DICE ROLL: {string.upper(kaijuName)} IS KAIJU`
-		self._boardMetaLabel.Text = `Round #{snapshot.roundNumber or 1} • Deploying shortly`
+		self._boardMetaLabel.Text = `Round #{snapshot.roundNumber or 1} • Get ready`
 	elseif snapshot.phase == "Active" then
-		local stageLabel = snapshot.stage or "Mobilization"
+		local stageLabel = if snapshot.stage == "Siege" then "FIGHT" else "PREPARE"
 		local kaijuHp = if snapshot.kaijuHealth and snapshot.kaijuMaxHealth
-			then `{math.ceil(snapshot.kaijuHealth)}/{math.ceil(snapshot.kaijuMaxHealth)} HP`
+			then `{math.ceil(snapshot.kaijuHealth)}/{math.ceil(snapshot.kaijuMaxHealth)} health`
 			else "Active"
-		self._boardStatusLabel.Text =
-			`{string.upper(stageLabel)} • CORES {aliveCores}/{totalCores}`
+		self._boardStatusLabel.Text = `{stageLabel} • CORES {aliveCores}/{totalCores}`
 		self._boardMetaLabel.Text = `Kaiju: {snapshot.kaijuName or KaijuRoster.Get(
 			snapshot.kaijuKind
 		).name} ({kaijuHp}) • Players: {playerCount}`
 	else
 		local winner = snapshot.winnerTeam or "None"
 		self._boardStatusLabel.Text = if winner == "Kaiju"
-			then "KAIJU VICTORY"
-			elseif winner == "Defenders" then "DEFENDERS VICTORY"
-			else "ROUND COMPLETE"
-		self._boardMetaLabel.Text = snapshot.winReason or "Preparing next dice roll..."
+			then "KAIJU WINS!"
+			elseif winner == "Defenders" then "COMMANDERS WIN!"
+			else "ROUND OVER"
+		self._boardMetaLabel.Text = snapshot.winReason or "Next dice roll soon..."
 	end
 end
 

@@ -46,6 +46,9 @@ export type CommanderState = {
 	kaijuToCore: number?,
 	kaijuName: string,
 	hasHitWeakSpot: boolean,
+	-- The step on the card now. Its limits are wider than those for starting it, so
+	-- that standing on a boundary does not swap two steps back and forth.
+	current: string?,
 }
 
 export type KaijuState = {
@@ -70,15 +73,21 @@ export type KaijuState = {
 	canRest: boolean?,
 	-- The nearest gap in the crater wall, while the kaiju is still behind it.
 	wayOut: Vector3?,
+	-- As for a commander.
+	current: string?,
 }
 
 GuideRules.GunGoal = 3
 -- The kaiju this near the core means fight now, whatever is still unfinished.
 GuideRules.AlarmDistance = 620
+GuideRules.AlarmMargin = 120
 -- This near and it is hitting the core.
 GuideRules.CoreInReach = 170
 GuideRules.FinishCaptureDistance = 120
 GuideRules.BadlyHurt = 0.35
+GuideRules.Rested = 0.5
+-- This near its outer buildings, a kaiju is in town.
+GuideRules.InTown = 60
 GuideRules.TankCost = 90
 GuideRules.ScoutCost = 40
 GuideRules.TierTwoCost = 200
@@ -116,10 +125,21 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 	}),
 })
 
+local ALARM_STEPS: { [string]: boolean } =
+	table.freeze({ shoot = true, manGun = true, fight = true })
+
+function GuideRules.IsAlarm(id: string?): boolean
+	return id ~= nil and ALARM_STEPS[id] == true
+end
+
 function GuideRules.Commander(state: CommanderState): Step
 	local controls = CONTROLS[state.input]
 	local toCore = state.kaijuToCore or math.huge
-	local alarm = state.kaijuSpotted and toCore < GuideRules.AlarmDistance
+	local alarm = state.kaijuSpotted
+		and toCore
+			< GuideRules.AlarmDistance + (if GuideRules.IsAlarm(state.current)
+				then GuideRules.AlarmMargin
+				else 0)
 	-- A few seconds more in the ring are worth a tank, unless the core is being hit.
 	if
 		not state.factoryOpen
@@ -135,19 +155,25 @@ function GuideRules.Commander(state: CommanderState): Step
 			return {
 				id = "shoot",
 				title = "SHOOT THE GLOWING SPOTS",
-				detail = "They hurt it far more than anywhere else. Hold fire to keep shooting.",
+				detail = "Huge damage! Hold the button down to keep shooting.",
 			}
 		elseif state.mode == "Tank" then
 			return {
 				id = "shoot",
 				title = "SHOOT THE GLOWING SPOTS",
-				detail = `{controls.shoot} to fire. Back off when {state.kaijuName} runs at you.`,
+				detail = `{controls.shoot}! Back off if {state.kaijuName} runs at you.`,
+			}
+		elseif state.mode == "Mobility" then
+			return {
+				id = "fight",
+				title = "DEFEND YOUR CORE",
+				detail = `Get there, then get out and shoot {state.kaijuName}'s glowing spots.`,
 			}
 		elseif state.ownGun and (state.ownGunDistance or math.huge) < 260 then
 			return {
 				id = "manGun",
 				title = "GET ON A GUN",
-				detail = `{state.kaijuName} is at your city. {controls.board} beside the gun to aim it yourself.`,
+				detail = `{state.kaijuName} is close! {controls.board} by the gun to aim it.`,
 				target = state.ownGun,
 				targetName = "YOUR GUN",
 			}
@@ -156,16 +182,17 @@ function GuideRules.Commander(state: CommanderState): Step
 			id = "fight",
 			title = if toCore < GuideRules.CoreInReach
 				then "IT IS AT YOUR CORE!"
-				else "STOP IT REACHING THE CORE",
-			detail = `{controls.shoot} at {state.kaijuName}'s glowing spots. They hurt it most.`,
+				else "DEFEND YOUR CORE",
+			detail = `Aim at {state.kaijuName}'s glowing spots. {controls.shoot}!`,
 		}
 	end
 
+	local hasRoom = state.units < state.capacity
 	if state.factoryLost then
 		return {
 			id = "depot",
-			title = "START YOUR FACTORY AGAIN",
-			detail = `{controls.shop} and set up a depot in the ruins. It costs 200 points.`,
+			title = "REBUILD YOUR FACTORY",
+			detail = `{controls.shop} to rebuild your factory. Costs 200 points.`,
 		}
 	elseif not state.factoryOpen then
 		local near = (state.factoryDistance or math.huge) < 45
@@ -176,28 +203,26 @@ function GuideRules.Commander(state: CommanderState): Step
 				then "Stay inside until the bar is full. Your first tank is free."
 				elseif
 					state.mode == "OnFoot" and (state.factoryDistance or 0) > 180
-				then `It builds your tanks. {controls.board} to take a vehicle: it is a long walk.`
-				elseif
-					state.mode == "Mobility"
-				then "Go to the marker, get out, and stand in the ring."
+				then `{controls.board} beside a vehicle. It is a fast ride to your factory.`
+				elseif state.mode == "Mobility" then "Go to the marker, get out, stand in the ring."
 				else "Follow the marker and stand in the ring.",
 			target = if near then nil else state.factoryPosition,
 			targetName = "FACTORY",
 			progress = state.factoryProgress,
 		}
-	elseif state.tanks == 0 and state.points >= GuideRules.TankCost then
+	elseif state.tanks == 0 and hasRoom and state.points >= GuideRules.TankCost then
 		return {
 			id = "buyTank",
 			title = "BUY A TANK",
 			detail = if state.shopOpen
-				then "Choose BUY next to Tank. It guards your city by itself."
-				else `{controls.shop} to open the factory shop. Tanks guard your city by themselves.`,
+				then "Choose BUY on Tank. It guards your city on its own."
+				else `{controls.shop} to buy a tank. It guards your city on its own.`,
 		}
 	elseif state.gunsHeld < GuideRules.GunGoal and state.freeGun then
 		return {
 			id = "guns",
 			title = `TAKE {GuideRules.GunGoal} GUNS  ({state.gunsHeld}/{GuideRules.GunGoal})`,
-			detail = "Stand in the ring beside a gun. It then shoots by itself, and you earn points.",
+			detail = "Stand in a gun's ring. It fires on its own and earns points.",
 			target = state.freeGun,
 			targetName = "GUN",
 			progress = state.gunsHeld / GuideRules.GunGoal,
@@ -205,20 +230,21 @@ function GuideRules.Commander(state: CommanderState): Step
 	elseif
 		not state.kaijuSpotted
 		and state.scouts == 0
+		and hasRoom
 		and state.points >= GuideRules.ScoutCost
 	then
 		return {
 			id = "scout",
 			title = "FIND THE KAIJU",
-			detail = `{controls.shop} and buy a scout drone. It looks for {state.kaijuName} and follows it.`,
+			detail = `{controls.shop} to buy a scout drone. It finds and tracks {state.kaijuName}.`,
 		}
 	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost then
 		return {
 			id = "upgrade",
 			title = "UPGRADE YOUR FACTORY",
-			detail = `{controls.shop} and choose UPGRADE. You get gunships and room for more units.`,
+			detail = `{controls.shop}, pick UPGRADE. Unlocks gunships and more units.`,
 		}
-	elseif state.units < state.capacity and state.points >= GuideRules.TankCost then
+	elseif hasRoom and state.points >= GuideRules.TankCost then
 		return {
 			id = "army",
 			title = `BUILD YOUR ARMY  ({state.units}/{state.capacity})`,
@@ -228,8 +254,8 @@ function GuideRules.Commander(state: CommanderState): Step
 	elseif not state.hasHitWeakSpot and state.kaijuSpotted then
 		return {
 			id = "strike",
-			title = "GO AND FIGHT IT",
-			detail = "Follow the red marker. Aim for the glowing spots, and keep your distance.",
+			title = "HUNT THE KAIJU",
+			detail = "Follow the red marker. Stay back and hit its glowing spots.",
 		}
 	end
 	return {
@@ -259,26 +285,30 @@ function GuideRules.Kaiju(state: KaijuState): Step
 
 	-- Whoever has broken a core without these attacks does not need telling.
 	local isLearning = state.coresLeft == state.coresTotal
+	local current = state.current
+	local inTown = settlementDistance
+		< GuideRules.InTown + (if current == "smash" or current == "special" then 50 else 0)
+	local hurtBelow = if current == "rest" then GuideRules.Rested else GuideRules.BadlyHurt
 
-	if state.canRest and (state.health or 1) < GuideRules.BadlyHurt and coreDistance > 140 then
+	if state.canRest and (state.health or 1) < hurtBelow and coreDistance > 140 then
 		return {
 			id = "rest",
-			title = "YOU ARE BADLY HURT",
-			detail = "Get away from the guns. You heal when nothing is hitting you.",
+			title = "LOW HEALTH",
+			detail = "Get away from the guns. You heal when you are safe.",
 			progress = state.health,
 		}
-	elseif coreDistance < 300 then
+	elseif coreDistance < (if current == "core" then 360 else 300) then
 		return {
 			id = "core",
 			title = "BREAK THE CORE",
-			detail = `Stand next to the glowing tower and {string.lower(controls.smash)}. Breaking it heals you.`,
+			detail = `{controls.smash} next to the glowing tower. Breaking it heals you.`,
 		}
 	elseif not state.hasBroken then
-		if settlementDistance < 60 then
+		if inTown then
 			return {
 				id = "smash",
 				title = "SMASH A BUILDING",
-				detail = `{controls.smash} when you are next to one. Breaking things gives you energy.`,
+				detail = `{controls.smash} next to a building. Breaking things gives you energy.`,
 			}
 		end
 		if state.wayOut then
@@ -293,34 +323,34 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		return {
 			id = "walk",
 			title = `WALK TO {string.upper(state.settlementName or "the nearest town")}`,
-			detail = `{controls.walk} and follow the marker. There are buildings to break there.`,
+			detail = `{controls.walk} and follow the marker. Smash buildings there.`,
 			target = state.settlementPosition,
 			targetName = string.upper(state.settlementName or "town"),
 		}
-	elseif not state.hasUsedSpecial and settlementDistance < 60 and isLearning then
+	elseif not state.hasUsedSpecial and inTown and isLearning then
 		return {
 			id = "special",
 			title = `USE YOUR {special}`,
 			detail = if special == "QUAKE"
-				then `{useSpecial}. It hits everything around you.`
-				else `{useSpecial} and aim. It reaches right across a city.`,
+				then `{useSpecial}. Hits everything around you.`
+				else `{useSpecial} and aim. Reaches right across the city.`,
 		}
 	elseif not state.hasCharged and isLearning then
 		return {
 			id = "charge",
 			title = "TRY A CHARGE",
-			detail = `{controls.charge} to rush forward. Use it to catch tanks and break walls.`,
+			detail = `{controls.charge} to rush forward. Great for tanks and walls.`,
 		}
 	end
 	local step: Step = {
 		id = "city",
-		title = `GO TO {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal} CORES BROKEN)`,
-		detail = "Follow the blue marker. Break every core before the clock runs out.",
+		title = `ATTACK {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal})`,
+		detail = "Follow the blue marker. Break every core before time runs out.",
 	}
 	local goal = state.nextEvolutionAt
-	if goal and goal > 0 and settlementDistance < 60 then
+	if goal and goal > 0 and inTown then
 		step.detail =
-			`Break buildings to evolve: {math.min(state.energy, goal)} of {goal} energy. Then go for the core.`
+			`Break buildings to evolve ({math.min(state.energy, goal)}/{goal} energy), then hit the core.`
 	end
 	return step
 end
@@ -348,7 +378,7 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 	if id == "leave" then
 		return state.wayOut == nil
 	elseif id == "walk" then
-		return (state.settlementDistance or math.huge) < 60
+		return (state.settlementDistance or math.huge) < GuideRules.InTown
 	elseif id == "smash" then
 		return state.hasBroken
 	elseif id == "special" then
@@ -365,17 +395,17 @@ end
 function GuideRules.Briefing(isKaiju: boolean, cities: number, place: string): { string }
 	if isKaiju then
 		return {
-			"Smash buildings for energy. Energy lets you evolve.",
-			"Walk into a city and break its glowing core.",
+			"Smash buildings for energy to evolve.",
+			"March into a city and break its glowing core.",
 			if cities == 1
-				then "Break the core before the clock runs out to win."
-				else `Break all {cities} cores before the clock runs out to win.`,
+				then "Break the core before time runs out to win."
+				else `Break all {cities} cores before time runs out to win.`,
 		}
 	end
 	return {
 		"Stand in the rings to capture your factory and guns.",
-		"Buy tanks with your points. Shoot the kaiju's glowing spots.",
-		`Kill it, or keep {place} standing until the clock runs out.`,
+		"Buy tanks. Shoot the kaiju's glowing spots.",
+		`Beat the kaiju, or hold {place} until time runs out.`,
 	}
 end
 

@@ -204,7 +204,7 @@ function VehicleKit.Build(unit: UnitContract.Definition): Build
 		prompt.Style = Enum.ProximityPromptStyle.Custom
 		prompt.Name = VehicleContract.Authoring.DriverPromptName
 		prompt.ActionText = `Drive {string.lower(unit.label)}`
-		prompt.ObjectText = "Your side"
+		prompt.ObjectText = "Your unit"
 		prompt.KeyboardKeyCode = Enum.KeyCode.E
 		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 		prompt.HoldDuration = 0

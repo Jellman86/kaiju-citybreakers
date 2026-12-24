@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- The health bars and messages over a commander's own units never showed, because Roblox throws away a folder in PlayerGui when a character spawns.
+- A badly hurt tank stopped at the edge of its city instead of driving into the factory yard, so it was never repaired. A siege tank could turn back towards the kaiju just inside the distance that made it run away.
+- When a commander left, the computer could take over a city that another commander had moved into. A commander who moves into a city the computer runs now gets its factory.
+- The goal card never noticed Brontide's beam, told commanders to buy units when the factory had no room, told people in an unarmed vehicle to shoot, and could flip between two goals at the edge of a distance.
+- The repair button lay over Settings, the shop and the map. A core outside the round could go on glowing until the rest of the island had loaded. A touch player's kaiju could start zoomed in.
 - A round everybody had left kept running, a kaiju who left while characters were loading was replaced by the computer, and a core that fell in the last quarter of a second did not count.
 - The computer switched on guns and factories in cities that were not in the round, and did nothing for a city whose commander had left. It now defends the cities in play and takes over an abandoned one.
 - A commander could capture guns in somebody else's city, from the ground below a rooftop as well. Only the city's own commander can now, and has to be level with the gun.
@@ -43,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 ### Changed
 
 - **Playing alone:** the round starts after 25 seconds or on START NOW, and the computer gets a little easier after each loss and a little harder after each win. A lone kaiju meets half-strength cities at first, which reach full strength after two and a half minutes, and heals slowly when nothing is hitting it. A lone commander gets a head start of up to 48 seconds. The numbers are provisional (`SoloTuning`).
+- **Plainer words:** every line a player reads was rewritten in short everyday English for about ages 9 to 15, with one name for each thing: core, factory, gun, unit, points, energy, glowing spots.
 - The bar at the top of the screen is now two gauges, for the cores and for the kaiju's health.
 - The kaiju starts facing a city that is in the round, and the core of a city that is not has stopped glowing.
 - **Balance:** a kaiju has 4,200 health and 800 more for each extra city (was 2,400 and 450), a weak spot breaks after 3.5% of it, and the computer's kaiju turns on tanks and guns that are hurting it more readily before it settles on a core.
