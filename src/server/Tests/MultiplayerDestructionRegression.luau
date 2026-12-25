@@ -20,6 +20,7 @@ local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
@@ -832,6 +833,23 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local lostCore, refugeCore = coreOf(lostCity), coreOf(refuge)
 			local points = evacuee:GetAttribute("DefenderPoints") :: number
 			besiege(lostCore)
+			-- Its shield, for as long as it takes to try it however late this is.
+			lostCore:SetAttribute(CoreShield.UntilAttribute, workspace:GetServerTimeNow() + 30)
+			local sound = coreHealth(lostCore)
+			testRemote:FireClient(kaiju, { command = "attack", hits = 3 })
+			expect("a shield turns blows away from a core", 12, function()
+				local turned = lostCore:GetAttribute(CoreShield.HitsAttribute)
+				return type(turned) == "number" and turned > 0
+			end)
+			expect("and they do it no harm", 1, function()
+				return coreHealth(lostCore) == sound
+			end, function()
+				return `{coreHealth(lostCore)} of {sound}`
+			end)
+			task.wait(3 * 0.72)
+			for _, core in { lostCore, refugeCore } do
+				core:SetAttribute(CoreShield.UntilAttribute, workspace:GetServerTimeNow())
+			end
 			-- The city's own guns must not decide how this check ends.
 			local besieger = humanoidOf(kaiju) :: Humanoid
 			besieger.MaxHealth, besieger.Health = 1e6, 1e6

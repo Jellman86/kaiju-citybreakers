@@ -137,7 +137,7 @@ function PresenceController.Start(roundController: any)
 				local how = if Buttons.Device() == "Touch"
 					then "Tap the screen"
 					else "Press anything"
-				body.Text = `{how} to keep playing.\nBack to the lobby in {left}.`
+				body.Text = `{how} to keep playing.\nBack to the lobby in {left}s.`
 				Sfx.Play("Click")
 			end
 			if idle >= Config.Round.IdleLeaveSeconds then

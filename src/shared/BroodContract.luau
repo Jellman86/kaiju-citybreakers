@@ -71,6 +71,10 @@ BroodContract.MaximumEnergy = 360
 BroodContract.SightRange = 420
 BroodContract.LifetimeSeconds = 100
 BroodContract.StunEveryBites = 4
+-- For how long a pack is after whoever hurt its parent, and how much nearer they
+-- seem to it.
+BroodContract.RevengeSeconds = 9
+BroodContract.RevengePull = 0.32
 
 -- Brontide's: quick and brittle. They switch guns off, so somebody has to come.
 local ZAPLING: Mob = table.freeze({
@@ -217,9 +221,26 @@ function BroodContract.Strength(
 	return grown * solo * (1 + 0.25 * math.clamp(commanders - 1, 0, 3)), grown * solo
 end
 
+-- How much a creature wants something; the smallest wins. What it is already after
+-- stays attractive, or it would dither. Company puts it off, so that a pack spreads
+-- out. Whoever has just hurt its parent is worth running a long way for.
+function BroodContract.PreyScore(
+	distance: number,
+	taste: number,
+	isCurrent: boolean,
+	company: number,
+	hurtParent: boolean
+): number
+	return (distance + 12)
+		* taste
+		* (if isCurrent then 0.7 else 1)
+		* (1 + 0.3 * math.max(0, company))
+		* (if hurtParent then BroodContract.RevengePull else 1)
+end
+
 function BroodContract.Problem(energy: number, alive: number): string?
 	if alive > BroodContract.MaximumAlive - BroodContract.PerCall then
-		return "ENOUGH OUT"
+		return "PACK FULL"
 	elseif energy < BroodContract.Cost then
 		return `NEED {BroodContract.Cost - energy}`
 	end

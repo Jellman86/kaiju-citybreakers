@@ -289,10 +289,10 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 		table.insert(offers, {
 			title = UnitContract.Label(unit, isDeep()),
 			note = if free > 0
-				then `{free} of yours is ready. Jump straight in.`
+				then `{free} of yours {if free == 1 then "is" else "are"} ready. Jump straight in.`
 				elseif owned > 0 then "Yours is taken or still being built"
 				elseif unit.tier > tier then `Upgrade the factory to tier {unit.tier} first`
-				else "Buy one and drive it out yourself",
+				else "Buy one and take it out yourself",
 			button = if free > 0
 				then "GET IN"
 				elseif problem then `{unit.cost}\n{problem}`
@@ -362,14 +362,14 @@ function UnitShopController:_refreshChip(shop: Instance?)
 	local strike = order() == UnitContract.Order.Strike
 	if self._pad then
 		self._pad:SetEnabled("orders", chip.Visible)
-		self._pad:SetLabel("orders", if strike then "UNITS: GO HOME" else "UNITS: ATTACK")
+		self._pad:SetLabel("orders", if strike then "UNITS: GUARD" else "UNITS: ATTACK")
 	end
 	if not shop or not chip.Visible then
 		return
 	end
 	local device = Buttons.Device()
 	local tier = number(shop, SHOP.Tier, 1)
-	local change = if strike then "CALL BACK" else "SEND TO ATTACK"
+	local change = if strike then "SEND TO GUARD" else "SEND TO ATTACK"
 	chip.Text = `{units}/{UnitContract.Capacity[tier]} UNITS {if strike
 		then "ATTACKING"
 		else "GUARDING"}\n{if device == "Touch"
@@ -435,9 +435,9 @@ function UnitShopController:_refresh()
 	end
 	if Buttons.Device() == "Gamepad" and not lost and self._page ~= PAGE.Drive then
 		footer =
-			`{Buttons.Name(KEY.ButtonL1)} or {Buttons.Name(KEY.ButtonR1)} to turn the page, {Buttons.Name(
+			`{Buttons.Name(KEY.ButtonL1)} or {Buttons.Name(KEY.ButtonR1)} to change page, {Buttons.Name(
 				KEY.ButtonB
-			)} to leave.`
+			)} to close.`
 	end
 	(self._footer :: TextLabel).Text = footer
 end

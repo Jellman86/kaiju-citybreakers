@@ -1088,6 +1088,152 @@ runTest("400 randomised fuzz runs with no errors or NaN", function()
 	end
 end)
 
+-- Somebody far off who keeps hitting it: it stares, warns, and answers.
+local function sniperObs(now: number, sniper: any, overrides: { [string]: any }?): any
+	local obs = makeBaseObs({
+		now = now,
+		commanderCount = 1,
+		threats = { sniper },
+		recentDamage = 6,
+		recentDamageSources = { { id = sniper.id, amount = 6 } },
+		cooldowns = {
+			smashReadyAt = 0,
+			specialReadyAt = 0,
+			powerReadyAt = 0,
+			chargeReadyAt = 0,
+			commanderReadyAt = 0,
+		},
+	})
+	for key, value in overrides or {} do
+		obs[key] = value
+	end
+	return obs
+end
+
+local function makeSniper(overrides: { [string]: any }?): any
+	return makeThreat(
+		"cmd:7",
+		(function()
+			local sniper: any = {
+				kind = "Commander",
+				subKind = "Commander",
+				position = Vector3.new(260, 20, 40),
+				radius = 2,
+				health = 100,
+				maxHealth = 100,
+				dps = 17,
+				burstDamage = 6,
+				range = 320,
+				isPiloted = true,
+				recentlyFiredAtKaiju = true,
+				inSight = true,
+			}
+			for key, value in overrides or {} do
+				sniper[key] = value
+			end
+			return sniper
+		end)()
+	)
+end
+
+-- Steps until it does `wanted`, or gives up after `seconds`.
+local function stepUntil(
+	mind: any,
+	sniper: any,
+	from: number,
+	seconds: number,
+	wanted: string,
+	extra: any?
+): (any?, number)
+	local now = from
+	while now < from + seconds do
+		now += 0.15
+		local decision = mind:Step(sniperObs(now, sniper, extra))
+		assertDecisionValid(decision, wanted)
+		if decision.action == wanted then
+			return decision, now
+		end
+	end
+	return nil, now
+end
+
+runTest("a distant shooter is called out, then answered where they stood", function()
+	local cfg = makeMindConfig()
+	local mind = KaijuMind.new("brontide", "Beam", cfg, 5)
+	local sniper = makeSniper()
+	local stood = sniper.position
+	local call, at = stepUntil(mind, sniper, 20, 15, "CallOut")
+	assert(call, "it never noticed")
+	assert(at - 20 > 0.5, "it noticed before it was properly hurt")
+	local decision: any = call
+	assert(decision.calledOutId == "cmd:7", tostring(decision.calledOutId))
+	assert(decision.roar, "it has to be heard")
+	-- A lone commander gets longer than the plain figure to move.
+	assert(decision.callOutSeconds > cfg.CallOutSeconds, `{decision.callOutSeconds} s`)
+	assert(decision.facing:Dot((stood * Vector3.new(1, 0, 1)).Unit) > 0.95, "it looks elsewhere")
+	sniper.position += Vector3.new(0, 0, 60)
+	local answer = mind:Step(sniperObs(at + decision.callOutSeconds, sniper, {
+		forward = decision.facing,
+	}))
+	assert(answer.action == "Beam", answer.action)
+	assert(answer.aimTargetId == "cmd:7", tostring(answer.aimTargetId))
+	assert((answer.aimPosition - stood).Magnitude < 1, "it aims at where they were")
+	local again, later = stepUntil(mind, sniper, at + 4, 60, "CallOut")
+	assert(again, "it never minds again")
+	assert(later - at >= cfg.CallOutCooldownSeconds, `again after {later - at} s`)
+end)
+
+runTest("rocks answer a distant shooter for a kaiju with no beam", function()
+	local mind = KaijuMind.new("tecton", "Quake", makeMindConfig(), 6)
+	local sniper = makeSniper()
+	local call, at = stepUntil(mind, sniper, 20, 15, "CallOut")
+	assert(call, "it never noticed")
+	local decision: any = call
+	local answer = mind:Step(sniperObs(at + decision.callOutSeconds, sniper, {
+		forward = decision.facing,
+	}))
+	assert(answer.action == "Barrage", answer.action)
+end)
+
+runTest("it does not call out who it cannot see, reach or blame", function()
+	for name, case in
+		{
+			hidden = { sniper = { inSight = false } },
+			tooFar = { sniper = { position = Vector3.new(640, 20, 0) } },
+			shielded = { sniper = { hasSpawnShield = true } },
+			harmless = { sniper = {}, extra = { recentDamageSources = {} } },
+			notReady = {
+				sniper = {},
+				extra = {
+					cooldowns = {
+						smashReadyAt = 0,
+						specialReadyAt = 900,
+						powerReadyAt = 900,
+						chargeReadyAt = 0,
+						commanderReadyAt = 0,
+					},
+				},
+			},
+		} :: { [string]: any }
+	do
+		local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 7)
+		local call = stepUntil(mind, makeSniper(case.sniper), 20, 12, "CallOut", case.extra)
+		assert(not call, name)
+	end
+end)
+
+runTest("a stagger breaks off the answer", function()
+	local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 8)
+	local sniper = makeSniper()
+	local call, at = stepUntil(mind, sniper, 20, 15, "CallOut")
+	local decision: any = call
+	mind:Step(sniperObs(at + 0.5, sniper, { isStaggered = true, isBusy = true }))
+	local answer = mind:Step(sniperObs(at + decision.callOutSeconds, sniper, {
+		forward = decision.facing,
+	}))
+	assert(answer.aimTargetId ~= "cmd:7", "it fired anyway")
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

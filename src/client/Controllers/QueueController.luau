@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local ChooserController = require(script.Parent.ChooserController)
+local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -38,6 +40,7 @@ local REFRESH_SECONDS = 0.1
 -- How long the names spin before the draw is shown.
 local ROLL_SECONDS = 2.4
 local WIDTH = 580
+local SHIELDED = CoreShield.Clock(Config.Round.Stage1MobilizationSeconds)
 
 local QueueController = {}
 
@@ -79,7 +82,7 @@ local function wishWords(): string
 	local wish = `You want to be {kind.name}.`
 	return if #rivals == 0
 		then wish
-		else `{wish} So {if #rivals == 1 then "does" else "do"} {listOf(rivals)}: one of you is drawn.`
+		else `{wish} {listOf(rivals)} {if #rivals == 1 then "wants" else "want"} to be the kaiju too, so one of you is picked at random.`
 end
 
 -- Before the draw: who is in, and how long there is left to join them.
@@ -154,7 +157,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			title = `YOU ARE {string.upper(kind.name)}!`,
 			accent = kind.accent,
 			body = "",
-			lines = GuideRules.Briefing(true, cities, ""),
+			lines = GuideRules.Briefing(true, cities, "", SHIELDED),
 			foot = foot,
 		}
 	elseif PlayerRole.IsHuman(player) then
@@ -163,7 +166,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			then CityCoreContract.GetDefinition(cityId)
 			else nil
 		local place = if city then city.displayName else "your city"
-		local lines = GuideRules.Briefing(false, cities, place)
+		local lines = GuideRules.Briefing(false, cities, place, SHIELDED)
 		return {
 			title = `YOU DEFEND {string.upper(place)}`,
 			accent = COLOR.Blue,
@@ -178,7 +181,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 		title = `{string.upper(kind.name)} IS ON THE WAY`,
 		accent = kind.accent,
 		body = if LobbyContract.IsQueued(player)
-			then "This game is full. You go first in the next one."
+			then "This round is full. You are first in line for the next one."
 			else "Look through a scope on the glass deck to watch.",
 		foot = foot,
 	}
@@ -188,11 +191,11 @@ local function running(remaining: number): View
 	local joinable = LobbyContract.CanJoinNow(player, remaining)
 	local queued = LobbyContract.IsQueued(player)
 	return {
-		title = if queued then "YOU'RE NEXT!" else "A GAME IS ON",
+		title = if queued then "YOU'RE NEXT!" else "A BATTLE IS ON",
 		accent = if queued then COLOR.Cyan else COLOR.Amber,
 		body = if queued
 			then wishWords()
-			elseif joinable then "Step on the glowing pad and choose COMMANDER to jump in now!"
+			elseif joinable then "Step on the glowing pad and pick BE A COMMANDER to jump in now!"
 			else "Step on the glowing pad to be in the next one.",
 		foot = `Ends in {math.floor(remaining / 60)}:{string.format("%02d", remaining % 60)}`,
 		change = queued,

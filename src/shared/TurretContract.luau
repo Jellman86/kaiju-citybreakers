@@ -67,6 +67,18 @@ TurretContract.TargetingState = table.freeze({
 	Tracking = "Tracking",
 })
 
+-- What players call each kind. "Gun" on its own is any of them.
+local LABELS: { [string]: string } = table.freeze({
+	MachineGun = "Machine gun",
+	Minigun = "Minigun",
+	Cannon = "Cannon",
+	Rocket = "Rockets",
+})
+
+function TurretContract.Label(archetype: any): string
+	return if type(archetype) == "string" then LABELS[archetype] or "Gun" else "Gun"
+end
+
 function TurretContract.IsTeam(value: any): boolean
 	return value == TurretContract.NeutralTeam or value == "Human" or value == "Kaiju"
 end

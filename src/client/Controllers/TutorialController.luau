@@ -248,7 +248,7 @@ local function build(): ScreenGui
 			hint.Text =
 				`{name(Enum.KeyCode.ButtonA)}: next   {name(Enum.KeyCode.ButtonB)}: close   {name(
 					Enum.KeyCode.ButtonR1
-				)}: other side`
+				)}: switch side`
 		end
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")

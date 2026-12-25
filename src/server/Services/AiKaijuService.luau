@@ -22,6 +22,7 @@ local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Structure = {
@@ -78,6 +79,9 @@ local STUCK_DISTANCE = 9
 local BUCKET_SIZE = 240
 local MAX_LOCAL_BUILDINGS = 28
 local DEFENCE_SCAN_INTERVAL = 0.6
+-- How long a commander far away stays worth looking for after a hit.
+local CALL_OUT_MEMORY_SECONDS = 5
+local WEAK_SPOT_SPIKE = 1.6
 local HORIZONTAL = Vector3.new(1, 0, 1)
 
 local settings = Config.AiKaiju
@@ -347,8 +351,11 @@ function AiKaijuService:RecordPlayerDamage(player: Player, amount: number, sourc
 		end
 	else
 		sourceId = `cmd:{player.UserId}`
-		-- Blaster hits deal 2.5x on weak spots, so a spike signals a weak-spot hit.
-		if sourceKind ~= "Airstrike" and amount >= Config.Combat.HumanFireDamage * 1.8 then
+		-- A hit on a weak spot does 2.5 times what this weapon does anywhere else.
+		if
+			sourceKind ~= "Airstrike"
+			and amount >= WeaponContract.Equipped(player).damage * WEAK_SPOT_SPIKE
+		then
 			local character = player.Character
 			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 			local shooterPos = if root and root:IsA("BasePart") then root.Position else nil
@@ -875,10 +882,12 @@ function AiKaijuService:_gatherThreats(
 		end
 		local pos = root.Position
 		local dist = flat(pos - position).Magnitude
-		if dist > settings.CommanderNoticeRange + 35 then
+		local id = `cmd:{player.UserId}`
+		local near = dist <= settings.CommanderNoticeRange + 35
+		local shotAt = now - (self._lastFiredAt[id] or -math.huge)
+		if not near and (dist > settings.CallOutRange or shotAt > CALL_OUT_MEMORY_SECONDS) then
 			continue
 		end
-		local id = `cmd:{player.UserId}`
 		local hasShield = character:FindFirstChildOfClass("ForceField") ~= nil
 		local obs: KaijuMind.ThreatObs = {
 			id = id,
@@ -902,6 +911,7 @@ function AiKaijuService:_gatherThreats(
 			recentlyFiredAtKaiju = (now - (self._lastFiredAt[id] or -math.huge)) < 2.2,
 			hasSpawnShield = hasShield,
 			cityId = nil,
+			inSight = near or self:_canSee(character, pos),
 		}
 		table.insert(threats, obs)
 		self._threatHandles[id] = {
@@ -914,6 +924,21 @@ function AiKaijuService:_gatherThreats(
 	end
 
 	return threats, commanderCount
+end
+
+-- Whether a commander far away can be seen from its mouth.
+function AiKaijuService:_canSee(character: Model, position: Vector3): boolean
+	local body = self._body
+	if not body then
+		return false
+	end
+	local from = body.root.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0)
+	local params = RaycastParams.new()
+	params.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { body.model, character }
+	params.IgnoreWater = true
+	return workspace:Raycast(from, position - from, params) == nil
 end
 
 -- Pulls only buildings in the 3x3 spatial buckets around the kaiju plus active cores.
@@ -1157,6 +1182,43 @@ function AiKaijuService:_resolveLiveTarget(targetId: string?, now: number): (Vec
 	return pos, self:_estimateVelocity(targetId, pos, now)
 end
 
+-- Follows somebody it called out, slower than they walk.
+function AiKaijuService:_chase(from: Vector3, to: Vector3, dt: number): Vector3
+	local offset = to - from
+	local step = settings.CallOutChaseSpeed * dt
+	return if offset.Magnitude > step then from + offset.Unit * step else to
+end
+
+-- Turns on somebody far away who keeps hitting it, and lets them know.
+function AiKaijuService:_callOutShooter(decision: KaijuMind.Decision, now: number)
+	self._busyUntil = now + decision.callOutSeconds
+	self._facing = decision.facing
+	self._turnRate = TURN_RATE_COMBAT
+	local handle = self._threatHandles[decision.calledOutId or ""]
+	local player = if handle then Players:GetPlayerFromCharacter(handle.model) else nil
+	if player then
+		player:SetAttribute(
+			KaijuLocator.CalledOutAttribute,
+			workspace:GetServerTimeNow() + decision.callOutSeconds
+		)
+	end
+end
+
+function AiKaijuService:_answerWithRocks(body: Body, decision: KaijuMind.Decision, now: number)
+	local aim = decision.aimPosition
+	local sampledAt = os.clock()
+	self._facing = decision.facing
+	self._nextPowerAt = now + Config.Combat.BarrageCooldownSeconds * POWER_COOLDOWN_SCALE
+	self._busyUntil = now
+		+ self._combatService:AiBarrage(body.model, body.root, AI_ROCKS, function(): Vector3?
+			local clock = os.clock()
+			local position = self:_resolveLiveTarget(decision.aimTargetId, clock)
+			aim = self:_chase(aim, position or aim, clock - sampledAt)
+			sampledAt = clock
+			return aim
+		end)
+end
+
 function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: number)
 	self._nextSpecialAt = now + settings.BeamCooldownSeconds * decision.cooldownScale
 	self._beaming = true
@@ -1170,6 +1232,8 @@ function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: num
 		table.insert(sweepList, decision.aimTargetId)
 	end
 	local currentAimPos = decision.aimPosition
+	-- At somebody it called out: from where they stood, no faster than they can run.
+	local chasing = decision.mode == "CallOut"
 	local currentBeamDir: Vector3? = nil
 	local lastSampleAt = startedAt
 	local aimErrorAngle =
@@ -1215,9 +1279,13 @@ function AiKaijuService:_beam(body: Body, decision: KaijuMind.Decision, now: num
 			end
 
 			-- Reaction lag softens tracking so fast players can dodge the sweep.
-			local alpha =
-				math.clamp(sampleDt / math.max(0.12, decision.reactionLagSeconds), 0.15, 0.75)
-			currentAimPos = currentAimPos:Lerp(desiredPos, alpha)
+			if chasing then
+				currentAimPos = self:_chase(currentAimPos, desiredPos, sampleDt)
+			else
+				local alpha =
+					math.clamp(sampleDt / math.max(0.12, decision.reactionLagSeconds), 0.15, 0.75)
+				currentAimPos = currentAimPos:Lerp(desiredPos, alpha)
+			end
 
 			local rawOffset = currentAimPos - mouth
 			if rawOffset.Magnitude < 1 then
@@ -1416,6 +1484,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 			smashReadyAt = self._nextSmashAt,
 			specialReadyAt = self._nextSpecialAt,
 			chargeReadyAt = self._nextChargeAt,
+			powerReadyAt = self._nextPowerAt,
 			commanderReadyAt = self._nextCommanderAt,
 		},
 		cities = cities,
@@ -1443,7 +1512,8 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	end
 
 	if
-		now >= self._nextPowerAt
+		decision.mode ~= "CallOut"
+		and now >= self._nextPowerAt
 		and now >= self._staggeredUntil
 		and self:_usePower(body, threats, now)
 	then
@@ -1471,6 +1541,18 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		self._stuckAt = now
 		self._stuckPosition = position
 		self._combatService:AiQuake(body.model, body.root)
+		return
+	end
+
+	if decision.action == "CallOut" or decision.action == "Barrage" then
+		self._desiredMove = Vector3.zero
+		self._stuckAt = now
+		self._stuckPosition = position
+		if decision.action == "CallOut" then
+			self:_callOutShooter(decision, now)
+		else
+			self:_answerWithRocks(body, decision, now)
+		end
 		return
 	end
 

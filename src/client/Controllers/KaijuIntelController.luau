@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -23,6 +25,7 @@ local RED = rgb(239, 82, 72)
 local AMBER = rgb(196, 128, 28)
 local TEXT = rgb(241, 245, 249)
 local PANEL = rgb(13, 18, 28)
+local BLUE = rgb(24, 122, 176)
 local HEAD_HEIGHT = 56
 local NOTICE_SECONDS = 3.5
 -- The siren: how near, how fast it has to be coming, and how long before it can
@@ -34,6 +37,7 @@ local ALARM_REST_SECONDS = 50
 -- Between two calls for help from the same city.
 local HELP_REST_SECONDS = 40
 local LAST_SECONDS = 60
+local CALLED_OUT_RADIUS = 16
 -- A line in use is only replaced by one that matters at least as much.
 local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
 
@@ -53,11 +57,13 @@ function KaijuIntelController.new(roundController: any)
 		_coreHealth = {} :: { [string]: number },
 		_helpAskedAt = {} :: { [string]: number },
 		_countedAt = math.huge,
+		_shieldsUntil = nil :: number?,
 		_wasSpotted = false,
 		_known = false,
 		_alarmedAt = -math.huge,
 		_lookedAt = 0,
 		_lookedDistance = nil :: number?,
+		_calledOut = nil :: RBXScriptConnection?,
 		_connection = nil :: RBXScriptConnection?,
 	}, KaijuIntelController)
 end
@@ -241,10 +247,45 @@ function KaijuIntelController:_watchCores(snapshot: any)
 			and now - (self._helpAskedAt[core.cityId] or -math.huge) > HELP_REST_SECONDS
 		then
 			self._helpAskedAt[core.cityId] = now
-			self:_say(`{name} IS UNDER ATTACK! GO AND HELP`, AMBER, RANK.Teammate)
+			self:_say(`{name} UNDER ATTACK! GO AND HELP`, AMBER, RANK.Teammate)
 			Sfx.Play("Alarm")
 		end
 	end
+end
+
+-- That the cores are shielded, and then that they no longer are.
+function KaijuIntelController:_watchShields(snapshot: any)
+	local shieldsUntil = if snapshot.phase == "Active" then snapshot.shieldsUntil else nil
+	local before = self._shieldsUntil
+	self._shieldsUntil = shieldsUntil
+	if PlayerRole.IsSpectator(player) or (shieldsUntil ~= nil) == (before ~= nil) then
+		return
+	end
+	local isKaiju = PlayerRole.IsKaiju(player)
+	if shieldsUntil then
+		local left = CoreShield.SecondsLeft(shieldsUntil, Workspace:GetServerTimeNow())
+		self:_say(
+			if isKaiju
+				then `CORES ARE SHIELDED FOR {CoreShield.Clock(left)}: SMASH FOR ENERGY`
+				else `YOUR CORE IS SHIELDED FOR {CoreShield.Clock(left)}: GET READY`,
+			BLUE,
+			RANK.Urgent
+		)
+		self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
+	elseif snapshot.phase == "Active" then
+		self:_say(
+			if isKaiju
+				then "SHIELDS DOWN! BREAK THE CORES"
+				else "YOUR SHIELD IS DOWN! DEFEND YOUR CORE",
+			RED,
+			RANK.Urgent
+		)
+	end
+end
+
+-- A blow of this player's own that a shield turned away.
+function KaijuIntelController:ShieldHeld(secondsLeft: number)
+	self:_say(`SHIELDED! IT DROPS IN {CoreShield.Clock(secondsLeft)}`, BLUE, RANK.Urgent)
 end
 
 -- The last minute, and a tick for each of the last ten seconds.
@@ -271,6 +312,23 @@ function KaijuIntelController:_countDown(snapshot: any)
 	self._countedAt = left
 end
 
+-- It has turned on this player from far away and is about to fire at this spot.
+function KaijuIntelController:_warnCalledOut()
+	local firesAt = player:GetAttribute(KaijuLocator.CalledOutAttribute)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if type(firesAt) ~= "number" or not root or not root:IsA("BasePart") then
+		return
+	end
+	local seconds = firesAt - Workspace:GetServerTimeNow()
+	if seconds <= 0 or seconds > 5 then
+		return
+	end
+	self:_say("IT SEES YOU! MOVE!", RED, RANK.Urgent)
+	Sfx.Play("Alarm")
+	CombatVisuals.DangerRing(root.Position, CALLED_OUT_RADIUS, seconds + 0.5)
+end
+
 function KaijuIntelController:Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "KaijuIntelHud"
@@ -281,6 +339,7 @@ function KaijuIntelController:Start()
 	local notice = pill(gui, "Notice", 14)
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	HudScale.Attach(notice, 0.8)
+	MarkerLayer.KeepClear(notice)
 	HudScale.Bind(notice, function()
 		notice.Position = UDim2.new(
 			0.5,
@@ -291,11 +350,17 @@ function KaijuIntelController:Start()
 	end)
 	self._notice = notice
 
+	self._calledOut = player
+		:GetAttributeChangedSignal(KaijuLocator.CalledOutAttribute)
+		:Connect(function()
+			self:_warnCalledOut()
+		end)
 	self._connection = RunService.RenderStepped:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
 		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
 		if snapshot then
 			self:_watchCores(snapshot)
+			self:_watchShields(snapshot)
 			self:_countDown(snapshot)
 		end
 		self:_updateMarker(report)
@@ -307,6 +372,10 @@ function KaijuIntelController:Start()
 end
 
 function KaijuIntelController:Destroy()
+	if self._calledOut then
+		self._calledOut:Disconnect()
+		self._calledOut = nil
+	end
 	if self._connection then
 		self._connection:Disconnect()
 		self._connection = nil

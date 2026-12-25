@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityDraft = require(ReplicatedStorage.Shared.CityDraft)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
@@ -274,6 +275,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 		end
 	)
 	self._isSoloAiCity = #defenders == 0
+	local damageShare = CoreShield.DamageShare(#defenders, #deal.active)
 
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("NeedsEvacuation", false)
@@ -313,6 +315,9 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 			aegisReadyAt = 0,
 		}
 		if linked then
+			if self._destructionService then
+				self._destructionService:SetDamageShare(linked, damageShare)
+			end
 			record.beacon = createBeacon(
 				self:_ensureBeaconFolder(),
 				linked:GetPivot().Position,
@@ -334,6 +339,15 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 
 	self._onCoreChanged()
 	return assignedCities
+end
+
+-- Nothing hurts a core until then.
+function CityCoreService:RaiseShields(untilServerTime: number)
+	for _, record in self._cores do
+		if record.active and record.linkedStructure then
+			record.linkedStructure:SetAttribute(CoreShield.UntilAttribute, untilServerTime)
+		end
+	end
 end
 
 function CityCoreService:_notifyEvacuationNeeded(collapsedCityId: string)

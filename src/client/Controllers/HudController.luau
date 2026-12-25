@@ -13,6 +13,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -68,7 +69,7 @@ end
 local function getControlsSummary(): string
 	local device = Buttons.Device()
 	if device == "Touch" then
-		return "Left thumb: move. Drag with the right: look.\nTap the round buttons to attack."
+		return "Left thumb: move. Right thumb: look around.\nThe round buttons do everything else."
 	end
 	local parts = { if device == "Gamepad" then "Sticks: move and look" else "WASD: move" }
 	for _, hint in ActionPad.Hints(device == "Gamepad") do
@@ -309,11 +310,11 @@ function HudController:_buildSettings(parent: ScreenGui)
 		return btn
 	end
 
-	local reducedBtn = makeToggle(40, "Reduced Effects: OFF")
+	local reducedBtn = makeToggle(40, "Fewer flashes: OFF")
 	reducedBtn.Activated:Connect(function()
 		self._reducedEffects = not self._reducedEffects
 		player:SetAttribute("ReducedEffects", self._reducedEffects)
-		reducedBtn.Text = `Reduced Effects: {if self._reducedEffects then "ON" else "OFF"}`
+		reducedBtn.Text = `Fewer flashes: {if self._reducedEffects then "ON" else "OFF"}`
 		reducedBtn.TextColor3 = if self._reducedEffects then COLOR_CYAN else COLOR_TEXT
 	end)
 
@@ -384,14 +385,14 @@ function HudController:_buildSettings(parent: ScreenGui)
 			end
 		end),
 	}
-	local tutorialBtn = makeToggle(172, "HOW TO PLAY")
+	local tutorialBtn = makeToggle(172, "How to play")
 	tutorialBtn.Activated:Connect(function()
 		setSettingsOpen(false)
 		TutorialController.Open()
 	end)
 
 	-- A way out that does not mean leaving the game. Asked twice, as it cannot be undone.
-	local leaveBtn = makeToggle(216, "LEAVE THE BATTLE")
+	local leaveBtn = makeToggle(216, "Leave the battle")
 	local leaveAskedAt = -math.huge
 	local function describeLeave()
 		local canLeave = player:GetAttribute("RoundActive") == true
@@ -406,8 +407,8 @@ function HudController:_buildSettings(parent: ScreenGui)
 			else COLOR_TEXT
 		leaveBtn.Text = if not canLeave
 			then "You are in the lobby"
-			elseif asked then "SURE? PRESS AGAIN TO LEAVE"
-			else "LEAVE THE BATTLE"
+			elseif asked then "Sure? Press again to leave"
+			else "Leave the battle"
 	end
 	leaveBtn.Activated:Connect(function()
 		if not leaveBtn.Active then
@@ -616,7 +617,13 @@ function HudController:Start()
 		if topBar.coreGauge.Visible then
 			local coreShare = 0
 			local coreColor = COLOR_CYAN
-			if PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
+			local shield =
+				CoreShield.SecondsLeft(snapshot.shieldsUntil, Workspace:GetServerTimeNow())
+			if shield > 0 then
+				-- It empties as the shields run down, and then the cores take its place.
+				coreShare = shield / Config.Round.Stage1MobilizationSeconds
+				topBar.coreLabel.Text = `CORE SHIELDS: {CoreShield.Clock(shield)}`
+			elseif PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
 				local broken = 0
 				local hit = nil
 				local now = os.clock()
@@ -653,7 +660,7 @@ function HudController:Start()
 					end
 				end
 				if core.state == "Destroyed" then
-					topBar.coreLabel.Text = "YOUR CORE: DESTROYED"
+					topBar.coreLabel.Text = "YOUR CORE: LOST"
 					coreColor = COLOR_RED
 				else
 					coreShare = math.clamp(core.health / math.max(1, core.maxHealth), 0, 1)
@@ -704,8 +711,8 @@ function HudController:Start()
 			local isIn = LobbyContract.IsQueued(player)
 			again.SetShown(resultsCard.frame.Visible and not isIn)
 			resultsCard.footer.Text = if isIn
-				then "You're in the next game!"
-				else "Or step on the glowing pad to change sides."
+				then "You're in the next round!"
+				else "Or step on the glowing pad to change your pick."
 		end
 	end)
 end

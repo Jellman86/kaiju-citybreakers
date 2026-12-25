@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LocalizedDamage = require(ReplicatedStorage.Shared.LocalizedDamage)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
@@ -29,6 +30,8 @@ type StructureRecord = {
 	impactSequence: number,
 	damageZoneState: string,
 	surfaceProfile: SurfaceProfile,
+	-- How much of each blow it feels.
+	damageShare: number,
 }
 
 local DestructionService = {}
@@ -182,6 +185,7 @@ function DestructionService:_register(tagged: Instance)
 		impactSequence = 0,
 		damageZoneState = LocalizedDamage.EmptyState,
 		surfaceProfile = surfaceProfile,
+		damageShare = 1,
 	}
 
 	configureVisuals(components)
@@ -270,7 +274,23 @@ function DestructionService:Damage(
 		return false
 	end
 
-	local nextHealth = math.max(0, math.min(record.maxHealth, currentHealth - amount))
+	-- A blow on a shield lands, and does nothing.
+	if
+		CoreShield.IsUp(
+			structure:GetAttribute(CoreShield.UntilAttribute),
+			workspace:GetServerTimeNow()
+		)
+	then
+		local hits = structure:GetAttribute(CoreShield.HitsAttribute)
+		structure:SetAttribute(
+			CoreShield.HitsAttribute,
+			(if type(hits) == "number" then hits else 0) + 1
+		)
+		return true
+	end
+
+	local nextHealth =
+		math.max(0, math.min(record.maxHealth, currentHealth - amount * record.damageShare))
 	local nextState: DestructionState = if nextHealth <= 0 then "Collapsed" else "Damaged"
 	local zoneIndex = LocalizedDamage.ResolveImpactZone(
 		record.components.damageHitbox,
@@ -319,6 +339,14 @@ function DestructionService:Damage(
 	return true
 end
 
+-- Makes something tougher until it is next reset.
+function DestructionService:SetDamageShare(structure: Model, share: number)
+	local record = self._records[structure]
+	if record then
+		record.damageShare = share
+	end
+end
+
 function DestructionService:Repair(structure: Model, amount: number): boolean
 	local record = self._records[structure]
 	if not record or not isFinitePositiveNumber(amount) or record.state == "Collapsed" then
@@ -359,6 +387,9 @@ function DestructionService:Reset(structure: Model): boolean
 	end
 
 	structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, record.maxHealth)
+	structure:SetAttribute(CoreShield.UntilAttribute, nil)
+	structure:SetAttribute(CoreShield.HitsAttribute, nil)
+	record.damageShare = 1
 	record.damageZoneState = LocalizedDamage.EmptyState
 	structure:SetAttribute(
 		DestructibleContract.Attribute.DamageZoneState,

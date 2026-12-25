@@ -32,13 +32,6 @@ local AMBER = Color3.fromRGB(255, 184, 48)
 local BLUE = Color3.fromRGB(64, 190, 255)
 local RED = Color3.fromRGB(255, 86, 66)
 
-local GUN_NAMES: { [string]: string } = {
-	MachineGun = "MACHINE GUN",
-	Minigun = "MINIGUN",
-	Cannon = "CANNON",
-	Rocket = "ROCKETS",
-}
-
 type Site = {
 	model: Model,
 	centre: Vector3,
@@ -133,7 +126,7 @@ local function gunSite(model: Model, from: Vector3, cityId: any): Site?
 		centre = centre,
 		radius = numberOf(model, attribute.CaptureRadius, 32),
 		progress = progress,
-		title = GUN_NAMES[tostring(model:GetAttribute(attribute.Archetype))] or "GUN",
+		title = string.upper(TurretContract.Label(model:GetAttribute(attribute.Archetype))),
 		color = if taking then BLUE else AMBER,
 		ring = true,
 		distance = distance,

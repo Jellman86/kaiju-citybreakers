@@ -6,7 +6,16 @@
 
 export type Special = "Beam" | "Quake"
 export type Phase = "Confident" | "Angry" | "Desperate"
-export type ActionKind = "Move" | "Smash" | "Charge" | "Beam" | "Quake" | "Roar" | "Hold"
+export type ActionKind =
+	"Move"
+	| "Smash"
+	| "Charge"
+	| "Beam"
+	| "Quake"
+	| "Barrage"
+	| "CallOut"
+	| "Roar"
+	| "Hold"
 export type TacticMode =
 	"Travel"
 	| "TownRaid"
@@ -19,6 +28,7 @@ export type TacticMode =
 	| "Flank"
 	| "GuardWeakSpot"
 	| "Feint"
+	| "CallOut"
 
 export type FocusKind = "Building" | "Turret" | "Vehicle" | "Commander" | "Core" | "Travel"
 
@@ -38,6 +48,10 @@ export type MindConfig = {
 	ChargeCooldownSeconds: number,
 	TurretNoticeRange: number,
 	CommanderNoticeRange: number,
+	CallOutRange: number,
+	CallOutGrudge: number,
+	CallOutSeconds: number,
+	CallOutCooldownSeconds: number,
 	CommanderAttackCooldownSeconds: number,
 	SoloCommanderCooldownMultiplier: number,
 	RampageSeconds: number,
@@ -140,6 +154,8 @@ export type ThreatObs = {
 	recentlyFiredAtKaiju: boolean,
 	hasSpawnShield: boolean,
 	cityId: string?,
+	-- Whether anything stands between it and a commander far away.
+	inSight: boolean?,
 }
 
 export type BuildingObs = {
@@ -169,6 +185,8 @@ export type CooldownsObs = {
 	specialReadyAt: number,
 	chargeReadyAt: number,
 	commanderReadyAt: number,
+	-- Its thrown rocks, for a kaiju without a beam.
+	powerReadyAt: number?,
 }
 
 export type Observation = {
@@ -219,6 +237,15 @@ export type Decision = {
 	reactionLagSeconds: number,
 	beamDurationSeconds: number,
 	attackedCommander: boolean,
+	-- Set while it stares somebody down, with how long they have.
+	calledOutId: string?,
+	callOutSeconds: number,
+}
+
+type CallOut = {
+	id: string,
+	position: Vector3,
+	answerBy: number,
 }
 
 type Candidate = {
@@ -304,6 +331,8 @@ export type Mind = typeof(setmetatable(
 		_feintCooldownUntil: number,
 		_weaveSign: number,
 		_nextWeaveFlipAt: number,
+		_callOut: CallOut?,
+		_nextCallOutAt: number,
 	},
 	KaijuMind
 ))
@@ -412,6 +441,8 @@ function KaijuMind.new(kindId: string, special: Special, config: MindConfig, see
 		_feintCooldownUntil = 0,
 		_weaveSign = 1,
 		_nextWeaveFlipAt = 0,
+		_callOut = nil :: CallOut?,
+		_nextCallOutAt = 0,
 	}, KaijuMind)
 	-- Warm up the generator once so small seeds diverge immediately.
 	for _ = 1, 5 do
@@ -710,6 +741,14 @@ function KaijuMind:_selectBestCity(obs: Observation, position: Vector3, now: num
 	return best
 end
 
+-- At a core that has not got long.
+function KaijuMind:_isFinishing(city: CityObs, position: Vector3): boolean
+	local maxHealth = math.max(1, finiteNumber(city.coreMaxHealth, 600))
+	return finiteNumber(city.coreHealth, maxHealth) / maxHealth
+			<= self._cfg.FinishCoreHealthFraction
+		and flat(city.position - position).Magnitude < 110
+end
+
 function KaijuMind:_findCoverPoint(
 	obs: Observation,
 	position: Vector3,
@@ -817,6 +856,10 @@ function KaijuMind:_localCrossfireStats(
 		local offset = flat(threat.position - position)
 		local dist = offset.Magnitude
 		local effectiveRange = math.max(threat.range, 120)
+		-- One rifle a long way off is not a crossfire to run from.
+		if threat.kind == "Commander" and dist > self._cfg.CommanderNoticeRange + 35 then
+			continue
+		end
 		if dist <= effectiveRange * 1.15 and (threat.dps > 0 or threat.recentlyFiredAtKaiju) then
 			local weight = threat.dps * (if threat.isPiloted then 1.4 else 1.0)
 			if threat.recentlyFiredAtKaiju then
@@ -1506,6 +1549,43 @@ function KaijuMind:_countChargeLineTargets(
 	return count
 end
 
+-- Whoever has hurt it most from out of its reach, if it could answer them now.
+function KaijuMind:_findDistantShooter(obs: Observation, position: Vector3, now: number): ThreatObs?
+	local cfg = self._cfg
+	if now < self._nextCallOutAt then
+		return nil
+	end
+	local readyAt = if self._special == "Beam"
+		then obs.cooldowns.specialReadyAt
+		else obs.cooldowns.powerReadyAt or math.huge
+	if readyAt > now then
+		return nil
+	end
+	local worst: ThreatObs? = nil
+	local grudge = cfg.CallOutGrudge
+	for _, threat in obs.threats do
+		if
+			threat.kind ~= "Commander"
+			or threat.health <= 0
+			or threat.hasSpawnShield
+			or threat.inSight == false
+		then
+			continue
+		end
+		local distance = flat(threat.position - position).Magnitude
+		local memory = self._sourceMemory[threat.id] or 0
+		if
+			distance > cfg.CommanderNoticeRange
+			and distance <= cfg.CallOutRange
+			and memory >= grudge
+		then
+			worst = threat
+			grudge = memory
+		end
+	end
+	return worst
+end
+
 function KaijuMind:Step(obs: Observation): Decision
 	local cfg = self._cfg
 	local now = finiteNumber(obs.now, 0)
@@ -1611,7 +1691,14 @@ function KaijuMind:Step(obs: Observation): Decision
 			reactionLagSeconds = reactionLag,
 			beamDurationSeconds = cfg.BeamSeconds,
 			attackedCommander = attackedCommander,
+			calledOutId = nil,
+			callOutSeconds = 0,
 		}
+	end
+
+	-- Being staggered takes its mind off whoever it was staring at.
+	if obs.isStaggered then
+		self._callOut = nil
 	end
 
 	-- While executing a wind-up, charge, or beam, hold still and let it finish.
@@ -1632,6 +1719,31 @@ function KaijuMind:Step(obs: Observation): Decision
 			beamError,
 			false
 		)
+	end
+
+	-- It has stared somebody down. Now it answers, at the place they were in.
+	local callOut = self._callOut
+	if callOut then
+		self._callOut = nil
+		if now <= callOut.answerBy then
+			local toward = safeUnitFlat(callOut.position - position, forward)
+			return buildDecision(
+				if self._special == "Beam" then "Beam" else "Barrage",
+				"CallOut",
+				nil,
+				Vector3.zero,
+				false,
+				toward,
+				callOut.position,
+				callOut.id,
+				{ callOut.id },
+				"Commander",
+				self._focusId,
+				phaseRoar,
+				0,
+				false
+			)
+		end
 	end
 
 	-- 1. Ensure we have an active living target city.
@@ -1662,6 +1774,39 @@ function KaijuMind:Step(obs: Observation): Decision
 		stagePos, stageRoar = self:_advanceCityStage(obs, targetCity, position, now)
 	end
 	local roar = phaseRoar or stageRoar or switchedCity
+
+	-- Never while it is about to break a core: that is what they should worry about.
+	local shooter = if not (targetCity and self:_isFinishing(targetCity, position))
+		then self:_findDistantShooter(obs, position, now)
+		else nil
+	if shooter then
+		local seconds = cfg.CallOutSeconds / math.min(1, difficultyScale)
+		self._callOut = {
+			id = shooter.id,
+			position = shooter.position,
+			answerBy = now + seconds + 2,
+		}
+		self._nextCallOutAt = now + cfg.CallOutCooldownSeconds / math.min(1, difficultyScale)
+		local decision = buildDecision(
+			"CallOut",
+			"CallOut",
+			nil,
+			Vector3.zero,
+			false,
+			safeUnitFlat(shooter.position - position, forward),
+			shooter.position,
+			shooter.id,
+			{},
+			"Commander",
+			self._focusId,
+			true,
+			0,
+			false
+		)
+		decision.calledOutId = shooter.id
+		decision.callOutSeconds = seconds
+		return decision
+	end
 
 	-- 3. Weak-spot guard maneuver: turn the weak spot away briefly.
 	if now < self._guardUntil then

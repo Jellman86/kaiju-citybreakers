@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 
 export type Side = "Kaiju" | "Commander"
 export type Page = {
@@ -28,6 +30,7 @@ TutorialRules.Accent = table.freeze({
 	Commander = Color3.fromRGB(82, 160, 255),
 }) :: { [Side]: Color3 }
 TutorialRules.BoardPages = 3
+local SHIELDED = CoreShield.Clock(Config.Round.Stage1MobilizationSeconds)
 
 -- Photographs of the game itself, uploaded with the project (assets/ASSET_REGISTER.md).
 local IMAGE = table.freeze({
@@ -57,7 +60,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "BREAK THE CORES",
 				short = "Break every core to win!",
-				text = "Each city has a tall glowing core. Break them all before time runs out and you win.",
+				text = `Each city has a tall glowing core. Its shield drops after {SHIELDED}. Break them all and you win.`,
 				image = IMAGE.core,
 			},
 			{
@@ -68,10 +71,10 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			},
 			{
 				title = "USE YOUR POWERS",
-				short = "Aim with the crosshair.",
-				text = `Put the crosshair on it, then {if input == "Touch"
+				short = "Aim at what you want to hit.",
+				text = `Aim at a target, then {if input == "Touch"
 					then "tap BEAM or ROCKS"
-					else string.lower(controls.special)} for your big attack. {controls.charge} to charge through a street.`,
+					else GuideRules.LowerFirst(controls.special)} for your big attack. {controls.charge} to charge through a street.`,
 				image = IMAGE.beam,
 			},
 			{
@@ -92,7 +95,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 		{
 			title = "GET A TANK",
 			short = "Use the stands at the factory.",
-			text = `Walk up to a stand at your factory. {controls.board} to buy units and weapons, or to jump in a tank or gunship.`,
+			text = `Walk up to a stand at your factory. {controls.board} to buy units and weapons, or to jump in a tank, gunship or sub.`,
 			image = IMAGE.shop,
 		},
 		{

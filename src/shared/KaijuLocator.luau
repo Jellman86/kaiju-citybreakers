@@ -14,6 +14,9 @@ KaijuLocator.Tag = "AiKaiju"
 KaijuLocator.AiUserId = 0
 -- On the computer kaiju's Humanoid: how much faster than a walk it is moving.
 KaijuLocator.PaceAttribute = "HuntPace"
+-- On a commander it has turned on from far away: the server time it will fire at
+-- the place they were standing in.
+KaijuLocator.CalledOutAttribute = "KaijuFiresAt"
 
 -- The computer-run kaiju, if one is standing in the world.
 function KaijuLocator.Ai(): (Model?, Humanoid?, BasePart?)

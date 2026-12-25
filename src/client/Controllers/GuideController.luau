@@ -14,6 +14,7 @@ local Bar = require(script.Parent.Parent.Bar)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
@@ -231,6 +232,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		kaijuToCore = if report and corePosition
 			then flatDistance(report.position, corePosition)
 			else nil,
+		coreDistance = if corePosition then flatDistance(corePosition, root.Position) else nil,
 		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
 		allyName = if ally then ally.displayName else nil,
 		allyPosition = if ally then ally.position else nil,
@@ -323,6 +325,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		coresTotal = total,
 		coreName = coreName,
 		coreDistance = coreDistance,
+		shieldSeconds = CoreShield.SecondsLeft(snapshot.shieldsUntil, Workspace:GetServerTimeNow()),
 		settlementName = settlementName,
 		settlementPosition = settlementPosition,
 		settlementDistance = settlementDistance,

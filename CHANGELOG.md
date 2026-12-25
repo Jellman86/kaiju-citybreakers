@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **A round could be over about a minute after it began.** With one commander there is one core, the kaiju could reach it in about 40 seconds, and it broke in 24. Cores now start behind a shield and take more in small games. See Added.
+- **Commanders could snipe the kaiju for ever from out of its reach.** The computer's kaiju only noticed them within 95 studs. It now turns on whoever keeps hitting it from up to 370. See Added.
+- The computer's kaiju took every rifle or rocket hit for a hit on a glowing spot, and kept guarding spots nobody was aiming at.
+- Somebody who left in the middle of a round, or put the device down, could keep everybody else waiting for a kaiju that never moved.
+- A commander could come back from being knocked down right under the kaiju. They now return away from it.
+- Copy: the same gun had two names, "2 of yours is ready", a tutorial that promised a helicopter on the sea floor, button names in lower case in the middle of a sentence, and a briefing that said losing your own city loses the round.
 - **The first player into a new server waited about 28 seconds** under an empty sky while the land was built. Players now stand in the lobby within seconds and the maps are built behind it. A round waits only for a map somebody voted for, and the card says so.
 - **On touch and gamepad every spawn could face the wrong way.** Roblox's camera turned to a direction of its own just after ours was set. The view is now held for the first moments, so a kaiju starts out looking at its way out.
 - **From a review of The Deep:**
@@ -95,6 +101,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **The kaiju's pack goes for whoever hurts the kaiju,** from up to 840 studs away for a few seconds, and spreads out instead of all biting the same target.
+- **The goal card knows how far away you are.** A commander across the map while the core is being hit is told to get back to it, not to aim. A kaiju at a shielded core is told to smash buildings until the shield drops.
+- One word for one thing in every message: machine gun, glowing spots, pack, round, guard and attack.
 - **Sounds that fit what they play for.** Footsteps, roars, guns, rockets, crashes, thunder, buildings coming down, sirens and hatchlings use new recordings, started where the sound begins and evened out for loudness. Tecton has a roar of its own. Ground vehicles have an engine that revs with speed, bombs whistle as they fall, and birds can be heard leaving the trees.
 - **The lobby is somewhere to stay.** Nobody has to play. It is now one wide deck with seats, plants, viewing scopes and a big screen that shows the battle live. The two pads for the two sides are gone.
 - **Choosing a game takes three short steps** on the PLAY pad: vote for a map, then kaiju or commander, then which kaiju. Votes and names are shown while they come in. The kaiju is drawn from everybody who asked to be one, and whoever has waited longest goes first.
@@ -121,6 +130,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **A shield over every core until PREPARE turns into FIGHT,** 75 seconds in. A blue dome shows it, a clock counts it down for both sides, and it lights up and rings when a blow bounces off (`CoreShield`, `CoreShieldController`).
+- **Cores are tougher in small games:** one core feels 40% of each blow, two 60%, three 80% and four all of it. Cities run by the computer are unchanged.
+- **Commanders choose their city** in the lobby, from pictures of each one with what its core does for the team. Two who want the same city are drawn for it, and the other gets one of their own (`CityDraft`). A commander who is down can choose which of the standing cities to come back in.
+- **"IT SEES YOU! MOVE!"** The computer's kaiju calls out whoever keeps hitting it from far away: it turns and roars, they get a warning and a red ring that closes in, and about two seconds later its beam or rocks land where they stood. Its aim follows slower than a commander walks, so moving is enough.
+- **Leave the battle** from Settings without leaving the game, and a warning, then a trip back to the lobby, for somebody who has stopped playing (`PresenceController`).
+- **A landmark at the heart of every city:** a reactor with steaming cooling towers, a sail tower, a shield pylon, a pearl, a forge, a giant lantern and a sea fort.
+- Messages when a teammate's city is attacked or falls, and for the last minute of a round.
 - **The Deep, a second map at the bottom of the sea.** Four cities under glass domes that break when they are hit, outposts of round houses, reefs, kelp, wrecks, hot vents, shoals, jellyfish, rays and a whale. The sky, the light and the sound are those of deep water. Each server holds both maps, and players vote.
 - **Maelgrim, a third kaiju,** which lives only in The Deep: a cold beam, a whirlpool that drags commanders on foot and vehicles in before it bursts, and a Reef pack of Snaplings and Raylings. It has its own growths and weak spots.
 - **Submarines** take the place of helicopters in The Deep: a scout, a sea drone and an attack sub.
@@ -130,7 +146,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Birds** burst out of the trees when a kaiju comes near, and gulls circle the harbour (`FlockController`). Each player's own device flies them.
 - **A working harbour:** ships at the quays, boats that ride the swell, buoys, and a lighthouse with a turning lamp (`HarbourScene`). A kaiju can knock the cranes over. Trees and lamps now fall instead of snapping flat.
 - **PLAY AGAIN** on the results card puts you back in line with the same choices.
-- `MapRoster`: each map lists the kaiju that belong to it. The underwater map is shown as coming soon.
+- `MapRoster`: each map lists the kaiju that belong to it.
 - `assets/blender/props/` `SET=lobby` and `SET=harbour`: the lobby's furniture, and a container ship, dockside crane, tug, sailing boat, lighthouse and buoy.
 - **Upgrades you can see:** each of the kaiju's upgrades grows something on its body and changes how its attacks look, hatchlings grow with it, and guns gain armour at tier 2 and glowing coils at tier 3.
 - **New effects for three upgrades:** a smash sends out a shock ring, the beam and rocks get stronger and larger, and lightning jumps to the nearest vehicle by itself.

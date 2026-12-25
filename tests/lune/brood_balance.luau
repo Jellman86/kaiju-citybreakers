@@ -163,6 +163,18 @@ test("packs grow with the round, within limits", function()
 	assert(BroodContract.Problem(360, 5) ~= nil, "room")
 end)
 
+test("a pack spreads out, and goes for whoever hurts its parent", function()
+	local score = BroodContract.PreyScore
+	local plain = score(100, 1, false, 0, false)
+	assert(score(100, 1, true, 0, false) < plain, "it stays with what it is after")
+	assert(score(100, 1, false, 2, false) > plain, "two on it already is enough")
+	assert(score(100, 1, true, 1, false) < score(105, 1, false, 0, false), "but it does not dither")
+	assert(score(400, 1, false, 1, true) < score(200, 1, false, 0, false), "the one who did it")
+	-- Three on the same thing leave the fourth to look elsewhere, within reason.
+	assert(score(60, 1, false, 3, false) > score(100, 1, false, 0, false), "no pile")
+	assert(score(60, 1, false, 3, false) < score(300, 1, false, 0, false), "nothing else near")
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

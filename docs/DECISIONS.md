@@ -512,3 +512,25 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Commanders walk on the sea floor as on land.** Swimming would have changed aiming, the jetpack and every path. Measure: whether testers find it odd without being asked.
 - **The whirlpool pulls at most 26 studs a second, and a commander walks at 16.** A jetpack or a wall gets them out. Provisional. Measure: share of whirlpools that catch somebody who saw them start.
 - **Both maps stand in every server.** Switching is then instant between rounds. The cost is memory on the server and about ten more seconds of building, now done in the background. Not measured on a live server.
+
+## 2026-12-25 — A shield while everybody gets ready
+
+- **Basis:** the owner reported that a kaiju which goes straight for a city leaves no time to react. The larger map helped, but a scripted commander who captured the factory, bought three tanks and shot back still lost at 2:44, 24 seconds after the kaiju reached the core. With one commander the first core is also the last.
+- **PREPARE now means something.** The top bar has said PREPARE for the first 75 seconds since the first playtest, and nothing enforced it. Every core is shielded until then, for both sides and on both maps, so there is one rule to learn.
+- **The fewer the cores, the tougher each is** (40%, 60%, 80% and 100% of each blow for one to four). More cores still take longer to break altogether.
+- **Checked with one script, not people:** a commander who follows the goal card (factory, three tanks, three guns, two repairs) against the computer's Brontide on the first solo step lost at 5:21, with Brontide at 45% health and about 800 points never spent. The script that lost at 2:44 took no guns and made no repairs, so the two rounds are not a like-for-like comparison.
+- **Hypotheses.** Rounds with one commander last over four minutes, and kaiju players use the shielded time to smash and evolve. Measures: round length by number of commanders, how many blows land on shields per round, and whether anybody calls the wait boring. If kaiju players mostly stand at the shield, shorten it.
+
+## 2026-12-25 — The computer's kaiju answers somebody shooting from far away
+
+- **Basis:** a review of our own rules. The rifle reaches 760 studs and the kaiju only looked for commanders within 95, so standing still and shooting was the best way to win and the dullest.
+- **It warns first.** The kaiju turns and roars, the commander sees "IT SEES YOU! MOVE!" with a ring round their feet, and the attack comes about two seconds later for a lone commander. Afterwards it leaves them alone for about half a minute.
+- **Moving beats it.** Its aim follows at 12 studs a second and a commander walks at 16. In Studio a scripted commander who walked sideways after the warning took no damage from Brontide or Maelgrim. One who stood still was knocked down each time.
+- **Known limit:** the rifle can still outrange it beyond 370 studs. The pack is meant to cover that.
+- **Measures:** share of call-outs that hit, and whether testers can say why they were hit. Provisional target: at most one in three hits somebody who has seen the warning before.
+
+## 2026-12-25 — Choosing a city, leaving, and stopping
+
+- **Basis:** the owner asked for commanders to pick their city. Leaving and stopping came from a review of what happens when somebody walks away.
+- **A wish, not a claim.** Two people can want the same city. One is drawn, the other gets a city of their own, and both are told.
+- **Stopping:** a warning after 60 seconds without any input and back to the lobby after 85. Provisional. Measure: how many warned players carry on. If more than half do, the time is too short.

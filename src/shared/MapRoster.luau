@@ -26,7 +26,7 @@ local READY = "MapReady_"
 
 local ISLAND: Map = table.freeze({
 	id = "island",
-	name = "STORM ISLAND",
+	name = "Storm Island",
 	detail = "Four cities, a stormy peak and an old quarry.",
 	kaiju = table.freeze({ "brontide", "tecton" }) :: { string },
 	open = true,
@@ -36,7 +36,7 @@ local ISLAND: Map = table.freeze({
 
 local DEEP: Map = table.freeze({
 	id = "deep",
-	name = "THE DEEP",
+	name = "The Deep",
 	detail = "Cities under glass at the bottom of the sea.",
 	kaiju = table.freeze({ "maelgrim" }) :: { string },
 	open = true,

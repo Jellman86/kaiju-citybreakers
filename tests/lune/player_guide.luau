@@ -310,6 +310,15 @@ test("every line fits the card", function()
 							ownGun = Vector3.new(1, 0, 0),
 							ownGunDistance = 50,
 						})))
+						check(GuideRules.Commander(commander({
+							input = input,
+							mode = mode,
+							factoryOpen = open,
+							kaijuName = "Maelgrim",
+							kaijuSpotted = true,
+							kaijuToCore = toCore,
+							coreDistance = 1500,
+						})))
 					end
 				end
 			end
@@ -332,6 +341,16 @@ test("every line fits the card", function()
 		end
 		for _, distance in { 5, 400 } do
 			for _, broken in { true, false } do
+				for _, toCore in { 100, 1500 } do
+					check(GuideRules.Kaiju(kaiju({
+						input = input,
+						settlementDistance = distance,
+						hasBroken = broken,
+						coreDistance = toCore,
+						coresLeft = if broken then 2 else 3,
+						shieldSeconds = 75,
+					})))
+				end
 				check(GuideRules.Kaiju(kaiju({
 					input = input,
 					settlementDistance = distance,
@@ -354,6 +373,37 @@ test("a badly hurt kaiju is told to back off, unless the core will heal it", fun
 	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "the core heals it")
 	hurt.coreDistance, hurt.canRest = 250, false
 	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "no resting against people")
+end)
+
+test("a kaiju at a shielded core is sent back to smashing until it drops", function()
+	local early = { hasBroken = true, coreDistance = 120, shieldSeconds = 20 }
+	local step = GuideRules.Kaiju(kaiju(early))
+	assert(step.id == "shield" and step.title:find("0:20"), step.title)
+	early.coreDistance = 2000
+	early.coresLeft = 2
+	step = GuideRules.Kaiju(kaiju(early))
+	assert(step.id == "city" and step.detail:find("0:20"), step.detail)
+	early.shieldSeconds = 0
+	step = GuideRules.Kaiju(kaiju(early))
+	assert(not step.detail:find("[Ss]hield"), step.detail)
+	early.coreDistance = 120
+	assert(GuideRules.Kaiju(kaiju(early)).id == "core", "the shield is down")
+end)
+
+test("a commander far away while the core is hit is told to go back first", function()
+	local state = { factoryOpen = true, kaijuSpotted = true, kaijuToCore = 90, coreDistance = 900 }
+	local step = GuideRules.Commander(commander(state))
+	assert(step.id == "fight" and step.title:find("BACK"), step.title)
+	state.coreDistance = 200
+	step = GuideRules.Commander(commander(state))
+	assert(step.id == "fight" and step.title:find("AT YOUR CORE"), step.title)
+end)
+
+test("the briefing says how long the shields last", function()
+	for _, isKaiju in { true, false } do
+		local said = table.concat(GuideRules.Briefing(isKaiju, 2, "Azure Harbour", "1:15"), " ")
+		assert(said:find("1:15"), said)
+	end
 end)
 
 test("a full factory is not told to buy more", function()

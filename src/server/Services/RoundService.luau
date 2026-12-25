@@ -99,7 +99,7 @@ function RoundService:_buildMvpCallouts(): { [string]: string }
 	end
 	if topDamagerId then
 		callouts.TopDefender =
-			`{self._playerNames[topDamagerId] or "Commander"} ({math.round(topDamage)} dmg)`
+			`{self._playerNames[topDamagerId] or "Commander"} ({math.round(topDamage)} damage)`
 	end
 
 	local topBreakerId: number? = nil
@@ -144,6 +144,9 @@ function RoundService:_snapshot(): RoundSnapshot
 		kaijuHealth = kaijuHealth,
 		kaijuMaxHealth = kaijuMaxHealth,
 		isSoloAiCity = self._isSoloAiCity,
+		shieldsUntil = if self._phase == "Active" and self._stage == "Mobilization"
+			then self:GetShieldsUntil()
+			else nil,
 		mapId = if self._hooks and self._hooks.getMapId then self._hooks.getMapId() else nil,
 		drawn = self._drawn,
 		diceCandidates = self._diceCandidates,
@@ -279,6 +282,11 @@ end
 function RoundService:RecordDefenderLeft(player: Player)
 	self._assignedCities[tostring(player.UserId)] = nil
 	self:PublishState()
+end
+
+-- When the cores lose their shields, which is when PREPARE turns into FIGHT.
+function RoundService:GetShieldsUntil(): number
+	return self._activeStartedAt + Config.Round.Stage1MobilizationSeconds
 end
 
 -- How long the round has been going, and how long it has left.

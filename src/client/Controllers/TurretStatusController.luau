@@ -23,12 +23,6 @@ local NOTICE_RANGE = 46
 local FACTORY_RANGE = 46
 local BLUE = Color3.fromRGB(65, 177, 255)
 local AMBER = Color3.fromRGB(255, 186, 62)
-local NAMES: { [string]: string } = table.freeze({
-	MachineGun = "MACHINE GUN",
-	Minigun = "MINIGUN",
-	Cannon = "CANNON",
-	Rocket = "ROCKETS",
-})
 
 local TurretStatusController = {}
 TurretStatusController.__index = TurretStatusController
@@ -73,7 +67,7 @@ local function describe(model: Model): (string?, number, Color3)
 	end
 	local attributes = TurretContract.Attribute
 	local archetype = model:GetAttribute(attributes.Archetype)
-	local name = if type(archetype) == "string" then NAMES[archetype] or "GUN" else "GUN"
+	local name = string.upper(TurretContract.Label(archetype))
 	local health = numberAttribute(model, attributes.Health, 1)
 	local maximum = math.max(1, numberAttribute(model, attributes.MaxHealth, 1))
 	if health <= 0 then

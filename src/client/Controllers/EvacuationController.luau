@@ -280,7 +280,7 @@ function EvacuationController:Start()
 	repairBtn.Name = "RepairCoreButton"
 	repairBtn.AnchorPoint = Vector2.new(1, 0)
 	repairBtn.Position = UDim2.new(1, -12, 0, 220)
-	repairBtn.Size = UDim2.fromOffset(172, 44)
+	repairBtn.Size = UDim2.fromOffset(196, 44)
 	repairBtn.BackgroundColor3 = COLOR_PANEL
 	repairBtn.BackgroundTransparency = 0.14
 	repairBtn.BorderSizePixel = 0

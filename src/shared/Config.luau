@@ -518,6 +518,16 @@ local Config = {
 		-- Just past the longest gun, so nothing can shell it unanswered.
 		TurretNoticeRange = 340,
 		CommanderNoticeRange = 95,
+		-- Somebody further off than that who keeps hitting it is called out: it
+		-- turns and roars at them, they are told, and it answers where they stood.
+		-- The seconds are for them to move in, and are longer for a lone commander.
+		CallOutRange = 370,
+		CallOutGrudge = 40,
+		CallOutSeconds = 1.5,
+		CallOutCooldownSeconds = 26,
+		-- How fast its aim follows them afterwards, in studs a second. Slower than
+		-- a commander walks, so keeping moving is enough and standing still is not.
+		CallOutChaseSpeed = 12,
 		CommanderAttackCooldownSeconds = 7,
 		-- Extra pause between commander swipes when only one player defends.
 		SoloCommanderCooldownMultiplier = 1.35,

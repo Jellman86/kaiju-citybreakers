@@ -26,14 +26,8 @@ local REFRESH_SECONDS = 0.05
 local WIDTH = 250
 local PLAIN, WITH_FUEL = 40, 52
 
-local GUN_NAMES: { [string]: string } = table.freeze({
-	MachineGun = "MACHINE GUN",
-	Minigun = "MINIGUN",
-	Cannon = "CANNON",
-	Rocket = "ROCKETS",
-})
 local RIDE_NAMES: { [string]: string } = table.freeze({
-	ArcadeHeli = "SCOUT HELICOPTER",
+	ArcadeHeli = "HELICOPTER",
 	ScoutBuggy = "BUGGY",
 })
 
@@ -74,7 +68,7 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 		end
 		if mode == "Turret" then
 			local kind = model and model:GetAttribute(TurretContract.Attribute.Archetype)
-			return GUN_NAMES[tostring(kind)] or "GUN",
+			return string.upper(TurretContract.Label(kind)),
 				share(model, TurretContract.Attribute.Health, TurretContract.Attribute.MaxHealth),
 				id
 		end
@@ -83,7 +77,7 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 		if mode == "Mobility" then
 			local kind = player:GetAttribute("ActiveMobilityKind")
 			if kind == "ArcadeHeli" and MapRoster.InPlay().id == "deep" then
-				return "SCOUT SUBMARINE", left, id
+				return "SUBMARINE", left, id
 			end
 			return RIDE_NAMES[tostring(kind)] or "BUGGY", left, id
 		end

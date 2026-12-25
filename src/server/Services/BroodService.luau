@@ -79,6 +79,8 @@ function BroodService.new(
 	self._turretService = turretService
 	self._destructionService = destructionService
 	self._brood = {} :: { [string]: Hatchling }
+	-- Who hurt the kaiju, and until when its young hold it against them.
+	self._revenge = {} :: { [Model]: number }
 	self._sequence = 0
 	self._lastCallAt = -math.huge
 	self._folder = nil :: Folder?
@@ -304,6 +306,13 @@ function BroodService:_isPreyAlive(prey: Prey): boolean
 	return isStanding(prey.model)
 end
 
+-- Something of the commanders' has just hurt the kaiju: its young go for it.
+function BroodService:Provoke(model: Model?)
+	if model and next(self._brood) ~= nil then
+		self._revenge[model] = os.clock() + BroodContract.RevengeSeconds
+	end
+end
+
 -- The nearest thing worth biting. Commanders and their guns count as nearer than
 -- they are, so a clutch gives somebody something to do.
 function BroodService:_choosePrey(record: Hatchling): Prey?
@@ -312,17 +321,33 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 	local flies = mob.move == "Fly"
 	local best: Prey? = nil
 	local bestScore = math.huge
+	local company = {} :: { [Model]: number }
+	for _, other in self._brood do
+		if other ~= record and other.prey then
+			local model = other.prey.model
+			company[model] = (company[model] or 0) + 1
+		end
+	end
+	local now = os.clock()
 	local function consider(prey: Prey, furthest: number)
 		local offset = (prey.part.Position - origin) * HORIZONTAL
 		local distance = offset.Magnitude
-		if distance > furthest or not self:_isPreyAlive(prey) then
+		local hurtParent = now < (self._revenge[prey.model] or 0)
+		if
+			distance > (if hurtParent then BroodContract.SightRange * 2 else furthest)
+			or not self:_isPreyAlive(prey)
+		then
 			return
 		end
-		-- What it is already after stays attractive, or it would dither.
 		local current = record.prey
-		local score = distance
-			* (mob.taste[prey.kind] or 1)
-			* (if current and current.model == prey.model then 0.7 else 1)
+		local score = BroodContract.PreyScore(
+			distance,
+			mob.taste[prey.kind] or 1,
+			current ~= nil and current.model == prey.model,
+			-- There is room for all of them round a core.
+			if prey.kind == "Core" then 0 else company[prey.model] or 0,
+			hurtParent
+		)
 		if score < bestScore then
 			best, bestScore = prey, score
 		end
@@ -607,6 +632,11 @@ function BroodService:_fly(record: Hatchling, prey: Prey, dt: number, now: numbe
 end
 
 function BroodService:_step(dt: number, now: number)
+	for model, till in self._revenge do
+		if now > till then
+			self._revenge[model] = nil
+		end
+	end
 	for _, record in table.clone(self._brood) do
 		if now - record.bornAt > BroodContract.LifetimeSeconds then
 			self:_remove(record, "Gone")
@@ -643,6 +673,7 @@ function BroodService:ClearRound()
 		record.model:Destroy()
 	end
 	table.clear(self._brood)
+	table.clear(self._revenge)
 	self._lastCallAt = -math.huge
 	self:_publishCount()
 end

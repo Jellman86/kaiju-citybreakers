@@ -369,7 +369,7 @@ function TurretService:_syncTierVisuals(record: TurretRecord)
 		local show = record.health > 0 and ownerTeam == PlayerRole.Human and cost ~= nil
 		record.upgradePrompt.Enabled = show
 		if show and cost then
-			record.upgradePrompt.ActionText = `Upgrade T{nextTier} ({cost} pts)`
+			record.upgradePrompt.ActionText = `Upgrade to tier {nextTier} ({cost})`
 		end
 	end
 	if record.pilotPrompt then
@@ -700,12 +700,12 @@ function TurretService:_register(instance: Instance)
 		promptAnchor.Parent = instance.PrimaryPart or captureZone or muzzle
 		promptAnchor.WorldPosition = instance:GetPivot().Position + Vector3.new(0, 6, 0)
 	end
-	local displayName = string.gsub(profile.Id, "(%l)(%u)", "%1 %2")
+	local displayName = TurretContract.Label(profile.Id)
 	local upgradePrompt = Instance.new("ProximityPrompt")
 	upgradePrompt.Style = Enum.ProximityPromptStyle.Custom
 	upgradePrompt.Name = "UpgradeTurretPrompt"
 	upgradePrompt.ObjectText = displayName
-	upgradePrompt.ActionText = "Upgrade T2 (120 pts)"
+	upgradePrompt.ActionText = "Upgrade to tier 2 (120)"
 	upgradePrompt.KeyboardKeyCode = Enum.KeyCode.U
 	upgradePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	upgradePrompt.HoldDuration = 0

@@ -268,6 +268,23 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = COMET, volume = 0.8, speed = range(0.8, 0.95), length = 1.5 },
 		},
 	},
+	-- A blow turned away by the shield over a core, and that shield giving out.
+	ShieldHit = {
+		range = 900,
+		gap = 0.14,
+		layers = {
+			{ assets = ZAP, volume = 0.6, speed = range(1.3, 1.5), length = 0.5 },
+			{ assets = DING, volume = 0.6, speed = range(0.55, 0.62), length = 1 },
+		},
+	},
+	ShieldDown = {
+		range = 0,
+		gap = 1,
+		layers = {
+			{ assets = { PULSE }, volume = 0.7, speed = range(0.75), length = 1.6 },
+			{ assets = GLASS, volume = 0.5, speed = range(0.6, 0.7), delay = 0.1 },
+		},
+	},
 	-- Skybreaker's bolt: thunder without the long roll.
 	Pulse = {
 		range = 1100,

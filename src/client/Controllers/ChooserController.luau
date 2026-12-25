@@ -56,8 +56,8 @@ local TITLE = table.freeze({
 local HINT = table.freeze({
 	Map = "The map with the most votes wins.",
 	Side = "One kaiju against all the commanders.",
-	Kaiju = "If more than one player wants to be the kaiju, one of them is drawn.",
-	City = "Each city helps the whole team while its core stands.\nIf two of you want the same one, it is drawn.",
+	Kaiju = "If more than one player wants to be the kaiju, one of them is picked at random.",
+	City = "While its core stands, a city helps the whole team.",
 }) :: { [Step]: string }
 
 local WIDTH, HEIGHT = 960, 540
@@ -165,7 +165,7 @@ local function options(): { Option }
 			local votes = votesFor(map.id)
 			table.insert(list, {
 				id = map.id,
-				name = map.name,
+				name = string.upper(map.name),
 				detail = map.detail,
 				image = map.image,
 				accent = map.accent,

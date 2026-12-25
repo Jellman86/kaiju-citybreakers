@@ -455,6 +455,40 @@ function CombatVisuals.Shockring(position: Vector3, radius: number, color: Color
 	end)
 end
 
+-- Where something is about to land: a red ring on the ground that closes in.
+function CombatVisuals.DangerRing(position: Vector3, radius: number, seconds: number)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local character = Players.LocalPlayer.Character
+	params.FilterDescendantsInstances = if character then { character } else {}
+	local ground = workspace:Raycast(position, Vector3.new(0, -160, 0), params)
+	local center = (if ground then ground.Position else position) + Vector3.new(0, 0.5, 0)
+	local red = Color3.fromRGB(255, 58, 44)
+	local count = 24
+	local parts = {} :: { Part }
+	for index = 1, count * 2 do
+		parts[index] = effectPart("DangerRing", Vector3.one, red, Enum.Material.Neon)
+	end
+	animate(seconds, function(elapsed)
+		local alpha = elapsed / seconds
+		local blink = 0.25 + 0.3 * math.sin(elapsed * 14)
+		for index, part in parts do
+			-- One ring marks the place, the other shrinks on to it as time runs out.
+			local closing = index > count
+			local out = if closing then radius * (2.2 - 1.2 * alpha) else radius
+			part.Size = Vector3.new(out * math.pi * 2 / count * 0.7, 0.4, 0.9)
+			part.CFrame = CFrame.new(center)
+				* CFrame.Angles(0, index / count * math.pi * 2, 0)
+				* CFrame.new(0, 0, -out)
+			part.Transparency = if closing then 0.35 else blink
+		end
+	end, function()
+		for _, part in parts do
+			part:Destroy()
+		end
+	end)
+end
+
 function CombatVisuals.Sparks(position: Vector3, color: Color3, count: number, speed: number)
 	local holder = Instance.new("Attachment")
 	holder.Name = "Sparks"

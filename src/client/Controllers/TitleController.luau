@@ -18,7 +18,7 @@ local CYAN = Color3.fromRGB(53, 225, 211)
 local HINTS = {
 	"Commanders: stand in a gun's ring to capture it. It fires on its own.",
 	"Kaiju: smash a town on the way for energy to evolve.",
-	"Commanders: a buggy and a helicopter wait where you start.",
+	"Commanders: a fast ride is waiting where you start.",
 	"Kaiju: stomp right through low buildings. Smash the tall ones.",
 	"Aim for the kaiju's glowing spots for far more damage.",
 }

@@ -28,12 +28,13 @@ local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
 local COLOR_GREEN = Color3.fromRGB(72, 226, 130)
 local COLOR_RED = Color3.fromRGB(239, 82, 72)
 local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
+local SLOT_WIDTH = 78
 
 local ARCHETYPES = {
-	{ id = "MachineGun", label = "Gun" },
-	{ id = "Minigun", label = "Minigun" },
-	{ id = "Cannon", label = "Cannon" },
-	{ id = "Rocket", label = "Rockets" },
+	"MachineGun",
+	"Minigun",
+	"Cannon",
+	"Rocket",
 }
 
 local KEY = Enum.KeyCode
@@ -216,13 +217,13 @@ end
 -- A gamepad steps through the guns, then back to none.
 function BuildController:_step()
 	local current = 0
-	for index, entry in ARCHETYPES do
-		if entry.id == self._selectedArchetype then
+	for index, archetype in ARCHETYPES do
+		if archetype == self._selectedArchetype then
 			current = index
 		end
 	end
-	local following = ARCHETYPES[current + 1]
-	self:_select(if following then following.id else nil)
+	-- Past the last one there is nothing, which puts the gun away.
+	self:_select(ARCHETYPES[current + 1])
 end
 
 function BuildController:_syncPad(visible: boolean)
@@ -269,7 +270,7 @@ function BuildController:Start()
 	tray.Name = "Tray"
 	tray.AnchorPoint = Vector2.new(0.5, 1)
 	tray.Position = UDim2.new(0.5, 0, 1, -12)
-	tray.Size = UDim2.fromOffset(420, 56)
+	tray.Size = UDim2.fromOffset(100 + #ARCHETYPES * (SLOT_WIDTH + 6) + 4, 56)
 	tray.BackgroundColor3 = COLOR_BG
 	tray.BackgroundTransparency = 0.16
 	tray.BorderSizePixel = 0
@@ -303,35 +304,35 @@ function BuildController:Start()
 	addCorner(pointsLabel, 8)
 
 	local buttons = {} :: { [string]: TextButton }
-	for index, entry in ARCHETYPES do
-		local cost = EconomyContract.GetPlacementCost(entry.id) or 0
+	for index, archetype in ARCHETYPES do
+		local cost = EconomyContract.GetPlacementCost(archetype) or 0
 		local btn = Instance.new("TextButton")
-		btn.Name = `Build_{entry.id}`
-		btn.Position = UDim2.fromOffset(100 + (index - 1) * 76, 8)
-		btn.Size = UDim2.fromOffset(70, 40)
+		btn.Name = `Build_{archetype}`
+		btn.Position = UDim2.fromOffset(100 + (index - 1) * (SLOT_WIDTH + 6), 8)
+		btn.Size = UDim2.fromOffset(SLOT_WIDTH, 40)
 		btn.BackgroundColor3 = COLOR_PANEL
 		btn.BorderSizePixel = 0
 		btn.Font = Enum.Font.GothamBold
 		btn.TextSize = 11
 		btn.TextColor3 = COLOR_TEXT
-		btn.Text = `{entry.label}\n{cost}`
+		btn.Text = `{TurretContract.Label(archetype)}\n{cost}`
 		btn.Parent = tray
 		addCorner(btn, 8)
 		btn.Activated:Connect(function()
-			if self._selectedArchetype == entry.id then
+			if self._selectedArchetype == archetype then
 				self:_select(nil)
 			else
-				self:_select(entry.id)
+				self:_select(archetype)
 			end
 		end)
-		buttons[entry.id] = btn
+		buttons[archetype] = btn
 	end
 
 	local placeBar = Instance.new("Frame")
 	placeBar.Name = "PlaceConfirmBar"
 	placeBar.AnchorPoint = Vector2.new(0.5, 1)
 	placeBar.Position = UDim2.new(0.5, 0, 1, -76)
-	placeBar.Size = UDim2.fromOffset(210, 44)
+	placeBar.Size = UDim2.fromOffset(250, 44)
 	placeBar.BackgroundTransparency = 1
 	placeBar.Visible = false
 	placeBar.Parent = gui
@@ -349,7 +350,7 @@ function BuildController:Start()
 			else UDim2.new(0.5, 0, 1, -76)
 	end)
 
-	confirmBtn.Size = UDim2.fromOffset(100, 44)
+	confirmBtn.Size = UDim2.fromOffset(120, 44)
 	confirmBtn.BackgroundColor3 = COLOR_GREEN
 	confirmBtn.BorderSizePixel = 0
 	confirmBtn.Font = Enum.Font.GothamBlack
@@ -361,8 +362,8 @@ function BuildController:Start()
 		self:_confirmPlace()
 	end)
 
-	cancelBtn.Position = UDim2.fromOffset(110, 0)
-	cancelBtn.Size = UDim2.fromOffset(100, 44)
+	cancelBtn.Position = UDim2.fromOffset(130, 0)
+	cancelBtn.Size = UDim2.fromOffset(120, 44)
 	cancelBtn.BackgroundColor3 = COLOR_RED
 	cancelBtn.BorderSizePixel = 0
 	cancelBtn.Font = Enum.Font.GothamBlack
@@ -406,7 +407,7 @@ function BuildController:Start()
 		local slot = table.find(SLOT_KEYS, input.KeyCode)
 		if slot then
 			-- The same key again puts it away. Roblox keeps Escape for its own menu.
-			local archetype = ARCHETYPES[slot].id
+			local archetype = ARCHETYPES[slot]
 			self:_select(if self._selectedArchetype == archetype then nil else archetype)
 		end
 	end)

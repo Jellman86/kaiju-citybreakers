@@ -42,7 +42,7 @@ CityCoreContract.PerkShort = table.freeze({
 	[CityCoreContract.Perk.TurretOvercharge] = "All guns fire 20% faster",
 	[CityCoreContract.Perk.EconomyBoost] = "All cities earn 35% more points",
 	[CityCoreContract.Perk.AirSortieBoost] = "All vehicles are 25% tougher",
-	[CityCoreContract.Perk.AegisShield] = "All cores heal when hit",
+	[CityCoreContract.Perk.AegisShield] = "All cores heal a bit when hit",
 } :: { [string]: string })
 
 CityCoreContract.ToughVehicles = 1.25

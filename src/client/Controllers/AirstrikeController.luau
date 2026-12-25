@@ -392,12 +392,12 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 	local onKaiju = pointing and player:GetAttribute(MARK.OnKaiju) == true
 	if phase == "Inbound" then
 		return if onKaiju
-			then `BOMBERS IN {math.ceil(left)}. HOLD IT THERE`
+			then `BOMBERS IN {math.ceil(left)}s. HOLD IT THERE`
 			else "BACK ON THE KAIJU!",
 			1 - left / AirstrikeRules.InboundSeconds,
 			if onKaiju then HOT else RED
 	elseif phase == "Waiting" then
-		return `NEXT BOMBERS IN {math.ceil(left)}`, 0, RED
+		return `NEXT BOMBERS IN {math.ceil(left)}s`, 0, RED
 	end
 	local progress = player:GetAttribute(MARK.Progress)
 	local full = if type(progress) == "number" then progress else 0
@@ -438,7 +438,7 @@ function AirstrikeController:_kaijuReading(now: number): (string?, number, Color
 			self._warnedAt = os.clock()
 			Sfx.Play("Alarm")
 		end
-		return `BOMBERS IN {math.ceil(soonest)}. HIDE FROM THE LASER`,
+		return `BOMBERS IN {math.ceil(soonest)}s. HIDE FROM THE LASER`,
 			1 - soonest / AirstrikeRules.InboundSeconds,
 			HOT
 	end

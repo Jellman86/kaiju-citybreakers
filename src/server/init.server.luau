@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -50,6 +51,8 @@ local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local SupplyDropService = require(script.Services.SupplyDropService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local TurretService = require(script.Services.TurretService)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -112,6 +115,7 @@ local turretService: any = nil
 local factoryService: any = nil
 local transportService: any = nil
 local aiKaijuService: any = nil
+local broodService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 local destructionService = DestructionService.new(
@@ -222,6 +226,32 @@ task.spawn(function()
 	end
 end)
 
+-- The kaiju's young go for whatever hurt it: a vehicle, a gun with somebody in it,
+-- or a commander on foot.
+local function provokePack(player: Player?, vehicleId: string?)
+	if not broodService then
+		return
+	end
+	local gunId = if player then player:GetAttribute("ActiveTurretId") else nil
+	for tag, wanted in
+		{
+			[VehicleContract.Tag] = { VehicleContract.Attribute.Id, vehicleId },
+			[TurretContract.Tag] = { TurretContract.Attribute.Id, gunId },
+		} :: { [string]: { any } }
+	do
+		if type(wanted[2]) == "string" and wanted[2] ~= "" then
+			for _, model in CollectionService:GetTagged(tag) do
+				if model:IsA("Model") and model:GetAttribute(wanted[1]) == wanted[2] then
+					broodService:Provoke(model)
+				end
+			end
+		end
+	end
+	if player and not vehicleId and VehicleContract.IsOnFoot(player) then
+		broodService:Provoke(player.Character)
+	end
+end
+
 local function rewardVehicleDestroyed()
 	economyService:AwardBioEnergy(
 		if kaijuService then kaijuService:GetKaijuPlayer() else nil,
@@ -298,6 +328,7 @@ factoryService:SetCallbacks({
 			player,
 			damage * (pointShare or EconomyContract.DamagePointMultiplier)
 		)
+		provokePack(nil, vehicleId)
 		if aiKaijuService then
 			aiKaijuService:RecordVehicleDamage(vehicleId, damage)
 		end
@@ -326,6 +357,9 @@ turretService:SetCallbacks({
 		if owner then
 			economyService:AwardPoints(owner, damage * EconomyContract.DamagePointMultiplier)
 			roundService:RecordKaijuDamage(owner, damage)
+			if not VehicleContract.IsOnFoot(owner) then
+				provokePack(owner)
+			end
 		end
 		if aiKaijuService then
 			aiKaijuService:RecordOwnerDamage(ownerUserId, damage, "Turret")
@@ -368,6 +402,7 @@ local combatService = CombatService.new(
 		if aiKaijuService then
 			aiKaijuService:RecordPlayerDamage(attacker, amount, "Blaster")
 		end
+		provokePack(attacker)
 	end,
 	function(evolutionId)
 		return economyService:HasEvolution(evolutionId)
@@ -395,7 +430,7 @@ local airstrikeService = AirstrikeService.new(
 )
 combatService:SetAirstrikeService(airstrikeService)
 
-local broodService =
+broodService =
 	BroodService.new(roundService, enemyService, economyService, turretService, destructionService)
 broodService:SetCoreProvider(function()
 	return cityCoreService:GetStandingCores()
@@ -509,6 +544,7 @@ roundService:SetHooks({
 		end
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
+		cityCoreService:RaiseShields(roundService:GetShieldsUntil())
 		if isComputer then
 			aiKaijuService:Spawn(
 				kaijuService:GetStartingKaijuHealth(),
