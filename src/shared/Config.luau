@@ -194,10 +194,13 @@ local Config = {
 		-- A direct beam or rock takes this much of a whole gunship. A beam held on
 		-- one counts again after the rest.
 		FlierHitShare = 0.5,
-		-- And what each area attack takes off one that is over it, whatever its tier.
+		-- And what each area attack takes off one that is over it, whatever its tier:
+		-- exactly this, not more because the same blow would hurt a tank more.
 		-- Smashes have no cooldown to speak of, so they take three; the shock round
 		-- them, five. All provisional.
 		SmashFlierShare = 0.34,
+		-- Skybreaker Pulse makes them this much worse, but never a kill in one.
+		FlierPulseScale = 1.5,
 		ShockFlierShare = 0.2,
 		ChargeFlierShare = 0.5,
 		ClapFlierShare = 0.34,
@@ -207,6 +210,7 @@ local Config = {
 		-- low as its head, the big ones anything a commander can fly over a street.
 		SmashAirReach = 56,
 		ClapAirReach = 125,
+		-- From near its soles.
 		QuakeAirReach = 110,
 		-- From the ground.
 		WhirlpoolAirReach = 150,

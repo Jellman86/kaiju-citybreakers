@@ -16,6 +16,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local OwnThings = require(script.Parent.Parent.OwnThings)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -122,7 +123,9 @@ function KaijuIntelController:_isPlainToSee(body: Model, root: BasePart, camera:
 	self._viewedAt = now
 	local eye = camera.CFrame.Position
 	local _, isOnScreen = camera:WorldToViewportPoint(root.Position)
-	viewParams.FilterDescendantsInstances = { body, player.Character } :: { any }
+	local clear = OwnThings.List()
+	table.insert(clear, body)
+	viewParams.FilterDescendantsInstances = clear
 	self._isInView = isOnScreen
 		and (root.Position - eye).Magnitude < PLAIN_VIEW
 		and Workspace:Raycast(eye, root.Position - eye, viewParams) == nil

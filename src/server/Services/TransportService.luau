@@ -378,7 +378,12 @@ function TransportService:_handleControl(player: Player, payload: any)
 		self:_releaseDriver(record, false)
 		return
 	end
-	if os.clock() < record.stunnedUntil or not MathValidation.IsFiniteCFrame(payload.pose) then
+	if os.clock() < record.stunnedUntil then
+		-- Standing still earns it no headstart for afterwards.
+		record.allowance = VehicleDrive.NewAllowance(os.clock())
+		return
+	end
+	if not MathValidation.IsFiniteCFrame(payload.pose) then
 		return
 	end
 	-- The driver's device moves it; the server takes its word as far as it can be
@@ -446,7 +451,7 @@ function TransportService:Stun(id: string, seconds: number)
 	record.stunnedUntil = math.max(record.stunnedUntil, os.clock() + seconds)
 	record.model:SetAttribute(
 		VehicleContract.Attribute.StunnedUntil,
-		workspace:GetServerTimeNow() + seconds
+		workspace:GetServerTimeNow() + record.stunnedUntil - os.clock()
 	)
 end
 

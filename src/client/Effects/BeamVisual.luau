@@ -3,9 +3,10 @@
 -- The beam: Brontide's lightning, or the cold light Maelgrim keeps in its throat. It
 -- gathers in the mouth, bursts out, then pours along a white-hot core inside a glow of
 -- whatever colour the kaiju has come to, scorching what it is dragged across. Every
--- evolution adds a pair of forks to it, and knots of light that race along it.
+-- evolution adds a fork to it, and knots of light that race along it.
 -- Each firing kaiju on screen owns one of these, drawn every frame from the live
 -- mouth, so the beam stays attached to the jaw however the body moves.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -540,8 +541,9 @@ function BeamVisual:Charge(character: Model, seconds: number, trace: Trace?)
 	local hot = KaijuGrowth.Has(character, KaijuGrowth.Power)
 	local level = KaijuForm.Level(character)
 	self._scale = KaijuGrowth.Size(character) * (if hot then 1.35 else 1)
-	self._forks = math.min(FORKS + level, MOST_FORKS)
-	self._knots = level * KNOTS_PER_LEVEL
+	local calm = Players.LocalPlayer:GetAttribute("ReducedEffects") == true
+	self._forks = if calm then FORKS else math.min(FORKS + level, MOST_FORKS)
+	self._knots = if calm then 0 else level * KNOTS_PER_LEVEL
 	paint(vfx, KaijuForm.Of(character))
 	vfx.sparks.Size = sizes(3.2 * self._scale, 1.6 * self._scale, 0)
 	vfx.smoke.Size = sizes(5 * self._scale, 13 * self._scale, 18 * self._scale)

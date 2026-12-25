@@ -2671,7 +2671,12 @@ end
 -- enough weight to feel like tonnes of helicopter.
 -- Takes the driver's word for where their vehicle is, as far as it can be true.
 function FactoryService:_adoptPose(record: VehicleRecord, player: Player, pose: any, now: number)
-	if now < record.stunnedUntil or not MathValidation.IsFiniteCFrame(pose) then
+	if now < record.stunnedUntil then
+		-- Standing still earns it no headstart for afterwards.
+		record.allowance = VehicleDrive.NewAllowance(now)
+		return
+	end
+	if not MathValidation.IsFiniteCFrame(pose) then
 		return
 	end
 	local claimed = pose :: CFrame
@@ -3113,7 +3118,7 @@ function FactoryService:Stun(vehicleId: string, seconds: number)
 	setAttributeIfChanged(
 		record.model,
 		VehicleContract.Attribute.StunnedUntil,
-		workspace:GetServerTimeNow() + seconds
+		workspace:GetServerTimeNow() + record.stunnedUntil - os.clock()
 	)
 end
 

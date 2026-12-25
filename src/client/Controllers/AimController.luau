@@ -12,6 +12,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -203,22 +204,7 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 		return rootPart.CFrame.LookVector
 	end
 
-	local aimFilter: { Instance } = if player.Character then { player.Character } else {}
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	local seatPart = humanoid and humanoid.SeatPart
-	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
-	if seatedModel then
-		table.insert(aimFilter, seatedModel)
-	end
-	local mode, operatedId = ControlMode.Get()
-	if mode == "Turret" then
-		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
-			if turret:GetAttribute(TurretContract.Attribute.Id) == operatedId then
-				table.insert(aimFilter, turret)
-			end
-		end
-	end
-	aimParams.FilterDescendantsInstances = aimFilter
+	aimParams.FilterDescendantsInstances = OwnThings.List()
 	local result = Workspace:Raycast(
 		aimRay.Origin,
 		aimRay.Direction.Unit * Config.Combat.AimQueryRange,

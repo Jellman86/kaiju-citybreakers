@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local OwnThings = require(script.Parent.Parent.OwnThings)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -37,8 +38,6 @@ local TICKS = 4
 -- Room round the mark for its name, its worth and its bar. A floating sign never draws
 -- what is outside its own box, whether it clips or not.
 local MARGIN = Vector2.new(200, 124)
--- Whatever is this near the camera is what its owner is driving or standing behind.
-local OWN_SPACE = 40
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
@@ -106,12 +105,17 @@ local function round(frame: GuiObject)
 	corner.Parent = frame
 end
 
+-- As big as the spot from close by, and never too small to see.
+local function signSize(part: BasePart): UDim2
+	local across = part.Size.X * 1.15
+	return UDim2.new(across, 34 + MARGIN.X, across, 34 + MARGIN.Y)
+end
+
 local function buildMark(part: BasePart, face: Attachment, parent: Instance): Mark
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "WeakSpotMark"
 	gui.Adornee = face
-	-- As big as the spot from close by, and never too small to see.
-	gui.Size = UDim2.new(part.Size.X * 1.15, 34 + MARGIN.X, part.Size.X * 1.15, 34 + MARGIN.Y)
+	gui.Size = signSize(part)
 	gui.MaxDistance = MARK_RANGE
 	gui.LightInfluence = 0
 	-- What has grown on the kaiju must not cover it.
@@ -266,11 +270,17 @@ end
 
 function WeakSpotController:_scan()
 	local kaiju = KaijuLocator.Character()
-	local shell = if kaiju then kaiju:FindFirstChild(KaijuRoster.ShellName) else nil
+	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
+	-- Nobody has to aim at one that is down.
+	local isUp = humanoid ~= nil and humanoid.Health > 0
+	local shell = if kaiju and isUp then kaiju:FindFirstChild(KaijuRoster.ShellName) else nil
 	for part, mark in self._marks do
 		if not shell or not part:IsDescendantOf(shell) then
 			discard(mark)
 			self._marks[part] = nil
+		else
+			-- It grows with the kaiju.
+			mark.gui.Size = signSize(part)
 		end
 	end
 	if not shell then
@@ -301,11 +311,13 @@ local function isOpen(part: BasePart, face: Attachment, eye: Vector3): boolean
 	then
 		return false
 	end
+	local clear = OwnThings.List()
 	local body = KaijuLocator.Character()
-	lookParams.FilterDescendantsInstances = { body, player.Character } :: { any }
-	local skip = math.min(OWN_SPACE, offset.Magnitude * 0.5)
-	local from = eye - offset.Unit * skip
-	return Workspace:Raycast(from, (at - from) * 0.98, lookParams) == nil
+	if body then
+		table.insert(clear, body)
+	end
+	lookParams.FilterDescendantsInstances = clear
+	return Workspace:Raycast(eye, (at - eye) * 0.98, lookParams) == nil
 end
 
 function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: number)

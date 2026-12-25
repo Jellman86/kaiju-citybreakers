@@ -77,6 +77,16 @@ test("specials take two, smashes three", function()
 		assert(combat[name] * 2 >= 1 and combat[name] < 1, name)
 	end
 	assert(combat.SmashFlierShare * 3 >= 1 and combat.SmashFlierShare * 2 < 1, "smash")
+	-- Even with the upgrade against vehicles, nothing downs a whole gunship in one.
+	local worst = math.max(
+		combat.ChargeFlierShare,
+		combat.WhirlpoolFlierShare,
+		combat.ClapFlierShare,
+		combat.SmashFlierShare,
+		combat.SmashFlierShare + combat.ShockFlierShare,
+		combat.QuakeFlierShares[1]
+	)
+	assert(worst * combat.FlierPulseScale < 1, "one blow is never the end of one")
 	assert(#combat.QuakeFlierShares == #combat.QuakeRings, "a share for every ring")
 end)
 

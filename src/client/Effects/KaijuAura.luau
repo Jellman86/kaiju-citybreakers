@@ -91,7 +91,15 @@ end
 function KaijuAura.Update(character: Model?)
 	local level = KaijuForm.Level(character)
 	local chest = if character then character:FindFirstChild("UpperTorso") else nil
-	if not character or not chest or not chest:IsA("BasePart") or level == 0 then
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if
+		not character
+		or not chest
+		or not chest:IsA("BasePart")
+		or level == 0
+		or not humanoid
+		or humanoid.Health <= 0
+	then
 		clear()
 		return
 	end

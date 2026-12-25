@@ -628,7 +628,9 @@ function AiKaijuService:_vehicleThreatStats(model: Model): (number, number, numb
 	local unitAttr = model:GetAttribute(UnitContract.VehicleAttribute.Unit)
 	local unit = UnitContract.Get(unitAttr)
 	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
-	local isAirborne = archetype == VehicleContract.Archetype.Helicopter
+	-- The second is the unarmed one from a city's hub: it flies all the same.
+	local isUnarmed = archetype == "ArcadeHeli"
+	local isAirborne = isUnarmed or archetype == VehicleContract.Archetype.Helicopter
 	local piloted = (tonumber(model:GetAttribute(VehicleContract.Attribute.DriverUserId)) or 0) > 0
 	if unit then
 		local burst = unit.damage
@@ -641,6 +643,9 @@ function AiKaijuService:_vehicleThreatStats(model: Model): (number, number, numb
 		return dps, burst, unit.range, unit.id, isAirborne
 	end
 	-- Fallback if a vehicle lacks UnitKind.
+	if isUnarmed then
+		return 2, 1, 0, "Skylark", true
+	end
 	if isAirborne then
 		return 10, 4, 210, "Gunship", true
 	end

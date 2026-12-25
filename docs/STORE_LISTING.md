@@ -43,7 +43,7 @@ BE THE KAIJU
 Stomp across Storm Island as Brontide or Tecton, or dive into The Deep as Maelgrim. Smash buildings for energy, sweep your beam or hurl rocks, unleash thunder, quakes or whirlpools, call your pack and evolve. Break every city core to win.
 
 BE A CITY COMMANDER
-Pick your city and defend it from rooftops with your jetpack. Capture and place guns, build tanks, gunships and attack subs at your factory, then pilot them yourself. Unlock rifles, rockets and a laser pointer to call in bombers. Aim for the kaiju's glowing spots!
+Pick your city and defend it from rooftops with your jetpack. Capture and place guns, build tanks, gunships and attack subs at your factory, then pilot them yourself. Unlock rifles, rockets and a laser pointer to call in bombers. Aim for the kaiju's yellow spots!
 
 GOOD TO KNOW
 - Solo play on either side, or up to 6 players (1 kaiju vs up to 4 commanders)

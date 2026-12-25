@@ -12,6 +12,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -200,16 +201,21 @@ local function findDestructible(part: BasePart): Model?
 	return nil
 end
 
-local function findVehicleId(part: BasePart): string?
+local function findVehicle(part: BasePart): Model?
 	local candidate: Instance? = part
 	while candidate and candidate ~= workspace do
 		if candidate:IsA("Model") and CollectionService:HasTag(candidate, VehicleContract.Tag) then
-			local id = candidate:GetAttribute(VehicleContract.Attribute.Id)
-			return if typeof(id) == "string" and id ~= "" then id else nil
+			return candidate
 		end
 		candidate = candidate.Parent
 	end
 	return nil
+end
+
+local function findVehicleId(part: BasePart): string?
+	local vehicle = findVehicle(part)
+	local id = if vehicle then vehicle:GetAttribute(VehicleContract.Attribute.Id) else nil
+	return if type(id) == "string" and id ~= "" then id else nil
 end
 
 -- What EnemyService knows it by: a vehicle, or the rogue robot.
@@ -698,14 +704,8 @@ function CombatService:_vehicleMultiplier(): number
 end
 
 -- A gunship goes down to two direct hits of a special, whatever its tier. The beam
--- has to stay on it, or come back to it, for the second. `share` is how much of a
--- whole one this takes, if that is not half.
-function CombatService:_hitVehicle(
-	model: Model,
-	amount: number,
-	restSeconds: number,
-	share: number?
-): boolean
+-- has to stay on it, or come back to it, for the second.
+function CombatService:_hitVehicle(model: Model, amount: number, restSeconds: number): boolean
 	local id = model:GetAttribute(VehicleContract.Attribute.Id)
 	if type(id) ~= "string" then
 		return false
@@ -715,11 +715,37 @@ function CombatService:_hitVehicle(
 		if now - (self._flierHitAt[model] or -math.huge) < restSeconds then
 			return false
 		end
-		self._flierHitAt[model] = now
+		if restSeconds > 0 then
+			self._flierHitAt[model] = now
+		end
 		local most = tonumber(model:GetAttribute(VehicleContract.Attribute.MaxHealth)) or 0
-		amount = math.max(amount, most * (share or Config.Combat.FlierHitShare))
+		amount = math.max(amount, most * Config.Combat.FlierHitShare)
 	end
 	return self._enemyService:Damage(id, amount) == true
+end
+
+-- One blow of an area attack on something flying. It takes a share of a whole one and
+-- never more: what the same blow does to a tank would finish a gunship outright.
+function CombatService:_swatFlier(model: Model, id: string, share: number): boolean
+	local most = tonumber(model:GetAttribute(VehicleContract.Attribute.MaxHealth)) or 0
+	if self:_vehicleMultiplier() > 1 then
+		share *= Config.Combat.FlierPulseScale
+	end
+	return self._enemyService:Damage(id, most * share) == true
+end
+
+-- A vehicle that a blow has touched, whichever part of it that was.
+function CombatService:_hitTouched(
+	part: BasePart,
+	id: string,
+	amount: number,
+	flierShare: number
+): boolean
+	local model = findVehicle(part)
+	if model and isFlier(model) then
+		return self:_swatFlier(model, id, flierShare)
+	end
+	return self._enemyService:Damage(id, amount * self:_vehicleMultiplier()) == true
 end
 
 -- An area attack on everything that flies over it. Each one it reaches goes into
@@ -727,7 +753,6 @@ end
 -- alone, or a gunship low enough to touch would be hit twice.
 function CombatService:_hitFliers(
 	reaches: AirReach.Reaches,
-	amount: number,
 	share: number,
 	struck: { [any]: boolean },
 	stunSeconds: number?
@@ -745,11 +770,11 @@ function CombatService:_hitFliers(
 			continue
 		end
 		local id = model:GetAttribute(VehicleContract.Attribute.Id)
-		if type(id) ~= "string" then
+		if type(id) ~= "string" or struck[id] then
 			continue
 		end
 		struck[model], struck[id] = true, true
-		if self:_hitVehicle(model, amount * self:_vehicleMultiplier(), 0, share) then
+		if self:_swatFlier(model, id, share) then
 			hitCount += 1
 			if stunSeconds then
 				self._enemyService:Stun(id, stunSeconds)
@@ -812,7 +837,6 @@ function CombatService:_shake(
 	end
 	hitCount += self:_hitFliers(
 		AirReach.Ring(center, KaijuGrowth.ShockRadius, Config.Combat.SmashAirReach),
-		Config.Combat.BasicAttackHumanDamage * share,
 		Config.Combat.ShockFlierShare,
 		struck
 	)
@@ -888,12 +912,11 @@ function CombatService:_landSmash(
 	overlapParams.ExcludeInstances = { character }
 
 	local attackCFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + forward)
-	local hitboxCFrame = attackCFrame * CFrame.new(0, 0, -Config.Combat.BasicAttackForwardOffset)
-	local parts = workspace:GetPartBoundsInBox(
-		hitboxCFrame,
-		Config.Combat.BasicAttackHitboxSize,
-		overlapParams
-	)
+	local scale = KaijuForm.Of(character).scale
+	local hitboxSize = Config.Combat.BasicAttackHitboxSize * scale
+	local hitboxCFrame = attackCFrame
+		* CFrame.new(0, 0, -Config.Combat.BasicAttackForwardOffset * scale)
+	local parts = workspace:GetPartBoundsInBox(hitboxCFrame, hitboxSize, overlapParams)
 	-- The blow lands on whatever stands closest, not in engine order.
 	local reach = {} :: { [BasePart]: number }
 	for _, part in parts do
@@ -907,8 +930,7 @@ function CombatService:_landSmash(
 	local hitCount = 0
 	-- Counted at the end: a gunship overhead does not save the building in front.
 	local fliersHit = self:_hitFliers(
-		AirReach.Box(hitboxCFrame, Config.Combat.BasicAttackHitboxSize, Config.Combat.SmashAirReach),
-		Config.Combat.BasicAttackHumanDamage,
+		AirReach.Box(hitboxCFrame, hitboxSize, Config.Combat.SmashAirReach),
 		Config.Combat.SmashFlierShare,
 		seenVehicles
 	)
@@ -927,9 +949,11 @@ function CombatService:_landSmash(
 		if vehicleId and not seenVehicles[vehicleId] then
 			seenVehicles[vehicleId] = true
 			if
-				self._enemyService:Damage(
+				self:_hitTouched(
+					part,
 					vehicleId,
-					Config.Combat.BasicAttackHumanDamage * self:_vehicleMultiplier()
+					Config.Combat.BasicAttackHumanDamage,
+					Config.Combat.SmashFlierShare
 				)
 			then
 				hitCount += 1
@@ -957,17 +981,11 @@ function CombatService:_landSmash(
 			end
 		end
 	end
-	hitCount += self:_damageHumansInBox(
-		character,
-		hitboxCFrame,
-		Config.Combat.BasicAttackHitboxSize,
-		humanDamage,
-		"Smash"
-	)
+	hitCount += self:_damageHumansInBox(character, hitboxCFrame, hitboxSize, humanDamage, "Smash")
 	hitCount += self:_damageTurretsInBox(
 		character,
 		hitboxCFrame,
-		Config.Combat.BasicAttackHitboxSize,
+		hitboxSize,
 		Config.Combat.BasicAttackTurretDamage
 	)
 	hitCount += fliersHit
@@ -1055,11 +1073,13 @@ function CombatService:_launchCharge(
 	forward: Vector3,
 	onImpact: (position: Vector3) -> ()
 )
+	local scale = KaijuForm.Of(character).scale
+	local hitboxSize = Config.Combat.ChargeImpactHitboxSize * scale
 	local chargeThreatId = publishThreat(
 		"Charge",
 		rootPart.Position,
 		forward,
-		Config.Combat.ChargeImpactHitboxSize.X * 0.5,
+		hitboxSize.X * 0.5,
 		Config.StarterKaiju.ChargeSpeed * Config.Combat.ChargeDurationSeconds,
 		Config.Combat.ChargeDurationSeconds
 	)
@@ -1091,27 +1111,18 @@ function CombatService:_launchCharge(
 		local endsAt = os.clock() + Config.Combat.ChargeDurationSeconds
 		while os.clock() < endsAt and rootPart.Parent and self:_canAct(character) do
 			local impactCFrame = rootPart.CFrame
-				* CFrame.new(0, 0, -Config.Combat.ChargeImpactForwardOffset)
-			local parts = workspace:GetPartBoundsInBox(
-				impactCFrame,
-				Config.Combat.ChargeImpactHitboxSize,
-				overlapParams
-			)
+				* CFrame.new(0, 0, -Config.Combat.ChargeImpactForwardOffset * scale)
+			local parts = workspace:GetPartBoundsInBox(impactCFrame, hitboxSize, overlapParams)
 			self:_damageHumansInBox(
 				character,
 				impactCFrame,
-				Config.Combat.ChargeImpactHitboxSize,
+				hitboxSize,
 				Config.Combat.ChargeHumanDamage,
 				"Charge"
 			)
 			-- It goes through these, so they do not count towards what stops it.
 			self:_hitFliers(
-				AirReach.Box(
-					impactCFrame,
-					Config.Combat.ChargeImpactHitboxSize,
-					Config.Combat.SmashAirReach
-				),
-				Config.Combat.ChargeHumanDamage,
+				AirReach.Box(impactCFrame, hitboxSize, Config.Combat.SmashAirReach),
 				Config.Combat.ChargeFlierShare,
 				seenVehicles
 			)
@@ -1136,9 +1147,11 @@ function CombatService:_launchCharge(
 				if vehicleId and not seenVehicles[vehicleId] then
 					seenVehicles[vehicleId] = true
 					if
-						self._enemyService:Damage(
+						self:_hitTouched(
+							part,
 							vehicleId,
-							Config.Combat.ChargeHumanDamage * self:_vehicleMultiplier()
+							Config.Combat.ChargeHumanDamage,
+							Config.Combat.ChargeFlierShare
 						)
 					then
 						impactCount += 1
@@ -1169,7 +1182,7 @@ function CombatService:_launchCharge(
 			impactCount += self:_damageTurretsInBox(
 				character,
 				impactCFrame,
-				Config.Combat.ChargeImpactHitboxSize,
+				hitboxSize,
 				Config.Combat.ChargeTurretDamage,
 				seenTurrets
 			)
@@ -1515,13 +1528,7 @@ function CombatService:_landBlast(
 ): number
 	local hitCount = self._turretService:SwatMissiles(center, blast.radius)
 	local struck = {} :: { [any]: boolean }
-	hitCount += self:_hitFliers(
-		blast.reachesFliers,
-		blast.vehicleDamage,
-		blast.flierShare,
-		struck,
-		blast.stunSeconds
-	)
+	hitCount += self:_hitFliers(blast.reachesFliers, blast.flierShare, struck, blast.stunSeconds)
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
@@ -2011,7 +2018,7 @@ function CombatService:_throwCar(
 	aimPoint: Vector3,
 	announce: (result: any) -> ()
 )
-	local hands = (rootPart.CFrame * CFrame.new(CarryRules.Hand)).Position
+	local hands = (rootPart.CFrame * CFrame.new(CarryRules.Hand * KaijuForm.Of(character).scale)).Position
 	local aimed = self:_flierAimedAt(hands, aimPoint, CarryRules.Range)
 	local origin, velocity, target, seconds = planThrow(
 		character,
@@ -2294,12 +2301,16 @@ function CombatService:_landQuakeRing(
 	-- It throws up burning rock, so being off the ground is no protection from it.
 	hitCount += self:_hitFliers(
 		AirReach.Ring(origin, radius, Config.Combat.QuakeAirReach),
-		ring.humanDamage,
 		flierShare,
 		seen
 	)
 	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
-		if vehicle:IsA("Model") and not seen[vehicle] and vehicle:IsDescendantOf(workspace) then
+		if
+			vehicle:IsA("Model")
+			and not seen[vehicle]
+			and not isFlier(vehicle)
+			and vehicle:IsDescendantOf(workspace)
+		then
 			if (vehicle:GetPivot().Position - origin).Magnitude <= radius then
 				seen[vehicle] = true
 				local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
@@ -2775,7 +2786,7 @@ function CombatService:_applyTrample()
 		for _, part in
 			workspace:GetPartBoundsInBox(
 				CFrame.new(rootPart.Position + velocity.Unit * 6),
-				Config.Combat.TrampleSize,
+				Config.Combat.TrampleSize * KaijuForm.Of(character).scale,
 				overlapParams
 			)
 		do

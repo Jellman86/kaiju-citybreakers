@@ -689,6 +689,7 @@ local function boltLine(anchor: BasePart, points: { Vector3 }, color: Color3, th
 end
 
 -- A crooked bolt that flickers and is over in a blink. A big one splits on its way.
+local SPLITS_FROM = 1.6
 local function crookedBolt(
 	origin: Vector3,
 	target: Vector3,
@@ -714,7 +715,7 @@ local function crookedBolt(
 		table.insert(points, point)
 	end
 	local beams = boltLine(anchor, points, color, thickness)
-	if thickness > 1 and not reducedEffects() then
+	if thickness > SPLITS_FROM and not reducedEffects() then
 		for _ = 1, 2 do
 			local start = points[random:NextInteger(2, #points - 1)]
 			local tip = start + (away.Unit + random:NextUnitVector() * 0.9) * away.Magnitude * 0.24
@@ -730,8 +731,9 @@ local function crookedBolt(
 		local lit = if elapsed / seconds > 0.22 and elapsed / seconds < 0.36
 			then 0.25
 			else math.min(1, left * 1.7)
+		local clear = NumberSequence.new(1 - lit)
 		for _, beam in beams do
-			beam.Transparency = NumberSequence.new(1 - lit)
+			beam.Transparency = clear
 		end
 	end, function()
 		anchor:Destroy()
@@ -878,7 +880,7 @@ function CombatVisuals.SmashBloom(character: Model?, position: Vector3)
 		return
 	end
 	-- Jets either side of the fists, then all the way round them.
-	local jets = if level == 2 then 2 else 5
+	local jets = if level == 2 then 2 else 3
 	local turn = math.random() * math.pi
 	for index = 1, jets do
 		local heading = turn + index / jets * math.pi * 2
@@ -925,7 +927,7 @@ function CombatVisuals.Wake(character: Model, root: BasePart)
 				{ Transparency = 1, Size = Vector3.new(0.4, across * 0.5, across * 0.5) }
 			):Play()
 			Debris:AddItem(patch, 1.5)
-			if level > 1 and index % 2 == 0 then
+			if level > 1 and index % 2 == 0 and not reducedEffects() then
 				CombatVisuals.Surge(character, ground.Position, 16 + 12 * level, 2 + level)
 			end
 		end)
@@ -1124,6 +1126,9 @@ function CombatVisuals.Boulder(
 			opacity = 0.65,
 		})
 		fling(target + Vector3.new(0, 3, 0), 6, 70, 3 * growth, BOULDER_COLOR)
+		if reducedEffects() then
+			return
+		end
 		if level > 0 then
 			CombatVisuals.Shockring(target + Vector3.new(0, 2, 0), 12 + 5 * level, form.accent)
 		end
@@ -1158,7 +1163,7 @@ function CombatVisuals.Clap(character: Model)
 	Debris:AddItem(dome, 0.5)
 	local random = Random.new()
 	-- It fills the air over it as well, so there is no hiding straight above.
-	for tier = 1, 2 + math.min(level, 2) do
+	for tier = 1, if reducedEffects() then 2 else 2 + math.min(level, 2) do
 		task.delay(
 			tier * 0.05,
 			CombatVisuals.Shockring,
@@ -1167,7 +1172,7 @@ function CombatVisuals.Clap(character: Model)
 			if tier % 2 == 0 then form.core else accent
 		)
 	end
-	local strikes = if reducedEffects() then 2 else 3 + level * 2
+	local strikes = if reducedEffects() then 2 else 3 + level
 	for index = 1, strikes do
 		local heading = (index + random:NextNumber(-0.3, 0.3)) / strikes * math.pi * 2
 		local reach = radius * random:NextNumber(0.35, 0.95)
@@ -1176,7 +1181,7 @@ function CombatVisuals.Clap(character: Model)
 			CombatVisuals.Surge(character, over, 150, 4 + level * 1.5)
 		end)
 	end
-	local count = if reducedEffects() then 6 else 12
+	local count = if reducedEffects() then 5 else 9
 	for index = 1, count do
 		local heading = index / count * math.pi * 2 + random:NextNumber(-0.2, 0.2)
 		local out = Vector3.new(math.cos(heading), 0, math.sin(heading))

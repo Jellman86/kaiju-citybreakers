@@ -390,6 +390,20 @@ local function findRig(character: Model): Rig?
 	return { character = character, scale = scale, shell = shell, limbs = limbs, head = head }
 end
 
+-- Everything back where it hangs when it is not posed.
+local function settle(rig: Rig)
+	for _, limb in rig.limbs do
+		for _, motor in limb.motors do
+			if motor.Parent then
+				motor.C0 = restOf(motor, rig.character:GetScale())
+			end
+		end
+	end
+	if rig.head then
+		rig.head.C1 = CFrame.identity
+	end
+end
+
 local instanceCount = 0
 
 function KaijuPoser.new()
@@ -468,13 +482,14 @@ end
 
 function KaijuPoser:_step(dt: number)
 	local rig, clip = self._rig, self._clip
-	if
-		not rig
-		or not clip
-		or not rig.shell.Parent
-		or not rig.character.Parent
-		or rig.scale ~= rig.character:GetScale()
-	then
+	if rig and rig.shell.Parent and rig.scale ~= rig.character:GetScale() then
+		-- It evolved in the middle of this. The new body carries on from here: a blow
+		-- that has been swung still lands, and a car stays in the air.
+		settle(rig)
+		rig = findRig(rig.character)
+		self._rig = rig
+	end
+	if not rig or not clip or not rig.shell.Parent or not rig.character.Parent then
 		self:Reset()
 		return
 	end
@@ -548,16 +563,7 @@ function KaijuPoser:Reset()
 	RunService:UnbindFromRenderStep(self._stepName)
 	local rig = self._rig
 	if rig then
-		for _, limb in rig.limbs do
-			for _, motor in limb.motors do
-				if motor.Parent then
-					motor.C0 = restOf(motor, rig.character:GetScale())
-				end
-			end
-		end
-		if rig.head then
-			rig.head.C1 = CFrame.identity
-		end
+		settle(rig)
 		if rig.character.Parent then
 			rig.character:SetAttribute("ClientPose", nil)
 		end
