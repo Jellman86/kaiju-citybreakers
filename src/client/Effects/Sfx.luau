@@ -420,6 +420,22 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = FALLING, volume = 0.8, speed = range(0.55, 0.62), length = 1.9 },
 		},
 	},
+	-- A commander sent flying: the same whistle a falling bomb has, higher.
+	Flung = {
+		range = 500,
+		gap = 0.15,
+		layers = {
+			{ assets = FALLING, volume = 0.5, speed = range(1.05, 1.2), length = 1.2 },
+		},
+	},
+	BodyThump = {
+		range = 420,
+		gap = 0.08,
+		layers = {
+			{ assets = DENT, volume = 0.6, speed = range(0.6, 0.75), length = 0.6 },
+			{ assets = ROCK, volume = 0.45, speed = range(0.7, 0.9) },
+		},
+	},
 	Engine = {
 		range = 260,
 		gap = 0,

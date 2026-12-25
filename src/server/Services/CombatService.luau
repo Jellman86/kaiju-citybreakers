@@ -20,6 +20,7 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
+local Launch = require(script.Parent.Parent.World.Launch)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
 
@@ -50,7 +51,8 @@ type Blast = {
 	vehicleDamage: number,
 	humanDamage: number,
 	stunSeconds: number,
-	throw: number,
+	-- One of LaunchRules.Kinds: how it throws somebody on foot.
+	launch: string,
 }
 
 type BeamSession = {
@@ -383,8 +385,10 @@ function CombatService:_damageHumansInBox(
 	attackerCharacter: Model,
 	hitboxCFrame: CFrame,
 	hitboxSize: Vector3,
-	damage: number
+	damage: number,
+	launch: string
 ): number
+	local attacker = attackerCharacter:GetPivot()
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = PlayerRole.CollisionGroup.KaijuDamageQuery
 	overlapParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -393,16 +397,17 @@ function CombatService:_damageHumansInBox(
 	local seen = {} :: { [Player]: boolean }
 	local hitCount = 0
 	for _, part in workspace:GetPartBoundsInBox(hitboxCFrame, hitboxSize, overlapParams) do
-		local targetPlayer, humanoid = findPlayerCharacterFromPart(part)
+		local targetPlayer, humanoid, body = findPlayerCharacterFromPart(part)
 		if
 			targetPlayer
 			and humanoid
+			and body
 			and not seen[targetPlayer]
 			and PlayerRole.IsHuman(targetPlayer)
 			and humanoid.Health > 0
 		then
 			seen[targetPlayer] = true
-			humanoid:TakeDamage(damage)
+			Launch.Strike(body, humanoid, damage, attacker.Position, launch, attacker.LookVector)
 			hitCount += 1
 		end
 	end
@@ -840,7 +845,8 @@ function CombatService:_landSmash(
 		character,
 		hitboxCFrame,
 		Config.Combat.BasicAttackHitboxSize,
-		humanDamage
+		humanDamage,
+		"Smash"
 	)
 	hitCount += self:_damageTurretsInBox(
 		character,
@@ -978,7 +984,8 @@ function CombatService:_launchCharge(
 				character,
 				impactCFrame,
 				Config.Combat.ChargeImpactHitboxSize,
-				Config.Combat.ChargeHumanDamage
+				Config.Combat.ChargeHumanDamage,
+				"Charge"
 			)
 			for _, part in parts do
 				if
@@ -1238,9 +1245,11 @@ function CombatService:_castBeam(
 		end
 	end
 	for _, other in Players:GetPlayers() do
-		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if root and humanoid and touches(root.Position, -2) then
-			humanoid:TakeDamage(combat.BeamHumanDamage)
+		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if body and root and humanoid and touches(root.Position, -2) then
+			-- Straight along the beam, wherever in it they were standing.
+			local from = root.Position - aimDirection * 10
+			Launch.Strike(body, humanoid, combat.BeamHumanDamage, from, "Beam", aimDirection)
 			hitCount += 1
 		end
 	end
@@ -1424,15 +1433,9 @@ function CombatService:_landBlast(
 		end
 	end
 	for _, other in Players:GetPlayers() do
-		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if root and humanoid and blast.reaches(root.Position) then
-			humanoid:TakeDamage(blast.humanDamage)
-			local away = (root.Position - center) * Vector3.new(1, 0, 1)
-			root.AssemblyLinearVelocity = (
-				if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
-			)
-					* blast.throw
-				+ Vector3.new(0, blast.throw * 0.5, 0)
+		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if body and root and humanoid and blast.reaches(root.Position) then
+			Launch.Strike(body, humanoid, blast.humanDamage, center, blast.launch)
 			hitCount += 1
 		end
 	end
@@ -1455,7 +1458,7 @@ function CombatService:_landClap(player: Player?, character: Model, rootPart: Ba
 		vehicleDamage = combat.ClapVehicleDamage,
 		humanDamage = combat.ClapHumanDamage,
 		stunSeconds = combat.ClapStunSeconds,
-		throw = combat.ClapKnockback,
+		launch = "Clap",
 	})
 end
 
@@ -1520,7 +1523,7 @@ function CombatService:_launchWhirlpool(
 			vehicleDamage = combat.WhirlpoolVehicleDamage * power,
 			humanDamage = combat.WhirlpoolHumanDamage,
 			stunSeconds = combat.WhirlpoolStunSeconds,
-			throw = combat.WhirlpoolThrow,
+			launch = "Whirlpool",
 		})
 		announce({ abilityId = "whirlpoolHit", hitCount = hitCount, effectOrigin = center })
 	end)
@@ -1645,9 +1648,14 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 		end
 	end
 	for _, other in Players:GetPlayers() do
-		local _, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if root and humanoid and (root.Position - position).Magnitude <= combat.BoulderSplash then
-			humanoid:TakeDamage(combat.BoulderHumanDamage)
+		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if
+			body
+			and root
+			and humanoid
+			and (root.Position - position).Magnitude <= combat.BoulderSplash
+		then
+			Launch.Strike(body, humanoid, combat.BoulderHumanDamage, position, "Boulder")
 			hitCount += 1
 		end
 	end
@@ -2023,7 +2031,7 @@ function CombatService:_landQuakeRing(
 			if (root.Position - origin).Magnitude <= radius then
 				seen[target] = true
 				if groundBelow(root, Config.Combat.QuakeClearanceStuds, body) then
-					humanoid:TakeDamage(ring.humanDamage)
+					Launch.Strike(body, humanoid, ring.humanDamage, origin, "Quake")
 					hitCount += 1
 				end
 			end
@@ -2370,7 +2378,14 @@ function CombatService:_applyContactDamage()
 				continue
 			end
 			self._lastContactDamage[humanPlayer] = now
-			humanoid:TakeDamage(Config.MixedScale.ContactDamage)
+			Launch.Strike(
+				humanCharacter,
+				humanoid,
+				Config.MixedScale.ContactDamage,
+				rootPart.Position,
+				"Kick",
+				rootPart.CFrame.LookVector
+			)
 
 			local humanRoot = humanCharacter:FindFirstChild("HumanoidRootPart")
 			if humanRoot and humanRoot:IsA("BasePart") and humanoid.Health > 0 then

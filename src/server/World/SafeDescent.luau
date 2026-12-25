@@ -2,7 +2,10 @@
 
 -- Gets a commander safely out of a gun or a vehicle. Only being blown out earns a
 -- short shield. Stepping out by choice never does, on the ground or in mid-air, or
--- hopping in and out would be a way to never be hit.
+-- hopping in and out would be a way to never be hit. If the kaiju did it, they are
+-- thrown clear of it as well.
+local Launch = require(script.Parent.Launch)
+
 local SHIELD_NAME = "EjectionShield"
 local SHIELD_SECONDS = 3
 local AIRBORNE_HEIGHT = 14
@@ -75,6 +78,7 @@ function SafeDescent.Begin(character: Model?, blownOut: boolean)
 	local airborne = heightAboveGround(character, root) > AIRBORNE_HEIGHT
 	if blownOut then
 		shield(character)
+		Launch.Eject(character, root)
 	end
 	if airborne then
 		parachute(character, root)

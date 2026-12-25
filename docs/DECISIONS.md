@@ -550,3 +550,13 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Repairs scale with how much a core feels, down to a half.** Below that a repair in a game of two would not be worth its price. Provisional. Measure: how often a lone commander's core falls, by city.
 - **Not changed: somebody alone in line may read for as long as they like.** The review wanted a limit there as well. Nobody is waiting for them, and it would start a round while a new player is reading how to play.
 - **Weak spots forgive lateness, not bad aim.** Whoever shoots sees the kaiju about a fifth of a second late, and at its walking speed of 31 studs a second that is 6 studs, the whole margin of a 12-stud spot. A shot now counts up to that far beside it, and never more than 8 studs. Provisional: the 0.2 seconds is an estimate for a home connection, not measured on players' own. Measure: the share of aimed hits on the kaiju that count as weak spots, walking against standing.
+
+## 2026-12-25 — The kaiju sends commanders flying
+
+- **Basis:** the owner asked for it: players enjoy seeing their avatar thrown a long way by something enormous, as in other Roblox games, as long as it is not done for everything. That it makes being knocked out more fun is a hypothesis.
+- **Only the kaiju's own blows do it.** Its pack, stray fire and small enemies knock a commander apart on the spot, as before. If everything threw people it would stop being funny.
+- **Not the accident the first combat decision ruled out.** On 2026-08-01 full-rig collision was left off because giant limbs fling players by chance. That still holds. These throws are chosen by the server from a table (`LaunchRules`), never faster than 200 studs a second, and nothing the kaiju's limbs touch adds to them.
+- **Who moves the body:** a knocked-out body belongs to the server, which throws it. A living one is moved by its owner's device, which is told how. A changed client could refuse and stay where the kaiju is, which gains it nothing.
+- **It aims for open space:** up to 45 degrees either side of straight away from the blow, if that is a longer flight. Without it, two of three knock-outs from Azure Harbour's helipad ended in the same alley.
+- **The body is cleared away** about a second after it comes to rest. Nobody lies in the street for the 15 to 30 seconds until they return.
+- **The speeds are provisional.** Measures: whether testers laugh or complain; how often somebody gets in the kaiju's way on purpose to be thrown (some is fine; if it is common, the wait is too short); and whether survivors of a hit say they lost control for too long (0.8 to 1.7 seconds).

@@ -1,0 +1,104 @@
+--!strict
+
+-- How far a commander is sent when something enormous hits them. Only the kaiju's
+-- own blows do this; everything else knocks a commander down where they stand, so
+-- that a flight stays something to laugh about. All speeds are provisional.
+local LaunchRules = {}
+
+-- On a body that is being thrown about but is still in the fight: how fast it was
+-- sent. Its owner's device does the throwing. Absent once it is back on its feet.
+LaunchRules.TumbleAttribute = "Tumble"
+-- On a body that was knocked out by such a blow: where it was standing.
+LaunchRules.FlungAttribute = "FlungFrom"
+-- On the same body, once it has come to rest and should be seen no more.
+LaunchRules.GoneAttribute = "FlungGone"
+
+-- Nothing is ever thrown faster than this, whatever the numbers below say.
+LaunchRules.MaximumSpeed = 200
+
+-- A thrown survivor is limp for at least this long, and never longer than that.
+LaunchRules.ShortestTumble = 0.8
+LaunchRules.LongestTumble = 1.7
+-- Slower than this and a body has come to rest.
+LaunchRules.RestingSpeed = 10
+
+export type Kind = { out: number, up: number, hurtOut: number, hurtUp: number }
+
+-- `out` and `up` for a knock-out, `hurtOut` and `hurtUp` for somebody who lives.
+-- With no speed for the living, the blow leaves them on their feet.
+LaunchRules.Kinds = table.freeze({
+	-- Up and over the rooftops.
+	Smash = { out = 118, up = 128, hurtOut = 62, hurtUp = 72 },
+	-- Like a ball off a boot: long and low.
+	Charge = { out = 162, up = 92, hurtOut = 82, hurtUp = 56 },
+	-- Along the beam.
+	Beam = { out = 134, up = 74, hurtOut = 60, hurtUp = 44 },
+	Clap = { out = 118, up = 104, hurtOut = 78, hurtUp = 54 },
+	Whirlpool = { out = 96, up = 142, hurtOut = 74, hurtUp = 70 },
+	Boulder = { out = 96, up = 124, hurtOut = 52, hurtUp = 68 },
+	-- The ground itself jumps.
+	Quake = { out = 58, up = 156, hurtOut = 26, hurtUp = 84 },
+	-- Walked into. It only sends somebody flying if it finishes them.
+	Kick = { out = 112, up = 84, hurtOut = 0, hurtUp = 0 },
+	-- Out of a gun or a vehicle the kaiju has just wrecked.
+	Eject = { out = 0, up = 0, hurtOut = 44, hurtUp = 92 },
+} :: { [string]: Kind })
+
+-- The velocity a blow from `from` gives a body at `at`. `ahead` is used when one is
+-- right on top of the other. Nil when the blow does not throw anybody.
+function LaunchRules.Velocity(
+	kind: string,
+	from: Vector3,
+	at: Vector3,
+	ahead: Vector3,
+	knockedOut: boolean
+): Vector3?
+	local speeds = LaunchRules.Kinds[kind]
+	assert(speeds, `Unknown kind of launch: {kind}`)
+	local out = if knockedOut then speeds.out else speeds.hurtOut
+	local up = if knockedOut then speeds.up else speeds.hurtUp
+	if out <= 0 and up <= 0 then
+		return nil
+	end
+	local away = Vector3.new(at.X - from.X, 0, at.Z - from.Z)
+	if away.Magnitude < 0.5 then
+		away = Vector3.new(ahead.X, 0, ahead.Z)
+	end
+	if away.Magnitude < 0.01 then
+		away = Vector3.new(0, 0, 1)
+	end
+	local velocity = away.Unit * out + Vector3.new(0, up, 0)
+	if velocity.Magnitude > LaunchRules.MaximumSpeed then
+		velocity = velocity.Unit * LaunchRules.MaximumSpeed
+	end
+	return velocity
+end
+
+-- Which ways a knock-out may go, in degrees off straight away from the blow. The first
+-- that is good enough wins, so it only turns when a building is in the way.
+LaunchRules.Turns = table.freeze({ 0, 22, -22, 45, -45 })
+-- How much longer, as a share of the whole flight, before turning further is worth it.
+LaunchRules.WorthTurning = 0.12
+
+-- How high a throw goes and how far along flat ground.
+function LaunchRules.Arc(velocity: Vector3, gravity: number): (number, number)
+	local seconds = velocity.Y / gravity
+	local along = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	return velocity.Y * seconds / 2, along * seconds * 2
+end
+
+-- Head over heels in the direction of flight.
+function LaunchRules.Spin(velocity: Vector3, turnsPerSecond: number): Vector3
+	local flat = Vector3.new(velocity.X, 0, velocity.Z)
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(0, 0, 1)
+	end
+	return Vector3.new(flat.Z, 0, -flat.X).Unit * turnsPerSecond * math.pi * 2
+end
+
+-- How far a flight went, along the ground: up and down again is not a distance.
+function LaunchRules.Distance(from: Vector3, to: Vector3): number
+	return math.floor(Vector3.new(to.X - from.X, 0, to.Z - from.Z).Magnitude + 0.5)
+end
+
+return table.freeze(LaunchRules)

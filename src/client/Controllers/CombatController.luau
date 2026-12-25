@@ -237,7 +237,9 @@ function CombatController:_createReticle()
 	self._reticle = gui
 	self._hitMarker = marker
 	self._reticleConnection = RunService.RenderStepped:Connect(function(dt)
-		gui.Enabled = player:GetAttribute("RoundActive") == true and not PanelState.IsOpen()
+		gui.Enabled = player:GetAttribute("RoundActive") == true
+			and not PanelState.IsOpen()
+			and not PanelState.IsDown()
 		if gui.Enabled then
 			local point = self._aimController:GetAimViewportPoint()
 			reticle.Position = UDim2.fromOffset(point.X, point.Y)

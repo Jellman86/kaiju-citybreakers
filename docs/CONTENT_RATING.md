@@ -17,7 +17,7 @@ A good rating is not enough on its own. The other steps for players under 16 are
 | Against whom | Humans **and** non-humans | Most of it is against monsters, robots, vehicles and buildings. The kaiju can also knock out commanders, who are players' own avatars. Leaving that out would be wrong. |
 | Where | Fantastical world | Made-up cities, giant monsters, jetpacks, glass domes under the sea. |
 | Style | Animated | Cartoon 3D. |
-| How characters react | Unrealistic | A commander falls apart like any Roblox character and comes back 15 to 30 seconds later. Nobody shows pain. |
+| How characters react | Unrealistic | A commander falls apart like any Roblox character, or is thrown a long way by the kaiju like a rag doll and vanishes in a puff, and comes back 15 to 30 seconds later. Nobody shows pain. |
 | How it is shown | Often and far away, **and** rarely and close up | Roblox asks for both when the camera is an ordinary one. |
 | How players know | Direct violence | Things are hit, shot and blown up on screen. |
 | Blood, gore | No | There is none, in any colour. |

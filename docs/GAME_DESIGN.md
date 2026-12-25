@@ -81,6 +81,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 - **Core toughness in small games:** With human commanders, each core feels `40%` of each blow when `1` core is in play, `60%` for `2`, `80%` for `3`, and `100%` for `4` (`CoreShield`).
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.
 - **Defender respawn & spawn protection:** Defeated defenders respawn at their own city's fortified bunker (or their evacuated host city) after `15s`, plus `5s` for each further defeat up to `30s` (`RespawnRules`), with brief spawn invulnerability so the Kaiju cannot camp a spawn point. The owner asked for a wait of this length so that defeating a commander matters.
+- **Sent flying:** a knock-out by the kaiju itself throws the commander 90 to 280 studs, with the camera following and the distance counted. Hits they survive throw them a short way. Nothing else in the game does this (`LaunchRules`, `Launch`).
 - **Safe ejection:** When a piloted turret, tank, transport, or helicopter is destroyed, the human pilot is safely ejected with brief invulnerability and **parachute / zero fall damage** from rooftops or altitude.
 - **Mid-round disconnects:**
   - If the **Kaiju disconnects**, the round concludes cleanly as a Defender Victory (rather than ripping a human commander out of their city) and starts a fresh countdown.

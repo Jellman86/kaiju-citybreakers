@@ -147,7 +147,6 @@ local Config = {
 		ClapTurretDamage = 40,
 		ClapHumanDamage = 30,
 		ClapStunSeconds = 3.2,
-		ClapKnockback = 78,
 		-- Maelgrim's: a whirlpool wherever its sights are. It takes hold of everything
 		-- around it, drags whoever is on foot to the middle, then throws it all out
 		-- again. There is time to run for the edge, or fly over it with the jetpack.
@@ -168,7 +167,6 @@ local Config = {
 		WhirlpoolTurretDamage = 80,
 		WhirlpoolHumanDamage = 55,
 		WhirlpoolStunSeconds = 1.6,
-		WhirlpoolThrow = 82,
 		-- Tecton's answer to the beam: rocks torn out of the ground and hurled one
 		-- after another at wherever the sights are. All of them on one building do
 		-- about what a whole beam does to it.

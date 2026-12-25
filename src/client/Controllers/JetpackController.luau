@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -192,7 +193,14 @@ end
 
 local function fly(dt: number)
 	local character, humanoid, root = body(player)
-	if not character or not humanoid or not root or not pad then
+	-- Nobody can steer while they are being thrown head over heels.
+	if
+		not character
+		or not humanoid
+		or not root
+		or not pad
+		or character:GetAttribute(LaunchRules.TumbleAttribute)
+	then
 		burning = false
 		return
 	end
@@ -231,6 +239,7 @@ local function drawFlames()
 				continue
 			end
 			local rising = humanoid.FloorMaterial == Enum.Material.Air
+				and not character:GetAttribute(LaunchRules.TumbleAttribute)
 				and not humanoid.Sit
 				and root.AssemblyLinearVelocity.Y > RISING_SPEED
 			found.rising = if rising then found.rising + LOOK_SECONDS else 0

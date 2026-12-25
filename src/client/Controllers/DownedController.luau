@@ -8,8 +8,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Bar = require(script.Parent.Parent.Bar)
+local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local HudScale = require(script.Parent.Parent.HudScale)
+local LaunchController = require(script.Parent.LaunchController)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -23,6 +26,16 @@ local TEXT = Color3.fromRGB(241, 245, 249)
 local MUTED = Color3.fromRGB(165, 182, 204)
 -- On the spot where it happened for a moment, then up over the city.
 local LINGER_SECONDS = 1.8
+-- Somebody sent flying is followed all the way, from this far off.
+local CHASE_DISTANCE = 30
+-- From the first that has a clear view: how much of that distance, and how high.
+local CHASE_SLOPES = {
+	{ out = 1, up = 11 },
+	{ out = 0.7, up = 26 },
+	{ out = 0.25, up = 40 },
+}
+local CHASE_NEAREST = 7
+local LONGEST_CHASE = 6.5
 local ORBIT_RADIUS = 190
 local ORBIT_HEIGHT = 120
 local CARD_HEIGHT = 148
@@ -52,6 +65,9 @@ function DownedController.new(roundController: any, cityAction: RemoteEvent)
 		_startedAt = 0,
 		_length = 1,
 		_angle = 0,
+		_orbiting = false,
+		_chase = nil :: Vector3?,
+		_gaze = Vector3.zero,
 		_tipIndex = 0,
 		_shownSecond = -1,
 		_connections = {} :: { RBXScriptConnection },
@@ -172,15 +188,88 @@ function DownedController:_sync()
 		self._startedAt = os.clock()
 		self._length = math.max(1, (back :: number) - Workspace:GetServerTimeNow())
 		self._tipIndex = self._tipIndex % #TIPS + 1
-		(self._tip :: TextLabel).Text = TIPS[self._tipIndex]
+		(self._tip :: TextLabel).Text = TIPS[self._tipIndex];
+		(self._tip :: TextLabel).TextColor3 = MUTED;
+		(self._tip :: TextLabel).Font = Enum.Font.GothamMedium
 		self._shownSecond = -1
+		self._orbiting = false
+		self._chase = nil
 	end
 	gui.Enabled = down
 	self:_describeChoice()
 end
 
+-- Backs away in front of a body that has been sent flying, on the side the camera
+-- was on already, so what sent it stays in the picture. False once that is over.
+function DownedController:_followFlight(dt: number): boolean
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local middle = BodyThrow.Middle(character)
+	if
+		not camera
+		or not character
+		or not middle
+		or self._orbiting
+		or not character:GetAttribute(LaunchRules.FlungAttribute)
+		or character:GetAttribute(LaunchRules.GoneAttribute)
+		or os.clock() - self._startedAt > LONGEST_CHASE
+	then
+		return false
+	end
+	local at = middle.Position
+	local first = self._chase == nil
+	if first then
+		local flat = (camera.CFrame.Position - at) * Vector3.new(1, 0, 1)
+		local side = if flat.Magnitude > 0.5 then flat.Unit else Vector3.zAxis
+		self._chase = side * CHASE_DISTANCE
+		self._gaze = camera.CFrame.Position
+			+ camera.CFrame.LookVector * (camera.CFrame.Position - at).Magnitude
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+	local offset = self._chase :: Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.IgnoreWater = true
+	-- Leaves and signs may pass in front; walls may not.
+	params.RespectCanCollide = true
+	-- With a building in the way it looks down from higher up, and only when that is no
+	-- better does it come nearer.
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	local clearest = 0
+	for _, slope in CHASE_SLOPES do
+		local wish = flat * slope.out + Vector3.new(0, slope.up, 0)
+		local wall = Workspace:Raycast(at + Vector3.new(0, 2, 0), wish, params)
+		local room = if wall then wall.Distance - 2 else wish.Magnitude
+		if room > clearest + 4 then
+			clearest = room
+			offset = wish.Unit * math.max(CHASE_NEAREST, room)
+		end
+		if not wall then
+			break
+		end
+	end
+	local eye = camera.CFrame.Position:Lerp(at + offset, 1 - math.exp(-7 * dt))
+	-- What it looks at lags a little, not the turn itself, which would tilt the picture.
+	self._gaze = (self._gaze :: Vector3):Lerp(at, 1 - math.exp(-14 * dt))
+	camera.CFrame = CFrame.lookAt(eye, self._gaze)
+	camera.Focus = CFrame.new(at)
+	return true
+end
+
 function DownedController:_watchCity(dt: number)
 	local camera = Workspace.CurrentCamera
+	local flying = self:_followFlight(dt);
+	(self._card :: Frame).Visible = not flying
+	if flying then
+		return
+	end
+	local flew = LaunchController.Result()
+	if flew and self._tip.Text ~= flew then
+		self._tip.Text = flew
+		self._tip.TextColor3 = UiKit.Color.Amber
+		self._tip.Font = Enum.Font.GothamBlack
+	end
 	if not camera or os.clock() - self._startedAt < LINGER_SECONDS then
 		return
 	end
@@ -195,7 +284,8 @@ function DownedController:_watchCity(dt: number)
 	if not focus then
 		return
 	end
-	if camera.CameraType ~= Enum.CameraType.Scriptable then
+	if not self._orbiting then
+		self._orbiting = true
 		camera.CameraType = Enum.CameraType.Scriptable
 		local offset = camera.CFrame.Position - focus
 		self._angle = math.atan2(offset.Z, offset.X)

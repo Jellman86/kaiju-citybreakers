@@ -1105,3 +1105,12 @@ All in Studio by one developer's scripts. Nobody else has played it.
 
 - Place version 30, built from commit `4af06b0583c9`, 2026-12-25. Roblox's own server reports version 30 with 235 scripts and 677 translated lines. In the published place, opened in Studio, 459 pictures and meshes loaded with no failures and there were no script errors. Sounds were not part of that count.
 - The store page changed the same day: a new name and description, the same in ten more languages, and a picture of Maelgrim in The Deep in second place.
+
+## 2026-12-25 — Sending commanders flying (next build, not published)
+
+Automated and operator runs in Studio only; **zero human testers**.
+
+- Two dozen copies of an avatar, thrown from random streets in Azure Harbour, three for each kind of blow: 23 flew between 93 and 284 studs, one hit something after 28. None was lost off the map. Longest from blow to rest: 4 seconds.
+- On Storm Island the computer's Tecton did it by itself: a smash the commander survived (100 to 45 health) threw them from 45 to 150 studs away and they stood up 1.8 seconds later. A later attack knocked them out and they came back after the usual wait.
+- Checked with the test tool calling the same function: a knock-out from a buggy's seat, a hit survived in the seat (no throw), being thrown clear of a wrecked vehicle in The Deep, and the layout on a simulated small phone and PS5.
+- **Not checked yet:** a player's kaiju doing it to another player over a network, a real iPad or PS5, and how it sounds.

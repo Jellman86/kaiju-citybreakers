@@ -8,12 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The kaiju sends commanders flying.** Knocked out by a smash, charge, beam, thunderclap, whirlpool, boulder, quake, or by being walked into, a commander goes limp in one piece and is thrown 90 to 280 metres, down the clearest street. The camera follows, the metres count up, and the card says how far they flew and whether it is their best yet. The body then goes in a puff. Anything smaller still knocks a commander apart where they stand.
+- A big hit that does not finish a commander throws them a short way, tumbling, and they get back up.
+- When the kaiju wrecks a gun or vehicle with somebody in it, they are thrown clear of it.
 - **The game speaks eleven languages:** English, Spanish, Portuguese, French, German, Italian, Polish, Turkish, Indonesian, Japanese and Korean, following the player's Roblox language. The words are in `src/localization/strings.csv` and [docs/LOCALISATION.md](docs/LOCALISATION.md) says how to add to them. No native speaker has checked them yet.
 - Translations are often longer than the English. `LocaleFit` measures the translated words and makes them smaller where they would be cut off, on phones above all.
 - Every check now also runs the unit tests and compiles every script the way Roblox does (`scripts/check-tests.sh`). One test asks the guide, the tutorial and the briefing for everything they can say, and fails if any of it has no translation.
 
 ### Fixed
 
+- The gun sights stayed on screen while a commander was down.
 - With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.
 - The repair button lay over the top of FIRE on a small phone.
 - The shop said an attack sub can be flown.

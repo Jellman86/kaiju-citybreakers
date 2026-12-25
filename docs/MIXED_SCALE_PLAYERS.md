@@ -66,7 +66,7 @@ Build a separate two-client **Mixed-Scale Lab** before resizing the production c
 
 - The human and kaiju maintain at least a `10:1` standing-height ratio in actual model bounds.
 - Neither camera clips into its own character or loses the other role during the teaching encounter.
-- Direct contact cannot fling either player; all damage is reproduced by an authoritative query in a two-client test.
+- Direct contact cannot fling either player by accident. Being thrown is a separate, server-decided effect with a speed limit (`LaunchRules`); all damage is reproduced by an authoritative query in a two-client test.
 - Human fire can damage and defeat the kaiju, while Smash, Charge, Beam, and sustained contact can damage and defeat humans.
 - The human completes a useful task and the kaiju completes a useful task without verbal coaching.
 - The human can identify intact, threatened, and collapsed structures from their camera height.
