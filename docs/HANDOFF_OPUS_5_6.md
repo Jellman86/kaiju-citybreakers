@@ -1,5 +1,7 @@
 # Handoff brief for Opus 5.6
 
+> **Historical record:** Point-in-time engineering handoff note from M5 and M6 development in December 2026. For the current state of the project see [../README.md](../README.md), [PLAYTESTS.md](PLAYTESTS.md), and [../CHANGELOG.md](../CHANGELOG.md).
+
 Updated: `2026-12-23T08:21Z` (scheduled continuation once Opus 5.6 weekly usage resets around `14:00Z` / 2pm Europe/London).
 
 ## 1. Where the project stands right now

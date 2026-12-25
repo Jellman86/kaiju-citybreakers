@@ -25,9 +25,9 @@ Use a freshly opened window for each half: in one attempt, a second test started
 
 The `1` is deliberate: the harness adds the other player itself, so that they really do join late. Four copies of the game on one Mac run well below full speed, so the siege step allows 90 seconds. The result is `{ passed, checks, ... }`, and a failure names the check that failed.
 
-## What the 60 checks cover
+## What the 81 checks cover
 
-The rounds half has 37, down to "New round"; the siege half has the other 23.
+The rounds half has 53 checks (covering solo start through new round, plus watching from the lobby, late commander joins, and airstrikes); the siege half has 28 checks (covering two cities, evacuation, repair, leaving, and the kaiju draw).
 
 | Part | Checks |
 | --- | --- |
@@ -46,9 +46,7 @@ The rounds half has 37, down to "New round"; the siege half has the other 23.
 | Repair | They can repair the second core once, and a second repair has to wait. |
 | Leaving | The kaiju leaving ends the round and the remaining pair get a new one. Someone arriving in the countdown joins the round, and a kaiju who leaves the countdown is replaced. |
 
-The rounds half has since grown to 53 checks and the siege half to 28. The additions cover watching from the lobby, joining late as a commander, airstrikes, and who the kaiju is drawn from.
-
-Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Lune tests cover the decisions in `KaijuMind` and `UnitTactics`, not how they look in play.
+Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Eight standalone Lune test suites under `tests/lune/` cover the pure rules in `AirstrikeRules`, `BroodContract`, `CityDraft`, `CoreShield`, `GuideRules`, `KaijuMind`, `MissileFlight`, `SoloTuning`, and `UnitTactics`, not how they look in play.
 
 If the first check fails with nothing after it, the Mac was too busy to open the game in time. Close other work and run it again.
 

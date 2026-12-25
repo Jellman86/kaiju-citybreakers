@@ -1,5 +1,7 @@
 # Mixed-scale human and kaiju feasibility
 
+> **Historical record:** Early feasibility study for 10:1 mixed-scale human and kaiju characters. For current roles, scale, and controls see [../README.md](../README.md), [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md), and `src/shared/Config.luau`.
+
 Status: mixed-scale foundation implemented and automated two-client regression passed; physical iPad/phone feel and the mandatory uncoached `1v1` `H9` combat test remain open gates before `M2` progression (see the 2026-12-23 standards exception in [DECISIONS.md](DECISIONS.md)).
 
 ## Conclusion

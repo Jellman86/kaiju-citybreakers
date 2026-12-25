@@ -5,7 +5,7 @@
 - The server owns round phase, damage, objectives, rewards, destructible state, and enemy decisions.
 - Clients own input collection, camera, HUD, local animation prediction, cosmetic debris, and non-authoritative effects.
 - Remotes express intent rather than outcomes. A client requests an attack; the server determines whether it can happen and what it hits.
-- Rojo-managed files are authoritative for scripts. The focused `src/world` model files are authoritative for Studio-authored terrain and map composition; see [MAP_AUTHORING.md](MAP_AUTHORING.md).
+- Rojo-managed files are authoritative for scripts. `src/shared/World/WorldPlan.luau` owns the generated Storm Island and The Deep maps (`Config.World.LivingIsland = true`), while `src/world/` stores mesh kits, props, and legacy feel-lab sources; see [MAP_AUTHORING.md](MAP_AUTHORING.md).
 - Systems are built for one player first, then tested with two clients before expanding capacity.
 
 ## Rojo data model
@@ -13,85 +13,83 @@
 ```text
 ReplicatedStorage
 ├── Shared                 <- src/shared
-└── Remotes                <- created/mapped folder
+├── Remotes                <- created/mapped folder
+├── CityKit                <- src/world/CityKitMeshes.rbxmx + CityKitSheets.rbxm
+└── Props                  <- src/world/Props.rbxm
+
+ServerStorage
+└── KaijuKit               <- src/world/KaijuMeshes.rbxmx + KaijuSheets.rbxm
 
 ServerScriptService
 └── Server                 <- src/server/init.server.luau
     ├── Builders
     ├── Services
+    ├── World              <- LobbyDeck, KaijuMind, UnitTactics, terrain and rigs
     └── Tests              <- Studio-only multiplayer orchestration
 
 StarterPlayer
+├── StarterCharacterScripts
+│   └── Health             <- src/character/Health.server.luau
 └── StarterPlayerScripts
     └── Client             <- src/client/init.client.luau
         ├── Controllers
         ├── Effects
+        ├── World
         └── Tests          <- Studio-only client observations
 
 Workspace
-├── Terrain                <- src/world/Terrain.rbxmx
-└── KaijuFeelLab           <- src/world/KaijuFeelLab.rbxmx
-    ├── AuthoringGuides    <- Edit-only map bounds and scale references
-    ├── AuthoringInbox     <- sandboxed Edit-only candidate-model handoff
-    ├── GameplayMarkers    <- visible movable source markers read by server systems
-    └── EnemyTemplates     <- visible replaceable visual templates cloned at runtime
+├── Terrain                <- src/world/Terrain.rbxmx (legacy feel-lab baseline)
+└── KaijuFeelLab           <- src/world/KaijuFeelLab.rbxmx (legacy feel-lab baseline)
 ```
 
-## Planned server services
+## Server services
+
+### LivingWorldService and PrototypeWorldService
+
+When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` builds both Storm Island and The Deep in the background from `src/shared/World/WorldPlan.luau` while players already stand in the lobby. Clients build matching local visuals from the same deterministic plan so only health, state changes, and collapses replicate. `PrototypeWorldService` remains as the fallback when `LivingIsland` is turned off.
 
 ### RoundService
 
-Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (Stage 1 Mobilization & Stage 2 Siege), and Results phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, win/loss resolution (all City Cores destroyed vs. Kaiju defeated vs. timer expiry), and mid-round disconnect recovery.
+Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (75-second core-shielded Stage 1 Mobilisation and Stage 2 Siege, 8 minutes total), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
 
 ### LobbyService, PlayerReadiness and SpectateService
 
-`LobbyDeck` builds the deck. `PlayerReadiness` holds what each player asked for (map, side, kaiju), checks it against `MapRoster` and `KaijuRoster`, and publishes the votes. `RoundService` draws the teams from it. `SpectateService` streams the world round whoever a watching player is looking at.
+`LobbyDeck` builds the sky carrier deck. `PlayerReadiness` holds each player's map vote, side, kaiju choice, and city wish (`CityDraft`), checks them against `MapRoster` and `KaijuRoster`, and publishes votes. `RoundService` draws teams from it. `SpectateService` streams the world around whichever battle camera a watching player is using.
 
-### KaijuService
+### KaijuService and AiKaijuService
 
-Owns replicated `Human`/`Kaiju` roles assigned via a fair server **Shuffle Bag** (with Kaiju Opt-Out support; solo `1`-player servers assign Kaiju against an AI-defended city, superseding the prototype first-player-always-kaiju rule). Loads characters only after role/city spawns exist, applies server-owned `10:1` scale and movement metrics, assigns collision groups, builds the Brontide shell (and future original kaiju rigs), manages single-life Kaiju HP + core-collapse heals, and handles defender bunker respawns with spawn protection.
+`KaijuService` owns replicated `Human`, `Kaiju`, and `Spectator` roles assigned via a fair server **Shuffle Bag** (`ShuffleBag`). Solo `1`-player servers can play either Kaiju against three AI-defended cities or Commander against `AiKaijuService`, with `SoloTuning` stepping difficulty after each solo result. `KaijuService` builds the sculpted `Brontide`, `Tecton`, and `Maelgrim` rigs from `KaijuKit`, applies `10:1` scale and collision groups, tracks single-life Kaiju HP and core-collapse heals, and runs escalating commander respawns (`15s` to `30s`, `RespawnRules`). `AiKaijuService` uses `KaijuMind` to drive the computer-run kaiju, including long-range sniper call-outs.
 
-### CityCoreService & EconomyService *(planned M1–M2)*
+### CityCoreService and EconomyService
 
-`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models, global live perks, deterministic `1..4` city activation, and map-pick evacuation transport. `EconomyService` owns per-player personal Defender Points (Stage-1 captures, combat/piloting bonuses, intact-building upkeep, first-hit catch-up grants, host-safe guest spending) and Kaiju Bio-Energy / Evolution upgrade selection.
+`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models across both maps, `75`-second opening shields (`CoreShield`), small-game core damage scaling, global live perks, emergency core repair (`180` pts, `30s` cooldown), and evacuation transport. `EconomyService` owns per-player personal Defender Points (`150` starting points, captures, combat/piloting bonuses, upkeep, late-join catch-up, supply drops via `SupplyDropService`) and Kaiju Bio-Energy / Evolution selection (`140`, `380`, `760` thresholds across six upgrades).
 
-### PossessionService *(planned M3/M5, building on `VehicleControl`)*
+### CombatService, WeakSpotService, BroodService and AirstrikeService
 
-Unifies server-validated human control across allied turrets, fast transports, tanks, and arcade helicopters (`PlayerControlled` state), enforcing AFK auto-handback, host-priority seat claims, automatic AI resumption on exit/disconnect, and safe parachute/zero-fall-damage ejection on destruction.
+`CombatService` validates role, living state, cooldowns, range, aim, obstruction, and target state across kaiju abilities (Smash, Charge, Beam, Rock barrage, Thunder clap, Quake, Whirlpool) and commander hand weapons (Blaster, Longshot rifle, guided Rocket launcher, Laser pointer). `WeakSpotService` tracks the two glowing spots per kaiju (`2.5x` player-aimed damage, brief stagger on break). `BroodService` spawns and drives kaiju packs (`BroodContract`). `AirstrikeService` runs laser-designated bomber runs (`AirstrikeRules`).
 
-### CombatService
+### DestructionService and ModularDestructionService
 
-Validates role, living state, cooldowns, range, aim, obstruction and target state. Kaiju spatial queries damage structures and humans; the human blaster starts at the server-known character and raycasts the first eligible obstruction or kaiju. A fixed-rate overlap around the smooth kaiju contact hull owns contact damage and clamps knockback independently of client-owned character physics.
+`DestructionService` moves tagged buildings through `Intact`, `Damaged`, and `Collapsed` states while clients render local variants and pooled debris (`100`-part cap). `ModularDestructionService` handles anchored structural-chunk collapse and rooftop-turret linkage for modular landmark towers.
 
-### DestructionService
+### EnemyService and KaijuIntelService
 
-Moves tagged buildings through Intact, Damaged, and Collapsed states. Sends compact state changes while clients produce cosmetic effects.
+`EnemyService` runs the bounded rogue robot (`Riftback`). `KaijuIntelService` tracks line-of-sight kaiju spotting across settlements, commanders, and scout drones.
 
-### ObjectiveService
+### FactoryService, TransportService, TurretService and TurretPlacementService
 
-Tracks district objectives and emits progress. Objectives reference tagged world instances rather than hard-coded paths.
+City starter guns and factories begin dormant for Stage-1 capture, then operate under city ownership (`CityId`, `OwnerUserId`). `TurretService` and `TurretPlacementService` handle manual street and rooftop gun placement (`SupportStructureId`, up to `8` per player), three upgrade tiers, direct manual piloting (`1.35x` point bonus, AFK handback, `SafeDescent` ejection), and permanent wrecks when destroyed. `FactoryService` runs the three-tier factory console and vehicle station (`UnitContract`), spawns AI and player-drivable tanks, gunships, attack subs, siege tanks, and scouts (`UnitTactics`), and supports depot rebuilding (`200` pts). `TransportService` manages free hub buggies, rescue helicopters, and transport subs. Player-driven vehicles move smoothly client-side via `VehicleDrive` while the server validates step bounds, health, and firing.
 
-### EnemyService
+## Client controllers
 
-Runs a modest number of server-owned decisions. Uses simple state machines and throttled sensing rather than expensive per-frame pathfinding.
+Client input is unified in `src/client/ActionPad.luau` using Roblox's Input Action System, generating touch buttons and device-accurate prompts (`Buttons.luau`, `ControlHintsController`) for keyboard/mouse, Xbox, PlayStation, and touch. Key controllers under `src/client/Controllers/` include:
 
-### FactoryService and TurretService
-
-City starter turrets and factories begin dormant for Stage-1 Mobilization capture (configurable to pre-owned if playtesting warrants), then operate as defender-owned assets (`CityId`, `OwnerUserId`). `TurretService` supports manual surface-snapping street and rooftop placement (`SupportStructureId` linked to `DestructionService` so building collapse destroys rooftop turrets), three upgrade tiers, and manual possession. `FactoryService` spawns bounded outward interception waves and pilotable transports/tanks/helicopters. Optional neutral outposts between cities retain capture play. Vehicle targeting uses throttled line of sight, target hysteresis/memory, travel-time lead, and route-stuck recovery. Health, ownership, firing, projectile travel, placement validation, and reset remain strictly server-authoritative.
-
-### RewardService
-
-Calculates round results on the server. Persistence is not implemented until the loop passes the vertical-slice gate.
-
-## Planned client controllers
-
-- InputController: device-independent actions.
-- AimController: one bounded reticle ray for both roles and all directional attacks, fixed just right of centre for the locked-mouse desktop camera, centred for gamepad/touch, immediate for humans, smoothed for Brontide's head/attacks, and camera-forward body facing for keyboard/mouse.
-- CameraController: locked-mouse desktop orbit for both roles, including a human-scale over-the-shoulder offset, scale, obstruction, zoom, shake, and accessibility settings.
-- KaijuController: predicted animation and ability feedback.
-- RoundController: local round snapshot and timer.
-- HudController: objective, energy, health, and abilities.
-- EffectsController: pooled debris, particles, sound, and impact feedback.
+- `AimController` and `CameraController`: shared centre reticle, over-the-shoulder commander aiming (with careful aim on `L2`/`LT`/right click), scale-aware cameras across every device, and vehicle/gun cameras.
+- `CombatController`, `CombatEffectsController`, `WeakSpotController`, `AirstrikeController`, and `HatchlingController`: abilities, hand weapons, `KaijuPoser` attack animations, glowing spots, bombers, and packs.
+- `ChooserController`, `LobbyController`, `SpectateController`, `TitleController`, and `TutorialController`: sky carrier lobby, three-step game chooser, live battle cameras, and picture tutorial.
+- `HudController`, `RoundController`, `GuideController`, `AbilityBarController`, `TacticalMapController`, `EvolutionController`, `EvacuationController`, and `CoreShieldController`: HUD gauges, dynamic one-step goal cards (`GuideRules`), minimap and full map, evolutions, evacuation/core repair, and core shields.
+- `BuildController`, `UnitShopController`, `TurretPilotController`, `VehicleController`, `MobilityVehicleController`, and `JetpackController`: gun placement, factory shop, vehicle/gun piloting, and jetpack flight.
+- `DestructionController`, `ModularDestructionController`, `AudioController`, `FlockController`, `ShoalController`, and `UnderwaterController`: pooled debris, modern Roblox Audio API SFX/ambience, birds, underwater shoals, and biome lighting.
 
 ## World contracts
 
@@ -99,13 +97,12 @@ Use CollectionService tags and attributes so world building does not depend on f
 
 ### Mixed-scale characters
 
-- `CharacterRole` is server-authored on both `Player` and character and is either `Kaiju` or `Human`.
-- The provisional Brontide uses real model scale `10`; the human retains the ordinary Roblox avatar scale. Automated acceptance measures the resulting bounds and requires at least a `10:1` standing-height ratio.
+- `CharacterRole` is server-authored on both `Player` and character and is `Kaiju`, `Human`, or `Spectator`.
+- Kaiju use real model scale `10`; humans retain ordinary Roblox avatar scale. Automated acceptance measures the resulting bounds and requires at least a `10:1` standing-height ratio.
 - `KaijuCharacters`, `HumanCharacters`, and `HumanScaleGeometry` are registered collision groups. Character-to-character contact is non-colliding, while tagged human-scale geometry can block humans without trapping or flinging the kaiju.
 - Combat remotes reject human characters before cooldown or spatial work. Collision groups improve physical stability but never grant damage authority.
-- Both roles use the custom scale-aware keyboard/mouse camera and retain native gamepad/touch camera behavior. Humans receive no kaiju actions.
-- The human instead receives one cross-device `FIRE` action. Both roles share the same visible reticle: keyboard/mouse fixes it just right of centre while touch/gamepad keep it centred. Rendering accounts for Roblox's GUI top inset while `ViewportPointToRay()` retains camera-viewport coordinates, so the visible point and attack ray agree. Both roles use native Humanoid health/death, have passive regeneration disabled, and respawn through the server's manual role-preserving lifecycle.
-- `KaijuSpawn`, `HumanSpawn`, and the tagged doorway reference are a feasibility lab, not final production level design.
+- Both roles share the game's custom camera across keyboard/mouse, gamepad, and touch (with an over-the-shoulder commander offset and careful aim on `L2`/`LT`/right click; vehicles also keep the game's camera rather than switching to Roblox's seat camera).
+- Commanders start with the Blaster and can buy the Longshot rifle, guided Rocket launcher, and Laser pointer (`WeaponContract`), plus wear a jetpack (`JetpackRules`), build and upgrade guns, and pilot allied vehicles and guns. Both roles share the same centre reticle and native Humanoid health/death with passive regeneration disabled.
 
 ### `Destructible`
 
@@ -127,14 +124,15 @@ Server-owned runtime attributes:
 
 The full hierarchy, collision/query rules, evidence basis, and provisional gates are defined in [DESTRUCTION_SYSTEM.md](DESTRUCTION_SYSTEM.md).
 
-### `CityCore` and City Ownership *(planned M1–M2)*
+### `CityCore` and City Ownership
 
 Required attributes on city cores and defender-owned emplacements:
 
-- `CityId: string` — deterministic district ID (`ArcPowerPlant`, `CentralCity`, `AzureHarbour`, `TitanFortress`).
-- `OwnerUserId: number` — assigned defender (`0` for AI-controlled or dormant Stage-1 emplacements).
-- `CorePerk: string` — global perk ID while intact (`TurretOvercharge`, `EconomyBoost`, `AirSortieBoost`, `AegisShield`).
-- `SupportStructureId: string` *(optional, rooftop turrets)* — binds a manually placed rooftop turret to its supporting destructible building so collapse destroys the turret and safely ejects any pilot.
+- `CityId: string`: district ID (`ArcPowerPlant`, `CentralCity`, `AzureHarbour`, `TitanFortress` on Storm Island; `PearlHaven`, `VentWorks`, `LanternBay`, `FortFathom` in The Deep).
+- `OwnerUserId: number`: assigned defender (`0` for AI-controlled or dormant Stage-1 emplacements).
+- `CorePerk: string`: global perk ID while intact (`TurretOvercharge`, `EconomyBoost`, `AirSortieBoost`, `AegisShield`).
+- `ShieldUntil: number` and `ShieldHits: number`: opening shield expiry timestamp and deflected blow count (`CoreShield`).
+- `SupportStructureId: string` *(optional, rooftop guns)*: binds a manually placed rooftop gun to its supporting destructible building so collapse destroys the gun and safely ejects any pilot.
 
 ### `ObjectiveTarget`
 
@@ -154,18 +152,12 @@ Required attributes:
 
 ## Remote contract
 
-Initial remote:
+All remotes live under `ReplicatedStorage.Remotes` and are created by `src/server/init.server.luau`:
 
-- `RoundState`: server-to-client snapshot containing phase, server timestamp, phase end timestamp, and sequence number.
+- **Server to client:** `RoundState`, `AbilityResult`, `AbilityEffect`, `DestructionState`, `TurretFired`, `ModularChunkEvent`, `WeakSpot`.
+- **Client to server (intent):** `AbilityRequest`, `VehicleControl`, `MobilityVehicleControl`, `TurretAction`, `UnitAction`, `CityAction`, `EvolutionSelect`, `PlayerSettings`, `WatchBattle`.
 
-Later remotes:
-
-- `AbilityRequest`: client-to-server intent with ability ID and input sequence; the server evaluates the replicated character facing and authoritative hitbox.
-- `AbilityResult`: server-to-client confirmation/rejection and authoritative targets.
-- `DestructionState`: server-to-client live transition feedback containing a stable structure ID, state, sequence, effect position, and material profile. Replicated attributes remain the durable late-join source of truth.
-- `ObjectiveState`: server-to-client objective progress.
-
-Every client-to-server payload has type, rate, ownership, state, and spatial validation.
+Every client-to-server payload has type, finite-number (`MathValidation`), rate (`RateLimiter`), ownership, state, and spatial validation. Replicated attributes remain the durable late-join source of truth.
 
 ## Destruction implementation
 
@@ -192,9 +184,9 @@ The server switches authoritative health and simple collision proxies. Each clie
 
 The same builder owns Arc Power Plant's low-cost functional silhouette: paired cooling basins and towers, generation halls, coolant and steam headers, a fenced transformer/switchgear yard, busbars, and an outgoing transmission gantry. These are original anchored primitives rather than a copied facility or imported pack. Decorative floor-light channels are prohibited because they weaken the industrial read without explaining how power leaves the site.
 
-`KaijuPoser` plays every attack pose (smash, charge, beam, quake and roar) for both kaiju. Poses are angles for the waist, neck, shoulders, elbows and wrists, applied to the shell motors' `C0`, because Roblox's avatar animation overwrites ordinary joint transforms. `CombatEffectsController` runs it for other players' and the computer's kaiju. It is presentation only: `CombatService` decides hit timing and damage.
+`KaijuPoser` plays every attack pose (smash, charge, beam, rock barrage, thunderclap, quake, whirlpool, and roar) for all three kaiju (`Brontide`, `Tecton`, and `Maelgrim`). Poses are angles for the waist, neck, shoulders, elbows and wrists, applied to the shell motors' `C0`, because Roblox's avatar animation overwrites ordinary joint transforms. `CombatEffectsController` runs it for other players' and the computer's kaiju. It is presentation only: `CombatService` decides hit timing and damage.
 
-The human-authored `Workspace.Terrain` and `Workspace.KaijuFeelLab` models own the shipped environment. `PrototypeWorldService` preserves those instances during Play and only runs the procedural composition when the map root is absent. `TerrainBuilder.Ensure` likewise preserves any non-empty terrain; its destructive `Build` path remains an explicit empty-place fallback. The captured baseline retains the original bounded Grass, Rock, Sand, and Water profile, while future skyline, route, and terrain-quality decisions are made visually in Studio and captured through [MAP_AUTHORING.md](MAP_AUTHORING.md).
+In default mode (`Config.World.LivingIsland = true`), `LivingWorldService` generates both Storm Island and The Deep from `WorldPlan.luau`, and clients assemble buildings from `CityKit` meshes (`src/world/CityKitMeshes.rbxmx`, `CityKitSheets.rbxm`). The hand-authored `Workspace.Terrain` and `Workspace.KaijuFeelLab` models remain the fallback when `LivingIsland` is switched off; see [MAP_AUTHORING.md](MAP_AUTHORING.md).
 
 `AuthoringGuides` and the sandboxed `AuthoringInbox` are source-controlled inside that world so the map owner can see full terrain bounds, compare human/kaiju scale, and place candidate assets in context. `PrototypeWorldService` destroys both before gameplay begins. They never become targets, collisions, objectives, AI, or production visuals. A candidate leaves the inbox only after the asset/reuse audit and removal of all imported executable behaviour.
 
@@ -223,19 +215,14 @@ Initial targets anchored to **reasonably modern consumer iPads and mid-tier mobi
 
 ### Automated/free checks
 
-- StyLua formatting check.
-- Selene lint.
-- Rojo build validation.
-- Pure-module tests when combat math and mutation selection exist.
+- `./scripts/check.sh`: standards checks (`scripts/check-standards.sh`), StyLua formatting, Selene lint, `luau-lsp` missing-key check (`scripts/check-keys.sh`), and Rojo build validation.
+- Standalone Lune tests under `tests/lune/`: eight suites covering `AirstrikeRules`, `BroodContract`, `CityDraft`, `CoreShield`, `KaijuMind`, `MissileFlight`, `GuideRules`/`SoloTuning`, and `UnitTactics`.
 
 ### Studio tests
 
-- Solo local server.
-- Two-client simulation after every networking milestone.
-- Mobile and tablet emulation for every HUD/input change.
-- Artificial latency during combat milestones.
-- Late join during Active state.
-- Player disconnect during objectives and results.
+- Solo local server and Device Simulator (iPad, phone, PlayStation layouts).
+- Multi-client `StudioTestService` regression (`KaijuLivingIslandV10Rounds`, `KaijuLivingIslandV10Siege`, and their `Deep` variants; see [MULTIPLAYER_TESTING.md](MULTIPLAYER_TESTING.md)).
+- Late join during Active state and player disconnect during countdown and Active play.
 
 ## Security checklist
 

@@ -1,12 +1,12 @@
 # Hand-authored map workflow
 
-> **Current behaviour (December 2026).** City buildings and kaiju bodies load from `src/world/CityKit*` and `src/world/Kaiju*`. Scripts in `assets/blender/citykit/` and `assets/blender/kaiju/` write those files, so do not edit them in Studio.
+> **Current behaviour (December 2026).** City buildings, kaiju bodies, and props load from `src/world/CityKit*`, `src/world/Kaiju*`, and `src/world/Props.rbxm`. Scripts in `assets/blender/citykit/`, `assets/blender/kaiju/`, and `assets/blender/props/` write those files, so do not edit them in Studio.
 
-> **Since M8 the playable map is generated.** `WorldPlan` lays out the island from a seed and the captured models below are no longer what players see. This workflow still works for landmarks and for capturing a hand-made place. To change the island itself, edit `src/shared/World/WorldPlan.luau`. See the 2026-12-23 entries in [DECISIONS.md](DECISIONS.md).
+> **Since M8 the playable maps are generated.** `WorldPlan` lays out both Storm Island and The Deep from a seed when `Config.World.LivingIsland` is `true` (the default), so the captured feel-lab models below are no longer what players see. This workflow still works for landmarks and for capturing a hand-made place. To change Storm Island or The Deep, edit `src/shared/World/WorldPlan.luau`. See the 2026-12-23 entries in [DECISIONS.md](DECISIONS.md).
 
 The playable environment is authored visually in Roblox Studio. `Workspace.KaijuFeelLab` owns roads, buildings, props, landmarks, tags, attributes, and destruction packages; `Workspace.Terrain` owns sculpted land and water. Rojo-managed scripts remain owned by `src/` and must not be edited in Studio.
 
-The canonical map sources are:
+The canonical legacy feel-lab map sources (`Config.World.LivingIsland = false`) are:
 
 - `src/world/KaijuFeelLab.rbxmx`
 - `src/world/Terrain.rbxmx`

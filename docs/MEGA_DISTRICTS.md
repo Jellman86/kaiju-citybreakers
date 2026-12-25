@@ -1,5 +1,7 @@
 # Mega-district blockout
 
+> **Historical record:** Early five-zone free-roam greybox blockout replaced by the generated Storm Island and The Deep maps. For current maps and cities see [../README.md](../README.md) and `src/shared/World/WorldPlan.luau`.
+
 This blockout turns the current city strip into a free-roam kaiju test map with five visually distinct zones. It remains primitive, source-controlled, free-only, and cheap to revise before original Blender art replaces the accepted silhouettes.
 
 ## Evidence boundary
