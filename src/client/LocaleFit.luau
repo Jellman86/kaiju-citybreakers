@@ -112,10 +112,14 @@ local function shrink(label: Text)
 	local base = size.base
 	local now = base
 	local words = LocaleFit.Say(label.Text)
-	if words ~= label.Text then
+	-- A paragraph put together by `Say` is in the player's language already.
+	local isReady = words == label.Text
+	if not isReady or label.TextWrapped then
 		local width = if label.TextWrapped then space.X else ANY_WIDTH
 		-- Where the English is let out of its box, the translation may go as far.
-		local allowed = measure(label, label.Text, base, width):Max(space)
+		local allowed = if isReady
+			then space
+			else measure(label, label.Text, base, width):Max(space)
 		local word = if label.TextWrapped then longestWord(words) else words
 		local least = math.max(math.min(SMALLEST, base), math.floor(base * SMALLEST_SHARE))
 		while now > least do

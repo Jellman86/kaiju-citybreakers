@@ -682,7 +682,7 @@ Retain the neutral factory, human-only capture, three-of-three allegiance transf
 ### Results
 
 - Booted cleanly with `0` project-script errors. `CommandOverlook` deck (`20` parts) and `CityCoreBeacons` (`1` skybeam over `arc_turbine_hall`) created cleanly at runtime with zero `src/world/` edits.
-- **Dice-Roll Reveal (`Countdown`):** Top bar (`DICE ROLL | 0:01 | CORE: 3/3`), Settings gear, and reveal card (`KAIJU: JELLMAN_86 / YOU ARE THE KAIJU! / Destroy the City Core`) rendered crisply inside safe areas.
+- **Dice-Roll Reveal (`Countdown`):** Top bar (`DICE ROLL | 0:01 | CORE: 3/3`), Settings gear, and reveal card (`KAIJU: the owner / YOU ARE THE KAIJU! / Destroy the City Core`) rendered crisply inside safe areas.
 - **Settings Drawer (`M` key):** Toggled cleanly with `Reduced Effects`, `Kaiju Opt-Out`, `SFX Volume`, and `PreferredInput` controls summary.
 - **Solo AI city (`Active`):** Automatically activated all `4` turrets (`Human/Owned`) and `factory_alpha_temp` (`Human/Captured/seq=1`), spawned AI tank and helicopter, and actively fought the Kaiju (`1200 -> 256 -> 0 HP`).
 - **Both Win Conditions & Auto-Rematch:**

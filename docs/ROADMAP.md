@@ -15,7 +15,7 @@ Every phase begins with the relevant question in [RESEARCH.md](RESEARCH.md) and 
 - Rojo repository, formatter, linter, Git workflow, and Studio plugin working.
 - One-page art direction and scale guide.
 - Greybox test place connected to Rojo.
-- A thirty-minute design session with the user's son to choose the starter kaiju's silhouette, movement, power, and name.
+- A thirty-minute design session with a young player to choose the starter kaiju's silhouette, movement, power, and name.
 
 ### Exit gate
 

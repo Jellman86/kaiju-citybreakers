@@ -46,7 +46,7 @@ The rounds half has 53 checks (covering solo start through new round, plus watch
 | Repair | They can repair the second core once, and a second repair has to wait. |
 | Leaving | The kaiju leaving ends the round and the remaining pair get a new one. Someone arriving in the countdown joins the round, and a kaiju who leaves the countdown is replaced. |
 
-Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Eight standalone Lune test suites under `tests/lune/` cover the pure rules in `AirstrikeRules`, `BroodContract`, `CityDraft`, `CoreShield`, `GuideRules`, `KaijuMind`, `MissileFlight`, `SoloTuning`, and `UnitTactics`, not how they look in play.
+Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, unit tactics and evolutions. Standalone Lune suites under `tests/lune/`, run by every `./scripts/check.sh`, cover the pure rules in `AirstrikeRules`, `BroodContract`, `CityDraft`, `CoreShield`, `GuideRules`, `KaijuMind`, `MissileFlight`, `SoloTuning`, and `UnitTactics`, not how they look in play.
 
 If the first check fails with nothing after it, the Mac was too busy to open the game in time. Close other work and run it again.
 

@@ -1,17 +1,20 @@
 # Localisation
 
 > [!WARNING]
-> **No native speaker has checked these translations yet.** All 645 rows across the 10 languages in [strings.csv](../src/localization/strings.csv) were drafted from the English source in this repository without native-speaker proofreading or live inspection in Roblox Studio. Treat them as a working first pass until a native speaker checks them and they are verified on a phone-sized viewport in Studio's Player Emulator.
+> **No native speaker has checked these translations yet.** The rows in [strings.csv](../src/localization/strings.csv) were written from the English by AI models. They have been looked at in the running game on a simulated small phone, where nothing is cut off, but nobody who speaks these languages has said whether they read well.
 
 ---
 
 ## How it works
 
-*Kaiju Citybreakers* uses Roblox's built-in `AutoLocalize` pipeline with zero custom UI translation code:
+*Kaiju Citybreakers* uses Roblox's built-in `AutoLocalize` pipeline and one small helper of our own:
 
 1. All translations live in [src/localization/strings.csv](../src/localization/strings.csv), a standard Roblox `LocalizationTable` CSV with columns `Key,Source,Context,Example,es,pt,fr,de,it,pl,tr,id,ja,ko`.
 2. [default.project.json](../default.project.json) mounts `src/localization` directly onto `LocalizationService`. When Rojo syncs or builds the place, it turns `strings.csv` into a `LocalizationTable` named `strings` as a direct child of `LocalizationService`.
 3. Every `TextLabel` and `TextButton` in the game keeps `AutoLocalize = true` (the Roblox default). At runtime, Roblox matches each label's rendered `Text` against the `Source` column and swaps in the matching entry for the player's account locale.
+
+4. Translations are often longer than the English, and Roblox does not make room for them. `TextFits`, `TextBounds` and `ContentText` all go on describing the English. [LocaleFit.luau](../src/client/LocaleFit.luau) looks each label's words up, measures them and lowers `TextSize` until they fit. Labels with `TextScaled` or `AutomaticSize` are left to Roblox, which does take the translation into account.
+5. A label put together from several sentences matches no row as a whole. Those pass each sentence through `LocaleFit.Say(words)` first. It gives back the words unchanged in English.
 
 ### Matching rules to remember
 
@@ -34,7 +37,7 @@
 
 ## Languages included
 
-[src/localization/strings.csv](../src/localization/strings.csv) currently holds **645 rows** (174 parameterised) across **10 target languages** (6,450 translated entries):
+[src/localization/strings.csv](../src/localization/strings.csv) holds one row for each thing the game says, across **10 target languages**:
 
 | Column code | Language | Notes |
 | --- | --- | --- |
@@ -99,7 +102,7 @@ Manual entries in `strings.csv` take priority over Roblox automatic translation 
 
 ## How to test a language in Roblox Studio
 
-1. Start Rojo and sync the project so `LocalizationService.strings` (a `LocalizationTable` with 645 entries) is present in the place.
+1. Start Rojo and sync the project so `LocalizationService.strings` (a `LocalizationTable`) is present in the place.
 2. In Roblox Studio, open the **Test** menu (or **Plugins / Test** toolbar) and open **Player Emulator** ([Testing modes](https://create.roblox.com/docs/studio/testing-modes)).
 3. Tick **Enable Test Profile**.
 4. Set **Locale** to any of the 10 supported codes (for example `es`, `pt`, `fr`, `de`, `ja`, `ko`).
@@ -111,65 +114,11 @@ Manual entries in `strings.csv` take priority over Roblox automatic translation 
 
 ---
 
-## What is NOT covered (and smallest code fixes)
+## What is not covered
 
-Because `AutoLocalize` matches whole rendered label strings, a handful of strings in `src/` are assembled dynamically at runtime in ways a static CSV cannot cover cleanly. No files under `src/` were edited for this pass; below is every uncovered or fragile location with the smallest Luau change that would make it localisable.
+- **Names of players, keys and buttons** are never translated. Neither are Brontide, Tecton and Maelgrim.
+- **Text inside pictures and models.** Keep world signs as `SurfaceGui` labels, as `LobbyDeck.luau` does.
+- **What `scripts/list-strings.py` cannot see:** it reads the source, so it reports pieces of sentences whose whole form is in the table (`GUARDING`, `NEED {n} MORE`), and misses words that are changed to capitals in another file. What the guide, the tutorial and the briefing say is covered by `tests/lune/localization.luau`, which asks them for everything they can say.
+- **Plurals.** Polish and Turkish rows are worded to avoid them ("budynki: 3").
 
-| File & line | Runtime problem | Smallest code fix |
-| --- | --- | --- |
-| [HudController.luau:68-78](../src/client/Controllers/HudController.luau#L68-L78) | `getControlsSummary()` joins a variable list of control hints with `"  •  "` on keyboard/gamepad into one `TextLabel`. | Replace the single concatenated label with a `UIListLayout` of individual `TextLabel` chips (one per control hint), so each hint matches its own CSV row. |
-| [HudController.luau:593-606](../src/client/Controllers/HudController.luau#L593-L606), [RoundService.luau:93,102,107,121](../src/server/Services/RoundService.luau#L93-L121) | `resultsCard.body.Text` joins `winReason`, optional MVP callout lines (`Top Wrecker: Player (1200 dmg)`), and the solo difficulty line with `\n` into one label; `RoundService` also bakes `dmg` and `"Commander"` into the MVP string. | Render `winReason`, each MVP row, and the solo difficulty notice as separate `TextLabel`s inside `resultsCard`, and pass structured `{ name, value }` MVP fields so the client formats `Top Wrecker: {1} ({2:int} dmg)` cleanly. |
-| [QueueController.luau:58-87](../src/client/Controllers/QueueController.luau#L58-L87), [101-137](../src/client/Controllers/QueueController.luau#L101-L137), [165-177](../src/client/Controllers/QueueController.luau#L165-L177) | `listOf(names)` joins arbitrary player DisplayNames with commas, `" and "`, and `" and N more"`; `wishWords()` appends `" So does/do ..."` onto the previous sentence; `missedWish()` prepends `"{other} drew {city}. "` ahead of `"{kaiju} is {kind}. Starts in {s}s"` in one `foot` label. | Split the lobby status card's `body` and `foot` into separate `TextLabel` lines (one for your pick, one for rivals/tie notice, one for map vote, one for countdown) and show rival count (`{1:int} others also picked this — one will be drawn`) instead of English comma-list grammar. |
-| [BattleScreenController.luau:120,130](../src/client/Controllers/BattleScreenController.luau#L120-L130) | Concatenates `"{name}  {who}"` (two spaces) into a single `TextLabel`. Partially covered by `{1:translate}  {2:translate}`, but breaks if a player's DisplayName contains two consecutive spaces. | Put the city/kaiju name and the status/player name in two side-by-side `TextLabel`s inside each row frame. |
-| [ChooserController.luau:529-534](../src/client/Controllers/ChooserController.luau#L529-L534) | Appends `"\nLEFT STICK: move   {1}: choose   {2}: back"` onto the multi-line `HINT[step]` text. Covered today via 4 extra combined CSV rows, which duplicate the hints. | Put the gamepad legend in its own footer `TextLabel` below `hint`. |
-| [UnitShopController.luau:50,59](../src/client/Controllers/UnitShopController.luau#L50-L59) | Builds `string.format("%ss and room for 5 units", ...)` using an English `-s` plural suffix. Covered today by adding both concrete strings (`Gunships...` and `Attack subs...`), but fragile if new units are added. | Use two explicit complete strings (one for Storm Island, one for The Deep) instead of appending `"s"` in `string.format`. |
-| [GuideController.luau:368-369](../src/client/Controllers/GuideController.luau#L368-L369) | Strips `(%d/%d)` via Lua pattern and prepends `"✓  "` onto the step title. Covered via `✓  {1:translate}` plus uncounted title rows. | Put `"✓"` in a small left icon label and keep the step title in its own `TextLabel`. |
-| [EvacuationController.luau:147](../src/client/Controllers/EvacuationController.luau#L147), [EvolutionController.luau:311-313](../src/client/Controllers/EvolutionController.luau#L311-L313), [PresenceController.luau:138-140](../src/client/Controllers/PresenceController.luau#L138-L140), [UnitShopController.luau:372-376,405-407](../src/client/Controllers/UnitShopController.luau#L372-L407) | Splice device-specific control phrases (`Tap the screen` / `Press anything`, `TAP: CALL BACK` / `G: CALL BACK`, etc.) into a larger template. All current combinations are expanded in `strings.csv`, but adding a control variant multiplies CSV rows. | Render key/button badges with `Buttons.CreateCap` beside plain action text, or keep each full sentence as a literal rather than splicing sub-phrases. |
-| [TurretService.luau:703](../src/server/Services/TurretService.luau#L703), [InteractController.luau:84](../src/client/Controllers/InteractController.luau#L84) | `TurretService` derives `displayName` by regex-splitting camelCase `profile.Id` (`"MachineGun"` → `"Machine Gun"`), and `InteractController` upper-cases `prompt.ObjectText`. All current outputs (`MACHINE GUN`, `MINIGUN`, `CANNON`, `ROCKET`, `FACTORY`, `TUTORIAL`, `WATCH`, `YOUR UNIT`, `SUBMARINE`, `HELICOPTER`, `BUGGY`) are covered in `strings.csv`. | Give each turret profile an explicit `DisplayName` field in `TurretDefinitions.luau` so `scripts/list-strings.py` can track it automatically. |
-| Studio `.rbxm`/`.rbxmx` assets & 3D textures | Any text baked into textures or meshes inside `src/world/` cannot be reached by `AutoLocalize` or `scripts/list-strings.py`. | Keep world signs as `SurfaceGui` `TextLabel`s (with `AutoLocalize = true`), as `LobbyDeck.luau` already does, rather than baking English words into textures. |
-
-Also note what `scripts/list-strings.py` cannot detect statically: runtime `string.upper()`/`string.lower()` applied in a different file from where the string was declared, multi-helper concatenations across functions, indirect `string.format()` templates, and text inside Studio `.rbxm`/`.rbxmx` binaries.
-
----
-
-## Length flags (>40% longer than English)
-
-Phone buttons and HUD chips have fixed widths, so translations significantly longer than English can clip or wrap awkwardly. The table below counts every row where the translated text (excluding `{...}` tokens) is more than **40% longer** than the English source and at least 4 characters wider. Because Japanese and Korean full-width glyphs are roughly 1.8× as wide as Latin letters, the rightmost column also checks visual width on short UI labels (English ≤ 20 chars).
-
-| Locale | Total >40% longer (char count) | Short UI ≤20 chars (>40% char count) | Short UI ≤20 chars (>40% visual width) |
-| --- | ---: | ---: | ---: |
-| `es` | 57 | 44 | 44 |
-| `pt` | 51 | 43 | 43 |
-| `fr` | 91 | 77 | 77 |
-| `de` | 35 | 29 | 29 |
-| `it` | 51 | 41 | 41 |
-| `pl` | 41 | 33 | 33 |
-| `tr` | 56 | 50 | 50 |
-| `id` | 38 | 35 | 35 |
-| `ja` | 0 | 0 | 19 |
-| `ko` | 0 | 0 | 9 |
-
-### Highest-risk short buttons & HUD labels to check on a phone
-
-Check these first in Studio's Device Emulator (phone layout) and enable `TextScaled` (with a `UITextSizeConstraint`) on any fixed-width button that clips:
-
-| English source | Longest translations (>40% longer) |
-| --- | --- |
-| `FIRE` | `es` `DISPARAR`, `pt` `ATIRAR` |
-| `AIM` | `es` `APUNTAR`, `de` `ZIELEN` |
-| `UP` / `DOWN` | `fr` `MONTER` / `DESCENDRE`, `tr` `YUKARI` / `AŞAĞI`, `de` `RUNTER` |
-| `USE` | `fr` `UTILISER`, `de` `NUTZEN`, `tr` `KULLAN` |
-| `TAP` | `fr` `TOUCHER`, `pl` `STUKNIJ`, `de` `TIPPEN` |
-| `FLY` | `de` `FLIEGEN`, `id` `TERBANG` |
-| `NEXT` | `es` `SIGUIENTE`, `fr` `SUIVANT`, `pt` `PRÓXIMO`, `de` `WEITER` |
-| `BACK` | `it` `INDIETRO`, `id` `KEMBALI`, `fr` `RETOUR`, `de` `ZURÜCK`, `es`/`pt` `VOLVER`/`VOLTAR` |
-| `BUY\n{1:int}` | `es`/`pt` `COMPRAR\n{1:int}`, `fr` `ACHETER\n{1:int}`, `de` `KAUFEN\n{1:int}`, `it` `COMPRA\n{1:int}` |
-| `REBUILD\n{1:int}` | `es`/`pt` `RECONSTRUIR\n{1:int}`, `fr` `RECONSTRUIRE\n{1:int}`, `it` `RICOSTRUISCI\n{1:int}` |
-| `GUN` / `Gun\n{1:int}` | `de` `GESCHÜTZ`, `it` `CANNONE` / `Mitraglia\n{1:int}`, `pl` `Karabin\n{1:int}`, `tr` `Makineli\n{1:int}`, `ja` `マシンガン\n{1:int}` |
-| `THUNDER` | `tr` `GÖK GÜRÜLTÜSÜ` (13 chars — highest overflow risk on the kaiju round touch button; shorten to `YILDIRIM` or `GÖK GÜR.` if it clips) |
-| `CORES` / `UNITS` / `SHOP` | `tr` `ÇEKİRDEKLER`, `fr` `BOUTIQUE`, `de` `EINHEITEN`, `pl` `JEDNOSTKI`, `tr` `BİRLİKLER` |
-| `LIVE` / `LOST` | `fr` `EN DIRECT`, `de` `GEFALLEN`, `pl` `NA ŻYWO` |
-| `THE DEEP` | `es` `LAS PROFUNDIDADES`, `fr` `LES PROFONDEURS`, `pt` `AS PROFUNDEZAS` |
-| `YOU'RE NEXT!` / `YOU WON!` | `de` `DU BIST ALS NÄCHSTES DRAN!` / `DU HAST GEWONNEN!`, `fr` `TU ES LE PROCHAIN !`, `pt` `VOCÊ VAI NA PRÓXIMA!`, `id` `GILIRANMU BERIKUTNYA!` |
-| `OUT OF SIGHT` | `pl` `POZA ZASIĘGIEM WZROKU`, `id` `HILANG DARI PANDANGAN`, `tr` `GÖZDEN KAYBOLDUN` |
-| `TOWN` | `pl` `MIASTECZKO`, `id` `KOTA KECIL`, `fr` `VILLAGE` |
+To see the game in another language without the Player Emulator, give the table under `LocalizationService` another source language and put the translations in its `en-us` column, then set `StudioLocaleFit` to `true` on `LocalizationService` and press Play.

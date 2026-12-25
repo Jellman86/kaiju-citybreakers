@@ -779,12 +779,10 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					and CityCoreContract.GetDefinition(lostCity) ~= nil
 					and CityCoreContract.GetDefinition(refuge) ~= nil
 			end)
-			task
-				.wait(Config.Round.SpawnProtectionSeconds + 1)
-				-- Somebody who is down may come back at a teammate's side.
-				(humanoidOf(evacuee) :: Humanoid)
-				.Health =
-				0
+			task.wait(Config.Round.SpawnProtectionSeconds + 1)
+			-- Somebody who is down may come back at a teammate's side.
+			local victim = humanoidOf(evacuee) :: Humanoid
+			victim.Health = 0
 			expect("a commander is out for a while", 3, function()
 				return type(evacuee:GetAttribute("RespawnAt")) == "number"
 			end)

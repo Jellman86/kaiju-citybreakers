@@ -17,6 +17,7 @@ local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -65,15 +66,22 @@ local function formatClock(seconds: number): string
 	return string.format("%d:%02d", minutes, rem)
 end
 
+-- A label made of several sentences has to have each of them translated on its own.
+local Say = LocaleFit.Say
+
 -- What works right now, on whatever the player is holding.
 local function getControlsSummary(): string
 	local device = Buttons.Device()
 	if device == "Touch" then
 		return "Left thumb: move. Right thumb: look around.\nThe round buttons do everything else."
 	end
-	local parts = { if device == "Gamepad" then "Sticks: move and look" else "WASD: move" }
+	local parts = { Say(if device == "Gamepad" then "Sticks: move and look" else "WASD: move") }
 	for _, hint in ActionPad.Hints(device == "Gamepad") do
-		table.insert(parts, `{Buttons.Name(hint.key)}: {string.lower(hint.label)}`)
+		local said = Say(hint.label)
+		table.insert(
+			parts,
+			`{Buttons.Name(hint.key)}: {if said == hint.label then string.lower(said) else said}`
+		)
 	end
 	return table.concat(parts, ".  ")
 end
@@ -608,6 +616,9 @@ function HudController:Start()
 				table.insert(lines, snapshot.notice)
 			end
 			resultsCard.body.TextSize = if #lines > 3 then 15 else 17
+			for index, line in lines do
+				lines[index] = Say(line)
+			end
 			resultsCard.body.Text = table.concat(lines, "\n")
 		else
 			resultsCard.frame.Visible = false

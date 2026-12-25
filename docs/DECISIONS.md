@@ -534,3 +534,10 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Basis:** the owner asked for commanders to pick their city. Leaving and stopping came from a review of what happens when somebody walks away.
 - **A wish, not a claim.** Two people can want the same city. One is drawn, the other gets a city of their own, and both are told.
 - **Stopping:** a warning after 60 seconds without any input and back to the lobby after 85. Provisional. Measure: how many warned players carry on. If more than half do, the time is too short.
+
+## 2026-12-25 — Ten more languages, written by machine
+
+- **Basis:** the owner asked for the common languages. Roblox translates a game's own labels from a table, and falls back to its free automatic translation for anything missing.
+- **Our own table instead of automatic translation alone.** Automatic translation does not know that a core is a building's heart and not a fruit's, or that CHARGE is an attack. The table is also in the repository, where it can be corrected.
+- **Letters shrink to fit, layouts stay.** One rule for every label beats ten sets of hand-tuned sizes. The floor is 55% of the English size. Provisional.
+- **Nobody who speaks these languages has read them.** Measure: corrections sent by players, and whether the share of new players who finish a first round is lower in any of the ten languages than in English once there are 50 first rounds in each.

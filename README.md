@@ -55,7 +55,7 @@ Both maps are generated from a seed in `src/shared/World/WorldPlan.luau` and liv
 
 ## Controls
 
-On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, PlayStation controllers, and touchscreens.
+On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, PlayStation controllers, and touchscreens. The words follow the player's Roblox language: English, Spanish, Portuguese, French, German, Italian, Polish, Turkish, Indonesian, Japanese and Korean ([how it works](docs/LOCALISATION.md)). No native speaker has checked the translations yet.
 
 | Action | Keyboard and mouse | Controller (Xbox / PlayStation) | Touchscreen |
 | --- | --- | --- | --- |
@@ -104,8 +104,8 @@ Then open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studi
 
 ## How it is tested
 
-- **Static checks and build (`./scripts/check.sh`):** runs repository standards checks (`scripts/check-standards.sh`), StyLua formatting, Selene linting, `luau-lsp` missing-key checks (`scripts/check-keys.sh`), and a full `rojo build` into `build/KaijuCitybreakers.rbxlx`. GitHub Actions runs this script on every push and pull request.
-- **Standalone Luau unit tests (`tests/lune/`):** eight Lune suites testing pure shared and server decision modules (`airstrike`, `brood_balance`, `city_draft`, `core_shield`, `kaiju_mind`, `missile_flight`, `player_guide`, `unit_tactics`). Run each with `lune run tests/lune/<name>.luau`.
+- **Static checks and build (`./scripts/check.sh`):** runs repository standards checks (`scripts/check-standards.sh`), StyLua formatting, Selene linting, `luau-lsp` missing-key checks (`scripts/check-keys.sh`), the unit tests below, and a full `rojo build` into `build/KaijuCitybreakers.rbxlx`. GitHub Actions runs this script on every push and pull request.
+- **Standalone Luau unit tests (`tests/lune/`):** ten Lune suites. Eight test pure shared and server decision modules, `localization` checks the translations, and `compiles` compiles every script as Roblox would. Run each with `lune run tests/lune/<name>.luau`.
 - **Multi-client Studio regressions:** `src/server/Tests/MultiplayerDestructionRegression.luau` runs two-to-four-client scripted rounds through `StudioTestService` on both Storm Island and The Deep (`KaijuLivingIslandV10Rounds`, `KaijuLivingIslandV10Siege`, and their `Deep` variants). See [docs/MULTIPLAYER_TESTING.md](docs/MULTIPLAYER_TESTING.md).
 
 ## Repository layout

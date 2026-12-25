@@ -12,6 +12,7 @@ local CityCards = require(script.Parent.Parent.CityCards)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InputKind = require(script.Parent.Parent.InputKind)
+local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -524,9 +525,11 @@ local function build(): ScreenGui
 		local words = HINT[step]
 		if Buttons.Device() == "Gamepad" then
 			local name = Buttons.Name
-			words = `{words}\nLEFT STICK: move   {name(Enum.KeyCode.ButtonA)}: choose   {name(
+			local how = `LEFT STICK: move   {name(Enum.KeyCode.ButtonA)}: choose   {name(
 				Enum.KeyCode.ButtonB
 			)}: back`
+			-- Two sentences in one label, so each has to be translated on its own.
+			words = `{LocaleFit.Say(words)}\n{LocaleFit.Say(how)}`
 		end
 		hint.Text = words
 	end

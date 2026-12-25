@@ -19,7 +19,7 @@ jobs:
 
       - name: Install pinned tools
         run: |
-          rokit trust rojo-rbx/rojo JohnnyMorganz/StyLua Kampfkarren/selene JohnnyMorganz/luau-lsp
+          rokit trust rojo-rbx/rojo JohnnyMorganz/StyLua Kampfkarren/selene JohnnyMorganz/luau-lsp lune-org/lune
           rokit install
 
       - name: Validate project

@@ -14,6 +14,7 @@ export type Definition = {
 	-- What it is called on the sea floor, when that is something else.
 	deepLabel: string?,
 	role: string,
+	deepRole: string?,
 	archetype: "Tank" | "Helicopter",
 	tier: number,
 	cost: number,
@@ -132,6 +133,7 @@ UnitContract.Units = table.freeze({
 		label = "Gunship",
 		deepLabel = "Attack sub",
 		role = "Slows the kaiju. You can fly it",
+		deepRole = "Slows the kaiju. You can drive it",
 		archetype = "Helicopter",
 		tier = 2,
 		cost = 130,
@@ -180,6 +182,10 @@ export type FactoryState = {
 	-- How many of the kind being asked about.
 	ofKind: number,
 }
+
+function UnitContract.Role(unit: Definition, isDeep: boolean): string
+	return if isDeep then unit.deepRole or unit.role else unit.role
+end
 
 function UnitContract.Label(unit: Definition, isDeep: boolean): string
 	return if isDeep then unit.deepLabel or unit.label else unit.label

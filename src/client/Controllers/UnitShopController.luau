@@ -46,20 +46,17 @@ local REFRESH_SECONDS = 0.1
 -- Further than this from both stands and the panel shuts.
 local LEAVE_DISTANCE = UnitContract.ConsoleReach + 8
 local ROW_KEYS = { KEY.One, KEY.Two, KEY.Three, KEY.Four, KEY.Five }
-local TIER_ADDS = table.freeze({
-	[2] = "%ss and room for 5 units",
-	[3] = "Siege tank, tougher units, room for 7",
-})
 local function isDeep(): boolean
 	return MapRoster.InPlay().id == "deep"
 end
 
 local function tierAdds(tier: number): string?
-	local gunship = UnitContract.Get("Gunship")
-	local adds = TIER_ADDS[tier]
-	return if adds and gunship
-		then string.format(adds, UnitContract.Label(gunship, isDeep()))
-		else adds
+	if tier == 2 then
+		return if isDeep()
+			then "Attack subs and room for 5 units"
+			else "Gunships and room for 5 units"
+	end
+	return if tier == 3 then "Siege tank, tougher units, room for 7" else nil
 end
 
 local TABS = {
@@ -245,7 +242,7 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 		}, balance)
 		table.insert(offers, {
 			title = UnitContract.Label(unit, isDeep()),
-			note = unit.role,
+			note = UnitContract.Role(unit, isDeep()),
 			button = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`,
 			ready = problem == nil,
 			press = function()
@@ -369,12 +366,12 @@ function UnitShopController:_refreshChip(shop: Instance?)
 	end
 	local device = Buttons.Device()
 	local tier = number(shop, SHOP.Tier, 1)
-	local change = if strike then "SEND TO GUARD" else "SEND TO ATTACK"
+	local press = if device == "Touch"
+		then "TAP"
+		else Buttons.Name(if device == "Gamepad" then KEY.DPadDown else KEY.G)
 	chip.Text = `{units}/{UnitContract.Capacity[tier]} UNITS {if strike
 		then "ATTACKING"
-		else "GUARDING"}\n{if device == "Touch"
-		then `TAP: {change}`
-		else `{Buttons.Name(if device == "Gamepad" then KEY.DPadDown else KEY.G)}: {change}`}`
+		else "GUARDING"}\n{press}: SEND TO {if strike then "GUARD" else "ATTACK"}`
 	chip.TextColor3 = if strike then COLOR_AMBER else COLOR_TEXT
 end
 

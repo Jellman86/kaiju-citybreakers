@@ -13,6 +13,7 @@ local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -44,6 +45,9 @@ local SHIELDED = CoreShield.Clock(Config.Round.Stage1MobilizationSeconds)
 
 local QueueController = {}
 
+-- A label made of several sentences has to have each of them translated on its own.
+local Say = LocaleFit.Say
+
 local remote: RemoteEvent? = nil
 local drawnAt = 0
 local wasDrawn = false
@@ -59,12 +63,11 @@ local function others(matches: (Player) -> boolean): { string }
 end
 
 local function listOf(names: { string }): string
+	-- No "and" or "more", which would need translating in the middle of a sentence.
 	if #names > 3 then
-		return `{names[1]}, {names[2]} and {#names - 2} more`
-	elseif #names > 1 then
-		return `{table.concat(names, ", ", 1, #names - 1)} and {names[#names]}`
+		return `{names[1]}, {names[2]} +{#names - 2}`
 	end
-	return names[1] or ""
+	return table.concat(names, ", ")
 end
 
 local function wishWords(): string
@@ -72,17 +75,19 @@ local function wishWords(): string
 		local wish = player:GetAttribute(LobbyContract.Attribute.City)
 		local city = if type(wish) == "string" then CityCoreContract.GetDefinition(wish) else nil
 		return if city
-			then `You want to defend {city.displayName}.`
-			else "You want to be a commander."
+			then Say(`You want to defend {city.displayName}.`)
+			else Say("You want to be a commander.")
 	end
 	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute))
 	local rivals = others(function(other)
 		return LobbyContract.SideOf(other) == "Kaiju"
 	end)
-	local wish = `You want to be {kind.name}.`
+	local wish = Say(`You want to be {kind.name}.`)
 	return if #rivals == 0
 		then wish
-		else `{wish} {listOf(rivals)} {if #rivals == 1 then "wants" else "want"} to be the kaiju too, so one of you is picked at random.`
+		else `{wish} {Say(
+			`{listOf(rivals)} {if #rivals == 1 then "wants" else "want"} to be the kaiju too, so one of you is picked at random.`
+		)}`
 end
 
 -- Before the draw: who is in, and how long there is left to join them.
@@ -101,7 +106,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = "YOU'RE IN!",
 			accent = COLOR.Cyan,
-			body = `{wishWords()}\nYour vote: {map.name}.`,
+			body = `{wishWords()}\n{Say(`Your vote: {map.name}.`)}`,
 			foot = if snapshot.phase ~= "Countdown"
 				then "Getting ready..."
 				elseif #waitingFor > 0 then `{listOf(waitingFor)} still choosing. {seconds}s`
@@ -132,7 +137,7 @@ local function missedWish(snapshot: RoundSnapshot, cityId: any): string
 	end
 	for _, other in Players:GetPlayers() do
 		if other:GetAttribute("AssignedCityId") == wanted.cityId then
-			return `{other.DisplayName} drew {wanted.displayName}. `
+			return `{Say(`{other.DisplayName} drew {wanted.displayName}.`)} `
 		end
 	end
 	return ""
@@ -172,9 +177,11 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			accent = COLOR.Blue,
 			body = "",
 			lines = lines,
-			foot = `{missedWish(snapshot, cityId)}{if snapshot.kaijuName
-				then `{snapshot.kaijuName} is`
-				else "The computer plays"} {kind.name}. {foot}`,
+			foot = `{missedWish(snapshot, cityId)}{Say(
+				if snapshot.kaijuName
+					then `{snapshot.kaijuName} is {kind.name}.`
+					else `The computer plays {kind.name}.`
+			)} {Say(foot)}`,
 		}
 	end
 	return {
@@ -375,7 +382,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		show(body, view.body)
 		for index, line in lines do
 			local words = if view.lines then view.lines[index] else nil
-			show(line, if words then `{index}.  {words}` else "")
+			show(line, if words then `{index}.  {Say(words)}` else "")
 		end
 		show(foot, view.foot)
 	end

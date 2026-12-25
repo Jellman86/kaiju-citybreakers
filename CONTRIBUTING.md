@@ -16,7 +16,7 @@ rojo plugin install
 
 Open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studio for local playtesting. Note that `default.project.json` restricts `rojo serve` via `servePlaceIds` to the project's configured place. Files under `src/` own Luau source; do not independently fork those scripts inside Studio.
 
-For pure-module unit tests, run the standalone Lune suites under `tests/lune/` with `lune run tests/lune/<name>.luau`. For multi-client regressions, see [docs/MULTIPLAYER_TESTING.md](docs/MULTIPLAYER_TESTING.md).
+`./scripts/check.sh` also runs the unit tests under `tests/lune/`, which need no Studio. Run one of them on its own with `lune run tests/lune/<name>.luau`. For multi-client regressions, see [docs/MULTIPLAYER_TESTING.md](docs/MULTIPLAYER_TESTING.md).
 
 ## Before implementing
 

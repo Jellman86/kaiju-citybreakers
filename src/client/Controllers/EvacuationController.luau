@@ -291,7 +291,11 @@ function EvacuationController:Start()
 	repairBtn.Parent = gui
 	HudScale.Bind(repairBtn, function()
 		-- Hangs below the minimap, which shrinks on a phone.
-		repairBtn.Position = UDim2.new(1, -12, 0, 72 + math.round(148 * HudScale.Get(0.6)))
+		local top = 72 + math.round(148 * HudScale.Get(0.6))
+		-- There, it has to stop short of the FIRE button too.
+		local isCompact = HudScale.IsCompact()
+		repairBtn.Position = UDim2.new(1, -12, 0, if isCompact then top - 6 else top)
+		repairBtn.Size = UDim2.fromOffset(196, if isCompact then 36 else 44)
 	end)
 	addCorner(repairBtn, 10)
 	local function repair()

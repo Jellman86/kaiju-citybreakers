@@ -6,7 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Added
+
+- **The game speaks eleven languages:** English, Spanish, Portuguese, French, German, Italian, Polish, Turkish, Indonesian, Japanese and Korean, following the player's Roblox language. The words are in `src/localization/strings.csv` and [docs/LOCALISATION.md](docs/LOCALISATION.md) says how to add to them. No native speaker has checked them yet.
+- Translations are often longer than the English. `LocaleFit` measures the translated words and makes them smaller where they would be cut off, on phones above all.
+- Every check now also runs the unit tests and compiles every script the way Roblox does (`scripts/check-tests.sh`). One test asks the guide, the tutorial and the briefing for everything they can say, and fails if any of it has no translation.
+
 ### Fixed
+
+- The repair button lay over the top of FIRE on a small phone.
+- The shop said an attack sub can be flown.
 
 - **On a phone, the gold label for your next job could be missing** when the edge of the screen was full. It now comes in from the edge until there is room, and so does the one for the kaiju.
 - On a phone: the settings drawer ran off the bottom, a long ability name broke into two lines, BEAM covered the map, the pack's button did not say what it was for, prompts did not say they were buttons, and labels lay on the thumbstick.
@@ -180,7 +189,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - The round briefing names a commander's city and says what its core gives everyone.
 - Guns flash, kick back and light the street when they fire. Bullets are bolts that travel from each barrel in turn, instead of one faint line.
 - Rotor sound for the nearest flying helicopter.
-- **Living island (M8):** a seeded, generated map with four cities, eight villages, a harbour, hills and roads. Clients draw their own buildings, streets, trees and traffic by distance; the server keeps collision, health and collapses.
+- **Living island (M8):** a seeded, generated map with four cities, nine villages, a harbour, hills and roads. Clients draw their own buildings, streets, trees and traffic by distance; the server keeps collision, health and collapses.
 - A rebuilt Brontide, and a computer-run version so one player can defend. Players choose a side between rounds.
 - Flyable helicopters, drivable buggies and factory tanks, with prompts the size of a thumb. They push cars aside and topple street trees.
 - Captured guns can be manned from behind the barrel; captured factories send out tanks.

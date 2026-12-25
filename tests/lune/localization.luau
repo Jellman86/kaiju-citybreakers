@@ -495,5 +495,226 @@ test("all 10 target locale columns are present", function()
 	assert(#missing == 0, `missing locale columns: {table.concat(missing, ", ")}`)
 end)
 
+-- What a new player is told while playing is put together from pieces, so no search of
+-- the source can say whether it is covered. This asks for all of it, as the game does.
+local roblox = require("@lune/roblox")
+local luau = require("@lune/luau")
+
+local sources: { string } = {}
+for _, fileName in csvFiles do
+	local parsed = parseCsv(fs.readFile(`{LOCALIZATION_DIR}/{fileName}`))
+	assert(parsed, `cannot read {fileName}`)
+	local column = table.find(parsed[1].fields, "Source") :: number
+	for index = 2, #parsed do
+		table.insert(sources, parsed[index].fields[column])
+	end
+end
+local exact: { [string]: boolean } = {}
+local templates: { { pattern: string, kinds: { string } } } = {}
+for _, source in sources do
+	exact[source] = true
+	-- "{1} is {2}." is for who plays the kaiju, and would let half of English through.
+	if string.find(source, "{%d") and source ~= "{1} is {2}." then
+		local kinds = {}
+		local pattern = string.gsub(source, "[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+		pattern = string.gsub(pattern, "{%d+:?(%a*)}", function(kind)
+			table.insert(kinds, kind)
+			return if kind == "int" then "(%d+)" else "(.-)"
+		end)
+		table.insert(templates, { pattern = `^{pattern}$`, kinds = kinds })
+	end
+end
+
+local function isCovered(words: string): boolean
+	if words == "" or exact[words] then
+		return true
+	end
+	for _, template in templates do
+		local found = { string.match(words, template.pattern) }
+		if #found > 0 then
+			local isWhole = true
+			for index, kind in template.kinds do
+				if kind == "translate" and not exact[found[index]] then
+					isWhole = false
+					break
+				end
+			end
+			if isWhole then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local modules: { [string]: any } = {}
+local function shared(name: string): any
+	if modules[name] == nil then
+		local path = `src/shared/{name}.luau`
+		modules[name] = luau.load(fs.readFile(path), {
+			debugName = path,
+			environment = {
+				game = {
+					GetService = function()
+						return {
+							Shared = setmetatable({}, {
+								__index = function(_, child)
+									return child
+								end,
+							}),
+						}
+					end,
+				},
+				require = shared,
+				Vector3 = roblox.Vector3,
+				Color3 = roblox.Color3,
+				Enum = roblox.Enum,
+			} :: { [string]: any },
+		})()
+	end
+	return modules[name]
+end
+
+local GuideRules = shared("GuideRules")
+local TutorialRules = shared("TutorialRules")
+local KaijuRoster = shared("KaijuRoster")
+local INPUTS = { "Touch", "Keyboard", "Gamepad", "PlayStation" }
+math.randomseed(7)
+
+local function pick(...: any): any
+	local options = table.pack(...)
+	return options[math.random(1, options.n)]
+end
+
+local function report(uncovered: { [string]: boolean })
+	local list = {}
+	for words in uncovered do
+		table.insert(list, words)
+	end
+	table.sort(list)
+	assert(
+		#list == 0,
+		`{#list} not in the table:\n{table.concat(list, "\n", 1, math.min(#list, 40))}`
+	)
+end
+
+test("a sentence that is not in the table is noticed", function()
+	assert(isCovered("GET ON A GUN") and isCovered("CORE SHIELDS: 1:15"), "these are in it")
+	for _, words in { "The bar is empty.", "Press E to open the shop. Pick a hat.", "GET ON A BUS" } do
+		assert(not isCovered(words), `"{words}" is not in the table`)
+	end
+end)
+
+test("the picture guide and the briefing are covered on every kind of controls", function()
+	local uncovered = {}
+	local function ask(words: string)
+		if not isCovered(words) then
+			uncovered[words] = true
+		end
+	end
+	for _, input in INPUTS do
+		for _, side in TutorialRules.Sides do
+			ask(TutorialRules.Title[side])
+			for _, page in TutorialRules.Pages(side, input) do
+				ask(page.title)
+				ask(page.short)
+				ask(page.text)
+			end
+		end
+	end
+	for _, isKaiju in { true, false } do
+		for cities = 1, 4 do
+			for _, line in GuideRules.Briefing(isKaiju, cities, "Central City", "1:15") do
+				ask(line)
+			end
+		end
+	end
+	report(uncovered)
+end)
+
+test("every step the guide can give is covered, whatever the state of the game", function()
+	local uncovered = {}
+	local steps = {}
+	local somewhere = roblox.Vector3.new(50, 0, 0)
+	local function ask(step: any)
+		steps[step.id] = true
+		for _, words in { step.title, step.detail, step.targetName or "" } do
+			if not isCovered(words) then
+				uncovered[words] = true
+			end
+		end
+	end
+	for _ = 1, 30000 do
+		local kind = KaijuRoster.Order[math.random(1, #KaijuRoster.Order)]
+		local input = INPUTS[math.random(1, #INPUTS)]
+		ask(GuideRules.Commander({
+			input = input,
+			mode = pick("OnFoot", "OnFoot", "Tank", "Mobility", "Turret"),
+			factoryOpen = pick(true, true, false),
+			factoryLost = math.random() < 0.1,
+			factoryPosition = somewhere,
+			factoryDistance = pick(20, 150, 300),
+			gunsHeld = pick(0, 2, 3, 5),
+			freeGun = pick(nil, somewhere),
+			ownGun = pick(nil, somewhere),
+			ownGunDistance = pick(20, 400),
+			points = pick(0, 45, 100, 230, 500),
+			tier = pick(1, 2, 3),
+			units = pick(0, 2, 3),
+			capacity = 3,
+			tanks = pick(0, 1),
+			scouts = pick(0, 1),
+			shopOpen = pick(true, false),
+			console = somewhere,
+			consoleDistance = pick(10, 100, 500),
+			station = somewhere,
+			stationDistance = pick(10, 100, 500),
+			hasDriven = pick(true, false),
+			hasFlown = pick(true, false),
+			kaijuSpotted = pick(true, false),
+			kaijuToCore = pick(100, 400, 3000),
+			coreDistance = pick(50, 900),
+			kaijuName = kind.name,
+			allyName = pick(nil, "Titan Fortress"),
+			allyPosition = pick(nil, somewhere),
+			allyDistance = pick(100, 2000),
+			isDeep = pick(true, false),
+			hasHitWeakSpot = pick(true, false),
+		}))
+		ask(GuideRules.Kaiju({
+			input = input,
+			specialName = kind.specialLabel,
+			powerName = kind.powerLabel,
+			hasUsedPower = pick(true, false),
+			canCallBrood = pick(true, false),
+			hasCalledBrood = pick(true, false),
+			evolutionReady = math.random() < 0.1,
+			hasBroken = pick(true, true, false),
+			hasCharged = pick(true, false),
+			hasUsedSpecial = pick(true, false),
+			energy = pick(10, 90),
+			nextEvolutionAt = pick(nil, 140),
+			coresLeft = pick(1, 4),
+			coresTotal = 4,
+			coreName = pick(nil, "Arc Power Plant"),
+			coreDistance = pick(150, 900),
+			shieldSeconds = pick(0, 40),
+			settlementName = pick(nil, "Pinegate"),
+			settlementPosition = somewhere,
+			settlementDistance = pick(20, 900),
+			health = pick(0.2, 1),
+			canRest = pick(true, false),
+			wayOut = pick(nil, somewhere),
+			lairName = pick(nil, "Storm Peak", "The Old Quarry", "The Rift"),
+		}))
+	end
+	report(uncovered)
+	local count = 0
+	for _ in steps do
+		count += 1
+	end
+	assert(count >= 20, `only {count} different steps came up`)
+end)
+
 print(`{passed} passed, {failed} failed ({totalRows} rows across {#csvFiles} CSV file(s))`)
 process.exit(if failed == 0 then 0 else 1)
