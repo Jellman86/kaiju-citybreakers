@@ -78,6 +78,9 @@
         "DefaultListenerLocation": "None"
       }
     },
+    "LocalizationService": {
+      "$path": "src/localization"
+    },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
