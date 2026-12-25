@@ -110,9 +110,14 @@ local modularDestructionController = ModularDestructionController.new(modularChu
 local aimController = AimController.new()
 local buildController = BuildController.new(turretActionRemote, roundController, aimController)
 local cameraController = CameraController.new()
-local combatController =
-	CombatController.new(abilityRequestRemote, abilityResultRemote, aimController)
-local combatEffectsController = CombatEffectsController.new(abilityEffectRemote)
+local combatController = CombatController.new(
+	abilityRequestRemote,
+	abilityResultRemote,
+	aimController,
+	cityDecorController
+)
+local combatEffectsController =
+	CombatEffectsController.new(abilityEffectRemote, cityDecorController)
 local destructionController = DestructionController.new(destructionStateRemote)
 local enemyEffectsController = EnemyEffectsController.new()
 local captureMarkerController = CaptureMarkerController.new()

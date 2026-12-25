@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local CarryVisual = require(script.Parent.Parent.Effects.CarryVisual)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -25,9 +26,10 @@ type Attacker = { beam: any, poser: any, beamToken: number }
 -- The server ticks the beam five times a second; silence this long means it ended.
 local BEAM_TIMEOUT = 0.8
 
-function CombatEffectsController.new(effectRemote: RemoteEvent)
+function CombatEffectsController.new(effectRemote: RemoteEvent, cityDecorController: any)
 	local self = setmetatable({}, CombatEffectsController)
 	self._remote = effectRemote
+	self._cityDecorController = cityDecorController
 	self._attackers = {} :: { [number]: Attacker }
 	self._connections = {} :: { RBXScriptConnection }
 	return self
@@ -121,10 +123,38 @@ function CombatEffectsController:_handle(payload: any)
 				:Play(character, if left then "TossLeft" else "TossRight")
 		end
 		CombatVisuals.Boulder(character, origin, payload.velocity, target, payload.seconds or 1)
+	elseif kind == "carLift" and character and origin and type(payload.weapon) == "string" then
+		-- The street looks a little different on every device: if that car is not
+		-- here, one comes up from where it was said to be.
+		local from = self._cityDecorController:TakeCar(origin, 24) or CFrame.new(origin)
+		CarryVisual.Lift(character, payload.weapon, from)
+		self:_attacker(payload.userId).poser:Play(character, "Grab")
+	elseif
+		kind == "carThrow"
+		and origin
+		and target
+		and payload.velocity
+		and type(payload.weapon) == "string"
+	then
+		if character then
+			self:_attacker(payload.userId).poser:Play(character, "Hurl")
+		end
+		CarryVisual.Throw(
+			character,
+			payload.weapon,
+			origin,
+			payload.velocity,
+			target,
+			payload.seconds or 1
+		)
+	elseif kind == "carDrop" and character then
+		CarryVisual.Drop(character)
+		self:_attacker(payload.userId).poser:Release()
 	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Roar(KaijuRoster.Of(character).id, origin)
 		CameraShake.AddAt(origin, 0.3, 500)
-		if character then
+		-- With a car in its hands it only opens its mouth.
+		if character and not CarryVisual.IsHolding(character) then
 			self:_attacker(payload.userId).poser:Play(character, "Roar")
 		end
 	elseif kind == "beamTick" and origin and target then

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -23,6 +24,7 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local Launch = require(script.Parent.Parent.World.Launch)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type AbilityResult = Types.AbilityResult
 
@@ -34,6 +36,7 @@ type RateState = {
 	lastCharge: number,
 	lastBeam: number,
 	lastPower: number,
+	lastCar: number,
 	-- Rooted to the spot until a quake lands.
 	plantedUntil: number,
 }
@@ -54,6 +57,19 @@ type Blast = {
 	-- One of LaunchRules.Kinds: how it throws somebody on foot.
 	launch: string,
 }
+
+-- What something thrown does where it comes down.
+type Load = {
+	splash: number,
+	damage: number,
+	structures: number,
+	turretDamage: number,
+	vehicleDamage: number,
+	humanDamage: number,
+}
+
+-- A car in a kaiju's hand.
+type Carried = { kind: string, readyAt: number }
 
 type BeamSession = {
 	sequence: number,
@@ -76,6 +92,31 @@ export type KaijuThreat = {
 }
 
 local COOLDOWN_GRACE_SECONDS = 0.08
+local BOULDER: Load = {
+	splash = Config.Combat.BoulderSplash,
+	damage = Config.Combat.BoulderDamage,
+	structures = Config.Combat.BoulderStructures,
+	turretDamage = Config.Combat.BoulderTurretDamage,
+	vehicleDamage = Config.Combat.BoulderVehicleDamage,
+	humanDamage = Config.Combat.BoulderHumanDamage,
+}
+local CAR: Load = {
+	splash = CarryRules.Splash,
+	damage = CarryRules.Damage,
+	structures = CarryRules.Structures,
+	turretDamage = CarryRules.TurretDamage,
+	vehicleDamage = CarryRules.VehicleDamage,
+	humanDamage = CarryRules.HumanDamage,
+}
+-- What takes both hands, so a car in them is let go of.
+local NEEDS_HANDS = {
+	basic = true,
+	charge = true,
+	beam = true,
+	quake = true,
+	power = true,
+	barrage = true,
+}
 local WHIRLPOOL_TICK = 0.25
 
 -- A gunship on its usual circle is just inside this.
@@ -230,6 +271,7 @@ function CombatService.new(
 	self._trampleAccumulator = 0
 	self._connections = {} :: { RBXScriptConnection }
 	self._beamSessions = {} :: { [Player]: BeamSession }
+	self._carried = setmetatable({} :: { [Model]: Carried }, { __mode = "k" }) :: any
 	self._nextPulseAt = 0
 	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
 	self._callBrood = nil :: ((player: Player?) -> string?)?
@@ -307,6 +349,7 @@ function CombatService:_consumeRateToken(player: Player): boolean
 			lastCharge = -math.huge,
 			lastBeam = -math.huge,
 			lastPower = -math.huge,
+			lastCar = -math.huge,
 			plantedUntil = -math.huge,
 		}
 		self._rateStates[player] = state
@@ -1529,24 +1572,23 @@ function CombatService:_launchWhirlpool(
 	end)
 end
 
--- Where a boulder thrown at `aimPoint` would come down, worked out before it
+-- Where a rock or a car thrown at `aimPoint` would come down, worked out before it
 -- leaves so every client can draw the very same throw.
-local function planBoulder(
+local function planThrow(
 	character: Model,
-	rootPart: BasePart,
+	origin: Vector3,
 	aimPoint: Vector3,
-	side: number,
+	speed: number,
 	range: number,
 	-- Bursts there in the air instead of flying on to whatever is behind.
 	burstsAtAim: boolean
 )
 	local combat = Config.Combat
-	local origin = (rootPart.CFrame * CFrame.new(side * 15, 34, -9)).Position
 	local offset = aimPoint - origin
 	if offset.Magnitude > range then
 		offset = offset.Unit * range
 	end
-	local flight = math.clamp(offset.Magnitude / combat.BoulderSpeed, 0.45, 3)
+	local flight = math.clamp(offset.Magnitude / speed, 0.45, 3)
 	local fall = Vector3.new(0, -combat.BoulderGravity, 0)
 	local velocity = offset / flight - fall * flight * 0.5
 	local params = RaycastParams.new()
@@ -1574,8 +1616,12 @@ local function planBoulder(
 	return origin, velocity, from, elapsed
 end
 
-function CombatService:_landBoulder(player: Player?, character: Model, position: Vector3): number
-	local combat = Config.Combat
+function CombatService:_landThrow(
+	player: Player?,
+	character: Model,
+	position: Vector3,
+	load: Load
+): number
 	local hitCount = 0
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
@@ -1583,8 +1629,8 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 	local seen = {} :: { [Model]: boolean }
 	local broken, chunks = 0, 0
 	local power = self:_specialMultiplier()
-	local damage = combat.BoulderDamage * power * self:_structureMultiplier()
-	for _, part in workspace:GetPartBoundsInRadius(position, combat.BoulderSplash, overlapParams) do
+	local damage = load.damage * power * self:_structureMultiplier()
+	for _, part in workspace:GetPartBoundsInRadius(position, load.splash, overlapParams) do
 		if CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag) then
 			if self._modularDestructionService and chunks < 3 then
 				chunks += 1
@@ -1602,7 +1648,7 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 			continue
 		end
 		local structure = findDestructible(part)
-		if structure and not seen[structure] and broken < combat.BoulderStructures then
+		if structure and not seen[structure] and broken < load.structures then
 			seen[structure] = true
 			broken += 1
 			if
@@ -1620,12 +1666,12 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 		if
 			turret:IsA("Model")
-			and (turret:GetPivot().Position - position).Magnitude <= combat.BoulderSplash
+			and (turret:GetPivot().Position - position).Magnitude <= load.splash
 		then
 			local id = turret:GetAttribute(TurretContract.Attribute.Id)
 			if
 				type(id) == "string"
-				and self._turretService:Damage(id, combat.BoulderTurretDamage * power)
+				and self._turretService:Damage(id, load.turretDamage * power)
 			then
 				hitCount += 1
 			end
@@ -1635,9 +1681,9 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 		if
 			target.team ~= PlayerRole.Kaiju
 			and target.rootPart
-			and (target.rootPart.Position - position).Magnitude <= combat.BoulderSplash
+			and (target.rootPart.Position - position).Magnitude <= load.splash
 		then
-			local amount = combat.BoulderVehicleDamage * power * self:_vehicleMultiplier()
+			local amount = load.vehicleDamage * power * self:_vehicleMultiplier()
 			local model = target.rootPart:FindFirstAncestorOfClass("Model")
 			local hit = if model and isFlier(model)
 				then self:_hitVehicle(model, amount, 0)
@@ -1649,13 +1695,8 @@ function CombatService:_landBoulder(player: Player?, character: Model, position:
 	end
 	for _, other in Players:GetPlayers() do
 		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if
-			body
-			and root
-			and humanoid
-			and (root.Position - position).Magnitude <= combat.BoulderSplash
-		then
-			Launch.Strike(body, humanoid, combat.BoulderHumanDamage, position, "Boulder")
+		if body and root and humanoid and (root.Position - position).Magnitude <= load.splash then
+			Launch.Strike(body, humanoid, load.humanDamage, position, "Boulder")
 			hitCount += 1
 		end
 	end
@@ -1773,11 +1814,12 @@ function CombatService:_launchBarrage(
 				local ahead = math.max(0.45, (at - hands).Magnitude / combat.BoulderSpeed)
 				scattered = at + speed * ahead
 			end
-			local origin, velocity, target, seconds = planBoulder(
+			local side = if index % 2 == 0 then -1 else 1
+			local origin, velocity, target, seconds = planThrow(
 				character,
-				rootPart,
+				(rootPart.CFrame * CFrame.new(side * 15, 34, -9)).Position,
 				scattered,
-				if index % 2 == 0 then -1 else 1,
+				combat.BoulderSpeed,
 				range,
 				aimed ~= nil
 			)
@@ -1792,7 +1834,7 @@ function CombatService:_launchBarrage(
 			task.delay(seconds, function()
 				-- A rock already in the air lands even if its thrower has fallen.
 				if self._roundService:GetPhase() == "Active" then
-					local hitCount = self:_landBoulder(player, character, target)
+					local hitCount = self:_landThrow(player, character, target, BOULDER)
 					announce({ abilityId = "boulderHit", hitCount = hitCount })
 				end
 			end)
@@ -1850,6 +1892,137 @@ function CombatService:_performBarrage(player: Player, sequence: number, request
 		end
 		self:_sendResult(player, result)
 	end)
+end
+
+local function feetOf(character: Model, rootPart: BasePart): Vector3
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local hips = if humanoid then humanoid.HipHeight else 0
+	return rootPart.Position - Vector3.new(0, rootPart.Size.Y / 2 + hips, 0)
+end
+
+-- A car, from the hand to wherever it comes down. The blow is worked out here
+-- and drawn everywhere.
+function CombatService:_throwCar(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	kind: string,
+	aimPoint: Vector3,
+	announce: (result: any) -> ()
+)
+	local hands = (rootPart.CFrame * CFrame.new(CarryRules.Hand)).Position
+	local aimed = self:_flierAimedAt(hands, aimPoint, CarryRules.Range)
+	local origin, velocity, target, seconds = planThrow(
+		character,
+		hands,
+		if aimed then aimed:GetPivot().Position else aimPoint,
+		CarryRules.Speed,
+		CarryRules.Range,
+		aimed ~= nil
+	)
+	announce({
+		abilityId = "carThrow",
+		hitCount = 0,
+		effectOrigin = origin,
+		effectTarget = target,
+		effectVelocity = velocity,
+		effectSeconds = seconds,
+		weapon = kind,
+	})
+	task.delay(seconds, function()
+		if self._roundService:GetPhase() == "Active" then
+			local hitCount = self:_landThrow(player, character, target, CAR)
+			announce({ abilityId = "carHit", hitCount = hitCount })
+		end
+	end)
+end
+
+function CombatService:_dropCar(player: Player, character: Model?)
+	if character and self._carried[character] then
+		self._carried[character] = nil
+		self:_broadcastEffect(player, player.UserId, {
+			accepted = true,
+			abilityId = "carDrop",
+			sequence = 0,
+			hitCount = 0,
+		})
+	end
+end
+
+function CombatService:_performGrab(
+	player: Player,
+	sequence: number,
+	requestedCar: any,
+	requestedKind: any
+)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before picking up a car")
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	local reason = nil :: string?
+	if self._roundService:GetPhase() ~= "Active" then
+		reason = "round_inactive"
+	elseif not character or not rootPart then
+		reason = "invalid_character"
+	elseif self._carried[character] or self._beamSessions[player] or now < state.plantedUntil then
+		reason = "busy"
+	elseif not isReady(state.lastCar, CarryRules.CooldownSeconds, now) then
+		reason = "cooldown"
+	elseif
+		not CarryRules.IsCar(requestedKind)
+		or not MathValidation.IsFiniteVector3(requestedCar)
+		or not CarryRules.CanReach(feetOf(character, rootPart), requestedCar)
+		or not CarryRules.IsOnAnyStreet(WorldPlan.Get().streets, requestedCar)
+	then
+		reason = "no_car"
+	end
+	if reason or not character or not rootPart then
+		self:_refuse(player, "carGrab", sequence, reason)
+		return
+	end
+	state.lastCar = nextUse(state.lastCar, CarryRules.CooldownSeconds, now)
+	state.plantedUntil = now + CarryRules.LiftSeconds - 0.15
+	self._carried[character] = {
+		kind = requestedKind,
+		readyAt = now + CarryRules.LiftSeconds - COOLDOWN_GRACE_SECONDS * 2,
+	}
+	self:_sendResult(player, {
+		accepted = true,
+		abilityId = "carLift",
+		sequence = sequence,
+		hitCount = 0,
+		effectOrigin = requestedCar,
+		weapon = requestedKind,
+	})
+end
+
+function CombatService:_performThrow(player: Player, sequence: number, requestedPoint: any)
+	local character, rootPart = self:_getLivingCharacter(player)
+	local carried: Carried? = if character then self._carried[character] else nil
+	if
+		not character
+		or not rootPart
+		or not carried
+		or os.clock() < carried.readyAt
+		or self._roundService:GetPhase() ~= "Active"
+	then
+		self:_refuse(player, "carThrow", sequence, if carried then "busy" else "no_car")
+		return
+	end
+	self._carried[character] = nil
+	self:_throwCar(
+		player,
+		character,
+		rootPart,
+		carried.kind,
+		validAimPoint(rootPart, requestedPoint)
+			or rootPart.Position + rootPart.CFrame.LookVector * 160,
+		function(result)
+			result.accepted = true
+			result.sequence = sequence
+			self:_sendResult(player, result)
+		end
+	)
 end
 
 -- The second special of whichever kaiju has one that is not a quake.
@@ -2224,6 +2397,43 @@ function CombatService:AiBarrage(
 	return Config.Combat.BarrageWindupSeconds + rocks * Config.Combat.BarrageIntervalSeconds
 end
 
+-- Picks a car up at `from`, holds it up for all to see, then throws it at whatever
+-- `getAim` says by then. Returns how long that takes.
+function CombatService:AiCar(
+	character: Model,
+	rootPart: BasePart,
+	from: Vector3,
+	kind: string,
+	getAim: () -> Vector3?
+): number
+	local function announce(result: any)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end
+	local seconds = CarryRules.LiftSeconds + CarryRules.AiHoldSeconds
+	local toward = (getAim() or from) - rootPart.Position
+	local threatId = publishThreat(
+		"Beam",
+		rootPart.Position,
+		if toward.Magnitude > 1 then toward.Unit else rootPart.CFrame.LookVector,
+		CarryRules.Splash,
+		CarryRules.Range,
+		seconds + 0.6
+	)
+	announce({ abilityId = "carLift", hitCount = 0, effectOrigin = from, weapon = kind })
+	task.delay(seconds, function()
+		clearThreat(threatId)
+		local aim = getAim()
+		if aim and self:_canAct(character) then
+			self:_throwCar(nil, character, rootPart, kind, aim, announce)
+		else
+			announce({ abilityId = "carDrop", hitCount = 0 })
+		end
+	end)
+	return seconds + 0.4
+end
+
 function CombatService:AiBeam(
 	character: Model,
 	rootPart: BasePart,
@@ -2314,6 +2524,9 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 	if typeof(sequence) ~= "number" or sequence % 1 ~= 0 or sequence < 1 then
 		return
 	end
+	if NEEDS_HANDS[abilityId] then
+		self:_dropCar(player, player.Character)
+	end
 	if abilityId == "humanFire" then
 		self:_performHumanFire(player, sequence, payload.aimDirection, payload.aimPoint)
 	elseif abilityId == "weapon" then
@@ -2334,6 +2547,10 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		self:_performBarrage(player, sequence, payload.aimPoint)
 	elseif abilityId == "brood" then
 		self:_performBrood(player, sequence)
+	elseif abilityId == "carGrab" then
+		self:_performGrab(player, sequence, payload.car, payload.kind)
+	elseif abilityId == "carThrow" then
+		self:_performThrow(player, sequence, payload.aimPoint)
 	elseif abilityId == "guide" then
 		self._turretService:GuideHandRockets(player, payload.aimPoint)
 	end
@@ -2503,6 +2720,7 @@ function CombatService:Stop()
 	table.clear(self._rateStates)
 	table.clear(self._lastContactDamage)
 	table.clear(self._beamSessions)
+	table.clear(self._carried)
 	clearThreat(nil)
 	self._contactAccumulator = 0
 end

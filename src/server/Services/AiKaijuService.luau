@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
@@ -162,6 +163,7 @@ function AiKaijuService.new(
 	self._nextSmashAt = 0
 	self._nextSpecialAt = 0
 	self._nextPowerAt = 0
+	self._nextCarAt = 0
 	self._nextBroodAt = 0
 	self._nextChargeAt = 0
 	self._nextCommanderAt = 0
@@ -560,6 +562,7 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headSta
 	self._nextSmashAt = self._busyUntil
 	self._nextSpecialAt = self._busyUntil + 10
 	self._nextPowerAt = self._busyUntil + 16
+	self._nextCarAt = self._busyUntil + 12
 	self._nextBroodAt = self._busyUntil + 40
 	self._nextChargeAt = self._busyUntil + 6
 	self._nextCommanderAt = self._busyUntil
@@ -1448,6 +1451,57 @@ function AiKaijuService:_usePower(
 	return true
 end
 
+-- Picks up a car, if it is standing in a street, and throws it at whoever is worst
+-- to have around and out of reach of its fists.
+function AiKaijuService:_throwCar(
+	body: Body,
+	threats: { KaijuMind.ThreatObs },
+	now: number
+): boolean
+	local position = body.root.Position
+	-- Nothing to throw or to throw at: look again in a moment.
+	self._nextCarAt = now + 1.5
+	local best: KaijuMind.ThreatObs?, most = nil, 0
+	for _, threat in threats do
+		local distance = flat(threat.position - position).Magnitude
+		if
+			distance > CarryRules.AiNearest
+			and distance < CarryRules.AiFurthest
+			and not threat.hasSpawnShield
+		then
+			local worth = (10 + threat.dps) * (if threat.recentlyFiredAtKaiju then 2 else 1)
+			if worth > most then
+				best, most = threat, worth
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	local target: KaijuMind.ThreatObs = best
+	local feet = position - Vector3.new(0, body.root.Size.Y / 2 + body.humanoid.HipHeight, 0)
+	local car = CarryRules.NearestKerb(WorldPlan.Get().streets, feet)
+	if not car or not self:_canSee(body.model, target.position) then
+		return false
+	end
+	local flight = (target.position - position).Magnitude / CarryRules.Speed
+	local miss = CarryRules.Splash * 0.6
+	local error =
+		Vector3.new(self._random:NextNumber(-miss, miss), 0, self._random:NextNumber(-miss, miss))
+	local function getAim(): Vector3?
+		local live, velocity = self:_resolveLiveTarget(target.id, os.clock())
+		return (live or target.position) + velocity * math.min(flight, 1.6) + error
+	end
+	local facing = flat(target.position - position)
+	if facing.Magnitude > 0.1 then
+		self._facing = facing.Unit
+	end
+	self._nextCarAt = now + CarryRules.AiCooldownSeconds * self._random:NextNumber(0.85, 1.3)
+	local kind = CarryRules.Cars[self._random:NextInteger(1, #CarryRules.Cars)]
+	self._busyUntil = now + self._combatService:AiCar(body.model, body.root, car, kind, getAim)
+	return true
+end
+
 function AiKaijuService:_think(body: Body, now: number, dt: number)
 	local mind = self._mind
 	if not mind then
@@ -1521,9 +1575,11 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 
 	if
 		decision.mode ~= "CallOut"
-		and now >= self._nextPowerAt
 		and now >= self._staggeredUntil
-		and self:_usePower(body, threats, now)
+		and (
+			(now >= self._nextPowerAt and self:_usePower(body, threats, now))
+			or (now >= self._nextCarAt and self:_throwCar(body, threats, now))
+		)
 	then
 		self._desiredMove = Vector3.zero
 		self._stuckAt = now

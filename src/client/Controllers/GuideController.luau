@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Bar = require(script.Parent.Parent.Bar)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
@@ -319,6 +320,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		specialName = kind.specialLabel,
 		powerName = kind.powerLabel,
 		hasUsedPower = self._hasUsedPower,
+		canTakeCar = player:GetAttribute(CarryRules.NearAttribute) == true,
+		hasThrownCar = self._hasThrownCar,
 		canCallBrood = BroodContract.Problem(
 			numberOn(player, BroodContract.PlayerAttribute.Energy, 0),
 			numberOn(player, BroodContract.PlayerAttribute.Alive, 0)
@@ -573,6 +576,8 @@ function GuideController:Start()
 					or result.abilityId == "whirlpool"
 				then
 					self._hasUsedPower = true
+				elseif result.abilityId == "carThrow" then
+					self._hasThrownCar = true
 				elseif result.abilityId == "brood" then
 					self._hasCalledBrood = true
 				end

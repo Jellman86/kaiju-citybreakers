@@ -1124,3 +1124,23 @@ KETUK: JAGA","{1:int}/{2:int} ユニット攻撃中
 ,EVOLVE NOW,An evolution can be chosen,,¡EVOLUCIONA YA!,EVOLUA AGORA!,ÉVOLUE !,JETZT ENTWICKELN!,EVOLVI ORA!,EWOLUUJ TERAZ!,ŞİMDİ EVRİMLEŞ!,EVOLUSI SEKARANG!,進化しよう！,지금 진화!
 ,FULLY EVOLVED,Every evolution has been won,,EVOLUCIÓN MÁXIMA,EVOLUÇÃO MÁXIMA,ÉVOLUTION MAX,VOLL ENTWICKELT,EVOLUZIONE MASSIMA,PEŁNA EWOLUCJA,EVRİM TAMAM,EVOLUSI PENUH,進化MAX,최대 진화
 ,NEXT EVOLUTION • Smash buildings for {1:int} more energy,Header over the cards of what a kaiju could choose next,NEXT EVOLUTION • Smash buildings for 50 more energy,PRÓXIMA EVOLUCIÓN • Destruye edificios: faltan {1:int} de energía,PRÓXIMA EVOLUÇÃO • Destrua prédios: faltam {1:int} de energia,PROCHAINE ÉVOLUTION • Casse des bâtiments : encore {1:int} d'énergie,NÄCHSTE ENTWICKLUNG • Zerstöre Gebäude: noch {1:int} Energie,PROSSIMA EVOLUZIONE • Distruggi edifici: mancano {1:int} energia,NASTĘPNA EWOLUCJA • Niszcz budynki: brakuje {1:int} energii,SONRAKİ EVRİM • Binaları yık: {1:int} enerji daha,EVOLUSI BERIKUTNYA • Hancurkan gedung: {1:int} energi lagi,次の進化 • ビルをこわそう：あと{1:int}エネルギー,다음 진화 • 건물을 부수세요: 에너지 {1:int} 더 필요
+,GRAB CAR,Kaiju button; pick a car up off the street,,COGER COCHE,PEGAR CARRO,PRENDRE VOITURE,AUTO GREIFEN,PRENDI AUTO,CHWYĆ AUTO,ARABA KAP,AMBIL MOBIL,車をつかむ,차 집기
+,THROW,Kaiju button; throw the car it is holding,,LANZAR,JOGAR,LANCER,WERFEN,LANCIA,RZUĆ,FIRLAT,LEMPAR,投げる,던지기
+,"GRAB CAR
+NONE NEAR",Kaiju button; no car is close enough,,"COGER COCHE
+NINGUNO CERCA","PEGAR CARRO
+NENHUM PERTO","PRENDRE VOITURE
+AUCUNE PROCHE","AUTO GREIFEN
+KEINS NAH","PRENDI AUTO
+NESSUNA VICINO","CHWYĆ AUTO
+BRAK W POBLIŻU","ARABA KAP
+YAKINDA YOK","AMBIL MOBIL
+TAK ADA","車をつかむ
+近くにない","차 집기
+근처에 없음"
+,THROW A CAR,Kaiju guide title,,LANZA UN COCHE,JOGUE UM CARRO,LANCE UNE VOITURE,WIRF EIN AUTO,LANCIA UN'AUTO,RZUĆ AUTEM,ARABA FIRLAT,LEMPAR MOBIL,車を投げよう,차를 던져 보세요
+,"Go near a car and {1:translate}. Aim, then do it again to throw.",Guide detail; {1} is the button to press,,Acércate a un coche y {1:translate}. Apunta y repite para lanzarlo.,Chegue perto de um carro e {1:translate}. Mire e repita para jogar.,"Approche une voiture et {1:translate}. Vise, puis recommence pour la lancer.","Geh zu einem Auto und {1:translate}. Ziele und mach es nochmal, um zu werfen.","Vicino a un'auto, {1:translate}. Mira e rifallo per lanciarla.","Podejdź do auta i {1:translate}. Wyceluj i zrób to znowu, by rzucić.","Bir arabaya yaklaş ve {1:translate}. Nişan al, fırlatmak için tekrarla.","Dekati mobil dan {1:translate}. Bidik, lalu ulangi untuk melempar.",車のそばでつかもう（{1:translate}）。ねらって、もう一度で投げるよ。,차 가까이에서 잡으세요({1:translate}). 조준하고 다시 누르면 던져요.
+,press T,Car mid-sentence,,pulsa T,aperte T,appuie sur T,drück T,premi T,naciśnij T,T bas,tekan T,T を押す,T 누르기
+,press Y,Car mid-sentence,,pulsa Y,aperte Y,appuie sur Y,drück Y,premi Y,naciśnij Y,Y bas,tekan Y,Y を押す,Y 누르기
+,press TRIANGLE,Car mid-sentence,,pulsa TRIANGLE,aperte TRIANGLE,appuie sur TRIANGLE,drück TRIANGLE,premi TRIANGLE,naciśnij TRIANGLE,TRIANGLE bas,tekan TRIANGLE,TRIANGLE を押す,TRIANGLE 누르기
+,tap GRAB CAR,Car mid-sentence,,toca COGER COCHE,toque em PEGAR CARRO,touche PRENDRE VOITURE,tipp AUTO GREIFEN,tocca PRENDI AUTO,stuknij CHWYĆ AUTO,ARABA KAP tuşuna dokun,ketuk AMBIL MOBIL,「車をつかむ」をタップ,'차 집기' 탭

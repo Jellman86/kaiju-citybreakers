@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 
@@ -18,6 +19,8 @@ type Pose = {
 	shoulder: Vector3,
 	elbow: Vector3,
 	wrist: Vector3,
+	-- How far the left arm stays out of it, from 0 to 1.
+	spare: number,
 }
 type Key = { at: number, pose: Pose, ease: (alpha: number) -> number }
 type Clip = { keys: { Key }, impactAt: number?, holdAt: number? }
@@ -35,6 +38,8 @@ export type ClipName =
 	| "Raise"
 	| "TossLeft"
 	| "TossRight"
+	| "Grab"
+	| "Hurl"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -56,9 +61,11 @@ local function pose(
 	neck: Vector3,
 	shoulder: Vector3,
 	elbow: Vector3,
-	wrist: Vector3?
+	wrist: Vector3?,
+	spare: number?
 ): Pose
 	return table.freeze({
+		spare = spare or 0,
 		waist = waist,
 		neck = neck,
 		shoulder = shoulder,
@@ -91,6 +98,8 @@ local QUAKE_UP = pose(v3(22, 0, 0), v3(14, 0, 0), v3(138, 0, 16), v3(16, 0, 0), 
 local QUAKE_DOWN = pose(v3(-46, 0, 0), v3(34, 0, 0), v3(42, 0, 10), v3(0, 0, 0), v3(20, 0, 0))
 
 local LIFTED = pose(v3(12, 0, 0), v3(8, 0, 0), v3(120, 0, 34), v3(34, 0, 0))
+-- A car up on one fist, beside its head.
+local CARRYING = pose(v3(5, -8, 0), v3(2, 6, 0), v3(150, 0, 16), v3(22, 0, 0), v3(-20, 0, 0), 0.9)
 -- One shoulder, then the other: thrown from the waist, then back up for the next.
 local function toss(side: number): Clip
 	return {
@@ -236,6 +245,40 @@ local CLIPS: { [string]: Clip } = {
 		},
 	},
 	TossLeft = toss(-1),
+	-- Stoops for a car and brings it up in one hand, then carries it like that.
+	Grab = {
+		holdAt = CarryRules.LiftSeconds,
+		keys = {
+			{
+				at = CarryRules.LiftSeconds * 0.38,
+				pose = pose(v3(-50, 26, 0), v3(32, -14, 0), v3(62, 0, 4), v3(4, 0, 0), nil, 0.6),
+				ease = easeOut,
+			},
+			{ at = CarryRules.LiftSeconds, pose = CARRYING, ease = smooth },
+			{ at = CarryRules.LiftSeconds + 0.4, pose = REST, ease = smooth },
+		},
+	},
+	-- Off it goes, with everything from the waist up.
+	Hurl = {
+		keys = {
+			{
+				at = 0.07,
+				pose = pose(v3(18, -26, 0), v3(8, 18, 0), v3(164, 0, 18), v3(40, 0, 0), nil, 0.7),
+				ease = easeOut,
+			},
+			{
+				at = 0.2,
+				pose = pose(v3(-32, 36, 0), v3(20, -22, 0), v3(62, 0, 0), v3(2, 0, 0), nil, 0.9),
+				ease = easeIn,
+			},
+			{
+				at = 0.36,
+				pose = pose(v3(-30, 34, 0), v3(18, -20, 0), v3(50, 0, 4), v3(4, 0, 0), nil, 0.9),
+				ease = smooth,
+			},
+			{ at = 0.8, pose = REST, ease = smooth },
+		},
+	},
 	TossRight = toss(1),
 	Quake = {
 		impactAt = combat.QuakeWindupSeconds,
@@ -270,6 +313,7 @@ local CLIPS: { [string]: Clip } = {
 
 local function blend(from: Pose, to: Pose, alpha: number): Pose
 	return {
+		spare = from.spare + (to.spare - from.spare) * alpha,
 		waist = from.waist:Lerp(to.waist, alpha),
 		neck = from.neck:Lerp(to.neck, alpha),
 		shoulder = from.shoulder:Lerp(to.shoulder, alpha),
@@ -378,15 +422,16 @@ function KaijuPoser:_apply(rig: Rig, current: Pose)
 
 	for _, side in { "Left", "Right" } do
 		local sign = if side == "Left" then -1 else 1
+		local share = if side == "Left" then 1 - current.spare else 1
 		local upperName, lowerName, handName = `{side}UpperArm`, `{side}LowerArm`, `{side}Hand`
 		local upper = carried(torso, "UpperTorso", upperName)
-			* about(joint(upperName, 0.4), turn(current.shoulder, sign))
+			* about(joint(upperName, 0.4), turn(current.shoulder * share, sign))
 		move(upperName, upper)
 		local lower = carried(upper, upperName, lowerName)
-			* about(joint(lowerName, 0.45), turn(current.elbow, sign))
+			* about(joint(lowerName, 0.45), turn(current.elbow * share, sign))
 		move(lowerName, lower)
 		local hand = carried(lower, lowerName, handName)
-			* about(joint(handName, 0.5), turn(current.wrist, sign))
+			* about(joint(handName, 0.5), turn(current.wrist * share, sign))
 		move(handName, hand)
 	end
 end

@@ -72,6 +72,9 @@ export type KaijuState = {
 	specialName: string,
 	powerName: string,
 	hasUsedPower: boolean,
+	-- Whether a car could be picked up, or is in its hands, and whether one was thrown.
+	canTakeCar: boolean,
+	hasThrownCar: boolean,
 	-- Whether there is energy to call hatchlings with, and whether it has been done.
 	canCallBrood: boolean,
 	hasCalledBrood: boolean,
@@ -136,6 +139,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		special = "Tap",
 		power = "Tap",
 		brood = "Tap PACK",
+		car = "Tap GRAB CAR",
 		walk = "Drag with your left thumb",
 		pick = "Tap a card",
 	}),
@@ -149,6 +153,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		special = "Press R",
 		power = "Press F",
 		brood = "Press G",
+		car = "Press T",
 		walk = "Hold W",
 		pick = "Press 1, 2 or 3",
 	}),
@@ -162,6 +167,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		special = "Press X",
 		power = "Press RB",
 		brood = "Press LB",
+		car = "Press Y",
 		walk = "Push the left stick",
 		pick = "Press D-pad left, down or right",
 	}),
@@ -175,6 +181,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		special = "Press SQUARE",
 		power = "Press R1",
 		brood = "Press L1",
+		car = "Press TRIANGLE",
 		walk = "Push the left stick",
 		pick = "Press D-pad left, down or right",
 	}),
@@ -518,6 +525,12 @@ function GuideRules.Kaiju(state: KaijuState): Step
 				then `Aim at a group, then {lowerFirst(usePower)}. It drags them in.`
 				else `{usePower}. It knocks missiles away and stops guns for a moment.`,
 		}
+	elseif state.canTakeCar and not state.hasThrownCar and isLearning then
+		return {
+			id = "car",
+			title = "THROW A CAR",
+			detail = `Go near a car and {lowerFirst(controls.car)}. Aim, then do it again to throw.`,
+		}
 	elseif state.canCallBrood and not state.hasCalledBrood then
 		return {
 			id = "brood",
@@ -580,6 +593,8 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 		return state.hasUsedSpecial
 	elseif id == "power" then
 		return state.hasUsedPower
+	elseif id == "car" then
+		return state.hasThrownCar
 	elseif id == "brood" then
 		return state.hasCalledBrood
 	elseif id == "charge" then

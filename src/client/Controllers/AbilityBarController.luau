@@ -1,6 +1,6 @@
 --!strict
 
--- The kaiju's five attacks, their buttons, and how long until each is ready.
+-- The kaiju's six attacks, their buttons, and how long until each is ready.
 -- Touch screens already have this on the round buttons, so this is for a keyboard
 -- or a gamepad, where nothing else says which key does what.
 local Players = game:GetService("Players")
@@ -22,7 +22,7 @@ local MUTED = rgb(150, 164, 184)
 local CYAN = rgb(53, 225, 211)
 local REFRESH_SECONDS = 0.08
 local SLOT_WIDTH = 122
-local SLOT_COUNT = 5
+local SLOT_COUNT = 6
 
 local player = Players.LocalPlayer
 

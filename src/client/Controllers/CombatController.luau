@@ -12,6 +12,8 @@ local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
+local CarryVisual = require(script.Parent.Parent.Effects.CarryVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -45,6 +47,7 @@ export type Ability = {
 local KEY = Enum.KeyCode
 -- Slow enough to leave the server room for the shots fired meanwhile.
 local GUIDE_SECONDS = 0.2
+local CAR_LOOK_SECONDS = 0.12
 local combat = Config.Combat
 local player = Players.LocalPlayer
 
@@ -70,6 +73,8 @@ local function cooldownOf(id: string): number
 		return if kind.special == "Barrage"
 			then combat.BarrageCooldownSeconds
 			else combat.BeamCooldownSeconds
+	elseif id == "car" then
+		return CarryRules.CooldownSeconds
 	elseif id == "power" then
 		return if kind.power == "Quake"
 			then combat.QuakeCooldownSeconds
@@ -88,14 +93,17 @@ local SLOTS: { [string]: string } = {
 	quake = "power",
 	power = "power",
 	brood = "brood",
+	carGrab = "car",
 }
 
 function CombatController.new(
 	abilityRequestRemote: RemoteEvent,
 	abilityResultRemote: RemoteEvent,
-	aimController: any
+	aimController: any,
+	cityDecorController: any
 )
 	local self = setmetatable({}, CombatController)
+	self._cityDecorController = cityDecorController
 	self._abilityRequestRemote = abilityRequestRemote
 	self._abilityResultRemote = abilityResultRemote
 	self._aimController = aimController
@@ -107,6 +115,12 @@ function CombatController.new(
 	self._beamFiresAt = 0
 	self._beamRumble = 0
 	self._beamSentAt = 0
+	-- The car in its hands, the one it could pick up, and what marks that one.
+	self._carriedAt = nil :: number?
+	self._carSequence = 0
+	self._carInReach = nil :: BasePart?
+	self._carMark = nil :: Highlight?
+	self._carClock = 0
 	self._guideUntil = -math.huge
 	self._guidedAt = 0
 	self._walkSpeed = nil :: number?
@@ -146,6 +160,10 @@ function CombatController:_use(id: string): boolean
 		return false
 	end
 	self._usedAt[id] = os.clock()
+	if id ~= "car" and id ~= "brood" then
+		-- Everything else takes that hand.
+		self:_letGo()
+	end
 	return true
 end
 
@@ -688,12 +706,138 @@ function CombatController:_callBrood()
 	end
 	self._abilityRequestRemote:FireServer({ abilityId = "brood", sequence = self:_nextSequence() })
 	if player.Character then
-		self._poser:Play(player.Character, "Roar")
+		if not self:_isCarrying() then
+			self._poser:Play(player.Character, "Roar")
+		end
 		local root = player.Character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			Sfx.Roar(KaijuRoster.Of(player.Character).id, root.Position)
 		end
 	end
+end
+
+-- Cars -----------------------------------------------------------------------
+
+function CombatController:_feet(): Vector3?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+		return nil
+	end
+	return root.Position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
+end
+
+function CombatController:_isCarrying(): boolean
+	return self._carriedAt ~= nil
+end
+
+function CombatController:_letGo()
+	if self._carriedAt then
+		self._carriedAt = nil
+		self._poser:Release()
+		if player.Character then
+			CarryVisual.Drop(player.Character)
+		end
+	end
+end
+
+-- Looks for a car to pick up, and marks it so everybody can see which one.
+function CombatController:_lookForCar()
+	local feet = self:_feet()
+	local camera = workspace.CurrentCamera
+	local car: BasePart? = nil
+	if
+		feet
+		and camera
+		and not self._carriedAt
+		and self._beamSequence == nil
+		and self:_remaining("car") <= 0
+	then
+		car = self._cityDecorController:FindCar(feet, camera.CFrame.LookVector)
+	end
+	self._carInReach = car
+	player:SetAttribute(CarryRules.NearAttribute, car ~= nil or self._carriedAt ~= nil)
+	local mark = self._carMark
+	if car and not mark then
+		mark = Instance.new("Highlight")
+		mark.Name = "CarInReach"
+		mark.FillTransparency = 0.82
+		mark.OutlineTransparency = 0.05
+		mark.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		mark.Parent = player:WaitForChild("PlayerGui")
+		self._carMark = mark
+	end
+	if mark then
+		mark.Enabled = car ~= nil
+		if car then
+			mark.Adornee = car
+			mark.FillColor = Color3.fromRGB(255, 209, 74)
+			mark.OutlineColor = Color3.fromRGB(255, 209, 74)
+		end
+	end
+end
+
+function CombatController:_forgetCar()
+	player:SetAttribute(CarryRules.NearAttribute, nil)
+	self._carriedAt = nil
+	self._carInReach = nil
+	if self._carMark then
+		self._carMark:Destroy()
+		self._carMark = nil
+	end
+end
+
+function CombatController:_car()
+	if self._carriedAt then
+		self:_throwCar()
+		return
+	end
+	local character = player.Character
+	local car = self._carInReach
+	if not character or not car or not car.Parent or not self:_use("car") then
+		return
+	end
+	local kind, frame = car.Name, car.CFrame
+	local sequence = self:_nextSequence()
+	self._predictedSmash = nil
+	self._carSequence = sequence
+	self._carriedAt = os.clock()
+	self._cityDecorController:TakeCar(frame.Position, 2)
+	self._abilityRequestRemote:FireServer({
+		abilityId = "carGrab",
+		sequence = sequence,
+		car = frame.Position,
+		kind = kind,
+	})
+	self:_plant(CarryRules.LiftSeconds * 0.8)
+	CarryVisual.Lift(character, kind, frame)
+	self._poser:Play(character, "Grab")
+	self:_lookForCar()
+end
+
+function CombatController:_throwCar()
+	local character = player.Character
+	-- Not before it is all the way up.
+	if
+		not character
+		or not self._carriedAt
+		or os.clock() - self._carriedAt < CarryRules.LiftSeconds
+	then
+		return
+	end
+	self._carriedAt = nil
+	-- Keeping the button down does not turn the throw into a punch.
+	self._usedAt.smash = os.clock()
+	self._aimController:FaceFor(0.7)
+	self._abilityRequestRemote:FireServer({
+		abilityId = "carThrow",
+		sequence = self:_nextSequence(),
+		aimPoint = self._aimController:GetAimPoint(),
+	})
+	self._poser:Play(character, "Hurl")
+	self:_pulseCamera(7, 0.07, 0.35)
+	CameraShake.Add(0.2)
 end
 
 -- Every attack this kaiju has, for whoever draws them.
@@ -707,6 +851,7 @@ function CombatController:GetAbilities(): { Ability }
 			{ "special", kind.specialLabel },
 			{ "power", kind.powerLabel },
 			{ "brood", kind.broodLabel },
+			{ "car", if self:_isCarrying() then "THROW" else "GRAB CAR" },
 		}
 	do
 		local id = entry[1]
@@ -714,20 +859,27 @@ function CombatController:GetAbilities(): { Ability }
 			id = id,
 			label = entry[2],
 			-- A smash is always nearly ready; counting it down only flickers.
-			wait = if id == "smash" then 0 else self:_remaining(id),
+			wait = if id == "smash" or (id == "car" and self:_isCarrying())
+				then 0
+				else self:_remaining(id),
 			length = cooldownOf(id),
 			problem = if id == "brood"
 				then BroodContract.Problem(
 					number(BroodContract.PlayerAttribute.Energy),
 					number(BroodContract.PlayerAttribute.Alive)
 				)
+				elseif
+					id == "car"
+					and not self:_isCarrying()
+					and not self._carInReach
+				then "NONE NEAR"
 				else nil,
 		})
 	end
 	return list
 end
 
-function CombatController:_step(_dt: number)
+function CombatController:_step(dt: number)
 	local pad = self._pad
 	if not pad then
 		return
@@ -740,9 +892,19 @@ function CombatController:_step(_dt: number)
 		pad:SetWait("fire", if self:GetWeaponWait() > 0.5 then (self:GetWeaponWait()) else 0)
 		return
 	end
-	if pad:IsDown("smash") then
+	if pad:IsDown("smash") and not self:_isCarrying() then
 		self:_smash()
 	end
+	self._carClock += dt
+	if self._carClock >= CAR_LOOK_SECONDS then
+		self._carClock = 0
+		self:_lookForCar()
+	end
+	pad:SetLabel("car", if self:_isCarrying() then "THROW" else "GRAB CAR")
+	pad:SetEnabled(
+		"car",
+		self:_isCarrying() or self._carInReach ~= nil or self:_remaining("car") > 0
+	)
 	for _, ability in self:GetAbilities() do
 		if ability.id ~= "smash" then
 			pad:SetWait(ability.id, ability.wait)
@@ -831,7 +993,11 @@ function CombatController:_bind()
 			color = color.Fire,
 			quiet = true,
 			pressed = function()
-				self:_smash()
+				if self:_isCarrying() then
+					self:_throwCar()
+				else
+					self:_smash()
+				end
 			end,
 		},
 		{
@@ -860,7 +1026,7 @@ function CombatController:_bind()
 			id = "power",
 			label = kind.powerLabel,
 			keys = { KEY.F },
-			pad = { KEY.ButtonR1, KEY.ButtonY },
+			pad = { KEY.ButtonR1 },
 			color = color.Move,
 			quiet = true,
 			pressed = function()
@@ -876,6 +1042,17 @@ function CombatController:_bind()
 			quiet = true,
 			pressed = function()
 				self:_callBrood()
+			end,
+		},
+		{
+			id = "car",
+			label = "GRAB CAR",
+			keys = { KEY.T },
+			pad = { KEY.ButtonY },
+			color = Color3.fromRGB(214, 160, 32),
+			quiet = true,
+			pressed = function()
+				self:_car()
 			end,
 		},
 	})
@@ -898,6 +1075,10 @@ end
 function CombatController:_unbind()
 	self._predictedSmash = nil
 	self:_endBeam()
+	if self._carriedAt and player.Character then
+		CarryVisual.Drop(player.Character)
+	end
+	self:_forgetCar()
 	self._poser:Reset()
 	self:_destroyReticle()
 	Sights.Set(false)
@@ -921,7 +1102,18 @@ function CombatController:_refused(result: AbilityResult)
 	if slot and result.reason ~= "cooldown" then
 		self._usedAt[slot] = nil
 	end
-	if result.abilityId == "beam" or result.abilityId == "barrage" then
+	if result.abilityId == "carGrab" and result.sequence == self._carSequence then
+		self._carriedAt = nil
+		self._poser:Reset()
+		if player.Character then
+			CarryVisual.Cancel(player.Character)
+		end
+	elseif result.abilityId == "carThrow" then
+		self:_letGo()
+		if player.Character then
+			CarryVisual.Drop(player.Character)
+		end
+	elseif result.abilityId == "beam" or result.abilityId == "barrage" then
 		self:_endBeam()
 	elseif result.abilityId == "quake" or result.abilityId == "power" then
 		self._plantedUntil = -math.huge
@@ -976,6 +1168,21 @@ function CombatController:_landed(result: AbilityResult)
 			target,
 			result.effectSeconds or 1
 		)
+	elseif
+		id == "carThrow"
+		and target
+		and result.effectOrigin
+		and result.effectVelocity
+		and result.weapon
+	then
+		CarryVisual.Throw(
+			player.Character,
+			result.weapon,
+			result.effectOrigin,
+			result.effectVelocity,
+			target,
+			result.effectSeconds or 1
+		)
 	elseif id == "humanFire" and result.effectOrigin and target then
 		CombatVisuals.CommanderShot(
 			result.weapon,
@@ -1018,6 +1225,7 @@ function CombatController:Start()
 		self._connections,
 		player.CharacterAdded:Connect(function()
 			self._walkSpeed = nil
+			self._carriedAt = nil
 			self:_endBeam()
 		end)
 	)

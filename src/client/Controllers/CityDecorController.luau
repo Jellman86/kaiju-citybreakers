@@ -8,6 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
@@ -243,8 +244,6 @@ local function isOutpost(street: WorldPlan.StreetPlan): boolean
 end
 
 -- Two lanes and two rows of parked cars have to fit side by side.
-local CAR_SCALE = 0.95
-local BUS_SCALE = 0.82
 -- Streets narrower than this belong to towns. They have a few parked cars and no
 -- traffic, and nothing on them is wide enough to pass a parked car.
 local TOWN_HALF_WIDTH = 13
@@ -271,7 +270,7 @@ local PARKED = {
 }
 
 local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random)
-	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], CAR_SCALE)
+	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], CarryRules.CarScale)
 	if not car then
 		return
 	end
@@ -1094,7 +1093,7 @@ function CityDecorController:_spawnCar()
 	local lane = laneFor(street, random:NextNumber() < 0.5)
 	local _, length = RoadKit.StreetFrame(street)
 	local travelled = random:NextNumber(0, math.max(0, length - 20))
-	local part = PropKit.Clone(kind, if kind == "Bus" then BUS_SCALE else CAR_SCALE)
+	local part = PropKit.Clone(kind, CarryRules.ScaleOf(kind))
 	if not part then
 		return
 	end
@@ -1387,6 +1386,78 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 	if #parts > 0 then
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+end
+
+-- The best car within a kaiju's reach, parked or driving: where it is, what it is, and
+-- the part it is drawn with. Nil when there is none.
+function CityDecorController:FindCar(feet: Vector3, look: Vector3): BasePart?
+	local best: BasePart?, bestScore = nil, math.huge
+	local function consider(part: BasePart)
+		local score = CarryRules.Score(feet, look, part.Position)
+		if score and score < bestScore then
+			best, bestScore = part, score
+		end
+	end
+	for _, car in self._cars do
+		if not car.wrecked then
+			consider(car.part)
+		end
+	end
+	for chunk in self._active do
+		if
+			#chunk.props > 0
+			and ((chunk.center - feet) * Vector3.new(1, 0, 1)).Magnitude
+				< chunk.reach + CarryRules.Reach
+		then
+			for _, prop in chunk.props do
+				if prop.kind == "Car" and not prop.crushed then
+					consider(prop.parts[1])
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Takes the car nearest to a place off the street, and says how it was standing.
+-- Traffic is not the same on every device, so there may be none.
+function CityDecorController:TakeCar(position: Vector3, reach: number): CFrame?
+	local found: CFrame? = nil
+	local nearest = reach
+	local take: (() -> ())? = nil
+	for index, car in self._cars do
+		local distance = (car.part.Position - position).Magnitude
+		if not car.wrecked and distance < nearest then
+			nearest, found = distance, car.part.CFrame
+			take = function()
+				-- Whoever is waiting behind it at a junction goes by this.
+				car.wrecked = true
+				car.part:Destroy()
+				table.remove(self._cars, index)
+			end
+		end
+	end
+	for chunk in self._active do
+		if ((chunk.center - position) * Vector3.new(1, 0, 1)).Magnitude > chunk.reach + reach then
+			continue
+		end
+		for _, prop in chunk.props do
+			if prop.kind == "Car" and not prop.crushed then
+				local distance = (prop.parts[1].Position - position).Magnitude
+				if distance < nearest then
+					nearest, found = distance, prop.parts[1].CFrame
+					take = function()
+						prop.crushed = true
+						prop.parts[1]:Destroy()
+					end
+				end
+			end
+		end
+	end
+	if take then
+		take()
+	end
+	return found
 end
 
 -- Every standing tree within `reach` of a place.

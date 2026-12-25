@@ -78,6 +78,8 @@ local function kaiju(changes: { [string]: any }): any
 		specialName = "Rocks",
 		powerName = "Quake",
 		hasUsedPower = false,
+		canTakeCar = false,
+		hasThrownCar = false,
 		canCallBrood = false,
 		hasCalledBrood = false,
 		evolutionReady = false,
@@ -261,6 +263,15 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 		{
 			id = "power",
 			state = kaiju({ settlementDistance = 20, hasBroken = true, hasUsedSpecial = true }),
+		},
+		{
+			id = "car",
+			state = kaiju({
+				hasBroken = true,
+				hasUsedSpecial = true,
+				canTakeCar = true,
+				canCallBrood = true,
+			}),
 		},
 		{
 			id = "brood",
