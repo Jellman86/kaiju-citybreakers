@@ -100,10 +100,7 @@ rojo plugin install
 ./scripts/check.sh
 ```
 
-Then either:
-
-- Open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studio and press Play, or
-- Run `rojo serve` and connect the Rojo plugin in Roblox Studio for live script sync.
+Then open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studio and press Play. For live script sync, run `rojo serve` and connect the Rojo plugin in Roblox Studio (note that `default.project.json` restricts `rojo serve` to the configured place via `servePlaceIds`).
 
 ## How it is tested
 
