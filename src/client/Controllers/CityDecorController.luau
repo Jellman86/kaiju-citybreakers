@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -902,10 +903,16 @@ local function crushProp(prop: Prop, giant: Vector3)
 	if prop.kind == "Car" then
 		local car = prop.parts[1]
 		Sfx.Play("Crunch", prop.position)
-		car.Size *= Vector3.new(1.12, 0.26, 1.08)
-		car.CFrame = CFrame.new(prop.position + Vector3.new(0, car.Size.Y / 2 + 0.2, 0))
-			* car.CFrame.Rotation
-			* CFrame.Angles(0, 0.4, 0.05)
+		local bent = if car:IsA("MeshPart") then CrumpleVisual.Tread(car) else nil
+		if bent then
+			prop.parts[1] = bent
+			bent.CFrame *= CFrame.Angles(0, 0.4, 0)
+		else
+			car.Size *= Vector3.new(1.12, 0.26, 1.08)
+			car.CFrame = CFrame.new(prop.position + Vector3.new(0, car.Size.Y / 2 + 0.2, 0))
+				* car.CFrame.Rotation
+				* CFrame.Angles(0, 0.4, 0.05)
+		end
 		DustPool.Burst(CFrame.new(prop.position + Vector3.new(0, 2, 0)), {
 			count = 5,
 			size = 6,
@@ -982,8 +989,18 @@ function CityDecorController:_crushStep()
 			then
 				car.wrecked = true
 				Sfx.Play("Crunch", car.part.Position)
-				car.part.Size *= Vector3.new(1.12, 0.26, 1.08)
-				car.part.CFrame *= CFrame.new(0, -car.height * 0.35, 0) * CFrame.Angles(0, 0.7, 0)
+				local bent = CrumpleVisual.Tread(car.part)
+				if bent then
+					car.part = bent
+					bent.CFrame *= CFrame.Angles(0, 0.7, 0)
+				else
+					car.part.Size *= Vector3.new(1.12, 0.26, 1.08)
+					car.part.CFrame *= CFrame.new(0, -car.height * 0.35, 0) * CFrame.Angles(
+						0,
+						0.7,
+						0
+					)
+				end
 			end
 		end
 
@@ -1633,6 +1650,12 @@ function CityDecorController:Start()
 		do
 			PropKit.Load(name)
 		end
+		-- Last, since nothing can be wrecked before it has been drawn.
+		task.spawn(function()
+			for _, kind in CarryRules.Cars do
+				PropKit.LoadBent(kind)
+			end
+		end)
 		local forestClock = 0
 		table.insert(
 			self._connections,

@@ -1481,7 +1481,9 @@ function AiKaijuService:_throwCar(
 	local target: KaijuMind.ThreatObs = best
 	local feet = position - Vector3.new(0, body.root.Size.Y / 2 + body.humanoid.HipHeight, 0)
 	local car = CarryRules.NearestKerb(WorldPlan.Get().streets, feet)
-	if not car or not self:_canSee(body.model, target.position) then
+	-- It is the target that must not count as standing in the way of itself.
+	local handle = self._threatHandles[target.id]
+	if not car or not handle or not self:_canSee(handle.model, target.position) then
 		return false
 	end
 	local flight = (target.position - position).Magnitude / CarryRules.Speed

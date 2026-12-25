@@ -12,6 +12,8 @@ local CameraShake = require(script.Parent.CameraShake)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CombatVisuals = require(script.Parent.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CrumpleRules = require(ReplicatedStorage.Shared.CrumpleRules)
+local CrumpleVisual = require(script.Parent.CrumpleVisual)
 local DustPool = require(script.Parent.DustPool)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -30,6 +32,9 @@ local GRIP = 0.32
 local RELEASE_SECONDS = 0.12
 local WRECK_SECONDS = 7
 local SINK_SECONDS = 0.8
+-- How hard it folds up against what it was thrown at, and then against the road.
+local IMPACT = 1
+local LANDING = 0.6
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
@@ -91,8 +96,18 @@ local function groundUnder(position: Vector3): Vector3?
 		table.insert(moving, vehicle)
 	end
 	groundParams.FilterDescendantsInstances = moving
-	local hit = Workspace:Raycast(position, Vector3.new(0, -260, 0), groundParams)
-	return if hit then hit.Position else nil
+	-- On a slope it may be inside the hill already.
+	for _, above in { 0, 16, 48 } do
+		local hit = Workspace:Raycast(
+			position + Vector3.new(0, above, 0),
+			Vector3.new(0, -260 - above, 0),
+			groundParams
+		)
+		if hit then
+			return hit.Position
+		end
+	end
+	return nil
 end
 
 function CarryVisual.IsHolding(character: Model?): boolean
@@ -157,12 +172,36 @@ function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
 	held[character] = { part = part, step = step, size = size }
 end
 
-local function flatten(part: MeshPart, ground: Vector3)
-	part.Size *= Vector3.new(1.1, 0.34, 1.06)
-	local _, yaw = part.CFrame:ToOrientation()
-	part.CFrame = CFrame.new(ground + Vector3.new(0, part.Size.Y / 2 - 0.2, 0))
-		* CFrame.Angles(0.07, yaw, -0.1)
-	part.Color = Color3.fromRGB(96, 88, 84)
+-- Down on whichever side it was coming down on: its wheels, its roof or a door.
+local function settle(part: MeshPart, ground: Vector3): MeshPart
+	local down = part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
+	local under = CrumpleRules.Underside(down)
+	local bent = CrumpleVisual.Hit(part, part.CFrame:VectorToWorldSpace(under), LANDING)
+	if not bent then
+		part.Size *= Vector3.new(1.1, 0.34, 1.06)
+		local _, yaw = part.CFrame:ToOrientation()
+		part.CFrame = CFrame.new(ground + Vector3.new(0, part.Size.Y / 2 - 0.2, 0))
+			* CFrame.Angles(0.07, yaw, -0.1)
+		return part
+	end
+	-- The turn that puts that side flat on the road, and no more turn than that.
+	local was = bent.CFrame:VectorToWorldSpace(under)
+	local axis = was:Cross(-Vector3.yAxis)
+	local turn = if axis.Magnitude > 0.001
+		then CFrame.fromAxisAngle(axis.Unit, was:Angle(-Vector3.yAxis))
+		else CFrame.identity
+	local tall = if under.Y ~= 0 then bent.Size.Y else bent.Size.X
+	-- That side has been pushed in, so the middle is nearer to the road than it was.
+	local middle = tall * (0.5 - CrumpleRules.Depth * LANDING * 0.8)
+	bent.CFrame = CFrame.new(ground + Vector3.new(0, middle, 0))
+		* CFrame.Angles(0.05, 0, -0.06)
+		* turn
+		* bent.CFrame.Rotation
+	return bent
+end
+
+local function burnOut(fresh: MeshPart, ground: Vector3)
+	local part = settle(fresh, ground)
 	for _, look in
 		{
 			{ image = FIRE, size = 4.5, rate = 26, life = 0.5, light = 0.9 },
@@ -203,7 +242,7 @@ local function flatten(part: MeshPart, ground: Vector3)
 				part:Destroy()
 				return
 			end
-			part.CFrame = from - Vector3.new(0, alpha * (part.Size.Y + 1), 0)
+			part.CFrame = from - Vector3.new(0, alpha * (part.Size.Y + 2), 0)
 		end)
 	end)
 end
@@ -230,7 +269,7 @@ local function fallAndBurn(part: MeshPart, from: CFrame)
 		connection:Disconnect()
 		if part.Parent then
 			Sfx.Play("Crunch", rest)
-			flatten(part, rest)
+			burnOut(part, rest)
 		end
 	end)
 end
@@ -299,7 +338,9 @@ function CarryVisual.Throw(
 		CameraShake.AddAt(target, 0.4, 320)
 		-- A little way back from whatever it hit, or it would be inside a wall.
 		local back = if flat.Magnitude > 0.1 then flat.Unit * 5 else Vector3.zero
-		fallAndBurn(part, CFrame.new(target - back + Vector3.new(0, 3, 0)) * part.CFrame.Rotation)
+		local blow = velocity + fall * 2 * seconds
+		local wreck = CrumpleVisual.Hit(part, blow, IMPACT) or part
+		fallAndBurn(wreck, CFrame.new(target - back + Vector3.new(0, 3, 0)) * wreck.CFrame.Rotation)
 	end)
 end
 

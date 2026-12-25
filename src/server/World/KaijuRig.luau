@@ -177,6 +177,13 @@ function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)
 	hull.CanTouch = false
 	hull.Massless = true
 	hull.CastShadow = false
+	-- Without this a character that is not its usual size blows up every part that is
+	-- put straight into it, on the players' side and not here: ten times too big, it
+	-- was a wall nobody could see, a hundred studs in front of the kaiju.
+	local original = Instance.new("Vector3Value")
+	original.Name = "OriginalSize"
+	original.Value = hull.Size / character:GetScale()
+	original.Parent = hull
 	hull.Parent = character
 	hull.CollisionGroup = PlayerRole.CollisionGroup.KaijuContact
 
