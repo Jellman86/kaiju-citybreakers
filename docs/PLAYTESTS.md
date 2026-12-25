@@ -1171,3 +1171,10 @@ Gemini Neon read everything since version 30 and reported seven problems. Each w
 - Every area attack fired at a gunship and a helicopter held overhead: each lost health once per attack. A helicopter held above an attack's reach lost none.
 - Weak-spot marks looked at as a commander on a simulated iPad and two phones: in front, behind, aimed at, damaged, broken. **Found there:** the name, worth and progress of a spot were never drawn, because Roblox does not draw what lies outside a floating sign's own box. Fixed and seen working.
 - **Not tested:** a real iPad or PlayStation, sounds, and whether anybody finds two hits for a gunship fair.
+
+### Review afterwards, in Studio only
+
+- An outside review (Neon) made 16 findings. All were checked against the code, found right and fixed. The worst: one area attack could destroy a full-health gunship, the evolved kaiju's smash passed over commanders on foot, and evolving in the middle of a smash lost the blow.
+- **Seen working after the fixes:** the largest form's smash hits a commander on foot (500 to 445 health). A gunship with 100 health loses 34 to a smash or thunder and 50 to a quake, charge or whirlpool. A hub helicopter goes down on the second blow and its pilot is thrown clear, alive. Fourteen smashes across three evolutions all landed. A car held while evolving stays held and can be thrown.
+- Three rounds of the heaviest effects at once held 60 frames a second on the Mac, slowest frame 19 ms. That says nothing certain about an iPad.
+- **Not tested:** Skybreaker Pulse against aircraft in play (unit test only), and the computer's kaiju attacking aircraft through a whole round.
