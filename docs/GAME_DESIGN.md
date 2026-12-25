@@ -4,7 +4,7 @@ Major design claims and provisional playtest gates are traced in [RESEARCH.md](R
 
 ## One-sentence pitch
 
-One player selected via a fair draw becomes a colossal original kaiju marching across a massive, vehicle-scale map to smash distinct cities and their unique cores, while three to four human commanders race to activate and place ground and rooftop turrets, upgrade defences with personal points, and directly pilot any allied turret, tank, fast transport, or helicopter to stop the monster.
+One player selected via a fair draw becomes a giant original kaiju marching across one of two four-city maps (Storm Island or The Deep) to smash distinct cities and their unique cores, while up to four human commanders capture and place ground and rooftop guns, upgrade defences with personal points, and pilot allied guns, tanks, buggies, gunships, or submarines to stop the monster.
 
 ## Audience, rating, and primary hardware baseline
 
@@ -28,7 +28,7 @@ Breaking buildings isn't decoration: it feeds the kaiju's visible **Bio-Energy**
 ### 3. Two-stage match rhythm: mobilize, then hold the line
 
 Every round eliminates early-game idle downtime through a clear two-stage rhythm:
-- **Stage 1 — Mobilization & Frontier March (~60–90s):** Defenders race across their city (on foot or in a starter fast transport) to **capture/activate** dormant starter turret emplacements and their city vehicle factory—earning immediate startup points and bringing AI defences online—then place extra street/rooftop turrets and buy early upgrades. Simultaneously, the kaiju spawns at the outer frontier, smashes frontier depots/bridges and automated scout patrols to build opening Bio-Energy, grabs an early Evolution upgrade, and begins its march.
+- **Stage 1: Mobilisation and Frontier March (75s):** Every active city core starts behind a shield for the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`, `CoreShield`). Defenders race across their city (on foot, by jetpack, or in a hub transport) to capture starter guns and their city factory, buy early units and weapons, and place extra street or rooftop guns. Simultaneously, the kaiju leaves its lair, smashes outlying towns and patrols to build opening energy, takes an early Evolution upgrade, and begins its march.
 - **Stage 2 — City Siege & Escalation:** The kaiju assaults cities in its chosen order while defenders pilot turrets, tanks, and helicopters, dispatch outward interception waves, reinforce neighbours, and rally to surviving cities when cores fall.
 
 ### 4. Own your city, then evacuate and rally—without griefing
@@ -51,7 +51,7 @@ A fair **shuffle bag** picks the next kaiju from the players who asked to be one
 
 Players arrive on a wide deck above the island, and come back to it between rounds. Nobody has to join a game: the deck has seats, a big screen with the live battle map, and scopes that open the watch camera.
 
-- **PLAY pad:** stepping on it opens three short steps. Vote for a map, choose kaiju or commander, then choose which of that map's kaiju. The choice is locked in, shown on a card, and can be changed until the draw.
+- **PLAY pad:** stepping on it opens three short steps. Vote for a map, choose kaiju or commander, then choose either which of that map's kaiju to play or which city to defend (`CityDraft`). The choice is locked in, shown on a card, and can be changed until the draw.
 - **The draw:** the map with the most votes wins. The kaiju is drawn from everybody who asked for one. If nobody did, the computer plays it. A round needs one player in line.
 - **Kaiju belong to maps** (`MapRoster`), and each has its own lair: Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak, and Maelgrim wakes in a rift on the sea floor.
 - **Arriving during a round:** a player who asks for commander joins at once if a city is free. Anybody else is in line for the next round and can watch.
@@ -59,16 +59,16 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 ### Core UI screens (iPad-first, icon-driven, minimal text)
 
-1. **Reveal (5–8s):** who the kaiju is, which kaiju it is, and the city each commander defends.
+1. **Reveal (7s):** who the kaiju is, which kaiju it is, and the city each commander defends (`Config.Round.RevealSeconds = 7`).
 2. **In-Round HUD:**
    - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk).
-   - *Kaiju HUD:* Bio-Energy meter, Smash / Charge / Beam cooldown controls, and a flashing **Evolution Upgrade** 3-card quick picker (opens cleanly during core-collapse invulnerability or on button tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
-   - *Commander HUD:* Personal Points, **Turret Build Tray** (Machine Gun / Minigun / Cannon / Rocket with cost + ground/rooftop ghost preview), **Call/Spawn Vehicle** indicator, **Tactical Map** toggle, and contextual unit pilot controls (`FIRE`, `UP`/`DOWN` for helicopter, `EXIT`).
+   - *Kaiju HUD:* Bio-Energy meter, Smash / Charge / Special (Beam or Rocks) / Power (Thunder, Quake, or Whirlpool) / Pack controls, and a flashing **Evolution Upgrade** 3-card quick picker (`1`/`2`/`3`, D-pad, or tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
+   - *Commander HUD:* Personal Points, **Turret Build Tray** (Machine Gun / Minigun / Cannon / Rocket with cost + ground/rooftop ghost preview), **Unit Order** toggle (`Defend` / `Strike`), **Tactical Map** toggle (`N` / D-pad up), jetpack fuel and weapon indicator, and contextual unit pilot controls (`FIRE`, `MISSILES`, `UP`/`DOWN`, `GET OUT`).
    - *Aiming:* everybody aims with a crosshair in the middle of the view. Commanders are seen over the shoulder, and hold L2, LT or right mouse for careful aim.
    - *Controls:* only the buttons of the device in use are ever drawn.
    - *Both sides:* one goal at a time, as a small card and a marker in the world, naming the buttons of the device in use. It can be switched off in Settings.
 3. **Evacuation Map Picker:** Opens automatically when a defender's city core collapses; shows surviving cities, core HP, and defender counts; tap a city for immediate emergency airlift with brief spawn protection.
-4. **Round Results & Auto-Rematch (10–12s):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), return to the command deck, and a PLAY AGAIN button that keeps the last choices.
+4. **Round Results and Auto-Rematch (5s finale hold + 20s results):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), return to the command deck, and a PLAY AGAIN button that keeps the last choices.
 5. **Settings Drawer:** Volume sliders, **Reduced Effects / Camera Shake**, iPad/mobile comfort hints, and a visual controls card.
 
 ---
@@ -76,8 +76,9 @@ Players arrive on a wide deck above the island, and come back to it between roun
 ## Server size, round rules, and edge cases
 
 - **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays on the command deck to watch or wait in line).
-- **Round duration:** Provisional **6–8 minutes** (scales with active city count so 1v1 and 1v4 both finish crisply).
-- **Kaiju health & death:** **One large server-scaled health bar—no Kaiju respawn.** Destroying a City Core restores a meaningful chunk of Kaiju health (provisional `20–25%`) and grants an Evolution Upgrade so 1v4 final stands stay winnable. If Kaiju HP reaches `0`, **Defenders win immediately**.
+- **Round duration:** `8` minutes (`Config.Round.ActiveSeconds = 480`), with `75` seconds of core shields at the start (`Config.Round.Stage1MobilizationSeconds`).
+- **Kaiju health and death:** **One large server-scaled health bar (`4,200` base plus `800` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
+- **Core toughness in small games:** With human commanders, each core feels `40%` of each blow when `1` core is in play, `60%` for `2`, `80%` for `3`, and `100%` for `4` (`CoreShield`).
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.
 - **Defender respawn & spawn protection:** Defeated defenders respawn at their own city's fortified bunker (or their evacuated host city) after `15s`, plus `5s` for each further defeat up to `30s` (`RespawnRules`), with brief spawn invulnerability so the Kaiju cannot camp a spawn point. The owner asked for a wait of this length so that defeating a commander matters.
 - **Safe ejection:** When a piloted turret, tank, transport, or helicopter is destroyed, the human pilot is safely ejected with brief invulnerability and **parachute / zero fall damage** from rooftops or altitude.
@@ -93,16 +94,16 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 ## Cities and unique destructible cores
 
-At full scale (4 cities), each city occupies a distinct urban district separated by wide traversal terrain (bridges, highways, ridges, water channels). Cities activate in a deterministic order (`1 -> 4`) based on defender count. Each city houses **one unique destructible core** with a single unmistakable **global** perk while intact so the Kaiju makes real strategic routing choices:
+At full scale (4 cities), each city occupies a distinct urban district separated by wide traversal terrain (bridges, highways, ridges, water channels). Commanders choose a preferred city in the lobby (`CityDraft`); ties are drawn and remaining slots rotate through the four cities. Each city houses **one unique destructible core** with a single unmistakable **global** perk while intact so the Kaiju makes real strategic routing choices:
 
 | Activation Order | City / Zone | Unique Core | Global Perk While Intact | Payoff When Destroyed |
 | --- | --- | --- | --- | --- |
-| 1 | **Arc Power Plant** | **Grid Reactor Core** | Overcharges all allied turrets (faster cadence) | Blackout pulse; turret cadence drops to baseline + Kaiju heal/evolution |
-| 2 | **Central City** | **Command Spire** | Boosts city upkeep economy across surviving cities | Skyline collapse spectacle; bonus income ends + Kaiju heal/evolution |
-| 3 | **Azure Harbour** | **Aero-Naval Hangar** | Faster helicopter/vehicle respawn & extra air sortie cap *(every city still has a baseline vehicle/helipad so air play never vanishes)* | Halts bonus air wave rate + Kaiju heal/evolution |
-| 4 | **Titan Fortress** | **Aegis Shield Pylon** | Projects a rechargeable defensive shield onto active city cores & nearby turrets *(replaces any Kaiju slow so the solo Kaiju never loses movement feel)* | Drops global shield + Kaiju heal/evolution |
+| 1 | **Arc Power Plant** | **Grid Reactor Core** | All allied guns fire `20%` faster | Blackout pulse; gun cadence drops to baseline + Kaiju heal |
+| 2 | **Central City** | **Command Spire** | All surviving cities earn `35%` more points | Skyline collapse spectacle; bonus income ends + Kaiju heal |
+| 3 | **Azure Harbour** | **Aero-Naval Hangar** | All vehicles are `25%` tougher and free hub transports return `2x` faster | Halts vehicle durability and respawn bonus + Kaiju heal |
+| 4 | **Titan Fortress** | **Aegis Shield Pylon** | All active city cores heal slightly when hit | Drops core shield healing + Kaiju heal |
 
-The table is Storm Island. **The Deep** is the second map, with the same rules and the same four perks: Pearl Haven, Lantern Bay, Vent Works and Fort Fathom, each under a glass dome. A dome's panes break where they are hit, which looks dramatic and changes no rule.
+The table is Storm Island. **The Deep** is the second map, with the same rules and the same four perks: **Vent Works** (Heat Engine, gun speed), **Pearl Haven** (Pearl Light, economy), **Lantern Bay** (Lantern Dock, tougher/faster vehicles), and **Fort Fathom** (Pressure Shield, core healing), each under a breakable glass dome. A dome's panes break where they are hit, which looks dramatic and changes no rule.
 
 *(Always-on Kaiju horizon tracking is baseline HUD for every defender—never gated behind Central City's core.)*
 
@@ -114,9 +115,11 @@ The table is Storm Island. **The Deep** is the second map, with the same rules a
 
 Broken buildings feed two things: evolutions, and a store of pack energy. A full store calls a pack that is different for each kaiju. It hunts guns, units and commanders, and what it breaks gives energy back. Packs are meant to be easy to shoot: they keep commanders busy, and are not how a kaiju wins. Costs and health are provisional (`BroodContract`, `tests/lune/brood_balance.luau`).
 
-### Factory console and vehicle station
+### Factory console, weapons, and vehicle station
 
-Units and weapons are bought at a console beside the factory and vehicles are taken at a station next to it. A commander has to be there, so shopping costs time away from the fight and the factory is worth defending.
+Units and weapons are bought at a console beside the factory and vehicles are boarded at a station next to it. A commander has to be there, so shopping costs time away from the fight and the factory is worth defending. If the kaiju destroys a factory, `200` points rebuilds a depot in its ruins from Tier 1 (`UnitContract`).
+
+Commanders start with the free **Blaster** and can buy three other hand weapons at the factory console (`WeaponContract`): the **Longshot rifle** (`80` pts, long-range shots for glowing spots), the guided **Rocket launcher** (`120` pts, follows the crosshair), and the **Laser pointer** (`160` pts, held on the kaiju for `2.4s` to call three bombers dropping nine bombs; `AirstrikeRules`). Every commander also wears a **jetpack** (`2.8s` thrust, `1.5s` ground refill; `JetpackRules`).
 
 ### Defender personal economy
 
@@ -136,9 +139,9 @@ Each defender owns an **individual server-authoritative point balance**. Income 
   - **Rocket:** Long-range burst missiles.
 - **Surface-snapping placement (streets & rooftops):** Defenders open the Build Tray and place turrets on flat horizontal street/plaza zones **or intact destructible building rooftops** (green/red ghost preview with range ring). The server validates flat surface normal, clearance, inside owned city bounds, sufficient points, and turret cap.
 - **Rooftop collapse synergy:** Every rooftop turret binds to its supporting building's `StructureId`. Putting a turret high on a skyscraper grants commanding sightlines above ground Smash—but if the Kaiju collapses that building, **the rooftop turret crashes down and is destroyed with it** (safely ejecting any human pilot).
-- **Rooftop access:** Defenders reach tall rooftops either by **landing a helicopter on the roof** or using fast **street-to-roof elevators / jump-pads** on key skyscrapers.
-- **Three crisp upgrade tiers:** `Tier 1 (Base)` -> `Tier 2 (Reinforced armour/HP/cadence)` -> `Tier 3 (Overcharged silhouette + distinct visual glow)` so the Kaiju can prioritize high-threat turrets from across the street.
-- **Mobile/iPad rig budget:** Active articulated turret rigs must be profiled incrementally (`4 -> 8 -> 12` rigs total across 4 cities, i.e., provisional `3` active turret slots per city plus capped projectile ceilings) before expanding city count.
+- **Rooftop access:** Defenders reach rooftops with their **jetpack** (`JetpackRules`) or by landing a helicopter or submarine nearby.
+- **Three crisp upgrade tiers:** `Tier 1 (Base)` -> `Tier 2 (Reinforced armour/HP/cadence, 120 pts)` -> `Tier 3 (Overcharged silhouette + glowing coils, 220 pts)` so the Kaiju can prioritise high-threat guns from across the street. Destroyed guns leave wrecks for the rest of the round.
+- **Turret limits:** Each commander can build up to `8` guns (`Config.Turrets.MaximumPlacedPerPlayer`), with `48` max active server-wide (`Config.Turrets.MaximumActive`). Physical-iPad rig profiling remains open.
 
 ### Evacuation rules (no shared bank, no griefing, no infinite snowball)
 
@@ -153,10 +156,10 @@ Each defender owns an **individual server-authoritative point balance**. Income 
   - Smashing **frontier depots, city buildings (`EnergyValue`), bridges, turrets, and vehicles**.
   - Destroying **outward-bound interception mobs** (convoys, patrol tanks, helicopters, scout drones) sent out by cities during the Kaiju's march.
   - Major bursts on every **City Core collapse**.
-- **Three diverse mid-round Evolution branches** (3-card quick picker):
-  - **Siege / Demolition:** Wider Smash shockwave, longer/wider Beam, building-collapse splash damage, anti-turret EMP pulse.
-  - **Juggernaut / Survival:** Hardened mineral armour (reduced cannon/rocket damage), unstoppable Charge through barricades, stronger heal burst on core kill.
-  - **Mobility / Anti-Air:** Anti-air roar/pulse to swat helicopters, faster march stride between cities, leaping slam to clear canyons or strike rooftops.
+- **Three mid-round Evolution branches** (`140`, `380`, and `760` Bio-Energy; 3-card quick picker in `EconomyContract`, with visible body growths in `KaijuGrowth`):
+  - **Siege:** *Seismic Smash* (shockwave +35% building damage), *Focused Power* (longer/stronger Beam or +4 boulders).
+  - **Juggernaut:** *Mineral Hide* (rock armour, 25% less damage taken), *Core Feast* (core kills heal 35% and add 400 max health).
+  - **Mobility:** *Titanic Stride* (22% faster walk), *Skybreaker Pulse* (periodic lightning hits nearest vehicle; 2x damage to vehicles).
 
 ---
 
@@ -166,12 +169,14 @@ Allied defences share one server-validated `PlayerControlled` possession pattern
 
 Commanders buy their own tanks, gunships, siege tank and scouts at a captured factory, over three tiers, and give them all one order: Defend or Strike. Shooting a kaiju's glowing weak spots in person does 2.5 times the damage, which is the main reason to fight alongside your units.
 
-| Unit Class | Speed Band (Provisional) | Primary Role | Mobile / Touch Control Model |
+| Unit Class | Speed (Provisional) | Primary Role | Mobile / Touch Control Model |
 | --- | --- | --- | --- |
-| **Turret** | Stationary | High-firepower city defence (street or rooftop) | Aim reticle + `FIRE` + `EXIT` (distinct manual overclock/burst, not raw AI obsolescence) |
-| **Fast Recon / Transport** | `45–65 studs/s` | Essential city traversal, Stage-1 mobilization captures, flanking & turret building | Left thumbstick steer/throttle + light defensive gun + `EXIT` |
-| **Combat Tank** | `26–35 studs/s` | Armoured frontline firepower & outward interception waves | Ground steer/throttle + reticle-aimed cannon + `EXIT` |
-| **Arcade Helicopter** | `55–80 studs/s` | Rapid cross-city reinforcement, rooftop turret drop-off, harassing the Kaiju's march | **Automatic terrain-following altitude hold**, camera-relative horizontal move, optional `UP`/`DOWN` buttons, touch-friendly fire zone, airspace ceiling near Kaiju head/Beam reach (`~90–110` studs) |
+| **Gun (Turret)** | Stationary | Street or rooftop defence (`Machine gun`, `Minigun`, `Cannon`, `Rockets`) | Aim reticle + `FIRE` + `GET OFF` (`1.35x` manual point bonus) |
+| **Hub Buggy** | `78 studs/s` | Fast road travel, Stage-1 captures, and moving between cities | Left thumbstick steer/throttle + `GET OUT` |
+| **Tank / Siege Tank** | `34` / `26 studs/s` | Armoured frontline firepower (`90` / `260` pts at factory) | Ground steer/throttle + reticle-aimed cannon + `GET OUT` |
+| **Gunship / Attack Sub** | `56 studs/s` AI, `84 studs/s` piloted | Slows the kaiju, fires piloted missiles, `115`-stud ceiling (`130` pts at Tier 2; Attack sub in The Deep) | Camera-relative flight + `FIRE` + `MISSILES` + `UP`/`DOWN` + `GET OUT` |
+| **Hub Rescue Helicopter / Transport Sub** | `96 studs/s` | Free city-hub fast air or sea transport (`150`-stud ceiling) | Camera-relative flight + `UP`/`DOWN` + `GET OUT` |
+| **Scout Drone / Sea Drone** | `78 studs/s` (AI only) | Finds and tracks the kaiju from safe distance (`40` pts at Tier 1) | Follows factory `Defend` / `Strike` order |
 
 *Engineering gate:* Measure anchored server-movement latency on the Combat Tank (Slice A / M0) before finalizing the helicopter movement architecture (Slice C2 / M5).
 
@@ -188,21 +193,19 @@ To deliver genuinely dynamic building destruction while keeping modern iPads smo
 
 ## Diverse original Kaiju roster (zero IP risk)
 
-Start with **Brontide** through the single-city and multi-city vertical slices, then expand via original Blender rigs (or strictly audited zero-IP commercial-use assets) to a diverse roster where each monster forces defenders to adapt their turret placement and vehicles:
+Three original Blender-sculpted kaiju are implemented in `KaijuRoster.luau`, with two further concepts kept as post-slice ideas:
 
-1. **Brontide (Armoured Siege Brawler — starter):** Balanced `~65`-stud titan; Smash, Charge, 4-second sustained Energy Beam. Punishes street corridors and grounded defences.
-2. **Tempest (Agile Rooftop Leaper / Glider — post-slice):** Faster traversal, leaps onto skyscrapers or glides across gaps; hard-counters rooftop-heavy turret nests, weaker against Miniguns/AA.
-3. **Tecton (Colossal Seismic Juggernaut — in the game):** Slower, massive HP, seismic stomps that topple whole blocks and flip tanks; forces defenders into helicopters and long-range Rockets.
-4. **Voltscale (Ranged Bio-Sieger — post-slice):** Lower melee bulk, long-range arc/plasma barrages that out-range static turrets; forces defenders to dispatch outward tank/helicopter counter-attacks during its march.
-5. **Maelgrim (Beast of the Deep — in the game):** the only kaiju of The Deep. A cold beam, and a whirlpool that pulls a group together and bursts; it punishes commanders who bunch up and is weaker against spread-out submarines.
+1. **Brontide (Storm bull, Storm Island, in the game):** Balanced, fast brawler waking at Storm Peak; Smash, Charge, 4-second lightning Beam, Thunder clap stun, and Storm Pack (`3` Zaplings + `1` Stormwing).
+2. **Tecton (Rock giant, Storm Island, in the game):** Slower, tougher (`1.18x` HP, `1.25x` Smash), waking at The Old Quarry; Rock barrage (`9` boulders), three-ring Quake (avoidable in the air), and Rock Pack (`2` Craglings + `2` exploding Rumblers).
+3. **Maelgrim (Beast of the deep, The Deep, in the game):** The sole kaiju of The Deep, waking at The Rift; 4-second freezing Beam, Whirlpool pull-and-burst, and Reef Pack (`2` Snaplings + `2` Raylings).
+4. **Tempest (Agile Rooftop Leaper / Glider, post-slice concept):** Faster traversal, leaps onto skyscrapers or glides across gaps.
+5. **Voltscale (Ranged Bio-Sieger, post-slice concept):** Long-range arc/plasma barrages that out-range static turrets.
 
 ---
 
-## Vertical-slice discipline & non-goals
+## Current scope status and non-goals
 
-Before building all 4 cities, modular dynamic skyscrapers, and 4 kaiju, prove the complete loop in **one active city** (see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) Milestones `M0–M3`):
-- Verify and land the existing drivable-tank + particle-beam WIP and run the uncoached 1v1 `H9` combat test.
-- Ship the Command Overlook Waiting Area, Shuffle-Bag Dice Roll, one unique City Core, win/loss/rematch, solo Kaiju vs. AI-city scaling, Stage-1 capture mobilization, personal points, manual ground/rooftop turrets + 3-tier upgrades, and turret possession.
+The two-map four-city loop, three kaiju, lobby deck chooser, core shields, factory console, vehicles, weapons, jetpack, packs, and evolutions are implemented in code and in early family playtesting (see [PLAYTESTS.md](PLAYTESTS.md)). Physical-device frame-rate profiling on consumer iPads and phones, sound mix review, and multi-commander balance remain open gates before public rollout.
 
 Non-goals during the vertical slice:
 - Monetization UI or Robux purchases (deferred post-slice per [MONETIZATION.md](MONETIZATION.md)).
