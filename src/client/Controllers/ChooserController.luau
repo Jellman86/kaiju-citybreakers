@@ -508,7 +508,7 @@ local function build(): ScreenGui
 			card.picture.ImageTransparency = if option.open then 0 else 0.5
 			card.name.Text = option.name
 			-- One size across the row, small enough for the longest city.
-			card.name.TextSize = if #shown > 3 then 17 else 24
+			LocaleFit.SetTextSize(card.name, if #shown > 3 then 17 else 24)
 			card.name.TextColor3 = if option.open then option.accent else COLOR.Muted
 			card.detail.Text = option.detail
 			card.badge.Visible = option.badge ~= nil

@@ -105,7 +105,7 @@ Then open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studi
 ## How it is tested
 
 - **Static checks and build (`./scripts/check.sh`):** runs repository standards checks (`scripts/check-standards.sh`), StyLua formatting, Selene linting, `luau-lsp` missing-key checks (`scripts/check-keys.sh`), the unit tests below, and a full `rojo build` into `build/KaijuCitybreakers.rbxlx`. GitHub Actions runs this script on every push and pull request.
-- **Standalone Luau unit tests (`tests/lune/`):** ten Lune suites. Eight test pure shared and server decision modules, `localization` checks the translations, and `compiles` compiles every script as Roblox would. Run each with `lune run tests/lune/<name>.luau`.
+- **Standalone Luau unit tests (`tests/lune/`):** twelve Lune suites. Ten test pure modules (rules, balance and the computer's decisions), `localization` checks the translations, and `compiles` compiles every script as Roblox would. Run each with `lune run tests/lune/<name>.luau`.
 - **Multi-client Studio regressions:** `src/server/Tests/MultiplayerDestructionRegression.luau` runs two-to-four-client scripted rounds through `StudioTestService` on both Storm Island and The Deep (`KaijuLivingIslandV10Rounds`, `KaijuLivingIslandV10Siege`, and their `Deep` variants). See [docs/MULTIPLAYER_TESTING.md](docs/MULTIPLAYER_TESTING.md).
 
 ## Repository layout

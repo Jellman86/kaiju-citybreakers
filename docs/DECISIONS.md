@@ -541,3 +541,11 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Our own table instead of automatic translation alone.** Automatic translation does not know that a core is a building's heart and not a fruit's, or that CHARGE is an attack. The table is also in the repository, where it can be corrected.
 - **Letters shrink to fit, layouts stay.** One rule for every label beats ten sets of hand-tuned sizes. The floor is 55% of the English size. Provisional.
 - **Nobody who speaks these languages has read them.** Measure: corrections sent by players, and whether the share of new players who finish a first round is lower in any of the ten languages than in English once there are 50 first rounds in each.
+
+## 2026-12-25 — What was changed after the full review, and what was not
+
+- **Basis:** a review of everything since version 29 by a second model, 21 findings about the code and 208 about the translations. Each was checked against the code before anything was changed.
+- **Leaving is free, coming back is not a reward.** A commander may leave and return to the same battle. They keep their points, their weapons and any wait. The alternative, not letting them back in, would punish somebody whose tablet was taken away for a minute.
+- **A city that is walked away from keeps the guns it has.** Only cities that never had a commander, or lost theirs with their connection, get better guns for free.
+- **Repairs scale with how much a core feels, down to a half.** Below that a repair in a game of two would not be worth its price. Provisional. Measure: how often a lone commander's core falls, by city.
+- **Not changed: somebody alone in line may read for as long as they like.** The review wanted a limit there as well. Nobody is waiting for them, and it would start a round while a new player is reading how to play.

@@ -1146,7 +1146,7 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	CoreFoundry = landmark,
 }
 
-local CYLINDRICAL = { CoolingTower = true, Silo = true, CoreIndustrial = true, Lab = true }
+local CYLINDRICAL = { CoolingTower = true, Silo = true, Lab = true }
 
 local function makeBuilder(plan: BuildingPlan, detail: number): Builder
 	-- Colours come from their own stream so every detail level matches.
@@ -1230,10 +1230,7 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 			size.X * 0.8,
 			size.Y,
 			CFrame.new(0, size.Y / 2, 0),
-			if kind == "CoreIndustrial"
-				then rgb(190, 186, 176)
-				elseif kind == "Lab" then rgb(150, 190, 198)
-				else rgb(202, 200, 194),
+			if kind == "Lab" then rgb(150, 190, 198) else rgb(202, 200, 194),
 			Material.Concrete
 		)
 	elseif kind == "Habitat" then

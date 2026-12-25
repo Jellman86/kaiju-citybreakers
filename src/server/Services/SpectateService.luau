@@ -31,6 +31,7 @@ function SpectateService.new(sources: Sources)
 	self._sources = sources
 	self._watchers = {} :: { [Player]: Watcher }
 	self._running = false
+	self._removing = nil :: RBXScriptConnection?
 	return self
 end
 
@@ -136,7 +137,7 @@ end
 
 function SpectateService:Start()
 	self._running = true
-	Players.PlayerRemoving:Connect(function(player)
+	self._removing = Players.PlayerRemoving:Connect(function(player)
 		self:Stop(player)
 	end)
 	task.spawn(function()
@@ -159,6 +160,10 @@ end
 
 function SpectateService:Destroy()
 	self._running = false
+	if self._removing then
+		self._removing:Disconnect()
+		self._removing = nil
+	end
 	for player in table.clone(self._watchers) do
 		self:Stop(player)
 	end

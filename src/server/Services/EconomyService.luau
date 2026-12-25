@@ -24,6 +24,10 @@ function EconomyService.new(
 	self._onAiEvolved = nil :: ((evolutionId: string) -> ())?
 	self._aiKaiju = false
 	self._defenderPoints = {} :: { [Player]: number }
+	-- Whoever has been a commander this round, and what they had when they left the
+	-- game. Coming back must not be worth more than staying.
+	self._served = {} :: { [number]: boolean }
+	self._leftWith = {} :: { [number]: number }
 	self._bioEnergy = 0
 	self._broodEnergy = 0
 	self._evolutionLevel = 0
@@ -76,6 +80,8 @@ end
 
 function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player?)
 	table.clear(self._defenderPoints)
+	table.clear(self._served)
+	table.clear(self._leftWith)
 	self._aiKaiju = kaijuPlayer == nil
 	self._bioEnergy = 0
 	self._broodEnergy = 0
@@ -94,6 +100,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 		self:_syncPlayerPoints(player)
 	end
 	for _, defender in defenders do
+		self._served[defender.UserId] = true
 		self._defenderPoints[defender] = EconomyContract.StartingDefenderPoints
 		self:_syncPlayerPoints(defender)
 	end
@@ -101,9 +108,16 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 end
 
 -- What a commander who joins late starts with: about what they would have been
--- paid for their city by now.
+-- paid for their city by now. One who is back has what they left with.
 function EconomyService:AddDefender(player: Player, elapsedSeconds: number)
-	self._defenderPoints[player] = EconomyContract.LateStartingPoints(elapsedSeconds)
+	local userId = player.UserId
+	if not self._served[userId] then
+		self._served[userId] = true
+		self._defenderPoints[player] = EconomyContract.LateStartingPoints(elapsedSeconds)
+	elseif self._leftWith[userId] then
+		self._defenderPoints[player] = self._leftWith[userId]
+		self._leftWith[userId] = nil
+	end
 	self:_syncPlayerPoints(player)
 end
 
@@ -337,6 +351,9 @@ function EconomyService:Start()
 		self:_syncPlayerPoints(player)
 	end)
 	self._playerRemovingConnection = Players.PlayerRemoving:Connect(function(player)
+		if self._served[player.UserId] then
+			self._leftWith[player.UserId] = self._defenderPoints[player] or 0
+		end
 		self._defenderPoints[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do

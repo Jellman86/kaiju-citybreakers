@@ -14,6 +14,7 @@ local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local TextFit = require(script.Parent.TextFit)
 
 -- In Studio, set to true on LocalizationService to have this on in English too.
 local OVERRIDE = "StudioLocaleFit"
@@ -21,11 +22,16 @@ local OVERRIDE = "StudioLocaleFit"
 local SMALLEST_SHARE = 0.55
 local SMALLEST = 8
 local ANY_WIDTH = 100000
+-- How many measurements are kept.
+local REMEMBERED = 800
 
 type Text = TextLabel | TextButton
 type Size = { base: number, mine: number }
 
 local LocaleFit = {}
+
+-- Set on a screen that makes its own words fit.
+LocaleFit.OwnFitAttribute = "FitsItself"
 
 local player = Players.LocalPlayer
 local translators = {} :: { Translator }
@@ -51,24 +57,42 @@ function LocaleFit.Say(words: string): string
 	return words
 end
 
+-- Only the loop below measures, one label at a time, so one set of these will do.
+local question = Instance.new("GetTextBoundsParams")
+local measured = {} :: { [string]: Vector2 }
+local measuredCount = 0
+
 local function measure(label: Text, words: string, size: number, width: number): Vector2
-	local params = Instance.new("GetTextBoundsParams")
-	params.Text = words
-	params.Font = label.FontFace
-	params.Size = size
-	params.Width = width
-	local bounds = TextService:GetTextBoundsAsync(params)
-	return Vector2.new(bounds.X, bounds.Y * label.LineHeight)
+	local font = label.FontFace
+	local key = `{font.Family}|{font.Weight.Value}|{size}|{math.floor(width)}|{words}`
+	local known = measured[key]
+	if not known then
+		question.Text = words
+		question.Font = font
+		question.Size = size
+		question.Width = width
+		known = TextService:GetTextBoundsAsync(question)
+		if measuredCount >= REMEMBERED then
+			table.clear(measured)
+			measuredCount = 0
+		end
+		measured[key] = known
+		measuredCount += 1
+	end
+	return Vector2.new(known.X, known.Y * label.LineHeight)
 end
 
-local function longestWord(words: string): string
-	local longest = ""
-	for word in string.gmatch(words, "%S+") do
-		if #word > #longest then
-			longest = word
-		end
+-- For a screen that is drawn again and again: gives a label the size it has in English,
+-- without undoing what was done here to fit it.
+function LocaleFit.SetTextSize(label: Text, wanted: number)
+	local size = sizes[label]
+	if not size then
+		label.TextSize = wanted
+	elseif size.base ~= wanted then
+		size.base, size.mine = wanted, wanted
+		label.TextSize = wanted
+		waiting[label] = true
 	end
-	return longest
 end
 
 -- The room inside a label in the units of its TextSize.
@@ -114,24 +138,19 @@ local function shrink(label: Text)
 	local words = LocaleFit.Say(label.Text)
 	-- A paragraph put together by `Say` is in the player's language already.
 	local isReady = words == label.Text
-	if not isReady or label.TextWrapped then
+	if TextFit.HasWords(words) and (not isReady or label.TextWrapped) then
 		local width = if label.TextWrapped then space.X else ANY_WIDTH
 		-- Where the English is let out of its box, the translation may go as far.
 		local allowed = if isReady
 			then space
 			else measure(label, label.Text, base, width):Max(space)
-		local word = if label.TextWrapped then longestWord(words) else words
+		local word = if label.TextWrapped then TextFit.LongestWord(words) else words
 		local least = math.max(math.min(SMALLEST, base), math.floor(base * SMALLEST_SHARE))
-		while now > least do
+		now = TextFit.Largest(least, base, function(candidate)
 			-- A word too long for its line would be broken in two.
-			if
-				measure(label, word, now, ANY_WIDTH).X <= allowed.X
-				and measure(label, words, now, width).Y <= allowed.Y
-			then
-				break
-			end
-			now -= 1
-		end
+			return (word == "" or measure(label, word, candidate, ANY_WIDTH).X <= allowed.X)
+				and measure(label, words, candidate, width).Y <= allowed.Y
+		end)
 	end
 	size.mine = now
 	label.TextSize = now
@@ -142,11 +161,21 @@ local function watch(instance: Instance)
 		return
 	end
 	local label = instance :: Text
+	local screen = label:FindFirstAncestorWhichIsA("LayerCollector")
+	if screen and screen:GetAttribute(LocaleFit.OwnFitAttribute) == true then
+		return
+	end
 	local function later()
 		waiting[label] = true
 	end
 	label:GetPropertyChangedSignal("Text"):Connect(later)
 	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(later)
+	label:GetPropertyChangedSignal("TextSize"):Connect(function()
+		local size = sizes[label]
+		if size and label.TextSize ~= size.mine then
+			later()
+		end
+	end)
 	later()
 end
 
@@ -167,8 +196,10 @@ local function watchEverything()
 	-- Once a frame at most for each label, however often its words change.
 	task.spawn(function()
 		while true do
-			for label in waiting do
-				waiting[label] = nil
+			-- More may be added while one is being measured.
+			local batch = table.clone(waiting)
+			table.clear(waiting)
+			for label in batch do
 				if label.Parent then
 					local ok, problem = pcall(shrink, label)
 					if not ok then

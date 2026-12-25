@@ -96,6 +96,7 @@ function TransportService.new(
 	self._enemyService = enemyService
 	self._onVehicleDestroyed = onVehicleDestroyed
 	self._getRespawnMultiplier = nil :: (() -> number)?
+	self._getToughness = nil :: (() -> number)?
 	self._folder = nil :: Folder?
 	self._records = {} :: { [string]: MobilityRecord }
 	self._connections = {} :: { RBXScriptConnection }
@@ -193,8 +194,11 @@ function TransportService:_buildVehicle(
 	model:SetAttribute(VehicleContract.Attribute.Archetype, kind)
 	model:SetAttribute(VehicleContract.Attribute.State, VehicleContract.State.Advancing)
 	model:SetAttribute(VehicleContract.Attribute.DriverUserId, 0)
-	model:SetAttribute(VehicleContract.Attribute.Health, if isHeli then 140 else 120)
-	model:SetAttribute(VehicleContract.Attribute.MaxHealth, if isHeli then 140 else 120)
+	local health = math.round(
+		(if isHeli then 140 else 120) * (if self._getToughness then self._getToughness() else 1)
+	)
+	model:SetAttribute(VehicleContract.Attribute.Health, health)
+	model:SetAttribute(VehicleContract.Attribute.MaxHealth, health)
 	-- Clients draw vehicles as one moving unit, so they must arrive whole.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	CollectionService:AddTag(model, VehicleContract.Tag)
@@ -211,8 +215,8 @@ function TransportService:_buildVehicle(
 		driver = nil,
 		allowance = VehicleDrive.NewAllowance(os.clock()),
 		resetAt = -math.huge,
-		health = if isHeli then 140 else 120,
-		maxHealth = if isHeli then 140 else 120,
+		health = health,
+		maxHealth = health,
 		promptConn = nil,
 		occupantConn = nil,
 	}
@@ -420,6 +424,11 @@ end
 
 function TransportService:SetRespawnMultiplierProvider(fn: () -> number)
 	self._getRespawnMultiplier = fn
+end
+
+-- How tough a vehicle is that appears now, compared with an ordinary one.
+function TransportService:SetToughnessProvider(fn: () -> number)
+	self._getToughness = fn
 end
 
 function TransportService:Damage(id: string, amount: number): boolean

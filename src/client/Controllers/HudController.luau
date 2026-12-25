@@ -615,7 +615,7 @@ function HudController:Start()
 			if snapshot.notice then
 				table.insert(lines, snapshot.notice)
 			end
-			resultsCard.body.TextSize = if #lines > 3 then 15 else 17
+			LocaleFit.SetTextSize(resultsCard.body, if #lines > 3 then 15 else 17)
 			for index, line in lines do
 				lines[index] = Say(line)
 			end

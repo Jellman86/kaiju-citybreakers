@@ -58,7 +58,11 @@ function KaijuService.new(
 	self._kaijuPlayer = nil :: Player?
 	self._roundActive = false
 	-- How often each commander has been taken down this round.
-	self._timesDown = {} :: { [Player]: number }
+	self._timesDown = {} :: { [number]: number }
+	-- When each of them who left while they were down would have been back.
+	self._owedUntil = {} :: { [number]: number }
+	-- The round has been won or lost; only its last moments are left.
+	self._isDecided = false
 	self._activeCityCount = 1
 	self._healthScale = 1
 	self._roundKind = nil :: KaijuRoster.Kind?
@@ -295,10 +299,34 @@ end
 -- Puts somebody who was watching into the round. Their city is already theirs.
 function KaijuService:JoinRound(player: Player)
 	self:_setRole(player, PlayerRole.Human)
-	self._timesDown[player] = nil
-	task.spawn(function()
-		self:_loadCharacter(player)
+	local wait = (self._owedUntil[player.UserId] or 0) - workspace:GetServerTimeNow()
+	if wait <= 0 then
+		task.spawn(function()
+			self:_loadCharacter(player)
+		end)
+		return
+	end
+	-- They left while they were down. Going through the lobby does not shorten that.
+	player:SetAttribute(RespawnRules.Attribute, self._owedUntil[player.UserId])
+	local body = player.Character
+	if body then
+		player.Character = nil
+		body:Destroy()
+	end
+	task.delay(wait, function()
+		if
+			self._roundActive
+			and self._roles[player] == PlayerRole.Human
+			and not player.Character
+		then
+			self:_loadCharacter(player)
+		end
 	end)
+end
+
+function KaijuService:_rememberWait(player: Player)
+	local back = player:GetAttribute(RespawnRules.Attribute)
+	self._owedUntil[player.UserId] = if type(back) == "number" then back else nil
 end
 
 function KaijuService:SetReturnCityProvider(provider: (player: Player) -> string)
@@ -313,6 +341,7 @@ function KaijuService:LeaveRound(player: Player): Role?
 		return nil
 	end
 	self:_setRole(player, PlayerRole.Spectator)
+	self:_rememberWait(player)
 	player:SetAttribute(RespawnRules.Attribute, nil)
 	player:SetAttribute(RespawnRules.CityAttribute, nil)
 	player:SetAttribute(KaijuRoster.ActiveAttribute, nil)
@@ -331,9 +360,16 @@ function KaijuService:SetActiveCityCount(count: number)
 	self._activeCityCount = math.max(1, count)
 end
 
+-- From here on nobody is sent away to wait: the results are on their screen.
+function KaijuService:MarkDecided()
+	self._isDecided = true
+end
+
 function KaijuService:SetRoundActive(active: boolean)
 	self._roundActive = active
+	self._isDecided = false
 	table.clear(self._timesDown)
+	table.clear(self._owedUntil)
 	if active then
 		self._drawnUserId = nil
 		local before = self._satOut
@@ -501,6 +537,16 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 	end
 
 	local role = self._roles[player] or self:_assignInitialRole(player)
+	if
+		role == PlayerRole.Human
+		and self._roundActive
+		and (self._owedUntil[player.UserId] or 0) > workspace:GetServerTimeNow() + 0.1
+	then
+		-- The body for the lobby, which had not finished loading when they came back.
+		player.Character = nil
+		character:Destroy()
+		return
+	end
 	character:SetAttribute(PlayerRole.Attribute, role)
 	self:_assignCharacterCollisionGroup(character, role)
 	local passiveHealthScript = character:FindFirstChild("Health")
@@ -605,9 +651,13 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 				return
 			end
 			local delaySeconds = 2
-			if self._roundActive and self._roles[player] == PlayerRole.Human then
-				local times = (self._timesDown[player] or 0) + 1
-				self._timesDown[player] = times
+			if
+				self._roundActive
+				and not self._isDecided
+				and self._roles[player] == PlayerRole.Human
+			then
+				local times = (self._timesDown[player.UserId] or 0) + 1
+				self._timesDown[player.UserId] = times
 				delaySeconds = RespawnRules.Wait(times)
 				player:SetAttribute(
 					RespawnRules.Attribute,
@@ -731,7 +781,7 @@ function KaijuService:Start()
 				self:_cleanupCharacterConnections(player.Character)
 			end
 			self._loadingPlayers[player] = nil
-			self._timesDown[player] = nil
+			self:_rememberWait(player)
 			self._reloadPlayers[player] = nil
 			self._roles[player] = nil
 			self._kaijuOptOut[player] = nil

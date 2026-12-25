@@ -30,6 +30,11 @@ local GUNSHIP_BODY = 7
 -- Sent back to a pilot the server disagrees with.
 local SLACK = 1.35
 -- The middle of the buggy's body above the street its wheels stand on.
+-- What a message that comes a little early may have on loan, and how fast a vehicle
+-- may go up and down on top of its speed.
+local LOAN_FLAT = 3
+local LOAN_UP = 6
+local CLIMB_SPEED = 60
 local BUGGY_CLEARANCE = 3
 local BUGGY_TURN = math.rad(105)
 local BUMPER_HEIGHT = 3.6
@@ -315,11 +320,12 @@ function VehicleDrive.Check(
 	local elapsed = now - allowance.at
 	allowance.at = now
 	-- Saved up while messages are late, but never more than a second's worth.
+	local climb = top + CLIMB_SPEED
 	allowance.flat = math.min(allowance.flat + top * elapsed, top)
-	allowance.up = math.min(allowance.up + (top + 60) * elapsed, top + 60)
+	allowance.up = math.min(allowance.up + climb * elapsed, climb)
 	local offset = to - from
 	local flat, up = (offset * HORIZONTAL).Magnitude, math.abs(offset.Y)
-	if flat > allowance.flat + 3 or up > allowance.up + 6 then
+	if flat > allowance.flat + LOAN_FLAT or up > allowance.up + LOAN_UP then
 		return nil
 	end
 	if WorldPlan.KeepInside(to) ~= to and (WorldPlan.KeepInside(to) - to).Magnitude > 2 then
@@ -332,8 +338,9 @@ function VehicleDrive.Check(
 			return nil
 		end
 	end
-	allowance.flat = math.max(allowance.flat - flat, 0)
-	allowance.up = math.max(allowance.up - up, 0)
+	-- What was lent has to be earned back, or every message would bring a little more.
+	allowance.flat -= flat
+	allowance.up -= up
 	if VehicleDrive.Flies(spec.kind) then
 		local held = holdHeight(spec.kind, to, 0, params)
 		return if math.abs(held.Y - to.Y) > 25 then nil else to

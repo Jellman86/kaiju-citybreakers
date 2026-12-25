@@ -16,6 +16,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - The repair button lay over the top of FIRE on a small phone.
 - The shop said an attack sub can be flown.
+- **From the full review before version 30:**
+  - Leaving a battle and coming straight back gave a commander new points, stronger guns and no wait after being knocked down. They now get back what they left with, and any wait goes on.
+  - A changed client could drive a slow tank faster than any kaiju runs, by sending many small steps. The server now counts every one of them.
+  - Hand rockets and bomber strikes did not anger the kaiju's pack, and hand rockets never made the computer's kaiju turn on whoever fired them.
+  - The computer's kaiju could see, and shoot at, somebody behind a hill.
+  - Mineral Hide did nothing against rifles, and a smash did not get Skybreaker Pulse's double damage to vehicles.
+  - In a small game a repair, or Titan Fortress's own shield, gave back more than twice what it does in a full one.
+  - Free buggies, helicopters and submarines did not get the tougher armour that Azure Harbour and Lantern Bay promise.
+  - Somebody who asked to be the kaiju could be given a city they had picked in an earlier game, ahead of a player who wanted it now.
+  - One player in the lobby could keep everybody else waiting for a full minute before each round. Forty seconds is now the most.
+  - Dying in the last moments of a round put YOU ARE DOWN over the results.
+  - The kaiju was not told why its long-range attacks did nothing to a shielded core.
+  - From far away, Arc Power Plant's core was a grey cylinder and not its own landmark.
+  - In other languages: long Japanese text was far smaller than it had to be, a chooser title could go back to being cut off, and the letters could stop being fitted altogether. 208 translations were corrected.
 
 - **On a phone, the gold label for your next job could be missing** when the edge of the screen was full. It now comes in from the edge until there is room, and so does the one for the kaiju.
 - On a phone: the settings drawer ran off the bottom, a long ability name broke into two lines, BEAM covered the map, the pack's button did not say what it was for, prompts did not say they were buttons, and labels lay on the thumbstick.

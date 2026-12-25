@@ -161,13 +161,14 @@ economyService:SetUpkeepMultiplierProvider(function()
 end)
 
 -- The rest play on, so the computer takes over the city that was left.
-local function handOver(defender: Player)
+-- They walked away of their own accord, if `asTheyAre`, and may be back.
+local function handOver(defender: Player, asTheyAre: boolean?)
 	local cityId = cityCoreService:HandleDefenderRemoved(defender)
 	if cityId then
 		local function isLeft(candidate: string): boolean
 			return candidate == cityId
 		end
-		turretService:ActivateForAiDefence(isLeft)
+		turretService:ActivateForAiDefence(isLeft, asTheyAre)
 		factoryService:ActivateForAiDefence(isLeft)
 	end
 end
@@ -274,16 +275,18 @@ factoryService:SetCoreProvider(function()
 	cityCoreService:SyncCoreHealth()
 	return cityCoreService:GetSnapshots()
 end)
-factoryService:SetToughnessProvider(function()
+local function vehicleToughness(): number
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost)
 		then CityCoreContract.ToughVehicles
 		else 1
-end)
+end
+factoryService:SetToughnessProvider(vehicleToughness)
 kaijuIntelService:SetLookoutProvider(function()
 	return factoryService:GetLookouts()
 end)
 transportService =
 	TransportService.new(mobilityControlRemote, roundService, enemyService, rewardVehicleDestroyed)
+transportService:SetToughnessProvider(vehicleToughness)
 transportService:SetRespawnMultiplierProvider(function()
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost) then 0.5 else 1.0
 end)
@@ -352,17 +355,22 @@ turretService:SetCallbacks({
 			EconomyContract.BioEnergyReward.TurretDestroyed
 		)
 	end,
-	onTurretDamagedKaiju = function(ownerUserId, damage)
+	onTurretDamagedKaiju = function(ownerUserId, damage, byHand)
 		local owner = Players:GetPlayerByUserId(ownerUserId)
 		if owner then
 			economyService:AwardPoints(owner, damage * EconomyContract.DamagePointMultiplier)
 			roundService:RecordKaijuDamage(owner, damage)
-			if not VehicleContract.IsOnFoot(owner) then
+			-- A gun that fires by itself is not the doing of whoever built it.
+			if byHand or not VehicleContract.IsOnFoot(owner) then
 				provokePack(owner)
 			end
 		end
 		if aiKaijuService then
-			aiKaijuService:RecordOwnerDamage(ownerUserId, damage, "Turret")
+			aiKaijuService:RecordOwnerDamage(
+				ownerUserId,
+				damage,
+				if byHand then "Rocket" else "Turret"
+			)
 		end
 	end,
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
@@ -426,9 +434,11 @@ local airstrikeService = AirstrikeService.new(
 		if aiKaijuService then
 			aiKaijuService:RecordPlayerDamage(player, AirstrikeRules.KaijuDamage, "Airstrike")
 		end
+		provokePack(player)
 	end
 )
 combatService:SetAirstrikeService(airstrikeService)
+combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 
 broodService =
 	BroodService.new(roundService, enemyService, economyService, turretService, destructionService)
@@ -569,6 +579,7 @@ roundService:SetHooks({
 		end
 	end,
 	onDecided = function(winner)
+		kaijuService:MarkDecided()
 		-- Nobody is waiting to come back, or for a new city, once it is over: the
 		-- camera is wanted for the last moments and the prompts for the deck.
 		for _, player in Players:GetPlayers() do
@@ -631,7 +642,7 @@ roundService:SetHooks({
 
 -- Somebody who arrives in the middle of a round need not sit it out: as a commander
 -- they drop into a city, and take over from the computer.
-function joinLate(player: Player): boolean
+function joinLate(player: Player, asked: string?): boolean
 	local elapsed, left = roundService:GetActiveSeconds()
 	if
 		left < Config.Round.LateJoinSeconds
@@ -641,7 +652,7 @@ function joinLate(player: Player): boolean
 	then
 		return false
 	end
-	local cityId = cityCoreService:AddDefender(player)
+	local cityId = cityCoreService:AddDefender(player, asked)
 	if not cityId then
 		return false
 	end
@@ -670,7 +681,7 @@ local function leave(player: Player)
 		roundService:EndRoundEarly("Defenders", "The kaiju gave up!")
 		return
 	end
-	handOver(player)
+	handOver(player, true)
 	player:SetAttribute("AssignedCityId", "")
 	player:SetAttribute("NeedsEvacuation", false)
 	roundService:RecordDefenderLeft(player)
@@ -695,18 +706,23 @@ local function play(player: Player, choice: { [any]: any })
 		local city = if type(choice.city) == "string"
 			then CityCoreContract.GetDefinition(choice.city)
 			else nil
-		player:SetAttribute(LobbyContract.Attribute.City, if city then city.cityId else nil)
+		-- The game under way may be on the other map. A wish is for the next one.
+		player:SetAttribute(
+			LobbyContract.Attribute.City,
+			if city and city.map == map.id then city.cityId else nil
+		)
 	else
 		if type(choice.kaiju) ~= "string" or not table.find(map.kaiju, choice.kaiju) then
 			return
 		end
 		kaijuService:SetKaijuChoice(player, choice.kaiju)
+		player:SetAttribute(LobbyContract.Attribute.City, nil)
 	end
 	kaijuService:SetKaijuOptOut(player, wouldDefend)
 	PlayerReadiness.SetChoosing(player, false)
 	PlayerReadiness.SetQueued(player, true)
 	if wouldDefend and roundService:GetPhase() == "Active" then
-		joinLate(player)
+		joinLate(player, if type(choice.city) == "string" then choice.city else nil)
 	end
 end
 
@@ -718,17 +734,23 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 		PlayerReadiness.MarkSettled(player)
 		return
 	end
-	-- None of these may be dropped: a lost "I have finished" would hold the others up.
+	-- "I have finished" may never be dropped: a lost one would hold the others up.
 	if type(payload.reading) == "boolean" then
-		PlayerReadiness.SetReading(player, payload.reading)
-		return
-	end
-	if payload.leave == true then
-		leave(player)
+		if not payload.reading or remoteRateLimiter:Allow(player, "reading", 0.2) then
+			PlayerReadiness.SetReading(player, payload.reading)
+		end
 		return
 	end
 	if type(payload.choosing) == "boolean" then
-		PlayerReadiness.SetChoosing(player, payload.choosing)
+		if not payload.choosing or remoteRateLimiter:Allow(player, "choosing", 0.2) then
+			PlayerReadiness.SetChoosing(player, payload.choosing)
+		end
+		return
+	end
+	if payload.leave == true then
+		if remoteRateLimiter:Allow(player, "leave", 0.5) then
+			leave(player)
+		end
 		return
 	end
 	if not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then

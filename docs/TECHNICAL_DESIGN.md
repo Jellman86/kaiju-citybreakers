@@ -216,7 +216,7 @@ Initial targets anchored to **reasonably modern consumer iPads and mid-tier mobi
 ### Automated/free checks
 
 - `./scripts/check.sh`: standards checks (`scripts/check-standards.sh`), StyLua formatting, Selene lint, `luau-lsp` missing-key check (`scripts/check-keys.sh`), and Rojo build validation.
-- Standalone Lune tests under `tests/lune/`: eight suites covering `AirstrikeRules`, `BroodContract`, `CityDraft`, `CoreShield`, `KaijuMind`, `MissileFlight`, `GuideRules`/`SoloTuning`, and `UnitTactics`.
+- Standalone Lune tests under `tests/lune/`: twelve suites. Ten cover `AirstrikeRules`, `BroodContract`, `CityDraft`, `CoreShield`, `KaijuMind`, `MissileFlight`, `GuideRules`/`SoloTuning`, `TextFit`, `UnitTactics` and `VehicleDrive.Check`; the others check the translations and that every script compiles.
 
 ### Studio tests
 

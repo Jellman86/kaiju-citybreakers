@@ -27,8 +27,9 @@ local STRUCK = -1.2
 local STRUCK_SECONDS = 0.45
 local LAST_SECONDS = 6
 local BURST_SECONDS = 0.7
--- A kaiju this near when the shield is hit is the one hitting it.
-local OWN_BLOW = 260
+-- A kaiju this near when the shield is hit is the one hitting it. Its longest beam
+-- reaches a little less than this.
+local OWN_BLOW = 660
 -- Between two looks for a core that has not been streamed in.
 local LOOK_SECONDS = 1
 

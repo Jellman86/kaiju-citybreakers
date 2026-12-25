@@ -628,13 +628,16 @@ function TurretService:SetWeakSpotService(weakSpotService: any)
 	self._weakSpotService = weakSpotService
 end
 
-function TurretService:SetCallbacks(callbacks: {
-	onTurretCaptured: ((player: Player, turretId: string) -> ())?,
-	onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
-	onTurretDamagedKaiju: ((ownerUserId: number, damage: number) -> ())?,
-	getKaijuDamageMultiplier: (() -> number)?,
-	getCadenceMultiplier: (() -> number)?,
-})
+function TurretService:SetCallbacks(
+	callbacks: {
+		onTurretCaptured: ((player: Player, turretId: string) -> ())?,
+		onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
+		-- The third is true for a rocket fired from the shoulder.
+		onTurretDamagedKaiju: ((ownerUserId: number, damage: number, byHand: boolean?) -> ())?,
+		getKaijuDamageMultiplier: (() -> number)?,
+		getCadenceMultiplier: (() -> number)?,
+	}
+)
 	self._onTurretCaptured = callbacks.onTurretCaptured
 	self._onTurretDestroyed = callbacks.onTurretDestroyed
 	self._onTurretDamagedKaiju = callbacks.onTurretDamagedKaiju
@@ -791,6 +794,7 @@ function TurretService:TryUpgrade(turretId: string, player: Player, economyServi
 		not record
 		or record.health <= 0
 		or not PlayerRole.IsHuman(player)
+		or not VehicleContract.IsOnFoot(player)
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
 	then
 		return false
@@ -1167,7 +1171,8 @@ function TurretService:_damageTarget(
 	amount: number,
 	ownerUserId: number?,
 	pointMultiplier: number?,
-	aimed: { pilot: Player, part: Instance, position: Vector3 }?
+	aimed: { pilot: Player, part: Instance, position: Vector3 }?,
+	byHand: boolean?
 )
 	if target.humanoid then
 		local finalAmount = amount
@@ -1190,7 +1195,7 @@ function TurretService:_damageTarget(
 			and ownerUserId > 0
 			and self._onTurretDamagedKaiju
 		then
-			self._onTurretDamagedKaiju(ownerUserId, finalAmount * (pointMultiplier or 1.0))
+			self._onTurretDamagedKaiju(ownerUserId, finalAmount * (pointMultiplier or 1.0), byHand)
 		end
 	else
 		self._enemyService:Damage(
@@ -1619,7 +1624,8 @@ function TurretService:_applyProjectileDamage(
 							and projectile.pilot
 							and directHit
 						then { pilot = projectile.pilot, part = directHit, position = position }
-						else nil
+						else nil,
+					projectile.profile == HAND_ROCKET
 				)
 			end
 		end
@@ -1951,7 +1957,11 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	return true
 end
 
-function TurretService:ActivateForAiDefence(isDefended: (cityId: string) -> boolean)
+-- `asTheyAre` is for a city whose commander walked away from it and may be back.
+function TurretService:ActivateForAiDefence(
+	isDefended: (cityId: string) -> boolean,
+	asTheyAre: boolean?
+)
 	for _, record in self._records do
 		local cityId = record.model:GetAttribute("HomeCityId")
 		if record.health > 0 and type(cityId) == "string" and isDefended(cityId) then
@@ -1962,8 +1972,10 @@ function TurretService:ActivateForAiDefence(isDefended: (cityId: string) -> bool
 				PlayerRole.Human,
 				1
 			)
-			-- Nobody is there to build it more guns, so the ones it has are better.
-			self:_raiseTo(record, math.max(record.tier, AI_CITY_TIER))
+			if not asTheyAre then
+				-- Nobody is there to build it more guns, so the ones it has are better.
+				self:_raiseTo(record, math.max(record.tier, AI_CITY_TIER))
+			end
 		end
 	end
 end

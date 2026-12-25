@@ -1002,6 +1002,37 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				return coreHealth(refugeCore) <= repaired
 			end)
 
+			-- Going through the lobby is worth nothing: no new points, no shorter wait.
+			local down = humanoidOf(evacuee) :: Humanoid
+			down.Health = 0
+			expect("a commander who has just spent is taken down", 3, function()
+				return type(evacuee:GetAttribute(RespawnRules.Attribute)) == "number"
+			end)
+			local due = evacuee:GetAttribute(RespawnRules.Attribute) :: number
+			local purse = evacuee:GetAttribute("DefenderPoints") :: number
+			testRemote:FireClient(evacuee, { command = "giveUp" })
+			expect("and may leave for the lobby", 10, function()
+				return isDeployed(evacuee, PlayerRole.Spectator)
+			end)
+			wish(evacuee, "Commander", refuge)
+			expect("coming back they still have to wait", 5, function()
+				return evacuee:GetAttribute(PlayerRole.Attribute) == PlayerRole.Human
+					and evacuee:GetAttribute(RespawnRules.Attribute) == due
+					and not isDeployed(evacuee, PlayerRole.Human)
+			end, function()
+				return `{evacuee:GetAttribute(RespawnRules.Attribute)}, not {due}`
+			end)
+			expect("with what they had left", 1, function()
+				return (evacuee:GetAttribute("DefenderPoints") :: number) <= purse + 40
+			end, function()
+				return `{evacuee:GetAttribute("DefenderPoints")} after {purse}`
+			end)
+			expect("until their time is up", 40, function()
+				return isDeployed(evacuee, PlayerRole.Human)
+					and evacuee:GetAttribute(RespawnRules.Attribute) == nil
+					and workspace:GetServerTimeNow() >= due - 0.2
+			end)
+
 			-- If the kaiju quits, the round ends and the others play on without them.
 			testRemote:FireClient(kaiju, { command = "leave" })
 			expect("the kaiju leaving ends the round", 20, function()

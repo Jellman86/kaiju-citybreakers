@@ -14,6 +14,8 @@ CoreShield.HitsAttribute = "ShieldHits"
 
 -- How much of a blow a core feels, by how many cores there are to defend.
 local SHARE = table.freeze({ 0.4, 0.6, 0.8, 1 })
+-- Repairs are never cut to less than this share.
+local LEAST_MEND = 0.5
 
 -- The computer's cities are balanced against their guns, and there are always three.
 function CoreShield.DamageShare(commanders: number, cores: number): number
@@ -21,6 +23,12 @@ function CoreShield.DamageShare(commanders: number, cores: number): number
 		return 1
 	end
 	return SHARE[math.min(cores, #SHARE)]
+end
+
+-- What a repair, or a city's own shield, gives back. Where a core feels only part of
+-- each blow, all of that would undo far more blows than it does in a full game.
+function CoreShield.Mend(maxHealth: number, fraction: number, damageShare: number): number
+	return math.max(1, math.ceil(maxHealth * fraction * math.max(LEAST_MEND, damageShare)))
 end
 
 function CoreShield.SecondsLeft(shieldUntil: any, now: number): number

@@ -19,6 +19,8 @@ local Config = {
 		-- than the second number when others are waiting for them.
 		ChoosingSeconds = 8,
 		GatherMaxSeconds = 60,
+		-- And one player alone cannot hold up those in line for more than this.
+		HoldSeconds = 40,
 		-- Everybody here is in: no need to wait any longer.
 		AllInSeconds = 1.5,
 		-- To see who drew the kaiju and what your own side has to do.

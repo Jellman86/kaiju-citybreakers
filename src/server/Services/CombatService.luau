@@ -232,6 +232,7 @@ function CombatService.new(
 	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 	self._airstrikeService = nil :: any
+	self._getKaijuDamageMultiplier = nil :: (() -> number)?
 
 	return self
 end
@@ -239,6 +240,11 @@ end
 -- Asks for hatchlings. Returns why not, or nil when they are on their way.
 function CombatService:SetBroodCallback(callBrood: (player: Player?) -> string?)
 	self._callBrood = callBrood
+end
+
+-- How much of a shot from a commander on foot the kaiju feels.
+function CombatService:SetKaijuDamageMultiplierProvider(provider: () -> number)
+	self._getKaijuDamageMultiplier = provider
 end
 
 function CombatService:SetAirstrikeService(airstrikeService: any)
@@ -461,6 +467,9 @@ function CombatService:_shootKaiju(
 	hit: RaycastResult,
 	damage: number
 )
+	if self._getKaijuDamageMultiplier then
+		damage *= self._getKaijuDamageMultiplier()
+	end
 	if self._weakSpotService then
 		damage = self._weakSpotService:Strike(player, hit.Instance, humanoid, hit.Position, damage)
 	end
@@ -699,7 +708,10 @@ function CombatService:_shake(
 			target.team == PlayerRole.Human
 			and target.rootPart
 			and (target.rootPart.Position - center).Magnitude <= KaijuGrowth.ShockRadius
-			and self._enemyService:Damage(target.id, Config.Combat.BasicAttackHumanDamage * share)
+			and self._enemyService:Damage(
+				target.id,
+				Config.Combat.BasicAttackHumanDamage * share * self:_vehicleMultiplier()
+			)
 		then
 			hitCount += 1
 		end
@@ -793,7 +805,12 @@ function CombatService:_landSmash(
 		local vehicleId = findTargetId(part)
 		if vehicleId and not seenVehicles[vehicleId] then
 			seenVehicles[vehicleId] = true
-			if self._enemyService:Damage(vehicleId, Config.Combat.BasicAttackHumanDamage) then
+			if
+				self._enemyService:Damage(
+					vehicleId,
+					Config.Combat.BasicAttackHumanDamage * self:_vehicleMultiplier()
+				)
+			then
 				hitCount += 1
 			end
 		end

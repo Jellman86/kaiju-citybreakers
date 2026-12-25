@@ -193,7 +193,7 @@ BOM SABER
 Incarne un monstre géant qui détruit des villes, ou défends-les en Commandant avec jetpack, chars et frappes aériennes !
 
 SOIS LE KAIJU
-Fonce sur Storm Island avec Brontide ou Tecton, ou plonge dans The Deep avec Maelgrim. Détruis des immeubles pour ton énergie, tire ton rayon ou lance des rochers, déclenche tonnerre, séismes ou tourbillons, appelle ta meute et évolue. Brise tous les noyaux pour gagner.
+Fonce sur Storm Island avec Brontide ou Tecton, ou plonge dans The Deep avec Maelgrim. Détruis des immeubles pour ton énergie, tire ton rayon ou lance des rochers, déclenche tonnerre, séismes ou tourbillons, appelle ta meute et évolue. Brise tous les cœurs pour gagner.
 
 SOIS COMMANDANT
 Choisis ta ville et défends-la depuis les toits avec ton jetpack. Capture et pose des tourelles, fabrique chars, hélicos et sous-marins d'attaque, puis pilote-les. Débloque fusil, roquettes et laser pour appeler les bombardiers. Vise les points brillants !

@@ -106,10 +106,17 @@ function UiKit.KeyButton(
 		padding.PaddingLeft = UDim.new(0, room)
 		cap.frame.Position = UDim2.new(0, 10 - room, 0.5, 0)
 	end
-	InputKind.Changed:Connect(mark)
+	local deviceConnection = InputKind.Changed:Connect(mark)
 	mark()
 	button.Activated:Connect(run)
 	local actions: any = nil
+	button.Destroying:Once(function()
+		deviceConnection:Disconnect()
+		if actions then
+			actions:Close()
+			actions = nil
+		end
+	end)
 	button:GetPropertyChangedSignal("Visible"):Connect(function()
 		if actions then
 			actions:Close()

@@ -32,6 +32,9 @@ export type RoundHooks = {
 	areMapsReady: (() -> boolean)?,
 }
 
+-- Between two looks at who is ready.
+local GATHER_STEP = 0.25
+
 local RoundService = {}
 RoundService.__index = RoundService
 
@@ -318,6 +321,8 @@ end
 -- Players join in until the time is up, or until everybody here has.
 function RoundService:_gather(): boolean
 	local openedAt = os.clock()
+	-- How long each player has kept those in line waiting.
+	local held = {} :: { [Player]: number }
 	self:_setPhase("Countdown", Config.Round.GatherSeconds)
 	while self._running and self:_secondsLeft() > 0 do
 		local ready = PlayerReadiness.GetReady()
@@ -330,7 +335,10 @@ function RoundService:_gather(): boolean
 		end
 		local busy = false
 		for _, player in Players:GetPlayers() do
-			busy = busy or PlayerReadiness.IsBusy(player)
+			if PlayerReadiness.IsBusy(player) then
+				held[player] = (held[player] or 0) + if waiting then GATHER_STEP else 0
+				busy = busy or held[player] < Config.Round.HoldSeconds
+			end
 		end
 		local isBuilding = self._hooks ~= nil
 			and self._hooks.areMapsReady ~= nil
@@ -350,7 +358,7 @@ function RoundService:_gather(): boolean
 		elseif left > Config.Round.AllInSeconds and PlayerReadiness.IsEverybodyReady() then
 			self:_setPhase("Countdown", Config.Round.AllInSeconds)
 		end
-		task.wait(0.25)
+		task.wait(GATHER_STEP)
 	end
 	return #PlayerReadiness.GetReady() >= Config.Round.MinimumPlayers
 end

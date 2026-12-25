@@ -104,6 +104,8 @@ function CityCoreService.new(
 	self._activeCityIds = {} :: { string }
 	self._beaconFolder = nil :: Folder?
 	self._isSoloAiCity = false
+	-- How much of a blow each core feels this round (CoreShield).
+	self._damageShare = 1
 	self._firstCityCollapsed = false
 	self._economyService = nil :: any
 	self._destructionService = nil :: any
@@ -276,6 +278,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	)
 	self._isSoloAiCity = #defenders == 0
 	local damageShare = CoreShield.DamageShare(#defenders, #deal.active)
+	self._damageShare = damageShare
 
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("NeedsEvacuation", false)
@@ -431,6 +434,7 @@ end
 function CityCoreService:PickReturnCity(player: Player, cityId: string)
 	if
 		PlayerRole.IsHuman(player)
+		and (not self._roundService or self._roundService:GetPhase() == "Active")
 		and player:GetAttribute(RespawnRules.Attribute) ~= nil
 		and self:IsCityStanding(cityId)
 	then
@@ -494,7 +498,7 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		return false
 	end
 	record.lastRepairAt = now
-	local repairAmount = math.max(1, math.ceil(record.maxHealth * REPAIR.Fraction))
+	local repairAmount = CoreShield.Mend(record.maxHealth, REPAIR.Fraction, self._damageShare)
 	if self._destructionService then
 		self._destructionService:Repair(record.linkedStructure, repairAmount)
 		local syncedHealth =
@@ -551,7 +555,7 @@ function CityCoreService:HandleStructureState(
 				then
 					record.aegisReadyAt = os.clock() + AEGIS_COOLDOWN_SECONDS
 					local shieldRestore =
-						math.max(1, math.ceil(record.maxHealth * AEGIS_HEAL_FRACTION))
+						CoreShield.Mend(record.maxHealth, AEGIS_HEAL_FRACTION, self._damageShare)
 					if self._destructionService then
 						self._destructionService:Repair(structure, shieldRestore)
 					end
@@ -627,10 +631,11 @@ end
 
 -- Gives a city to somebody who joins a round already under way: the one they asked
 -- for, one the computer is running, or a share of somebody else's. Nil when none stands.
-function CityCoreService:AddDefender(player: Player): string?
+-- `asked` is the city they want, if any.
+function CityCoreService:AddDefender(player: Player, asked: string?): string?
 	local best: CoreRecord? = nil
 	local bestScore = -math.huge
-	local wish = wishOf(player)
+	local wish = asked or wishOf(player)
 	self:SyncCoreHealth()
 	for _, cityId in self._activeCityIds do
 		local record = self._cores[cityId]

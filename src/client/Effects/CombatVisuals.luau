@@ -464,14 +464,15 @@ function CombatVisuals.DangerRing(position: Vector3, radius: number, seconds: nu
 	local ground = workspace:Raycast(position, Vector3.new(0, -160, 0), params)
 	local center = (if ground then ground.Position else position) + Vector3.new(0, 0.5, 0)
 	local red = Color3.fromRGB(255, 58, 44)
-	local count = 24
+	local isCalm = reducedEffects()
+	local count = if isCalm then 14 else 24
 	local parts = {} :: { Part }
 	for index = 1, count * 2 do
 		parts[index] = effectPart("DangerRing", Vector3.one, red, Enum.Material.Neon)
 	end
 	animate(seconds, function(elapsed)
 		local alpha = elapsed / seconds
-		local blink = 0.25 + 0.3 * math.sin(elapsed * 14)
+		local blink = if isCalm then 0.2 else 0.25 + 0.3 * math.sin(elapsed * 14)
 		for index, part in parts do
 			-- One ring marks the place, the other shrinks on to it as time runs out.
 			local closing = index > count

@@ -136,6 +136,7 @@ local function ensureCanvas(): Frame
 	created.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	created.DisplayOrder = 13
 	created.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	created:SetAttribute(LocaleFit.OwnFitAttribute, true)
 	local frame = Instance.new("Frame")
 	frame.Name = "Canvas"
 	frame.BackgroundTransparency = 1

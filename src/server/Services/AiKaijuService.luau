@@ -938,7 +938,15 @@ function AiKaijuService:_canSee(character: Model, position: Vector3): boolean
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { body.model, character }
 	params.IgnoreWater = true
-	return workspace:Raycast(from, position - from, params) == nil
+	if workspace:Raycast(from, position - from, params) then
+		return false
+	end
+	-- That group passes through the ground, so hills need a look of their own.
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Include
+	ground.FilterDescendantsInstances = { workspace.Terrain }
+	ground.IgnoreWater = true
+	return workspace:Raycast(from, position - from, ground) == nil
 end
 
 -- Pulls only buildings in the 3x3 spatial buckets around the kaiju plus active cores.

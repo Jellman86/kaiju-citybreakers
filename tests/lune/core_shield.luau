@@ -46,6 +46,17 @@ test("the fewer cores there are to defend, the tougher each one is", function()
 	assert(CoreShield.DamageShare(4, 4) == 1, "a full game changed")
 end)
 
+test("a repair undoes about as many blows however few cores there are", function()
+	assert(CoreShield.Mend(170, 0.25, 1) == 43, "a full game changed")
+	local most = 0
+	for cores = 1, 4 do
+		local share = CoreShield.DamageShare(cores, cores)
+		most = math.max(most, CoreShield.Mend(170, 0.25, share) / share)
+	end
+	assert(most <= 43 * 1.3, `worth {most} of damage in a small game`)
+	assert(CoreShield.Mend(1, 0.01, 0.4) == 1, "a repair that mends nothing")
+end)
+
 test("all the cores together take longer to break the more there are", function()
 	local before = 0
 	for cores = 1, 4 do

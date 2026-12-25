@@ -473,7 +473,10 @@ function GuideController:_build(gui: ScreenGui)
 		card.Position = UDim2.fromOffset(12, top)
 	end
 	HudScale.Bind(card, place)
-	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(place)
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(place)
+	)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = card
