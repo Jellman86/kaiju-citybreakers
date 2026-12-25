@@ -186,24 +186,31 @@ function EvolutionController:Start()
 
 	-- Thumbs own the bottom corners on a touch screen, so everything moves up.
 	HudScale.Attach(meter, 0.72)
-	HudScale.Attach(picker, 0.72)
-	HudScale.Bind(meter, function()
+	local pickerScale = Instance.new("UIScale")
+	pickerScale.Parent = picker
+	local function place()
 		local touch = HudScale.IsTouch()
 		-- A phone has no room beside the round bar, so the meter goes below it.
 		local top = if HudScale.IsCompact() then 50 else 6
 		meter.AnchorPoint = Vector2.new(0, if touch then 0 else 1)
 		meter.Position = if touch then UDim2.fromOffset(12, top) else UDim2.new(0, 12, 1, -16)
-		if HudScale.IsCompact() then
+		pickerScale.Scale = HudScale.Get(0.72)
+		if touch and HudScale.IsCompact() then
 			-- Left of the attack buttons, which reach this high on a phone.
 			picker.AnchorPoint = Vector2.new(1, 0)
 			picker.Position = UDim2.new(1, -COMPACT_BUTTONS, 0, 50)
+			-- And no wider than what is left of the narrowest screens.
+			local room = gui.AbsoluteSize.X - COMPACT_BUTTONS - 12
+			pickerScale.Scale = math.clamp(room / picker.Size.X.Offset, 0.4, HudScale.Get(0.72))
 		else
 			picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
 			picker.Position = if touch
 				then UDim2.new(0.5, 0, 0, 64)
 				else UDim2.new(0.5, 0, 1, -78 * HudScale.Get(0.72))
 		end
-	end)
+	end
+	HudScale.Bind(meter, place)
+	table.insert(self._connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 
 	local function showPicker(shown: boolean)
 		if picker.Visible ~= shown then

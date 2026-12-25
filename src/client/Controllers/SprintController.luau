@@ -55,6 +55,8 @@ local function sync()
 		pad:Close()
 		pad = nil
 		held = false
+		-- Getting out of a vehicle does not carry on a run from before it.
+		state = SprintRules.New()
 	end
 end
 

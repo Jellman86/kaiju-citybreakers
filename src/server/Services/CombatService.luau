@@ -69,7 +69,12 @@ type Load = {
 }
 
 -- A car in a kaiju's hand.
-type Carried = { kind: string, readyAt: number }
+type Carried = {
+	kind: string,
+	readyAt: number,
+	-- The throw has been asked for and waits until it is all the way up.
+	isLetGo: boolean?,
+}
 
 type BeamSession = {
 	sequence: number,
@@ -1999,13 +2004,27 @@ end
 function CombatService:_performThrow(player: Player, sequence: number, requestedPoint: any)
 	local character, rootPart = self:_getLivingCharacter(player)
 	local carried: Carried? = if character then self._carried[character] else nil
+	local now = os.clock()
+	if character and carried and now < carried.readyAt and not carried.isLetGo then
+		-- The message that picked it up came late, so this one looks early. It is
+		-- thrown as soon as it could have been.
+		carried.isLetGo = true
+		task.delay(carried.readyAt - now + 0.02, function()
+			if self._carried[character] == carried then
+				self:_performThrow(player, sequence, requestedPoint)
+			end
+		end)
+		return
+	end
 	if
 		not character
 		or not rootPart
 		or not carried
-		or os.clock() < carried.readyAt
+		or now < carried.readyAt
 		or self._roundService:GetPhase() ~= "Active"
 	then
+		-- Whoever is refused puts it down on their own screen, so everybody has to.
+		self:_dropCar(player, character)
 		self:_refuse(player, "carThrow", sequence, if carried then "busy" else "no_car")
 		return
 	end

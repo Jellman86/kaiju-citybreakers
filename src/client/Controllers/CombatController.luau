@@ -1104,6 +1104,8 @@ function CombatController:_refused(result: AbilityResult)
 	end
 	if result.abilityId == "carGrab" and result.sequence == self._carSequence then
 		self._carriedAt = nil
+		self._plantedUntil = -math.huge
+		self:_unbrace()
 		self._poser:Reset()
 		if player.Character then
 			CarryVisual.Cancel(player.Character)

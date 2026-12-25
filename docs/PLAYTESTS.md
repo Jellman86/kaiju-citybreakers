@@ -1142,3 +1142,13 @@ One adult on a PlayStation. What they said, and what was found:
 - **The computer's kaiju** threw a red car and a van at a commander who stood still; each did 60 damage.
 - **Labels:** none touched the list of controls in 1,250 samples while the view turned.
 - **Not checked:** a real PlayStation or iPad, how fast crumpled cars draw on an iPad, and how any of it sounds.
+
+### Review of this build
+
+Gemini Neon read everything since version 30 and reported seven problems. Each was checked against the code, all seven were real, and all are fixed:
+
+- A car thrown the moment it was up could be refused if the message picking it up had been slow. The thrower saw it fall, everybody else saw it still held, and no other car could be picked up. In Studio, a throw sent 0.15 seconds after the grab is now held until the car is up and then lands, and after a throw that is refused the next grab works.
+- The Spanish for GRAB CAR used a word that is rude in most of Latin America. The Italian and French each had a small mistake.
+- Guns could be upgraded under fire by a changed client, and repaired after the round.
+- Six attacks in a row lay over the kaiju's energy bar on a screen 1280 wide, and the evolution cards could run off the narrowest phones.
+- A kaiju that failed to pick up a car stood still for half a second, and a commander getting out of a vehicle could carry on an old sprint.

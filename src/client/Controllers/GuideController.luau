@@ -76,6 +76,7 @@ function GuideController.new(
 		_clock = 0,
 		-- Learnt once, not once a round.
 		_hasSmashed = false,
+		_hasThrownCar = false,
 		_hasCharged = false,
 		_hasUsedSpecial = false,
 		_hasUsedPower = false,

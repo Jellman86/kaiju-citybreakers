@@ -852,8 +852,12 @@ function TurretService:SetEconomyService(economyService: any)
 end
 
 -- Whether this commander is on their feet beside the gun, and so may work on it.
-local function canWorkOn(record: TurretRecord, player: Player): boolean
-	if not PlayerRole.IsHuman(player) or not VehicleContract.IsOnFoot(player) then
+function TurretService:_canWorkOn(record: TurretRecord, player: Player): boolean
+	if
+		self._roundService:GetPhase() ~= "Active"
+		or not PlayerRole.IsHuman(player)
+		or not VehicleContract.IsOnFoot(player)
+	then
 		return false
 	end
 	local character = player.Character
@@ -872,7 +876,7 @@ function TurretService:TryRepair(turretId: string, player: Player, economyServic
 	if
 		not record
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
-		or not canWorkOn(record, player)
+		or not self:_canWorkOn(record, player)
 		or not isCalm(record)
 	then
 		return false
@@ -892,7 +896,7 @@ end
 function TurretService:TryRebuild(turretId: string, player: Player, economyService: any): boolean
 	local model = self._ids[turretId]
 	local record = model and self._records[model]
-	if not record or not canWorkOn(record, player) or not canRebuild(record) then
+	if not record or not self:_canWorkOn(record, player) or not canRebuild(record) then
 		return false
 	end
 	if record.isRuntimePlaced then
@@ -936,7 +940,9 @@ function TurretService:TryUpgrade(turretId: string, player: Player, economyServi
 		not record
 		or record.health <= 0
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
-		or not canWorkOn(record, player)
+		or not self:_canWorkOn(record, player)
+		-- Mended first: more armour is no way round that while it is being hit.
+		or repairCost(record) ~= nil
 	then
 		return false
 	end

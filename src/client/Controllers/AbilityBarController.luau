@@ -21,7 +21,8 @@ local TEXT = rgb(241, 245, 249)
 local MUTED = rgb(150, 164, 184)
 local CYAN = rgb(53, 225, 211)
 local REFRESH_SECONDS = 0.08
-local SLOT_WIDTH = 122
+-- Six of them fit beside the kaiju's energy on a screen 1280 wide.
+local SLOT_WIDTH = 110
 local SLOT_COUNT = 6
 
 local player = Players.LocalPlayer
