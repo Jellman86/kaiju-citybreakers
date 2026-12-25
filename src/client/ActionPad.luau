@@ -577,7 +577,7 @@ local function layout()
 		centre = area
 			- Vector2.new(
 				math.min(DEFAULT_JUMP.X, area.X * 0.13),
-				math.min(DEFAULT_JUMP.Y, area.Y * 0.2)
+				math.min(DEFAULT_JUMP.Y, area.Y * 0.15)
 			)
 		inner = main / 2
 		shown[1].Size = UDim2.fromOffset(main, main)

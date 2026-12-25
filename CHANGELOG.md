@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Commanders were pushed about by something unseen around a walking kaiju,** up to 100 studs from it. A part of the kaiju's body was ten times its size on players' own devices. This was also in version 30.
 - A label at the edge of the screen could lie on top of the list of controls, or under the evolution cards.
 - On a touch screen the evolution cards covered the goal card, and on a phone the PACK button lay on the third card.
+- On a touch screen the kaiju had a jump button that did nothing, in the best place for a thumb. It is gone, and SMASH has moved there.
 - A gun could be upgraded, and so gain health, while the kaiju was hitting it, and could still be repaired after the round was over.
 - The gun sights stayed on screen while a commander was down.
 - With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.
