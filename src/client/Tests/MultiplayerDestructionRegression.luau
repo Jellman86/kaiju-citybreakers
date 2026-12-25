@@ -151,6 +151,19 @@ function MultiplayerDestructionRegression.TryStart(
 					unitAction:FireServer(payload.request)
 				end
 			elseif payload.command == "human_fire" then
+				-- On a busy computer this window can be seconds behind. Nobody shoots at
+				-- something that is still coming to rest in front of them.
+				if payload.part then
+					local last = payload.part.Position
+					for _ = 1, 20 do
+						task.wait(0.5)
+						local now = payload.part.Position
+						if (now - last).Magnitude < 1.5 then
+							break
+						end
+						last = now
+					end
+				end
 				for _ = 1, payload.shots do
 					local character = Players.LocalPlayer.Character
 					local head = character and character:FindFirstChild("Head")

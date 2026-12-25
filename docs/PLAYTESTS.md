@@ -1087,3 +1087,15 @@ All in Studio by one developer's scripts. Nobody else has played it.
 - **A camera that stopped following the kaiju** turned out to be the test tool putting an old camera setting back after each command. Left alone, the game's camera kept following.
 - Module tests: core shield 6 of 6, player guide 20 of 20, kaiju mind 16 of 16, unit tactics 21 of 21, brood balance 15 of 15, airstrike 8 of 8, city draft 7 of 7, missile flight 7 of 7.
 - **Not tested:** by a person or on a real device; whether 75 seconds of shield is dull for the kaiju; the new sounds by ear.
+
+## 2026-12-25 — Languages and the full review, before version 30
+
+All in Studio by one developer's scripts. Nobody else has played it.
+
+- **Several players at once,** with real separate game windows, after the review's fixes: the siege half with three players on Storm Island and in The Deep, 42 of 42 checks each, and the rounds half with two players in The Deep, 53 of 53. The rounds half on Storm Island failed once at its 39th check, three shots at a weak spot that counted as plain hits, and passed 53 of 53 after the change below.
+- **New in the siege half:** a commander spends their points, is knocked down, leaves for the lobby and comes straight back. They still had only what was left, and still waited until the moment they would have been back anyway.
+- **Some runs of the rounds half never got going.** Studio's log shows the first client window opening the place and never connecting to the test server, before any of the game's own code. It is an occasional fault in how Studio launches the window, and running again from a fresh window gets past it. Another run gave up because the second window took more than 60 seconds on a busy computer; that wait is now 100 seconds, as in the siege half.
+- **That failure was worth following up.** Standing still, all 80 of 80 rays aimed at Brontide's storm heart hit it, and so did every one aimed 5 studs to a side; at 10 studs none did. The other player's window was seconds behind and still saw the kaiju landing. The same thing happens on a smaller scale to anybody shooting at a kaiju that walks, so the server now allows for it (`weak_spot`), and the test waits for the kaiju to be at rest.
+- **A driver who cheats:** in the old check, asking for 4 studs forty times a second got a 96-stud helicopter to 160 a second. Now it stays within the 35% allowance for late messages, while an honest driver whose messages come in bunches is never refused (`vehicle_check`).
+- **Languages on a small phone** (Galaxy A06 layout), with the translation table swapped so that Studio shows them: German through the lobby, chooser, both sides, the shop and the settings; Japanese through the lobby, the chooser and a commander's battle. Nothing was cut off. Nobody who speaks any of the ten languages has read them.
+- **Not tested:** by a person or on a real device; Korean, Polish and Turkish by eye; vehicles over a bad connection with the stricter check.

@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - The repair button lay over the top of FIRE on a small phone.
 - The shop said an attack sub can be flown.
+- **A good shot at the glowing spot of a walking kaiju could count as a plain hit,** because the kaiju had moved on by the time the server looked. The server now allows for that, by as much as the kaiju is moving. Standing still, the spot itself has to be hit.
 - **From the full review before version 30:**
   - Leaving a battle and coming straight back gave a commander new points, stronger guns and no wait after being knocked down. They now get back what they left with, and any wait goes on.
   - A changed client could drive a slow tank faster than any kaiju runs, by sending many small steps. The server now counts every one of them.

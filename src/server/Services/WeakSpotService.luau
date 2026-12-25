@@ -41,14 +41,43 @@ local function setGlow(shell: Model, kindId: string, spotId: string, lit: boolea
 	end
 end
 
+-- The spot a shot was meant for: the one it hit, or one that was there a moment ago.
+local function spotAt(part: Instance, body: Instance?, position: Vector3): Instance
+	if part:GetAttribute(ATTRIBUTE.Id) ~= nil or not body or not body:IsA("Model") then
+		return part
+	end
+	local root = body:FindFirstChild("HumanoidRootPart")
+	local leeway = if root and root:IsA("BasePart")
+		then WeakSpotContract.Leeway(root.AssemblyLinearVelocity.Magnitude)
+		else 0
+	if leeway < 0.5 then
+		return part
+	end
+	for _, candidate in body:GetDescendants() do
+		if
+			candidate:IsA("BasePart")
+			and candidate:GetAttribute(ATTRIBUTE.Id) ~= nil
+			and WeakSpotContract.Gap(
+					candidate.CFrame:PointToObjectSpace(position),
+					candidate.Size
+				)
+				<= leeway
+		then
+			return candidate
+		end
+	end
+	return part
+end
+
 -- Returns the damage this shot should do. Call it only for a shot a player aimed.
 function WeakSpotService:Strike(
 	player: Player,
-	part: Instance,
+	hit: Instance,
 	humanoid: Humanoid,
 	position: Vector3,
 	damage: number
 ): number
+	local part = spotAt(hit, humanoid.Parent, position)
 	local spotId = part:GetAttribute(ATTRIBUTE.Id)
 	local shell = part.Parent
 	local body = humanoid.Parent
