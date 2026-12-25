@@ -562,10 +562,14 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			kaijuRoot.CFrame = CFrame.lookAt(stance, stance - approach)
 			task.wait(0.5)
 			testRemote:FireClient(kaiju, { command = "attack", hits = 6 })
-			expect("Smashes finish the gun and its wreck clears away", 14, function()
-				return gun.Parent == nil
+			expect("Smashes wreck the gun", 14, function()
+				return gunHealth() <= 0
 			end, function()
 				return `health {gunHealth()}`
+			end)
+			task.wait(EconomyContract.TurretRepair.CalmSeconds + 1)
+			expect("nobody can rebuild it under the kaiju's nose", 0, function()
+				return gun:GetAttribute(TurretContract.Attribute.CanRebuild) ~= true
 			end)
 			kaijuRoot.Anchored = false
 
@@ -610,6 +614,13 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("the commander's blaster hurts the kaiju", 5, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health
 					<= before - Config.Combat.HumanFireDamage
+			end)
+
+			expect("with the kaiju gone the wreck can be rebuilt", 5, function()
+				return gun:GetAttribute(TurretContract.Attribute.CanRebuild) == true
+			end)
+			expect("and it clears away when nobody does", 32, function()
+				return gun.Parent == nil
 			end)
 
 			-- A shot that lands on a weak spot is worth more than one that does not.
