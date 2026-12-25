@@ -31,7 +31,7 @@ KaijuForm.Pieces = table.freeze({ "A", "B", "C" })
 
 local rgb = Color3.fromRGB
 local FORMS: { [string]: { Form } } = {
-	-- Violet storm, blue storm, white storm, red storm.
+	-- Violet storm, blue storm, green storm, red storm.
 	brontide = {
 		{
 			accent = rgb(196, 124, 255),
@@ -52,12 +52,12 @@ local FORMS: { [string]: { Form } } = {
 			scale = 1.06,
 		},
 		{
-			accent = rgb(150, 244, 255),
-			core = rgb(255, 255, 255),
-			hide = rgb(74, 88, 124),
-			veins = rgb(200, 255, 255),
+			accent = rgb(34, 255, 56),
+			core = rgb(222, 255, 236),
+			hide = rgb(84, 176, 112),
+			veins = rgb(70, 255, 110),
 			veinStrength = 9,
-			stone = rgb(150, 176, 200),
+			stone = rgb(150, 206, 170),
 			scale = 1.12,
 		},
 		{
