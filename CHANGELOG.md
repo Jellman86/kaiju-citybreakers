@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.
 - The repair button lay over the top of FIRE on a small phone.
 - The shop said an attack sub can be flown.
 - **A good shot at the glowing spot of a walking kaiju could count as a plain hit,** because the kaiju had moved on by the time the server looked. The server now allows for that, by as much as the kaiju is moving. Standing still, the spot itself has to be hit.

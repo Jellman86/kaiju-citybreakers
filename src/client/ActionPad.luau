@@ -5,6 +5,7 @@
 -- binds keyboard, mouse and gamepad through Roblox's Input Action System, draws
 -- thumb-sized buttons on a touch screen, and tells the on-screen hints what each
 -- button does right now, so the hints can never disagree with the controls.
+local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -45,6 +46,10 @@ type Entry = {
 	enabled: boolean,
 }
 export type Hint = { id: string, label: string, key: Enum.KeyCode, pad: string }
+
+-- Roblox's camera turns with these two, and takes them before any InputContext is
+-- asked, whatever its priority. So a pad that wants one has to take it the same way.
+local CAMERA_KEYS = table.freeze({ Enum.KeyCode.Left, Enum.KeyCode.Right })
 
 -- Of a capital in the buttons' font, as a share of its height.
 local LETTER_WIDTH = 0.7
@@ -228,6 +233,7 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 		_entries = {} :: { Entry },
 		_byId = {} :: { [string]: Entry },
 		_connections = {} :: { RBXScriptConnection },
+		_bound = {} :: { string },
 		_closed = false,
 	}, ActionPad)
 	for _, action in actions do
@@ -265,18 +271,38 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			binding.Parent = input
 		end
 		if (action.kind or "Press") == "Press" then
-			table.insert(
-				self._connections,
-				input.Pressed:Connect(function()
-					if entry.held or not entry.enabled or blocked(action.always) then
-						return
-					end
-					entry.held = true
-					if action.pressed then
-						action.pressed()
-					end
-				end)
-			)
+			local function down()
+				if entry.held or not entry.enabled or blocked(action.always) then
+					return
+				end
+				entry.held = true
+				if action.pressed then
+					action.pressed()
+				end
+			end
+			table.insert(self._connections, input.Pressed:Connect(down))
+			for _, key in CAMERA_KEYS do
+				if table.find(action.keys or {}, key) then
+					local bound = `{name}{action.id}{key.Name}`
+					table.insert(self._bound, bound)
+					ContextActionService:BindActionAtPriority(
+						bound,
+						function(_: string, state: Enum.UserInputState)
+							if not input.Enabled then
+								return Enum.ContextActionResult.Pass
+							elseif state == Enum.UserInputState.Begin then
+								down()
+							else
+								release(entry)
+							end
+							return Enum.ContextActionResult.Sink
+						end,
+						false,
+						Enum.ContextActionPriority.High.Value,
+						key
+					)
+				end
+			end
 			table.insert(
 				self._connections,
 				input.Released:Connect(function()
@@ -307,6 +333,9 @@ function ActionPad.Close(self: Pad)
 	self._closed = true
 	for _, connection in self._connections do
 		connection:Disconnect()
+	end
+	for _, bound in self._bound do
+		ContextActionService:UnbindAction(bound)
 	end
 	for _, entry in self._entries do
 		release(entry)
