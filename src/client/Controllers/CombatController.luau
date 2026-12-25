@@ -379,6 +379,11 @@ function CombatController:GetWeaponWait(): (number, number)
 		weapon.cooldown
 end
 
+-- A commander with the trigger down, whatever they hold.
+function CombatController:IsFiring(): boolean
+	return self._pad ~= nil and PlayerRole.IsHuman(player) and self._pad:IsDown("fire")
+end
+
 -- Whether this player is holding the trigger of the laser pointer.
 function CombatController:IsPointing(): boolean
 	local pad = self._pad

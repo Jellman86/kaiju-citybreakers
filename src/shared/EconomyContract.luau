@@ -37,6 +37,21 @@ EconomyContract.TurretUpgradeCost = table.freeze({
 	[3] = 220,
 })
 
+-- Mending a gun costs a share of what went into it, by how much of it is gone. A
+-- wreck is put up again for less than a new gun, but it starts from tier 1. All
+-- provisional.
+EconomyContract.TurretRepair = table.freeze({
+	ValueShare = 0.4,
+	RebuildShare = 0.6,
+	-- Offered in place of the upgrade below this share of its health.
+	OfferBelow = 0.9,
+	-- Not while it is being hit, and a wreck not while the kaiju stands over it.
+	CalmSeconds = 4,
+	KaijuDistance = 170,
+	-- How long the wreck of a gun a commander built stays, to be put up again.
+	WreckSeconds = 30,
+})
+
 export type TierStats = {
 	damageMultiplier: number,
 	cadenceMultiplier: number,
@@ -157,11 +172,46 @@ function EconomyContract.GetEvolutionDef(id: string): EvolutionDef?
 	return nil
 end
 
+-- What a kaiju may choose from next: the first it has not got of each kind.
+function EconomyContract.NextEvolutions(has: (id: string) -> boolean): { string }
+	local choices = {} :: { string }
+	for _, branch in { "Siege", "Juggernaut", "Mobility" } do
+		for _, def in EconomyContract.Evolutions do
+			if def.branch == branch and not has(def.id) then
+				table.insert(choices, def.id)
+				break
+			end
+		end
+	end
+	return choices
+end
+
 function EconomyContract.GetPlacementCost(archetype: any): number?
 	if type(archetype) ~= "string" then
 		return nil
 	end
 	return (EconomyContract.TurretPlaceCost :: { [string]: number })[archetype]
+end
+
+local function toFive(cost: number): number
+	return math.max(5, math.floor(cost / 5 + 0.5) * 5)
+end
+
+-- `left` is the share of its health it still has.
+function EconomyContract.GetRepairCost(archetype: any, tier: number, left: number): number?
+	local value = EconomyContract.GetPlacementCost(archetype)
+	if not value then
+		return nil
+	end
+	for reached = 2, tier do
+		value += EconomyContract.TurretUpgradeCost[reached] or 0
+	end
+	return toFive(value * EconomyContract.TurretRepair.ValueShare * math.clamp(1 - left, 0, 1))
+end
+
+function EconomyContract.GetRebuildCost(archetype: any): number?
+	local value = EconomyContract.GetPlacementCost(archetype)
+	return if value then toFive(value * EconomyContract.TurretRepair.RebuildShare) else nil
 end
 
 function EconomyContract.GetUpgradeCost(nextTier: number): number?

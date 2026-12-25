@@ -32,6 +32,8 @@ export type CommanderState = {
 	gunsHeld: number,
 	-- The nearest gun nobody holds, and the nearest of ours with an empty seat.
 	freeGun: Vector3?,
+	-- The nearest wreck that it is safe to put up again, if they can pay for it.
+	brokenGun: Vector3?,
 	ownGun: Vector3?,
 	ownGunDistance: number?,
 	points: number,
@@ -347,6 +349,14 @@ function GuideRules.Commander(state: CommanderState): Step
 			targetName = "GUN",
 			progress = state.gunsHeld / GuideRules.GunGoal,
 		}
+	elseif state.gunsHeld < GuideRules.GunGoal and state.brokenGun then
+		return {
+			id = "rebuild",
+			title = "REBUILD A GUN",
+			detail = `Go up to the wreck and {lowerFirst(controls.board)}. It costs less than a new gun.`,
+			target = state.brokenGun,
+			targetName = "WRECK",
+		}
 	elseif state.allyName and state.allyPosition then
 		local near = (state.allyDistance or math.huge) < GuideRules.AtTheirSide
 		return {
@@ -543,7 +553,7 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 		return state.factoryOpen
 	elseif id == "buyTank" then
 		return state.tanks > 0
-	elseif id == "guns" then
+	elseif id == "guns" or id == "rebuild" then
 		return state.gunsHeld >= GuideRules.GunGoal
 	elseif id == "scout" then
 		return state.scouts > 0

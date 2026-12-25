@@ -13,6 +13,7 @@ local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local player = Players.LocalPlayer
 
@@ -29,7 +30,10 @@ local BRANCH_COLORS = {
 	Mobility = Color3.fromRGB(53, 225, 211),
 }
 
-local AUTO_PICK_SECONDS = 12
+-- Long enough to finish a fight first.
+local AUTO_PICK_SECONDS = 25
+-- How long the cards stay up when somebody only wants to see what is coming.
+local PEEK_SECONDS = 12
 local PICK_KEYS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.One] = 1,
 	[Enum.KeyCode.Two] = 2,
@@ -70,6 +74,8 @@ function EvolutionController.new(evolutionSelectRemote: RemoteEvent, roundContro
 	self._pendingIds = {} :: { string }
 	self._autoPickDeadline = 0
 	self._pad = nil :: any
+	self._standingPad = nil :: any
+	self._peekUntil = 0
 	self._connections = {} :: { RBXScriptConnection }
 	return self
 end
@@ -94,11 +100,15 @@ function EvolutionController:Start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._screenGui = gui
 
-	local meter = Instance.new("Frame")
+	-- Always there, and pressing it shows what comes next: nobody can want an
+	-- evolution they have never been shown.
+	local meter = Instance.new("TextButton")
 	meter.Name = "BioEnergyBar"
+	meter.Text = ""
+	meter.AutoButtonColor = false
 	meter.AnchorPoint = Vector2.new(0, 1)
 	meter.Position = UDim2.new(0, 12, 1, -16)
-	meter.Size = UDim2.fromOffset(220, 42)
+	meter.Size = UDim2.fromOffset(268, 44)
 	meter.BackgroundColor3 = COLOR_BG
 	meter.BackgroundTransparency = 0.16
 	meter.BorderSizePixel = 0
@@ -109,22 +119,46 @@ function EvolutionController:Start()
 
 	local meterLabel = Instance.new("TextLabel")
 	meterLabel.Position = UDim2.fromOffset(10, 4)
-	meterLabel.Size = UDim2.new(1, -20, 0, 18)
+	meterLabel.Size = UDim2.new(1, -84, 0, 18)
 	meterLabel.BackgroundTransparency = 1
 	meterLabel.Font = Enum.Font.GothamBlack
 	meterLabel.TextXAlignment = Enum.TextXAlignment.Left
-	meterLabel.TextSize = 12
+	meterLabel.TextSize = 13
+	meterLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	meterLabel.TextColor3 = COLOR_CYAN
-	meterLabel.Text = "ENERGY 0/140"
+	meterLabel.Text = "EVOLVE 0/140"
 	meterLabel.Parent = meter
 
-	local bar = Bar.New(meter, UDim2.fromOffset(10, 26), UDim2.new(1, -20, 0, 9))
+	-- One for every evolution there is to win, lit once it is won.
+	local pips = {} :: { Frame }
+	for index = 1, #EconomyContract.EvolutionThresholds do
+		local pip = Instance.new("Frame")
+		pip.Name = `Pip{index}`
+		pip.AnchorPoint = Vector2.new(1, 0.5)
+		pip.Position =
+			UDim2.new(1, -12 - (#EconomyContract.EvolutionThresholds - index) * 19, 0, 14)
+		pip.Size = UDim2.fromOffset(12, 12)
+		pip.Rotation = 45
+		pip.BorderSizePixel = 0
+		pip.Parent = meter
+		addCorner(pip, 3)
+		pips[index] = pip
+	end
+
+	local meterStroke = Instance.new("UIStroke")
+	meterStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	meterStroke.Color = COLOR_AMBER
+	meterStroke.Thickness = 2
+	meterStroke.Transparency = 1
+	meterStroke.Parent = meter
+
+	local bar = Bar.New(meter, UDim2.fromOffset(10, 27), UDim2.new(1, -20, 0, 9))
 
 	local picker = Instance.new("Frame")
 	picker.Name = "EvolutionPicker"
 	picker.AnchorPoint = Vector2.new(0.5, 1)
 	picker.Position = UDim2.new(0.5, 0, 1, -78)
-	picker.Size = UDim2.fromOffset(510, 126)
+	picker.Size = UDim2.fromOffset(636, 150)
 	picker.BackgroundColor3 = COLOR_BG
 	picker.BackgroundTransparency = 0.08
 	picker.BorderSizePixel = 0
@@ -139,10 +173,10 @@ function EvolutionController:Start()
 
 	local header = Instance.new("TextLabel")
 	header.Position = UDim2.fromOffset(14, 6)
-	header.Size = UDim2.new(1, -28, 0, 22)
+	header.Size = UDim2.new(1, -28, 0, 26)
 	header.BackgroundTransparency = 1
 	header.Font = Enum.Font.GothamBlack
-	header.TextSize = 13
+	header.TextSize = 16
 	header.TextColor3 = COLOR_AMBER
 	header.Text = "EVOLUTION READY"
 	header.Parent = picker
@@ -159,14 +193,14 @@ function EvolutionController:Start()
 		picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
 		picker.Position = if touch
 			then UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 50 else 64)
-			else UDim2.new(0.5, 0, 1, -78)
+			else UDim2.new(0.5, 0, 1, -78 * HudScale.Get(0.72))
 	end)
 
 	local cards = {} :: { TextButton }
 	for i = 1, 3 do
 		local btn = Instance.new("TextButton")
-		btn.Position = UDim2.fromOffset(12 + (i - 1) * 164, 34)
-		btn.Size = UDim2.fromOffset(156, 80)
+		btn.Position = UDim2.fromOffset(12 + (i - 1) * 206, 38)
+		btn.Size = UDim2.fromOffset(200, 100)
 		btn.BackgroundColor3 = COLOR_PANEL
 		btn.BorderSizePixel = 0
 		btn.Text = ""
@@ -177,24 +211,24 @@ function EvolutionController:Start()
 		local bTitle = Instance.new("TextLabel")
 		bTitle.Name = "CardTitle"
 		bTitle.Position = UDim2.fromOffset(8, 8)
-		bTitle.Size = UDim2.new(1, -16, 0, 20)
+		bTitle.Size = UDim2.new(1, -16, 0, 22)
 		bTitle.BackgroundTransparency = 1
 		bTitle.Font = Enum.Font.GothamBlack
 		bTitle.TextScaled = true
 		local titleSize = Instance.new("UITextSizeConstraint")
-		titleSize.MaxTextSize = 13
+		titleSize.MaxTextSize = 16
 		titleSize.Parent = bTitle
 		bTitle.TextColor3 = COLOR_TEXT
 		bTitle.Parent = btn
 
 		local bDesc = Instance.new("TextLabel")
 		bDesc.Name = "CardDesc"
-		bDesc.Position = UDim2.fromOffset(8, 30)
-		bDesc.Size = UDim2.new(1, -16, 0, 44)
+		bDesc.Position = UDim2.fromOffset(8, 34)
+		bDesc.Size = UDim2.new(1, -16, 0, 60)
 		bDesc.BackgroundTransparency = 1
 		bDesc.Font = Enum.Font.GothamMedium
 		bDesc.TextWrapped = true
-		bDesc.TextSize = 11
+		bDesc.TextSize = 14
 		bDesc.TextColor3 = COLOR_MUTED
 		bDesc.Parent = btn
 
@@ -233,30 +267,74 @@ function EvolutionController:Start()
 		self._pad = ActionPad.Open("Evolution", ActionPad.Priority.Menu, actions)
 	end
 
+	local function drawCards(ids: { string }, ready: boolean)
+		for i, card in cards do
+			local id = ids[i]
+			local def = if id then EconomyContract.GetEvolutionDef(id) else nil
+			card.Visible = def ~= nil
+			card.AutoButtonColor = ready
+			card.BackgroundTransparency = if ready then 0 else 0.45
+			if def then
+				local title = card:FindFirstChild("CardTitle") :: TextLabel
+				local desc = card:FindFirstChild("CardDesc") :: TextLabel
+				title.Text = if HudScale.IsTouch() or not ready
+					then def.title
+					elseif onGamepad() then `{PAD_MARKS[i]} {def.title}`
+					else `[{i}] {def.title}`
+				title.TextColor3 = BRANCH_COLORS[def.branch] or COLOR_CYAN
+				desc.Text = def.description
+			end
+		end
+	end
+
 	local function refreshPending()
 		local raw = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
 		local ids = parseIds(raw)
 		self._pendingIds = ids
+		self._peekUntil = 0
 		syncPad(ids)
 		if #ids > 0 then
 			self._autoPickDeadline = os.clock() + AUTO_PICK_SECONDS
-			for i, card in cards do
-				local id = ids[i]
-				local def = if id then EconomyContract.GetEvolutionDef(id) else nil
-				card.Visible = def ~= nil
-				if def then
-					local title = card:FindFirstChild("CardTitle") :: TextLabel
-					local desc = card:FindFirstChild("CardDesc") :: TextLabel
-					title.Text = if HudScale.IsTouch()
-						then def.title
-						elseif onGamepad() then `{PAD_MARKS[i]} {def.title}`
-						else `[{i}] {def.title}`
-					title.TextColor3 = BRANCH_COLORS[def.branch] or COLOR_CYAN
-					desc.Text = def.description
-				end
-			end
+			drawCards(ids, true)
+			Sfx.Play("Upgrade")
 		else
 			self._autoPickDeadline = 0
+		end
+	end
+
+	local function peek()
+		if #self._pendingIds > 0 then
+			return
+		elseif os.clock() < self._peekUntil then
+			self._peekUntil = 0
+			return
+		end
+		local owned =
+			parseIds(player:GetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions))
+		drawCards(
+			EconomyContract.NextEvolutions(function(id)
+				return table.find(owned, id) ~= nil
+			end),
+			false
+		)
+		self._peekUntil = os.clock() + PEEK_SECONDS
+	end
+	meter.Activated:Connect(peek)
+
+	local function syncStandingPad(wanted: boolean)
+		if wanted and not self._standingPad then
+			self._standingPad = ActionPad.Open("Evolve", ActionPad.Priority.OnFoot, {
+				{
+					id = "evolve",
+					label = "EVOLVE",
+					keys = { Enum.KeyCode.V },
+					pad = { Enum.KeyCode.DPadDown },
+					pressed = peek,
+				},
+			})
+		elseif not wanted and self._standingPad then
+			self._standingPad:Close()
+			self._standingPad = nil
 		end
 	end
 
@@ -288,6 +366,8 @@ function EvolutionController:Start()
 			meter.Visible = show
 			if not show then
 				picker.Visible = false
+				self._peekUntil = 0
+				syncStandingPad(false)
 				return
 			end
 			local energy = player:GetAttribute(EconomyContract.PlayerAttribute.BioEnergy)
@@ -295,15 +375,38 @@ function EvolutionController:Start()
 			local eVal = if type(energy) == "number" then energy else 0
 			local lVal = if type(level) == "number" then level else 0
 			local nextThresh = EconomyContract.EvolutionThresholds[lVal + 1]
-			if nextThresh then
-				meterLabel.Text = `ENERGY {eVal}/{nextThresh}  (Lv {lVal})`
+			local ready = #self._pendingIds > 0
+			if ready then
+				meterLabel.Text = "EVOLVE NOW"
+				bar.Set(1, COLOR_AMBER)
+			elseif nextThresh then
+				meterLabel.Text = `EVOLVE {eVal}/{nextThresh}`
 				bar.Set(eVal / nextThresh, COLOR_CYAN)
 			else
-				meterLabel.Text = `ENERGY {eVal}  (MAX Lv {lVal})`
+				meterLabel.Text = "FULLY EVOLVED"
 				bar.Set(1, COLOR_CYAN)
 			end
+			meterLabel.TextColor3 = if ready then COLOR_AMBER else COLOR_CYAN
+			meterStroke.Transparency = if ready then 0.5 + 0.5 * math.sin(os.clock() * 6) else 1
+			for index, pip in pips do
+				pip.BackgroundColor3 = if index <= lVal then COLOR_AMBER else COLOR_MUTED
+				pip.BackgroundTransparency = if index <= lVal then 0 else 0.65
+			end
+			syncStandingPad(nextThresh ~= nil)
 
-			picker.Visible = #self._pendingIds > 0
+			local peeking = not ready
+				and nextThresh ~= nil
+				and os.clock() < self._peekUntil
+				and not PanelState.IsOpen()
+			picker.Visible = ready or peeking
+			pStroke.Color = if ready then COLOR_AMBER else COLOR_MUTED
+			header.TextColor3 = if ready then COLOR_AMBER else COLOR_TEXT
+			if peeking and nextThresh then
+				header.Text = `NEXT EVOLUTION • Smash buildings for {math.max(
+					0,
+					nextThresh - eVal
+				)} more energy`
+			end
 			-- They share a corner on a phone.
 			meter.Visible = not (picker.Visible and HudScale.IsCompact())
 			if #self._pendingIds > 0 and self._autoPickDeadline > 0 then
@@ -327,9 +430,11 @@ function EvolutionController:Destroy()
 		conn:Disconnect()
 	end
 	table.clear(self._connections)
-	if self._pad then
-		self._pad:Close()
-		self._pad = nil
+	for _, name in { "_pad", "_standingPad" } do
+		if self[name] then
+			self[name]:Close()
+			self[name] = nil
+		end
 	end
 	if self._screenGui then
 		self._screenGui:Destroy()

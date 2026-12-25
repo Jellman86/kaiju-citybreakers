@@ -47,6 +47,9 @@ VehicleContract.Duty = table.freeze({
 	Fleeing = "Fleeing",
 })
 
+-- How long a destroyed vehicle stays in the world: time to fall, blow up and burn.
+VehicleContract.WreckSeconds = 8
+
 VehicleContract.PlayerAttribute = "ActiveVehicleId"
 -- Which kind of unit that is.
 VehicleContract.PlayerKindAttribute = "ActiveVehicleKind"

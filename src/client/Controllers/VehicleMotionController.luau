@@ -15,6 +15,7 @@ local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleCrash = require(script.Parent.Parent.Effects.VehicleCrash)
 
 -- How far in the past the others are drawn: long enough to have the next update in
 -- hand, which on a slow device or a poor connection takes longer.
@@ -257,6 +258,16 @@ local function settleOnGround(entry: Entry, frame: CFrame, dt: number): CFrame
 	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
 end
 
+-- How fast it has been going lately.
+local function velocityOf(entry: Entry): Vector3
+	local snapshots = entry.snapshots
+	local newest, before = snapshots[#snapshots], snapshots[math.max(1, #snapshots - 4)]
+	local span = newest.at - before.at
+	return if span > 0.02
+		then (newest.frame.Position - before.frame.Position) / span
+		else Vector3.zero
+end
+
 local moveParts = {} :: { BasePart }
 local moveFrames = {} :: { CFrame }
 
@@ -353,9 +364,22 @@ end
 
 function VehicleMotionController.Start()
 	local function forget(instance: Instance)
-		if instance:IsA("Model") then
-			entries[instance] = nil
+		if not instance:IsA("Model") then
+			return
 		end
+		local entry = entries[instance]
+		entries[instance] = nil
+		if not entry then
+			return
+		end
+		-- One that is still there without its tag has been destroyed. What says so may
+		-- arrive just after the tag goes.
+		task.defer(function()
+			local health = instance:GetAttribute(VehicleContract.Attribute.Health)
+			if instance:IsDescendantOf(Workspace) and type(health) == "number" and health <= 0 then
+				VehicleCrash.Begin(instance, velocityOf(entry), entry.flies)
+			end
+		end)
 	end
 	CollectionService:GetInstanceRemovedSignal(VehicleContract.Tag):Connect(forget)
 

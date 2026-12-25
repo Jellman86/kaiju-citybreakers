@@ -130,6 +130,19 @@ test("a teammate's city under attack comes after your own base, and before the r
 	assert(step.id == "guns", `a base first, not {step.id}`)
 end)
 
+test("a wreck is worth going back to only when no gun is free and more are needed", function()
+	local wreck = Vector3.new(80, 0, 0)
+	local state = { factoryOpen = true, tanks = 1, gunsHeld = 1, brokenGun = wreck }
+	local step = GuideRules.Commander(commander(state))
+	assert(step.id == "guns", `a gun that costs nothing comes first, not {step.id}`)
+	state.freeGun = false :: any
+	step = GuideRules.Commander(commander(state))
+	assert(step.id == "rebuild" and step.target == wreck, step.id)
+	state.gunsHeld = GuideRules.GunGoal
+	step = GuideRules.Commander(commander(state))
+	assert(step.id ~= "rebuild", "sent to a wreck with guns enough")
+end)
+
 test("a new commander is walked from the factory to an army in order", function()
 	local steps = {
 		{ id = "factory", state = commander({}) },

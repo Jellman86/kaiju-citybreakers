@@ -196,7 +196,8 @@ function VehicleKit.Build(unit: UnitContract.Definition, isDeep: boolean): Build
 				scale
 			)
 		end
-		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 0.4, -3), isDeep)
+		-- Inside, under the canopy.
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, -4.2, -4.8) * scale, isDeep)
 	end
 	model.PrimaryPart = root
 	for _, descendant in model:GetDescendants() do

@@ -175,13 +175,8 @@ local function sync()
 				label = "JETPACK (HOLD)",
 				keys = { Enum.KeyCode.Space },
 				pad = { Enum.KeyCode.ButtonA },
-				pressed = function()
-					-- This pad takes the button, so the jump it starts with is made here.
-					local _, humanoid = body(player)
-					if humanoid then
-						humanoid.Jump = true
-					end
-				end,
+				-- It starts with an ordinary jump, which Roblox makes.
+				share = true,
 			},
 		})
 	elseif not wanted and pad then

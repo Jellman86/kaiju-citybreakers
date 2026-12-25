@@ -73,6 +73,9 @@ type TurretRecord = {
 	seed: number,
 	smoothedAimPosition: Vector3?,
 	partStates: { [BasePart]: PartState },
+	lastHitAt: number,
+	-- What it stood on has come down, so it cannot be put up again.
+	footingGone: boolean,
 }
 
 -- How each part was before the gun was wrecked.
@@ -129,7 +132,9 @@ type MissileOrder = {
 }
 
 local AI_CITY_TIER = 2
-local WRECK_SECONDS = 4
+-- With nothing left to stand on, a wreck clears away at once.
+local FALLEN_SECONDS = 4
+local REPAIR = EconomyContract.TurretRepair
 local SALVO = 2
 local SALVO_GAP_SECONDS = 0.17
 
@@ -324,6 +329,16 @@ function TurretService:_clearTarget(record: TurretRecord, keepAimPose: boolean?)
 	)
 end
 
+local function standUp(record: TurretRecord)
+	for part, state in record.partStates do
+		if part.Parent then
+			part.Transparency = state.transparency
+			part.CanQuery = state.canQuery
+			part.CanCollide = state.canCollide
+		end
+	end
+end
+
 function TurretService:_reset(record: TurretRecord)
 	self:_clearTarget(record)
 	self:_releasePilot(record, false)
@@ -335,13 +350,9 @@ function TurretService:_reset(record: TurretRecord)
 		record.ownerUserId = 0
 		setAttributeIfChanged(record.model, TurretContract.Attribute.OwnerUserId, 0)
 	end
-	for part, state in record.partStates do
-		if part.Parent then
-			part.Transparency = state.transparency
-			part.CanQuery = state.canQuery
-			part.CanCollide = state.canCollide
-		end
-	end
+	record.lastHitAt = -math.huge
+	record.footingGone = false
+	standUp(record)
 	self:_setCaptureState(
 		record,
 		if record.isRuntimePlaced then PlayerRole.Human else TurretContract.NeutralTeam,
@@ -362,24 +373,67 @@ end
 function TurretService:_syncTierVisuals(record: TurretRecord)
 	-- Clients build the armour that goes with it; see TurretTierController.
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Tier, record.tier)
-	if record.upgradePrompt then
+	self:_syncPrompts(record)
+end
+
+-- What mending it would cost, while it is hurt enough to offer.
+local function repairCost(record: TurretRecord): number?
+	local left = record.health / record.maxHealth
+	return if record.health > 0 and left < REPAIR.OfferBelow
+		then EconomyContract.GetRepairCost(record.profile.Id, record.tier, left)
+		else nil
+end
+
+local function isCalm(record: TurretRecord): boolean
+	return os.clock() - record.lastHitAt >= REPAIR.CalmSeconds
+end
+
+local function canRebuild(record: TurretRecord): boolean
+	if record.health > 0 or record.footingGone or not isCalm(record) then
+		return false
+	end
+	local kaiju = KaijuLocator.Character()
+	return kaiju == nil
+		or (kaiju:GetPivot().Position - record.model:GetPivot().Position).Magnitude
+			> REPAIR.KaijuDistance
+end
+
+local function offer(prompt: ProximityPrompt?, words: string?)
+	if not prompt then
+		return
+	end
+	if words and prompt.ActionText ~= words then
+		prompt.ActionText = words
+	end
+	if prompt.Enabled ~= (words ~= nil) then
+		prompt.Enabled = words ~= nil
+	end
+end
+
+-- One prompt gets a commander on the gun, or puts its wreck up again. The other
+-- mends it, and once there is nothing to mend, makes it better.
+function TurretService:_syncPrompts(record: TurretRecord)
+	local ours = record.health > 0
+		and record.model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+	local main: string?, second: string? = nil, nil
+	if ours then
+		main = if record.pilot then "Take over" else "Use this gun"
+		local mend = repairCost(record)
 		local nextTier = record.tier + 1
-		local cost = EconomyContract.GetUpgradeCost(nextTier)
-		local ownerTeam = record.model:GetAttribute(TurretContract.Attribute.OwnerTeam)
-		local show = record.health > 0 and ownerTeam == PlayerRole.Human and cost ~= nil
-		record.upgradePrompt.Enabled = show
-		if show and cost then
-			record.upgradePrompt.ActionText = `Upgrade to tier {nextTier} ({cost})`
+		local upgrade = EconomyContract.GetUpgradeCost(nextTier)
+		if mend then
+			second = if isCalm(record) then `Repair ({mend})` else nil
+		elseif upgrade then
+			second = `Upgrade to tier {nextTier} ({upgrade})`
 		end
 	end
-	if record.pilotPrompt then
-		local ownerTeam = record.model:GetAttribute(TurretContract.Attribute.OwnerTeam)
-		local show = record.health > 0 and ownerTeam == PlayerRole.Human
-		record.pilotPrompt.Enabled = show
-		if show then
-			record.pilotPrompt.ActionText = if record.pilot then "Take over" else "Use this gun"
-		end
+	local rebuild = canRebuild(record)
+	if rebuild then
+		main = `Rebuild ({EconomyContract.GetRebuildCost(record.profile.Id) or 0})`
 	end
+	setAttributeIfChanged(record.model, TurretContract.Attribute.CanRebuild, rebuild)
+	offer(record.pilotPrompt, main)
+	offer(record.upgradePrompt, second)
 end
 
 function TurretService:_releasePilot(record: TurretRecord, blownOut: boolean)
@@ -769,16 +823,26 @@ function TurretService:_register(instance: Instance)
 		seed = self._nextTurretSeed,
 		smoothedAimPosition = nil,
 		partStates = partStates,
+		lastHitAt = -math.huge,
+		footingGone = false,
 	}
 	self._records[instance] = record
 	self._ids[turretId] = instance
 	record.upgradeConnection = upgradePrompt.Triggered:Connect(function(player)
-		if self._economyServiceRef then
+		if not self._economyServiceRef then
+			return
+		elseif repairCost(record) then
+			self:TryRepair(turretId, player, self._economyServiceRef)
+		else
 			self:TryUpgrade(turretId, player, self._economyServiceRef)
 		end
 	end)
 	record.pilotPromptConnection = pilotPrompt.Triggered:Connect(function(player)
-		self:TryPilot(turretId, player)
+		if record.health > 0 then
+			self:TryPilot(turretId, player)
+		elseif self._economyServiceRef then
+			self:TryRebuild(turretId, player, self._economyServiceRef)
+		end
 	end)
 	self:_reset(record)
 end
@@ -787,28 +851,92 @@ function TurretService:SetEconomyService(economyService: any)
 	self._economyServiceRef = economyService
 end
 
+-- Whether this commander is on their feet beside the gun, and so may work on it.
+local function canWorkOn(record: TurretRecord, player: Player): boolean
+	if not PlayerRole.IsHuman(player) or not VehicleContract.IsOnFoot(player) then
+		return false
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return humanoid ~= nil
+		and humanoid.Health > 0
+		and root ~= nil
+		and root:IsA("BasePart")
+		and (root.Position - record.model:GetPivot().Position).Magnitude <= 40
+end
+
+function TurretService:TryRepair(turretId: string, player: Player, economyService: any): boolean
+	local model = self._ids[turretId]
+	local record = model and self._records[model]
+	if
+		not record
+		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
+		or not canWorkOn(record, player)
+		or not isCalm(record)
+	then
+		return false
+	end
+	local cost = repairCost(record)
+	if not cost or not economyService:TrySpend(player, cost) then
+		return false
+	end
+	record.health = record.maxHealth
+	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
+	self:_syncPrompts(record)
+	return true
+end
+
+-- A wreck back on its feet, as good as new but no better than that. It belongs to
+-- whoever paid for it.
+function TurretService:TryRebuild(turretId: string, player: Player, economyService: any): boolean
+	local model = self._ids[turretId]
+	local record = model and self._records[model]
+	if not record or not canWorkOn(record, player) or not canRebuild(record) then
+		return false
+	end
+	if record.isRuntimePlaced then
+		local owned = 0
+		for _, other in self._records do
+			if
+				other.isRuntimePlaced
+				and other.health > 0
+				and other.ownerUserId == player.UserId
+			then
+				owned += 1
+			end
+		end
+		if owned >= Config.Turrets.MaximumPlacedPerPlayer then
+			return false
+		end
+	end
+	local cost = EconomyContract.GetRebuildCost(record.profile.Id)
+	if not cost or not economyService:TrySpend(player, cost) then
+		return false
+	end
+	standUp(record)
+	record.stunnedUntil = 0
+	record.tier = 1
+	record.maxHealth = Config.Turrets.MaximumHealth
+	record.health = record.maxHealth
+	record.ownerUserId = player.UserId
+	setAttributeIfChanged(model, TurretContract.Attribute.StunnedUntil, 0)
+	setAttributeIfChanged(model, TurretContract.Attribute.OwnerUserId, player.UserId)
+	setAttributeIfChanged(model, TurretContract.Attribute.MaxHealth, record.maxHealth)
+	setAttributeIfChanged(model, TurretContract.Attribute.Health, record.health)
+	self:_setCaptureState(record, PlayerRole.Human, TurretContract.State.Owned, PlayerRole.Human, 1)
+	self:_syncTierVisuals(record)
+	return true
+end
+
 function TurretService:TryUpgrade(turretId: string, player: Player, economyService: any): boolean
 	local model = self._ids[turretId]
 	local record = model and self._records[model]
 	if
 		not record
 		or record.health <= 0
-		or not PlayerRole.IsHuman(player)
-		or not VehicleContract.IsOnFoot(player)
 		or model:GetAttribute(TurretContract.Attribute.OwnerTeam) ~= PlayerRole.Human
-	then
-		return false
-	end
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if
-		not character
-		or not humanoid
-		or humanoid.Health <= 0
-		or not root
-		or not root:IsA("BasePart")
-		or (root.Position - model:GetPivot().Position).Magnitude > 40
+		or not canWorkOn(record, player)
 	then
 		return false
 	end
@@ -848,7 +976,14 @@ function TurretService:HandleStructureCollapsed(structureId: string)
 		return
 	end
 	local toDestroy = {} :: { string }
+	local fallen = {} :: { Model }
 	for _, record in self._records do
+		if record.supportStructureId == structureId then
+			record.footingGone = true
+			if record.health <= 0 and record.isRuntimePlaced then
+				table.insert(fallen, record.model)
+			end
+		end
 		if record.health > 0 and record.supportStructureId == structureId then
 			local id = record.model:GetAttribute(TurretContract.Attribute.Id)
 			if type(id) == "string" then
@@ -858,6 +993,9 @@ function TurretService:HandleStructureCollapsed(structureId: string)
 	end
 	for _, id in toDestroy do
 		self:Damage(id, math.huge)
+	end
+	for _, model in fallen do
+		model:Destroy()
 	end
 end
 
@@ -1830,6 +1968,8 @@ function TurretService:_stepPerception(dt: number, now: number)
 	for _, record in self._records do
 		self:_updateCapture(record, roster, dt)
 		self:_tryFire(record, targets, incomingDamage, lastSeenKaiju, now)
+		-- A gun is safe to work on again some time after the last hit.
+		self:_syncPrompts(record)
 	end
 end
 
@@ -1915,6 +2055,7 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 		return false
 	end
 	record.health = math.max(0, record.health - amount)
+	record.lastHitAt = os.clock()
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
 	if record.health > 0 then
 		return true
@@ -1935,7 +2076,7 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	end
 	for part in record.partStates do
 		if part.Parent then
-			-- Gone for the round. Clients leave a wreck in its place.
+			-- Clients leave a wreck in its place, until somebody rebuilds it.
 			part.CanQuery = false
 			part.CanCollide = false
 			part.Transparency = 1
@@ -1948,10 +2089,14 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 		end
 	end
 	if record.isRuntimePlaced then
-		-- The wreck of a built gun clears away, which frees its spot and its
-		-- place in the island's limit.
-		task.delay(WRECK_SECONDS, function()
-			record.model:Destroy()
+		-- The wreck of a built gun clears away if nobody puts it up again, which
+		-- frees its spot and its place in the island's limit.
+		local wreckedAt = record.lastHitAt
+		local stays = if record.footingGone then FALLEN_SECONDS else REPAIR.WreckSeconds
+		task.delay(stays, function()
+			if record.health <= 0 and record.lastHitAt == wreckedAt then
+				record.model:Destroy()
+			end
 		end)
 	end
 	return true

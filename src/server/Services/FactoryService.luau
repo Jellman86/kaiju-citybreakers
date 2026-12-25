@@ -213,6 +213,8 @@ local GUNSHIP_MISSILE = {
 	ProjectileLifetimeSeconds = MissileFlight.LifeSeconds,
 	ImpactRadius = Config.Factories.GunshipMissileSplash,
 }
+local CREW_MISSILE = table.clone(GUNSHIP_MISSILE)
+CREW_MISSILE.KaijuDamage = Config.Factories.GunshipCrewMissileDamage
 
 local FactoryService = {}
 FactoryService.__index = FactoryService
@@ -2705,13 +2707,20 @@ function FactoryService:SetMissileLauncher(launch: (order: any) -> boolean)
 	self._launchMissile = launch
 end
 
--- A pair from under the stub wings, steered by the pilot's sights.
-function FactoryService:_fireMissiles(record: VehicleRecord, player: Player, now: number)
-	local config = Config.Factories
+-- A pair from under the stub wings, if they are loaded. They fly to wherever
+-- `follow` says for as long as it says anything.
+function FactoryService:_launchPair(
+	record: VehicleRecord,
+	now: number,
+	reload: number,
+	goal: Vector3,
+	follow: () -> Vector3?,
+	pilot: Player?
+)
 	if
 		record.archetype ~= VehicleContract.Archetype.Helicopter
 		or not self._launchMissile
-		or now - record.lastMissileAt < config.GunshipMissileSeconds
+		or now - record.lastMissileAt < reload
 	then
 		return
 	end
@@ -2723,18 +2732,47 @@ function FactoryService:_fireMissiles(record: VehicleRecord, player: Player, now
 			id = `{record.id}:missile:{record.missileSequence}`,
 			source = record.model,
 			origin = (frame * CFrame.new(side * 6, -2.5, -4)).Position,
-			direction = MissileFlight.LaunchDirection(record.controlAimDirection, side, 0.07),
-			goal = record.controlAimPoint
-				or frame.Position + record.controlAimDirection * record.unit.range,
-			follow = function(): Vector3?
-				return if record.driver == player then record.controlAimPoint else nil
-			end,
-			profile = GUNSHIP_MISSILE,
-			ownerTeam = PlayerRole.Human,
-			ownerUserId = player.UserId,
-			pilot = player,
+			direction = MissileFlight.LaunchDirection(goal - frame.Position, side, 0.07),
+			goal = goal,
+			follow = follow,
+			profile = if pilot then GUNSHIP_MISSILE else CREW_MISSILE,
+			ownerTeam = if pilot then PlayerRole.Human else record.ownerTeam,
+			ownerUserId = if pilot then pilot.UserId else record.ownerUserId,
+			pilot = pilot,
 		})
 	end
+end
+
+-- Steered by the pilot's sights.
+function FactoryService:_fireMissiles(record: VehicleRecord, player: Player, now: number)
+	self:_launchPair(
+		record,
+		now,
+		Config.Factories.GunshipMissileSeconds,
+		record.controlAimPoint
+			or record.rootPart.Position + record.controlAimDirection * record.unit.range,
+		function(): Vector3?
+			return if record.driver == player then record.controlAimPoint else nil
+		end,
+		player
+	)
+end
+
+-- With nobody at the stick, the crew sends a pair after a kaiju now and then.
+function FactoryService:_crewMissiles(record: VehicleRecord, target: CombatTarget, now: number)
+	if target.team ~= PlayerRole.Kaiju or not target.humanoid then
+		return
+	end
+	local root, humanoid = target.rootPart, target.humanoid
+	self:_launchPair(
+		record,
+		now,
+		Config.Factories.GunshipCrewMissileSeconds,
+		root.Position,
+		function(): Vector3?
+			return if root.Parent and humanoid.Health > 0 then root.Position else nil
+		end
+	)
 end
 
 function FactoryService:_stepDrivenTank(record: VehicleRecord, now: number)
@@ -2945,6 +2983,7 @@ function FactoryService:_stepVehicle(
 		if now - record.lastShotAt >= record.unit.fireInterval then
 			self:_launchProjectile(record, target, now)
 		end
+		self:_crewMissiles(record, target, now)
 	else
 		setAttributeIfChanged(
 			record.model,
@@ -3097,13 +3136,13 @@ function FactoryService:Damage(vehicleId: string, amount: number): boolean
 			VehicleContract.State.Defeated
 		)
 		CollectionService:RemoveTag(record.model, VehicleContract.Tag)
+		-- Clients bring it down and blow it up; see VehicleCrash.
 		for _, descendant in record.model:GetDescendants() do
 			if descendant:IsA("BasePart") then
 				descendant.CanQuery = false
-				descendant.Transparency = math.max(descendant.Transparency, 0.55)
 			end
 		end
-		task.delay(4, function()
+		task.delay(VehicleContract.WreckSeconds, function()
 			if self._vehicles[vehicleId] == record then
 				self._vehicles[vehicleId] = nil
 				record.model:Destroy()

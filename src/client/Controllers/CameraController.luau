@@ -16,6 +16,7 @@ local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local Sights = require(script.Parent.Parent.Sights)
+local SprintController = require(script.Parent.SprintController)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
@@ -165,6 +166,7 @@ function CameraController.new()
 	self._distance = Config.StarterKaiju.CameraMaxZoom
 	-- 0 is the ordinary view, 1 is careful aim.
 	self._sighted = 0
+	self._rush = 0
 	self._lastRotation = nil :: CFrame?
 
 	return self
@@ -500,10 +502,18 @@ function CameraController:_updateSights(deltaTime: number)
 	if math.abs(self._sighted - wanted) < 0.004 then
 		self._sighted = wanted
 	end
+	-- A run opens the view up a little, which is most of what makes it feel quick.
+	local wasRushing = self._rush
+	local rushing = if usesShoulderCamera() and SprintController.IsRunning() then 1 else 0
+	self._rush += (rushing - wasRushing) * (1 - math.exp(-deltaTime / 0.16))
+	if math.abs(self._rush - rushing) < 0.004 then
+		self._rush = rushing
+	end
 	local camera = Workspace.CurrentCamera
-	if camera and (self._sighted > 0 or before > 0) then
+	if camera and (self._sighted > 0 or before > 0 or self._rush > 0 or wasRushing > 0) then
 		camera.FieldOfView = getCameraMetrics().CameraFieldOfView
 			+ (human.SightedFieldOfView - human.CameraFieldOfView) * self._sighted
+			+ human.SprintFieldOfView * self._rush
 	end
 end
 

@@ -32,6 +32,8 @@ export type Action = {
 	quiet: boolean?,
 	-- Still works while a panel is open: what opens and closes the panels.
 	always: boolean?,
+	-- Roblox does what it always does with the button as well: jump.
+	share: boolean?,
 	pressed: (() -> ())?,
 	released: (() -> ())?,
 }
@@ -44,12 +46,21 @@ type Entry = {
 	held: boolean,
 	hidden: boolean,
 	enabled: boolean,
+	-- Where a stick is, when it is one Roblox would otherwise keep to itself.
+	stick: Vector2?,
 }
 export type Hint = { id: string, label: string, key: Enum.KeyCode, pad: string }
 
--- Roblox's camera turns with these two, and takes them before any InputContext is
--- asked, whatever its priority. So a pad that wants one has to take it the same way.
-local CAMERA_KEYS = table.freeze({ Enum.KeyCode.Left, Enum.KeyCode.Right })
+-- Roblox's own controls take these before any InputContext is asked, whatever its
+-- priority: its camera has the arrow keys, and walking with a controller has the left
+-- stick and the button that jumps, even in a seat. So a pad that wants one has to take
+-- it the same way.
+local ROBLOX_KEYS = table.freeze({
+	Enum.KeyCode.Left,
+	Enum.KeyCode.Right,
+	Enum.KeyCode.ButtonA,
+	Enum.KeyCode.Thumbstick1,
+})
 
 -- Of a capital in the buttons' font, as a share of its height.
 local LETTER_WIDTH = 0.7
@@ -220,6 +231,17 @@ local INPUT_TYPES = {
 	Stick = Enum.InputActionType.Direction2D,
 }
 
+local function stickNow(key: Enum.KeyCode): Vector2
+	for _, gamepad in UserInputService:GetConnectedGamepads() do
+		for _, input in UserInputService:GetGamepadState(gamepad) do
+			if input.KeyCode == key then
+				return Vector2.new(input.Position.X, input.Position.Y)
+			end
+		end
+	end
+	return Vector2.zero
+end
+
 function ActionPad.Open(name: string, priority: number, actions: { Action })
 	local context = Instance.new("InputContext")
 	context.Name = name
@@ -249,6 +271,7 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			held = false,
 			hidden = false,
 			enabled = true,
+			stick = nil,
 		}
 		local function bind(key: Enum.KeyCode)
 			local binding = Instance.new("InputBinding")
@@ -270,7 +293,39 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			binding.UIButton = button
 			binding.Parent = input
 		end
-		if (action.kind or "Press") == "Press" then
+		-- `use` is told of every change to a key that Roblox would otherwise keep.
+		local function take(use: (state: Enum.UserInputState, input: InputObject) -> ())
+			for _, key in ROBLOX_KEYS do
+				if table.find(action.keys or {}, key) or table.find(action.pad or {}, key) then
+					local bound = `{name}{action.id}{key.Name}`
+					table.insert(self._bound, bound)
+					ContextActionService:BindActionAtPriority(
+						bound,
+						function(_: string, state: Enum.UserInputState, object: InputObject)
+							use(state, object)
+							return if input.Enabled and not action.share
+								then Enum.ContextActionResult.Sink
+								else Enum.ContextActionResult.Pass
+						end,
+						false,
+						Enum.ContextActionPriority.High.Value + priority,
+						key
+					)
+				end
+			end
+		end
+		if action.kind == "Stick" then
+			take(function(state, object)
+				entry.stick = if state == Enum.UserInputState.Cancel
+						or state == Enum.UserInputState.End
+					then Vector2.zero
+					else Vector2.new(object.Position.X, object.Position.Y)
+			end)
+			if table.find(action.pad or {}, Enum.KeyCode.Thumbstick1) then
+				-- It may be pushed already, and a stick held still says nothing new.
+				entry.stick = stickNow(Enum.KeyCode.Thumbstick1)
+			end
+		elseif (action.kind or "Press") == "Press" then
 			local function down()
 				if entry.held or not entry.enabled or blocked(action.always) then
 					return
@@ -281,28 +336,15 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 				end
 			end
 			table.insert(self._connections, input.Pressed:Connect(down))
-			for _, key in CAMERA_KEYS do
-				if table.find(action.keys or {}, key) then
-					local bound = `{name}{action.id}{key.Name}`
-					table.insert(self._bound, bound)
-					ContextActionService:BindActionAtPriority(
-						bound,
-						function(_: string, state: Enum.UserInputState)
-							if not input.Enabled then
-								return Enum.ContextActionResult.Pass
-							elseif state == Enum.UserInputState.Begin then
-								down()
-							else
-								release(entry)
-							end
-							return Enum.ContextActionResult.Sink
-						end,
-						false,
-						Enum.ContextActionPriority.High.Value,
-						key
-					)
+			take(function(state)
+				if state == Enum.UserInputState.Begin then
+					if input.Enabled then
+						down()
+					end
+				elseif state ~= Enum.UserInputState.Change then
+					release(entry)
 				end
-			end
+			end)
 			table.insert(
 				self._connections,
 				input.Released:Connect(function()
@@ -366,7 +408,7 @@ function ActionPad.Value(self: Pad, id: string): any
 	if blocked() then
 		return if stick then Vector2.zero else 0
 	end
-	return entry.input:GetState() or (if stick then Vector2.zero else 0)
+	return entry.stick or entry.input:GetState() or (if stick then Vector2.zero else 0)
 end
 
 function ActionPad.SetLabel(self: Pad, id: string, label: string)

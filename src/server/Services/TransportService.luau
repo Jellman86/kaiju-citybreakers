@@ -43,6 +43,8 @@ type MobilityRecord = {
 local RESPAWN_SECONDS = 15
 local SKYLARK_GLOW = Color3.fromRGB(255, 236, 170)
 local SKYLARK_FOOT = CFrame.new(0, -4.4, 0)
+-- In the cabin, behind the big window. The submarine's is in the same place.
+local SKYLARK_SEAT = CFrame.new(0, -1.2, -3.6)
 local SEA_GLOW = Color3.fromRGB(150, 246, 236)
 -- In the duct at its tail. Clients turn it about its own upright axis.
 local SEA_BUS_SCREW = CFrame.new(0, 6.1, 14.6) * CFrame.Angles(math.pi / 2, 0, 0)
@@ -52,7 +54,8 @@ local BUGGY_AXLES = table.freeze({
 	SteeringWheel = Vector3.new(3.6, 1.75, -3.75),
 	Wheel = Vector3.new(3.6, 1.75, 3.6),
 })
-local BUGGY_SEAT = CFrame.new(-1.1, 3.2, 0.6)
+-- Low enough that a head stays under the roof.
+local BUGGY_SEAT = CFrame.new(-1.5, 1.7, 0.5)
 -- How often a driver the server disagrees with is put back.
 local RESET_SECONDS = 0.25
 
@@ -164,7 +167,7 @@ function TransportService:_buildVehicle(
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
 	seat.Size = Vector3.new(3, 1, 3)
-	seat.CFrame = if isHeli then CFrame.new(0, 5.4, 0) else BUGGY_SEAT
+	seat.CFrame = if isHeli then SKYLARK_SEAT else BUGGY_SEAT
 	seat.Transparency = 1
 	seat.Anchored = true
 	seat.CanCollide = false
@@ -449,8 +452,19 @@ function TransportService:Damage(id: string, amount: number): boolean
 		if record.occupantConn then
 			record.occupantConn:Disconnect()
 		end
-		record.model:Destroy()
 		self._records[id] = nil
+		-- Clients bring it down and blow it up; see VehicleCrash.
+		local model = record.model
+		model:SetAttribute(VehicleContract.Attribute.State, VehicleContract.State.Defeated)
+		CollectionService:RemoveTag(model, VehicleContract.Tag)
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.CanQuery = false
+			end
+		end
+		task.delay(VehicleContract.WreckSeconds, function()
+			model:Destroy()
+		end)
 		if self._onVehicleDestroyed then
 			self._onVehicleDestroyed()
 		end

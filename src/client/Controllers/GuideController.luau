@@ -123,13 +123,11 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 
 	local gunsHeld = 0
 	local freeGun, ownGun = nil :: Vector3?, nil :: Vector3?
-	local freeDistance, ownDistance = math.huge, math.huge
+	local brokenGun: Vector3? = nil
+	local freeDistance, ownDistance, brokenDistance = math.huge, math.huge, math.huge
+	local points = numberOn(player, EconomyContract.PlayerAttribute.DefenderPoints, 0)
 	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
-		if
-			not gun:IsA("Model")
-			or not gun:IsDescendantOf(Workspace)
-			or numberOn(gun, TurretContract.Attribute.Health, 1) <= 0
-		then
+		if not gun:IsA("Model") or not gun:IsDescendantOf(Workspace) then
 			continue
 		end
 		local position = gun:GetPivot().Position
@@ -137,7 +135,18 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			continue
 		end
 		local distance = flatDistance(position, root.Position)
-		if gun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human then
+		if numberOn(gun, TurretContract.Attribute.Health, 1) <= 0 then
+			local cost =
+				EconomyContract.GetRebuildCost(gun:GetAttribute(TurretContract.Attribute.Archetype))
+			if
+				gun:GetAttribute(TurretContract.Attribute.CanRebuild) == true
+				and cost
+				and points >= cost
+				and distance < brokenDistance
+			then
+				brokenGun, brokenDistance = position, distance
+			end
+		elseif gun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human then
 			gunsHeld += 1
 			if
 				distance < ownDistance
@@ -212,9 +221,10 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		factoryProgress = factoryProgress,
 		gunsHeld = gunsHeld,
 		freeGun = freeGun,
+		brokenGun = brokenGun,
 		ownGun = ownGun,
 		ownGunDistance = ownDistance,
-		points = numberOn(player, EconomyContract.PlayerAttribute.DefenderPoints, 0),
+		points = points,
 		tier = tier,
 		units = numberOn(mine, shop.Units, 0),
 		capacity = UnitContract.Capacity[tier] or 0,

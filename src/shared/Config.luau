@@ -346,6 +346,10 @@ local Config = {
 		GunshipMissileDamage = 90,
 		GunshipMissileUnitDamage = 70,
 		GunshipMissileSplash = 18,
+		-- What the crew sends by itself: less often than a pilot, and lighter, so a
+		-- commander at the stick is still worth more. Provisional.
+		GunshipCrewMissileSeconds = 8,
+		GunshipCrewMissileDamage = 26,
 		HelicopterProjectileSpeed = 700,
 		HelicopterProjectileLifetimeSeconds = 0.45,
 		RouteArrivalDistance = 8,
@@ -481,6 +485,8 @@ local Config = {
 		SightedFieldOfView = 48,
 		SightedSensitivity = 0.55,
 		SightedSeconds = 0.09,
+		-- Added while running.
+		SprintFieldOfView = 8,
 	},
 
 	-- Any kaiju strides out between settlements and slows down to fight inside

@@ -212,17 +212,9 @@ function EconomyService:_evolveAi()
 end
 
 function EconomyService:_pickEvolutionChoices(): { string }
-	local choices = {} :: { string }
-	local branches = { "Siege", "Juggernaut", "Mobility" }
-	for _, branch in branches do
-		for _, def in EconomyContract.Evolutions do
-			if def.branch == branch and not self._unlocked[def.id] then
-				table.insert(choices, def.id)
-				break
-			end
-		end
-	end
-	return choices
+	return EconomyContract.NextEvolutions(function(id)
+		return self._unlocked[id] == true
+	end)
 end
 
 function EconomyService:_checkEvolutionThreshold(kaijuPlayer: Player)

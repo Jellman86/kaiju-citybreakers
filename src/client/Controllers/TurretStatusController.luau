@@ -71,7 +71,11 @@ local function describe(model: Model): (string?, number, Color3)
 	local health = numberAttribute(model, attributes.Health, 1)
 	local maximum = math.max(1, numberAttribute(model, attributes.MaxHealth, 1))
 	if health <= 0 then
-		return `{name}  •  DESTROYED`, 0, Bar.Color.Bad
+		return if model:GetAttribute(attributes.CanRebuild) == true
+			then `{name}  •  DESTROYED`
+			else `{name}  •  TOO DANGEROUS TO REBUILD`,
+			0,
+			Bar.Color.Bad
 	end
 	if model:GetAttribute(attributes.OwnerTeam) == PlayerRole.Human then
 		local share = health / maximum
@@ -195,10 +199,13 @@ function TurretStatusController:Start()
 		end
 		if nearest then
 			local text, progress, color = describe(nearest :: Model)
-			-- A phone needs the room for what can be done with a gun that is ours.
+			-- A phone needs the room for what can be done with the gun.
 			if
 				HudScale.IsCompact()
-				and nearest:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+				and (
+					nearest:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+					or nearest:GetAttribute(TurretContract.Attribute.CanRebuild) == true
+				)
 			then
 				panel.Visible = false
 			end

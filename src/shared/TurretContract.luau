@@ -38,6 +38,8 @@ TurretContract.Attribute = table.freeze({
 	PilotUserId = "PilotUserId",
 	-- Server time until which it is stunned.
 	StunnedUntil = "StunnedUntil",
+	-- On a wreck: whether it is safe enough to put up again.
+	CanRebuild = "CanRebuild",
 })
 
 TurretContract.Aim = table.freeze({
