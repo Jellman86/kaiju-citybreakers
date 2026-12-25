@@ -9,6 +9,10 @@ local PropPieces = {}
 
 local props = ReplicatedStorage:WaitForChild("Props")
 
+function PropPieces.Has(name: string): boolean
+	return props:FindFirstChild(name) ~= nil
+end
+
 -- `scale` resizes about the origin, so a prop stays where it was put.
 function PropPieces.Place(name: string, frame: CFrame, parent: Instance?, scale: number?): MeshPart
 	local source = props:WaitForChild(name, 10)

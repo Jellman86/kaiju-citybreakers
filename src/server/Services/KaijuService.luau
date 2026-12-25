@@ -16,6 +16,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local SafeSpawn = require(script.Parent.Parent.World.SafeSpawn)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -71,6 +72,7 @@ function KaijuService.new(
 	-- How many games in a row each player asked for and had no room in.
 	self._satOut = {} :: { [Player]: number }
 	self._pending = {} :: { Player }
+	self._takeReturnCity = nil :: ((player: Player) -> string)?
 	self._stopped = false
 
 	return self
@@ -299,6 +301,27 @@ function KaijuService:JoinRound(player: Player)
 	end)
 end
 
+function KaijuService:SetReturnCityProvider(provider: (player: Player) -> string)
+	self._takeReturnCity = provider
+end
+
+-- Takes somebody out of the battle and back to the lobby. Whoever is left plays on;
+-- without its kaiju the round is over. Returns the part they had.
+function KaijuService:LeaveRound(player: Player): Role?
+	local role = self._roles[player]
+	if not self._roundActive or (role ~= PlayerRole.Kaiju and role ~= PlayerRole.Human) then
+		return nil
+	end
+	self:_setRole(player, PlayerRole.Spectator)
+	player:SetAttribute(RespawnRules.Attribute, nil)
+	player:SetAttribute(RespawnRules.CityAttribute, nil)
+	player:SetAttribute(KaijuRoster.ActiveAttribute, nil)
+	task.spawn(function()
+		self:_loadCharacter(player)
+	end)
+	return role
+end
+
 -- Applies to the kaiju that the coming round brings.
 function KaijuService:SetHealthScale(scale: number)
 	self._healthScale = scale
@@ -509,15 +532,18 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		player.CameraMaxZoomDistance = Config.StarterKaiju.CameraMaxZoom
 	elseif role == PlayerRole.Human and self._roundActive then
 		character:SetAttribute(KaijuRoster.CharacterAttribute, nil)
-		-- Each commander deploys inside the city they were assigned.
-		local cityId = player:GetAttribute("AssignedCityId")
+		-- Each commander deploys in their own city, or in one they are off to help.
+		local cityId = if self._takeReturnCity
+			then self._takeReturnCity(player)
+			else player:GetAttribute("AssignedCityId")
 		local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 		local citySpawn = `HumanSpawn_{cityId}`
 		if
 			not KaijuRig.PlaceAtSpawn(
 				character,
 				rootPart,
-				if world and world:FindFirstChild(citySpawn) then citySpawn else "HumanSpawn"
+				if world and world:FindFirstChild(citySpawn) then citySpawn else "HumanSpawn",
+				if type(cityId) == "string" then SafeSpawn.Find(cityId) else nil
 			)
 		then
 			return

@@ -1,13 +1,15 @@
 --!strict
 
--- What comes up on the pad that starts a game: vote for a map, pick a side, and for
--- the kaiju pick which one. One question at a time, one press each, and nothing is
+-- What comes up on the pad that starts a game: vote for a map, pick a side, and then
+-- which kaiju to be or which city to command. One question at a time, one press each, and nothing is
 -- sent until the last of them is answered.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
+local CityCards = require(script.Parent.Parent.CityCards)
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InputKind = require(script.Parent.Parent.InputKind)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -22,7 +24,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local player = Players.LocalPlayer
 local COLOR = UiKit.Color
 
-type Step = "Map" | "Side" | "Kaiju"
+type Step = "Map" | "Side" | "Kaiju" | "City"
 type Option = {
 	id: string,
 	name: string,
@@ -42,20 +44,24 @@ type Card = {
 	stroke: UIStroke,
 }
 
+-- The last question depends on the side.
 local STEPS = table.freeze({ "Map", "Side", "Kaiju" }) :: { Step }
+local COMMANDER_STEPS = table.freeze({ "Map", "Side", "City" }) :: { Step }
 local TITLE = table.freeze({
 	Map = "WHERE SHALL WE PLAY?",
 	Side = "WHICH SIDE ARE YOU ON?",
 	Kaiju = "PICK YOUR KAIJU",
+	City = "WHICH CITY WILL YOU DEFEND?",
 }) :: { [Step]: string }
 local HINT = table.freeze({
 	Map = "The map with the most votes wins.",
 	Side = "One kaiju against all the commanders.",
 	Kaiju = "If more than one player wants to be the kaiju, one of them is drawn.",
+	City = "Each city helps the whole team while its core stands.\nIf two of you want the same one, it is drawn.",
 }) :: { [Step]: string }
 
 local WIDTH, HEIGHT = 960, 540
-local MOST_CARDS = 3
+local MOST_CARDS = 4
 
 local ChooserController = {}
 
@@ -64,7 +70,8 @@ local gui: ScreenGui? = nil
 local pad: any = nil
 local step: Step = "Map"
 local marked = 1
-local choice = { map = MapRoster.Default.id, side = "Kaiju", kaiju = "" }
+local choice = { map = MapRoster.Default.id, side = "Kaiju", kaiju = "", city = "" }
+local rounds: any = nil
 local render: () -> () = function() end
 
 local function votesFor(mapId: string): number
@@ -93,6 +100,62 @@ local function askedFor(matches: (Player) -> boolean): string?
 		return nil
 	end
 	return if #names > 2 then `{#names} PLAYERS` else string.upper(table.concat(names, " + "))
+end
+
+-- The battle this player could drop into right now, if there is one.
+local function joinable(): any
+	local snapshot = if rounds then rounds:GetSnapshot() else nil
+	return if snapshot
+			and snapshot.phase == "Active"
+			and LobbyContract.CanJoinNow(player, rounds:GetRemainingSeconds())
+		then snapshot
+		else nil
+end
+
+local function cityOptions(): { Option }
+	local list = {} :: { Option }
+	local battle = joinable()
+	local map = if battle then MapRoster.InPlay() else MapRoster.Get(choice.map)
+	for _, city in CityCoreContract.CitiesOf(map.id) do
+		local badge = askedFor(function(other)
+			return LobbyContract.SideOf(other) == "Commander"
+				and other:GetAttribute(LobbyContract.Attribute.City) == city.cityId
+		end)
+		local open = true
+		if battle then
+			local core: any = nil
+			for _, candidate in battle.coreSnapshots or {} do
+				if candidate.cityId == city.cityId then
+					core = candidate
+				end
+			end
+			open = core ~= nil and core.state ~= "Destroyed"
+			local commander: string? = nil
+			for _, other in Players:GetPlayers() do
+				if
+					PlayerRole.IsHuman(other)
+					and other:GetAttribute("AssignedCityId") == city.cityId
+				then
+					commander = string.upper(other.DisplayName)
+				end
+			end
+			badge = if not core
+				then "NOT IN THIS BATTLE"
+				elseif not open then "FALLEN"
+				else commander or "NEEDS A COMMANDER"
+		end
+		local card = CityCards.Get(city.cityId)
+		table.insert(list, {
+			id = city.cityId,
+			name = string.upper(city.displayName),
+			detail = CityCoreContract.PerkShort[city.perk] or "",
+			image = card.image,
+			accent = card.accent,
+			badge = badge,
+			open = open,
+		})
+	end
+	return list
 end
 
 local function options(): { Option }
@@ -128,7 +191,9 @@ local function options(): { Option }
 		table.insert(list, {
 			id = "Commander",
 			name = "BE A COMMANDER",
-			detail = "Hold a city with guns, tanks and a jetpack.",
+			detail = if joinable()
+				then `Jump into the battle on {MapRoster.InPlay().name} right now!`
+				else "Hold a city with guns, tanks and a jetpack.",
 			image = TutorialRules.Images.jet,
 			accent = TutorialRules.Accent.Commander,
 			badge = askedFor(function(other)
@@ -136,6 +201,8 @@ local function options(): { Option }
 			end),
 			open = true,
 		})
+	elseif step == "City" then
+		return cityOptions()
 	else
 		for _, kind in MapRoster.KaijuOf(MapRoster.Get(choice.map)) do
 			table.insert(list, {
@@ -156,9 +223,19 @@ local function markRemembered()
 	local wanted = if step == "Map"
 		then choice.map
 		elseif step == "Side" then choice.side
+		elseif step == "City" then choice.city
 		else choice.kaiju
-	marked = 1
-	for index, option in options() do
+	local list = options()
+	local open = {} :: { number }
+	for index, option in list do
+		if option.open then
+			table.insert(open, index)
+		end
+	end
+	-- Somebody who has never picked a city starts on any of them, so that pressing
+	-- straight through does not always give the same one.
+	marked = if step == "City" and #open > 0 then open[math.random(#open)] else open[1] or 1
+	for index, option in list do
 		if option.id == wanted and option.open then
 			marked = index
 		end
@@ -179,6 +256,7 @@ local function finish()
 				map = choice.map,
 				side = choice.side,
 				kaiju = if choice.side == "Kaiju" then choice.kaiju else nil,
+				city = if choice.side == "Commander" then choice.city else nil,
 			},
 		})
 	end
@@ -201,12 +279,11 @@ local function pick(index: number)
 		go("Side")
 	elseif step == "Side" then
 		choice.side = option.id
-		if option.id == "Kaiju" then
-			Sfx.Play("Click")
-			go("Kaiju")
-		else
-			finish()
-		end
+		Sfx.Play("Click")
+		go(if option.id == "Kaiju" then "Kaiju" else "City")
+	elseif step == "City" then
+		choice.city = option.id
+		finish()
 	else
 		choice.kaiju = option.id
 		finish()
@@ -224,7 +301,7 @@ local function back()
 		ChooserController.Close()
 	else
 		Sfx.Play("Click")
-		go(if step == "Kaiju" then "Side" else "Map")
+		go(if step == "Side" then "Map" else "Side")
 	end
 end
 
@@ -268,6 +345,12 @@ local function makeCard(parent: Instance, index: number): Card
 		COLOR.Text,
 		true
 	)
+	name.TextWrapped = false
+	name.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 10
+	limit.MaxTextSize = 24
+	limit.Parent = name
 	local detail =
 		UiKit.Label(frame, UDim2.new(0, 14, 1, -74), UDim2.new(1, -28, 0, 62), 17, COLOR.Muted)
 	detail.TextYAlignment = Enum.TextYAlignment.Top
@@ -329,7 +412,7 @@ local function build(): ScreenGui
 	end)
 
 	-- Where you are: one pill for each question.
-	local pills = {} :: { [Step]: TextLabel }
+	local pills = {} :: { TextLabel }
 	for index, id in STEPS do
 		local pill = UiKit.Label(
 			panel,
@@ -342,7 +425,7 @@ local function build(): ScreenGui
 		pill.BackgroundTransparency = 0
 		pill.Text = `{index}  {string.upper(id)}`
 		UiKit.Corner(pill, 16)
-		pills[id] = pill
+		pills[index] = pill
 	end
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
@@ -375,7 +458,7 @@ local function build(): ScreenGui
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 24)
+	list.Padding = UDim.new(0, 20)
 	list.Parent = row
 	local cards = {} :: { Card }
 	for index = 1, MOST_CARDS do
@@ -402,9 +485,13 @@ local function build(): ScreenGui
 	render = function()
 		local shown = options()
 		title.Text = TITLE[step]
-		local reached = table.find(STEPS, step) or 1
-		for index, id in STEPS do
-			local pill = pills[id]
+		local steps = if step == "City" or (step ~= "Kaiju" and choice.side == "Commander")
+			then COMMANDER_STEPS
+			else STEPS
+		local reached = table.find(steps, step) or 1
+		for index, id in steps do
+			local pill = pills[index]
+			pill.Text = `{index}  {string.upper(id)}`
 			pill.BackgroundColor3 = if index == reached
 				then COLOR.Cyan
 				elseif index < reached then COLOR.Cyan:Lerp(COLOR.Ink, 0.55)
@@ -418,7 +505,8 @@ local function build(): ScreenGui
 			if not option then
 				continue
 			end
-			card.frame.Size = UDim2.new(0, if #shown > 2 then 288 else 420, 1, 0)
+			card.frame.Size =
+				UDim2.new(0, if #shown > 3 then 210 elseif #shown > 2 then 288 else 420, 1, 0)
 			card.picture.Image = option.image
 			card.picture.BackgroundColor3 = option.accent:Lerp(COLOR.Ink, 0.45)
 			card.picture.ImageTransparency = if option.open then 0 else 0.5
@@ -469,6 +557,7 @@ function ChooserController.Open()
 	choice.map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)).id
 	choice.side = LobbyContract.SideOf(player)
 	choice.kaiju = kind.id
+	choice.city = tostring(player:GetAttribute(LobbyContract.Attribute.City) or "")
 	go("Map")
 	made.Enabled = true
 	PanelState.Set(PanelState.Attribute.Play, true)
@@ -536,8 +625,9 @@ function ChooserController.Close()
 	end
 end
 
-function ChooserController.Start(settingsRemote: RemoteEvent)
+function ChooserController.Start(settingsRemote: RemoteEvent, roundController: any)
 	remote = settingsRemote
+	rounds = roundController
 	player:SetAttribute(PanelState.Attribute.Play, false)
 	InputKind.Changed:Connect(function()
 		if ChooserController.IsOpen() then

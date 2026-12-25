@@ -783,40 +783,49 @@ local function silo(builder: Builder)
 	)
 end
 
+-- A prop from Blender, stretched to fit. Its lit half is dimmed like any window.
+local function placed(
+	builder: Builder,
+	name: string,
+	offset: CFrame,
+	scale: Vector3,
+	tint: Color3?,
+	glow: Color3?
+)
+	for _, half in { name, `{name}_Glow` } do
+		if not PropPieces.Has(half) then
+			continue
+		end
+		local part = PropPieces.Place(half, CFrame.identity)
+		local pivot = part.PivotOffset
+		part.Size *= scale
+		part.PivotOffset = pivot.Rotation + pivot.Position * scale
+		part:PivotTo(builder.origin * offset)
+		if half ~= name then
+			part.Material = Material.Neon
+			part.Color = glow or builder.accent:Lerp(Color3.new(), 0.25)
+		elseif tint then
+			local sheet = part:FindFirstChildOfClass("SurfaceAppearance")
+			if sheet then
+				sheet.Color = tint
+			end
+		end
+		part.Parent = builder.model
+		table.insert(builder.parts, part)
+	end
+end
+
+-- 48 studs across and 100 high as it was modelled.
 local function coolingTower(builder: Builder)
 	local size = builder.size
-	local rings = if builder.detail >= 2 then 9 else 5
-	local step = size.Y / rings
-	for index = 1, rings do
-		local t = (index - 0.5) / rings
-		-- Hyperbolic waist about two thirds of the way up.
-		local radius = 0.62 + 0.38 * ((t - 0.68) / 0.68) ^ 2
-		cylinder(
-			builder,
-			size.X * radius,
-			step + 0.4,
-			CFrame.new(0, step * (index - 0.5), 0),
-			if index % 2 == 0 then rgb(196, 192, 184) else rgb(206, 202, 194),
-			Material.Concrete
-		)
-	end
-	local top = size.X * (0.62 + 0.38 * (0.32 / 0.68) ^ 2)
-	cylinder(
+	local across = size.X / 48
+	placed(
 		builder,
-		top * 0.86,
-		0.6,
-		CFrame.new(0, size.Y + 0.1, 0),
-		rgb(60, 62, 66),
-		Material.Concrete
+		"CoolingTower",
+		CFrame.Angles(0, builder.random:NextInteger(0, 3) * math.pi / 2, 0),
+		Vector3.new(across, size.Y / 100, across)
 	)
-	cylinder(
-		builder,
-		top + 1.4,
-		2,
-		CFrame.new(0, size.Y - 1.6, 0),
-		rgb(196, 74, 58),
-		Material.Concrete
-	)
+	local top = across * 34
 	if builder.detail >= 2 then
 		local emitterPart = trim(
 			builder,
@@ -980,29 +989,15 @@ local function radar(builder: Builder)
 	local size = builder.size
 	street(builder, LOADING, size.X, size.Z, 14)
 	roof(builder, "RingPlain", 0, 0, size.X, size.Z, 14)
-	cylinder(
+	-- 40 studs across and 62 high as it was modelled.
+	local dome = math.min(size.X * 0.9, size.Z * 0.9, size.Y * 0.74) / 40
+	placed(
 		builder,
-		size.X * 0.42,
-		size.Y * 0.4,
-		CFrame.new(0, 14 + size.Y * 0.2, 0),
-		builder.trim,
-		Material.Concrete
-	)
-	local dome = math.min(size.X * 0.9, size.Y * 0.62)
-	ball(
-		builder,
-		dome,
-		CFrame.new(0, size.Y - dome * 0.38, 0),
-		rgb(236, 238, 236),
-		Material.SmoothPlastic
-	)
-	cylinder(
-		builder,
-		dome * 0.8,
-		2.4,
-		CFrame.new(0, size.Y - dome * 0.74, 0),
-		builder.accent,
-		Material.Metal
+		"Radome",
+		CFrame.new(0, 14, 0),
+		Vector3.new(dome, (size.Y - 12) / 62, dome),
+		nil,
+		rgb(255, 96, 80)
 	)
 end
 
@@ -1053,183 +1048,6 @@ local function coreDowntown(builder: Builder)
 	end
 	ball(builder, 18, CFrame.new(0, y + 14, 0), rgb(96, 226, 255), Material.Neon)
 	mast(builder, 0, 0, y + 20, 46)
-end
-
-local function coreHarbour(builder: Builder)
-	local size = builder.size
-	-- Hangar base with a sail-shaped control tower.
-	street(builder, LOBBY, size.X, size.Z, 14, rgb(246, 244, 238))
-	walls(builder, "Glass", 0, 0, size.X, size.Z, 14, 20, rgb(246, 244, 238))
-	roof(builder, "RingFin", 0, 0, size.X, size.Z, 34, rgb(58, 116, 140))
-	local rise = size.Y - 40
-	for index, offset in { -7, 7 } do
-		wedge(
-			builder,
-			Vector3.new(5, rise * (if index == 1 then 1 else 0.82), 44),
-			CFrame.new(offset, 36 + rise * (if index == 1 then 0.5 else 0.41), 2),
-			rgb(250, 250, 248),
-			Material.SmoothPlastic
-		)
-	end
-	walls(builder, "Glass", 0, 12, 14, 20, 36, rise * 0.72, rgb(70, 206, 214))
-	trim(
-		builder,
-		Vector3.new(1.4, rise, 1.4),
-		CFrame.new(-7, 36 + rise / 2, 24.4),
-		rgb(86, 240, 236),
-		Material.Neon
-	)
-	cylinder(builder, 30, 2, CFrame.new(18, 38, -14), rgb(66, 74, 84), Material.Asphalt)
-	trim(
-		builder,
-		Vector3.new(3, 0.4, 14),
-		CFrame.new(18, 39.2, -14),
-		rgb(250, 250, 250),
-		Material.SmoothPlastic
-	)
-	mast(builder, -7, 22, size.Y - 6, 24)
-end
-
-local function coreIndustrial(builder: Builder)
-	local size = builder.size
-	cylinder(builder, size.X, 16, CFrame.new(0, 8, 0), rgb(120, 124, 128), Material.Concrete)
-	cylinder(
-		builder,
-		size.X * 0.86,
-		60,
-		CFrame.new(0, 46, 0),
-		rgb(190, 186, 176),
-		Material.Concrete
-	)
-	ball(builder, size.X * 0.86, CFrame.new(0, 76, 0), rgb(206, 202, 192), Material.Concrete)
-	for index = 0, 3 do
-		cylinder(
-			builder,
-			size.X * 0.9,
-			2,
-			CFrame.new(0, 24 + index * 15, 0),
-			rgb(255, 170, 60),
-			Material.Neon
-		).CastShadow =
-			false
-	end
-	cylinder(
-		builder,
-		15,
-		size.Y - 90,
-		CFrame.new(0, 90 + (size.Y - 90) / 2, 0),
-		rgb(84, 88, 94),
-		Material.Metal
-	)
-	for index = 0, 4 do
-		cylinder(
-			builder,
-			26 - index * 2,
-			2.4,
-			CFrame.new(0, 104 + index * (size.Y - 112) / 4, 0),
-			rgb(104, 214, 255),
-			Material.Neon
-		).CastShadow =
-			false
-	end
-	ball(builder, 17, CFrame.new(0, size.Y, 0), rgb(150, 236, 255), Material.Neon)
-	for index = 0, 3 do
-		local frame = CFrame.Angles(0, index * math.pi / 2 + math.pi / 4, 0)
-		box(
-			builder,
-			Vector3.new(8, 104, 8),
-			frame * CFrame.new(0, 52, -size.X * 0.56),
-			rgb(138, 74, 56),
-			Material.Brick
-		)
-		box(
-			builder,
-			Vector3.new(10, 5, 10),
-			frame * CFrame.new(0, 105, -size.X * 0.56),
-			rgb(222, 156, 52),
-			Material.Metal
-		)
-		box(
-			builder,
-			Vector3.new(3, 3, size.X * 0.4),
-			frame * CFrame.new(0, 88, -size.X * 0.42),
-			rgb(84, 88, 94),
-			Material.Metal
-		)
-	end
-end
-
-local function coreFortress(builder: Builder)
-	local size = builder.size
-	box(
-		builder,
-		Vector3.new(size.X, 18, size.Z),
-		CFrame.new(0, 9, 0),
-		rgb(112, 116, 112),
-		Material.Concrete
-	)
-	box(
-		builder,
-		Vector3.new(size.X * 0.78, 16, size.Z * 0.78),
-		CFrame.new(0, 26, 0),
-		rgb(134, 136, 132),
-		Material.Concrete
-	)
-	local height = size.Y - 40
-	for index = 0, 3 do
-		local frame = CFrame.Angles(0, index * math.pi / 2, 0)
-		wedge(
-			builder,
-			Vector3.new(16, height, 15),
-			frame * CFrame.new(0, 34 + height / 2, -14),
-			rgb(88, 94, 98),
-			Material.Slate
-		)
-	end
-	box(
-		builder,
-		Vector3.new(9, height + 12, 9),
-		CFrame.new(0, 34 + height / 2, 0) * CFrame.Angles(0, math.pi / 4, 0),
-		rgb(166, 128, 255),
-		Material.Neon
-	)
-	for index = 1, 3 do
-		local y = 34 + height * (0.3 + index * 0.2)
-		local ring = 50 - index * 7
-		for side = 0, 7 do
-			local frame = CFrame.Angles(0, side * math.pi / 4, 0)
-			box(
-				builder,
-				Vector3.new(ring * 0.43, 3, 3),
-				frame * CFrame.new(0, y, -ring / 2),
-				rgb(74, 80, 86),
-				Material.Metal
-			)
-		end
-	end
-	ball(builder, 15, CFrame.new(0, size.Y + 6, 0), rgb(196, 170, 255), Material.Neon)
-end
-
--- A prop from Blender, stretched to fit. Its lit half is dimmed like any window.
-local function placed(builder: Builder, name: string, offset: CFrame, scale: Vector3, tint: Color3?)
-	for _, half in { name, `{name}_Glow` } do
-		local part = PropPieces.Place(half, CFrame.identity)
-		local pivot = part.PivotOffset
-		part.Size *= scale
-		part.PivotOffset = pivot.Rotation + pivot.Position * scale
-		part:PivotTo(builder.origin * offset)
-		if half ~= name then
-			part.Material = Material.Neon
-			part.Color = builder.accent:Lerp(Color3.new(), 0.25)
-		elseif tint then
-			local sheet = part:FindFirstChildOfClass("SurfaceAppearance")
-			if sheet then
-				sheet.Color = tint
-			end
-		end
-		part.Parent = builder.model
-		table.insert(builder.parts, part)
-	end
 end
 
 -- Sea bed homes: round pods on legs, one or two side by side.
@@ -1283,12 +1101,23 @@ local function lab(builder: Builder)
 	placed(builder, "LabCap", CFrame.new(0, y, 0), Vector3.new(across, ends, across), tint)
 end
 
-local function coreReef(builder: Builder)
-	placed(builder, "PearlCore", CFrame.identity, Vector3.one)
-end
+-- Every city can be told from the others by its landmark, and by the colour of its
+-- light, which is also the colour of its card in the lobby.
+local LANDMARKS: { [string]: { prop: string, light: Color3 } } = {
+	core_ArcPowerPlant = { prop = "ReactorCore", light = rgb(255, 196, 72) },
+	core_AzureHarbour = { prop = "SailCore", light = rgb(64, 234, 214) },
+	core_TitanFortress = { prop = "PylonCore", light = rgb(96, 72, 190) },
+	core_PearlHaven = { prop = "PearlCore", light = rgb(255, 170, 214) },
+	core_VentWorks = { prop = "ForgeCore", light = rgb(255, 138, 70) },
+	core_LanternBay = { prop = "LanternCore", light = rgb(255, 214, 104) },
+	core_FortFathom = { prop = "BastionCore", light = rgb(110, 170, 255) },
+}
 
-local function coreFoundry(builder: Builder)
-	placed(builder, "ForgeCore", CFrame.identity, Vector3.one)
+local function landmark(builder: Builder)
+	local own = LANDMARKS[builder.model.Name]
+	if own then
+		placed(builder, own.prop, CFrame.identity, Vector3.one, nil, own.light)
+	end
 end
 
 local BUILDERS: { [string]: (builder: Builder) -> () } = {
@@ -1308,13 +1137,13 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	Bunker = bunker,
 	Radar = radar,
 	CoreDowntown = coreDowntown,
-	CoreHarbour = coreHarbour,
-	CoreIndustrial = coreIndustrial,
-	CoreFortress = coreFortress,
+	CoreHarbour = landmark,
+	CoreIndustrial = landmark,
+	CoreFortress = landmark,
 	Habitat = habitat,
 	Lab = lab,
-	CoreReef = coreReef,
-	CoreFoundry = coreFoundry,
+	CoreReef = landmark,
+	CoreFoundry = landmark,
 }
 
 local CYLINDRICAL = { CoolingTower = true, Silo = true, CoreIndustrial = true, Lab = true }

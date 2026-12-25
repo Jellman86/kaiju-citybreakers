@@ -9,7 +9,8 @@ SET=weapons in the environment makes what commanders carry instead, and SET=arse
 the parts that upgraded guns and evolved kaiju grow, and the bomber, and SET=site the machines and
 broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET=harbour the ships,
 the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
-on the sea floor, and SET=subs what moves about down there, each on a sheet of its own.
+on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
+things that mark a town, each on a sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -67,6 +68,9 @@ MATS = {
     "scaleD": ("f2c531", "fff0a6", 0.4, 0.1, 0.25, "hide"),
     "ink": ("20242c", "4a525e", 0.35, 0.05, 0.1, "cloth"),
     "slate": ("3f5468", "7e95a8", 0.6, 0.15, 0.4, "cloth"),
+    "concrete": ("b9b5aa", "e4e0d6", 0.85, 0.35, 0.7, "paint"),
+    "glazing": ("3f8fb0", "a8dcec", 0.16, 0.1, 0.25, "paint"),
+    "glaze": ("7a4a34", "c9906a", 0.25, 0.3, 0.5, "paint"),
     "belly": ("d3dde0", "ffffff", 0.6, 0.1, 0.35, "cloth"),
     "shell": ("6b7a3a", "c2c47a", 0.6, 0.35, 0.7, "hide"),
     "flipper": ("5f8f6b", "b4d6a8", 0.65, 0.2, 0.5, "hide"),
@@ -2145,6 +2149,254 @@ def deep_cores():
     return [p, g, f, h]
 
 
+def slab(p, outline, z, thick, mat, bevel=0.0):
+    """A flat plate with the given outline."""
+    return p.loft([[(x, y, z) for x, y in outline], [(x, y, z + thick) for x, y in outline]], mat, bevel)
+
+
+def sail_plan(w, d, back, n=11, tail=2.5):
+    """The floor of a tower shaped like a sail: straight behind, bellied in front."""
+    pts = [(w * math.cos(math.pi * i / (n - 1)), back + d * math.sin(math.pi * i / (n - 1)) ** 0.8) for i in range(n)]
+    return pts + [(-w * 0.55, back - tail), (w * 0.55, back - tail)]
+
+
+def island_cores():
+    """What the kaiju is after in three of the island's cities. All stand 62 across and about 168 high."""
+    # Titan Fortress: a shield tower. Four armoured legs, three rings and a claw round a ball of light.
+    p, g = Prop("PylonCore"), Prop("PylonCore_Glow")
+    eighth = math.pi / 8
+    p.lathe([(31, 0), (31, 9), (28.5, 12), (28.5, 17), (23, 21), (23, 25), (12, 27)], (0, 0, 0), "stone", 8, smooth=False, turn=eighth)
+    p.lathe([(31.05, 5), (31.4, 5.4), (31.4, 8), (31.05, 8.4)], (0, 0, 0), "hazard", 8, smooth=False, turn=eighth, caps=False)
+    for i in range(4):
+        turn = i * 90
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        on = lambda x, y, z: (x * c - y * s, x * s + y * c, z)
+        square = lambda y, w, d, z: [on(-w, y - d, z), on(w, y - d, z), on(w, y + d, z), on(-w, y + d, z)]
+        p.loft([square(23, 6.5, 5, 9), square(18.5, 5.6, 4.2, 44), square(12.6, 4.4, 3.4, 92), square(9, 3.6, 2.8, 124)], "gun", 0.5)
+        for z0, z1, y0, y1, w in ((22, 48, 26.4, 23.2, 5), (54, 78, 22.6, 18.6, 4.2), (86, 108, 17.6, 14.8, 3.4)):  # Armour, bolted on the outside.
+            p.loft([square(y0, w, 0.9, z0), square(y1, w * 0.86, 0.9, z1)], "steel", 0.35)
+        p.box((7.4, 1.4, 3), on(0, 28.4, 15), "orange", (0, 0, turn), 0.2)
+        # A bunker door between the legs.
+        d = turn + 45
+        c2, s2 = math.cos(math.radians(d)), math.sin(math.radians(d))
+        p.box((9, 2.4, 10), (-28.3 * s2, 28.3 * c2, 5), "dark", (0, 0, d), 0.3)
+        g.box((5, 0.6, 1), (-29.7 * s2, 29.7 * c2, 11.2), "white", (0, 0, d), 0)
+        # The claw.
+        p.pipe([on(0, 8, 118), on(0, 14, 128), on(0, 17, 140), on(0, 14.5, 152), on(0, 8, 162), on(0, 4, 168)], 3.2, "steel", 6, 0.22)
+        p.pipe([on(0, 9, 116), on(0, 16.4, 127), on(0, 19.6, 139)], 1.3, "orange", 5, 0.5)
+    g.lathe([(7, 26), (5.4, 50), (4.6, 84), (5.6, 120)], (0, 0, 0), "white", 12)
+    g.lathe([(10 * math.sin(t), 143 - 10 * math.cos(t)) for t in (math.pi * i / 12 for i in range(13))], (0, 0, 0), "white", 20)
+    p.lathe([(4, 114), (11, 118), (11, 122), (7, 127), (5, 134)], (0, 0, 0), "dark", 8, smooth=False, turn=eighth)
+    for z, r in ((50, 27), (81, 22), (110, 17)):
+        p.lathe([(r - 2.6, z - 1.8), (r, z - 1.8), (r + 1, z), (r, z + 1.8), (r - 2.6, z + 1.8), (r - 2.6, z - 1.8)], (0, 0, 0), "steel", 24, smooth=False, caps=False)
+        g.lathe([(r + 0.7, z - 0.8), (r + 1.4, z), (r + 0.7, z + 0.8)], (0, 0, 0), "white", 24, caps=False)
+        for i in range(8):
+            a = i * math.pi / 4 + eighth
+            p.box((3.4, 3.4, 5.4), (r * math.cos(a), r * math.sin(a), z), "gun", (0, 0, math.degrees(a)), 0.3)
+
+    # Azure Harbour: two sails back to back over a hangar.
+    q, h = Prop("SailCore"), Prop("SailCore_Glow")
+    q.box((62, 62, 3), (0, 0, 1.5), "white", bevel=0.3)
+    q.box((54, 54, 14), (0, 0, 10), "glass", bevel=0)
+    q.box((60, 60, 2.4), (0, 0, 17.6), "white", bevel=0.3)
+    q.box((50, 50, 12), (0, 0, 24.5), "glass", bevel=0)
+    q.box((57, 57, 2.6), (0, 0, 31.6), "white", bevel=0.3)
+    q.box((57.6, 57.6, 0.9), (0, 0, 29.6), "boxteal", bevel=0)
+    for i in range(4):
+        for k in range(-3, 4):
+            a = math.radians(i * 90)
+            x, y = k * 8.6, 27.6
+            q.box((1.3, 1.3, 14), (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a), 10), "white", (0, 0, i * 90), 0)
+    q.box((18, 6, 12), (0, 28.4, 6), "navy", bevel=0.3)  # The hangar's mouth.
+    for i in range(5):
+        q.box((17, 0.5, 1.6), (0, 31.5, 2 + i * 2.2), "steel", bevel=0)
+    q.box((22, 8, 1.4), (0, 30, 13.4), "boxteal", (-8, 0, 0), 0.2)
+    def sail_tower(x, y, face, top, wide, deep):
+        def at(outline, z):
+            return [(x + px, y + face * py, z) for px, py in outline][::face]
+        shape = lambda t: (wide * (1 - 0.72 * t ** 1.7), deep * (1 - t ** 1.5) + 2.2)
+        floors = int((top - 33) / 7.6)
+        for i in range(floors):
+            t0, t1 = i / floors, (i + 1) / floors
+            z0, z1 = 33 + (top - 33) * t0, 33 + (top - 33) * t1
+            (w0, d0), (w1, d1) = shape(t0), shape(t1)
+            q.loft([at(sail_plan(w0 - 1, d0 - 1, 0), z0), at(sail_plan(w1 - 1, d1 - 1, 0), z1)], "glazing", caps=(i == 0, i == floors - 1))
+            q.loft([at(sail_plan(w1 + 0.4, d1 + 0.6, 0, tail=3.2), z1 - 1.1), at(sail_plan(w1 + 0.4, d1 + 0.6, 0, tail=3.2), z1)], "white")
+        for k in range(1, 10):  # Window bars.
+            bar = []
+            for i in range(7):
+                t = i / 6 * 0.985
+                w, d = shape(t)
+                px, py = sail_plan(w - 0.9, d - 0.9, 0)[k]
+                bar.append((x + px, y + face * py, 33 + (top - 33) * t))
+            q.pipe(bar, 0.26, "white", 3)
+        # The two edges of the sail, swept up to a point.
+        for side in (-1, 1):
+            rows = []
+            for i in range(8):
+                t = i / 7
+                w, d = shape(t)
+                z = 31 + (top + 9 - 31) * t
+                rows.append([(x + side * (w + k), y + face * v, z) for k, v in ((0, -4.4), (1.5, -4.4), (1.5, d * 0.42 + 1.6), (0, d * 0.42 + 1.6))][::side * face])
+            q.loft(rows, "white", 0)
+            h.loft([[(x + side * (shape(i / 7)[0] + 1.6), y + face * (shape(i / 7)[1] * 0.42 + v), row[0][2]) for v in (0.2, 1.5)] + [(x + side * (shape(i / 7)[0] + 0.2), y + face * (shape(i / 7)[1] * 0.42 + 2.2), row[0][2])] for i, row in enumerate(rows)], "white")
+        q.pipe([(x, y - face * 3.4, 32), (x, y - face * 3.4, top + 4), (x, y - face * 3.4, top + 16)], 1.3, "steel", 6, 0.3)
+    sail_tower(-5, -1, 1, 146, 21, 25)
+    sail_tower(7, -5, -1, 106, 17, 17)
+    q.lathe([(9, 33), (9.6, 34), (9.6, 35), (0, 35)], (19, 18, 0), "dark", 20, smooth=False)
+    q.lathe([(7.4, 35.02), (7.4, 35.2), (6.4, 35.2), (6.4, 35.02)], (19, 18, 0), "white", 20, smooth=False, caps=False)
+    for k in (-1.6, 1.6):
+        q.box((0.9, 6, 0.2), (19 + k, 18, 35.1), "white", bevel=0)
+    q.box((2.6, 0.9, 0.2), (19, 18, 35.1), "white", bevel=0)
+    h.lathe([(2.4 * math.sin(t), 163 - 2.4 * math.cos(t)) for t in (math.pi * i / 8 for i in range(9))], (-5, -4.4, 0), "white", 12)
+
+    # Arc Power Plant: a round vessel with a lightning coil on top.
+    f, e = Prop("ReactorCore"), Prop("ReactorCore_Glow")
+    f.lathe([(31, 0), (31, 8), (28, 11), (28, 13)], (0, 0, 0), "stone", 24, smooth=False)
+    f.lathe([(31.05, 4), (31.4, 4.4), (31.4, 7), (31.05, 7.4)], (0, 0, 0), "hazard", 24, smooth=False, caps=False)
+    skin = [(23, 12), (25.4, 20), (26.4, 34), (26, 50), (23.6, 64), (19, 76), (12.6, 84), (9, 87)]
+    f.lathe(skin, (0, 0, 0), "white", 32)
+    for i in range(12):
+        a = i * math.pi / 6
+        f.pipe([((r + 0.35) * math.cos(a), (r + 0.35) * math.sin(a), z) for r, z in skin[:-1]], 0.75, "gun", 5)
+    for z, r in ((20, 25.6), (42, 26.4), (64, 23.8)):
+        f.lathe([(r, z - 1.6), (r + 1.3, z - 1.2), (r + 1.3, z + 1.2), (r - 0.4, z + 1.6)], (0, 0, 0), "gun", 32, smooth=False, caps=False)
+        e.lathe([(r + 1.35, z - 0.6), (r + 1.9, z), (r + 1.35, z + 0.6)], (0, 0, 0), "white", 32, caps=False)
+    for i in range(4):  # Stacks at the corners, piped into the vessel.
+        a = i * math.pi / 2 + math.pi / 4
+        x, y = 33 * math.cos(a), 33 * math.sin(a)
+        f.lathe([(4.6, 0), (4.2, 40), (3.6, 88)], (x, y, 0), "keel", 12)
+        f.lathe([(3.65, 88), (4.4, 89), (4.4, 95), (3.4, 95), (3.4, 90)], (x, y, 0), "hazard", 12, smooth=False)
+        f.pipe([(x, y, 58), (x * 0.8, y * 0.8, 58), (x * 0.72, y * 0.72, 54), (x * 0.68, y * 0.68, 46)], 1.7, "brass", 7)
+        f.pipe([(x, y, 14), (x * 0.82, y * 0.82, 14)], 2.2, "steel", 7)
+        n = a + math.pi / 4
+        f.box((9, 6, 11), (28 * math.cos(n), 28 * math.sin(n), 14), "gun", (0, 0, math.degrees(n) + 90), 0.4)
+        e.box((5, 0.6, 2.4), (31.1 * math.cos(n), 31.1 * math.sin(n), 16), "white", (0, 0, math.degrees(n) + 90), 0)
+    f.lathe([(10, 86), (12, 88), (12, 92), (7, 95)], (0, 0, 0), "gun", 20, smooth=False)
+    f.lathe([(5.2, 94), (4.6, 140), (6, 146)], (0, 0, 0), "dark", 12)
+    for i in range(6):  # Insulators, wide and glazed, with a lit coil between each two.
+        z = 98 + i * 7.6
+        f.lathe([(4.8, z - 1.6), (10.4 - i * 0.55, z - 0.6), (10.2 - i * 0.55, z + 0.4), (4.8, z + 1.8)], (0, 0, 0), "glaze", 20, caps=False)
+        if i < 5:
+            e.lathe([(5, z + 2.6), (6.6, z + 3.4), (6.6, z + 4.4), (5, z + 5.2)], (0, 0, 0), "white", 16, caps=False)
+    ring(f, 11.5, (0, 0, 148), 4, "steel", 10, 28)
+    for i in range(6):
+        a = i * math.pi / 3
+        f.pipe([(5 * math.cos(a), 5 * math.sin(a), 146), (9.4 * math.cos(a), 9.4 * math.sin(a), 148)], 0.9, "gun", 5)
+    e.lathe([(8 * math.sin(t), 160 - 8 * math.cos(t)) for t in (math.pi * i / 12 for i in range(13))], (0, 0, 0), "white", 20)
+    f.lathe([(3, 145), (4.4, 150), (3.4, 154)], (0, 0, 0), "gun", 12)
+    return [p, g, q, h, f, e]
+
+
+def town_landmarks():
+    """A cooling tower, 48 across and 100 high, and a radar dome, 40 across and 62 high."""
+    p = Prop("CoolingTower")
+    wide = lambda z: 24 * math.sqrt(1 + ((z - 70) / 62) ** 2) * 0.665
+    shell = lambda z0, z1, n: [(wide(z0 + (z1 - z0) * i / n), z0 + (z1 - z0) * i / n) for i in range(n + 1)]
+    p.lathe([(wide(0) + 0.6, 0), (wide(0) + 0.6, 1.4), (wide(0) - 3, 1.4)], (0, 0, 0), "concrete", 32, smooth=False)
+    for i in range(18):  # It stands on slanting legs, and the air goes in between them.
+        a, b = 2 * math.pi * i / 18, 2 * math.pi * (i + 1) / 18
+        lo, hi = wide(0) - 0.6, wide(9) - 0.4
+        for u, v in ((a, b), (b, a)):
+            p.pipe([(lo * math.cos(u), lo * math.sin(u), 1), (hi * math.cos(v), hi * math.sin(v), 9.4)], 0.62, "concrete", 4)
+    p.lathe([(wide(12) - 3, 1.4), (wide(12) - 3, 12)], (0, 0, 0), "dark", 24, smooth=False)
+    p.lathe([(wide(9) - 1.4, 9), (wide(9) + 0.5, 9), (wide(11) + 0.5, 11.4)], (0, 0, 0), "concrete", 32, smooth=False, caps=False)
+    p.lathe(shell(10, 78, 9), (0, 0, 0), "concrete", 32, caps=False)
+    p.lathe(shell(78, 84, 1), (0, 0, 0), "enamel", 32, caps=False)
+    p.lathe(shell(84, 90, 1), (0, 0, 0), "white", 32, caps=False)
+    p.lathe(shell(90, 96, 1), (0, 0, 0), "enamel", 32, caps=False)
+    top = wide(96)
+    p.lathe([(top, 96), (top + 1.2, 96.6), (top + 1.2, 100), (top - 1, 100), (top - 1.6, 88), (top - 2, 84)], (0, 0, 0), "concrete", 32, smooth=False, caps=False)
+    p.lathe([(top - 1.8, 86), (0, 86.4)], (0, 0, 0), "dark", 24, smooth=False, caps=False)
+    for i in range(16):  # Ribs up the outside.
+        a = 2 * math.pi * i / 16
+        p.pipe([((wide(z) + 0.1) * math.cos(a), (wide(z) + 0.1) * math.sin(a), z) for z in (11, 32, 54, 77)], 0.42, "concrete", 4)
+    for z in (34, 58):
+        r = wide(z)
+        p.lathe([(r, z - 0.7), (r + 0.7, z - 0.4), (r + 0.7, z + 0.4), (r, z + 0.7)], (0, 0, 0), "concrete", 32, smooth=False, caps=False)
+    p.box((7, 5, 9), (0, wide(5) + 1.6, 4.5), "gun", bevel=0.3)
+    p.box((3.4, 0.5, 6), (0, wide(5) + 4.2, 3), "orange", bevel=0)
+
+    q, g = Prop("Radome"), Prop("Radome_Glow")
+    q.lathe([(13, 0), (13, 3), (10.5, 5), (9, 20), (11, 25), (15, 27)], (0, 0, 0), "concrete", 12, smooth=False)
+    q.lathe([(15, 26), (17.4, 26), (17.4, 27.6), (10, 27.6)], (0, 0, 0), "gun", 24, smooth=False)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        q.pipe([(16.9 * math.cos(a), 16.9 * math.sin(a), 27.4), (16.9 * math.cos(a), 16.9 * math.sin(a), 31)], 0.22, "hazard", 4)
+        if i % 3 == 0:
+            q.pipe([(9.4 * math.cos(a), 9.4 * math.sin(a), 16), (16 * math.cos(a), 16 * math.sin(a), 26)], 0.8, "steel", 5)
+    ring(q, 16.9, (0, 0, 31), 0.24, "hazard", 4, 24)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=20)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, -13.4), plane_no=(0, 0, -1), clear_outer=True)
+    bmesh.ops.inset_individual(bm, faces=bm.faces[:], thickness=0.34, depth=0.32)
+    bm.transform(Matrix.Translation((0, 0, 41.4)))
+    q.add(bm, "white")
+    q.lathe([(15, 27.4), (15.4, 28), (15.4, 29.6), (14.6, 30.2)], (0, 0, 0), "navy", 24, smooth=False, caps=False)
+    q.box((5, 3, 7), (0, 11.6, 3.5), "gun", bevel=0.25)
+    for i in range(9):
+        q.box((2, 0.3, 0.3), (0, 11.6 - i * 0.18, 8 + i * 2.1), "steel", bevel=0)
+    g.lathe([(0, 61), (1, 61.4), (1, 62.6), (0, 63.2)], (0, 0, 0), "white", 8)
+    return [p, q, g]
+
+
+def deep_cores_two():
+    """Lantern Bay's and Fort Fathom's own, 62 across and about 168 high like the others."""
+    # A lantern hung from a great hook, over a round dock.
+    p, g = Prop("LanternCore"), Prop("LanternCore_Glow")
+    p.lathe([(31, 0), (31, 5), (28, 8), (28, 12)], (0, 0, 0), "navy", 20, smooth=False)
+    p.lathe([(28.05, 8.6), (28.5, 9), (28.5, 11), (28.05, 11.4)], (0, 0, 0), "hazard", 20, smooth=False, caps=False)
+    hook = [(0, -22, 8), (0, -24, 40), (0, -24, 84), (0, -22, 122), (0, -14, 148), (0, 0, 160), (0, 13, 156), (0, 18, 146)]
+    p.pipe(hook, 6.4, "slate", 10, 0.42)
+    for i, (x, y, z) in enumerate(hook[1:5]):
+        p.lathe([(7.2 - i * 0.7, -2), (8.2 - i * 0.7, -1.4), (8.2 - i * 0.7, 1.4), (7.2 - i * 0.7, 2)], (x, y, z), "brass", 12, (-4 - i * 7 if i > 1 else 0, 0, 0), smooth=False, caps=False)
+    for sx in (-1, 1):
+        p.pipe([(sx * 20, -12, 8), (sx * 12, -20, 34), (sx * 4, -23, 62)], 2.6, "slate", 8, 0.6)
+        p.pipe([(sx * 24, 10, 8), (sx * 24, 10, 26), (sx * 20, 6, 30)], 1.5, "brass", 7)
+        g.lathe([(0, 27), (2.4, 28.4), (2.4, 32), (0, 33.6)], (sx * 20, 6, 0), "white", 10)
+    # The lantern: a cage of ribs, a cap, a foot, and the light inside.
+    p.lathe([(2, 152), (4, 148), (7, 144), (17, 134), (18.4, 131), (18.4, 129), (14, 128)], (0, 6, 0), "brass", 12, smooth=False)
+    p.lathe([(14, 78), (18.4, 77), (18.4, 74), (12, 68), (5, 63), (0, 56)], (0, 6, 0), "brass", 12, smooth=False)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        p.pipe([(16.4 * math.cos(a), 6 + 16.4 * math.sin(a), 76), (21 * math.cos(a), 6 + 21 * math.sin(a), 92), (21 * math.cos(a), 6 + 21 * math.sin(a), 114), (16.4 * math.cos(a), 6 + 16.4 * math.sin(a), 130)], 0.95, "brass", 5)
+    for z in (92, 114):
+        ring(p, 21.2, (0, 6, z), 1.0, "brass", 5, 24)
+    g.lathe([(12.6, 77), (17.4, 90), (18.4, 103), (17.4, 116), (12.6, 129)], (0, 6, 0), "white", 24)
+    p.pipe([(0, 6, 57), (0, 6, 44), (0, 6, 34)], 1.4, "steel", 6)
+    g.lathe([(0, 24), (4.4, 28), (4.4, 32), (0, 36)], (0, 6, 0), "white", 12)
+    p.box((14, 9, 13), (0, -23, 14), "gun", bevel=0.5)
+    g.box((8, 0.6, 2), (0, -18.4, 16), "white", bevel=0)
+
+    # A pressure bell held down by six great clamps, with a ring of shield plates round its head.
+    q, h = Prop("BastionCore"), Prop("BastionCore_Glow")
+    sixth = math.pi / 6
+    q.lathe([(31, 0), (31, 10), (27, 14), (27, 18), (20, 22)], (0, 0, 0), "gun", 12, smooth=False)
+    q.lathe([(31.05, 3), (31.4, 3.4), (31.4, 6.4), (31.05, 6.8)], (0, 0, 0), "hazard", 12, smooth=False, caps=False)
+    q.lathe([(18, 20), (16, 34), (14.4, 60), (14.4, 92), (17, 104), (22, 112), (22, 118)], (0, 0, 0), "navy", 24)
+    for z in (36, 56, 76, 96):
+        r = 15.2 if z > 40 else 16.4
+        q.lathe([(r - 1, z - 2), (r + 1.2, z - 1.4), (r + 1.2, z + 1.4), (r - 1, z + 2)], (0, 0, 0), "steel", 24, smooth=False, caps=False)
+    for z in (46, 66, 86):
+        for i in range(6):  # Portholes.
+            a = i * 2 * sixth
+            q.lathe([(3.4, 0), (3.4, 1.4), (2.6, 1.8)], (13.6 * math.cos(a), 13.6 * math.sin(a), z), "brass", 12, (0, 90, math.degrees(a)), smooth=False)
+            h.lathe([(2.5, 1.5), (1.8, 2.2), (0, 2.4)], (13.6 * math.cos(a), 13.6 * math.sin(a), z), "white", 12, (0, 90, math.degrees(a)))
+    for i in range(6):
+        a = i * 2 * sixth + sixth
+        c, s = math.cos(a), math.sin(a)
+        at = lambda r, w, d, z: [(r * c - k * s + m * c, r * s + k * c + m * s, z) for k, m in ((-w, -d), (w, -d), (w, d), (-w, d))]
+        q.loft([at(27, 3.4, 3.4, 8), at(25, 3, 3, 40), at(19.5, 2.6, 2.6, 78), at(17.4, 2.4, 2.4, 100)], "steel", 0.4)
+        # Shield plates standing out from the head like petals.
+        q.loft([at(23, 7.4, 1.2, 108), at(29, 10, 1.3, 124), at(28.4, 8.6, 1.2, 142), at(23, 3.4, 1, 154)], "slate", 0.4)
+        h.loft([at(24.6, 1, 0.9, 110), at(30.6, 1, 0.9, 124), at(29.8, 0.9, 0.9, 141), at(24.4, 0.6, 0.8, 152)], "white")
+        q.pipe([(20 * c, 20 * s, 114), (26 * c, 26 * s, 126)], 1.4, "brass", 6)
+    h.lathe([(17 * math.sin(t), 132 - 17 * math.cos(t)) for t in (math.pi * i / 14 for i in range(15))], (0, 0, 0), "white", 24)
+    q.lathe([(9, 147), (11, 148), (10, 152), (4, 158), (3, 164), (0, 165)], (0, 0, 0), "gun", 12, smooth=False)
+    h.lathe([(0, 163.6), (2, 164.6), (2, 166.6), (0, 168)], (0, 0, 0), "white", 10)
+    return [p, g, q, h]
+
+
 def screw():
     """A ship's screw lying flat, to be turned about its own middle like the rotors are."""
     p = Prop("SeaScrew")
@@ -2280,10 +2532,10 @@ def sea_manta():
     return [p, g]
 
 
-MAKERS = {"stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+MAKERS = {"landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
+DENSITY = {"PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
            "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
@@ -2554,7 +2806,7 @@ else:
         sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sun.data.energy, sun.data.angle = 3.2, 0.03
         sun.rotation_euler = (math.radians(-48), 0, math.radians(-30)); scene.collection.objects.link(sun)
         # The small ones are shown larger than life.
-        places = {"DomeFrame": (0, -300, 0, 0.3, 0), "DomePane": (0, -3000, -900, 0.1, 0), "DomeSill": (-60, -40, 6, 1, 0), "DomeCrown": (90, -90, 10, 0.6, 0), "SeaGate": (0, -50, 0, 1, 0), "CoralBranch": (-34, 20, 0, 1, 0), "CoralFan": (-14, 22, 0, 1, 0), "CoralBrain": (4, 24, 0, 1, 0), "CoralTube": (20, 22, 0, 1, 0), "CoralTable": (38, 20, 0, 1, 0), "KelpTall": (-54, 0, 0, 1, 0), "KelpShort": (54, 20, 0, 1, 0), "ReefRock": (0, 0, 0, 1, 0), "RiftRock": (30, 0, 0, 1, 0), "Vent": (60, -6, 0, 1, 0), "SeaLamp": (-24, 0, 0, 1, 0), "Shipwreck": (-110, -30, 0, 1, 50), "HabPod": (26, -8, 0, 1, 20), "LabFoot": (130, 0, 0, 1, 0), "LabDrum": (130, 0, 13, 1, 0), "LabCap": (130, 0, 53, 1, 0), "PearlCore": (190, -60, 0, 1, 180), "ForgeCore": (-190, -60, 0, 1, 0),
+        places = {"PylonCore": (-150, 0, 0, 1, 0), "SailCore": (-75, 0, 0, 1, 180), "ReactorCore": (0, 0, 0, 1, 0), "LanternCore": (75, 0, 0, 1, 180), "BastionCore": (150, 0, 0, 1, 0), "CoolingTower": (-40, 90, 0, 1, 180), "Radome": (40, 90, 0, 1, 180), "DomeFrame": (0, -300, 0, 0.3, 0), "DomePane": (0, -3000, -900, 0.1, 0), "DomeSill": (-60, -40, 6, 1, 0), "DomeCrown": (90, -90, 10, 0.6, 0), "SeaGate": (0, -50, 0, 1, 0), "CoralBranch": (-34, 20, 0, 1, 0), "CoralFan": (-14, 22, 0, 1, 0), "CoralBrain": (4, 24, 0, 1, 0), "CoralTube": (20, 22, 0, 1, 0), "CoralTable": (38, 20, 0, 1, 0), "KelpTall": (-54, 0, 0, 1, 0), "KelpShort": (54, 20, 0, 1, 0), "ReefRock": (0, 0, 0, 1, 0), "RiftRock": (30, 0, 0, 1, 0), "Vent": (60, -6, 0, 1, 0), "SeaLamp": (-24, 0, 0, 1, 0), "Shipwreck": (-110, -30, 0, 1, 50), "HabPod": (26, -8, 0, 1, 20), "LabFoot": (130, 0, 0, 1, 0), "LabDrum": (130, 0, 13, 1, 0), "LabCap": (130, 0, 53, 1, 0), "PearlCore": (190, -60, 0, 1, 180), "ForgeCore": (-190, -60, 0, 1, 0),
                   "SeaScrew": (0, 30, 5, 1, 0), "SeaBus": (-20, 0, 0, 1, 30), "SeaHawk": (18, -4, 0, 1, -28), "SeaScout": (0, 22, 4, 1, 20), "SeaManta": (0, -40, 22, 1, 25), "Maple": (0, 20, 0, 1, 0), "Skylark": (-20, 0, 0, 1, 30), "Gunship": (16, -6, 0, 1, -25), "HeliBlades": (-20, 0, 12.4, 1, 20), "TailBlades": (0, 30, 6, 1, 60), "Drone": (0, 22, 6, 1, 20), "DroneBlades": (8, 28, 4, 1, 20),
                   "TankBody": (-14, 30, 0, 1, 40), "TankTop": (-14, 30, 6.9, 1, 220), "TankGun": (-26, 40, 2, 1, 90), "SiegeTop": (16, 26, 0, 1, 150), "SiegeGun": (30, 30, 2.2, 1, 90),
                   "Bird": (8, 40, 14, 1.2, 40), "BirdWingLeft": (8, 40, 14, 1.2, 40), "BirdWingRight": (8, 40, 14, 1.2, 40), "ReefFish": (0, 40, 14, 1.6, 60), "DartFish": (-6, 40, 15, 1.6, 100), "Turtle": (12, 34, 7, 1, 50), "Ray": (-12, 30, 8, 1, 30), "RayWingLeft": (-12, 30, 8, 1, 30), "RayWingRight": (-12, 30, 8, 1, 30), "Jelly": (0, 34, 8, 1, 0), "Whale": (0, -14, 12, 1, 70), "WhaleTail": (17.85, -20.5, 12, 1, 70),

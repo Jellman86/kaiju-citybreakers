@@ -10,7 +10,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 export type Side = "Kaiju" | "Commander"
 -- What the chooser sends. The server checks every part of it.
-export type Choice = { map: string, side: Side, kaiju: string? }
+export type Choice = { map: string, side: Side, kaiju: string?, city: string? }
 
 local LobbyContract = {}
 
@@ -29,6 +29,8 @@ LobbyContract.Attribute = table.freeze({
 	Queued = "Queued",
 	Choosing = "Choosing",
 	WouldDefend = "KaijuOptOut",
+	-- The city they would like to command.
+	City = "CityWish",
 	-- On a player who is watching: what, and where it was a moment ago.
 	Watching = "Watching",
 	WatchName = "WatchName",

@@ -7,6 +7,8 @@ local RespawnRules = {}
 
 -- Server time at which the player comes back. Absent while they are in the fight.
 RespawnRules.Attribute = "RespawnAt"
+-- The city they come back in, when they picked one that is not their own.
+RespawnRules.CityAttribute = "ReturnCity"
 RespawnRules.FirstSeconds = 15
 RespawnRules.ExtraSeconds = 5
 RespawnRules.LongestSeconds = 30

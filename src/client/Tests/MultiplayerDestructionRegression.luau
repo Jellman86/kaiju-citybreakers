@@ -100,6 +100,8 @@ function MultiplayerDestructionRegression.TryStart(
 		local sequence = 9000
 
 		-- What this client would press in the chooser, again before every game.
+		-- Nobody is at the controls of a test, and that is not to end it.
+		Players.LocalPlayer:SetAttribute("StayInBattle", true)
 		local wish: LobbyContract.Choice? = {
 			map = map.id,
 			side = "Kaiju",
@@ -177,6 +179,10 @@ function MultiplayerDestructionRegression.TryStart(
 			elseif payload.command == "watch" then
 				local watch = remotes:WaitForChild(LobbyContract.WatchRemote) :: RemoteEvent
 				watch:FireServer(payload.step)
+			elseif payload.command == "giveUp" then
+				-- What the button in the settings does.
+				wish = nil
+				settings:FireServer({ leave = true })
 			elseif payload.command == "leave" then
 				if StudioTestService:CanLeaveTest() then
 					StudioTestService:LeaveTest()

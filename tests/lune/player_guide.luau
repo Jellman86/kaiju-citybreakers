@@ -100,6 +100,36 @@ local function kaiju(changes: { [string]: any }): any
 	return state
 end
 
+test("a teammate's city under attack comes after your own base, and before the rest", function()
+	local ally = {
+		factoryOpen = true,
+		tanks = 1,
+		gunsHeld = 3,
+		freeGun = false,
+		kaijuSpotted = true,
+		kaijuToCore = 3600,
+		allyName = "Azure Harbour",
+		allyPosition = Vector3.new(3000, 0, 0),
+		allyDistance = 3600,
+		hasFlown = false,
+		points = 500,
+	}
+	local step = GuideRules.Commander(commander(ally))
+	assert(step.id == "help" and step.title == "HELP AZURE HARBOUR", step.id)
+	assert(step.target == ally.allyPosition, "no marker to follow")
+	ally.allyDistance = 200
+	step = GuideRules.Commander(commander(ally))
+	assert(step.id == "help" and step.target == nil, "still sent there after arriving")
+	ally.kaijuToCore = 300
+	step = GuideRules.Commander(commander(ally))
+	assert(GuideRules.IsAlarm(step.id), `your own core comes first, not {step.id}`)
+	ally.kaijuToCore = 3600
+	ally.gunsHeld = 0
+	ally.freeGun = Vector3.new(50, 0, 0) :: any
+	step = GuideRules.Commander(commander(ally))
+	assert(step.id == "guns", `a base first, not {step.id}`)
+end)
+
 test("a new commander is walked from the factory to an army in order", function()
 	local steps = {
 		{ id = "factory", state = commander({}) },
@@ -282,6 +312,22 @@ test("every line fits the card", function()
 						})))
 					end
 				end
+			end
+		end
+		for _, mode in { "OnFoot", "Tank", "Mobility", "Turret" } do
+			for _, distance in { 100, 3000 } do
+				local step = GuideRules.Commander(commander({
+					input = input,
+					mode = mode,
+					factoryOpen = true,
+					tanks = 1,
+					gunsHeld = 3,
+					allyName = "Arc Power Plant",
+					allyPosition = Vector3.new(3000, 0, 0),
+					allyDistance = distance,
+				}))
+				assert(step.id == "help", step.id)
+				check(step)
 			end
 		end
 		for _, distance in { 5, 400 } do

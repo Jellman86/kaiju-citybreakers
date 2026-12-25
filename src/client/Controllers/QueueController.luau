@@ -66,7 +66,11 @@ end
 
 local function wishWords(): string
 	if LobbyContract.SideOf(player) == "Commander" then
-		return "You want to be a commander."
+		local wish = player:GetAttribute(LobbyContract.Attribute.City)
+		local city = if type(wish) == "string" then CityCoreContract.GetDefinition(wish) else nil
+		return if city
+			then `You want to defend {city.displayName}.`
+			else "You want to be a commander."
 	end
 	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute))
 	local rivals = others(function(other)
@@ -116,6 +120,21 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 	}
 end
 
+-- Why somebody has another city than the one they asked for, if they have.
+local function missedWish(snapshot: RoundSnapshot, cityId: any): string
+	local wish = player:GetAttribute(LobbyContract.Attribute.City)
+	local wanted = if type(wish) == "string" then CityCoreContract.GetDefinition(wish) else nil
+	if not wanted or wanted.cityId == cityId or wanted.map ~= snapshot.mapId then
+		return ""
+	end
+	for _, other in Players:GetPlayers() do
+		if other:GetAttribute("AssignedCityId") == wanted.cityId then
+			return `{other.DisplayName} drew {wanted.displayName}. `
+		end
+	end
+	return ""
+end
+
 local function drawn(snapshot: RoundSnapshot, seconds: number): View
 	local kind = KaijuRoster.Get(snapshot.kaijuKind)
 	local foot = `Starts in {seconds}s`
@@ -150,7 +169,9 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			accent = COLOR.Blue,
 			body = "",
 			lines = lines,
-			foot = `{if snapshot.kaijuName then `{snapshot.kaijuName} is` else "The computer plays"} {kind.name}. {foot}`,
+			foot = `{missedWish(snapshot, cityId)}{if snapshot.kaijuName
+				then `{snapshot.kaijuName} is`
+				else "The computer plays"} {kind.name}. {foot}`,
 		}
 	end
 	return {
@@ -194,6 +215,13 @@ local function viewOf(snapshot: RoundSnapshot, remaining: number): View?
 	return gathering(snapshot, seconds)
 end
 
+-- Out of the battle and back to the lobby.
+function QueueController.LeaveBattle()
+	if remote and not PlayerRole.IsSpectator(player) then
+		remote:FireServer({ leave = true })
+	end
+end
+
 -- The same again, for somebody who has just finished a game.
 function QueueController.PlayAgain()
 	if remote and not LobbyContract.IsQueued(player) then
@@ -205,6 +233,9 @@ function QueueController.PlayAgain()
 				side = side,
 				kaiju = if side == "Kaiju"
 					then MapRoster.KaijuOn(map, player:GetAttribute(KaijuRoster.ChoiceAttribute)).id
+					else nil,
+				city = if side == "Commander"
+					then player:GetAttribute(LobbyContract.Attribute.City)
 					else nil,
 			},
 		})

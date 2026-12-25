@@ -435,6 +435,7 @@ function FactoryService.new(
 	self._weakSpotService = nil :: any
 	self._launchMissile = nil :: ((order: any) -> boolean)?
 	self._getCores = nil :: (() -> { any })?
+	self._getToughness = nil :: (() -> number)?
 	self._nextVehicleOrderIndex = 0
 	self._coreStatuses = {} :: { UnitTactics.AiCityStatus }
 	self._coreStatusByCity = {} :: { [string]: UnitTactics.AiCityStatus }
@@ -991,6 +992,11 @@ function FactoryService:_publishShop(record: FactoryRecord)
 	end
 end
 
+-- What the cities still standing add to the health of a new vehicle.
+function FactoryService:SetToughnessProvider(provider: () -> number)
+	self._getToughness = provider
+end
+
 function FactoryService:_spawnVehicle(
 	record: FactoryRecord,
 	unit: UnitContract.Definition,
@@ -1012,7 +1018,11 @@ function FactoryService:_spawnVehicle(
 	model.Name = `{unit.id}_{record.spawnSequence}`
 	model.Parent = self:_ensureRuntimeFolder()
 	model:PivotTo(spawn.CFrame)
-	local maximumHealth = math.round(unit.health * UnitContract.TierHealth[record.tier])
+	local maximumHealth = math.round(
+		unit.health
+			* UnitContract.TierHealth[record.tier]
+			* (if self._getToughness then self._getToughness() else 1)
+	)
 	local ownerUserId = if owner then owner.UserId else 0
 	model:SetAttribute(UnitContract.VehicleAttribute.Unit, unit.id)
 	model:SetAttribute(UnitContract.VehicleAttribute.Owner, ownerUserId)

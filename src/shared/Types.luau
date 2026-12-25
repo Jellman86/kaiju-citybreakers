@@ -58,8 +58,10 @@ export type RoundSnapshot = {
 
 export type PlayerSettingsPayload = {
 	-- What somebody chose in the lobby, or that they would rather stay there.
-	play: { map: string, side: string, kaiju: string? }?,
+	play: { map: string, side: string, kaiju: string?, city: string? }?,
 	sitOut: boolean?,
+	-- Out of the battle and back to the lobby.
+	leave: boolean?,
 	-- Whether the chooser is open, and whether the tutorial is.
 	choosing: boolean?,
 	reading: boolean?,

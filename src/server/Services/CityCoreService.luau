@@ -5,10 +5,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CityDraft = require(ReplicatedStorage.Shared.CityDraft)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local SafeSpawn = require(script.Parent.Parent.World.SafeSpawn)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -80,6 +84,12 @@ local function createBeacon(parent: Instance, position: Vector3, cityName: strin
 	beacon.Parent = parent
 
 	return beacon
+end
+
+-- The city this player asked for in the lobby, or nothing.
+local function wishOf(player: Player): string
+	local wish = player:GetAttribute(LobbyContract.Attribute.City)
+	return if type(wish) == "string" then wish else ""
 end
 
 function CityCoreService.new(
@@ -246,11 +256,23 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	self._rotation += 1
 
 	local assignedCities = {} :: { [string]: string }
-	-- Activate 1..4 cities deterministically based on defender count (1 in solo
-	-- mode against AI city, up to 4 when 4 defenders join).
-	local order = CityCoreContract.CitiesOf(mapId)
-	local activeCount =
-		math.clamp(if #defenders > 0 then #defenders else Config.Round.SoloAiCityCount, 1, #order)
+	-- One city for each commander, or a few run by the computer for a lone kaiju.
+	local order, wishes = {} :: { string }, {} :: { string }
+	for _, definition in CityCoreContract.CitiesOf(mapId) do
+		table.insert(order, definition.cityId)
+	end
+	for _, defender in defenders do
+		table.insert(wishes, wishOf(defender))
+	end
+	local deal = CityDraft.Deal(
+		order,
+		wishes,
+		Config.Round.SoloAiCityCount,
+		self._rotation,
+		function(count)
+			return math.random(count)
+		end
+	)
 	self._isSoloAiCity = #defenders == 0
 
 	for _, player in Players:GetPlayers() do
@@ -258,17 +280,14 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 		player:SetAttribute("AssignedCityId", "")
 	end
 
-	for index = 1, activeCount do
-		-- Rotate which cities are in play so short-handed rounds see them all.
-		local def = order[(index + self._rotation - 1) % #order + 1]
+	for _, cityId in deal.active do
+		local def = CityCoreContract.GetDefinition(cityId)
 		if not def then
-			break
+			continue
 		end
 		local linked = findStructureById(def.fallbackStructureId)
-		local ownerUserId = 0
-		if defenders[index] then
-			ownerUserId = defenders[index].UserId
-		end
+		local owner = defenders[table.find(deal.assigned, cityId) or 0]
+		local ownerUserId = if owner then owner.UserId else 0
 		local maxHealth = Config.CityCore.DefaultMaxHealth
 		if linked then
 			local attrMax = linked:GetAttribute(DestructibleContract.Attribute.MaxHealth)
@@ -306,13 +325,11 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 		self:_updateBeacon(record)
 	end
 
-	if #self._activeCityIds > 0 then
-		for index, defender in defenders do
-			local cityId = self._activeCityIds[math.min(index, #self._activeCityIds)]
-			assignedCities[tostring(defender.UserId)] = cityId
-			self._assignedCities[defender.UserId] = cityId
-			defender:SetAttribute("AssignedCityId", cityId)
-		end
+	for index, defender in defenders do
+		local cityId = deal.assigned[index]
+		assignedCities[tostring(defender.UserId)] = cityId
+		self._assignedCities[defender.UserId] = cityId
+		defender:SetAttribute("AssignedCityId", cityId)
 	end
 
 	self._onCoreChanged()
@@ -363,6 +380,7 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 	self._lastEvacuateAt[player] = now
 	self._assignedCities[player.UserId] = targetCityId
 	player:SetAttribute("AssignedCityId", targetCityId)
+	player:SetAttribute(RespawnRules.CityAttribute, nil)
 	player:SetAttribute("NeedsEvacuation", false)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -383,14 +401,39 @@ function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string)
 	humanoid.Sit = false
 	-- Evacuees arrive at the refuge city's own cleared hub, never inside a wall.
 	local hub = workspace:FindFirstChild(`HumanSpawn_{targetCityId}`, true)
-	local dest = if hub and hub:IsA("BasePart")
-		then hub.Position + Vector3.new(0, 5, 0)
-		else record.linkedStructure:GetPivot().Position + Vector3.new(60, 8, 60)
-	root.CFrame = CFrame.new(dest)
+	local safer = SafeSpawn.Find(targetCityId)
+	root.CFrame = if safer
+		then safer
+		elseif hub and hub:IsA("BasePart") then CFrame.new(hub.Position + Vector3.new(0, 5, 0))
+		else CFrame.new(record.linkedStructure:GetPivot().Position + Vector3.new(60, 8, 60))
 	root.AssemblyLinearVelocity = Vector3.zero
 	StreamHold.Begin(player, character, root)
 	applySingleShield(character, "EvacuationShield", Config.Round.SpawnProtectionSeconds)
 	return true
+end
+
+-- A commander who is down may come back in a teammate's city, to help there. Their own
+-- stays theirs.
+function CityCoreService:PickReturnCity(player: Player, cityId: string)
+	if
+		PlayerRole.IsHuman(player)
+		and player:GetAttribute(RespawnRules.Attribute) ~= nil
+		and self:IsCityStanding(cityId)
+	then
+		player:SetAttribute(
+			RespawnRules.CityAttribute,
+			if cityId == self._assignedCities[player.UserId] then nil else cityId
+		)
+	end
+end
+
+-- Where this commander comes back now. The choice is used up.
+function CityCoreService:TakeReturnCity(player: Player): string
+	local picked = player:GetAttribute(RespawnRules.CityAttribute)
+	player:SetAttribute(RespawnRules.CityAttribute, nil)
+	return if type(picked) == "string" and self:IsCityStanding(picked)
+		then picked
+		else tostring(player:GetAttribute("AssignedCityId") or "")
 end
 
 function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boolean
@@ -568,17 +611,19 @@ function CityCoreService:HandleDefenderRemoved(player: Player): string?
 	return record.cityId
 end
 
--- Gives a city to somebody who joins a round already under way: one the computer
--- is running if there is one, or a share of somebody else's. Nil when none stands.
+-- Gives a city to somebody who joins a round already under way: the one they asked
+-- for, one the computer is running, or a share of somebody else's. Nil when none stands.
 function CityCoreService:AddDefender(player: Player): string?
 	local best: CoreRecord? = nil
 	local bestScore = -math.huge
+	local wish = wishOf(player)
 	self:SyncCoreHealth()
 	for _, cityId in self._activeCityIds do
 		local record = self._cores[cityId]
 		if record and record.active and record.state ~= CityCoreContract.State.Destroyed then
 			local score = record.health / math.max(1, record.maxHealth)
 				+ (if self:_hasCommander(cityId) then 0 else 10)
+				+ (if cityId == wish then 20 else 0)
 			if score > bestScore then
 				best, bestScore = record, score
 			end

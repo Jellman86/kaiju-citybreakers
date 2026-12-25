@@ -156,16 +156,8 @@ economyService:SetUpkeepMultiplierProvider(function()
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.EconomyBoost) then 1.35 else 1.0
 end)
 
-kaijuService = KaijuService.new(function(player)
-	playtestService:MarkControlGranted(player)
-end, function()
-	return lobbyService:GetSpawnPart()
-end, function()
-	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
-end, function()
-	roundService:EndRoundEarly("Defenders", "The kaiju left the game.")
-end, function(defender)
-	-- The rest play on, so the computer takes over the city that was left.
+-- The rest play on, so the computer takes over the city that was left.
+local function handOver(defender: Player)
 	local cityId = cityCoreService:HandleDefenderRemoved(defender)
 	if cityId then
 		local function isLeft(candidate: string): boolean
@@ -174,6 +166,19 @@ end, function(defender)
 		turretService:ActivateForAiDefence(isLeft)
 		factoryService:ActivateForAiDefence(isLeft)
 	end
+end
+
+kaijuService = KaijuService.new(function(player)
+	playtestService:MarkControlGranted(player)
+end, function()
+	return lobbyService:GetSpawnPart()
+end, function()
+	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
+end, function()
+	roundService:EndRoundEarly("Defenders", "The kaiju left the game.")
+end, handOver)
+kaijuService:SetReturnCityProvider(function(player)
+	return cityCoreService:TakeReturnCity(player)
 end)
 
 -- Whoever is playing this round alone against the computer, and the word on how
@@ -239,6 +244,11 @@ factoryService:SetCoreProvider(function()
 	cityCoreService:SyncCoreHealth()
 	return cityCoreService:GetSnapshots()
 end)
+factoryService:SetToughnessProvider(function()
+	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost)
+		then CityCoreContract.ToughVehicles
+		else 1
+end)
 kaijuIntelService:SetLookoutProvider(function()
 	return factoryService:GetLookouts()
 end)
@@ -247,7 +257,8 @@ transportService =
 transportService:SetRespawnMultiplierProvider(function()
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost) then 0.5 else 1.0
 end)
-cityCoreService:SetDependencies(destructionService, roundService, function(player)
+-- Out of whatever gun or vehicle they are in.
+local function releaseControls(player: Player)
 	if turretService then
 		turretService:ReleasePlayerPilot(player)
 	end
@@ -257,7 +268,8 @@ cityCoreService:SetDependencies(destructionService, roundService, function(playe
 	if transportService then
 		transportService:ReleasePlayer(player)
 	end
-end)
+end
+cityCoreService:SetDependencies(destructionService, roundService, releaseControls)
 turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
 local modularDestructionService = ModularDestructionService.new(
 	modularChunkRemote,
@@ -439,6 +451,19 @@ end)
 local currentMap = MapRoster.Default
 local joinLate: (player: Player) -> boolean
 
+-- Whether anybody is still playing, as opposed to watching.
+local function hasParticipants(): boolean
+	if kaijuService:GetKaijuPlayer() then
+		return true
+	end
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsHuman(player) then
+			return true
+		end
+	end
+	return false
+end
+
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		local votes = {}
@@ -512,6 +537,7 @@ roundService:SetHooks({
 		-- camera is wanted for the last moments and the prompts for the deck.
 		for _, player in Players:GetPlayers() do
 			player:SetAttribute(RespawnRules.Attribute, nil)
+			player:SetAttribute(RespawnRules.CityAttribute, nil)
 			player:SetAttribute("NeedsEvacuation", false)
 		end
 		local alone = soloPlayer
@@ -524,17 +550,7 @@ roundService:SetHooks({
 		soloNotice = SoloTuning.Notice(level, won)
 		alone:SetAttribute(SoloTuning.Attribute, SoloTuning.After(level, won))
 	end,
-	hasParticipants = function()
-		if kaijuService:GetKaijuPlayer() then
-			return true
-		end
-		for _, player in Players:GetPlayers() do
-			if PlayerRole.IsHuman(player) then
-				return true
-			end
-		end
-		return false
-	end,
+	hasParticipants = hasParticipants,
 	getNotice = function()
 		return soloNotice
 	end,
@@ -581,7 +597,12 @@ roundService:SetHooks({
 -- they drop into a city, and take over from the computer.
 function joinLate(player: Player): boolean
 	local elapsed, left = roundService:GetActiveSeconds()
-	if left < Config.Round.LateJoinSeconds or not kaijuService:CanJoinRound(player) then
+	if
+		left < Config.Round.LateJoinSeconds
+		-- The last of them has just gone: this one is over, and they get a new one.
+		or not hasParticipants()
+		or not kaijuService:CanJoinRound(player)
+	then
 		return false
 	end
 	local cityId = cityCoreService:AddDefender(player)
@@ -596,6 +617,27 @@ function joinLate(player: Player): boolean
 	kaijuService:JoinRound(player)
 	roundService:RecordLateDefender(player, cityId)
 	return true
+end
+
+-- Back to the lobby in the middle of a battle, without having to leave the game.
+local function leave(player: Player)
+	if roundService:GetPhase() ~= "Active" then
+		return
+	end
+	releaseControls(player)
+	local role = kaijuService:LeaveRound(player)
+	if not role then
+		return
+	end
+	PlayerReadiness.SetQueued(player, false)
+	if role == PlayerRole.Kaiju then
+		roundService:EndRoundEarly("Defenders", "The kaiju gave up!")
+		return
+	end
+	handOver(player)
+	player:SetAttribute("AssignedCityId", "")
+	player:SetAttribute("NeedsEvacuation", false)
+	roundService:RecordDefenderLeft(player)
 end
 
 -- What somebody asked for in the lobby. Every part of it is checked here: the map has
@@ -613,7 +655,12 @@ local function play(player: Player, choice: { [any]: any })
 		return
 	end
 	player:SetAttribute(MapRoster.VoteAttribute, map.id)
-	if not wouldDefend then
+	if wouldDefend then
+		local city = if type(choice.city) == "string"
+			then CityCoreContract.GetDefinition(choice.city)
+			else nil
+		player:SetAttribute(LobbyContract.Attribute.City, if city then city.cityId else nil)
+	else
 		if type(choice.kaiju) ~= "string" or not table.find(map.kaiju, choice.kaiju) then
 			return
 		end
@@ -638,6 +685,10 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 	-- None of these may be dropped: a lost "I have finished" would hold the others up.
 	if type(payload.reading) == "boolean" then
 		PlayerReadiness.SetReading(player, payload.reading)
+		return
+	end
+	if payload.leave == true then
+		leave(player)
 		return
 	end
 	if type(payload.choosing) == "boolean" then
@@ -693,6 +744,8 @@ local cityActionConnection = cityActionRemote.OnServerEvent:Connect(function(pla
 	end
 	if payload.action == "evacuate" then
 		cityCoreService:TryEvacuatePlayer(player, payload.cityId)
+	elseif payload.action == "returnTo" then
+		cityCoreService:PickReturnCity(player, payload.cityId)
 	elseif payload.action == "repairCore" then
 		cityCoreService:TryEmergencyRepair(player, payload.cityId)
 	end

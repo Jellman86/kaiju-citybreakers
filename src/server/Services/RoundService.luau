@@ -275,6 +275,12 @@ function RoundService:RecordLateDefender(player: Player, cityId: string)
 	self:_publish()
 end
 
+-- Somebody is out of it and back in the lobby, so how it ends is not their business.
+function RoundService:RecordDefenderLeft(player: Player)
+	self._assignedCities[tostring(player.UserId)] = nil
+	self:PublishState()
+end
+
 -- How long the round has been going, and how long it has left.
 function RoundService:GetActiveSeconds(): (number, number)
 	local now = workspace:GetServerTimeNow()

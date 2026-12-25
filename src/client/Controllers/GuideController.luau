@@ -40,6 +40,8 @@ local REFRESH_SECONDS = 0.25
 local DONE_SECONDS = 1.1
 local DETOUR = 1.6
 local ALARM_MEMORY = 8
+-- The kaiju this near a teammate's core is attacking it.
+local ALLY_REACH = 450
 -- Guns further from the core than this belong to somebody else's city.
 local OWN_GUN_REACH = 750
 local BEACON_HEIGHT = 240
@@ -183,6 +185,21 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 				and Workspace:GetServerTimeNow() - report.seenAt < ALARM_MEMORY
 			)
 		)
+	local ally: any = nil
+	if spotted and report then
+		-- A little further off counts while the card already says so.
+		local reach = if current == "help" then ALLY_REACH * 1.4 else ALLY_REACH
+		for _, core in snapshot.coreSnapshots or {} do
+			if
+				core.cityId ~= cityId
+				and core.state ~= "Destroyed"
+				and core.position
+				and flatDistance(core.position, report.position) < reach
+			then
+				ally = core
+			end
+		end
+	end
 	local tier = numberOn(mine, shop.Tier, 1)
 	local state: GuideRules.CommanderState = {
 		input = inputKind(),
@@ -215,6 +232,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			then flatDistance(report.position, corePosition)
 			else nil,
 		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
+		allyName = if ally then ally.displayName else nil,
+		allyPosition = if ally then ally.position else nil,
+		allyDistance = if ally then flatDistance(ally.position, root.Position) else nil,
 		isDeep = MapRoster.InPlay().id == "deep",
 		hasHitWeakSpot = self._hasHitWeakSpot,
 		current = current,

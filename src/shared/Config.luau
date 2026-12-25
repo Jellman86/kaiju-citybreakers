@@ -23,6 +23,10 @@ local Config = {
 		AllInSeconds = 1.5,
 		-- To see who drew the kaiju and what your own side has to do.
 		RevealSeconds = 7,
+		-- Nothing pressed for this long: a warning, and then back to the lobby, so that
+		-- nobody has to wait for a kaiju whose player has put the iPad down.
+		IdleWarnSeconds = 60,
+		IdleLeaveSeconds = 85,
 		-- Too late to be worth joining a round that is under way.
 		LateJoinSeconds = 20,
 		ActiveSeconds = 8 * 60,

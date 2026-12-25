@@ -52,6 +52,10 @@ export type CommanderState = {
 	-- From the kaiju to this commander's core.
 	kaijuToCore: number?,
 	kaijuName: string,
+	-- A teammate's city that the kaiju is attacking, and how far away it is.
+	allyName: string?,
+	allyPosition: Vector3?,
+	allyDistance: number?,
 	-- On the sea floor what flies is a submarine.
 	isDeep: boolean?,
 	hasHitWeakSpot: boolean,
@@ -98,6 +102,8 @@ GuideRules.AlarmDistance = 620
 GuideRules.AlarmMargin = 120
 -- This near and it is hitting the core.
 GuideRules.CoreInReach = 170
+-- This near a teammate's core, there is something to shoot at.
+GuideRules.AtTheirSide = 420
 GuideRules.FinishCaptureDistance = 120
 GuideRules.BadlyHurt = 0.35
 GuideRules.Rested = 0.5
@@ -313,6 +319,23 @@ function GuideRules.Commander(state: CommanderState): Step
 			target = state.freeGun,
 			targetName = "GUN",
 			progress = state.gunsHeld / GuideRules.GunGoal,
+		}
+	elseif state.allyName and state.allyPosition then
+		local near = (state.allyDistance or math.huge) < GuideRules.AtTheirSide
+		return {
+			id = "help",
+			title = `HELP {string.upper(state.allyName)}`,
+			detail = if near
+				then `Aim at {state.kaijuName}'s glowing spots. You can use your teammate's guns.`
+				elseif
+					state.mode == "OnFoot"
+				then `{state.kaijuName} is attacking it. {controls.board} beside a vehicle for a fast ride there.`
+				elseif
+					state.mode == "Turret"
+				then `{state.kaijuName} is attacking it. Your guns can manage without you.`
+				else `Go to the marker and hit {state.kaijuName}'s glowing spots.`,
+			target = if near then nil else state.allyPosition,
+			targetName = "HELP HERE",
 		}
 	elseif not state.hasFlown and state.mode == "OnFoot" then
 		return {

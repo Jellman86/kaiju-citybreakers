@@ -187,7 +187,19 @@ function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)
 	weld.Parent = hull
 end
 
-function KaijuRig.PlaceAtSpawn(character: Model, rootPart: BasePart, spawnName: string): boolean
+-- `instead` is where to stand when the spawn itself will not do.
+function KaijuRig.PlaceAtSpawn(
+	character: Model,
+	rootPart: BasePart,
+	spawnName: string,
+	instead: CFrame?
+): boolean
+	if instead then
+		rootPart.CFrame = instead
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
+		return true
+	end
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	local spawn = world and world:FindFirstChild(spawnName)
 	if not spawn or not spawn:IsA("SpawnLocation") then

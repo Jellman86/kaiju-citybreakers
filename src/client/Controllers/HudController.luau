@@ -39,6 +39,7 @@ local COLOR_AMBER = Color3.fromRGB(255, 186, 62)
 local COLOR_RED = Color3.fromRGB(239, 82, 72)
 -- How long the top bar stays on a core after the last blow to it.
 local CORE_HIT_SECONDS = 5
+local LEAVE_ASK_SECONDS = 4
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -263,7 +264,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 	drawer.Name = "SettingsDrawer"
 	drawer.AnchorPoint = Vector2.new(1, 0)
 	drawer.Position = UDim2.new(1, -10, 0, 58)
-	drawer.Size = UDim2.fromOffset(310, 286)
+	drawer.Size = UDim2.fromOffset(310, 330)
 	HudScale.Attach(drawer, 0.82)
 	drawer.BackgroundColor3 = COLOR_BG
 	drawer.BackgroundTransparency = 0.08
@@ -338,7 +339,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 
 	local controlsLabel = Instance.new("TextLabel")
 	controlsLabel.Name = "ControlsSummary"
-	controlsLabel.Position = UDim2.fromOffset(14, 218)
+	controlsLabel.Position = UDim2.fromOffset(14, 262)
 	controlsLabel.Size = UDim2.new(1, -28, 0, 60)
 	controlsLabel.BackgroundTransparency = 1
 	controlsLabel.Font = Enum.Font.GothamMedium
@@ -387,6 +388,43 @@ function HudController:_buildSettings(parent: ScreenGui)
 	tutorialBtn.Activated:Connect(function()
 		setSettingsOpen(false)
 		TutorialController.Open()
+	end)
+
+	-- A way out that does not mean leaving the game. Asked twice, as it cannot be undone.
+	local leaveBtn = makeToggle(216, "LEAVE THE BATTLE")
+	local leaveAskedAt = -math.huge
+	local function describeLeave()
+		local canLeave = player:GetAttribute("RoundActive") == true
+			and not PlayerRole.IsSpectator(player)
+		local asked = os.clock() - leaveAskedAt < LEAVE_ASK_SECONDS
+		leaveBtn.Active = canLeave
+		leaveBtn.AutoButtonColor = canLeave
+		leaveBtn.Selectable = canLeave
+		leaveBtn.TextColor3 = if not canLeave
+			then COLOR_MUTED
+			elseif asked then COLOR_RED
+			else COLOR_TEXT
+		leaveBtn.Text = if not canLeave
+			then "You are in the lobby"
+			elseif asked then "SURE? PRESS AGAIN TO LEAVE"
+			else "LEAVE THE BATTLE"
+	end
+	leaveBtn.Activated:Connect(function()
+		if not leaveBtn.Active then
+			return
+		elseif os.clock() - leaveAskedAt < LEAVE_ASK_SECONDS then
+			leaveAskedAt = -math.huge
+			setSettingsOpen(false)
+			QueueController.LeaveBattle()
+			return
+		end
+		leaveAskedAt = os.clock()
+		describeLeave()
+		task.delay(LEAVE_ASK_SECONDS + 0.05, describeLeave)
+	end)
+	drawer:GetPropertyChangedSignal("Visible"):Connect(function()
+		leaveAskedAt = -math.huge
+		describeLeave()
 	end)
 
 	gear.Activated:Connect(function()
@@ -654,6 +692,9 @@ function HudController:Start()
 		end
 		local remaining = self._roundController:GetRemainingSeconds()
 		topBar.timerLabel.Text = if snapshot.endsAt then formatClock(remaining) else "--:--"
+		topBar.timerLabel.TextColor3 = if snapshot.phase == "Active" and remaining <= 60
+			then COLOR_RED
+			else COLOR_TEXT
 
 		if snapshot.phase ~= "Results" then
 			again.SetShown(false)

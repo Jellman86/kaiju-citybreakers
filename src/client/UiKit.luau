@@ -78,7 +78,9 @@ function UiKit.KeyButton(
 	key: Enum.KeyCode,
 	pad: Enum.KeyCode,
 	color: Color3,
-	run: () -> ()
+	run: () -> (),
+	-- Also while a panel is open or the player is out of the fight.
+	always: boolean?
 ): KeyButton
 	local button = Instance.new("TextButton")
 	button.Name = id
@@ -121,6 +123,7 @@ function UiKit.KeyButton(
 					keys = { key },
 					pad = { pad },
 					quiet = true,
+					always = always,
 					pressed = run,
 				},
 			})

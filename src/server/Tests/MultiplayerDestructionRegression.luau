@@ -140,7 +140,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 		end
 
 		-- What a player asks for in the lobby's chooser. Nothing is staying in the lobby.
-		local function wish(player: Player, side: LobbyContract.Side?)
+		local function wish(player: Player, side: LobbyContract.Side?, city: string?)
 			testRemote:FireClient(player, {
 				command = "wish",
 				wish = if side
@@ -148,6 +148,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 						map = mapId,
 						side = side,
 						kaiju = if side == "Kaiju" then mapKaiju else nil,
+						city = city,
 					}
 					else nil,
 			})
@@ -777,7 +778,28 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					and CityCoreContract.GetDefinition(lostCity) ~= nil
 					and CityCoreContract.GetDefinition(refuge) ~= nil
 			end)
-			task.wait(Config.Round.SpawnProtectionSeconds + 1)
+			task
+				.wait(Config.Round.SpawnProtectionSeconds + 1)
+				-- Somebody who is down may come back at a teammate's side.
+				(humanoidOf(evacuee) :: Humanoid)
+				.Health =
+				0
+			expect("a commander is out for a while", 3, function()
+				return type(evacuee:GetAttribute("RespawnAt")) == "number"
+			end)
+			testRemote:FireClient(evacuee, {
+				command = "city",
+				request = { action = "returnTo", cityId = refuge },
+			})
+			expect("and comes back to help in a teammate's city", 40, function()
+				local city = WorldPlan.CityById(refuge) :: any
+				return evacuee:GetAttribute("RespawnAt") == nil
+					and isDeployed(evacuee, PlayerRole.Human)
+					and flatDistance(rootOf(evacuee).Position, city.center) < city.radius
+			end)
+			expect("while their own city stays theirs", 1, function()
+				return evacuee:GetAttribute("AssignedCityId") == lostCity
+			end)
 
 			local function coreOf(cityId: string): Model
 				for _, tagged in CollectionService:GetTagged(DestructibleContract.Tag) do
@@ -1010,7 +1032,9 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				return arrival ~= nil and LobbyContract.IsQueued(arrival :: Player)
 			end)
 			wish(evacuee, "Kaiju")
-			wish(host, "Commander")
+			local cities = CityCoreContract.CitiesOf(mapId)
+			local favourite = cities[math.random(#cities)].cityId
+			wish(host, "Commander", favourite)
 			expect("the teams are drawn once everybody is in", 30, function()
 				return roundService:IsDrawn()
 			end)
@@ -1047,6 +1071,29 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					defenders += if isDeployed(player, PlayerRole.Human) then 1 else 0
 				end
 				return roundService:GetPhase() == "Active" and attackers == 1 and defenders == 1
+			end)
+			expect("the commander defends the city they asked for", 1, function()
+				return host:GetAttribute("AssignedCityId") == favourite
+			end, function()
+				return `{host:GetAttribute("AssignedCityId")}, not {favourite}`
+			end)
+
+			-- Anybody may go back to the lobby without leaving the game.
+			testRemote:FireClient(host, { command = "giveUp" })
+			expect("a commander can leave the battle, and it goes on", 10, function()
+				return isDeployed(host, PlayerRole.Spectator)
+					and host:GetAttribute("AssignedCityId") == ""
+					and not LobbyContract.IsQueued(host)
+					and roundService:GetPhase() == "Active"
+			end)
+			local last = if quitter == evacuee then arrival :: Player else evacuee
+			testRemote:FireClient(last, { command = "giveUp" })
+			expect("the kaiju leaving the battle ends it", 10, function()
+				return roundService:GetPhase() ~= "Active"
+			end)
+			expect("and both are in the lobby", 40, function()
+				return isDeployed(host, PlayerRole.Spectator)
+					and isDeployed(last, PlayerRole.Spectator)
 			end)
 		end
 

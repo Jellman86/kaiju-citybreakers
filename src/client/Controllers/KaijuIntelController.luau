@@ -2,7 +2,8 @@
 
 -- Shows what is known about where the kaiju is: a marker while someone can see
 -- it, its last known place when nobody can, and a line of text when that changes.
--- The kaiju's own player is told whether they are being watched.
+-- The kaiju's own player is told whether they are being watched. The same line tells
+-- everybody what happens to the cities, and that time is running out.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,6 +31,11 @@ local ALARM_DISTANCE = 1250
 local ALARM_CLOSING = 12
 local ALARM_LOOK_SECONDS = 1.2
 local ALARM_REST_SECONDS = 50
+-- Between two calls for help from the same city.
+local HELP_REST_SECONDS = 40
+local LAST_SECONDS = 60
+-- A line in use is only replaced by one that matters at least as much.
+local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
 
 local player = Players.LocalPlayer
 
@@ -42,6 +48,11 @@ function KaijuIntelController.new(roundController: any)
 		_gui = nil :: ScreenGui?,
 		_notice = nil :: TextLabel?,
 		_noticeUntil = 0,
+		_noticeRank = 0,
+		_sequence = -1,
+		_coreHealth = {} :: { [string]: number },
+		_helpAskedAt = {} :: { [string]: number },
+		_countedAt = math.huge,
 		_wasSpotted = false,
 		_known = false,
 		_alarmedAt = -math.huge,
@@ -74,7 +85,11 @@ local function pill(parent: Instance, name: string, size: number): TextLabel
 	return label
 end
 
-function KaijuIntelController:_say(message: string, color: Color3)
+function KaijuIntelController:_say(message: string, color: Color3, rank: number)
+	if os.clock() < self._noticeUntil and rank < self._noticeRank then
+		return
+	end
+	self._noticeRank = rank
 	local notice = self._notice :: TextLabel
 	notice.Text = message
 	notice.BackgroundColor3 = color
@@ -133,15 +148,17 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		if PlayerRole.IsKaiju(player) then
 			self:_say(
 				if spotted then "SPOTTED!" else "OUT OF SIGHT",
-				if spotted then RED else PANEL
+				if spotted then RED else PANEL,
+				RANK.Sighting
 			)
 		elseif spotted then
-			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED)
+			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED, RANK.Sighting)
 			Sfx.Play("Click")
 		else
 			self:_say(
 				if canSendScout() then "KAIJU OUT OF SIGHT: SEND A SCOUT" else "KAIJU OUT OF SIGHT",
-				AMBER
+				AMBER,
+				RANK.Sighting
 			)
 		end
 	end
@@ -178,12 +195,80 @@ function KaijuIntelController:_watchCity(report: KaijuIntel.Report?, snapshot: a
 			and now - self._alarmedAt > ALARM_REST_SECONDS
 		then
 			self._alarmedAt = now
-			self:_say(`KAIJU HEADING FOR {string.upper(core.displayName)}!`, RED)
+			self:_say(`KAIJU HEADING FOR {string.upper(core.displayName)}!`, RED, RANK.Urgent)
 			self._noticeUntil = now + NOTICE_SECONDS * 2
 			Sfx.Play("Alarm")
 		end
 		return
 	end
+end
+
+-- What is happening to the cities that are not this player's own.
+function KaijuIntelController:_watchCores(snapshot: any)
+	if snapshot.phase ~= "Active" then
+		table.clear(self._coreHealth)
+		table.clear(self._helpAskedAt)
+		self._countedAt = math.huge
+		return
+	elseif snapshot.sequence == self._sequence then
+		return
+	end
+	self._sequence = snapshot.sequence
+	local isKaiju, isHuman = PlayerRole.IsKaiju(player), PlayerRole.IsHuman(player)
+	local home = player:GetAttribute("AssignedCityId")
+	local now = os.clock()
+	local standing = 0
+	for _, core in snapshot.coreSnapshots or {} do
+		standing += if core.state == "Destroyed" then 0 else 1
+	end
+	for _, core in snapshot.coreSnapshots or {} do
+		local health = if core.state == "Destroyed" then 0 else core.health
+		local before = self._coreHealth[core.cityId]
+		self._coreHealth[core.cityId] = health
+		if not before or health >= before - 0.01 then
+			continue
+		end
+		local name = string.upper(core.displayName)
+		if health <= 0 then
+			if isKaiju and standing > 0 then
+				self:_say(`CORE BROKEN! {standing} TO GO`, PANEL, RANK.Urgent)
+			elseif isHuman and standing > 0 and core.cityId ~= home then
+				self:_say(`{name} HAS FALLEN! {standing} LEFT`, RED, RANK.Urgent)
+			end
+		elseif
+			isHuman
+			and core.cityId ~= home
+			and now - (self._helpAskedAt[core.cityId] or -math.huge) > HELP_REST_SECONDS
+		then
+			self._helpAskedAt[core.cityId] = now
+			self:_say(`{name} IS UNDER ATTACK! GO AND HELP`, AMBER, RANK.Teammate)
+			Sfx.Play("Alarm")
+		end
+	end
+end
+
+-- The last minute, and a tick for each of the last ten seconds.
+function KaijuIntelController:_countDown(snapshot: any)
+	if snapshot.phase ~= "Active" or PlayerRole.IsSpectator(player) then
+		return
+	end
+	local left = math.ceil(self._roundController:GetRemainingSeconds())
+	if left <= 0 or left >= self._countedAt then
+		return
+	end
+	if left <= LAST_SECONDS and self._countedAt > LAST_SECONDS and left > LAST_SECONDS - 5 then
+		self:_say(
+			if PlayerRole.IsKaiju(player)
+				then "1 MINUTE LEFT! BREAK THE CORES"
+				else "1 MINUTE LEFT! HOLD ON",
+			RED,
+			RANK.Urgent
+		)
+		Sfx.Play("Alarm")
+	elseif left <= 10 then
+		Sfx.Play("Click")
+	end
+	self._countedAt = left
 end
 
 function KaijuIntelController:Start()
@@ -209,6 +294,10 @@ function KaijuIntelController:Start()
 	self._connection = RunService.RenderStepped:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
 		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
+		if snapshot then
+			self:_watchCores(snapshot)
+			self:_countDown(snapshot)
+		end
 		self:_updateMarker(report)
 		self:_updateNotices(report)
 		if snapshot then
