@@ -150,7 +150,9 @@ Captured on 2026-12-24 from the running game in Studio, at 1920 by 1080, with th
 | `thumb-2-brontide.jpg` | `121562130022946` |
 | `thumb-3-beam.jpg` | `114690381857766` |
 | `thumb-4-tecton.jpg` | `137741199321602` |
-| `thumb-5-pick-a-side.jpg` | `128445304472352` |
+| `thumb-5-maelgrim.jpg` | `78707050778741` |
+
+`thumb-5-maelgrim.jpg` was captured the same way on 2026-12-25 and passed moderation. It replaces a picture of the old lobby (`128445304472352`), which did not show Maelgrim.
 
 Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867`, `105911601144778`, `124769193611948` and `139033195990691`. All are approved and active.
 
