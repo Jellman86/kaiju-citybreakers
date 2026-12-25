@@ -24,6 +24,8 @@ local SAME_PLACE = 45
 local MOST = 6
 -- Labels fade when they come near the sights, where they would hide the target.
 local SIGHTS = Vector2.new(150, 70)
+local INWARD_TRIES = 8
+local INWARD_STEP = 0.06
 
 MarkerLayer.Priority = table.freeze({ Kaiju = 5, Goal = 4, Core = 3, Supplies = 2, Site = 1 })
 
@@ -245,6 +247,9 @@ local function layout(dt: number)
 			rects,
 			{ x = view.X - thumb.X / 2, y = view.Y - thumb.Y / 2, w = thumb.X, h = thumb.Y }
 		)
+		-- And the stick under the left.
+		local stick = if compact then Vector2.new(250, 122) else Vector2.new(300, 230)
+		table.insert(rects, { x = stick.X / 2, y = view.Y - stick.Y / 2, w = stick.X, h = stick.Y })
 	else
 		-- The list of controls, bottom left.
 		local card = Vector2.new(280, 250) * size
@@ -274,6 +279,19 @@ local function layout(dt: number)
 		local room = if repeated or index > (if compact then MOST - 2 else MOST)
 			then nil
 			else findRoom(rects, x, y, width, height, view.Y * 0.1, view.Y * 0.82)
+		-- Your next job and the kaiju are never left out: they come in from the edge
+		-- until there is somewhere for them.
+		if not room and not repeated and request.priority >= MarkerLayer.Priority.Goal then
+			local inwards = if x < view.X / 2 then 1 else -1
+			for step = 1, INWARD_TRIES do
+				local tried = x + inwards * step * view.X * INWARD_STEP
+				room = findRoom(rects, tried, y, width, height, view.Y * 0.1, view.Y * 0.82)
+				if room then
+					x = tried
+					break
+				end
+			end
+		end
 		if not room then
 			label.shown = false
 			label.frame.Visible = false

@@ -461,11 +461,16 @@ function GuideController:_build(gui: ScreenGui)
 	self._card = card
 	MarkerLayer.KeepClear(card)
 	HudScale.Attach(card, 0.74)
-	HudScale.Bind(card, function()
+	local function place()
 		-- On touch the kaiju's energy bar is in this corner, and the card goes below it.
-		local top = if HudScale.IsCompact() then 88 elseif HudScale.IsTouch() then 58 else 12
-		card.Position = UDim2.fromOffset(12, top)
-	end)
+		-- On a phone the bar along the top reaches this far, too.
+		local under = HudScale.IsTouch() and PlayerRole.IsKaiju(player)
+		local top = if HudScale.IsCompact() then 58 else 12
+		card.Position =
+			UDim2.fromOffset(12, if under then (if HudScale.IsCompact() then 88 else 58) else top)
+	end
+	HudScale.Bind(card, place)
+	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(place)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = card

@@ -81,7 +81,15 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	local function refresh()
 		key.Set(keyFor(prompt))
 		action.Text = prompt.ActionText
-		object.Text = string.upper(prompt.ObjectText)
+		-- "Drive buggy" has no need of "BUGGY" under it.
+		local said =
+			string.find(string.lower(prompt.ActionText), string.lower(prompt.ObjectText), 1, true)
+		local words = if said then "" else string.upper(prompt.ObjectText)
+		if small and HudScale.IsTouch() then
+			words = if words == "" then "TAP HERE" else `TAP HERE: {words}`
+		end
+		object.Text = words
+		action.Position = UDim2.fromOffset(left, if words == "" then top + 9 else top)
 	end
 	refresh()
 	button.Parent = parent

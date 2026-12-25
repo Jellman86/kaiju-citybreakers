@@ -20,7 +20,7 @@ local TOUCH_BOTTOM = 230
 local FULL_CORNER = Vector2.new(370, 320)
 -- The guide card, below the kaiju's Bio-Energy bar on a touch screen.
 local LEFT_CORNER = Vector2.new(330, 150)
-local COMPACT_LEFT_CORNER = Vector2.new(262, 156)
+local COMPACT_LEFT_CORNER = Vector2.new(262, 126)
 
 export type Placement = { position: Vector2, inside: boolean, direction: Vector2 }
 

@@ -346,11 +346,6 @@ local function makeCard(parent: Instance, index: number): Card
 		true
 	)
 	name.TextWrapped = false
-	name.TextScaled = true
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 10
-	limit.MaxTextSize = 24
-	limit.Parent = name
 	local detail =
 		UiKit.Label(frame, UDim2.new(0, 14, 1, -74), UDim2.new(1, -28, 0, 62), 17, COLOR.Muted)
 	detail.TextYAlignment = Enum.TextYAlignment.Top
@@ -511,6 +506,8 @@ local function build(): ScreenGui
 			card.picture.BackgroundColor3 = option.accent:Lerp(COLOR.Ink, 0.45)
 			card.picture.ImageTransparency = if option.open then 0 else 0.5
 			card.name.Text = option.name
+			-- One size across the row, small enough for the longest city.
+			card.name.TextSize = if #shown > 3 then 17 else 24
 			card.name.TextColor3 = if option.open then option.accent else COLOR.Muted
 			card.detail.Text = option.detail
 			card.badge.Visible = option.badge ~= nil

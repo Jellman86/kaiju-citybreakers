@@ -741,7 +741,7 @@ function CombatController:_step(_dt: number)
 			pad:SetWait(ability.id, ability.wait)
 		end
 		if ability.id == "brood" then
-			pad:SetLabel("brood", if ability.problem then ability.problem else "PACK")
+			pad:SetLabel("brood", if ability.problem then `PACK\n{ability.problem}` else "PACK")
 		end
 	end
 	local sequence = self._beamSequence

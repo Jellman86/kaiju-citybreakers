@@ -45,6 +45,9 @@ type Entry = {
 }
 export type Hint = { id: string, label: string, key: Enum.KeyCode, pad: string }
 
+-- Of a capital in the buttons' font, as a share of its height.
+local LETTER_WIDTH = 0.7
+
 local ActionPad = {}
 ActionPad.__index = ActionPad
 
@@ -140,6 +143,24 @@ local function ensureCanvas(): Frame
 	return frame
 end
 
+-- As large as the longest line allows. Roblox's own scaling would sooner break a
+-- word in two.
+local function fit(button: TextButton)
+	local longest = 1
+	for _, line in string.split(button.Text, "\n") do
+		longest = math.max(longest, #line)
+	end
+	local room = button.Size.X.Offset * 0.84
+	button.TextSize = math.clamp(math.floor(room / (longest * LETTER_WIDTH)), 8, 16)
+end
+
+local function write(button: TextButton, words: string)
+	if button.Text ~= words then
+		button.Text = words
+		fit(button)
+	end
+end
+
 local function createButton(action: Action): (TextButton, Frame)
 	local button = Instance.new("TextButton")
 	button.Name = action.id
@@ -149,8 +170,7 @@ local function createButton(action: Action): (TextButton, Frame)
 	button.BackgroundTransparency = 0.18
 	button.Font = Enum.Font.GothamBlack
 	button.TextColor3 = Color3.fromRGB(250, 252, 255)
-	button.TextScaled = true
-	button.Text = action.label
+	write(button, action.label)
 	button.Visible = false
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
@@ -161,22 +181,11 @@ local function createButton(action: Action): (TextButton, Frame)
 	stroke.Thickness = 2.5
 	stroke.Transparency = 0.25
 	stroke.Parent = button
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 16
-	limit.MinTextSize = 8
-	limit.Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.1, 0)
-	padding.PaddingRight = UDim.new(0.1, 0)
-	padding.PaddingTop = UDim.new(0.3, 0)
-	padding.PaddingBottom = UDim.new(0.3, 0)
-	padding.Parent = button
 	local cover = Instance.new("Frame")
 	cover.Name = "Cooldown"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
-	-- The padding insets children; this fills the whole circle again.
-	cover.Size = UDim2.fromScale(1.25, 2.5)
+	cover.Size = UDim2.fromScale(1, 1)
 	cover.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
 	cover.BackgroundTransparency = 0.45
 	cover.BorderSizePixel = 0
@@ -326,7 +335,7 @@ function ActionPad.SetLabel(self: Pad, id: string, label: string)
 	if entry and entry.label ~= label then
 		entry.label = label
 		if entry.button then
-			entry.button.Text = label
+			write(entry.button, label)
 		end
 		announce()
 	end
@@ -340,7 +349,7 @@ function ActionPad.SetWait(self: Pad, id: string, seconds: number)
 	end
 	local waiting = seconds > 0.04
 	(entry.cover :: Frame).Visible = waiting
-	entry.button.Text = if waiting then string.format("%.1f", seconds) else entry.label
+	write(entry.button, if waiting then string.format("%.1f", seconds) else entry.label)
 end
 
 -- A hidden action still belongs to the pad but cannot be used and is not shown.
@@ -419,6 +428,22 @@ local function findJump(): GuiObject?
 	return if jump and jump:IsA("GuiObject") and jump.Visible then jump else nil
 end
 
+-- What the buttons stay off, as the minimap is above them on a phone.
+local kept: GuiObject? = nil
+function ActionPad.KeepClear(panel: GuiObject)
+	kept = panel
+end
+
+local function covers(at: Vector2, extent: number): boolean
+	local panel = kept
+	if not panel or not panel.Visible then
+		return false
+	end
+	-- The buttons are round, so it is the nearest point of the panel that counts.
+	local nearest = at:Max(panel.AbsolutePosition):Min(panel.AbsolutePosition + panel.AbsoluteSize)
+	return (nearest - at).Magnitude < extent / 2
+end
+
 -- Buttons fan out around Roblox's jump button, or around the main action when
 -- there is no jumping to be done, so a thumb reaches all of them from one spot.
 local function layout()
@@ -459,6 +484,7 @@ local function layout()
 		inner = main / 2
 		shown[1].Size = UDim2.fromOffset(main, main)
 		shown[1].Position = UDim2.fromOffset(centre.X, centre.Y)
+		fit(shown[1])
 		first = 2
 	end
 	local radius = inner + GAP + (if first == 1 then main else size) / 2
@@ -477,12 +503,17 @@ local function layout()
 			radius += size + GAP
 			angle = start(radius, size)
 		end
-		local button = shown[index]
+		local function spot(): Vector2
+			return centre - Vector2.new(math.cos(angle), math.sin(angle)) * radius
+		end
+		if covers(spot() + frame.AbsolutePosition, extent) then
+			radius += size + GAP
+			angle = start(radius, size)
+		end
+		local button, at = shown[index], spot()
 		button.Size = UDim2.fromOffset(extent, extent)
-		button.Position = UDim2.fromOffset(
-			math.round(centre.X - math.cos(angle) * radius),
-			math.round(centre.Y - math.sin(angle) * radius)
-		)
+		button.Position = UDim2.fromOffset(math.round(at.X), math.round(at.Y))
+		fit(button)
 		local following = if index == 1 then (main + size) / 2 else size
 		angle += 2 * math.asin(math.clamp((following + GAP) / 2 / radius, 0, 1))
 	end

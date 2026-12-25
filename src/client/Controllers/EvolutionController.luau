@@ -9,6 +9,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -103,6 +104,7 @@ function EvolutionController:Start()
 	meter.BorderSizePixel = 0
 	meter.Visible = false
 	meter.Parent = gui
+	MarkerLayer.KeepClear(meter)
 	addCorner(meter, 10)
 
 	local meterLabel = Instance.new("TextLabel")

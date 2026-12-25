@@ -113,6 +113,19 @@ Captured from the running game in Studio on 2026-12-24 with the interface hidden
 | `deep.jpg` | `120528606324500` |
 | `maelgrim.jpg` | `131295317982182` |
 
+The city pictures were captured the same way on 2026-12-25.
+
+| Picture | Image ID |
+| --- | --- |
+| `city-arc.jpg` | `109565466025849` |
+| `city-central.jpg` | `99649253685025` |
+| `city-azure.jpg` | `92371693172317` |
+| `city-titan.jpg` | `78653921513057` |
+| `city-pearl.jpg` | `115252854244987` |
+| `city-vent.jpg` | `129563150051180` |
+| `city-lantern.jpg` | `130419467248405` |
+| `city-fathom.jpg` | `86121944212361` |
+
 ## Light and water in The Deep
 
 Original work: every pixel is computed by `assets/sky/sea_sky.py`. No photos or outside images. December 2026, `£0`.

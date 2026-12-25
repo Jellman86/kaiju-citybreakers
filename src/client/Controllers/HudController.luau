@@ -265,7 +265,6 @@ function HudController:_buildSettings(parent: ScreenGui)
 	drawer.Name = "SettingsDrawer"
 	drawer.AnchorPoint = Vector2.new(1, 0)
 	drawer.Position = UDim2.new(1, -10, 0, 58)
-	drawer.Size = UDim2.fromOffset(310, 330)
 	HudScale.Attach(drawer, 0.82)
 	drawer.BackgroundColor3 = COLOR_BG
 	drawer.BackgroundTransparency = 0.08
@@ -351,6 +350,11 @@ function HudController:_buildSettings(parent: ScreenGui)
 	controlsLabel.TextColor3 = COLOR_MUTED
 	controlsLabel.Text = getControlsSummary()
 	controlsLabel.Parent = drawer
+	-- A phone has no room for it, and its buttons say what they do.
+	HudScale.Bind(drawer, function()
+		controlsLabel.Visible = not HudScale.IsCompact()
+		drawer.Size = UDim2.fromOffset(310, if controlsLabel.Visible then 330 else 262)
+	end)
 
 	local function setSettingsOpen(open: boolean)
 		-- One panel at a time, or a controller loses its place in the first.
