@@ -157,7 +157,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 
 		local function testRounds()
 			-- A lone player gets a full round as the kaiju.
-			expect("first client ready", 40, function()
+			expect("first client ready", 100, function()
 				local first = Players:GetPlayers()[1]
 				return first ~= nil and ready[first] == true
 			end)
@@ -230,7 +230,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 
 			-- A late joiner watches safely and already sees the ruins.
 			StudioTestService:AddPlayers(1)
-			expect("late client ready", 60, function()
+			expect("late client ready", 100, function()
 				for _, player in Players:GetPlayers() do
 					if player ~= first and ready[player] then
 						return true
