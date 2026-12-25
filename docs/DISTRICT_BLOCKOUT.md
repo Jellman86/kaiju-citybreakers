@@ -1,5 +1,7 @@
 # District blockout and destructible archetypes
 
+> **Historical record:** Phase 2C greybox blockout before the generated four-city maps. For current maps and city layouts see [../README.md](../README.md), [MAP_AUTHORING.md](MAP_AUTHORING.md), and `src/shared/World/WorldPlan.luau`.
+
 This document fixes the Phase 2C greybox scale and route before the district expands. It applies the reusable destruction contract to three distinct silhouettes while the geometry remains cheap to change.
 
 ## Evidence boundary
