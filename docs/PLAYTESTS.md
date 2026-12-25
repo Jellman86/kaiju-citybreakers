@@ -1106,7 +1106,7 @@ All in Studio by one developer's scripts. Nobody else has played it.
 - Place version 30, built from commit `4af06b0583c9`, 2026-12-25. Roblox's own server reports version 30 with 235 scripts and 677 translated lines. In the published place, opened in Studio, 459 pictures and meshes loaded with no failures and there were no script errors. Sounds were not part of that count.
 - The store page changed the same day: a new name and description, the same in ten more languages, and a picture of Maelgrim in The Deep in second place.
 
-## 2026-12-25 — Sending commanders flying (next build, not published)
+## 2026-12-25 — Sending commanders flying (version 31)
 
 Automated and operator runs in Studio only; **zero human testers**.
 
@@ -1133,7 +1133,7 @@ One adult on a PlayStation. What they said, and what was found:
 
 **Why the earlier tests missed the controls:** they called the game's button actions directly. That skips Roblox's own controls, which were what got in the way. Controller tests now use Studio's Controller Emulator, whose presses arrive as a real pad's do. How is in [MULTIPLAYER_TESTING.md](MULTIPLAYER_TESTING.md).
 
-### Checked afterwards, in Studio only (next build, not published)
+### Checked afterwards, in Studio only (version 31)
 
 - **With emulated controller presses on the PlayStation 5 layout:** jetpack, buggy, helicopter, gunship and tank all steer; gun repair and rebuild; sprint; EVOLVE; grabbing and throwing a car, which took a gun from 300 to 110 and a building from 20 to 5.
 - **By touch on an iPad layout:** sprint (28 studs a second), grab, throw, dropping the car by smashing, steering a submarine, and the evolution cards. On a phone layout the buttons and cards were only looked at: Studio's simulated notch puts taps in the wrong place.
@@ -1152,3 +1152,14 @@ Gemini Neon read everything since version 30 and reported seven problems. Each w
 - Guns could be upgraded under fire by a changed client, and repaired after the round.
 - Six attacks in a row lay over the kaiju's energy bar on a screen 1280 wide, and the evolution cards could run off the narrowest phones.
 - A kaiju that failed to pick up a car stood still for half a second, and a commander getting out of a vehicle could carry on an old sprint.
+
+### Last look before publishing
+
+- With emulated controller presses, the play menu and the tutorial open, move and close.
+- **Found:** the kaiju's jump has never worked. Roblox does not lift a character ten times the usual size when it asks to jump. On a controller nothing promises a jump, but on a touch screen Roblox showed a large button for it that did nothing. The button is gone and SMASH has its place. Looked at on an iPad, an iPhone 16 and an iPhone 7 layout, with six attacks and the evolution cards up.
+- **Several players at once, in Studio:** Siege with three players and Rounds, 42 and 56 checks, all passed on both maps. Three of the four ran on commit `8d5b45b`; Siege on Storm Island ran on the published commit.
+
+### Version 31 published
+
+- Place version 31, built from commit `82b7d0154ef8`, 2026-12-25. Roblox's own server reports version 31 with 246 scripts and 698 translated lines. In the published place, opened in Studio, 561 pictures and meshes loaded with no failures, the eleven bendable cars could all be made, and there were no script errors. Sounds were not part of that count.
+- **Not checked by keyboard:** flying the helicopter.
