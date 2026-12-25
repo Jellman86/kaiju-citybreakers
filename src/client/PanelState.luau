@@ -24,6 +24,10 @@ PanelState.Attribute = table.freeze({
 	Play = "PlayOpen",
 })
 
+-- The evolution cards are up. They take no pointer, but on a touch screen they need
+-- the guide's corner.
+PanelState.CardsUp = "EvolutionCardsUp"
+
 function PanelState.IsOpen(): boolean
 	for _, attribute in PanelState.Attribute do
 		if player:GetAttribute(attribute) == true then

@@ -602,8 +602,8 @@ function GuideController:Start()
 				self:_refresh()
 				local step = self._step
 				gui.Enabled = (step ~= nil or os.clock() < self._doneUntil)
-					-- The cards say it themselves, and need the room on a phone.
-					and not (step ~= nil and step.id == "evolve" and HudScale.IsCompact())
+					-- The cards say it themselves, and need the room on a touch screen.
+					and not (player:GetAttribute(PanelState.CardsUp) == true and HudScale.IsTouch())
 					and player:GetAttribute(PanelState.Attribute.Map) ~= true
 			end
 			self:_drawMarker()

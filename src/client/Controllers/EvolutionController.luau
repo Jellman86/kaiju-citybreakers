@@ -34,6 +34,8 @@ local BRANCH_COLORS = {
 local AUTO_PICK_SECONDS = 25
 -- How long the cards stay up when somebody only wants to see what is coming.
 local PEEK_SECONDS = 12
+-- How far the attack buttons come in from the right edge of a phone.
+local COMPACT_BUTTONS = 196
 local PICK_KEYS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.One] = 1,
 	[Enum.KeyCode.Two] = 2,
@@ -164,6 +166,7 @@ function EvolutionController:Start()
 	picker.BorderSizePixel = 0
 	picker.Visible = false
 	picker.Parent = gui
+	MarkerLayer.KeepClear(picker)
 	addCorner(picker, 14)
 
 	local pStroke = Instance.new("UIStroke")
@@ -190,11 +193,24 @@ function EvolutionController:Start()
 		local top = if HudScale.IsCompact() then 50 else 6
 		meter.AnchorPoint = Vector2.new(0, if touch then 0 else 1)
 		meter.Position = if touch then UDim2.fromOffset(12, top) else UDim2.new(0, 12, 1, -16)
-		picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
-		picker.Position = if touch
-			then UDim2.new(0.5, 0, 0, if HudScale.IsCompact() then 50 else 64)
-			else UDim2.new(0.5, 0, 1, -78 * HudScale.Get(0.72))
+		if HudScale.IsCompact() then
+			-- Left of the attack buttons, which reach this high on a phone.
+			picker.AnchorPoint = Vector2.new(1, 0)
+			picker.Position = UDim2.new(1, -COMPACT_BUTTONS, 0, 50)
+		else
+			picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
+			picker.Position = if touch
+				then UDim2.new(0.5, 0, 0, 64)
+				else UDim2.new(0.5, 0, 1, -78 * HudScale.Get(0.72))
+		end
 	end)
+
+	local function showPicker(shown: boolean)
+		if picker.Visible ~= shown then
+			picker.Visible = shown
+			player:SetAttribute(PanelState.CardsUp, shown)
+		end
+	end
 
 	local cards = {} :: { TextButton }
 	for i = 1, 3 do
@@ -365,7 +381,7 @@ function EvolutionController:Start()
 				and PlayerRole.IsKaiju(player)
 			meter.Visible = show
 			if not show then
-				picker.Visible = false
+				showPicker(false)
 				self._peekUntil = 0
 				syncStandingPad(false)
 				return
@@ -398,7 +414,7 @@ function EvolutionController:Start()
 				and nextThresh ~= nil
 				and os.clock() < self._peekUntil
 				and not PanelState.IsOpen()
-			picker.Visible = ready or peeking
+			showPicker(ready or peeking)
 			pStroke.Color = if ready then COLOR_AMBER else COLOR_MUTED
 			header.TextColor3 = if ready then COLOR_AMBER else COLOR_TEXT
 			if peeking and nextThresh then

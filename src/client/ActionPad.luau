@@ -64,6 +64,7 @@ local ROBLOX_KEYS = table.freeze({
 
 -- Of a capital in the buttons' font, as a share of its height.
 local LETTER_WIDTH = 0.7
+local ONE_LINE_SIZE = 12
 -- Japanese and Korean letters fill a whole square.
 local WIDE_FROM = 0x1100
 
@@ -163,19 +164,35 @@ local function ensureCanvas(): Frame
 	return frame
 end
 
--- As large as the longest line allows. Roblox's own scaling would sooner break a
--- word in two.
-local function fit(button: TextButton)
-	local longest = 1
-	for _, line in string.split(LocaleFit.Say(button.Text), "\n") do
-		local width = 0
-		for _, letter in utf8.codes(line) do
-			width += if letter > WIDE_FROM then 1 / LETTER_WIDTH else 1
-		end
-		longest = math.max(longest, width)
+local function widthOf(line: string): number
+	local width = 0
+	for _, letter in utf8.codes(line) do
+		width += if letter > WIDE_FROM then 1 / LETTER_WIDTH else 1
 	end
+	return width
+end
+
+-- As large as the longest line allows. Roblox's own scaling would sooner break a
+-- word in two. A name of several words goes over several lines, if on one it would
+-- be small.
+local function fit(button: TextButton)
 	local room = button.Size.X.Offset * 0.84
-	button.TextSize = math.clamp(math.floor(room / (longest * LETTER_WIDTH)), 8, 16)
+	local words = LocaleFit.Say(button.Text)
+	local lines = string.split(words, "\n")
+	local function largest(): number
+		local longest = 1
+		for _, line in lines do
+			longest = math.max(longest, widthOf(line))
+		end
+		return math.min(room / (longest * LETTER_WIDTH), room / #lines)
+	end
+	local size = largest()
+	button.TextWrapped = #lines == 1 and size < ONE_LINE_SIZE
+	if button.TextWrapped then
+		lines = string.split(words, " ")
+		size = largest()
+	end
+	button.TextSize = math.clamp(math.floor(size), 8, 16)
 end
 
 local function write(button: TextButton, words: string)

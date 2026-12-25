@@ -10,6 +10,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole =
 	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PlayerRole"))
@@ -129,6 +130,8 @@ function ControlHintsController.Start()
 	HudScale.Attach(card, 0.75)
 	local dpad, arms = buildDpad(card)
 	gui.Parent = player:WaitForChild("PlayerGui")
+	-- It grows and shrinks with what you can do, so no marker may guess its size.
+	MarkerLayer.KeepClear(card)
 
 	local rows = {} :: { { frame: Frame, cap: Buttons.Cap, label: TextLabel } }
 	local function rowAt(index: number)

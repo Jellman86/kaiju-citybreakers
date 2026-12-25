@@ -250,10 +250,6 @@ local function layout(dt: number)
 		-- And the stick under the left.
 		local stick = if compact then Vector2.new(250, 122) else Vector2.new(300, 230)
 		table.insert(rects, { x = stick.X / 2, y = view.Y - stick.Y / 2, w = stick.X, h = stick.Y })
-	else
-		-- The list of controls, bottom left.
-		local card = Vector2.new(280, 250) * size
-		table.insert(rects, { x = card.X / 2, y = view.Y - card.Y / 2, w = card.X, h = card.Y })
 	end
 	for _, panel in fixed do
 		local holder = panel:FindFirstAncestorWhichIsA("LayerCollector")
