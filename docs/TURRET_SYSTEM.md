@@ -1,5 +1,7 @@
 # Capturable turret system
 
+> **Older design specification:** Written for the M2 and M3 turret milestones before permanent gun wrecks and the two-map build. For current gun costs, limits, and rules see `src/shared/TurretContract.luau`, `src/shared/TurretDefinitions.luau`, `src/shared/EconomyContract.luau`, and [GAME_DESIGN.md](GAME_DESIGN.md).
+
 ## Purpose and evidence boundary
 
 Turrets are core asymmetric city-defence emplacements under [GAME_DESIGN.md](GAME_DESIGN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):
