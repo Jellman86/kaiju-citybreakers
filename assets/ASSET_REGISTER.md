@@ -23,6 +23,24 @@ Every external, Creator Store, commissioned, generated, or permissively licensed
 | `def_arcade_heli_a` | Model (`.blend`/`.glb`) | Twin-turbine arcade helicopter shell (separate rotor pivots) | Original project asset (procedural `bpy` via Blender MCP) | Original local source | Original project creation (no external meshes/textures) | `£0` | `assets/blender/environment/DEF_ArcadeHeli_A.blend` | Built, fixed skid tips/swept fin/tail rotor tips, visually inspected 2026-12-23 | N/A (geometry only, zero scripts) | 960 tris total (Body 752 / MainRotor 132 / TailRotor 76), 56 KB `.glb`, Studio import pending | Ready for Studio import |
 | `kj_tecton_blockout` | Model (`.blend`/`.glb`) | Original playable Kaiju roster blockout (*Tecton*, armored seismic quadruped) | Original project asset (procedural `bpy` via Blender MCP) | Original local source | Original project creation (100% original silhouette, zero franchise likeness) | `£0` | `assets/blender/kaiju/KJ_Tecton_Blockout.blend` | Built & visually inspected 2026-12-23 in Blender 5.3.1 | N/A (geometry only, zero scripts) | 548 tris, 36 KB `.glb`, rigging/animations pending | Superseded by Kaiju bodies below; never used in the game |
 
+## Bendable cars
+
+All rows: the traffic meshes below with bones added by `assets/studio/bend_cars.luau`, so that a car can crumple. Nothing else is new in them, and they use the same textures. Uploaded 2026-12-25 to the owner's Roblox account as private Mesh assets with Studio's `AssetService`; `£0`; no scripts can be contained in a mesh. Loaded by `PropKit.LoadBent`, and shown only when a car is thrown or trodden on, 14 trodden at most. Performance: seen only in Studio on a Mac, **not measured on an iPad**. Status: Adopted, provisional.
+
+| Asset key | Mesh ID |
+| --- | --- |
+| `Taxi` | `79284044191107` |
+| `Hatchback` | `83953577747025` |
+| `TealSedan` | `96686823251828` |
+| `Pickup` | `124083308006187` |
+| `CreamCar` | `80856260065833` |
+| `Sedan` | `130140757662251` |
+| `OrangeVan` | `100455045801814` |
+| `RedCar` | `109720127240546` |
+| `Van` | `123291440472572` |
+| `RedTruck` | `70957183368308` |
+| `Bus` | `137743544244023` |
+
 ## Generated meshes (living island)
 
 All rows: made for this project with Roblox Studio's built-in mesh generation (`generate_mesh`, December 2026) from original written prompts that name no brand, film, game or real vehicle; `£0`; owned by the generating Roblox account; no scripts can be contained in a mesh or texture. Each result was looked at in Studio before adoption. A sports coupe that resembled a real supercar and a mislabelled "station wagon" were rejected. Local source: the asset IDs in `src/shared/World/PropKit.luau`; the prompts were not archived. Performance: seen only in Studio on a Mac, **not measured on an iPad**. Status: Adopted, provisional.

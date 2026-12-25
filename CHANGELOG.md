@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The kaiju picks up cars and throws them.** Near a car it is outlined and GRAB CAR shows: Triangle on a controller, T on a keyboard, a button on a touch screen. Press again to throw, or R2. A thrown car hurts whatever it lands on and everything close by. Using another attack drops it. The computer's kaiju throws them too, after holding the car up long enough to be seen.
+- **Cars crumple.** A thrown car folds at the place it hits and again when it comes down, comes to rest on its side or roof and burns. Cars a kaiju treads on are crushed out of shape instead of vanishing. No two come out the same.
+- **Guns can be repaired and rebuilt.** Beside a damaged gun, hold Square (E on a keyboard, or tap) to repair it for points. A wreck can be put up again for less than a new gun, once the kaiju has moved away.
+- **Commanders can sprint:** press the left stick in, hold Shift, or on a touch screen push the thumbstick all the way over. Not while shooting or aiming.
+- **EVOLVE has a button of its own** (D-pad down, V, or a tap on the meter). It shows the next choices at any time, and how much energy is missing.
+- **Destroyed gunships, helicopters, submarines, tanks and buggies fall, burn and blow up** instead of fading away.
+- Gunships flown by their own crew fire missiles at the kaiju.
 - **The kaiju sends commanders flying.** Knocked out by a smash, charge, beam, thunderclap, whirlpool, boulder, quake, or by being walked into, a commander goes limp in one piece and is thrown 90 to 280 metres, down the clearest street. The camera follows, the metres count up, and the card says how far they flew and whether it is their best yet. The body then goes in a puff. Anything smaller still knocks a commander apart where they stand.
 - A big hit that does not finish a commander throws them a short way, tumbling, and they get back up.
 - When the kaiju wrecks a gun or vehicle with somebody in it, they are thrown clear of it.
@@ -17,6 +24,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **On a controller, buggies, helicopters, tanks and gunships would not steer, and the jetpack only jumped.** Roblox's own walking controls took the left stick and Cross before the game could. The game now asks for them first while it needs them.
+- **A pilot sat on top of the helicopter.** Pilots of closed vehicles are inside and out of sight.
+- **Commanders were pushed about by something unseen around a walking kaiju,** up to 100 studs from it. A part of the kaiju's body was ten times its size on players' own devices. This was also in version 30.
+- A label at the edge of the screen could lie on top of the list of controls, or under the evolution cards.
+- On a touch screen the evolution cards covered the goal card, and on a phone the PACK button lay on the third card.
 - The gun sights stayed on screen while a commander was down.
 - With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.
 - The repair button lay over the top of FIRE on a small phone.

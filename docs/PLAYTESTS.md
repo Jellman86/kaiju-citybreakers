@@ -1114,3 +1114,31 @@ Automated and operator runs in Studio only; **zero human testers**.
 - On Storm Island the computer's Tecton did it by itself: a smash the commander survived (100 to 45 health) threw them from 45 to 150 studs away and they stood up 1.8 seconds later. A later attack knocked them out and they came back after the usual wait.
 - Checked with the test tool calling the same function: a knock-out from a buggy's seat, a hit survived in the seat (no throw), being thrown clear of a wrecked vehicle in The Deep, and the layout on a simulated small phone and PS5.
 - **Not checked yet:** a player's kaiju doing it to another player over a network, a real iPad or PS5, and how it sounds.
+
+## 2026-12-25 — Third family playtest (version 30, PlayStation)
+
+One adult on a PlayStation. What they said, and what was found:
+
+| What they said | Cause | Now |
+| --- | --- | --- |
+| Buggies, the helicopter and gunships only go up and down | Roblox's walking controls took the left stick first | Steer |
+| Holding Cross only jumps, no jetpack | The same, for Cross | Flies |
+| The player sits on top of the helicopter | The seat was outside the model and the pilot was drawn | Pilot is hidden inside |
+| No way to repair or replace a broken gun | There was none for wrecks, and repair was not offered | Hold Square beside it |
+| No way to see how to evolve Tecton | It was only shown when it was ready | D-pad down at any time |
+| Commanders need a sprint | New | Press the left stick in |
+| Destroyed gunships fade out | They were only faded | They fall, burn and explode |
+| Computer gunships never fire missiles | They had none | A pair every 8 seconds |
+| The kaiju should throw cars, and they should deform | New | Triangle beside a car |
+
+**Why the earlier tests missed the controls:** they called the game's button actions directly. That skips Roblox's own controls, which were what got in the way. Controller tests now use Studio's Controller Emulator, whose presses arrive as a real pad's do. How is in [MULTIPLAYER_TESTING.md](MULTIPLAYER_TESTING.md).
+
+### Checked afterwards, in Studio only (next build, not published)
+
+- **With emulated controller presses on the PlayStation 5 layout:** jetpack, buggy, helicopter, gunship and tank all steer; gun repair and rebuild; sprint; EVOLVE; grabbing and throwing a car, which took a gun from 300 to 110 and a building from 20 to 5.
+- **By touch on an iPad layout:** sprint (28 studs a second), grab, throw, dropping the car by smashing, steering a submarine, and the evolution cards. On a phone layout the buttons and cards were only looked at: Studio's simulated notch puts taps in the wrong place.
+- **By keyboard, with the camera left alone:** the play menu, jetpack, sprint and running.
+- **In The Deep:** the submarine and the attack sub with their pilots out of sight. Both were destroyed with somebody in them, who came to no harm. The submarine and buggy were back within 19 seconds.
+- **The computer's kaiju** threw a red car and a van at a commander who stood still; each did 60 damage.
+- **Labels:** none touched the list of controls in 1,250 samples while the view turned.
+- **Not checked:** a real PlayStation or iPad, how fast crumpled cars draw on an iPad, and how any of it sounds.

@@ -560,3 +560,15 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **It aims for open space:** up to 45 degrees either side of straight away from the blow, if that is a longer flight. Without it, two of three knock-outs from Azure Harbour's helipad ended in the same alley.
 - **The body is cleared away** about a second after it comes to rest. Nobody lies in the street for the 15 to 30 seconds until they return.
 - **The speeds are provisional.** Measures: whether testers laugh or complain; how often somebody gets in the kaiju's way on purpose to be thrown (some is fine; if it is common, the wait is too short); and whether survivors of a hit say they lost control for too long (0.8 to 1.7 seconds).
+
+## 2026-12-25 — Repairs, a run, and cars to throw
+
+- **Basis:** the third family playtest on PlayStation, and the owner's request for cars the kaiju can throw and that deform.
+- **Repair instead of only replace.** A repair costs 40% of what went into the gun, for the share of its health that is gone. A wreck costs 60% of a new gun and starts from tier 1, so letting one fall is still a loss. Neither works within 4 seconds of a hit, nor, for a wreck, with the kaiju within 170 studs. Measure: how many wrecks are rebuilt per round, and whether the kaiju's side feels its work is undone.
+- **Running is 28 studs a second, walking 16, the kaiju 31.** Running gets a commander across a street, not away from a kaiju. They cannot shoot while they run. Measure: how often commanders are caught in the open.
+- **Crewed gunships fire a pair of missiles every 8 seconds, 26 damage each,** less than a pilot's, so flying one is still worth more.
+- **25 seconds to choose an evolution,** then the first card is taken.
+- **The server never sees the cars.** They are drawn on each player's own device, so the server checks what it can: a street there, the kaiju near enough, five seconds since the last one. The kind of car changes only how it looks, so lying about it gains nothing. The damage is worked out by the server.
+- **The computer holds a car up for 0.8 seconds first,** and throws at most one in 15 seconds. In Studio a commander had about 1.4 seconds between seeing it lifted and the hit. Measure: whether testers say they saw it coming.
+- **Crumpling uses bones in ready-made meshes.** Roblox can also change a mesh while the game runs (`EditableMesh`), which would bend cars more finely. In a published game that needs a setting only the owner can turn on, and it costs memory for each car. Bones need neither.
+- **Every number here is provisional.** They are in `CarryRules`, `CrumpleRules`, `SprintRules` and `EconomyContract`.

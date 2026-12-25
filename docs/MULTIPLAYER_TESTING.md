@@ -2,6 +2,16 @@
 
 The harness in `src/server/Tests/MultiplayerDestructionRegression.luau` plays short scripted games between two to four real Studio clients. It runs in two halves, so a problem in one does not cost a run of the other. It uses Roblox's own [`StudioTestService`](https://create.roblox.com/docs/reference/engine/classes/StudioTestService) and adds no package or cost.
 
+## Testing with a controller
+
+Calling an `InputAction` with `:Fire()` skips Roblox's own controls, so it cannot show that they take a button away from the game. Use Studio's Controller Emulator instead:
+
+1. In Edit, choose the PlayStation 5 in the device simulator, then press Play.
+2. Open the Controller Emulator window. Close Explorer and Properties if they cut it off; clicks on a window that is cut off do nothing and give no warning.
+3. Click its buttons and drag its sticks. The presses arrive as a real pad's do.
+
+For touch, choose a device without a notch, such as an iPad. On a phone with one, simulated taps land beside the button.
+
 ## What it does and does not prove
 
 It proves that the server's decisions, replication and role changes hold up between separate client processes. It is not a human playtest and says nothing about fun, comfort, frame rate on an iPad, or behaviour on a poor connection.
