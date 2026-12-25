@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local InputKind = require(script.Parent.InputKind)
+local LocaleFit = require(script.Parent.LocaleFit)
 local PanelState = require(script.Parent.PanelState)
 
 local player = Players.LocalPlayer
@@ -47,6 +48,8 @@ export type Hint = { id: string, label: string, key: Enum.KeyCode, pad: string }
 
 -- Of a capital in the buttons' font, as a share of its height.
 local LETTER_WIDTH = 0.7
+-- Japanese and Korean letters fill a whole square.
+local WIDE_FROM = 0x1100
 
 local ActionPad = {}
 ActionPad.__index = ActionPad
@@ -147,8 +150,12 @@ end
 -- word in two.
 local function fit(button: TextButton)
 	local longest = 1
-	for _, line in string.split(button.Text, "\n") do
-		longest = math.max(longest, #line)
+	for _, line in string.split(LocaleFit.Say(button.Text), "\n") do
+		local width = 0
+		for _, letter in utf8.codes(line) do
+			width += if letter > WIDE_FROM then 1 / LETTER_WIDTH else 1
+		end
+		longest = math.max(longest, width)
 	end
 	local room = button.Size.X.Offset * 0.84
 	button.TextSize = math.clamp(math.floor(room / (longest * LETTER_WIDTH)), 8, 16)
@@ -157,7 +164,6 @@ end
 local function write(button: TextButton, words: string)
 	if button.Text ~= words then
 		button.Text = words
-		fit(button)
 	end
 end
 
@@ -170,6 +176,9 @@ local function createButton(action: Action): (TextButton, Frame)
 	button.BackgroundTransparency = 0.18
 	button.Font = Enum.Font.GothamBlack
 	button.TextColor3 = Color3.fromRGB(250, 252, 255)
+	button:GetPropertyChangedSignal("Text"):Connect(function()
+		fit(button)
+	end)
 	write(button, action.label)
 	button.Visible = false
 	local corner = Instance.new("UICorner")
