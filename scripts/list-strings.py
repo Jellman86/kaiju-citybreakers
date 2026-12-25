@@ -117,6 +117,8 @@ IGNORED_EXACT: set[str] = {
     "%.1f",
     "%02d",
     "%d:%02d",
+    "%s*%b()$",
+    "(%l)(%u)",
     "Defenders",
     "Kaiju",
     "Bird",
@@ -124,6 +126,8 @@ IGNORED_EXACT: set[str] = {
     "Crate",
     "Chevron",
     "Floor",
+    "Fuselage",
+    "Rotor",
     "Warehouse",
     "Northwest Pass",
     "Coast Road",
@@ -303,7 +307,7 @@ def synth_interpolated(template: str) -> list[str]:
         if "if " in expr and " then " in expr and " else " in expr and len(branches) >= 2:
             repls = branches[:2]
         elif re.search(
-            r"\b(?:math\.|count|left|seconds|rem|cost|tier|nextTier|share|pct|points|pts|eVal|lVal|nextThresh|units|index|votes|standing|broken|free|short|ago|max|limit|Cost|Capacity|FirstSeconds|MaximumPlacedPerPlayer|GunGoal|DepotCost|Wait)\b|#",
+            r"\b(?:math\.|count|left|seconds|rem|cost|tier|nextTier|share|pct|points|pts|eVal|lVal|nextThresh|units|index|votes|standing|broken|free|short|ago|max|limit|ready|here|goal|cities|energy|Cost|Capacity|FirstSeconds|MaximumPlacedPerPlayer|GunGoal|DepotCost|Wait)\b|#",
             expr,
         ):
             repls = ["5"]
