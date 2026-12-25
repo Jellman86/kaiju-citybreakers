@@ -1,5 +1,7 @@
 # Production roadmap
 
+> **Status note:** This is the original phased production plan. Phases 0 to 4 and milestones M0 to M8 (two four-city maps: Storm Island and The Deep; three sculpted kaiju: Brontide, Tecton, and Maelgrim; solo play on both sides; core shields; factory shop; weapons; jetpack; packs; evolutions; and rebuilt audio) are now implemented in code. What remains open is human playtesting on physical iPads, phones, and consoles, sound mix review by ear, multi-commander balance, and Roblox age-rating evaluation. See [../README.md](../README.md), [PLAYTESTS.md](PLAYTESTS.md), and [../CHANGELOG.md](../CHANGELOG.md) for current facts.
+
 This roadmap assumes a small, part-time human team using Codex for implementation support. Calendar estimates are directional; phase gates matter more than dates. The entire implementation uses free tools and original assets.
 
 Every phase begins with the relevant question in [RESEARCH.md](RESEARCH.md) and ends with evidence recorded in [DECISIONS.md](DECISIONS.md). Do not expand a system merely because its implementation is complete.
@@ -236,24 +238,17 @@ Three consecutive group sessions complete without data loss, blocking defects, o
 
 ## Post-slice backlog
 
-Ordered only after the vertical-slice and multi-city gates (`M0–M7`):
+Items already implemented in the current two-map build (Tecton, Maelgrim, Solo Defender vs. AI Kaiju, rebuilt audio) are recorded in [../CHANGELOG.md](../CHANGELOG.md). Remaining post-slice ideas:
 
-1. Diverse original Kaiju roster in Blender (*Tempest* rooftop-leaper, *Tecton* seismic juggernaut, *Voltscale* ranged bio-sieger) (`M8`).
-2. Full original/free audio pass and iPad multi-round soak hardening (`M8`).
-3. Solo Defender vs. AI Kaiju mode (giant core-seeking AI).
-4. Ethical cosmetic-only monetization & Private Server host controls ([MONETIZATION.md](MONETIZATION.md)).
-5. Optional boss mech / cooperative survival event or Dominion competitive variant.
+1. Further original kaiju in Blender (*Tempest* rooftop-leaper, *Voltscale* ranged bio-sieger).
+2. Physical iPad, phone, and console frame-rate, memory, and sound-mix hardening.
+3. Ethical cosmetic-only monetization and Private Server host controls ([MONETIZATION.md](MONETIZATION.md)).
+4. Optional boss mech, cooperative survival event, or Dominion competitive variant.
 
-## Immediate implementation sequence
+## Current next steps
 
-Follow the detailed checklists in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):
+Milestones `M0` through `M8` from [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) have been implemented in code and tested in Studio. The remaining gates before public release are:
 
-1. **M0 (Slice A):** Runtime-verify and land the preserved drivable-tank + particle-beam WIP (`cbbc444`), measure tank server-movement latency, and complete the uncoached 1v1 `H9` playtest gate.
-2. **M1 (Slice B1):** Build the Command Overlook Waiting Area, iPad-first menus/HUD/Settings, Shuffle-Bag Dice-Roll role reveal, single-life Kaiju rules, solo Kaiju vs. AI-city scaling, and one unique destructible City Core win/loss/rematch loop.
-3. **M2 (Slice B2):** Implement Stage-1 Mobilization capture, server-authoritative personal defender points, manual ground + rooftop turret placement (with building-collapse linkage), rooftop elevators/jump-pads, 3-tier turret upgrades, and incremental iPad rig profiling.
-4. **M3 (Slice B3):** Extend unified possession to allied turrets with safe rooftop parachute ejection, AFK handback, host seat priority, and host-safe guest spending.
-5. **M4 (Slice C1):** Implement Kaiju Bio-Energy economy, outward interception mobs along the march, and three diverse Evolution branches with safe mid-combat upgrade UI.
-6. **M5 (Slice C2):** Add Fast Recon/Transport vehicles and arcade piloted helicopters (auto altitude hold, airspace ceiling, rooftop landing), gated on M0 latency measurements.
-7. **M6 (Slice D1):** Prototype and iPad-profile hybrid Modular Structural-Chunk Dynamic Destruction on hero skyscrapers.
-8. **M7 (Slice D2):** Expand to the massive `3,500–5,000+` stud streamed 4-city world with unique global core perks and map-pick evacuation.
-9. **M8 (Slice E):** Produce the diverse original Kaiju roster in Blender, add the full audio pass, and run iPad beta hardening.
+1. Run physical-device playtests on real iPads, phones, and consoles for frame rate, memory across consecutive rounds, controls, and multi-commander balance.
+2. Review the rebuilt sound mix by ear during live play.
+3. Complete Roblox account verification, content rating questionnaire ([CONTENT_RATING.md](CONTENT_RATING.md)), and evaluation steps ([RELEASE.md](RELEASE.md)).
