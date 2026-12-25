@@ -1,5 +1,7 @@
 # Store listing and metadata
 
+> **Applied on 2026-12-25 with version 30:** the English name and description, the ten translated ones, and the picture of The Deep. Genre, promotional text, icon and the other new pictures are still open. If Roblox refuses a translation with error code 0, wait a minute and send that language alone: it is a rate limit.
+
 Ready-to-paste store copy, genre pick, visual audit, translations, and Creator Hub / Open Cloud mapping for **Kaiju Citybreakers** (universe `10609698937`, start place `137103245194702`).
 
 Every gameplay fact below was checked against `src/shared/Config.luau`, `MapRoster.luau`, `KaijuRoster.luau`, `CityCoreContract.luau`, `UnitContract.luau`, `WeaponContract.luau`, and `TransportService.luau`. Everything not taken directly from Roblox's published docs is labelled as a **hypothesis** with an observable measure.

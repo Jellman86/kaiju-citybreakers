@@ -1100,3 +1100,8 @@ All in Studio by one developer's scripts. Nobody else has played it.
 - **Languages on a small phone** (Galaxy A06 layout), with the translation table swapped so that Studio shows them: German through the lobby, chooser, both sides, the shop and the settings; Japanese through the lobby, the chooser and a commander's battle. Nothing was cut off. Nobody who speaks any of the ten languages has read them.
 - **Not tested:** by a person or on a real device; Korean, Polish and Turkish by eye; vehicles over a bad connection with the stricter check.
 - **Found in the last look before release:** with a keyboard, the arrow keys turned the lobby camera and did not move the choice in the play menu. Every earlier test had missed it, because the test tool switches that camera off after each command. Retested by walking onto the pad with the camera left alone: the arrows choose the side and the city, and turn the tutorial's pages.
+
+### Version 30 published
+
+- Place version 30, built from commit `4af06b0583c9`, 2026-12-25. Roblox's own server reports version 30 with 235 scripts and 677 translated lines. In the published place, opened in Studio, 459 pictures and meshes loaded with no failures and there were no script errors. Sounds were not part of that count.
+- The store page changed the same day: a new name and description, the same in ten more languages, and a picture of Maelgrim in The Deep in second place.
