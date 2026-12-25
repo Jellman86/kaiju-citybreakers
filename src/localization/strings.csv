@@ -1,92 +1,92 @@
-Key,Source,Context,Example,es,pt,fr
-,STORM ISLAND,,Map name on chooser card,ISLA TORMENTA,ILHA TEMPESTADE,ÎLE TEMPÊTE
-,THE DEEP,,Map name on chooser card,LAS PROFUNDIDADES,AS PROFUNDEZAS,LES PROFONDEURS
-,Storm Island,,Map name,Isla Tormenta,Ilha Tempestade,Île Tempête
-,The Deep,,Map name,Las Profundidades,As Profundezas,Les Profondeurs
-,"Four cities, a stormy peak and an old quarry.",,Storm Island description,"Cuatro ciudades, un pico tormentoso y una vieja cantera.","Quatro cidades, um pico tempestuoso e uma velha pedreira.","Quatre villes, un pic orageux et une vieille carrière."
-,Cities under glass at the bottom of the sea.,,The Deep description,Ciudades bajo cúpulas de cristal en el fondo del mar.,Cidades sob domos de vidro no fundo do mar.,Des villes sous dômes de verre au fond de la mer.
-,Arc Power Plant,,City name,Central de Arco,Usina de Arco,Centrale Arc
-,ARC POWER PLANT,,City name (upper),CENTRAL DE ARCO,USINA DE ARCO,CENTRALE ARC
-,Central City,,City name,Ciudad Central,Cidade Central,Ville Centrale
-,CENTRAL CITY,,City name (upper),CIUDAD CENTRAL,CIDADE CENTRAL,VILLE CENTRALE
-,Azure Harbour,,City name,Puerto Azul,Porto Azul,Port Azur
-,AZURE HARBOUR,,City name (upper),PUERTO AZUL,PORTO AZUL,PORT AZUR
-,Titan Fortress,,City name,Fortaleza Titán,Fortaleza Titã,Fort Titan
-,TITAN FORTRESS,,City name (upper),FORTALEZA TITÁN,FORTALEZA TITÃ,FORT TITAN
-,Pearl Haven,,City name,Refugio Perla,Refúgio Pérola,Havre Perle
-,PEARL HAVEN,,City name (upper),REFUGIO PERLA,REFÚGIO PÉROLA,HAVRE PERLE
-,Vent Works,,City name,Planta Termal,Usina Termal,Usine Thermale
-,VENT WORKS,,City name (upper),PLANTA TERMAL,USINA TERMAL,USINE THERMALE
-,Lantern Bay,,City name,Bahía Linterna,Baía Lanterna,Baie Lanterne
-,LANTERN BAY,,City name (upper),BAHÍA LINTERNA,BAÍA LANTERNA,BAIE LANTERNE
-,Fort Fathom,,City name,Fuerte Abismo,Forte Abismo,Fort Abysse
-,FORT FATHOM,,City name (upper),FUERTE ABISMO,FORTE ABISMO,FORT ABYSSE
-,Storm Peak,,Lair name,Pico Tormenta,Pico Tempestade,Pic Tempête
-,STORM PEAK,,Lair name (upper),PICO TORMENTA,PICO TEMPESTADE,PIC TEMPÊTE
-,The Old Quarry,,Lair name,La Vieja Cantera,A Velha Pedreira,Vieille Carrière
-,THE OLD QUARRY,,Lair name (upper),LA VIEJA CANTERA,A VELHA PEDREIRA,VIEILLE CARRIÈRE
-,The Rift,,Lair name,La Grieta,A Fenda,La Faille
-,THE RIFT,,Lair name (upper),LA GRIETA,A FENDA,LA FAILLE
-,THE LAIR,,Fallback lair name,LA GUARIDA,O COVIL,LA TANIÈRE
-,PINEGATE,,Town name,PINEGATE,PINEGATE,PINEGATE
-,SALTMARSH,,Town name,SALTMARSH,SALTMARSH,SALTMARSH
-,CINDER ROW,,Town name,CINDER ROW,CINDER ROW,CINDER ROW
-,LAKESIDE,,Town name,LAKESIDE,LAKESIDE,LAKESIDE
-,HIGHFOLD,,Town name,HIGHFOLD,HIGHFOLD,HIGHFOLD
-,MILLBROOK,,Town name,MILLBROOK,MILLBROOK,MILLBROOK
-,GULLWING,,Town name,GULLWING,GULLWING,GULLWING
-,FERNHOLLOW,,Town name,FERNHOLLOW,FERNHOLLOW,FERNHOLLOW
-,EMBERFIELD,,Town name,EMBERFIELD,EMBERFIELD,EMBERFIELD
-,KELP FARM,,Deep outpost name,GRANJA DE ALGAS,FAZENDA DE ALGAS,FERME D'ALGUES
-,BARNACLE ROW,,Deep outpost name,FILA PERCEBE,VILA CRACA,QUAI BERNACLE
-,WRECK POINT,,Deep outpost name,PUNTA NAUFRAGIO,PONTA NAUFRÁGIO,CAP ÉPAVE
-,STATION NINE,,Deep outpost name,ESTACIÓN NUEVE,ESTAÇÃO NOVE,STATION NEUF
-,THE NEAREST TOWN,,Fallback town name,EL PUEBLO MÁS CERCANO,A VILA MAIS PRÓXIMA,LE VILLAGE PROCHE
-,TOWN,,Fallback town marker,PUEBLO,VILA,VILLAGE
-,the city,,Fallback city name,la ciudad,a cidade,la ville
-,THE CITY,,Fallback city name (upper),LA CIUDAD,A CIDADE,LA VILLE
-,your city,,Fallback defender city,tu ciudad,sua cidade,ta ville
-,YOUR CITY,,Fallback defender city (upper),TU CIUDAD,SUA CIDADE,TA VILLE
-,Storm bull,,Brontide subtitle,Toro de tormenta,Touro da tempestade,Taureau d'orage
-,Fast. Burns with a lightning beam and stuns with thunder.,,Brontide summary,Rápido. Quema con un rayo eléctrico y aturde con truenos.,Rápido. Queima com um raio elétrico e atordoa com trovão.,Rapide. Brûle avec un rayon électrique et étourdit au tonnerre.
-,Rock giant,,Tecton subtitle,Gigante de roca,Gigante de pedra,Géant de roche
-,Slow and tough. Hurls a storm of rocks and shakes whole blocks.,,Tecton summary,Lento y resistente. Lanza una lluvia de rocas y sacude manzanas enteras.,Lento e resistente. Lança uma chuva de pedras e treme quarteirões inteiros.,Lent et solide. Lance une pluie de rochers et fait trembler les rues.
-,Beast of the deep,,Maelgrim subtitle,Bestia del abismo,Fera das profundezas,Bête des abysses
-,Burns with a cold beam and drags whole squads into its whirlpool.,,Maelgrim summary,Quema con un rayo helado y arrastra escuadrones enteros a su remolino.,Queima com um raio gelado e puxa esquadrões inteiros para seu redemoinho.,Brûle avec un rayon glacé et aspire des escouades dans son tourbillon.
-,BEAM,,Kaiju special button,RAYO,RAIO,RAYON
-,THUNDER,,Brontide power button,TRUENO,TROVÃO,TONNERRE
-,STORM PACK,,Brontide brood button,MANADA ELÉCTRICA,BANDO ELÉTRICO,MEUTE D'ORAGE
-,ROCKS,,Tecton special button,ROCAS,PEDRAS,ROCHERS
-,QUAKE,,Tecton power button,TEMBLOR,TREMOR,SÉISME
-,ROCK PACK,,Tecton brood button,MANADA DE ROCA,BANDO DE PEDRA,MEUTE DE ROCHE
-,WHIRLPOOL,,Maelgrim power button,REMOLINO,REDEMOINHO,TOURBILLON
-,REEF PACK,,Maelgrim brood button,MANADA ABISAL,BANDO ABISSAL,MEUTE ABYSSALE
-,STORM HEART,,Brontide weak spot,CORAZÓN DE TORMENTA,CORAÇÃO ELÉTRICO,CŒUR D'ORAGE
-,STORM KNOT,,Brontide weak spot,NUDO DE TORMENTA,NÓ DE RAIO,NŒUD D'ORAGE
-,FURNACE CRACK,,Tecton weak spot,GRIETA DE HORNO,FENDA DE FORNALHA,FAILLE ARDENTE
-,BACK VENT,,Tecton weak spot,SALIDA DORSAL,SAÍDA DORSAL,ÉVENT DORSAL
-,PEARL,,Maelgrim weak spot,PERLA,PÉROLA,PERLE
-,REEF LIGHT,,Maelgrim weak spot,LUZ DE ARRECIFE,LUZ DE RECIFE,LUEUR DU RÉCIF
-,{1:translate} BROKEN!,,STORM HEART BROKEN!,¡{1:translate} DESTRUIDA!,{1:translate} DESTRUÍDA!,{1:translate} DÉTRUITE !
-,Commanders: stand in a gun's ring to capture it. It fires on its own.,,Title hint,Comandantes: entra en el aro de un cañón para capturarlo. Dispara solo.,Comandantes: fique no anel de um canhão para capturá-lo. Ele atira sozinho.,Commandants : entre dans l'anneau d'un canon pour le capturer. Il tire tout seul.
-,Kaiju: smash a town on the way for energy to evolve.,,Title hint,Kaiju: destruye un pueblo de camino para conseguir energía y evolucionar.,Kaiju: destrua uma vila no caminho para ganhar energia e evoluir.,Kaiju : écrase un village en route pour gagner de l'énergie et évoluer.
-,Commanders: a buggy and a helicopter wait where you start.,,Title hint,Comandantes: un buggy y un helicóptero te esperan donde empiezas.,Comandantes: um buggy e um helicóptero esperam onde você começa.,Commandants : un buggy et un hélicoptère t'attendent au départ.
-,Kaiju: stomp right through low buildings. Smash the tall ones.,,Title hint,Kaiju: pisa los edificios bajos sin frenar. Destroza los altos.,Kaiju: passe por cima dos prédios baixos. Destrua os altos.,Kaiju : écrase les petits bâtiments en marchant. Frappe les grands.
-,Aim for the kaiju's glowing spots for far more damage.,,Title hint,Apunta a los puntos brillantes del kaiju para hacer mucho más daño.,Mire nos pontos brilhantes do kaiju para causar muito mais dano.,Vise les points brillants du kaiju pour faire bien plus de dégâts.
-,PLAY,,Lobby play gate,JUGAR,JOGAR,JOUER
-,STEP ON THE PAD,,Lobby play gate subtitle,PISA LA PLATAFORMA,PISE NA PLATAFORMA,MONTE SUR LE SOCLE
-,YOU'RE IN!,,Lobby ready status,¡ESTÁS DENTRO!,VOCÊ ESTÁ DENTRO!,C'EST BON !
-,JOIN THE BATTLE NOW,,Lobby late-join gate subtitle,ÚNETE A LA BATALLA,ENTRE NA BATALHA AGORA,REJOINS LA BATAILLE
-,{1:int} OF {2:int} READY,,2 OF 4 READY,{1:int} DE {2:int} LISTOS,{1:int} DE {2:int} PRONTOS,{1:int} SUR {2:int} PRÊTS
-,HOW TO PLAY,,Lobby tutorial sign and settings button,CÓMO JUGAR,COMO JOGAR,COMMENT JOUER
-,Press the big button,,Lobby tutorial sign subtitle,Pulsa el botón grande,Aperte o botão grande,Appuie sur le gros bouton
-,How to play,,Lobby tutorial prompt,Cómo jugar,Como jogar,Comment jouer
-,TUTORIAL,,Lobby tutorial prompt object,TUTORIAL,TUTORIAL,TUTORIEL
-,WATCH THE BATTLE,,Lobby scope sign and queue button,VER LA BATALLA,VER A BATALHA,VOIR LA BATAILLE
-,Look through a scope,,Lobby scope sign subtitle,Mira por un visor,Olhe por um visor,Regarde dans une lunette
-,Watch the battle,,Lobby scope prompt,Ver la batalla,Ver a batalha,Voir la bataille
-,SCOPE,,Lobby scope prompt object,VISOR,VISOR,LUNETTE
-,NO BATTLE YET,,Lobby big screen idle title,SIN BATALLA AÚN,SEM BATALHA AINDA,PAS ENCORE DE BATAILLE
+Key,Source,Context,Example,es,pt,fr,de
+,STORM ISLAND,,Map name on chooser card,ISLA TORMENTA,ILHA TEMPESTADE,ÎLE TEMPÊTE,STORM ISLAND
+,THE DEEP,,Map name on chooser card,LAS PROFUNDIDADES,AS PROFUNDEZAS,LES PROFONDEURS,THE DEEP
+,Storm Island,,Map name,Isla Tormenta,Ilha Tempestade,Île Tempête,Storm Island
+,The Deep,,Map name,Las Profundidades,As Profundezas,Les Profondeurs,The Deep
+,"Four cities, a stormy peak and an old quarry.",,Storm Island description,"Cuatro ciudades, un pico tormentoso y una vieja cantera.","Quatro cidades, um pico tempestuoso e uma velha pedreira.","Quatre villes, un pic orageux et une vieille carrière.","Vier Städte, ein Sturmgipfel und ein alter Steinbruch."
+,Cities under glass at the bottom of the sea.,,The Deep description,Ciudades bajo cúpulas de cristal en el fondo del mar.,Cidades sob domos de vidro no fundo do mar.,Des villes sous dômes de verre au fond de la mer.,Städte unter Glaskuppeln am Meeresgrund.
+,Arc Power Plant,,City name,Central de Arco,Usina de Arco,Centrale Arc,Bogenkraftwerk
+,ARC POWER PLANT,,City name (upper),CENTRAL DE ARCO,USINA DE ARCO,CENTRALE ARC,BOGENKRAFTWERK
+,Central City,,City name,Ciudad Central,Cidade Central,Ville Centrale,Zentralstadt
+,CENTRAL CITY,,City name (upper),CIUDAD CENTRAL,CIDADE CENTRAL,VILLE CENTRALE,ZENTRALSTADT
+,Azure Harbour,,City name,Puerto Azul,Porto Azul,Port Azur,Azurhafen
+,AZURE HARBOUR,,City name (upper),PUERTO AZUL,PORTO AZUL,PORT AZUR,AZURHAFEN
+,Titan Fortress,,City name,Fortaleza Titán,Fortaleza Titã,Fort Titan,Titanfestung
+,TITAN FORTRESS,,City name (upper),FORTALEZA TITÁN,FORTALEZA TITÃ,FORT TITAN,TITANFESTUNG
+,Pearl Haven,,City name,Refugio Perla,Refúgio Pérola,Havre Perle,Perlenhafen
+,PEARL HAVEN,,City name (upper),REFUGIO PERLA,REFÚGIO PÉROLA,HAVRE PERLE,PERLENHAFEN
+,Vent Works,,City name,Planta Termal,Usina Termal,Usine Thermale,Schlotwerk
+,VENT WORKS,,City name (upper),PLANTA TERMAL,USINA TERMAL,USINE THERMALE,SCHLOTWERK
+,Lantern Bay,,City name,Bahía Linterna,Baía Lanterna,Baie Lanterne,Laternenbucht
+,LANTERN BAY,,City name (upper),BAHÍA LINTERNA,BAÍA LANTERNA,BAIE LANTERNE,LATERNENBUCHT
+,Fort Fathom,,City name,Fuerte Abismo,Forte Abismo,Fort Abysse,Fort Tiefsee
+,FORT FATHOM,,City name (upper),FUERTE ABISMO,FORTE ABISMO,FORT ABYSSE,FORT TIEFSEE
+,Storm Peak,,Lair name,Pico Tormenta,Pico Tempestade,Pic Tempête,Sturmgipfel
+,STORM PEAK,,Lair name (upper),PICO TORMENTA,PICO TEMPESTADE,PIC TEMPÊTE,STURMGIPFEL
+,The Old Quarry,,Lair name,La Vieja Cantera,A Velha Pedreira,Vieille Carrière,Alter Steinbruch
+,THE OLD QUARRY,,Lair name (upper),LA VIEJA CANTERA,A VELHA PEDREIRA,VIEILLE CARRIÈRE,ALTER STEINBRUCH
+,The Rift,,Lair name,La Grieta,A Fenda,La Faille,Der Graben
+,THE RIFT,,Lair name (upper),LA GRIETA,A FENDA,LA FAILLE,DER GRABEN
+,THE LAIR,,Fallback lair name,LA GUARIDA,O COVIL,LA TANIÈRE,DER BAU
+,PINEGATE,,Town name,PINEGATE,PINEGATE,PINEGATE,PINEGATE
+,SALTMARSH,,Town name,SALTMARSH,SALTMARSH,SALTMARSH,SALTMARSH
+,CINDER ROW,,Town name,CINDER ROW,CINDER ROW,CINDER ROW,CINDER ROW
+,LAKESIDE,,Town name,LAKESIDE,LAKESIDE,LAKESIDE,LAKESIDE
+,HIGHFOLD,,Town name,HIGHFOLD,HIGHFOLD,HIGHFOLD,HIGHFOLD
+,MILLBROOK,,Town name,MILLBROOK,MILLBROOK,MILLBROOK,MILLBROOK
+,GULLWING,,Town name,GULLWING,GULLWING,GULLWING,GULLWING
+,FERNHOLLOW,,Town name,FERNHOLLOW,FERNHOLLOW,FERNHOLLOW,FERNHOLLOW
+,EMBERFIELD,,Town name,EMBERFIELD,EMBERFIELD,EMBERFIELD,EMBERFIELD
+,KELP FARM,,Deep outpost name,GRANJA DE ALGAS,FAZENDA DE ALGAS,FERME D'ALGUES,TANGFARM
+,BARNACLE ROW,,Deep outpost name,FILA PERCEBE,VILA CRACA,QUAI BERNACLE,MUSCHELREIHE
+,WRECK POINT,,Deep outpost name,PUNTA NAUFRAGIO,PONTA NAUFRÁGIO,CAP ÉPAVE,WRACKKAP
+,STATION NINE,,Deep outpost name,ESTACIÓN NUEVE,ESTAÇÃO NOVE,STATION NEUF,STATION NEUN
+,THE NEAREST TOWN,,Fallback town name,EL PUEBLO MÁS CERCANO,A VILA MAIS PRÓXIMA,LE VILLAGE PROCHE,DIE NÄCHSTE STADT
+,TOWN,,Fallback town marker,PUEBLO,VILA,VILLAGE,ORT
+,the city,,Fallback city name,la ciudad,a cidade,la ville,die Stadt
+,THE CITY,,Fallback city name (upper),LA CIUDAD,A CIDADE,LA VILLE,DIE STADT
+,your city,,Fallback defender city,tu ciudad,sua cidade,ta ville,deine Stadt
+,YOUR CITY,,Fallback defender city (upper),TU CIUDAD,SUA CIDADE,TA VILLE,DEINE STADT
+,Storm bull,,Brontide subtitle,Toro de tormenta,Touro da tempestade,Taureau d'orage,Sturmbulle
+,Fast. Burns with a lightning beam and stuns with thunder.,,Brontide summary,Rápido. Quema con un rayo eléctrico y aturde con truenos.,Rápido. Queima com um raio elétrico e atordoa com trovão.,Rapide. Brûle avec un rayon électrique et étourdit au tonnerre.,Schnell. Brennt mit Blitzstrahl und betäubt mit Donner.
+,Rock giant,,Tecton subtitle,Gigante de roca,Gigante de pedra,Géant de roche,Felsgigant
+,Slow and tough. Hurls a storm of rocks and shakes whole blocks.,,Tecton summary,Lento y resistente. Lanza una lluvia de rocas y sacude manzanas enteras.,Lento e resistente. Lança uma chuva de pedras e treme quarteirões inteiros.,Lent et solide. Lance une pluie de rochers et fait trembler les rues.,Langsam und stark. Wirft Felsstürme und erschüttert ganze Blocks.
+,Beast of the deep,,Maelgrim subtitle,Bestia del abismo,Fera das profundezas,Bête des abysses,Tiefsee-Bestie
+,Burns with a cold beam and drags whole squads into its whirlpool.,,Maelgrim summary,Quema con un rayo helado y arrastra escuadrones enteros a su remolino.,Queima com um raio gelado e puxa esquadrões inteiros para seu redemoinho.,Brûle avec un rayon glacé et aspire des escouades dans son tourbillon.,Brennt mit Eisstrahl und zieht ganze Trupps in den Strudel.
+,BEAM,,Kaiju special button,RAYO,RAIO,RAYON,STRAHL
+,THUNDER,,Brontide power button,TRUENO,TROVÃO,TONNERRE,DONNER
+,STORM PACK,,Brontide brood button,MANADA ELÉCTRICA,BANDO ELÉTRICO,MEUTE D'ORAGE,STURMRUDEL
+,ROCKS,,Tecton special button,ROCAS,PEDRAS,ROCHERS,FELSEN
+,QUAKE,,Tecton power button,TEMBLOR,TREMOR,SÉISME,BEBEN
+,ROCK PACK,,Tecton brood button,MANADA DE ROCA,BANDO DE PEDRA,MEUTE DE ROCHE,FELSRUDEL
+,WHIRLPOOL,,Maelgrim power button,REMOLINO,REDEMOINHO,TOURBILLON,STRUDEL
+,REEF PACK,,Maelgrim brood button,MANADA ABISAL,BANDO ABISSAL,MEUTE ABYSSALE,RIFFRUDEL
+,STORM HEART,,Brontide weak spot,CORAZÓN DE TORMENTA,CORAÇÃO ELÉTRICO,CŒUR D'ORAGE,STURMHERZ
+,STORM KNOT,,Brontide weak spot,NUDO DE TORMENTA,NÓ DE RAIO,NŒUD D'ORAGE,STURMKNOTEN
+,FURNACE CRACK,,Tecton weak spot,GRIETA DE HORNO,FENDA DE FORNALHA,FAILLE ARDENTE,GLUTRISS
+,BACK VENT,,Tecton weak spot,SALIDA DORSAL,SAÍDA DORSAL,ÉVENT DORSAL,RÜCKENSCHLOT
+,PEARL,,Maelgrim weak spot,PERLA,PÉROLA,PERLE,PERLE
+,REEF LIGHT,,Maelgrim weak spot,LUZ DE ARRECIFE,LUZ DE RECIFE,LUEUR DU RÉCIF,RIFFLICHT
+,{1:translate} BROKEN!,,STORM HEART BROKEN!,¡{1:translate} DESTRUIDA!,{1:translate} DESTRUÍDA!,{1:translate} DÉTRUITE !,{1:translate} ZERSTÖRT!
+,Commanders: stand in a gun's ring to capture it. It fires on its own.,,Title hint,Comandantes: entra en el aro de un cañón para capturarlo. Dispara solo.,Comandantes: fique no anel de um canhão para capturá-lo. Ele atira sozinho.,Commandants : entre dans l'anneau d'un canon pour le capturer. Il tire tout seul.,"Kommandanten: Stell dich in den Ring eines Geschützes, um es zu erobern. Es feuert allein."
+,Kaiju: smash a town on the way for energy to evolve.,,Title hint,Kaiju: destruye un pueblo de camino para conseguir energía y evolucionar.,Kaiju: destrua uma vila no caminho para ganhar energia e evoluir.,Kaiju : écrase un village en route pour gagner de l'énergie et évoluer.,Kaiju: Zerstöre unterwegs ein Dorf für Energie zum Entwickeln.
+,Commanders: a buggy and a helicopter wait where you start.,,Title hint,Comandantes: un buggy y un helicóptero te esperan donde empiezas.,Comandantes: um buggy e um helicóptero esperam onde você começa.,Commandants : un buggy et un hélicoptère t'attendent au départ.,Kommandanten: Ein Buggy und ein Helikopter warten an deinem Startpunkt.
+,Kaiju: stomp right through low buildings. Smash the tall ones.,,Title hint,Kaiju: pisa los edificios bajos sin frenar. Destroza los altos.,Kaiju: passe por cima dos prédios baixos. Destrua os altos.,Kaiju : écrase les petits bâtiments en marchant. Frappe les grands.,Kaiju: Trampel durch flache Häuser. Schlag die hohen ein.
+,Aim for the kaiju's glowing spots for far more damage.,,Title hint,Apunta a los puntos brillantes del kaiju para hacer mucho más daño.,Mire nos pontos brilhantes do kaiju para causar muito mais dano.,Vise les points brillants du kaiju pour faire bien plus de dégâts.,Ziel auf die Leuchtpunkte des Kaiju für viel mehr Schaden.
+,PLAY,,Lobby play gate,JUGAR,JOGAR,JOUER,SPIELEN
+,STEP ON THE PAD,,Lobby play gate subtitle,PISA LA PLATAFORMA,PISE NA PLATAFORMA,MONTE SUR LE SOCLE,TRITT AUF DAS FELD
+,YOU'RE IN!,,Lobby ready status,¡ESTÁS DENTRO!,VOCÊ ESTÁ DENTRO!,C'EST BON !,DU BIST DABEI!
+,JOIN THE BATTLE NOW,,Lobby late-join gate subtitle,ÚNETE A LA BATALLA,ENTRE NA BATALHA AGORA,REJOINS LA BATAILLE,JETZT MITKÄMPFEN
+,{1:int} OF {2:int} READY,,2 OF 4 READY,{1:int} DE {2:int} LISTOS,{1:int} DE {2:int} PRONTOS,{1:int} SUR {2:int} PRÊTS,{1:int} VON {2:int} BEREIT
+,HOW TO PLAY,,Lobby tutorial sign and settings button,CÓMO JUGAR,COMO JOGAR,COMMENT JOUER,SO GEHT'S
+,Press the big button,,Lobby tutorial sign subtitle,Pulsa el botón grande,Aperte o botão grande,Appuie sur le gros bouton,Drück den großen Knopf
+,How to play,,Lobby tutorial prompt,Cómo jugar,Como jogar,Comment jouer,So geht's
+,TUTORIAL,,Lobby tutorial prompt object,TUTORIAL,TUTORIAL,TUTORIEL,TUTORIAL
+,WATCH THE BATTLE,,Lobby scope sign and queue button,VER LA BATALLA,VER A BATALHA,VOIR LA BATAILLE,KAMPF ANSEHEN
+,Look through a scope,,Lobby scope sign subtitle,Mira por un visor,Olhe por um visor,Regarde dans une lunette,Schau durch ein Fernrohr
+,Watch the battle,,Lobby scope prompt,Ver la batalla,Ver a batalha,Voir la bataille,Kampf ansehen
+,SCOPE,,Lobby scope prompt object,VISOR,VISOR,LUNETTE,FERNROHR
+,NO BATTLE YET,,Lobby big screen idle title,SIN BATALLA AÚN,SEM BATALHA AINDA,PAS ENCORE DE BATAILLE,NOCH KEIN KAMPF
 ,"Step on the glowing pad to start one.
 
 While a battle is on, you can follow it here or through the scopes.",,Lobby big screen idle text,"Pisa la plataforma brillante para empezar una.
@@ -95,42 +95,48 @@ Cuando haya batalla, puedes seguirla aquí o por los visores.","Pise na platafor
 
 Quando a batalha rolar, você pode acompanhar aqui ou pelos visores.","Monte sur le socle lumineux pour en lancer une.
 
-Pendant un combat, suis-le ici ou dans les lunettes."
-,LIVE,,Lobby big screen live badge,EN VIVO,AO VIVO,EN DIRECT
-,LOST,,Battle screen fallen city,CAÍDA,CAIU,TOMBÉE
-,Computer,,AI player label on battle screen,IA,IA,IA
-,{1:translate}  {2:translate},,ARC POWER PLANT  Computer,{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate}
-,1  MAP,,Chooser step pill,1  MAPA,1  MAPA,1  CARTE
-,2  SIDE,,Chooser step pill,2  BANDO,2  LADO,2  CAMP
-,3  KAIJU,,Chooser step pill,3  KAIJU,3  KAIJU,3  KAIJU
-,3  CITY,,Chooser step pill,3  CIUDAD,3  CIDADE,3  VILLE
-,WHERE SHALL WE PLAY?,,Chooser map title,¿DÓNDE JUGAMOS?,ONDE VAMOS JOGAR?,OÙ JOUE-T-ON ?
-,WHICH SIDE ARE YOU ON?,,Chooser side title,¿DE QUÉ LADO ESTÁS?,DE QUE LADO VOCÊ ESTÁ?,QUEL EST TON CAMP ?
-,PICK YOUR KAIJU,,Chooser kaiju title,ELIGE TU KAIJU,ESCOLHA SEU KAIJU,CHOISIS TON KAIJU
-,WHICH CITY WILL YOU DEFEND?,,Chooser city title,¿QUÉ CIUDAD VAS A DEFENDER?,QUAL CIDADE VOCÊ VAI DEFENDER?,QUELLE VILLE DÉFENDS-TU ?
-,The map with the most votes wins.,,Chooser map hint,Gana el mapa con más votos.,O mapa com mais votos vence.,La carte avec le plus de votes gagne.
-,One kaiju against all the commanders.,,Chooser side hint,Un kaiju contra todos los comandantes.,Um kaiju contra todos os comandantes.,Un kaiju contre tous les commandants.
-,"If more than one player wants to be the kaiju, one of them is drawn.",,Chooser kaiju hint,"Si varios quieren ser el kaiju, se sortea entre ellos.","Se mais de um jogador quiser ser o kaiju, um deles é sorteado.","Si plusieurs joueurs veulent le kaiju, un est tiré au sort."
+Pendant un combat, suis-le ici ou dans les lunettes.","Tritt auf das Leuchtfeld, um einen zu starten.
+
+Während ein Kampf läuft, schau hier oder durch die Fernrohre zu."
+,LIVE,,Lobby big screen live badge,EN VIVO,AO VIVO,EN DIRECT,LIVE
+,LOST,,Battle screen fallen city,CAÍDA,CAIU,TOMBÉE,GEFALLEN
+,Computer,,AI player label on battle screen,IA,IA,IA,KI
+,{1:translate}  {2:translate},,ARC POWER PLANT  Computer,{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate}
+,1  MAP,,Chooser step pill,1  MAPA,1  MAPA,1  CARTE,1  KARTE
+,2  SIDE,,Chooser step pill,2  BANDO,2  LADO,2  CAMP,2  SEITE
+,3  KAIJU,,Chooser step pill,3  KAIJU,3  KAIJU,3  KAIJU,3  KAIJU
+,3  CITY,,Chooser step pill,3  CIUDAD,3  CIDADE,3  VILLE,3  STADT
+,WHERE SHALL WE PLAY?,,Chooser map title,¿DÓNDE JUGAMOS?,ONDE VAMOS JOGAR?,OÙ JOUE-T-ON ?,WO SPIELEN WIR?
+,WHICH SIDE ARE YOU ON?,,Chooser side title,¿DE QUÉ LADO ESTÁS?,DE QUE LADO VOCÊ ESTÁ?,QUEL EST TON CAMP ?,AUF WELCHER SEITE BIST DU?
+,PICK YOUR KAIJU,,Chooser kaiju title,ELIGE TU KAIJU,ESCOLHA SEU KAIJU,CHOISIS TON KAIJU,WÄHL DEINEN KAIJU
+,WHICH CITY WILL YOU DEFEND?,,Chooser city title,¿QUÉ CIUDAD VAS A DEFENDER?,QUAL CIDADE VOCÊ VAI DEFENDER?,QUELLE VILLE DÉFENDS-TU ?,WELCHE STADT VERTEIDIGST DU?
+,The map with the most votes wins.,,Chooser map hint,Gana el mapa con más votos.,O mapa com mais votos vence.,La carte avec le plus de votes gagne.,Die Karte mit den meisten Stimmen gewinnt.
+,One kaiju against all the commanders.,,Chooser side hint,Un kaiju contra todos los comandantes.,Um kaiju contra todos os comandantes.,Un kaiju contre tous les commandants.,Ein Kaiju gegen alle Kommandanten.
+,"If more than one player wants to be the kaiju, one of them is drawn.",,Chooser kaiju hint,"Si varios quieren ser el kaiju, se sortea entre ellos.","Se mais de um jogador quiser ser o kaiju, um deles é sorteado.","Si plusieurs joueurs veulent le kaiju, un est tiré au sort.","Wollen mehrere den Kaiju spielen, entscheidet das Los."
 ,"Each city helps the whole team while its core stands.
 If two of you want the same one, it is drawn.",,Chooser city hint,"Cada ciudad ayuda a todo el equipo mientras su núcleo siga en pie.
 Si dos eligen la misma, se sortea.","Cada cidade ajuda o time todo enquanto seu núcleo resistir.
 Se dois quiserem a mesma, há sorteio.","Chaque ville aide toute l'équipe tant que son cœur tient.
-Si deux veulent la même, tirage au sort."
+Si deux veulent la même, tirage au sort.","Jede Stadt hilft dem ganzen Team, solange ihr Kern steht.
+Wollen zwei dieselbe, entscheidet das Los."
 ,"The map with the most votes wins.
 LEFT STICK: move   {1}: choose   {2}: back",,Chooser map gamepad hint,"Gana el mapa con más votos.
 LEFT STICK: mover   {1}: elegir   {2}: volver","O mapa com mais votos vence.
 LEFT STICK: mover   {1}: escolher   {2}: voltar","La carte avec le plus de votes gagne.
-LEFT STICK : bouger   {1} : choisir   {2} : retour"
+LEFT STICK : bouger   {1} : choisir   {2} : retour","Die Karte mit den meisten Stimmen gewinnt.
+LEFT STICK: bewegen   {1}: wählen   {2}: zurück"
 ,"One kaiju against all the commanders.
 LEFT STICK: move   {1}: choose   {2}: back",,Chooser side gamepad hint,"Un kaiju contra todos los comandantes.
 LEFT STICK: mover   {1}: elegir   {2}: volver","Um kaiju contra todos os comandantes.
 LEFT STICK: mover   {1}: escolher   {2}: voltar","Un kaiju contre tous les commandants.
-LEFT STICK : bouger   {1} : choisir   {2} : retour"
+LEFT STICK : bouger   {1} : choisir   {2} : retour","Ein Kaiju gegen alle Kommandanten.
+LEFT STICK: bewegen   {1}: wählen   {2}: zurück"
 ,"If more than one player wants to be the kaiju, one of them is drawn.
 LEFT STICK: move   {1}: choose   {2}: back",,Chooser kaiju gamepad hint,"Si varios quieren ser el kaiju, se sortea entre ellos.
 LEFT STICK: mover   {1}: elegir   {2}: volver","Se mais de um jogador quiser ser o kaiju, um deles é sorteado.
 LEFT STICK: mover   {1}: escolher   {2}: voltar","Si plusieurs joueurs veulent le kaiju, un est tiré au sort.
-LEFT STICK : bouger   {1} : choisir   {2} : retour"
+LEFT STICK : bouger   {1} : choisir   {2} : retour","Wollen mehrere den Kaiju spielen, entscheidet das Los.
+LEFT STICK: bewegen   {1}: wählen   {2}: zurück"
 ,"Each city helps the whole team while its core stands.
 If two of you want the same one, it is drawn.
 LEFT STICK: move   {1}: choose   {2}: back",,Chooser city gamepad hint,"Cada ciudad ayuda a todo el equipo mientras su núcleo siga en pie.
@@ -139,242 +145,263 @@ LEFT STICK: mover   {1}: elegir   {2}: volver","Cada cidade ajuda o time todo en
 Se dois quiserem a mesma, há sorteio.
 LEFT STICK: mover   {1}: escolher   {2}: voltar","Chaque ville aide toute l'équipe tant que son cœur tient.
 Si deux veulent la même, tirage au sort.
-LEFT STICK : bouger   {1} : choisir   {2} : retour"
-,{1:int} PLAYERS,,3 PLAYERS,{1:int} JUGADORES,{1:int} JOGADORES,{1:int} JOUEURS
-,NOT IN THIS BATTLE,,Chooser city badge,FUERA DE ESTA BATALLA,FORA DESTA BATALHA,ABSENTE CE TOUR-CI
-,FALLEN,,Chooser city badge,CAÍDA,CAÍDA,TOMBÉE
-,NEEDS A COMMANDER,,Chooser city badge,NECESITA COMANDANTE,PRECISA DE COMANDANTE,BESOIN D'UN COMMANDANT
-,COMING SOON,,Chooser locked map badge,MUY PRONTO,EM BREVE,BIENTÔT
-,{1:int} VOTE,,1 VOTE,{1:int} VOTO,{1:int} VOTO,{1:int} VOTE
-,{1:int} VOTES,,2 VOTES,{1:int} VOTOS,{1:int} VOTOS,{1:int} VOTES
-,BE THE KAIJU,,Side card and tutorial tab,SER EL KAIJU,SER O KAIJU,ÊTRE LE KAIJU
-,You are huge. Smash the cities and break their cores.,,Kaiju side card,Eres enorme. Destroza las ciudades y rompe sus núcleos.,Você é gigante. Destrua as cidades e quebre os núcleos.,Tu es géant. Écrase les villes et brise leurs cœurs.
-,BE A COMMANDER,,Side card and tutorial tab,SER COMANDANTE,SER COMANDANTE,ÊTRE COMMANDANT
-,Jump into the battle on {1:translate} right now!,,Jump into the battle on STORM ISLAND right now!,¡Salta a la batalla en {1:translate} ya mismo!,Entre na batalha em {1:translate} agora mesmo!,Saute dans la bataille sur {1:translate} tout de suite !
-,"Hold a city with guns, tanks and a jetpack.",,Commander side card,"Defiende una ciudad con cañones, tanques y jetpack.","Defenda uma cidade com canhões, tanques e jetpack.","Défends une ville avec canons, chars et jetpack."
-,NOT NOW,,Chooser cancel and queue leave button,AHORA NO,AGORA NÃO,PAS MAINTENANT
-,BACK,,Back button,VOLVER,VOLTAR,RETOUR
-,"While it stands, guns fire 20% faster",,Core perk long,"Mientras resista, los cañones disparan 20% más rápido","Enquanto resistir, canhões atiram 20% mais rápido","Tant qu'elle tient, les canons tirent 20% plus vite"
-,"While it stands, cities pay 35% more points",,Core perk long,"Mientras resista, las ciudades dan 35% más puntos","Enquanto resistir, cidades dão 35% mais pontos","Tant qu'elle tient, les villes donnent 35% de points en plus"
-,"While it stands, vehicles are 25% tougher and free ones return 2x faster",,Core perk long,"Mientras resista, los vehículos aguantan 25% más y los gratis vuelven 2x más rápido","Enquanto resistir, veículos aguentam 25% mais e os grátis voltam 2x mais rápido","Tant qu'elle tient, les véhicules sont 25% plus solides et les gratuits reviennent 2x plus vite"
-,"While it stands, cores heal a bit when hit",,Core perk long,"Mientras resista, los núcleos se curan un poco al recibir daño","Enquanto resistir, núcleos se curam um pouco ao levar dano","Tant qu'elle tient, les cœurs se réparent un peu quand on les touche"
-,All guns fire 20% faster,,Core perk short,Todos los cañones disparan 20% más rápido,Todos os canhões atiram 20% mais rápido,Tous les canons tirent 20% plus vite
-,All cities earn 35% more points,,Core perk short,Todas las ciudades ganan 35% más puntos,Todas as cidades ganham 35% mais pontos,Toutes les villes gagnent 35% de points en plus
-,All vehicles are 25% tougher,,Core perk short,Todos los vehículos aguantan 25% más,Todos os veículos aguentam 25% mais,Tous les véhicules sont 25% plus solides
-,All cores heal when hit,,Core perk short,Todos los núcleos se curan al recibir daño,Todos os núcleos se curam ao levar dano,Tous les cœurs se réparent sous les coups
-,WELCOME ABOARD,,Lobby idle queue title,¡BIENVENIDO!,BEM-VINDO!,BIENVENUE À BORD
-,YOU'RE NEXT!,,Queue active round title,¡VAS EN LA PRÓXIMA!,VOCÊ VAI NA PRÓXIMA!,TU ES LE PROCHAIN !
-,A GAME IS ON,,Active round spectator title,BATALLA EN CURSO,BATALHA EM ANDAMENTO,PARTIE EN COURS
-,WHO WILL BE THE KAIJU?,,Dice roll title,¿QUIÉN SERÁ EL KAIJU?,QUEM VAI SER O KAIJU?,QUI SERA LE KAIJU ?
-,YOU ARE {1}!,,YOU ARE BRONTIDE!,¡ERES {1}!,VOCÊ É {1}!,TU ES {1} !
-,YOU DEFEND {1:translate},,YOU DEFEND CENTRAL CITY,DEFIENDES {1:translate},VOCÊ DEFENDE {1:translate},TU DÉFENDS {1:translate}
-,{1} IS ON THE WAY,,BRONTIDE IS ON THE WAY,{1} ESTÁ EN CAMINO,{1} ESTÁ CHEGANDO,{1} ARRIVE
-,You want to defend {1:translate}.,,You want to defend Central City.,Quieres defender {1:translate}.,Você quer defender {1:translate}.,Tu veux défendre {1:translate}.
-,You want to be a commander.,,Queue wish,Quieres ser comandante.,Você quer ser comandante.,Tu veux être commandant.
-,You want to be {1}.,,You want to be Brontide.,Quieres ser {1}.,Você quer ser {1}.,Tu veux être {1}.
+LEFT STICK : bouger   {1} : choisir   {2} : retour","Jede Stadt hilft dem ganzen Team, solange ihr Kern steht.
+Wollen zwei dieselbe, entscheidet das Los.
+LEFT STICK: bewegen   {1}: wählen   {2}: zurück"
+,{1:int} PLAYERS,,3 PLAYERS,{1:int} JUGADORES,{1:int} JOGADORES,{1:int} JOUEURS,{1:int} SPIELER
+,NOT IN THIS BATTLE,,Chooser city badge,FUERA DE ESTA BATALLA,FORA DESTA BATALHA,ABSENTE CE TOUR-CI,NICHT IN DIESER RUNDE
+,FALLEN,,Chooser city badge,CAÍDA,CAÍDA,TOMBÉE,GEFALLEN
+,NEEDS A COMMANDER,,Chooser city badge,NECESITA COMANDANTE,PRECISA DE COMANDANTE,BESOIN D'UN COMMANDANT,BRAUCHT KOMMANDANT
+,COMING SOON,,Chooser locked map badge,MUY PRONTO,EM BREVE,BIENTÔT,BALD DA
+,{1:int} VOTE,,1 VOTE,{1:int} VOTO,{1:int} VOTO,{1:int} VOTE,{1:int} STIMME
+,{1:int} VOTES,,2 VOTES,{1:int} VOTOS,{1:int} VOTOS,{1:int} VOTES,{1:int} STIMMEN
+,BE THE KAIJU,,Side card and tutorial tab,SER EL KAIJU,SER O KAIJU,ÊTRE LE KAIJU,SEI DER KAIJU
+,You are huge. Smash the cities and break their cores.,,Kaiju side card,Eres enorme. Destroza las ciudades y rompe sus núcleos.,Você é gigante. Destrua as cidades e quebre os núcleos.,Tu es géant. Écrase les villes et brise leurs cœurs.,Du bist riesig. Zerstöre die Städte und brich ihre Kerne.
+,BE A COMMANDER,,Side card and tutorial tab,SER COMANDANTE,SER COMANDANTE,ÊTRE COMMANDANT,SEI KOMMANDANT
+,Jump into the battle on {1:translate} right now!,,Jump into the battle on STORM ISLAND right now!,¡Salta a la batalla en {1:translate} ya mismo!,Entre na batalha em {1:translate} agora mesmo!,Saute dans la bataille sur {1:translate} tout de suite !,Spring jetzt sofort in den Kampf auf {1:translate}!
+,"Hold a city with guns, tanks and a jetpack.",,Commander side card,"Defiende una ciudad con cañones, tanques y jetpack.","Defenda uma cidade com canhões, tanques e jetpack.","Défends une ville avec canons, chars et jetpack.","Verteidige eine Stadt mit Geschützen, Panzern und Jetpack."
+,NOT NOW,,Chooser cancel and queue leave button,AHORA NO,AGORA NÃO,PAS MAINTENANT,NICHT JETZT
+,BACK,,Back button,VOLVER,VOLTAR,RETOUR,ZURÜCK
+,"While it stands, guns fire 20% faster",,Core perk long,"Mientras resista, los cañones disparan 20% más rápido","Enquanto resistir, canhões atiram 20% mais rápido","Tant qu'elle tient, les canons tirent 20% plus vite","Solange sie steht, feuern Geschütze 20% schneller"
+,"While it stands, cities pay 35% more points",,Core perk long,"Mientras resista, las ciudades dan 35% más puntos","Enquanto resistir, cidades dão 35% mais pontos","Tant qu'elle tient, les villes donnent 35% de points en plus","Solange sie steht, geben Städte 35% mehr Punkte"
+,"While it stands, vehicles are 25% tougher and free ones return 2x faster",,Core perk long,"Mientras resista, los vehículos aguantan 25% más y los gratis vuelven 2x más rápido","Enquanto resistir, veículos aguentam 25% mais e os grátis voltam 2x mais rápido","Tant qu'elle tient, les véhicules sont 25% plus solides et les gratuits reviennent 2x plus vite","Solange sie steht, halten Fahrzeuge 25% mehr aus und gratis Fahrzeuge kehren 2x schneller zurück"
+,"While it stands, cores heal a bit when hit",,Core perk long,"Mientras resista, los núcleos se curan un poco al recibir daño","Enquanto resistir, núcleos se curam um pouco ao levar dano","Tant qu'elle tient, les cœurs se réparent un peu quand on les touche","Solange sie steht, heilen Kerne bei Treffern leicht"
+,All guns fire 20% faster,,Core perk short,Todos los cañones disparan 20% más rápido,Todos os canhões atiram 20% mais rápido,Tous les canons tirent 20% plus vite,Alle Geschütze feuern 20% schneller
+,All cities earn 35% more points,,Core perk short,Todas las ciudades ganan 35% más puntos,Todas as cidades ganham 35% mais pontos,Toutes les villes gagnent 35% de points en plus,Alle Städte bringen 35% mehr Punkte
+,All vehicles are 25% tougher,,Core perk short,Todos los vehículos aguantan 25% más,Todos os veículos aguentam 25% mais,Tous les véhicules sont 25% plus solides,Alle Fahrzeuge halten 25% mehr aus
+,All cores heal when hit,,Core perk short,Todos los núcleos se curan al recibir daño,Todos os núcleos se curam ao levar dano,Tous les cœurs se réparent sous les coups,Alle Kerne heilen bei Treffern
+,WELCOME ABOARD,,Lobby idle queue title,¡BIENVENIDO!,BEM-VINDO!,BIENVENUE À BORD,WILLKOMMEN AN BORD
+,YOU'RE NEXT!,,Queue active round title,¡VAS EN LA PRÓXIMA!,VOCÊ VAI NA PRÓXIMA!,TU ES LE PROCHAIN !,DU BIST ALS NÄCHSTES DRAN!
+,A GAME IS ON,,Active round spectator title,BATALLA EN CURSO,BATALHA EM ANDAMENTO,PARTIE EN COURS,EIN KAMPF LÄUFT
+,WHO WILL BE THE KAIJU?,,Dice roll title,¿QUIÉN SERÁ EL KAIJU?,QUEM VAI SER O KAIJU?,QUI SERA LE KAIJU ?,WER WIRD DER KAIJU?
+,YOU ARE {1}!,,YOU ARE BRONTIDE!,¡ERES {1}!,VOCÊ É {1}!,TU ES {1} !,DU BIST {1}!
+,YOU DEFEND {1:translate},,YOU DEFEND CENTRAL CITY,DEFIENDES {1:translate},VOCÊ DEFENDE {1:translate},TU DÉFENDS {1:translate},DU VERTEIDIGST {1:translate}
+,{1} IS ON THE WAY,,BRONTIDE IS ON THE WAY,{1} ESTÁ EN CAMINO,{1} ESTÁ CHEGANDO,{1} ARRIVE,{1} IST UNTERWEGS
+,You want to defend {1:translate}.,,You want to defend Central City.,Quieres defender {1:translate}.,Você quer defender {1:translate}.,Tu veux défendre {1:translate}.,Du willst {1:translate} verteidigen.
+,You want to be a commander.,,Queue wish,Quieres ser comandante.,Você quer ser comandante.,Tu veux être commandant.,Du willst Kommandant sein.
+,You want to be {1}.,,You want to be Brontide.,Quieres ser {1}.,Você quer ser {1}.,Tu veux être {1}.,Du willst {1} sein.
 ,"You want to defend {1:translate}.
 Your vote: {2:translate}.",,Queue body,"Quieres defender {1:translate}.
 Tu voto: {2:translate}.","Você quer defender {1:translate}.
 Seu voto: {2:translate}.","Tu veux défendre {1:translate}.
-Ton vote : {2:translate}."
+Ton vote : {2:translate}.","Du willst {1:translate} verteidigen.
+Deine Stimme: {2:translate}."
 ,"You want to be a commander.
 Your vote: {1:translate}.",,Queue body,"Quieres ser comandante.
 Tu voto: {1:translate}.","Você quer ser comandante.
 Seu voto: {1:translate}.","Tu veux être commandant.
-Ton vote : {1:translate}."
+Ton vote : {1:translate}.","Du willst Kommandant sein.
+Deine Stimme: {1:translate}."
 ,"You want to be {1}.
 Your vote: {2:translate}.",,Queue body,"Quieres ser {1}.
 Tu voto: {2:translate}.","Você quer ser {1}.
 Seu voto: {2:translate}.","Tu veux être {1}.
-Ton vote : {2:translate}."
-,Getting ready...,,Queue footer,Preparando...,Preparando...,Préparation...
-,Building {1:translate}...,,Building THE DEEP...,Creando {1:translate}...,Montando {1:translate}...,Création de {1:translate}...
-,Starts in {1:int}s,,Starts in 12s,Empieza en {1:int}s,Começa em {1:int}s,Départ dans {1:int}s
-,Ends in {1},,Ends in 5:42,Termina en {1},Termina em {1},Fin dans {1}
-,"Step on the glowing pad to join in, or stay here and watch.",,Queue body,"Pisa la plataforma brillante para unirte, o quédate aquí a mirar.","Pise na plataforma brilhante para entrar, ou fique aqui assistindo.","Monte sur le socle lumineux pour jouer, ou reste ici pour regarder."
-,Step on the glowing pad to play. Or take a look around first.,,Queue body,"Pisa la plataforma brillante para jugar, o date una vuelta primero.","Pise na plataforma brilhante para jogar, ou dê uma olhada antes.","Monte sur le socle lumineux pour jouer, ou visite d'abord."
-,This game is full. You go first in the next one.,,Spectator overflow body,Esta partida está llena. Entras primero en la próxima.,Esta partida está cheia. Você entra primeiro na próxima.,Cette partie est pleine. Tu passes premier à la suivante.
-,Look through a scope on the glass deck to watch.,,Spectator body,Mira por un visor en la terraza de cristal para verla.,Olhe por um visor no mirante de vidro para assistir.,Regarde dans une lunette sur la terrasse de verre.
-,Step on the glowing pad and choose COMMANDER to jump in now!,,Late-join prompt,¡Pisa la plataforma brillante y elige COMANDANTE para entrar ya!,Pise na plataforma brilhante e escolha COMANDANTE para entrar já!,Monte sur le socle et choisis COMMANDANT pour entrer tout de suite !
-,Step on the glowing pad to be in the next one.,,Wait for next round prompt,Pisa la plataforma brillante para jugar la próxima.,Pise na plataforma brilhante para jogar a próxima.,Monte sur le socle lumineux pour la prochaine partie.
-,CHANGE,,Queue change pick button,CAMBIAR,MUDAR,CHANGER
-,{1} WANTS TO PLAY!,,Alex WANTS TO PLAY!,¡{1} QUIERE JUGAR!,{1} QUER JOGAR!,{1} VEUT JOUER !
-,{1} WANT TO PLAY!,,Alex and Sam WANT TO PLAY!,¡{1} QUIEREN JUGAR!,{1} QUEREM JOGAR!,{1} VEULENT JOUER !
-,{1} still choosing. {2:int}s,,Alex still choosing. 8s,{1} aún está eligiendo. {2:int}s,{1} ainda escolhendo. {2:int}s,{1} choisit encore. {2:int}s
-,The computer plays {1}. Starts in {2:int}s,,The computer plays Brontide. Starts in 5s,La IA controla a {1}. Empieza en {2:int}s,A IA joga de {1}. Começa em {2:int}s,L'IA joue {1}. Départ dans {2:int}s
-,{1} is {2}. Starts in {3:int}s,,Alex is Brontide. Starts in 5s,{1} es {2}. Empieza en {3:int}s,{1} é {2}. Começa em {3:int}s,{1} joue {2}. Départ dans {3:int}s
-,1.  Smash buildings for energy. Use it to evolve and call your pack.,,Kaiju briefing 1,1.  Destroza edificios para conseguir energía. Úsala para evolucionar y llamar a tu manada.,1.  Destrua prédios para ganhar energia. Use para evoluir e chamar seu bando.,1.  Écrase des bâtiments pour l'énergie. Utilise-la pour évoluer et appeler ta meute.
-,2.  March into a city and break its glowing core.,,Kaiju briefing 2,2.  Entra en una ciudad y rompe su núcleo brillante.,2.  Entre numa cidade e quebre o núcleo brilhante.,2.  Entre dans une ville et brise son cœur brillant.
-,3.  Break the core before time runs out to win.,,Kaiju briefing 3 (1 city),3.  Rompe el núcleo antes de que se acabe el tiempo para ganar.,3.  Quebre o núcleo antes do tempo acabar para vencer.,3.  Brise le cœur avant la fin du chrono pour gagner.
-,3.  Break all {1:int} cores before time runs out to win.,,Kaiju briefing 3 (multi),3.  Rompe los {1:int} núcleos antes de que se acabe el tiempo para ganar.,3.  Quebre os {1:int} núcleos antes do tempo acabar para vencer.,3.  Brise les {1:int} cœurs avant la fin du chrono pour gagner.
-,1.  Stand in the rings to capture your factory and guns.,,Commander briefing 1,1.  Entra en los aros para capturar tu fábrica y cañones.,1.  Fique nos anéis para capturar sua fábrica e seus canhões.,1.  Entre dans les anneaux pour capturer ton usine et tes canons.
-,"2.  Drive tanks, fly to rooftops, shoot the kaiju's glowing spots.",,Commander briefing 2,"2.  Conduce tanques, vuela a los tejados y dispara a los puntos brillantes del kaiju.","2.  Dirija tanques, voe até telhados e atire nos pontos brilhantes do kaiju.","2.  Conduis des chars, vole sur les toits, tire sur les points brillants du kaiju."
-,"3.  Beat the kaiju, or hold {1:translate} until time runs out.",,Commander briefing 3,"3.  Vence al kaiju, o defiende {1:translate} hasta que se acabe el tiempo.","3.  Derrote o kaiju, ou segure {1:translate} até o tempo acabar.","3.  Bats le kaiju, ou tiens {1:translate} jusqu'à la fin du chrono."
-,WATCHING {1:translate},,WATCHING CENTRAL CITY,VIENDO {1:translate},VENDO {1:translate},VUE : {1:translate}
-,NEXT VIEW,,Spectate next camera button,SIGUIENTE VISTA,PRÓXIMA CÂMERA,VUE SUIVANTE
-,BACK TO THE LOBBY,,Stop spectating button,VOLVER AL LOBBY,VOLTAR AO LOBBY,RETOUR AU HALL
-,GET READY,,Top bar initial stage,PREPÁRATE,PREPARE-SE,PRÉPARE-TOI
-,PREPARE,,Top bar mobilisation stage,PREPARACIÓN,PREPARAÇÃO,PRÉPARATION
-,FIGHT,,Top bar siege stage,BATALLA,LUTA,COMBAT
-,RESULTS,,Top bar results stage,RESULTADOS,RESULTADOS,RÉSULTATS
-,CORES BROKEN: {1:int}/{2:int},,CORES BROKEN: 2/4,NÚCLEOS ROTOS: {1:int}/{2:int},NÚCLEOS QUEBRADOS: {1:int}/{2:int},CŒURS BRISÉS : {1:int}/{2:int}
-,YOUR CORE: DESTROYED,,Top bar fallen core,TU NÚCLEO: DESTRUIDO,SEU NÚCLEO: DESTRUÍDO,TON CŒUR : DÉTRUIT
-,YOUR CORE: {1:int}%,,YOUR CORE: 85%,TU NÚCLEO: {1:int}%,SEU NÚCLEO: {1:int}%,TON CŒUR : {1:int}%
-,YOUR HEALTH: {1:int}%,,YOUR HEALTH: 75%,TU SALUD: {1:int}%,SUA VIDA: {1:int}%,TA SANTÉ : {1:int}%
-,{1:translate}: {2:int}%,,ARC POWER PLANT: 80%,{1:translate}: {2:int}%,{1:translate}: {2:int}%,{1:translate} : {2:int}%
-,SETTINGS,,Settings header and action label,AJUSTES,AJUSTES,OPTIONS
-,SETTINGS   ({1} TO CLOSE),,SETTINGS   (B TO CLOSE),AJUSTES   ({1} PARA CERRAR),AJUSTES   ({1} PARA FECHAR),OPTIONS   ({1} POUR FERMER)
-,Reduced Effects: OFF,,Settings toggle,Efectos reducidos: NO,Menos efeitos: NÃO,Effets réduits : NON
-,Reduced Effects: ON,,Settings toggle,Efectos reducidos: SÍ,Menos efeitos: SIM,Effets réduits : OUI
-,Sound: OFF,,Settings toggle,Sonido: NO,Som: NÃO,Son : NON
-,Sound: {1:int}%,,Sound: 100%,Sonido: {1:int}%,Som: {1:int}%,Son : {1:int}%
-,Show me what to do: ON,,Settings toggle,Guía de ayuda: SÍ,Guia na tela: SIM,Guide d'aide : OUI
-,Show me what to do: OFF,,Settings toggle,Guía de ayuda: NO,Guia na tela: NÃO,Guide d'aide : NON
-,LEAVE THE BATTLE,,Settings leave button,SALIR DE LA BATALLA,SAIR DA BATALHA,QUITTER LA BATAILLE
-,You are in the lobby,,Settings leave button disabled,Estás en el lobby,Você está no lobby,Tu es dans le hall
-,SURE? PRESS AGAIN TO LEAVE,,Settings leave confirm,¿SEGURO? PULSA OTRA VEZ PARA SALIR,CERTEZA? APERTE DE NOVO PARA SAIR,SÛR ? APPUIE ENCORE POUR QUITTER
+Ton vote : {2:translate}.","Du willst {1} sein.
+Deine Stimme: {2:translate}."
+,Getting ready...,,Queue footer,Preparando...,Preparando...,Préparation...,Wird vorbereitet...
+,Building {1:translate}...,,Building THE DEEP...,Creando {1:translate}...,Montando {1:translate}...,Création de {1:translate}...,{1:translate} wird aufgebaut...
+,Starts in {1:int}s,,Starts in 12s,Empieza en {1:int}s,Começa em {1:int}s,Départ dans {1:int}s,Start in {1:int}s
+,Ends in {1},,Ends in 5:42,Termina en {1},Termina em {1},Fin dans {1},Ende in {1}
+,"Step on the glowing pad to join in, or stay here and watch.",,Queue body,"Pisa la plataforma brillante para unirte, o quédate aquí a mirar.","Pise na plataforma brilhante para entrar, ou fique aqui assistindo.","Monte sur le socle lumineux pour jouer, ou reste ici pour regarder.","Tritt auf das Leuchtfeld zum Mitspielen, oder bleib hier und schau zu."
+,Step on the glowing pad to play. Or take a look around first.,,Queue body,"Pisa la plataforma brillante para jugar, o date una vuelta primero.","Pise na plataforma brilhante para jogar, ou dê uma olhada antes.","Monte sur le socle lumineux pour jouer, ou visite d'abord.","Tritt auf das Leuchtfeld zum Spielen, oder schau dich erst um."
+,This game is full. You go first in the next one.,,Spectator overflow body,Esta partida está llena. Entras primero en la próxima.,Esta partida está cheia. Você entra primeiro na próxima.,Cette partie est pleine. Tu passes premier à la suivante.,Diese Runde ist voll. In der nächsten bist du zuerst dran.
+,Look through a scope on the glass deck to watch.,,Spectator body,Mira por un visor en la terraza de cristal para verla.,Olhe por um visor no mirante de vidro para assistir.,Regarde dans une lunette sur la terrasse de verre.,"Schau durch ein Fernrohr auf dem Glasdeck, um zuzusehen."
+,Step on the glowing pad and choose COMMANDER to jump in now!,,Late-join prompt,¡Pisa la plataforma brillante y elige COMANDANTE para entrar ya!,Pise na plataforma brilhante e escolha COMANDANTE para entrar já!,Monte sur le socle et choisis COMMANDANT pour entrer tout de suite !,"Tritt auf das Leuchtfeld und wähle KOMMANDANT, um sofort einzusteigen!"
+,Step on the glowing pad to be in the next one.,,Wait for next round prompt,Pisa la plataforma brillante para jugar la próxima.,Pise na plataforma brilhante para jogar a próxima.,Monte sur le socle lumineux pour la prochaine partie.,Tritt auf das Leuchtfeld für die nächste Runde.
+,CHANGE,,Queue change pick button,CAMBIAR,MUDAR,CHANGER,ÄNDERN
+,{1} WANTS TO PLAY!,,Alex WANTS TO PLAY!,¡{1} QUIERE JUGAR!,{1} QUER JOGAR!,{1} VEUT JOUER !,{1} WILL SPIELEN!
+,{1} WANT TO PLAY!,,Alex and Sam WANT TO PLAY!,¡{1} QUIEREN JUGAR!,{1} QUEREM JOGAR!,{1} VEULENT JOUER !,{1} WOLLEN SPIELEN!
+,{1} still choosing. {2:int}s,,Alex still choosing. 8s,{1} aún está eligiendo. {2:int}s,{1} ainda escolhendo. {2:int}s,{1} choisit encore. {2:int}s,{1} wählt noch. {2:int}s
+,The computer plays {1}. Starts in {2:int}s,,The computer plays Brontide. Starts in 5s,La IA controla a {1}. Empieza en {2:int}s,A IA joga de {1}. Começa em {2:int}s,L'IA joue {1}. Départ dans {2:int}s,Die KI spielt {1}. Start in {2:int}s
+,{1} is {2}. Starts in {3:int}s,,Alex is Brontide. Starts in 5s,{1} es {2}. Empieza en {3:int}s,{1} é {2}. Começa em {3:int}s,{1} joue {2}. Départ dans {3:int}s,{1} ist {2}. Start in {3:int}s
+,1.  Smash buildings for energy. Use it to evolve and call your pack.,,Kaiju briefing 1,1.  Destroza edificios para conseguir energía. Úsala para evolucionar y llamar a tu manada.,1.  Destrua prédios para ganhar energia. Use para evoluir e chamar seu bando.,1.  Écrase des bâtiments pour l'énergie. Utilise-la pour évoluer et appeler ta meute.,1.  Zerstöre Gebäude für Energie. Nutze sie zum Entwickeln und für dein Rudel.
+,2.  March into a city and break its glowing core.,,Kaiju briefing 2,2.  Entra en una ciudad y rompe su núcleo brillante.,2.  Entre numa cidade e quebre o núcleo brilhante.,2.  Entre dans une ville et brise son cœur brillant.,2.  Marschier in eine Stadt und brich ihren leuchtenden Kern.
+,3.  Break the core before time runs out to win.,,Kaiju briefing 3 (1 city),3.  Rompe el núcleo antes de que se acabe el tiempo para ganar.,3.  Quebre o núcleo antes do tempo acabar para vencer.,3.  Brise le cœur avant la fin du chrono pour gagner.,"3.  Brich den Kern vor Ablauf der Zeit, um zu gewinnen."
+,3.  Break all {1:int} cores before time runs out to win.,,Kaiju briefing 3 (multi),3.  Rompe los {1:int} núcleos antes de que se acabe el tiempo para ganar.,3.  Quebre os {1:int} núcleos antes do tempo acabar para vencer.,3.  Brise les {1:int} cœurs avant la fin du chrono pour gagner.,"3.  Brich alle {1:int} Kerne vor Ablauf der Zeit, um zu gewinnen."
+,1.  Stand in the rings to capture your factory and guns.,,Commander briefing 1,1.  Entra en los aros para capturar tu fábrica y cañones.,1.  Fique nos anéis para capturar sua fábrica e seus canhões.,1.  Entre dans les anneaux pour capturer ton usine et tes canons.,"1.  Stell dich in die Ringe, um Fabrik und Geschütze zu erobern."
+,"2.  Drive tanks, fly to rooftops, shoot the kaiju's glowing spots.",,Commander briefing 2,"2.  Conduce tanques, vuela a los tejados y dispara a los puntos brillantes del kaiju.","2.  Dirija tanques, voe até telhados e atire nos pontos brilhantes do kaiju.","2.  Conduis des chars, vole sur les toits, tire sur les points brillants du kaiju.","2.  Fahr Panzer, flieg auf Dächer, schieß auf die Leuchtpunkte des Kaiju."
+,"3.  Beat the kaiju, or hold {1:translate} until time runs out.",,Commander briefing 3,"3.  Vence al kaiju, o defiende {1:translate} hasta que se acabe el tiempo.","3.  Derrote o kaiju, ou segure {1:translate} até o tempo acabar.","3.  Bats le kaiju, ou tiens {1:translate} jusqu'à la fin du chrono.","3.  Besiege den Kaiju, oder halte {1:translate} bis die Zeit abläuft."
+,WATCHING {1:translate},,WATCHING CENTRAL CITY,VIENDO {1:translate},VENDO {1:translate},VUE : {1:translate},ANSICHT: {1:translate}
+,NEXT VIEW,,Spectate next camera button,SIGUIENTE VISTA,PRÓXIMA CÂMERA,VUE SUIVANTE,NÄCHSTE ANSICHT
+,BACK TO THE LOBBY,,Stop spectating button,VOLVER AL LOBBY,VOLTAR AO LOBBY,RETOUR AU HALL,ZURÜCK ZUR LOBBY
+,GET READY,,Top bar initial stage,PREPÁRATE,PREPARE-SE,PRÉPARE-TOI,MACH DICH BEREIT
+,PREPARE,,Top bar mobilisation stage,PREPARACIÓN,PREPARAÇÃO,PRÉPARATION,VORBEREITUNG
+,FIGHT,,Top bar siege stage,BATALLA,LUTA,COMBAT,KAMPF
+,RESULTS,,Top bar results stage,RESULTADOS,RESULTADOS,RÉSULTATS,ERGEBNIS
+,CORES BROKEN: {1:int}/{2:int},,CORES BROKEN: 2/4,NÚCLEOS ROTOS: {1:int}/{2:int},NÚCLEOS QUEBRADOS: {1:int}/{2:int},CŒURS BRISÉS : {1:int}/{2:int},ZERSTÖRTE KERNE: {1:int}/{2:int}
+,YOUR CORE: DESTROYED,,Top bar fallen core,TU NÚCLEO: DESTRUIDO,SEU NÚCLEO: DESTRUÍDO,TON CŒUR : DÉTRUIT,DEIN KERN: ZERSTÖRT
+,YOUR CORE: {1:int}%,,YOUR CORE: 85%,TU NÚCLEO: {1:int}%,SEU NÚCLEO: {1:int}%,TON CŒUR : {1:int}%,DEIN KERN: {1:int}%
+,YOUR HEALTH: {1:int}%,,YOUR HEALTH: 75%,TU SALUD: {1:int}%,SUA VIDA: {1:int}%,TA SANTÉ : {1:int}%,DEINE KP: {1:int}%
+,{1:translate}: {2:int}%,,ARC POWER PLANT: 80%,{1:translate}: {2:int}%,{1:translate}: {2:int}%,{1:translate} : {2:int}%,{1:translate}: {2:int}%
+,SETTINGS,,Settings header and action label,AJUSTES,AJUSTES,OPTIONS,OPTIONEN
+,SETTINGS   ({1} TO CLOSE),,SETTINGS   (B TO CLOSE),AJUSTES   ({1} PARA CERRAR),AJUSTES   ({1} PARA FECHAR),OPTIONS   ({1} POUR FERMER),OPTIONEN   ({1} ZUM SCHLIESSEN)
+,Reduced Effects: OFF,,Settings toggle,Efectos reducidos: NO,Menos efeitos: NÃO,Effets réduits : NON,Weniger Effekte: AUS
+,Reduced Effects: ON,,Settings toggle,Efectos reducidos: SÍ,Menos efeitos: SIM,Effets réduits : OUI,Weniger Effekte: AN
+,Sound: OFF,,Settings toggle,Sonido: NO,Som: NÃO,Son : NON,Ton: AUS
+,Sound: {1:int}%,,Sound: 100%,Sonido: {1:int}%,Som: {1:int}%,Son : {1:int}%,Ton: {1:int}%
+,Show me what to do: ON,,Settings toggle,Guía de ayuda: SÍ,Guia na tela: SIM,Guide d'aide : OUI,Spieltipps: AN
+,Show me what to do: OFF,,Settings toggle,Guía de ayuda: NO,Guia na tela: NÃO,Guide d'aide : NON,Spieltipps: AUS
+,LEAVE THE BATTLE,,Settings leave button,SALIR DE LA BATALLA,SAIR DA BATALHA,QUITTER LA BATAILLE,KAMPF VERLASSEN
+,You are in the lobby,,Settings leave button disabled,Estás en el lobby,Você está no lobby,Tu es dans le hall,Du bist in der Lobby
+,SURE? PRESS AGAIN TO LEAVE,,Settings leave confirm,¿SEGURO? PULSA OTRA VEZ PARA SALIR,CERTEZA? APERTE DE NOVO PARA SAIR,SÛR ? APPUIE ENCORE POUR QUITTER,SICHER? NOCHMAL DRÜCKEN
 ,"Left thumb: move. Drag with the right: look.
 Tap the round buttons to attack.",,Touch controls summary,"Pulgar izquierdo: mover. Arrastra con el derecho: mirar.
 Toca los botones redondos para atacar.","Polegar esquerdo: mover. Arraste com o direito: olhar.
 Toque nos botões redondos para atacar.","Pouce gauche : bouger. Glisse à droite : regarder.
-Touche les boutons ronds pour attaquer."
-,ROUND OVER,,Results neutral title,FIN DE LA RONDA,FIM DA RODADA,FIN DE MANCHE
-,YOU WON!,,Results victory title,¡GANASTE!,VOCÊ VENCEU!,VICTOIRE !
-,THE KAIJU WON,,Results kaiju win,GANÓ EL KAIJU,O KAIJU VENCEU,LE KAIJU A GAGNÉ
-,THE COMMANDERS WON,,Results defenders win,GANARON LOS COMANDANTES,OS COMANDANTES VENCERAM,LES COMMANDANTS ONT GAGNÉ
-,PLAY AGAIN,,Results replay button,JUGAR OTRA VEZ,JOGAR DE NOVO,REJOUER
-,You're in the next game!,,Results queued footer,¡Entras en la próxima partida!,Você já está na próxima partida!,Tu es dans la prochaine partie !
-,Or step on the glowing pad to change sides.,,Results footer,O pisa la plataforma brillante para cambiar de bando.,Ou pise na plataforma brilhante para trocar de lado.,Ou monte sur le socle pour changer de camp.
-,Every core is down!,,Win reason,¡Todos los núcleos cayeron!,Todos os núcleos caíram!,Tous les cœurs sont tombés !
-,Time ran out! A core survived!,,Win reason,¡Se acabó el tiempo! ¡Un núcleo resistió!,Acabou o tempo! Um núcleo resistiu!,Temps écoulé ! Un cœur a tenu !
-,Kaiju defeated!,,Win reason,¡Kaiju derrotado!,Kaiju derrotado!,Kaiju vaincu !
-,The kaiju left the game.,,Win reason,El kaiju abandonó la partida.,O kaiju saiu da partida.,Le kaiju a quitté la partie.
-,The kaiju gave up!,,Win reason,¡El kaiju se rindió!,O kaiju desistiu!,Le kaiju a abandonné !
-,Next round will be a bit harder.,,Solo difficulty notice,La próxima ronda será un poco más difícil.,A próxima rodada vai ser um pouco mais difícil.,La prochaine manche sera un peu plus dure.
-,Next round will be a bit easier.,,Solo difficulty notice,La próxima ronda será un poco más fácil.,A próxima rodada vai ser um pouco mais fácil.,La prochaine manche sera un peu plus simple.
-,STILL THERE?,,AFK warning title,¿SIGUES AHÍ?,AINDA AÍ?,TU ES LÀ ?
+Touche les boutons ronds pour attaquer.","Linker Daumen: bewegen. Rechts wischen: umsehen.
+Tipp die runden Tasten zum Angreifen."
+,ROUND OVER,,Results neutral title,FIN DE LA RONDA,FIM DA RODADA,FIN DE MANCHE,RUNDE VORBEI
+,YOU WON!,,Results victory title,¡GANASTE!,VOCÊ VENCEU!,VICTOIRE !,DU HAST GEWONNEN!
+,THE KAIJU WON,,Results kaiju win,GANÓ EL KAIJU,O KAIJU VENCEU,LE KAIJU A GAGNÉ,DER KAIJU HAT GEWONNEN
+,THE COMMANDERS WON,,Results defenders win,GANARON LOS COMANDANTES,OS COMANDANTES VENCERAM,LES COMMANDANTS ONT GAGNÉ,DIE KOMMANDANTEN HABEN GEWONNEN
+,PLAY AGAIN,,Results replay button,JUGAR OTRA VEZ,JOGAR DE NOVO,REJOUER,NOCHMAL SPIELEN
+,You're in the next game!,,Results queued footer,¡Entras en la próxima partida!,Você já está na próxima partida!,Tu es dans la prochaine partie !,Du bist in der nächsten Runde!
+,Or step on the glowing pad to change sides.,,Results footer,O pisa la plataforma brillante para cambiar de bando.,Ou pise na plataforma brilhante para trocar de lado.,Ou monte sur le socle pour changer de camp.,"Oder tritt aufs Leuchtfeld, um die Seite zu wechseln."
+,Every core is down!,,Win reason,¡Todos los núcleos cayeron!,Todos os núcleos caíram!,Tous les cœurs sont tombés !,Alle Kerne sind zerstört!
+,Time ran out! A core survived!,,Win reason,¡Se acabó el tiempo! ¡Un núcleo resistió!,Acabou o tempo! Um núcleo resistiu!,Temps écoulé ! Un cœur a tenu !,Zeit um! Ein Kern hat überlebt!
+,Kaiju defeated!,,Win reason,¡Kaiju derrotado!,Kaiju derrotado!,Kaiju vaincu !,Kaiju besiegt!
+,The kaiju left the game.,,Win reason,El kaiju abandonó la partida.,O kaiju saiu da partida.,Le kaiju a quitté la partie.,Der Kaiju hat das Spiel verlassen.
+,The kaiju gave up!,,Win reason,¡El kaiju se rindió!,O kaiju desistiu!,Le kaiju a abandonné !,Der Kaiju hat aufgegeben!
+,Next round will be a bit harder.,,Solo difficulty notice,La próxima ronda será un poco más difícil.,A próxima rodada vai ser um pouco mais difícil.,La prochaine manche sera un peu plus dure.,Die nächste Runde wird etwas schwerer.
+,Next round will be a bit easier.,,Solo difficulty notice,La próxima ronda será un poco más fácil.,A próxima rodada vai ser um pouco mais fácil.,La prochaine manche sera un peu plus simple.,Die nächste Runde wird etwas leichter.
+,STILL THERE?,,AFK warning title,¿SIGUES AHÍ?,AINDA AÍ?,TU ES LÀ ?,NOCH DA?
 ,"Tap the screen to keep playing.
 Back to the lobby in {1:int}.",,AFK warning touch,"Toca la pantalla para seguir jugando.
 Vuelves al lobby en {1:int}.","Toque na tela para continuar jogando.
 Volta ao lobby em {1:int}.","Touche l'écran pour continuer.
-Retour au hall dans {1:int}."
+Retour au hall dans {1:int}.","Tipp den Bildschirm an, um weiterzuspielen.
+Zurück zur Lobby in {1:int}."
 ,"Press anything to keep playing.
 Back to the lobby in {1:int}.",,AFK warning keyboard/pad,"Pulsa cualquier botón para seguir jugando.
 Vuelves al lobby en {1:int}.","Aperte qualquer botão para continuar.
 Volta ao lobby em {1:int}.","Appuie sur une touche pour continuer.
-Retour au hall dans {1:int}."
-,YOU ARE DOWN,,Downed card title,HAS CAÍDO,VOCÊ CAIU,TU ES À TERRE
-,COMING BACK IN {1:translate},,COMING BACK IN CENTRAL CITY,VUELVES EN {1:translate},VOLTANDO EM {1:translate},RETOUR À {1:translate}
-,BACK IN {1:int},,BACK IN 15,VUELVES EN {1:int},VOLTA EM {1:int},RETOUR DANS {1:int}
-,HERE WE GO,,Respawn finished,¡ALLÁ VAMOS!,LÁ VAMOS NÓS,C'EST PARTI
-,GO HOME TO {1:translate},,GO HOME TO CENTRAL CITY,VOLVER A {1:translate},VOLTAR PARA {1:translate},RENTRER À {1:translate}
-,HELP {1:translate} INSTEAD,,HELP AZURE HARBOUR INSTEAD,AYUDAR A {1:translate},AJUDAR {1:translate},AIDER {1:translate}
-,Your guns and tanks fight on without you.,,Downed tip,Tus cañones y tanques siguen peleando sin ti.,Seus canhões e tanques continuam lutando sem você.,Tes canons et chars continuent le combat sans toi.
-,A vehicle takes the hits for you. Get in one at your factory.,,Downed tip,Un vehículo recibe los golpes por ti. Súbete a uno en tu fábrica.,Um veículo segura os golpes por você. Pegue um na fábrica.,Un véhicule encaisse pour toi. Prends-en un à l'usine.
-,"Kaiju close in fast. Shoot from far away, or from a rooftop.",,Downed tip,El kaiju se acerca rápido. Dispara de lejos o desde un tejado.,O kaiju chega rápido. Atire de longe ou de um telhado.,Le kaiju approche vite. Tire de loin ou depuis un toit.
-,Hit the glowing spots for much more damage.,,Downed tip,Dispara a los puntos brillantes para hacer mucho más daño.,Acerte os pontos brilhantes para causar muito mais dano.,Touche les points brillants pour bien plus de dégâts.
-,CORE LOST! PICK A NEW CITY,,Evacuation panel title,¡NÚCLEO CAÍDO! ELIGE OTRA CIUDAD,NÚCLEO CAIU! ESCOLHA OUTRA CIDADE,CŒUR PERDU ! CHOISIS UNE VILLE
+Retour au hall dans {1:int}.","Drück eine Taste, um weiterzuspielen.
+Zurück zur Lobby in {1:int}."
+,YOU ARE DOWN,,Downed card title,HAS CAÍDO,VOCÊ CAIU,TU ES À TERRE,DU BIST AUSGESCHALTET
+,COMING BACK IN {1:translate},,COMING BACK IN CENTRAL CITY,VUELVES EN {1:translate},VOLTANDO EM {1:translate},RETOUR À {1:translate},ZURÜCK IN {1:translate}
+,BACK IN {1:int},,BACK IN 15,VUELVES EN {1:int},VOLTA EM {1:int},RETOUR DANS {1:int},ZURÜCK IN {1:int}
+,HERE WE GO,,Respawn finished,¡ALLÁ VAMOS!,LÁ VAMOS NÓS,C'EST PARTI,LOS GEHT'S
+,GO HOME TO {1:translate},,GO HOME TO CENTRAL CITY,VOLVER A {1:translate},VOLTAR PARA {1:translate},RENTRER À {1:translate},ZURÜCK NACH {1:translate}
+,HELP {1:translate} INSTEAD,,HELP AZURE HARBOUR INSTEAD,AYUDAR A {1:translate},AJUDAR {1:translate},AIDER {1:translate},STATTDESSEN {1:translate} HELFEN
+,Your guns and tanks fight on without you.,,Downed tip,Tus cañones y tanques siguen peleando sin ti.,Seus canhões e tanques continuam lutando sem você.,Tes canons et chars continuent le combat sans toi.,Deine Geschütze und Panzer kämpfen ohne dich weiter.
+,A vehicle takes the hits for you. Get in one at your factory.,,Downed tip,Un vehículo recibe los golpes por ti. Súbete a uno en tu fábrica.,Um veículo segura os golpes por você. Pegue um na fábrica.,Un véhicule encaisse pour toi. Prends-en un à l'usine.,Ein Fahrzeug steckt Treffer für dich ein. Hol dir eins in der Fabrik.
+,"Kaiju close in fast. Shoot from far away, or from a rooftop.",,Downed tip,El kaiju se acerca rápido. Dispara de lejos o desde un tejado.,O kaiju chega rápido. Atire de longe ou de um telhado.,Le kaiju approche vite. Tire de loin ou depuis un toit.,Der Kaiju ist schnell da. Schieß aus der Ferne oder von einem Dach.
+,Hit the glowing spots for much more damage.,,Downed tip,Dispara a los puntos brillantes para hacer mucho más daño.,Acerte os pontos brilhantes para causar muito mais dano.,Touche les points brillants pour bien plus de dégâts.,Triff die Leuchtpunkte für viel mehr Schaden.
+,CORE LOST! PICK A NEW CITY,,Evacuation panel title,¡NÚCLEO CAÍDO! ELIGE OTRA CIUDAD,NÚCLEO CAIU! ESCOLHA OUTRA CIDADE,CŒUR PERDU ! CHOISIS UNE VILLE,KERN VERLOREN! WÄHL EINE NEUE STADT
 ,"JOIN {1:translate}  ({2:int}%)
 While it stands, guns fire 20% faster",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
 Mientras resista, los cañones disparan 20% más rápido","AJUDAR {1:translate}  ({2:int}%)
 Enquanto resistir, canhões atiram 20% mais rápido","AIDER {1:translate}  ({2:int}%)
-Tant qu'elle tient, les canons tirent 20% plus vite"
+Tant qu'elle tient, les canons tirent 20% plus vite","HILF {1:translate}  ({2:int}%)
+Solange sie steht, feuern Geschütze 20% schneller"
 ,"JOIN {1:translate}  ({2:int}%)
 While it stands, cities pay 35% more points",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
 Mientras resista, las ciudades dan 35% más puntos","AJUDAR {1:translate}  ({2:int}%)
 Enquanto resistir, cidades dão 35% mais pontos","AIDER {1:translate}  ({2:int}%)
-Tant qu'elle tient, les villes donnent 35% de points en plus"
+Tant qu'elle tient, les villes donnent 35% de points en plus","HILF {1:translate}  ({2:int}%)
+Solange sie steht, geben Städte 35% mehr Punkte"
 ,"JOIN {1:translate}  ({2:int}%)
 While it stands, vehicles are 25% tougher and free ones return 2x faster",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
 Mientras resista, los vehículos aguantan 25% más y los gratis vuelven 2x más rápido","AJUDAR {1:translate}  ({2:int}%)
 Enquanto resistir, veículos aguentam 25% mais e os grátis voltam 2x mais rápido","AIDER {1:translate}  ({2:int}%)
-Tant qu'elle tient, les véhicules sont 25% plus solides et les gratuits reviennent 2x plus vite"
+Tant qu'elle tient, les véhicules sont 25% plus solides et les gratuits reviennent 2x plus vite","HILF {1:translate}  ({2:int}%)
+Solange sie steht, halten Fahrzeuge 25% mehr aus und gratis Fahrzeuge kehren 2x schneller zurück"
 ,"JOIN {1:translate}  ({2:int}%)
 While it stands, cores heal a bit when hit",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
 Mientras resista, los núcleos se curan un poco al recibir daño","AJUDAR {1:translate}  ({2:int}%)
 Enquanto resistir, núcleos se curam um pouco ao levar dano","AIDER {1:translate}  ({2:int}%)
-Tant qu'elle tient, les cœurs se réparent un peu quand on les touche"
-,REPAIR CORE,,Core repair action,REPARAR NÚCLEO,REPARAR NÚCLEO,RÉPARER CŒUR
-,REPAIR IN {1:int}s,,REPAIR IN 12s,REPARA EN {1:int}s,REPARA EM {1:int}s,RÉPARE DANS {1:int}s
+Tant qu'elle tient, les cœurs se réparent un peu quand on les touche","HILF {1:translate}  ({2:int}%)
+Solange sie steht, heilen Kerne bei Treffern leicht"
+,REPAIR CORE,,Core repair action,REPARAR NÚCLEO,REPARAR NÚCLEO,RÉPARER CŒUR,KERN REPARIEREN
+,REPAIR IN {1:int}s,,REPAIR IN 12s,REPARA EN {1:int}s,REPARA EM {1:int}s,RÉPARE DANS {1:int}s,REPARATUR IN {1:int}s
 ,"REPAIR CORE
 NEEDS {1:int} POINTS",,"REPAIR CORE
 NEEDS 180 POINTS","REPARAR NÚCLEO
 NECESITA {1:int} PUNTOS","REPARAR NÚCLEO
 PRECISA DE {1:int} PONTOS","RÉPARER CŒUR
-COÛTE {1:int} POINTS"
+COÛTE {1:int} POINTS","KERN REPARIEREN
+KOSTET {1:int} PUNKTE"
 ,"REPAIR CORE
 GET CLOSER TO IT",,Core repair out of range,"REPARAR NÚCLEO
 ACÉRCATE MÁS","REPARAR NÚCLEO
 CHEGUE MAIS PERTO","RÉPARER CŒUR
-APPROCHE-TOI"
+APPROCHE-TOI","KERN REPARIEREN
+GEH NÄHER RAN"
 ,"REPAIR CORE
 GET OUT FIRST",,Core repair in vehicle,"REPARAR NÚCLEO
 BAJA PRIMERO","REPARAR NÚCLEO
 SAIA DO VEÍCULO","RÉPARER CŒUR
-SORS D'ABORD"
+SORS D'ABORD","KERN REPARIEREN
+STEIG ERST AUS"
 ,"REPAIR CORE
 {1:int} POINTS",,"REPAIR CORE
 180 POINTS","REPARAR NÚCLEO
 {1:int} PUNTOS","REPARAR NÚCLEO
 {1:int} PONTOS","RÉPARER CŒUR
-{1:int} POINTS"
+{1:int} POINTS","KERN REPARIEREN
+{1:int} PUNKTE"
 ,"{1}: REPAIR CORE
 {2:int} POINTS",,"H: REPAIR CORE
 180 POINTS","{1}: REPARAR NÚCLEO
 {2:int} PUNTOS","{1}: REPARAR NÚCLEO
 {2:int} PONTOS","{1} : RÉPARER CŒUR
-{2:int} POINTS"
-,FIRE,,Fire button,DISPARAR,ATIRAR,TIRER
-,AIM,,Aim button,APUNTAR,MIRAR,VISER
-,SWAP,,Swap weapon label,CAMBIAR,TROCAR,CHANGER
-,POINT,,Laser pointer fire button,SEÑALAR,APONTAR,POINTER
-,SMASH,,Kaiju basic attack,GOLPEAR,SOCAR,FRAPPER
-,CHARGE,,Kaiju charge attack,EMBESTIR,AVANÇAR,CHARGER
-,PACK,,Kaiju summon pack touch button,MANADA,BANDO,MEUTE
-,JETPACK (HOLD),,Jetpack control hint,JETPACK (MANTÉN),JETPACK (SEGURE),JETPACK (MAINT.)
-,UP,,Fly up button,SUBIR,SUBIR,MONTER
-,DOWN,,Fly down button,BAJAR,DESCER,DESCENDRE
-,GO,,Throttle hint,IR,IR,GO
-,GET OUT,,Exit vehicle button,SALIR,SAIR,SORTIR
-,GET OFF,,Exit turret button,BAJAR,SAIR,QUITTER
-,FLY,,Fly stick hint,VOLAR,VOAR,VOLER
-,DRIVE,,Drive tab and stick hint,CONDUCIR,DIRIGIR,CONDUIRE
-,MISSILES,,Gunship missiles button,MISILES,MÍSSEIS,MISSILES
-,MAP,,Map button/hint,MAPA,MAPA,CARTE
-,BUILD A GUN,,Gamepad build hint,PONER CAÑÓN,POR CANHÃO,POSER CANON
-,PLACE,,Place turret confirm,COLOCAR,COLOCAR,POSER
-,CANCEL,,Cancel placement,CANCELAR,CANCELAR,ANNULER
-,{1}: PLACE,,CLICK: PLACE,{1}: COLOCAR,{1}: COLOCAR,{1} : POSER
-,{1}: CANCEL,,X: CANCEL,{1}: CANCELAR,{1}: CANCELAR,{1} : ANNULER
-,BLASTER,,Weapon short button,BLÁSTER,BLASTER,BLASTER
-,RIFLE,,Weapon short button,RIFLE,RIFLE,FUSIL
-,ROCKETS,,Weapon/turret label,COHETES,FOGUETES,ROQUETTES
-,LASER,,Weapon short button,LÁSER,LASER,LASER
-,ENOUGH OUT,,Brood cap reached,MÁXIMO,MÁXIMO,MAX ATTEINT
-,NEED {1:int},,NEED 45,FALTAN {1:int},FALTA {1:int},MANQUE {1:int}
+{2:int} POINTS","{1}: KERN REPARIEREN
+{2:int} PUNKTE"
+,FIRE,,Fire button,DISPARAR,ATIRAR,TIRER,FEUER
+,AIM,,Aim button,APUNTAR,MIRAR,VISER,ZIELEN
+,SWAP,,Swap weapon label,CAMBIAR,TROCAR,CHANGER,WECHSEL
+,POINT,,Laser pointer fire button,SEÑALAR,APONTAR,POINTER,ZEIGEN
+,SMASH,,Kaiju basic attack,GOLPEAR,SOCAR,FRAPPER,SCHLAG
+,CHARGE,,Kaiju charge attack,EMBESTIR,AVANÇAR,CHARGER,STURM
+,PACK,,Kaiju summon pack touch button,MANADA,BANDO,MEUTE,RUDEL
+,JETPACK (HOLD),,Jetpack control hint,JETPACK (MANTÉN),JETPACK (SEGURE),JETPACK (MAINT.),JETPACK (HALTEN)
+,UP,,Fly up button,SUBIR,SUBIR,MONTER,HOCH
+,DOWN,,Fly down button,BAJAR,DESCER,DESCENDRE,RUNTER
+,GO,,Throttle hint,IR,IR,GO,LOS
+,GET OUT,,Exit vehicle button,SALIR,SAIR,SORTIR,RAUS
+,GET OFF,,Exit turret button,BAJAR,SAIR,QUITTER,RAUS
+,FLY,,Fly stick hint,VOLAR,VOAR,VOLER,FLIEGEN
+,DRIVE,,Drive tab and stick hint,CONDUCIR,DIRIGIR,CONDUIRE,FAHREN
+,MISSILES,,Gunship missiles button,MISILES,MÍSSEIS,MISSILES,RAKETEN
+,MAP,,Map button/hint,MAPA,MAPA,CARTE,KARTE
+,BUILD A GUN,,Gamepad build hint,PONER CAÑÓN,POR CANHÃO,POSER CANON,GESCHÜTZ BAUEN
+,PLACE,,Place turret confirm,COLOCAR,COLOCAR,POSER,BAUEN
+,CANCEL,,Cancel placement,CANCELAR,CANCELAR,ANNULER,ABBRUCH
+,{1}: PLACE,,CLICK: PLACE,{1}: COLOCAR,{1}: COLOCAR,{1} : POSER,{1}: BAUEN
+,{1}: CANCEL,,X: CANCEL,{1}: CANCELAR,{1}: CANCELAR,{1} : ANNULER,{1}: ABBRUCH
+,BLASTER,,Weapon short button,BLÁSTER,BLASTER,BLASTER,BLASTER
+,RIFLE,,Weapon short button,RIFLE,RIFLE,FUSIL,GEWEHR
+,ROCKETS,,Weapon/turret label,COHETES,FOGUETES,ROQUETTES,RAKETEN
+,LASER,,Weapon short button,LÁSER,LASER,LASER,LASER
+,ENOUGH OUT,,Brood cap reached,MÁXIMO,MÁXIMO,MAX ATTEINT,VOLL
+,NEED {1:int},,NEED 45,FALTAN {1:int},FALTA {1:int},MANQUE {1:int},FEHLT {1:int}
 ,"{1:translate}
 ENOUGH OUT",,"STORM PACK
 ENOUGH OUT","{1:translate}
 MÁXIMO","{1:translate}
 MÁXIMO","{1:translate}
-MAX ATTEINT"
+MAX ATTEINT","{1:translate}
+VOLL"
 ,"{1:translate}
 NEED {2:int}",,"STORM PACK
 NEED 45","{1:translate}
 FALTAN {2:int}","{1:translate}
 FALTA {2:int}","{1:translate}
-MANQUE {2:int}"
-,{1:int} PTS,,150 PTS,{1:int} PTS,{1:int} PTS,{1:int} PTS
-,+{1:int} PTS,,+60 PTS,+{1:int} PTS,+{1:int} PTS,+{1:int} PTS
+MANQUE {2:int}","{1:translate}
+FEHLT {2:int}"
+,{1:int} PTS,,150 PTS,{1:int} PTS,{1:int} PTS,{1:int} PTS,{1:int} PKT
+,+{1:int} PTS,,+60 PTS,+{1:int} PTS,+{1:int} PTS,+{1:int} PTS,+{1:int} PKT
 ,"Gun
 {1:int}",,"Gun
 80","Cañón
 {1:int}","Canhão
 {1:int}","Canon
+{1:int}","MG
 {1:int}"
 ,"Minigun
 {1:int}",,"Minigun
 120","Minigun
+{1:int}","Minigun
 {1:int}","Minigun
 {1:int}","Minigun
 {1:int}"
@@ -383,265 +410,280 @@ MANQUE {2:int}"
 150","Artillería
 {1:int}","Artilharia
 {1:int}","Obusier
+{1:int}","Kanone
 {1:int}"
 ,"Rockets
 {1:int}",,"Rockets
 200","Cohetes
 {1:int}","Foguetes
 {1:int}","Roquettes
+{1:int}","Raketen
 {1:int}"
-,AIM AT THE GROUND,,Placement error,APUNTA AL SUELO,MIRE NO CHÃO,VISE LE SOL
-,NEED {1:int} MORE POINTS,,NEED 40 MORE POINTS,TE FALTAN {1:int} PUNTOS,FALTAM {1:int} PONTOS,MANQUE {1:int} POINTS
-,TOO FAR AWAY,,Placement error,DEMASIADO LEJOS,LONGE DEMAIS,TROP LOIN
-,TOO STEEP,,Placement error,MUY EMPINADO,MUITO ÍNGREME,TROP PENTU
-,SPOT IS BLOCKED,,Placement error,SITIO BLOQUEADO,LUGAR BLOQUEADO,EMPLACEMENT BLOQUÉ
-,ONLY IN YOUR CITY,,Placement error,SOLO EN TU CIUDAD,SÓ NA SUA CIDADE,UNIQUEMENT DANS TA VILLE
-,TOO CLOSE TO ANOTHER GUN,,Placement error,MUY CERCA DE OTRO CAÑÓN,PERTO DEMAIS DE OUTRO CANHÃO,TROP PRÈS D'UN AUTRE CANON
-,YOUR LIMIT IS {1:int} GUNS,,YOUR LIMIT IS 8 GUNS,TU LÍMITE ES DE {1:int} CAÑONES,SEU LIMITE É {1:int} CANHÕES,LIMITE DE {1:int} CANONS
-,NO ROOM FOR MORE GUNS,,Placement error,NO CABEN MÁS CAÑONES,SEM ESPAÇO PARA MAIS CANHÕES,PLUS DE PLACE POUR DES CANONS
-,MACHINE GUN,,Turret name,AMETRALLADORA,METRALHADORA,MITRAILLEUSE
-,MINIGUN,,Turret name,MINIGUN,MINIGUN,MINIGUN
-,CANNON,,Turret name,CAÑÓN,CANHÃO,CANON
-,GUN,,Generic turret label,CAÑÓN,CANHÃO,CANON
-,ROCKET,,Rocket turret prompt object,COHETE,FOGUETES,ROQUETTES
-,FACTORY,,Factory marker and title,FÁBRICA,FÁBRICA,USINE
-,SMASH THE FACTORY,,Kaiju factory marker,DESTROZA LA FÁBRICA,DESTRUA A FÁBRICA,ÉCRASE L'USINE
-,SUPPLIES,,Supply crate marker,SUMINISTROS,SUPRIMENTOS,RAVITAILLEMENT
-,LAST SEEN,,Kaiju last seen marker,VISTO AQUÍ,VISTO AQUI,VU ICI
-,YOUR CORE,,Core marker,TU NÚCLEO,SEU NÚCLEO,TON CŒUR
-,GO HERE,,Fallback goal marker,VE AQUÍ,VÁ AQUI,VA ICI
-,YOUR GUN,,Goal marker,TU CAÑÓN,SEU CANHÃO,TON CANON
-,SHOP,,Goal marker,TIENDA,LOJA,BOUTIQUE
-,VEHICLES,,Goal marker,VEHÍCULOS,VEÍCULOS,VÉHICULES
-,HELP HERE,,Goal marker,AYUDA AQUÍ,AJUDE AQUI,AIDE ICI
-,WAY OUT,,Lair exit marker,SALIDA,SAÍDA,SORTIE
-,FACTORY {1:int}%,,FACTORY 60%,FÁBRICA {1:int}%,FÁBRICA {1:int}%,USINE {1:int}%
-,MACHINE GUN {1:int}%,,MACHINE GUN 60%,AMETRALLADORA {1:int}%,METRALHADORA {1:int}%,MITRAILLEUSE {1:int}%
-,MINIGUN {1:int}%,,MINIGUN 60%,MINIGUN {1:int}%,MINIGUN {1:int}%,MINIGUN {1:int}%
-,CANNON {1:int}%,,CANNON 60%,CAÑÓN {1:int}%,CANHÃO {1:int}%,CANON {1:int}%
-,ROCKETS {1:int}%,,ROCKETS 60%,COHETES {1:int}%,FOGUETES {1:int}%,ROQUETTES {1:int}%
-,GUN {1:int}%,,GUN 60%,CAÑÓN {1:int}%,CANHÃO {1:int}%,CANON {1:int}%
-,CAPTURING FACTORY  •  {1:int}%,,CAPTURING FACTORY  •  45%,CAPTURANDO FÁBRICA  •  {1:int}%,CAPTURANDO FÁBRICA  •  {1:int}%,CAPTURE DE L'USINE  •  {1:int}%
-,FACTORY  •  STAND IN THE RING,,Factory status,FÁBRICA  •  ENTRA EN EL ARO,FÁBRICA  •  FIQUE NO ANEL,USINE  •  ENTRE DANS L'ANNEAU
-,{1:translate}  •  DESTROYED,,CANNON  •  DESTROYED,{1:translate}  •  DESTRUIDO,{1:translate}  •  DESTRUÍDO,{1:translate}  •  DÉTRUIT
-,{1:translate}  •  TIER {2:int}  •  {3:int}%,,CANNON  •  TIER 2  •  100%,{1:translate}  •  NIVEL {2:int}  •  {3:int}%,{1:translate}  •  NÍVEL {2:int}  •  {3:int}%,{1:translate}  •  NIVEAU {2:int}  •  {3:int}%
-,CAPTURING {1:translate}  •  {2:int}%,,CAPTURING CANNON  •  50%,CAPTURANDO {1:translate}  •  {2:int}%,CAPTURANDO {1:translate}  •  {2:int}%,CAPTURE : {1:translate}  •  {2:int}%
-,{1:translate}  •  STAND IN THE RING,,CANNON  •  STAND IN THE RING,{1:translate}  •  ENTRA EN EL ARO,{1:translate}  •  FIQUE NO ANEL,{1:translate}  •  ENTRE DANS L'ANNEAU
-,TIER {1:int},,TIER 2,NIVEL {1:int},NÍVEL {1:int},NIVEAU {1:int}
-,Upgrade T{1:int} ({2:int} pts),,Upgrade T2 (120 pts),Mejorar N{1:int} ({2:int} pts),Melhorar N{1:int} ({2:int} pts),Améliorer N{1:int} ({2:int} pts)
-,Take over,,Turret prompt,Tomar control,Assumir controle,Prendre le contrôle
-,Use this gun,,Turret prompt,Usar este cañón,Usar este canhão,Utiliser ce canon
-,BUY UNITS & WEAPONS,,Blue console sign,COMPRAR UNIDADES Y ARMAS,COMPRAR UNIDADES E ARMAS,ACHETER UNITÉS ET ARMES
-,Buy units & weapons,,Blue console prompt,Comprar unidades y armas,Comprar unidades e armas,Acheter unités et armes
-,DRIVE A VEHICLE,,Yellow console sign,CONDUCIR UN VEHÍCULO,DIRIGIR UM VEÍCULO,CONDUIRE UN VÉHICULE
-,Get in a vehicle,,Yellow console prompt,Subir a un vehículo,Entrar num veículo,Monter dans un véhicule
-,Drive tank,,Tank entry prompt,Conducir tanque,Dirigir tanque,Conduire le char
-,Fly gunship,,Gunship entry prompt,Volar cañonera,Voar nave,Piloter canonnière
-,Drive attack sub,,Attack sub entry prompt,Conducir sub de ataque,Dirigir sub de ataque,Piloter sub armé
-,Drive siege tank,,Siege tank entry prompt,Conducir tanque pesado,Dirigir tanque pesado,Conduire char lourd
-,YOUR UNIT,,Vehicle prompt object,TU UNIDAD,SUA UNIDADE,TON UNITÉ
-,Drive submarine,,Submarine entry prompt,Conducir submarino,Dirigir submarino,Piloter sous-marin
-,Fly helicopter,,Helicopter entry prompt,Volar helicóptero,Voar helicóptero,Piloter hélicoptère
-,Drive buggy,,Buggy entry prompt,Conducir buggy,Dirigir buggy,Conduire le buggy
-,SUBMARINE,,Submarine prompt object,SUBMARINO,SUBMARINO,SOUS-MARIN
-,HELICOPTER,,Helicopter prompt object,HELICÓPTERO,HELICÓPTERO,HÉLICOPTÈRE
-,BUGGY,,Buggy prompt object and vitals,BUGGY,BUGGY,BUGGY
-,UNITS,,Shop tab,UNIDADES,UNIDADES,UNITÉS
-,WEAPONS,,Shop tab,ARMAS,ARMAS,ARMES
-,FACTORY RUINS,,Shop title when destroyed,RUINAS DE LA FÁBRICA,RUÍNAS DA FÁBRICA,RUINES DE L'USINE
-,TIER {1:int} FACTORY   {2:int}/{3:int} UNITS,,TIER 1 FACTORY   2/3 UNITS,FÁBRICA NIVEL {1:int}   {2:int}/{3:int} UNIDADES,FÁBRICA NÍVEL {1:int}   {2:int}/{3:int} UNIDADES,USINE NIVEAU {1:int}   {2:int}/{3:int} UNITÉS
-,Scout drone,,Unit name,Dron explorador,Drone batedor,Drone éclaireur
-,Sea drone,,Deep unit name,Dron marino,Drone marinho,Drone marin
-,Finds the kaiju and follows it,,Scout role,Busca al kaiju y lo sigue,Acha o kaiju e segue ele,Trouve le kaiju et le suit
-,Tank,,Unit name,Tanque,Tanque,Char
-,Guards your city. You can drive it,,Tank role,Defiende tu ciudad. Puedes conducirlo,Defende sua cidade. Você pode dirigir,Garde ta ville. Tu peux le conduire
-,Gunship,,Unit name,Cañonera,Nave de ataque,Canonnière
-,Attack sub,,Deep unit name,Submarino de ataque,Sub de ataque,Sub armé
-,Slows the kaiju. You can drive it,,Gunship role,Frena al kaiju. Puedes conducirlo,Atrasa o kaiju. Você pode dirigir,Ralentit le kaiju. Tu peux le piloter
-,Siege tank,,Unit name,Tanque pesado,Tanque pesado,Char lourd
-,"Slow, tough and hits hard. Drive it",,Siege tank role,"Lento, duro y pega fuerte. Condúcelo","Lento, forte e bate pesado. Dirija","Lent, solide et puissant. Conduis-le"
-,SCOUT DRONE,,Vitals/intel unit name,DRON EXPLORADOR,DRONE BATEDOR,DRONE ÉCLAIREUR
-,SEA DRONE,,Vitals/intel unit name,DRON MARINO,DRONE MARINHO,DRONE MARIN
-,TANK,,Vitals/intel unit name,TANQUE,TANQUE,CHAR
-,GUNSHIP,,Vitals/intel unit name,CAÑONERA,NAVE DE ATAQUE,CANONNIÈRE
-,ATTACK SUB,,Vitals/intel unit name,SUB DE ATAQUE,SUB DE ATAQUE,SUB ARMÉ
-,SIEGE TANK,,Vitals/intel unit name,TANQUE PESADO,TANQUE PESADO,CHAR LOURD
-,SCOUT HELICOPTER,,Vitals hub heli,HELI EXPLORADOR,HELI BATEDOR,HÉLICO ÉCLAIREUR
-,SCOUT SUBMARINE,,Vitals hub sub,SUB EXPLORADOR,SUB BATEDOR,SUB ÉCLAIREUR
-,VEHICLE,,Vitals fallback,VEHÍCULO,VEÍCULO,VÉHICULE
-,YOU,,Vitals on-foot and map self,TÚ,VOCÊ,TOI
-,Blaster,,Weapon name,Bláster,Blaster,Blaster
-,Fast and steady. Hold to keep firing.,,Blaster role,Rápido y preciso. Mantén para disparar.,Rápido e firme. Segure para continuar atirando.,Rapide et fiable. Maintiens pour tirer.
-,Longshot rifle,,Weapon name,Rifle largo,Rifle de precisão,Fusil longue portée
-,One heavy shot from far away. Great on weak spots.,,Longshot role,Un disparo potente de lejos. Genial en puntos débiles.,Um tiro forte de longe. Ótimo em pontos fracos.,Un tir lourd de loin. Super sur les points faibles.
-,Rocket launcher,,Weapon name,Lanzacohetes,Lança-foguetes,Lance-roquettes
-,Follows your sights. Great against a kaiju's pack.,,Launcher role,Sigue tu mira. Genial contra la manada del kaiju.,Segue sua mira. Ótimo contra o bando do kaiju.,Suit ton viseur. Super contre la meute du kaiju.
-,Laser pointer,,Weapon name,Puntero láser,Mira laser,Pointeur laser
-,Hold it on the kaiju to call in bombers.,,Laser pointer role,Apunta al kaiju para pedir bombarderos.,Mantenha no kaiju para chamar bombardeiros.,Vise le kaiju pour appeler les bombardiers.
-,Upgrade to tier {1:int},,Upgrade to tier 2,Mejorar a nivel {1:int},Melhorar para nível {1:int},Améliorer au niveau {1:int}
-,Factory,,Shop max tier row title,Fábrica,Fábrica,Usine
-,Gunships and room for 5 units,,Tier 2 note (Island),Cañoneras y espacio para 5 unidades,Naves de ataque e espaço para 5 unidades,Canonnières et place pour 5 unités
-,Attack subs and room for 5 units,,Tier 2 note (Deep),Submarinos de ataque y espacio para 5 unidades,Subs de ataque e espaço para 5 unidades,Subs armés et place pour 5 unités
-,"Siege tank, tougher units, room for 7",,Tier 3 note,"Tanque pesado, unidades más duras y espacio para 7","Tanque pesado, unidades mais fortes, espaço para 7","Char lourd, unités plus solides, place pour 7"
-,This factory is as good as it gets,,Max tier note,Esta fábrica ya está al máximo,Esta fábrica já está no máximo,Cette usine est déjà au maximum
-,TOP TIER,,Max tier button,NIVEL MÁX,NÍVEL MÁX,NIV. MAX
+,AIM AT THE GROUND,,Placement error,APUNTA AL SUELO,MIRE NO CHÃO,VISE LE SOL,ZIEL AUF DEN BODEN
+,NEED {1:int} MORE POINTS,,NEED 40 MORE POINTS,TE FALTAN {1:int} PUNTOS,FALTAM {1:int} PONTOS,MANQUE {1:int} POINTS,ES FEHLEN {1:int} PUNKTE
+,TOO FAR AWAY,,Placement error,DEMASIADO LEJOS,LONGE DEMAIS,TROP LOIN,ZU WEIT WEG
+,TOO STEEP,,Placement error,MUY EMPINADO,MUITO ÍNGREME,TROP PENTU,ZU STEIL
+,SPOT IS BLOCKED,,Placement error,SITIO BLOQUEADO,LUGAR BLOQUEADO,EMPLACEMENT BLOQUÉ,PLATZ BLOCKIERT
+,ONLY IN YOUR CITY,,Placement error,SOLO EN TU CIUDAD,SÓ NA SUA CIDADE,UNIQUEMENT DANS TA VILLE,NUR IN DEINER STADT
+,TOO CLOSE TO ANOTHER GUN,,Placement error,MUY CERCA DE OTRO CAÑÓN,PERTO DEMAIS DE OUTRO CANHÃO,TROP PRÈS D'UN AUTRE CANON,ZU NAH AN EINEM GESCHÜTZ
+,YOUR LIMIT IS {1:int} GUNS,,YOUR LIMIT IS 8 GUNS,TU LÍMITE ES DE {1:int} CAÑONES,SEU LIMITE É {1:int} CANHÕES,LIMITE DE {1:int} CANONS,LIMIT: {1:int} GESCHÜTZE
+,NO ROOM FOR MORE GUNS,,Placement error,NO CABEN MÁS CAÑONES,SEM ESPAÇO PARA MAIS CANHÕES,PLUS DE PLACE POUR DES CANONS,KEIN PLATZ FÜR MEHR GESCHÜTZE
+,MACHINE GUN,,Turret name,AMETRALLADORA,METRALHADORA,MITRAILLEUSE,MG-TURM
+,MINIGUN,,Turret name,MINIGUN,MINIGUN,MINIGUN,MINIGUN
+,CANNON,,Turret name,CAÑÓN,CANHÃO,CANON,KANONE
+,GUN,,Generic turret label,CAÑÓN,CANHÃO,CANON,GESCHÜTZ
+,ROCKET,,Rocket turret prompt object,COHETE,FOGUETES,ROQUETTES,RAKETEN
+,FACTORY,,Factory marker and title,FÁBRICA,FÁBRICA,USINE,FABRIK
+,SMASH THE FACTORY,,Kaiju factory marker,DESTROZA LA FÁBRICA,DESTRUA A FÁBRICA,ÉCRASE L'USINE,ZERSTÖRE DIE FABRIK
+,SUPPLIES,,Supply crate marker,SUMINISTROS,SUPRIMENTOS,RAVITAILLEMENT,VORRÄTE
+,LAST SEEN,,Kaiju last seen marker,VISTO AQUÍ,VISTO AQUI,VU ICI,HIER GESEHEN
+,YOUR CORE,,Core marker,TU NÚCLEO,SEU NÚCLEO,TON CŒUR,DEIN KERN
+,GO HERE,,Fallback goal marker,VE AQUÍ,VÁ AQUI,VA ICI,HIERHIN
+,YOUR GUN,,Goal marker,TU CAÑÓN,SEU CANHÃO,TON CANON,DEIN GESCHÜTZ
+,SHOP,,Goal marker,TIENDA,LOJA,BOUTIQUE,SHOP
+,VEHICLES,,Goal marker,VEHÍCULOS,VEÍCULOS,VÉHICULES,FAHRZEUGE
+,HELP HERE,,Goal marker,AYUDA AQUÍ,AJUDE AQUI,AIDE ICI,HIER HELFEN
+,WAY OUT,,Lair exit marker,SALIDA,SAÍDA,SORTIE,AUSGANG
+,FACTORY {1:int}%,,FACTORY 60%,FÁBRICA {1:int}%,FÁBRICA {1:int}%,USINE {1:int}%,FABRIK {1:int}%
+,MACHINE GUN {1:int}%,,MACHINE GUN 60%,AMETRALLADORA {1:int}%,METRALHADORA {1:int}%,MITRAILLEUSE {1:int}%,MG-TURM {1:int}%
+,MINIGUN {1:int}%,,MINIGUN 60%,MINIGUN {1:int}%,MINIGUN {1:int}%,MINIGUN {1:int}%,MINIGUN {1:int}%
+,CANNON {1:int}%,,CANNON 60%,CAÑÓN {1:int}%,CANHÃO {1:int}%,CANON {1:int}%,KANONE {1:int}%
+,ROCKETS {1:int}%,,ROCKETS 60%,COHETES {1:int}%,FOGUETES {1:int}%,ROQUETTES {1:int}%,RAKETEN {1:int}%
+,GUN {1:int}%,,GUN 60%,CAÑÓN {1:int}%,CANHÃO {1:int}%,CANON {1:int}%,GESCHÜTZ {1:int}%
+,CAPTURING FACTORY  •  {1:int}%,,CAPTURING FACTORY  •  45%,CAPTURANDO FÁBRICA  •  {1:int}%,CAPTURANDO FÁBRICA  •  {1:int}%,CAPTURE DE L'USINE  •  {1:int}%,FABRIK EROBERN  •  {1:int}%
+,FACTORY  •  STAND IN THE RING,,Factory status,FÁBRICA  •  ENTRA EN EL ARO,FÁBRICA  •  FIQUE NO ANEL,USINE  •  ENTRE DANS L'ANNEAU,FABRIK  •  STELL DICH IN DEN RING
+,{1:translate}  •  DESTROYED,,CANNON  •  DESTROYED,{1:translate}  •  DESTRUIDO,{1:translate}  •  DESTRUÍDO,{1:translate}  •  DÉTRUIT,{1:translate}  •  ZERSTÖRT
+,{1:translate}  •  TIER {2:int}  •  {3:int}%,,CANNON  •  TIER 2  •  100%,{1:translate}  •  NIVEL {2:int}  •  {3:int}%,{1:translate}  •  NÍVEL {2:int}  •  {3:int}%,{1:translate}  •  NIVEAU {2:int}  •  {3:int}%,{1:translate}  •  STUFE {2:int}  •  {3:int}%
+,CAPTURING {1:translate}  •  {2:int}%,,CAPTURING CANNON  •  50%,CAPTURANDO {1:translate}  •  {2:int}%,CAPTURANDO {1:translate}  •  {2:int}%,CAPTURE : {1:translate}  •  {2:int}%,{1:translate} EROBERN  •  {2:int}%
+,{1:translate}  •  STAND IN THE RING,,CANNON  •  STAND IN THE RING,{1:translate}  •  ENTRA EN EL ARO,{1:translate}  •  FIQUE NO ANEL,{1:translate}  •  ENTRE DANS L'ANNEAU,{1:translate}  •  STELL DICH IN DEN RING
+,TIER {1:int},,TIER 2,NIVEL {1:int},NÍVEL {1:int},NIVEAU {1:int},STUFE {1:int}
+,Upgrade T{1:int} ({2:int} pts),,Upgrade T2 (120 pts),Mejorar N{1:int} ({2:int} pts),Melhorar N{1:int} ({2:int} pts),Améliorer N{1:int} ({2:int} pts),Stufe {1:int} ({2:int} Pkt)
+,Take over,,Turret prompt,Tomar control,Assumir controle,Prendre le contrôle,Übernehmen
+,Use this gun,,Turret prompt,Usar este cañón,Usar este canhão,Utiliser ce canon,Geschütz nutzen
+,BUY UNITS & WEAPONS,,Blue console sign,COMPRAR UNIDADES Y ARMAS,COMPRAR UNIDADES E ARMAS,ACHETER UNITÉS ET ARMES,EINHEITEN & WAFFEN KAUFEN
+,Buy units & weapons,,Blue console prompt,Comprar unidades y armas,Comprar unidades e armas,Acheter unités et armes,Einheiten & Waffen kaufen
+,DRIVE A VEHICLE,,Yellow console sign,CONDUCIR UN VEHÍCULO,DIRIGIR UM VEÍCULO,CONDUIRE UN VÉHICULE,FAHRZEUG FAHREN
+,Get in a vehicle,,Yellow console prompt,Subir a un vehículo,Entrar num veículo,Monter dans un véhicule,Ins Fahrzeug steigen
+,Drive tank,,Tank entry prompt,Conducir tanque,Dirigir tanque,Conduire le char,Panzer fahren
+,Fly gunship,,Gunship entry prompt,Volar cañonera,Voar nave,Piloter canonnière,Kampfheli fliegen
+,Drive attack sub,,Attack sub entry prompt,Conducir sub de ataque,Dirigir sub de ataque,Piloter sub armé,Kampf-U-Boot fahren
+,Drive siege tank,,Siege tank entry prompt,Conducir tanque pesado,Dirigir tanque pesado,Conduire char lourd,Schwerpanzer fahren
+,YOUR UNIT,,Vehicle prompt object,TU UNIDAD,SUA UNIDADE,TON UNITÉ,DEINE EINHEIT
+,Drive submarine,,Submarine entry prompt,Conducir submarino,Dirigir submarino,Piloter sous-marin,U-Boot fahren
+,Fly helicopter,,Helicopter entry prompt,Volar helicóptero,Voar helicóptero,Piloter hélicoptère,Helikopter fliegen
+,Drive buggy,,Buggy entry prompt,Conducir buggy,Dirigir buggy,Conduire le buggy,Buggy fahren
+,SUBMARINE,,Submarine prompt object,SUBMARINO,SUBMARINO,SOUS-MARIN,U-BOOT
+,HELICOPTER,,Helicopter prompt object,HELICÓPTERO,HELICÓPTERO,HÉLICOPTÈRE,HELIKOPTER
+,BUGGY,,Buggy prompt object and vitals,BUGGY,BUGGY,BUGGY,BUGGY
+,UNITS,,Shop tab,UNIDADES,UNIDADES,UNITÉS,EINHEITEN
+,WEAPONS,,Shop tab,ARMAS,ARMAS,ARMES,WAFFEN
+,FACTORY RUINS,,Shop title when destroyed,RUINAS DE LA FÁBRICA,RUÍNAS DA FÁBRICA,RUINES DE L'USINE,FABRIKRUINE
+,TIER {1:int} FACTORY   {2:int}/{3:int} UNITS,,TIER 1 FACTORY   2/3 UNITS,FÁBRICA NIVEL {1:int}   {2:int}/{3:int} UNIDADES,FÁBRICA NÍVEL {1:int}   {2:int}/{3:int} UNIDADES,USINE NIVEAU {1:int}   {2:int}/{3:int} UNITÉS,STUFE-{1:int}-FABRIK   {2:int}/{3:int} EINHEITEN
+,Scout drone,,Unit name,Dron explorador,Drone batedor,Drone éclaireur,Spähdrohne
+,Sea drone,,Deep unit name,Dron marino,Drone marinho,Drone marin,Seedrohne
+,Finds the kaiju and follows it,,Scout role,Busca al kaiju y lo sigue,Acha o kaiju e segue ele,Trouve le kaiju et le suit,Findet den Kaiju und folgt ihm
+,Tank,,Unit name,Tanque,Tanque,Char,Panzer
+,Guards your city. You can drive it,,Tank role,Defiende tu ciudad. Puedes conducirlo,Defende sua cidade. Você pode dirigir,Garde ta ville. Tu peux le conduire,Bewacht deine Stadt. Du kannst ihn fahren
+,Gunship,,Unit name,Cañonera,Nave de ataque,Canonnière,Kampfheli
+,Attack sub,,Deep unit name,Submarino de ataque,Sub de ataque,Sub armé,Kampf-U-Boot
+,Slows the kaiju. You can drive it,,Gunship role,Frena al kaiju. Puedes conducirlo,Atrasa o kaiju. Você pode dirigir,Ralentit le kaiju. Tu peux le piloter,Bremst den Kaiju. Du kannst es steuern
+,Siege tank,,Unit name,Tanque pesado,Tanque pesado,Char lourd,Schwerpanzer
+,"Slow, tough and hits hard. Drive it",,Siege tank role,"Lento, duro y pega fuerte. Condúcelo","Lento, forte e bate pesado. Dirija","Lent, solide et puissant. Conduis-le","Langsam, stark, haut rein. Fahr ihn"
+,SCOUT DRONE,,Vitals/intel unit name,DRON EXPLORADOR,DRONE BATEDOR,DRONE ÉCLAIREUR,SPÄHDROHNE
+,SEA DRONE,,Vitals/intel unit name,DRON MARINO,DRONE MARINHO,DRONE MARIN,SEEDROHNE
+,TANK,,Vitals/intel unit name,TANQUE,TANQUE,CHAR,PANZER
+,GUNSHIP,,Vitals/intel unit name,CAÑONERA,NAVE DE ATAQUE,CANONNIÈRE,KAMPFHELI
+,ATTACK SUB,,Vitals/intel unit name,SUB DE ATAQUE,SUB DE ATAQUE,SUB ARMÉ,KAMPF-U-BOOT
+,SIEGE TANK,,Vitals/intel unit name,TANQUE PESADO,TANQUE PESADO,CHAR LOURD,SCHWERPANZER
+,SCOUT HELICOPTER,,Vitals hub heli,HELI EXPLORADOR,HELI BATEDOR,HÉLICO ÉCLAIREUR,SPÄH-HELI
+,SCOUT SUBMARINE,,Vitals hub sub,SUB EXPLORADOR,SUB BATEDOR,SUB ÉCLAIREUR,SPÄH-U-BOOT
+,VEHICLE,,Vitals fallback,VEHÍCULO,VEÍCULO,VÉHICULE,FAHRZEUG
+,YOU,,Vitals on-foot and map self,TÚ,VOCÊ,TOI,DU
+,Blaster,,Weapon name,Bláster,Blaster,Blaster,Blaster
+,Fast and steady. Hold to keep firing.,,Blaster role,Rápido y preciso. Mantén para disparar.,Rápido e firme. Segure para continuar atirando.,Rapide et fiable. Maintiens pour tirer.,Schnell und stabil. Halten für Dauerfeuer.
+,Longshot rifle,,Weapon name,Rifle largo,Rifle de precisão,Fusil longue portée,Präzisionsgewehr
+,One heavy shot from far away. Great on weak spots.,,Longshot role,Un disparo potente de lejos. Genial en puntos débiles.,Um tiro forte de longe. Ótimo em pontos fracos.,Un tir lourd de loin. Super sur les points faibles.,Ein schwerer Schuss aus der Ferne. Top für Schwachstellen.
+,Rocket launcher,,Weapon name,Lanzacohetes,Lança-foguetes,Lance-roquettes,Raketenwerfer
+,Follows your sights. Great against a kaiju's pack.,,Launcher role,Sigue tu mira. Genial contra la manada del kaiju.,Segue sua mira. Ótimo contra o bando do kaiju.,Suit ton viseur. Super contre la meute du kaiju.,Folgt deinem Visier. Top gegen das Kaiju-Rudel.
+,Laser pointer,,Weapon name,Puntero láser,Mira laser,Pointeur laser,Laserpointer
+,Hold it on the kaiju to call in bombers.,,Laser pointer role,Apunta al kaiju para pedir bombarderos.,Mantenha no kaiju para chamar bombardeiros.,Vise le kaiju pour appeler les bombardiers.,"Auf den Kaiju halten, um Bomber zu rufen."
+,Upgrade to tier {1:int},,Upgrade to tier 2,Mejorar a nivel {1:int},Melhorar para nível {1:int},Améliorer au niveau {1:int},Auf Stufe {1:int} ausbauen
+,Factory,,Shop max tier row title,Fábrica,Fábrica,Usine,Fabrik
+,Gunships and room for 5 units,,Tier 2 note (Island),Cañoneras y espacio para 5 unidades,Naves de ataque e espaço para 5 unidades,Canonnières et place pour 5 unités,Kampfhelis und Platz für 5 Einheiten
+,Attack subs and room for 5 units,,Tier 2 note (Deep),Submarinos de ataque y espacio para 5 unidades,Subs de ataque e espaço para 5 unidades,Subs armés et place pour 5 unités,Kampf-U-Boote und Platz für 5 Einheiten
+,"Siege tank, tougher units, room for 7",,Tier 3 note,"Tanque pesado, unidades más duras y espacio para 7","Tanque pesado, unidades mais fortes, espaço para 7","Char lourd, unités plus solides, place pour 7","Schwerpanzer, stärkere Einheiten, Platz für 7"
+,This factory is as good as it gets,,Max tier note,Esta fábrica ya está al máximo,Esta fábrica já está no máximo,Cette usine est déjà au maximum,Diese Fabrik ist schon auf Maximum
+,TOP TIER,,Max tier button,NIVEL MÁX,NÍVEL MÁX,NIV. MAX,MAX STUFE
 ,"BUY
 {1:int}",,"BUY
 90","COMPRAR
 {1:int}","COMPRAR
 {1:int}","ACHETER
+{1:int}","KAUFEN
 {1:int}"
 ,"UPGRADE
 {1:int}",,"UPGRADE
 200","MEJORAR
 {1:int}","MELHORAR
 {1:int}","AMÉLIORER
+{1:int}","AUSBAUEN
 {1:int}"
 ,"BUY + GET IN
 {1:int}",,"BUY + GET IN
 90","COMPRAR + SUBIR
 {1:int}","COMPRAR + ENTRAR
 {1:int}","ACHETER + MONTER
+{1:int}","KAUFEN + REIN
 {1:int}"
 ,"REBUILD
 {1:int}",,"REBUILD
 200","RECONSTRUIR
 {1:int}","RECONSTRUIR
 {1:int}","RECONSTRUIRE
+{1:int}","AUFBAUEN
 {1:int}"
-,GET IN,,Drive tab button,SUBIR,ENTRAR,MONTER
-,IN HAND,,Equipped weapon button,EN MANO,NA MÃO,EN MAIN
-,USE,,Equip owned weapon button,USAR,USAR,UTILISER
+,GET IN,,Drive tab button,SUBIR,ENTRAR,MONTER,REIN
+,IN HAND,,Equipped weapon button,EN MANO,NA MÃO,EN MAIN,BEREIT
+,USE,,Equip owned weapon button,USAR,USAR,UTILISER,NUTZEN
 ,"{1:int}
 NEEDS TIER {2:int}",,"130
 NEEDS TIER 2","{1:int}
 PIDE NIVEL {2:int}","{1:int}
 EXIGE NÍVEL {2:int}","{1:int}
-EXIGE NIV. {2:int}"
+EXIGE NIV. {2:int}","{1:int}
+AB STUFE {2:int}"
 ,"{1:int}
 ALREADY OUT",,"260
 ALREADY OUT","{1:int}
 YA ESTÁ FUERA","{1:int}
 JÁ EM CAMPO","{1:int}
-DÉJÀ SORTI"
+DÉJÀ SORTI","{1:int}
+SCHON DA"
 ,"{1:int}
 LIMIT {2:int}",,"40
 LIMIT 2","{1:int}
 LÍMITE {2:int}","{1:int}
 LIMITE {2:int}","{1:int}
-LIMITE {2:int}"
+LIMITE {2:int}","{1:int}
+LIMIT {2:int}"
 ,"{1:int}
 FACTORY FULL",,"90
 FACTORY FULL","{1:int}
 FÁBRICA LLENA","{1:int}
 FÁBRICA CHEIA","{1:int}
-USINE PLEINE"
+USINE PLEINE","{1:int}
+FABRIK VOLL"
 ,"{1:int}
 NEED {2:int} MORE",,"90
 NEED 30 MORE","{1:int}
 FALTAN {2:int}","{1:int}
 FALTAM {2:int}","{1:int}
-MANQUE {2:int}"
-,{1:int} of yours is ready. Jump straight in.,,1 of yours is ready. Jump straight in.,Tienes {1:int} listo. Súbete ya.,Você tem {1:int} pronto. Entre já.,Tu en as {1:int} prêt. Monte vite !
-,Yours is taken or still being built,,Drive tab busy note,El tuyo está ocupado o construyéndose,O seu está ocupado ou sendo feito,Le tien est pris ou en construction
-,Upgrade the factory to tier {1:int} first,,Upgrade the factory to tier 2 first,Mejora primero la fábrica a nivel {1:int},Melhore a fábrica para nível {1:int} primeiro,Améliore d'abord l'usine au niveau {1:int}
-,Buy one and drive it out yourself,,Drive tab buy note,Compra uno y sácalo tú mismo,Compre um e saia dirigindo você mesmo,Achètes-en un et conduis-le toi-même
-,Rebuild the factory,,Ruin row title,Reconstruye la fábrica,Reconstrua a fábrica,Reconstruis l'usine
-,Make units again from the ruins. Starts at tier 1.,,Ruin row note,Vuelve a crear unidades desde las ruinas. Empieza en nivel 1.,Faça unidades de novo nas ruínas. Começa no nível 1.,Refais des unités depuis les ruines. Repart au niveau 1.
-,Everything this factory had was lost with it.,,Ruin shop footer,Todo lo que tenía esta fábrica se perdió con ella.,Tudo que esta fábrica tinha se perdeu com ela.,Tout ce que contenait cette usine a été perdu.
-,Units guard your city on their own.,,Units tab footer,Las unidades defienden tu ciudad solas.,Unidades defendem sua cidade sozinhas.,Les unités défendent ta ville toutes seules.
-,Weapons are yours until the round ends.,,Weapons tab footer,Las armas son tuyas hasta que acabe la ronda.,Armas são suas até a rodada acabar.,Tes armes restent jusqu'à la fin de la manche.
-,Tap GET OUT at any time to climb out again.,,Drive tab touch footer,Toca SALIR en cualquier momento para bajar.,Toque em SAIR quando quiser descer.,Touche SORTIR à tout moment pour descendre.
-,Press {1} at any time to climb out again.,,Press E at any time to climb out again.,Pulsa {1} en cualquier momento para bajar.,Aperte {1} quando quiser descer.,Appuie sur {1} à tout moment pour descendre.
-,"{1} or {2} to turn the page, {3} to leave.",,"L1 or R1 to turn the page, CIRCLE to leave.","{1} o {2} para cambiar página, {3} para salir.","{1} ou {2} para mudar de aba, {3} para sair.","{1} ou {2} pour changer de page, {3} pour quitter."
-,UNITS: ATTACK,,Unit orders hint,UNIDADES: ATACAR,UNIDADES: ATACAR,UNITÉS : ATTAQUER
-,UNITS: GO HOME,,Unit orders hint,UNIDADES: VOLVER,UNIDADES: VOLTAR,UNITÉS : RENTRER
+MANQUE {2:int}","{1:int}
+NOCH {2:int}"
+,{1:int} of yours is ready. Jump straight in.,,1 of yours is ready. Jump straight in.,Tienes {1:int} listo. Súbete ya.,Você tem {1:int} pronto. Entre já.,Tu en as {1:int} prêt. Monte vite !,{1:int} von dir steht bereit. Spring direkt rein.
+,Yours is taken or still being built,,Drive tab busy note,El tuyo está ocupado o construyéndose,O seu está ocupado ou sendo feito,Le tien est pris ou en construction,Deins ist besetzt oder wird noch gebaut
+,Upgrade the factory to tier {1:int} first,,Upgrade the factory to tier 2 first,Mejora primero la fábrica a nivel {1:int},Melhore a fábrica para nível {1:int} primeiro,Améliore d'abord l'usine au niveau {1:int},Bau die Fabrik erst auf Stufe {1:int} aus
+,Buy one and drive it out yourself,,Drive tab buy note,Compra uno y sácalo tú mismo,Compre um e saia dirigindo você mesmo,Achètes-en un et conduis-le toi-même,Kauf eins und fahr es selbst raus
+,Rebuild the factory,,Ruin row title,Reconstruye la fábrica,Reconstrua a fábrica,Reconstruis l'usine,Bau die Fabrik wieder auf
+,Make units again from the ruins. Starts at tier 1.,,Ruin row note,Vuelve a crear unidades desde las ruinas. Empieza en nivel 1.,Faça unidades de novo nas ruínas. Começa no nível 1.,Refais des unités depuis les ruines. Repart au niveau 1.,Baue wieder Einheiten aus den Ruinen. Startet auf Stufe 1.
+,Everything this factory had was lost with it.,,Ruin shop footer,Todo lo que tenía esta fábrica se perdió con ella.,Tudo que esta fábrica tinha se perdeu com ela.,Tout ce que contenait cette usine a été perdu.,Alles in dieser Fabrik ging mit ihr verloren.
+,Units guard your city on their own.,,Units tab footer,Las unidades defienden tu ciudad solas.,Unidades defendem sua cidade sozinhas.,Les unités défendent ta ville toutes seules.,Einheiten bewachen deine Stadt allein.
+,Weapons are yours until the round ends.,,Weapons tab footer,Las armas son tuyas hasta que acabe la ronda.,Armas são suas até a rodada acabar.,Tes armes restent jusqu'à la fin de la manche.,Waffen behältst du bis Rundenende.
+,Tap GET OUT at any time to climb out again.,,Drive tab touch footer,Toca SALIR en cualquier momento para bajar.,Toque em SAIR quando quiser descer.,Touche SORTIR à tout moment pour descendre.,"Tipp jederzeit auf RAUS, um auszusteigen."
+,Press {1} at any time to climb out again.,,Press E at any time to climb out again.,Pulsa {1} en cualquier momento para bajar.,Aperte {1} quando quiser descer.,Appuie sur {1} à tout moment pour descendre.,"Drück jederzeit {1}, um auszusteigen."
+,"{1} or {2} to turn the page, {3} to leave.",,"L1 or R1 to turn the page, CIRCLE to leave.","{1} o {2} para cambiar página, {3} para salir.","{1} ou {2} para mudar de aba, {3} para sair.","{1} ou {2} pour changer de page, {3} pour quitter.","{1} oder {2} zum Blättern, {3} zum Schließen."
+,UNITS: ATTACK,,Unit orders hint,UNIDADES: ATACAR,UNIDADES: ATACAR,UNITÉS : ATTAQUER,EINHEITEN: ANGRIFF
+,UNITS: GO HOME,,Unit orders hint,UNIDADES: VOLVER,UNIDADES: VOLTAR,UNITÉS : RENTRER,EINHEITEN: ZURÜCK
 ,"{1:int}/{2:int} UNITS ATTACKING
 TAP: CALL BACK",,Unit orders chip touch,"{1:int}/{2:int} UNIDADES ATACANDO
 TOCA: RETIRAR","{1:int}/{2:int} UNIDADES ATACANDO
 TOQUE: CHAMAR","{1:int}/{2:int} UNITÉS EN ATTAQUE
-TOUCHER : RAPPELER"
+TOUCHER : RAPPELER","{1:int}/{2:int} EINHEITEN GREIFEN AN
+TIPP: ZURÜCK"
 ,"{1:int}/{2:int} UNITS GUARDING
 TAP: SEND TO ATTACK",,Unit orders chip touch,"{1:int}/{2:int} UNIDADES DEFENDIENDO
 TOCA: ATACAR","{1:int}/{2:int} UNIDADES DEFENDENDO
 TOQUE: ATACAR","{1:int}/{2:int} UNITÉS EN GARDE
-TOUCHER : ATTAQUER"
+TOUCHER : ATTAQUER","{1:int}/{2:int} EINHEITEN BEWACHEN
+TIPP: ANGRIFF"
 ,"{1:int}/{2:int} UNITS ATTACKING
 {3}: CALL BACK",,Unit orders chip key/pad,"{1:int}/{2:int} UNIDADES ATACANDO
 {3}: RETIRAR","{1:int}/{2:int} UNIDADES ATACANDO
 {3}: CHAMAR","{1:int}/{2:int} UNITÉS EN ATTAQUE
-{3} : RAPPELER"
+{3} : RAPPELER","{1:int}/{2:int} EINHEITEN GREIFEN AN
+{3}: ZURÜCK"
 ,"{1:int}/{2:int} UNITS GUARDING
 {3}: SEND TO ATTACK",,Unit orders chip key/pad,"{1:int}/{2:int} UNIDADES DEFENDIENDO
 {3}: ATACAR","{1:int}/{2:int} UNIDADES DEFENDENDO
 {3}: ATACAR","{1:int}/{2:int} UNITÉS EN GARDE
-{3} : ATTAQUER"
-,ENERGY {1:int}/{2:int},,ENERGY 0/140,ENERGÍA {1:int}/{2:int},ENERGIA {1:int}/{2:int},ÉNERGIE {1:int}/{2:int}
-,ENERGY {1:int}/{2:int}  (Lv {3:int}),,ENERGY 90/140  (Lv 0),ENERGÍA {1:int}/{2:int}  (Nv {3:int}),ENERGIA {1:int}/{2:int}  (Nv {3:int}),ÉNERGIE {1:int}/{2:int}  (Niv {3:int})
-,ENERGY {1:int}  (MAX Lv {2:int}),,ENERGY 820  (MAX Lv 3),ENERGÍA {1:int}  (Nv MÁX {2:int}),ENERGIA {1:int}  (Nv MÁX {2:int}),ÉNERGIE {1:int}  (Niv MAX {2:int})
-,EVOLUTION READY,,Evolution picker header,EVOLUCIÓN LISTA,EVOLUÇÃO PRONTA,ÉVOLUTION PRÊTE
-,EVOLUTION READY • Tap a card ({1:int}s),,Evolution header touch,EVOLUCIÓN LISTA • Toca una carta ({1:int}s),EVOLUÇÃO PRONTA • Toque num card ({1:int}s),ÉVOLUTION PRÊTE • Touche une carte ({1:int}s)
-,"EVOLUTION READY • D-pad left, down or right ({1:int}s)",,Evolution header gamepad,"EVOLUCIÓN LISTA • D-pad izq., abajo o der. ({1:int}s)","EVOLUÇÃO PRONTA • D-pad esq., baixo ou dir. ({1:int}s)","ÉVOLUTION PRÊTE • D-pad gauche, bas ou droite ({1:int}s)"
-,"EVOLUTION READY • Press 1, 2 or 3 ({1:int}s)",,Evolution header keyboard,"EVOLUCIÓN LISTA • Pulsa 1, 2 o 3 ({1:int}s)","EVOLUÇÃO PRONTA • Aperte 1, 2 ou 3 ({1:int}s)","ÉVOLUTION PRÊTE • Appuie sur 1, 2 ou 3 ({1:int}s)"
-,Seismic Smash,,Evolution title,Golpe Sísmico,Golpe Sísmico,Frappe Sismique
-,SEISMIC SMASH,,Evolution billboard,GOLPE SÍSMICO,GOLPE SÍSMICO,FRAPPE SISMIQUE
-,Every smash shakes the ground around it. +35% building damage,,Evolution description,Cada golpe sacude el suelo. +35% de daño a edificios,Cada golpe treme o chão em volta. +35% de dano em prédios,Chaque coup secoue le sol. +35% de dégâts aux bâtiments
-,Focused Power,,Evolution title,Poder Concentrado,Poder Focado,Puissance Focalisée
-,FOCUSED POWER,,Evolution billboard,PODER CONCENTRADO,PODER FOCADO,PUISSANCE FOCALISÉE
-,"A bigger special: more reach, more damage",,Evolution description,Ataque especial más grande: más alcance y daño,Especial maior: mais alcance e mais dano,"Spécial plus fort : plus de portée, plus de dégâts"
-,Mineral Hide,,Evolution title,Piel Mineral,Couro Mineral,Peau Minérale
-,MINERAL HIDE,,Evolution billboard,PIEL MINERAL,COURO MINERAL,PEAU MINÉRALE
-,Rock armour. Take 25% less damage,,Evolution description,Armadura de roca. Recibes 25% menos daño,Armadura de pedra. Leva 25% menos dano,Armure de roche. Subis 25% de dégâts en moins
-,Core Feast,,Evolution title,Festín de Núcleos,Banquete de Núcleos,Festin de Cœurs
-,CORE FEAST,,Evolution billboard,FESTÍN DE NÚCLEOS,BANQUETE DE NÚCLEOS,FESTIN DE CŒURS
-,Break a core: heal 35% and gain 400 max health,,Evolution description,Al romper un núcleo: te curas 35% y ganas 400 de salud máx.,Ao quebrar um núcleo: cura 35% e ganha 400 de vida máx.,Brise un cœur : +35% santé et +400 santé max
-,Titanic Stride,,Evolution title,Zancada Titánica,Passo Titânico,Foulée Titanesque
-,TITANIC STRIDE,,Evolution billboard,ZANCADA TITÁNICA,PASSO TITÂNICO,FOULÉE TITANESQUE
-,Move 22% faster,,Evolution description,Te mueves 22% más rápido,Anda 22% mais rápido,Déplacement 22% plus rapide
-,Skybreaker Pulse,,Evolution title,Pulso Rompecielos,Pulso Quebra-Céus,Impulsion Céleste
-,SKYBREAKER PULSE,,Evolution billboard,PULSO ROMPECIELOS,PULSO QUEBRA-CÉUS,IMPULSION CÉLESTE
-,Lightning strikes the nearest vehicle. 2x damage to vehicles,,Evolution description,Un rayo golpea al vehículo más cercano. Daño x2 a vehículos,Um raio atinge o veículo mais perto. Dano 2x em veículos,La foudre frappe le véhicule le plus proche. Dégâts x2 aux véhicules
-,EVOLVED,,Fallback evolution billboard,EVOLUCIONADO,EVOLUÍDO,ÉVOLUÉ
-,◀ {1:translate},,◀ Seismic Smash,◀ {1:translate},◀ {1:translate},◀ {1:translate}
-,▼ {1:translate},,▼ Mineral Hide,▼ {1:translate},▼ {1:translate},▼ {1:translate}
-,▶ {1:translate},,▶ Titanic Stride,▶ {1:translate},▶ {1:translate},▶ {1:translate}
-,[1] {1:translate},,[1] Seismic Smash,[1] {1:translate},[1] {1:translate},[1] {1:translate}
-,[2] {1:translate},,[2] Mineral Hide,[2] {1:translate},[2] {1:translate},[2] {1:translate}
-,[3] {1:translate},,[3] Titanic Stride,[3] {1:translate},[3] {1:translate},[3] {1:translate}
-,LASER SLIPPED. BOMBERS GONE,,Airstrike spoiled,LÁSER PERDIDO. BOMBARDEROS RETIRADOS,LASER ESCAPOU. BOMBARDEIROS FORAM EMBORA,LASER PERDU. BOMBARDIERS PARTIS
-,BOMBS AWAY!,,Airstrike dropped,¡BOMBAS FUERA!,BOMBAS SOLTAS!,BOMBES LARGÉES !
-,BOMBERS IN {1:int}. HOLD IT THERE,,BOMBERS IN 4. HOLD IT THERE,BOMBARDEROS EN {1:int}. MANTÉN EL LÁSER,BOMBARDEIROS EM {1:int}. SEGURE A MIRA,BOMBARDIERS DANS {1:int}. RESTE DESSUS
-,BACK ON THE KAIJU!,,Airstrike off-target warning,¡VUELVE A APUNTAR AL KAIJU!,VOLTE PARA O KAIJU!,REVISE LE KAIJU !
-,NEXT BOMBERS IN {1:int},,NEXT BOMBERS IN 30,PRÓXIMOS BOMBARDEROS EN {1:int},PRÓXIMOS BOMBARDEIROS EM {1:int},PROCHAINS BOMBARDIERS DANS {1:int}
-,CALLING BOMBERS,,Airstrike painting,PIDIENDO BOMBARDEROS,CHAMANDO BOMBARDEIROS,APPEL DES BOMBARDIERS
-,POINT IT AT THE KAIJU,,Airstrike laser on ground,APUNTA AL KAIJU,APONTE PARA O KAIJU,VISE LE KAIJU
-,HOLD TO POINT THE LASER,,Airstrike laser ready,MANTÉN PARA APUNTAR EL LÁSER,SEGURE PARA APONTAR O LASER,MAINTIENS POUR VISER AU LASER
-,BOMBS! KEEP MOVING,,Kaiju bomb warning,¡BOMBAS! NO DEJES DE MOVERTE,BOMBAS! CONTINUE SE MEXENDO,BOMBES ! BOUGE SANS ARRÊT
-,BOMBERS IN {1:int}. HIDE FROM THE LASER,,BOMBERS IN 4. HIDE FROM THE LASER,BOMBARDEROS EN {1:int}. ESCÓNDETE DEL LÁSER,BOMBARDEIROS EM {1:int}. FUJA DO LASER,BOMBARDIERS DANS {1:int}. FUIS LE LASER
-,A LASER IS ON YOU,,Kaiju laser warning,TE APUNTAN CON UN LÁSER,TEM UM LASER EM VOCÊ,UN LASER TE VISE
-,SPOTTED!,,Kaiju spotted pill,¡LOCALIZADO!,AVISTADO!,REPÉRÉ !
-,OUT OF SIGHT,,Kaiju hidden pill,FUERA DE VISTA,FORA DE VISTA,HORS DE VUE
-,KAIJU SPOTTED BY {1:translate},,KAIJU SPOTTED BY SCOUT DRONE,KAIJU VISTO POR {1:translate},KAIJU VISTO POR {1:translate},KAIJU VU PAR {1:translate}
-,KAIJU OUT OF SIGHT: SEND A SCOUT,,Intel lost pill,KAIJU PERDIDO: MANDA UN DRON,KAIJU SUMIU: MANDE UM DRONE,KAIJU PERDU : ENVOIE UN DRONE
-,KAIJU OUT OF SIGHT,,Intel lost pill early,KAIJU FUERA DE VISTA,KAIJU FORA DE VISTA,KAIJU HORS DE VUE
-,KAIJU HEADING FOR {1:translate}!,,KAIJU HEADING FOR CENTRAL CITY!,¡EL KAIJU VA HACIA {1:translate}!,KAIJU INDO PARA {1:translate}!,LE KAIJU FONCE SUR {1:translate} !
-,CORE BROKEN! {1:int} TO GO,,CORE BROKEN! 2 TO GO,¡NÚCLEO ROTO! FALTAN {1:int},NÚCLEO QUEBRADO! FALTAM {1:int},CŒUR BRISÉ ! ENCORE {1:int}
-,{1:translate} HAS FALLEN! {2:int} LEFT,,CENTRAL CITY HAS FALLEN! 2 LEFT,¡{1:translate} HA CAÍDO! QUEDAN {2:int},{1:translate} CAIU! RESTAM {2:int},{1:translate} EST TOMBÉE ! {2:int} RESTENT
-,{1:translate} IS UNDER ATTACK! GO AND HELP,,AZURE HARBOUR IS UNDER ATTACK! GO AND HELP,¡ATACAN {1:translate}! VE A AYUDAR,{1:translate} SOB ATAQUE! VÁ AJUDAR,{1:translate} EST ATTAQUÉE ! VA L'AIDER
-,1 MINUTE LEFT! BREAK THE CORES,,Kaiju 1-minute warning,¡QUEDA 1 MINUTO! ROMPE LOS NÚCLEOS,FALTA 1 MINUTO! QUEBRE OS NÚCLEOS,PLUS QU'1 MINUTE ! BRISE LES CŒURS
-,1 MINUTE LEFT! HOLD ON,,Commander 1-minute warning,¡QUEDA 1 MINUTO! ¡AGUANTA!,FALTA 1 MINUTO! AGUENTE FIRME,PLUS QU'1 MINUTE ! TIENS BON
-,REPAIRING,,Unit health plate,REPARANDO,REPARANDO,RÉPARATION
-,HEADING TO REPAIR,,Unit health plate,YENDO A REPARAR,INDO REPARAR,VA RÉPARER
-,GETTING AWAY,,Unit health plate,ESCAPANDO,FUGINDO,FUITE
-,CORES,,Full map side heading,NÚCLEOS,NÚCLEOS,CŒURS
-,CLOSE,,Full map close touch,CERRAR,FECHAR,FERMER
-,CLOSE ({1}),,CLOSE (N),CERRAR ({1}),FECHAR ({1}),FERMER ({1})
-,N  MAP,,Minimap hint keyboard,N  MAPA,N  MAPA,N  CARTE
-,TAP,,Minimap hint touch,TOCAR,TOCAR,TOUCHER
-,LAST SEEN {1:int}s AGO,,LAST SEEN 12s AGO,VISTO HACE {1:int}s,VISTO HÁ {1:int}s,VU IL Y A {1:int}s
-,Core destroyed,,Map core row destroyed,Núcleo destruido,Núcleo destruído,Cœur détruit
-,Defended by the computer,,Map core row AI,Defendida por la IA,Defendida pela IA,Défendue par l'IA
-,Defended by {1},,Defended by Alex,Defendida por {1},Defendida por {1},Défendue par {1}
+{3} : ATTAQUER","{1:int}/{2:int} EINHEITEN BEWACHEN
+{3}: ANGRIFF"
+,ENERGY {1:int}/{2:int},,ENERGY 0/140,ENERGÍA {1:int}/{2:int},ENERGIA {1:int}/{2:int},ÉNERGIE {1:int}/{2:int},ENERGIE {1:int}/{2:int}
+,ENERGY {1:int}/{2:int}  (Lv {3:int}),,ENERGY 90/140  (Lv 0),ENERGÍA {1:int}/{2:int}  (Nv {3:int}),ENERGIA {1:int}/{2:int}  (Nv {3:int}),ÉNERGIE {1:int}/{2:int}  (Niv {3:int}),ENERGIE {1:int}/{2:int}  (Lv {3:int})
+,ENERGY {1:int}  (MAX Lv {2:int}),,ENERGY 820  (MAX Lv 3),ENERGÍA {1:int}  (Nv MÁX {2:int}),ENERGIA {1:int}  (Nv MÁX {2:int}),ÉNERGIE {1:int}  (Niv MAX {2:int}),ENERGIE {1:int}  (MAX Lv {2:int})
+,EVOLUTION READY,,Evolution picker header,EVOLUCIÓN LISTA,EVOLUÇÃO PRONTA,ÉVOLUTION PRÊTE,ENTWICKLUNG BEREIT
+,EVOLUTION READY • Tap a card ({1:int}s),,Evolution header touch,EVOLUCIÓN LISTA • Toca una carta ({1:int}s),EVOLUÇÃO PRONTA • Toque num card ({1:int}s),ÉVOLUTION PRÊTE • Touche une carte ({1:int}s),ENTWICKLUNG BEREIT • Tipp eine Karte ({1:int}s)
+,"EVOLUTION READY • D-pad left, down or right ({1:int}s)",,Evolution header gamepad,"EVOLUCIÓN LISTA • D-pad izq., abajo o der. ({1:int}s)","EVOLUÇÃO PRONTA • D-pad esq., baixo ou dir. ({1:int}s)","ÉVOLUTION PRÊTE • D-pad gauche, bas ou droite ({1:int}s)","ENTWICKLUNG BEREIT • D-pad links, runter oder rechts ({1:int}s)"
+,"EVOLUTION READY • Press 1, 2 or 3 ({1:int}s)",,Evolution header keyboard,"EVOLUCIÓN LISTA • Pulsa 1, 2 o 3 ({1:int}s)","EVOLUÇÃO PRONTA • Aperte 1, 2 ou 3 ({1:int}s)","ÉVOLUTION PRÊTE • Appuie sur 1, 2 ou 3 ({1:int}s)","ENTWICKLUNG BEREIT • Drück 1, 2 oder 3 ({1:int}s)"
+,Seismic Smash,,Evolution title,Golpe Sísmico,Golpe Sísmico,Frappe Sismique,Beben-Schlag
+,SEISMIC SMASH,,Evolution billboard,GOLPE SÍSMICO,GOLPE SÍSMICO,FRAPPE SISMIQUE,BEBEN-SCHLAG
+,Every smash shakes the ground around it. +35% building damage,,Evolution description,Cada golpe sacude el suelo. +35% de daño a edificios,Cada golpe treme o chão em volta. +35% de dano em prédios,Chaque coup secoue le sol. +35% de dégâts aux bâtiments,Jeder Schlag lässt den Boden beben. +35% Gebäudeschaden
+,Focused Power,,Evolution title,Poder Concentrado,Poder Focado,Puissance Focalisée,Geballte Kraft
+,FOCUSED POWER,,Evolution billboard,PODER CONCENTRADO,PODER FOCADO,PUISSANCE FOCALISÉE,GEBALLTE KRAFT
+,"A bigger special: more reach, more damage",,Evolution description,Ataque especial más grande: más alcance y daño,Especial maior: mais alcance e mais dano,"Spécial plus fort : plus de portée, plus de dégâts","Stärkerer Spezialangriff: mehr Reichweite, mehr Schaden"
+,Mineral Hide,,Evolution title,Piel Mineral,Couro Mineral,Peau Minérale,Steinhaut
+,MINERAL HIDE,,Evolution billboard,PIEL MINERAL,COURO MINERAL,PEAU MINÉRALE,STEINHAUT
+,Rock armour. Take 25% less damage,,Evolution description,Armadura de roca. Recibes 25% menos daño,Armadura de pedra. Leva 25% menos dano,Armure de roche. Subis 25% de dégâts en moins,Felspanzer. Du nimmst 25% weniger Schaden
+,Core Feast,,Evolution title,Festín de Núcleos,Banquete de Núcleos,Festin de Cœurs,Kern-Schmaus
+,CORE FEAST,,Evolution billboard,FESTÍN DE NÚCLEOS,BANQUETE DE NÚCLEOS,FESTIN DE CŒURS,KERN-SCHMAUS
+,Break a core: heal 35% and gain 400 max health,,Evolution description,Al romper un núcleo: te curas 35% y ganas 400 de salud máx.,Ao quebrar um núcleo: cura 35% e ganha 400 de vida máx.,Brise un cœur : +35% santé et +400 santé max,Brich einen Kern: heile 35% und +400 max. Leben
+,Titanic Stride,,Evolution title,Zancada Titánica,Passo Titânico,Foulée Titanesque,Titanenschritt
+,TITANIC STRIDE,,Evolution billboard,ZANCADA TITÁNICA,PASSO TITÂNICO,FOULÉE TITANESQUE,TITANENSCHRITT
+,Move 22% faster,,Evolution description,Te mueves 22% más rápido,Anda 22% mais rápido,Déplacement 22% plus rapide,22% schneller bewegen
+,Skybreaker Pulse,,Evolution title,Pulso Rompecielos,Pulso Quebra-Céus,Impulsion Céleste,Himmelsbrecher
+,SKYBREAKER PULSE,,Evolution billboard,PULSO ROMPECIELOS,PULSO QUEBRA-CÉUS,IMPULSION CÉLESTE,HIMMELSBRECHER
+,Lightning strikes the nearest vehicle. 2x damage to vehicles,,Evolution description,Un rayo golpea al vehículo más cercano. Daño x2 a vehículos,Um raio atinge o veículo mais perto. Dano 2x em veículos,La foudre frappe le véhicule le plus proche. Dégâts x2 aux véhicules,Ein Blitz trifft das nächste Fahrzeug. 2x Schaden gegen Fahrzeuge
+,EVOLVED,,Fallback evolution billboard,EVOLUCIONADO,EVOLUÍDO,ÉVOLUÉ,ENTWICKELT
+,◀ {1:translate},,◀ Seismic Smash,◀ {1:translate},◀ {1:translate},◀ {1:translate},◀ {1:translate}
+,▼ {1:translate},,▼ Mineral Hide,▼ {1:translate},▼ {1:translate},▼ {1:translate},▼ {1:translate}
+,▶ {1:translate},,▶ Titanic Stride,▶ {1:translate},▶ {1:translate},▶ {1:translate},▶ {1:translate}
+,[1] {1:translate},,[1] Seismic Smash,[1] {1:translate},[1] {1:translate},[1] {1:translate},[1] {1:translate}
+,[2] {1:translate},,[2] Mineral Hide,[2] {1:translate},[2] {1:translate},[2] {1:translate},[2] {1:translate}
+,[3] {1:translate},,[3] Titanic Stride,[3] {1:translate},[3] {1:translate},[3] {1:translate},[3] {1:translate}
+,LASER SLIPPED. BOMBERS GONE,,Airstrike spoiled,LÁSER PERDIDO. BOMBARDEROS RETIRADOS,LASER ESCAPOU. BOMBARDEIROS FORAM EMBORA,LASER PERDU. BOMBARDIERS PARTIS,LASER ABRISS. BOMBER WEG
+,BOMBS AWAY!,,Airstrike dropped,¡BOMBAS FUERA!,BOMBAS SOLTAS!,BOMBES LARGÉES !,BOMBEN ABGEWORFEN!
+,BOMBERS IN {1:int}. HOLD IT THERE,,BOMBERS IN 4. HOLD IT THERE,BOMBARDEROS EN {1:int}. MANTÉN EL LÁSER,BOMBARDEIROS EM {1:int}. SEGURE A MIRA,BOMBARDIERS DANS {1:int}. RESTE DESSUS,BOMBER IN {1:int}. HALT DRAUF
+,BACK ON THE KAIJU!,,Airstrike off-target warning,¡VUELVE A APUNTAR AL KAIJU!,VOLTE PARA O KAIJU!,REVISE LE KAIJU !,ZURÜCK AUF DEN KAIJU!
+,NEXT BOMBERS IN {1:int},,NEXT BOMBERS IN 30,PRÓXIMOS BOMBARDEROS EN {1:int},PRÓXIMOS BOMBARDEIROS EM {1:int},PROCHAINS BOMBARDIERS DANS {1:int},NÄCHSTE BOMBER IN {1:int}
+,CALLING BOMBERS,,Airstrike painting,PIDIENDO BOMBARDEROS,CHAMANDO BOMBARDEIROS,APPEL DES BOMBARDIERS,RUFE BOMBER
+,POINT IT AT THE KAIJU,,Airstrike laser on ground,APUNTA AL KAIJU,APONTE PARA O KAIJU,VISE LE KAIJU,ZIEL AUF DEN KAIJU
+,HOLD TO POINT THE LASER,,Airstrike laser ready,MANTÉN PARA APUNTAR EL LÁSER,SEGURE PARA APONTAR O LASER,MAINTIENS POUR VISER AU LASER,HALTEN FÜR LASERZIEL
+,BOMBS! KEEP MOVING,,Kaiju bomb warning,¡BOMBAS! NO DEJES DE MOVERTE,BOMBAS! CONTINUE SE MEXENDO,BOMBES ! BOUGE SANS ARRÊT,BOMBEN! BLEIB IN BEWEGUNG
+,BOMBERS IN {1:int}. HIDE FROM THE LASER,,BOMBERS IN 4. HIDE FROM THE LASER,BOMBARDEROS EN {1:int}. ESCÓNDETE DEL LÁSER,BOMBARDEIROS EM {1:int}. FUJA DO LASER,BOMBARDIERS DANS {1:int}. FUIS LE LASER,BOMBER IN {1:int}. VERSTECK DICH VORM LASER
+,A LASER IS ON YOU,,Kaiju laser warning,TE APUNTAN CON UN LÁSER,TEM UM LASER EM VOCÊ,UN LASER TE VISE,EIN LASER ZIELT AUF DICH
+,SPOTTED!,,Kaiju spotted pill,¡LOCALIZADO!,AVISTADO!,REPÉRÉ !,ENTDECKT!
+,OUT OF SIGHT,,Kaiju hidden pill,FUERA DE VISTA,FORA DE VISTA,HORS DE VUE,AUSSER SICHT
+,KAIJU SPOTTED BY {1:translate},,KAIJU SPOTTED BY SCOUT DRONE,KAIJU VISTO POR {1:translate},KAIJU VISTO POR {1:translate},KAIJU VU PAR {1:translate},KAIJU GESEHEN VON {1:translate}
+,KAIJU OUT OF SIGHT: SEND A SCOUT,,Intel lost pill,KAIJU PERDIDO: MANDA UN DRON,KAIJU SUMIU: MANDE UM DRONE,KAIJU PERDU : ENVOIE UN DRONE,KAIJU WEG: SCHICK EINE DROHNE
+,KAIJU OUT OF SIGHT,,Intel lost pill early,KAIJU FUERA DE VISTA,KAIJU FORA DE VISTA,KAIJU HORS DE VUE,KAIJU AUSSER SICHT
+,KAIJU HEADING FOR {1:translate}!,,KAIJU HEADING FOR CENTRAL CITY!,¡EL KAIJU VA HACIA {1:translate}!,KAIJU INDO PARA {1:translate}!,LE KAIJU FONCE SUR {1:translate} !,KAIJU ZIEHT NACH {1:translate}!
+,CORE BROKEN! {1:int} TO GO,,CORE BROKEN! 2 TO GO,¡NÚCLEO ROTO! FALTAN {1:int},NÚCLEO QUEBRADO! FALTAM {1:int},CŒUR BRISÉ ! ENCORE {1:int},KERN ZERSTÖRT! NOCH {1:int}
+,{1:translate} HAS FALLEN! {2:int} LEFT,,CENTRAL CITY HAS FALLEN! 2 LEFT,¡{1:translate} HA CAÍDO! QUEDAN {2:int},{1:translate} CAIU! RESTAM {2:int},{1:translate} EST TOMBÉE ! {2:int} RESTENT,{1:translate} GEFALLEN! NOCH {2:int}
+,{1:translate} IS UNDER ATTACK! GO AND HELP,,AZURE HARBOUR IS UNDER ATTACK! GO AND HELP,¡ATACAN {1:translate}! VE A AYUDAR,{1:translate} SOB ATAQUE! VÁ AJUDAR,{1:translate} EST ATTAQUÉE ! VA L'AIDER,{1:translate} WIRD ANGEGRIFFEN! HILF MIT
+,1 MINUTE LEFT! BREAK THE CORES,,Kaiju 1-minute warning,¡QUEDA 1 MINUTO! ROMPE LOS NÚCLEOS,FALTA 1 MINUTO! QUEBRE OS NÚCLEOS,PLUS QU'1 MINUTE ! BRISE LES CŒURS,NOCH 1 MINUTE! BRICH DIE KERNE
+,1 MINUTE LEFT! HOLD ON,,Commander 1-minute warning,¡QUEDA 1 MINUTO! ¡AGUANTA!,FALTA 1 MINUTO! AGUENTE FIRME,PLUS QU'1 MINUTE ! TIENS BON,NOCH 1 MINUTE! HALT DURCH
+,REPAIRING,,Unit health plate,REPARANDO,REPARANDO,RÉPARATION,REPARIERT
+,HEADING TO REPAIR,,Unit health plate,YENDO A REPARAR,INDO REPARAR,VA RÉPARER,FÄHRT ZUR REPARATUR
+,GETTING AWAY,,Unit health plate,ESCAPANDO,FUGINDO,FUITE,FLIEHT
+,CORES,,Full map side heading,NÚCLEOS,NÚCLEOS,CŒURS,KERNE
+,CLOSE,,Full map close touch,CERRAR,FECHAR,FERMER,ZU
+,CLOSE ({1}),,CLOSE (N),CERRAR ({1}),FECHAR ({1}),FERMER ({1}),SCHLIESSEN ({1})
+,N  MAP,,Minimap hint keyboard,N  MAPA,N  MAPA,N  CARTE,N  KARTE
+,TAP,,Minimap hint touch,TOCAR,TOCAR,TOUCHER,TIPPEN
+,LAST SEEN {1:int}s AGO,,LAST SEEN 12s AGO,VISTO HACE {1:int}s,VISTO HÁ {1:int}s,VU IL Y A {1:int}s,GESEHEN VOR {1:int}s
+,Core destroyed,,Map core row destroyed,Núcleo destruido,Núcleo destruído,Cœur détruit,Kern zerstört
+,Defended by the computer,,Map core row AI,Defendida por la IA,Defendida pela IA,Défendue par l'IA,Verteidigt von KI
+,Defended by {1},,Defended by Alex,Defendida por {1},Defendida por {1},Défendue par {1},Verteidigt von {1}
 ,"◆ Core    X Lost
 ● Gun     ▲ Player
 ■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",,Map legend Island,"◆ Núcleo    X Caído
@@ -650,7 +692,9 @@ TOUCHER : ATTAQUER"
 ● Canhão    ▲ Jogador
 ■ Tanque  ✚ Nave  ○ Drone  ⌂ Fábrica","◆ Cœur    X Perdu
 ● Canon   ▲ Joueur
-■ Char  ✚ Canonnière  ○ Drone  ⌂ Usine"
+■ Char  ✚ Canonnière  ○ Drone  ⌂ Usine","◆ Kern    X Weg
+● Geschütz ▲ Spieler
+■ Panzer  ✚ Heli  ○ Drohne  ⌂ Fabrik"
 ,"◆ Core    X Lost
 ● Gun     ▲ Player
 ■ Tank  ✚ Sub  ○ Scout  ⌂ Factory",,Map legend Deep,"◆ Núcleo    X Caído
@@ -659,190 +703,192 @@ TOUCHER : ATTAQUER"
 ● Canhão    ▲ Jogador
 ■ Tanque  ✚ Sub  ○ Drone  ⌂ Fábrica","◆ Cœur    X Perdu
 ● Canon   ▲ Joueur
-■ Char  ✚ Sub  ○ Drone  ⌂ Usine"
-,Tap FIRE,,Touch shoot,Toca DISPARAR,Toque em ATIRAR,Touche TIRER
-,Click,,Mouse shoot/smash,Haz clic,Clique,Clique
-,Pull RT,,Xbox shoot/smash,Pulsa RT,Aperte RT,Appuie sur RT
-,Pull R2,,PlayStation shoot/smash,Pulsa R2,Aperte R2,Appuie sur R2
-,Drag to look,,Touch aim,Arrastra para mirar,Arraste para olhar,Glisse pour regarder
-,Hold the right mouse button to aim,,Mouse aim,Mantén clic derecho para apuntar,Segure o botão direito para mirar,Maintiens le clic droit pour viser
-,Hold LT to aim,,Xbox aim,Mantén LT para apuntar,Segure LT para mirar,Maintiens LT pour viser
-,Hold L2 to aim,,PlayStation aim,Mantén L2 para apuntar,Segure L2 para mirar,Maintiens L2 pour viser
-,Tap the button,,Touch board,Toca el botón,Toque no botão,Touche le bouton
-,Press E,,Keyboard board,Pulsa E,Aperte E,Appuie sur E
-,Press X,,Xbox board/special,Pulsa X,Aperte X,Appuie sur X
-,Press SQUARE,,PlayStation board/special,Pulsa SQUARE,Aperte SQUARE,Appuie sur SQUARE
-,Hold the jump button,,Touch jetpack,Mantén el botón de salto,Segure o botão de pulo,Maintiens le bouton saut
-,Hold SPACE,,Keyboard jetpack,Mantén SPACE,Segure SPACE,Maintiens SPACE
-,Hold A,,Xbox jetpack,Mantén A,Segure A,Maintiens A
-,Hold CROSS,,PlayStation jetpack,Mantén CROSS,Segure CROSS,Maintiens CROSS
-,hold the jump button,,Touch jetpack mid-sentence,mantén el botón de salto,segure o botão de pulo,maintiens le bouton saut
-,hold SPACE,,Keyboard jetpack mid-sentence,mantén SPACE,segure SPACE,maintiens SPACE
-,hold A,,Xbox jetpack mid-sentence,mantén A,segure A,maintiens A
-,hold CROSS,,PlayStation jetpack mid-sentence,mantén CROSS,segure CROSS,maintiens CROSS
-,Tap SMASH,,Touch smash,Toca GOLPEAR,Toque em SOCAR,Touche FRAPPER
-,Tap CHARGE,,Touch charge,Toca EMBESTIR,Toque em AVANÇAR,Touche CHARGER
-,Press Q,,Keyboard charge,Pulsa Q,Aperte Q,Appuie sur Q
-,Pull LT,,Xbox charge,Pulsa LT,Aperte LT,Appuie sur LT
-,Pull L2,,PlayStation charge,Pulsa L2,Aperte L2,Appuie sur L2
-,Tap BEAM,,Touch beam,Toca RAYO,Toque em RAIO,Touche RAYON
-,Tap ROCKS,,Touch rocks,Toca ROCAS,Toque em PEDRAS,Touche ROCHERS
-,Press R,,Keyboard special,Pulsa R,Aperte R,Appuie sur R
-,tap BEAM or ROCKS,,Tutorial touch special,toca RAYO o ROCAS,toque em RAIO ou PEDRAS,touche RAYON ou ROCHERS
-,press r,,Tutorial keyboard special,pulsa r,aperte r,appuie sur r
-,press x,,Tutorial xbox special,pulsa x,aperte x,appuie sur x
-,press square,,Tutorial ps special,pulsa square,aperte square,appuie sur square
-,Tap THUNDER,,Touch thunder,Toca TRUENO,Toque em TROVÃO,Touche TONNERRE
-,Tap QUAKE,,Touch quake,Toca TEMBLOR,Toque em TREMOR,Touche SÉISME
-,Tap WHIRLPOOL,,Touch whirlpool,Toca REMOLINO,Toque em REDEMOINHO,Touche TOURBILLON
-,Press F,,Keyboard power,Pulsa F,Aperte F,Appuie sur F
-,Press RB,,Xbox power,Pulsa RB,Aperte RB,Appuie sur RB
-,Press R1,,PlayStation power,Pulsa R1,Aperte R1,Appuie sur R1
-,tap WHIRLPOOL,,Whirlpool mid-sentence,toca REMOLINO,toque em REDEMOINHO,touche TOURBILLON
-,press F,,Power mid-sentence,pulsa F,aperte F,appuie sur F
-,press RB,,Power mid-sentence,pulsa RB,aperte RB,appuie sur RB
-,press R1,,Power mid-sentence,pulsa R1,aperte R1,appuie sur R1
-,Tap PACK,,Touch brood,Toca MANADA,Toque em BANDO,Touche MEUTE
-,Press G,,Keyboard brood,Pulsa G,Aperte G,Appuie sur G
-,Press LB,,Xbox brood,Pulsa LB,Aperte LB,Appuie sur LB
-,Press L1,,PlayStation brood,Pulsa L1,Aperte L1,Appuie sur L1
-,Push the left stick,,Touch/pad walk,Mueve el stick izquierdo,Mexa o stick esquerdo,Pousse le stick gauche
-,Hold W,,Keyboard walk,Mantén W,Segure W,Maintiens W
-,Tap a card,,Touch evolution pick,Toca una carta,Toque num card,Touche une carte
-,"Press 1, 2 or 3",,Keyboard evolution pick,"Pulsa 1, 2 o 3","Aperte 1, 2 ou 3","Appuie sur 1, 2 ou 3"
-,"Press D-pad left, down or right",,Gamepad evolution pick,"Pulsa D-pad izquierda, abajo o derecha","Aperte D-pad esquerda, baixo ou direita","Appuie sur D-pad gauche, bas ou droite"
-,Done!,,Guide step complete,¡Hecho!,Feito!,C'est fait !
-,✓  {1:translate},,✓  CAPTURE YOUR FACTORY,✓  {1:translate},✓  {1:translate},✓  {1:translate}
-,SHOOT THE GLOWING SPOTS,,Guide title,DISPARA A LOS PUNTOS BRILLANTES,ATIRE NOS PONTOS BRILHANTES,TIRE SUR LES POINTS BRILLANTS
-,DEFEND YOUR CORE,,Guide title,DEFIENDE TU NÚCLEO,DEFENDA SEU NÚCLEO,DÉFENDS TON CŒUR
-,GET ON A GUN,,Guide title,USA UN CAÑÓN,USE UM CANHÃO,PRENDS UN CANON
-,IT IS AT YOUR CORE!,,Guide title,¡ESTÁ EN TU NÚCLEO!,ELE ESTÁ NO SEU NÚCLEO!,IL EST SUR TON CŒUR !
-,REBUILD YOUR FACTORY,,Guide title,RECONSTRUYE TU FÁBRICA,RECONSTRUA SUA FÁBRICA,RECONSTRUIS TON USINE
-,HOLD THE RING,,Guide title,MANTENTE EN EL ARO,FIQUE NO ANEL,RESTE DANS L'ANNEAU
-,CAPTURE YOUR FACTORY,,Guide title,CAPTURA TU FÁBRICA,CAPTURE SUA FÁBRICA,CAPTURE TON USINE
-,JUMP IN YOUR TANK,,Guide title,SÚBETE A TU TANQUE,ENTRE NO SEU TANQUE,MONTE DANS TON CHAR
-,BUY A TANK,,Guide title,COMPRA UN TANQUE,COMPRE UM TANQUE,ACHÈTE UN CHAR
-,TAKE {1:int} GUNS  ({2:int}/{3:int}),,TAKE 3 GUNS  (1/3),TOMA {1:int} CAÑONES  ({2:int}/{3:int}),PEGUE {1:int} CANHÕES  ({2:int}/{3:int}),PRENDS {1:int} CANONS  ({2:int}/{3:int})
-,TAKE {1:int} GUNS,,Guide title tick,TOMA {1:int} CAÑONES,PEGUE {1:int} CANHÕES,PRENDS {1:int} CANONS
-,HELP {1:translate},,HELP AZURE HARBOUR,AYUDA A {1:translate},AJUDE {1:translate},AIDE {1:translate}
-,FLY TO A ROOFTOP,,Guide title,VUELA A UN TEJADO,VOE ATÉ UM TELHADO,VOLE SUR UN TOIT
-,FIND THE KAIJU,,Guide title,BUSCA AL KAIJU,ACHE O KAIJU,TROUVE LE KAIJU
-,UPGRADE YOUR FACTORY,,Guide title,MEJORA TU FÁBRICA,MELHORE SUA FÁBRICA,AMÉLIORE TON USINE
-,BUILD YOUR ARMY  ({1:int}/{2:int}),,BUILD YOUR ARMY  (2/5),FORMA TU EJÉRCITO  ({1:int}/{2:int}),MONTE SEU EXÉRCITO  ({1:int}/{2:int}),CRÉE TON ARMÉE  ({1:int}/{2:int})
-,BUILD YOUR ARMY,,Guide title tick,FORMA TU EJÉRCITO,MONTE SEU EXÉRCITO,CRÉE TON ARMÉE
-,HUNT THE KAIJU,,Guide title,CAZA AL KAIJU,CACE O KAIJU,CHASSE LE KAIJU
-,CHOOSE AN EVOLUTION,,Kaiju guide title,ELIGE UNA EVOLUCIÓN,ESCOLHA UMA EVOLUÇÃO,CHOISIS UNE ÉVOLUTION
-,LOW HEALTH,,Kaiju guide title,SALUD BAJA,VIDA BAIXA,SANTÉ BASSE
-,BREAK THE CORE,,Kaiju guide title,ROMPE EL NÚCLEO,QUEBRE O NÚCLEO,BRISE LE CŒUR
-,SMASH A BUILDING,,Kaiju guide title,DESTROZA UN EDIFICIO,DESTRUA UM PRÉDIO,ÉCRASE UN BÂTIMENT
-,LEAVE {1:translate},,LEAVE STORM PEAK,SAL DE {1:translate},SAIA DE {1:translate},QUITTE {1:translate}
-,WALK TO {1:translate},,WALK TO MILLBROOK,VE HACIA {1:translate},VÁ ATÉ {1:translate},VA VERS {1:translate}
-,USE YOUR {1:translate},,USE YOUR BEAM,USA TU {1:translate},USE SEU {1:translate},UTILISE TON {1:translate}
-,TRY YOUR {1:translate},,TRY YOUR QUAKE,PRUEBA TU {1:translate},TESTE SEU {1:translate},ESSAIE TON {1:translate}
-,CALL YOUR PACK,,Kaiju guide and tutorial title,LLAMA A TU MANADA,CHAME SEU BANDO,APPELLE TA MEUTE
-,TRY A CHARGE,,Kaiju guide title,PRUEBA A EMBESTIR,TENTE AVANÇAR,ESSAIE UNE CHARGE
-,ATTACK {1:translate}  ({2:int}/{3:int}),,ATTACK CENTRAL CITY  (1/3),ATACA {1:translate}  ({2:int}/{3:int}),ATAQUE {1:translate}  ({2:int}/{3:int}),ATTAQUE {1:translate}  ({2:int}/{3:int})
-,ATTACK {1:translate},,Guide title tick,ATACA {1:translate},ATAQUE {1:translate},ATTAQUE {1:translate}
-,Huge damage! Hold the button down to keep shooting.,,Guide turret detail,¡Gran daño! Mantén el botón pulsado para seguir disparando.,Dano enorme! Segure o botão para continuar atirando.,Gros dégâts ! Maintiens le bouton pour continuer à tirer.
-,{1:translate}! Back off if {2} runs at you.,,Click! Back off if Tecton runs at you.,¡{1:translate}! Aléjate si {2} corre hacia ti.,{1:translate}! Afaste-se se {2} correr até você.,{1:translate} ! Recule si {2} te fonce dessus.
-,"Get there, then get out and shoot {1}'s glowing spots.",,Guide mobility detail,"Llega allí, baja y dispara a los puntos brillantes de {1}.","Chegue lá, saia do veículo e atire nos pontos brilhantes de {1}.","Vas-y, descends et tire sur les points brillants de {1}."
-,{1} is close! {2:translate} by the gun to aim it.,,Tecton is close! Press E by the gun to aim it.,¡{1} está cerca! {2:translate} junto al cañón para usarlo.,{1} está perto! {2:translate} junto ao canhão para mirar.,{1} est proche ! {2:translate} près du canon pour viser.
-,Aim at {1}'s glowing spots. {2:translate}!,,Aim at Tecton's glowing spots. Click!,Apunta a los puntos brillantes de {1}. ¡{2:translate}!,Mire nos pontos brilhantes de {1}. {2:translate}!,Vise les points brillants de {1}. {2:translate} !
-,Pick REBUILD. It costs 200 points.,,Guide depot open,Elige RECONSTRUIR. Cuesta 200 puntos.,Escolha RECONSTRUIR. Custa 200 pontos.,Choisis RECONSTRUIRE. Ça coûte 200 points.
-,{1:translate} to open the shop. Pick REBUILD. It costs 200 points.,,Guide depot at stand,{1:translate} para abrir la tienda. Elige RECONSTRUIR. Cuesta 200 puntos.,{1:translate} para abrir a loja. Escolha RECONSTRUIR. Custa 200 pontos.,{1:translate} pour ouvrir la boutique. Choisis RECONSTRUIRE (200 points).
-,Go to the blue stand in the ruins. Rebuilding costs 200 points.,,Guide depot away,Ve al puesto azul en las ruinas. Reconstruir cuesta 200 puntos.,Vá ao posto azul nas ruínas. Reconstruir custa 200 pontos.,Va au stand bleu dans les ruines. Reconstruire coûte 200 points.
-,Stay inside until the bar is full. Your first tank is free.,,Guide capture near,Quédate dentro hasta llenar la barra. Tu primer tanque es gratis.,Fique dentro até a barra encher. Seu primeiro tanque é grátis.,Reste dedans jusqu'à ce que la barre soit pleine. Ton 1er char est gratuit.
-,{1:translate} beside a vehicle for a fast ride. Or {2:translate} to fly.,,Guide capture far,{1:translate} junto a un vehículo para ir rápido. O {2:translate} para volar.,{1:translate} perto de um veículo para ir rápido. Ou {2:translate} para voar.,{1:translate} près d'un véhicule pour aller vite. Ou {2:translate} pour voler.
-,"Go to the marker, get out, stand in the ring.",,Guide capture mobility,"Ve al marcador, baja y entra en el aro.","Vá ao marcador, saia do veículo e fique no anel.","Va au marqueur, descends et reste dans l'anneau."
-,Follow the marker and stand in the ring.,,Guide capture default,Sigue el marcador y entra en el aro.,Siga o marcador e fique no anel.,Suis le marqueur et reste dans l'anneau.
-,Pick GET IN. You can get out whenever you like.,,Guide ride open,Elige SUBIR. Puedes bajar cuando quieras.,Escolha ENTRAR. Você pode sair quando quiser.,Choisis MONTER. Tu peux descendre quand tu veux.
-,"{1:translate}, then pick GET IN.",,Guide ride at stand,{1:translate} y elige SUBIR.,{1:translate} e escolha ENTRAR.,"{1:translate}, puis choisis MONTER."
-,Go to the yellow stand to drive the tank you just got.,,Guide ride away,Ve al puesto amarillo para conducir el tanque que acabas de conseguir.,Vá ao posto amarelo para dirigir o tanque que acabou de ganhar.,Va au stand jaune pour conduire le char que tu viens d'avoir.
-,Pick BUY on Tank. It guards your city.,,Guide buy tank open,Elige COMPRAR en Tanque. Defiende tu ciudad.,Escolha COMPRAR em Tanque. Ele defende sua cidade.,Choisis ACHETER sur Char. Il garde ta ville.
-,{1:translate} to open the shop. Pick BUY on Tank. It guards your city.,,Guide buy tank at stand,{1:translate} para abrir la tienda. Elige COMPRAR en Tanque. Defiende tu ciudad.,{1:translate} para abrir a loja. Escolha COMPRAR em Tanque. Ele defende sua cidade.,{1:translate} pour ouvrir la boutique. Choisis ACHETER sur Char.
-,Go to the blue stand at your factory. A tank guards your city on its own.,,Guide buy tank away,Ve al puesto azul de tu fábrica. Un tanque defiende tu ciudad solo.,Vá ao posto azul na fábrica. Um tanque defende sua cidade sozinho.,Va au stand bleu à l'usine. Un char garde ta ville tout seul.
-,"Go to a gun, get out and stand in its ring. Guns earn points.",,Guide guns vehicle,"Ve a un cañón, baja y entra en su aro. Los cañones dan puntos.","Vá até um canhão, saia e fique no anel. Canhões dão pontos.","Va près d'un canon, descends et reste dans l'anneau. Les canons donnent des points."
-,Stand in a gun's ring. It fires on its own and earns points.,,Guide guns on foot,Entra en el aro de un cañón. Dispara solo y da puntos.,Fique no anel de um canhão. Ele atira sozinho e dá pontos.,Reste dans l'anneau d'un canon. Il tire seul et rapporte des points.
-,Aim at {1}'s glowing spots. You can use your teammate's guns.,,Guide help near,Apunta a los puntos brillantes de {1}. Puedes usar los cañones de tu equipo.,Mire nos pontos brilhantes de {1}. Você pode usar os canhões dos colegas.,Vise les points brillants de {1}. Tu peux utiliser les canons alliés.
-,{1} is attacking it. {2:translate} beside a vehicle for a fast ride there.,,Guide help on foot,{1} la ataca. {2:translate} junto a un vehículo para llegar rápido.,{1} está atacando lá. {2:translate} perto de um veículo para chegar rápido.,{1} l'attaque. {2:translate} près d'un véhicule pour y aller vite.
-,{1} is attacking it. Your guns can manage without you.,,Guide help turret,{1} la ataca. Tus cañones pueden aguantar sin ti.,{1} está atacando lá. Seus canhões dão conta sem você.,{1} l'attaque. Tes canons tiennent sans toi.
-,Go to the marker and hit {1}'s glowing spots.,,Guide help vehicle,Ve al marcador y dispara a los puntos brillantes de {1}.,Vá ao marcador e acerte os pontos brilhantes de {1}.,Va au marqueur et touche les points brillants de {1}.
-,{1:translate} to use your jetpack. Roofs are great places to shoot from.,,Guide jetpack,{1:translate} para usar tu jetpack. Los tejados son geniales para disparar.,{1:translate} para usar o jetpack. Telhados são ótimos para atirar.,{1:translate} pour ton jetpack. Les toits sont top pour tirer.
-,Pick BUY on Scout drone.,,Guide scout open,Elige COMPRAR en Dron explorador.,Escolha COMPRAR em Drone batedor.,Choisis ACHETER sur Drone éclaireur.
-,Pick BUY on Sea drone.,,Guide sea drone open,Elige COMPRAR en Dron marino.,Escolha COMPRAR em Drone marinho.,Choisis ACHETER sur Drone marin.
-,{1:translate} to open the shop. Pick BUY on Scout drone.,,Guide scout at stand,{1:translate} para abrir la tienda. Elige COMPRAR en Dron explorador.,{1:translate} para abrir a loja. Escolha COMPRAR em Drone batedor.,{1:translate} pour ouvrir la boutique. Choisis ACHETER sur Drone éclaireur.
-,{1:translate} to open the shop. Pick BUY on Sea drone.,,Guide sea drone at stand,{1:translate} para abrir la tienda. Elige COMPRAR en Dron marino.,{1:translate} para abrir a loja. Escolha COMPRAR em Drone marinho.,{1:translate} pour ouvrir la boutique. Choisis ACHETER sur Drone marin.
-,Buy a scout drone at your factory. It finds and tracks {1}.,,Guide scout away,Compra un dron explorador en tu fábrica. Busca y sigue a {1}.,Compre um drone batedor na fábrica. Ele acha e segue {1}.,Achète un drone éclaireur à ton usine. Il trouve et suit {1}.
-,Buy a sea drone at your factory. It finds and tracks {1}.,,Guide sea drone away,Compra un dron marino en tu fábrica. Busca y sigue a {1}.,Compre um drone marinho na fábrica. Ele acha e segue {1}.,Achète un drone marin à ton usine. Il trouve et suit {1}.
-,Pick UPGRADE. It unlocks gunships.,,Guide upgrade open,Elige MEJORAR. Desbloquea cañoneras.,Escolha MELHORAR. Libera naves de ataque.,Choisis AMÉLIORER. Débloque les canonnières.
-,Pick UPGRADE. It unlocks attack subs.,,Guide upgrade deep open,Elige MEJORAR. Desbloquea submarinos de ataque.,Escolha MELHORAR. Libera subs de ataque.,Choisis AMÉLIORER. Débloque les subs armés.
-,{1:translate} to open the shop. Pick UPGRADE. It unlocks gunships.,,Guide upgrade at stand,{1:translate} para abrir la tienda. Elige MEJORAR. Desbloquea cañoneras.,{1:translate} para abrir a loja. Escolha MELHORAR. Libera naves de ataque.,{1:translate} pour ouvrir la boutique. Choisis AMÉLIORER (canonnières).
-,{1:translate} to open the shop. Pick UPGRADE. It unlocks attack subs.,,Guide upgrade deep at stand,{1:translate} para abrir la tienda. Elige MEJORAR. Desbloquea submarinos de ataque.,{1:translate} para abrir a loja. Escolha MELHORAR. Libera subs de ataque.,{1:translate} pour ouvrir la boutique. Choisis AMÉLIORER (subs armés).
-,Go to the blue stand and pick UPGRADE. It unlocks gunships and more units.,,Guide upgrade away,Ve al puesto azul y elige MEJORAR. Desbloquea cañoneras y más unidades.,Vá ao posto azul e escolha MELHORAR. Libera naves de ataque e mais unidades.,Va au stand bleu et choisis AMÉLIORER. Débloque canonnières et plus d'unités.
-,Go to the blue stand and pick UPGRADE. It unlocks attack subs and more units.,,Guide upgrade deep away,Ve al puesto azul y elige MEJORAR. Desbloquea submarinos de ataque y más unidades.,Vá ao posto azul e escolha MELHORAR. Libera subs de ataque e mais unidades.,Va au stand bleu et choisis AMÉLIORER. Débloque subs armés et plus d'unités.
-,Pick a unit to buy.,,Guide army open,Elige una unidad para comprar.,Escolha uma unidade para comprar.,Choisis une unité à acheter.
-,{1:translate} to open the shop. Pick a unit to buy.,,Guide army at stand,{1:translate} para abrir la tienda. Elige una unidad para comprar.,{1:translate} para abrir a loja. Escolha uma unidade para comprar.,{1:translate} pour ouvrir la boutique. Choisis une unité à acheter.
-,You have {1:int} points to spend at your factory's blue stand.,,Guide army away,Tienes {1:int} puntos para gastar en el puesto azul de tu fábrica.,Você tem {1:int} pontos para gastar no posto azul da fábrica.,Tu as {1:int} points à dépenser au stand bleu de ton usine.
-,Follow the red marker. Stay back and hit its glowing spots.,,Guide hunt,Sigue el marcador rojo. Mantente lejos y dale a sus puntos brillantes.,Siga o marcador vermelho. Fique longe e acerte os pontos brilhantes.,Suis le marqueur rouge. Reste à distance et vise ses points brillants.
-,{1} is coming. Stay near your guns and save up for more units.,,Guide ready,Viene {1}. Quédate cerca de tus cañones y ahorra para más unidades.,{1} está chegando. Fique perto dos canhões e junte pontos para mais unidades.,{1} arrive. Reste près de tes canons et économise pour plus d'unités.
-,{1:translate}. It lasts for the rest of the round.,,Guide evolve,{1:translate}. Dura el resto de la ronda.,{1:translate}. Vale até o fim da rodada.,{1:translate}. Ça dure jusqu'à la fin de la manche.
-,Get away from the guns. You heal when you are safe.,,Guide rest,Aléjate de los cañones. Te curas cuando estás a salvo.,Afaste-se dos canhões. Você se cura quando fica seguro.,Éloigne-toi des canons. Tu guéris quand tu es en sécurité.
-,{1:translate} next to the glowing tower. Breaking it heals you.,,Guide core,{1:translate} junto a la torre brillante. Romperla te cura.,{1:translate} perto da torre brilhante. Quebrar cura você.,{1:translate} près de la tour brillante. La briser te soigne.
-,{1:translate} next to a building. Breaking things gives you energy.,,Guide smash,{1:translate} junto a un edificio. Romper cosas te da energía.,{1:translate} perto de um prédio. Quebrar coisas dá energia.,{1:translate} près d'un bâtiment. Tout casser te donne de l'énergie.
-,{1:translate} and follow the marker through the gap in the rocks.,,Guide leave lair,{1:translate} y sigue el marcador por el paso entre las rocas.,{1:translate} e siga o marcador pela passagem nas pedras.,{1:translate} et suis le marqueur par le passage dans les rochers.
-,{1:translate} and follow the marker. Smash buildings there.,,Guide walk to town,{1:translate} y sigue el marcador. Destroza edificios allí.,{1:translate} e siga o marcador. Destrua prédios lá.,{1:translate} et suis le marqueur. Écrase des bâtiments là-bas.
-,"{1:translate}, then keep aiming. Each rock goes where your sights are.",,Guide rocks,{1:translate} y sigue apuntando. Cada roca va donde apunta tu mira.,{1:translate} e continue mirando. Cada pedra vai para sua mira.,"{1:translate}, puis continue à viser. Chaque rocher suit ton viseur."
-,"{1:translate}, then aim. It hits whatever your sights are on.",,Guide beam,{1:translate} y apunta. Golpea todo lo que esté en tu mira.,{1:translate} e mire. Atinge tudo o que estiver na mira.,"{1:translate}, puis vise. Il touche tout ce qui est dans ton viseur."
-,{1:translate}. It hits everything around you.,,Guide quake,{1:translate}. Golpea todo a tu alrededor.,{1:translate}. Atinge tudo à sua volta.,{1:translate}. Il touche tout autour de toi.
-,"Aim at a group, then {1:translate}. It drags them in.",,Guide whirlpool,Apunta a un grupo y {1:translate}. Los arrastra hacia dentro.,Mire num grupo e {1:translate}. Puxa todos para dentro.,"Vise un groupe, puis {1:translate}. Il les aspire dedans."
-,{1:translate}. It knocks missiles away and stops guns for a moment.,,Guide thunder,{1:translate}. Desvía misiles y apaga los cañones un momento.,{1:translate}. Derruba mísseis e desliga canhões por um instante.,{1:translate}. Il repousse les missiles et bloque les canons un instant.
-,{1:translate}. Uses 90 energy. They bite guns and tanks and bring energy back.,,Guide pack,{1:translate}. Usa 90 de energía. Muerden cañones y tanques y te traen energía.,{1:translate}. Usa 90 de energia. Eles atacam canhões e tanques e trazem energia.,{1:translate}. Coûte 90 d'énergie. Ils mordent canons et chars et ramènent de l'énergie.
-,{1:translate} to rush forward. Great for tanks and walls.,,Guide charge,{1:translate} para lanzarte hacia delante. Genial contra tanques y muros.,{1:translate} para disparar à frente. Ótimo contra tanques e muros.,{1:translate} pour foncer devant. Super contre les chars et les murs.
-,Follow the blue marker. Break every core before time runs out.,,Guide city,Sigue el marcador azul. Rompe todos los núcleos antes de que se acabe el tiempo.,Siga o marcador azul. Quebre todos os núcleos antes do tempo acabar.,Suis le marqueur bleu. Brise tous les cœurs avant la fin du chrono.
-,"Break buildings to evolve ({1:int}/{2:int} energy), then hit the core.",,Guide city evolve,Rompe edificios para evolucionar ({1:int}/{2:int} energía) y luego ataca el núcleo.,Destrua prédios para evoluir ({1:int}/{2:int} de energia) e ataque o núcleo.,"Casse des bâtiments pour évoluer ({1:int}/{2:int} d'énergie), puis frappe le cœur."
-,{1:int} OF {2:int},,1 OF 5,{1:int} DE {2:int},{1:int} DE {2:int},{1:int} SUR {2:int}
-,NEXT,,Tutorial next button,SIGUIENTE,PRÓXIMO,SUIVANT
-,LET'S PLAY,,Tutorial finish button,¡A JUGAR!,VAMOS JOGAR,C'EST PARTI
-,{1}: next   {2}: close   {3}: other side,,A: next   B: close   RB: other side,{1}: siguiente   {2}: cerrar   {3}: otro bando,{1}: próximo   {2}: fechar   {3}: outro lado,{1} : suivant   {2} : fermer   {3} : autre camp
-,SMASH BUILDINGS,,Tutorial kaiju 1,DESTROZA EDIFICIOS,DESTRUA PRÉDIOS,ÉCRASE LES BÂTIMENTS
-,Smashing gives you energy.,,Board kaiju 1,Destrozar te da energía.,Destruir dá energia.,Écraser donne de l'énergie.
-,{1:translate} next to a building. Everything you break gives you energy.,,Tutorial kaiju 1 text,{1:translate} junto a un edificio. Todo lo que rompas te da energía.,{1:translate} perto de um prédio. Tudo o que quebrar dá energia.,{1:translate} près d'un bâtiment. Tout ce que tu brises te donne de l'énergie.
-,BREAK THE CORES,,Tutorial kaiju 2,ROMPE LOS NÚCLEOS,QUEBRE OS NÚCLEOS,BRISE LES CŒURS
-,Break every core to win!,,Board kaiju 2,¡Rompe todos los núcleos para ganar!,Quebre todos os núcleos para vencer!,Brise tous les cœurs pour gagner !
-,Each city has a tall glowing core. Break them all before time runs out and you win.,,Tutorial kaiju 2 text,Cada ciudad tiene un gran núcleo brillante. Rómpelos todos antes de que acabe el tiempo y ganas.,Cada cidade tem um grande núcleo brilhante. Quebre todos antes do tempo acabar para vencer.,Chaque ville a un grand cœur brillant. Brise-les tous avant la fin du chrono pour gagner.
-,They go for the guns.,,Board kaiju 3,Van a por los cañones.,Eles vão nos canhões.,Ils foncent sur les canons.
-,"{1:translate} when you have {2:int} energy. Your little monsters attack guns, tanks and commanders.",,Tutorial kaiju 3 text,"{1:translate} cuando tengas {2:int} de energía. Tus monstruos pequeños atacan cañones, tanques y comandantes.","{1:translate} quando tiver {2:int} de energia. Seus mini-monstros atacam canhões, tanques e comandantes.","{1:translate} quand tu as {2:int} d'énergie. Tes petits monstres attaquent canons, chars et commandants."
-,USE YOUR POWERS,,Tutorial kaiju 4,USA TUS PODERES,USE SEUS PODERES,UTILISE TES POUVOIRS
-,Aim with the crosshair.,,Board kaiju 4,Apunta con la mira.,Mire com a retícula.,Vise avec le réticule.
-,"Put the crosshair on it, then {1:translate} for your big attack. {2:translate} to charge through a street.",,Tutorial kaiju 4 text,Pon la mira encima y {1:translate} para tu gran ataque. {2:translate} para embestir por la calle.,Coloque a mira no alvo e {1:translate} para o golpe especial. {2:translate} para avançar pela rua.,"Place le réticule dessus, puis {1:translate} pour ta grosse attaque. {2:translate} pour charger dans la rue."
-,GROW STRONGER,,Tutorial kaiju 5,HAZTE MÁS FUERTE,FIQUE MAIS FORTE,DEVIENS PLUS FORT
-,Fill the bar to evolve.,,Board kaiju 5,Llena la barra para evolucionar.,Encha a barra para evoluir.,Remplis la barre pour évoluer.
-,Fill the energy bar and you evolve. {1:translate} to choose a new strength.,,Tutorial kaiju 5 text,Llena la barra de energía y evolucionas. {1:translate} para elegir una mejora.,Encha a barra de energia e você evolui. {1:translate} para escolher um poder novo.,Remplis la barre d'énergie et tu évolues. {1:translate} pour choisir un nouveau pouvoir.
-,CAPTURE YOUR BASE,,Tutorial commander 1,CAPTURA TU BASE,CAPTURE SUA BASE,CAPTURE TA BASE
-,Stand in the glowing rings.,,Board commander 1,Entra en los aros brillantes.,Fique nos anéis brilhantes.,Entre dans les anneaux brillants.
-,"Stand in a glowing ring until it fills up. Take your factory first, then the guns.",,Tutorial commander 1 text,Quédate en un aro brillante hasta llenarlo. Captura primero tu fábrica y luego los cañones.,"Fique num anel brilhante até encher. Capture sua fábrica primeiro, depois os canhões.","Reste dans un anneau brillant jusqu'à ce qu'il se remplisse. Prends ton usine d'abord, puis les canons."
-,GET A TANK,,Tutorial commander 2,CONSIGUE UN TANQUE,PEGUE UM TANQUE,PRENDS UN CHAR
-,Use the stands at the factory.,,Board commander 2,Usa los puestos de la fábrica.,Use os postos da fábrica.,Utilise les stands de l'usine.
-,"Walk up to a stand at your factory. {1:translate} to buy units and weapons, or to jump in a tank or gunship.",,Tutorial commander 2 text,"Acércate a un puesto de tu fábrica. {1:translate} para comprar unidades y armas, o subir a un tanque o cañonera.","Chegue num posto da fábrica. {1:translate} para comprar unidades e armas, ou entrar num tanque ou nave.","Approche-toi d'un stand de ton usine. {1:translate} pour acheter unités et armes, ou monter en char ou canonnière."
-,HIT THE GLOWING SPOTS,,Tutorial commander 3,DISPARA A LOS PUNTOS BRILLANTES,ACERTE OS PONTOS BRILHANTES,TOUCHE LES POINTS BRILLANTS
-,They hurt the kaiju most.,,Board commander 3,Es lo que más daña al kaiju.,É o que mais fere o kaiju.,C'est ce qui blesse le plus le kaiju.
-,{1:translate}. {2:translate} to fire. Hits on the glowing spots hurt the kaiju far more.,,Tutorial commander 3 text,{1:translate}. {2:translate} para disparar. Dar en los puntos brillantes hace mucho más daño.,{1:translate}. {2:translate} para atirar. Acertar os pontos brilhantes dá muito mais dano.,{1:translate}. {2:translate} pour tirer. Les tirs sur les points brillants font bien plus mal.
-,Rooftops are safer.,,Board commander 4,Los tejados son más seguros.,Telhados são mais seguros.,Les toits sont plus sûrs.
-,{1:translate} to use your jetpack. Land on a roof for a clear shot.,,Tutorial commander 4 text,{1:translate} para usar tu jetpack. Aterriza en un tejado para disparar mejor.,{1:translate} para usar o jetpack. Pouse num telhado para mirar melhor.,{1:translate} pour utiliser ton jetpack. Pose-toi sur un toit pour bien viser.
-,HOLD THE CITY,,Tutorial commander 5,DEFIENDE LA CIUDAD,SEGURE A CIDADE,TIENS LA VILLE
-,Keep one core standing.,,Board commander 5,Mantén un núcleo en pie.,Mantenha um núcleo de pé.,Garde un cœur debout.
-,"Beat the kaiju, or keep a core standing until time runs out. If you go down you are out for {1:int} seconds, and longer each time.",,Tutorial commander 5 text,"Vence al kaiju o mantén un núcleo en pie hasta que acabe el tiempo. Si caes, esperas {1:int} segundos, y cada vez más.","Derrote o kaiju ou mantenha um núcleo de pé até o tempo acabar. Se cair, espera {1:int} segundos, e mais a cada vez.","Bats le kaiju ou garde un cœur debout jusqu'à la fin. Si tu tombes, tu attends {1:int} secondes, puis plus à chaque fois."
-lobby.prompt.watch_object,WATCH,,,VER,VER,VOIR
-town.pinegate,Pinegate,,,Pinegate,Pinegate,Pinegate
-town.saltmarsh,Saltmarsh,,,Saltmarsh,Saltmarsh,Saltmarsh
-town.cinder_row,Cinder Row,,,Cinder Row,Cinder Row,Cinder Row
-town.lakeside,Lakeside,,,Lakeside,Lakeside,Lakeside
-town.highfold,Highfold,,,Highfold,Highfold,Highfold
-town.millbrook,Millbrook,,,Millbrook,Millbrook,Millbrook
-town.gullwing,Gullwing,,,Gullwing,Gullwing,Gullwing
-town.fernhollow,Fernhollow,,,Fernhollow,Fernhollow,Fernhollow
-town.emberfield,Emberfield,,,Emberfield,Emberfield,Emberfield
-town.kelp_farm,Kelp Farm,,,Granja de Algas,Fazenda de Algas,Ferme d'Algues
-town.barnacle_row,Barnacle Row,,,Fila Percebe,Vila Craca,Quai Bernacle
-town.wreck_point,Wreck Point,,,Punta Naufragio,Ponta Naufrágio,Cap Épave
-town.station_nine,Station Nine,,,Estación Nueve,Estação Nove,Station Neuf
+■ Char  ✚ Sub  ○ Drone  ⌂ Usine","◆ Kern    X Weg
+● Geschütz ▲ Spieler
+■ Panzer  ✚ U-Boot  ○ Drohne  ⌂ Fabrik"
+,Tap FIRE,,Touch shoot,Toca DISPARAR,Toque em ATIRAR,Touche TIRER,Tipp FEUER
+,Click,,Mouse shoot/smash,Haz clic,Clique,Clique,Klicke
+,Pull RT,,Xbox shoot/smash,Pulsa RT,Aperte RT,Appuie sur RT,Drück RT
+,Pull R2,,PlayStation shoot/smash,Pulsa R2,Aperte R2,Appuie sur R2,Drück R2
+,Drag to look,,Touch aim,Arrastra para mirar,Arraste para olhar,Glisse pour regarder,Wische zum Umsehen
+,Hold the right mouse button to aim,,Mouse aim,Mantén clic derecho para apuntar,Segure o botão direito para mirar,Maintiens le clic droit pour viser,Halte Rechtsklick zum Zielen
+,Hold LT to aim,,Xbox aim,Mantén LT para apuntar,Segure LT para mirar,Maintiens LT pour viser,Halte LT zum Zielen
+,Hold L2 to aim,,PlayStation aim,Mantén L2 para apuntar,Segure L2 para mirar,Maintiens L2 pour viser,Halte L2 zum Zielen
+,Tap the button,,Touch board,Toca el botón,Toque no botão,Touche le bouton,Tipp den Knopf
+,Press E,,Keyboard board,Pulsa E,Aperte E,Appuie sur E,Drück E
+,Press X,,Xbox board/special,Pulsa X,Aperte X,Appuie sur X,Drück X
+,Press SQUARE,,PlayStation board/special,Pulsa SQUARE,Aperte SQUARE,Appuie sur SQUARE,Drück SQUARE
+,Hold the jump button,,Touch jetpack,Mantén el botón de salto,Segure o botão de pulo,Maintiens le bouton saut,Halte den Sprung-Knopf
+,Hold SPACE,,Keyboard jetpack,Mantén SPACE,Segure SPACE,Maintiens SPACE,Halte SPACE
+,Hold A,,Xbox jetpack,Mantén A,Segure A,Maintiens A,Halte A
+,Hold CROSS,,PlayStation jetpack,Mantén CROSS,Segure CROSS,Maintiens CROSS,Halte CROSS
+,hold the jump button,,Touch jetpack mid-sentence,mantén el botón de salto,segure o botão de pulo,maintiens le bouton saut,halte den Sprung-Knopf
+,hold SPACE,,Keyboard jetpack mid-sentence,mantén SPACE,segure SPACE,maintiens SPACE,halte SPACE
+,hold A,,Xbox jetpack mid-sentence,mantén A,segure A,maintiens A,halte A
+,hold CROSS,,PlayStation jetpack mid-sentence,mantén CROSS,segure CROSS,maintiens CROSS,halte CROSS
+,Tap SMASH,,Touch smash,Toca GOLPEAR,Toque em SOCAR,Touche FRAPPER,Tipp SCHLAG
+,Tap CHARGE,,Touch charge,Toca EMBESTIR,Toque em AVANÇAR,Touche CHARGER,Tipp STURM
+,Press Q,,Keyboard charge,Pulsa Q,Aperte Q,Appuie sur Q,Drück Q
+,Pull LT,,Xbox charge,Pulsa LT,Aperte LT,Appuie sur LT,Drück LT
+,Pull L2,,PlayStation charge,Pulsa L2,Aperte L2,Appuie sur L2,Drück L2
+,Tap BEAM,,Touch beam,Toca RAYO,Toque em RAIO,Touche RAYON,Tipp STRAHL
+,Tap ROCKS,,Touch rocks,Toca ROCAS,Toque em PEDRAS,Touche ROCHERS,Tipp FELSEN
+,Press R,,Keyboard special,Pulsa R,Aperte R,Appuie sur R,Drück R
+,tap BEAM or ROCKS,,Tutorial touch special,toca RAYO o ROCAS,toque em RAIO ou PEDRAS,touche RAYON ou ROCHERS,tipp STRAHL oder FELSEN
+,press r,,Tutorial keyboard special,pulsa r,aperte r,appuie sur r,drück r
+,press x,,Tutorial xbox special,pulsa x,aperte x,appuie sur x,drück x
+,press square,,Tutorial ps special,pulsa square,aperte square,appuie sur square,drück square
+,Tap THUNDER,,Touch thunder,Toca TRUENO,Toque em TROVÃO,Touche TONNERRE,Tipp DONNER
+,Tap QUAKE,,Touch quake,Toca TEMBLOR,Toque em TREMOR,Touche SÉISME,Tipp BEBEN
+,Tap WHIRLPOOL,,Touch whirlpool,Toca REMOLINO,Toque em REDEMOINHO,Touche TOURBILLON,Tipp STRUDEL
+,Press F,,Keyboard power,Pulsa F,Aperte F,Appuie sur F,Drück F
+,Press RB,,Xbox power,Pulsa RB,Aperte RB,Appuie sur RB,Drück RB
+,Press R1,,PlayStation power,Pulsa R1,Aperte R1,Appuie sur R1,Drück R1
+,tap WHIRLPOOL,,Whirlpool mid-sentence,toca REMOLINO,toque em REDEMOINHO,touche TOURBILLON,tipp STRUDEL
+,press F,,Power mid-sentence,pulsa F,aperte F,appuie sur F,drück F
+,press RB,,Power mid-sentence,pulsa RB,aperte RB,appuie sur RB,drück RB
+,press R1,,Power mid-sentence,pulsa R1,aperte R1,appuie sur R1,drück R1
+,Tap PACK,,Touch brood,Toca MANADA,Toque em BANDO,Touche MEUTE,Tipp RUDEL
+,Press G,,Keyboard brood,Pulsa G,Aperte G,Appuie sur G,Drück G
+,Press LB,,Xbox brood,Pulsa LB,Aperte LB,Appuie sur LB,Drück LB
+,Press L1,,PlayStation brood,Pulsa L1,Aperte L1,Appuie sur L1,Drück L1
+,Push the left stick,,Touch/pad walk,Mueve el stick izquierdo,Mexa o stick esquerdo,Pousse le stick gauche,Beweg den linken Stick
+,Hold W,,Keyboard walk,Mantén W,Segure W,Maintiens W,Halte W
+,Tap a card,,Touch evolution pick,Toca una carta,Toque num card,Touche une carte,Tipp eine Karte
+,"Press 1, 2 or 3",,Keyboard evolution pick,"Pulsa 1, 2 o 3","Aperte 1, 2 ou 3","Appuie sur 1, 2 ou 3","Drück 1, 2 oder 3"
+,"Press D-pad left, down or right",,Gamepad evolution pick,"Pulsa D-pad izquierda, abajo o derecha","Aperte D-pad esquerda, baixo ou direita","Appuie sur D-pad gauche, bas ou droite","Drück D-pad links, runter oder rechts"
+,Done!,,Guide step complete,¡Hecho!,Feito!,C'est fait !,Geschafft!
+,✓  {1:translate},,✓  CAPTURE YOUR FACTORY,✓  {1:translate},✓  {1:translate},✓  {1:translate},✓  {1:translate}
+,SHOOT THE GLOWING SPOTS,,Guide title,DISPARA A LOS PUNTOS BRILLANTES,ATIRE NOS PONTOS BRILHANTES,TIRE SUR LES POINTS BRILLANTS,TRIFF DIE LEUCHTPUNKTE
+,DEFEND YOUR CORE,,Guide title,DEFIENDE TU NÚCLEO,DEFENDA SEU NÚCLEO,DÉFENDS TON CŒUR,VERTEIDIGE DEINEN KERN
+,GET ON A GUN,,Guide title,USA UN CAÑÓN,USE UM CANHÃO,PRENDS UN CANON,NUTZ EIN GESCHÜTZ
+,IT IS AT YOUR CORE!,,Guide title,¡ESTÁ EN TU NÚCLEO!,ELE ESTÁ NO SEU NÚCLEO!,IL EST SUR TON CŒUR !,ER IST AN DEINEM KERN!
+,REBUILD YOUR FACTORY,,Guide title,RECONSTRUYE TU FÁBRICA,RECONSTRUA SUA FÁBRICA,RECONSTRUIS TON USINE,BAU DEINE FABRIK AUF
+,HOLD THE RING,,Guide title,MANTENTE EN EL ARO,FIQUE NO ANEL,RESTE DANS L'ANNEAU,BLEIB IM RING
+,CAPTURE YOUR FACTORY,,Guide title,CAPTURA TU FÁBRICA,CAPTURE SUA FÁBRICA,CAPTURE TON USINE,EROBERE DEINE FABRIK
+,JUMP IN YOUR TANK,,Guide title,SÚBETE A TU TANQUE,ENTRE NO SEU TANQUE,MONTE DANS TON CHAR,STEIG IN DEINEN PANZER
+,BUY A TANK,,Guide title,COMPRA UN TANQUE,COMPRE UM TANQUE,ACHÈTE UN CHAR,KAUF EINEN PANZER
+,TAKE {1:int} GUNS  ({2:int}/{3:int}),,TAKE 3 GUNS  (1/3),TOMA {1:int} CAÑONES  ({2:int}/{3:int}),PEGUE {1:int} CANHÕES  ({2:int}/{3:int}),PRENDS {1:int} CANONS  ({2:int}/{3:int}),EROBERE {1:int} GESCHÜTZE  ({2:int}/{3:int})
+,TAKE {1:int} GUNS,,Guide title tick,TOMA {1:int} CAÑONES,PEGUE {1:int} CANHÕES,PRENDS {1:int} CANONS,EROBERE {1:int} GESCHÜTZE
+,HELP {1:translate},,HELP AZURE HARBOUR,AYUDA A {1:translate},AJUDE {1:translate},AIDE {1:translate},HILF {1:translate}
+,FLY TO A ROOFTOP,,Guide title,VUELA A UN TEJADO,VOE ATÉ UM TELHADO,VOLE SUR UN TOIT,FLIEG AUF EIN DACH
+,FIND THE KAIJU,,Guide title,BUSCA AL KAIJU,ACHE O KAIJU,TROUVE LE KAIJU,FIND DEN KAIJU
+,UPGRADE YOUR FACTORY,,Guide title,MEJORA TU FÁBRICA,MELHORE SUA FÁBRICA,AMÉLIORE TON USINE,BAU DIE FABRIK AUS
+,BUILD YOUR ARMY  ({1:int}/{2:int}),,BUILD YOUR ARMY  (2/5),FORMA TU EJÉRCITO  ({1:int}/{2:int}),MONTE SEU EXÉRCITO  ({1:int}/{2:int}),CRÉE TON ARMÉE  ({1:int}/{2:int}),BAU DEINE ARMEE  ({1:int}/{2:int})
+,BUILD YOUR ARMY,,Guide title tick,FORMA TU EJÉRCITO,MONTE SEU EXÉRCITO,CRÉE TON ARMÉE,BAU DEINE ARMEE
+,HUNT THE KAIJU,,Guide title,CAZA AL KAIJU,CACE O KAIJU,CHASSE LE KAIJU,JAG DEN KAIJU
+,CHOOSE AN EVOLUTION,,Kaiju guide title,ELIGE UNA EVOLUCIÓN,ESCOLHA UMA EVOLUÇÃO,CHOISIS UNE ÉVOLUTION,WÄHL EINE ENTWICKLUNG
+,LOW HEALTH,,Kaiju guide title,SALUD BAJA,VIDA BAIXA,SANTÉ BASSE,WENIG LEBEN
+,BREAK THE CORE,,Kaiju guide title,ROMPE EL NÚCLEO,QUEBRE O NÚCLEO,BRISE LE CŒUR,BRICH DEN KERN
+,SMASH A BUILDING,,Kaiju guide title,DESTROZA UN EDIFICIO,DESTRUA UM PRÉDIO,ÉCRASE UN BÂTIMENT,ZERSTÖRE EIN GEBÄUDE
+,LEAVE {1:translate},,LEAVE STORM PEAK,SAL DE {1:translate},SAIA DE {1:translate},QUITTE {1:translate},VERLASS {1:translate}
+,WALK TO {1:translate},,WALK TO MILLBROOK,VE HACIA {1:translate},VÁ ATÉ {1:translate},VA VERS {1:translate},LAUF NACH {1:translate}
+,USE YOUR {1:translate},,USE YOUR BEAM,USA TU {1:translate},USE SEU {1:translate},UTILISE TON {1:translate},NUTZ {1:translate}
+,TRY YOUR {1:translate},,TRY YOUR QUAKE,PRUEBA TU {1:translate},TESTE SEU {1:translate},ESSAIE TON {1:translate},TESTE {1:translate}
+,CALL YOUR PACK,,Kaiju guide and tutorial title,LLAMA A TU MANADA,CHAME SEU BANDO,APPELLE TA MEUTE,RUF DEIN RUDEL
+,TRY A CHARGE,,Kaiju guide title,PRUEBA A EMBESTIR,TENTE AVANÇAR,ESSAIE UNE CHARGE,TESTE DEN STURM
+,ATTACK {1:translate}  ({2:int}/{3:int}),,ATTACK CENTRAL CITY  (1/3),ATACA {1:translate}  ({2:int}/{3:int}),ATAQUE {1:translate}  ({2:int}/{3:int}),ATTAQUE {1:translate}  ({2:int}/{3:int}),GREIF {1:translate} AN  ({2:int}/{3:int})
+,ATTACK {1:translate},,Guide title tick,ATACA {1:translate},ATAQUE {1:translate},ATTAQUE {1:translate},GREIF {1:translate} AN
+,Huge damage! Hold the button down to keep shooting.,,Guide turret detail,¡Gran daño! Mantén el botón pulsado para seguir disparando.,Dano enorme! Segure o botão para continuar atirando.,Gros dégâts ! Maintiens le bouton pour continuer à tirer.,Riesenschaden! Halt den Knopf gedrückt für Dauerfeuer.
+,{1:translate}! Back off if {2} runs at you.,,Click! Back off if Tecton runs at you.,¡{1:translate}! Aléjate si {2} corre hacia ti.,{1:translate}! Afaste-se se {2} correr até você.,{1:translate} ! Recule si {2} te fonce dessus.,"{1:translate}! Weich zurück, wenn {2} auf dich zurennt."
+,"Get there, then get out and shoot {1}'s glowing spots.",,Guide mobility detail,"Llega allí, baja y dispara a los puntos brillantes de {1}.","Chegue lá, saia do veículo e atire nos pontos brilhantes de {1}.","Vas-y, descends et tire sur les points brillants de {1}.","Fahr hin, steig aus und schieß auf die Leuchtpunkte von {1}."
+,{1} is close! {2:translate} by the gun to aim it.,,Tecton is close! Press E by the gun to aim it.,¡{1} está cerca! {2:translate} junto al cañón para usarlo.,{1} está perto! {2:translate} junto ao canhão para mirar.,{1} est proche ! {2:translate} près du canon pour viser.,"{1} ist nah! {2:translate} am Geschütz, um zu zielen."
+,Aim at {1}'s glowing spots. {2:translate}!,,Aim at Tecton's glowing spots. Click!,Apunta a los puntos brillantes de {1}. ¡{2:translate}!,Mire nos pontos brilhantes de {1}. {2:translate}!,Vise les points brillants de {1}. {2:translate} !,Ziel auf die Leuchtpunkte von {1}. {2:translate}!
+,Pick REBUILD. It costs 200 points.,,Guide depot open,Elige RECONSTRUIR. Cuesta 200 puntos.,Escolha RECONSTRUIR. Custa 200 pontos.,Choisis RECONSTRUIRE. Ça coûte 200 points.,Wähl AUFBAUEN. Kostet 200 Punkte.
+,{1:translate} to open the shop. Pick REBUILD. It costs 200 points.,,Guide depot at stand,{1:translate} para abrir la tienda. Elige RECONSTRUIR. Cuesta 200 puntos.,{1:translate} para abrir a loja. Escolha RECONSTRUIR. Custa 200 pontos.,{1:translate} pour ouvrir la boutique. Choisis RECONSTRUIRE (200 points).,{1:translate} für den Shop. Wähl AUFBAUEN (200 Punkte).
+,Go to the blue stand in the ruins. Rebuilding costs 200 points.,,Guide depot away,Ve al puesto azul en las ruinas. Reconstruir cuesta 200 puntos.,Vá ao posto azul nas ruínas. Reconstruir custa 200 pontos.,Va au stand bleu dans les ruines. Reconstruire coûte 200 points.,Geh zum blauen Stand in den Ruinen. Aufbau kostet 200 Punkte.
+,Stay inside until the bar is full. Your first tank is free.,,Guide capture near,Quédate dentro hasta llenar la barra. Tu primer tanque es gratis.,Fique dentro até a barra encher. Seu primeiro tanque é grátis.,Reste dedans jusqu'à ce que la barre soit pleine. Ton 1er char est gratuit.,"Bleib drin, bis die Leiste voll ist. Dein erster Panzer ist gratis."
+,{1:translate} beside a vehicle for a fast ride. Or {2:translate} to fly.,,Guide capture far,{1:translate} junto a un vehículo para ir rápido. O {2:translate} para volar.,{1:translate} perto de um veículo para ir rápido. Ou {2:translate} para voar.,{1:translate} près d'un véhicule pour aller vite. Ou {2:translate} pour voler.,{1:translate} neben einem Fahrzeug zum Einsteigen. Oder {2:translate} zum Fliegen.
+,"Go to the marker, get out, stand in the ring.",,Guide capture mobility,"Ve al marcador, baja y entra en el aro.","Vá ao marcador, saia do veículo e fique no anel.","Va au marqueur, descends et reste dans l'anneau.","Geh zur Markierung, steig aus und stell dich in den Ring."
+,Follow the marker and stand in the ring.,,Guide capture default,Sigue el marcador y entra en el aro.,Siga o marcador e fique no anel.,Suis le marqueur et reste dans l'anneau.,Folg der Markierung und stell dich in den Ring.
+,Pick GET IN. You can get out whenever you like.,,Guide ride open,Elige SUBIR. Puedes bajar cuando quieras.,Escolha ENTRAR. Você pode sair quando quiser.,Choisis MONTER. Tu peux descendre quand tu veux.,Wähl REIN. Du kannst jederzeit wieder aussteigen.
+,"{1:translate}, then pick GET IN.",,Guide ride at stand,{1:translate} y elige SUBIR.,{1:translate} e escolha ENTRAR.,"{1:translate}, puis choisis MONTER.","{1:translate}, dann wähl REIN."
+,Go to the yellow stand to drive the tank you just got.,,Guide ride away,Ve al puesto amarillo para conducir el tanque que acabas de conseguir.,Vá ao posto amarelo para dirigir o tanque que acabou de ganhar.,Va au stand jaune pour conduire le char que tu viens d'avoir.,"Geh zum gelben Stand, um deinen neuen Panzer zu fahren."
+,Pick BUY on Tank. It guards your city.,,Guide buy tank open,Elige COMPRAR en Tanque. Defiende tu ciudad.,Escolha COMPRAR em Tanque. Ele defende sua cidade.,Choisis ACHETER sur Char. Il garde ta ville.,Wähl KAUFEN bei Panzer. Er bewacht deine Stadt.
+,{1:translate} to open the shop. Pick BUY on Tank. It guards your city.,,Guide buy tank at stand,{1:translate} para abrir la tienda. Elige COMPRAR en Tanque. Defiende tu ciudad.,{1:translate} para abrir a loja. Escolha COMPRAR em Tanque. Ele defende sua cidade.,{1:translate} pour ouvrir la boutique. Choisis ACHETER sur Char.,{1:translate} für den Shop. Wähl KAUFEN bei Panzer.
+,Go to the blue stand at your factory. A tank guards your city on its own.,,Guide buy tank away,Ve al puesto azul de tu fábrica. Un tanque defiende tu ciudad solo.,Vá ao posto azul na fábrica. Um tanque defende sua cidade sozinho.,Va au stand bleu à l'usine. Un char garde ta ville tout seul.,Geh zum blauen Stand deiner Fabrik. Ein Panzer bewacht deine Stadt allein.
+,"Go to a gun, get out and stand in its ring. Guns earn points.",,Guide guns vehicle,"Ve a un cañón, baja y entra en su aro. Los cañones dan puntos.","Vá até um canhão, saia e fique no anel. Canhões dão pontos.","Va près d'un canon, descends et reste dans l'anneau. Les canons donnent des points.","Geh zu einem Geschütz, steig aus und stell dich in den Ring. Geschütze geben Punkte."
+,Stand in a gun's ring. It fires on its own and earns points.,,Guide guns on foot,Entra en el aro de un cañón. Dispara solo y da puntos.,Fique no anel de um canhão. Ele atira sozinho e dá pontos.,Reste dans l'anneau d'un canon. Il tire seul et rapporte des points.,Stell dich in den Ring eines Geschützes. Es feuert allein und gibt Punkte.
+,Aim at {1}'s glowing spots. You can use your teammate's guns.,,Guide help near,Apunta a los puntos brillantes de {1}. Puedes usar los cañones de tu equipo.,Mire nos pontos brilhantes de {1}. Você pode usar os canhões dos colegas.,Vise les points brillants de {1}. Tu peux utiliser les canons alliés.,Ziel auf die Leuchtpunkte von {1}. Du kannst auch Team-Geschütze nutzen.
+,{1} is attacking it. {2:translate} beside a vehicle for a fast ride there.,,Guide help on foot,{1} la ataca. {2:translate} junto a un vehículo para llegar rápido.,{1} está atacando lá. {2:translate} perto de um veículo para chegar rápido.,{1} l'attaque. {2:translate} près d'un véhicule pour y aller vite.,"{1} greift dort an. {2:translate} neben einem Fahrzeug, um schnell hinzukommen."
+,{1} is attacking it. Your guns can manage without you.,,Guide help turret,{1} la ataca. Tus cañones pueden aguantar sin ti.,{1} está atacando lá. Seus canhões dão conta sem você.,{1} l'attaque. Tes canons tiennent sans toi.,{1} greift dort an. Deine Geschütze halten allein stand.
+,Go to the marker and hit {1}'s glowing spots.,,Guide help vehicle,Ve al marcador y dispara a los puntos brillantes de {1}.,Vá ao marcador e acerte os pontos brilhantes de {1}.,Va au marqueur et touche les points brillants de {1}.,Geh zur Markierung und triff die Leuchtpunkte von {1}.
+,{1:translate} to use your jetpack. Roofs are great places to shoot from.,,Guide jetpack,{1:translate} para usar tu jetpack. Los tejados son geniales para disparar.,{1:translate} para usar o jetpack. Telhados são ótimos para atirar.,{1:translate} pour ton jetpack. Les toits sont top pour tirer.,{1:translate} für dein Jetpack. Von Dächern schießt es sich super.
+,Pick BUY on Scout drone.,,Guide scout open,Elige COMPRAR en Dron explorador.,Escolha COMPRAR em Drone batedor.,Choisis ACHETER sur Drone éclaireur.,Wähl KAUFEN bei Spähdrohne.
+,Pick BUY on Sea drone.,,Guide sea drone open,Elige COMPRAR en Dron marino.,Escolha COMPRAR em Drone marinho.,Choisis ACHETER sur Drone marin.,Wähl KAUFEN bei Seedrohne.
+,{1:translate} to open the shop. Pick BUY on Scout drone.,,Guide scout at stand,{1:translate} para abrir la tienda. Elige COMPRAR en Dron explorador.,{1:translate} para abrir a loja. Escolha COMPRAR em Drone batedor.,{1:translate} pour ouvrir la boutique. Choisis ACHETER sur Drone éclaireur.,{1:translate} für den Shop. Wähl KAUFEN bei Spähdrohne.
+,{1:translate} to open the shop. Pick BUY on Sea drone.,,Guide sea drone at stand,{1:translate} para abrir la tienda. Elige COMPRAR en Dron marino.,{1:translate} para abrir a loja. Escolha COMPRAR em Drone marinho.,{1:translate} pour ouvrir la boutique. Choisis ACHETER sur Drone marin.,{1:translate} für den Shop. Wähl KAUFEN bei Seedrohne.
+,Buy a scout drone at your factory. It finds and tracks {1}.,,Guide scout away,Compra un dron explorador en tu fábrica. Busca y sigue a {1}.,Compre um drone batedor na fábrica. Ele acha e segue {1}.,Achète un drone éclaireur à ton usine. Il trouve et suit {1}.,Kauf eine Spähdrohne in deiner Fabrik. Sie findet und verfolgt {1}.
+,Buy a sea drone at your factory. It finds and tracks {1}.,,Guide sea drone away,Compra un dron marino en tu fábrica. Busca y sigue a {1}.,Compre um drone marinho na fábrica. Ele acha e segue {1}.,Achète un drone marin à ton usine. Il trouve et suit {1}.,Kauf eine Seedrohne in deiner Fabrik. Sie findet und verfolgt {1}.
+,Pick UPGRADE. It unlocks gunships.,,Guide upgrade open,Elige MEJORAR. Desbloquea cañoneras.,Escolha MELHORAR. Libera naves de ataque.,Choisis AMÉLIORER. Débloque les canonnières.,Wähl AUSBAUEN. Schaltet Kampfhelis frei.
+,Pick UPGRADE. It unlocks attack subs.,,Guide upgrade deep open,Elige MEJORAR. Desbloquea submarinos de ataque.,Escolha MELHORAR. Libera subs de ataque.,Choisis AMÉLIORER. Débloque les subs armés.,Wähl AUSBAUEN. Schaltet Kampf-U-Boote frei.
+,{1:translate} to open the shop. Pick UPGRADE. It unlocks gunships.,,Guide upgrade at stand,{1:translate} para abrir la tienda. Elige MEJORAR. Desbloquea cañoneras.,{1:translate} para abrir a loja. Escolha MELHORAR. Libera naves de ataque.,{1:translate} pour ouvrir la boutique. Choisis AMÉLIORER (canonnières).,{1:translate} für den Shop. Wähl AUSBAUEN (Kampfhelis).
+,{1:translate} to open the shop. Pick UPGRADE. It unlocks attack subs.,,Guide upgrade deep at stand,{1:translate} para abrir la tienda. Elige MEJORAR. Desbloquea submarinos de ataque.,{1:translate} para abrir a loja. Escolha MELHORAR. Libera subs de ataque.,{1:translate} pour ouvrir la boutique. Choisis AMÉLIORER (subs armés).,{1:translate} für den Shop. Wähl AUSBAUEN (Kampf-U-Boote).
+,Go to the blue stand and pick UPGRADE. It unlocks gunships and more units.,,Guide upgrade away,Ve al puesto azul y elige MEJORAR. Desbloquea cañoneras y más unidades.,Vá ao posto azul e escolha MELHORAR. Libera naves de ataque e mais unidades.,Va au stand bleu et choisis AMÉLIORER. Débloque canonnières et plus d'unités.,Geh zum blauen Stand und wähl AUSBAUEN. Schaltet Kampfhelis und mehr Einheiten frei.
+,Go to the blue stand and pick UPGRADE. It unlocks attack subs and more units.,,Guide upgrade deep away,Ve al puesto azul y elige MEJORAR. Desbloquea submarinos de ataque y más unidades.,Vá ao posto azul e escolha MELHORAR. Libera subs de ataque e mais unidades.,Va au stand bleu et choisis AMÉLIORER. Débloque subs armés et plus d'unités.,Geh zum blauen Stand und wähl AUSBAUEN. Schaltet Kampf-U-Boote und mehr Einheiten frei.
+,Pick a unit to buy.,,Guide army open,Elige una unidad para comprar.,Escolha uma unidade para comprar.,Choisis une unité à acheter.,Wähl eine Einheit zum Kaufen.
+,{1:translate} to open the shop. Pick a unit to buy.,,Guide army at stand,{1:translate} para abrir la tienda. Elige una unidad para comprar.,{1:translate} para abrir a loja. Escolha uma unidade para comprar.,{1:translate} pour ouvrir la boutique. Choisis une unité à acheter.,{1:translate} für den Shop. Wähl eine Einheit zum Kaufen.
+,You have {1:int} points to spend at your factory's blue stand.,,Guide army away,Tienes {1:int} puntos para gastar en el puesto azul de tu fábrica.,Você tem {1:int} pontos para gastar no posto azul da fábrica.,Tu as {1:int} points à dépenser au stand bleu de ton usine.,Du hast {1:int} Punkte für den blauen Stand deiner Fabrik.
+,Follow the red marker. Stay back and hit its glowing spots.,,Guide hunt,Sigue el marcador rojo. Mantente lejos y dale a sus puntos brillantes.,Siga o marcador vermelho. Fique longe e acerte os pontos brilhantes.,Suis le marqueur rouge. Reste à distance et vise ses points brillants.,Folg der roten Markierung. Halt Abstand und triff die Leuchtpunkte.
+,{1} is coming. Stay near your guns and save up for more units.,,Guide ready,Viene {1}. Quédate cerca de tus cañones y ahorra para más unidades.,{1} está chegando. Fique perto dos canhões e junte pontos para mais unidades.,{1} arrive. Reste près de tes canons et économise pour plus d'unités.,{1} kommt. Bleib bei deinen Geschützen und spar auf mehr Einheiten.
+,{1:translate}. It lasts for the rest of the round.,,Guide evolve,{1:translate}. Dura el resto de la ronda.,{1:translate}. Vale até o fim da rodada.,{1:translate}. Ça dure jusqu'à la fin de la manche.,{1:translate}. Hält bis zum Ende der Runde.
+,Get away from the guns. You heal when you are safe.,,Guide rest,Aléjate de los cañones. Te curas cuando estás a salvo.,Afaste-se dos canhões. Você se cura quando fica seguro.,Éloigne-toi des canons. Tu guéris quand tu es en sécurité.,Weg von den Geschützen. In Sicherheit heilst du dich.
+,{1:translate} next to the glowing tower. Breaking it heals you.,,Guide core,{1:translate} junto a la torre brillante. Romperla te cura.,{1:translate} perto da torre brilhante. Quebrar cura você.,{1:translate} près de la tour brillante. La briser te soigne.,{1:translate} neben dem Leuchtturm. Zerstören heilt dich.
+,{1:translate} next to a building. Breaking things gives you energy.,,Guide smash,{1:translate} junto a un edificio. Romper cosas te da energía.,{1:translate} perto de um prédio. Quebrar coisas dá energia.,{1:translate} près d'un bâtiment. Tout casser te donne de l'énergie.,{1:translate} neben einem Gebäude. Alles kaputtmachen gibt Energie.
+,{1:translate} and follow the marker through the gap in the rocks.,,Guide leave lair,{1:translate} y sigue el marcador por el paso entre las rocas.,{1:translate} e siga o marcador pela passagem nas pedras.,{1:translate} et suis le marqueur par le passage dans les rochers.,{1:translate} und folg der Markierung durch die Felsspalte.
+,{1:translate} and follow the marker. Smash buildings there.,,Guide walk to town,{1:translate} y sigue el marcador. Destroza edificios allí.,{1:translate} e siga o marcador. Destrua prédios lá.,{1:translate} et suis le marqueur. Écrase des bâtiments là-bas.,{1:translate} und folg der Markierung. Zerstör dort Gebäude.
+,"{1:translate}, then keep aiming. Each rock goes where your sights are.",,Guide rocks,{1:translate} y sigue apuntando. Cada roca va donde apunta tu mira.,{1:translate} e continue mirando. Cada pedra vai para sua mira.,"{1:translate}, puis continue à viser. Chaque rocher suit ton viseur.",{1:translate} und ziel weiter. Jeder Fels fliegt ins Fadenkreuz.
+,"{1:translate}, then aim. It hits whatever your sights are on.",,Guide beam,{1:translate} y apunta. Golpea todo lo que esté en tu mira.,{1:translate} e mire. Atinge tudo o que estiver na mira.,"{1:translate}, puis vise. Il touche tout ce qui est dans ton viseur.",{1:translate} und ziel. Trifft alles im Fadenkreuz.
+,{1:translate}. It hits everything around you.,,Guide quake,{1:translate}. Golpea todo a tu alrededor.,{1:translate}. Atinge tudo à sua volta.,{1:translate}. Il touche tout autour de toi.,{1:translate}. Trifft alles rund um dich herum.
+,"Aim at a group, then {1:translate}. It drags them in.",,Guide whirlpool,Apunta a un grupo y {1:translate}. Los arrastra hacia dentro.,Mire num grupo e {1:translate}. Puxa todos para dentro.,"Vise un groupe, puis {1:translate}. Il les aspire dedans.","Ziel auf eine Gruppe, dann {1:translate}. Zieht sie hinein."
+,{1:translate}. It knocks missiles away and stops guns for a moment.,,Guide thunder,{1:translate}. Desvía misiles y apaga los cañones un momento.,{1:translate}. Derruba mísseis e desliga canhões por um instante.,{1:translate}. Il repousse les missiles et bloque les canons un instant.,{1:translate}. Schlägt Raketen weg und stoppt Geschütze kurz.
+,{1:translate}. Uses 90 energy. They bite guns and tanks and bring energy back.,,Guide pack,{1:translate}. Usa 90 de energía. Muerden cañones y tanques y te traen energía.,{1:translate}. Usa 90 de energia. Eles atacam canhões e tanques e trazem energia.,{1:translate}. Coûte 90 d'énergie. Ils mordent canons et chars et ramènent de l'énergie.,{1:translate}. Kostet 90 Energie. Sie greifen Geschütze und Panzer an und bringen Energie.
+,{1:translate} to rush forward. Great for tanks and walls.,,Guide charge,{1:translate} para lanzarte hacia delante. Genial contra tanques y muros.,{1:translate} para disparar à frente. Ótimo contra tanques e muros.,{1:translate} pour foncer devant. Super contre les chars et les murs.,"{1:translate}, um loszustürmen. Super gegen Panzer und Mauern."
+,Follow the blue marker. Break every core before time runs out.,,Guide city,Sigue el marcador azul. Rompe todos los núcleos antes de que se acabe el tiempo.,Siga o marcador azul. Quebre todos os núcleos antes do tempo acabar.,Suis le marqueur bleu. Brise tous les cœurs avant la fin du chrono.,"Folg der blauen Markierung. Brich alle Kerne, bevor die Zeit abläuft."
+,"Break buildings to evolve ({1:int}/{2:int} energy), then hit the core.",,Guide city evolve,Rompe edificios para evolucionar ({1:int}/{2:int} energía) y luego ataca el núcleo.,Destrua prédios para evoluir ({1:int}/{2:int} de energia) e ataque o núcleo.,"Casse des bâtiments pour évoluer ({1:int}/{2:int} d'énergie), puis frappe le cœur.","Zerstöre Gebäude zum Entwickeln ({1:int}/{2:int} Energie), dann triff den Kern."
+,{1:int} OF {2:int},,1 OF 5,{1:int} DE {2:int},{1:int} DE {2:int},{1:int} SUR {2:int},{1:int} VON {2:int}
+,NEXT,,Tutorial next button,SIGUIENTE,PRÓXIMO,SUIVANT,WEITER
+,LET'S PLAY,,Tutorial finish button,¡A JUGAR!,VAMOS JOGAR,C'EST PARTI,LOS GEHT'S
+,{1}: next   {2}: close   {3}: other side,,A: next   B: close   RB: other side,{1}: siguiente   {2}: cerrar   {3}: otro bando,{1}: próximo   {2}: fechar   {3}: outro lado,{1} : suivant   {2} : fermer   {3} : autre camp,{1}: weiter   {2}: schließen   {3}: andere Seite
+,SMASH BUILDINGS,,Tutorial kaiju 1,DESTROZA EDIFICIOS,DESTRUA PRÉDIOS,ÉCRASE LES BÂTIMENTS,GEBÄUDE ZERSTÖREN
+,Smashing gives you energy.,,Board kaiju 1,Destrozar te da energía.,Destruir dá energia.,Écraser donne de l'énergie.,Zerstören gibt dir Energie.
+,{1:translate} next to a building. Everything you break gives you energy.,,Tutorial kaiju 1 text,{1:translate} junto a un edificio. Todo lo que rompas te da energía.,{1:translate} perto de um prédio. Tudo o que quebrar dá energia.,{1:translate} près d'un bâtiment. Tout ce que tu brises te donne de l'énergie.,"{1:translate} neben einem Gebäude. Alles, was du kaputtmachst, gibt Energie."
+,BREAK THE CORES,,Tutorial kaiju 2,ROMPE LOS NÚCLEOS,QUEBRE OS NÚCLEOS,BRISE LES CŒURS,KERNE BRECHEN
+,Break every core to win!,,Board kaiju 2,¡Rompe todos los núcleos para ganar!,Quebre todos os núcleos para vencer!,Brise tous les cœurs pour gagner !,Brich alle Kerne zum Sieg!
+,Each city has a tall glowing core. Break them all before time runs out and you win.,,Tutorial kaiju 2 text,Cada ciudad tiene un gran núcleo brillante. Rómpelos todos antes de que acabe el tiempo y ganas.,Cada cidade tem um grande núcleo brilhante. Quebre todos antes do tempo acabar para vencer.,Chaque ville a un grand cœur brillant. Brise-les tous avant la fin du chrono pour gagner.,"Jede Stadt hat einen hohen Leuchtkern. Brich alle vor Zeitablauf, und du gewinnst."
+,They go for the guns.,,Board kaiju 3,Van a por los cañones.,Eles vão nos canhões.,Ils foncent sur les canons.,Sie greifen Geschütze an.
+,"{1:translate} when you have {2:int} energy. Your little monsters attack guns, tanks and commanders.",,Tutorial kaiju 3 text,"{1:translate} cuando tengas {2:int} de energía. Tus monstruos pequeños atacan cañones, tanques y comandantes.","{1:translate} quando tiver {2:int} de energia. Seus mini-monstros atacam canhões, tanques e comandantes.","{1:translate} quand tu as {2:int} d'énergie. Tes petits monstres attaquent canons, chars et commandants.","{1:translate}, wenn du {2:int} Energie hast. Deine kleinen Monster greifen Geschütze, Panzer und Kommandanten an."
+,USE YOUR POWERS,,Tutorial kaiju 4,USA TUS PODERES,USE SEUS PODERES,UTILISE TES POUVOIRS,NUTZ DEINE KRÄFTE
+,Aim with the crosshair.,,Board kaiju 4,Apunta con la mira.,Mire com a retícula.,Vise avec le réticule.,Ziel mit dem Fadenkreuz.
+,"Put the crosshair on it, then {1:translate} for your big attack. {2:translate} to charge through a street.",,Tutorial kaiju 4 text,Pon la mira encima y {1:translate} para tu gran ataque. {2:translate} para embestir por la calle.,Coloque a mira no alvo e {1:translate} para o golpe especial. {2:translate} para avançar pela rua.,"Place le réticule dessus, puis {1:translate} pour ta grosse attaque. {2:translate} pour charger dans la rue.","Setz das Fadenkreuz drauf, dann {1:translate} für den Spezialangriff. {2:translate} für einen Sturmangriff."
+,GROW STRONGER,,Tutorial kaiju 5,HAZTE MÁS FUERTE,FIQUE MAIS FORTE,DEVIENS PLUS FORT,WERDE STÄRKER
+,Fill the bar to evolve.,,Board kaiju 5,Llena la barra para evolucionar.,Encha a barra para evoluir.,Remplis la barre pour évoluer.,Füll die Leiste zum Entwickeln.
+,Fill the energy bar and you evolve. {1:translate} to choose a new strength.,,Tutorial kaiju 5 text,Llena la barra de energía y evolucionas. {1:translate} para elegir una mejora.,Encha a barra de energia e você evolui. {1:translate} para escolher um poder novo.,Remplis la barre d'énergie et tu évolues. {1:translate} pour choisir un nouveau pouvoir.,Füll die Energieleiste und du entwickelst dich. {1:translate} für eine neue Stärke.
+,CAPTURE YOUR BASE,,Tutorial commander 1,CAPTURA TU BASE,CAPTURE SUA BASE,CAPTURE TA BASE,BASIS EROBERN
+,Stand in the glowing rings.,,Board commander 1,Entra en los aros brillantes.,Fique nos anéis brilhantes.,Entre dans les anneaux brillants.,Stell dich in die Leuchtringe.
+,"Stand in a glowing ring until it fills up. Take your factory first, then the guns.",,Tutorial commander 1 text,Quédate en un aro brillante hasta llenarlo. Captura primero tu fábrica y luego los cañones.,"Fique num anel brilhante até encher. Capture sua fábrica primeiro, depois os canhões.","Reste dans un anneau brillant jusqu'à ce qu'il se remplisse. Prends ton usine d'abord, puis les canons.","Bleib im Leuchtring, bis er voll ist. Nimm erst die Fabrik, dann die Geschütze."
+,GET A TANK,,Tutorial commander 2,CONSIGUE UN TANQUE,PEGUE UM TANQUE,PRENDS UN CHAR,HOL DIR EINEN PANZER
+,Use the stands at the factory.,,Board commander 2,Usa los puestos de la fábrica.,Use os postos da fábrica.,Utilise les stands de l'usine.,Nutz die Stände an der Fabrik.
+,"Walk up to a stand at your factory. {1:translate} to buy units and weapons, or to jump in a tank or gunship.",,Tutorial commander 2 text,"Acércate a un puesto de tu fábrica. {1:translate} para comprar unidades y armas, o subir a un tanque o cañonera.","Chegue num posto da fábrica. {1:translate} para comprar unidades e armas, ou entrar num tanque ou nave.","Approche-toi d'un stand de ton usine. {1:translate} pour acheter unités et armes, ou monter en char ou canonnière.","Geh zu einem Stand deiner Fabrik. {1:translate} für Einheiten und Waffen, oder steig in Panzer oder Kampfheli."
+,HIT THE GLOWING SPOTS,,Tutorial commander 3,DISPARA A LOS PUNTOS BRILLANTES,ACERTE OS PONTOS BRILHANTES,TOUCHE LES POINTS BRILLANTS,TRIFF DIE LEUCHTPUNKTE
+,They hurt the kaiju most.,,Board commander 3,Es lo que más daña al kaiju.,É o que mais fere o kaiju.,C'est ce qui blesse le plus le kaiju.,Sie schaden dem Kaiju am meisten.
+,{1:translate}. {2:translate} to fire. Hits on the glowing spots hurt the kaiju far more.,,Tutorial commander 3 text,{1:translate}. {2:translate} para disparar. Dar en los puntos brillantes hace mucho más daño.,{1:translate}. {2:translate} para atirar. Acertar os pontos brilhantes dá muito mais dano.,{1:translate}. {2:translate} pour tirer. Les tirs sur les points brillants font bien plus mal.,{1:translate}. {2:translate} zum Feuern. Treffer auf Leuchtpunkte machen viel mehr Schaden.
+,Rooftops are safer.,,Board commander 4,Los tejados son más seguros.,Telhados são mais seguros.,Les toits sont plus sûrs.,Dächer sind sicherer.
+,{1:translate} to use your jetpack. Land on a roof for a clear shot.,,Tutorial commander 4 text,{1:translate} para usar tu jetpack. Aterriza en un tejado para disparar mejor.,{1:translate} para usar o jetpack. Pouse num telhado para mirar melhor.,{1:translate} pour utiliser ton jetpack. Pose-toi sur un toit pour bien viser.,{1:translate} für dein Jetpack. Lande auf einem Dach für freie Sicht.
+,HOLD THE CITY,,Tutorial commander 5,DEFIENDE LA CIUDAD,SEGURE A CIDADE,TIENS LA VILLE,HALTE DIE STADT
+,Keep one core standing.,,Board commander 5,Mantén un núcleo en pie.,Mantenha um núcleo de pé.,Garde un cœur debout.,Halte einen Kern am Leben.
+,"Beat the kaiju, or keep a core standing until time runs out. If you go down you are out for {1:int} seconds, and longer each time.",,Tutorial commander 5 text,"Vence al kaiju o mantén un núcleo en pie hasta que acabe el tiempo. Si caes, esperas {1:int} segundos, y cada vez más.","Derrote o kaiju ou mantenha um núcleo de pé até o tempo acabar. Se cair, espera {1:int} segundos, e mais a cada vez.","Bats le kaiju ou garde un cœur debout jusqu'à la fin. Si tu tombes, tu attends {1:int} secondes, puis plus à chaque fois.","Besiege den Kaiju oder halte einen Kern bis Zeitablauf. Fällst du, wartest du {1:int} Sekunden, jedes Mal etwas länger."
+lobby.prompt.watch_object,WATCH,,,VER,VER,VOIR,ZUSEHEN
+town.pinegate,Pinegate,,,Pinegate,Pinegate,Pinegate,Pinegate
+town.saltmarsh,Saltmarsh,,,Saltmarsh,Saltmarsh,Saltmarsh,Saltmarsh
+town.cinder_row,Cinder Row,,,Cinder Row,Cinder Row,Cinder Row,Cinder Row
+town.lakeside,Lakeside,,,Lakeside,Lakeside,Lakeside,Lakeside
+town.highfold,Highfold,,,Highfold,Highfold,Highfold,Highfold
+town.millbrook,Millbrook,,,Millbrook,Millbrook,Millbrook,Millbrook
+town.gullwing,Gullwing,,,Gullwing,Gullwing,Gullwing,Gullwing
+town.fernhollow,Fernhollow,,,Fernhollow,Fernhollow,Fernhollow,Fernhollow
+town.emberfield,Emberfield,,,Emberfield,Emberfield,Emberfield,Emberfield
+town.kelp_farm,Kelp Farm,,,Granja de Algas,Fazenda de Algas,Ferme d'Algues,Tangfarm
+town.barnacle_row,Barnacle Row,,,Fila Percebe,Vila Craca,Quai Bernacle,Muschelreihe
+town.wreck_point,Wreck Point,,,Punta Naufragio,Ponta Naufrágio,Cap Épave,Wrackkap
+town.station_nine,Station Nine,,,Estación Nueve,Estação Nove,Station Neuf,Station Neun
