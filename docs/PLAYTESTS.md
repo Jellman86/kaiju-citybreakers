@@ -1074,3 +1074,16 @@ One copy, scripted input. Sections A and B of the hit list.
 - **iPad layout:** the console, the laser pointer and its meter. Found labels under other panels and fixed them.
 - **The end of a battle:** a commander sees the closing shot and lands in the lobby. Somebody in the lobby stays there. The lobby case used made-up round messages, not a real second player.
 - **`KaijuLivingIslandV10Rounds`: 53 of 53** on Storm Island. The run before it stopped at "and go on to the next view": the test pressed twice within the 0.15 seconds in which the server drops a second press. It now waits half a second. The siege half and The Deep were not run again, because only screen code changed.
+
+## 2026-12-25 — Choosing a city, core shields and a check of every screen, before release
+
+All in Studio by one developer's scripts. Nobody else has played it.
+
+- **Why it was needed:** a commander's bot that built nothing lost its only core at 2:54 and 3:11 into two rounds. The kaiju was at the core within about 40 seconds and broke it in 24.
+- **Shields:** as Tecton, three blows on a shielded core were counted and took nothing off it. The dome, the message and the goal card said so. The dome went at 1:15, and the next blow did damage.
+- **With shields,** a bot that did what the goal card said held out for 5:21 and took Brontide down to 45%. The bots were not the same, so this shows a round can last, not by how much shields lengthen it.
+- **The kaiju answering snipers:** against Maelgrim and Brontide, a commander who moved after the warning (1.8 to 1.9 seconds) was not hurt, and one who stood still was knocked down about four seconds after it. Tecton was only tried against somebody standing still.
+- **Every screen from the lobby to the results,** as both sides, on the layouts of a small phone (Galaxy A06), an iPad (9th generation) and a PlayStation 5, with a script that lists text that is cut off, off the screen, very small or on top of other text. Found and fixed on the phone: the settings drawer ran off the bottom, "WHIRLPOOL" broke into two lines, BEAM covered the map, the pack's button did not say what it was for, labels lay on the thumbstick, and **the gold label for your next job was left out when the edge of the screen was full**. Turning the camera through a full circle in twelve steps, the gold label now shows at every one.
+- **A camera that stopped following the kaiju** turned out to be the test tool putting an old camera setting back after each command. Left alone, the game's camera kept following.
+- Module tests: core shield 6 of 6, player guide 20 of 20, kaiju mind 16 of 16, unit tactics 21 of 21, brood balance 15 of 15, airstrike 8 of 8, city draft 7 of 7, missile flight 7 of 7.
+- **Not tested:** by a person or on a real device; whether 75 seconds of shield is dull for the kaiju; the new sounds by ear.

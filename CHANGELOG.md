@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **On a phone, the gold label for your next job could be missing** when the edge of the screen was full. It now comes in from the edge until there is room, and so does the one for the kaiju.
+- On a phone: the settings drawer ran off the bottom, a long ability name broke into two lines, BEAM covered the map, the pack's button did not say what it was for, prompts did not say they were buttons, and labels lay on the thumbstick.
 - **A round could be over about a minute after it began.** With one commander there is one core, the kaiju could reach it in about 40 seconds, and it broke in 24. Cores now start behind a shield and take more in small games. See Added.
 - **Commanders could snipe the kaiju for ever from out of its reach.** The computer's kaiju only noticed them within 95 studs. It now turns on whoever keeps hitting it from up to 370. See Added.
 - The computer's kaiju took every rifle or rocket hit for a hit on a glowing spot, and kept guarding spots nobody was aiming at.
