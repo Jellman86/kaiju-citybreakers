@@ -1,7 +1,9 @@
 --!strict
 
--- The beam: Brontide's lightning, or the cold light Maelgrim keeps in its throat. It gathers in the mouth, bursts out, then pours along
--- a white-hot core inside a violet glow, scorching whatever it is dragged across.
+-- The beam: Brontide's lightning, or the cold light Maelgrim keeps in its throat. It
+-- gathers in the mouth, bursts out, then pours along a white-hot core inside a glow of
+-- whatever colour the kaiju has come to, scorching what it is dragged across. Every
+-- evolution adds a pair of forks to it, and knots of light that race along it.
 -- Each firing kaiju on screen owns one of these, drawn every frame from the live
 -- mouth, so the beam stays attached to the jaw however the body moves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,8 +11,8 @@ local RunService = game:GetService("RunService")
 
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
-local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local DustPool = require(script.Parent.DustPool)
 local Sfx = require(script.Parent.Sfx)
 
@@ -34,30 +36,21 @@ type Vfx = {
 	mouthLight: PointLight,
 	impactLight: PointLight,
 	forks: { Part },
+	knots: { Part },
 	scorches: { Scorch },
 }
 
 local rgb = Color3.fromRGB
 local WIDTHS = { 21, 11, 5 }
-local FORKS = 2
+-- To begin with, and with everything.
+local FORKS, MOST_FORKS = 2, 5
+local KNOTS_PER_LEVEL = 3
+local MOST_KNOTS = KNOTS_PER_LEVEL * KaijuForm.Last
+local KNOT_SPEED = 240
 local FORK_SEGMENTS = 9
 local FORK_REACH = 7
 local FORK_INTERVAL = 0.05
-local VIOLET = rgb(160, 108, 255)
--- Everything here is painted for lightning; another kaiju's beam is the same colours
--- moved this far round the wheel.
-local HUE_SHIFT: { [string]: number } = { maelgrim = -0.29 }
--- What Focused Power turns the two outer layers.
-local HOT = table.freeze({
-	{ rgb(196, 30, 150), rgb(255, 92, 168) },
-	{ rgb(255, 120, 190), rgb(255, 206, 160) },
-})
-local LAYERS = table.freeze({
-	{ rgb(86, 24, 168), rgb(198, 86, 255) },
-	{ rgb(168, 78, 255), rgb(232, 176, 255) },
-	{ rgb(255, 250, 255), rgb(246, 222, 255) },
-})
-local PALE = rgb(250, 230, 255)
+local WHITE = Color3.new(1, 1, 1)
 local SCORCHES = 26
 local SCORCH_SPACING = 7
 local SCORCH_SECONDS = 4.5
@@ -79,8 +72,10 @@ function BeamVisual.new(onThump: (() -> ())?)
 		_startedAt = 0,
 		_firesAt = 0,
 		_character = nil :: Model?,
-		-- Bigger with every evolution, and hotter with Focused Power.
+		-- Bigger with every evolution, and with Focused Power.
 		_scale = 1,
+		_forks = FORKS,
+		_knots = 0,
 		_trace = nil :: Trace?,
 		_origin = Vector3.zero,
 		_target = Vector3.zero,
@@ -123,7 +118,6 @@ local function particles(name: string, parent: Instance): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = name
 	emitter.Texture = SPARKLE
-	emitter.Color = ColorSequence.new(PALE, rgb(148, 58, 236))
 	emitter.LightEmission = 1
 	emitter.LightInfluence = 0
 	emitter.SpreadAngle = Vector2.new(180, 180)
@@ -135,7 +129,6 @@ end
 
 local function light(parent: Instance): PointLight
 	local created = Instance.new("PointLight")
-	created.Color = rgb(204, 128, 255)
 	created.Brightness = 0
 	created.Range = 60
 	created.Shadows = false
@@ -159,22 +152,23 @@ function BeamVisual:_ensure(): Vfx
 	impact.Parent = workspace.Terrain
 
 	local beams = {} :: { Beam }
+	-- How clear, how far in front, how much light, how bright. Only the core is all light:
+	-- against a daytime sky light on light is white, and the colour would be lost.
 	for index, look in
 		{
-			{ 0.86, 0 },
-			{ 0.5, 0.02 },
-			{ 0, 0.04 },
+			{ 0.48, 0, 0.6, 3 },
+			{ 0.1, 0.02, 0.7, 3 },
+			{ 0, 0.04, 1, 5 },
 		}
 	do
 		local beam = Instance.new("Beam")
 		beam.Name = `Layer{index}`
 		beam.Attachment0 = mouth
 		beam.Attachment1 = impact
-		beam.Color = ColorSequence.new(LAYERS[index][1], LAYERS[index][2])
 		beam.Transparency = NumberSequence.new(look[1])
-		beam.LightEmission = 1
+		beam.LightEmission = look[3]
 		beam.LightInfluence = 0
-		beam.Brightness = 5
+		beam.Brightness = look[4]
 		beam.FaceCamera = true
 		beam.Segments = 12
 		beam.ZOffset = look[2]
@@ -185,7 +179,7 @@ function BeamVisual:_ensure(): Vfx
 
 	local ball = part("BeamBall", rgb(255, 246, 255), folder)
 	ball.Shape = Enum.PartType.Ball
-	local halo = part("BeamHalo", VIOLET, folder)
+	local halo = part("BeamHalo", WHITE, folder)
 	halo.Shape = Enum.PartType.Ball
 
 	-- Drawn in towards the mouth while the beam builds up.
@@ -228,8 +222,14 @@ function BeamVisual:_ensure(): Vfx
 	smoke.Transparency = sizes(0.3, 0.6, 1)
 
 	local forks = {} :: { Part }
-	for index = 1, FORKS * FORK_SEGMENTS do
-		forks[index] = part("BeamFork", VIOLET, folder)
+	for index = 1, MOST_FORKS * FORK_SEGMENTS do
+		forks[index] = part("BeamFork", WHITE, folder)
+	end
+	local knots = {} :: { Part }
+	for index = 1, MOST_KNOTS do
+		local knot = part("BeamKnot", WHITE, folder)
+		knot.Shape = Enum.PartType.Ball
+		knots[index] = knot
 	end
 	local scorches = {} :: { Scorch }
 	for index = 1, SCORCHES do
@@ -253,39 +253,45 @@ function BeamVisual:_ensure(): Vfx
 		mouthLight = light(mouth),
 		impactLight = light(impact),
 		forks = forks,
+		knots = knots,
 		scorches = scorches,
 	}
 	self._vfx = vfx
 	return vfx
 end
 
-local function paint(vfx: Vfx, shift: number, isHot: boolean)
-	local function mix(color: Color3): Color3
-		local hue, saturation, value = color:ToHSV()
-		return Color3.fromHSV((hue + shift) % 1, saturation, value)
-	end
+local function paint(vfx: Vfx, form: KaijuForm.Form)
+	local accent, core = form.accent, form.core
+	local layers = {
+		{ accent, accent },
+		{ accent, accent:Lerp(core, 0.25) },
+		{ WHITE, core },
+	}
 	for index, beam in vfx.beams do
-		local colors = if isHot then HOT[index] or LAYERS[index] else LAYERS[index]
-		beam.Color = ColorSequence.new(mix(colors[1]), mix(colors[2]))
+		beam.Color = ColorSequence.new(layers[index][1], layers[index][2])
 	end
 	for _, emitter in { vfx.gather, vfx.spray, vfx.stream, vfx.sparks } do
-		emitter.Color = ColorSequence.new(mix(PALE), mix(rgb(148, 58, 236)))
+		emitter.Color = ColorSequence.new(core, accent)
 	end
 	for _, glow in { vfx.mouthLight, vfx.impactLight } do
-		glow.Color = mix(rgb(204, 128, 255))
+		glow.Color = accent
 	end
-	vfx.halo.Color = mix(VIOLET)
+	vfx.ball.Color = core
+	vfx.halo.Color = accent
 	for _, fork in vfx.forks do
-		fork.Color = mix(VIOLET)
+		fork.Color = accent
+	end
+	for _, knot in vfx.knots do
+		knot.Color = core
 	end
 end
 
 -- Redraws the forks along new jagged paths that start and end on the beam.
-local function drawForks(vfx: Vfx, origin: Vector3, target: Vector3)
+local function drawForks(vfx: Vfx, origin: Vector3, target: Vector3, count: number, scale: number)
 	local frame = CFrame.lookAt(origin, target)
 	local length = (target - origin).Magnitude
-	local reach = math.min(FORK_REACH, length * 0.08)
-	for fork = 1, FORKS do
+	local reach = math.min(FORK_REACH * scale, length * 0.08)
+	for fork = 1, count do
 		local previous = origin
 		for segment = 1, FORK_SEGMENTS do
 			local along = segment / FORK_SEGMENTS
@@ -296,13 +302,28 @@ local function drawForks(vfx: Vfx, origin: Vector3, target: Vector3)
 				-length * along
 			)).Position
 			local bolt = vfx.forks[(fork - 1) * FORK_SEGMENTS + segment]
-			local thickness = 0.4 + math.random() * 0.6
+			local thickness = (0.4 + math.random() * 0.6) * scale
 			bolt.Size =
 				Vector3.new(thickness, thickness, math.max(0.1, (point - previous).Magnitude))
 			bolt.CFrame = CFrame.lookAt(previous:Lerp(point, 0.5), point + Vector3.new(0, 1e-3, 0))
 			bolt.Transparency = 0
 			previous = point
 		end
+	end
+end
+
+-- Knots of light, evenly spaced, racing down the beam.
+local function drawKnots(vfx: Vfx, origin: Vector3, target: Vector3, count: number, size: number)
+	local offset = target - origin
+	local length = offset.Magnitude
+	local along = os.clock() * KNOT_SPEED / length
+	for index = 1, count do
+		local knot = vfx.knots[index]
+		local share = (along + index / count) % 1
+		-- They swell out of the mouth and come apart where it lands.
+		knot.Size = Vector3.one * size * math.min(1, share * 6, (1 - share) * 8 + 0.2)
+		knot.CFrame = CFrame.new(origin + offset * share)
+		knot.Transparency = 0.25
 	end
 end
 
@@ -458,8 +479,9 @@ function BeamVisual:_step(dt: number)
 	end
 	if now - self._forkedAt >= FORK_INTERVAL then
 		self._forkedAt = now
-		drawForks(vfx, origin, target)
+		drawForks(vfx, origin, target, self._forks, self._scale)
 	end
+	drawKnots(vfx, origin, target, self._knots, 8.5 * self._scale)
 	local seconds = math.clamp(length / 380, 0.18, 1.1)
 	vfx.stream.Lifetime = NumberRange.new(seconds * 0.8, seconds)
 	vfx.stream.Speed = NumberRange.new(length / seconds * 0.9, length / seconds)
@@ -488,6 +510,9 @@ function BeamVisual:_hide(vfx: Vfx)
 	for _, bolt in vfx.forks do
 		bolt.Transparency = 1
 	end
+	for _, knot in vfx.knots do
+		knot.Transparency = 1
+	end
 	for _, emitter in { vfx.gather, vfx.spray, vfx.stream, vfx.sparks, vfx.smoke } do
 		emitter.Enabled = false
 	end
@@ -513,8 +538,11 @@ function BeamVisual:Charge(character: Model, seconds: number, trace: Trace?)
 	self:_hide(vfx)
 	self._character = character
 	local hot = KaijuGrowth.Has(character, KaijuGrowth.Power)
-	self._scale = KaijuGrowth.Size(character) * (if hot then 1.4 else 1)
-	paint(vfx, HUE_SHIFT[KaijuRoster.Of(character).id] or 0, hot)
+	local level = KaijuForm.Level(character)
+	self._scale = KaijuGrowth.Size(character) * (if hot then 1.35 else 1)
+	self._forks = math.min(FORKS + level, MOST_FORKS)
+	self._knots = level * KNOTS_PER_LEVEL
+	paint(vfx, KaijuForm.Of(character))
 	vfx.sparks.Size = sizes(3.2 * self._scale, 1.6 * self._scale, 0)
 	vfx.smoke.Size = sizes(5 * self._scale, 13 * self._scale, 18 * self._scale)
 	self._trace = trace

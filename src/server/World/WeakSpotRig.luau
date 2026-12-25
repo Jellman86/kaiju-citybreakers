@@ -82,6 +82,27 @@ function WeakSpotRig.For(kindId: string): { Spot }
 	return SPOTS[kindId] or {}
 end
 
+-- Whether a piece of the body is part of a weak spot.
+function WeakSpotRig.IsGlow(kindId: string, name: string): boolean
+	for _, spot in WeakSpotRig.For(kindId) do
+		if table.find(spot.glow, name) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The same bright gold on every kaiju, however far it has evolved, and on nothing else
+-- of theirs: whoever has learnt it once knows where to shoot.
+function WeakSpotRig.Light(shell: Instance, kindId: string)
+	for _, piece in shell:GetChildren() do
+		if piece:IsA("BasePart") and WeakSpotRig.IsGlow(kindId, piece.Name) then
+			piece.Color = WeakSpotContract.Color
+			piece.Material = Enum.Material.Neon
+		end
+	end
+end
+
 function WeakSpotRig.Attach(kindId: string, scale: number, fit: KaijuBody.Fit)
 	for _, spot in WeakSpotRig.For(kindId) do
 		local part =

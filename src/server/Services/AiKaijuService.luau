@@ -1356,7 +1356,11 @@ function AiKaijuService:_whirlpool(
 	local position = body.root.Position
 	local best, most = nil :: KaijuMind.ThreatObs?, 1.5
 	for _, threat in threats do
-		if threat.isAirborne or flat(threat.position - position).Magnitude > 240 then
+		if
+			-- It reaches up as well as round.
+			(threat.isAirborne and threat.altitudeOffset > combat.WhirlpoolAirReach * 0.6)
+			or flat(threat.position - position).Magnitude > 240
+		then
 			continue
 		end
 		local worth = 0
@@ -1396,7 +1400,12 @@ function AiKaijuService:_usePower(
 	if body.kind.power == "Clap" then
 		local near = 0
 		for _, threat in threats do
-			if (threat.position - position).Magnitude < combat.ClapRadius * 0.85 then
+			-- As the clap itself does: whatever flies only has to be over it.
+			local offset = threat.position - position
+			if threat.isAirborne and threat.altitudeOffset < combat.ClapAirReach * 0.9 then
+				offset = flat(offset)
+			end
+			if offset.Magnitude < combat.ClapRadius * 0.85 then
 				near += 1
 			end
 		end

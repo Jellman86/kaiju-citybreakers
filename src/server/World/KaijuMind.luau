@@ -272,12 +272,26 @@ local DEFAULT_STRIKE_REACH = 40
 local DEFAULT_BEAM_RANGE = 480
 local DEFAULT_QUAKE_INNER = 74
 local DEFAULT_QUAKE_OUTER = 104
--- Slightly below CombatService's QUAKE_ROCK_HEIGHT (72) so Tecton never swings
--- at a gunship hovering just above rock reach.
-local QUAKE_AIR_CEILING = 66
+-- How far above its own middle it can hit things: a little less than CombatService
+-- does, so that it never swings at a gunship hovering just out of reach. Attacks go
+-- further up for whatever is flying than for a gun on a roof; see AirReach.
+local QUAKE_CEILING, QUAKE_AIR_CEILING = 66, 84
+local SMASH_CEILING, SMASH_AIR_CEILING = 35, 50
+local CHARGE_CEILING = 25
 local PATHFIND_THRESHOLD = 110
 local RAMPAGE_BUILDING_RANGE = 190
 local CITY_ANNOUNCE_DISTANCE = 330
+
+local function isUnder(threat: ThreatObs, ceiling: number, airCeiling: number): boolean
+	return threat.altitudeOffset < (if threat.isAirborne then airCeiling else ceiling)
+end
+
+local function focusUnder(focus: any, ceiling: number, airCeiling: number): boolean
+	if focus.threat then
+		return isUnder(focus.threat, ceiling, airCeiling)
+	end
+	return focus.altitudeOffset < ceiling
+end
 
 local KaijuMind = {}
 KaijuMind.__index = KaijuMind
@@ -1175,9 +1189,13 @@ function KaijuMind:_buildCandidates(
 					reach = 0.22
 				end
 			else
-				-- Tecton's quake throws rocks up to QUAKE_AIR_CEILING; anything
+				-- Tecton's quake throws rocks up to its ceiling; anything
 				-- higher is ignored directly unless it sits on a destructible roof.
-				if threat.altitudeOffset < QUAKE_AIR_CEILING and dist <= 135 and specialSoon then
+				if
+					isUnder(threat, QUAKE_CEILING, QUAKE_AIR_CEILING)
+					and dist <= 135
+					and specialSoon
+				then
 					reach = 0.85
 				else
 					reach = 0.08
@@ -1393,7 +1411,7 @@ function KaijuMind:_evaluateQuake(
 		if
 			threat.health <= 0
 			or threat.hasSpawnShield
-			or threat.altitudeOffset >= QUAKE_AIR_CEILING
+			or not isUnder(threat, QUAKE_CEILING, QUAKE_AIR_CEILING)
 		then
 			continue
 		end
@@ -1532,8 +1550,7 @@ function KaijuMind:_countChargeLineTargets(
 			threat.health <= 0
 			or threat.hasSpawnShield
 			or threat.kind == "Commander"
-			or threat.isAirborne
-			or threat.altitudeOffset > 25
+			or not isUnder(threat, CHARGE_CEILING, SMASH_AIR_CEILING)
 		then
 			continue
 		end
@@ -2074,7 +2091,11 @@ function KaijuMind:Step(obs: Observation): Decision
 	end
 
 	-- 9. Close-quarters Smash + active strafing/angling between blows.
-	if focus.kind ~= "Travel" and gap <= strikeReach and focus.altitudeOffset < 35 then
+	if
+		focus.kind ~= "Travel"
+		and gap <= strikeReach
+		and focusUnder(focus, SMASH_CEILING, SMASH_AIR_CEILING)
+	then
 		if aligned and now >= obs.cooldowns.smashReadyAt then
 			return buildDecision(
 				"Smash",
@@ -2132,7 +2153,7 @@ function KaijuMind:Step(obs: Observation): Decision
 		and now >= obs.cooldowns.chargeReadyAt
 		and focus.kind ~= "Commander"
 		and focus.kind ~= "Travel"
-		and focus.altitudeOffset < 25
+		and focusUnder(focus, CHARGE_CEILING, SMASH_AIR_CEILING)
 	then
 		local lineCount = self:_countChargeLineTargets(obs, position, towards)
 		local goodGap = gap > 68 and gap < 215

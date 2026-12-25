@@ -11,6 +11,8 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -33,10 +35,27 @@ local RENDER_STEP_NAME = "SharedThirdPersonCamera"
 local FOLLOW_STEP_NAME = "VehicleTurnFollow"
 local SHOULDER_STEP_NAME = "CommanderShoulderCamera"
 local ZOOM_SETTLE_SECONDS = 0.15
+local KAIJU_ZOOM_PER_LEVEL = 0.07
+local KAIJU_RISE_PER_LEVEL = 12
 local player = Players.LocalPlayer
 
 local function isKaiju(): boolean
 	return PlayerRole.IsKaiju(player)
+end
+
+-- A kaiju that has evolved is seen from further back and from higher up, over what has
+-- grown on its back.
+local KAIJU_VIEWS = {} :: { any }
+for level = 0, KaijuForm.Last do
+	local view: any = table.clone(Config.StarterKaiju)
+	view.CameraMaxZoom *= 1 + KAIJU_ZOOM_PER_LEVEL * level
+	view.CameraMinZoom *= 1 + KAIJU_ZOOM_PER_LEVEL * level
+	view.CameraFocusHeight += KAIJU_RISE_PER_LEVEL * level
+	KAIJU_VIEWS[level + 1] = view
+end
+
+local function kaijuView(): any
+	return KAIJU_VIEWS[KaijuForm.Level(player.Character) + 1]
 end
 
 local function getCameraMetrics()
@@ -55,16 +74,16 @@ local function getCameraMetrics()
 	if player:GetAttribute("RoundActive") ~= true then
 		-- A fallen kaiju is still kaiju-sized until the round is cleared away.
 		local character = player.Character
-		return if character and character:GetAttribute("KaijuId")
-			then Config.StarterKaiju
-			else Config.Lobby
+		return if character and character:GetAttribute("KaijuId") then kaijuView() else Config.Lobby
 	end
-	return if isKaiju() then Config.StarterKaiju else Config.Human
+	return if isKaiju() then kaijuView() else Config.Human
 end
 
 local function focusHeight(metrics: any): number
 	return metrics.CameraFocusHeight
-		+ if metrics == Config.StarterKaiju then KaijuRoster.Of(player.Character).cameraRise else 0
+		+ if table.find(KAIJU_VIEWS, metrics)
+			then KaijuRoster.Of(player.Character).cameraRise
+			else 0
 end
 
 -- A commander on foot in a round is seen over the shoulder, whatever they play on.
@@ -154,6 +173,7 @@ function CameraController.new()
 	self._inputChangedConnection = nil :: RBXScriptConnection?
 	self._preferredInputConnection = nil :: RBXScriptConnection?
 	self._roleConnection = nil :: RBXScriptConnection?
+	self._growthConnection = nil :: RBXScriptConnection?
 	self._modeConnections = {} :: { RBXScriptConnection }
 	self._turret = nil :: Model?
 	self._turretAnchor = nil :: Part?
@@ -214,6 +234,22 @@ function CameraController:_configureCharacter(character: Model)
 	end
 	setZoomRange(metrics.CameraMinZoom, metrics.CameraMaxZoom)
 	self._distance = math.clamp(self._distance, metrics.CameraMinZoom, metrics.CameraMaxZoom)
+end
+
+-- Steps back as the kaiju it is behind grows.
+function CameraController:_followGrowth(character: Model)
+	if self._growthConnection then
+		self._growthConnection:Disconnect()
+	end
+	self._growthConnection = character
+		:GetAttributeChangedSignal(KaijuGrowth.Attribute)
+		:Connect(function()
+			if player.Character ~= character or ControlMode.Get() ~= "OnFoot" then
+				return
+			end
+			self:_configureCharacter(character)
+			self:_moveToDistance(getStartingDistance())
+		end)
 end
 
 function CameraController:_applySubject()
@@ -563,6 +599,7 @@ function CameraController:Start()
 	setZoomRange(metrics.CameraMinZoom, metrics.CameraMaxZoom)
 
 	self._characterAddedConnection = player.CharacterAdded:Connect(function(character)
+		self:_followGrowth(character)
 		self:_configureCharacter(character)
 		if player.Character == character then
 			self:_moveToDistance(getStartingDistance())
@@ -668,6 +705,7 @@ function CameraController:Start()
 	)
 
 	if player.Character then
+		self:_followGrowth(player.Character)
 		self:_configureCharacter(player.Character)
 	end
 	self:_updateInputMode()
@@ -688,6 +726,10 @@ function CameraController:Destroy()
 	if self._roleConnection then
 		self._roleConnection:Disconnect()
 		self._roleConnection = nil
+	end
+	if self._growthConnection then
+		self._growthConnection:Disconnect()
+		self._growthConnection = nil
 	end
 	for _, connection in self._modeConnections do
 		connection:Disconnect()

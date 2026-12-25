@@ -25,7 +25,13 @@ type Pose = {
 type Key = { at: number, pose: Pose, ease: (alpha: number) -> number }
 type Clip = { keys: { Key }, impactAt: number?, holdAt: number? }
 type Limb = { part: BasePart, motors: { Motor6D } }
-type Rig = { character: Model, shell: Instance, limbs: { [string]: Limb }, head: Motor6D? }
+type Rig = {
+	character: Model,
+	scale: number,
+	shell: Instance,
+	limbs: { [string]: Limb },
+	head: Motor6D?,
+}
 
 export type ClipName =
 	"Smash"
@@ -335,14 +341,24 @@ local function about(pivot: Vector3, rotation: CFrame): CFrame
 	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
 end
 
--- Every shell motor's rest offset, remembered from before it was first posed.
-local restOffsets = setmetatable({} :: { [Motor6D]: CFrame }, { __mode = "k" })
+-- Every shell motor's rest offset, remembered from before it was first posed, and how
+-- big the kaiju was then: it grows, and what is remembered has to grow with it.
+type Rest = { offset: CFrame, scale: number }
+local restOffsets = setmetatable({} :: { [Motor6D]: Rest }, { __mode = "k" })
+
+local function restOf(motor: Motor6D, scale: number): CFrame
+	local rest = restOffsets[motor]
+	return if rest.scale == scale
+		then rest.offset
+		else rest.offset.Rotation + rest.offset.Position * (scale / rest.scale)
+end
 
 local function findRig(character: Model): Rig?
 	local shell = character:FindFirstChild(KaijuRoster.ShellName)
 	if not shell then
 		return nil
 	end
+	local scale = character:GetScale()
 	local limbs = {} :: { [string]: Limb }
 	local byPart = {} :: { [Instance]: Limb }
 	for _, name in LIMBS do
@@ -364,12 +380,14 @@ local function findRig(character: Model): Rig?
 		else
 			local limb = if descendant.Part0 then byPart[descendant.Part0] else nil
 			if limb then
-				restOffsets[descendant] = restOffsets[descendant] or descendant.C0
+				if not restOffsets[descendant] then
+					restOffsets[descendant] = { offset = descendant.C0, scale = scale }
+				end
 				table.insert(limb.motors, descendant)
 			end
 		end
 	end
-	return { character = character, shell = shell, limbs = limbs, head = head }
+	return { character = character, scale = scale, shell = shell, limbs = limbs, head = head }
 end
 
 local instanceCount = 0
@@ -393,7 +411,7 @@ function KaijuPoser:_apply(rig: Rig, current: Pose)
 		local limb = rig.limbs[name]
 		local shift = limb.part.CFrame:ToObjectSpace(posed)
 		for _, motor in limb.motors do
-			motor.C0 = shift * restOffsets[motor]
+			motor.C0 = shift * restOf(motor, rig.scale)
 		end
 	end
 	local function frame(name: string): CFrame
@@ -450,7 +468,13 @@ end
 
 function KaijuPoser:_step(dt: number)
 	local rig, clip = self._rig, self._clip
-	if not rig or not clip or not rig.shell.Parent or not rig.character.Parent then
+	if
+		not rig
+		or not clip
+		or not rig.shell.Parent
+		or not rig.character.Parent
+		or rig.scale ~= rig.character:GetScale()
+	then
 		self:Reset()
 		return
 	end
@@ -482,7 +506,13 @@ end
 -- Returns false, and runs the impact at once, if this body cannot be posed.
 function KaijuPoser:Play(character: Model, clipName: ClipName, onImpact: (() -> ())?): boolean
 	local rig = self._rig
-	if not rig or rig.character ~= character or not rig.shell.Parent then
+	if
+		not rig
+		or rig.character ~= character
+		or not rig.shell.Parent
+		-- It has evolved: bigger, and with pieces that were not there before.
+		or rig.scale ~= character:GetScale()
+	then
 		self:Reset()
 		rig = findRig(character)
 	end
@@ -521,7 +551,7 @@ function KaijuPoser:Reset()
 		for _, limb in rig.limbs do
 			for _, motor in limb.motors do
 				if motor.Parent then
-					motor.C0 = restOffsets[motor]
+					motor.C0 = restOf(motor, rig.character:GetScale())
 				end
 			end
 		end

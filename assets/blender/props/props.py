@@ -10,7 +10,8 @@ the parts that upgraded guns and evolved kaiju grow, and the bomber, and SET=sit
 broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET=harbour the ships,
 the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
-things that mark a town, each on a sheet of its own.
+things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, each on a
+sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -49,6 +50,9 @@ MATS = {
     "yellow": ("dc9a22", "8a929a", 0.5, 0.65, 0.65, "paint"),
     "sandstone": ("a98a62", "d8c3a0", 0.9, 0.7, 0.7, "cut"),
     "basalt": ("5a5450", "9c9186", 0.86, 0.75, 0.75, "rock"),
+    "obsidian": ("3a3844", "b4aecb", 0.3, 0.8, 0.4, "rock"),
+    "fin": ("d9c6be", "fff4ea", 0.6, 0.3, 0.6, "hide"),
+    "stalk": ("8f9aa2", "d6dee2", 0.55, 0.3, 0.6, "hide"),
     "leaf": ("4c8f3a", "a6d06a", 0.9, 0.6, 0.8, "cut"),
     "cushion": ("1c9c92", "8ce6da", 0.8, 0.25, 0.6, "paint"),
     "keel": ("8c3a30", "5c2f28", 0.7, 0.4, 0.7, "paint"),
@@ -2532,10 +2536,169 @@ def sea_manta():
     return [p, g]
 
 
-MAKERS = {"landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+def game(x, y, z):
+    """A place written as the game has it: up is y, and the back is +z."""
+    return (x, -z, y)
+
+
+def webbed(p, g, pivot, ribs, thick, web="fin"):
+    """A fin: skin between ribs that all start from one place, and light along each rib."""
+    pivot = Vector(pivot)
+    tips = [Vector(t) for t in ribs]
+    for a, b in zip(tips, tips[1:]):
+        across = (a - pivot).cross(b - pivot).normalized() * thick / 2
+        dip = pivot + ((a + b) / 2 - pivot) * 0.72
+        points = [pivot + (a - pivot) * 0.12, pivot + (b - pivot) * 0.12, pivot + (a - pivot) * 0.9, pivot + (b - pivot) * 0.9]
+        # Two halves, so that the edge can be hollow.
+        for q in ((points[0], points[1], points[2], dip), (points[0], points[1], points[3], dip)):
+            p.hull([v + across * k for v in q for k in (-1, 1)], web, 0)
+    for t in tips:
+        way = t - pivot
+        bow = Vector((0, 0, 1)) * way.length * 0.05
+        p.pipe([pivot, pivot + way * 0.35 + bow, pivot + way * 0.7 + bow, t], way.length * 0.042, "bone", 6, tip=0.12)
+        g.pipe([pivot + way * 0.3 + bow * 1.9, pivot + way * 0.55 + bow * 2.1, pivot + way * 0.8 + bow * 1.6, t + way * 0.08], way.length * 0.024, "white", 5, tip=0.3)
+
+
+def forms():
+    """What a kaiju turns into, one shape on top of the last at each evolution. They are written
+    where they sit on the limb, both sides at once, and leave the weak spots in the open."""
+    rng = random.Random(21)
+    made = []
+
+    def pair(name):
+        made.extend((Prop(name), Prop(f"{name}_Glow")))
+        return made[-2], made[-1]
+
+    # Brontide, on its head: antlers that catch lightning.
+    p, g = pair("BrontideFormA")
+    for s in (-1, 1):
+        beam = [(3.0, 2.6, 0.2), (6.0, 5.8, 2.8), (9.8, 9.0, 4.0), (12.0, 12.8, 3.2), (11.8, 16.8, 1.0)]
+        p.pipe([game(s * x, y, z) for x, y, z in beam], 1.25, "bone", 8, tip=0.3)
+        for at, tip in (((6.0, 5.8, 2.8), (5.0, 11.0, 3.4)), ((9.8, 9.0, 4.0), (15.2, 10.4, 5.8)), ((12.0, 12.8, 3.2), (16.4, 15.6, 2.8)), ((10.9, 10.9, 3.6), (8.0, 14.8, 3.0))):
+            mid = [(a + b) / 2 for a, b in zip(at, tip)]
+            mid[0] += 0.8
+            p.pipe([game(s * x, y, z) for x, y, z in (at, mid, tip)], 0.72, "bone", 7, tip=0.35)
+            up = Vector(tip) - Vector(at)
+            end = Vector(tip) + up * 0.42
+            shard(g, game(s * tip[0], tip[1] - 0.4, tip[2]), game(s * end.x, end.y, end.z), 1.6, "white", rng, 5)
+        shard(g, game(s * 11.85, 16.0, 1.3), game(s * 11.0, 20.6, -1.0), 1.9, "white", rng, 5)
+        for x, y, z in ((4.5, 4.2, 1.5), (7.9, 7.4, 3.4), (10.9, 10.9, 3.6)):
+            g.lathe([(0.9, -0.3), (1.45, -0.2), (1.45, 0.2), (0.9, 0.3)], game(s * x, y, z), "white", 10, rot=(0, s * 42, 0))
+    # On its back: a crown of bolts turned to crystal, standing out of the cloud.
+    p, g = pair("BrontideFormB")
+    for i, turn in enumerate((-86, -58, -30, 0, 30, 58, 86)):
+        a = math.radians(turn)
+        way = Vector((math.sin(a), math.cos(a) * 0.95 + 0.12, 0.42 + 0.1 * math.cos(a))).normalized()
+        foot = Vector((math.sin(a) * 6.6, 7.4 + math.cos(a) * 3.4, 5.0))
+        tall = 12.5 if i % 2 else 9.5
+        tall += 3.0 * math.cos(a)
+        shard(p, game(*(foot - way * 2)), game(*(foot + way * tall * 0.52)), 4.0, "basalt", rng, 6)
+        side = Vector((way.y, -way.x, 0)).normalized()
+        for d, k in ((0.9, 1.0), (-1.0, 0.72)):
+            shard(g, game(*(foot + side * d)), game(*(foot + way * tall * k + side * d * 2.4)), 2.5 * k, "white", rng, 5)
+    # And wings of lightning, on struts of horn.
+    p, g = pair("BrontideFormC")
+    for s in (-1, 1):
+        root = Vector((s * 4.6, 5.6, 6.6))
+        for reach, rise, back, size in ((19, 17, 6, 1.4), (24, 8, 8, 1.55), (20, -2, 9, 1.3), (14, -8, 8, 1.0)):
+            end = root + Vector((s * reach, rise, back))
+            way = end - root
+            aside = Vector((-way.y, way.x, 0)).normalized() * s
+            points = []
+            for k in range(7):
+                t = k / 6
+                points.append(game(*(root + way * t + aside * (0 if k in (0, 6) else (2.3 if k % 2 else -2.0) * (1.15 - t * 0.7)))))
+            g.pipe(points, size, "white", 4, tip=0.08)
+            p.pipe([game(*(root + Vector((0, 0, -0.4)))), game(*(root + way * 0.2 + Vector((0, 1.4, -0.6)))), game(*(root + way * 0.46 + Vector((0, 0.8, -0.4))))], size * 1.05, "bone", 7, tip=0.15)
+        p.lathe([(0, -2.2), (2.2, -1.6), (2.8, 0), (2.2, 1.6), (0, 2.2)], game(*root), "basalt", 9)
+
+    # Tecton, on its shoulders: horns of rock with fire at the root.
+    p, g = pair("TectonFormA")
+    for s in (-1, 1):
+        for at, tip, wide in (((8.8, 7.0, -1.6), (15.6, 19.0, -5.4), 6.0), ((11.6, 4.6, 1.2), (22.4, 12.4, 1.0), 5.4), ((8.4, 7.0, 3.4), (14.4, 16.4, 7.6), 4.8), ((12.0, 1.8, -2.6), (20.6, 4.6, -6.4), 4.0)):
+            shard(p, game(s * at[0], at[1], at[2]), game(s * tip[0], tip[1], tip[2]), wide, "basalt", rng, 6)
+            way = Vector(tip) - Vector(at)
+            for t, k in ((0.3, 0.55), (0.48, 0.5), (0.64, 0.4)):
+                c = Vector(at) + way * t
+                spin = way.normalized()
+                u = spin.cross(Vector((0, 0, 1))).normalized() * wide * k
+                w = spin.cross(u).normalized() * wide * k
+                ring = [c + (u * math.cos(a) + w * math.sin(a)) + spin * rng.uniform(-0.4, 0.4) for a in [j * math.pi / 3 for j in range(7)]]
+                g.pipe([game(s * v.x, v.y, v.z) for v in ring], 0.3, "white", 4)
+    # On its back: a volcano, alight.
+    p, g = pair("TectonFormB")
+    rings = []
+    turns = [j * math.tau / 16 for j in range(16)]
+    for r0, h in ((12.6, 5.0), (11.4, 8.6), (9.2, 11.6), (7.6, 14.6), (6.0, 17.6), (5.3, 19.6), (4.0, 19.2), (3.2, 17.0)):
+        ring = []
+        for j, a in enumerate(turns):
+            # Folded like cooled lava, and lifted clear of the vent in its back.
+            out_ = r0 * (1 + (0.09 if j % 2 else -0.09) * (1 if h < 19 else 0.4)) * rng.uniform(0.96, 1.05)
+            foot = max(h, 8.6) if math.sin(a) > 0.55 else h
+            ring.append(game(math.cos(a) * out_, foot + rng.uniform(-0.5, 0.5), 2.4 + math.sin(a) * out_ * 0.82))
+        rings.append(ring)
+    p.loft(rings, "basalt", 0.0, caps=(True, True))
+    g.lathe([(0, 17.6), (4.6, 17.6), (3.6, 19.0), (1.6, 20.6), (0, 21.2)], game(0, 0, 2.4), "white", 11)
+    for i, a in enumerate((0.5, 1.15, 1.95, 2.7, 3.6, 4.4, 5.4)):
+        points = []
+        for r0, h in ((4.6, 19.8), (6.2, 17.6), (7.9, 14.6), (9.6, 11.6), (11.8, 8.4))[: 3 + (i * 2) % 3]:
+            a += rng.uniform(-0.14, 0.14)
+            points.append(game(math.cos(a) * r0 * 1.04, h, 2.4 + math.sin(a) * r0 * 0.88))
+        g.pipe(points, 1.0, "white", 5, tip=0.35)
+    for i in range(9):
+        a = i * math.tau / 9 + 0.2
+        if abs(math.sin(a) - 1) < 0.25:
+            continue  # The vent in its back stays in the open.
+        shard(p, game(math.cos(a) * 9.4, 8.0, 2.6 + math.sin(a) * 8.0), game(math.cos(a) * 15.5, 13 + 3 * (i % 2), 2.6 + math.sin(a) * 13.2), 3.6, "obsidian", rng, 5)
+    # Blades of black glass, edged with fire, all the way round.
+    p, g = pair("TectonFormC")
+    for turn, tall, low in ((-108, 14, 2.0), (-78, 19, 4.6), (-46, 22, 7.0), (46, 22, 7.0), (78, 19, 4.6), (108, 14, 2.0)):
+        a = math.radians(turn)
+        way = Vector((math.sin(a), 0.34 + math.cos(a) * 0.9, 0.5)).normalized()
+        foot = Vector((math.sin(a) * 9.5, low + 1.5, 5.6))
+        flat = way.cross(Vector((0, 0, 1))).normalized()
+        thick = way.cross(flat).normalized()
+        edge = [(0, -2.4), (0, 2.4), (0.34, 3.4), (0.3, -3.0), (0.72, 2.0), (0.66, -2.2), (1, 0.4)]
+        p.hull([game(*(foot + way * tall * t + flat * w + thick * k * (1 - t) * 1.1)) for t, w in edge for k in (-1, 1)], "obsidian", 0.0)
+        for rim in ([(0.05, 2.7), (0.34, 3.7), (0.72, 2.3), (1.03, 0.4)], [(0.05, -2.7), (0.3, -3.3), (0.66, -2.5), (1.03, 0.4)]):
+            g.pipe([game(*(foot + way * tall * t + flat * w)) for t, w in rim], 0.55, "white", 5, tip=0.4)
+
+    # Maelgrim, along its back: a sail.
+    p, g = pair("MaelgrimFormA")
+    webbed(p, g, game(0, 6.6, 3.4), [game(0, 6.6 + math.sin(math.radians(a)) * r, 3.4 + math.cos(math.radians(a)) * r) for a, r in ((36, 11.5), (54, 14), (72, 16), (92, 16), (112, 14), (130, 11))], 0.5)
+    # Four long stalks, each with a lamp on the end.
+    p, g = pair("MaelgrimFormB")
+    for s in (-1, 1):
+        for path, size, lamp in (([(5.0, 7.4, 4.4), (9.6, 15.0, 7.6), (14.6, 21.4, 4.6), (17.6, 20.8, -3.0), (17.2, 16.6, -7.4)], 1.35, 2.7), ([(6.6, 4.4, 5.4), (13.6, 8.0, 9.4), (20.4, 11.8, 7.4), (24.0, 9.6, 1.0), (23.4, 5.8, -3.0)], 1.15, 2.2)):
+            fine = []
+            for k in range(len(path) - 1):
+                a, b = Vector(path[k]), Vector(path[k + 1])
+                before, after = Vector(path[max(k - 1, 0)]), Vector(path[min(k + 2, len(path) - 1)])
+                for j in range(3):
+                    t = j / 3
+                    fine.append(0.5 * ((2 * a) + (b - before) * t + (2 * before - 5 * a + 4 * b - after) * t * t + (3 * a - before - 3 * b + after) * t ** 3))
+            fine.append(Vector(path[-1]))
+            p.pipe([game(s * v.x, v.y, v.z) for v in fine], size, "stalk", 8, tip=0.4)
+            end = fine[-1]
+            g.lathe([(0, -lamp), (lamp * 0.72, -lamp * 0.72), (lamp, 0), (lamp * 0.72, lamp * 0.72), (0, lamp)], game(s * end.x, end.y - lamp * 0.8, end.z), "white", 12)
+            for t in range(4):
+                b = t * math.pi / 2 + 0.4
+                rim = Vector((math.cos(b), 0, math.sin(b)))
+                c = Vector((s * end.x, end.y - lamp * 0.8, end.z))
+                p.pipe([game(*(c + Vector((0, lamp * 1.05, 0)))), game(*(c + rim * lamp * 1.0 + Vector((0, lamp * 0.5, 0)))), game(*(c + rim * lamp * 1.06 - Vector((0, lamp * 0.5, 0))))], 0.36, "bone", 5, tip=0.2)
+            for k in range(3, len(fine) - 2, 2):
+                g.lathe([(0, -0.5), (size * 0.9, 0), (0, 0.5)], game(s * fine[k].x, fine[k].y + size * 0.65, fine[k].z), "white", 8)
+    # Wings like a ray's.
+    p, g = pair("MaelgrimFormC")
+    for s in (-1, 1):
+        webbed(p, g, game(s * 5.4, 4.6, 6.4), [game(s * (5.4 + math.cos(math.radians(a)) * r), 4.6 + math.sin(math.radians(a)) * r, 6.4 + back) for a, r, back in ((66, 22, 4), (45, 26, 6), (24, 27, 8), (3, 24, 9), (-18, 18, 9), (-38, 13, 8))], 0.6)
+    return made
+
+
+MAKERS = {"forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {"PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
+DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
            "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 

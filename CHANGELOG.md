@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Every evolution makes a different kaiju.** Each of the three has four forms, with their own colours, new horns, plates, fins or arms, and a bigger body: Brontide goes from violet to blue, white and red; Tecton from embers to lava, blue fire and violet fire; Maelgrim from sea light to poison green, orchid and blood coral. The camera steps back to make room, and a player sees through what has grown on their own kaiju's back.
+- **Its attacks change with it.** Beam, rocks, smash, charge, thunder, quake and whirlpool take the colour of the form and get more to them each time: more bolts, jets, forks and burning stone.
+- **Attacks that hit an area now hit what flies over it.** Smash, charge, thunder, quake and whirlpool hurt gunships, helicopters and drones inside their reach, and show how high that is. Each attack counts once. The computer's kaiju uses them against aircraft too.
+- **Weak spots can be seen from across a city.** They are bright yellow, and nothing else on a kaiju is. Commanders get a mark on each one: gold where it can be hit, faint when it is on the far side, white when their sights are on it. Close by it says what a hit is worth and shows how near the spot is to breaking. A broken one goes dark, smokes and counts down.
 - **The kaiju picks up cars and throws them.** Near a car it is outlined and GRAB CAR shows: Triangle on a controller, T on a keyboard, a button on a touch screen. Press again to throw, or R2. A thrown car hurts whatever it lands on and everything close by. Using another attack drops it. The computer's kaiju throws them too, after holding the car up long enough to be seen.
 - **Cars crumple.** A thrown car folds at the place it hits and again when it comes down, comes to rest on its side or roof and burns. Cars a kaiju treads on are crushed out of shape instead of vanishing. No two come out the same.
 - **Guns can be repaired and rebuilt.** Beside a damaged gun, hold Square (E on a keyboard, or tap) to repair it for points. A wreck can be put up again for less than a new gun, once the kaiju has moved away.
@@ -24,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- The red KAIJU label lay on top of a kaiju that was close and in plain view, and hid its weak spot. It now goes away then.
 - **On a controller, buggies, helicopters, tanks and gunships would not steer, and the jetpack only jumped.** Roblox's own walking controls took the left stick and Cross before the game could. The game now asks for them first while it needs them.
 - **A pilot sat on top of the helicopter.** Pilots of closed vehicles are inside and out of sight.
 - **Commanders were pushed about by something unseen around a walking kaiju,** up to 100 studs from it. A part of the kaiju's body was ten times its size on players' own devices. This was also in version 30.

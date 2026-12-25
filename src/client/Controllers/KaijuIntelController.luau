@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -27,6 +28,11 @@ local TEXT = rgb(241, 245, 249)
 local PANEL = rgb(13, 18, 28)
 local BLUE = rgb(24, 122, 176)
 local HEAD_HEIGHT = 56
+-- What each evolution puts on top of that.
+local GROWN_HEIGHT = 12
+-- Up to here a kaiju in plain view needs no arrow, which would cover its weak spots.
+local PLAIN_VIEW = 300
+local PLAIN_VIEW_SECONDS = 0.2
 local NOTICE_SECONDS = 3.5
 -- The siren: how near, how fast it has to be coming, and how long before it can
 -- sound again for the same city.
@@ -42,6 +48,9 @@ local CALLED_OUT_RADIUS = 16
 local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
 
 local player = Players.LocalPlayer
+local viewParams = RaycastParams.new()
+viewParams.FilterType = Enum.RaycastFilterType.Exclude
+viewParams.IgnoreWater = true
 
 local KaijuIntelController = {}
 KaijuIntelController.__index = KaijuIntelController
@@ -60,6 +69,8 @@ function KaijuIntelController.new(roundController: any)
 		_shieldsUntil = nil :: number?,
 		_wasSpotted = false,
 		_known = false,
+		_viewedAt = 0,
+		_isInView = false,
 		_alarmedAt = -math.huge,
 		_lookedAt = 0,
 		_lookedDistance = nil :: number?,
@@ -102,6 +113,22 @@ function KaijuIntelController:_say(message: string, color: Color3, rank: number)
 	self._noticeUntil = os.clock() + NOTICE_SECONDS
 end
 
+-- Close by, on the screen, and nothing in front of it.
+function KaijuIntelController:_isPlainToSee(body: Model, root: BasePart, camera: Camera): boolean
+	local now = os.clock()
+	if now - self._viewedAt < PLAIN_VIEW_SECONDS then
+		return self._isInView
+	end
+	self._viewedAt = now
+	local eye = camera.CFrame.Position
+	local _, isOnScreen = camera:WorldToViewportPoint(root.Position)
+	viewParams.FilterDescendantsInstances = { body, player.Character } :: { any }
+	self._isInView = isOnScreen
+		and (root.Position - eye).Magnitude < PLAIN_VIEW
+		and Workspace:Raycast(eye, root.Position - eye, viewParams) == nil
+	return self._isInView
+end
+
 function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 	local camera = Workspace.CurrentCamera
 	if not report or not camera or PlayerRole.IsKaiju(player) then
@@ -114,10 +141,18 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 		local body = KaijuLocator.Character()
 		local root = if body then body:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
+			if body and self:_isPlainToSee(body, root, camera) then
+				MarkerLayer.Hide("Kaiju")
+				return
+			end
 			place = root.Position
 		end
 	end
-	place += Vector3.new(0, HEAD_HEIGHT, 0)
+	place += Vector3.new(
+		0,
+		HEAD_HEIGHT + GROWN_HEIGHT * KaijuGrowth.Level(KaijuLocator.Character()),
+		0
+	)
 	MarkerLayer.Show("Kaiju", {
 		world = place,
 		text = if report.spotted then "KAIJU" else "LAST SEEN",

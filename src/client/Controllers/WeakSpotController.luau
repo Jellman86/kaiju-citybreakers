@@ -1,11 +1,15 @@
 --!strict
 
 -- Shows commanders where to aim, and shows everyone when a weak spot breaks.
+-- Each spot burns gold on the kaiju for whoever looks at it. Commanders also get a mark
+-- on it that can be seen from across a city: bright on the side that can be hit from
+-- where they are, faint on the far side, so they know there is one to walk round to.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -15,77 +19,355 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 local ATTRIBUTE = WeakSpotContract.Attribute
-local GOLD = Color3.fromRGB(255, 214, 92)
-local RETICLE_RANGE = 460
+local GOLD = WeakSpotContract.Color
+local INK = Color3.fromRGB(34, 20, 4)
+local WHITE = Color3.new(1, 1, 1)
+local BROKEN = Color3.fromRGB(150, 150, 160)
+-- About as far as the kaiju itself can be made out.
+local MARK_RANGE = 1500
+-- Its name, close enough to shoot at it.
+local LABEL_RANGE = 420
 local SCAN_SECONDS = 0.5
+-- How often each is checked for something in the way.
+local LOOK_SECONDS = 0.15
+-- How near the sights have to be to a spot to be on it, in studs.
+local ON_IT = 4
+local FLASH_SECONDS = 0.22
+local TICKS = 4
+-- Room round the mark for its name, its worth and its bar. A floating sign never draws
+-- what is outside its own box, whether it clips or not.
+local MARGIN = Vector2.new(200, 124)
+-- Whatever is this near the camera is what its owner is driving or standing behind.
+local OWN_SPACE = 40
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+type Mark = {
+	gui: BillboardGui,
+	-- Everything in it that is turned and squeezed as one.
+	sight: Frame,
+	scale: UIScale,
+	strokes: { UIStroke },
+	ticks: { Frame },
+	label: TextLabel,
+	-- What a hit on it is worth.
+	worth: TextLabel,
+	bar: Frame,
+	fill: Frame,
+	count: TextLabel,
+	face: Attachment,
+	light: PointLight,
+	glints: ParticleEmitter,
+	smoke: ParticleEmitter,
+	lookedAt: number,
+	inSight: boolean,
+	-- How clearly it shows, gliding from one to the other.
+	shown: number,
+	hitAt: number,
+}
 
 local player = Players.LocalPlayer
+local lookParams = RaycastParams.new()
+lookParams.FilterType = Enum.RaycastFilterType.Exclude
+lookParams.IgnoreWater = true
 
 local WeakSpotController = {}
 WeakSpotController.__index = WeakSpotController
 
-function WeakSpotController.new(remote: RemoteEvent)
+-- `getAimPoint` says what is under the sights.
+function WeakSpotController.new(remote: RemoteEvent, getAimPoint: () -> Vector3?)
 	return setmetatable({
 		_remote = remote,
-		_reticles = {} :: { [BasePart]: BillboardGui },
+		_getAimPoint = getAimPoint,
+		_marks = {} :: { [BasePart]: Mark },
 		_gui = nil :: ScreenGui?,
 		_connections = {} :: { RBXScriptConnection },
 		_nextScanAt = 0,
 	}, WeakSpotController)
 end
 
--- A ring that sits on the spot itself, so it is hidden when that side of the
--- kaiju is turned away.
-local function buildReticle(part: BasePart, parent: Instance): BillboardGui
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "WeakSpotReticle"
-	gui.Adornee = part:FindFirstChild(WeakSpotContract.FaceName) or part
-	gui.Size = UDim2.new(part.Size.X * 0.9, 16, part.Size.X * 0.9, 16)
-	gui.MaxDistance = RETICLE_RANGE
-	gui.LightInfluence = 0
-	gui.Parent = parent
-	local ring = Instance.new("Frame")
-	ring.Name = "Ring"
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = UDim2.fromScale(0.5, 0.5)
-	ring.Size = UDim2.fromScale(0.86, 0.86)
-	ring.BackgroundTransparency = 1
-	ring.Parent = gui
+local function text(parent: Instance, name: string, size: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = size
+	label.TextColor3 = GOLD
+	label.TextStrokeColor3 = INK
+	label.Text = ""
+	label.Parent = parent
+	return label
+end
+
+local function round(frame: GuiObject)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = ring
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = GOLD
-	stroke.Thickness = 2.5
-	stroke.Transparency = 0.25
-	stroke.Parent = ring
-	return gui
+	corner.Parent = frame
+end
+
+local function buildMark(part: BasePart, face: Attachment, parent: Instance): Mark
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "WeakSpotMark"
+	gui.Adornee = face
+	-- As big as the spot from close by, and never too small to see.
+	gui.Size = UDim2.new(part.Size.X * 1.15, 34 + MARGIN.X, part.Size.X * 1.15, 34 + MARGIN.Y)
+	gui.MaxDistance = MARK_RANGE
+	gui.LightInfluence = 0
+	-- What has grown on the kaiju must not cover it.
+	gui.AlwaysOnTop = true
+	gui.Parent = parent
+	local field = Instance.new("Frame")
+	field.Name = "Field"
+	field.AnchorPoint = Vector2.new(0.5, 0.5)
+	field.Position = UDim2.fromScale(0.5, 0.5)
+	field.Size = UDim2.new(1, -MARGIN.X, 1, -MARGIN.Y)
+	field.BackgroundTransparency = 1
+	field.Parent = gui
+
+	local sight = Instance.new("Frame")
+	sight.Name = "Sight"
+	sight.AnchorPoint = Vector2.new(0.5, 0.5)
+	sight.Position = UDim2.fromScale(0.5, 0.5)
+	sight.Size = UDim2.fromScale(0.7, 0.7)
+	sight.BackgroundTransparency = 1
+	sight.Parent = field
+	local scale = Instance.new("UIScale")
+	scale.Parent = sight
+	local strokes = {} :: { UIStroke }
+	-- Gold on a dark edge, to stand out from sky and fire alike.
+	for index, look in { { INK, 7 }, { GOLD, 3.5 } } :: { { any } } do
+		local ring = Instance.new("Frame")
+		ring.Name = `Ring{index}`
+		ring.Size = UDim2.fromScale(1, 1)
+		ring.BackgroundTransparency = 1
+		round(ring)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = look[1]
+		stroke.Thickness = look[2]
+		stroke.Parent = ring
+		ring.Parent = sight
+		strokes[index] = stroke
+	end
+	local ticks = {} :: { Frame }
+	for index = 1, TICKS do
+		local arm = Instance.new("Frame")
+		arm.Name = "Arm"
+		arm.AnchorPoint = Vector2.new(0.5, 0.5)
+		arm.Position = UDim2.fromScale(0.5, 0.5)
+		arm.Size = UDim2.fromScale(1.34, 1.34)
+		arm.Rotation = index * 360 / TICKS
+		arm.BackgroundTransparency = 1
+		local tick = Instance.new("Frame")
+		tick.Name = "Tick"
+		tick.AnchorPoint = Vector2.new(0.5, 0)
+		tick.Position = UDim2.fromScale(0.5, 0)
+		tick.Size = UDim2.new(0.05, 3, 0.2, 2)
+		tick.BorderSizePixel = 0
+		tick.BackgroundColor3 = GOLD
+		round(tick)
+		tick.Parent = arm
+		arm.Parent = sight
+		ticks[index] = tick
+	end
+
+	local label = text(field, "Name", 14)
+	label.Position = UDim2.new(0.5, 0, 1, 2)
+	label.Size = UDim2.fromOffset(200, 16)
+	local name = part:GetAttribute(ATTRIBUTE.Label)
+	label.Text = if type(name) == "string" then name else ""
+	local worth = text(field, "Worth", 18)
+	worth.AnchorPoint = Vector2.new(0.5, 1)
+	worth.Position = UDim2.new(0.5, 0, 0, -1)
+	worth.Size = UDim2.fromOffset(80, 20)
+	worth.Text = `x{WeakSpotContract.DamageMultiplier}`
+	local bar = Instance.new("Frame")
+	bar.Name = "Bar"
+	bar.AnchorPoint = Vector2.new(0.5, 0)
+	bar.Position = UDim2.new(0.5, 0, 1, 21)
+	bar.Size = UDim2.fromOffset(92, 8)
+	bar.BackgroundColor3 = INK
+	bar.BorderSizePixel = 0
+	round(bar)
+	bar.Parent = field
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = GOLD
+	fill.BorderSizePixel = 0
+	round(fill)
+	fill.Parent = bar
+	local count = text(field, "Count", 22)
+	count.AnchorPoint = Vector2.new(0.5, 0.5)
+	count.Position = UDim2.fromScale(0.5, 0.5)
+	count.Size = UDim2.fromOffset(60, 26)
+	count.TextColor3 = BROKEN
+
+	local light = Instance.new("PointLight")
+	light.Color = GOLD
+	light.Range = 26
+	light.Shadows = false
+	light.Parent = face
+	local glints = Instance.new("ParticleEmitter")
+	glints.Texture = SPARKLE
+	glints.Color = ColorSequence.new(WHITE, GOLD)
+	glints.LightEmission = 1
+	glints.LightInfluence = 0
+	glints.Rate = 16
+	glints.Lifetime = NumberRange.new(0.5, 1)
+	glints.Speed = NumberRange.new(6, 16)
+	glints.SpreadAngle = Vector2.new(180, 180)
+	glints.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 3.2),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	glints.Parent = face
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = SMOKE
+	smoke.Color = ColorSequence.new(Color3.fromRGB(70, 64, 74))
+	smoke.Rate = 9
+	smoke.Lifetime = NumberRange.new(1.2, 2)
+	smoke.Speed = NumberRange.new(5, 11)
+	smoke.Acceleration = Vector3.new(0, 9, 0)
+	smoke.SpreadAngle = Vector2.new(35, 35)
+	smoke.Size = NumberSequence.new(4, 13)
+	smoke.Transparency = NumberSequence.new(0.35, 1)
+	smoke.Enabled = false
+	smoke.Parent = face
+	return {
+		gui = gui,
+		sight = sight,
+		scale = scale,
+		strokes = strokes,
+		ticks = ticks,
+		label = label,
+		worth = worth,
+		bar = bar,
+		fill = fill,
+		count = count,
+		face = face,
+		light = light,
+		glints = glints,
+		smoke = smoke,
+		lookedAt = 0,
+		inSight = false,
+		shown = 0,
+		hitAt = -math.huge,
+	}
+end
+
+local function discard(mark: Mark)
+	mark.gui:Destroy()
+	mark.light:Destroy()
+	mark.glints:Destroy()
+	mark.smoke:Destroy()
 end
 
 function WeakSpotController:_scan()
-	local shell: Instance? = nil
-	local kaiju = if PlayerRole.IsHuman(player) then KaijuLocator.Character() else nil
-	if kaiju then
-		shell = kaiju:FindFirstChild(KaijuRoster.ShellName)
-	end
-	for part, reticle in self._reticles do
+	local kaiju = KaijuLocator.Character()
+	local shell = if kaiju then kaiju:FindFirstChild(KaijuRoster.ShellName) else nil
+	for part, mark in self._marks do
 		if not shell or not part:IsDescendantOf(shell) then
-			reticle:Destroy()
-			self._reticles[part] = nil
+			discard(mark)
+			self._marks[part] = nil
 		end
 	end
 	if not shell then
 		return
 	end
 	for _, part in shell:GetChildren() do
+		local face = part:FindFirstChild(WeakSpotContract.FaceName)
 		if
 			part:IsA("BasePart")
 			and part:GetAttribute(ATTRIBUTE.Id) ~= nil
-			and not self._reticles[part]
-			and part:FindFirstChild(WeakSpotContract.FaceName)
+			and not self._marks[part]
+			and face
+			and face:IsA("Attachment")
 		then
-			self._reticles[part] = buildReticle(part, self._gui :: ScreenGui)
+			self._marks[part] = buildMark(part, face, self._gui :: ScreenGui)
 		end
+	end
+end
+
+-- Whether somebody looking from `eye` could hit it: it faces them and nothing stands
+-- between. The kaiju's own body is left out, because the way it faces settles that.
+local function isOpen(part: BasePart, face: Attachment, eye: Vector3): boolean
+	local at = face.WorldPosition
+	local offset = eye - at
+	if
+		(at - part.Position):Dot(offset)
+		<= 0.12 * (at - part.Position).Magnitude * offset.Magnitude
+	then
+		return false
+	end
+	local body = KaijuLocator.Character()
+	lookParams.FilterDescendantsInstances = { body, player.Character } :: { any }
+	local skip = math.min(OWN_SPACE, offset.Magnitude * 0.5)
+	local from = eye - offset.Unit * skip
+	return Workspace:Raycast(from, (at - from) * 0.98, lookParams) == nil
+end
+
+function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: number)
+	local isBroken = part:GetAttribute(ATTRIBUTE.Broken) == true
+	local calm = player:GetAttribute("ReducedEffects") == true
+	local beat = 0.5 + 0.5 * math.sin(now * 5.5)
+	mark.light.Enabled = not isBroken
+	mark.light.Brightness = 0.9 + 0.9 * beat
+	mark.glints.Enabled = not isBroken and not calm
+	mark.smoke.Enabled = isBroken
+
+	local camera = Workspace.CurrentCamera
+	local isShown = PlayerRole.IsHuman(player) and camera ~= nil
+	mark.gui.Enabled = isShown
+	if not isShown then
+		return
+	end
+	local eye = camera.CFrame.Position
+	if now - mark.lookedAt > LOOK_SECONDS then
+		mark.lookedAt = now
+		mark.inSight = isOpen(part, mark.face, eye)
+	end
+	local distance = (mark.face.WorldPosition - eye).Magnitude
+	local open = mark.inSight
+	mark.shown += ((if open then 1 else 0) - mark.shown) * math.min(1, dt * 10)
+	local clear = 0.72 * (1 - mark.shown)
+
+	local aimPoint = if open and not isBroken then self._getAimPoint() else nil
+	local isOnIt = aimPoint ~= nil
+		and WeakSpotContract.Gap(part.CFrame:PointToObjectSpace(aimPoint), part.Size) < ON_IT
+	local flash = math.clamp(1 - (now - mark.hitAt) / FLASH_SECONDS, 0, 1)
+	local color = if isBroken then BROKEN else GOLD:Lerp(WHITE, if isOnIt then 1 else flash)
+	mark.strokes[1].Transparency = math.min(1, 0.45 + clear)
+	mark.strokes[2].Transparency = if isBroken then 0.5 else clear
+	mark.strokes[2].Color = color
+	for _, tick in mark.ticks do
+		tick.Visible = not isBroken
+		tick.BackgroundColor3 = color
+		tick.BackgroundTransparency = clear
+	end
+	-- It turns and breathes until the sights are on it, then closes in and holds still.
+	mark.sight.Rotation = if isOnIt then 45 else (now * 40) % 360
+	mark.scale.Scale = (if open then 1 else 0.6)
+		* (if isOnIt then 0.82 else 0.94 + 0.12 * beat)
+		* (1 + 0.45 * flash)
+
+	local isNamed = open and distance < LABEL_RANGE and not isBroken
+	for _, words in { mark.label, mark.worth } do
+		words.Visible = isNamed
+		words.TextTransparency = clear
+		words.TextStrokeTransparency = math.min(1, 0.1 + clear)
+		words.TextColor3 = color
+	end
+	local progress = part:GetAttribute(ATTRIBUTE.Damage)
+	local share = if type(progress) == "number" then math.clamp(progress, 0, 1) else 0
+	mark.bar.Visible = isNamed and share > 0
+	mark.fill.Size = UDim2.fromScale(share, 1)
+	mark.fill.BackgroundColor3 = color
+	local healsAt = part:GetAttribute(ATTRIBUTE.HealsAt)
+	mark.count.Visible = isBroken and open
+	if isBroken and type(healsAt) == "number" then
+		mark.count.Text = tostring(math.max(0, math.ceil(healsAt - Workspace:GetServerTimeNow())))
 	end
 end
 
@@ -127,8 +409,14 @@ function WeakSpotController:_onHit(message: any)
 		return
 	end
 	if message.shooterUserId == player.UserId then
-		floatText(message.position, tostring(math.round(message.damage)), 26, 0.8)
+		floatText(message.position, tostring(math.round(message.damage)), 34, 0.8)
 		Sfx.Play("WeakSpotHit", message.position)
+		for part, mark in self._marks do
+			if part:GetAttribute(ATTRIBUTE.Label) == message.label then
+				mark.hitAt = os.clock()
+				mark.glints:Emit(6)
+			end
+		end
 	end
 	if message.broken then
 		floatText(message.position + Vector3.new(0, 8, 0), `{message.label} BROKEN!`, 30, 2.4)
@@ -160,19 +448,14 @@ function WeakSpotController:Start()
 	)
 	table.insert(
 		self._connections,
-		RunService.Heartbeat:Connect(function()
+		RunService.PreRender:Connect(function(dt)
 			local now = os.clock()
 			if now >= self._nextScanAt then
 				self._nextScanAt = now + SCAN_SECONDS
 				self:_scan()
 			end
-			local beat = 0.8 + 0.1 * math.sin(now * 5)
-			for part, reticle in self._reticles do
-				reticle.Enabled = part:GetAttribute(ATTRIBUTE.Broken) ~= true
-				local ring = reticle:FindFirstChild("Ring")
-				if ring and ring:IsA("Frame") then
-					ring.Size = UDim2.fromScale(beat, beat)
-				end
+			for part, mark in self._marks do
+				self:_draw(part, mark, now, dt)
 			end
 		end)
 	)
@@ -183,7 +466,10 @@ function WeakSpotController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
-	table.clear(self._reticles)
+	for _, mark in self._marks do
+		discard(mark)
+	end
+	table.clear(self._marks)
 	if self._gui then
 		self._gui:Destroy()
 		self._gui = nil

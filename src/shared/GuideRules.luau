@@ -232,20 +232,20 @@ function GuideRules.Commander(state: CommanderState): Step
 		if state.mode == "Turret" then
 			return {
 				id = "shoot",
-				title = "SHOOT THE GLOWING SPOTS",
+				title = "SHOOT THE YELLOW SPOTS",
 				detail = "Huge damage! Hold the button down to keep shooting.",
 			}
 		elseif state.mode == "Tank" then
 			return {
 				id = "shoot",
-				title = "SHOOT THE GLOWING SPOTS",
+				title = "SHOOT THE YELLOW SPOTS",
 				detail = `{controls.shoot}! Back off if {state.kaijuName} runs at you.`,
 			}
 		elseif state.mode == "Mobility" then
 			return {
 				id = "fight",
 				title = "DEFEND YOUR CORE",
-				detail = `Get there, then get out and shoot {state.kaijuName}'s glowing spots.`,
+				detail = `Get there, then get out and shoot {state.kaijuName}'s yellow spots.`,
 			}
 		elseif state.ownGun and (state.ownGunDistance or math.huge) < 260 then
 			return {
@@ -272,7 +272,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = if toCore < GuideRules.CoreInReach
 				then "IT IS AT YOUR CORE!"
 				else "DEFEND YOUR CORE",
-			detail = `Aim at {state.kaijuName}'s glowing spots, then {lowerFirst(controls.shoot)}.`,
+			detail = `Aim at {state.kaijuName}'s yellow spots, then {lowerFirst(controls.shoot)}.`,
 		}
 	end
 
@@ -370,7 +370,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			id = "help",
 			title = `HELP {string.upper(state.allyName)}`,
 			detail = if near
-				then `Aim at {state.kaijuName}'s glowing spots. You can use your teammate's guns.`
+				then `Aim at {state.kaijuName}'s yellow spots. You can use your teammate's guns.`
 				elseif
 					state.mode == "OnFoot"
 				then `{state.kaijuName} is attacking it. Go up to a vehicle and {lowerFirst(
@@ -379,7 +379,7 @@ function GuideRules.Commander(state: CommanderState): Step
 				elseif
 					state.mode == "Turret"
 				then `{state.kaijuName} is attacking it. Your guns can manage without you.`
-				else `Go to the marker and hit {state.kaijuName}'s glowing spots.`,
+				else `Go to the marker and hit {state.kaijuName}'s yellow spots.`,
 			target = if near then nil else state.allyPosition,
 			targetName = "HELP HERE",
 		}
@@ -424,7 +424,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		return {
 			id = "strike",
 			title = "HUNT THE KAIJU",
-			detail = "Follow the red marker. Stay back and hit its glowing spots.",
+			detail = "Follow the red marker. Stay back and hit its yellow spots.",
 		}
 	end
 	return {
@@ -623,7 +623,7 @@ function GuideRules.Briefing(
 	end
 	return {
 		`Your core is shielded for {shielded}. Capture your factory and guns!`,
-		"Drive tanks, fly to rooftops, shoot the kaiju's glowing spots.",
+		"Drive tanks, fly to rooftops, shoot the kaiju's yellow spots.",
 		if cities <= 1
 			then `Beat the kaiju, or hold {place} until time runs out.`
 			else "Beat the kaiju, or keep one city standing until time runs out.",

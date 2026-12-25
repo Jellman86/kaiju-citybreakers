@@ -20,10 +20,10 @@ Every active city core starts behind a shield for the first 75 seconds so comman
 
 The kaiju has one large health bar for the round and wins by destroying every active city core before time runs out. Smashing towns, buildings, guns, and vehicles builds energy for two things:
 
-- **Evolutions:** at 140, 380, and 760 energy, pick one of three upgrades across Siege, Juggernaut, and Mobility branches. Each upgrade changes the kaiju's body as well as its stats or attacks.
+- **Evolutions:** at 140, 380, and 760 energy, pick one of three upgrades across Siege, Juggernaut, and Mobility branches. Every evolution gives the kaiju a new form: other colours, new growths, a bigger body and bigger-looking attacks.
 - **Packs:** spending 90 pack energy calls four smaller creatures (up to eight active at once) that hunt guns, units, and commanders and return more energy when they break things.
 
-Breaking a city core heals the kaiju (22% base, or 35% plus 400 max health with Core Feast). Every kaiju also carries two glowing spots that take 2.5x damage from a commander's own aim and briefly stagger the kaiju when broken.
+Breaking a city core heals the kaiju (22% base, or 35% plus 400 max health with Core Feast). Every kaiju also carries two bright yellow spots, marked for commanders, that take 2.5x damage from a commander's own aim and briefly stagger the kaiju when broken.
 
 ### Being a City Commander
 

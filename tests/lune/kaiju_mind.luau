@@ -1088,6 +1088,46 @@ runTest("400 randomised fuzz runs with no errors or NaN", function()
 	end
 end)
 
+-- A smash and a quake go up as well as out, so a gunship at its shoulder is fair game.
+runTest("swats a gunship that hovers beside it, but not one far above", function()
+	local function facing(altitude: number): any
+		local mind = KaijuMind.new("maelgrim", "Beam", makeMindConfig(), 7)
+		local obs = makeBaseObs({
+			threats = {
+				makeThreat("veh:ship", {
+					subKind = "Gunship",
+					position = Vector3.new(30, 15 + altitude, 0),
+					altitudeOffset = altitude,
+					isAirborne = true,
+					dps = 40,
+					burstDamage = 60,
+					recentlyFiredAtKaiju = true,
+				}),
+			},
+			cooldowns = {
+				smashReadyAt = 0,
+				specialReadyAt = 100,
+				chargeReadyAt = 100,
+				commanderReadyAt = 100,
+			},
+		})
+		obs.forward = Vector3.new(1, 0, 0)
+		for step = 1, 12 do
+			obs.now += 0.1
+			local decision = mind:Step(obs)
+			if decision.action == "Smash" then
+				return true
+			end
+			if decision.facing then
+				obs.forward = decision.facing
+			end
+		end
+		return false
+	end
+	assert(facing(44), "left it alone")
+	assert(not facing(60), "swung at one out of reach")
+end)
+
 -- Somebody far off who keeps hitting it: it stares, warns, and answers.
 local function sniperObs(now: number, sniper: any, overrides: { [string]: any }?): any
 	local obs = makeBaseObs({

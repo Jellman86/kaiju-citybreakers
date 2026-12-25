@@ -1,12 +1,13 @@
 --!strict
 
--- The pieces an evolved kaiju grows, one kind for each upgrade, and where they sit
--- on each body. Units are the 4x reference avatar, like the bodies themselves;
+-- The pieces an evolved kaiju grows: one kind for each upgrade and one for each
+-- evolution whatever it was, and where they sit on each body. Units are the 4x reference avatar, like the bodies themselves;
 -- pieces come from assets/blender/props. None of them can be hit: a shot goes
 -- through to the hide, and the weak spots stay in the open.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KaijuBody = require(script.Parent.KaijuBody)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 
@@ -21,6 +22,9 @@ type Growth = {
 }
 
 local GrowthRig = {}
+
+-- What the name of every piece that has grown begins with.
+local PREFIX = "Growth_"
 
 local v3 = Vector3.new
 local GROWTHS: { [string]: { [string]: { Growth } } } = {
@@ -202,28 +206,23 @@ local GROWTHS: { [string]: { [string]: { Growth } } } = {
 		},
 	},
 }
--- What burns inside them, and the shade of the stone around it.
-local GLOWS: { [string]: Color3 } = {
-	brontide = Color3.fromRGB(196, 124, 255),
-	tecton = Color3.fromRGB(255, 118, 22),
-	maelgrim = Color3.fromRGB(70, 255, 226),
-}
-local STONES: { [string]: Color3 } = {
-	brontide = Color3.fromRGB(214, 206, 232),
-	tecton = Color3.fromRGB(150, 144, 150),
-	maelgrim = Color3.fromRGB(150, 178, 176),
+-- What comes with each evolution whatever it was. These are made in place, both sides
+-- at once, so all they need is the limb they belong to.
+local FORM_LIMBS: { [string]: { string } } = {
+	brontide = { "HeadAimPivot", "UpperTorso", "UpperTorso" },
+	tecton = { "UpperTorso", "UpperTorso", "UpperTorso" },
+	maelgrim = { "UpperTorso", "UpperTorso", "UpperTorso" },
 }
 -- Limbs that come in twos.
 local SIDED =
 	{ Hand = true, UpperArm = true, LowerArm = true, UpperLeg = true, LowerLeg = true, Foot = true }
 
-local function trail(part: BasePart, color: Color3)
+local function trail(part: BasePart)
 	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
 	top.Position = Vector3.new(0, part.Size.Y * 0.4, 0)
 	bottom.Position = Vector3.new(0, -part.Size.Y * 0.4, 0)
 	local streak = Instance.new("Trail")
 	streak.Attachment0, streak.Attachment1 = top, bottom
-	streak.Color = ColorSequence.new(color)
 	streak.LightEmission = 1
 	streak.LightInfluence = 0
 	streak.Lifetime = 0.5
@@ -234,10 +233,51 @@ local function trail(part: BasePart, color: Color3)
 	end
 end
 
+-- Colours everything that has grown, old pieces as well as new. Call it once they are
+-- on: until then they are the grey they were made in.
+function GrowthRig.Paint(shell: Instance, form: KaijuForm.Form)
+	for _, part in shell:GetChildren() do
+		if not part:IsA("BasePart") or string.sub(part.Name, 1, #PREFIX) ~= PREFIX then
+			continue
+		end
+		if string.find(part.Name, "_Glow", 1, true) then
+			part.Color = form.accent
+		end
+		for _, child in part:GetChildren() do
+			if child:IsA("SurfaceAppearance") then
+				child.Color = form.stone
+			elseif child:IsA("Trail") then
+				child.Color = ColorSequence.new(form.accent)
+			end
+		end
+	end
+end
+
+-- Calls `fit` with the piece that comes with an evolution: the first, second or third.
+function GrowthRig.AttachForm(
+	kindId: string,
+	kindName: string,
+	level: number,
+	scale: number,
+	fit: KaijuBody.Fit
+)
+	local limbs = FORM_LIMBS[kindId]
+	local letter = KaijuForm.Pieces[level]
+	if not limbs or not letter then
+		return
+	end
+	for _, name in { `{kindName}Form{letter}`, `{kindName}Form{letter}_Glow` } do
+		local part = PropPieces.Place(name, CFrame.identity, nil, scale)
+		local offset = part.PivotOffset:Inverse()
+		part.Name = PREFIX .. name
+		part.Massless = true
+		fit(limbs[level], part, offset)
+	end
+end
+
 -- Calls `fit` with every piece of one upgrade, sized for `scale`.
 function GrowthRig.Attach(kindId: string, growthId: string, scale: number, fit: KaijuBody.Fit)
 	local growths = GROWTHS[kindId]
-	local glow, stone = GLOWS[kindId], STONES[kindId]
 	for _, growth in if growths then growths[growthId] or {} else {} do
 		local turn = growth.turn or Vector3.zero
 		for _, side in if growth.pair then { 1, -1 } else { 1 } do
@@ -257,18 +297,10 @@ function GrowthRig.Attach(kindId: string, growthId: string, scale: number, fit: 
 			for _, name in names do
 				local part = PropPieces.Place(name, CFrame.identity, nil, growth.size * scale)
 				local offset = at * part.PivotOffset:Inverse()
-				part.Name = `Growth_{name}`
+				part.Name = PREFIX .. name
 				part.Massless = true
-				if string.find(name, "_Glow", 1, true) then
-					part.Color = glow
-					if growthId == KaijuGrowth.Stride then
-						trail(part, glow)
-					end
-				else
-					local sheet = part:FindFirstChildOfClass("SurfaceAppearance")
-					if sheet then
-						sheet.Color = stone
-					end
+				if growthId == KaijuGrowth.Stride and string.find(name, "_Glow", 1, true) then
+					trail(part)
 				end
 				fit(limb, part, offset)
 			end

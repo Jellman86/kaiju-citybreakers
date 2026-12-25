@@ -7,14 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local GrowthRig = require(script.Parent.GrowthRig)
 local KaijuBody = require(script.Parent.KaijuBody)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WeakSpotRig = require(script.Parent.WeakSpotRig)
 
 local SPAWN_CLEARANCE_STUDS = 1
--- How much brighter the hide shines with each evolution.
-local GLOW_PER_GROWTH = 1.4
 
 local KaijuRig = {}
 
@@ -68,6 +67,35 @@ local function hang(shell: Model, target: BasePart, part: BasePart, offset: CFra
 	motor.Parent = part
 end
 
+-- How big the pieces of a body are made for a character of this size.
+local function pieceScale(character: Model): number
+	return character:GetScale() / Config.StarterKaiju.ShellReferenceScale
+end
+
+-- Everything on it that has a colour, except for the weak spots, which never change.
+local function paint(character: Model, shell: Instance)
+	local kindId = KaijuRoster.Of(character).id
+	local form = KaijuForm.Of(character)
+	for _, part in shell:GetChildren() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		if part:GetAttribute(KaijuBody.LightAttribute) then
+			if not WeakSpotRig.IsGlow(kindId, part.Name) then
+				part.Color = form.accent
+			end
+			continue
+		end
+		local hide = part:FindFirstChild("Hide")
+		if hide and hide:IsA("SurfaceAppearance") then
+			hide.Color = form.hide
+			hide.EmissiveTint = form.veins
+			hide.EmissiveStrength = form.veinStrength
+		end
+	end
+	GrowthRig.Paint(shell, form)
+end
+
 function KaijuRig.HideAvatar(character: Model)
 	local shell = character:FindFirstChild(KaijuRoster.ShellName)
 	for _, descendant in character:GetDescendants() do
@@ -109,6 +137,8 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	end
 	KaijuBody.Attach(KaijuRoster.Get(kindId).name, scale, fit)
 	WeakSpotRig.Attach(kindId, scale, fit)
+	WeakSpotRig.Light(shell, kindId)
+	paint(character, shell)
 
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReadabilityOutline"
@@ -120,41 +150,39 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	highlight.Parent = shell
 end
 
--- Puts on whatever this kaiju has grown that it is not wearing yet.
+-- Puts on whatever this kaiju has grown that it is not wearing yet. Each evolution
+-- makes it bigger, changes all its colours and adds a shape to its outline, on top of
+-- what the upgrade itself grows.
 function KaijuRig.Grow(character: Model, growths: { string })
 	local shell = character:FindFirstChild(KaijuRoster.ShellName)
 	if not shell or not shell:IsA("Model") then
 		return
 	end
-	local scale = Config.StarterKaiju.PrototypeScale / Config.StarterKaiju.ShellReferenceScale
+	local kind = KaijuRoster.Of(character)
 	local worn = KaijuGrowth.List(character)
+	local function fit(limb: string, part: BasePart, offset: CFrame)
+		local target = getBodyPart(character, limb)
+		if target then
+			hang(shell, target, part, offset)
+		else
+			part:Destroy()
+		end
+	end
 	for _, id in growths do
 		if table.find(worn, id) then
 			continue
 		end
-		GrowthRig.Attach(
-			KaijuRoster.Of(character).id,
-			id,
-			scale,
-			function(limb: string, part: BasePart, offset: CFrame)
-				local target = getBodyPart(character, limb)
-				if target then
-					hang(shell, target, part, offset)
-				else
-					part:Destroy()
-				end
-			end
-		)
 		table.insert(worn, id)
-		for _, part in shell:GetChildren() do
-			local hide = part:FindFirstChild("Hide")
-			if hide and hide:IsA("SurfaceAppearance") then
-				hide.EmissiveStrength += GLOW_PER_GROWTH
-			end
-		end
+		local level = #worn
+		-- First, so that the new pieces are made for the new size.
+		character:ScaleTo(Config.StarterKaiju.PrototypeScale * KaijuForm.Get(kind.id, level).scale)
+		local scale = pieceScale(character)
+		GrowthRig.Attach(kind.id, id, scale, fit)
+		GrowthRig.AttachForm(kind.id, kind.name, level, scale, fit)
 	end
 	-- Last, so whoever hears of it finds the new pieces in place.
 	character:SetAttribute(KaijuGrowth.Attribute, table.concat(worn, ","))
+	paint(character, shell)
 end
 
 function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)

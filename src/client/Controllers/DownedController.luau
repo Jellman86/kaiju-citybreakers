@@ -44,7 +44,7 @@ local TIPS = {
 	"Your guns and tanks fight on without you.",
 	"A vehicle takes the hits for you. Get in one at your factory.",
 	"Kaiju close in fast. Shoot from far away, or from a rooftop.",
-	"Hit the glowing spots for much more damage.",
+	"Hit the yellow spots for much more damage.",
 }
 
 local DownedController = {}

@@ -572,3 +572,13 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **The computer holds a car up for 0.8 seconds first,** and throws at most one in 15 seconds. In Studio a commander had about 1.4 seconds between seeing it lifted and the hit. Measure: whether testers say they saw it coming.
 - **Crumpling uses bones in ready-made meshes.** Roblox can also change a mesh while the game runs (`EditableMesh`), which would bend cars more finely. In a published game that needs a setting only the owner can turn on, and it costs memory for each car. Bones need neither.
 - **Every number here is provisional.** They are in `CarryRules`, `CrumpleRules`, `SprintRules` and `EconomyContract`.
+
+## 2026-12-25 — A new kaiju at every evolution, attacks that reach the sky, and yellow weak spots
+
+- **Basis:** the owner asked for all three after version 31. Earlier family playtests had said the upgrades could not be seen.
+- **The form follows how often it has evolved, not which card was taken.** Four forms for each kaiju can each be made plainly different. A form per card would be dozens of small differences nobody could name from across a street. The card still adds its own piece.
+- **Colour carries it.** At 300 studs shapes blur and colour does not. No two forms of one kaiju share a colour, and none is near the yellow of the weak spots. Measure: whether a commander can say how evolved a kaiju is without being told.
+- **It grows to 1.06, 1.12 and 1.2 times its size.** Enough to notice, and it still fits the streets. It is easier to hit as well, which is a fair price.
+- **Area attacks reach aircraft up to a height** (`Config.Combat`, `AirReach`): 56 studs for a smash, 125 for thunder, 110 for a quake, 150 for a whirlpool. Players' gunships cannot go higher than 115, so hovering straight overhead is no longer safe. Each does at least a set share of the aircraft's health, from a fifth to a half, and one attack never hits the same aircraft twice.
+- **In Studio** a gunship lost 36% to thunder, 56% to a whirlpool, 72% to a quake, and 80% to a charge or a direct smash. Two hits bring one down, the same as two beams, which is what the owner asked for in the second playtest. Measure: how long a flown gunship lasts. Under 30 seconds on average would be too short.
+- **The weak-spot mark is for commanders only** and shows through whatever has grown on the kaiju. Through buildings it is faint, so it does not give away more than the red marker already does. Measure: the share of commanders who hit a weak spot in their first battle.

@@ -36,6 +36,8 @@ type MobilityRecord = {
 	resetAt: number,
 	health: number,
 	maxHealth: number,
+	-- When it can be driven again.
+	stunnedUntil: number,
 	promptConn: RBXScriptConnection?,
 	occupantConn: RBXScriptConnection?,
 }
@@ -220,6 +222,7 @@ function TransportService:_buildVehicle(
 		resetAt = -math.huge,
 		health = health,
 		maxHealth = health,
+		stunnedUntil = 0,
 		promptConn = nil,
 		occupantConn = nil,
 	}
@@ -375,7 +378,7 @@ function TransportService:_handleControl(player: Player, payload: any)
 		self:_releaseDriver(record, false)
 		return
 	end
-	if not MathValidation.IsFiniteCFrame(payload.pose) then
+	if os.clock() < record.stunnedUntil or not MathValidation.IsFiniteCFrame(payload.pose) then
 		return
 	end
 	-- The driver's device moves it; the server takes its word as far as it can be
@@ -432,6 +435,19 @@ end
 -- How tough a vehicle is that appears now, compared with an ordinary one.
 function TransportService:SetToughnessProvider(fn: () -> number)
 	self._getToughness = fn
+end
+
+-- Holds it where it is; see PilotedVehicle for the driver's side of it.
+function TransportService:Stun(id: string, seconds: number)
+	local record = self._records[id]
+	if not record or record.health <= 0 then
+		return
+	end
+	record.stunnedUntil = math.max(record.stunnedUntil, os.clock() + seconds)
+	record.model:SetAttribute(
+		VehicleContract.Attribute.StunnedUntil,
+		workspace:GetServerTimeNow() + seconds
+	)
 end
 
 function TransportService:Damage(id: string, amount: number): boolean

@@ -1163,3 +1163,11 @@ Gemini Neon read everything since version 30 and reported seven problems. Each w
 
 - Place version 31, built from commit `82b7d0154ef8`, 2026-12-25. Roblox's own server reports version 31 with 246 scripts and 698 translated lines. In the published place, opened in Studio, 561 pictures and meshes loaded with no failures, the eleven bendable cars could all be made, and there were no script errors. Sounds were not part of that count.
 - **Not checked by keyboard:** flying the helicopter.
+
+## 2026-12-25 — Evolution forms, area attacks against aircraft, weak-spot marks
+
+- **Operator:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**.
+- All three kaiju looked at in each of their four forms. One round evolved three times with the real keys: colours, growths, size and camera followed, and the console stayed free of errors.
+- Every area attack fired at a gunship and a helicopter held overhead: each lost health once per attack. A helicopter held above an attack's reach lost none.
+- Weak-spot marks looked at as a commander on a simulated iPad and two phones: in front, behind, aimed at, damaged, broken. **Found there:** the name, worth and progress of a spot were never drawn, because Roblox does not draw what lies outside a floating sign's own box. Fixed and seen working.
+- **Not tested:** a real iPad or PlayStation, sounds, and whether anybody finds two hits for a gunship fair.

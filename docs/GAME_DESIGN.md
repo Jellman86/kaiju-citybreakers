@@ -120,7 +120,7 @@ Broken buildings feed two things: evolutions, and a store of pack energy. A full
 
 Units and weapons are bought at a console beside the factory and vehicles are boarded at a station next to it. A commander has to be there, so shopping costs time away from the fight and the factory is worth defending. If the kaiju destroys a factory, `200` points rebuilds a depot in its ruins from Tier 1 (`UnitContract`).
 
-Commanders start with the free **Blaster** and can buy three other hand weapons at the factory console (`WeaponContract`): the **Longshot rifle** (`80` pts, long-range shots for glowing spots), the guided **Rocket launcher** (`120` pts, follows the crosshair), and the **Laser pointer** (`160` pts, held on the kaiju for `2.4s` to call three bombers dropping nine bombs; `AirstrikeRules`). Every commander also wears a **jetpack** (`2.8s` thrust, `1.5s` ground refill; `JetpackRules`).
+Commanders start with the free **Blaster** and can buy three other hand weapons at the factory console (`WeaponContract`): the **Longshot rifle** (`80` pts, long-range shots for weak spots), the guided **Rocket launcher** (`120` pts, follows the crosshair), and the **Laser pointer** (`160` pts, held on the kaiju for `2.4s` to call three bombers dropping nine bombs; `AirstrikeRules`). Every commander also wears a **jetpack** (`2.8s` thrust, `1.5s` ground refill; `JetpackRules`).
 
 ### Defender personal economy
 
@@ -158,7 +158,7 @@ Each defender owns an **individual server-authoritative point balance**. Income 
   - Smashing **frontier depots, city buildings (`EnergyValue`), bridges, turrets, and vehicles**.
   - Destroying **outward-bound interception mobs** (convoys, patrol tanks, helicopters, scout drones) sent out by cities during the Kaiju's march.
   - Major bursts on every **City Core collapse**.
-- **Three mid-round Evolution branches** (`140`, `380`, and `760` Bio-Energy; 3-card quick picker in `EconomyContract`, with visible body growths in `KaijuGrowth`):
+- **Three mid-round Evolution branches** (`140`, `380`, and `760` Bio-Energy; 3-card quick picker in `EconomyContract`, with visible body growths in `KaijuGrowth` and a form of its own for each level in `KaijuForm`):
   - **Siege:** *Seismic Smash* (shockwave +35% building damage), *Focused Power* (longer/stronger Beam or +4 boulders).
   - **Juggernaut:** *Mineral Hide* (rock armour, 25% less damage taken), *Core Feast* (core kills heal 35% and add 400 max health).
   - **Mobility:** *Titanic Stride* (22% faster walk), *Skybreaker Pulse* (periodic lightning hits nearest vehicle; 2x damage to vehicles).
@@ -169,7 +169,7 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 
 Allied defences share one server-validated `PlayerControlled` possession pattern (walk-up `ProximityPrompt`, shared reticle from [AimController.luau](../src/client/Controllers/AimController.luau), automatic AI handback on exit/AFK/disconnect, safe parachute ejection on destruction):
 
-Commanders buy their own tanks, gunships, siege tank and scouts at a captured factory, over three tiers, and give them all one order: Defend or Strike. Shooting a kaiju's glowing weak spots in person does 2.5 times the damage, which is the main reason to fight alongside your units.
+Commanders buy their own tanks, gunships, siege tank and scouts at a captured factory, over three tiers, and give them all one order: Defend or Strike. Shooting a kaiju's yellow weak spots in person does 2.5 times the damage, which is the main reason to fight alongside your units.
 
 | Unit Class | Speed (Provisional) | Primary Role | Mobile / Touch Control Model |
 | --- | --- | --- | --- |

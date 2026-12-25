@@ -14,7 +14,7 @@ local CameraShake = require(script.Parent.CameraShake)
 local CombatVisuals = require(script.Parent.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.DustPool)
-local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -81,7 +81,12 @@ local function ribbon(folder: Folder, accent: Color3, index: number, count: numb
 		NumberSequenceKeypoint.new(0.6, 0.45),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	trail.WidthScale = NumberSequence.new(1, 0.35)
+	-- Pointed at the front, thinning out behind.
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.18, 1),
+		NumberSequenceKeypoint.new(1, 0.2),
+	})
 	trail.LightEmission = 0.7
 	trail.LightInfluence = 0.2
 	trail.Lifetime = 0.95
@@ -239,7 +244,8 @@ end
 -- `character` is the kaiju: if it falls or the round ends before the burst, the
 -- water just drops and lets go.
 function WhirlpoolVisual.Play(character: Model, center: Vector3)
-	local accent = KaijuRoster.Of(character).accent
+	local form, level = KaijuForm.Of(character), KaijuForm.Level(character)
+	local accent = form.accent
 	local reduced = localPlayer:GetAttribute("ReducedEffects") == true
 	local windup, seconds = combat.WhirlpoolWindupSeconds, combat.WhirlpoolSeconds
 	local folder = Instance.new("Folder")
@@ -266,7 +272,7 @@ function WhirlpoolVisual.Play(character: Model, center: Vector3)
 	Sfx.Play("WhirlpoolStart", center)
 
 	local ribbons = {} :: { Ribbon }
-	local count = if reduced then 14 else 36
+	local count = if reduced then 14 else 30 + 7 * level
 	for index = 1, count do
 		table.insert(ribbons, ribbon(folder, accent, index, count))
 	end
@@ -294,6 +300,19 @@ function WhirlpoolVisual.Play(character: Model, center: Vector3)
 				hasBurst = true
 				if not over then
 					burst(center, accent, reduced)
+					-- More spouts round the first one, the further it has come.
+					for index = 1, if reduced then 0 else level * 2 do
+						local heading = index / (level * 2) * math.pi * 2
+						CombatVisuals.Surge(
+							character,
+							center
+								+ Vector3.new(math.cos(heading), 0, math.sin(heading))
+									* combat.WhirlpoolBurstRadius
+									* 0.8,
+							60 + 30 * level,
+							5 + level * 1.5
+						)
+					end
 				end
 				for _, flat in { disc, inner } do
 					TweenService:Create(flat, TweenInfo.new(0.2), { Transparency = 1 }):Play()

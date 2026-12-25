@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AirReach = require(ReplicatedStorage.Shared.AirReach)
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
@@ -48,6 +49,9 @@ type KaijuBody = { character: Model, rootPart: BasePart, player: Player? }
 type Blast = {
 	radius: number,
 	reaches: (position: Vector3) -> boolean,
+	-- The same for whatever is flying, and how much of a whole gunship it takes.
+	reachesFliers: AirReach.Reaches,
+	flierShare: number,
 	damage: number,
 	structures: number,
 	turretDamage: number,
@@ -127,7 +131,6 @@ local WHIRLPOOL_TICK = 0.25
 -- A gunship on its usual circle is just inside this.
 -- How far off a gunship the sights can be for a rock still to be thrown at it.
 local FLIER_AIM_RADIANS = math.rad(8)
-local QUAKE_ROCK_HEIGHT = 72
 
 local CombatService = {}
 CombatService.__index = CombatService
@@ -214,6 +217,12 @@ local function isFlier(model: Model): boolean
 	local kind = model:GetAttribute(VehicleContract.Attribute.Archetype)
 	-- The second is the unarmed one that stands on every city's hub.
 	return kind == VehicleContract.Archetype.Helicopter or kind == "ArcadeHeli"
+end
+
+-- The same of something EnemyService lists as a target.
+local function isFlyingTarget(target: any): boolean
+	local model = if target.rootPart then target.rootPart:FindFirstAncestorOfClass("Model") else nil
+	return model ~= nil and isFlier(model)
 end
 
 local function findTargetId(part: BasePart): string?
@@ -689,8 +698,14 @@ function CombatService:_vehicleMultiplier(): number
 end
 
 -- A gunship goes down to two direct hits of a special, whatever its tier. The beam
--- has to stay on it, or come back to it, for the second.
-function CombatService:_hitVehicle(model: Model, amount: number, restSeconds: number): boolean
+-- has to stay on it, or come back to it, for the second. `share` is how much of a
+-- whole one this takes, if that is not half.
+function CombatService:_hitVehicle(
+	model: Model,
+	amount: number,
+	restSeconds: number,
+	share: number?
+): boolean
 	local id = model:GetAttribute(VehicleContract.Attribute.Id)
 	if type(id) ~= "string" then
 		return false
@@ -702,9 +717,46 @@ function CombatService:_hitVehicle(model: Model, amount: number, restSeconds: nu
 		end
 		self._flierHitAt[model] = now
 		local most = tonumber(model:GetAttribute(VehicleContract.Attribute.MaxHealth)) or 0
-		amount = math.max(amount, most * Config.Combat.FlierHitShare)
+		amount = math.max(amount, most * (share or Config.Combat.FlierHitShare))
 	end
 	return self._enemyService:Damage(id, amount) == true
+end
+
+-- An area attack on everything that flies over it. Each one it reaches goes into
+-- `struck`, both itself and its id: whatever else the attack does must leave those
+-- alone, or a gunship low enough to touch would be hit twice.
+function CombatService:_hitFliers(
+	reaches: AirReach.Reaches,
+	amount: number,
+	share: number,
+	struck: { [any]: boolean },
+	stunSeconds: number?
+): number
+	local hitCount = 0
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		if
+			not model:IsA("Model")
+			or struck[model]
+			or not isFlier(model)
+			or model:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Kaiju
+			or not model:IsDescendantOf(workspace)
+			or not reaches(model:GetPivot().Position)
+		then
+			continue
+		end
+		local id = model:GetAttribute(VehicleContract.Attribute.Id)
+		if type(id) ~= "string" then
+			continue
+		end
+		struck[model], struck[id] = true, true
+		if self:_hitVehicle(model, amount * self:_vehicleMultiplier(), 0, share) then
+			hitCount += 1
+			if stunSeconds then
+				self._enemyService:Stun(id, stunSeconds)
+			end
+		end
+	end
+	return hitCount
 end
 
 -- What Focused Power does to a special's damage.
@@ -717,7 +769,9 @@ function CombatService:_shake(
 	player: Player?,
 	character: Model,
 	center: Vector3,
-	seen: { [Model]: boolean }
+	seen: { [Model]: boolean },
+	-- What the fists themselves have hit out of the air.
+	struck: { [any]: boolean }
 ): number
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
@@ -756,10 +810,17 @@ function CombatService:_shake(
 			end
 		end
 	end
+	hitCount += self:_hitFliers(
+		AirReach.Ring(center, KaijuGrowth.ShockRadius, Config.Combat.SmashAirReach),
+		Config.Combat.BasicAttackHumanDamage * share,
+		Config.Combat.ShockFlierShare,
+		struck
+	)
 	for _, target in self._enemyService:GetTargets() do
 		if
 			target.team == PlayerRole.Human
 			and target.rootPart
+			and not isFlyingTarget(target)
 			and (target.rootPart.Position - center).Magnitude <= KaijuGrowth.ShockRadius
 			and self._enemyService:Damage(
 				target.id,
@@ -842,8 +903,15 @@ function CombatService:_landSmash(
 		return reach[a] < reach[b]
 	end)
 	local seen = {} :: { [Model]: boolean }
-	local seenVehicles = {} :: { [string]: boolean }
+	local seenVehicles = {} :: { [any]: boolean }
 	local hitCount = 0
+	-- Counted at the end: a gunship overhead does not save the building in front.
+	local fliersHit = self:_hitFliers(
+		AirReach.Box(hitboxCFrame, Config.Combat.BasicAttackHitboxSize, Config.Combat.SmashAirReach),
+		Config.Combat.BasicAttackHumanDamage,
+		Config.Combat.SmashFlierShare,
+		seenVehicles
+	)
 
 	for _, part in parts do
 		if
@@ -902,8 +970,9 @@ function CombatService:_landSmash(
 		Config.Combat.BasicAttackHitboxSize,
 		Config.Combat.BasicAttackTurretDamage
 	)
+	hitCount += fliersHit
 	if self._hasEvolution and self._hasEvolution(KaijuGrowth.Smash) then
-		hitCount += self:_shake(player, character, hitboxCFrame.Position, seen)
+		hitCount += self:_shake(player, character, hitboxCFrame.Position, seen, seenVehicles)
 	end
 	return hitCount, hitboxCFrame.Position
 end
@@ -1014,7 +1083,7 @@ function CombatService:_launchCharge(
 	overlapParams.ExcludeInstances = { character }
 	overlapParams.MaxParts = Config.Combat.MaximumChargeStructures * 2
 	local seen = {} :: { [Model]: boolean }
-	local seenVehicles = {} :: { [string]: boolean }
+	local seenVehicles = {} :: { [any]: boolean }
 	local seenChunks = {} :: { [BasePart]: boolean }
 	local seenTurrets = {} :: { [string]: boolean }
 	local impactCount = 0
@@ -1034,6 +1103,17 @@ function CombatService:_launchCharge(
 				Config.Combat.ChargeImpactHitboxSize,
 				Config.Combat.ChargeHumanDamage,
 				"Charge"
+			)
+			-- It goes through these, so they do not count towards what stops it.
+			self:_hitFliers(
+				AirReach.Box(
+					impactCFrame,
+					Config.Combat.ChargeImpactHitboxSize,
+					Config.Combat.SmashAirReach
+				),
+				Config.Combat.ChargeHumanDamage,
+				Config.Combat.ChargeFlierShare,
+				seenVehicles
 			)
 			for _, part in parts do
 				if
@@ -1434,6 +1514,14 @@ function CombatService:_landBlast(
 	blast: Blast
 ): number
 	local hitCount = self._turretService:SwatMissiles(center, blast.radius)
+	local struck = {} :: { [any]: boolean }
+	hitCount += self:_hitFliers(
+		blast.reachesFliers,
+		blast.vehicleDamage,
+		blast.flierShare,
+		struck,
+		blast.stunSeconds
+	)
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
@@ -1467,6 +1555,7 @@ function CombatService:_landBlast(
 		if
 			target.team == PlayerRole.Human
 			and target.rootPart
+			and not struck[target.id]
 			and blast.reaches(target.rootPart.Position)
 		then
 			if
@@ -1500,6 +1589,8 @@ function CombatService:_landClap(player: Player?, character: Model, rootPart: Ba
 		reaches = function(position)
 			return (position - center).Magnitude <= combat.ClapRadius
 		end,
+		reachesFliers = AirReach.Ring(center, combat.ClapRadius, combat.ClapAirReach),
+		flierShare = combat.ClapFlierShare,
 		damage = combat.ClapDamage,
 		structures = combat.ClapStructures,
 		turretDamage = combat.ClapTurretDamage,
@@ -1522,6 +1613,7 @@ function CombatService:_launchWhirlpool(
 )
 	local combat = Config.Combat
 	local center = Whirlpool.Center(rootPart.Position, aimPoint)
+	local overIt = AirReach.Ring(center, combat.WhirlpoolBurstRadius, combat.WhirlpoolAirReach)
 	local threatId = publishThreat(
 		"Quake",
 		center,
@@ -1544,10 +1636,12 @@ function CombatService:_launchWhirlpool(
 				if
 					target.team == PlayerRole.Human
 					and target.rootPart
-					and Whirlpool.Reaches(
-						center,
-						target.rootPart.Position,
-						combat.WhirlpoolBurstRadius
+					and (
+						Whirlpool.Reaches(
+							center,
+							target.rootPart.Position,
+							combat.WhirlpoolBurstRadius
+						) or (isFlyingTarget(target) and overIt(target.rootPart.Position))
 					)
 				then
 					self._enemyService:Stun(target.id, WHIRLPOOL_TICK * 2)
@@ -1565,6 +1659,8 @@ function CombatService:_launchWhirlpool(
 			reaches = function(position)
 				return Whirlpool.Reaches(center, position, combat.WhirlpoolBurstRadius)
 			end,
+			reachesFliers = overIt,
+			flierShare = combat.WhirlpoolFlierShare,
 			damage = combat.WhirlpoolDamage * power * self:_structureMultiplier(),
 			structures = combat.WhirlpoolStructures,
 			turretDamage = combat.WhirlpoolTurretDamage * power,
@@ -2126,6 +2222,8 @@ function CombatService:_landQuakeRing(
 	character: Model,
 	origin: Vector3,
 	ring: any,
+	-- How much of a whole gunship it takes.
+	flierShare: number,
 	reach: number,
 	seen: { [any]: boolean }
 ): number
@@ -2193,11 +2291,16 @@ function CombatService:_landQuakeRing(
 			end
 		end
 	end
+	-- It throws up burning rock, so being off the ground is no protection from it.
+	hitCount += self:_hitFliers(
+		AirReach.Ring(origin, radius, Config.Combat.QuakeAirReach),
+		ring.humanDamage,
+		flierShare,
+		seen
+	)
 	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
 		if vehicle:IsA("Model") and not seen[vehicle] and vehicle:IsDescendantOf(workspace) then
-			local offset = vehicle:GetPivot().Position - origin
-			-- The quake throws up rocks, so flying low is no protection from it.
-			if offset.Magnitude <= radius and offset.Y < QUAKE_ROCK_HEIGHT then
+			if (vehicle:GetPivot().Position - origin).Magnitude <= radius then
 				seen[vehicle] = true
 				local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
 				if type(id) == "string" and self._enemyService:Damage(id, vehicleDamage) then
@@ -2262,7 +2365,15 @@ function CombatService:_launchQuake(player: Player?, character: Model, rootPart:
 				clearThreat(quakeThreatId)
 				return
 			end
-			self:_landQuakeRing(player, character, origin, ring, reach, seen)
+			self:_landQuakeRing(
+				player,
+				character,
+				origin,
+				ring,
+				Config.Combat.QuakeFlierShares[index],
+				reach,
+				seen
+			)
 		end
 		clearThreat(quakeThreatId)
 	end)

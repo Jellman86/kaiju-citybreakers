@@ -20,7 +20,7 @@ local HINTS = {
 	"Kaiju: smash a town on the way for energy to evolve.",
 	"Commanders: a fast ride is waiting where you start.",
 	"Kaiju: stomp right through low buildings. Smash the tall ones.",
-	"Aim for the kaiju's glowing spots for far more damage.",
+	"Aim for the kaiju's yellow spots for far more damage.",
 }
 
 local TitleController = {}

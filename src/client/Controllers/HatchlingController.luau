@@ -12,6 +12,7 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -97,6 +98,14 @@ function HatchlingController:_dress(record: Hatchling)
 			})
 		end
 	end
+	if growth > 0 then
+		-- The lights on it take after its kaiju's.
+		for _, part in body:GetDescendants() do
+			if part:IsA("BasePart") and part.Material == Enum.Material.Neon then
+				part.Color = record.accent
+			end
+		end
+	end
 	body.Parent = Workspace
 	record.body = body
 end
@@ -110,6 +119,7 @@ function HatchlingController:_add(instance: Instance)
 		return
 	end
 	local kind = KaijuRoster.Get(instance:GetAttribute(KaijuRoster.CharacterAttribute))
+	local growth = tonumber(instance:GetAttribute(BroodContract.GrowthAttribute)) or 0
 	local record: Hatchling = {
 		mob = BroodContract.GetMob(instance:GetAttribute(BroodContract.MobAttribute)),
 		wings = {},
@@ -124,7 +134,7 @@ function HatchlingController:_add(instance: Instance)
 		phase = math.random() * 6,
 		pace = 0,
 		lungedAt = -math.huge,
-		accent = kind.accent,
+		accent = if growth > 0 then KaijuForm.Get(kind.id, growth).accent else kind.accent,
 		connections = {},
 	}
 	self._brood[instance] = record

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local KaijuAura = require(script.Parent.Parent.Effects.KaijuAura)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -33,6 +34,7 @@ function GrowthController.Start()
 		end
 		body = character
 		seen = #growths
+		KaijuAura.Update(character)
 	end)
 end
 

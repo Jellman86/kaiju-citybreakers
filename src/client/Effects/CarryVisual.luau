@@ -15,7 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CrumpleRules = require(ReplicatedStorage.Shared.CrumpleRules)
 local CrumpleVisual = require(script.Parent.CrumpleVisual)
 local DustPool = require(script.Parent.DustPool)
-local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local Sfx = require(script.Parent.Sfx)
@@ -68,7 +68,7 @@ end
 
 -- Across the body, nose outwards, on top of the fist.
 local function restOn(character: Model, root: BasePart, fist: BasePart?, height: number): CFrame
-	local at = (root.CFrame * CFrame.new(CarryRules.Hand * KaijuGrowth.Size(character))).Position
+	local at = (root.CFrame * CFrame.new(CarryRules.Hand * KaijuForm.Of(character).scale)).Position
 	if fist and fist.Parent then
 		local half = fist.Size / 2
 		local up = math.abs(fist.CFrame.RightVector.Y) * half.X

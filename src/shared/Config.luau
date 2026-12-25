@@ -157,7 +157,7 @@ local Config = {
 		WhirlpoolRadius = 72,
 		-- What the burst reaches: whoever got this far out only gets wet.
 		WhirlpoolBurstRadius = 46,
-		-- How high it reaches: a gunship above this is out of it.
+		-- How high it reaches somebody on a jetpack. For gunships see WhirlpoolAirReach.
 		WhirlpoolHeight = 95,
 		-- Slower than somebody running, at the edge; faster than them near the middle.
 		WhirlpoolPull = 26,
@@ -194,6 +194,22 @@ local Config = {
 		-- A direct beam or rock takes this much of a whole gunship. A beam held on
 		-- one counts again after the rest.
 		FlierHitShare = 0.5,
+		-- And what each area attack takes off one that is over it, whatever its tier.
+		-- Smashes have no cooldown to speak of, so they take three; the shock round
+		-- them, five. All provisional.
+		SmashFlierShare = 0.34,
+		ShockFlierShare = 0.2,
+		ChargeFlierShare = 0.5,
+		ClapFlierShare = 0.34,
+		QuakeFlierShares = { 0.5, 0.4, 0.25 },
+		WhirlpoolFlierShare = 0.5,
+		-- How far up they reach, from the kaiju's middle: a smash catches what is as
+		-- low as its head, the big ones anything a commander can fly over a street.
+		SmashAirReach = 56,
+		ClapAirReach = 125,
+		QuakeAirReach = 110,
+		-- From the ground.
+		WhirlpoolAirReach = 150,
 		FlierBeamRestSeconds = 0.9,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,

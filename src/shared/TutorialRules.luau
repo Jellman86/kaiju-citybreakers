@@ -99,9 +99,9 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			image = IMAGE.shop,
 		},
 		{
-			title = "HIT THE GLOWING SPOTS",
+			title = "HIT THE YELLOW SPOTS",
 			short = "They hurt the kaiju most.",
-			text = `{controls.aim}. {controls.shoot} to fire. Hits on the glowing spots hurt the kaiju far more.`,
+			text = `{controls.aim}. {controls.shoot} to fire. Hits on the yellow spots hurt the kaiju far more.`,
 			image = IMAGE.shoot,
 		},
 		{

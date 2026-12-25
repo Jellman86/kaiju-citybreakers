@@ -12,7 +12,14 @@ WeakSpotContract.Attribute = table.freeze({
 	Id = "WeakSpotId",
 	Label = "WeakSpotLabel",
 	Broken = "WeakSpotBroken",
+	-- How near it is to breaking, from 0 to 1.
+	Damage = "WeakSpotDamage",
+	-- When a broken one lights up again, by the server's clock.
+	HealsAt = "WeakSpotHealsAt",
 })
+
+-- Nothing else on or about a kaiju is this colour; see KaijuForm.
+WeakSpotContract.Color = Color3.fromRGB(255, 206, 24)
 
 -- All provisional until people have played with them.
 WeakSpotContract.DamageMultiplier = 2.5

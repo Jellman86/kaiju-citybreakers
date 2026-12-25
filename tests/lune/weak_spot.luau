@@ -11,7 +11,7 @@ local roblox = require("@lune/roblox")
 local Vector3 = roblox.Vector3
 local WeakSpot = luau.load(fs.readFile("src/shared/WeakSpotContract.luau"), {
 	debugName = "WeakSpotContract",
-	environment = { math = math, table = table } :: { [string]: any },
+	environment = { math = math, table = table, Color3 = roblox.Color3 } :: { [string]: any },
 })() :: any
 
 local passed, failed = 0, 0

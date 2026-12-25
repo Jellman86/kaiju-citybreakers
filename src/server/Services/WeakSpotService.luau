@@ -29,12 +29,7 @@ local function setGlow(shell: Model, kindId: string, spotId: string, lit: boolea
 		end
 		for _, piece in shell:GetChildren() do
 			if piece:IsA("BasePart") and table.find(spot.glow, piece.Name) then
-				local own = piece:GetAttribute("LitColor")
-				if typeof(own) ~= "Color3" then
-					own = piece.Color
-					piece:SetAttribute("LitColor", own)
-				end
-				piece.Color = if lit then own :: Color3 else DARK
+				piece.Color = if lit then WeakSpotContract.Color else DARK
 				piece.Material = if lit then Enum.Material.Neon else Enum.Material.Basalt
 			end
 		end
@@ -101,6 +96,12 @@ function WeakSpotService:Strike(
 	local total = self._damage[part] + dealt
 	local broken = total >= humanoid.MaxHealth * WeakSpotContract.BreakFraction
 	self._damage[part] = if broken then 0 else total
+	part:SetAttribute(
+		ATTRIBUTE.Damage,
+		if broken
+			then 0
+			else math.round(total / (humanoid.MaxHealth * WeakSpotContract.BreakFraction) * 50) / 50
+	)
 	local message = {
 		position = position,
 		damage = dealt,
@@ -115,6 +116,10 @@ function WeakSpotService:Strike(
 	self._remote:FireAllClients(message)
 	local kindId = body:GetAttribute(KaijuRoster.CharacterAttribute)
 	local kind = if type(kindId) == "string" then kindId else ""
+	part:SetAttribute(
+		ATTRIBUTE.HealsAt,
+		workspace:GetServerTimeNow() + WeakSpotContract.BrokenSeconds
+	)
 	part:SetAttribute(ATTRIBUTE.Broken, true)
 	setGlow(shell, kind, spotId, false)
 	self._onBroken(player, body)
