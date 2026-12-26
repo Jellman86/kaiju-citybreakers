@@ -1261,3 +1261,11 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 ### Version 34 published
 
 - Place version 34, built from commit `2186c6d65976`, 2026-12-26. Roblox's own server reports version 34 with 269 scripts. In the published place, opened in Studio, all 3,055 pictures, meshes and sounds loaded and there were no script errors.
+
+### Version 35: building first, tougher guns
+
+- **Guns against a young kaiju, solo in Studio:** Brontide's smash took 33 from a machine gun with 300 health, four times running. After its first evolution (Shockwave, which also strengthens the smash) it took 165.
+- **The goal card:** a commander in a tank with three guns and a young kaiju 335 studs away was sent to hunt. An earlier build also sent one with two guns when none was free to take; that is closed, and covered by a test.
+- **Several players at once, in Studio:** Rounds (58 checks) and Siege (52 checks) passed on both maps.
+- **Published:** place version 35, built from commit `5731412f25c3`, 2026-12-26. Roblox's own server reports version 35 with 269 scripts. In the published place, opened in Studio, all 3,550 assets loaded and there were no script errors.
+- **Not tested:** real devices, and whether 30% is the right number. No person has played it yet.
