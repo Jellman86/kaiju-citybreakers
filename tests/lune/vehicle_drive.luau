@@ -222,6 +222,83 @@ test("a rover can kick itself up on the moon, and only there", function()
 	assert(highest(1 / 3, TANK) < 1, "a tank flies")
 end)
 
+test("a rover's kick works parked, uphill and on a fast screen, and is believed", function()
+	pull = 1 / 3
+	local uphill = function(z: number): number
+		return 1 - math.min(z, 0) * 0.4
+	end
+	local flat = groundAt
+	for _, case in
+		{
+			{ name = "parked", ground = flat, throttle = 0, step = STEP },
+			{ name = "uphill", ground = uphill, throttle = 1, step = STEP },
+			{ name = "fast screen", ground = flat, throttle = 1, step = 1 / 120 },
+		}
+	do
+		groundAt = case.ground
+		local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+		local allowance = VehicleDrive.NewAllowance(0)
+		local at, now, top, seen = state.position, 0, 0, 0
+		for turn = 1, math.round(6 / case.step) do
+			local kicking = now > 1.5 and now < 1.6
+			VehicleDrive.Step(
+				BUGGY,
+				state,
+				input({ throttle = case.throttle, climb = if kicking then 1 else 0 }),
+				case.step,
+				nil
+			)
+			now += case.step
+			top = math.max(top, state.position.Y - 3 - groundAt(state.position.Z))
+			if case.step > 0.03 or turn % 6 == 0 then
+				local accepted = VehicleDrive.Check(BUGGY, allowance, at, state.position, now, nil)
+				assert(accepted, `{case.name}: refused at {now}`)
+				at = accepted
+				seen = math.max(seen, at.Y - 3 - groundAt(at.Z))
+			end
+		end
+		assert(top > 14, `{case.name}: only {top} studs up`)
+		assert(seen > top - 2, `{case.name}: the others see it {seen} up, not {top}`)
+		assert(not state.airborne, `{case.name}: never came down`)
+	end
+	groundAt, pull = flat, 1
+end)
+
+test("a kick is not lost while the wheels are just off a bump", function()
+	pull = 1 / 3
+	local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+	run(BUGGY, state, input({ throttle = 1 }), 2.5)
+	local function topAfterKick(up: number): number
+		state.position = Vector3.new(0, GROUND + 3 + up, 0)
+		state.velocity, state.airborne = Vector3.zero, true
+		run(BUGGY, state, input({ throttle = 1, climb = 1 }), STEP * 2)
+		local top = 0
+		run(BUGGY, state, input({ throttle = 1 }), 5, function()
+			top = math.max(top, state.position.Y - GROUND - 3)
+		end)
+		return top
+	end
+	local near, high = topAfterKick(4), topAfterKick(20)
+	pull = 1
+	assert(near > 20, `only {near} from just off the ground`)
+	assert(high < 21, `it kicked in mid-air, to {high}`)
+end)
+
+test("a rover can kick itself up onto a ledge it is pushing against", function()
+	pull = 1 / 3
+	local flat = groundAt
+	groundAt = function(z: number): number
+		return if z < -60 then 16 else GROUND
+	end
+	local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+	run(BUGGY, state, input({ throttle = 1 }), 3)
+	assert(state.position.Y < 5, "it drove up a cliff")
+	run(BUGGY, state, input({ throttle = 1, climb = 1 }), STEP * 3)
+	run(BUGGY, state, input({ throttle = 1 }), 4)
+	groundAt, pull = flat, 1
+	assert(math.abs(state.position.Y - 19) < 0.1, `it is at {state.position}`)
+end)
+
 test("a buggy slides wide in a hard bend and then grips", function()
 	local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
 	run(BUGGY, state, input({ throttle = 1 }), 2)

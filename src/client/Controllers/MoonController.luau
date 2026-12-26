@@ -14,6 +14,7 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local player = Players.LocalPlayer
 local LOOK_SECONDS = 0.15
+local LOST_WEIGHT_AFTER = 4.5
 
 local MoonController = {}
 MoonController.__index = MoonController
@@ -90,7 +91,15 @@ function MoonController:_watch()
 	for _, city in WorldPlan.CitiesOf(WorldPlan.Moon.id) do
 		local isHeavy = MoonRules.IsHeavy(city.cityId)
 		if self._wasHeavy[city.cityId] and not isHeavy then
-			self._intel:LostWeight(city)
+			-- After the word about its shield, which matters more.
+			task.delay(LOST_WEIGHT_AFTER, function()
+				if
+					MapRoster.InPlay().id == WorldPlan.Moon.id
+					and not MoonRules.IsHeavy(city.cityId)
+				then
+					self._intel:LostWeight(city)
+				end
+			end)
 		end
 		self._wasHeavy[city.cityId] = isHeavy
 	end

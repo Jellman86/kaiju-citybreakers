@@ -343,6 +343,14 @@ function TransportService:_releaseDriver(record: MobilityRecord, blownOut: boole
 			local exitPos = base.Position + base.RightVector * 9 + Vector3.new(0, 3, 0)
 			local params = self._groundParams
 			params.FilterDescendantsInstances = { record.model, char }
+			if record.kind == "Recon" and not blownOut then
+				local down = self:_standing(base)
+				if base.Position.Y > down.Position.Y + 4 then
+					-- Left at the top of a hop on the moon, it comes down.
+					base = down
+					record.model:PivotTo(base)
+				end
+			end
 			for _, offset in
 				{
 					base.RightVector * 9,
@@ -520,7 +528,7 @@ end
 function TransportService:_standing(frame: CFrame): CFrame
 	local below = workspace:Raycast(
 		frame.Position + Vector3.new(0, 20, 0),
-		Vector3.new(0, -80, 0),
+		Vector3.new(0, -200, 0),
 		self._groundParams
 	)
 	local height = if below then below.Position.Y else frame.Position.Y

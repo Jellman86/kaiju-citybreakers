@@ -1269,3 +1269,15 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **Several players at once, in Studio:** Rounds (58 checks) and Siege (52 checks) passed on both maps.
 - **Published:** place version 35, built from commit `5731412f25c3`, 2026-12-26. Roblox's own server reports version 35 with 269 scripts. In the published place, opened in Studio, all 3,550 assets loaded and there were no script errors.
 - **Not tested:** real devices, and whether 30% is the right number. No person has played it yet.
+
+## 2026-12-26 — Moon test patch (switched off in the game)
+
+- **Operator:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**. Branch `feat/moon-test`.
+- **A full round against the computer**, as a commander who does nothing: the kaiju ate a camp and evolved in 86 seconds, crossed to the city in three leaps, broke its power station at about 140 and the core at 172. On the island and in The Deep an undefended core has fallen in 170 to 215 seconds.
+- **The leap:** a player's went 315 studs, rose 105 and took 2.9 seconds. One aimed at a city went through the glass of its dome.
+- **The cable:** caught the kaiju in the air and had it on the ground in 0.7 seconds; a charge tore it, both times tried.
+- **The rover:** 27 to 30 studs up and 2.3 seconds in the air, parked and at full speed. First it only worked on flat ground: uphill, parked or on a 120 Hz screen the kick was lost. It is now covered by tests.
+- **Gravity:** a commander hops 9.5 studs in a city with power and 21.7 without. After a moon round, an island round had normal gravity.
+- **Broken glass:** a commander 136 studs from the hole was carried 114 studs to it and lost 1% health.
+- **Cost:** the moon is built in 2.5 seconds at the start of a server. 60 frames a second in Moon Gardens on an M5 MacBook at a high setting. Not a tablet or a console.
+- **Not tested:** real devices, several players at once, Total Destruction on the moon, and whether any of it is fun.

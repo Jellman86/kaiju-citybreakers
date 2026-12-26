@@ -71,6 +71,9 @@ local TANK_LEAP = 9
 -- The furthest off the ground the server believes a buggy to be.
 local AIRBORNE_LIMIT = 40
 local MOON_AIRBORNE_LIMIT = 110
+-- How far off the ground its thrusters still push, and how much of a climb goes into it.
+local KICK_REACH = 9
+local KICK_OFF_RAMP = 0.6
 local BUMPER_HEIGHT = 3.6
 local COPTER_CLIMB = 40
 -- Climbing over a building it was flown into.
@@ -362,6 +365,22 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 		state.course += slip * (1 - math.exp(-dt * (GRIP + (SLIDING_GRIP - GRIP) * bend)))
 		state.speed *= 1 - math.min(1, math.abs(math.sin(slip)) * dt * 0.7)
 	end
+	-- On the moon a rover's thrusters throw it up, also when it stands still or is up
+	-- against a ledge.
+	local kick = if tank or input.climb < 0.5 then nil else MoonRules.KickAt(state.position)
+	if kick and state.airborne then
+		-- Every bump lifts the wheels up there. A kick just off one still counts.
+		local under = standAt(spec.kind, state.position, params)
+		if not under or state.position.Y - under.Y > KICK_REACH then
+			kick = nil
+		end
+	end
+	if kick and state.clock - state.kickedAt > MoonRules.RoverRest then
+		state.kickedAt = state.clock
+		-- Off a ramp or the rim of a crater it goes higher still.
+		state.velocity = Vector3.yAxis * (kick + math.max(state.velocity.Y, 0) * KICK_OFF_RAMP)
+		state.airborne = true
+	end
 	local travel = headed(state.course) * state.speed * dt
 	if travel.Magnitude < 0.001 and not state.airborne then
 		return
@@ -398,12 +417,23 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 				params
 			)
 		then
-			return
+			if not state.airborne then
+				return
+			end
+			-- It goes on rising or falling along the wall.
+			travel = Vector3.zero
 		end
 	end
 	local stand = standAt(spec.kind, state.position + travel, params)
+	local steep = stand and stand.Y - state.position.Y > travel.Magnitude * 1.6 + 1.2
+	if state.airborne and (not stand or steep) then
+		-- Not high enough to get over it yet, or never.
+		travel = Vector3.zero
+		stand = standAt(spec.kind, state.position, params)
+		steep = false
+	end
 	-- Water, a drop into nothing, or too steep to climb.
-	if not stand or stand.Y - state.position.Y > travel.Magnitude * 1.6 + 1.2 then
+	if not stand or steep then
 		state.speed = 0
 		state.velocity = Vector3.zero
 		if state.airborne then
@@ -415,21 +445,14 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 		return
 	end
 	-- It keeps the climb it had, so it flies on where the ground drops away.
-	-- On the moon it falls slower, and thrusters under it can throw it up from there.
-	local pull = MoonRules.PullAt(state.position)
-	local kick = MoonRules.KickAt(state.position)
-	if
-		kick
-		and not tank
-		and input.climb > 0.5
-		and not state.airborne
-		and state.clock - state.kickedAt > MoonRules.RoverRest
-	then
-		state.kickedAt = state.clock
-		state.velocity = Vector3.yAxis * kick
-	end
-	local climb = state.velocity.Y - FALL * pull * dt
+	-- On the moon it falls slower.
+	local climb = state.velocity.Y - FALL * MoonRules.PullAt(state.position) * dt
 	local height = state.position.Y + climb * dt
+	-- Thrown up, it is off the ground from the first moment, however short that is and
+	-- however steeply the ground rises with it.
+	if climb > 0 and state.clock - state.kickedAt < 0.25 then
+		height = math.max(height, stand.Y + 0.7)
+	end
 	state.airborne = height > stand.Y + 0.6
 	if state.airborne then
 		state.velocity = Vector3.yAxis * climb
@@ -491,14 +514,16 @@ function VehicleDrive.Check(
 	allowance.up = math.min(allowance.up + climb * elapsed, climb)
 	local flies = VehicleDrive.Flies(spec.kind)
 	-- Off a crest a buggy is above the ground for a moment. The rest of the world is
-	-- told where it is over.
+	-- told where it is over; only on the moon, where it can go over a house, how high too.
 	local stand = if flies then nil else standAt(spec.kind, to, params)
 	if not flies then
 		local limit = if MoonRules.PullAt(to) < 1 then MOON_AIRBORNE_LIMIT else AIRBORNE_LIMIT
 		if not stand or to.Y - stand.Y > limit then
 			return nil
 		end
-		to = stand
+		if spec.kind ~= "Buggy" or not MoonRules.KickAt(to) or to.Y < stand.Y + 1 then
+			to = stand
+		end
 	end
 	local offset = to - from
 	local flat, up = (offset * HORIZONTAL).Magnitude, math.abs(offset.Y)

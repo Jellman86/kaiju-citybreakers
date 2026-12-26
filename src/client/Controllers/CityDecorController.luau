@@ -17,6 +17,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -697,6 +698,45 @@ function CityDecorController:_plantDeep(chunk: Chunk, model: Model, cx: number, 
 end
 
 -- Stones thrown out of the craters. Nothing has ever moved them.
+local function moonStone(
+	frame: CFrame,
+	size: number,
+	random: Random,
+	parent: Instance
+): { BasePart }
+	local color = MOON_STONES[random:NextInteger(1, #MOON_STONES)]
+	local parts = {} :: { BasePart }
+	-- A few blocks at odd angles read as one broken rock.
+	for index = 1, if size > 0.6 then 3 else 2 do
+		local bulk = Vector3.new(
+			random:NextNumber(8, 12),
+			random:NextNumber(6, 9),
+			random:NextNumber(8, 12)
+		) * size * (1.15 - index * 0.17)
+		local place = frame
+			* CFrame.new(
+				(index - 1) * random:NextNumber(-4, 4) * size,
+				size * 2,
+				(index - 1) * random:NextNumber(-4, 4) * size
+			)
+			* CFrame.Angles(
+				random:NextNumber(-0.6, 0.6),
+				random:NextNumber(0, 6.28),
+				random:NextNumber(-0.6, 0.6)
+			)
+		local block = makePart(
+			bulk,
+			place,
+			color:Lerp(Color3.new(), (index - 1) * 0.09),
+			Enum.Material.Slate,
+			parent
+		)
+		block.CastShadow = size > 0.6
+		table.insert(parts, block)
+	end
+	return parts
+end
+
 function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, cz: number)
 	local random = Random.new(math.floor(math.abs(cx * 911 + cz * 131)) + 9)
 	local params = RaycastParams.new()
@@ -706,8 +746,8 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 	for _ = 1, 7 do
 		local x = (cx + random:NextNumber()) * FOREST_CELL
 		local z = (cz + random:NextNumber()) * FOREST_CELL
-		-- Most are small, and a few are as big as a house.
-		local size = 0.4 + 2.4 * random:NextNumber() ^ 4
+		-- Most are small. None is so big that it looks odd to drive through.
+		local size = 0.3 + 0.75 * random:NextNumber() ^ 3
 		local hit = workspace:Raycast(Vector3.new(x, 620, z), Vector3.new(0, -800, 0), params)
 		if not hit then
 			missing += 1
@@ -716,6 +756,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 			and hit.Normal.Y > 0.75
 			and WorldPlan.IsOpenCountry(hit.Position, 30)
 			and not WorldPlan.WildAt(x, z, 0)
+			and not MoonRules.DomeAt(hit.Position)
 		then
 			local frame = CFrame.new(hit.Position - Vector3.new(0, size * 2, 0))
 				* CFrame.Angles(
@@ -723,11 +764,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 					random:NextNumber(0, 6.28),
 					random:NextNumber(-0.3, 0.3)
 				)
-			local stone = PropPieces.Place("ReefRock", frame, model, size)
-			stone.Material = Enum.Material.Slate
-			stone.Color = MOON_STONES[random:NextInteger(1, #MOON_STONES)]
-			stone.CastShadow = size > 0.8
-			addProp(chunk, "Reef", hit.Position, { stone })
+			addProp(chunk, "Reef", hit.Position, moonStone(frame, size, random, model))
 		end
 	end
 	if missing == 7 then

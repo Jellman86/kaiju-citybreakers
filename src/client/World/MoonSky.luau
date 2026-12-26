@@ -10,7 +10,11 @@ local RunService = game:GetService("RunService")
 local MoonSky = {}
 
 local rgb = Color3.fromRGB
-local STARS = 240
+local STAR_SIGNS = 46
+local STARS_TO_A_SIGN = 12
+local STAR_SIGN_WIDTH = 900
+-- How far up the lowest sign hangs, so that no star shines through a hill.
+local STAR_LOWEST = 0.24
 -- It comes with every copy of Roblox.
 local BLACK = "rbxasset://textures/blackBkg_square.png"
 -- The sky follows in steps this big, which nobody can see from in here.
@@ -107,19 +111,34 @@ local function buildPlanet(parent: Instance)
 	air.Transparency = 0.82
 end
 
+-- A ball as small as a star is not drawn from this far, so they are dots on signs, a
+-- handful to a sign, and every sign hangs on the same part.
 local function buildStars(parent: Instance)
 	local random = Random.new(7)
-	for _ = 1, STARS do
+	local middle = ball("Stars", Vector3.zero, 1, Color3.new(), parent)
+	middle.Transparency = 1
+	for _ = 1, STAR_SIGNS do
 		local way = random:NextUnitVector()
-		way = Vector3.new(way.X, math.abs(way.Y) + 0.06, way.Z).Unit
-		local star = ball(
-			"Star",
-			way * STAR_DISTANCE,
-			3 + 6 * random:NextNumber() ^ 3,
-			STAR_COLORS[random:NextInteger(1, #STAR_COLORS)],
-			parent
-		)
-		star.Material = Enum.Material.Neon
+		way = Vector3.new(way.X, math.abs(way.Y) + STAR_LOWEST, way.Z).Unit
+		local spot = Instance.new("Attachment")
+		spot.Position = way * STAR_DISTANCE
+		spot.Parent = middle
+		local sign = Instance.new("BillboardGui")
+		sign.Size = UDim2.fromScale(STAR_SIGN_WIDTH, STAR_SIGN_WIDTH)
+		sign.LightInfluence = 0
+		sign.MaxDistance = math.huge
+		sign.Adornee = spot
+		for _ = 1, STARS_TO_A_SIGN do
+			local wide = 1 + math.floor(3.2 * random:NextNumber() ^ 1.6)
+			local star = Instance.new("Frame")
+			star.BorderSizePixel = 0
+			star.Size = UDim2.fromOffset(wide, wide)
+			star.Position = UDim2.fromScale(random:NextNumber(), random:NextNumber())
+			star.BackgroundColor3 = STAR_COLORS[random:NextInteger(1, #STAR_COLORS)]
+			star.BackgroundTransparency = random:NextNumber(0, 0.35)
+			star.Parent = sign
+		end
+		sign.Parent = spot
 	end
 end
 

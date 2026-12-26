@@ -28,6 +28,7 @@ These files are chronological records. Older entries are preserved rather than r
 | [DECISIONS.md](DECISIONS.md) | Chronological log of design and engineering decisions, evidence, and review conditions. | History record (ongoing) |
 | [PLAYTESTS.md](PLAYTESTS.md) | Chronological log of Studio checks, multi-client regressions, publications, and family playtests. | History record (ongoing) |
 | [HIT_LIST.md](HIT_LIST.md) | Action checklist from the second family playtest (version 27), with Studio verification ticks. | History record (mostly complete) |
+| [MOON_TEST.md](MOON_TEST.md) | The moon map being tried out: what is in it, how to build it, what would make it worth finishing. | Trial (switched off in the game) |
 
 ## Older plans, specifications, and historical records
 

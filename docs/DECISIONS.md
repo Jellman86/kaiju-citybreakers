@@ -722,3 +722,13 @@ Changed because of it:
 Not changed: a lost reload when 60 missiles are in the air already (hardly reachable), and a buggy being pulled back after a steep crest (not seen). For later: "same again" voting, clearer vote pictures, getting up faster by tapping, and the kaiju's camera between tall buildings, which needs players' opinions first.
 
 **Provisional.** Measures: minutes until a commander's first hit on the kaiju, upgrades bought against second guns bought, the share of commanders who play on after losing a city, and how often a young kaiju dies before evolving. If more than one in five does, lower the double pay first.
+
+## 2026-12-26 — The moon is tried as a patch before it is made
+
+The owner asked for a moon map with low gravity, domes, a curve and a new kaiju, and agreed to try the leap, the rover and the cable first. It is a small third map with a borrowed kaiju body, on its own branch, behind a switch that a test keeps off.
+
+Basis: a design belief that travelling by leaps is fun, not evidence. Nobody has played it. The measures and what would stop it are in [MOON_TEST.md](MOON_TEST.md).
+
+Choices: a third of normal gravity, not the real sixth; cities keep normal gravity, so building and aiming there feel as they do elsewhere; the gunship's slowing hit becomes the cable, so the kaiju's new strength has an answer from the first shop visit; a rover's true height is shared with everybody on the moon, where on other maps the server puts a buggy on the ground.
+
+**Provisional.** Next step only after the boys have played it.
