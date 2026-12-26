@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -320,7 +321,8 @@ function CoreShieldController:_update()
 				self._intelController:ShieldHeld(true)
 			end
 		end
-		if core.power then
+		-- In Total Destruction there is no shield for it to hold up, only a kaiju that is too young.
+		if core.power and not GameMode.IsRuin() then
 			local stream = self._streams[core.cityId] or buildStream(core.cityId, coreId)
 			if stream then
 				self._streams[core.cityId] = stream

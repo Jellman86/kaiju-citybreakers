@@ -18,6 +18,7 @@ local ControlMode = require(script.Parent.Parent.ControlMode)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
@@ -146,7 +147,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		if core.cityId == cityId then
 			corePosition = core.position
 			hasPower = core.power ~= nil
-			ward = if core.power then core.power.position else core.position
+			ward = if core.power and not GameMode.IsRuin()
+				then core.power.position
+				else core.position
 		end
 	end
 
@@ -272,6 +275,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		hasFlown = player:GetAttribute(JetpackRules.UsedAttribute) == true,
 		kaijuSpotted = spotted,
 		hasPower = hasPower,
+		isRuin = GameMode.IsRuin(),
 		kaijuToCore = if report and ward then flatDistance(report.position, ward) else nil,
 		coreDistance = if ward then flatDistance(ward, root.Position) else nil,
 		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
@@ -290,6 +294,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	local coreName: string? = nil
 	local coreDistance = math.huge
 	local generatorDistance: number? = nil
+	local cityLeft = 1
 	local left, total = 0, 0
 	local standing: { [string]: boolean } = {}
 	for _, core in snapshot.coreSnapshots or {} do
@@ -302,7 +307,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 				else math.huge
 			if distance < coreDistance then
 				coreName, coreDistance = core.displayName, distance
-				generatorDistance = if core.power
+				cityLeft = core.health / math.max(1, core.maxHealth)
+				generatorDistance = if core.power and not GameMode.IsRuin()
 					then flatDistance(core.power.position, root.Position)
 					else nil
 			end
@@ -380,6 +386,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		coreName = coreName,
 		coreDistance = coreDistance,
 		generatorDistance = generatorDistance,
+		isRuin = GameMode.IsRuin(),
+		cityLeft = cityLeft,
 		settlementName = settlementName,
 		settlementPosition = settlementPosition,
 		settlementDistance = settlementDistance,

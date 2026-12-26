@@ -624,8 +624,10 @@ test("the picture guide and the briefing are covered on every kind of controls",
 	end
 	for _, isKaiju in { true, false } do
 		for cities = 1, 4 do
-			for _, line in GuideRules.Briefing(isKaiju, cities, "Central City") do
-				ask(line)
+			for _, isRuin in { true, false } do
+				for _, line in GuideRules.Briefing(isKaiju, cities, "Central City", isRuin) do
+					ask(line)
+				end
 			end
 		end
 	end
@@ -684,6 +686,7 @@ test("every step the guide can give is covered, whatever the state of the game",
 			kaijuSpotted = pick(true, false),
 			kaijuToCore = pick(100, 400, 3000),
 			hasPower = pick(true, false),
+			isRuin = pick(true, false),
 			coreDistance = pick(50, 900),
 			kaijuName = kind.name,
 			allyName = pick(nil, "Titan Fortress"),
@@ -711,6 +714,8 @@ test("every step the guide can give is covered, whatever the state of the game",
 			coreName = pick(nil, "Arc Power Plant"),
 			coreDistance = pick(150, 900),
 			generatorDistance = pick(nil, 150, 900),
+			isRuin = pick(true, false),
+			cityLeft = 0.4,
 			settlementName = pick(nil, "Pinegate"),
 			settlementPosition = somewhere,
 			settlementDistance = pick(20, 900),

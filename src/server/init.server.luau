@@ -34,6 +34,7 @@ local FallGuard = require(script.World.FallGuard)
 local HatchlingBody = require(script.World.HatchlingBody)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LivingWorldService = require(script.Services.LivingWorldService)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
@@ -423,6 +424,9 @@ local turretPlacementService =
 modularDestructionService:SetClosedProvider(function()
 	return cityCoreService:IsKaijuYoung()
 end)
+cityCoreService:SetCityFallsCallback(function(center, radius)
+	modularDestructionService:ToppleNear(center, radius)
+end)
 local supplyDropService = SupplyDropService.new(roundService, economyService, function(cityId)
 	return cityCoreService:IsCityStanding(cityId)
 end, function()
@@ -597,6 +601,13 @@ roundService:SetHooks({
 			return math.random(count)
 		end)
 		MapRoster.SetInPlay(currentMap)
+		local modes = {}
+		for _, player in PlayerReadiness.GetReady() do
+			table.insert(modes, GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).id)
+		end
+		GameMode.SetInPlay(GameMode.Winner(modes, function(count)
+			return math.random(count)
+		end))
 		kaijuService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
 		supplyDropService:Clear()
@@ -783,6 +794,7 @@ local function play(player: Player, choice: { [any]: any })
 		return
 	end
 	player:SetAttribute(MapRoster.VoteAttribute, map.id)
+	player:SetAttribute(GameMode.VoteAttribute, GameMode.Get(choice.mode).id)
 	if wouldDefend then
 		local city = if type(choice.city) == "string"
 			then CityCoreContract.GetDefinition(choice.city)

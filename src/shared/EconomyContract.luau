@@ -126,7 +126,7 @@ EconomyContract.Evolutions = table.freeze({
 		id = "jug_core_feast",
 		branch = "Juggernaut",
 		title = "Core Feast",
-		description = "Break a core: heal 35% and gain 400 max health",
+		description = "Beat a city: heal 35% and gain 400 max health",
 	}),
 	table.freeze({
 		id = "mob_stride",

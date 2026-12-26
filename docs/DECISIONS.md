@@ -693,3 +693,13 @@ Basis: direct stakeholder feedback that streets feel narrow, above all downtown.
 For speed, one fight in Central City was profiled in Studio on an M5 MacBook at 1080p, quality 10. Drawing the buildings that stand in front of the camera as see-through took about 40% of graphics time: with them hidden the same view went from 39 to 50 frames a second. They now keep only their core parts. Client scripts took about 5 ms a frame; the gun, vehicle, missile and shield controllers now skip frames for what is far away, which cut gun effects from 34 to 13 ms per second and vehicles from 40 to 26.
 
 Not measured: a real PS5 or iPad. Sample size: one machine, one place in one city. Review when the family plays version 34 on both.
+
+## 2026-12-26 — Total Destruction, a second game mode
+
+- **Basis:** the owner asked for a mode where cores are ordinary buildings and the kaiju has to destroy the whole city, picked in the vote. That players want it is a hypothesis.
+- **Most of a city, not every last hut.** A city falls at 60% to 80% flat, less for a big one, and the rest comes down with it. Looking for the last shed in a 262-building city is not fun, and the ending is the best sight in the game. The screens say "flatten the city" and show how much is left.
+- **Falling buildings hurt their neighbours** and each city adds a minute to the clock, because one kaiju and a big city need it. `tests/lune/city_ruin.luau` flattens all eight cities on paper: a kaiju that never misses and is never stopped needs one to two minutes for each.
+- **The commander's repair covers the city,** as there is no one thing to stand beside.
+- **The first evolution is still needed.** Without it the kaiju could walk straight in again, the fault the owner found in version 32.
+- **Tested so far:** one scripted round as kaiju and one as commander in Studio on Storm Island. No people have played it.
+- **Provisional.** Measures: which game wins the vote, the share of rounds each side wins, minutes for each city, and how often the clock decides. If the clock ends more than a third of rounds, lower the share before adding time.

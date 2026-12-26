@@ -1,6 +1,6 @@
 --!strict
 
--- What comes up on the pad that starts a game: vote for a map, pick a side, and then
+-- What comes up on the pad that starts a game: vote for a map and a mode, pick a side, and then
 -- which kaiju to be or which city to command. One question at a time, one press each, and nothing is
 -- sent until the last of them is answered.
 local Players = game:GetService("Players")
@@ -10,6 +10,7 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local CityCards = require(script.Parent.Parent.CityCards)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InputKind = require(script.Parent.Parent.InputKind)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
@@ -25,7 +26,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local player = Players.LocalPlayer
 local COLOR = UiKit.Color
 
-type Step = "Map" | "Side" | "Kaiju" | "City"
+type Step = "Map" | "Mode" | "Side" | "Kaiju" | "City"
 type Option = {
 	id: string,
 	name: string,
@@ -46,19 +47,21 @@ type Card = {
 }
 
 -- The last question depends on the side.
-local STEPS = table.freeze({ "Map", "Side", "Kaiju" }) :: { Step }
-local COMMANDER_STEPS = table.freeze({ "Map", "Side", "City" }) :: { Step }
+local STEPS = table.freeze({ "Map", "Mode", "Side", "Kaiju" }) :: { Step }
+local COMMANDER_STEPS = table.freeze({ "Map", "Mode", "Side", "City" }) :: { Step }
 local TITLE = table.freeze({
 	Map = "WHERE SHALL WE PLAY?",
+	Mode = "HOW SHALL WE PLAY?",
 	Side = "WHICH SIDE ARE YOU ON?",
 	Kaiju = "PICK YOUR KAIJU",
 	City = "WHICH CITY WILL YOU DEFEND?",
 }) :: { [Step]: string }
 local HINT = table.freeze({
 	Map = "The map with the most votes wins.",
+	Mode = "The mode with the most votes wins.",
 	Side = "One kaiju against all the commanders.",
 	Kaiju = "If more than one player wants to be the kaiju, one of them is picked at random.",
-	City = "While its core stands, a city helps the whole team.",
+	City = "While a city stands, it helps the whole team.",
 }) :: { [Step]: string }
 
 local WIDTH, HEIGHT = 960, 540
@@ -71,22 +74,37 @@ local gui: ScreenGui? = nil
 local pad: any = nil
 local step: Step = "Map"
 local marked = 1
-local choice = { map = MapRoster.Default.id, side = "Kaiju", kaiju = "", city = "" }
+local choice = {
+	map = MapRoster.Default.id,
+	mode = GameMode.Default.id,
+	side = "Kaiju",
+	kaiju = "",
+	city = "",
+}
+-- What each mode looks like on its card.
+local MODE_IMAGE = table.freeze({
+	cores = TutorialRules.Images.core,
+	ruin = TutorialRules.Images.smash,
+}) :: { [string]: string }
 local rounds: any = nil
 local render: () -> () = function() end
 
-local function votesFor(mapId: string): number
+local function votesFor(attribute: string, id: string): number
 	local votes = 0
 	for _, other in Players:GetPlayers() do
 		if
 			LobbyContract.IsQueued(other)
 			and other ~= player
-			and other:GetAttribute(MapRoster.VoteAttribute) == mapId
+			and other:GetAttribute(attribute) == id
 		then
 			votes += 1
 		end
 	end
 	return votes
+end
+
+local function voteWords(votes: number): string?
+	return if votes > 0 then `{votes} {if votes == 1 then "VOTE" else "VOTES"}` else nil
 end
 
 -- Who else has asked for this, as it reads on the card.
@@ -163,25 +181,34 @@ local function options(): { Option }
 	local list = {} :: { Option }
 	if step == "Map" then
 		for _, map in MapRoster.Order do
-			local votes = votesFor(map.id)
+			local votes = votesFor(MapRoster.VoteAttribute, map.id)
 			table.insert(list, {
 				id = map.id,
 				name = string.upper(map.name),
 				detail = map.detail,
 				image = map.image,
 				accent = map.accent,
-				badge = if not map.open
-					then "COMING SOON"
-					elseif votes > 0 then `{votes} {if votes == 1 then "VOTE" else "VOTES"}`
-					else nil,
+				badge = if map.open then voteWords(votes) else "COMING SOON",
 				open = map.open,
+			})
+		end
+	elseif step == "Mode" then
+		for _, mode in GameMode.Order do
+			table.insert(list, {
+				id = mode.id,
+				name = string.upper(mode.name),
+				detail = mode.detail,
+				image = MODE_IMAGE[mode.id],
+				accent = mode.accent,
+				badge = voteWords(votesFor(GameMode.VoteAttribute, mode.id)),
+				open = true,
 			})
 		end
 	elseif step == "Side" then
 		table.insert(list, {
 			id = "Kaiju",
 			name = "BE THE KAIJU",
-			detail = "You are huge. Smash the cities and break their cores.",
+			detail = "You are huge. Grow in the towns, then smash the cities.",
 			image = TutorialRules.Images.smash,
 			accent = TutorialRules.Accent.Kaiju,
 			badge = askedFor(function(other)
@@ -223,6 +250,7 @@ end
 local function markRemembered()
 	local wanted = if step == "Map"
 		then choice.map
+		elseif step == "Mode" then choice.mode
 		elseif step == "Side" then choice.side
 		elseif step == "City" then choice.city
 		else choice.kaiju
@@ -255,6 +283,7 @@ local function finish()
 		remote:FireServer({
 			play = {
 				map = choice.map,
+				mode = choice.mode,
 				side = choice.side,
 				kaiju = if choice.side == "Kaiju" then choice.kaiju else nil,
 				city = if choice.side == "Commander" then choice.city else nil,
@@ -276,6 +305,10 @@ local function pick(index: number)
 	end
 	if step == "Map" then
 		choice.map = option.id
+		Sfx.Play("Click")
+		go("Mode")
+	elseif step == "Mode" then
+		choice.mode = option.id
 		Sfx.Play("Click")
 		go("Side")
 	elseif step == "Side" then
@@ -302,7 +335,7 @@ local function back()
 		ChooserController.Close()
 	else
 		Sfx.Play("Click")
-		go(if step == "Side" then "Map" else "Side")
+		go(if step == "Mode" then "Map" elseif step == "Side" then "Mode" else "Side")
 	end
 end
 
@@ -555,6 +588,7 @@ function ChooserController.Open()
 	gui = made
 	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute))
 	choice.map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)).id
+	choice.mode = GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).id
 	choice.side = LobbyContract.SideOf(player)
 	choice.kaiju = kind.id
 	choice.city = tostring(player:GetAttribute(LobbyContract.Attribute.City) or "")

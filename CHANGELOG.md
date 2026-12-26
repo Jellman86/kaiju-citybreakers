@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Total Destruction, a second way to play, with its own vote.** The PLAY pad now asks for a game as well as a map: Core Attack, as before, or Total Destruction. There the core is one more building, and there is no power station or shield. A city is lost when most of it is flat, 60% to 80% depending on its size, and then the rest comes down with it. A falling building damages its neighbours. Commanders repair their whole city from anywhere in it. Rounds are up to 19 minutes with four cities.
 - **Every gun upgrade is a new weapon.** Twelve new guns, each with its own model, sound and way of firing. The machine gun becomes twin guns, then flak guns whose shells burst among packs. The minigun becomes twin miniguns, then storm guns with spinning barrels that take a moment to get going. The cannon is now artillery: a field gun, a long cannon, then an auto cannon that fires more than a shell a second across half a city. Rocket pods become a rack and then a missile silo: hatches open, six missiles pop up cold, their motors light in the air and they come down on the kaiju. Barrels kick, magazines turn and big guns raise dust.
 - **Vehicles drive like vehicles.** A buggy slides wide in a hard bend and then grips, flies off a crest and lands, squats as it pulls away and rolls in corners. Tracks and wheels raise dust. Ramming a car at speed sends it flying. Driving nose first into a wall turns along it. A gunship pushed into a building climbs over it.
 - **The view swings in behind a buggy or helicopter** when nobody is looking about, and opens up with speed. On a controller R2 and L2 drive a buggy, and the control hints now say so.
@@ -49,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Buildings that fell far from the player vanished. They now sink in dust and leave rubble.
 - **Tank shells went somewhere else than they looked like going.** The server flew them dead straight while players saw them drop. A shell now flies a shallow, fast arc to the exact point under the sights, bursts there and hurts what stands close by. Tanks do 34 a shot (26 before) and siege tanks 100 (80 before), and a direct hit from a siege tank slows the kaiju for a moment.
 - The red KAIJU label lay on top of a kaiju that was close and in plain view, and hid its weak spot. It now goes away then.
 - **On a controller, buggies, helicopters, tanks and gunships would not steer, and the jetpack only jumped.** Roblox's own walking controls took the left stick and Cross before the game could. The game now asks for them first while it needs them.

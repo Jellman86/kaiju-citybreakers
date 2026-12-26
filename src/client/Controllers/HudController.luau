@@ -13,6 +13,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -607,7 +608,12 @@ function HudController:Start()
 					table.insert(lines, `Top Commander: {snapshot.mvpCallouts.TopDefender}`)
 				end
 				if snapshot.mvpCallouts.CoreBreaker then
-					table.insert(lines, `Core Breaker: {snapshot.mvpCallouts.CoreBreaker}`)
+					table.insert(
+						lines,
+						if GameMode.IsRuin()
+							then `City Breaker: {snapshot.mvpCallouts.CoreBreaker}`
+							else `Core Breaker: {snapshot.mvpCallouts.CoreBreaker}`
+					)
 				end
 			end
 			if snapshot.notice then
@@ -626,6 +632,7 @@ function HudController:Start()
 		topBar.frame.Visible = playing
 
 		local cores = snapshot.coreSnapshots or {}
+		local isRuin = GameMode.IsRuin()
 		topBar.coreGauge.Visible = snapshot.phase == "Active" and #cores > 0
 		if topBar.coreGauge.Visible then
 			local coreShare = 0
@@ -657,7 +664,9 @@ function HudController:Start()
 						else string.upper(hit.displayName)}: {math.ceil(coreShare * 100)}%`
 					coreColor = COLOR_AMBER
 				else
-					topBar.coreLabel.Text = `CORES BROKEN: {broken}/{#cores}`
+					topBar.coreLabel.Text = if isRuin
+						then `CITIES FLATTENED: {broken}/{#cores}`
+						else `CORES BROKEN: {broken}/{#cores}`
 					coreShare = broken / #cores
 					coreColor = if broken > 0 then COLOR_AMBER else COLOR_CYAN
 				end
@@ -671,15 +680,16 @@ function HudController:Start()
 					end
 				end
 				if core.state == "Destroyed" then
-					topBar.coreLabel.Text = "YOUR CORE: LOST"
+					topBar.coreLabel.Text = if isRuin then "YOUR CITY: LOST" else "YOUR CORE: LOST"
 					coreColor = COLOR_RED
 				else
-					local target = core.power or core
+					-- A city that has to come down whole has a power station like any other.
+					local target = if core.power and not isRuin then core.power else core
 					coreShare = math.clamp(target.health / math.max(1, target.maxHealth), 0, 1)
-					topBar.coreLabel.Text =
-						`{if core.power then "POWER STATION" else "YOUR CORE"}: {math.ceil(
-							coreShare * 100
-						)}%`
+					topBar.coreLabel.Text = `{if isRuin
+						then "YOUR CITY"
+						elseif core.power then "POWER STATION"
+						else "YOUR CORE"}: {math.ceil(coreShare * 100)}%`
 					coreColor = if coreShare < 0.35
 						then COLOR_RED
 						elseif coreShare < 0.999 then COLOR_AMBER

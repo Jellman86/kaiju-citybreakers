@@ -68,6 +68,8 @@ export type CommanderState = {
 	-- Whether their power station stands. It is what has to be defended until it falls,
 	-- and the core from then on.
 	hasPower: boolean?,
+	-- Total Destruction: no core, and the whole city to hold.
+	isRuin: boolean?,
 	-- From the kaiju to that building, and from the commander to it.
 	kaijuToCore: number?,
 	coreDistance: number?,
@@ -110,6 +112,9 @@ export type KaijuState = {
 	coreDistance: number?,
 	-- How far the power station that shields that core is, or nil when it is down.
 	generatorDistance: number?,
+	-- Total Destruction, and how much is left of the city it is in.
+	isRuin: boolean?,
+	cityLeft: number?,
 	-- The nearest town or city, and how far its outer buildings are. Only towns count
 	-- until it has evolved.
 	settlementName: string?,
@@ -133,6 +138,7 @@ GuideRules.AlarmMargin = 120
 -- This near and it is hitting the core.
 GuideRules.CoreInReach = 170
 -- Too far from the core to hit whatever is breaking it.
+GuideRules.InOwnCity = 700
 GuideRules.OutOfReach = 330
 -- This near a teammate's core, there is something to shoot at.
 GuideRules.AtTheirSide = 420
@@ -260,7 +266,7 @@ function GuideRules.Commander(state: CommanderState): Step
 	end
 
 	-- What is being defended, so that every line names the same thing.
-	local ward = if state.hasPower then "POWER STATION" else "CORE"
+	local ward = if state.isRuin then "CITY" elseif state.hasPower then "POWER STATION" else "CORE"
 	if alarm then
 		if state.mode == "Turret" then
 			return {
@@ -294,7 +300,11 @@ function GuideRules.Commander(state: CommanderState): Step
 		if (state.coreDistance or 0) > GuideRules.OutOfReach then
 			return {
 				id = "fight",
-				title = `GET TO YOUR {ward}`,
+				-- The marker is on the last building that was hit, so somebody
+				-- can be far from it and still stand in their own city.
+				title = if state.isRuin and state.coreDistance < GuideRules.InOwnCity
+					then `DEFEND YOUR {ward}`
+					else `GET TO YOUR {ward}`,
 				detail = `Follow the YOUR {ward} marker. Go up to a vehicle and {lowerFirst(
 					controls.board
 				)} for a fast ride.`,
@@ -556,6 +566,17 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = "BREAK THE POWER STATION",
 			detail = `{controls.smash} next to it. It holds up the core's shield.`,
 		}
+	elseif
+		state.isRuin
+		and not state.isYoung
+		and coreDistance < (if current == "core" then 520 else 430)
+	then
+		return {
+			id = "core",
+			title = "FLATTEN THE CITY",
+			detail = `{controls.smash} next to buildings. One that falls damages the ones beside it!`,
+			progress = 1 - (state.cityLeft or 1),
+		}
 	elseif not state.isYoung and coreDistance < (if current == "core" then 360 else 300) then
 		return {
 			id = "core",
@@ -645,11 +666,16 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		title = `ATTACK {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal})`,
 		detail = if state.generatorDistance
 			then "Follow the blue marker. Break the power station, then the core."
+			elseif
+				state.isRuin
+			then "Follow the blue marker. Flatten every city before time runs out."
 			else "Follow the blue marker. Break every core before time runs out.",
 	}
 	if goal and goal > 0 and inTown then
-		step.detail =
-			`Break buildings to evolve ({math.min(state.energy, goal)}/{goal} energy), then hit the core.`
+		local energy = math.min(state.energy, goal)
+		step.detail = if state.isRuin
+			then `Break buildings to evolve ({energy}/{goal} energy), then flatten a city.`
+			else `Break buildings to evolve ({energy}/{goal} energy), then hit the core.`
 	end
 	return step
 end
@@ -701,7 +727,27 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 end
 
 -- The three lines shown before a round, for whoever is about to play that side.
-function GuideRules.Briefing(isKaiju: boolean, cities: number, place: string): { string }
+function GuideRules.Briefing(
+	isKaiju: boolean,
+	cities: number,
+	place: string,
+	isRuin: boolean?
+): { string }
+	if isRuin then
+		return if isKaiju
+			then {
+				"TOTAL DESTRUCTION! There are no cores. Whole cities have to fall.",
+				"Smash a town for energy and evolve. Then you can attack a city.",
+				"Falling buildings damage the ones beside them. Knock them down in rows!",
+			}
+			else {
+				"TOTAL DESTRUCTION! There are no cores. The kaiju wants your whole city.",
+				"Fight it at the edge of the city, and use REPAIR CITY before damaged buildings fall.",
+				if cities <= 1
+					then `Beat the kaiju, or hold {place} until time runs out.`
+					else "Beat the kaiju, or keep one city standing until time runs out.",
+			}
+	end
 	if isKaiju then
 		return {
 			"Smash a town for energy and evolve. Then you can attack a city.",

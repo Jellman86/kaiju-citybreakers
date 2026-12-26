@@ -11,10 +11,13 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundSnapshot = Types.RoundSnapshot
@@ -69,7 +72,7 @@ function EvacuationController:_syncRepairButton(snapshot: RoundSnapshot?)
 		self._pad = ActionPad.Open("Repair", ActionPad.Priority.Menu, {
 			{
 				id = "repair",
-				label = "REPAIR CORE",
+				label = if GameMode.IsRuin() then "REPAIR CITY" else "REPAIR CORE",
 				keys = { Enum.KeyCode.H },
 				-- Down gives the units their orders. R1 still changes weapon.
 				pad = { Enum.KeyCode.DPadLeft },
@@ -114,8 +117,14 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 	end
 	local damaged = assignedCore ~= nil
 		and assignedCore.state ~= "Destroyed"
-		and (assignedCore.power or assignedCore).health
-			< (assignedCore.power or assignedCore).maxHealth
+		and (
+						-- What has fallen cannot be repaired, only what still stands.
+if GameMode.IsRuin()
+				then assignedCore.mendable == true
+				else (assignedCore.power or assignedCore).health < (
+					assignedCore.power or assignedCore
+				).maxHealth
+		)
 	-- Nothing to repair, nothing to show.
 	repairBtn.Visible = damaged
 	if not damaged or not assignedCore then
@@ -125,12 +134,22 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	-- The power station while it stands, because nothing else can be hurt until then.
 	local target = assignedCore.power or assignedCore
-	local what = if assignedCore.power then "REPAIR STATION" else "REPAIR CORE"
+	local isRuin = GameMode.IsRuin()
+	local city = if isRuin then WorldPlan.CityById(assignedCore.cityId) else nil
+	local what = if isRuin
+		then "REPAIR CITY"
+		elseif assignedCore.power then "REPAIR STATION"
+		else "REPAIR CORE"
 	local wait = (assignedCore.repairReadyAt or 0) - Workspace:GetServerTimeNow()
 	local near = root ~= nil
 		and root:IsA("BasePart")
 		and target.position ~= nil
-		and (root.Position - target.position).Magnitude <= repair.MaxDistance
+		and (
+			if city
+				then ((root.Position - city.center) * Vector3.new(1, 0, 1)).Magnitude
+					<= city.radius + CityRuin.RepairMargin
+				else (root.Position - target.position).Magnitude <= repair.MaxDistance
+		)
 	local label: string
 	local ready = false
 	if wait > 0 then
@@ -268,7 +287,7 @@ function EvacuationController:Start()
 	title.Font = Enum.Font.GothamBlack
 	title.TextSize = 17
 	title.TextColor3 = COLOR_AMBER
-	title.Text = "CORE LOST! PICK A NEW CITY"
+	title.Text = "CITY LOST! PICK A NEW ONE"
 	title.Parent = panel
 
 	local container = Instance.new("Frame")

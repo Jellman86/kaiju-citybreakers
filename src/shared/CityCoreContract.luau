@@ -34,7 +34,7 @@ CityCoreContract.PerkLabel = table.freeze({
 	[CityCoreContract.Perk.TurretOvercharge] = "While it stands, guns fire 20% faster",
 	[CityCoreContract.Perk.EconomyBoost] = "While it stands, cities pay 35% more points",
 	[CityCoreContract.Perk.AirSortieBoost] = "While it stands, vehicles are 25% tougher and free ones return 2x faster",
-	[CityCoreContract.Perk.AegisShield] = "While it stands, cores heal a bit when hit",
+	[CityCoreContract.Perk.AegisShield] = "While it stands, cities heal a bit when hit",
 } :: { [string]: string })
 
 -- The same on a small card.
@@ -42,7 +42,7 @@ CityCoreContract.PerkShort = table.freeze({
 	[CityCoreContract.Perk.TurretOvercharge] = "All guns fire 20% faster",
 	[CityCoreContract.Perk.EconomyBoost] = "All cities earn 35% more points",
 	[CityCoreContract.Perk.AirSortieBoost] = "All vehicles are 25% tougher",
-	[CityCoreContract.Perk.AegisShield] = "All cores heal a bit when hit",
+	[CityCoreContract.Perk.AegisShield] = "All cities heal a bit when hit",
 } :: { [string]: string })
 
 CityCoreContract.ToughVehicles = 1.25

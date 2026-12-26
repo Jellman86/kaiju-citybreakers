@@ -1273,19 +1273,25 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 end
 
 -- Slumped slabs, steel and dust-coloured spoil in the building's own colours.
-function BuildingKit.BuildRubble(plan: BuildingPlan): Built
+-- From far off only a few big slabs, so that a flattened city is a field of ruins and not
+-- of clean tarmac.
+function BuildingKit.BuildRubble(plan: BuildingPlan, isFar: boolean?): Built
 	local builder = makeBuilder(plan, 2)
 	local random = Random.new(plan.seed + 91)
 	local size = plan.size
 	local pile = math.clamp(size.Y * 0.11, 3, 17)
-	local count = math.clamp(math.floor(size.X * size.Z / 130), 6, 16)
+	local count = if isFar
+		then math.clamp(math.floor(size.X * size.Z / 420), 2, 4)
+		else math.clamp(math.floor(size.X * size.Z / 130), 6, 16)
+	local broad = if isFar then 1.9 else 1
 	for index = 1, count do
 		local ring = math.sqrt(random:NextNumber())
 		local angle = random:NextNumber(0, math.pi * 2)
 		local x = math.cos(angle) * ring * size.X * 0.46
 		local z = math.sin(angle) * ring * size.Z * 0.46
 		local height = pile * (1.15 - ring) * random:NextNumber(0.5, 1.1) + 1.5
-		local slab = Vector3.new(random:NextNumber(5, 14), height, random:NextNumber(5, 13))
+		local slab =
+			Vector3.new(random:NextNumber(5, 14) * broad, height, random:NextNumber(5, 13) * broad)
 		local dusty = builder.wall.color:Lerp(rgb(128, 122, 114), random:NextNumber(0.25, 0.7))
 		box(
 			builder,
@@ -1299,6 +1305,9 @@ function BuildingKit.BuildRubble(plan: BuildingPlan): Built
 			dusty,
 			if index % 3 == 0 then Material.Rock else builder.wall.material
 		)
+	end
+	if isFar then
+		return { model = builder.model, parts = builder.parts, core = builder.core }
 	end
 	-- A few lengths of the real wall stick out, so the wreck still reads as the
 	-- building it was. Panels are one-sided, hence the slab behind each.

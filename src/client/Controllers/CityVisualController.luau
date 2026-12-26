@@ -66,6 +66,8 @@ local FALLING_PIECES = 8
 local MAXIMUM_LOOSE_PIECES = 40
 local MAXIMUM_DUSTY_FALLS = 6
 local MAXIMUM_SMOKE_COLUMNS = 12
+-- Beyond this a building that falls is only swapped for its rubble.
+local FAR_FALL_DISTANCE = 2600
 local REDUCED_SMOKE_COLUMNS = 4
 
 -- Lit windows, from the bright start of a round to sunset. The steps are coarse
@@ -333,11 +335,9 @@ function CityVisualController:_applyDetail(record: Record)
 		if record.silhouette then
 			record.silhouette.model.Parent = nil
 		end
-		if detail >= 1 then
-			local rubble = BuildingKit.BuildRubble(record.plan)
-			rubble.model.Parent = folder
-			record.rubble = rubble
-		end
+		local rubble = BuildingKit.BuildRubble(record.plan, detail == 0)
+		rubble.model.Parent = folder
+		record.rubble = rubble
 		return
 	end
 
@@ -507,11 +507,19 @@ function CityVisualController:_collapse(record: Record)
 		return
 	end
 	record.collapsed = true
-	local built = record.built
 	local plan = record.plan
 	local size = plan.size
 	local base = plan.cframe
-	if not built or record.detail <= 0 then
+	-- A far one goes down as the plain shape it is drawn as.
+	local isFar = record.built == nil
+	local built = record.built or record.silhouette
+	if
+		not built
+		or not built.model.Parent
+		or record.detail < 0
+		or (isFar and record.distance > FAR_FALL_DISTANCE)
+	then
+		record.wanted = record.detail
 		self:_applyDetail(record)
 		return
 	end
@@ -528,14 +536,19 @@ function CityVisualController:_collapse(record: Record)
 	local footprint = Vector3.new(size.X * 1.1, 2, size.Z * 1.1)
 	local dustSize = math.clamp(size.Y * 0.22, 12, 44)
 	local reduced = reducedEffects()
-	local dusty = not reduced and dustyFalls < MAXIMUM_DUSTY_FALLS
+	local dusty = not reduced and not isFar and dustyFalls < MAXIMUM_DUSTY_FALLS
 	dustyFalls += 1
 	task.delay(duration, function()
 		dustyFalls -= 1
 	end)
 
 	CameraShake.AddAt(base.Position, 0.35 + size.Y / 320, 520)
-	Sfx.Play(if size.Y > 34 then "Collapse" else "SmallCollapse", base.Position + Vector3.yAxis * 8)
+	if not isFar then
+		Sfx.Play(
+			if size.Y > 34 then "Collapse" else "SmallCollapse",
+			base.Position + Vector3.yAxis * 8
+		)
+	end
 	DustPool.Burst(base * CFrame.new(0, 4, 0), {
 		count = if dusty then 26 else 9,
 		size = dustSize,
@@ -559,7 +572,7 @@ function CityVisualController:_collapse(record: Record)
 	local shed = 0
 	for index = #built.parts, 1, -1 do
 		local part = built.parts[index]
-		if reduced or shed >= FALLING_PIECES or loosePieces >= MAXIMUM_LOOSE_PIECES then
+		if reduced or isFar or shed >= FALLING_PIECES or loosePieces >= MAXIMUM_LOOSE_PIECES then
 			break
 		end
 		if not built.core[part] and part.Size.Magnitude < 42 and random:NextNumber() < 0.4 then
@@ -623,6 +636,11 @@ function CityVisualController:_collapse(record: Record)
 		end
 		record.collapsing = false
 		record.wanted = record.detail
+		if isFar then
+			-- It lies under the ground now, so the next round needs a new one.
+			built.model:Destroy()
+			record.silhouette = nil
+		end
 		self:_applyDetail(record)
 	end)
 end

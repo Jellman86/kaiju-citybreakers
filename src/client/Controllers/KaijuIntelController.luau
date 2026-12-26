@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudScale = require(script.Parent.Parent.HudScale)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -268,7 +269,13 @@ function KaijuIntelController:_watchPower(
 	local health = if core.power then core.power.health else 0
 	local before = self._powerHealth[core.cityId]
 	self._powerHealth[core.cityId] = health
-	if not before or health >= before - 0.01 or core.state == "Destroyed" then
+	if
+		not before
+		or health >= before - 0.01
+		or core.state == "Destroyed"
+		-- It is not hit, but stops being anything special (CityCoreService).
+		or GameMode.IsRuin()
+	then
 		return
 	end
 	local isHome = core.cityId == home
@@ -305,13 +312,21 @@ function KaijuIntelController:_watchGrowth(snapshot: any)
 		if core.power then
 			isYoung = isYoung or core.power.locked == true
 			isOpen = isOpen or core.power.locked ~= true
+		else
+			isOpen = isOpen or core.state ~= "Destroyed"
 		end
 	end
 	if self._wasYoung and isOpen and not isYoung then
 		if PlayerRole.IsKaiju(player) then
 			self:_say("YOU EVOLVED! NOW YOU CAN ATTACK A CITY", GREEN, RANK.Urgent)
 		elseif PlayerRole.IsHuman(player) then
-			self:_say("THE KAIJU EVOLVED! GUARD YOUR POWER STATION", RED, RANK.Urgent)
+			self:_say(
+				if GameMode.IsRuin()
+					then "THE KAIJU EVOLVED! GUARD YOUR CITY"
+					else "THE KAIJU EVOLVED! GUARD YOUR POWER STATION",
+				RED,
+				RANK.Urgent
+			)
 			Sfx.Play("Alarm")
 		end
 		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
@@ -373,17 +388,27 @@ function KaijuIntelController:_watchCores(snapshot: any)
 		local name = string.upper(core.displayName)
 		if health <= 0 then
 			if isKaiju and standing > 0 then
-				self:_say(`CORE BROKEN! {standing} TO GO`, PANEL, RANK.Urgent)
+				self:_say(
+					if GameMode.IsRuin()
+						then `CITY FLATTENED! {standing} TO GO`
+						else `CORE BROKEN! {standing} TO GO`,
+					PANEL,
+					RANK.Urgent
+				)
 			elseif isHuman and standing > 0 and core.cityId ~= home then
 				self:_say(`{name} HAS FALLEN! {standing} LEFT`, RED, RANK.Urgent)
 			end
 		elseif
 			isHuman
-			and core.cityId ~= home
+			and (core.cityId ~= home or GameMode.IsRuin())
 			and now - (self._helpAskedAt[core.cityId] or -math.huge) > HELP_REST_SECONDS
 		then
 			self._helpAskedAt[core.cityId] = now
-			self:_say(`{name} UNDER ATTACK! GO AND HELP`, AMBER, RANK.Teammate)
+			if core.cityId == home then
+				self:_say("YOUR CITY IS UNDER ATTACK!", RED, RANK.Urgent)
+			else
+				self:_say(`{name} UNDER ATTACK! GO AND HELP`, AMBER, RANK.Teammate)
+			end
 			Sfx.Play("Alarm")
 		end
 	end
@@ -400,7 +425,10 @@ function KaijuIntelController:_watchStart(snapshot: any)
 	if isActive then
 		self:_say(
 			if PlayerRole.IsKaiju(player)
-				then "SMASH A TOWN AND EVOLVE! THEN ATTACK A CITY"
+				then (if GameMode.IsRuin()
+					then "TOTAL DESTRUCTION! EVOLVE, THEN FLATTEN CITIES"
+					else "SMASH A TOWN AND EVOLVE! THEN ATTACK A CITY")
+				elseif GameMode.IsRuin() then "TOTAL DESTRUCTION! KEEP YOUR CITY STANDING"
 				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
 			BLUE,
 			RANK.Urgent
@@ -482,7 +510,9 @@ function KaijuIntelController:_countDown(snapshot: any)
 	if left <= LAST_SECONDS and self._countedAt > LAST_SECONDS and left > LAST_SECONDS - 5 then
 		self:_say(
 			if PlayerRole.IsKaiju(player)
-				then "1 MINUTE LEFT! BREAK THE CORES"
+				then (if GameMode.IsRuin()
+					then "1 MINUTE LEFT! FLATTEN THE CITIES"
+					else "1 MINUTE LEFT! BREAK THE CORES")
 				else "1 MINUTE LEFT! HOLD ON",
 			RED,
 			RANK.Urgent

@@ -37,6 +37,8 @@ export type CoreSnapshot = {
 	power: PowerSnapshot?,
 	-- Server time from which this city can be repaired again.
 	repairReadyAt: number?,
+	-- In Total Destruction: whether anything damaged still stands.
+	mendable: boolean?,
 }
 
 export type RoundSnapshot = {
@@ -69,7 +71,7 @@ export type RoundSnapshot = {
 
 export type PlayerSettingsPayload = {
 	-- What somebody chose in the lobby, or that they would rather stay there.
-	play: { map: string, side: string, kaiju: string?, city: string? }?,
+	play: { map: string, mode: string?, side: string, kaiju: string?, city: string? }?,
 	sitOut: boolean?,
 	-- Out of the battle and back to the lobby.
 	leave: boolean?,

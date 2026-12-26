@@ -556,6 +556,21 @@ function ModularDestructionService:DamageChunk(
 	return true
 end
 
+-- Brings down every tower standing here, and nobody's doing.
+function ModularDestructionService:ToppleNear(center: Vector3, radius: number)
+	for _, record in self._towers do
+		local offset = (record.model:GetPivot().Position - center) * Vector3.new(1, 0, 1)
+		if offset.Magnitude < radius then
+			for _, index in record.baseIndices do
+				local chunk = record.chunks[index]
+				if chunk and not record.collapsed then
+					self:DamageChunk(chunk.part, Vector3.yAxis, nil)
+				end
+			end
+		end
+	end
+end
+
 function ModularDestructionService:ResetAll()
 	self._resetGeneration += 1
 	for _, record in self._towers do

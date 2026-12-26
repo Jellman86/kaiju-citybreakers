@@ -17,6 +17,7 @@ local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -373,7 +374,7 @@ end
 
 local function legendText(): string
 	local flyer = if region == WorldPlan.Deep then "Sub" else "Gunship"
-	return `◆ Core    X Lost\n● Gun     ▲ Player\n■ Tank  ✚ {flyer}  ○ Scout  ⌂ Factory`
+	return `◆ City    X Lost\n● Gun     ▲ Player\n■ Tank  ✚ {flyer}  ○ Scout  ⌂ Factory`
 end
 
 -- Draws everything again when a round is on the other map.
@@ -479,7 +480,7 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	local snapshot = self._roundController:GetSnapshot()
 	if snapshot and snapshot.phase == "Active" then
 		for _, core in snapshot.coreSnapshots or {} do
-			if core.power then
+			if core.power and not GameMode.IsRuin() then
 				setMarker(
 					surface,
 					`power_{core.cityId}`,
@@ -700,7 +701,7 @@ function TacticalMapController:_updateCoreRows()
 		row.bar.Set(if destroyed then 0 else fraction, Bar.HealthColor(fraction))
 		local owner = Players:GetPlayerByUserId(core.ownerUserId)
 		row.detail.Text = if destroyed
-			then "Core destroyed"
+			then "City lost"
 			elseif owner then `Defended by {owner.DisplayName}`
 			else "Defended by the computer"
 	end
@@ -793,14 +794,16 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, nu
 				and player:GetAttribute("GuideOff") ~= true
 			if (PlayerRole.IsKaiju(player) and not isTooSoon) or isMine then
 				-- The power station first, because nothing gets through until it is down.
-				local position = if core.power then core.power.position else core.position
+				local isRuin = GameMode.IsRuin()
+				local power = if isRuin then nil else core.power
+				local position = if power then power.position else core.position
 				local distance = (position - root.Position).Magnitude
 				if distance < bestDistance then
 					best, bestDistance = position, distance
-					height = if core.power then 50 else 90
-					name = if core.power
+					height = if power then 50 else 90
+					name = if power
 						then (if isMine then "YOUR POWER STATION" else "POWER STATION")
-						elseif isMine then "YOUR CORE"
+						elseif isMine then (if isRuin then "YOUR CITY" else "YOUR CORE")
 						else string.upper(core.displayName)
 				end
 			end
@@ -910,7 +913,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	side.Position = UDim2.new(1, -12, 0, 12)
 	side.BackgroundTransparency = 1
 	side.Parent = panel
-	local heading = text(side, "CORES", 13, COLOR_CYAN)
+	local heading = text(side, "CITIES", 13, COLOR_CYAN)
 	heading.Font = Enum.Font.GothamBlack
 	heading.Size = UDim2.new(1, 0, 0, 20)
 	heading.TextXAlignment = Enum.TextXAlignment.Left

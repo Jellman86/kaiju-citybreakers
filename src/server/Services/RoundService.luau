@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -36,6 +37,10 @@ export type RoundHooks = {
 
 -- Between two looks at who is ready.
 local GATHER_STEP = 0.25
+
+local function winWords(): string
+	return if GameMode.IsRuin() then "Every city is flat!" else "Every core is down!"
+end
 
 local RoundService = {}
 RoundService.__index = RoundService
@@ -116,7 +121,10 @@ function RoundService:_buildMvpCallouts(): { [string]: string }
 		end
 	end
 	if topBreakerId then
-		local coreWord = if topCores == 1 then "core" else "cores"
+		local coreWord = if GameMode.IsRuin()
+			then (if topCores == 1 then "city" else "cities")
+			elseif topCores == 1 then "core"
+			else "cores"
 		callouts.CoreBreaker =
 			`{self._playerNames[topBreakerId] or "Kaiju"} ({topCores} {coreWord})`
 	end
@@ -229,7 +237,7 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 		) + 1
 	end
 	if self._hooks and self._hooks.areAllCoresDestroyed() then
-		self:EndRoundEarly("Kaiju", "Every core is down!")
+		self:EndRoundEarly("Kaiju", winWords())
 	else
 		self:PublishState()
 	end
@@ -408,7 +416,7 @@ function RoundService:_readDecision(): boolean
 		return true
 	elseif self._hooks and self._hooks.areAllCoresDestroyed() then
 		self._winnerTeam = "Kaiju"
-		self._winReason = "Every core is down!"
+		self._winReason = winWords()
 		return true
 	end
 	return false
@@ -461,7 +469,9 @@ function RoundService:_runActive(): boolean
 	-- A core that fell in the last quarter second still counts.
 	if self._winnerTeam == "None" and not self:_readDecision() then
 		self._winnerTeam = "Defenders"
-		self._winReason = "Time ran out! A core survived!"
+		self._winReason = if GameMode.IsRuin()
+			then "Time ran out! A city still stands!"
+			else "Time ran out! A core survived!"
 	end
 	if self._hooks and self._hooks.onDecided then
 		self._hooks.onDecided(self._winnerTeam)

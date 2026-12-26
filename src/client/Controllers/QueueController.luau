@@ -13,6 +13,7 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -103,7 +104,9 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = "YOU'RE IN!",
 			accent = COLOR.Cyan,
-			body = `{wishWords()}\n{Say(`Your vote: {map.name}.`)}`,
+			body = `{wishWords()}\n{Say(
+				`Your vote: {map.name}, {GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).name}.`
+			)}`,
 			foot = if snapshot.phase ~= "Countdown"
 				then "Getting ready..."
 				elseif #waitingFor > 0 then `{listOf(waitingFor)} still choosing. {seconds}s`
@@ -159,7 +162,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			title = `YOU ARE {string.upper(kind.name)}!`,
 			accent = kind.accent,
 			body = "",
-			lines = GuideRules.Briefing(true, cities, ""),
+			lines = GuideRules.Briefing(true, cities, "", GameMode.IsRuin()),
 			foot = foot,
 		}
 	elseif PlayerRole.IsHuman(player) then
@@ -168,7 +171,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			then CityCoreContract.GetDefinition(cityId)
 			else nil
 		local place = if city then city.displayName else "your city"
-		local lines = GuideRules.Briefing(false, cities, place)
+		local lines = GuideRules.Briefing(false, cities, place, GameMode.IsRuin())
 		return {
 			title = `YOU DEFEND {string.upper(place)}`,
 			accent = COLOR.Blue,
@@ -237,6 +240,7 @@ function QueueController.PlayAgain()
 		remote:FireServer({
 			play = {
 				map = map.id,
+				mode = GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).id,
 				side = side,
 				kaiju = if side == "Kaiju"
 					then MapRoster.KaijuOn(map, player:GetAttribute(KaijuRoster.ChoiceAttribute)).id

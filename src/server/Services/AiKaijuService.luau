@@ -1042,6 +1042,7 @@ function AiKaijuService:_gatherLocalBuildings(
 	for _, city in cities do
 		local core = if city.station
 			then self._structures[city.station.structureId]
+			elseif city.coreStructureId then self._structures[city.coreStructureId]
 			else self._coreStructureByCity[city.cityId]
 		if core and isStanding(core) and not included[core.id] then
 			included[core.id] = true
@@ -1063,11 +1064,20 @@ function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
 	for _, core in self._cityCoreService:GetSnapshots() do
 		if core.position then
 			local planCity = WorldPlan.CityById(core.cityId)
-			local coreStructure = self._coreStructureByCity[core.cityId]
+			-- With no core to break, whatever stands nearest to it.
+			local ruinTarget = self._cityCoreService:GetRuinTarget(core.cityId)
+			local ruinId = if ruinTarget
+				then ruinTarget:GetAttribute(DestructibleContract.Attribute.StructureId)
+				else nil
+			local coreStructure = if type(ruinId) == "string"
+				then self._structures[ruinId]
+				else self._coreStructureByCity[core.cityId]
 			local stationId = WorldPlan.PowerStationId(core.cityId)
 			table.insert(cities, {
 				cityId = core.cityId,
-				position = core.position,
+				position = if ruinTarget and coreStructure
+					then coreStructure.position
+					else core.position,
 				radius = if planCity then planCity.radius else 340,
 				coreHealth = core.health,
 				coreMaxHealth = core.maxHealth,

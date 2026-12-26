@@ -114,9 +114,9 @@ Saat pertempuran berlangsung, tonton di sini atau lewat teropong.","光るパッ
 ,Computer,,AI player label on battle screen,IA,IA,IA,KI,IA,SI,YZ,AI,AI,AI
 ,{1:translate}  {2:translate},,ARC POWER PLANT  Computer,{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate},{1:translate}  {2:translate}
 ,1  MAP,,Chooser step pill,1  MAPA,1  MAPA,1  CARTE,1  KARTE,1  MAPPA,1  MAPA,1  HARİTA,1  PETA,1  マップ,1  맵
-,2  SIDE,,Chooser step pill,2  BANDO,2  LADO,2  CAMP,2  SEITE,2  LATO,2  STRONA,2  TARAF,2  PIHAK,2  陣営,2  진영
-,3  KAIJU,,Chooser step pill,3  KAIJU,3  KAIJU,3  KAIJU,3  KAIJU,3  KAIJU,3  KAIJU,3  KAIJU,3  KAIJU,3  カイジュウ,3  카이주
-,3  CITY,,Chooser step pill,3  CIUDAD,3  CIDADE,3  VILLE,3  STADT,3  CITTÀ,3  MIASTO,3  ŞEHİR,3  KOTA,3  街,3  도시
+,3  SIDE,,Chooser step pill,3  BANDO,3  LADO,3  CAMP,3  SEITE,3  LATO,3  STRONA,3  TARAF,3  PIHAK,3  陣営,3  진영
+,4  KAIJU,,Chooser step pill,4  KAIJU,4  KAIJU,4  KAIJU,4  KAIJU,4  KAIJU,4  KAIJU,4  KAIJU,4  KAIJU,4  カイジュウ,4  카이주
+,4  CITY,,Chooser step pill,4  CIUDAD,4  CIDADE,4  VILLE,4  STADT,4  CITTÀ,4  MIASTO,4  ŞEHİR,4  KOTA,4  街,4  도시
 ,WHERE SHALL WE PLAY?,,Chooser map title,¿DÓNDE JUGAMOS?,ONDE VAMOS JOGAR?,OÙ JOUE-T-ON ?,WO SPIELEN WIR?,DOVE GIOCHIAMO?,GDZIE GRAMY?,NEREDE OYNAYALIM?,MAIN DI MANA?,どこで戦う？,어디서 싸울까요?
 ,WHICH SIDE ARE YOU ON?,,Chooser side title,¿DE QUÉ LADO ESTÁS?,DE QUE LADO VOCÊ ESTÁ?,QUEL EST TON CAMP ?,AUF WELCHER SEITE BIST DU?,DA CHE PARTE STAI?,PO KTÓREJ STRONIE STAJESZ?,HANGİ TARAFTASIN?,PILIH PIHAKMU,どっちの陣営？,어느 편에 설까요?
 ,PICK YOUR KAIJU,,Chooser kaiju title,ELIGE TU KAIJU,ESCOLHA SEU KAIJU,CHOISIS TON KAIJU,WÄHL DEINEN KAIJU,SCEGLI IL TUO KAIJU,WYBIERZ KAIJU,KAIJU SEÇ,PILIH KAIJU-MU,カイジュウを選ぼう,카이주 선택
@@ -132,7 +132,7 @@ Saat pertempuran berlangsung, tonton di sini atau lewat teropong.","光るパッ
 ,{1:int} VOTE,,1 VOTE,{1:int} VOTO,{1:int} VOTO,{1:int} VOTE,{1:int} STIMME,{1:int} VOTO,{1:int} GŁOS,{1:int} OY,{1:int} SUARA,{1:int}票,{1:int}표
 ,{1:int} VOTES,,2 VOTES,{1:int} VOTOS,{1:int} VOTOS,{1:int} VOTES,{1:int} STIMMEN,{1:int} VOTI,GŁOSY: {1:int},{1:int} OY,{1:int} SUARA,{1:int}票,{1:int}표
 ,BE THE KAIJU,,Side card and tutorial tab,SER EL KAIJU,SER O KAIJU,ÊTRE LE KAIJU,SEI DER KAIJU,FAI IL KAIJU,BĄDŹ KAIJU,KAIJU OL,JADI KAIJU,カイジュウになる,카이주 되기
-,You are huge. Smash the cities and break their cores.,,Kaiju side card,Eres enorme. Destroza las ciudades y rompe sus núcleos.,Você é gigante. Destrua as cidades e quebre os núcleos.,Tu es géant. Écrase les villes et brise leurs cœurs.,Du bist riesig. Zerstöre die Städte und brich ihre Kerne.,Sei enorme. Distruggi le città e spezza i loro nuclei.,Jesteś wielki. Zburz miasta i rozbij ich rdzenie.,Devasasın. Şehirleri yık ve çekirdeklerini kır.,Kamu raksasa. Hancurkan kota dan pecahkan intinya.,キミは巨大モンスター。街を壊してコアを砕け。,거대 몬스터가 되어 도시를 부수고 코어를 깨뜨리세요.
+,"You are huge. Grow in the towns, then smash the cities.",,Kaiju side card,Eres enorme. Crece en los pueblos y luego destroza las ciudades.,Você é gigante. Cresça nas vilas e depois destrua as cidades.,"Tu es géant. Grandis dans les villages, puis écrase les villes.","Du bist riesig. Wachse in den Dörfern, dann zerstöre die Städte.","Sei enorme. Cresci nei paesi, poi distruggi le città.","Jesteś ogromny. Urośnij w miasteczkach, potem zniszcz miasta.","Dev gibisin. Kasabalarda büyü, sonra şehirleri yık.","Kamu raksasa. Tumbuh di desa, lalu hancurkan kota.",きみは巨大だ。町で育ってから街を壊そう。,당신은 거대합니다. 마을에서 성장한 뒤 도시를 부수세요.
 ,BE A COMMANDER,,Side card and tutorial tab,SER COMANDANTE,SER COMANDANTE,ÊTRE COMMANDANT,SEI KOMMANDANT,FAI IL COMANDANTE,BĄDŹ DOWÓDCĄ,KOMUTAN OL,JADI KOMANDAN,司令官になる,지휘관 되기
 ,Jump into the battle on {1:translate} right now!,,Jump into the battle on STORM ISLAND right now!,¡Salta a la batalla en {1:translate} ya mismo!,Entre na batalha em {1:translate} agora mesmo!,Rejoins vite la bataille ({1:translate}) !,Spring jetzt sofort in den Kampf auf {1:translate}!,Buttati subito nella battaglia su {1:translate}!,Wskocz od razu do bitwy na mapie {1:translate}!,Hemen {1:translate} savaşına atla!,Langsung terjun ke pertempuran di {1:translate} sekarang!,今すぐ {1:translate} のバトルへ飛び込もう！,지금 바로 {1:translate} 전투에 뛰어드세요!
 ,"Hold a city with guns, tanks and a jetpack.",,Commander side card,"Defiende una ciudad con cañones, tanques y jetpack.","Defenda uma cidade com canhões, tanques e jetpack.","Défends une ville avec canons, chars et jetpack.","Verteidige eine Stadt mit Geschützen, Panzern und Jetpack.","Difendi una città con cannoni, carri e jetpack.","Broń miasta działami, czołgami i jetpackiem.","Bir şehri toplar, tanklar ve jetpack ile savun.","Pertahankan kota dengan meriam, tank, dan jetpack.",砲台、戦車、ジェットパックで街を守ろう。,"포탑, 탱크, 제트팩으로 도시를 지키세요."
@@ -141,11 +141,11 @@ Saat pertempuran berlangsung, tonton di sini atau lewat teropong.","光るパッ
 ,"While it stands, guns fire 20% faster",,Core perk long,"Mientras resista, los cañones disparan 20% más rápido","Enquanto resistir, canhões atiram 20% mais rápido","Tant qu'elle tient, les canons tirent 20% plus vite","Solange sie steht, feuern Geschütze 20% schneller","Finché resiste, i cannoni sparano il 20% più veloci","Dopóki stoi, działa strzelają 20% szybciej",Ayaktayken toplar %20 daha hızlı ateş eder,"Selama berdiri, meriam menembak 20% lebih cepat",残っている間、砲台の連射が20%アップ,코어 생존 중 포탑 연사 속도 +20%
 ,"While it stands, cities pay 35% more points",,Core perk long,"Mientras resista, las ciudades dan 35% más puntos","Enquanto resistir, cidades dão 35% mais pontos","Tant qu'elle tient, les villes donnent 35% de points en plus","Solange sie steht, geben Städte 35% mehr Punkte","Finché resiste, le città danno il 35% di punti in più","Dopóki stoi, miasta dają 35% więcej punktów",Ayaktayken şehirler %35 daha fazla puan verir,"Selama berdiri, kota memberi 35% lebih banyak poin",残っている間、街の獲得ポイントが35%アップ,코어 생존 중 도시 포인트 획득 +35%
 ,"While it stands, vehicles are 25% tougher and free ones return 2x faster",,Core perk long,"Mientras resista, los vehículos aguantan 25% más y los gratis vuelven 2x más rápido","Enquanto resistir, veículos aguentam 25% mais e os grátis voltam 2x mais rápido","Tant qu'elle tient, les véhicules sont 25% plus solides et les gratuits reviennent 2x plus vite","Solange sie steht, halten Fahrzeuge 25% mehr aus und gratis Fahrzeuge kehren 2x schneller zurück","Finché resiste, i veicoli sono il 25% più resistenti e quelli gratis tornano 2x più veloci","Dopóki stoi, pojazdy są 25% wytrzymalsze, a darmowe wracają 2x szybciej","Ayaktayken araçlar %25 daha sağlam, ücretsizler 2x hızlı döner","Selama berdiri, kendaraan 25% lebih kuat dan yang gratis kembali 2x lebih cepat",残っている間、乗り物の耐久25%アップ・無料機が2倍速く復活,"코어 생존 중 탈것 내구도 +25%, 무료 탈것 2배 빠른 복구"
-,"While it stands, cores heal a bit when hit",,Core perk long,"Mientras resista, los núcleos se curan un poco al recibir daño","Enquanto resistir, núcleos se curam um pouco ao levar dano","Tant qu'elle tient, les cœurs se réparent un peu quand on les touche","Solange sie steht, heilen Kerne bei Treffern leicht","Finché resiste, i nuclei si curano un po' quando colpiti","Dopóki stoi, rdzenie lekko się leczą po trafieniu",Ayaktayken çekirdekler vurulunca biraz iyileşir,"Selama berdiri, inti pulih sedikit saat terkena serangan",残っている間、コアが被弾時に少し回復,코어 생존 중 피격 시 코어 소량 회복
+,"While it stands, cities heal a bit when hit",,Core perk long,"Mientras resista, las ciudades se curan un poco al recibir daño","Enquanto resistir, as cidades se curam um pouco ao levar dano","Tant qu'elle tient, les villes se réparent un peu quand on les touche","Solange sie steht, heilen Städte bei Treffern leicht","Finché resiste, le città si curano un po' quando colpite","Dopóki stoi, miasta lekko się leczą po trafieniu",Ayaktayken şehirler vurulunca biraz iyileşir,"Selama berdiri, kota pulih sedikit saat terkena serangan",残っている間、街が被弾時に少し回復,남아 있는 동안 도시가 맞을 때 조금 회복
 ,All guns fire 20% faster,,Core perk short,Todos los cañones disparan 20% más rápido,Todos os canhões atiram 20% mais rápido,Tous les canons tirent 20% plus vite,Alle Geschütze feuern 20% schneller,Tutti i cannoni sparano il 20% più veloci,Wszystkie działa strzelają 20% szybciej,Tüm toplar %20 daha hızlı ateş eder,Semua meriam menembak 20% lebih cepat,全砲台の連射が20%アップ,모든 포탑 연사 속도 +20%
 ,All cities earn 35% more points,,Core perk short,Todas las ciudades ganan 35% más puntos,Todas as cidades ganham 35% mais pontos,Toutes les villes gagnent 35% de points en plus,Alle Städte bringen 35% mehr Punkte,Tutte le città guadagnano il 35% di punti in più,Wszystkie miasta dają 35% więcej punktów,Tüm şehirler %35 daha fazla puan kazanır,Semua kota mendapat 35% lebih banyak poin,全都市の獲得ポイントが35%アップ,모든 도시 포인트 획득 +35%
 ,All vehicles are 25% tougher,,Core perk short,Todos los vehículos aguantan 25% más,Todos os veículos aguentam 25% mais,Tous les véhicules sont 25% plus solides,Alle Fahrzeuge halten 25% mehr aus,Tutti i veicoli sono il 25% più resistenti,Wszystkie pojazdy są 25% wytrzymalsze,Tüm araçlar %25 daha sağlam olur,Semua kendaraan 25% lebih kuat,全乗り物の耐久が25%アップ,모든 탈것 내구도 +25%
-,All cores heal a bit when hit,,Core perk short,Todos los núcleos se curan al recibir daño,Todos os núcleos se curam ao levar dano,Tous les cœurs se réparent sous les coups,Alle Kerne heilen bei Treffern,Tutti i nuclei si curano quando colpiti,Wszystkie rdzenie leczą się po trafieniu,Tüm çekirdekler vurulunca iyileşir,Semua inti pulih saat terkena serangan,全コアが被弾時に回復,모든 코어 피격 시 회복
+,All cities heal a bit when hit,,Core perk short,Las ciudades se curan al recibir daño,As cidades se curam ao levar dano,Les villes se réparent sous les coups,Alle Städte heilen bei Treffern,Le città si curano quando colpite,Miasta leczą się po trafieniu,Tüm şehirler vurulunca iyileşir,Semua kota pulih saat terkena serangan,全ての街が被弾時に回復,모든 도시 피격 시 회복
 ,WELCOME ABOARD,,Lobby idle queue title,¡BIENVENIDO!,BEM-VINDO!,BIENVENUE À BORD,WILLKOMMEN AN BORD,BENVENUTO A BORDO,WITAMY NA POKŁADZIE,HOŞ GELDİN,SELAMAT DATANG,ようこそ！,환영합니다!
 ,YOU'RE NEXT!,,Queue active round title,¡VAS EN LA PRÓXIMA!,VOCÊ VAI NA PRÓXIMA!,TU ES LE PROCHAIN !,DU BIST ALS NÄCHSTES DRAN!,TOCCA A TE!,JESTEŚ NASTĘPNY!,SIRADA SEN VARSIN!,GILIRANMU BERIKUTNYA!,次に出撃！,다음 차례예요!
 ,A BATTLE IS ON,,Active round spectator title,BATALLA EN CURSO,BATALHA EM ANDAMENTO,PARTIE EN COURS,EIN KAMPF LÄUFT,PARTITA IN CORSO,TRWA BITWA,OYUN DEVAM EDİYOR,PERMAINAN BERLANGSUNG,バトル進行中,전투 진행 중
@@ -237,7 +237,7 @@ Kembali ke lobi dalam {1:int}d.","何か押して続けよう。
 ,A vehicle takes the hits for you. Get in one at your factory.,,Downed tip,Un vehículo recibe los golpes por ti. Súbete a uno en tu fábrica.,Um veículo segura os golpes por você. Pegue um na fábrica.,Un véhicule encaisse pour toi. Prends-en un à l'usine.,Ein Fahrzeug steckt Treffer für dich ein. Hol dir eins in der Fabrik.,Un veicolo incassa i colpi al posto tuo. Prendilo in fabbrica.,Pojazd przyjmuje ciosy za ciebie. Wsiądź w fabryce.,Araç darbeleri senin yerine alır. Fabrikadan birine bin.,Kendaraan menahan serangan untukmu. Naik di pabrikmu.,乗り物はダメージを肩代わりしてくれるよ。工場で乗ろう。,탈것이 대신 공격을 막아 줍니다. 공장에서 타세요.
 ,"Kaiju close in fast. Shoot from far away, or from a rooftop.",,Downed tip,El kaiju se acerca rápido. Dispara de lejos o desde un tejado.,O kaiju chega rápido. Atire de longe ou de um telhado.,Le kaiju approche vite. Tire de loin ou depuis un toit.,Der Kaiju ist schnell da. Schieß aus der Ferne oder von einem Dach.,Il kaiju arriva in fretta. Spara da lontano o da un tetto.,Kaiju szybko podbiega. Strzelaj z daleka albo z dachu.,Kaiju hızla yaklaşır. Uzaktan veya bir çatıdan ateş et.,Kaiju cepat mendekat. Tembak dari jauh atau dari atap.,カイジュウはすぐ迫ってくる。遠くか屋上から撃とう。,카이주는 빨리 다가옵니다. 멀리서나 옥상에서 쏘세요.
 ,Hit the yellow spots for much more damage.,,Downed tip,Dispara a los puntos amarillos para hacer mucho más daño.,Acerte os pontos amarelos para causar muito mais dano.,Touche les points jaunes pour bien plus de dégâts.,Triff die gelben Punkte für viel mehr Schaden.,Colpisci i punti gialli per fare molti più danni.,Trafiaj w żółte punkty po znacznie większe obrażenia.,Çok daha fazla hasar için sarı noktalara vur.,Tembak titik kuning untuk damage jauh lebih besar.,黄色い弱点に当てると大ダメージ！,노란 약점을 맞추면 훨씬 큰 피해를 줍니다.
-,CORE LOST! PICK A NEW CITY,,Evacuation panel title,¡NÚCLEO CAÍDO! ELIGE OTRA CIUDAD,NÚCLEO CAIU! ESCOLHA OUTRA CIDADE,CŒUR PERDU ! CHOISIS UNE VILLE,KERN VERLOREN! WÄHL EINE NEUE STADT,NUCLEO PERSO! SCEGLI UN'ALTRA CITTÀ,RDZEŃ PADŁ! WYBIERZ NOWE MIASTO,ÇEKİRDEK DÜŞTÜ! YENİ ŞEHİR SEÇ,INTI HANCUR! PILIH KOTA BARU,コア陥落！新しい街を選ぼう,코어 파괴! 새 도시를 선택하세요
+,CITY LOST! PICK A NEW ONE,,Evacuation panel title,¡CIUDAD CAÍDA! ELIGE OTRA,CIDADE CAIU! ESCOLHA OUTRA,VILLE PERDUE ! CHOISIS-EN UNE,STADT VERLOREN! WÄHL EINE NEUE,CITTÀ PERSA! SCEGLINE UN'ALTRA,MIASTO PADŁO! WYBIERZ NOWE,ŞEHİR DÜŞTÜ! YENİSİNİ SEÇ,KOTA JATUH! PILIH KOTA BARU,街が陥落！次の街を選ぼう,도시 함락! 새 도시를 고르세요
 ,"JOIN {1:translate}  ({2:int}%)
 While it stands, guns fire 20% faster",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
 Mientras resista, los cañones disparan 20% más rápido","AJUDAR {1:translate}  ({2:int}%)
@@ -275,17 +275,17 @@ Selama berdiri, kendaraan 25% lebih kuat dan yang gratis kembali 2x lebih cepat"
 残っている間、乗り物の耐久25%アップ・無料機が2倍速く復活","{1:translate} 합류  ({2:int}%)
 코어 생존 중 탈것 내구도 +25%, 무료 탈것 2배 빠른 복구"
 ,"JOIN {1:translate}  ({2:int}%)
-While it stands, cores heal a bit when hit",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
-Mientras resista, los núcleos se curan un poco al recibir daño","AJUDAR {1:translate}  ({2:int}%)
-Enquanto resistir, núcleos se curam um pouco ao levar dano","AIDER {1:translate}  ({2:int}%)
-Tant qu'elle tient, les cœurs se réparent un peu quand on les touche","HILF {1:translate}  ({2:int}%)
-Solange sie steht, heilen Kerne bei Treffern leicht","AIUTA {1:translate}  ({2:int}%)
-Finché resiste, i nuclei si curano un po' quando colpiti","POMÓŻ: {1:translate}  ({2:int}%)
-Dopóki stoi, rdzenie lekko się leczą po trafieniu","KATIL: {1:translate}  (%{2:int})
-Ayaktayken çekirdekler vurulunca biraz iyileşir","BANTU {1:translate}  ({2:int}%)
-Selama berdiri, inti pulih sedikit saat terkena serangan","{1:translate} に合流  ({2:int}%)
-残っている間、コアが被弾時に少し回復","{1:translate} 합류  ({2:int}%)
-코어 생존 중 피격 시 코어 소량 회복"
+While it stands, cities heal a bit when hit",,Evacuation button,"UNIRSE A {1:translate}  ({2:int}%)
+Mientras resista, las ciudades se curan un poco al recibir daño","AJUDAR {1:translate}  ({2:int}%)
+Enquanto resistir, as cidades se curam um pouco ao levar dano","AIDER {1:translate}  ({2:int}%)
+Tant qu'elle tient, les villes se réparent un peu quand on les touche","HILF {1:translate}  ({2:int}%)
+Solange sie steht, heilen Städte bei Treffern leicht","AIUTA {1:translate}  ({2:int}%)
+Finché resiste, le città si curano un po' quando colpite","POMÓŻ: {1:translate}  ({2:int}%)
+Dopóki stoi, miasta lekko się leczą po trafieniu","KATIL: {1:translate}  (%{2:int})
+Ayaktayken şehirler vurulunca biraz iyileşir","BANTU {1:translate}  ({2:int}%)
+Selama berdiri, kota pulih sedikit saat terkena serangan","{1:translate} に合流  ({2:int}%)
+残っている間、街が被弾時に少し回復","{1:translate} 합류  ({2:int}%)
+남아 있는 동안 도시가 맞을 때 조금 회복"
 ,REPAIR CORE,,Core repair action,REPARAR NÚCLEO,REPARAR NÚCLEO,RÉPARER CŒUR,KERN REPARIEREN,RIPARA NUCLEO,NAPRAW RDZEŃ,ÇEKİRDEĞİ ONAR,PERBAIKI INTI,コア修理,코어 수리
 ,REPAIR IN {1:int}s,,REPAIR IN 12s,REPARA EN {1:int}s,REPARA EM {1:int}s,RÉPARE DANS {1:int}s,REPARATUR IN {1:int}s,RIPARA TRA {1:int}s,NAPRAWA ZA {1:int}s,ONARIM: {1:int}s,PERBAIKI DALAM {1:int}d,修理まで {1:int}秒,{1:int}초 후 수리
 ,"REPAIR CORE
@@ -728,7 +728,7 @@ KETUK: SERANG","{1:int}/{2:int} ユニット防衛中
 ,Rock armour. Take 25% less damage,,Evolution description,Armadura de roca. Recibes 25% menos daño,Armadura de pedra. Leva 25% menos dano,Armure de roche. Subis 25% de dégâts en moins,Felspanzer. Du nimmst 25% weniger Schaden,Armatura di roccia. Subisci il 25% di danni in meno,Kamienny pancerz. 25% mniej obrażeń,Kaya zırh. %25 daha az hasar al,Zirah batu. Terima 25% lebih sedikit damage,岩の鎧。受けるダメージ -25%,바위 갑옷. 받는 피해 25% 감소
 ,Core Feast,,Evolution title,Festín de Núcleos,Banquete de Núcleos,Festin de Cœurs,Kern-Schmaus,Banchetto di Nuclei,Uczta Rdzeni,Çekirdek Ziyafeti,Santapan Inti,コア捕食,코어 포식
 ,CORE FEAST,,Evolution billboard,FESTÍN DE NÚCLEOS,BANQUETE DE NÚCLEOS,FESTIN DE CŒURS,KERN-SCHMAUS,BANCHETTO DI NUCLEI,UCZTA RDZENI,ÇEKİRDEK ZİYAFETİ,SANTAPAN INTI,コア捕食,코어 포식
-,Break a core: heal 35% and gain 400 max health,,Evolution description,Al romper un núcleo: te curas 35% y ganas 400 de salud máx.,Ao quebrar um núcleo: cura 35% e ganha 400 de vida máx.,Brise un cœur : +35% santé et +400 santé max,Brich einen Kern: heile 35% und +400 max. Leben,Distruggi un nucleo: curi 35% e +400 salute max,Rozbij rdzeń: leczenie 35% i +400 maks. zdrowia,Çekirdek kır: %35 iyileş ve +400 maks can kazan,Hancurkan inti: pulih 35% dan +400 nyawa maks,コア破壊で35%回復＋最大体力 +400,"코어 파괴 시 35% 회복, 최대 체력 +400"
+,Beat a city: heal 35% and gain 400 max health,,Evolution description,Al vencer una ciudad: te curas 35% y ganas 400 de salud máx.,Ao vencer uma cidade: cura 35% e ganha 400 de vida máx.,Bats une ville : +35% santé et +400 santé max,Stadt besiegt: 35% Heilung und +400 max. Leben,Batti una città: curi il 35% e +400 salute max,Pokonaj miasto: leczysz 35% i +400 maks. zdrowia,"Bir şehri yen: %35 iyileş, +400 azami can",Kalahkan kota: pulih 35% dan +400 kesehatan maks,街を倒すと35%回復、最大体力+400,"도시를 무너뜨리면 35% 회복, 최대 체력 +400"
 ,Titanic Stride,,Evolution title,Zancada Titánica,Passo Titânico,Foulée Titanesque,Titanenschritt,Passo Titanico,Krok Tytana,Titan Adımı,Langkah Titan,巨神の歩み,거인의 발걸음
 ,TITANIC STRIDE,,Evolution billboard,ZANCADA TITÁNICA,PASSO TITÂNICO,FOULÉE TITANESQUE,TITANENSCHRITT,PASSO TITANICO,KROK TYTANA,TİTAN ADIMI,LANGKAH TITAN,巨神の歩み,거인의 발걸음
 ,Move 22% faster,,Evolution description,Te mueves 22% más rápido,Anda 22% mais rápido,Déplacement 22% plus rapide,22% schneller bewegen,Ti muovi il 22% più veloce,Ruch o 22% szybszy,%22 daha hızlı hareket et,Bergerak 22% lebih cepat,移動速度 +22%,이동 속도 +22%
@@ -767,59 +767,59 @@ KETUK: SERANG","{1:int}/{2:int} ユニット防衛中
 ,REPAIRING,,Unit health plate,REPARANDO,REPARANDO,RÉPARATION,REPARIERT,RIPARAZIONE,NAPRAWA,ONARILIYOR,MEMPERBAIKI,修理中,수리 중
 ,HEADING TO REPAIR,,Unit health plate,YENDO A REPARAR,INDO REPARAR,VA RÉPARER,FÄHRT ZUR REPARATUR,VA A RIPARARE,JEDZIE DO NAPRAWY,ONARIMA GİDİYOR,MENUJU PERBAIKAN,修理へ移動中,수리하러 이동 중
 ,GETTING AWAY,,Unit health plate,ESCAPANDO,FUGINDO,FUITE,FLIEHT,IN FUGA,UCIECZKA,KAÇIYOR,MENJAUH,離脱中,이탈 중
-,CORES,,Full map side heading,NÚCLEOS,NÚCLEOS,CŒURS,KERNE,NUCLEI,RDZENIE,ÇEKİRDEKLER,INTI,コア,코어
+,CITIES,,Full map side heading,CIUDADES,CIDADES,VILLES,STÄDTE,CITTÀ,MIASTA,ŞEHİRLER,KOTA,街,도시
 ,CLOSE,,Full map close touch,CERRAR,FECHAR,FERMER,ZU,CHIUDI,ZAMKNIJ,KAPAT,TUTUP,閉じる,닫기
 ,CLOSE ({1}),,CLOSE (N),CERRAR ({1}),FECHAR ({1}),FERMER ({1}),SCHLIESSEN ({1}),CHIUDI ({1}),ZAMKNIJ ({1}),KAPAT ({1}),TUTUP ({1}),閉じる ({1}),닫기 ({1})
 ,N  MAP,,Minimap hint keyboard,N  MAPA,N  MAPA,N  CARTE,N  KARTE,N  MAPPA,N  MAPA,N  HARİTA,N  PETA,N  マップ,N  지도
 ,TAP,,Minimap hint touch,TOCAR,TOCAR,TOUCHER,TIPPEN,TOCCA,STUKNIJ,DOKUN,KETUK,タップ,탭
 ,LAST SEEN {1:int}s AGO,,LAST SEEN 12s AGO,VISTO HACE {1:int}s,VISTO HÁ {1:int}s,VU IL Y A {1:int}s,GESEHEN VOR {1:int}s,VISTO {1:int}s FA,WIDZIANY {1:int}s TEMU,{1:int} SN ÖNCE GÖRÜLDÜ,TERLIHAT {1:int}d LALU,{1:int}秒前に目撃,{1:int}초 전 목격
-,Core destroyed,,Map core row destroyed,Núcleo destruido,Núcleo destruído,Cœur détruit,Kern zerstört,Nucleo distrutto,Rdzeń zniszczony,Çekirdek yok oldu,Inti hancur,コア破壊済み,코어 파괴됨
+,City lost,,Map core row destroyed,Ciudad perdida,Cidade perdida,Ville perdue,Stadt verloren,Città persa,Miasto stracone,Şehir düştü,Kota jatuh,街は陥落,도시 함락
 ,Defended by the computer,,Map core row AI,Defendida por la IA,Defendida pela IA,Défendue par l'IA,Verteidigt von KI,Difesa dall'IA,Bronione przez SI,YZ savunuyor,Dijaga oleh AI,AIが防衛中,AI가 방어 중
 ,Defended by {1},,Defended by Alex,Defendida por {1},Defendida por {1},Défendue par {1},Verteidigt von {1},Difesa da {1},Broni: {1},Savunan: {1},Dijaga oleh {1},{1} が防衛中,{1} 방어 중
-,"◆ Core    X Lost
+,"◆ City    X Lost
 ● Gun     ▲ Player
-■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",,Map legend Island,"◆ Núcleo    X Caído
+■ Tank  ✚ Gunship  ○ Scout  ⌂ Factory",,Map legend Island,"◆ Ciudad    X Caído
 ● Cañón     ▲ Jugador
-■ Tanque  ✚ Cañonera  ○ Dron  ⌂ Fábrica","◆ Núcleo    X Caiu
+■ Tanque  ✚ Cañonera  ○ Dron  ⌂ Fábrica","◆ Cidade    X Caiu
 ● Canhão    ▲ Jogador
-■ Tanque  ✚ Nave  ○ Drone  ⌂ Fábrica","◆ Cœur    X Perdu
+■ Tanque  ✚ Nave  ○ Drone  ⌂ Fábrica","◆ Ville    X Perdu
 ● Canon   ▲ Joueur
-■ Char  ✚ Canonnière  ○ Drone  ⌂ Usine","◆ Kern    X Weg
+■ Char  ✚ Canonnière  ○ Drone  ⌂ Usine","◆ Stadt    X Weg
 ● Geschütz ▲ Spieler
-■ Panzer  ✚ Heli  ○ Drohne  ⌂ Fabrik","◆ Nucleo   X Perso
+■ Panzer  ✚ Heli  ○ Drohne  ⌂ Fabrik","◆ Città   X Perso
 ● Cannone  ▲ Giocatore
-■ Carro  ✚ Cannoniera  ○ Drone  ⌂ Fabbrica","◆ Rdzeń   X Padło
+■ Carro  ✚ Cannoniera  ○ Drone  ⌂ Fabbrica","◆ Miasto   X Padło
 ● Działo  ▲ Gracz
-■ Czołg  ✚ Kanonierka  ○ Dron  ⌂ Fabryka","◆ Çekirdek  X Düştü
+■ Czołg  ✚ Kanonierka  ○ Dron  ⌂ Fabryka","◆ Şehir  X Düştü
 ● Top       ▲ Oyuncu
-■ Tank  ✚ Heli  ○ Dron  ⌂ Fabrika","◆ Inti    X Jatuh
+■ Tank  ✚ Heli  ○ Dron  ⌂ Fabrika","◆ Kota    X Jatuh
 ● Meriam  ▲ Pemain
-■ Tank  ✚ Heli  ○ Drone  ⌂ Pabrik","◆ コア    X 陥落
+■ Tank  ✚ Heli  ○ Drone  ⌂ Pabrik","◆ 街    X 陥落
 ● 砲台    ▲ プレイヤー
-■ 戦車  ✚ ガンシップ  ○ 偵察  ⌂ 工場","◆ 코어    X 함락
+■ 戦車  ✚ ガンシップ  ○ 偵察  ⌂ 工場","◆ 도시    X 함락
 ● 포탑    ▲ 플레이어
 ■ 탱크  ✚ 건십  ○ 정찰  ⌂ 공장"
-,"◆ Core    X Lost
+,"◆ City    X Lost
 ● Gun     ▲ Player
-■ Tank  ✚ Sub  ○ Scout  ⌂ Factory",,Map legend Deep,"◆ Núcleo    X Caído
+■ Tank  ✚ Sub  ○ Scout  ⌂ Factory",,Map legend Deep,"◆ Ciudad    X Caído
 ● Cañón     ▲ Jugador
-■ Tanque  ✚ Sub  ○ Dron  ⌂ Fábrica","◆ Núcleo    X Caiu
+■ Tanque  ✚ Sub  ○ Dron  ⌂ Fábrica","◆ Cidade    X Caiu
 ● Canhão    ▲ Jogador
-■ Tanque  ✚ Sub  ○ Drone  ⌂ Fábrica","◆ Cœur    X Perdu
+■ Tanque  ✚ Sub  ○ Drone  ⌂ Fábrica","◆ Ville    X Perdu
 ● Canon   ▲ Joueur
-■ Char  ✚ Sub  ○ Drone  ⌂ Usine","◆ Kern    X Weg
+■ Char  ✚ Sub  ○ Drone  ⌂ Usine","◆ Stadt    X Weg
 ● Geschütz ▲ Spieler
-■ Panzer  ✚ U-Boot  ○ Drohne  ⌂ Fabrik","◆ Nucleo   X Perso
+■ Panzer  ✚ U-Boot  ○ Drohne  ⌂ Fabrik","◆ Città   X Perso
 ● Cannone  ▲ Giocatore
-■ Carro  ✚ Sub  ○ Drone  ⌂ Fabbrica","◆ Rdzeń   X Padło
+■ Carro  ✚ Sub  ○ Drone  ⌂ Fabbrica","◆ Miasto   X Padło
 ● Działo  ▲ Gracz
-■ Czołg  ✚ Łódź  ○ Dron  ⌂ Fabryka","◆ Çekirdek  X Düştü
+■ Czołg  ✚ Łódź  ○ Dron  ⌂ Fabryka","◆ Şehir  X Düştü
 ● Top       ▲ Oyuncu
-■ Tank  ✚ Denizaltı  ○ Dron  ⌂ Fabrika","◆ Inti    X Jatuh
+■ Tank  ✚ Denizaltı  ○ Dron  ⌂ Fabrika","◆ Kota    X Jatuh
 ● Meriam  ▲ Pemain
-■ Tank  ✚ Selam  ○ Drone  ⌂ Pabrik","◆ コア    X 陥落
+■ Tank  ✚ Selam  ○ Drone  ⌂ Pabrik","◆ 街    X 陥落
 ● 砲台    ▲ プレイヤー
-■ 戦車  ✚ 潜水艦  ○ 偵察  ⌂ 工場","◆ 코어    X 함락
+■ 戦車  ✚ 潜水艦  ○ 偵察  ⌂ 工場","◆ 도시    X 함락
 ● 포탑    ▲ 플레이어
 ■ 탱크  ✚ 잠수함  ○ 정찰  ⌂ 공장"
 ,Tap FIRE,,Touch shoot,Toca DISPARAR,Toque em ATIRAR,Touche TIRER,Tipp FEUER,Tocca SPARA,Stuknij STRZAŁ,ATEŞ tuşuna dokun,Ketuk TEMBAK,「射撃」をタップ,'발사' 탭
@@ -1007,8 +1007,8 @@ town.station_nine,Station Nine,,,Estación Nueve,Estação Nove,Station Neuf,Sta
 ,"Drive tanks, fly to rooftops, shoot the kaiju's yellow spots.",,,"Conduce tanques, vuela a los tejados y dispara a los puntos amarillos del kaiju.","Dirija tanques, voe até telhados e atire nos pontos amarelos do kaiju.","Conduis des chars, vole sur les toits, tire sur les points jaunes du kaiju.","Fahr Panzer, flieg auf Dächer, schieß auf die gelben Punkte des Kaiju.","Guida carri, vola sui tetti, spara ai punti gialli del kaiju.","Prowadź czołgi, leć na dachy, strzelaj w żółte punkty kaiju.","Tank sür, çatılara uç, kaiju'nun sarı noktalarına ateş et.","Kemudikan tank, terbang ke atap, tembak titik kuning kaiju.",戦車に乗り、屋上へ飛び、カイジュウの黄色い弱点を撃とう。,탱크를 몰고 옥상으로 날아 카이주의 노란 약점을 쏘세요.
 ,"Beat the kaiju, or hold {1:translate} until time runs out.",,,"Vence al kaiju, o defiende {1:translate} hasta que se acabe el tiempo.","Derrote o kaiju, ou segure {1:translate} até o tempo acabar.","Bats le kaiju, ou tiens {1:translate} jusqu'à la fin du chrono.","Besiege den Kaiju, oder halte {1:translate} bis die Zeit abläuft.","Batti il kaiju, o difendi {1:translate} fino alla fine.",Pokonaj kaiju albo utrzymaj miasto {1:translate} do końca czasu.,Kaiju'yu yen ya da süre bitene kadar {1:translate} ayakta kalsın.,"Kalahkan kaiju, atau pertahankan {1:translate} sampai waktu habis.",カイジュウを倒すか、時間まで {1:translate} を守り抜こう。,카이주를 쓰러뜨리거나 끝까지 {1:translate} 방어에 성공하세요.
 ,LEFT STICK: move   {1}: choose   {2}: back,,,LEFT STICK: mover   {1}: elegir   {2}: volver,LEFT STICK: mover   {1}: escolher   {2}: voltar,LEFT STICK : bouger   {1} : choisir   {2} : retour,LEFT STICK: bewegen   {1}: wählen   {2}: zurück,LEFT STICK: muovi   {1}: scegli   {2}: indietro,LEFT STICK: ruch   {1}: wybierz   {2}: wstecz,LEFT STICK: hareket   {1}: seç   {2}: geri,LEFT STICK: gerak   {1}: pilih   {2}: kembali,LEFT STICK: 移動   {1}: 決定   {2}: 戻る,LEFT STICK: 이동   {1}: 선택   {2}: 뒤로
-,"While its core stands, a city helps the whole team.",,,Cada ciudad ayuda a todo el equipo mientras su núcleo siga en pie.,Cada cidade ajuda o time todo enquanto seu núcleo resistir.,Chaque ville aide toute l'équipe tant que son cœur tient.,"Jede Stadt hilft dem ganzen Team, solange ihr Kern steht.",Ogni città aiuta tutta la squadra finché il nucleo resiste.,"Każde miasto wspiera całą drużynę, dopóki stoi jego rdzeń.",Çekirdeği ayakta duran her şehir takıma güç verir.,Setiap kota membantu seluruh tim selama intinya berdiri.,コアが残る街はチーム全員を強化するよ。,코어가 남은 도시는 팀 전체를 강화합니다.
-,Your vote: {1:translate}.,,,Tu voto: {1:translate}.,Seu voto: {1:translate}.,Ton vote : {1:translate}.,Deine Stimme: {1:translate}.,Il tuo voto: {1:translate}.,Twój głos: {1:translate}.,Senin oyun: {1:translate}.,Pilihan peta: {1:translate}.,投票：{1:translate},투표 맵: {1:translate}.
+,"While a city stands, it helps the whole team.",,,Cada ciudad ayuda a todo el equipo mientras siga en pie.,Cada cidade ajuda o time todo enquanto resistir.,Chaque ville aide toute l'équipe tant qu'elle tient.,"Jede Stadt hilft dem ganzen Team, solange sie steht.",Ogni città aiuta tutta la squadra finché resiste.,"Każde miasto wspiera całą drużynę, dopóki stoi.",Ayakta duran her şehir takıma güç verir.,Setiap kota membantu seluruh tim selama berdiri.,残っている街はチーム全員を強化するよ。,남아 있는 도시는 팀 전체를 강화합니다.
+,"Your vote: {1:translate}, {2:translate}.",,,"Tu voto: {1:translate}, {2:translate}.","Seu voto: {1:translate}, {2:translate}.","Ton vote : {1:translate}, {2:translate}.","Deine Stimme: {1:translate}, {2:translate}.","Il tuo voto: {1:translate}, {2:translate}.","Twój głos: {1:translate}, {2:translate}.","Senin oyun: {1:translate}, {2:translate}.","Pilihan peta: {1:translate}, {2:translate}.",投票：{1:translate}、{2:translate},"투표 맵: {1:translate}, {2:translate}."
 ,"{1} wants to be the kaiju too, so one of you is picked at random.",,,"{1} también quiere ser el kaiju, así que uno sale al azar.","{1} também quer ser o kaiju, então um de vocês será sorteado.",{1} veut aussi être le kaiju : l'un de vous sera tiré au sort.,"{1} will auch der Kaiju sein, also entscheidet das Los.",Anche {1} vuole essere il kaiju: uno di voi verrà estratto a caso.,"{1} też chce być kaiju, więc wylosujemy jedno z was.","{1} da kaiju olmak istiyor, bu yüzden kura çekilecek.","{1} juga ingin jadi kaiju, jadi salah satu akan diundi.",{1} もカイジュウ希望なので、抽選で決まるよ。,{1} 님도 카이주를 원해서 한 명이 추첨돼요.
 ,"{1} want to be the kaiju too, so one of you is picked at random.",,,"{1} también quieren ser el kaiju, así que uno sale al azar.","{1} também querem ser o kaiju, então um de vocês será sorteado.",{1} veulent aussi être le kaiju : l'un de vous sera tiré au sort.,"{1} wollen auch der Kaiju sein, also entscheidet das Los.",Anche {1} vogliono essere il kaiju: uno di voi verrà estratto a caso.,"{1} też chcą być kaiju, więc wylosujemy jedno z was.","{1} da kaiju olmak istiyor, bu yüzden kura çekilecek.","{1} juga ingin jadi kaiju, jadi salah satu akan diundi.",{1} もカイジュウ希望なので、抽選で決まるよ。,{1} 님들도 카이주를 원해서 한 명이 추첨돼요.
 ,{1} drew {2:translate}.,,,{2:translate} le tocó a {1}.,{1} tirou {2:translate} no sorteio.,{1} a tiré {2:translate}.,{2:translate} ging per Los an {1}.,{1} ha pescato {2:translate}.,{2:translate}: wylosowane dla {1}.,{2:translate} kurada {1} oyuncusuna çıktı.,{2:translate} diundi untuk {1}.,抽選で {2:translate} は {1} の担当になったよ。,추첨 결과 {2:translate}: {1} 담당.
@@ -1273,3 +1273,98 @@ KELUAR DULU","発電所修理
 ,Missile silo,Gun name,,Silo de misiles,Silo de mísseis,Silo à missiles,Raketensilo,Silo missilistico,Silos rakietowy,Füze silosu,Silo misil,ミサイルサイロ,미사일 사일로
 ,MISSILE SILO,Gun name (upper),,SILO DE MISILES,SILO DE MÍSSEIS,SILO À MISSILES,RAKETENSILO,SILO MISSILISTICO,SILOS RAKIETOWY,FÜZE SİLOSU,SILO MISIL,ミサイルサイロ,미사일 사일로
 ,Upgrade: {1:translate} ({2:int}),Prompt on a gun; the name of the next one and what it costs,Upgrade: Twin guns (120),Mejorar: {1:translate} ({2:int}),Melhorar: {1:translate} ({2:int}),Améliorer : {1:translate} ({2:int}),Ausbauen: {1:translate} ({2:int}),Potenzia: {1:translate} ({2:int}),Ulepsz: {1:translate} ({2:int}),Geliştir: {1:translate} ({2:int}),Tingkatkan: {1:translate} ({2:int}),強化：{1:translate}（{2:int}）,강화: {1:translate} ({2:int})
+,REPAIR CITY,Total Destruction; city repair,,REPARAR CIUDAD,REPARAR CIDADE,RÉPARER LA VILLE,STADT REPARIEREN,RIPARA CITTÀ,NAPRAW MIASTO,ŞEHRİ ONAR,PERBAIKI KOTA,街を修理,도시 수리
+,"REPAIR CITY
+NEEDS {1:int} POINTS",Total Destruction; city repair,,"REPARAR CIUDAD
+NECESITA {1:int} PUNTOS","REPARAR CIDADE
+PRECISA DE {1:int} PONTOS","RÉPARER LA VILLE
+COÛTE {1:int} POINTS","STADT REPARIEREN
+KOSTET {1:int} PUNKTE","RIPARA CITTÀ
+SERVONO {1:int} PUNTI","NAPRAW MIASTO
+KOSZT: {1:int} PKT","ŞEHRİ ONAR
+{1:int} PUAN LAZIM","PERBAIKI KOTA
+BUTUH {1:int} POIN","街を修理
+{1:int} ポイント必要","도시 수리
+{1:int} 포인트 필요"
+,"REPAIR CITY
+GET CLOSER TO IT",Total Destruction; city repair,,"REPARAR CIUDAD
+ACÉRCATE MÁS","REPARAR CIDADE
+CHEGUE MAIS PERTO","RÉPARER LA VILLE
+APPROCHE-TOI","STADT REPARIEREN
+GEH NÄHER RAN","RIPARA CITTÀ
+AVVICINATI","NAPRAW MIASTO
+PODEJDŹ BLIŻEJ","ŞEHRİ ONAR
+DAHA YAKLAŞ","PERBAIKI KOTA
+DEKATI LAGI","街を修理
+もっと近づこう","도시 수리
+더 가까이 가세요"
+,"REPAIR CITY
+GET OUT FIRST",Total Destruction; city repair,,"REPARAR CIUDAD
+BAJA PRIMERO","REPARAR CIDADE
+SAIA DO VEÍCULO","RÉPARER LA VILLE
+SORS D'ABORD","STADT REPARIEREN
+STEIG ERST AUS","RIPARA CITTÀ
+SCENDI PRIMA","NAPRAW MIASTO
+NAJPIERW WYSIĄDŹ","ŞEHRİ ONAR
+ÖNCE ARAÇTAN İN","PERBAIKI KOTA
+KELUAR DULU","街を修理
+先に降りよう","도시 수리
+먼저 내리세요"
+,"REPAIR CITY
+{1:int} POINTS",Total Destruction; city repair,,"REPARAR CIUDAD
+{1:int} PUNTOS","REPARAR CIDADE
+{1:int} PONTOS","RÉPARER LA VILLE
+{1:int} POINTS","STADT REPARIEREN
+{1:int} PUNKTE","RIPARA CITTÀ
+{1:int} PUNTI","NAPRAW MIASTO
+{1:int} PUNKTÓW","ŞEHRİ ONAR
+{1:int} PUAN","PERBAIKI KOTA
+{1:int} POIN","街を修理
+{1:int} ポイント","도시 수리
+{1:int} 포인트"
+,"{1}: REPAIR CITY
+{2:int} POINTS",Total Destruction; city repair,,"{1}: REPARAR CIUDAD
+{2:int} PUNTOS","{1}: REPARAR CIDADE
+{2:int} PONTOS","{1} : RÉPARER LA VILLE
+{2:int} POINTS","{1}: STADT REPARIEREN
+{2:int} PUNKTE","{1}: RIPARA CITTÀ
+{2:int} PUNTI","{1}: NAPRAW MIASTO
+{2:int} PUNKTÓW","{1}: ŞEHRİ ONAR
+{2:int} PUAN","{1}: PERBAIKI KOTA
+{2:int} POIN","{1}: 街を修理
+{2:int} ポイント","{1}: 도시 수리
+{2:int} 포인트"
+,Follow the YOUR CITY marker. Go up to a vehicle and {1:translate} for a fast ride.,Guide; Total Destruction,,Sigue la marca TU CIUDAD. Acércate a un vehículo y {1:translate} para ir rápido.,Siga a marca SUA CIDADE. Chegue num veículo e {1:translate} para ir rápido.,Suis le repère TA VILLE. Va vers un véhicule et {1:translate} pour aller vite.,"Folge der Markierung DEINE STADT. Geh zu einem Fahrzeug und {1:translate}, dann bist du schnell da.",Segui il segnale LA TUA CITTÀ. Vai a un veicolo e {1:translate} per andare veloce.,"Idź za znacznikiem TWOJE MIASTO. Podejdź do pojazdu i {1:translate}, by jechać szybko.",ŞEHRİN işaretini izle. Hızlı gitmek için bir araca yaklaş ve {1:translate}.,Ikuti penanda KOTAMU. Dekati kendaraan dan {1:translate} untuk melaju cepat.,自分の街のマーカーへ向かおう。乗り物のそばで乗ると速いよ（{1:translate}）。,내 도시 표시를 따라가세요. 탈것 옆에서 타면 빨라요({1:translate}).
+,2  MODE,Chooser step pill,,2  MODO,2  MODO,2  MODE,2  MODUS,2  MODO,2  TRYB,2  MOD,2  MODE,2  モード,2  모드
+,HOW SHALL WE PLAY?,Chooser mode title,,¿CÓMO JUGAMOS?,COMO VAMOS JOGAR?,COMMENT JOUE-T-ON ?,WIE SPIELEN WIR?,COME GIOCHIAMO?,JAK GRAMY?,NASIL OYNAYALIM?,MAU MAIN CARA APA?,どう戦う？,어떻게 싸울까요?
+,The mode with the most votes wins.,Chooser mode hint,,Gana el modo con más votos.,O modo com mais votos vence.,Le mode avec le plus de votes gagne.,Der Modus mit den meisten Stimmen gewinnt.,Vince la modalità con più voti.,Wygrywa tryb z największą liczbą głosów.,En çok oy alan mod kazanır.,Mode dengan suara terbanyak menang.,一番票の多いモードに決まるよ。,가장 많은 표를 받은 모드로 정해집니다.
+,Core Attack,Mode name,,Ataque al núcleo,Ataque ao núcleo,Attaque des cœurs,Kernangriff,Assalto ai nuclei,Atak na rdzenie,Çekirdek saldırısı,Serangan inti,コアアタック,코어 공격
+,CORE ATTACK,Mode card,,ATAQUE AL NÚCLEO,ATAQUE AO NÚCLEO,ATTAQUE DES CŒURS,KERNANGRIFF,ASSALTO AI NUCLEI,ATAK NA RDZENIE,ÇEKİRDEK SALDIRISI,SERANGAN INTI,コアアタック,코어 공격
+,Total Destruction,Mode name,,Destrucción total,Destruição total,Destruction totale,Totale Zerstörung,Distruzione totale,Totalne zniszczenie,Tam yıkım,Hancurkan semua,全面破壊,완전 파괴
+,TOTAL DESTRUCTION,Mode card,,DESTRUCCIÓN TOTAL,DESTRUIÇÃO TOTAL,DESTRUCTION TOTALE,TOTALE ZERSTÖRUNG,DISTRUZIONE TOTALE,TOTALNE ZNISZCZENIE,TAM YIKIM,HANCURKAN SEMUA,全面破壊,완전 파괴
+,Each city has one glowing core. Break them all to win.,Mode card,,Cada ciudad tiene un núcleo brillante. Rómpelos todos para ganar.,Cada cidade tem um núcleo brilhante. Quebre todos para vencer.,Chaque ville a un cœur brillant. Brise-les tous pour gagner.,"Jede Stadt hat einen leuchtenden Kern. Zerstöre alle, um zu gewinnen.",Ogni città ha un nucleo luminoso. Rompili tutti per vincere.,"Każde miasto ma świecący rdzeń. Rozbij wszystkie, by wygrać.",Her şehrin parlayan bir çekirdeği var. Kazanmak için hepsini kır.,Tiap kota punya satu inti bercahaya. Hancurkan semua untuk menang.,街ごとに光るコアが1つ。全部壊せば勝ち。,도시마다 빛나는 코어가 하나씩. 모두 부수면 승리!
+,No cores. The kaiju has to flatten whole cities!,Mode card,,Sin núcleos. ¡El kaiju tiene que arrasar ciudades enteras!,Sem núcleos. O kaiju tem que arrasar cidades inteiras!,Pas de cœurs. Le kaiju doit raser des villes entières !,Keine Kerne. Der Kaiju muss ganze Städte plattmachen!,Niente nuclei. Il kaiju deve radere al suolo intere città!,Bez rdzeni. Kaiju musi zrównać z ziemią całe miasta!,Çekirdek yok. Kaiju koca şehirleri dümdüz etmeli!,Tanpa inti. Kaiju harus meratakan seluruh kota!,コアなし。カイジュウは街をまるごと壊す！,코어 없음. 카이주가 도시를 통째로 무너뜨려야 합니다!
+,CITIES FLATTENED: {1:int}/{2:int},Top bar,,CIUDADES ARRASADAS: {1:int}/{2:int},CIDADES ARRASADAS: {1:int}/{2:int},VILLES RASÉES : {1:int}/{2:int},PLATTE STÄDTE: {1:int}/{2:int},CITTÀ RASE AL SUOLO: {1:int}/{2:int},ZBURZONE MIASTA: {1:int}/{2:int},YIKILAN ŞEHİR: {1:int}/{2:int},KOTA RATA: {1:int}/{2:int},壊した街：{1:int}/{2:int},무너뜨린 도시: {1:int}/{2:int}
+,YOUR CITY: LOST,Top bar,,TU CIUDAD: PERDIDA,SUA CIDADE: PERDIDA,TA VILLE : PERDUE,DEINE STADT: VERLOREN,LA TUA CITTÀ: PERSA,TWOJE MIASTO: STRACONE,ŞEHRİN: DÜŞTÜ,KOTAMU: JATUH,自分の街：陥落,내 도시: 함락됨
+,YOUR CITY: {1:int}%,Top bar,,TU CIUDAD: {1:int}%,SUA CIDADE: {1:int}%,TA VILLE : {1:int}%,DEINE STADT: {1:int}%,LA TUA CITTÀ: {1:int}%,TWOJE MIASTO: {1:int}%,ŞEHRİN: %{1:int},KOTAMU: {1:int}%,自分の街：{1:int}%,내 도시: {1:int}%
+,City Breaker: {1} ({2:int} cities),Results,,Rompeciudades: {1} ({2:int} ciudades),Quebra-cidades: {1} ({2:int} cidades),Brise-villes : {1} ({2:int} villes),Stadtbrecher: {1} ({2:int} Städte),Spaccacittà: {1} ({2:int} città),Pogromca miast: {1} (miasta: {2:int}),Şehir yıkan: {1} ({2:int} şehir),Penghancur kota: {1} ({2:int} kota),シティブレイカー：{1}（街 {2:int}）,도시 파괴자: {1} (도시 {2:int}곳)
+,City Breaker: {1} ({2:int} city),Results,,Rompeciudades: {1} ({2:int} ciudad),Quebra-cidades: {1} ({2:int} cidade),Brise-villes : {1} ({2:int} ville),Stadtbrecher: {1} ({2:int} Stadt),Spaccacittà: {1} ({2:int} città),Pogromca miast: {1} (miasta: {2:int}),Şehir yıkan: {1} ({2:int} şehir),Penghancur kota: {1} ({2:int} kota),シティブレイカー：{1}（街 {2:int}）,도시 파괴자: {1} (도시 {2:int}곳)
+,Every city is flat!,Win reason,,¡Todas las ciudades arrasadas!,Todas as cidades arrasadas!,Toutes les villes sont rasées !,Alle Städte sind platt!,Tutte le città rase al suolo!,Wszystkie miasta zrównane z ziemią!,Tüm şehirler dümdüz!,Semua kota rata!,全ての街が壊れた！,모든 도시가 무너졌습니다!
+,Time ran out! A city still stands!,Win reason,,¡Se acabó el tiempo! ¡Una ciudad sigue en pie!,Acabou o tempo! Uma cidade ainda está de pé!,Temps écoulé ! Une ville tient encore !,Zeit um! Eine Stadt steht noch!,Tempo scaduto! Una città è ancora in piedi!,Czas minął! Jedno miasto wciąż stoi!,Süre doldu! Bir şehir hâlâ ayakta!,Waktu habis! Satu kota masih berdiri!,時間切れ！街が残った！,시간 종료! 도시가 아직 남아 있습니다!
+,THE KAIJU EVOLVED! GUARD YOUR CITY,Commanders; Total Destruction,,¡EL KAIJU HA EVOLUCIONADO! PROTEGE TU CIUDAD,O KAIJU EVOLUIU! PROTEJA SUA CIDADE,LE KAIJU A ÉVOLUÉ ! PROTÈGE TA VILLE,DER KAIJU HAT SICH ENTWICKELT! BESCHÜTZE DEINE STADT,IL KAIJU SI È EVOLUTO! PROTEGGI LA TUA CITTÀ,KAIJU EWOLUOWAŁ! BROŃ SWOJEGO MIASTA,KAIJU EVRİMLEŞTİ! ŞEHRİNİ KORU,KAIJU BEREVOLUSI! JAGA KOTAMU,カイジュウが進化した！街を守れ,카이주가 진화했어요! 도시를 지키세요
+,CITY FLATTENED! {1:int} TO GO,Kaiju,,¡CIUDAD ARRASADA! FALTAN {1:int},CIDADE ARRASADA! FALTAM {1:int},VILLE RASÉE ! ENCORE {1:int},STADT PLATT! NOCH {1:int},CITTÀ RASA AL SUOLO! ANCORA {1:int},MIASTO ZBURZONE! ZOSTAŁO {1:int},ŞEHİR YIKILDI! KALAN {1:int},KOTA RATA! SISA {1:int},街を破壊！残り{1:int},도시 파괴! {1:int}곳 남음
+,YOUR CITY IS UNDER ATTACK!,Commander,,¡ATACAN TU CIUDAD!,SUA CIDADE ESTÁ SOB ATAQUE!,TA VILLE EST ATTAQUÉE !,DEINE STADT WIRD ANGEGRIFFEN!,LA TUA CITTÀ È SOTTO ATTACCO!,ATAK NA TWOJE MIASTO!,ŞEHRİN SALDIRI ALTINDA!,KOTAMU DISERANG!,自分の街が攻撃されている！,내 도시가 공격받고 있습니다!
+,"TOTAL DESTRUCTION! EVOLVE, THEN FLATTEN CITIES",Round start; kaiju,,¡DESTRUCCIÓN TOTAL! EVOLUCIONA Y ARRASA CIUDADES,DESTRUIÇÃO TOTAL! EVOLUA E ARRASE CIDADES,"DESTRUCTION TOTALE ! ÉVOLUE, PUIS RASE DES VILLES","TOTALE ZERSTÖRUNG! ENTWICKLE DICH, DANN MACH STÄDTE PLATT",DISTRUZIONE TOTALE! EVOLVI E RADI AL SUOLO LE CITTÀ,TOTALNE ZNISZCZENIE! EWOLUUJ I BURZ MIASTA,"TAM YIKIM! EVRİMLEŞ, SONRA ŞEHİRLERİ YIK","HANCURKAN SEMUA! BEREVOLUSI, LALU RATAKAN KOTA",全面破壊！進化して街を壊せ,완전 파괴! 진화한 뒤 도시를 무너뜨리세요
+,TOTAL DESTRUCTION! KEEP YOUR CITY STANDING,Round start; commander,,¡DESTRUCCIÓN TOTAL! QUE TU CIUDAD SIGA EN PIE,DESTRUIÇÃO TOTAL! MANTENHA SUA CIDADE DE PÉ,DESTRUCTION TOTALE ! GARDE TA VILLE DEBOUT,TOTALE ZERSTÖRUNG! HALTE DEINE STADT AUFRECHT,DISTRUZIONE TOTALE! TIENI IN PIEDI LA TUA CITTÀ,TOTALNE ZNISZCZENIE! UTRZYMAJ SWOJE MIASTO,TAM YIKIM! ŞEHRİNİ AYAKTA TUT,HANCURKAN SEMUA! JAGA KOTAMU TETAP BERDIRI,全面破壊！街を守りきれ,완전 파괴! 도시를 지켜 내세요
+,TOTAL DESTRUCTION! There are no cores. Whole cities have to fall.,Briefing; kaiju,,¡DESTRUCCIÓN TOTAL! No hay núcleos. Tienen que caer ciudades enteras.,DESTRUIÇÃO TOTAL! Não há núcleos. Cidades inteiras têm que cair.,DESTRUCTION TOTALE ! Pas de cœurs. Des villes entières doivent tomber.,TOTALE ZERSTÖRUNG! Es gibt keine Kerne. Ganze Städte müssen fallen.,DISTRUZIONE TOTALE! Niente nuclei. Devono cadere intere città.,TOTALNE ZNISZCZENIE! Nie ma rdzeni. Muszą paść całe miasta.,TAM YIKIM! Çekirdek yok. Koca şehirler yıkılmalı.,HANCURKAN SEMUA! Tidak ada inti. Seluruh kota harus runtuh.,全面破壊！コアはない。街をまるごと倒そう。,완전 파괴! 코어가 없습니다. 도시를 통째로 무너뜨려야 합니다.
+,TOTAL DESTRUCTION! There are no cores. The kaiju wants your whole city.,Briefing; commander,,¡DESTRUCCIÓN TOTAL! No hay núcleos. El kaiju quiere tu ciudad entera.,DESTRUIÇÃO TOTAL! Não há núcleos. O kaiju quer sua cidade inteira.,DESTRUCTION TOTALE ! Pas de cœurs. Le kaiju veut toute ta ville.,TOTALE ZERSTÖRUNG! Es gibt keine Kerne. Der Kaiju will deine ganze Stadt.,DISTRUZIONE TOTALE! Niente nuclei. Il kaiju vuole tutta la tua città.,TOTALNE ZNISZCZENIE! Nie ma rdzeni. Kaiju chce całego twojego miasta.,TAM YIKIM! Çekirdek yok. Kaiju tüm şehrini istiyor.,HANCURKAN SEMUA! Tidak ada inti. Kaiju mengincar seluruh kotamu.,全面破壊！コアはない。カイジュウは街全体をねらう。,완전 파괴! 코어가 없습니다. 카이주가 도시 전체를 노립니다.
+,Falling buildings damage the ones beside them. Knock them down in rows!,Briefing; kaiju,,Los edificios que caen dañan a los de al lado. ¡Derríbalos en fila!,Prédios que caem danificam os vizinhos. Derrube em fileira!,Un immeuble qui tombe abîme ses voisins. Fais-les tomber en rang !,Fallende Gebäude beschädigen ihre Nachbarn. Wirf sie reihenweise um!,I palazzi che cadono danneggiano i vicini. Buttali giù in fila!,Walące się budynki uszkadzają sąsiednie. Burz je rzędami!,Yıkılan binalar yanındakilere hasar verir. Sıra sıra devir!,Gedung yang jatuh merusak gedung di sebelahnya. Robohkan berderet!,倒れたビルは隣も傷つける。まとめて倒そう！,무너지는 건물은 옆 건물에 피해를 줍니다. 줄줄이 쓰러뜨리세요!
+,"Fight it at the edge of the city, and use REPAIR CITY before damaged buildings fall.",Briefing; commander,,Frénalo en las afueras y usa REPARAR CIUDAD antes de que caigan los edificios dañados.,Segure-o na borda da cidade e use REPARAR CIDADE antes que os prédios danificados caiam.,Arrête-le au bord de la ville et utilise RÉPARER LA VILLE avant que les immeubles abîmés tombent.,"Halte ihn am Stadtrand auf und nutze STADT REPARIEREN, bevor beschädigte Gebäude fallen.",Fermalo ai margini della città e usa RIPARA CITTÀ prima che cadano i palazzi danneggiati.,"Zatrzymaj go na obrzeżach i użyj NAPRAW MIASTO, zanim runą uszkodzone budynki.","Onu şehrin kenarında durdur, hasarlı binalar yıkılmadan ŞEHRİ ONAR kullan.",Tahan dia di tepi kota dan pakai PERBAIKI KOTA sebelum gedung rusak runtuh.,街の外側で食い止め、壊れる前に「街を修理」を使おう。,"도시 외곽에서 막고, 손상된 건물이 무너지기 전에 도시 수리를 쓰세요."
+,1 MINUTE LEFT! FLATTEN THE CITIES,Kaiju 1-minute warning,,¡QUEDA 1 MINUTO! ARRASA LAS CIUDADES,FALTA 1 MINUTO! ARRASE AS CIDADES,PLUS QU'1 MINUTE ! RASE LES VILLES,NOCH 1 MINUTE! MACH DIE STÄDTE PLATT,MANCA 1 MINUTO! RADI AL SUOLO LE CITTÀ,ZOSTAŁA 1 MINUTA! ZBURZ MIASTA,SON 1 DAKİKA! ŞEHİRLERİ YIK,SISA 1 MENIT! RATAKAN KOTA,残り1分！街を壊せ,1분 남음! 도시를 무너뜨리세요
+,DEFEND YOUR CITY,Guide title,,DEFIENDE TU CIUDAD,DEFENDA SUA CIDADE,DÉFENDS TA VILLE,VERTEIDIGE DEINE STADT,DIFENDI LA TUA CITTÀ,BROŃ SWOJEGO MIASTA,ŞEHRİNİ SAVUN,PERTAHANKAN KOTAMU,街を守れ,도시를 지키세요
+,GET TO YOUR CITY,Guide title,,VUELVE A TU CIUDAD,VOLTE À SUA CIDADE,RETOURNE À TA VILLE,ZURÜCK ZU DEINER STADT,TORNA ALLA TUA CITTÀ,WRACAJ DO MIASTA,ŞEHRİNE DÖN,KEMBALI KE KOTAMU,街へ戻ろう,도시로 돌아가세요
+,IT IS AT YOUR CITY!,Guide title,,¡ESTÁ EN TU CIUDAD!,ELE ESTÁ NA SUA CIDADE!,IL EST DANS TA VILLE !,ER IST IN DEINER STADT!,È NELLA TUA CITTÀ!,JEST W TWOIM MIEŚCIE!,ŞEHRİNDE!,DIA ADA DI KOTAMU!,街に来ているぞ！,도시에 들어왔습니다!
+,FLATTEN THE CITY,Guide title; kaiju,,ARRASA LA CIUDAD,ARRASE A CIDADE,RASE LA VILLE,MACH DIE STADT PLATT,RADI AL SUOLO LA CITTÀ,ZBURZ MIASTO,ŞEHRİ DÜMDÜZ ET,RATAKAN KOTA INI,街を壊しつくせ,도시를 무너뜨리세요
+,{1:translate} next to buildings. One that falls damages the ones beside it!,Guide; kaiju,,{1:translate} junto a los edificios. ¡El que cae daña a los de al lado!,{1:translate} perto dos prédios. Quem cai danifica os vizinhos!,{1:translate} près des immeubles. Celui qui tombe abîme ses voisins !,"{1:translate} neben Gebäuden. Fällt eins, beschädigt es die Nachbarn!",{1:translate} vicino ai palazzi. Chi cade danneggia i vicini!,{1:translate} obok budynków. Walący się budynek uszkadza sąsiednie!,Binaların yanında {1:translate}. Yıkılan bina yanındakilere hasar verir!,{1:translate} di dekat gedung. Yang jatuh merusak sebelahnya!,ビルの近くで攻撃（{1:translate}）。倒れると隣も傷つくよ！,건물 가까이에서 공격하세요({1:translate}). 무너지면 옆 건물도 다칩니다!
+,Follow the blue marker. Flatten every city before time runs out.,Guide; kaiju,,Sigue el marcador azul. Arrasa todas las ciudades antes de que acabe el tiempo.,Siga o marcador azul. Arrase todas as cidades antes do tempo acabar.,Suis le marqueur bleu. Rase toutes les villes avant la fin du temps.,"Folge der blauen Markierung. Mach alle Städte platt, bevor die Zeit um ist.",Segui il segnale blu. Radi al suolo ogni città prima che scada il tempo.,"Idź za niebieskim znacznikiem. Zburz wszystkie miasta, zanim minie czas.",Mavi işareti izle. Süre dolmadan tüm şehirleri yık.,Ikuti penanda biru. Ratakan semua kota sebelum waktu habis.,青いマーカーへ。時間内に全ての街を壊そう。,파란 표시를 따라가세요. 시간 안에 모든 도시를 무너뜨리세요.
+,"Break buildings to evolve ({1:int}/{2:int} energy), then flatten a city.",Guide; kaiju,,Rompe edificios para evolucionar ({1:int}/{2:int} energía) y luego arrasa una ciudad.,Destrua prédios para evoluir ({1:int}/{2:int} de energia) e depois arrase uma cidade.,"Casse des bâtiments pour évoluer ({1:int}/{2:int} d'énergie), puis rase une ville.","Zerstöre Gebäude zum Entwickeln ({1:int}/{2:int} Energie), dann mach eine Stadt platt.","Distruggi edifici per evolvere ({1:int}/{2:int} energia), poi radi al suolo una città.","Burz budynki do ewolucji ({1:int}/{2:int} energii), a potem zburz miasto.","Evrimleşmek için bina yık ({1:int}/{2:int} enerji), sonra bir şehri dümdüz et.","Hancurkan gedung untuk evolusi ({1:int}/{2:int} energi), lalu ratakan sebuah kota.",建物を壊して進化（エネルギー {1:int}/{2:int}）、次は街を壊そう。,건물을 부숴 진화하고({1:int}/{2:int} 에너지) 도시를 무너뜨리세요.

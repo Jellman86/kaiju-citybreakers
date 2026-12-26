@@ -467,6 +467,24 @@ test("the briefing tells both sides about the power stations", function()
 	end
 end)
 
+test("in Total Destruction nobody is told about a core or a power station", function()
+	for _, isKaiju in { true, false } do
+		local said = table.concat(GuideRules.Briefing(isKaiju, 2, "Azure Harbour", true), " ")
+		assert(said:find("TOTAL DESTRUCTION") and not said:find("power station"), said)
+	end
+	local at = { hasBroken = true, coreDistance = 400, isRuin = true, cityLeft = 0.25 } :: any
+	local step = GuideRules.Kaiju(kaiju(at))
+	assert(step.title == "FLATTEN THE CITY" and step.progress == 0.75, step.title)
+	at.coreDistance, at.coresLeft = 1500, 2
+	step = GuideRules.Kaiju(kaiju(at))
+	assert(step.id == "city" and step.detail:find("Flatten every city"), step.detail)
+	local state = { factoryOpen = true, kaijuSpotted = true, kaijuToCore = 90, coreDistance = 900 }
+	state.isRuin, state.hasPower = true :: any, true :: any
+	assert(GuideRules.Commander(commander(state)).title == "GET TO YOUR CITY")
+	state.coreDistance = 500
+	assert(GuideRules.Commander(commander(state)).title == "DEFEND YOUR CITY", "already in it")
+end)
+
 test("a full factory is not told to buy more", function()
 	local full = { factoryOpen = true, points = 150, units = 3, capacity = 3, gunsHeld = 3 }
 	local id = GuideRules.Commander(commander(full)).id

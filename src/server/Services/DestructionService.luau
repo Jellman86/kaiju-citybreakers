@@ -342,6 +342,16 @@ function DestructionService:Damage(
 	return true
 end
 
+-- Brings something down whatever it can still take, and nobody's doing.
+function DestructionService:Topple(structure: Model): boolean
+	local record = self._records[structure]
+	return record ~= nil
+		and self:Damage(nil, structure, 1e6, {
+			attackType = "Smash",
+			position = record.components.damageHitbox.Position,
+		})
+end
+
 -- Whether nothing in a city can be hurt. The towns always can.
 function DestructionService:SetCitiesClosed(closed: boolean)
 	self._citiesClosed = closed
