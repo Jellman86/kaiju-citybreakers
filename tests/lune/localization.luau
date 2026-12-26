@@ -647,7 +647,17 @@ test("every step the guide can give is covered, whatever the state of the game",
 	for _ = 1, 30000 do
 		local kind = KaijuRoster.Order[math.random(1, #KaijuRoster.Order)]
 		local input = INPUTS[math.random(1, #INPUTS)]
+		local wild = pick(nil, {
+			name = pick("Whispering Wood", "Coral Gardens"),
+			distance = pick(30, 150, 700),
+			inRing = pick(true, false),
+			progress = 0.4,
+			contested = pick(true, false),
+			secondsLeft = 80,
+			points = 500,
+		})
 		ask(GuideRules.Commander({
+			wild = wild,
 			input = input,
 			mode = pick("OnFoot", "OnFoot", "Tank", "Mobility", "Turret"),
 			factoryOpen = pick(true, true, false),
@@ -683,6 +693,7 @@ test("every step the guide can give is covered, whatever the state of the game",
 			hasHitWeakSpot = pick(true, false),
 		}))
 		ask(GuideRules.Kaiju({
+			wild = wild,
 			input = input,
 			specialName = kind.specialLabel,
 			powerName = kind.powerLabel,

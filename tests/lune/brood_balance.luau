@@ -96,6 +96,53 @@ local function fight(pack: { any }, hitShare: number, strength: number, might: n
 	}
 end
 
+-- A kaiju that has evolved once is facing somebody with a better gun by then.
+test("grown young are tougher and worth more, but one commander still copes", function()
+	for _, kaiju in { "brontide", "tecton", "maelgrim" } do
+		local young = BroodContract.Pack(kaiju, 0)
+		for level = 1, 3 do
+			local pack = BroodContract.Pack(kaiju, level)
+			assert(#pack == BroodContract.PerCall, `{kaiju} {level}: {#pack} in a call`)
+			for index, mob in pack do
+				local before = young[index]
+				local isGrown = mob.id ~= before.id
+				local first = before.id == young[1].id
+				assert(isGrown == (first or level >= 2), `{kaiju} {level}: {mob.id}`)
+				if isGrown then
+					assert(mob.elderOf == before.id and mob.trick, `{mob.id} has no trick`)
+					assert(mob.health > before.health and mob.points > before.points, mob.id)
+					assert(mob.health < before.health * 1.4, `{mob.id} is far tougher`)
+					assert(BroodContract.GetMob(mob.id) == mob, `{mob.id} is not listed`)
+				end
+			end
+			local toughness, might = BroodContract.Strength(1, level, 0)
+			local result = fight(pack, 0.9, toughness, might)
+			print(
+				string.format(
+					"        %s %d: %.1f s, gun %d%%, commander %d%%",
+					kaiju,
+					level,
+					result.seconds,
+					result.gun * 100,
+					result.commander * 100
+				)
+			)
+			assert(result.cleared, `{kaiju} {level} was not cleared`)
+		end
+	end
+end)
+
+test("what comes out of a Splitstone is small, and does not split again", function()
+	for _, mob in BroodContract.Mobs do
+		if mob.pieces then
+			local piece = BroodContract.GetMob(mob.pieces)
+			assert(piece.id == mob.pieces and not piece.pieces, mob.pieces)
+			local whole = mob.health
+			assert(piece.health * BroodContract.Trick.SplitCount < whole, "more left than before")
+		end
+	end
+end)
+
 for _, kaiju in { "brontide", "tecton", "maelgrim" } do
 	local pack = BroodContract.Pack(kaiju)
 	test(`{kaiju}: four creatures of two kinds in a call`, function()

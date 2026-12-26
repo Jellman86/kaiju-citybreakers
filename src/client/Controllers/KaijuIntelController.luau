@@ -21,6 +21,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WildRules = require(ReplicatedStorage.Shared.WildRules)
 
 local rgb = Color3.fromRGB
 local RED = rgb(239, 82, 72)
@@ -28,6 +29,7 @@ local AMBER = rgb(196, 128, 28)
 local TEXT = rgb(241, 245, 249)
 local PANEL = rgb(13, 18, 28)
 local BLUE = rgb(24, 122, 176)
+local GREEN = rgb(34, 128, 72)
 local HEAD_HEIGHT = 56
 -- What each evolution puts on top of that.
 local GROWN_HEIGHT = 12
@@ -208,7 +210,8 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		end
 	end
 	notice.Visible = os.clock() < self._noticeUntil
-		and report ~= nil
+		-- What was last known of the kaiju is no use without a report of it.
+		and (report ~= nil or self._noticeRank > RANK.Sighting)
 		and not PlayerRole.IsSpectator(player)
 end
 
@@ -391,6 +394,41 @@ function KaijuIntelController:SeaBreaksIn(whom: "Kaiju" | "Here" | "Home")
 		RANK.Urgent
 	)
 	Sfx.Play("Alarm")
+end
+
+-- A wild place has woken, or one side has got there first.
+function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", place: string)
+	if PlayerRole.IsSpectator(player) then
+		return
+	end
+	local isKaiju = PlayerRole.IsKaiju(player)
+	local name = string.upper(place)
+	if what == "Awake" then
+		self:_say(
+			if isKaiju
+				then `{name}: HEAL AND GROW THERE`
+				else `{name}: GET THERE FIRST FOR {WildRules.HolderPoints} POINTS`,
+			GREEN,
+			RANK.Teammate
+		)
+		Sfx.Play("Capture", nil, 0.6)
+	elseif what == "Kaiju" then
+		self:_say(
+			if isKaiju
+				then "YOU FEEL AT HOME! A PACK FOLLOWS YOU"
+				else `{name}: THE KAIJU GOT THERE FIRST AND GREW`,
+			if isKaiju then GREEN else RED,
+			RANK.Teammate
+		)
+	else
+		self:_say(
+			if isKaiju
+				then `{name}: COMMANDERS GOT THERE FIRST`
+				else `{name}: COMMANDERS GOT THERE FIRST! EVERYONE IS PAID`,
+			if isKaiju then RED else GREEN,
+			RANK.Teammate
+		)
+	end
 end
 
 -- The last minute, and a tick for each of the last ten seconds.

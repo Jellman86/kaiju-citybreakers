@@ -15,10 +15,12 @@ local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Launch = require(script.Parent.Parent.World.Launch)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WildRules = require(ReplicatedStorage.Shared.WildRules)
 
 local HORIZONTAL = Vector3.new(1, 0, 1)
 local STEP_SECONDS = 1 / 12
@@ -32,6 +34,7 @@ local STEEPEST_STEP = 9
 local BLOCKED_SECONDS = 4
 -- A commander this far above it is out of reach, on a roof or in the air.
 local OUT_OF_REACH = 14
+local TRICK = BroodContract.Trick
 
 type Prey = {
 	kind: "Turret" | "Unit" | "Human" | "Core" | "Structure",
@@ -81,6 +84,8 @@ function BroodService.new(
 	self._brood = {} :: { [string]: Hatchling }
 	-- Who hurt the kaiju, and until when its young hold it against them.
 	self._revenge = {} :: { [Model]: number }
+	-- When each commander was last tossed into the air by one of them.
+	self._tossedAt = {} :: { [Player]: number }
 	self._sequence = 0
 	self._lastCallAt = -math.huge
 	self._folder = nil :: Folder?
@@ -150,20 +155,8 @@ function BroodService:Call(player: Player?): string?
 		return problem
 	end
 	local kindId = KaijuRoster.Of(kaiju).id
-	local pack = BroodContract.Pack(kindId)
-	local spots = {} :: { Vector3 }
-	for index in pack do
-		local angle = (index - 0.5) / #pack * math.pi * 2
-		for _, distance in { 26, 40, 16 } do
-			local at = root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
-			local ground = self:_ground(at)
-			-- Not on top of a tower the kaiju happens to be standing beside.
-			if ground and math.abs(ground.Y - root.Position.Y) < 45 then
-				table.insert(spots, ground)
-				break
-			end
-		end
-	end
+	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju))
+	local spots = self:_spotsRound(root, #pack)
 	if #spots == 0 then
 		return "no_room"
 	end
@@ -176,6 +169,43 @@ function BroodService:Call(player: Player?): string?
 	end
 	self:_publishCount()
 	return nil
+end
+
+-- A fully grown pack that costs nothing, from a wild place. Whatever is already about
+-- does not stand in its way, up to a point.
+function BroodService:Gift(player: Player?)
+	local kaiju = KaijuLocator.Character()
+	local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
+	if not kaiju or not root or not root:IsA("BasePart") then
+		return
+	end
+	local kindId = KaijuRoster.Of(kaiju).id
+	local pack = BroodContract.Pack(kindId, math.huge)
+	local room = WildRules.GiftMaximumAlive - self:GetAliveCount()
+	for index, spot in self:_spotsRound(root, #pack) do
+		if index <= room then
+			self:_hatch(player, spot, kindId, pack[index], os.clock())
+		end
+	end
+	self:_publishCount()
+end
+
+-- Up to `count` places on the ground round the kaiju.
+function BroodService:_spotsRound(root: BasePart, count: number): { Vector3 }
+	local spots = {} :: { Vector3 }
+	for index = 1, count do
+		local angle = (index - 0.5) / count * math.pi * 2
+		for _, distance in { 26, 40, 16 } do
+			local at = root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+			local ground = self:_ground(at)
+			-- Not on top of a tower the kaiju happens to be standing beside.
+			if ground and math.abs(ground.Y - root.Position.Y) < 45 then
+				table.insert(spots, ground)
+				break
+			end
+		end
+	end
+	return spots
 end
 
 function BroodService:_hatch(
@@ -282,8 +312,28 @@ function BroodService:Damage(id: string, amount: number, attacker: Player?): boo
 	if record.health <= 0 then
 		self._economyService:AwardPoints(attacker, record.mob.points)
 		self:_remove(record, "Defeated")
+		self:_scatterPieces(record)
 	end
 	return true
+end
+
+-- One that breaks up leaves three small ones where it was.
+function BroodService:_scatterPieces(record: Hatchling)
+	local pieces = record.mob.pieces
+	if not pieces then
+		return
+	end
+	local kindId = record.model:GetAttribute(KaijuRoster.CharacterAttribute)
+	local room = WildRules.GiftMaximumAlive - self:GetAliveCount()
+	for index = 1, math.min(TRICK.SplitCount, room) do
+		local angle = index / TRICK.SplitCount * math.pi * 2 + self._random:NextNumber(0, 1)
+		local at = record.root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 7
+		local ground = self:_ground(at)
+		if ground then
+			self:_hatch(record.caller, ground, kindId, BroodContract.GetMob(pieces), os.clock())
+		end
+	end
+	self:_publishCount()
 end
 
 local function isStanding(structure: Instance): boolean
@@ -422,8 +472,9 @@ function BroodService:SetStrengthProvider(getStrength: () -> (number, number))
 	self._getStrength = getStrength
 end
 
-function BroodService:_hurt(record: Hatchling, prey: Prey)
-	local bite, might = record.mob.bite, record.might
+-- `share` is for whatever is only caught by the edge of it.
+function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
+	local bite, might = record.mob.bite, record.might * (share or 1)
 	if prey.kind == "Turret" and prey.id then
 		self._turretService:Damage(prey.id, bite.turret * might)
 		local stun = record.mob.stunSeconds
@@ -434,7 +485,25 @@ function BroodService:_hurt(record: Hatchling, prey: Prey)
 		self._enemyService:Damage(prey.id, bite.unit * might)
 	elseif prey.kind == "Human" then
 		local humanoid = prey.model:FindFirstChildOfClass("Humanoid")
-		if humanoid then
+		local target = Players:GetPlayerFromCharacter(prey.model)
+		local now = os.clock()
+		if
+			humanoid
+			and target
+			and record.mob.trick == "Toss"
+			and now - (self._tossedAt[target] or -math.huge) > TRICK.TossEverySeconds
+		then
+			self._tossedAt[target] = now
+			Launch.Strike(
+				prey.model,
+				humanoid,
+				bite.human * might,
+				record.root.Position,
+				"Gust",
+				record.root.CFrame.LookVector
+			)
+			self:_showTrick(record, prey.part.Position)
+		elseif humanoid then
 			humanoid:TakeDamage(bite.human * might)
 		end
 	else
@@ -445,6 +514,85 @@ function BroodService:_hurt(record: Hatchling, prey: Prey)
 			(if prey.kind == "Core" then bite.core else bite.structure) * might,
 			{ attackType = "Smash", position = record.root.Position }
 		)
+	end
+end
+
+-- Tells clients where a trick has worked. The hair's breadth makes it news every time.
+function BroodService:_showTrick(record: Hatchling, position: Vector3)
+	record.model:SetAttribute(
+		BroodContract.TrickAttribute,
+		position + Vector3.new(0, record.bites % 7 * 0.01, 0)
+	)
+end
+
+-- The commanders' guns and vehicles within `reach` of a place, nearest first.
+function BroodService:_machinesNear(position: Vector3, reach: number, except: Model): { Prey }
+	local found = {} :: { Prey }
+	local distances = {} :: { [Prey]: number }
+	local function consider(kind: "Turret" | "Unit", model: Instance, id: any)
+		local part = if model:IsA("Model") then model.PrimaryPart else nil
+		if not part or model == except or type(id) ~= "string" then
+			return
+		end
+		local distance = (part.Position - position).Magnitude
+		local prey: Prey = { kind = kind, id = id, model = model :: Model, part = part, radius = 8 }
+		if distance <= reach and self:_isPreyAlive(prey) then
+			distances[prey] = distance
+			table.insert(found, prey)
+		end
+	end
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		consider("Turret", turret, turret:GetAttribute(TurretContract.Attribute.Id))
+	end
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		if vehicle:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human then
+			consider("Unit", vehicle, vehicle:GetAttribute(VehicleContract.Attribute.Id))
+		end
+	end
+	table.sort(found, function(a, b)
+		return distances[a] < distances[b]
+	end)
+	return found
+end
+
+function BroodService:_stun(prey: Prey, seconds: number)
+	if prey.kind == "Turret" and prey.id then
+		self._turretService:Stun(prey.id, seconds)
+	elseif prey.kind == "Unit" and prey.id then
+		self._enemyService:Stun(prey.id, seconds)
+	end
+end
+
+-- What a grown one does on top of its bite. Tossing and splitting happen elsewhere.
+function BroodService:_trick(record: Hatchling, prey: Prey)
+	local trick = record.mob.trick
+	local at = prey.part.Position
+	if trick == "Arc" then
+		local onward = self:_machinesNear(at, TRICK.ArcReach, prey.model)[1]
+		if onward and (prey.kind == "Turret" or prey.kind == "Unit") then
+			self:_hurt(record, onward, TRICK.ArcShare)
+			self:_showTrick(record, onward.part.Position)
+		end
+	elseif trick == "Stamp" and record.bites % TRICK.StampEveryBites == 0 then
+		local feet = record.root.Position
+		for _, near in self:_machinesNear(feet, TRICK.StampReach, prey.model) do
+			self:_hurt(record, near, TRICK.StampShare)
+		end
+		self:_hurtBystanders(record, prey, TRICK.StampReach, TRICK.StampShare)
+		self:_showTrick(record, feet)
+	elseif trick == "Grip" and record.bites % TRICK.GripEveryBites == 0 then
+		if prey.kind == "Turret" or prey.kind == "Unit" then
+			self:_stun(prey, TRICK.GripSeconds)
+			self:_showTrick(record, at)
+		end
+	elseif trick == "Ink" and record.bites % TRICK.InkEveryBites == 0 then
+		self:_stun(prey, TRICK.InkSeconds)
+		for _, near in self:_machinesNear(at, TRICK.InkReach, prey.model) do
+			if near.kind == "Turret" then
+				self:_stun(near, TRICK.InkSeconds)
+			end
+		end
+		self:_showTrick(record, at)
 	end
 end
 
@@ -460,11 +608,16 @@ function BroodService:_bite(record: Hatchling, prey: Prey, now: number)
 	end
 	record.model:SetAttribute(BroodContract.BiteAttribute, record.bites)
 	self:_hurt(record, prey)
+	self:_trick(record, prey)
 	local blast = mob.blastRadius
-	if not blast then
-		return
+	if blast then
+		self:_hurtBystanders(record, prey, blast, 1)
+		self:_remove(record, "Burst")
 	end
-	-- Anybody standing too near what it went for is caught as well.
+end
+
+-- Anybody on foot who stands too near it, other than what it went for.
+function BroodService:_hurtBystanders(record: Hatchling, prey: Prey, reach: number, share: number)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -475,12 +628,15 @@ function BroodService:_bite(record: Hatchling, prey: Prey, now: number)
 			and root:IsA("BasePart")
 			and PlayerRole.IsHuman(player)
 			and VehicleContract.IsOnFoot(player)
-			and (root.Position - record.root.Position).Magnitude < blast
+			and (root.Position - record.root.Position).Magnitude < reach
 		then
-			self:_hurt(record, { kind = "Human", model = character, part = root, radius = 2 })
+			self:_hurt(
+				record,
+				{ kind = "Human", model = character, part = root, radius = 2 },
+				share
+			)
 		end
 	end
-	self:_remove(record, "Burst")
 end
 
 local aheadParams = RaycastParams.new()
@@ -674,6 +830,7 @@ function BroodService:ClearRound()
 	end
 	table.clear(self._brood)
 	table.clear(self._revenge)
+	table.clear(self._tossedAt)
 	self._lastCallAt = -math.huge
 	self:_publishCount()
 end

@@ -59,6 +59,8 @@ local TurretService = require(script.Services.TurretService)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeakSpotService = require(script.Services.WeakSpotService)
+local WildRules = require(ReplicatedStorage.Shared.WildRules)
+local WildService = require(script.Services.WildService)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -483,6 +485,29 @@ end)
 aiKaijuService = AiKaijuService.new(roundService, combatService, cityCoreService, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 end)
+-- A wild place is worth going out of the way for, whichever side gets there.
+local wildService = WildService.new(roundService, {
+	onKaiju = function()
+		local kaijuPlayer = kaijuService:GetKaijuPlayer()
+		kaijuService:HealKaiju(WildRules.HealShare)
+		-- Before the energy, which may evolve it: its young should not have to wait.
+		broodService:Gift(kaijuPlayer)
+		economyService:AwardBioEnergy(kaijuPlayer, WildRules.Energy)
+	end,
+	onCommanders = function(holders)
+		for _, player in Players:GetPlayers() do
+			-- Whoever is not a commander is not paid (EconomyService).
+			economyService:AwardPoints(
+				player,
+				if table.find(holders, player) then WildRules.HolderPoints else WildRules.TeamPoints
+			)
+		end
+	end,
+})
+aiKaijuService:SetWildPlaceProvider(function()
+	return wildService:GetAwake()
+end)
+
 -- Everything an evolution changes that is not a number in somebody's sums.
 local function evolve(evolutionId: string)
 	if evolutionId == "mob_stride" then
@@ -565,6 +590,7 @@ roundService:SetHooks({
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
 		cityCoreService:RaiseShields(roundService:GetShieldsUntil())
+		wildService:Begin(currentMap.id)
 		if isComputer then
 			aiKaijuService:Spawn(
 				kaijuService:GetStartingKaijuHealth(),
@@ -622,6 +648,7 @@ roundService:SetHooks({
 		supplyDropService:Clear()
 		airstrikeService:Clear()
 		floodService:Clear()
+		wildService:Clear()
 	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
@@ -849,6 +876,7 @@ turretPlacementService:Start()
 supplyDropService:Start()
 airstrikeService:Start()
 floodService:Start()
+wildService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
@@ -858,9 +886,7 @@ task.spawn(function()
 			aiKaijuService:CreateStatue(kind.id, Config.Lobby.StatueScale)
 		)
 	end
-	HatchlingBody.PublishAll(function(kaijuId)
-		return aiKaijuService:CreateStatue(kaijuId, 1)
-	end)
+	HatchlingBody.PublishAll()
 end)
 roundService:Start()
 spectateService:Start()
@@ -906,6 +932,7 @@ game:BindToClose(function()
 	supplyDropService:Stop()
 	airstrikeService:Stop()
 	floodService:Stop()
+	wildService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
 	transportService:Stop()

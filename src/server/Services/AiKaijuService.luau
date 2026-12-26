@@ -25,6 +25,7 @@ local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Structure = {
@@ -189,6 +190,11 @@ function AiKaijuService.new(
 	self._sidestep = Vector3.zero
 	self._random = Random.new()
 	self._generation = 0
+	-- The wild place that is awake and for how long, and the one it has set off for.
+	self._getWildPlace = function(): (WorldPlan.WildPlace?, number)
+		return nil, 0
+	end
+	self._errandTo = nil :: string?
 	return self
 end
 
@@ -1146,6 +1152,45 @@ function AiKaijuService:_directionTo(position: Vector3, target: Vector3, now: nu
 	return if offset.Magnitude > 0.5 then offset.Unit else Vector3.zero
 end
 
+function AiKaijuService:SetWildPlaceProvider(getPlace: () -> (WorldPlan.WildPlace?, number))
+	self._getWildPlace = getPlace
+end
+
+-- The wild place it would rather go to first, while it is only on its way somewhere.
+function AiKaijuService:_errand(
+	obs: KaijuMind.Observation,
+	decision: KaijuMind.Decision
+): WorldPlan.WildPlace?
+	local place, awakeFor = self._getWildPlace()
+	if not place or decision.action ~= "Move" then
+		return nil
+	end
+	-- Going round a gun does not put it off a place that it has already set out for.
+	local isOnItsWay = decision.mode == "Travel"
+		or decision.mode == "TownRaid"
+		or decision.mode == "Flank" and self._errandTo == place.id
+	if not isOnItsWay then
+		return nil
+	end
+	local toPlace = flat(place.center - obs.position).Magnitude
+	if toPlace < WildRules.KaijuRadius then
+		return place
+	end
+	local goal = decision.moveTarget or obs.position
+	local isWorthIt = WildRules.IsWorthIt({
+		toPlace = toPlace,
+		onwards = flat(goal - place.center).Magnitude,
+		direct = flat(goal - obs.position).Magnitude,
+		speed = settings.WalkSpeed * Config.KaijuStride.OpenCountryMultiplier * 0.85,
+		secondsAwake = awakeFor,
+		secondsLeft = obs.roundTimeLeft,
+		healthShare = obs.health / math.max(obs.maxHealth, 1),
+		underWay = self._errandTo == place.id,
+	})
+	self._errandTo = if isWorthIt then place.id else nil
+	return if isWorthIt then place else nil
+end
+
 function AiKaijuService:_checkStuck(body: Body, now: number)
 	local position = body.root.Position
 	if flat(position - self._stuckPosition).Magnitude > STUCK_DISTANCE then
@@ -1695,6 +1740,15 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		return
 	end
 
+	local errand = self:_errand(obs, decision)
+	if errand and flat(errand.center - position).Magnitude < WildRules.KaijuRadius * 0.4 then
+		-- Home for a moment. It stands still for it, weak spots and all.
+		self._desiredMove = Vector3.zero
+		self._stuckAt = now
+		self._stuckPosition = position
+		return
+	end
+
 	-- Move action.
 	if now < self._sidestepUntil then
 		self._desiredMove = self._sidestep
@@ -1703,13 +1757,15 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	end
 
 	local moveDir = decision.moveDirection
-	if decision.usePathfinder and decision.moveTarget then
+	if errand then
+		moveDir = self:_directionTo(position, errand.center, now)
+	elseif decision.usePathfinder and decision.moveTarget then
 		moveDir = self:_directionTo(position, decision.moveTarget, now)
 	end
 	self._desiredMove = moveDir
 
 	-- During long travel, face where the path is actually turning.
-	if decision.usePathfinder and moveDir.Magnitude > 0.1 then
+	if (errand or decision.usePathfinder) and moveDir.Magnitude > 0.1 then
 		self._facing = moveDir
 	else
 		self._facing = decision.facing

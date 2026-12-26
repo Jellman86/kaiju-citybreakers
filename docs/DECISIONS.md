@@ -602,3 +602,20 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **One flood for each city in a round.** Walking out and in again does nothing more.
 - **The server says when and where, and moves people and vehicles.** Cars and water are drawn by each device from the same rules (`FloodRules`).
 - **Provisional.** Measures: whether testers laugh; whether any driver says they lost control for too long (about a second); and whether anybody loses sight of the kaiju in the froth.
+
+## 2026-12-26 — Wild places, grown young, and longer rounds
+
+- **Basis:** the owner wants a reason not to go straight for a core, more kinds of country, and better young for the kaiju in two tiers. They suggested a reef that strengthens it because it is home, and one more pack of young on land. That this makes a round better, and not only busier, is a hypothesis.
+- **One rule for both maps: cities are for smashing, wild places are home.** A player should be able to say it back after one round. So nothing there can be broken, and the rings, colours and rewards are the same everywhere.
+- **One place at a time, and everybody knows.** A string of separate random events was considered. Each would need explaining and most would be missed. One event that comes round about every two minutes becomes something to plan for.
+- **Not compulsory.** The road straight to a core still works. The first place wakes 12 seconds in, while the cities are shielded and a kaiju has nothing better to do.
+- **It pays commanders 500 points,** which the owner asked for because getting there is hard. A cannon with both upgrades costs 490. The rest of the team gets 200, so sending one person is worth it for all.
+- **They can be stopped by being near.** The kaiju need not hit anybody: within 110 studs of the ring their progress stands still. Left alone, it runs back at half the speed.
+- **A second tier comes with evolving, not with points.** One currency fewer to explain, and an evolution now changes the pack as well as the kaiju.
+- **Rounds of up to 15 minutes,** as the owner asked. A power station, a core and a trip to a wild place for each of four cities did not fit in ten. This goes past the five to eight minutes that H3 in RESEARCH.md was written for, so H3 has to be asked again. Commanders earn about 105 points a minute from an intact city, so a full round pays about 500 more than before.
+- **Every number is provisional** (`WildRules`, `BroodContract.Trick`, `Config.Round`). Measures:
+  - the share of wakings that a side takes, and which side. Under a third taken means the reward or the marker is not enough; over two thirds to one side means it is not fair;
+  - rounds won by each side, by number of commanders, against the builds before;
+  - how long rounds really last, how many run out of time, and whether anybody leaves between the eighth minute and the end;
+  - whether testers can say what a wild place does without being told.
+

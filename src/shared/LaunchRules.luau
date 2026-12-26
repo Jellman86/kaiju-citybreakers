@@ -1,8 +1,9 @@
 --!strict
 
 -- How far a commander is sent when something enormous hits them. Only the kaiju's
--- own blows do this; everything else knocks a commander down where they stand, so
--- that a flight stays something to laugh about. All speeds are provisional.
+-- own blows do this, and one kind of its grown young. Everything else knocks a
+-- commander down where they stand, so that a flight stays something to laugh about.
+-- All speeds are provisional.
 local LaunchRules = {}
 
 -- On a body that is being thrown about but is still in the fight: how fast it was
@@ -42,6 +43,8 @@ LaunchRules.Kinds = table.freeze({
 	Kick = { out = 112, up = 84, hurtOut = 0, hurtUp = 0 },
 	-- The sea, bursting in through a broken dome.
 	Flood = { out = 124, up = 84, hurtOut = 92, hurtUp = 66 },
+	-- The bolt of a grown Galewing, which is a gust as much as a spark.
+	Gust = { out = 98, up = 90, hurtOut = 54, hurtUp = 60 },
 	-- Out of a gun or a vehicle the kaiju has just wrecked.
 	Eject = { out = 0, up = 0, hurtOut = 44, hurtUp = 92 },
 } :: { [string]: Kind })

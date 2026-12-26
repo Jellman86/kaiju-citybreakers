@@ -123,5 +123,68 @@ test("a power station does not stand in the road", function()
 	end
 end)
 
+test("three wild places on each map, in the open and off the roads", function()
+	for _, region in WorldPlan.Regions do
+		local places = WorldPlan.WildPlacesOf(region.id)
+		assert(#places == 3, `{#places} on {region.id}`)
+		for _, place in places do
+			local at = place.center
+			assert(WorldPlan.RegionAt(at.X).id == region.id, `{place.id} is on the other map`)
+			assert(WorldPlan.CoastDistance(at.X, at.Z) > 300, `{place.id} is by the edge`)
+			assert(WorldPlan.IsOpenCountry(at, place.flat), `{place.id} is in a town`)
+			for _, highway in plan.highways do
+				for _, point in highway.points do
+					local away = flat(point.position, at)
+					assert(away > place.flat + 40, `{place.id} is {away} from {highway.name}`)
+				end
+			end
+			for _, lair in WorldPlan.Lairs do
+				if lair.region == region.id then
+					local away = WorldPlan.LairReach(lair, at.X, at.Z)
+					assert(
+						away > lair.rimRadius + place.flat,
+						`{place.id} is {away} from {lair.id}`
+					)
+				end
+			end
+			for _, city in plan.cities do
+				if city.region == region.id then
+					local away = flat(city.center, at)
+					assert(away > 900, `{place.id} is {away} from {city.cityId}`)
+				end
+			end
+		end
+	end
+end)
+
+test("the ring of a wild place is level, and there is a way in from all round", function()
+	for _, place in WorldPlan.WildPlaces do
+		local open = 0
+		for turn = 0, 23 do
+			local angle = turn / 24 * math.pi * 2
+			local before = place.center.Y
+			local climb = 0
+			for distance = 0, place.clear, 10 do
+				local x = place.center.X + math.cos(angle) * distance
+				local z = place.center.Z + math.sin(angle) * distance
+				-- Under water it may be as steep as it likes.
+				local height = math.max(WorldPlan.BaseHeight(x, z), 0)
+				if distance <= 60 then
+					assert(
+						math.abs(height - place.center.Y) < 1,
+						`{place.id}: {height} at {distance}`
+					)
+				end
+				climb = math.max(climb, math.abs(height - before) / 10)
+				before = height
+			end
+			open += if climb < 0.9 then 1 else 0
+		end
+		-- There may be a cliff on one side of it, as there may be anywhere.
+		print(`        {place.id}: open on {open} sides of 24`)
+		assert(open >= 12, `{place.id} can only be entered from {open} sides of 24`)
+	end
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

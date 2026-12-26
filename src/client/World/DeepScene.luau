@@ -62,9 +62,8 @@ local VENT_GLOW = rgb(255, 128, 54)
 -- One wreck each, off the roads: where it lies, and how it turned as it sank.
 local WRECKS = {
 	{ -1700, 1420, 40 },
-	{ -940, 820, 200 },
 	{ 1180, -640, 115 },
-	{ 720, 1010, 300 },
+	{ 230, 1330, 300 },
 	{ 1880, -1500, 75 },
 	{ -1240, -860, 250 },
 }
@@ -269,6 +268,10 @@ local function isClear(x: number, z: number): boolean
 		then
 			return false
 		end
+	end
+	-- The wild places have a garden of their own (WildScene).
+	if WorldPlan.WildAt(x, z, 0) then
+		return false
 	end
 	for _, wreck in WRECKS do
 		local offset = Vector2.new(x - WorldPlan.Deep.originX - wreck[1], z - wreck[2])

@@ -24,6 +24,7 @@ local DeepScene = require(script.Parent.Parent.World.DeepScene)
 local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
+local WildScene = require(script.Parent.Parent.World.WildScene)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Prop = {
@@ -607,6 +608,7 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 				if
 					COUNTRY_MATERIALS[hit.Material]
 					and WorldPlan.LairReach(QUARRY, x, z) > QUARRY.rimRadius + 36
+					and not WorldPlan.WildAt(x, z, 0)
 					and hit.Position.Y > 4
 					and hit.Normal.Y > 0.72
 				then
@@ -1797,6 +1799,12 @@ function CityDecorController:Start()
 			self:_addChunk(center, reach, range, build)
 		end,
 		addProp = addPropWithin,
+	})
+	WildScene.Plan({
+		addChunk = function(center, reach, range, build)
+			self:_addChunk(center, reach, range, build)
+		end,
+		plantTree = plantTree,
 	})
 	self:_harbour()
 	self:_quarryChunk()

@@ -2,7 +2,8 @@
 
 -- The small creatures a kaiju calls up with the energy it has eaten. They keep
 -- commanders busy and bring back more energy when they break something. Each
--- kaiju has two kinds of its own, and each kind asks for a different answer.
+-- kaiju has two kinds of its own, and each kind asks for a different answer. As the
+-- kaiju evolves, its young come up fully grown instead: a new body and one trick more.
 --
 -- The numbers are set so that one commander with the first weapon, missing four
 -- shots in ten, clears a pack in 8 to 18 seconds and loses less than half of a
@@ -11,6 +12,14 @@
 local BroodContract = {}
 
 export type Move = "Walk" | "Roll" | "Fly"
+-- What a grown one can do besides bite:
+-- Arc: the bite jumps on to the next gun or vehicle.
+-- Toss: its bolt sends a commander flying.
+-- Stamp: now and then it hurts everything round it.
+-- Split: shot to pieces, the pieces come on.
+-- Grip: what it has hold of cannot move or fire.
+-- Ink: guns near the place it hits cannot see.
+export type Trick = "Arc" | "Toss" | "Stamp" | "Split" | "Grip" | "Ink"
 export type Bite = {
 	turret: number,
 	unit: number,
@@ -40,6 +49,11 @@ export type Mob = {
 	blastRadius: number?,
 	-- Studs above the ground, or above whatever it is after.
 	hover: number?,
+	-- Set on the grown kinds: which young one it was, and what it has learned.
+	elderOf: string?,
+	trick: Trick?,
+	-- The kind that comes out of it when it is shot, three at a time.
+	pieces: string?,
 }
 
 BroodContract.Tag = "KaijuHatchling"
@@ -53,8 +67,12 @@ BroodContract.GrowthAttribute = "HatchlingGrowth"
 BroodContract.SizePerGrowth = 0.2
 -- What a flier's bolt is aimed at, set just before the bite that fires it.
 BroodContract.ZapAttribute = "HatchlingZapAt"
+-- Where a grown one's trick has just worked. It is never the same twice running.
+BroodContract.TrickAttribute = "HatchlingTrickAt"
 -- Where the server leaves one small body per kind for clients to copy.
 BroodContract.BodiesName = "HatchlingBodies"
+-- On each limb of such a body: the joint it swings about, how, and when in the stride.
+BroodContract.LimbAttribute = table.freeze({ Hip = "Hip", Move = "Move", Phase = "Phase" })
 
 BroodContract.PlayerAttribute = table.freeze({
 	-- Energy that can still be spent. Evolutions count everything ever eaten, so
@@ -75,6 +93,23 @@ BroodContract.StunEveryBites = 4
 -- seem to it.
 BroodContract.RevengeSeconds = 9
 BroodContract.RevengePull = 0.32
+
+-- The numbers behind the tricks.
+BroodContract.Trick = table.freeze({
+	ArcReach = 48,
+	ArcShare = 0.5,
+	-- For each commander, however many are after them.
+	TossEverySeconds = 9,
+	StampEveryBites = 3,
+	StampReach = 20,
+	StampShare = 0.6,
+	SplitCount = 3,
+	GripEveryBites = 3,
+	GripSeconds = 1.8,
+	InkEveryBites = 2,
+	InkReach = 24,
+	InkSeconds = 2.4,
+})
 
 -- Brontide's: quick and brittle. They switch guns off, so somebody has to come.
 local ZAPLING: Mob = table.freeze({
@@ -179,13 +214,75 @@ local RAYLING: Mob = table.freeze({
 	hover = 11,
 })
 
-BroodContract.Mobs =
-	table.freeze({ ZAPLING, STORMWING, CRAGLING, RUMBLER, SNAPLING, RAYLING }) :: { Mob }
+-- What a young one grows into: a little bigger and tougher, worth a little more.
+local function grown(young: Mob, id: string, name: string, trick: Trick, changes: any?): Mob
+	local mob = table.clone(young) :: any
+	mob.id, mob.name, mob.elderOf, mob.trick = id, name, young.id, trick
+	mob.health = math.round(young.health * 1.2)
+	mob.size = young.size * 1.12
+	mob.bodyHeight = young.bodyHeight * 1.12
+	mob.points = math.round(young.points * 1.5)
+	for key, value in changes or {} do
+		mob[key] = value
+	end
+	return table.freeze(mob) :: Mob
+end
 
-local PACKS: { [string]: { Mob } } = table.freeze({
-	brontide = table.freeze({ ZAPLING, STORMWING }) :: { Mob },
-	tecton = table.freeze({ CRAGLING, RUMBLER }) :: { Mob },
-	maelgrim = table.freeze({ SNAPLING, RAYLING }) :: { Mob },
+local ARCFANG = grown(ZAPLING, "Arcfang", "Arcfang", "Arc")
+local GALEWING = grown(STORMWING, "Galewing", "Galewing", "Toss")
+local STAMPBACK = grown(CRAGLING, "Stampback", "Stampback", "Stamp")
+local SPLITSTONE = grown(RUMBLER, "Splitstone", "Splitstone", "Split", { pieces = "Pebblet" })
+local GRIPCLAW = grown(SNAPLING, "Gripclaw", "Gripclaw", "Grip")
+local INKRAY = grown(RAYLING, "Inkray", "Inkray", "Ink")
+-- What is left of a Splitstone. One shot each, but there are three of them.
+local PEBBLET: Mob = table.freeze({
+	id = "Pebblet",
+	name = "Pebblet",
+	move = "Roll" :: Move,
+	count = 0,
+	health = 6,
+	speed = 38,
+	size = Vector3.one * 3.4,
+	bodyHeight = 3.4,
+	reach = 4,
+	biteSeconds = 1,
+	bite = table.freeze({ turret = 14, unit = 12, human = 8, structure = 1, core = 1 }),
+	taste = table.freeze({ Unit = 0.5, Turret = 0.6, Human = 1.1, Core = 1.8 }),
+	points = 3,
+	blastRadius = 8,
+})
+
+BroodContract.Mobs = table.freeze({
+	ZAPLING,
+	STORMWING,
+	CRAGLING,
+	RUMBLER,
+	SNAPLING,
+	RAYLING,
+	ARCFANG,
+	GALEWING,
+	STAMPBACK,
+	SPLITSTONE,
+	GRIPCLAW,
+	INKRAY,
+	PEBBLET,
+}) :: { Mob }
+
+-- The two kinds each kaiju has, young and grown.
+type Kinds = { { young: Mob, grown: Mob } }
+local PACKS: { [string]: Kinds } = table.freeze({
+	brontide = {
+		{ young = ZAPLING, grown = ARCFANG },
+		{ young = STORMWING, grown = GALEWING },
+	},
+	tecton = {
+		{ young = CRAGLING, grown = STAMPBACK },
+		{ young = RUMBLER, grown = SPLITSTONE },
+	},
+	maelgrim = {
+		{ young = SNAPLING, grown = GRIPCLAW },
+		{ young = RAYLING, grown = INKRAY },
+	},
 })
 
 function BroodContract.GetMob(id: any): Mob
@@ -197,15 +294,30 @@ function BroodContract.GetMob(id: any): Mob
 	return ZAPLING
 end
 
--- One entry for each creature in a call, by the kaiju making it.
-function BroodContract.Pack(kaijuId: string): { Mob }
+-- One entry for each creature in a call, by the kaiju making it. Its first evolution
+-- brings up the first kind fully grown, and its second the other as well.
+function BroodContract.Pack(kaijuId: string, evolutions: number?): { Mob }
 	local pack = {} :: { Mob }
-	for _, mob in PACKS[kaijuId] or PACKS.brontide do
+	for index, kind in PACKS[kaijuId] or PACKS.brontide do
+		local mob = if (evolutions or 0) >= index then kind.grown else kind.young
 		for _ = 1, mob.count do
 			table.insert(pack, mob)
 		end
 	end
 	return pack
+end
+
+-- Every kind that can come up out of this kaiju's ground, pieces included.
+function BroodContract.KindsOf(kaijuId: string): { Mob }
+	local kinds = {} :: { Mob }
+	for _, kind in PACKS[kaijuId] or PACKS.brontide do
+		table.insert(kinds, kind.young)
+		table.insert(kinds, kind.grown)
+		if kind.grown.pieces then
+			table.insert(kinds, BroodContract.GetMob(kind.grown.pieces))
+		end
+	end
+	return kinds
 end
 
 -- How much tougher, and how much harder biting, a pack is in this round. More
@@ -216,9 +328,9 @@ function BroodContract.Strength(
 	evolutions: number,
 	soloLevel: number?
 ): (number, number)
-	local grown = 1 + 0.16 * math.clamp(evolutions, 0, 4)
+	local evolved = 1 + 0.16 * math.clamp(evolutions, 0, 4)
 	local solo = 1 + 0.08 * math.clamp(soloLevel or 0, -4, 3)
-	return grown * solo * (1 + 0.25 * math.clamp(commanders - 1, 0, 3)), grown * solo
+	return evolved * solo * (1 + 0.25 * math.clamp(commanders - 1, 0, 3)), evolved * solo
 end
 
 -- How much a creature wants something; the smallest wins. What it is already after

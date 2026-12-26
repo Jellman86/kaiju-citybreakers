@@ -21,6 +21,20 @@ export type Step = {
 	progress: number?,
 }
 
+-- The wild place that is awake (WildRules).
+export type Wild = {
+	name: string,
+	distance: number,
+	-- Whether this player is where it counts, and how far their side is with it.
+	inRing: boolean,
+	progress: number,
+	-- The kaiju is too close for a commander to get anywhere.
+	contested: boolean?,
+	secondsLeft: number,
+	-- What a commander is paid for it.
+	points: number?,
+}
+
 export type CommanderState = {
 	input: Input,
 	mode: "OnFoot" | "Tank" | "Mobility" | "Turret",
@@ -65,6 +79,7 @@ export type CommanderState = {
 	-- On the sea floor what flies is a submarine.
 	isDeep: boolean?,
 	hasHitWeakSpot: boolean,
+	wild: Wild?,
 	-- The step on the card now. Its limits are wider than those for starting it, so
 	-- that standing on a boundary does not swap two steps back and forth.
 	current: string?,
@@ -105,6 +120,7 @@ export type KaijuState = {
 	-- The nearest gap in the walls of its lair, while the kaiju is still inside.
 	wayOut: Vector3?,
 	lairName: string?,
+	wild: Wild?,
 	-- As for a commander.
 	current: string?,
 }
@@ -132,6 +148,10 @@ GuideRules.AtStand = 18
 -- A commander with this much to spend is sent back to the shop from anywhere.
 GuideRules.WorthTheWalk = 220
 GuideRules.ShortWalk = 260
+-- Further from a wild place than this, there is something better to do.
+GuideRules.WildReach = 1900
+-- What anybody covers in a second on the way there, by vehicle or on a kaiju's legs.
+GuideRules.WildSpeed = 38
 
 local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 	Touch = table.freeze({
@@ -191,6 +211,13 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		pick = "Press D-pad left, down or right",
 	}),
 })
+
+-- Whether there is time to get to a wild place that is awake.
+local function canReach(wild: Wild?): boolean
+	return wild ~= nil
+		and wild.distance < GuideRules.WildReach
+		and wild.distance / GuideRules.WildSpeed + 8 < wild.secondsLeft
+end
 
 local ALARM_STEPS: { [string]: boolean } =
 	table.freeze({ shoot = true, manGun = true, fight = true })
@@ -280,6 +307,19 @@ function GuideRules.Commander(state: CommanderState): Step
 				then `IT IS AT YOUR {ward}!`
 				else `DEFEND YOUR {ward}`,
 			detail = `Aim at {state.kaijuName}'s yellow spots, then {lowerFirst(controls.shoot)}.`,
+		}
+	end
+
+	local wild = state.wild
+	if wild and wild.inRing then
+		return {
+			id = "wild",
+			title = if wild.contested then "DRIVE THE KAIJU OFF" else "HOLD THE RING",
+			detail = if wild.contested
+				then "It is too close! Shoot its yellow spots until it leaves."
+				elseif state.mode ~= "OnFoot" then "Get out and stand in the ring."
+				else `Stay inside until the bar is full. It pays {wild.points or 0} points!`,
+			progress = wild.progress,
 		}
 	end
 
@@ -390,6 +430,14 @@ function GuideRules.Commander(state: CommanderState): Step
 			target = if near then nil else state.allyPosition,
 			targetName = "HELP HERE",
 		}
+	elseif wild and canReach(wild) then
+		return {
+			id = "wild",
+			title = `RACE TO {string.upper(wild.name)}`,
+			detail = if state.mode == "OnFoot" and wild.distance > 180
+				then `Go up to a vehicle and {lowerFirst(controls.board)}. Get to the green marker first for {wild.points or 0} points!`
+				else `Get to the green marker before the kaiju. It pays {wild.points or 0} points!`,
+		}
 	elseif not state.hasFlown and state.mode == "OnFoot" then
 		return {
 			id = "jet",
@@ -473,7 +521,15 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	-- Whichever of the two is nearer: a kaiju at either wants to know about both.
 	local siteDistance = math.min(coreDistance, generatorDistance)
 
-	if state.canRest and (state.health or 1) < hurtBelow and coreDistance > 140 then
+	local wild = state.wild
+	if wild and wild.inRing then
+		return {
+			id = "wild",
+			title = "YOU ARE HOME",
+			detail = "Stay in the ring. It heals you and helps you evolve.",
+			progress = wild.progress,
+		}
+	elseif state.canRest and (state.health or 1) < hurtBelow and coreDistance > 140 then
 		return {
 			id = "rest",
 			title = "LOW HEALTH",
@@ -501,6 +557,12 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			id = "core",
 			title = "BREAK THE CORE",
 			detail = `{controls.smash} next to the glowing tower. Breaking it heals you.`,
+		}
+	elseif wild and canReach(wild) and not inTown and not state.wayOut then
+		return {
+			id = "wild",
+			title = `GO TO {string.upper(wild.name)}`,
+			detail = "Follow the green marker and stand in the ring. It heals you and calls a free pack.",
 		}
 	elseif not state.hasBroken then
 		if inTown then

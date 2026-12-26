@@ -25,6 +25,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -50,6 +51,7 @@ local COLOR_CYAN = rgb(53, 225, 211)
 local COLOR_AMBER = rgb(255, 186, 62)
 local COLOR_RED = rgb(239, 82, 72)
 local COLOR_BLUE = rgb(92, 168, 255)
+local COLOR_GREEN = rgb(112, 236, 140)
 local COLOR_RUIN = rgb(74, 40, 36)
 
 local GROUND_COLORS: { [string]: Color3 } = {
@@ -504,6 +506,21 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				)
 			end
 		end
+	end
+	local wilds = ReplicatedStorage:FindFirstChild(WildRules.FolderName)
+	local awake = if wilds then wilds:GetAttribute(WildRules.Attribute.Awake) else nil
+	local wild = if type(awake) == "string" then WorldPlan.WildPlace(awake) else nil
+	if wild then
+		setMarker(
+			surface,
+			`wild_{wild.id}`,
+			"★",
+			COLOR_GREEN,
+			if large then 30 else 20,
+			wild.center,
+			nil,
+			if large then string.upper(wild.name) else nil
+		)
 	end
 	if large then
 		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do

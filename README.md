@@ -6,7 +6,7 @@ An asymmetric Roblox action-defence game where one giant original kaiju marches 
 
 ## What the game is
 
-Kaiju Citybreakers pits one kaiju player against up to four human City Commanders in eight-minute rounds on servers of up to six players. Players wait on a lobby ship above the world, where they can sit, watch an active round through viewing scopes or on the battle screen, or step onto the play pad to join the next round.
+Kaiju Citybreakers pits one kaiju player against up to four human City Commanders in rounds of up to fifteen minutes on servers of up to six players. Players wait on a lobby ship above the world, where they can sit, watch an active round through viewing scopes or on the battle screen, or step onto the play pad to join the next round.
 
 Stepping onto the pad opens a three-step chooser: vote for a map, choose Kaiju or Commander, then pick a kaiju (for that map) or a city to defend. If more than one player asks to be the kaiju, a fair shuffle bag picks one, giving priority to whoever has waited longest. Nobody is forced to play or forced to be the kaiju.
 

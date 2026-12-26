@@ -69,6 +69,7 @@ local VehicleController = require(script.Controllers.VehicleController)
 local VehicleMotionController = require(script.Controllers.VehicleMotionController)
 local VitalsController = require(script.Controllers.VitalsController)
 local WeakSpotController = require(script.Controllers.WeakSpotController)
+local WildPlaceController = require(script.Controllers.WildPlaceController)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 TitleController.Start(function()
@@ -139,6 +140,7 @@ local vehicleController = VehicleController.new(vehicleControlRemote, aimControl
 local kaijuIntelController = KaijuIntelController.new(roundController)
 local coreShieldController = CoreShieldController.new(roundController, kaijuIntelController)
 local floodController = FloodController.new(floodRemote, cityDecorController, kaijuIntelController)
+local wildPlaceController = WildPlaceController.new(kaijuIntelController)
 local unitShopController = UnitShopController.new(unitActionRemote, roundController)
 local downedController = DownedController.new(roundController, cityActionRemote)
 local hatchlingController = HatchlingController.new()
@@ -163,6 +165,7 @@ if Config.World.LivingIsland then
 	underwaterController:Start()
 	lairController:Start()
 	floodController:Start()
+	wildPlaceController:Start()
 	ReplicatedStorage:WaitForChild("CityState")
 	roundController:OnChanged(function(snapshot)
 		if snapshot.phase == "Countdown" then

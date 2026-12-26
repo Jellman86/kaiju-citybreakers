@@ -30,6 +30,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local rgb = Color3.fromRGB
@@ -105,6 +106,27 @@ end
 local function numberOn(instance: Instance?, name: string, fallback: number): number
 	local value = if instance then instance:GetAttribute(name) else nil
 	return if type(value) == "number" then value else fallback
+end
+
+-- The wild place that is awake, as this player finds it.
+local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
+	local state = ReplicatedStorage:FindFirstChild(WildRules.FolderName)
+	local id = if state then state:GetAttribute(WildRules.Attribute.Awake) else nil
+	local place = if type(id) == "string" then WorldPlan.WildPlace(id) else nil
+	if not state or not place then
+		return nil
+	end
+	local radius = if isKaiju then WildRules.KaijuRadius else WildRules.CommanderRadius
+	local share = if isKaiju then WildRules.Attribute.Kaiju else WildRules.Attribute.Commanders
+	return {
+		name = place.name,
+		distance = flatDistance(place.center, position),
+		inRing = WildRules.IsInRing(place.center, position, radius),
+		progress = numberOn(state, share, 0),
+		contested = state:GetAttribute(WildRules.Attribute.Contested) == true,
+		secondsLeft = numberOn(state, WildRules.Attribute.Until, 0) - Workspace:GetServerTimeNow(),
+		points = WildRules.HolderPoints,
+	}
 end
 
 function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRules.Step, any)
@@ -255,6 +277,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		allyDistance = if ally then flatDistance(ally.position, root.Position) else nil,
 		isDeep = MapRoster.InPlay().id == "deep",
 		hasHitWeakSpot = self._hasHitWeakSpot,
+		wild = wildFrom(root.Position, false),
 		current = current,
 	}
 	return GuideRules.Commander(state), state
@@ -354,6 +377,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		settlementDistance = settlementDistance,
 		wayOut = wayOut,
 		lairName = if lair then lair.name else nil,
+		wild = wildFrom(root.Position, true),
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
 		canRest = snapshot.isSoloAiCity == true,
 		current = if self._step then self._step.id else nil,

@@ -32,8 +32,9 @@ local Config = {
 		-- Too late to be worth joining a round that is under way.
 		LateJoinSeconds = 20,
 		-- Breaking a core takes two steps since the power stations (CoreShield), and
-		-- each further city is another walk. Provisional.
-		ActiveSeconds = 8 * 60,
+		-- each further city is another walk. With all four cities it is a quarter of an
+		-- hour, which leaves time for the wild places as well. Provisional.
+		ActiveSeconds = 13 * 60,
 		SecondsPerCity = 30,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 20,

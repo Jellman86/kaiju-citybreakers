@@ -76,8 +76,9 @@ Players arrive on a wide deck above the island, and come back to it between roun
 ## Server size, round rules, and edge cases
 
 - **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays on the command deck to watch or wait in line).
-- **Round duration:** `8` minutes plus `30` seconds for each city in play (`RoundLength`): 8½ minutes with one city, 10 with four. For the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`) power stations are shielded as well as cores.
+- **Round duration:** `13` minutes plus `30` seconds for each city in play (`RoundLength`): 13½ minutes with one city, 15 with four. It is a limit; most rounds should be decided before it. For the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`) power stations are shielded as well as cores.
 - **Power stations:** one in every city, well away from its core. Destroying it takes the core's shield down for the rest of the round, pays `40` Bio-Energy and heals the kaiju by `8%`. Its commander can repair it like a core while it stands.
+- **Wild places:** three on each map, away from the cities (`WorldPlan.WildPlaces`, `WildRules`). One wakes `12` seconds into the round and stays awake for `95`, or until a side takes it; the next follows `35` seconds later. A kaiju in the ring for `5` seconds heals `18%`, gains `60` energy and gets a free grown pack. Commanders holding the ring for `11` seconds between them earn `500` points each for those in it and `200` for the rest. A kaiju within `110` studs stops them getting on. Nothing in a wild place can be broken: cities are for smashing, wild places are home.
 - **Floods:** in The Deep the kaiju has to walk through a city's glass to get in. The sea then fills that dome to the top in `7` seconds, throwing cars about and sweeping people and vehicles along, for at most `1%` of a commander's health (`FloodRules`). It stays full until the next round.
 - **Kaiju health and death:** **One large server-scaled health bar (`4,200` base plus `800` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
 - **Core toughness in small games:** With human commanders, each core feels `40%` of each blow when `1` core is in play, `60%` for `2`, `80%` for `3`, and `100%` for `4` (`CoreShield`).
@@ -117,6 +118,17 @@ The table is Storm Island. **The Deep** is the second map, with the same rules a
 ### Kaiju packs
 
 Broken buildings feed two things: evolutions, and a store of pack energy. A full store calls a pack that is different for each kaiju. It hunts guns, units and commanders, and what it breaks gives energy back. Packs are meant to be easy to shoot: they keep commanders busy, and are not how a kaiju wins. Costs and health are provisional (`BroodContract`, `tests/lune/brood_balance.luau`).
+
+Each kind has two tiers. The young come first. The kaiju's first evolution brings its first kind up fully grown, and its second the other as well: a bigger body and one trick.
+
+| Kaiju | Young | Grown | Trick |
+| --- | --- | --- | --- |
+| Brontide | Zapling | Arcfang | Its bite jumps to a second gun or vehicle |
+| Brontide | Stormwing | Galewing | Blows a commander off their feet, at most once in 9 seconds each |
+| Tecton | Cragling | Stampback | Every third bite is a stamp that hits everything around it |
+| Tecton | Rumbler | Splitstone | Shot down, it breaks into three Pebblets that come on |
+| Maelgrim | Snapling | Gripclaw | Every third bite holds a gun or vehicle still for 1.8 seconds |
+| Maelgrim | Rayling | Inkray | Every second hit inks a gun and those near it for 2.4 seconds |
 
 ### Factory console, weapons, and vehicle station
 

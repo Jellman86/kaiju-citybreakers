@@ -11,8 +11,8 @@ broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET
 the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
-a city's power station, each on a sheet of
-its own.
+a city's power station, SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
+trees, stones, wrecks and anemones of the wild places, each on a sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -100,6 +100,12 @@ MATS = {
     "boxgold": ("d99a30", "f2dba6", 0.6, 0.5, 0.6, "ribs"),
     "foam": ("eefaf8", "ffffff", 0.9, 0.05, 0.25, "cloud"),
     "boxwhite": ("d6d6cf", "9aa3aa", 0.6, 0.5, 0.6, "ribs"),
+    "fawn": ("a8713e", "d9ad78", 0.8, 0.3, 0.5, "cloth"),
+    "petal": ("f39ac0", "ffe1ee", 0.6, 0.15, 0.4, "cloth"),
+    "lily": ("3f8f4a", "a5d680", 0.55, 0.3, 0.45, "cloth"),
+    "wreckpale": ("7f8f92", "a5673f", 0.75, 0.8, 0.7, "paint"),
+    "wreckhull": ("56666b", "9a5a38", 0.8, 0.85, 0.75, "paint"),
+    "reefstone": ("8a7f86", "c8b8b4", 0.85, 0.5, 0.75, "rock"),
 }
 
 
@@ -171,10 +177,11 @@ class Prop:
         """A bent tube through the points, drawn out to `tip` of its width at the end."""
         bm = bmesh.new()
         pts = [Vector(p) for p in points]
-        rings = []
+        rings, u = [], None
         for i, p in enumerate(pts):
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-            u = d.cross(Vector((0.3, 0.2, 1) if abs(d.z) < 0.9 else (1, 0, 0))).normalized()
+            # Carried on from the ring before, or the tube would wring itself where it turns upright.
+            u = (u - d * u.dot(d)).normalized() if u else d.cross(Vector((0.3, 0.2, 1) if abs(d.z) < 0.9 else (1, 0, 0))).normalized()
             w = d.cross(u)
             rings.append([bm.verts.new(p + radius * (1 + (tip - 1) * i / (len(pts) - 1)) * (u * math.cos(2 * math.pi * k / sides) + w * math.sin(2 * math.pi * k / sides))) for k in range(sides)])
         for a, b in zip(rings, rings[1:]):
@@ -2759,10 +2766,522 @@ def forms():
     return made
 
 
-MAKERS = {"power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+def blob(p, at, r, mat, rng, flat=0.86, rough=0.06, detail=2):
+    """A lumpy ball: cloud, leaves or moss."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=r)
+    for v in bm.verts:
+        v.co *= rng.uniform(1 - rough, 1 + rough)
+        v.co.z *= flat
+    bm.transform(Matrix.Translation(at))
+    p.add(bm, mat, smooth=True)
+
+
+def pair(name):
+    return Prop(name), Prop(name + "_Glow")
+
+
+def eyes(p, g, x, y, z, r, turn=25, mat="ink"):
+    """A lit eye in a dark socket on either side of a face."""
+    for s in (-1, 1):
+        n = Vector((s * math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0.15)).normalized()
+        c = Vector((s * x, y, z))
+        rot = [math.degrees(a) for a in n.to_track_quat("Z", "Y").to_euler()]
+        p.lathe([(r * 1.35, -r * 0.5), (r * 1.3, r * 0.2), (0, r * 0.25)], tuple(c), mat, 10, rot=rot)
+        g.lathe([(r, r * 0.15), (r * 0.8, r * 0.5), (0, r * 0.7)], tuple(c), "white", 10, rot=rot)
+
+
+def zapling():
+    """Brontide's: a storm calf. Too much head, a ruff of cloud, and a spark for a tail. 7 high. Legs hang from the hip."""
+    rng = random.Random(8)
+    p, g = pair("Zapling")
+    body(p, [(-2.9, 0.4, 0.5, 3.3), (-2.4, 1.15, 1.25, 3.2), (-1.0, 1.5, 1.5, 3.1), (0.6, 1.65, 1.6, 3.3), (1.7, 1.2, 1.3, 3.8)], "hide", 12)
+    body(p, [(-2.2, 0.8, 0.7, 2.45), (-0.6, 1.15, 0.95, 2.2), (1.0, 1.15, 1.0, 2.4)], "skin", 10)
+    for i in range(12):  # The ruff.
+        a = 2 * math.pi * i / 12
+        blob(p, (1.65 * math.cos(a), 1.25 + rng.uniform(-0.25, 0.2), 3.75 + 1.6 * math.sin(a)), rng.uniform(0.62, 0.85), "cloud", rng)
+    for y, r in ((0.2, 0.8), (-0.8, 0.62), (-1.7, 0.45)):
+        blob(p, (0, y, 4.75 - (0.3 - y) * 0.25), r, "cloud", rng)
+    # Head: broad brow, blunt muzzle, mouth open in a yell.
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.25, 1.9, 5.3), (1.35, 1.9, 4.1), (1.15, 3.0, 5.4), (1.15, 3.1, 4.2), (0.72, 4.35, 4.75), (0.75, 4.4, 4.1))], "hide", 0.2)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.95, 2.1, 3.9), (0.85, 2.2, 3.3), (0.62, 4.0, 3.55), (0.55, 3.95, 3.15))], "skin", 0.14)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.3, 2.7, 5.5), (1.3, 3.3, 5.3), (0.2, 3.75, 5.3), (0.25, 2.7, 5.8), (1.25, 3.2, 5.05))], "skin", 0.09)
+    g.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((0.7, 2.4, 3.95), (0.5, 4.0, 3.98), (0.7, 2.4, 4.1), (0.5, 4.0, 4.12))], "white")
+    eyes(p, g, 1.0, 3.35, 4.85, 0.3, 38)
+    for s in (-1, 1):
+        p.pipe([(s * 0.95, 2.4, 5.4), (s * 1.75, 2.4, 5.9), (s * 2.1, 2.9, 6.6), (s * 1.85, 3.5, 7.2)], 0.38, "bone", 8, tip=0.1)
+        for y in (3.4, 3.85):
+            p.lathe([(0.13, 0), (0, -0.42)], (s * (0.95 - (y - 3) * 0.25), y, 4.15), "bone", 5)
+        p.lathe([(0.13, 0), (0, 0.5)], (s * 0.5, 3.85, 3.5), "bone", 5)
+        p.hull([(s * 1.2, 2.1, 4.9), (s * 1.25, 2.4, 4.6), (s * 2.3, 1.7, 4.7), (s * 1.3, 2.0, 4.5)], "skin", 0.03)
+    g.pipe([(0, -2.8, 3.5), (0.35, -3.5, 4.2), (-0.3, -3.8, 4.7), (0.2, -4.6, 5.7)], 0.2, "white", 4, tip=0.25)
+    for s in (-1, 1):  # Charge along the flanks.
+        g.pipe([(s * 1.62, 0.6, 3.9), (s * 1.74, -0.1, 3.2), (s * 1.62, -0.6, 3.7), (s * 1.5, -1.5, 3.1)], 0.09, "white", 4)
+    leg = Prop("ZaplingLeg")
+    leg.lathe([(0.2, -0.5), (0.62, -0.2), (0.7, 0.35), (0.3, 0.7), (0, 0.75)], (0, 0, -0.2), "hide", 10)
+    leg.pipe([(0, 0, -0.3), (0, 0.28, -1.1), (0, -0.05, -1.9)], 0.52, "hide", 8, tip=0.8)
+    leg.lathe([(0.6, -2.6), (0.62, -2.35), (0.42, -1.8), (0, -1.75)], (0, 0.12, 0), "bone", 10)
+    # Grown up: a crown of horn, spines down the back, and bolts standing off its shoulders.
+    e, eg = pair("ZaplingElder")
+    for s in (-1, 1):
+        e.pipe([(s * 1.15, 2.2, 5.2), (s * 2.7, 1.9, 5.5), (s * 3.3, 2.8, 6.5), (s * 2.9, 4.0, 7.7)], 0.46, "bone", 8, tip=0.08)
+        e.pipe([(s * 0.8, 2.0, 5.6), (s * 1.2, 1.2, 6.8), (s * 1.0, 0.7, 8.2)], 0.32, "bone", 7, tip=0.1)
+        for y, z, k in ((0.6, 4.6, 1.0), (-0.5, 4.4, 0.8), (-1.5, 4.1, 0.65)):
+            e.pipe([(s * 0.9, y, z - 0.3), (s * 1.6 * k, y - 0.5, z + 0.8 * k), (s * 1.9 * k, y - 1.2, z + 1.7 * k)], 0.26 * k, "obsidian", 6, tip=0.1)
+        eg.pipe([(s * 1.6, 1.0, 4.8), (s * 2.5, 0.5, 5.6), (s * 2.1, 0.0, 6.2), (s * 3.2, -0.8, 7.2)], 0.15, "white", 4, tip=0.2)
+    eg.pipe([(0, 1.5, 5.9), (0.3, 1.0, 6.8), (-0.3, 0.7, 7.4), (0.1, 0.1, 8.8)], 0.17, "white", 4, tip=0.2)
+    return [p, g, leg, e, eg]
+
+
+def cragling():
+    """Tecton's: a boulder that grew arms. 9.5 high, knuckles nearly on the ground. Arms and legs hang from the joint."""
+    rng = random.Random(17)
+    p, g = pair("Cragling")
+    boulder(p, (0, -0.5, 5.3), 2.75, "basalt", rng, 0.92)
+    boulder(p, (0, -0.1, 3.6), 1.9, "stone", rng, 0.8)
+    for x, y, z, r in ((-1.9, -0.8, 6.9, 1.45), (1.9, -0.8, 6.8, 1.5), (0, -1.8, 7.4, 1.5), (0.4, -2.5, 5.6, 1.5), (-0.9, -2.3, 4.6, 1.2)):
+        boulder(p, (x, y, z), r, "stone" if x else "sandstone", rng, 0.85)
+    for x, y, z, r in ((-1.4, -1.3, 8.2, 0.75), (0.9, -1.8, 8.6, 0.8), (1.8, -1.0, 7.9, 0.6)):
+        blob(p, (x, y, z), r, "leaf", rng, 0.55, 0.14, 1)
+    # The face sits low between the shoulders: a slab of a brow and a heavy jaw.
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.5, 1.3, 7.3), (1.45, 1.3, 6.1), (1.35, 2.7, 7.0), (1.3, 2.75, 6.2), (0.5, 3.1, 6.9))], "sandstone", 0.16)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.35, 1.2, 5.0), (1.25, 1.3, 4.1), (1.2, 2.9, 5.05), (0.95, 2.8, 4.2))], "stone", 0.18)
+    g.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.15, 1.5, 5.1), (1.05, 2.55, 5.1), (1.15, 1.5, 6.1), (1.05, 2.5, 6.1))], "white")
+    for s in (-1, 1):
+        g.box((0.75, 0.2, 0.32), (s * 0.68, 2.98, 6.42), "white", rot=(0, s * -14, 0), bevel=0)
+        for x in (0.35, 0.95):
+            p.hull([(s * x - 0.2, 2.45, 5.0), (s * x + 0.2, 2.45, 5.0), (s * x + 0.2, 2.8, 5.0), (s * x - 0.2, 2.8, 5.0), (s * x, 2.6, 5.65)], "bone", 0.02)
+    for a, b in (((-1.6, 1.4, 4.2), (-0.7, 2.05, 3.4)), ((1.7, 1.2, 4.0), (0.6, 2.0, 3.1)), ((0, 2.1, 3.9), (0.1, 1.9, 2.7))):
+        c = (Vector(a) + Vector(b)) / 2 + Vector((0.25, 0.1, 0.15))
+        g.pipe([a, tuple(c), b], 0.17, "white", 4, tip=0.4)
+    arm, ag = pair("CraglingArm")
+    boulder(arm, (0, 0, 0), 1.25, "stone", rng, 0.9)
+    boulder(arm, (0, 0.2, -1.9), 1.0, "basalt", rng, 1.1)
+    boulder(arm, (0, 0.6, -4.3), 1.65, "stone", rng, 0.95)
+    for x in (-0.8, 0, 0.8):
+        boulder(arm, (x, 1.75, -4.6), 0.62, "sandstone", rng, 0.9)
+    ag.lathe([(0.85, -3.05), (0.98, -2.9), (0.85, -2.75)], (0, 0.35, 0), "white", 10, caps=False)
+    ag.lathe([(0.7, -1.1), (0.95, -0.95), (0.7, -0.8)], (0, 0.1, 0), "white", 10, caps=False)
+    leg = Prop("CraglingLeg")
+    boulder(leg, (0, 0, -0.3), 1.05, "basalt", rng, 0.95)
+    boulder(leg, (0, 0.25, -2.0), 1.2, "stone", rng, 0.75)
+    # Grown up: a shell of slabs, and crystal that has burst out through it.
+    e, eg = pair("CraglingElder")
+    for x, y, z, r in ((-2.9, -0.8, 7.7, 1.9), (2.9, -0.8, 7.7, 1.9), (0, -2.9, 7.6, 2.1), (-1.5, -3.2, 5.6, 1.7), (1.5, -3.2, 5.4, 1.7)):
+        boulder(e, (x, y, z), r, "obsidian", rng, 0.7)
+    for tip, at, w in (((-4.4, -1.6, 11.6), (-2.8, -0.9, 8.4), 0.75), ((4.5, -1.5, 11.2), (2.8, -0.9, 8.4), 0.75), ((0.4, -4.0, 12.6), (0, -2.8, 8.6), 0.95), ((-2.4, -3.8, 10.4), (-1.3, -2.8, 8.0), 0.6), ((2.4, -4.0, 10.0), (1.4, -2.8, 7.8), 0.6), ((0, -6.2, 8.6), (0, -3.8, 6.8), 0.65)):
+        shard(eg, at, tip, w, "white", rng)
+    e.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.8, 1.6, 7.2), (1.7, 3.0, 7.1), (0.4, 3.6, 7.0), (1.5, 1.4, 8.2), (0.5, 2.9, 8.0))], "obsidian", 0.14)
+    return [p, g, arm, ag, leg, e, eg]
+
+
+def snapling():
+    """Maelgrim's: a round, toothy thing from the bottom of the sea, up on crab legs, with a light on a stalk. 8.5 high."""
+    p, g = pair("Snapling")
+    shell = [(0, -3.0), (1.6, -2.6), (2.6, -1.3), (2.85, 0.2), (2.6, 1.6)]
+    body(p, [(-2.9, 0.5, 0.5, 4.6), (-2.3, 1.7, 1.45, 4.6), (-0.8, 2.55, 2.15, 4.7), (0.8, 2.75, 2.3, 4.8), (2.0, 2.45, 2.0, 4.9)], "coralA", 14)
+    body(p, [(-1.6, 1.4, 1.1, 3.6), (0.2, 2.1, 1.5, 3.6), (1.9, 1.9, 1.3, 3.8)], "fin", 12)
+    # Jaws: a wide mouth, open, lit from inside.
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((2.35, 1.7, 5.4), (2.2, 1.7, 6.5), (1.7, 3.2, 5.6), (1.4, 3.1, 6.3), (0.5, 3.6, 5.8))], "coralA", 0.2)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((2.3, 1.6, 3.9), (1.9, 1.6, 2.9), (1.75, 3.6, 3.7), (1.2, 3.5, 3.0), (0.5, 4.1, 3.6))], "fin", 0.2)
+    g.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((1.9, 1.5, 4.0), (1.9, 1.5, 5.4), (1.4, 2.4, 4.0), (1.4, 2.4, 5.4))], "white")
+    for i in range(7):
+        a = -1 + i / 3
+        x, y = a * 1.75, 3.9 - 1.5 * a * a
+        p.lathe([(0.2, 0), (0, 0.95 - 0.2 * abs(a))], (x, y - 0.25, 3.7), "bone", 5)
+        if i < 6:
+            b = a + 1 / 6
+            p.lathe([(0.2, 0), (0, -0.85)], (b * 1.65, 3.35 - 1.3 * b * b, 5.65), "bone", 5)
+    eyes(p, g, 1.55, 2.6, 6.55, 0.42, 30)
+    for s in (-1, 1):
+        fin(p, [(s * 2.4, 0.4, 5.6), (s * 3.9, -0.6, 6.6), (s * 4.2, -1.8, 5.8), (s * 3.6, -1.6, 4.8), (s * 2.4, -0.8, 4.6)], "fin", 0.14, 2)
+    fin(p, [(0, 1.4, 6.9), (0, 0.5, 8.3), (0, -0.6, 7.6), (0, -1.6, 7.6), (0, -2.2, 6.2), (0, 0, 6.6)], "fin", 0.13)
+    fin(p, [(0, -2.6, 5.0), (0, -4.6, 6.4), (0, -4.1, 4.7), (0, -4.6, 3.3), (0, -2.6, 4.2)], "fin", 0.13)
+    p.pipe([(0, 1.7, 6.8), (0, 2.2, 8.0), (0, 3.4, 8.6), (0, 4.4, 8.1)], 0.16, "stalk", 6, tip=0.6)
+    g.lathe([(0.52 * math.sin(t), 7.75 - 0.52 * math.cos(t)) for t in (math.pi * i / 8 for i in range(9))], (0, 4.5, 0), "white", 10)
+    leg = Prop("SnaplingLeg")  # Out along +x; turned round for the other side.
+    leg.pipe([(0, 0, 0), (1.5, 0, 1.2), (2.4, 0, 0.6)], 0.42, "coralA", 7, tip=0.8)
+    leg.pipe([(2.3, 0, 0.75), (3.0, 0, -1.4), (3.3, 0, -3.5)], 0.36, "coralA", 6, tip=0.12)
+    claw, cg = pair("SnaplingClaw")
+    claw.pipe([(0, 0, 0), (0.3, 1.0, -0.4), (0, 2.0, 0)], 0.42, "coralA", 7)
+    body(claw, [(1.8, 0.5, 0.5, 0), (2.6, 1.05, 0.9, 0.1), (3.5, 1.0, 0.8, 0.1), (3.9, 0.7, 0.6, 0.1)], "coralA", 10)
+    for s in (-1, 1):
+        claw.pipe([(s * 0.55, 3.6, 0.1), (s * 0.95, 4.5, 0.1), (s * 0.25, 5.6, 0.1)], 0.42, "coralA" if s < 0 else "fin", 7, tip=0.1)
+    cg.lathe([(0.3, 0.8), (0.24, 1.02), (0, 1.08)], (0, 2.9, 0), "white", 8)
+    # Grown up: a spiked shell, long jaw-spines and three lures.
+    e, eg = pair("SnaplingElder")
+    body(e, [(-3.2, 0.8, 0.7, 5.4), (-2.3, 2.1, 1.7, 5.5), (-0.6, 3.0, 2.3, 5.6), (1.0, 3.0, 2.2, 5.7), (1.7, 2.6, 1.9, 5.8)], "obsidian", 12)
+    for x, y, z, up in ((0, 0.8, 7.7, 2.6), (0, -1.0, 7.6, 2.3), (0, -2.5, 6.7, 1.8), (1.8, 0.3, 7.0, 2.0), (-1.8, 0.3, 7.0, 2.0), (1.6, -1.6, 6.6, 1.7), (-1.6, -1.6, 6.6, 1.7)):
+        way = Vector((x * 0.55, -0.7, 1)).normalized() * up
+        e.pipe([(x, y, z - 0.3), tuple(Vector((x, y, z)) + way * 0.6), tuple(Vector((x, y, z)) + way + Vector((0, -0.4, 0)))], 0.42, "bone", 6, tip=0.08)
+    for s in (-1, 1):
+        e.pipe([(s * 2.0, 1.9, 3.0), (s * 3.2, 3.0, 2.4), (s * 3.0, 4.6, 3.2)], 0.36, "bone", 7, tip=0.08)
+        e.pipe([(s * 0.8, 1.5, 7.3), (s * 1.8, 2.0, 9.0), (s * 2.6, 3.2, 9.3)], 0.15, "stalk", 6, tip=0.6)
+        eg.lathe([(0.42 * math.sin(t), 9.1 - 0.42 * math.cos(t)) for t in (math.pi * i / 8 for i in range(9))], (s * 2.7, 3.5, 0), "white", 9)
+        for y in (0.9, -0.4, -1.6):
+            eg.box((0.16, 0.7, 0.3), (s * (2.95 - 0.12 * y * y), y, 5.1), "white", bevel=0)
+    return [p, g, leg, claw, cg, e, eg]
+
+
+def grown():
+    """What the fliers and the roller grow, drawn over the bodies they already have."""
+    rng = random.Random(23)
+    e, g = pair("StormwingElder")
+    for s in (-1, 1):
+        e.pipe([(s * 0.6, 2.0, 1.5), (s * 1.9, 1.2, 2.4), (s * 2.5, 1.6, 4.0), (s * 2.0, 2.6, 5.2)], 0.4, "bone", 8, tip=0.08)
+        e.pipe([(s * 0.7, 3.0, -0.2), (s * 1.3, 3.8, -0.9), (s * 1.0, 4.9, -1.2)], 0.26, "bone", 6, tip=0.1)
+        g.pipe([(s * 1.4, 0.6, 1.2), (s * 2.4, 0.0, 2.2), (s * 1.9, -0.6, 2.8), (s * 3.0, -1.6, 4.0)], 0.14, "white", 4, tip=0.2)
+    for y, h in ((1.2, 2.0), (0.1, 1.8), (-1.0, 1.4), (-2.0, 1.1)):
+        e.pipe([(0, y, 1.3 - (1.2 - y) * 0.16), (0, y - 0.6, 1.9 + h * 0.5), (0, y - 1.4, 1.6 + h)], 0.3, "obsidian", 6, tip=0.1)
+    g.pipe([(0, 1.6, 2.6), (0.4, 1.3, 3.6), (-0.3, 1.0, 4.4), (0.2, 0.5, 6.0)], 0.17, "white", 4, tip=0.2)
+    r, rg = pair("RayElder")
+    for y, h in ((1.4, 1.5), (0.3, 1.8), (-0.9, 1.5), (-2.0, 1.0)):
+        r.pipe([(0, y, 0.5), (0, y - 0.3, 0.6 + h * 0.6), (0, y - 1.1, 0.5 + h)], 0.28, "bone", 6, tip=0.08)
+    for s in (-1, 1):
+        r.pipe([(s * 1.0, 2.2, 0), (s * 1.9, 3.6, -0.2), (s * 1.2, 5.2, -0.4)], 0.32, "bone", 7, tip=0.08)
+        blob(r, (s * 1.35, -1.5, -0.5), 0.85, "obsidian", rng, 0.8)
+        rg.lathe([(0.34, 0.5), (0.26, 0.74), (0, 0.8)], (s * 1.35, -1.5, -0.5), "white", 8, rot=(180, 0, 0))
+        for y in (1.2, 0.2, -0.8):
+            rg.box((0.55, 0.22, 0.12), (s * 1.15, y, 0.62), "white", rot=(0, s * 24, s * 20), bevel=0)
+    for i in range(6):  # A club of spines on the tail.
+        a = i * math.pi / 3
+        r.pipe([(0.2, -7.6, 0), (0.2 + 1.1 * math.cos(a), -8.3, 1.1 * math.sin(a)), (0.2 + 1.5 * math.cos(a), -9.4, 1.5 * math.sin(a))], 0.2, "bone", 5, tip=0.1)
+    q, qg = pair("RumblerElder")
+    for i in range(14):
+        z = 1 - 2 * (i + 0.5) / 14
+        a = i * 2.39996 + 0.5
+        k = math.sqrt(1 - z * z)
+        out = Vector((k * math.cos(a), k * math.sin(a), z))
+        if i % 3:
+            shard(qg, tuple(out * 2.6), tuple(out * rng.uniform(4.2, 5.0)), 0.55, "white", rng)
+        else:
+            boulder(q, tuple(out * 2.9), 1.05, "obsidian", rng, 0.9)
+    return [e, g, r, rg, q, qg]
+
+
+def deer():
+    """A deer and a leg to hang from it; the antlers are lit when the forest wakes. 5.5 at the shoulder."""
+    p = Prop("Deer")
+    body(p, [(-2.9, 0.3, 0.35, 5.0), (-2.6, 0.85, 1.0, 4.8), (-1.2, 1.0, 1.15, 4.6), (0.6, 0.95, 1.15, 4.5), (1.9, 0.85, 1.1, 4.8), (2.6, 0.5, 0.7, 5.3)], "fawn", 12)
+    body(p, [(-2.0, 0.6, 0.5, 3.95), (0.4, 0.7, 0.5, 3.7), (1.8, 0.55, 0.5, 4.0)], "belly", 10)
+    p.loft([[(w * math.cos(t), y + w * 1.15 * math.sin(t) * 0.8, z + w * 0.6 * math.sin(t)) for t in (2 * math.pi * i / 10 for i in range(10))] for y, z, w in ((2.1, 5.0, 0.75), (2.9, 6.1, 0.55), (3.3, 7.3, 0.42))], "fawn", smooth=True)
+    body(p, [(2.8, 0.3, 0.35, 7.7), (3.2, 0.5, 0.52, 7.7), (3.9, 0.42, 0.42, 7.6), (4.8, 0.24, 0.24, 7.35), (5.0, 0.12, 0.12, 7.3)], ["fawn", "fawn", "fawn", "ink"], 10)
+    for s in (-1, 1):
+        fin(p, [(s * 0.35, 3.1, 8.0), (s * 1.3, 2.8, 8.6), (s * 1.5, 2.7, 8.4), (s * 0.45, 2.9, 7.7)], "fawn", 0.1, 1)
+        p.lathe([(0, -0.1), (0.13, 0), (0, 0.1)], (s * 0.42, 3.75, 7.8), "ink", 6)
+        for i in range(5):  # Dapples.
+            y = -1.9 + i * 0.75
+            p.lathe([(0.16, -0.03), (0, 0.05)], (s * 0.99 * (0.9 if i in (0, 4) else 1.0), y, 4.9 + 0.25 * (i % 2)), "belly", 6, rot=(0, s * 78, 0))
+    p.pipe([(0, -2.8, 5.3), (0, -3.3, 5.3), (0, -3.5, 4.7)], 0.28, "belly", 6, tip=0.4)
+    leg = Prop("DeerLeg")
+    leg.pipe([(0, 0, 0.3), (0, 0.1, -1.4), (0, -0.25, -2.0), (0, 0, -3.9)], 0.42, "fawn", 7, tip=0.35)
+    leg.lathe([(0.24, -4.3), (0.2, -3.9), (0, -3.85)], (0, 0.05, 0), "ink", 6)
+    g = Prop("Deer_Glow")
+    for s in (-1, 1):
+        beam = [(0.22, 3.2, 8.1), (0.7, 2.7, 9.0), (1.5, 2.5, 9.9), (1.6, 3.0, 11.0)]
+        g.pipe([(s * x, y, z) for x, y, z in beam], 0.13, "white", 5, tip=0.35)
+        for (x, y, z), (dx, dy, dz) in ((beam[1], (0.15, 1.0, 0.5)), (beam[2], (0.7, 0.4, 0.8)), (beam[2], (0.1, 1.1, 0.7))):
+            g.pipe([(s * x, y, z), (s * (x + dx * 0.6), y + dy * 0.7, z + dz * 0.4), (s * (x + dx), y + dy, z + dz)], 0.1, "white", 5, tip=0.3)
+    return [p, leg, g]
+
+
+def heart_tree():
+    """The oldest tree on the island: a twisted trunk on roots tall enough to walk under. 70 high."""
+    rng = random.Random(4)
+    p, g = pair("HeartTree")
+    for k in range(5):  # Five stems wound into one trunk.
+        a = 2 * math.pi * k / 5
+        stem = []
+        for i, z in enumerate((5, 12, 20, 29, 38)):
+            t = a + i * 0.5
+            r = (4.6, 3.6, 3.0, 2.8, 3.6)[i]
+            stem.append((r * math.cos(t), r * math.sin(t), z))
+        p.pipe(stem, 3.3, "bark", 9, tip=0.72)
+        foot = a - 0.35
+        p.pipe([(4.4 * math.cos(a), 4.4 * math.sin(a), 8), (8 * math.cos(foot), 8 * math.sin(foot), 7.4), (12.5 * math.cos(foot - 0.15), 12.5 * math.sin(foot - 0.15), 3.6), (17 * math.cos(foot - 0.35), 17 * math.sin(foot - 0.35), -1.5)], 2.6, "bark", 8, tip=0.45)
+        lit = []
+        for i, z in enumerate((9, 15, 22, 30, 37)):  # Sap that shows between them.
+            t = a + 0.63 + i * 0.42
+            r = (7.0, 6.0, 5.3, 5.0, 5.3)[i]
+            lit.append((r * math.cos(t), r * math.sin(t), z))
+        g.pipe(lit, 0.75, "white", 5, tip=0.35)
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + 0.3
+        reach, top = rng.uniform(15, 20), rng.uniform(47, 56)
+        p.pipe([(2 * math.cos(a), 2 * math.sin(a), 34), (reach * 0.45 * math.cos(a), reach * 0.45 * math.sin(a), 43), (reach * math.cos(a + 0.2), reach * math.sin(a + 0.2), top)], 2.0, "bark", 7, tip=0.35)
+        blob(p, (reach * math.cos(a + 0.2), reach * math.sin(a + 0.2), top + 1), rng.uniform(8.5, 10.5), "leaf", rng, 0.62, 0.11)
+        for j in range(2):  # Lanterns of fruit under the leaves.
+            b = a + 0.2 + rng.uniform(-0.35, 0.35)
+            r = reach * rng.uniform(0.75, 1.1)
+            z = top - rng.uniform(7, 11)
+            p.pipe([(r * math.cos(b), r * math.sin(b), top - 3), (r * math.cos(b), r * math.sin(b), z + 1)], 0.12, "bark", 4)
+            g.lathe([(0, 1.3), (0.8, 0.6), (1.1, -0.4), (0, -1.6)], (r * math.cos(b), r * math.sin(b), z), "white", 8)
+    blob(p, (0, 0, 60), 13, "leaf", rng, 0.62, 0.1)
+    blob(p, (6, -4, 66), 8, "leaf", rng, 0.6, 0.1)
+    blob(p, (-7, 3, 65), 7, "leaf", rng, 0.6, 0.1)
+    for k in range(6):
+        a = rng.uniform(0, 6.28)
+        blob(p, (rng.uniform(8, 13) * math.cos(a), rng.uniform(8, 13) * math.sin(a), 0.3), rng.uniform(1.6, 2.8), "leaf", rng, 0.5, 0.14, 1)
+    return [p, g]
+
+
+def great_lily():
+    """The flower of the lake: a lily as wide as a house, on pads a commander can stand on."""
+    rng = random.Random(6)
+    p, g = pair("GreatLily")
+    for r, a, k in ((0, 0, 17.0), (26.4, 0.6, 9), (27.4, 2.5, 10), (25.4, 4.4, 8)):
+        x, y = r * math.cos(a), r * math.sin(a)
+        rim, n = [], 26
+        for i in range(n + 1):
+            t = a + 0.12 + (2 * math.pi - 0.24) * i / n
+            rim.append((x + k * math.cos(t), y + k * math.sin(t)))
+        ring_ = [(x + math.cos(a) * k * 0.25, y + math.sin(a) * k * 0.25)] + rim
+        p.loft([[(u, v, 0) for u, v in ring_], [(u, v, 0.7) for u, v in ring_]], "lily", 0.12)
+        p.pipe([(u, v, 0.9) for u, v in rim], 0.45, "lily", 5)
+        for i in range(1, n, 3):
+            p.pipe([(x, y, 0.75), (rim[i][0], rim[i][1], 0.95)], 0.22, "kelpB", 4, tip=0.6)
+    for turns, count, reach, high, wide in ((0, 9, 15, 7, 5.6), (0.35, 8, 11.5, 12, 5.2), (0, 7, 7.5, 15, 4.4), (0.4, 5, 4.2, 15.5, 3.4)):
+        for i in range(count):
+            a = turns + 2 * math.pi * i / count
+            out, side = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+            rings = []
+            for t, w in ((0.05, 0.25), (0.35, 0.85), (0.65, 1.0), (0.88, 0.6), (1.0, 0.06)):
+                c = out * (reach * math.sin(t * math.pi / 2)) + Vector((0, 0, 1 + high * (1 - math.cos(t * math.pi / 2))))
+                cup = Vector((0, 0, 0.8 * w))
+                h = wide * w / 2
+                rings.append([c - side * h + cup, c + Vector((0, 0, -0.18)), c + side * h + cup, c + side * h + cup + Vector((0, 0, 0.3)), c + Vector((0, 0, 0.25)), c - side * h + cup + Vector((0, 0, 0.3))])
+            p.loft(rings, "petal", smooth=True)
+    p.lathe([(2.6, 1), (3.2, 5), (2.9, 6), (0, 6.4)], (0, 0, 0), "coralE", 14)
+    for i in range(16):
+        a = i * 2.39996
+        r = 0.7 + 2.4 * math.sqrt(i / 16)
+        g.pipe([(r * 0.7 * math.cos(a), r * 0.7 * math.sin(a), 6), (r * math.cos(a), r * math.sin(a), 9), (r * 1.4 * math.cos(a), r * 1.4 * math.sin(a), 11 + (i % 3))], 0.24, "white", 5)
+        g.lathe([(0, 0.6), (0.55, 0), (0, -0.6)], (r * 1.4 * math.cos(a), r * 1.4 * math.sin(a), 11.4 + (i % 3)), "white", 6)
+    q, qg = pair("LilyPads")
+    for x, y, k in ((0, 0, 4), (6.5, 2.5, 2.8), (-4.5, 5.2, 3.1), (2.0, -6.6, 2.5), (-6.4, -2.4, 2.1)):
+        a = rng.uniform(0, 6.28)
+        rim = [(x + k * math.cos(a + 0.2 + 5.88 * i / 14), y + k * math.sin(a + 0.2 + 5.88 * i / 14)) for i in range(15)]
+        q.loft([[(x, y, 0)] + [(u, v, 0) for u, v in rim], [(x, y, 0.25)] + [(u, v, 0.32) for u, v in rim]], "lily")
+    for x, y, z in ((0.6, 0.6, 0.2), (-4.7, 4.9, 0.2)):
+        for tier, (n, r, h) in enumerate(((7, 1.7, 0.8), (5, 1.0, 1.4))):
+            for i in range(n):
+                a = 2 * math.pi * (i + tier / 2) / n
+                q.hull([(x, y, z), (x + r * 0.6 * math.cos(a - 0.35), y + r * 0.6 * math.sin(a - 0.35), z + h * 0.35), (x + r * 0.6 * math.cos(a + 0.35), y + r * 0.6 * math.sin(a + 0.35), z + h * 0.35), (x + r * math.cos(a), y + r * math.sin(a), z + h), (x + r * 0.5 * math.cos(a), y + r * 0.5 * math.sin(a), z + 0.05)], "petal")
+        qg.lathe([(0.3, 0.3), (0.36, 0.9), (0, 1.1)], (x, y, z), "white", 7)
+    return [p, g, q, qg]
+
+
+def old_stones():
+    """A ring's worth of standing stones: one alone, one gateway, each cut with a sign that lights."""
+    rng = random.Random(12)
+
+    def standing(q, x, w, h, d, lean):
+        rows = []
+        for t, k in ((0, 1.08), (0.3, 1.0), (0.62, 0.96), (0.88, 0.86), (1, 0.6)):
+            z = -3 + (h + 3) * t
+            rows.append([(x + lean * t + sx * w / 2 * k + rng.uniform(-0.3, 0.3), sy * d / 2 * k + rng.uniform(-0.25, 0.25), z + rng.uniform(-0.3, 0.3)) for sx, sy in ((-1, -0.7), (-0.6, -1), (0.6, -1), (1, -0.7), (1, 0.7), (0.6, 1), (-0.6, 1), (-1, 0.7))])
+        q.loft(rows, "stone", 0.25)
+
+    p, g = pair("StandingStone")
+    standing(p, 0, 7.5, 24, 4.2, 0.8)
+    for s in (-1, 1):  # A spiral, then three lines under it.
+        spiral = [(0.4 + (0.5 + 1.9 * i / 22) * math.cos(i * 0.62), s * 2.05, 15.5 + (0.5 + 1.9 * i / 22) * math.sin(i * 0.62)) for i in range(23)]
+        g.pipe(spiral, 0.24, "white", 5)
+        for i in range(3):
+            g.pipe([(-1.5 + 0.2, s * 2.13, 10.8 - i * 1.7), (0.2, s * 2.2, 10.2 - i * 1.7), (1.8, s * 2.13, 10.8 - i * 1.7)], 0.22, "white", 5)
+    q, qg = pair("StoneGate")
+    standing(q, -9, 7, 27, 5, 0.6)
+    standing(q, 9, 7.4, 27, 5, -0.6)
+    top = []
+    for x, k in ((-14.5, 0.8), (-7, 1.0), (0, 1.06), (7, 1.0), (14.5, 0.78)):
+        top.append([(x + rng.uniform(-0.3, 0.3), sy * 3.1 * k, 28.8 + sz * 2.8 * k + rng.uniform(-0.2, 0.2)) for sy, sz in ((-1, -0.7), (-1, 0.7), (-0.6, 1), (0.6, 1), (1, 0.7), (1, -0.7), (0.6, -1), (-0.6, -1))])
+    q.loft(top, "stone", 0.3)
+    for s in (-1, 1):
+        g2 = [(2.3 * math.cos(2 * math.pi * i / 16), s * 3.35, 28.8 + 1.7 * math.sin(2 * math.pi * i / 16)) for i in range(17)]
+        qg.pipe(g2, 0.26, "white", 5)
+        for x in (-9.5, -6, 6, 9.5):
+            qg.pipe([(x - 1, s * 3.2, 28.0), (x, s * 3.3, 29.6), (x + 1, s * 3.2, 28.0)], 0.24, "white", 5)
+        for x in (-8.6, 8.6):
+            for z in (9, 13, 17):
+                qg.pipe([(x - 1.5, s * 2.45, z + 1), (x, s * 2.5, z), (x + 1.5, s * 2.45, z + 1)], 0.24, "white", 5)
+    for x, y, r in ((-12, 2.5, 1.7), (-6, -3, 1.4), (12, -2.5, 1.8), (6.5, 3, 1.3)):
+        blob(q, (x, y, 0.3), r, "leaf", rng, 0.55, 0.13, 1)
+    f, fg = pair("Flowers")
+    for i in range(13):
+        a = i * 2.39996
+        r = 3.3 * math.sqrt((i + 0.5) / 13)
+        x, y, h = r * math.cos(a), r * math.sin(a), rng.uniform(1.3, 2.5)
+        f.pipe([(x, y, 0), (x * 1.08, y * 1.08, h)], 0.08, "kelpA", 4)
+        fin(f, [(x, y, 0.1), (x + 0.6, y + 0.3, 0.9), (x + 0.15, y + 0.1, 0.8)], "kelpB", 0.03, 1)
+        mat = ("petal", "coralE", "coralC", "belly")[i % 4]
+        for k in range(5):
+            b = 2 * math.pi * k / 5 + i
+            f.hull([(x * 1.08, y * 1.08, h), (x * 1.08 + 0.5 * math.cos(b - 0.4), y * 1.08 + 0.5 * math.sin(b - 0.4), h + 0.2), (x * 1.08 + 0.5 * math.cos(b + 0.4), y * 1.08 + 0.5 * math.sin(b + 0.4), h + 0.2), (x * 1.08 + 0.72 * math.cos(b), y * 1.08 + 0.72 * math.sin(b), h + 0.12)], mat)
+        fg.lathe([(0.2, 0), (0.16, 0.24), (0, 0.3)], (x * 1.08, y * 1.08, h + 0.1), "white", 6)
+    return [p, g, q, qg, f, fg]
+
+
+def sunken_fleet():
+    """A grey warship on the sea bed, broken in two: the front half and the back half, open where they tore."""
+    rng = random.Random(31)
+
+    def hull(p, rings, torn):
+        """Sections from (y, half width, deck height, keel height)."""
+        made = []
+        for y, w, deck, keel in rings:
+            made.append([(-w, deck), (-w * 0.98, deck * 0.6 + keel * 0.4), (-w * 0.72, keel + (deck - keel) * 0.16), (-w * 0.2, keel), (w * 0.2, keel), (w * 0.72, keel + (deck - keel) * 0.16), (w * 0.98, deck * 0.6 + keel * 0.4), (w, deck)])
+        loops = [[(x, y, z) for x, z in m] for m, (y, _, _, _) in zip(made, rings)]
+        for i in range(len(loops) - 1):
+            p.loft(loops[i:i + 2], "wreckhull" if i % 2 else "wreckpale", caps=(i == 0 and torn != 0, i == len(loops) - 2 and torn != 1))
+            a, b = loops[i], loops[i + 1]
+            p.loft([[a[2], a[3], a[4], a[5]], [b[2], b[3], b[4], b[5]]] if False else [[tuple(Vector(q) + Vector((0, 0, -0.12))) for q in (a[2], a[3], a[4], a[5])], [tuple(Vector(q) + Vector((0, 0, -0.12))) for q in (b[2], b[3], b[4], b[5])]], "keel")
+        return loops
+
+    def jag(p, loop, way):
+        """Plates and beams bent outwards round the break."""
+        for i in range(len(loop)):
+            a, b = Vector(loop[i]), Vector(loop[(i + 1) % len(loop)])
+            n = max(1, int((b - a).length / 3))
+            for k in range(n):
+                q, r = a.lerp(b, k / n), a.lerp(b, (k + 1) / n)
+                tip = q.lerp(r, rng.uniform(0.2, 0.8)) + Vector((rng.uniform(-1, 1), way * rng.uniform(1.5, 5), rng.uniform(-1, 1)))
+                p.hull([tuple(v + Vector((0, 0, h))) for v in (q, r, tip) for h in (0, 0.35)], "burnt")
+        lo, hi = min(v[2] for v in loop), max(v[2] for v in loop)
+        w = max(v[0] for v in loop)
+        for z in (lo + (hi - lo) * 0.38, lo + (hi - lo) * 0.7):  # Decks seen end on.
+            p.box((w * 1.75, 5, 0.5), (0, loop[0][1] - way * 2.2, z), "burnt", rot=(way * 6, 0, 0), bevel=0)
+
+    def port(g, x, y, z, s):
+        g.lathe([(0.75, 0), (0.6, 0.22), (0, 0.25)], (s * x, y, z), "white", 8, rot=(0, s * 90, 0))
+
+    def growth(p, x, y, z, r, mat):
+        blob(p, (x, y, z), r, mat, rng, 0.6, 0.16, 1)
+
+    b, bg = pair("WarshipBow")
+    loops = hull(b, [(0, 9.5, 15, 0), (12, 9.3, 15.2, 0), (24, 8, 16, 0.4), (36, 5.4, 17.4, 1.6), (45, 2.4, 19, 4.4), (51, 0.35, 20.6, 11)], 0)
+    jag(b, loops[0], -1)
+    for y, z in ((6, 15.1), (18, 15.7), (30, 16.8)):
+        b.box((14.5 - abs(y - 6) * 0.22, 11.6, 0.5), (0, y, z), "plankOld", rot=(2 + y * 0.09, 0, 0), bevel=0)
+    # A gun turret, slewed and drooping: a wreck, not a weapon.
+    b.lathe([(5.4, 0), (5.4, 1.4), (5.0, 1.6), (0, 1.6)], (0, 20, 15.8), "wreckhull", 16)
+    b.hull([(x, y, z) for x, y, z in ((-4.6, 15, 17.4), (4.6, 15, 17.4), (-3.4, 25.4, 17.4), (3.4, 25.4, 17.4), (-3.9, 16.4, 21.2), (3.9, 16.4, 21.2), (-2.7, 23.4, 20.6), (2.7, 23.4, 20.6))], "wreckpale", 0.3)
+    for s in (-1, 1):
+        b.pipe([(s * 1.7, 24.5, 19), (s * 1.8, 32, 18.4), (s * 1.9, 38, 17.6 + s * 0.3)], 0.72, "wreckhull", 9, tip=0.75)
+    for s in (-1, 1):
+        rail(b, [(s * 9.2, 2, 15.6), (s * 7.9, 24, 16.4), (s * 5.2, 36, 17.8), (s * 2.0, 46, 19.4)], 2.4, 0.13, "burnt")
+        for y, x in ((5, 9.45), (11, 9.35), (17, 8.75), (29, 6.9)):
+            port(bg, x, y, 10.8 + y * 0.03, s)
+        b.pipe([(s * 2.9, 43, 15), (s * 3.4, 43.5, 11.5), (s * 3.3, 43, 8)], 0.35, "burnt", 6)
+        b.hull([(s * 3.2, 42, 8.6), (s * 3.6, 44.6, 8.8), (s * 3.4, 43.3, 5.4), (s * 4.3, 41.6, 6.6), (s * 4.3, 45.0, 6.6)], "burnt", 0.1)
+    for x, y, z, r, m in ((6, 3, 15.8, 2.2, "coralA"), (-7, 10, 15.6, 1.9, "coralE"), (5.4, 13, 15.9, 1.5, "coralF"), (-4, 31, 17.2, 1.7, "coralB"), (-3.2, 17.2, 21.2, 1.5, "coralC"), (9, 8, 6, 1.8, "coralD"), (-9, 20, 7, 2.0, "coralA"), (0.4, 47, 19.6, 1.1, "coralE")):
+        growth(b, x, y, z, r, m)
+    t, tg = pair("WarshipStern")
+    loops = hull(t, [(-44, 5.6, 13.5, 6), (-38, 7.8, 13.5, 2.4), (-28, 9.2, 13.8, 0.5), (-14, 9.6, 14.4, 0), (0, 9.5, 15, 0)], 1)
+    jag(t, loops[-1], 1)
+    for y in (-6, -18, -30):
+        t.box((17.4 - max(0, -y - 24) * 0.35, 11.6, 0.5), (0, y, 14.6 + y * 0.03), "plankOld", bevel=0)
+    # The bridge, a funnel that has leaned over, and the mast.
+    t.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((7, -4, 14.6), (7, -20, 14.2), (6.4, -5, 21), (6.4, -19, 21))], "wreckpale", 0.25)
+    t.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((5.8, -4.4, 21), (5.2, -13, 21), (6.2, -3.6, 25.6), (4.8, -12.4, 25.6))], "wreckhull", 0.25)
+    t.box((13.4, 10.6, 0.5), (0, -8, 25.9), "wreckpale", bevel=0.1)
+    for i in range(6):
+        tg.box((1.5, 0.25, 1.4), (-4.6 + i * 1.84, -3.85, 23.6), "white", rot=(6, 0, 0), bevel=0)
+    for s in (-1, 1):
+        for y in (-7, -10.5, -14, -17.4):
+            port(tg, 6.75, y, 17.8, s)
+        for y in (-8, -16, -24, -32):
+            port(tg, 9.5 if y > -28 else 8.7, y, 9.6, s)
+        rail(t, [(s * 9.2, -2, 15.3), (s * 9.2, -20, 14.7), (s * 7.4, -39, 13.9)], 2.4, 0.13, "burnt")
+    t.lathe([(3.0, 0), (2.6, 9), (2.9, 9.4), (2.9, 10.2), (2.0, 10.2), (1.9, 8)], (0, -24, 14), "wreckhull", 14, rot=(16, 10, 0), caps=False)
+    t.lathe([(2.75, 6.4), (2.72, 8.2)], (0, -24, 14), "hazard", 14, rot=(16, 10, 0), caps=False)
+    t.pipe([(0, -14, 26), (0.6, -14.4, 38), (2.4, -14.8, 46)], 0.7, "burnt", 7, tip=0.4)
+    for z, w in ((34, 6), (40, 4)):
+        t.pipe([(-w + z * 0.04, -14.5, z - 0.4), (w + z * 0.04, -14.5, z + 0.6)], 0.28, "burnt", 5)
+    tg.lathe([(0, 0.8), (0.75, 0), (0, -0.8)], (2.5, -14.8, 46.4), "white", 8)
+    for s in (-1, 1):  # Screws, still.
+        t.pipe([(s * 4, -34, 2.2), (s * 4.2, -43, 2.8)], 0.5, "burnt", 6)
+        for i in range(4):
+            a = i * math.pi / 2 + 0.4
+            t.hull([(s * 4.2 + r * math.cos(a + d), y, 2.8 + r * math.sin(a + d)) for r, d in ((0.5, 0), (2.4, -0.35), (2.7, 0), (2.4, 0.35)) for y in (-43.4, -43.1 + d * 0.5)], "brass")
+    t.hull([(sx * 0.35, y, z) for sx in (-1, 1) for y, z in ((-41, 7), (-46.5, 7), (-42, 0.4), (-46.8, 0.4))], "wreckhull", 0.1)
+    for x, y, z, r, m in ((5, -2, 26.4, 1.9, "coralB"), (-7.5, -24, 14.8, 2.3, "coralA"), (6.6, -30, 14.4, 2.0, "coralC"), (-9.2, -10, 6, 1.9, "coralF"), (9.2, -20, 5, 2.1, "coralE"), (-3, -36, 14, 1.8, "coralD"), (-5.8, -18, 21.4, 1.5, "coralE")):
+        growth(t, x, y, z, r, m)
+    return [b, bg, t, tg]
+
+
+def coral_arch():
+    """Where the reef began: an arch of old coral, grown over with every colour, alight along its edge."""
+    rng = random.Random(19)
+    p, g = pair("CoralArch")
+    line = [(-21, 0, -3), (-19, 1, 9), (-13.5, -0.5, 20), (-4, 0.6, 27), (6, 0, 27.5), (15, -0.8, 21), (20, 0.4, 10), (21.5, 0, -3)]
+    p.pipe(line, 4.4, "coralA", 11)
+    for i, (x, y, z) in enumerate(line):
+        for _ in range(3):
+            boulder(p, (x + rng.uniform(-2, 2), y + rng.uniform(-3, 3), z + rng.uniform(-2, 2)), rng.uniform(3.2, 5.0), ("coralA", "reefstone", "coralC")[_], rng, 0.9)
+    for i in range(30):
+        k = rng.uniform(0.3, 6.7)
+        a, b = Vector(line[int(k)]), Vector(line[int(k) + 1])
+        at = a.lerp(b, k % 1)
+        t = rng.uniform(-0.4, math.pi + 0.4)
+        across = Vector((0, 1, 0)) * math.cos(t) + (at - Vector((0, 0, 4))).normalized() * math.sin(t)
+        root = at + across * 4.4
+        mat = ("coralB", "coralE", "coralF", "coralD", "coralC")[i % 5]
+        if i % 3 == 0:
+            blob(p, tuple(root), rng.uniform(1.5, 2.6), mat, rng, 0.8, 0.09)
+        elif i % 3 == 1:
+            for _ in range(4):
+                w = (across + Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-0.2, 0.6)))).normalized()
+                p.pipe([tuple(root - across), tuple(root + w * 2.2), tuple(root + w * rng.uniform(3.5, 5.5) + Vector((0, 0, 0.8)))], 0.55, mat, 6, tip=0.5)
+        else:
+            for _ in range(3):
+                o = Vector((rng.uniform(-1.2, 1.2), rng.uniform(-1.2, 1.2), 0))
+                top = root + o + across * rng.uniform(2.0, 3.6)
+                p.pipe([tuple(root + o - across), tuple(top)], 0.75, mat, 8, tip=1.15)
+                g.lathe([(0, 0.25), (0.55, 0.1), (0, -0.1)], tuple(top + across * 0.1), "white", 7)
+    for y in (-1, 1):
+        g.pipe([(x * 0.985, y * 4.55 + v, z - 0.5) for x, v, z in line[1:-1]], 0.4, "white", 5)
+        for i in range(1, 7):
+            x, v, z = line[i]
+            for d in (-2.2, 0.6, 2.9):
+                g.lathe([(0, 0.7), (0.65, 0), (0, -0.7)], (x + d, y * 4.6 + v, z + rng.uniform(1.4, 3.0)), "white", 7)
+    return [p, g]
+
+
+def anemone():
+    """A garden plant the size of a tower. The arms are lit at the tips, and at the heart."""
+    rng = random.Random(27)
+    p, g = pair("GiantAnemone")
+    p.lathe([(8.5, -1.5), (6.4, 1.2), (5.4, 6), (6.2, 11), (8.4, 14.5), (8.8, 15.6), (7.6, 16.2), (4, 15)], (0, 0, 0), "coralC", 22, caps=False)
+    for i in range(11):
+        a = 2 * math.pi * i / 11
+        p.pipe([(r * math.cos(a), r * math.sin(a), z) for r, z in ((7.2, 0.4), (5.6, 5.5), (6.3, 11), (8.6, 15))], 0.55, "petal", 5)
+    g.lathe([(4.6, 14.6), (3.6, 16.2), (0, 16.8)], (0, 0, 0), "white", 14)
+    for tier, (n, r, out, up) in enumerate(((17, 7.9, 10.5, 9), (13, 6.2, 6.4, 15), (8, 4.2, 2.8, 18))):
+        for i in range(n):
+            a = 2 * math.pi * (i + tier * 0.4) / n + rng.uniform(-0.08, 0.08)
+            sway = rng.uniform(-0.3, 0.3)
+            pts = []
+            for t in (0, 0.3, 0.6, 0.85, 1.0):
+                rr = r + out * math.sin(t * math.pi * 0.62)
+                z = 15.2 + up * math.sin(t * math.pi * (0.62 if tier == 0 else 0.5))
+                pts.append((rr * math.cos(a + sway * t), rr * math.sin(a + sway * t), z))
+            p.pipe(pts, 0.95, ("coralC", "petal", "coralA")[tier], 7, tip=0.5)
+            g.lathe([(0, 0.95), (0.7, 0.55), (0.85, 0), (0.5, -0.7), (0, -0.8)], pts[-1], "white", 8)
+    q, qg = pair("SmallAnemone")
+    q.lathe([(1.9, -0.5), (1.3, 0.6), (1.4, 2.0), (1.9, 2.8), (1.2, 3.0)], (0, 0, 0), "coralB", 12, caps=False)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        k = 1.0 if i % 2 else 0.6
+        tip = ((1.2 + 2.3 * k) * math.cos(a), (1.2 + 2.3 * k) * math.sin(a), 4.4 + (1 - k) * 2.6)
+        q.pipe([(1.2 * math.cos(a), 1.2 * math.sin(a), 2.6), ((1.2 + 1.6 * k) * math.cos(a), (1.2 + 1.6 * k) * math.sin(a), 4.2), tip], 0.3, "coralE", 5, tip=0.6)
+        qg.lathe([(0, 0.3), (0.3, 0), (0, -0.3)], tip, "white", 6)
+    return [p, g, q, qg]
+
+
+MAKERS = {"brood": (zapling, cragling, snapling, grown), "wild": (deer, heart_tree, great_lily, old_stones, sunken_fleet, coral_arch, anemone), "power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "SeaWave": 1.4, "PowerStation": 0.42, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
+DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "Zapling": 1.3, "ZaplingLeg": 1.3, "ZaplingElder": 1.1, "Cragling": 1.0, "CraglingArm": 1.0, "CraglingLeg": 1.0, "CraglingElder": 0.9, "Snapling": 1.1, "SnaplingLeg": 1.1, "SnaplingClaw": 1.1, "SnaplingElder": 1.0, "StormwingElder": 1.0, "RayElder": 1.0, "RumblerElder": 1.0, "Deer": 1.3, "DeerLeg": 1.3, "HeartTree": 0.34, "GreatLily": 0.45, "LilyPads": 0.8, "StandingStone": 0.7, "StoneGate": 0.55, "Flowers": 1.4, "WarshipBow": 0.4, "WarshipStern": 0.4, "CoralArch": 0.45, "GiantAnemone": 0.5, "SmallAnemone": 1.2, "PowerStation": 0.42, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
            "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
@@ -3045,8 +3564,29 @@ else:
                   "GrowthFist": (28, 6, 3, 1, 150), "GrowthCrystal": (18, 4, 2, 1, 0), "GrowthPlate": (8, 8, 5, 1, 90), "GrowthCore": (30, -8, 5, 1, 0), "GrowthSpur": (4, -4, 6, 1, 80), "GrowthRod": (18, -10, 1, 1, 0),
                   "Bomber": (-16, -30, 26, 0.9, -30), "Bomb": (-2, 26, 2, 1, 60),
                   "HaulTruck": (20, -4, 0, 1, 35), "Excavator": (-16, 0, 0, 1, -20), "RockCrusher": (4, -50, 0, 1, 90), "RockPile": (-44, -30, 0, 1, 0), "CutStone": (-2, 16, 0, 1, 20), "BrokenSlab": (44, -40, 0, 1, 0)}
-        for ob in everything:
-            x, y, z, k, turn = places[ob.name.split("_")[0]]
+        # Creatures stand in a row on their own legs, young in front and grown behind.
+        for x, name, limbs in ((-14, "Zapling", {"Leg": ((-1.0, 0.9, 3.0, 0), (1.0, 0.9, 3.0, 0), (-1.0, -1.5, 3.0, 0), (1.0, -1.5, 3.0, 0))}),
+                               (0, "Cragling", {"Arm": ((-3.2, 0.2, 6.6, 0), (3.2, 0.2, 6.6, 0)), "Leg": ((-1.3, -0.4, 2.9, 0), (1.3, -0.4, 2.9, 0))}),
+                               (15, "Snapling", {"Leg": tuple((s * 1.9, y, 3.6, a + (180 if s < 0 else 0)) for s in (-1, 1) for y, a in ((0.6, 18 * s), (-0.7, -8 * s), (-1.9, -34 * s))), "Claw": ((-2.6, 1.6, 4.2, 0), (2.6, 1.6, 4.2, 0))})):
+            places[name] = [(x, 0, 0, 1, 0), (x, -22, 0, 1.2, 0)]
+            places[name + "Elder"] = (x, -22, 0, 1.2, 0)
+            for limb, spots in limbs.items():
+                places[name + limb] = [(x + u, v, w, 1, a) for u, v, w, a in spots] + [(x + u * 1.2, -22 + v * 1.2, w * 1.2, 1.2, a) for u, v, w, a in spots]
+        places.update({"StormwingElder": (-30, 0, 8, 1, 0), "RayElder": (30, 0, 8, 1, 0), "RumblerElder": (44, 0, 6, 1, 0),
+                       "Deer": [(-14, 50, 0, 1, 40), (-24, 44, 0, 1, -60)], "DeerLeg": [], "HeartTree": (0, 0, 0, 1, 0), "GreatLily": (110, 0, 0, 1, 0), "LilyPads": (84, 40, 0, 1, 0),
+                       "StandingStone": [(-90, 10, 0, 1, 0), (-70, -10, 0, 1, 50)], "StoneGate": (-110, -20, 0, 1, 20), "Flowers": [(-84, 26, 0, 1, 0), (-92, 28, 0, 1, 90)],
+                       "WarshipBow": (-20, -130, 0, 1, 200), "WarshipStern": (40, -130, 0, 1, 170), "CoralArch": (130, -120, 0, 1, 0), "GiantAnemone": (190, -20, 0, 1, 0), "SmallAnemone": (170, 4, 0, 1, 0)})
+        for x, y, a in ((-14, 50, 40), (-24, 44, -60)):
+            t = math.radians(a)
+            places["DeerLeg"] += [(x + u * math.cos(t) - v * math.sin(t), y + u * math.sin(t) + v * math.cos(t), 4.3, 1, a) for u in (-0.6, 0.6) for v in (1.6, -2.2)]
+        for ob in list(everything):
+            spots = places[ob.name.split("_")[0]]
+            if isinstance(spots, list):
+                for spot in spots[1:]:
+                    twin = ob.copy(); scene.collection.objects.link(twin)
+                    twin.location, twin.scale, twin.rotation_euler = spot[:3], (spot[3],) * 3, (0, 0, math.radians(spot[4]))
+                spots = spots[0]
+            x, y, z, k, turn = spots
             ob.location, ob.scale, ob.rotation_euler = (x, y, z), (k, k, k), (0, 0, math.radians(turn))
         ground = bpy.data.meshes.new("g"); ground.from_pydata([(-300, -300, 0), (300, -300, 0), (300, 300, 0), (-300, 300, 0)], [], [(0, 1, 2, 3)])
         scene.collection.objects.link(bpy.data.objects.new("g", ground))

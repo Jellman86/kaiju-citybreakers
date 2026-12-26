@@ -2,13 +2,15 @@
 
 -- Draws the hatchlings. The server only moves a box about twelve times a second;
 -- this puts a small, busy animal on it that climbs out of the ground, scampers,
--- rolls or flaps, snaps at what it is eating and goes off with a squeak.
+-- rolls or flaps, snaps at what it is eating and goes off with a squeak. The grown
+-- ones show their trick when it works.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
@@ -20,13 +22,19 @@ local RISE_SECONDS = 0.9
 local LUNGE_SECONDS = 0.3
 local FOLLOW_RATE = 11
 local STRIDE = 7.5
-local HOP = 1.5
+local HOP = 0.7
 local EARTH = Color3.fromRGB(128, 104, 82)
+local INK = Color3.fromRGB(26, 20, 44)
+local AIR = Color3.fromRGB(226, 240, 250)
+local LIMB = BroodContract.LimbAttribute
 
 type Wing = { weld: Weld, rest: CFrame, side: number }
+-- `hip` is the joint, measured from the middle of the feet.
+type Limb = { weld: Weld, rest: CFrame, hip: CFrame, move: string, phase: number }
 type Hatchling = {
 	mob: BroodContract.Mob,
 	wings: { Wing },
+	limbs: { Limb },
 	rolled: number,
 	model: Model,
 	root: BasePart,
@@ -90,7 +98,19 @@ function HatchlingController:_dress(record: Hatchling)
 	end
 	for _, weld in body:GetDescendants() do
 		local wing = weld.Parent
-		if weld:IsA("Weld") and wing and string.sub(wing.Name, 1, 4) == "Wing" then
+		if not weld:IsA("Weld") or not wing then
+			continue
+		end
+		local hip = wing:GetAttribute(LIMB.Hip)
+		if typeof(hip) == "CFrame" then
+			table.insert(record.limbs, {
+				weld = weld,
+				rest = weld.C0,
+				hip = hip.Rotation + hip.Position * record.size,
+				move = tostring(wing:GetAttribute(LIMB.Move)),
+				phase = (tonumber(wing:GetAttribute(LIMB.Phase)) or 0) * math.pi,
+			})
+		elseif string.sub(wing.Name, 1, 4) == "Wing" then
 			table.insert(record.wings, {
 				weld = weld,
 				rest = weld.C0,
@@ -110,6 +130,42 @@ function HatchlingController:_dress(record: Hatchling)
 	record.body = body
 end
 
+-- What a grown one has just done to `position`, on top of its bite.
+local function showTrick(record: Hatchling, position: Vector3)
+	local trick = record.mob.trick
+	local from = record.frame.Position
+	if trick == "Arc" then
+		CombatVisuals.Zap(from, position, record.accent)
+		CombatVisuals.Sparks(position, record.accent, 10, 26)
+	elseif trick == "Toss" then
+		CombatVisuals.Shockring(position, 12, AIR)
+		burst(position, AIR, 9, 4, 34)
+		Sfx.Play("Heave", position)
+	elseif trick == "Stamp" then
+		local feet = position - Vector3.new(0, record.root.Size.Y / 2 - 0.6, 0)
+		CombatVisuals.Shockring(feet, BroodContract.Trick.StampReach, record.accent)
+		burst(feet, EARTH, 12, 7, 30)
+		Sfx.Play("BoulderHit", feet)
+		CameraShake.AddAt(feet, 0.28, 130)
+	elseif trick == "Grip" then
+		CombatVisuals.Flash(position, record.accent, 7)
+		CombatVisuals.Sparks(position, record.accent, 14, 20)
+		Sfx.Play("Bump", position)
+	elseif trick == "Ink" then
+		DustPool.Burst(CFrame.new(position), {
+			count = 14,
+			size = 9,
+			speed = 9,
+			lifetime = BroodContract.Trick.InkSeconds,
+			color = INK,
+			area = Vector3.new(16, 6, 16),
+			spread = 180,
+			opacity = 0.92,
+		})
+		Sfx.Play("Splash", position)
+	end
+end
+
 function HatchlingController:_add(instance: Instance)
 	if not instance:IsA("Model") or self._brood[instance] then
 		return
@@ -123,6 +179,7 @@ function HatchlingController:_add(instance: Instance)
 	local record: Hatchling = {
 		mob = BroodContract.GetMob(instance:GetAttribute(BroodContract.MobAttribute)),
 		wings = {},
+		limbs = {},
 		rolled = 0,
 		model = instance,
 		root = root,
@@ -152,6 +209,15 @@ function HatchlingController:_add(instance: Instance)
 				CombatVisuals.Zap(record.frame.Position, target, record.accent)
 			else
 				Sfx.Play("Bite", record.frame.Position)
+			end
+		end)
+	)
+	table.insert(
+		record.connections,
+		instance:GetAttributeChangedSignal(BroodContract.TrickAttribute):Connect(function()
+			local position = instance:GetAttribute(BroodContract.TrickAttribute)
+			if typeof(position) == "Vector3" then
+				showTrick(record, position)
 			end
 		end)
 	)
@@ -209,6 +275,37 @@ function HatchlingController:_remove(instance: Instance)
 	end
 end
 
+-- Legs go in opposite pairs, claws and arms reach out with each bite.
+local function swingLimbs(record: Hatchling, lunge: number)
+	local pace = record.pace
+	for _, limb in record.limbs do
+		local stride = math.sin(record.phase + limb.phase)
+		local hip = limb.hip
+		local turned: CFrame
+		if limb.move == "Leg" then
+			turned = hip * CFrame.Angles(math.rad(34) * stride * pace, 0, 0)
+		elseif limb.move == "Arm" then
+			turned = hip * CFrame.Angles(math.rad(26 * stride * pace + 80 * lunge), 0, 0)
+		elseif limb.move == "Crawl" then
+			-- Its leg points out along its own X: round for the stride, up for the step.
+			local lift = math.max(0, math.cos(record.phase + limb.phase)) * pace
+			turned = CFrame.new(hip.Position)
+				* CFrame.Angles(0, math.rad(20) * stride * pace, 0)
+				* hip.Rotation
+				* CFrame.Angles(0, 0, math.rad(22) * lift)
+		else
+			local side = if limb.phase > 0 then 1 else -1
+			turned = hip
+				* CFrame.Angles(
+					math.rad(6 * stride + 38 * lunge),
+					math.rad(side * (8 * stride * (1 - pace) + 26 * lunge)),
+					0
+				)
+		end
+		limb.weld.C0 = turned * hip:Inverse() * limb.rest
+	end
+end
+
 function HatchlingController:_step(record: Hatchling, now: number, dt: number)
 	local body = record.body
 	if not record.root:IsDescendantOf(Workspace) then
@@ -263,10 +360,11 @@ function HatchlingController:_step(record: Hatchling, now: number, dt: number)
 			* CFrame.new(0, ground + hop + breath + buried, -lunge * 2.8)
 			* CFrame.Angles(
 				math.rad(-7 * record.pace - 20 * lunge),
-				math.rad(swing * 5 * record.pace),
-				math.rad(math.cos(record.phase) * 9 * record.pace)
+				math.rad(swing * 4 * record.pace),
+				math.rad(math.cos(record.phase) * 4 * record.pace)
 			)
 	)
+	swingLimbs(record, lunge)
 end
 
 function HatchlingController:Start()

@@ -203,6 +203,71 @@ WorldPlan.Lairs = table.freeze({
 		gapOuter = 150,
 	}) :: Lair,
 })
+
+-- Places nobody built. A kaiju is at home in one, so there is nothing here to break;
+-- one of them wakes every so often (WildRules). They stand between the cities, each
+-- about as far from one as from the next, so that every city can get to them.
+export type WildPlace = {
+	id: string,
+	region: string,
+	name: string,
+	center: Vector3, -- on the ground
+	-- Level out to here, and as the country lies again from there on.
+	flat: number,
+	clear: number,
+}
+WorldPlan.WildPlaces = table.freeze({
+	table.freeze({
+		id = "WhisperingWood",
+		region = "island",
+		name = "Whispering Wood",
+		center = Vector3.new(-1120, 34, 700),
+		flat = 118,
+		clear = 430,
+	}) :: WildPlace,
+	-- On a tongue of land that reaches out into the lake.
+	table.freeze({
+		id = "MirrorLake",
+		region = "island",
+		name = "Mirror Lake",
+		center = Vector3.new(880, 5, 962),
+		flat = 74,
+		clear = 132,
+	}) :: WildPlace,
+	table.freeze({
+		id = "OldStones",
+		region = "island",
+		name = "Old Stones",
+		center = Vector3.new(470, 25, -790),
+		flat = 118,
+		clear = 280,
+	}) :: WildPlace,
+	table.freeze({
+		id = "CoralGardens",
+		region = "deep",
+		name = "Coral Gardens",
+		center = Vector3.new(20480 + 1000, 58, -900),
+		flat = 126,
+		clear = 300,
+	}) :: WildPlace,
+	table.freeze({
+		id = "SunkenFleet",
+		region = "deep",
+		name = "Sunken Fleet",
+		center = Vector3.new(20480 - 860, 38, 790),
+		flat = 138,
+		clear = 310,
+	}) :: WildPlace,
+	table.freeze({
+		id = "JellyGarden",
+		region = "deep",
+		name = "Jelly Garden",
+		center = Vector3.new(20480 + 640, 84, 1060),
+		flat = 126,
+		clear = 300,
+	}) :: WildPlace,
+}) :: { WildPlace }
+
 local STORM_PEAK: Lair = WorldPlan.Lairs.StormPeak
 local QUARRY: Lair = WorldPlan.Lairs.Quarry
 local RIFT: Lair = WorldPlan.Lairs.Rift
@@ -673,6 +738,31 @@ local function levelSettlements(
 	return land
 end
 
+-- How far the mountains stand back from the wild places: 0 at one, 1 far from all.
+local function wildOpenness(x: number, z: number): number
+	local open = 1
+	for _, place in WorldPlan.WildPlaces do
+		local dx, dz = x - place.center.X, z - place.center.Z
+		local squared = dx * dx + dz * dz
+		if squared < place.clear * place.clear then
+			open *= smoothstep(place.flat, place.clear, math.sqrt(squared))
+		end
+	end
+	return open
+end
+
+local function levelWilds(x: number, z: number, land: number): number
+	for _, place in WorldPlan.WildPlaces do
+		local dx, dz = x - place.center.X, z - place.center.Z
+		local squared = dx * dx + dz * dz
+		if squared < place.clear * place.clear then
+			local blend = smoothstep(place.flat, place.clear, math.sqrt(squared))
+			land = place.center.Y + (land - place.center.Y) * blend
+		end
+	end
+	return land
+end
+
 -- The sea floor: rippled sand, shelves and long reefs of rock, a rift in the middle
 -- and cliffs all the way round.
 local function seaFloor(x: number, z: number): number
@@ -690,6 +780,7 @@ local function seaFloor(x: number, z: number): number
 		local dx, dz = x - town.x, z - town.z
 		openness *= smoothstep(town.radius, town.radius + 200, math.sqrt(dx * dx + dz * dz))
 	end
+	openness *= wildOpenness(x, z)
 	if openness > 0.001 then
 		land += mountainAt(x, z) * openness * 0.62
 	end
@@ -706,7 +797,7 @@ local function seaFloor(x: number, z: number): number
 		land += fbm(x * 0.02, z * 0.02, 17.7, 2) * 6 * smoothstep(60, 130, reach) * (1 - calm)
 	end
 
-	land = levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS)
+	land = levelWilds(x, z, levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS))
 	if edge < 150 then
 		land += (1 - smoothstep(-160, 150, edge)) * (250 + fbm(x * 0.01, z * 0.01, 3.7, 3) * 110)
 	end
@@ -735,6 +826,7 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 		local dx, dz = x - town.x, z - town.z
 		openness *= smoothstep(town.radius, town.radius + 220, math.sqrt(dx * dx + dz * dz))
 	end
+	openness *= wildOpenness(x, z)
 	if openness > 0.001 then
 		land += mountainAt(x, z) * openness
 	end
@@ -780,7 +872,7 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 		land = -11 + (land + 11) * bank
 	end
 
-	land = levelSettlements(x, z, land, CITY_DEFINITIONS, TOWN_DEFINITIONS)
+	land = levelWilds(x, z, levelSettlements(x, z, land, CITY_DEFINITIONS, TOWN_DEFINITIONS))
 
 	-- Beaches, then the sea bed.
 	if coast < 90 then
@@ -1950,6 +2042,36 @@ function WorldPlan.IsOpenCountry(position: Vector3, margin: number): boolean
 		end
 	end
 	return true
+end
+
+function WorldPlan.WildPlace(id: any): WildPlace?
+	for _, place in WorldPlan.WildPlaces do
+		if place.id == id then
+			return place
+		end
+	end
+	return nil
+end
+
+function WorldPlan.WildPlacesOf(regionId: string): { WildPlace }
+	local found = {}
+	for _, place in WorldPlan.WildPlaces do
+		if place.region == regionId then
+			table.insert(found, place)
+		end
+	end
+	return found
+end
+
+-- The wild place whose level ground, and `margin` studs round it, this is part of.
+function WorldPlan.WildAt(x: number, z: number, margin: number): WildPlace?
+	for _, place in WorldPlan.WildPlaces do
+		local dx, dz = x - place.center.X, z - place.center.Z
+		if dx * dx + dz * dz < (place.flat + margin) ^ 2 then
+			return place
+		end
+	end
+	return nil
 end
 
 -- Which city, if any, a world position belongs to.
