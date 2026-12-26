@@ -29,10 +29,31 @@ WeakSpotContract.BrokenSeconds = 20
 WeakSpotContract.StaggerSeconds = 1.3
 WeakSpotContract.StaggerSpeed = 0.25
 WeakSpotContract.BreakPoints = 60
+-- A broken spot takes its feet from under it: on its backside from the front, on its
+-- hands and knees from behind. Then it cannot be floored again for a while, though the
+-- other spot still makes it stagger. Two commanders could keep it down otherwise.
+WeakSpotContract.FallSeconds = 2.7
+WeakSpotContract.FallRestSeconds = 12
+-- How much further beside a spot counts while it is down: its body is not quite where
+-- the server has it.
+WeakSpotContract.DownStuds = 12
+-- On the kaiju: until when it is down, by the server's clock, and which way it fell.
+WeakSpotContract.DownUntilAttribute = "DownUntil"
+WeakSpotContract.FellBackAttribute = "FellBack"
 -- Whoever shoots sees the kaiju where it was about this long ago. A shot that lands
 -- beside a spot counts if the spot can have been there. Standing still, it cannot.
 WeakSpotContract.LateSeconds = 0.2
 WeakSpotContract.MostLateStuds = 8
+
+function WeakSpotContract.IsDown(character: Instance, now: number): boolean
+	local downUntil = character:GetAttribute(WeakSpotContract.DownUntilAttribute)
+	return type(downUntil) == "number" and now < downUntil
+end
+
+-- Whether a broken spot floors it, or only makes it stagger.
+function WeakSpotContract.Floors(sinceLastFall: number, grounded: boolean): boolean
+	return grounded and sinceLastFall >= WeakSpotContract.FallRestSeconds
+end
 
 -- How far beside a spot a shot may land, by how fast the kaiju is going.
 function WeakSpotContract.Leeway(speed: number): number

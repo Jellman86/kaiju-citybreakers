@@ -11,6 +11,7 @@ local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 -- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
 -- Arms are written for the right side and mirrored for the left.
@@ -22,6 +23,10 @@ type Pose = {
 	wrist: Vector3,
 	-- How far the left arm stays out of it, from 0 to 1.
 	spare: number,
+	-- Off its feet: how much of the height of its hips is gone, from 0 to 1, and how far
+	-- the hips tip back (X), the thighs come forward (Y) and the knees bend (Z).
+	drop: number,
+	legs: Vector3,
 }
 type Key = { at: number, pose: Pose, ease: (alpha: number) -> number }
 type Clip = { keys: { Key }, impactAt: number?, holdAt: number? }
@@ -49,6 +54,8 @@ export type ClipName =
 	| "Hurl"
 	| "Leap"
 	| "Thrown"
+	| "FallBack"
+	| "FallForward"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -63,6 +70,13 @@ local LIMBS = {
 	"RightUpperArm",
 	"RightLowerArm",
 	"RightHand",
+	"LowerTorso",
+	"LeftUpperLeg",
+	"LeftLowerLeg",
+	"LeftFoot",
+	"RightUpperLeg",
+	"RightLowerLeg",
+	"RightFoot",
 }
 
 local function pose(
@@ -71,10 +85,14 @@ local function pose(
 	shoulder: Vector3,
 	elbow: Vector3,
 	wrist: Vector3?,
-	spare: number?
+	spare: number?,
+	drop: number?,
+	legs: Vector3?
 ): Pose
 	return table.freeze({
 		spare = spare or 0,
+		drop = drop or 0,
+		legs = legs or Vector3.zero,
 		waist = waist,
 		neck = neck,
 		shoulder = shoulder,
@@ -130,7 +148,78 @@ local function toss(side: number): Clip
 	}
 end
 
+-- On its backside with its legs out in front, propped on its arms.
+local function sitting(shake: number): Pose
+	return pose(
+		v3(-6, shake * 0.4, 0),
+		v3(-8, shake, 0),
+		v3(-52, 0, 30),
+		v3(8, 0, 0),
+		nil,
+		nil,
+		0.66,
+		v3(20, 74, -14)
+	)
+end
+-- On its hands and knees.
+local function kneeling(shake: number): Pose
+	return pose(
+		v3(-30, shake * 0.4, 0),
+		v3(8, shake, 0),
+		v3(96, 0, 12),
+		v3(6, 0, 0),
+		nil,
+		nil,
+		0.46,
+		v3(-34, 40, -96)
+	)
+end
+-- Reels, goes down with a thud, shakes its head clear and gets up.
+local function fall(reel: Pose, down: (shake: number) -> Pose, up: Pose): Clip
+	local seconds = WeakSpotContract.FallSeconds
+	return {
+		impactAt = 0.5,
+		keys = {
+			{ at = 0.16, pose = reel, ease = easeOut },
+			{ at = 0.5, pose = down(0), ease = easeIn },
+			{ at = 0.95, pose = down(-26), ease = smooth },
+			{ at = 1.25, pose = down(26), ease = smooth },
+			{ at = 1.55, pose = down(-12), ease = smooth },
+			{ at = seconds - 0.45, pose = up, ease = smooth },
+			{ at = seconds, pose = REST, ease = smooth },
+		},
+	}
+end
+
 local CLIPS: { [string]: Clip } = {
+	FallBack = fall(
+		pose(v3(32, 0, 0), v3(20, 0, 0), v3(84, 0, 70), v3(24, 0, 0), nil, nil, 0.08),
+		sitting,
+		pose(
+			v3(-30, 0, 0),
+			v3(16, 0, 0),
+			v3(20, 0, 16),
+			v3(20, 0, 0),
+			nil,
+			nil,
+			0.3,
+			v3(-14, 62, -84)
+		)
+	),
+	FallForward = fall(
+		pose(v3(-34, 0, 0), v3(26, 0, 0), v3(-30, 0, 60), v3(20, 0, 0), nil, nil, 0.08),
+		kneeling,
+		pose(
+			v3(-24, 0, 0),
+			v3(14, 0, 0),
+			v3(24, 0, 14),
+			v3(20, 0, 0),
+			nil,
+			nil,
+			0.28,
+			v3(-10, 56, -80)
+		)
+	),
 	Smash = {
 		impactAt = combat.SmashWindupSeconds + combat.SmashStrikeSeconds * 0.72,
 		keys = {
@@ -372,6 +461,8 @@ local CLIPS: { [string]: Clip } = {
 local function blend(from: Pose, to: Pose, alpha: number): Pose
 	return {
 		spare = from.spare + (to.spare - from.spare) * alpha,
+		drop = from.drop + (to.drop - from.drop) * alpha,
+		legs = from.legs:Lerp(to.legs, alpha),
 		waist = from.waist:Lerp(to.waist, alpha),
 		neck = from.neck:Lerp(to.neck, alpha),
 		shoulder = from.shoulder:Lerp(to.shoulder, alpha),
@@ -469,6 +560,7 @@ function KaijuPoser.new()
 	self._elapsed = 0
 	self._holding = false
 	self._onImpact = nil :: (() -> ())?
+	self._wasLow = false
 	return self
 end
 
@@ -486,13 +578,44 @@ function KaijuPoser:_apply(rig: Rig, current: Pose)
 	local function joint(name: string, height: number): Vector3
 		return Vector3.new(0, rig.limbs[name].part.Size.Y * height, 0)
 	end
-
-	local torso = frame("UpperTorso") * about(joint("UpperTorso", -0.5), turn(current.waist, 1))
-	move("UpperTorso", torso)
-
 	local function carried(posedParent: CFrame, parent: string, child: string): CFrame
 		return posedParent * frame(parent):ToObjectSpace(frame(child))
 	end
+
+	-- Down from the hips, with the legs folding under or out in front of it.
+	local chest = frame("UpperTorso")
+	local isLow = current.drop > 0 or current.legs ~= Vector3.zero
+	if isLow or self._wasLow then
+		self._wasLow = isLow
+		local function lowest(name: string): number
+			return frame(name).Position.Y - rig.limbs[name].part.Size.Y / 2
+		end
+		local hips = frame("LowerTorso")
+		local ground = math.min(lowest("LeftFoot"), lowest("RightFoot"))
+		local sunk = current.drop * math.max(0, hips.Position.Y - ground)
+		local lean, thigh, knee = current.legs.X, current.legs.Y, current.legs.Z
+		local low = CFrame.new(0, -sunk, 0) * hips * turn(v3(lean, 0, 0), 1)
+		move("LowerTorso", low)
+		chest = carried(low, "LowerTorso", "UpperTorso")
+		for _, side in { "Left", "Right" } do
+			local sign = if side == "Left" then -1 else 1
+			local upperName, lowerName, footName = `{side}UpperLeg`, `{side}LowerLeg`, `{side}Foot`
+			-- The thighs are measured from where they hang, not from the tipped hips.
+			local upper = carried(low, "LowerTorso", upperName)
+				* about(
+					joint(upperName, 0.45),
+					turn(v3(thigh - lean, 0, math.abs(thigh) * 0.12), sign)
+				)
+			move(upperName, upper)
+			local lower = carried(upper, upperName, lowerName)
+				* about(joint(lowerName, 0.45), turn(v3(knee, 0, 0), sign))
+			move(lowerName, lower)
+			move(footName, carried(lower, lowerName, footName))
+		end
+	end
+
+	local torso = chest * about(joint("UpperTorso", -0.5), turn(current.waist, 1))
+	move("UpperTorso", torso)
 
 	local headMotor = rig.head
 	if headMotor then

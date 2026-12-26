@@ -660,3 +660,11 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Tanks had a fault, not only bad numbers.** The server flew shells straight and players saw them fall. Both now fly the same arc. Damage went up by a third for a tank and a quarter for a siege tank on top.
 - **The upright launcher does the same damage a second as before.** Twice the missiles at half the pace. What it gains is roofs no longer in the way of the flight. It still has to see the kaiju to fire.
 - **Provisional.** Measures: how often a strike hits and whether kaiju players find the throw funny or annoying; whether anybody says a vehicle slides too much, on touch above all; the share of tank shots that hit; and what share of all damage tanks and tier-3 launchers do. Over half from either would be too much.
+
+## 2026-12-26 — A broken weak spot floors the kaiju
+
+- **Basis:** the owner asked for it: when commanders hit the weak points, the kaiju should "stumble or fall over for a little bit". That it makes aiming worth the trouble is a hypothesis.
+- **2.7 seconds on the ground, then not again for 12.** A spot takes a third of a minute to light up again, but there are two of them and up to four commanders. Without the rest a good team could keep a player on the floor. In between, a broken spot still makes it stagger.
+- **Backwards from the chest, forwards from the back,** so everybody sees which spot did it.
+- **Not in the air.** A kaiju that is jumping or has been thrown only staggers when it is down again.
+- **Provisional.** Measures: falls per round, damage dealt during a fall as a share of all damage, and whether kaiju players say they were stuck. More than four falls a minute, or a quarter of all damage, is too much.

@@ -70,6 +70,7 @@ function KaijuService.new(
 	self._slowedUntil = 0
 	self._nextStrideCheckAt = 0
 	self._staggeredUntil = 0
+	self._flooredAt = -math.huge
 	-- Which kaiju the computer brings next; it takes turns.
 	self._aiKindIndex = Random.new():NextInteger(1, #KaijuRoster.Order)
 	self._map = MapRoster.Default
@@ -381,6 +382,7 @@ function KaijuService:SetRoundActive(active: boolean)
 		end
 		self._speedMultiplier = 1
 		self._staggeredUntil = 0
+		self._flooredAt = -math.huge
 		self._roundKind = self:GetRoundKind()
 	else
 		if self._roundKind and not self._kaijuPlayer then
@@ -449,6 +451,30 @@ function KaijuService:Stagger(seconds: number?)
 	self:_applySpeed()
 end
 
+-- Takes its feet from under it, if it is on them and has not just been down.
+function KaijuService:TryFloor(body: Model, backwards: boolean): boolean
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if
+		not humanoid
+		or humanoid.Health <= 0
+		or not WeakSpotContract.Floors(
+			now - self._flooredAt,
+			humanoid.FloorMaterial ~= Enum.Material.Air
+		)
+	then
+		return false
+	end
+	self._flooredAt = now
+	body:SetAttribute(WeakSpotContract.FellBackAttribute, backwards)
+	body:SetAttribute(
+		WeakSpotContract.DownUntilAttribute,
+		workspace:GetServerTimeNow() + WeakSpotContract.FallSeconds
+	)
+	self:_applySpeed()
+	return true
+end
+
 -- Fire from gunships makes it wade. Several at once are no worse than one.
 function KaijuService:Slow()
 	self._slowedUntil = os.clock() + UnitContract.GunshipSlowSeconds
@@ -467,7 +493,10 @@ function KaijuService:_applySpeed()
 	local stride = if WorldPlan.IsOpenCountry(root.Position, Config.KaijuStride.SettlementMargin)
 		then Config.KaijuStride.OpenCountryMultiplier
 		else 1
-	local stagger = if os.clock() < self._staggeredUntil then WeakSpotContract.StaggerSpeed else 1
+	local stagger = if os.clock() - self._flooredAt < WeakSpotContract.FallSeconds
+		then 0
+		elseif os.clock() < self._staggeredUntil then WeakSpotContract.StaggerSpeed
+		else 1
 	local slow = if os.clock() < self._slowedUntil then UnitContract.GunshipSlow else 1
 	-- The computer kaiju runs at units that are hurting it, and both kinds run at
 	-- the same speed: a slow one would never reach a tank that is backing away.

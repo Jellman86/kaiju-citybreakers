@@ -24,6 +24,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local Launch = require(script.Parent.Parent.World.Launch)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -126,6 +127,18 @@ local NEEDS_HANDS = {
 	quake = true,
 	power = true,
 	barrage = true,
+}
+-- What it cannot do while it is on the ground.
+local KAIJU_ONLY = {
+	basic = true,
+	charge = true,
+	beam = true,
+	quake = true,
+	power = true,
+	barrage = true,
+	brood = true,
+	carGrab = true,
+	carThrow = true,
 }
 local WHIRLPOOL_TICK = 0.25
 
@@ -2475,6 +2488,20 @@ function CombatService:ShowThrown(character: Model, flight: number)
 	})
 end
 
+-- A broken weak spot has put the kaiju on the ground: everybody sees it go down.
+function CombatService:ShowFall(character: Model)
+	local owner = Players:GetPlayerFromCharacter(character)
+	if owner then
+		self:_dropCar(owner, character)
+	end
+	self:_broadcastEffect(owner, if owner then owner.UserId else KaijuLocator.AiUserId, {
+		accepted = true,
+		abilityId = "fall",
+		sequence = 0,
+		hitCount = 0,
+	})
+end
+
 function CombatService:AiCharge(character: Model, rootPart: BasePart, forward: Vector3)
 	local userId = KaijuLocator.AiUserId
 	self:_broadcastEffect(
@@ -2661,6 +2688,7 @@ function CombatService:_canAct(character: Model): boolean
 		and character:IsDescendantOf(workspace)
 		and humanoid ~= nil
 		and humanoid.Health > 0
+		and not WeakSpotContract.IsDown(character, workspace:GetServerTimeNow())
 end
 
 function CombatService:_onAbilityRequest(player: Player, payload: any)
@@ -2675,6 +2703,13 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 	local abilityId = payload.abilityId
 	local sequence = payload.sequence
 	if typeof(sequence) ~= "number" or sequence % 1 ~= 0 or sequence < 1 then
+		return
+	end
+	if
+		KAIJU_ONLY[abilityId]
+		and player.Character
+		and WeakSpotContract.IsDown(player.Character, workspace:GetServerTimeNow())
+	then
 		return
 	end
 	if NEEDS_HANDS[abilityId] then

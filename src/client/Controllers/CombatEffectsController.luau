@@ -12,6 +12,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CarryVisual = require(script.Parent.Parent.Effects.CarryVisual)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
+local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -154,6 +155,8 @@ function CombatEffectsController:_handle(payload: any)
 		local poser = self:_attacker(payload.userId).poser
 		poser:Play(character, "Thrown")
 		task.delay(payload.seconds or 1, poser.Release, poser)
+	elseif kind == "fall" and character then
+		KaijuFall.Play(self:_attacker(payload.userId).poser, character)
 	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Roar(KaijuRoster.Of(character).id, origin)
 		CameraShake.AddAt(origin, 0.3, 500)

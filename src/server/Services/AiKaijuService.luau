@@ -441,13 +441,23 @@ function AiKaijuService:Throw(velocity: Vector3, flight: number)
 	self._leap:Throw(body.model, velocity)
 end
 
+-- A broken weak spot has put it on the ground.
+function AiKaijuService:Floor(seconds: number)
+	if not self._body then
+		return
+	end
+	self._desiredMove = Vector3.zero
+	self._busyUntil = math.max(self._busyUntil, os.clock() + seconds)
+	self._staggeredUntil = math.max(self._staggeredUntil, os.clock() + seconds)
+end
+
 function AiKaijuService:RecordWeakSpotBroken(player: Player, bodyModel: Model)
 	local body = self._body
 	if not body or body.model ~= bodyModel then
 		return
 	end
 	local now = os.clock()
-	self._staggeredUntil = now + WeakSpotContract.StaggerSeconds
+	self._staggeredUntil = math.max(self._staggeredUntil, now + WeakSpotContract.StaggerSeconds)
 
 	local spotId = "chest"
 	local shell = bodyModel:FindFirstChild(KaijuRoster.ShellName)

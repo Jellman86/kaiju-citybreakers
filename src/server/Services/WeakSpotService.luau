@@ -12,7 +12,10 @@ local DARK = Color3.fromRGB(46, 42, 50)
 local WeakSpotService = {}
 WeakSpotService.__index = WeakSpotService
 
-function WeakSpotService.new(remote: RemoteEvent, onBroken: (player: Player, body: Model) -> ())
+function WeakSpotService.new(
+	remote: RemoteEvent,
+	onBroken: (player: Player, body: Model, spotId: string) -> ()
+)
 	return setmetatable({
 		_remote = remote,
 		_onBroken = onBroken,
@@ -45,6 +48,9 @@ local function spotAt(part: Instance, body: Instance?, position: Vector3): Insta
 	local leeway = if root and root:IsA("BasePart")
 		then WeakSpotContract.Leeway(root.AssemblyLinearVelocity.Magnitude)
 		else 0
+	if WeakSpotContract.IsDown(body, workspace:GetServerTimeNow()) then
+		leeway += WeakSpotContract.DownStuds
+	end
 	if leeway < 0.5 then
 		return part
 	end
@@ -122,7 +128,7 @@ function WeakSpotService:Strike(
 	)
 	part:SetAttribute(ATTRIBUTE.Broken, true)
 	setGlow(shell, kind, spotId, false)
-	self._onBroken(player, body)
+	self._onBroken(player, body, spotId)
 	task.delay(WeakSpotContract.BrokenSeconds, function()
 		if part:IsDescendantOf(workspace) then
 			part:SetAttribute(ATTRIBUTE.Broken, false)

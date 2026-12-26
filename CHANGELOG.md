@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Breaking a weak spot puts the kaiju on the ground.** Hit the chest and it sits down hard; hit the back and it falls on its face. It roars, the ground shakes, and for 2.7 seconds it cannot move, attack or jump. It cannot be floored again for 12 seconds; a spot broken before then only makes it stagger, as before.
 - **A kaiju has to grow before it can hurt a city.** It starts too weak: city buildings, power stations and cores turn its blows away, and the cities' domes glow amber with TOO STRONG FOR YOU YET. Towns, their buildings and wild places feed it, and its first evolution opens every city. The goal card, map and markers lead it to a town first, and commanders are told while it is still small. The computer's kaiju plays by the same rule.
 - **A rest of 60 seconds after every evolution.** The meter says RESTING and counts down, and nothing fills it until then. Hitting a power station or core gives nothing towards evolving any more, so standing at one does not help; breaking a station still pays once. Pack energy still comes in all the time. Each evolution now counts from zero and takes 140, 240 and 380 energy.
 - **Bombs send the kaiju flying.** A bomber strike that hits throws it about 45 studs up and 100 along, the way the bombers were flying. It lands hard, gets its feet back after about a second and cannot be thrown again for 8 seconds.

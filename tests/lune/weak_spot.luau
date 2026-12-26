@@ -51,5 +51,16 @@ test("a charge does not make the whole body a spot", function()
 	assert(WeakSpot.Leeway(500) == WeakSpot.MostLateStuds, "no limit")
 end)
 
+test("a broken spot floors a kaiju that stands, but not twice in a row", function()
+	assert(WeakSpot.Floors(math.huge, true))
+	assert(not WeakSpot.Floors(math.huge, false), "in the air")
+	assert(not WeakSpot.Floors(WeakSpot.FallSeconds + 1, true), "just got up")
+	assert(WeakSpot.Floors(WeakSpot.FallRestSeconds, true))
+end)
+
+test("it is on its feet far longer than it is down, however many are shooting", function()
+	assert(WeakSpot.FallSeconds / WeakSpot.FallRestSeconds < 0.25)
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

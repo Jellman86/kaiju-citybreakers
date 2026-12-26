@@ -122,6 +122,7 @@ local factoryService: any = nil
 local transportService: any = nil
 local aiKaijuService: any = nil
 local broodService: any = nil
+local combatService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 local destructionService = DestructionService.new(
@@ -402,8 +403,14 @@ turretService:SetCallbacks({
 			else 1.0
 	end,
 })
-local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body)
+local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body, spotId)
 	kaijuService:Stagger()
+	if kaijuService:TryFloor(body, spotId == "chest") then
+		combatService:ShowFall(body)
+		if aiKaijuService then
+			aiKaijuService:Floor(WeakSpotContract.FallSeconds)
+		end
+	end
 	economyService:AwardPoints(player, WeakSpotContract.BreakPoints)
 	if aiKaijuService then
 		aiKaijuService:RecordWeakSpotBroken(player, body)
@@ -425,7 +432,7 @@ end, function()
 		"Fight"
 	)
 end)
-local combatService = CombatService.new(
+combatService = CombatService.new(
 	abilityRequestRemote,
 	abilityResultRemote,
 	abilityEffectRemote,

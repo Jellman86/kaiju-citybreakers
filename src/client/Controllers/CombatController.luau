@@ -22,6 +22,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
+local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Leap = require(ReplicatedStorage.Shared.Leap)
@@ -32,6 +33,7 @@ local Sights = require(script.Parent.Parent.Sights)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
 local WhirlpoolVisual = require(script.Parent.Parent.Effects.WhirlpoolVisual)
@@ -509,6 +511,23 @@ function CombatController:_watchThrows(character: Model)
 			if not self:_isCarrying() then
 				self._poser:Play(character, "Thrown")
 			end
+		end
+	end)
+end
+
+-- Somebody has broken a weak spot and put this player's kaiju on the ground. Nothing
+-- works until it is up again.
+function CombatController:_watchFalls(character: Model)
+	character:GetAttributeChangedSignal(WeakSpotContract.DownUntilAttribute):Connect(function()
+		local seconds = (tonumber(character:GetAttribute(WeakSpotContract.DownUntilAttribute)) or 0)
+			- workspace:GetServerTimeNow()
+		if seconds > 0.2 and PlayerRole.IsKaiju(player) then
+			self:_endBeam()
+			self:_letGo()
+			self._whenDown = nil
+			self._predictedSmash = nil
+			self:_plant(seconds)
+			KaijuFall.Play(self._poser, character)
 		end
 	end)
 end
@@ -1309,6 +1328,7 @@ function CombatController:Start()
 		self._connections,
 		player.CharacterAdded:Connect(function(character)
 			self:_watchThrows(character)
+			self:_watchFalls(character)
 			self._walkSpeed = nil
 			self._carriedAt = nil
 			self._whenDown = nil
@@ -1328,6 +1348,7 @@ function CombatController:Start()
 	)
 	if player.Character then
 		self:_watchThrows(player.Character)
+		self:_watchFalls(player.Character)
 	end
 	self:_rebind()
 end

@@ -1236,5 +1236,9 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **Gunship:** about 73 studs a second, two seconds of glide, a small sway when hovering, and the server never put it back.
 - **Siege tank:** four shots with a mouse landed within 0.6 studs of the point under the sights. On a simulated iPad it hit the kaiju.
 - **Upright launcher:** four missiles a salvo, all of them down on the kaiju from above after about 3.2 seconds.
-- **Several players at once, in Studio:** Siege with three players (51 checks) and Rounds (57 checks), all passed on both maps. Both tests now also check that a young kaiju does a city no harm. **Found there:** only the tests, which had sent a young kaiju at a city.
+- **Several players at once, in Studio:** Siege with three players (52 checks) and Rounds (58 checks), all passed on both maps. Both tests now also check that a young kaiju does a city no harm. **Found there:** only the tests, which had sent a young kaiju at a city.
 - **Not tested:** real devices, the helicopter and buggy by thumb, a person at a tier-3 launcher, sound, and whether any of it is more fun.
+
+### Version 33 published
+
+- Place version 33, built from commit `8ef2861de9e1`, 2026-12-26. Roblox's own server reports version 33 with 265 scripts. In the published place, opened in Studio, 2,763 things with pictures, meshes or sounds loaded with no failures, and there were no script errors.
