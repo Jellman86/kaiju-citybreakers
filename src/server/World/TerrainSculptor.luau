@@ -18,6 +18,7 @@ local TILE_CELLS = 32
 -- The region being built.
 local region = WorldPlan.Island
 local deep = false
+local moon = false
 local HALF = region.halfExtent
 local WEST = region.originX - HALF
 local CELLS = HALF * 2 / CELL
@@ -26,12 +27,14 @@ local NO_ROAD = 1e6
 local STORM_PEAK = WorldPlan.Lairs.StormPeak
 local QUARRY = WorldPlan.Lairs.Quarry
 local RIFT = WorldPlan.Lairs.Rift
+local GREAT_CRATER = WorldPlan.Lairs.GreatCrater
 -- Past the sea bed shelf and half a tile.
 local OPEN_SEA_DISTANCE = 260
 local FLAT = Vector3.new(1, 0, 1)
 
 local AIR_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Air))
 local SLATE_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Slate))
+local COBBLE_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Rock))
 local BASALT_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Basalt))
 local ZERO_ROW = table.freeze(table.create(TILE_CELLS, 0))
 local FULL_ROW = table.freeze(table.create(TILE_CELLS, 1))
@@ -158,6 +161,10 @@ local function configureAppearance(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(226, 234, 240))
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(168, 152, 124))
 	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(146, 122, 96))
+	-- Only the moon has these: dust, the dark old seas, and bare rock.
+	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromRGB(178, 177, 180))
+	terrain:SetMaterialColor(Enum.Material.Concrete, Color3.fromRGB(116, 116, 124))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(136, 133, 132))
 end
 
 -- Sand on the flat, with old shell beds and mud in the hollows. Dark rock on anything
@@ -184,6 +191,19 @@ local function seaFloorMaterial(x: number, z: number, slope: number): Enum.Mater
 	return Enum.Material.Sand
 end
 
+local function moonMaterial(x: number, z: number, slope: number): Enum.Material
+	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
+	if slope + rough * 0.2 > 0.62 then
+		return Enum.Material.Rock
+	elseif
+		WorldPlan.IsDarkSea(x, z)
+		or WorldPlan.LairReach(GREAT_CRATER, x, z) < GREAT_CRATER.floorRadius + rough * 40
+	then
+		return Enum.Material.Concrete
+	end
+	return Enum.Material.Salt
+end
+
 local function surfaceMaterial(
 	x: number,
 	z: number,
@@ -196,7 +216,13 @@ local function surfaceMaterial(
 	elseif paint == PAINT_URBAN then
 		return Enum.Material.Pavement
 	elseif paint == PAINT_SHOULDER then
-		return if deep then Enum.Material.Limestone else Enum.Material.Mud
+		return if deep
+			then Enum.Material.Limestone
+			elseif moon then Enum.Material.Concrete
+			else Enum.Material.Mud
+	end
+	if moon then
+		return moonMaterial(x, z, slope)
 	end
 	if deep then
 		return seaFloorMaterial(x, z, slope)
@@ -272,6 +298,7 @@ function TerrainSculptor.Build(
 	local startedAt = os.clock()
 	region = where
 	deep = where == WorldPlan.Deep
+	moon = where == WorldPlan.Moon
 	HALF = where.halfExtent
 	WEST = where.originX - HALF
 	CELLS = HALF * 2 / CELL
@@ -306,8 +333,11 @@ function TerrainSculptor.Build(
 			local dark = deep
 				or WorldPlan.LairReach(STORM_PEAK, middleX, middleZ)
 					< STORM_PEAK.outerRadius - 40
-			local core = if dark then Enum.Material.Basalt else Enum.Material.Slate
-			local coreRow = if dark then BASALT_ROW else SLATE_ROW
+			local core = if moon
+				then Enum.Material.Rock
+				elseif dark then Enum.Material.Basalt
+				else Enum.Material.Slate
+			local coreRow = if moon then COBBLE_ROW elseif dark then BASALT_ROW else SLATE_ROW
 			for cx = 0, TILE_CELLS, spacing do
 				for cz = 0, TILE_CELLS, spacing do
 					heights[cx * stride + cz + 1] =

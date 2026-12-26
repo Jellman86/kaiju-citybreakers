@@ -6,6 +6,8 @@
 local LeapRules = {}
 
 LeapRules.Height = 38
+-- What that height is for. Where less pulls at it, it goes higher.
+LeapRules.Gravity = 196.2
 LeapRules.CrouchSeconds = 0.1
 -- On its feet again for this long before the next one.
 LeapRules.RestSeconds = 0.35
@@ -31,9 +33,14 @@ function LeapRules.CanLeap(ask: Ask): boolean
 	return ask.grounded and not ask.busy and ask.rested >= LeapRules.RestSeconds
 end
 
+-- About twice as high on the moon, where three times would never come down.
+function LeapRules.HeightIn(gravity: number): number
+	return LeapRules.Height * (LeapRules.Gravity / gravity) ^ 0.68
+end
+
 -- How fast it has to leave the ground.
 function LeapRules.Speed(gravity: number): number
-	return math.sqrt(2 * gravity * LeapRules.Height)
+	return math.sqrt(2 * gravity * LeapRules.HeightIn(gravity))
 end
 
 -- From leaving flat ground to coming back to it.

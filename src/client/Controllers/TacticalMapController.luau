@@ -38,7 +38,7 @@ local rgb = Color3.fromRGB
 local player = Players.LocalPlayer
 
 -- What is drawn: the map the round is on, and how far it reaches from its middle.
-local REACH = { island = 4110, deep = 3040 }
+local REACH = { island = 4110, deep = 3040, moon = 2400 } :: { [string]: number }
 local region: WorldPlan.Region = WorldPlan.Island
 local reachOut = REACH.island
 local MINIMAP_SIZE = 148
@@ -71,6 +71,10 @@ local GROUND_COLORS: { [string]: Color3 } = {
 	Shelf = rgb(60, 98, 126),
 	Rift = rgb(24, 34, 54),
 	RiftWall = rgb(56, 72, 92),
+	Moon = rgb(156, 160, 172),
+	MoonDark = rgb(112, 116, 132),
+	MoonRim = rgb(196, 200, 210),
+	MoonFloor = rgb(84, 88, 106),
 }
 local UNIT_SYMBOLS: { [string]: string } = {
 	Scout = "○",
@@ -154,9 +158,22 @@ local function seaBedAt(x: number, z: number): string
 	return if math.noise(x * 0.0042, z * 0.0042, 12.6) > 0.12 then "Weed" else "SeaBed"
 end
 
+local function moonAt(x: number, z: number): string
+	local lair = WorldPlan.Lairs.GreatCrater
+	local reach = WorldPlan.LairReach(lair, x, z)
+	if reach < lair.floorRadius then
+		return "MoonFloor"
+	elseif reach < lair.rimRadius + 110 and WorldPlan.LairWall(lair, x, z) > 0.5 then
+		return "MoonRim"
+	end
+	return if WorldPlan.IsDarkSea(x, z) then "MoonDark" else "Moon"
+end
+
 local function groundAt(x: number, z: number): string?
 	if WorldPlan.IsDeep(x) then
 		return seaBedAt(x, z)
+	elseif WorldPlan.IsMoon(x) then
+		return moonAt(x, z)
 	end
 	local coast = WorldPlan.CoastDistance(x, z)
 	if coast < 0 or WorldPlan.RiverDistance(x, z) < WorldPlan.RiverHalfWidth then
@@ -379,9 +396,12 @@ end
 
 -- Draws everything again when a round is on the other map.
 function TacticalMapController:_changeMap()
-	local wanted = if MapRoster.InPlay().id == WorldPlan.Deep.id
-		then WorldPlan.Deep
-		else WorldPlan.Island
+	local wanted = WorldPlan.Island
+	for _, each in WorldPlan.Regions do
+		if each.id == MapRoster.InPlay().id then
+			wanted = each
+		end
+	end
 	if wanted == region then
 		return
 	end
@@ -389,7 +409,7 @@ function TacticalMapController:_changeMap()
 	if self._legend then
 		self._legend.Text = legendText()
 	end
-	reachOut = if wanted == WorldPlan.Deep then REACH.deep else REACH.island
+	reachOut = REACH[wanted.id]
 	for _, surface in { self._minimap or false, self._fullMap or false, self._mirror or false } do
 		if not surface then
 			continue

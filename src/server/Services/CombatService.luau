@@ -18,6 +18,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -103,6 +104,8 @@ export type KaijuThreat = {
 }
 
 local COOLDOWN_GRACE_SECONDS = 0.08
+-- A leap that has not landed this long after it should have is stuck on something.
+local LEAP_GRACE_SECONDS = 2.5
 local BOULDER: Load = {
 	splash = Config.Combat.BoulderSplash,
 	damage = Config.Combat.BoulderDamage,
@@ -127,6 +130,7 @@ local NEEDS_HANDS = {
 	quake = true,
 	power = true,
 	barrage = true,
+	leap = true,
 }
 -- What it cannot do while it is on the ground.
 local KAIJU_ONLY = {
@@ -136,6 +140,7 @@ local KAIJU_ONLY = {
 	quake = true,
 	power = true,
 	barrage = true,
+	leap = true,
 	brood = true,
 	carGrab = true,
 	carThrow = true,
@@ -322,6 +327,10 @@ end
 -- How much of a shot from a commander on foot the kaiju feels.
 function CombatService:SetKaijuDamageMultiplierProvider(provider: () -> number)
 	self._getKaijuDamageMultiplier = provider
+end
+
+function CombatService:SetMoonService(moonService: any)
+	self._moonService = moonService
 end
 
 function CombatService:SetAirstrikeService(airstrikeService: any)
@@ -1089,6 +1098,10 @@ function CombatService:_launchCharge(
 	forward: Vector3,
 	onImpact: (position: Vector3) -> ()
 )
+	-- All of that weight at once is more than a cable can hold.
+	if self._moonService then
+		self._moonService:Snap()
+	end
 	local scale = KaijuForm.Of(character).scale
 	local hitboxSize = Config.Combat.ChargeImpactHitboxSize * scale
 	local chargeThreatId = publishThreat(
@@ -2406,6 +2419,115 @@ function CombatService:_launchQuake(player: Player?, character: Model, rootPart:
 	end)
 end
 
+-- Meteor Leap, from the crouch to the blow. Where it is going is told to everybody
+-- first, but the blow lands wherever the kaiju does: a tower in the way or a cable
+-- round it can end the leap early. Returns how long it takes.
+function CombatService:_launchLeap(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	aimPoint: Vector3,
+	announce: (result: any) -> ()
+): number
+	local start = feetOf(character, rootPart)
+	local target = MoonRules.LeapTo(start, aimPoint)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local ground = workspace:Raycast(
+		Vector3.new(target.X, math.max(target.Y, start.Y) + 260, target.Z),
+		Vector3.new(0, -700, 0),
+		params
+	)
+	if ground then
+		target = ground.Position
+	end
+	local load = MoonRules.Landing
+	local _, planned = MoonRules.Leap(start, target, workspace.Gravity)
+	local whole = MoonRules.LeapWindup + planned
+	local threatId =
+		publishThreat("Quake", target, rootPart.CFrame.LookVector, load.splash, load.splash, whole)
+	announce({
+		abilityId = "leap",
+		hitCount = 0,
+		effectOrigin = start,
+		effectTarget = target,
+		effectSeconds = whole,
+	})
+	local function isFree(): boolean
+		return self:_canAct(character)
+			and not MoonRules.IsTethered(character, workspace:GetServerTimeNow())
+	end
+	task.delay(MoonRules.LeapWindup, function()
+		if not isFree() then
+			clearThreat(threatId)
+			return
+		end
+		local velocity, flight =
+			MoonRules.Leap(feetOf(character, rootPart), target, workspace.Gravity)
+		self._moonService:Send(character, velocity)
+		task.wait(flight * 0.4)
+		local givesUpAt = os.clock() + flight * 0.6 + LEAP_GRACE_SECONDS
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local reach = rootPart.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 0) + 6
+		while isFree() and os.clock() < givesUpAt and not groundBelow(rootPart, reach, character) do
+			task.wait()
+		end
+		clearThreat(threatId)
+		if isFree() and os.clock() < givesUpAt then
+			local at = feetOf(character, rootPart)
+			announce({
+				abilityId = "leapLand",
+				hitCount = self:_landThrow(player, character, at, load),
+				effectOrigin = at,
+				effectTarget = at,
+			})
+		end
+	end)
+	return whole
+end
+
+function CombatService:_performLeap(player: Player, sequence: number, requestedPoint: any)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before leaping")
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	local reason = nil :: string?
+	if not isReady(state.lastBeam, MoonRules.LeapCooldown, now) or now < state.plantedUntil then
+		reason = "cooldown"
+	elseif self._roundService:GetPhase() ~= "Active" then
+		reason = "round_inactive"
+	elseif not character or not rootPart then
+		reason = "invalid_character"
+	elseif KaijuRoster.Of(character).special ~= "Leap" then
+		reason = "wrong_kaiju"
+	elseif MoonRules.IsTethered(character, workspace:GetServerTimeNow()) then
+		reason = "cabled"
+	end
+	if reason or not character or not rootPart then
+		self:_refuse(player, "leap", sequence, reason)
+		return
+	end
+	state.lastBeam = nextUse(state.lastBeam, MoonRules.LeapCooldown, now)
+	state.plantedUntil = now + MoonRules.LeapWindup - 0.15
+	local aimPoint = validAimPoint(rootPart, requestedPoint)
+		or rootPart.Position + rootPart.CFrame.LookVector * 200
+	self:_launchLeap(player, character, rootPart, aimPoint, function(result)
+		result.accepted = true
+		result.sequence = sequence
+		self:_sendResult(player, result)
+	end)
+end
+
+-- Returns how long it will be busy.
+function CombatService:AiLeap(character: Model, rootPart: BasePart, aimPoint: Vector3): number
+	return self:_launchLeap(nil, character, rootPart, aimPoint, function(result)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end)
+end
+
 function CombatService:_performQuake(player: Player, sequence: number)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before performing a quake")
@@ -2736,6 +2858,8 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		self:_performPower(player, sequence, payload.aimPoint)
 	elseif abilityId == "barrage" then
 		self:_performBarrage(player, sequence, payload.aimPoint)
+	elseif abilityId == "leap" then
+		self:_performLeap(player, sequence, payload.aimPoint)
 	elseif abilityId == "brood" then
 		self:_performBrood(player, sequence)
 	elseif abilityId == "carGrab" then

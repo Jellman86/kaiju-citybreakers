@@ -3,11 +3,13 @@
 -- Every kaiju a player can choose. They share the same rig, controls and rules;
 -- what differs is the body, the pace, the toughness and the special attack.
 -- All multipliers are provisional and relative to Brontide.
-export type Special = "Beam" | "Barrage"
+export type Special = "Beam" | "Barrage" | "Leap"
 export type Power = "Clap" | "Quake" | "Whirlpool"
 export type Kind = {
 	id: string,
 	name: string,
+	-- Whose body it wears, by name, while it has none of its own.
+	body: string?,
 	title: string,
 	summary: string,
 	special: Special,
@@ -98,7 +100,33 @@ local MAELGRIM: Kind = table.freeze({
 	cameraRise = 13,
 })
 
-KaijuRoster.Order = table.freeze({ BRONTIDE, TECTON, MAELGRIM }) :: { Kind }
+-- Being tried out on the moon, in a borrowed body and under a working name.
+local PERIGON: Kind = table.freeze({
+	id = "perigon",
+	name = "Perigon",
+	body = "Brontide",
+	title = "Moon stalker",
+	summary = "Leaps right across the map and lands like a meteor.",
+	special = "Leap" :: Special,
+	specialLabel = "LEAP",
+	power = "Quake" :: Power,
+	powerLabel = "QUAKE",
+	broodLabel = "MOON PACK",
+	lair = "GreatCrater",
+	accent = Color3.fromRGB(150, 214, 255),
+	portrait = "rbxassetid://71723431381047",
+	speed = 1.04,
+	chargeSpeed = 1,
+	health = 1,
+	smash = 1,
+	cameraRise = 0,
+})
+
+-- See the same line in WorldPlan.
+local MOON_OPEN = false
+KaijuRoster.Order = table.freeze(
+	if MOON_OPEN then { BRONTIDE, TECTON, MAELGRIM, PERIGON } else { BRONTIDE, TECTON, MAELGRIM }
+) :: { Kind }
 
 function KaijuRoster.Find(id: any): Kind?
 	for _, kind in KaijuRoster.Order do
@@ -107,6 +135,11 @@ function KaijuRoster.Find(id: any): Kind?
 		end
 	end
 	return nil
+end
+
+-- The name its meshes and everything that grows on it are filed under.
+function KaijuRoster.BodyName(kind: Kind): string
+	return kind.body or kind.name
 end
 
 -- Falls back to the first kaiju, so an unknown id can never break a round.

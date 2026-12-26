@@ -174,7 +174,8 @@ type Callbacks = {
 		vehicleId: string,
 		pointShare: number?
 	) -> (),
-	onKaijuSlowed: () -> (),
+	-- `ship` is the gunship that did it. A siege shell slows it just as well.
+	onKaijuSlowed: (ship: Model?) -> (),
 	onVehicleDestroyed: () -> (),
 }
 
@@ -510,7 +511,11 @@ function FactoryService:_hurtKaiju(
 		projectile.kind == VehicleContract.Attack.HelicopterBullet
 		or (projectile.heavy and result)
 	then
-		callbacks.onKaijuSlowed()
+		callbacks.onKaijuSlowed(
+			if projectile.kind == VehicleContract.Attack.HelicopterBullet
+				then projectile.sourceModel
+				else nil
+		)
 	end
 	if driver then
 		callbacks.onKaijuDamaged(driver, damage, projectile.sourceId)
@@ -1032,7 +1037,7 @@ function FactoryService:_spawnVehicle(
 		warn(`[FactoryService] {record.id} has no {archetype} spawn marker`)
 		return nil
 	end
-	local build = VehicleKit.Build(unit, MapRoster.InPlay().id == WorldPlan.Deep.id)
+	local build = VehicleKit.Build(unit, MapRoster.InPlay().id)
 	local model, rootPart = build.model, build.root
 	local driverSeat, driverPrompt = build.driverSeat, build.driverPrompt
 	record.spawnSequence += 1
@@ -3291,7 +3296,7 @@ function FactoryService:GetLookouts(): { { name: string, position: Vector3, sigh
 	for _, record in self._vehicles do
 		if record.health > 0 and record.ownerTeam == FactoryContract.Team.Human then
 			table.insert(lookouts, {
-				name = UnitContract.Label(record.unit, MapRoster.InPlay().id == WorldPlan.Deep.id),
+				name = UnitContract.Label(record.unit, MapRoster.InPlay().id),
 				position = record.rootPart.Position,
 				sight = record.unit.sight,
 			})

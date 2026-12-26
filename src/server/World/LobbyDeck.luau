@@ -716,6 +716,10 @@ local function buildPlinths(build: Builder): { CFrame }
 	local feet = {}
 	for index, kind in KaijuRoster.Order do
 		local at = PLINTHS[index]
+		-- The one being tried out on the moon has no place here yet.
+		if not at then
+			break
+		end
 		local offset = facing(at, ARRIVAL)
 		disc(build, "PlinthBase", 30, 1.8, at + Vector3.new(0, 0.9, 0), DARK, Enum.Material.Metal)
 		disc(

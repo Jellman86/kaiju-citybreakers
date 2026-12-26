@@ -512,6 +512,44 @@ function KaijuIntelController:SeaBreaksIn(whom: "Kaiju" | "Here" | "Home")
 	Sfx.Play("Alarm")
 end
 
+-- The air going out of a city on the moon, which is the sea coming in the other way round.
+function KaijuIntelController:AirRushesOut(whom: "Kaiju" | "Here" | "Home")
+	if whom == "Kaiju" then
+		self:_say("YOU LET THE AIR OUT!", BLUE, RANK.Teammate)
+		return
+	end
+	self:_say(
+		if whom == "Here"
+			then "THE AIR IS RUSHING OUT! HOLD ON!"
+			else "YOUR CITY IS LOSING ITS AIR!",
+		RED,
+		RANK.Urgent
+	)
+	Sfx.Play("Alarm")
+end
+
+-- A cable has the kaiju by the leg.
+function KaijuIntelController:Cable()
+	if PlayerRole.IsKaiju(player) then
+		self:_say("CABLED! NO LEAPING. CHARGE TO SNAP IT", RED, RANK.Urgent)
+		Sfx.Play("Alarm")
+	elseif PlayerRole.IsHuman(player) then
+		self:_say("A CABLE HAS THE KAIJU! HIT IT NOW", GREEN, RANK.Teammate)
+	end
+end
+
+-- With its power station gone, a city on the moon weighs no more than the rest of it.
+function KaijuIntelController:LostWeight(city: WorldPlan.CityPlan)
+	if PlayerRole.IsSpectator(player) then
+		return
+	end
+	self:_say(
+		`{string.upper(city.displayName)} HAS LOST ITS GRAVITY!`,
+		if PlayerRole.IsKaiju(player) then GREEN else RED,
+		RANK.Teammate
+	)
+end
+
 -- A wild place has woken, or one side has got there first.
 function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", place: string)
 	if PlayerRole.IsSpectator(player) then

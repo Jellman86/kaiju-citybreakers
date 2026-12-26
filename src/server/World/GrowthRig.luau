@@ -206,6 +206,8 @@ local GROWTHS: { [string]: { [string]: { Growth } } } = {
 		},
 	},
 }
+-- In a borrowed body it has what that body has.
+GROWTHS.perigon = GROWTHS.brontide
 -- What comes with each evolution whatever it was. These are made in place, both sides
 -- at once, so all they need is the limb they belong to.
 local FORM_LIMBS: { [string]: { string } } = {
@@ -213,6 +215,8 @@ local FORM_LIMBS: { [string]: { string } } = {
 	tecton = { "UpperTorso", "UpperTorso", "UpperTorso" },
 	maelgrim = { "UpperTorso", "UpperTorso", "UpperTorso" },
 }
+-- In a borrowed body it has what that body has.
+FORM_LIMBS.perigon = FORM_LIMBS.brontide
 -- Limbs that come in twos.
 local SIDED =
 	{ Hand = true, UpperArm = true, LowerArm = true, UpperLeg = true, LowerLeg = true, Foot = true }

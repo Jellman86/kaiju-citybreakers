@@ -26,6 +26,7 @@ local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local FloodService = require(script.Services.FloodService)
+local MoonService = require(script.Services.MoonService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
@@ -363,6 +364,11 @@ modularDestructionService = ModularDestructionService.new(
 		turretService:HandleStructureCollapsed(towerId)
 	end
 )
+local moonService = MoonService.new(function(velocity)
+	if aiKaijuService then
+		aiKaijuService:Leap(velocity)
+	end
+end)
 factoryService:SetCallbacks({
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
 	onKaijuDamaged = function(player, damage, vehicleId, pointShare)
@@ -373,8 +379,11 @@ factoryService:SetCallbacks({
 			aiKaijuService:RecordVehicleDamage(vehicleId, damage)
 		end
 	end,
-	onKaijuSlowed = function()
+	onKaijuSlowed = function(ship)
 		kaijuService:Slow()
+		if ship then
+			moonService:Catch(ship)
+		end
 		if aiKaijuService then
 			aiKaijuService:RecordSlowed()
 		end
@@ -512,6 +521,7 @@ local airstrikeService = AirstrikeService.new(
 	end
 )
 combatService:SetAirstrikeService(airstrikeService)
+combatService:SetMoonService(moonService)
 local floodService = FloodService.new(floodRemote, roundService, enemyService)
 combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 
@@ -626,6 +636,7 @@ roundService:SetHooks({
 			return math.random(count)
 		end))
 		kaijuService:SetMap(currentMap)
+		moonService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
 		supplyDropService:Clear()
 		airstrikeService:Clear()
@@ -719,6 +730,7 @@ roundService:SetHooks({
 		supplyDropService:Clear()
 		airstrikeService:Clear()
 		floodService:Clear()
+		moonService:Clear()
 		wildService:Clear()
 	end,
 	getCoreSnapshots = function()
@@ -948,6 +960,7 @@ turretPlacementService:Start()
 supplyDropService:Start()
 airstrikeService:Start()
 floodService:Start()
+moonService:Start()
 wildService:Start()
 combatService:Start()
 aiKaijuService:Start()
@@ -1006,6 +1019,7 @@ game:BindToClose(function()
 	supplyDropService:Stop()
 	airstrikeService:Stop()
 	floodService:Stop()
+	moonService:Stop()
 	wildService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()

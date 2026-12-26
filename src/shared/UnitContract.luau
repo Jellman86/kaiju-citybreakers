@@ -13,8 +13,11 @@ export type Definition = {
 	label: string,
 	-- What it is called on the sea floor, when that is something else.
 	deepLabel: string?,
+	-- And on the moon.
+	moonLabel: string?,
 	role: string,
 	deepRole: string?,
+	moonRole: string?,
 	archetype: "Tank" | "Helicopter",
 	tier: number,
 	cost: number,
@@ -134,6 +137,8 @@ UnitContract.Units = table.freeze({
 		deepLabel = "Attack sub",
 		role = "Slows the kaiju. You can fly it",
 		deepRole = "Slows the kaiju. You can drive it",
+		moonLabel = "Tether gunship",
+		moonRole = "Its cable stops the kaiju leaping",
 		archetype = "Helicopter",
 		tier = 2,
 		cost = 130,
@@ -183,12 +188,21 @@ export type FactoryState = {
 	ofKind: number,
 }
 
-function UnitContract.Role(unit: Definition, isDeep: boolean): string
-	return if isDeep then unit.deepRole or unit.role else unit.role
+-- What a unit is called and what it is for depend on the map (MapRoster).
+function UnitContract.Role(unit: Definition, mapId: string): string
+	local own = if mapId == "deep"
+		then unit.deepRole
+		elseif mapId == "moon" then unit.moonRole
+		else nil
+	return own or unit.role
 end
 
-function UnitContract.Label(unit: Definition, isDeep: boolean): string
-	return if isDeep then unit.deepLabel or unit.label else unit.label
+function UnitContract.Label(unit: Definition, mapId: string): string
+	local own = if mapId == "deep"
+		then unit.deepLabel
+		elseif mapId == "moon" then unit.moonLabel
+		else nil
+	return own or unit.label
 end
 
 -- Why this unit cannot be bought now, or nil when it can.

@@ -79,6 +79,8 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 			local kind = player:GetAttribute("ActiveMobilityKind")
 			if kind == "ArcadeHeli" and MapRoster.InPlay().id == "deep" then
 				return "SUBMARINE", left, id
+			elseif MapRoster.InPlay().id == "moon" then
+				return if kind == "ArcadeHeli" then "HOPPER" else "MOON ROVER", left, id
 			end
 			return RIDE_NAMES[tostring(kind)] or "BUGGY", left, id
 		end
@@ -86,7 +88,7 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 			tostring(model and model:GetAttribute(UnitContract.VehicleAttribute.Unit))
 		)
 		return if unit
-			then string.upper(UnitContract.Label(unit, MapRoster.InPlay().id == "deep"))
+			then string.upper(UnitContract.Label(unit, MapRoster.InPlay().id))
 			else "VEHICLE",
 			left,
 			id

@@ -149,7 +149,7 @@ function FlockController:_startle(cameraPosition: Vector3)
 			self._startled[tree] = nil
 		end
 	end
-	if Realm.IsDeep() then
+	if Realm.Get() ~= WorldPlan.Island then
 		return
 	end
 	local character = KaijuLocator.Character()

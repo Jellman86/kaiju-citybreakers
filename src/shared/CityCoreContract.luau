@@ -131,6 +131,24 @@ CityCoreContract.CityOrder = table.freeze({
 		perk = CityCoreContract.Perk.AegisShield,
 		fallbackStructureId = "core_FortFathom",
 	}),
+	table.freeze({
+		cityId = "MoonGardens",
+		map = "moon",
+		displayName = "Moon Gardens",
+		coreId = "moon_air",
+		coreDisplayName = "Air Maker",
+		perk = CityCoreContract.Perk.EconomyBoost,
+		fallbackStructureId = "core_MoonGardens",
+	}),
+	table.freeze({
+		cityId = "RocketPort",
+		map = "moon",
+		displayName = "Rocket Port",
+		coreId = "moon_rocket",
+		coreDisplayName = "Great Rocket",
+		perk = CityCoreContract.Perk.AirSortieBoost,
+		fallbackStructureId = "core_RocketPort",
+	}),
 } :: { CityDefinition })
 
 function CityCoreContract.CitiesOf(mapId: string): { CityDefinition }

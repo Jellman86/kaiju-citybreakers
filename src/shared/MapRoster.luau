@@ -15,6 +15,8 @@ export type Map = {
 	open: boolean,
 	image: string,
 	accent: Color3,
+	-- How hard the ground pulls, for the whole server while a round is on.
+	gravity: number,
 }
 
 local MapRoster = {}
@@ -32,6 +34,7 @@ local ISLAND: Map = table.freeze({
 	open = true,
 	image = "rbxassetid://128249776985899",
 	accent = Color3.fromRGB(96, 214, 140),
+	gravity = 196.2,
 })
 
 local DEEP: Map = table.freeze({
@@ -42,9 +45,24 @@ local DEEP: Map = table.freeze({
 	open = true,
 	image = "rbxassetid://120528606324500",
 	accent = Color3.fromRGB(64, 156, 255),
+	gravity = 196.2,
 })
 
-MapRoster.Order = table.freeze({ ISLAND, DEEP }) :: { Map }
+-- Being tried out: see the same line in WorldPlan.
+local MOON_OPEN = false
+local MOON: Map = table.freeze({
+	id = "moon",
+	name = "The Moon",
+	detail = "Big leaps, low gravity and two cities under glass.",
+	kaiju = table.freeze({ "perigon" }) :: { string },
+	open = MOON_OPEN,
+	image = "rbxassetid://120528606324500",
+	accent = Color3.fromRGB(196, 206, 232),
+	gravity = 65,
+})
+
+MapRoster.Order =
+	table.freeze(if MOON_OPEN then { ISLAND, DEEP, MOON } else { ISLAND, DEEP }) :: { Map }
 MapRoster.Default = ISLAND
 
 -- Only a map that can be played.

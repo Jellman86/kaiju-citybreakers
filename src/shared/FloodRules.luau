@@ -40,7 +40,9 @@ FloodRules.VehicleStunSeconds = 1.3
 FloodRules.SlideSeconds = 1
 FloodRules.SlideFurthest = 62
 
-export type Dome = { center: Vector3, radius: number, height: number }
+-- `airless` is a dome on the moon. There is nothing outside to come in: the air goes out
+-- through the hole and takes the same things with it, the other way.
+export type Dome = { center: Vector3, radius: number, height: number, airless: boolean? }
 
 local function flat(position: Vector3): Vector3
 	return Vector3.new(position.X, 0, position.Z)
@@ -87,10 +89,12 @@ function FloodRules.Strength(dome: Dome, distance: number): number
 	return SPENT + (1 - SPENT) * (1 - far) ^ 1.3
 end
 
--- Which way it carries something. It comes in along the ground, away from the hole.
+-- Which way it carries something, along the ground: away from the hole, or towards it
+-- when it is air that is leaving.
 function FloodRules.Push(dome: Dome, breach: Vector3, position: Vector3): Vector3
 	local away = flat(position - breach)
-	return if away.Magnitude > 1 then away.Unit else flat(dome.center - breach).Unit
+	local inward = if away.Magnitude > 1 then away.Unit else flat(dome.center - breach).Unit
+	return if dome.airless then -inward else inward
 end
 
 -- How high the water stands, above the street.

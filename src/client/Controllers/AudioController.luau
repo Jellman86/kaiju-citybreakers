@@ -93,12 +93,14 @@ function AudioController:_updateAmbience(position: Vector3)
 	end
 	local coast = math.clamp((150 - WorldPlan.CoastDistance(position.X, position.Z)) / 170, 0, 1)
 	local height = math.clamp(1 - (position.Y - 120) / 500, 0.25, 1)
-	if deep then
+	-- No birds, no wind and no sea.
+	local airless = WorldPlan.IsMoon(position.X)
+	if deep or airless then
 		coast = 0
 	end
 	local levels = {
 		City = urban * height,
-		Country = if deep then 0 else (1 - urban) * (1 - coast) * height,
+		Country = if deep or airless then 0 else (1 - urban) * (1 - coast) * height,
 		Sea = coast * height,
 		Deep = if deep then 1 - urban * 0.6 else 0,
 	}

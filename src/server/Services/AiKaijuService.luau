@@ -18,6 +18,7 @@ local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -75,6 +76,12 @@ local STRIKE_REACH = 40
 local POWER_COOLDOWN_SCALE = 1.8
 local AI_ROCKS = 4
 local ARRIVAL_RADIUS = 48
+-- It leaps rather than walks when there is this far to go, and lands short by this much.
+local WORTH_A_LEAP = 210
+local LEAP_SHORT = 30
+local LEAP_FACING = 0.6
+-- It fights a cable for this long before it thinks of tearing it.
+local STRAIN_SECONDS = 1.6
 local TURN_RATE_TRAVEL = math.rad(98)
 local TURN_RATE_COMBAT = math.rad(140)
 local TURN_DEADZONE = 0.015
@@ -196,6 +203,7 @@ function AiKaijuService.new(
 		return nil, 0
 	end
 	self._errandTo = nil :: string?
+	self._cableSince = nil :: number?
 	self._leap = Leap.new(function() end)
 	return self
 end
@@ -438,6 +446,36 @@ function AiKaijuService:Throw(velocity: Vector3, flight: number)
 	self._staggeredUntil =
 		math.max(self._staggeredUntil, os.clock() + flight + LeapRules.DazedSeconds)
 	self._leap:Throw(body.model, velocity)
+end
+
+-- Its own leap, or a cable pulling it back down.
+function AiKaijuService:Leap(velocity: Vector3)
+	if self._body then
+		self._leap:Throw(self._body.model, velocity)
+	end
+end
+
+function AiKaijuService:_leapTo(body: Body, target: Vector3, now: number)
+	self._desiredMove = Vector3.zero
+	local way = flat(target - body.root.Position)
+	if way.Magnitude > 0.1 then
+		self._facing = way.Unit
+	end
+	self._nextPowerAt = now + MoonRules.LeapCooldown * settings.LeapCooldownScale
+	self._busyUntil = now + self._combatService:AiLeap(body.model, body.root, target) + 0.3
+	self._stuckAt = self._busyUntil
+	self._stuckPosition = body.root.Position
+end
+
+-- Whether it can get off the ground now. A young one keeps out of the domes.
+function AiKaijuService:_canLeapTo(body: Body, target: Vector3, now: number): boolean
+	return body.kind.special == "Leap"
+		and now >= self._nextPowerAt
+		and self._cableSince == nil
+		and not (
+			self._cityCoreService:IsKaijuYoung()
+			and MoonRules.DomeAt(MoonRules.LeapTo(body.root.Position, target)) ~= nil
+		)
 end
 
 -- A broken weak spot has put it on the ground.
@@ -1314,6 +1352,12 @@ end
 
 function AiKaijuService:_answerWithRocks(body: Body, decision: KaijuMind.Decision, now: number)
 	local aim = decision.aimPosition
+	if body.kind.special == "Leap" then
+		if self:_canLeapTo(body, aim, now) then
+			self:_leapTo(body, aim, now)
+		end
+		return
+	end
 	local sampledAt = os.clock()
 	self._facing = decision.facing
 	self._nextPowerAt = now + Config.Combat.BarrageCooldownSeconds * POWER_COOLDOWN_SCALE
@@ -1517,6 +1561,8 @@ function AiKaijuService:_usePower(
 	if body.kind.power == "Whirlpool" then
 		return self:_whirlpool(body, threats, now)
 	end
+	local leaps = body.kind.special == "Leap"
+	local furthest = if leaps then MoonRules.LeapFurthest * 0.95 else combat.BoulderRange * 0.85
 	local best: KaijuMind.ThreatObs? = nil
 	for _, threat in threats do
 		local distance = (threat.position - position).Magnitude
@@ -1524,7 +1570,8 @@ function AiKaijuService:_usePower(
 			not threat.isAirborne
 			and threat.kind ~= "Commander"
 			and distance > 80
-			and distance < combat.BoulderRange * 0.85
+			and distance < furthest
+			and (not leaps or self:_canLeapTo(body, threat.position, now))
 			and (not best or threat.dps > best.dps)
 		then
 			best = threat
@@ -1534,6 +1581,11 @@ function AiKaijuService:_usePower(
 		return false
 	end
 	local target = best
+	if leaps then
+		-- On top of it, or where it will have got to.
+		self:_leapTo(body, target.position + flat(target.velocity) * 1.2, now)
+		return true
+	end
 	local flight = (target.position - position).Magnitude / combat.BoulderSpeed
 	local miss = combat.BoulderSplash * 0.7
 	local startedAt = os.clock()
@@ -1610,6 +1662,16 @@ function AiKaijuService:_throwCar(
 	return true
 end
 
+function AiKaijuService:_charge(body: Body, direction: Vector3, now: number, cooldownScale: number)
+	self._nextChargeAt = now + settings.ChargeCooldownSeconds * cooldownScale
+	self._busyUntil = now + Config.Combat.ChargeDurationSeconds + 0.3
+	self._desiredMove = Vector3.zero
+	self._facing = direction
+	self._stuckAt = now
+	self._stuckPosition = body.root.Position
+	self._combatService:AiCharge(body.model, body.root, direction)
+end
+
 function AiKaijuService:_think(body: Body, now: number, dt: number)
 	local mind = self._mind
 	if not mind then
@@ -1682,6 +1744,16 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		return
 	end
 
+	if MoonRules.IsTethered(body.model, workspace:GetServerTimeNow()) then
+		self._cableSince = self._cableSince or now
+		if now - self._cableSince > STRAIN_SECONDS and now >= self._nextChargeAt then
+			self:_charge(body, decision.facing, now, decision.chargeCooldownScale)
+			return
+		end
+	else
+		self._cableSince = nil
+	end
+
 	if
 		decision.mode ~= "CallOut"
 		and now >= self._staggeredUntil
@@ -1739,17 +1811,11 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	end
 
 	if decision.action == "Charge" then
-		self._nextChargeAt = now + settings.ChargeCooldownSeconds * decision.chargeCooldownScale
-		self._busyUntil = now + Config.Combat.ChargeDurationSeconds + 0.3
-		self._desiredMove = Vector3.zero
 		local err = self._random:NextNumber(-decision.aimErrorRadians, decision.aimErrorRadians)
 		local chargeDir = (CFrame.Angles(0, err, 0):VectorToWorldSpace(decision.facing))
 			* HORIZONTAL
 		chargeDir = if chargeDir.Magnitude > 0.01 then chargeDir.Unit else decision.facing
-		self._facing = chargeDir
-		self._stuckAt = now
-		self._stuckPosition = position
-		self._combatService:AiCharge(body.model, body.root, chargeDir)
+		self:_charge(body, chargeDir, now, decision.chargeCooldownScale)
 		return
 	end
 
@@ -1788,6 +1854,23 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		self._desiredMove = self._sidestep
 		self._facing = self._sidestep
 		return
+	end
+
+	local goal = if errand
+		then errand.center
+		elseif decision.usePathfinder then decision.moveTarget
+		else nil
+	if goal then
+		local way = flat(goal - position)
+		if
+			way.Magnitude > WORTH_A_LEAP
+			and now >= self._staggeredUntil
+			and forward:Dot(way.Unit) > LEAP_FACING
+			and self:_canLeapTo(body, goal, now)
+		then
+			self:_leapTo(body, goal - way.Unit * LEAP_SHORT, now)
+			return
+		end
 	end
 
 	local moveDir = decision.moveDirection

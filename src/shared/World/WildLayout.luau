@@ -26,7 +26,7 @@ local LAKE = Vector3.new(1010, 0, 900)
 -- comes from the middle of the map, and at the lake it stands in the water.
 function WildLayout.Frame(place: WorldPlan.WildPlace): CFrame
 	local center = place.center
-	local origin = if place.region == "deep" then WorldPlan.Deep.originX else 0
+	local origin = WorldPlan.RegionAt(center.X).originX
 	local towards = if place.id == "MirrorLake"
 		then LAKE - center
 		else center - Vector3.new(origin, 0, 0)
@@ -238,6 +238,9 @@ local BUILDERS: { [string]: (build: Build, place: WorldPlan.WildPlace) -> () } =
 	CoralGardens = coralGardens,
 	SunkenFleet = sunkenFleet,
 	JellyGarden = jellyGarden,
+	-- Until the moon has things of its own.
+	CrystalGarden = oldStones,
+	SilverField = oldStones,
 }
 
 local function lay(place: WorldPlan.WildPlace): Build

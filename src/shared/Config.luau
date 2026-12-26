@@ -336,7 +336,7 @@ local Config = {
 	},
 
 	Factories = {
-		MaximumActiveFactories = 8,
+		MaximumActiveFactories = 12,
 		SampleIntervalSeconds = 0.1,
 		DefaultSpawnIntervalSeconds = 12,
 		MinimumSpawnIntervalSeconds = 5,
@@ -557,6 +557,8 @@ local Config = {
 		-- Slight angular error on AI charge so commanders can sidestep it.
 		ChargeAimErrorRadians = 0.08,
 		ChargeCooldownSeconds = 11,
+		-- The computer waits this much longer between leaps than a player has to.
+		LeapCooldownScale = 1.4,
 		-- How long it stays angry with an emplacement that hurt it.
 		GrudgeSeconds = 9,
 		-- Just past the longest gun, so nothing can shell it unanswered.

@@ -1,6 +1,7 @@
 --!strict
 
--- Lets the sea into a city in The Deep when the kaiju walks through its dome. The rush
+-- Lets the sea into a city in The Deep when the kaiju walks through its dome, or the air
+-- out of one on the moon. The rush
 -- throws commanders and shoves vehicles, hardest near the hole. It happens to a city
 -- once in a round: after that it is full. The kaiju and its young belong in the sea and
 -- feel nothing.
@@ -77,12 +78,12 @@ function FloodService:_watchGlass(now: number)
 		or not root:IsA("BasePart")
 		or not humanoid
 		or humanoid.Health <= 0
-		or not WorldPlan.IsDeep(root.Position.X)
+		or not WorldPlan.HasDomes(WorldPlan.RegionAt(root.Position.X))
 	then
 		return
 	end
 	local giant = root.Position
-	for _, city in WorldPlan.CitiesOf(WorldPlan.Deep.id) do
+	for _, city in WorldPlan.CitiesOf(WorldPlan.RegionAt(giant.X).id) do
 		local cityId = city.cityId
 		local broken = self._broken[cityId] or {}
 		local fresh = {}

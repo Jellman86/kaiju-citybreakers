@@ -21,7 +21,18 @@ local Config = load("src/shared/Config.luau", {
 	Enum = roblox.Enum,
 	setmetatable = setmetatable,
 })
+-- How hard the ground pulls: 1 is Earth.
+local pull = 1
 local modules: { [any]: any } = {
+	moon = {
+		RoverRest = 2.2,
+		PullAt = function()
+			return pull
+		end,
+		KickAt = function()
+			return if pull < 1 then 50 else nil
+		end,
+	},
 	config = Config,
 	plan = {
 		KeepInside = function(position: any)
@@ -52,7 +63,9 @@ local ground = {
 	end,
 }
 local services: { [string]: any } = {
-	ReplicatedStorage = { Shared = { Config = "config", World = { WorldPlan = "plan" } } },
+	ReplicatedStorage = {
+		Shared = { Config = "config", MoonRules = "moon", World = { WorldPlan = "plan" } },
+	},
 	Workspace = ground,
 }
 local VehicleDrive = load("src/shared/VehicleDrive.luau", {
@@ -186,6 +199,27 @@ test("a tank takes a moment to roll and a moment to stop", function()
 	assert(state.speed > TANK.speed * 0.4, `stopped dead at {state.speed}`)
 	run(TANK, state, input({}), 1)
 	assert(math.abs(state.speed) < 0.1, `{state.speed}`)
+end)
+
+test("a rover can kick itself up on the moon, and only there", function()
+	local function highest(share: number, spec: any): (number, number)
+		pull = share
+		local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+		run(spec, state, input({ throttle = 1 }), 1)
+		local top, seconds = 0, 0
+		run(spec, state, input({ throttle = 1, climb = 1 }), STEP * 2)
+		run(spec, state, input({ throttle = 1 }), 5, function()
+			top = math.max(top, state.position.Y - GROUND - 3)
+			seconds += if state.airborne then STEP else 0
+		end)
+		pull = 1
+		return top, seconds
+	end
+	local top, seconds = highest(1 / 3, BUGGY)
+	assert(top > 20 and top < 40, `{top} studs up`)
+	assert(seconds > 1.5 and seconds < 3, `{seconds} seconds in the air`)
+	assert(highest(1, BUGGY) < 1, "a buggy flies on Earth")
+	assert(highest(1 / 3, TANK) < 1, "a tank flies")
 end)
 
 test("a buggy slides wide in a hard bend and then grips", function()

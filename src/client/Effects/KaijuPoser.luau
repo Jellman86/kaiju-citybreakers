@@ -11,6 +11,7 @@ local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 -- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
@@ -53,6 +54,7 @@ export type ClipName =
 	| "Grab"
 	| "Hurl"
 	| "Leap"
+	| "Meteor"
 	| "Thrown"
 	| "FallBack"
 	| "FallForward"
@@ -378,6 +380,33 @@ local CLIPS: { [string]: Clip } = {
 		},
 	},
 	-- Sinks, throws its arms up, hangs like that, and folds as its feet hit the street.
+	-- Meteor Leap: right down, a spring with its arms flung back, and fists first to earth.
+	Meteor = {
+		holdAt = MoonRules.LeapWindup + 0.4,
+		keys = {
+			{
+				at = MoonRules.LeapWindup * 0.6,
+				pose = pose(v3(-38, 0, 0), v3(30, 0, 0), v3(-58, 0, 20), v3(18, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = MoonRules.LeapWindup,
+				pose = pose(v3(-42, 0, 0), v3(34, 0, 0), v3(-64, 0, 22), v3(18, 0, 0)),
+				ease = smooth,
+			},
+			{
+				at = MoonRules.LeapWindup + 0.4,
+				pose = pose(v3(14, 0, 0), v3(-8, 0, 0), v3(140, 0, 34), v3(36, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = MoonRules.LeapWindup + 0.5,
+				pose = pose(v3(-44, 0, 0), v3(30, 0, 0), v3(42, 0, 22), v3(10, 0, 0)),
+				ease = easeIn,
+			},
+			{ at = MoonRules.LeapWindup + 1.2, pose = REST, ease = smooth },
+		},
+	},
 	Leap = {
 		holdAt = 0.32,
 		keys = {

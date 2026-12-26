@@ -575,6 +575,12 @@ function CityDecorController:_harbour()
 end
 
 local QUARRY = WorldPlan.Lairs.Quarry
+local MOON_GROUND: { [Enum.Material]: boolean } = {
+	[Enum.Material.Salt] = true,
+	[Enum.Material.Concrete] = true,
+	[Enum.Material.Rock] = true,
+}
+local MOON_STONES = { rgb(150, 152, 162), rgb(120, 122, 134), rgb(176, 176, 182) }
 local COUNTRY_MATERIALS: { [Enum.Material]: boolean } = {
 	[Enum.Material.Grass] = true,
 	[Enum.Material.LeafyGrass] = true,
@@ -596,6 +602,9 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 		build = function(forest, model)
 			if Realm.IsDeep() then
 				self:_plantDeep(forest, model, cx, cz)
+				return
+			elseif Realm.IsMoon() then
+				self:_strewMoon(forest, model, cx, cz)
 				return
 			end
 			local random = Random.new((cx + 200) * 977 + (cz + 200) * 131)
@@ -684,6 +693,47 @@ function CityDecorController:_plantDeep(chunk: Chunk, model: Model, cx: number, 
 				plantTree(chunk, model, "Palm", hit.Position, random, 1.1)
 			end
 		end
+	end
+end
+
+-- Stones thrown out of the craters. Nothing has ever moved them.
+function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, cz: number)
+	local random = Random.new(math.floor(math.abs(cx * 911 + cz * 131)) + 9)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local missing = 0
+	for _ = 1, 7 do
+		local x = (cx + random:NextNumber()) * FOREST_CELL
+		local z = (cz + random:NextNumber()) * FOREST_CELL
+		-- Most are small, and a few are as big as a house.
+		local size = 0.4 + 2.4 * random:NextNumber() ^ 4
+		local hit = workspace:Raycast(Vector3.new(x, 620, z), Vector3.new(0, -800, 0), params)
+		if not hit then
+			missing += 1
+		elseif
+			MOON_GROUND[hit.Material]
+			and hit.Normal.Y > 0.75
+			and WorldPlan.IsOpenCountry(hit.Position, 30)
+			and not WorldPlan.WildAt(x, z, 0)
+		then
+			local frame = CFrame.new(hit.Position - Vector3.new(0, size * 2, 0))
+				* CFrame.Angles(
+					random:NextNumber(-0.3, 0.3),
+					random:NextNumber(0, 6.28),
+					random:NextNumber(-0.3, 0.3)
+				)
+			local stone = PropPieces.Place("ReefRock", frame, model, size)
+			stone.Material = Enum.Material.Slate
+			stone.Color = MOON_STONES[random:NextInteger(1, #MOON_STONES)]
+			stone.CastShadow = size > 0.8
+			addProp(chunk, "Reef", hit.Position, { stone })
+		end
+	end
+	if missing == 7 then
+		-- Terrain may still be streaming in; try again shortly.
+		chunk.model = nil
+		model:Destroy()
 	end
 end
 
@@ -1153,7 +1203,7 @@ function CityDecorController:_crushStep()
 		local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
 		local rising = root.AssemblyLinearVelocity.Y
 		local overhead = not grounded and math.abs(rising) > OVERHEAD_SPEED
-		if Realm.IsDeep() then
+		if WorldPlan.HasDomes(Realm.Get()) then
 			DeepScene.Trample(position)
 		end
 		for chunk in self._active do
@@ -1805,8 +1855,8 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 	table.clear(self._junctionHolders)
 	self._chunks = self._chunksOf[region.id]
 	self._scanIndex = 1
-	if region == WorldPlan.Deep then
-		DeepScene.Show()
+	if WorldPlan.HasDomes(region) then
+		DeepScene.Show(region)
 	else
 		DeepScene.Hide()
 	end

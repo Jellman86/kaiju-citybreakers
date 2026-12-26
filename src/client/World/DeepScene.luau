@@ -1,7 +1,7 @@
 --!strict
 
--- The Deep: glass domes over the cities, gates where the roads go through them, and
--- everything that grows on the sea floor. Cosmetic and local. A kaiju that walks into
+-- The glass domes over the cities of The Deep and of the moon, the gates where the roads
+-- go through them, and everything that grows on the sea floor. Cosmetic and local. A kaiju that walks into
 -- a dome brings that part of the glass down, on every player's own device.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -145,6 +145,46 @@ local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 	return dome
 end
 
+-- Nothing grows on the moon, so its glass stands on a bare wall.
+local SILL_LENGTH = WorldPlan.DomeRadius * 2 * math.pi / SILLS + 0.6
+local function plainSill(frame: CFrame, parent: Instance, glow: Color3)
+	for _, piece in
+		{
+			{
+				name = "Wall",
+				size = Vector3.new(SILL_LENGTH, 9, 7),
+				y = 4,
+				color = rgb(126, 130, 142),
+			},
+			{
+				name = "Rail",
+				size = Vector3.new(SILL_LENGTH, 1.6, 9),
+				y = 9,
+				color = rgb(196, 200, 208),
+			},
+			{
+				name = "Light",
+				size = Vector3.new(SILL_LENGTH * 0.55, 1.4, 7.6),
+				y = 5,
+				color = glow,
+			},
+		}
+	do
+		local part = Instance.new("Part")
+		part.Name = `Sill{piece.name}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Size = piece.size
+		part.Color = piece.color
+		part.Material = if piece.name == "Light" then Enum.Material.Neon else Enum.Material.Metal
+		part.CFrame = frame * CFrame.new(0, piece.y, 0)
+		part.Parent = parent
+	end
+end
+
 local function planDomeFoot(tools: Tools, city: WorldPlan.CityPlan)
 	local gates = gatesOf(city)
 	local glow = LIGHT_BY_STYLE[city.style]
@@ -163,7 +203,9 @@ local function planDomeFoot(tools: Tools, city: WorldPlan.CityPlan)
 						clear = false
 					end
 				end
-				if clear then
+				if clear and city.region == WorldPlan.Moon.id then
+					plainSill(frame, model, glow)
+				elseif clear then
 					PropPieces.PlaceLit("DomeSill", frame, model, glow, WorldPlan.DomeScale)
 				end
 			end
@@ -206,7 +248,7 @@ end
 
 local function plantLamps(tools: Tools)
 	for _, highway in WorldPlan.Get().highways do
-		if not WorldPlan.IsDeep(highway.points[1].position.X) then
+		if not WorldPlan.HasDomes(WorldPlan.RegionAt(highway.points[1].position.X)) then
 			continue
 		end
 		local since, side = 0, 1
@@ -254,8 +296,12 @@ end
 
 -- Everything that is built when somebody comes near it.
 function DeepScene.Plan(tools: Tools)
-	for _, city in WorldPlan.CitiesOf(WorldPlan.Deep.id) do
-		planDomeFoot(tools, city)
+	for _, region in WorldPlan.Regions do
+		if WorldPlan.HasDomes(region) then
+			for _, city in WorldPlan.CitiesOf(region.id) do
+				planDomeFoot(tools, city)
+			end
+		end
 	end
 	plantLamps(tools)
 	layWrecks(tools)
@@ -406,16 +452,14 @@ function DeepScene.PlantSeaBed(
 	return found
 end
 
--- The domes can be seen from anywhere on the map, so they stand for as long as the
--- camera is in The Deep.
-function DeepScene.Show()
-	if folder then
-		return
-	end
+-- The domes can be seen from anywhere on their map, so they stand for as long as the
+-- camera is over it.
+function DeepScene.Show(region: WorldPlan.Region)
+	DeepScene.Hide()
 	local created = Instance.new("Folder")
 	created.Name = "LocalDomes"
 	folder = created
-	for _, city in WorldPlan.CitiesOf(WorldPlan.Deep.id) do
+	for _, city in WorldPlan.CitiesOf(region.id) do
 		local dome = buildDome(city, created)
 		table.insert(domes, dome)
 		-- Whatever came down while nobody here was looking.

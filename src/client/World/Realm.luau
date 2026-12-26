@@ -1,6 +1,6 @@
 --!strict
 
--- Which of the two maps the camera is over. They stand far apart in one world, so
+-- Which of the maps the camera is over. They stand far apart in one world, so
 -- anything that only belongs to one of them is put away while the other is watched.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +18,10 @@ end
 
 function Realm.IsDeep(): boolean
 	return current == WorldPlan.Deep
+end
+
+function Realm.IsMoon(): boolean
+	return current == WorldPlan.Moon
 end
 
 function Realm.Has(position: Vector3): boolean

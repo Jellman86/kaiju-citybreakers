@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Driving = require(script.Parent.Parent.Driving)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
@@ -81,6 +82,15 @@ function MobilityVehicleController:_bind()
 			kind = "Axis",
 			pad = { KEY.ButtonL2 },
 		})
+		if MapRoster.InPlay().id == "moon" then
+			table.insert(actions, {
+				id = "up",
+				label = "KICK",
+				keys = { KEY.Space },
+				pad = { KEY.ButtonA },
+				color = color.Move,
+			})
+		end
 	end
 	table.insert(actions, {
 		id = "exit",

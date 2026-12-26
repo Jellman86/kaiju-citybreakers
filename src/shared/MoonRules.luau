@@ -1,0 +1,116 @@
+--!strict
+
+-- What is different on the moon: how weakly it pulls, the leap that comes down like a
+-- meteor, the kick under a rover and the cable that holds a kaiju down. All numbers are
+-- provisional, and whether any of it is fun is what the test is for (docs/MOON_TEST.md).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+local MoonRules = {}
+
+MoonRules.EarthGravity = 196.2
+-- A third. The real moon has a sixth, which leaves everybody hanging in the air.
+MoonRules.Gravity = 65
+MoonRules.Share = MoonRules.Gravity / MoonRules.EarthGravity
+
+-- In ReplicatedStorage, one for each city whose power station still keeps its floor heavy.
+MoonRules.HeavyPrefix = "Heavy_"
+MoonRules.ForceName = "DomeGravity"
+
+-- The leap. It says where it is going, so there is time to run or to shoot it on the way.
+MoonRules.LeapWindup = 0.45
+MoonRules.LeapCooldown = 9
+MoonRules.LeapNearest = 50
+MoonRules.LeapFurthest = 430
+MoonRules.LeapAttribute = "MeteorLeap"
+MoonRules.Landing = table.freeze({
+	splash = 44,
+	damage = 190,
+	structures = 5,
+	turretDamage = 130,
+	vehicleDamage = 80,
+	humanDamage = 45,
+})
+
+-- The rover's thrusters throw it this fast, straight up.
+MoonRules.RoverKick = 50
+MoonRules.RoverRest = 2.2
+
+-- The cable. Any gunship on the moon has one instead of a gun that slows.
+MoonRules.CableAttribute = "CableUntil"
+MoonRules.TetheredAttribute = "TetheredUntil"
+MoonRules.CableSeconds = 5
+-- Before the same kaiju can be caught again.
+MoonRules.CableRest = 7
+MoonRules.CableReach = 260
+-- How fast it is dragged out of the air.
+MoonRules.CableDrag = 95
+
+-- The same legs push off just as hard, whatever pulls at them.
+function MoonRules.JumpHeight(onEarth: number, gravity: number): number
+	return onEarth * MoonRules.EarthGravity / gravity
+end
+
+function MoonRules.IsHeavy(cityId: string): boolean
+	return ReplicatedStorage:GetAttribute(MoonRules.HeavyPrefix .. cityId) == true
+end
+
+-- The city whose dome this is under, if it is under one.
+function MoonRules.DomeAt(position: Vector3): string?
+	if not WorldPlan.IsMoon(position.X) then
+		return nil
+	end
+	for _, city in WorldPlan.CitiesOf(WorldPlan.Moon.id) do
+		local offset = position - city.center
+		if
+			offset.X * offset.X + offset.Z * offset.Z < WorldPlan.DomeRadius ^ 2
+			and offset.Y < WorldPlan.DomeHeight
+		then
+			return city.cityId
+		end
+	end
+	return nil
+end
+
+-- How hard the ground pulls here, where 1 is Earth.
+function MoonRules.PullAt(position: Vector3): number
+	if not WorldPlan.IsMoon(position.X) then
+		return 1
+	end
+	local cityId = MoonRules.DomeAt(position)
+	return if cityId and MoonRules.IsHeavy(cityId) then 1 else MoonRules.Share
+end
+
+-- How fast its thrusters throw a rover up from here, or nil where it is only a buggy.
+function MoonRules.KickAt(position: Vector3): number?
+	return if WorldPlan.IsMoon(position.X) then MoonRules.RoverKick else nil
+end
+
+-- Where a leap can go, seen from here.
+function MoonRules.LeapTo(from: Vector3, aim: Vector3): Vector3
+	local offset = (aim - from) * Vector3.new(1, 0, 1)
+	if offset.Magnitude < 1 then
+		return aim
+	end
+	local reach = math.clamp(offset.Magnitude, MoonRules.LeapNearest, MoonRules.LeapFurthest)
+	return if math.abs(reach - offset.Magnitude) < 0.01
+		then aim
+		else from + offset.Unit * reach + Vector3.new(0, aim.Y - from.Y, 0)
+end
+
+-- How long it is in the air and how fast it leaves the ground. The longer the leap, the
+-- higher: over a tower at the far end of its reach.
+function MoonRules.Leap(from: Vector3, to: Vector3, gravity: number): (Vector3, number)
+	local offset = to - from
+	local distance = (offset * Vector3.new(1, 0, 1)).Magnitude
+	local seconds = 2 + distance / 330
+	return offset / seconds + Vector3.new(0, gravity * seconds / 2, 0), seconds
+end
+
+function MoonRules.IsTethered(kaiju: Instance, now: number): boolean
+	local held = kaiju:GetAttribute(MoonRules.TetheredAttribute)
+	return type(held) == "number" and held > now
+end
+
+return table.freeze(MoonRules)

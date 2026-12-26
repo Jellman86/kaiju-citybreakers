@@ -8,7 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
+local MoonSky = require(script.Parent.Parent.World.MoonSky)
 local Realm = require(script.Parent.Parent.World.Realm)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local SkyController = {}
 SkyController.__index = SkyController
@@ -97,6 +99,32 @@ local DEEP_MOODS: { Mood } = {
 		density = 0.44,
 	},
 }
+-- On the moon the sun stands still in a black sky, and only the light from the planet
+-- changes. Nothing hides what is far away, for there is no air.
+local MOON_MOODS: { Mood } = {
+	{
+		at = 0,
+		clock = 14.6,
+		brightness = 3.3,
+		sun = rgb(255, 250, 240),
+		ambient = rgb(92, 95, 108),
+		air = rgb(20, 24, 36),
+		decay = rgb(10, 12, 20),
+		haze = 0,
+		density = 0,
+	},
+	{
+		at = 1,
+		clock = 16.4,
+		brightness = 3,
+		sun = rgb(255, 236, 212),
+		ambient = rgb(84, 94, 124),
+		air = rgb(20, 24, 40),
+		decay = rgb(10, 12, 24),
+		haze = 0,
+		density = 0,
+	},
+}
 -- The surface seen from the bottom (assets/sky/sea_sky.py). The picture is the same
 -- after a quarter turn, so one does for all four sides.
 local SEA_ABOVE = "rbxassetid://117202782948542"
@@ -146,7 +174,7 @@ local function showSea(isDeep: boolean)
 end
 
 local function apply(progress: number)
-	local moods = if Realm.IsDeep() then DEEP_MOODS else MOODS
+	local moods = if Realm.IsDeep() then DEEP_MOODS elseif Realm.IsMoon() then MOON_MOODS else MOODS
 	local before, after = moods[1], moods[#moods]
 	for index = 1, #moods - 1 do
 		if progress >= moods[index].at and progress <= moods[index + 1].at then
@@ -168,7 +196,7 @@ local function apply(progress: number)
 		atmosphere.Decay = before.decay:Lerp(after.decay, t)
 		atmosphere.Haze = blend(before.haze, after.haze)
 		atmosphere.Density = blend(before.density, after.density)
-		atmosphere.Glare = if Realm.IsDeep() then 0 else 0.35
+		atmosphere.Glare = if Realm.Get() == WorldPlan.Island then 0.35 else 0
 	end
 end
 
@@ -196,6 +224,7 @@ end
 function SkyController:Start()
 	self._realm = Realm.Observe(function()
 		showSea(Realm.IsDeep())
+		MoonSky.Show(Realm.IsMoon())
 		apply(math.max(self._applied, 0))
 	end)
 	self._connection = RunService.Heartbeat:Connect(function(dt)
@@ -218,6 +247,7 @@ function SkyController:Destroy()
 		self._connection = nil
 	end
 	showSea(false)
+	MoonSky.Show(false)
 end
 
 return SkyController

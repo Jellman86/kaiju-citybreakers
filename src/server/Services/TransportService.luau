@@ -12,6 +12,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local Thrusters = require(script.Parent.Parent.World.Thrusters)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -152,12 +153,17 @@ function TransportService:_buildVehicle(
 	end
 	-- Under water it is a submarine that handles just the same.
 	local isSub = isHeli and WorldPlan.IsDeep(spawnFrame.X)
+	local isMoon = WorldPlan.IsMoon(spawnFrame.X)
 	if isSub then
 		PropPieces.PlaceLit("SeaBus", SKYLARK_FOOT, model, SEA_GLOW)
 		local screw = PropPieces.Place("SeaScrew", SKYLARK_FOOT * SEA_BUS_SCREW, model, 0.86)
 		screw.Name = "Rotor"
 	elseif isHeli then
 		PropPieces.PlaceLit("Skylark", SKYLARK_FOOT, model, SKYLARK_GLOW)
+	end
+	if isHeli and isMoon then
+		Thrusters.Add(model, SKYLARK_FOOT * CFrame.new(0, 5.5, 0), Vector2.new(7, 5), 1)
+	elseif isHeli and not isSub then
 		-- Clients spin these by name.
 		local rotor = PropPieces.Place("HeliBlades", SKYLARK_FOOT * CFrame.new(0, 12.3, 0), model)
 		rotor.Name = "Rotor"
@@ -183,9 +189,14 @@ function TransportService:_buildVehicle(
 	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt.ActionText = if isSub
 		then "Drive submarine"
+		elseif isMoon then (if isHeli then "Fly hopper" else "Drive moon rover")
 		elseif isHeli then "Fly helicopter"
 		else "Drive buggy"
-	prompt.ObjectText = if isSub then "Submarine" elseif isHeli then "Helicopter" else "Buggy"
+	prompt.ObjectText = if isSub
+		then "Submarine"
+		elseif isMoon then (if isHeli then "Hopper" else "Moon rover")
+		elseif isHeli then "Helicopter"
+		else "Buggy"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0

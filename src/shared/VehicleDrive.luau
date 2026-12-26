@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 export type Kind = "Gunship" | "Tank" | "Buggy" | "Copter"
@@ -28,6 +29,8 @@ export type State = {
 	turn: number,
 	-- How long it has been flown for; the wind goes by it.
 	clock: number,
+	-- When a rover's thrusters last kicked, by the same clock.
+	kickedAt: number,
 }
 export type Input = {
 	throttle: number,
@@ -67,6 +70,7 @@ local BUGGY_LEAP = 42
 local TANK_LEAP = 9
 -- The furthest off the ground the server believes a buggy to be.
 local AIRBORNE_LIMIT = 40
+local MOON_AIRBORNE_LIMIT = 110
 local BUMPER_HEIGHT = 3.6
 local COPTER_CLIMB = 40
 -- Climbing over a building it was flown into.
@@ -102,6 +106,7 @@ function VehicleDrive.Begin(frame: CFrame): State
 		airborne = false,
 		turn = 0,
 		clock = 0,
+		kickedAt = -math.huge,
 	}
 end
 
@@ -410,7 +415,20 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 		return
 	end
 	-- It keeps the climb it had, so it flies on where the ground drops away.
-	local climb = state.velocity.Y - FALL * dt
+	-- On the moon it falls slower, and thrusters under it can throw it up from there.
+	local pull = MoonRules.PullAt(state.position)
+	local kick = MoonRules.KickAt(state.position)
+	if
+		kick
+		and not tank
+		and input.climb > 0.5
+		and not state.airborne
+		and state.clock - state.kickedAt > MoonRules.RoverRest
+	then
+		state.kickedAt = state.clock
+		state.velocity = Vector3.yAxis * kick
+	end
+	local climb = state.velocity.Y - FALL * pull * dt
 	local height = state.position.Y + climb * dt
 	state.airborne = height > stand.Y + 0.6
 	if state.airborne then
@@ -476,7 +494,8 @@ function VehicleDrive.Check(
 	-- told where it is over.
 	local stand = if flies then nil else standAt(spec.kind, to, params)
 	if not flies then
-		if not stand or to.Y - stand.Y > AIRBORNE_LIMIT then
+		local limit = if MoonRules.PullAt(to) < 1 then MOON_AIRBORNE_LIMIT else AIRBORNE_LIMIT
+		if not stand or to.Y - stand.Y > limit then
 			return nil
 		end
 		to = stand

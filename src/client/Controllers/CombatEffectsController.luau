@@ -16,6 +16,7 @@ local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WhirlpoolVisual = require(script.Parent.Parent.Effects.WhirlpoolVisual)
 
@@ -94,6 +95,21 @@ function CombatEffectsController:_handle(payload: any)
 		self:_attacker(payload.userId).poser:Play(shaker, "Quake", function()
 			CombatVisuals.Quake(shaker, center)
 		end)
+	elseif kind == "leap" and character and target then
+		local seconds = payload.seconds or 3
+		CombatVisuals.DangerRing(target, MoonRules.Landing.splash, seconds)
+		self:_attacker(payload.userId).poser:Play(character, "Meteor")
+		CombatVisuals.MeteorTrail(character, seconds + 1)
+		-- It may be pulled down on the way, and then nothing else says it has landed.
+		task.delay(seconds + 0.4, function()
+			local poser = self:_attacker(payload.userId).poser
+			if character:GetAttribute("ClientPose") == "Meteor" then
+				poser:Release()
+			end
+		end)
+	elseif kind == "leapLand" and target then
+		CombatVisuals.MeteorLand(character, target)
+		self:_attacker(payload.userId).poser:Release()
 	elseif kind == "chargeImpact" and target then
 		CombatVisuals.ChargeImpact(character, target)
 	elseif kind == "beamStart" and character then

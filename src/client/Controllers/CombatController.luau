@@ -27,6 +27,7 @@ local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
@@ -76,6 +77,7 @@ local function cooldownOf(id: string): number
 	elseif id == "special" then
 		return if kind.special == "Barrage"
 			then combat.BarrageCooldownSeconds
+			elseif kind.special == "Leap" then MoonRules.LeapCooldown
 			else combat.BeamCooldownSeconds
 	elseif id == "car" then
 		return CarryRules.CooldownSeconds
@@ -94,6 +96,7 @@ local SLOTS: { [string]: string } = {
 	charge = "charge",
 	beam = "special",
 	barrage = "special",
+	leap = "special",
 	quake = "power",
 	power = "power",
 	brood = "brood",
@@ -490,7 +493,7 @@ end
 function CombatController:_touchDown()
 	local character = player.Character
 	local pose = character and character:GetAttribute("ClientPose")
-	if pose == "Leap" or pose == "Thrown" then
+	if pose == "Leap" or pose == "Meteor" or pose == "Thrown" then
 		self._poser:Release()
 	end
 	local waiting = self._whenDown
@@ -502,6 +505,16 @@ end
 
 -- Bombs have blown this player's kaiju off its feet, and its body is moved from here.
 function CombatController:_watchThrows(character: Model)
+	-- Its own leap, or the cable that ends it.
+	character:GetAttributeChangedSignal(MoonRules.LeapAttribute):Connect(function()
+		local velocity = character:GetAttribute(MoonRules.LeapAttribute)
+		if typeof(velocity) == "Vector3" and PlayerRole.IsKaiju(player) then
+			self._plantedUntil = -math.huge
+			self:_unbrace()
+			self._leap:Throw(character, velocity)
+			CameraShake.Add(0.5)
+		end
+	end)
 	character:GetAttributeChangedSignal(LeapRules.ThrownAttribute):Connect(function()
 		local velocity = character:GetAttribute(LeapRules.ThrownAttribute)
 		if typeof(velocity) == "Vector3" and PlayerRole.IsKaiju(player) then
@@ -580,11 +593,36 @@ function CombatController:_special()
 	end) then
 		return
 	end
-	if activeKind().special == "Barrage" then
+	local special = activeKind().special
+	if special == "Barrage" then
 		self:_barrage()
+	elseif special == "Leap" then
+		self:_meteor()
 	else
 		self:_beam()
 	end
+end
+
+local function isCabled(): boolean
+	local character = player.Character
+	return character ~= nil and MoonRules.IsTethered(character, workspace:GetServerTimeNow())
+end
+
+-- Off to wherever the sights are. The server says when it goes, and how fast.
+function CombatController:_meteor()
+	local character = player.Character
+	if not character or self._leap:IsUp() or isCabled() or not self:_use("special") then
+		return
+	end
+	self:_plant(MoonRules.LeapWindup)
+	self._aimController:FaceFor(MoonRules.LeapWindup)
+	self._abilityRequestRemote:FireServer({
+		abilityId = "leap",
+		sequence = self:_nextSequence(),
+		aimPoint = self._aimController:GetAimPoint(),
+	})
+	self._poser:Play(character, "Meteor")
+	Sfx.Play("QuakeWindup", character:GetPivot().Position)
 end
 
 function CombatController:_quake()
@@ -962,6 +1000,7 @@ function CombatController:GetAbilities(): { Ability }
 					and not self:_isCarrying()
 					and not self._carInReach
 				then "NONE NEAR"
+				elseif id == "special" and kind.special == "Leap" and isCabled() then "CABLED"
 				else nil,
 		})
 	end
@@ -1218,7 +1257,11 @@ function CombatController:_refused(result: AbilityResult)
 		end
 	elseif result.abilityId == "beam" or result.abilityId == "barrage" then
 		self:_endBeam()
-	elseif result.abilityId == "quake" or result.abilityId == "power" then
+	elseif
+		result.abilityId == "quake"
+		or result.abilityId == "power"
+		or result.abilityId == "leap"
+	then
 		self._plantedUntil = -math.huge
 		self:_unbrace()
 		self._poser:Reset()
@@ -1232,7 +1275,13 @@ function CombatController:_landed(result: AbilityResult)
 	if hit and id ~= "charge" then
 		self:_markHit()
 	end
-	if id == "basic" then
+	if id == "leap" and target and player.Character then
+		local seconds = result.effectSeconds or 3
+		CombatVisuals.DangerRing(target, MoonRules.Landing.splash, seconds)
+		CombatVisuals.MeteorTrail(player.Character, seconds + 1)
+	elseif id == "leapLand" and target then
+		CombatVisuals.MeteorLand(player.Character, target)
+	elseif id == "basic" then
 		if result.sequence == self._predictedSmash then
 			self._predictedSmash = nil
 		elseif player.Character then

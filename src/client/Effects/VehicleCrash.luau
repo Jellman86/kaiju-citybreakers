@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CombatVisuals = require(script.Parent.CombatVisuals)
 local Sfx = require(script.Parent.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
@@ -143,7 +144,8 @@ function VehicleCrash.Begin(model: Model, velocity: Vector3, flies: boolean)
 	local body = chunkOf(hull, start, 2.6 * scale)
 	local chunks = { body }
 	local isDeep = WorldPlan.IsDeep(start.X)
-	local gravity = if not flies then BLAST_GRAVITY elseif isDeep then DEEP_GRAVITY else GRAVITY
+	local gravity = (if not flies then BLAST_GRAVITY elseif isDeep then DEEP_GRAVITY else GRAVITY)
+		* MoonRules.PullAt(start.Position)
 
 	local function blowUp(at: Vector3)
 		CombatVisuals.Explosion(at, 24 * scale)

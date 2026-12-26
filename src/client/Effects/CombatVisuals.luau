@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local CameraShake = require(script.Parent.CameraShake)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.DustPool)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -611,6 +612,61 @@ function CombatVisuals.Land(ground: Vector3, inWater: boolean)
 		color = Color3.fromRGB(168, 158, 142),
 		area = Vector3.new(20, 1, 20),
 		opacity = 0.55,
+	})
+end
+
+-- A kaiju in the middle of its long leap draws a streak across the sky.
+function CombatVisuals.MeteorTrail(character: Model, seconds: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local accent = KaijuForm.Of(character).accent
+	local made = {} :: { Instance }
+	for _, side in { -1, 1 } do
+		local high, low = Instance.new("Attachment"), Instance.new("Attachment")
+		high.Position = Vector3.new(side * 9, 4, 3)
+		low.Position = Vector3.new(side * 9, -7, 3)
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = high, low
+		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), accent)
+		trail.LightEmission = 0.9
+		trail.LightInfluence = 0
+		trail.Lifetime = 0.7
+		trail.Transparency = NumberSequence.new(0.35, 1)
+		trail.WidthScale = NumberSequence.new(1, 0.1)
+		trail.FaceCamera = true
+		for _, instance in { high, low, trail } :: { Instance } do
+			instance.Parent = root
+			table.insert(made, instance)
+		end
+	end
+	for _, instance in made do
+		Debris:AddItem(instance, seconds)
+	end
+end
+
+-- And comes down like one.
+function CombatVisuals.MeteorLand(character: Model?, position: Vector3)
+	local accent = KaijuForm.Of(character).accent
+	CombatVisuals.GroundShock(character, position)
+	CombatVisuals.Shockring(
+		position + Vector3.new(0, 3, 0),
+		MoonRules.Landing.splash * 1.5,
+		Color3.fromRGB(236, 240, 255)
+	)
+	CombatVisuals.Flash(position + Vector3.new(0, 8, 0), accent, 16)
+	Sfx.Play("BigExplosion", position)
+	CameraShake.AddAt(position, 0.9, 800)
+	DustPool.Burst(CFrame.new(position + Vector3.new(0, 2, 0)), {
+		count = 44,
+		size = 22,
+		speed = 74,
+		lifetime = 2.8,
+		color = Color3.fromRGB(202, 202, 210),
+		area = Vector3.new(26, 2, 26),
+		spread = 70,
+		opacity = 0.6,
 	})
 end
 

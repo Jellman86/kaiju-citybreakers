@@ -241,8 +241,8 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 			ofKind = number(shop, SHOP.CountPrefix .. unitId, 0),
 		}, balance)
 		table.insert(offers, {
-			title = UnitContract.Label(unit, isDeep()),
-			note = UnitContract.Role(unit, isDeep()),
+			title = UnitContract.Label(unit, MapRoster.InPlay().id),
+			note = UnitContract.Role(unit, MapRoster.InPlay().id),
 			button = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`,
 			ready = problem == nil,
 			press = function()
@@ -284,7 +284,7 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 				ofKind = owned,
 			}, balance)
 		table.insert(offers, {
-			title = UnitContract.Label(unit, isDeep()),
+			title = UnitContract.Label(unit, MapRoster.InPlay().id),
 			note = if free > 0
 				then `{free} of yours {if free == 1 then "is" else "are"} ready. Jump straight in.`
 				elseif owned > 0 then "Yours is taken or still being built"

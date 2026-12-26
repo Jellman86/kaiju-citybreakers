@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local Thrusters = require(script.Parent.Thrusters)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -100,7 +101,7 @@ local function addSeat(
 	model: Model,
 	unit: UnitContract.Definition,
 	at: Vector3,
-	isDeep: boolean
+	mapId: string
 ): (VehicleSeat, ProximityPrompt)
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
@@ -120,8 +121,8 @@ local function addSeat(
 	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt.Name = VehicleContract.Authoring.DriverPromptName
 	prompt.ActionText =
-		`{if isDeep or unit.archetype == "Tank" then "Drive" else "Fly"} {string.lower(
-			UnitContract.Label(unit, isDeep)
+		`{if mapId == "deep" or unit.archetype == "Tank" then "Drive" else "Fly"} {string.lower(
+			UnitContract.Label(unit, mapId)
 		)}`
 	prompt.ObjectText = "Your unit"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
@@ -135,7 +136,8 @@ local function addSeat(
 end
 
 -- In The Deep whatever would fly is a submarine instead. It moves just the same.
-function VehicleKit.Build(unit: UnitContract.Definition, isDeep: boolean): Build
+function VehicleKit.Build(unit: UnitContract.Definition, mapId: string): Build
+	local isDeep = mapId == "deep"
 	local archetype = unit.archetype
 	local model = Instance.new("Model")
 	model.Name = unit.id
@@ -176,7 +178,7 @@ function VehicleKit.Build(unit: UnitContract.Definition, isDeep: boolean): Build
 		)
 		aimPart = turret
 		barrelPart = barrel
-		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * scale, isDeep)
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * scale, mapId)
 	else
 		local foot = CFrame.new(0, -GUNSHIP_MIDDLE * scale, 0)
 		local prop = if isDeep then "SeaHawk" else "Gunship"
@@ -185,6 +187,8 @@ function VehicleKit.Build(unit: UnitContract.Definition, isDeep: boolean): Build
 		if isDeep then
 			local screw = HAWK_SCREW.Rotation + HAWK_SCREW.Position * scale
 			piece(model, "SeaScrew", "Rotor", foot * screw, scale * HAWK_SCREW_SCALE)
+		elseif mapId == "moon" then
+			Thrusters.Add(model, foot * CFrame.new(0, 5.4 * scale, 0), Vector2.new(8, 6), scale)
 		else
 			local top = foot * CFrame.new(0, GUNSHIP_ROTOR * scale, 0)
 			piece(model, "HeliBlades", "Rotor", top, scale)
@@ -197,7 +201,7 @@ function VehicleKit.Build(unit: UnitContract.Definition, isDeep: boolean): Build
 			)
 		end
 		-- Inside, under the canopy.
-		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, -4.2, -4.8) * scale, isDeep)
+		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, -4.2, -4.8) * scale, mapId)
 	end
 	model.PrimaryPart = root
 	for _, descendant in model:GetDescendants() do

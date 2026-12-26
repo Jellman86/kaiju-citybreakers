@@ -77,6 +77,8 @@ local SPOTS: { [string]: { Spot } } = {
 		},
 	},
 }
+-- In a borrowed body it has what that body has.
+SPOTS.perigon = SPOTS.brontide
 
 function WeakSpotRig.For(kindId: string): { Spot }
 	return SPOTS[kindId] or {}

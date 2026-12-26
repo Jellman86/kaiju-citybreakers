@@ -130,6 +130,11 @@ type CityDefinition = {
 
 local WorldPlan = {}
 
+-- The moon is being tried out (docs/MOON_TEST.md). While this says false it is not built,
+-- not offered and cannot be voted for. scripts/build-moon.sh turns it on in a copy.
+local MOON_OPEN = false
+WorldPlan.MoonOpen = MOON_OPEN
+
 WorldPlan.Seed = 74119
 WorldPlan.SeaLevel = 0
 
@@ -138,13 +143,39 @@ WorldPlan.SeaLevel = 0
 export type Region = { id: string, originX: number, halfExtent: number }
 local ISLAND: Region = table.freeze({ id = "island", originX = 0, halfExtent = 4352 })
 local DEEP: Region = table.freeze({ id = "deep", originX = 20480, halfExtent = 3072 })
+local MOON: Region = table.freeze({ id = "moon", originX = -20480, halfExtent = 2560 })
 WorldPlan.Island = ISLAND
 WorldPlan.Deep = DEEP
-WorldPlan.Regions = table.freeze({ ISLAND, DEEP }) :: { Region }
+WorldPlan.Moon = MOON
+WorldPlan.Regions =
+	table.freeze(if MOON_OPEN then { ISLAND, DEEP, MOON } else { ISLAND, DEEP }) :: { Region }
 local BORDER = 11000
 
 function WorldPlan.RegionAt(x: number): Region
-	return if x > BORDER then DEEP else ISLAND
+	return if x > BORDER then DEEP elseif MOON_OPEN and x < -BORDER then MOON else ISLAND
+end
+
+function WorldPlan.IsMoon(x: number): boolean
+	return MOON_OPEN and x < -BORDER
+end
+
+-- The dark plains between the craters of the moon.
+function WorldPlan.IsDarkSea(x: number, z: number): boolean
+	return math.noise(x * 0.0016, z * 0.0016, 29.3) > 0.12
+end
+
+-- Where the cities stand under glass.
+function WorldPlan.HasDomes(region: Region): boolean
+	return region == DEEP or region == MOON
+end
+
+-- The moon is a small world and falls away on every side, so what is tall comes over the
+-- horizon head first. How high its middle is, and how big a ball it would be.
+local MOON_TOP = 280
+local MOON_BALL = 12000
+local function moonCurve(x: number, z: number): number
+	local dx = x - MOON.originX
+	return MOON_TOP - (dx * dx + z * z) / (2 * MOON_BALL)
 end
 
 function WorldPlan.IsDeep(x: number): boolean
@@ -204,6 +235,18 @@ WorldPlan.Lairs = table.freeze({
 		gapInner = 60,
 		gapOuter = 150,
 	}) :: Lair,
+	-- The biggest crater on the moon.
+	GreatCrater = table.freeze({
+		id = "GreatCrater",
+		region = "moon",
+		name = "The Great Crater",
+		center = Vector3.new(-20480, 262, 0),
+		floorRadius = 210,
+		rimRadius = 320,
+		outerRadius = 540,
+		gapInner = 60,
+		gapOuter = 150,
+	}) :: Lair,
 })
 
 -- Places nobody built. A kaiju is at home in one, so there is nothing here to break;
@@ -218,7 +261,7 @@ export type WildPlace = {
 	flat: number,
 	clear: number,
 }
-WorldPlan.WildPlaces = table.freeze({
+local WILD_PLACES = {
 	table.freeze({
 		id = "WhisperingWood",
 		region = "island",
@@ -268,11 +311,36 @@ WorldPlan.WildPlaces = table.freeze({
 		flat = 126,
 		clear = 300,
 	}) :: WildPlace,
-}) :: { WildPlace }
+	table.freeze({
+		id = "CrystalGarden",
+		region = "moon",
+		name = "Crystal Garden",
+		center = Vector3.new(-20480 + 1240, 158, -1180),
+		flat = 126,
+		clear = 320,
+	}) :: WildPlace,
+	table.freeze({
+		id = "SilverField",
+		region = "moon",
+		name = "Silver Field",
+		center = Vector3.new(-20480 - 1320, 146, 1240),
+		flat = 126,
+		clear = 320,
+	}) :: WildPlace,
+} :: { WildPlace }
+if not MOON_OPEN then
+	for index = #WILD_PLACES, 1, -1 do
+		if WILD_PLACES[index].region == MOON.id then
+			table.remove(WILD_PLACES, index)
+		end
+	end
+end
+WorldPlan.WildPlaces = table.freeze(WILD_PLACES) :: { WildPlace }
 
 local STORM_PEAK: Lair = WorldPlan.Lairs.StormPeak
 local QUARRY: Lair = WorldPlan.Lairs.Quarry
 local RIFT: Lair = WorldPlan.Lairs.Rift
+local GREAT_CRATER: Lair = WorldPlan.Lairs.GreatCrater
 local PEAK_FLOOR_HEIGHT = 24
 local QUARRY_BENCH_WIDTH = 38
 local QUARRY_BENCH_HEIGHT = 26
@@ -446,8 +514,53 @@ local DEEP_CITIES: { CityDefinition } = {
 	},
 }
 
+-- Two under glass, enough for a kaiju and two commanders to try the place.
+local MOON_CITIES: { CityDefinition } = {
+	{
+		cityId = "MoonGardens",
+		region = "moon",
+		displayName = "Moon Gardens",
+		style = "Reef",
+		x = MOON.originX + -1480,
+		z = -300,
+		y = math.round(moonCurve(MOON.originX + -1480, -300)),
+		radius = 322,
+		pitchX = 148,
+		pitchZ = 138,
+		rotation = 16,
+		heightScale = 0.66,
+		parkChance = 0.2,
+		variety = 0.1,
+		mergeChance = 0.12,
+		cornerRadius = 15,
+		cutCorners = true,
+		seed = 2017,
+	},
+	{
+		cityId = "RocketPort",
+		region = "moon",
+		displayName = "Rocket Port",
+		style = "Foundry",
+		x = MOON.originX + 1450,
+		z = 360,
+		y = math.round(moonCurve(MOON.originX + 1450, 360)),
+		radius = 322,
+		pitchX = 148,
+		pitchZ = 138,
+		rotation = -13,
+		heightScale = 0.54,
+		parkChance = 0.06,
+		variety = 0.12,
+		mergeChance = 0.16,
+		cornerRadius = 9,
+		cutCorners = false,
+		seed = 2239,
+	},
+}
+
 local TOWN_DEFINITIONS: { CityDefinition } = {}
 local DEEP_TOWNS: { CityDefinition } = {}
+local MOON_TOWNS: { CityDefinition } = {}
 do
 	-- Unwalled settlements between the lairs and the cities give the kaiju
 	-- something to smash, and defenders something to lose, before first contact.
@@ -515,8 +628,44 @@ do
 		})
 	end
 end
-local ALL_SETTLEMENTS =
-	{ CITY_DEFINITIONS, DEEP_CITIES, TOWN_DEFINITIONS, DEEP_TOWNS } :: { { CityDefinition } }
+do
+	local camps = {
+		{ "Dusty Camp", 60, -1230, 42 },
+		{ "Sunny Fields", 640, 1200, 44 },
+		{ "Bootprint", -700, 1130, 46 },
+	}
+	for index, site in camps do
+		local x, z = MOON.originX + (site[2] :: number), site[3] :: number
+		table.insert(MOON_TOWNS, {
+			cityId = `TownM{index}`,
+			region = "moon",
+			displayName = site[1] :: string,
+			style = "Outpost",
+			x = x,
+			z = z,
+			y = math.round(moonCurve(x, z)),
+			radius = 198,
+			pitchX = 123,
+			pitchZ = 109,
+			rotation = 0,
+			heightScale = 1,
+			parkChance = 0.1,
+			variety = 0.12,
+			mergeChance = 0,
+			cornerRadius = 12,
+			cutCorners = true,
+			seed = 900 + (site[4] :: number),
+		})
+	end
+end
+local ALL_SETTLEMENTS = {
+	CITY_DEFINITIONS,
+	DEEP_CITIES,
+	MOON_CITIES,
+	TOWN_DEFINITIONS,
+	DEEP_TOWNS,
+	MOON_TOWNS,
+} :: { { CityDefinition } }
 -- How far the glass over a city stands from its middle, and how high.
 WorldPlan.DomeRadius = 436
 WorldPlan.DomeHeight = 319
@@ -616,7 +765,11 @@ end
 local function lairWall(lair: Lair, x: number, z: number): number
 	local wall = 1
 	local fromX, fromZ = x - lair.center.X, z - lair.center.Z
-	for _, city in if lair == RIFT then DEEP_CITIES else CITY_DEFINITIONS do
+	local cities = if lair == RIFT
+		then DEEP_CITIES
+		elseif lair == GREAT_CRATER then MOON_CITIES
+		else CITY_DEFINITIONS
+	for _, city in cities do
 		local cx, cz = city.x - lair.center.X, city.z - lair.center.Z
 		local reach = math.sqrt(cx * cx + cz * cz)
 		local ux, uz = cx / reach, cz / reach
@@ -693,6 +846,10 @@ end
 function WorldPlan.CoastDistance(x: number, z: number): number
 	if x > BORDER then
 		return basinEdge(x, z)
+	elseif x < -BORDER then
+		-- Nothing but the invisible wall: from there the ground drops out of sight.
+		local dx = x - MOON.originX
+		return 2280 - math.sqrt(dx * dx + z * z)
 	end
 	return islandCoast(x, z)
 end
@@ -724,8 +881,12 @@ local function levelSettlements(
 	for _, city in cities do
 		local dx, dz = x - city.x, z - city.z
 		local distance = math.sqrt(dx * dx + dz * dz)
-		local flat = if city.region == "deep" then 1.5 else 1.12
-		local clear = if city.region == "deep" then 1.95 else 1.6
+		local flat = if city.region == "island" then 1.12 else 1.5
+		-- Longer on the moon, where the ground slopes on both sides of the city.
+		local clear = if city.region == "deep"
+			then 1.95
+			elseif city.region == "moon" then 2.6
+			else 1.6
 		if distance < city.radius * clear then
 			local blend = smoothstep(city.radius * flat, city.radius * clear, distance)
 			land = city.y + (land - city.y) * blend
@@ -808,9 +969,76 @@ local function seaFloor(x: number, z: number): number
 	return land
 end
 
+-- The same every time, everywhere: 0 to 1 out of two whole numbers.
+local function chance(a: number, b: number, salt: number): number
+	local value = math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453
+	return value - math.floor(value)
+end
+
+-- One crater at most in each square of a grid: a bowl with a raised lip, which is what
+-- a rover takes off from.
+local function craters(
+	x: number,
+	z: number,
+	cell: number,
+	least: number,
+	most: number,
+	share: number,
+	salt: number
+): number
+	local column, row = math.floor(x / cell), math.floor(z / cell)
+	local height = 0
+	for a = column - 1, column + 1 do
+		for b = row - 1, row + 1 do
+			if chance(a, b, salt) > share then
+				continue
+			end
+			local radius = least + (most - least) * chance(a, b, salt + 1) ^ 2
+			local dx = x - (a + 0.25 + 0.5 * chance(a, b, salt + 2)) * cell
+			local dz = z - (b + 0.25 + 0.5 * chance(a, b, salt + 3)) * cell
+			local reach = math.sqrt(dx * dx + dz * dz) / radius
+			if reach < 1 then
+				height += radius * (0.3 * reach * reach - 0.21)
+			elseif reach < 1.7 then
+				height += radius * 0.09 * (1 - (reach - 1) / 0.7) ^ 2
+			end
+		end
+	end
+	return height
+end
+
+local function moonGround(x: number, z: number): number
+	local reach = WorldPlan.LairReach(GREAT_CRATER, x, z)
+	local land = moonCurve(x, z) + fbm(x * 0.0021, z * 0.0021, 33.5, 3) * 16
+	local openness = smoothstep(GREAT_CRATER.outerRadius, GREAT_CRATER.outerRadius + 160, reach)
+	for _, city in MOON_CITIES do
+		local dx, dz = x - city.x, z - city.z
+		openness *= smoothstep(500, 760, math.sqrt(dx * dx + dz * dz))
+	end
+	for _, town in MOON_TOWNS do
+		local dx, dz = x - town.x, z - town.z
+		openness *= smoothstep(town.radius * 1.2, town.radius * 1.9, math.sqrt(dx * dx + dz * dz))
+	end
+	openness *= wildOpenness(x, z)
+	if openness > 0.001 then
+		land += openness * (craters(x, z, 420, 60, 150, 0.6, 3) + craters(x, z, 130, 14, 40, 0.5, 9))
+	end
+	if reach < GREAT_CRATER.outerRadius then
+		local calm = smoothstep(GREAT_CRATER.rimRadius, GREAT_CRATER.outerRadius, reach)
+		land = GREAT_CRATER.center.Y + (land - GREAT_CRATER.center.Y) * calm
+		local away = reach - GREAT_CRATER.rimRadius
+		local spread = if away < 0 then 60 else 105
+		local rim = 74 + fbm(x * 0.01, z * 0.01, 27.2, 3) * 40
+		land += math.exp(-(away / spread) ^ 2) * rim * lairWall(GREAT_CRATER, x, z)
+	end
+	return levelWilds(x, z, levelSettlements(x, z, land, MOON_CITIES, MOON_TOWNS))
+end
+
 function WorldPlan.BaseHeight(x: number, z: number): number
 	if x > BORDER then
 		return seaFloor(x, z)
+	elseif x < -BORDER then
+		return moonGround(x, z)
 	end
 	local coast = islandCoast(x, z)
 	local peak = WorldPlan.LairReach(STORM_PEAK, x, z)
@@ -1810,10 +2038,15 @@ local function buildHighway(
 	end
 	table.insert(raw, stops[#stops].position)
 
+	-- A road over the moon goes over the bulge of it, not through.
+	local function bulge(point: Vector2): number
+		return if WorldPlan.IsMoon(point.X) then moonCurve(point.X, point.Y) else 0
+	end
 	local heights = {} :: { number }
+	local startsAt, endsAt = startY - bulge(raw[1]), endY - bulge(raw[#raw])
 	for index, point in raw do
 		local t = (index - 1) / math.max(1, #raw - 1)
-		local ends = startY + (endY - startY) * t
+		local ends = startsAt + (endsAt - startsAt) * t + bulge(point)
 		local ground = WorldPlan.BaseHeight(point.X, point.Y)
 		-- Follow the land loosely; cut through peaks and never dip to the water.
 		heights[index] = math.max(11, ends + math.clamp(ground - ends, -14, 34) * 0.55)
@@ -1824,7 +2057,7 @@ local function buildHighway(
 		for _, group in ALL_SETTLEMENTS do
 			for _, settlement in group do
 				local dx, dz = point.X - settlement.x, point.Y - settlement.z
-				local level = if settlement.region == "deep" then 1.4 else 1.12
+				local level = if settlement.region == "island" then 1.12 else 1.4
 				if dx * dx + dz * dz < (settlement.radius * level) ^ 2 then
 					pinned[index] = settlement.y
 				end
@@ -1865,7 +2098,7 @@ function WorldPlan.Get(): Plan
 		highways = {},
 		heroTower = CFrame.identity,
 	}
-	for _, group in { CITY_DEFINITIONS, DEEP_CITIES } do
+	for _, group in { CITY_DEFINITIONS, DEEP_CITIES, if MOON_OPEN then MOON_CITIES else {} } do
 		for _, definition in group do
 			table.insert(output.cities, generateSettlement(definition, output, false))
 		end
@@ -1979,7 +2212,12 @@ function WorldPlan.Get(): Plan
 	link("Hot Water Road", 2, 3, { 2 })
 	link("Wreckers' Way", 3, 4, { 3 })
 	link("Cold Current Road", 4, 1, { 4 })
-	for _, group in { TOWN_DEFINITIONS, DEEP_TOWNS } do
+	if MOON_OPEN then
+		cities, towns = MOON_CITIES, MOON_TOWNS
+		link("Dusty Road", 1, 2, { 1 })
+		link("Far Road", 2, 1, { 2, 3 })
+	end
+	for _, group in { TOWN_DEFINITIONS, DEEP_TOWNS, if MOON_OPEN then MOON_TOWNS else {} } do
 		for _, definition in group do
 			table.insert(output.towns, generateSettlement(definition, output, true))
 		end
@@ -2042,12 +2280,18 @@ function WorldPlan.CitiesOf(regionId: string): { CityPlan }
 	return found
 end
 
--- The glass over a city in The Deep.
-function WorldPlan.DomeOf(city: CityPlan): { center: Vector3, radius: number, height: number }
+-- The glass over a city in The Deep or on the moon.
+function WorldPlan.DomeOf(city: CityPlan): {
+	center: Vector3,
+	radius: number,
+	height: number,
+	airless: boolean,
+}
 	return {
 		center = city.center,
 		radius = WorldPlan.DomeRadius,
 		height = WorldPlan.DomeHeight,
+		airless = city.region == MOON.id,
 	}
 end
 
