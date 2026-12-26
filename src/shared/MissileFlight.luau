@@ -15,6 +15,25 @@ MissileFlight.LifeSeconds = 5.2
 MissileFlight.FuseRadius = 6.5
 MissileFlight.SteerIntervalSeconds = 0.12
 
+-- A launcher at its top tier sends its missiles straight up. They tip over high above
+-- the city, cross above the roofs and come down nearly on end. Provisional.
+MissileFlight.Vertical = table.freeze({
+	-- How high it climbs before it tips over, and how high above its target it crosses.
+	Climb = 120,
+	Cross = 140,
+	-- With less sky than this overhead a gun fires the ordinary way.
+	LeastRoom = 60,
+	-- Where the dive starts: `Steepness` studs up for each stud still to go across.
+	Steepness = 3,
+	StraightDown = 10,
+	TurnDegreesPerSecond = 200,
+	LifeSeconds = 8,
+	-- More of them at once, less often.
+	Salvo = 4,
+	-- How far from the middle of the target each one of them comes down.
+	Spread = 6,
+})
+
 -- Where a missile first points: at its target, but lobbed up and fanned out so a
 -- salvo spreads and comes back together. `lane` is -1 to 1.
 function MissileFlight.LaunchDirection(toTarget: Vector3, lane: number, loft: number): Vector3
@@ -22,6 +41,28 @@ function MissileFlight.LaunchDirection(toTarget: Vector3, lane: number, loft: nu
 	local side = direction:Cross(Vector3.yAxis)
 	side = if side.Magnitude > 0.001 then side.Unit else Vector3.xAxis
 	return (direction + Vector3.yAxis * loft + side * (lane * loft * 0.75)).Unit
+end
+
+-- Out of an upright cell: up, fanned out just enough not to touch. `turn` is this
+-- one's share of the way round, from 0 to 1.
+function MissileFlight.UpwardDirection(turn: number): Vector3
+	local angle = turn * math.pi * 2
+	return (Vector3.yAxis + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 0.09).Unit
+end
+
+-- Where in a ring round its target this one of a salvo comes down.
+function MissileFlight.Scatter(turn: number): Vector3
+	local angle = turn * math.pi * 2
+	return Vector3.new(math.cos(angle), 0, math.sin(angle)) * MissileFlight.Vertical.Spread
+end
+
+-- What a missile that has tipped over steers for: high over the target until it is
+-- nearly there, then the target. `sky` is how high above it there is room for.
+function MissileFlight.Overhead(position: Vector3, goal: Vector3, sky: number): Vector3
+	local vertical = MissileFlight.Vertical
+	local across = ((goal - position) * Vector3.new(1, 0, 1)).Magnitude
+	local above = math.max(0, across - vertical.StraightDown) * vertical.Steepness
+	return goal + Vector3.yAxis * math.min(above, sky)
 end
 
 local function turned(direction: Vector3, wanted: Vector3, mostRadians: number): Vector3
@@ -47,7 +88,8 @@ function MissileFlight.Steer(
 	velocity: Vector3,
 	age: number,
 	goal: Vector3?,
-	dt: number
+	dt: number,
+	turnDegrees: number?
 ): Vector3
 	local speed = velocity.Magnitude
 	local direction = if speed > 0.001 then velocity / speed else -Vector3.zAxis
@@ -62,7 +104,8 @@ function MissileFlight.Steer(
 			if agreement < 0.8 then
 				top *= math.clamp(0.45 + (agreement + 1) * 0.3, 0.45, 1)
 			end
-			direction = turned(direction, wanted, math.rad(MissileFlight.TurnDegreesPerSecond) * dt)
+			local most = math.rad(turnDegrees or MissileFlight.TurnDegreesPerSecond) * dt
+			direction = turned(direction, wanted, most)
 		end
 	end
 	local change = MissileFlight.Acceleration * dt

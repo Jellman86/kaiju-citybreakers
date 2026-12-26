@@ -115,5 +115,59 @@ test("a fast step cannot jump over its target", function()
 	assert(miss < 0.01 and math.abs(along - 0.45) < 0.01, `{miss}, {along}`)
 end)
 
+-- The top-tier launcher: up, over the roofs, and down on the target's head.
+local function flyUpward(targetAt: (number) -> any, turn: number): (boolean, number, number, number)
+	local vertical = MissileFlight.Vertical
+	local start = Vector3.new(0, 10, 0)
+	local position = start
+	local velocity = MissileFlight.UpwardDirection(turn) * MissileFlight.LaunchSpeed
+	local age, over, highest = 0, false, 0
+	while age < vertical.LifeSeconds do
+		local goal = targetAt(age) + MissileFlight.Scatter(turn)
+		over = over or position.Y >= start.Y + vertical.Climb
+		local towards = if over
+			then MissileFlight.Overhead(position, goal, vertical.Cross)
+			else position + velocity
+		velocity = MissileFlight.Steer(
+			position,
+			velocity,
+			age,
+			towards,
+			STEP,
+			vertical.TurnDegreesPerSecond
+		)
+		local after = position + velocity * STEP
+		highest = math.max(highest, after.Y)
+		age += STEP
+		local miss = MissileFlight.Closest(position, after, goal)
+		position = after
+		if miss < 8 then
+			return true, age, highest, math.deg(math.asin(-velocity.Unit.Y))
+		end
+	end
+	return false, age, highest, 0
+end
+
+test("fired straight up, it comes down on its target from above", function()
+	for _, distance in { 30, 60, 120, 260, 420 } do
+		for _, turn in { 0.25, 0.5, 0.75, 1 } do
+			local hit, age, highest, dive = flyUpward(still(Vector3.new(0, 25, -distance)), turn)
+			assert(hit, `{distance} studs, {turn}: missed`)
+			assert(age < 5, `{distance} studs took {age} seconds`)
+			assert(highest > 130 and highest < 230, `{distance} studs: climbed to {highest}`)
+			assert(dive > 60, `{distance} studs: came in at {dive} degrees`)
+		end
+	end
+end)
+
+test("a kaiju that runs is still under it", function()
+	for _, speed in { 30, 55, 80 } do
+		local hit = flyUpward(function(age)
+			return Vector3.new(-60 + speed * age, 25, -200)
+		end, 0.5)
+		assert(hit, `speed {speed}: missed`)
+	end
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

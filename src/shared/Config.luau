@@ -273,7 +273,7 @@ local Config = {
 		SampleIntervalSeconds = 0.2,
 		MaximumCaptureVerticalDistance = 65,
 		ProjectileSampleIntervalSeconds = 0.05,
-		MaximumActiveProjectiles = 26,
+		MaximumActiveProjectiles = 40,
 		-- Provisional tactics thresholds for lead prediction, scoring and idle sweeps.
 		MaxLeadSeconds = 2.4,
 		TargetStickinessBonus = 0.18,
@@ -345,8 +345,12 @@ local Config = {
 		VehicleTargetMemorySeconds = 2.5,
 		VehicleCurrentTargetScoreMultiplier = 0.78,
 		VehicleMaximumLeadSeconds = 1.1,
-		TankProjectileSpeed = 150,
-		TankProjectileLifetimeSeconds = 2.5,
+		-- Fast enough to go where the sights are, with just a little arc to it (see
+		-- ShellArc.Shoot).
+		TankProjectileSpeed = 340,
+		TankProjectileLifetimeSeconds = 1.6,
+		-- What a shell that bursts beside something still does to it.
+		TankSplashShare = 0.5,
 		-- Against the crew's own shooting: harder and twice as often.
 		TankDriverDamageMultiplier = 1.7,
 		TankDriverIntervalMultiplier = 0.5,
@@ -364,7 +368,11 @@ local Config = {
 		-- A commander at the stick flies faster than the crew and sees further ahead.
 		GunshipPlayerSpeedMultiplier = 1.5,
 		GunshipPlayerClimbSpeed = 38,
-		GunshipPlayerResponse = 2.6,
+		-- How quickly something flown by hand takes up the speed asked of it, when it
+		-- is pushed, let go, and sent up or down. Provisional.
+		FlightThrust = 1.8,
+		FlightCoast = 1.15,
+		FlightLift = 3,
 		GunshipPlayerTurnDegrees = 150,
 		-- Low enough for the kaiju to look up at it and hit it.
 		GunshipPlayerCeiling = 115,

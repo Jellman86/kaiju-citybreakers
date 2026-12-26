@@ -21,6 +21,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
+local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local UnitPilot = require(script.Parent.Parent.World.UnitPilot)
@@ -33,7 +34,11 @@ local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 -- How big a shell's burst looks. Its damage is only ever a direct hit.
-local SHELL_BURST_STUDS = 11
+local SHELL_BURST_STUDS = 13
+-- Nearer than this to the turret, the sights are on the tank itself.
+local SIGHTS_TOO_NEAR = 24
+-- A driver reaches further than the crew opens fire at, by this much.
+local SIGHTS_REACH = 1.6
 local HORIZONTAL = Vector3.new(1, 0, 1)
 -- How far outside its city each kind of unit goes to meet the kaiju on Defend.
 local TANK_DEFENCE_REACH = 380
@@ -182,6 +187,8 @@ type ProjectileRecord = {
 	damage: number,
 	kind: string,
 	burst: number,
+	-- From a siege tank: a direct hit checks even a kaiju's stride.
+	heavy: boolean,
 	ownerTeam: string,
 	ownerUserId: number,
 	sourceCharacter: Model?,
@@ -384,6 +391,14 @@ local function findStringAttributeFromAncestor(part: BasePart, attributeName: st
 	return nil
 end
 
+-- Who a shell counts for: the commander who aimed it, or whoever owns the tank.
+local function creditFor(projectile: ProjectileRecord): Player?
+	local driver = if projectile.sourceCharacter
+		then Players:GetPlayerFromCharacter(projectile.sourceCharacter)
+		else nil
+	return driver or Players:GetPlayerByUserId(projectile.ownerUserId)
+end
+
 local function findPlayerFromPart(part: BasePart): (Player?, Humanoid?)
 	local candidate: Instance? = part
 	while candidate and candidate ~= workspace do
@@ -472,16 +487,18 @@ end
 function FactoryService:_hurtKaiju(
 	humanoid: Humanoid,
 	projectile: ProjectileRecord,
-	result: RaycastResult
+	-- Nil when it only burst nearby.
+	result: RaycastResult?
 )
 	local callbacks: Callbacks? = self._callbacks
 	local damage = projectile.damage
+		* (if result then 1 else Config.Factories.TankSplashShare)
 		* (if callbacks then callbacks.getKaijuDamageMultiplier() else 1)
 	-- A shell fired by a commander at the wheel counts for that commander.
 	local driver = if projectile.sourceCharacter
 		then Players:GetPlayerFromCharacter(projectile.sourceCharacter)
 		else nil
-	if driver and self._weakSpotService then
+	if driver and result and self._weakSpotService then
 		damage =
 			self._weakSpotService:Strike(driver, result.Instance, humanoid, result.Position, damage)
 	end
@@ -489,7 +506,10 @@ function FactoryService:_hurtKaiju(
 	if not callbacks then
 		return
 	end
-	if projectile.kind == VehicleContract.Attack.HelicopterBullet then
+	if
+		projectile.kind == VehicleContract.Attack.HelicopterBullet
+		or (projectile.heavy and result)
+	then
 		callbacks.onKaijuSlowed()
 	end
 	if driver then
@@ -2564,10 +2584,27 @@ function FactoryService:_setVehicleAim(record: VehicleRecord, targetPosition: Ve
 	if not barrel or offset.Magnitude <= 0.01 then
 		return
 	end
-	local turretFrame, barrelFrame =
-		VehicleAim.Pose(turret.Position, turret.Size, barrel.Size, offset.Unit)
+	local turretFrame, barrelFrame = VehicleAim.Pose(
+		turret.Position,
+		turret.Size,
+		barrel.Size,
+		VehicleAim.Direction(turret.Position, targetPosition)
+	)
 	turret.CFrame = turretFrame
 	barrel.CFrame = barrelFrame
+end
+
+-- What a tank's driver has their sights on. The shell goes to that very spot, not
+-- merely off in its direction.
+function FactoryService:_drivenAim(record: VehicleRecord): Vector3
+	local from, point = record.rootPart.Position, record.controlAimPoint
+	local reach = record.unit.range * SIGHTS_REACH
+	local distance = if point then (point - from).Magnitude else 0
+	return if point
+			and distance > SIGHTS_TOO_NEAR
+			and distance <= reach
+		then point
+		else from + record.controlAimDirection * reach
 end
 
 function FactoryService:_launchProjectileAt(
@@ -2604,7 +2641,9 @@ function FactoryService:_launchProjectileAt(
 		VehicleContract.Attribute.AttackSequence,
 		record.attackSequence
 	)
-	local velocity = offset.Unit * speed
+	local velocity = if isTank
+		then ShellArc.Shoot(origin, targetPosition, speed)
+		else offset.Unit * speed
 	local lifetime = if isTank
 		then Config.Factories.TankProjectileLifetimeSeconds
 		else Config.Factories.HelicopterProjectileLifetimeSeconds
@@ -2648,6 +2687,7 @@ function FactoryService:_launchProjectileAt(
 		damage = damage,
 		kind = kind,
 		burst = SHELL_BURST_STUDS * record.unit.scale ^ 2,
+		heavy = isTank and record.unit.id == "SiegeTank",
 		ownerTeam = record.ownerTeam,
 		ownerUserId = record.ownerUserId,
 		sourceCharacter = sourceCharacter,
@@ -2821,10 +2861,7 @@ function FactoryService:_stepDrivenTank(record: VehicleRecord, now: number)
 				or record.rootPart.Position + record.controlAimDirection * record.unit.range
 		)
 	else
-		self:_setVehicleAim(
-			record,
-			record.rootPart.Position + record.controlAimDirection * record.unit.range
-		)
+		self:_setVehicleAim(record, self:_drivenAim(record))
 	end
 	setAttributeIfChanged(
 		record.model,
@@ -2915,7 +2952,7 @@ function FactoryService:_handleVehicleControl(player: Player, payload: any)
 			>= record.unit.fireInterval * Config.Factories.TankDriverIntervalMultiplier
 		then
 			record.controlAimDirection = aimDirection
-			local targetPosition = record.rootPart.Position + aimDirection * record.unit.range
+			local targetPosition = self:_drivenAim(record)
 			self:_setVehicleAim(record, targetPosition)
 			self:_launchProjectileAt(record, targetPosition, now, player.Character)
 		end
@@ -3059,14 +3096,39 @@ function FactoryService:_finishProjectile(
 	end
 	local enemyId = findStringAttributeFromAncestor(hit, EnemyContract.Attribute.Id)
 	if enemyId and projectile.ownerTeam == FactoryContract.Team.Human then
-		local driver = if projectile.sourceCharacter
-			then Players:GetPlayerFromCharacter(projectile.sourceCharacter)
-			else nil
-		self._enemyService:Damage(
-			enemyId,
-			projectile.damage,
-			driver or Players:GetPlayerByUserId(projectile.ownerUserId)
-		)
+		self._enemyService:Damage(enemyId, projectile.damage, creditFor(projectile))
+	elseif projectile.kind == VehicleContract.Attack.CannonShell then
+		self:_splash(projectile, result.Position)
+	end
+end
+
+-- A shell that lands beside something still counts for part of a hit.
+function FactoryService:_splash(projectile: ProjectileRecord, position: Vector3)
+	if projectile.ownerTeam ~= FactoryContract.Team.Human then
+		return
+	end
+	local kaiju = KaijuLocator.Character()
+	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
+	if kaiju and humanoid and humanoid.Health > 0 then
+		local hull = kaiju:FindFirstChild("KaijuContactHull")
+		local nearest = if hull and hull:IsA("BasePart")
+			then hull:GetClosestPointOnSurface(position)
+			else kaiju:GetPivot().Position
+		if (nearest - position).Magnitude <= projectile.burst then
+			self:_hurtKaiju(humanoid, projectile, nil)
+		end
+	end
+	for _, target in self._enemyService:GetTargets() do
+		if
+			target.team ~= FactoryContract.Team.Human
+			and (target.rootPart.Position - position).Magnitude <= projectile.burst
+		then
+			self._enemyService:Damage(
+				target.id,
+				projectile.damage * Config.Factories.TankSplashShare,
+				creditFor(projectile)
+			)
+		end
 	end
 end
 
@@ -3077,6 +3139,10 @@ function FactoryService:_stepProjectiles(dt: number, now: number)
 			continue
 		end
 		local displacement = projectile.velocity * dt
+		if projectile.kind == VehicleContract.Attack.CannonShell then
+			displacement += ShellArc.Gravity * (dt * dt / 2)
+			projectile.velocity += ShellArc.Gravity * dt
+		end
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		local filter = { projectile.sourceModel }

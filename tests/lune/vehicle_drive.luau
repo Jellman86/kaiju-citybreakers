@@ -1,0 +1,222 @@
+--!strict
+
+-- How driven vehicles carry their weight, and how a tank's shell flies (VehicleDrive,
+-- ShellArc). Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/vehicle_drive.luau
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+local Vector3, CFrame = roblox.Vector3, roblox.CFrame
+
+local function load(path: string, environment: any): any
+	environment.math, environment.table = math, table
+	environment.Vector3, environment.CFrame = Vector3, CFrame
+	return luau.load(fs.readFile(path), { debugName = path, environment = environment })() :: any
+end
+
+local Config = load("src/shared/Config.luau", {
+	Color3 = roblox.Color3,
+	Enum = roblox.Enum,
+	setmetatable = setmetatable,
+})
+local modules: { [any]: any } = {
+	config = Config,
+	plan = {
+		KeepInside = function(position: any)
+			return position
+		end,
+	},
+}
+-- Open sky over flat ground, just above the sea.
+local GROUND = 1
+local ground = {
+	Raycast = function(_: any, from: any, along: any)
+		if along.Y >= 0 or from.Y + along.Y > GROUND then
+			return nil
+		end
+		return {
+			Position = Vector3.new(from.X, GROUND, from.Z),
+			Normal = Vector3.yAxis,
+			Distance = from.Y - GROUND,
+			Material = "Grass",
+		}
+	end,
+	Spherecast = function()
+		return nil
+	end,
+}
+local services: { [string]: any } = {
+	ReplicatedStorage = { Shared = { Config = "config", World = { WorldPlan = "plan" } } },
+	Workspace = ground,
+}
+local VehicleDrive = load("src/shared/VehicleDrive.luau", {
+	Enum = roblox.Enum,
+	game = {
+		GetService = function(_: any, name: string)
+			return services[name]
+		end,
+	},
+	require = function(name: any)
+		return modules[name]
+	end,
+})
+local ShellArc = load("src/shared/ShellArc.luau", {})
+
+local passed, failed = 0, 0
+local function test(name: string, body: () -> ())
+	local ok, problem = pcall(body)
+	if ok then
+		passed += 1
+		print(`  ok    {name}`)
+	else
+		failed += 1
+		print(`  FAIL  {name}: {problem}`)
+	end
+end
+
+local STEP = 1 / 30
+local FLAT = Vector3.new(1, 0, 1)
+local GUNSHIP = { kind = "Gunship", speed = 56 }
+local COPTER = { kind = "Copter", speed = 96 }
+local TANK = { kind = "Tank", speed = 34 }
+
+local function input(changes: any): any
+	local made = table.clone(VehicleDrive.StillInput)
+	for key, value in changes do
+		made[key] = value
+	end
+	return made
+end
+
+local function run(spec: any, state: any, wanted: any, seconds: number, each: (() -> ())?)
+	for _ = 1, math.round(seconds / STEP) do
+		VehicleDrive.Step(spec, state, wanted, STEP, nil)
+		if each then
+			each()
+		end
+	end
+end
+
+local AHEAD: { [string]: any } = {
+	Gunship = { move = Vector3.new(0, 0, -1) },
+	Copter = { throttle = 1 },
+}
+
+test("something flying gathers pace and glides on when it is let go", function()
+	for _, spec in { GUNSHIP, COPTER } do
+		local top = VehicleDrive.TopSpeed(spec)
+		local state = VehicleDrive.Begin(CFrame.new(0, 60, 0))
+		run(spec, state, input(AHEAD[spec.kind]), 0.25)
+		local early = (state.velocity * FLAT).Magnitude
+		assert(early < top * 0.6, `{spec.kind}: at {early} after a quarter of a second`)
+		run(spec, state, input(AHEAD[spec.kind]), 3)
+		assert((state.velocity * FLAT).Magnitude > top * 0.95, `{spec.kind}: never got going`)
+		local from = state.position
+		run(spec, state, input({}), 0.5)
+		local left = (state.velocity * FLAT).Magnitude
+		assert(left > top * 0.4, `{spec.kind}: stopped on a dime ({left})`)
+		run(spec, state, input({}), 4)
+		assert((state.velocity * FLAT).Magnitude < 2, `{spec.kind}: never stops`)
+		local glide = ((state.position - from) * FLAT).Magnitude
+		assert(glide > 30 and glide < 110, `{spec.kind}: glided {glide} studs`)
+	end
+end)
+
+test("pushing the other way stops it sooner than letting go", function()
+	local function timeToStop(after: any): number
+		local state = VehicleDrive.Begin(CFrame.new(0, 60, 0))
+		run(GUNSHIP, state, input(AHEAD.Gunship), 3)
+		local seconds = 0
+		while state.velocity.Z < -5 and seconds < 9 do
+			run(GUNSHIP, state, after, STEP)
+			seconds += STEP
+		end
+		return seconds
+	end
+	local coasting, braking =
+		timeToStop(input({})), timeToStop(input({ move = Vector3.new(0, 0, 1) }))
+	assert(braking < 0.8 and coasting > braking * 2, `{braking}, {coasting}`)
+end)
+
+test("the wind moves a hovering craft, but never carries it off", function()
+	for _, spec in { GUNSHIP, COPTER } do
+		local start = Vector3.new(0, 60, 0)
+		local state = VehicleDrive.Begin(CFrame.new(start))
+		local furthest = 0
+		run(spec, state, input({}), 120, function()
+			furthest = math.max(furthest, (state.position - start).Magnitude)
+		end)
+		assert(furthest > 3 and furthest < 20, `{spec.kind}: swayed {furthest} studs`)
+	end
+end)
+
+test("the server believes a pilot in the wind", function()
+	for _, spec in { GUNSHIP, COPTER } do
+		local state = VehicleDrive.Begin(CFrame.new(0, 60, 0))
+		local allowance = VehicleDrive.NewAllowance(0)
+		local at, now = state.position, 0
+		for turn = 1, 600 do
+			local wanted = AHEAD[spec.kind]
+			if turn % 120 > 60 then
+				wanted = { climb = 1, throttle = -1, move = Vector3.new(0.7, 1, 0.7) }
+			end
+			VehicleDrive.Step(spec, state, input(wanted), 0.05, nil)
+			now += 0.05
+			local accepted = VehicleDrive.Check(spec, allowance, at, state.position, now, nil)
+			assert(accepted, `{spec.kind}: refused message {turn}`)
+			at = accepted
+		end
+	end
+end)
+
+test("a tank takes a moment to roll and a moment to stop", function()
+	local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 0.25, 0))
+	run(TANK, state, input({ throttle = 1 }), 0.2)
+	assert(state.speed > 3 and state.speed < TANK.speed * 0.5, `{state.speed}`)
+	run(TANK, state, input({ throttle = 1 }), 2)
+	assert(state.speed > TANK.speed * 0.99, `{state.speed}`)
+	run(TANK, state, input({}), 0.2)
+	assert(state.speed > TANK.speed * 0.4, `stopped dead at {state.speed}`)
+	run(TANK, state, input({}), 1)
+	assert(math.abs(state.speed) < 0.1, `{state.speed}`)
+end)
+
+test("a tank's shell comes down on what it was aimed at, by a shallow arc", function()
+	local speed = Config.Factories.TankProjectileSpeed
+	local origin = Vector3.new(0, 7, 0)
+	for _, target in
+		{
+			Vector3.new(0, 25, -40),
+			Vector3.new(60, 30, -200),
+			Vector3.new(0, 4, -300),
+			Vector3.new(-90, 80, -440),
+		}
+	do
+		-- Flown the way the server flies it, twenty steps a second.
+		local position, velocity = origin, ShellArc.Shoot(origin, target, speed)
+		local nearest, highest, seconds = math.huge, 0, 0
+		local flat = (target - origin).Unit
+		while seconds < Config.Factories.TankProjectileLifetimeSeconds do
+			local step = velocity * 0.05 + ShellArc.Gravity * (0.05 * 0.05 / 2)
+			for part = 0, 1, 0.05 do
+				local at = position + step * part
+				nearest = math.min(nearest, (at - target).Magnitude)
+				local along = (at - origin):Dot(flat)
+				if along < (target - origin).Magnitude then
+					highest = math.max(highest, (at - origin - flat * along).Magnitude)
+				end
+			end
+			position += step
+			velocity += ShellArc.Gravity * 0.05
+			seconds += 0.05
+		end
+		local distance = (target - origin).Magnitude
+		assert(nearest < 1.5, `{distance} studs: missed by {nearest}`)
+		assert(highest < 25, `{distance} studs: lobbed {highest} studs high`)
+	end
+end)
+
+print(`{passed} passed, {failed} failed`)
+process.exit(if failed == 0 then 0 else 1)

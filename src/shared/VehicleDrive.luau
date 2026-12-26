@@ -12,7 +12,18 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 export type Kind = "Gunship" | "Tank" | "Buggy" | "Copter"
 export type Spec = { kind: Kind, speed: number }
-export type State = { position: Vector3, yaw: number, velocity: Vector3, speed: number }
+export type State = {
+	position: Vector3,
+	yaw: number,
+	-- What something flying is really doing, whatever its stick says.
+	velocity: Vector3,
+	-- The same for wheels and tracks, along the way they point.
+	speed: number,
+	-- How fast it is coming round, in radians a second.
+	turn: number,
+	-- How long it has been flown for; the wind goes by it.
+	clock: number,
+}
 export type Input = {
 	throttle: number,
 	steer: number,
@@ -39,6 +50,8 @@ local BUGGY_CLEARANCE = 3
 local BUGGY_TURN = math.rad(105)
 local BUMPER_HEIGHT = 3.6
 local COPTER_CLIMB = 40
+-- Climbing over a building it was flown into.
+local COPTER_HOP = 8
 local COPTER_FLOOR = 10
 local COPTER_CEILING = 150
 
@@ -66,7 +79,31 @@ function VehicleDrive.Begin(frame: CFrame): State
 		yaw = VehicleDrive.YawOf(frame.LookVector),
 		velocity = Vector3.zero,
 		speed = 0,
+		turn = 0,
+		clock = 0,
 	}
+end
+
+-- The wind, or under the sea the current: it leans on whatever is flying and lets go
+-- again. Every push is paid back, so a craft left to hover sways about one spot, and
+-- never by more than a few studs.
+function VehicleDrive.Gust(clock: number): Vector3
+	return Vector3.new(
+		4.2 * math.sin(0.9 * clock) + 2.6 * math.sin(2.3 * clock + 1.1),
+		1.5 * math.sin(1.3 * clock + 0.7) + 1.1 * math.sin(2.9 * clock),
+		3.8 * math.sin(0.7 * clock + 2) + 2.4 * math.sin(1.9 * clock + 0.4)
+	)
+end
+
+-- An engine changes how fast something goes; it does not decide it. Pushed, it
+-- gathers pace; let go, it glides on; pushed the other way, it brakes.
+local function carry(velocity: Vector3, wanted: Vector3, push: number, dt: number): Vector3
+	local config = Config.Factories
+	local pace = config.FlightCoast
+		+ (config.FlightThrust - config.FlightCoast) * math.clamp(push, 0, 1)
+	local flat = (velocity * HORIZONTAL):Lerp(wanted * HORIZONTAL, 1 - math.exp(-dt * pace))
+	local lift = 1 - math.exp(-dt * config.FlightLift)
+	return flat + Vector3.yAxis * (velocity.Y + (wanted.Y - velocity.Y) * lift)
 end
 
 function VehicleDrive.Frame(state: State): CFrame
@@ -150,6 +187,23 @@ local function slide(
 	return step, velocity, true
 end
 
+-- Puts it down at `position`, or as near to that as the ground and the ceiling let
+-- it. What they stop no longer counts as climbing or sinking.
+local function settle(
+	kind: Kind,
+	state: State,
+	position: Vector3,
+	dt: number,
+	params: RaycastParams
+)
+	local held = holdHeight(kind, position, 30 * dt, params)
+	local moved = held.Y - position.Y
+	if moved * state.velocity.Y < 0 then
+		state.velocity *= HORIZONTAL
+	end
+	state.position = held
+end
+
 local function stepGunship(
 	spec: Spec,
 	state: State,
@@ -161,11 +215,12 @@ local function stepGunship(
 	local move = input.move
 	local wanted = move * HORIZONTAL * VehicleDrive.TopSpeed(spec)
 		+ Vector3.yAxis * (move.Y * config.GunshipPlayerClimbSpeed)
-	local velocity = state.velocity:Lerp(wanted, 1 - math.exp(-dt * config.GunshipPlayerResponse))
+	local gust = VehicleDrive.Gust(state.clock)
+	local velocity = carry(state.velocity, wanted, (move * HORIZONTAL).Magnitude, dt)
 	local step
-	step, velocity = slide(state.position, velocity, dt, GUNSHIP_BODY, params)
-	state.velocity = velocity
-	state.position = holdHeight("Gunship", state.position + step, 30 * dt, params)
+	step, velocity = slide(state.position, velocity + gust, dt, GUNSHIP_BODY, params)
+	state.velocity = velocity - gust
+	settle("Gunship", state, state.position + step, dt, params)
 	local aim = input.aim * HORIZONTAL
 	if aim.Magnitude > 0.05 then
 		local most = math.rad(config.GunshipPlayerTurnDegrees) * dt
@@ -175,22 +230,26 @@ local function stepGunship(
 end
 
 local function stepCopter(spec: Spec, state: State, input: Input, dt: number, params: RaycastParams)
-	-- Gathers pace over about half a second instead of snapping to full speed.
-	local change = spec.speed * 2.2 * dt
-	state.speed += math.clamp(input.throttle * spec.speed - state.speed, -change, change)
-	state.yaw -= BUGGY_TURN * input.steer * dt
+	-- The nose comes round at once; the rest of it swings wide and follows.
+	state.turn += (BUGGY_TURN * input.steer - state.turn) * (1 - math.exp(-dt * 7))
+	state.yaw -= state.turn * dt
 	local look = CFrame.Angles(0, state.yaw, 0).LookVector
-	local velocity = look * state.speed
-	local step, _, blocked = slide(state.position, velocity, dt, 6, params)
-	local climb = input.climb
+	local wanted = look * (input.throttle * spec.speed)
+		+ Vector3.yAxis * (input.climb * COPTER_CLIMB)
+	local gust = VehicleDrive.Gust(state.clock)
+	local velocity = carry(state.velocity, wanted, math.abs(input.throttle), dt)
+	local flat = (velocity + gust) * HORIZONTAL
+	local step, slid, blocked = slide(state.position, flat, dt, 6, params)
+	local lift = velocity.Y
 	if blocked then
 		-- Holding forward into a building climbs over it, so nobody has to juggle
 		-- two controls to cross a city.
-		climb = math.max(climb, 1)
-		state.speed *= math.exp(-dt * 6)
+		lift += (math.max(lift, COPTER_CLIMB) - lift) * (1 - math.exp(-dt * COPTER_HOP))
+		slid *= math.exp(-dt * 6)
 	end
-	local position = state.position + step + Vector3.new(0, climb * COPTER_CLIMB * dt, 0)
-	state.position = holdHeight("Copter", position, 30 * dt, params)
+	state.velocity = (slid - gust) * HORIZONTAL + Vector3.yAxis * lift
+	step = step * HORIZONTAL + Vector3.yAxis * ((lift + gust.Y) * dt)
+	settle("Copter", state, state.position + step, dt, params)
 end
 
 local function clearanceOf(kind: Kind): number
@@ -225,7 +284,13 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 				then Config.Factories.TankPlayerReverseSpeedMultiplier
 				else 1
 		)
-	local change = spec.speed * (if tank then 3 else 1.6) * dt
+	-- Tonnes of it: it gathers way, rolls on when it is let go, and brakes hardest
+	-- when it is pushed the other way.
+	local rate = if input.throttle * state.speed < 0
+		then (if tank then 2.6 else 2.4)
+		elseif math.abs(input.throttle) < 0.05 then (if tank then 1.7 else 0.9)
+		else (if tank then 1.5 else 1.3)
+	local change = spec.speed * rate * dt
 	state.speed += math.clamp(input.throttle * top - state.speed, -change, change)
 	local turn: number
 	if tank then
@@ -290,6 +355,7 @@ function VehicleDrive.Step(
 	while left > 0.0005 do
 		local step = math.min(left, LONGEST_STEP)
 		left -= step
+		state.clock += step
 		if spec.kind == "Gunship" then
 			stepGunship(spec, state, input, step, params)
 		elseif spec.kind == "Copter" then

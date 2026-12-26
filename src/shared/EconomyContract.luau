@@ -69,6 +69,9 @@ export type TierStats = {
 	crestColor: Color3?,
 }
 
+-- From this tier on a rocket launcher stands upright and fires straight up.
+EconomyContract.UprightLauncherTier = 3
+
 EconomyContract.TurretTiers = table.freeze({
 	[1] = table.freeze({
 		damageMultiplier = 1.0,

@@ -29,10 +29,13 @@ local SHUFFLE_CLEARANCE = 11
 local GIVE_UP_SECONDS = 6
 local CLIMB_RATE = 42
 local LOOK_AHEAD = 50
+local DRIFT_RATE = 2.2
 
 export type Pilot = {
 	model: Model,
 	speed: number,
+	-- How an aircraft is really moving over the ground.
+	drift: Vector3,
 	-- Offset from the middle of the road, so a column does not drive in one line.
 	lane: number,
 	route: { Vector3 },
@@ -65,6 +68,7 @@ function UnitPilot.new(model: Model, speed: number, sequence: number): Pilot
 	return {
 		model = model,
 		speed = speed,
+		drift = Vector3.zero,
 		-- Far enough out for two to pass on the narrowest street.
 		lane = 9 + sequence % 3,
 		route = {},
@@ -363,6 +367,16 @@ local function roofAt(position: Vector3): number
 	return if hit then hit.Position.Y else 0
 end
 
+-- An aircraft leans into a new heading and glides out of the old one.
+local function drifted(pilot: Pilot, offset: Vector3, dt: number): Vector3
+	local distance = offset.Magnitude
+	local wanted = if distance > 0.5
+		then offset.Unit * math.min(pilot.speed, distance * 1.5)
+		else Vector3.zero
+	pilot.drift = pilot.drift:Lerp(wanted, 1 - math.exp(-dt * DRIFT_RATE))
+	return pilot.drift * dt
+end
+
 -- Flies an aircraft smoothly toward `goal` at `clearance` above roofs and terrain.
 -- Returns true once horizontally close enough to the waypoint.
 function UnitPilot.FlyTo(
@@ -378,7 +392,7 @@ function UnitPilot.FlyTo(
 	local offset = flat(goal - position)
 	local arrived = offset.Magnitude <= ARRIVE
 	local direction = if offset.Magnitude > 0.5 then offset.Unit else flat(current.LookVector).Unit
-	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
+	local travelled = position + drifted(pilot, offset, dt)
 
 	skyParams.FilterDescendantsInstances = ignore
 	local floor = math.max(roofAt(travelled), roofAt(travelled + direction * LOOK_AHEAD))
@@ -410,7 +424,7 @@ function UnitPilot.Fly(pilot: Pilot, flight: Flight, ignore: { Instance }, dt: n
 	end
 	local offset = flat(target - position)
 	local direction = if offset.Magnitude > 0.5 then offset.Unit else flat(current.LookVector).Unit
-	local travelled = position + direction * math.min(offset.Magnitude, pilot.speed * dt)
+	local travelled = position + drifted(pilot, offset, dt)
 
 	skyParams.FilterDescendantsInstances = ignore
 	local floor = math.max(roofAt(travelled), roofAt(travelled + direction * LOOK_AHEAD))

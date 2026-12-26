@@ -71,7 +71,7 @@ local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local MAXIMUM_TRACERS = 24
-local MAXIMUM_PROJECTILES = 28
+local MAXIMUM_PROJECTILES = 44
 local MAXIMUM_LOCKS = 12
 local MAXIMUM_FLASHES = 14
 local STUN_SPARK_SECONDS = 0.16
@@ -401,6 +401,17 @@ function TurretEffectsController:_tierOf(turretId: any): (number, Color3?)
 	return stats.sizeMultiplier, stats.crestColor
 end
 
+-- A launcher at its top tier stands its cells on end and fires at the sky.
+local function isUpright(entry: AimEntry): boolean
+	local model = entry.model
+	local tier = model:GetAttribute(TurretContract.Attribute.Tier)
+	return model:GetAttribute(TurretContract.Attribute.Archetype) == "Rocket"
+		and type(tier) == "number"
+		and tier >= EconomyContract.UprightLauncherTier
+		and model:GetAttribute(TurretContract.Attribute.CaptureState)
+			~= TurretContract.State.Destroyed
+end
+
 -- The flash and the kick, for whichever barrel is next. Returns its tip.
 function TurretEffectsController:_fireFrom(
 	turretId: any,
@@ -428,7 +439,8 @@ function TurretEffectsController:_fireFrom(
 	local size = (FLASH_SIZE[effect] or 2) * grown * (0.85 + math.random() * 0.3)
 	flash.part.Color = tint or FLASH_COLOR
 	flash.part.Size = Vector3.new(size, size, size * 1.9)
-	flash.part.CFrame = CFrame.lookAt(tip, tip + entry.direction) * CFrame.new(0, 0, -size * 0.7)
+	local out = if isUpright(entry) then Vector3.yAxis else entry.direction
+	flash.part.CFrame = CFrame.lookAt(tip, tip + out) * CFrame.new(0, 0, -size * 0.7)
 	flash.part.Transparency = 0.12
 	flash.part.Parent = workspace
 	flash.expiresAt = os.clock() + FLASH_SECONDS
@@ -482,6 +494,10 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 			math.rad(TurretContract.Rig.MinimumPitchDegrees),
 			math.rad(TurretContract.Rig.MaximumPitchDegrees)
 		)
+		if isUpright(entry) then
+			-- It still turns to face its target.
+			desiredPitch = math.rad(TurretContract.Rig.UprightPitchDegrees)
+		end
 		entry.currentYaw = stepAngle(entry.currentYaw, desiredYaw, alpha)
 		entry.currentPitch += (desiredPitch - entry.currentPitch) * alpha
 		entry.yawMotor.Transform = CFrame.Angles(0, entry.currentYaw, 0)
@@ -660,10 +676,10 @@ function TurretEffectsController:_launchProjectile(payload: any)
 		or not isValidTeam(ownerTeam)
 		or not isFiniteVector3(origin)
 		or not isFiniteVector3(velocity)
-		or velocity.Magnitude > 300
+		or velocity.Magnitude > 460
 		or type(lifetime) ~= "number"
 		or lifetime <= 0
-		or lifetime > 6
+		or lifetime > 10
 	then
 		return
 	end
@@ -675,6 +691,10 @@ function TurretEffectsController:_launchProjectile(payload: any)
 	entry.generation += 1
 	entry.activeId = projectileId
 	origin = self:_fireFrom(payload.turretId, effect, origin)
+	if effect == "CannonShell" and payload.turretId == nil then
+		-- A tank's: no gun of ours to flash.
+		CombatVisuals.Flash(origin, FLASH_COLOR, 7)
+	end
 	DustPool.Burst(CFrame.new(origin), {
 		count = if effect == "Rocket" then 6 else 5,
 		size = if effect == "Rocket" then 6 else 5,

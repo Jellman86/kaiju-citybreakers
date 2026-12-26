@@ -109,6 +109,17 @@ type Missile = {
 	goal: Vector3?,
 	-- Asked every step for where the sights are now; nil once nobody is aiming.
 	follow: (() -> Vector3?)?,
+	climb: Climb?,
+}
+
+-- A missile sent straight up, to come down on its target from above.
+type Climb = {
+	-- The height at which it tips over, and whether it has.
+	top: number,
+	over: boolean,
+	-- How much sky there is to cross in, and where round the target it lands.
+	sky: number,
+	scatter: Vector3,
 }
 
 -- Anybody may fire a missile through LaunchMissile: guns, commanders and units.
@@ -129,6 +140,7 @@ type MissileOrder = {
 	expectedDamage: number?,
 	turretId: string?,
 	sequence: number?,
+	climb: Climb?,
 }
 
 local AI_CITY_TIER = 2
@@ -137,6 +149,7 @@ local FALLEN_SECONDS = 4
 local REPAIR = EconomyContract.TurretRepair
 local SALVO = 2
 local SALVO_GAP_SECONDS = 0.17
+local UPWARD_TIER = EconomyContract.UprightLauncherTier
 
 local HAND_ROCKET: TurretProfile = {
 	Id = "HandRocket",
@@ -168,6 +181,28 @@ local function setAttributeIfChanged(instance: Instance, name: string, value: an
 	if instance:GetAttribute(name) ~= value then
 		instance:SetAttribute(name, value)
 	end
+end
+
+-- Whether this gun sends its missiles straight up, which takes the top tier.
+local function firesUpward(record: TurretRecord): boolean
+	return record.profile.Effect == "Rocket" and record.tier >= UPWARD_TIER
+end
+
+-- Seconds between shots. Salvoes from the upright cells are bigger, so fewer.
+local function reloadSeconds(record: TurretRecord, cadence: number): number
+	local tier = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	local salvo = if firesUpward(record) then MissileFlight.Vertical.Salvo / SALVO else 1
+	return record.profile.FireIntervalSeconds * salvo / (tier.cadenceMultiplier * cadence)
+end
+
+-- How far up a gun can see the sky, as far as its missiles would climb.
+local function skyOver(record: TurretRecord): number
+	local most = MissileFlight.Vertical.Climb + 40
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { record.model }
+	local hit = workspace:Raycast(record.muzzle.Position, Vector3.new(0, most, 0), params)
+	return if hit then hit.Distance - 40 else most - 40
 end
 
 local function getRoster(): { RosterEntry }
@@ -603,9 +638,7 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
 	-- Manual piloting grants a modest 1.2x overclock cadence bonus.
 	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
-	local fireInterval = record.profile.FireIntervalSeconds
-		/ (tierStats.cadenceMultiplier * perkCadence * 1.2)
-	if now - record.lastShotAt < fireInterval then
+	if now - record.lastShotAt < reloadSeconds(record, perkCadence * 1.2) then
 		return
 	end
 	record.lastShotAt = now
@@ -1400,7 +1433,11 @@ function TurretService:_launchProjectile(
 	local expected = expectedDamage or (record.profile.KaijuDamage * tierStats.damageMultiplier)
 	if record.profile.Effect == "Rocket" then
 		local sequence = record.shotSequence
-		for index = 1, SALVO do
+		local vertical = MissileFlight.Vertical
+		local room = if firesUpward(record) then skyOver(record) else 0
+		local upward = room >= vertical.LeastRoom
+		local count = if firesUpward(record) then vertical.Salvo else SALVO
+		for index = 1, count do
 			local function launch()
 				if record.health <= 0 or self._roundService:GetPhase() ~= "Active" then
 					return
@@ -1411,11 +1448,13 @@ function TurretService:_launchProjectile(
 					origin = origin,
 					-- A gun with somebody at it fires where they are looking. One left
 					-- to itself lobs them.
-					direction = MissileFlight.LaunchDirection(
-						offset,
-						if index % 2 == 1 then -1 else 1,
-						if pilot then 0.05 else 0.34
-					),
+					direction = if upward
+						then MissileFlight.UpwardDirection(index / count)
+						else MissileFlight.LaunchDirection(
+							offset,
+							if index % 2 == 1 then -1 else 1,
+							if pilot then 0.05 else 0.34
+						),
 					goal = if pilot then record.pilotAimPoint or targetPosition else targetPosition,
 					follow = if pilot
 						then function(): Vector3?
@@ -1429,9 +1468,17 @@ function TurretService:_launchProjectile(
 					pointMultiplier = pointMultiplier,
 					damageMultiplier = tierStats.damageMultiplier / SALVO,
 					targetEntityId = targetEntityId,
-					expectedDamage = expected / SALVO,
+					expectedDamage = expected / count,
 					turretId = turretId,
 					sequence = sequence,
+					climb = if upward
+						then {
+							top = origin.Y + math.min(room, vertical.Climb),
+							over = false,
+							sky = vertical.Cross * room / vertical.Climb,
+							scatter = MissileFlight.Scatter(index / count),
+						}
+						else nil,
 				})
 			end
 			if index == 1 then
@@ -1480,6 +1527,9 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 	end
 	local now = os.clock()
 	local velocity = order.direction * MissileFlight.LaunchSpeed
+	local life = if order.climb
+		then MissileFlight.Vertical.LifeSeconds
+		else MissileFlight.LifeSeconds
 	self._projectiles[order.id] = {
 		id = order.id,
 		sourceModel = order.source,
@@ -1494,8 +1544,13 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 		expectedDamage = order.expectedDamage or 0,
 		position = order.origin,
 		velocity = velocity,
-		expiresAt = now + MissileFlight.LifeSeconds,
-		missile = { launchedAt = now, goal = order.goal, follow = order.follow },
+		expiresAt = now + life,
+		missile = {
+			launchedAt = now,
+			goal = order.goal,
+			follow = order.follow,
+			climb = order.climb,
+		},
 	}
 	self._effectRemote:FireAllClients({
 		phase = "Launch",
@@ -1505,7 +1560,7 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 		ownerTeam = order.ownerTeam,
 		origin = order.origin,
 		velocity = velocity,
-		lifetime = MissileFlight.LifeSeconds,
+		lifetime = life,
 		sequence = order.sequence or 0,
 	})
 	return true
@@ -1657,9 +1712,7 @@ function TurretService:_tryFire(
 	)
 	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
 	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
-	local fireInterval = record.profile.FireIntervalSeconds
-		/ (tierStats.cadenceMultiplier * perkCadence)
-	if now - record.lastShotAt < fireInterval then
+	if now - record.lastShotAt < reloadSeconds(record, perkCadence) then
 		return
 	end
 
@@ -1684,7 +1737,9 @@ function TurretService:_tryFire(
 			if target.team == PlayerRole.Human
 				then record.profile.HumanDamage
 				else record.profile.KaijuDamage
-		) * tierStats.damageMultiplier
+		)
+			* tierStats.damageMultiplier
+			* (if firesUpward(record) then MissileFlight.Vertical.Salvo / SALVO else 1)
 		fired = self:_launchProjectile(
 			record,
 			ownerTeam,
@@ -1817,12 +1872,24 @@ function TurretService:_steerMissile(
 					* math.min(distance / MissileFlight.TopSpeed, 0.9)
 		end
 	end
+	local goal = missile.goal
+	local climb = missile.climb
+	if climb and goal then
+		goal += climb.scatter
+		if not climb.over and projectile.position.Y >= climb.top then
+			climb.over = true
+		end
+		goal = if climb.over
+			then MissileFlight.Overhead(projectile.position, goal, climb.sky)
+			else projectile.position + projectile.velocity
+	end
 	projectile.velocity = MissileFlight.Steer(
 		projectile.position,
 		projectile.velocity,
 		now - missile.launchedAt,
-		missile.goal,
-		dt
+		goal,
+		dt,
+		if climb then MissileFlight.Vertical.TurnDegreesPerSecond else nil
 	)
 	return target
 end
@@ -1864,6 +1931,9 @@ function TurretService:_stepProjectiles(dt: number, now: number)
 		local from = projectile.position
 		local to = from + displacement
 		local goal = if missile then missile.goal else nil
+		if goal and missile and missile.climb then
+			goal += missile.climb.scatter
+		end
 		local reachesGoal = false
 		if goal and missile and not target then
 			local gap = MissileFlight.Closest(from, to, goal)

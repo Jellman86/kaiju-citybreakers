@@ -78,6 +78,7 @@ function PilotedVehicle.Step(vehicle: Model, dt: number): CFrame?
 	if isHeld(vehicle) then
 		state.velocity = Vector3.zero
 		state.speed = 0
+		state.turn = 0
 		if carriedTo then
 			state.position = state.position:Lerp(carriedTo, 1 - math.exp(-dt * CARRY_RATE))
 		end

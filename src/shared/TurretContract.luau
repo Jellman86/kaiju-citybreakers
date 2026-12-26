@@ -63,6 +63,8 @@ TurretContract.Rig = table.freeze({
 	VisualMuzzleName = "VisualMuzzle",
 	MinimumPitchDegrees = -12,
 	MaximumPitchDegrees = 42,
+	-- A launcher that fires straight up.
+	UprightPitchDegrees = 90,
 })
 
 TurretContract.TargetingState = table.freeze({

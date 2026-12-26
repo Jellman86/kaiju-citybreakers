@@ -30,8 +30,17 @@ local TELEPORT_DISTANCE = 60
 local SETTLE_SECONDS = 0.6
 local ROTOR_SPEED = 26
 local DRAW_DISTANCE = 1400
-local MAX_PITCH = math.rad(11)
-local MAX_BANK = math.rad(16)
+local MAX_PITCH = math.rad(20)
+local MAX_BANK = math.rad(28)
+-- How far something flying tips for its speed, for a change of speed, and for a turn.
+local PITCH_FOR_PACE = math.rad(8) / 90
+local TIP_FOR_PUSH = math.rad(15) / 90
+local BANK_FOR_TURN = 0.16
+-- What the wind does to the way it sits.
+local WIND_TIP = math.rad(1.7)
+-- A tank's gun jumps back and the hull rocks when it fires.
+local KICK_BACK = 2.4
+local KICK_ROCK = math.rad(5)
 local MAX_SLOPE = math.rad(32)
 local WHEEL_LENGTH = 5
 local WHEEL_WIDTH = 3.6
@@ -73,6 +82,13 @@ type Entry = {
 	-- Where the ground under it was last felt for.
 	probedAt: CFrame?,
 	lastChangeAt: number,
+	-- How it has been moving over the ground, smoothed.
+	flow: Vector3,
+	-- Its own place in the wind.
+	sway: number,
+	-- Left of the last shot's kick, from 1 to 0, and which shot that was.
+	kick: number,
+	shot: number,
 }
 
 local VehicleMotionController = {}
@@ -110,6 +126,10 @@ local function build(model: Model): Entry?
 		slopeBank = 0,
 		probedAt = nil,
 		lastChangeAt = os.clock(),
+		flow = Vector3.zero,
+		sway = math.random() * 40,
+		kick = 0,
+		shot = tonumber(model:GetAttribute(VehicleContract.Attribute.AttackSequence)) or 0,
 	}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part.Anchored then
@@ -200,22 +220,58 @@ local function aimGun(entry: Entry, frame: CFrame, dt: number): (CFrame?, CFrame
 	if offset.Magnitude < 1 then
 		return nil, nil
 	end
-	local aim = (entry.aim or frame.LookVector):Lerp(offset.Unit, 1 - math.exp(-dt * 12))
-	aim = if aim.Magnitude > 0.05 then aim.Unit else offset.Unit
+	local wanted = VehicleAim.Direction(seat, target)
+	local aim = (entry.aim or frame.LookVector):Lerp(wanted, 1 - math.exp(-dt * 12))
+	aim = if aim.Magnitude > 0.05 then aim.Unit else wanted
 	entry.aim = aim
-	return VehicleAim.Pose(seat, entry.parts[turretIndex].Size, entry.parts[barrelIndex].Size, aim)
+	local turret, barrel =
+		VehicleAim.Pose(seat, entry.parts[turretIndex].Size, entry.parts[barrelIndex].Size, aim)
+	return turret, barrel * CFrame.new(0, 0, entry.kick * KICK_BACK)
+end
+
+-- Every new shot is one more on the count the server keeps.
+local function recoil(entry: Entry, frame: CFrame, dt: number): CFrame
+	if not entry.turretIndex then
+		return frame
+	end
+	local shot = tonumber(entry.model:GetAttribute(VehicleContract.Attribute.AttackSequence)) or 0
+	if shot ~= entry.shot then
+		entry.shot = shot
+		entry.kick = 1
+	end
+	entry.kick *= math.exp(-dt * 6)
+	if entry.kick < 0.01 then
+		return frame
+	end
+	-- Back on its tracks, away from wherever the gun points.
+	local aim = frame:VectorToObjectSpace(entry.aim or frame.LookVector)
+	local rock = entry.kick * KICK_ROCK
+	return frame * CFrame.Angles(-aim.Z * rock, 0, aim.X * rock)
 end
 
 local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
-	local travelled = entry.drawn:VectorToObjectSpace(frame.Position - entry.drawn.Position) / dt
-	local turn = entry.drawn:ToObjectSpace(frame)
-	local _, yaw = turn:ToOrientation()
-	local blend = 1 - math.exp(-dt * 5)
-	local pitch = math.clamp(travelled.Z / 96, -1, 1) * MAX_PITCH
-	local bank = math.clamp(yaw / dt / math.rad(100), -1, 1) * MAX_BANK
-	entry.pitch += (pitch - entry.pitch) * blend
-	entry.bank += (bank - entry.bank) * blend
-	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
+	-- It tips into the way it is pushed: nose down to pick up speed, nose up to lose
+	-- it, over on one side to slide or to come round.
+	local travelled = (frame.Position - entry.drawn.Position) / dt
+	local before = entry.flow
+	entry.flow = before:Lerp(travelled, 1 - math.exp(-dt * 8))
+	local pace = frame:VectorToObjectSpace(entry.flow)
+	local push = frame:VectorToObjectSpace((entry.flow - before) / dt)
+	local _, yaw = entry.drawn:ToObjectSpace(frame):ToOrientation()
+	local pitch = pace.Z * PITCH_FOR_PACE + push.Z * TIP_FOR_PUSH
+	local bank = -pace.X * PITCH_FOR_PACE - push.X * TIP_FOR_PUSH + yaw / dt * BANK_FOR_TURN
+	local blend = 1 - math.exp(-dt * 4)
+	entry.pitch += (math.clamp(pitch, -MAX_PITCH, MAX_PITCH) - entry.pitch) * blend
+	entry.bank += (math.clamp(bank, -MAX_BANK, MAX_BANK) - entry.bank) * blend
+	local at = os.clock() + entry.sway
+	-- With its engine off it sits still.
+	local windy = if os.clock() - entry.lastChangeAt < ENGINE_IDLE_SECONDS then WIND_TIP else 0
+	return frame
+		* CFrame.Angles(
+			entry.pitch + windy * (math.sin(at * 1.3) * 0.7 + math.sin(at * 2.9) * 0.3),
+			0,
+			entry.bank + windy * (math.sin(at * 0.9 + 1) + math.sin(at * 2.3) * 0.4)
+		)
 end
 
 local groundParams = RaycastParams.new()
@@ -288,6 +344,7 @@ local function draw(entry: Entry, dt: number, now: number)
 	rollWheels(entry, level, dt)
 	local frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
 	entry.drawn = level
+	frame = recoil(entry, frame, dt)
 	local turret, barrel = aimGun(entry, frame, dt)
 	local roll = CFrame.Angles(entry.wheelAngle, 0, 0)
 	for index, part in entry.parts do
