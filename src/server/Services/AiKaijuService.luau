@@ -171,6 +171,7 @@ function AiKaijuService.new(
 	self._busyUntil = 0
 	self._beaming = false
 	self._spawnedAt = 0
+	self._raidsUntil = 0
 	self._nextSmashAt = 0
 	self._nextSpecialAt = 0
 	self._nextPowerAt = 0
@@ -538,7 +539,13 @@ function AiKaijuService:RecordSlowed()
 end
 
 -- Yields briefly the first time while the rig is prepared.
-function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headStart: number?)
+-- It waits `headStart` seconds before it moves, and keeps to the towns for `raid`.
+function AiKaijuService:Spawn(
+	maxHealth: number,
+	kind: KaijuRoster.Kind,
+	headStart: number?,
+	raid: number?
+)
 	self:Despawn()
 	self._generation += 1
 	local generation = self._generation
@@ -636,6 +643,7 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headSta
 	self._turnRate = TURN_RATE_TRAVEL
 	self._beaming = false
 	self._spawnedAt = now
+	self._raidsUntil = now + (headStart or 0) + (raid or 0)
 	self._busyUntil = now + settings.LandfallPauseSeconds + (headStart or 0)
 	self._nextSmashAt = self._busyUntil
 	self._nextSpecialAt = self._busyUntil + 10
@@ -1722,7 +1730,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		},
 		cities = cities,
 		towns = towns,
-		isYoung = self._cityCoreService:IsKaijuYoung(),
+		isYoung = now < self._raidsUntil or self._cityCoreService:IsKaijuYoung(),
 		threats = threats,
 		buildings = buildings,
 	}

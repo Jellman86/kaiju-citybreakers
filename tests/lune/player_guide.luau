@@ -552,6 +552,7 @@ test("losing makes the computer easier, winning harder, within limits", function
 		assert(SoloTuning.KaijuHealth(nextLevel) <= SoloTuning.KaijuHealth(level), "kaiju")
 		assert(SoloTuning.CityDamage(nextLevel) <= SoloTuning.CityDamage(level), "city")
 		assert(SoloTuning.HeadStart(nextLevel) >= SoloTuning.HeadStart(level), "head start")
+		assert(SoloTuning.RaidSeconds(nextLevel) >= SoloTuning.RaidSeconds(level), "raids")
 		level = nextLevel
 	end
 	assert(level == SoloTuning.Easiest, "stops at the easiest")
@@ -565,6 +566,7 @@ test("losing makes the computer easier, winning harder, within limits", function
 	end
 	assert(level == SoloTuning.Hardest, "stops at the hardest")
 	assert(SoloTuning.HeadStart(level) == 0, "no head start for a strong player")
+	assert(SoloTuning.RaidSeconds(level) >= 60, "and still time to get ready")
 	assert(SoloTuning.Mobilised(0) < 1 and SoloTuning.Mobilised(300) == 1, "cities wake up")
 	assert(SoloTuning.Rest(0) == 0, "no healing under fire")
 	assert(SoloTuning.Rest(SoloTuning.RestAfter) > 0, "heals after a pause")

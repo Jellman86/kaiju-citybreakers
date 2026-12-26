@@ -1082,6 +1082,8 @@ function KaijuMind:_advanceCityStage(
 					return self._townTargetPos, roar
 				end
 			end
+			-- The towns were not the city. Its time there starts now.
+			self._cityStartedAt = now
 			if #self._rampagePoints > 0 then
 				self._cityStage = "Rampage"
 			else

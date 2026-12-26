@@ -744,12 +744,12 @@ roundService:SetHooks({
 		turretService:ManStationGuards(isInPlay)
 		wildService:Begin(currentMap.id)
 		if isComputer then
+			local level = if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else nil
 			aiKaijuService:Spawn(
 				kaijuService:GetStartingKaijuHealth(),
 				kaijuService:GetRoundKind(),
-				if soloPlayer
-					then SoloTuning.HeadStart(soloPlayer:GetAttribute(SoloTuning.Attribute))
-					else 0
+				if soloPlayer then SoloTuning.HeadStart(level) else 0,
+				if soloPlayer then SoloTuning.RaidSeconds(level) else 0
 			)
 		end
 		rampageService:Begin()

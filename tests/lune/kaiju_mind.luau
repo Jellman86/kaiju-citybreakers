@@ -859,6 +859,54 @@ runTest("personality: brontide sweep and tecton rooftop topple", function()
 	)
 end)
 
+-- However long it spent eating towns, it still tears through a city's streets before it
+-- goes for the station, and that is what gives whoever defends it their time.
+runTest("time in the towns is not time in the city", function()
+	local mind = KaijuMind.new("perigon", "Beam", makeMindConfig(), 7)
+	local town = Vector3.new(300, 15, 0)
+	local city = makeCity("ArcPowerPlant", Vector3.new(1400, 15, 0))
+	local function look(now: number, position: any, isYoung: boolean, buildings: any)
+		return mind:Step(makeBaseObs({
+			now = now,
+			position = position,
+			isYoung = isYoung,
+			roundTimeLeft = 720 - now,
+			commanderCount = 1,
+			cities = { city },
+			towns = if isYoung
+				then { { id = "TownA", position = town, standingBuildings = 4 } }
+				else {},
+			buildings = buildings,
+		}))
+	end
+	local house = {
+		id = "house",
+		position = town + Vector3.new(40, 0, 0),
+		radius = 14,
+		height = 30,
+		isCore = false,
+		cityId = "TownA",
+		health = 24,
+	}
+	for now = 1, 110 do
+		look(now, town, true, { house })
+	end
+	look(111, town, false, {})
+	assert((mind :: any)._cityStage == "Rampage", `went for the {(mind :: any)._cityStage}`)
+	-- It stands among the buildings of the city, and has plenty of them left.
+	local stop = (mind :: any)._rampagePoints[1]
+	local block = table.clone(house)
+	block.id, block.position, block.cityId = "block", stop + Vector3.new(40, 0, 0), "ArcPowerPlant"
+	for now = 112, 135 do
+		look(now, stop, false, { block })
+	end
+	assert((mind :: any)._cityStage == "Rampage", "gave up on the streets at once")
+	for now = 136, 230 do
+		look(now, stop, false, { block })
+	end
+	assert((mind :: any)._cityStage == "Core", "and still gets to the core")
+end)
+
 -- 9. Simulated full round always makes progress and finishes all cities cleanly.
 runTest("simulated full round ends with progress", function()
 	local cfg = makeMindConfig()

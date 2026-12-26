@@ -14,6 +14,8 @@ SoloTuning.Hardest = 3
 local KAIJU_HEALTH_STEP = 0.07
 local CITY_DAMAGE_STEP = 0.09
 local HEAD_START_STEP = 12
+local RAID_SECONDS = 120
+local RAID_STEP = 15
 local SLEEPY_CITY = 0.5
 local WAKES_AFTER = 45
 local AWAKE_BY = 150
@@ -40,6 +42,12 @@ end
 -- kaiju takes to set off, which is time to find the factory in.
 function SoloTuning.HeadStart(level: any): number
 	return HEAD_START_STEP * math.max(0, -SoloTuning.Clamp(level))
+end
+
+-- And how long it stays with the towns before it turns to the one city there is to
+-- defend, even once it is strong enough. Nobody else is there to hold it up.
+function SoloTuning.RaidSeconds(level: any): number
+	return RAID_SECONDS - RAID_STEP * SoloTuning.Clamp(level)
 end
 
 -- For a lone kaiju: how hard the computer's cities hit.
