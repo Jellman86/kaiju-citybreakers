@@ -15,6 +15,7 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
@@ -331,9 +332,13 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 			end
 		end
 	end
+	local attributes = EconomyContract.PlayerAttribute
+	local level = numberOn(player, attributes.EvolutionLevel, 0)
+	local isYoung = CoreShield.IsYoung(level)
 	local settlementName, settlementPosition = nil :: string?, nil :: Vector3?
 	local settlementDistance, best = math.huge, math.huge
-	for _, group in { plan.cities, plan.towns } :: { { any } } do
+	-- Until it has evolved, a town is the only place it can do anything.
+	for _, group in (if isYoung then { plan.towns } else { plan.cities, plan.towns }) :: { { any } } do
 		for _, place in group do
 			local distance = math.max(0, flatDistance(place.center, root.Position) - place.radius)
 			settlementDistance = math.min(settlementDistance, distance)
@@ -344,9 +349,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 			end
 		end
 	end
-	local attributes = EconomyContract.PlayerAttribute
 	local energy = numberOn(player, attributes.BioEnergy, 0)
-	local level = numberOn(player, attributes.EvolutionLevel, 0)
 	local pending = player:GetAttribute(attributes.EvolutionChoicesPending)
 	local kind = KaijuRoster.Get(snapshot.kaijuKind)
 	local state: GuideRules.KaijuState = {
@@ -366,8 +369,12 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		hasBroken = level > 0 or (self._hasSmashed and energy > 0),
 		hasCharged = self._hasCharged,
 		hasUsedSpecial = self._hasUsedSpecial,
+		isYoung = isYoung,
 		energy = energy,
-		nextEvolutionAt = EconomyContract.EvolutionThresholds[level + 1],
+		nextEvolutionAt = if numberOn(player, attributes.EvolutionRestUntil, 0)
+				> Workspace:GetServerTimeNow()
+			then nil
+			else EconomyContract.EvolutionThresholds[level + 1],
 		coresLeft = left,
 		coresTotal = total,
 		coreName = coreName,

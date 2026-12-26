@@ -442,9 +442,10 @@ function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
 	end
 end
 
--- A broken weak spot nearly stops the kaiju for a moment.
-function KaijuService:Stagger()
-	self._staggeredUntil = os.clock() + WeakSpotContract.StaggerSeconds
+-- A broken weak spot, or a bomb, nearly stops the kaiju for a moment.
+function KaijuService:Stagger(seconds: number?)
+	self._staggeredUntil =
+		math.max(self._staggeredUntil, os.clock() + (seconds or WeakSpotContract.StaggerSeconds))
 	self:_applySpeed()
 end
 

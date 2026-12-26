@@ -411,9 +411,18 @@ function EvolutionController:Start()
 			local lVal = if type(level) == "number" then level else 0
 			local nextThresh = EconomyContract.EvolutionThresholds[lVal + 1]
 			local ready = #self._pendingIds > 0
+			local restUntil =
+				player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionRestUntil)
+			local resting = math.ceil(
+				(if type(restUntil) == "number" then restUntil else 0)
+					- workspace:GetServerTimeNow()
+			)
 			if ready then
 				meterLabel.Text = "EVOLVE NOW"
 				bar.Set(1, COLOR_AMBER)
+			elseif nextThresh and resting > 0 then
+				meterLabel.Text = `RESTING {resting}`
+				bar.Set(1 - resting / EconomyContract.EvolutionRestSeconds, COLOR_MUTED)
 			elseif nextThresh then
 				meterLabel.Text = `EVOLVE {eVal}/{nextThresh}`
 				bar.Set(eVal / nextThresh, COLOR_CYAN)
@@ -437,10 +446,12 @@ function EvolutionController:Start()
 			pStroke.Color = if ready then COLOR_AMBER else COLOR_MUTED
 			header.TextColor3 = if ready then COLOR_AMBER else COLOR_TEXT
 			if peeking and nextThresh then
-				header.Text = `NEXT EVOLUTION • Smash buildings for {math.max(
-					0,
-					nextThresh - eVal
-				)} more energy`
+				header.Text = if resting > 0
+					then "NEXT EVOLUTION • Rest first. Then smash buildings for energy"
+					else `NEXT EVOLUTION • Smash buildings for {math.max(
+						0,
+						nextThresh - eVal
+					)} more energy`
 			end
 			-- They share a corner on a phone.
 			meter.Visible = not (picker.Visible and HudScale.IsCompact())

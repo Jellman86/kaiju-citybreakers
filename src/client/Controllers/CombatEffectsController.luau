@@ -150,6 +150,10 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "carDrop" and character then
 		CarryVisual.Drop(character)
 		self:_attacker(payload.userId).poser:Release()
+	elseif kind == "thrown" and character then
+		local poser = self:_attacker(payload.userId).poser
+		poser:Play(character, "Thrown")
+		task.delay(payload.seconds or 1, poser.Release, poser)
 	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Roar(KaijuRoster.Of(character).id, origin)
 		CameraShake.AddAt(origin, 0.3, 500)

@@ -1139,6 +1139,9 @@ end
 
 -- The ground a power station takes up, and how tall it is.
 WorldPlan.PowerStationSize = Vector3.new(84, 72, 66)
+-- What breaking a town's building is worth, against the same one in a city. One town is
+-- a kaiju's first evolution, and two are most of the way to its next.
+WorldPlan.TownEnergy = 2
 -- How far out of the middle of its city one stands, as a share of the radius.
 local POWER_REACH = 0.72
 local POWER_HEALTH = 90
@@ -1480,7 +1483,8 @@ local function generateSettlement(
 			size = size,
 			seed = random:NextInteger(1, 1_000_000),
 			health = health or WorldPlan.HealthFor(size),
-			energy = math.clamp(math.round(size.X * size.Y * size.Z / 9000), 3, 34),
+			energy = math.clamp(math.round(size.X * size.Y * size.Z / 9000), 3, 34)
+				* (if isTown then WorldPlan.TownEnergy else 1),
 			material = MATERIAL_BY_KIND[kind] or "Concrete",
 			crushable = health == nil and size.Y <= 34,
 			surface = if kind == "CoolingTower"

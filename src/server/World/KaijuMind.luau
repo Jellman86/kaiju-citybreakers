@@ -210,6 +210,8 @@ export type Observation = {
 	cooldowns: CooldownsObs,
 	cities: { CityObs },
 	towns: { TownObs }?,
+	-- Not evolved yet, so nothing it does gets through to a power station.
+	isYoung: boolean?,
 	threats: { ThreatObs },
 	buildings: { BuildingObs },
 }
@@ -277,6 +279,8 @@ local DEFAULT_QUAKE_OUTER = 104
 -- How far above its own middle it can hit things: a little less than CombatService
 -- does, so that it never swings at a gunship hovering just out of reach. Attacks go
 -- further up for whatever is flying than for a gun on a roof; see AirReach.
+-- As good as another map away.
+local LEFT_TOWN_COST = 20000
 local QUAKE_CEILING, QUAKE_AIR_CEILING = 66, 84
 local SMASH_CEILING, SMASH_AIR_CEILING = 35, 50
 local CHARGE_CEILING = 25
@@ -314,6 +318,8 @@ export type Mind = typeof(setmetatable(
 		_cityStage: "Town" | "Rampage" | "Core",
 		_visitedTown: boolean,
 		_townTargetPos: Vector3?,
+		-- The last town it gave up on.
+		_leftTown: Vector3?,
 		_townDeadline: number?,
 		_rampagePoints: { Vector3 },
 		_rampageIndex: number,
@@ -424,6 +430,7 @@ function KaijuMind.new(kindId: string, special: Special, config: MindConfig, see
 		_cityStage = "Rampage" :: "Town" | "Rampage" | "Core",
 		_visitedTown = false,
 		_townTargetPos = nil :: Vector3?,
+		_leftTown = nil :: Vector3?,
 		_townDeadline = nil :: number?,
 		_rampagePoints = {} :: { Vector3 },
 		_rampageIndex = 1,
@@ -683,15 +690,26 @@ function KaijuMind:_planCity(obs: Observation, city: CityObs, position: Vector3,
 
 	local startPos = position
 	-- Visit one town along the route on the opening march if not a long detour.
-	if not self._visitedTown and coreRatio > cfg.FinishCoreHealthFraction and obs.towns then
+	if
+		(obs.isYoung or not self._visitedTown)
+		and coreRatio > cfg.FinishCoreHealthFraction
+		and obs.towns
+	then
 		self._visitedTown = true
 		local directDist = flat(city.position - position).Magnitude
 		local bestTown: Vector3? = nil
-		local bestTrip = directDist * 1.4
+		-- Until it has evolved there is nothing to be had in a city, however far a town is.
+		local bestTrip = if obs.isYoung then math.huge else directDist * 1.4
 		for _, town in obs.towns do
 			if town.standingBuildings > 0 then
+				-- And then the nearest one is best, wherever it wants to go afterwards.
 				local trip = flat(town.position - position).Magnitude
+						* (if obs.isYoung then 2 else 1)
 					+ flat(city.position - town.position).Magnitude
+				-- Back to one it gave up on only if there is no other.
+				if town.position == self._leftTown then
+					trip += LEFT_TOWN_COST
+				end
 				if trip < bestTrip then
 					bestTown = town.position
 					bestTrip = trip
@@ -974,6 +992,7 @@ function KaijuMind:_checkAbandonOrCover(
 			self._focusCommitUntil = 0
 			self._coverUntil = 0
 			self._flankUntil = 0
+			self._leftTown = self._townTargetPos
 			self:_planCity(obs, bestAlt, position, now)
 			return true
 		end
@@ -1021,6 +1040,7 @@ function KaijuMind:_advanceCityStage(
 	-- Cap total rampage time in one city so a round never stalls.
 	if
 		self._cityStage == "Rampage"
+		and not obs.isYoung
 		and (
 			now - self._cityStartedAt >= cfg.MaxCityRampageSeconds
 			or (obs.roundTimeLeft ~= nil and obs.roundTimeLeft < 70)
@@ -1047,9 +1067,18 @@ function KaijuMind:_advanceCityStage(
 				break
 			end
 		end
-		local timedOut = self._townDeadline ~= nil and now >= self._townDeadline
+		-- One that has yet to evolve stays longer, and moves on only to the next town.
+		local extra = if obs.isYoung then cfg.TownRampageSeconds else 0
+		local timedOut = self._townDeadline ~= nil and now >= self._townDeadline + extra
 		if timedOut or (dist < 160 and not hasStanding) then
 			self._townTargetPos = nil
+			if obs.isYoung then
+				self._leftTown = townPos
+				self:_planCity(obs, city, position, now)
+				if self._townTargetPos then
+					return self._townTargetPos, roar
+				end
+			end
 			if #self._rampagePoints > 0 then
 				self._cityStage = "Rampage"
 			else
@@ -1092,6 +1121,14 @@ function KaijuMind:_advanceCityStage(
 				self._rampageDeadline = nil
 			else
 				return stopPos, roar
+			end
+		end
+		if obs.isYoung then
+			-- Every town is gone and it still has not evolved: once more round the city.
+			self:_planCity(obs, city, position, now)
+			local again = self._townTargetPos or self._rampagePoints[1]
+			if again then
+				return again, roar
 			end
 		end
 		self._cityStage = "Core"

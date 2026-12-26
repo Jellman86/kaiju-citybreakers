@@ -38,7 +38,7 @@ local Config = {
 		SecondsPerCity = 60,
 		-- PREPARE lasts this long, or until the first blow on a power station if that is
 		-- sooner. It sets the music and how often crates fall, and protects nothing.
-		Stage1MobilizationSeconds = 75,
+		Stage1MobilizationSeconds = 150,
 		ResultsSeconds = 20,
 		-- The battlefield stays on screen this long after the last blow.
 		FinaleSeconds = 5,

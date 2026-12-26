@@ -56,6 +56,10 @@ AirstrikeRules.RowSeconds = 0.16
 AirstrikeRules.Radius = 20
 AirstrikeRules.KaijuDamage = 70
 AirstrikeRules.UnitDamage = 120
+-- What a hit does to the kaiju's feet: up over the shops and most of a block away.
+local THROW_UP, THROW_ALONG = 132, 84
+-- However many commanders call bombers, it gets this long on the ground in between.
+AirstrikeRules.ThrowRestSeconds = 8
 
 -- Low enough to be on screen for whoever is pointing at the kaiju.
 AirstrikeRules.Altitude = 150
@@ -88,6 +92,14 @@ function AirstrikeRules.Bomb(index: number, heading: Vector3): (Vector3, number)
 	-- The outer planes hang back a little, so the pattern is an arrowhead.
 	return right * across * ABREAST + heading * (along * APART - math.abs(across) * 9),
 		(row - 1) * AirstrikeRules.RowSeconds
+end
+
+-- How a hit throws the kaiju: on along the way the planes are going, and away from the
+-- bomb. `offset` is from the bomb to the kaiju.
+function AirstrikeRules.Throw(offset: Vector3, heading: Vector3): Vector3
+	local away = Vector3.new(offset.X, 0, offset.Z)
+	local way = heading + (if away.Magnitude > 0.1 then away.Unit * 0.7 else Vector3.zero)
+	return way.Unit * THROW_ALONG + Vector3.new(0, THROW_UP, 0)
 end
 
 -- Where plane `index` is, `seconds` after the bombs land (or before, if negative).

@@ -786,7 +786,12 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, nu
 			-- The city they are in now, whoever had it first.
 			local isMine = PlayerRole.IsHuman(player)
 				and core.cityId == player:GetAttribute("AssignedCityId")
-			if PlayerRole.IsKaiju(player) or isMine then
+			-- A kaiju that has yet to evolve is sent to a town instead (GuideController).
+			local isTooSoon = PlayerRole.IsKaiju(player)
+				and core.power ~= nil
+				and core.power.locked == true
+				and player:GetAttribute("GuideOff") ~= true
+			if (PlayerRole.IsKaiju(player) and not isTooSoon) or isMine then
 				-- The power station first, because nothing gets through until it is down.
 				local position = if core.power then core.power.position else core.position
 				local distance = (position - root.Position).Magnitude

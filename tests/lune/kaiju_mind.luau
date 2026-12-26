@@ -575,6 +575,76 @@ runTest("goes for the power station first, and then the core", function()
 end)
 
 -- 5. Still finishes a nearly dead core even under heavy fire.
+-- Until it has evolved it stays out of the cities, however long that takes.
+runTest("raids one town after another until it has evolved", function()
+	local city = Vector3.new(900, 15, 0)
+	local towns = {
+		{ position = Vector3.new(-300, 15, 0), standingBuildings = 3 },
+		{ position = Vector3.new(-900, 15, 0), standingBuildings = 3 },
+	}
+	local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 7)
+	local at = Vector3.new(0, 15, 0)
+	local seen = { 0, 0 }
+	local function step(now: number, isYoung: boolean): any
+		local buildings = {} :: { any }
+		for index, town in towns do
+			for number = 1, town.standingBuildings do
+				table.insert(buildings, {
+					id = `town{index}_{number}`,
+					position = town.position + Vector3.new(number * 30, 0, 0),
+					radius = 12,
+					height = 20,
+					isCore = false,
+				})
+			end
+		end
+		local decision = mind:Step(makeBaseObs({
+			now = now,
+			roundTimeLeft = 600,
+			position = at,
+			isYoung = isYoung,
+			towns = towns,
+			buildings = buildings,
+			cities = {
+				makeCity("ArcPowerPlant", city, {
+					station = {
+						position = city - Vector3.new(200, 0, 0),
+						structureId = "power_ArcPowerPlant",
+					},
+				}),
+			},
+		}))
+		assertDecisionValid(decision, "young")
+		return decision
+	end
+	local now = 20
+	for _ = 1, 1600 do
+		now += 0.15
+		local decision = step(now, true)
+		assert(decision.mode ~= "CoreAssault", "it went for a station it cannot hurt")
+		at += decision.moveDirection * 46 * 0.15
+		for index, town in towns do
+			if (town.position - at).Magnitude < 260 then
+				seen[index] += 1
+				-- The first one is gone within a few seconds of its getting there.
+				if index == 1 and seen[1] > 60 then
+					town.standingBuildings = 0
+				end
+			end
+		end
+	end
+	assert(seen[1] > 0 and seen[2] > 0, `at the first {seen[1]}, at the second {seen[2]}`)
+	assert(at.X < 300, `it ended up at the city: {at}`)
+	local reached = false
+	for _ = 1, 1600 do
+		now += 0.15
+		local decision = step(now, false)
+		at += decision.moveDirection * 46 * 0.15
+		reached = reached or decision.mode == "CoreAssault"
+	end
+	assert(reached, "it never went for the city once it had evolved")
+end)
+
 runTest("finishes a nearly dead core", function()
 	local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 33)
 	local dyingCity = makeCity("ArcPowerPlant", Vector3.new(38, 15, 0), {

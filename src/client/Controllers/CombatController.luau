@@ -24,7 +24,8 @@ local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
-local Leap = require(script.Parent.Parent.Leap)
+local Leap = require(ReplicatedStorage.Shared.Leap)
+local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
@@ -486,7 +487,8 @@ end
 
 function CombatController:_touchDown()
 	local character = player.Character
-	if character and character:GetAttribute("ClientPose") == "Leap" then
+	local pose = character and character:GetAttribute("ClientPose")
+	if pose == "Leap" or pose == "Thrown" then
 		self._poser:Release()
 	end
 	local waiting = self._whenDown
@@ -494,6 +496,21 @@ function CombatController:_touchDown()
 	if waiting then
 		waiting()
 	end
+end
+
+-- Bombs have blown this player's kaiju off its feet, and its body is moved from here.
+function CombatController:_watchThrows(character: Model)
+	character:GetAttributeChangedSignal(LeapRules.ThrownAttribute):Connect(function()
+		local velocity = character:GetAttribute(LeapRules.ThrownAttribute)
+		if typeof(velocity) == "Vector3" and PlayerRole.IsKaiju(player) then
+			self:_endBeam()
+			self._leap:Throw(character, velocity)
+			CameraShake.Add(0.8)
+			if not self:_isCarrying() then
+				self._poser:Play(character, "Thrown")
+			end
+		end
+	end)
 end
 
 -- True if it is in the air, and will do this as soon as it is down.
@@ -1290,7 +1307,8 @@ function CombatController:Start()
 	)
 	table.insert(
 		self._connections,
-		player.CharacterAdded:Connect(function()
+		player.CharacterAdded:Connect(function(character)
+			self:_watchThrows(character)
 			self._walkSpeed = nil
 			self._carriedAt = nil
 			self._whenDown = nil
@@ -1308,6 +1326,9 @@ function CombatController:Start()
 			end
 		end)
 	)
+	if player.Character then
+		self:_watchThrows(player.Character)
+	end
 	self:_rebind()
 end
 

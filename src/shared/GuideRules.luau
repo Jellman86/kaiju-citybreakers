@@ -100,6 +100,8 @@ export type KaijuState = {
 	hasBroken: boolean,
 	hasCharged: boolean,
 	hasUsedSpecial: boolean,
+	-- Not evolved yet, and so too weak for a city (CoreShield).
+	isYoung: boolean?,
 	energy: number,
 	nextEvolutionAt: number?,
 	coresLeft: number,
@@ -108,7 +110,8 @@ export type KaijuState = {
 	coreDistance: number?,
 	-- How far the power station that shields that core is, or nil when it is down.
 	generatorDistance: number?,
-	-- The nearest town or city, and how far its outer buildings are.
+	-- The nearest town or city, and how far its outer buildings are. Only towns count
+	-- until it has evolved.
 	settlementName: string?,
 	settlementPosition: Vector3?,
 	settlementDistance: number?,
@@ -544,14 +547,16 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			progress = state.health,
 		}
 	elseif
-		state.generatorDistance and siteDistance < (if current == "generator" then 440 else 380)
+		state.generatorDistance
+		and not state.isYoung
+		and siteDistance < (if current == "generator" then 440 else 380)
 	then
 		return {
 			id = "generator",
 			title = "BREAK THE POWER STATION",
 			detail = `{controls.smash} next to it. It holds up the core's shield.`,
 		}
-	elseif coreDistance < (if current == "core" then 360 else 300) then
+	elseif not state.isYoung and coreDistance < (if current == "core" then 360 else 300) then
 		return {
 			id = "core",
 			title = "BREAK THE CORE",
@@ -621,6 +626,20 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			detail = `{controls.charge} to rush forward. Great for tanks and walls.`,
 		}
 	end
+	local goal = state.nextEvolutionAt
+	if state.isYoung then
+		local town = string.upper(state.settlementName or "the nearest town")
+		return {
+			id = "grow",
+			title = if inTown then `SMASH UP {town}` else `GO TO {town}`,
+			detail = if inTown
+				then "Fill the energy bar to evolve. Then you can attack a city."
+				else "Cities are too tough for you yet. Smash a town to evolve.",
+			target = if inTown then nil else state.settlementPosition,
+			targetName = town,
+			progress = if goal and goal > 0 then math.min(1, state.energy / goal) else nil,
+		}
+	end
 	local step: Step = {
 		id = "city",
 		title = `ATTACK {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal})`,
@@ -628,7 +647,6 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			then "Follow the blue marker. Break the power station, then the core."
 			else "Follow the blue marker. Break every core before time runs out.",
 	}
-	local goal = state.nextEvolutionAt
 	if goal and goal > 0 and inTown then
 		step.detail =
 			`Break buildings to evolve ({math.min(state.energy, goal)}/{goal} energy), then hit the core.`
@@ -686,7 +704,7 @@ end
 function GuideRules.Briefing(isKaiju: boolean, cities: number, place: string): { string }
 	if isKaiju then
 		return {
-			"Smash buildings for energy. Use it to evolve and call your pack.",
+			"Smash a town for energy and evolve. Then you can attack a city.",
 			"Break a city's power station to drop its shield. Then break its core.",
 			if cities == 1
 				then "Break the core before time runs out to win."

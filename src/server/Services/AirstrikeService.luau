@@ -50,7 +50,8 @@ function AirstrikeService.new(
 	enemyService: any,
 	getKaijuDamageMultiplier: () -> number,
 	onKaijuBombed: (player: Player, amount: number) -> (),
-	onCalled: (player: Player) -> ()
+	onCalled: (player: Player) -> (),
+	onKaijuThrown: (velocity: Vector3) -> ()
 )
 	local self = setmetatable({}, AirstrikeService)
 	self._roundService = roundService
@@ -58,6 +59,8 @@ function AirstrikeService.new(
 	self._getKaijuDamageMultiplier = getKaijuDamageMultiplier
 	self._onKaijuBombed = onKaijuBombed
 	self._onCalled = onCalled
+	self._onKaijuThrown = onKaijuThrown
+	self._thrownAt = -math.huge
 	self._pointers = {} :: { [Player]: Pointer }
 	self._connections = {} :: { RBXScriptConnection }
 	self._clock = 0
@@ -186,7 +189,7 @@ function AirstrikeService:_close(player: Player, pointer: Pointer, state: string
 	)
 end
 
-function AirstrikeService:_burst(player: Player, position: Vector3)
+function AirstrikeService:_burst(player: Player, position: Vector3, heading: Vector3)
 	local kaiju = KaijuLocator.Character()
 	local humanoid, root = living(kaiju)
 	if humanoid and root then
@@ -198,6 +201,11 @@ function AirstrikeService:_burst(player: Player, position: Vector3)
 			local damage = AirstrikeRules.KaijuDamage * self._getKaijuDamageMultiplier()
 			humanoid:TakeDamage(damage)
 			self._onKaijuBombed(player, damage)
+			local now = os.clock()
+			if humanoid.Health > 0 and now - self._thrownAt > AirstrikeRules.ThrowRestSeconds then
+				self._thrownAt = now
+				self._onKaijuThrown(AirstrikeRules.Throw(offset, heading))
+			end
 		end
 	end
 	for _, target in self._enemyService:GetTargets() do
@@ -229,7 +237,7 @@ function AirstrikeService:_release(player: Player, strike: Strike, kaiju: BasePa
 		record:SetAttribute(`{ATTRIBUTE.BombPrefix}{index}`, lands)
 		task.delay(AirstrikeRules.FallSeconds + delay, function()
 			if self._round == round and self._roundService:GetPhase() == "Active" then
-				self:_burst(player, lands)
+				self:_burst(player, lands, strike.heading)
 			end
 		end)
 	end

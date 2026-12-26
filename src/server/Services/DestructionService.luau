@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
@@ -32,6 +33,8 @@ type StructureRecord = {
 	surfaceProfile: SurfaceProfile,
 	-- How much of each blow it feels.
 	damageShare: number,
+	-- The city or town it stands in.
+	homeId: string,
 }
 
 local DestructionService = {}
@@ -82,6 +85,7 @@ function DestructionService.new(destructionStateRemote: RemoteEvent, onStateChan
 	self._records = {} :: { [Model]: StructureRecord }
 	self._recordsById = {} :: { [string]: StructureRecord }
 	self._connections = {} :: { RBXScriptConnection }
+	self._citiesClosed = false
 
 	return self
 end
@@ -186,6 +190,7 @@ function DestructionService:_register(tagged: Instance)
 		damageZoneState = LocalizedDamage.EmptyState,
 		surfaceProfile = surfaceProfile,
 		damageShare = 1,
+		homeId = tostring(tagged:GetAttribute("HomeCityId")),
 	}
 
 	configureVisuals(components)
@@ -274,13 +279,16 @@ function DestructionService:Damage(
 		return false
 	end
 
-	-- A blow on a shield lands, and does nothing.
+	-- A blow on a shield lands, and does nothing. So does one on a city while the kaiju
+	-- is too weak for it.
 	if CoreShield.Holds(structure:GetAttribute(CoreShield.PoweredAttribute)) then
 		local hits = structure:GetAttribute(CoreShield.HitsAttribute)
 		structure:SetAttribute(
 			CoreShield.HitsAttribute,
 			(if type(hits) == "number" then hits else 0) + 1
 		)
+		return true
+	elseif self._citiesClosed and CityCoreContract.GetDefinition(record.homeId) then
 		return true
 	end
 
@@ -332,6 +340,11 @@ function DestructionService:Damage(
 	end
 
 	return true
+end
+
+-- Whether nothing in a city can be hurt. The towns always can.
+function DestructionService:SetCitiesClosed(closed: boolean)
+	self._citiesClosed = closed
 end
 
 -- Makes something tougher until it is next reset.

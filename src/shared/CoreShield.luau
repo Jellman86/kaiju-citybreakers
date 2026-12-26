@@ -5,6 +5,8 @@
 -- into it: the station can be hit from the first second, and the two guns beside it are
 -- what buys the city time. And the fewer cores there are, the more each one can take, so
 -- that a game of two is not over the moment it arrives.
+-- A kaiju that has not evolved yet is too weak for a city: nothing it does there gets
+-- through to anything. The towns are where it grows up.
 -- Provisional: no person has played with any of it.
 local CoreShield = {}
 
@@ -40,15 +42,23 @@ end
 export type Struck = {
 	health: number,
 	maxHealth: number,
-	power: { health: number, maxHealth: number }?,
+	power: { health: number, maxHealth: number, locked: boolean? }?,
 }
 
--- Whether the kaiju has laid into any of these cities yet, which is what turns PREPARE
+-- Whether a kaiju that has evolved this many times is still too weak for a city.
+function CoreShield.IsYoung(evolutions: any): boolean
+	return type(evolutions) ~= "number" or evolutions < 1
+end
+
+-- Whether the kaiju can hurt these cities, or already has, which is what turns PREPARE
 -- into FIGHT.
 function CoreShield.IsUnderAttack(cores: { Struck }): boolean
 	for _, core in cores do
 		local power = core.power
-		if core.health < core.maxHealth or (power and power.health < power.maxHealth) then
+		if
+			core.health < core.maxHealth
+			or (power and (not power.locked or power.health < power.maxHealth))
+		then
 			return true
 		end
 	end

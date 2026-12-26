@@ -48,6 +48,7 @@ export type ClipName =
 	| "Grab"
 	| "Hurl"
 	| "Leap"
+	| "Thrown"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -307,6 +308,33 @@ local CLIPS: { [string]: Clip } = {
 				ease = easeOut,
 			},
 			{ at = 0.9, pose = REST, ease = smooth },
+		},
+	},
+	-- Blown off its feet: bent over backwards, arms anywhere, then down in a heap.
+	Thrown = {
+		holdAt = 0.34,
+		keys = {
+			{
+				at = 0.12,
+				pose = pose(v3(46, 18, 0), v3(30, 0, 0), v3(60, 0, 84), v3(20, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = 0.34,
+				pose = pose(v3(34, -22, 0), v3(38, 12, 0), v3(128, 0, 62), v3(44, 0, 0)),
+				ease = smooth,
+			},
+			{
+				at = 0.46,
+				pose = pose(v3(-52, 0, 0), v3(30, 0, 0), v3(40, 0, 30), v3(18, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = 0.95,
+				pose = pose(v3(-44, 0, 0), v3(26, 0, 0), v3(34, 0, 26), v3(16, 0, 0)),
+				ease = smooth,
+			},
+			{ at = 1.5, pose = REST, ease = smooth },
 		},
 	},
 	TossRight = toss(1),

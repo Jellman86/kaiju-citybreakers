@@ -14,6 +14,11 @@ LeapRules.LiftSeconds = 0.3
 -- Coming down slower than this is a step off a kerb.
 LeapRules.LandingSpeed = 55
 
+-- On a kaiju that has been blown off its feet: how fast, and which way.
+LeapRules.ThrownAttribute = "Thrown"
+-- And how long it then takes to get its breath back.
+LeapRules.DazedSeconds = 1.2
+
 export type Ask = {
 	grounded: boolean,
 	-- Since it last came down.
@@ -34,6 +39,11 @@ end
 -- From leaving flat ground to coming back to it.
 function LeapRules.Airtime(gravity: number): number
 	return 2 * LeapRules.Speed(gravity) / gravity
+end
+
+-- From being thrown to coming back to flat ground.
+function LeapRules.ThrownFor(velocity: Vector3, gravity: number): number
+	return 2 * math.max(0, velocity.Y) / gravity
 end
 
 function LeapRules.IsLanding(fallSpeed: number, grounded: boolean): boolean

@@ -380,6 +380,14 @@ test("every line fits the card", function()
 					settlementDistance = distance,
 					hasBroken = broken,
 				})))
+				check(GuideRules.Kaiju(kaiju({
+					input = input,
+					settlementDistance = distance,
+					settlementName = "Copper Rise",
+					hasBroken = broken,
+					coresLeft = 2,
+					isYoung = true,
+				})))
 			end
 		end
 	end
@@ -427,6 +435,29 @@ test("the kaiju is sent to the power station first, and to the core when it is d
 	at.coreDistance, at.generatorDistance, at.coresLeft = 1500, 1400, 2
 	local step = GuideRules.Kaiju(kaiju(at))
 	assert(step.id == "city" and step.detail:find("power station"), step.detail)
+end)
+
+test("a kaiju that has not evolved is sent to a town, never to a city", function()
+	local young = {
+		isYoung = true,
+		hasBroken = true,
+		hasUsedSpecial = true,
+		hasUsedPower = true,
+		hasCharged = true,
+		energy = 70,
+		coreDistance = 200,
+		generatorDistance = 100,
+	} :: any
+	local step = GuideRules.Kaiju(kaiju(young))
+	assert(step.id == "grow" and step.target ~= nil, step.id)
+	assert(step.progress == 0.5, `the bar is at {step.progress}`)
+	young.settlementDistance = 10
+	step = GuideRules.Kaiju(kaiju(young))
+	assert(step.id == "grow" and step.target == nil, "it is there")
+	young.evolutionReady = true
+	assert(GuideRules.Kaiju(kaiju(young)).id == "evolve", "it can evolve now")
+	young.evolutionReady, young.isYoung = false, false
+	assert(GuideRules.Kaiju(kaiju(young)).id == "generator", "and then take the city on")
 end)
 
 test("the briefing tells both sides about the power stations", function()

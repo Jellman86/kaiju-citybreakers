@@ -34,6 +34,7 @@ local FallGuard = require(script.World.FallGuard)
 local HatchlingBody = require(script.World.HatchlingBody)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
+local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LivingWorldService = require(script.Services.LivingWorldService)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local LobbyService = require(script.Services.LobbyService)
@@ -134,7 +135,8 @@ local destructionService = DestructionService.new(
 				if kaijuService then kaijuService:GetKaijuPlayer() else nil,
 				if type(energyVal) == "number" and energyVal > 0
 					then energyVal
-					else EconomyContract.BioEnergyReward.StructureBaseFallback
+					else EconomyContract.BioEnergyReward.StructureBaseFallback,
+				"Food"
 			)
 			local structureId = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
 			if turretService and type(structureId) == "string" then
@@ -148,7 +150,11 @@ local destructionService = DestructionService.new(
 )
 
 cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
-	economyService:AwardBioEnergy(killerPlayer, EconomyContract.BioEnergyReward.CoreDestroyed)
+	economyService:AwardBioEnergy(
+		killerPlayer,
+		EconomyContract.BioEnergyReward.CoreDestroyed,
+		"Core"
+	)
 	if kaijuService then
 		local feast = economyService:HasEvolution("jug_core_feast")
 		kaijuService:HealKaiju(
@@ -162,7 +168,8 @@ end, function()
 end, function(_cityId, killerPlayer)
 	economyService:AwardBioEnergy(
 		killerPlayer,
-		EconomyContract.BioEnergyReward.PowerStationDestroyed
+		EconomyContract.BioEnergyReward.PowerStationDestroyed,
+		"Food"
 	)
 	kaijuService:HealKaiju(Config.Round.KaijuPowerStationHealFraction, 0)
 end)
@@ -267,7 +274,8 @@ end
 local function rewardVehicleDestroyed()
 	economyService:AwardBioEnergy(
 		if kaijuService then kaijuService:GetKaijuPlayer() else nil,
-		EconomyContract.BioEnergyReward.VehicleDestroyed
+		EconomyContract.BioEnergyReward.VehicleDestroyed,
+		"Fight"
 	)
 end
 
@@ -321,13 +329,15 @@ local modularDestructionService = ModularDestructionService.new(
 		turretService:HandleStructureCollapsed(towerId)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
-			EconomyContract.BioEnergyReward.StructureBaseFallback * 3
+			EconomyContract.BioEnergyReward.StructureBaseFallback * 3,
+			"Food"
 		)
 	end,
 	function(_towerId, _killerPlayer)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
-			EconomyContract.BioEnergyReward.StructureBaseFallback
+			EconomyContract.BioEnergyReward.StructureBaseFallback,
+			"Food"
 		)
 	end,
 	function(towerId)
@@ -363,7 +373,8 @@ turretService:SetCallbacks({
 	onTurretDestroyed = function(_turretId, _model)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
-			EconomyContract.BioEnergyReward.TurretDestroyed
+			EconomyContract.BioEnergyReward.TurretDestroyed,
+			"Fight"
 		)
 	end,
 	onTurretDamagedKaiju = function(ownerUserId, damage, byHand)
@@ -402,10 +413,17 @@ factoryService:SetWeakSpotService(weakSpotService)
 turretService:SetWeakSpotService(weakSpotService)
 local turretPlacementService =
 	TurretPlacementService.new(turretActionRemote, roundService, economyService, turretService)
+modularDestructionService:SetClosedProvider(function()
+	return cityCoreService:IsKaijuYoung()
+end)
 local supplyDropService = SupplyDropService.new(roundService, economyService, function(cityId)
 	return cityCoreService:IsCityStanding(cityId)
 end, function()
-	economyService:AwardBioEnergy(kaijuService:GetKaijuPlayer(), SupplyContract.CrushBioEnergy)
+	economyService:AwardBioEnergy(
+		kaijuService:GetKaijuPlayer(),
+		SupplyContract.CrushBioEnergy,
+		"Fight"
+	)
 end)
 local combatService = CombatService.new(
 	abilityRequestRemote,
@@ -446,6 +464,23 @@ local airstrikeService = AirstrikeService.new(
 			aiKaijuService:RecordPlayerDamage(player, AirstrikeRules.KaijuDamage, "Airstrike")
 		end
 		provokePack(player)
+	end,
+	function(velocity)
+		local character = KaijuLocator.Character()
+		if not character then
+			return
+		end
+		local flight = LeapRules.ThrownFor(velocity, workspace.Gravity)
+		kaijuService:Stagger(flight + LeapRules.DazedSeconds)
+		-- A player's own device moves their kaiju, and every other shows it flailing.
+		character:SetAttribute(LeapRules.ThrownAttribute, velocity)
+		aiKaijuService:Throw(velocity, flight)
+		combatService:ShowThrown(character, flight)
+		task.delay(flight + 1, function()
+			if character:GetAttribute(LeapRules.ThrownAttribute) == velocity then
+				character:SetAttribute(LeapRules.ThrownAttribute, nil)
+			end
+		end)
 	end
 )
 combatService:SetAirstrikeService(airstrikeService)
@@ -492,7 +527,7 @@ local wildService = WildService.new(roundService, {
 		kaijuService:HealKaiju(WildRules.HealShare)
 		-- Before the energy, which may evolve it: its young should not have to wait.
 		broodService:Gift(kaijuPlayer)
-		economyService:AwardBioEnergy(kaijuPlayer, WildRules.Energy)
+		economyService:AwardBioEnergy(kaijuPlayer, WildRules.Energy, "Food")
 	end,
 	onCommanders = function(holders)
 		for _, player in Players:GetPlayers() do
@@ -517,6 +552,7 @@ local function evolve(evolutionId: string)
 	if character then
 		KaijuRig.Grow(character, economyService:GetEvolutions())
 	end
+	cityCoreService:HandleKaijuGrown()
 end
 
 economyService:SetAiEvolutionCallback(function(evolutionId)

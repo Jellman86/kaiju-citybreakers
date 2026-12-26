@@ -14,7 +14,13 @@ export type StructureDamageContext = {
 }
 
 -- A power station that still stands, and so holds up its city's shield.
-export type PowerSnapshot = { position: Vector3, health: number, maxHealth: number }
+-- Locked while the kaiju has not evolved: nothing it does gets through.
+export type PowerSnapshot = {
+	position: Vector3,
+	health: number,
+	maxHealth: number,
+	locked: boolean,
+}
 
 export type CoreSnapshot = {
 	cityId: string,

@@ -31,6 +31,8 @@ function EconomyService.new(
 	self._bioEnergy = 0
 	self._broodEnergy = 0
 	self._evolutionLevel = 0
+	-- Server time at which it has rested from the last one.
+	self._restUntil = 0
 	self._pendingChoices = {} :: { string }
 	self._unlocked = {} :: { [string]: boolean }
 	self._upkeepAccumulator = 0
@@ -61,6 +63,7 @@ function EconomyService:_syncKaijuEnergy(kaijuPlayer: Player?)
 	target:SetAttribute(EconomyContract.PlayerAttribute.BioEnergy, math.floor(self._bioEnergy))
 	target:SetAttribute(BroodContract.PlayerAttribute.Energy, math.floor(self._broodEnergy))
 	target:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, self._evolutionLevel)
+	target:SetAttribute(EconomyContract.PlayerAttribute.EvolutionRestUntil, self._restUntil)
 	target:SetAttribute(
 		EconomyContract.PlayerAttribute.EvolutionChoicesPending,
 		table.concat(self._pendingChoices, ",")
@@ -86,6 +89,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	self._bioEnergy = 0
 	self._broodEnergy = 0
 	self._evolutionLevel = 0
+	self._restUntil = 0
 	table.clear(self._pendingChoices)
 	table.clear(self._unlocked)
 	self._upkeepAccumulator = 0
@@ -96,6 +100,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 		player:SetAttribute(BroodContract.PlayerAttribute.Energy, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending, "")
+		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionRestUntil, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions, "")
 		self:_syncPlayerPoints(player)
 	end
@@ -161,7 +166,13 @@ function EconomyService:TrySpend(player: Player, cost: number): boolean
 	return true
 end
 
-function EconomyService:AwardBioEnergy(kaijuPlayer: Player?, amount: number)
+-- All of it feeds the pack. What comes of a fight, or of a core, does not always make
+-- the kaiju itself grow (`from`).
+function EconomyService:AwardBioEnergy(
+	kaijuPlayer: Player?,
+	amount: number,
+	from: "Food" | "Fight" | "Core"
+)
 	if
 		self._roundService:GetPhase() ~= "Active"
 		or type(amount) ~= "number"
@@ -170,7 +181,12 @@ function EconomyService:AwardBioEnergy(kaijuPlayer: Player?, amount: number)
 	then
 		return
 	end
-	self._bioEnergy += amount
+	if
+		workspace:GetServerTimeNow() >= self._restUntil
+		and (from == "Food" or (from == "Fight" and self._evolutionLevel > 0))
+	then
+		self._bioEnergy += amount
+	end
 	self._broodEnergy = math.min(BroodContract.MaximumEnergy, self._broodEnergy + amount)
 	local targetKaiju = kaijuPlayer
 	if not targetKaiju then
@@ -204,11 +220,17 @@ function EconomyService:_evolveAi()
 		return
 	end
 	local evolutionId = choices[math.random(1, #choices)]
-	self._unlocked[evolutionId] = true
-	self._evolutionLevel += 1
+	self:_grow(evolutionId)
 	if self._onAiEvolved then
 		self._onAiEvolved(evolutionId)
 	end
+end
+
+function EconomyService:_grow(evolutionId: string)
+	self._unlocked[evolutionId] = true
+	self._evolutionLevel += 1
+	self._bioEnergy = 0
+	self._restUntil = workspace:GetServerTimeNow() + EconomyContract.EvolutionRestSeconds
 end
 
 function EconomyService:_pickEvolutionChoices(): { string }
@@ -254,11 +276,8 @@ function EconomyService:UnlockEvolution(kaijuPlayer: Player, evolutionId: string
 	if not allowed then
 		return false
 	end
-	self._unlocked[evolutionId] = true
-	self._evolutionLevel += 1
+	self:_grow(evolutionId)
 	table.clear(self._pendingChoices)
-	-- Energy gathered while choosing may already be enough for the next one.
-	self:_checkEvolutionThreshold(kaijuPlayer)
 	self:_syncKaijuEnergy(kaijuPlayer)
 	return true
 end
@@ -281,11 +300,7 @@ function EconomyService:GetEvolutionLevel(): number
 	return self._evolutionLevel
 end
 
-function EconomyService:GetBioEnergy(): number
-	return self._bioEnergy
-end
-
--- What is left to call hatchlings with. Evolutions count everything ever eaten.
+-- What is left to call hatchlings with. Evolutions keep their own count.
 function EconomyService:GetBroodEnergy(): number
 	return self._broodEnergy
 end

@@ -17,6 +17,8 @@ local KaijuMind = require(script.Parent.Parent.World.KaijuMind)
 local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Leap = require(ReplicatedStorage.Shared.Leap)
+local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -195,6 +197,7 @@ function AiKaijuService.new(
 		return nil, 0
 	end
 	self._errandTo = nil :: string?
+	self._leap = Leap.new(function() end)
 	return self
 end
 
@@ -423,6 +426,19 @@ function AiKaijuService:RecordOwnerDamage(ownerUserId: number, amount: number, s
 	if player then
 		self:RecordPlayerDamage(player, amount, sourceKind)
 	end
+end
+
+-- Bombs have blown it off its feet. It can do nothing until it is down again.
+function AiKaijuService:Throw(velocity: Vector3, flight: number)
+	local body = self._body
+	if not body then
+		return
+	end
+	self._desiredMove = Vector3.zero
+	self._busyUntil = math.max(self._busyUntil, os.clock() + flight + 0.3)
+	self._staggeredUntil =
+		math.max(self._staggeredUntil, os.clock() + flight + LeapRules.DazedSeconds)
+	self._leap:Throw(body.model, velocity)
 end
 
 function AiKaijuService:RecordWeakSpotBroken(player: Player, bodyModel: Model)
@@ -1626,6 +1642,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		},
 		cities = cities,
 		towns = towns,
+		isYoung = self._cityCoreService:IsKaijuYoung(),
 		threats = threats,
 		buildings = buildings,
 	}
@@ -1861,6 +1878,7 @@ function AiKaijuService:Stop()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	self._leap:Destroy()
 	self:Despawn()
 	if self._template then
 		self._template:Destroy()

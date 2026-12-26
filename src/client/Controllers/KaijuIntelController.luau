@@ -21,6 +21,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local rgb = Color3.fromRGB
 local RED = rgb(239, 82, 72)
@@ -44,6 +45,8 @@ local ALARM_LOOK_SECONDS = 1.2
 local ALARM_REST_SECONDS = 50
 -- Between two calls for help from the same city.
 local HELP_REST_SECONDS = 40
+-- Between two times of telling a kaiju that it has come to a city too soon.
+local TOO_SOON_REST_SECONDS = 25
 local LAST_SECONDS = 60
 local CALLED_OUT_RADIUS = 16
 -- A line in use is only replaced by one that matters at least as much.
@@ -69,6 +72,9 @@ function KaijuIntelController.new(roundController: any)
 		_powerHealth = {} :: { [string]: number },
 		_helpAskedAt = {} :: { [string]: number },
 		_countedAt = math.huge,
+		-- Whether the kaiju was too weak for a city when last looked at.
+		_wasYoung = false,
+		_toldTooSoonAt = -math.huge,
 		_hasBegun = false,
 		_wasSpotted = false,
 		_known = false,
@@ -292,18 +298,63 @@ function KaijuIntelController:_watchPower(
 	end
 end
 
+-- The kaiju has evolved, and that opens the cities up to it.
+function KaijuIntelController:_watchGrowth(snapshot: any)
+	local isYoung, isOpen = false, false
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.power then
+			isYoung = isYoung or core.power.locked == true
+			isOpen = isOpen or core.power.locked ~= true
+		end
+	end
+	if self._wasYoung and isOpen and not isYoung then
+		if PlayerRole.IsKaiju(player) then
+			self:_say("YOU EVOLVED! NOW YOU CAN ATTACK A CITY", GREEN, RANK.Urgent)
+		elseif PlayerRole.IsHuman(player) then
+			self:_say("THE KAIJU EVOLVED! GUARD YOUR POWER STATION", RED, RANK.Urgent)
+			Sfx.Play("Alarm")
+		end
+		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
+	end
+	self._wasYoung = isYoung
+end
+
+-- A kaiju that has walked into a city it cannot do much to yet.
+function KaijuIntelController:_watchTooSoon()
+	local now = os.clock()
+	local character = player.Character
+	if
+		not self._wasYoung
+		or not PlayerRole.IsKaiju(player)
+		or not character
+		or now - self._toldTooSoonAt < TOO_SOON_REST_SECONDS
+	then
+		return
+	end
+	local position = character:GetPivot().Position
+	for _, city in WorldPlan.Get().cities do
+		if ((city.center - position) * Vector3.new(1, 0, 1)).Magnitude < city.radius then
+			self._toldTooSoonAt = now
+			self:_say("THIS CITY IS TOO TOUGH! SMASH A TOWN AND EVOLVE", AMBER, RANK.Urgent)
+			return
+		end
+	end
+end
+
 -- What is happening to the cities that are not this player's own.
 function KaijuIntelController:_watchCores(snapshot: any)
 	if snapshot.phase ~= "Active" then
 		table.clear(self._coreHealth)
 		table.clear(self._powerHealth)
 		table.clear(self._helpAskedAt)
+		self._wasYoung = false
 		self._countedAt = math.huge
 		return
 	elseif snapshot.sequence == self._sequence then
 		return
 	end
 	self._sequence = snapshot.sequence
+	self:_watchGrowth(snapshot)
 	local isKaiju, isHuman = PlayerRole.IsKaiju(player), PlayerRole.IsHuman(player)
 	local home = player:GetAttribute("AssignedCityId")
 	local now = os.clock()
@@ -349,7 +400,7 @@ function KaijuIntelController:_watchStart(snapshot: any)
 	if isActive then
 		self:_say(
 			if PlayerRole.IsKaiju(player)
-				then "BREAK A POWER STATION TO DROP ITS SHIELD"
+				then "SMASH A TOWN AND EVOLVE! THEN ATTACK A CITY"
 				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
 			BLUE,
 			RANK.Urgent
@@ -358,9 +409,14 @@ function KaijuIntelController:_watchStart(snapshot: any)
 	end
 end
 
--- A blow of this player's own on a core whose power station still stands.
-function KaijuIntelController:ShieldHeld()
-	self:_say("SHIELDED! BREAK ITS POWER STATION FIRST", BLUE, RANK.Urgent)
+-- A blow of this player's own that a shield turned away: because it has not evolved, or
+-- on a core whose power station still stands.
+function KaijuIntelController:ShieldHeld(isTooWeak: boolean)
+	if isTooWeak then
+		self:_say("TOO STRONG FOR YOU YET! SMASH A TOWN AND EVOLVE", AMBER, RANK.Urgent)
+	else
+		self:_say("SHIELDED! BREAK ITS POWER STATION FIRST", BLUE, RANK.Urgent)
+	end
 end
 
 -- The kaiju has walked through a dome and the sea is following it in.
@@ -441,7 +497,8 @@ end
 -- A kaiju's young grow up when it evolves, which is easy to miss in all the light.
 function KaijuIntelController:_watchPack()
 	local level = if PlayerRole.IsKaiju(player) then KaijuGrowth.Level(player.Character) else 0
-	if level > self._level and level <= 2 then
+	-- The first time there is something bigger to say (_watchGrowth).
+	if level > self._level and level == 2 then
 		self:_say("YOU EVOLVED! YOUR NEXT PACK IS STRONGER", GREEN, RANK.Teammate)
 	end
 	self._level = level
@@ -499,6 +556,7 @@ function KaijuIntelController:Start()
 			self:_countDown(snapshot)
 		end
 		self:_watchPack()
+		self:_watchTooSoon()
 		self:_updateMarker(report)
 		self:_updateNotices(report)
 		if snapshot then

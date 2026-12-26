@@ -46,6 +46,10 @@ function ModularDestructionService.new(
 	self._onTowerCollapsed = onTowerCollapsed
 	self._onChunkDestroyed = onChunkDestroyed
 	self._onRoofCollapsed = onRoofCollapsed
+	-- Whether nothing in a city can be hurt just now (CityCoreService).
+	self._isClosed = function(): boolean
+		return false
+	end
 	self._towers = {} :: { [string]: TowerRecord }
 	self._prototypeFolder = nil :: Folder?
 	self._resetGeneration = 0
@@ -448,6 +452,10 @@ function ModularDestructionService:_destroyChunkInternal(
 	end
 end
 
+function ModularDestructionService:SetClosedProvider(isClosed: () -> boolean)
+	self._isClosed = isClosed
+end
+
 function ModularDestructionService:DamageChunk(
 	chunkPart: BasePart,
 	impulseDir: Vector3,
@@ -464,6 +472,9 @@ function ModularDestructionService:DamageChunk(
 		return false
 	end
 	if ModularDestructibleContract.IsChunkDestroyed(record.destroyedMask, index) then
+		return false
+	elseif self._isClosed() then
+		-- It stands in a city, and the kaiju is too weak for one yet.
 		return false
 	end
 	self:_destroyChunkInternal(record, chunk, impulseDir, killerPlayer, false)

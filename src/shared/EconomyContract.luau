@@ -7,6 +7,8 @@ EconomyContract.PlayerAttribute = table.freeze({
 	BioEnergy = "BioEnergy",
 	EvolutionLevel = "EvolutionLevel",
 	EvolutionChoicesPending = "EvolutionChoicesPending",
+	-- Server time from which what a kaiju eats counts towards its next evolution.
+	EvolutionRestUntil = "EvolutionRestUntil",
 	UnlockedEvolutions = "UnlockedEvolutions",
 })
 
@@ -21,6 +23,7 @@ EconomyContract.ManualPilotPointBonus = 1.35
 EconomyContract.BioEnergyReward = table.freeze({
 	TurretDestroyed = 45,
 	VehicleDestroyed = 35,
+	-- For its pack only.
 	CoreDestroyed = 150,
 	-- On top of what it is worth as a building.
 	PowerStationDestroyed = 40,
@@ -108,7 +111,12 @@ EconomyContract.CoreRepair = table.freeze({
 	MaxDistance = 260,
 })
 
-EconomyContract.EvolutionThresholds = table.freeze({ 140, 380, 760 })
+-- What each evolution takes, from nothing. Until the first only buildings and wild
+-- places count, which with the cities closed (CoreShield) means a town. After each one
+-- the kaiju rests, and what it eats then only feeds its pack: without that, one city's
+-- middle was all three evolutions in a row. All provisional.
+EconomyContract.EvolutionThresholds = table.freeze({ 140, 240, 380 })
+EconomyContract.EvolutionRestSeconds = 60
 
 export type EvolutionDef = {
 	id: string,

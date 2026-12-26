@@ -2,7 +2,8 @@
 
 -- The shield over each core, and the stream of power that feeds it from the city's
 -- power station. A dome lights up when it turns a blow away and bursts when it gives
--- out. The server decides what gets through; this only shows it.
+-- out. Until the kaiju evolves the station has one of its own, in another colour. The
+-- server decides what gets through; this only shows it.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +22,9 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local BLUE = Color3.fromRGB(64, 198, 255)
 -- Wide enough for a kaiju to see it is standing at the edge of something, and tall
 -- enough to close over the core.
-local CORE = table.freeze({ width = 236, sunk = 62 })
+type Look = { width: number, sunk: number, color: Color3 }
+local CORE: Look = table.freeze({ width = 236, sunk = 62, color = BLUE })
+local STATION: Look = table.freeze({ width = 168, sunk = 58, color = Color3.fromRGB(255, 166, 48) })
 local RESTING = 0.35
 local STRUCK = -1.2
 local STRUCK_SECONDS = 0.45
@@ -91,10 +94,10 @@ local function lightPart(name: string, shape: Enum.PartType, size: Vector3): Par
 	return part
 end
 
-local function centreOf(structureId: string): Vector3?
+local function centreOf(structureId: string, look: Look): Vector3?
 	local plan = WorldPlan.Get().buildingById[structureId]
 	return if plan
-		then plan.cframe.Position + Vector3.new(0, CORE.width / 2 - CORE.sunk, 0)
+		then plan.cframe.Position + Vector3.new(0, look.width / 2 - look.sunk, 0)
 		else nil
 end
 
@@ -135,7 +138,7 @@ end
 
 local function buildStream(cityId: string, coreId: string): Stream?
 	local plans = WorldPlan.Get().buildingById
-	local station, middle = plans[WorldPlan.PowerStationId(cityId)], centreOf(coreId)
+	local station, middle = plans[WorldPlan.PowerStationId(cityId)], centreOf(coreId, CORE)
 	if not station or not middle then
 		return nil
 	end
@@ -199,14 +202,15 @@ local function runStream(stream: Stream, health: number, now: number)
 end
 
 -- The dome over one building, made if need be.
-function CoreShieldController:_dome(key: string, structureId: string): Dome?
+function CoreShieldController:_dome(key: string, structureId: string, look: Look): Dome?
 	local dome: Dome? = self._domes[key]
 	if not dome then
-		local centre = centreOf(structureId)
+		local centre = centreOf(structureId, look)
 		if not centre then
 			return nil
 		end
-		local part = lightPart("CoreShield", Enum.PartType.Ball, Vector3.one * CORE.width)
+		local part = lightPart("CoreShield", Enum.PartType.Ball, Vector3.one * look.width)
+		part.Color = look.color
 		part.Position = centre
 		part.Material = Enum.Material.ForceField
 		part.Transparency = RESTING
@@ -225,8 +229,8 @@ function CoreShieldController:_dome(key: string, structureId: string): Dome?
 	return dome
 end
 
--- Lights it up for a blow. True when that was this player's own.
-local function strike(dome: Dome): boolean
+-- Whether a blow has just landed on it, and that was this player's own.
+local function isStruck(dome: Dome): boolean
 	if
 		(not dome.structure or not dome.structure.Parent)
 		and os.clock() - dome.lookedAt > LOOK_SECONDS
@@ -250,6 +254,14 @@ local function strike(dome: Dome): boolean
 		and (character:GetPivot().Position - dome.part.Position).Magnitude < OWN_BLOW
 end
 
+-- Shows a dome, lit up while it is being hit. True for a blow of this player's own.
+local function glow(dome: Dome): boolean
+	local isOwn = isStruck(dome)
+	local struck = 1 - math.clamp((os.clock() - dome.struckAt) / STRUCK_SECONDS, 0, 1)
+	dome.part.Transparency = RESTING + (STRUCK - RESTING) * struck
+	return isOwn
+end
+
 function CoreShieldController:_update()
 	local snapshot = self._roundController:GetSnapshot()
 	local isActive = snapshot ~= nil and snapshot.phase == "Active"
@@ -261,14 +273,23 @@ function CoreShieldController:_update()
 			continue
 		end
 		local coreId = definition.fallbackStructureId
-		local dome = if core.power then self:_dome(core.cityId, coreId) else nil
+		local isLocked = core.power ~= nil and core.power.locked == true
+		local dome = if core.power then self:_dome(core.cityId, coreId, CORE) else nil
 		if dome then
 			wanted[core.cityId] = true
-			if strike(dome) then
-				self._intelController:ShieldHeld()
+			if glow(dome) then
+				self._intelController:ShieldHeld(isLocked)
 			end
-			local struck = 1 - math.clamp((os.clock() - dome.struckAt) / STRUCK_SECONDS, 0, 1)
-			dome.part.Transparency = RESTING + (STRUCK - RESTING) * struck
+		end
+		local stationKey = `{core.cityId}:station`
+		local stationDome = if isLocked
+			then self:_dome(stationKey, WorldPlan.PowerStationId(core.cityId), STATION)
+			else nil
+		if stationDome then
+			wanted[stationKey] = true
+			if glow(stationDome) then
+				self._intelController:ShieldHeld(true)
+			end
 		end
 		if core.power then
 			local stream = self._streams[core.cityId] or buildStream(core.cityId, coreId)

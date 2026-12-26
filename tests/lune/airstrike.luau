@@ -102,5 +102,16 @@ test("the planes are over the kaiju when the bombs land and far off when called"
 	assert(start.Magnitude > 1500, `only {start.Magnitude} studs off`)
 end)
 
+test("a hit throws the kaiju on along the bombers' way, whichever side it was on", function()
+	for _, offset in { Vector3.new(25, 0, 0), Vector3.new(-25, 0, 0), NORTH * -30, Vector3.zero } do
+		local thrown = Rules.Throw(offset, NORTH)
+		local seconds = 2 * thrown.Y / 196.2
+		local along = thrown:Dot(NORTH) * seconds
+		local far = Vector3.new(thrown.X, 0, thrown.Z).Magnitude * seconds
+		assert(along > 60 and far < 130, `{far} studs, {along} of them forwards`)
+		assert(seconds > 1 and seconds < 1.8, `{seconds} seconds in the air`)
+	end
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

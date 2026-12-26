@@ -2463,6 +2463,18 @@ function CombatService:AiRoar(rootPart: BasePart)
 	})
 end
 
+-- Its own player's device throws it; the others only have to see it flail.
+function CombatService:ShowThrown(character: Model, flight: number)
+	local owner = Players:GetPlayerFromCharacter(character)
+	self:_broadcastEffect(owner, if owner then owner.UserId else KaijuLocator.AiUserId, {
+		accepted = true,
+		abilityId = "thrown",
+		sequence = 0,
+		hitCount = 0,
+		effectSeconds = flight,
+	})
+end
+
 function CombatService:AiCharge(character: Model, rootPart: BasePart, forward: Vector3)
 	local userId = KaijuLocator.AiUserId
 	self:_broadcastEffect(

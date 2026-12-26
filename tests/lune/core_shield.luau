@@ -31,17 +31,23 @@ test("only a standing power station holds a shield up", function()
 end)
 
 test("the first blow anywhere turns PREPARE into FIGHT", function()
-	local function core(health: number, power: number?): any
+	local function core(health: number, power: number?, isOpen: boolean?): any
 		return {
 			health = health,
 			maxHealth = 170,
-			power = if power then { health = power, maxHealth = 90 } else nil,
+			power = if power then { health = power, maxHealth = 90, locked = not isOpen } else nil,
 		}
 	end
 	assert(not CoreShield.IsUnderAttack({}), "with no city")
 	assert(not CoreShield.IsUnderAttack({ core(170, 90), core(170, 90) }), "nothing is hit")
 	assert(CoreShield.IsUnderAttack({ core(170, 90), core(170, 84) }), "a station is hit")
 	assert(CoreShield.IsUnderAttack({ core(150), core(170, 90) }), "a core is hit")
+	assert(CoreShield.IsUnderAttack({ core(170, 90, true) }), "the kaiju is strong enough now")
+end)
+
+test("a kaiju is too weak for a city until it has evolved once", function()
+	assert(CoreShield.IsYoung(nil) and CoreShield.IsYoung(0), "grown up from the start")
+	assert(not CoreShield.IsYoung(1) and not CoreShield.IsYoung(3), "young for ever")
 end)
 
 test("the fewer cores there are to defend, the tougher each one is", function()

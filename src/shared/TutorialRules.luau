@@ -50,8 +50,14 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "SMASH BUILDINGS",
 				short = "Smashing gives you energy.",
-				text = `{controls.smash} next to a building. Everything you break gives you energy.`,
+				text = `{controls.smash} next to a building. Everything you break gives you energy. Start with a town!`,
 				image = IMAGE.smash,
+			},
+			{
+				title = "GROW STRONGER",
+				short = "Evolve before you attack a city.",
+				text = `Fill the energy bar to evolve. {controls.pick} to choose a new strength. Cities are too tough for you until you evolve once.`,
+				image = IMAGE.evolve,
 			},
 			{
 				title = "BREAK THE CORES",
@@ -72,12 +78,6 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 					then "tap BEAM or ROCKS"
 					else GuideRules.LowerFirst(controls.special)} for your big attack. {controls.charge} to charge through a street.`,
 				image = IMAGE.beam,
-			},
-			{
-				title = "GROW STRONGER",
-				short = "Fill the bar to evolve.",
-				text = `Fill the energy bar and you evolve. {controls.pick} to choose a new strength.`,
-				image = IMAGE.evolve,
 			},
 		}
 	end

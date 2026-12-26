@@ -120,6 +120,8 @@ function CityCoreService.new(
 	self._isSoloAiCity = false
 	-- How much of a blow each core feels this round (CoreShield).
 	self._damageShare = 1
+	-- Whether the kaiju is still too weak for a city.
+	self._isKaijuYoung = true
 	self._firstCityCollapsed = false
 	self._economyService = nil :: any
 	self._destructionService = nil :: any
@@ -292,6 +294,10 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 		end
 	)
 	self._isSoloAiCity = #defenders == 0
+	self._isKaijuYoung = true
+	if self._destructionService then
+		self._destructionService:SetCitiesClosed(true)
+	end
 	local damageShare = CoreShield.DamageShare(#defenders, #deal.active)
 	self._damageShare = damageShare
 
@@ -338,6 +344,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 				self._destructionService:SetDamageShare(linked, damageShare)
 				if record.station then
 					self._destructionService:SetDamageShare(record.station, damageShare)
+					record.station:SetAttribute(CoreShield.PoweredAttribute, true)
 				end
 			end
 			linked:SetAttribute(CoreShield.PoweredAttribute, if record.station then true else nil)
@@ -362,6 +369,27 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 
 	self._onCoreChanged()
 	return assignedCities
+end
+
+function CityCoreService:IsKaijuYoung(): boolean
+	return self._isKaijuYoung
+end
+
+-- The kaiju has evolved, so now it can take on a city.
+function CityCoreService:HandleKaijuGrown()
+	if not self._isKaijuYoung then
+		return
+	end
+	self._isKaijuYoung = false
+	if self._destructionService then
+		self._destructionService:SetCitiesClosed(false)
+	end
+	for _, record in self._cores do
+		if record.station then
+			record.station:SetAttribute(CoreShield.PoweredAttribute, nil)
+		end
+	end
+	self._onCoreChanged()
 end
 
 function CityCoreService:_notifyEvacuationNeeded(collapsedCityId: string)
@@ -739,6 +767,7 @@ function CityCoreService:GetSnapshots(): { CoreSnapshot }
 					position = record.station:GetPivot().Position,
 					health = health,
 					maxHealth = maxHealth,
+					locked = self._isKaijuYoung,
 				}
 			end
 			table.insert(snapshots, {
