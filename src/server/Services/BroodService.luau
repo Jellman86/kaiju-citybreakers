@@ -487,7 +487,8 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 			self:_stun(prey, stun)
 		end
 	elseif prey.kind == "Unit" and prey.id then
-		self._enemyService:Damage(prey.id, bite.unit * might)
+		-- What bites it is all it learns: not where the kaiju is.
+		self._enemyService:Damage(prey.id, bite.unit * might, nil, record.root.Position)
 	elseif prey.kind == "Human" then
 		local humanoid = prey.model:FindFirstChildOfClass("Humanoid")
 		local target = Players:GetPlayerFromCharacter(prey.model)

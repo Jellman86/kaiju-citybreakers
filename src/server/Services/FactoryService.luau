@@ -3491,14 +3491,23 @@ function FactoryService:Stun(vehicleId: string, seconds: number)
 	)
 end
 
-function FactoryService:Damage(vehicleId: string, amount: number): boolean
+function FactoryService:Damage(
+	vehicleId: string,
+	amount: number,
+	_attacker: Player?,
+	bitAt: Vector3?
+): boolean
 	local record = self._vehicles[vehicleId]
 	if not record or record.health <= 0 or amount <= 0 or amount ~= amount then
 		return false
 	end
 	record.health = math.max(0, record.health - amount)
 	record.lastDamagedAt = os.clock()
-	self._senses:Hit(record.lookout, record.lastDamagedAt)
+	if bitAt then
+		self._senses:Tell(record.lookout, bitAt, record.lastDamagedAt)
+	else
+		self._senses:Hit(record.lookout, record.lastDamagedAt)
+	end
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.Health, record.health)
 	if record.health <= 0 then
 		self._senses:Remove(vehicleId)

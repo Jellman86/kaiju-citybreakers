@@ -553,6 +553,7 @@ local airstrikeService = AirstrikeService.new(
 )
 combatService:SetAirstrikeService(airstrikeService)
 combatService:SetMoonService(moonService)
+combatService:SetNoiseCallback(noise)
 local floodService = FloodService.new(floodRemote, roundService, enemyService)
 combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 

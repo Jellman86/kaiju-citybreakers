@@ -29,7 +29,13 @@ export type Target = {
 
 export type TargetProvider = {
 	GetTargets: (self: any) -> { Target },
-	Damage: (self: any, enemyId: string, amount: number, attacker: Player?) -> boolean,
+	Damage: (
+		self: any,
+		enemyId: string,
+		amount: number,
+		attacker: Player?,
+		bitAt: Vector3?
+	) -> boolean,
 	-- Stops it dead for a while. Not everything can be.
 	Stun: ((self: any, enemyId: string, seconds: number) -> ())?,
 }
@@ -806,14 +812,20 @@ function EnemyService:Stun(enemyId: string, seconds: number)
 	end
 end
 
-function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?): boolean
+-- `bitAt` is where one of the kaiju's young was that did it.
+function EnemyService:Damage(
+	enemyId: string,
+	amount: number,
+	attacker: Player?,
+	bitAt: Vector3?
+): boolean
 	local record = self._records[enemyId]
 	if amount <= 0 or amount ~= amount then
 		return false
 	end
 	if not record then
 		for _, provider in self._targetProviders do
-			if provider:Damage(enemyId, amount, attacker) then
+			if provider:Damage(enemyId, amount, attacker, bitAt) then
 				return true
 			end
 		end
@@ -825,7 +837,9 @@ function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?)
 	local now = os.clock()
 	record.health = math.max(0, record.health - amount)
 	record.staggerDamage += amount
-	if attacker == nil or PlayerRole.IsKaiju(attacker) then
+	if bitAt then
+		self._senses:Tell(record.lookout, bitAt, now)
+	elseif attacker == nil or PlayerRole.IsKaiju(attacker) then
 		self._senses:Hit(record.lookout, now)
 	end
 	setAttributeIfChanged(record.model, EnemyContract.Attribute.Health, record.health)

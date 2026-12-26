@@ -316,6 +316,7 @@ function CombatService.new(
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 	self._airstrikeService = nil :: any
 	self._getKaijuDamageMultiplier = nil :: (() -> number)?
+	self._onNoise = nil :: ((position: Vector3, reach: number) -> ())?
 
 	return self
 end
@@ -328,6 +329,17 @@ end
 -- How much of a shot from a commander on foot the kaiju feels.
 function CombatService:SetKaijuDamageMultiplierProvider(provider: () -> number)
 	self._getKaijuDamageMultiplier = provider
+end
+
+-- Told of everything loud that is not a building coming down: how far it carries.
+function CombatService:SetNoiseCallback(onNoise: (position: Vector3, reach: number) -> ())
+	self._onNoise = onNoise
+end
+
+function CombatService:_noise(position: Vector3, reach: number)
+	if self._onNoise then
+		self._onNoise(position, reach)
+	end
 end
 
 function CombatService:SetMoonService(moonService: any)
@@ -1824,6 +1836,8 @@ function CombatService:_landThrow(
 	load: Load
 ): number
 	local hitCount = 0
+	-- Heard where it lands, so a car thrown over the rooftops sends them the wrong way.
+	self:_noise(position, Config.Perception.HearHit + load.splash * 3)
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
@@ -2301,6 +2315,7 @@ function CombatService:_performBrood(player: Player, sequence: number)
 		self:_refuse(player, "brood", sequence, reason)
 		return
 	end
+	self:_noise(rootPart.Position, Config.Perception.HearGun)
 	self:_sendResult(player, {
 		accepted = true,
 		abilityId = "brood",
@@ -2659,6 +2674,7 @@ end
 
 -- A warning, not an attack: it has chosen where to go next.
 function CombatService:AiRoar(rootPart: BasePart)
+	self:_noise(rootPart.Position, Config.Perception.HearRoar)
 	self:_broadcastEffect(nil, KaijuLocator.AiUserId, {
 		accepted = true,
 		abilityId = "roar",
