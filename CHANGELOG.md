@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The sea floods a dome when the kaiju breaks its glass.** In The Deep the water bursts in through the hole, cars are thrown about, and the whole dome fills to the top in seven seconds and stays full until the next round. Commanders and vehicles nearby are swept along, and it hurts nobody: 1% of a commander's health at most, and nothing to a vehicle. The air in a dome that is still whole is now clear, with no bubbles.
 - **Every city's shield runs off a power station.** A core is now out of reach until the kaiju has broken its city's station, a big building of its own with lit coils, a stream of light to the core and its own small shield for the opening 75 seconds. Breaking it goes off in lightning, takes the shield down for good and pays 40 energy. The goal card, map and markers lead the kaiju there and commanders can repair it like a core. The computer's kaiju and the cities' own units know about it.
 - Rounds last 30 seconds longer for each city in play: 8½ minutes with one, 10 with four.
 - **Every evolution makes a different kaiju.** Each of the three has four forms, with their own colours, new horns, plates, fins or arms, and a bigger body: Brontide goes from violet to blue, green and red; Tecton from embers to lava, blue fire and violet fire; Maelgrim from sea light to poison green, orchid and blood coral. The camera steps back to make room, and a player sees through what has grown on their own kaiju's back.

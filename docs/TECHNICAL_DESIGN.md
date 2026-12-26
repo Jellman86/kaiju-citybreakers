@@ -64,6 +64,8 @@ Controls Waiting (the command deck), Countdown (the map vote and the draw for th
 
 `CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models across both maps, `75`-second opening shields and the power station that holds each core's shield up after them (`CoreShield`), small-game core damage scaling, global live perks, emergency core repair (`180` pts, `30s` cooldown), and evacuation transport. `EconomyService` owns per-player personal Defender Points (`150` starting points, captures, combat/piloting bonuses, upkeep, late-join catch-up, supply drops via `SupplyDropService`) and Kaiju Bio-Energy / Evolution selection (`140`, `380`, `760` thresholds across six upgrades).
 
+`FloodService` watches for the kaiju at the glass of a dome in The Deep, floods each city once a round, and moves the commanders and vehicles in the way of the rush. When it broke and which pieces are gone are attributes on `ReplicatedStorage.FloodedCities`, so a player who arrives late sees the same. `FloodController` draws it, with `FloodVisual`, `DeepWater` and `CityDecorController:Wash`, from the shared `FloodRules`.
+
 ### CombatService, WeakSpotService, BroodService and AirstrikeService
 
 `CombatService` validates role, living state, cooldowns, range, aim, obstruction, and target state across kaiju abilities (Smash, Charge, Beam, Rock barrage, Thunder clap, Quake, Whirlpool) and commander hand weapons (Blaster, Longshot rifle, guided Rocket launcher, Laser pointer). `WeakSpotService` tracks the two glowing spots per kaiju (`2.5x` player-aimed damage, brief stagger on break). `BroodService` spawns and drives kaiju packs (`BroodContract`). `AirstrikeService` runs laser-designated bomber runs (`AirstrikeRules`).

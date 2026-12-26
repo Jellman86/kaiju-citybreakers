@@ -77,6 +77,8 @@ local DIESEL = { clip(9114776377, 2, 2.4) }
 local WINGS = { clip(9125738421, 0.8, 3) }
 local GLASS = { clip(9114590265, 0, 1.4), clip(9113966327, 0, 1.2) }
 local WHALE = { clip(9126210261, 0, 1.6), clip(9126210253, 0, 1.6), clip(9126210358, 0, 1.6) }
+local SEA_WAVE = { clip(9120610532, 0, 1.4) }
+local TORRENT = { clip(9120559990, 1, 1.3) }
 local GUSH = { clip(9120549564, 1, 1.4) }
 local BUBBLE = { clip(9113604121, 0, 2), clip(9113604075, 0, 2) }
 local PULSE = "rbxassetid://9119845261"
@@ -142,6 +144,24 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = GLASS, volume = 1, speed = range(0.42, 0.5), delay = 0.2 },
 			{ assets = GUSH, volume = 1, speed = range(0.6), length = 4 },
 			{ assets = { BOOM }, volume = 0.9, speed = range(0.4), length = 2 },
+		},
+	},
+	-- The sea coming through what is left of it, and then down the street.
+	FloodCrash = {
+		range = 1600,
+		gap = 1,
+		layers = {
+			{ assets = SEA_WAVE, volume = 1.5, speed = range(0.72, 0.8), length = 9 },
+			{ assets = { SPLASH }, volume = 1.4, speed = range(0.32) },
+			{ assets = { BOOM }, volume = 1, speed = range(0.36), length = 3 },
+		},
+	},
+	FloodRun = {
+		range = 700,
+		gap = 0,
+		layers = {
+			{ assets = TORRENT, volume = 1.3, speed = range(0.62) },
+			{ assets = GUSH, volume = 1, speed = range(0.45) },
 		},
 	},
 	-- Water turning faster and faster, then everything thrown out of it.

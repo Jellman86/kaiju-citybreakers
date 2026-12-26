@@ -1,12 +1,16 @@
 --!strict
 
 -- What makes The Deep look like it is under water: shafts of light coming down from
--- far above, and specks drifting past the camera. There is no real water there, so
--- everybody walks about as they do on the island.
+-- far above, and specks and bubbles drifting past the camera. Under a dome the air is
+-- clear until the sea has got in. There is no real water there, so everybody walks about
+-- as they do on the island.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local DeepWater = require(script.Parent.Parent.World.DeepWater)
+local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local Realm = require(script.Parent.Parent.World.Realm)
 
 local UnderwaterController = {}
@@ -15,11 +19,20 @@ UnderwaterController.__index = UnderwaterController
 -- Both pictures come from assets/sky/sea_sky.py.
 local SHAFT = "rbxassetid://111704995833487"
 local SPECK = "rbxassetid://101964117264922"
+local BUBBLE = "rbxassetid://97802141678799"
 local SHAFTS = 12
 local SHAFT_CELL = 190
 local SHAFT_LIGHT = Color3.fromRGB(176, 240, 244)
 local LEAN = Vector3.new(70, 0, 40)
 local UPDATE_SECONDS = 0.15
+local WET_TINT = Color3.fromRGB(206, 238, 244)
+local DRY_TINT = Color3.fromRGB(244, 250, 246)
+-- Just after the water has closed over the camera it is thick with froth.
+local MURK_TINT = Color3.fromRGB(150, 214, 230)
+local SPECK_RATE = 46
+local BUBBLE_RATE = 5
+local FROTH_RATE = 130
+local FROTH_SECONDS = 7
 
 type Shaft = { top: Attachment, bottom: Attachment, beam: Beam, phase: number }
 
@@ -27,6 +40,11 @@ function UnderwaterController.new()
 	return setmetatable({
 		_holder = nil :: Part?,
 		_specks = nil :: Part?,
+		_dust = nil :: ParticleEmitter?,
+		_bubbles = nil :: ParticleEmitter?,
+		-- From 1, all froth, down to 0.
+		_murk = 0,
+		_wasDry = false,
 		_tint = nil :: ColorCorrectionEffect?,
 		_shafts = {} :: { Shaft },
 		_clock = 0,
@@ -81,7 +99,7 @@ function UnderwaterController:_make()
 	specks.Texture = SPECK
 	specks.Color = ColorSequence.new(Color3.fromRGB(206, 236, 236))
 	specks.LightInfluence = 0.2
-	specks.Rate = 46
+	specks.Rate = SPECK_RATE
 	specks.Lifetime = NumberRange.new(6, 9)
 	specks.Speed = NumberRange.new(0.4, 1.6)
 	specks.SpreadAngle = Vector2.new(180, 180)
@@ -94,15 +112,55 @@ function UnderwaterController:_make()
 	})
 	specks.Parent = box
 	self._specks = box
+	self._dust = specks
+
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Texture = BUBBLE
+	bubbles.Color = ColorSequence.new(Color3.fromRGB(222, 246, 250))
+	bubbles.LightInfluence = 0.3
+	bubbles.Rate = 0
+	bubbles.Lifetime = NumberRange.new(2.5, 4.5)
+	bubbles.Speed = NumberRange.new(9, 20)
+	bubbles.SpreadAngle = Vector2.new(24, 24)
+	bubbles.EmissionDirection = Enum.NormalId.Top
+	bubbles.Size = NumberSequence.new(0.6, 1.5)
+	bubbles.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.3),
+		NumberSequenceKeypoint.new(0.8, 0.4),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	bubbles.Parent = box
+	self._bubbles = bubbles
 
 	local tint = Instance.new("ColorCorrectionEffect")
 	tint.Name = "DeepTint"
-	tint.TintColor = Color3.fromRGB(206, 238, 244)
+	tint.TintColor = WET_TINT
 	tint.Contrast = 0.05
 	tint.Saturation = 0.06
 	tint.Enabled = false
 	tint.Parent = Lighting
 	self._tint = tint
+end
+
+-- Clear air under a dome, and what the water looks like once it has come in.
+function UnderwaterController:_feel(eye: Vector3, dt: number)
+	local dry = DeepWater.IsDry(eye)
+	if self._wasDry and not dry then
+		-- Under it this instant, or just walked out through a gate into calm water.
+		local cityId = DeepWater.DomeAt(eye, 0)
+		local seconds = if cityId then DeepWater.FloodedFor(cityId) else nil
+		self._murk = if seconds and seconds < FloodRules.FillSeconds + 1 then 1 else 0
+	end
+	self._wasDry = dry
+	self._murk = if dry then 0 else math.max(0, self._murk - dt / FROTH_SECONDS)
+	local tint = self._tint :: ColorCorrectionEffect
+	local wanted = if dry then DRY_TINT else WET_TINT:Lerp(MURK_TINT, self._murk)
+	tint.TintColor = tint.TintColor:Lerp(wanted, 1 - math.exp(-dt * 6));
+	(self._dust :: ParticleEmitter).Rate = if dry then 0 else SPECK_RATE;
+	(self._bubbles :: ParticleEmitter).Rate = if dry
+		then 0
+		else BUBBLE_RATE + FROTH_RATE * self._murk
 end
 
 -- Shafts stand still in the world. Whichever squares are nearest the camera have one.
@@ -148,9 +206,13 @@ function UnderwaterController:Start()
 		RunService.Heartbeat:Connect(function(dt)
 			self._clock += dt
 			local camera = workspace.CurrentCamera
-			if camera and self._clock > UPDATE_SECONDS and Realm.IsDeep() and not reduced() then
+			if camera and self._clock > UPDATE_SECONDS and Realm.IsDeep() then
+				local eye = camera.CFrame.Position
+				self:_feel(eye, self._clock)
 				self._clock = 0
-				self:_step(camera.CFrame.Position, os.clock())
+				if not reduced() then
+					self:_step(eye, os.clock())
+				end
 			end
 		end)
 	)

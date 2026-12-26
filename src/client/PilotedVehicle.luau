@@ -17,12 +17,22 @@ local PilotedVehicle = {}
 local model: Model? = nil
 local spec: VehicleDrive.Spec? = nil
 local state: VehicleDrive.State? = nil
+-- Where the server is taking it while its driver has no say.
+local carriedTo: Vector3? = nil
 local params: RaycastParams? = nil
 local readInput: (() -> VehicleDrive.Input)? = nil
 local resetConnection: RBXScriptConnection? = nil
+-- How fast it catches up with that place, which is only told twenty times a second.
+local CARRY_RATE = 14
+
+local function isHeld(vehicle: Model): boolean
+	local stunnedUntil = vehicle:GetAttribute(VehicleContract.Attribute.StunnedUntil)
+	return type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil
+end
 
 function PilotedVehicle.End()
 	model, spec, state, params, readInput = nil, nil, nil, nil, nil
+	carriedTo = nil
 	if resetConnection then
 		resetConnection:Disconnect()
 		resetConnection = nil
@@ -48,7 +58,12 @@ function PilotedVehicle.Begin(
 		:GetAttributeChangedSignal(VehicleDrive.ResetAttribute)
 		:Connect(function()
 			local frame = vehicle:GetAttribute(VehicleDrive.ResetAttribute)
-			if typeof(frame) == "CFrame" then
+			if typeof(frame) ~= "CFrame" then
+				return
+			end
+			if isHeld(vehicle) and state then
+				carriedTo = frame.Position
+			else
 				state = VehicleDrive.Begin(frame)
 			end
 		end)
@@ -60,11 +75,14 @@ function PilotedVehicle.Step(vehicle: Model, dt: number): CFrame?
 	if vehicle ~= model or not spec or not state or not params or not readInput then
 		return nil
 	end
-	local stunnedUntil = vehicle:GetAttribute(VehicleContract.Attribute.StunnedUntil)
-	if type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil then
+	if isHeld(vehicle) then
 		state.velocity = Vector3.zero
 		state.speed = 0
+		if carriedTo then
+			state.position = state.position:Lerp(carriedTo, 1 - math.exp(-dt * CARRY_RATE))
+		end
 	else
+		carriedTo = nil
 		VehicleDrive.Step(spec, state, readInput(), dt, params)
 	end
 	return VehicleDrive.Frame(state)

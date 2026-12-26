@@ -1186,3 +1186,14 @@ Gemini Neon read everything since version 30 and reported seven problems. Each w
 - **Against the computer, in The Deep:** the computer's kaiju reached the city as the opening shield ended, went for the station first, broke it, then broke the core and won. The console stayed free of errors.
 - Stations looked at in Central City and Pearl Haven. A unit test checks that all eight cities have one, clear of the core, the hub, other buildings and the roads.
 - **Not tested:** several players at once, the repair button on a station, real devices, sound, and whether a commander can hold a city for a fair time.
+
+## 2026-12-26 — The flood in The Deep, in Studio only
+
+Pearl Haven, one computer-played kaiju moved to the glass by the test script. No human players.
+
+- The dome filled from the street to the top in about seven seconds. Cars flew, landed on their sides and roofs, and stayed there. Trees near the hole came down. Fish swam in afterwards.
+- A commander on foot 420 studs from the hole was carried about 100 studs and lost 1 health of 100.
+- A buggy with a driver was pushed 28 studs. It kept 120 of 120 health and its driver 100 of 100.
+- The next round began with the dome dry, the glass whole and the cars back.
+- Frame times on the Mac over the flood: 16.7 ms in the middle, 19.7 ms at the 99th percentile, 30.6 ms at worst. No errors.
+- **Not checked:** iPad, PlayStation or any other real device, more than one player, the sound, and the three other domes.

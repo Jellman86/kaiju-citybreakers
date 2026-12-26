@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Realm = require(script.Parent.Parent.World.Realm)
@@ -39,6 +40,8 @@ type Shoal = {
 	species: Species,
 	swimmers: { Swimmer },
 	position: Vector3,
+	-- The flooded city they are swimming in, if they are.
+	cityId: string?,
 	heading: number,
 	turn: number,
 	turnAt: number,
@@ -180,17 +183,19 @@ function ShoalController:_release(shoal: Shoal)
 	end
 end
 
-local deepCities: { WorldPlan.CityPlan }? = nil
+-- In a flooded city they swim above the houses.
+local OVER_ROOFS = 100
+local UNDER_GLASS = 40
 
-local function insideDome(position: Vector3): boolean
-	local cities = deepCities or WorldPlan.CitiesOf(WorldPlan.Deep.id)
-	deepCities = cities
-	for _, city in cities do
-		if ((position - city.center) * FLAT).Magnitude < WorldPlan.DomeRadius + 40 then
-			return true
-		end
+-- How high above the sea bed they have to stay here, and which dome that is under.
+-- Nil where there is no water to swim in.
+local function waterAt(position: Vector3): (number?, string?)
+	local cityId, isFull = DeepWater.DomeAt(position, 0)
+	if cityId then
+		return if isFull then OVER_ROOFS else nil, cityId
 	end
-	return false
+	-- Right by the glass is too near for anything as wide as a shoal.
+	return if DeepWater.DomeAt(position, UNDER_GLASS) then nil else 0, nil
 end
 
 function ShoalController:_gather(eye: Vector3)
@@ -198,7 +203,8 @@ function ShoalController:_gather(eye: Vector3)
 	local angle = random:NextNumber(0, math.pi * 2)
 	local away = random:NextNumber(NEAREST, FURTHEST)
 	local x, z = eye.X + math.cos(angle) * away, eye.Z + math.sin(angle) * away
-	if insideDome(Vector3.new(x, 0, z)) or WorldPlan.CoastDistance(x, z) < 160 then
+	local over, cityId = waterAt(Vector3.new(x, 0, z))
+	if not over or WorldPlan.CoastDistance(x, z) < 160 then
 		return
 	end
 	local total = 0
@@ -215,7 +221,7 @@ function ShoalController:_gather(eye: Vector3)
 		end
 	end
 	local height = random:NextNumber(species.height.Min, species.height.Max)
-	local position = Vector3.new(x, WorldPlan.BaseHeight(x, z) + height, z)
+	local position = Vector3.new(x, WorldPlan.BaseHeight(x, z) + over + height, z)
 	local tint = species.tints[random:NextInteger(1, #species.tints)]
 	local swimmers = {} :: { Swimmer }
 	for index = 1, random:NextInteger(species.count.Min, species.count.Max) do
@@ -242,6 +248,7 @@ function ShoalController:_gather(eye: Vector3)
 		species = species,
 		swimmers = swimmers,
 		position = position,
+		cityId = cityId,
 		heading = random:NextNumber(0, math.pi * 2),
 		turn = 0,
 		turnAt = 0,
@@ -289,12 +296,13 @@ function ShoalController:_swim(shoal: Shoal, dt: number, parts: { BasePart }, fr
 	shoal.heading += shoal.turn * dt * (1 - scared)
 	local ahead = Vector3.new(math.cos(shoal.heading), 0, math.sin(shoal.heading))
 	local moved = shoal.position + ahead * species.speed * (1 + scared * 4) * dt
-	-- They keep over the sea bed, and stay out from under the glass.
-	if insideDome(moved) then
+	-- They keep over the sea bed, and on their own side of the glass.
+	local over, cityId = waterAt(moved)
+	if not over or cityId ~= shoal.cityId then
 		shoal.heading += math.pi * 0.5 * dt * 4
 	else
 		local ground = WorldPlan.BaseHeight(moved.X, moved.Z)
-		local floor = ground + species.height.Min
+		local floor = ground + over + species.height.Min
 		local lift = if moved.Y < floor then (floor - moved.Y) * math.min(1, dt * 2) else 0
 		shoal.position = moved + Vector3.new(0, lift + scared * 9 * dt, 0)
 	end

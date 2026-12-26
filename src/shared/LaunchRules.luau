@@ -40,6 +40,8 @@ LaunchRules.Kinds = table.freeze({
 	Quake = { out = 58, up = 156, hurtOut = 26, hurtUp = 84 },
 	-- Walked into. It only sends somebody flying if it finishes them.
 	Kick = { out = 112, up = 84, hurtOut = 0, hurtUp = 0 },
+	-- The sea, bursting in through a broken dome.
+	Flood = { out = 124, up = 84, hurtOut = 92, hurtUp = 66 },
 	-- Out of a gun or a vehicle the kaiju has just wrecked.
 	Eject = { out = 0, up = 0, hurtOut = 44, hurtUp = 92 },
 } :: { [string]: Kind })

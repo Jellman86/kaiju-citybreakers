@@ -1915,6 +1915,15 @@ function WorldPlan.CitiesOf(regionId: string): { CityPlan }
 	return found
 end
 
+-- The glass over a city in The Deep.
+function WorldPlan.DomeOf(city: CityPlan): { center: Vector3, radius: number, height: number }
+	return {
+		center = city.center,
+		radius = WorldPlan.DomeRadius,
+		height = WorldPlan.DomeHeight,
+	}
+end
+
 function WorldPlan.CityById(cityId: string): CityPlan?
 	for _, city in WorldPlan.Get().cities do
 		if city.cityId == cityId then

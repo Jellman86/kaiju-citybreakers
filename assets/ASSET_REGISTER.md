@@ -120,7 +120,8 @@ All rows: original work for this project, modelled and painted by the Blender sc
 | `78660129738157` Kaiju Citybreakers landmarks | PylonCore `128138421270747`, glow `98842712311419`; SailCore `81609391240319`, glow `118687345636910`; ReactorCore `75986143666104`, glow `111865108303236`; LanternCore `114848752028867`, glow `139991450232234`; BastionCore `131061000553401`, glow `112692553799630`; CoolingTower `96526452377899`; Radome `138934138005460`, glow `74399986192586` | `78685282741418`, `115246508664755`, `101416747096800`, `91413982085981` |
 | `130324563956135` Kaiju Citybreakers Forms (`SET=forms`) | BrontideFormA `88129273482675`, glow `86388242377017`; BrontideFormB `132905292664272`, glow `112740002660977`; BrontideFormC `119450620731851`, glow `140551032635991`; TectonFormA `126692819028989`, glow `101795097298041`; TectonFormB `89001614113943`, glow `80965733086430`; TectonFormC `129021131969124`, glow `91078325854239`; MaelgrimFormA `125009099934468`, glow `90962728902719`; MaelgrimFormB `95827572899738`, glow `128947092951510`; MaelgrimFormC `105602222474498`, glow `80544318221209` | `104184977688199`, `119251396215827`, `70939282606517`, `74728873491160` |
 | `128979418962387` Kaiju Citybreakers Power Station (`SET=power`) | PowerStation `100494752708391`, glow `138949647776871` | `85700889680331`, `95825616312931`, `84131334198987`, `76841686629808` |
-| `84910944324943` Kaiju Citybreakers Sea Wave (`SET=sea`) | SeaWave `92538962899580` | `85492096799413`, `105255019007642`, `110037855313721`, `103116588074236` |
+
+Uploaded and not used: `84910944324943` Kaiju Citybreakers Sea Wave, made for a first version of the flood in The Deep.
 
 ## Pictures on the chooser
 
@@ -263,6 +264,8 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9126210253` | Whale Vocal Underwater Talk With Sea Creatur (SFX) | ProSoundEffects | Sound effect layer |
 | `9126210358` | Whale Vocal Underwater Talk With Sea Creatur (SFX) | ProSoundEffects | Sound effect layer |
 | `9120549564` | Waterfall Background Water Roar 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120610532` | Wave Crash 3 (SFX) | ProSoundEffects | Sound effect layer: the sea breaking into a dome |
+| `9120559990` | Water Gush 2 (SFX) | ProSoundEffects | Sound effect layer: the dome filling |
 | `9113604121` | Bubble Pass By 8 (SFX) | ProSoundEffects | Sound effect layer |
 | `9113604075` | Bubble Pass By 7 (SFX) | ProSoundEffects | Sound effect layer |
 | `9045942872` | Secret Warrior - Alternative Mix | APMOfficial | Mobilization music |

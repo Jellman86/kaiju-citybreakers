@@ -28,6 +28,7 @@ local EnemyEffectsController = require(script.Controllers.EnemyEffectsController
 local EvacuationController = require(script.Controllers.EvacuationController)
 local EvolutionController = require(script.Controllers.EvolutionController)
 local FlockController = require(script.Controllers.FlockController)
+local FloodController = require(script.Controllers.FloodController)
 local GuideController = require(script.Controllers.GuideController)
 local HatchlingController = require(script.Controllers.HatchlingController)
 local HudController = require(script.Controllers.HudController)
@@ -92,6 +93,7 @@ local cityActionRemote = remotes:WaitForChild("CityAction") :: RemoteEvent
 local unitActionRemote = remotes:WaitForChild("UnitAction") :: RemoteEvent
 local watchRemote = remotes:WaitForChild("WatchBattle") :: RemoteEvent
 local weakSpotRemote = remotes:WaitForChild("WeakSpot") :: RemoteEvent
+local floodRemote = remotes:WaitForChild("Flood") :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController)
@@ -136,6 +138,7 @@ local abilityBarController = AbilityBarController.new(combatController)
 local vehicleController = VehicleController.new(vehicleControlRemote, aimController)
 local kaijuIntelController = KaijuIntelController.new(roundController)
 local coreShieldController = CoreShieldController.new(roundController, kaijuIntelController)
+local floodController = FloodController.new(floodRemote, cityDecorController, kaijuIntelController)
 local unitShopController = UnitShopController.new(unitActionRemote, roundController)
 local downedController = DownedController.new(roundController, cityActionRemote)
 local hatchlingController = HatchlingController.new()
@@ -159,9 +162,11 @@ if Config.World.LivingIsland then
 	shoalController:Start()
 	underwaterController:Start()
 	lairController:Start()
+	floodController:Start()
 	ReplicatedStorage:WaitForChild("CityState")
 	roundController:OnChanged(function(snapshot)
 		if snapshot.phase == "Countdown" then
+			floodController:Clear()
 			cityDecorController:ResetProps()
 		end
 		local inPlay: { [string]: boolean } = {}

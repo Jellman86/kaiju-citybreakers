@@ -11,7 +11,7 @@ broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET
 the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
-a city's power station and SET=sea the wave that comes in through broken glass, each on a sheet of
+a city's power station, each on a sheet of
 its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
@@ -24,7 +24,7 @@ from mathutils.bvhtree import BVHTree
 out, job = sys.argv[sys.argv.index("--") + 1:][:2]
 SET = os.environ.get("SET", "props")
 TITLE = SET.capitalize()
-SIZE = 1024 if os.environ.get("QUICK") == "1" or SET in ("weapons", "pointer", "yard", "sea") else 2048
+SIZE = 1024 if os.environ.get("QUICK") == "1" or SET in ("weapons", "pointer", "yard") else 2048
 BLEND = os.path.join(out, f"{SET}.blend")
 t0 = time.time()
 def say(*a): print(f"[{time.time() - t0:5.1f}s]", *a, flush=True)
@@ -98,9 +98,6 @@ MATS = {
     "boxblue": ("2c6c96", "a8c4d4", 0.6, 0.5, 0.6, "ribs"),
     "boxteal": ("2c8f84", "a6d8d0", 0.6, 0.5, 0.6, "ribs"),
     "boxgold": ("d99a30", "f2dba6", 0.6, 0.5, 0.6, "ribs"),
-    "seaDeep": ("16708e", "4fb8cc", 0.25, 0.1, 0.5, "hide"),
-    "seaMid": ("2a9db4", "7fdbe2", 0.22, 0.1, 0.45, "hide"),
-    "seaLight": ("6fd3d8", "d4f8f4", 0.3, 0.1, 0.35, "hide"),
     "foam": ("eefaf8", "ffffff", 0.9, 0.05, 0.25, "cloud"),
     "boxwhite": ("d6d6cf", "9aa3aa", 0.6, 0.5, 0.6, "ribs"),
 }
@@ -2359,58 +2356,6 @@ def power_station():
     return [p, g]
 
 
-def sea_wave():
-    """A length of breaking wave, 40 long and 30 high, that runs towards +y. Its two ends match, so a row of them is one wave."""
-    p, rng = Prop("SeaWave"), random.Random(8)
-    # Seen from the end, from the water behind it up and over to its foot: how far on, how high.
-    side = [(-34, 0, "seaDeep"), (-25, 5, "seaDeep"), (-17, 12, "seaDeep"), (-10, 20, "seaMid"), (-4, 26, "seaMid"), (2, 29.4, "seaLight"), (8, 29.6, "foam"), (13.5, 26.6, "foam"), (16.4, 21.6, "foam"), (13.6, 21.8, "seaLight"), (9.4, 21, "seaLight"), (5.6, 17, "seaMid"), (4, 11.4, "seaMid"), (5, 5.6, "seaDeep"), (9, 1.8, "foam"), (14, 0, "foam")]
-    # Rounded off between those points.
-    curve = []
-    for k in range(len(side) - 1):
-        q = [Vector(side[min(max(k + d, 0), len(side) - 1)][:2]) for d in (-1, 0, 1, 2)]
-        for t in (0, 0.5):
-            v = 0.5 * (2 * q[1] + (q[2] - q[0]) * t + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * t * t + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * t ** 3)
-            curve.append((v.x, max(v.y, 0), side[k][2]))
-    curve.append(side[-1])
-    steps = 12
-    def at(u, i):
-        # Fuller in some places than in others, and the same at both ends.
-        y, z, _ = curve[i]
-        a = 2 * math.pi * u
-        lift = 1 + 0.07 * math.sin(a) + 0.04 * math.sin(2 * a + 1)
-        lean = (1.8 * math.sin(a + 0.8) + 0.9 * math.sin(3 * a)) * z / 30
-        return ((u - 0.5) * 40, y + lean, z * lift)
-    i = 0
-    while i < len(curve) - 1:
-        j = i + 1
-        while j < len(curve) - 1 and curve[j][2] == curve[i][2]:
-            j += 1
-        bm = bmesh.new()
-        grid = [[bm.verts.new(at(s / steps, k)) for s in range(steps + 1)] for k in range(i, j + 1)]
-        for a, b in zip(grid, grid[1:]):
-            for s in range(steps):
-                bm.faces.new((a[s], a[s + 1], b[s + 1], b[s]))
-        p.add(bm, curve[i][2], 0, True)
-        i = j
-    def lump(x, y, z, r, flat=0.8):
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1)
-        for v in bm.verts:
-            v.co = Vector((x + v.co.x * r * 1.25, y + v.co.y * r, z + v.co.z * r * flat)) + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * r * 0.1
-        p.add(bm, "foam", 0, True)
-    # Foam rolling off the lip and boiling along the foot.
-    for k in range(11):
-        u = (k + 0.5) / 11
-        x, y, z = at(u, 16)
-        lump(x, y - 0.6 + rng.uniform(-0.6, 0.6), z + rng.uniform(-0.6, 1.2), rng.uniform(2.1, 3.1))
-        x, y, z = at((u + 0.04) % 1, 28)
-        lump(x * 0.95, y + rng.uniform(-0.6, 2.6), rng.uniform(0.4, 1.6), rng.uniform(2.4, 3.9), 0.75)
-    for k in range(5):
-        x, y, z = at((k + 0.5) / 5, 12)
-        lump(x, y - rng.uniform(0, 5), z - 0.3, rng.uniform(1.6, 2.8), 0.5)
-    return [p]
-
-
 def town_landmarks():
     """A cooling tower, 48 across and 100 high, and a radar dome, 40 across and 62 high."""
     p = Prop("CoolingTower")
@@ -2814,7 +2759,7 @@ def forms():
     return made
 
 
-MAKERS = {"sea": (sea_wave,), "power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+MAKERS = {"power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
 DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "SeaWave": 1.4, "PowerStation": 0.42, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,

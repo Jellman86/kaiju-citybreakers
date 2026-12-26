@@ -377,6 +377,22 @@ function KaijuIntelController:ShieldHeld(secondsLeft: number?)
 	)
 end
 
+-- The kaiju has walked through a dome and the sea is following it in.
+function KaijuIntelController:SeaBreaksIn(whom: "Kaiju" | "Here" | "Home")
+	if whom == "Kaiju" then
+		self:_say("YOU LET THE SEA IN!", BLUE, RANK.Teammate)
+		return
+	end
+	self:_say(
+		if whom == "Here"
+			then "THE SEA IS BREAKING IN! HOLD ON!"
+			else "THE SEA IS BREAKING INTO YOUR CITY!",
+		RED,
+		RANK.Urgent
+	)
+	Sfx.Play("Alarm")
+end
+
 -- The last minute, and a tick for each of the last ten seconds.
 function KaijuIntelController:_countDown(snapshot: any)
 	if snapshot.phase ~= "Active" or PlayerRole.IsSpectator(player) then

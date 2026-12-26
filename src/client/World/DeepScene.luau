@@ -9,6 +9,8 @@ local TweenService = game:GetService("TweenService")
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local DeepWater = require(script.Parent.DeepWater)
+local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -36,20 +38,19 @@ type Sector = {
 	out: Vector3,
 	broken: boolean,
 }
-type Dome = { center: Vector3, sectors: { Sector } }
+type Dome = { cityId: string, center: Vector3, sectors: { Sector } }
 type Gate = { position: Vector3, along: Vector3 }
 
 local DeepScene = {}
 
 local rgb = Color3.fromRGB
-local SECTORS = 12
+local SECTORS = FloodRules.Sectors
 local SECTOR_ANGLE = math.pi * 2 / SECTORS
 local SILLS = 72
 local GLASS = rgb(150, 226, 232)
 local GLASS_TRANSPARENCY = 0.88
 local GATE_HALF_WIDTH = 40
 local LAMP_SPACING = 170
-local BREAK_REACH = 34
 local BUBBLES = rgb(214, 244, 250)
 local LIGHT_BY_STYLE: { [string]: Color3 } = {
 	Reef = rgb(128, 240, 232),
@@ -117,7 +118,7 @@ end
 
 local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 	local center = CFrame.new(city.center)
-	local dome: Dome = { center = city.center, sectors = {} }
+	local dome: Dome = { cityId = city.cityId, center = city.center, sectors = {} }
 	for index = 0, SECTORS - 1 do
 		local frame = center * CFrame.Angles(0, index * SECTOR_ANGLE, 0)
 		local steel = PropPieces.Place("DomeFrame", frame, parent)
@@ -411,7 +412,18 @@ function DeepScene.Show()
 	created.Name = "LocalDomes"
 	folder = created
 	for _, city in WorldPlan.CitiesOf(WorldPlan.Deep.id) do
-		table.insert(domes, buildDome(city, created))
+		local dome = buildDome(city, created)
+		table.insert(domes, dome)
+		-- Whatever came down while nobody here was looking.
+		for _, index in DeepWater.BrokenGlass(city.cityId) do
+			local sector = dome.sectors[index]
+			if sector then
+				sector.broken = true
+				for _, part in sector.parts do
+					part.Transparency = 1
+				end
+			end
+		end
 	end
 	created.Parent = workspace
 end
@@ -517,15 +529,24 @@ end
 -- `giant` is wherever the kaiju stands.
 function DeepScene.Trample(giant: Vector3)
 	for _, dome in domes do
-		local offset = flat(giant - dome.center)
-		if math.abs(offset.Magnitude - WorldPlan.DomeRadius) > BREAK_REACH then
+		for _, index in FloodRules.SectorsAt(dome.center, WorldPlan.DomeRadius, giant) do
+			local sector = dome.sectors[index]
+			if not sector.broken then
+				shatter(dome, sector, giant)
+			end
+		end
+	end
+end
+
+-- The same, on the server's word, for glass this device has not seen break.
+function DeepScene.Break(cityId: string, sectors: { number }, giant: Vector3)
+	for _, dome in domes do
+		if dome.cityId ~= cityId then
 			continue
 		end
-		for _, sector in dome.sectors do
-			if
-				not sector.broken
-				and offset.Unit:Dot(sector.out) > math.cos(SECTOR_ANGLE / 2 + 0.05)
-			then
+		for _, index in sectors do
+			local sector = dome.sectors[index]
+			if sector and not sector.broken then
 				shatter(dome, sector, giant)
 			end
 		end

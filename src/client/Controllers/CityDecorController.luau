@@ -14,12 +14,14 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local HarbourScene = require(script.Parent.Parent.World.HarbourScene)
 local DeepScene = require(script.Parent.Parent.World.DeepScene)
+local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -32,6 +34,8 @@ type Prop = {
 	-- How near a kaiju's foot has to come, where that is not the usual distance.
 	reach: number?,
 	shovedAt: number?,
+	-- Carried off by the sea, and so not where it was built.
+	washed: boolean?,
 }
 
 type Chunk = {
@@ -886,7 +890,179 @@ function CityDecorController:_fallStep(dt: number)
 	end
 end
 
-local function crushProp(prop: Prop, giant: Vector3)
+-- Cars the sea has picked up. The rush throws each one up and away, turning over and
+-- over, and then it sinks through the water to wherever it comes to rest.
+type Wash = {
+	part: MeshPart,
+	from: CFrame,
+	push: Vector3,
+	distance: number,
+	lift: number,
+	spin: number,
+	roll: number,
+	-- How high its middle is above the road when it has settled.
+	rest: number,
+	seconds: number,
+	at: number,
+	hits: boolean,
+	settle: (part: MeshPart, place: Vector3) -> (),
+}
+local washes = {} :: { Wash }
+local crushProp: (prop: Prop, giant: Vector3) -> ()
+-- An iPad can move this many at once without noticing.
+local MOST_WASHED = 70
+local washRandom = Random.new()
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
+-- Trees and lamps stand unless the water is at least this strong, and then not every
+-- one of them goes.
+local TOPPLES_AT = 0.5
+local TOPPLE_SHARE = 0.6
+-- The highest point of a throw comes early: up in a rush, down at leisure.
+local PEAK = 0.3
+
+local function washCar(
+	part: MeshPart,
+	ground: number,
+	push: Vector3,
+	strength: number,
+	settle: (part: MeshPart, place: Vector3) -> ()
+)
+	local way = CFrame.Angles(0, washRandom:NextNumber(-0.35, 0.35), 0):VectorToWorldSpace(push)
+	local wanted = (12 + 190 * strength ^ 1.3) * washRandom:NextNumber(0.6, 1.2)
+	local start = part.Position + Vector3.new(0, 3, 0)
+	local kaiju = KaijuLocator.Character()
+	wallParams.FilterDescendantsInstances = if kaiju then { kaiju } else {}
+	local wall = workspace:Raycast(start, way * (wanted + part.Size.Z / 2), wallParams)
+	local distance = if wall then math.max(0, wall.Distance - part.Size.Z / 2) else wanted
+	-- They roll about their own length, over the way the water is going. Most end up on
+	-- their wheels or their roof, some on a side.
+	local side = if way:Dot(part.CFrame.RightVector) >= 0 then 1 else -1
+	local draw = washRandom:NextNumber()
+	local quarters = if draw < 0.4 then 0 elseif draw < 0.75 then 2 else 1
+	local turns = math.floor(strength * 3.4 + washRandom:NextNumber(0, 0.8))
+	table.insert(washes, {
+		part = part,
+		from = part.CFrame,
+		push = way,
+		distance = distance,
+		lift = (4 + 70 * strength ^ 1.5) * washRandom:NextNumber(0.6, 1.25),
+		spin = washRandom:NextNumber(0.3, 1.2 + 4 * strength) * side,
+		roll = (turns * 4 + quarters) * math.pi / 2 * side,
+		rest = ground + (if quarters == 1 then part.Size.X else part.Size.Y) / 2,
+		seconds = 1.4 + 2.6 * strength,
+		at = 0,
+		hits = wall ~= nil and distance < wanted - 10,
+		settle = settle,
+	})
+end
+
+function CityDecorController:_washStep(dt: number)
+	if #washes == 0 then
+		return
+	end
+	local parts, frames = {}, {}
+	local settled = {} :: { Wash }
+	for index = #washes, 1, -1 do
+		local wash = washes[index]
+		if not wash.part.Parent then
+			table.remove(washes, index)
+			continue
+		end
+		wash.at = math.min(wash.at + dt / wash.seconds, 1)
+		local done = 1 - (1 - wash.at) ^ 2.6
+		local along = wash.from.Position + wash.push * wash.distance * done
+		local rise = if wash.at < PEAK
+			then 1 - (1 - wash.at / PEAK) ^ 2
+			else 0.5 + 0.5 * math.cos(math.pi * (wash.at - PEAK) / (1 - PEAK))
+		local y = wash.from.Y + (wash.rest - wash.from.Y) * done + rise * wash.lift
+		table.insert(parts, wash.part)
+		table.insert(
+			frames,
+			CFrame.new(along.X, y, along.Z)
+				* CFrame.Angles(0, wash.spin * done, 0)
+				* CFrame.fromAxisAngle(wash.from.LookVector, wash.roll * done)
+				* wash.from.Rotation
+		)
+		if wash.at >= 1 then
+			table.remove(washes, index)
+			table.insert(settled, wash)
+		end
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	for _, wash in settled do
+		local bent = if wash.hits then CrumpleVisual.Hit(wash.part, wash.push, 0.8) else nil
+		if wash.hits then
+			Sfx.Play("Crunch", wash.part.Position, 0.7)
+		end
+		wash.settle(bent or wash.part, wash.part.Position)
+	end
+end
+
+-- The rush has got this far from the hole, and whatever it has reached goes with it.
+function CityDecorController:Wash(dome: FloodRules.Dome, breach: Vector3, rush: number)
+	local function hit(position: Vector3): number?
+		local distance = (position - breach).Magnitude
+		if distance > rush or not FloodRules.IsInside(dome, position) then
+			return nil
+		end
+		return FloodRules.Strength(dome, distance)
+	end
+	for chunk in self._active do
+		if
+			#chunk.props == 0
+			or ((chunk.center - dome.center) * Vector3.new(1, 0, 1)).Magnitude
+				> dome.radius + chunk.reach
+		then
+			continue
+		end
+		for _, prop in chunk.props do
+			local strength = if prop.crushed or prop.washed then nil else hit(prop.position)
+			if not strength then
+				continue
+			end
+			local push = FloodRules.Push(dome, breach, prop.position)
+			local part = prop.parts[1]
+			if prop.kind == "Car" then
+				if #washes >= MOST_WASHED or not part:IsA("MeshPart") then
+					continue
+				end
+				prop.washed = true
+				-- Out of a kaiju's reach until it has come to rest.
+				prop.crushed = true
+				washCar(part, prop.position.Y, push, strength, function(landed, place)
+					prop.parts[1] = landed
+					prop.position = Vector3.new(place.X, prop.position.Y, place.Z)
+					prop.crushed = false
+				end)
+			elseif prop.kind == "Tree" or prop.kind == "Lamp" then
+				prop.washed = true
+				if strength > TOPPLES_AT and washRandom:NextNumber() < TOPPLE_SHARE then
+					crushProp(prop, prop.position - push * 10)
+				end
+			end
+		end
+	end
+	for _, car in self._cars do
+		local position = car.part.Position
+		local strength = if car.wrecked or #washes >= MOST_WASHED then nil else hit(position)
+		if strength then
+			car.wrecked = true
+			washCar(
+				car.part,
+				position.Y - car.part.Size.Y / 2,
+				FloodRules.Push(dome, breach, position),
+				strength,
+				function(landed)
+					car.part = landed
+				end
+			)
+		end
+	end
+end
+
+function crushProp(prop: Prop, giant: Vector3)
 	prop.crushed = true
 	if prop.kind == "Machine" then
 		local body, lit = prop.parts[1], prop.parts[2]
@@ -1094,6 +1270,8 @@ function CityDecorController:_spawnCar()
 			and street.halfWidth >= TOWN_HALF_WIDTH
 			and chunk.distance > 70
 			and chunk.distance < 380
+			-- Nobody drives about under water.
+			and DeepWater.FloodedFor(street.cityId) == nil
 		then
 			table.insert(options, street)
 		end
@@ -1502,11 +1680,12 @@ end
 
 function CityDecorController:ResetProps()
 	DeepScene.Reset()
+	table.clear(washes)
 	-- Rebuild anything that was flattened last round.
 	for chunk in self._active do
 		local damaged = false
 		for _, prop in chunk.props do
-			if prop.crushed then
+			if prop.crushed or prop.washed then
 				damaged = true
 				break
 			end
@@ -1537,6 +1716,7 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 	end
 	table.clear(self._queue)
 	table.clear(falls)
+	table.clear(washes)
 	for chunk in self._active do
 		if chunk.model then
 			chunk.model:Destroy()
@@ -1669,6 +1849,7 @@ function CityDecorController:Start()
 				self:_drain()
 				self:_trafficStep(dt, position)
 				self:_fallStep(dt)
+				self:_washStep(dt)
 				HarbourScene.Step(position)
 				self._vehicleClock += dt
 				if self._vehicleClock > 0.06 then

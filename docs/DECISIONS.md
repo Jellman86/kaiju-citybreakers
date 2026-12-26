@@ -593,3 +593,12 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Shown four ways:** a stream of light from the station to the core's dome, a mark on the map and in the world, the goal card, and a message with a burst of lightning when it goes.
 - **30 more seconds for each city in play,** so the kaiju is not worse off for the extra job. In Studio breaking a station took about ten seconds of smashing, plus the walk between.
 - **Every number is provisional.** Measures: rounds the kaiju wins, by number of commanders, before and after; how long after entering a city a kaiju first hits its station (over 30 seconds means they are not finding it); and blows spent on a shielded core.
+
+## 2026-12-26 — The sea fills a broken dome
+
+- **Basis:** the owner asked for water to flood in when a dome breaks. The first version was a wave rolling down the streets. The owner pointed out that it made no sense: the city is under water, so the whole dome has to fill. They asked for little effect beyond cars being thrown about, and little or no damage. The wave is gone.
+- **It fills to the top in 7 seconds and stays full.** The first rush crosses the city in 2.8 seconds and is strongest by the hole.
+- **It is a spectacle and not an attack.** A commander loses 1 health of 100, never the last of it, and vehicles lose none. If it did damage, breaking glass in a second place would become the best move for the kaiju.
+- **One flood for each city in a round.** Walking out and in again does nothing more.
+- **The server says when and where, and moves people and vehicles.** Cars and water are drawn by each device from the same rules (`FloodRules`).
+- **Provisional.** Measures: whether testers laugh; whether any driver says they lost control for too long (about a second); and whether anybody loses sight of the kaiju in the froth.
