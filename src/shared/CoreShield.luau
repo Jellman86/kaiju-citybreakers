@@ -1,15 +1,13 @@
 --!strict
 
 -- Every core in play is behind a shield, and its city's power station holds that up.
--- Break the station and the shield is gone for the rest of the round. The station has
--- a shield of its own until PREPARE turns into FIGHT, so whoever defends the city has
--- time to get ready however fast the kaiju runs. And the fewer cores there are, the
--- more each one can take, so that a game of two is not over the moment it arrives.
+-- Break the station and the shield is gone for the rest of the round. No clock comes
+-- into it: the station can be hit from the first second, and the two guns beside it are
+-- what buys the city time. And the fewer cores there are, the more each one can take, so
+-- that a game of two is not over the moment it arrives.
 -- Provisional: no person has played with any of it.
 local CoreShield = {}
 
--- Written on a building's model: the server time at which its shield comes down.
-CoreShield.UntilAttribute = "ShieldUntil"
 -- Written on a core's model while the power station that holds up its shield stands.
 CoreShield.PoweredAttribute = "ShieldPowered"
 -- And how many blows it has turned away, so that every screen can show each one.
@@ -34,23 +32,27 @@ function CoreShield.Mend(maxHealth: number, fraction: number, damageShare: numbe
 	return math.max(1, math.ceil(maxHealth * fraction * math.max(LEAST_MEND, damageShare)))
 end
 
-function CoreShield.SecondsLeft(shieldUntil: any, now: number): number
-	return if type(shieldUntil) == "number" then math.max(0, shieldUntil - now) else 0
-end
-
-function CoreShield.IsUp(shieldUntil: any, now: number): boolean
-	return CoreShield.SecondsLeft(shieldUntil, now) > 0
-end
-
 -- Whether nothing gets through to this building.
-function CoreShield.Holds(powered: any, shieldUntil: any, now: number): boolean
-	return powered == true or CoreShield.IsUp(shieldUntil, now)
+function CoreShield.Holds(powered: any): boolean
+	return powered == true
 end
 
--- As a clock, never showing 0:00 while the shield is still there.
-function CoreShield.Clock(seconds: number): string
-	local whole = math.max(0, math.ceil(seconds))
-	return string.format("%d:%02d", whole // 60, whole % 60)
+export type Struck = {
+	health: number,
+	maxHealth: number,
+	power: { health: number, maxHealth: number }?,
+}
+
+-- Whether the kaiju has laid into any of these cities yet, which is what turns PREPARE
+-- into FIGHT.
+function CoreShield.IsUnderAttack(cores: { Struck }): boolean
+	for _, core in cores do
+		local power = core.power
+		if core.health < core.maxHealth or (power and power.health < power.maxHealth) then
+			return true
+		end
+	end
+	return false
 end
 
 return table.freeze(CoreShield)

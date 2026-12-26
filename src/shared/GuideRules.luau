@@ -108,8 +108,6 @@ export type KaijuState = {
 	coreDistance: number?,
 	-- How far the power station that shields that core is, or nil when it is down.
 	generatorDistance: number?,
-	-- How long nothing can be broken.
-	shieldSeconds: number?,
 	-- The nearest town or city, and how far its outer buildings are.
 	settlementName: string?,
 	settlementPosition: Vector3?,
@@ -239,11 +237,6 @@ local function lowerFirst(words: string): string
 	return string.lower(string.sub(words, 1, 1)) .. string.sub(words, 2)
 end
 GuideRules.LowerFirst = lowerFirst
-
-local function clock(seconds: number): string
-	local whole = math.max(0, math.ceil(seconds))
-	return string.format("%d:%02d", whole // 60, whole % 60)
-end
 
 function GuideRules.Commander(state: CommanderState): Step
 	local controls = CONTROLS[state.input]
@@ -519,7 +512,6 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		< GuideRules.InTown
 			+ (if current == "smash" or current == "special" or current == "power" then 50 else 0)
 	local hurtBelow = if current == "rest" then GuideRules.Rested else GuideRules.BadlyHurt
-	local shield = state.shieldSeconds or 0
 	local generatorDistance = state.generatorDistance or math.huge
 	-- Whichever of the two is nearer: a kaiju at either wants to know about both.
 	local siteDistance = math.min(coreDistance, generatorDistance)
@@ -551,23 +543,15 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			detail = "Get away from the guns. You heal when you are safe.",
 			progress = state.health,
 		}
-	elseif shield > 0 and siteDistance < (if current == "shield" then 260 else 200) then
-		return {
-			id = "shield",
-			title = `SHIELDED  ({clock(shield)})`,
-			detail = "Nothing gets through yet. Smash buildings for energy until it drops.",
-		}
 	elseif
-		shield <= 0
-		and state.generatorDistance
-		and siteDistance < (if current == "generator" then 440 else 380)
+		state.generatorDistance and siteDistance < (if current == "generator" then 440 else 380)
 	then
 		return {
 			id = "generator",
 			title = "BREAK THE POWER STATION",
 			detail = `{controls.smash} next to it. It holds up the core's shield.`,
 		}
-	elseif shield <= 0 and coreDistance < (if current == "core" then 360 else 300) then
+	elseif coreDistance < (if current == "core" then 360 else 300) then
 		return {
 			id = "core",
 			title = "BREAK THE CORE",
@@ -640,15 +624,12 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	local step: Step = {
 		id = "city",
 		title = `ATTACK {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal})`,
-		detail = if shield > 0
-			then `Cities are shielded for {clock(shield)}. Smash buildings for energy until then.`
-			elseif
-				state.generatorDistance
+		detail = if state.generatorDistance
 			then "Follow the blue marker. Break the power station, then the core."
 			else "Follow the blue marker. Break every core before time runs out.",
 	}
 	local goal = state.nextEvolutionAt
-	if goal and goal > 0 and inTown and shield <= 0 then
+	if goal and goal > 0 and inTown then
 		step.detail =
 			`Break buildings to evolve ({math.min(state.energy, goal)}/{goal} energy), then hit the core.`
 	end
@@ -702,12 +683,7 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 end
 
 -- The three lines shown before a round, for whoever is about to play that side.
-function GuideRules.Briefing(
-	isKaiju: boolean,
-	cities: number,
-	place: string,
-	shielded: string
-): { string }
+function GuideRules.Briefing(isKaiju: boolean, cities: number, place: string): { string }
 	if isKaiju then
 		return {
 			"Smash buildings for energy. Use it to evolve and call your pack.",
@@ -718,7 +694,7 @@ function GuideRules.Briefing(
 		}
 	end
 	return {
-		`Your power station holds up your shield. You have {shielded} to get ready!`,
+		"Your power station holds up your shield. Two guns help you guard it!",
 		"Drive tanks, fly to rooftops, shoot the kaiju's yellow spots.",
 		if cities <= 1
 			then `Beat the kaiju, or hold {place} until time runs out.`

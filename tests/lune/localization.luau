@@ -599,7 +599,7 @@ local function report(uncovered: { [string]: boolean })
 end
 
 test("a sentence that is not in the table is noticed", function()
-	assert(isCovered("GET ON A GUN") and isCovered("SAFE FOR: 1:15"), "these are in it")
+	assert(isCovered("GET ON A GUN") and isCovered("CORE BROKEN! 2 TO GO"), "these are in it")
 	for _, words in { "The bar is empty.", "Press E to open the shop. Pick a hat.", "GET ON A BUS" } do
 		assert(not isCovered(words), `"{words}" is not in the table`)
 	end
@@ -624,7 +624,7 @@ test("the picture guide and the briefing are covered on every kind of controls",
 	end
 	for _, isKaiju in { true, false } do
 		for cities = 1, 4 do
-			for _, line in GuideRules.Briefing(isKaiju, cities, "Central City", "1:15") do
+			for _, line in GuideRules.Briefing(isKaiju, cities, "Central City") do
 				ask(line)
 			end
 		end
@@ -711,7 +711,6 @@ test("every step the guide can give is covered, whatever the state of the game",
 			coreName = pick(nil, "Arc Power Plant"),
 			coreDistance = pick(150, 900),
 			generatorDistance = pick(nil, 150, 900),
-			shieldSeconds = pick(0, 40),
 			settlementName = pick(nil, "Pinegate"),
 			settlementPosition = somewhere,
 			settlementDistance = pick(20, 900),

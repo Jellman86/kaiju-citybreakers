@@ -15,7 +15,6 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
-local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
@@ -176,7 +175,10 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 				brokenGun, brokenDistance = position, distance
 			end
 		elseif gun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human then
-			gunsHeld += 1
+			-- The two at the power station came with the city.
+			if gun:GetAttribute(TurretContract.Attribute.GuardsStation) ~= true then
+				gunsHeld += 1
+			end
 			if
 				distance < ownDistance
 				and numberOn(gun, TurretContract.Attribute.PilotUserId, 0) == 0
@@ -371,7 +373,6 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		coreName = coreName,
 		coreDistance = coreDistance,
 		generatorDistance = generatorDistance,
-		shieldSeconds = CoreShield.SecondsLeft(snapshot.shieldsUntil, Workspace:GetServerTimeNow()),
 		settlementName = settlementName,
 		settlementPosition = settlementPosition,
 		settlementDistance = settlementDistance,

@@ -2108,6 +2108,27 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	return true
 end
 
+-- The guns beside a power station run off it, and shoot from the first second.
+function TurretService:ManStationGuards(isInPlay: (cityId: string) -> boolean)
+	for model, record in self._records do
+		local cityId = model:GetAttribute("HomeCityId")
+		if
+			model:GetAttribute(TurretContract.Attribute.GuardsStation) == true
+			and type(cityId) == "string"
+			and isInPlay(cityId)
+		then
+			self:_setCaptureState(
+				record,
+				PlayerRole.Human,
+				TurretContract.State.Owned,
+				PlayerRole.Human,
+				1
+			)
+			self:_syncTierVisuals(record)
+		end
+	end
+end
+
 -- `asTheyAre` is for a city whose commander walked away from it and may be back.
 function TurretService:ActivateForAiDefence(
 	isDefended: (cityId: string) -> boolean,
@@ -2123,7 +2144,8 @@ function TurretService:ActivateForAiDefence(
 				PlayerRole.Human,
 				1
 			)
-			if not asTheyAre then
+			local isGuard = record.model:GetAttribute(TurretContract.Attribute.GuardsStation)
+			if not asTheyAre and not isGuard then
 				-- Nobody is there to build it more guns, so the ones it has are better.
 				self:_raiseTo(record, math.max(record.tier, AI_CITY_TIER))
 			end

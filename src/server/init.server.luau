@@ -589,7 +589,10 @@ roundService:SetHooks({
 		end
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
-		cityCoreService:RaiseShields(roundService:GetShieldsUntil())
+		local function isInPlay(cityId: string): boolean
+			return cityCoreService:IsCityInPlay(cityId)
+		end
+		turretService:ManStationGuards(isInPlay)
 		wildService:Begin(currentMap.id)
 		if isComputer then
 			aiKaijuService:Spawn(
@@ -601,9 +604,6 @@ roundService:SetHooks({
 			)
 		end
 		if isSoloAiCity then
-			local function isInPlay(cityId: string): boolean
-				return cityCoreService:IsCityInPlay(cityId)
-			end
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
 		end

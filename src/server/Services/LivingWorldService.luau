@@ -127,6 +127,10 @@ local function buildStructure(plan: BuildingPlan): Model
 	return structure
 end
 
+-- Beside each power station: one that can answer a kaiju throwing rocks from down the
+-- street, and one for when it is close.
+local GUARDS = table.freeze({ "Rocket", "MachineGun" })
+
 function LivingWorldService.new(isRoundActive: () -> boolean)
 	local self = setmetatable({}, LivingWorldService)
 	self._isRoundActive = isRoundActive
@@ -170,43 +174,59 @@ function LivingWorldService:_placeTurrets(
 	local folder = Instance.new("Folder")
 	folder.Name = "Turrets"
 	folder.Parent = world
+	local function place(city: CityPlan, archetype: string, id: string, site: CFrame, lift: number)
+		local template = templates[archetype]
+		if not template then
+			return nil
+		end
+		local turret = template:Clone()
+		turret.Name = `{city.cityId}_{archetype}_{id}`
+		turret:SetAttribute(TurretContract.Attribute.Id, `{string.lower(city.cityId)}_{id}`)
+		turret:SetAttribute("HomeCityId", city.cityId)
+		self:_seatOnGround(turret, site, lift)
+		local zone = turret:FindFirstChild("CaptureZone", true)
+		if zone and zone:IsA("BasePart") then
+			-- Each commander's own client draws the ring.
+			zone.Transparency = 1
+		end
+		return turret
+	end
+	local function show(turret: Model)
+		turret.Parent = folder
+		CollectionService:AddTag(turret, TurretContract.Tag)
+	end
+	local function concrete(size: Vector3, frame: CFrame): Part
+		local base = makePart("TurretBastion", size, frame, folder)
+		base.Color = Color3.fromRGB(96, 101, 108)
+		base.Material = Enum.Material.Concrete
+		return base
+	end
 	for cityIndex, city in plan.cities do
 		-- Each kind stands somewhere, because the ones players build are copied from it.
 		local rotation =
 			{ "Cannon", if cityIndex % 2 == 0 then "Minigun" else "MachineGun", "Rocket" }
 		for index, site in city.turretSites do
-			local archetype = rotation[(index - 1) % #rotation + 1]
-			local template = templates[archetype]
-			if not template then
+			local turret =
+				place(city, rotation[(index - 1) % #rotation + 1], `turret_{index}`, site, 3)
+			if not turret then
 				continue
 			end
-			local turret = template:Clone()
-			turret.Name = `{city.cityId}_{archetype}_{index}`
-			turret:SetAttribute(
-				TurretContract.Attribute.Id,
-				`{string.lower(city.cityId)}_turret_{index}`
-			)
-			turret:SetAttribute("HomeCityId", city.cityId)
-			self:_seatOnGround(turret, site, 3)
-			local zone = turret:FindFirstChild("CaptureZone", true)
-			if zone and zone:IsA("BasePart") then
-				-- Each commander's own client draws the ring.
-				zone.Transparency = 1
-			end
-			turret.Parent = folder
-			CollectionService:AddTag(turret, TurretContract.Tag)
-
+			show(turret)
 			-- A raised hexagonal bastion lifts the gun clear of street clutter.
 			for step = 0, 2 do
-				local base = makePart(
-					"TurretBastion",
+				concrete(
 					Vector3.new(27, 3, 15.6),
 					CFrame.new(site.Position + Vector3.new(0, 1.5, 0))
-						* CFrame.Angles(0, step * math.pi / 3, 0),
-					folder
+						* CFrame.Angles(0, step * math.pi / 3, 0)
 				)
-				base.Color = Color3.fromRGB(96, 101, 108)
-				base.Material = Enum.Material.Concrete
+			end
+		end
+		for index, site in city.powerGuns do
+			local turret = place(city, GUARDS[index], `guard_{index}`, site, 2)
+			if turret then
+				turret:SetAttribute(TurretContract.Attribute.GuardsStation, true)
+				show(turret)
+				concrete(Vector3.new(19, 2, 19), site * CFrame.new(0, 1, 0))
 			end
 		end
 	end

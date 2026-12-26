@@ -275,13 +275,7 @@ function DestructionService:Damage(
 	end
 
 	-- A blow on a shield lands, and does nothing.
-	if
-		CoreShield.Holds(
-			structure:GetAttribute(CoreShield.PoweredAttribute),
-			structure:GetAttribute(CoreShield.UntilAttribute),
-			workspace:GetServerTimeNow()
-		)
-	then
+	if CoreShield.Holds(structure:GetAttribute(CoreShield.PoweredAttribute)) then
 		local hits = structure:GetAttribute(CoreShield.HitsAttribute)
 		structure:SetAttribute(
 			CoreShield.HitsAttribute,
@@ -388,7 +382,6 @@ function DestructionService:Reset(structure: Model): boolean
 	end
 
 	structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, record.maxHealth)
-	structure:SetAttribute(CoreShield.UntilAttribute, nil)
 	structure:SetAttribute(CoreShield.PoweredAttribute, nil)
 	structure:SetAttribute(CoreShield.HitsAttribute, nil)
 	record.damageShare = 1

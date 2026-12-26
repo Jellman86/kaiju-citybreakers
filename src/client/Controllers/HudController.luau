@@ -13,7 +13,6 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
-local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -578,11 +577,10 @@ function HudController:Start()
 		end
 		if snapshot.phase == "Active" then
 			resultsCard.frame.Visible = false
-			local stageText = if snapshot.stage == "Siege" then "FIGHT" else "PREPARE"
-			topBar.stageLabel.Text = stageText
-			topBar.stageLabel.TextColor3 = if snapshot.stage == "Siege"
-				then COLOR_RED
-				else COLOR_AMBER
+			-- The kaiju has nothing to wait for.
+			local isFight = snapshot.stage == "Siege" or PlayerRole.IsKaiju(player)
+			topBar.stageLabel.Text = if isFight then "FIGHT" else "PREPARE"
+			topBar.stageLabel.TextColor3 = if isFight then COLOR_RED else COLOR_AMBER
 		elseif snapshot.phase == "Results" then
 			resultsCard.frame.Visible = true
 			topBar.stageLabel.Text = "RESULTS"
@@ -632,16 +630,7 @@ function HudController:Start()
 		if topBar.coreGauge.Visible then
 			local coreShare = 0
 			local coreColor = COLOR_CYAN
-			local shield =
-				CoreShield.SecondsLeft(snapshot.shieldsUntil, Workspace:GetServerTimeNow())
-			if shield > 0 then
-				-- It empties as the time to get ready runs out.
-				coreShare = shield / Config.Round.Stage1MobilizationSeconds
-				local clock = CoreShield.Clock(shield)
-				topBar.coreLabel.Text = if PlayerRole.IsHuman(player)
-					then `SAFE FOR: {clock}`
-					else `CITY SHIELDS: {clock}`
-			elseif PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
+			if PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
 				local broken = 0
 				local hit = nil
 				local now = os.clock()

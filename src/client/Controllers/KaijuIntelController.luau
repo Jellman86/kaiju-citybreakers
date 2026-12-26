@@ -10,7 +10,6 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
-local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
@@ -70,7 +69,7 @@ function KaijuIntelController.new(roundController: any)
 		_powerHealth = {} :: { [string]: number },
 		_helpAskedAt = {} :: { [string]: number },
 		_countedAt = math.huge,
-		_shieldsUntil = nil :: number?,
+		_hasBegun = false,
 		_wasSpotted = false,
 		_known = false,
 		_viewedAt = 0,
@@ -339,46 +338,29 @@ function KaijuIntelController:_watchCores(snapshot: any)
 	end
 end
 
--- That nothing can be broken yet, and then what to go for.
-function KaijuIntelController:_watchShields(snapshot: any)
-	local shieldsUntil = if snapshot.phase == "Active" then snapshot.shieldsUntil else nil
-	local before = self._shieldsUntil
-	self._shieldsUntil = shieldsUntil
-	if PlayerRole.IsSpectator(player) or (shieldsUntil ~= nil) == (before ~= nil) then
+-- What each side is there for, as the round begins.
+function KaijuIntelController:_watchStart(snapshot: any)
+	local isActive = snapshot.phase == "Active"
+	if PlayerRole.IsSpectator(player) or isActive == self._hasBegun then
+		self._hasBegun = isActive and self._hasBegun
 		return
 	end
-	local isKaiju = PlayerRole.IsKaiju(player)
-	if shieldsUntil then
-		local left = CoreShield.SecondsLeft(shieldsUntil, Workspace:GetServerTimeNow())
+	self._hasBegun = isActive
+	if isActive then
 		self:_say(
-			if isKaiju
-				then `CITIES ARE SHIELDED FOR {CoreShield.Clock(left)}: SMASH FOR ENERGY`
-				else `YOUR CITY IS SHIELDED FOR {CoreShield.Clock(left)}: GET READY`,
+			if PlayerRole.IsKaiju(player)
+				then "BREAK A POWER STATION TO DROP ITS SHIELD"
+				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
 			BLUE,
 			RANK.Urgent
 		)
 		self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
-	elseif snapshot.phase == "Active" then
-		self:_say(
-			if isKaiju
-				then "BREAK A POWER STATION TO DROP ITS SHIELD"
-				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
-			RED,
-			RANK.Urgent
-		)
 	end
 end
 
--- A blow of this player's own that a shield turned away. A power station holds it up
--- when there is no time to give.
-function KaijuIntelController:ShieldHeld(secondsLeft: number?)
-	self:_say(
-		if secondsLeft
-			then `SHIELDED! IT DROPS IN {CoreShield.Clock(secondsLeft)}`
-			else "SHIELDED! BREAK ITS POWER STATION FIRST",
-		BLUE,
-		RANK.Urgent
-	)
+-- A blow of this player's own on a core whose power station still stands.
+function KaijuIntelController:ShieldHeld()
+	self:_say("SHIELDED! BREAK ITS POWER STATION FIRST", BLUE, RANK.Urgent)
 end
 
 -- The kaiju has walked through a dome and the sea is following it in.
@@ -513,7 +495,7 @@ function KaijuIntelController:Start()
 		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
 		if snapshot then
 			self:_watchCores(snapshot)
-			self:_watchShields(snapshot)
+			self:_watchStart(snapshot)
 			self:_countDown(snapshot)
 		end
 		self:_watchPack()

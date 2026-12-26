@@ -50,7 +50,7 @@ When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` b
 
 ### RoundService
 
-Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (75-second Stage 1 Mobilisation with cores and power stations shielded, then Stage 2 Siege; 11 minutes plus one a city in total, `RoundLength`), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
+Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (Stage 1 Mobilisation until the first blow on a power station or 75 seconds, then Stage 2 Siege; 11 minutes plus one a city in total, `RoundLength`), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
 
 ### LobbyService, PlayerReadiness and SpectateService
 
@@ -62,7 +62,7 @@ Controls Waiting (the command deck), Countdown (the map vote and the draw for th
 
 ### CityCoreService and EconomyService
 
-`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models across both maps, `75`-second opening shields and the power station that holds each core's shield up after them (`CoreShield`), small-game core damage scaling, global live perks, emergency core repair (`180` pts, `30s` cooldown), and evacuation transport. `EconomyService` owns per-player personal Defender Points (`150` starting points, captures, combat/piloting bonuses, upkeep, late-join catch-up, supply drops via `SupplyDropService`) and Kaiju Bio-Energy / Evolution selection (`140`, `380`, `760` thresholds across six upgrades).
+`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models across both maps, the power station that holds each core's shield up (`CoreShield`), small-game core damage scaling, global live perks, emergency core repair (`180` pts, `30s` cooldown), and evacuation transport. `EconomyService` owns per-player personal Defender Points (`150` starting points, captures, combat/piloting bonuses, upkeep, late-join catch-up, supply drops via `SupplyDropService`) and Kaiju Bio-Energy / Evolution selection (`140`, `380`, `760` thresholds across six upgrades).
 
 `WildService` wakes one wild place at a time and works out who is in its ring, on the server, a few times a second. What it has to say is a set of attributes on `ReplicatedStorage.WildPlaces` (`WildRules.Attribute`), so clients need no remote and can ask for nothing. `WildScene` and `WildAnimals` draw the trees, coral, wrecks, deer and fish on each device from `WildLayout`; the server only has plain solid shapes where something can be bumped into. `WildPlaceController` draws the ring and the light.
 
@@ -135,7 +135,8 @@ Required attributes on city cores and defender-owned emplacements:
 - `CityId: string`: district ID (`ArcPowerPlant`, `CentralCity`, `AzureHarbour`, `TitanFortress` on Storm Island; `PearlHaven`, `VentWorks`, `LanternBay`, `FortFathom` in The Deep).
 - `OwnerUserId: number`: assigned defender (`0` for AI-controlled or dormant Stage-1 emplacements).
 - `CorePerk: string`: global perk ID while intact (`TurretOvercharge`, `EconomyBoost`, `AirSortieBoost`, `AegisShield`).
-- `ShieldUntil: number` and `ShieldHits: number`: opening shield expiry timestamp and deflected blow count (`CoreShield`).
+- `ShieldPowered: boolean` and `ShieldHits: number`: whether a power station holds the core's shield up, and how many blows it has turned away (`CoreShield`).
+- `GuardsStation: boolean`: on the two guns beside a power station, which are the city's from the start of a round.
 - `ShieldPowered: boolean`: on a core, true while its city's power station stands. Blows do nothing while it is true.
 - `SupportStructureId: string` *(optional, rooftop guns)*: binds a manually placed rooftop gun to its supporting destructible building so collapse destroys the gun and safely ejects any pilot.
 

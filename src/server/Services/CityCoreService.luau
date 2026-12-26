@@ -364,16 +364,6 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	return assignedCities
 end
 
--- Nothing hurts a power station until then, nor a core that has none.
-function CityCoreService:RaiseShields(untilServerTime: number)
-	for _, record in self._cores do
-		local first = record.station or record.linkedStructure
-		if record.active and first then
-			first:SetAttribute(CoreShield.UntilAttribute, untilServerTime)
-		end
-	end
-end
-
 function CityCoreService:_notifyEvacuationNeeded(collapsedCityId: string)
 	local hasSurvivors = self:GetAliveCoreCount() > 0
 	if not hasSurvivors then

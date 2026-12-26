@@ -36,6 +36,8 @@ local Config = {
 		-- hour, which leaves time for the wild places as well. Provisional.
 		ActiveSeconds = 11 * 60,
 		SecondsPerCity = 60,
+		-- PREPARE lasts this long, or until the first blow on a power station if that is
+		-- sooner. It sets the music and how often crates fall, and protects nothing.
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 20,
 		-- The battlefield stays on screen this long after the last blow.
@@ -264,7 +266,8 @@ local Config = {
 	},
 
 	Turrets = {
-		MaximumActive = 48,
+		-- Forty of them come with the cities.
+		MaximumActive = 64,
 		MaximumPlacedPerPlayer = 8,
 		MaximumHealth = 300,
 		SampleIntervalSeconds = 0.2,

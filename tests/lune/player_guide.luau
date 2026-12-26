@@ -372,7 +372,7 @@ test("every line fits the card", function()
 						hasBroken = broken,
 						coreDistance = toCore,
 						coresLeft = if broken then 2 else 3,
-						shieldSeconds = 75,
+						generatorDistance = toCore + 40,
 					})))
 				end
 				check(GuideRules.Kaiju(kaiju({
@@ -399,21 +399,6 @@ test("a badly hurt kaiju is told to back off, unless the core will heal it", fun
 	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "no resting against people")
 end)
 
-test("a kaiju at a shielded core is sent back to smashing until it drops", function()
-	local early = { hasBroken = true, coreDistance = 120, shieldSeconds = 20 }
-	local step = GuideRules.Kaiju(kaiju(early))
-	assert(step.id == "shield" and step.title:find("0:20"), step.title)
-	early.coreDistance = 2000
-	early.coresLeft = 2
-	step = GuideRules.Kaiju(kaiju(early))
-	assert(step.id == "city" and step.detail:find("0:20"), step.detail)
-	early.shieldSeconds = 0
-	step = GuideRules.Kaiju(kaiju(early))
-	assert(not step.detail:find("[Ss]hield"), step.detail)
-	early.coreDistance = 120
-	assert(GuideRules.Kaiju(kaiju(early)).id == "core", "the shield is down")
-end)
-
 test("a commander far away while the core is hit is told to go back first", function()
 	local state = { factoryOpen = true, kaijuSpotted = true, kaijuToCore = 90, coreDistance = 900 }
 	local step = GuideRules.Commander(commander(state))
@@ -437,9 +422,7 @@ end)
 test("the kaiju is sent to the power station first, and to the core when it is down", function()
 	local at = { hasBroken = true, coreDistance = 250, generatorDistance = 330 } :: any
 	assert(GuideRules.Kaiju(kaiju(at)).id == "generator", "the core cannot be hurt yet")
-	at.shieldSeconds = 20
-	assert(GuideRules.Kaiju(kaiju(at)).id ~= "generator", "nor the station, this early")
-	at.shieldSeconds, at.generatorDistance = 0, nil
+	at.generatorDistance = nil
 	assert(GuideRules.Kaiju(kaiju(at)).id == "core", "the station is down")
 	at.coreDistance, at.generatorDistance, at.coresLeft = 1500, 1400, 2
 	local step = GuideRules.Kaiju(kaiju(at))
@@ -448,7 +431,7 @@ end)
 
 test("the briefing tells both sides about the power stations", function()
 	for _, isKaiju in { true, false } do
-		local said = table.concat(GuideRules.Briefing(isKaiju, 2, "Azure Harbour", "1:15"), " ")
+		local said = table.concat(GuideRules.Briefing(isKaiju, 2, "Azure Harbour"), " ")
 		assert(said:find("power station") and said:find("shield"), said)
 	end
 end)

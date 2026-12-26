@@ -59,7 +59,7 @@ test("a power station is inside its city, well away from the core and the hub", 
 		local out = flat(at, city.center)
 		assert(out < city.radius, `{city.displayName}: {out} from the middle`)
 		local toCore, toHub = flat(at, city.corePosition), flat(at, city.hub.Position)
-		assert(toCore > 130, `{city.displayName}: {toCore} from the core`)
+		assert(toCore > 125, `{city.displayName}: {toCore} from the core`)
 		assert(toHub > 90, `{city.displayName}: {toHub} from the hub`)
 		assert(flat(at, city.factory.Position) > 60, `{city.displayName}: on the factory`)
 	end
@@ -183,6 +183,45 @@ test("the ring of a wild place is level, and there is a way in from all round", 
 		-- There may be a cliff on one side of it, as there may be anywhere.
 		print(`        {place.id}: open on {open} sides of 24`)
 		assert(open >= 12, `{place.id} can only be entered from {open} sides of 24`)
+	end
+end)
+
+test("two guns stand in front of every power station, off the road", function()
+	for _, city in plan.cities do
+		local station = plan.buildingById[WorldPlan.PowerStationId(city.cityId)]
+		assert(#city.powerGuns == 2, `{city.displayName}: {#city.powerGuns}`)
+		local from = roblox.Vector3.new(WorldPlan.RegionAt(city.center.X).originX, 0, 0)
+		for _, site in city.powerGuns do
+			local inside = station.cframe:PointToObjectSpace(site.Position)
+			local gap = math.max(
+				math.abs(inside.X) - station.size.X / 2,
+				math.abs(inside.Z) - station.size.Z / 2
+			)
+			assert(gap > 9 and gap < 20, `{city.displayName}: {gap} from the station`)
+			assert(
+				flat(site.Position, from) < flat(station.cframe.Position, from),
+				`{city.displayName}: behind it`
+			)
+			local ahead = site.Position + site.LookVector * 40
+			assert(
+				flat(ahead, station.cframe.Position) > flat(site.Position, station.cframe.Position),
+				`{city.displayName}: faces the station`
+			)
+			for _, block in plan.blocks do
+				if block.kind == "Power" and block.cityId == city.cityId then
+					local at = block.frame:PointToObjectSpace(site.Position)
+					assert(
+						math.abs(at.X) + 8 < block.size.X / 2
+							and math.abs(at.Z) + 8 < block.size.Y / 2,
+						`{city.displayName}: in the road`
+					)
+				end
+			end
+		end
+		assert(flat(city.powerGuns[1].Position, city.powerGuns[2].Position) > 30, "too close")
+	end
+	for _, town in plan.towns do
+		assert(#town.powerGuns == 0, `{town.cityId} has guns`)
 	end
 end)
 

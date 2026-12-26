@@ -8,8 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local ChooserController = require(script.Parent.ChooserController)
-local Config = require(ReplicatedStorage.Shared.Config)
-local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -41,7 +39,6 @@ local REFRESH_SECONDS = 0.1
 -- How long the names spin before the draw is shown.
 local ROLL_SECONDS = 2.4
 local WIDTH = 580
-local SHIELDED = CoreShield.Clock(Config.Round.Stage1MobilizationSeconds)
 
 local QueueController = {}
 
@@ -162,7 +159,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			title = `YOU ARE {string.upper(kind.name)}!`,
 			accent = kind.accent,
 			body = "",
-			lines = GuideRules.Briefing(true, cities, "", SHIELDED),
+			lines = GuideRules.Briefing(true, cities, ""),
 			foot = foot,
 		}
 	elseif PlayerRole.IsHuman(player) then
@@ -171,7 +168,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			then CityCoreContract.GetDefinition(cityId)
 			else nil
 		local place = if city then city.displayName else "your city"
-		local lines = GuideRules.Briefing(false, cities, place, SHIELDED)
+		local lines = GuideRules.Briefing(false, cities, place)
 		return {
 			title = `YOU DEFEND {string.upper(place)}`,
 			accent = COLOR.Blue,

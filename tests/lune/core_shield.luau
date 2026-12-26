@@ -1,6 +1,6 @@
 --!strict
 
--- Standalone Lune tests for the shield every core starts behind (CoreShield).
+-- Standalone Lune tests for the shield a power station holds over its core (CoreShield).
 -- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/core_shield.luau
 
 local fs = require("@lune/fs")
@@ -24,24 +24,24 @@ local function test(name: string, body: () -> ())
 	end
 end
 
-test("a shield is up until its moment and down from then on", function()
-	assert(CoreShield.IsUp(100, 99.9), "down too early")
-	assert(not CoreShield.IsUp(100, 100), "still up at the moment itself")
-	assert(not CoreShield.IsUp(100, 130), "still up long after")
-	assert(CoreShield.SecondsLeft(100, 130) == 0, "seconds left went below nothing")
+test("only a standing power station holds a shield up", function()
+	assert(CoreShield.Holds(true), "down with the station still standing")
+	assert(not CoreShield.Holds(nil), "a shield from nowhere")
+	assert(not CoreShield.Holds("yes"), "held up by a bad value")
 end)
 
-test("a power station holds a shield up however long it takes", function()
-	assert(CoreShield.Holds(true, nil, 5000), "down with the station still standing")
-	assert(CoreShield.Holds(true, 100, 5000), "a station's shield ran out")
-	assert(CoreShield.Holds(nil, 100, 50), "a station's own shield is not there")
-	assert(not CoreShield.Holds(nil, 100, 100), "up with no station and no time left")
-	assert(not CoreShield.Holds("yes", nil, 5), "held up by a bad value")
-end)
-
-test("a building that never had a shield has none", function()
-	assert(not CoreShield.IsUp(nil, 5), "a shield from nowhere")
-	assert(not CoreShield.IsUp("100", 5), "a shield from a bad value")
+test("the first blow anywhere turns PREPARE into FIGHT", function()
+	local function core(health: number, power: number?): any
+		return {
+			health = health,
+			maxHealth = 170,
+			power = if power then { health = power, maxHealth = 90 } else nil,
+		}
+	end
+	assert(not CoreShield.IsUnderAttack({}), "with no city")
+	assert(not CoreShield.IsUnderAttack({ core(170, 90), core(170, 90) }), "nothing is hit")
+	assert(CoreShield.IsUnderAttack({ core(170, 90), core(170, 84) }), "a station is hit")
+	assert(CoreShield.IsUnderAttack({ core(150), core(170, 90) }), "a core is hit")
 end)
 
 test("the fewer cores there are to defend, the tougher each one is", function()
@@ -76,12 +76,6 @@ end)
 
 test("cities run by the computer are left as they were", function()
 	assert(CoreShield.DamageShare(0, 3) == 1, "a lone kaiju's cores changed")
-end)
-
-test("the clock counts the last second as one", function()
-	assert(CoreShield.Clock(75) == "1:15", CoreShield.Clock(75))
-	assert(CoreShield.Clock(0.2) == "0:01", CoreShield.Clock(0.2))
-	assert(CoreShield.Clock(0) == "0:00", CoreShield.Clock(0))
 end)
 
 print(`{passed} passed, {failed} failed`)

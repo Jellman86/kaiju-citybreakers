@@ -608,7 +608,7 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Basis:** the owner wants a reason not to go straight for a core, more kinds of country, and better young for the kaiju in two tiers. They suggested a reef that strengthens it because it is home, and one more pack of young on land. That this makes a round better, and not only busier, is a hypothesis.
 - **One rule for both maps: cities are for smashing, wild places are home.** A player should be able to say it back after one round. So nothing there can be broken, and the rings, colours and rewards are the same everywhere.
 - **One place at a time, and everybody knows.** A string of separate random events was considered. Each would need explaining and most would be missed. One event that comes round about every two minutes becomes something to plan for.
-- **Not compulsory.** The road straight to a core still works. The first place wakes 35 seconds in, while the cities are shielded and a kaiju has nothing better to do.
+- **Not compulsory.** The road straight to a core still works. The first place wakes 35 seconds in, while the kaiju is still on its way to a city.
 - **It pays commanders 500 points,** which the owner asked for because getting there is hard. A cannon with both upgrades costs 490. The rest of the team gets 200, so sending one person is worth it for all.
 - **They can be stopped by being near.** The kaiju need not hit anybody: within 110 studs of the ring their progress stands still. Left alone, it runs back at half the speed.
 - **A second tier comes with evolving, not with points.** One currency fewer to explain, and an evolution now changes the pack as well as the kaiju.
@@ -624,3 +624,12 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
   - The free pack is one step more grown than the kaiju's own, not always fully grown. A fully grown Tecton pack in the first minute would beat a beginner's gun (calculated).
   - A round has 12 minutes with one city, and one more for each other. A single station does not need 13½.
   - Not changed: whether the server checks that a commander walked to the ring. Commanders' own devices move them, as everywhere else in the game.
+
+## 2026-12-26 — No countdown on the shields, and two guns at each power station
+
+- **Basis:** the owner saw a countdown on a shield that is supposed to come from the power station, and asked for the station to be defended a little, by perhaps two tier-1 guns. Two rules for one shield was one too many. This replaces the 75 seconds of shield from the start of a round.
+- **Nothing is on a clock.** A station can be hit from the first second. What gives a city its time to get ready is the walk and the guns. In one round against the computer on Storm Island, its kaiju raided a town first, reached the city after about 100 seconds and broke the station about 40 seconds later (n = 1, no human players).
+- **PREPARE turns into FIGHT with the first blow on a station or core,** or after 75 seconds. It only sets the music and how often supply crates fall. The kaiju always sees FIGHT.
+- **A rocket launcher and a machine gun, not two machine guns.** With two machine guns, Tecton's rocks broke one from 300 studs before it had fired. A machine gun reaches 260 studs, a rocket launcher 420.
+- **They belong to the city from the start.** Nobody claims them, they pay nothing for being claimed and do not count towards the three guns a commander is told to take. They can be used, repaired, rebuilt and upgraded like any other, and stay at tier 1 in cities the computer runs.
+- **Provisional.** Measures: how long after the start the first station is hit and falls, with human kaiju; and whether a commander ever says there was no time to do anything. Under 45 seconds to the first blow in a good share of rounds would mean the station needs more than two guns.

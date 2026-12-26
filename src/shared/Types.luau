@@ -49,8 +49,6 @@ export type RoundSnapshot = {
 	kaijuHealth: number?,
 	kaijuMaxHealth: number?,
 	isSoloAiCity: boolean?,
-	-- While the power stations are shielded too: the server time at which that ends.
-	shieldsUntil: number?,
 	mapId: string?,
 	-- In a countdown: whether the sides have been drawn yet, or players are still
 	-- joining in, and who asked to be the kaiju.

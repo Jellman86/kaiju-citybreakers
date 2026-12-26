@@ -373,6 +373,7 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 					gun:IsA("Model")
 					and gun:GetAttribute("HomeCityId") == (assigned :: any).cityId
 					and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) ~= true
+					and gun:GetAttribute(TurretContract.Attribute.GuardsStation) ~= true
 				then
 					captured = gun
 					break
@@ -854,6 +855,20 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			local lostCore, refugeCore = coreOf(lostCity), coreOf(refuge)
 			local points = evacuee:GetAttribute("DefenderPoints") :: number
 			local lostStation = stationOf(lostCity)
+			expect("two guns guard the station without being claimed", 1, function()
+				local guards = 0
+				for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+					if
+						gun:GetAttribute("HomeCityId") == lostCity
+						and gun:GetAttribute(TurretContract.Attribute.GuardsStation) == true
+						and gun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+						and gun:GetAttribute(TurretContract.Attribute.Tier) == 1
+					then
+						guards += 1
+					end
+				end
+				return guards == 2
+			end)
 			expect("a core is shielded by its power station", 1, function()
 				return lostCore:GetAttribute(CoreShield.PoweredAttribute) == true
 			end)
@@ -873,8 +888,6 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			-- The city's own guns must not decide how this check ends.
 			local besieger = humanoidOf(kaiju) :: Humanoid
 			besieger.MaxHealth, besieger.Health = 1e6, 1e6
-			-- However early in the round this is, the time to get ready is over.
-			lostStation:SetAttribute(CoreShield.UntilAttribute, workspace:GetServerTimeNow())
 			local energy = kaiju:GetAttribute("BioEnergy") :: number
 			besiege(lostStation)
 			local stationStartedAt = os.clock()
@@ -896,9 +909,16 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			expect("but the core is still whole", 1, function()
 				return coreHealth(lostCore) == sound
 			end)
-			-- The other city's is taken down by hand: once is enough to have tried it.
-			refugeCore:SetAttribute(CoreShield.PoweredAttribute, nil)
+			-- The other city's is all but broken already: once is enough to have tried it.
+			local refugeStation = stationOf(refuge)
 			task.wait(4 * 0.72)
+			refugeStation:SetAttribute(DestructibleContract.Attribute.CurrentHealth, 1)
+			besiege(refugeStation)
+			testRemote:FireClient(kaiju, { command = "attack", hits = 3 })
+			expect("the other city loses its station as well", 12, function()
+				return refugeCore:GetAttribute(CoreShield.PoweredAttribute) ~= true
+			end)
+			task.wait(3 * 0.72)
 			besiege(lostCore)
 			local blowTimes = {} :: { string }
 			local siegeStartedAt = os.clock()

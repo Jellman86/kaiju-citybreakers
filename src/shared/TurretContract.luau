@@ -40,6 +40,8 @@ TurretContract.Attribute = table.freeze({
 	StunnedUntil = "StunnedUntil",
 	-- On a wreck: whether it is safe enough to put up again.
 	CanRebuild = "CanRebuild",
+	-- On the two guns beside a power station, which nobody has to claim.
+	GuardsStation = "GuardsStation",
 })
 
 TurretContract.Aim = table.freeze({

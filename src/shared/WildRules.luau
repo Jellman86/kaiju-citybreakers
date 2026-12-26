@@ -30,9 +30,7 @@ WildRules.Attribute = table.freeze({
 
 export type Side = "Kaiju" | "Commander" | "Nobody"
 
--- The first wakes while the cities' opening shields are still up: there is nothing to
--- break yet, and somewhere to be instead. Not at once, because commanders have a factory
--- to take first and further to go.
+-- The first wakes while the kaiju is still on its way to a city.
 WildRules.FirstAfterSeconds = 35
 WildRules.AwakeSeconds = 95
 WildRules.RestSeconds = 35

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -148,9 +149,6 @@ function RoundService:_snapshot(): RoundSnapshot
 		kaijuHealth = kaijuHealth,
 		kaijuMaxHealth = kaijuMaxHealth,
 		isSoloAiCity = self._isSoloAiCity,
-		shieldsUntil = if self._phase == "Active" and self._stage == "Mobilization"
-			then self:GetShieldsUntil()
-			else nil,
 		mapId = if self._hooks and self._hooks.getMapId then self._hooks.getMapId() else nil,
 		drawn = self._drawn,
 		diceCandidates = self._diceCandidates,
@@ -286,11 +284,6 @@ end
 function RoundService:RecordDefenderLeft(player: Player)
 	self._assignedCities[tostring(player.UserId)] = nil
 	self:PublishState()
-end
-
--- When the cores lose their shields, which is when PREPARE turns into FIGHT.
-function RoundService:GetShieldsUntil(): number
-	return self._activeStartedAt + Config.Round.Stage1MobilizationSeconds
 end
 
 -- How long the round has been going, and how long it has left.
@@ -448,7 +441,13 @@ function RoundService:_runActive(): boolean
 			break
 		end
 		local elapsed = workspace:GetServerTimeNow() - self._activeStartedAt
-		if self._stage == "Mobilization" and elapsed >= Config.Round.Stage1MobilizationSeconds then
+		if
+			self._stage == "Mobilization"
+			and (
+				elapsed >= Config.Round.Stage1MobilizationSeconds
+				or (self._hooks ~= nil and CoreShield.IsUnderAttack(self._hooks.getCoreSnapshots()))
+			)
+		then
 			self._stage = "Siege"
 			self:_publish()
 			lastHudPush = os.clock()

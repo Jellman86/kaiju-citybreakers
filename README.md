@@ -12,7 +12,7 @@ Stepping onto the pad opens a three-step chooser: vote for a map, choose Kaiju o
 
 Solo play works on either side. A lone kaiju faces three computer-run cities, while a lone commander faces a computer-run kaiju. In solo rounds the computer adjusts one step harder after a win and one step easier after a loss. Late joiners in the lobby can drop into an active round as a commander while fewer than four commanders are playing and at least 20 seconds remain.
 
-Every active city core starts behind a shield for the first 75 seconds so commanders can claim their factory, capture starter guns, and set up defences before the siege starts. In smaller games, each core takes less damage per hit (40% with one core, 60% with two, 80% with three, and 100% with four).
+Every active city core is behind a shield that its power station holds up. Two guns guard the station from the first second, which buys commanders time to claim their factory, capture starter guns, and set up defences. Once the station falls, the core can be broken. In smaller games, each core takes less damage per hit (40% with one core, 60% with two, 80% with three, and 100% with four).
 
 ## Playing each side
 

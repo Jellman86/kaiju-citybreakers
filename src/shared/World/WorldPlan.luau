@@ -22,6 +22,8 @@ export type CityPlan = {
 	corePosition: Vector3,
 	-- The power station that holds up the core's shield (CoreShield). Towns have none.
 	power: CFrame?,
+	-- The two guns in front of it, on the side the kaiju comes from.
+	powerGuns: { CFrame },
 	turretSites: { CFrame },
 }
 
@@ -1697,17 +1699,43 @@ local function generateSettlement(
 
 	-- After everything else, for the same reason.
 	local power: CFrame? = nil
+	local powerGuns = {} :: { CFrame }
 	if powerIndex > 0 then
 		local block = blocks[powerIndex]
 		local frame = blockFrame(powerIndex)
 		if block.size.Y > block.size.X then
 			frame *= CFrame.Angles(0, math.pi / 2, 0)
 		end
+		-- Where its block is tight it stands back a little, which leaves them room.
+		local size = WorldPlan.PowerStationSize
+		local come = frame:VectorToObjectSpace(
+			Vector3.new(WorldPlan.RegionAt(center.X).originX - center.X, 0, -center.Y)
+		)
+		local endOn = math.abs(come.X) > math.abs(come.Z)
+		local front = if endOn
+			then Vector3.xAxis * math.sign(come.X)
+			else Vector3.zAxis * (if come.Z < 0 then -1 else 1)
+		local along = if endOn then Vector3.zAxis else Vector3.xAxis
+		local toWall = (if endOn then size.X else size.Z) / 2
+		local toKerb = (
+			if endOn
+				then math.max(block.size.X, block.size.Y)
+				else math.min(block.size.X, block.size.Y)
+		) / 2
+		local room = toKerb - toWall
+		local back = math.clamp(22 - room, 0, math.max(0, room - 4))
+		local out = math.min(toWall - back + 14, toKerb - 11)
+		local apart = (if endOn then size.Z else size.X) / 2 - 9
+		for _, side in { -1, 1 } do
+			local spot = front * out + along * side * apart
+			table.insert(powerGuns, frame * CFrame.lookAt(spot, spot + front))
+		end
+		frame *= CFrame.new(front * -back)
 		local _, turn = frame:ToOrientation()
 		addBuilding(
 			"PowerStation",
 			WorldPlan.PowerStationId(cityId),
-			block.center,
+			Vector2.new(frame.X, frame.Z),
 			turn,
 			WorldPlan.PowerStationSize,
 			POWER_HEALTH
@@ -1729,6 +1757,7 @@ local function generateSettlement(
 		factory = blockFrame(factoryIndex),
 		corePosition = blockFrame(coreIndex).Position,
 		power = power,
+		powerGuns = powerGuns,
 		turretSites = turretSites,
 	}
 end
