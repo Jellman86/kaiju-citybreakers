@@ -2669,7 +2669,8 @@ function FactoryService:_launchProjectileAt(
 		local hit = workspace:Raycast(origin, velocity * lifetime, params)
 		self._effectRemote:FireAllClients({
 			phase = "Hitscan",
-			effect = "Bullet",
+			effect = "Chain",
+			vehicleId = record.id,
 			ownerTeam = record.ownerTeam,
 			origin = origin,
 			target = if hit then hit.Position else origin + velocity * lifetime,

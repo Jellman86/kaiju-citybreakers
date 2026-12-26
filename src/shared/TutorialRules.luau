@@ -23,8 +23,8 @@ TutorialRules.Sides = table.freeze({ "Kaiju", "Commander" }) :: { Side }
 TutorialRules.Title =
 	table.freeze({ Kaiju = "BE THE KAIJU", Commander = "BE A COMMANDER" }) :: { [Side]: string }
 TutorialRules.Accent = table.freeze({
-	Kaiju = Color3.fromRGB(196, 124, 255),
-	Commander = Color3.fromRGB(82, 160, 255),
+	Kaiju = Color3.fromRGB(255, 92, 28),
+	Commander = Color3.fromRGB(255, 200, 10),
 }) :: { [Side]: Color3 }
 TutorialRules.BoardPages = 3
 

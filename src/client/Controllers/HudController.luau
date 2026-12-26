@@ -10,18 +10,17 @@ local Workspace = game:GetService("Workspace")
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
-local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
-local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
-local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
+local Look = require(script.Parent.Parent.Look)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local QueueController = require(script.Parent.QueueController)
+local RoundHud = require(script.Parent.Parent.RoundHud)
 local SpectateController = require(script.Parent.SpectateController)
 local TutorialController = require(script.Parent.TutorialController)
 local UiKit = require(script.Parent.Parent.UiKit)
@@ -34,34 +33,10 @@ type RoundSnapshot = Types.RoundSnapshot
 
 local player = Players.LocalPlayer
 
-local COLOR_BG = Color3.fromRGB(13, 18, 28)
-local COLOR_PANEL = Color3.fromRGB(20, 28, 42)
-local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
-local COLOR_MUTED = Color3.fromRGB(162, 180, 200)
-local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
-local COLOR_AMBER = Color3.fromRGB(255, 186, 62)
-local COLOR_RED = Color3.fromRGB(239, 82, 72)
--- How long the top bar stays on a core after the last blow to it.
-local CORE_HIT_SECONDS = 5
+local C, Face = Look.Color, Look.Face
 local LEAVE_ASK_SECONDS = 4
 -- How far from it the camera circles whatever decided the round.
 local FINALE_REACH = 170
-
-local function addCorner(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
-end
-
-local function addStroke(parent: Instance, color: Color3, thickness: number, transparency: number?)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Transparency = transparency or 0.35
-	-- Buttons are text objects, and would otherwise have their letters outlined.
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = parent
-end
 
 local function formatClock(seconds: number): string
 	local clamped = math.max(0, math.ceil(seconds))
@@ -106,9 +81,6 @@ function HudController.new(roundController: any)
 	self._reducedEffects = false
 	self._sfxVolume = 1
 	self._sawActive = false
-	self._coreHealth = {} :: { [string]: number }
-	self._coreHitAt = {} :: { [string]: number }
-	self._coreAbout = ""
 	self._finaleAngle = 0
 	self._finaleStartedAt = nil :: number?
 	self._finaleFocus = nil :: Vector3?
@@ -180,121 +152,32 @@ function HudController:_updateFinale(dt: number): boolean
 	return true
 end
 
-function HudController:_buildTopBar(parent: ScreenGui)
-	local bar = Instance.new("Frame")
-	bar.Name = "TopBar"
-	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 6)
-	bar.Size = UDim2.new(0.72, 0, 0, 48)
-	bar.BackgroundColor3 = COLOR_BG
-	bar.BackgroundTransparency = 0.2
-	bar.BorderSizePixel = 0
-	bar.Parent = parent
-	addCorner(bar, 12)
-	addStroke(bar, COLOR_CYAN, 1.5, 0.55)
-	HudScale.Attach(bar, 0.82)
-	MarkerLayer.KeepClear(bar)
-
-	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(580, 48)
-	constraint.MinSize = Vector2.new(260, 44)
-	constraint.Parent = bar
-
-	local stageLabel = Instance.new("TextLabel")
-	stageLabel.Name = "StagePill"
-	stageLabel.Position = UDim2.fromOffset(10, 8)
-	stageLabel.Size = UDim2.fromOffset(106, 32)
-	stageLabel.BackgroundColor3 = COLOR_PANEL
-	stageLabel.BorderSizePixel = 0
-	stageLabel.Font = Enum.Font.GothamBlack
-	stageLabel.TextSize = 12
-	stageLabel.TextColor3 = COLOR_CYAN
-	stageLabel.Text = "GET READY"
-	stageLabel.Parent = bar
-	addCorner(stageLabel, 8)
-
-	local timerLabel = Instance.new("TextLabel")
-	timerLabel.Name = "Timer"
-	timerLabel.Position = UDim2.fromOffset(124, 6)
-	timerLabel.Size = UDim2.fromOffset(66, 36)
-	timerLabel.BackgroundTransparency = 1
-	timerLabel.Font = Enum.Font.GothamBlack
-	timerLabel.TextSize = 18
-	timerLabel.TextColor3 = COLOR_TEXT
-	timerLabel.Text = "--:--"
-	timerLabel.Parent = bar
-
-	-- Two gauges side by side: what the city has left, and what the kaiju has left.
-	local function gauge(name: string, position: UDim2, color: Color3): (TextLabel, Bar.Bar, Frame)
-		local holder = Instance.new("Frame")
-		holder.Name = name
-		holder.Position = position
-		holder.Size = UDim2.new(0.5, -110, 1, 0)
-		holder.BackgroundTransparency = 1
-		holder.Parent = bar
-
-		local label = Instance.new("TextLabel")
-		label.Name = "Label"
-		label.Position = UDim2.fromOffset(0, 6)
-		label.Size = UDim2.new(1, 0, 0, 18)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBold
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextSize = 12
-		label.TextTruncate = Enum.TextTruncate.AtEnd
-		label.TextColor3 = color
-		label.Text = ""
-		label.Parent = holder
-
-		local strip = Bar.New(holder, UDim2.fromOffset(0, 27), UDim2.new(1, 0, 0, 10))
-		strip.Set(1, color, true)
-		return label, strip, holder
-	end
-	local coreLabel, coreBar, coreGauge = gauge("CoreGauge", UDim2.fromOffset(196, 0), COLOR_CYAN)
-	local hpText, hpBar, hpGauge = gauge("KaijuGauge", UDim2.new(0.5, 96, 0, 0), COLOR_RED)
-
-	return {
-		frame = bar,
-		stageLabel = stageLabel,
-		timerLabel = timerLabel,
-		coreLabel = coreLabel,
-		coreBar = coreBar,
-		coreGauge = coreGauge,
-		hpBar = hpBar,
-		hpText = hpText,
-		hpGauge = hpGauge,
-	}
-end
-
 function HudController:_buildSettings(parent: ScreenGui)
 	local gear = Instance.new("TextButton")
 	gear.Name = "SettingsButton"
 	gear.AnchorPoint = Vector2.new(1, 0)
 	gear.Position = UDim2.new(1, -10, 0, 8)
-	gear.Size = UDim2.fromOffset(44, 44)
-	gear.BackgroundColor3 = COLOR_BG
-	gear.BackgroundTransparency = 0.2
-	gear.BorderSizePixel = 0
-	gear.Font = Enum.Font.GothamBlack
-	gear.TextSize = 20
-	gear.TextColor3 = COLOR_TEXT
-	gear.Text = "⚙"
+	gear.Size = UDim2.fromOffset(46, 46)
+	gear.Text = ""
 	gear.Parent = parent
-	addCorner(gear, 10)
-	addStroke(gear, COLOR_CYAN, 1.5, 0.5)
+	Look.Dress(gear, "Info")
+	local cog = Look.Icon(gear, "Cog", 28)
+	cog.AnchorPoint = Vector2.new(0.5, 0.5)
+	cog.Position = UDim2.fromScale(0.5, 0.46)
+	Look.OnSide(cog, function()
+		cog.ImageColor3 = Look.WordColor("Body")
+	end)
 
 	local drawer = Instance.new("Frame")
 	drawer.Name = "SettingsDrawer"
 	drawer.AnchorPoint = Vector2.new(1, 0)
 	drawer.Position = UDim2.new(1, -10, 0, 58)
 	HudScale.Attach(drawer, 0.82)
-	drawer.BackgroundColor3 = COLOR_BG
-	drawer.BackgroundTransparency = 0.08
-	drawer.BorderSizePixel = 0
 	drawer.Visible = false
 	drawer.Active = true
 	-- Above the minimap, which is in the same corner.
 	local over = Instance.new("ScreenGui")
+	over.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	over.Name = "SettingsHud"
 	over.ResetOnSpawn = false
 	over.DisplayOrder = 12
@@ -302,44 +185,57 @@ function HudController:_buildSettings(parent: ScreenGui)
 	over.Parent = parent.Parent
 	self._settingsGui = over
 	drawer.Parent = over
-	addCorner(drawer, 12)
-	addStroke(drawer, COLOR_CYAN, 1.5, 0.45)
+	Look.Dress(drawer, "Info")
 
 	local header = Instance.new("TextLabel")
-	header.Position = UDim2.fromOffset(14, 10)
-	header.Size = UDim2.new(1, -28, 0, 24)
+	header.Position = UDim2.fromOffset(24, 14)
+	header.Size = UDim2.new(1, -48, 0, 28)
 	header.BackgroundTransparency = 1
-	header.Font = Enum.Font.GothamBlack
 	header.TextXAlignment = Enum.TextXAlignment.Left
-	header.TextSize = 14
-	header.TextColor3 = COLOR_CYAN
+	header.TextSize = 24
+	Look.Write(header, "Title")
 	header.Text = "SETTINGS"
 	header.Parent = drawer
 
-	local function makeToggle(y: number, labelText: string): TextButton
+	-- Yellow is on, grey is off, and red wants a second press.
+	local function makeToggle(
+		row: number,
+		icon: string,
+		labelText: string
+	): (TextButton, (color: Color3) -> ())
 		local btn = Instance.new("TextButton")
-		btn.Position = UDim2.fromOffset(14, y)
-		btn.Size = UDim2.new(1, -28, 0, 36)
-		btn.BackgroundColor3 = COLOR_PANEL
-		btn.BorderSizePixel = 0
-		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 13
-		btn.TextColor3 = COLOR_TEXT
+		btn.Position = UDim2.fromOffset(20, 50 + (row - 1) * 48)
+		btn.Size = UDim2.new(1, -40, 0, 44)
+		btn.FontFace = Face.Strong
+		btn.TextSize = 17
+		btn.TextXAlignment = Enum.TextXAlignment.Left
 		btn.Text = labelText
 		btn.Parent = drawer
-		addCorner(btn, 8)
-		return btn
+		local skin = Look.Dress(btn, "Button", C.Yellow)
+		local words = skin.words :: TextLabel
+		words.Position = UDim2.fromOffset(52, 0)
+		words.Size = UDim2.new(1, -60, 1, -3)
+		local picture = Look.Icon(btn, icon, 26, C.Ink)
+		picture.Position = UDim2.new(0, 15, 0.5, -15)
+		local function tint(color: Color3)
+			skin.Tint(color)
+			btn.TextColor3 = Look.On(color)
+			picture.ImageColor3 = Look.On(color)
+		end
+		tint(C.Yellow)
+		return btn, tint
 	end
 
-	local reducedBtn = makeToggle(40, "Fewer flashes: OFF")
+	local reducedBtn, tintReduced = makeToggle(1, "Boom", "Fewer flashes: OFF")
 	reducedBtn.Activated:Connect(function()
 		self._reducedEffects = not self._reducedEffects
 		player:SetAttribute("ReducedEffects", self._reducedEffects)
 		reducedBtn.Text = `Fewer flashes: {if self._reducedEffects then "ON" else "OFF"}`
-		reducedBtn.TextColor3 = if self._reducedEffects then COLOR_CYAN else COLOR_TEXT
+		tintReduced(if self._reducedEffects then C.Yellow else C.Steel)
 	end)
+	tintReduced(C.Steel)
 
-	local volBtn = makeToggle(84, "Sound: 100%")
+	local volBtn, tintVolume = makeToggle(2, "Sound", "Sound: 100%")
 	volBtn.Activated:Connect(function()
 		self._sfxVolume = if self._sfxVolume == 1
 			then 0.5
@@ -349,33 +245,33 @@ function HudController:_buildSettings(parent: ScreenGui)
 		volBtn.Text = if self._sfxVolume == 0
 			then "Sound: OFF"
 			else `Sound: {math.round(self._sfxVolume * 100)}%`
+		tintVolume(if self._sfxVolume == 0 then C.Steel else C.Yellow)
 	end)
 
-	local guideBtn = makeToggle(128, "Show me what to do: ON")
+	local guideBtn, tintGuide = makeToggle(3, "Look", "Show me what to do: ON")
 	guideBtn.Activated:Connect(function()
 		local off = player:GetAttribute("GuideOff") ~= true
 		player:SetAttribute("GuideOff", off)
 		guideBtn.Text = `Show me what to do: {if off then "OFF" else "ON"}`
-		guideBtn.TextColor3 = if off then COLOR_MUTED else COLOR_TEXT
+		tintGuide(if off then C.Steel else C.Yellow)
 	end)
 
 	local controlsLabel = Instance.new("TextLabel")
 	controlsLabel.Name = "ControlsSummary"
-	controlsLabel.Position = UDim2.fromOffset(14, 262)
-	controlsLabel.Size = UDim2.new(1, -28, 0, 60)
+	controlsLabel.Position = UDim2.fromOffset(24, 298)
+	controlsLabel.Size = UDim2.new(1, -48, 0, 66)
 	controlsLabel.BackgroundTransparency = 1
-	controlsLabel.Font = Enum.Font.GothamMedium
 	controlsLabel.TextWrapped = true
 	controlsLabel.TextXAlignment = Enum.TextXAlignment.Left
 	controlsLabel.TextYAlignment = Enum.TextYAlignment.Top
-	controlsLabel.TextSize = 11
-	controlsLabel.TextColor3 = COLOR_MUTED
+	controlsLabel.TextSize = 13
+	Look.Write(controlsLabel, "Quiet")
 	controlsLabel.Text = getControlsSummary()
 	controlsLabel.Parent = drawer
 	-- A phone has no room for it, and its buttons say what they do.
 	HudScale.Bind(drawer, function()
 		controlsLabel.Visible = not HudScale.IsCompact()
-		drawer.Size = UDim2.fromOffset(310, if controlsLabel.Visible then 330 else 262)
+		drawer.Size = UDim2.fromOffset(340, if controlsLabel.Visible then 382 else 306)
 	end)
 
 	local function setSettingsOpen(open: boolean)
@@ -411,26 +307,22 @@ function HudController:_buildSettings(parent: ScreenGui)
 			end
 		end),
 	}
-	local tutorialBtn = makeToggle(172, "How to play")
+	local tutorialBtn = makeToggle(4, "Person", "How to play")
 	tutorialBtn.Activated:Connect(function()
 		setSettingsOpen(false)
 		TutorialController.Open()
 	end)
 
 	-- A way out that does not mean leaving the game. Asked twice, as it cannot be undone.
-	local leaveBtn = makeToggle(216, "Leave the battle")
+	local leaveBtn, tintLeave = makeToggle(5, "Exit", "Leave the battle")
 	local leaveAskedAt = -math.huge
 	local function describeLeave()
 		local canLeave = player:GetAttribute("RoundActive") == true
 			and not PlayerRole.IsSpectator(player)
 		local asked = os.clock() - leaveAskedAt < LEAVE_ASK_SECONDS
 		leaveBtn.Active = canLeave
-		leaveBtn.AutoButtonColor = canLeave
 		leaveBtn.Selectable = canLeave
-		leaveBtn.TextColor3 = if not canLeave
-			then COLOR_MUTED
-			elseif asked then COLOR_RED
-			else COLOR_TEXT
+		tintLeave(if not canLeave then C.Steel elseif asked then C.Red else C.Yellow)
 		leaveBtn.Text = if not canLeave
 			then "You are in the lobby"
 			elseif asked then "Sure? Press again to leave"
@@ -482,59 +374,60 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	card.Name = name
 	-- High up, so the pads and whoever is walking to them stay in view.
 	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.Position = UDim2.new(0.5, 0, 0, 62)
-	card.Size = UDim2.new(0.8, 0, 0, 250)
-	card.BackgroundColor3 = COLOR_BG
-	card.BackgroundTransparency = 0.08
-	card.BorderSizePixel = 0
+	card.Size = UDim2.fromOffset(560, 330)
 	card.Visible = false
 	card.Parent = parent
-	addCorner(card, 16)
-	addStroke(card, accent, 2.5, 0.2)
-	HudScale.Attach(card, 0.72)
+	Look.Dress(card, "Ink")
+	HudScale.Attach(card, 0.68)
 	HudScale.Bind(card, function()
 		-- Just under the top bar, which grows on a television.
-		card.Position = UDim2.new(0.5, 0, 0, if HudScale.Get(1) > 1 then 76 else 62)
+		card.Position = UDim2.new(0.5, 0, 0, 122 * HudScale.Get(0.68))
 	end)
-
-	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(480, 250)
-	constraint.Parent = card
+	-- Whoever won it leaves their mark across the top.
+	local scratches = Look.Shape(card, "Scratches", accent)
+	scratches.AnchorPoint = Vector2.new(0.5, 0.5)
+	scratches.Position = UDim2.fromOffset(280, 34)
+	scratches.Size = UDim2.fromOffset(600, 116)
+	scratches.ZIndex = 1
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
-	title.Position = UDim2.fromOffset(18, 16)
-	title.Size = UDim2.new(1, -36, 0, 34)
+	title.Position = UDim2.fromOffset(18, -4)
+	title.Size = UDim2.new(1, -36, 0, 74)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBlack
-	title.TextSize = 24
-	title.TextColor3 = accent
+	title.FontFace = Face.Shout
+	title.TextSize = 62
+	title.TextColor3 = C.Bone
+	title.Rotation = -2
+	title.ZIndex = 2
 	title.Parent = card
+	Look.Outline(title, 6)
 
 	local body = Instance.new("TextLabel")
 	body.Name = "Body"
-	body.Position = UDim2.fromOffset(20, 56)
-	body.Size = UDim2.new(1, -40, 0, 100)
+	body.Position = UDim2.fromOffset(36, 88)
+	body.Size = UDim2.new(1, -72, 0, 126)
 	body.BackgroundTransparency = 1
-	body.Font = Enum.Font.GothamBold
-	body.TextSize = 18
+	body.FontFace = Face.Body
+	body.TextSize = 22
 	body.TextWrapped = true
-	body.TextColor3 = COLOR_TEXT
+	body.TextColor3 = C.Bone
 	body.Parent = card
 
 	local footer = Instance.new("TextLabel")
 	footer.Name = "Footer"
-	footer.Position = UDim2.new(0, 20, 1, -32)
-	footer.Size = UDim2.new(1, -40, 0, 24)
+	footer.Position = UDim2.new(0, 30, 1, -46)
+	footer.Size = UDim2.new(1, -60, 0, 24)
 	footer.BackgroundTransparency = 1
-	footer.Font = Enum.Font.GothamMedium
-	footer.TextSize = 13
-	footer.TextColor3 = COLOR_MUTED
+	footer.FontFace = Face.Body
+	footer.TextSize = 16
+	footer.TextColor3 = C.Ash
 	footer.Parent = card
 
 	return {
 		frame = card,
 		title = title,
+		scratches = scratches,
 		body = body,
 		footer = footer,
 	}
@@ -547,6 +440,7 @@ function HudController:Start()
 	player:SetAttribute("GuideOff", false)
 
 	local screenGui = Instance.new("ScreenGui")
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Name = "CitybreakersHud"
 	screenGui.ResetOnSpawn = false
 	screenGui.IgnoreGuiInset = false
@@ -555,9 +449,9 @@ function HudController:Start()
 	screenGui.Parent = player:WaitForChild("PlayerGui")
 	self._screenGui = screenGui
 
-	local topBar = self:_buildTopBar(screenGui)
+	local topBar = RoundHud.New(screenGui)
 	local controlsLabel = self:_buildSettings(screenGui)
-	local resultsCard = self:_buildOverlayCard(screenGui, "ResultsCard", COLOR_AMBER)
+	local resultsCard = self:_buildOverlayCard(screenGui, "ResultsCard", C.Yellow)
 
 	local again = UiKit.KeyButton(
 		resultsCard.frame,
@@ -565,12 +459,13 @@ function HudController:Start()
 		"PLAY AGAIN",
 		Enum.KeyCode.Return,
 		Enum.KeyCode.ButtonY,
-		COLOR_CYAN,
+		C.Yellow,
 		QueueController.PlayAgain
 	)
 	again.button.AnchorPoint = Vector2.new(0.5, 1)
-	again.button.Position = UDim2.new(0.5, 0, 1, -40)
-	again.button.Size = UDim2.fromOffset(220, 46)
+	again.button.Position = UDim2.new(0.5, 0, 1, -52)
+	again.button.Size = UDim2.fromOffset(260, 58)
+	again.button.TextSize = 26
 
 	self._preferredInputConnection = InputKind.Changed:Connect(function()
 		controlsLabel.Text = getControlsSummary()
@@ -592,16 +487,8 @@ function HudController:Start()
 			self._finaleFocus = if focus and Realm.Has(focus) then focus else nil
 			self._finaleStartedAt = os.clock()
 		end
-		if snapshot.phase == "Active" then
-			resultsCard.frame.Visible = false
-			-- The kaiju has nothing to wait for.
-			local isFight = snapshot.stage == "Siege" or PlayerRole.IsKaiju(player)
-			topBar.stageLabel.Text = if isFight then "FIGHT" else "PREPARE"
-			topBar.stageLabel.TextColor3 = if isFight then COLOR_RED else COLOR_AMBER
-		elseif snapshot.phase == "Results" then
+		if snapshot.phase == "Results" then
 			resultsCard.frame.Visible = true
-			topBar.stageLabel.Text = "RESULTS"
-			topBar.stageLabel.TextColor3 = COLOR_AMBER
 			local winner = snapshot.winnerTeam or "None"
 			local wasKaiju = snapshot.kaijuUserId == player.UserId
 			local side = if winner == "Kaiju" then "THE KAIJU" else "THE COMMANDERS"
@@ -610,10 +497,10 @@ function HudController:Start()
 			elseif tookPart(snapshot) then
 				local won = (winner == "Kaiju") == wasKaiju
 				resultsCard.title.Text = if won then "YOU WON!" else `{side} WON`
-				resultsCard.title.TextColor3 = if won then COLOR_CYAN else COLOR_AMBER
+				resultsCard.scratches.ImageColor3 = if won then C.Yellow else C.Red
 			else
 				resultsCard.title.Text = `{side} WON`
-				resultsCard.title.TextColor3 = COLOR_AMBER
+				resultsCard.scratches.ImageColor3 = if winner == "Kaiju" then C.Red else C.Yellow
 			end
 			local lines = { snapshot.winReason or "" }
 			if snapshot.mvpCallouts then
@@ -635,7 +522,7 @@ function HudController:Start()
 			if snapshot.notice then
 				table.insert(lines, snapshot.notice)
 			end
-			LocaleFit.SetTextSize(resultsCard.body, if #lines > 3 then 15 else 17)
+			LocaleFit.SetTextSize(resultsCard.body, if #lines > 3 then 18 else 22)
 			for index, line in lines do
 				lines[index] = Say(line)
 			end
@@ -643,92 +530,7 @@ function HudController:Start()
 		else
 			resultsCard.frame.Visible = false
 		end
-		-- In the lobby there is nothing to time and nobody to keep an eye on.
-		local playing = snapshot.phase == "Active" or snapshot.phase == "Results"
-		topBar.frame.Visible = playing
-
-		local cores = snapshot.coreSnapshots or {}
-		local isRuin = GameMode.IsRuin()
-		topBar.coreGauge.Visible = snapshot.phase == "Active" and #cores > 0
-		if topBar.coreGauge.Visible then
-			local coreShare = 0
-			local coreColor = COLOR_CYAN
-			if PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
-				local broken = 0
-				local hit = nil
-				local now = os.clock()
-				for _, core in cores do
-					broken += if core.state == "Destroyed" then 1 else 0
-					local before = self._coreHealth[core.cityId]
-					-- Of both, so that a station that falls counts as a blow as well.
-					local health = core.health + (if core.power then core.power.health else 0)
-					if before and health < before - 0.01 then
-						self._coreHitAt[core.cityId] = now
-					end
-					self._coreHealth[core.cityId] = health
-					local hitAt = self._coreHitAt[core.cityId]
-					if hitAt and now - hitAt < CORE_HIT_SECONDS and core.state ~= "Destroyed" then
-						hit = core
-					end
-				end
-				if hit then
-					-- The one being broken right now, so every blow is seen to count.
-					local target = hit.power or hit
-					coreShare = math.clamp(target.health / math.max(1, target.maxHealth), 0, 1)
-					topBar.coreLabel.Text = `{if hit.power
-						then "POWER STATION"
-						else string.upper(hit.displayName)}: {math.ceil(coreShare * 100)}%`
-					coreColor = COLOR_AMBER
-				else
-					topBar.coreLabel.Text = if isRuin
-						then `CITIES FLATTENED: {broken}/{#cores}`
-						else `CORES BROKEN: {broken}/{#cores}`
-					coreShare = broken / #cores
-					coreColor = if broken > 0 then COLOR_AMBER else COLOR_CYAN
-				end
-			else
-				local assignedId = player:GetAttribute("AssignedCityId")
-				local core = cores[1]
-				for _, candidate in cores do
-					if candidate.cityId == assignedId then
-						core = candidate
-						break
-					end
-				end
-				if core.state == "Destroyed" then
-					topBar.coreLabel.Text = if isRuin then "YOUR CITY: LOST" else "YOUR CORE: LOST"
-					coreColor = COLOR_RED
-				else
-					-- A city that has to come down whole has a power station like any other.
-					local target = if core.power and not isRuin then core.power else core
-					coreShare = math.clamp(target.health / math.max(1, target.maxHealth), 0, 1)
-					topBar.coreLabel.Text = `{if isRuin
-						then "YOUR CITY"
-						elseif core.power then "POWER STATION"
-						else "YOUR CORE"}: {math.ceil(coreShare * 100)}%`
-					coreColor = if coreShare < 0.35
-						then COLOR_RED
-						elseif coreShare < 0.999 then COLOR_AMBER
-						else COLOR_CYAN
-				end
-			end
-			topBar.coreLabel.TextColor3 = coreColor
-			local about = string.match(topBar.coreLabel.Text, "^[^:]*") or ""
-			topBar.coreBar.Set(coreShare, coreColor, about ~= self._coreAbout)
-			self._coreAbout = about
-		end
-
-		local maximum = snapshot.kaijuMaxHealth or 0
-		topBar.hpGauge.Visible = snapshot.phase == "Active" and maximum > 0
-		if topBar.hpGauge.Visible then
-			local frac = math.clamp((snapshot.kaijuHealth or 0) / maximum, 0, 1)
-			topBar.hpBar.Set(frac, COLOR_RED)
-			topBar.hpText.Text = if PlayerRole.IsKaiju(player)
-				then `YOUR HEALTH: {math.ceil(frac * 100)}%`
-				else `{string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)}: {math.ceil(
-					frac * 100
-				)}%`
-		end
+		topBar.Update(snapshot)
 	end
 
 	self._unsubscribeRound = self._roundController:OnChanged(applySnapshot)
@@ -739,10 +541,10 @@ function HudController:Start()
 			return
 		end
 		local remaining = self._roundController:GetRemainingSeconds()
-		topBar.timerLabel.Text = if snapshot.endsAt then formatClock(remaining) else "--:--"
-		topBar.timerLabel.TextColor3 = if snapshot.phase == "Active" and remaining <= 60
-			then COLOR_RED
-			else COLOR_TEXT
+		topBar.SetClock(
+			if snapshot.endsAt then formatClock(remaining) else "--:--",
+			snapshot.phase == "Active" and remaining <= 60
+		)
 
 		if snapshot.phase ~= "Results" then
 			again.SetShown(false)

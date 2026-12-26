@@ -15,6 +15,7 @@ local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -24,17 +25,7 @@ type RoundSnapshot = Types.RoundSnapshot
 
 local player = Players.LocalPlayer
 
-local COLOR_BG = Color3.fromRGB(13, 18, 28)
-local COLOR_PANEL = Color3.fromRGB(22, 32, 48)
-local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
-local COLOR_AMBER = Color3.fromRGB(255, 188, 62)
-local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
-
-local function addCorner(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
-end
+local C, Face = Look.Color, Look.Face
 
 local EvacuationController = {}
 EvacuationController.__index = EvacuationController
@@ -52,6 +43,7 @@ function EvacuationController.new(cityActionRemote: RemoteEvent, roundController
 	self._panel = nil :: Frame?
 	self._listContainer = nil :: Frame?
 	self._buttons = {} :: { [string]: TextButton }
+	self._repairSkin = nil :: Look.Skin?
 	self._repairBtn = nil :: TextButton?
 	self._repairReady = false
 	self._repair = nil :: (() -> ())?
@@ -171,9 +163,10 @@ if GameMode.IsRuin()
 		ready = true
 	end
 	repairBtn.Active = ready
-	repairBtn.AutoButtonColor = ready
 	repairBtn.Text = label
-	repairBtn.TextColor3 = if ready then COLOR_CYAN else Color3.fromRGB(130, 144, 160)
+	repairBtn.TextColor3 = if ready
+		then C.Ink
+		else C.Slate(self._repairSkin :: Look.Skin).Tint(if ready then C.Yellow else C.Steel)
 	self._repairReady = ready
 end
 
@@ -208,16 +201,14 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 			if not btn or not btn.Parent then
 				local newBtn = Instance.new("TextButton")
 				newBtn.Name = `Evac_{core.cityId}`
-				newBtn.Size = UDim2.new(1, 0, 0, 60)
+				newBtn.Size = UDim2.new(1, 0, 0, 64)
 				newBtn.TextWrapped = true
 				newBtn.LineHeight = 1.15
-				newBtn.BackgroundColor3 = COLOR_PANEL
-				newBtn.BorderSizePixel = 0
-				newBtn.Font = Enum.Font.GothamBold
-				newBtn.TextSize = 13
-				newBtn.TextColor3 = COLOR_TEXT
+				newBtn.FontFace = Face.Plate
+				newBtn.TextSize = 18
+				newBtn.TextColor3 = C.Ink
 				newBtn.Parent = container
-				addCorner(newBtn, 8)
+				Look.Dress(newBtn, "Plate", C.Yellow)
 				local targetCityId = core.cityId
 				newBtn.Activated:Connect(function()
 					self._remote:FireServer({
@@ -232,7 +223,7 @@ function EvacuationController:_rebuildButtons(snapshot: RoundSnapshot?)
 			local share = math.ceil(core.health / math.max(1, core.maxHealth) * 100)
 			btn.Text =
 				`JOIN {string.upper(core.displayName)}  ({share}%)\n{CityCoreContract.PerkLabel[core.perk] or ""}`
-			y += 66
+			y += 70
 		end
 	end
 	for cityId, btn in self._buttons do
@@ -251,6 +242,7 @@ end
 
 function EvacuationController:Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "EvacuationMapGui"
 	gui.ResetOnSpawn = false
 	-- Over the markers: nothing else matters until a city is chosen.
@@ -265,34 +257,26 @@ function EvacuationController:Start()
 	panel.Name = "EvacuationPanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(420, 260)
-	panel.BackgroundColor3 = COLOR_BG
-	panel.BackgroundTransparency = 0.08
-	panel.BorderSizePixel = 0
+	panel.Size = UDim2.fromOffset(460, 300)
 	panel.Visible = false
 	panel.Active = true
 	panel.Parent = gui
-	addCorner(panel, 14)
+	Look.Dress(panel, "Dark")
 	HudScale.Attach(panel, 0.72)
 
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR_AMBER
-	stroke.Thickness = 2
-	stroke.Parent = panel
-
 	local title = Instance.new("TextLabel")
-	title.Position = UDim2.fromOffset(16, 12)
-	title.Size = UDim2.new(1, -32, 0, 28)
+	title.Position = UDim2.fromOffset(24, 18)
+	title.Size = UDim2.new(1, -48, 0, 34)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBlack
-	title.TextSize = 17
-	title.TextColor3 = COLOR_AMBER
+	title.FontFace = Face.Plate
+	title.TextSize = 26
+	title.TextColor3 = C.Yellow
 	title.Text = "CITY LOST! PICK A NEW ONE"
 	title.Parent = panel
 
 	local container = Instance.new("Frame")
-	container.Position = UDim2.fromOffset(16, 48)
-	container.Size = UDim2.new(1, -32, 1, -60)
+	container.Position = UDim2.fromOffset(24, 62)
+	container.Size = UDim2.new(1, -48, 1, -82)
 	container.BackgroundTransparency = 1
 	container.Parent = panel
 
@@ -304,23 +288,20 @@ function EvacuationController:Start()
 	repairBtn.AnchorPoint = Vector2.new(1, 0)
 	repairBtn.Position = UDim2.new(1, -12, 0, 220)
 	repairBtn.Size = UDim2.fromOffset(196, 44)
-	repairBtn.BackgroundColor3 = COLOR_PANEL
-	repairBtn.BackgroundTransparency = 0.14
-	repairBtn.BorderSizePixel = 0
-	repairBtn.Font = Enum.Font.GothamBlack
-	repairBtn.TextSize = 11
-	repairBtn.TextColor3 = COLOR_CYAN
+	repairBtn.FontFace = Face.Plate
+	repairBtn.TextSize = 15
+	repairBtn.TextColor3 = C.Ink
 	repairBtn.Visible = false
 	repairBtn.Parent = gui
+	self._repairSkin = Look.Dress(repairBtn, "Plate", C.Yellow)
 	HudScale.Bind(repairBtn, function()
 		-- Hangs below the minimap, which shrinks on a phone.
 		local top = 72 + math.round(148 * HudScale.Get(0.6))
 		-- There, it has to stop short of the FIRE button too.
 		local isCompact = HudScale.IsCompact()
 		repairBtn.Position = UDim2.new(1, -12, 0, if isCompact then top - 6 else top)
-		repairBtn.Size = UDim2.fromOffset(196, if isCompact then 36 else 44)
+		repairBtn.Size = UDim2.fromOffset(196, if isCompact then 42 else 52)
 	end)
-	addCorner(repairBtn, 10)
 	local function repair()
 		local cityId = player:GetAttribute("AssignedCityId")
 		if self._repairReady and type(cityId) == "string" and cityId ~= "" then

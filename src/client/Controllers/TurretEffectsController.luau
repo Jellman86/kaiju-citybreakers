@@ -22,6 +22,8 @@ type TracerEntry = {
 	active: boolean,
 	-- A flak shell, which goes off at the end of it.
 	bursts: boolean,
+	-- Strikes sparks off whatever it hits.
+	sparks: boolean,
 }
 
 -- The rest of the bullets in a burst the server counts as one shot.
@@ -34,6 +36,8 @@ type VolleyEntry = {
 	left: number,
 	nextAt: number,
 	gap: number,
+	-- The gunship it comes from, for a burst from under its nose.
+	ship: BasePart?,
 }
 
 type FlashEntry = { part: Part, light: PointLight, expiresAt: number }
@@ -127,6 +131,12 @@ local STRAY = 0.013
 -- Nobody can make out single bullets from further than this.
 local VOLLEY_DISTANCE = 700
 local TRACER_LENGTH = 15
+-- A gunship's gun: a burst of thick, hot rounds, as its pilot sees them from right behind,
+-- where a single thin one is a dot against the sky.
+local CHAIN_ROUNDS = 4
+local CHAIN_GAP = 0.05
+local CHAIN_WIDTH = 1.15
+local CHAIN_COLOR = Color3.fromRGB(255, 206, 64)
 local LOOK_SECONDS = 0.5
 local FLASH_SECONDS = 0.055
 -- Hits on the ground and on the kaiju kick up a little dust, but not every shot
@@ -144,6 +154,7 @@ local EFFECTS = table.freeze({
 	Bullet = true,
 	Minigun = true,
 	Flak = true,
+	Chain = true,
 	CannonShell = true,
 	Rocket = true,
 })
@@ -289,6 +300,7 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 			startedAt = 0,
 			active = false,
 			bursts = false,
+			sparks = false,
 		})
 	end
 	for _ = 1, MAXIMUM_FLASHES do
@@ -465,17 +477,8 @@ function TurretEffectsController:_fireFrom(entry: AimEntry?, fallback: Vector3):
 		return tip
 	end
 
-	local flash = self._flashes[self._nextFlash]
-	self._nextFlash = self._nextFlash % #self._flashes + 1
 	local size = entry.shape.flash * (0.85 + math.random() * 0.3)
-	flash.part.Color = tintOf(entry) or FLASH_COLOR
-	flash.part.Size = Vector3.new(size, size, size * 1.9)
-	flash.light.Color = flash.part.Color
-	flash.light.Range = 8 + size * 1.6
-	flash.part.CFrame = CFrame.lookAt(tip, tip + entry.direction) * CFrame.new(0, 0, -size * 0.7)
-	flash.part.Transparency = 0.3
-	flash.part.Parent = workspace
-	flash.expiresAt = os.clock() + FLASH_SECONDS
+	self:_flash(tip, entry.direction, size, tintOf(entry) or FLASH_COLOR)
 	return tip
 end
 
@@ -662,6 +665,62 @@ function TurretEffectsController:_showLock(payload: any)
 	self._lockByTurretId[turretId] = entry
 end
 
+-- Where a gunship is on this screen, which for its own pilot is ahead of the server.
+local ships = {} :: { [string]: BasePart }
+local function shipPart(id: any): BasePart?
+	if type(id) ~= "string" then
+		return nil
+	end
+	local known = ships[id]
+	if known and known:IsDescendantOf(workspace) then
+		return known
+	end
+	ships[id] = nil :: any
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		if model:GetAttribute(VehicleContract.Attribute.Id) == id and model:IsA("Model") then
+			local root = model.PrimaryPart
+			if root then
+				ships[id] = root
+			end
+			return root
+		end
+	end
+	return nil
+end
+
+function TurretEffectsController:_flash(
+	tip: Vector3,
+	direction: Vector3,
+	size: number,
+	color: Color3
+)
+	local flash = self._flashes[self._nextFlash]
+	self._nextFlash = self._nextFlash % #self._flashes + 1
+	flash.part.Color = color
+	flash.part.Size = Vector3.new(size, size, size * 1.9)
+	flash.light.Color = color
+	flash.light.Range = 8 + size * 1.6
+	flash.part.CFrame = CFrame.lookAt(tip, tip + direction) * CFrame.new(0, 0, -size * 0.7)
+	flash.part.Transparency = 0.3
+	flash.part.Parent = workspace
+	flash.expiresAt = os.clock() + FLASH_SECONDS
+end
+
+-- One barrel each side of the nose, turn about.
+function TurretEffectsController:_chainMuzzle(volley: VolleyEntry): Vector3
+	local ship = volley.ship
+	if not ship then
+		return volley.origin
+	end
+	local size = ship.Size
+	local side = if volley.left % 2 == 0 then 1 else -1
+	local tip = ship.CFrame:PointToWorldSpace(
+		Vector3.new(side * math.min(2.4, size.X * 0.4), -size.Y * 0.35, -size.Z * 0.5)
+	)
+	self:_flash(tip, (volley.target - tip).Unit, 3.4, CHAIN_COLOR)
+	return tip
+end
+
 function TurretEffectsController:_showHitscan(payload: any)
 	local origin = payload.origin
 	local target = payload.target
@@ -670,7 +729,7 @@ function TurretEffectsController:_showHitscan(payload: any)
 	if
 		not isFiniteVector3(origin)
 		or not isFiniteVector3(target)
-		or (effect ~= "Bullet" and effect ~= "Minigun" and effect ~= "Flak")
+		or (effect ~= "Bullet" and effect ~= "Minigun" and effect ~= "Flak" and effect ~= "Chain")
 		or not isValidTeam(ownerTeam)
 	then
 		return
@@ -678,10 +737,17 @@ function TurretEffectsController:_showHitscan(payload: any)
 	self:_cancelLock(payload.turretId)
 	local aim = self:_aimOf(payload.turretId)
 	local heavy = effect == "Minigun" and aim ~= nil and aim.profile.Tier > 1
-	Sfx.Play(if heavy then "MinigunHeavy" else effect, origin)
+	Sfx.Play(
+		if heavy then "MinigunHeavy" elseif effect == "Chain" then "Minigun" else effect,
+		origin
+	)
 	local camera = workspace.CurrentCamera
 	local isNear = camera ~= nil and (camera.CFrame.Position - origin).Magnitude < VOLLEY_DISTANCE
-	local rounds = if aim and isNear then aim.profile.Rounds else 1
+	local chain = effect == "Chain"
+	local rounds = if not isNear then 1 elseif aim then aim.profile.Rounds else 1
+	if chain and isNear then
+		rounds = CHAIN_ROUNDS
+	end
 	local volley: VolleyEntry = {
 		aim = aim,
 		effect = effect,
@@ -690,7 +756,11 @@ function TurretEffectsController:_showHitscan(payload: any)
 		target = target,
 		left = rounds,
 		nextAt = 0,
-		gap = if aim then aim.profile.FireIntervalSeconds / rounds else 0,
+		gap = if chain
+			then CHAIN_GAP
+			elseif aim then aim.profile.FireIntervalSeconds / rounds
+			else 0,
+		ship = if chain then shipPart(payload.vehicleId) else nil,
 	}
 	self:_fireBullet(volley)
 	if rounds > 1 then
@@ -702,12 +772,15 @@ end
 
 function TurretEffectsController:_fireBullet(volley: VolleyEntry)
 	local effect = volley.effect
-	local origin = self:_fireFrom(volley.aim, volley.origin)
+	local chain = effect == "Chain"
+	local origin = if chain
+		then self:_chainMuzzle(volley)
+		else self:_fireFrom(volley.aim, volley.origin)
 	local offset = volley.target - origin
 	if offset.Magnitude < 1 or offset.Magnitude > 700 then
 		return
 	end
-	if effect == "Minigun" or effect == "Flak" then
+	if effect == "Minigun" or effect == "Flak" or chain then
 		local stray = offset.Magnitude * (if effect == "Flak" then STRAY * 2 else STRAY)
 		offset += Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * stray
 	end
@@ -720,10 +793,16 @@ function TurretEffectsController:_fireBullet(volley: VolleyEntry)
 	entry.active = true
 	entry.bursts = effect == "Flak"
 	entry.part.Color = tintOf(volley.aim)
-		or if effect == "Minigun"
-			then Color3.fromRGB(255, 226, 120)
+		or if chain
+			then CHAIN_COLOR
+			elseif effect == "Minigun" then Color3.fromRGB(255, 226, 120)
 			else TEAM_COLORS[volley.ownerTeam]
-	local width = if effect == "Minigun" then 0.45 elseif effect == "Flak" then 1.1 else 0.7
+	entry.sparks = chain
+	local width = if chain
+		then CHAIN_WIDTH
+		elseif effect == "Minigun" then 0.45
+		elseif effect == "Flak" then 1.1
+		else 0.7
 	entry.part.Size = Vector3.new(width, width, 1)
 	entry.part.Transparency = 0.05
 end
@@ -768,6 +847,14 @@ function TurretEffectsController:_renderTracer(entry: TracerEntry, now: number)
 			flakBurst(entry.origin + entry.direction * entry.distance)
 		elseif now >= self._nextPuffAt then
 			self._nextPuffAt = now + HIT_PUFF_SPACING
+			if entry.sparks then
+				CombatVisuals.Sparks(
+					entry.origin + entry.direction * entry.distance,
+					CHAIN_COLOR,
+					7,
+					26
+				)
+			end
 			DustPool.Burst(CFrame.new(entry.origin + entry.direction * entry.distance), {
 				count = 2,
 				size = 3.2,

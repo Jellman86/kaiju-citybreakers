@@ -9,15 +9,16 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local HudScale = require(script.Parent.HudScale)
+local Look = require(script.Parent.Look)
 local PanelState = require(script.Parent.PanelState)
 local Realm = require(script.Parent.World.Realm)
 local ScreenMarker = require(script.Parent.ScreenMarker)
 
 local MarkerLayer = {}
 
-local rgb = Color3.fromRGB
-local INK = rgb(13, 18, 28)
-local TEXT = rgb(241, 245, 249)
+-- A pin with a picture of what it stands for, and its name and distance under it.
+local PIN = Vector2.new(42, 51)
+local HEIGHT = 70
 local GAP = 5
 -- Two labels for things this close together are about the same thing.
 local SAME_PLACE = 45
@@ -34,18 +35,24 @@ export type Request = {
 	text: string,
 	color: Color3,
 	priority: number,
-	-- Filled with its colour, for the few that matter most.
-	solid: boolean?,
+	icon: string,
+	-- Drawn larger, for the few that matter most.
+	big: boolean?,
 	distance: number?,
 }
 type Label = {
 	request: Request?,
 	frame: Frame,
 	scale: UIScale,
-	stroke: UIStroke,
-	arrow: TextLabel,
+	pin: ImageLabel,
+	icon: ImageLabel,
+	-- Which shape and picture it has now.
+	drawn: string,
+	arrow: ImageLabel,
+	line: Frame,
 	text: TextLabel,
 	range: TextLabel,
+	outlines: { UIStroke },
 	-- How far it has been moved out of another's way.
 	shift: number,
 	shown: boolean,
@@ -58,15 +65,16 @@ local gui: ScreenGui? = nil
 local fixed = {} :: { GuiObject }
 local sightsAt: (() -> Vector2)? = nil
 
-local function word(parent: Instance, name: string, order: number, size: number): TextLabel
+local function word(parent: Instance, name: string, order: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name
 	label.LayoutOrder = order
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.Size = UDim2.fromScale(0, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = size
+	label.FontFace = Look.Face.Plate
+	label.TextSize = 16
+	label.TextColor3 = Look.Color.White
 	label.Text = ""
 	label.Parent = parent
 	return label
@@ -76,42 +84,54 @@ local function create(id: string, parent: Instance): Label
 	local frame = Instance.new("Frame")
 	frame.Name = id
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.AutomaticSize = Enum.AutomaticSize.X
-	frame.Size = UDim2.fromOffset(0, 28)
-	frame.BorderSizePixel = 0
+	frame.Size = UDim2.fromOffset(PIN.X, HEIGHT)
+	frame.BackgroundTransparency = 1
 	frame.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 1.5
-	stroke.Parent = frame
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = frame
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	local pin = Look.Shape(frame, "PinSquare")
+	pin.Name = "Pin"
+	pin.AnchorPoint = Vector2.new(0.5, 0)
+	pin.Position = UDim2.fromScale(0.5, 0)
+	pin.Size = UDim2.fromOffset(PIN.X, PIN.Y)
+	local icon = Look.Icon(pin, "Flag", 26)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromOffset(PIN.X / 2, PIN.X / 2 - 1)
+	local arrow = Look.Shape(frame, "Chevron")
+	arrow.Name = "Arrow"
+	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	arrow.Size = UDim2.fromOffset(24, 24)
+	local line = Instance.new("Frame")
+	line.Name = "Line"
+	line.AnchorPoint = Vector2.new(0.5, 1)
+	line.Position = UDim2.fromScale(0.5, 1)
+	line.AutomaticSize = Enum.AutomaticSize.X
+	line.Size = UDim2.fromOffset(0, 18)
+	line.BackgroundTransparency = 1
+	line.Parent = frame
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 7)
-	list.Parent = frame
-	local scale = Instance.new("UIScale")
-	scale.Parent = frame
-	local label: Label = {
+	list.Padding = UDim.new(0, 6)
+	list.Parent = line
+	local text, range = word(line, "Text", 1), word(line, "Range", 2)
+	frame.Parent = parent
+	return {
 		request = nil,
 		frame = frame,
 		scale = scale,
-		stroke = stroke,
-		arrow = word(frame, "Arrow", 1, 16),
-		text = word(frame, "Text", 2, 12),
-		range = word(frame, "Range", 3, 12),
+		pin = pin,
+		icon = icon,
+		drawn = "",
+		arrow = arrow,
+		line = line,
+		text = text,
+		range = range,
+		outlines = { Look.Outline(text, 2.5), Look.Outline(range, 2.5) },
 		shift = 0,
 		shown = false,
 	}
-	label.range.Font = Enum.Font.GothamBold
-	frame.Parent = parent
-	return label
 end
 
 function MarkerLayer.Show(id: string, request: Request)
@@ -145,12 +165,10 @@ function MarkerLayer.Hide(id: string)
 	end
 end
 
-local function write(label: TextLabel, words: string, color: Color3, transparency: number)
+local function write(label: TextLabel, words: string)
 	if label.Text ~= words then
 		label.Text = words
 	end
-	label.TextColor3 = color
-	label.TextTransparency = transparency
 end
 
 type Rect = { x: number, y: number, w: number, h: number }
@@ -204,7 +222,10 @@ local function layout(dt: number)
 	if not layer or not camera then
 		return
 	end
-	local open = not PanelState.IsOpen() and player:GetAttribute("NeedsEvacuation") ~= true
+	local open = not PanelState.IsOpen()
+		and player:GetAttribute("NeedsEvacuation") ~= true
+		and player:GetAttribute(PanelState.CardsUp) ~= true
+		and player:GetAttribute(PanelState.Scene) ~= true
 	if layer.Enabled ~= open then
 		layer.Enabled = open
 	end
@@ -269,8 +290,9 @@ local function layout(dt: number)
 			end
 		end
 		local placement = ScreenMarker.Place(layer, camera, request.world)
-		local width = math.max(60, label.frame.AbsoluteSize.X)
-		local height = 28 * size
+		local scale = size * (if request.big then 1.15 else 1)
+		local width = math.max(PIN.X * scale, label.line.AbsoluteSize.X)
+		local height = HEIGHT * scale
 		local x, y = placement.position.X, placement.position.Y
 		local room = if repeated or index > (if compact then MOST - 2 else MOST)
 			then nil
@@ -301,38 +323,40 @@ local function layout(dt: number)
 			then label.shift + (shift - label.shift) * math.min(1, dt * 12)
 			else shift
 		label.shown = true
-		label.scale.Scale = size
+		label.scale.Scale = scale
 		label.frame.Position = UDim2.fromOffset(math.round(x), math.round(y + label.shift))
 
 		local off = Vector2.new(x, room) - aim
 		local near = math.max(math.abs(off.X) / sights.X, math.abs(off.Y) / sights.Y)
 		local fade = if near < 1 then 0.55 else 0
-		local solid = request.solid == true
-		local bright = request.color.R * 0.3 + request.color.G * 0.59 + request.color.B * 0.11 > 0.5
-		local ink = if solid and bright then INK else TEXT
-		label.frame.BackgroundColor3 = if solid then request.color else INK
-		label.frame.BackgroundTransparency = math.max(fade, if solid then 0.05 else 0.2)
-		label.stroke.Color = request.color
-		label.stroke.Transparency = math.max(fade, 0.25)
-		-- Up is for straight ahead but above the view, as a kaiju close by is.
-		write(
-			label.arrow,
-			if placement.inside
-				then "▼"
-				elseif placement.direction.Y < -math.abs(placement.direction.X) then "▲"
-				elseif placement.direction.X < 0 then "◀"
-				else "▶",
-			if solid then ink else request.color,
-			fade
-		)
-		write(label.text, request.text, ink, fade)
+		local shape = if Look.Side() == "Kaiju" then "PinRound" else "PinSquare"
+		local drawn = shape .. request.icon
+		if label.drawn ~= drawn then
+			label.drawn = drawn
+			Look.SetShape(label.pin, shape)
+			Look.SetIcon(label.icon, request.icon)
+		end
+		label.pin.ImageColor3 = request.color
+		label.icon.ImageColor3 = Look.On(request.color)
+		label.arrow.ImageColor3 = request.color
+		label.arrow.Visible = not placement.inside
+		if not placement.inside then
+			-- Beside the pin, clear of its name, and turned to what it stands for.
+			local way = placement.direction
+			label.arrow.Position =
+				UDim2.new(0.5, if way.X < 0 then -36 else 36, 0, PIN.X / 2 + way.Y * 8)
+			label.arrow.Rotation = math.deg(math.atan2(way.X, -way.Y))
+		end
+		for _, image in { label.pin, label.icon, label.arrow } do
+			image.ImageTransparency = fade
+		end
+		label.text.TextTransparency, label.range.TextTransparency = fade, fade
+		for _, outline in label.outlines do
+			outline.Transparency = fade
+		end
+		write(label.text, request.text)
 		local distance = request.distance
-		write(
-			label.range,
-			if distance then `{math.round(distance)}m` else "",
-			ink,
-			math.max(fade, 0.2)
-		)
+		write(label.range, if distance then `{math.round(distance)}m` else "")
 		label.range.Visible = distance ~= nil
 		label.frame.Visible = true
 	end
@@ -342,6 +366,7 @@ end
 function MarkerLayer.Start(aimPoint: () -> Vector2)
 	sightsAt = aimPoint
 	local layer = Instance.new("ScreenGui")
+	layer.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	layer.Name = "MarkerHud"
 	layer.ResetOnSpawn = false
 	-- Under everything else: a label is never worth more than a button or a bar.

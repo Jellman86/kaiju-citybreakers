@@ -175,6 +175,7 @@ function WildPlaceController:_draw(eye: Vector3)
 			world = place.center + Vector3.new(0, 44, 0),
 			text = string.upper(place.name),
 			color = GREEN,
+			icon = "Star",
 			priority = MarkerLayer.Priority.Supplies,
 			distance = distance,
 		})

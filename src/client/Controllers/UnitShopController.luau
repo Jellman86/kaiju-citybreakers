@@ -18,6 +18,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -26,21 +27,14 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 
-local rgb = Color3.fromRGB
-local COLOR_BG = rgb(13, 18, 28)
-local COLOR_PANEL = rgb(22, 32, 48)
-local COLOR_CYAN = rgb(53, 225, 211)
-local COLOR_READY = rgb(28, 116, 108)
-local COLOR_AMBER = rgb(255, 186, 62)
-local COLOR_TEXT = rgb(241, 245, 249)
-local COLOR_MUTED = rgb(150, 164, 184)
+local C, Face = Look.Color, Look.Face
 
 local KEY = Enum.KeyCode
 local SHOP = UnitContract.ShopAttribute
 local PAGE = UnitContract.Page
-local PANEL_WIDTH = 430
-local ROW_HEIGHT = 64
-local TOP = 100
+local PANEL_WIDTH = 540
+local ROW_HEIGHT = 80
+local TOP = 116
 local ROWS = 5
 local REFRESH_SECONDS = 0.1
 -- Further than this from both stands and the panel shuts.
@@ -48,6 +42,19 @@ local LEAVE_DISTANCE = UnitContract.ConsoleReach + 8
 local ROW_KEYS = { KEY.One, KEY.Two, KEY.Three, KEY.Four, KEY.Five }
 local function isDeep(): boolean
 	return MapRoster.InPlay().id == "deep"
+end
+
+local UNIT_ICONS: { [string]: string } =
+	table.freeze({ Scout = "Look", Tank = "Tank", SiegeTank = "Tank", Gunship = "Gunship" })
+local WEAPON_ICONS: { [string]: string } = table.freeze({
+	Blaster = "Fire",
+	Longshot = "Look",
+	Launcher = "Rocket",
+	Designator = "Strike",
+})
+
+local function unitIcon(id: string): string
+	return if id == "Gunship" and isDeep() then "Submarine" else UNIT_ICONS[id] or "Tank"
 end
 
 local function tierAdds(tier: number): string?
@@ -72,11 +79,14 @@ type Row = {
 	title: TextLabel,
 	note: TextLabel,
 	button: TextButton,
+	skin: Look.Skin,
+	icon: ImageLabel,
 	press: (() -> ())?,
 }
 -- What one row says and does.
 type Offer = {
 	title: string,
+	icon: string,
 	note: string,
 	button: string,
 	ready: boolean,
@@ -96,7 +106,8 @@ function UnitShopController.new(remote: RemoteEvent, roundController: any)
 		_title = nil :: TextLabel?,
 		_points = nil :: TextLabel?,
 		_footer = nil :: TextLabel?,
-		_tabs = {} :: { [string]: TextButton },
+		_tabs = {} :: { [string]: { button: TextButton, skin: Look.Skin } },
+		_chipSkin = nil :: Look.Skin?,
 		_rows = {} :: { Row },
 		_page = PAGE.Units :: string,
 		_pad = nil :: any,
@@ -105,12 +116,6 @@ function UnitShopController.new(remote: RemoteEvent, roundController: any)
 		_usable = false,
 		_clock = 0,
 	}, UnitShopController)
-end
-
-local function round(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
 end
 
 local function label(
@@ -123,7 +128,7 @@ local function label(
 ): TextLabel
 	local created = Instance.new("TextLabel")
 	created.BackgroundTransparency = 1
-	created.Font = Enum.Font.GothamBold
+	created.FontFace = Face.Strong
 	created.TextSize = size
 	created.TextColor3 = color
 	created.TextXAlignment = Enum.TextXAlignment.Left
@@ -135,19 +140,21 @@ local function label(
 	return created
 end
 
-local function button(parent: Instance, name: string, position: UDim2, extent: UDim2): TextButton
+local function button(
+	parent: Instance,
+	name: string,
+	position: UDim2,
+	extent: UDim2
+): (TextButton, Look.Skin)
 	local created = Instance.new("TextButton")
 	created.Name = name
-	created.Font = Enum.Font.GothamBlack
-	created.TextSize = 13
-	created.TextColor3 = COLOR_TEXT
-	created.BackgroundColor3 = COLOR_PANEL
-	created.BorderSizePixel = 0
+	created.FontFace = Face.Plate
+	created.TextSize = 17
+	created.TextColor3 = C.Ink
 	created.Position = position
 	created.Size = extent
 	created.Parent = parent
-	round(created, 9)
-	return created
+	return created, Look.Dress(created, "Plate", C.White)
 end
 
 local function points(): number
@@ -242,6 +249,7 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 		}, balance)
 		table.insert(offers, {
 			title = UnitContract.Label(unit, MapRoster.InPlay().id),
+			icon = unitIcon(unitId),
 			note = UnitContract.Role(unit, MapRoster.InPlay().id),
 			button = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`,
 			ready = problem == nil,
@@ -254,6 +262,7 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 	local problem = UnitContract.UpgradeProblem(tier, balance)
 	table.insert(offers, {
 		title = if cost then `Upgrade to tier {tier + 1}` else "Factory",
+		icon = "Upgrade",
 		note = tierAdds(tier + 1) or "This factory is as good as it gets",
 		button = if not cost
 			then "TOP TIER"
@@ -285,6 +294,7 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 			}, balance)
 		table.insert(offers, {
 			title = UnitContract.Label(unit, MapRoster.InPlay().id),
+			icon = unitIcon(unitId),
 			note = if free > 0
 				then `{free} of yours {if free == 1 then "is" else "are"} ready. Jump straight in.`
 				elseif owned > 0 then "Yours is taken or still being built"
@@ -317,6 +327,7 @@ function UnitShopController:_weaponOffers(): { Offer }
 		local short = weapon.cost - balance
 		table.insert(offers, {
 			title = weapon.label,
+			icon = WEAPON_ICONS[weapon.id] or "Fire",
 			note = weapon.role,
 			button = if inHand
 				then "IN HAND"
@@ -337,6 +348,7 @@ function UnitShopController:_ruinOffers(): { Offer }
 	return {
 		{
 			title = "Rebuild the factory",
+			icon = "Repair",
 			note = "Make units again from the ruins. Starts at tier 1.",
 			button = if problem
 				then `{UnitContract.DepotCost}\n{problem}`
@@ -372,7 +384,7 @@ function UnitShopController:_refreshChip(shop: Instance?)
 	chip.Text = `{units}/{UnitContract.Capacity[tier]} UNITS {if strike
 		then "ATTACKING"
 		else "GUARDING"}\n{press}: SEND TO {if strike then "GUARD" else "ATTACK"}`
-	chip.TextColor3 = if strike then COLOR_AMBER else COLOR_TEXT
+	(self._chipSkin :: Look.Skin).Tint(if strike then C.Yellow else C.White)
 end
 
 function UnitShopController:_refresh()
@@ -410,10 +422,8 @@ function UnitShopController:_refresh()
 	end
 	for _, tab in TABS do
 		local choice = self._tabs[tab.page]
-		choice.Visible = not lost
-		local chosen = tab.page == self._page
-		choice.BackgroundColor3 = if chosen then COLOR_READY else COLOR_PANEL
-		choice.TextColor3 = if chosen then COLOR_TEXT else COLOR_MUTED
+		choice.button.Visible = not lost
+		choice.skin.Tint(if tab.page == self._page then C.Yellow else C.Steel)
 	end
 	for index, row in self._rows do
 		local offer = offers[index]
@@ -422,9 +432,10 @@ function UnitShopController:_refresh()
 			row.title.Text = offer.title
 			row.note.Text = offer.note
 			row.button.Text = offer.button
-			row.button.BackgroundColor3 = if offer.ready then COLOR_READY else COLOR_PANEL
-			row.button.TextColor3 = if offer.ready then COLOR_TEXT else COLOR_MUTED
-			row.button.AutoButtonColor = offer.ready
+			Look.SetIcon(row.icon, offer.icon)
+			row.icon.ImageColor3 = if offer.ready then C.Ink else C.Slate
+			row.skin.Tint(if offer.ready then C.Yellow else C.Steel)
+			row.button.TextColor3 = if offer.ready then C.Ink else C.Slate
 			row.press = if offer.ready then offer.press else nil
 		else
 			row.press = nil
@@ -447,18 +458,22 @@ function UnitShopController:_press(index: number)
 end
 
 function UnitShopController:_build(gui: ScreenGui)
-	local chip = button(gui, "UnitOrders", UDim2.new(), UDim2.fromOffset(172, 44))
+	local chip = Instance.new("TextButton")
+	chip.Name = "UnitOrders"
 	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.BackgroundColor3 = COLOR_BG
-	chip.BackgroundTransparency = 0.1
-	chip.TextSize = 12
+	chip.Size = UDim2.fromOffset(172, 52)
+	chip.FontFace = Face.Plate
+	chip.TextSize = 16
+	chip.TextColor3 = C.Ink
+	chip.Parent = gui
 	-- A controller's button names are the longest.
 	chip.TextWrapped = false
 	chip.AutomaticSize = Enum.AutomaticSize.X
 	local margin = Instance.new("UIPadding")
-	margin.PaddingLeft = UDim.new(0, 14)
-	margin.PaddingRight = UDim.new(0, 14)
+	margin.PaddingLeft = UDim.new(0, 18)
+	margin.PaddingRight = UDim.new(0, 18)
 	margin.Parent = chip
+	self._chipSkin = Look.Dress(chip, "Plate", C.White)
 	chip.Visible = false
 	HudScale.Attach(chip, 0.75)
 	HudScale.Bind(chip, function()
@@ -475,39 +490,31 @@ function UnitShopController:_build(gui: ScreenGui)
 	panel.Name = "UnitShop"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(PANEL_WIDTH, TOP + ROWS * ROW_HEIGHT + 34)
-	panel.BackgroundColor3 = COLOR_BG
-	panel.BackgroundTransparency = 0.05
-	panel.BorderSizePixel = 0
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, TOP + ROWS * ROW_HEIGHT + 44)
 	panel.Active = true
 	panel.Visible = false
 	panel.Parent = gui
-	round(panel, 14)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR_CYAN
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.45
-	stroke.Parent = panel
-	HudScale.Attach(panel, 0.61)
+	Look.Dress(panel, "Dark")
+	HudScale.Attach(panel, 0.52)
 	self._panel = panel
 
 	self._title =
-		label(panel, "FACTORY", 15, COLOR_CYAN, UDim2.fromOffset(14, 12), UDim2.new(1, -170, 0, 24))
+		label(panel, "FACTORY", 22, C.White, UDim2.fromOffset(24, 18), UDim2.new(1, -230, 0, 30))
 	local balance =
-		label(panel, "0 PTS", 15, COLOR_AMBER, UDim2.new(1, -150, 0, 12), UDim2.fromOffset(92, 24))
+		label(panel, "0 PTS", 22, C.Yellow, UDim2.new(1, -186, 0, 18), UDim2.fromOffset(110, 30))
 	balance.TextXAlignment = Enum.TextXAlignment.Right
 	self._points = balance
-	local close = button(panel, "Close", UDim2.new(1, -50, 0, 4), UDim2.fromOffset(46, 40))
+	local close = button(panel, "Close", UDim2.new(1, -66, 0, 10), UDim2.fromOffset(50, 46))
 	close.Text = "X"
 	close.Activated:Connect(function()
 		self:_setOpen(false)
 	end)
 	for index, tab in TABS do
-		local choice = button(
+		local choice, skin = button(
 			panel,
 			`Tab{tab.page}`,
-			UDim2.new((index - 1) / 3, if index == 1 then 12 else 6, 0, 50),
-			UDim2.new(1 / 3, if index == 2 then -12 else -15, 0, 42)
+			UDim2.new((index - 1) / 3, if index == 1 then 18 elseif index == 2 then 9 else 0, 0, 62),
+			UDim2.new(1 / 3, -18, 0, 46)
 		)
 		choice.Text = tab.title
 		choice.Activated:Connect(function()
@@ -515,35 +522,43 @@ function UnitShopController:_build(gui: ScreenGui)
 			Sfx.Play("Click")
 			self:_refresh()
 		end)
-		self._tabs[tab.page] = choice
+		self._tabs[tab.page] = { button = choice, skin = skin }
 	end
 	for index = 1, ROWS do
 		local frame = Instance.new("Frame")
 		frame.Name = `Row{index}`
-		frame.Position = UDim2.fromOffset(12, TOP + (index - 1) * ROW_HEIGHT)
-		frame.Size = UDim2.new(1, -24, 0, ROW_HEIGHT - 6)
-		frame.BackgroundColor3 = COLOR_PANEL
-		frame.BackgroundTransparency = 0.6
-		frame.BorderSizePixel = 0
+		frame.Position = UDim2.fromOffset(18, TOP + (index - 1) * ROW_HEIGHT)
+		frame.Size = UDim2.new(1, -36, 0, ROW_HEIGHT - 6)
 		frame.Parent = panel
-		round(frame, 10)
+		Look.Dress(frame, "Plate", C.White)
+		local icon = Look.Icon(frame, "Tank", 46, C.Ink)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 14, 0.5, -2)
 		local title =
-			label(frame, "", 16, COLOR_TEXT, UDim2.fromOffset(12, 7), UDim2.new(1, -144, 0, 20))
+			label(frame, "", 20, C.Ink, UDim2.fromOffset(72, 8), UDim2.new(1, -224, 0, 24))
+		title.FontFace = Face.Plate
 		local note =
-			label(frame, "", 12, COLOR_MUTED, UDim2.fromOffset(12, 27), UDim2.new(1, -144, 0, 28))
+			label(frame, "", 15, C.Slate, UDim2.fromOffset(72, 31), UDim2.new(1, -224, 0, 34))
 		note.TextWrapped = true
 		note.TextYAlignment = Enum.TextYAlignment.Top
-		note.Font = Enum.Font.GothamMedium
-		local press = button(frame, "Press", UDim2.new(1, -122, 0, 5), UDim2.new(0, 116, 1, -10))
+		note.FontFace = Face.Body
+		local press, skin =
+			button(frame, "Press", UDim2.new(1, -148, 0, 7), UDim2.new(0, 138, 1, -17))
 		press.Activated:Connect(function()
 			self:_press(index)
 		end)
-		self._rows[index] =
-			{ frame = frame, title = title, note = note, button = press, press = nil }
+		self._rows[index] = {
+			frame = frame,
+			title = title,
+			note = note,
+			button = press,
+			skin = skin,
+			icon = icon,
+			press = nil,
+		}
 	end
-	local footer =
-		label(panel, "", 12, COLOR_MUTED, UDim2.new(0, 14, 1, -30), UDim2.new(1, -28, 0, 22))
-	footer.Font = Enum.Font.GothamMedium
+	local footer = label(panel, "", 16, C.Bone, UDim2.new(0, 24, 1, -38), UDim2.new(1, -48, 0, 24))
+	footer.FontFace = Face.Body
 	self._footer = footer
 end
 
@@ -606,6 +621,7 @@ end
 function UnitShopController:Start()
 	player:SetAttribute(PanelState.Attribute.Shop, false)
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "UnitShopHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 16

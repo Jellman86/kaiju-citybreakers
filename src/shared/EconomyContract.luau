@@ -110,12 +110,16 @@ EconomyContract.CoreRepair = table.freeze({
 -- middle was all three evolutions in a row. All provisional.
 EconomyContract.EvolutionThresholds = table.freeze({ 140, 240, 380 })
 EconomyContract.EvolutionRestSeconds = 60
+-- How long nothing hurts a kaiju that has just evolved: it is watching itself do it.
+EconomyContract.EvolveShelterSeconds = 3
 
 export type EvolutionDef = {
 	id: string,
 	branch: "Siege" | "Juggernaut" | "Mobility",
 	title: string,
 	description: string,
+	-- What it comes to, in two or three words.
+	stat: string,
 }
 
 EconomyContract.Evolutions = table.freeze({
@@ -123,37 +127,43 @@ EconomyContract.Evolutions = table.freeze({
 		id = "siege_shockwave",
 		branch = "Siege",
 		title = "Seismic Smash",
-		description = "Every smash shakes the ground around it. +35% building damage",
+		description = "Every smash shakes the ground around it",
+		stat = "+35% SMASH",
 	}),
 	table.freeze({
 		id = "siege_overbeam",
 		branch = "Siege",
 		title = "Focused Power",
-		description = "A bigger special: more reach, more damage",
+		description = "A bigger special that hits harder",
+		stat = "+30% REACH",
 	}),
 	table.freeze({
 		id = "jug_mineral_hide",
 		branch = "Juggernaut",
 		title = "Mineral Hide",
-		description = "Rock armour. Take 25% less damage",
+		description = "Grow a coat of rock armour",
+		stat = "25% TOUGHER",
 	}),
 	table.freeze({
 		id = "jug_core_feast",
 		branch = "Juggernaut",
 		title = "Core Feast",
-		description = "Beat a city: heal 35% and gain 400 max health",
+		description = "Beat a city to heal and grow tougher",
+		stat = "+400 HEALTH",
 	}),
 	table.freeze({
 		id = "mob_stride",
 		branch = "Mobility",
 		title = "Titanic Stride",
-		description = "Move 22% faster",
+		description = "Longer legs, bigger steps",
+		stat = "+22% SPEED",
 	}),
 	table.freeze({
 		id = "mob_aa_pulse",
 		branch = "Mobility",
 		title = "Skybreaker Pulse",
-		description = "Lightning strikes the nearest vehicle. 2x damage to vehicles",
+		description = "Lightning strikes the nearest vehicle",
+		stat = "2x VEHICLE DAMAGE",
 	}),
 } :: { EvolutionDef })
 

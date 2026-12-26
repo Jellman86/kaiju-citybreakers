@@ -7,6 +7,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Faces = require(ReplicatedStorage.Shared.Faces)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
@@ -24,10 +25,11 @@ export type Deck = {
 local LobbyDeck = {}
 
 local rgb = Color3.fromRGB
-local STEEL, DARK, HULL = rgb(104, 114, 128), rgb(58, 66, 80), rgb(44, 50, 62)
+local STEEL, DARK, HULL = rgb(122, 120, 116), rgb(74, 71, 68), rgb(54, 50, 48)
 local RAIL, PALE = rgb(196, 204, 214), rgb(226, 230, 234)
-local CYAN, AMBER, BLUE = rgb(38, 190, 180), rgb(236, 170, 48), rgb(82, 160, 255)
-local INK, PAPER, MUTED = rgb(14, 20, 32), rgb(240, 246, 255), rgb(184, 198, 216)
+-- The paint of the screens (client/Look), so that the deck belongs to the same game.
+local RED, YELLOW = rgb(244, 58, 44), rgb(255, 200, 10)
+local INK, PAPER, MUTED = rgb(21, 16, 14), rgb(255, 241, 214), rgb(196, 184, 170)
 
 -- The main deck and, on its right, the glass one. Lengths are X, then Z.
 local THICK = 4
@@ -117,7 +119,7 @@ end
 local function text(
 	parent: Instance,
 	words: string,
-	font: Enum.Font,
+	face: Font,
 	color: Color3,
 	position: UDim2,
 	size: UDim2,
@@ -127,7 +129,7 @@ local function text(
 	label.BackgroundTransparency = 1
 	label.Position = position
 	label.Size = size
-	label.Font = font
+	label.FontFace = face
 	label.Text = words
 	label.TextColor3 = color
 	label.TextScaled = true
@@ -158,16 +160,8 @@ local function sign(
 	gui.LightInfluence = 0
 	gui.MaxDistance = 150
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	text(gui, words, Enum.Font.GothamBlack, color, UDim2.new(), UDim2.fromScale(1, 0.55), 200)
-	text(
-		gui,
-		detail,
-		Enum.Font.GothamBold,
-		PAPER,
-		UDim2.fromScale(0, 0.57),
-		UDim2.fromScale(1, 0.4),
-		200
-	)
+	text(gui, words, Faces.Shout, color, UDim2.new(), UDim2.fromScale(1, 0.55), 200)
+	text(gui, detail, Faces.Body, PAPER, UDim2.fromScale(0, 0.57), UDim2.fromScale(1, 0.4), 200)
 	for _, label in gui:GetChildren() do
 		if label:IsA("TextLabel") then
 			label.TextStrokeColor3 = INK
@@ -261,7 +255,7 @@ local function buildHull(build: Builder)
 		"HullKeel",
 		Vector3.new(HALF_X * 0.7, 5, HALF_Z * 0.6),
 		CFrame.new(0, -THICK - 20, 0),
-		CYAN,
+		YELLOW,
 		Enum.Material.Neon
 	)
 	for _, side in { -1, 1 } do
@@ -277,8 +271,8 @@ local function buildHull(build: Builder)
 			)
 			disc(build, "RotorDuct", 36, 8, corner, STEEL, Enum.Material.Metal)
 			disc(build, "RotorWell", 30, 8.4, corner, INK, Enum.Material.SmoothPlastic)
-			disc(build, "RotorGlow", 22, 8.8, corner, CYAN, Enum.Material.Neon)
-			disc(build, "RotorHub", 8, 10, corner, AMBER, Enum.Material.Metal)
+			disc(build, "RotorGlow", 22, 8.8, corner, YELLOW, Enum.Material.Neon)
+			disc(build, "RotorHub", 8, 10, corner, YELLOW, Enum.Material.Metal)
 		end
 	end
 	-- The glass deck, in a steel frame.
@@ -334,7 +328,7 @@ local function buildHull(build: Builder)
 			"SafetyLine",
 			Vector3.new(HALF_X * 2 - 10, 0.12, 1),
 			CFrame.new(0, 0.06, side * (HALF_Z - 5)),
-			AMBER,
+			YELLOW,
 			Enum.Material.SmoothPlastic
 		)
 	end
@@ -434,7 +428,7 @@ local function buildArrival(build: Builder): BasePart
 				Vector3.new(5, 0.14, 1.3),
 				CFrame.new(side * 1.6, 0.07, 29 - index * 6)
 					* CFrame.Angles(0, side * math.rad(-38), 0),
-				CYAN,
+				YELLOW,
 				Enum.Material.Neon
 			)
 		end
@@ -456,7 +450,7 @@ local function buildPlay(build: Builder)
 	local model = Instance.new("Model")
 	model.Name = "PlayPad"
 	model.Parent = build.model
-	PropPieces.PlaceLit("RolePad", build.frame * CFrame.new(PAD), model, CYAN, PAD_SCALE)
+	PropPieces.PlaceLit("RolePad", build.frame * CFrame.new(PAD), model, YELLOW, PAD_SCALE)
 	local size = LobbyContract.PadRadius * 2
 	local floor = disc(
 		build,
@@ -473,7 +467,7 @@ local function buildPlay(build: Builder)
 	model.PrimaryPart = floor
 
 	local gate = CFrame.new(PAD + Vector3.new(0, 0, -17)) * CFrame.Angles(0, math.pi, 0)
-	PropPieces.PlaceLit("PlayGate", build.frame * gate, model, CYAN)
+	PropPieces.PlaceLit("PlayGate", build.frame * gate, model, RED)
 	for _, side in { -1, 1 } do
 		solid(build, Vector3.new(6, 20, 7), gate * CFrame.new(side * 13, 10, 0))
 	end
@@ -493,21 +487,14 @@ local function buildPlay(build: Builder)
 	gui.CanvasSize = Vector2.new(425, 120)
 	gui.LightInfluence = 0
 	gui.Parent = screen
-	local big = text(
-		gui,
-		"PLAY",
-		Enum.Font.GothamBlack,
-		PAPER,
-		UDim2.fromOffset(0, 2),
-		UDim2.new(1, 0, 0, 82),
-		100
-	)
+	local big =
+		text(gui, "PLAY", Faces.Shout, PAPER, UDim2.fromOffset(0, 2), UDim2.new(1, 0, 0, 82), 100)
 	big.Name = "Big"
 	local small = text(
 		gui,
 		"STEP ON THE PAD",
-		Enum.Font.GothamBlack,
-		CYAN,
+		Faces.Shout,
+		YELLOW,
 		UDim2.fromOffset(0, 84),
 		UDim2.new(1, 0, 0, 30),
 		28
@@ -544,7 +531,7 @@ local function buildBoard(build: Builder, side: TutorialRules.Side, at: Vector3,
 	text(
 		gui,
 		TutorialRules.Title[side],
-		Enum.Font.GothamBlack,
+		Faces.Shout,
 		accent,
 		UDim2.fromOffset(40, 24),
 		UDim2.fromOffset(1520, 130),
@@ -568,7 +555,7 @@ local function buildBoard(build: Builder, side: TutorialRules.Side, at: Vector3,
 		local badge = text(
 			picture,
 			tostring(index),
-			Enum.Font.GothamBlack,
+			Faces.Shout,
 			INK,
 			UDim2.fromOffset(16, 16),
 			UDim2.fromOffset(92, 92),
@@ -582,7 +569,7 @@ local function buildBoard(build: Builder, side: TutorialRules.Side, at: Vector3,
 		text(
 			gui,
 			page.title,
-			Enum.Font.GothamBlack,
+			Faces.Shout,
 			PAPER,
 			UDim2.fromOffset(x, 566),
 			UDim2.fromOffset(496, 130),
@@ -591,7 +578,7 @@ local function buildBoard(build: Builder, side: TutorialRules.Side, at: Vector3,
 		text(
 			gui,
 			page.short,
-			Enum.Font.GothamBold,
+			Faces.Body,
 			MUTED,
 			UDim2.fromOffset(x, 704),
 			UDim2.fromOffset(496, 160),
@@ -609,7 +596,7 @@ local function buildButton(build: Builder, at: Vector3)
 	PropPieces.Place("ButtonStand", frame, model)
 	local cap = PropPieces.Place("ButtonStand_Cap", frame, model)
 	cap.Name = "Cap"
-	cap.Color = AMBER
+	cap.Color = YELLOW
 	local post = disc(
 		build,
 		"Solid",
@@ -623,7 +610,7 @@ local function buildButton(build: Builder, at: Vector3)
 	post.Transparency = 1
 	post.Parent = model
 	model.PrimaryPart = post
-	sign(post, frame * CFrame.new(0, 6, 0), 9, "HOW TO PLAY", "Press the big button", AMBER)
+	sign(post, frame * CFrame.new(0, 6, 0), 9, "HOW TO PLAY", "Press the big button", YELLOW)
 	prompt(post, "Tutorial", "How to play", "Tutorial", LobbyContract.Reach)
 	CollectionService:AddTag(model, LobbyContract.ButtonTag)
 end
@@ -654,14 +641,14 @@ local function buildScopes(build: Builder)
 		Enum.Material.SmoothPlastic
 	)
 	above.Transparency = 1
-	sign(above, above.CFrame, 15, "WATCH THE BATTLE", "Look through a scope", BLUE)
+	sign(above, above.CFrame, 15, "WATCH THE BATTLE", "Look through a scope", YELLOW)
 end
 
 -- The live map of the battle. Clients draw what is on it.
 local function buildScreen(build: Builder)
 	local at = Vector3.new(-HALF_X + 14, 0, -4)
 	local offset = facing(at, at + Vector3.xAxis)
-	PropPieces.PlaceLit("BigScreen", build.frame * offset, build.model, CYAN)
+	PropPieces.PlaceLit("BigScreen", build.frame * offset, build.model, RED)
 	for _, side in { -1, 1 } do
 		solid(build, Vector3.new(7, 20, 13), offset * CFrame.new(side * 19, 10, 4))
 	end
@@ -759,21 +746,13 @@ local function buildPlinths(build: Builder): { CFrame }
 		text(
 			gui,
 			string.upper(kind.name),
-			Enum.Font.GothamBlack,
+			Faces.Shout,
 			kind.accent,
 			UDim2.fromOffset(0, 6),
 			UDim2.new(1, 0, 0, 84),
 			80
 		)
-		text(
-			gui,
-			kind.title,
-			Enum.Font.GothamBold,
-			PALE,
-			UDim2.fromOffset(0, 90),
-			UDim2.new(1, 0, 0, 46),
-			40
-		)
+		text(gui, kind.title, Faces.Body, PALE, UDim2.fromOffset(0, 90), UDim2.new(1, 0, 0, 46), 40)
 		table.insert(feet, build.frame * offset * CFrame.new(0, PLINTH_HEIGHT + 0.1, 0))
 	end
 	return feet

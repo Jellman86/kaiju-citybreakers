@@ -8,14 +8,10 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local InputKind = require(script.Parent.Parent.InputKind)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 
 local player = Players.LocalPlayer
-
-local COLOR_PANEL = Color3.fromRGB(14, 20, 32)
-local COLOR_ACCENT = Color3.fromRGB(62, 214, 200)
-local COLOR_TEXT = Color3.fromRGB(240, 246, 255)
-local COLOR_MUTED = Color3.fromRGB(160, 174, 194)
 
 local InteractController = {}
 
@@ -28,19 +24,14 @@ local function keyFor(prompt: ProximityPrompt): Enum.KeyCode?
 		else prompt.KeyboardKeyCode
 end
 
-local function text(
-	parent: Instance,
-	size: number,
-	color: Color3,
-	weight: Enum.FontWeight
-): TextLabel
+local function text(parent: Instance, size: number, color: Color3, face: Font): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.FontFace =
-		Font.new("rbxasset://fonts/families/Montserrat.json", weight, Enum.FontStyle.Normal)
+	label.FontFace = face
 	label.TextSize = size
 	label.TextColor3 = color
 	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.ZIndex = 2
 	label.Parent = parent
 	return label
 end
@@ -48,33 +39,23 @@ end
 local function createButton(prompt: ProximityPrompt, parent: Instance): (TextButton, () -> ())
 	local button = Instance.new("TextButton")
 	button.Name = "Interact"
-	button.AutoButtonColor = true
 	button.Text = ""
 	-- Side by side on a phone, between the thumbs, with no room for a "TAP".
 	local small = HudScale.IsCompact()
-	button.Size = if small then UDim2.fromOffset(188, 48) else UDim2.fromOffset(268, 56)
-	button.BackgroundColor3 = COLOR_PANEL
-	button.BackgroundTransparency = 0.12
+	button.Size = if small then UDim2.fromOffset(196, 54) else UDim2.fromOffset(300, 64)
 	button.LayoutOrder = if prompt.KeyboardKeyCode == Enum.KeyCode.E then 2 else 1
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = COLOR_ACCENT
-	stroke.Thickness = 1.5
-	stroke.Parent = button
+	Look.Dress(button, "Button", Look.Color.Yellow)
 
 	local key = Buttons.CreateCap(button, 36, keyFor(prompt))
-	key.frame.Position = UDim2.fromOffset(10, if small then 6 else 10)
+	key.frame.Position = UDim2.fromOffset(14, if small then 7 else 12)
 	key.frame.Visible = not small or not HudScale.IsTouch()
-	local left, top = if key.frame.Visible then 58 else 12, if small then 6 else 9
+	local left, top = if key.frame.Visible then 64 else 18, if small then 6 else 10
 
-	local action = text(button, 15, COLOR_TEXT, Enum.FontWeight.Bold)
+	local action = text(button, 20, Look.Color.Ink, Look.Face.Plate)
 	action.Position = UDim2.fromOffset(left, top)
 	action.Size = UDim2.new(1, -left - 8, 0, 20)
 	action.TextTruncate = Enum.TextTruncate.AtEnd
-	local object = text(button, 11, COLOR_MUTED, Enum.FontWeight.Medium)
+	local object = text(button, 14, Look.Color.Soot, Look.Face.Body)
 	object.Position = UDim2.fromOffset(left, top + 20)
 	object.Size = UDim2.new(1, -left - 8, 0, 16)
 
@@ -98,6 +79,7 @@ end
 
 function InteractController.Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "InteractHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 14

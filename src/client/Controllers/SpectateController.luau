@@ -10,12 +10,13 @@ local Workspace = game:GetService("Workspace")
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
-local COLOR = UiKit.Color
+local C = Look.Color
 local ATTRIBUTE = LobbyContract.Attribute
 
 local STEP_NAME = "SpectateCamera"
@@ -150,6 +151,7 @@ end
 function SpectateController.Start(watchRemote: RemoteEvent)
 	remote = watchRemote
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "SpectateHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 11
@@ -165,24 +167,16 @@ function SpectateController.Start(watchRemote: RemoteEvent)
 	bar.Parent = gui
 	HudScale.Attach(bar, 0.72)
 	local name =
-		UiKit.Label(bar, UDim2.fromScale(0.5, 0), UDim2.fromOffset(0, 40), 20, COLOR.Text, true)
-	name.AnchorPoint = Vector2.new(0.5, 0)
-	name.AutomaticSize = Enum.AutomaticSize.X
+		UiKit.Label(bar, UDim2.fromScale(0, 0), UDim2.new(1, 0, 0, 44), 38, C.Bone, Look.Face.Shout)
 	name.TextWrapped = false
-	name.BackgroundTransparency = 0.15
-	name.BackgroundColor3 = COLOR.Ink
-	UiKit.Corner(name, 20)
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 22)
-	padding.PaddingRight = UDim.new(0, 22)
-	padding.Parent = name
+	Look.Outline(name, 5)
 	local nextView = UiKit.KeyButton(
 		bar,
 		"NextView",
 		"NEXT VIEW",
 		Enum.KeyCode.Right,
 		Enum.KeyCode.ButtonR1,
-		COLOR.Cyan,
+		C.Yellow,
 		function()
 			watchRemote:FireServer(1)
 		end
@@ -195,7 +189,7 @@ function SpectateController.Start(watchRemote: RemoteEvent)
 		"BACK TO THE LOBBY",
 		Enum.KeyCode.X,
 		Enum.KeyCode.ButtonB,
-		COLOR.Panel,
+		C.Steel,
 		SpectateController.End
 	)
 	leave.button.Position = UDim2.fromOffset(308, 54)

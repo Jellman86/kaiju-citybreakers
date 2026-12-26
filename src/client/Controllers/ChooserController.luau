@@ -17,6 +17,7 @@ local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -24,7 +25,7 @@ local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
-local COLOR = UiKit.Color
+local C, Face = Look.Color, Look.Face
 
 type Step = "Map" | "Mode" | "Side" | "Kaiju" | "City"
 type Option = {
@@ -39,11 +40,11 @@ type Option = {
 }
 type Card = {
 	frame: TextButton,
+	skin: Look.Skin,
 	picture: ImageLabel,
 	name: TextLabel,
 	detail: TextLabel,
 	badge: TextLabel,
-	stroke: UIStroke,
 }
 
 -- The last question depends on the side.
@@ -343,45 +344,49 @@ local function makeCard(parent: Instance, index: number): Card
 	local frame = Instance.new("TextButton")
 	frame.Name = `Card{index}`
 	frame.Text = ""
-	frame.AutoButtonColor = true
-	frame.BackgroundColor3 = COLOR.Panel
-	frame.BorderSizePixel = 0
 	frame.LayoutOrder = index
+	frame.Rotation = if index % 2 == 0 then 0.8 else -0.8
 	-- The pad moves the mark itself, so Roblox's own selection stays out of it.
 	frame.Selectable = false
-	UiKit.Corner(frame, 18)
-	local stroke = UiKit.Stroke(frame, COLOR.Muted, 2)
+	local skin = Look.Dress(frame, "Ink")
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "Picture"
-	picture.Position = UDim2.fromOffset(10, 10)
-	picture.Size = UDim2.new(1, -20, 1, -126)
+	picture.Position = UDim2.fromOffset(18, 18)
+	picture.Size = UDim2.new(1, -36, 1, -148)
 	picture.BorderSizePixel = 0
 	picture.ScaleType = Enum.ScaleType.Crop
 	picture.Parent = frame
-	UiKit.Corner(picture, 12)
+	-- Stuck on across the corner.
 	local badge =
-		UiKit.Label(picture, UDim2.new(1, -8, 0, 8), UDim2.fromOffset(0, 28), 14, COLOR.Ink, true)
+		UiKit.Label(picture, UDim2.new(1, 8, 0, -6), UDim2.fromOffset(0, 28), 17, C.Ink, Face.Plate)
 	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Rotation = 3
 	badge.AutomaticSize = Enum.AutomaticSize.X
 	badge.TextWrapped = false
 	badge.BackgroundTransparency = 0
-	badge.BackgroundColor3 = COLOR.Amber
-	UiKit.Corner(badge, 14)
+	badge.BackgroundColor3 = C.Yellow
+	badge.BorderSizePixel = 0
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.LineJoinMode = Enum.LineJoinMode.Miter
+	edge.Color = C.Ink
+	edge.Thickness = 3
+	edge.Parent = badge
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 12)
 	padding.PaddingRight = UDim.new(0, 12)
 	padding.Parent = badge
 	local name = UiKit.Label(
 		frame,
-		UDim2.new(0, 14, 1, -110),
-		UDim2.new(1, -28, 0, 34),
-		24,
-		COLOR.Text,
-		true
+		UDim2.new(0, 18, 1, -126),
+		UDim2.new(1, -36, 0, 40),
+		36,
+		C.Bone,
+		Face.Shout
 	)
 	name.TextWrapped = false
 	local detail =
-		UiKit.Label(frame, UDim2.new(0, 14, 1, -74), UDim2.new(1, -28, 0, 62), 17, COLOR.Muted)
+		UiKit.Label(frame, UDim2.new(0, 24, 1, -84), UDim2.new(1, -48, 0, 66), 19, C.Bone)
 	detail.TextYAlignment = Enum.TextYAlignment.Top
 	frame.Activated:Connect(function()
 		pick(index)
@@ -395,11 +400,11 @@ local function makeCard(parent: Instance, index: number): Card
 	frame.Parent = parent
 	return {
 		frame = frame,
+		skin = skin,
 		picture = picture,
 		name = name,
 		detail = detail,
 		badge = badge,
-		stroke = stroke,
 	}
 end
 
@@ -418,8 +423,8 @@ local function build(): ScreenGui
 	shade.AutoButtonColor = false
 	shade.Selectable = false
 	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = Color3.new()
-	shade.BackgroundTransparency = 0.45
+	shade.BackgroundColor3 = C.Ink
+	shade.BackgroundTransparency = 0.3
 	shade.Parent = made
 
 	local panel = Instance.new("Frame")
@@ -427,11 +432,8 @@ local function build(): ScreenGui
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(WIDTH, HEIGHT)
-	panel.BackgroundColor3 = COLOR.Ink
-	panel.BorderSizePixel = 0
+	panel.BackgroundTransparency = 1
 	panel.Parent = made
-	UiKit.Corner(panel, 22)
-	UiKit.Stroke(panel, COLOR.Cyan, 2.5, 0.1)
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	HudScale.Bind(panel, function()
@@ -440,42 +442,44 @@ local function build(): ScreenGui
 		scale.Scale = math.min(1.3, view.X * 0.94 / WIDTH, view.Y * 0.92 / HEIGHT)
 	end)
 
-	-- Where you are: one pill for each question.
-	local pills = {} :: { TextLabel }
-	for index, id in STEPS do
-		local pill = UiKit.Label(
-			panel,
-			UDim2.fromOffset(24 + (index - 1) * 132, 20),
-			UDim2.fromOffset(122, 32),
-			15,
-			COLOR.Ink,
-			true
-		)
-		pill.BackgroundTransparency = 0
-		pill.Text = `{index}  {string.upper(id)}`
-		UiKit.Corner(pill, 16)
-		pills[index] = pill
+	local scratches = Look.Shape(panel, "Scratches", C.Red)
+	scratches.Position = UDim2.fromOffset(-30, -14)
+	scratches.Size = UDim2.fromOffset(620, 116)
+	local title = UiKit.Label(
+		panel,
+		UDim2.fromOffset(20, 4),
+		UDim2.new(1, -110, 0, 74),
+		60,
+		C.Bone,
+		Face.Shout
+	)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextWrapped = false
+	title.Rotation = -1
+	title.ZIndex = 2
+	Look.Outline(title, 6)
+
+	-- Where you are: a claw mark for each question.
+	local marks = {} :: { ImageLabel }
+	for index = 1, #STEPS do
+		local mark = Look.Icon(panel, "Claw", 30, C.Bone)
+		mark.Position = UDim2.fromOffset(24 + (index - 1) * 36, 80)
+		marks[index] = mark
 	end
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
-	close.Position = UDim2.new(1, -68, 0, 16)
-	close.Size = UDim2.fromOffset(48, 48)
-	close.BackgroundColor3 = COLOR.Panel
-	close.BorderSizePixel = 0
-	close.Font = Enum.Font.GothamBlack
-	close.TextSize = 20
-	close.TextColor3 = COLOR.Text
+	close.Position = UDim2.new(1, -76, 0, 8)
+	close.Size = UDim2.fromOffset(56, 56)
+	close.FontFace = Face.Shout
+	close.TextSize = 34
+	close.TextColor3 = C.Bone
 	close.Text = "X"
 	close.Selectable = false
 	close.Parent = panel
-	UiKit.Corner(close, 12)
+	Look.Dress(close, "Paint", C.Red)
 	close.Activated:Connect(function()
 		ChooserController.Close()
 	end)
-
-	local title =
-		UiKit.Label(panel, UDim2.fromOffset(24, 64), UDim2.new(1, -48, 0, 40), 32, COLOR.Text, true)
-	title.TextXAlignment = Enum.TextXAlignment.Left
 
 	local row = Instance.new("Frame")
 	row.Name = "Cards"
@@ -496,19 +500,17 @@ local function build(): ScreenGui
 
 	local previous = Instance.new("TextButton")
 	previous.Name = "Back"
-	previous.Position = UDim2.new(0, 24, 1, -62)
-	previous.Size = UDim2.fromOffset(150, 46)
-	previous.BackgroundColor3 = COLOR.Panel
-	previous.BorderSizePixel = 0
-	previous.Font = Enum.Font.GothamBlack
-	previous.TextSize = 18
-	previous.TextColor3 = COLOR.Text
+	previous.Position = UDim2.new(0, 20, 1, -58)
+	previous.Size = UDim2.fromOffset(170, 54)
+	previous.FontFace = Face.Shout
+	previous.TextSize = 27
+	previous.TextColor3 = C.Ink
 	previous.Selectable = false
 	previous.Parent = panel
-	UiKit.Corner(previous, 12)
+	Look.Dress(previous, "Paint", C.Bone)
 	previous.Activated:Connect(back)
 	local hint =
-		UiKit.Label(panel, UDim2.new(0, 190, 1, -62), UDim2.new(1, -214, 0, 46), 16, COLOR.Muted)
+		UiKit.Label(panel, UDim2.new(0, 210, 1, -58), UDim2.new(1, -234, 0, 54), 20, C.Bone)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
 
 	render = function()
@@ -518,14 +520,8 @@ local function build(): ScreenGui
 			then COMMANDER_STEPS
 			else STEPS
 		local reached = table.find(steps, step) or 1
-		for index, id in steps do
-			local pill = pills[index]
-			pill.Text = `{index}  {string.upper(id)}`
-			pill.BackgroundColor3 = if index == reached
-				then COLOR.Cyan
-				elseif index < reached then COLOR.Cyan:Lerp(COLOR.Ink, 0.55)
-				else COLOR.Panel
-			pill.TextColor3 = if index <= reached then COLOR.Ink else COLOR.Muted
+		for index, mark in marks do
+			mark.ImageColor3 = if index <= reached then C.Yellow else C.Slate
 		end
 		local touch = Buttons.Device() == "Touch"
 		for index, card in cards do
@@ -537,22 +533,19 @@ local function build(): ScreenGui
 			card.frame.Size =
 				UDim2.new(0, if #shown > 3 then 210 elseif #shown > 2 then 288 else 420, 1, 0)
 			card.picture.Image = option.image
-			card.picture.BackgroundColor3 = option.accent:Lerp(COLOR.Ink, 0.45)
+			card.picture.BackgroundColor3 = option.accent:Lerp(C.Ink, 0.45)
 			card.picture.ImageTransparency = if option.open then 0 else 0.5
 			card.name.Text = option.name
 			-- One size across the row, small enough for the longest city.
-			LocaleFit.SetTextSize(card.name, if #shown > 3 then 17 else 24)
-			card.name.TextColor3 = if option.open then option.accent else COLOR.Muted
+			LocaleFit.SetTextSize(card.name, if #shown > 3 then 26 else 36)
 			card.detail.Text = option.detail
 			card.badge.Visible = option.badge ~= nil
 			card.badge.Text = option.badge or ""
 			local on = index == marked and not touch
-			card.frame.BackgroundColor3 = if on
-				then option.accent:Lerp(COLOR.Ink, 0.72)
-				else COLOR.Panel
-			card.stroke.Color = if on then option.accent else COLOR.Muted
-			card.stroke.Thickness = if on then 5 else 2
-			card.stroke.Transparency = if on then 0 else 0.6
+			-- The one you are on is painted in its own colour.
+			card.skin.Set(if on then "Paint" else "Ink", if on then option.accent else nil)
+			card.name.TextColor3 = if on then C.Ink elseif option.open then option.accent else C.Ash
+			card.detail.TextColor3 = if on then C.Ink elseif option.open then C.Bone else C.Ash
 		end
 		previous.Text = if step == "Map" then "NOT NOW" else "BACK"
 		local words = HINT[step]

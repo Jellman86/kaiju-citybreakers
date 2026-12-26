@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Look = require(script.Parent.Parent.Look)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -90,7 +91,7 @@ local function text(parent: Instance, name: string, size: number): TextLabel
 	label.Name = name
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.FontFace = Look.Face.Plate
 	label.TextSize = size
 	label.TextColor3 = GOLD
 	label.TextStrokeColor3 = INK
@@ -396,7 +397,7 @@ local function floatText(position: Vector3, content: string, size: number, secon
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.FontFace = Look.Face.Plate
 	label.TextSize = size
 	label.TextColor3 = GOLD
 	label.TextStrokeColor3 = Color3.fromRGB(40, 18, 6)
@@ -448,6 +449,7 @@ end
 
 function WeakSpotController:Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "WeakSpots"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")

@@ -10,6 +10,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -21,13 +22,8 @@ local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRul
 
 local player = Players.LocalPlayer
 
-local COLOR_BG = Color3.fromRGB(13, 18, 28)
-local COLOR_PANEL = Color3.fromRGB(22, 32, 48)
-local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
-local COLOR_GREEN = Color3.fromRGB(72, 226, 130)
-local COLOR_RED = Color3.fromRGB(239, 82, 72)
-local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
-local SLOT_WIDTH = 78
+local C, Face = Look.Color, Look.Face
+local POINTS_WIDTH, SLOT_WIDTH, SLOT_HEIGHT = 112, 86, 90
 
 local ARCHETYPES = {
 	"MachineGun",
@@ -44,11 +40,13 @@ local SLOT_KEYS = {
 	Enum.KeyCode.Four,
 }
 
-local function addCorner(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
-end
+type Slot = {
+	button: TextButton,
+	skin: Look.Skin,
+	icon: ImageLabel,
+	price: TextLabel,
+	cap: Buttons.Cap,
+}
 
 local BuildController = {}
 BuildController.__index = BuildController
@@ -235,6 +233,7 @@ end
 
 function BuildController:Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "TurretBuildTray"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
@@ -246,73 +245,94 @@ function BuildController:Start()
 	local tray = Instance.new("Frame")
 	tray.Name = "Tray"
 	tray.AnchorPoint = Vector2.new(0.5, 1)
-	tray.Position = UDim2.new(0.5, 0, 1, -12)
-	tray.Size = UDim2.fromOffset(100 + #ARCHETYPES * (SLOT_WIDTH + 6) + 4, 56)
-	tray.BackgroundColor3 = COLOR_BG
-	tray.BackgroundTransparency = 0.16
-	tray.BorderSizePixel = 0
+	tray.Size = UDim2.fromOffset(POINTS_WIDTH + #ARCHETYPES * (SLOT_WIDTH + 8), SLOT_HEIGHT)
+	tray.BackgroundTransparency = 1
 	tray.Visible = false
 	tray.Parent = gui
-	addCorner(tray, 12)
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR_CYAN
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.45
-	stroke.Parent = tray
-
-	HudScale.Attach(tray, 0.85)
+	HudScale.Attach(tray, 0.68)
 	HudScale.Bind(tray, function()
 		-- Shifted on a phone to sit between the thumbstick and the fire button.
-		tray.Position = UDim2.new(0.5, if HudScale.IsCompact() then -35 else 0, 1, -12)
+		tray.Position = UDim2.new(0.5, if HudScale.IsCompact() then -35 else 0, 1, -8)
 	end)
 
+	local purse = Instance.new("Frame")
+	purse.Name = "Purse"
+	purse.AnchorPoint = Vector2.new(0, 1)
+	purse.Position = UDim2.fromScale(0, 1)
+	purse.Size = UDim2.fromOffset(POINTS_WIDTH, 62)
+	purse.Parent = tray
+	Look.Dress(purse, "Plate", C.Soot)
+	local coins = Look.Icon(purse, "Money", 34, C.Yellow)
+	coins.Position = UDim2.fromOffset(12, 11)
 	local pointsLabel = Instance.new("TextLabel")
 	pointsLabel.Name = "Points"
-	pointsLabel.Position = UDim2.fromOffset(10, 8)
-	pointsLabel.Size = UDim2.fromOffset(82, 40)
-	pointsLabel.BackgroundColor3 = COLOR_PANEL
-	pointsLabel.BorderSizePixel = 0
-	pointsLabel.Font = Enum.Font.GothamBlack
-	pointsLabel.TextSize = 13
-	pointsLabel.TextColor3 = COLOR_CYAN
-	pointsLabel.Text = "0 PTS"
-	pointsLabel.Parent = tray
-	addCorner(pointsLabel, 8)
+	pointsLabel.BackgroundTransparency = 1
+	pointsLabel.Position = UDim2.fromOffset(48, 0)
+	pointsLabel.Size = UDim2.new(1, -56, 1, -5)
+	pointsLabel.FontFace = Face.Plate
+	pointsLabel.TextSize = 26
+	pointsLabel.TextColor3 = C.Yellow
+	pointsLabel.Text = "0"
+	pointsLabel.Parent = purse
 
-	local buttons = {} :: { [string]: TextButton }
+	local slots = {} :: { [string]: Slot }
 	for index, archetype in ARCHETYPES do
-		local cost = EconomyContract.GetPlacementCost(archetype) or 0
-		local btn = Instance.new("TextButton")
-		btn.Name = `Build_{archetype}`
-		btn.Position = UDim2.fromOffset(100 + (index - 1) * (SLOT_WIDTH + 6), 8)
-		btn.Size = UDim2.fromOffset(SLOT_WIDTH, 40)
-		btn.BackgroundColor3 = COLOR_PANEL
-		btn.BorderSizePixel = 0
-		btn.Font = Enum.Font.GothamBold
-		btn.TextSize = 11
-		btn.TextColor3 = COLOR_TEXT
-		btn.Text = `{TurretContract.Label(archetype)}\n{cost}`
-		btn.Parent = tray
-		addCorner(btn, 8)
-		btn.Activated:Connect(function()
+		local button = Instance.new("TextButton")
+		button.Name = `Build_{archetype}`
+		button.Text = ""
+		button.Selectable = false
+		button.Position = UDim2.fromOffset(POINTS_WIDTH + 8 + (index - 1) * (SLOT_WIDTH + 8), 0)
+		button.Size = UDim2.fromOffset(SLOT_WIDTH, SLOT_HEIGHT)
+		button.Parent = tray
+		local skin = Look.Dress(button, "Plate", C.Yellow)
+		local icon = Look.Icon(button, archetype, 52, C.Ink)
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, 9)
+		local price = Instance.new("TextLabel")
+		price.Name = "Price"
+		price.BackgroundTransparency = 1
+		price.AnchorPoint = Vector2.new(0.5, 1)
+		price.Position = UDim2.new(0.5, 0, 1, -7)
+		price.Size = UDim2.new(1, -8, 0, 22)
+		price.FontFace = Face.Plate
+		price.TextSize = 21
+		price.TextColor3 = C.Ink
+		price.Text = tostring(EconomyContract.GetPlacementCost(archetype) or 0)
+		price.Parent = button
+		local cap = Buttons.CreateCap(button, 24, SLOT_KEYS[index])
+		cap.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		cap.frame.Position = UDim2.fromScale(0.5, 0)
+		cap.frame.ZIndex = 3
+		button.Activated:Connect(function()
 			if self._selectedArchetype == archetype then
 				self:_select(nil)
 			else
 				self:_select(archetype)
 			end
 		end)
-		buttons[archetype] = btn
+		slots[archetype] = { button = button, skin = skin, icon = icon, price = price, cap = cap }
 	end
+	-- The name of the gun in hand, as its picture alone may not say enough.
+	local holding = Instance.new("TextLabel")
+	holding.Name = "Holding"
+	holding.BackgroundTransparency = 1
+	holding.AnchorPoint = Vector2.new(0.5, 1)
+	holding.Position = UDim2.new(0.5, 0, 0, -16)
+	holding.Size = UDim2.fromOffset(300, 26)
+	holding.FontFace = Face.Plate
+	holding.TextSize = 24
+	holding.TextColor3 = C.White
+	holding.Parent = tray
+	Look.Outline(holding, 3)
 
 	local placeBar = Instance.new("Frame")
 	placeBar.Name = "PlaceConfirmBar"
 	placeBar.AnchorPoint = Vector2.new(0.5, 1)
-	placeBar.Position = UDim2.new(0.5, 0, 1, -76)
-	placeBar.Size = UDim2.fromOffset(250, 44)
+	placeBar.Size = UDim2.fromOffset(300, 50)
 	placeBar.BackgroundTransparency = 1
 	placeBar.Visible = false
 	placeBar.Parent = gui
+	HudScale.Attach(placeBar, 0.68)
 	local confirmBtn = Instance.new("TextButton")
 	local cancelBtn = Instance.new("TextButton")
 	HudScale.Bind(placeBar, function()
@@ -322,33 +342,29 @@ function BuildController:Start()
 		local cancel = Buttons.Name(if gamepad then KEY.ButtonB else KEY.X)
 		confirmBtn.Text = if touch then "PLACE" else `{place}: PLACE`
 		cancelBtn.Text = if touch then "CANCEL" else `{cancel}: CANCEL`
-		placeBar.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, -35, 1, -64)
-			else UDim2.new(0.5, 0, 1, -76)
+		local size = HudScale.Get(0.68)
+		placeBar.Position =
+			UDim2.new(0.5, if HudScale.IsCompact() then -35 else 0, 1, -(SLOT_HEIGHT + 56) * size)
+		for _, slot in slots do
+			slot.cap.frame.Visible = not touch and not gamepad
+		end
 	end)
 
-	confirmBtn.Size = UDim2.fromOffset(120, 44)
-	confirmBtn.BackgroundColor3 = COLOR_GREEN
-	confirmBtn.BorderSizePixel = 0
-	confirmBtn.Font = Enum.Font.GothamBlack
-	confirmBtn.TextSize = 12
-	confirmBtn.TextColor3 = Color3.fromRGB(10, 20, 16)
-	confirmBtn.Parent = placeBar
-	addCorner(confirmBtn, 8)
-	confirmBtn.Activated:Connect(function()
+	local function choice(button: TextButton, x: number, color: Color3, run: () -> ()): Look.Skin
+		button.Position = UDim2.fromOffset(x, 0)
+		button.Size = UDim2.fromOffset(146, 50)
+		button.FontFace = Face.Plate
+		button.TextSize = 19
+		button.TextColor3 = Look.On(color)
+		button.Selectable = false
+		button.Parent = placeBar
+		button.Activated:Connect(run)
+		return Look.Dress(button, "Plate", color)
+	end
+	local confirmSkin = choice(confirmBtn, 0, C.Green, function()
 		self:_confirmPlace()
 	end)
-
-	cancelBtn.Position = UDim2.fromOffset(130, 0)
-	cancelBtn.Size = UDim2.fromOffset(120, 44)
-	cancelBtn.BackgroundColor3 = COLOR_RED
-	cancelBtn.BorderSizePixel = 0
-	cancelBtn.Font = Enum.Font.GothamBlack
-	cancelBtn.TextSize = 12
-	cancelBtn.TextColor3 = COLOR_TEXT
-	cancelBtn.Parent = placeBar
-	addCorner(cancelBtn, 8)
-	cancelBtn.Activated:Connect(function()
+	choice(cancelBtn, 154, C.Red, function()
 		self:_select(nil)
 	end)
 
@@ -356,21 +372,19 @@ function BuildController:Start()
 	local reasonLabel = Instance.new("TextLabel")
 	reasonLabel.Name = "Reason"
 	reasonLabel.AnchorPoint = Vector2.new(0.5, 1)
-	reasonLabel.Position = UDim2.new(0.5, 0, 0, -8)
-	reasonLabel.Size = UDim2.fromOffset(250, 28)
-	reasonLabel.BackgroundColor3 = COLOR_BG
-	reasonLabel.BackgroundTransparency = 0.16
-	reasonLabel.BorderSizePixel = 0
-	reasonLabel.Font = Enum.Font.GothamBold
-	reasonLabel.TextSize = 13
-	reasonLabel.TextColor3 = Color3.fromRGB(255, 142, 130)
+	reasonLabel.Position = UDim2.new(0.5, 0, 0, -6)
+	reasonLabel.Size = UDim2.fromOffset(340, 28)
+	reasonLabel.BackgroundTransparency = 1
+	reasonLabel.FontFace = Face.Plate
+	reasonLabel.TextSize = 22
+	reasonLabel.TextColor3 = C.Red
 	reasonLabel.Visible = false
 	reasonLabel.Parent = placeBar
-	addCorner(reasonLabel, 8)
+	Look.Outline(reasonLabel, 3)
 
 	local function updatePoints()
 		local pts = player:GetAttribute(EconomyContract.PlayerAttribute.DefenderPoints)
-		pointsLabel.Text = `{if type(pts) == "number" then pts else 0} PTS`
+		pointsLabel.Text = tostring(if type(pts) == "number" then pts else 0)
 	end
 	self._pointsConnection = player
 		:GetAttributeChangedSignal(EconomyContract.PlayerAttribute.DefenderPoints)
@@ -407,12 +421,19 @@ function BuildController:Start()
 
 		local pts = player:GetAttribute(EconomyContract.PlayerAttribute.DefenderPoints)
 		local balance = if type(pts) == "number" then pts else 0
-		for id, btn in buttons do
-			local cost = EconomyContract.GetPlacementCost(id) or 0
-			local selected = self._selectedArchetype == id
-			btn.BackgroundColor3 = if selected then Color3.fromRGB(40, 128, 120) else COLOR_PANEL
-			btn.TextColor3 = if balance >= cost then COLOR_TEXT else Color3.fromRGB(130, 140, 155)
+		for id, slot in slots do
+			local canPay = balance >= (EconomyContract.GetPlacementCost(id) or 0)
+			slot.skin.Tint(
+				if self._selectedArchetype == id
+					then C.Green
+					elseif canPay then C.Yellow
+					else C.White
+			)
+			slot.icon.ImageColor3 = if canPay then C.Ink else C.Steel
+			slot.price.TextColor3 = if canPay then C.Ink else C.Red
 		end
+		local held = self._selectedArchetype
+		holding.Text = if held then string.upper(TurretContract.Label(held)) else ""
 
 		placeBar.Visible = self._selectedArchetype ~= nil
 		if not self._selectedArchetype then
@@ -457,13 +478,10 @@ function BuildController:Start()
 		self._validPlacement = valid
 		reasonLabel.Visible = not valid
 		reasonLabel.Text = problem or ""
-		confirmBtn.BackgroundColor3 = if valid then COLOR_GREEN else COLOR_PANEL
-		confirmBtn.TextColor3 = if valid
-			then Color3.fromRGB(10, 20, 16)
-			else Color3.fromRGB(130, 140, 155)
+		confirmSkin.Tint(if valid then C.Green else C.Steel)
 		self._placementPos = pos
 
-		local color = if valid then COLOR_GREEN else COLOR_RED
+		local color = if valid then C.Green else C.Red
 		if self._ghost then
 			if color ~= self._ghostColor then
 				self._ghostColor = color

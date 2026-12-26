@@ -6,12 +6,13 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Faces = require(ReplicatedStorage.Shared.Faces)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 
 local FactoryConsole = {}
 
-local DARK = Color3.fromRGB(34, 41, 54)
+local DARK = Color3.fromRGB(52, 48, 46)
 -- At the back of the yard, facing whoever walks in from the street or stands in
 -- the capture ring.
 local SIDE = 13
@@ -78,7 +79,7 @@ local function stand(
 		model,
 		Vector3.new(7.4, 4, 0.14),
 		tilt * CFrame.new(0, 0, -0.34),
-		Color3.fromRGB(12, 18, 30),
+		Color3.fromRGB(21, 16, 14),
 		Enum.Material.SmoothPlastic
 	)
 	screen.Name = "Screen"
@@ -102,7 +103,7 @@ local function stand(
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(0.9, 0.8)
 		label.Position = UDim2.fromScale(0.05, 0.1)
-		label.Font = Enum.Font.GothamBlack
+		label.FontFace = Faces.Plate
 		label.Text = title
 		label.TextColor3 = glow
 		label.TextScaled = true
@@ -150,7 +151,7 @@ function FactoryConsole.Build(factory: Model, yard: BasePart?, cityId: string): 
 		cityId,
 		"BUY UNITS & WEAPONS",
 		"Buy units & weapons",
-		Color3.fromRGB(53, 225, 211)
+		Color3.fromRGB(255, 200, 10)
 	)
 	local station = stand(
 		factory,
@@ -159,7 +160,7 @@ function FactoryConsole.Build(factory: Model, yard: BasePart?, cityId: string): 
 		cityId,
 		"DRIVE A VEHICLE",
 		"Get in a vehicle",
-		Color3.fromRGB(255, 186, 62)
+		Color3.fromRGB(255, 92, 28)
 	)
 	return console, station
 end

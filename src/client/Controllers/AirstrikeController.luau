@@ -12,6 +12,7 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
@@ -26,8 +27,7 @@ local STATE = AirstrikeRules.State
 local rgb = Color3.fromRGB
 local RED = rgb(255, 64, 92)
 local HOT = rgb(255, 214, 96)
-local TEXT = rgb(241, 245, 249)
-local PANEL = rgb(13, 18, 28)
+local TEXT = Look.Color.White
 local MESSAGE_SECONDS = 2.2
 -- How long a row of bombs can be heard falling.
 local WHISTLE_SECONDS = 1.4
@@ -472,6 +472,7 @@ end
 
 function AirstrikeController:_buildMeter()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "AirstrikeHud"
 	-- The same origin as the sights it hangs under.
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
@@ -482,13 +483,8 @@ function AirstrikeController:_buildMeter()
 	panel.Name = "StrikeMeter"
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.XY
-	panel.BackgroundColor3 = PANEL
-	panel.BackgroundTransparency = 0.25
-	panel.BorderSizePixel = 0
+	panel.BackgroundTransparency = 1
 	panel.Parent = gui
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0, 10)
-	round.Parent = panel
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 6)
 	padding.PaddingBottom = UDim.new(0, 7)
@@ -503,10 +499,11 @@ function AirstrikeController:_buildMeter()
 	local label = Instance.new("TextLabel")
 	label.Name = "Message"
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, 16)
+	label.Size = UDim2.fromOffset(0, 22)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 14
+	label.FontFace = Look.Face.Plate
+	label.TextSize = 20
+	Look.Outline(label, 2.5)
 	label.Parent = panel
 	local bar = Bar.New(panel, UDim2.new(), UDim2.fromOffset(190, 8))
 	bar.frame.LayoutOrder = 2

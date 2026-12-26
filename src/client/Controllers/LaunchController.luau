@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local Look = require(script.Parent.Parent.Look)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -237,6 +238,7 @@ end
 
 local function buildCounter()
 	local screen = Instance.new("ScreenGui")
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.Name = "FlightHud"
 	screen.ResetOnSpawn = false
 	screen.DisplayOrder = 19
@@ -245,17 +247,14 @@ local function buildCounter()
 	local label = UiKit.Label(
 		screen,
 		UDim2.new(0.5, 0, 1, -24),
-		UDim2.fromOffset(620, 64),
-		44,
-		UiKit.Color.Amber,
-		true
+		UDim2.fromOffset(720, 74),
+		62,
+		Look.Color.Yellow,
+		Look.Face.Shout
 	)
 	label.Name = "Distance"
 	label.AnchorPoint = Vector2.new(0.5, 1)
-	local outline = Instance.new("UIStroke")
-	outline.Color = UiKit.Color.Ink
-	outline.Thickness = 3
-	outline.Parent = label
+	Look.Outline(label, 6)
 	HudScale.Attach(label, 0.6)
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -18,6 +19,7 @@ local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local OwnThings = require(script.Parent.Parent.OwnThings)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -26,13 +28,11 @@ local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
-local rgb = Color3.fromRGB
-local RED = rgb(239, 82, 72)
-local AMBER = rgb(196, 128, 28)
-local TEXT = rgb(241, 245, 249)
-local PANEL = rgb(13, 18, 28)
-local BLUE = rgb(24, 122, 176)
-local GREEN = rgb(34, 128, 72)
+local RED = Look.Color.Red
+local AMBER = Look.Color.Yellow
+local PANEL = Look.Color.Bone
+local BLUE = Look.Color.Blue
+local GREEN = Look.Color.Green
 local HEAD_HEIGHT = 56
 -- What each evolution puts on top of that.
 local GROWN_HEIGHT = 12
@@ -40,6 +40,7 @@ local GROWN_HEIGHT = 12
 local PLAIN_VIEW = 300
 local PLAIN_VIEW_SECONDS = 0.2
 local NOTICE_SECONDS = 3.5
+local SCENE_SECONDS = 2
 -- The siren: how near, how fast it has to be coming, and how long before it can
 -- sound again for the same city.
 local ALARM_DISTANCE = 1250
@@ -69,6 +70,7 @@ function KaijuIntelController.new(roundController: any)
 		_roundController = roundController,
 		_gui = nil :: ScreenGui?,
 		_notice = nil :: TextLabel?,
+		_noticeSkin = nil :: Look.Skin?,
 		_noticeUntil = 0,
 		_noticeRank = 0,
 		_sequence = -1,
@@ -96,27 +98,22 @@ function KaijuIntelController.new(roundController: any)
 	}, KaijuIntelController)
 end
 
-local function pill(parent: Instance, name: string, size: number): TextLabel
+-- One line across a torn strip, in the paint of whatever kind of news it is.
+local function strip(parent: Instance): (TextLabel, Look.Skin)
 	local label = Instance.new("TextLabel")
-	label.Name = name
+	label.Name = "Notice"
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, 28)
-	label.BackgroundColor3 = PANEL
-	label.BackgroundTransparency = 0.18
-	label.BorderSizePixel = 0
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = size
-	label.TextColor3 = TEXT
+	label.Size = UDim2.fromOffset(0, 42)
+	label.FontFace = Look.Face.Plate
+	label.TextSize = 22
+	label.TextColor3 = Look.Color.Ink
 	label.Visible = false
-	label.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = label
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 14)
-	padding.PaddingRight = UDim.new(0, 14)
+	padding.PaddingLeft = UDim.new(0, 30)
+	padding.PaddingRight = UDim.new(0, 30)
 	padding.Parent = label
-	return label
+	label.Parent = parent
+	return label, Look.Dress(label, "Paint", RED)
 end
 
 function KaijuIntelController:_say(message: string, color: Color3, rank: number)
@@ -126,8 +123,16 @@ function KaijuIntelController:_say(message: string, color: Color3, rank: number)
 	self._noticeRank = rank
 	local notice = self._notice :: TextLabel
 	notice.Text = message
-	notice.BackgroundColor3 = color
-	self._noticeUntil = os.clock() + NOTICE_SECONDS
+	local skin = self._noticeSkin :: Look.Skin
+	skin.Tint(color)
+	notice.TextColor3 = if color == RED then Look.Color.White else Look.On(color)
+	if not notice.Visible then
+		Look.Pop(notice, 1.25)
+	end
+	-- Nobody can read it while the kaiju has the screen to itself.
+	self._noticeUntil = os.clock()
+		+ NOTICE_SECONDS
+		+ (if player:GetAttribute(PanelState.Scene) == true then SCENE_SECONDS else 0)
 end
 
 -- Close by, on the screen, and nothing in front of it.
@@ -175,8 +180,9 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 	MarkerLayer.Show("Kaiju", {
 		world = place,
 		text = if report.spotted then "KAIJU" else "LAST SEEN",
-		color = if report.spotted then RED else AMBER,
-		solid = report.spotted,
+		color = if report.spotted then Look.Color.Red else Look.Color.Yellow,
+		icon = "Kaiju",
+		big = report.spotted,
 		priority = MarkerLayer.Priority.Kaiju,
 		distance = (place - camera.CFrame.Position).Magnitude,
 	})
@@ -222,10 +228,14 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 			)
 		end
 	end
-	notice.Visible = os.clock() < self._noticeUntil
+	local shown = os.clock() < self._noticeUntil
 		-- What was last known of the kaiju is no use without a report of it.
 		and (report ~= nil or self._noticeRank > RANK.Sighting)
 		and not PlayerRole.IsSpectator(player)
+	if notice.Visible ~= shown then
+		notice.Visible = shown
+		player:SetAttribute(PanelState.Notice, shown or nil)
+	end
 end
 
 -- Tells a commander that it is their own city it is coming for.
@@ -640,22 +650,20 @@ end
 
 function KaijuIntelController:Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "KaijuIntelHud"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
-	local notice = pill(gui, "Notice", 14)
+	local notice, skin = strip(gui)
+	self._noticeSkin = skin
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	HudScale.Attach(notice, 0.8)
 	MarkerLayer.KeepClear(notice)
 	HudScale.Bind(notice, function()
-		notice.Position = UDim2.new(
-			0.5,
-			0,
-			0,
-			if HudScale.IsCompact() then 54 elseif HudScale.Get(1) > 1 then 82 else 68
-		)
+		-- Under the clock and the cities.
+		notice.Position = UDim2.new(0.5, 0, 0, math.round(122 * HudScale.Get(0.62)) + (if HudScale.IsTouch() then 22 else 0))
 	end)
 	self._notice = notice
 

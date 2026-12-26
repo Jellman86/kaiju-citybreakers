@@ -15,6 +15,7 @@ local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Look = require(script.Parent.Parent.Look)
 local Sfx = require(script.Parent.Sfx)
 
 -- assets/sky/sea_sky.py
@@ -1365,6 +1366,10 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	):Play()
 	Debris:AddItem(glow, 1.7)
 
+	if character == Players.LocalPlayer.Character then
+		-- It has a whole scene to itself (EvolveScene).
+		return
+	end
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "EvolveName"
 	sign.Adornee = root
@@ -1376,11 +1381,11 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.FontFace = Look.Face.Shout
 	label.Text = string.upper(title)
 	label.TextScaled = true
 	label.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.35)
-	label.TextStrokeTransparency = 0.2
+	local ink = Look.Outline(label, 5)
 	label.Parent = sign
 	sign.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	TweenService:Create(
@@ -1391,7 +1396,12 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	TweenService:Create(
 		label,
 		TweenInfo.new(0.7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 1.9),
-		{ TextTransparency = 1, TextStrokeTransparency = 1 }
+		{ TextTransparency = 1 }
+	):Play()
+	TweenService:Create(
+		ink,
+		TweenInfo.new(0.7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 1.9),
+		{ Transparency = 1 }
 	):Play()
 	Debris:AddItem(sign, 2.7)
 end

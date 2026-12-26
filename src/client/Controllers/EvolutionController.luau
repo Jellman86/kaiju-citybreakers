@@ -4,11 +4,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
-local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
-local Bar = require(script.Parent.Parent.Bar)
+local Buttons = require(script.Parent.Parent.Buttons)
+local EvolvePosters = require(script.Parent.Parent.EvolvePosters)
+local EvolveScene = require(script.Parent.Parent.Effects.EvolveScene)
 local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -17,42 +21,23 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local player = Players.LocalPlayer
 
-local COLOR_BG = Color3.fromRGB(13, 18, 28)
-local COLOR_PANEL = Color3.fromRGB(22, 32, 48)
-local COLOR_CYAN = Color3.fromRGB(53, 225, 211)
-local COLOR_AMBER = Color3.fromRGB(255, 188, 62)
-local COLOR_TEXT = Color3.fromRGB(241, 245, 249)
-local COLOR_MUTED = Color3.fromRGB(165, 182, 204)
-
-local BRANCH_COLORS = {
-	Siege = Color3.fromRGB(255, 128, 64),
-	Juggernaut = Color3.fromRGB(72, 214, 138),
-	Mobility = Color3.fromRGB(53, 225, 211),
-}
-
--- Long enough to finish a fight first.
+local C = Look.Color
+-- Ready and not looked at for this long, the posters come up by themselves.
+local OPEN_SECONDS = 30
+-- And this long after that the first is taken, so that nobody plays on without.
 local AUTO_PICK_SECONDS = 25
--- How long the cards stay up when somebody only wants to see what is coming.
+local COUNT_FROM = 15
+-- How long they stay up when somebody only wants to see what is coming.
 local PEEK_SECONDS = 12
--- How far the attack buttons come in from the right edge of a phone.
-local COMPACT_BUTTONS = 210
+-- The press that puts them up must not choose one as well.
+local SETTLE_SECONDS = 0.35
 local PICK_KEYS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.One] = 1,
 	[Enum.KeyCode.Two] = 2,
 	[Enum.KeyCode.Three] = 3,
 }
 local PAD_KEYS = { Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadRight }
-local PAD_MARKS = table.freeze({ "◀", "▼", "▶" })
-
-local function onGamepad(): boolean
-	return InputKind.Get() == Enum.PreferredInput.Gamepad
-end
-
-local function addCorner(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
-end
+local HEART, LIQUID = 128, 104
 
 local function parseIds(raw: any): { string }
 	local out = {} :: { string }
@@ -65,296 +50,249 @@ local function parseIds(raw: any): { string }
 	return out
 end
 
-local METER_WIDTH, METER_MINIMUM = 268, 180
--- Of the round's bar in the middle of the top edge.
-local TOP_BAR_WIDTH = 580
+local function numberOn(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
 
 local EvolutionController = {}
 EvolutionController.__index = EvolutionController
 
 function EvolutionController.new(evolutionSelectRemote: RemoteEvent, roundController: any)
-	local self = setmetatable({}, EvolutionController)
-	self._remote = evolutionSelectRemote
-	self._roundController = roundController
-	self._screenGui = nil :: ScreenGui?
-	self._pendingIds = {} :: { string }
-	self._autoPickDeadline = 0
-	self._pad = nil :: any
-	self._standingPad = nil :: any
-	self._peekUntil = 0
-	self._connections = {} :: { RBXScriptConnection }
-	return self
+	return setmetatable({
+		_remote = evolutionSelectRemote,
+		_roundController = roundController,
+		_gui = nil :: ScreenGui?,
+		_posters = nil :: EvolvePosters.EvolvePosters?,
+		_pendingIds = {} :: { string },
+		_openAt = math.huge,
+		_pickAt = math.huge,
+		_openedAt = -math.huge,
+		_peekUntil = 0,
+		_pad = nil :: any,
+		_standingPad = nil :: any,
+		_connections = {} :: { RBXScriptConnection },
+	}, EvolutionController)
 end
 
-function EvolutionController:_choose(evolutionId: string)
-	if #self._pendingIds == 0 then
+function EvolutionController:_choose(index: number)
+	local id = self._pendingIds[index]
+	if not id or os.clock() - self._openedAt < SETTLE_SECONDS then
 		return
 	end
-	self._remote:FireServer({ evolutionId = evolutionId })
+	self._remote:FireServer({ evolutionId = id })
 	table.clear(self._pendingIds)
-	self._autoPickDeadline = 0
+	self:_close()
 end
 
-function EvolutionController:Start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "KaijuEvolutionHud"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.ClipToDeviceSafeArea = true
-	gui.DisplayOrder = 10
-	gui.Parent = player:WaitForChild("PlayerGui")
-	self._screenGui = gui
-
-	-- Always there, and pressing it shows what comes next: nobody can want an
-	-- evolution they have never been shown.
-	local meter = Instance.new("TextButton")
-	meter.Name = "BioEnergyBar"
-	meter.Text = ""
-	meter.AutoButtonColor = false
-	meter.AnchorPoint = Vector2.new(0, 1)
-	meter.Position = UDim2.new(0, 12, 1, -16)
-	meter.Size = UDim2.fromOffset(METER_WIDTH, 44)
-	meter.BackgroundColor3 = COLOR_BG
-	meter.BackgroundTransparency = 0.16
-	meter.BorderSizePixel = 0
-	meter.Visible = false
-	meter.Parent = gui
-	MarkerLayer.KeepClear(meter)
-	addCorner(meter, 10)
-
-	local meterLabel = Instance.new("TextLabel")
-	meterLabel.Position = UDim2.fromOffset(10, 4)
-	meterLabel.Size = UDim2.new(1, -84, 0, 18)
-	meterLabel.BackgroundTransparency = 1
-	meterLabel.Font = Enum.Font.GothamBlack
-	meterLabel.TextXAlignment = Enum.TextXAlignment.Left
-	meterLabel.TextSize = 13
-	meterLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	meterLabel.TextColor3 = COLOR_CYAN
-	meterLabel.Text = "EVOLVE 0/140"
-	meterLabel.Parent = meter
-
-	-- One for every evolution there is to win, lit once it is won.
-	local pips = {} :: { Frame }
-	for index = 1, #EconomyContract.EvolutionThresholds do
-		local pip = Instance.new("Frame")
-		pip.Name = `Pip{index}`
-		pip.AnchorPoint = Vector2.new(1, 0.5)
-		pip.Position =
-			UDim2.new(1, -12 - (#EconomyContract.EvolutionThresholds - index) * 19, 0, 14)
-		pip.Size = UDim2.fromOffset(12, 12)
-		pip.Rotation = 45
-		pip.BorderSizePixel = 0
-		pip.Parent = meter
-		addCorner(pip, 3)
-		pips[index] = pip
+function EvolutionController:_close()
+	local posters = self._posters
+	if posters then
+		posters.Close()
 	end
-
-	local meterStroke = Instance.new("UIStroke")
-	meterStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	meterStroke.Color = COLOR_AMBER
-	meterStroke.Thickness = 2
-	meterStroke.Transparency = 1
-	meterStroke.Parent = meter
-
-	local bar = Bar.New(meter, UDim2.fromOffset(10, 27), UDim2.new(1, -20, 0, 9))
-
-	local picker = Instance.new("Frame")
-	picker.Name = "EvolutionPicker"
-	picker.AnchorPoint = Vector2.new(0.5, 1)
-	picker.Position = UDim2.new(0.5, 0, 1, -78)
-	picker.Size = UDim2.fromOffset(636, 150)
-	picker.BackgroundColor3 = COLOR_BG
-	picker.BackgroundTransparency = 0.08
-	picker.BorderSizePixel = 0
-	picker.Visible = false
-	picker.Parent = gui
-	MarkerLayer.KeepClear(picker)
-	addCorner(picker, 14)
-
-	local pStroke = Instance.new("UIStroke")
-	pStroke.Color = COLOR_AMBER
-	pStroke.Thickness = 2
-	pStroke.Parent = picker
-
-	local header = Instance.new("TextLabel")
-	header.Position = UDim2.fromOffset(14, 6)
-	header.Size = UDim2.new(1, -28, 0, 26)
-	header.BackgroundTransparency = 1
-	header.Font = Enum.Font.GothamBlack
-	header.TextSize = 16
-	header.TextColor3 = COLOR_AMBER
-	header.Text = "EVOLUTION READY"
-	header.Parent = picker
-
-	-- Thumbs own the bottom corners on a touch screen, so everything moves up.
-	HudScale.Attach(meter, 0.72)
-	local pickerScale = Instance.new("UIScale")
-	pickerScale.Parent = picker
-	local function place()
-		local touch = HudScale.IsTouch()
-		-- A phone has no room beside the round bar, so the meter goes below it.
-		local top = if HudScale.IsCompact() then 50 else 6
-		meter.AnchorPoint = Vector2.new(0, if touch then 0 else 1)
-		meter.Position = if touch then UDim2.fromOffset(12, top) else UDim2.new(0, 12, 1, -16)
-		-- An iPad leaves it less room beside that bar than a phone or a monitor does.
-		local beside = (gui.AbsoluteSize.X - TOP_BAR_WIDTH) / 2 - 12 - 8
-		meter.Size = UDim2.fromOffset(
-			if touch and not HudScale.IsCompact()
-				then math.clamp(beside, METER_MINIMUM, METER_WIDTH)
-				else METER_WIDTH,
-			44
-		)
-		pickerScale.Scale = HudScale.Get(0.72)
-		if touch and HudScale.IsCompact() then
-			-- Left of the attack buttons, which reach this high on a phone.
-			picker.AnchorPoint = Vector2.new(1, 0)
-			picker.Position = UDim2.new(1, -COMPACT_BUTTONS, 0, 50)
-			-- And no wider than what is left of the narrowest screens.
-			local room = gui.AbsoluteSize.X - COMPACT_BUTTONS - 12
-			pickerScale.Scale = math.clamp(room / picker.Size.X.Offset, 0.4, HudScale.Get(0.72))
-		else
-			picker.AnchorPoint = Vector2.new(0.5, if touch then 0 else 1)
-			picker.Position = if touch
-				then UDim2.new(0.5, 0, 0, 64)
-				else UDim2.new(0.5, 0, 1, -78 * HudScale.Get(0.72))
-		end
+	self._peekUntil = 0
+	player:SetAttribute(PanelState.CardsUp, nil)
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
 	end
-	HudScale.Bind(meter, place)
-	table.insert(self._connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
+end
 
-	local function showPicker(shown: boolean)
-		if picker.Visible ~= shown then
-			picker.Visible = shown
-			player:SetAttribute(PanelState.CardsUp, shown)
-		end
+function EvolutionController:_open()
+	local posters = self._posters
+	if not posters or posters.IsOpen() or PanelState.IsOpen() then
+		return
 	end
-
-	local cards = {} :: { TextButton }
-	for i = 1, 3 do
-		local btn = Instance.new("TextButton")
-		btn.Position = UDim2.fromOffset(12 + (i - 1) * 206, 38)
-		btn.Size = UDim2.fromOffset(200, 100)
-		btn.BackgroundColor3 = COLOR_PANEL
-		btn.BorderSizePixel = 0
-		btn.Text = ""
-		btn.AutoButtonColor = true
-		btn.Parent = picker
-		addCorner(btn, 10)
-
-		local bTitle = Instance.new("TextLabel")
-		bTitle.Name = "CardTitle"
-		bTitle.Position = UDim2.fromOffset(8, 8)
-		bTitle.Size = UDim2.new(1, -16, 0, 22)
-		bTitle.BackgroundTransparency = 1
-		bTitle.Font = Enum.Font.GothamBlack
-		bTitle.TextScaled = true
-		local titleSize = Instance.new("UITextSizeConstraint")
-		titleSize.MaxTextSize = 16
-		titleSize.Parent = bTitle
-		bTitle.TextColor3 = COLOR_TEXT
-		bTitle.Parent = btn
-
-		local bDesc = Instance.new("TextLabel")
-		bDesc.Name = "CardDesc"
-		bDesc.Position = UDim2.fromOffset(8, 34)
-		bDesc.Size = UDim2.new(1, -16, 0, 60)
-		bDesc.BackgroundTransparency = 1
-		bDesc.Font = Enum.Font.GothamMedium
-		bDesc.TextWrapped = true
-		bDesc.TextSize = 14
-		bDesc.TextColor3 = COLOR_MUTED
-		bDesc.Parent = btn
-
-		btn.Activated:Connect(function()
-			local id = self._pendingIds[i]
-			if id then
-				self:_choose(id)
-			end
+	local ready = #self._pendingIds > 0
+	local ids = self._pendingIds
+	if not ready then
+		local owned =
+			parseIds(player:GetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions))
+		ids = EconomyContract.NextEvolutions(function(id)
+			return table.find(owned, id) ~= nil
 		end)
-		table.insert(cards, btn)
+		self._peekUntil = os.clock() + PEEK_SECONDS
 	end
-
-	local function syncPad(ids: { string })
-		if self._pad then
-			self._pad:Close()
-			self._pad = nil
-		end
-		if #ids == 0 then
-			return
-		end
+	if #ids == 0 then
+		return
+	end
+	self._openedAt = os.clock()
+	posters.Open(ids, ready, KaijuForm.Of(player.Character).accent)
+	player:SetAttribute(PanelState.CardsUp, true)
+	Sfx.Play(if ready then "Upgrade" else "Click")
+	if ready then
 		local actions = {} :: { ActionPad.Action }
-		for index, id in ids do
-			local definition = EconomyContract.GetEvolutionDef(id)
-			if definition and PAD_KEYS[index] then
+		for index, key in PAD_KEYS do
+			local definition = EconomyContract.GetEvolutionDef(ids[index] or "")
+			if definition then
 				table.insert(actions, {
 					id = `evolve{index}`,
 					label = string.upper(definition.title),
-					pad = { PAD_KEYS[index] },
+					pad = { key },
 					quiet = true,
 					pressed = function()
-						self:_choose(id)
+						self:_choose(index)
 					end,
 				})
 			end
 		end
 		self._pad = ActionPad.Open("Evolution", ActionPad.Priority.Menu, actions)
 	end
+end
 
-	local function drawCards(ids: { string }, ready: boolean)
-		for i, card in cards do
-			local id = ids[i]
-			local def = if id then EconomyContract.GetEvolutionDef(id) else nil
-			card.Visible = def ~= nil
-			card.AutoButtonColor = ready
-			card.BackgroundTransparency = if ready then 0 else 0.45
-			if def then
-				local title = card:FindFirstChild("CardTitle") :: TextLabel
-				local desc = card:FindFirstChild("CardDesc") :: TextLabel
-				title.Text = if HudScale.IsTouch() or not ready
-					then def.title
-					elseif onGamepad() then `{PAD_MARKS[i]} {def.title}`
-					else `[{i}] {def.title}`
-				title.TextColor3 = BRANCH_COLORS[def.branch] or COLOR_CYAN
-				desc.Text = def.description
-			end
+function EvolutionController:_toggle()
+	local posters = self._posters
+	if posters and posters.IsOpen() then
+		if os.clock() - self._openedAt > SETTLE_SECONDS then
+			self:_close()
 		end
+	else
+		self:_open()
 	end
+end
 
-	local function refreshPending()
-		local raw = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
-		local ids = parseIds(raw)
-		self._pendingIds = ids
-		self._peekUntil = 0
-		syncPad(ids)
-		if #ids > 0 then
-			self._autoPickDeadline = os.clock() + AUTO_PICK_SECONDS
-			drawCards(ids, true)
-			Sfx.Play("Upgrade")
+-- The mouth in the middle at the bottom that fills up with what the kaiju eats. Always
+-- there, and pressing it shows what comes next: nobody can want an evolution they have
+-- never been shown.
+function EvolutionController:_buildHeart(gui: ScreenGui)
+	local heart = Instance.new("TextButton")
+	heart.Name = "EvolveHeart"
+	heart.Text = ""
+	heart.AutoButtonColor = false
+	heart.Selectable = false
+	heart.BackgroundTransparency = 1
+	heart.AnchorPoint = Vector2.new(0.5, 1)
+	heart.Position = UDim2.new(0.5, 0, 1, -4)
+	heart.Size = UDim2.fromOffset(150, 152)
+	heart.Visible = false
+	heart.Parent = gui
+	MarkerLayer.KeepClear(heart)
+	HudScale.Attach(heart, 0.66)
+	-- Beats when it is full.
+	local beat = Instance.new("Frame")
+	beat.Name = "Beat"
+	beat.AnchorPoint = Vector2.new(0.5, 0.5)
+	beat.Position = UDim2.fromOffset(75, 68)
+	beat.Size = UDim2.fromOffset(HEART, HEART)
+	beat.BackgroundTransparency = 1
+	beat.Parent = heart
+	local pulse = Instance.new("UIScale")
+	pulse.Parent = beat
+	local burst = Look.Shape(beat, "Burst", C.Yellow)
+	burst.AnchorPoint = Vector2.new(0.5, 0.5)
+	burst.Position = UDim2.fromScale(0.5, 0.5)
+	burst.Size = UDim2.fromScale(1.7, 1.42)
+	burst.ZIndex = 0
+	local liquid = Look.Shape(beat, "Disc")
+	liquid.AnchorPoint = Vector2.new(0.5, 0.5)
+	liquid.Position = UDim2.fromScale(0.5, 0.5)
+	liquid.Size = UDim2.fromOffset(LIQUID + 8, LIQUID + 8)
+	liquid.ZIndex = 1
+	local level = Look.Level(liquid, true)
+	local icon = Look.Icon(beat, "Evolve", 62, C.Bone)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.ZIndex = 2
+	local fangs = Look.Shape(beat, "Fangs")
+	fangs.ZIndex = 3
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.fromScale(0.5, 1)
+	label.Size = UDim2.new(1, 40, 0, 32)
+	label.FontFace = Look.Face.Shout
+	label.TextSize = 27
+	label.TextColor3 = C.Bone
+	label.ZIndex = 4
+	label.Parent = heart
+	Look.Outline(label, 4.5)
+	local cap = Buttons.CreateCap(heart, 30, nil)
+	cap.frame.AnchorPoint = Vector2.new(0.5, 0)
+	cap.frame.Position = UDim2.new(0.5, 0, 0, -6)
+	cap.frame.ZIndex = 5
+	heart.Activated:Connect(function()
+		self:_toggle()
+	end)
+
+	local filled = 0
+	local lastEnergy = 0
+	return function(energy: number, evolved: number, resting: number, dt: number)
+		local ready = #self._pendingIds > 0
+		local threshold = EconomyContract.EvolutionThresholds[evolved + 1]
+		local accent = KaijuForm.Of(player.Character).accent
+		local wanted = if ready or not threshold
+			then 1
+			elseif resting > 0 then 1 - resting / EconomyContract.EvolutionRestSeconds
+			else math.clamp(energy / threshold, 0, 1)
+		filled += (wanted - filled) * math.min(1, dt * 7)
+		if math.abs(filled - wanted) < 0.004 then
+			filled = wanted
+		end
+		local paint = if ready then C.Yellow elseif resting > 0 then C.Slate else accent
+		level.Set(filled, paint, C.Soot)
+		icon.ImageColor3 = if ready then C.Ink else C.Bone
+		local words = if ready
+			then "EVOLVE!"
+			elseif not threshold then "FULLY EVOLVED"
+			elseif resting > 0 then `RESTING {resting}`
+			else `{math.floor(energy)}/{threshold}`
+		if label.Text ~= words then
+			label.Text = words
+		end
+		label.TextColor3 = if ready then C.Yellow else C.Bone
+		burst.Visible = ready
+		local now = os.clock()
+		if ready then
+			burst.Rotation = math.floor(now * 5) % 2 * 9
+			-- Two knocks and a pause, as a heart does.
+			local phase = now * 1.5 % 1
+			local knock = math.max(0, 1 - math.abs(phase - 0.08) * 12)
+				+ math.max(0, 1 - math.abs(phase - 0.28) * 12) * 0.7
+			pulse.Scale = 1.06 + knock * 0.12
+		elseif energy > lastEnergy and resting <= 0 then
+			-- Another mouthful.
+			pulse.Scale = 1.14
 		else
-			self._autoPickDeadline = 0
+			pulse.Scale += (1 - pulse.Scale) * math.min(1, dt * 9)
 		end
-	end
+		lastEnergy = energy
+		local gamepad = Buttons.Device() == "Gamepad"
+		cap.frame.Visible = Buttons.Device() ~= "Touch" and threshold ~= nil
+		if cap.frame.Visible then
+			cap.Set(ActionPad.KeyFor("evolve", gamepad))
+		end
+	end,
+		heart
+end
 
-	local function peek()
+function EvolutionController:Start()
+	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Name = "KaijuEvolutionHud"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.DisplayOrder = 10
+	gui.Parent = player:WaitForChild("PlayerGui")
+	self._gui = gui
+	local draw, heart = self:_buildHeart(gui)
+	local posters = EvolvePosters.New(function(index)
+		self:_choose(index)
+	end, function()
+		self:_toggle()
+	end)
+	self._posters = posters
+
+	local attributes = EconomyContract.PlayerAttribute
+	local function refreshPending()
+		self:_close()
+		self._pendingIds = parseIds(player:GetAttribute(attributes.EvolutionChoicesPending))
 		if #self._pendingIds > 0 then
-			return
-		elseif os.clock() < self._peekUntil then
-			self._peekUntil = 0
-			return
+			self._openAt = os.clock() + OPEN_SECONDS
+			self._pickAt = self._openAt + AUTO_PICK_SECONDS
+			Sfx.Play("Upgrade")
 		end
-		local owned =
-			parseIds(player:GetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions))
-		drawCards(
-			EconomyContract.NextEvolutions(function(id)
-				return table.find(owned, id) ~= nil
-			end),
-			false
-		)
-		self._peekUntil = os.clock() + PEEK_SECONDS
 	end
-	meter.Activated:Connect(peek)
 
 	local function syncStandingPad(wanted: boolean)
 		if wanted and not self._standingPad then
@@ -364,7 +302,10 @@ function EvolutionController:Start()
 					label = "EVOLVE",
 					keys = { Enum.KeyCode.V },
 					pad = { Enum.KeyCode.DPadDown },
-					pressed = peek,
+					quiet = true,
+					pressed = function()
+						self:_toggle()
+					end,
 				},
 			})
 		elseif not wanted and self._standingPad then
@@ -375,96 +316,68 @@ function EvolutionController:Start()
 
 	table.insert(
 		self._connections,
-		player
-			:GetAttributeChangedSignal(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
-			:Connect(refreshPending)
+		player:GetAttributeChangedSignal(attributes.EvolutionChoicesPending):Connect(refreshPending)
 	)
 	table.insert(
 		self._connections,
 		UserInputService.InputBegan:Connect(function(input, processed)
-			if processed or #self._pendingIds == 0 or PanelState.IsOpen() then
-				return
-			end
 			local slot = PICK_KEYS[input.KeyCode]
-			if slot and self._pendingIds[slot] then
-				self:_choose(self._pendingIds[slot])
+			if slot and not processed and posters.IsOpen() and not PanelState.IsOpen() then
+				self:_choose(slot)
 			end
 		end)
 	)
 	table.insert(
 		self._connections,
-		RunService.RenderStepped:Connect(function()
+		RunService.RenderStepped:Connect(function(dt)
 			local snapshot = self._roundController:GetSnapshot()
 			local show = snapshot ~= nil
 				and snapshot.phase == "Active"
 				and PlayerRole.IsKaiju(player)
-			meter.Visible = show
 			if not show then
-				showPicker(false)
-				self._peekUntil = 0
+				heart.Visible = false
+				if posters.IsOpen() then
+					self:_close()
+				end
 				syncStandingPad(false)
 				return
 			end
-			local energy = player:GetAttribute(EconomyContract.PlayerAttribute.BioEnergy)
-			local level = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel)
-			local eVal = if type(energy) == "number" then energy else 0
-			local lVal = if type(level) == "number" then level else 0
-			local nextThresh = EconomyContract.EvolutionThresholds[lVal + 1]
-			local ready = #self._pendingIds > 0
-			local restUntil =
-				player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionRestUntil)
-			local resting = math.ceil(
-				(if type(restUntil) == "number" then restUntil else 0)
-					- workspace:GetServerTimeNow()
+			local evolved = numberOn(attributes.EvolutionLevel)
+			local energy = numberOn(attributes.BioEnergy)
+			local threshold = EconomyContract.EvolutionThresholds[evolved + 1]
+			local resting = math.max(
+				0,
+				math.ceil(numberOn(attributes.EvolutionRestUntil) - Workspace:GetServerTimeNow())
 			)
-			if ready then
-				meterLabel.Text = "EVOLVE NOW"
-				bar.Set(1, COLOR_AMBER)
-			elseif nextThresh and resting > 0 then
-				meterLabel.Text = `RESTING {resting}`
-				bar.Set(1 - resting / EconomyContract.EvolutionRestSeconds, COLOR_MUTED)
-			elseif nextThresh then
-				meterLabel.Text = `EVOLVE {eVal}/{nextThresh}`
-				bar.Set(eVal / nextThresh, COLOR_CYAN)
-			else
-				meterLabel.Text = "FULLY EVOLVED"
-				bar.Set(1, COLOR_CYAN)
-			end
-			meterLabel.TextColor3 = if ready then COLOR_AMBER else COLOR_CYAN
-			meterStroke.Transparency = if ready then 0.5 + 0.5 * math.sin(os.clock() * 6) else 1
-			for index, pip in pips do
-				pip.BackgroundColor3 = if index <= lVal then COLOR_AMBER else COLOR_MUTED
-				pip.BackgroundTransparency = if index <= lVal then 0 else 0.65
-			end
-			syncStandingPad(nextThresh ~= nil)
-
-			local peeking = not ready
-				and nextThresh ~= nil
-				and os.clock() < self._peekUntil
+			heart.Visible = not posters.IsOpen()
 				and not PanelState.IsOpen()
-			showPicker(ready or peeking)
-			pStroke.Color = if ready then COLOR_AMBER else COLOR_MUTED
-			header.TextColor3 = if ready then COLOR_AMBER else COLOR_TEXT
-			if peeking and nextThresh then
-				header.Text = if resting > 0
-					then "NEXT EVOLUTION • Rest first. Then smash buildings for energy"
-					else `NEXT EVOLUTION • Smash buildings for {math.max(
-						0,
-						nextThresh - eVal
-					)} more energy`
-			end
-			-- They share a corner on a phone.
-			meter.Visible = not (picker.Visible and HudScale.IsCompact())
-			if #self._pendingIds > 0 and self._autoPickDeadline > 0 then
-				local rem = math.max(0, math.ceil(self._autoPickDeadline - os.clock()))
-				local how = if HudScale.IsTouch()
-					then "Tap a card"
-					elseif onGamepad() then "D-pad left, down or right"
-					else "Press 1, 2 or 3"
-				header.Text = `EVOLUTION READY • {how} ({rem}s)`
-				if rem <= 0 then
-					self:_choose(self._pendingIds[1])
+				and player:GetAttribute(EvolveScene.Attribute) ~= true
+			draw(energy, evolved, resting, dt)
+			syncStandingPad(threshold ~= nil)
+
+			local now = os.clock()
+			local ready = #self._pendingIds > 0
+			if posters.IsOpen() then
+				if PanelState.IsOpen() or (not ready and now >= self._peekUntil) then
+					self:_close()
+				elseif ready then
+					local left = math.ceil(self._pickAt - now)
+					posters.SetFooter(if left <= COUNT_FROM then `PICK ONE! {left}` else "PICK ONE")
+				else
+					posters.SetFooter(
+						if resting > 0
+							then "REST FIRST. THEN SMASH BUILDINGS"
+							else `SMASH BUILDINGS FOR {math.max(
+								0,
+								(threshold or 0) - math.floor(energy)
+							)} MORE ENERGY`
+					)
 				end
+			elseif ready and now >= self._openAt then
+				self:_open()
+			end
+			if ready and now >= self._pickAt then
+				self:_choose(1)
 			end
 		end)
 	)
@@ -472,19 +385,18 @@ function EvolutionController:Start()
 end
 
 function EvolutionController:Destroy()
-	for _, conn in self._connections do
-		conn:Disconnect()
+	for _, connection in self._connections do
+		connection:Disconnect()
 	end
 	table.clear(self._connections)
-	for _, name in { "_pad", "_standingPad" } do
-		if self[name] then
-			self[name]:Close()
-			self[name] = nil
-		end
+	self:_close()
+	if self._standingPad then
+		self._standingPad:Close()
+		self._standingPad = nil
 	end
-	if self._screenGui then
-		self._screenGui:Destroy()
-		self._screenGui = nil
+	if self._gui then
+		self._gui:Destroy()
+		self._gui = nil
 	end
 end
 

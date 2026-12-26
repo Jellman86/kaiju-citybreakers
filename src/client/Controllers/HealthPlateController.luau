@@ -13,12 +13,12 @@ local Workspace = game:GetService("Workspace")
 local Bar = require(script.Parent.Parent.Bar)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local Look = require(script.Parent.Parent.Look)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
-local rgb = Color3.fromRGB
 local REFRESH_SECONDS = 0.15
 local HURT_SECONDS = 5
 local OWN_DISTANCE = 420
@@ -93,11 +93,10 @@ local function buildPlate(parent: Instance, width: number, height: number): Plat
 	words.Name = "Words"
 	words.BackgroundTransparency = 1
 	words.Size = UDim2.new(1, 0, 0, 15)
-	words.Font = Enum.Font.GothamBold
-	words.TextSize = 12
-	words.TextColor3 = rgb(241, 245, 249)
-	words.TextStrokeColor3 = rgb(13, 18, 28)
-	words.TextStrokeTransparency = 0.3
+	words.FontFace = Look.Face.Strong
+	words.TextSize = 15
+	words.TextColor3 = Look.Color.White
+	Look.Outline(words, 2)
 	words.Text = ""
 	words.Parent = gui
 	local bar = Bar.New(gui, UDim2.new(0.5, -width / 2, 0, 18), UDim2.fromOffset(width, 7))

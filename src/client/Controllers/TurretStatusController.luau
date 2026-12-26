@@ -11,6 +11,7 @@ local Bar = require(script.Parent.Parent.Bar)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -21,8 +22,8 @@ local player = Players.LocalPlayer
 local PROMPT_REACH = 28
 local NOTICE_RANGE = 46
 local FACTORY_RANGE = 46
-local BLUE = Color3.fromRGB(65, 177, 255)
-local AMBER = Color3.fromRGB(255, 186, 62)
+local BLUE = Look.Color.Blue
+local AMBER = Look.Color.Yellow
 
 local TurretStatusController = {}
 TurretStatusController.__index = TurretStatusController
@@ -93,6 +94,7 @@ end
 
 function TurretStatusController:Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "TurretStatusHud"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
@@ -102,33 +104,27 @@ function TurretStatusController:Start()
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	panel.Size = UDim2.fromOffset(330, 44)
-	panel.BackgroundColor3 = Color3.fromRGB(13, 18, 28)
-	panel.BackgroundTransparency = 0.18
-	panel.BorderSizePixel = 0
+	panel.Size = UDim2.fromOffset(390, 60)
 	panel.Visible = false
 	panel.Parent = gui
+	Look.Dress(panel, "Dark")
 	HudScale.Attach(panel, 0.85)
 	HudScale.Bind(panel, function()
 		panel.Position = if HudScale.IsCompact()
 			then UDim2.new(0.5, -35, 1, -100)
 			else UDim2.new(0.5, 0, 1, -138)
 	end)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = panel
-
 	local label = Instance.new("TextLabel")
 	label.Name = "Status"
 	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromOffset(12, 6)
-	label.Size = UDim2.new(1, -24, 0, 18)
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 12
-	label.TextColor3 = Color3.fromRGB(241, 245, 249)
+	label.Position = UDim2.fromOffset(18, 10)
+	label.Size = UDim2.new(1, -36, 0, 20)
+	label.FontFace = Look.Face.Plate
+	label.TextSize = 17
+	label.TextColor3 = Look.Color.White
 	label.Parent = panel
 
-	local bar = Bar.New(panel, UDim2.fromOffset(12, 28), UDim2.new(1, -24, 0, 8))
+	local bar = Bar.New(panel, UDim2.fromOffset(20, 35), UDim2.new(1, -40, 0, 9))
 	local shown: Model? = nil
 
 	self._connection = RunService.Heartbeat:Connect(function(dt)

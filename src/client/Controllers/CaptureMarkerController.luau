@@ -39,6 +39,7 @@ type Site = {
 	progress: number,
 	title: string,
 	color: Color3,
+	icon: string,
 	ring: boolean,
 	distance: number,
 }
@@ -133,6 +134,7 @@ local function gunSite(model: Model, from: Vector3, cityId: any): Site?
 			)
 		),
 		color = if taking then BLUE else AMBER,
+		icon = tostring(model:GetAttribute(attribute.Archetype)),
 		ring = true,
 		distance = distance,
 	}
@@ -159,6 +161,7 @@ local function factorySite(model: Model, from: Vector3, isHuman: boolean, cityId
 				progress = 0,
 				title = "SMASH THE FACTORY",
 				color = RED,
+				icon = "Factory",
 				ring = false,
 				distance = distance,
 			}
@@ -176,6 +179,7 @@ local function factorySite(model: Model, from: Vector3, isHuman: boolean, cityId
 		progress = progress,
 		title = "FACTORY",
 		color = if taking then BLUE else AMBER,
+		icon = "Factory",
 		ring = true,
 		distance = distance,
 	}
@@ -307,6 +311,7 @@ function CaptureMarkerController:_refresh()
 					then `{site.title} {math.floor(site.progress * 100)}%`
 					else site.title,
 				color = site.color,
+				icon = site.icon,
 				priority = MarkerLayer.Priority.Site,
 				distance = site.distance,
 			})

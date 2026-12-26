@@ -32,6 +32,7 @@ local LocaleFit = {}
 
 -- Set on a screen that makes its own words fit.
 LocaleFit.OwnFitAttribute = "FitsItself"
+LocaleFit.MovedAttribute = "WordsMoved"
 
 local player = Players.LocalPlayer
 local translators = {} :: { Translator }
@@ -118,6 +119,10 @@ local function room(label: Text): Vector2
 end
 
 local function shrink(label: Text)
+	-- One whose words have moved to a label of their own (Look.Dress) shows nothing.
+	if label:GetAttribute(LocaleFit.MovedAttribute) == true then
+		return
+	end
 	if label.TextScaled or label.AutomaticSize ~= Enum.AutomaticSize.None then
 		return
 	end

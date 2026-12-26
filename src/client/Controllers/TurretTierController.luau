@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
+local Look = require(script.Parent.Parent.Look)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -58,20 +59,19 @@ local function announce(at: Vector3, name: string, height: number, color: Color3
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.FontFace = Look.Face.Plate
 	label.Text = name
 	label.TextScaled = true
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.3
+	local outline = Look.Outline(label, 4)
 	label.Parent = sign
 	holder.Parent = Workspace
 	local slow = TweenInfo.new(1.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(holder, slow, { Position = holder.Position + Vector3.new(0, 9, 0) }):Play()
-	TweenService:Create(
-		label,
-		TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 1.2),
-		{ TextTransparency = 1, TextStrokeTransparency = 1 }
-	):Play()
+	local away =
+		TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 1.2)
+	TweenService:Create(label, away, { TextTransparency = 1 }):Play()
+	TweenService:Create(outline, away, { Transparency = 1 }):Play()
 	task.delay(1.9, holder.Destroy, holder)
 end
 

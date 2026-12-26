@@ -8,11 +8,15 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local ActionLook = require(script.Parent.ActionLook)
 local InputKind = require(script.Parent.InputKind)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LocaleFit = require(script.Parent.LocaleFit)
+local Look = require(script.Parent.Look)
 local PanelState = require(script.Parent.PanelState)
 
 local player = Players.LocalPlayer
@@ -37,12 +41,21 @@ export type Action = {
 	pressed: (() -> ())?,
 	released: (() -> ())?,
 }
+type Drawn = {
+	button: TextButton,
+	icon: ImageLabel?,
+	count: TextLabel,
+	level: Look.Level,
+	color: Color3,
+}
 type Entry = {
 	action: Action,
 	label: string,
 	input: InputAction,
 	button: TextButton?,
-	cover: Frame?,
+	drawn: Drawn?,
+	-- The longest it has had to wait since it was last ready.
+	longest: number,
 	held: boolean,
 	hidden: boolean,
 	enabled: boolean,
@@ -63,10 +76,13 @@ local ROBLOX_KEYS = table.freeze({
 })
 
 -- Of a capital in the buttons' font, as a share of its height.
-local LETTER_WIDTH = 0.7
+local LETTER_WIDTH = 0.62
 local ONE_LINE_SIZE = 12
 -- Japanese and Korean letters fill a whole square.
 local WIDE_FROM = 0x1100
+
+local MARGIN = 14
+local GAP = 12
 
 local ActionPad = {}
 ActionPad.__index = ActionPad
@@ -81,8 +97,6 @@ ActionPad.Color = table.freeze({
 	Exit = Color3.fromRGB(70, 86, 105),
 })
 
-local MARGIN = 14
-local GAP = 12
 local LAYOUT_SECONDS = 0.2
 local DEFAULT_JUMP = Vector2.new(104, 104)
 
@@ -174,9 +188,11 @@ end
 
 -- As large as the longest line allows. Roblox's own scaling would sooner break a
 -- word in two. A name of several words goes over several lines, if on one it would
--- be small.
+-- be small. Under a picture it may be a little wider than the button is.
 local function fit(button: TextButton)
-	local room = button.Size.X.Offset * 0.84
+	local pictured = button:FindFirstChild("Icon") ~= nil
+	local extent = button.Size.X.Offset
+	local room = if pictured then extent + GAP - 2 else extent * 0.84
 	local words = LocaleFit.Say(button.Text)
 	local lines = string.split(words, "\n")
 	local function largest(): number
@@ -187,12 +203,21 @@ local function fit(button: TextButton)
 		return math.min(room / (longest * LETTER_WIDTH), room / #lines)
 	end
 	local size = largest()
-	button.TextWrapped = #lines == 1 and size < ONE_LINE_SIZE
-	if button.TextWrapped then
+	local wraps = #lines == 1 and size < ONE_LINE_SIZE
+	if wraps then
 		lines = string.split(words, " ")
 		size = largest()
 	end
-	button.TextSize = math.clamp(math.floor(size), 8, 16)
+	local text = math.clamp(math.floor(size), 9, if pictured then 16 else 20)
+	button.TextWrapped = wraps
+	button.TextSize = text
+	local shown = button:FindFirstChild("Words")
+	if pictured and shown and shown:IsA("TextLabel") then
+		local height = text * (if wraps then math.min(#lines, 2) else #lines)
+		shown.AnchorPoint = Vector2.new(0.5, 1)
+		shown.Position = UDim2.new(0.5, 0, 1, 5)
+		shown.Size = UDim2.fromOffset(room, height + 2)
+	end
 end
 
 local function write(button: TextButton, words: string)
@@ -201,45 +226,51 @@ local function write(button: TextButton, words: string)
 	end
 end
 
-local function createButton(action: Action): (TextButton, Frame)
+local WAITING = 0.42
+
+-- The same picture and paint as on the kaiju's own row of attacks.
+local function createButton(action: Action): Drawn
+	local style =
+		ActionLook.Get(action.id, KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute)))
+	local color = if style then style.color else action.color :: Color3
 	local button = Instance.new("TextButton")
 	button.Name = action.id
-	button.AutoButtonColor = true
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.BackgroundColor3 = action.color :: Color3
-	button.BackgroundTransparency = 0.18
-	button.Font = Enum.Font.GothamBlack
-	button.TextColor3 = Color3.fromRGB(250, 252, 255)
+	button.FontFace = Look.Face.Plate
+	button.TextColor3 = Look.Color.White
+	local icon: ImageLabel? = nil
+	if style then
+		local made = Look.Icon(button, style.icon, 40, Look.Color.White)
+		made.AnchorPoint = Vector2.new(0.5, 0.5)
+		made.Position = UDim2.fromScale(0.5, 0.44)
+		made.Size = UDim2.fromScale(0.6, 0.6)
+		made.Rotation = style.turn or 0
+		icon = made
+	end
+	local skin = Look.Dress(button, "Disc", Look.Color.White)
+	local level = Look.Level(skin.image, true)
+	level.Set(1, color, color)
+	local words = skin.words :: TextLabel
+	words.ZIndex = 3
+	Look.Outline(words, 2.5)
+	local count = Instance.new("TextLabel")
+	count.Name = "Wait"
+	count.BackgroundTransparency = 1
+	count.Size = UDim2.fromScale(1, 0.9)
+	count.FontFace = Look.Face.Plate
+	count.TextSize = 26
+	count.TextColor3 = Look.Color.White
+	count.Visible = false
+	count.ZIndex = 4
+	Look.Outline(count, 3)
+	count.Parent = button
 	button:GetPropertyChangedSignal("Text"):Connect(function()
 		fit(button)
 	end)
 	write(button, action.label)
 	button.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Color3.fromRGB(240, 246, 255)
-	stroke.Thickness = 2.5
-	stroke.Transparency = 0.25
-	stroke.Parent = button
-	local cover = Instance.new("Frame")
-	cover.Name = "Cooldown"
-	cover.AnchorPoint = Vector2.new(0.5, 0.5)
-	cover.Position = UDim2.fromScale(0.5, 0.5)
-	cover.Size = UDim2.fromScale(1, 1)
-	cover.BackgroundColor3 = Color3.fromRGB(8, 12, 20)
-	cover.BackgroundTransparency = 0.45
-	cover.BorderSizePixel = 0
-	cover.ZIndex = 0
-	cover.Visible = false
-	local coverCorner = Instance.new("UICorner")
-	coverCorner.CornerRadius = UDim.new(1, 0)
-	coverCorner.Parent = cover
-	cover.Parent = button
 	button.Parent = ensureCanvas()
-	return button, cover
+	return { button = button, icon = icon, count = count, level = level, color = color }
 end
 
 local INPUT_TYPES = {
@@ -284,7 +315,8 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			label = action.label,
 			input = input,
 			button = nil,
-			cover = nil,
+			drawn = nil,
+			longest = 0,
 			held = false,
 			hidden = false,
 			enabled = true,
@@ -303,8 +335,9 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			bind(key)
 		end
 		if action.color then
-			local button, cover = createButton(action)
-			entry.button, entry.cover = button, cover
+			local drawn = createButton(action)
+			local button = drawn.button
+			entry.button, entry.drawn = button, drawn
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.UIButton = button
@@ -442,12 +475,24 @@ end
 -- Counts down on the touch button. Zero means ready.
 function ActionPad.SetWait(self: Pad, id: string, seconds: number)
 	local entry = self._byId[id]
-	if not entry or not entry.button then
+	local drawn = entry and entry.drawn
+	if not entry or not drawn then
 		return
 	end
 	local waiting = seconds > 0.04
-	(entry.cover :: Frame).Visible = waiting
-	write(entry.button, if waiting then string.format("%.1f", seconds) else entry.label)
+	entry.longest = if waiting then math.max(entry.longest, seconds) else 0
+	drawn.count.Visible = waiting
+	drawn.count.Text = if seconds >= 3
+		then `{math.ceil(seconds)}`
+		else string.format("%.1f", seconds)
+	if drawn.icon then
+		drawn.icon.ImageTransparency = if waiting then 0.7 else 0
+	end
+	drawn.level.Set(
+		if waiting then 1 - seconds / entry.longest else 1,
+		drawn.color,
+		drawn.color:Lerp(Look.Color.Ink, WAITING)
+	)
 end
 
 -- A hidden action still belongs to the pad but cannot be used and is not shown.

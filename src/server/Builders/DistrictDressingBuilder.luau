@@ -1,5 +1,7 @@
 --!strict
 
+local Faces = require(game:GetService("ReplicatedStorage").Shared.Faces)
+
 local DistrictDressingBuilder = {}
 
 local GRASS = Color3.fromRGB(72, 112, 81)
@@ -179,7 +181,7 @@ local function createZoneLabel(
 	label.BackgroundColor3 = Color3.fromRGB(14, 22, 28)
 	label.BackgroundTransparency = 0.14
 	label.BorderSizePixel = 0
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Faces.Plate
 	label.Text = text
 	label.TextColor3 = Color3.fromRGB(244, 249, 246)
 	label.TextScaled = true

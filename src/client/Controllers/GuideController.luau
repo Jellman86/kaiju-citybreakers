@@ -7,9 +7,9 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local ActionLook = require(script.Parent.Parent.ActionLook)
 local Bar = require(script.Parent.Parent.Bar)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
@@ -24,6 +24,7 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -34,11 +35,32 @@ local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
-local rgb = Color3.fromRGB
-local INK = rgb(13, 18, 28)
-local GOLD = rgb(255, 214, 92)
-local GREEN = rgb(94, 226, 138)
-local TEXT = rgb(233, 239, 247)
+local GOLD = Look.Color.Yellow
+local GREEN = Look.Color.Green
+-- What each goal is about. Those about one action have the picture of that action.
+local STEP_ICONS: { [string]: string } = table.freeze({
+	shoot = "Fire",
+	fight = "Kaiju",
+	manGun = "MachineGun",
+	wild = "Star",
+	factory = "Factory",
+	ride = "Tank",
+	guns = "MachineGun",
+	rebuild = "Repair",
+	hunt = "Look",
+	help = "Core",
+	jet = "Jetpack",
+	strike = "Strike",
+	ready = "Clock",
+	evolve = "Evolve",
+	rest = "Nest",
+	generator = "Power",
+	core = "Core",
+	leave = "Exit",
+	walk = "City",
+	grow = "Evolve",
+	city = "City",
+})
 local HORIZONTAL = Vector3.new(1, 0, 1)
 local REFRESH_SECONDS = 0.25
 local DONE_SECONDS = 1.1
@@ -69,7 +91,8 @@ function GuideController.new(
 		_title = nil :: TextLabel?,
 		_detail = nil :: TextLabel?,
 		_bar = nil :: Bar.Bar?,
-		_stroke = nil :: UIStroke?,
+		_icon = nil :: ImageLabel?,
+		_skin = nil :: Look.Skin?,
 		_beacon = nil :: Part?,
 		_step = nil :: GuideRules.Step?,
 		_doneUntil = 0,
@@ -405,12 +428,23 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	return GuideRules.Kaiju(state), state
 end
 
+-- Green for a moment when a goal has been reached.
+function GuideController:_paint(done: boolean)
+	local skin = self._skin :: Look.Skin
+	local title, detail = self._title :: TextLabel, self._detail :: TextLabel
+	local side = Look.Side()
+	skin.Set(if done then "Button" else "Main", if done then GREEN else nil)
+	title.FontFace = if side == "Kaiju" then Look.Face.Shout else Look.Face.Plate
+	detail.FontFace = Look.Face.Body
+	title.TextColor3 = if done then Look.Color.Ink else Look.WordColor("Title")
+	detail.TextColor3 = if done then Look.Color.Ink else Look.WordColor("Body");
+	(self._icon :: ImageLabel).ImageColor3 = title.TextColor3
+end
+
 function GuideController:_show(step: GuideRules.Step)
 	local previous = self._step
 	self._step = step;
 	(self._title :: TextLabel).Text = step.title;
-	(self._title :: TextLabel).TextColor3 = GOLD;
-	(self._stroke :: UIStroke).Color = GOLD;
 	(self._detail :: TextLabel).Text = step.detail
 	local bar = self._bar :: Bar.Bar
 	bar.frame.Visible = step.progress ~= nil
@@ -418,18 +452,18 @@ function GuideController:_show(step: GuideRules.Step)
 	if previous and previous.id == step.id then
 		return
 	end
-	-- A new goal steps in from the side, so the change is noticed.
-	local card = self._card :: Frame
+	self:_paint(false)
+	Look.SetIcon(self._icon, self:_iconFor(step.id))
+	-- A new goal arrives with a bang, so the change is noticed.
 	if player:GetAttribute("ReducedEffects") ~= true then
-		card.BackgroundTransparency = 0.6
-		TweenService
-			:Create(
-				card,
-				TweenInfo.new(0.35, Enum.EasingStyle.Quad),
-				{ BackgroundTransparency = 0.12 }
-			)
-			:Play()
+		Look.Pop(self._icon :: ImageLabel, 1.7, 0.4)
 	end
+end
+
+function GuideController:_iconFor(id: string): string
+	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
+	local action = ActionLook.Get(id, kind)
+	return STEP_ICONS[id] or (if action then action.icon else "Flag")
 end
 
 function GuideController:_celebrate()
@@ -437,8 +471,8 @@ function GuideController:_celebrate()
 	-- Without its count, which was true a moment ago and is not now.
 	local title = string.gsub((self._step :: GuideRules.Step).title, "%s*%b()$", "");
 	(self._title :: TextLabel).Text = `✓  {title}`
-	(self._title :: TextLabel).TextColor3 = GREEN;
-	(self._stroke :: UIStroke).Color = GREEN;
+	self:_paint(true)
+	Look.SetIcon(self._icon, "Trophy");
 	(self._detail :: TextLabel).Text = "Done!"
 	(self._bar :: Bar.Bar).frame.Visible = false
 	-- Forgotten, or the next look finds it done again and never moves on.
@@ -513,7 +547,8 @@ function GuideController:_drawMarker()
 		world = target + Vector3.new(0, 22, 0),
 		text = step.targetName or "GO HERE",
 		color = GOLD,
-		solid = true,
+		icon = self:_iconFor(step.id),
+		big = true,
 		priority = MarkerLayer.Priority.Goal,
 		distance = distance,
 	})
@@ -522,22 +557,18 @@ end
 function GuideController:_build(gui: ScreenGui)
 	local card = Instance.new("Frame")
 	card.Name = "GuideCard"
-	card.Size = UDim2.fromOffset(312, 74)
-	card.BackgroundColor3 = INK
-	card.BackgroundTransparency = 0.12
-	card.BorderSizePixel = 0
+	card.Size = UDim2.fromOffset(356, 82)
 	card.Parent = gui
 	self._card = card
+	self._skin = Look.Dress(card, "Main")
 	MarkerLayer.KeepClear(card)
 	HudScale.Attach(card, 0.74)
 	local function place()
-		-- Below the bar along the top wherever that reaches this corner, and on a phone
-		-- below the kaiju's energy bar as well.
-		local top = 12
-		if HudScale.IsCompact() then
-			top = if PlayerRole.IsKaiju(player) then 88 else 58
-		elseif HudScale.IsTouch() then
-			top = 58
+		-- Under the kaiju's own face and health, or in the corner, below the buttons
+		-- that Roblox keeps there on a touch screen.
+		local top = if HudScale.IsTouch() then 58 else 12
+		if PlayerRole.IsKaiju(player) then
+			top = 14 + math.round(104 * HudScale.Get(0.74))
 		end
 		card.Position = UDim2.fromOffset(12, top)
 	end
@@ -546,48 +577,35 @@ function GuideController:_build(gui: ScreenGui)
 		self._connections,
 		player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(place)
 	)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = card
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = GOLD
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.35
-	stroke.Parent = card
-	self._stroke = stroke
+	local icon = Look.Icon(card, "Flag", 48)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 18, 0.5, -2)
+	self._icon = icon
 
-	local function text(
-		size: number,
-		color: Color3,
-		font: Enum.Font,
-		y: number,
-		height: number
-	): TextLabel
+	local function text(name: string, size: number, y: number, height: number): TextLabel
 		local label = Instance.new("TextLabel")
+		label.Name = name
 		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(14, y)
-		label.Size = UDim2.new(1, -28, 0, height)
-		label.Font = font
+		label.Position = UDim2.fromOffset(76, y)
+		label.Size = UDim2.new(1, -94, 0, height)
 		label.TextSize = size
-		label.TextColor3 = color
-		label.TextWrapped = true
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextYAlignment = Enum.TextYAlignment.Top
 		label.Parent = card
 		return label
 	end
-	local title = text(15, GOLD, Enum.Font.GothamBlack, 9, 18)
-	title.Name = "Title"
-	title.TextWrapped = false
-	title.TextScaled = false
+	local title = text("Title", 21, 12, 24)
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	self._title = title
-	local detail = text(12, TEXT, Enum.Font.GothamMedium, 30, 32)
-	detail.Name = "Detail"
+	local detail = text("Detail", 15, 36, 34)
+	detail.TextWrapped = true
 	self._detail = detail
+	Look.OnSide(card, function()
+		self:_paint(false)
+	end)
 
-	local bar = Bar.New(card, UDim2.new(0, 14, 1, -9), UDim2.new(1, -28, 0, 5))
-	bar.Set(0, GOLD, true)
+	local bar = Bar.New(card, UDim2.new(0, 78, 1, -15), UDim2.new(1, -98, 0, 6))
+	bar.Set(0, Look.Color.Orange, true)
 	self._bar = bar
 
 	local beacon = Instance.new("Part")
@@ -607,6 +625,7 @@ end
 
 function GuideController:Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "GuideHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 8
@@ -658,8 +677,10 @@ function GuideController:Start()
 				self:_refresh()
 				local step = self._step
 				gui.Enabled = (step ~= nil or os.clock() < self._doneUntil)
-					-- The cards say it themselves, and need the room on a touch screen.
-					and not (player:GetAttribute(PanelState.CardsUp) == true and HudScale.IsTouch())
+					-- The posters say it themselves, and need the room.
+					and player:GetAttribute(PanelState.CardsUp) ~= true
+					and player:GetAttribute(PanelState.Scene) ~= true
+					and not (HudScale.IsCompact() and player:GetAttribute(PanelState.Notice))
 					and player:GetAttribute(PanelState.Attribute.Map) ~= true
 			end
 			self:_drawMarker()

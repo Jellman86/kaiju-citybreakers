@@ -6,13 +6,11 @@
 local UserInputService = game:GetService("UserInputService")
 
 local InputKind = require(script.Parent.InputKind)
+local Look = require(script.Parent.Look)
 
 export type Device = "Touch" | "Gamepad" | "Keyboard"
 
 local Buttons = {}
-
-local CAP = Color3.fromRGB(62, 214, 200)
-local INK = Color3.fromRGB(14, 20, 32)
 
 local KEYBOARD = {
 	[Enum.KeyCode.MouseLeftButton] = "CLICK",
@@ -95,11 +93,25 @@ function Buttons.CreateCap(parent: Instance, height: number, shown: Enum.KeyCode
 	local frame = Instance.new("Frame")
 	frame.Name = "Key"
 	frame.Size = UDim2.fromOffset(height, height)
-	frame.BackgroundColor3 = CAP
 	frame.BorderSizePixel = 0
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, math.max(4, height // 5))
 	corner.Parent = frame
+	local edge = Instance.new("UIStroke")
+	edge.Color = Look.Color.Ink
+	edge.Thickness = math.max(2, height // 11)
+	edge.Parent = frame
+	-- What makes it a key: the side of it, which is in the shade.
+	local lip = Instance.new("Frame")
+	lip.Name = "Lip"
+	lip.AnchorPoint = Vector2.new(0, 1)
+	lip.Position = UDim2.fromScale(0, 1)
+	lip.Size = UDim2.new(1, 0, 0, math.max(2, height // 9))
+	lip.BackgroundColor3 = Look.Color.Steel
+	lip.BorderSizePixel = 0
+	lip.Parent = frame
+	local lipCorner = Instance.new("UICorner")
+	lipCorner.CornerRadius = UDim.new(0, math.max(2, height // 9))
+	lipCorner.Parent = lip
 	local image = Instance.new("ImageLabel")
 	image.BackgroundTransparency = 1
 	image.Size = UDim2.fromScale(1, 1)
@@ -107,9 +119,11 @@ function Buttons.CreateCap(parent: Instance, height: number, shown: Enum.KeyCode
 	image.Parent = frame
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromScale(0, -0.04)
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamBlack
-	label.TextColor3 = INK
+	label.ZIndex = 2
+	label.FontFace = Look.Face.Plate
+	label.TextColor3 = Look.Color.Ink
 	label.Parent = frame
 	frame.Parent = parent
 	local current: Enum.KeyCode? = nil
@@ -125,8 +139,13 @@ function Buttons.CreateCap(parent: Instance, height: number, shown: Enum.KeyCode
 		image.Image = picture or ""
 		label.Visible = picture == nil
 		label.Text = name
-		label.TextSize = math.floor(height * (if #name > 2 then 0.36 else 0.5))
-		frame.BackgroundTransparency = if picture then 1 else 0
+		label.TextSize = math.floor(height * (if #name > 2 then 0.46 else 0.62))
+		-- Roblox draws its symbols in white, so they need something dark behind them.
+		frame.BackgroundColor3 = if picture then Look.Color.Ink else Look.Color.White
+		corner.CornerRadius = if picture
+			then UDim.new(1, 0)
+			else UDim.new(0, math.max(3, height // 7))
+		lip.Visible = picture == nil
 		local width = if picture or #name <= 2
 			then height
 			else math.max(height, #name * height * 0.24 + height * 0.4)

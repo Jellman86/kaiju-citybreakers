@@ -11,13 +11,14 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Bar = require(script.Parent.Parent.Bar)
+local Look = require(script.Parent.Parent.Look)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 type RoundSnapshot = Types.RoundSnapshot
 type Row = { name: TextLabel, bar: Bar.Bar, frame: Frame }
 
 local player = Players.LocalPlayer
-local COLOR = UiKit.Color
+local C, Face = Look.Color, Look.Face
 
 -- 60 by 30 studs, so 720 by 360 pixels: big letters rather than fine detail.
 local PIXELS_PER_STUD = 12
@@ -34,7 +35,7 @@ local function makeBar(parent: Instance, y: number): Row
 	frame.Size = UDim2.new(1, 0, 0, 44)
 	frame.BackgroundTransparency = 1
 	frame.Parent = parent
-	local name = UiKit.Label(frame, UDim2.new(), UDim2.new(1, 0, 0, 22), 18, COLOR.Text)
+	local name = UiKit.Label(frame, UDim2.new(), UDim2.new(1, 0, 0, 22), 20, C.Bone)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.TextWrapped = false
@@ -75,12 +76,12 @@ function BattleScreenController.Start(roundController: any, tacticalMap: any)
 	side.Size = UDim2.new(1, -MAP_SIZE - 32, 1, -28)
 	side.BackgroundTransparency = 1
 	side.Parent = gui
-	local title = UiKit.Label(side, UDim2.new(), UDim2.new(1, 0, 0, 34), 28, COLOR.Cyan, true)
+	local title = UiKit.Label(side, UDim2.new(), UDim2.new(1, 0, 0, 34), 40, C.Yellow, Face.Shout)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextWrapped = false
-	local clock = UiKit.Label(side, UDim2.new(), UDim2.new(1, 0, 0, 34), 28, COLOR.Text, true)
+	local clock = UiKit.Label(side, UDim2.new(), UDim2.new(1, 0, 0, 34), 40, C.Bone, Face.Shout)
 	clock.TextXAlignment = Enum.TextXAlignment.Right
-	local body = UiKit.Label(side, UDim2.fromOffset(0, 60), UDim2.new(1, 0, 0, 200), 24, COLOR.Text)
+	local body = UiKit.Label(side, UDim2.fromOffset(0, 60), UDim2.new(1, 0, 0, 200), 26, C.Bone)
 	body.TextXAlignment = Enum.TextXAlignment.Left
 	body.TextYAlignment = Enum.TextYAlignment.Top
 	local kaijuBar = makeBar(side, 50)
@@ -104,13 +105,13 @@ function BattleScreenController.Start(roundController: any, tacticalMap: any)
 		end
 		if not snapshot or not active then
 			title.Text = "NO BATTLE YET"
-			title.TextColor3 = COLOR.Cyan
+			title.TextColor3 = C.Yellow
 			body.Text =
 				"Step on the glowing pad to start one.\n\nWhile a battle is on, you can follow it here or through the scopes."
 			return
 		end
 		title.Text = "LIVE"
-		title.TextColor3 = COLOR.Red
+		title.TextColor3 = C.Red
 		local left = math.max(0, math.ceil(roundController:GetRemainingSeconds()))
 		clock.Text = `{left // 60}:{string.format("%02d", left % 60)}`
 		local kind = KaijuRoster.Get(snapshot.kaijuKind)
@@ -131,7 +132,7 @@ function BattleScreenController.Start(roundController: any, tacticalMap: any)
 					bar,
 					`{string.upper(core.displayName)}  {who}`,
 					if lost or core.maxHealth <= 0 then 0 else core.health / core.maxHealth,
-					COLOR.Blue
+					C.Blue
 				)
 			end
 		end

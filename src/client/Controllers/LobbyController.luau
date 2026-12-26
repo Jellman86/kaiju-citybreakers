@@ -10,14 +10,14 @@ local TweenService = game:GetService("TweenService")
 
 local ChooserController = require(script.Parent.ChooserController)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SpectateController = require(script.Parent.SpectateController)
 local TutorialController = require(script.Parent.TutorialController)
-local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
-local COLOR = UiKit.Color
+local C = Look.Color
 
 local PAD_SECONDS = 0.1
 -- The title card is still up for a moment after the first body appears.
@@ -82,7 +82,7 @@ local function paintGate(roundController: any)
 		elseif joinable then "JOIN THE BATTLE NOW"
 		elseif ready > 0 then `{ready} OF {here} READY`
 		else "STEP ON THE PAD"
-	small.TextColor3 = if LobbyContract.IsQueued(player) then COLOR.Amber else COLOR.Cyan
+	small.TextColor3 = if LobbyContract.IsQueued(player) then C.Yellow else C.Bone
 end
 
 local function pressCap(model: Instance)
@@ -131,7 +131,7 @@ local function pulsePad()
 			return
 		end
 		local wave = 0.5 + 0.5 * math.sin(os.clock() * 3)
-		local base = if LobbyContract.IsQueued(player) then COLOR.Amber else COLOR.Cyan;
+		local base = if LobbyContract.IsQueued(player) then C.Green else C.Yellow;
 		(glow :: BasePart).Color = base:Lerp(Color3.new(1, 1, 1), wave * 0.45)
 	end)
 end

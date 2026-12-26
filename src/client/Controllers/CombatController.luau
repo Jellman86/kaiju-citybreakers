@@ -186,6 +186,7 @@ function CombatController:_createReticle()
 		return
 	end
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "CombatAimHud"
 	-- Same origin as the camera viewport, so an aim point needs no conversion.
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
@@ -270,6 +271,7 @@ function CombatController:_createReticle()
 		gui.Enabled = player:GetAttribute("RoundActive") == true
 			and not PanelState.IsOpen()
 			and not PanelState.IsDown()
+			and player:GetAttribute(PanelState.Scene) ~= true
 		if gui.Enabled then
 			local point = self._aimController:GetAimViewportPoint()
 			reticle.Position = UDim2.fromOffset(point.X, point.Y)

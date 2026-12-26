@@ -27,6 +27,10 @@ PanelState.Attribute = table.freeze({
 -- The evolution cards are up. They take no pointer, but on a touch screen they need
 -- the guide's corner.
 PanelState.CardsUp = "EvolutionCardsUp"
+-- A kaiju's own evolution has the whole screen for a moment (EvolveScene).
+PanelState.Scene = "EvolveScene"
+-- A line of news is across the top, which on a phone is most of the way across.
+PanelState.Notice = "NoticeUp"
 
 function PanelState.IsOpen(): boolean
 	for _, attribute in PanelState.Attribute do

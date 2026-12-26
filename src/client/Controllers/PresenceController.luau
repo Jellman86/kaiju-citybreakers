@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Buttons = require(script.Parent.Parent.Buttons)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local QueueController = require(script.Parent.QueueController)
@@ -19,7 +20,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
-local COLOR = UiKit.Color
+local C = Look.Color
 local CHECK_SECONDS = 0.25
 -- A thumbstick that is not quite centred is not somebody playing.
 local STICK_SLACK = 0.25
@@ -30,6 +31,7 @@ local touchedAt = os.clock()
 
 local function build(): (ScreenGui, TextLabel)
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "PresenceHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 40
@@ -39,18 +41,20 @@ local function build(): (ScreenGui, TextLabel)
 	card.Name = "Card"
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.42)
-	card.Size = UDim2.fromOffset(440, 118)
-	card.BackgroundColor3 = COLOR.Ink
-	card.BackgroundTransparency = 0.05
-	card.BorderSizePixel = 0
+	card.Size = UDim2.fromOffset(480, 150)
 	card.Parent = gui
-	UiKit.Corner(card, 16)
-	UiKit.Stroke(card, COLOR.Amber, 2.5)
+	Look.Dress(card, "Ink")
 	HudScale.Attach(card, 0.75)
-	UiKit.Label(card, UDim2.fromOffset(16, 14), UDim2.new(1, -32, 0, 36), 28, COLOR.Amber, true).Text =
+	UiKit.Label(
+		card,
+		UDim2.fromOffset(16, 16),
+		UDim2.new(1, -32, 0, 48),
+		46,
+		C.Yellow,
+		Look.Face.Shout
+	).Text =
 		"STILL THERE?"
-	local body =
-		UiKit.Label(card, UDim2.fromOffset(16, 54), UDim2.new(1, -32, 0, 52), 17, COLOR.Text)
+	local body = UiKit.Label(card, UDim2.fromOffset(24, 68), UDim2.new(1, -48, 0, 62), 21, C.Bone)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return gui, body
 end

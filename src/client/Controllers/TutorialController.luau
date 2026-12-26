@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
+local Look = require(script.Parent.Parent.Look)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
@@ -18,10 +19,7 @@ local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 
 local player = Players.LocalPlayer
 
-local INK = Color3.fromRGB(12, 18, 30)
-local PANEL = Color3.fromRGB(28, 37, 54)
-local TEXT = Color3.fromRGB(240, 246, 255)
-local MUTED = Color3.fromRGB(164, 180, 202)
+local C, Face = Look.Color, Look.Face
 
 local TutorialController = {}
 
@@ -44,17 +42,11 @@ local function pages(): { TutorialRules.Page }
 	return TutorialRules.Pages(side, input())
 end
 
-local function corner(parent: Instance, radius: number)
-	local made = Instance.new("UICorner")
-	made.CornerRadius = UDim.new(0, radius)
-	made.Parent = parent
-end
-
 local function label(
 	parent: Instance,
 	position: UDim2,
 	size: UDim2,
-	font: Enum.Font,
+	face: Font,
 	textSize: number,
 	color: Color3
 ): TextLabel
@@ -62,7 +54,7 @@ local function label(
 	made.BackgroundTransparency = 1
 	made.Position = position
 	made.Size = size
-	made.Font = font
+	made.FontFace = face
 	made.TextSize = textSize
 	made.TextColor3 = color
 	made.TextWrapped = true
@@ -72,20 +64,21 @@ local function label(
 	return made
 end
 
-local function button(parent: Instance, name: string, position: UDim2, size: UDim2): TextButton
+local function button(
+	parent: Instance,
+	name: string,
+	position: UDim2,
+	size: UDim2
+): (TextButton, Look.Skin)
 	local made = Instance.new("TextButton")
 	made.Name = name
 	made.Position = position
 	made.Size = size
-	made.BackgroundColor3 = PANEL
-	made.BorderSizePixel = 0
-	made.Font = Enum.Font.GothamBlack
-	made.TextSize = 20
-	made.TextColor3 = TEXT
-	made.AutoButtonColor = true
-	corner(made, 12)
+	made.FontFace = Face.Shout
+	made.TextSize = 28
+	made.TextColor3 = C.Ink
 	made.Parent = parent
-	return made
+	return made, Look.Dress(made, "Paint", C.Bone)
 end
 
 local function pick(chosen: TutorialRules.Side)
@@ -135,13 +128,8 @@ local function build(): ScreenGui
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.Size = UDim2.fromOffset(960, 540)
-	card.BackgroundColor3 = INK
-	card.BorderSizePixel = 0
 	card.Parent = gui
-	corner(card, 20)
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
-	stroke.Parent = card
+	Look.Dress(card, "Ink")
 	local scale = Instance.new("UIScale")
 	scale.Parent = card
 	HudScale.Bind(card, function()
@@ -150,21 +138,21 @@ local function build(): ScreenGui
 		scale.Scale = math.min(1.25, view.X * 0.94 / 960, view.Y * 0.92 / 540)
 	end)
 
-	local tabs = {} :: { [TutorialRules.Side]: TextButton }
+	local tabs = {} :: { [TutorialRules.Side]: Look.Skin }
 	for place, name in TutorialRules.Sides do
-		local tab = button(
+		local tab, skin = button(
 			card,
 			`{name}Tab`,
-			UDim2.fromOffset(20 + (place - 1) * 286, 18),
+			UDim2.fromOffset(26 + (place - 1) * 286, 20),
 			UDim2.fromOffset(274, 52)
 		)
 		tab.Text = TutorialRules.Title[name]
 		tab.Activated:Connect(function()
 			pick(name)
 		end)
-		tabs[name] = tab
+		tabs[name] = skin
 	end
-	local close = button(card, "Close", UDim2.new(1, -72, 0, 18), UDim2.fromOffset(52, 52))
+	local close = button(card, "Close", UDim2.new(1, -78, 0, 20), UDim2.fromOffset(52, 52))
 	close.Text = "X"
 	close.Activated:Connect(function()
 		TutorialController.Close()
@@ -172,74 +160,50 @@ local function build(): ScreenGui
 
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "Picture"
-	picture.Position = UDim2.fromOffset(20, 86)
-	picture.Size = UDim2.fromOffset(568, 426)
+	picture.Position = UDim2.fromOffset(32, 92)
+	picture.Size = UDim2.fromOffset(550, 412)
 	picture.BorderSizePixel = 0
 	picture.ScaleType = Enum.ScaleType.Crop
 	picture.Parent = card
-	corner(picture, 16)
+	local mount = Instance.new("UIStroke")
+	mount.Color = C.Bone
+	mount.Thickness = 5
+	mount.LineJoinMode = Enum.LineJoinMode.Miter
+	mount.Parent = picture
 
-	local step = label(
-		card,
-		UDim2.fromOffset(612, 92),
-		UDim2.fromOffset(328, 24),
-		Enum.Font.GothamBlack,
-		16,
-		MUTED
-	)
-	local title = label(
-		card,
-		UDim2.fromOffset(612, 120),
-		UDim2.fromOffset(328, 76),
-		Enum.Font.GothamBlack,
-		32,
-		TEXT
-	)
+	local step =
+		label(card, UDim2.fromOffset(612, 92), UDim2.fromOffset(328, 24), Face.Strong, 18, C.Ash)
+	local title =
+		label(card, UDim2.fromOffset(612, 120), UDim2.fromOffset(328, 76), Face.Shout, 44, C.Yellow)
 	title.TextYAlignment = Enum.TextYAlignment.Center
-	local words = label(
-		card,
-		UDim2.fromOffset(612, 210),
-		UDim2.fromOffset(328, 200),
-		Enum.Font.GothamBold,
-		22,
-		TEXT
-	)
+	local words =
+		label(card, UDim2.fromOffset(612, 210), UDim2.fromOffset(328, 200), Face.Body, 24, C.Bone)
 	words.LineHeight = 1.1
 
-	local previous = button(card, "Back", UDim2.fromOffset(612, 452), UDim2.fromOffset(120, 60))
+	local previous = button(card, "Back", UDim2.fromOffset(612, 446), UDim2.fromOffset(120, 64))
 	previous.Text = "BACK"
 	previous.Activated:Connect(back)
-	local onward = button(card, "Next", UDim2.fromOffset(744, 452), UDim2.fromOffset(196, 60))
-	onward.TextColor3 = INK
+	local onward, onwardSkin =
+		button(card, "Next", UDim2.fromOffset(740, 446), UDim2.fromOffset(190, 64))
 	onward.Activated:Connect(forward)
 	-- Which button does it, for those without a pointer.
-	local hint = label(
-		card,
-		UDim2.fromOffset(612, 424),
-		UDim2.fromOffset(328, 20),
-		Enum.Font.GothamBold,
-		14,
-		MUTED
-	)
+	local hint =
+		label(card, UDim2.fromOffset(612, 418), UDim2.fromOffset(328, 20), Face.Body, 16, C.Ash)
 
 	render = function()
 		local list = pages()
 		local page = list[index]
 		local accent = TutorialRules.Accent[side]
-		stroke.Color = accent
 		for name, tab in tabs do
-			local on = name == side
-			tab.BackgroundColor3 = if on then TutorialRules.Accent[name] else PANEL
-			tab.TextColor3 = if on then INK else TEXT
+			tab.Tint(if name == side then TutorialRules.Accent[name] else C.Ash)
 		end
 		step.Text = `{index} OF {#list}`
 		title.Text = page.title
-		title.TextColor3 = accent
 		words.Text = page.text
 		picture.Image = page.image
-		picture.BackgroundColor3 = accent:Lerp(INK, 0.6)
+		picture.BackgroundColor3 = accent:Lerp(C.Ink, 0.6)
 		previous.Visible = index > 1
-		onward.BackgroundColor3 = accent
+		onwardSkin.Tint(C.Yellow)
 		onward.Text = if index < #list then "NEXT" else "LET'S PLAY"
 		local gamepad = Buttons.Device() == "Gamepad"
 		hint.Visible = gamepad

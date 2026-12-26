@@ -10,6 +10,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole =
@@ -17,13 +18,9 @@ local PlayerRole =
 
 local player = Players.LocalPlayer
 
-local INK = Color3.fromRGB(13, 18, 28)
-local TEXT = Color3.fromRGB(241, 245, 249)
-local MUTED = Color3.fromRGB(150, 164, 184)
-local CYAN = Color3.fromRGB(53, 225, 211)
 local ROW = 27
 local CAP = 22
-local PAD_WIDTH = 252
+local PAD_WIDTH = 262
 local PAD_HEIGHT = 124
 
 local KEY = Enum.KeyCode
@@ -31,18 +28,13 @@ type Arm = { key: Enum.KeyCode, box: Frame, label: TextLabel }
 
 local ControlHintsController = {}
 
-local function round(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
-end
-
 local function text(parent: Instance, size: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Look.Face.Strong
 	label.TextSize = size
-	label.TextColor3 = TEXT
+	label.TextColor3 = Look.Color.White
+	Look.Outline(label, 2)
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.Parent = parent
 	return label
@@ -61,16 +53,16 @@ local function buildDpad(parent: Instance): (Frame, { Arm })
 	hub.AnchorPoint = Vector2.new(0.5, 0.5)
 	hub.Position = UDim2.fromOffset(centre.X, centre.Y)
 	hub.Size = UDim2.fromOffset(26, 26)
-	hub.BackgroundColor3 = Color3.fromRGB(58, 70, 90)
+	hub.BackgroundColor3 = Look.Color.Ink
 	hub.BorderSizePixel = 0
 	hub.Parent = frame
 	local arms = {} :: { Arm }
 	for _, entry in
 		{
-			{ key = KEY.DPadUp, way = Vector2.new(0, -1), arrow = "▲" },
-			{ key = KEY.DPadDown, way = Vector2.new(0, 1), arrow = "▼" },
-			{ key = KEY.DPadLeft, way = Vector2.new(-1, 0), arrow = "◀" },
-			{ key = KEY.DPadRight, way = Vector2.new(1, 0), arrow = "▶" },
+			{ key = KEY.DPadUp, way = Vector2.new(0, -1) },
+			{ key = KEY.DPadDown, way = Vector2.new(0, 1) },
+			{ key = KEY.DPadLeft, way = Vector2.new(-1, 0) },
+			{ key = KEY.DPadRight, way = Vector2.new(1, 0) },
 		}
 	do
 		local box = Instance.new("Frame")
@@ -79,12 +71,17 @@ local function buildDpad(parent: Instance): (Frame, { Arm })
 		box.Size = UDim2.fromOffset(26, 26)
 		box.BorderSizePixel = 0
 		box.Parent = frame
-		round(box, 6)
-		local arrow = text(box, 12)
-		arrow.Size = UDim2.fromScale(1, 1)
-		arrow.Text = entry.arrow
-		arrow.TextColor3 = INK
-		local label = text(frame, 12)
+		local edge = Instance.new("UIStroke")
+		edge.Color = Look.Color.Ink
+		edge.Thickness = 3
+		edge.LineJoinMode = Enum.LineJoinMode.Miter
+		edge.Parent = box
+		local arrow = Look.Shape(box, "Chevron", Look.Color.Ink)
+		arrow.Size = UDim2.fromOffset(18, 18)
+		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+		arrow.Position = UDim2.fromScale(0.5, 0.5)
+		arrow.Rotation = math.deg(math.atan2(entry.way.X, -entry.way.Y))
+		local label = text(frame, 14)
 		if entry.way.X == 0 then
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromOffset(centre.X, centre.Y + entry.way.Y * 50)
@@ -105,6 +102,7 @@ end
 
 function ControlHintsController.Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "ControlHintsHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 6
@@ -113,11 +111,9 @@ function ControlHintsController.Start()
 	card.Name = "Controls"
 	card.AnchorPoint = Vector2.new(0, 1)
 	card.AutomaticSize = Enum.AutomaticSize.XY
-	card.BackgroundColor3 = INK
-	card.BackgroundTransparency = 0.35
-	card.BorderSizePixel = 0
+	-- No box behind them: the words carry their own outline.
+	card.BackgroundTransparency = 1
 	card.Parent = gui
-	round(card, 12)
 	local padding = Instance.new("UIPadding")
 	for _, side in { "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom" } do
 		(padding :: any)[side] = UDim.new(0, 8)
@@ -148,7 +144,7 @@ function ControlHintsController.Start()
 		local cap = Buttons.CreateCap(frame, CAP, nil)
 		cap.frame.AnchorPoint = Vector2.new(0, 0.5)
 		cap.frame.Position = UDim2.fromScale(0, 0.5)
-		local label = text(frame, 13)
+		local label = text(frame, 16)
 		label.AnchorPoint = Vector2.new(0, 0.5)
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		local row = { frame = frame, cap = cap, label = label }
@@ -170,16 +166,18 @@ function ControlHintsController.Start()
 		if not active then
 			return
 		end
-		-- A kaiju keeps its energy bar in this corner.
-		card.Position = UDim2.new(0, 12, 1, if PlayerRole.IsKaiju(player) then -70 else -14)
+		-- A commander keeps their health in this corner.
+		local up = if PlayerRole.IsKaiju(player)
+			then 14
+			else 24 + math.round(84 * HudScale.Get(0.75))
+		card.Position = UDim2.new(0, 12, 1, -up)
 		local gamepad = device == "Gamepad"
 		dpad.Visible = gamepad
 		local labels = ActionPad.Labels(gamepad)
 		for _, arm in arms do
 			local label = labels[arm.key]
 			arm.label.Text = label or ""
-			arm.box.BackgroundColor3 = if label then CYAN else MUTED
-			arm.box.BackgroundTransparency = if label then 0 else 0.6
+			arm.box.BackgroundColor3 = if label then Look.Color.Yellow else Look.Color.Slate
 		end
 		local count = 0
 		for _, hint in ActionPad.Hints(gamepad) do

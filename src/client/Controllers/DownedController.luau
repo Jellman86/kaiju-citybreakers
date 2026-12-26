@@ -13,6 +13,7 @@ local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LaunchController = require(script.Parent.LaunchController)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -20,10 +21,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
 
-local INK = Color3.fromRGB(13, 18, 28)
-local RED = Color3.fromRGB(239, 82, 72)
-local TEXT = Color3.fromRGB(241, 245, 249)
-local MUTED = Color3.fromRGB(165, 182, 204)
+local C, Face = Look.Color, Look.Face
 -- On the spot where it happened for a moment, then up over the city.
 local LINGER_SECONDS = 1.8
 -- Somebody sent flying is followed all the way, from this far off.
@@ -38,8 +36,9 @@ local CHASE_NEAREST = 7
 local LONGEST_CHASE = 6.5
 local ORBIT_RADIUS = 190
 local ORBIT_HEIGHT = 120
-local CARD_HEIGHT = 148
-local CARD_HEIGHT_WITH_CHOICE = 200
+local CARD_WIDTH = 470
+local CARD_HEIGHT = 186
+local CARD_HEIGHT_WITH_CHOICE = 248
 local TIPS = {
 	"Your guns and tanks fight on without you.",
 	"A vehicle takes the hits for you. Get in one at your factory.",
@@ -74,21 +73,27 @@ function DownedController.new(roundController: any, cityAction: RemoteEvent)
 	}, DownedController)
 end
 
-local function label(parent: Instance, size: number, color: Color3, y: number, height: number)
-	local created = Instance.new("TextLabel")
-	created.BackgroundTransparency = 1
-	created.Font = Enum.Font.GothamBlack
-	created.TextSize = size
-	created.TextColor3 = color
-	created.Position = UDim2.fromOffset(16, y)
-	created.Size = UDim2.new(1, -32, 0, height)
-	created.TextWrapped = true
-	created.Parent = parent
-	return created
+local function label(
+	parent: Instance,
+	size: number,
+	color: Color3,
+	face: Font,
+	y: number,
+	height: number
+)
+	return UiKit.Label(
+		parent,
+		UDim2.fromOffset(24, y),
+		UDim2.new(1, -48, 0, height),
+		size,
+		color,
+		face
+	)
 end
 
 function DownedController:_build()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "DownedHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 18
@@ -98,34 +103,23 @@ function DownedController:_build()
 	card.Name = "Card"
 	card.AnchorPoint = Vector2.new(0.5, 1)
 	card.Position = UDim2.new(0.5, 0, 1, -28)
-	card.Size = UDim2.fromOffset(400, CARD_HEIGHT)
-	card.BackgroundColor3 = INK
-	card.BackgroundTransparency = 0.12
-	card.BorderSizePixel = 0
+	card.Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
 	card.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 14)
-	corner.Parent = card
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = RED
-	stroke.Thickness = 2
-	stroke.Transparency = 0.2
-	stroke.Parent = card
+	Look.Dress(card, "Ink")
 	HudScale.Attach(card, 0.75)
 	self._card = card
-	self._title = label(card, 17, RED, 10, 24)
-	self._count = label(card, 38, TEXT, 34, 46)
-	local tip = label(card, 14, MUTED, 98, 38)
-	tip.Font = Enum.Font.GothamMedium
+	self._title = label(card, 24, C.Red, Face.Shout, 14, 28)
+	self._count = label(card, 58, C.Bone, Face.Shout, 40, 60)
+	local tip = label(card, 18, C.Ash, Face.Body, 122, 46)
 	self._tip = tip
-	self._bar = Bar.New(card, UDim2.fromOffset(16, 84), UDim2.new(1, -32, 0, 8))
+	self._bar = Bar.New(card, UDim2.fromOffset(28, 106), UDim2.new(1, -56, 0, 10))
 	local choice = UiKit.KeyButton(
 		card,
 		"ReturnCity",
 		"",
 		Enum.KeyCode.C,
 		Enum.KeyCode.ButtonX,
-		UiKit.Color.Blue,
+		C.Yellow,
 		function()
 			if self._next ~= "" then
 				Sfx.Play("Click")
@@ -135,8 +129,8 @@ function DownedController:_build()
 		true
 	)
 	choice.button.AnchorPoint = Vector2.new(0.5, 1)
-	choice.button.Position = UDim2.new(0.5, 0, 1, -12)
-	choice.button.Size = UDim2.fromOffset(368, 44)
+	choice.button.Position = UDim2.new(0.5, 0, 1, -18)
+	choice.button.Size = UDim2.fromOffset(410, 50)
 	self._choice = choice
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
@@ -177,7 +171,7 @@ function DownedController:_describeChoice()
 		then `COMING BACK IN {cityName(standing[now])}`
 		else "YOU ARE DOWN"
 	(self._card :: Frame).Size =
-		UDim2.fromOffset(400, if offered then CARD_HEIGHT_WITH_CHOICE else CARD_HEIGHT)
+		UDim2.fromOffset(CARD_WIDTH, if offered then CARD_HEIGHT_WITH_CHOICE else CARD_HEIGHT)
 end
 
 function DownedController:_sync()
@@ -189,8 +183,8 @@ function DownedController:_sync()
 		self._length = math.max(1, (back :: number) - Workspace:GetServerTimeNow())
 		self._tipIndex = self._tipIndex % #TIPS + 1
 		(self._tip :: TextLabel).Text = TIPS[self._tipIndex];
-		(self._tip :: TextLabel).TextColor3 = MUTED;
-		(self._tip :: TextLabel).Font = Enum.Font.GothamMedium
+		(self._tip :: TextLabel).TextColor3 = C.Ash;
+		(self._tip :: TextLabel).FontFace = Face.Body
 		self._shownSecond = -1
 		self._orbiting = false
 		self._chase = nil
@@ -267,8 +261,8 @@ function DownedController:_watchCity(dt: number)
 	local flew = LaunchController.Result()
 	if flew and self._tip.Text ~= flew then
 		self._tip.Text = flew
-		self._tip.TextColor3 = UiKit.Color.Amber
-		self._tip.Font = Enum.Font.GothamBlack
+		self._tip.TextColor3 = C.Yellow
+		self._tip.FontFace = Face.Plate
 	end
 	if not camera or os.clock() - self._startedAt < LINGER_SECONDS then
 		return
@@ -329,7 +323,7 @@ function DownedController:Start()
 					Sfx.Play("Click")
 				end
 			end
-			(self._bar :: Bar.Bar).Set(1 - left / self._length, RED, true)
+			(self._bar :: Bar.Bar).Set(1 - left / self._length, C.Red, true)
 			self:_watchCity(dt)
 		end)
 	)

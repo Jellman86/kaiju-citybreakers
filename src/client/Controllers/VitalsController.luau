@@ -1,8 +1,9 @@
 --!strict
 
--- A commander's own health, always in the same place at the bottom of the screen:
--- theirs on foot, with what is left in the jetpack, or that of the vehicle or gun
--- they are in. Roblox's small bar in the corner makes way for it.
+-- A player's own health, always in the same place. A commander's is on a plate at the
+-- bottom left: theirs on foot, with what is left in the jetpack, or that of the vehicle
+-- or gun they are in. A kaiju has its face, its name and its evolutions at the top left.
+-- Roblox's small bar in the corner makes way for both.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,7 +14,12 @@ local Bar = require(script.Parent.Parent.Bar)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackController = require(script.Parent.JetpackController)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -23,12 +29,21 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local player = Players.LocalPlayer
 local REFRESH_SECONDS = 0.05
-local WIDTH = 250
-local PLAIN, WITH_FUEL = 40, 52
+local C = Look.Color
+local WIDTH = 276
+local PLAIN, WITH_FUEL = 66, 84
 
 local RIDE_NAMES: { [string]: string } = table.freeze({
 	ArcadeHeli = "HELICOPTER",
 	ScoutBuggy = "BUGGY",
+})
+
+-- What is drawn as a helicopter, of everything there is to ride.
+local FLYING: { [string]: boolean } = table.freeze({
+	HELICOPTER = true,
+	GUNSHIP = true,
+	HOPPER = true,
+	["TETHER GUNSHIP"] = true,
 })
 
 local VitalsController = {}
@@ -100,37 +115,155 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 		"OnFoot"
 end
 
+-- Who you are, how you are and how far you have come. Returns what keeps it up to date.
+local function buildKaiju(gui: ScreenGui): () -> ()
+	local corner = Instance.new("Frame")
+	corner.Name = "Kaiju"
+	corner.Position = UDim2.fromOffset(10, 8)
+	corner.Size = UDim2.fromOffset(400, 98)
+	corner.BackgroundTransparency = 1
+	corner.Visible = false
+	corner.Parent = gui
+	HudScale.Attach(corner, 0.72)
+	MarkerLayer.KeepClear(corner)
+	local name = UiKit.Label(
+		corner,
+		UDim2.fromOffset(100, 0),
+		UDim2.fromOffset(300, 42),
+		42,
+		C.Bone,
+		Look.Face.Shout
+	)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextWrapped = false
+	Look.Outline(name, 5)
+	local health = Bar.Torn(corner, UDim2.fromOffset(82, 38), UDim2.fromOffset(310, 34))
+	local left = UiKit.Label(
+		corner,
+		UDim2.fromOffset(292, 42),
+		UDim2.fromOffset(84, 24),
+		24,
+		C.Bone,
+		Look.Face.Shout
+	)
+	left.TextXAlignment = Enum.TextXAlignment.Right
+	left.ZIndex = 4
+	Look.Outline(left, 3)
+	local disc = Look.Shape(corner, "Disc")
+	disc.Position = UDim2.fromOffset(0, 0)
+	disc.Size = UDim2.fromOffset(98, 98)
+	disc.ZIndex = 2
+	local face = Instance.new("ImageLabel")
+	face.Name = "Face"
+	face.BackgroundColor3 = C.Soot
+	face.BorderSizePixel = 0
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Size = UDim2.fromScale(0.8, 0.8)
+	face.ScaleType = Enum.ScaleType.Crop
+	face.Parent = disc
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = face
+	-- A claw for every evolution there is to win, painted once it is won.
+	local claws = {} :: { ImageLabel }
+	for index = 1, #EconomyContract.EvolutionThresholds do
+		local back = Look.Icon(corner, "Claw", 32, C.Ink)
+		back.Position = UDim2.fromOffset(100 + (index - 1) * 36, 71)
+		back.ZIndex = 2
+		local claw = Look.Icon(back, "Claw", 24, C.Slate)
+		claw.AnchorPoint = Vector2.new(0.5, 0.5)
+		claw.Position = UDim2.fromScale(0.5, 0.5)
+		claws[index] = claw
+	end
+	local wasEvolved = 0
+	return function()
+		local shown = PlayerRole.IsKaiju(player)
+			and player:GetAttribute("RoundActive") == true
+			and not PanelState.IsOpen()
+			and player:GetAttribute(PanelState.CardsUp) ~= true
+		corner.Visible = shown
+		if not shown then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
+		local accent = KaijuForm.Of(character).accent
+		name.Text = string.upper(kind.name)
+		if face.Image ~= kind.portrait then
+			face.Image = kind.portrait
+		end
+		disc.ImageColor3 = accent
+		local whole = if humanoid and humanoid.MaxHealth > 0
+			then humanoid.Health / humanoid.MaxHealth
+			else 0
+		health.Set(whole, C.Red)
+		left.Text = `{math.ceil(math.clamp(whole, 0, 1) * 100)}%`
+		local evolved = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel)
+		local level = if type(evolved) == "number" then evolved else 0
+		for index, claw in claws do
+			claw.ImageColor3 = if index <= level then accent else C.Slate
+			if index <= level and index > wasEvolved then
+				Look.Pop(claw, 2.6, 0.5)
+			end
+		end
+		wasEvolved = level
+	end
+end
+
 function VitalsController.Start()
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "VitalsHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 1)
+	panel.AnchorPoint = Vector2.new(0, 1)
+	panel.Position = UDim2.new(0, 14, 1, -12)
 	panel.Size = UDim2.fromOffset(WIDTH, PLAIN)
-	panel.BackgroundColor3 = UiKit.Color.Ink
-	panel.BackgroundTransparency = 0.18
-	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.Parent = gui
-	UiKit.Corner(panel, 10)
-	HudScale.Attach(panel, 0.75)
+	Look.Dress(panel, "Info")
+	MarkerLayer.KeepClear(panel)
+	HudScale.Attach(panel, 0.58)
 	HudScale.Bind(panel, function()
-		panel.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, -35, 1, -58)
-			else UDim2.new(0.5, 0, 1, -76)
+		-- The thumb that walks has that corner on a touch screen.
+		if HudScale.IsTouch() then
+			panel.AnchorPoint = Vector2.new(0.5, 1)
+			panel.Position = UDim2.new(
+				0.5,
+				if HudScale.IsCompact() then -35 else 0,
+				1,
+				-104 * HudScale.Get(0.72)
+			)
+		else
+			panel.AnchorPoint = Vector2.new(0, 1)
+			panel.Position = UDim2.new(0, 14, 1, -12)
+		end
 	end)
-	local name =
-		UiKit.Label(panel, UDim2.fromOffset(12, 5), UDim2.new(1, -24, 0, 16), 12, UiKit.Color.Text)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	name.TextWrapped = false
-	local number =
-		UiKit.Label(panel, UDim2.fromOffset(12, 5), UDim2.new(1, -24, 0, 16), 12, UiKit.Color.Text)
-	number.TextXAlignment = Enum.TextXAlignment.Right
-	local health = Bar.New(panel, UDim2.fromOffset(12, 25), UDim2.new(1, -24, 0, 9))
-	local fuel = Bar.New(panel, UDim2.fromOffset(12, 39), UDim2.new(1, -24, 0, 6))
+	local picture = Look.Icon(panel, "Person", 40, C.Ink)
+	picture.AnchorPoint = Vector2.new(0, 0.5)
+	picture.Position = UDim2.new(0, 14, 0.5, -2)
+	local function words(align: Enum.TextXAlignment): TextLabel
+		local label = UiKit.Label(
+			panel,
+			UDim2.fromOffset(64, 9),
+			UDim2.new(1, -84, 0, 20),
+			18,
+			C.Ink,
+			Look.Face.Plate
+		)
+		label.TextXAlignment = align
+		label.TextWrapped = false
+		return label
+	end
+	local name, number = words(Enum.TextXAlignment.Left), words(Enum.TextXAlignment.Right)
+	local health = Bar.New(panel, UDim2.fromOffset(66, 34), UDim2.new(1, -88, 0, 14))
+	local fuel = Bar.New(panel, UDim2.fromOffset(66, 56), UDim2.new(1, -88, 0, 8))
+	local updateKaiju = buildKaiju(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local known = {} :: { [string]: Instance }
@@ -142,6 +275,7 @@ function VitalsController.Start()
 			return
 		end
 		clock = 0
+		updateKaiju()
 		local wanted = PlayerRole.IsHuman(player)
 			and player:GetAttribute("RoundActive") == true
 			and player:GetAttribute("PlacingGun") ~= true
@@ -162,13 +296,26 @@ function VitalsController.Start()
 		local switched = key ~= last
 		last = key
 		name.Text = what
+		if switched then
+			local mode = ControlMode.Get()
+			Look.SetIcon(
+				picture,
+				if key == "OnFoot"
+					then "Person"
+					elseif mode == "Turret" then "MachineGun"
+					elseif FLYING[what] then "Gunship"
+					elseif what == "SUBMARINE" then "Submarine"
+					elseif mode == "Mobility" then "Buggy"
+					else "Tank"
+			)
+		end
 		number.Text = `{math.ceil(math.clamp(left, 0, 1) * 100)}%`
 		health.Set(left, Bar.HealthColor(left), switched)
 		local tank = if key == "OnFoot" then JetpackController.Fuel() else nil
 		fuel.frame.Visible = tank ~= nil
 		panel.Size = UDim2.fromOffset(WIDTH, if tank then WITH_FUEL else PLAIN)
 		if tank then
-			fuel.Set(tank, if tank > 0.25 then UiKit.Color.Cyan else Bar.Color.Bad, true)
+			fuel.Set(tank, if tank > 0.25 then C.Orange else Bar.Color.Bad, true)
 		end
 		panel.Visible = true
 	end)

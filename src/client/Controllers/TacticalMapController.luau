@@ -15,6 +15,7 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
+local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
@@ -44,15 +45,7 @@ local reachOut = REACH.island
 local MINIMAP_SIZE = 148
 local MARKER_INTERVAL = 0.1
 
-local COLOR_BG = rgb(13, 18, 28)
-local COLOR_PANEL = rgb(20, 28, 42)
-local COLOR_TEXT = rgb(241, 245, 249)
-local COLOR_MUTED = rgb(162, 180, 200)
-local COLOR_CYAN = rgb(53, 225, 211)
-local COLOR_AMBER = rgb(255, 186, 62)
-local COLOR_RED = rgb(239, 82, 72)
-local COLOR_BLUE = rgb(92, 168, 255)
-local COLOR_GREEN = rgb(112, 236, 140)
+local C, Face = Look.Color, Look.Face
 local COLOR_RUIN = rgb(74, 40, 36)
 
 local GROUND_COLORS: { [string]: Color3 } = {
@@ -76,12 +69,16 @@ local GROUND_COLORS: { [string]: Color3 } = {
 	MoonRim = rgb(196, 200, 210),
 	MoonFloor = rgb(84, 88, 106),
 }
-local UNIT_SYMBOLS: { [string]: string } = {
-	Scout = "○",
-	Tank = "■",
-	Gunship = "✚",
-	SiegeTank = "▣",
-}
+-- What a marker is when it is not a picture.
+local ARROW, DOT = "Arrow", "Dot"
+local UNIT_ICONS: { [string]: string } =
+	table.freeze({ Scout = "Look", Tank = "Tank", SiegeTank = "Tank", Gunship = "Gunship" })
+
+local function unitIcon(id: string): string
+	return if id == "Gunship" and region == WorldPlan.Deep
+		then "Submarine"
+		else UNIT_ICONS[id] or "Tank"
+end
 
 local STYLE_COLORS: { [string]: Color3 } = {
 	Downtown = rgb(176, 188, 204),
@@ -94,7 +91,7 @@ local STYLE_COLORS: { [string]: Color3 } = {
 	Outpost = rgb(216, 226, 220),
 }
 
-type Marker = { frame: GuiObject, label: TextLabel? }
+type Marker = { symbol: string, image: ImageLabel, label: TextLabel? }
 type Surface = {
 	canvas: Frame,
 	markers: { [string]: Marker },
@@ -109,23 +106,28 @@ local function corner(parent: Instance, radius: number)
 	instance.Parent = parent
 end
 
-local function stroke(parent: Instance, color: Color3, thickness: number, transparency: number)
-	local instance = Instance.new("UIStroke")
-	instance.Color = color
-	instance.Thickness = thickness
-	instance.Transparency = transparency
-	instance.Parent = parent
-end
-
 local function text(parent: Instance, content: string, size: number, color: Color3): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Face.Strong
 	label.TextSize = size
 	label.TextColor3 = color
 	label.Text = content
 	label.Parent = parent
 	return label
+end
+
+-- A picture on a dot of its colour, a bare dot, or an arrow for whoever faces a way.
+local function symbolImage(parent: Instance, symbol: string, size: number): ImageLabel
+	local image = Look.Shape(parent, if symbol == ARROW then "Chevron" else "Disc")
+	image.Size = UDim2.fromOffset(size, size)
+	if symbol ~= ARROW and symbol ~= DOT then
+		local icon = Look.Icon(image, symbol, size, C.Ink)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromScale(0.66, 0.66)
+	end
+	return image
 end
 
 local function toMap(x: number, z: number): (number, number)
@@ -362,6 +364,7 @@ function TacticalMapController.new(roundController: any)
 	self._fullMap = nil :: Surface?
 	self._mirror = nil :: Surface?
 	self._mirrorSeen = nil :: (() -> boolean)?
+	self._nameLegend = nil :: (() -> ())?
 	self._fullPanel = nil :: Frame?
 	self._closeButton = nil :: TextButton?
 	self._coreColumn = nil :: Frame?
@@ -381,7 +384,6 @@ local function newCanvas(parent: Instance): Frame
 	canvas.BorderSizePixel = 0
 	canvas.ClipsDescendants = true
 	canvas.Parent = parent
-	corner(canvas, 10)
 	return canvas
 end
 
@@ -389,9 +391,44 @@ function TacticalMapController:_surface(parent: Frame): Surface
 	return { canvas = newCanvas(parent), markers = {}, scale = 1, buildings = {} }
 end
 
-local function legendText(): string
-	local flyer = if region == WorldPlan.Deep then "Sub" else "Gunship"
-	return `◆ City    X Lost\n● Gun     ▲ Player\n■ Tank  ✚ {flyer}  ○ Scout  ⌂ Factory`
+-- What each marker stands for, three to a row.
+local function buildLegend(parent: Instance): (Frame, () -> ())
+	local legend = Instance.new("Frame")
+	legend.Name = "Legend"
+	legend.BackgroundTransparency = 1
+	legend.Parent = parent
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.new(0.5, 0, 0, 22)
+	grid.CellPadding = UDim2.new()
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = legend
+	local function entry(symbol: string, color: Color3, words: string): (ImageLabel, TextLabel)
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.LayoutOrder = #legend:GetChildren()
+		cell.Parent = legend
+		local picture = symbolImage(cell, symbol, 20)
+		picture.AnchorPoint = Vector2.new(0.5, 0.5)
+		picture.Position = UDim2.new(0, 11, 0.5, 0)
+		picture.ImageColor3 = color
+		local label = text(cell, words, 15, C.Bone)
+		label.Position = UDim2.fromOffset(28, 0)
+		label.Size = UDim2.new(1, -28, 1, 0)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		return picture, label
+	end
+	entry("Core", C.White, "City")
+	entry("Factory", C.Yellow, "Factory")
+	entry(DOT, C.Blue, "Gun")
+	entry(ARROW, C.Blue, "Player")
+	entry("Tank", C.Blue, "Tank")
+	entry("Look", C.Blue, "Scout")
+	local picture, label = entry("Gunship", C.Blue, "Gunship")
+	return legend,
+		function()
+			Look.SetIcon(picture:FindFirstChild("Icon"), unitIcon("Gunship"))
+			label.Text = if region == WorldPlan.Deep then "Sub" else "Gunship"
+		end
 end
 
 -- Draws everything again when a round is on the other map.
@@ -406,8 +443,8 @@ function TacticalMapController:_changeMap()
 		return
 	end
 	region = wanted
-	if self._legend then
-		self._legend.Text = legendText()
+	if self._nameLegend then
+		self._nameLegend()
 	end
 	reachOut = REACH[wanted.id]
 	for _, surface in { self._minimap or false, self._fullMap or false, self._mirror or false } do
@@ -440,39 +477,46 @@ local function setMarker(
 	rotation: number?,
 	caption: string?
 )
-	-- Both maps stand in the same world. The guns of the other one are far off this one.
+	-- Every map stands in the same world. The guns of another one are far off this one.
 	if WorldPlan.RegionAt(position.X) ~= region then
 		return
 	end
 	local marker = surface.markers[key]
+	if marker and marker.symbol ~= symbol then
+		marker.image:Destroy()
+		if marker.label then
+			marker.label:Destroy()
+		end
+		marker = nil
+	end
 	if not marker then
-		local label = text(surface.canvas, symbol, size, color)
-		label.Font = Enum.Font.GothamBlack
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Size = UDim2.fromOffset(size + 4, size + 4)
-		label.ZIndex = 8
-		stroke(label, rgb(10, 14, 22), 1.5, 0.1)
+		local image = symbolImage(surface.canvas, symbol, size)
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.ZIndex = 8
 		local captionLabel: TextLabel? = nil
 		if caption then
-			local created = text(surface.canvas, caption, 12, COLOR_TEXT)
+			local created = text(surface.canvas, caption, 15, C.White)
 			created.AnchorPoint = Vector2.new(0.5, 0)
-			created.Size = UDim2.fromOffset(150, 14)
-			created.ZIndex = 8
-			stroke(created, rgb(10, 14, 22), 1.5, 0.1)
+			created.Size = UDim2.fromOffset(150, 16)
+			created.ZIndex = 9
+			Look.Outline(created, 2)
 			captionLabel = created
 		end
-		marker = { frame = label, label = captionLabel }
+		marker = { symbol = symbol, image = image, label = captionLabel }
 		surface.markers[key] = marker
 	end
-	local label = marker.frame :: TextLabel
-	label.Text = symbol
-	label.TextColor3 = color
-	label.Position = mapPosition(position)
-	label.Rotation = rotation or 0
-	label.Visible = true
+	local image = marker.image
+	image.ImageColor3 = color
+	image.Position = mapPosition(position)
+	image.Rotation = rotation or 0
+	image.Visible = true
+	local icon = image:FindFirstChild("Icon")
+	if icon and icon:IsA("ImageLabel") then
+		icon.ImageColor3 = Look.On(color)
+	end
 	if marker.label and caption then
 		marker.label.Text = caption
-		marker.label.Position = label.Position + UDim2.fromOffset(0, size * 0.6)
+		marker.label.Position = image.Position + UDim2.fromOffset(0, size * 0.5)
 		marker.label.Visible = true
 	end
 end
@@ -480,8 +524,8 @@ end
 -- Units and built guns come and go all evening, and each has its own marker.
 local function forgetStale(surface: Surface)
 	for key, marker in surface.markers do
-		if not marker.frame.Visible then
-			marker.frame:Destroy()
+		if not marker.image.Visible then
+			marker.image:Destroy()
 			if marker.label then
 				marker.label:Destroy()
 			end
@@ -492,7 +536,7 @@ end
 
 function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	for _, marker in surface.markers do
-		marker.frame.Visible = false
+		marker.image.Visible = false
 		if marker.label then
 			marker.label.Visible = false
 		end
@@ -504,9 +548,9 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				setMarker(
 					surface,
 					`power_{core.cityId}`,
-					"⚡",
-					COLOR_CYAN,
-					if large then 24 else 15,
+					"Power",
+					C.Yellow,
+					if large then 30 else 18,
 					core.power.position
 				)
 			end
@@ -515,12 +559,12 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				setMarker(
 					surface,
 					`core_{core.cityId}`,
-					if destroyed then "X" else "◆",
+					if destroyed then "Boom" else "Core",
 					if destroyed
-						then COLOR_RED
-						elseif core.health < core.maxHealth then COLOR_AMBER
-						else COLOR_CYAN,
-					if large then 26 else 16,
+						then C.Red
+						elseif core.health < core.maxHealth then C.Yellow
+						else C.White,
+					if large then 36 else 21,
 					core.position,
 					nil,
 					if large then string.upper(core.displayName) else nil
@@ -535,9 +579,9 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 		setMarker(
 			surface,
 			`wild_{wild.id}`,
-			"★",
-			COLOR_GREEN,
-			if large then 30 else 20,
+			"Star",
+			C.Green,
+			if large then 34 else 21,
 			wild.center,
 			nil,
 			if large then string.upper(wild.name) else nil
@@ -551,12 +595,12 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				setMarker(
 					surface,
 					`turret_{id}`,
-					"●",
+					DOT,
 					if owner == PlayerRole.Kaiju
-						then COLOR_RED
-						elseif owner == PlayerRole.Human then COLOR_BLUE
-						else COLOR_MUTED,
-					12,
+						then C.Red
+						elseif owner == PlayerRole.Human then C.Blue
+						else C.Steel,
+					13,
 					turret:GetPivot().Position
 				)
 			end
@@ -574,12 +618,10 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				setMarker(
 					surface,
 					`supply_{index}`,
-					"■",
-					COLOR_AMBER,
-					if large then 18 else 11,
-					position,
-					nil,
-					if large then "SUPPLIES" else nil
+					"Drop",
+					C.Yellow,
+					if large then 26 else 16,
+					position
 				)
 			end
 		end
@@ -600,11 +642,11 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			setMarker(
 				surface,
 				`player_{other.UserId}`,
-				"▲",
-				if mine then COLOR_TEXT elseif isKaiju then COLOR_RED else COLOR_BLUE,
-				(if large then 20 else 13) + (if isKaiju then 5 else 0),
+				if isKaiju then "Kaiju" else ARROW,
+				if mine then C.White elseif isKaiju then C.Red else C.Blue,
+				if isKaiju then (if large then 38 else 24) else (if large then 26 else 19),
 				root.Position,
-				yawDegrees(root.CFrame),
+				if isKaiju then nil else yawDegrees(root.CFrame),
 				if large then (if mine then "YOU" else other.DisplayName) else nil
 			)
 		end
@@ -618,11 +660,11 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 		setMarker(
 			surface,
 			"kaiju_ai",
-			"▲",
-			COLOR_RED,
-			(if large then 20 else 13) + 5,
+			"Kaiju",
+			C.Red,
+			if large then 38 else 24,
 			aiRoot.Position,
-			yawDegrees(aiRoot.CFrame),
+			nil,
 			if large then KaijuRoster.Of(KaijuLocator.Character()).name else nil
 		)
 	end
@@ -638,9 +680,9 @@ function TacticalMapController:_drawIntel(surface: Surface, large: boolean)
 			setMarker(
 				surface,
 				`unit_{key}`,
-				UNIT_SYMBOLS[unitId] or "■",
-				if tonumber(owner) == player.UserId then COLOR_TEXT else COLOR_BLUE,
-				if large then 14 else 9,
+				unitIcon(unitId),
+				if tonumber(owner) == player.UserId then C.White else C.Blue,
+				if large then 26 else 15,
 				Vector3.new(tonumber(x) or 0, 0, tonumber(z) or 0)
 			)
 		end
@@ -654,9 +696,9 @@ function TacticalMapController:_drawIntel(surface: Surface, large: boolean)
 		setMarker(
 			surface,
 			"factory",
-			if lost then "X" else "⌂",
-			if lost then COLOR_RED else COLOR_AMBER,
-			if large then 24 else 15,
+			if lost then "Boom" else "Factory",
+			if lost then C.Red else C.Yellow,
+			if large then 32 else 18,
 			place
 		)
 	end
@@ -666,9 +708,9 @@ function TacticalMapController:_drawIntel(surface: Surface, large: boolean)
 		setMarker(
 			surface,
 			"kaiju_intel",
-			if report.spotted then "▲" else "?",
-			if report.spotted then COLOR_RED else COLOR_AMBER,
-			(if large then 20 else 13) + 5,
+			"Kaiju",
+			if report.spotted then C.Red else C.Yellow,
+			if large then 38 else 24,
 			report.position,
 			nil,
 			if not large then nil elseif report.spotted then "KAIJU" else `LAST SEEN {ago}s AGO`
@@ -691,19 +733,18 @@ function TacticalMapController:_updateCoreRows()
 		local row = self._coreRows[index]
 		if not row then
 			local frame = Instance.new("Frame")
-			frame.BackgroundColor3 = COLOR_PANEL
-			frame.BorderSizePixel = 0
+			frame.BackgroundTransparency = 1
 			frame.Parent = column
-			corner(frame, 8)
-			local name = text(frame, "", 13, COLOR_TEXT)
-			name.Position = UDim2.fromOffset(10, 6)
-			name.Size = UDim2.new(1, -20, 0, 18)
+			local name = text(frame, "", 18, C.White)
+			name.FontFace = Face.Plate
+			name.Position = UDim2.fromOffset(0, 2)
+			name.Size = UDim2.new(1, -4, 0, 20)
 			name.TextXAlignment = Enum.TextXAlignment.Left
 			name.TextTruncate = Enum.TextTruncate.AtEnd
-			local bar = Bar.New(frame, UDim2.fromOffset(10, 29), UDim2.new(1, -20, 0, 8))
-			local detail = text(frame, "", 11, COLOR_MUTED)
-			detail.Position = UDim2.fromOffset(10, 41)
-			detail.Size = UDim2.new(1, -20, 0, 16)
+			local bar = Bar.New(frame, UDim2.fromOffset(2, 26), UDim2.new(1, -8, 0, 9))
+			local detail = text(frame, "", 14, C.Ash)
+			detail.Position = UDim2.fromOffset(0, 39)
+			detail.Size = UDim2.new(1, -4, 0, 18)
 			detail.TextXAlignment = Enum.TextXAlignment.Left
 			detail.TextTruncate = Enum.TextTruncate.AtEnd
 			row = { frame = frame, name = name, bar = bar, detail = detail }
@@ -715,7 +756,7 @@ function TacticalMapController:_updateCoreRows()
 		local destroyed = core.state == "Destroyed"
 		row.frame.Visible = true
 		row.frame.Size = UDim2.new(1, 0, 0, height)
-		row.frame.Position = UDim2.fromOffset(0, 26 + (index - 1) * (height + 8))
+		row.frame.Position = UDim2.fromOffset(0, 34 + (index - 1) * (height + 8))
 		row.detail.Visible = height >= 60
 		row.name.Text = string.upper(core.displayName)
 		row.bar.Set(if destroyed then 0 else fraction, Bar.HealthColor(fraction))
@@ -850,7 +891,8 @@ function TacticalMapController:_updateObjective()
 	MarkerLayer.Show("Core", {
 		world = target + Vector3.new(0, height, 0),
 		text = name,
-		color = COLOR_CYAN,
+		color = Look.Color.White,
+		icon = "Core",
 		priority = MarkerLayer.Priority.Core,
 		distance = distance,
 	})
@@ -862,19 +904,15 @@ function TacticalMapController:_build(gui: ScreenGui)
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Position = UDim2.new(1, -10, 0, 60)
 	button.Size = UDim2.fromOffset(MINIMAP_SIZE, MINIMAP_SIZE)
-	button.BackgroundColor3 = COLOR_BG
-	button.BorderSizePixel = 0
-	button.AutoButtonColor = false
 	button.Text = ""
 	button.Parent = gui
-	corner(button, 12)
-	stroke(button, COLOR_CYAN, 1.5, 0.45)
+	Look.Dress(button, "Dark")
 	HudScale.Attach(button, 0.6)
 	MarkerLayer.KeepClear(button)
 	ActionPad.KeepClear(button)
 	local inner = Instance.new("Frame")
-	inner.Position = UDim2.fromOffset(3, 3)
-	inner.Size = UDim2.new(1, -6, 1, -6)
+	inner.Position = UDim2.fromOffset(9, 8)
+	inner.Size = UDim2.new(1, -18, 1, -18)
 	inner.BackgroundTransparency = 1
 	inner.Parent = button
 	local minimap = self:_surface(inner)
@@ -883,10 +921,11 @@ function TacticalMapController:_build(gui: ScreenGui)
 		self:_setOpen(not self._open)
 	end)
 
-	local hint = text(button, "N  MAP", 10, COLOR_TEXT)
+	local hint = text(button, "N  MAP", 14, C.White)
+	Look.Outline(hint, 2)
 	hint.AnchorPoint = Vector2.new(1, 1)
-	hint.Position = UDim2.new(1, -8, 1, -5)
-	hint.Size = UDim2.fromOffset(60, 12)
+	hint.Position = UDim2.new(1, -13, 1, -12)
+	hint.Size = UDim2.fromOffset(90, 16)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
 	hint.ZIndex = 9
 	local function syncHint()
@@ -906,23 +945,19 @@ function TacticalMapController:_build(gui: ScreenGui)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.53)
 	panel.Size = UDim2.fromScale(0.94, 0.84)
-	panel.BackgroundColor3 = COLOR_BG
-	panel.BackgroundTransparency = 0.04
-	panel.BorderSizePixel = 0
 	panel.Active = true
 	panel.Visible = false
 	panel.ZIndex = 20
 	panel.Parent = gui
-	corner(panel, 14)
-	stroke(panel, COLOR_CYAN, 2, 0.35)
+	Look.Dress(panel, "Dark")
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = 1.34
 	aspect.Parent = panel
 
 	local holder = Instance.new("Frame")
 	holder.Name = "Holder"
-	holder.Position = UDim2.fromOffset(12, 12)
-	holder.Size = UDim2.new(1, -24, 1, -24)
+	holder.Position = UDim2.fromOffset(20, 18)
+	holder.Size = UDim2.new(1, -40, 1, -40)
 	holder.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	holder.BackgroundTransparency = 1
 	holder.Parent = panel
@@ -930,35 +965,32 @@ function TacticalMapController:_build(gui: ScreenGui)
 	local side = Instance.new("Frame")
 	side.Name = "Side"
 	side.AnchorPoint = Vector2.new(1, 0)
-	side.Position = UDim2.new(1, -12, 0, 12)
+	side.Position = UDim2.new(1, -20, 0, 16)
 	side.BackgroundTransparency = 1
 	side.Parent = panel
-	local heading = text(side, "CITIES", 13, COLOR_CYAN)
-	heading.Font = Enum.Font.GothamBlack
-	heading.Size = UDim2.new(1, 0, 0, 20)
+	local heading = text(side, "CITIES", 24, C.Yellow)
+	heading.FontFace = Face.Plate
+	heading.Size = UDim2.new(1, 0, 0, 28)
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	self._coreColumn = side
 
-	local legend = text(side, legendText(), 11, COLOR_MUTED)
-	self._legend = legend
+	local legend, nameLegend = buildLegend(side)
+	nameLegend()
+	self._nameLegend = nameLegend
 	legend.AnchorPoint = Vector2.new(0, 1)
-	legend.Position = UDim2.new(0, 0, 1, -54)
-	legend.Size = UDim2.new(1, 0, 0, 62)
-	legend.TextXAlignment = Enum.TextXAlignment.Left
-	legend.TextWrapped = true
+	legend.Position = UDim2.new(0, 0, 1, -62)
+	legend.Size = UDim2.new(1, 0, 0, 90)
 
 	local close = Instance.new("TextButton")
 	close.AnchorPoint = Vector2.new(0, 1)
 	close.Position = UDim2.fromScale(0, 1)
-	close.Size = UDim2.new(1, 0, 0, 46)
-	close.BackgroundColor3 = COLOR_PANEL
-	close.BorderSizePixel = 0
-	close.Font = Enum.Font.GothamBlack
-	close.TextSize = 14
-	close.TextColor3 = COLOR_TEXT
+	close.Size = UDim2.new(1, 0, 0, 52)
+	close.FontFace = Face.Plate
+	close.TextSize = 20
+	close.TextColor3 = C.Ink
 	close.Text = "CLOSE"
 	close.Parent = side
-	corner(close, 8)
+	Look.Dress(close, "Button", C.Yellow)
 	close.Activated:Connect(function()
 		self:_setOpen(false)
 	end)
@@ -975,7 +1007,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 		local scale = HudScale.Get(0.82)
 		aspect.AspectRatio = (height + column) / height
 		sideScale.Scale = scale
-		side.Size = UDim2.new(0, (column - 12) / scale, 1 / scale, -24 / scale)
+		side.Size = UDim2.new(0, (column - 24) / scale, 1 / scale, -36 / scale)
 		legend.Visible = not HudScale.IsCompact()
 	end
 	HudScale.Bind(panel, layoutPanel)

@@ -15,6 +15,7 @@ local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SpectateController = require(script.Parent.SpectateController)
@@ -34,7 +35,7 @@ type View = {
 }
 
 local player = Players.LocalPlayer
-local COLOR = UiKit.Color
+local C, Face = Look.Color, Look.Face
 
 local REFRESH_SECONDS = 0.1
 -- How long the names spin before the draw is shown.
@@ -103,7 +104,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		end
 		return {
 			title = "YOU'RE IN!",
-			accent = COLOR.Cyan,
+			accent = C.Yellow,
 			body = `{wishWords()}\n{Say(
 				`Your vote: {map.name}, {GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).name}.`
 			)}`,
@@ -120,7 +121,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		title = if #names > 0
 			then string.upper(`{listOf(names)} {if #names == 1 then "wants" else "want"} to play!`)
 			else "WELCOME ABOARD",
-		accent = COLOR.Amber,
+		accent = C.Yellow,
 		body = if #names > 0
 			then "Step on the glowing pad to join in, or stay here and watch."
 			else "Step on the glowing pad to play. Or take a look around first.",
@@ -151,7 +152,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 	if #candidates > 1 and since < ROLL_SECONDS then
 		return {
 			title = "WHO WILL BE THE KAIJU?",
-			accent = COLOR.Purple,
+			accent = C.Purple,
 			body = string.upper(candidates[math.floor(since / 0.12) % #candidates + 1]),
 			foot = foot,
 		}
@@ -174,7 +175,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 		local lines = GuideRules.Briefing(false, cities, place, GameMode.IsRuin())
 		return {
 			title = `YOU DEFEND {string.upper(place)}`,
-			accent = COLOR.Blue,
+			accent = C.Blue,
 			body = "",
 			lines = lines,
 			foot = `{missedWish(snapshot, cityId)}{Say(
@@ -199,7 +200,7 @@ local function running(remaining: number): View
 	local queued = LobbyContract.IsQueued(player)
 	return {
 		title = if queued then "YOU'RE NEXT!" else "A BATTLE IS ON",
-		accent = if queued then COLOR.Cyan else COLOR.Amber,
+		accent = if queued then C.Yellow else C.Yellow,
 		body = if queued
 			then wishWords()
 			elseif joinable then "Step on the glowing pad and pick BE A COMMANDER to jump in now!"
@@ -256,6 +257,7 @@ end
 function QueueController.Start(roundController: any, settingsRemote: RemoteEvent)
 	remote = settingsRemote
 	local gui = Instance.new("ScreenGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "QueueHud"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
@@ -268,47 +270,50 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	card.Position = UDim2.new(0.5, 0, 0, 10)
 	card.Size = UDim2.fromOffset(WIDTH, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.BackgroundColor3 = COLOR.Ink
-	card.BackgroundTransparency = 0.1
-	card.BorderSizePixel = 0
 	card.Visible = false
 	card.Parent = gui
-	UiKit.Corner(card, 16)
-	local stroke = UiKit.Stroke(card, COLOR.Cyan, 2.5, 0.2)
+	Look.Dress(card, "Ink")
 	HudScale.Attach(card, 0.72)
+	-- Of its own, as the list would take the picture behind it for one of its rows.
+	local inside = Instance.new("Frame")
+	inside.Name = "Inside"
+	inside.Size = UDim2.fromScale(1, 0)
+	inside.AutomaticSize = Enum.AutomaticSize.Y
+	inside.BackgroundTransparency = 1
+	inside.Parent = card
 	local stack = Instance.new("UIListLayout")
 	stack.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	stack.SortOrder = Enum.SortOrder.LayoutOrder
 	stack.Padding = UDim.new(0, 6)
-	stack.Parent = card
+	stack.Parent = inside
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 12)
-	padding.PaddingBottom = UDim.new(0, 12)
-	padding.PaddingLeft = UDim.new(0, 20)
-	padding.PaddingRight = UDim.new(0, 20)
-	padding.Parent = card
+	padding.PaddingTop = UDim.new(0, 18)
+	padding.PaddingBottom = UDim.new(0, 22)
+	padding.PaddingLeft = UDim.new(0, 28)
+	padding.PaddingRight = UDim.new(0, 28)
+	padding.Parent = inside
 
-	local function row(order: number, textSize: number, color: Color3, heavy: boolean?): TextLabel
-		local label = UiKit.Label(card, UDim2.new(), UDim2.fromScale(1, 0), textSize, color, heavy)
+	local function row(order: number, textSize: number, color: Color3, face: Font?): TextLabel
+		local label = UiKit.Label(inside, UDim2.new(), UDim2.fromScale(1, 0), textSize, color, face)
 		label.AutomaticSize = Enum.AutomaticSize.Y
 		label.LayoutOrder = order
 		return label
 	end
-	local title = row(1, 25, COLOR.Cyan, true)
-	local body = row(2, 17, COLOR.Text)
+	local title = row(1, 42, C.Yellow, Face.Shout)
+	local body = row(2, 21, C.Bone)
 	local lines = {} :: { TextLabel }
 	for index = 1, 3 do
-		local line = row(2 + index, 16, COLOR.Text)
+		local line = row(2 + index, 19, C.Bone)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		lines[index] = line
 	end
-	local foot = row(6, 15, COLOR.Muted)
+	local foot = row(6, 17, C.Ash)
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
 	buttons.LayoutOrder = 7
-	buttons.Size = UDim2.new(1, 0, 0, 46)
+	buttons.Size = UDim2.new(1, 0, 0, 52)
 	buttons.BackgroundTransparency = 1
-	buttons.Parent = card
+	buttons.Parent = inside
 	local across = Instance.new("UIListLayout")
 	across.FillDirection = Enum.FillDirection.Horizontal
 	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -321,19 +326,19 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		"WATCH THE BATTLE",
 		Enum.KeyCode.Return,
 		Enum.KeyCode.ButtonY,
-		COLOR.Blue,
+		C.Yellow,
 		function()
 			SpectateController.Begin()
 		end
 	)
-	watch.button.Size = UDim2.fromOffset(230, 46)
+	watch.button.Size = UDim2.fromOffset(260, 50)
 	local change = UiKit.KeyButton(
 		buttons,
 		"Change",
 		"CHANGE",
 		Enum.KeyCode.C,
 		Enum.KeyCode.ButtonX,
-		COLOR.Cyan,
+		C.Yellow,
 		function()
 			ChooserController.Open()
 		end
@@ -344,7 +349,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		"NOT NOW",
 		Enum.KeyCode.X,
 		Enum.KeyCode.ButtonB,
-		COLOR.Panel,
+		C.Steel,
 		function()
 			settingsRemote:FireServer({ sitOut = true })
 		end
@@ -379,7 +384,6 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			return
 		end
 		show(title, view.title, view.accent)
-		stroke.Color = view.accent
 		show(body, view.body)
 		for index, line in lines do
 			local words = if view.lines then view.lines[index] else nil

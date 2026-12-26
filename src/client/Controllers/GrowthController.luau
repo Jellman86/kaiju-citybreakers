@@ -2,10 +2,13 @@
 
 -- Marks the moment a kaiju evolves, whoever plays it, so that nobody misses that
 -- it has just become stronger. What it grew stays on its body; see GrowthRig.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local EvolvePosters = require(script.Parent.Parent.EvolvePosters)
+local EvolveScene = require(script.Parent.Parent.Effects.EvolveScene)
 local KaijuAura = require(script.Parent.Parent.Effects.KaijuAura)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -31,6 +34,15 @@ function GrowthController.Start()
 		if character and character == body and #growths > seen then
 			local evolution = EconomyContract.GetEvolutionDef(growths[#growths])
 			CombatVisuals.Evolve(character, if evolution then evolution.title else "Evolved")
+			if evolution and character == Players.LocalPlayer.Character then
+				EvolveScene.Play(
+					character,
+					evolution.title,
+					evolution.stat,
+					EvolvePosters.Icon(evolution.id),
+					EvolvePosters.Color(evolution.id)
+				)
+			end
 		end
 		body = character
 		seen = #growths

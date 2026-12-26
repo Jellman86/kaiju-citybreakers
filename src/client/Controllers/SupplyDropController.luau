@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -206,19 +207,17 @@ local function floatPoints(parent: Instance, position: Vector3, points: number)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 30
-	label.TextColor3 = AMBER
-	label.TextStrokeTransparency = 0.35
+	label.FontFace = Look.Face.Plate
+	label.TextSize = 34
+	label.TextColor3 = Look.Color.Yellow
+	local outline = Look.Outline(label, 3)
 	label.Text = `+{points} PTS`
 	label.Parent = gui
 	local info = TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(0, 14, 0) }):Play()
-	TweenService:Create(
-		label,
-		TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 1),
-		{ TextTransparency = 1, TextStrokeTransparency = 1 }
-	):Play()
+	local away = TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 1)
+	TweenService:Create(label, away, { TextTransparency = 1 }):Play()
+	TweenService:Create(outline, away, { Transparency = 1 }):Play()
 	task.delay(1.7, function()
 		anchor:Destroy()
 	end)
@@ -314,6 +313,7 @@ function SupplyDropController:_updateMarker()
 		world = best.base.Position + Vector3.new(0, 16, 0),
 		text = "SUPPLIES",
 		color = AMBER,
+		icon = "Drop",
 		priority = MarkerLayer.Priority.Supplies,
 		distance = bestDistance,
 	})

@@ -182,7 +182,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		brood = "Tap PACK",
 		car = "Tap GRAB CAR",
 		walk = "Drag with your left thumb",
-		pick = "Tap a card",
+		pick = "Tap the glowing mouth",
 	}),
 	Keyboard = table.freeze({
 		shoot = "Click",
@@ -196,7 +196,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		brood = "Press G",
 		car = "Press T",
 		walk = "Hold W",
-		pick = "Press 1, 2 or 3",
+		pick = "Press V",
 	}),
 	Gamepad = table.freeze({
 		shoot = "Pull RT",
@@ -210,7 +210,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		brood = "Press LB",
 		car = "Press Y",
 		walk = "Push the left stick",
-		pick = "Press D-pad left, down or right",
+		pick = "Press D-pad down",
 	}),
 	PlayStation = table.freeze({
 		shoot = "Pull R2",
@@ -224,7 +224,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		brood = "Press L1",
 		car = "Press TRIANGLE",
 		walk = "Push the left stick",
-		pick = "Press D-pad left, down or right",
+		pick = "Press D-pad down",
 	}),
 })
 
@@ -521,8 +521,8 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	if state.evolutionReady then
 		return {
 			id = "evolve",
-			title = "CHOOSE AN EVOLUTION",
-			detail = `{controls.pick}. It lasts for the rest of the round.`,
+			title = "YOU CAN EVOLVE!",
+			detail = `{controls.pick} and pick what to become.`,
 		}
 	end
 	local coreDistance = state.coreDistance or math.huge

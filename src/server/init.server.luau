@@ -590,6 +590,7 @@ local function evolve(evolutionId: string)
 	if character then
 		KaijuRig.Grow(character, economyService:GetEvolutions())
 	end
+	kaijuService:Shelter()
 	cityCoreService:HandleKaijuGrown()
 end
 

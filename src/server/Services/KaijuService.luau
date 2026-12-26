@@ -1,6 +1,7 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local JetpackModel = require(script.Parent.Parent.World.JetpackModel)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
@@ -435,6 +437,20 @@ function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
 		local amount = humanoid.MaxHealth * math.clamp(fraction, 0, 1)
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
 	end
+end
+
+-- Nothing hurts a player's kaiju while it watches itself evolve (EvolveScene).
+function KaijuService:Shelter()
+	local player = self:GetKaijuPlayer()
+	local character = if player then player.Character else nil
+	if not character then
+		return
+	end
+	local shelter = Instance.new("ForceField")
+	shelter.Name = "EvolveShelter"
+	shelter.Visible = false
+	shelter.Parent = character
+	Debris:AddItem(shelter, EconomyContract.EvolveShelterSeconds)
 end
 
 function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)

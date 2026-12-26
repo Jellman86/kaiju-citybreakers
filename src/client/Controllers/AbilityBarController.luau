@@ -1,33 +1,43 @@
 --!strict
 
--- The kaiju's six attacks, their buttons, and how long until each is ready.
--- Touch screens already have this on the round buttons, so this is for a keyboard
--- or a gamepad, where nothing else says which key does what.
+-- The kaiju's six attacks, their buttons, and how long until each is ready: three on
+-- either side of its evolution (EvolutionController). Touch screens already have this on
+-- the round buttons, so this is for a keyboard or a gamepad, where nothing else says
+-- which key does what.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local InputKind = require(script.Parent.Parent.InputKind)
+local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
-local rgb = Color3.fromRGB
-local INK = rgb(13, 18, 28)
-local PANEL = rgb(22, 32, 48)
-local TEXT = rgb(241, 245, 249)
-local MUTED = rgb(150, 164, 184)
-local CYAN = rgb(53, 225, 211)
-local REFRESH_SECONDS = 0.08
--- Six of them fit beside the kaiju's energy on a screen 1280 wide.
-local SLOT_WIDTH = 110
+local C = Look.Color
+local REFRESH_SECONDS = 0.05
+local SLOT_WIDTH, DISC = 92, 72
 local SLOT_COUNT = 6
+-- What the evolution takes up between the third and the fourth.
+local MIDDLE = 168
+local HEIGHT = 128
 
 local player = Players.LocalPlayer
 
-type Slot = { name: TextLabel, key: Buttons.Cap, cover: Frame, stroke: UIStroke }
+type Slot = {
+	box: Frame,
+	disc: ImageLabel,
+	level: Look.Level,
+	icon: ImageLabel,
+	name: TextLabel,
+	key: Buttons.Cap,
+	id: string,
+	waited: boolean,
+}
 
 local AbilityBarController = {}
 AbilityBarController.__index = AbilityBarController
@@ -42,59 +52,50 @@ function AbilityBarController.new(combatController: any)
 	}, AbilityBarController)
 end
 
-local function corner(parent: Instance, radius: number)
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0, radius)
-	round.Parent = parent
-end
-
 local function buildSlot(parent: Frame, index: number): Slot
 	local box = Instance.new("Frame")
 	box.Name = `Attack{index}`
-	box.Position = UDim2.fromOffset(8 + (index - 1) * (SLOT_WIDTH + 8), 8)
-	box.Size = UDim2.fromOffset(SLOT_WIDTH, 40)
-	box.BackgroundColor3 = PANEL
-	box.BorderSizePixel = 0
-	box.ClipsDescendants = true
+	local side = if index > SLOT_COUNT / 2 then MIDDLE else 0
+	box.Position = UDim2.fromOffset((index - 1) * SLOT_WIDTH + side, 0)
+	box.Size = UDim2.new(0, SLOT_WIDTH, 1, 0)
+	box.BackgroundTransparency = 1
 	box.Parent = parent
-	corner(box, 8)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = CYAN
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.5
-	stroke.Parent = box
-
-	-- Slides away to the right as the attack comes back.
-	local cover = Instance.new("Frame")
-	cover.Name = "Cooldown"
-	cover.AnchorPoint = Vector2.new(1, 0)
-	cover.Position = UDim2.fromScale(1, 0)
-	cover.Size = UDim2.fromScale(0, 1)
-	cover.BackgroundColor3 = INK
-	cover.BackgroundTransparency = 0.25
-	cover.BorderSizePixel = 0
-	cover.ZIndex = 2
-	cover.Parent = box
-
-	local key = Buttons.CreateCap(box, 28, nil)
-	key.frame.AnchorPoint = Vector2.new(0, 0.5)
-	key.frame.Position = UDim2.new(0, 6, 0.5, 0)
-	key.frame.ZIndex = 3
+	local disc = Look.Shape(box, "Disc")
+	disc.AnchorPoint = Vector2.new(0.5, 0)
+	disc.Position = UDim2.new(0.5, 0, 0, 24)
+	disc.Size = UDim2.fromOffset(DISC, DISC)
+	-- No two of them are torn the same way.
+	disc.Rotation = index * 47
+	local icon = Look.Icon(box, "Smash", 44, C.Bone)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.new(0.5, 0, 0, 24 + DISC / 2)
+	icon.ZIndex = 2
+	local key = Buttons.CreateCap(box, 26, nil)
+	key.frame.AnchorPoint = Vector2.new(0.5, 0)
+	key.frame.Position = UDim2.new(0.5, 0, 0, 8)
+	key.frame.ZIndex = 4
 	local name = Instance.new("TextLabel")
 	name.Name = "Attack"
 	name.BackgroundTransparency = 1
-	name.AnchorPoint = Vector2.new(1, 0)
-	name.Position = UDim2.new(1, -5, 0, 0)
-	name.Size = UDim2.new(1, -58, 1, 0)
-	name.Font = Enum.Font.GothamBlack
-	name.TextScaled = true
-	name.TextColor3 = TEXT
+	name.AnchorPoint = Vector2.new(0.5, 1)
+	name.Position = UDim2.fromScale(0.5, 1)
+	name.Size = UDim2.new(1, -2, 0, 32)
+	name.FontFace = Look.Face.Shout
+	name.TextSize = 22
+	name.TextColor3 = C.Bone
 	name.ZIndex = 3
 	name.Parent = box
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 13
-	limit.Parent = name
-	return { name = name, key = key, cover = cover, stroke = stroke }
+	Look.Outline(name, 3.5)
+	return {
+		box = box,
+		disc = disc,
+		level = Look.Level(disc, true),
+		icon = icon,
+		name = name,
+		key = key,
+		id = "",
+		waited = false,
+	}
 end
 
 function AbilityBarController:_refresh()
@@ -104,26 +105,41 @@ function AbilityBarController:_refresh()
 		and player:GetAttribute("RoundActive") == true
 		and preferred ~= Enum.PreferredInput.Touch
 		and player:GetAttribute(PanelState.Attribute.Map) ~= true
+		and player:GetAttribute(PanelState.CardsUp) ~= true
 	if not gui.Enabled then
 		return
 	end
 	local gamepad = preferred == Enum.PreferredInput.Gamepad
+	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
 	for index, ability in self._combatController:GetAbilities() do
 		local slot = self._slots[index]
 		if not slot then
 			continue
 		end
 		slot.key.Set(ActionPad.KeyFor(ability.id, gamepad))
-		slot.name.Size = UDim2.new(1, -(slot.key.frame.Size.X.Offset + 16), 1, 0)
-		local idle = ability.wait > 0 or ability.problem ~= nil
-		slot.name.Text = if ability.wait > 0
+		local style = ActionLook.Get(ability.id, kind)
+		if style and slot.id ~= ability.id .. kind.id then
+			slot.id = ability.id .. kind.id
+			Look.SetIcon(slot.icon, style.icon)
+		end
+		local waiting = ability.wait > 0
+		local idle = waiting or ability.problem ~= nil
+		slot.name.Text = if waiting
 			then string.format("%.1f", ability.wait)
-			elseif ability.problem then `{string.upper(ability.label)}\n{ability.problem}`
+			elseif ability.problem then ability.problem
 			else string.upper(ability.label)
-		slot.name.TextColor3 = if idle then MUTED else TEXT
-		slot.cover.Size =
-			UDim2.fromScale(math.clamp(ability.wait / math.max(ability.length, 0.1), 0, 1), 1)
-		slot.stroke.Transparency = if idle then 0.85 else 0.5
+		slot.name.TextColor3 = if idle then C.Ash else C.Bone
+		slot.icon.ImageColor3 = if idle then C.Ash else C.Bone
+		local color = if style then style.color else C.Orange
+		-- It fills up again from below.
+		local share = if ability.problem and not waiting
+			then 0
+			else 1 - math.clamp(ability.wait / math.max(ability.length, 0.1), 0, 1)
+		slot.level.Set(share, color, color:Lerp(C.Ink, 0.72))
+		if slot.waited and not idle then
+			Look.Pop(slot.box, 1.18)
+		end
+		slot.waited = waiting and ability.length > 2
 	end
 end
 
@@ -139,13 +155,10 @@ function AbilityBarController:Start()
 	local bar = Instance.new("Frame")
 	bar.Name = "AbilityBar"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -12)
-	bar.Size = UDim2.fromOffset(8 + SLOT_COUNT * (SLOT_WIDTH + 8), 56)
-	bar.BackgroundColor3 = INK
-	bar.BackgroundTransparency = 0.16
-	bar.BorderSizePixel = 0
+	bar.Position = UDim2.new(0.5, 0, 1, -4)
+	bar.Size = UDim2.fromOffset(SLOT_COUNT * SLOT_WIDTH + MIDDLE, HEIGHT)
+	bar.BackgroundTransparency = 1
 	bar.Parent = gui
-	corner(bar, 12)
 	HudScale.Attach(bar, 0.8)
 	for index = 1, SLOT_COUNT do
 		self._slots[index] = buildSlot(bar, index)
