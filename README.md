@@ -86,8 +86,8 @@ Transport helicopters in hubs also accept `RT` / `R2` to climb and `LT` / `L2` t
 
 The game is in early family playtesting and pre-release development.
 
-- **Human tests so far:** the project owner played version 25 on PlayStation, and a small uncounted family session played version 27. Both runs are recorded in [docs/PLAYTESTS.md](docs/PLAYTESTS.md).
-- **Studio-only since version 27:** The Deep, Maelgrim, submarines, the laser pointer airstrike, the new lobby deck and three-step chooser, city selection, core shields, sniper call-outs, and rebuilt sounds have been checked with scripted Studio runs and the Roblox Device Simulator (PlayStation 5, iPad 9th generation, and Galaxy A06 layouts). They have not yet been tested by people on physical phones, iPads, or consoles.
+- **Human tests so far:** four small family playtests, on versions 25, 27, 30 and 32, on PlayStation and a tablet. They are recorded in [docs/PLAYTESTS.md](docs/PLAYTESTS.md).
+- **Studio-only so far:** everything newer than version 32, and most of The Deep and its submarines, have been checked with scripted Studio runs and the Roblox Device Simulator (PlayStation 5, iPad 9th generation, and Galaxy A06 layouts), not by people on real devices.
 - **Still open:** physical iPad and phone frame-rate and memory measurements, real-ear sound mix review, multi-commander balance with human players, and Roblox's age-rating evaluation (see [docs/RELEASE.md](docs/RELEASE.md)).
 
 ## How to run it

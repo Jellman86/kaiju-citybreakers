@@ -1218,3 +1218,23 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 
 - Place version 32, built from commit `87a84c90daa8`, 2026-12-26. Roblox's own server reports version 32 with 263 scripts, 16 station guns and the new round length. In the published place, opened in Studio, 563 pictures, meshes and sounds loaded with no failures and there were no script errors.
 - The store description says 15 minutes in English and all ten translations.
+
+## 2026-12-26 — Fourth family playtest (version 32)
+
+- **People:** the owner and one of their children. One round, one against one; a tablet was used for at least part of it. Not observed, told afterwards.
+- "You can't jump on tablet for some reason on the kaiju."
+- The kaiju was at the city in "little to no time". Standing at the core and hitting it evolved it to the top.
+- Asked for: a first stage in the towns, a rest between evolutions, bombs that throw the kaiju, vehicles with weight and wind, tanks that can be aimed and hit hard, and a top missile launcher that fires upwards.
+
+## 2026-12-26 — Growing first, bomb throws, vehicle weight, tanks and the upright launcher
+
+- **Operator:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**.
+- **Jump:** on a simulated iPad, PlayStation 5 and keyboard. About 40 studs up and 1.2 to 1.5 seconds in the air.
+- **Growing:** a young kaiju's blows did nothing to a city building, station or core, and the dome said so. After the first evolution the notice was "NOW YOU CAN ATTACK A CITY", the meter said RESTING 59 and stayed at nothing, and pack energy went on.
+- **The computer's Maelgrim in The Deep, against one commander at Vent Works:** left its lair at 30 seconds, wrecked an outpost from 84, had evolved and set off for the city by 108, and was fighting the station's guns at 144. One round.
+- **Bomb throw:** a player's kaiju went about 45 studs up and 100 along, landed and walked on. The computer's kaiju went 43 up and 89 along.
+- **Gunship:** about 73 studs a second, two seconds of glide, a small sway when hovering, and the server never put it back.
+- **Siege tank:** four shots with a mouse landed within 0.6 studs of the point under the sights. On a simulated iPad it hit the kaiju.
+- **Upright launcher:** four missiles a salvo, all of them down on the kaiju from above after about 3.2 seconds.
+- **Several players at once, in Studio:** Siege with three players (51 checks) and Rounds (57 checks), all passed on both maps. Both tests now also check that a young kaiju does a city no harm. **Found there:** only the tests, which had sent a young kaiju at a city.
+- **Not tested:** real devices, the helicopter and buggy by thumb, a person at a tier-3 launcher, sound, and whether any of it is more fun.
