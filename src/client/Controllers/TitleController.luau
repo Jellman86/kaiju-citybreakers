@@ -127,14 +127,8 @@ function TitleController.Start(onSettled: () -> ())
 	end
 	canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
-	local first = label(
-		name,
-		"KAIJU",
-		100,
-		C.Yellow,
-		UDim2.new(0.5, 0, 0, 46),
-		UDim2.fromOffset(520, 104)
-	)
+	local first =
+		label(name, "KAIJU", 100, C.Yellow, UDim2.new(0.5, 0, 0, 46), UDim2.fromOffset(520, 104))
 	Look.Outline(first, 7)
 	local second = label(
 		name,

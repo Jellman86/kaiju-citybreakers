@@ -244,7 +244,13 @@ local function crystalGarden(build: Build)
 		if awayFromLandmark(spot, 30) then
 			-- Close to the middle they are no taller than a flower.
 			local near = spot.Position.Magnitude < 60
-			add(build, "MoonCrystalSmall", spot, (if near then 0.4 else 0.8) + pick(index, 9) * 0.5, true)
+			add(
+				build,
+				"MoonCrystalSmall",
+				spot,
+				(if near then 0.4 else 0.8) + pick(index, 9) * 0.5,
+				true
+			)
 		end
 	end)
 end

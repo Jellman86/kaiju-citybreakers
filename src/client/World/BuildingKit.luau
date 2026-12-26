@@ -1424,13 +1424,7 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 			rgb(224, 222, 214),
 			Material.Metal
 		)
-		ball(
-			builder,
-			across,
-			CFrame.new(0, size.Y * 0.82, 0),
-			rgb(60, 62, 72),
-			Material.Metal
-		)
+		ball(builder, across, CFrame.new(0, size.Y * 0.82, 0), rgb(60, 62, 72), Material.Metal)
 	elseif kind == "Habitat" then
 		box(
 			builder,

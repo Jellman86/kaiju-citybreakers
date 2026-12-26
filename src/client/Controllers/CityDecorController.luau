@@ -352,7 +352,9 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				plantTree(
 					chunk,
 					model,
-					if species == "KelpShort" or species == "" or random:NextNumber() < 0.7
+					if species == "KelpShort"
+							or species == ""
+							or random:NextNumber() < 0.7
 						then species
 						else "Maple",
 					top:Lerp(bottom, v) + Vector3.new(0, 0.6, 0),

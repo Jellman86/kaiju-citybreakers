@@ -345,7 +345,8 @@ local function buildHighwayBase(
 end
 
 -- Outposts have no air for a lawn. Nor has the moon, but one city there grows its own.
-local BARE = { Outpost = true, MoonPort = true, MoonMine = true, MoonStation = true, MoonCamp = true }
+local BARE =
+	{ Outpost = true, MoonPort = true, MoonMine = true, MoonStation = true, MoonCamp = true }
 local function isGreen(block: WorldPlan.BlockPlan): boolean
 	return (block.kind == "Park" or block.kind == "Suburb") and not BARE[block.style]
 end

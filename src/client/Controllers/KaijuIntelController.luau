@@ -663,7 +663,12 @@ function KaijuIntelController:Start()
 	MarkerLayer.KeepClear(notice)
 	HudScale.Bind(notice, function()
 		-- Under the clock and the cities.
-		notice.Position = UDim2.new(0.5, 0, 0, math.round(122 * HudScale.Get(0.62)) + (if HudScale.IsTouch() then 22 else 0))
+		notice.Position = UDim2.new(
+			0.5,
+			0,
+			0,
+			math.round(122 * HudScale.Get(0.62)) + (if HudScale.IsTouch() then 22 else 0)
+		)
 	end)
 	self._notice = notice
 

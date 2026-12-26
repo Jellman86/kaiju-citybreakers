@@ -13,7 +13,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 ids = json.load(open(os.path.join(here, "mesh_ids.json")))
 NEON, PLASTIC = 288, 272
 # Shown until a sheet has loaded, so a slow connection sees a plain kaiju and not a white one.
-PLAIN = {"Brontide": (112, 98, 158), "Tecton": (150, 138, 120), "Maelgrim": (38, 92, 108)}
+PLAIN = {"Brontide": (112, 98, 158), "Tecton": (150, 138, 120), "Maelgrim": (38, 92, 108), "Perigon": (150, 153, 164)}
 count = 0
 
 
@@ -28,7 +28,7 @@ def vector(tag, v):
 
 
 kinds = ""
-for kind in ("Brontide", "Tecton", "Maelgrim"):
+for kind in ("Brontide", "Tecton", "Maelgrim", "Perigon"):
     limbs = {}
     for name, m in json.load(open(os.path.join(sys.argv[1], kind + ".json")))["meshes"].items():
         short = "Body" if m["sheet"] else name.split("_", 1)[1]
