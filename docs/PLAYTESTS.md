@@ -1257,3 +1257,7 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **Several players at once, in Studio:** Siege with three players (52 checks) and Rounds (58 checks) on both maps. Rounds failed about one time in three at the weak spot because of the test: nobody steers the kaiju, so it had turned its back on the shooter. The shooter now goes to where it faces.
 - **Weak spots during attacks:** a script aimed the blaster at the chest as drawn on the player's screen. While the kaiju attacked, 28 of 51 shots counted; with an allowance for the pose, 27 of 28. Aimed 22 studs to the side, 7 of 47 during attacks.
 - **Not tested:** real devices, sound, a buggy off a steep crest, how long a young kaiju lasts against the cheaper upgrades, and whether any of it is more fun.
+
+### Version 34 published
+
+- Place version 34, built from commit `2186c6d65976`, 2026-12-26. Roblox's own server reports version 34 with 269 scripts. In the published place, opened in Studio, all 3,055 pictures, meshes and sounds loaded and there were no script errors.
