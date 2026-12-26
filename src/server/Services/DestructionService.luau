@@ -345,11 +345,26 @@ end
 -- Brings something down whatever it can still take, and nobody's doing.
 function DestructionService:Topple(structure: Model): boolean
 	local record = self._records[structure]
-	return record ~= nil
-		and self:Damage(nil, structure, 1e6, {
+	if not record then
+		return false
+	end
+	self._isToppling = true
+	local ok, fell = pcall(function()
+		return self:Damage(nil, structure, 1e6, {
 			attackType = "Smash",
 			position = record.components.damageHitbox.Position,
 		})
+	end)
+	self._isToppling = false
+	if not ok then
+		warn(`[DestructionService] {fell}`)
+	end
+	return ok and fell
+end
+
+-- Whether what is falling this moment is nobody's doing, and so feeds nobody.
+function DestructionService:IsToppling(): boolean
+	return self._isToppling == true
 end
 
 -- Whether nothing in a city can be hurt. The towns always can.

@@ -20,6 +20,11 @@ local VEHICLE_CLEARANCE = 15
 
 local TurretPlacementRules = {}
 
+-- Eight guns for each city, so whoever has lost one can start again in the next.
+function TurretPlacementRules.InSameCity(gun: Model, position: Vector3): boolean
+	return WorldPlan.CityAt(gun:GetPivot().Position) == WorldPlan.CityAt(position)
+end
+
 local overlap = OverlapParams.new()
 overlap.FilterType = Enum.RaycastFilterType.Exclude
 overlap.MaxParts = 60
@@ -89,8 +94,8 @@ function TurretPlacementRules.Problem(
 		if
 			turret:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
 			and turret:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
-			and turret:GetAttribute(TurretContract.Attribute.CaptureState)
-				~= TurretContract.State.Destroyed
+			and turret:GetAttribute(TurretContract.Attribute.CaptureState) ~= TurretContract.State.Destroyed
+			and TurretPlacementRules.InSameCity(turret, position)
 		then
 			owned += 1
 		end

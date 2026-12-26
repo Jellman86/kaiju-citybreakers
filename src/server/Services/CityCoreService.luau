@@ -67,11 +67,13 @@ type CoreRecord = {
 	lastRepairAt: number,
 	aegisReadyAt: number,
 	ruin: Ruin?,
+	fellAt: number?,
 }
 
 local REPAIR = EconomyContract.CoreRepair
 local EVACUATE_COOLDOWN_SECONDS = 2
-local CATCH_UP_GRANT_POINTS = 120
+-- In Total Destruction, long enough to see the city go before being asked where to next.
+local WATCH_IT_FALL_SECONDS = 4.5
 local AEGIS_COOLDOWN_SECONDS = 25
 local AEGIS_HEAL_FRACTION = 0.15
 -- The last blow says where the fighting is for this long.
@@ -209,7 +211,6 @@ function CityCoreService.new(
 	self._damageShare = 1
 	-- Whether the kaiju is still too weak for a city.
 	self._isKaijuYoung = true
-	self._firstCityCollapsed = false
 	self._economyService = nil :: any
 	self._destructionService = nil :: any
 	self._roundService = nil :: any
@@ -403,7 +404,6 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	table.clear(self._activeCityIds)
 	table.clear(self._assignedCities)
 	table.clear(self._lastEvacuateAt)
-	self._firstCityCollapsed = false
 	self._rotation += 1
 	self._roundToken += 1
 	self._isRuin = GameMode.IsRuin()
@@ -480,7 +480,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 				local _, most = healthOf(building)
 				self._destructionService:SetDamageShare(
 					building,
-					CityRuin.DamageShareOf(most, #deal.active)
+					CityRuin.DamageShareOf(most, #deal.active, #record.ruin.buildings)
 				)
 			end
 		end
@@ -497,11 +497,14 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 				end
 			end
 			linked:SetAttribute(CoreShield.PoweredAttribute, if record.station then true else nil)
-			record.beacon = createBeacon(
-				self:_ensureBeaconFolder(),
-				linked:GetPivot().Position,
-				def.coreDisplayName
-			)
+			-- There is no core to point at in Total Destruction.
+			if not record.ruin then
+				record.beacon = createBeacon(
+					self:_ensureBeaconFolder(),
+					linked:GetPivot().Position,
+					def.coreDisplayName
+				)
+			end
 		end
 		self:_measure(record)
 		self._cores[def.cityId] = record
@@ -622,7 +625,7 @@ function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Mo
 					building,
 					CityRuin.Weight(maxHealth)
 						* CityRuin.NeighbourShare
-						/ CityRuin.DamageShare(#self._activeCityIds),
+						/ CityRuin.DamageShare(#self._activeCityIds, #ruin.buildings),
 					{ attackType = "Smash", position = position:Lerp(from, 0.4) }
 				)
 			end
@@ -698,11 +701,17 @@ function CityCoreService:_handleRuinBlow(
 	end
 	record.health = 0
 	record.state = CityCoreContract.State.Destroyed
+	record.fellAt = workspace:GetServerTimeNow()
 	self:_syncStructureAttributes(record)
 	self:_updateBeacon(record)
 	self:_bringDown(record)
 	self._onCoreDestroyed(record.cityId, player)
-	self:_notifyEvacuationNeeded(record.cityId)
+	local token = self._roundToken
+	task.delay(WATCH_IT_FALL_SECONDS, function()
+		if self:_isFighting(token) then
+			self:_notifyEvacuationNeeded(record.cityId)
+		end
+	end)
 	self._onCoreChanged()
 end
 
@@ -726,12 +735,12 @@ function CityCoreService:_notifyEvacuationNeeded(collapsedCityId: string)
 			and self._assignedCities[player.UserId] == collapsedCityId
 		then
 			player:SetAttribute("NeedsEvacuation", true)
-			if not self._firstCityCollapsed and self._economyService then
-				self._economyService:AwardPoints(player, CATCH_UP_GRANT_POINTS)
+			-- Enough to start again with: their guns and factory are gone.
+			if self._economyService then
+				self._economyService:AwardPoints(player, EconomyContract.NewCityPoints)
 			end
 		end
 	end
-	self._firstCityCollapsed = true
 end
 
 function CityCoreService:TryEvacuatePlayer(player: Player, targetCityId: string): boolean
@@ -936,6 +945,7 @@ function CityCoreService:HandleStructureState(
 			if newState == "Collapsed" and record.state ~= CityCoreContract.State.Destroyed then
 				record.health = 0
 				record.state = CityCoreContract.State.Destroyed
+				record.fellAt = workspace:GetServerTimeNow()
 				self:_syncStructureAttributes(record)
 				self:_updateBeacon(record)
 				self._onCoreDestroyed(record.cityId, player)
@@ -1121,6 +1131,7 @@ function CityCoreService:GetSnapshots(): { CoreSnapshot }
 				position = self:_placeOf(record),
 				power = power,
 				mendable = if record.ruin then record.ruin.mendable else nil,
+				fellAt = record.fellAt,
 				repairReadyAt = workspace:GetServerTimeNow()
 					+ math.max(0, record.lastRepairAt + REPAIR.CooldownSeconds - os.clock()),
 			})

@@ -81,8 +81,8 @@ test("a city that has lost its share is down to nothing", function()
 end)
 
 test("a core stands up to no more than the biggest tower", function()
-	local blows = 170 / CityRuin.DamageShareOf(170, 3)
-	local tower = 40 / CityRuin.DamageShareOf(40, 3)
+	local blows = 170 / CityRuin.DamageShareOf(170, 3, 200)
+	local tower = 40 / CityRuin.DamageShareOf(40, 3, 200)
 	assert(math.abs(blows - tower) < 1e-6)
 end)
 
@@ -156,7 +156,7 @@ local function flatten(city: any, cities: number): (number, number, number)
 		for index = 1, 3 do
 			local one = reach[index]
 			if one and gap(me, one) < 34 then
-				hit(one, 5 * CityRuin.DamageShareOf(one.most, cities))
+				hit(one, 5 * CityRuin.DamageShareOf(one.most, cities, #all))
 			end
 		end
 	end

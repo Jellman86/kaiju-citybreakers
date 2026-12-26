@@ -19,6 +19,7 @@ local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
+local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
@@ -510,7 +511,7 @@ function TurretService:_syncPrompts(record: TurretRecord)
 		main = if record.pilot then "Take over" else "Use this gun"
 		local mend = repairCost(record)
 		local nextTier = record.tier + 1
-		local upgrade = EconomyContract.GetUpgradeCost(nextTier)
+		local upgrade = EconomyContract.GetUpgradeCost(record.profile.Id, nextTier)
 		local better = TurretDefinitions.Get(record.profile.Id, nextTier)
 		if mend then
 			second = if isCalm(record) then `Repair ({mend})` else nil
@@ -993,6 +994,7 @@ function TurretService:TryRebuild(turretId: string, player: Player, economyServi
 				other.isRuntimePlaced
 				and other.health > 0
 				and other.ownerUserId == player.UserId
+				and TurretPlacementRules.InSameCity(other.model, record.model:GetPivot().Position)
 			then
 				owned += 1
 			end
@@ -1041,7 +1043,7 @@ function TurretService:TryUpgrade(turretId: string, player: Player, economyServi
 	if nextTier == 3 and record.ownerUserId ~= 0 and record.ownerUserId ~= player.UserId then
 		return false
 	end
-	local cost = EconomyContract.GetUpgradeCost(nextTier)
+	local cost = EconomyContract.GetUpgradeCost(record.profile.Id, nextTier)
 	if not cost or not economyService:TrySpend(player, cost) then
 		return false
 	end

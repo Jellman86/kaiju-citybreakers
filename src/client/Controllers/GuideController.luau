@@ -143,7 +143,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	-- The power station while it stands, and then the core.
 	local ward: Vector3? = nil
 	local hasPower = false
+	local isYoung = false
 	for _, core in snapshot.coreSnapshots or {} do
+		isYoung = isYoung or (core.power ~= nil and core.power.locked == true)
 		if core.cityId == cityId then
 			corePosition = core.position
 			hasPower = core.power ~= nil
@@ -284,6 +286,8 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		allyDistance = if ally then flatDistance(ally.position, root.Position) else nil,
 		isDeep = MapRoster.InPlay().id == "deep",
 		hasHitWeakSpot = self._hasHitWeakSpot,
+		isYoung = isYoung,
+		kaijuDistance = if report then flatDistance(report.position, root.Position) else nil,
 		wild = wildFrom(root.Position, false),
 		current = current,
 	}
@@ -460,6 +464,7 @@ function GuideController:_refresh()
 		end
 		self._step = nil
 		self._doneUntil = 0
+		player:SetAttribute(GuideRules.StepAttribute, nil)
 		return
 	end
 	if os.clock() < self._doneUntil then
@@ -483,6 +488,7 @@ function GuideController:_refresh()
 		end
 	end
 	self:_show(step)
+	player:SetAttribute(GuideRules.StepAttribute, step.id)
 end
 
 function GuideController:_drawMarker()

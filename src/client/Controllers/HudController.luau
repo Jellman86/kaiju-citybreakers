@@ -26,7 +26,9 @@ local SpectateController = require(script.Parent.SpectateController)
 local TutorialController = require(script.Parent.TutorialController)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Realm = require(script.Parent.Parent.World.Realm)
+local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type RoundSnapshot = Types.RoundSnapshot
 
@@ -42,6 +44,8 @@ local COLOR_RED = Color3.fromRGB(239, 82, 72)
 -- How long the top bar stays on a core after the last blow to it.
 local CORE_HIT_SECONDS = 5
 local LEAVE_ASK_SECONDS = 4
+-- How far from it the camera circles whatever decided the round.
+local FINALE_REACH = 170
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -108,6 +112,8 @@ function HudController.new(roundController: any)
 	self._finaleAngle = 0
 	self._finaleStartedAt = nil :: number?
 	self._finaleFocus = nil :: Vector3?
+	self._finaleReach = FINALE_REACH
+	self._finaleSeconds = Config.Round.FinaleSeconds
 	self._settingsOpen = false
 	return self
 end
@@ -126,18 +132,25 @@ local function releaseCamera()
 end
 
 -- Where the round was decided: over the fallen kaiju, or over the lost core.
-local function findFinaleFocus(snapshot: RoundSnapshot): Vector3?
+local function findFinaleFocus(snapshot: RoundSnapshot): (Vector3?, number)
 	if snapshot.winnerTeam == "Defenders" then
 		local kaiju = KaijuLocator.Character()
 		local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
-		return if root and root:IsA("BasePart") then root.Position else nil
+		return (if root and root:IsA("BasePart") then root.Position else nil), FINALE_REACH
 	end
+	-- The one that was lost last.
+	local latest, focus = -math.huge, nil :: Vector3?
+	local reach = FINALE_REACH
 	for _, core in snapshot.coreSnapshots or {} do
-		if core.state == "Destroyed" and core.position then
-			return core.position
+		local fellAt = core.fellAt or 0
+		if core.state == "Destroyed" and core.position and fellAt > latest then
+			local city = if GameMode.IsRuin() then WorldPlan.CityById(core.cityId) else nil
+			latest, focus = fellAt, if city then city.center else core.position
+			-- All of it has to be in the picture.
+			reach = if city then city.radius * 1.05 else FINALE_REACH
 		end
 	end
-	return nil
+	return focus, reach
 end
 
 local function tookPart(snapshot: RoundSnapshot): boolean
@@ -153,7 +166,7 @@ function HudController:_updateFinale(dt: number): boolean
 	if not startedAt or not focus or not camera then
 		return false
 	end
-	if os.clock() - startedAt > Config.Round.FinaleSeconds - 0.2 then
+	if os.clock() - startedAt > self._finaleSeconds - 0.2 then
 		self._finaleStartedAt = nil
 		releaseCamera()
 		return false
@@ -161,7 +174,8 @@ function HudController:_updateFinale(dt: number): boolean
 	self._finaleAngle += dt * 0.16
 	camera.CameraType = Enum.CameraType.Scriptable
 	local eye = focus
-		+ Vector3.new(math.cos(self._finaleAngle) * 170, 92, math.sin(self._finaleAngle) * 170)
+		+ Vector3.new(math.cos(self._finaleAngle), 0.54, math.sin(self._finaleAngle))
+			* self._finaleReach
 	camera.CFrame = CFrame.lookAt(eye, focus + Vector3.new(0, 14, 0))
 	return true
 end
@@ -570,9 +584,11 @@ function HudController:Start()
 		elseif self._sawActive then
 			self._sawActive = false
 			-- For whoever fought in it or was watching. Anybody else stays in the lobby.
-			local focus = if tookPart(snapshot) or SpectateController.IsWatching()
-				then findFinaleFocus(snapshot)
-				else nil
+			local focus: Vector3? = nil
+			if tookPart(snapshot) or SpectateController.IsWatching() then
+				focus, self._finaleReach = findFinaleFocus(snapshot)
+			end
+			self._finaleSeconds = RoundLength.Finale(snapshot.winnerTeam)
 			self._finaleFocus = if focus and Realm.Has(focus) then focus else nil
 			self._finaleStartedAt = os.clock()
 		end

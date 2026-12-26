@@ -52,7 +52,7 @@ test("mending never costs as much as the gun and its upgrades did", function()
 	for _, kind in KINDS do
 		local value = EconomyContract.GetPlacementCost(kind)
 		for tier = 1, EconomyContract.MaxTurretTier do
-			value += EconomyContract.GetUpgradeCost(tier) or 0
+			value += EconomyContract.GetUpgradeCost(kind, tier) or 0
 			assert(EconomyContract.GetRepairCost(kind, tier, 0) <= value / 2, `{kind} {tier}`)
 		end
 	end

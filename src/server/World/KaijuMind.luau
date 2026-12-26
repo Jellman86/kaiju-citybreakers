@@ -117,6 +117,8 @@ export type MindConfig = {
 export type CityObs = {
 	cityId: string,
 	position: Vector3,
+	-- The middle of it, where `position` is one building out of many.
+	center: Vector3?,
 	radius: number,
 	coreHealth: number,
 	coreMaxHealth: number,
@@ -734,7 +736,8 @@ function KaijuMind:_planCity(obs: Observation, city: CityObs, position: Vector3,
 		stopCount = math.min(stopCount, 2)
 	end
 
-	local approach = safeUnitFlat(startPos - city.position, DEFAULT_FORWARD)
+	local middle = city.center or city.position
+	local approach = safeUnitFlat(startPos - middle, DEFAULT_FORWARD)
 	self._flankAngle = math.atan2(approach.Z, approach.X)
 	local radius = math.max(120, finiteNumber(city.radius, 320))
 	for stop = 1, stopCount do
@@ -742,7 +745,7 @@ function KaijuMind:_planCity(obs: Observation, city: CityObs, position: Vector3,
 		local reach = radius * (0.76 - 0.46 * frac)
 		local swing = math.rad(self:_nextRandom(-46, 46))
 		local stopDir = rotateY(approach, swing)
-		table.insert(self._rampagePoints, city.position + stopDir * reach)
+		table.insert(self._rampagePoints, middle + stopDir * reach)
 	end
 
 	if self._townTargetPos then
@@ -1006,7 +1009,7 @@ function KaijuMind:_checkAbandonOrCover(
 	self._flankAngle += math.rad(105) * turnSign
 	local radius = math.max(140, finiteNumber(targetCity.radius, 320))
 	local flankDir = Vector3.new(math.cos(self._flankAngle), 0, math.sin(self._flankAngle))
-	self._flankWaypoint = targetCity.position + flankDir * (radius * 0.68)
+	self._flankWaypoint = (targetCity.center or targetCity.position) + flankDir * (radius * 0.68)
 	self._flankUntil = now + cfg.FlankDurationSeconds
 
 	if now >= self._coverCooldownUntil then

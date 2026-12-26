@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudScale = require(script.Parent.Parent.HudScale)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
@@ -20,6 +21,7 @@ local OwnThings = require(script.Parent.Parent.OwnThings)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -48,6 +50,7 @@ local ALARM_REST_SECONDS = 50
 local HELP_REST_SECONDS = 40
 -- Between two times of telling a kaiju that it has come to a city too soon.
 local TOO_SOON_REST_SECONDS = 25
+local TOWN_MARGIN = 60
 local LAST_SECONDS = 60
 local CALLED_OUT_RADIUS = 16
 -- A line in use is only replaced by one that matters at least as much.
@@ -75,6 +78,9 @@ function KaijuIntelController.new(roundController: any)
 		_countedAt = math.huge,
 		-- Whether the kaiju was too weak for a city when last looked at.
 		_wasYoung = false,
+		_toldOfHunt = false,
+		_fellUntil = 0,
+		_hadToLeave = false,
 		_toldTooSoonAt = -math.huge,
 		_hasBegun = false,
 		_wasSpotted = false,
@@ -258,6 +264,48 @@ function KaijuIntelController:_watchCity(report: KaijuIntel.Report?, snapshot: a
 	end
 end
 
+-- For commanders: a kaiju in a town that has not evolved yet, one that is on the ground,
+-- and what they are given when they move to another city.
+function KaijuIntelController:_watchChances(report: KaijuIntel.Report?, snapshot: any)
+	if snapshot.phase ~= "Active" or not PlayerRole.IsHuman(player) then
+		self._hadToLeave = false
+		return
+	end
+	local mustLeave = player:GetAttribute("NeedsEvacuation") == true
+	if self._hadToLeave and not mustLeave then
+		self:_say(
+			`{EconomyContract.NewCityPoints} POINTS FOR YOU! BUILD NEW GUNS HERE`,
+			GREEN,
+			RANK.Urgent
+		)
+		self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
+	end
+	self._hadToLeave = mustLeave
+
+	local kaiju = KaijuLocator.Character()
+	local downUntil = kaiju and kaiju:GetAttribute(WeakSpotContract.DownUntilAttribute)
+	if
+		type(downUntil) == "number"
+		and downUntil > self._fellUntil
+		and downUntil > Workspace:GetServerTimeNow()
+	then
+		self._fellUntil = downUntil
+		self:_say("KAIJU DOWN! HIT IT NOW!", GREEN, RANK.Urgent)
+	end
+
+	if report and self._wasYoung and not self._toldOfHunt then
+		for _, town in WorldPlan.Get().towns do
+			local offset = (town.center - report.position) * Vector3.new(1, 0, 1)
+			if offset.Magnitude < town.radius + TOWN_MARGIN then
+				self._toldOfHunt = true
+				self:_say("IT IS STILL SMALL! EVERY HIT PAYS DOUBLE", GREEN, RANK.Urgent)
+				self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
+				return
+			end
+		end
+	end
+end
+
 -- What is happening to a city's power station.
 function KaijuIntelController:_watchPower(
 	core: any,
@@ -363,6 +411,7 @@ function KaijuIntelController:_watchCores(snapshot: any)
 		table.clear(self._powerHealth)
 		table.clear(self._helpAskedAt)
 		self._wasYoung = false
+		self._toldOfHunt = false
 		self._countedAt = math.huge
 		return
 	elseif snapshot.sequence == self._sequence then
@@ -591,6 +640,7 @@ function KaijuIntelController:Start()
 		self:_updateNotices(report)
 		if snapshot then
 			self:_watchCity(report, snapshot)
+			self:_watchChances(report, snapshot)
 		end
 	end)
 end

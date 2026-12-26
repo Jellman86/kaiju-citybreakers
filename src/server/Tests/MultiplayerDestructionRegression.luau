@@ -1006,7 +1006,7 @@ function MultiplayerDestructionRegression.TryStart(
 			expect("only its commander is told to evacuate, with points to rebuild", 3, function()
 				return evacuee:GetAttribute("NeedsEvacuation") == true
 					and host:GetAttribute("NeedsEvacuation") ~= true
-					and (evacuee:GetAttribute("DefenderPoints") :: number) >= points + 120
+					and (evacuee:GetAttribute("DefenderPoints") :: number) >= points + 300
 			end)
 			task.wait(0.5)
 			local stranded = report(evacuee, "stranded")

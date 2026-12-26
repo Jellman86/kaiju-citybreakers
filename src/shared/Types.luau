@@ -39,6 +39,8 @@ export type CoreSnapshot = {
 	repairReadyAt: number?,
 	-- In Total Destruction: whether anything damaged still stands.
 	mendable: boolean?,
+	-- Server time at which it was lost.
+	fellAt: number?,
 }
 
 export type RoundSnapshot = {

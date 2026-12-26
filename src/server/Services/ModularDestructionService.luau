@@ -26,6 +26,8 @@ type TowerRecord = {
 	tierIndices: { [number]: { number } },
 	destroyedMask: number,
 	collapsed: boolean,
+	-- Coming down with the rest of its city.
+	isToppling: boolean,
 	collapsedRewardPaid: boolean,
 	roofCollapsedNotified: boolean,
 	cascadingTiers: { [number]: boolean },
@@ -372,6 +374,7 @@ function ModularDestructionService:_registerTower(model: Model)
 		tierIndices = {},
 		destroyedMask = 0,
 		collapsed = false,
+		isToppling = false,
 		collapsedRewardPaid = false,
 		roofCollapsedNotified = false,
 		cascadingTiers = {},
@@ -564,6 +567,7 @@ function ModularDestructionService:ToppleNear(center: Vector3, radius: number)
 			for _, index in record.baseIndices do
 				local chunk = record.chunks[index]
 				if chunk and not record.collapsed then
+					record.isToppling = true
 					self:DamageChunk(chunk.part, Vector3.yAxis, nil)
 				end
 			end
@@ -571,11 +575,22 @@ function ModularDestructionService:ToppleNear(center: Vector3, radius: number)
 	end
 end
 
+-- Whether this tower came down with its city, and so feeds nobody.
+function ModularDestructionService:IsToppling(towerId: string): boolean
+	for _, record in self._towers do
+		if record.id == towerId then
+			return record.isToppling
+		end
+	end
+	return false
+end
+
 function ModularDestructionService:ResetAll()
 	self._resetGeneration += 1
 	for _, record in self._towers do
 		record.destroyedMask = 0
 		record.collapsed = false
+		record.isToppling = false
 		record.collapsedRewardPaid = false
 		record.roofCollapsedNotified = false
 		table.clear(record.cascadingTiers)

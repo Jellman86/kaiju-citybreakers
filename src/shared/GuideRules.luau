@@ -85,6 +85,9 @@ export type CommanderState = {
 	-- The step on the card now. Its limits are wider than those for starting it, so
 	-- that standing on a boundary does not swap two steps back and forth.
 	current: string?,
+	-- Whether it has yet to evolve, and how far away it was last seen.
+	isYoung: boolean?,
+	kaijuDistance: number?,
 }
 
 export type KaijuState = {
@@ -131,7 +134,11 @@ export type KaijuState = {
 	current: string?,
 }
 
+-- On the player's own device: what they are being told to do.
+GuideRules.StepAttribute = "GuideStep"
 GuideRules.GunGoal = 3
+-- Any further, and it will have evolved before anybody gets there.
+GuideRules.HuntReach = 1500
 -- The kaiju this near the core means fight now, whatever is still unfinished.
 GuideRules.AlarmDistance = 620
 GuideRules.AlarmMargin = 120
@@ -401,6 +408,16 @@ function GuideRules.Commander(state: CommanderState): Step
 			"Pick BUY on Tank. It guards your city.",
 			"Go to the blue stand at your factory. A tank guards your city on its own."
 		)
+	elseif
+		state.isYoung
+		and (state.kaijuDistance or math.huge) < GuideRules.HuntReach
+		and (state.mode == "Tank" or state.gunsHeld >= GuideRules.GunGoal)
+	then
+		return {
+			id = "hunt",
+			title = "HUNT IT WHILE IT IS SMALL",
+			detail = "Follow the red marker. Every hit pays double until it evolves.",
+		}
 	elseif state.gunsHeld < GuideRules.GunGoal and state.freeGun then
 		return {
 			id = "guns",

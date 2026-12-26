@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -163,7 +164,13 @@ function WildPlaceController:_draw(eye: Vector3)
 	beam.Color = GLOW
 	local calm = player:GetAttribute("ReducedEffects") == true
 	motes.Rate = if distance > RING_SEEN then 0 else (if calm then 8 else 26 + 90 * share)
-	if distance > MARKER_FROM and PlayerRole.Get(player) ~= nil then
+	if
+		distance > MARKER_FROM
+		and PlayerRole.Get(player) ~= nil
+		and player:GetAttribute("RoundActive") == true
+		-- One thing at a time for a commander who has just arrived. It is on the map.
+		and player:GetAttribute(GuideRules.StepAttribute) ~= "factory"
+	then
 		MarkerLayer.Show("Wild", {
 			world = place.center + Vector3.new(0, 44, 0),
 			text = string.upper(place.name),

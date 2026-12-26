@@ -267,7 +267,8 @@ local Config = {
 
 	Turrets = {
 		-- Forty of them come with the cities.
-		MaximumActive = 64,
+		-- Both maps' own guns, eight for each commander, and a few wrecks.
+		MaximumActive = 80,
 		MaximumPlacedPerPlayer = 8,
 		MaximumHealth = 300,
 		SampleIntervalSeconds = 0.2,

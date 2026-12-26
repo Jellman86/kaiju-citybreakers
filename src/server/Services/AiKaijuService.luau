@@ -1078,6 +1078,7 @@ function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
 				position = if ruinTarget and coreStructure
 					then coreStructure.position
 					else core.position,
+				center = if ruinTarget and planCity then planCity.center else nil,
 				radius = if planCity then planCity.radius else 340,
 				coreHealth = core.health,
 				coreMaxHealth = core.maxHealth,

@@ -126,20 +126,30 @@ local broodService: any = nil
 local combatService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
-local destructionService = DestructionService.new(
+-- What hurting the kaiju pays.
+local function damagePoints(damage: number, share: number?): number
+	return damage
+		* (share or EconomyContract.DamagePointMultiplier)
+		* (if cityCoreService:IsKaijuYoung() then EconomyContract.YoungKaijuPoints else 1)
+end
+
+local destructionService: any = nil
+destructionService = DestructionService.new(
 	destructionStateRemote,
 	function(player, structure, state)
 		playtestService:RecordStructureState(player, state)
 		if state == "Collapsed" then
 			roundService:RecordStructureCollapsed(player)
 			local energyVal = structure:GetAttribute(DestructibleContract.Attribute.EnergyValue)
-			economyService:AwardBioEnergy(
-				if kaijuService then kaijuService:GetKaijuPlayer() else nil,
-				if type(energyVal) == "number" and energyVal > 0
-					then energyVal
-					else EconomyContract.BioEnergyReward.StructureBaseFallback,
-				"Food"
-			)
+			if not destructionService:IsToppling() then
+				economyService:AwardBioEnergy(
+					if kaijuService then kaijuService:GetKaijuPlayer() else nil,
+					if type(energyVal) == "number" and energyVal > 0
+						then energyVal
+						else EconomyContract.BioEnergyReward.StructureBaseFallback,
+					"Food"
+				)
+			end
 			local structureId = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
 			if turretService and type(structureId) == "string" then
 				turretService:HandleStructureCollapsed(structureId)
@@ -325,17 +335,24 @@ local function releaseControls(player: Player)
 end
 cityCoreService:SetDependencies(destructionService, roundService, releaseControls)
 turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
-local modularDestructionService = ModularDestructionService.new(
+local modularDestructionService: any = nil
+modularDestructionService = ModularDestructionService.new(
 	modularChunkRemote,
 	function(towerId, _killerPlayer)
 		turretService:HandleStructureCollapsed(towerId)
+		if modularDestructionService:IsToppling(towerId) then
+			return
+		end
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback * 3,
 			"Food"
 		)
 	end,
-	function(_towerId, _killerPlayer)
+	function(towerId, _killerPlayer)
+		if modularDestructionService:IsToppling(towerId) then
+			return
+		end
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback,
@@ -350,10 +367,7 @@ factoryService:SetCallbacks({
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
 	onKaijuDamaged = function(player, damage, vehicleId, pointShare)
 		roundService:RecordKaijuDamage(player, damage)
-		economyService:AwardPoints(
-			player,
-			damage * (pointShare or EconomyContract.DamagePointMultiplier)
-		)
+		economyService:AwardPoints(player, damagePoints(damage, pointShare))
 		provokePack(nil, vehicleId)
 		if aiKaijuService then
 			aiKaijuService:RecordVehicleDamage(vehicleId, damage)
@@ -382,7 +396,7 @@ turretService:SetCallbacks({
 	onTurretDamagedKaiju = function(ownerUserId, damage, byHand)
 		local owner = Players:GetPlayerByUserId(ownerUserId)
 		if owner then
-			economyService:AwardPoints(owner, damage * EconomyContract.DamagePointMultiplier)
+			economyService:AwardPoints(owner, damagePoints(damage))
 			roundService:RecordKaijuDamage(owner, damage)
 			-- A gun that fires by itself is not the doing of whoever built it.
 			if byHand or not VehicleContract.IsOnFoot(owner) then
@@ -446,7 +460,7 @@ combatService = CombatService.new(
 	turretService,
 	function(attacker, amount)
 		roundService:RecordKaijuDamage(attacker, amount)
-		economyService:AwardPoints(attacker, amount * EconomyContract.DamagePointMultiplier)
+		economyService:AwardPoints(attacker, damagePoints(amount))
 		if aiKaijuService then
 			aiKaijuService:RecordPlayerDamage(attacker, amount, "Blaster")
 		end
@@ -464,7 +478,7 @@ local airstrikeService = AirstrikeService.new(
 	kaijuDamageMultiplier,
 	function(player, amount)
 		roundService:RecordKaijuDamage(player, amount)
-		economyService:AwardPoints(player, amount * EconomyContract.DamagePointMultiplier)
+		economyService:AwardPoints(player, damagePoints(amount))
 		if aiKaijuService then
 			aiKaijuService:RecordPlayerDamage(player, amount, "Airstrike")
 		end

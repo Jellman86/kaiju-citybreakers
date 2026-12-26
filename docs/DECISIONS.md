@@ -703,3 +703,20 @@ Not measured: a real PS5 or iPad. Sample size: one machine, one place in one cit
 - **The first evolution is still needed.** Without it the kaiju could walk straight in again, the fault the owner found in version 32.
 - **Tested so far:** one scripted round as kaiju and one as commander in Studio on Storm Island. No people have played it.
 - **Provisional.** Measures: which game wins the vote, the share of rounds each side wins, minutes for each city, and how often the clock decides. If the clock ends more than a third of rounds, lower the share before adding time.
+
+## 2026-12-26 — What an outside look at version 34 changed
+
+A separate agent read the code and judged the game as a critic would. It could not play it: this is expert opinion, not a playtest, and sample size is zero people. It found no crash, exploit or state left between rounds. Its verdict: the kaiju is the best toy, a commander's first two minutes are the weakest part, and the losing side has too little to hope for or look at.
+
+Changed because of it:
+
+- **The last city is seen falling.** After a kaiju win in Total Destruction the camera circles that city for 13 seconds before the results.
+- **What falls by itself feeds nobody.** Before, a collapsing city could pay for a whole evolution.
+- **Small cities are tougher in Total Destruction,** down to 55% damage for the smallest. On paper the island's cities now take 94 to 142 seconds and The Deep's 52 to 77.
+- **Upgrades are priced by gun,** cheapest for the machine gun. At one price for all, a second machine gun was always the better buy.
+- **300 points for every commander whose city falls,** not 120 for the first. The limit of eight guns counts for each city.
+- **A commander is sent to hunt the young kaiju,** and told that hits pay double, when it is down, and where to build next.
+
+Not changed: a lost reload when 60 missiles are in the air already (hardly reachable), and a buggy being pulled back after a steep crest (not seen). For later: "same again" voting, clearer vote pictures, getting up faster by tapping, and the kaiju's camera between tall buildings, which needs players' opinions first.
+
+**Provisional.** Measures: minutes until a commander's first hit on the kaiju, upgrades bought against second guns bought, the share of commanders who play on after losing a city, and how often a young kaiju dies before evolving. If more than one in five does, lower the double pay first.

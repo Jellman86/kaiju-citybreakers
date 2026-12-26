@@ -79,6 +79,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 					else GuideRules.LowerFirst(controls.special)} for your big attack. {controls.charge} to charge through a street.`,
 				image = IMAGE.beam,
 			},
+			{
+				title = "TOTAL DESTRUCTION",
+				short = "Another way to play.",
+				text = "Vote for it and there are no cores. Flatten most of a city and the rest falls too. Flatten every city to win.",
+				image = IMAGE.smash,
+			},
 		}
 	end
 	return {
@@ -111,6 +117,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			short = "Keep one core standing.",
 			text = "Your power station holds up your shield, so guard it. Beat the kaiju, or keep a core standing until time runs out.",
 			image = IMAGE.hold,
+		},
+		{
+			title = "TOTAL DESTRUCTION",
+			short = "Another way to play.",
+			text = "Vote for it and there are no cores or shields. Repair your city from anywhere in it. Keep one city standing to win.",
+			image = IMAGE.smash,
 		},
 	}
 end

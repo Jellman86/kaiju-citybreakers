@@ -14,6 +14,10 @@ local LEAST, MOST = 0.6, 0.8
 -- How much more of each blow a building feels, by how many cities there are.
 local SHARE = table.freeze({ 1.2, 1.6, 2, 2.4 })
 
+-- A small city is built more solidly, or it would be gone in a minute.
+local FULL_SIZE = 130
+local TOUGHEST = 0.55
+
 -- Nothing counts for more than this, whatever it can take.
 local HEAVIEST = 40
 
@@ -38,8 +42,8 @@ function CityRuin.Needed(buildings: number): number
 	return math.clamp(WANTED / math.max(1, buildings), LEAST, MOST)
 end
 
-function CityRuin.DamageShare(cities: number): number
-	return SHARE[math.clamp(cities, 1, #SHARE)]
+function CityRuin.DamageShare(cities: number, buildings: number): number
+	return SHARE[math.clamp(cities, 1, #SHARE)] * math.clamp(buildings / FULL_SIZE, TOUGHEST, 1)
 end
 
 -- What a building counts for.
@@ -49,8 +53,10 @@ end
 
 -- How much of a blow this one feels. A core or a power station stands up to no more than
 -- the biggest tower.
-function CityRuin.DamageShareOf(maxHealth: number, cities: number): number
-	return CityRuin.DamageShare(cities) * maxHealth / math.max(1, CityRuin.Weight(maxHealth))
+function CityRuin.DamageShareOf(maxHealth: number, cities: number, buildings: number): number
+	return CityRuin.DamageShare(cities, buildings)
+		* maxHealth
+		/ math.max(1, CityRuin.Weight(maxHealth))
 end
 
 -- What is left of a city that has lost this much, from its full worth down to nothing, which is when it falls.

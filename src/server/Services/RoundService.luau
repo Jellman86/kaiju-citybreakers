@@ -481,12 +481,13 @@ function RoundService:_runActive(): boolean
 end
 
 function RoundService:_runResults(): boolean
-	self:_setPhase("Results", Config.Round.ResultsSeconds)
+	local finale = RoundLength.Finale(self._winnerTeam)
+	self:_setPhase("Results", Config.Round.ResultsSeconds - Config.Round.FinaleSeconds + finale)
 	local endsAt = self._endsAt
 	assert(endsAt ~= nil, "Results phase must have an end timestamp")
 	-- Nothing can be damaged now, but everyone gets to see how it ended before
 	-- they are returned to the command deck.
-	task.wait(Config.Round.FinaleSeconds)
+	task.wait(finale)
 	if self._hooks then
 		self._hooks.onActiveEnd()
 	end

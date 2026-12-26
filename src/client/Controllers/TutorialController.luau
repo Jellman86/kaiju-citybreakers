@@ -1,6 +1,6 @@
 --!strict
 
--- How to play, in pictures: five pages for each side, with the buttons of whatever
+-- How to play, in pictures: a few pages for each side, with the buttons of whatever
 -- the player is holding. Opened from the big button on the command deck or from
 -- the settings. A game about to begin waits a while for whoever is reading.
 local Players = game:GetService("Players")

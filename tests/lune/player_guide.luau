@@ -485,6 +485,19 @@ test("in Total Destruction nobody is told about a core or a power station", func
 	assert(GuideRules.Commander(commander(state)).title == "DEFEND YOUR CITY", "already in it")
 end)
 
+test("a commander in a tank is sent after a kaiju that is small and not too far", function()
+	local state = { factoryOpen = true, mode = "Tank", isYoung = true, kaijuDistance = 900 } :: any
+	assert(GuideRules.Commander(commander(state)).id == "hunt")
+	state.kaijuDistance = 2400
+	assert(GuideRules.Commander(commander(state)).id == "guns", "it is too far")
+	state.kaijuDistance, state.isYoung = 900, false
+	assert(GuideRules.Commander(commander(state)).id == "guns", "it has evolved")
+	state.isYoung, state.mode = true, "OnFoot"
+	assert(GuideRules.Commander(commander(state)).id ~= "hunt", "not on foot with no guns")
+	state.gunsHeld = 3
+	assert(GuideRules.Commander(commander(state)).id == "hunt")
+end)
+
 test("a full factory is not told to buy more", function()
 	local full = { factoryOpen = true, points = 150, units = 3, capacity = 3, gunsHeld = 3 }
 	local id = GuideRules.Commander(commander(full)).id
