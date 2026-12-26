@@ -11,12 +11,14 @@ local RunService = game:GetService("RunService")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local Config = require(ReplicatedStorage.Shared.Config)
 local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
@@ -1148,6 +1150,109 @@ function CityDecorController:Wash(dome: FloodRules.Dome, breach: Vector3, rush: 
 	end
 end
 
+-- Cars and loose stones inside a Lift. LiftField says how high each one hangs; when it
+-- lets go, the cars are scrap and the stones lie where they fell.
+type Afloat = {
+	part: BasePart,
+	from: CFrame,
+	seed: number,
+	spin: Vector3,
+	land: (() -> ())?,
+}
+local afloat = {} :: { Afloat }
+local MOST_AFLOAT = 60
+-- Anything bigger is part of the ground.
+local LARGEST_AFLOAT = 26
+
+function CityDecorController:Levitate(center: Vector3)
+	local reach = Config.Combat.LiftRadius
+	local random = washRandom
+	local function add(part: BasePart, land: (() -> ())?)
+		table.insert(afloat, {
+			part = part,
+			from = part.CFrame,
+			seed = random:NextNumber(0, 40),
+			spin = random:NextUnitVector() * random:NextNumber(0.3, 1.1),
+			land = land,
+		})
+	end
+	local function isIn(position: Vector3): boolean
+		return #afloat < MOST_AFLOAT
+			and ((position - center) * Vector3.new(1, 0, 1)).Magnitude < reach * 0.96
+	end
+	for chunk in self._active do
+		if ((chunk.center - center) * Vector3.new(1, 0, 1)).Magnitude > reach + chunk.reach then
+			continue
+		end
+		for _, prop in chunk.props do
+			local part = prop.parts[1]
+			if prop.crushed or prop.washed or not isIn(prop.position) then
+				continue
+			elseif prop.kind == "Car" then
+				prop.crushed = true
+				add(part, function()
+					prop.crushed = false
+					crushProp(prop, center)
+				end)
+			elseif
+				prop.kind == "Reef"
+				and #prop.parts == 1
+				and math.max(part.Size.X, part.Size.Y, part.Size.Z) < LARGEST_AFLOAT
+			then
+				prop.crushed = true
+				add(part, function()
+					prop.crushed = false
+				end)
+			end
+		end
+	end
+	for _, car in self._cars do
+		if not car.wrecked and isIn(car.part.Position) then
+			car.wrecked = true
+			add(car.part, function()
+				local bent = CrumpleVisual.Tread(car.part)
+				if bent then
+					car.part = bent
+				end
+			end)
+		end
+	end
+end
+
+function CityDecorController:_floatStep()
+	if #afloat == 0 then
+		return
+	end
+	local parts, frames = {}, {}
+	local landed = {} :: { Afloat }
+	for index = #afloat, 1, -1 do
+		local thing = afloat[index]
+		if not thing.part.Parent then
+			table.remove(afloat, index)
+			continue
+		end
+		local height, elapsed = LiftField.HeightAt(thing.from.Position, thing.seed)
+		table.insert(parts, thing.part)
+		if not elapsed then
+			table.insert(frames, thing.from)
+			table.insert(landed, thing)
+			table.remove(afloat, index)
+			continue
+		end
+		local turn = thing.spin * math.min(1, height / 6) * elapsed
+		table.insert(
+			frames,
+			(thing.from + Vector3.new(0, height, 0)) * CFrame.Angles(turn.X, turn.Y, turn.Z)
+		)
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	for _, thing in landed do
+		if thing.land then
+			thing.land()
+		end
+	end
+end
+
 function crushProp(prop: Prop, giant: Vector3)
 	prop.crushed = true
 	if prop.kind == "Machine" then
@@ -2001,6 +2106,7 @@ function CityDecorController:Start()
 				self:_trafficStep(dt, position)
 				self:_fallStep(dt)
 				self:_washStep(dt)
+				self:_floatStep()
 				HarbourScene.Step(position)
 				self._vehicleClock += dt
 				if self._vehicleClock > 0.06 then

@@ -19,7 +19,9 @@ export type Move = "Walk" | "Roll" | "Fly"
 -- Split: shot to pieces, the pieces come on.
 -- Grip: what it has hold of cannot move or fire.
 -- Ink: guns near the place it hits cannot see.
-export type Trick = "Arc" | "Toss" | "Stamp" | "Split" | "Grip" | "Ink"
+-- Blink: it is suddenly beside whatever it is after.
+-- Gaze: what it stares at stops.
+export type Trick = "Arc" | "Toss" | "Stamp" | "Split" | "Grip" | "Ink" | "Blink" | "Gaze"
 export type Bite = {
 	turret: number,
 	unit: number,
@@ -109,6 +111,14 @@ BroodContract.Trick = table.freeze({
 	InkEveryBites = 2,
 	InkReach = 24,
 	InkSeconds = 2.4,
+	BlinkEverySeconds = 6,
+	-- It has to be this far off to bother, and no further than this.
+	BlinkFrom = 34,
+	BlinkReach = 130,
+	-- Where it turns up, short of what it is after.
+	BlinkShort = 13,
+	GazeEveryBites = 3,
+	GazeSeconds = 2.8,
 	-- However many of them are at it, a gun or a tank gets this long to itself between
 	-- one stun and the next. Without it two Inkrays could hold one still for good.
 	StunRestSeconds = 2.5,
@@ -217,6 +227,40 @@ local RAYLING: Mob = table.freeze({
 	hover = 11,
 })
 
+-- Perigon's: thin grey things that would rather have you than your guns, and an eye on
+-- a stalk of nothing that drifts over the rooftops looking in.
+local GREYLING: Mob = table.freeze({
+	id = "Greyling",
+	name = "Greyling",
+	move = "Walk" :: Move,
+	count = 3,
+	health = 25,
+	speed = 37,
+	size = Vector3.new(6, 9, 6),
+	bodyHeight = 10.5,
+	reach = 8,
+	biteSeconds = 1,
+	bite = table.freeze({ turret = 7, unit = 6, human = 4, structure = 0.4, core = 0.4 }),
+	taste = table.freeze({ Human = 0.6, Turret = 0.7, Unit = 1, Core = 1.6 }),
+	points = 10,
+})
+local GLOAMLING: Mob = table.freeze({
+	id = "Gloamling",
+	name = "Gloamling",
+	move = "Fly" :: Move,
+	count = 1,
+	health = 28,
+	speed = 32,
+	size = Vector3.new(7, 8, 7),
+	bodyHeight = 9,
+	reach = 42,
+	biteSeconds = 1.6,
+	bite = table.freeze({ turret = 7, unit = 9, human = 6, structure = 0.5, core = 0.5 }),
+	taste = table.freeze({ Turret = 0.6, Unit = 0.7, Human = 0.9, Core = 1.9 }),
+	points = 18,
+	hover = 13,
+})
+
 -- What a young one grows into: a little bigger and tougher, worth a little more.
 local function grown(young: Mob, id: string, name: string, trick: Trick, changes: any?): Mob
 	local mob = table.clone(young) :: any
@@ -237,6 +281,8 @@ local STAMPBACK = grown(CRAGLING, "Stampback", "Stampback", "Stamp")
 local SPLITSTONE = grown(RUMBLER, "Splitstone", "Splitstone", "Split", { pieces = "Pebblet" })
 local GRIPCLAW = grown(SNAPLING, "Gripclaw", "Gripclaw", "Grip")
 local INKRAY = grown(RAYLING, "Inkray", "Inkray", "Ink")
+local LONGFINGER = grown(GREYLING, "Longfinger", "Longfinger", "Blink")
+local NIGHTGAZE = grown(GLOAMLING, "Nightgaze", "Nightgaze", "Gaze")
 -- What is left of a Splitstone. One shot each, but there are three of them.
 local PEBBLET: Mob = table.freeze({
 	id = "Pebblet",
@@ -268,6 +314,10 @@ BroodContract.Mobs = table.freeze({
 	SPLITSTONE,
 	GRIPCLAW,
 	INKRAY,
+	GREYLING,
+	GLOAMLING,
+	LONGFINGER,
+	NIGHTGAZE,
 	PEBBLET,
 }) :: { Mob }
 
@@ -285,6 +335,10 @@ local PACKS: { [string]: Kinds } = table.freeze({
 	maelgrim = {
 		{ young = SNAPLING, grown = GRIPCLAW },
 		{ young = RAYLING, grown = INKRAY },
+	},
+	perigon = {
+		{ young = GREYLING, grown = LONGFINGER },
+		{ young = GLOAMLING, grown = NIGHTGAZE },
 	},
 })
 

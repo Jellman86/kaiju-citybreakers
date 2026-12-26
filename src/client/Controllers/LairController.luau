@@ -14,6 +14,7 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -23,6 +24,7 @@ LairController.__index = LairController
 local PEAK = WorldPlan.Lairs.StormPeak
 local QUARRY = WorldPlan.Lairs.Quarry
 local RIFT = WorldPlan.Lairs.Rift
+local CRATER = WorldPlan.Lairs.GreatCrater
 local CLOUD_HEIGHT = 400
 local CLOUD_DARK = Color3.fromRGB(50, 52, 72)
 local CLOUD_TOP = Color3.fromRGB(84, 88, 110)
@@ -31,6 +33,8 @@ local BOLT = Color3.fromRGB(204, 160, 255)
 -- Further than this nobody can tell one bolt from the next.
 local STORM_RANGE = 3400
 local DUST = Color3.fromRGB(184, 160, 124)
+local MOON_DUST = Color3.fromRGB(206, 206, 214)
+local BEAM_HEIGHT = 900
 
 function LairController.new(roundController: any)
 	return setmetatable({
@@ -288,6 +292,102 @@ function LairController:_riftArrival(root: BasePart)
 	end
 end
 
+-- A shaft of light comes down out of the black, every loose stone on the crater floor
+-- lifts, and Perigon is standing there when they drop.
+function LairController:_craterArrival(root: BasePart)
+	local foot = Vector3.new(
+		root.Position.X,
+		WorldPlan.BaseHeight(root.Position.X, root.Position.Z),
+		root.Position.Z
+	)
+	local accent = KaijuRoster.Get("perigon").accent
+	local calm = reduced()
+	local model = Instance.new("Model")
+	model.Name = "CraterArrival"
+	model.Parent = self._folder
+	self._slabs = model
+	local shaft = hidden("Shaft", Vector3.new(BEAM_HEIGHT, 84, 84), model)
+	shaft.Shape = Enum.PartType.Cylinder
+	shaft.Material = Enum.Material.Neon
+	shaft.Color = accent
+	shaft.CastShadow = false
+	shaft.CFrame = CFrame.new(foot + Vector3.new(0, BEAM_HEIGHT / 2, 0))
+		* CFrame.Angles(0, 0, math.rad(90))
+	local core = shaft:Clone()
+	core.Size = Vector3.new(BEAM_HEIGHT, 26, 26)
+	core.Color = Color3.new(1, 1, 1)
+	core.Parent = model
+	local stones = {} :: { { part: BasePart, from: CFrame, height: number } }
+	local count = if calm then 6 else 16
+	for index = 1, count do
+		local angle = index * 2.399
+		local out = 34 + 66 * index / count
+		local x, z = foot.X + math.cos(angle) * out, foot.Z + math.sin(angle) * out
+		local frame = CFrame.new(x, WorldPlan.BaseHeight(x, z) - 1, z)
+			* CFrame.Angles(0, angle * 3, 0)
+		local stone = PropPieces.Place(
+			if index % 3 == 0 then "MoonSlab" else "MoonBoulder",
+			frame,
+			model,
+			self._random:NextNumber(0.14, 0.34)
+		)
+		stone.CanCollide = false
+		stone.CanQuery = false
+		table.insert(stones, {
+			part = stone,
+			from = frame,
+			height = self._random:NextNumber(16, 46),
+		})
+	end
+	local rise = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	local drop = TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for _, light in { shaft, core } do
+		TweenService
+			:Create(
+				light,
+				TweenInfo.new(0.25),
+				{ Transparency = if light == core then 0.35 else 0.72 }
+			)
+			:Play()
+	end
+	for _, stone in stones do
+		local up = (stone.from + Vector3.new(0, stone.height, 0))
+			* CFrame.Angles(self._random:NextNumber(-1, 1), 0.8, self._random:NextNumber(-1, 1))
+		TweenService:Create(stone.part, rise, { CFrame = up }):Play()
+	end
+	Sfx.Play("LiftUp", foot)
+	CameraShake.AddAt(foot, 0.5, 600)
+	task.delay(1.6, function()
+		if not model.Parent then
+			return
+		end
+		for _, stone in stones do
+			TweenService:Create(stone.part, drop, { CFrame = stone.from }):Play()
+		end
+		for _, light in { shaft, core } do
+			TweenService:Create(
+				light,
+				TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Size = Vector3.new(BEAM_HEIGHT, 0.2, 0.2), Transparency = 1 }
+			):Play()
+		end
+		task.wait(drop.Time)
+		Sfx.Play("LiftDrop", foot)
+		CameraShake.AddAt(foot, 0.9, 800)
+		CombatVisuals.Shockring(foot + Vector3.new(0, 3, 0), 130, accent)
+		DustPool.Burst(CFrame.new(foot + Vector3.new(0, 2, 0)), {
+			count = if calm then 14 else 44,
+			size = 26,
+			speed = 70,
+			lifetime = 3.4,
+			color = MOON_DUST,
+			area = Vector3.new(110, 2, 110),
+			spread = 80,
+			opacity = 0.6,
+		})
+	end)
+end
+
 function LairController:_arrive()
 	-- The kaiju is moved into its lair just before the round is announced, but its
 	-- body can take a moment to reach this client.
@@ -305,6 +405,9 @@ function LairController:_arrive()
 				return
 			elseif lair == RIFT then
 				self:_riftArrival(root)
+				return
+			elseif lair == CRATER then
+				self:_craterArrival(root)
 				return
 			end
 		end

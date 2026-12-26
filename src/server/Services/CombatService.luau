@@ -16,6 +16,7 @@ local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
@@ -145,7 +146,7 @@ local KAIJU_ONLY = {
 	carGrab = true,
 	carThrow = true,
 }
-local WHIRLPOOL_TICK = 0.25
+local HOLD_TICK = 0.25
 
 -- A gunship on its usual circle is just inside this.
 -- How far off a gunship the sights can be for a rock still to be thrown at it.
@@ -1680,10 +1681,10 @@ function CombatService:_launchWhirlpool(
 						) or (isFlyingTarget(target) and overIt(target.rootPart.Position))
 					)
 				then
-					self._enemyService:Stun(target.id, WHIRLPOOL_TICK * 2)
+					self._enemyService:Stun(target.id, HOLD_TICK * 2)
 				end
 			end
-			task.wait(WHIRLPOOL_TICK)
+			task.wait(HOLD_TICK)
 		end
 		clearThreat(threatId)
 		if not self:_canAct(character) then
@@ -1706,6 +1707,69 @@ function CombatService:_launchWhirlpool(
 			launch = "Whirlpool",
 		})
 		announce({ abilityId = "whirlpoolHit", hitCount = hitCount, effectOrigin = center })
+	end)
+end
+
+-- Perigon's lift from wind-up to slam. Nothing really leaves the ground: the devices
+-- draw it (LiftVisual), and here whatever would be hanging in the air is held.
+function CombatService:_launchLift(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	announce: (result: any) -> ()
+)
+	local combat = Config.Combat
+	local center = rootPart.Position
+	local overIt = AirReach.Ring(center, combat.LiftRadius, combat.LiftAirReach)
+	local function reaches(position: Vector3): boolean
+		return (position - center).Magnitude <= combat.LiftRadius
+	end
+	local threatId = publishThreat(
+		"Quake",
+		center,
+		rootPart.CFrame.LookVector,
+		combat.LiftRadius,
+		combat.LiftRadius,
+		combat.LiftWindupSeconds + combat.LiftSeconds
+	)
+	announce({ abilityId = "lift", hitCount = 0, effectOrigin = center, effectTarget = center })
+	task.delay(combat.LiftWindupSeconds, function()
+		local dropsAt = os.clock() + combat.LiftSeconds
+		while os.clock() < dropsAt and self:_canAct(character) do
+			self._turretService:SwatMissiles(center, combat.LiftRadius)
+			for _, target in self._enemyService:GetTargets() do
+				if
+					target.team == PlayerRole.Human
+					and target.rootPart
+					and (
+						reaches(target.rootPart.Position)
+						or (isFlyingTarget(target) and overIt(target.rootPart.Position))
+					)
+				then
+					self._enemyService:Stun(target.id, HOLD_TICK * 2)
+				end
+			end
+			task.wait(math.min(HOLD_TICK, math.max(0, dropsAt - os.clock())))
+		end
+		clearThreat(threatId)
+		if not self:_canAct(character) then
+			return
+		end
+		local power = self:_specialMultiplier()
+		local hitCount = self:_landBlast(player, character, center, {
+			radius = combat.LiftRadius,
+			reaches = reaches,
+			reachesFliers = overIt,
+			flierShare = combat.LiftFlierShare,
+			damage = combat.LiftDamage * power * self:_structureMultiplier(),
+			structures = combat.LiftStructures,
+			turretDamage = combat.LiftTurretDamage * power,
+			vehicleDamage = combat.LiftVehicleDamage * power,
+			humanDamage = combat.LiftHumanDamage,
+			stunSeconds = combat.LiftStunSeconds,
+			launch = "Lift",
+		})
+		announce({ abilityId = "liftHit", hitCount = hitCount, effectOrigin = center })
 	end)
 end
 
@@ -2195,11 +2259,12 @@ function CombatService:_performPower(player: Player, sequence: number, requested
 		self:_refuse(player, "power", sequence, "wrong_kaiju")
 		return
 	end
-	local isWhirlpool = power == "Whirlpool"
-	local cooldown = if isWhirlpool
-		then combat.WhirlpoolCooldownSeconds
-		else combat.ClapCooldownSeconds
-	local windup = if isWhirlpool then combat.WhirlpoolWindupSeconds else combat.ClapWindupSeconds
+	local cooldown, planted = combat.ClapCooldownSeconds, combat.ClapWindupSeconds
+	if power == "Whirlpool" then
+		cooldown, planted = combat.WhirlpoolCooldownSeconds, combat.WhirlpoolWindupSeconds
+	elseif power == "Lift" then
+		cooldown, planted = combat.LiftCooldownSeconds, LiftRules.Whole
+	end
 	if not isReady(state.lastPower, cooldown, now) or now < state.plantedUntil then
 		self:_refuse(player, "power", sequence, "cooldown")
 		return
@@ -2208,13 +2273,15 @@ function CombatService:_performPower(player: Player, sequence: number, requested
 		return
 	end
 	state.lastPower = nextUse(state.lastPower, cooldown, now)
-	state.plantedUntil = now + windup - 0.15
+	state.plantedUntil = now + planted - 0.15
 	local function announce(result: any)
 		result.accepted = true
 		result.sequence = sequence
 		self:_sendResult(player, result)
 	end
-	if isWhirlpool then
+	if power == "Lift" then
+		self:_launchLift(player, character, rootPart, announce)
+	elseif power == "Whirlpool" then
 		local aimPoint = validAimPoint(rootPart, requestedPoint)
 			or rootPart.Position + rootPart.CFrame.LookVector * 120
 		self:_launchWhirlpool(player, character, rootPart, aimPoint, announce)
@@ -2681,6 +2748,14 @@ end
 
 function CombatService:AiWhirlpool(character: Model, rootPart: BasePart, aimPoint: Vector3)
 	self:_launchWhirlpool(nil, character, rootPart, aimPoint, function(result)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end)
+end
+
+function CombatService:AiLift(character: Model, rootPart: BasePart)
+	self:_launchLift(nil, character, rootPart, function(result)
 		result.accepted = true
 		result.sequence = 0
 		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)

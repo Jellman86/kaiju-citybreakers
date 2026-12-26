@@ -98,7 +98,7 @@ end
 
 -- A kaiju that has evolved once is facing somebody with a better gun by then.
 test("grown young are tougher and worth more, but one commander still copes", function()
-	for _, kaiju in { "brontide", "tecton", "maelgrim" } do
+	for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
 		local young = BroodContract.Pack(kaiju, 0)
 		for level = 1, 3 do
 			local pack = BroodContract.Pack(kaiju, level)
@@ -143,7 +143,7 @@ test("what comes out of a Splitstone is small, and does not split again", functi
 	end
 end)
 
-for _, kaiju in { "brontide", "tecton", "maelgrim" } do
+for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
 	local pack = BroodContract.Pack(kaiju)
 	test(`{kaiju}: four creatures of two kinds in a call`, function()
 		local kinds = {}
@@ -189,7 +189,7 @@ end
 
 test("every kaiju's call is worth about the same", function()
 	local least, most = math.huge, 0
-	for _, kaiju in { "brontide", "tecton", "maelgrim" } do
+	for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
 		local seconds = fight(BroodContract.Pack(kaiju), 0.6, 1, 1).seconds
 		least, most = math.min(least, seconds), math.max(most, seconds)
 	end

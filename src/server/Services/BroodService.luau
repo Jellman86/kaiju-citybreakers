@@ -56,6 +56,7 @@ type Hatchling = {
 	bornAt: number,
 	nextThinkAt: number,
 	nextBiteAt: number,
+	nextBlinkAt: number,
 	bites: number,
 	prey: Prey?,
 	route: { Vector3 },
@@ -268,6 +269,7 @@ function BroodService:_hatch(
 		-- They climb out of the ground before they run.
 		nextThinkAt = now + 0.9 + self._random:NextNumber(0, 0.4),
 		nextBiteAt = now + 1.4,
+		nextBlinkAt = now + 2.5 + self._random:NextNumber(0, 2),
 		bites = 0,
 		prey = nil,
 		route = {},
@@ -603,7 +605,38 @@ function BroodService:_trick(record: Hatchling, prey: Prey)
 			end
 		end
 		self:_showTrick(record, at)
+	elseif trick == "Gaze" and record.bites % TRICK.GazeEveryBites == 0 then
+		if prey.kind == "Turret" or prey.kind == "Unit" then
+			self:_stun(prey, TRICK.GazeSeconds)
+			self:_showTrick(record, at)
+		end
 	end
+end
+
+-- Now you see it. It is gone, and beside you, looking the way it was already looking.
+function BroodService:_blink(record: Hatchling, prey: Prey, now: number)
+	if record.mob.trick ~= "Blink" or now < record.nextBlinkAt then
+		return
+	end
+	local from = record.root.Position
+	local offset = (prey.part.Position - from) * HORIZONTAL
+	local short = prey.radius + TRICK.BlinkShort
+	if offset.Magnitude < TRICK.BlinkFrom or offset.Magnitude > TRICK.BlinkReach + short then
+		return
+	end
+	record.nextBlinkAt = now + TRICK.BlinkEverySeconds * self._random:NextNumber(0.85, 1.3)
+	local half = Vector3.new(0, record.root.Size.Y / 2, 0)
+	local ground =
+		self:_ground(prey.part.Position * HORIZONTAL - offset.Unit * short + from * Vector3.yAxis)
+	-- Never on to a roof, off a cliff or into water.
+	if not ground or math.abs(ground.Y - (from.Y - half.Y)) > OUT_OF_REACH then
+		return
+	end
+	self:_showTrick(record, from)
+	record.root.CFrame = CFrame.lookAlong(ground + half, offset.Unit)
+	record.routeGoal = nil
+	record.blockedSince = nil
+	record.nextBiteAt = math.max(record.nextBiteAt, now + 0.55)
 end
 
 function BroodService:_bite(record: Hatchling, prey: Prey, now: number)
@@ -829,6 +862,7 @@ function BroodService:_step(dt: number, now: number)
 			end
 			self:_bite(record, prey, now)
 		else
+			self:_blink(record, prey, now)
 			self:_move(record, self:_waypoint(record, prey.part.Position), dt, now)
 		end
 	end

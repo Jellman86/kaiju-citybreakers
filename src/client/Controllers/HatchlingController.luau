@@ -57,6 +57,9 @@ type Hatchling = {
 
 local frameCount = 0
 
+-- Nothing runs this far between two frames: it was moved there.
+local JUMPED = 28
+
 local HatchlingController = {}
 HatchlingController.__index = HatchlingController
 
@@ -170,6 +173,19 @@ local function showTrick(record: Hatchling, position: Vector3)
 			opacity = 0.92,
 		})
 		Sfx.Play("Splash", position)
+	elseif trick == "Blink" then
+		-- `position` is where it no longer is.
+		record.frame = record.root.CFrame
+		for _, at in { position, record.frame.Position } do
+			CombatVisuals.Flash(at, record.accent, 6)
+			CombatVisuals.Sparks(at, record.accent, 8, 12)
+		end
+		Sfx.Play("WhirlpoolBurst", record.frame.Position, 0.3)
+	elseif trick == "Gaze" then
+		CombatVisuals.Zap(from, position, record.accent)
+		CombatVisuals.Flash(position, record.accent, 9)
+		CombatVisuals.Shockring(position, 11, record.accent)
+		Sfx.Play("Pulse", position)
 	end
 end
 
@@ -322,7 +338,9 @@ function HatchlingController:_step(record: Hatchling, now: number, dt: number)
 		return
 	end
 	local before = record.frame.Position
-	record.frame = record.frame:Lerp(record.root.CFrame, 1 - math.exp(-FOLLOW_RATE * dt))
+	record.frame = if (record.root.Position - before).Magnitude > JUMPED
+		then record.root.CFrame
+		else record.frame:Lerp(record.root.CFrame, 1 - math.exp(-FOLLOW_RATE * dt))
 	local position = record.frame.Position
 	local moved = ((position - before) * Vector3.new(1, 0, 1)).Magnitude
 	local speed = if dt > 0 then moved / dt else 0

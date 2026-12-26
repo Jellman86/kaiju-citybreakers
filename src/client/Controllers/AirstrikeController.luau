@@ -225,10 +225,17 @@ function AirstrikeController:_add(record: Instance)
 	for index = 1, AirstrikeRules.Planes do
 		local model = Instance.new("Model")
 		model.Name = `Bomber{index}`
-		-- Under water they are great metal rays.
-		local kind = if WorldPlan.IsDeep(point.X) then "SeaManta" else "Bomber"
+		-- Under water they are great metal rays. On the moon they leave no trail: there
+		-- is no air for one to hang in.
+		local isMoon = WorldPlan.IsMoon(point.X)
+		local kind = if WorldPlan.IsDeep(point.X)
+			then "SeaManta"
+			elseif isMoon then "MoonBomber"
+			else "Bomber"
 		local body, lit = PropPieces.PlaceLit(kind, CFrame.new(point), model, RED)
-		vaporTrail(body)
+		if not isMoon then
+			vaporTrail(body)
+		end
 		model.Parent = folder
 		flight.planes[index] = { model = model, body = body, lit = lit }
 	end

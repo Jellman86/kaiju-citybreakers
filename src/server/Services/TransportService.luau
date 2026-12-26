@@ -12,9 +12,9 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
-local Thrusters = require(script.Parent.Parent.World.Thrusters)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
+local ThrusterMarks = require(script.Parent.Parent.World.ThrusterMarks)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -59,6 +59,12 @@ local BUGGY_AXLES = table.freeze({
 })
 -- Low enough that a head stays under the roof.
 local BUGGY_SEAT = CFrame.new(-1.5, 1.7, 0.5)
+local ROVER_GLOW = Color3.fromRGB(255, 226, 160)
+local ROVER_AXLES = table.freeze({
+	SteeringWheel = Vector3.new(3.72, 1.8, -3.75),
+	Wheel = Vector3.new(3.72, 1.8, 3.6),
+})
+local ROVER_SEAT = CFrame.new(-1.15, 2.7, 0.5)
 -- How often a driver the server disagrees with is put back.
 local RESET_SECONDS = 0.25
 
@@ -140,30 +146,40 @@ function TransportService:_buildVehicle(
 	-- The simple root stays as the hit volume; the props are what players see.
 	root.Transparency = 1
 	root.CastShadow = false
+	local isMoon = WorldPlan.IsMoon(spawnFrame.X)
 	if not isHeli then
-		PropPieces.PlaceLit("Buggy", CFrame.identity, model, BUGGY_GLOW)
-		for name, axle in BUGGY_AXLES do
+		PropPieces.PlaceLit(
+			if isMoon then "MoonRover" else "Buggy",
+			CFrame.identity,
+			model,
+			if isMoon then ROVER_GLOW else BUGGY_GLOW
+		)
+		if isMoon then
+			ThrusterMarks.Add(root, "MoonRover", root.CFrame:Inverse(), 1)
+		end
+		for name, axle in if isMoon then ROVER_AXLES else BUGGY_AXLES do
 			for _, side in { -1, 1 } do
 				-- Clients roll and steer these by name.
-				local wheel =
-					PropPieces.Place("BuggyWheel", CFrame.new(side * axle.X, axle.Y, axle.Z), model)
+				local wheel = PropPieces.Place(
+					if isMoon then "MoonWheel" else "BuggyWheel",
+					CFrame.new(side * axle.X, axle.Y, axle.Z),
+					model
+				)
 				wheel.Name = name
 			end
 		end
 	end
 	-- Under water it is a submarine that handles just the same.
 	local isSub = isHeli and WorldPlan.IsDeep(spawnFrame.X)
-	local isMoon = WorldPlan.IsMoon(spawnFrame.X)
 	if isSub then
 		PropPieces.PlaceLit("SeaBus", SKYLARK_FOOT, model, SEA_GLOW)
 		local screw = PropPieces.Place("SeaScrew", SKYLARK_FOOT * SEA_BUS_SCREW, model, 0.86)
 		screw.Name = "Rotor"
+	elseif isHeli and isMoon then
+		PropPieces.PlaceLit("Hopper", SKYLARK_FOOT, model, ROVER_GLOW)
+		ThrusterMarks.Add(root, "Hopper", root.CFrame:Inverse() * SKYLARK_FOOT, 1)
 	elseif isHeli then
 		PropPieces.PlaceLit("Skylark", SKYLARK_FOOT, model, SKYLARK_GLOW)
-	end
-	if isHeli and isMoon then
-		Thrusters.Add(model, SKYLARK_FOOT * CFrame.new(0, 5.5, 0), Vector2.new(7, 5), 1)
-	elseif isHeli and not isSub then
 		-- Clients spin these by name.
 		local rotor = PropPieces.Place("HeliBlades", SKYLARK_FOOT * CFrame.new(0, 12.3, 0), model)
 		rotor.Name = "Rotor"
@@ -175,7 +191,7 @@ function TransportService:_buildVehicle(
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
 	seat.Size = Vector3.new(3, 1, 3)
-	seat.CFrame = if isHeli then SKYLARK_SEAT else BUGGY_SEAT
+	seat.CFrame = if isHeli then SKYLARK_SEAT elseif isMoon then ROVER_SEAT else BUGGY_SEAT
 	seat.Transparency = 1
 	seat.Anchored = true
 	seat.CanCollide = false

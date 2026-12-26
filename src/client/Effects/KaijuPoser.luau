@@ -11,6 +11,7 @@ local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
@@ -48,6 +49,7 @@ export type ClipName =
 	| "Roar"
 	| "Clap"
 	| "Whirl"
+	| "Lift"
 	| "Raise"
 	| "TossLeft"
 	| "TossRight"
@@ -329,6 +331,49 @@ local CLIPS: { [string]: Clip } = {
 				ease = smooth,
 			},
 			{ at = combat.WhirlpoolWindupSeconds + 1.3, pose = REST, ease = smooth },
+		},
+	},
+	-- Palms up from its knees to over its head, trembling with the weight, then
+	-- everything thrown at the ground.
+	Lift = {
+		impactAt = LiftRules.Whole,
+		keys = {
+			{
+				at = combat.LiftWindupSeconds,
+				pose = pose(
+					v3(-34, 0, 0),
+					v3(26, 0, 0),
+					v3(18, 0, 40),
+					v3(46, 0, 0),
+					v3(-30, 0, 0)
+				),
+				ease = easeOut,
+			},
+			{
+				at = combat.LiftWindupSeconds + 0.75,
+				pose = pose(
+					v3(18, 0, 0),
+					v3(20, 0, 0),
+					v3(118, 0, 62),
+					v3(34, 0, 0),
+					v3(-34, 0, 0)
+				),
+				ease = smooth,
+			},
+			{
+				at = LiftRules.Whole - LiftRules.DropSeconds,
+				pose = pose(
+					v3(24, 0, 0),
+					v3(26, 0, 0),
+					v3(136, 0, 50),
+					v3(26, 0, 0),
+					v3(-34, 0, 0)
+				),
+				ease = smooth,
+			},
+			{ at = LiftRules.Whole, pose = QUAKE_DOWN, ease = easeIn },
+			{ at = LiftRules.Whole + 0.3, pose = QUAKE_DOWN, ease = smooth },
+			{ at = LiftRules.Whole + 0.8, pose = REST, ease = smooth },
 		},
 	},
 	-- Digs both hands in and hauls the street up with them, then holds it there.

@@ -13,8 +13,10 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local ThrusterPuffs = require(script.Parent.Parent.Effects.ThrusterPuffs)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleCrash = require(script.Parent.Parent.Effects.VehicleCrash)
@@ -63,6 +65,8 @@ local WHEEL_LENGTH = 5
 local WHEEL_WIDTH = 3.6
 local GROUND_PROBE = 14
 local PROBE_STEP = 1.5
+-- How hard a rover must be going up for its thrusters to be what is doing it.
+local ROVER_JUMP = 60
 local ROTOR_HEARD = 400
 local ENGINE_HEARD = 240
 -- Studs a second at which an engine is flat out.
@@ -106,11 +110,19 @@ type Entry = {
 	lastChangeAt: number,
 	-- How it has been moving over the ground, smoothed.
 	flow: Vector3,
+	-- Moon vehicles steer with puffs of gas.
+	jets: { ThrusterPuffs.Jet },
+	-- How it is being sped up, in its own directions, and how fast it is turning.
+	push: Vector3,
+	turnRate: number,
+	turnPush: number,
 	-- Its own place in the wind.
 	sway: number,
 	dustAt: number,
 	-- Its middle above the ground it stands on.
 	clearance: number,
+	-- How far off the ground a Lift is holding it.
+	lifted: number,
 	-- Left of the last shot's kick, from 1 to 0, and which shot that was.
 	kick: number,
 	shot: number,
@@ -157,11 +169,16 @@ local function build(model: Model): Entry?
 		probedAt = nil,
 		lastChangeAt = os.clock(),
 		flow = Vector3.zero,
+		jets = ThrusterPuffs.Find(root),
+		push = Vector3.zero,
+		turnRate = 0,
+		turnPush = 0,
 		sway = math.random() * 40,
 		dustAt = 0,
 		clearance = if archetype == VehicleContract.Archetype.Tank
 			then Config.Factories.TankDriverGroundClearance
 			else VehicleDrive.BuggyClearance,
+		lifted = 0,
 		kick = 0,
 		shot = tonumber(model:GetAttribute(VehicleContract.Attribute.AttackSequence)) or 0,
 	}
@@ -290,6 +307,7 @@ local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
 	entry.flow = before:Lerp(travelled, 1 - math.exp(-dt * 8))
 	local pace = frame:VectorToObjectSpace(entry.flow)
 	local push = frame:VectorToObjectSpace((entry.flow - before) / dt)
+	entry.push = push
 	local _, yaw = entry.drawn:ToObjectSpace(frame):ToOrientation()
 	local pitch = pace.Z * PITCH_FOR_PACE + push.Z * TIP_FOR_PUSH
 	local bank = -pace.X * PITCH_FOR_PACE - push.X * TIP_FOR_PUSH + yaw / dt * BANK_FOR_TURN
@@ -297,8 +315,11 @@ local function lean(entry: Entry, frame: CFrame, dt: number): CFrame
 	entry.pitch += (math.clamp(pitch, -MAX_PITCH, MAX_PITCH) - entry.pitch) * blend
 	entry.bank += (math.clamp(bank, -MAX_BANK, MAX_BANK) - entry.bank) * blend
 	local at = os.clock() + entry.sway
-	-- With its engine off it sits still.
-	local windy = if os.clock() - entry.lastChangeAt < ENGINE_IDLE_SECONDS then WIND_TIP else 0
+	-- With its engine off it sits still, and on the moon there is no wind.
+	local windy = if #entry.jets == 0
+			and os.clock() - entry.lastChangeAt < ENGINE_IDLE_SECONDS
+		then WIND_TIP
+		else 0
 	return frame
 		* CFrame.Angles(
 			entry.pitch + windy * (math.sin(at * 1.3) * 0.7 + math.sin(at * 2.9) * 0.3),
@@ -344,6 +365,7 @@ local function settleOnGround(entry: Entry, frame: CFrame, dt: number): CFrame
 	local before = entry.flow
 	entry.flow = before:Lerp((frame.Position - entry.drawn.Position) / dt, 1 - math.exp(-dt * 10))
 	local push = frame:VectorToObjectSpace((entry.flow - before) / dt)
+	entry.push = push
 	local squat = math.clamp(-push.Z * SQUAT_FOR_PUSH, -MAX_SQUAT, MAX_SQUAT)
 	local roll = math.clamp(push.X * ROLL_FOR_PUSH, -MAX_ROLL, MAX_ROLL)
 	local blend = 1 - math.exp(-dt * 9)
@@ -393,28 +415,62 @@ local function raiseDust(entry: Entry, now: number, driven: boolean)
 	})
 end
 
+-- A rover only fires its thrusters to jump and to turn in the air; its wheels do the rest.
+local function steerWithGas(entry: Entry, level: CFrame, dt: number, now: number, driven: boolean)
+	if #entry.jets == 0 then
+		return
+	end
+	local _, yaw = entry.drawn:ToObjectSpace(level):ToOrientation()
+	local before = entry.turnRate
+	entry.turnRate += (yaw / dt - before) * (1 - math.exp(-dt * 9))
+	entry.turnPush = (entry.turnRate - before) / dt
+	local camera = Workspace.CurrentCamera
+	local distance = if camera
+		then (camera.CFrame.Position - level.Position).Magnitude
+		else math.huge
+	if entry.flies then
+		local idle = now - entry.lastChangeAt > ENGINE_IDLE_SECONDS
+		ThrusterPuffs.Step(entry.jets, entry.push, entry.turnPush, not idle, distance, now)
+	elseif entry.push.Y > ROVER_JUMP and (not driven or PilotedVehicle.Airborne()) then
+		ThrusterPuffs.Step(entry.jets, Vector3.yAxis * entry.push.Y, 0, false, distance, now)
+	end
+end
+
 local moveParts = {} :: { BasePart }
 local moveFrames = {} :: { CFrame }
 
 local function draw(entry: Entry, dt: number, now: number)
 	readServer(entry, now)
 	local driven = PilotedVehicle.Step(entry.model, dt)
-	if driven then
+	local lifted = LiftField.HeightAt(entry.drawn.Position, entry.turn)
+	-- Off the ground, or just back on it.
+	local floats = lifted > 0 or entry.lifted > 0
+	entry.lifted = lifted
+	if driven or floats then
 		entry.lastChangeAt = now
-	elseif
-		not entry.flies
-		and not entry.turretIndex
-		and now - entry.lastChangeAt > SETTLE_SECONDS
-	then
+	end
+	if not entry.flies and not entry.turretIndex and now - entry.lastChangeAt > SETTLE_SECONDS then
 		return
 	end
 	local delay = math.clamp(entry.gap * DELAY_IN_UPDATES, MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
 	local level = driven or sample(entry.snapshots, now - delay)
 	rollWheels(entry, level, dt)
 	local frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
+	steerWithGas(entry, level, dt, now, driven ~= nil)
 	entry.drawn = level
 	frame = recoil(entry, frame, dt)
-	if not entry.flies then
+	if lifted > 0 then
+		-- Nothing under its wheels, so it tips whichever way it likes.
+		local tip = math.min(1, lifted / 12)
+		frame = CFrame.new(0, lifted, 0)
+			* frame
+			* CFrame.Angles(
+				tip * 0.28 * math.sin(now * 1.3 + entry.sway),
+				tip * 0.2 * math.sin(now * 0.7 + entry.sway),
+				tip * 0.36 * math.cos(now * 1.1 + entry.sway)
+			)
+	end
+	if not entry.flies and lifted <= 0 then
 		raiseDust(entry, now, driven ~= nil)
 	end
 	local turret, barrel = aimGun(entry, frame, dt)
@@ -579,6 +635,9 @@ function VehicleMotionController.Start()
 					rolling, rollingAt = entry, distance
 				end
 			end
+		end
+		if flying and not rotorNote.sound then
+			rotorNote.name = if #flying.jets > 0 then "Thrusters" else "Rotor"
 		end
 		updateNote(rotorNote, flying, math.max(dt, 1 / 240))
 		updateNote(engineNote, rolling, math.max(dt, 1 / 240))

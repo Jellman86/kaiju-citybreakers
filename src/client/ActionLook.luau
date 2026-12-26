@@ -36,7 +36,8 @@ local STYLES: { [string]: Style } = table.freeze({
 }) :: any
 
 local SPECIALS = table.freeze({ Beam = "Beam", Barrage = "Rocks", Leap = "Meteor" }) :: any
-local POWERS = table.freeze({ Clap = "Clap", Quake = "Quake", Whirlpool = "Whirlpool" }) :: any
+local POWERS =
+	table.freeze({ Clap = "Clap", Quake = "Quake", Whirlpool = "Whirlpool", Lift = "Lift" }) :: any
 
 function ActionLook.Get(id: string, kind: KaijuRoster.Kind?): Style?
 	if id == "special" and kind then

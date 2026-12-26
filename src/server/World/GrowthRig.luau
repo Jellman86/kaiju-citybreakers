@@ -205,18 +205,80 @@ local GROWTHS: { [string]: { [string]: { Growth } } } = {
 			},
 		},
 	},
+	-- Its limbs are thin, so everything is smaller and sits closer in.
+	perigon = {
+		[KaijuGrowth.Smash] = {
+			{
+				piece = "GrowthFist",
+				limb = "Hand",
+				at = v3(-0.5, -3.2, -0.6),
+				size = 0.72,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Power] = {
+			{
+				piece = "GrowthCrystal",
+				limb = "UpperTorso",
+				at = v3(4.4, 7, 2.8),
+				turn = v3(0, 0, -20),
+				size = 0.72,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Hide] = {
+			{
+				piece = "GrowthPlate",
+				limb = "UpperArm",
+				at = v3(0.9, 1, 0.4),
+				size = 0.58,
+				pair = true,
+			},
+			{
+				piece = "GrowthPlate",
+				limb = "UpperLeg",
+				at = v3(1.5, 0.6, -0.2),
+				size = 0.54,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Core] = {
+			{
+				piece = "GrowthCore",
+				limb = "LowerTorso",
+				at = v3(0, 0.8, -2.9),
+				size = 0.58,
+			},
+		},
+		[KaijuGrowth.Stride] = {
+			{
+				piece = "GrowthSpur",
+				limb = "LowerLeg",
+				at = v3(0, 0.4, 1.7),
+				size = 0.74,
+				pair = true,
+			},
+		},
+		[KaijuGrowth.Pulse] = {
+			{
+				piece = "GrowthRod",
+				limb = "UpperTorso",
+				at = v3(6.2, 7, 2),
+				turn = v3(0, 0, -28),
+				size = 0.72,
+				pair = true,
+			},
+		},
+	},
 }
--- In a borrowed body it has what that body has.
-GROWTHS.perigon = GROWTHS.brontide
 -- What comes with each evolution whatever it was. These are made in place, both sides
 -- at once, so all they need is the limb they belong to.
 local FORM_LIMBS: { [string]: { string } } = {
 	brontide = { "HeadAimPivot", "UpperTorso", "UpperTorso" },
 	tecton = { "UpperTorso", "UpperTorso", "UpperTorso" },
 	maelgrim = { "UpperTorso", "UpperTorso", "UpperTorso" },
+	perigon = { "UpperTorso", "UpperTorso", "UpperTorso" },
 }
--- In a borrowed body it has what that body has.
-FORM_LIMBS.perigon = FORM_LIMBS.brontide
 -- Limbs that come in twos.
 local SIDED =
 	{ Hand = true, UpperArm = true, LowerArm = true, UpperLeg = true, LowerLeg = true, Foot = true }

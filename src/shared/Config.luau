@@ -174,6 +174,18 @@ local Config = {
 		WhirlpoolTurretDamage = 80,
 		WhirlpoolHumanDamage = 55,
 		WhirlpoolStunSeconds = 1.6,
+		-- Perigon's: everything round it floats up, helpless, and is thrown back down.
+		-- It stands still for all of it, so it is for when it is surrounded.
+		LiftCooldownSeconds = 12,
+		LiftWindupSeconds = 0.45,
+		LiftSeconds = 1.65,
+		LiftRadius = 92,
+		LiftDamage = 5,
+		LiftStructures = 10,
+		LiftVehicleDamage = 62,
+		LiftTurretDamage = 70,
+		LiftHumanDamage = 45,
+		LiftStunSeconds = 1.4,
 		-- Tecton's answer to the beam: rocks torn out of the ground and hurled one
 		-- after another at wherever the sights are. All of them on one building do
 		-- about what a whole beam does to it.
@@ -213,6 +225,7 @@ local Config = {
 		ClapFlierShare = 0.34,
 		QuakeFlierShares = { 0.5, 0.4, 0.25 },
 		WhirlpoolFlierShare = 0.5,
+		LiftFlierShare = 0.5,
 		-- How far up they reach, from the kaiju's middle: a smash catches what is as
 		-- low as its head, the big ones anything a commander can fly over a street.
 		SmashAirReach = 56,
@@ -221,6 +234,7 @@ local Config = {
 		QuakeAirReach = 110,
 		-- From the ground.
 		WhirlpoolAirReach = 150,
+		LiftAirReach = 140,
 		FlierBeamRestSeconds = 0.9,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,

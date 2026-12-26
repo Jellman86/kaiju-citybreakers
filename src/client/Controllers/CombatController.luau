@@ -27,6 +27,8 @@ local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
+local LiftVisual = require(script.Parent.Parent.Effects.LiftVisual)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -85,6 +87,7 @@ local function cooldownOf(id: string): number
 		return if kind.power == "Quake"
 			then combat.QuakeCooldownSeconds
 			elseif kind.power == "Whirlpool" then combat.WhirlpoolCooldownSeconds
+			elseif kind.power == "Lift" then combat.LiftCooldownSeconds
 			else combat.ClapCooldownSeconds
 	end
 	return BroodContract.CooldownSeconds
@@ -785,6 +788,8 @@ function CombatController:_power()
 		self:_quake()
 	elseif power == "Whirlpool" then
 		self:_whirlpool()
+	elseif power == "Lift" then
+		self:_lift()
 	else
 		self:_clap()
 	end
@@ -806,6 +811,22 @@ function CombatController:_whirlpool()
 	WhirlpoolVisual.Play(character, Whirlpool.Center(root.Position, aimPoint))
 	self._poser:Play(character, "Whirl", function()
 		self:_pulseCamera(8, 0.08, 0.6)
+	end)
+end
+
+-- It has to stand where it is and hold everything up until it lets go.
+function CombatController:_lift()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not root or not root:IsA("BasePart") or not self:_use("power") then
+		return
+	end
+	self._abilityRequestRemote:FireServer({ abilityId = "power", sequence = self:_nextSequence() })
+	self:_plant(LiftRules.Whole)
+	LiftVisual.Play(character, root.Position)
+	self._cityDecorController:Levitate(root.Position)
+	self._poser:Play(character, "Lift", function()
+		self:_pulseCamera(12, 0.05, 0.5)
 	end)
 end
 

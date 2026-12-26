@@ -18,6 +18,7 @@ local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
@@ -610,7 +611,7 @@ function AiKaijuService:Spawn(maxHealth: number, kind: KaijuRoster.Kind, headSta
 	self._mind = KaijuMind.new(
 		kind.id,
 		-- What it does to everything around it, or along a line.
-		if kind.power == "Quake" then "Quake" else "Beam",
+		if kind.power == "Quake" or kind.power == "Lift" then "Quake" else "Beam",
 		buildMindConfig(),
 		seed
 	)
@@ -1778,14 +1779,20 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		else TURN_RATE_COMBAT
 
 	if decision.action == "Quake" then
+		local lifts = body.kind.power == "Lift"
 		self._nextSpecialAt = now + settings.QuakeCooldownSeconds * decision.cooldownScale
-		self._busyUntil = now + Config.Combat.QuakeWindupSeconds + 0.7
+		self._busyUntil = now
+			+ (if lifts then LiftRules.Whole + 0.3 else Config.Combat.QuakeWindupSeconds + 0.7)
 		self._nextSmashAt = self._busyUntil + 0.3
 		self._desiredMove = Vector3.zero
 		self._facing = decision.facing
 		self._stuckAt = now
 		self._stuckPosition = position
-		self._combatService:AiQuake(body.model, body.root)
+		if lifts then
+			self._combatService:AiLift(body.model, body.root)
+		else
+			self._combatService:AiQuake(body.model, body.root)
+		end
 		return
 	end
 

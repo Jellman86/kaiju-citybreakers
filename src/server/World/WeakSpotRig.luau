@@ -76,9 +76,25 @@ local SPOTS: { [string]: { Spot } } = {
 			glow = { "ReefLight" },
 		},
 	},
+	perigon = {
+		{
+			id = "chest",
+			label = "VOID HEART",
+			target = "UpperTorso",
+			size = Vector3.new(5.2, 5.4, 3),
+			position = Vector3.new(0, 1.1, -4.2),
+			glow = { "VoidHeart" },
+		},
+		{
+			id = "back",
+			label = "MOON MARK",
+			target = "UpperTorso",
+			size = Vector3.new(6, 6.2, 3),
+			position = Vector3.new(0, 2.8, 7),
+			glow = { "MoonMark" },
+		},
+	},
 }
--- In a borrowed body it has what that body has.
-SPOTS.perigon = SPOTS.brontide
 
 function WeakSpotRig.For(kindId: string): { Spot }
 	return SPOTS[kindId] or {}

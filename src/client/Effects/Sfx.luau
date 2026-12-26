@@ -130,6 +130,36 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = BUBBLE, volume = 0.5, speed = range(0.6), length = 3 },
 		},
 	},
+	-- Perigon does not roar so much as call: high, slow and from a long way down.
+	RoarPerigon = {
+		range = 2600,
+		gap = 2,
+		layers = {
+			{ assets = WHALE, volume = 1.3, speed = range(1.25, 1.4), length = 4.5 },
+			{ assets = WHALE, volume = 1.2, speed = range(0.34, 0.38), length = 5 },
+			{ assets = { PULSE }, volume = 0.7, speed = range(0.4, 0.46), delay = 0.2 },
+			{ assets = GROWL, volume = 0.6, speed = range(0.5, 0.55), delay = 0.4 },
+		},
+	},
+	-- Gravity turned off, and turned back on.
+	LiftUp = {
+		range = 1500,
+		gap = 0.4,
+		layers = {
+			{ assets = { PULSE }, volume = 1.2, speed = range(0.5, 0.55) },
+			{ assets = WHALE, volume = 0.8, speed = range(0.7), length = 3 },
+			{ assets = { RUBBLE }, volume = 0.5, speed = range(0.6), length = 2.2 },
+		},
+	},
+	LiftDrop = {
+		range = 1900,
+		gap = 0.4,
+		layers = {
+			{ assets = BLAST, volume = 1.2, speed = range(0.7, 0.8), length = 3 },
+			{ assets = STOMP, volume = 1.2, speed = range(0.5), length = 3 },
+			{ assets = WALL, volume = 0.9, speed = range(0.7, 0.8) },
+		},
+	},
 	WhaleSong = {
 		range = 1700,
 		gap = 10,
@@ -504,6 +534,15 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 0,
 		layers = { { assets = { ROTOR }, volume = 0.4, speed = range(1.15) } },
 	},
+	-- What a moon flyer hums with, carried through its own seat.
+	Thrusters = {
+		range = 340,
+		gap = 0,
+		layers = {
+			{ assets = JET, volume = 0.24, speed = range(0.55) },
+			{ assets = DIESEL, volume = 0.16, speed = range(1.9) },
+		},
+	},
 	Bombers = {
 		range = 1900,
 		gap = 0,
@@ -810,6 +849,7 @@ function Sfx.Roar(kaijuId: string, position: Vector3)
 		if kaijuId == "tecton"
 			then "RoarTecton"
 			elseif kaijuId == "maelgrim" then "RoarMaelgrim"
+			elseif kaijuId == "perigon" then "RoarPerigon"
 			else "Roar",
 		position
 	)

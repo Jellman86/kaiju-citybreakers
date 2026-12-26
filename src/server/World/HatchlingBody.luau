@@ -68,6 +68,12 @@ local WALKERS: { [string]: { Limb } } = {
 		limb("CraglingArm", CFrame.new(-3.2, 6.6, -0.2), "Arm", 0, true),
 	},
 	Snapling = snaplingLimbs(),
+	Greyling = {
+		limb("GreylingLeg", CFrame.new(0.6, 3.4, 0), "Leg", 0),
+		limb("GreylingLeg", CFrame.new(-0.6, 3.4, 0), "Leg", 1),
+		limb("GreylingArm", CFrame.new(0.95, 5.2, 0), "Arm", 1),
+		limb("GreylingArm", CFrame.new(-0.95, 5.2, 0), "Arm", 0),
+	},
 }
 
 local function folder(): Folder
@@ -196,6 +202,9 @@ local function make(mob: BroodContract.Mob, accent: Color3)
 		rumbler(model, accent, scale)
 	elseif kind == "Rayling" then
 		rayling(model, accent, scale)
+	elseif kind == "Gloamling" then
+		-- One great eye with a few long threads under it.
+		PropPieces.PlaceLit(kind, CFrame.identity, model, accent, scale)
 	else
 		stormwing(model, accent, scale)
 	end

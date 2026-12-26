@@ -36,6 +36,8 @@ LaunchRules.Kinds = table.freeze({
 	Beam = { out = 134, up = 74, hurtOut = 60, hurtUp = 44 },
 	Clap = { out = 118, up = 104, hurtOut = 78, hurtUp = 54 },
 	Whirlpool = { out = 96, up = 142, hurtOut = 74, hurtUp = 70 },
+	-- Hung in the air, then dashed down: most of the way back up again.
+	Lift = { out = 72, up = 150, hurtOut = 42, hurtUp = 62 },
 	Boulder = { out = 96, up = 124, hurtOut = 52, hurtUp = 68 },
 	-- The ground itself jumps.
 	Quake = { out = 58, up = 156, hurtOut = 26, hurtUp = 84 },

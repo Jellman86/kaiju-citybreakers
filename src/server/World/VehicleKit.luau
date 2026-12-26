@@ -7,7 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
-local Thrusters = require(script.Parent.Thrusters)
+local ThrusterMarks = require(script.Parent.ThrusterMarks)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -77,10 +77,16 @@ local function lights(model: Model, prop: string, frame: CFrame, scale: number)
 end
 
 -- A small four-rotor drone with one bright eye, easy to pick out against the sky.
-local function buildScout(model: Model, scale: number, isDeep: boolean): BasePart
-	local prop = if isDeep then "SeaScout" else "Drone"
+local function buildScout(model: Model, scale: number, mapId: string): BasePart
+	local isDeep = mapId == "deep"
+	-- Blades have nothing to bite on where there is no air.
+	local isMoon = mapId == "moon"
+	local prop = if isDeep then "SeaScout" elseif isMoon then "MoonDrone" else "Drone"
 	local body = piece(model, prop, "Fuselage", CFrame.identity, scale)
 	lights(model, prop, CFrame.identity, scale)
+	if isMoon then
+		return body
+	end
 	for x = -1, 1, 2 do
 		for z = -1, 1, 2 do
 			local at = CFrame.new(Vector3.new(x * 4.1, 1, z * 3.5) * scale)
@@ -155,11 +161,15 @@ function VehicleKit.Build(unit: UnitContract.Definition, mapId: string): Build
 	local driverPrompt: ProximityPrompt? = nil
 	local scale = unit.scale
 	if unit.id == "Scout" then
-		aimPart = buildScout(model, scale, isDeep)
+		aimPart = buildScout(model, scale, mapId)
+		if mapId == "moon" then
+			ThrusterMarks.Add(root, "MoonDrone", CFrame.identity, scale)
+		end
 	elseif archetype == VehicleContract.Archetype.Tank then
 		local siege = unit.id == "SiegeTank"
-		piece(model, "TankBody", "Hull", CFrame.identity, scale)
-		lights(model, "TankBody", CFrame.identity, scale)
+		local hull = if mapId == "moon" then "MoonTankBody" else "TankBody"
+		piece(model, hull, "Hull", CFrame.identity, scale)
+		lights(model, hull, CFrame.identity, scale)
 		-- Turret and gun are aimed by their own CFrames, so they are not placed by pivot.
 		local turret =
 			piece(model, if siege then "SiegeTop" else "TankTop", "Turret", CFrame.identity, scale)
@@ -181,14 +191,14 @@ function VehicleKit.Build(unit: UnitContract.Definition, mapId: string): Build
 		driverSeat, driverPrompt = addSeat(model, unit, Vector3.new(0, 6.2, 3.1) * scale, mapId)
 	else
 		local foot = CFrame.new(0, -GUNSHIP_MIDDLE * scale, 0)
-		local prop = if isDeep then "SeaHawk" else "Gunship"
+		local prop = if isDeep then "SeaHawk" elseif mapId == "moon" then "TetherShip" else "Gunship"
 		aimPart = piece(model, prop, "Fuselage", foot, scale)
 		lights(model, prop, foot, scale)
 		if isDeep then
 			local screw = HAWK_SCREW.Rotation + HAWK_SCREW.Position * scale
 			piece(model, "SeaScrew", "Rotor", foot * screw, scale * HAWK_SCREW_SCALE)
 		elseif mapId == "moon" then
-			Thrusters.Add(model, foot * CFrame.new(0, 5.4 * scale, 0), Vector2.new(8, 6), scale)
+			ThrusterMarks.Add(root, "TetherShip", foot, scale)
 		else
 			local top = foot * CFrame.new(0, GUNSHIP_ROTOR * scale, 0)
 			piece(model, "HeliBlades", "Rotor", top, scale)

@@ -19,7 +19,8 @@ local DISCHARGE_RANGE = 600
 type Aura = { character: Model, level: number, glow: PointLight, motes: ParticleEmitter }
 type Style = { speed: NumberRange, acceleration: Vector3, size: number, seconds: NumberRange }
 
--- Brontide crackles, Tecton throws embers up, Maelgrim drips.
+-- Brontide crackles, Tecton throws embers up, Maelgrim drips. What comes off Perigon
+-- just hangs there and slowly rises.
 local STYLES: { [string]: Style } = {
 	brontide = {
 		speed = NumberRange.new(14, 34),
@@ -38,6 +39,12 @@ local STYLES: { [string]: Style } = {
 		acceleration = Vector3.new(0, -26, 0),
 		size = 2.8,
 		seconds = NumberRange.new(0.8, 1.4),
+	},
+	perigon = {
+		speed = NumberRange.new(0.5, 2.5),
+		acceleration = Vector3.new(0, 5, 0),
+		size = 2.4,
+		seconds = NumberRange.new(2, 3.6),
 	},
 }
 

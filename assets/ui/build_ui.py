@@ -54,7 +54,7 @@ ICONS = {
     "Throw": "delapouite_throwing-ball", "Sound": "delapouite_sound-on",
     "Fire": "lorc_bright-explosion", "Swipe": "lorc_claw-slashes",
     "Shark": "lorc_shark-jaws", "Golem": "delapouite_rock-golem",
-    "Bull": "lorc_bull-horns", "Fist": "lorc_fist",
+    "Lift": "delapouite_floating-platforms", "Fist": "lorc_fist",
     "Nest": "delapouite_nest-eggs", "Meteor": "lorc_meteor-impact",
     "Volcano": "lorc_shouting", "Dash": "lorc_fire-dash",
 }

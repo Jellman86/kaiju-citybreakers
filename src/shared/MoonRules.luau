@@ -22,10 +22,10 @@ MoonRules.ForceName = "DomeGravity"
 MoonRules.LeapWindup = 0.45
 MoonRules.LeapCooldown = 9
 MoonRules.LeapNearest = 50
-MoonRules.LeapFurthest = 430
+MoonRules.LeapFurthest = 780
 MoonRules.LeapAttribute = "MeteorLeap"
 MoonRules.Landing = table.freeze({
-	splash = 44,
+	splash = 54,
 	damage = 190,
 	structures = 5,
 	turretDamage = 130,
@@ -100,11 +100,11 @@ function MoonRules.LeapTo(from: Vector3, aim: Vector3): Vector3
 end
 
 -- How long it is in the air and how fast it leaves the ground. The longer the leap, the
--- higher: over a tower at the far end of its reach.
+-- higher: clean over any tower at the far end of its reach.
 function MoonRules.Leap(from: Vector3, to: Vector3, gravity: number): (Vector3, number)
 	local offset = to - from
 	local distance = (offset * Vector3.new(1, 0, 1)).Magnitude
-	local seconds = 2 + distance / 330
+	local seconds = 2.1 + distance / 330
 	return offset / seconds + Vector3.new(0, gravity * seconds / 2, 0), seconds
 end
 

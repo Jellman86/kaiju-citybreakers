@@ -649,6 +649,7 @@ function GuideController:Start()
 					result.abilityId == "clap"
 					or result.abilityId == "quake"
 					or result.abilityId == "whirlpool"
+					or result.abilityId == "lift"
 				then
 					self._hasUsedPower = true
 				elseif result.abilityId == "carThrow" then

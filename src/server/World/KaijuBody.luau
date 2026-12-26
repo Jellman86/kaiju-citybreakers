@@ -73,12 +73,31 @@ local HITS: { [string]: Hits } = {
 			{ limb = "Foot", size = v3(7, 3.6, 9.4), position = v3(0.7, 0, -1.6) },
 		},
 	},
+	-- All bone: the body is narrow, and what there is most of to hit is skull.
+	Perigon = {
+		center = {
+			{ limb = "UpperTorso", size = v3(10, 12.6, 7), position = v3(0, 0.2, 0.8) },
+			{ limb = "UpperTorso", size = v3(13, 5.4, 6.6), position = v3(0, 5.2, 2.2) },
+			{ limb = "LowerTorso", size = v3(7, 7.6, 6), position = v3(0, 0.4, 0.5) },
+			{ limb = "HeadAimPivot", size = v3(9, 10, 7.6), position = v3(0, 3.4, -2.4) },
+			{ limb = "HeadAimPivot", size = v3(9.4, 9.4, 10), position = v3(0, 7.8, 5.6) },
+		},
+		right = {
+			{ limb = "UpperArm", size = v3(3.4, 6.6, 3.8), position = v3(-0.6, 0.2, 0.4) },
+			{ limb = "LowerArm", size = v3(3.8, 8.6, 3.6), position = v3(0, -2, 0.5) },
+			{ limb = "Hand", size = v3(4.6, 7.6, 3.6), position = v3(-0.6, -4.8, -0.6) },
+			{ limb = "UpperLeg", size = v3(4.2, 7.6, 4.2), position = v3(0, 0.2, -0.2) },
+			{ limb = "LowerLeg", size = v3(4, 6.6, 4.4), position = v3(0, -0.3, -0.2) },
+			{ limb = "Foot", size = v3(5, 3.8, 10), position = v3(0.4, 0.4, -1.4) },
+		},
+	},
 }
 -- Where the beam leaves the mouth; the client looks for this part by name.
 local MUZZLES: { [string]: Volume } = {
 	Brontide = { limb = "HeadAimPivot", size = v3(2, 1, 5), position = v3(0, -0.6, -6.6) },
 	Tecton = { limb = "HeadAimPivot", size = v3(2, 1, 4), position = v3(0, -3.6, -10.6) },
 	Maelgrim = { limb = "HeadAimPivot", size = v3(2, 1, 4), position = v3(0, -1.6, -8.4) },
+	Perigon = { limb = "HeadAimPivot", size = v3(2, 1, 4), position = v3(0, 0.4, -5.6) },
 }
 -- Which half of the texture sheets a limb is painted on.
 local UPPER = { UpperTorso = true, Head = true }
