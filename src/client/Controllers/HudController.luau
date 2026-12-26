@@ -635,9 +635,9 @@ function HudController:Start()
 			local shield =
 				CoreShield.SecondsLeft(snapshot.shieldsUntil, Workspace:GetServerTimeNow())
 			if shield > 0 then
-				-- It empties as the shields run down, and then the cores take its place.
+				-- It empties as the time to get ready runs out.
 				coreShare = shield / Config.Round.Stage1MobilizationSeconds
-				topBar.coreLabel.Text = `CORE SHIELDS: {CoreShield.Clock(shield)}`
+				topBar.coreLabel.Text = `SAFE FOR: {CoreShield.Clock(shield)}`
 			elseif PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
 				local broken = 0
 				local hit = nil
@@ -645,10 +645,12 @@ function HudController:Start()
 				for _, core in cores do
 					broken += if core.state == "Destroyed" then 1 else 0
 					local before = self._coreHealth[core.cityId]
-					if before and core.health < before - 0.01 then
+					-- Of both, so that a station that falls counts as a blow as well.
+					local health = core.health + (if core.power then core.power.health else 0)
+					if before and health < before - 0.01 then
 						self._coreHitAt[core.cityId] = now
 					end
-					self._coreHealth[core.cityId] = core.health
+					self._coreHealth[core.cityId] = health
 					local hitAt = self._coreHitAt[core.cityId]
 					if hitAt and now - hitAt < CORE_HIT_SECONDS and core.state ~= "Destroyed" then
 						hit = core
@@ -656,9 +658,11 @@ function HudController:Start()
 				end
 				if hit then
 					-- The one being broken right now, so every blow is seen to count.
-					coreShare = math.clamp(hit.health / math.max(1, hit.maxHealth), 0, 1)
-					topBar.coreLabel.Text =
-						`{string.upper(hit.displayName)}: {math.ceil(coreShare * 100)}%`
+					local target = hit.power or hit
+					coreShare = math.clamp(target.health / math.max(1, target.maxHealth), 0, 1)
+					topBar.coreLabel.Text = `{if hit.power
+						then "POWER STATION"
+						else string.upper(hit.displayName)}: {math.ceil(coreShare * 100)}%`
 					coreColor = COLOR_AMBER
 				else
 					topBar.coreLabel.Text = `CORES BROKEN: {broken}/{#cores}`
@@ -678,8 +682,12 @@ function HudController:Start()
 					topBar.coreLabel.Text = "YOUR CORE: LOST"
 					coreColor = COLOR_RED
 				else
-					coreShare = math.clamp(core.health / math.max(1, core.maxHealth), 0, 1)
-					topBar.coreLabel.Text = `YOUR CORE: {math.ceil(coreShare * 100)}%`
+					local target = core.power or core
+					coreShare = math.clamp(target.health / math.max(1, target.maxHealth), 0, 1)
+					topBar.coreLabel.Text =
+						`{if core.power then "POWER STATION" else "YOUR CORE"}: {math.ceil(
+							coreShare * 100
+						)}%`
 					coreColor = if coreShare < 0.35
 						then COLOR_RED
 						elseif coreShare < 0.999 then COLOR_AMBER

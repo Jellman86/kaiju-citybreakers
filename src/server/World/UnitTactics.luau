@@ -217,6 +217,8 @@ export type AiCityStatus = {
 	center: Vector3,
 	radius: number,
 	coreHealthFraction: number,
+	-- What the kaiju has to break next there: the power station, and then the core.
+	objective: Vector3?,
 	standing: boolean,
 }
 

@@ -1206,7 +1206,7 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 	local kaijuDistToCore: number? = nil
 	if lastSeen and city then
 		kaijuDistToCity = ((lastSeen - city.center) * HORIZONTAL).Magnitude
-		kaijuDistToCore = ((lastSeen - city.corePosition) * HORIZONTAL).Magnitude
+		kaijuDistToCore = ((lastSeen - self:_objectiveOf(city)) * HORIZONTAL).Magnitude
 	end
 	local anyCoreUnderAttack = false
 	for _, status in self._coreStatuses do
@@ -1636,10 +1636,16 @@ function FactoryService:_refreshCoreStatuses(now: number)
 	table.clear(self._coreStatuses)
 	table.clear(self._coreStatusByCity)
 
-	local coreHealthByCity: { [string]: { frac: number, standing: boolean } } = {}
+	local coreHealthByCity: { [string]: { frac: number, standing: boolean, objective: Vector3? } } =
+		{}
 	for _, core in if self._getCores then self._getCores() else {} do
+		-- The station's while it stands, because that is what is being hit.
+		local target = core.power or core
 		coreHealthByCity[core.cityId] = {
-			frac = if core.maxHealth > 0 then math.clamp(core.health / core.maxHealth, 0, 1) else 1,
+			frac = if target.maxHealth > 0
+				then math.clamp(target.health / target.maxHealth, 0, 1)
+				else 1,
+			objective = target.position,
 			standing = core.state ~= CityCoreContract.State.Destroyed,
 		}
 	end
@@ -1651,11 +1657,18 @@ function FactoryService:_refreshCoreStatuses(now: number)
 			center = city.center,
 			radius = city.radius,
 			coreHealthFraction = if info then info.frac else 1,
+			objective = if info then info.objective else nil,
 			standing = if info then info.standing else true,
 		}
 		table.insert(self._coreStatuses, status)
 		self._coreStatusByCity[city.cityId] = status
 	end
+end
+
+-- What there is to defend in a city right now.
+function FactoryService:_objectiveOf(city: WorldPlan.CityPlan): Vector3
+	local status = self._coreStatusByCity[city.cityId]
+	return if status and status.objective then status.objective else city.corePosition
 end
 
 function FactoryService:_refreshAiReinforcement(now: number)
@@ -1759,7 +1772,7 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 				})
 				local city = WorldPlan.CityById(record.cityId)
 				if city then
-					anchorSum += city.corePosition
+					anchorSum += self:_objectiveOf(city)
 					anchorCount += 1
 				end
 			end
@@ -1896,7 +1909,7 @@ end
 function FactoryService:_updatePreservation(record: VehicleRecord, kaijuPos: Vector3?, now: number)
 	local city = WorldPlan.CityById(record.cityId)
 	local cityPos = if city then city.center else record.rootPart.Position
-	local corePos = if city then city.corePosition else cityPos
+	local corePos = if city then self:_objectiveOf(city) else cityPos
 	local coreStatus = self._coreStatusByCity[record.cityId]
 	local decision = UnitTactics.DecidePreservation({
 		state = record.preservationState,

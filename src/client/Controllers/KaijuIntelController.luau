@@ -65,6 +65,7 @@ function KaijuIntelController.new(roundController: any)
 		_noticeRank = 0,
 		_sequence = -1,
 		_coreHealth = {} :: { [string]: number },
+		_powerHealth = {} :: { [string]: number },
 		_helpAskedAt = {} :: { [string]: number },
 		_countedAt = math.huge,
 		_shieldsUntil = nil :: number?,
@@ -247,10 +248,52 @@ function KaijuIntelController:_watchCity(report: KaijuIntel.Report?, snapshot: a
 	end
 end
 
+-- What is happening to a city's power station.
+function KaijuIntelController:_watchPower(
+	core: any,
+	now: number,
+	isKaiju: boolean,
+	isHuman: boolean,
+	home: any
+)
+	local health = if core.power then core.power.health else 0
+	local before = self._powerHealth[core.cityId]
+	self._powerHealth[core.cityId] = health
+	if not before or health >= before - 0.01 or core.state == "Destroyed" then
+		return
+	end
+	local isHome = core.cityId == home
+	if health <= 0 then
+		if isKaiju then
+			self:_say("SHIELD DOWN! BREAK THE CORE", BLUE, RANK.Urgent)
+		elseif isHuman then
+			self:_say(
+				if isHome
+					then "YOUR SHIELD IS DOWN! DEFEND YOUR CORE"
+					else `{string.upper(core.displayName)} HAS LOST ITS SHIELD! GO AND HELP`,
+				if isHome then RED else AMBER,
+				if isHome then RANK.Urgent else RANK.Teammate
+			)
+			Sfx.Play("Alarm")
+		end
+	elseif isHuman and now - (self._helpAskedAt[core.cityId] or -math.huge) > HELP_REST_SECONDS then
+		self._helpAskedAt[core.cityId] = now
+		self:_say(
+			if isHome
+				then "YOUR POWER STATION IS UNDER ATTACK!"
+				else `{string.upper(core.displayName)} UNDER ATTACK! GO AND HELP`,
+			if isHome then RED else AMBER,
+			if isHome then RANK.Urgent else RANK.Teammate
+		)
+		Sfx.Play("Alarm")
+	end
+end
+
 -- What is happening to the cities that are not this player's own.
 function KaijuIntelController:_watchCores(snapshot: any)
 	if snapshot.phase ~= "Active" then
 		table.clear(self._coreHealth)
+		table.clear(self._powerHealth)
 		table.clear(self._helpAskedAt)
 		self._countedAt = math.huge
 		return
@@ -266,6 +309,7 @@ function KaijuIntelController:_watchCores(snapshot: any)
 		standing += if core.state == "Destroyed" then 0 else 1
 	end
 	for _, core in snapshot.coreSnapshots or {} do
+		self:_watchPower(core, now, isKaiju, isHuman, home)
 		local health = if core.state == "Destroyed" then 0 else core.health
 		local before = self._coreHealth[core.cityId]
 		self._coreHealth[core.cityId] = health
@@ -291,7 +335,7 @@ function KaijuIntelController:_watchCores(snapshot: any)
 	end
 end
 
--- That the cores are shielded, and then that they no longer are.
+-- That nothing can be broken yet, and then what to go for.
 function KaijuIntelController:_watchShields(snapshot: any)
 	local shieldsUntil = if snapshot.phase == "Active" then snapshot.shieldsUntil else nil
 	local before = self._shieldsUntil
@@ -304,8 +348,8 @@ function KaijuIntelController:_watchShields(snapshot: any)
 		local left = CoreShield.SecondsLeft(shieldsUntil, Workspace:GetServerTimeNow())
 		self:_say(
 			if isKaiju
-				then `CORES ARE SHIELDED FOR {CoreShield.Clock(left)}: SMASH FOR ENERGY`
-				else `YOUR CORE IS SHIELDED FOR {CoreShield.Clock(left)}: GET READY`,
+				then `CITIES ARE SHIELDED FOR {CoreShield.Clock(left)}: SMASH FOR ENERGY`
+				else `YOUR CITY IS SHIELDED FOR {CoreShield.Clock(left)}: GET READY`,
 			BLUE,
 			RANK.Urgent
 		)
@@ -313,17 +357,24 @@ function KaijuIntelController:_watchShields(snapshot: any)
 	elseif snapshot.phase == "Active" then
 		self:_say(
 			if isKaiju
-				then "SHIELDS DOWN! BREAK THE CORES"
-				else "YOUR SHIELD IS DOWN! DEFEND YOUR CORE",
+				then "BREAK A POWER STATION TO DROP ITS SHIELD"
+				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
 			RED,
 			RANK.Urgent
 		)
 	end
 end
 
--- A blow of this player's own that a shield turned away.
-function KaijuIntelController:ShieldHeld(secondsLeft: number)
-	self:_say(`SHIELDED! IT DROPS IN {CoreShield.Clock(secondsLeft)}`, BLUE, RANK.Urgent)
+-- A blow of this player's own that a shield turned away. A power station holds it up
+-- when there is no time to give.
+function KaijuIntelController:ShieldHeld(secondsLeft: number?)
+	self:_say(
+		if secondsLeft
+			then `SHIELDED! IT DROPS IN {CoreShield.Clock(secondsLeft)}`
+			else "SHIELDED! BREAK ITS POWER STATION FIRST",
+		BLUE,
+		RANK.Urgent
+	)
 end
 
 -- The last minute, and a tick for each of the last ten seconds.

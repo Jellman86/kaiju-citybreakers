@@ -123,6 +123,8 @@ export type CityObs = {
 	coreState: string,
 	perk: string,
 	coreStructureId: string?,
+	-- The power station that still holds up its shield, if any: that goes first.
+	station: { position: Vector3, structureId: string }?,
 	defencePower: number,
 	commanderCount: number,
 }
@@ -1105,7 +1107,7 @@ function KaijuMind:_advanceCityStage(
 		roar = true
 	end
 	self._coreStageStartedAt = self._coreStageStartedAt or now
-	return city.position, roar
+	return if city.station then city.station.position else city.position, roar
 end
 
 function KaijuMind:_buildCandidates(
@@ -1271,16 +1273,19 @@ function KaijuMind:_buildCandidates(
 	if targetCity and stagePos then
 		if self._cityStage == "Core" then
 			local coreStructure: BuildingObs? = nil
+			local station = targetCity.station
+			local wantedId = if station then station.structureId else targetCity.coreStructureId
+			local middle = if station then station.position else targetCity.position
 			for _, b in obs.buildings do
 				if
-					(targetCity.coreStructureId and b.id == targetCity.coreStructureId)
-					or (b.isCore and flat(b.position - targetCity.position).Magnitude < 70)
+					(wantedId and b.id == wantedId)
+					or (b.isCore and flat(b.position - middle).Magnitude < 70)
 				then
 					coreStructure = b
 					break
 				end
 			end
-			local corePos = if coreStructure then coreStructure.position else targetCity.position
+			local corePos = if coreStructure then coreStructure.position else middle
 			local coreRadius = if coreStructure then coreStructure.radius else 22
 			local coreHeight = if coreStructure then coreStructure.height else 60
 			local patience = if self._coreStageStartedAt
@@ -1293,7 +1298,7 @@ function KaijuMind:_buildCandidates(
 				coreScore += 35
 			end
 			table.insert(candidates, {
-				id = `core:{targetCity.cityId}`,
+				id = `{if station then "station" else "core"}:{targetCity.cityId}`,
 				kind = "Core",
 				mode = "CoreAssault",
 				position = corePos,

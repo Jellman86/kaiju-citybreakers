@@ -29,7 +29,7 @@ Breaking buildings isn't decoration: it feeds the kaiju's visible **Bio-Energy**
 
 Every round eliminates early-game idle downtime through a clear two-stage rhythm:
 - **Stage 1: Mobilisation and Frontier March (75s):** Every active city core starts behind a shield for the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`, `CoreShield`). Defenders race across their city (on foot, by jetpack, or in a hub transport) to capture starter guns and their city factory, buy early units and weapons, and place extra street or rooftop guns. Simultaneously, the kaiju leaves its lair, smashes outlying towns and patrols to build opening energy, takes an early Evolution upgrade, and begins its march.
-- **Stage 2 — City Siege & Escalation:** The kaiju assaults cities in its chosen order while defenders pilot turrets, tanks, and helicopters, dispatch outward interception waves, reinforce neighbours, and rally to surviving cities when cores fall.
+- **Stage 2 — City Siege & Escalation:** Each core stays shielded for as long as its city's **power station** stands (`CoreShield`, `WorldPlan` block `Power`). The kaiju breaks into a city, finds and breaks the station, and only then can touch the core. Defenders have two things to hold and time between them, while they defenders pilot turrets, tanks, and helicopters, dispatch outward interception waves, reinforce neighbours, and rally to surviving cities when cores fall.
 
 ### 4. Own your city, then evacuate and rally—without griefing
 
@@ -76,7 +76,8 @@ Players arrive on a wide deck above the island, and come back to it between roun
 ## Server size, round rules, and edge cases
 
 - **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays on the command deck to watch or wait in line).
-- **Round duration:** `8` minutes (`Config.Round.ActiveSeconds = 480`), with `75` seconds of core shields at the start (`Config.Round.Stage1MobilizationSeconds`).
+- **Round duration:** `8` minutes plus `30` seconds for each city in play (`RoundLength`): 8½ minutes with one city, 10 with four. For the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`) power stations are shielded as well as cores.
+- **Power stations:** one in every city, well away from its core. Destroying it takes the core's shield down for the rest of the round, pays `40` Bio-Energy and heals the kaiju by `8%`. Its commander can repair it like a core while it stands.
 - **Kaiju health and death:** **One large server-scaled health bar (`4,200` base plus `800` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
 - **Core toughness in small games:** With human commanders, each core feels `40%` of each blow when `1` core is in play, `60%` for `2`, `80%` for `3`, and `100%` for `4` (`CoreShield`).
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.

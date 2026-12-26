@@ -1120,6 +1120,11 @@ local function landmark(builder: Builder)
 	end
 end
 
+-- The colour of every shield, so that what holds one up can be told by it.
+local function powerStation(builder: Builder)
+	placed(builder, "PowerStation", CFrame.identity, Vector3.one, nil, rgb(64, 198, 255))
+end
+
 local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	GlassTower = glassTower,
 	DecoTower = decoTower,
@@ -1144,6 +1149,7 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	Lab = lab,
 	CoreReef = landmark,
 	CoreFoundry = landmark,
+	PowerStation = powerStation,
 }
 
 local CYLINDRICAL = { CoolingTower = true, Silo = true, Lab = true }
@@ -1188,6 +1194,7 @@ local SILHOUETTE_FAMILY: { [string]: string } = {
 	BrutalTower = "Brutal",
 	Bunker = "Brutal",
 	Radar = "Brutal",
+	PowerStation = "Factory",
 }
 
 -- One textured box, stretched to whatever height is asked for.
@@ -1243,8 +1250,8 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 		)
 	elseif kind == "House" or kind == "Barn" then
 		house(builder)
-	elseif string.sub(kind, 1, 4) == "Core" then
-		-- Four landmarks on the whole island, so they can afford their real shape.
+	elseif string.sub(kind, 1, 4) == "Core" or kind == "PowerStation" then
+		-- Two landmarks to a city, so they can afford their real shape.
 		return BuildingKit.Build(plan, 1)
 	else
 		local family = SILHOUETTE_FAMILY[kind] or familyFor(builder)

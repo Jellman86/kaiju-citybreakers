@@ -17,8 +17,10 @@ local SafeSpawn = require(script.Parent.Parent.World.SafeSpawn)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type CoreSnapshot = Types.CoreSnapshot
+type PowerSnapshot = Types.PowerSnapshot
 type DestructionState = Types.DestructionState
 type CoreDestroyedCallback = (cityId: string, killerPlayer: Player?) -> ()
 type CoreChangedCallback = () -> ()
@@ -36,6 +38,8 @@ type CoreRecord = {
 	linkedStructure: Model?,
 	linkedStructureId: string?,
 	beacon: Part?,
+	-- What holds up its shield, for as long as that stands.
+	station: Model?,
 	active: boolean,
 	lastRepairAt: number,
 	aegisReadyAt: number,
@@ -93,13 +97,23 @@ local function wishOf(player: Player): string
 	return if type(wish) == "string" then wish else ""
 end
 
+-- What a building's health is now, and what it was built with.
+local function healthOf(structure: Model): (number, number)
+	local health = structure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
+	local maxHealth = structure:GetAttribute(DestructibleContract.Attribute.MaxHealth)
+	local whole = if type(maxHealth) == "number" then maxHealth else 1
+	return if type(health) == "number" then health else whole, whole
+end
+
 function CityCoreService.new(
 	onCoreDestroyed: CoreDestroyedCallback,
-	onCoreChanged: CoreChangedCallback
+	onCoreChanged: CoreChangedCallback,
+	onStationDestroyed: CoreDestroyedCallback
 )
 	local self = setmetatable({}, CityCoreService)
 	self._onCoreDestroyed = onCoreDestroyed
 	self._onCoreChanged = onCoreChanged
+	self._onStationDestroyed = onStationDestroyed
 	self._cores = {} :: { [string]: CoreRecord }
 	self._activeCityIds = {} :: { string }
 	self._beaconFolder = nil :: Folder?
@@ -214,7 +228,8 @@ function CityCoreService:IsCityStanding(cityId: string): boolean
 	return record ~= nil and record.active and record.state ~= CityCoreContract.State.Destroyed
 end
 
-function CityCoreService:GetStandingCores(): { Model }
+-- What there is to break in each city in play: its power station, and then its core.
+function CityCoreService:GetObjectives(): { Model }
 	local cores = {}
 	for _, record in self._cores do
 		if
@@ -222,7 +237,7 @@ function CityCoreService:GetStandingCores(): { Model }
 			and record.linkedStructure
 			and record.state ~= CityCoreContract.State.Destroyed
 		then
-			table.insert(cores, record.linkedStructure)
+			table.insert(cores, record.station or record.linkedStructure)
 		end
 	end
 	return cores
@@ -313,6 +328,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 			linkedStructure = linked,
 			linkedStructureId = if linked then def.fallbackStructureId else nil,
 			beacon = nil,
+			station = findStructureById(WorldPlan.PowerStationId(cityId)),
 			active = true,
 			lastRepairAt = -math.huge,
 			aegisReadyAt = 0,
@@ -320,7 +336,11 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 		if linked then
 			if self._destructionService then
 				self._destructionService:SetDamageShare(linked, damageShare)
+				if record.station then
+					self._destructionService:SetDamageShare(record.station, damageShare)
+				end
 			end
+			linked:SetAttribute(CoreShield.PoweredAttribute, if record.station then true else nil)
 			record.beacon = createBeacon(
 				self:_ensureBeaconFolder(),
 				linked:GetPivot().Position,
@@ -344,11 +364,12 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	return assignedCities
 end
 
--- Nothing hurts a core until then.
+-- Nothing hurts a power station until then, nor a core that has none.
 function CityCoreService:RaiseShields(untilServerTime: number)
 	for _, record in self._cores do
-		if record.active and record.linkedStructure then
-			record.linkedStructure:SetAttribute(CoreShield.UntilAttribute, untilServerTime)
+		local first = record.station or record.linkedStructure
+		if record.active and first then
+			first:SetAttribute(CoreShield.UntilAttribute, untilServerTime)
 		end
 	end
 end
@@ -472,8 +493,13 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		or not record.active
 		or record.state == CityCoreContract.State.Destroyed
 		or not record.linkedStructure
-		or record.health >= record.maxHealth
 	then
+		return false
+	end
+	-- The station while it stands, because until then nothing can hurt the core.
+	local target = record.station or record.linkedStructure
+	local health, maxHealth = healthOf(target)
+	if health >= maxHealth then
 		return false
 	end
 	local character = player.Character
@@ -485,8 +511,7 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		or humanoid.Health <= 0
 		or not root
 		or not root:IsA("BasePart")
-		or (root.Position - record.linkedStructure:GetPivot().Position).Magnitude
-			> REPAIR.MaxDistance
+		or (root.Position - target:GetPivot().Position).Magnitude > REPAIR.MaxDistance
 	then
 		return false
 	end
@@ -498,7 +523,12 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		return false
 	end
 	record.lastRepairAt = now
-	local repairAmount = CoreShield.Mend(record.maxHealth, REPAIR.Fraction, self._damageShare)
+	local repairAmount = CoreShield.Mend(maxHealth, REPAIR.Fraction, self._damageShare)
+	if record.station then
+		self._destructionService:Repair(record.station, repairAmount)
+		self._onCoreChanged()
+		return true
+	end
 	if self._destructionService then
 		self._destructionService:Repair(record.linkedStructure, repairAmount)
 		local syncedHealth =
@@ -532,6 +562,17 @@ function CityCoreService:HandleStructureState(
 		return
 	end
 	for _, record in self._cores do
+		if record.station == structure then
+			if newState == "Collapsed" then
+				record.station = nil
+				if record.linkedStructure then
+					record.linkedStructure:SetAttribute(CoreShield.PoweredAttribute, nil)
+				end
+				self._onStationDestroyed(record.cityId, player)
+			end
+			self._onCoreChanged()
+			return
+		end
 		if record.active and record.linkedStructureId == structureId then
 			local currentHealth =
 				structure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
@@ -701,6 +742,15 @@ function CityCoreService:GetSnapshots(): { CoreSnapshot }
 	for _, cityId in self._activeCityIds do
 		local record = self._cores[cityId]
 		if record then
+			local power: PowerSnapshot? = nil
+			if record.station then
+				local health, maxHealth = healthOf(record.station)
+				power = {
+					position = record.station:GetPivot().Position,
+					health = health,
+					maxHealth = maxHealth,
+				}
+			end
 			table.insert(snapshots, {
 				cityId = record.cityId,
 				displayName = record.displayName,
@@ -714,6 +764,7 @@ function CityCoreService:GetSnapshots(): { CoreSnapshot }
 				position = if record.linkedStructure
 					then record.linkedStructure:GetPivot().Position
 					else nil,
+				power = power,
 				repairReadyAt = workspace:GetServerTimeNow()
 					+ math.max(0, record.lastRepairAt + REPAIR.CooldownSeconds - os.clock()),
 			})

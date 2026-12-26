@@ -477,6 +477,16 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	local snapshot = self._roundController:GetSnapshot()
 	if snapshot and snapshot.phase == "Active" then
 		for _, core in snapshot.coreSnapshots or {} do
+			if core.power then
+				setMarker(
+					surface,
+					`power_{core.cityId}`,
+					"⚡",
+					COLOR_CYAN,
+					if large then 24 else 15,
+					core.power.position
+				)
+			end
 			if core.position then
 				local destroyed = core.state == "Destroyed"
 				setMarker(
@@ -737,7 +747,8 @@ function TacticalMapController:_paintRuins()
 	end
 end
 
-function TacticalMapController:_objectiveTarget(): (Vector3?, string)
+-- Where to go next, what it is called, how far it is, and how high up its sign goes.
+function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, number)
 	local snapshot = self._roundController:GetSnapshot()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if
@@ -747,24 +758,31 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string)
 		or not root:IsA("BasePart")
 		or PlayerRole.IsSpectator(player)
 	then
-		return nil, ""
+		return nil, "", 0, 0
 	end
 	local best: Vector3? = nil
 	local bestDistance = math.huge
 	local name = ""
+	local height = 0
 	for _, core in snapshot.coreSnapshots or {} do
 		if core.position and core.state ~= "Destroyed" then
 			local isMine = core.ownerUserId == player.UserId
 			if PlayerRole.IsKaiju(player) or isMine then
-				local distance = (core.position - root.Position).Magnitude
+				-- The power station first, because nothing gets through until it is down.
+				local position = if core.power then core.power.position else core.position
+				local distance = (position - root.Position).Magnitude
 				if distance < bestDistance then
-					best, bestDistance = core.position, distance
-					name = if isMine then "YOUR CORE" else string.upper(core.displayName)
+					best, bestDistance = position, distance
+					height = if core.power then 50 else 90
+					name = if core.power
+						then (if isMine then "YOUR POWER STATION" else "POWER STATION")
+						elseif isMine then "YOUR CORE"
+						else string.upper(core.displayName)
 				end
 			end
 		end
 	end
-	return best, name
+	return best, name, bestDistance, height
 end
 
 -- The same map again somewhere else, such as on the lobby's big screen. It is only
@@ -777,15 +795,13 @@ function TacticalMapController:Mirror(parent: Frame, isSeen: () -> boolean)
 end
 
 function TacticalMapController:_updateObjective()
-	local camera = workspace.CurrentCamera
-	local target, name = self:_objectiveTarget()
-	local distance = if target and camera then (target - camera.CFrame.Position).Magnitude else 0
+	local target, name, distance, height = self:_objectiveTarget()
 	if not target or distance < 170 then
 		MarkerLayer.Hide("Core")
 		return
 	end
 	MarkerLayer.Show("Core", {
-		world = target + Vector3.new(0, 90, 0),
+		world = target + Vector3.new(0, height, 0),
 		text = name,
 		color = COLOR_CYAN,
 		priority = MarkerLayer.Priority.Core,

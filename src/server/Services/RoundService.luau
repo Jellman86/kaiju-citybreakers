@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
+local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundPhase = Types.RoundPhase
@@ -427,7 +428,8 @@ function RoundService:_runActive(): boolean
 	if self._hooks then
 		self._hooks.onActiveStart(self._isSoloAiCity)
 	end
-	self:_setPhase("Active", Config.Round.ActiveSeconds)
+	local cities = if self._hooks then #self._hooks.getCoreSnapshots() else 0
+	self:_setPhase("Active", RoundLength.For(cities))
 	self._starting = false
 
 	local endsAt = self._endsAt

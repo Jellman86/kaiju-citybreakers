@@ -7,9 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
-local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
-local Config = require(ReplicatedStorage.Shared.Config)
-local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 
 export type Side = "Kaiju" | "Commander"
 export type Page = {
@@ -30,7 +27,6 @@ TutorialRules.Accent = table.freeze({
 	Commander = Color3.fromRGB(82, 160, 255),
 }) :: { [Side]: Color3 }
 TutorialRules.BoardPages = 3
-local SHIELDED = CoreShield.Clock(Config.Round.Stage1MobilizationSeconds)
 
 -- Photographs of the game itself, uploaded with the project (assets/ASSET_REGISTER.md).
 local IMAGE = table.freeze({
@@ -60,7 +56,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "BREAK THE CORES",
 				short = "Break every core to win!",
-				text = `Each city has a tall glowing core. Its shield drops after {SHIELDED}. Break them all and you win.`,
+				text = "Break a city's power station and its shield goes down. Then break the tall glowing core. Break every core and you win.",
 				image = IMAGE.core,
 			},
 			{
@@ -113,7 +109,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 		{
 			title = "HOLD THE CITY",
 			short = "Keep one core standing.",
-			text = `Beat the kaiju, or keep a core standing until time runs out. If you go down you are out for {RespawnRules.FirstSeconds} seconds, and longer each time.`,
+			text = "Your power station holds up your shield, so guard it. Beat the kaiju, or keep a core standing until time runs out.",
 			image = IMAGE.hold,
 		},
 	}

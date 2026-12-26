@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Every city's shield runs off a power station.** A core is now out of reach until the kaiju has broken its city's station, a big building of its own with lit coils, a stream of light to the core and its own small shield for the opening 75 seconds. Breaking it goes off in lightning, takes the shield down for good and pays 40 energy. The goal card, map and markers lead the kaiju there and commanders can repair it like a core. The computer's kaiju and the cities' own units know about it.
+- Rounds last 30 seconds longer for each city in play: 8½ minutes with one, 10 with four.
 - **Every evolution makes a different kaiju.** Each of the three has four forms, with their own colours, new horns, plates, fins or arms, and a bigger body: Brontide goes from violet to blue, green and red; Tecton from embers to lava, blue fire and violet fire; Maelgrim from sea light to poison green, orchid and blood coral. The camera steps back to make room, and a player sees through what has grown on their own kaiju's back.
 - **Its attacks change with it.** Beam, rocks, smash, charge, thunder, quake and whirlpool take the colour of the form and get more to them each time: more bolts, jets, forks and burning stone.
 - **Attacks that hit an area now hit what flies over it.** Smash, charge, thunder, quake and whirlpool hurt gunships, helicopters and drones inside their reach, and show how high that is. Each attack counts once. The computer's kaiju uses them against aircraft too.

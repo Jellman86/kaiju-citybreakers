@@ -20,6 +20,8 @@ export type CityPlan = {
 	hub: CFrame,
 	factory: CFrame,
 	corePosition: Vector3,
+	-- The power station that holds up the core's shield (CoreShield). Towns have none.
+	power: CFrame?,
 	turretSites: { CFrame },
 }
 
@@ -41,7 +43,7 @@ export type BuildingPlan = {
 export type BlockPlan = {
 	cityId: string,
 	style: string,
-	kind: string, -- "Built" | "Park" | "Core" | "Yard" | "Hero" | "Suburb"
+	kind: string, -- "Built" | "Park" | "Core" | "Power" | "Yard" | "Hero" | "Suburb"
 	corners: { Vector3 }, -- clockwise kerb line, always a rectangle
 	center: Vector3,
 	frame: CFrame, -- on the ground, X along the first side
@@ -969,6 +971,7 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	BrutalTower = "Concrete",
 	Habitat = "Metal",
 	Lab = "Glass",
+	PowerStation = "Metal",
 }
 
 local function pickKind(rules: { KindRule }, random: Dice): string
@@ -1038,6 +1041,16 @@ function WorldPlan.HealthFor(size: Vector3): number
 		return 20
 	end
 	return 30
+end
+
+-- The ground a power station takes up, and how tall it is.
+WorldPlan.PowerStationSize = Vector3.new(84, 72, 66)
+-- How far out of the middle of its city one stands, as a share of the radius.
+local POWER_REACH = 0.72
+local POWER_HEALTH = 90
+
+function WorldPlan.PowerStationId(cityId: string): string
+	return `power_{cityId}`
 end
 
 local plan: Plan? = nil
@@ -1310,7 +1323,7 @@ local function generateSettlement(
 		end
 		return best
 	end
-	local coreIndex, hubIndex, factoryIndex = 0, 0, 0
+	local coreIndex, hubIndex, factoryIndex, powerIndex = 0, 0, 0, 0
 	if not isTown then
 		coreIndex = 1
 		reserved[1] = "Core"
@@ -1331,9 +1344,30 @@ local function generateSettlement(
 			reserved[hero] = "Hero"
 			output.heroTower = CFrame.new(to3(blocks[hero].center, y + 0.6))
 		end
+		-- The power station is on the side the kaiju comes from, well away from both
+		-- the core and the hub, on a block with room to spare round it.
+		local size = WorldPlan.PowerStationSize
+		local site = center
+			- (if fromMiddle.Magnitude > 1 then fromMiddle.Unit else Vector2.xAxis)
+				* definition.radius
+				* POWER_REACH
+		local bestCost = math.huge
+		for index, block in blocks do
+			local long = math.max(block.size.X, block.size.Y)
+			local short = math.min(block.size.X, block.size.Y)
+			local cramped = math.max(0, size.X + 14 - long) + math.max(0, size.Z + 14 - short)
+			local cost = (block.center - site).Magnitude + cramped * 30
+			if not reserved[index] and cost < bestCost then
+				powerIndex, bestCost = index, cost
+			end
+		end
+		reserved[powerIndex] = "Power"
 	end
 
 	local buildingNumber = 0
+	-- What a block would have held is worked out and thrown away, so that everything
+	-- after it in the city stays as it was.
+	local muted = false
 	local function addBuilding(
 		kind: string,
 		id: string?,
@@ -1361,6 +1395,9 @@ local function generateSettlement(
 				then "Cylinder"
 				else "Box",
 		}
+		if muted then
+			return
+		end
 		table.insert(output.buildings, building)
 		output.buildingById[building.id] = building
 	end
@@ -1378,6 +1415,7 @@ local function generateSettlement(
 		end
 		local alongU = quad[2] - quad[1] + quad[3] - quad[4]
 		local yaw = math.atan2(-alongU.Y, alongU.X)
+		muted = reserved[index] == "Power"
 
 		if reserved[index] == "Core" then
 			kind = "Core"
@@ -1492,6 +1530,10 @@ local function generateSettlement(
 				end
 			end
 		end
+		if muted then
+			muted = false
+			kind = "Power"
+		end
 		table.insert(output.blocks, {
 			cityId = cityId,
 			style = definition.style,
@@ -1561,6 +1603,26 @@ local function generateSettlement(
 			* CFrame.Angles(0, math.atan2(-alongU.Y, alongU.X), 0)
 	end
 
+	-- After everything else, for the same reason.
+	local power: CFrame? = nil
+	if powerIndex > 0 then
+		local block = blocks[powerIndex]
+		local frame = blockFrame(powerIndex)
+		if block.size.Y > block.size.X then
+			frame *= CFrame.Angles(0, math.pi / 2, 0)
+		end
+		local _, turn = frame:ToOrientation()
+		addBuilding(
+			"PowerStation",
+			WorldPlan.PowerStationId(cityId),
+			block.center,
+			turn,
+			WorldPlan.PowerStationSize,
+			POWER_HEALTH
+		)
+		power = frame
+	end
+
 	local hub = blockFrame(hubIndex)
 	return {
 		cityId = cityId,
@@ -1574,6 +1636,7 @@ local function generateSettlement(
 		hub = hub,
 		factory = blockFrame(factoryIndex),
 		corePosition = blockFrame(coreIndex).Position,
+		power = power,
 		turretSites = turretSites,
 	}
 end

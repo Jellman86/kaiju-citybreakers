@@ -583,3 +583,13 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **An aircraft loses a share of its own health, and only that.** The first version added the attack's own damage on top, and a gunship could go down to one blow. After the review a gunship lost 34 of 100 to a smash or thunder and 50 to a quake, charge or whirlpool in Studio. Skybreaker Pulse makes that half as much again. Two or three hits bring one down, the same as two beams, which is what the owner asked for in the second playtest. Measure: how long a flown gunship lasts. Under 30 seconds on average would be too short.
 - **What the kaiju hits grows with it.** Its hit boxes were measured from a body that evolving had lifted, so the last form's smash passed over commanders on foot. They now scale with the form and reach the street; `tests/lune/kaiju_form.luau` guards it.
 - **The weak-spot mark is for commanders only** and shows through whatever has grown on the kaiju. Through buildings it is faint, so it does not give away more than the red marker already does. Measure: the share of commanders who hit a weak spot in their first battle.
+
+## 2026-12-26 — A power station holds each city's shield up
+
+- **Basis:** the owner asked for a longer game loop, with the shield up until a connected power station has been destroyed. Before this a kaiju could walk straight to the core, and the rest of the city had no part in it.
+- **Two things to find and break, in order.** The station stands well away from the core, across the city. The kaiju has to enter, find it, break it, and cross to the core, and the commander can meet it at either place. That this makes a siege more fun and not only longer is a hypothesis.
+- **Once it is down, it stays down.** A station that could be rebuilt would give the kaiju the same job twice. Its commander can repair it while it stands, at the price and wait of a core repair.
+- **It pays.** 40 energy and 8% of the kaiju's health, so breaking it feels like progress and not like a toll.
+- **Shown four ways:** a stream of light from the station to the core's dome, a mark on the map and in the world, the goal card, and a message with a burst of lightning when it goes.
+- **30 more seconds for each city in play,** so the kaiju is not worse off for the extra job. In Studio breaking a station took about ten seconds of smashing, plus the walk between.
+- **Every number is provisional.** Measures: rounds the kaiju wins, by number of commanders, before and after; how long after entering a city a kaiju first hits its station (over 30 seconds means they are not finding it); and blows spent on a shielded core.

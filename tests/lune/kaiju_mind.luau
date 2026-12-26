@@ -524,6 +524,56 @@ runTest("still finishes a dying core under tank fire", function()
 	assert(share < 0.2, `a nearly dead core comes first, got {share}`)
 end)
 
+-- A city's power station comes before its core, and the core once it is down.
+runTest("goes for the power station first, and then the core", function()
+	local core, station = Vector3.new(200, 15, 0), Vector3.new(-38, 15, 0)
+	local function look(standing: boolean): any
+		local mind = KaijuMind.new("tecton", "Rocks", makeMindConfig(), 12)
+		local decision: any
+		for step = 0, 20 do
+			decision = mind:Step(makeBaseObs({
+				now = 400 + step * 0.15,
+				roundTimeLeft = 69,
+				position = Vector3.new(0, 15, 0),
+				forward = Vector3.new(-1, 0, 0),
+				cities = {
+					makeCity("ArcPowerPlant", core, {
+						station = if standing
+							then { position = station, structureId = "power_ArcPowerPlant" }
+							else nil,
+					}),
+				},
+				buildings = {
+					{
+						id = "core_ArcPowerPlant",
+						position = core,
+						radius = 22,
+						height = 60,
+						isCore = true,
+					},
+					if standing
+						then {
+							id = "power_ArcPowerPlant",
+							position = station,
+							radius = 40,
+							height = 72,
+							isCore = true,
+						}
+						else nil,
+				},
+			}))
+			assertDecisionValid(decision, "power station")
+		end
+		return decision
+	end
+	local first = look(true)
+	assert(first.focusId == "station:ArcPowerPlant", `went for {tostring(first.focusId)}`)
+	assert(first.aimPosition.X < 0, `aimed at {first.aimPosition}`)
+	local second = look(false)
+	assert(second.focusId == "core:ArcPowerPlant", `went for {tostring(second.focusId)}`)
+	assert(second.moveDirection.X > 0, `walked {second.moveDirection}`)
+end)
+
 -- 5. Still finishes a nearly dead core even under heavy fire.
 runTest("finishes a nearly dead core", function()
 	local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 33)

@@ -51,7 +51,7 @@ Each run returns the list of checks it passed. The rounds half covers a solo sta
 | Factory | A factory nobody holds sells nothing. A captured one opens the shop, sells a scout, refuses the wrong tier and the kaiju, and takes a strike order. |
 | Weak spots | One aimed shot at the chest does more than a plain hit. |
 | New round | Guns, factories and orders from the last round are gone. |
-| Two cities | With three players there are two commanders, each with their own city. One core falls to Smashes without ending the round. |
+| Two cities | With three players there are two commanders, each with their own city. A core turns Smashes away until its power station has been broken; then it falls without ending the round. |
 | Evacuation | Only that city's commander is told to evacuate. They get catch-up points, see their choices, and land in the other city. |
 | Repair | They can repair the second core once, and a second repair has to wait. |
 | Coming back | A commander who leaves while they are down and rejoins has what they left with and still waits out their time. |

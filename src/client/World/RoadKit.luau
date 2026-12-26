@@ -488,7 +488,7 @@ function RoadKit.BuildPavement(block: WorldPlan.BlockPlan, parent: Instance)
 	local material = Material.Pavement
 	if block.kind == "Core" then
 		color, material = rgb(206, 200, 188), Material.Marble
-	elseif block.kind == "Yard" then
+	elseif block.kind == "Yard" or block.kind == "Power" then
 		color, material = rgb(122, 126, 128), Material.Concrete
 	end
 	RoadKit.Plate(

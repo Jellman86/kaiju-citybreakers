@@ -13,6 +13,9 @@ export type StructureDamageContext = {
 	normal: Vector3?,
 }
 
+-- A power station that still stands, and so holds up its city's shield.
+export type PowerSnapshot = { position: Vector3, health: number, maxHealth: number }
+
 export type CoreSnapshot = {
 	cityId: string,
 	displayName: string,
@@ -24,7 +27,9 @@ export type CoreSnapshot = {
 	health: number,
 	maxHealth: number,
 	position: Vector3?,
-	-- Server time from which this core can be repaired again.
+	-- Nil once the station is down, and with it the shield.
+	power: PowerSnapshot?,
+	-- Server time from which this city can be repaired again.
 	repairReadyAt: number?,
 }
 
@@ -44,7 +49,7 @@ export type RoundSnapshot = {
 	kaijuHealth: number?,
 	kaijuMaxHealth: number?,
 	isSoloAiCity: boolean?,
-	-- While the cores are shielded: the server time at which that ends.
+	-- While the power stations are shielded too: the server time at which that ends.
 	shieldsUntil: number?,
 	mapId: string?,
 	-- In a countdown: whether the sides have been drawn yet, or players are still

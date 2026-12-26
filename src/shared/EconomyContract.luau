@@ -22,6 +22,8 @@ EconomyContract.BioEnergyReward = table.freeze({
 	TurretDestroyed = 45,
 	VehicleDestroyed = 35,
 	CoreDestroyed = 150,
+	-- On top of what it is worth as a building.
+	PowerStationDestroyed = 40,
 	StructureBaseFallback = 15,
 })
 

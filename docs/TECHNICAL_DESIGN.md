@@ -50,7 +50,7 @@ When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` b
 
 ### RoundService
 
-Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (75-second core-shielded Stage 1 Mobilisation and Stage 2 Siege, 8 minutes total), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
+Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (75-second Stage 1 Mobilisation with cores and power stations shielded, then Stage 2 Siege; 8 minutes plus 30 seconds a city in total, `RoundLength`), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
 
 ### LobbyService, PlayerReadiness and SpectateService
 
@@ -62,7 +62,7 @@ Controls Waiting (the command deck), Countdown (the map vote and the draw for th
 
 ### CityCoreService and EconomyService
 
-`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models across both maps, `75`-second opening shields (`CoreShield`), small-game core damage scaling, global live perks, emergency core repair (`180` pts, `30s` cooldown), and evacuation transport. `EconomyService` owns per-player personal Defender Points (`150` starting points, captures, combat/piloting bonuses, upkeep, late-join catch-up, supply drops via `SupplyDropService`) and Kaiju Bio-Energy / Evolution selection (`140`, `380`, `760` thresholds across six upgrades).
+`CityCoreService` manages active cities (`CityId`, `OwnerUserId`), unique destructible `CityCore` models across both maps, `75`-second opening shields and the power station that holds each core's shield up after them (`CoreShield`), small-game core damage scaling, global live perks, emergency core repair (`180` pts, `30s` cooldown), and evacuation transport. `EconomyService` owns per-player personal Defender Points (`150` starting points, captures, combat/piloting bonuses, upkeep, late-join catch-up, supply drops via `SupplyDropService`) and Kaiju Bio-Energy / Evolution selection (`140`, `380`, `760` thresholds across six upgrades).
 
 ### CombatService, WeakSpotService, BroodService and AirstrikeService
 
@@ -132,6 +132,7 @@ Required attributes on city cores and defender-owned emplacements:
 - `OwnerUserId: number`: assigned defender (`0` for AI-controlled or dormant Stage-1 emplacements).
 - `CorePerk: string`: global perk ID while intact (`TurretOvercharge`, `EconomyBoost`, `AirSortieBoost`, `AegisShield`).
 - `ShieldUntil: number` and `ShieldHits: number`: opening shield expiry timestamp and deflected blow count (`CoreShield`).
+- `ShieldPowered: boolean`: on a core, true while its city's power station stands. Blows do nothing while it is true.
 - `SupportStructureId: string` *(optional, rooftop guns)*: binds a manually placed rooftop gun to its supporting destructible building so collapse destroys the gun and safely ejects any pilot.
 
 ### `ObjectiveTarget`

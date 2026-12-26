@@ -31,7 +31,10 @@ local Config = {
 		IdleLeaveSeconds = 85,
 		-- Too late to be worth joining a round that is under way.
 		LateJoinSeconds = 20,
+		-- Breaking a core takes two steps since the power stations (CoreShield), and
+		-- each further city is another walk. Provisional.
 		ActiveSeconds = 8 * 60,
+		SecondsPerCity = 30,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 20,
 		-- The battlefield stays on screen this long after the last blow.
@@ -42,6 +45,7 @@ local Config = {
 		KaijuHealthBase = 4200,
 		KaijuHealthPerExtraCity = 800,
 		KaijuCoreKillHealFraction = 0.22,
+		KaijuPowerStationHealFraction = 0.08,
 		SoloAiCityCount = 3,
 		-- What a lone kaiju player takes from cities the computer runs. Their guns
 		-- sit behind buildings and nobody aims for the weak spots, so more than one.

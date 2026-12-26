@@ -769,6 +769,35 @@ end
 
 -- What an attack sends up out of the ground, high enough to reach something flying over
 -- it: a bolt for Brontide, burning rock for Tecton, a spout of water for Maelgrim.
+-- A power station letting go of everything it held: it blows, and bolts jump from it to
+-- the ground all round.
+function CombatVisuals.PowerBlast(source: Vector3, reach: number, color: Color3)
+	CombatVisuals.Explosion(source, reach * 0.45)
+	CombatVisuals.Flash(source, color, reach * 0.8)
+	local ground = groundAt(source.X, source.Z, source.Y - 60)
+	CombatVisuals.Shockring(
+		if ground then ground.Position else source - Vector3.new(0, 60, 0),
+		reach * 1.5,
+		color
+	)
+	if reducedEffects() then
+		return
+	end
+	Sfx.Play("Thunder", source)
+	CombatVisuals.Sparks(source, color, 26, reach)
+	for index = 1, 9 do
+		task.delay((index - 1) * 0.09, function()
+			local angle = (index * 0.382 + math.random() * 0.1) * math.pi * 2
+			local out = reach * (0.55 + math.random() * 0.45)
+			local x, z = source.X + math.cos(angle) * out, source.Z + math.sin(angle) * out
+			local target = groundAt(x, z, source.Y - 60)
+			local tip = if target then target.Position else Vector3.new(x, source.Y - 60, z)
+			crookedBolt(source, tip, color, 1.5, 6, 0.3)
+			CombatVisuals.Flash(tip, color, 9)
+		end)
+	end
+end
+
 function CombatVisuals.Surge(character: Model?, position: Vector3, height: number, width: number)
 	local form = KaijuForm.Of(character)
 	local id = KaijuRoster.Of(character).id

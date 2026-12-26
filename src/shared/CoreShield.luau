@@ -1,14 +1,17 @@
 --!strict
 
--- Every core in play starts the round behind a shield, so whoever defends it has
--- time to get ready however fast the kaiju runs. It comes down when PREPARE turns
--- into FIGHT. And the fewer cores there are, the more each one can take, so that a
--- game of two is not over the moment the kaiju arrives.
--- Provisional: no person has played with either.
+-- Every core in play is behind a shield, and its city's power station holds that up.
+-- Break the station and the shield is gone for the rest of the round. The station has
+-- a shield of its own until PREPARE turns into FIGHT, so whoever defends the city has
+-- time to get ready however fast the kaiju runs. And the fewer cores there are, the
+-- more each one can take, so that a game of two is not over the moment it arrives.
+-- Provisional: no person has played with any of it.
 local CoreShield = {}
 
--- Written on the core's model: the server time at which its shield comes down.
+-- Written on a building's model: the server time at which its shield comes down.
 CoreShield.UntilAttribute = "ShieldUntil"
+-- Written on a core's model while the power station that holds up its shield stands.
+CoreShield.PoweredAttribute = "ShieldPowered"
 -- And how many blows it has turned away, so that every screen can show each one.
 CoreShield.HitsAttribute = "ShieldHits"
 
@@ -37,6 +40,11 @@ end
 
 function CoreShield.IsUp(shieldUntil: any, now: number): boolean
 	return CoreShield.SecondsLeft(shieldUntil, now) > 0
+end
+
+-- Whether nothing gets through to this building.
+function CoreShield.Holds(powered: any, shieldUntil: any, now: number): boolean
+	return powered == true or CoreShield.IsUp(shieldUntil, now)
 end
 
 -- As a clock, never showing 0:00 while the shield is still there.

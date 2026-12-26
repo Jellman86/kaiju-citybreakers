@@ -154,6 +154,12 @@ cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 	roundService:RecordCoreDestroyed(killerPlayer)
 end, function()
 	roundService:PublishState()
+end, function(_cityId, killerPlayer)
+	economyService:AwardBioEnergy(
+		killerPlayer,
+		EconomyContract.BioEnergyReward.PowerStationDestroyed
+	)
+	kaijuService:HealKaiju(Config.Round.KaijuPowerStationHealFraction, 0)
 end)
 cityCoreService:SetEconomyService(economyService)
 economyService:SetUpkeepMultiplierProvider(function()
@@ -443,7 +449,7 @@ combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 broodService =
 	BroodService.new(roundService, enemyService, economyService, turretService, destructionService)
 broodService:SetCoreProvider(function()
-	return cityCoreService:GetStandingCores()
+	return cityCoreService:GetObjectives()
 end)
 broodService:SetStrengthProvider(function()
 	local commanders = 0

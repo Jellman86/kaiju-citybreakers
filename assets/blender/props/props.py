@@ -10,8 +10,9 @@ the parts that upgraded guns and evolved kaiju grow, and the bomber, and SET=sit
 broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET=harbour the ships,
 the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
-things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, each on a
-sheet of its own.
+things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
+a city's power station and SET=sea the wave that comes in through broken glass, each on a sheet of
+its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -23,7 +24,7 @@ from mathutils.bvhtree import BVHTree
 out, job = sys.argv[sys.argv.index("--") + 1:][:2]
 SET = os.environ.get("SET", "props")
 TITLE = SET.capitalize()
-SIZE = 1024 if os.environ.get("QUICK") == "1" or SET in ("weapons", "pointer", "yard") else 2048
+SIZE = 1024 if os.environ.get("QUICK") == "1" or SET in ("weapons", "pointer", "yard", "sea") else 2048
 BLEND = os.path.join(out, f"{SET}.blend")
 t0 = time.time()
 def say(*a): print(f"[{time.time() - t0:5.1f}s]", *a, flush=True)
@@ -97,6 +98,10 @@ MATS = {
     "boxblue": ("2c6c96", "a8c4d4", 0.6, 0.5, 0.6, "ribs"),
     "boxteal": ("2c8f84", "a6d8d0", 0.6, 0.5, 0.6, "ribs"),
     "boxgold": ("d99a30", "f2dba6", 0.6, 0.5, 0.6, "ribs"),
+    "seaDeep": ("16708e", "4fb8cc", 0.25, 0.1, 0.5, "hide"),
+    "seaMid": ("2a9db4", "7fdbe2", 0.22, 0.1, 0.45, "hide"),
+    "seaLight": ("6fd3d8", "d4f8f4", 0.3, 0.1, 0.35, "hide"),
+    "foam": ("eefaf8", "ffffff", 0.9, 0.05, 0.25, "cloud"),
     "boxwhite": ("d6d6cf", "9aa3aa", 0.6, 0.5, 0.6, "ribs"),
 }
 
@@ -2292,6 +2297,120 @@ def island_cores():
     return [p, g, q, h, f, e]
 
 
+def power_station():
+    """What holds up a city's shield. 84 long, 66 deep and 86 high: wide and low, where a core is a tower."""
+    p, g = Prop("PowerStation"), Prop("PowerStation_Glow")
+    p.loft([[(-42, -33, 0), (42, -33, 0), (42, 33, 0), (-42, 33, 0)], [(-42, -33, 4), (42, -33, 4), (42, 33, 4), (-42, 33, 4)], [(-39, -30, 6), (39, -30, 6), (39, 30, 6), (-39, 30, 6)]], "stone", 0.4)
+    for y in (-33.1, 33.1):
+        p.box((84, 0.6, 2), (0, y, 2.6), "hazard", bevel=0)
+    for x in (-42.1, 42.1):
+        p.box((0.6, 66, 2), (x, 0, 2.6), "hazard", bevel=0)
+    # The hall in the middle, with its three prongs round a ball of light.
+    skin = [(23, 6), (23, 26), (21.6, 31), (17, 36), (11, 39)]
+    p.lathe(skin, (0, 0, 0), "white", 28)
+    for i in range(14):
+        a = i * math.pi / 7
+        p.pipe([((r + 0.3) * math.cos(a), (r + 0.3) * math.sin(a), z) for r, z in skin], 0.7, "gun", 5)
+    for z in (9, 25):
+        p.lathe([(23, z - 1.5), (24.6, z - 1.2), (24.6, z + 1.2), (23, z + 1.5)], (0, 0, 0), "gun", 28, smooth=False, caps=False)
+    g.lathe([(23.1, 11.4), (23.9, 12), (23.9, 13), (23.1, 13.6)], (0, 0, 0), "white", 28, caps=False)
+    p.lathe([(13, 37), (14, 39), (14, 43), (9, 46), (5, 47)], (0, 0, 0), "dark", 18, smooth=False)
+    g.lathe([(4.4, 46), (3, 52), (3, 56)], (0, 0, 0), "white", 12)
+    g.lathe([(8.6 * math.sin(t), 64 - 8.6 * math.cos(t)) for t in (math.pi * i / 12 for i in range(13))], (0, 0, 0), "white", 20)
+    for i in range(3):
+        a = math.radians(90 + i * 120)
+        at = lambda r, z: (r * math.cos(a), r * math.sin(a), z)
+        p.pipe([at(11, 41), at(17, 48), at(19.5, 58), at(17.5, 70), at(11, 80), at(6, 86)], 2.7, "steel", 7, 0.2)
+        p.pipe([at(12.6, 41), at(19.6, 48), at(22.2, 58)], 1.2, "orange", 5, 0.5)
+    ring(p, 20.6, (0, 0, 58), 1.1, "gun", 7, 30)
+    # A tower of glazed insulators at either end, wired to the hall.
+    for side in (-1, 1):
+        x = side * 31
+        p.lathe([(8.6, 6), (8.6, 12), (6.4, 15)], (x, 0, 0), "gun", 8, smooth=False)
+        p.lathe([(3, 14), (2.6, 56)], (x, 0, 0), "dark", 10)
+        for k in range(5):
+            z, r = 19 + k * 8, 8.4 - k * 0.7
+            p.lathe([(2.8, z - 1.8), (r, z - 0.7), (r - 0.2, z + 0.5), (2.8, z + 2)], (x, 0, 0), "glaze", 18, caps=False)
+            if k < 4:
+                g.lathe([(3, z + 2.8), (4.6, z + 3.4), (4.6, z + 4.6), (3, z + 5.2)], (x, 0, 0), "white", 14, caps=False)
+        ring(p, 6.6, (x, 0, 57), 2, "steel", 8, 22)
+        p.lathe([(3, 55), (4.6, 57), (3.4, 60), (0, 61)], (x, 0, 0), "steel", 12)
+        for y in (-3, 3):
+            p.pipe([(x, y, 57), (x - side * 5, y, 53.5), (side * 20.5, y * 1.6, 57)], 0.55, "dark", 5)
+        # Transformers in the four corners, with fins and a pipe to the hall.
+        for y in (-21, 21):
+            p.box((14, 11, 13), (x, y, 12.5), "navy", bevel=0.5)
+            for k in range(6):
+                p.box((0.9, 13.4, 9.6), (x - 5.4 + k * 2.16, y, 12.2), "steel", bevel=0)
+            p.box((10, 7, 1.6), (x, y, 19.6), "gun", bevel=0.3)
+            for k in (-3, 3):
+                p.lathe([(1.5, 20), (1.5, 21.6), (0.9, 22), (1.3, 23.4), (0.7, 24), (1, 25.6), (0, 26.4)], (x + k, y, 0), "glaze", 9)
+            p.pipe([(x - side * 7, y, 11), (side * 19.5, y, 11), (side * 15, y * 0.8, 11)], 1.7, "brass", 8)
+    # A lit bolt over each door: what this is, without a word.
+    bolt = [(1.6, 7.4), (-4.6, -0.9), (-0.9, -0.9), (-2.4, -7.4), (4.6, 1.5), (0.8, 1.5)]
+    for face in (-1, 1):
+        p.box((17, 5, 20), (0, face * 24, 16), "dark", bevel=0.6)
+        p.box((20, 6.4, 1.8), (0, face * 24, 26.8), "orange", bevel=0.3)
+        for k in (-1, 1):
+            p.box((1.6, 6, 20), (k * 9, face * 24, 16), "steel", bevel=0.2)
+        # Turned to be read from outside on both sides.
+        flat = [(-face * u, v) for u, v in bolt]
+        g.loft([[(u, face * 26.4, 16.8 + v) for u, v in flat], [(u, face * 27.6, 16.8 + v) for u, v in flat]], "white")
+    return [p, g]
+
+
+def sea_wave():
+    """A length of breaking wave, 40 long and 30 high, that runs towards +y. Its two ends match, so a row of them is one wave."""
+    p, rng = Prop("SeaWave"), random.Random(8)
+    # Seen from the end, from the water behind it up and over to its foot: how far on, how high.
+    side = [(-34, 0, "seaDeep"), (-25, 5, "seaDeep"), (-17, 12, "seaDeep"), (-10, 20, "seaMid"), (-4, 26, "seaMid"), (2, 29.4, "seaLight"), (8, 29.6, "foam"), (13.5, 26.6, "foam"), (16.4, 21.6, "foam"), (13.6, 21.8, "seaLight"), (9.4, 21, "seaLight"), (5.6, 17, "seaMid"), (4, 11.4, "seaMid"), (5, 5.6, "seaDeep"), (9, 1.8, "foam"), (14, 0, "foam")]
+    # Rounded off between those points.
+    curve = []
+    for k in range(len(side) - 1):
+        q = [Vector(side[min(max(k + d, 0), len(side) - 1)][:2]) for d in (-1, 0, 1, 2)]
+        for t in (0, 0.5):
+            v = 0.5 * (2 * q[1] + (q[2] - q[0]) * t + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * t * t + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * t ** 3)
+            curve.append((v.x, max(v.y, 0), side[k][2]))
+    curve.append(side[-1])
+    steps = 12
+    def at(u, i):
+        # Fuller in some places than in others, and the same at both ends.
+        y, z, _ = curve[i]
+        a = 2 * math.pi * u
+        lift = 1 + 0.07 * math.sin(a) + 0.04 * math.sin(2 * a + 1)
+        lean = (1.8 * math.sin(a + 0.8) + 0.9 * math.sin(3 * a)) * z / 30
+        return ((u - 0.5) * 40, y + lean, z * lift)
+    i = 0
+    while i < len(curve) - 1:
+        j = i + 1
+        while j < len(curve) - 1 and curve[j][2] == curve[i][2]:
+            j += 1
+        bm = bmesh.new()
+        grid = [[bm.verts.new(at(s / steps, k)) for s in range(steps + 1)] for k in range(i, j + 1)]
+        for a, b in zip(grid, grid[1:]):
+            for s in range(steps):
+                bm.faces.new((a[s], a[s + 1], b[s + 1], b[s]))
+        p.add(bm, curve[i][2], 0, True)
+        i = j
+    def lump(x, y, z, r, flat=0.8):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1)
+        for v in bm.verts:
+            v.co = Vector((x + v.co.x * r * 1.25, y + v.co.y * r, z + v.co.z * r * flat)) + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * r * 0.1
+        p.add(bm, "foam", 0, True)
+    # Foam rolling off the lip and boiling along the foot.
+    for k in range(11):
+        u = (k + 0.5) / 11
+        x, y, z = at(u, 16)
+        lump(x, y - 0.6 + rng.uniform(-0.6, 0.6), z + rng.uniform(-0.6, 1.2), rng.uniform(2.1, 3.1))
+        x, y, z = at((u + 0.04) % 1, 28)
+        lump(x * 0.95, y + rng.uniform(-0.6, 2.6), rng.uniform(0.4, 1.6), rng.uniform(2.4, 3.9), 0.75)
+    for k in range(5):
+        x, y, z = at((k + 0.5) / 5, 12)
+        lump(x, y - rng.uniform(0, 5), z - 0.3, rng.uniform(1.6, 2.8), 0.5)
+    return [p]
+
+
 def town_landmarks():
     """A cooling tower, 48 across and 100 high, and a radar dome, 40 across and 62 high."""
     p = Prop("CoolingTower")
@@ -2695,10 +2814,10 @@ def forms():
     return made
 
 
-MAKERS = {"forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+MAKERS = {"sea": (sea_wave,), "power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
+DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "SeaWave": 1.4, "PowerStation": 0.42, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
            "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
@@ -2969,7 +3088,7 @@ else:
         sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sun.data.energy, sun.data.angle = 3.2, 0.03
         sun.rotation_euler = (math.radians(-48), 0, math.radians(-30)); scene.collection.objects.link(sun)
         # The small ones are shown larger than life.
-        places = {"PylonCore": (-150, 0, 0, 1, 0), "SailCore": (-75, 0, 0, 1, 180), "ReactorCore": (0, 0, 0, 1, 0), "LanternCore": (75, 0, 0, 1, 180), "BastionCore": (150, 0, 0, 1, 0), "CoolingTower": (-40, 90, 0, 1, 180), "Radome": (40, 90, 0, 1, 180), "DomeFrame": (0, -300, 0, 0.3, 0), "DomePane": (0, -3000, -900, 0.1, 0), "DomeSill": (-60, -40, 6, 1, 0), "DomeCrown": (90, -90, 10, 0.6, 0), "SeaGate": (0, -50, 0, 1, 0), "CoralBranch": (-34, 20, 0, 1, 0), "CoralFan": (-14, 22, 0, 1, 0), "CoralBrain": (4, 24, 0, 1, 0), "CoralTube": (20, 22, 0, 1, 0), "CoralTable": (38, 20, 0, 1, 0), "KelpTall": (-54, 0, 0, 1, 0), "KelpShort": (54, 20, 0, 1, 0), "ReefRock": (0, 0, 0, 1, 0), "RiftRock": (30, 0, 0, 1, 0), "Vent": (60, -6, 0, 1, 0), "SeaLamp": (-24, 0, 0, 1, 0), "Shipwreck": (-110, -30, 0, 1, 50), "HabPod": (26, -8, 0, 1, 20), "LabFoot": (130, 0, 0, 1, 0), "LabDrum": (130, 0, 13, 1, 0), "LabCap": (130, 0, 53, 1, 0), "PearlCore": (190, -60, 0, 1, 180), "ForgeCore": (-190, -60, 0, 1, 0),
+        places = {"SeaWave": (0, 0, 0, 1, 0), "PowerStation": (0, 0, 0, 1, 0), "PylonCore": (-150, 0, 0, 1, 0), "SailCore": (-75, 0, 0, 1, 180), "ReactorCore": (0, 0, 0, 1, 0), "LanternCore": (75, 0, 0, 1, 180), "BastionCore": (150, 0, 0, 1, 0), "CoolingTower": (-40, 90, 0, 1, 180), "Radome": (40, 90, 0, 1, 180), "DomeFrame": (0, -300, 0, 0.3, 0), "DomePane": (0, -3000, -900, 0.1, 0), "DomeSill": (-60, -40, 6, 1, 0), "DomeCrown": (90, -90, 10, 0.6, 0), "SeaGate": (0, -50, 0, 1, 0), "CoralBranch": (-34, 20, 0, 1, 0), "CoralFan": (-14, 22, 0, 1, 0), "CoralBrain": (4, 24, 0, 1, 0), "CoralTube": (20, 22, 0, 1, 0), "CoralTable": (38, 20, 0, 1, 0), "KelpTall": (-54, 0, 0, 1, 0), "KelpShort": (54, 20, 0, 1, 0), "ReefRock": (0, 0, 0, 1, 0), "RiftRock": (30, 0, 0, 1, 0), "Vent": (60, -6, 0, 1, 0), "SeaLamp": (-24, 0, 0, 1, 0), "Shipwreck": (-110, -30, 0, 1, 50), "HabPod": (26, -8, 0, 1, 20), "LabFoot": (130, 0, 0, 1, 0), "LabDrum": (130, 0, 13, 1, 0), "LabCap": (130, 0, 53, 1, 0), "PearlCore": (190, -60, 0, 1, 180), "ForgeCore": (-190, -60, 0, 1, 0),
                   "SeaScrew": (0, 30, 5, 1, 0), "SeaBus": (-20, 0, 0, 1, 30), "SeaHawk": (18, -4, 0, 1, -28), "SeaScout": (0, 22, 4, 1, 20), "SeaManta": (0, -40, 22, 1, 25), "Maple": (0, 20, 0, 1, 0), "Skylark": (-20, 0, 0, 1, 30), "Gunship": (16, -6, 0, 1, -25), "HeliBlades": (-20, 0, 12.4, 1, 20), "TailBlades": (0, 30, 6, 1, 60), "Drone": (0, 22, 6, 1, 20), "DroneBlades": (8, 28, 4, 1, 20),
                   "TankBody": (-14, 30, 0, 1, 40), "TankTop": (-14, 30, 6.9, 1, 220), "TankGun": (-26, 40, 2, 1, 90), "SiegeTop": (16, 26, 0, 1, 150), "SiegeGun": (30, 30, 2.2, 1, 90),
                   "Bird": (8, 40, 14, 1.2, 40), "BirdWingLeft": (8, 40, 14, 1.2, 40), "BirdWingRight": (8, 40, 14, 1.2, 40), "ReefFish": (0, 40, 14, 1.6, 60), "DartFish": (-6, 40, 15, 1.6, 100), "Turtle": (12, 34, 7, 1, 50), "Ray": (-12, 30, 8, 1, 30), "RayWingLeft": (-12, 30, 8, 1, 30), "RayWingRight": (-12, 30, 8, 1, 30), "Jelly": (0, 34, 8, 1, 0), "Whale": (0, -14, 12, 1, 70), "WhaleTail": (17.85, -20.5, 12, 1, 70),

@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Realm = require(script.Parent.Parent.World.Realm)
 
 local SkyController = {}
@@ -177,7 +177,8 @@ function SkyController:_step(dt: number)
 	local phase = if snapshot then snapshot.phase else "Waiting"
 	if phase == "Active" then
 		local remaining = self._roundController:GetRemainingSeconds()
-		self._wanted = math.clamp(1 - remaining / Config.Round.ActiveSeconds, 0, 1)
+		local whole = RoundLength.For(#((snapshot :: any).coreSnapshots or {}))
+		self._wanted = math.clamp(1 - remaining / whole, 0, 1)
 	elseif phase ~= "Results" then
 		self._wanted = 0
 	end

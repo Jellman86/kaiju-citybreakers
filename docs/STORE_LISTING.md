@@ -48,14 +48,14 @@ Pick your city and defend it from rooftops with your jetpack. Capture and place 
 GOOD TO KNOW
 - Solo play on either side, or up to 6 players (1 kaiju vs up to 4 commanders)
 - 2 maps: Storm Island and The Deep under glass domes
-- Rounds last up to 8 minutes
+- Rounds last up to 10 minutes
 - Phone, tablet, PC and console
 - Open "How to play" in the lobby for a quick picture guide
 ```
 
 Why this replaces the current live description:
 
-- Updates round length from "about 7 minutes" to **up to 8 minutes** (`Config.Round.ActiveSeconds = 480`).
+- Updates round length from "about 7 minutes" to **up to 10 minutes** (`RoundLength`: 8 minutes and 30 seconds for each city).
 - Adds the second map (**The Deep** under glass domes), the third kaiju (**Maelgrim**), **attack subs**, choosing a city, and the four commander weapons (including the **laser pointer** airstrike).
 - Drops the apologetic "early test version" footer, which can discourage clicks on the detail page (*hypothesis*: measure detail-page PTR before and after).
 - Keeps natural sentences with zero keyword lists, zero hashtags, and zero references to third-party films or games.
@@ -159,7 +159,7 @@ Elige tu ciudad y defiéndela desde los tejados con tu jetpack. Captura y coloca
 DATOS ÚTILES
 - Solo en cualquier bando o hasta 6 jugadores (1 kaiju vs hasta 4 comandantes)
 - 2 mapas: Storm Island y The Deep bajo cúpulas de cristal
-- Partidas de hasta 8 minutos
+- Partidas de hasta 10 minutos
 - Móvil, tablet, PC y consola
 - Abre "Cómo jugar" en el lobby para ver la guía visual
 ```
@@ -181,7 +181,7 @@ Escolha sua cidade e defenda os telhados com seu jetpack. Capture e coloque canh
 BOM SABER
 - Solo em qualquer lado ou até 6 jogadores (1 kaiju contra até 4 comandantes)
 - 2 mapas: Storm Island e The Deep sob domos de vidro
-- Partidas de até 8 minutos
+- Partidas de até 10 minutos
 - Celular, tablet, PC e console
 - Abra "Como jogar" no lobby para o guia rápido com imagens
 ```
@@ -203,7 +203,7 @@ Choisis ta ville et défends-la depuis les toits avec ton jetpack. Capture et po
 BON À SAVOIR
 - Solo des deux côtés ou jusqu'à 6 joueurs (1 kaiju vs 4 commandants max)
 - 2 cartes : Storm Island et The Deep sous dômes de verre
-- Manches jusqu'à 8 minutes
+- Manches jusqu'à 10 minutes
 - Mobile, tablette, PC et console
 - Ouvre « Comment jouer » au lobby pour le guide illustré
 ```
@@ -225,7 +225,7 @@ Wähl deine Stadt und verteidige sie per Jetpack von den Dächern. Erobere und b
 GUT ZU WISSEN
 - Solo auf beiden Seiten oder bis zu 6 Spieler (1 Kaiju gegen bis zu 4 Kommandanten)
 - 2 Karten: Storm Island und The Deep unter Glaskuppeln
-- Runden bis 8 Minuten
+- Runden bis 10 Minuten
 - Handy, Tablet, PC und Konsole
 - Schau in der Lobby bei „So geht's“ in die Bildanleitung
 ```
@@ -247,7 +247,7 @@ Scegli la tua città e difendila dai tetti con il jetpack. Cattura e piazza cann
 DA SAPERE
 - Solo su entrambi i lati o fino a 6 giocatori (1 kaiju vs fino a 4 comandanti)
 - 2 mappe: Storm Island e The Deep sotto cupole di vetro
-- Round fino a 8 minuti
+- Round fino a 10 minuti
 - Telefono, tablet, PC e console
 - Apri "Come si gioca" nella lobby per la guida illustrata
 ```
@@ -269,7 +269,7 @@ Wybierz miasto i broń go z dachów z plecakiem odrzutowym. Przejmuj i stawiaj d
 WARTO WIEDZIEĆ
 - Solo po obu stronach albo do 6 osób (1 kaiju kontra do 4 dowódców)
 - 2 mapy: Storm Island i The Deep pod szklanymi kopułami
-- Rundy trwają do 8 minut
+- Rundy trwają do 10 minut
 - Telefon, tablet, PC i konsola
 - Sprawdź „Jak grać” w lobby, by zobaczyć poradnik
 ```
@@ -291,7 +291,7 @@ KOMUTAN OL
 BİLMEN GEREKENLER
 - İki tarafta da tek başına ya da 6 kişiye kadar oyna (1 kaiju, en fazla 4 komutan)
 - 2 harita: Storm Island ve cam kubbeli The Deep
-- Turlar en fazla 8 dakika sürer
+- Turlar en fazla 10 dakika sürer
 - Telefon, tablet, PC ve konsol
 - Kısa resimli rehber için lobide "Nasıl oynanır"a bak
 ```
@@ -313,7 +313,7 @@ Pilih kotamu dan bertahanlah dari atap dengan jetpack. Rebut dan pasang meriam, 
 INFO PENTING
 - Solo di kedua sisi atau hingga 6 pemain (1 kaiju vs hingga 4 komandan)
 - 2 peta: Storm Island dan The Deep di bawah kubah kaca
-- Ronde hingga 8 menit
+- Ronde hingga 10 menit
 - HP, tablet, PC, dan konsol
 - Cek "Cara bermain" di lobi untuk panduan bergambar
 ```
@@ -335,7 +335,7 @@ Storm IslandでBrontideやTectonとして暴れ回り、海底マップ「The De
 プレイ情報
 ・どちら側でもソロOK！最大6人対戦（カイジュウ1対司令官最大4人）
 ・2マップ：Storm Island と海底ガラスドーム都市 The Deep
-・1ラウンド最大8分
+・1ラウンド最大10分
 ・スマホ、タブレット、PC、ゲーム機対応
 ・ロビーの「遊び方」でイラストガイドを確認できます
 ```
@@ -357,7 +357,7 @@ Storm Island에서 Brontide나 Tecton으로 질주하고, 해저 맵 The Deep에
 알아 두기
 - 어느 진영이든 솔로 가능, 최대 6인 플레이(카이주 1 vs 지휘관 최대 4)
 - 2개 맵: Storm Island와 유리 돔 해저 도시 The Deep
-- 라운드 최대 8분
+- 라운드 최대 10분
 - 폰, 태블릿, PC, 콘솔 지원
 - 로비의 '게임 방법'에서 그림 가이드를 볼 수 있어요
 ```

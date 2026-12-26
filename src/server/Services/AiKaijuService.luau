@@ -18,6 +18,7 @@ local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -334,6 +335,13 @@ function AiKaijuService:_indexStructures()
 					end
 				end
 			end
+		end
+	end
+	-- Not something to knock down in passing, or to hide behind.
+	for cityId in self._coreStructureByCity do
+		local station = self._structures[WorldPlan.PowerStationId(cityId)]
+		if station then
+			station.isCore = true
 		end
 	end
 end
@@ -1002,9 +1010,11 @@ function AiKaijuService:_gatherLocalBuildings(
 		})
 	end
 
-	-- Always include living active cores so core radius and height are exact.
+	-- Always include what is to be broken, so that its radius and height are exact.
 	for _, city in cities do
-		local core = self._coreStructureByCity[city.cityId]
+		local core = if city.station
+			then self._structures[city.station.structureId]
+			else self._coreStructureByCity[city.cityId]
 		if core and isStanding(core) and not included[core.id] then
 			included[core.id] = true
 			table.insert(result, {
@@ -1026,6 +1036,7 @@ function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
 		if core.position then
 			local planCity = WorldPlan.CityById(core.cityId)
 			local coreStructure = self._coreStructureByCity[core.cityId]
+			local stationId = WorldPlan.PowerStationId(core.cityId)
 			table.insert(cities, {
 				cityId = core.cityId,
 				position = core.position,
@@ -1035,6 +1046,9 @@ function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
 				coreState = core.state,
 				perk = core.perk,
 				coreStructureId = if coreStructure then coreStructure.id else nil,
+				station = if core.power and self._structures[stationId]
+					then { position = core.power.position, structureId = stationId }
+					else nil,
 				defencePower = self._cityDefenceCache[core.cityId] or 0,
 				commanderCount = self._cityCommandersCache[core.cityId] or 0,
 			})
@@ -1549,7 +1563,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		forward = forward,
 		health = health,
 		maxHealth = body.humanoid.MaxHealth,
-		roundTimeLeft = math.max(0, Config.Round.ActiveSeconds - (now - self._spawnedAt)),
+		roundTimeLeft = math.max(0, RoundLength.For(#cities) - (now - self._spawnedAt)),
 		isBusy = self._beaming or now < self._busyUntil,
 		isStaggered = now < self._staggeredUntil,
 		isSlowed = now < self._slowedUntil,

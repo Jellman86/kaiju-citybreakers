@@ -117,9 +117,14 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		then shops:FindFirstChild(cityId)
 		else nil
 	local corePosition: Vector3? = nil
+	-- The power station while it stands, and then the core.
+	local ward: Vector3? = nil
+	local hasPower = false
 	for _, core in snapshot.coreSnapshots or {} do
 		if core.cityId == cityId then
 			corePosition = core.position
+			hasPower = core.power ~= nil
+			ward = if core.power then core.power.position else core.position
 		end
 	end
 
@@ -241,10 +246,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		hasDriven = self._hasDriven,
 		hasFlown = player:GetAttribute(JetpackRules.UsedAttribute) == true,
 		kaijuSpotted = spotted,
-		kaijuToCore = if report and corePosition
-			then flatDistance(report.position, corePosition)
-			else nil,
-		coreDistance = if corePosition then flatDistance(corePosition, root.Position) else nil,
+		hasPower = hasPower,
+		kaijuToCore = if report and ward then flatDistance(report.position, ward) else nil,
+		coreDistance = if ward then flatDistance(ward, root.Position) else nil,
 		kaijuName = KaijuRoster.Get(snapshot.kaijuKind).name,
 		allyName = if ally then ally.displayName else nil,
 		allyPosition = if ally then ally.position else nil,
@@ -259,6 +263,7 @@ end
 function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.Step, any)
 	local coreName: string? = nil
 	local coreDistance = math.huge
+	local generatorDistance: number? = nil
 	local left, total = 0, 0
 	local standing: { [string]: boolean } = {}
 	for _, core in snapshot.coreSnapshots or {} do
@@ -271,6 +276,9 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 				else math.huge
 			if distance < coreDistance then
 				coreName, coreDistance = core.displayName, distance
+				generatorDistance = if core.power
+					then flatDistance(core.power.position, root.Position)
+					else nil
 			end
 		end
 	end
@@ -339,6 +347,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		coresTotal = total,
 		coreName = coreName,
 		coreDistance = coreDistance,
+		generatorDistance = generatorDistance,
 		shieldSeconds = CoreShield.SecondsLeft(snapshot.shieldsUntil, Workspace:GetServerTimeNow()),
 		settlementName = settlementName,
 		settlementPosition = settlementPosition,

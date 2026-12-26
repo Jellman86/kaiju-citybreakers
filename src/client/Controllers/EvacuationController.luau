@@ -114,7 +114,8 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 	end
 	local damaged = assignedCore ~= nil
 		and assignedCore.state ~= "Destroyed"
-		and assignedCore.health < assignedCore.maxHealth
+		and (assignedCore.power or assignedCore).health
+			< (assignedCore.power or assignedCore).maxHealth
 	-- Nothing to repair, nothing to show.
 	repairBtn.Visible = damaged
 	if not damaged or not assignedCore then
@@ -122,21 +123,24 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 	end
 	local repair = EconomyContract.CoreRepair
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	-- The power station while it stands, because nothing else can be hurt until then.
+	local target = assignedCore.power or assignedCore
+	local what = if assignedCore.power then "REPAIR STATION" else "REPAIR CORE"
 	local wait = (assignedCore.repairReadyAt or 0) - Workspace:GetServerTimeNow()
 	local near = root ~= nil
 		and root:IsA("BasePart")
-		and assignedCore.position ~= nil
-		and (root.Position - assignedCore.position).Magnitude <= repair.MaxDistance
+		and target.position ~= nil
+		and (root.Position - target.position).Magnitude <= repair.MaxDistance
 	local label: string
 	local ready = false
 	if wait > 0 then
 		label = `REPAIR IN {math.ceil(wait)}s`
 	elseif pts < repair.Cost then
-		label = `REPAIR CORE\nNEEDS {repair.Cost} POINTS`
+		label = `{what}\nNEEDS {repair.Cost} POINTS`
 	elseif not near then
-		label = "REPAIR CORE\nGET CLOSER TO IT"
+		label = `{what}\nGET CLOSER TO IT`
 	elseif ControlMode.Get() ~= "OnFoot" then
-		label = "REPAIR CORE\nGET OUT FIRST"
+		label = `{what}\nGET OUT FIRST`
 	else
 		local device = Buttons.Device()
 		local key = if device == "Touch"
@@ -144,7 +148,7 @@ function EvacuationController:_describeRepair(snapshot: RoundSnapshot?)
 			else `{Buttons.Name(
 				if device == "Gamepad" then Enum.KeyCode.DPadLeft else Enum.KeyCode.H
 			)}: `
-		label = `{key}REPAIR CORE\n{repair.Cost} POINTS`
+		label = `{key}{what}\n{repair.Cost} POINTS`
 		ready = true
 	end
 	repairBtn.Active = ready

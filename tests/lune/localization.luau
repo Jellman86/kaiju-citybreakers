@@ -599,7 +599,7 @@ local function report(uncovered: { [string]: boolean })
 end
 
 test("a sentence that is not in the table is noticed", function()
-	assert(isCovered("GET ON A GUN") and isCovered("CORE SHIELDS: 1:15"), "these are in it")
+	assert(isCovered("GET ON A GUN") and isCovered("SAFE FOR: 1:15"), "these are in it")
 	for _, words in { "The bar is empty.", "Press E to open the shop. Pick a hat.", "GET ON A BUS" } do
 		assert(not isCovered(words), `"{words}" is not in the table`)
 	end
@@ -673,6 +673,7 @@ test("every step the guide can give is covered, whatever the state of the game",
 			hasFlown = pick(true, false),
 			kaijuSpotted = pick(true, false),
 			kaijuToCore = pick(100, 400, 3000),
+			hasPower = pick(true, false),
 			coreDistance = pick(50, 900),
 			kaijuName = kind.name,
 			allyName = pick(nil, "Titan Fortress"),
@@ -698,6 +699,7 @@ test("every step the guide can give is covered, whatever the state of the game",
 			coresTotal = 4,
 			coreName = pick(nil, "Arc Power Plant"),
 			coreDistance = pick(150, 900),
+			generatorDistance = pick(nil, 150, 900),
 			shieldSeconds = pick(0, 40),
 			settlementName = pick(nil, "Pinegate"),
 			settlementPosition = somewhere,

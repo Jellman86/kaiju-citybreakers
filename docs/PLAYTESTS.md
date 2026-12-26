@@ -1178,3 +1178,11 @@ Gemini Neon read everything since version 30 and reported seven problems. Each w
 - **Seen working after the fixes:** the largest form's smash hits a commander on foot (500 to 445 health). A gunship with 100 health loses 34 to a smash or thunder and 50 to a quake, charge or whirlpool. A hub helicopter goes down on the second blow and its pilot is thrown clear, alive. Fourteen smashes across three evolutions all landed. A car held while evolving stays held and can be thrown.
 - Three rounds of the heaviest effects at once held 60 frames a second on the Mac, slowest frame 19 ms. That says nothing certain about an iPad.
 - **Not tested:** Skybreaker Pulse against aircraft in play (unit test only), and the computer's kaiju attacking aircraft through a whole round.
+
+## 2026-12-26 — Power stations
+
+- **Operator:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**.
+- **As the kaiju, on Storm Island (iPad layout):** the goal card, countdown, map marks and world marker all lead to the station. It took 15 smashes. The core's shield then went, 40 energy was paid, the message and goal changed to the core, and the core took damage.
+- **Against the computer, in The Deep:** the computer's kaiju reached the city as the opening shield ended, went for the station first, broke it, then broke the core and won. The console stayed free of errors.
+- Stations looked at in Central City and Pearl Haven. A unit test checks that all eight cities have one, clear of the core, the hub, other buildings and the roads.
+- **Not tested:** several players at once, the repair button on a station, real devices, sound, and whether a commander can hold a city for a fair time.

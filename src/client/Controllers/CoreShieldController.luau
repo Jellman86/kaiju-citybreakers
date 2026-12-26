@@ -1,8 +1,9 @@
 --!strict
 
--- The shield over each core while PREPARE lasts: a dome that lights up when it turns
--- a blow away, flickers in its last seconds and bursts when it gives out. The server
--- decides what gets through; this only shows it.
+-- The shield over each core, and the stream of power that feeds it from the city's
+-- power station. A dome lights up when it turns a blow away and bursts when it gives
+-- out. While PREPARE lasts the station has a small one of its own, which flickers in its
+-- last seconds. The server decides what gets through; this only shows it.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -20,8 +22,8 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local BLUE = Color3.fromRGB(64, 198, 255)
 -- Wide enough for a kaiju to see it is standing at the edge of something, and tall
 -- enough to close over the core.
-local WIDTH = 236
-local SUNK = 62
+local CORE = table.freeze({ width = 236, sunk = 62 })
+local STATION = table.freeze({ width = 150, sunk = 34 })
 local RESTING = 0.35
 local STRUCK = -1.2
 local STRUCK_SECONDS = 0.45
@@ -30,15 +32,37 @@ local BURST_SECONDS = 0.7
 -- A kaiju this near when the shield is hit is the one hitting it. Its longest beam
 -- reaches a little less than this.
 local OWN_BLOW = 660
--- Between two looks for a core that has not been streamed in.
+-- Between two looks for a building that has not been streamed in.
 local LOOK_SECONDS = 1
+-- The ball of light on a station, above its foot.
+local SOURCE_HEIGHT = 64
+-- How far the stream of power bows upwards, as a share of its length, and the lumps of
+-- light that run along it: which way they go is which building feeds the other.
+local BOW = 0.42
+local PULSES = 5
+local PULSE_SECONDS = 1.5
+local PULSE_SIZE = 9
+
+-- How far the bolts fly when a station blows, and from how far off that is shown.
+local BLAST_REACH = 95
+local BLAST_SEEN = 1400
 
 type Dome = {
 	part: Part,
+	structureId: string,
 	structure: Model?,
 	lookedAt: number,
 	hits: number,
 	struckAt: number,
+}
+
+type Stream = {
+	holder: Part,
+	beams: { Beam },
+	pulses: { Part },
+	from: Vector3,
+	lift: Vector3,
+	to: Vector3,
 }
 
 local player = Players.LocalPlayer
@@ -51,45 +75,37 @@ function CoreShieldController.new(roundController: any, intelController: any)
 		_roundController = roundController,
 		_intelController = intelController,
 		_domes = {} :: { [string]: Dome },
+		_streams = {} :: { [string]: Stream },
 		_connection = nil :: RBXScriptConnection?,
 	}, CoreShieldController)
 end
 
-local function buildDome(cityId: string): Part?
-	local definition = CityCoreContract.GetDefinition(cityId)
-	local plan = if definition
-		then WorldPlan.Get().buildingById[definition.fallbackStructureId]
-		else nil
-	if not plan then
-		return nil
-	end
+local function lightPart(name: string, shape: Enum.PartType, size: Vector3): Part
 	local part = Instance.new("Part")
-	part.Name = "CoreShield"
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.one * WIDTH
-	part.Position = plan.cframe.Position + Vector3.new(0, WIDTH / 2 - SUNK, 0)
-	part.Material = Enum.Material.ForceField
+	part.Name = name
+	part.Shape = shape
+	part.Size = size
 	part.Color = BLUE
-	part.Transparency = RESTING
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Parent = Workspace
 	return part
 end
 
-local function structureOf(cityId: string): Model?
-	local definition = CityCoreContract.GetDefinition(cityId)
-	if not definition then
-		return nil
-	end
+local function centreOf(structureId: string, look: typeof(CORE)): Vector3?
+	local plan = WorldPlan.Get().buildingById[structureId]
+	return if plan
+		then plan.cframe.Position + Vector3.new(0, look.width / 2 - look.sunk, 0)
+		else nil
+end
+
+local function structureOf(structureId: string): Model?
 	for _, tagged in CollectionService:GetTagged(DestructibleContract.Tag) do
 		if
 			tagged:IsA("Model")
-			and tagged:GetAttribute(DestructibleContract.Attribute.StructureId)
-				== definition.fallbackStructureId
+			and tagged:GetAttribute(DestructibleContract.Attribute.StructureId) == structureId
 		then
 			return tagged
 		end
@@ -112,73 +128,208 @@ local function burst(part: Part)
 	task.delay(BURST_SECONDS, part.Destroy, part)
 end
 
+-- Along the bow from the station to the top of the dome.
+local function alongStream(stream: Stream, share: number): Vector3
+	local a = stream.from:Lerp(stream.from + stream.lift, share)
+	local b = (stream.from + stream.lift):Lerp(stream.to + stream.lift, share)
+	local c = (stream.to + stream.lift):Lerp(stream.to, share)
+	return a:Lerp(b, share):Lerp(b:Lerp(c, share), share)
+end
+
+local function buildStream(cityId: string, coreId: string): Stream?
+	local plans = WorldPlan.Get().buildingById
+	local station, middle = plans[WorldPlan.PowerStationId(cityId)], centreOf(coreId, CORE)
+	if not station or not middle then
+		return nil
+	end
+	local from = station.cframe.Position + Vector3.new(0, SOURCE_HEIGHT, 0)
+	local to = middle + Vector3.new(0, CORE.width / 2, 0)
+	local lift = Vector3.new(0, (to - from).Magnitude * BOW, 0)
+	local holder = lightPart("ShieldPower", Enum.PartType.Block, Vector3.one)
+	holder.Transparency = 1
+	holder.CFrame = CFrame.new(from)
+	local ends = {} :: { Attachment }
+	-- A beam leaves its first end by that end's X axis and comes into the second by its
+	-- own, so one points up and the other down.
+	for index, turn in { math.pi / 2, -math.pi / 2 } do
+		local attachment = Instance.new("Attachment")
+		attachment.CFrame = CFrame.new(if index == 1 then Vector3.zero else to - from)
+			* CFrame.Angles(0, 0, turn)
+		attachment.Parent = holder
+		ends[index] = attachment
+	end
+	local beams = {} :: { Beam }
+	for index, look in { { 15, 0.72, 0.5 }, { 4.5, 0.15, 1 } } do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = ends[1], ends[2]
+		beam.CurveSize0, beam.CurveSize1 = lift.Y, lift.Y
+		beam.Width0, beam.Width1 = look[1], look[1]
+		beam.Transparency = NumberSequence.new(look[2])
+		beam.LightEmission = look[3]
+		beam.LightInfluence = 0
+		beam.Brightness = 2
+		beam.Color =
+			ColorSequence.new(if index == 1 then BLUE else BLUE:Lerp(Color3.new(1, 1, 1), 0.6))
+		beam.FaceCamera = true
+		beam.Segments = 24
+		beam.Parent = holder
+		beams[index] = beam
+	end
+	local pulses = {} :: { Part }
+	for index = 1, PULSES do
+		local pulse = lightPart("Pulse", Enum.PartType.Ball, Vector3.one * PULSE_SIZE)
+		pulse.Material = Enum.Material.Neon
+		pulse.Color = BLUE:Lerp(Color3.new(1, 1, 1), 0.5)
+		pulse.Parent = holder
+		pulses[index] = pulse
+	end
+	holder.Parent = Workspace
+	return { holder = holder, beams = beams, pulses = pulses, from = from, lift = lift, to = to }
+end
+
+local function runStream(stream: Stream, health: number, now: number)
+	local still = player:GetAttribute("ReducedEffects") == true
+	-- It stutters as the station is broken up.
+	local steady = still or math.noise(now * 9, health * 7) * 1.6 + health > 0.1
+	for _, beam in stream.beams do
+		beam.Enabled = steady
+	end
+	for index, pulse in stream.pulses do
+		local share = (now / PULSE_SECONDS + index / PULSES) % 1
+		pulse.CFrame = CFrame.new(alongStream(stream, share))
+		pulse.Transparency = if steady and not still then 0.1 else 1
+	end
+end
+
+-- The dome over one building, made if need be.
+function CoreShieldController:_dome(key: string, structureId: string, look: typeof(CORE)): Dome?
+	local dome: Dome? = self._domes[key]
+	if not dome then
+		local centre = centreOf(structureId, look)
+		if not centre then
+			return nil
+		end
+		local part = lightPart("CoreShield", Enum.PartType.Ball, Vector3.one * look.width)
+		part.Position = centre
+		part.Material = Enum.Material.ForceField
+		part.Transparency = RESTING
+		part.Parent = Workspace
+		local structure = structureOf(structureId)
+		dome = {
+			part = part,
+			structureId = structureId,
+			structure = structure,
+			lookedAt = os.clock(),
+			hits = hitsOn(structure),
+			struckAt = -math.huge,
+		}
+		self._domes[key] = dome
+	end
+	return dome
+end
+
+-- Lights it up for a blow. True when that was this player's own.
+local function strike(dome: Dome): boolean
+	if
+		(not dome.structure or not dome.structure.Parent)
+		and os.clock() - dome.lookedAt > LOOK_SECONDS
+	then
+		-- It may not have been streamed in when the round began.
+		dome.lookedAt = os.clock()
+		dome.structure = structureOf(dome.structureId)
+		dome.hits = hitsOn(dome.structure)
+	end
+	local hits = hitsOn(dome.structure)
+	local isHit = hits > dome.hits
+	dome.hits = hits
+	if not isHit then
+		return false
+	end
+	dome.struckAt = os.clock()
+	Sfx.Play("ShieldHit", dome.part.Position)
+	local character = player.Character
+	return character ~= nil
+		and PlayerRole.IsKaiju(player)
+		and (character:GetPivot().Position - dome.part.Position).Magnitude < OWN_BLOW
+end
+
 function CoreShieldController:_update()
 	local snapshot = self._roundController:GetSnapshot()
+	local isActive = snapshot ~= nil and snapshot.phase == "Active"
 	local now = Workspace:GetServerTimeNow()
-	local left = if snapshot and snapshot.phase == "Active"
-		then CoreShield.SecondsLeft(snapshot.shieldsUntil, now)
-		else 0
-	if left <= 0 then
-		if next(self._domes) then
-			local gaveOut = snapshot ~= nil and snapshot.phase == "Active"
-			for _, dome in self._domes do
-				if gaveOut then
-					burst(dome.part)
-				else
-					dome.part:Destroy()
-				end
-			end
-			table.clear(self._domes)
-			if gaveOut and not PlayerRole.IsSpectator(player) then
-				Sfx.Play("ShieldDown")
-			end
+	local left = if isActive then CoreShield.SecondsLeft(snapshot.shieldsUntil, now) else 0
+	local wanted = {} :: { [string]: boolean }
+	for _, core in if isActive then snapshot.coreSnapshots or {} else {} do
+		local definition = CityCoreContract.GetDefinition(core.cityId)
+		if not definition or core.state == "Destroyed" then
+			continue
 		end
-		return
-	end
-	for _, core in (snapshot :: any).coreSnapshots or {} do
-		local dome = self._domes[core.cityId]
-		if not dome then
-			local part = buildDome(core.cityId)
-			if not part then
+		local coreId = definition.fallbackStructureId
+		for _, over in
+			{
+				{ "core", core.power ~= nil or left > 0 },
+				{ "station", core.power ~= nil and left > 0 },
+			} :: { { any } }
+		do
+			if not over[2] then
 				continue
 			end
-			local structure = structureOf(core.cityId)
-			dome = {
-				part = part,
-				structure = structure,
-				lookedAt = os.clock(),
-				hits = hitsOn(structure),
-				struckAt = -math.huge,
-			}
-			self._domes[core.cityId] = dome
+			local isCore = over[1] == "core"
+			local key = `{over[1]}:{core.cityId}`
+			local dome = self:_dome(
+				key,
+				if isCore then coreId else WorldPlan.PowerStationId(core.cityId),
+				if isCore then CORE else STATION
+			)
+			if not dome then
+				continue
+			end
+			wanted[key] = true
+			if strike(dome) then
+				self._intelController:ShieldHeld(if isCore and core.power then nil else left)
+			end
+			local struck = 1 - math.clamp((os.clock() - dome.struckAt) / STRUCK_SECONDS, 0, 1)
+			local isLast = left < LAST_SECONDS and not (isCore and core.power)
+			local flicker = if isLast then 0.3 * (0.5 + 0.5 * math.sin(now * 14)) else 0
+			dome.part.Transparency = RESTING + (STRUCK - RESTING) * struck + flicker
 		end
-		local structure = dome.structure
-		if
-			(not structure or not structure.Parent)
-			and os.clock() - dome.lookedAt > LOOK_SECONDS
-		then
-			-- It may not have been streamed in when the round began.
-			dome.lookedAt = os.clock()
-			dome.structure = structureOf(core.cityId)
-			dome.hits = hitsOn(dome.structure)
-		end
-		local hits = hitsOn(dome.structure)
-		if hits > dome.hits then
-			dome.struckAt = os.clock()
-			Sfx.Play("ShieldHit", dome.part.Position)
-			local character = player.Character
-			if
-				character
-				and PlayerRole.IsKaiju(player)
-				and (character:GetPivot().Position - dome.part.Position).Magnitude < OWN_BLOW
-			then
-				self._intelController:ShieldHeld(left)
+		if core.power then
+			local stream = self._streams[core.cityId] or buildStream(core.cityId, coreId)
+			if stream then
+				self._streams[core.cityId] = stream
+				wanted[core.cityId] = true
+				runStream(stream, core.power.health / math.max(1, core.power.maxHealth), now)
 			end
 		end
-		dome.hits = hits
-		local struck = 1 - math.clamp((os.clock() - dome.struckAt) / STRUCK_SECONDS, 0, 1)
-		local flicker = if left < LAST_SECONDS then 0.3 * (0.5 + 0.5 * math.sin(now * 14)) else 0
-		dome.part.Transparency = RESTING + (STRUCK - RESTING) * struck + flicker
+	end
+	for cityId, stream in self._streams do
+		if not wanted[cityId] then
+			stream.holder:Destroy()
+			self._streams[cityId] = nil
+			local camera = Workspace.CurrentCamera
+			if
+				isActive
+				and camera
+				and (camera.CFrame.Position - stream.from).Magnitude < BLAST_SEEN
+			then
+				CombatVisuals.PowerBlast(stream.from, BLAST_REACH, BLUE)
+			end
+		end
+	end
+	local gaveOut = false
+	for key, dome in self._domes do
+		if not wanted[key] then
+			self._domes[key] = nil
+			if isActive then
+				gaveOut = true
+				burst(dome.part)
+			else
+				dome.part:Destroy()
+			end
+		end
+	end
+	if gaveOut and not PlayerRole.IsSpectator(player) then
+		Sfx.Play("ShieldDown")
 	end
 end
 
@@ -196,7 +347,11 @@ function CoreShieldController:Destroy()
 	for _, dome in self._domes do
 		dome.part:Destroy()
 	end
+	for _, stream in self._streams do
+		stream.holder:Destroy()
+	end
 	table.clear(self._domes)
+	table.clear(self._streams)
 end
 
 return CoreShieldController

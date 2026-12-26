@@ -417,16 +417,39 @@ end)
 test("a commander far away while the core is hit is told to go back first", function()
 	local state = { factoryOpen = true, kaijuSpotted = true, kaijuToCore = 90, coreDistance = 900 }
 	local step = GuideRules.Commander(commander(state))
-	assert(step.id == "fight" and step.title:find("BACK"), step.title)
+	assert(step.id == "fight" and step.title == "GET TO YOUR CORE", step.title)
 	state.coreDistance = 200
 	step = GuideRules.Commander(commander(state))
 	assert(step.id == "fight" and step.title:find("AT YOUR CORE"), step.title)
 end)
 
-test("the briefing says how long the shields last", function()
+test("a commander defends the power station while it stands", function()
+	local state = { factoryOpen = true, kaijuSpotted = true, kaijuToCore = 90, coreDistance = 900 }
+	state.hasPower = true :: any
+	local step = GuideRules.Commander(commander(state))
+	assert(step.title == "GET TO YOUR POWER STATION", step.title)
+	assert(step.detail:find("YOUR POWER STATION"), step.detail)
+	state.coreDistance = 200
+	step = GuideRules.Commander(commander(state))
+	assert(step.title:find("AT YOUR POWER STATION"), step.title)
+end)
+
+test("the kaiju is sent to the power station first, and to the core when it is down", function()
+	local at = { hasBroken = true, coreDistance = 250, generatorDistance = 330 } :: any
+	assert(GuideRules.Kaiju(kaiju(at)).id == "generator", "the core cannot be hurt yet")
+	at.shieldSeconds = 20
+	assert(GuideRules.Kaiju(kaiju(at)).id ~= "generator", "nor the station, this early")
+	at.shieldSeconds, at.generatorDistance = 0, nil
+	assert(GuideRules.Kaiju(kaiju(at)).id == "core", "the station is down")
+	at.coreDistance, at.generatorDistance, at.coresLeft = 1500, 1400, 2
+	local step = GuideRules.Kaiju(kaiju(at))
+	assert(step.id == "city" and step.detail:find("power station"), step.detail)
+end)
+
+test("the briefing tells both sides about the power stations", function()
 	for _, isKaiju in { true, false } do
 		local said = table.concat(GuideRules.Briefing(isKaiju, 2, "Azure Harbour", "1:15"), " ")
-		assert(said:find("1:15"), said)
+		assert(said:find("power station") and said:find("shield"), said)
 	end
 end)
 
