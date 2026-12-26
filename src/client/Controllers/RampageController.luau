@@ -249,7 +249,7 @@ local function buildChallenge(gui: ScreenGui): Drawn
 		-- Right under the goal line, wherever that is (GuideController).
 		local size = HudScale.Get(0.74)
 		card.Position =
-			UDim2.fromOffset(12, 14 + math.round(104 * size) + math.round(82 * size) + 6)
+			UDim2.fromOffset(12, 14 + math.round(104 * size) + math.round(90 * size) + 6)
 	end
 
 	local goal, progress = "", -1

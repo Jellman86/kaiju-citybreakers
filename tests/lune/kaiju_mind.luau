@@ -907,6 +907,58 @@ runTest("time in the towns is not time in the city", function()
 	assert((mind :: any)._cityStage == "Core", "and still gets to the core")
 end)
 
+-- A city it cannot hurt yet can still hurt it.
+runTest("goes round a city's guns while it is still feeding", function()
+	local mind = KaijuMind.new("perigon", "Beam", makeMindConfig(), 7)
+	local city = makeCity("ArcPowerPlant", Vector3.new(700, 15, 0))
+	local behind, aside = Vector3.new(1400, 15, 0), Vector3.new(0, 15, 1800)
+	local position = Vector3.new(0, 15, 0)
+	mind:Step(makeBaseObs({
+		now = 5,
+		position = position,
+		isYoung = true,
+		cities = { city },
+		towns = {
+			{ id = "Behind", position = behind, standingBuildings = 9 },
+			{ id = "Aside", position = aside, standingBuildings = 9 },
+		},
+	}))
+	assert((mind :: any)._townTargetPos == aside, "walked past the guns")
+
+	-- Guns that fire at it from the city do not call it over either.
+	local house = {
+		id = "house",
+		position = aside + Vector3.new(60, 0, 0),
+		radius = 14,
+		height = 30,
+		isCore = false,
+		cityId = "TownA",
+		health = 24,
+	}
+	local decision: any = nil
+	for now = 6, 20 do
+		decision = mind:Step(makeBaseObs({
+			now = now,
+			position = aside,
+			isYoung = true,
+			cities = { city },
+			towns = { { id = "Aside", position = aside, standingBuildings = 9 } },
+			buildings = { house },
+			threats = {
+				makeThreat("turret:guard", {
+					kind = "Turret",
+					subKind = "Rocket",
+					position = aside + Vector3.new(0, 0, -330),
+					dps = 26,
+					burstDamage = 40,
+					recentlyFiredAtKaiju = true,
+				}),
+			},
+		}))
+	end
+	assert(decision.focusId ~= "turret:guard", "left its meal for a gun")
+end)
+
 -- 9. Simulated full round always makes progress and finishes all cities cleanly.
 runTest("simulated full round ends with progress", function()
 	local cfg = makeMindConfig()

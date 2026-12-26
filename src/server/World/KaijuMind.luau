@@ -283,6 +283,12 @@ local DEFAULT_QUAKE_OUTER = 104
 -- further up for whatever is flying than for a gun on a roof; see AirReach.
 -- As good as another map away.
 local LEFT_TOWN_COST = 20000
+-- And past the guns of a city it is not strong enough for.
+local PAST_GUNS_COST = 6000
+local GUN_REACH = 260
+-- How much of its mind a far-off gun gets while there is a town to be eaten.
+local FEEDING_CALM = 0.3
+local FEEDING_REACH = 150
 local QUAKE_CEILING, QUAKE_AIR_CEILING = 66, 84
 local SMASH_CEILING, SMASH_AIR_CEILING = 35, 50
 local CHARGE_CEILING = 25
@@ -676,6 +682,14 @@ function KaijuMind:_scoreCity(
 	return score
 end
 
+-- Whether the way from one place to another leads within reach of a city's guns.
+local function passesBy(from: Vector3, to: Vector3, city: CityObs): boolean
+	local way = flat(to - from)
+	local middle = flat((city.center or city.position) - from)
+	local along = math.clamp(middle:Dot(way) / math.max(1, way:Dot(way)), 0, 1)
+	return (middle - way * along).Magnitude < finiteNumber(city.radius, 320) + GUN_REACH
+end
+
 function KaijuMind:_planCity(obs: Observation, city: CityObs, position: Vector3, now: number)
 	local cfg = self._cfg
 	self._targetCityId = city.cityId
@@ -711,6 +725,9 @@ function KaijuMind:_planCity(obs: Observation, city: CityObs, position: Vector3,
 				-- Back to one it gave up on only if there is no other.
 				if town.position == self._leftTown then
 					trip += LEFT_TOWN_COST
+				end
+				if obs.isYoung and passesBy(position, town.position, city) then
+					trip += PAST_GUNS_COST
 				end
 				if trip < bestTrip then
 					bestTown = town.position
@@ -1261,6 +1278,9 @@ function KaijuMind:_buildCandidates(
 				math.min(score + (1 - dist / math.max(1, cfg.CommanderNoticeRange)) * 22, soloCap)
 		end
 
+		if obs.isYoung and dist > FEEDING_REACH and threat.kind ~= "Commander" then
+			score *= FEEDING_CALM
+		end
 		if finishingCore and dist > 75 and memory < 90 then
 			score *= 0.5
 		elseif timeCrunch and dist > 95 then

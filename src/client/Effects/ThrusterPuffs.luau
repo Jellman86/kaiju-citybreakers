@@ -42,7 +42,7 @@ local function gasFor(jet: Jet): ParticleEmitter
 	gas.Name = "Gas"
 	gas.Texture = SMOKE
 	gas.Color = ColorSequence.new(GAS)
-	gas.LightEmission = 0.75
+	gas.LightEmission = 0.3
 	gas.LightInfluence = 0.4
 	gas.Enabled = false
 	gas.EmissionDirection = Enum.NormalId.Top
@@ -54,11 +54,11 @@ local function gasFor(jet: Jet): ParticleEmitter
 	gas.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.5),
 		NumberSequenceKeypoint.new(0.4, 2.8),
-		NumberSequenceKeypoint.new(1, 6.2),
+		NumberSequenceKeypoint.new(1, 5),
 	})
 	gas.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.4, 0.45),
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.4, 0.6),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	gas.Parent = jet.mark
@@ -73,7 +73,7 @@ local function puff(jet: Jet, away: Vector3, strength: number)
 	local right = away:Cross(side).Unit
 	jet.mark.CFrame = CFrame.fromMatrix(jet.at.Position, right, away)
 	gas.Speed = NumberRange.new(18 + 26 * strength, 26 + 40 * strength)
-	gas:Emit(if strength > 0.5 then 5 else 3)
+	gas:Emit(if strength > 0.5 then 4 else 2)
 end
 
 -- `push` is how it is being sped up and `turn` how its turning is, both in its own

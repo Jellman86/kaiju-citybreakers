@@ -557,7 +557,7 @@ end
 function GuideController:_build(gui: ScreenGui)
 	local card = Instance.new("Frame")
 	card.Name = "GuideCard"
-	card.Size = UDim2.fromOffset(356, 82)
+	card.Size = UDim2.fromOffset(356, 90)
 	card.Parent = gui
 	self._card = card
 	self._skin = Look.Dress(card, "Main")
@@ -604,7 +604,7 @@ function GuideController:_build(gui: ScreenGui)
 		self:_paint(false)
 	end)
 
-	local bar = Bar.New(card, UDim2.new(0, 78, 1, -15), UDim2.new(1, -98, 0, 6))
+	local bar = Bar.New(card, UDim2.new(0, 78, 1, -17), UDim2.new(1, -98, 0, 6))
 	bar.Set(0, Look.Color.Orange, true)
 	self._bar = bar
 
