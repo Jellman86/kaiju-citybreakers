@@ -12,29 +12,11 @@ local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local WalkControls = require(script.Parent.Parent.WalkControls)
 
 local player = Players.LocalPlayer
 
 local SeatController = {}
-
-local controls: any = nil
-
-local function getControls(): any
-	if controls then
-		return controls
-	end
-	local scripts = player:FindFirstChild("PlayerScripts")
-	local module = scripts and scripts:FindFirstChild("PlayerModule")
-	if module and module:IsA("ModuleScript") then
-		local ok, result = pcall(function()
-			return (require :: any)(module):GetControls()
-		end)
-		if ok then
-			controls = result
-		end
-	end
-	return controls
-end
 
 local walkingDisabled = false
 
@@ -62,7 +44,7 @@ local function sync()
 		or player:GetAttribute(PanelState.Attribute.Play) == true
 		or player:GetAttribute(LobbyContract.Attribute.Watching) ~= nil
 	if holdStill ~= walkingDisabled then
-		local current = getControls()
+		local current = WalkControls.Get()
 		if current then
 			walkingDisabled = holdStill
 			if holdStill then

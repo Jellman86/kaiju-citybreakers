@@ -6,6 +6,7 @@
 local Workspace = game:GetService("Workspace")
 
 local InputKind = require(script.Parent.InputKind)
+local WalkControls = require(script.Parent.WalkControls)
 
 local Driving = {}
 
@@ -36,12 +37,18 @@ function Driving.TurnsWithWheel(): boolean
 	return racing or InputKind.Get() == Enum.PreferredInput.KeyboardAndMouse
 end
 
--- Right and forward, each from -1 to 1. A seat already carries what the keyboard
--- or Roblox's own thumbstick is doing.
+-- Right and forward, each from -1 to 1. Roblox passes its thumbstick and WASD on to
+-- a vehicle seat, but only if the seat was there in the instant the player sat down.
+-- Often it was not, and then the vehicle stood still for the whole ride. So the stick
+-- itself is asked, and the seat only if that cannot be done.
 function Driving.Stick(pad: any, seat: VehicleSeat?): Vector2
 	if InputKind.Get() == Enum.PreferredInput.Gamepad then
 		local value = if pad then pad:Value("drive") else nil
 		return if typeof(value) == "Vector2" then clean(value) else Vector2.zero
+	end
+	local walking = WalkControls.Stick()
+	if walking then
+		return clean(walking)
 	end
 	return if seat then clean(Vector2.new(seat.SteerFloat, seat.ThrottleFloat)) else Vector2.zero
 end

@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **Some rides would not steer on a touch screen or a keyboard.** The vehicle stood still until the player got out and in again. It depended on how fast the seat arrived on their device.
 - Buildings that fell far from the player vanished. They now sink in dust and leave rubble.
 - **Tank shells went somewhere else than they looked like going.** The server flew them dead straight while players saw them drop. A shell now flies a shallow, fast arc to the exact point under the sights, bursts there and hurts what stands close by. Tanks do 34 a shot (26 before) and siege tanks 100 (80 before), and a direct hit from a siege tank slows the kaiju for a moment.
 - The red KAIJU label lay on top of a kaiju that was close and in plain view, and hid its weak spot. It now goes away then.
