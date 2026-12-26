@@ -297,6 +297,90 @@ local Config = {
 		IdleScanAngleDegrees = 42,
 		IdleRestFraction = 0.35,
 		AimLeadBlendRate = 0.45,
+		-- How long an idle gun goes on watching the side it last saw the kaiju on.
+		KaijuMemorySeconds = 12,
+	},
+
+	-- What computer-run units and guns see, hear and tell each other (PerceptionRules).
+	-- All of it is provisional: nobody has played against it yet.
+	Perception = {
+		-- How often each unit looks: about three times a second, never all at once.
+		LookMinSeconds = 0.28,
+		LookMaxSeconds = 0.38,
+		-- Half the width of what a crew sees, in degrees. A scout looks nearly all round.
+		HalfAngleDegrees = 65,
+		ScoutHalfAngleDegrees = 120,
+		-- Seconds to be sure of a kaiju walking past in the middle distance. The rates
+		-- below multiply it, so at the edge of sight it takes about four times as long.
+		NoticeSeconds = 1.6,
+		-- Within this it is noticed from behind as well.
+		NearStuds = 90,
+		NearRate = 2,
+		EdgeRate = 0.45,
+		ConeEdgeRate = 0.55,
+		BehindRate = 0.4,
+		StillRate = 0.6,
+		RunningRate = 1.4,
+		-- A kaiju walks at 46.
+		RunningSpeed = 80,
+		AttackingRate = 1.8,
+		-- For whoever is already looking for it.
+		LookingRate = 1.5,
+		AlertSightShare = 1.15,
+		-- From full to nothing, out of sight.
+		DrainSeconds = 6,
+		CuriousAt = 0.4,
+		SearchAwareness = 0.6,
+		-- Out of sight for this long and it is lost.
+		LoseSeconds = 3.5,
+		LookAroundSeconds = 2.5,
+		SpotSeconds = 8,
+		CuriousSeconds = 26,
+		SearchSeconds = 18,
+		SearchRingStuds = 95,
+		-- Near enough to a spot to have looked at it.
+		TankArrival = 45,
+		AircraftArrival = 150,
+		RadioDelaySeconds = 2.5,
+		RadioRepeatSeconds = 5,
+		RadioStuds = 320,
+		ScoutRadioStuds = 620,
+		-- How far each thing is heard.
+		HearHit = 170,
+		HearFall = 300,
+		HearGun = 260,
+		HearWreck = 240,
+		HearCharge = 200,
+		HearQuake = 340,
+		HearBeam = 380,
+		HearRoar = 560,
+		-- Two noises this close together are one.
+		SameNoiseStuds = 60,
+		MostNoises = 8,
+		-- The kaiju counts as attacking for this long after a noise this near it.
+		AttackingSeconds = 2,
+		AttackingStuds = 200,
+		-- Something that hurts a unit with the kaiju further off than this is its pack.
+		HitStuds = 520,
+		-- Total Destruction: how much is left of a city when all of it turns out.
+		RuinAlarmShare = 0.8,
+		-- Another city helps after an attack has lasted this long, and stops this long
+		-- after the last of it. No more than this many units go, in all.
+		HelpAfterSeconds = 22,
+		FightGapSeconds = 14,
+		HelpMost = 2,
+		-- A unit on patrol stops at a junction and looks about.
+		PatrolPauseMinSeconds = 1.5,
+		PatrolPauseMaxSeconds = 4.5,
+		-- A gun nobody sits at, before its first shot at a kaiju it has just seen: beside
+		-- it and at the end of its range. None if it fired or was hit this recently.
+		GunReactionNearSeconds = 0.5,
+		GunReactionFarSeconds = 2.4,
+		GunReadySeconds = 6,
+		GunHitSeconds = 5,
+		-- The marks over units, on the kaiju's own screen.
+		MarkStuds = 700,
+		MostMarks = 12,
 	},
 
 	Enemies = {
@@ -347,6 +431,8 @@ local Config = {
 		BackoffDurationSeconds = 1.5,
 		SearchSweepDistance = 38,
 		SearchSweepCount = 3,
+		-- How far from where it lives it goes to see what a noise was.
+		InvestigateStuds = 260,
 	},
 
 	Factories = {
@@ -438,8 +524,6 @@ local Config = {
 		FleeSeconds = 5,
 		FleeReplanSeconds = 1.2,
 		FleeSafeDistance = 230,
-		-- How long a sighting keeps tanks waiting on that side of their city.
-		ScreenMemorySeconds = 60,
 		-- A kaiju this near a core is met with everything, standing still.
 		LastStandDistance = 170,
 		RetreatMinHoldSeconds = 3.5,

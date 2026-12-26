@@ -437,6 +437,16 @@ test("the kaiju is sent to the power station first, and to the core when it is d
 	assert(step.id == "city" and step.detail:find("power station"), step.detail)
 end)
 
+test("a kaiju nearing a city is told that it can sneak in", function()
+	for _, isRuin in { false, true } do
+		local at = { hasBroken = true, coresLeft = 2, isRuin = isRuin } :: any
+		at.coreDistance = GuideRules.SneakFrom - 50
+		local step = GuideRules.Kaiju(kaiju(at))
+		assert(step.id == "city" and step.detail:find("see you first"), step.detail)
+		assert(#step.detail <= 104, step.detail)
+	end
+end)
+
 test("a kaiju that has not evolved is sent to a town, never to a city", function()
 	local young = {
 		isYoung = true,

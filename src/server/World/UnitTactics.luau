@@ -1708,7 +1708,10 @@ function UnitTactics.DecideAiCityReinforcement(
 	kaijuSpotted: boolean,
 	homeCombatUnitIds: { string },
 	homeGuardCount: number?,
-	threatMargin: number?
+	threatMargin: number?,
+	-- No more than this many go, those last in the list first. All that can be spared
+	-- when nil.
+	most: number?
 ): (string?, { [string]: boolean })
 	local send: { [string]: boolean } = {}
 	if not kaijuPos or not kaijuSpotted or not isFiniteVec(kaijuPos) then
@@ -1754,7 +1757,8 @@ function UnitTactics.DecideAiCityReinforcement(
 	end
 
 	-- Keep the first `guard` units at home and send the rest to reinforce.
-	for index = guard + 1, #homeCombatUnitIds do
+	local spare = math.min(#homeCombatUnitIds - guard, most or math.huge)
+	for index = #homeCombatUnitIds, #homeCombatUnitIds - spare + 1, -1 do
 		send[homeCombatUnitIds[index]] = true
 	end
 	return threatenedNeighbour.cityId, send

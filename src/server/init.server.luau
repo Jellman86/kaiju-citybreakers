@@ -124,6 +124,7 @@ local factoryService: any = nil
 local transportService: any = nil
 local aiKaijuService: any = nil
 local broodService: any = nil
+local enemyService: any = nil
 local combatService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
@@ -134,10 +135,25 @@ local function damagePoints(damage: number, share: number?): number
 		* (if cityCoreService:IsKaijuYoung() then EconomyContract.YoungKaijuPoints else 1)
 end
 
+-- Everything loud, for whoever is near enough to hear it.
+local function noise(position: Vector3, reach: number)
+	for _, listener in { factoryService, enemyService } do
+		listener:Hear(position, reach)
+	end
+end
+
 local destructionService: any = nil
 destructionService = DestructionService.new(
 	destructionStateRemote,
 	function(player, structure, state)
+		if state ~= "Intact" and not destructionService:IsToppling() then
+			noise(
+				structure:GetPivot().Position,
+				if state == "Collapsed"
+					then Config.Perception.HearFall
+					else Config.Perception.HearHit
+			)
+		end
 		playtestService:RecordStructureState(player, state)
 		if state == "Collapsed" then
 			roundService:RecordStructureCollapsed(player)
@@ -292,7 +308,7 @@ local function rewardVehicleDestroyed()
 	)
 end
 
-local enemyService = EnemyService.new(roundService)
+enemyService = EnemyService.new(roundService)
 local kaijuIntelService = KaijuIntelService.new(roundService)
 factoryService = FactoryService.new(
 	roundService,
@@ -336,7 +352,19 @@ local function releaseControls(player: Player)
 end
 cityCoreService:SetDependencies(destructionService, roundService, releaseControls)
 turretService = TurretService.new(turretFiredRemote, roundService, enemyService)
+turretService:SetWatcherReport(function(alert, noticing)
+	kaijuIntelService:ReportWatchers("Guns", alert, noticing)
+end)
+enemyService:SetWatcherReport(function(alert, noticing)
+	kaijuIntelService:ReportWatchers("Robots", alert, noticing)
+end)
 local modularDestructionService: any = nil
+local function towerNoise(towerId: string, reach: number)
+	local place = modularDestructionService:PlaceOf(towerId)
+	if place then
+		noise(place, reach)
+	end
+end
 modularDestructionService = ModularDestructionService.new(
 	modularChunkRemote,
 	function(towerId, _killerPlayer)
@@ -344,6 +372,7 @@ modularDestructionService = ModularDestructionService.new(
 		if modularDestructionService:IsToppling(towerId) then
 			return
 		end
+		towerNoise(towerId, Config.Perception.HearFall)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback * 3,
@@ -354,6 +383,7 @@ modularDestructionService = ModularDestructionService.new(
 		if modularDestructionService:IsToppling(towerId) then
 			return
 		end
+		towerNoise(towerId, Config.Perception.HearHit)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback,
@@ -395,7 +425,8 @@ turretService:SetCallbacks({
 	onTurretCaptured = function(player, _turretId)
 		economyService:AwardPoints(player, EconomyContract.CaptureRewardPoints)
 	end,
-	onTurretDestroyed = function(_turretId, _model)
+	onTurretDestroyed = function(_turretId, model)
+		noise(model:GetPivot().Position, Config.Perception.HearGun)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.TurretDestroyed,
@@ -589,6 +620,8 @@ local function evolve(evolutionId: string)
 	local character = KaijuLocator.Character()
 	if character then
 		KaijuRig.Grow(character, economyService:GetEvolutions())
+		-- It roars as it grows.
+		noise(character:GetPivot().Position, Config.Perception.HearRoar)
 	end
 	kaijuService:Shelter()
 	cityCoreService:HandleKaijuGrown()

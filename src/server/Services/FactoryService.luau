@@ -15,8 +15,10 @@ local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
+local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
@@ -25,6 +27,7 @@ local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local UnitPilot = require(script.Parent.Parent.World.UnitPilot)
+local UnitSenses = require(script.Parent.Parent.World.UnitSenses)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -48,6 +51,12 @@ local SCOUT_CLEARANCE = 105
 local SCOUT_ORBIT_STEP = 0.35
 local GUNSHIP_CLEARANCE = 48
 local GUNSHIP_ORBIT = 95
+-- How far short of a spot a gunship stops to look at it.
+local GUNSHIP_LOOK_FROM = 90
+-- Tanks this near the one with the best view of the kaiju are in the same fight.
+local SAME_FIGHT_STUDS = 160
+-- Buildings stand a little way outside a city's own circle.
+local PLACE_MARGIN = 60
 local FIELD_REPORT_SECONDS = 1
 local CORE_SCAN_SECONDS = 0.5
 local SQUAD_SLOT_SECONDS = 0.55
@@ -164,6 +173,11 @@ type VehicleRecord = {
 	scoutVisited: { [string]: number },
 	scoutSearchId: string?,
 	lastDamagedAt: number,
+	-- What it knows about the kaiju.
+	lookout: UnitSenses.Lookout,
+	-- On patrol: which way round its route it goes, and until when it stands and looks.
+	patrolStep: number,
+	patrolPauseUntil: number,
 }
 
 type Callbacks = {
@@ -469,6 +483,10 @@ function FactoryService.new(
 	self._nextAiReinforceAt = 0
 	self._squadFocusCounts = {} :: { [string]: number }
 	self._incomingDamage = {} :: { [string]: number }
+	self._senses = UnitSenses.new()
+	-- The attack going on now, wherever it is.
+	self._fight = nil :: PerceptionRules.Fight?
+	self._coreShares = {} :: { [string]: number }
 	return self
 end
 
@@ -688,6 +706,9 @@ end
 
 function FactoryService:_releaseDriver(record: VehicleRecord, moveBesideTank: boolean)
 	local driver = record.driver
+	if driver then
+		self._senses:SetDriven(record.lookout, false, os.clock())
+	end
 	record.driver = nil
 	record.controlAimPoint = nil
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.DriverUserId, 0)
@@ -806,6 +827,7 @@ function FactoryService:_assignDriver(record: VehicleRecord, player: Player, fro
 
 	self:_releasePlayerFromOtherVehicle(player, record)
 	record.driver = player
+	self._senses:SetDriven(record.lookout, true, os.clock())
 	record.controlAimDirection = record.model:GetPivot().LookVector
 	record.controlAimPoint = nil
 	record.controlSequence = 0
@@ -1069,6 +1091,19 @@ function FactoryService:_spawnVehicle(
 	self._nextVehicleOrderIndex += 1
 	local orderIndex = self._nextVehicleOrderIndex
 	local now = os.clock()
+	local isTank = archetype == VehicleContract.Archetype.Tank
+	local isScout = unit.range <= 0
+	local lookout = self._senses:Add(id, {
+		model = model,
+		root = rootPart,
+		eye = Vector3.new(0, if isTank then 5.7 else -1, 0),
+		sight = unit.sight,
+		halfAngle = if isScout
+			then Config.Perception.ScoutHalfAngleDegrees
+			else Config.Perception.HalfAngleDegrees,
+		radio = if isScout then Config.Perception.ScoutRadioStuds else Config.Perception.RadioStuds,
+		seed = orderIndex,
+	}, now)
 	local vehicleRecord: VehicleRecord = {
 		id = id,
 		factoryId = record.id,
@@ -1100,8 +1135,9 @@ function FactoryService:_spawnVehicle(
 		ownerTeam = record.ownerTeam,
 		health = maximumHealth,
 		maxHealth = maximumHealth,
-		route = if archetype == VehicleContract.Archetype.Tank then record.groundRoute else {},
-		routeIndex = 1,
+		route = if isTank then record.groundRoute else {},
+		-- Every tank starts at another junction and every other one goes the other way.
+		routeIndex = 1 + (orderIndex * 3) % math.max(#record.groundRoute, 1),
 		lastShotAt = -math.huge,
 		attackSequence = 0,
 		targetEntityId = "",
@@ -1149,6 +1185,9 @@ function FactoryService:_spawnVehicle(
 		scoutVisited = {},
 		scoutSearchId = nil,
 		lastDamagedAt = -math.huge,
+		lookout = lookout,
+		patrolStep = if orderIndex % 2 == 0 then 1 else -1,
+		patrolPauseUntil = -math.huge,
 	}
 	self._vehicles[id] = vehicleRecord
 	self._squadSlotsDirty = true
@@ -1566,6 +1605,20 @@ function FactoryService:_hasVehicleLineOfSight(record: VehicleRecord, target: Co
 	return result == nil or result.Instance:IsDescendantOf(target.character)
 end
 
+local function isTheKaiju(target: CombatTarget): boolean
+	return target.team == PlayerRole.Kaiju and target.humanoid ~= nil
+end
+
+-- Whether its crew can see this for themselves. The kaiju they have to have noticed
+-- first; robots and hatchlings only have to be in view.
+function FactoryService:_canSee(record: VehicleRecord, target: CombatTarget): boolean
+	if isTheKaiju(target) then
+		local mind = record.lookout.mind
+		return mind.state == "Alert" and mind.isVisible
+	end
+	return self:_hasVehicleLineOfSight(record, target)
+end
+
 local function combatTargetHealth(target: CombatTarget): (number, number)
 	if target.humanoid then
 		return target.humanoid.Health, target.humanoid.MaxHealth
@@ -1599,7 +1652,7 @@ function FactoryService:_selectVehicleTarget(
 	local byId: { [string]: CombatTarget } = {}
 	local candidates: { UnitTactics.CombatTargetInfo } = {}
 	for _, target in self:_getVehicleTargets(record, range) do
-		if self:_hasVehicleLineOfSight(record, target) then
+		if self:_canSee(record, target) then
 			local hp, maxHp = combatTargetHealth(target)
 			byId[target.entityId] = target
 			table.insert(candidates, {
@@ -1610,7 +1663,7 @@ function FactoryService:_selectVehicleTarget(
 				health = hp,
 				maxHealth = maxHp,
 				incomingDamage = self._incomingDamage[target.entityId] or 0,
-				isKaiju = target.team == PlayerRole.Kaiju and target.humanoid ~= nil,
+				isKaiju = isTheKaiju(target),
 				distToCore = self:_nearestCoreDistance(target.rootPart.Position),
 			})
 		end
@@ -1661,6 +1714,7 @@ function FactoryService:_refreshCoreStatuses(now: number)
 	table.clear(self._coreStatuses)
 	table.clear(self._coreStatusByCity)
 
+	local shares = self._coreShares
 	local coreHealthByCity: { [string]: { frac: number, standing: boolean, objective: Vector3? } } =
 		{}
 	for _, core in if self._getCores then self._getCores() else {} do
@@ -1687,7 +1741,66 @@ function FactoryService:_refreshCoreStatuses(now: number)
 		}
 		table.insert(self._coreStatuses, status)
 		self._coreStatusByCity[city.cityId] = status
+		local before = shares[city.cityId]
+		shares[city.cityId] = status.coreHealthFraction
+		if before and status.standing and status.coreHealthFraction < before - 0.0005 then
+			self:_raiseAlarm(status, now)
+		end
 	end
+end
+
+-- What a city is there for is being hit, so all of its units hear of it, wherever they
+-- are. In Total Destruction that is the whole city, and they come once much of it is gone.
+function FactoryService:_raiseAlarm(status: UnitTactics.AiCityStatus, now: number)
+	local fight = self._fight
+	local place = status.objective or status.center
+	if GameMode.IsRuin() then
+		if status.coreHealthFraction > Config.Perception.RuinAlarmShare then
+			return
+		end
+		if fight and fight.placeId == status.cityId then
+			place = fight.position
+		end
+	end
+	self._fight = PerceptionRules.NoteFight(fight, status.cityId, place, now, Config.Perception)
+	for _, record in self._vehicles do
+		if record.health > 0 and record.cityId == status.cityId then
+			self._senses:Tell(record.lookout, place, now)
+		end
+	end
+end
+
+-- The city or town on this map that somewhere is part of.
+local function placeAt(position: Vector3): WorldPlan.CityPlan?
+	local mapId = MapRoster.InPlay().id
+	for _, city in WorldPlan.CitiesOf(mapId) do
+		if ((city.center - position) * HORIZONTAL).Magnitude < city.radius + PLACE_MARGIN then
+			return city
+		end
+	end
+	for _, town in WorldPlan.Get().towns do
+		if
+			town.region == mapId
+			and ((town.center - position) * HORIZONTAL).Magnitude < town.radius + PLACE_MARGIN
+		then
+			return town
+		end
+	end
+	return nil
+end
+
+function FactoryService:_noteFight(position: Vector3, now: number)
+	local place = placeAt(position)
+	if place then
+		self._fight =
+			PerceptionRules.NoteFight(self._fight, place.cityId, position, now, Config.Perception)
+	end
+end
+
+-- Something loud has happened there: a building hit or down, a gun smashed, a roar.
+function FactoryService:Hear(position: Vector3, reach: number)
+	self._senses:Noise(position, reach)
+	self:_noteFight(position, os.clock())
 end
 
 -- What there is to defend in a city right now.
@@ -1696,57 +1809,106 @@ function FactoryService:_objectiveOf(city: WorldPlan.CityPlan): Vector3
 	return if status and status.objective then status.objective else city.corePosition
 end
 
+-- What there is to help: every city, and the town that is being attacked, if it is one.
+function FactoryService:_placesToHelp(fight: PerceptionRules.Fight): { UnitTactics.AiCityStatus }
+	local places = table.clone(self._coreStatuses)
+	if not self._coreStatusByCity[fight.placeId] then
+		local town = placeAt(fight.position)
+		if town and town.cityId == fight.placeId then
+			table.insert(places, {
+				cityId = town.cityId,
+				center = town.center,
+				radius = town.radius,
+				coreHealthFraction = 1,
+				standing = true,
+			})
+		end
+	end
+	return places
+end
+
+-- Once an attack has lasted, the nearest cities the computer runs send a unit or two
+-- between them to where it was last seen. The rest stay at home.
 function FactoryService:_refreshAiReinforcement(now: number)
 	if now < self._nextAiReinforceAt then
 		return
 	end
 	self._nextAiReinforceAt = now + AI_REINFORCE_SECONDS
-	table.clear(self._aiReinforce)
+	local before = self._aiReinforce
+	self._aiReinforce = {}
+	local fight: PerceptionRules.Fight? = self._fight
+	if not fight or not PerceptionRules.NeedsHelp(fight, now, Config.Perception) then
+		return
+	end
 
-	local lastSeen, spotted = self._intelService:GetTracking()
+	local factories = {} :: { FactoryRecord }
 	for _, factory in self._factories do
 		if
 			factory.automatic
 			and factory.state == FactoryContract.State.Captured
 			and factory.ownerTeam == FactoryContract.Team.Human
 		then
-			local combatUnits: { VehicleRecord } = {}
-			for _, vehicle in self._vehicles do
-				if
-					vehicle.factoryId == factory.id
-					and vehicle.health > 0
-					and vehicle.driver == nil
-					and vehicle.unit.range > 0
-				then
-					table.insert(combatUnits, vehicle)
-				end
+			table.insert(factories, factory)
+		end
+	end
+	table.sort(factories, function(a, b)
+		return (a.console - fight.position).Magnitude < (b.console - fight.position).Magnitude
+	end)
+	local places = self:_placesToHelp(fight)
+	local left = Config.Perception.HelpMost
+	for _, factory in factories do
+		if left <= 0 then
+			break
+		end
+		local wasSent = before[factory.cityId]
+		local function isOut(vehicle: VehicleRecord): boolean
+			return wasSent ~= nil and wasSent.sendUnits[vehicle.id] == true
+		end
+		local combatUnits: { VehicleRecord } = {}
+		for _, vehicle in self._vehicles do
+			if
+				vehicle.factoryId == factory.id
+				and vehicle.health > 0
+				and vehicle.driver == nil
+				and vehicle.unit.range > 0
+			then
+				table.insert(combatUnits, vehicle)
 			end
-			-- Keep ground tanks as the home guard first; gunships and spare tanks reinforce.
-			table.sort(combatUnits, function(a, b)
-				local aGround = a.archetype == VehicleContract.Archetype.Tank
-				local bGround = b.archetype == VehicleContract.Archetype.Tank
-				if aGround ~= bGround then
-					return aGround
-				end
-				return a.orderIndex < b.orderIndex
-			end)
-			local unitIds = table.create(#combatUnits) :: { string }
-			for idx, v in combatUnits do
-				unitIds[idx] = v.id
+		end
+		-- The last of these go first: whoever is on the way already, then gunships, then
+		-- the newest tank.
+		table.sort(combatUnits, function(a, b)
+			if isOut(a) ~= isOut(b) then
+				return isOut(b)
 			end
-			local targetCity, sendUnits = UnitTactics.DecideAiCityReinforcement(
-				factory.cityId,
-				self._coreStatuses,
-				lastSeen,
-				spotted,
-				unitIds,
-				Config.Factories.AiHomeGuardCount,
-				Config.Factories.AiNeighbourThreatMargin
-			)
-			self._aiReinforce[factory.cityId] = {
-				targetCityId = targetCity,
-				sendUnits = sendUnits,
-			}
+			local aGround = a.archetype == VehicleContract.Archetype.Tank
+			local bGround = b.archetype == VehicleContract.Archetype.Tank
+			if aGround ~= bGround then
+				return aGround
+			end
+			return a.orderIndex < b.orderIndex
+		end)
+		local unitIds = table.create(#combatUnits) :: { string }
+		for index, vehicle in combatUnits do
+			unitIds[index] = vehicle.id
+		end
+		local targetCity, sendUnits = UnitTactics.DecideAiCityReinforcement(
+			factory.cityId,
+			places,
+			fight.position,
+			true,
+			unitIds,
+			Config.Factories.AiHomeGuardCount,
+			Config.Factories.AiNeighbourThreatMargin,
+			left
+		)
+		self._aiReinforce[factory.cityId] = {
+			targetCityId = targetCity,
+			sendUnits = sendUnits,
+		}
+		for id in sendUnits do
+			left -= 1
+			self._senses:Tell(self._vehicles[id].lookout, fight.position, now)
 		end
 	end
 end
@@ -1775,8 +1937,10 @@ function FactoryService:_refreshSquadSlots(kaijuPos: Vector3, now: number)
 			and record.preservationState == "Fighting"
 			and not record.dodgeActive
 		then
-			local goal = self:_kaijuGoal(record, TANK_DEFENCE_REACH)
-			if goal then
+			local goal = if self:_isInvestigating(record)
+				then nil
+				else self:_kaijuGoal(record, TANK_DEFENCE_REACH)
+			if goal and ((goal - kaijuPos) * HORIZONTAL).Magnitude < SAME_FIGHT_STUDS then
 				table.insert(slotUnits, {
 					id = record.id,
 					position = record.rootPart.Position,
@@ -2046,8 +2210,9 @@ function FactoryService:_flee(
 	now: number,
 	thinking: boolean
 ): boolean
-	local kaijuPos, spotted, velocity = self._intelService:GetTracking()
-	if not kaijuPos or not spotted then
+	local mind = record.lookout.mind
+	local kaijuPos, velocity = mind.place, mind.heading
+	if not kaijuPos or mind.state ~= "Alert" then
 		record.fleeUntil = -math.huge
 		return false
 	end
@@ -2097,24 +2262,32 @@ function FactoryService:_flee(
 	return true
 end
 
--- Forms each city's waiting tanks up on the side the kaiju was last seen.
+-- Tanks that know of the kaiju, but too far from their city to go after it, form up on
+-- the side it is on.
 function FactoryService:_refreshScreens(now: number)
 	if now < self._nextScreenAt then
 		return
 	end
 	self._nextScreenAt = now + SCREEN_SECONDS
-	local lastSeen, _, _, seenAgo = self._intelService:GetTracking()
 	local waiting = {} :: { [string]: { UnitTactics.ScreenUnit } }
+	local lastSeen = {} :: { [string]: { place: Vector3, at: number } }
 	for _, record in self._vehicles do
+		local mind = record.lookout.mind
+		local place = mind.place
 		if
 			record.archetype == VehicleContract.Archetype.Tank
 			and record.health > 0
 			and not record.driver
 			and record.preservationState == "Fighting"
-			and lastSeen
-			and seenAgo < Config.Factories.ScreenMemorySeconds
+			and mind.state ~= "Patrol"
+			and place
 			and not self:_kaijuGoal(record, TANK_DEFENCE_REACH)
 		then
+			local at = math.max(mind.seenAt, mind.stateAt)
+			local latest = lastSeen[record.cityId]
+			if not latest or at > latest.at then
+				lastSeen[record.cityId] = { place = place, at = at }
+			end
 			local units = waiting[record.cityId] or {}
 			waiting[record.cityId] = units
 			table.insert(units, {
@@ -2130,11 +2303,11 @@ function FactoryService:_refreshScreens(now: number)
 	end
 	for cityId, units in waiting do
 		local city = WorldPlan.CityById(cityId)
-		if city and lastSeen then
+		if city then
 			local slots = UnitTactics.AssignScreenSlots(
 				city.center,
 				city.radius,
-				lastSeen,
+				lastSeen[cityId].place,
 				units,
 				RoadNavigator.NodesNear(city.center, 0, city.radius + 60, math.huge),
 				Config.Factories.SlotMinimumSeparation
@@ -2172,6 +2345,20 @@ function FactoryService:_collectScoutSettlements(): { UnitTactics.SearchSettleme
 	return settlements
 end
 
+-- Last sighting, whether it is in view, which way it was going and how long ago. A
+-- commander's scout is told what is on the commander's map, as finding the kaiju is what
+-- they built it for. A city's own goes by what it has seen or heard itself.
+function FactoryService:_scoutReport(
+	record: VehicleRecord,
+	now: number
+): (Vector3?, boolean, Vector3, number)
+	if record.ownerUserId > 0 then
+		return self._intelService:GetTracking()
+	end
+	local mind = record.lookout.mind
+	return mind.place, mind.state == "Alert", mind.heading, math.max(0, now - mind.seenAt)
+end
+
 function FactoryService:_steerScout(
 	record: VehicleRecord,
 	ignore: { Instance },
@@ -2180,7 +2367,7 @@ function FactoryService:_steerScout(
 	thinking: boolean
 )
 	local position: Vector3 = record.rootPart.Position
-	local lastSeen, spotted, kaijuVelocity, seenAgo = self._intelService:GetTracking()
+	local lastSeen, spotted, kaijuVelocity, seenAgo = self:_scoutReport(record, now)
 	local hurtRecently = (now - record.lastDamagedAt) < Config.Factories.ScoutHurtMemorySeconds
 
 	if record.dodgeActive and record.dodgeGoal then
@@ -2253,6 +2440,7 @@ function FactoryService:_steerScout(
 		if arrived and record.scoutSearchId then
 			record.scoutVisited[record.scoutSearchId] = now
 		end
+		record.lookout.hasArrived = arrived
 		if not record.searchGoal or arrived or thinking then
 			if not record.searchGoal or arrived then
 				local goal, goalId = UnitTactics.ChooseScoutSearchGoal(
@@ -2276,6 +2464,8 @@ function FactoryService:_steerScout(
 		end
 	end
 
+	record.searchGoal = nil
+	record.scoutSearchId = nil
 	local city = WorldPlan.CityById(record.cityId)
 	UnitPilot.Fly(record.pilot, {
 		center = if city then city.center else position,
@@ -2284,28 +2474,59 @@ function FactoryService:_steerScout(
 	}, ignore, dt)
 end
 
--- The kaiju's position, if this unit's orders (or neighbour aid) are to go to it.
+-- Where this unit believes the kaiju is, if it is its business to go there: near its own
+-- city, on the way to help another, or under orders to attack. With those orders and
+-- nothing seen yet, it sets out for the last sighting on its commander's map.
 function FactoryService:_kaijuGoal(record: VehicleRecord, reach: number): Vector3?
-	local lastSeen, spotted = self._intelService:Get()
-	if not lastSeen then
-		return nil
+	local mind = record.lookout.mind
+	local place = if mind.state == "Patrol" then nil else mind.place
+	local isStrike = self:_orderFor(record) == UnitContract.Order.Strike
+	if place then
+		local reinforce = self._aiReinforce[record.cityId]
+		if isStrike or (reinforce and reinforce.sendUnits[record.id]) then
+			return place
+		end
+		local city = WorldPlan.CityById(record.cityId)
+		if city and ((place - city.center) * HORIZONTAL).Magnitude < city.radius + reach then
+			return place
+		end
 	end
-	if self:_orderFor(record) == UnitContract.Order.Strike then
-		return lastSeen
-	end
-	local reinforce = self._aiReinforce[record.cityId]
-	if spotted and reinforce and reinforce.targetCityId and reinforce.sendUnits[record.id] then
-		return lastSeen
-	end
-	local city = WorldPlan.CityById(record.cityId)
-	if
-		spotted
-		and city
-		and ((lastSeen - city.center) * HORIZONTAL).Magnitude < city.radius + reach
-	then
+	if isStrike then
+		local lastSeen = self._intelService:Get()
 		return lastSeen
 	end
 	return nil
+end
+
+-- It has a place to look at, but has not found the kaiju there yet.
+function FactoryService:_isInvestigating(record: VehicleRecord): boolean
+	local state = record.lookout.mind.state
+	return state == "Curious" or state == "Searching"
+end
+
+function FactoryService:_spotToLookAt(record: VehicleRecord, goal: Vector3): Vector3
+	return PerceptionRules.SearchSpot(record.lookout.mind, record.orderIndex, Config.Perception)
+		or goal
+end
+
+-- Where the ones who are fighting the kaiju see it, by whoever saw it last.
+function FactoryService:_frontLine(): Vector3?
+	local place: Vector3? = nil
+	local seenAt = -math.huge
+	local hasStrikers = false
+	for _, record in self._vehicles do
+		if record.health > 0 and record.driver == nil then
+			local mind = record.lookout.mind
+			if mind.state == "Alert" and mind.place and mind.seenAt > seenAt then
+				place, seenAt = mind.place, mind.seenAt
+			end
+			hasStrikers = hasStrikers or self:_orderFor(record) == UnitContract.Order.Strike
+		end
+	end
+	if not place and hasStrikers then
+		place = self._intelService:Get()
+	end
+	return place
 end
 
 function FactoryService:_steerGunship(
@@ -2340,6 +2561,26 @@ function FactoryService:_steerGunship(
 	end
 
 	local goal = self:_kaijuGoal(record, GUNSHIP_DEFENCE_REACH)
+	if goal and self:_isInvestigating(record) then
+		record.gunshipPlan = nil
+		local position: Vector3 = record.rootPart.Position
+		local spot = self:_spotToLookAt(record, goal)
+		local offset = (position - spot) * HORIZONTAL
+		-- Stops in the air to stare at something it is not sure of yet.
+		local isStaring = record.lookout.mind.isVisible
+		UnitPilot.FlyTo(
+			record.pilot,
+			if isStaring or offset.Magnitude < GUNSHIP_LOOK_FROM
+				then position
+				else spot + offset.Unit * GUNSHIP_LOOK_FROM,
+			GUNSHIP_CLEARANCE + (record.orderIndex % 3) * 10,
+			spot,
+			ignore,
+			dt
+		)
+		record.lookout.hasArrived = offset.Magnitude < Config.Perception.AircraftArrival
+		return
+	end
 	if goal then
 		if thinking or not record.gunshipPlan then
 			local plan, nextState = UnitTactics.StepGunshipPass(
@@ -2378,7 +2619,10 @@ function FactoryService:_steerGunship(
 	local city = WorldPlan.CityById(record.cityId)
 	local flight: UnitPilot.Flight = {
 		center = if city then city.center else record.rootPart.Position,
-		radius = if city then city.radius * 0.6 else GUNSHIP_ORBIT,
+		-- Each on a circle of its own.
+		radius = if city
+			then city.radius * (0.45 + 0.17 * (record.orderIndex % 3))
+			else GUNSHIP_ORBIT,
 		clearance = GUNSHIP_CLEARANCE + (record.orderIndex % 3) * 10,
 		face = if target then target.rootPart.Position else nil,
 	}
@@ -2401,6 +2645,29 @@ function FactoryService:_collectStrikeAllyPositions(record: VehicleRecord): { Ve
 		end
 	end
 	return allies
+end
+
+-- Drives over to look at a spot, and stops to stare at anything it is not sure of yet.
+function FactoryService:_tankLooks(
+	record: VehicleRecord,
+	spot: Vector3,
+	others: { Model },
+	dt: number,
+	now: number
+)
+	record.holding = false
+	record.slotPosition = nil
+	record.shouldRally = false
+	if record.lookout.mind.isVisible then
+		UnitPilot.Face(record.pilot, spot, others, dt)
+		return
+	end
+	-- It may not be able to get any nearer than the end of the street.
+	record.lookout.hasArrived =
+		UnitPilot.Drive(record.pilot, spot, Config.Perception.TankArrival, others, dt, now)
+	if record.lookout.hasArrived then
+		UnitPilot.Face(record.pilot, spot, others, dt)
+	end
 end
 
 function FactoryService:_steerTank(
@@ -2434,6 +2701,11 @@ function FactoryService:_steerTank(
 		if parked and goal then
 			UnitPilot.Face(record.pilot, goal, others, dt)
 		end
+		return
+	end
+
+	if goal and self:_isInvestigating(record) then
+		self:_tankLooks(record, self:_spotToLookAt(record, goal), others, dt, now)
 		return
 	end
 
@@ -2550,17 +2822,15 @@ function FactoryService:_steerTank(
 	record.holding = false
 	local screenSlot = record.screenSlot
 	if screenSlot then
-		if UnitPilot.Drive(record.pilot, screenSlot, 18, others, dt, now) then
-			local lastSeen = self._intelService:Get()
-			if lastSeen then
-				UnitPilot.Face(record.pilot, lastSeen, others, dt)
-			end
+		local place = record.lookout.mind.place
+		if UnitPilot.Drive(record.pilot, screenSlot, 18, others, dt, now) and place then
+			UnitPilot.Face(record.pilot, place, others, dt)
 		end
 		return
 	end
-	-- On patrol, keep moving smoothly along the city route even if skirmishing.
+	-- On patrol round the city, with a stop at each junction to look about.
 	local node = record.route[record.routeIndex]
-	if not node then
+	if not node or now < record.patrolPauseUntil then
 		return
 	end
 	if
@@ -2573,7 +2843,12 @@ function FactoryService:_steerTank(
 			now
 		)
 	then
-		record.routeIndex = record.routeIndex % #record.route + 1
+		record.routeIndex = (record.routeIndex - 1 + record.patrolStep) % #record.route + 1
+		record.patrolPauseUntil = now
+			+ self._random:NextNumber(
+				Config.Perception.PatrolPauseMinSeconds,
+				Config.Perception.PatrolPauseMaxSeconds
+			)
 	end
 end
 
@@ -2979,7 +3254,6 @@ function FactoryService:_stepVehicle(
 	record: VehicleRecord,
 	field: { ground: { Model }, ignore: { Instance } },
 	threat: CombatService.KaijuThreat?,
-	kaijuPos: Vector3?,
 	dt: number,
 	now: number
 )
@@ -2994,9 +3268,15 @@ function FactoryService:_stepVehicle(
 		return
 	end
 	self:_followOwner(record)
+	self._senses:Look(record.lookout, now)
+	local mind = record.lookout.mind
+	if mind.state == "Alert" and mind.isVisible and mind.place then
+		self:_noteFight(mind.place, now)
+	end
 	-- Dodge evaluation is pure math (zero raycasts), so running it at 10 Hz gives
-	-- crisp human-like 0.4..0.8 s reaction timing.
-	self:_updateDodge(record, threat, now)
+	-- crisp human-like 0.4..0.8 s reaction timing. Nobody dodges what they have not seen
+	-- coming.
+	self:_updateDodge(record, if mind.state == "Patrol" then nil else threat, now)
 
 	local thinking = now >= record.nextThinkAt
 	if thinking then
@@ -3005,7 +3285,7 @@ function FactoryService:_stepVehicle(
 				Config.Factories.DecisionIntervalMinSeconds,
 				Config.Factories.DecisionIntervalMaxSeconds
 			)
-		self:_updatePreservation(record, kaijuPos, now)
+		self:_updatePreservation(record, if mind.state == "Patrol" then nil else mind.place, now)
 	end
 
 	if record.unit.range <= 0 then
@@ -3014,7 +3294,11 @@ function FactoryService:_stepVehicle(
 	end
 
 	local target = record.cachedTarget
-	if thinking or not isTargetStillValid(target, record.rootPart.Position, record.unit.range) then
+	if
+		thinking
+		or not isTargetStillValid(target, record.rootPart.Position, record.unit.range)
+		or (target and isTheKaiju(target) and not self:_canSee(record, target))
+	then
 		target = self:_selectVehicleTarget(record, record.unit.range, now)
 		record.cachedTarget = target
 	end
@@ -3214,8 +3498,11 @@ function FactoryService:Damage(vehicleId: string, amount: number): boolean
 	end
 	record.health = math.max(0, record.health - amount)
 	record.lastDamagedAt = os.clock()
+	self._senses:Hit(record.lookout, record.lastDamagedAt)
 	setAttributeIfChanged(record.model, VehicleContract.Attribute.Health, record.health)
 	if record.health <= 0 then
+		self._senses:Remove(vehicleId)
+		self._senses:Noise(record.rootPart.Position, Config.Perception.HearWreck)
 		self:_disconnectVehicle(record)
 		if record.ownerTeam == FactoryContract.Team.Human and self._callbacks then
 			self._callbacks.onVehicleDestroyed()
@@ -3251,6 +3538,10 @@ function FactoryService:_clearRuntime()
 	table.clear(self._aiReinforce)
 	table.clear(self._squadFocusCounts)
 	table.clear(self._incomingDamage)
+	table.clear(self._coreShares)
+	self._fight = nil
+	self._senses:Clear()
+	self._intelService:ReportWatchers("Units", 0, 0)
 	self._squadSlotsDirty = true
 	for id, record in self._vehicles do
 		self._vehicles[id] = nil
@@ -3307,6 +3598,8 @@ function FactoryService:GetLookouts(): { { name: string, position: Vector3, sigh
 end
 
 function FactoryService:_step(dt: number, now: number)
+	local threat = CombatService.GetActiveThreat()
+	self._senses:Begin(threat, now)
 	self:_refreshCoreStatuses(now)
 	self:_refreshAiReinforcement(now)
 	self:_handOver()
@@ -3356,16 +3649,16 @@ function FactoryService:_step(dt: number, now: number)
 		end
 	end
 
-	local lastSeen = self._intelService:Get()
-	if lastSeen then
-		self:_refreshSquadSlots(lastSeen, now)
+	local front = self:_frontLine()
+	if front then
+		self:_refreshSquadSlots(front, now)
 	end
 	self:_refreshScreens(now)
 	self:_repairUnits(now)
-	local threat = CombatService.GetActiveThreat()
 	for _, record in self._vehicles do
-		self:_stepVehicle(record, field, threat, lastSeen, dt, now)
+		self:_stepVehicle(record, field, threat, dt, now)
 	end
+	self._intelService:ReportWatchers("Units", self._senses:Count())
 	if now >= self._nextFieldReportAt then
 		self._nextFieldReportAt = now + FIELD_REPORT_SECONDS
 		self:_reportField()

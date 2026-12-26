@@ -10,10 +10,10 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local GunBody = require(script.Parent.Parent.World.GunBody)
 local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
-local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
@@ -59,6 +59,11 @@ type TurretRecord = {
 	targetUserId: number,
 	targetEntityId: string,
 	targetAcquiredAt: number,
+	-- How long whoever works it takes to lay on what it is aiming at.
+	reactSeconds: number,
+	-- Where it last saw the kaiju itself, and when.
+	kaijuPlace: Vector3?,
+	kaijuSeenAt: number,
 	health: number,
 	maxHealth: number,
 	tier: number,
@@ -375,6 +380,7 @@ function TurretService:_clearTarget(record: TurretRecord, keepAimPose: boolean?)
 	record.targetUserId = 0
 	record.targetEntityId = ""
 	record.targetAcquiredAt = 0
+	record.reactSeconds = 0
 	if not record.pilot then
 		setAttributeIfChanged(record.model, TurretContract.Attribute.Ready, false)
 	end
@@ -435,6 +441,8 @@ function TurretService:_reset(record: TurretRecord)
 	self:_clearTarget(record)
 	self:_releasePilot(record, false)
 	record.lastShotAt = -math.huge
+	record.kaijuPlace = nil
+	record.kaijuSeenAt = -math.huge
 	record.shotSequence = 0
 	record.stunnedUntil = 0
 	setAttributeIfChanged(record.model, TurretContract.Attribute.StunnedUntil, 0)
@@ -890,6 +898,9 @@ function TurretService:_register(instance: Instance)
 		targetUserId = 0,
 		targetEntityId = "",
 		targetAcquiredAt = 0,
+		reactSeconds = 0,
+		kaijuPlace = nil,
+		kaijuSeenAt = -math.huge,
 		health = Config.Turrets.MaximumHealth,
 		maxHealth = Config.Turrets.MaximumHealth,
 		tier = 1,
@@ -1365,6 +1376,10 @@ function TurretService:_findTarget(
 	return byId[chosenId], positionsById[chosenId]
 end
 
+local function isTheKaiju(target: TargetEntry): boolean
+	return target.team == PlayerRole.Kaiju and target.humanoid ~= nil
+end
+
 function TurretService:_acquireTarget(
 	record: TurretRecord,
 	target: TargetEntry,
@@ -1374,6 +1389,16 @@ function TurretService:_acquireTarget(
 	record.targetUserId = target.userId
 	record.targetEntityId = target.id
 	record.targetAcquiredAt = now
+	-- Its own crew needs a moment for a kaiju that has only just come into view.
+	record.reactSeconds = if isTheKaiju(target)
+		then PerceptionRules.GunReaction(
+			(targetPosition - record.muzzle.Position).Magnitude,
+			record.profile.Range,
+			now - record.lastShotAt,
+			now - record.lastHitAt,
+			Config.Perception
+		)
+		else 0
 	setAttributeIfChanged(record.model, TurretContract.Attribute.TargetUserId, target.userId)
 	setAttributeIfChanged(
 		record.model,
@@ -1395,7 +1420,7 @@ function TurretService:_acquireTarget(
 		origin = record.muzzle.Position,
 		targetUserId = target.userId,
 		targetPosition = targetPosition,
-		lockSeconds = record.profile.TargetLockSeconds,
+		lockSeconds = math.max(record.profile.TargetLockSeconds, record.reactSeconds),
 	})
 end
 
@@ -1759,7 +1784,6 @@ function TurretService:_tryFire(
 	record: TurretRecord,
 	targets: { TargetEntry },
 	incomingDamage: { [string]: number },
-	lastSeenKaiju: Vector3?,
 	now: number
 )
 	if record.pilot and not self:_isPilotValid(record) then
@@ -1797,7 +1821,10 @@ function TurretService:_tryFire(
 			record.restDirection,
 			record.seed,
 			now,
-			lastSeenKaiju,
+			-- It looks where it last saw the kaiju itself, for a while.
+			if now - record.kaijuSeenAt < Config.Turrets.KaijuMemorySeconds
+				then record.kaijuPlace
+				else nil,
 			{
 				scanIntervalSeconds = Config.Turrets.IdleScanIntervalSeconds,
 				scanAngleDegrees = Config.Turrets.IdleScanAngleDegrees,
@@ -1814,6 +1841,10 @@ function TurretService:_tryFire(
 		end
 		return
 	end
+	if isTheKaiju(target) then
+		record.kaijuPlace = targetPosition
+		record.kaijuSeenAt = now
+	end
 	local desiredAim = self:_computeAimPoint(record, target, targetPosition, false)
 	local smoothedAim = self:_smoothAim(record, desiredAim)
 	if target.id ~= record.targetEntityId then
@@ -1829,6 +1860,8 @@ function TurretService:_tryFire(
 			then not isReady
 			else now - record.targetAcquiredAt < record.profile.TargetLockSeconds
 	then
+		return
+	elseif now - record.targetAcquiredAt < record.reactSeconds then
 		return
 	end
 	setAttributeIfChanged(
@@ -2137,6 +2170,19 @@ function TurretService:ClearRound()
 	end
 end
 
+-- What a gun with nobody at it knows of the kaiju, as the units show it.
+local function awarenessOf(record: TurretRecord, now: number): (PerceptionRules.State, number)
+	if record.pilot or record.kaijuSeenAt ~= now then
+		return "Patrol", 0
+	end
+	local elapsed = now - record.targetAcquiredAt
+	if elapsed >= record.reactSeconds then
+		return "Alert", 1
+	end
+	return "Curious",
+		math.min(0.9, PerceptionRules.Rounded(0.2 + 0.8 * elapsed / record.reactSeconds))
+end
+
 function TurretService:_stepPerception(dt: number, now: number)
 	local roster = getRoster()
 	local targets = self:_getTargets(roster)
@@ -2147,14 +2193,33 @@ function TurretService:_stepPerception(dt: number, now: number)
 			incomingDamage[tid] = (incomingDamage[tid] or 0) + projectile.expectedDamage
 		end
 	end
-	local intel = KaijuIntel.Read()
-	local lastSeenKaiju = if intel then intel.position else nil
+	local isPlayers = KaijuLocator.Ai() == nil
+	local alert, noticing = 0, 0
 	for _, record in self._records do
 		self:_updateCapture(record, roster, dt)
-		self:_tryFire(record, targets, incomingDamage, lastSeenKaiju, now)
+		self:_tryFire(record, targets, incomingDamage, now)
+		local state, awareness = awarenessOf(record, now)
+		if state == "Alert" then
+			alert += 1
+		else
+			noticing = math.max(noticing, awareness)
+		end
+		-- Only a player who is the kaiju has any use for the mark.
+		if isPlayers then
+			setAttributeIfChanged(record.model, PerceptionRules.Attribute.Awareness, awareness)
+			setAttributeIfChanged(record.model, PerceptionRules.Attribute.State, state)
+		end
 		-- A gun is safe to work on again some time after the last hit.
 		self:_syncPrompts(record)
 	end
+	if self._reportWatchers then
+		self._reportWatchers(alert, noticing)
+	end
+end
+
+-- Told how many guns have the kaiju in their sights, and how near the next is to it.
+function TurretService:SetWatcherReport(report: (alert: number, noticing: number) -> ())
+	self._reportWatchers = report
 end
 
 function TurretService:Start()

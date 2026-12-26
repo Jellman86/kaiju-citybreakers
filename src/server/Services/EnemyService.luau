@@ -9,9 +9,12 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+local UnitSenses = require(script.Parent.Parent.World.UnitSenses)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
 
 export type Target = {
@@ -76,6 +79,8 @@ type EnemyRecord = {
 	pathBlockedConnection: RBXScriptConnection?,
 	lastProgressAt: number,
 	lastProgressPosition: Vector3,
+	-- What it knows about the kaiju. Commanders it simply sees or hears.
+	lookout: UnitSenses.Lookout,
 }
 
 local PATROL_DIRECTIONS = table.freeze({
@@ -151,6 +156,8 @@ function EnemyService.new(roundService: any)
 	self._accumulator = 0
 	self._lastRoundPhase = roundService:GetPhase()
 	self._targetProviders = {} :: { [string]: TargetProvider }
+	self._senses = UnitSenses.new()
+	self._reportWatchers = nil :: ((alert: number, noticing: number) -> ())?
 	return self
 end
 
@@ -162,6 +169,16 @@ end
 
 function EnemyService:UnregisterTargetProvider(name: string)
 	self._targetProviders[name] = nil
+end
+
+-- Something loud has happened there.
+function EnemyService:Hear(position: Vector3, reach: number)
+	self._senses:Noise(position, reach)
+end
+
+-- Told how many robots have seen the kaiju, and how near the next is to it.
+function EnemyService:SetWatcherReport(report: (alert: number, noticing: number) -> ())
+	self._reportWatchers = report
 end
 
 function EnemyService:_setState(record: EnemyRecord, state: string, stateEndsAt: number)
@@ -198,6 +215,10 @@ function EnemyService:ClearRound()
 		record.model:Destroy()
 	end
 	table.clear(self._records)
+	self._senses:Clear()
+	if self._reportWatchers then
+		self._reportWatchers(0, 0)
+	end
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	local folder = if world then world:FindFirstChild(EnemyContract.RuntimeFolderName) else nil
 	if folder then
@@ -310,6 +331,15 @@ function EnemyService:_spawnActors()
 			pathBlockedConnection = nil,
 			lastProgressAt = os.clock(),
 			lastProgressPosition = spawnPosition,
+			lookout = self._senses:Add(id, {
+				model = model,
+				root = rootPart,
+				eye = Vector3.yAxis * math.max(1, rootPart.Size.Y * 0.5),
+				sight = Config.Enemies.PerceptionRange,
+				halfAngle = Config.Enemies.SightFieldOfViewDegrees * 0.5,
+				radio = 0,
+				seed = spawned + 1,
+			}, os.clock()),
 		}
 		self:_setState(self._records[id], EnemyContract.State.Idle, 0)
 		spawned += 1
@@ -345,6 +375,11 @@ function EnemyService:_canSense(
 	root: BasePart,
 	distance: number
 ): boolean
+	-- The kaiju it has to have noticed first, as every other unit does.
+	if character == KaijuLocator.Character() then
+		local mind = record.lookout.mind
+		return mind.state == "Alert" and mind.isVisible
+	end
 	if distance <= Config.Enemies.HearingRange then
 		return true
 	end
@@ -617,6 +652,9 @@ function EnemyService:_stepRecord(record: EnemyRecord, dt: number, now: number)
 		return
 	end
 
+	if self._senses:HasKaiju() then
+		self._senses:Look(record.lookout, now)
+	end
 	local sensed = self:_selectTarget(record)
 	if sensed then
 		record.targetUserId = sensed.player.UserId
@@ -698,6 +736,24 @@ function EnemyService:_stepRecord(record: EnemyRecord, dt: number, now: number)
 		setAttributeIfChanged(record.model, EnemyContract.Attribute.TargetUserId, 0)
 		self:_advancePatrol(record)
 	end
+	-- Something was seen or heard, and it goes to look, but not out of its own ground.
+	local mind = record.lookout.mind
+	local spot = PerceptionRules.SearchSpot(mind, 1, Config.Perception)
+	if
+		spot
+		and mind.state ~= "Patrol"
+		and (spot - record.spawnPosition).Magnitude < Config.Enemies.InvestigateStuds
+	then
+		self:_setState(record, EnemyContract.State.Investigating, 0)
+		record.lookout.hasArrived = (spot - record.rootPart.Position).Magnitude
+			< Config.Perception.TankArrival
+		if mind.isVisible or record.lookout.hasArrived then
+			self:_facePosition(record, spot)
+		else
+			self:_moveToward(record, spot, dt)
+		end
+		return
+	end
 	if record.state == EnemyContract.State.Idle and now < record.stateEndsAt then
 		return
 	end
@@ -769,6 +825,9 @@ function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?)
 	local now = os.clock()
 	record.health = math.max(0, record.health - amount)
 	record.staggerDamage += amount
+	if attacker == nil or PlayerRole.IsKaiju(attacker) then
+		self._senses:Hit(record.lookout, now)
+	end
 	setAttributeIfChanged(record.model, EnemyContract.Attribute.Health, record.health)
 	local enraged = record.health > 0
 		and record.health / Config.Enemies.MaximumHealth <= Config.Enemies.EnragedHealthFraction
@@ -777,6 +836,7 @@ function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?)
 		setAttributeIfChanged(record.model, EnemyContract.Attribute.Enraged, enraged)
 	end
 	if record.health <= 0 then
+		self._senses:Remove(enemyId)
 		self:_clearPath(record)
 		self:_setAttack(record, EnemyContract.Attack.None)
 		self:_setState(record, EnemyContract.State.Defeated, 0)
@@ -820,8 +880,15 @@ function EnemyService:Start()
 		local sampleDt = self._accumulator
 		self._accumulator = 0
 		local now = os.clock()
+		-- Robots leave the computer's own kaiju alone, as they always have.
+		if KaijuLocator.Ai() == nil then
+			self._senses:Begin(nil, now)
+		end
 		for _, record in self._records do
 			self:_stepRecord(record, sampleDt, now)
+		end
+		if self._reportWatchers then
+			self._reportWatchers(self._senses:Count())
 		end
 	end)
 end

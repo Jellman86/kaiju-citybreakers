@@ -837,6 +837,30 @@ check("AI city buys situationally and reinforces neighbours while keeping a home
 	assert(targetCity == "CityB", `expected CityA to reinforce CityB, got {tostring(targetCity)}`)
 	assert(not sent.u1, "u1 must remain as home guard")
 	assert(sent.u2 and sent.u3, "surplus units should reinforce threatened neighbour")
+
+	-- Help from elsewhere is limited: a city must not empty itself for another.
+	local _, few = UnitTactics.DecideAiCityReinforcement(
+		"CityA",
+		cities,
+		Vector3.new(1350, 15, 0),
+		true,
+		{ "u1", "u2", "u3", "u4" },
+		1,
+		nil,
+		2
+	)
+	assert(few.u3 and few.u4 and not few.u1 and not few.u2, "two and no more, the last first")
+	local _, none = UnitTactics.DecideAiCityReinforcement(
+		"CityA",
+		cities,
+		Vector3.new(1350, 15, 0),
+		true,
+		{ "u1", "u2" },
+		1,
+		nil,
+		0
+	)
+	assert(next(none) == nil, "nobody left to send")
 end)
 
 -- 11. Rogue robot flanks, checks LOS, searches along heading, and backs off

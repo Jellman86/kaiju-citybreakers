@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
+local AwarenessController = require(script.Parent.AwarenessController)
 local Bar = require(script.Parent.Parent.Bar)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local HudScale = require(script.Parent.Parent.HudScale)
@@ -176,6 +177,9 @@ local function buildKaiju(gui: ScreenGui): () -> ()
 		claw.Position = UDim2.fromScale(0.5, 0.5)
 		claws[index] = claw
 	end
+	-- In the room to the right of the claws.
+	local updateSeen =
+		AwarenessController.Tag(corner, UDim2.fromOffset(224, 69), UDim2.fromOffset(160, 34))
 	local wasEvolved = 0
 	return function()
 		local shown = PlayerRole.IsKaiju(player)
@@ -199,6 +203,7 @@ local function buildKaiju(gui: ScreenGui): () -> ()
 			then humanoid.Health / humanoid.MaxHealth
 			else 0
 		health.Set(whole, C.Red)
+		updateSeen(whole, accent)
 		left.Text = `{math.ceil(math.clamp(whole, 0, 1) * 100)}%`
 		local evolved = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel)
 		local level = if type(evolved) == "number" then evolved else 0

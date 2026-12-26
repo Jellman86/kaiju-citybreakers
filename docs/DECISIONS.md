@@ -732,3 +732,14 @@ Basis: a design belief that travelling by leaps is fun, not evidence. Nobody has
 Choices: a third of normal gravity, not the real sixth; cities keep normal gravity, so building and aiming there feel as they do elsewhere; the gunship's slowing hit becomes the cable, so the kaiju's new strength has an answer from the first shop visit; a rover's true height is shared with everybody on the moon, where on other maps the server puts a buggy on the ground.
 
 **Provisional.** Next step only after the boys have played it.
+
+## 2026-12-26 — Units and guns have to see the kaiju for themselves
+
+- **Basis:** the owner found the kaiju is swamped as soon as it enters a city, and asked for units to meet it naturally so that it can sneak in. That this makes the game better is a hypothesis (H23 in [RESEARCH.md](RESEARCH.md)). Sample size: zero people, and it has not been run in Studio. Only the rules are tested (`tests/lune/perception.luau`).
+- **Hypothesis: a kaiju walking in openly should face a defence that builds up over seconds, not all at once.** Units notice faster when it is near, in front of them, running or smashing. Measure: units on it 5 and 20 seconds after it enters.
+- **Hypothesis: breaking off should work.** A unit that loses it searches for 18 seconds, then goes back to its patrol. Radio only makes others curious about a place; it never gives them sight. Measure: how often a player gets from SPOTTED back to HIDDEN inside a city.
+- **Hypothesis: a core still gets a proper defence.** A hit on a core or power station alerts that whole city. Measure: seconds from the first hit on a core to its fall, against version 34.
+- **Hypothesis: other cities helping less makes a fight easier to read.** At most two units come, after 22 seconds of fighting. Measure: share of cities lost with nobody else near.
+- **Hypothesis: a short delay before a gun fires feels fair to both sides.** 0.5 seconds near, 2.4 at the edge of its range, none if it has just fired or been hit. Damage and range are unchanged. Measure: gun damage per round against version 34, and whether commanders call guns slow.
+- **Hypothesis: players can read the marks.** Measure: whether a tester can say, unprompted, what the question mark means after one round.
+- **Provisional.** All numbers are in `Config.Perception`. If the kaiju wins more than two thirds of rounds, shorten the noticing time before touching damage; if it is still swamped, lengthen it and shorten the radio's reach.

@@ -10,10 +10,12 @@ local Workspace = game:GetService("Workspace")
 
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local ATTRIBUTE = KaijuIntel.Attribute
+local WATCHED = PerceptionRules.Attribute
 local STEP_SECONDS = 0.5
 local HORIZONTAL = Vector3.new(1, 0, 1)
 
@@ -35,6 +37,8 @@ function KaijuIntelService.new(roundService: any)
 	self._velocity = Vector3.zero
 	self._lastSampleAt = -math.huge
 	self._seenAt = -math.huge
+	self._watchers = {} :: { [string]: { alert: number, noticing: number } }
+	self._watched = nil :: Player?
 	return self
 end
 
@@ -58,6 +62,41 @@ function KaijuIntelService:GetTracking(): (Vector3?, boolean, Vector3, number)
 	end
 	local now = Workspace:GetServerTimeNow()
 	return self._position, self._spotted, self._velocity, math.max(0, now - self._seenAt)
+end
+
+-- Tells a player who is the kaiju how many units and guns see them, and how close the
+-- next one is to it. Each service reports its own; only what changed is sent.
+function KaijuIntelService:ReportWatchers(source: string, alert: number, noticing: number)
+	local own = self._watchers[source]
+	if not own or own.alert ~= alert or own.noticing ~= noticing then
+		self._watchers[source] = { alert = alert, noticing = noticing }
+	end
+	local seenBy, most = 0, 0
+	for _, watcher in self._watchers do
+		seenBy += watcher.alert
+		most = math.max(most, watcher.noticing)
+	end
+	local kaiju: Player? = nil
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsKaiju(player) then
+			kaiju = player
+			break
+		end
+	end
+	local before = self._watched
+	if before and before ~= kaiju then
+		before:SetAttribute(WATCHED.SeenBy, nil)
+		before:SetAttribute(WATCHED.Noticing, nil)
+	end
+	self._watched = kaiju
+	if kaiju then
+		if kaiju:GetAttribute(WATCHED.SeenBy) ~= seenBy then
+			kaiju:SetAttribute(WATCHED.SeenBy, seenBy)
+		end
+		if kaiju:GetAttribute(WATCHED.Noticing) ~= most then
+			kaiju:SetAttribute(WATCHED.Noticing, most)
+		end
+	end
 end
 
 local function kaijuPosition(): Vector3?
