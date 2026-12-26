@@ -48,21 +48,18 @@ local DEEP: Map = table.freeze({
 	gravity = 196.2,
 })
 
--- Being tried out: see the same line in WorldPlan.
-local MOON_OPEN = false
 local MOON: Map = table.freeze({
 	id = "moon",
 	name = "The Moon",
-	detail = "Big leaps, low gravity and two cities under glass.",
+	detail = "Low gravity, huge leaps and a ship that is not ours.",
 	kaiju = table.freeze({ "perigon" }) :: { string },
-	open = MOON_OPEN,
+	open = true,
 	image = "rbxassetid://120528606324500",
 	accent = Color3.fromRGB(196, 206, 232),
 	gravity = 65,
 })
 
-MapRoster.Order =
-	table.freeze(if MOON_OPEN then { ISLAND, DEEP, MOON } else { ISLAND, DEEP }) :: { Map }
+MapRoster.Order = table.freeze({ ISLAND, DEEP, MOON }) :: { Map }
 MapRoster.Default = ISLAND
 
 -- Only a map that can be played.

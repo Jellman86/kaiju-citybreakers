@@ -6,7 +6,7 @@ roughness and glow for points on the finished surface.
 import numpy as np
 from sculpt import F, noise, fbm, worley
 
-HIDE, PLATE, UNDER, BONE, CLOUD, MOUTH, STONE, SLAB, BASALT, CRACK, STORM, DARK = range(12)
+HIDE, PLATE, UNDER, BONE, CLOUD, MOUTH, STONE, SLAB, BASALT, CRACK, STORM, DARK, SKIN, GLOSS = range(14)
 
 
 def smooth(a, b, x):
@@ -30,6 +30,11 @@ def relief(p, mat, pid):
     if len(i):
         f1, f2, _, _ = worley(q * F(1.5), 5)
         out[i] = 0.075 * smooth(0, 0.22, f2 - f1) + 0.05 * fbm(q * F(3.2), 2, 9)
+    i, q = on(SKIN)
+    if len(i):
+        # Drawn tight: long creases that run round the limb, and pores.
+        w = q[:, 1] * 2.6 + 2.4 * noise(q * F(0.55), 31) + 0.8 * noise(q * F(1.7), 33)
+        out[i] = 0.018 * np.abs(np.sin(w)) ** 0.6 + 0.06 * fbm(q * F(1.3), 2, 35) + 0.022 * noise(q * F(6), 37)
     i, q = on(PLATE)
     if len(i):
         t, nick, _ = chisel(q, 0.8, 21)
@@ -94,6 +99,16 @@ def paint(p, n, lie, mat, pid, edge, ao, theme):
             f1, f2, _, _ = worley(p[i] * F(1.5), 5)
             col = mix(col, dark * F(0.72), 0.55 * (1 - smooth(0, 0.16, f2 - f1)))
             rough[i] = 0.7
+        if m == SKIN:
+            # Blotched, darker in the creases and where the bones press from inside.
+            spots = smooth(0.62, 0.74, fbm(p[i] * F(1.05), 3, 113))
+            w = p[i][:, 1] * 2.6 + 2.4 * noise(p[i] * F(0.55), 31) + 0.8 * noise(p[i] * F(1.7), 33)
+            col = mix(col, dark, 0.5 * spots); col = mix(col, dark * F(0.8), 0.13 * (1 - smooth(0.0, 0.3, np.abs(np.sin(w)))))
+            col = mix(col, light, 0.6 * smooth(0.12, 0.4, edge[i]))
+            rough[i] = 0.42
+        if m == GLOSS:
+            col = mix(np.broadcast_to(dark, (len(i), 3)), light, 0.5 * smooth(0.1, 0.9, up[i]))
+            rough[i] = 0.08
         if m == CLOUD:
             col = mix(dark[None] * np.ones((len(i), 1), F), light, smooth(-0.75, 0.75, up[i] + 0.9 * (ao[i] - 0.6)))
             col = mix(col, base, 0.35 * smooth(0.4, 0.8, fine[i]))

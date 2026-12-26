@@ -106,9 +106,6 @@ function MoonController:_watch()
 end
 
 function MoonController:Start()
-	if not WorldPlan.MoonOpen then
-		return
-	end
 	table.insert(
 		self._connections,
 		RunService.PreSimulation:Connect(function(dt)

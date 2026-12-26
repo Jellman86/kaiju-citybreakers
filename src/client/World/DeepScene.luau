@@ -48,14 +48,52 @@ local SECTORS = FloodRules.Sectors
 local SECTOR_ANGLE = math.pi * 2 / SECTORS
 local SILLS = 72
 local GLASS = rgb(150, 226, 232)
-local GLASS_TRANSPARENCY = 0.88
 local GATE_HALF_WIDTH = 40
 local LAMP_SPACING = 170
 local BUBBLES = rgb(214, 244, 250)
+local MOON_DUST = rgb(206, 208, 218)
 local LIGHT_BY_STYLE: { [string]: Color3 } = {
 	Reef = rgb(128, 240, 232),
 	Foundry = rgb(255, 190, 96),
+	MoonGarden = rgb(255, 140, 214),
+	MoonPort = rgb(255, 196, 96),
+	MoonMine = rgb(255, 116, 58),
+	MoonStation = rgb(120, 206, 255),
 }
+-- What each map builds its domes out of. On the moon the glass is gold, as in a helmet.
+type Works = {
+	frame: string,
+	crown: string,
+	sill: string,
+	gate: string,
+	lamp: string,
+	glass: Color3,
+	clear: number,
+	shine: number,
+}
+local SEA_WORKS: Works = {
+	frame = "DomeFrame",
+	crown = "DomeCrown",
+	sill = "DomeSill",
+	gate = "SeaGate",
+	lamp = "SeaLamp",
+	glass = GLASS,
+	clear = 0.88,
+	shine = 0.12,
+}
+local MOON_WORKS: Works = {
+	frame = "MoonDomeFrame",
+	crown = "MoonDomeCrown",
+	sill = "MoonDomeSill",
+	gate = "MoonGate",
+	lamp = "MoonLamp",
+	glass = rgb(255, 214, 140),
+	clear = 0.9,
+	shine = 0.16,
+}
+local function worksAt(x: number): Works
+	return if WorldPlan.IsMoon(x) then MOON_WORKS else SEA_WORKS
+end
 local LAMP_GLOW = rgb(170, 244, 236)
 local VENT_GLOW = rgb(255, 128, 54)
 
@@ -105,29 +143,30 @@ local function gatesOf(city: WorldPlan.CityPlan): { Gate }
 	return gates
 end
 
-local function pane(name: string, frame: CFrame, parent: Instance): MeshPart
+local function pane(name: string, frame: CFrame, parent: Instance, works: Works): MeshPart
 	local glass = PropPieces.Place(name, frame, parent, WorldPlan.DomeScale)
 	glass.Material = Enum.Material.SmoothPlastic
-	glass.Color = GLASS
-	glass.Transparency = GLASS_TRANSPARENCY
-	glass.Reflectance = 0.12
+	glass.Color = works.glass
+	glass.Transparency = works.clear
+	glass.Reflectance = works.shine
 	glass.CastShadow = false
 	return glass
 end
 
 local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 	local center = CFrame.new(city.center)
+	local works = worksAt(city.center.X)
 	local dome: Dome = { cityId = city.cityId, center = city.center, sectors = {} }
 	for index = 0, SECTORS - 1 do
 		local frame = center * CFrame.Angles(0, index * SECTOR_ANGLE, 0)
-		local steel = PropPieces.Place("DomeFrame", frame, parent, WorldPlan.DomeScale)
+		local steel = PropPieces.Place(works.frame, frame, parent, WorldPlan.DomeScale)
 		steel.CastShadow = false
 		dome.sectors[index + 1] = {
 			parts = {
 				steel,
-				pane("DomePane_A", frame, parent),
-				pane("DomePane_B", frame, parent),
-				pane("DomePane_C", frame, parent),
+				pane("DomePane_A", frame, parent, works),
+				pane("DomePane_B", frame, parent, works),
+				pane("DomePane_C", frame, parent, works),
 			},
 			frame = frame,
 			out = frame.LookVector,
@@ -135,7 +174,7 @@ local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 		}
 	end
 	local crown = PropPieces.PlaceLit(
-		"DomeCrown",
+		works.crown,
 		center * CFrame.new(0, WorldPlan.DomeHeight, 0),
 		parent,
 		LIGHT_BY_STYLE[city.style],
@@ -145,49 +184,10 @@ local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 	return dome
 end
 
--- Nothing grows on the moon, so its glass stands on a bare wall.
-local SILL_LENGTH = WorldPlan.DomeRadius * 2 * math.pi / SILLS + 0.6
-local function plainSill(frame: CFrame, parent: Instance, glow: Color3)
-	for _, piece in
-		{
-			{
-				name = "Wall",
-				size = Vector3.new(SILL_LENGTH, 9, 7),
-				y = 4,
-				color = rgb(126, 130, 142),
-			},
-			{
-				name = "Rail",
-				size = Vector3.new(SILL_LENGTH, 1.6, 9),
-				y = 9,
-				color = rgb(196, 200, 208),
-			},
-			{
-				name = "Light",
-				size = Vector3.new(SILL_LENGTH * 0.55, 1.4, 7.6),
-				y = 5,
-				color = glow,
-			},
-		}
-	do
-		local part = Instance.new("Part")
-		part.Name = `Sill{piece.name}`
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Size = piece.size
-		part.Color = piece.color
-		part.Material = if piece.name == "Light" then Enum.Material.Neon else Enum.Material.Metal
-		part.CFrame = frame * CFrame.new(0, piece.y, 0)
-		part.Parent = parent
-	end
-end
-
 local function planDomeFoot(tools: Tools, city: WorldPlan.CityPlan)
 	local gates = gatesOf(city)
 	local glow = LIGHT_BY_STYLE[city.style]
+	local works = worksAt(city.center.X)
 	for part = 0, SECTORS - 1 do
 		local middle = city.center
 			+ CFrame.Angles(0, (part + 0.5) * SECTOR_ANGLE, 0).LookVector * WorldPlan.DomeRadius
@@ -203,10 +203,8 @@ local function planDomeFoot(tools: Tools, city: WorldPlan.CityPlan)
 						clear = false
 					end
 				end
-				if clear and city.region == WorldPlan.Moon.id then
-					plainSill(frame, model, glow)
-				elseif clear then
-					PropPieces.PlaceLit("DomeSill", frame, model, glow, WorldPlan.DomeScale)
+				if clear then
+					PropPieces.PlaceLit(works.sill, frame, model, glow, WorldPlan.DomeScale)
 				end
 			end
 		end)
@@ -214,8 +212,8 @@ local function planDomeFoot(tools: Tools, city: WorldPlan.CityPlan)
 	for _, gate in gates do
 		tools.addChunk(gate.position, 40, 1500, function(_chunk, model)
 			local frame = CFrame.lookAt(gate.position, gate.position + gate.along)
-			PropPieces.PlaceLit("SeaGate", frame, model, glow)
-			local curtain = PropPieces.Place("SeaGate_Curtain", frame, model)
+			PropPieces.PlaceLit(works.gate, frame, model, glow)
+			local curtain = PropPieces.Place(`{works.gate}_Curtain`, frame, model)
 			curtain.Material = Enum.Material.Neon
 			curtain.Color = glow
 			curtain.Transparency = 0.82
@@ -270,7 +268,8 @@ local function plantLamps(tools: Tools)
 				* CFrame.new(side * (highway.halfWidth + 5), 0, 0)
 				* CFrame.Angles(0, side * math.pi / 2, 0)
 			tools.addChunk(frame.Position, 10, 900, function(chunk, model)
-				local pole, lit = PropPieces.PlaceLit("SeaLamp", frame, model, LAMP_GLOW)
+				local pole, lit =
+					PropPieces.PlaceLit(worksAt(frame.X).lamp, frame, model, LAMP_GLOW)
 				tools.addProp(chunk, "Lamp", frame.Position, { pole, lit })
 			end)
 		end
@@ -486,6 +485,7 @@ end
 
 local function shatter(dome: Dome, sector: Sector, at: Vector3)
 	sector.broken = true
+	local isMoon = WorldPlan.IsMoon(dome.center.X)
 	local frame = sector.frame
 	Sfx.Play("DomeBreak", at)
 	CameraShake.AddAt(at, 0.9, 900)
@@ -505,10 +505,11 @@ local function shatter(dome: Dome, sector: Sector, at: Vector3)
 			size = 24,
 			speed = 46,
 			lifetime = 3.4,
-			color = BUBBLES,
+			color = if isMoon then MOON_DUST else BUBBLES,
 			area = Vector3.new(90, 60, 10),
 			opacity = 0.6,
-			acceleration = Vector3.new(0, 14, 0),
+			-- Bubbles go up. Out in nothing, dust goes straight on until it falls.
+			acceleration = Vector3.new(0, if isMoon then -9 else 14, 0),
 		})
 	end
 	-- Big pieces of glass turn over as they come down.
@@ -521,7 +522,7 @@ local function shatter(dome: Dome, sector: Sector, at: Vector3)
 		shard.CanTouch = false
 		shard.CastShadow = false
 		shard.Material = Enum.Material.SmoothPlastic
-		shard.Color = GLASS
+		shard.Color = worksAt(dome.center.X).glass
 		shard.Transparency = 0.45
 		shard.Reflectance = 0.2
 		shard.Size = Vector3.new(0.8, random:NextNumber(10, 26), random:NextNumber(8, 20))
@@ -531,7 +532,8 @@ local function shatter(dome: Dome, sector: Sector, at: Vector3)
 			* CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0)
 		shard.CFrame = start
 		shard.Parent = folder
-		local seconds = 1 + height / 70
+		-- Everything takes its time coming down on the moon.
+		local seconds = (1 + height / 70) * (if isMoon then 1.7 else 1)
 		local tween = TweenService:Create(
 			shard,
 			TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
@@ -611,7 +613,7 @@ function DeepScene.Reset()
 				steel.Transparency = 0
 				steel:PivotTo(sector.frame)
 				for index = 2, #sector.parts do
-					sector.parts[index].Transparency = GLASS_TRANSPARENCY
+					sector.parts[index].Transparency = worksAt(dome.center.X).clear
 				end
 			end
 		end

@@ -89,6 +89,11 @@ local STYLE_COLORS: { [string]: Color3 } = {
 	Reef = rgb(170, 238, 232),
 	Foundry = rgb(232, 176, 104),
 	Outpost = rgb(216, 226, 220),
+	MoonGarden = rgb(255, 178, 226),
+	MoonPort = rgb(255, 214, 140),
+	MoonMine = rgb(255, 158, 110),
+	MoonStation = rgb(164, 216, 255),
+	MoonCamp = rgb(214, 214, 224),
 }
 
 type Marker = { symbol: string, image: ImageLabel, label: TextLabel? }

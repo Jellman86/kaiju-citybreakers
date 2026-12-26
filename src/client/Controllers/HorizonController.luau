@@ -80,7 +80,7 @@ local function buildMoon(parent: Instance)
 end
 
 function HorizonController:Start()
-	if WorldPlan.MoonOpen then
+	do
 		local moon = Instance.new("Folder")
 		moon.Name = "LocalFarMoon"
 		self._moon = moon

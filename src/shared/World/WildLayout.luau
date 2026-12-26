@@ -231,6 +231,50 @@ local function jellyGarden(build: Build)
 	end)
 end
 
+-- They have been growing for as long as there has been a moon.
+local function crystalGarden(build: Build)
+	for index, giant in
+		{ { 0, -96, 1.5 }, { -78, -58, 1 }, { 84, -50, 1.15 }, { -104, 34, 0.8 }, { 96, 52, 0.9 } } :: { { number } }
+	do
+		local at = CFrame.new(giant[1], 0, giant[2]) * CFrame.Angles(0, index * 1.9, 0)
+		add(build, "MoonCrystal", at, giant[3], true)
+		pillar(build, at, 9 * giant[3], 26 * giant[3])
+	end
+	scatter(34, 14, 122, 7, function(index, spot)
+		if awayFromLandmark(spot, 30) then
+			-- Close to the middle they are no taller than a flower.
+			local near = spot.Position.Magnitude < 60
+			add(build, "MoonCrystalSmall", spot, (if near then 0.4 else 0.8) + pick(index, 9) * 0.5, true)
+		end
+	end)
+end
+
+-- Something came down here long before the first people did.
+local function fallenStar(build: Build)
+	local ship = CFrame.new(0, -1, -122) * CFrame.Angles(0, 0.5, 0)
+	add(build, "FallenShip", ship, 0.95, true)
+	pillar(build, ship, 24, 15)
+	for step = 0, 15 do
+		-- The ring round it, in short straight pieces. It is broken in three places.
+		local angle = step * math.pi / 8
+		block(
+			build,
+			ship * CFrame.Angles(0, angle, 0) * CFrame.new(0, 7, -60),
+			Vector3.new(21, 15, 24)
+		)
+	end
+	for index = 0, 4 do
+		local at = CFrame.Angles(0, math.rad(118 + index * 31), 0) * CFrame.new(0, 0, -92)
+		add(build, "AlienPillar", at, 0.9 + pick(index, 3) * 0.3, true)
+		block(build, at * CFrame.new(0, 16, 0), Vector3.new(6.4, 34, 5))
+	end
+	scatter(16, 12, 100, 5, function(index, spot)
+		if (spot.Position - ship.Position).Magnitude > 92 then
+			add(build, "MoonCrystalSmall", spot, 0.4 + pick(index, 9) * 0.3, true)
+		end
+	end)
+end
+
 local BUILDERS: { [string]: (build: Build, place: WorldPlan.WildPlace) -> () } = {
 	WhisperingWood = whisperingWood,
 	MirrorLake = mirrorLake,
@@ -238,9 +282,8 @@ local BUILDERS: { [string]: (build: Build, place: WorldPlan.WildPlace) -> () } =
 	CoralGardens = coralGardens,
 	SunkenFleet = sunkenFleet,
 	JellyGarden = jellyGarden,
-	-- Until the moon has things of its own.
-	CrystalGarden = oldStones,
-	SilverField = oldStones,
+	CrystalGarden = crystalGarden,
+	FallenStar = fallenStar,
 }
 
 local function lay(place: WorldPlan.WildPlace): Build

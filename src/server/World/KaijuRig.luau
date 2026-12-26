@@ -135,7 +135,7 @@ function KaijuRig.Dress(character: Model, kindId: string)
 			part:Destroy()
 		end
 	end
-	KaijuBody.Attach(KaijuRoster.BodyName(KaijuRoster.Get(kindId)), scale, fit)
+	KaijuBody.Attach(KaijuRoster.Get(kindId).name, scale, fit)
 	WeakSpotRig.Attach(kindId, scale, fit)
 	WeakSpotRig.Light(shell, kindId)
 	paint(character, shell)
@@ -178,7 +178,7 @@ function KaijuRig.Grow(character: Model, growths: { string })
 		character:ScaleTo(Config.StarterKaiju.PrototypeScale * KaijuForm.Get(kind.id, level).scale)
 		local scale = pieceScale(character)
 		GrowthRig.Attach(kind.id, id, scale, fit)
-		GrowthRig.AttachForm(kind.id, KaijuRoster.BodyName(kind), level, scale, fit)
+		GrowthRig.AttachForm(kind.id, kind.name, level, scale, fit)
 	end
 	-- Last, so whoever hears of it finds the new pieces in place.
 	character:SetAttribute(KaijuGrowth.Attribute, table.concat(worn, ","))

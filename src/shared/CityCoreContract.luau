@@ -136,9 +136,18 @@ CityCoreContract.CityOrder = table.freeze({
 		map = "moon",
 		displayName = "Moon Gardens",
 		coreId = "moon_air",
-		coreDisplayName = "Air Maker",
+		coreDisplayName = "Moon Tree",
 		perk = CityCoreContract.Perk.EconomyBoost,
 		fallbackStructureId = "core_MoonGardens",
+	}),
+	table.freeze({
+		cityId = "DeepDig",
+		map = "moon",
+		displayName = "Deep Dig",
+		coreId = "moon_drill",
+		coreDisplayName = "Giant Drill",
+		perk = CityCoreContract.Perk.TurretOvercharge,
+		fallbackStructureId = "core_DeepDig",
 	}),
 	table.freeze({
 		cityId = "RocketPort",
@@ -148,6 +157,15 @@ CityCoreContract.CityOrder = table.freeze({
 		coreDisplayName = "Great Rocket",
 		perk = CityCoreContract.Perk.AirSortieBoost,
 		fallbackStructureId = "core_RocketPort",
+	}),
+	table.freeze({
+		cityId = "EchoStation",
+		map = "moon",
+		displayName = "Echo Station",
+		coreId = "moon_ear",
+		coreDisplayName = "Star Listener",
+		perk = CityCoreContract.Perk.AegisShield,
+		fallbackStructureId = "core_EchoStation",
 	}),
 } :: { CityDefinition })
 

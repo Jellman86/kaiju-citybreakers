@@ -127,6 +127,28 @@ local PALETTES: { [string]: Palette } = {
 	},
 }
 
+-- On the moon the walls are printed dust and white shell, so what a city is told by is its
+-- light: growing lamps, floodlights, furnaces, and starlight.
+local MOON_WALLS = {
+	{ color = rgb(255, 255, 255), material = Material.Concrete },
+	{ color = rgb(224, 226, 236), material = Material.Concrete },
+	{ color = rgb(255, 244, 228), material = Material.Concrete },
+}
+local MOON_TRIMS = { rgb(236, 232, 224), rgb(74, 76, 86) }
+local MOON_ROOFS = { rgb(142, 144, 154), rgb(118, 120, 130) }
+for style, accents in
+	{
+		MoonGarden = { rgb(255, 132, 214), rgb(255, 170, 226), rgb(190, 255, 150) },
+		MoonPort = { rgb(255, 196, 104), rgb(255, 222, 160) },
+		MoonMine = { rgb(255, 122, 62), rgb(255, 168, 92), rgb(120, 236, 255) },
+		MoonStation = { rgb(124, 206, 255), rgb(186, 232, 255) },
+		MoonCamp = { rgb(255, 214, 140) },
+	}
+do
+	PALETTES[style] =
+		{ walls = MOON_WALLS, trims = MOON_TRIMS, roofs = MOON_ROOFS, accents = accents }
+end
+
 export type Built = { model: Model, parts: { BasePart }, core: { [BasePart]: boolean } }
 
 type Builder = {
@@ -1101,6 +1123,111 @@ local function lab(builder: Builder)
 	placed(builder, "LabCap", CFrame.new(0, y, 0), Vector3.new(across, ends, across), tint)
 end
 
+-- As many of one prop as fit along a plot, each a little wider or narrower than it was
+-- made. `across`, `high` and `deep` are what it was made at.
+local function row(
+	builder: Builder,
+	prop: string,
+	across: number,
+	high: number,
+	deep: number,
+	most: number
+)
+	local size = builder.size
+	local wide = size.X > size.Z
+	local long, short = math.max(size.X, size.Z), math.min(size.X, size.Z)
+	local turn = if wide then CFrame.identity else CFrame.Angles(0, math.pi / 2, 0)
+	local count = math.clamp(math.round(long / (across * 1.1)), 1, most)
+	local fit = math.min(long / count / across, short / deep)
+	local scale = Vector3.new(
+		math.min(long / count / across, fit * 1.3),
+		size.Y / high,
+		math.min(short / deep, fit * 1.3)
+	)
+	local tint = Color3.new(1, 1, 1):Lerp(builder.wall.color, 0.8)
+	for index = 1, count do
+		placed(
+			builder,
+			prop,
+			turn
+				* CFrame.new((index - (count + 1) / 2) * long / count, 0, 0)
+				* CFrame.Angles(0, if (builder.variant + index) % 2 == 0 then math.pi else 0, 0),
+			scale,
+			tint
+		)
+	end
+	return turn, count, long, scale
+end
+
+local function moonHome(builder: Builder)
+	row(builder, "MoonHome", 33, 21, 27, 3)
+end
+
+local GREENHOUSE_GLASS = rgb(255, 196, 236)
+local function greenhouse(builder: Builder)
+	local turn, count, long, scale = row(builder, "MoonGarden", 41, 17, 25, 2)
+	for index = 1, count do
+		local glass = PropPieces.Place("MoonGarden_Glass", CFrame.identity)
+		local pivot = glass.PivotOffset
+		glass.Size *= scale
+		glass.PivotOffset = pivot.Rotation + pivot.Position * scale
+		glass:PivotTo(
+			builder.origin * turn * CFrame.new((index - (count + 1) / 2) * long / count, 0, 0)
+		)
+		finishPart(builder, glass, GREENHOUSE_GLASS, Material.SmoothPlastic)
+		glass.Transparency = 0.7
+		glass.Reflectance = 0.1
+		glass.CastShadow = false
+	end
+end
+
+local function moonShed(builder: Builder)
+	row(builder, "MoonShed", 44, 25, 30, 2)
+end
+
+local function fuelTanks(builder: Builder)
+	row(builder, "MoonTanks", 37, 24, 24, 2)
+end
+
+local function rocket(builder: Builder)
+	local size = builder.size
+	local across = math.min(size.X, size.Z) / 26
+	placed(
+		builder,
+		"MoonRocket",
+		CFrame.Angles(0, builder.variant % 4 * math.pi / 2, 0),
+		Vector3.new(across, size.Y / 64, across)
+	)
+end
+
+-- A lander's foot, rings of rooms stacked on it, and a cap.
+local SPIRE_RADIUS, SPIRE_FOOT, SPIRE_DRUM, SPIRE_CAP = 12, 13, 40, 13
+local function spire(builder: Builder)
+	local size = builder.size
+	local tint = Color3.new(1, 1, 1):Lerp(builder.wall.color, 0.6)
+	local across = math.min(size.X, size.Z) / 2 / SPIRE_RADIUS
+	local ends = math.min(across, size.Y * 0.4 / (SPIRE_FOOT + SPIRE_CAP))
+	local shaft = size.Y - (SPIRE_FOOT + SPIRE_CAP) * ends
+	local drums = math.max(1, math.round(shaft / (SPIRE_DRUM * across)))
+	local rise = shaft / drums
+	placed(builder, "SpireFoot", CFrame.identity, Vector3.new(across, ends, across), tint)
+	local y = SPIRE_FOOT * ends
+	for index = 1, drums do
+		-- The tall ones get thinner as they go up.
+		local slim = across * (1 - 0.13 * (index - 1))
+		placed(
+			builder,
+			"SpireDrum",
+			CFrame.new(0, y, 0) * CFrame.Angles(0, index * 0.9, 0),
+			Vector3.new(slim, rise / SPIRE_DRUM, slim),
+			tint
+		)
+		y += rise
+	end
+	local top = across * (1 - 0.13 * (drums - 1))
+	placed(builder, "SpireCap", CFrame.new(0, y, 0), Vector3.new(top, ends, top), tint)
+end
+
 -- Every city can be told from the others by its landmark, and by the colour of its
 -- light, which is also the colour of its card in the lobby.
 local LANDMARKS: { [string]: { prop: string, light: Color3 } } = {
@@ -1111,6 +1238,10 @@ local LANDMARKS: { [string]: { prop: string, light: Color3 } } = {
 	core_VentWorks = { prop = "ForgeCore", light = rgb(255, 138, 70) },
 	core_LanternBay = { prop = "LanternCore", light = rgb(255, 214, 104) },
 	core_FortFathom = { prop = "BastionCore", light = rgb(110, 170, 255) },
+	core_MoonGardens = { prop = "GardenCore", light = rgb(255, 140, 214) },
+	core_DeepDig = { prop = "DrillCore", light = rgb(255, 116, 58) },
+	core_RocketPort = { prop = "RocketCore", light = rgb(255, 196, 96) },
+	core_EchoStation = { prop = "DishCore", light = rgb(120, 206, 255) },
 }
 
 local function landmark(builder: Builder)
@@ -1118,11 +1249,26 @@ local function landmark(builder: Builder)
 	if own then
 		placed(builder, own.prop, CFrame.identity, Vector3.one, nil, own.light)
 	end
+	if own and own.prop == "GardenCore" then
+		local glass = PropPieces.Place("GardenCore_Glass", builder.origin)
+		finishPart(builder, glass, rgb(206, 240, 255), Material.SmoothPlastic)
+		glass.Transparency = 0.78
+		glass.Reflectance = 0.14
+		glass.CastShadow = false
+	end
 end
 
 -- The colour of every shield, so that what holds one up can be told by it.
 local function powerStation(builder: Builder)
-	placed(builder, "PowerStation", CFrame.identity, Vector3.one, nil, rgb(64, 198, 255))
+	local isMoon = WorldPlan.IsMoon(builder.origin.X)
+	placed(
+		builder,
+		if isMoon then "GravityEngine" else "PowerStation",
+		CFrame.identity,
+		Vector3.one,
+		nil,
+		rgb(64, 198, 255)
+	)
 end
 
 local BUILDERS: { [string]: (builder: Builder) -> () } = {
@@ -1149,10 +1295,27 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	Lab = lab,
 	CoreReef = landmark,
 	CoreFoundry = landmark,
+	MoonHome = moonHome,
+	Greenhouse = greenhouse,
+	MoonShed = moonShed,
+	FuelTanks = fuelTanks,
+	Rocket = rocket,
+	Spire = spire,
+	CoreMoonGarden = landmark,
+	CoreMoonPort = landmark,
+	CoreMoonMine = landmark,
+	CoreMoonStation = landmark,
 	PowerStation = powerStation,
 }
 
-local CYLINDRICAL = { CoolingTower = true, Silo = true, Lab = true }
+local CYLINDRICAL = { CoolingTower = true, Silo = true, Lab = true, Spire = true }
+-- From far off: how much of each plot is a rounded shed, and its colour.
+local FAR_SHELLS: { [string]: Color3 } = {
+	MoonHome = rgb(150, 152, 162),
+	MoonShed = rgb(134, 136, 146),
+	Greenhouse = rgb(236, 200, 226),
+	FuelTanks = rgb(214, 170, 96),
+}
 
 local function makeBuilder(plan: BuildingPlan, detail: number): Builder
 	-- Colours come from their own stream so every detail level matches.
@@ -1237,8 +1400,36 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 			size.X * 0.8,
 			size.Y,
 			CFrame.new(0, size.Y / 2, 0),
-			if kind == "Lab" then rgb(150, 190, 198) else rgb(202, 200, 194),
+			if kind == "Lab"
+				then rgb(150, 190, 198)
+				elseif kind == "Spire" then rgb(214, 212, 206)
+				else rgb(202, 200, 194),
 			Material.Concrete
+		)
+	elseif FAR_SHELLS[kind] then
+		-- Half of a drum on its side, sunk in the ground.
+		local wide = size.X > size.Z
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(math.max(size.X, size.Z) * 0.92, size.Y * 1.7, size.Y * 1.7)
+		part.CFrame = builder.origin * CFrame.Angles(0, if wide then 0 else math.pi / 2, 0)
+		finishPart(builder, part, FAR_SHELLS[kind], Material.Concrete)
+	elseif kind == "Rocket" then
+		local across = math.min(size.X, size.Z) * 0.4
+		cylinder(
+			builder,
+			across,
+			size.Y * 0.82,
+			CFrame.new(0, size.Y * 0.41, 0),
+			rgb(224, 222, 214),
+			Material.Metal
+		)
+		ball(
+			builder,
+			across,
+			CFrame.new(0, size.Y * 0.82, 0),
+			rgb(60, 62, 72),
+			Material.Metal
 		)
 	elseif kind == "Habitat" then
 		box(

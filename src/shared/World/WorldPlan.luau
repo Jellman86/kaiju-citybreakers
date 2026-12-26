@@ -130,11 +130,6 @@ type CityDefinition = {
 
 local WorldPlan = {}
 
--- The moon is being tried out (docs/MOON_TEST.md). While this says false it is not built,
--- not offered and cannot be voted for. scripts/build-moon.sh turns it on in a copy.
-local MOON_OPEN = false
-WorldPlan.MoonOpen = MOON_OPEN
-
 WorldPlan.Seed = 74119
 WorldPlan.SeaLevel = 0
 
@@ -147,16 +142,15 @@ local MOON: Region = table.freeze({ id = "moon", originX = -20480, halfExtent = 
 WorldPlan.Island = ISLAND
 WorldPlan.Deep = DEEP
 WorldPlan.Moon = MOON
-WorldPlan.Regions =
-	table.freeze(if MOON_OPEN then { ISLAND, DEEP, MOON } else { ISLAND, DEEP }) :: { Region }
+WorldPlan.Regions = table.freeze({ ISLAND, DEEP, MOON }) :: { Region }
 local BORDER = 11000
 
 function WorldPlan.RegionAt(x: number): Region
-	return if x > BORDER then DEEP elseif MOON_OPEN and x < -BORDER then MOON else ISLAND
+	return if x > BORDER then DEEP elseif x < -BORDER then MOON else ISLAND
 end
 
 function WorldPlan.IsMoon(x: number): boolean
-	return MOON_OPEN and x < -BORDER
+	return x < -BORDER
 end
 
 -- The dark plains between the craters of the moon.
@@ -320,21 +314,14 @@ local WILD_PLACES = {
 		clear = 320,
 	}) :: WildPlace,
 	table.freeze({
-		id = "SilverField",
+		id = "FallenStar",
 		region = "moon",
-		name = "Silver Field",
+		name = "Fallen Star",
 		center = Vector3.new(-20480 - 1320, 146, 1240),
 		flat = 126,
 		clear = 320,
 	}) :: WildPlace,
 } :: { WildPlace }
-if not MOON_OPEN then
-	for index = #WILD_PLACES, 1, -1 do
-		if WILD_PLACES[index].region == MOON.id then
-			table.remove(WILD_PLACES, index)
-		end
-	end
-end
 WorldPlan.WildPlaces = table.freeze(WILD_PLACES) :: { WildPlace }
 
 local STORM_PEAK: Lair = WorldPlan.Lairs.StormPeak
@@ -514,13 +501,13 @@ local DEEP_CITIES: { CityDefinition } = {
 	},
 }
 
--- Two under glass, enough for a kaiju and two commanders to try the place.
+-- Four under glass, each round something nobody else has.
 local MOON_CITIES: { CityDefinition } = {
 	{
 		cityId = "MoonGardens",
 		region = "moon",
 		displayName = "Moon Gardens",
-		style = "Reef",
+		style = "MoonGarden",
 		x = MOON.originX + -1480,
 		z = -300,
 		y = math.round(moonCurve(MOON.originX + -1480, -300)),
@@ -537,10 +524,30 @@ local MOON_CITIES: { CityDefinition } = {
 		seed = 2017,
 	},
 	{
+		cityId = "DeepDig",
+		region = "moon",
+		displayName = "Deep Dig",
+		style = "MoonMine",
+		x = MOON.originX + 290,
+		z = -1480,
+		y = math.round(moonCurve(MOON.originX + 290, -1480)),
+		radius = 322,
+		pitchX = 150,
+		pitchZ = 142,
+		rotation = 9,
+		heightScale = 0.5,
+		parkChance = 0.08,
+		variety = 0.12,
+		mergeChance = 0.14,
+		cornerRadius = 8,
+		cutCorners = true,
+		seed = 2411,
+	},
+	{
 		cityId = "RocketPort",
 		region = "moon",
 		displayName = "Rocket Port",
-		style = "Foundry",
+		style = "MoonPort",
 		x = MOON.originX + 1450,
 		z = 360,
 		y = math.round(moonCurve(MOON.originX + 1450, 360)),
@@ -555,6 +562,26 @@ local MOON_CITIES: { CityDefinition } = {
 		cornerRadius = 9,
 		cutCorners = false,
 		seed = 2239,
+	},
+	{
+		cityId = "EchoStation",
+		region = "moon",
+		displayName = "Echo Station",
+		style = "MoonStation",
+		x = MOON.originX + -290,
+		z = 1480,
+		y = math.round(moonCurve(MOON.originX + -290, 1480)),
+		radius = 322,
+		pitchX = 146,
+		pitchZ = 140,
+		rotation = -8,
+		heightScale = 0.72,
+		parkChance = 0.1,
+		variety = 0.08,
+		mergeChance = 0.1,
+		cornerRadius = 14,
+		cutCorners = true,
+		seed = 2633,
 	},
 }
 
@@ -630,9 +657,10 @@ do
 end
 do
 	local camps = {
-		{ "Dusty Camp", 60, -1230, 42 },
-		{ "Sunny Fields", 640, 1200, 44 },
-		{ "Bootprint", -700, 1130, 46 },
+		{ "Dusty Camp", -850, -1190, 42 },
+		{ "Crater View", 830, -650, 44 },
+		{ "Sunny Side", 830, 1290, 46 },
+		{ "Bootprint", -930, 700, 48 },
 	}
 	for index, site in camps do
 		local x, z = MOON.originX + (site[2] :: number), site[3] :: number
@@ -640,7 +668,7 @@ do
 			cityId = `TownM{index}`,
 			region = "moon",
 			displayName = site[1] :: string,
-			style = "Outpost",
+			style = "MoonCamp",
 			x = x,
 			z = z,
 			y = math.round(moonCurve(x, z)),
@@ -1270,6 +1298,53 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 		Mid = { { kind = "Habitat", weight = 5 }, { kind = "Silo", weight = 1 } },
 		Low = { { kind = "Habitat", weight = 6 }, { kind = "Radar", weight = 1 } },
 	},
+	-- On the moon everything is printed out of the ground, or was flown in and stood up.
+	MoonGarden = {
+		High = { { kind = "Spire", weight = 5 }, { kind = "Greenhouse", weight = 1 } },
+		Mid = {
+			{ kind = "Spire", weight = 2 },
+			{ kind = "Greenhouse", weight = 4 },
+			{ kind = "MoonHome", weight = 2 },
+		},
+		Low = { { kind = "MoonHome", weight = 4 }, { kind = "Greenhouse", weight = 3 } },
+	},
+	MoonPort = {
+		High = { { kind = "Rocket", weight = 4 }, { kind = "Spire", weight = 3 } },
+		Mid = {
+			{ kind = "Rocket", weight = 2 },
+			{ kind = "FuelTanks", weight = 3 },
+			{ kind = "MoonShed", weight = 3 },
+			{ kind = "Spire", weight = 1 },
+		},
+		Low = {
+			{ kind = "MoonHome", weight = 3 },
+			{ kind = "MoonShed", weight = 3 },
+			{ kind = "FuelTanks", weight = 1 },
+		},
+	},
+	MoonMine = {
+		High = { { kind = "Spire", weight = 3 }, { kind = "FuelTanks", weight = 2 } },
+		Mid = {
+			{ kind = "MoonShed", weight = 4 },
+			{ kind = "FuelTanks", weight = 2 },
+			{ kind = "Spire", weight = 2 },
+		},
+		Low = { { kind = "MoonShed", weight = 3 }, { kind = "MoonHome", weight = 4 } },
+	},
+	MoonStation = {
+		High = { { kind = "Spire", weight = 6 } },
+		Mid = {
+			{ kind = "Spire", weight = 3 },
+			{ kind = "MoonHome", weight = 3 },
+			{ kind = "MoonShed", weight = 1 },
+		},
+		Low = { { kind = "MoonHome", weight = 5 }, { kind = "Greenhouse", weight = 1 } },
+	},
+	MoonCamp = {
+		High = { { kind = "MoonHome", weight = 3 }, { kind = "FuelTanks", weight = 2 } },
+		Mid = { { kind = "MoonHome", weight = 4 }, { kind = "MoonShed", weight = 2 } },
+		Low = { { kind = "MoonHome", weight = 5 }, { kind = "Greenhouse", weight = 1 } },
+	},
 	Town = {
 		High = { { kind = "Shop", weight = 4 }, { kind = "House", weight = 2 } },
 		Mid = { { kind = "House", weight = 4 }, { kind = "Shop", weight = 2 } },
@@ -1295,6 +1370,12 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	BrutalTower = "Concrete",
 	Habitat = "Metal",
 	Lab = "Glass",
+	MoonHome = "Concrete",
+	Greenhouse = "Glass",
+	Spire = "Metal",
+	Rocket = "Metal",
+	FuelTanks = "Metal",
+	MoonShed = "Concrete",
 	PowerStation = "Metal",
 }
 
@@ -1326,6 +1407,16 @@ local function heightFor(
 		return random:NextNumber(20, 26)
 	elseif kind == "Habitat" then
 		return random:NextNumber(18, 27)
+	elseif kind == "MoonHome" then
+		return random:NextNumber(18, 26)
+	elseif kind == "Greenhouse" then
+		return random:NextNumber(16, 21)
+	elseif kind == "MoonShed" then
+		return random:NextNumber(21, 28)
+	elseif kind == "FuelTanks" then
+		return random:NextNumber(21, 28)
+	elseif kind == "Rocket" then
+		return random:NextNumber(54, 74)
 	elseif kind == "Shop" then
 		return random:NextNumber(17, 30)
 	elseif kind == "Warehouse" then
@@ -1720,6 +1811,8 @@ local function generateSettlement(
 			surface = if kind == "CoolingTower"
 					or kind == "Silo"
 					or kind == "Lab"
+					or kind == "Spire"
+					or kind == "Rocket"
 				then "Cylinder"
 				else "Box",
 		}
@@ -1829,6 +1922,8 @@ local function generateSettlement(
 						or buildingKind == "Silo"
 						or buildingKind == "Radar"
 						or buildingKind == "Lab"
+						or buildingKind == "Spire"
+						or buildingKind == "Rocket"
 					then
 						local diameter = math.min(width, depth)
 						width, depth = diameter, diameter
@@ -2098,7 +2193,7 @@ function WorldPlan.Get(): Plan
 		highways = {},
 		heroTower = CFrame.identity,
 	}
-	for _, group in { CITY_DEFINITIONS, DEEP_CITIES, if MOON_OPEN then MOON_CITIES else {} } do
+	for _, group in { CITY_DEFINITIONS, DEEP_CITIES, MOON_CITIES } do
 		for _, definition in group do
 			table.insert(output.cities, generateSettlement(definition, output, false))
 		end
@@ -2212,12 +2307,12 @@ function WorldPlan.Get(): Plan
 	link("Hot Water Road", 2, 3, { 2 })
 	link("Wreckers' Way", 3, 4, { 3 })
 	link("Cold Current Road", 4, 1, { 4 })
-	if MOON_OPEN then
-		cities, towns = MOON_CITIES, MOON_TOWNS
-		link("Dusty Road", 1, 2, { 1 })
-		link("Far Road", 2, 1, { 2, 3 })
-	end
-	for _, group in { TOWN_DEFINITIONS, DEEP_TOWNS, if MOON_OPEN then MOON_TOWNS else {} } do
+	cities, towns = MOON_CITIES, MOON_TOWNS
+	link("Dusty Road", 1, 2, { 1 })
+	link("Star Road", 2, 3, { 2 })
+	link("Far Road", 3, 4, { 3 })
+	link("Footprint Way", 4, 1, { 4 })
+	for _, group in { TOWN_DEFINITIONS, DEEP_TOWNS, MOON_TOWNS } do
 		for _, definition in group do
 			table.insert(output.towns, generateSettlement(definition, output, true))
 		end

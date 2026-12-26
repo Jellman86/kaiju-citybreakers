@@ -11,7 +11,8 @@ broken stone of the quarry, and SET=lobby what stands on the lobby deck, and SET
 the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures, SET=reef what stands
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
-a city's power station, SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
+a city's power station, SET=moonbase, moonwild, moonfleet and moonkin all there is on the moon
+(moon.py), SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
 trees, stones, wrecks and anemones of the wild places, and SET=battery the guns of the cities, four
 kinds with three tiers each, each on a sheet of its own.
 
@@ -3763,6 +3764,10 @@ DENSITY = {"AutoCannonBarrel": 0.75, "AutoCannonCradle": 0.75, "AutoCannonDrum":
            "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
+# The moon has a file of its own: more materials, more makers, and where they stand for a picture.
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moon.py")).read(), "moon.py", "exec"))
+
+
 def material(name):
     color, under, rough, wear, dirt, kind = MATS[name]
     m = bpy.data.materials.new(name)
@@ -3858,6 +3863,13 @@ def material(name):
         ridge = step(math_("PINGPONG", math_("ADD", s.outputs[0], s.outputs[1]), 0.8), 0.25, 0.55)
         height = math_("ADD", height, math_("MULTIPLY", ridge, 1.6))
         c = mix(c, tuple(x * 0.62 for x in base[:3]) + (1,), math_("MULTIPLY", math_("SUBTRACT", 1.0, ridge), 0.7))
+    if kind == "print":
+        # Laid down in rounds by a machine: a soft roll at each, and now and then a darker one.
+        s = new("ShaderNodeSeparateXYZ"); link(new("ShaderNodeTexCoord").outputs["Object"], s.inputs[0])
+        rounds = math_("MULTIPLY", math_("ADD", s.outputs[2], math_("MULTIPLY", math_("SUBTRACT", big, 0.5), 0.25)), 1.15)
+        groove = math_("SUBTRACT", 1.0, step(math_("PINGPONG", rounds, 0.5), 0.0, 0.2))
+        height = math_("SUBTRACT", height, math_("MULTIPLY", groove, 1.5))
+        c = mix(c, tuple(x * 0.4 for x in base[:3]) + (1,), math_("MULTIPLY", groove, 0.6))
     if kind == "cloud":
         height = math_("MULTIPLY", big, 1.4)
     if kind == "paint":
@@ -4055,6 +4067,7 @@ else:
                        "StandingStone": [(-90, 10, 0, 1, 0), (-70, -10, 0, 1, 50)], "StoneGate": (-110, -20, 0, 1, 20), "Flowers": [(-84, 26, 0, 1, 0), (-92, 28, 0, 1, 90)],
                        "WarshipBow": (-20, -130, 0, 1, 200), "WarshipStern": (40, -130, 0, 1, 170), "CoralArch": (130, -120, 0, 1, 0), "GiantAnemone": (190, -20, 0, 1, 0), "SmallAnemone": (170, 4, 0, 1, 0)})
         battery_places(places)
+        moon_places(places)
         for x, y, a in ((-14, 50, 40), (-24, 44, -60)):
             t = math.radians(a)
             places["DeerLeg"] += [(x + u * math.cos(t) - v * math.sin(t), y + u * math.sin(t) + v * math.cos(t), 4.3, 1, a) for u in (-0.6, 0.6) for v in (1.6, -2.2)]

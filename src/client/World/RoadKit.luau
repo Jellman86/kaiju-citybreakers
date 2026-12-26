@@ -56,6 +56,11 @@ local PAVEMENT_BY_STYLE: { [string]: Color3 } = {
 	Reef = rgb(206, 214, 212),
 	Foundry = rgb(142, 142, 146),
 	Outpost = rgb(168, 176, 172),
+	MoonGarden = rgb(196, 196, 206),
+	MoonPort = rgb(158, 158, 168),
+	MoonMine = rgb(142, 140, 148),
+	MoonStation = rgb(184, 190, 204),
+	MoonCamp = rgb(150, 150, 160),
 }
 
 local function slab(
@@ -339,9 +344,10 @@ local function buildHighwayBase(
 	end
 end
 
--- Outposts have no air for a lawn.
+-- Outposts have no air for a lawn. Nor has the moon, but one city there grows its own.
+local BARE = { Outpost = true, MoonPort = true, MoonMine = true, MoonStation = true, MoonCamp = true }
 local function isGreen(block: WorldPlan.BlockPlan): boolean
-	return (block.kind == "Park" or block.kind == "Suburb") and block.style ~= "Outpost"
+	return (block.kind == "Park" or block.kind == "Suburb") and not BARE[block.style]
 end
 
 -- Everything on one map that must be visible from any distance.

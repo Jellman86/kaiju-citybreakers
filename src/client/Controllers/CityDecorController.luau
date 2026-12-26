@@ -228,6 +228,12 @@ local TREE_BY_STYLE: { [string]: string } = {
 	Foundry = "Broadleaf",
 	-- Outposts stand on the open sea floor.
 	Outpost = "KelpShort",
+	-- The gardeners grow oranges. Elsewhere on the moon nothing grows at all.
+	MoonGarden = "Broadleaf",
+	MoonPort = "",
+	MoonMine = "",
+	MoonStation = "",
+	MoonCamp = "",
 }
 
 local function plantTree(
@@ -238,6 +244,9 @@ local function plantTree(
 	random: Random,
 	scale: number
 )
+	if species == "" then
+		return
+	end
 	local size = scale * random:NextNumber(0.8, 1.2)
 	if species == "KelpShort" then
 		local frame = CFrame.new(position) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
@@ -343,7 +352,9 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				plantTree(
 					chunk,
 					model,
-					if species == "KelpShort" or random:NextNumber() < 0.7 then species else "Maple",
+					if species == "KelpShort" or species == "" or random:NextNumber() < 0.7
+						then species
+						else "Maple",
 					top:Lerp(bottom, v) + Vector3.new(0, 0.6, 0),
 					random,
 					1.15
@@ -581,7 +592,6 @@ local MOON_GROUND: { [Enum.Material]: boolean } = {
 	[Enum.Material.Concrete] = true,
 	[Enum.Material.Rock] = true,
 }
-local MOON_STONES = { rgb(150, 152, 162), rgb(120, 122, 134), rgb(176, 176, 182) }
 local COUNTRY_MATERIALS: { [Enum.Material]: boolean } = {
 	[Enum.Material.Grass] = true,
 	[Enum.Material.LeafyGrass] = true,
@@ -698,43 +708,18 @@ function CityDecorController:_plantDeep(chunk: Chunk, model: Model, cx: number, 
 end
 
 -- Stones thrown out of the craters. Nothing has ever moved them.
+local MOON_THINGS = { "MoonBoulder", "MoonSlab", "MoonBoulder", "MoonSlab", "MoonPillar" }
 local function moonStone(
 	frame: CFrame,
 	size: number,
 	random: Random,
 	parent: Instance
 ): { BasePart }
-	local color = MOON_STONES[random:NextInteger(1, #MOON_STONES)]
-	local parts = {} :: { BasePart }
-	-- A few blocks at odd angles read as one broken rock.
-	for index = 1, if size > 0.6 then 3 else 2 do
-		local bulk = Vector3.new(
-			random:NextNumber(8, 12),
-			random:NextNumber(6, 9),
-			random:NextNumber(8, 12)
-		) * size * (1.15 - index * 0.17)
-		local place = frame
-			* CFrame.new(
-				(index - 1) * random:NextNumber(-4, 4) * size,
-				size * 2,
-				(index - 1) * random:NextNumber(-4, 4) * size
-			)
-			* CFrame.Angles(
-				random:NextNumber(-0.6, 0.6),
-				random:NextNumber(0, 6.28),
-				random:NextNumber(-0.6, 0.6)
-			)
-		local block = makePart(
-			bulk,
-			place,
-			color:Lerp(Color3.new(), (index - 1) * 0.09),
-			Enum.Material.Slate,
-			parent
-		)
-		block.CastShadow = size > 0.6
-		table.insert(parts, block)
-	end
-	return parts
+	-- What is small is a boulder. Now and then a slab has been left standing.
+	local name = MOON_THINGS[random:NextInteger(1, if size > 0.75 then #MOON_THINGS else 2)]
+	local stone = PropPieces.Place(name, frame, parent, size)
+	stone.CastShadow = size > 0.6
+	return { stone }
 end
 
 function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, cz: number)
@@ -747,7 +732,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 		local x = (cx + random:NextNumber()) * FOREST_CELL
 		local z = (cz + random:NextNumber()) * FOREST_CELL
 		-- Most are small. None is so big that it looks odd to drive through.
-		local size = 0.3 + 0.75 * random:NextNumber() ^ 3
+		local size = 0.35 + 0.95 * random:NextNumber() ^ 3
 		local hit = workspace:Raycast(Vector3.new(x, 620, z), Vector3.new(0, -800, 0), params)
 		if not hit then
 			missing += 1
@@ -758,7 +743,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 			and not WorldPlan.WildAt(x, z, 0)
 			and not MoonRules.DomeAt(hit.Position)
 		then
-			local frame = CFrame.new(hit.Position - Vector3.new(0, size * 2, 0))
+			local frame = CFrame.new(hit.Position)
 				* CFrame.Angles(
 					random:NextNumber(-0.3, 0.3),
 					random:NextNumber(0, 6.28),
