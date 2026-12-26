@@ -12,7 +12,8 @@ the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures,
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
 a city's power station, SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
-trees, stones, wrecks and anemones of the wild places, each on a sheet of its own.
+trees, stones, wrecks and anemones of the wild places, and SET=battery the guns of the cities, four
+kinds with three tiers each, each on a sheet of its own.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -3278,10 +3279,487 @@ def anemone():
     return [p, g, q, qg]
 
 
-MAKERS = {"brood": (zapling, cragling, snapling, grown), "wild": (deer, heart_tree, great_lily, old_stones, sunken_fleet, coral_arch, anemone), "power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
+def along(p, profile, at, mat, sides=14, caps=True):
+    """Turned on a lathe lying down, so that heights run forwards from `at`."""
+    return p.lathe(profile, at, mat, sides, rot=(-90, 0, 0), caps=caps)
+
+
+def across(p, profile, at, mat, sides=14, caps=True):
+    """The same, lying sideways."""
+    return p.lathe(profile, at, mat, sides, rot=(0, 90, 0), caps=caps)
+
+
+def both(points):
+    return [(s * x, y, z) for s in (-1, 1) for x, y, z in points]
+
+
+def gun_bases():
+    """What a gun stands and turns on, one for each tier."""
+    a = Prop("GunBaseA")
+    a.lathe([(7.4, 0), (7.6, 0.45), (7.0, 0.95), (5.4, 1.2), (0, 1.2)], (0, 0, 0), "gun", 24)
+    for i in range(4):
+        ring_wall(a, "hazard", 7.05, 7.75, 0.5, 0.8, math.radians(i * 90 + 25), math.radians(i * 90 + 65), bevel=0.04)
+    for i in range(12):
+        t = math.radians(i * 30)
+        a.lathe([(0.3, 0), (0.3, 0.25), (0, 0.32)], (6.2 * math.cos(t), 6.2 * math.sin(t), 1.0), "steel", 6)
+
+    b, bg = Prop("GunBaseB"), Prop("GunBaseB_Glow")
+    b.lathe([(9.0, 0), (9.2, 0.5), (8.4, 1.1), (6.2, 1.6), (0, 1.6)], (0, 0, 0), "gun", 28)
+    for i in range(6):
+        t0, half = math.radians(i * 60 + 30), math.radians(23)
+        ring_wall(b, "dark", 8.2, 9.5, 0.3, 2.9, t0 - half, t0 + half, lean=0.9, bevel=0.12)
+        ring_wall(b, "white", 9.25, 9.62, 1.0, 2.2, t0 - half * 0.7, t0 + half * 0.7, lean=0.42, bevel=0.05)
+        ring_wall(bg, "white", 8.55, 8.95, 1.15, 1.75, t0 + half + 0.03, t0 + math.radians(60) - half - 0.03, lean=0, bevel=0, steps=2)
+
+    c, cg = Prop("GunBaseC"), Prop("GunBaseC_Glow")
+    # A six-sided fort of its own, with a post at each corner.
+    c.lathe([(11.4, 0), (11.4, 1.0), (10.6, 1.5), (7.4, 2.0), (0, 2.0)], (0, 0, 0), "gun", 6)
+    c.lathe([(7.6, 1.9), (7.6, 2.35), (7.0, 2.6), (0, 2.6)], (0, 0, 0), "dark", 28)
+    cg.lathe([(7.62, 2.0), (7.9, 2.05), (7.9, 2.3), (7.62, 2.35)], (0, 0, 0), "white", 28, caps=False)
+    for i in range(6):
+        t = math.radians(i * 60)
+        x, y = 10.4 * math.cos(t), 10.4 * math.sin(t)
+        c.box((2.4, 2.8, 3.4), (x, y, 1.7), "dark", rot=(0, 0, i * 60), bevel=0.25, taper=(0.72, 0.8))
+        c.box((2.0, 1.5, 0.35), (x * 0.985, y * 0.985, 3.5), "white", rot=(0, 0, i * 60), bevel=0.08)
+        cg.box((0.2, 1.1, 1.3), (x * 1.106, y * 1.106, 1.9), "white", rot=(0, -10, i * 60), bevel=0)
+        t += math.radians(30)
+        x, y = 9.75 * math.cos(t), 9.75 * math.sin(t)
+        c.box((0.7, 5.6, 1.5), (x, y, 1.9), "gun", rot=(0, -14, i * 60 + 30), bevel=0.14)
+        c.box((0.3, 3.4, 0.6), (x * 1.04, y * 1.04, 1.95), "hazard", rot=(0, -14, i * 60 + 30), bevel=0.03)
+    return [a, b, bg, c, cg]
+
+
+def yoke(p, wide, low, axis, mat="gun", thick=0.9, deep=2.6):
+    """Two arms that hold a gun at its axle."""
+    for s in (-1, 1):
+        p.hull([(s * wide + d, y, z) for d in (-thick / 2, thick / 2) for y, z in ((-deep, low), (deep * 0.8, low), (deep * 0.42, axis + 0.9), (-deep * 0.42, axis + 0.9), (deep * 0.55, axis), (-deep * 0.55, axis))], mat, 0.12)
+        across(p, [(1.0, -0.25), (1.0, 0.25), (0.45, 0.4), (0, 0.4)] if s > 0 else [(0, -0.4), (0.45, -0.4), (1.0, -0.25), (1.0, 0.25)], (s * (wide + thick / 2), 0, axis), "brass", 12)
+
+
+def jacketed(p, at, start, end, r, tip="brass"):
+    """A machine gun's barrel in its cooling sleeve."""
+    x, y, z = at
+    n = max(3, round((end - start) / 1.5))
+    along(p, [(r, start), (r, end - 1.8), (r * 0.62, end - 1.6), (r * 0.62, end - 1.0), (r * 1.15, end - 0.9), (r * 1.3, end), (r * 0.7, end), (r * 0.6, end - 0.5), (0, end - 0.5)], at, "gun", 12)
+    for i in range(n):
+        h = start + 0.4 + (end - 2.6 - start) * i / (n - 1)
+        along(p, [(r, h - 0.22), (r * 1.28, h - 0.16), (r * 1.28, h + 0.16), (r, h + 0.22)], at, "steel" if i % 2 else tip, 12, caps=False)
+
+
+def drum(p, at, r, wide, mat):
+    """Rounds on a reel, lying on its side."""
+    across(p, [(0, -wide / 2 - 0.15), (r * 0.4, -wide / 2 - 0.15), (r * 0.45, -wide / 2), (r, -wide / 2), (r * 1.04, -wide / 2 + 0.2), (r * 1.04, wide / 2 - 0.2), (r, wide / 2), (r * 0.45, wide / 2), (r * 0.4, wide / 2 + 0.15), (0, wide / 2 + 0.15)], at, mat, 18)
+    across(p, [(r * 1.04, -0.2), (r * 1.12, -0.12), (r * 1.12, 0.12), (r * 1.04, 0.2)], at, "brass", 18)
+
+
+def machine_guns():
+    """Blue. One gun, then a pair in a tub, then four to fill the sky."""
+    # 1: a post, a shield and somebody's seat.
+    a = Prop("SentryTop")
+    a.lathe([(3.4, 1.2), (3.4, 1.6), (2.2, 2.0), (1.5, 2.6), (1.3, 4.4), (1.9, 4.8), (1.9, 5.2)], (0, 0, 0), "gun", 16)
+    a.lathe([(1.95, 4.75), (2.15, 4.85), (2.15, 5.1), (1.95, 5.2)], (0, 0, 0), "hazard", 16, caps=False)
+    yoke(a, 1.9, 5.0, 7.0, "blue", 0.7, 1.9)
+    a.pipe([(0, -1.2, 3.4), (0, -3.0, 3.0), (0, -4.3, 3.4)], 0.35, "steel", 8)
+    a.box((2.0, 1.8, 0.4), (0, -4.6, 3.6), "blue", bevel=0.14)
+    a.box((1.8, 0.4, 2.0), (0, -5.5, 4.7), "blue", rot=(12, 0, 0), bevel=0.14)
+    b = Prop("SentryGun")
+    b.box((1.9, 5.0, 2.0), (0, -0.2, 0), "gun", bevel=0.2)
+    b.box((1.5, 3.4, 0.5), (0, -0.4, 1.1), "blue", bevel=0.12)
+    jacketed(b, (0, 0, 0.1), 2.2, 11.0, 0.62)
+    for s in (-1, 1):
+        # The shield, in two leaves with a slot to see through.
+        b.hull([(s * x, y, z) for x, y, z in ((0.75, 3.0, -2.0), (3.6, 2.2, -1.7), (3.9, 2.1, 1.2), (3.0, 2.3, 3.0), (0.75, 3.0, 3.2), (0.75, 3.35, -2.0), (3.7, 2.55, -1.7), (4.0, 2.45, 1.2), (3.1, 2.65, 3.0), (0.75, 3.35, 3.2))], "blue", 0.08)
+        b.box((1.7, 0.2, 0.5), (s * 2.1, 3.12, 2.1), "white", rot=(0, 0, s * -16), bevel=0.04)
+        b.pipe([(s * 0.5, -2.6, 0.3), (s * 0.8, -3.6, 0.4), (s * 0.8, -3.7, -0.7)], 0.2, "rubber", 6)
+    b.box((1.5, 0.3, 0.6), (0, 3.0, 2.9), "blue", bevel=0.05)
+    drum(b, (2.0, -0.4, -1.3), 1.5, 1.7, "dark")
+    b.pipe([(1.9, -0.4, 0.3), (1.5, -0.2, 1.0), (0.8, 0, 0.9)], 0.4, "brass", 6)
+
+    # 2: a pair, in a tub with walls.
+    c, cg = Prop("TwinTop"), Prop("TwinTop_Glow")
+    c.lathe([(5.6, 1.6), (5.6, 2.1), (4.6, 2.5), (0, 2.5)], (0, 0, 0), "gun", 20)
+    for s in (-1, 1):
+        c.hull([(s * x, y, z) for x, y, z in ((3.6, 3.6, 2.3), (5.6, 2.0, 2.3), (5.6, -3.8, 2.3), (3.8, -5.2, 2.3), (3.6, 2.9, 6.4), (4.9, 1.7, 6.6), (4.9, -3.6, 5.6), (3.8, -4.6, 5.4), (3.0, 3.6, 2.3), (3.0, 2.7, 6.0), (3.2, -4.6, 2.3), (3.2, -4.2, 5.2))], "blue", 0.18)
+        c.box((0.25, 3.6, 1.3), (s * 5.42, -1.0, 4.1), "white", rot=(0, s * -9, 0), bevel=0.05)
+        cg.box((0.2, 2.8, 0.35), (s * 5.72, -1.0, 3.0), "white", rot=(0, s * -9, 0), bevel=0)
+        across(c, [(1.3, -0.4), (1.3, 0.5), (0.7, 0.7), (0, 0.7)] if s > 0 else [(0, -0.7), (0.7, -0.7), (1.3, -0.5), (1.3, 0.4)], (s * 4.7, 0, 7.4), "brass", 12)
+        c.hull([(s * x, y, z) for x in (3.5, 4.9) for y, z in ((-1.7, 5.4), (1.7, 5.4), (0.9, 8.3), (-0.9, 8.3))], "gun", 0.14)
+    c.box((6.4, 0.5, 2.6), (0, -5.0, 3.8), "blue", bevel=0.14)
+    c.box((2.4, 2.2, 0.5), (0, -2.6, 3.5), "dark", bevel=0.14)
+    c.box((2.2, 0.5, 2.2), (0, -3.8, 4.7), "dark", rot=(10, 0, 0), bevel=0.14)
+    d, dg = Prop("TwinGun"), Prop("TwinGun_Glow")
+    d.box((6.2, 3.0, 1.6), (0, -0.2, -0.1), "gun", bevel=0.2)
+    for s in (-1, 1):
+        d.box((1.7, 5.4, 2.1), (s * 1.75, 0.4, 0.2), "dark", bevel=0.18)
+        jacketed(d, (s * 1.75, 0, 0.3), 3.0, 14.0, 0.72)
+        drum(d, (s * 1.75, -0.8, 2.3), 1.7, 1.6, "blue")
+        d.hull([(s * x, y, z) for x, y, z in ((2.7, 2.6, -1.8), (4.3, 2.0, -1.6), (4.3, 1.9, 2.4), (2.7, 2.6, 2.8), (2.7, 3.0, -1.8), (4.4, 2.4, -1.6), (4.4, 2.3, 2.4), (2.7, 3.0, 2.8))], "white", 0.08)
+    d.box((1.7, 0.4, 4.4), (0, 2.8, 0.4), "white", bevel=0.08)
+    d.box((1.2, 1.4, 1.2), (0, 0.6, 1.6), "gun", bevel=0.12)
+    dg.lathe([(0.45, 0), (0, 0.2)], (0, 1.32, 1.6), "white", 10, rot=(-90, 0, 0))
+
+    # 3: four long barrels that throw shells high, and a ring to aim them by.
+    e, eg = Prop("FlakTop"), Prop("FlakTop_Glow")
+    e.lathe([(7.2, 2.6), (7.2, 3.1), (6.4, 3.4), (0, 3.4)], (0, 0, 0), "gun", 24)
+    for s in (-1, 1):
+        e.hull([(s * x, y, z) for x, y, z in ((5.0, 3.4, 3.2), (6.6, 2.8, 3.2), (6.6, -4.0, 3.2), (5.0, -5.0, 3.2), (5.2, 1.6, 10.2), (6.2, 1.3, 9.8), (6.2, -1.6, 9.8), (5.2, -1.9, 10.2))], "blue", 0.2)
+        e.hull([(s * x, y, z) for x, y, z in ((6.5, 2.2, 4.0), (6.5, -2.8, 4.0), (6.2, 1.0, 8.6), (6.2, -1.2, 8.6), (6.95, 1.8, 4.1), (6.95, -2.4, 4.1), (6.6, 0.8, 8.4), (6.6, -1.0, 8.4))], "white", 0.08)
+        eg.box((0.2, 0.7, 3.6), (s * 6.95, -0.2, 6.2), "white", rot=(0, s * -4.5, 0), bevel=0)
+        across(e, [(1.5, -0.4), (1.5, 0.5), (0.8, 0.75), (0, 0.75)] if s > 0 else [(0, -0.75), (0.8, -0.75), (1.5, -0.5), (1.5, 0.4)], (s * 6.1, 0, 8.4), "brass", 14)
+        # A seat each side, behind, for a crew that is not there.
+        e.box((2.0, 2.0, 0.5), (s * 2.6, -4.6, 5.0), "dark", bevel=0.14)
+        e.box((1.9, 0.5, 2.2), (s * 2.6, -5.7, 6.2), "dark", rot=(10, 0, 0), bevel=0.14)
+        e.pipe([(s * 2.6, -4.6, 4.8), (s * 2.6, -4.2, 3.4)], 0.4, "steel", 8)
+    for i in range(5):
+        e.lathe([(0.5, 0), (0.5, 1.6), (0.36, 2.1), (0, 2.7)], (-2.4 + i * 1.2, 4.7, 3.4), "brass", 10)
+    e.box((7.0, 0.4, 1.7), (0, 5.6, 4.1), "hazard", rot=(-8, 0, 0), bevel=0.08)
+    f, fg = Prop("FlakGun"), Prop("FlakGun_Glow")
+    across(f, [(1.7, -4.6), (1.7, 4.6)], (0, 0, 0), "gun", 16)
+    for s in (-1, 1):
+        for up in (-1, 1):
+            x, z = s * 2.7, up * 1.55
+            f.box((1.8, 5.2, 1.9), (x, -0.6, z), "dark", bevel=0.2)
+            along(f, [(0.95, 1.8), (0.95, 5.4), (0.62, 5.7), (0.5, 15.6), (0.6, 15.7), (1.15, 18.0), (0.85, 18.0), (0.4, 16.2), (0, 16.2)], (x, 0, z), "gun", 12)
+            for k in range(6):
+                along(f, [(0.95, 2.1 + k * 0.55), (1.15, 2.2 + k * 0.55), (1.15, 2.4 + k * 0.55), (0.95, 2.5 + k * 0.55)], (x, 0, z), "brass", 12, caps=False)
+            along(f, [(0.62, 9.6), (0.78, 9.7), (0.78, 10.3), (0.6, 10.4)], (x, 0, z), "white", 12, caps=False)
+            fg.lathe([(0.98, 5.45), (1.08, 5.5), (1.08, 5.85), (0.7, 5.95)], (x, 0, z), "white", 12, rot=(-90, 0, 0), caps=False)
+        # Curved clips of shells above.
+        f.hull([(s * 2.7 + d_, y, z) for d_ in (-0.55, 0.55) for y, z in ((-1.6, 2.4), (0.8, 2.4), (-2.6, 5.4), (-0.4, 6.0))], "blue", 0.12)
+    f.box((9.8, 0.45, 5.6), (0, 2.6, 0), "white", bevel=0.12)
+    f.box((3.0, 0.6, 3.6), (0, 2.6, 0), "blue", bevel=0.12)
+    ring(f, 1.6, (0, 0, 0), 0.12, "steel", 5, 16)
+    f.parts[-1].data.transform(Matrix.Translation((0, 1.0, 4.6)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    f.pipe([(0, 1.0, 1.4), (0, 1.0, 3.0)], 0.16, "steel", 5)
+    fg.lathe([(0, -0.22), (0.26, 0), (0, 0.22)], (0, 1.0, 4.6), "white", 8)
+    return [a, b, c, cg, d, dg, e, eg, f, fg]
+
+
+def cluster(p, n, r, thick, long, collar="steel"):
+    """Barrels round one middle, which spins. It starts at y = 0."""
+    along(p, [(r * 0.42, 0), (r * 0.42, long * 0.9), (0, long * 0.95)], (0, 0, 0), "dark", 10)
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        along(p, [(thick, 0), (thick, long - 0.1), (thick * 0.55, long), (thick * 0.45, long - 0.5), (0, long - 0.5)], (r * math.cos(t), 0, r * math.sin(t)), "steel", 8)
+    out_ = r + thick
+    for h, wide in ((0.0, 0.9), (long * 0.45, 0.45), (long * 0.86, 0.6)):
+        along(p, [(out_ * 0.6, h), (out_ * 1.14, h), (out_ * 1.18, h + 0.1), (out_ * 1.18, h + wide - 0.1), (out_ * 1.14, h + wide), (out_ * 0.6, h + wide)], (0, 0, 0), collar if h else "dark", 18)
+
+
+def miniguns():
+    """Yellow. Everything about them turns."""
+    a = Prop("WhirlTop")
+    a.lathe([(3.6, 1.2), (3.6, 1.7), (2.8, 2.2), (2.0, 3.0), (2.0, 4.6), (2.7, 5.0), (2.7, 5.4), (0, 5.4)], (0, 0, 0), "gun", 16)
+    a.lathe([(2.75, 5.0), (2.95, 5.05), (2.95, 5.35), (2.75, 5.4)], (0, 0, 0), "hazard", 16, caps=False)
+    yoke(a, 2.3, 5.2, 7.6, "yellow", 0.8, 2.2)
+    a.lathe([(2.0, 1.2), (2.0, 4.0), (1.7, 4.3), (0, 4.3)], (-4.0, -2.6, 0), "dark", 16)
+    a.lathe([(2.02, 2.2), (2.14, 2.3), (2.14, 3.0), (2.02, 3.1)], (-4.0, -2.6, 0), "yellow", 16, caps=False)
+    a.pipe([(-4.0, -2.6, 4.2), (-4.0, -2.4, 6.0), (-3.0, -1.8, 7.2), (-1.4, -1.2, 7.4)], 0.55, "brass", 8)
+    b = Prop("WhirlGun")
+    along(b, [(1.0, -3.2), (1.5, -3.0), (1.7, -2.4), (1.7, 1.4), (1.45, 1.8), (0, 1.8)], (0, 0, 0), "yellow", 16)
+    along(b, [(1.72, -1.2), (1.86, -1.1), (1.86, -0.3), (1.72, -0.2)], (0, 0, 0), "white", 16, caps=False)
+    b.box((1.2, 3.0, 1.1), (0, -0.4, 1.8), "gun", bevel=0.16)
+    b.box((1.0, 0.9, 0.9), (0, 0.8, 2.5), "dark", bevel=0.12)
+    b.box((0.7, 0.1, 0.5), (0, 1.28, 2.55), "lens", bevel=0)
+    for s in (-1, 1):
+        b.pipe([(s * 1.1, -2.6, 0.2), (s * 1.3, -3.9, 0.2), (s * 0.7, -4.3, 0.2)], 0.2, "rubber", 6)
+    c = Prop("WhirlBarrels")
+    cluster(c, 6, 0.86, 0.3, 8.0, "brass")
+
+    # 2: one either side of an armoured egg.
+    d, dg = Prop("TwinWhirlTop"), Prop("TwinWhirlTop_Glow")
+    d.lathe([(5.4, 1.6), (5.4, 2.2), (4.2, 2.7), (3.0, 3.2), (0, 3.2)], (0, 0, 0), "gun", 20)
+    d.lathe([(2.6, 3.0), (3.2, 4.0), (3.4, 5.6), (3.2, 7.4), (2.5, 9.0), (1.4, 10.0), (0, 10.4)], (0, -0.4, 0), "yellow", 18)
+    d.lathe([(3.42, 5.2), (3.58, 5.3), (3.58, 5.9), (3.42, 6.0)], (0, -0.4, 0), "white", 18, caps=False)
+    d.box((3.0, 1.2, 1.6), (0, 2.4, 7.4), "dark", rot=(-8, 0, 0), bevel=0.2)
+    dg.box((2.2, 0.15, 0.7), (0, 3.02, 7.45), "white", rot=(-8, 0, 0), bevel=0)
+    for s in (-1, 1):
+        across(d, [(1.0, 0), (1.0, 2.2), (1.3, 2.3), (1.3, 2.7)] if s > 0 else [(1.3, -2.7), (1.3, -2.3), (1.0, -2.2), (1.0, 0)], (s * 2.6, 0, 7.0), "steel", 14)
+        d.lathe([(1.5, 2.4), (1.5, 5.0), (1.2, 5.3), (0, 5.3)], (s * 2.9, -4.0, 0), "dark", 14)
+        d.lathe([(1.52, 3.2), (1.64, 3.3), (1.64, 3.8), (1.52, 3.9)], (s * 2.9, -4.0, 0), "hazard", 14, caps=False)
+    e, eg = Prop("TwinWhirlGun"), Prop("TwinWhirlGun_Glow")
+    for s in (-1, 1):
+        x = s * 6.4
+        along(e, [(1.2, -4.4), (1.8, -4.2), (2.1, -3.4), (2.1, 1.6), (1.8, 2.1), (0, 2.1)], (x, 0, 0), "yellow", 18)
+        along(e, [(2.12, -1.0), (2.28, -0.9), (2.28, 0.2), (2.12, 0.3)], (x, 0, 0), "white", 18, caps=False)
+        along(eg, [(2.1, 1.2), (2.2, 1.25), (2.2, 1.6), (2.0, 1.75)], (x, 0, 0), "white", 18, caps=False)
+        e.box((1.6, 4.0, 1.4), (x, -1.2, 2.4), "gun", bevel=0.2)
+        e.pipe([(x, -4.0, 0.6), (s * 5.4, -5.2, -0.6), (s * 3.8, -5.0, -1.8)], 0.6, "brass", 8)
+    across(e, [(0.9, -5.0), (0.9, 5.0)], (0, 0, 0), "steel", 12)
+
+    # 3: a white eye on top that never blinks, and ten barrels a side.
+    f, fg = Prop("StormTop"), Prop("StormTop_Glow")
+    f.lathe([(7.0, 2.6), (7.0, 3.2), (5.8, 3.8), (0, 3.8)], (0, 0, 0), "gun", 24)
+    f.hull(both(((2.6, 3.4, 3.6), (3.4, 2.2, 3.6), (3.4, -4.4, 3.6), (2.4, -5.2, 3.6), (2.3, 2.2, 12.4), (2.8, 1.4, 12.0), (2.8, -3.2, 12.0), (2.2, -3.8, 12.2))), "yellow", 0.25)
+    f.lathe([(2.6, 12.2), (2.9, 12.8), (2.9, 15.6), (2.6, 17.2), (1.7, 18.4), (0, 18.9)], (0, -0.8, 0), "white", 20)
+    f.lathe([(2.92, 12.9), (3.05, 13.0), (3.05, 13.4), (2.92, 13.5)], (0, -0.8, 0), "gun", 20, caps=False)
+    fg.lathe([(2.92, 14.6), (3.02, 14.7), (3.02, 15.1), (2.92, 15.2)], (0, -0.8, 0), "white", 20, caps=False)
+    f.box((2.6, 0.9, 1.8), (0, 2.6, 10.4), "dark", rot=(-6, 0, 0), bevel=0.2)
+    fg.box((1.9, 0.12, 0.9), (0, 3.08, 10.4), "white", rot=(-6, 0, 0), bevel=0)
+    for s in (-1, 1):
+        across(f, [(1.5, 0), (1.5, 1.4), (1.9, 1.5), (1.9, 2.0)] if s > 0 else [(1.9, -2.0), (1.9, -1.5), (1.5, -1.4), (1.5, 0)], (s * 2.9, 0, 9.0), "steel", 16)
+        # Drums of rounds as big as a car.
+        f.lathe([(2.6, 3.4), (2.6, 8.4), (2.2, 8.9), (0, 8.9)], (s * 4.2, -5.6, 0), "dark", 18)
+        for z in (4.4, 6.6):
+            f.lathe([(2.62, z), (2.8, z + 0.1), (2.8, z + 0.7), (2.62, z + 0.8)], (s * 4.2, -5.6, 0), "yellow", 18, caps=False)
+        fg.box((0.4, 0.2, 2.6), (s * 1.6, -5.0, 7.6), "white", rot=(8, 0, 0), bevel=0)
+    f.box((4.4, 0.4, 1.6), (0, 3.4, 5.4), "hazard", bevel=0.08)
+    g, gg = Prop("StormGun"), Prop("StormGun_Glow")
+    for s in (-1, 1):
+        x = s * 7.6
+        along(g, [(1.6, -5.4), (2.5, -5.0), (2.9, -4.0), (2.9, 1.8), (2.6, 2.6), (0, 2.6)], (x, 0, 0), "yellow", 20)
+        along(g, [(2.92, -2.4), (3.14, -2.2), (3.14, -0.6), (2.92, -0.4)], (x, 0, 0), "white", 20, caps=False)
+        along(gg, [(2.9, 1.0), (3.05, 1.1), (3.05, 1.6), (2.9, 1.7)], (x, 0, 0), "white", 20, caps=False)
+        g.box((2.2, 5.0, 1.6), (x, -1.4, 3.2), "gun", bevel=0.25)
+        for i in range(4):
+            g.box((1.6, 0.4, 0.4), (x, -3.2 + i * 1.1, 4.1), "dark", bevel=0.05)
+        g.pipe([(x, -4.8, 1.0), (s * 7.0, -6.6, 0.8), (s * 5.4, -6.8, 0.2)], 0.85, "brass", 8)
+    across(g, [(1.3, -5.2), (1.3, 5.2)], (0, 0, 0), "steel", 14)
+    h = Prop("StormBarrels")
+    cluster(h, 10, 1.75, 0.42, 11.5, "brass")
+    return [a, b, c, d, dg, e, eg, f, fg, g, gg, h]
+
+
+def cannons():
+    """Red. Artillery: a howitzer on wheels, a long gun in a house, and a machine that feeds itself."""
+    # 1
+    a = Prop("HowitzerTop")
+    for s in (-1, 1):
+        x = s * 5.0
+        across(a, [(2.5, -0.65), (2.95, -0.6), (3.1, -0.3), (3.1, 0.3), (2.95, 0.6), (2.5, 0.65)], (x, 1.0, 4.3), "rubber", 22, caps=False)
+        across(a, [(0, -0.7), (0.7, -0.7), (0.8, -0.35), (2.5, -0.35), (2.5, 0.35), (0.8, 0.35), (0.7, 0.7), (0, 0.7)], (x, 1.0, 4.3), "red", 22)
+        for i in range(8):
+            t = i * math.pi / 4
+            for q in (-1, 1):
+                a.lathe([(0.42, 0), (0.42, 0.08), (0, 0.08)], (x + q * 0.33, 1.0 + 1.6 * math.cos(t), 4.3 + 1.6 * math.sin(t)), "dark", 8, rot=(0, q * 90, 0))
+        # The legs it braces itself with, spread behind.
+        a.hull([(s * u + e_, y, z + d) for e_ in (-0.45, 0.45) for d in (-0.5, 0.5) for u, y, z in ((1.6, -0.6, 4.4), (4.6, -10.6, 1.4))], "red", 0.1)
+        a.box((0.4, 2.2, 1.9), (s * 4.75, -11.0, 0.95), "steel", rot=(18, 0, 0), bevel=0.06)
+        a.box((1.7, 0.4, 1.6), (s * 4.75, -11.4, 0.9), "gun", rot=(18, 0, 0), bevel=0.08)
+        a.box((1.1, 1.4, 0.9), (s * 3.4, -6.6, 2.9), "hazard", rot=(17, 0, s * -17), bevel=0.06)
+        # Its shield, in two leaves either side of the barrel.
+        a.hull([(s * x_, y, z) for x_, y, z in ((1.35, 3.0, 3.2), (3.8, 2.5, 3.0), (4.4, 2.2, 6.6), (3.8, 1.4, 9.4), (1.35, 1.9, 9.8), (1.35, 3.4, 3.2), (3.9, 2.9, 3.0), (4.5, 2.6, 6.6), (3.9, 1.8, 9.4), (1.35, 2.3, 9.8))], "red", 0.1)
+        a.box((1.8, 0.2, 0.55), (s * 2.7, 2.5, 7.8), "white", rot=(14, 0, s * -8), bevel=0.04)
+        a.hull([(s * x_, y, z) for x_ in (1.0, 1.7) for y, z in ((-1.8, 4.0), (1.8, 4.0), (0.8, 7.0), (-0.8, 7.0))], "gun", 0.1)
+    across(a, [(0.6, -4.6), (0.6, 4.6)], (0, 1.0, 4.3), "steel", 10)
+    a.lathe([(3.4, 1.2), (3.4, 1.7), (1.8, 2.4), (1.6, 4.0), (0, 4.0)], (0, 0, 0), "gun", 16)
+    b = Prop("HowitzerCradle")
+    b.box((1.7, 8.4, 0.9), (0, 1.6, -1.2), "gun", bevel=0.14)
+    along(b, [(0.5, -2.2), (0.55, -2.0), (0.55, 5.8), (0.35, 6.0), (0, 6.0)], (0, 0, 1.35), "steel", 10)
+    across(b, [(0.8, -1.5), (0.8, 1.5)], (0, 0, 0), "brass", 12)
+    b.lathe([(1.0, 0), (1.0, 0.25), (0.25, 0.3), (0.25, 0.6), (0, 0.6)], (1.6, -1.6, -0.4), "brass", 12, rot=(0, 90, 0))
+    c = Prop("HowitzerBarrel")
+    c.box((2.1, 2.4, 2.1), (0, -3.4, 0), "dark", bevel=0.2)
+    c.box((1.3, 0.5, 1.4), (0, -4.8, 0), "steel", bevel=0.1)
+    along(c, [(1.0, -2.4), (1.0, 3.0), (0.86, 3.3), (0.7, 12.2), (0.74, 12.4), (1.15, 12.5), (1.15, 13.3), (0.76, 13.4), (0.76, 13.9), (1.15, 14.0), (1.15, 14.9), (0.55, 15.0), (0.5, 13.6), (0, 13.6)], (0, 0, 0), "gun", 16)
+    along(c, [(0.84, 7.2), (0.96, 7.3), (0.96, 8.5), (0.84, 8.6)], (0, 0, 0), "white", 16, caps=False)
+
+    # 2
+    d, dg = Prop("LongGunTop"), Prop("LongGunTop_Glow")
+    d.lathe([(6.6, 1.6), (6.6, 2.3), (5.8, 2.8), (0, 2.8)], (0, 0, 0), "gun", 24)
+    for s in (-1, 1):
+        # A house with a slot down the middle for the gun.
+        d.hull([(s * x, y, z) for x, y, z in ((1.5, 5.4, 2.8), (4.2, 4.8, 2.8), (5.8, 2.0, 2.8), (5.8, -5.6, 2.8), (1.5, -5.6, 2.8), (1.5, 3.2, 9.6), (3.4, 2.8, 9.4), (4.7, 1.0, 9.2), (4.7, -5.0, 9.0), (1.5, -5.0, 9.4))], "red", 0.25)
+        d.hull([(s * x, y, z) for x, y, z in ((5.75, 1.6, 3.6), (5.75, -4.4, 3.6), (4.95, 0.8, 8.2), (4.95, -4.2, 8.2), (6.15, 1.4, 3.7), (6.15, -4.2, 3.7), (5.3, 0.7, 8.0), (5.3, -4.0, 8.0))], "white", 0.08)
+        dg.box((0.2, 3.6, 0.4), (s * 6.0, -1.6, 4.6), "white", rot=(0, s * -10, 0), bevel=0)
+        d.box((2.6, 0.3, 0.7), (s * 3.0, 4.55, 4.4), "hazard", rot=(17, 0, s * -13), bevel=0.05)
+        for i in range(3):
+            d.lathe([(0.5, 0), (0.5, 2.4), (0.36, 3.0), (0, 3.7)], (s * (2.0 + i * 1.25), -6.3, 3.2), "brass", 10)
+        d.box((4.2, 1.5, 0.5), (s * 3.3, -6.3, 3.0), "gun", bevel=0.1)
+    d.box((3.2, 8.0, 0.6), (0, -1.2, 9.4), "gun", bevel=0.12)
+    d.lathe([(1.4, 9.0), (1.45, 9.9), (1.1, 10.2), (0, 10.3)], (3.0, -2.4, 0), "gun", 14)
+    d.box((1.4, 1.4, 1.1), (-3.0, 0.6, 9.9), "dark", bevel=0.14)
+    dg.box((1.0, 0.1, 0.5), (-3.0, 1.34, 9.95), "white", bevel=0)
+    e = Prop("LongGunCradle")
+    across(e, [(1.6, -1.4), (1.6, 1.4)], (0, 0, 0), "gun", 16)
+    e.box((2.7, 5.6, 2.9), (0, 3.4, 0), "gun", bevel=0.35, taper=(0.86, 1))
+    for s in (-1, 1):
+        along(e, [(0.55, 2.0), (0.55, 9.2), (0.38, 9.4), (0, 9.4)], (s * 0.85, 0, 1.55), "steel", 10)
+        along(e, [(0.57, 7.6), (0.7, 7.7), (0.7, 8.4), (0.57, 8.5)], (s * 0.85, 0, 1.55), "brass", 10, caps=False)
+    g = Prop("LongGunBarrel")
+    along(g, [(1.25, -2.0), (1.25, 7.0), (1.05, 7.3), (0.92, 15.0), (1.35, 15.4), (1.45, 16.0), (1.45, 18.0), (1.35, 18.6), (0.86, 19.0), (0.76, 25.4), (1.4, 25.6), (1.5, 27.0), (0.84, 27.1), (0.84, 27.7), (1.5, 27.8), (1.4, 29.4), (0.62, 29.5), (0.56, 27.8), (0, 27.8)], (0, 0, 0), "gun", 18)
+    along(g, [(1.47, 16.6), (1.56, 16.7), (1.56, 17.3), (1.47, 17.4)], (0, 0, 0), "red", 18, caps=False)
+    along(g, [(1.0, 10.4), (1.14, 10.5), (1.12, 12.0), (0.98, 12.1)], (0, 0, 0), "white", 18, caps=False)
+
+    # 3
+    h, hg = Prop("AutoCannonTop"), Prop("AutoCannonTop_Glow")
+    h.lathe([(7.4, 2.6), (7.4, 3.4), (6.4, 4.0), (0, 4.0)], (0, 0, 0), "gun", 24)
+    for s in (-1, 1):
+        h.hull([(s * x, y, z) for x, y, z in ((3.4, 5.8, 3.8), (5.6, 4.6, 3.8), (6.6, -6.0, 3.8), (3.4, -7.0, 3.8), (3.4, 2.6, 13.0), (4.8, 2.0, 12.6), (5.2, -3.2, 12.2), (3.4, -3.8, 12.8))], "red", 0.28)
+        h.hull([(s * x, y, z) for x, y, z in ((6.1, 3.0, 5.0), (6.6, -4.8, 5.0), (5.1, 1.4, 11.2), (5.45, -2.8, 11.0), (6.55, 2.7, 5.1), (7.05, -4.5, 5.1), (5.5, 1.2, 11.0), (5.85, -2.6, 10.8))], "white", 0.1)
+        for i in range(3):
+            hg.box((0.2, 1.0, 2.6 - i * 0.4), (s * 6.55, 1.0 - i * 1.7, 7.6), "white", rot=(0, s * -11, 0), bevel=0)
+        across(h, [(2.0, -0.4), (2.0, 0.6), (1.2, 0.9), (0, 0.9)] if s > 0 else [(0, -0.9), (1.2, -0.9), (2.0, -0.6), (2.0, 0.4)], (s * 5.1, 0, 10.4), "brass", 16)
+        h.box((2.2, 0.35, 1.4), (s * 4.5, 5.1, 5.4), "hazard", rot=(20, 0, s * -24), bevel=0.05)
+        # The lift that brings shells up from below.
+        h.box((1.8, 1.6, 6.4), (s * 4.6, -7.2, 6.8), "gun", bevel=0.18)
+        for i in range(4):
+            h.lathe([(0.42, 0), (0.42, 1.0), (0.3, 1.3), (0, 1.6)], (s * 4.6, -8.1, 4.4 + i * 1.6), "brass", 8, rot=(0, s * 90, 0))
+    k, kg = Prop("AutoCannonCradle"), Prop("AutoCannonCradle_Glow")
+    across(k, [(2.0, -3.2), (2.0, 3.2)], (0, 0, 0), "gun", 18)
+    k.box((4.6, 11.0, 4.2), (0, 3.2, 0), "red", bevel=0.4, taper=(0.86, 1))
+    k.box((3.2, 8.6, 0.9), (0, 3.0, 2.3), "gun", bevel=0.2)
+    for i in range(5):
+        k.box((2.6, 0.7, 0.5), (0, 0.4 + i * 1.3, 2.85), "dark", rot=(26, 0, 0), bevel=0.05)
+    for s in (-1, 1):
+        k.box((0.25, 8.0, 1.0), (s * 2.3, 3.4, 0.6), "white", bevel=0.05)
+        kg.box((0.2, 6.6, 0.35), (s * 2.36, 3.6, -0.6), "white", bevel=0)
+        along(k, [(0.75, 6.0), (0.75, 14.2), (0.5, 14.5), (0, 14.5)], (s * 1.55, 0, -1.7), "steel", 12)
+        along(k, [(0.77, 12.6), (0.95, 12.7), (0.95, 13.6), (0.77, 13.7)], (s * 1.55, 0, -1.7), "brass", 12, caps=False)
+    k.box((3.4, 1.0, 3.2), (0, -2.7, 0), "gun", bevel=0.3)
+    m, mg = Prop("AutoCannonBarrel"), Prop("AutoCannonBarrel_Glow")
+    along(m, [(1.7, 6.0), (1.7, 15.0), (1.35, 15.4), (1.15, 27.0), (1.05, 34.0), (1.75, 34.3), (1.85, 35.5), (1.1, 35.6), (1.1, 36.2), (1.85, 36.3), (1.85, 37.5), (1.1, 37.6), (1.1, 38.2), (1.85, 38.3), (1.75, 39.8), (0.85, 40.0), (0.75, 38.0), (0, 38.0)], (0, 0, 0), "gun", 20)
+    for i in range(9):
+        # A spring round the sleeve, to throw it forward again.
+        along(m, [(1.7, 8.9 + i * 0.68), (2.05, 9.0 + i * 0.68), (2.05, 9.24 + i * 0.68), (1.7, 9.34 + i * 0.68)], (0, 0, 0), "brass", 18, caps=False)
+    for y in (18.0, 22.5, 27.0):
+        along(m, [(1.2, y), (1.62, y + 0.15), (1.62, y + 1.0), (1.2, y + 1.15)], (0, 0, 0), "steel", 18, caps=False)
+        along(mg, [(1.2, y + 1.2), (1.5, y + 1.25), (1.5, y + 1.6), (1.2, y + 1.65)], (0, 0, 0), "white", 18, caps=False)
+    along(m, [(1.26, 30.0), (1.4, 30.1), (1.38, 32.0), (1.2, 32.1)], (0, 0, 0), "red", 18, caps=False)
+    # Six shells in a wheel at its back. It clicks round one at a time.
+    q = Prop("AutoCannonDrum")
+    along(q, [(0, 0), (2.7, 0), (2.9, 0.2), (2.9, 0.9), (2.7, 1.1), (1.0, 1.1), (1.0, 3.5), (2.7, 3.5), (2.9, 3.7), (2.9, 4.2), (2.7, 4.4), (0, 4.4)], (0, 0, 0), "dark", 18)
+    for i in range(6):
+        t = i * math.pi / 3
+        along(q, [(0, -0.35), (0.7, -0.35), (0.78, -0.2), (0.78, 4.0), (0.6, 4.9), (0, 5.6)], (1.95 * math.cos(t), 0, 1.95 * math.sin(t)), "brass", 10)
+    return [a, b, c, d, dg, e, g, h, hg, k, kg, m, mg, q]
+
+
+def missile_tip(p, at, r, lying=True):
+    """The front of a missile, looking out of its tube."""
+    turn = along if lying else p.lathe
+    shape = [(r, 0), (r, 0.5), (r * 0.8, 1.1), (r * 0.42, 1.8), (0, 2.2)]
+    band = [(r * 1.01, 0.1), (r * 1.07, 0.15), (r * 1.07, 0.45), (r * 1.01, 0.5)]
+    if lying:
+        along(p, shape, at, "red", 10); along(p, band, at, "white", 10, caps=False)
+    else:
+        p.lathe(shape, at, "red", 10); p.lathe(band, at, "white", 10, caps=False)
+
+
+def tubes(p, spots, r, back, front):
+    """Open pipes with a missile in each."""
+    for x, z in spots:
+        along(p, [(r * 0.55, back), (r, back + 0.3), (r, front), (r * 0.84, front), (r * 0.84, front - 1.6), (0, front - 1.6)], (x, 0, z), "gun", 14)
+        missile_tip(p, (x, front - 1.9, z), r * 0.66)
+
+
+def launchers():
+    """White. Two pods on a post, a rack of eight, and a block of cells sunk in the ground."""
+    # 1
+    a = Prop("PodTop")
+    a.lathe([(3.8, 1.2), (3.8, 1.8), (2.6, 2.4), (1.9, 3.4), (1.7, 7.4), (2.3, 7.8), (2.3, 8.2), (0, 8.2)], (0, 0, 0), "gun", 16)
+    a.lathe([(1.92, 4.4), (2.1, 4.5), (2.05, 5.6), (1.85, 5.7)], (0, 0, 0), "hazard", 16, caps=False)
+    yoke(a, 1.9, 7.8, 9.6, "white", 0.7, 1.7)
+    for t in (45, 135, 225, 315):
+        c_, s_ = math.cos(math.radians(t)), math.sin(math.radians(t))
+        a.pipe([(5.0 * c_, 5.0 * s_, 1.3), (1.7 * c_, 1.7 * s_, 5.0)], 0.32, "steel", 6)
+    b = Prop("PodLauncher")
+    across(b, [(0.85, -3.6), (0.85, 3.6)], (0, 0, 0), "steel", 12)
+    b.box((2.4, 3.6, 2.2), (0, 0.2, 0.2), "gun", bevel=0.25)
+    b.box((1.5, 0.12, 0.8), (0, 2.04, 0.5), "lens", bevel=0)
+    for s in (-1, 1):
+        x = s * 4.7
+        b.box((2.9, 8.0, 5.2), (x, 0.0, 0), "white", bevel=0.35)
+        b.box((3.0, 0.7, 5.3), (x, 2.4, 0), "orange", bevel=0.08)
+        tubes(b, [(x, 1.25), (x, -1.25)], 1.12, -5.2, 4.8)
+        b.hull([(x + d, y, z) for d in (-0.12, 0.12) for y, z in ((-3.8, 2.5), (-1.4, 2.5), (-4.4, 4.2), (-3.4, 4.2))], "orange", 0)
+
+    # 2
+    c, cg = Prop("RackTop"), Prop("RackTop_Glow")
+    c.lathe([(6.2, 1.6), (6.2, 2.3), (5.2, 2.8), (0, 2.8)], (0, 0, 0), "gun", 22)
+    for s in (-1, 1):
+        c.hull([(s * x, y, z) for x, y, z in ((2.2, 3.4, 2.7), (4.0, 2.8, 2.7), (4.0, -4.6, 2.7), (2.2, -5.2, 2.7), (2.4, 0.6, 8.6), (3.6, 0.5, 8.4), (3.6, -2.4, 8.4), (2.4, -2.6, 8.6))], "white", 0.2)
+        c.box((0.2, 2.6, 1.0), (s * 4.02, -1.2, 4.6), "orange", rot=(0, s * -3, 0), bevel=0.04)
+        cg.box((0.2, 2.2, 0.3), (s * 4.0, -1.2, 6.2), "white", rot=(0, s * -3, 0), bevel=0)
+        # Rams that tip the rack.
+        c.pipe([(s * 1.1, 3.6, 3.0), (s * 1.1, 2.6, 6.4)], 0.5, "steel", 8)
+        c.pipe([(s * 1.1, 2.9, 5.4), (s * 1.1, 2.2, 7.6)], 0.32, "brass", 8)
+    c.box((3.6, 3.0, 3.4), (0, -4.2, 4.4), "gun", bevel=0.25)
+    c.box((2.6, 0.14, 1.0), (0, -5.74, 5.0), "lens", bevel=0)
+    d, dg = Prop("RackLauncher"), Prop("RackLauncher_Glow")
+    d.box((13.2, 9.6, 6.4), (0, 0.4, 1.0), "white", bevel=0.45)
+    for y in (-2.8, 3.6):
+        d.box((13.4, 0.9, 6.6), (0, y, 1.0), "orange", bevel=0.1)
+    d.box((13.0, 0.6, 1.0), (0, 0.4, 4.4), "gun", bevel=0.12)
+    tubes(d, [(x, z) for x in (-4.8, -1.6, 1.6, 4.8) for z in (-0.6, 2.6)], 1.42, -5.8, 6.0)
+    for s in (-1, 1):
+        dg.box((0.2, 4.6, 0.35), (s * 6.64, 0.4, 1.0), "white", bevel=0)
+        d.box((0.5, 5.6, 1.4), (s * 6.5, 0.4, 2.8), "gun", bevel=0.12)
+    # A dish that looks for things to shoot at.
+    d.pipe([(0, -1.0, 4.6), (0, -1.0, 6.4)], 0.4, "steel", 8)
+    d.lathe([(0.5, 0), (1.5, 0.35), (2.4, 1.1), (2.55, 1.05), (1.5, 0.1), (0.5, -0.3), (0, -0.3)], (0, -1.0, 7.6), "gun", 18, rot=(-78, 0, 0), caps=False)
+    dg.lathe([(0, 1.9), (0.3, 1.6), (0, 1.3)], (0, -1.0, 7.6), "white", 8, rot=(-78, 0, 0))
+    d.pipe([(0, -1.0, 7.6), (0, 0.5, 7.95)], 0.12, "steel", 5)
+
+    # 3: hatches in a deck. The missiles stand on end under them.
+    e, eg = Prop("SiloBlock"), Prop("SiloBlock_Glow")
+    e.hull(both(((11.0, 9.6, 0), (11.0, -9.6, 0), (9.6, 11.0, 0), (9.6, -11.0, 0), (10.6, 9.2, 1.4), (10.6, -9.2, 1.4), (9.2, 10.6, 1.4), (9.2, -10.6, 1.4))), "gun", 0.2)
+    # Walls round a well, so the cells are really open.
+    for s in (-1, 1):
+        e.hull([(s * x, y, z) for x, y, z in ((6.4, 9.0, 1.2), (9.2, 9.0, 1.2), (6.4, -9.0, 1.2), (9.2, -9.0, 1.2), (6.4, 8.6, 8.0), (7.9, 8.6, 8.0), (6.4, -8.6, 8.0), (7.9, -8.6, 8.0))], "white", 0.25)
+        e.hull([(x, s * y, z) for x in (-6.6, 6.6) for y, z in ((7.4, 1.2), (9.6, 1.2), (7.4, 8.0), (8.7, 8.0))], "white", 0.25)
+        for y in (-5.4, -1.8, 1.8, 5.4):
+            e.box((0.5, 1.9, 3.0), (s * 8.72, y, 4.2), "gun", rot=(0, s * -11, 0), bevel=0.12)
+            eg.box((0.2, 1.2, 0.4), (s * 8.56, y, 6.6), "white", rot=(0, s * -11, 0), bevel=0)
+        e.box((12.0, 0.4, 1.3), (0, s * 9.42, 3.0), "hazard", rot=(s * 8, 0, 0), bevel=0.06)
+        e.box((7.0, 0.35, 1.1), (0, s * 9.05, 6.0), "orange", rot=(s * 8, 0, 0), bevel=0.05)
+    e.box((13.0, 15.0, 0.6), (0, 0, 3.0), "dark", bevel=0)
+    e.box((1.2, 15.0, 5.0), (0, 0, 5.6), "gun", bevel=0.1)
+    for y in (-3.7, 0, 3.7):
+        e.box((13.0, 0.7, 5.0), (0, y, 5.6), "gun", bevel=0.1)
+    for s in (-1, 1):
+        for y in (-5.55, -1.85, 1.85, 5.55):
+            missile_tip(e, (s * 3.5, y, 5.2), 1.05, lying=False)
+            e.lathe([(1.05, 3.2), (1.05, 5.2)], (s * 3.5, y, 0), "white", 10)
+            ring(eg, 1.62, (s * 3.5, y, 7.3), 0.12, "white", 4, 14)
+    # The mast: it finds the kaiju for them.
+    e.box((2.0, 2.0, 8.0), (-8.6, -8.4, 5.0), "gun", bevel=0.25, taper=(0.7, 0.7))
+    e.lathe([(1.5, 9.0), (1.7, 9.4), (1.7, 11.0), (1.2, 12.2), (0, 12.7)], (-8.6, -8.4, 0), "white", 14)
+    eg.lathe([(1.72, 9.8), (1.8, 9.85), (1.8, 10.3), (1.72, 10.35)], (-8.6, -8.4, 0), "white", 14, caps=False)
+    # A lid, hinged along its outer edge. It lies shut from x = 0 inwards.
+    f = Prop("SiloHatch")
+    f.box((5.3, 3.3, 0.6), (-2.75, 0, 0.1), "white", bevel=0.14)
+    f.box((3.6, 1.9, 0.25), (-2.75, 0, 0.5), "orange", bevel=0.08)
+    for y in (-1.1, 1.1):
+        f.box((0.9, 0.6, 0.8), (-0.1, y, 0.1), "steel", bevel=0.1)
+    return [a, b, c, cg, d, dg, e, eg, f]
+
+
+# Where each part of a gun goes when it stands still, as GunShape in the game has it:
+# the axle's height, then what hangs on it and how far from it.
+BATTERY = {
+    "SentryTop": ("GunBaseA", 7.0, {"SentryGun": [(0, 0, 0)]}),
+    "TwinTop": ("GunBaseB", 7.4, {"TwinGun": [(0, 0, 0)]}),
+    "FlakTop": ("GunBaseC", 8.4, {"FlakGun": [(0, 0, 0)]}),
+    "WhirlTop": ("GunBaseA", 7.6, {"WhirlGun": [(0, 0, 0)], "WhirlBarrels": [(0, 1.8, 0)]}),
+    "TwinWhirlTop": ("GunBaseB", 7.0, {"TwinWhirlGun": [(0, 0, 0)], "WhirlBarrels": [(-6.4, 2.1, 0, 1.3), (6.4, 2.1, 0, 1.3)]}),
+    "StormTop": ("GunBaseC", 9.0, {"StormGun": [(0, 0, 0)], "StormBarrels": [(-7.6, 2.6, 0), (7.6, 2.6, 0)]}),
+    "HowitzerTop": ("GunBaseA", 6.6, {"HowitzerCradle": [(0, 0, 0)], "HowitzerBarrel": [(0, 0, 0)]}),
+    "LongGunTop": ("GunBaseB", 6.4, {"LongGunCradle": [(0, 0, 0)], "LongGunBarrel": [(0, 0, 0)]}),
+    "AutoCannonTop": ("GunBaseC", 10.4, {"AutoCannonCradle": [(0, 0, 0)], "AutoCannonBarrel": [(0, 0, 0)], "AutoCannonDrum": [(0, -7.0, 0)]}),
+    "PodTop": ("GunBaseA", 9.6, {"PodLauncher": [(0, 0, 0)]}),
+    "RackTop": ("GunBaseB", 8.8, {"RackLauncher": [(0, 0, 0)]}),
+    "SiloBlock": (None, 7.9, {"SiloHatch": [(s * 6.3, y, 0, 1, 0 if s > 0 else 180) for s in (-1, 1) for y in (-5.55, -1.85, 1.85, 5.55)]}),
+}
+
+
+def battery_places(places):
+    """Every gun put together, a row for each kind and a column for each tier."""
+    for i, (top, (base, axle, hung)) in enumerate(BATTERY.items()):
+        x, y, turn = (i % 3) * 34 - 34, (i // 3) * -46 + 60, math.radians(-35)
+        put = lambda u, v, w, k=1, a=0: (x + u * math.cos(turn) - v * math.sin(turn), y + u * math.sin(turn) + v * math.cos(turn), w, k, math.degrees(turn) + a)
+        if base:
+            places.setdefault(base, []).append(put(0, 0, 0))
+        places[top] = put(0, 0, 0)
+        for name, spots in hung.items():
+            for u, v, w, *more in spots:
+                places.setdefault(name, []).append(put(u, v, w + axle, *more))
+
+
+MAKERS = {"battery": (gun_bases, machine_guns, miniguns, cannons, launchers), "brood": (zapling, cragling, snapling, grown), "wild": (deer, heart_tree, great_lily, old_stones, sunken_fleet, coral_arch, anemone), "power": (power_station,), "forms": (forms,), "landmarks": (island_cores, town_landmarks, deep_cores_two), "stones": (reef_stones,), "reef": (dome, sea_gate, corals, kelp, sea_rocks, shipwreck, habitats, deep_cores), "subs": (screw, sea_bus, sea_hawk, sea_scout, sea_manta), "fleet": (skylark, gunship, blades, drone, tank, turrets), "yard": (guns, maple), "wildlife": (bird, fishes, turtle, ray, jelly, whale), "harbour": (cargo_ship, dock_crane, tug, yacht, lighthouse, buoy), "lobby": (gate, scope, seats, screen), "props": (jetpack, rumbler, stormwing, stand, wreck, pad, board, button), "weapons": (blaster, longshot, launcher), "pointer": (designator,), "arsenal": (buggy, gun_armour, growths, bomber), "site": (haul_truck, excavator, rock_crusher, rock_piles)}
 
 # How much of the sheet each stud of a prop gets.
-DENSITY = {**{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "Zapling": 1.3, "ZaplingLeg": 1.3, "ZaplingElder": 1.1, "Cragling": 1.0, "CraglingArm": 1.0, "CraglingLeg": 1.0, "CraglingElder": 0.9, "Snapling": 1.1, "SnaplingLeg": 1.1, "SnaplingClaw": 1.1, "SnaplingElder": 1.0, "StormwingElder": 1.0, "RayElder": 1.0, "RumblerElder": 1.0, "Deer": 1.3, "DeerLeg": 1.3, "HeartTree": 0.34, "GreatLily": 0.45, "LilyPads": 0.8, "StandingStone": 0.7, "StoneGate": 0.55, "Flowers": 1.4, "WarshipBow": 0.4, "WarshipStern": 0.4, "CoralArch": 0.45, "GiantAnemone": 0.5, "SmallAnemone": 1.2, "PowerStation": 0.42, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
+DENSITY = {"AutoCannonBarrel": 0.75, "AutoCannonCradle": 0.75, "AutoCannonDrum": 0.75, "AutoCannonTop": 0.75, "FlakGun": 0.75, "FlakTop": 0.75, "GunBaseA": 0.5, "GunBaseB": 0.5, "GunBaseC": 0.5, "HowitzerBarrel": 0.95, "HowitzerCradle": 0.75, "HowitzerTop": 0.75, "LongGunBarrel": 0.75, "LongGunCradle": 0.75, "LongGunTop": 0.75, "PodLauncher": 0.75, "PodTop": 0.75, "RackLauncher": 0.75, "RackTop": 0.75, "SentryGun": 0.95, "SentryTop": 0.75, "SiloBlock": 0.5, "SiloHatch": 0.95, "StormBarrels": 0.75, "StormGun": 0.75, "StormTop": 0.75, "TwinGun": 0.95, "TwinTop": 0.75, "TwinWhirlGun": 0.75, "TwinWhirlTop": 0.75, "WhirlBarrels": 0.95, "WhirlGun": 0.75, "WhirlTop": 0.75, **{f"{k}Form{c}": 0.42 for k in ("Brontide", "Tecton", "Maelgrim") for c in "ABC"}, "Zapling": 1.3, "ZaplingLeg": 1.3, "ZaplingElder": 1.1, "Cragling": 1.0, "CraglingArm": 1.0, "CraglingLeg": 1.0, "CraglingElder": 0.9, "Snapling": 1.1, "SnaplingLeg": 1.1, "SnaplingClaw": 1.1, "SnaplingElder": 1.0, "StormwingElder": 1.0, "RayElder": 1.0, "RumblerElder": 1.0, "Deer": 1.3, "DeerLeg": 1.3, "HeartTree": 0.34, "GreatLily": 0.45, "LilyPads": 0.8, "StandingStone": 0.7, "StoneGate": 0.55, "Flowers": 1.4, "WarshipBow": 0.4, "WarshipStern": 0.4, "CoralArch": 0.45, "GiantAnemone": 0.5, "SmallAnemone": 1.2, "PowerStation": 0.42, "PylonCore": 0.26, "SailCore": 0.24, "ReactorCore": 0.26, "LanternCore": 0.26, "BastionCore": 0.26, "CoolingTower": 0.26, "Radome": 0.4, "DomeFrame": 0.1, "DomePane": 1, "DomeSill": 0.3, "DomeCrown": 0.2, "SeaGate": 0.28, "CoralBranch": 0.8, "CoralFan": 0.8, "CoralBrain": 0.9, "CoralTube": 0.9, "CoralTable": 0.7, "KelpTall": 0.55, "KelpShort": 0.8, "ReefRock": 0.9, "RiftRock": 0.7, "Vent": 0.45, "SeaLamp": 0.8, "Shipwreck": 0.32, "HabPod": 0.6, "LabFoot": 0.45, "LabDrum": 0.36, "LabCap": 0.5, "PearlCore": 0.2, "ForgeCore": 0.2,
            "SeaScrew": 1.0, "SeaBus": 0.8, "SeaHawk": 0.8, "SeaScout": 1.2, "SeaManta": 0.42, "Maple": 0.7, "Skylark": 0.8, "Gunship": 0.8, "HeliBlades": 0.5, "TailBlades": 0.8, "DroneBlades": 1.0, "Drone": 1.2, "TankBody": 0.7, "TankTop": 0.9, "SiegeTop": 0.9, "TankGun": 0.8, "SiegeGun": 0.8, "Bird": 3.0, "BirdWingLeft": 3.0, "BirdWingRight": 3.0, "ReefFish": 3.4, "DartFish": 3.4, "Turtle": 2.0, "Ray": 1.2, "RayWingLeft": 1.2, "RayWingRight": 1.2, "Jelly": 1, "Whale": 0.4, "WhaleTail": 0.4, "ContainerShip": 0.19, "DockCrane": 0.24, "Tug": 0.6, "Yacht": 0.6, "Lighthouse": 0.34, "Buoy": 0.8, "PlayGate": 0.4, "ViewScope": 0.9, "DeckSofa": 0.55, "Planter": 0.7, "DeckLamp": 0.6, "BigScreen": 0.22, "Buggy": 1.0, "BuggyWheel": 1.0, "GunArmour": 0.5, "GunCoils": 0.5, "GrowthFist": 0.8, "GrowthCrystal": 0.8, "GrowthPlate": 0.8, "GrowthCore": 0.8, "GrowthSpur": 0.8, "GrowthRod": 0.7, "HaulTruck": 0.5, "Excavator": 0.5, "RockCrusher": 0.4, "RockPile": 0.4, "CutStone": 0.4, "BrokenSlab": 0.4, "Bomber": 0.4, "Bomb": 0.7, "Blaster": 1.6, "Designator": 1.6, "Longshot": 1.6, "Launcher": 1.3, "Jetpack": 2.5, "Rumbler": 0.95, "Stand": 0.8, "GunWreck": 0.4, "RolePad": 0.5, "InfoBoard": 0.42, "ButtonStand": 0.9, "Stormwing": 0.95, "StormwingWingLeft": 0.7, "StormwingWingRight": 0.7}
 
 
@@ -3576,6 +4054,7 @@ else:
                        "Deer": [(-14, 50, 0, 1, 40), (-24, 44, 0, 1, -60)], "DeerLeg": [], "HeartTree": (0, 0, 0, 1, 0), "GreatLily": (110, 0, 0, 1, 0), "LilyPads": (84, 40, 0, 1, 0),
                        "StandingStone": [(-90, 10, 0, 1, 0), (-70, -10, 0, 1, 50)], "StoneGate": (-110, -20, 0, 1, 20), "Flowers": [(-84, 26, 0, 1, 0), (-92, 28, 0, 1, 90)],
                        "WarshipBow": (-20, -130, 0, 1, 200), "WarshipStern": (40, -130, 0, 1, 170), "CoralArch": (130, -120, 0, 1, 0), "GiantAnemone": (190, -20, 0, 1, 0), "SmallAnemone": (170, 4, 0, 1, 0)})
+        battery_places(places)
         for x, y, a in ((-14, 50, 40), (-24, 44, -60)):
             t = math.radians(a)
             places["DeerLeg"] += [(x + u * math.cos(t) - v * math.sin(t), y + u * math.sin(t) + v * math.cos(t), 4.3, 1, a) for u in (-0.6, 0.6) for v in (1.6, -2.2)]

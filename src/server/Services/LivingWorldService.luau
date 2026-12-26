@@ -14,8 +14,8 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TerrainSculptor = require(script.Parent.Parent.World.TerrainSculptor)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
-local Seating = require(ReplicatedStorage.Shared.World.Seating)
-local TurretRigAlignment = require(script.Parent.Parent.World.TurretRigAlignment)
+local GunBody = require(script.Parent.Parent.World.GunBody)
+local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type BuildingPlan = WorldPlan.BuildingPlan
@@ -24,7 +24,6 @@ type CityPlan = WorldPlan.CityPlan
 local LivingWorldService = {}
 LivingWorldService.__index = LivingWorldService
 
-local TURRET_SCALE = 2.1
 local BOUNDARY_SEGMENTS = 120
 local BOUNDARY_THICKNESS = 40
 local BOUNDARY_HEIGHT = 1600
@@ -166,29 +165,16 @@ function LivingWorldService:_buildCities(world: Instance, plan: WorldPlan.Plan)
 	end
 end
 
-function LivingWorldService:_placeTurrets(
-	world: Instance,
-	plan: WorldPlan.Plan,
-	templates: { [string]: Model }
-)
+function LivingWorldService:_placeTurrets(world: Instance, plan: WorldPlan.Plan)
 	local folder = Instance.new("Folder")
 	folder.Name = "Turrets"
 	folder.Parent = world
 	local function place(city: CityPlan, archetype: string, id: string, site: CFrame, lift: number)
-		local template = templates[archetype]
-		if not template then
-			return nil
-		end
-		local turret = template:Clone()
+		local turret = GunBody.New(archetype)
 		turret.Name = `{city.cityId}_{archetype}_{id}`
 		turret:SetAttribute(TurretContract.Attribute.Id, `{string.lower(city.cityId)}_{id}`)
 		turret:SetAttribute("HomeCityId", city.cityId)
-		self:_seatOnGround(turret, site, lift)
-		local zone = turret:FindFirstChild("CaptureZone", true)
-		if zone and zone:IsA("BasePart") then
-			-- Each commander's own client draws the ring.
-			zone.Transparency = 1
-		end
+		turret:PivotTo(site * CFrame.new(0, lift + GunShape.PivotHeight, 0))
 		return turret
 	end
 	local function show(turret: Model)
@@ -208,9 +194,6 @@ function LivingWorldService:_placeTurrets(
 		for index, site in city.turretSites do
 			local turret =
 				place(city, rotation[(index - 1) % #rotation + 1], `turret_{index}`, site, 3)
-			if not turret then
-				continue
-			end
 			show(turret)
 			-- A raised hexagonal bastion lifts the gun clear of street clutter.
 			for step = 0, 2 do
@@ -223,20 +206,11 @@ function LivingWorldService:_placeTurrets(
 		end
 		for index, site in city.powerGuns do
 			local turret = place(city, GUARDS[index], `guard_{index}`, site, 2)
-			if turret then
-				turret:SetAttribute(TurretContract.Attribute.GuardsStation, true)
-				show(turret)
-				concrete(Vector3.new(19, 2, 19), site * CFrame.new(0, 1, 0))
-			end
+			turret:SetAttribute(TurretContract.Attribute.GuardsStation, true)
+			show(turret)
+			concrete(Vector3.new(24, 2, 24), site * CFrame.new(0, 1, 0))
 		end
 	end
-end
-
--- Rests a model on the ground using its solid, visible geometry; capture-zone
--- volumes would otherwise skew the bounding box.
-function LivingWorldService:_seatOnGround(model: Model, site: CFrame, lift: number)
-	local offset = Seating.PivotHeight(model)
-	model:PivotTo(CFrame.new(site.Position + Vector3.new(0, lift + offset, 0)) * site.Rotation)
 end
 
 local function streetRoute(
@@ -613,9 +587,8 @@ function LivingWorldService:Start()
 	local worldName = Config.Prototype.WorldName
 	local authored = workspace:FindFirstChild(worldName)
 
-	-- The feel-lab map still supplies the audited turret, factory and enemy
+	-- The feel-lab map still supplies the factory and enemy
 	-- templates. Everything else it contains is replaced by the island.
-	local turretTemplates = {} :: { [string]: Model }
 	local factoryTemplate: Model? = nil
 	local kept = {} :: { Instance }
 	if authored then
@@ -624,20 +597,6 @@ function LivingWorldService:Start()
 		for _, descendant in authored:GetDescendants() do
 			if descendant:IsA("BillboardGui") then
 				descendant:Destroy()
-			end
-		end
-		for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
-			local archetype = tagged:GetAttribute(TurretContract.Attribute.Archetype)
-			if
-				tagged:IsA("Model")
-				and type(archetype) == "string"
-				and not turretTemplates[archetype]
-			then
-				local clone = tagged:Clone()
-				CollectionService:RemoveTag(clone, TurretContract.Tag)
-				clone:ScaleTo(clone:GetScale() * TURRET_SCALE)
-				TurretRigAlignment.Apply(clone)
-				turretTemplates[archetype] = clone
 			end
 		end
 		for _, tagged in CollectionService:GetTagged(FactoryContract.Tag) do
@@ -670,7 +629,7 @@ function LivingWorldService:Start()
 	local plan = WorldPlan.Get()
 	TerrainSculptor.Prepare(workspace.Terrain)
 	self:_buildCities(world, plan)
-	self:_placeTurrets(world, plan, turretTemplates)
+	self:_placeTurrets(world, plan)
 	self:_placeFactories(world, plan, factoryTemplate)
 	self:_placeSpawns(world, plan)
 	self:_buildBridges(world, plan)
@@ -695,9 +654,6 @@ function LivingWorldService:Start()
 				end
 			end
 		end
-	end
-	for _, template in turretTemplates do
-		template:Destroy()
 	end
 	print(
 		string.format(

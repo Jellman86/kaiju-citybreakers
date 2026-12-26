@@ -57,54 +57,29 @@ EconomyContract.TurretRepair = table.freeze({
 	WreckSeconds = 30,
 })
 
+-- What goes with every gun's tier. What it fires is in TurretDefinitions.
 export type TierStats = {
-	damageMultiplier: number,
-	cadenceMultiplier: number,
 	healthMultiplier: number,
-	-- How much further its shells burst.
-	blastMultiplier: number,
-	-- How much bigger its flashes, tracers and shells are drawn.
-	sizeMultiplier: number,
-	label: string,
+	-- Its lights, its shots and the word over it.
 	crestColor: Color3?,
 }
 
--- From this tier on a rocket launcher stands upright and fires straight up.
-EconomyContract.UprightLauncherTier = 3
-
 EconomyContract.TurretTiers = table.freeze({
-	[1] = table.freeze({
-		damageMultiplier = 1.0,
-		cadenceMultiplier = 1.0,
-		healthMultiplier = 1.0,
-		blastMultiplier = 1.0,
-		sizeMultiplier = 1.0,
-		label = "T1 Base",
-		crestColor = nil,
-	}),
+	[1] = table.freeze({ healthMultiplier = 1.0, crestColor = nil }),
 	[2] = table.freeze({
-		damageMultiplier = 1.45,
-		cadenceMultiplier = 1.2,
 		healthMultiplier = 1.5,
-		blastMultiplier = 1.15,
-		sizeMultiplier = 1.4,
-		label = "T2 Reinforced",
 		crestColor = Color3.fromRGB(255, 188, 62),
 	}),
 	[3] = table.freeze({
-		damageMultiplier = 2.0,
-		cadenceMultiplier = 1.45,
 		healthMultiplier = 2.1,
-		blastMultiplier = 1.3,
-		sizeMultiplier = 1.9,
-		label = "T3 Overcharged",
 		crestColor = Color3.fromRGB(53, 225, 211),
 	}),
 } :: { [number]: TierStats })
 
 EconomyContract.MaxPlacementDistance = 180
 EconomyContract.MinPlacementNormalY = 0.85
-EconomyContract.MinTurretSpacing = 14
+-- The biggest gun is 23 studs across.
+EconomyContract.MinTurretSpacing = 22
 EconomyContract.MaxTurretTier = 3
 
 EconomyContract.CoreRepair = table.freeze({

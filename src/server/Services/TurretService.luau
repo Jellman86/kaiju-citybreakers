@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local GunBody = require(script.Parent.Parent.World.GunBody)
+local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
@@ -47,6 +49,9 @@ type TurretRecord = {
 	captureZone: BasePart?,
 	profile: TurretProfile,
 	lastShotAt: number,
+	-- When its barrels were last told to turn, and since when they have been.
+	readyAt: number,
+	readySince: number,
 	shotSequence: number,
 	captureTeam: string,
 	captureProgress: number,
@@ -147,12 +152,20 @@ local AI_CITY_TIER = 2
 -- With nothing left to stand on, a wreck clears away at once.
 local FALLEN_SECONDS = 4
 local REPAIR = EconomyContract.TurretRepair
-local SALVO = 2
 local SALVO_GAP_SECONDS = 0.17
-local UPWARD_TIER = EconomyContract.UprightLauncherTier
+-- How much of a flak shell reaches whoever is only near where it went off.
+local BURST_SHARE = 0.6
+-- Shots are looked at a few times a second. One that is late by less than this has
+-- the lateness taken off the wait for the next, so guns fire as fast as they say.
+local LATE_SECONDS = 0.2
+-- With somebody at it, how long barrels keep turning after the trigger is let go.
+local SPIN_HOLD_SECONDS = 0.5
 
 local HAND_ROCKET: TurretProfile = {
 	Id = "HandRocket",
+	Tier = 1,
+	Name = "Rocket launcher",
+	Rounds = 1,
 	Effect = "Rocket",
 	AttackKind = "Projectile",
 	FireIntervalSeconds = 0,
@@ -183,16 +196,26 @@ local function setAttributeIfChanged(instance: Instance, name: string, value: an
 	end
 end
 
--- Whether this gun sends its missiles straight up, which takes the top tier.
-local function firesUpward(record: TurretRecord): boolean
-	return record.profile.Effect == "Rocket" and record.tier >= UPWARD_TIER
+-- Takes its next shot if it is due.
+local function takeShot(record: TurretRecord, cadence: number, now: number): boolean
+	local due = record.lastShotAt + record.profile.FireIntervalSeconds / cadence
+	if now < due then
+		return false
+	end
+	record.lastShotAt = if now - due < LATE_SECONDS then due else now
+	return true
 end
 
--- Seconds between shots. Salvoes from the upright cells are bigger, so fewer.
-local function reloadSeconds(record: TurretRecord, cadence: number): number
-	local tier = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
-	local salvo = if firesUpward(record) then MissileFlight.Vertical.Salvo / SALVO else 1
-	return record.profile.FireIntervalSeconds * salvo / (tier.cadenceMultiplier * cadence)
+-- Whether its barrels are up to speed, or its hatches open. Told every time somebody
+-- wants to fire it.
+local function makeReady(record: TurretRecord, now: number): boolean
+	if now - record.readyAt > SPIN_HOLD_SECONDS then
+		record.readySince = now
+	end
+	record.readyAt = now
+	setAttributeIfChanged(record.model, TurretContract.Attribute.Ready, true)
+	return record.profile.Effect ~= "Minigun"
+		or now - record.readySince >= record.profile.TargetLockSeconds
 end
 
 -- How far up a gun can see the sky, as far as its missiles would climb.
@@ -351,6 +374,9 @@ function TurretService:_clearTarget(record: TurretRecord, keepAimPose: boolean?)
 	record.targetUserId = 0
 	record.targetEntityId = ""
 	record.targetAcquiredAt = 0
+	if not record.pilot then
+		setAttributeIfChanged(record.model, TurretContract.Attribute.Ready, false)
+	end
 	setAttributeIfChanged(record.model, TurretContract.Attribute.TargetUserId, 0)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.TargetEntityId, "")
 	if not keepAimPose then
@@ -362,6 +388,36 @@ function TurretService:_clearTarget(record: TurretRecord, keepAimPose: boolean?)
 		TurretContract.Attribute.TargetingState,
 		TurretContract.TargetingState.Idle
 	)
+end
+
+-- Every part of it as it stands, so a wreck can be put back as it was.
+local function noteParts(record: TurretRecord)
+	table.clear(record.partStates)
+	for _, descendant in record.model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			record.partStates[descendant] = {
+				transparency = descendant.Transparency,
+				canQuery = descendant.CanQuery,
+				canCollide = descendant.CanCollide,
+			}
+		end
+	end
+end
+
+-- An upgrade is a new gun on the same spot.
+local function setTier(record: TurretRecord, tier: number)
+	local profile = TurretDefinitions.Get(record.profile.Id, tier)
+	if tier == record.tier or not profile then
+		return
+	end
+	record.tier = tier
+	record.profile = profile
+	record.lastShotAt = -math.huge
+	GunBody.Dress(record.model, profile.Id, tier)
+	noteParts(record)
+	for _, prompt in { record.pilotPrompt, record.upgradePrompt } do
+		(prompt :: ProximityPrompt).ObjectText = profile.Name
+	end
 end
 
 local function standUp(record: TurretRecord)
@@ -388,6 +444,7 @@ function TurretService:_reset(record: TurretRecord)
 	record.lastHitAt = -math.huge
 	record.footingGone = false
 	standUp(record)
+	setTier(record, 1)
 	self:_setCaptureState(
 		record,
 		if record.isRuntimePlaced then PlayerRole.Human else TurretContract.NeutralTeam,
@@ -395,7 +452,6 @@ function TurretService:_reset(record: TurretRecord)
 		if record.isRuntimePlaced then PlayerRole.Human else TurretContract.NeutralTeam,
 		if record.isRuntimePlaced then 1 else 0
 	)
-	record.tier = 1
 	record.maxHealth = Config.Turrets.MaximumHealth
 	record.health = record.maxHealth
 	self:_syncTierVisuals(record)
@@ -406,7 +462,6 @@ function TurretService:_reset(record: TurretRecord)
 end
 
 function TurretService:_syncTierVisuals(record: TurretRecord)
-	-- Clients build the armour that goes with it; see TurretTierController.
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Tier, record.tier)
 	self:_syncPrompts(record)
 end
@@ -456,10 +511,11 @@ function TurretService:_syncPrompts(record: TurretRecord)
 		local mend = repairCost(record)
 		local nextTier = record.tier + 1
 		local upgrade = EconomyContract.GetUpgradeCost(nextTier)
+		local better = TurretDefinitions.Get(record.profile.Id, nextTier)
 		if mend then
 			second = if isCalm(record) then `Repair ({mend})` else nil
-		elseif upgrade then
-			second = `Upgrade to tier {nextTier} ({upgrade})`
+		elseif upgrade and better then
+			second = `Upgrade: {better.Name} ({upgrade})`
 		end
 	end
 	local rebuild = canRebuild(record)
@@ -478,6 +534,7 @@ function TurretService:_releasePilot(record: TurretRecord, blownOut: boolean)
 	record.pilotLastAimDir = nil
 	record.pilotAimPoint = nil
 	setAttributeIfChanged(record.model, TurretContract.Attribute.PilotUserId, 0)
+	setAttributeIfChanged(record.model, TurretContract.Attribute.Ready, false)
 	if pilot then
 		if
 			pilot:GetAttribute("ActiveTurretId")
@@ -632,16 +689,21 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 	local targetPos = record.muzzle.Position + dir * record.profile.Range
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, true)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimTargetPosition, targetPos)
-	if action ~= "pilotFire" or now < record.stunnedUntil then
+	if now < record.stunnedUntil then
 		return
 	end
-	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	if action ~= "pilotFire" then
+		if now - record.readyAt > SPIN_HOLD_SECONDS then
+			setAttributeIfChanged(record.model, TurretContract.Attribute.Ready, false)
+		end
+		return
+	end
+	local isReady = makeReady(record, now)
 	-- Manual piloting grants a modest 1.2x overclock cadence bonus.
 	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
-	if now - record.lastShotAt < reloadSeconds(record, perkCadence * 1.2) then
+	if not isReady or not takeShot(record, perkCadence * 1.2, now) then
 		return
 	end
-	record.lastShotAt = now
 	record.shotSequence += 1
 	setAttributeIfChanged(record.model, TurretContract.Attribute.ShotSequence, record.shotSequence)
 	if record.profile.AttackKind == "Hitscan" then
@@ -663,12 +725,12 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 			if enemyId then
 				self._enemyService:Damage(
 					enemyId,
-					record.profile.KaijuDamage * tierStats.damageMultiplier,
+					record.profile.UnitDamage or record.profile.KaijuDamage,
 					player
 				)
 			end
 			if humanoid and humanoid.Health > 0 then
-				local dmg = record.profile.KaijuDamage * tierStats.damageMultiplier
+				local dmg = record.profile.KaijuDamage
 				if self._getKaijuDamageMultiplier then
 					dmg *= self._getKaijuDamageMultiplier()
 				end
@@ -688,6 +750,9 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 						dmg * EconomyContract.ManualPilotPointBonus
 					)
 				end
+			end
+			if record.profile.ImpactRadius > 0 then
+				self:_burst(record, PlayerRole.Human, hit.Position, hit.Instance, player.UserId)
 			end
 		end
 		self._effectRemote:FireAllClients({
@@ -765,19 +830,6 @@ function TurretService:_register(instance: Instance)
 		return
 	end
 
-	-- Clients turn the barrels, which needs every part of the gun at once.
-	instance.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-
-	local partStates = {} :: { [BasePart]: PartState }
-	for _, descendant in instance:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			partStates[descendant] = {
-				transparency = descendant.Transparency,
-				canQuery = descendant.CanQuery,
-				canCollide = descendant.CanCollide,
-			}
-		end
-	end
 	local isRuntimePlaced = instance:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
 	local ownerAttr = instance:GetAttribute(TurretContract.Attribute.OwnerUserId)
 	local supportAttr = instance:GetAttribute(TurretContract.Attribute.SupportStructureId)
@@ -790,12 +842,11 @@ function TurretService:_register(instance: Instance)
 		promptAnchor.Parent = instance.PrimaryPart or captureZone or muzzle
 		promptAnchor.WorldPosition = instance:GetPivot().Position + Vector3.new(0, 6, 0)
 	end
-	local displayName = TurretContract.Label(profile.Id)
+	local displayName = profile.Name
 	local upgradePrompt = Instance.new("ProximityPrompt")
 	upgradePrompt.Style = Enum.ProximityPromptStyle.Custom
 	upgradePrompt.Name = "UpgradeTurretPrompt"
 	upgradePrompt.ObjectText = displayName
-	upgradePrompt.ActionText = "Upgrade to tier 2 (120)"
 	upgradePrompt.KeyboardKeyCode = Enum.KeyCode.U
 	upgradePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	upgradePrompt.HoldDuration = 0
@@ -830,6 +881,8 @@ function TurretService:_register(instance: Instance)
 		captureZone = if captureZone and captureZone:IsA("BasePart") then captureZone else nil,
 		profile = profile,
 		lastShotAt = -math.huge,
+		readyAt = -math.huge,
+		readySince = 0,
 		shotSequence = 0,
 		captureTeam = TurretContract.NeutralTeam,
 		captureProgress = 0,
@@ -855,10 +908,11 @@ function TurretService:_register(instance: Instance)
 		restDirection = restDirection,
 		seed = self._nextTurretSeed,
 		smoothedAimPosition = nil,
-		partStates = partStates,
+		partStates = {},
 		lastHitAt = -math.huge,
 		footingGone = false,
 	}
+	noteParts(record)
 	self._records[instance] = record
 	self._ids[turretId] = instance
 	record.upgradeConnection = upgradePrompt.Triggered:Connect(function(player)
@@ -952,8 +1006,8 @@ function TurretService:TryRebuild(turretId: string, player: Player, economyServi
 		return false
 	end
 	standUp(record)
+	setTier(record, 1)
 	record.stunnedUntil = 0
-	record.tier = 1
 	record.maxHealth = Config.Turrets.MaximumHealth
 	record.health = record.maxHealth
 	record.ownerUserId = player.UserId
@@ -1002,7 +1056,7 @@ end
 function TurretService:_raiseTo(record: TurretRecord, tier: number)
 	local previousMax = record.maxHealth
 	local stats = EconomyContract.TurretTiers[tier] or EconomyContract.TurretTiers[1]
-	record.tier = tier
+	setTier(record, tier)
 	record.maxHealth = math.round(Config.Turrets.MaximumHealth * stats.healthMultiplier)
 	record.health = math.min(record.maxHealth, record.health + (record.maxHealth - previousMax))
 	setAttributeIfChanged(record.model, TurretContract.Attribute.MaxHealth, record.maxHealth)
@@ -1383,19 +1437,64 @@ function TurretService:_damageTarget(
 	end
 end
 
+-- From a blast to whoever it might catch. A kaiju is caught at its feet, not only
+-- near its middle.
+local function gapTo(entry: TargetEntry, position: Vector3): number
+	local distance = (entry.rootPart.Position - position).Magnitude
+	local hull = entry.character:FindFirstChild("KaijuContactHull")
+	if hull and hull:IsA("BasePart") then
+		return math.min(distance, (hull:GetClosestPointOnSurface(position) - position).Magnitude)
+	end
+	return distance
+end
+
+-- What one shot of this does to somebody.
+local function damageTo(target: TargetEntry, profile: TurretProfile): number
+	if target.team == PlayerRole.Human then
+		return profile.HumanDamage
+	elseif not target.humanoid and profile.UnitDamage then
+		return profile.UnitDamage
+	end
+	return profile.KaijuDamage
+end
+
+-- A flak shell going off: everybody near whatever it hit gets some of it.
+function TurretService:_burst(
+	record: TurretRecord,
+	ownerTeam: string,
+	position: Vector3,
+	struck: Instance,
+	ownerUserId: number
+)
+	local radius = record.profile.ImpactRadius
+	for _, entry in self:_getTargets(getRoster()) do
+		if
+			entry.team ~= ownerTeam
+			and struck ~= entry.character
+			and not struck:IsDescendantOf(entry.character)
+		then
+			local distance = gapTo(entry, position)
+			if distance <= radius then
+				self:_damageTarget(
+					entry,
+					damageTo(entry, record.profile) * BURST_SHARE,
+					ownerUserId
+				)
+			end
+		end
+	end
+end
+
 function TurretService:_resolveHitscan(
 	record: TurretRecord,
 	ownerTeam: PlayerRole.Value,
 	target: TargetEntry,
 	targetPosition: Vector3
 )
-	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
-	local damage = (
-		if target.team == PlayerRole.Human
-			then record.profile.HumanDamage
-			else record.profile.KaijuDamage
-	) * tierStats.damageMultiplier
-	self:_damageTarget(target, damage, record.ownerUserId)
+	self:_damageTarget(target, damageTo(target, record.profile), record.ownerUserId)
+	if record.profile.ImpactRadius > 0 then
+		self:_burst(record, ownerTeam, targetPosition, target.character, record.ownerUserId)
+	end
 	self._effectRemote:FireAllClients({
 		phase = "Hitscan",
 		turretId = record.model:GetAttribute(TurretContract.Attribute.Id),
@@ -1428,15 +1527,16 @@ function TurretService:_launchProjectile(
 	end
 	local turretId = record.model:GetAttribute(TurretContract.Attribute.Id) :: string
 	local projectileId = `{turretId}:{record.shotSequence}`
-	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
+	local profile = record.profile
 	local ownerUserId = if pilot then pilot.UserId else record.ownerUserId
-	local expected = expectedDamage or (record.profile.KaijuDamage * tierStats.damageMultiplier)
-	if record.profile.Effect == "Rocket" then
+	local expected = expectedDamage or profile.KaijuDamage
+	local shape = GunShape.Get(profile.Id, record.tier)
+	if profile.Effect == "Rocket" then
 		local sequence = record.shotSequence
 		local vertical = MissileFlight.Vertical
-		local room = if firesUpward(record) then skyOver(record) else 0
+		local room = if profile.Upright then skyOver(record) else 0
 		local upward = room >= vertical.LeastRoom
-		local count = if firesUpward(record) then vertical.Salvo else SALVO
+		local count = profile.Rounds
 		for index = 1, count do
 			local function launch()
 				if record.health <= 0 or self._roundService:GetPhase() ~= "Active" then
@@ -1445,7 +1545,12 @@ function TurretService:_launchProjectile(
 				self:LaunchMissile({
 					id = `{projectileId}:{index}`,
 					source = record.model,
-					origin = origin,
+					-- Each out of a cell of its own, where there are cells.
+					origin = if upward and shape
+						then record.muzzle.CFrame:PointToWorldSpace(
+							shape.tips[((sequence - 1) * count + index - 1) % #shape.tips + 1]
+						)
+						else origin,
 					-- A gun with somebody at it fires where they are looking. One left
 					-- to itself lobs them.
 					direction = if upward
@@ -1461,12 +1566,12 @@ function TurretService:_launchProjectile(
 							return if record.pilot == pilot then record.pilotAimPoint else nil
 						end
 						else nil,
-					profile = record.profile,
+					profile = profile,
 					ownerTeam = ownerTeam,
 					ownerUserId = ownerUserId,
 					pilot = pilot,
 					pointMultiplier = pointMultiplier,
-					damageMultiplier = tierStats.damageMultiplier / SALVO,
+					damageMultiplier = 1 / count,
 					targetEntityId = targetEntityId,
 					expectedDamage = expected / count,
 					turretId = turretId,
@@ -1489,7 +1594,18 @@ function TurretService:_launchProjectile(
 		end
 		return true
 	end
-	local velocity = ShellArc.Launch(origin, targetPosition, record.profile.ProjectileSpeed)
+	local velocity = ShellArc.Launch(origin, targetPosition, profile.ProjectileSpeed)
+	-- It starts at the end of the barrel, unless something is in the way of that.
+	local tip = if shape then shape.tips[1].Magnitude else 0
+	local out = tip / math.max(velocity.Magnitude, 1)
+	local mouth = ShellArc.At(origin, velocity, out)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { record.model }
+	if not workspace:Raycast(origin, mouth - origin, params) then
+		origin = mouth
+		velocity += ShellArc.Gravity * out
+	end
 	self._projectiles[projectileId] = {
 		id = projectileId,
 		sourceModel = record.model,
@@ -1497,25 +1613,25 @@ function TurretService:_launchProjectile(
 		ownerUserId = ownerUserId,
 		pilot = pilot,
 		pointMultiplier = pointMultiplier or 1.0,
-		damageMultiplier = tierStats.damageMultiplier,
-		radius = record.profile.ImpactRadius * tierStats.blastMultiplier,
-		profile = record.profile,
+		damageMultiplier = 1,
+		radius = profile.ImpactRadius,
+		profile = profile,
 		targetEntityId = targetEntityId,
 		expectedDamage = expected,
 		position = origin,
 		velocity = velocity,
-		expiresAt = now + record.profile.ProjectileLifetimeSeconds,
+		expiresAt = now + profile.ProjectileLifetimeSeconds,
 		missile = nil,
 	}
 	self._effectRemote:FireAllClients({
 		phase = "Launch",
 		projectileId = projectileId,
 		turretId = turretId,
-		effect = record.profile.Effect,
+		effect = profile.Effect,
 		ownerTeam = ownerTeam,
 		origin = origin,
 		velocity = velocity,
-		lifetime = record.profile.ProjectileLifetimeSeconds,
+		lifetime = profile.ProjectileLifetimeSeconds,
 		sequence = record.shotSequence,
 	})
 	return true
@@ -1526,7 +1642,8 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 		return false
 	end
 	local now = os.clock()
-	local velocity = order.direction * MissileFlight.LaunchSpeed
+	local velocity = order.direction
+		* (if order.climb then MissileFlight.Vertical.PopSpeed else MissileFlight.LaunchSpeed)
 	local life = if order.climb
 		then MissileFlight.Vertical.LifeSeconds
 		else MissileFlight.LifeSeconds
@@ -1557,6 +1674,7 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 		projectileId = order.id,
 		turretId = order.turretId,
 		effect = "Rocket",
+		cold = order.climb ~= nil,
 		ownerTeam = order.ownerTeam,
 		origin = order.origin,
 		velocity = velocity,
@@ -1702,7 +1820,13 @@ function TurretService:_tryFire(
 	end
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimActive, true)
 	setAttributeIfChanged(record.model, TurretContract.Attribute.AimTargetPosition, smoothedAim)
-	if now - record.targetAcquiredAt < record.profile.TargetLockSeconds then
+	-- Barrels that are already turning go straight from one target to the next.
+	local isReady = makeReady(record, now)
+	if
+		if record.profile.Effect == "Minigun"
+			then not isReady
+			else now - record.targetAcquiredAt < record.profile.TargetLockSeconds
+	then
 		return
 	end
 	setAttributeIfChanged(
@@ -1710,12 +1834,6 @@ function TurretService:_tryFire(
 		TurretContract.Attribute.TargetingState,
 		TurretContract.TargetingState.Tracking
 	)
-	local tierStats = EconomyContract.TurretTiers[record.tier] or EconomyContract.TurretTiers[1]
-	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
-	if now - record.lastShotAt < reloadSeconds(record, perkCadence) then
-		return
-	end
-
 	-- Hold slow shells if in-flight shots are already lethal to a non-kaiju target.
 	local hp = targetHealthOf(target)
 	if
@@ -1727,19 +1845,18 @@ function TurretService:_tryFire(
 		return
 	end
 
+	local perkCadence = if self._getCadenceMultiplier then self._getCadenceMultiplier() else 1.0
+	if not takeShot(record, perkCadence, now) then
+		return
+	end
+
 	record.shotSequence += 1
 	local fired = true
 	if record.profile.AttackKind == "Hitscan" then
 		self:_resolveHitscan(record, ownerTeam, target, targetPosition)
 	else
 		local leadPoint = self:_computeAimPoint(record, target, targetPosition, true)
-		local expectedDamage = (
-			if target.team == PlayerRole.Human
-				then record.profile.HumanDamage
-				else record.profile.KaijuDamage
-		)
-			* tierStats.damageMultiplier
-			* (if firesUpward(record) then MissileFlight.Vertical.Salvo / SALVO else 1)
+		local expectedDamage = damageTo(target, record.profile)
 		fired = self:_launchProjectile(
 			record,
 			ownerTeam,
@@ -1755,7 +1872,6 @@ function TurretService:_tryFire(
 		end
 	end
 	if fired then
-		record.lastShotAt = now
 		setAttributeIfChanged(model, TurretContract.Attribute.ShotSequence, record.shotSequence)
 	else
 		record.shotSequence -= 1
@@ -1780,17 +1896,6 @@ function TurretService:_splashHasLineOfSight(
 	return result == nil or result.Instance:IsDescendantOf(entry.character)
 end
 
--- From a blast to whoever it might catch. A kaiju is caught at its feet, not only
--- near its middle.
-local function gapTo(entry: TargetEntry, position: Vector3): number
-	local distance = (entry.rootPart.Position - position).Magnitude
-	local hull = entry.character:FindFirstChild("KaijuContactHull")
-	if hull and hull:IsA("BasePart") then
-		return math.min(distance, (hull:GetClosestPointOnSurface(position) - position).Magnitude)
-	end
-	return distance
-end
-
 function TurretService:_applyProjectileDamage(
 	projectile: ProjectileRecord,
 	position: Vector3,
@@ -1805,12 +1910,7 @@ function TurretService:_applyProjectileDamage(
 				(direct or distance <= projectile.radius)
 				and (direct or self:_splashHasLineOfSight(projectile, entry, position))
 			then
-				local baseDamage = if entry.team == PlayerRole.Human
-					then projectile.profile.HumanDamage
-					elseif
-						not entry.humanoid and projectile.profile.UnitDamage
-					then projectile.profile.UnitDamage
-					else projectile.profile.KaijuDamage
+				local baseDamage = damageTo(entry, projectile.profile)
 				local scale = if direct or projectile.radius <= 0
 					then 1
 					else math.max(0.35, 1 - 0.65 * distance / projectile.radius)
@@ -1883,13 +1983,19 @@ function TurretService:_steerMissile(
 			then MissileFlight.Overhead(projectile.position, goal, climb.sky)
 			else projectile.position + projectile.velocity
 	end
+	local vertical = MissileFlight.Vertical
+	if climb and now - missile.launchedAt < vertical.PopSeconds then
+		projectile.velocity = MissileFlight.Coast(projectile.velocity, dt)
+		return target
+	end
 	projectile.velocity = MissileFlight.Steer(
 		projectile.position,
 		projectile.velocity,
 		now - missile.launchedAt,
 		goal,
 		dt,
-		if climb then MissileFlight.Vertical.TurnDegreesPerSecond else nil
+		if climb then vertical.TurnDegreesPerSecond else nil,
+		if climb then vertical.Acceleration else nil
 	)
 	return target
 end

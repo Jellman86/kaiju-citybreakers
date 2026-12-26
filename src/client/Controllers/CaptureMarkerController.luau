@@ -126,7 +126,12 @@ local function gunSite(model: Model, from: Vector3, cityId: any): Site?
 		centre = centre,
 		radius = numberOf(model, attribute.CaptureRadius, 32),
 		progress = progress,
-		title = string.upper(TurretContract.Label(model:GetAttribute(attribute.Archetype))),
+		title = string.upper(
+			TurretContract.Label(
+				model:GetAttribute(attribute.Archetype),
+				model:GetAttribute(attribute.Tier)
+			)
+		),
 		color = if taking then BLUE else AMBER,
 		ring = true,
 		distance = distance,

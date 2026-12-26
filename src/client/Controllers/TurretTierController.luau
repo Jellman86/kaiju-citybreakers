@@ -1,8 +1,7 @@
 --!strict
 
--- What an upgrade does to a gun, so that anybody can see it: a ring of armour at
--- tier 2, a pair of tall charged coils as well at tier 3, and a moment when it
--- happens.
+-- The moment a gun becomes a better one: a ring of light and sparks that hide the
+-- change, and the name of what it is now.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -10,7 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
-local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -18,14 +17,9 @@ type Gun = {
 	model: Model,
 	-- What it was last seen as, so a gun that streams in upgraded makes no fuss.
 	tier: number,
-	pieces: Model?,
 	connections: { RBXScriptConnection },
 }
 
-local PIECES: { [number]: { string } } =
-	{ [2] = { "GunArmour" }, [3] = { "GunArmour", "GunCoils" } }
-local RISE_SECONDS = 0.45
-local RISE = 9
 local WATCHED = {
 	TurretContract.Attribute.Tier,
 	TurretContract.Attribute.Health,
@@ -41,30 +35,10 @@ function TurretTierController.new()
 	}, TurretTierController)
 end
 
--- The ground or roof the gun stands on, facing the way the gun was built to face.
-local function standOf(model: Model): CFrame
-	local pivot = model:GetPivot()
-	local zone = model:FindFirstChild("CaptureZone", true)
-	local height
-	if zone and zone:IsA("BasePart") then
-		height = zone.Position.Y
-	else
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { model }
-		local hit =
-			Workspace:Raycast(pivot.Position + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), params)
-		height = if hit then hit.Position.Y else pivot.Position.Y - 1
-	end
-	local look = pivot.LookVector * Vector3.new(1, 0, 1)
-	local at = Vector3.new(pivot.Position.X, height, pivot.Position.Z)
-	return if look.Magnitude > 0.05 then CFrame.lookAt(at, at + look) else CFrame.new(at)
-end
-
-local function announce(stand: CFrame, tier: number, color: Color3)
-	local at = stand.Position
+local function announce(at: Vector3, name: string, height: number, color: Color3)
 	Sfx.Play("Upgrade", at)
 	CombatVisuals.Shockring(at + Vector3.new(0, 1, 0), 30, color)
+	CombatVisuals.Flash(at + Vector3.new(0, 7, 0), color, 22)
 	CombatVisuals.Sparks(at + Vector3.new(0, 6, 0), color, 26, 34)
 	local holder = Instance.new("Part")
 	holder.Name = "UpgradeWord"
@@ -74,7 +48,7 @@ local function announce(stand: CFrame, tier: number, color: Color3)
 	holder.CanCollide = false
 	holder.CanQuery = false
 	holder.CanTouch = false
-	holder.CFrame = stand * CFrame.new(0, 20, 0)
+	holder.Position = at + Vector3.new(0, height + 7, 0)
 	local sign = Instance.new("BillboardGui")
 	sign.Size = UDim2.fromScale(26, 7)
 	sign.AlwaysOnTop = true
@@ -85,7 +59,7 @@ local function announce(stand: CFrame, tier: number, color: Color3)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBlack
-	label.Text = `TIER {tier}`
+	label.Text = name
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0.3
@@ -111,37 +85,15 @@ function TurretTierController:_sync(gun: Gun)
 	end
 	local rose = gun.tier > 0 and shown > gun.tier
 	gun.tier = shown
-	if gun.pieces then
-		gun.pieces:Destroy()
-		gun.pieces = nil
-	end
-	local names = PIECES[shown]
-	if not names then
-		return
-	end
-	local color = EconomyContract.TurretTiers[shown].crestColor or Color3.new(1, 1, 1)
-	local stand = standOf(model)
-	local pieces = Instance.new("Model")
-	pieces.Name = "GunUpgrade"
-	for _, name in names do
-		PropPieces.PlaceLit(name, stand, pieces, color)
-	end
-	pieces.Parent = Workspace
-	gun.pieces = pieces
-	if rose then
-		-- It comes up out of the ground.
-		for _, part in pieces:GetChildren() do
-			if part:IsA("BasePart") then
-				local home = part.CFrame
-				part.CFrame = home - Vector3.new(0, RISE, 0)
-				TweenService:Create(
-					part,
-					TweenInfo.new(RISE_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-					{ CFrame = home }
-				):Play()
-			end
-		end
-		announce(stand, shown, color)
+	local kind = model:GetAttribute(TurretContract.Attribute.Archetype)
+	local shape = GunShape.Get(kind, shown)
+	if rose and shape then
+		announce(
+			(model:GetPivot() * CFrame.new(0, -GunShape.PivotHeight, 0)).Position,
+			string.upper(TurretContract.Label(kind, shown)),
+			shape.height,
+			EconomyContract.TurretTiers[shown].crestColor or Color3.new(1, 1, 1)
+		)
 	end
 end
 
@@ -149,7 +101,7 @@ function TurretTierController:_add(instance: Instance)
 	if not instance:IsA("Model") or self._guns[instance] then
 		return
 	end
-	local gun: Gun = { model = instance, tier = 0, pieces = nil, connections = {} }
+	local gun: Gun = { model = instance, tier = 0, connections = {} }
 	self._guns[instance] = gun
 	for _, attribute in WATCHED do
 		table.insert(
@@ -170,9 +122,6 @@ function TurretTierController:_remove(instance: Instance)
 	self._guns[instance :: Model] = nil
 	for _, connection in gun.connections do
 		connection:Disconnect()
-	end
-	if gun.pieces then
-		gun.pieces:Destroy()
 	end
 end
 

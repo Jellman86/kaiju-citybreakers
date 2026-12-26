@@ -149,15 +149,18 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 
 ### Manual turret placement (ground + rooftops) & upgrades
 
-- **Placeable archetypes:** Reuse the **four sanitized turret shells** as distinct tactical choices:
-  - **Machine Gun:** Reliable medium-range suppression.
-  - **Minigun:** High-rate shredder (strong vs. agile/ranged kaiju, requires spin-up).
-  - **Cannon:** Heavy armour-piercing shells with stagger impact.
-  - **Rocket:** Long-range burst missiles. At tier 3 it fires salvos of four straight up, which come down on the kaiju (`MissileFlight.Vertical`).
+- **Four kinds, three weapons each.** An upgrade is a new gun with a new body, name, sound and way of firing, not a tougher copy (`TurretDefinitions`, `GunShape`):
+
+  | Kind | Tier 1 | Tier 2 | Tier 3 | Its job |
+  | --- | --- | --- | --- | --- |
+  | Machine gun | Machine gun | Twin guns | **Flak guns:** four barrels, shells that burst among packs and aircraft | Steady fire at a middling range |
+  | Minigun | Minigun | Twin miniguns | **Storm guns:** two big rotary guns | Most damage of all, close up, after a spin-up |
+  | Cannon | Cannon, a field gun | Long cannon | **Auto cannon:** a revolving magazine, a shell every 0.9 s, 620 studs of reach | Artillery: slow, wide bursts from far away |
+  | Rocket | Rockets, in pods | Rocket rack | **Missile silo:** hatches open, gas pops six missiles out, their motors light, they come down from above | Missiles that chase |
 - **Surface-snapping placement (streets & rooftops):** Defenders open the Build Tray and place turrets on flat horizontal street/plaza zones **or intact destructible building rooftops** (green/red ghost preview with range ring). The server validates flat surface normal, clearance, inside owned city bounds, sufficient points, and turret cap.
 - **Rooftop collapse synergy:** Every rooftop turret binds to its supporting building's `StructureId`. Putting a turret high on a skyscraper grants commanding sightlines above ground Smash—but if the Kaiju collapses that building, **the rooftop turret crashes down and is destroyed with it** (safely ejecting any human pilot).
 - **Rooftop access:** Defenders reach rooftops with their **jetpack** (`JetpackRules`) or by landing a helicopter or submarine nearby.
-- **Three crisp upgrade tiers:** `Tier 1 (Base)` -> `Tier 2 (Reinforced armour/HP/cadence, 120 pts)` -> `Tier 3 (Overcharged silhouette + glowing coils, 220 pts)` so the Kaiju can prioritise high-threat guns from across the street. Damaged guns can be repaired for points, and wrecks put up again at tier 1 for 60% of a new gun once the kaiju is 170 studs away.
+- **Upgrades** cost 120 points for tier 2 and 220 for tier 3. The kaiju can tell a tier 3 gun by its shape from across the street, and so pick what to break first. Damaged guns can be repaired for points, and wrecks put up again at tier 1 for 60% of a new gun once the kaiju is 170 studs away.
 - **Cars are ammunition:** a kaiju can pick up any car in the street and throw it, about three smashes' worth against a building. It costs no energy, only the walk to a car and five seconds between them. Cars crumple where they hit.
 - **Turret limits:** Each commander can build up to `8` guns (`Config.Turrets.MaximumPlacedPerPlayer`), with `48` max active server-wide (`Config.Turrets.MaximumActive`). Physical-iPad rig profiling remains open.
 

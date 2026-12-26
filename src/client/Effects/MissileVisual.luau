@@ -7,7 +7,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local CombatVisuals = require(script.Parent.CombatVisuals)
+local DustPool = require(script.Parent.DustPool)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
+local Sfx = require(script.Parent.Sfx)
 
 local MissileVisual = {}
 
@@ -27,6 +30,8 @@ export type Missile = {
 	gap: Vector3,
 	roll: number,
 	age: number,
+	-- Out of its cell and coasting, with its motor still to light.
+	cold: boolean,
 	token: number,
 }
 
@@ -95,8 +100,8 @@ local function build(): Missile
 	flame.Material = Enum.Material.Neon
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 170, 84)
-	light.Range = 22
-	light.Brightness = 3
+	light.Range = 16
+	light.Brightness = 1.4
 	light.Shadows = false
 	light.Parent = flame
 
@@ -167,11 +172,17 @@ local function build(): Missile
 		gap = Vector3.zero,
 		roll = 0,
 		age = 0,
+		cold = false,
 		token = 0,
 	}
 end
 
-function MissileVisual.Launch(origin: Vector3, velocity: Vector3, team: Color3): Missile
+function MissileVisual.Launch(
+	origin: Vector3,
+	velocity: Vector3,
+	team: Color3,
+	cold: boolean?
+): Missile
 	local missile = table.remove(pool) or build()
 	missile.token += 1
 	missile.position = origin
@@ -188,12 +199,37 @@ function MissileVisual.Launch(origin: Vector3, velocity: Vector3, team: Color3):
 			part.Transparency = 0
 		end
 	end
-	missile.light.Enabled = true
+	missile.cold = cold == true
+	missile.flame.Transparency = if missile.cold then 1 else 0
+	missile.light.Enabled = not missile.cold
 	missile.root.Parent = Workspace
 	missile.trail:Clear()
-	missile.trail.Enabled = true
+	missile.trail.Enabled = not missile.cold
 	missile.smoke.Enabled = true
 	return missile
+end
+
+local function ignite(missile: Missile)
+	missile.cold = false
+	missile.age = MissileFlight.BoostSeconds
+	missile.flame.Transparency = 0
+	missile.light.Enabled = true
+	missile.trail:Clear()
+	missile.trail.Enabled = true
+	local tail = missile.position - missile.heading * 4
+	Sfx.Play("Rocket", tail)
+	CombatVisuals.Flash(tail, Color3.fromRGB(255, 190, 104), 3.5)
+	-- What comes out of the back of it, knocked straight down.
+	DustPool.Burst(CFrame.new(tail) * CFrame.Angles(math.pi, 0, 0), {
+		count = 9,
+		size = 7,
+		speed = 46,
+		lifetime = 0.9,
+		color = Color3.fromRGB(214, 206, 198),
+		area = Vector3.one * 1.5,
+		spread = 24,
+		opacity = 0.6,
+	})
 end
 
 function MissileVisual.Steer(missile: Missile, position: Vector3, velocity: Vector3)
@@ -203,12 +239,19 @@ end
 
 function MissileVisual.Step(missile: Missile, dt: number)
 	missile.age += dt
+	if missile.cold then
+		if missile.age >= MissileFlight.Vertical.PopSeconds then
+			ignite(missile)
+		else
+			missile.course = MissileFlight.Coast(missile.course, dt)
+		end
+	end
 	missile.velocity = missile.velocity:Lerp(missile.course, 1 - math.exp(-COURSE_RATE * dt))
 	local speed = missile.course.Magnitude
 	if speed < 0.1 then
 		return
 	end
-	if missile.age > MissileFlight.BoostSeconds then
+	if not missile.cold and missile.age > MissileFlight.BoostSeconds then
 		speed = math.min(MissileFlight.TopSpeed, speed + MissileFlight.Acceleration * dt)
 	end
 	local direction = if missile.velocity.Magnitude > 0.1
@@ -228,7 +271,7 @@ function MissileVisual.Step(missile: Missile, dt: number)
 	-- The flame lights with a cough, then roars as the missile picks up speed.
 	local burn = math.clamp(missile.age / 0.25, 0.25, 1) * (0.8 + math.random() * 0.4)
 	missile.flame.Size = Vector3.new(1.1 * burn, 1.1 * burn, 4.4 * burn)
-	missile.light.Brightness = 3 * burn
+	missile.light.Brightness = 1.4 * burn
 end
 
 function MissileVisual.Release(missile: Missile)

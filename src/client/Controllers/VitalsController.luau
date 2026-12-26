@@ -68,7 +68,8 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 		end
 		if mode == "Turret" then
 			local kind = model and model:GetAttribute(TurretContract.Attribute.Archetype)
-			return string.upper(TurretContract.Label(kind)),
+			local tier = model and model:GetAttribute(TurretContract.Attribute.Tier)
+			return string.upper(TurretContract.Label(kind, tier)),
 				share(model, TurretContract.Attribute.Health, TurretContract.Attribute.MaxHealth),
 				id
 		end

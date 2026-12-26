@@ -67,7 +67,8 @@ local function describe(model: Model): (string?, number, Color3)
 	end
 	local attributes = TurretContract.Attribute
 	local archetype = model:GetAttribute(attributes.Archetype)
-	local name = string.upper(TurretContract.Label(archetype))
+	local tier = numberAttribute(model, attributes.Tier, 1)
+	local name = string.upper(TurretContract.Label(archetype, tier))
 	local health = numberAttribute(model, attributes.Health, 1)
 	local maximum = math.max(1, numberAttribute(model, attributes.MaxHealth, 1))
 	if health <= 0 then
@@ -79,9 +80,7 @@ local function describe(model: Model): (string?, number, Color3)
 	end
 	if model:GetAttribute(attributes.OwnerTeam) == PlayerRole.Human then
 		local share = health / maximum
-		return `{name}  •  TIER {numberAttribute(model, attributes.Tier, 1)}  •  {math.ceil(
-			share * 100
-		)}%`,
+		return `{name}  •  TIER {tier}  •  {math.ceil(share * 100)}%`,
 			share,
 			Bar.HealthColor(share)
 	end

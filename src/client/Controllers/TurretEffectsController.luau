@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local MissileVisual = require(script.Parent.Parent.Effects.MissileVisual)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -19,6 +20,20 @@ type TracerEntry = {
 	distance: number,
 	startedAt: number,
 	active: boolean,
+	-- A flak shell, which goes off at the end of it.
+	bursts: boolean,
+}
+
+-- The rest of the bullets in a burst the server counts as one shot.
+type VolleyEntry = {
+	aim: AimEntry?,
+	effect: string,
+	ownerTeam: string,
+	origin: Vector3,
+	target: Vector3,
+	left: number,
+	nextAt: number,
+	gap: number,
 }
 
 type FlashEntry = { part: Part, light: PointLight, expiresAt: number }
@@ -48,21 +63,32 @@ type LockEntry = {
 type AimEntry = {
 	model: Model,
 	turretId: string?,
-	origin: BasePart,
-	visualMuzzle: BasePart?,
-	rigRoot: BasePart?,
-	yawMotor: Motor6D?,
-	pitchMotor: Motor6D?,
+	kind: string,
+	muzzle: BasePart,
+	rigRoot: BasePart,
+	-- The part that tips, which the barrels are measured from.
+	gun: BasePart,
+	yawMotor: Motor6D,
+	pitchMotor: Motor6D,
 	currentYaw: number,
 	currentPitch: number,
-	turntable: BasePart?,
-	turntableLocal: CFrame?,
-	barrels: { BasePart },
-	muzzle: BasePart?,
 	direction: Vector3,
 	restDirection: Vector3,
 	shots: number,
 	recoil: number,
+	-- What it is now. Found again whenever parts of it arrive.
+	stale: boolean,
+	profile: TurretDefinitions.Profile,
+	shape: GunShape.Shape,
+	spinners: { Motor6D },
+	sliders: { Motor6D },
+	drums: { Motor6D },
+	hatches: { Motor6D },
+	spin: number,
+	spinRate: number,
+	drum: number,
+	open: number,
+	connections: { RBXScriptConnection },
 }
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
@@ -70,49 +96,36 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
-local MAXIMUM_TRACERS = 24
-local MAXIMUM_PROJECTILES = 44
+local MAXIMUM_TRACERS = 56
+local MAXIMUM_PROJECTILES = 64
 local MAXIMUM_LOCKS = 12
-local MAXIMUM_FLASHES = 14
+local MAXIMUM_FLASHES = 22
 local STUN_SPARK_SECONDS = 0.16
 -- How far a stunned gun hangs its head.
 local STUN_DROOP = math.rad(-16)
 
 local TRACER_SPEED = 950
-local SHELL_SIZE = 3
+-- How big a cannon's shell is drawn, by tier. The last fires long, thin ones.
+local SHELL_SIZES = { Vector3.one * 3, Vector3.one * 4.6, Vector3.new(1.9, 1.9, 9) }
+-- Turns a second, with the trigger held.
+local SPIN_RATES = { 4.5, 5, 5.5 }
+local SPIN_UP = 3.2
+local SPIN_DOWN = 1.1
+-- How far a big gun's kick tips it up, for each stud its barrel goes back.
+local NOD = math.rad(0.6)
+-- A drum with six chambers.
+local DRUM_STEP = math.rad(60)
+local HATCH_ANGLE = math.rad(-105)
+-- How far off a minigun's bullets stray, for each stud they go.
+local STRAY = 0.013
+-- Nobody can make out single bullets from further than this.
+local VOLLEY_DISTANCE = 700
 local TRACER_LENGTH = 15
+local LOOK_SECONDS = 0.5
 local FLASH_SECONDS = 0.055
 -- Hits on the ground and on the kaiju kick up a little dust, but not every shot
 -- of every minigun at once.
 local HIT_PUFF_SPACING = 0.07
-
--- Where each barrel ends, measured on the models from the muzzle marker. Shots
--- leave them in turn.
-local BARREL_TIPS: { [string]: { Vector3 } } = {
-	MachineGun = {
-		Vector3.new(-6.9, 3.8, -3.2),
-		Vector3.new(6.9, 1.7, -3.2),
-		Vector3.new(-6.9, 1.7, -3.2),
-		Vector3.new(6.9, 3.8, -3.2),
-	},
-	Minigun = { Vector3.new(-11.5, 4.8, 1.5), Vector3.new(11.5, 4.8, 1.5) },
-	Cannon = { Vector3.new(0, 0.8, -9.9) },
-	Rocket = {
-		Vector3.new(-5.8, 3.4, 3),
-		Vector3.new(5.8, 3.4, 3),
-		Vector3.new(-10.4, 3.4, 3),
-		Vector3.new(10.4, 3.4, 3),
-		Vector3.new(-5.8, -1, 3),
-		Vector3.new(5.8, -1, 3),
-		Vector3.new(-10.4, -1, 3),
-		Vector3.new(10.4, -1, 3),
-	},
-}
-
--- How far the gun kicks back, how big its flash is.
-local KICK: { [string]: number } = { Bullet = 0.7, Minigun = 0.3, CannonShell = 3.4, Rocket = 1.6 }
-local FLASH_SIZE: { [string]: number } =
-	{ Bullet = 2.6, Minigun = 2.2, CannonShell = 6.5, Rocket = 4.5 }
 
 local FLASH_COLOR = Color3.fromRGB(255, 214, 130)
 
@@ -124,6 +137,7 @@ local TEAM_COLORS = table.freeze({
 local EFFECTS = table.freeze({
 	Bullet = true,
 	Minigun = true,
+	Flak = true,
 	CannonShell = true,
 	Rocket = true,
 })
@@ -159,8 +173,8 @@ local function createFlash(): FlashEntry
 	round.Parent = part
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 190, 110)
-	light.Range = 26
-	light.Brightness = 3
+	light.Range = 14
+	light.Brightness = 1.1
 	light.Shadows = false
 	light.Parent = part
 	return { part = part, light = light, expiresAt = 0 }
@@ -228,7 +242,7 @@ end
 local function setLine(part: Part, origin: Vector3, target: Vector3, width: number)
 	local direction = target - origin
 	local length = direction.Magnitude
-	if length < 0.1 or length > 700 then
+	if length < 0.1 or length > 900 then
 		part.Parent = nil
 		return
 	end
@@ -249,9 +263,11 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 	self._aimByTurretId = {} :: { [string]: AimEntry }
 	self._connections = {} :: { RBXScriptConnection }
 	self._flashes = {} :: { FlashEntry }
+	self._volleys = {} :: { VolleyEntry }
 	self._nextFlash = 1
 	self._nextPuffAt = 0
 	self._nextSparkAt = 0
+	self._nextLookAt = 0
 	self._nextTracer = 1
 	self._nextProjectile = 1
 	self._nextLock = 1
@@ -265,6 +281,7 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 			distance = 0,
 			startedAt = 0,
 			active = false,
+			bursts = false,
 		})
 	end
 	for _ = 1, MAXIMUM_FLASHES do
@@ -299,152 +316,220 @@ function TurretEffectsController:_registerAim(instance: Instance)
 	if not instance:IsA("Model") or self._aimByModel[instance] then
 		return
 	end
-	local assembly = instance:FindFirstChild(TurretContract.Aim.AssemblyName)
-	if not assembly then
-		return
-	end
-	local origin = assembly:FindFirstChild(TurretContract.Aim.OriginName)
-	if not origin or not origin:IsA("BasePart") then
-		return
-	end
-	local barrels = {} :: { BasePart }
-	for _, descendant in assembly:GetDescendants() do
-		if
-			descendant:IsA("BasePart")
-			and string.sub(descendant.Name, 1, #TurretContract.Aim.BarrelPrefix)
-				== TurretContract.Aim.BarrelPrefix
-		then
-			table.insert(barrels, descendant)
-		end
-	end
-	if #barrels == 0 then
-		return
-	end
-	local turntable = assembly:FindFirstChild(TurretContract.Aim.TurntableName)
-	local muzzle = assembly:FindFirstChild(TurretContract.Aim.MuzzleName)
+	local kind = instance:GetAttribute(TurretContract.Attribute.Archetype)
+	local tier = instance:GetAttribute(TurretContract.Attribute.Tier)
+	local profile = TurretDefinitions.Get(kind, tier)
+	local shape = GunShape.Get(kind, tier)
 	local rig = instance:FindFirstChild(TurretContract.Rig.ModelName)
-	local rigRoot = if rig then rig:FindFirstChild(TurretContract.Rig.RootName) else nil
-	local yawMotor = if rig then rig:FindFirstChild(TurretContract.Rig.YawMotorName, true) else nil
-	local pitchMotor = if rig
-		then rig:FindFirstChild(TurretContract.Rig.PitchMotorName, true)
-		else nil
-	local visualMuzzle = if rig
-		then rig:FindFirstChild(TurretContract.Rig.VisualMuzzleName, true)
-		else nil
-	local validRigRoot = if rigRoot and rigRoot:IsA("BasePart") then rigRoot else nil
-	local validYawMotor = if yawMotor and yawMotor:IsA("Motor6D") then yawMotor else nil
-	local validPitchMotor = if pitchMotor and pitchMotor:IsA("Motor6D") then pitchMotor else nil
-	local validVisualMuzzle = if visualMuzzle and visualMuzzle:IsA("BasePart")
-		then visualMuzzle
-		else nil
+	local rigRoot = rig and rig:FindFirstChild(TurretContract.Rig.RootName)
+	local yawMotor = rig and rig:FindFirstChild(TurretContract.Rig.YawMotorName, true)
+	local pitchMotor = rig and rig:FindFirstChild(TurretContract.Rig.PitchMotorName, true)
+	local muzzle = instance:FindFirstChild(TurretContract.Rig.MuzzleName)
+	if
+		not (profile and shape)
+		or not (rigRoot and rigRoot:IsA("BasePart"))
+		or not (yawMotor and yawMotor:IsA("Motor6D"))
+		or not (pitchMotor and pitchMotor:IsA("Motor6D"))
+		or not (muzzle and muzzle:IsA("BasePart"))
+		or not pitchMotor.Part1
+	then
+		return
+	end
 	local turretId = instance:GetAttribute(TurretContract.Attribute.Id)
-	turretId = if type(turretId) == "string" then turretId else nil
-	local restDirection = if validRigRoot
-		then validRigRoot.CFrame.LookVector
-		else origin.CFrame.LookVector
-	local entry = {
+	local restDirection = rigRoot.CFrame.LookVector
+	local entry: AimEntry
+	entry = {
 		model = instance,
-		turretId = turretId,
-		origin = origin,
-		visualMuzzle = validVisualMuzzle,
-		rigRoot = validRigRoot,
-		yawMotor = validYawMotor,
-		pitchMotor = validPitchMotor,
+		turretId = if type(turretId) == "string" then turretId else nil,
+		kind = kind,
+		muzzle = muzzle,
+		rigRoot = rigRoot,
+		gun = pitchMotor.Part1 :: BasePart,
+		yawMotor = yawMotor,
+		pitchMotor = pitchMotor,
 		currentYaw = 0,
 		currentPitch = 0,
-		turntable = if turntable and turntable:IsA("BasePart") then turntable else nil,
-		turntableLocal = if turntable and turntable:IsA("BasePart")
-			then origin.CFrame:ToObjectSpace(turntable.CFrame)
-			else nil,
-		barrels = barrels,
-		muzzle = if muzzle and muzzle:IsA("BasePart") then muzzle else nil,
 		direction = restDirection,
 		restDirection = restDirection,
 		shots = 0,
 		recoil = 0,
+		stale = true,
+		profile = profile,
+		shape = shape,
+		spinners = {},
+		sliders = {},
+		drums = {},
+		hatches = {},
+		spin = 0,
+		spinRate = 0,
+		drum = 0,
+		open = 0,
+		connections = {
+			instance.DescendantAdded:Connect(function(descendant)
+				if descendant:IsA("Motor6D") then
+					entry.stale = true
+				end
+			end),
+			instance:GetAttributeChangedSignal(TurretContract.Attribute.Tier):Connect(function()
+				entry.stale = true
+			end),
+		},
 	}
 	self._aimByModel[instance] = entry
-	if turretId then
-		self._aimByTurretId[turretId] = entry
+	if entry.turretId then
+		self._aimByTurretId[entry.turretId] = entry
 	end
 end
 
 function TurretEffectsController:_unregisterAim(instance: Instance)
 	if instance:IsA("Model") then
 		local entry = self._aimByModel[instance]
-		if entry and entry.turretId then
-			self._aimByTurretId[entry.turretId] = nil
+		if entry then
+			for _, connection in entry.connections do
+				connection:Disconnect()
+			end
+			if entry.turretId then
+				self._aimByTurretId[entry.turretId] = nil
+			end
 		end
 		self._aimByModel[instance] = nil
 	end
 end
 
+-- What it has become, and the motors that move it.
+local function refresh(entry: AimEntry)
+	entry.stale = false
+	local tier = entry.model:GetAttribute(TurretContract.Attribute.Tier)
+	entry.profile = TurretDefinitions.Get(entry.kind, tier) or entry.profile
+	entry.shape = GunShape.Get(entry.kind, tier) or entry.shape
+	entry.spinners, entry.sliders, entry.drums, entry.hatches = {}, {}, {}, {}
+	local lists: { [string]: { Motor6D } } = {
+		SpinMotor = entry.spinners,
+		SlideMotor = entry.sliders,
+		DrumMotor = entry.drums,
+		HatchMotor = entry.hatches,
+	}
+	for _, descendant in entry.model:GetDescendants() do
+		local list = if descendant:IsA("Motor6D") then lists[descendant.Name] else nil
+		if list then
+			table.insert(list, descendant :: Motor6D)
+		end
+	end
+end
+
+-- Where a barrel ends. Shots leave them in turn.
+local function tipOf(entry: AimEntry, shot: number): Vector3
+	local tips = entry.shape.tips
+	local carrier = if entry.shape.fixed then entry.muzzle else entry.gun
+	return carrier.CFrame:PointToWorldSpace(tips[shot % #tips + 1])
+end
+
+function TurretEffectsController:_aimOf(turretId: any): AimEntry?
+	local entry = if type(turretId) == "string" then self._aimByTurretId[turretId] else nil
+	return if entry and entry.model:IsDescendantOf(workspace) then entry else nil
+end
+
 function TurretEffectsController:_visualOrigin(turretId: any, fallback: Vector3): Vector3
-	if type(turretId) ~= "string" then
-		return fallback
-	end
-	local entry = self._aimByTurretId[turretId]
-	if entry and entry.visualMuzzle and entry.visualMuzzle:IsDescendantOf(workspace) then
-		return entry.visualMuzzle.Position
-	end
-	return fallback
+	local entry = self:_aimOf(turretId)
+	return if entry then tipOf(entry, entry.shots) else fallback
 end
 
--- How big, and what colour, an upgraded gun's shots are.
-function TurretEffectsController:_tierOf(turretId: any): (number, Color3?)
-	local entry: AimEntry? = if type(turretId) == "string"
-		then self._aimByTurretId[turretId]
-		else nil
-	local tier = if entry then entry.model:GetAttribute(TurretContract.Attribute.Tier) else nil
-	local stats = EconomyContract.TurretTiers[if type(tier) == "number" then tier else 1]
-		or EconomyContract.TurretTiers[1]
-	return stats.sizeMultiplier, stats.crestColor
-end
-
--- A launcher at its top tier stands its cells on end and fires at the sky.
-local function isUpright(entry: AimEntry): boolean
-	local model = entry.model
-	local tier = model:GetAttribute(TurretContract.Attribute.Tier)
-	return model:GetAttribute(TurretContract.Attribute.Archetype) == "Rocket"
-		and type(tier) == "number"
-		and tier >= EconomyContract.UprightLauncherTier
-		and model:GetAttribute(TurretContract.Attribute.CaptureState)
-			~= TurretContract.State.Destroyed
+-- The colour of an upgraded gun's shots.
+local function tintOf(entry: AimEntry?): Color3?
+	local stats = if entry then EconomyContract.TurretTiers[entry.profile.Tier] else nil
+	return if stats then stats.crestColor else nil
 end
 
 -- The flash and the kick, for whichever barrel is next. Returns its tip.
-function TurretEffectsController:_fireFrom(
-	turretId: any,
-	effect: string,
-	fallback: Vector3
-): Vector3
-	local entry: AimEntry? = if type(turretId) == "string"
-		then self._aimByTurretId[turretId]
-		else nil
-	local muzzle = if entry then entry.visualMuzzle else nil
-	if not entry or not muzzle or not muzzle:IsDescendantOf(workspace) then
+function TurretEffectsController:_fireFrom(entry: AimEntry?, fallback: Vector3): Vector3
+	if not entry then
 		return fallback
 	end
+	local tip = tipOf(entry, entry.shots)
 	entry.shots += 1
-	entry.recoil = KICK[effect] or 0
-	local archetype = entry.model:GetAttribute(TurretContract.Attribute.Archetype)
-	local tips = BARREL_TIPS[archetype]
-	local tip = if tips
-		then muzzle.CFrame:PointToWorldSpace(tips[(entry.shots - 1) % #tips + 1])
-		else muzzle.Position
+	entry.recoil = entry.shape.kick
+	entry.drum += DRUM_STEP
+
+	-- A missile pushed out of its cell by gas makes steam, not fire.
+	if entry.shape.fixed then
+		return tip
+	end
 
 	local flash = self._flashes[self._nextFlash]
 	self._nextFlash = self._nextFlash % #self._flashes + 1
-	local grown, tint = self:_tierOf(turretId)
-	local size = (FLASH_SIZE[effect] or 2) * grown * (0.85 + math.random() * 0.3)
-	flash.part.Color = tint or FLASH_COLOR
+	local size = entry.shape.flash * (0.85 + math.random() * 0.3)
+	flash.part.Color = tintOf(entry) or FLASH_COLOR
 	flash.part.Size = Vector3.new(size, size, size * 1.9)
-	local out = if isUpright(entry) then Vector3.yAxis else entry.direction
-	flash.part.CFrame = CFrame.lookAt(tip, tip + out) * CFrame.new(0, 0, -size * 0.7)
-	flash.part.Transparency = 0.12
+	flash.light.Color = flash.part.Color
+	flash.light.Range = 8 + size * 1.6
+	flash.part.CFrame = CFrame.lookAt(tip, tip + entry.direction) * CFrame.new(0, 0, -size * 0.7)
+	flash.part.Transparency = 0.3
 	flash.part.Parent = workspace
 	flash.expiresAt = os.clock() + FLASH_SECONDS
 	return tip
+end
+
+-- What a launch leaves behind it: steam out of a cell, or smoke driven out of a barrel,
+-- and dust off the ground under the biggest guns.
+local function muzzleSmoke(aim: AimEntry?, tip: Vector3, velocity: Vector3, cold: boolean)
+	local heavy = if aim and aim.profile.Effect == "CannonShell" then aim.profile.Tier else 0
+	local out = if velocity.Magnitude > 0.1 then velocity.Unit else Vector3.yAxis
+	-- Bursts go the way the frame's top points.
+	local side = if math.abs(out.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+	DustPool.Burst(CFrame.lookAt(tip, tip + out, side) * CFrame.Angles(-math.pi / 2, 0, 0), {
+		count = if cold then 9 elseif heavy > 0 then 8 else 6,
+		size = if cold then 6 elseif heavy == 2 then 9 else 6,
+		speed = if cold then 30 elseif heavy > 0 then 44 else 12,
+		lifetime = if heavy > 0 then 0.8 else 1,
+		color = if cold then Color3.fromRGB(236, 238, 242) else Color3.fromRGB(176, 172, 168),
+		area = Vector3.one * 2,
+		spread = if heavy > 0 then 20 else 50,
+		opacity = 0.55,
+	})
+	if aim and heavy == 2 then
+		DustPool.Burst(aim.rigRoot.CFrame * CFrame.new(0, 1 - GunShape.PivotHeight, 0), {
+			count = 12,
+			size = 7,
+			speed = 26,
+			lifetime = 1,
+			color = Color3.fromRGB(196, 186, 172),
+			area = Vector3.new(16, 1, 16),
+			spread = 88,
+			opacity = 0.45,
+		})
+	end
+end
+
+-- The parts that move by themselves: barrels that turn, slide back or feed, and lids.
+local function renderParts(entry: AimEntry, dt: number)
+	local ready = entry.model:GetAttribute(TurretContract.Attribute.Ready) == true
+	if #entry.spinners > 0 then
+		local full = (SPIN_RATES[entry.profile.Tier] or SPIN_RATES[1]) * math.pi * 2
+		local wanted = if ready then full else 0
+		local rate = 1 - math.exp(-(if ready then SPIN_UP else SPIN_DOWN) * dt)
+		entry.spinRate += (wanted - entry.spinRate) * rate
+		if entry.spinRate > 0.05 then
+			entry.spin = (entry.spin + entry.spinRate * dt) % (math.pi * 2)
+			for index, motor in entry.spinners do
+				-- Side by side, they turn towards each other.
+				motor.Transform =
+					CFrame.Angles(0, 0, if index % 2 == 0 then -entry.spin else entry.spin)
+			end
+		end
+	end
+	for _, motor in entry.sliders do
+		motor.Transform = CFrame.new(0, 0, entry.recoil)
+	end
+	for _, motor in entry.drums do
+		local _, _, at = motor.Transform:ToOrientation()
+		motor.Transform = CFrame.Angles(0, 0, stepAngle(at, entry.drum, 1 - math.exp(-16 * dt)))
+	end
+	if #entry.hatches > 0 then
+		entry.open += ((if ready then 1 else 0) - entry.open) * (1 - math.exp(-7 * dt))
+		for _, motor in entry.hatches do
+			motor.Transform = CFrame.Angles(0, 0, HATCH_ANGLE * entry.open)
+		end
+	end
 end
 
 function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
@@ -452,24 +537,35 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 		self:_unregisterAim(entry.model)
 		return
 	end
+	if entry.stale then
+		refresh(entry)
+	end
+	dt = math.min(dt, 0.1)
+	-- A barrel slams back at once and is pushed home again more slowly.
+	entry.recoil = if #entry.sliders > 0
+		then math.max(0, entry.recoil - (entry.recoil * 3 + 3) * dt)
+		else entry.recoil * math.exp(-13 * dt)
+	renderParts(entry, dt)
+	if entry.shape.fixed then
+		entry.currentYaw, entry.currentPitch = 0, 0
+		entry.direction = entry.restDirection
+		entry.yawMotor.Transform = CFrame.identity
+		entry.pitchMotor.Transform = CFrame.identity
+		return
+	end
+
 	local targetPosition = entry.model:GetAttribute(TurretContract.Attribute.AimTargetPosition)
 	local aimActive = entry.model:GetAttribute(TurretContract.Attribute.AimActive) == true
 	local desired = entry.restDirection
 	if aimActive and isFiniteVector3(targetPosition) then
-		local sourcePosition = if entry.rigRoot
-			then entry.rigRoot.Position
-			else entry.origin.Position
-		local offset = targetPosition - sourcePosition
+		local source = entry.muzzle.Position
+		local offset = targetPosition - source
 		if offset.Magnitude >= 0.1 then
 			desired = offset.Unit
-			if entry.model:GetAttribute(TurretContract.Attribute.Archetype) == "Cannon" then
+			if entry.profile.Effect == "CannonShell" then
 				-- Its barrel points up the curve the shell will take.
-				local cannon = TurretDefinitions.Get("Cannon")
-				desired = ShellArc.Launch(
-					sourcePosition,
-					targetPosition,
-					(cannon :: any).ProjectileSpeed
-				).Unit
+				desired =
+					ShellArc.Launch(source, targetPosition, entry.profile.ProjectileSpeed).Unit
 			end
 		end
 	end
@@ -478,61 +574,30 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 		local flat = horizontalUnit(entry.direction, entry.restDirection)
 		desired = (flat + Vector3.yAxis * math.tan(STUN_DROOP)).Unit
 	end
-	local alpha = 1 - math.exp(-8 * math.min(dt, 0.1))
+	local alpha = 1 - math.exp(-8 * dt)
 	local blended = entry.direction:Lerp(desired, alpha)
 	if blended.Magnitude >= 0.001 then
 		entry.direction = blended.Unit
 	end
 
-	if entry.rigRoot and entry.yawMotor and entry.pitchMotor then
-		local localDirection = entry.rigRoot.CFrame:VectorToObjectSpace(entry.direction)
-		local horizontalMagnitude = Vector2.new(localDirection.X, localDirection.Z).Magnitude
-		local desiredYaw = math.atan2(-localDirection.X, -localDirection.Z)
-		local desiredPitch = math.atan2(localDirection.Y, math.max(0.001, horizontalMagnitude))
-		desiredPitch = math.clamp(
-			desiredPitch,
-			math.rad(TurretContract.Rig.MinimumPitchDegrees),
-			math.rad(TurretContract.Rig.MaximumPitchDegrees)
-		)
-		if isUpright(entry) then
-			-- It still turns to face its target.
-			desiredPitch = math.rad(TurretContract.Rig.UprightPitchDegrees)
-		end
-		entry.currentYaw = stepAngle(entry.currentYaw, desiredYaw, alpha)
-		entry.currentPitch += (desiredPitch - entry.currentPitch) * alpha
-		entry.yawMotor.Transform = CFrame.Angles(0, entry.currentYaw, 0)
-		entry.recoil *= math.exp(-13 * math.min(dt, 0.1))
-		entry.pitchMotor.Transform = CFrame.Angles(entry.currentPitch, 0, 0)
-			* CFrame.new(0, 0, entry.recoil)
-		return
-	end
-
-	local yawDirection = horizontalUnit(entry.direction, entry.restDirection)
-	local yawFrame = CFrame.lookAt(entry.origin.Position, entry.origin.Position + yawDirection)
-	if entry.turntable and entry.turntableLocal then
-		entry.turntable.CFrame = yawFrame * entry.turntableLocal
-	end
-	local maximumLength = 0
-	for _, barrel in entry.barrels do
-		local offsetX = barrel:GetAttribute(TurretContract.Aim.OffsetXAttribute)
-		local offsetY = barrel:GetAttribute(TurretContract.Aim.OffsetYAttribute)
-		local length = barrel:GetAttribute(TurretContract.Aim.LengthAttribute)
-		offsetX = if type(offsetX) == "number" then offsetX else 0
-		offsetY = if type(offsetY) == "number" then offsetY else 0
-		length = if type(length) == "number" and length > 0 then length else barrel.Size.Z
-		maximumLength = math.max(maximumLength, length)
-		local barrelStart = entry.origin.Position
-			+ yawFrame.RightVector * offsetX
-			+ Vector3.yAxis * offsetY
-		local centre = barrelStart + entry.direction * (length * 0.5)
-		barrel.CFrame = CFrame.lookAt(centre, centre + entry.direction)
-	end
-	if entry.muzzle then
-		entry.muzzle.CFrame = CFrame.lookAt(
-			entry.origin.Position + entry.direction * maximumLength,
-			entry.origin.Position + entry.direction * (maximumLength + 1)
-		)
-	end
+	local localDirection = entry.rigRoot.CFrame:VectorToObjectSpace(entry.direction)
+	local horizontalMagnitude = Vector2.new(localDirection.X, localDirection.Z).Magnitude
+	local desiredYaw = math.atan2(-localDirection.X, -localDirection.Z)
+	local desiredPitch = math.clamp(
+		math.atan2(localDirection.Y, math.max(0.001, horizontalMagnitude)),
+		math.rad(TurretContract.Rig.MinimumPitchDegrees),
+		math.rad(TurretContract.Rig.MaximumPitchDegrees)
+	)
+	entry.currentYaw = stepAngle(entry.currentYaw, desiredYaw, alpha)
+	entry.currentPitch += (desiredPitch - entry.currentPitch) * alpha
+	entry.yawMotor.Transform = CFrame.Angles(0, entry.currentYaw, 0)
+	-- A barrel that slides takes the kick itself.
+	local slides = #entry.sliders > 0
+	entry.pitchMotor.Transform = CFrame.Angles(
+		entry.currentPitch + (if slides then entry.recoil * NOD else 0),
+		0,
+		0
+	) * CFrame.new(0, 0, if slides then entry.recoil * 0.12 else entry.recoil)
 end
 
 function TurretEffectsController:_cancelLock(turretId: any)
@@ -595,17 +660,46 @@ function TurretEffectsController:_showHitscan(payload: any)
 	if
 		not isFiniteVector3(origin)
 		or not isFiniteVector3(target)
-		or (effect ~= "Bullet" and effect ~= "Minigun")
+		or (effect ~= "Bullet" and effect ~= "Minigun" and effect ~= "Flak")
 		or not isValidTeam(ownerTeam)
 	then
 		return
 	end
 	self:_cancelLock(payload.turretId)
-	Sfx.Play("Bullet", origin)
-	origin = self:_fireFrom(payload.turretId, effect, origin)
-	local offset = target - origin
+	local aim = self:_aimOf(payload.turretId)
+	local heavy = effect == "Minigun" and aim ~= nil and aim.profile.Tier > 1
+	Sfx.Play(if heavy then "MinigunHeavy" else effect, origin)
+	local camera = workspace.CurrentCamera
+	local isNear = camera ~= nil and (camera.CFrame.Position - origin).Magnitude < VOLLEY_DISTANCE
+	local rounds = if aim and isNear then aim.profile.Rounds else 1
+	local volley: VolleyEntry = {
+		aim = aim,
+		effect = effect,
+		ownerTeam = ownerTeam,
+		origin = origin,
+		target = target,
+		left = rounds,
+		nextAt = 0,
+		gap = if aim then aim.profile.FireIntervalSeconds / rounds else 0,
+	}
+	self:_fireBullet(volley)
+	if rounds > 1 then
+		volley.left -= 1
+		volley.nextAt = os.clock() + volley.gap
+		table.insert(self._volleys, volley)
+	end
+end
+
+function TurretEffectsController:_fireBullet(volley: VolleyEntry)
+	local effect = volley.effect
+	local origin = self:_fireFrom(volley.aim, volley.origin)
+	local offset = volley.target - origin
 	if offset.Magnitude < 1 or offset.Magnitude > 700 then
 		return
+	end
+	if effect == "Minigun" or effect == "Flak" then
+		local stray = offset.Magnitude * (if effect == "Flak" then STRAY * 2 else STRAY)
+		offset += Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * stray
 	end
 	local entry = self._tracers[self._nextTracer]
 	self._nextTracer = self._nextTracer % #self._tracers + 1
@@ -614,12 +708,44 @@ function TurretEffectsController:_showHitscan(payload: any)
 	entry.distance = offset.Magnitude
 	entry.startedAt = os.clock()
 	entry.active = true
-	local grown, tint = self:_tierOf(payload.turretId)
-	entry.part.Color = tint
-		or if effect == "Minigun" then Color3.fromRGB(255, 226, 120) else TEAM_COLORS[ownerTeam]
-	local width = (if effect == "Minigun" then 0.42 else 0.6) * grown
+	entry.bursts = effect == "Flak"
+	entry.part.Color = tintOf(volley.aim)
+		or if effect == "Minigun"
+			then Color3.fromRGB(255, 226, 120)
+			else TEAM_COLORS[volley.ownerTeam]
+	local width = if effect == "Minigun" then 0.45 elseif effect == "Flak" then 1.1 else 0.7
 	entry.part.Size = Vector3.new(width, width, 1)
 	entry.part.Transparency = 0.05
+end
+
+function TurretEffectsController:_renderVolleys(now: number)
+	for index = #self._volleys, 1, -1 do
+		local volley = self._volleys[index]
+		while volley.left > 0 and now >= volley.nextAt do
+			volley.left -= 1
+			volley.nextAt += volley.gap
+			self:_fireBullet(volley)
+		end
+		if volley.left <= 0 then
+			table.remove(self._volleys, index)
+		end
+	end
+end
+
+-- A flak shell going off: a flash and a ball of black smoke that hangs about.
+local function flakBurst(position: Vector3)
+	Sfx.Play("FlakBurst", position)
+	CombatVisuals.Flash(position, Color3.fromRGB(255, 196, 110), 7)
+	DustPool.Burst(CFrame.new(position), {
+		count = 5,
+		size = 6,
+		speed = 8,
+		lifetime = 0.9,
+		color = Color3.fromRGB(62, 60, 64),
+		area = Vector3.one * 3,
+		spread = 180,
+		opacity = 0.7,
+	})
 end
 
 function TurretEffectsController:_renderTracer(entry: TracerEntry, now: number)
@@ -628,7 +754,9 @@ function TurretEffectsController:_renderTracer(entry: TracerEntry, now: number)
 	if back >= entry.distance then
 		entry.active = false
 		entry.part.Parent = nil
-		if now >= self._nextPuffAt then
+		if entry.bursts then
+			flakBurst(entry.origin + entry.direction * entry.distance)
+		elseif now >= self._nextPuffAt then
 			self._nextPuffAt = now + HIT_PUFF_SPACING
 			DustPool.Burst(CFrame.new(entry.origin + entry.direction * entry.distance), {
 				count = 2,
@@ -684,27 +812,39 @@ function TurretEffectsController:_launchProjectile(payload: any)
 		return
 	end
 	self:_cancelLock(payload.turretId)
-	Sfx.Play(if effect == "Rocket" then "Rocket" else "Cannon", origin)
+	local aim = self:_aimOf(payload.turretId)
+	local tier = if aim then aim.profile.Tier else 1
+	Sfx.Play(
+		if effect == "Rocket"
+			then if payload.cold == true then "SiloPop" else "Rocket"
+			elseif tier == 3 then "AutoCannon"
+			elseif tier == 2 then "HeavyCannon"
+			else "Cannon",
+		origin
+	)
 	local entry = self._projectiles[self._nextProjectile]
 	self._nextProjectile = self._nextProjectile % #self._projectiles + 1
 	self:_deactivateProjectile(entry)
 	entry.generation += 1
 	entry.activeId = projectileId
-	origin = self:_fireFrom(payload.turretId, effect, origin)
+	if aim and aim.shape.fixed then
+		-- Out of whichever cell the server sent it from.
+		local nearest = math.huge
+		for index in aim.shape.tips do
+			local gap = (tipOf(aim, index - 1) - origin).Magnitude
+			if gap < nearest then
+				nearest, aim.shots = gap, index - 1
+			end
+		end
+	end
+	local tip = self:_fireFrom(aim, origin)
+	-- A shell is already where the server has it: at the end of the barrel.
+	origin = if effect == "Rocket" then tip else origin
 	if effect == "CannonShell" and payload.turretId == nil then
 		-- A tank's: no gun of ours to flash.
 		CombatVisuals.Flash(origin, FLASH_COLOR, 7)
 	end
-	DustPool.Burst(CFrame.new(origin), {
-		count = if effect == "Rocket" then 6 else 5,
-		size = if effect == "Rocket" then 6 else 5,
-		speed = 10,
-		lifetime = 0.9,
-		color = Color3.fromRGB(176, 172, 168),
-		area = Vector3.one * 2,
-		spread = 70,
-		opacity = 0.5,
-	})
+	muzzleSmoke(aim, tip, velocity, payload.cold == true)
 	-- Felt by whoever is at the gun, and barely by anyone else.
 	CameraShake.AddAt(origin, if effect == "Rocket" then 0.12 else 0.22, 70)
 	entry.origin = origin
@@ -713,13 +853,13 @@ function TurretEffectsController:_launchProjectile(payload: any)
 	entry.expiresAt = entry.startedAt + lifetime + 0.35
 	self._projectileById[projectileId] = entry
 	if effect == "Rocket" then
-		entry.missile = MissileVisual.Launch(origin, velocity, TEAM_COLORS[ownerTeam])
+		entry.missile =
+			MissileVisual.Launch(origin, velocity, TEAM_COLORS[ownerTeam], payload.cold == true)
 		return
 	end
-	entry.part.Shape = Enum.PartType.Ball
-	local grown, tint = self:_tierOf(payload.turretId)
-	entry.part.Size = Vector3.one * SHELL_SIZE * grown
-	entry.part.Color = tint or Color3.fromRGB(255, 195, 76)
+	entry.part.Shape = if tier == 3 then Enum.PartType.Block else Enum.PartType.Ball
+	entry.part.Size = SHELL_SIZES[tier]
+	entry.part.Color = tintOf(aim) or Color3.fromRGB(255, 195, 76)
 	entry.part.Transparency = 0.02
 	entry.trail.Color = ColorSequence.new(entry.part.Color, TEAM_COLORS[ownerTeam])
 	-- Long enough to show the curve it is on.
@@ -861,9 +1001,17 @@ end
 
 function TurretEffectsController:_render(now: number, dt: number)
 	self:_sparkStunned(now)
+	if now >= self._nextLookAt then
+		-- One that has just been built is announced before all of it has arrived.
+		self._nextLookAt = now + LOOK_SECONDS
+		for _, instance in CollectionService:GetTagged(TurretContract.Tag) do
+			self:_registerAim(instance)
+		end
+	end
 	for _, entry in self._aimByModel do
 		self:_renderAim(entry, dt)
 	end
+	self:_renderVolleys(now)
 	for _, entry in self._tracers do
 		if entry.active then
 			self:_renderTracer(entry, now)
@@ -950,12 +1098,11 @@ function TurretEffectsController:Destroy()
 		self._renderConnection = nil
 	end
 	for _, entry in self._aimByModel do
-		if entry.yawMotor then
-			entry.yawMotor.Transform = CFrame.identity
+		for _, connection in entry.connections do
+			connection:Disconnect()
 		end
-		if entry.pitchMotor then
-			entry.pitchMotor.Transform = CFrame.identity
-		end
+		entry.yawMotor.Transform = CFrame.identity
+		entry.pitchMotor.Transform = CFrame.identity
 	end
 	table.clear(self._aimByModel)
 	for _, entry in self._tracers do

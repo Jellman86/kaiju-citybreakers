@@ -391,6 +391,85 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = GUNSHOT, volume = 0.45, speed = range(0.72, 0.82), length = 0.5 },
 		},
 	},
+	-- Several shots to a sound, or it would take a voice for every bullet.
+	Minigun = {
+		range = 520,
+		gap = 0.1,
+		layers = {
+			{ assets = GUNSHOT, volume = 0.3, speed = range(1.1, 1.2), length = 0.3 },
+			{ assets = GUNSHOT, volume = 0.3, speed = range(1.1, 1.2), length = 0.3, delay = 0.08 },
+			{ assets = GUNSHOT, volume = 0.3, speed = range(1.1, 1.2), length = 0.3, delay = 0.16 },
+		},
+	},
+	MinigunHeavy = {
+		range = 700,
+		gap = 0.1,
+		layers = {
+			{ assets = GUNSHOT, volume = 0.4, speed = range(0.86, 0.94), length = 0.3 },
+			{
+				assets = GUNSHOT,
+				volume = 0.4,
+				speed = range(0.86, 0.94),
+				length = 0.3,
+				delay = 0.06,
+			},
+			{
+				assets = GUNSHOT,
+				volume = 0.4,
+				speed = range(0.86, 0.94),
+				length = 0.3,
+				delay = 0.12,
+			},
+			{
+				assets = GUNSHOT,
+				volume = 0.4,
+				speed = range(0.86, 0.94),
+				length = 0.3,
+				delay = 0.18,
+			},
+		},
+	},
+	Flak = {
+		range = 900,
+		gap = 0.1,
+		layers = {
+			{ assets = MORTAR, volume = 0.5, speed = range(1.7, 1.9), length = 0.5 },
+			{ assets = MORTAR, volume = 0.45, speed = range(1.7, 1.9), length = 0.5, delay = 0.22 },
+		},
+	},
+	FlakBurst = {
+		range = 700,
+		gap = 0.12,
+		layers = {
+			{ assets = { BOOM }, volume = 0.4, speed = range(1.5, 1.8), length = 0.7 },
+		},
+	},
+	-- A missile thrown out of its cell by gas, before its motor lights.
+	SiloPop = {
+		range = 1100,
+		gap = 0.08,
+		layers = {
+			{ assets = MORTAR, volume = 0.6, speed = range(1.45, 1.6), length = 0.6 },
+			{ assets = JET, volume = 0.4, speed = range(1.3, 1.5), length = 0.5 },
+		},
+	},
+	-- The long one can be heard across the island.
+	HeavyCannon = {
+		range = 2000,
+		gap = 0.1,
+		layers = {
+			{ assets = MORTAR, volume = 1.3, speed = range(0.72, 0.8), length = 2.2 },
+			{ assets = { BOOM }, volume = 0.7, speed = range(0.7, 0.8), length = 1.6 },
+		},
+	},
+	AutoCannon = {
+		range = 1700,
+		gap = 0.1,
+		layers = {
+			{ assets = MORTAR, volume = 1.1, speed = range(1.2, 1.3), length = 0.9 },
+			{ assets = { BOOM }, volume = 0.45, speed = range(1.2, 1.3), length = 0.7 },
+		},
+	},
 	Cannon = {
 		range = 1100,
 		gap = 0.1,

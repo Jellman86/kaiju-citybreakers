@@ -6,8 +6,8 @@
 local MissileFlight = {}
 
 MissileFlight.LaunchSpeed = 42
-MissileFlight.TopSpeed = 172
-MissileFlight.Acceleration = 135
+MissileFlight.TopSpeed = 195
+MissileFlight.Acceleration = 170
 MissileFlight.BoostSeconds = 0.2
 MissileFlight.TurnDegreesPerSecond = 150
 MissileFlight.LifeSeconds = 5.2
@@ -18,6 +18,12 @@ MissileFlight.SteerIntervalSeconds = 0.12
 -- A launcher at its top tier sends its missiles straight up. They tip over high above
 -- the city, cross above the roofs and come down nearly on end. Provisional.
 MissileFlight.Vertical = table.freeze({
+	-- It is pushed out of its cell cold and nearly stops above the gun. Only then does
+	-- its motor light, and it goes.
+	PopSpeed = 76,
+	PopSlowing = 105,
+	PopSeconds = 0.64,
+	Acceleration = 250,
 	-- How high it climbs before it tips over, and how high above its target it crosses.
 	Climb = 120,
 	Cross = 140,
@@ -26,10 +32,8 @@ MissileFlight.Vertical = table.freeze({
 	-- Where the dive starts: `Steepness` studs up for each stud still to go across.
 	Steepness = 3,
 	StraightDown = 10,
-	TurnDegreesPerSecond = 200,
+	TurnDegreesPerSecond = 255,
 	LifeSeconds = 8,
-	-- More of them at once, less often.
-	Salvo = 4,
 	-- How far from the middle of the target each one of them comes down.
 	Spread = 6,
 })
@@ -82,6 +86,15 @@ local function turned(direction: Vector3, wanted: Vector3, mostRadians: number):
 	return (direction * cosine + axis:Cross(direction) * sine).Unit
 end
 
+-- One that has been pushed out of its cell and has no motor yet.
+function MissileFlight.Coast(velocity: Vector3, dt: number): Vector3
+	local speed = velocity.Magnitude
+	if speed < 0.001 then
+		return velocity
+	end
+	return velocity * (math.max(1, speed - MissileFlight.Vertical.PopSlowing * dt) / speed)
+end
+
 -- The missile's velocity after `dt` more seconds of flight towards `goal`.
 function MissileFlight.Steer(
 	position: Vector3,
@@ -89,7 +102,8 @@ function MissileFlight.Steer(
 	age: number,
 	goal: Vector3?,
 	dt: number,
-	turnDegrees: number?
+	turnDegrees: number?,
+	acceleration: number?
 ): Vector3
 	local speed = velocity.Magnitude
 	local direction = if speed > 0.001 then velocity / speed else -Vector3.zAxis
@@ -108,7 +122,7 @@ function MissileFlight.Steer(
 			direction = turned(direction, wanted, most)
 		end
 	end
-	local change = MissileFlight.Acceleration * dt
+	local change = (acceleration or MissileFlight.Acceleration) * dt
 	speed = if speed < top
 		then math.min(top, speed + change)
 		else math.max(top, speed - change * 1.4)

@@ -32,7 +32,7 @@ end
 local function findMuzzle(turretId: string): BasePart?
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 		if turret:GetAttribute(TurretContract.Attribute.Id) == turretId then
-			local muzzle = turret:FindFirstChild("Muzzle", true)
+			local muzzle = turret:FindFirstChild(TurretContract.Rig.MuzzleName)
 			return if muzzle and muzzle:IsA("BasePart") then muzzle else nil
 		end
 	end

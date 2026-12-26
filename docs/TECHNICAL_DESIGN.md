@@ -70,7 +70,7 @@ Controls Waiting (the command deck), Countdown (the map vote and the draw for th
 
 ### CombatService, WeakSpotService, BroodService and AirstrikeService
 
-`CombatService` validates role, living state, cooldowns, range, aim, obstruction, and target state across kaiju abilities (Smash, Charge, Beam, Rock barrage, Thunder clap, Quake, Whirlpool) and commander hand weapons (Blaster, Longshot rifle, guided Rocket launcher, Laser pointer). `WeakSpotService` tracks the two glowing spots per kaiju (`2.5x` player-aimed damage, brief stagger on break). `BroodService` spawns and drives kaiju packs (`BroodContract`). `AirstrikeService` runs laser-designated bomber runs (`AirstrikeRules`).
+`CombatService` validates role, living state, cooldowns, range, aim, obstruction, and target state across kaiju abilities (Smash, Charge, Beam, Rock barrage, Thunder clap, Quake, Whirlpool) and commander hand weapons (Blaster, Longshot rifle, guided Rocket launcher, Laser pointer). `WeakSpotService` tracks the two glowing spots per kaiju (`2.5x` player-aimed damage, a spot that breaks floors the kaiju for 2.7 s, at most every 12 s). `BroodService` spawns and drives kaiju packs (`BroodContract`). `AirstrikeService` runs laser-designated bomber runs (`AirstrikeRules`).
 
 ### DestructionService and ModularDestructionService
 

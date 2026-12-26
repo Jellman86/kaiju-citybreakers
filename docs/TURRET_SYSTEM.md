@@ -2,6 +2,8 @@
 
 > **Older design specification:** Written for the M2 and M3 turret milestones before gun wrecks, repairs and the two-map build. For current gun costs, limits, and rules see `src/shared/TurretContract.luau`, `src/shared/TurretDefinitions.luau`, `src/shared/EconomyContract.luau`, and [GAME_DESIGN.md](GAME_DESIGN.md).
 
+> **How a gun is built now:** `GunBody` (server) makes every gun from the original "battery" models: a base, a yaw motor, a pitch motor and whatever moves on that kind and tier (barrels that spin or slide back, a drum, hatches). `GunShape` holds the measurements, shared with the see-through preview. `TurretDefinitions` holds the numbers. `TurretEffectsController` moves it all on each client. The four Creator Store shells described below are no longer used.
+
 ## Purpose and evidence boundary
 
 Turrets are core asymmetric city-defence emplacements under [GAME_DESIGN.md](GAME_DESIGN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):

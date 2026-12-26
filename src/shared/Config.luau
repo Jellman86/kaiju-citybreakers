@@ -273,9 +273,9 @@ local Config = {
 		SampleIntervalSeconds = 0.2,
 		MaximumCaptureVerticalDistance = 65,
 		ProjectileSampleIntervalSeconds = 0.05,
-		MaximumActiveProjectiles = 40,
+		MaximumActiveProjectiles = 60,
 		-- Provisional tactics thresholds for lead prediction, scoring and idle sweeps.
-		MaxLeadSeconds = 2.4,
+		MaxLeadSeconds = 2.9,
 		TargetStickinessBonus = 0.18,
 		OverkillPenalty = 0.75,
 		IdleScanIntervalSeconds = 2.6,
@@ -489,13 +489,14 @@ local Config = {
 		CameraMinZoom = 24,
 		CameraMaxZoom = 52,
 		CameraFieldOfView = 68,
-		CameraFocusHeight = 19,
+		CameraFocusHeight = 21,
 		CameraPitchMinDegrees = -30,
 		CameraPitchMaxDegrees = 48,
 		CameraCollisionPadding = 0.75,
 		CameraZoomStep = 3,
 		MouseCameraSensitivity = 0.0024,
-		CameraShoulderOffset = 0,
+		-- Off to one side: a long barrel would stand up in front of the sight.
+		CameraShoulderOffset = 9,
 	},
 
 	Human = {

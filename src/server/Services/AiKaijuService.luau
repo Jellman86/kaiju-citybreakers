@@ -11,7 +11,6 @@ local RunService = game:GetService("RunService")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
-local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuMind = require(script.Parent.Parent.World.KaijuMind)
 local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
@@ -651,17 +650,13 @@ end
 
 function AiKaijuService:_turretThreatStats(model: Model): (number, number, number, number)
 	local archetype = model:GetAttribute(TurretContract.Attribute.Archetype)
-	local profile = TurretDefinitions.Get(archetype)
 	local tierAttr = model:GetAttribute(TurretContract.Attribute.Tier)
 	local tier = if type(tierAttr) == "number" then math.clamp(math.floor(tierAttr), 1, 3) else 1
-	local tierStats = EconomyContract.TurretTiers[tier] or EconomyContract.TurretTiers[1]
+	local profile = TurretDefinitions.Get(archetype, tier)
 	if not profile then
-		return 15 * tierStats.damageMultiplier, 15, 250, tier
+		return 15, 15, 250, tier
 	end
-	local burst = profile.KaijuDamage * tierStats.damageMultiplier
-	local interval = math.max(0.1, profile.FireIntervalSeconds / tierStats.cadenceMultiplier)
-	local dps = burst / interval
-	return dps, burst, profile.Range, tier
+	return TurretDefinitions.DamagePerSecond(profile), profile.KaijuDamage, profile.Range, tier
 end
 
 function AiKaijuService:_vehicleThreatStats(model: Model): (number, number, number, string, boolean)
@@ -766,7 +761,9 @@ function AiKaijuService:_gatherThreats(
 		local model = instance :: Model
 		local pos = model:GetPivot().Position
 		local dist = flat(pos - position).Magnitude
-		if dist > scanRange then
+		local dps, burst, range, tier = self:_turretThreatStats(model)
+		-- The biggest cannons reach further than it usually looks.
+		if dist > math.max(scanRange, range) then
 			continue
 		end
 		local rawId = model:GetAttribute(TurretContract.Attribute.Id)
@@ -784,7 +781,6 @@ function AiKaijuService:_gatherThreats(
 		end
 		self._lastShotSeq[id] = seq
 
-		local dps, burst, range, tier = self:_turretThreatStats(model)
 		local health = tonumber(model:GetAttribute(TurretContract.Attribute.Health))
 			or Config.Turrets.MaximumHealth
 		local maxHealth = tonumber(model:GetAttribute(TurretContract.Attribute.MaxHealth))

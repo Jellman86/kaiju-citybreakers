@@ -1,6 +1,5 @@
 --!strict
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,7 +14,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local Seating = require(ReplicatedStorage.Shared.World.Seating)
+local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
@@ -66,7 +65,6 @@ function BuildController.new(
 	self._screenGui = nil :: ScreenGui?
 	self._selectedArchetype = nil :: string?
 	self._ghost = nil :: Model?
-	self._ghostHeight = 0
 	self._ghostColor = nil :: Color3?
 	self._rangeRing = nil :: Part?
 	self._validPlacement = false
@@ -83,39 +81,19 @@ function BuildController.new(
 	return self
 end
 
--- A see-through copy of a real emplacement, so what you see is what you get.
+-- The very pieces it will be built from, so what you see is what you get.
 local function buildGhost(archetype: string): Model
 	local ghost = Instance.new("Model")
 	ghost.Name = "TurretPlacementGhost"
-	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
-		if
-			turret:IsA("Model")
-			and turret:GetAttribute(TurretContract.Attribute.Archetype) == archetype
-		then
-			for _, part in turret:GetDescendants() do
-				if
-					part:IsA("BasePart")
-					and part.Transparency < 0.95
-					and part.Name ~= "CaptureZone"
-				then
-					local copy = part:Clone()
-					for _, child in copy:GetChildren() do
-						if not child:IsA("DataModelMesh") then
-							child:Destroy()
-						end
-					end
-					copy.Parent = ghost
-				end
-			end
-			ghost.WorldPivot = turret:GetPivot()
-			break
-		end
+	local shape = GunShape.Get(archetype)
+	if shape then
+		GunShape.Place(shape, CFrame.identity, ghost)
 	end
-	if #ghost:GetChildren() == 0 then
-		-- No emplacement of this kind has streamed in yet.
-		local block = Instance.new("Part")
-		block.Size = Vector3.new(10, 8, 10)
-		block.Parent = ghost
+	ghost.WorldPivot = CFrame.identity
+	for _, part in ghost:GetDescendants() do
+		if part:IsA("SurfaceAppearance") then
+			part:Destroy()
+		end
 	end
 	for _, part in ghost:GetChildren() do
 		if part:IsA("BasePart") then
@@ -138,7 +116,6 @@ function BuildController:_ensurePreview()
 	local archetype = self._selectedArchetype
 	if archetype and not self._ghost then
 		local ghost = buildGhost(archetype)
-		self._ghostHeight = Seating.PivotHeight(ghost)
 		ghost.Parent = Workspace
 		self._ghost = ghost
 	end
@@ -498,8 +475,7 @@ function BuildController:Start()
 			end
 			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 			look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
-			local at = pos + Vector3.new(0, self._ghostHeight, 0)
-			self._ghost:PivotTo(CFrame.lookAt(at, at + look))
+			self._ghost:PivotTo(CFrame.lookAt(pos, pos + look))
 		end
 		local profile = TurretDefinitions.Get(self._selectedArchetype)
 		if self._rangeRing and profile then

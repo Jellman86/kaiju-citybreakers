@@ -10,7 +10,8 @@ local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
-local Seating = require(ReplicatedStorage.Shared.World.Seating)
+local GunBody = require(script.Parent.Parent.World.GunBody)
+local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
@@ -51,7 +52,6 @@ function TurretPlacementService.new(
 	self._roundService = roundService
 	self._economyService = economyService
 	self._turretService = turretService
-	self._templates = {} :: { [string]: Model }
 	self._runtimeFolder = nil :: Folder?
 	self._sequence = 0
 	self._connection = nil :: RBXScriptConnection?
@@ -74,29 +74,6 @@ function TurretPlacementService:_ensureRuntimeFolder(): Folder
 	folder.Parent = workspace
 	self._runtimeFolder = folder
 	return folder
-end
-
-function TurretPlacementService:_captureTemplates()
-	table.clear(self._templates)
-	for _, tagged in CollectionService:GetTagged(TurretContract.Tag) do
-		if
-			tagged:IsA("Model")
-			and tagged:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) ~= true
-		then
-			local archetype = tagged:GetAttribute(TurretContract.Attribute.Archetype)
-			if type(archetype) == "string" and not self._templates[archetype] then
-				local clone = tagged:Clone()
-				CollectionService:RemoveTag(clone, TurretContract.Tag)
-				-- Remove runtime prompts from template clone.
-				for _, descendant in clone:GetDescendants() do
-					if descendant:IsA("ProximityPrompt") then
-						descendant:Destroy()
-					end
-				end
-				self._templates[archetype] = clone
-			end
-		end
-	end
 end
 
 function TurretPlacementService:_handlePlace(player: Player, payload: any)
@@ -144,36 +121,31 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	end
 
 	local supportStructureId = findAncestorDestructibleId(hit.Instance)
-	local template = self._templates[archetype]
-	if not template then
-		return
-	end
 	if not self._economyService:TrySpend(player, cost) then
 		return
 	end
 
 	self._sequence += 1
 	local turretId = `placed_{string.lower(archetype)}_{self._sequence}`
-	local clone = template:Clone()
-	clone.Name = `Placed_{archetype}_{self._sequence}`
+	local gun = GunBody.New(archetype)
+	gun.Name = `Placed_{archetype}_{self._sequence}`
 	-- Stand it on the ground, facing the way its commander is looking.
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
-	local position = hit.Position + Vector3.new(0, Seating.PivotHeight(clone), 0)
-	clone:PivotTo(CFrame.lookAt(position, position + look))
-	clone:SetAttribute(TurretContract.Attribute.Id, turretId)
-	clone:SetAttribute(TurretContract.Attribute.Archetype, archetype)
-	clone:SetAttribute(TurretContract.Attribute.OwnerTeam, PlayerRole.Human)
-	clone:SetAttribute(TurretContract.Attribute.CaptureState, TurretContract.State.Owned)
-	clone:SetAttribute(TurretContract.Attribute.CaptureTeam, PlayerRole.Human)
-	clone:SetAttribute(TurretContract.Attribute.CaptureProgress, 1)
-	clone:SetAttribute(TurretContract.Attribute.OwnerUserId, player.UserId)
-	clone:SetAttribute(TurretContract.Attribute.Tier, 1)
-	clone:SetAttribute(TurretContract.Attribute.IsRuntimePlaced, true)
-	clone:SetAttribute(TurretContract.Attribute.SupportStructureId, supportStructureId or "")
-	clone:SetAttribute(TurretContract.Attribute.PilotUserId, 0)
-	clone.Parent = self:_ensureRuntimeFolder()
-	CollectionService:AddTag(clone, TurretContract.Tag)
+	local position = hit.Position + Vector3.new(0, GunShape.PivotHeight, 0)
+	gun:PivotTo(CFrame.lookAt(position, position + look))
+	gun:SetAttribute(TurretContract.Attribute.Id, turretId)
+	gun:SetAttribute(TurretContract.Attribute.OwnerTeam, PlayerRole.Human)
+	gun:SetAttribute(TurretContract.Attribute.CaptureState, TurretContract.State.Owned)
+	gun:SetAttribute(TurretContract.Attribute.CaptureTeam, PlayerRole.Human)
+	gun:SetAttribute(TurretContract.Attribute.CaptureProgress, 1)
+	gun:SetAttribute(TurretContract.Attribute.OwnerUserId, player.UserId)
+	gun:SetAttribute(TurretContract.Attribute.Tier, 1)
+	gun:SetAttribute(TurretContract.Attribute.IsRuntimePlaced, true)
+	gun:SetAttribute(TurretContract.Attribute.SupportStructureId, supportStructureId or "")
+	gun:SetAttribute(TurretContract.Attribute.PilotUserId, 0)
+	gun.Parent = self:_ensureRuntimeFolder()
+	CollectionService:AddTag(gun, TurretContract.Tag)
 end
 
 function TurretPlacementService:_handleUpgrade(player: Player, payload: any)
@@ -188,7 +160,6 @@ function TurretPlacementService:_handleUpgrade(player: Player, payload: any)
 end
 
 function TurretPlacementService:Start()
-	self:_captureTemplates()
 	self._connection = self._turretActionRemote.OnServerEvent:Connect(function(player, payload)
 		if type(payload) ~= "table" or type(payload.action) ~= "string" then
 			return
@@ -245,10 +216,6 @@ function TurretPlacementService:Stop()
 		self._playerRemovingConn = nil
 	end
 	self._rateLimiter:ClearAll()
-	for _, template in self._templates do
-		template:Destroy()
-	end
-	table.clear(self._templates)
 	if self._runtimeFolder then
 		self._runtimeFolder:Destroy()
 		self._runtimeFolder = nil

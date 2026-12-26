@@ -120,7 +120,7 @@ local function flyUpward(targetAt: (number) -> any, turn: number): (boolean, num
 	local vertical = MissileFlight.Vertical
 	local start = Vector3.new(0, 10, 0)
 	local position = start
-	local velocity = MissileFlight.UpwardDirection(turn) * MissileFlight.LaunchSpeed
+	local velocity = MissileFlight.UpwardDirection(turn) * vertical.PopSpeed
 	local age, over, highest = 0, false, 0
 	while age < vertical.LifeSeconds do
 		local goal = targetAt(age) + MissileFlight.Scatter(turn)
@@ -128,14 +128,17 @@ local function flyUpward(targetAt: (number) -> any, turn: number): (boolean, num
 		local towards = if over
 			then MissileFlight.Overhead(position, goal, vertical.Cross)
 			else position + velocity
-		velocity = MissileFlight.Steer(
-			position,
-			velocity,
-			age,
-			towards,
-			STEP,
-			vertical.TurnDegreesPerSecond
-		)
+		velocity = if age < vertical.PopSeconds
+			then MissileFlight.Coast(velocity, STEP)
+			else MissileFlight.Steer(
+				position,
+				velocity,
+				age,
+				towards,
+				STEP,
+				vertical.TurnDegreesPerSecond,
+				vertical.Acceleration
+			)
 		local after = position + velocity * STEP
 		highest = math.max(highest, after.Y)
 		age += STEP
@@ -148,12 +151,25 @@ local function flyUpward(targetAt: (number) -> any, turn: number): (boolean, num
 	return false, age, highest, 0
 end
 
+test("pushed out cold, it clears the gun and all but stops before its motor lights", function()
+	local vertical = MissileFlight.Vertical
+	local velocity = MissileFlight.UpwardDirection(0.5) * vertical.PopSpeed
+	local height, age = 0, 0
+	while age < vertical.PopSeconds do
+		velocity = MissileFlight.Coast(velocity, STEP)
+		height += velocity.Y * STEP
+		age += STEP
+	end
+	assert(height > 16 and height < 34, `it was {height} studs up`)
+	assert(velocity.Y > 0 and velocity.Y < 16, `it was still doing {velocity.Y}`)
+end)
+
 test("fired straight up, it comes down on its target from above", function()
-	for _, distance in { 30, 60, 120, 260, 420 } do
+	for _, distance in { 30, 60, 120, 260, 420, 520 } do
 		for _, turn in { 0.25, 0.5, 0.75, 1 } do
 			local hit, age, highest, dive = flyUpward(still(Vector3.new(0, 25, -distance)), turn)
 			assert(hit, `{distance} studs, {turn}: missed`)
-			assert(age < 5, `{distance} studs took {age} seconds`)
+			assert(age < 6.2, `{distance} studs took {age} seconds`)
 			assert(highest > 130 and highest < 230, `{distance} studs: climbed to {highest}`)
 			assert(dive > 60, `{distance} studs: came in at {dive} degrees`)
 		end
