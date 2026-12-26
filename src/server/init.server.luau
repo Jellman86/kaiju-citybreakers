@@ -48,6 +48,7 @@ local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local RampageService = require(script.Services.RampageService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
@@ -126,6 +127,7 @@ local aiKaijuService: any = nil
 local broodService: any = nil
 local enemyService: any = nil
 local combatService: any = nil
+local rampageService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 -- What hurting the kaiju pays.
@@ -170,6 +172,9 @@ destructionService = DestructionService.new(
 			local structureId = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
 			if turretService and type(structureId) == "string" then
 				turretService:HandleStructureCollapsed(structureId)
+			end
+			if rampageService then
+				rampageService:NoteStructure(structure, destructionService:IsToppling())
 			end
 		end
 		if cityCoreService then
@@ -300,7 +305,8 @@ local function provokePack(player: Player?, vehicleId: string?)
 	end
 end
 
-local function rewardVehicleDestroyed()
+local function rewardVehicleDestroyed(model: Model)
+	rampageService:NoteVehicle(model)
 	economyService:AwardBioEnergy(
 		if kaijuService then kaijuService:GetKaijuPlayer() else nil,
 		EconomyContract.BioEnergyReward.VehicleDestroyed,
@@ -378,6 +384,7 @@ modularDestructionService = ModularDestructionService.new(
 			EconomyContract.BioEnergyReward.StructureBaseFallback * 3,
 			"Food"
 		)
+		rampageService:NotePiece()
 	end,
 	function(towerId, _killerPlayer)
 		if modularDestructionService:IsToppling(towerId) then
@@ -389,6 +396,7 @@ modularDestructionService = ModularDestructionService.new(
 			EconomyContract.BioEnergyReward.StructureBaseFallback,
 			"Food"
 		)
+		rampageService:NotePiece()
 	end,
 	function(towerId)
 		turretService:HandleStructureCollapsed(towerId)
@@ -427,11 +435,20 @@ turretService:SetCallbacks({
 	end,
 	onTurretDestroyed = function(_turretId, model)
 		noise(model:GetPivot().Position, Config.Perception.HearGun)
+		-- One that goes down with a city that is falling by itself is nobody's doing.
+		local base = model:GetAttribute(TurretContract.Attribute.SupportStructureId)
+		rampageService:NoteGun(
+			destructionService:IsToppling()
+				or (type(base) == "string" and modularDestructionService:IsToppling(base))
+		)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.TurretDestroyed,
 			"Fight"
 		)
+	end,
+	onMissilesSwatted = function(count)
+		rampageService:NoteMissiles(count)
 	end,
 	onTurretDamagedKaiju = function(ownerUserId, damage, byHand)
 		local owner = Players:GetPlayerByUserId(ownerUserId)
@@ -492,6 +509,7 @@ end, function()
 		SupplyContract.CrushBioEnergy,
 		"Fight"
 	)
+	rampageService:NotePiece()
 end)
 combatService = CombatService.new(
 	abilityRequestRemote,
@@ -598,6 +616,7 @@ local wildService = WildService.new(roundService, {
 		-- Before the energy, which may evolve it: its young should not have to wait.
 		broodService:Gift(kaijuPlayer)
 		economyService:AwardBioEnergy(kaijuPlayer, WildRules.Energy, "Food")
+		rampageService:NoteWild()
 	end,
 	onCommanders = function(holders)
 		for _, player in Players:GetPlayers() do
@@ -611,6 +630,19 @@ local wildService = WildService.new(roundService, {
 })
 aiKaijuService:SetWildPlaceProvider(function()
 	return wildService:GetAwake()
+end)
+
+rampageService = RampageService.new({
+	roundService = roundService,
+	economyService = economyService,
+	kaijuService = kaijuService,
+	cityCoreService = cityCoreService,
+	wildService = wildService,
+	broodService = broodService,
+})
+combatService:SetRampageService(rampageService)
+enemyService:SetDefeatedCallback(function(model, attacker)
+	rampageService:NoteRobot(model, attacker)
 end)
 
 -- Everything an evolution changes that is not a number in somebody's sums.
@@ -720,6 +752,7 @@ roundService:SetHooks({
 					else 0
 			)
 		end
+		rampageService:Begin()
 		if isSoloAiCity then
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
@@ -755,6 +788,8 @@ roundService:SetHooks({
 		return soloNotice
 	end,
 	onActiveEnd = function()
+		-- While the kaiju still has the body it raged in.
+		rampageService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
@@ -997,6 +1032,7 @@ airstrikeService:Start()
 floodService:Start()
 moonService:Start()
 wildService:Start()
+rampageService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
@@ -1049,6 +1085,7 @@ game:BindToClose(function()
 	rateCleanupConnection:Disconnect()
 	remoteRateLimiter:ClearAll()
 	stopFallGuard()
+	rampageService:Stop()
 	aiKaijuService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()

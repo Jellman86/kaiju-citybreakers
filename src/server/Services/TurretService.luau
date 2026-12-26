@@ -795,6 +795,7 @@ function TurretService:SetCallbacks(
 		onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
 		-- The third is true for a rocket fired from the shoulder.
 		onTurretDamagedKaiju: ((ownerUserId: number, damage: number, byHand: boolean?) -> ())?,
+		onMissilesSwatted: ((count: number) -> ())?,
 		getKaijuDamageMultiplier: (() -> number)?,
 		getCadenceMultiplier: (() -> number)?,
 	}
@@ -802,6 +803,7 @@ function TurretService:SetCallbacks(
 	self._onTurretCaptured = callbacks.onTurretCaptured
 	self._onTurretDestroyed = callbacks.onTurretDestroyed
 	self._onTurretDamagedKaiju = callbacks.onTurretDamagedKaiju
+	self._onMissilesSwatted = callbacks.onMissilesSwatted
 	self._getKaijuDamageMultiplier = callbacks.getKaijuDamageMultiplier
 	self._getCadenceMultiplier = callbacks.getCadenceMultiplier
 end
@@ -1760,6 +1762,9 @@ function TurretService:SwatMissiles(center: Vector3, radius: number): number
 	end
 	for _, projectile in swatted do
 		self:_finishProjectile(projectile, "Fizzle", projectile.position, nil)
+	end
+	if #swatted > 0 and self._onMissilesSwatted then
+		self._onMissilesSwatted(#swatted)
 	end
 	return #swatted
 end

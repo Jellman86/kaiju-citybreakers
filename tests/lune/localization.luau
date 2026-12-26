@@ -733,5 +733,33 @@ test("every step the guide can give is covered, whatever the state of the game",
 	assert(count >= 20, `only {count} different steps came up`)
 end)
 
+test("every word of the rampage chain and every challenge is covered", function()
+	local RampageRules, ChallengeRules = shared("RampageRules"), shared("ChallengeRules")
+	local uncovered = {}
+	local asked = { "NICE ONE!", "TOO SLOW!", "Never mind. Another one is on its way." }
+	table.insert(asked, "+8 energy to evolve with. Yum!")
+	table.insert(asked, "You feel better already. That healed you a bit.")
+	for _, word in RampageRules.Words do
+		table.insert(asked, word)
+	end
+	for _, goal in ChallengeRules.Order do
+		for _, place in { "Whispering Wood", "Coral Gardens", "Fallen Star", "Crystal Garden" } do
+			for _, map in { "island", "deep", "moon" } do
+				for _, power in { "Clap", "Quake", "Whirlpool", "Lift" } do
+					local title, detail = ChallengeRules.Say(goal, 7, place, map, power)
+					table.insert(asked, title)
+					table.insert(asked, detail)
+				end
+			end
+		end
+	end
+	for _, words in asked do
+		if not isCovered(words) then
+			uncovered[words] = true
+		end
+	end
+	report(uncovered)
+end)
+
 print(`{passed} passed, {failed} failed ({totalRows} rows across {#csvFiles} CSV file(s))`)
 process.exit(if failed == 0 then 0 else 1)

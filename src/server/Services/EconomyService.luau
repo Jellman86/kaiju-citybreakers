@@ -300,6 +300,12 @@ function EconomyService:GetEvolutionLevel(): number
 	return self._evolutionLevel
 end
 
+-- Whether what it eats now brings the next evolution nearer. Not while it rests from the
+-- last one, and not once there is one to choose.
+function EconomyService:IsGrowing(): boolean
+	return workspace:GetServerTimeNow() >= self._restUntil and #self._pendingChoices == 0
+end
+
 -- What is left to call hatchlings with. Evolutions keep their own count.
 function EconomyService:GetBroodEnergy(): number
 	return self._broodEnergy

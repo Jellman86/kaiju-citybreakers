@@ -812,6 +812,11 @@ function EnemyService:Stun(enemyId: string, seconds: number)
 	end
 end
 
+-- Runs when a rogue robot goes down, with whichever commander did it, if one did.
+function EnemyService:SetDefeatedCallback(onDefeated: (model: Model, attacker: Player?) -> ())
+	self._onDefeated = onDefeated
+end
+
 -- `bitAt` is where one of the kaiju's young was that did it.
 function EnemyService:Damage(
 	enemyId: string,
@@ -855,6 +860,9 @@ function EnemyService:Damage(
 		self:_setAttack(record, EnemyContract.Attack.None)
 		self:_setState(record, EnemyContract.State.Defeated, 0)
 		CollectionService:RemoveTag(record.model, EnemyContract.Tag)
+		if self._onDefeated then
+			self._onDefeated(record.model, attacker)
+		end
 		for _, descendant in record.model:GetDescendants() do
 			if descendant:IsA("BasePart") then
 				descendant.Transparency = math.max(descendant.Transparency, 0.65)

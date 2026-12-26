@@ -75,7 +75,7 @@ local function rocks(folder: Folder, foot: Vector3, count: number): { Rock }
 		local distance = 20 + (combat.LiftRadius - 26) * math.sqrt(index / count)
 		local turn = index * 2.399 + random:NextNumber(-0.2, 0.2)
 		local at = groundUnder(foot + Vector3.new(math.cos(turn), 0, math.sin(turn)) * distance)
-		local size = random:NextNumber(0.1, 0.24) * (if index % 4 == 0 then 1.7 else 1)
+		local size = random:NextNumber(0.13, 0.3) * (if index % 4 == 0 then 1.8 else 1)
 		local part = PropPieces.Place(
 			ROCKS[index % 2 + 1],
 			CFrame.new(at - Vector3.new(0, 4, 0)),
@@ -257,7 +257,7 @@ function LiftVisual.Play(character: Model, center: Vector3)
 	disc.Shape = Enum.PartType.Cylinder
 	disc.CFrame = CFrame.new(foot + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	local beams = column(folder, foot, accent)
-	local stones = rocks(folder, foot, if reduced then 8 else 22)
+	local stones = rocks(folder, foot, if reduced then 10 else 28)
 	local rings = hoops(folder, accent:Lerp(WHITE, 0.35), if reduced then 1 else 3)
 	Sfx.Play("LiftUp", center)
 
@@ -278,7 +278,7 @@ function LiftVisual.Play(character: Model, center: Vector3)
 			* (if LiftRules.IsDropping(elapsed) then 0.4 else 1)
 		if strength ~= shown then
 			shown = strength
-			disc.Transparency = 1 - 0.2 * strength
+			disc.Transparency = 1 - 0.09 * strength
 			showColumn(beams, strength)
 		end
 		table.clear(moveParts)

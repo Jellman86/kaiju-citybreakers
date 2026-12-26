@@ -577,6 +577,30 @@ function ActionPad.KeepClear(panel: GuiObject)
 	kept = panel
 end
 
+-- How far to the left the touch buttons come between two heights on the screen, or nil where
+-- there are none.
+function ActionPad.LeftEdge(top: number, bottom: number): number?
+	local edge: number? = nil
+	local function count(button: GuiObject)
+		local at, size = button.AbsolutePosition, button.AbsoluteSize
+		if at.Y < bottom and at.Y + size.Y > top then
+			edge = math.min(edge or at.X, at.X)
+		end
+	end
+	for _, pad in open do
+		for _, entry in pad._entries do
+			if entry.button and entry.button.Visible then
+				count(entry.button)
+			end
+		end
+	end
+	local jump = findJump()
+	if jump then
+		count(jump)
+	end
+	return edge
+end
+
 local function covers(at: Vector2, extent: number): boolean
 	local panel = kept
 	if not panel or not panel.Visible then

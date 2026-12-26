@@ -10,6 +10,7 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local EvolvePosters = require(script.Parent.Parent.EvolvePosters)
 local EvolveScene = require(script.Parent.Parent.Effects.EvolveScene)
 local KaijuAura = require(script.Parent.Parent.Effects.KaijuAura)
+local RageAura = require(script.Parent.Parent.Effects.RageAura)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -47,6 +48,7 @@ function GrowthController.Start()
 		body = character
 		seen = #growths
 		KaijuAura.Update(character)
+		RageAura.Update(character)
 	end)
 end
 

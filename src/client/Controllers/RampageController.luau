@@ -1,0 +1,400 @@
+--!strict
+
+-- What the player of a kaiju sees of the chain and of the goals (RampageService): a count
+-- that gets louder on the right, and one line under the guide. Both only draw what the
+-- server has written on the player. Everybody sees the steam; that is RageAura.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Bar = require(script.Parent.Parent.Bar)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Look = require(script.Parent.Parent.Look)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+
+local player = Players.LocalPlayer
+local C, Face = Look.Color, Look.Face
+local CHAIN, CHALLENGE = RampageRules.Attribute, ChallengeRules.Attribute
+local TUNING = Config.Rampage
+
+-- One thing is not a chain yet.
+local SHOWN_FROM = 2
+local BURST = Vector2.new(170, 132)
+-- Off the sights in the middle of the screen, and off the buttons.
+local GAP = 14
+local LAYOUT_SECONDS = 0.25
+
+local CARD = Vector2.new(356, 72)
+-- On a phone only the title stays, once there has been time to read the rest.
+local SLIM, READ_SECONDS = 44, 8
+local RESULT_SECONDS = 2.8
+local HURRY_SECONDS = 10
+
+local RampageController = {}
+
+local function numberOn(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+local function wordOn(name: string): string
+	local value = player:GetAttribute(name)
+	return if type(value) == "string" then value else ""
+end
+
+local function write(
+	parent: Instance,
+	name: string,
+	face: Font,
+	size: number,
+	color: Color3,
+	outline: number
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.FontFace = face
+	label.TextSize = size
+	label.TextColor3 = color
+	label.Text = ""
+	label.ZIndex = 3
+	label.Parent = parent
+	if outline > 0 then
+		Look.Outline(label, outline)
+	end
+	return label
+end
+
+local function isShown(): boolean
+	return PlayerRole.IsKaiju(player)
+		and player:GetAttribute("RoundActive") == true
+		and not PanelState.IsOpen()
+		and player:GetAttribute(PanelState.CardsUp) ~= true
+		and player:GetAttribute(PanelState.Scene) ~= true
+end
+
+-- The chain ------------------------------------------------------------------------
+
+type Drawn = { frame: Frame, Place: () -> (), Draw: (now: number, accent: Color3) -> () }
+
+local function buildChain(gui: ScreenGui): Drawn
+	local frame = Instance.new("Frame")
+	frame.Name = "Chain"
+	frame.AnchorPoint = Vector2.new(1, 0)
+	frame.Size = UDim2.fromOffset(BURST.X, BURST.Y)
+	frame.BackgroundTransparency = 1
+	frame.Visible = false
+	frame.Parent = gui
+	MarkerLayer.KeepClear(frame)
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+
+	-- What jumps at a new step. The frame round it has a scale of its own already.
+	local art = Instance.new("Frame")
+	art.Name = "Art"
+	art.AnchorPoint = Vector2.new(0.5, 0.5)
+	art.Position = UDim2.fromScale(0.5, 0.5)
+	art.Size = UDim2.fromScale(1, 1)
+	art.BackgroundTransparency = 1
+	art.Parent = frame
+	local burst = Look.Shape(art, "Burst")
+	burst.AnchorPoint = Vector2.new(0.5, 0.5)
+	burst.Position = UDim2.fromScale(0.5, 0.5)
+	burst.ZIndex = 1
+	local count = write(art, "Count", Face.Shout, 66, C.Bone, 6)
+	count.AnchorPoint = Vector2.new(0.5, 0.5)
+	count.Position = UDim2.fromScale(0.5, 0.38)
+	count.Size = UDim2.new(1, 0, 0, 66)
+	count.Rotation = -5
+	local word = write(art, "Word", Face.Shout, 34, C.Yellow, 5)
+	word.AnchorPoint = Vector2.new(0.5, 0.5)
+	word.Position = UDim2.fromScale(0.5, 0.74)
+	word.Size = UDim2.new(1, 0, 0, 36)
+	word.Rotation = -5
+	local paid = write(art, "Paid", Face.Shout, 28, C.Green, 4)
+	paid.AnchorPoint = Vector2.new(0.5, 0.5)
+	paid.Position = UDim2.fromScale(0.1, 0.12)
+	paid.Size = UDim2.fromOffset(60, 30)
+	paid.Rotation = 8
+	-- How long there is to break something else.
+	local time = Bar.New(frame, UDim2.new(0.5, -50, 1, -8), UDim2.fromOffset(100, 6))
+
+	local function place()
+		local screen = gui.AbsoluteSize
+		-- Below the minimap, which hangs from the same edge.
+		local top = math.round(math.max(screen.Y * 0.36, 60 + 148 * HudScale.Get(0.6) + GAP))
+		local size = HudScale.Get(0.74)
+		local edge = screen.X - 24
+		local origin = gui.AbsolutePosition
+		local button = ActionPad.LeftEdge(origin.Y + top, origin.Y + top + BURST.Y * size)
+		if button then
+			edge = math.min(edge, button - origin.X - GAP)
+		end
+		local room = edge - screen.X / 2 - GAP
+		scale.Scale = math.clamp(room / BURST.X, 0.5, size)
+		frame.Position = UDim2.fromOffset(edge, top)
+	end
+
+	local shown, step = 0, 0
+	local paidUntil = 0
+	return {
+		frame = frame,
+		Place = place,
+		Draw = function(now, accent)
+			local hits, reached = numberOn(CHAIN.Count), numberOn(CHAIN.Step)
+			local rages = if player.Character
+				then player.Character:GetAttribute(RampageRules.RageAttribute)
+				else nil
+			local ragesUntil = if type(rages) == "number" then rages else 0
+			local isRaging = now < ragesUntil
+			local left = if isRaging
+				then (ragesUntil - now) / TUNING.Seconds
+				else (numberOn(CHAIN.Until) - now) / TUNING.ChainSeconds
+			-- The word that it is over is still on its way.
+			local isOn = hits >= SHOWN_FROM and left > 0
+			frame.Visible = isOn
+			if not isOn then
+				shown, step = 0, 0
+				return
+			end
+			local calm = player:GetAttribute("ReducedEffects") == true
+			burst.ImageColor3 = accent
+			-- It swells with the count, and throbs on a rampage.
+			local swell = 0.86 + 0.14 * math.min(1, hits / TUNING.Steps[#TUNING.Steps])
+			if isRaging and not calm then
+				swell += 0.07 * math.abs(math.sin(now * 9))
+			end
+			burst.Size = UDim2.fromScale(swell, swell)
+			burst.Rotation = if isRaging and not calm then 5 * math.sin(now * 13) else -4
+			time.Set(left, if isRaging then C.Red else accent, true)
+			if hits ~= shown then
+				count.Text = `x{hits}`
+				if hits > shown then
+					Look.Pop(count, if calm then 1.1 else 1.4, 0.2)
+				end
+				shown = hits
+			end
+			if reached ~= step then
+				word.Text = RampageRules.Words[reached] or ""
+				if reached > step then
+					Look.Pop(art, if calm then 1.1 else 1.2 + 0.2 * reached, 0.35)
+					Look.Pop(word, 1.6, 0.3)
+					-- The top one has the roar of the kaiju itself (RageAura).
+					if reached < #TUNING.Steps then
+						Sfx.Play("Upgrade")
+					end
+					local pay = numberOn(CHAIN.Paid)
+					if pay > 0 then
+						paid.Text = `+{pay}`
+						paidUntil = now + 1.6
+						Look.Pop(paid, 2, 0.4)
+					end
+				end
+				step = reached
+			end
+			paid.Visible = now < paidUntil
+		end,
+	}
+end
+
+-- The goal -------------------------------------------------------------------------
+
+local function buildChallenge(gui: ScreenGui): Drawn
+	local card = Instance.new("Frame")
+	card.Name = "Challenge"
+	card.Size = UDim2.fromOffset(CARD.X, CARD.Y)
+	card.Visible = false
+	card.Parent = gui
+	Look.Dress(card, "Ink")
+	HudScale.Attach(card, 0.74)
+	MarkerLayer.KeepClear(card)
+	-- Flies out from behind it when it is done.
+	local burst = Look.Shape(card, "Burst")
+	burst.AnchorPoint = Vector2.new(0.5, 0.5)
+	burst.Position = UDim2.new(0, 38, 0.5, 0)
+	burst.ZIndex = -6
+	burst.Visible = false
+	local icon = Look.Icon(card, "Star", 40)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.new(0, 38, 0.5, -2)
+	local title = write(card, "Title", Face.Shout, 24, C.Yellow, 0)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Position = UDim2.fromOffset(68, 8)
+	title.Size = UDim2.new(1, -146, 0, 26)
+	local detail = write(card, "Detail", Face.Body, 14, C.Bone, 0)
+	detail.TextXAlignment = Enum.TextXAlignment.Left
+	detail.TextYAlignment = Enum.TextYAlignment.Top
+	detail.TextWrapped = true
+	detail.LineHeight = 0.95
+	detail.Position = UDim2.fromOffset(68, 33)
+	detail.Size = UDim2.new(1, -86, 0, 28)
+	local count = write(card, "Count", Face.Shout, 26, C.Bone, 0)
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	count.Position = UDim2.new(1, -78, 0, 7)
+	count.Size = UDim2.fromOffset(60, 28)
+	local time = Bar.New(card, UDim2.new(0, 70, 1, -12), UDim2.new(1, -90, 0, 5))
+
+	local function place()
+		-- Right under the goal line, wherever that is (GuideController).
+		local size = HudScale.Get(0.74)
+		card.Position =
+			UDim2.fromOffset(12, 14 + math.round(104 * size) + math.round(82 * size) + 6)
+	end
+
+	local goal, progress = "", -1
+	local readUntil, resultUntil = 0, 0
+	-- What has been said already; nil until it has been looked at for the first time.
+	local ended: number? = nil
+
+	local function begin(now: number)
+		local name = wordOn(CHALLENGE.Goal)
+		local words, more = ChallengeRules.Say(
+			name,
+			numberOn(CHALLENGE.Target),
+			wordOn(CHALLENGE.Place),
+			MapRoster.InPlay().id,
+			KaijuRoster.Of(player.Character).power
+		)
+		title.Text, detail.Text = words, more
+		Look.SetIcon(icon, ChallengeRules.Icon[name] or "Star")
+		progress = -1
+		readUntil, resultUntil = now + READ_SECONDS, 0
+		Look.Pop(icon, 2, 0.4)
+		Sfx.Play("Pulse")
+	end
+
+	local function finish(now: number, accent: Color3)
+		local result = wordOn(CHALLENGE.Result)
+		if result == "" then
+			resultUntil = 0
+			return
+		end
+		resultUntil = now + RESULT_SECONDS
+		count.Text = ""
+		time.Set(0, accent, true)
+		if result == "Missed" then
+			title.Text = "TOO SLOW!"
+			detail.Text = "Never mind. Another one is on its way."
+			Sfx.Play("Click")
+			return
+		end
+		title.Text = "NICE ONE!"
+		detail.Text = if result == "Energy"
+			then `+{numberOn(CHALLENGE.Paid)} energy to evolve with. Yum!`
+			else "You feel better already. That healed you a bit."
+		Look.SetIcon(icon, "Trophy")
+		Look.Pop(icon, 2.6, 0.5)
+		Sfx.Play("Evolve")
+		if player:GetAttribute("ReducedEffects") == true then
+			return
+		end
+		burst.Visible = true
+		burst.ImageColor3 = accent
+		burst.ImageTransparency = 0
+		burst.Size = UDim2.fromOffset(60, 48)
+		burst.Rotation = -20
+		local out = TweenService:Create(
+			burst,
+			TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{ Size = UDim2.fromOffset(330, 258), Rotation = 12, ImageTransparency = 1 }
+		)
+		out.Completed:Once(function()
+			burst.Visible = false
+		end)
+		out:Play()
+	end
+
+	return {
+		frame = card,
+		Place = place,
+		Draw = function(now, accent)
+			local latest = numberOn(CHALLENGE.Ended)
+			if ended ~= latest then
+				-- Back to nothing is a new round, and no news.
+				if ended and latest > ended then
+					finish(now, accent)
+				end
+				ended = latest
+			end
+			local wanted = wordOn(CHALLENGE.Goal)
+			if wanted ~= goal then
+				goal = wanted
+				if goal ~= "" then
+					begin(now)
+				end
+			end
+			local isResult = now < resultUntil
+			card.Visible = goal ~= "" or isResult
+			if not card.Visible then
+				return
+			end
+			icon.ImageColor3 = accent
+			local isSlim = not isResult and HudScale.IsCompact() and now > readUntil
+			detail.Visible = not isSlim
+			card.Size = UDim2.fromOffset(CARD.X, if isSlim then SLIM else CARD.Y)
+			if goal == "" then
+				return
+			end
+			local left = math.max(0, numberOn(CHALLENGE.Until) - now)
+			local color = if left < HURRY_SECONDS then C.Red else accent
+			time.Set(left / math.max(1, numberOn(CHALLENGE.Seconds)), color, true)
+			local done, target = numberOn(CHALLENGE.Count), numberOn(CHALLENGE.Target)
+			-- One of one says nothing, so then it is the seconds.
+			count.Text = if target > 1 then `{done}/{target}` else `{math.ceil(left)}`
+			count.TextColor3 = if left < HURRY_SECONDS then C.Red else C.Bone
+			if done ~= progress then
+				if progress >= 0 and done > progress then
+					Look.Pop(count, 1.8, 0.3)
+				end
+				progress = done
+			end
+		end,
+	}
+end
+
+function RampageController.Start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RampageHud"
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 7
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.Enabled = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local parts = { buildChain(gui), buildChallenge(gui) }
+
+	local clock = LAYOUT_SECONDS
+	RunService.RenderStepped:Connect(function(dt)
+		local shown = isShown()
+		gui.Enabled = shown
+		if not shown then
+			return
+		end
+		clock += dt
+		local isPlacing = clock >= LAYOUT_SECONDS
+		if isPlacing then
+			clock = 0
+		end
+		local now = workspace:GetServerTimeNow()
+		local accent = KaijuForm.Of(player.Character).accent
+		for _, part in parts do
+			if isPlacing then
+				part.Place()
+			end
+			part.Draw(now, accent)
+		end
+	end)
+end
+
+return table.freeze(RampageController)

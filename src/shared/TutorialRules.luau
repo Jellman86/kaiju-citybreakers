@@ -80,6 +80,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 				image = IMAGE.beam,
 			},
 			{
+				title = "GO ON A RAMPAGE",
+				short = "Do not stop smashing!",
+				text = "Break things quickly, one after another, to build a chain. Keep it going and you get faster and stronger for a while!",
+				image = IMAGE.smash,
+			},
+			{
 				title = "TOTAL DESTRUCTION",
 				short = "Another way to play.",
 				text = "Vote for it and there are no cores. Flatten most of a city and the rest falls too. Flatten every city to win.",

@@ -626,16 +626,20 @@ function CombatVisuals.MeteorTrail(character: Model, seconds: number)
 	local made = {} :: { Instance }
 	for _, side in { -1, 1 } do
 		local high, low = Instance.new("Attachment"), Instance.new("Attachment")
-		high.Position = Vector3.new(side * 9, 4, 3)
-		low.Position = Vector3.new(side * 9, -7, 3)
+		high.Position = Vector3.new(side * 8, 3, 3)
+		low.Position = Vector3.new(side * 8, -1.5, 3)
 		local trail = Instance.new("Trail")
 		trail.Attachment0, trail.Attachment1 = high, low
 		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), accent)
-		trail.LightEmission = 0.9
+		trail.LightEmission = 1
 		trail.LightInfluence = 0
-		trail.Lifetime = 0.7
-		trail.Transparency = NumberSequence.new(0.35, 1)
-		trail.WidthScale = NumberSequence.new(1, 0.1)
+		trail.Lifetime = 0.55
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.45),
+			NumberSequenceKeypoint.new(0.35, 0.75),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		trail.WidthScale = NumberSequence.new(1, 0)
 		trail.FaceCamera = true
 		for _, instance in { high, low, trail } :: { Instance } do
 			instance.Parent = root

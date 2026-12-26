@@ -190,7 +190,7 @@ type Callbacks = {
 	) -> (),
 	-- `ship` is the gunship that did it. A siege shell slows it just as well.
 	onKaijuSlowed: (ship: Model?) -> (),
-	onVehicleDestroyed: () -> (),
+	onVehicleDestroyed: (model: Model) -> (),
 }
 
 type ProjectileRecord = {
@@ -3514,7 +3514,7 @@ function FactoryService:Damage(
 		self._senses:Noise(record.rootPart.Position, Config.Perception.HearWreck)
 		self:_disconnectVehicle(record)
 		if record.ownerTeam == FactoryContract.Team.Human and self._callbacks then
-			self._callbacks.onVehicleDestroyed()
+			self._callbacks.onVehicleDestroyed(record.model)
 		end
 		setAttributeIfChanged(
 			record.model,

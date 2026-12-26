@@ -1,0 +1,149 @@
+--!strict
+
+-- Run via: lune run tests/lune/rampage_rules.luau
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local RampageRules = require("../../src/shared/RampageRules")
+
+-- The numbers the game plays with, so that a change to them is tried here as well.
+local function load(name: string): any
+	local path = `src/shared/{name}.luau`
+	return luau.load(fs.readFile(path), {
+		debugName = path,
+		environment = { Vector3 = roblox.Vector3, Color3 = roblox.Color3 } :: { [string]: any },
+	})()
+end
+local TUNING: RampageRules.Tuning = load("Config").Rampage
+local THRESHOLDS: { number } = load("EconomyContract").EvolutionThresholds
+local TOP = TUNING.Steps[#TUNING.Steps]
+
+local passed, failed = 0, 0
+local function test(name: string, body: () -> ())
+	local ok, problem = pcall(body)
+	if ok then
+		passed += 1
+		print(`  ok    {name}`)
+	else
+		failed += 1
+		print(`  FAIL  {name}: {problem}`)
+	end
+end
+
+-- Breaks `count` things, one every `every` seconds. Returns what it came to, the steps on
+-- the way and the time of the last.
+local function smash(
+	chain: RampageRules.Chain,
+	count: number,
+	from: number,
+	every: number,
+	weight: number?
+): (RampageRules.Chain, { number }, number)
+	local steps, now = {}, from
+	for index = 1, count do
+		now = from + (index - 1) * every
+		local step: number?
+		chain, step = RampageRules.Hit(TUNING, chain, weight or 1, now)
+		if step then
+			table.insert(steps, step)
+		end
+	end
+	return chain, steps, now
+end
+
+test("things broken in quick succession add up, and each buys more time", function()
+	local chain, _, now = smash(RampageRules.New(), 4, 100, 3)
+	assert(chain.count == 4 and chain.endsAt == now + TUNING.ChainSeconds)
+end)
+
+test("a chain that is left alone is gone, and the next hit starts at one", function()
+	local chain, _, now = smash(RampageRules.New(), 7, 100, 1)
+	local late = now + TUNING.ChainSeconds
+	assert(RampageRules.Settle(chain, late - 0.1).count == 7)
+	assert(RampageRules.Settle(chain, late).count == 0)
+	local again = RampageRules.Hit(TUNING, chain, 1, late)
+	assert(again.count == 1 and again.step == 0)
+end)
+
+test("every step comes once, in order, and the last is a rampage", function()
+	local chain, steps, now = smash(RampageRules.New(), TOP, 100, 0.5)
+	assert(table.concat(steps, ",") == "1,2,3", table.concat(steps, ","))
+	assert(RampageRules.IsRaging(chain, now) and #RampageRules.Words == #TUNING.Steps)
+	assert(not RampageRules.IsRaging(chain, now + TUNING.Seconds))
+end)
+
+test("two bites of the pack count as one hit", function()
+	local chain, steps = smash(RampageRules.New(), 9, 100, 1, TUNING.PackShare)
+	assert(chain.count == 4.5 and #steps == 0)
+	assert(#select(2, smash(chain, 1, 109, 1, TUNING.PackShare)) == 1)
+end)
+
+test("a chain does not run out in the middle of a rampage, and is new after it", function()
+	local chain, _, now = smash(RampageRules.New(), TOP, 100, 0.5)
+	assert(RampageRules.Settle(chain, now + TUNING.Seconds - 0.1).count == TOP)
+	assert(RampageRules.Settle(chain, now + TUNING.Seconds).count == 0)
+	local more, steps = smash(chain, 3, now + 1, 1)
+	assert(more.count == TOP + 3 and #steps == 0 and more.ragesUntil == chain.ragesUntil)
+end)
+
+test("the next rampage waits for the rest, however long the chain", function()
+	local chain, _, now = smash(RampageRules.New(), TOP, 100, 0.5)
+	local from = now + TUNING.Seconds + 0.1
+	local resting, steps, last = smash(chain, TOP, from, 2.7)
+	assert(last < chain.restedAt, "the test has to end before the rest does")
+	assert(table.concat(steps, ",") == "1,2" and not RampageRules.IsRaging(resting, last))
+	-- Kept up until it has rested, the very next hit does it.
+	resting, steps = smash(resting, 1, chain.restedAt - 1, 1)
+	assert(#steps == 0, "still resting")
+	resting, steps = smash(resting, 1, chain.restedAt, 1)
+	assert(steps[1] == 3, "rested, and still going")
+end)
+
+test("nothing is changed in place", function()
+	local chain = table.freeze(RampageRules.New())
+	RampageRules.Hit(TUNING, chain, 1, 5)
+	assert(chain.count == 0)
+end)
+
+test("hammering a core and what falls by itself feed nothing", function()
+	assert(RampageRules.Feeds("island_b12", false) and RampageRules.Feeds(nil, false))
+	assert(not RampageRules.Feeds("core_central", false))
+	assert(not RampageRules.Feeds("island_b12", true))
+end)
+
+test("a step never pays more than is left, and only whole energy", function()
+	local last = #TUNING.StepEnergy
+	assert(RampageRules.StepPay(TUNING, last, 100) == TUNING.StepEnergy[last])
+	assert(RampageRules.StepPay(TUNING, last, 1.8) == 1)
+	assert(RampageRules.StepPay(TUNING, last, 0.4) == 0)
+end)
+
+-- The sum in docs/DECISIONS.md. A change to the numbers that breaks it fails here.
+test("all of it together is worth 10 to 15 per cent, and no more", function()
+	local whole, extra = 0, 0
+	for level, threshold in THRESHOLDS do
+		whole += threshold
+		extra += RampageRules.Allowance(TUNING, THRESHOLDS, level - 1)
+	end
+	local energy = extra / whole
+	local raging = TUNING.Seconds / (TUNING.Seconds + TUNING.RestSeconds)
+	-- As if every second were spent walking and hitting at once.
+	local faster = raging * (TUNING.Speed * TUNING.Strength - 1)
+	local total = (1 + energy) * (1 + faster) - 1
+	print(string.format("        energy +%.1f%%, rampage +%.1f%%", energy * 100, faster * 100))
+	assert(total >= 0.1 and total <= 0.155, string.format("%.3f", total))
+end)
+
+test("once it has evolved all it can, the allowance is the last one", function()
+	local count = #THRESHOLDS
+	assert(
+		RampageRules.Allowance(TUNING, THRESHOLDS, count)
+			== RampageRules.Allowance(TUNING, THRESHOLDS, count - 1)
+	)
+end)
+
+print(`\nrampage_rules: {passed} passed, {failed} failed`)
+if failed > 0 then
+	process.exit(1)
+end
