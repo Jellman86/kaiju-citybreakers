@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **The kaiju picks up cars and throws them.** Near a car it is outlined and GRAB CAR shows: Triangle on a controller, T on a keyboard, a button on a touch screen. Press again to throw, or R2. A thrown car hurts whatever it lands on and everything close by. Using another attack drops it. The computer's kaiju throws them too, after holding the car up long enough to be seen.
 - **Cars crumple.** A thrown car folds at the place it hits and again when it comes down, comes to rest on its side or roof and burns. Cars a kaiju treads on are crushed out of shape instead of vanishing. No two come out the same.
 - **Guns can be repaired and rebuilt.** Beside a damaged gun, hold Square (E on a keyboard, or tap) to repair it for points. A wreck can be put up again for less than a new gun, once the kaiju has moved away.
-- **Commanders can sprint:** press the left stick in, hold Shift, or on a touch screen push the thumbstick all the way over. Not while shooting or aiming.
+- **Commanders can sprint:** press the left stick in (while pushing it or just before), hold Shift, or on a touch screen push the thumbstick all the way over. Not while shooting or aiming.
 - **EVOLVE has a button of its own** (D-pad down, V, or a tap on the meter). It shows the next choices at any time, and how much energy is missing.
 - **Destroyed gunships, helicopters, submarines, tanks and buggies fall, burn and blow up** instead of fading away.
 - Gunships flown by their own crew fire missiles at the kaiju.

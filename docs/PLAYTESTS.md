@@ -1197,3 +1197,11 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - The next round began with the dome dry, the glass whole and the cars back.
 - Frame times on the Mac over the flood: 16.7 ms in the middle, 19.7 ms at the 99th percentile, 30.6 ms at worst. No errors.
 - **Not checked:** iPad, PlayStation or any other real device, more than one player, the sound, and the three other domes.
+
+## 2026-12-26 — Wild places, grown young, and the PlayStation faults again
+
+- **Operator:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**.
+- **Wild places:** all six looked at, awake and asleep. As the kaiju on Storm Island: 50% to 69% health, 60 energy and a pack of four grown young, and the place dims afterwards. As a commander at Old Stones: alone in the ring for 11 seconds, 500 points paid. The computer's kaiju went to Whispering Wood when hurt and healed from 55% to 73%. **Found there:** being shot on the way made it forget where it was going. Fixed. A round that ends with a place awake leaves nothing behind.
+- **The grown young:** Arcfang, Galewing, Stampback, Gripclaw and Inkray were each seen using their trick on a commander or a tank. The Splitstone's three pieces were not seen in play, only in a unit test.
+- **The faults from the third family playtest, with a simulated PlayStation 5 and its controller,** on this build: the buggy, helicopter, gunship and tank all drive and turn on the left stick; a pilot is inside the helicopter; holding Cross flies the jetpack; the left stick pressed in sprints (28 studs a second); Triangle repairs a gun (150 to 300 health) and Square rebuilds a wreck; Tecton evolves with the D-pad; a crewed gunship fires a pair of missiles; a gunship that is shot down falls burning. **Not a real PlayStation.**
+- **Not tested:** real devices, several players at a wild place at once, sound, and whether 500 points is worth the walk.

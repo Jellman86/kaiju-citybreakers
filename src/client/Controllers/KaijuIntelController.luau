@@ -79,6 +79,7 @@ function KaijuIntelController.new(roundController: any)
 		_lookedAt = 0,
 		_lookedDistance = nil :: number?,
 		_calledOut = nil :: RBXScriptConnection?,
+		_level = 0,
 		_connection = nil :: RBXScriptConnection?,
 	}, KaijuIntelController)
 end
@@ -406,7 +407,7 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 	if what == "Awake" then
 		self:_say(
 			if isKaiju
-				then `{name}: HEAL AND GROW THERE`
+				then `{name}: HEAL THERE AND CALL A PACK`
 				else `{name}: GET THERE FIRST FOR {WildRules.HolderPoints} POINTS`,
 			GREEN,
 			RANK.Teammate
@@ -416,7 +417,7 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 		self:_say(
 			if isKaiju
 				then "YOU FEEL AT HOME! A PACK FOLLOWS YOU"
-				else `{name}: THE KAIJU GOT THERE FIRST AND GREW`,
+				else `{name}: THE KAIJU GOT THERE FIRST AND HEALED`,
 			if isKaiju then GREEN else RED,
 			RANK.Teammate
 		)
@@ -453,6 +454,15 @@ function KaijuIntelController:_countDown(snapshot: any)
 		Sfx.Play("Click")
 	end
 	self._countedAt = left
+end
+
+-- A kaiju's young grow up when it evolves, which is easy to miss in all the light.
+function KaijuIntelController:_watchPack()
+	local level = if PlayerRole.IsKaiju(player) then KaijuGrowth.Level(player.Character) else 0
+	if level > self._level and level <= 2 then
+		self:_say("YOU EVOLVED! YOUR PACK IS GROWING UP TOO", GREEN, RANK.Teammate)
+	end
+	self._level = level
 end
 
 -- It has turned on this player from far away and is about to fire at this spot.
@@ -506,6 +516,7 @@ function KaijuIntelController:Start()
 			self:_watchShields(snapshot)
 			self:_countDown(snapshot)
 		end
+		self:_watchPack()
 		self:_updateMarker(report)
 		self:_updateNotices(report)
 		if snapshot then

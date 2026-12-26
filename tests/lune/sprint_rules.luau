@@ -44,6 +44,20 @@ test("one press of the stick runs until the stick is let off", function()
 	assert(not SprintRules.Step(state, ask()), "it has to be pressed again")
 end)
 
+test("a press just before the push counts, and one long before does not", function()
+	local state = SprintRules.New()
+	SprintRules.Press(state)
+	assert(not SprintRules.Step(state, ask({ stick = 0 })), "nobody runs on the spot")
+	assert(SprintRules.Step(state, ask()))
+	assert(not SprintRules.Step(state, ask({ stick = 0 })))
+	assert(not SprintRules.Step(state, ask()), "letting go still ends a run")
+	SprintRules.Press(state)
+	for _ = 1, 6 do
+		SprintRules.Step(state, ask({ stick = 0 }))
+	end
+	assert(not SprintRules.Step(state, ask()))
+end)
+
 test("pressing it again goes back to a walk", function()
 	local state = SprintRules.New()
 	SprintRules.Press(state)
