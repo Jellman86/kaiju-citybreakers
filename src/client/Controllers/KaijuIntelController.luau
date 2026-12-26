@@ -213,7 +213,9 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		self._wasSpotted = spotted
 		if PlayerRole.IsKaiju(player) then
 			self:_say(
-				if spotted then "SPOTTED!" else "OUT OF SIGHT",
+				-- What is on the commanders' map. Who has really seen it is up to each unit,
+				-- and AwarenessController shows that.
+				if spotted then "ON THEIR RADAR" else "OFF THEIR RADAR",
 				if spotted then RED else PANEL,
 				RANK.Sighting
 			)

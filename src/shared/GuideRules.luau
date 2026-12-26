@@ -137,6 +137,8 @@ export type KaijuState = {
 -- On the player's own device: what they are being told to do.
 GuideRules.StepAttribute = "GuideStep"
 GuideRules.GunGoal = 3
+-- This near the city it is going for, a kaiju is told how to get in.
+GuideRules.SneakFrom = 1100
 -- Any further, and it will have evolved before anybody gets there.
 GuideRules.HuntReach = 1500
 -- The kaiju this near the core means fight now, whatever is still unfinished.
@@ -682,7 +684,11 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	local step: Step = {
 		id = "city",
 		title = `ATTACK {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal})`,
-		detail = if state.generatorDistance
+		-- Nearly there: how to get in is worth more now than where to go.
+		detail = if siteDistance < GuideRules.SneakFrom
+			then "Guns and tanks have to see you first. Come in from the side or behind buildings."
+			elseif
+				state.generatorDistance
 			then "Follow the blue marker. Break the power station, then the core."
 			elseif
 				state.isRuin
