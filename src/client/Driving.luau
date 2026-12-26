@@ -24,6 +24,18 @@ local function clean(value: Vector2): Vector2
 	return value / size * math.min(1, (size - DEAD_ZONE) / (0.95 - DEAD_ZONE))
 end
 
+-- Whether it is being driven like a racing game, by the triggers, where the stick
+-- turns the wheels and not the way to go.
+local racing = false
+
+function Driving.SetRacing(value: boolean)
+	racing = value
+end
+
+function Driving.TurnsWithWheel(): boolean
+	return racing or InputKind.Get() == Enum.PreferredInput.KeyboardAndMouse
+end
+
 -- Right and forward, each from -1 to 1. A seat already carries what the keyboard
 -- or Roblox's own thumbstick is doing.
 function Driving.Stick(pad: any, seat: VehicleSeat?): Vector2
@@ -46,12 +58,14 @@ function Driving.World(stick: Vector2): Vector3
 end
 
 -- Throttle, steer, and whether it is reversing. `carReverse` is for a vehicle
--- whose steering swaps sides when it backs up.
+-- whose steering swaps sides when it backs up. `least` is how much of the push it
+-- keeps while it comes round: something on wheels has to roll to turn.
 function Driving.Steer(
 	stick: Vector2,
 	facing: Vector3,
 	wasReversing: boolean,
-	carReverse: boolean
+	carReverse: boolean,
+	least: number?
 ): (number, number, boolean)
 	if InputKind.Get() == Enum.PreferredInput.KeyboardAndMouse then
 		return stick.Y, stick.X, false
@@ -74,7 +88,7 @@ function Driving.Steer(
 	if reversing and carReverse then
 		steer = -steer
 	end
-	local throttle = size * math.max(0.2, math.cos(angle))
+	local throttle = size * math.max(least or 0.2, math.cos(angle))
 	return if reversing then -throttle else throttle, steer, reversing
 end
 

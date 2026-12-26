@@ -103,6 +103,8 @@ local CRUSH_RADIUS = 19
 local OVERHEAD_SPEED = 20
 local PANIC_RADIUS = 170
 local PANIC_SPEED = 2.1
+-- Studs a second at which a vehicle sends a car flying instead of pushing it aside.
+local RAM_SPEED = 30
 local VEHICLE_RADIUS = 6.5
 -- A helicopter passing overhead leaves the street alone.
 local VEHICLE_REACH_UP = 11
@@ -193,6 +195,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._vehicleClock = 0
 	self._faded = {} :: { [BasePart]: boolean }
 	self._fadeClock = 0
+	self._vehicleStepAt = 0
 	self._vehiclePositions = {} :: { [Model]: Vector3 }
 	self._footsteps = {} :: { [Model]: Track }
 	return self
@@ -1349,9 +1352,28 @@ local function getShove(car: BasePart, vehicle: Vector3): Vector3?
 	return direction * (gap - flat.Magnitude)
 end
 
--- Commander vehicles are heavy: cars are nudged aside and street trees go over.
+-- Rammed at speed, a car goes flying: which way, and how hard on the flood's scale.
+local function getRam(car: BasePart, vehicle: Vector3, velocity: Vector3): (Vector3?, number)
+	local speed = velocity.Magnitude
+	if speed < RAM_SPEED or #washes >= MOST_WASHED then
+		return nil, 0
+	end
+	local offset = (car.Position - vehicle) * Vector3.new(1, 0, 1)
+	local way = velocity.Unit
+	if offset.Magnitude > 0.1 and offset:Dot(way) < 0 then
+		-- It is behind already.
+		return nil, 0
+	end
+	local aside = if offset.Magnitude > 0.1 then offset.Unit else way
+	return (way + aside * 0.7).Unit, math.clamp(speed / 78, 0.4, 1.2) * 0.26
+end
+
+-- Commander vehicles are heavy: cars are nudged aside, or sent flying by one at full
+-- tilt, and street trees go over.
 function CityDecorController:_vehicleStep(cameraPosition: Vector3)
 	local now = os.clock()
+	local since = math.max(now - self._vehicleStepAt, 1 / 240)
+	self._vehicleStepAt = now
 	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
 		if not vehicle:IsA("Model") then
 			continue
@@ -1366,9 +1388,26 @@ function CityDecorController:_vehicleStep(cameraPosition: Vector3)
 		then
 			continue
 		end
+		local velocity = (position - previous) / since * Vector3.new(1, 0, 1)
 		for _, car in self._cars do
 			local shove = if car.wrecked then nil else getShove(car.part, position)
+			local way, force = nil, 0
 			if shove then
+				way, force = getRam(car.part, position, velocity)
+			end
+			if way then
+				car.wrecked = true
+				Sfx.Play("Crunch", car.part.Position, 0.8)
+				washCar(
+					car.part,
+					car.part.Position.Y - car.part.Size.Y / 2,
+					way,
+					force,
+					function(landed)
+						car.part = landed
+					end
+				)
+			elseif shove then
 				if car.haltedUntil < now then
 					Sfx.Play("Bump", car.part.Position)
 				end
@@ -1389,14 +1428,27 @@ function CityDecorController:_vehicleStep(cameraPosition: Vector3)
 					continue
 				end
 				if prop.kind == "Car" then
-					local shove = getShove(prop.parts[1], position)
+					local part = prop.parts[1]
+					local shove = getShove(part, position)
+					local way, force = nil, 0
 					if shove then
+						way, force = getRam(part, position, velocity)
+					end
+					if way and part:IsA("MeshPart") then
+						prop.crushed = true
+						Sfx.Play("Crunch", prop.position, 0.8)
+						washCar(part, prop.position.Y, way, force, function(landed, place)
+							prop.parts[1] = landed
+							prop.position = Vector3.new(place.X, prop.position.Y, place.Z)
+							prop.crushed = false
+						end)
+					elseif shove then
 						if not prop.shovedAt or now - prop.shovedAt > 1 then
 							Sfx.Play("Bump", prop.position)
 						end
 						prop.shovedAt = now
 						prop.position += shove
-						prop.parts[1].CFrame += shove
+						part.CFrame += shove
 					end
 				elseif math.abs(prop.position.Y - position.Y) < VEHICLE_REACH_UP then
 					local offset = (prop.position - position) * Vector3.new(1, 0, 1)

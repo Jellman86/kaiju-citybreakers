@@ -31,15 +31,19 @@ local modules: { [any]: any } = {
 }
 -- Open sky over flat ground, just above the sea.
 local GROUND = 1
+local groundAt: (z: number) -> number = function()
+	return GROUND
+end
 local ground = {
 	Raycast = function(_: any, from: any, along: any)
-		if along.Y >= 0 or from.Y + along.Y > GROUND then
+		local height = groundAt(from.Z)
+		if along.Y >= 0 or from.Y + along.Y > height then
 			return nil
 		end
 		return {
-			Position = Vector3.new(from.X, GROUND, from.Z),
+			Position = Vector3.new(from.X, height, from.Z),
 			Normal = Vector3.yAxis,
-			Distance = from.Y - GROUND,
+			Distance = from.Y - height,
 			Material = "Grass",
 		}
 	end,
@@ -81,6 +85,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local GUNSHIP = { kind = "Gunship", speed = 56 }
 local COPTER = { kind = "Copter", speed = 96 }
 local TANK = { kind = "Tank", speed = 34 }
+local BUGGY = { kind = "Buggy", speed = 78 }
 
 local function input(changes: any): any
 	local made = table.clone(VehicleDrive.StillInput)
@@ -181,6 +186,65 @@ test("a tank takes a moment to roll and a moment to stop", function()
 	assert(state.speed > TANK.speed * 0.4, `stopped dead at {state.speed}`)
 	run(TANK, state, input({}), 1)
 	assert(math.abs(state.speed) < 0.1, `{state.speed}`)
+end)
+
+test("a buggy slides wide in a hard bend and then grips", function()
+	local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+	run(BUGGY, state, input({ throttle = 1 }), 2)
+	run(BUGGY, state, input({ throttle = 1, steer = 1 }), 0.8)
+	local slip = math.deg(math.abs(state.course - state.yaw))
+	assert(slip > 8 and slip < 32, `slid {slip} degrees`)
+	run(BUGGY, state, input({ throttle = 1 }), 0.7)
+	assert(math.deg(math.abs(state.course - state.yaw)) < 2, "never gripped again")
+end)
+
+test("a buggy leaves the ground over a crest, lands, and is believed", function()
+	-- Up a ramp, and off the end of it.
+	groundAt = function(z: number): number
+		return if z > -100 then 1 elseif z > -140 then 1 + (-100 - z) * 0.5 else 1
+	end
+	local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+	local allowance = VehicleDrive.NewAllowance(0)
+	local at, now, highest, flown = state.position, 0, 0, 0
+	for turn = 1, 100 do
+		VehicleDrive.Step(BUGGY, state, input({ throttle = 1 }), 0.05, nil)
+		now += 0.05
+		highest = math.max(highest, state.position.Y - 3)
+		flown += if state.airborne then 0.05 else 0
+		local accepted = VehicleDrive.Check(BUGGY, allowance, at, state.position, now, nil)
+		assert(accepted, `refused message {turn}`)
+		at = accepted
+	end
+	groundAt = function()
+		return GROUND
+	end
+	assert(highest > 23, `only reached {highest}`)
+	assert(flown > 0.5 and flown < 2, `flew for {flown} seconds`)
+	assert(not state.airborne and math.abs(state.position.Y - 4) < 0.01, "never came down")
+end)
+
+test("driving straight at a wall turns along it instead of sticking", function()
+	local open = ground.Raycast
+	-- A wall across the way at z = -60.
+	ground.Raycast = function(self: any, from: any, along: any)
+		if along.Y == 0 and along.Z < 0 and from.Z > -60 and from.Z + along.Z < -60 then
+			local share = (-60 - from.Z) / along.Z
+			return {
+				Position = from + along * share,
+				Normal = Vector3.zAxis,
+				Distance = along.Magnitude * share,
+				Material = "Brick",
+			}
+		end
+		return open(self, from, along)
+	end
+	for _, spec in { BUGGY, TANK } do
+		local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+		run(spec, state, input({ throttle = 1 }), 6)
+		assert(state.position.Z > -60, `{spec.kind}: went through`)
+		assert(math.abs(state.position.X) > 40, `{spec.kind}: stuck at {state.position}`)
+	end
+	ground.Raycast = open
 end)
 
 test("a tank's shell comes down on what it was aimed at, by a shallow arc", function()

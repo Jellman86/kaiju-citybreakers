@@ -11,6 +11,8 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local Driving = require(script.Parent.Parent.Driving)
+local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -57,6 +59,15 @@ end
 local function kaijuView(): any
 	return KAIJU_VIEWS[KaijuForm.Level(player.Character) + 1]
 end
+
+-- Drives this long after the player last looked about before the view comes round, and
+-- how briskly it does, by wheel and by stick.
+local LOOK_SECONDS = 1.1
+local LOOKED_ABOUT = math.cos(math.rad(0.35))
+local DRIFT_PACE = 0.15
+local WHEEL_DRIFT = 2.2
+local STICK_DRIFT = 1.3
+local RIDE_FIELD_OF_VIEW = 9
 
 local function getCameraMetrics()
 	local mode = ControlMode.Get()
@@ -188,6 +199,11 @@ function CameraController.new()
 	self._sighted = 0
 	self._rush = 0
 	self._lastRotation = nil :: CFrame?
+	-- Where the view points as far as we have turned it, when the player last turned
+	-- it, and how wide speed has opened it.
+	self._ownLook = nil :: Vector3?
+	self._lookedAt = -math.huge
+	self._ride = 0
 
 	return self
 end
@@ -398,10 +414,12 @@ local function keepOwnSubject()
 	end
 end
 
--- Steering turns the view with the vehicle, on top of whatever the player is
--- doing with the mouse. Not with a stick or a thumb, where a vehicle is steered by
--- where the camera looks, and never in a gunship, which turns to face the sights.
-function CameraController:_followVehicleTurn()
+-- Steering with a wheel turns the view with the vehicle, on top of whatever the
+-- player is doing with the mouse. A stick or a thumb steers by where the camera looks,
+-- so there the view only drifts round behind, the way Roblox's own does on foot. It
+-- leaves alone anyone who is looking about, and everything with a gun, which points
+-- where they look.
+function CameraController:_followVehicleTurn(deltaTime: number)
 	local mode = ControlMode.Get()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -409,13 +427,14 @@ function CameraController:_followVehicleTurn()
 	if
 		not seat
 		or (mode ~= "Tank" and mode ~= "Mobility")
-		or InputKind.Get() ~= Enum.PreferredInput.KeyboardAndMouse
+		or (mode == "Tank" and not Driving.TurnsWithWheel())
 		or (
 			mode == "Tank"
 			and player:GetAttribute(VehicleContract.PlayerKindAttribute) == "Gunship"
 		)
 	then
 		self._vehicleYaw = nil
+		self._ownLook = nil
 		return
 	end
 	local look = seat.CFrame.LookVector
@@ -425,18 +444,77 @@ function CameraController:_followVehicleTurn()
 	if not previous then
 		return
 	end
-	local turn = (yaw - previous + math.pi) % (math.pi * 2) - math.pi
-	if math.abs(turn) < 1e-5 then
+	local camera = Workspace.CurrentCamera
+	if not camera then
 		return
+	end
+	local wheel = Driving.TurnsWithWheel()
+	local turn = if wheel then (yaw - previous + math.pi) % (math.pi * 2) - math.pi else 0
+	if mode == "Mobility" then
+		turn += self:_driftBehind(camera, yaw, wheel, deltaTime)
 	end
 	if self._mouseCameraEnabled then
 		self._yaw += turn
+		self._ownLook = CFrame.fromOrientation(self._pitch, self._yaw, 0).LookVector
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	if camera then
+	if math.abs(turn) > 1e-5 then
 		local focus = CFrame.new(camera.Focus.Position)
 		camera.CFrame = focus * CFrame.Angles(0, turn, 0) * focus:ToObjectSpace(camera.CFrame)
+	end
+	self._ownLook = camera.CFrame.LookVector
+end
+
+-- How far to swing in behind a car that is being driven along.
+function CameraController:_driftBehind(
+	camera: Camera,
+	yaw: number,
+	wheel: boolean,
+	deltaTime: number
+): number
+	local pace = PilotedVehicle.Pace()
+	if
+		pace < DRIFT_PACE
+		or PilotedVehicle.Reversing()
+		or os.clock() - self._lookedAt < LOOK_SECONDS
+	then
+		return 0
+	end
+	local look = camera.CFrame.LookVector
+	local behind = (yaw - math.atan2(-look.X, -look.Z) + math.pi) % (math.pi * 2) - math.pi
+	return behind * (1 - math.exp(-deltaTime * pace * (if wheel then WHEEL_DRIFT else STICK_DRIFT)))
+end
+
+-- After the camera has had its turn: notices the player looking about, and opens the
+-- view up with speed.
+function CameraController:_updateRide(deltaTime: number)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local own = self._ownLook
+	if own and camera.CFrame.LookVector:Dot(own) < LOOKED_ABOUT then
+		self._lookedAt = os.clock()
+	end
+	if not PilotedVehicle.Pose() then
+		self._ride = 0
+		return
+	end
+	self._ride += (PilotedVehicle.Pace() - self._ride) * (1 - math.exp(-deltaTime * 3))
+	camera.FieldOfView = getCameraMetrics().CameraFieldOfView + RIDE_FIELD_OF_VIEW * self._ride
+end
+
+-- Beside the gun and not behind it, for sticks and thumbs, whose camera is Roblox's.
+function CameraController:_stepAside()
+	local camera = Workspace.CurrentCamera
+	if
+		camera
+		and self._turret
+		and self._turretAnchor
+		and not self._mouseCameraEnabled
+		and camera.CameraType == Enum.CameraType.Custom
+	then
+		camera.CFrame += camera.CFrame.RightVector * Config.TurretCamera.CameraShoulderOffset
 	end
 end
 
@@ -689,10 +767,14 @@ function CameraController:Start()
 		end
 	)
 
-	RunService:BindToRenderStep(FOLLOW_STEP_NAME, Enum.RenderPriority.Camera.Value - 1, function()
-		keepOwnSubject()
-		self:_followVehicleTurn()
-	end)
+	RunService:BindToRenderStep(
+		FOLLOW_STEP_NAME,
+		Enum.RenderPriority.Camera.Value - 1,
+		function(deltaTime)
+			keepOwnSubject()
+			self:_followVehicleTurn(deltaTime)
+		end
+	)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value, function()
 		self:_updateCamera()
 	end)
@@ -701,6 +783,8 @@ function CameraController:Start()
 		Enum.RenderPriority.Camera.Value + 1,
 		function(deltaTime)
 			self:_updateShoulder(deltaTime)
+			self:_updateRide(deltaTime)
+			self:_stepAside()
 		end
 	)
 

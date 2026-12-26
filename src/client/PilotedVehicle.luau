@@ -89,6 +89,25 @@ function PilotedVehicle.Step(vehicle: Model, dt: number): CFrame?
 	return VehicleDrive.Frame(state)
 end
 
+-- How fast it is going, as a share of its best, and the way it is moving.
+function PilotedVehicle.Pace(): number
+	if not state or not spec then
+		return 0
+	end
+	local flat = if VehicleDrive.Flies(spec.kind)
+		then (state.velocity * Vector3.new(1, 0, 1)).Magnitude
+		else math.abs(state.speed)
+	return math.clamp(flat / math.max(1, VehicleDrive.TopSpeed(spec)), 0, 1)
+end
+
+function PilotedVehicle.Reversing(): boolean
+	return state ~= nil and state.speed < -1
+end
+
+function PilotedVehicle.Airborne(): boolean
+	return state ~= nil and state.airborne
+end
+
 -- For the server.
 function PilotedVehicle.Pose(): CFrame?
 	return if state then VehicleDrive.Frame(state) else nil

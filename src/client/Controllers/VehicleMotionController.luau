@@ -11,11 +11,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleCrash = require(script.Parent.Parent.Effects.VehicleCrash)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 
 -- How far in the past the others are drawn: long enough to have the next update in
 -- hand, which on a slow device or a poor connection takes longer.
@@ -37,11 +40,21 @@ local PITCH_FOR_PACE = math.rad(8) / 90
 local TIP_FOR_PUSH = math.rad(15) / 90
 local BANK_FOR_TURN = 0.16
 -- What the wind does to the way it sits.
+local DUST_COLOR = Color3.fromRGB(186, 172, 148)
 local WIND_TIP = math.rad(1.7)
 -- A tank's gun jumps back and the hull rocks when it fires.
 local KICK_BACK = 2.4
 local KICK_ROCK = math.rad(5)
 local MAX_SLOPE = math.rad(32)
+-- A car squats as it pulls away, dives as it brakes and rolls out of a bend.
+local SQUAT_FOR_PUSH = math.rad(4) / 90
+local ROLL_FOR_PUSH = math.rad(7) / 130
+local MAX_SQUAT = math.rad(6)
+local MAX_ROLL = math.rad(9)
+-- Dust off the tracks and tyres.
+local DUST_SECONDS = 0.13
+local DUST_PACE = 30
+local DUST_SEEN = 260
 local WHEEL_LENGTH = 5
 local WHEEL_WIDTH = 3.6
 local GROUND_PROBE = 14
@@ -86,6 +99,9 @@ type Entry = {
 	flow: Vector3,
 	-- Its own place in the wind.
 	sway: number,
+	dustAt: number,
+	-- Its middle above the ground it stands on.
+	clearance: number,
 	-- Left of the last shot's kick, from 1 to 0, and which shot that was.
 	kick: number,
 	shot: number,
@@ -128,6 +144,10 @@ local function build(model: Model): Entry?
 		lastChangeAt = os.clock(),
 		flow = Vector3.zero,
 		sway = math.random() * 40,
+		dustAt = 0,
+		clearance = if archetype == VehicleContract.Archetype.Tank
+			then Config.Factories.TankDriverGroundClearance
+			else VehicleDrive.BuggyClearance,
 		kick = 0,
 		shot = tonumber(model:GetAttribute(VehicleContract.Attribute.AttackSequence)) or 0,
 	}
@@ -308,9 +328,14 @@ local function settleOnGround(entry: Entry, frame: CFrame, dt: number): CFrame
 			then math.clamp(math.atan2(right - left, WHEEL_WIDTH * 2), -MAX_SLOPE, MAX_SLOPE)
 			else 0
 	end
+	local before = entry.flow
+	entry.flow = before:Lerp((frame.Position - entry.drawn.Position) / dt, 1 - math.exp(-dt * 10))
+	local push = frame:VectorToObjectSpace((entry.flow - before) / dt)
+	local squat = math.clamp(-push.Z * SQUAT_FOR_PUSH, -MAX_SQUAT, MAX_SQUAT)
+	local roll = math.clamp(push.X * ROLL_FOR_PUSH, -MAX_ROLL, MAX_ROLL)
 	local blend = 1 - math.exp(-dt * 9)
-	entry.pitch += (entry.slopePitch - entry.pitch) * blend
-	entry.bank += (entry.slopeBank - entry.bank) * blend
+	entry.pitch += (entry.slopePitch + squat - entry.pitch) * blend
+	entry.bank += (entry.slopeBank + roll - entry.bank) * blend
 	return frame * CFrame.Angles(entry.pitch, 0, entry.bank)
 end
 
@@ -322,6 +347,37 @@ local function velocityOf(entry: Entry): Vector3
 	return if span > 0.02
 		then (newest.frame.Position - before.frame.Position) / span
 		else Vector3.zero
+end
+
+-- Kicked up behind anything rolling along, and thrown out wide by one that slides.
+local function raiseDust(entry: Entry, now: number, driven: boolean)
+	local flat = entry.flow * Vector3.new(1, 0, 1)
+	if
+		flat.Magnitude < DUST_PACE * (if entry.turretIndex then 0.5 else 1)
+		or now < entry.dustAt
+	then
+		return
+	end
+	entry.dustAt = now + DUST_SECONDS
+	if driven and PilotedVehicle.Airborne() then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if not camera or (camera.CFrame.Position - entry.drawn.Position).Magnitude > DUST_SEEN then
+		return
+	end
+	local sliding = math.abs(entry.drawn:VectorToObjectSpace(flat.Unit).X)
+	local behind = entry.drawn * CFrame.new(0, 0.6 - entry.clearance, WHEEL_LENGTH)
+	DustPool.Burst(behind, {
+		count = if sliding > 0.18 then 5 else 2,
+		size = if entry.turretIndex then 6 else 3.6 + sliding * 6,
+		speed = 7,
+		lifetime = 0.75,
+		color = DUST_COLOR,
+		area = Vector3.new(6, 0.4, 2),
+		spread = 40,
+		opacity = 0.32 + math.min(0.25, sliding),
+	})
 end
 
 local moveParts = {} :: { BasePart }
@@ -345,6 +401,9 @@ local function draw(entry: Entry, dt: number, now: number)
 	local frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
 	entry.drawn = level
 	frame = recoil(entry, frame, dt)
+	if not entry.flies then
+		raiseDust(entry, now, driven ~= nil)
+	end
 	local turret, barrel = aimGun(entry, frame, dt)
 	local roll = CFrame.Angles(entry.wheelAngle, 0, 0)
 	for index, part in entry.parts do

@@ -668,3 +668,18 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Backwards from the chest, forwards from the back,** so everybody sees which spot did it.
 - **Not in the air.** A kaiju that is jumping or has been thrown only staggers when it is down again.
 - **Provisional.** Measures: falls per round, damage dealt during a fall as a share of all damage, and whether kaiju players say they were stuck. More than four falls a minute, or a quarter of all damage, is too much.
+
+## 2026-12-26 — A gun upgrade is a new weapon
+
+- **Basis:** the owner said that all a tier did was add armour, and that the minigun and the cannon looked and felt the same. They asked for a missile silo, a long-range automatic cannon and a multi-barrelled minigun at the top.
+- **Each kind has one job at every tier.** Miniguns do the most damage but only close up; cannons reach furthest; machine guns sit between and end as flak against packs; launchers chase. `tests/lune/turret_tiers.luau` holds them to it.
+- **Rates are now true.** Shots used to be rounded up to the server's 0.2 s tick, so a 20% faster gun was often no faster. The lateness is carried over now.
+- **The four Creator Store guns are retired.** The new ones are original models.
+- **Provisional.** Measures: which guns people build and upgrade, share of damage by kind, and whether a kaiju player can say what each gun does. One kind doing over 40% of all gun damage would be too much.
+
+## 2026-12-26 — Buggies slide, jump and ram; the view follows
+
+- **Basis:** the owner asked for vehicle control to be improved in general. That these changes do it is a hypothesis; only scripted drives have been done so far.
+- **The view follows on every device.** Before, with a stick it never turned by itself, because a turning view can fight somebody who steers by it. It now drifts gently, stops for 1.1 seconds when the player looks about, and never moves in anything with a gun.
+- **Ramming cars is only for show.** Cars are drawn by each device and do no damage to anybody.
+- **Provisional.** Measures: whether anybody says the view fights them, how often a buggy stands still against a wall, and which of the stick and the triggers PlayStation players use.

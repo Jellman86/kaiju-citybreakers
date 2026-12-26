@@ -17,8 +17,13 @@ export type State = {
 	yaw: number,
 	-- What something flying is really doing, whatever its stick says.
 	velocity: Vector3,
-	-- The same for wheels and tracks, along the way they point.
+	-- The same for wheels and tracks, along the way they roll. Theirs keeps the
+	-- up and down of it in `velocity`.
 	speed: number,
+	-- The way a buggy is really going, which in a hard bend is not where it points.
+	course: number,
+	-- Off the ground, over the top of a rise.
+	airborne: boolean,
 	-- How fast it is coming round, in radians a second.
 	turn: number,
 	-- How long it has been flown for; the wind goes by it.
@@ -40,14 +45,28 @@ local LONGEST_STEP = 1 / 30
 local GUNSHIP_BODY = 7
 -- Sent back to a pilot the server disagrees with.
 local SLACK = 1.35
--- The middle of the buggy's body above the street its wheels stand on.
 -- What a message that comes a little early may have on loan, and how fast a vehicle
 -- may go up and down on top of its speed.
 local LOAN_FLAT = 3
 local LOAN_UP = 6
 local CLIMB_SPEED = 60
+-- The middle of the buggy's body above the street its wheels stand on.
 local BUGGY_CLEARANCE = 3
-local BUGGY_TURN = math.rad(105)
+local BUGGY_TURN = math.rad(112)
+-- How soon the wheels, the tracks and a gunship's nose answer the stick.
+local BUGGY_ANSWER = 9
+local TANK_ANSWER = 7
+local NOSE_ANSWER = 6
+local WALL_TURN = math.rad(130)
+-- How hard the tyres hold the road: gently, and at speed in a hard bend.
+local GRIP = 11
+local SLIDING_GRIP = 4.2
+-- Over a crest, wheels leave the road; tracks barely do.
+local FALL = 130
+local BUGGY_LEAP = 42
+local TANK_LEAP = 9
+-- The furthest off the ground the server believes a buggy to be.
+local AIRBORNE_LIMIT = 40
 local BUMPER_HEIGHT = 3.6
 local COPTER_CLIMB = 40
 -- Climbing over a building it was flown into.
@@ -79,9 +98,19 @@ function VehicleDrive.Begin(frame: CFrame): State
 		yaw = VehicleDrive.YawOf(frame.LookVector),
 		velocity = Vector3.zero,
 		speed = 0,
+		course = VehicleDrive.YawOf(frame.LookVector),
+		airborne = false,
 		turn = 0,
 		clock = 0,
 	}
+end
+
+local function angleBetween(from: number, to: number): number
+	return (to - from + math.pi) % (math.pi * 2) - math.pi
+end
+
+local function headed(yaw: number): Vector3
+	return Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 end
 
 -- The wind, or under the sea the current: it leans on whatever is flying and lets go
@@ -217,15 +246,25 @@ local function stepGunship(
 		+ Vector3.yAxis * (move.Y * config.GunshipPlayerClimbSpeed)
 	local gust = VehicleDrive.Gust(state.clock)
 	local velocity = carry(state.velocity, wanted, (move * HORIZONTAL).Magnitude, dt)
-	local step
-	step, velocity = slide(state.position, velocity + gust, dt, GUNSHIP_BODY, params)
+	local step, blocked
+	step, velocity, blocked = slide(state.position, velocity + gust, dt, GUNSHIP_BODY, params)
 	state.velocity = velocity - gust
+	if blocked and (move * HORIZONTAL).Magnitude > 0.3 and move.Y > -0.1 then
+		-- Pushed on into a building, it lifts over it.
+		local lift = state.velocity.Y
+		lift += (math.max(lift, config.GunshipPlayerClimbSpeed) - lift) * (1 - math.exp(
+			-dt * COPTER_HOP
+		))
+		state.velocity = state.velocity * HORIZONTAL + Vector3.yAxis * lift
+		step += Vector3.yAxis * math.max(0, lift * dt - step.Y)
+	end
 	settle("Gunship", state, state.position + step, dt, params)
 	local aim = input.aim * HORIZONTAL
 	if aim.Magnitude > 0.05 then
 		local most = math.rad(config.GunshipPlayerTurnDegrees) * dt
-		local difference = (VehicleDrive.YawOf(aim) - state.yaw + math.pi) % (math.pi * 2) - math.pi
-		state.yaw += math.clamp(difference, -most, most)
+		-- It eases on to where it was pointed instead of stopping there with a jerk.
+		local difference = angleBetween(state.yaw, VehicleDrive.YawOf(aim))
+		state.yaw += math.clamp(difference * (1 - math.exp(-dt * NOSE_ANSWER)), -most, most)
 	end
 end
 
@@ -292,33 +331,56 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 		else (if tank then 1.5 else 1.3)
 	local change = spec.speed * rate * dt
 	state.speed += math.clamp(input.throttle * top - state.speed, -change, change)
-	local turn: number
+	local wanted: number
 	if tank then
 		-- Tracks turn it on the spot, and swap sides when it backs up.
-		turn = math.rad(Config.Factories.TankPlayerTurnSpeedDegrees)
+		wanted = math.rad(Config.Factories.TankPlayerTurnSpeedDegrees)
 			* input.steer
 			* (if input.throttle < -0.05 then -1 else 1)
 	else
 		-- Wheels only turn it while they are rolling.
-		turn = BUGGY_TURN * input.steer * math.clamp(state.speed / (spec.speed * 0.35), -1, 1)
+		wanted = BUGGY_TURN * input.steer * math.clamp(state.speed / (spec.speed * 0.35), -1, 1)
 	end
-	state.yaw -= turn * dt
-	local look = CFrame.Angles(0, state.yaw, 0).LookVector
-	local travel = look * state.speed * dt
-	if travel.Magnitude < 0.001 then
+	local answer = if tank then TANK_ANSWER else BUGGY_ANSWER
+	-- In the air there is nothing to steer against.
+	state.turn += (wanted - state.turn) * (1 - math.exp(
+		-dt * (if state.airborne then 1 else answer)
+	))
+	state.yaw -= state.turn * dt
+	local pace = math.abs(state.speed) / spec.speed
+	if tank or pace < 0.05 then
+		state.course = state.yaw
+	elseif not state.airborne then
+		-- Thrown into a bend at speed it slides wide before the tyres bite.
+		local bend = math.clamp(math.abs(state.turn) / BUGGY_TURN * pace * 1.4 - 0.4, 0, 1)
+		local slip = angleBetween(state.course, state.yaw)
+		state.course += slip * (1 - math.exp(-dt * (GRIP + (SLIDING_GRIP - GRIP) * bend)))
+		state.speed *= 1 - math.min(1, math.abs(math.sin(slip)) * dt * 0.7)
+	end
+	local travel = headed(state.course) * state.speed * dt
+	if travel.Magnitude < 0.001 and not state.airborne then
 		return
 	end
-	local ahead = Workspace:Raycast(
-		state.position + bumperOf(spec.kind),
-		travel.Unit * (travel.Magnitude + 9),
-		params
-	)
+	local ahead = if travel.Magnitude < 0.001
+		then nil
+		else Workspace:Raycast(
+			state.position + bumperOf(spec.kind),
+			travel.Unit * (travel.Magnitude + 9),
+			params
+		)
 	if ahead and ahead.Normal.Y < 0.6 then
 		-- Scrape along the wall instead of stopping dead, and let the driver steer
 		-- out of it.
 		local wall = (ahead.Normal * HORIZONTAL).Unit
 		local along = travel - wall * travel:Dot(wall)
 		state.speed *= math.exp(-dt * 5 * (1 - along.Magnitude / travel.Magnitude))
+		if math.abs(input.steer) < 0.3 and input.throttle > 0.1 then
+			-- Nose first against it, it comes round by itself to whichever side is
+			-- nearer, so nobody is ever stuck pushing at a building.
+			local look = headed(state.yaw)
+			local side = if look:Cross(Vector3.yAxis):Dot(wall) >= 0 then 1 else -1
+			state.yaw -= side * WALL_TURN * math.max(0, -look:Dot(wall)) * dt
+		end
 		if ahead.Distance < 5 then
 			along += wall * 6 * dt
 		end
@@ -338,8 +400,28 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 	-- Water, a drop into nothing, or too steep to climb.
 	if not stand or stand.Y - state.position.Y > travel.Magnitude * 1.6 + 1.2 then
 		state.speed = 0
+		state.velocity = Vector3.zero
+		if state.airborne then
+			-- Never left hanging against a cliff.
+			local under = standAt(spec.kind, state.position, params)
+			state.position = under or state.position
+			state.airborne = false
+		end
 		return
 	end
+	-- It keeps the climb it had, so it flies on where the ground drops away.
+	local climb = state.velocity.Y - FALL * dt
+	local height = state.position.Y + climb * dt
+	state.airborne = height > stand.Y + 0.6
+	if state.airborne then
+		state.velocity = Vector3.yAxis * climb
+		state.position = Vector3.new(stand.X, height, stand.Z)
+		return
+	end
+	-- A kerb is a bump, not a ramp: only a steady rise throws it.
+	local rise = (stand.Y - state.position.Y) / dt
+	local steady = state.velocity.Y + (rise - state.velocity.Y) * (1 - math.exp(-dt * 9))
+	state.velocity = Vector3.yAxis * math.clamp(steady, -60, if tank then TANK_LEAP else BUGGY_LEAP)
 	state.position = stand
 end
 
@@ -389,6 +471,16 @@ function VehicleDrive.Check(
 	local climb = top + CLIMB_SPEED
 	allowance.flat = math.min(allowance.flat + top * elapsed, top)
 	allowance.up = math.min(allowance.up + climb * elapsed, climb)
+	local flies = VehicleDrive.Flies(spec.kind)
+	-- Off a crest a buggy is above the ground for a moment. The rest of the world is
+	-- told where it is over.
+	local stand = if flies then nil else standAt(spec.kind, to, params)
+	if not flies then
+		if not stand or to.Y - stand.Y > AIRBORNE_LIMIT then
+			return nil
+		end
+		to = stand
+	end
 	local offset = to - from
 	local flat, up = (offset * HORIZONTAL).Magnitude, math.abs(offset.Y)
 	if flat > allowance.flat + LOAN_FLAT or up > allowance.up + LOAN_UP then
@@ -398,7 +490,7 @@ function VehicleDrive.Check(
 		return nil
 	end
 	if flat > 0.5 then
-		local lift = if VehicleDrive.Flies(spec.kind) then Vector3.zero else bumperOf(spec.kind)
+		local lift = if flies then Vector3.zero else bumperOf(spec.kind)
 		local wall = Workspace:Raycast(from + lift, offset, params)
 		if wall and wall.Normal.Y < 0.6 then
 			return nil
@@ -407,11 +499,11 @@ function VehicleDrive.Check(
 	-- What was lent has to be earned back, or every message would bring a little more.
 	allowance.flat -= flat
 	allowance.up -= up
-	if VehicleDrive.Flies(spec.kind) then
+	if flies then
 		local held = holdHeight(spec.kind, to, 0, params)
 		return if math.abs(held.Y - to.Y) > 25 then nil else to
 	end
-	return standAt(spec.kind, to, params)
+	return to
 end
 
 return table.freeze(VehicleDrive)

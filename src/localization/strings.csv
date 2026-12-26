@@ -366,6 +366,7 @@ KELUAR DULU","コア修理
 ,GET OFF,,Exit turret button,BAJAR,SAIR,QUITTER,RAUS,SCENDI,ZEJDŹ,BIRAK,TURUN,降りる,내리기
 ,FLY,,Fly stick hint,VOLAR,VOAR,VOLER,FLIEGEN,VOLA,LEĆ,UÇ,TERBANG,飛ぶ,비행
 ,DRIVE,,Drive tab and stick hint,CONDUCIR,DIRIGIR,CONDUIRE,FAHREN,GUIDA,JEDŹ,SÜR,KEMUDI,操縦,운전
+,BRAKE,,Trigger that brakes a buggy and backs it up,FRENAR,FREAR,FREINER,BREMSE,FRENO,HAMULEC,FREN,REM,ブレーキ,브레이크
 ,MISSILES,,Gunship missiles button,MISILES,MÍSSEIS,MISSILES,RAKETEN,MISSILI,RAKIETY,FÜZE,RUDAL,ミサイル,미사일
 ,MAP,,Map button/hint,MAPA,MAPA,CARTE,KARTE,MAPPA,MAPA,HARİTA,PETA,マップ,지도
 ,BUILD A GUN,,Gamepad build hint,PONER CAÑÓN,PÔR CANHÃO,POSER CANON,GESCHÜTZ BAUEN,PIAZZA CANNONE,POSTAW DZIAŁO,TOP KUR,PASANG MERIAM,砲台設置,포탑 배치
@@ -1255,3 +1256,20 @@ KELUAR DULU","発電所修理
 ,Cities are too tough for you yet. Smash a town to evolve.,,Guide detail,Las ciudades aún son muy duras para ti. Destruye un pueblo para evolucionar.,As cidades ainda são fortes demais. Destrua uma vila para evoluir.,Les villes sont encore trop solides. Écrase un village pour évoluer.,Städte sind noch zu stark für dich. Zerstöre ein Dorf zum Entwickeln.,Le città sono ancora troppo forti. Distruggi un borgo per evolvere.,"Miasta są jeszcze za twarde. Zburz miasteczko, by ewoluować.",Şehirler henüz sana göre çok sağlam. Evrimleşmek için bir kasabayı yık.,Kota masih terlalu kuat. Hancurkan kota kecil untuk berevolusi.,都市はまだ頑丈すぎる。町を壊して進化しよう。,도시는 아직 너무 단단해요. 마을을 부숴 진화하세요.
 ,RESTING {1:int},Seconds until eating counts towards the next evolution,RESTING 42,DESCANSO {1:int},DESCANSO {1:int},REPOS {1:int},PAUSE {1:int},RIPOSO {1:int},ODPOCZYNEK {1:int},DİNLENME {1:int},ISTIRAHAT {1:int},休憩中 {1:int},휴식 중 {1:int}
 ,NEXT EVOLUTION • Rest first. Then smash buildings for energy,,,PRÓXIMA EVOLUCIÓN • Primero descansa. Luego destruye edificios para conseguir energía,PRÓXIMA EVOLUÇÃO • Descanse primeiro. Depois destrua prédios para ganhar energia,PROCHAINE ÉVOLUTION • Repose-toi d'abord. Puis écrase des bâtiments pour l'énergie,NÄCHSTE ENTWICKLUNG • Erst ausruhen. Dann zerstöre Gebäude für Energie,PROSSIMA EVOLUZIONE • Prima riposa. Poi distruggi edifici per avere energia,NASTĘPNA EWOLUCJA • Najpierw odpocznij. Potem burz budynki po energię,SONRAKİ EVRİM • Önce dinlen. Sonra enerji için bina yık,EVOLUSI BERIKUTNYA • Istirahat dulu. Lalu hancurkan gedung untuk energi,次の進化 • まずは休憩。そのあと建物を壊してエネルギーを集めよう,다음 진화 • 먼저 쉬세요. 그다음 건물을 부숴 에너지를 모으세요
+,Twin guns,Gun name,,Cañones gemelos,Canhões gêmeos,Canons jumeaux,Zwillingsgeschütz,Cannoni gemelli,Podwójne działka,İkiz toplar,Senapan kembar,ツインガン,쌍열 기관총
+,TWIN GUNS,Gun name (upper),,CAÑONES GEMELOS,CANHÕES GÊMEOS,CANONS JUMEAUX,ZWILLINGSGESCHÜTZ,CANNONI GEMELLI,PODWÓJNE DZIAŁKA,İKİZ TOPLAR,SENAPAN KEMBAR,ツインガン,쌍열 기관총
+,Flak guns,Gun name,,Cañones antiaéreos,Canhões antiaéreos,Canons antiaériens,Flakgeschütz,Cannoni antiaerei,Działa przeciwlotnicze,Uçaksavar topları,Meriam antiudara,対空砲,대공포
+,FLAK GUNS,Gun name (upper),,CAÑONES ANTIAÉREOS,CANHÕES ANTIAÉREOS,CANONS ANTIAÉRIENS,FLAKGESCHÜTZ,CANNONI ANTIAEREI,DZIAŁA PRZECIWLOTNICZE,UÇAKSAVAR TOPLARI,MERIAM ANTIUDARA,対空砲,대공포
+,Twin miniguns,Gun name,,Miniguns gemelas,Miniguns gêmeas,Miniguns jumelles,Zwillings-Minigun,Minigun gemelle,Podwójny minigun,İkiz minigun,Minigun kembar,ツインミニガン,쌍둥이 미니건
+,TWIN MINIGUNS,Gun name (upper),,MINIGUNS GEMELAS,MINIGUNS GÊMEAS,MINIGUNS JUMELLES,ZWILLINGS-MINIGUN,MINIGUN GEMELLE,PODWÓJNY MINIGUN,İKİZ MİNİGUN,MINIGUN KEMBAR,ツインミニガン,쌍둥이 미니건
+,Storm guns,Gun name,,Miniguns tormenta,Miniguns tempestade,Miniguns tempête,Sturm-Miniguns,Minigun tempesta,Burzowe miniguny,Fırtına minigunları,Minigun badai,ストームガン,폭풍 미니건
+,STORM GUNS,Gun name (upper),,MINIGUNS TORMENTA,MINIGUNS TEMPESTADE,MINIGUNS TEMPÊTE,STURM-MINIGUNS,MINIGUN TEMPESTA,BURZOWE MINIGUNY,FIRTINA MİNİGUNLARI,MINIGUN BADAI,ストームガン,폭풍 미니건
+,Long cannon,Gun name,,Cañón largo,Canhão longo,Canon long,Langrohrkanone,Cannone lungo,Długie działo,Uzun top,Meriam panjang,ロングキャノン,장거리 대포
+,LONG CANNON,Gun name (upper),,CAÑÓN LARGO,CANHÃO LONGO,CANON LONG,LANGROHRKANONE,CANNONE LUNGO,DŁUGIE DZIAŁO,UZUN TOP,MERIAM PANJANG,ロングキャノン,장거리 대포
+,Auto cannon,Gun name,,Cañón automático,Canhão automático,Canon automatique,Maschinenkanone,Cannone automatico,Działo automatyczne,Otomatik top,Meriam otomatis,オートキャノン,자동 대포
+,AUTO CANNON,Gun name (upper),,CAÑÓN AUTOMÁTICO,CANHÃO AUTOMÁTICO,CANON AUTOMATIQUE,MASCHINENKANONE,CANNONE AUTOMATICO,DZIAŁO AUTOMATYCZNE,OTOMATİK TOP,MERIAM OTOMATIS,オートキャノン,자동 대포
+,Rocket rack,Gun name,,Batería de cohetes,Bateria de foguetes,Batterie de roquettes,Raketenbatterie,Batteria di razzi,Bateria rakiet,Roket bataryası,Rak roket,ロケットラック,로켓 발사대
+,ROCKET RACK,Gun name (upper),,BATERÍA DE COHETES,BATERIA DE FOGUETES,BATTERIE DE ROQUETTES,RAKETENBATTERIE,BATTERIA DI RAZZI,BATERIA RAKIET,ROKET BATARYASI,RAK ROKET,ロケットラック,로켓 발사대
+,Missile silo,Gun name,,Silo de misiles,Silo de mísseis,Silo à missiles,Raketensilo,Silo missilistico,Silos rakietowy,Füze silosu,Silo misil,ミサイルサイロ,미사일 사일로
+,MISSILE SILO,Gun name (upper),,SILO DE MISILES,SILO DE MÍSSEIS,SILO À MISSILES,RAKETENSILO,SILO MISSILISTICO,SILOS RAKIETOWY,FÜZE SİLOSU,SILO MISIL,ミサイルサイロ,미사일 사일로
+,Upgrade: {1:translate} ({2:int}),Prompt on a gun; the name of the next one and what it costs,Upgrade: Twin guns (120),Mejorar: {1:translate} ({2:int}),Melhorar: {1:translate} ({2:int}),Améliorer : {1:translate} ({2:int}),Ausbauen: {1:translate} ({2:int}),Potenzia: {1:translate} ({2:int}),Ulepsz: {1:translate} ({2:int}),Geliştir: {1:translate} ({2:int}),Tingkatkan: {1:translate} ({2:int}),強化：{1:translate}（{2:int}）,강화: {1:translate} ({2:int})

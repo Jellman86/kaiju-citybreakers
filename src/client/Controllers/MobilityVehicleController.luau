@@ -74,14 +74,12 @@ function MobilityVehicleController:_bind()
 			label = "GO",
 			kind = "Axis",
 			pad = { KEY.ButtonR2 },
-			quiet = true,
 		})
 		table.insert(actions, {
 			id = "back",
-			label = "BACK",
+			label = "BRAKE",
 			kind = "Axis",
 			pad = { KEY.ButtonL2 },
-			quiet = true,
 		})
 	end
 	table.insert(actions, {
@@ -111,6 +109,7 @@ function MobilityVehicleController:_unbind()
 		self._pad = nil
 	end
 	self._reversing = false
+	Driving.SetRacing(false)
 	if self._piloting then
 		self._piloting = false
 		PilotedVehicle.End()
@@ -127,11 +126,19 @@ function MobilityVehicleController:_read(): (number, number, number)
 	local stick = Driving.Stick(pad, seat)
 	local climb = (if pad:IsDown("up") then 1 else 0) - (if pad:IsDown("down") then 1 else 0)
 	local trigger = (tonumber(pad:Value("go")) or 0) - (tonumber(pad:Value("back")) or 0)
-	if math.abs(trigger) > 0.05 then
+	local racing = math.abs(trigger) > 0.05
+	Driving.SetRacing(racing)
+	if racing then
 		return trigger, stick.X, climb
 	end
-	local throttle, steer, reversing =
-		Driving.Steer(stick, seat.CFrame.LookVector, self._reversing, self._kind ~= "ArcadeHeli")
+	local wheels = self._kind ~= "ArcadeHeli"
+	local throttle, steer, reversing = Driving.Steer(
+		stick,
+		seat.CFrame.LookVector,
+		self._reversing,
+		wheels,
+		if wheels then 0.5 else nil
+	)
 	self._reversing = reversing
 	return throttle, steer, climb
 end
