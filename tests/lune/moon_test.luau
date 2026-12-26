@@ -114,6 +114,24 @@ test("four cities with everything they need, and towns to eat first", function()
 	assert(towns >= 4, `{towns} towns`)
 end)
 
+test("the works at the back of a yard are the moon's own, and only there", function()
+	for _, city in plan.cities do
+		local works = plan.buildingById[`factory_{city.cityId}`]
+		if works then
+			local isMoon = WorldPlan.IsMoon(works.cframe.X)
+			assert(works.kind == if isMoon then "MoonFactory" else "Warehouse", works.id)
+			if isMoon then
+				-- What it was modelled for: assets/blender/props/moon.py.
+				assert((works.size - Vector3.new(74, 32, 34)).Magnitude < 0.01, works.id)
+				assert(works.material == "Metal" and works.health == 18)
+			end
+		end
+	end
+	for _, city in WorldPlan.CitiesOf(MOON) do
+		assert(plan.buildingById[`factory_{city.cityId}`], `{city.cityId} has no factory`)
+	end
+end)
+
 test("the ground falls away from the middle on every side", function()
 	local origin = WorldPlan.Moon.originX
 	local function around(reach: number): number

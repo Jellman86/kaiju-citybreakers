@@ -1658,7 +1658,8 @@ function AiKaijuService:_throwCar(
 		self._facing = facing.Unit
 	end
 	self._nextCarAt = now + CarryRules.AiCooldownSeconds * self._random:NextNumber(0.85, 1.3)
-	local kind = CarryRules.Cars[self._random:NextInteger(1, #CarryRules.Cars)]
+	local kinds = CarryRules.CarsOn(WorldPlan.RegionAt(car.X).id)
+	local kind = kinds[self._random:NextInteger(1, #kinds)]
 	self._busyUntil = now + self._combatService:AiCar(body.model, body.root, car, kind, getAim)
 	return true
 end

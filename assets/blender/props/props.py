@@ -12,9 +12,12 @@ the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures,
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
 a city's power station, SET=moonbase, moonwild, moonfleet and moonkin all there is on the moon
-(moon.py), SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
+(moon.py), SET=moonstreet its traffic, cargo and vehicle works, SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
 trees, stones, wrecks and anemones of the wild places, and SET=battery the guns of the cities, four
 kinds with three tiers each, each on a sheet of its own.
+
+A set with anything painted "livery" has that marked in the alpha of its colour map, which is
+what a SurfaceAppearance in TintMask mode goes by when the game gives a car a colour.
 
 One unit is one stud. Front is +Y here, which is -Z (LookVector) in the game.
 """
@@ -3768,7 +3771,7 @@ DENSITY = {"AutoCannonBarrel": 0.75, "AutoCannonCradle": 0.75, "AutoCannonDrum":
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moon.py")).read(), "moon.py", "exec"))
 
 
-def material(name):
+def material(name, what):
     color, under, rough, wear, dirt, kind = MATS[name]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -3870,6 +3873,19 @@ def material(name):
         groove = math_("SUBTRACT", 1.0, step(math_("PINGPONG", rounds, 0.5), 0.0, 0.2))
         height = math_("SUBTRACT", height, math_("MULTIPLY", groove, 1.5))
         c = mix(c, tuple(x * 0.4 for x in base[:3]) + (1,), math_("MULTIPLY", groove, 0.6))
+    if kind == "helmet":
+        # What a visor shows: the ground, and over it a bright sky. Painted, since nothing up there reflects.
+        lift = step(math_("ADD", up.outputs[2], math_("MULTIPLY", math_("SUBTRACT", big, 0.5), 0.3)), -0.12, 0.8)
+        c = mix(mix(rgb(under), tone(0.4), step(lift, 0.02, 0.4)), tone(1.0), step(lift, 0.35, 1.0))
+        c = mix(c, tuple(x * 0.12 for x in base[:3]) + (1,), grime)
+    if kind == "wire":
+        # Woven: two sets of strands that cross. Whoever made the mesh has counted the stitches.
+        seen = new("ShaderNodeAttribute"); seen.attribute_type, seen.attribute_name = "GEOMETRY", "around"
+        s = new("ShaderNodeSeparateXYZ"); link(seen.outputs["Vector"], s.inputs[0])
+        strands = [step(math_("PINGPONG", math_(how, s.outputs[1], s.outputs[0]), 0.5), 0.26, 0.36) for how in ("ADD", "SUBTRACT")]
+        strand = math_("MAXIMUM", *strands)
+        height = math_("ADD", height, math_("MULTIPLY", math_("ADD", *strands), 0.9))
+        c = mix(c, tuple(x * 0.12 for x in base[:3]) + (1,), math_("MULTIPLY", math_("SUBTRACT", 1.0, strand), 0.9))
     if kind == "cloud":
         height = math_("MULTIPLY", big, 1.4)
     if kind == "paint":
@@ -3881,9 +3897,14 @@ def material(name):
         r = math_("SUBTRACT", r, math_("MULTIPLY", rub, 0.12))
 
     final = new("ShaderNodeOutputMaterial")
-    if job == "C":
+    if what == "C":
         e = new("ShaderNodeEmission"); link(c, e.inputs[0]); link(e.outputs[0], final.inputs[0])
-    elif job == "R":
+    elif what == "mask":
+        # Where a car takes its colour: on the paint, and not where that has rubbed off.
+        e = new("ShaderNodeEmission"); link(e.outputs[0], final.inputs[0])
+        if name == "livery": link(math_("SUBTRACT", 1.0, rub), e.inputs[0])
+        else: e.inputs[0].default_value = (0, 0, 0, 1)
+    elif what == "R":
         e = new("ShaderNodeEmission"); link(r, e.inputs[0]); link(e.outputs[0], final.inputs[0])
     else:
         b = new("ShaderNodeBsdfDiffuse"); link(bump.outputs[0], b.inputs["Normal"]); link(b.outputs[0], final.inputs[0])
@@ -3944,22 +3965,8 @@ elif job in ("C", "N", "R"):
     bpy.ops.wm.open_mainfile(filepath=BLEND)
     scene = settings()
     scene.cycles.samples = 8 if job == "C" else 6
-    old = {m.name: m for m in bpy.data.materials}
-    fresh = {}
-    for name, m in old.items():
-        if name in MATS:
-            m.name = name + "_old"
-            fresh[name + "_old"] = material(name)
     bodies = finished()
-    image = bpy.data.images.new("bake", SIZE, SIZE, alpha=True, float_buffer=False)
-    image.generated_color = (0, 0, 0, 0)
-    if job != "C":
-        image.colorspace_settings.name = "Non-Color"
-    for m in fresh.values():
-        n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = image; m.node_tree.nodes.active = n
-    for ob in bodies:
-        for s in ob.material_slots:
-            s.material = fresh[s.material.name]
+    painted = [(s, s.material.name) for ob in bodies for s in ob.material_slots]
     for ob in bpy.data.objects:
         ob.hide_render = ob not in bodies
     # Each on its own spot, so they do not shade each other.
@@ -3969,28 +3976,47 @@ elif job in ("C", "N", "R"):
         ob.location = (at + reach, 0, 0)
         at += 2 * reach
     scene.render.bake.margin = 0
-    for i, ob in enumerate(bodies):
-        for x in bpy.data.objects:
-            x.select_set(x == ob)
-        bpy.context.view_layer.objects.active = ob
-        scene.render.bake.use_clear = i == 0
-        bpy.ops.object.bake(type="NORMAL" if job == "N" else "EMIT")
-        say(job, ob.name)
-    # Colour is spread past the edges here: Blender does it one prop at a time, over its neighbours.
     import numpy as np
-    data = np.empty(SIZE * SIZE * 4, np.float32); image.pixels.foreach_get(data); data = data.reshape(SIZE, SIZE, 4)
-    have = data[..., 3] > 0.5
-    say("covered", f"{have.mean():.0%}")
-    flat = data[have].mean(0)
-    for _ in range(10):
-        for step in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            near = np.roll(have, step, (0, 1)) & ~have
-            data[near] = np.roll(data, step, (0, 1))[near]
-            have = have | near
-    data[~have] = flat
-    data[..., 3] = 1
-    final = bpy.data.images.new("final", SIZE, SIZE, alpha=False)
-    final.colorspace_settings.name = image.colorspace_settings.name
+
+    def baked(what):
+        image = bpy.data.images.new("bake", SIZE, SIZE, alpha=True, float_buffer=False)
+        image.generated_color = (0, 0, 0, 0)
+        if what != "C":
+            image.colorspace_settings.name = "Non-Color"
+        fresh = {}
+        for slot, name in painted:
+            if name not in fresh:
+                m = fresh[name] = material(name, what)
+                n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = image; m.node_tree.nodes.active = n
+            slot.material = fresh[name]
+        for i, ob in enumerate(bodies):
+            for x in bpy.data.objects:
+                x.select_set(x == ob)
+            bpy.context.view_layer.objects.active = ob
+            scene.render.bake.use_clear = i == 0
+            bpy.ops.object.bake(type="NORMAL" if what == "N" else "EMIT")
+            say(what, ob.name)
+        # Colour is spread past the edges here: Blender does it one prop at a time, over its neighbours.
+        data = np.empty(SIZE * SIZE * 4, np.float32); image.pixels.foreach_get(data); data = data.reshape(SIZE, SIZE, 4)
+        have = data[..., 3] > 0.5
+        say("covered", f"{have.mean():.0%}")
+        flat = data[have].mean(0)
+        for _ in range(10):
+            for step in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                near = np.roll(have, step, (0, 1)) & ~have
+                data[near] = np.roll(data, step, (0, 1))[near]
+                have = have | near
+        data[~have] = flat
+        data[..., 3] = 1
+        return data
+
+    data = baked(job)
+    masked = job == "C" and any(name == "livery" for _, name in painted)
+    if masked:
+        # Never quite nothing: some tools throw away the colour of a pixel that is.
+        data[..., 3] = 0.03 + 0.97 * baked("mask")[..., 0]
+    final = bpy.data.images.new("final", SIZE, SIZE, alpha=masked)
+    final.colorspace_settings.name = "sRGB" if job == "C" else "Non-Color"
     final.pixels.foreach_set(data.ravel())
     final.filepath_raw, final.file_format = os.path.join(out, f"{TITLE}_{job}.png"), "PNG"
     final.save()
@@ -4005,8 +4031,16 @@ else:
     def tex(kind, data=True):
         n = t.nodes.new("ShaderNodeTexImage")
         n.image = bpy.data.images.load(os.path.join(out, f"{TITLE}_{kind}.png"))
+        n.image.alpha_mode = "CHANNEL_PACKED"
         if data:
             n.image.colorspace_settings.name = "Non-Color"
+        elif job == "shots" and n.image.depth == 32:
+            # Painted the way the game does it: the object's colour, where the alpha says so.
+            tint = t.nodes.new("ShaderNodeMix"); tint.data_type, tint.blend_type = "RGBA", "MULTIPLY"
+            own = t.nodes.new("ShaderNodeObjectInfo")
+            for a, b in ((n.outputs[1], tint.inputs[0]), (n.outputs[0], tint.inputs[6]), (own.outputs["Color"], tint.inputs[7])):
+                t.links.new(a, b)
+            return tint.outputs[2]
         return n.outputs[0]
 
     t.links.new(tex("C", False), bsdf.inputs["Base Color"])
@@ -4073,13 +4107,13 @@ else:
             places["DeerLeg"] += [(x + u * math.cos(t) - v * math.sin(t), y + u * math.sin(t) + v * math.cos(t), 4.3, 1, a) for u in (-0.6, 0.6) for v in (1.6, -2.2)]
         for ob in list(everything):
             spots = places[ob.name.split("_")[0]]
-            if isinstance(spots, list):
-                for spot in spots[1:]:
-                    twin = ob.copy(); scene.collection.objects.link(twin)
-                    twin.location, twin.scale, twin.rotation_euler = spot[:3], (spot[3],) * 3, (0, 0, math.radians(spot[4]))
-                spots = spots[0]
-            x, y, z, k, turn = spots
-            ob.location, ob.scale, ob.rotation_euler = (x, y, z), (k, k, k), (0, 0, math.radians(turn))
+            spots = spots if isinstance(spots, list) else [spots]
+            for spot in spots:
+                twin = ob if spot is spots[0] else ob.copy()
+                if twin is not ob:
+                    scene.collection.objects.link(twin)
+                twin.location, twin.scale, twin.rotation_euler = spot[:3], (spot[3],) * 3, (0, 0, math.radians(spot[4]))
+                twin.color = rgb("%02x%02x%02x" % PAINTS[spot[5]]) if len(spot) > 5 else (1, 1, 1, 1)
         ground = bpy.data.meshes.new("g"); ground.from_pydata([(-300, -300, 0), (300, -300, 0), (300, 300, 0), (-300, 300, 0)], [], [(0, 1, 2, 3)])
         scene.collection.objects.link(bpy.data.objects.new("g", ground))
         cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); cam.data.lens = 40; scene.collection.objects.link(cam); scene.camera = cam

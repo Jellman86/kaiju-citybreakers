@@ -7,11 +7,19 @@ local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CrumpleRules = require(ReplicatedStorage.Shared.CrumpleRules)
 
 -- A prop with no texture is painted by its part colour. `bent` is the same mesh hung
 -- on the bones that CrumpleRules moves, made by assets/studio/bend_cars.luau.
-export type Definition = { mesh: string, bent: string?, texture: string, size: Vector3 }
+export type Definition = {
+	mesh: string,
+	bent: string?,
+	texture: string,
+	size: Vector3,
+	-- Drawn in its place for as long as it has no mesh of its own.
+	standIn: string?,
+}
 
 local PropKit = {}
 
@@ -108,24 +116,184 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "",
 		size = Vector3.new(8, 8.06, 20.12),
 	},
+	-- The moon's, modelled in Blender: the `moonstreet` set of assets/blender/props/moon.py.
+	-- TODO(upload): put the ids in `mesh`, and in `bent` what bend_cars.luau prints. Until
+	-- then the city on Earth lends them its own.
+	MoonBuggy = {
+		mesh = "",
+		bent = "",
+		texture = "",
+		size = Vector3.new(6.955, 6.269, 10.399),
+		standIn = "Hatchback",
+	},
+	MoonCab = {
+		mesh = "",
+		bent = "",
+		texture = "",
+		size = Vector3.new(5.786, 6.015, 8.57),
+		standIn = "Taxi",
+	},
+	MoonHauler = {
+		mesh = "",
+		bent = "",
+		texture = "",
+		size = Vector3.new(6.784, 7.36, 11.974),
+		standIn = "Pickup",
+	},
+	MoonTruck = {
+		mesh = "",
+		bent = "",
+		texture = "",
+		size = Vector3.new(7.4, 8.671, 12.6),
+		standIn = "RedTruck",
+	},
+	MoonBus = {
+		mesh = "",
+		bent = "",
+		texture = "",
+		size = Vector3.new(9, 8.3, 31.424),
+		standIn = "Bus",
+	},
+	MoonCargo = {
+		mesh = "",
+		texture = "",
+		size = Vector3.new(8, 8.06, 20.12),
+		standIn = "Container",
+	},
 }
+
+-- What the moon's are painted. White is how they were made.
+local PAINTS: { [string]: Color3 } = {
+	Mango = Color3.fromRGB(255, 146, 62),
+	Lagoon = Color3.fromRGB(104, 204, 214),
+	Berry = Color3.fromRGB(226, 112, 146),
+}
+local EARTH_CARGO = table.freeze({ "Container" }) :: { string }
+local MOON_CARGO = table.freeze({
+	"MoonCargo",
+	"MoonCargoMango",
+	"MoonCargoLagoon",
+	"MoonCargoBerry",
+}) :: { string }
+-- "MoonCabMango" is a MoonCab in that colour.
+local PAINTED: { [string]: { plain: string, colour: Color3 } } = {}
+for name, definition in DEFINITIONS do
+	if definition.standIn then
+		for paint, colour in PAINTS do
+			PAINTED[name .. paint] = { plain = name, colour = colour }
+		end
+	end
+end
+
+-- What is stacked in the yards of a map.
+function PropKit.CargoOn(mapId: string): { string }
+	return if mapId == "moon" then MOON_CARGO else EARTH_CARGO
+end
+
+-- All that the streets, yards and parks of a map are drawn with. What belongs to the
+-- other maps is not loaded, for the sake of an iPad's memory.
+function PropKit.NamesOn(mapId: string): { string }
+	local names = if mapId == "moon"
+		then { "Broadleaf", "Maple" }
+		else { "Broadleaf", "Maple", "Pine", "Palm" }
+	for _, more in { CarryRules.CarsOn(mapId), PropKit.CargoOn(mapId) } do
+		table.move(more, 1, #more, #names + 1, names)
+	end
+	return names
+end
+
+-- The moon's all share the sheet of their factory. A script in the game cannot make one,
+-- so theirs is copied from there.
+local SHEET_OWNER = "MoonFactory"
+
+local function moonSheet(): SurfaceAppearance?
+	local props = ReplicatedStorage:FindFirstChild("Props")
+	local owner = props and props:FindFirstChild(SHEET_OWNER)
+	return owner and owner:FindFirstChildOfClass("SurfaceAppearance")
+end
 
 local templates = {} :: { [string]: MeshPart }
 local bendable = {} :: { [string]: MeshPart }
 local loading = {} :: { [string]: boolean }
+-- By mesh. Four paints of one car should not each wait for what is not coming.
+local broken = {} :: { [string]: boolean }
 
+-- What is really drawn for a name, which may be painted or waiting for its mesh.
 function PropKit.GetDefinition(name: string): Definition?
-	return DEFINITIONS[name]
+	local painted = PAINTED[name]
+	local definition = DEFINITIONS[if painted then painted.plain else name]
+	if definition and definition.standIn and (definition.mesh == "" or not moonSheet()) then
+		return DEFINITIONS[definition.standIn]
+	end
+	return definition
 end
 
-function PropKit.TextureIds(): { string }
+-- Those of the props named, for a loading screen to wait for.
+function PropKit.TextureIds(names: { string }): { string }
 	local ids = {}
-	for _, definition in DEFINITIONS do
-		if definition.texture ~= "" then
-			table.insert(ids, definition.texture)
+	for _, name in names do
+		local definition = PropKit.GetDefinition(name)
+		local texture = if definition then definition.texture else ""
+		if texture ~= "" and not table.find(ids, texture) then
+			table.insert(ids, texture)
 		end
 	end
 	return ids
+end
+
+local function dress(part: MeshPart, name: string, definition: Definition)
+	part.Name = name
+	part.TextureID = definition.texture
+	part.Size = definition.size
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	local source = if definition.standIn then moonSheet() else nil
+	if source then
+		local sheet = source:Clone()
+		-- The sheet says how much paint there is where, and this what colour it is.
+		sheet.AlphaMode = Enum.AlphaMode.TintMask
+		sheet.Color = Color3.new(1, 1, 1)
+		sheet.Parent = part
+	end
+end
+
+-- Yields. Nil when the mesh cannot be had, which has been said in the log.
+local function fetch(name: string, mesh: string, definition: Definition, trouble: string): MeshPart?
+	if broken[mesh] then
+		return nil
+	end
+	for attempt = 1, 3 do
+		local succeeded, result = pcall(function()
+			return AssetService:CreateMeshPartAsync(Content.fromUri(mesh), {
+				CollisionFidelity = Enum.CollisionFidelity.Box,
+				RenderFidelity = Enum.RenderFidelity.Automatic,
+			})
+		end)
+		if succeeded then
+			local part = result :: MeshPart
+			dress(part, name, definition)
+			return part
+		elseif attempt == 3 then
+			broken[mesh] = true
+			warn(`[PropKit] {name} {trouble}: {result}`)
+		else
+			task.wait(attempt)
+		end
+	end
+	return nil
+end
+
+-- The same again in another colour.
+local function repaint(plain: MeshPart, name: string): MeshPart
+	local part = plain:Clone()
+	part.Name = name
+	local sheet = part:FindFirstChildOfClass("SurfaceAppearance")
+	if sheet then
+		sheet.Color = PAINTED[name].colour
+	end
+	return part
 end
 
 -- Yields. Returns nil when the asset cannot load so callers can fall back.
@@ -133,7 +301,15 @@ function PropKit.Load(name: string): MeshPart?
 	if templates[name] then
 		return templates[name]
 	end
-	local definition = DEFINITIONS[name]
+	local painted = PAINTED[name]
+	if painted then
+		local plain = PropKit.Load(painted.plain)
+		if plain and not templates[name] then
+			templates[name] = repaint(plain, name)
+		end
+		return templates[name]
+	end
+	local definition = PropKit.GetDefinition(name)
 	if not definition then
 		return nil
 	end
@@ -144,37 +320,25 @@ function PropKit.Load(name: string): MeshPart?
 		return templates[name]
 	end
 	loading[name] = true
-	for attempt = 1, 3 do
-		local succeeded, result = pcall(function()
-			return AssetService:CreateMeshPartAsync(Content.fromUri(definition.mesh), {
-				CollisionFidelity = Enum.CollisionFidelity.Box,
-				RenderFidelity = Enum.RenderFidelity.Automatic,
-			})
-		end)
-		if succeeded then
-			local part = result :: MeshPart
-			part.Name = name
-			part.TextureID = definition.texture
-			part.Size = definition.size
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanTouch = false
-			part.CanQuery = false
-			templates[name] = part
-			break
-		elseif attempt == 3 then
-			warn(`[PropKit] {name} is unavailable: {result}`)
-		else
-			task.wait(attempt)
-		end
+	local part = fetch(name, definition.mesh, definition, "is unavailable")
+	if part then
+		templates[name] = part
 	end
 	loading[name] = nil
 	return templates[name]
 end
 
-function PropKit.LoadAll()
-	for name in DEFINITIONS do
-		task.spawn(PropKit.Load, name)
+-- Yields until every one of them is here, or cannot be had.
+function PropKit.LoadEach(names: { string })
+	local waiting = #names
+	for _, name in names do
+		task.spawn(function()
+			PropKit.Load(name)
+			waiting -= 1
+		end)
+	end
+	while waiting > 0 do
+		task.wait()
 	end
 end
 
@@ -193,37 +357,29 @@ end
 
 -- Yields. The kind that can crumple; without it a wreck is only squashed flat.
 function PropKit.LoadBent(name: string)
-	local definition = DEFINITIONS[name]
-	local mesh = definition and definition.bent
-	if not mesh or bendable[name] then
+	if bendable[name] then
 		return
 	end
-	for attempt = 1, 3 do
-		local succeeded, result = pcall(function()
-			return AssetService:CreateMeshPartAsync(Content.fromUri(mesh), {
-				CollisionFidelity = Enum.CollisionFidelity.Box,
-				RenderFidelity = Enum.RenderFidelity.Automatic,
-			})
-		end)
-		if succeeded then
-			local part = result :: MeshPart
-			part.Name = name
-			part.TextureID = definition.texture
-			part.Size = definition.size
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanTouch = false
-			part.CanQuery = false
-			-- It takes the place of a car that is already on the screen, so everything
-			-- it is drawn with has to be here before it does.
-			ContentProvider:PreloadAsync({ part })
-			bendable[name] = part
-			return
-		elseif attempt == 3 then
-			warn(`[PropKit] {name} cannot crumple: {result}`)
-		else
-			task.wait(attempt)
+	local painted = PAINTED[name]
+	if painted then
+		PropKit.LoadBent(painted.plain)
+		local plain = bendable[painted.plain]
+		if plain then
+			bendable[name] = repaint(plain, name)
 		end
+		return
+	end
+	local definition = PropKit.GetDefinition(name)
+	local mesh = if definition then definition.bent else nil
+	if not definition or not mesh or mesh == "" then
+		return
+	end
+	local part = fetch(name, mesh, definition, "cannot crumple")
+	if part then
+		-- It takes the place of a car that is already on the screen, so everything
+		-- it is drawn with has to be here before it does.
+		ContentProvider:PreloadAsync({ part })
+		bendable[name] = part
 	end
 end
 
@@ -231,12 +387,13 @@ end
 -- not grow with the part, so they are put in for the size asked for.
 function PropKit.CloneBent(name: string, size: Vector3): MeshPart?
 	local template = bendable[name]
-	if not template then
+	local definition = PropKit.GetDefinition(name)
+	if not template or not definition then
 		return nil
 	end
 	local part = template:Clone()
 	part.Size = size
-	for _, joint in CrumpleRules.Joints(DEFINITIONS[name].size) do
+	for _, joint in CrumpleRules.Joints(definition.size) do
 		local bone = Instance.new("Bone")
 		bone.Name = joint.name
 		bone.CFrame = CFrame.new(size * joint.at)
