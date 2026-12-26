@@ -24,6 +24,7 @@ local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local Leap = require(script.Parent.Parent.Leap)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
@@ -126,6 +127,11 @@ function CombatController.new(
 	self._walkSpeed = nil :: number?
 	self._predictedSmash = nil :: number?
 	self._poser = KaijuPoser.new()
+	-- What was asked for in the air and needs both feet on the ground.
+	self._whenDown = nil :: (() -> ())?
+	self._leap = Leap.new(function()
+		self:_touchDown()
+	end)
 	self._pad = nil :: any
 	self._reticle = nil :: ScreenGui?
 	self._reticleConnection = nil :: RBXScriptConnection?
@@ -465,6 +471,40 @@ function CombatController:_charge()
 	end
 end
 
+function CombatController:_jump()
+	local character = player.Character
+	if not character or not PlayerRole.IsKaiju(player) then
+		return
+	end
+	local charging = self:_remaining("charge")
+		> combat.ChargeCooldownSeconds - combat.ChargeDurationSeconds
+	local busy = charging or self._beamSequence ~= nil or os.clock() < self._plantedUntil
+	if self._leap:Begin(character, busy) and not self:_isCarrying() then
+		self._poser:Play(character, "Leap")
+	end
+end
+
+function CombatController:_touchDown()
+	local character = player.Character
+	if character and character:GetAttribute("ClientPose") == "Leap" then
+		self._poser:Release()
+	end
+	local waiting = self._whenDown
+	self._whenDown = nil
+	if waiting then
+		waiting()
+	end
+end
+
+-- True if it is in the air, and will do this as soon as it is down.
+function CombatController:_waitsForGround(attack: () -> ()): boolean
+	if self._leap:IsUp() then
+		self._whenDown = attack
+		return true
+	end
+	return false
+end
+
 -- Slows the kaiju to a share of its walk while it is busy, then lets it go.
 function CombatController:_brace(share: number)
 	local character = player.Character
@@ -499,6 +539,11 @@ function CombatController:_plant(seconds: number)
 end
 
 function CombatController:_special()
+	if self:_waitsForGround(function()
+		self:_special()
+	end) then
+		return
+	end
 	if activeKind().special == "Barrage" then
 		self:_barrage()
 	else
@@ -654,6 +699,11 @@ function CombatController:_endBeam()
 end
 
 function CombatController:_power()
+	if self:_waitsForGround(function()
+		self:_power()
+	end) then
+		return
+	end
 	local power = activeKind().power
 	if power == "Quake" then
 		self:_quake()
@@ -791,6 +841,9 @@ end
 function CombatController:_car()
 	if self._carriedAt then
 		self:_throwCar()
+		return
+	end
+	if self._leap:IsUp() then
 		return
 	end
 	local character = player.Character
@@ -1001,6 +1054,16 @@ function CombatController:_bind()
 			end,
 		},
 		{
+			id = "jump",
+			label = "JUMP",
+			keys = { KEY.Space },
+			pad = { KEY.ButtonA },
+			color = color.Exit,
+			pressed = function()
+				self:_jump()
+			end,
+		},
+		{
 			id = "charge",
 			label = "CHARGE",
 			keys = { KEY.Q, KEY.LeftShift },
@@ -1074,6 +1137,8 @@ end
 
 function CombatController:_unbind()
 	self._predictedSmash = nil
+	self._whenDown = nil
+	self._leap:Reset()
 	self:_endBeam()
 	if self._carriedAt and player.Character then
 		CarryVisual.Drop(player.Character)
@@ -1228,6 +1293,8 @@ function CombatController:Start()
 		player.CharacterAdded:Connect(function()
 			self._walkSpeed = nil
 			self._carriedAt = nil
+			self._whenDown = nil
+			self._leap:Reset()
 			self:_endBeam()
 		end)
 	)
@@ -1248,6 +1315,7 @@ function CombatController:Destroy()
 	self:_unbind()
 	self._beamVisual:Destroy()
 	self._poser:Destroy()
+	self._leap:Destroy()
 	for _, connection in self._connections do
 		connection:Disconnect()
 	end

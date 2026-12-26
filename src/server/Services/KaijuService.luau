@@ -568,8 +568,8 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		humanoid.MaxHealth = self:GetStartingKaijuHealth()
 		humanoid.BreakJointsOnDeath = false
 		humanoid.WalkSpeed = Config.StarterKaiju.WalkSpeed * kind.speed
-		-- Roblox will not lift a character this size off the ground. With no jump at
-		-- all it also takes away its touch button, and the attacks move in there.
+		-- Roblox's own jump does not lift a character this size. The kaiju has one of
+		-- ours, and with none here its dead button is gone from touch screens as well.
 		humanoid.JumpPower = 0
 		humanoid.JumpHeight = 0
 		humanoid.CameraOffset =

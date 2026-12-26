@@ -35,7 +35,7 @@ local AUTO_PICK_SECONDS = 25
 -- How long the cards stay up when somebody only wants to see what is coming.
 local PEEK_SECONDS = 12
 -- How far the attack buttons come in from the right edge of a phone.
-local COMPACT_BUTTONS = 196
+local COMPACT_BUTTONS = 210
 local PICK_KEYS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.One] = 1,
 	[Enum.KeyCode.Two] = 2,
@@ -64,6 +64,10 @@ local function parseIds(raw: any): { string }
 	end
 	return out
 end
+
+local METER_WIDTH, METER_MINIMUM = 268, 180
+-- Of the round's bar in the middle of the top edge.
+local TOP_BAR_WIDTH = 580
 
 local EvolutionController = {}
 EvolutionController.__index = EvolutionController
@@ -110,7 +114,7 @@ function EvolutionController:Start()
 	meter.AutoButtonColor = false
 	meter.AnchorPoint = Vector2.new(0, 1)
 	meter.Position = UDim2.new(0, 12, 1, -16)
-	meter.Size = UDim2.fromOffset(268, 44)
+	meter.Size = UDim2.fromOffset(METER_WIDTH, 44)
 	meter.BackgroundColor3 = COLOR_BG
 	meter.BackgroundTransparency = 0.16
 	meter.BorderSizePixel = 0
@@ -194,6 +198,14 @@ function EvolutionController:Start()
 		local top = if HudScale.IsCompact() then 50 else 6
 		meter.AnchorPoint = Vector2.new(0, if touch then 0 else 1)
 		meter.Position = if touch then UDim2.fromOffset(12, top) else UDim2.new(0, 12, 1, -16)
+		-- An iPad leaves it less room beside that bar than a phone or a monitor does.
+		local beside = (gui.AbsoluteSize.X - TOP_BAR_WIDTH) / 2 - 12 - 8
+		meter.Size = UDim2.fromOffset(
+			if touch and not HudScale.IsCompact()
+				then math.clamp(beside, METER_MINIMUM, METER_WIDTH)
+				else METER_WIDTH,
+			44
+		)
 		pickerScale.Scale = HudScale.Get(0.72)
 		if touch and HudScale.IsCompact() then
 			-- Left of the attack buttons, which reach this high on a phone.

@@ -62,10 +62,12 @@ On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, P
 | Move and look | `WASD`, mouse look, scroll wheel zoom | Left stick move, right stick look | Left thumbstick, drag view |
 | Interact (boards, shops, vehicles, guns) | `E` (`U` to upgrade a gun) | `X` / `Square` (`Y` / `Triangle` to upgrade) | Tap prompt button |
 | Kaiju Smash | Left click or `E` | `RT` / `R2` | `SMASH` |
+| Kaiju Jump | `Space` | `A` / `Cross` | `JUMP` |
 | Kaiju Charge | `Q` or `Shift` | `LT` / `L2` or `B` / `Circle` | `CHARGE` |
 | Kaiju Special (Beam / Rocks) | `R` or right click | `X` / `Square` | `BEAM` / `ROCKS` |
-| Kaiju Power (Thunder / Quake / Whirlpool) | `F` | `RB` / `R1` or `Y` / `Triangle` | `THUNDER` / `QUAKE` / `WHIRLPOOL` |
+| Kaiju Power (Thunder / Quake / Whirlpool) | `F` | `RB` / `R1` | `THUNDER` / `QUAKE` / `WHIRLPOOL` |
 | Kaiju Call pack | `G` | `LB` / `L1` | `PACK` |
+| Kaiju Grab and throw a car | `T` (left click also throws) | `Y` / `Triangle` (`RT` / `R2` also throws) | `GRAB CAR` / `THROW` |
 | Kaiju Pick evolution | `1`, `2`, `3` | D-pad left, down, right | Tap card |
 | Commander Fire (on foot, vehicle, or gun) | Left click or `F` | `RT` / `R2` | `FIRE` |
 | Commander Careful aim (on foot) | Hold right click | Hold `LT` / `L2` | Drag view |

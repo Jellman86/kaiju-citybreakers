@@ -16,6 +16,7 @@ local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -83,6 +84,9 @@ type Crossing = {
 	done: number,
 }
 
+-- `fall` is the fastest it has come down since it was last on the ground.
+type Track = { position: Vector3, travelled: number, fall: number }
+
 local CityDecorController = {}
 CityDecorController.__index = CityDecorController
 
@@ -95,6 +99,8 @@ local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
 local CRUSH_RADIUS = 19
+-- How fast a kaiju's body moves up or down when it is over the street, not on it.
+local OVERHEAD_SPEED = 20
 local PANIC_RADIUS = 170
 local PANIC_SPEED = 2.1
 local VEHICLE_RADIUS = 6.5
@@ -188,7 +194,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._faded = {} :: { [BasePart]: boolean }
 	self._fadeClock = 0
 	self._vehiclePositions = {} :: { [Model]: Vector3 }
-	self._footsteps = {} :: { [Model]: { position: Vector3, travelled: number } }
+	self._footsteps = {} :: { [Model]: Track }
 	return self
 end
 
@@ -1140,12 +1146,16 @@ function CityDecorController:_crushStep()
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if character and root and root:IsA("BasePart") and humanoid then
 		local position = root.Position
+		local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+		local rising = root.AssemblyLinearVelocity.Y
+		local overhead = not grounded and math.abs(rising) > OVERHEAD_SPEED
 		if Realm.IsDeep() then
 			DeepScene.Trample(position)
 		end
 		for chunk in self._active do
 			if
 				#chunk.props > 0
+				and not overhead
 				and ((chunk.center - position) * Vector3.new(1, 0, 1)).Magnitude
 					< chunk.reach + 60
 			then
@@ -1162,6 +1172,7 @@ function CityDecorController:_crushStep()
 		for _, car in self._cars do
 			if
 				not car.wrecked
+				and not overhead
 				and ((car.part.Position - position) * Vector3.new(1, 0, 1)).Magnitude
 					< CRUSH_RADIUS
 			then
@@ -1185,15 +1196,19 @@ function CityDecorController:_crushStep()
 		-- Footfalls: one heavy beat per stride.
 		local track = self._footsteps[character]
 		if not track then
-			track = { position = position, travelled = 0 }
+			track = { position = position, travelled = 0, fall = 0 }
 			self._footsteps[character] = track
 		end
-		local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+		local ground = position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
+		if LeapRules.IsLanding(track.fall, grounded) then
+			track.travelled = 0
+			CombatVisuals.Land(ground, humanoid.FloorMaterial == Enum.Material.Water)
+		end
+		track.fall = if grounded then 0 else math.max(track.fall, -rising)
 		track.travelled += ((position - track.position) * Vector3.new(1, 0, 1)).Magnitude
 		track.position = position
 		if grounded and track.travelled > 27 then
 			track.travelled = 0
-			local ground = position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
 			CameraShake.AddAt(ground, 0.24, 420)
 			Sfx.Play(
 				if humanoid.FloorMaterial == Enum.Material.Water or ground.Y < -3

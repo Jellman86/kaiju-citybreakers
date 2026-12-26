@@ -633,3 +633,11 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **A rocket launcher and a machine gun, not two machine guns.** With two machine guns, Tecton's rocks broke one from 300 studs before it had fired. A machine gun reaches 260 studs, a rocket launcher 420.
 - **They belong to the city from the start.** Nobody claims them, they pay nothing for being claimed and do not count towards the three guns a commander is told to take. They can be used, repaired, rebuilt and upgraded like any other, and stay at tier 1 in cities the computer runs.
 - **Provisional.** Measures: how long after the start the first station is hit and falls, with human kaiju; and whether a commander ever says there was no time to do anything. Under 45 seconds to the first blow in a good share of rounds would mean the station needs more than two guns.
+
+## 2026-12-26 — The kaiju gets a jump that works
+
+- **Basis:** a family playtest on version 32: "You can't jump on tablet for some reason on the kaiju." Version 31 had taken away a touch button that did nothing. Players still expect a jump, so taking the button away was the wrong answer. This replaces that decision.
+- **About 38 studs, 1.2 seconds in the air.** It is meant to feel heavy and to get over rubble, trees and low houses, not onto towers. It is no faster than walking.
+- **Landing does no damage.** Smash and quake are the attacks; a third for nothing would make jumping up and down the best way to play. This is a design belief, not a finding.
+- **Attacks that need both feet on the ground wait for the landing** and then go off by themselves, so a press is never lost.
+- **Provisional.** Measures: whether players ask for damage on landing, how often a kaiju ends up somewhere it cannot walk out of (none in 33 scripted jumps), and whether anybody presses JUMP when they mean SMASH.

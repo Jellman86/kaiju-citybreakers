@@ -587,6 +587,28 @@ function CombatVisuals.GroundShock(character: Model?, position: Vector3)
 	end
 end
 
+-- A kaiju coming down on its feet. Dust and noise only: it is not an attack, so it has
+-- none of the light they do.
+function CombatVisuals.Land(ground: Vector3, inWater: boolean)
+	CameraShake.AddAt(ground, 0.5, 520)
+	Sfx.Play("Footstep", ground)
+	if inWater or ground.Y < -3 then
+		Sfx.Play("Splash", ground)
+	else
+		Sfx.Play("BoulderHit", ground)
+		fling(ground + Vector3.new(0, 2, 0), 8, 44, 2.4, Color3.fromRGB(116, 98, 82))
+	end
+	DustPool.Burst(CFrame.new(ground + Vector3.new(0, 1, 0)), {
+		count = 26,
+		size = 15,
+		speed = 38,
+		lifetime = 1.7,
+		color = Color3.fromRGB(168, 158, 142),
+		area = Vector3.new(20, 1, 20),
+		opacity = 0.55,
+	})
+end
+
 -- Bits of machine, thrown a long way.
 function CombatVisuals.Scrap(
 	center: Vector3,

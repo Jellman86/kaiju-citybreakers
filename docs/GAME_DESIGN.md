@@ -62,7 +62,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 1. **Reveal (7s):** who the kaiju is, which kaiju it is, and the city each commander defends (`Config.Round.RevealSeconds = 7`).
 2. **In-Round HUD:**
    - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk).
-   - *Kaiju HUD:* Bio-Energy meter, Smash / Charge / Special (Beam or Rocks) / Power (Thunder, Quake, or Whirlpool) / Pack controls, and a flashing **Evolution Upgrade** 3-card quick picker (`1`/`2`/`3`, D-pad, or tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
+   - *Kaiju HUD:* Bio-Energy meter, Smash / Jump / Charge / Special (Beam or Rocks) / Power (Thunder, Quake, or Whirlpool) / Pack controls, and a flashing **Evolution Upgrade** 3-card quick picker (`1`/`2`/`3`, D-pad, or tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
    - *Commander HUD:* Personal Points, **Turret Build Tray** (Machine Gun / Minigun / Cannon / Rocket with cost + ground/rooftop ghost preview), **Unit Order** toggle (`Defend` / `Strike`), **Tactical Map** toggle (`N` / D-pad up), jetpack fuel and weapon indicator, and contextual unit pilot controls (`FIRE`, `MISSILES`, `UP`/`DOWN`, `GET OUT`).
    - *Aiming:* everybody aims with a crosshair in the middle of the view. Commanders are seen over the shoulder, and hold L2, LT or right mouse for careful aim.
    - *Controls:* only the buttons of the device in use are ever drawn.

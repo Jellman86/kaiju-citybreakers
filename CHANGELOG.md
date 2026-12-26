@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The kaiju can jump.** JUMP on a touch screen, Cross or A on a controller, Space on a keyboard. It crouches, leaps about 38 studs and lands with dust and a thud that everybody near feels. A thunderclap, quake, whirlpool, beam or rock throw asked for in the air goes off as it lands; it can smash, charge and throw a car on the way. Landing on something does no extra damage.
 - **Wild places: a reason not to walk straight at a core.** Each map has three: Whispering Wood with its deer, Mirror Lake and Old Stones on Storm Island, and Coral Gardens, Sunken Fleet and Jelly Garden in The Deep. About every two minutes one of them wakes. Everybody is told, it lights up, and it shows on the map, in the world and on the goal card. The first wakes while the cities are still behind their opening shields.
   - A kaiju that stands in the ring for five seconds is home: it heals 18% of its health, gains 60 energy, and a free pack comes up around it, more grown than its own would be. Nothing there can be broken.
   - Commanders who hold the ring for eleven seconds calm it first. Whoever held it gets 500 points and the rest of the team 200. They cannot get on with it while the kaiju is close.
@@ -42,7 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Commanders were pushed about by something unseen around a walking kaiju,** up to 100 studs from it. A part of the kaiju's body was ten times its size on players' own devices. This was also in version 30.
 - A label at the edge of the screen could lie on top of the list of controls, or under the evolution cards.
 - On a touch screen the evolution cards covered the goal card, and on a phone the PACK button lay on the third card.
-- On a touch screen the kaiju had a jump button that did nothing, in the best place for a thumb. It is gone, and SMASH has moved there.
+- **The kaiju could not jump on any device.** Roblox does not lift a body that size, and on a touch screen its jump button did nothing. The kaiju has a jump of its own now (see Added), and SMASH has the place of the dead button.
+- On an iPad the kaiju's EVOLVE panel lay over the end of the bar along the top.
 - A gun could be upgraded, and so gain health, while the kaiju was hitting it, and could still be repaired after the round was over.
 - The gun sights stayed on screen while a commander was down.
 - With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.

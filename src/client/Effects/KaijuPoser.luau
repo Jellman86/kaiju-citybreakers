@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 
 -- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
 -- Arms are written for the right side and mirrored for the left.
@@ -46,6 +47,7 @@ export type ClipName =
 	| "TossRight"
 	| "Grab"
 	| "Hurl"
+	| "Leap"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -283,6 +285,28 @@ local CLIPS: { [string]: Clip } = {
 				ease = smooth,
 			},
 			{ at = 0.8, pose = REST, ease = smooth },
+		},
+	},
+	-- Sinks, throws its arms up, hangs like that, and folds as its feet hit the street.
+	Leap = {
+		holdAt = 0.32,
+		keys = {
+			{
+				at = LeapRules.CrouchSeconds,
+				pose = pose(v3(-26, 0, 0), v3(22, 0, 0), v3(-34, 0, 16), v3(26, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = 0.32,
+				pose = pose(v3(10, 0, 0), v3(2, 0, 0), v3(92, 0, 46), v3(30, 0, 0)),
+				ease = easeOut,
+			},
+			{
+				at = 0.42,
+				pose = pose(v3(-28, 0, 0), v3(20, 0, 0), v3(24, 0, 34), v3(22, 0, 0)),
+				ease = easeOut,
+			},
+			{ at = 0.9, pose = REST, ease = smooth },
 		},
 	},
 	TossRight = toss(1),
