@@ -338,6 +338,9 @@ function CombatService:_sendResult(player: Player, result: AbilityResult)
 end
 
 function CombatService:_broadcastEffect(except: Player?, userId: number, result: AbilityResult)
+	if self._weakSpotService then
+		self._weakSpotService:NoteAttack(userId)
+	end
 	for _, other in Players:GetPlayers() do
 		if other ~= except then
 			self._abilityEffectRemote:FireClient(other, {

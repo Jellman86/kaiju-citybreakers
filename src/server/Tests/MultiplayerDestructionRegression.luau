@@ -653,8 +653,11 @@ function MultiplayerDestructionRegression.TryStart(
 			assert(weakSpot, "the kaiju has no weak spot")
 			kaijuRoot.CFrame = CFrame.lookAt(arena + Vector3.new(0, 0, 90), arena)
 			humanRoot.CFrame = CFrame.lookAt(arena, kaijuRoot.Position)
+			-- On its own feet. Hung up in the air it may swing its arms and body about, and
+			-- not in time with what the shooter sees.
+			kaijuRoot.Anchored = false
 			-- Both plain shots above must be in, or the blaster is still cooling down.
-			task.wait(1.2)
+			task.wait(2)
 			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
 			-- Aimed at the part as the shooter sees it, once it is at rest there.
 			testRemote:FireClient(human, { command = "human_fire", shots = 3, part = weakSpot })
@@ -666,6 +669,7 @@ function MultiplayerDestructionRegression.TryStart(
 			end, function()
 				return `lost {beforeSpot - (humanoidOf(kaiju) :: Humanoid).Health}`
 			end)
+			kaijuRoot.Anchored = true
 
 			-- The laser pointer: let go too soon and the bombers turn away, hold it on
 			-- the kaiju and they bomb it. The kaiju is warned.

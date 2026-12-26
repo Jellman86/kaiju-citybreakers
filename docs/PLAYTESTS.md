@@ -1253,4 +1253,6 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **As a commander:** near a town the message was "IT IS STILL SMALL! EVERY HIT PAYS DOUBLE", a broken chest gave "KAIJU DOWN! HIT IT NOW!", and in a tank within 1,500 studs the goal card said "HUNT IT WHILE IT IS SMALL".
 - **Found there:** a gunship would not steer on a touch screen or keyboard if its seat reached the device late. The game now reads the stick itself; the gunship then flew by touch.
 - **Frame time:** in one fight in Central City, 39 frames a second before and about 50 with the blocking walls hidden. M5 MacBook, 1080p. Not a console or a tablet.
+- **Found by the tests with several players, before anything was published:** no smash or charge could hurt any of the new guns, because the new models had lost the part an attack feels for. Each gun has one again; all four kinds were then hurt by both.
+- **Weak spots during attacks:** a script aimed the blaster at the chest as drawn on the player's screen. While the kaiju attacked, 28 of 51 shots counted; with an allowance for the pose, 27 of 28. Aimed 22 studs to the side, 7 of 47 during attacks.
 - **Not tested:** real devices, sound, a buggy off a steep crest, how long a young kaiju lasts against the cheaper upgrades, and whether any of it is more fun.

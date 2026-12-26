@@ -2,6 +2,9 @@
 
 -- Decides what a commander's own shot is worth. The part that was hit comes from
 -- the server's ray, so a client can only aim; it cannot claim a weak spot.
+local Players = game:GetService("Players")
+
+local KaijuLocator = require(game:GetService("ReplicatedStorage").Shared.KaijuLocator)
 local KaijuRoster = require(game:GetService("ReplicatedStorage").Shared.KaijuRoster)
 local WeakSpotContract = require(game:GetService("ReplicatedStorage").Shared.WeakSpotContract)
 local WeakSpotRig = require(script.Parent.Parent.World.WeakSpotRig)
@@ -22,6 +25,8 @@ function WeakSpotService.new(
 		-- Never a weak table: Luau drops a part from one while the part is still in
 		-- the world, and the progress towards breaking the spot goes with it.
 		_damage = {} :: { [Instance]: number },
+		-- When whoever plays the kaiju last attacked, by user id.
+		_attackedAt = {} :: { [number]: number },
 	}, WeakSpotService)
 end
 
@@ -40,7 +45,12 @@ local function setGlow(shell: Model, kindId: string, spotId: string, lit: boolea
 end
 
 -- The spot a shot was meant for: the one it hit, or one that was there a moment ago.
-local function spotAt(part: Instance, body: Instance?, position: Vector3): Instance
+local function spotAt(
+	part: Instance,
+	body: Instance?,
+	position: Vector3,
+	isPosed: boolean
+): Instance
 	if part:GetAttribute(ATTRIBUTE.Id) ~= nil or not body or not body:IsA("Model") then
 		return part
 	end
@@ -50,6 +60,8 @@ local function spotAt(part: Instance, body: Instance?, position: Vector3): Insta
 		else 0
 	if WeakSpotContract.IsDown(body, workspace:GetServerTimeNow()) then
 		leeway += WeakSpotContract.DownStuds
+	elseif isPosed then
+		leeway += WeakSpotContract.PoseStuds
 	end
 	if leeway < 0.5 then
 		return part
@@ -70,6 +82,17 @@ local function spotAt(part: Instance, body: Instance?, position: Vector3): Insta
 	return part
 end
 
+-- The body players see is about to bend out of the shape the server has it in.
+function WeakSpotService:NoteAttack(userId: number)
+	self._attackedAt[userId] = os.clock()
+end
+
+function WeakSpotService:_isPosed(body: Instance?): boolean
+	local player = if body and body:IsA("Model") then Players:GetPlayerFromCharacter(body) else nil
+	local attackedAt = self._attackedAt[if player then player.UserId else KaijuLocator.AiUserId]
+	return attackedAt ~= nil and os.clock() - attackedAt < WeakSpotContract.PoseSeconds
+end
+
 -- Returns the damage this shot should do. Call it only for a shot a player aimed.
 function WeakSpotService:Strike(
 	player: Player,
@@ -78,7 +101,7 @@ function WeakSpotService:Strike(
 	position: Vector3,
 	damage: number
 ): number
-	local part = spotAt(hit, humanoid.Parent, position)
+	local part = spotAt(hit, humanoid.Parent, position, self:_isPosed(humanoid.Parent))
 	local spotId = part:GetAttribute(ATTRIBUTE.Id)
 	local shell = part.Parent
 	local body = humanoid.Parent

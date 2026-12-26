@@ -44,6 +44,10 @@ WeakSpotContract.FellBackAttribute = "FellBack"
 -- beside a spot counts if the spot can have been there. Standing still, it cannot.
 WeakSpotContract.LateSeconds = 0.2
 WeakSpotContract.MostLateStuds = 8
+-- An attack bends the body players see at the waist, and the server has it upright all
+-- along. For this long after one starts, a shot this far beside a spot counts too.
+WeakSpotContract.PoseSeconds = 1.6
+WeakSpotContract.PoseStuds = 9
 
 function WeakSpotContract.IsDown(character: Instance, now: number): boolean
 	local downUntil = character:GetAttribute(WeakSpotContract.DownUntilAttribute)

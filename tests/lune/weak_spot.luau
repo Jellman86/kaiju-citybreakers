@@ -51,6 +51,12 @@ test("a charge does not make the whole body a spot", function()
 	assert(WeakSpot.Leeway(500) == WeakSpot.MostLateStuds, "no limit")
 end)
 
+test("a shot at the spot as it is drawn in the middle of a smash counts", function()
+	-- The deepest bend measured in Studio: 9 studs down and 3 forward at a smash.
+	assert(WeakSpot.Gap(Vector3.new(4, 9, 3), SIZE) <= WeakSpot.PoseStuds)
+	assert(WeakSpot.Gap(Vector3.new(18, 0, 0), SIZE) > WeakSpot.PoseStuds, "its arm counted")
+end)
+
 test("a broken spot floors a kaiju that stands, but not twice in a row", function()
 	assert(WeakSpot.Floors(math.huge, true))
 	assert(not WeakSpot.Floors(math.huge, false), "in the air")
