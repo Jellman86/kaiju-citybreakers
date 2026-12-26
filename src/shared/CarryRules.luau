@@ -44,7 +44,7 @@ CarryRules.AiFurthest = 330
 -- Every car that drives or parks in a city, and how big it is drawn there.
 CarryRules.CarScale = 0.95
 CarryRules.BusScale = 0.82
-CarryRules.Cars = table.freeze({
+local EARTH_CARS = table.freeze({
 	"Hatchback",
 	"RedCar",
 	"Taxi",
@@ -58,12 +58,40 @@ CarryRules.Cars = table.freeze({
 	"Bus",
 }) :: { string }
 
-function CarryRules.IsCar(kind: any): boolean
-	return type(kind) == "string" and table.find(CarryRules.Cars, kind) ~= nil
+-- The moon's own. The colour is a part of the kind, so that a car is still the same one
+-- to everybody when it has been picked up. The first has no name: it is left white.
+CarryRules.MoonVehicles =
+	table.freeze({ "MoonBuggy", "MoonCab", "MoonHauler", "MoonTruck", "MoonBus" }) :: { string }
+CarryRules.MoonPaints = table.freeze({ "", "Mango", "Lagoon", "Berry" }) :: { string }
+
+local function inEveryPaint(vehicles: { string }): { string }
+	local kinds = {} :: { string }
+	for _, vehicle in vehicles do
+		for _, paint in CarryRules.MoonPaints do
+			table.insert(kinds, vehicle .. paint)
+		end
+	end
+	return table.freeze(kinds)
+end
+
+local MOON_CARS = inEveryPaint(CarryRules.MoonVehicles)
+
+-- By the id of the map. Nothing from one of them is ever seen on another.
+function CarryRules.CarsOn(mapId: string): { string }
+	return if mapId == "moon" then MOON_CARS else EARTH_CARS
+end
+
+function CarryRules.IsCar(kind: any, mapId: string): boolean
+	return type(kind) == "string" and table.find(CarryRules.CarsOn(mapId), kind) ~= nil
+end
+
+-- Too long for anything but an avenue.
+function CarryRules.IsBus(kind: string): boolean
+	return kind == "Bus" or string.sub(kind, 1, 7) == "MoonBus"
 end
 
 function CarryRules.ScaleOf(kind: string): number
-	return if kind == "Bus" then CarryRules.BusScale else CarryRules.CarScale
+	return if CarryRules.IsBus(kind) then CarryRules.BusScale else CarryRules.CarScale
 end
 
 function CarryRules.CanReach(kaiju: Vector3, car: Vector3): boolean

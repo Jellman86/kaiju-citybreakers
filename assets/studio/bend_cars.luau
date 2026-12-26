@@ -5,13 +5,15 @@
 -- Source meshes: the IDs in src/shared/World/PropKit.luau, made for this project.
 local AssetService = game:GetService("AssetService")
 local UPLOAD = false
+-- "island" for the cars of the cities on Earth, "moon" for those of the moon. Theirs need
+-- their `mesh` fields filled in and MoonFactory in ReplicatedStorage.Props first.
+local MAP = "moon"
 
 local PropKit = require(game.ReplicatedStorage.Shared.World.PropKit)
 local CarRules = require(game.ReplicatedStorage.Shared.CarryRules)
 local CrumpleRules = require(game.ReplicatedStorage.Shared.CrumpleRules)
 
-local function bend(kind: string): (EditableMesh, number)
-	local definition = PropKit.GetDefinition(kind)
+local function bend(definition: PropKit.Definition): (EditableMesh, number)
 	local mesh = AssetService:CreateEditableMeshAsync(
 		Content.fromUri(definition.mesh),
 		{ FixedSize = false }
@@ -61,8 +63,14 @@ local function bend(kind: string): (EditableMesh, number)
 end
 
 local made = {}
-for _, kind in CarRules.Cars do
-	local mesh, count = bend(kind)
+-- The painted ones are the same mesh again.
+for _, kind in if MAP == "moon" then CarRules.MoonVehicles else CarRules.CarsOn(MAP) do
+	local definition = PropKit.GetDefinition(kind)
+	if MAP == "moon" and not definition.standIn then
+		table.insert(made, `{kind} has no mesh of its own yet`)
+		continue
+	end
+	local mesh, count = bend(definition)
 	if UPLOAD then
 		local ok, result, id = pcall(function()
 			return AssetService:CreateAssetAsync(mesh, Enum.AssetType.Mesh, {

@@ -124,6 +124,27 @@ All rows: original work for this project, modelled and painted by the Blender sc
 | `102466314026391` Kaiju Citybreakers Wild Places (`SET=wild`) | CoralArch `96675694602967`, glow `133067688316320`; Deer `87744298202826`, glow `140389372429208`; DeerLeg `124094673386347`; Flowers `133368941728412`, glow `138122786933253`; GiantAnemone `90695698512156`, glow `112427778005765`; GreatLily `116075045972522`, glow `86384850836903`; HeartTree `80950977601702`, glow `121978922807850`; LilyPads `93501525415503`, glow `79527214907117`; SmallAnemone `131730607471722`, glow `77060492018352`; StandingStone `80928247738679`, glow `116198918645675`; StoneGate `129746275438610`, glow `99606196113003`; WarshipBow `90085956287373`, glow `102826794927387`; WarshipStern `89626215367296`, glow `114154284105317` | `129983291926748`, `140130301692833`, `82888571359134`, `126389519577290` |
 | `87080626195254` Kaiju Citybreakers battery (`SET=battery`) | AutoCannonBarrel `94185698591960`, glow `118387498158339`; AutoCannonCradle `129957948640061`, glow `107681712029706`; AutoCannonDrum `83303424040867`; AutoCannonTop `106245502975253`, glow `135384697775707`; FlakGun `122536091650634`, glow `139216422311060`; FlakTop `93855392043291`, glow `92119759430929`; GunBaseA `129627994856401`; GunBaseB `81279692745571`, glow `91046345841820`; GunBaseC `115812526886804`, glow `139519028975760`; HowitzerBarrel `126393741395375`; HowitzerCradle `71731154951124`; HowitzerTop `122295045505294`; LongGunBarrel `128670794144771`; LongGunCradle `114476825534503`; LongGunTop `131194981805826`, glow `105662921184013`; PodLauncher `107476129523054`; PodTop `107849244564990`; RackLauncher `123870945117227`, glow `123013030551046`; RackTop `128745668911758`, glow `104858631336203`; SentryGun `96549487667657`; SentryTop `76837338390549`; SiloBlock `126289560692092`, glow `97180829603966`; SiloHatch `112881635456064`; StormBarrels `107283041112494`; StormGun `126259869034453`, glow `97526758134784`; StormTop `93653625783670`, glow `99230060109324`; TwinGun `98842656996800`, glow `70857782400867`; TwinTop `87970091639767`, glow `134495836429543`; TwinWhirlGun `140510396456490`, glow `103417108772019`; TwinWhirlTop `133149124090674`, glow `138549985564485`; WhirlBarrels `114859086980524`; WhirlGun `91433802595161`; WhirlTop `81080151128681` | `77342788510733`, `134161971995872`, `126624928055973`, `76175894097533` |
 
+### Waiting to be uploaded: the moon's streets (`SET=moonstreet`)
+
+Made by the same scripts (`moon.py`), December 2026; original work, `£0`; no scripts, no outside meshes, photos or textures, no real maker's shapes or marks. Until the ids are filled in, `PropKit` and `BuildingKit` draw the models from Earth instead, so a build without them works. Delivered as `exports/models/props/Moonstreet.glb` with `Moonstreet_C.png`, `_N.png` and `_R.png`, and `Moonstreet.json` with every size and middle. Status: **not uploaded, not seen in Studio, not profiled.**
+
+| Piece | Mesh ID | Bendable mesh ID | Triangles | Drawn instead of |
+| --- | --- | --- | --- | --- |
+| `MoonBuggy` | to be filled in | to be filled in | 2,832 | `Hatchback` |
+| `MoonCab` | to be filled in | to be filled in | 2,368 | `Taxi` |
+| `MoonHauler` | to be filled in | to be filled in | 3,012 | `Pickup` |
+| `MoonTruck` | to be filled in | to be filled in | 2,282 | `RedTruck` |
+| `MoonBus` | to be filled in | to be filled in | 3,772 | `Bus` |
+| `MoonCargo` | to be filled in | none | 664 | `Container` |
+| `MoonFactory` | to be filled in | none | 3,300 | `Warehouse` of `BuildingKit` |
+| `MoonFactory_Glow` | to be filled in | none | 608 | nothing |
+
+Textures: colour, normal and roughness, to be filled in. The alpha of the colour sheet says where the paint is, so it has to be uploaded with its alpha.
+
+1. `MoonFactory` and `MoonFactory_Glow` go into `src/world/Props.rbxm` like every other prop, with a `SurfaceAppearance` called `Sheet` on the first. Its `AlphaMode` has to be `TintMask`. The vehicles and the cargo take a copy of this sheet, so they are drawn as on Earth until it is there.
+2. The other mesh ids go into the `mesh` fields of `src/shared/World/PropKit.luau`.
+3. `assets/studio/bend_cars.luau` with `MAP = "moon"` then prints the ids for the `bent` fields.
+
 Uploaded and not used: `84910944324943` Kaiju Citybreakers Sea Wave, made for a first version of the flood in The Deep.
 
 ## Pictures on the chooser

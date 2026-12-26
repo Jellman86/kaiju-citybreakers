@@ -147,6 +147,7 @@ local CONTAINER_COLOURS = {
 
 -- Containers one on another, each set down a little crooked.
 local function stackContainers(base: CFrame, levels: number, random: Random, parent: Instance)
+	local kinds = PropKit.CargoOn(WorldPlan.RegionAt(base.X).id)
 	for level = 0, levels - 1 do
 		local frame = base
 			* CFrame.new(random:NextNumber(-0.3, 0.3), level * 8.06, random:NextNumber(-0.5, 0.5))
@@ -156,7 +157,8 @@ local function stackContainers(base: CFrame, levels: number, random: Random, par
 				0
 			)
 		local colour = CONTAINER_COLOURS[random:NextInteger(1, #CONTAINER_COLOURS)]
-		local container = PropKit.Clone("Container")
+		local container =
+			PropKit.Clone(if #kinds == 1 then kinds[1] else kinds[random:NextInteger(1, #kinds)])
 		if container then
 			container.CFrame = frame * CFrame.new(0, container.Size.Y / 2, 0)
 			container.Color = colour
@@ -194,6 +196,9 @@ function CityDecorController.new(cityVisualController: any)
 	-- Whoever is in the middle of each junction; the rest wait their turn.
 	self._junctionHolders = {} :: { [string]: Car }
 	self._connections = {} :: { RBXScriptConnection }
+	-- Whether what this map is drawn with has been fetched.
+	self._stocked = false
+	self._forestClock = 0
 	self._crushClock = 0
 	self._vehicleClock = 0
 	self._faded = {} :: { [BasePart]: boolean }
@@ -280,6 +285,7 @@ local BUMPER_GAP = 5
 local CAR_BRAKING = 46
 local CAR_PULLING_AWAY = 16
 local JUNCTION_SPEED = 17
+-- The commoner ones are listed more than once.
 local PARKED = {
 	"Hatchback",
 	"RedCar",
@@ -297,8 +303,25 @@ local PARKED = {
 	"CreamCar",
 }
 
+local BUSES = { "Bus" }
+
+local MOON_PARKED, MOON_BUSES = {} :: { string }, {} :: { string }
+for _, kind in CarryRules.CarsOn("moon") do
+	table.insert(if CarryRules.IsBus(kind) then MOON_BUSES else MOON_PARKED, kind)
+end
+
+local function pickParked(position: Vector3, random: Random): string
+	local kinds = if WorldPlan.IsMoon(position.X) then MOON_PARKED else PARKED
+	return kinds[random:NextInteger(1, #kinds)]
+end
+
+local function pickBus(position: Vector3, random: Random): string
+	local kinds = if WorldPlan.IsMoon(position.X) then MOON_BUSES else BUSES
+	return kinds[random:NextInteger(1, #kinds)]
+end
+
 local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random)
-	local car = PropKit.Clone(PARKED[random:NextInteger(1, #PARKED)], CarryRules.CarScale)
+	local car = PropKit.Clone(pickParked(frame.Position, random), CarryRules.CarScale)
 	if not car then
 		return
 	end
@@ -307,7 +330,15 @@ local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random
 	addProp(chunk, "Car", frame.Position, { car })
 end
 
+local MOON_LAMP_GLOW = rgb(170, 244, 236)
+
 local function lamp(chunk: Chunk, model: Model, frame: CFrame)
+	if WorldPlan.IsMoon(frame.X) then
+		local pole, lit = PropPieces.PlaceLit("MoonLamp", frame, model, MOON_LAMP_GLOW)
+		pole.CastShadow = false
+		addProp(chunk, "Lamp", frame.Position, { pole, lit })
+		return
+	end
 	local pole = makePart(
 		Vector3.new(0.7, 17, 0.7),
 		frame * CFrame.new(0, 8.5, 0),
@@ -1494,8 +1525,8 @@ function CityDecorController:_spawnCar()
 	local random = Random.new()
 	local street = options[random:NextInteger(1, #options)]
 	local kind = if street.avenue and random:NextNumber() < 0.16
-		then "Bus"
-		else PARKED[random:NextInteger(1, #PARKED)]
+		then pickBus(street.from, random)
+		else pickParked(street.from, random)
 	local forward = random:NextNumber() < 0.5
 	local lane = laneFor(street, random:NextNumber() < 0.5)
 	local _, length = RoadKit.StreetFrame(street)
@@ -1970,6 +2001,23 @@ function CityDecorController:ResetProps()
 	end
 end
 
+-- Fetches what the streets of this map are drawn with. Nothing is built before it has
+-- come, or the first streets would stay empty.
+function CityDecorController:_stock(region: WorldPlan.Region)
+	self._stocked = false
+	task.spawn(function()
+		PropKit.LoadEach(PropKit.NamesOn(region.id))
+		if Realm.Get() ~= region then
+			return
+		end
+		self._stocked = true
+		-- Last, since nothing can be wrecked before it has been drawn.
+		for _, kind in CarryRules.CarsOn(region.id) do
+			PropKit.LoadBent(kind)
+		end
+	end)
+end
+
 -- Puts one map's scenery away and starts on the other's.
 function CityDecorController:_enter(region: WorldPlan.Region)
 	for _, chunk in self._queue do
@@ -1995,6 +2043,7 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 	table.clear(self._junctionHolders)
 	self._chunks = self._chunksOf[region.id]
 	self._scanIndex = 1
+	self:_stock(region)
 	if WorldPlan.HasDomes(region) then
 		DeepScene.Show(region)
 	else
@@ -2074,75 +2123,47 @@ function CityDecorController:Start()
 		end)
 	)
 
-	task.spawn(function()
-		for _, name in
-			{
-				"Broadleaf",
-				"Maple",
-				"Pine",
-				"Palm",
-				"Hatchback",
-				"Taxi",
-				"Pickup",
-				"Sedan",
-				"RedCar",
-				"TealSedan",
-				"CreamCar",
-				"OrangeVan",
-				"Van",
-				"RedTruck",
-				"Bus",
-				"Container",
-			}
-		do
-			PropKit.Load(name)
-		end
-		-- Last, since nothing can be wrecked before it has been drawn.
-		task.spawn(function()
-			for _, kind in CarryRules.Cars do
-				PropKit.LoadBent(kind)
+	table.insert(
+		self._connections,
+		RunService.Heartbeat:Connect(function(dt)
+			local camera = workspace.CurrentCamera
+			if camera and self._stocked then
+				self:_step(dt, camera)
 			end
 		end)
-		local forestClock = 0
-		table.insert(
-			self._connections,
-			RunService.Heartbeat:Connect(function(dt)
-				local camera = workspace.CurrentCamera
-				if not camera then
-					return
-				end
-				local position = camera.CFrame.Position
-				self:_scan(position)
-				self:_drain()
-				self:_trafficStep(dt, position)
-				self:_fallStep(dt)
-				self:_washStep(dt)
-				self:_floatStep()
-				HarbourScene.Step(position)
-				self._vehicleClock += dt
-				if self._vehicleClock > 0.06 then
-					self._vehicleClock = 0
-					self:_vehicleStep(position)
-				end
-				self._fadeClock += dt
-				if self._fadeClock > 0.1 then
-					self._fadeClock = 0
-					self:_fadeStep(camera)
-				end
-				self._crushClock += dt
-				if self._crushClock > 0.08 then
-					self._crushClock = 0
-					self._vehicleClock = 0
-					self:_crushStep()
-				end
-				forestClock += dt
-				if forestClock > 0.6 then
-					forestClock = 0
-					self:_updateForest(position)
-				end
-			end)
-		)
-	end)
+	)
+end
+
+function CityDecorController:_step(dt: number, camera: Camera)
+	local position = camera.CFrame.Position
+	self:_scan(position)
+	self:_drain()
+	self:_trafficStep(dt, position)
+	self:_fallStep(dt)
+	self:_washStep(dt)
+	self:_floatStep()
+	HarbourScene.Step(position)
+	self._vehicleClock += dt
+	if self._vehicleClock > 0.06 then
+		self._vehicleClock = 0
+		self:_vehicleStep(position)
+	end
+	self._fadeClock += dt
+	if self._fadeClock > 0.1 then
+		self._fadeClock = 0
+		self:_fadeStep(camera)
+	end
+	self._crushClock += dt
+	if self._crushClock > 0.08 then
+		self._crushClock = 0
+		self._vehicleClock = 0
+		self:_crushStep()
+	end
+	self._forestClock += dt
+	if self._forestClock > 0.6 then
+		self._forestClock = 0
+		self:_updateForest(position)
+	end
 end
 
 function CityDecorController:Destroy()

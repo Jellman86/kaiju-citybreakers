@@ -1385,6 +1385,7 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	Rocket = "Metal",
 	FuelTanks = "Metal",
 	MoonShed = "Concrete",
+	MoonFactory = "Metal",
 	PowerStation = "Metal",
 }
 
@@ -1864,7 +1865,7 @@ local function generateSettlement(
 			if reserved[index] == "Factory" then
 				local back = bilinear(quad, 0.5, 0.76)
 				addBuilding(
-					"Warehouse",
+					if WorldPlan.IsMoon(back.X) then "MoonFactory" else "Warehouse",
 					`factory_{cityId}`,
 					back,
 					yaw,

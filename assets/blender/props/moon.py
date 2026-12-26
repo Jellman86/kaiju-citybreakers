@@ -1,6 +1,7 @@
 """What stands, drives and crawls on the moon. Run by props.py, which has the tools and the bake:
 SET=moonbase the domes, homes and landmarks, SET=moonwild what lies between them, SET=moonfleet
-the vehicles, and SET=moonkin what Perigon turns into and its young.
+the vehicles, SET=moonstreet the traffic, the cargo and the vehicle works, and SET=moonkin what
+Perigon turns into and its young.
 
 People here print with moon dust and wrap what matters in gold foil, so nothing looks like the
 sea floor: grey layered shells, white ceramic, foil and mango orange. What is not theirs is dark
@@ -21,6 +22,16 @@ MATS.update({
     "ghost": ("a6aab0", "dfe3e6", 0.45, 0.35, 0.75, "cloth"),
     "void": ("1a1922", "77738f", 0.25, 0.7, 0.4, "cut"),
     "gloss": ("0a0a11", "3a4060", 0.06, 0.1, 0.1, "cloth"),
+    # What the game paints in the colour of each car. It is white here.
+    "livery": ("f2efe8", "a9a499", 0.36, 0.35, 0.5, "paint"),
+    # A visor with the sky painted into it: dark at the brow of the ground, gold above.
+    "helmet": ("f0a63a", "2a180c", 0.1, 0.0, 0.25, "helmet"),
+    # Woven wheels, and lamps that look lit without a mesh of their own.
+    "wire": ("a9b0ba", "e6ebf0", 0.45, 0.2, 0.4, "wire"),
+    "lampwhite": ("fff6d8", "ffffff", 0.2, 0.0, 0.0, "cloth"),
+    "lampred": ("ff4a2e", "ff8a6a", 0.25, 0.0, 0.0, "cloth"),
+    "lampblue": ("5fe9ff", "ffffff", 0.2, 0.0, 0.0, "cloth"),
+    "lampamber": ("ffb52e", "ffe9a8", 0.2, 0.0, 0.0, "cloth"),
 })
 
 
@@ -1083,3 +1094,475 @@ _places = moon_places
 def moon_places(places):
     _places(places)
     places.update({"DrillCore": (-150, -130, 0, 1, 180), "DishCore": (100, -130, 0, 1, 180), "GravityEngine": (190, -110, 0, 1, 180)})
+
+
+# ---- in the streets --------------------------------------------------------------
+# Every one of these takes the place of something in the cities on Earth, so it is as
+# long and as wide as that, to the stud. Each is one mesh, wheels and all.
+STREET_SIZES = {"MoonBuggy": (6.955, 10.399), "MoonCab": (5.786, 8.57), "MoonHauler": (6.784, 11.974), "MoonTruck": (7.4, 12.6),
+                "MoonBus": (9.0, 31.424), "MoonCargo": (8.0, 20.12), "MoonFactory": (74.0, 34.0)}
+
+
+def fitted(p, high=None):
+    """Moves and stretches all of it, by a hair, to exactly the size it has to be."""
+    points = [v.co for ob in p.parts for v in ob.data.vertices]
+    lo = Vector([min(q[i] for q in points) for i in range(3)])
+    hi = Vector([max(q[i] for q in points) for i in range(3)])
+    wide, long = STREET_SIZES[p.name]
+    by = Vector((wide / (hi.x - lo.x), long / (hi.y - lo.y), high / (hi.z - lo.z) if high else 1))
+    assert max(abs(k - 1) for k in by) < 0.05, f"{p.name} would be stretched by {tuple(by)}"
+    m = Matrix.Diagonal((*by, 1)) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))
+    for ob in p.parts:
+        ob.data.transform(m)
+    return m
+
+
+def woven_wheel(p, x, y, r, w, cleats=6, hub="ceramic", z=None):
+    """Closed, so that it takes a third of what the rover's do. The weave of the tread is in the paint."""
+    side = 1 if x > 0 else -1
+    at, rot, z = (x, y, r if z is None else z), (0, 90 * side, 0), r if z is None else z
+    sides = 12
+    tread = p.lathe([(r * 0.86, -w * 0.5), (r, -w * 0.3), (r, w * 0.3), (r * 0.86, w * 0.5)], at, "wire", sides, rot=rot, caps=False)
+    # Where on the tread each corner is, counted in stitches, for the pattern.
+    me, stitches = tread.data, max(8, round(math.tau * r / 0.75))
+    around = me.attributes.new("around", "FLOAT_VECTOR", "CORNER")
+    for face in me.polygons:
+        middle = math.atan2(face.center.z - z, face.center.y - y)
+        for i in face.loop_indices:
+            q = me.vertices[me.loops[i].vertex_index].co
+            turn = (math.atan2(q.z - z, q.y - y) - middle + math.pi) % math.tau - math.pi
+            around.data[i].vector = ((q.x - x) * stitches / (math.tau * r), (middle + turn) * stitches / math.tau, 0)
+    p.lathe([(r * 0.86, w * 0.5), (r * 0.74, w * 0.46), (r * 0.66, w * 0.12), (0, w * 0.12)], at, "graphite", sides, rot=rot, caps=False)
+    p.lathe([(0, -w * 0.4), (r * 0.86, -w * 0.5)], at, "graphite", sides, rot=rot, caps=False)
+    p.lathe([(r * 0.36, w * 0.18), (r * 0.3, w * 0.5), (0, w * 0.56)], at, hub, 8, rot=rot, caps=False)
+    for i in range(5):
+        a = i * math.tau / 5
+        p.box((w * 0.16, r * 0.5, r * 0.2), (x + side * w * 0.26, y + r * 0.47 * math.cos(a), z + r * 0.47 * math.sin(a)), "mango", rot=(math.degrees(a), 0, 0), bevel=0)
+    for i in range(cleats):
+        a = i * math.tau / cleats + 0.3
+        p.box((w * 0.7, r * 0.2, r * 0.12), (x, y + r * 0.985 * math.cos(a), z + r * 0.985 * math.sin(a)), "graphite", rot=(math.degrees(a) - 90, 0, 0), bevel=0)
+
+
+def mudguard(p, x0, x1, y, z, r, a0=18, a1=162, mat="livery", steps=5, thick=0.16):
+    rings = []
+    for k in range(steps + 1):
+        a = math.radians(a0 + (a1 - a0) * k / steps)
+        rings.append([(x, y + q * math.cos(a), z + q * math.sin(a)) for x, q in ((x0, r), (x1, r), (x1, r - thick), (x0, r - thick))])
+    p.loft(rings, mat)
+
+
+def lamp_eye(p, at, r, lens="lampwhite", tilt=-90, rim="graphite", sides=10):
+    """A round lamp that looks forward, or back where `tilt` is 90."""
+    p.lathe([(r * 0.7, -r * 0.7), (r * 1.1, -r * 0.2), (r * 1.1, r * 0.35), (r * 0.86, r * 0.35)], at, rim, sides, rot=(tilt, 0, 0))
+    p.lathe([(r * 0.86, r * 0.3), (0, r * 0.62)], at, lens, sides, rot=(tilt, 0, 0), caps=False)
+
+
+def glazing_bars(p, profile, place, x0, thick, belt=True):
+    """Two bars over a ball of glass, a little to either side of its middle, and a belt round it.
+    `profile` is what the ball was turned from: how far out it is and how far ahead."""
+    rows = [(r, y) for r, y in profile if r > x0]
+    first, second = next((a, b) for a, b in zip(profile, profile[1:]) if a[0] <= x0 < b[0])
+    k = (x0 - first[0]) / (second[0] - first[0])
+    start = (x0, first[1] + (second[1] - first[1]) * k)
+    for s in (-1, 1):
+        p.pipe([place @ Vector((s * x0, y * 1.01, 1.01 * math.sqrt(max(0, r * r - x0 * x0)))) for r, y in [start] + rows], thick, "ceramic", 5)
+    if belt:
+        side = [(r, y) for r, y in profile if r > 0.05]
+        p.pipe([place @ Vector((x * 1.01, y * 1.01, 0)) for x, y in [(-r, y) for r, y in reversed(side)] + [profile[0]] + side], thick, "ceramic", 5)
+
+
+def little_dish(p, at, r, tilt, turn):
+    rot = (tilt, 0, turn)
+    p.lathe([(0, 0), (0.6 * r, 0.12 * r), (r, 0.42 * r), (0.96 * r, 0.32 * r), (0.5 * r, -0.04 * r), (0, -0.14 * r)], at, "ceramic", 12, rot=rot)
+    m = Matrix.Translation(at) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
+    p.pipe([m @ Vector((0, 0, 0)), m @ Vector((0, 0, 0.6 * r))], 0.06 * r, "graphite", 4)
+    p.lathe([(0, 0.5 * r), (0.13 * r, 0.62 * r), (0, 0.76 * r)], at, "lampblue", 6, rot=rot)
+
+
+def bottle(p, a, b, r, mat, sides=10, band=None):
+    """A tank with round ends that lies from one point to the other."""
+    a, b = Vector(a), Vector(b)
+    long, way = (b - a).length, (b - a).normalized()
+    rot = [math.degrees(q) for q in way.to_track_quat("Z", "Y").to_euler()]
+    p.lathe([(0, 0), (r * 0.7, r * 0.14), (r, r * 0.55), (r, long - r * 0.55), (r * 0.7, long - r * 0.14), (0, long)], a, mat, sides, rot=rot)
+    if band:
+        for k in (0.25, 0.75):
+            p.lathe([(r, long * k - 0.16), (r * 1.07, long * k - 0.12), (r * 1.07, long * k + 0.12), (r, long * k + 0.16)], a, band, sides, rot=rot, caps=False)
+
+
+def eight(y, w, low, high, under=0.5, over=0.5):
+    """A slice across a body: a box with its four long corners cut off."""
+    return [(-w + under, y, low), (w - under, y, low), (w, y, low + under), (w, y, high - over), (w - over, y, high), (-w + over, y, high), (-w, y, high - over), (-w, y, low + under)]
+
+
+def moon_buggy():
+    """The hatchback's place: a tub with four wheels at its corners, two seats and nothing over them but a bar."""
+    p = Prop("MoonBuggy")
+    p.loft([eight(-4.5, 1.35, 1.6, 2.5, 0.3, 0.3), eight(-3.6, 1.7, 1.25, 2.75), eight(-1.6, 1.8, 1.1, 2.5), eight(1.5, 1.8, 1.1, 2.5), eight(2.0, 1.75, 1.1, 2.9), eight(3.9, 1.45, 1.35, 2.75), eight(4.7, 1.2, 1.7, 2.35, 0.25, 0.25)], "livery", 0.1)
+    p.box((2.5, 3.9, 0.1), (0, -0.3, 2.52), "graphite", bevel=0)
+    # A box of foil where another car has its engine, and one long lamp.
+    p.box((2.0, 1.7, 0.9), (0, 2.95, 3.05), "foil", rot=(-6, 0, 0), bevel=0.2)
+    p.box((2.7, 0.5, 0.75), (0, 4.45, 2.85), "graphite", bevel=0.14)
+    for s in (-1, 1):
+        for y in (3.3, -3.25):
+            woven_wheel(p, s * 2.72, y, 1.55, 1.5)
+            mudguard(p, s * 1.7, s * 3.45, y, 1.55, 1.98)
+        p.box((1.35, 1.5, 0.5), (s * 0.85, -0.3, 2.85), "ceramic", bevel=0.14)
+        p.box((1.35, 0.45, 1.9), (s * 0.85, -1.35, 3.7), "ceramic", rot=(-12, 0, 0), bevel=0.14)
+        p.box((0.95, 0.2, 1.3), (s * 0.85, -1.12, 3.75), "mango", rot=(-12, 0, 0), bevel=0)
+        p.box((0.95, 1.1, 0.14), (s * 0.85, -0.25, 3.12), "mango", bevel=0)
+        # A bar to roll on, with lamps, and one to hold on to.
+        p.pipe([(s * 1.72, -1.9, 2.4), (s * 1.66, -2.0, 4.9), (s * 1.1, -2.0, 5.5), (0, -2.0, 5.6)], 0.17, "ceramic", 6)
+        p.pipe([(s * 1.64, -2.1, 4.8), (s * 1.2, -4.1, 2.6)], 0.13, "graphite", 5)
+        p.pipe([(s * 1.86, 1.7, 3.0), (s * 1.95, 0.9, 3.35), (s * 1.95, -1.1, 3.35), (s * 1.8, -1.9, 3.0)], 0.12, "graphite", 5)
+        lamp_eye(p, (s * 0.62, -1.9, 5.85), 0.34)
+        p.box((1.0, 0.12, 0.4), (s * 0.66, 4.72, 2.87), "lampwhite", bevel=0)
+        p.box((0.75, 0.16, 0.28), (s * 0.85, -4.5, 2.15), "lampred", bevel=0)
+        bottle(p, (s * 0.68, -3.0, 2.6), (s * 0.68, -3.0, 4.5), 0.56, "foil", 9)
+    p.pipe([(0, 1.7, 2.6), (0, 1.35, 3.6)], 0.16, "graphite", 6)
+    p.box((1.9, 0.24, 0.95), (0, 1.3, 3.9), "graphite", rot=(-28, 0, 0), bevel=0.08)
+    p.box((1.5, 0.1, 0.6), (0, 1.17, 3.92), "lampblue", rot=(-28, 0, 0), bevel=0)
+    p.pipe([(-0.85, 1.5, 2.6), (-0.85, 0.75, 3.35)], 0.1, "ceramic", 5)
+    p.box((0.7, 0.16, 0.16), (-0.85, 0.72, 3.4), "mango", bevel=0)
+    p.pipe([(-1.9, 4.3, 1.5), (-1.2, 5.1, 1.55), (1.2, 5.1, 1.55), (1.9, 4.3, 1.5)], 0.17, "graphite", 6)
+    p.pipe([(1.05, -4.0, 2.6), (1.05, -4.0, 4.6)], 0.11, "graphite", 5)
+    little_dish(p, (1.05, -4.0, 4.6), 1.05, 44, 20)
+    p.pipe([(-1.15, -4.2, 2.5), (-1.2, -4.4, 6.2)], 0.06, "graphite", 4)
+    p.box((0.06, 1.0, 0.62), (-1.2, -3.88, 5.85), "mango", bevel=0)
+    fitted(p)
+    return [p]
+
+
+def moon_cab():
+    """The taxi's: a helmet on wheels. Gold glass in front, a white shell behind, foil round its feet."""
+    p = Prop("MoonCab")
+    oval = Matrix.Diagonal((1, 1.5, 1, 1))
+    p.lathe([(1.9, 0.75), (2.35, 0.95), (2.5, 1.9)], (0, 0, 0), "foil", 16, smooth=False).data.transform(oval)
+    p.lathe([(2.5, 1.85), (2.66, 1.95), (2.66, 2.5), (2.3, 3.0)], (0, 0, 0), "livery", 16).data.transform(oval)
+    # From the middle of the glass to the back of the shell, round an axis that points ahead.
+    egg = lambda a0, a1, n, k: [(k * math.sin(math.radians(a)), k * math.cos(math.radians(a))) for a in (a0 + (a1 - a0) * i / n for i in range(n + 1))]
+    place = Matrix.Translation((0, -0.15, 2.75)) @ Matrix.Diagonal((2.36, 3.3, 2.5, 1))
+    for profile, mat, caps in ((egg(0, 84, 4, 1.0), "helmet", False), (egg(80, 180, 5, 1.045), "livery", False), ([(0.99, 0.2), (1.075, 0.17), (1.075, 0.06), (1.0, 0.03)], "mango", False)):
+        p.lathe([(max(0, r), z) for r, z in profile], (0, 0, 0), mat, 16, rot=(-90, 0, 0), caps=caps).data.transform(place)
+    # The frame of the glass.
+    glazing_bars(p, egg(0, 84, 4, 1.0), place, 0.4, 0.1, False)
+    for s in (-1, 1):
+        for y in (2.55, -2.5):
+            woven_wheel(p, s * 2.3, y, 1.15, 1.12, 0)
+            mudguard(p, s * 1.5, s * 2.86, y, 1.15, 1.45)
+        # A round door with its own small window.
+        p.lathe([(1.02, -0.2), (1.02, 0.1), (0.8, 0.16)], (s * 2.3, -1.15, 3.1), "ceramic", 12, rot=(0, s * 78, 0))
+        p.lathe([(0.78, 0.1), (0, 0.24)], (s * 2.3, -1.15, 3.1), "helmet", 12, rot=(0, s * 78, 0), caps=False)
+        lamp_eye(p, (s * 1.12, 3.72, 2.15), 0.42)
+        p.box((0.7, 0.16, 0.26), (s * 1.25, -3.65, 2.25), "lampred", rot=(0, 0, s * 18), bevel=0)
+        bottle(p, (s * 0.1, -3.55, 3.05), (s * 1.5, -3.35, 3.05), 0.42, "foil", 8)
+    p.box((1.7, 0.8, 0.9), (0, -3.6, 2.1), "graphite", bevel=0.14)
+    p.pipe([(-1.5, 3.55, 1.3), (-0.9, 4.15, 1.35), (0.9, 4.15, 1.35), (1.5, 3.55, 1.3)], 0.15, "graphite", 6)
+    # For hire.
+    p.box((1.5, 0.8, 0.25), (0, -0.75, 5.32), "graphite", bevel=0.06)
+    p.hull([(s * x, -0.75 + y, z) for s in (-1, 1) for x, y, z in ((0.65, 0.3, 5.4), (0.65, -0.3, 5.4), (0.5, 0.2, 5.8), (0.5, -0.2, 5.8))], "lampamber")
+    p.pipe([(1.0, -2.1, 4.7), (1.15, -2.5, 6.0)], 0.05, "graphite", 4)
+    fitted(p)
+    return [p]
+
+
+def moon_hauler():
+    """The pickup's: a cab like a diver's helmet, and a flat bed with three canisters strapped down on it."""
+    p = Prop("MoonHauler")
+    p.box((2.3, 11.2, 0.7), (0, -0.1, 1.75), "graphite", bevel=0.1)
+    # The cab is a helmet: a shell, a collar and a ball of glass.
+    place = Matrix.Translation((0, 3.75, 4.05)) @ Matrix.Diagonal((2.5, 2.1, 2.42, 1))
+    glass = [(math.sin(a), math.cos(a)) for a in (math.radians(d) for d in (0, 24, 48, 70, 90))]
+    for profile, mat in ((glass, "helmet"), ([(1.0, 0.05), (1.03, -0.3), (1.0, -0.72), (0.84, -0.9), (0, -0.9)], "livery"), ([(0.98, 0.2), (1.08, 0.16), (1.08, -0.04), (1.0, -0.08)], "mango")):
+        p.lathe(profile, (0, 0, 0), mat, 16, rot=(-90, 0, 0), caps=False).data.transform(place)
+    glazing_bars(p, glass, place, 0.36, 0.1)
+    p.box((3.6, 3.4, 0.8), (0, 3.9, 1.95), "foil", bevel=0.2)
+    for s in (-1, 1):
+        for profile, mat in (([(0.72, -0.2), (0.72, 0.1), (0.54, 0.14)], "ceramic"), ([(0.56, 0.08), (0, 0.16)], "helmet")):
+            p.lathe(profile, (s * 2.5, 2.75, 4.3), mat, 10, rot=(0, s * 90, 0), caps=False)
+        for y in (4.05, -1.75, -4.5):
+            woven_wheel(p, s * 2.7, y, 1.38, 1.3, 0)
+        mudguard(p, s * 1.9, s * 3.35, 4.05, 1.38, 1.72)
+        p.box((1.1, 0.5, 0.7), (s * 1.3, 5.75, 1.95), "graphite", bevel=0.12)
+        p.box((0.85, 0.12, 0.42), (s * 1.3, 6.03, 1.97), "lampwhite", bevel=0)
+        p.box((0.9, 0.16, 0.3), (s * 2.3, -5.92, 2.5), "lampred", bevel=0)
+        p.box((0.24, 7.7, 0.55), (s * 3.2, -2.1, 3.0), "ceramic", bevel=0.06)
+        bottle(p, (s * 1.16, -5.5, 4.2), (s * 1.16, 1.2, 4.2), 1.14, "foil" if s < 0 else "ceramic", 12)
+    p.box((6.3, 7.8, 0.3), (0, -2.1, 2.9), "graphite", bevel=0.05)
+    p.box((6.5, 0.3, 0.7), (0, -5.95, 2.9), "hazard", bevel=0.05)
+    p.box((5.2, 0.3, 2.6), (0, 1.6, 4.1), "ceramic", bevel=0.12)
+    p.box((4.0, 0.36, 0.5), (0, 1.55, 4.9), "mango", bevel=0)
+    bottle(p, (0, -5.1, 6.15), (0, 0.9, 6.15), 1.1, "foil", 12)
+    for y in (-4.1, -0.5):
+        rings = [[(x * k, y + dy, 2.95 + (z - 2.95) * q) for dy, k, q in ((-0.28, 1.0, 1.0), (0.28, 1.0, 1.0), (0.28, 0.95, 0.96), (-0.28, 0.95, 0.96))] for x, z in ((-2.75, 2.95), (-2.42, 4.6), (-1.05, 7.0), (0, 7.36), (1.05, 7.0), (2.42, 4.6), (2.75, 2.95))]
+        p.loft(rings, "mango")
+        for s in (-1, 1):
+            p.box((0.3, 0.8, 0.5), (s * 2.72, y, 3.25), "graphite", bevel=0)
+    p.lathe([(0.5, 6.2), (0.5, 6.5), (0.32, 6.6), (0.28, 6.95), (0, 7.1)], (0, 2.9, 0), "lampamber", 8)
+    fitted(p)
+    return [p]
+
+
+def moon_truck():
+    """The red truck's: a scoop on four great wheels, heaped with moon dust, with a cab under its lip."""
+    p = Prop("MoonTruck")
+    rng = random.Random(14)
+    p.box((2.6, 11.4, 0.9), (0, -0.3, 2.3), "graphite", bevel=0.12)
+    p.box((5.4, 1.0, 1.0), (0, 3.6, 1.95), "graphite", bevel=0)
+    p.box((5.4, 1.0, 1.0), (0, -3.3, 1.95), "graphite", bevel=0)
+    for s in (-1, 1):
+        for y in (3.6, -3.3):
+            woven_wheel(p, s * 2.85, y, 1.9, 1.65, 7)
+        mudguard(p, s * 1.9, s * 3.65, 3.6, 1.9, 2.3, 10, 150)
+    # The cab: eight-sided, like the cabins they came down in.
+    turn = math.pi / 8
+    for profile, mat in (([(1.6, 2.5), (2.2, 2.9), (2.2, 3.9), (2.1, 4.1)], "foil"), ([(2.2, 4.0), (1.75, 5.95)], "helmet"), ([(1.8, 5.8), (2.05, 5.95), (2.0, 6.2), (1.4, 6.8), (0, 6.9)], "livery"), ([(2.2, 3.8), (2.36, 3.9), (2.36, 4.2), (2.15, 4.3)], "ceramic")):
+        p.lathe(profile, (0, 4.2, 0), mat, 8, smooth=False, turn=turn, caps=False)
+    for k in range(8):
+        a = turn + k * math.pi / 4
+        if math.sin(a) > -0.5:
+            p.pipe([(r * math.cos(a), 4.2 + r * math.sin(a), z) for r, z in ((2.22, 4.1), (1.78, 5.95))], 0.13, "ceramic", 5)
+    p.box((3.8, 0.6, 0.8), (0, 6.0, 3.0), "graphite", bevel=0.14)
+    for s in (-1, 1):
+        p.box((1.3, 0.12, 0.5), (s * 1.0, 6.33, 3.02), "lampwhite", bevel=0)
+        p.box((0.8, 0.2, 0.3), (s * 1.6, -5.95, 2.5), "lampred", bevel=0)
+        p.pipe([(s * 1.6, 1.6, 2.6), (s * 1.75, -0.6, 3.7)], 0.24, "foil", 6)
+    p.pipe([(-1.9, 5.9, 2.2), (-1.2, 6.35, 2.2), (1.2, 6.35, 2.2), (1.9, 5.9, 2.2)], 0.2, "graphite", 6)
+    # The scoop: narrow below, wide above, with a lip over the cab and a spout behind.
+    side = [(-5.4, 3.3, 2.2), (1.7, 3.3, 2.2), (2.3, 6.9, 3.35), (-5.9, 6.5, 3.35), (-6.2, 5.0, 2.9)]
+    p.hull([(s * x, y, z) for s in (-1, 1) for y, z, x in side], "livery", 0.14)
+    p.hull([(s * x, y, z) for s in (-1, 1) for x, y, z in ((3.3, 2.1, 6.5), (3.3, 2.1, 7.0), (2.7, 5.5, 7.35), (2.7, 5.5, 7.05))], "livery", 0.08)
+    p.box((5.5, 0.4, 0.5), (0, 5.5, 7.2), "hazard", bevel=0.05)
+    for s in (-1, 1):
+        p.pipe([(s * 3.4, 2.3, 7.0), (s * 3.4, -5.95, 6.6)], 0.26, "ceramic", 6)
+        for k in range(4):
+            y = 1.2 - k * 1.95
+            p.hull([(s * x, y + dy, z) for dy in (-0.22, 0.22) for x, z in ((2.2, 3.3), (2.5, 3.2), (3.62, 6.6), (3.2, 6.6))], "graphite", 0)
+        p.box((0.12, 1.3, 0.7), (s * 2.98, 0.22, 5.1), "mango", rot=(0, s * 18, 0), bevel=0)
+    p.box((6.2, 0.4, 0.45), (0, -5.95, 6.6), "ceramic", bevel=0.05)
+    heap = [(3.0 * u, -1.9 + 3.7 * v, 6.5) for u, v in ((1, 0.8), (1, -0.8), (-1, 0.8), (-1, -0.8), (0.6, 1.05), (-0.6, 1.05), (0.6, -1.05), (-0.6, -1.05))]
+    for i in range(22):
+        a, q = i * 2.39996, math.sqrt((i + 0.5) / 22)
+        heap.append((2.75 * q * math.cos(a), -1.9 + 3.5 * q * math.sin(a), 6.7 + 1.75 * (1 - q * q) + rng.uniform(-0.18, 0.18)))
+    p.hull(heap, "regolith", 0)
+    for x, y, z, size in ((1.1, -0.4, 8.0, 0.75), (-1.3, -2.9, 7.75, 0.85), (0.3, -3.9, 7.4, 0.6)):
+        p.hull([(x + size * rng.uniform(0.7, 1.05) * a, y + size * rng.uniform(0.7, 1.05) * b, z + size * rng.uniform(0.7, 1) * c) for a in (-1, 0.4) for b in (-0.8, 0.9) for c in (-0.8, 0.8)], "regolith", 0)
+    p.lathe([(0.32, 7.3), (0.32, 7.75), (0, 7.95)], (2.1, 5.1, 0), "lampamber", 8)
+    fitted(p)
+    return [p]
+
+
+def moon_bus():
+    """The bus's: three rooms in a row on six wheels, so that nobody has to put a helmet on."""
+    p = Prop("MoonBus")
+    p.box((5.2, 27, 1.0), (0, -0.8, 1.9), "graphite", bevel=0)
+    p.loft([eight(-14.7, 3.2, 2.7, 6.7, 0.9, 1.0), eight(-14.0, 4.02, 2.1, 7.35, 1.0, 1.3), eight(9.6, 4.02, 2.1, 7.35, 1.0, 1.3)], "livery", 0.1)
+    p.loft([eight(-13.6, 3.6, 1.7, 3.0, 0.7, 0.2), eight(9.4, 3.6, 1.7, 3.0, 0.7, 0.2)], "foil")
+    # The nose: a great ball of glass over a chin.
+    place = Matrix.Translation((0, 9.7, 4.75)) @ Matrix.Diagonal((3.95, 5.3, 2.6, 1))
+    bulge = lambda d: (math.sin(math.radians(d)) ** 0.75, math.cos(math.radians(d)) ** 0.85)
+    glass = [bulge(d) for d in (0, 16, 38, 62, 90)]
+    p.lathe(glass, (0, 0, 0), "helmet", 16, rot=(-90, 0, 0), caps=False).data.transform(place)
+    glazing_bars(p, glass, place, 0.4, 0.17)
+    p.loft([eight(9.5, 4.02, 2.0, 3.9, 0.9, 0.2), eight(12.6, 3.75, 2.0, 3.8, 0.9, 0.3), eight(15.1, 2.5, 2.3, 3.5, 0.6, 0.4)], "livery", 0.1)
+    for s in (-1, 1):
+        p.box((1.5, 0.4, 0.8), (s * 1.6, 15.1, 2.95), "graphite", bevel=0.14)
+        p.box((1.2, 0.12, 0.5), (s * 1.6, 15.32, 2.97), "lampwhite", bevel=0)
+        p.box((0.9, 0.2, 0.4), (s * 2.3, -14.65, 3.5), "lampred", bevel=0)
+    p.pipe([(-2.6, 13.6, 2.1), (-2.0, 15.2, 2.1), (2.0, 15.2, 2.1), (2.6, 13.6, 2.1)], 0.24, "graphite", 6)
+    # Where one room is joined to the next.
+    for y in (9.6, 1.7, -6.2):
+        p.loft([eight(y + d, 4.16, 1.96, 7.5, 1.05, 1.36) for d in (-0.42, 0.42)], "graphite", 0)
+        p.loft([eight(y + d, 4.26, 1.9, 7.6, 1.08, 1.4) for d in (-0.14, 0.14)], "ceramic", 0)
+    # Eight round-cornered windows to a side, but for the doors.
+    for s in (-1, 1):
+        spots = [-12.6, -10.2, -7.9, -4.3, -1.95, 0.3 if s < 0 else None, 3.7, 6.0, None]
+        for y in spots:
+            if y is None:
+                continue
+            wide = Matrix.Translation((0, y, 4.95)) @ Matrix.Diagonal((1, 1.02, 1.0, 1))
+            for profile, mat in (([(1.12, 0), (1.12, 0.15), (0.9, 0.2)], "graphite"), ([(0.94, 0.13), (0, 0.13)], "helmet")):
+                p.lathe(profile, (0, 0, 0), mat, 8, rot=(0, 90 * s, 0), smooth=False, turn=math.pi / 8, caps=False).data.transform(Matrix.Translation((s * 4.0, 0, 0)) @ wide)
+        for y0, y1 in ((-13.4, -6.8), (-5.5, 1.1), (2.4, 8.9)):
+            p.box((0.14, y1 - y0, 0.42), (s * 4.04, (y0 + y1) / 2, 3.45), "mango", bevel=0)
+        for y in (10.3, -1.0, -11.0):
+            woven_wheel(p, s * 3.72, y, 1.72, 1.5, 0)
+            mudguard(p, s * 3.0, s * 4.5, y, 1.72, 2.12, 8, 172)
+    for s, y in ((1, 0.55), (-1, 8.1), (1, 8.1)):
+        p.box((0.2, 1.7, 3.5), (s * 4.02, y, 4.55), "ceramic", bevel=0.06)
+        p.box((0.24, 1.2, 2.9), (s * 4.06, y, 4.5), "graphite", bevel=0)
+        p.box((0.28, 0.7, 0.3), (s * 4.08, y, 5.5), "lampblue", bevel=0)
+    # On the roof: panels, air and a hatch.
+    for y in (-10.2, 5.6):
+        p.box((5.0, 5.4, 0.18), (0, y, 7.72), "solar", bevel=0)
+        p.box((5.4, 5.8, 0.16), (0, y, 7.58), "foil", bevel=0)
+    for s in (-1, 1):
+        bottle(p, (s * 1.0, -5.2, 7.75), (s * 1.0, 0.8, 7.75), 0.55, "foil", 8)
+    p.box((3.6, 0.5, 0.7), (0, -2.2, 7.7), "graphite", bevel=0)
+    p.lathe([(0.35, 7.4), (0.35, 8.0), (0, 8.25)], (0, 9.6, 0), "lampamber", 8)
+    # A door at the back that fits any other bus, or any house.
+    for profile, mat in (([(2.0, 0), (2.0, 0.7), (1.6, 0.95), (1.6, 0.6)], "ceramic"), ([(1.62, 0.62), (0, 0.62)], "graphite"), ([(0.5, 0.6), (0.4, 0.85), (0, 0.9)], "mango")):
+        p.lathe(profile, (0, -14.6, 4.7), mat, 14, rot=(90, 0, 0), caps=False)
+    fitted(p)
+    return [p]
+
+
+def moon_cargo():
+    """The container's: a pressed drum in a cage, flat above and below so that they stack."""
+    p = Prop("MoonCargo")
+    p.loft([eight(y, w, 4.03 - h, 4.03 + h, c, c) for y, w, h, c in ((-9.6, 3.0, 3.0, 1.3), (-8.9, 3.65, 3.65, 1.7), (8.9, 3.65, 3.65, 1.7), (9.6, 3.0, 3.0, 1.3))], "livery")
+    for y, thick, mat in ((-9.2, 0.45, "ceramic"), (-3.1, 0.34, "graphite"), (3.1, 0.34, "graphite"), (9.2, 0.45, "ceramic")):
+        p.loft([eight(y + d, 4.0, 0, 8.06, 1.25, 1.25) for d in (-thick, thick)], mat)
+    for s in (-1, 1):
+        for z in (0.2, 7.86):
+            p.box((0.8, 19.0, 0.4), (s * 2.3, 0, z), "graphite", bevel=0)
+        for y in (-6.1, 0, 6.1):
+            p.box((0.2, 3.6, 0.55), (s * 3.66, y, 4.03), "foil", bevel=0)
+        p.box((0.24, 1.5, 1.1), (s * 3.68, 7.0, 5.0), "hazard", bevel=0)
+        p.box((0.3, 0.5, 0.3), (s * 3.7, 5.6, 5.0), "lampblue", bevel=0)
+        # A lid to turn at either end.
+        rot = (-90 * s, 0, 0)
+        p.lathe([(2.5, 0), (2.3, 0.3), (0.9, 0.52), (0, 0.52)], (0, s * 9.5, 4.03), "foil", 14, rot=rot, caps=False)
+        p.lathe([(1.0, 0.4), (1.15, 0.56), (0.85, 0.56)], (0, s * 9.5, 4.03), "mango", 10, rot=rot)
+        for a in (0.3, 2.4, 4.5):
+            p.box((0.5, 0.3, 1.2), (2.35 * math.cos(a), s * 9.62, 4.03 + 2.35 * math.sin(a)), "graphite", rot=(0, 90 - math.degrees(a), 0), bevel=0)
+    fitted(p, 8.06)
+    return [p]
+
+
+def hall(wide, tall, steps=12, k=1.0):
+    """The outline of a hangar, from one foot over the top to the other."""
+    return [(k * wide * math.cos(a), max(0, k * tall * math.sin(a) ** 0.72)) for a in (math.pi * i / steps for i in range(steps + 1))]
+
+
+def archway(p, y0, y1, outer, inner, mat, bevel=0.0):
+    """A thick arch, standing across Y."""
+    rings = [[(x, y, z) for x, z in (o, i) for y in (y0, y1)] for o, i in zip(outer, inner)]
+    return p.loft([[a, b, d, c] for a, b, c, d in rings], mat, bevel)
+
+
+def robot_arm(p, g, x, y, reach, turn):
+    """Bolted to the floor: a shoulder, an elbow and something bright in its fingers."""
+    m = Matrix.Translation((x, y, 1.2)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+    at = lambda *q: tuple(m @ Vector(q))
+    p.lathe([(2.0, 0), (2.0, 0.9), (1.4, 1.5), (1.3, 2.6)], at(0, 0, 0), "graphite", 9)
+    shoulder, elbow, wrist, tip = at(0, 0, 3.4), at(0, -1.6, 9.2), at(0, reach * 0.72, 9.8), at(0, reach, 6.9)
+    for spot, r in ((shoulder, 1.35), (elbow, 1.15), (wrist, 0.8)):
+        p.lathe([(r, -r), (r, r)], spot, "mango", 9, rot=(0, 90, turn))
+    p.pipe([shoulder, elbow], 0.85, "ceramic", 6, 0.8)
+    p.pipe([elbow, wrist], 0.68, "ceramic", 6, 0.75)
+    p.pipe([wrist, tip], 0.42, "graphite", 6, 0.7)
+    g.lathe([(0, -0.7), (0.5, 0), (0, 0.7)], tip, "white", 6)
+
+
+def moon_factory():
+    """The works behind the yard, where the warehouse is on Earth: 74 wide, 34 deep and 32 high.
+    A hall with its door rolled up and a cab half made inside, between two sheds."""
+    p, g = pair("MoonFactory")
+    rng = random.Random(23)
+    p.box((74, 34, 1.2), (0, 0, 0.6), "print", bevel=0)
+    wide, tall = 22.5, 27.0
+    # The hall: moon dust outside, dark inside, with white ribs over it.
+    outer, inner = hall(wide, tall), hall(wide - 1.6, tall - 1.6)
+    rows = [[(x + (rng.uniform(-0.4, 0.4) if 0 < i < 12 else 0), y, z + (rng.uniform(-0.4, 0.4) if 0 < i < 12 else 0)) for i, (x, z) in enumerate(outer)] for y in (-16, -5, 5, 13)]
+    p.loft([row + [(x, row[0][1], z) for x, z in reversed(inner)] for row in rows], "regolith", 0, caps=(False, False))
+    p.loft([[(x * k, y, z * k) for k in (1.0, 0.985) for x, z in (inner if k == 1.0 else reversed(inner))] for y in (-15.8, 13)], "graphite", 0, caps=(False, False))
+    # The wall behind, which looks on to the next street.
+    p.hull([(x, y, z) for x, z in hall(wide - 0.3, tall - 0.3) for y in (-16.2, -15.4)], "graphite", 0)
+    archway(p, -16.7, -15.6, hall(wide + 0.9, tall + 0.9), hall(wide - 2.0, tall - 2.0), "ceramic")
+    for z, half in ((5.0, 19.4), (9.4, 18.6), (13.8, 17.0), (18.2, 14.2)):
+        p.box((half * 2, 0.5, 0.8), (0, -16.4, z), "foil" if z > 6 else "mango", bevel=0)
+    p.box((9.0, 0.7, 7.6), (0, -16.5, 4.9), "ceramic", bevel=0.3)
+    p.box((7.0, 0.7, 6.4), (0, -16.8, 4.4), "graphite", bevel=0)
+    g.box((4.4, 0.3, 0.9), (0, -17.1, 6.2), "white", bevel=0)
+    g.box((16, 0.3, 0.9), (0, -16.5, 21.6), "white", bevel=0)
+    for y in (-12.5, -1.5):
+        archway(p, y - 0.9, y + 0.9, hall(wide + 0.9, tall + 0.9), hall(wide - 0.5, tall - 0.5), "ceramic")
+    # Its face, and the door rolled up under it.
+    archway(p, 12.2, 15.6, hall(wide + 1.6, tall + 1.6), hall(wide - 3.4, tall - 3.6), "ceramic")
+    archway(p, 15.4, 16.3, hall(wide - 2.6, tall - 2.8), hall(wide - 3.7, tall - 3.9), "mango")
+    archway(g, 15.5, 16.0, hall(wide + 0.3, tall + 0.3), hall(wide - 0.4, tall - 0.4), "white")
+    door = [(x, z) for x, z in hall(wide - 3.3, tall - 3.5, 24) if z > 18.4]
+    p.hull([(x, y, z) for x, z in door for y in (12.9, 13.7)], "graphite", 0)
+    for z, half in ((20.0, 13.4), (21.6, 11.0)):
+        p.box((half * 2, 0.3, 0.7), (0, 13.8, z), "foil", bevel=0)
+    p.box((31.6, 1.3, 1.1), (0, 13.4, 18.2), "hazard", bevel=0.12)
+    # Nobody walks in: two posts with light between them.
+    p.box((37.6, 1.0, 0.5), (0, 16.2, 1.4), "hazard", bevel=0)
+    for s in (-1, 1):
+        p.box((1.3, 1.5, 5.6), (s * 18.2, 16.2, 3.8), "graphite", bevel=0)
+        p.box((1.5, 1.7, 0.8), (s * 18.2, 16.2, 5.6), "mango", bevel=0)
+    for z in (2.8, 4.2):
+        g.box((35.2, 0.24, 0.24), (0, 16.2, z), "white", bevel=0)
+    # Inside: lit lines on the floor and the walls, and a crane from side to side.
+    p.box((38, 28.6, 0.3), (0, -1.2, 1.3), "graphite", bevel=0)
+    for s in (-1, 1):
+        g.box((0.6, 26, 0.16), (s * 6.4, -1.4, 1.5), "white", bevel=0)
+        g.box((0.4, 24, 0.7), (s * 19.6, -2, 9.4), "white", bevel=0)
+        p.box((1.4, 27, 1.2), (s * 16.8, -1.6, 14.4), "ceramic", bevel=0)
+        for y in (-13, 9):
+            p.box((1.2, 1.2, 13), (s * 16.8, y, 7.6), "graphite", bevel=0)
+    p.box((34.6, 2.2, 1.8), (0, 5.4, 15.8), "mango", bevel=0)
+    p.box((4.4, 3.4, 1.6), (-7.2, 5.4, 14.4), "graphite", bevel=0)
+    p.pipe([(-7.2, 5.4, 13.8), (-7.2, 5.4, 11.8)], 0.2, "graphite", 4)
+    bottle(p, (-9.4, 5.4, 10.6), (-5.0, 5.4, 10.6), 1.3, "foil", 8)
+    g.lathe([(6.2, -0.6), (7.2, -0.1), (7.2, 0.1), (6.2, 0.6)], (0, -15.2, 11.6), "white", 14, rot=(90, 0, 0), caps=False)
+    p.lathe([(6.2, 0.4), (3.0, 0.9), (0, 0.9)], (0, -15.4, 11.6), "ceramic", 12, rot=(-90, 0, 0), caps=False)
+    robot_arm(p, g, -11.4, 1.6, 7.4, -98)
+    robot_arm(p, g, 11.4, -2.4, 7.4, 82)
+    # What they are at work on.
+    p.lathe([(7.2, 1.3), (7.2, 2.0), (6.6, 2.4), (0, 2.4)], (0, 0, 0), "print", 16)
+    g.lathe([(7.25, 1.6), (7.4, 1.75), (7.25, 1.9)], (0, 0, 0), "white", 16, caps=False)
+    p.lathe([(2.4, 3.6), (3.2, 4.2), (3.2, 5.2), (2.6, 5.8)], (0, 0, 0), "ceramic", 12).data.transform(Matrix.Diagonal((1, 1.45, 1, 1)))
+    p.lathe([(2.6, 5.6), (2.3, 7.4), (1.3, 8.6), (0, 9.0)], (0, 0, 0), "helmet", 12).data.transform(Matrix.Translation((0, 0.4, 0)) @ Matrix.Diagonal((1, 1.35, 1, 1)))
+    for s in (-1, 1):
+        for y in (2.9, -2.9):
+            p.lathe([(1.4, -0.5), (1.4, 0.5)], (s * 3.0, y, 3.8), "graphite", 10, rot=(0, 90, 0))
+    # The sheds on either side.
+    for s in (-1, 1):
+        x0 = s * 29.6
+        shed = hall(7.0, 14.2, 8)
+        p.loft([[(x0 + x, y, z) for x, z in shed] for y in (-15.4, -4, 10.4)], "print", 0)
+        archway(p, 8.9, 10.7, [(x0 + x, z) for x, z in hall(7.4, 14.8, 8)], [(x0 + x, z) for x, z in hall(6.6, 13.8, 8)], "ceramic")
+        p.box((6.0, 0.8, 7.4), (x0, 10.6, 4.9), "mango", bevel=0.25)
+        p.box((4.6, 0.8, 6.2), (x0, 10.9, 4.5), "graphite", bevel=0)
+        g.box((3.0, 0.4, 0.8), (x0, 11.2, 6.2), "white", bevel=0)
+        for y in (-8.4, -2.6, 3.2):
+            p.box((1.6, 3.6, 3.2), (s * 36.0, y, 6.2), "ceramic", rot=(0, s * -8, 0), bevel=0)
+            g.box((0.4, 2.4, 1.9), (s * 36.8, y, 6.3), "white", rot=(0, s * -8, 0), bevel=0)
+    for x, z in ((-34.2, 9.6), (-28.8, 8.4)):
+        p.lathe([(0, 1), (2.1, 1.4), (2.5, 2.4), (2.5, z - 1.4), (2.1, z - 0.4), (0, z)], (x, 14.0, 0), "foil", 10)
+        p.lathe([(2.7, 5.0), (2.7, 6.2)], (x, 14.0, 0), "graphite", 10, caps=False)
+    p.pipe([(-34.2, 14.0, 9.2), (-34.2, 11.6, 11.4), (-31.8, 7.6, 14.2)], 0.5, "graphite", 6)
+    # Finished ones wait in a rack for a set of wheels.
+    p.box((11, 3.6, 0.6), (30.5, 14.6, 1.5), "graphite", bevel=0)
+    for k in range(4):
+        p.lathe([(1.5, -0.5), (1.5, 0.5)], (27.0 + k * 2.3, 14.6, 3.2), "steel", 10, rot=(0, 76, 0))
+    # Over it all: two vents, a panel to the sun and a dish.
+    for y in (-8.6, 6.0):
+        p.lathe([(2.3, 26), (2.3, 29.6), (3.0, 30.0), (3.0, 31.2), (0, 31.5)], (0, y, 0), "ceramic", 12)
+        g.lathe([(2.35, 28.2), (2.55, 28.4), (2.55, 29.1), (2.35, 29.3)], (0, y, 0), "white", 12, caps=False)
+    solar_wing(p, (28.6, -5, 18.4), 13, 10, 22, 0, 5.0)
+    p.pipe([(-29.6, -4, 14), (-29.6, -4, 17.6)], 0.5, "graphite", 6)
+    little_dish(p, (-29.6, -4, 17.8), 4.6, 40, 24)
+    m = fitted(p, 32)
+    for ob in g.parts:
+        ob.data.transform(m)
+    return [p, g]
+
+
+MAKERS["moonstreet"] = (moon_buggy, moon_cab, moon_hauler, moon_truck, moon_bus, moon_cargo, moon_factory)
+DENSITY.update({"MoonBuggy": 1.0, "MoonCab": 1.0, "MoonHauler": 0.9, "MoonTruck": 0.85, "MoonBus": 0.62, "MoonCargo": 0.5, "MoonFactory": 0.26})
+# The colours the game paints them in. White is what they are made in.
+PAINTS = {"white": (255, 255, 255), "mango": (255, 146, 62), "lagoon": (104, 204, 214), "berry": (226, 112, 146)}
+_all_but_the_street = moon_places
+
+
+def moon_places(places):
+    _all_but_the_street(places)
+    row = {"MoonCab": (-22, 1), "MoonBuggy": (-11, 1), "MoonHauler": (1, 1), "MoonTruck": (14, 1)}
+    for name, (x, k) in row.items():
+        places[name] = [(x, 40 - 20 * i, 0, k, 180 if i else 0, paint) for i, paint in enumerate(PAINTS)]
+    places["MoonBus"] = [(29, 22, 0, 1, 0, "white"), (43, 22, 0, 1, 180, "lagoon")]
+    places["MoonCargo"] = [(-40, 40, 0, 1, 20, "mango"), (-40, 40, 8.06, 1, 22, "white"), (-52, 38, 0, 1, 96, "lagoon"), (-46, 12, 0, 1, 90, "berry")]
+    places["MoonFactory"] = (0, -90, 0, 1, 0)

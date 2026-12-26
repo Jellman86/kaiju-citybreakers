@@ -1185,6 +1185,15 @@ local function moonShed(builder: Builder)
 	row(builder, "MoonShed", 44, 25, 30, 2)
 end
 
+-- 74 by 34 and 32 high as it was modelled, with its door on the yard.
+local function moonFactory(builder: Builder)
+	if PropPieces.Has("MoonFactory") then
+		placed(builder, "MoonFactory", CFrame.identity, builder.size / Vector3.new(74, 32, 34))
+	else
+		warehouse(builder)
+	end
+end
+
 local function fuelTanks(builder: Builder)
 	row(builder, "MoonTanks", 37, 24, 24, 2)
 end
@@ -1298,6 +1307,7 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	MoonHome = moonHome,
 	Greenhouse = greenhouse,
 	MoonShed = moonShed,
+	MoonFactory = moonFactory,
 	FuelTanks = fuelTanks,
 	Rocket = rocket,
 	Spire = spire,
@@ -1353,6 +1363,7 @@ local SILHOUETTE_FAMILY: { [string]: string } = {
 	OfficeSlab = "Office",
 	Hotel = "Balcony",
 	Warehouse = "Factory",
+	MoonFactory = "Factory",
 	Plant = "Factory",
 	BrutalTower = "Brutal",
 	Bunker = "Brutal",
@@ -1435,8 +1446,8 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 		)
 	elseif kind == "House" or kind == "Barn" then
 		house(builder)
-	elseif string.sub(kind, 1, 4) == "Core" or kind == "PowerStation" then
-		-- Two landmarks to a city, so they can afford their real shape.
+	elseif string.sub(kind, 1, 4) == "Core" or kind == "PowerStation" or kind == "MoonFactory" then
+		-- Two or three landmarks to a city, so they can afford their real shape.
 		return BuildingKit.Build(plan, 1)
 	else
 		local family = SILHOUETTE_FAMILY[kind] or familyFor(builder)

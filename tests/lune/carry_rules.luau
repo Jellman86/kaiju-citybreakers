@@ -36,11 +36,41 @@ local street =
 	{ from = v3(0, 10, -200), to = v3(0, 10, 200), halfWidth = 20, cityId = "CentralCity" }
 
 test("only the cars that are on the streets can be thrown", function()
-	assert(CarryRules.IsCar("Taxi") and CarryRules.IsCar("Bus"))
-	for _, other in { "Excavator", "", 3, {} } :: { any } do
-		assert(not CarryRules.IsCar(other))
+	assert(CarryRules.IsCar("Taxi", "island") and CarryRules.IsCar("Bus", "deep"))
+	assert(CarryRules.IsCar("MoonBuggy", "moon") and CarryRules.IsCar("MoonCabMango", "moon"))
+	for _, map in { "island", "deep", "moon" } do
+		for _, other in { "Excavator", "", 3, {}, "MoonCargo", "MoonBuggyGreen" } :: { any } do
+			assert(not CarryRules.IsCar(other, map))
+		end
+		assert(not CarryRules.IsCar(nil, map))
 	end
-	assert(not CarryRules.IsCar(nil))
+end)
+
+test("no car is on the streets of the wrong map", function()
+	assert(CarryRules.CarsOn("island") == CarryRules.CarsOn("deep"))
+	for _, pair in { { "island", "moon" }, { "moon", "island" } } do
+		local kinds = CarryRules.CarsOn(pair[1])
+		assert(#kinds > 4)
+		for index, kind in kinds do
+			assert(CarryRules.IsCar(kind, pair[1]))
+			assert(not CarryRules.IsCar(kind, pair[2]), `{kind} is on both`)
+			assert(table.find(kinds, kind) == index, `{kind} is there twice`)
+		end
+	end
+end)
+
+test("every vehicle of the moon comes in every paint, and only its buses are long", function()
+	local vehicles, paints = CarryRules.MoonVehicles, CarryRules.MoonPaints
+	assert(#CarryRules.CarsOn("moon") == #vehicles * #paints)
+	for _, kind in CarryRules.CarsOn("moon") do
+		local isBus = string.find(kind, "Bus") ~= nil
+		assert(CarryRules.IsBus(kind) == isBus)
+		assert(
+			CarryRules.ScaleOf(kind) == if isBus then CarryRules.BusScale else CarryRules.CarScale
+		)
+	end
+	assert(CarryRules.ScaleOf("Bus") == CarryRules.BusScale)
+	assert(CarryRules.ScaleOf("Taxi") == CarryRules.CarScale)
 end)
 
 test("the server believes a little more than the player's device offers, and no more", function()

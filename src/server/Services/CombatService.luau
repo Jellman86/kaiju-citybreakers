@@ -2199,7 +2199,7 @@ function CombatService:_performGrab(
 	elseif not isReady(state.lastCar, CarryRules.CooldownSeconds, now) then
 		reason = "cooldown"
 	elseif
-		not CarryRules.IsCar(requestedKind)
+		not CarryRules.IsCar(requestedKind, WorldPlan.RegionAt(rootPart.Position.X).id)
 		or not MathValidation.IsFiniteVector3(requestedCar)
 		or not CarryRules.CanReach(feetOf(character, rootPart), requestedCar)
 		or not CarryRules.IsOnAnyStreet(WorldPlan.Get().streets, requestedCar)

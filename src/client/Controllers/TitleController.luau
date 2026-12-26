@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Bar = require(script.Parent.Parent.Bar)
 local Look = require(script.Parent.Parent.Look)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 
 local player = Players.LocalPlayer
@@ -156,7 +157,7 @@ function TitleController.Start(onSettled: () -> ())
 
 	task.spawn(function()
 		local startedAt = os.clock()
-		local textures = PropKit.TextureIds()
+		local textures = PropKit.TextureIds(PropKit.NamesOn(MapRoster.InPlay().id))
 		local loaded = 0
 		task.spawn(function()
 			pcall(function()
