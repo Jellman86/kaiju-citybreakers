@@ -575,6 +575,11 @@ function ModularDestructionService:ToppleNear(center: Vector3, radius: number)
 	end
 end
 
+function ModularDestructionService:PlaceOf(towerId: string): Vector3?
+	local record = self._towers[towerId]
+	return if record then record.model:GetPivot().Position else nil
+end
+
 -- Whether this tower came down with its city, and so feeds nobody.
 function ModularDestructionService:IsToppling(towerId: string): boolean
 	for _, record in self._towers do
