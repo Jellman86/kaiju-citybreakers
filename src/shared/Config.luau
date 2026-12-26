@@ -647,6 +647,64 @@ local Config = {
 		WeakSpotGuardSeconds = 2.8,
 	},
 
+	-- What breaking things one after another is worth, and the small goals the player of a
+	-- kaiju is set (RampageRules, ChallengeRules). Every number here is provisional;
+	-- docs/DECISIONS.md has the sum and says how they are to be measured.
+	Rampage = {
+		-- Break something else within this, or the chain is gone.
+		ChainSeconds = 5,
+		-- What its pack breaks counts for this much of a hit.
+		PackShare = 0.5,
+		-- The counts at which the word grows, and what each step pays. The last one is a
+		-- rampage.
+		Steps = { 5, 10, 16 },
+		StepEnergy = { 2, 3, 5 },
+		Seconds = 8,
+		RestSeconds = 45,
+		Speed = 1.12,
+		Strength = 1.15,
+		-- Chains and challenges together pay no more than this share of the energy an
+		-- evolution takes, so that nobody evolves much sooner for them.
+		BonusShare = 0.1,
+		Challenge = {
+			FirstAfterSeconds = 60,
+			-- It has found its feet by now, even if it never tried one of its attacks.
+			LearntAnywaySeconds = 120,
+			PauseSeconds = 25,
+			-- None this close to the end of a round.
+			LastCallSeconds = 60,
+			Energy = 8,
+			-- In place of the energy when there is none left to give.
+			HealShare = 0.03,
+			-- Below this share of its health a core that can be hit is all that matters.
+			CoreNearlyBroken = 0.35,
+			-- How many it takes and how long there is for it. A whole town takes as many as
+			-- are still standing in it.
+			Goals = {
+				Cars = { count = 2, seconds = 50 },
+				Guns = { count = 3, seconds = 75 },
+				Untouched = { count = 4, seconds = 50 },
+				Flier = { count = 1, seconds = 50 },
+				Wild = { count = 1, seconds = 75 },
+				Missile = { count = 1, seconds = 50 },
+				Town = { count = 0, seconds = 80 },
+				TankLanding = { count = 1, seconds = 60 },
+				Chain = { count = 10, seconds = 60 },
+			},
+			-- How near things have to be for a goal to be fair, in studs.
+			CarReach = 160,
+			GunReach = 420,
+			BuildingReach = 260,
+			FlierReach = 380,
+			TankReach = 400,
+			-- Seconds of walking to a wild place, at most.
+			WildWalkSeconds = 40,
+			-- A town is offered with this many buildings left.
+			TownLeast = 3,
+			TownMost = 12,
+		},
+	},
+
 	StarterKaiju = {
 		Id = "brontide",
 		DisplayName = "Brontide",

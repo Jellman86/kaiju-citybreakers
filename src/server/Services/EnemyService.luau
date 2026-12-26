@@ -750,6 +750,11 @@ function EnemyService:Stun(enemyId: string, seconds: number)
 	end
 end
 
+-- Runs when a rogue robot goes down, with whichever commander did it, if one did.
+function EnemyService:SetDefeatedCallback(onDefeated: (model: Model, attacker: Player?) -> ())
+	self._onDefeated = onDefeated
+end
+
 function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?): boolean
 	local record = self._records[enemyId]
 	if amount <= 0 or amount ~= amount then
@@ -781,6 +786,9 @@ function EnemyService:Damage(enemyId: string, amount: number, attacker: Player?)
 		self:_setAttack(record, EnemyContract.Attack.None)
 		self:_setState(record, EnemyContract.State.Defeated, 0)
 		CollectionService:RemoveTag(record.model, EnemyContract.Tag)
+		if self._onDefeated then
+			self._onDefeated(record.model, attacker)
+		end
 		for _, descendant in record.model:GetDescendants() do
 			if descendant:IsA("BasePart") then
 				descendant.Transparency = math.max(descendant.Transparency, 0.65)

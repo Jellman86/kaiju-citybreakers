@@ -94,7 +94,7 @@ function TransportService.new(
 	mobilityRemote: RemoteEvent,
 	roundService: any,
 	enemyService: any,
-	onVehicleDestroyed: (() -> ())?
+	onVehicleDestroyed: ((model: Model) -> ())?
 )
 	local self = setmetatable({}, TransportService)
 	self._remote = mobilityRemote
@@ -506,7 +506,7 @@ function TransportService:Damage(id: string, amount: number): boolean
 			model:Destroy()
 		end)
 		if self._onVehicleDestroyed then
-			self._onVehicleDestroyed()
+			self._onVehicleDestroyed(model)
 		end
 		local delaySeconds = RESPAWN_SECONDS
 			* (if self._getRespawnMultiplier then self._getRespawnMultiplier() else 1.0)

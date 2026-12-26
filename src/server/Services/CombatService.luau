@@ -314,6 +314,7 @@ function CombatService.new(
 	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 	self._airstrikeService = nil :: any
+	self._rampageService = nil :: any
 	self._getKaijuDamageMultiplier = nil :: (() -> number)?
 
 	return self
@@ -327,6 +328,10 @@ end
 -- How much of a shot from a commander on foot the kaiju feels.
 function CombatService:SetKaijuDamageMultiplierProvider(provider: () -> number)
 	self._getKaijuDamageMultiplier = provider
+end
+
+function CombatService:SetRampageService(rampageService: any)
+	self._rampageService = rampageService
 end
 
 function CombatService:SetMoonService(moonService: any)
@@ -349,6 +354,9 @@ end
 function CombatService:_broadcastEffect(except: Player?, userId: number, result: AbilityResult)
 	if self._weakSpotService then
 		self._weakSpotService:NoteAttack(userId)
+	end
+	if self._rampageService then
+		self._rampageService:NoteAttack(userId, result)
 	end
 	for _, other in Players:GetPlayers() do
 		if other ~= except then
@@ -719,13 +727,20 @@ function CombatService:_chooseWeapon(player: Player, requested: any)
 	end
 end
 
+-- More than 1 while the kaiju is on a rampage.
+function CombatService:_rage(): number
+	return if self._rampageService then self._rampageService:GetStrength() else 1
+end
+
 -- What the kaiju's chosen evolutions add to every attack.
 function CombatService:_structureMultiplier(): number
-	return if self._hasEvolution and self._hasEvolution("siege_shockwave") then 1.35 else 1
+	return self:_rage()
+		* (if self._hasEvolution and self._hasEvolution("siege_shockwave") then 1.35 else 1)
 end
 
 function CombatService:_vehicleMultiplier(): number
-	return if self._hasEvolution and self._hasEvolution("mob_aa_pulse") then 2 else 1
+	return self:_rage()
+		* (if self._hasEvolution and self._hasEvolution("mob_aa_pulse") then 2 else 1)
 end
 
 -- A gunship goes down to two direct hits of a special, whatever its tier. The beam
@@ -753,7 +768,7 @@ end
 -- never more: what the same blow does to a tank would finish a gunship outright.
 function CombatService:_swatFlier(model: Model, id: string, share: number): boolean
 	local most = tonumber(model:GetAttribute(VehicleContract.Attribute.MaxHealth)) or 0
-	if self:_vehicleMultiplier() > 1 then
+	if self:_vehicleMultiplier() >= 2 then
 		share *= Config.Combat.FlierPulseScale
 	end
 	return self._enemyService:Damage(id, most * share) == true

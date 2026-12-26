@@ -93,6 +93,7 @@ function BroodService.new(
 	self._folder = nil :: Folder?
 	self._connection = nil :: RBXScriptConnection?
 	self._accumulator = 0
+	self._isBiting = false
 	self._random = Random.new()
 	self._getCores = function(): { Model }
 		return {}
@@ -617,6 +618,7 @@ function BroodService:_bite(record: Hatchling, prey: Prey, now: number)
 		record.model:SetAttribute(BroodContract.ZapAttribute, prey.part.Position)
 	end
 	record.model:SetAttribute(BroodContract.BiteAttribute, record.bites)
+	self._isBiting = true
 	self:_hurt(record, prey)
 	self:_trick(record, prey)
 	local blast = mob.blastRadius
@@ -624,6 +626,12 @@ function BroodService:_bite(record: Hatchling, prey: Prey, now: number)
 		self:_hurtBystanders(record, prey, blast, 1)
 		self:_remove(record, "Burst")
 	end
+	self._isBiting = false
+end
+
+-- Whether what is breaking right now is the pack's doing, and not the kaiju's own.
+function BroodService:IsBiting(): boolean
+	return self._isBiting
 end
 
 -- Anybody on foot who stands too near it, other than what it went for.

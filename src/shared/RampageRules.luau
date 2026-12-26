@@ -1,0 +1,111 @@
+--!strict
+
+-- The rampage chain: everything a kaiju breaks soon after the last thing adds one, the
+-- word over it grows, and at the top the kaiju loses its temper for a few seconds. Plain
+-- values in and new values out. The numbers are in Config.Rampage, the clock is the
+-- caller's, and the server decides all of it (RampageService).
+local RampageRules = {}
+
+export type Tuning = {
+	ChainSeconds: number,
+	PackShare: number,
+	Steps: { number },
+	StepEnergy: { number },
+	Seconds: number,
+	RestSeconds: number,
+	Speed: number,
+	Strength: number,
+	BonusShare: number,
+}
+
+export type Chain = {
+	-- Halves are kept: two bites of its pack make one.
+	count: number,
+	endsAt: number,
+	-- The highest step it has reached; 0 before the first.
+	step: number,
+	-- 0 when it is not on a rampage.
+	ragesUntil: number,
+	-- When it can go on the next one.
+	restedAt: number,
+}
+
+-- On the player of the kaiju, for the screen. Times are the server's.
+RampageRules.Attribute = table.freeze({
+	Count = "ChainCount",
+	Until = "ChainUntil",
+	Step = "ChainStep",
+	-- What the last step paid.
+	Paid = "ChainPaid",
+})
+-- On the body of the kaiju, so that everybody sees it steam.
+RampageRules.RageAttribute = "RampageUntil"
+
+RampageRules.Words = table.freeze({ "SMASH!", "WRECKER!", "RAMPAGE!" }) :: { string }
+
+function RampageRules.New(restedAt: number?): Chain
+	return { count = 0, endsAt = 0, step = 0, ragesUntil = 0, restedAt = restedAt or 0 }
+end
+
+function RampageRules.IsRaging(chain: Chain, now: number): boolean
+	return now < chain.ragesUntil
+end
+
+-- The chain as it is now: gone when its time is up, and new after a rampage.
+function RampageRules.Settle(chain: Chain, now: number): Chain
+	if RampageRules.IsRaging(chain, now) then
+		return chain
+	elseif chain.ragesUntil > 0 or (chain.count > 0 and now >= chain.endsAt) then
+		return RampageRules.New(chain.restedAt)
+	end
+	return chain
+end
+
+-- Something broke. Also returns the step this has just reached, if it has.
+function RampageRules.Hit(
+	tuning: Tuning,
+	chain: Chain,
+	weight: number,
+	now: number
+): (Chain, number?)
+	local before = RampageRules.Settle(chain, now)
+	local after = table.clone(before)
+	after.count += weight
+	after.endsAt = math.max(now + tuning.ChainSeconds, before.ragesUntil)
+	-- Until it has rested the chain goes on counting, one word short of the top.
+	local top = #tuning.Steps - (if now < before.restedAt then 1 else 0)
+	for step = before.step + 1, top do
+		if after.count >= tuning.Steps[step] then
+			after.step = step
+		end
+	end
+	if after.step == before.step then
+		return after, nil
+	end
+	if after.step == #tuning.Steps then
+		after.ragesUntil = now + tuning.Seconds
+		after.endsAt = math.max(after.endsAt, after.ragesUntil)
+		after.restedAt = after.ragesUntil + tuning.RestSeconds
+	end
+	return after, after.step
+end
+
+-- What there is to earn on top of the food until the next evolution. One that has
+-- evolved all it can gets the last share once more, which feeds its pack.
+function RampageRules.Allowance(tuning: Tuning, thresholds: { number }, level: number): number
+	return thresholds[math.clamp(level + 1, 1, #thresholds)] * tuning.BonusShare
+end
+
+-- Whole energy only: a screen cannot say "+0.4".
+function RampageRules.StepPay(tuning: Tuning, step: number, left: number): number
+	return math.max(0, math.floor(math.min(tuning.StepEnergy[step] or 0, left)))
+end
+
+-- A core has a city full of guns to itself and takes a hundred blows. Standing there is
+-- no rampage, and neither is what comes down by itself.
+function RampageRules.Feeds(structureId: any, isToppling: boolean): boolean
+	return not isToppling
+		and not (type(structureId) == "string" and string.sub(structureId, 1, 5) == "core_")
+end
+
+return table.freeze(RampageRules)

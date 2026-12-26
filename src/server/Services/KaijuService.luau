@@ -69,6 +69,8 @@ function KaijuService.new(
 	self._healthScale = 1
 	self._roundKind = nil :: KaijuRoster.Kind?
 	self._speedMultiplier = 1
+	-- On top of what it has evolved, while it is on a rampage (RampageService).
+	self._rampageSpeed = 1
 	self._slowedUntil = 0
 	self._nextStrideCheckAt = 0
 	self._staggeredUntil = 0
@@ -383,6 +385,7 @@ function KaijuService:SetRoundActive(active: boolean)
 			end
 		end
 		self._speedMultiplier = 1
+		self._rampageSpeed = 1
 		self._staggeredUntil = 0
 		self._flooredAt = -math.huge
 		self._roundKind = self:GetRoundKind()
@@ -496,6 +499,11 @@ function KaijuService:Slow()
 	self._slowedUntil = os.clock() + UnitContract.GunshipSlowSeconds
 end
 
+function KaijuService:SetRampageSpeed(multiplier: number)
+	self._rampageSpeed = multiplier
+	self:_applySpeed()
+end
+
 -- Walking speed depends on where the kaiju is: it strides out in the open.
 function KaijuService:_applySpeed()
 	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
@@ -520,7 +528,7 @@ function KaijuService:_applySpeed()
 	local pace = tonumber(humanoid:GetAttribute(KaijuLocator.PaceAttribute)) or 1
 	local walk = self:GetRoundKind().speed
 	local gait = math.max(walk * stride, if pace > 1 then math.max(walk, 1) * pace else 0)
-	local speed = base * gait * self._speedMultiplier * stagger * slow
+	local speed = base * gait * self._speedMultiplier * self._rampageSpeed * stagger * slow
 	if math.abs(humanoid.WalkSpeed - speed) > 0.1 then
 		humanoid.WalkSpeed = speed
 	end
