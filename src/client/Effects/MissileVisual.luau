@@ -20,6 +20,8 @@ export type Missile = {
 	smoke: ParticleEmitter,
 	position: Vector3,
 	velocity: Vector3,
+	-- Which way the server last said it was going.
+	course: Vector3,
 	heading: Vector3,
 	-- What is still to be made up between here and where the server has it.
 	gap: Vector3,
@@ -31,6 +33,8 @@ export type Missile = {
 local BODY = Color3.fromRGB(226, 230, 236)
 local DARK = Color3.fromRGB(52, 58, 70)
 local GAP_RATE = 7
+-- It comes round to a new course in a curve, not a corner.
+local COURSE_RATE = 13
 local TURN_RATE = 13
 -- Long enough for the trail to fade before the body is used again.
 local REST_SECONDS = 1.3
@@ -158,6 +162,7 @@ local function build(): Missile
 		smoke = smoke,
 		position = Vector3.zero,
 		velocity = Vector3.zero,
+		course = Vector3.zero,
 		heading = -Vector3.zAxis,
 		gap = Vector3.zero,
 		roll = 0,
@@ -171,6 +176,7 @@ function MissileVisual.Launch(origin: Vector3, velocity: Vector3, team: Color3):
 	missile.token += 1
 	missile.position = origin
 	missile.velocity = velocity
+	missile.course = velocity
 	missile.heading = if velocity.Magnitude > 0.1 then velocity.Unit else Vector3.yAxis
 	missile.gap = Vector3.zero
 	missile.roll = math.random() * math.pi * 2
@@ -192,19 +198,23 @@ end
 
 function MissileVisual.Steer(missile: Missile, position: Vector3, velocity: Vector3)
 	missile.gap = position - missile.position
-	missile.velocity = velocity
+	missile.course = velocity
 end
 
 function MissileVisual.Step(missile: Missile, dt: number)
 	missile.age += dt
-	local speed = missile.velocity.Magnitude
+	missile.velocity = missile.velocity:Lerp(missile.course, 1 - math.exp(-COURSE_RATE * dt))
+	local speed = missile.course.Magnitude
 	if speed < 0.1 then
 		return
 	end
 	if missile.age > MissileFlight.BoostSeconds then
 		speed = math.min(MissileFlight.TopSpeed, speed + MissileFlight.Acceleration * dt)
 	end
-	local direction = missile.velocity.Unit
+	local direction = if missile.velocity.Magnitude > 0.1
+		then missile.velocity.Unit
+		else missile.course.Unit
+	missile.course = missile.course.Unit * speed
 	missile.velocity = direction * speed
 	local closing = missile.gap * (1 - math.exp(-GAP_RATE * dt))
 	missile.gap -= closing

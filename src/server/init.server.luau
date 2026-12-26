@@ -951,7 +951,9 @@ local stopFallGuard = FallGuard.Start()
 -- Studio-only API can never prevent the city or player character from loading.
 if RunService:IsStudio() then
 	local MultiplayerDestructionRegression = require(script.Tests.MultiplayerDestructionRegression)
-	MultiplayerDestructionRegression.TryStart(roundService, remotes)
+	MultiplayerDestructionRegression.TryStart(roundService, remotes, function(kaiju, energy)
+		economyService:AwardBioEnergy(kaiju, energy, "Food")
+	end)
 end
 
 game:BindToClose(function()

@@ -78,7 +78,12 @@ local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
 
-function MultiplayerDestructionRegression.TryStart(roundService: RoundService, remotes: Folder)
+function MultiplayerDestructionRegression.TryStart(
+	roundService: RoundService,
+	remotes: Folder,
+	-- What eating that much of a town would do for the kaiju.
+	feed: (kaiju: Player, energy: number) -> ()
+)
 	local requested, mapId = requestedTest()
 	local mapKaiju = MapRoster.Get(mapId).kaiju[1]
 	local smashDamage = Config.Combat.BasicAttackDamage * KaijuRoster.Get(mapKaiju).smash
@@ -207,6 +212,17 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 				return building:GetAttribute(DestructibleContract.Attribute.CurrentHealth) :: number
 			end
 			local fullHealth = health()
+			testRemote:FireClient(first, { command = "attack", hits = 1 })
+			task.wait(1.2)
+			expect("a kaiju that has not grown yet does a city no harm", 0, function()
+				return health() == fullHealth
+			end)
+			feed(first, EconomyContract.EvolutionThresholds[1])
+			-- One that leaves its blows as they are.
+			testRemote:FireClient(first, { command = "evolve", evolutionId = "mob_stride" })
+			expect("until it has eaten enough to evolve", 5, function()
+				return first:GetAttribute("EvolutionLevel") == 1
+			end)
 			testRemote:FireClient(first, { command = "attack", hits = 1 })
 			expect("one Smash damages the building by the configured amount", 5, function()
 				return math.abs(health() - (fullHealth - smashDamage)) < 0.01
@@ -888,8 +904,28 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			-- The city's own guns must not decide how this check ends.
 			local besieger = humanoidOf(kaiju) :: Humanoid
 			besieger.MaxHealth, besieger.Health = 1e6, 1e6
-			local energy = kaiju:GetAttribute("BioEnergy") :: number
 			besiege(lostStation)
+			local whole = coreHealth(lostStation)
+			testRemote:FireClient(kaiju, { command = "attack", hits = 3 })
+			task.wait(4 * 0.72)
+			expect("a kaiju that has not grown yet cannot hurt a power station", 1, function()
+				return coreHealth(lostStation) == whole
+			end, function()
+				return `{coreHealth(lostStation)} of {whole}`
+			end)
+			feed(kaiju, EconomyContract.EvolutionThresholds[1])
+			expect("a town's worth of food lets it evolve", 3, function()
+				return kaiju:GetAttribute("EvolutionChoicesPending") ~= ""
+			end)
+			testRemote:FireClient(kaiju, { command = "evolve" })
+			expect("and it does", 5, function()
+				return kaiju:GetAttribute("EvolutionLevel") == 1
+			end)
+			feed(kaiju, EconomyContract.EvolutionThresholds[2])
+			expect("but not twice in a row", 1, function()
+				return kaiju:GetAttribute("EvolutionChoicesPending") == ""
+					and kaiju:GetAttribute("BioEnergy") == 0
+			end)
 			local stationStartedAt = os.clock()
 			task.spawn(function()
 				while coreHealth(lostStation) > 0 and os.clock() - stationStartedAt < 60 do
@@ -903,8 +939,8 @@ function MultiplayerDestructionRegression.TryStart(roundService: RoundService, r
 			end, function()
 				return `station health {coreHealth(lostStation)}`
 			end)
-			expect("and pays the kaiju in energy", 2, function()
-				return (kaiju:GetAttribute("BioEnergy") :: number) > energy
+			expect("and a resting kaiju saves nothing up from it", 1, function()
+				return kaiju:GetAttribute("BioEnergy") == 0
 			end)
 			expect("but the core is still whole", 1, function()
 				return coreHealth(lostCore) == sound

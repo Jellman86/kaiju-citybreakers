@@ -28,7 +28,7 @@ Breaking buildings isn't decoration: it feeds the kaiju's visible **Bio-Energy**
 ### 3. Two-stage match rhythm: mobilize, then hold the line
 
 Every round eliminates early-game idle downtime through a clear two-stage rhythm:
-- **Stage 1: Mobilisation and Frontier March (up to 75s):** Nothing is on a clock. Each core is shielded for as long as its city's power station stands (`CoreShield`), and a tier-1 rocket launcher and a tier-1 machine gun beside the station are on from the first second. The stage ends with the first blow on a station, or after `75` seconds (`Config.Round.Stage1MobilizationSeconds`); it sets the music and how often crates fall. Defenders race across their city (on foot, by jetpack, or in a hub transport) to capture starter guns and their city factory, buy early units and weapons, and place extra street or rooftop guns. Simultaneously, the kaiju leaves its lair, smashes outlying towns and patrols to build opening energy, takes an early Evolution upgrade, and begins its march.
+- **Stage 1: Mobilisation and Frontier March (up to 150s):** Nothing is on a clock. **The kaiju is young:** until its first evolution it cannot hurt a city's buildings, station or core (`CityCoreService:IsKaijuYoung`), so it has to raid towns first. Each core is shielded for as long as its city's power station stands (`CoreShield`), and a tier-1 rocket launcher and a tier-1 machine gun beside the station are on from the first second. The stage ends with the first blow on a station, or after `150` seconds (`Config.Round.Stage1MobilizationSeconds`); it sets the music and how often crates fall. Defenders race across their city (on foot, by jetpack, or in a hub transport) to capture starter guns and their city factory, buy early units and weapons, and place extra street or rooftop guns. Simultaneously, the kaiju leaves its lair, smashes outlying towns and patrols for energy (buildings in a town give twice as much, `WorldPlan.TownEnergy`), takes the first Evolution that opens the cities, and begins its march.
 - **Stage 2 — City Siege & Escalation:** Each core stays shielded for as long as its city's **power station** stands (`CoreShield`, `WorldPlan` block `Power`). The kaiju breaks into a city, finds and breaks the station, and only then can touch the core. Defenders have two things to hold and time between them, while they pilot turrets, tanks, and helicopters, dispatch outward interception waves, reinforce neighbours, and rally to surviving cities when cores fall.
 
 ### 4. Own your city, then evacuate and rally—without griefing
@@ -77,7 +77,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 - **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays on the command deck to watch or wait in line).
 - **Round duration:** `11` minutes plus one for each city in play (`RoundLength`): 12 minutes with one city, 15 with four. It is a limit; most rounds should be decided before it.
-- **Power stations:** one in every city, well away from its core. Destroying it takes the core's shield down for the rest of the round, pays `40` Bio-Energy and heals the kaiju by `8%`. Its commander can repair it like a core while it stands.
+- **Power stations:** one in every city, well away from its core. Destroying it takes the core's shield down for the rest of the round, pays `40` Bio-Energy once and heals the kaiju by `8%`. Its commander can repair it like a core while it stands.
 - **Wild places:** three on each map, away from the cities (`WorldPlan.WildPlaces`, `WildRules`). One wakes `35` seconds into the round, never the one nearest the kaiju, and stays awake for `95`, or until a side takes it; the next follows `35` seconds later. A kaiju in the ring for `5` seconds heals `18%`, gains `60` energy and gets a free pack, one step further grown than its own. Commanders holding the ring for `11` seconds between them earn `500` points each for those in it and `200` for the rest. A kaiju within `110` studs stops them getting on. Nothing in a wild place can be broken: cities are for smashing, wild places are home.
 - **Floods:** in The Deep the kaiju has to walk through a city's glass to get in. The sea then fills that dome to the top in `7` seconds, throwing cars about and sweeping people and vehicles along, for at most `1%` of a commander's health (`FloodRules`). It stays full until the next round.
 - **Kaiju health and death:** **One large server-scaled health bar (`4,200` base plus `800` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
@@ -153,7 +153,7 @@ Each defender owns an **individual server-authoritative point balance**. Income 
   - **Machine Gun:** Reliable medium-range suppression.
   - **Minigun:** High-rate shredder (strong vs. agile/ranged kaiju, requires spin-up).
   - **Cannon:** Heavy armour-piercing shells with stagger impact.
-  - **Rocket:** Long-range burst missiles.
+  - **Rocket:** Long-range burst missiles. At tier 3 it fires salvos of four straight up, which come down on the kaiju (`MissileFlight.Vertical`).
 - **Surface-snapping placement (streets & rooftops):** Defenders open the Build Tray and place turrets on flat horizontal street/plaza zones **or intact destructible building rooftops** (green/red ghost preview with range ring). The server validates flat surface normal, clearance, inside owned city bounds, sufficient points, and turret cap.
 - **Rooftop collapse synergy:** Every rooftop turret binds to its supporting building's `StructureId`. Putting a turret high on a skyscraper grants commanding sightlines above ground Smash—but if the Kaiju collapses that building, **the rooftop turret crashes down and is destroyed with it** (safely ejecting any human pilot).
 - **Rooftop access:** Defenders reach rooftops with their **jetpack** (`JetpackRules`) or by landing a helicopter or submarine nearby.
@@ -171,10 +171,12 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 ### Kaiju Bio-Energy economy & Evolution branches
 
 - **How the Kaiju earns Bio-Energy:**
-  - Smashing **frontier depots, city buildings (`EnergyValue`), bridges, turrets, and vehicles**.
-  - Destroying **outward-bound interception mobs** (convoys, patrol tanks, helicopters, scout drones) sent out by cities during the Kaiju's march.
-  - Major bursts on every **City Core collapse**.
-- **Three mid-round Evolution branches** (`140`, `380`, and `760` Bio-Energy; 3-card quick picker in `EconomyContract`, with visible body growths in `KaijuGrowth` and a form of its own for each level in `KaijuForm`):
+  - Smashing **towns, frontier depots, city buildings (`EnergyValue`) and bridges**, and taking a wild place. This always counts towards the next evolution.
+  - Destroying **outward-bound interception mobs** (convoys, patrol tanks, helicopters, scout drones) sent out by cities, and turrets. This counts once it has evolved for the first time.
+  - Hitting a **power station** pays nothing and breaking it pays once. A **core** fills the pack store only. So nobody evolves by standing at one.
+  - Everything fills the pack store at all times.
+  - After each evolution the kaiju rests for `60` seconds (`EconomyContract.EvolutionRestSeconds`), in which nothing counts towards the next.
+- **Three mid-round Evolution branches** (`140`, `240`, and `380` Bio-Energy, each counted from zero; 3-card quick picker in `EconomyContract`, with visible body growths in `KaijuGrowth` and a form of its own for each level in `KaijuForm`):
   - **Siege:** *Seismic Smash* (shockwave +35% building damage), *Focused Power* (longer/stronger Beam or +4 boulders).
   - **Juggernaut:** *Mineral Hide* (rock armour, 25% less damage taken), *Core Feast* (core kills heal 35% and add 400 max health).
   - **Mobility:** *Titanic Stride* (22% faster walk), *Skybreaker Pulse* (periodic lightning hits nearest vehicle; 2x damage to vehicles).
@@ -187,11 +189,13 @@ Allied defences share one server-validated `PlayerControlled` possession pattern
 
 Commanders buy their own tanks, gunships, siege tank and scouts at a captured factory, over three tiers, and give them all one order: Defend or Strike. Shooting a kaiju's yellow weak spots in person does 2.5 times the damage, which is the main reason to fight alongside your units.
 
+Everything that moves has weight (`VehicleDrive`): it takes time to reach its speed and to lose it, and aircraft and submarines sway with the wind or current.
+
 | Unit Class | Speed (Provisional) | Primary Role | Mobile / Touch Control Model |
 | --- | --- | --- | --- |
 | **Gun (Turret)** | Stationary | Street or rooftop defence (`Machine gun`, `Minigun`, `Cannon`, `Rockets`) | Aim reticle + `FIRE` + `GET OFF` (`1.35x` manual point bonus) |
 | **Hub Buggy** | `78 studs/s` | Fast road travel, Stage-1 captures, and moving between cities | Left thumbstick steer/throttle + `GET OUT` |
-| **Tank / Siege Tank** | `34` / `26 studs/s` | Armoured frontline firepower (`90` / `260` pts at factory) | Ground steer/throttle + reticle-aimed cannon + `GET OUT` |
+| **Tank / Siege Tank** | `34` / `26 studs/s` | Armoured frontline firepower (`90` / `260` pts at factory). Fast shells on a shallow arc to the point under the sights, with a small burst | Ground steer/throttle + reticle-aimed cannon + `GET OUT` |
 | **Gunship / Attack Sub** | `56 studs/s` AI, `84 studs/s` piloted | Slows the kaiju, fires piloted missiles, `115`-stud ceiling (`130` pts at Tier 2; Attack sub in The Deep) | Camera-relative flight + `FIRE` + `MISSILES` + `UP`/`DOWN` + `GET OUT` |
 | **Hub Rescue Helicopter / Transport Sub** | `96 studs/s` | Free city-hub fast air or sea transport (`150`-stud ceiling) | Camera-relative flight + `UP`/`DOWN` + `GET OUT` |
 | **Scout Drone / Sea Drone** | `78 studs/s` (AI only) | Finds and tracks the kaiju from safe distance (`40` pts at Tier 1) | Follows factory `Defend` / `Strike` order |

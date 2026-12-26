@@ -180,6 +180,15 @@ function MultiplayerDestructionRegression.TryStart(
 					end
 					task.wait(0.42)
 				end
+			elseif payload.command == "evolve" then
+				local pending =
+					tostring(Players.LocalPlayer:GetAttribute("EvolutionChoicesPending"))
+				local remote = remotes:FindFirstChild("EvolutionSelect")
+				if remote and remote:IsA("RemoteEvent") then
+					remote:FireServer({
+						evolutionId = payload.evolutionId or string.split(pending, ",")[1],
+					})
+				end
 			elseif payload.command == "city" then
 				local cityAction = remotes:FindFirstChild("CityAction")
 				if cityAction and cityAction:IsA("RemoteEvent") then

@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **A kaiju has to grow before it can hurt a city.** It starts too weak: city buildings, power stations and cores turn its blows away, and the cities' domes glow amber with TOO STRONG FOR YOU YET. Towns, their buildings and wild places feed it, and its first evolution opens every city. The goal card, map and markers lead it to a town first, and commanders are told while it is still small. The computer's kaiju plays by the same rule.
+- **A rest of 60 seconds after every evolution.** The meter says RESTING and counts down, and nothing fills it until then. Hitting a power station or core gives nothing towards evolving any more, so standing at one does not help; breaking a station still pays once. Pack energy still comes in all the time. Each evolution now counts from zero and takes 140, 240 and 380 energy.
+- **Bombs send the kaiju flying.** A bomber strike that hits throws it about 45 studs up and 100 along, the way the bombers were flying. It lands hard, gets its feet back after about a second and cannot be thrown again for 8 seconds.
+- **Aircraft, submarines, tanks and buggies have weight.** They take time to get going and glide on when the stick is let go, lean into turns, dip their nose to speed up and sway a little in the wind, or in the current in The Deep. A tank rocks back when it fires.
+- **The top rocket launcher fires straight up.** At tier 3 its tubes stand on end, four missiles climb over the roofs together and come down on the kaiju from above. It does as much damage a second as before.
 - **The kaiju can jump.** JUMP on a touch screen, Cross or A on a controller, Space on a keyboard. It crouches, leaps about 38 studs and lands with dust and a thud that everybody near feels. A thunderclap, quake, whirlpool, beam or rock throw asked for in the air goes off as it lands; it can smash, charge and throw a car on the way. Landing on something does no extra damage.
 - **Wild places: a reason not to walk straight at a core.** Each map has three: Whispering Wood with its deer, Mirror Lake and Old Stones on Storm Island, and Coral Gardens, Sunken Fleet and Jelly Garden in The Deep. About every two minutes one of them wakes. Everybody is told, it lights up, and it shows on the map, in the world and on the goal card. The first wakes while the cities are still behind their opening shields.
   - A kaiju that stands in the ring for five seconds is home: it heals 18% of its health, gains 60 energy, and a free pack comes up around it, more grown than its own would be. Nothing there can be broken.
@@ -37,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **Tank shells went somewhere else than they looked like going.** The server flew them dead straight while players saw them drop. A shell now flies a shallow, fast arc to the exact point under the sights, bursts there and hurts what stands close by. Tanks do 34 a shot (26 before) and siege tanks 100 (80 before), and a direct hit from a siege tank slows the kaiju for a moment.
 - The red KAIJU label lay on top of a kaiju that was close and in plain view, and hid its weak spot. It now goes away then.
 - **On a controller, buggies, helicopters, tanks and gunships would not steer, and the jetpack only jumped.** Roblox's own walking controls took the left stick and Cross before the game could. The game now asks for them first while it needs them.
 - **A pilot sat on top of the helicopter.** Pilots of closed vehicles are inside and out of sight.

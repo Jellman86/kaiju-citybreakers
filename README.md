@@ -12,7 +12,7 @@ Stepping onto the pad opens a three-step chooser: vote for a map, choose Kaiju o
 
 Solo play works on either side. A lone kaiju faces three computer-run cities, while a lone commander faces a computer-run kaiju. In solo rounds the computer adjusts one step harder after a win and one step easier after a loss. Late joiners in the lobby can drop into an active round as a commander while fewer than four commanders are playing and at least 20 seconds remain.
 
-Every active city core is behind a shield that its power station holds up. Two guns guard the station from the first second, which buys commanders time to claim their factory, capture starter guns, and set up defences. Once the station falls, the core can be broken. In smaller games, each core takes less damage per hit (40% with one core, 60% with two, 80% with three, and 100% with four).
+Every active city core is behind a shield that its power station holds up. Two guns guard the station from the first second, which buys commanders time to claim their factory, capture starter guns, and set up defences. The kaiju starts too weak to hurt any of it: it has to eat its way to its first evolution in the towns before a city can be harmed. Once the station falls, the core can be broken. In smaller games, each core takes less damage per hit (40% with one core, 60% with two, 80% with three, and 100% with four).
 
 ## Playing each side
 
@@ -20,7 +20,7 @@ Every active city core is behind a shield that its power station holds up. Two g
 
 The kaiju has one large health bar for the round and wins by destroying every active city core before time runs out. Smashing towns, buildings, guns, and vehicles builds energy for two things:
 
-- **Evolutions:** at 140, 380, and 760 energy, pick one of three upgrades across Siege, Juggernaut, and Mobility branches. Every evolution gives the kaiju a new form: other colours, new growths, a bigger body and bigger-looking attacks.
+- **Evolutions:** for 140, then 240, then 380 energy, pick one of three upgrades across Siege, Juggernaut, and Mobility branches. The first one makes it strong enough to attack a city. After each it rests for 60 seconds, and hitting cores does not count towards the next. Every evolution gives the kaiju a new form: other colours, new growths, a bigger body and bigger-looking attacks.
 - **Packs:** spending 90 pack energy calls four smaller creatures (up to eight active at once, or twelve with a free one from a wild place) that hunt guns, units, and commanders and return more energy when they break things.
 
 Breaking a city core heals the kaiju (22% base, or 35% plus 400 max health with Core Feast). Every kaiju also carries two bright yellow spots, marked for commanders, that take 2.5x damage from a commander's own aim and briefly stagger the kaiju when broken.
@@ -29,10 +29,10 @@ Breaking a city core heals the kaiju (22% base, or 35% plus 400 max health with 
 
 Commanders win by bringing the kaiju's health to zero or keeping at least one city core standing until the timer ends. Each commander starts with 150 personal points, earns more from captures, combat, supply crates, and city upkeep, and spends them in two places:
 
-- **Defences:** capture starter guns, build up to eight guns of your own (Machine gun, Minigun, Cannon, or Rockets) on streets or intact rooftops, upgrade them through three tiers, or man any unoccupied allied gun directly. Destroyed guns leave wrecks for the rest of the round. Emergency core repair costs 180 points on a 30-second cooldown.
+- **Defences:** capture starter guns, build up to eight guns of your own (Machine gun, Minigun, Cannon, or Rockets) on streets or intact rooftops, upgrade them through three tiers (a tier-3 rocket launcher fires straight up and hits from above), or man any unoccupied allied gun directly. Destroyed guns leave wrecks for the rest of the round. Emergency core repair costs 180 points on a 30-second cooldown.
 - **Factory console and vehicle station:** capturing your city's factory unlocks three tiers of units (capacity 3, 5, and 7) plus hand weapons. Units include Scout drones (Sea drones in The Deep), Tanks, Gunships (Attack subs in The Deep), and a Siege tank, all guided by a shared Defend or Strike order. Commanders can board any free tank, gunship, submarine, or hub transport (buggies and rescue helicopters or transport subs) directly. If the kaiju destroys a factory, rebuilding a depot in the ruins costs 200 points.
 
-Commanders carry a jetpack (2.8 seconds of thrust, refilling on solid ground in 1.5 seconds) to reach rooftops and escape ground attacks. Four hand weapons are available: the free Blaster, Longshot rifle (80 points), guided Rocket launcher (120 points), and Laser pointer (160 points), which calls three bombers to drop nine bombs after 2.4 seconds of steady lock. A downed commander waits 15 seconds (rising by 5 seconds per knockdown to 30 seconds). If a city's core falls, its commander evacuates to a surviving city and keeps their personal points.
+Commanders carry a jetpack (2.8 seconds of thrust, refilling on solid ground in 1.5 seconds) to reach rooftops and escape ground attacks. Four hand weapons are available: the free Blaster, Longshot rifle (80 points), guided Rocket launcher (120 points), and Laser pointer (160 points), which calls three bombers to drop nine bombs after 2.4 seconds of steady lock and throws the kaiju if they hit. A downed commander waits 15 seconds (rising by 5 seconds per knockdown to 30 seconds). If a city's core falls, its commander evacuates to a surviving city and keeps their personal points.
 
 ## Maps, kaiju, and cities
 

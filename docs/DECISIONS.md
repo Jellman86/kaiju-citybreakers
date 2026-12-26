@@ -641,3 +641,22 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Landing does no damage.** Smash and quake are the attacks; a third for nothing would make jumping up and down the best way to play. This is a design belief, not a finding.
 - **Attacks that need both feet on the ground wait for the landing** and then go off by themselves, so a press is never lost.
 - **Provisional.** Measures: whether players ask for damage on landing, how often a kaiju ends up somewhere it cannot walk out of (none in 33 scripted jumps), and whether anybody presses JUMP when they mean SMASH.
+
+## 2026-12-26 — A kaiju has to grow in the towns first
+
+- **Basis:** the owner played one round against their son, one against one, and the kaiju was at the city in "little to no time". They also found that standing at a core and hitting it evolved the kaiju to the top. They asked for a first stage in which the kaiju "literally can't" go for a city, and for a rest between evolutions. One round, two players, version 32.
+- **Everything in a city is closed until the first evolution,** not only the core. A kaiju that could wreck streets but not the core would still stand in the city from the first minute. Guns and vehicles there can be hurt, so it can defend itself.
+- **Each evolution takes 140, 240, then 380, from zero.** Before, one running total had to reach 140, 380 and 760, and what was left over counted at once towards the next.
+- **Only eating counts.** Cores give pack energy but nothing towards evolving. A station pays 40 when it breaks, once, and nothing for being hit. Guns and vehicles count from the second evolution on, so that nobody grows up by camping at a city's guns.
+- **60 seconds of rest,** shown on the meter, in which nothing is saved up. The card for the next form cannot come straight after the last.
+- **Town buildings give twice the energy,** so one good town is about enough. The first evolution should take one to two minutes. That is a design guess.
+- **Provisional.** Measures: seconds from the start to the first evolution and to the first blow on a station (the opening is too short under 90, too long over 180); how often a kaiju walks into a city before it can hurt it; whether anybody says they did not know why the city would not break; and rounds won by each side against version 32.
+
+## 2026-12-26 — Bombs throw the kaiju, and vehicles have weight
+
+- **Basis:** the owner asked for all of it: bombs that "yeet" the kaiju, vehicles that do not stop on a dime and feel the wind, tanks that can be aimed and matter, and a top missile launcher that fires upwards. That it is more fun is a hypothesis.
+- **A strike throws once, then not for 8 seconds.** Nine bombs land together, and a kaiju that is never on its feet is not playing. The throw goes the way the bombers fly, so a commander can choose the direction: away from the station, or into the sea.
+- **Weight is small enough to stay easy to steer.** A gunship reaches its speed in about a second and glides for about two. The wind moves a hovering one a few studs, and always back again, so letting go never loses the aircraft.
+- **Tanks had a fault, not only bad numbers.** The server flew shells straight and players saw them fall. Both now fly the same arc. Damage went up by a third for a tank and a quarter for a siege tank on top.
+- **The upright launcher does the same damage a second as before.** Twice the missiles at half the pace. What it gains is roofs no longer in the way of the flight. It still has to see the kaiju to fire.
+- **Provisional.** Measures: how often a strike hits and whether kaiju players find the throw funny or annoying; whether anybody says a vehicle slides too much, on touch above all; the share of tank shots that hit; and what share of all damage tanks and tier-3 launchers do. Over half from either would be too much.
