@@ -31,8 +31,12 @@ local WHEEL_RADIUS = 1.75
 local MAX_WHEEL_STEER = math.rad(30)
 local TELEPORT_DISTANCE = 60
 local SETTLE_SECONDS = 0.6
+local STILL_SECONDS = 3
 local ROTOR_SPEED = 26
 local DRAW_DISTANCE = 1400
+-- Past these, one is redrawn every second frame, and then every third.
+local HALF_DISTANCE = 380
+local SPARSE_DISTANCE = 800
 local MAX_PITCH = math.rad(20)
 local MAX_BANK = math.rad(28)
 -- How far something flying tips for its speed, for a change of speed, and for a turn.
@@ -72,7 +76,12 @@ type Entry = {
 	root: BasePart,
 	parts: { BasePart },
 	offsets: { CFrame },
-	written: { CFrame },
+	-- Where this last put its root.
+	written: CFrame,
+	-- Time not yet drawn: one far away is not redrawn every frame.
+	wait: number,
+	-- Which frames are its own, so that they do not all fall on the same one.
+	turn: number,
 	rotors: { [number]: boolean },
 	-- Wheels, and whether each one steers.
 	wheels: { [number]: boolean },
@@ -111,6 +120,8 @@ local VehicleMotionController = {}
 
 local entries = {} :: { [Model]: Entry }
 local rotorAngle = 0
+local frameCount = 0
+local turns = 0
 
 local function build(model: Model): Entry?
 	local root = model.PrimaryPart
@@ -118,12 +129,15 @@ local function build(model: Model): Entry?
 		return nil
 	end
 	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
+	turns += 1
 	local entry: Entry = {
 		model = model,
 		root = root,
 		parts = {},
 		offsets = {},
-		written = {},
+		written = root.CFrame,
+		wait = 0,
+		turn = turns,
 		rotors = {},
 		wheels = {},
 		wheelAngle = 0,
@@ -156,7 +170,6 @@ local function build(model: Model): Entry?
 			local index = #entry.parts + 1
 			entry.parts[index] = part
 			entry.offsets[index] = root.CFrame:ToObjectSpace(part.CFrame)
-			entry.written[index] = part.CFrame
 			if part.Name == "Rotor" then
 				entry.rotors[index] = true
 			elseif part.Name == "TailRotor" then
@@ -180,7 +193,7 @@ end
 local function readServer(entry: Entry, now: number)
 	local root = entry.root.CFrame
 	local snapshots = entry.snapshots
-	if root ~= entry.written[entry.rootIndex] then
+	if root ~= entry.written then
 		local newest = snapshots[#snapshots]
 		if (root.Position - newest.frame.Position).Magnitude > TELEPORT_DISTANCE then
 			table.clear(snapshots)
@@ -406,7 +419,17 @@ local function draw(entry: Entry, dt: number, now: number)
 	end
 	local turret, barrel = aimGun(entry, frame, dt)
 	local roll = CFrame.Angles(entry.wheelAngle, 0, 0)
+	-- Parked, and done settling: only what still turns has to be moved.
+	local still = not driven and now - entry.lastChangeAt > STILL_SECONDS and entry.kick < 0.01
 	for index, part in entry.parts do
+		if
+			still
+			and entry.rotors[index] == nil
+			and index ~= entry.turretIndex
+			and index ~= entry.barrelIndex
+		then
+			continue
+		end
 		local offset = entry.offsets[index]
 		local target
 		if entry.rotors[index] == false then
@@ -437,9 +460,7 @@ end
 
 local function remember(entry: Entry)
 	-- Read back what the engine stored; it rounds, and the comparison is exact.
-	for index, part in entry.parts do
-		entry.written[index] = part.CFrame
-	end
+	entry.written = entry.root.CFrame
 end
 
 -- One note each for the nearest aircraft and the nearest thing on wheels or tracks.
@@ -502,12 +523,13 @@ function VehicleMotionController.Start()
 	-- Before the camera, so the view follows where the vehicle is drawn.
 	RunService:BindToRenderStep("VehicleMotion", Enum.RenderPriority.Camera.Value - 5, function(dt)
 		local now = os.clock()
+		frameCount += 1
 		rotorAngle = (rotorAngle + dt * ROTOR_SPEED) % (math.pi * 2)
 		table.clear(moveParts)
 		table.clear(moveFrames)
 		local camera = Workspace.CurrentCamera
 		local eye = if camera then camera.CFrame.Position else Vector3.zero
-		local drawn = {} :: { Entry }
+		local near, drawn = {} :: { Entry }, {} :: { Entry }
 		for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
 			if not model:IsA("Model") or not model:IsDescendantOf(Workspace) then
 				continue
@@ -527,8 +549,18 @@ function VehicleMotionController.Start()
 				entries[model] = created
 				entry = created
 			end
-			draw(entry, math.max(dt, 1 / 240), now)
-			table.insert(drawn, entry)
+			entry.wait += dt
+			local distance = (body.Position - eye).Magnitude
+			local every = if distance > SPARSE_DISTANCE
+				then 3
+				elseif distance > HALF_DISTANCE then 2
+				else 1
+			table.insert(near, entry)
+			if (frameCount + entry.turn) % every == 0 then
+				draw(entry, math.max(entry.wait, 1 / 240), now)
+				entry.wait = 0
+				table.insert(drawn, entry)
+			end
 		end
 		if #moveParts > 0 then
 			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -537,6 +569,8 @@ function VehicleMotionController.Start()
 		local flyingAt, rollingAt = ROTOR_HEARD, ENGINE_HEARD
 		for _, entry in drawn do
 			remember(entry)
+		end
+		for _, entry in near do
 			if now - entry.lastChangeAt < ENGINE_IDLE_SECONDS then
 				local distance = (entry.drawn.Position - eye).Magnitude
 				if entry.flies and distance < flyingAt then

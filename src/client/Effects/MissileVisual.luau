@@ -30,6 +30,8 @@ export type Missile = {
 	gap: Vector3,
 	roll: number,
 	age: number,
+	-- Until the flame next changes size.
+	flicker: number,
 	-- Out of its cell and coasting, with its motor still to light.
 	cold: boolean,
 	token: number,
@@ -43,6 +45,7 @@ local COURSE_RATE = 13
 local TURN_RATE = 13
 -- Long enough for the trail to fade before the body is used again.
 local REST_SECONDS = 1.3
+local FLICKER_SECONDS = 1 / 18
 
 local pool = {} :: { Missile }
 
@@ -172,6 +175,7 @@ local function build(): Missile
 		gap = Vector3.zero,
 		roll = 0,
 		age = 0,
+		flicker = 0,
 		cold = false,
 		token = 0,
 	}
@@ -269,9 +273,13 @@ function MissileVisual.Step(missile: Missile, dt: number)
 	missile.root.CFrame = CFrame.lookAt(missile.position, missile.position + missile.heading)
 		* CFrame.Angles(0, 0, missile.roll)
 	-- The flame lights with a cough, then roars as the missile picks up speed.
-	local burn = math.clamp(missile.age / 0.25, 0.25, 1) * (0.8 + math.random() * 0.4)
-	missile.flame.Size = Vector3.new(1.1 * burn, 1.1 * burn, 4.4 * burn)
-	missile.light.Brightness = 1.4 * burn
+	missile.flicker -= dt
+	if missile.flicker <= 0 then
+		missile.flicker = FLICKER_SECONDS
+		local burn = math.clamp(missile.age / 0.25, 0.25, 1) * (0.8 + math.random() * 0.4)
+		missile.flame.Size = Vector3.new(1.1 * burn, 1.1 * burn, 4.4 * burn)
+		missile.light.Brightness = 1.4 * burn
+	end
 end
 
 function MissileVisual.Release(missile: Missile)

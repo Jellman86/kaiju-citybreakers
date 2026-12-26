@@ -261,7 +261,8 @@ end
 -- Two lanes and two rows of parked cars have to fit side by side.
 -- Streets narrower than this belong to towns. They have a few parked cars and no
 -- traffic, and nothing on them is wide enough to pass a parked car.
-local TOWN_HALF_WIDTH = 13
+local TOWN_HALF_WIDTH = 16
+local HIGHWAY_HALF_WIDTH = 20
 local TOWN_PARKING = 0.16
 local BUMPER_GAP = 5
 local CAR_BRAKING = 46
@@ -503,7 +504,7 @@ function CityDecorController:_streetChunk(street: WorldPlan.StreetPlan)
 		elseif kerb < TOWN_HALF_WIDTH then
 			parking = TOWN_PARKING
 		elseif street.avenue then
-			parking = if kerb < 22 then 0 else 0.45
+			parking = if kerb <= HIGHWAY_HALF_WIDTH then 0 else 0.45
 		end
 		for _, side in { -1, 1 } do
 			for step = 1, math.floor(clear / 17) do
@@ -1243,10 +1244,11 @@ end
 
 -- Avenues have two lanes each way; every other street has one.
 local function laneFor(street: WorldPlan.StreetPlan, outer: boolean): number
+	local lane = RoadKit.LaneWidth(street.halfWidth, street.avenue)
 	if not street.avenue then
-		return 3.8
+		return lane * 0.52
 	end
-	return if outer then 11.4 else 4.1
+	return lane * (if outer then 1.5 else 0.54)
 end
 
 -- Everyone driving the same way in the same lane, for keeping their distance.

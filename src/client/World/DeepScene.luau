@@ -106,7 +106,7 @@ local function gatesOf(city: WorldPlan.CityPlan): { Gate }
 end
 
 local function pane(name: string, frame: CFrame, parent: Instance): MeshPart
-	local glass = PropPieces.Place(name, frame, parent)
+	local glass = PropPieces.Place(name, frame, parent, WorldPlan.DomeScale)
 	glass.Material = Enum.Material.SmoothPlastic
 	glass.Color = GLASS
 	glass.Transparency = GLASS_TRANSPARENCY
@@ -120,7 +120,7 @@ local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 	local dome: Dome = { cityId = city.cityId, center = city.center, sectors = {} }
 	for index = 0, SECTORS - 1 do
 		local frame = center * CFrame.Angles(0, index * SECTOR_ANGLE, 0)
-		local steel = PropPieces.Place("DomeFrame", frame, parent)
+		local steel = PropPieces.Place("DomeFrame", frame, parent, WorldPlan.DomeScale)
 		steel.CastShadow = false
 		dome.sectors[index + 1] = {
 			parts = {
@@ -138,7 +138,8 @@ local function buildDome(city: WorldPlan.CityPlan, parent: Instance): Dome
 		"DomeCrown",
 		center * CFrame.new(0, WorldPlan.DomeHeight, 0),
 		parent,
-		LIGHT_BY_STYLE[city.style]
+		LIGHT_BY_STYLE[city.style],
+		WorldPlan.DomeScale
 	)
 	crown.CastShadow = false
 	return dome
@@ -163,7 +164,7 @@ local function planDomeFoot(tools: Tools, city: WorldPlan.CityPlan)
 					end
 				end
 				if clear then
-					PropPieces.PlaceLit("DomeSill", frame, model, glow)
+					PropPieces.PlaceLit("DomeSill", frame, model, glow, WorldPlan.DomeScale)
 				end
 			end
 		end)

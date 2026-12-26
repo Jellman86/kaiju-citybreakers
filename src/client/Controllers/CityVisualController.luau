@@ -122,9 +122,14 @@ local function rationSmoke(smoking: { Record })
 	end
 end
 
+-- Only what holds a building up is left to see. Ghostly walls, windows and floors are
+-- drawn one through another, which costs more than all the rest of the city.
 local function setFade(built: Built, faded: boolean)
 	for _, part in built.parts do
-		part.LocalTransparencyModifier = if faded then FADE_TRANSPARENCY else 0
+		part.LocalTransparencyModifier = if not faded
+			then 0
+			elseif built.core[part] then FADE_TRANSPARENCY
+			else 1
 	end
 end
 

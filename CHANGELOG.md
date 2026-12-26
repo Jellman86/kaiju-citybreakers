@@ -44,6 +44,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - Translations are often longer than the English. `LocaleFit` measures the translated words and makes them smaller where they would be cut off, on phones above all.
 - Every check now also runs the unit tests and compiles every script the way Roblox does (`scripts/check-tests.sh`). One test asks the guide, the tutorial and the briefing for everything they can say, and fails if any of it has no translation.
 
+- **Wider streets.** Avenues are 18% wider, side streets 32% and town streets 17%, and the blocks have moved apart to make room. Lanes, traffic, trees and lamps follow. The domes in The Deep have grown with their cities.
+- **The game runs more smoothly.** Buildings between the player and their view now vanish except for a ghost of their middle, where before every wall was drawn see-through, which was the most expensive thing on the screen. Distant vehicles, guns, packs and shield lights are updated less often, and parked vehicles not at all.
+
 ### Fixed
 
 - **Tank shells went somewhere else than they looked like going.** The server flew them dead straight while players saw them drop. A shell now flies a shallow, fast arc to the exact point under the sights, bursts there and hurts what stands close by. Tanks do 34 a shot (26 before) and siege tanks 100 (80 before), and a direct hit from a siege tank slows the kaiju for a moment.

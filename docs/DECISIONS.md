@@ -683,3 +683,13 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **The view follows on every device.** Before, with a stick it never turned by itself, because a turning view can fight somebody who steers by it. It now drifts gently, stops for 1.1 seconds when the player looks about, and never moves in anything with a gun.
 - **Ramming cars is only for show.** Cars are drawn by each device and do no damage to anybody.
 - **Provisional.** Measures: whether anybody says the view fights them, how often a buggy stands still against a wall, and which of the stick and the triggers PlayStation players use.
+
+## 2026-12-26 — Wider streets, and where the frame time went
+
+Avenue half-width 22 to 26 studs, streets 14 to 18.5, town streets 12 to 14. Block pitch, city radius, dome radius and lanes follow from the same constants, so nothing overlaps (`tests/lune/world_plan.luau`).
+
+Basis: direct stakeholder feedback that streets feel narrow, above all downtown. The new widths are provisional.
+
+For speed, one fight in Central City was profiled in Studio on an M5 MacBook at 1080p, quality 10. Drawing the buildings that stand in front of the camera as see-through took about 40% of graphics time: with them hidden the same view went from 39 to 50 frames a second. They now keep only their core parts. Client scripts took about 5 ms a frame; the gun, vehicle, missile and shield controllers now skip frames for what is far away, which cut gun effects from 34 to 13 ms per second and vehicles from 40 to 26.
+
+Not measured: a real PS5 or iPad. Sample size: one machine, one place in one city. Review when the family plays version 34 on both.

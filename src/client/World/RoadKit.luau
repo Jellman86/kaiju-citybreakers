@@ -33,6 +33,14 @@ local STOP_DEPTH = 1.6
 RoadKit.PavementTop = PAVEMENT_TOP
 RoadKit.ParkingLane = 6
 
+-- Kerb to middle, less any row of parked cars: one lane, or on an avenue two.
+function RoadKit.LaneWidth(halfWidth: number, avenue: boolean): number
+	if avenue then
+		return if halfWidth > 20 then (halfWidth - RoadKit.ParkingLane - 1) / 2 else 7.6
+	end
+	return math.max(7.3, halfWidth - RoadKit.ParkingLane - 1.5)
+end
+
 local ASPHALT = rgb(66, 69, 75)
 local ASPHALT_SMALL = rgb(74, 77, 82)
 local KERB = rgb(196, 194, 186)
@@ -459,8 +467,9 @@ function RoadKit.BuildStreetDetail(street: WorldPlan.StreetPlan, parent: Instanc
 		end
 	end
 	if street.avenue then
-		dashes(-8.5, 19, 8)
-		dashes(8.5, 19, 8)
+		local lane = RoadKit.LaneWidth(half, true)
+		dashes(-lane - 0.9, 19, 8)
+		dashes(lane + 0.9, 19, 8)
 		if half > 20 then
 			for _, side in { -1, 1 } do
 				paint(

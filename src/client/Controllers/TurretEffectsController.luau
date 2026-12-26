@@ -89,6 +89,10 @@ type AimEntry = {
 	drum: number,
 	open: number,
 	connections: { RBXScriptConnection },
+	-- Where it stands, how long since it was last drawn, and which frames are its own.
+	at: Vector3,
+	wait: number,
+	turn: number,
 }
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
@@ -103,6 +107,8 @@ local MAXIMUM_FLASHES = 22
 local STUN_SPARK_SECONDS = 0.16
 -- How far a stunned gun hangs its head.
 local STUN_DROOP = math.rad(-16)
+local FAR_AIM_DISTANCE = 700
+local FAR_AIM_FRAMES = 6
 
 local TRACER_SPEED = 950
 -- How big a cannon's shell is drawn, by tier. The last fires long, thin ones.
@@ -268,6 +274,7 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 	self._nextPuffAt = 0
 	self._nextSparkAt = 0
 	self._nextLookAt = 0
+	self._frameCount = 0
 	self._nextTracer = 1
 	self._nextProjectile = 1
 	self._nextLock = 1
@@ -364,6 +371,9 @@ function TurretEffectsController:_registerAim(instance: Instance)
 		spinRate = 0,
 		drum = 0,
 		open = 0,
+		at = rigRoot.Position,
+		wait = 0,
+		turn = self._frameCount + math.random(FAR_AIM_FRAMES),
 		connections = {
 			instance.DescendantAdded:Connect(function(descendant)
 				if descendant:IsA("Motor6D") then
@@ -1008,8 +1018,17 @@ function TurretEffectsController:_render(now: number, dt: number)
 			self:_registerAim(instance)
 		end
 	end
+	-- One across the map is still seen to turn, but not every frame.
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	self._frameCount += 1
 	for _, entry in self._aimByModel do
-		self:_renderAim(entry, dt)
+		entry.wait += dt
+		local isFar = (entry.at - eye).Magnitude > FAR_AIM_DISTANCE
+		if not isFar or (self._frameCount + entry.turn) % FAR_AIM_FRAMES == 0 then
+			self:_renderAim(entry, entry.wait)
+			entry.wait = 0
+		end
 	end
 	self:_renderVolleys(now)
 	for _, entry in self._tracers do

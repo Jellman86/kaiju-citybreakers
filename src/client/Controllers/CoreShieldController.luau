@@ -42,6 +42,7 @@ local BOW = 0.42
 local PULSES = 5
 local PULSE_SECONDS = 1.5
 local PULSE_SIZE = 9
+local STREAM_SEEN = 1700
 
 -- How far the bolts fly when a station blows, and from how far off that is shown.
 local BLAST_REACH = 95
@@ -54,6 +55,8 @@ type Dome = {
 	lookedAt: number,
 	hits: number,
 	struckAt: number,
+	-- How clear it was last drawn.
+	clear: number,
 }
 
 type Stream = {
@@ -63,6 +66,7 @@ type Stream = {
 	from: Vector3,
 	lift: Vector3,
 	to: Vector3,
+	isNear: boolean,
 }
 
 local player = Players.LocalPlayer
@@ -184,10 +188,30 @@ local function buildStream(cityId: string, coreId: string): Stream?
 		pulses[index] = pulse
 	end
 	holder.Parent = Workspace
-	return { holder = holder, beams = beams, pulses = pulses, from = from, lift = lift, to = to }
+	return {
+		holder = holder,
+		beams = beams,
+		pulses = pulses,
+		from = from,
+		lift = lift,
+		to = to,
+		isNear = true,
+	}
 end
 
 local function runStream(stream: Stream, health: number, now: number)
+	local camera = Workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - stream.from).Magnitude > STREAM_SEEN then
+		-- Its light can be seen from anywhere, but not what runs along it.
+		if stream.isNear then
+			stream.isNear = false
+			for _, pulse in stream.pulses do
+				pulse.Transparency = 1
+			end
+		end
+		return
+	end
+	stream.isNear = true
 	local still = player:GetAttribute("ReducedEffects") == true
 	-- It stutters as the station is broken up.
 	local steady = still or math.noise(now * 9, health * 7) * 1.6 + health > 0.1
@@ -223,6 +247,7 @@ function CoreShieldController:_dome(key: string, structureId: string, look: Look
 			lookedAt = os.clock(),
 			hits = hitsOn(structure),
 			struckAt = -math.huge,
+			clear = RESTING,
 		}
 		self._domes[key] = dome
 	end
@@ -258,7 +283,11 @@ end
 local function glow(dome: Dome): boolean
 	local isOwn = isStruck(dome)
 	local struck = 1 - math.clamp((os.clock() - dome.struckAt) / STRUCK_SECONDS, 0, 1)
-	dome.part.Transparency = RESTING + (STRUCK - RESTING) * struck
+	local clear = RESTING + (STRUCK - RESTING) * struck
+	if dome.clear ~= clear then
+		dome.clear = clear
+		dome.part.Transparency = clear
+	end
 	return isOwn
 end
 

@@ -12,7 +12,7 @@ local JOIN_DISTANCE = 34
 -- Highways stop at the edge of a settlement; this reaches the nearest street.
 local END_JOIN_DISTANCE = 170
 -- How far from the middle of a street still counts as being on it.
-local STREET_REACH = 24
+local STREET_REACH = 28
 
 type Node = { position: Vector3, links: { { to: number, cost: number } } }
 

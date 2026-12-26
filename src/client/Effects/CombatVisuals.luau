@@ -425,7 +425,8 @@ local function fling(
 )
 	local random = Random.new()
 	local up = lift or speed
-	local lumps = {} :: { { part: Part, velocity: Vector3, spin: CFrame } }
+	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
+	local lumps = {} :: { { velocity: Vector3, spin: CFrame } }
 	for _ = 1, if reducedEffects() then count // 2 else count do
 		local heading = random:NextNumber(0, math.pi * 2)
 		local lump = effectPart(
@@ -438,8 +439,9 @@ local function fling(
 		)
 		lump.CFrame = CFrame.new(center)
 			* CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0)
+		table.insert(parts, lump)
+		table.insert(frames, lump.CFrame)
 		table.insert(lumps, {
-			part = lump,
 			velocity = Vector3.new(
 				math.cos(heading) * speed * random:NextNumber(0.4, 1),
 				up * random:NextNumber(0.6, 1.3),
@@ -449,21 +451,24 @@ local function fling(
 		})
 	end
 	animate(1.5, function(elapsed, dt)
-		for _, lump in lumps do
+		for index, lump in lumps do
 			lump.velocity -= Vector3.new(0, 120 * dt, 0)
-			lump.part.CFrame = (lump.part.CFrame + lump.velocity * dt) * lump.spin
-			lump.part.Transparency = math.clamp((elapsed - 1.1) / 0.4, 0, 1)
+			frames[index] = (frames[index] + lump.velocity * dt) * lump.spin
+			if elapsed > 1.1 then
+				parts[index].Transparency = math.min(1, (elapsed - 1.1) / 0.4)
+			end
 		end
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end, function()
-		for _, lump in lumps do
-			lump.part:Destroy()
+		for _, part in parts do
+			part:Destroy()
 		end
 	end)
 end
 
 -- A ring of light running out over the ground, or through the air.
 function CombatVisuals.Shockring(position: Vector3, radius: number, color: Color3)
-	local count = if reducedEffects() then 14 else 26
+	local count = if reducedEffects() then 14 else 20
 	local seconds = 0.32 + radius / 260
 	local parts = {} :: { Part }
 	for index = 1, count do
@@ -497,7 +502,7 @@ function CombatVisuals.DangerRing(position: Vector3, radius: number, seconds: nu
 	local center = (if ground then ground.Position else position) + Vector3.new(0, 0.5, 0)
 	local red = Color3.fromRGB(255, 58, 44)
 	local isCalm = reducedEffects()
-	local count = if isCalm then 14 else 24
+	local count = if isCalm then 12 else 18
 	local parts = {} :: { Part }
 	for index = 1, count * 2 do
 		parts[index] = effectPart("DangerRing", Vector3.one, red, Enum.Material.Neon)

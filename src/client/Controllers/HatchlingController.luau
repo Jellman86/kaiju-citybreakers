@@ -23,6 +23,8 @@ local LUNGE_SECONDS = 0.3
 local FOLLOW_RATE = 11
 local STRIDE = 7.5
 local HOP = 0.7
+-- Past this, one is redrawn every third frame.
+local FAR_DISTANCE = 420
 local EARTH = Color3.fromRGB(128, 104, 82)
 local INK = Color3.fromRGB(26, 20, 44)
 local AIR = Color3.fromRGB(226, 240, 250)
@@ -48,7 +50,12 @@ type Hatchling = {
 	lungedAt: number,
 	accent: Color3,
 	connections: { RBXScriptConnection },
+	-- How long since it last moved, and which frames are its own when it is far away.
+	wait: number,
+	turn: number,
 }
+
+local frameCount = 0
 
 local HatchlingController = {}
 HatchlingController.__index = HatchlingController
@@ -193,6 +200,8 @@ function HatchlingController:_add(instance: Instance)
 		lungedAt = -math.huge,
 		accent = if growth > 0 then KaijuForm.Get(kind.id, growth).accent else kind.accent,
 		connections = {},
+		wait = 0,
+		turn = math.random(3),
 	}
 	self._brood[instance] = record
 	self:_dress(record)
@@ -392,8 +401,16 @@ function HatchlingController:Start()
 		self._connections,
 		RunService.RenderStepped:Connect(function(dt)
 			local now = os.clock()
+			local camera = Workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else Vector3.zero
+			frameCount += 1
 			for _, record in self._brood do
-				self:_step(record, now, math.min(dt, 0.1))
+				record.wait += dt
+				local isFar = (record.frame.Position - eye).Magnitude > FAR_DISTANCE
+				if not isFar or (frameCount + record.turn) % 3 == 0 then
+					self:_step(record, now, math.min(record.wait, 0.1))
+					record.wait = 0
+				end
 			end
 		end)
 	)
