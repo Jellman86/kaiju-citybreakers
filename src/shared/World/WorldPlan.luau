@@ -205,8 +205,8 @@ WorldPlan.Lairs = table.freeze({
 })
 
 -- Places nobody built. A kaiju is at home in one, so there is nothing here to break;
--- one of them wakes every so often (WildRules). They stand between the cities, each
--- about as far from one as from the next, so that every city can get to them.
+-- one of them wakes every so often (WildRules). They stand between the cities,
+-- well out of reach of all of them, and nearer to the lairs than to most.
 export type WildPlace = {
 	id: string,
 	region: string,

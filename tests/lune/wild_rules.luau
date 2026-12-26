@@ -82,7 +82,7 @@ test("never the same place twice running, and every place gets its turn", functi
 	local last: string? = nil
 	local seen = {}
 	for index = 1, 200 do
-		local following = WildRules.Next(ids, last, function(count)
+		local following = WildRules.Next(ids, last, nil, function(count)
 			return index * 7 % count + 1
 		end)
 		assert(following and following ~= last, "twice running")
@@ -93,8 +93,12 @@ test("never the same place twice running, and every place gets its turn", functi
 	local function first(_count: number): number
 		return 1
 	end
-	assert(WildRules.Next({ "only" }, "only", first) == "only")
-	assert(WildRules.Next({}, nil, first) == nil)
+	assert(WildRules.Next({ "only" }, "only", "only", first) == "only")
+	assert(WildRules.Next({}, nil, nil, first) == nil)
+	-- Not on the kaiju's doorstep, unless there is nowhere else.
+	assert(WildRules.Next(ids, nil, "a", first) == "b")
+	assert(WildRules.Next(ids, "b", "a", first) == "c")
+	assert(WildRules.Next({ "a", "b" }, "b", "a", first) == "a")
 end)
 
 test("the pay is for the walk: a full cannon for whoever goes, a gun for the rest", function()
@@ -104,7 +108,7 @@ test("the pay is for the walk: a full cannon for whoever goes, a gun for the res
 end)
 
 test("the first one wakes while the shields are up, and can be reached from any lair", function()
-	assert(WildRules.FirstAfterSeconds < 30)
+	assert(WildRules.FirstAfterSeconds < 45)
 	-- Walking across open country, with a fifth more for going round things.
 	local speed = 31 * 1.45
 	for _, place in WorldPlan.WildPlaces do

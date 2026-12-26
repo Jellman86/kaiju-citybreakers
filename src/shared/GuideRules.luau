@@ -149,9 +149,11 @@ GuideRules.AtStand = 18
 GuideRules.WorthTheWalk = 220
 GuideRules.ShortWalk = 260
 -- Further from a wild place than this, there is something better to do.
-GuideRules.WildReach = 1900
--- What anybody covers in a second on the way there, by vehicle or on a kaiju's legs.
+GuideRules.WildReach = 2600
+-- What anybody covers in a second on the way there: on a kaiju's legs, or with a walk to
+-- a vehicle first, and in a vehicle already.
 GuideRules.WildSpeed = 38
+GuideRules.WildDriveSpeed = 60
 
 local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 	Touch = table.freeze({
@@ -213,10 +215,11 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 })
 
 -- Whether there is time to get to a wild place that is awake.
-local function canReach(wild: Wild?): boolean
+local function canReach(wild: Wild?, isDriving: boolean?): boolean
+	local speed = if isDriving then GuideRules.WildDriveSpeed else GuideRules.WildSpeed
 	return wild ~= nil
 		and wild.distance < GuideRules.WildReach
-		and wild.distance / GuideRules.WildSpeed + 8 < wild.secondsLeft
+		and wild.distance / speed + 8 < wild.secondsLeft
 end
 
 local ALARM_STEPS: { [string]: boolean } =
@@ -430,7 +433,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			target = if near then nil else state.allyPosition,
 			targetName = "HELP HERE",
 		}
-	elseif wild and canReach(wild) then
+	elseif wild and canReach(wild, state.mode == "Mobility") then
 		return {
 			id = "wild",
 			title = `RACE TO {string.upper(wild.name)}`,
@@ -522,6 +525,15 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	local siteDistance = math.min(coreDistance, generatorDistance)
 
 	local wild = state.wild
+	local goHome: Step? = if wild
+			and canReach(wild)
+			and not state.wayOut
+		then {
+			id = "wild",
+			title = `GO TO {string.upper(wild.name)}`,
+			detail = "Follow the green marker and stand in the ring. It heals you and calls a free pack.",
+		}
+		else nil
 	if wild and wild.inRing then
 		return {
 			id = "wild",
@@ -529,6 +541,9 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			detail = "Stay in the ring. It heals you and helps you evolve.",
 			progress = wild.progress,
 		}
+	elseif goHome and (state.health or 1) < hurtBelow then
+		-- It heals far more there than by keeping out of the way.
+		return goHome
 	elseif state.canRest and (state.health or 1) < hurtBelow and coreDistance > 140 then
 		return {
 			id = "rest",
@@ -558,12 +573,8 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = "BREAK THE CORE",
 			detail = `{controls.smash} next to the glowing tower. Breaking it heals you.`,
 		}
-	elseif wild and canReach(wild) and not inTown and not state.wayOut then
-		return {
-			id = "wild",
-			title = `GO TO {string.upper(wild.name)}`,
-			detail = "Follow the green marker and stand in the ring. It heals you and calls a free pack.",
-		}
+	elseif goHome and not inTown then
+		return goHome
 	elseif not state.hasBroken then
 		if inTown then
 			return {

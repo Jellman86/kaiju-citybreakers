@@ -55,7 +55,7 @@ GOOD TO KNOW
 
 Why this replaces the current live description:
 
-- Updates round length from "about 7 minutes" to **up to 15 minutes** (`RoundLength`: 13 minutes and 30 seconds for each city).
+- Updates round length from "about 7 minutes" to **up to 15 minutes** (`RoundLength`: 11 minutes and one for each city).
 - Adds the second map (**The Deep** under glass domes), the third kaiju (**Maelgrim**), **attack subs**, choosing a city, and the four commander weapons (including the **laser pointer** airstrike).
 - Drops the apologetic "early test version" footer, which can discourage clicks on the detail page (*hypothesis*: measure detail-page PTR before and after).
 - Keeps natural sentences with zero keyword lists, zero hashtags, and zero references to third-party films or games.

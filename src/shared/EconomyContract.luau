@@ -157,12 +157,12 @@ EconomyContract.Evolutions = table.freeze({
 } :: { EvolutionDef })
 
 -- What a commander starts with who joins this far into a round. The income is what
--- a city that is mostly standing pays, up to about three minutes of it.
+-- a city that is mostly standing pays, up to about six minutes of it.
 function EconomyContract.LateStartingPoints(elapsedSeconds: number): number
 	local perSecond = (EconomyContract.UpkeepBasePoints + EconomyContract.UpkeepMaxBuildingBonus)
 		/ EconomyContract.UpkeepIntervalSeconds
 	return EconomyContract.StartingDefenderPoints
-		+ math.round(math.clamp(elapsedSeconds, 0, 180) * perSecond)
+		+ math.round(math.clamp(elapsedSeconds, 0, 360) * perSecond)
 end
 
 function EconomyContract.GetEvolutionDef(id: string): EvolutionDef?

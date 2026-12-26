@@ -34,8 +34,8 @@ local Config = {
 		-- Breaking a core takes two steps since the power stations (CoreShield), and
 		-- each further city is another walk. With all four cities it is a quarter of an
 		-- hour, which leaves time for the wild places as well. Provisional.
-		ActiveSeconds = 13 * 60,
-		SecondsPerCity = 30,
+		ActiveSeconds = 11 * 60,
+		SecondsPerCity = 60,
 		Stage1MobilizationSeconds = 75,
 		ResultsSeconds = 20,
 		-- The battlefield stays on screen this long after the last blow.

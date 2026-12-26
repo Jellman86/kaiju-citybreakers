@@ -416,7 +416,7 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 	elseif what == "Kaiju" then
 		self:_say(
 			if isKaiju
-				then "YOU FEEL AT HOME! A PACK FOLLOWS YOU"
+				then "YOU FEEL AT HOME! A PACK FIGHTS FOR YOU"
 				else `{name}: THE KAIJU GOT THERE FIRST AND HEALED`,
 			if isKaiju then GREEN else RED,
 			RANK.Teammate
@@ -460,7 +460,7 @@ end
 function KaijuIntelController:_watchPack()
 	local level = if PlayerRole.IsKaiju(player) then KaijuGrowth.Level(player.Character) else 0
 	if level > self._level and level <= 2 then
-		self:_say("YOU EVOLVED! YOUR PACK IS GROWING UP TOO", GREEN, RANK.Teammate)
+		self:_say("YOU EVOLVED! YOUR NEXT PACK IS STRONGER", GREEN, RANK.Teammate)
 	end
 	self._level = level
 end

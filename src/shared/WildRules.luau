@@ -31,8 +31,9 @@ WildRules.Attribute = table.freeze({
 export type Side = "Kaiju" | "Commander" | "Nobody"
 
 -- The first wakes while the cities' opening shields are still up: there is nothing to
--- break yet, and somewhere to be instead.
-WildRules.FirstAfterSeconds = 12
+-- break yet, and somewhere to be instead. Not at once, because commanders have a factory
+-- to take first and further to go.
+WildRules.FirstAfterSeconds = 35
 WildRules.AwakeSeconds = 95
 WildRules.RestSeconds = 35
 -- Nothing wakes this close to the end; nobody could make use of it.
@@ -79,13 +80,24 @@ function WildRules.AdvanceCommanders(
 	return math.clamp(share + rate * dt / WildRules.CommanderSeconds, 0, 1)
 end
 
--- Which place wakes next: any but the last one. `roll` picks from 1 to its argument.
-function WildRules.Next(ids: { string }, last: string?, roll: (count: number) -> number): string?
+-- Which place wakes next: neither the last one nor, if there is another, the one that
+-- the kaiju is nearest to, so that it is a race and not a present. `roll` picks from 1
+-- to its argument.
+function WildRules.Next(
+	ids: { string },
+	last: string?,
+	nearest: string?,
+	roll: (count: number) -> number
+): string?
 	local open = {} :: { string }
 	for _, id in ids do
 		if id ~= last or #ids == 1 then
 			table.insert(open, id)
 		end
+	end
+	local near = if nearest then table.find(open, nearest) else nil
+	if near and #open > 1 then
+		table.remove(open, near)
 	end
 	return if #open > 0 then open[roll(#open)] else nil
 end

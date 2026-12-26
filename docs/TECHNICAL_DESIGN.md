@@ -50,7 +50,7 @@ When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` b
 
 ### RoundService
 
-Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (75-second Stage 1 Mobilisation with cores and power stations shielded, then Stage 2 Siege; 13 minutes plus 30 seconds a city in total, `RoundLength`), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
+Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (75-second Stage 1 Mobilisation with cores and power stations shielded, then Stage 2 Siege; 11 minutes plus one a city in total, `RoundLength`), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
 
 ### LobbyService, PlayerReadiness and SpectateService
 

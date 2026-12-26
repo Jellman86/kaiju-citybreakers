@@ -1576,7 +1576,7 @@ function TurretService:Stun(turretId: string, seconds: number)
 	setAttributeIfChanged(
 		record.model,
 		TurretContract.Attribute.StunnedUntil,
-		workspace:GetServerTimeNow() + seconds
+		workspace:GetServerTimeNow() + record.stunnedUntil - os.clock()
 	)
 end
 

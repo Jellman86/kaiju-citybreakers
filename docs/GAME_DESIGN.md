@@ -29,7 +29,7 @@ Breaking buildings isn't decoration: it feeds the kaiju's visible **Bio-Energy**
 
 Every round eliminates early-game idle downtime through a clear two-stage rhythm:
 - **Stage 1: Mobilisation and Frontier March (75s):** Every active city core starts behind a shield for the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`, `CoreShield`). Defenders race across their city (on foot, by jetpack, or in a hub transport) to capture starter guns and their city factory, buy early units and weapons, and place extra street or rooftop guns. Simultaneously, the kaiju leaves its lair, smashes outlying towns and patrols to build opening energy, takes an early Evolution upgrade, and begins its march.
-- **Stage 2 — City Siege & Escalation:** Each core stays shielded for as long as its city's **power station** stands (`CoreShield`, `WorldPlan` block `Power`). The kaiju breaks into a city, finds and breaks the station, and only then can touch the core. Defenders have two things to hold and time between them, while they defenders pilot turrets, tanks, and helicopters, dispatch outward interception waves, reinforce neighbours, and rally to surviving cities when cores fall.
+- **Stage 2 — City Siege & Escalation:** Each core stays shielded for as long as its city's **power station** stands (`CoreShield`, `WorldPlan` block `Power`). The kaiju breaks into a city, finds and breaks the station, and only then can touch the core. Defenders have two things to hold and time between them, while they pilot turrets, tanks, and helicopters, dispatch outward interception waves, reinforce neighbours, and rally to surviving cities when cores fall.
 
 ### 4. Own your city, then evacuate and rally—without griefing
 
@@ -76,9 +76,9 @@ Players arrive on a wide deck above the island, and come back to it between roun
 ## Server size, round rules, and edge cases
 
 - **Server capacity:** Maximum **6 players** (`1` Kaiju + up to `4` active City Commanders; a 6th player or mid-round joiner stays on the command deck to watch or wait in line).
-- **Round duration:** `13` minutes plus `30` seconds for each city in play (`RoundLength`): 13½ minutes with one city, 15 with four. It is a limit; most rounds should be decided before it. For the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`) power stations are shielded as well as cores.
+- **Round duration:** `11` minutes plus one for each city in play (`RoundLength`): 12 minutes with one city, 15 with four. It is a limit; most rounds should be decided before it. For the first `75` seconds (`Config.Round.Stage1MobilizationSeconds`) power stations are shielded as well as cores.
 - **Power stations:** one in every city, well away from its core. Destroying it takes the core's shield down for the rest of the round, pays `40` Bio-Energy and heals the kaiju by `8%`. Its commander can repair it like a core while it stands.
-- **Wild places:** three on each map, away from the cities (`WorldPlan.WildPlaces`, `WildRules`). One wakes `12` seconds into the round and stays awake for `95`, or until a side takes it; the next follows `35` seconds later. A kaiju in the ring for `5` seconds heals `18%`, gains `60` energy and gets a free grown pack. Commanders holding the ring for `11` seconds between them earn `500` points each for those in it and `200` for the rest. A kaiju within `110` studs stops them getting on. Nothing in a wild place can be broken: cities are for smashing, wild places are home.
+- **Wild places:** three on each map, away from the cities (`WorldPlan.WildPlaces`, `WildRules`). One wakes `35` seconds into the round, never the one nearest the kaiju, and stays awake for `95`, or until a side takes it; the next follows `35` seconds later. A kaiju in the ring for `5` seconds heals `18%`, gains `60` energy and gets a free pack, one step further grown than its own. Commanders holding the ring for `11` seconds between them earn `500` points each for those in it and `200` for the rest. A kaiju within `110` studs stops them getting on. Nothing in a wild place can be broken: cities are for smashing, wild places are home.
 - **Floods:** in The Deep the kaiju has to walk through a city's glass to get in. The sea then fills that dome to the top in `7` seconds, throwing cars about and sweeping people and vehicles along, for at most `1%` of a commander's health (`FloodRules`). It stays full until the next round.
 - **Kaiju health and death:** **One large server-scaled health bar (`4,200` base plus `800` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
 - **Core toughness in small games:** With human commanders, each core feels `40%` of each blow when `1` core is in play, `60%` for `2`, `80%` for `3`, and `100%` for `4` (`CoreShield`).
@@ -129,6 +129,8 @@ Each kind has two tiers. The young come first. The kaiju's first evolution bring
 | Tecton | Rumbler | Splitstone | Shot down, it breaks into three Pebblets that come on |
 | Maelgrim | Snapling | Gripclaw | Every third bite holds a gun or vehicle still for 1.8 seconds |
 | Maelgrim | Rayling | Inkray | Every second hit inks a gun and those near it for 2.4 seconds |
+
+No gun or vehicle is stunned again within `2.5` seconds of the last time, however many are biting it.
 
 ### Factory console, weapons, and vehicle station
 

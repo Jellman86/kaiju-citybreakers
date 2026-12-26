@@ -168,6 +168,26 @@ local function holdersOf(place: WorldPlan.WildPlace): { Player }
 	return holders
 end
 
+function WildService:_nearestToKaiju(): string?
+	local kaiju = KaijuLocator.Character()
+	if not kaiju then
+		return nil
+	end
+	local where = kaiju:GetPivot().Position * Vector3.new(1, 0, 1)
+	local nearest: string? = nil
+	local shortest = math.huge
+	for _, id in self._ids do
+		local place = WorldPlan.WildPlace(id)
+		local away = if place
+			then (place.center * Vector3.new(1, 0, 1) - where).Magnitude
+			else math.huge
+		if away < shortest then
+			nearest, shortest = id, away
+		end
+	end
+	return nearest
+end
+
 function WildService:_step(dt: number, now: number)
 	local place: WorldPlan.WildPlace? = self._awake
 	if not place then
@@ -178,7 +198,7 @@ function WildService:_step(dt: number, now: number)
 		if left < WildRules.LastCallSeconds then
 			return
 		end
-		local id = WildRules.Next(self._ids, self._last, function(count)
+		local id = WildRules.Next(self._ids, self._last, self:_nearestToKaiju(), function(count)
 			return math.random(count)
 		end)
 		if id then

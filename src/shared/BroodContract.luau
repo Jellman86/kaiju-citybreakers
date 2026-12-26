@@ -109,6 +109,9 @@ BroodContract.Trick = table.freeze({
 	InkEveryBites = 2,
 	InkReach = 24,
 	InkSeconds = 2.4,
+	-- However many of them are at it, a gun or a tank gets this long to itself between
+	-- one stun and the next. Without it two Inkrays could hold one still for good.
+	StunRestSeconds = 2.5,
 })
 
 -- Brontide's: quick and brittle. They switch guns off, so somebody has to come.

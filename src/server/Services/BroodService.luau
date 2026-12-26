@@ -86,6 +86,8 @@ function BroodService.new(
 	self._revenge = {} :: { [Model]: number }
 	-- When each commander was last tossed into the air by one of them.
 	self._tossedAt = {} :: { [Player]: number }
+	-- When each gun and vehicle may be stunned again.
+	self._stunnableAt = {} :: { [Model]: number }
 	self._sequence = 0
 	self._lastCallAt = -math.huge
 	self._folder = nil :: Folder?
@@ -171,7 +173,8 @@ function BroodService:Call(player: Player?): string?
 	return nil
 end
 
--- A fully grown pack that costs nothing, from a wild place. Whatever is already about
+-- A pack that costs nothing, from a wild place, one step further grown than its own
+-- would be. Whatever is already about
 -- does not stand in its way, up to a point.
 function BroodService:Gift(player: Player?)
 	local kaiju = KaijuLocator.Character()
@@ -180,7 +183,7 @@ function BroodService:Gift(player: Player?)
 		return
 	end
 	local kindId = KaijuRoster.Of(kaiju).id
-	local pack = BroodContract.Pack(kindId, math.huge)
+	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju) + 1)
 	local room = WildRules.GiftMaximumAlive - self:GetAliveCount()
 	for index, spot in self:_spotsRound(root, #pack) do
 		if index <= room then
@@ -479,7 +482,7 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 		self._turretService:Damage(prey.id, bite.turret * might)
 		local stun = record.mob.stunSeconds
 		if stun and record.bites % BroodContract.StunEveryBites == 1 then
-			self._turretService:Stun(prey.id, stun)
+			self:_stun(prey, stun)
 		end
 	elseif prey.kind == "Unit" and prey.id then
 		self._enemyService:Damage(prey.id, bite.unit * might)
@@ -556,6 +559,11 @@ function BroodService:_machinesNear(position: Vector3, reach: number, except: Mo
 end
 
 function BroodService:_stun(prey: Prey, seconds: number)
+	local now = os.clock()
+	if now < (self._stunnableAt[prey.model] or 0) then
+		return
+	end
+	self._stunnableAt[prey.model] = now + seconds + TRICK.StunRestSeconds
 	if prey.kind == "Turret" and prey.id then
 		self._turretService:Stun(prey.id, seconds)
 	elseif prey.kind == "Unit" and prey.id then
@@ -586,7 +594,9 @@ function BroodService:_trick(record: Hatchling, prey: Prey)
 			self:_showTrick(record, at)
 		end
 	elseif trick == "Ink" and record.bites % TRICK.InkEveryBites == 0 then
-		self:_stun(prey, TRICK.InkSeconds)
+		if prey.kind == "Turret" then
+			self:_stun(prey, TRICK.InkSeconds)
+		end
 		for _, near in self:_machinesNear(at, TRICK.InkReach, prey.model) do
 			if near.kind == "Turret" then
 				self:_stun(near, TRICK.InkSeconds)
@@ -831,6 +841,7 @@ function BroodService:ClearRound()
 	table.clear(self._brood)
 	table.clear(self._revenge)
 	table.clear(self._tossedAt)
+	table.clear(self._stunnableAt)
 	self._lastCallAt = -math.huge
 	self:_publishCount()
 end

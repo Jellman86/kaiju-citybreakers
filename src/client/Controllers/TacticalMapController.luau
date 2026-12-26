@@ -783,7 +783,9 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, nu
 	local height = 0
 	for _, core in snapshot.coreSnapshots or {} do
 		if core.position and core.state ~= "Destroyed" then
-			local isMine = core.ownerUserId == player.UserId
+			-- The city they are in now, whoever had it first.
+			local isMine = PlayerRole.IsHuman(player)
+				and core.cityId == player:GetAttribute("AssignedCityId")
 			if PlayerRole.IsKaiju(player) or isMine then
 				-- The power station first, because nothing gets through until it is down.
 				local position = if core.power then core.power.position else core.position

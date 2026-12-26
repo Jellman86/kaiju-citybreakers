@@ -637,7 +637,10 @@ function HudController:Start()
 			if shield > 0 then
 				-- It empties as the time to get ready runs out.
 				coreShare = shield / Config.Round.Stage1MobilizationSeconds
-				topBar.coreLabel.Text = `SAFE FOR: {CoreShield.Clock(shield)}`
+				local clock = CoreShield.Clock(shield)
+				topBar.coreLabel.Text = if PlayerRole.IsHuman(player)
+					then `SAFE FOR: {clock}`
+					else `CITY SHIELDS: {clock}`
 			elseif PlayerRole.IsKaiju(player) or PlayerRole.IsSpectator(player) then
 				local broken = 0
 				local hit = nil

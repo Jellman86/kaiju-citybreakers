@@ -608,7 +608,7 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
 - **Basis:** the owner wants a reason not to go straight for a core, more kinds of country, and better young for the kaiju in two tiers. They suggested a reef that strengthens it because it is home, and one more pack of young on land. That this makes a round better, and not only busier, is a hypothesis.
 - **One rule for both maps: cities are for smashing, wild places are home.** A player should be able to say it back after one round. So nothing there can be broken, and the rings, colours and rewards are the same everywhere.
 - **One place at a time, and everybody knows.** A string of separate random events was considered. Each would need explaining and most would be missed. One event that comes round about every two minutes becomes something to plan for.
-- **Not compulsory.** The road straight to a core still works. The first place wakes 12 seconds in, while the cities are shielded and a kaiju has nothing better to do.
+- **Not compulsory.** The road straight to a core still works. The first place wakes 35 seconds in, while the cities are shielded and a kaiju has nothing better to do.
 - **It pays commanders 500 points,** which the owner asked for because getting there is hard. A cannon with both upgrades costs 490. The rest of the team gets 200, so sending one person is worth it for all.
 - **They can be stopped by being near.** The kaiju need not hit anybody: within 110 studs of the ring their progress stands still. Left alone, it runs back at half the speed.
 - **A second tier comes with evolving, not with points.** One currency fewer to explain, and an evolution now changes the pack as well as the kaiju.
@@ -618,4 +618,9 @@ Adopt asymmetric **1-Kaiju vs. 3–4 City Commanders** as the game's primary des
   - rounds won by each side, by number of commanders, against the builds before;
   - how long rounds really last, how many run out of time, and whether anybody leaves between the eighth minute and the end;
   - whether testers can say what a wild place does without being told.
-
+- **After a review by a second reader the same day,** the following was changed before anybody played it:
+  - A stunned gun or vehicle has 2.5 seconds to itself before it can be stunned again. Two pairs of grown young on one tank could hold it still 99% of the time (simulated).
+  - A place never wakes nearest the kaiju, and the first wakes at 35 seconds and not 12. Commanders have a factory to take and further to go.
+  - The free pack is one step more grown than the kaiju's own, not always fully grown. A fully grown Tecton pack in the first minute would beat a beginner's gun (calculated).
+  - A round has 12 minutes with one city, and one more for each other. A single station does not need 13½.
+  - Not changed: whether the server checks that a commander walked to the ring. Commanders' own devices move them, as everywhere else in the game.
