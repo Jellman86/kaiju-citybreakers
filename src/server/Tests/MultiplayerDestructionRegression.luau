@@ -656,8 +656,12 @@ function MultiplayerDestructionRegression.TryStart(
 			-- On its own feet. Hung up in the air it may swing its arms and body about, and
 			-- not in time with what the shooter sees.
 			kaijuRoot.Anchored = false
-			-- Both plain shots above must be in, or the blaster is still cooling down.
 			task.wait(2)
+			-- It turns to where its player looks, so the shooter goes to where it faces.
+			local facing = (kaijuRoot.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+			humanRoot.CFrame = CFrame.lookAt(kaijuRoot.Position + facing * 90, kaijuRoot.Position)
+			-- Both plain shots above must be in, or the blaster is still cooling down.
+			task.wait(1.2)
 			local beforeSpot = (humanoidOf(kaiju) :: Humanoid).Health
 			-- Aimed at the part as the shooter sees it, once it is at rest there.
 			testRemote:FireClient(human, { command = "human_fire", shots = 3, part = weakSpot })
