@@ -4066,6 +4066,9 @@ else:
             lo = Vector([min(v.co[i] for v in ob.data.vertices) for i in range(3)])
             hi = Vector([max(v.co[i] for v in ob.data.vertices) for i in range(3)])
             ob.data.transform(Matrix.Translation(-(lo + hi) / 2))
+            if ob.name in STREET_SIZES and ob.name != "MoonFactory":
+                # What drives in the streets is put down as it comes; all the others are turned round in Studio.
+                ob.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
             ob.select_set(True)
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{TITLE}.glb"), export_format="GLB", use_selection=True)
         say("packed")

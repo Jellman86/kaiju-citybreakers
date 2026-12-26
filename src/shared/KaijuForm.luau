@@ -31,12 +31,12 @@ KaijuForm.Pieces = table.freeze({ "A", "B", "C" })
 
 local rgb = Color3.fromRGB
 local FORMS: { [string]: { Form } } = {
-	-- Moonlight, ice, violet, rose.
+	-- Moonlight, ice, violet, rose. The hide only ever goes darker: it is a grey alien.
 	perigon = {
 		{
 			accent = rgb(150, 214, 255),
 			core = rgb(236, 248, 255),
-			hide = rgb(226, 230, 240),
+			hide = rgb(228, 229, 232),
 			veins = rgb(150, 214, 255),
 			veinStrength = 4,
 			stone = rgb(222, 228, 240),
@@ -45,28 +45,28 @@ local FORMS: { [string]: { Form } } = {
 		{
 			accent = rgb(70, 236, 255),
 			core = rgb(224, 252, 255),
-			hide = rgb(178, 206, 226),
+			hide = rgb(200, 206, 212),
 			veins = rgb(70, 236, 255),
 			veinStrength = 7,
-			stone = rgb(192, 220, 236),
+			stone = rgb(204, 216, 224),
 			scale = 1.06,
 		},
 		{
 			accent = rgb(150, 96, 255),
 			core = rgb(236, 224, 255),
-			hide = rgb(150, 140, 196),
+			hide = rgb(168, 164, 178),
 			veins = rgb(166, 110, 255),
 			veinStrength = 10,
-			stone = rgb(176, 166, 214),
+			stone = rgb(188, 182, 202),
 			scale = 1.12,
 		},
 		{
 			accent = rgb(255, 70, 150),
 			core = rgb(255, 222, 238),
-			hide = rgb(66, 62, 84),
+			hide = rgb(80, 78, 86),
 			veins = rgb(255, 80, 160),
 			veinStrength = 14,
-			stone = rgb(96, 90, 116),
+			stone = rgb(106, 102, 114),
 			scale = 1.2,
 		},
 	},

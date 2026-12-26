@@ -18,7 +18,7 @@ local player = Players.LocalPlayer
 local rgb = Color3.fromRGB
 
 local SHAPES = "rbxassetid://81319064250296"
-local ICONS = "rbxassetid://71210999928258"
+local ICONS = "rbxassetid://75496095668838"
 -- The shapes are drawn at twice their size.
 local SHEET_SCALE = 0.5
 

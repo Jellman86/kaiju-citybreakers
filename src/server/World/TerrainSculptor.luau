@@ -43,7 +43,7 @@ local DARK_DUST_SLOT = 30
 local DARK_DUST = Color3.fromRGB(116, 116, 122)
 -- And the sides of the small craters, where dust has slid off. Slate stands for it.
 local THIN_DUST_SLOT = 29
-local THIN_DUST = Color3.fromRGB(148, 147, 151)
+local THIN_DUST = Color3.fromRGB(170, 168, 170)
 -- What Terrain calls everything there is on the moon, by number.
 local MOON_SLOTS: { [Enum.Material]: number } = table.freeze({
 	[Enum.Material.Salt] = 20,

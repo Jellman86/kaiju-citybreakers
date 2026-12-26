@@ -268,10 +268,23 @@ function HudController:_buildSettings(parent: ScreenGui)
 	Look.Write(controlsLabel, "Quiet")
 	controlsLabel.Text = getControlsSummary()
 	controlsLabel.Parent = drawer
-	-- A phone has no room for it, and its buttons say what they do.
+	-- Their licence (CC BY 3.0) asks for this where the icons are used.
+	local credit = Instance.new("TextLabel")
+	credit.Name = "Credit"
+	credit.AnchorPoint = Vector2.new(0, 1)
+	credit.Position = UDim2.new(0, 24, 1, -12)
+	credit.Size = UDim2.new(1, -48, 0, 28)
+	credit.BackgroundTransparency = 1
+	credit.TextWrapped = true
+	credit.TextXAlignment = Enum.TextXAlignment.Left
+	credit.TextSize = 11
+	Look.Write(credit, "Quiet")
+	credit.Text = "Icons: game-icons.net, CC BY 3.0. Lorc, Delapouite, Sbed, Skoll, Quoting."
+	credit.Parent = drawer
+	-- A phone has no room for the controls, and its buttons say what they do.
 	HudScale.Bind(drawer, function()
 		controlsLabel.Visible = not HudScale.IsCompact()
-		drawer.Size = UDim2.fromOffset(340, if controlsLabel.Visible then 382 else 306)
+		drawer.Size = UDim2.fromOffset(340, if controlsLabel.Visible then 412 else 336)
 	end)
 
 	local function setSettingsOpen(open: boolean)

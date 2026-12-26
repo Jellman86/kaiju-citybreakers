@@ -54,7 +54,7 @@ local MOON: Map = table.freeze({
 	detail = "Low gravity, huge leaps and a ship that is not ours.",
 	kaiju = table.freeze({ "perigon" }) :: { string },
 	open = true,
-	image = "rbxassetid://120528606324500",
+	image = "rbxassetid://97321183716230",
 	accent = Color3.fromRGB(196, 206, 232),
 	gravity = 65,
 })

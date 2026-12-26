@@ -14,6 +14,10 @@ local CARDS: { [string]: Card } = table.freeze({
 	VentWorks = { image = "rbxassetid://129563150051180", accent = rgb(255, 146, 84) },
 	LanternBay = { image = "rbxassetid://130419467248405", accent = rgb(255, 214, 104) },
 	FortFathom = { image = "rbxassetid://86121944212361", accent = rgb(120, 168, 255) },
+	MoonGardens = { image = "rbxassetid://94054096441107", accent = rgb(128, 214, 112) },
+	DeepDig = { image = "rbxassetid://80183485499103", accent = rgb(255, 188, 84) },
+	RocketPort = { image = "rbxassetid://74461564677857", accent = rgb(255, 138, 70) },
+	EchoStation = { image = "rbxassetid://108758978003264", accent = rgb(92, 224, 232) },
 })
 local BLANK: Card = table.freeze({ image = "", accent = rgb(82, 160, 255) })
 

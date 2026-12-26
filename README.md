@@ -132,6 +132,8 @@ See [docs/README.md](docs/README.md) for the complete index, including which doc
 
 ## Licence and free-only policy
 
+The icons in the game's menus come from [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Sbed, Skoll and Quoting, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). They were turned white and put on one sheet.
+
 No open-source licence has been granted for this repository yet. Public visibility does not grant reuse rights; see [docs/PROJECT_STANDARDS.md](docs/PROJECT_STANDARDS.md).
 
 The project has a hard £0 implementation budget. Every tool, dependency, and asset used to build it is free, original, or commercially usable at £0 with no protected entertainment IP.

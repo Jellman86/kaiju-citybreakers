@@ -30,6 +30,7 @@ local MoonService = require(script.Services.MoonService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
+local HipSway = require(ReplicatedStorage.Shared.HipSway)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local FallGuard = require(script.World.FallGuard)
 local HatchlingBody = require(script.World.HatchlingBody)
@@ -1065,6 +1066,7 @@ task.spawn(function()
 	end
 end)
 local stopFallGuard = FallGuard.Start()
+HipSway.Start()
 
 -- StudioTestService is unavailable to live experience servers. Keep the test
 -- module completely outside the production bootstrap dependency graph so a
