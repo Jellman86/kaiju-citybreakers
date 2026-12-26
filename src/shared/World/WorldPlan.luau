@@ -321,6 +321,15 @@ local WILD_PLACES = {
 		flat = 126,
 		clear = 320,
 	}) :: WildPlace,
+	-- The first people to come here left everything where it came down.
+	table.freeze({
+		id = "LostLanders",
+		region = "moon",
+		name = "Lost Landers",
+		center = Vector3.new(-20480 - 1200, 152, -1300),
+		flat = 126,
+		clear = 320,
+	}) :: WildPlace,
 } :: { WildPlace }
 WorldPlan.WildPlaces = table.freeze(WILD_PLACES) :: { WildPlace }
 

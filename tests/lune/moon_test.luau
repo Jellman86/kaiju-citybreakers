@@ -1,7 +1,7 @@
 --!strict
 
--- The moon test patch (docs/MOON_TEST.md): that it stays out of the game until its three
--- switches are turned on, that what it plans can be played, and the maths of the leap.
+-- The moon: that what is planned there can be played, and the maths of the leap and the
+-- lift.
 -- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/moon_test.luau
 
 local fs = require("@lune/fs")
@@ -11,7 +11,6 @@ local roblox = require("@lune/roblox")
 
 local Vector3 = roblox.Vector3
 local PLAN = "src/shared/World/WorldPlan.luau"
-local OFF, ON = "local MOON_OPEN = false", "local MOON_OPEN = true"
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -36,9 +35,7 @@ local function loadPlan(source: string): any
 	})()
 end
 
-local shipped = fs.readFile(PLAN)
-local opened, turned = string.gsub(shipped, OFF, ON)
-local WorldPlan = loadPlan(opened)
+local WorldPlan = loadPlan(fs.readFile(PLAN))
 local plan = WorldPlan.Get()
 local MOON = WorldPlan.Moon.id
 
@@ -47,7 +44,7 @@ local storage = {
 	GetAttribute = function(_: any, name: string): any
 		return heavy[name]
 	end,
-	Shared = { World = { WorldPlan = "plan" } },
+	Shared = { World = { WorldPlan = "plan" }, Config = "config" },
 }
 local MoonRules = luau.load(fs.readFile("src/shared/MoonRules.luau"), {
 	debugName = "MoonRules",
@@ -66,31 +63,38 @@ local MoonRules = luau.load(fs.readFile("src/shared/MoonRules.luau"), {
 	} :: { [string]: any },
 })() :: any
 
+local function load(path: string, given: { any }): any
+	return luau.load(fs.readFile(path), {
+		debugName = path,
+		environment = {
+			math = math,
+			table = table,
+			Vector3 = Vector3,
+			Color3 = roblox.Color3,
+			game = {
+				GetService = function()
+					return storage
+				end,
+			},
+			require = function()
+				return table.remove(given, 1)
+			end,
+		} :: { [string]: any },
+	})()
+end
+local Config = load("src/shared/Config.luau", {})
+local LiftRules = load("src/shared/LiftRules.luau", { Config })
+
 local function flat(a: any, b: any): number
 	return math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
 end
 
-test("the moon is switched off in all three places", function()
-	assert(turned == 1, `{turned} switches in the plan`)
-	for _, path in { PLAN, "src/shared/MapRoster.luau", "src/shared/KaijuRoster.luau" } do
-		local source = fs.readFile(path)
-		assert(string.find(source, OFF, 1, true), `{path} has no switch, or it is on`)
-		assert(not string.find(source, ON, 1, true), `{path} is on`)
-	end
-	local normal = loadPlan(shipped)
-	for _, region in normal.Regions do
-		assert(region.id ~= MOON, "it is among the maps")
-	end
-	for _, city in normal.Get().cities do
-		assert(city.region ~= MOON, `{city.cityId} is planned`)
-	end
-end)
-
-test("two cities with everything they need, and towns to eat first", function()
+test("four cities with everything they need, and towns to eat first", function()
 	local cities = WorldPlan.CitiesOf(MOON)
-	assert(#cities == 2, `{#cities} cities`)
-	-- As many guns as a city of the live game has.
+	assert(#cities == 4, `{#cities} cities`)
+	-- As many guns as a city of the other maps has.
 	local usual = #WorldPlan.CitiesOf("deep")[1].turretSites
+	local styles = {}
 	for _, city in cities do
 		local station = plan.buildingById[WorldPlan.PowerStationId(city.cityId)]
 		assert(station and city.power, `{city.cityId} has no power station`)
@@ -98,6 +102,8 @@ test("two cities with everything they need, and towns to eat first", function()
 		assert(#city.turretSites == usual, `{#city.turretSites} guns in {city.cityId}`)
 		assert(#city.powerGuns == 2, `{#city.powerGuns} guns at its power station`)
 		assert(city.radius < WorldPlan.DomeRadius, `{city.cityId} sticks out of its dome`)
+		assert(not styles[city.style], `{city.cityId} looks like another`)
+		styles[city.style] = true
 	end
 	local towns = 0
 	for _, town in plan.towns do
@@ -105,7 +111,7 @@ test("two cities with everything they need, and towns to eat first", function()
 			towns += 1
 		end
 	end
-	assert(towns >= 3, `{towns} towns`)
+	assert(towns >= 4, `{towns} towns`)
 end)
 
 test("the ground falls away from the middle on every side", function()
@@ -124,7 +130,7 @@ end)
 
 test("wild places lie in the open", function()
 	local places = WorldPlan.WildPlacesOf(MOON)
-	assert(#places >= 2, `{#places} places`)
+	assert(#places == 3, `{#places} places`)
 	for _, place in places do
 		assert(WorldPlan.IsOpenCountry(place.center, place.flat), `{place.id} is in a town`)
 		local ground = WorldPlan.BaseHeight(place.center.X, place.center.Z)
@@ -134,12 +140,46 @@ end)
 
 test("a leap lands where it says it will", function()
 	local from = Vector3.new(-20480, 200, 0)
-	for _, to in { from + Vector3.new(90, 0, 0), from + Vector3.new(-250, 40, 300) } do
+	for _, to in { from + Vector3.new(90, 0, 0), from + Vector3.new(-470, 40, 600) } do
 		local velocity, seconds = MoonRules.Leap(from, to, MoonRules.Gravity)
 		local fall = Vector3.new(0, MoonRules.Gravity * seconds * seconds / 2, 0)
 		local at = from + velocity * seconds - fall
 		assert((at - to).Magnitude < 0.05, `{at} for {to}`)
-		assert(seconds > 1.8 and seconds < 3.6, `{seconds} s in the air`)
+		assert(seconds > 1.8 and seconds < 4.8, `{seconds} s in the air`)
+	end
+end)
+
+test("a long leap goes over the rooftops", function()
+	local from = Vector3.new(-20480, 200, 0)
+	local to = from + Vector3.new(MoonRules.LeapFurthest, 0, 0)
+	local velocity = MoonRules.Leap(from, to, MoonRules.Gravity)
+	local top = velocity.Y * velocity.Y / (2 * MoonRules.Gravity)
+	assert(top > 130 and top < 260, `{top} studs up`)
+end)
+
+test("a lift takes everything up, holds it, and has it back down in time", function()
+	local combat = Config.Combat
+	assert(LiftRules.Height(0, 0, 0) == 0, "it has gone before it began")
+	assert(LiftRules.Height(combat.LiftWindupSeconds, 0, 0) == 0, "gone during the wind-up")
+	assert(LiftRules.Height(LiftRules.Whole, 0, 0) == 0, "still up at the end")
+	local hang = LiftRules.Whole - LiftRules.DropSeconds - 0.05
+	for seed = 0, 12 do
+		local middle = LiftRules.Height(hang, 0, seed)
+		local edge = LiftRules.Height(hang, combat.LiftRadius - 1, seed)
+		assert(middle > 18 and middle < 45, `{middle} studs up in the middle`)
+		assert(edge > 4 and edge < middle, `{edge} at the edge, {middle} in the middle`)
+	end
+	assert(LiftRules.Height(hang, combat.LiftRadius + 1, 0) == 0, "it reaches too far")
+	-- It never jumps from one frame to the next, except on the way down.
+	local before = 0
+	for step = 0, 120 do
+		local at = step / 60
+		if at > hang then
+			break
+		end
+		local height = LiftRules.Height(at, 10, 3)
+		assert(math.abs(height - before) < 3, `{before} to {height} at {at}`)
+		before = height
 	end
 end)
 

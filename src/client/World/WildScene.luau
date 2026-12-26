@@ -43,6 +43,7 @@ local TONES: { [string]: Color3 } = table.freeze({
 	JellyGarden = rgb(196, 48, 236),
 	CrystalGarden = rgb(32, 196, 236),
 	FallenStar = rgb(120, 255, 60),
+	LostLanders = rgb(255, 150, 20),
 })
 -- A kaiju flattens these like any others; they are only the edge of the place.
 local TREES: { [string]: Trees } = {

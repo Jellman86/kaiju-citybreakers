@@ -373,10 +373,22 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				makePart(
 					Vector3.new(8, 0.5, (path[2] - path[1]).Magnitude),
 					CFrame.lookAt(middle, path[2] + Vector3.new(0, 0.62, 0)),
-					rgb(204, 186, 150),
-					Material.Sand,
+					if species == "" then rgb(150, 152, 162) else rgb(204, 186, 150),
+					if species == "" then Material.Concrete else Material.Sand,
 					model
 				)
+			end
+			if species == "" then
+				-- Nothing grows and no water runs: they are proud of the ship they came in.
+				local turn = CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
+				PropPieces.PlaceLit(
+					"OldLander",
+					CFrame.new(block.center + Vector3.new(0, 0.6, 0)) * turn,
+					model,
+					rgb(255, 190, 90),
+					1.15
+				)
+				return
 			end
 			-- Fountain.
 			local base = CFrame.new(block.center + Vector3.new(0, 1.5, 0))
@@ -712,15 +724,14 @@ function CityDecorController:_plantDeep(chunk: Chunk, model: Model, cx: number, 
 end
 
 -- Stones thrown out of the craters. Nothing has ever moved them.
-local MOON_THINGS = { "MoonBoulder", "MoonSlab", "MoonBoulder", "MoonSlab", "MoonPillar" }
+local MOON_THINGS = { "MoonBoulder", "MoonSlab" }
 local function moonStone(
 	frame: CFrame,
 	size: number,
 	random: Random,
 	parent: Instance
 ): { BasePart }
-	-- What is small is a boulder. Now and then a slab has been left standing.
-	local name = MOON_THINGS[random:NextInteger(1, if size > 0.75 then #MOON_THINGS else 2)]
+	local name = MOON_THINGS[random:NextInteger(1, #MOON_THINGS)]
 	local stone = PropPieces.Place(name, frame, parent, size)
 	stone.CastShadow = size > 0.6
 	return { stone }
@@ -736,7 +747,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 		local x = (cx + random:NextNumber()) * FOREST_CELL
 		local z = (cz + random:NextNumber()) * FOREST_CELL
 		-- Most are small. None is so big that it looks odd to drive through.
-		local size = 0.35 + 0.95 * random:NextNumber() ^ 3
+		local size = 0.3 + 0.55 * random:NextNumber() ^ 3
 		local hit = workspace:Raycast(Vector3.new(x, 620, z), Vector3.new(0, -800, 0), params)
 		if not hit then
 			missing += 1

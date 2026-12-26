@@ -42,7 +42,7 @@ test("every city has one power station and no town has any", function()
 			stations += 1
 		end
 	end
-	assert(#plan.cities == 8 and stations == 8, `{stations} for {#plan.cities} cities`)
+	assert(#plan.cities == 12 and stations == 12, `{stations} for {#plan.cities} cities`)
 	for _, city in plan.cities do
 		local building = plan.buildingById[WorldPlan.PowerStationId(city.cityId)]
 		assert(building and city.power, `{city.displayName} has none`)

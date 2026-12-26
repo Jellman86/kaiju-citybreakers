@@ -281,6 +281,36 @@ local function fallenStar(build: Build)
 	end)
 end
 
+-- The first ship of all, the ones that followed it, and what they sent ahead.
+local function lostLanders(build: Build)
+	for index, ship in
+		{
+			-- Across, along, scale, turn, and how far it leans.
+			{ 0, -96, 2.3, 20, 0 },
+			{ -84, -44, 1.3, 75, 0.12 },
+			{ 88, -30, 1.45, 140, -0.09 },
+			{ -98, 46, 1.05, 200, 0.2 },
+			{ 74, 74, 1.15, 255, 0 },
+		} :: { { number } }
+	do
+		local at = CFrame.new(ship[1], if index == 1 then 0 else -0.8 * ship[3], ship[2])
+			* CFrame.Angles(0, math.rad(ship[4]), 0)
+			* CFrame.Angles(0, 0, ship[5])
+		add(build, "OldLander", at, ship[3], true)
+		pillar(build, at, 7.6 * ship[3], 15 * ship[3])
+	end
+	scatter(11, 26, 118, 6, function(index, spot)
+		if awayFromLandmark(spot, 40) and spot.Position.Magnitude > 24 then
+			add(build, "OldProbe", spot, 0.9 + pick(index, 9) * 0.7, true)
+		end
+	end)
+	scatter(18, 40, 122, 12, function(index, spot)
+		if awayFromLandmark(spot, 40) then
+			add(build, "MoonBoulder", spot, 0.14 + pick(index, 9) * 0.2, false)
+		end
+	end)
+end
+
 local BUILDERS: { [string]: (build: Build, place: WorldPlan.WildPlace) -> () } = {
 	WhisperingWood = whisperingWood,
 	MirrorLake = mirrorLake,
@@ -290,6 +320,7 @@ local BUILDERS: { [string]: (build: Build, place: WorldPlan.WildPlace) -> () } =
 	JellyGarden = jellyGarden,
 	CrystalGarden = crystalGarden,
 	FallenStar = fallenStar,
+	LostLanders = lostLanders,
 }
 
 local function lay(place: WorldPlan.WildPlace): Build
