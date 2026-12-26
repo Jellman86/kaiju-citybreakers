@@ -569,7 +569,10 @@ function MultiplayerDestructionRegression.TryStart(
 			)
 			task.wait(1.5)
 			expect("a charge hits a gun once", 0, function()
-				return gunHealth() == sound - Config.Combat.ChargeTurretDamage
+				-- This round's kaiju has not evolved, so the gun takes only a share.
+				local share = EconomyContract.YoungKaijuGunDamage
+				return math.abs(sound - gunHealth() - Config.Combat.ChargeTurretDamage * share)
+					< 0.01
 			end, function()
 				local away = kaijuRoot.Position - gunAt
 				return `{sound} to {gunHealth()}, {fewest} in the way, kaiju {away} from it`
@@ -578,7 +581,7 @@ function MultiplayerDestructionRegression.TryStart(
 			local stance = gunAt + approach * 30 + Vector3.new(0, 13, 0)
 			kaijuRoot.CFrame = CFrame.lookAt(stance, stance - approach)
 			task.wait(0.5)
-			testRemote:FireClient(kaiju, { command = "attack", hits = 6 })
+			testRemote:FireClient(kaiju, { command = "attack", hits = 12 })
 			expect("Smashes wreck the gun", 14, function()
 				return gunHealth() <= 0
 			end, function()

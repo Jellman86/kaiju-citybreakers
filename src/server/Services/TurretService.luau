@@ -2232,11 +2232,19 @@ function TurretService:GetActiveProjectileCount(): number
 	return count
 end
 
+function TurretService:SetKaijuYoungProvider(isKaijuYoung: () -> boolean)
+	self._isKaijuYoung = isKaijuYoung
+end
+
+-- From the kaiju or its pack: nobody else hurts a gun.
 function TurretService:Damage(turretId: string, amount: number): boolean
 	local model = self._ids[turretId]
 	local record = model and self._records[model]
 	if not record or record.health <= 0 or amount <= 0 or amount ~= amount then
 		return false
+	end
+	if self._isKaijuYoung and self._isKaijuYoung() then
+		amount *= EconomyContract.YoungKaijuGunDamage
 	end
 	record.health = math.max(0, record.health - amount)
 	record.lastHitAt = os.clock()

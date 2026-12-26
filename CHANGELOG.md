@@ -47,7 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - **Wider streets.** Avenues are 18% wider, side streets 32% and town streets 17%, and the blocks have moved apart to make room. Lanes, traffic, trees and lamps follow. The domes in The Deep have grown with their cities.
 - **The game runs more smoothly.** Buildings between the player and their view now vanish except for a ghost of their middle, where before every wall was drawn see-through, which was the most expensive thing on the screen. Distant vehicles, guns, packs and shield lights are updated less often, and parked vehicles not at all.
-- **Something for a commander to do from the start.** Hits on a kaiju that has not evolved yet pay double, and the goal card sends a commander with a tank or three guns to hunt it. New messages say when it is still small and when it is on the ground.
+- **The first minutes belong to building.** Until the kaiju has evolved, guns take only 30% of the damage from it and its pack.
+- **Hunting a small kaiju pays.** Hits on a kaiju that has not evolved yet pay double, and once a commander holds three guns the goal card sends them after it. New messages say when it is still small and when it is on the ground.
 - **A lost city is a fresh start.** Every commander defending it gets 300 points (120 for the first city only before), and the limit of eight guns counts for each city.
 - **Upgrades cost less for the smaller guns:** 60 and 100 points for a machine gun, 90 and 150 for a minigun, 110 and 190 for a cannon, 150 and 250 for rockets (120 and 220 for all before).
 - **Total Destruction ends with a show.** The view circles the last city for 13 seconds as it comes down. Small cities are tougher there, what falls by itself gives the kaiju no energy, and the tutorial has a page about it.

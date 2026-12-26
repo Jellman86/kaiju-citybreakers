@@ -52,6 +52,10 @@ EconomyContract.NewCityPoints = 300
 -- What a hit on the kaiju pays until it has evolved for the first time. It gives the
 -- commanders a reason to go after it while the cities are still safe.
 EconomyContract.YoungKaijuPoints = 2
+-- How much of its blows, and its pack's, a gun takes until then. It can walk into a city
+-- from the first second, and the commanders need that time to build. Not nothing: guns
+-- that cannot be hurt could shoot it for free.
+EconomyContract.YoungKaijuGunDamage = 0.3
 
 -- Mending a gun costs a share of what went into it, by how much of it is gone. A
 -- wreck is put up again for less than a new gun, but it starts from tier 1. All

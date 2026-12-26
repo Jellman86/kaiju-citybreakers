@@ -408,16 +408,6 @@ function GuideRules.Commander(state: CommanderState): Step
 			"Pick BUY on Tank. It guards your city.",
 			"Go to the blue stand at your factory. A tank guards your city on its own."
 		)
-	elseif
-		state.isYoung
-		and (state.kaijuDistance or math.huge) < GuideRules.HuntReach
-		and (state.mode == "Tank" or state.gunsHeld >= GuideRules.GunGoal)
-	then
-		return {
-			id = "hunt",
-			title = "HUNT IT WHILE IT IS SMALL",
-			detail = "Follow the red marker. Every hit pays double until it evolves.",
-		}
 	elseif state.gunsHeld < GuideRules.GunGoal and state.freeGun then
 		return {
 			id = "guns",
@@ -436,6 +426,17 @@ function GuideRules.Commander(state: CommanderState): Step
 			detail = `Go up to the wreck and {lowerFirst(controls.board)}. It costs less than a new gun.`,
 			target = state.brokenGun,
 			targetName = "WRECK",
+		}
+	elseif
+		state.isYoung
+		and state.gunsHeld >= GuideRules.GunGoal
+		and (state.kaijuDistance or math.huge) < GuideRules.HuntReach
+	then
+		-- Only once the guns are up: these minutes are there to build the city's defence.
+		return {
+			id = "hunt",
+			title = "HUNT IT WHILE IT IS SMALL",
+			detail = "Follow the red marker. Every hit pays double until it evolves.",
 		}
 	elseif state.allyName and state.allyPosition then
 		local near = (state.allyDistance or math.huge) < GuideRules.AtTheirSide

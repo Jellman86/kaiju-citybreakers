@@ -717,6 +717,8 @@ Changed because of it:
 - **300 points for every commander whose city falls,** not 120 for the first. The limit of eight guns counts for each city.
 - **A commander is sent to hunt the young kaiju,** and told that hits pay double, when it is down, and where to build next.
 
+**Corrected after version 34:** the owner pointed out that the first two minutes are there to build up the city. The card had sent anybody in a tank to hunt before they held a gun, and a young kaiju could walk in and break guns at full strength. The hunt now waits for three guns, and guns take 30% until the first evolution (a machine gun falls to ten smashes, not three). Provisional; measures: guns lost before the first evolution, and guns held when it comes. If more than one in five commanders loses a gun before then, go lower.
+
 Not changed: a lost reload when 60 missiles are in the air already (hardly reachable), and a buggy being pulled back after a steep crest (not seen). For later: "same again" voting, clearer vote pictures, getting up faster by tapping, and the kaiju's camera between tall buildings, which needs players' opinions first.
 
 **Provisional.** Measures: minutes until a commander's first hit on the kaiju, upgrades bought against second guns bought, the share of commanders who play on after losing a city, and how often a young kaiju dies before evolving. If more than one in five does, lower the double pay first.

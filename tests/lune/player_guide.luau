@@ -485,17 +485,21 @@ test("in Total Destruction nobody is told about a core or a power station", func
 	assert(GuideRules.Commander(commander(state)).title == "DEFEND YOUR CITY", "already in it")
 end)
 
-test("a commander in a tank is sent after a kaiju that is small and not too far", function()
+test("guns come first, then a commander is sent after a kaiju that is small and near", function()
 	local state = { factoryOpen = true, mode = "Tank", isYoung = true, kaijuDistance = 900 } :: any
-	assert(GuideRules.Commander(commander(state)).id == "hunt")
-	state.kaijuDistance = 2400
-	assert(GuideRules.Commander(commander(state)).id == "guns", "it is too far")
-	state.kaijuDistance, state.isYoung = 900, false
-	assert(GuideRules.Commander(commander(state)).id == "guns", "it has evolved")
-	state.isYoung, state.mode = true, "OnFoot"
-	assert(GuideRules.Commander(commander(state)).id ~= "hunt", "not on foot with no guns")
+	for guns = 0, 2 do
+		state.gunsHeld = guns
+		assert(GuideRules.Commander(commander(state)).id == "guns", `with {guns} guns`)
+	end
+	local none = commander(state)
+	none.freeGun = nil
+	assert(GuideRules.Commander(none).id ~= "hunt", "no gun to take right now")
 	state.gunsHeld = 3
 	assert(GuideRules.Commander(commander(state)).id == "hunt")
+	state.kaijuDistance = 2400
+	assert(GuideRules.Commander(commander(state)).id ~= "hunt", "it is too far")
+	state.kaijuDistance, state.isYoung = 900, false
+	assert(GuideRules.Commander(commander(state)).id ~= "hunt", "it has evolved")
 end)
 
 test("a full factory is not told to buy more", function()

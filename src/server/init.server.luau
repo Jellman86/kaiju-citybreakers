@@ -433,6 +433,9 @@ local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, bod
 end)
 factoryService:SetWeakSpotService(weakSpotService)
 turretService:SetWeakSpotService(weakSpotService)
+turretService:SetKaijuYoungProvider(function()
+	return cityCoreService:IsKaijuYoung()
+end)
 local turretPlacementService =
 	TurretPlacementService.new(turretActionRemote, roundService, economyService, turretService)
 modularDestructionService:SetClosedProvider(function()
