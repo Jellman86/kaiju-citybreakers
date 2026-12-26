@@ -34,7 +34,7 @@ The current name is `Kaiju Citybreakers`. The brand stays intact in all three op
 
 ---
 
-## Experience description (English, ready to paste — 927 / 1,000 characters)
+## Experience description (English, ready to paste — 971 / 1,000 characters)
 
 ```text
 Play as a giant monster smashing cities, or team up as a City Commander with jetpacks, tanks and airstrikes to stop it!
@@ -48,14 +48,16 @@ Pick your city and defend it from rooftops with your jetpack. Capture and place 
 GOOD TO KNOW
 - Solo play on either side, or up to 6 players (1 kaiju vs up to 4 commanders)
 - 2 maps: Storm Island and The Deep under glass domes
-- Rounds last up to 15 minutes
+- 2 games: Core Attack or Total Destruction
+- Rounds last up to 19 minutes
 - Phone, tablet, PC and console
 - Open "How to play" in the lobby for a quick picture guide
 ```
 
 Why this replaces the current live description:
 
-- Updates round length from "about 7 minutes" to **up to 15 minutes** (`RoundLength`: 11 minutes and one for each city).
+- Updates round length from "about 7 minutes" to **up to 19 minutes** (`RoundLength`: 11 minutes and one for each city, or two for each in Total Destruction).
+- Names the two games to vote for.
 - Adds the second map (**The Deep** under glass domes), the third kaiju (**Maelgrim**), **attack subs**, choosing a city, and the four commander weapons (including the **laser pointer** airstrike).
 - Drops the apologetic "early test version" footer, which can discourage clicks on the detail page (*hypothesis*: measure detail-page PTR before and after).
 - Keeps natural sentences with zero keyword lists, zero hashtags, and zero references to third-party films or games.
@@ -145,7 +147,7 @@ All names are under Roblox's **50-character limit** and keep `Kaiju Citybreakers
 ### Spanish (`es`)
 
 - **Name (40 / 50):** `Kaiju Citybreakers: Batalla de Monstruos`
-- **Description (930 / 1,000):**
+- **Description (979 / 1,000):**
 
 ```text
 ¡Juega como un monstruo gigante que destruye ciudades o únete como Comandante con jetpacks, tanques y bombardeos para detenerlo!
@@ -159,7 +161,8 @@ Elige tu ciudad y defiéndela desde los tejados con tu jetpack. Captura y coloca
 DATOS ÚTILES
 - Solo en cualquier bando o hasta 6 jugadores (1 kaiju vs hasta 4 comandantes)
 - 2 mapas: Storm Island y The Deep bajo cúpulas de cristal
-- Partidas de hasta 15 minutos
+- 2 modos: Ataque al núcleo o Destrucción total
+- Partidas de hasta 19 minutos
 - Móvil, tablet, PC y consola
 - Abre "Cómo jugar" en el lobby para ver la guía visual
 ```
@@ -167,7 +170,7 @@ DATOS ÚTILES
 ### Portuguese — Brazil (`pt`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers: Batalha de Monstros`
-- **Description (915 / 1,000):**
+- **Description (964 / 1,000):**
 
 ```text
 Jogue como um monstro gigante destruindo cidades ou vire Comandante com jetpacks, tanques e ataques aéreos para detê-lo!
@@ -181,7 +184,8 @@ Escolha sua cidade e defenda os telhados com seu jetpack. Capture e coloque canh
 BOM SABER
 - Solo em qualquer lado ou até 6 jogadores (1 kaiju contra até 4 comandantes)
 - 2 mapas: Storm Island e The Deep sob domos de vidro
-- Partidas de até 15 minutos
+- 2 modos: Ataque ao núcleo ou Destruição total
+- Partidas de até 19 minutos
 - Celular, tablet, PC e console
 - Abra "Como jogar" no lobby para o guia rápido com imagens
 ```
@@ -189,7 +193,7 @@ BOM SABER
 ### French (`fr`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers : Combat de Monstres`
-- **Description (946 / 1,000):**
+- **Description (998 / 1,000):**
 
 ```text
 Incarne un monstre géant qui détruit des villes, ou défends-les en Commandant avec jetpack, chars et frappes aériennes !
@@ -203,7 +207,8 @@ Choisis ta ville et défends-la depuis les toits avec ton jetpack. Capture et po
 BON À SAVOIR
 - Solo des deux côtés ou jusqu'à 6 joueurs (1 kaiju vs 4 commandants max)
 - 2 cartes : Storm Island et The Deep sous dômes de verre
-- Manches jusqu'à 15 minutes
+- 2 modes : Attaque des cœurs ou Destruction totale
+- Manches jusqu'à 19 minutes
 - Mobile, tablette, PC et console
 - Ouvre « Comment jouer » au lobby pour le guide illustré
 ```
@@ -211,7 +216,7 @@ BON À SAVOIR
 ### German (`de`)
 
 - **Name (36 / 50):** `Kaiju Citybreakers: Monster-Schlacht`
-- **Description (934 / 1,000):**
+- **Description (986 / 1,000):**
 
 ```text
 Spiel als Riesenmonster und zerstöre ganze Städte, oder halte es als Kommandant mit Jetpack, Panzern und Luftschlägen auf!
@@ -225,7 +230,8 @@ Wähl deine Stadt und verteidige sie per Jetpack von den Dächern. Erobere und b
 GUT ZU WISSEN
 - Solo auf beiden Seiten oder bis zu 6 Spieler (1 Kaiju gegen bis zu 4 Kommandanten)
 - 2 Karten: Storm Island und The Deep unter Glaskuppeln
-- Runden bis 15 Minuten
+- 2 Spielarten: Kernangriff oder Totale Zerstörung
+- Runden bis 19 Minuten
 - Handy, Tablet, PC und Konsole
 - Schau in der Lobby bei „So geht's“ in die Bildanleitung
 ```
@@ -233,7 +239,7 @@ GUT ZU WISSEN
 ### Italian (`it`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers: Battaglia di Mostri`
-- **Description (914 / 1,000):**
+- **Description (968 / 1,000):**
 
 ```text
 Gioca come un mostro gigante che distrugge città, oppure fermalo da Comandante con jetpack, carri armati e raid aerei!
@@ -247,7 +253,8 @@ Scegli la tua città e difendila dai tetti con il jetpack. Cattura e piazza cann
 DA SAPERE
 - Solo su entrambi i lati o fino a 6 giocatori (1 kaiju vs fino a 4 comandanti)
 - 2 mappe: Storm Island e The Deep sotto cupole di vetro
-- Round fino a 15 minuti
+- 2 modalità: Assalto ai nuclei o Distruzione totale
+- Round fino a 19 minuti
 - Telefono, tablet, PC e console
 - Apri "Come si gioca" nella lobby per la guida illustrata
 ```
@@ -255,7 +262,7 @@ DA SAPERE
 ### Polish (`pl`)
 
 - **Name (34 / 50):** `Kaiju Citybreakers: Bitwa Potworów`
-- **Description (905 / 1,000):**
+- **Description (957 / 1,000):**
 
 ```text
 Graj jako wielki potwór niszczący miasta albo zatrzymaj go jako Dowódca z plecakiem odrzutowym, czołgami i nalotami!
@@ -269,7 +276,8 @@ Wybierz miasto i broń go z dachów z plecakiem odrzutowym. Przejmuj i stawiaj d
 WARTO WIEDZIEĆ
 - Solo po obu stronach albo do 6 osób (1 kaiju kontra do 4 dowódców)
 - 2 mapy: Storm Island i The Deep pod szklanymi kopułami
-- Rundy trwają do 15 minut
+- 2 tryby: Atak na rdzenie lub Totalne zniszczenie
+- Rundy trwają do 19 minut
 - Telefon, tablet, PC i konsola
 - Sprawdź „Jak grać” w lobby, by zobaczyć poradnik
 ```
@@ -277,7 +285,7 @@ WARTO WIEDZIEĆ
 ### Turkish (`tr`)
 
 - **Name (38 / 50):** `Kaiju Citybreakers: Dev Canavar Savaşı`
-- **Description (894 / 1,000):**
+- **Description (944 / 1,000):**
 
 ```text
 Şehirleri yıkan dev bir canavar ol ya da jetpack, tank ve hava saldırılarıyla onu durduran bir Komutan!
@@ -291,7 +299,8 @@ KOMUTAN OL
 BİLMEN GEREKENLER
 - İki tarafta da tek başına ya da 6 kişiye kadar oyna (1 kaiju, en fazla 4 komutan)
 - 2 harita: Storm Island ve cam kubbeli The Deep
-- Turlar en fazla 15 dakika sürer
+- 2 oyun modu: Çekirdek saldırısı veya Tam yıkım
+- Turlar en fazla 19 dakika sürer
 - Telefon, tablet, PC ve konsol
 - Kısa resimli rehber için lobide "Nasıl oynanır"a bak
 ```
@@ -299,7 +308,7 @@ BİLMEN GEREKENLER
 ### Indonesian (`id`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers: Pertarungan Monster`
-- **Description (922 / 1,000):**
+- **Description (968 / 1,000):**
 
 ```text
 Jadilah monster raksasa penghancur kota, atau hentikan ia sebagai Komandan dengan jetpack, tank, dan serangan udara!
@@ -313,7 +322,8 @@ Pilih kotamu dan bertahanlah dari atap dengan jetpack. Rebut dan pasang meriam, 
 INFO PENTING
 - Solo di kedua sisi atau hingga 6 pemain (1 kaiju vs hingga 4 komandan)
 - 2 peta: Storm Island dan The Deep di bawah kubah kaca
-- Ronde hingga 15 menit
+- 2 mode: Serangan inti atau Hancurkan semua
+- Ronde hingga 19 menit
 - HP, tablet, PC, dan konsol
 - Cek "Cara bermain" di lobi untuk panduan bergambar
 ```
@@ -321,7 +331,7 @@ INFO PENTING
 ### Japanese (`ja`)
 
 - **Name (29 / 50):** `Kaiju Citybreakers：巨大モンスターバトル`
-- **Description (429 / 1,000):**
+- **Description (450 / 1,000):**
 
 ```text
 巨大モンスターになって街を破壊するか、ジェットパックや戦車、爆撃で街を守る司令官になるか！
@@ -335,7 +345,8 @@ Storm IslandでBrontideやTectonとして暴れ回り、海底マップ「The De
 プレイ情報
 ・どちら側でもソロOK！最大6人対戦（カイジュウ1対司令官最大4人）
 ・2マップ：Storm Island と海底ガラスドーム都市 The Deep
-・1ラウンド最大15分
+・2つのモード：コアアタックと全面破壊
+・1ラウンド最大19分
 ・スマホ、タブレット、PC、ゲーム機対応
 ・ロビーの「遊び方」でイラストガイドを確認できます
 ```
@@ -343,7 +354,7 @@ Storm IslandでBrontideやTectonとして暴れ回り、海底マップ「The De
 ### Korean (`ko`)
 
 - **Name (29 / 50):** `Kaiju Citybreakers: 거대 몬스터 배틀`
-- **Description (512 / 1,000):**
+- **Description (535 / 1,000):**
 
 ```text
 도시를 부수는 거대 몬스터가 되거나, 제트팩과 탱크, 폭격으로 도시를 지키는 지휘관이 되어 보세요!
@@ -357,7 +368,8 @@ Storm Island에서 Brontide나 Tecton으로 질주하고, 해저 맵 The Deep에
 알아 두기
 - 어느 진영이든 솔로 가능, 최대 6인 플레이(카이주 1 vs 지휘관 최대 4)
 - 2개 맵: Storm Island와 유리 돔 해저 도시 The Deep
-- 라운드 최대 15분
+- 2개 모드: 코어 공격, 완전 파괴
+- 라운드 최대 19분
 - 폰, 태블릿, PC, 콘솔 지원
 - 로비의 '게임 방법'에서 그림 가이드를 볼 수 있어요
 ```

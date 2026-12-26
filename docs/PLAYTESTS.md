@@ -1242,3 +1242,15 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 ### Version 33 published
 
 - Place version 33, built from commit `8ef2861de9e1`, 2026-12-26. Roblox's own server reports version 33 with 265 scripts. In the published place, opened in Studio, 2,763 things with pictures, meshes or sounds loaded with no failures, and there were no script errors.
+
+## 2026-12-26 — Floored kaiju, new guns, buggies, wider streets and Total Destruction
+
+- **Operator:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**.
+- **Weak spots:** a broken chest or back put both a player's and the computer's kaiju on the ground for 2.7 seconds, and commanders were told.
+- **Guns:** all twelve were built, upgraded and seen firing. On a simulated iPad a cannon was placed by touch and upgraded twice.
+- **Total Destruction as the kaiju:** the vote changed the round, cities fell at their share, energy stayed at 402 while the rest of a city came down, and the camera stayed on the last city for about 13 seconds.
+- **Total Destruction with three players:** the vote went 2 to 1. When a city fell only its commander was asked to move, 4.5 seconds later, with 300 points more. The second city's fall ended the round. Everybody was back on the deck 13.6 seconds later.
+- **As a commander:** near a town the message was "IT IS STILL SMALL! EVERY HIT PAYS DOUBLE", a broken chest gave "KAIJU DOWN! HIT IT NOW!", and in a tank within 1,500 studs the goal card said "HUNT IT WHILE IT IS SMALL".
+- **Found there:** a gunship would not steer on a touch screen or keyboard if its seat reached the device late. The game now reads the stick itself; the gunship then flew by touch.
+- **Frame time:** in one fight in Central City, 39 frames a second before and about 50 with the blocking walls hidden. M5 MacBook, 1080p. Not a console or a tablet.
+- **Not tested:** real devices, sound, a buggy off a steep crest, how long a young kaiju lasts against the cheaper upgrades, and whether any of it is more fun.

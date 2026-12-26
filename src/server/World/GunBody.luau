@@ -11,6 +11,9 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local CAPTURE_RADIUS = 32
 local CAPTURE_SECONDS = 4.5
 local BODY = "GunBody"
+-- What an attack feels for. The weapon itself cannot be felt, so without this no smash
+-- or charge can hurt a gun. It lies flat, out of the way of what is shot over it.
+local HITBOX_SIZE = Vector3.new(18, 2, 18)
 
 local GunBody = {}
 
@@ -78,6 +81,9 @@ function GunBody.New(kind: string): Model
 	hidden(TurretContract.Rig.MuzzleName, CFrame.identity, model)
 	local zone = hidden("CaptureZone", CFrame.new(0, 0.5 - GunShape.PivotHeight, 0), model)
 	zone.Size = Vector3.new(4, 1, 4)
+	local hitbox = hidden("DamageHitbox", CFrame.new(0, 1 - GunShape.PivotHeight, 0), model)
+	hitbox.Size = HITBOX_SIZE
+	hitbox.CanQuery = true
 	model.PrimaryPart = root
 	GunBody.Dress(model, kind, 1)
 	return model
