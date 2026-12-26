@@ -170,6 +170,25 @@ The city pictures were captured the same way on 2026-12-25.
 | `city-lantern.jpg` | `130419467248405` |
 | `city-fathom.jpg` | `86121944212361` |
 
+The moon's pictures were captured the same way on 2026-12-26.
+
+| Picture | Image ID |
+| --- | --- |
+| `moon.jpg` | `112764789648618` (retaken with the new planet; replaces `97321183716230`) |
+| `perigon.jpg` | `130345343423826` |
+| `city-gardens.jpg` | `94054096441107` |
+| `city-dig.jpg` | `80183485499103` |
+| `city-rocket.jpg` | `74461564677857` |
+| `city-echo.jpg` | `108758978003264` |
+
+## The planet over the moon
+
+Original work: every pixel is computed by `assets/sky/planet.py`. No photos or outside images. December 2026, `£0`.
+
+| Picture | Used for | Image ID |
+| --- | --- | --- |
+| Planet (`exports/models/sky/planet.png`) | The planet in the moon's sky | `139196524885931` |
+
 ## Light and water in The Deep
 
 Original work: every pixel is computed by `assets/sky/sea_sky.py`. No photos or outside images. December 2026, `£0`.

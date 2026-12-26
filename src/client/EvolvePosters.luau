@@ -211,7 +211,7 @@ function EvolvePosters.New(choose: (index: number) -> (), away: () -> ()): Evolv
 		Open = function(ids: { string }, ready: boolean, accent: Color3)
 			heading.Text = if ready then "EVOLVE!" else "COMING NEXT"
 			scratches.ImageColor3 = accent
-			vignette.ImageColor3 = accent:Lerp(C.Ink, 0.55)
+			vignette.ImageColor3 = accent:Lerp(C.Ink, 0.9)
 			local device = Buttons.Device()
 			for index, poster in posters do
 				local id = ids[index]

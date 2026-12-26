@@ -138,6 +138,10 @@ IGNORED_EXACT: set[str] = {
     "Hot Water Road",
     "Wreckers' Way",
     "Cold Current Road",
+    "Dusty Road",
+    "Star Road",
+    "Far Road",
+    "Footprint Way",
 }
 
 IGNORED_PATHS: tuple[str, ...] = (

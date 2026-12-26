@@ -635,6 +635,9 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = `USE YOUR {special}`,
 			detail = if special == "ROCKS"
 				then `{useSpecial}, then keep aiming. Each rock goes where your sights are.`
+				elseif
+					special == "LEAP"
+				then `{useSpecial} to jump right over a city. You crush what you land on.`
 				else `{useSpecial}, then aim. It hits whatever your sights are on.`,
 		}
 	elseif not state.hasUsedPower and inTown and isLearning then
@@ -646,6 +649,9 @@ function GuideRules.Kaiju(state: KaijuState): Step
 				elseif
 					power == "WHIRLPOOL"
 				then `Aim at a group, then {lowerFirst(usePower)}. It drags them in.`
+				elseif
+					power == "LIFT"
+				then `{usePower}. Everything near you flies up, then slams back down.`
 				else `{usePower}. It knocks missiles away and stops guns for a moment.`,
 		}
 	elseif state.canTakeCar and not state.hasThrownCar and isLearning then
