@@ -1213,3 +1213,8 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **As a lone Maelgrim put in front of Vent Works' station four seconds into the round:** the goal is BREAK THE POWER STATION at once, and both guns shoot at it (4 rockets and 19 bursts in the first few seconds).
 - **Several players at once, in Studio:** Siege with three players (48 checks) and Rounds (56 checks), all passed on both maps. The first run of Siege failed at the repair button. That was the test's fault: it switched a shield off without breaking the station, and the button offers the station first.
 - **Not tested:** a human kaiju that runs straight for a station, real devices, and sound.
+
+### Version 32 published
+
+- Place version 32, built from commit `87a84c90daa8`, 2026-12-26. Roblox's own server reports version 32 with 263 scripts, 16 station guns and the new round length. In the published place, opened in Studio, 563 pictures, meshes and sounds loaded with no failures and there were no script errors.
+- The store description says 15 minutes in English and all ten translations.

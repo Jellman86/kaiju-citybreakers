@@ -40,6 +40,8 @@ Checked on 2026-12-24, and read again the same day when Roblox's rating page cha
 - **Testers under 16:** become Trusted Friends with them on Roblox. They can also be invited with **File → Invite early testers** in Studio, up to ten people. Under-9s need a parent's approval.
 - **Everyone from 9 up:** verify the owner's account with government ID, switch on 2-step verification, complete the content questionnaire ([drafted answers](CONTENT_RATING.md)), and either pay a refundable 1,000 Robux per game or hold Roblox Plus or Premium for two months. The game must then pass Roblox's evaluation, which needs 100 unique plays by highly engaged, age-checked players of 16 and over within 60 days.
 
+Read again on 2026-12-26: a "highly engaged" player is judged on the age of their account, their time in this game and a purchase anywhere on Roblox in the last 60 days. Progress shows under **Publish Settings → Manage Audience**, and the fee is paid under **Audience → Reach**. The fee comes back 90 days after the game qualifies, or 90 days after paying if it never does, unless the game is removed for breaking the rules. Ads Manager has a campaign goal, **Roblox Kids and Select**, that shows the game only to players who count.
+
 The fee, the subscription and the questionnaire are the owner's decisions. Nothing here pays for or answers them.
 
 - [Roblox: Publish games and places](https://create.roblox.com/docs/en-us/production/publishing/publish-games-and-places)
