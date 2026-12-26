@@ -164,9 +164,9 @@ if GameMode.IsRuin()
 	end
 	repairBtn.Active = ready
 	repairBtn.Text = label
-	repairBtn.TextColor3 = if ready
-		then C.Ink
-		else C.Slate(self._repairSkin :: Look.Skin).Tint(if ready then C.Yellow else C.Steel)
+	repairBtn.TextColor3 = if ready then C.Ink else C.Slate
+	local skin = self._repairSkin :: Look.Skin
+	skin.Tint(if ready then C.Yellow else C.Steel)
 	self._repairReady = ready
 end
 

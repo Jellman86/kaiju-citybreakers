@@ -17,7 +17,15 @@ local FIRST_DISCHARGE = 2
 local DISCHARGE_RANGE = 600
 
 type Aura = { character: Model, level: number, glow: PointLight, motes: ParticleEmitter }
-type Style = { speed: NumberRange, acceleration: Vector3, size: number, seconds: NumberRange }
+type Style = {
+	speed: NumberRange,
+	acceleration: Vector3,
+	size: number,
+	seconds: NumberRange,
+	-- How much of its light falls on its own body. Pale skin takes on the colour of any
+	-- light, so what shines on Perigon is weak and nearly white, and it stays grey.
+	shine: number?,
+}
 
 -- Brontide crackles, Tecton throws embers up, Maelgrim drips. What comes off Perigon
 -- just hangs there and slowly rises.
@@ -45,6 +53,7 @@ local STYLES: { [string]: Style } = {
 		acceleration = Vector3.new(0, 5, 0),
 		size = 2.4,
 		seconds = NumberRange.new(2, 3.6),
+		shine = 0.3,
 	},
 }
 
@@ -52,6 +61,17 @@ local KaijuAura = {}
 
 local current: Aura? = nil
 local dischargesAt = 0
+
+-- The colour and strength of the light a kaiju gives off, for a strength of 1.
+function KaijuAura.Shine(character: Model): (Color3, number)
+	local accent = KaijuForm.Of(character).accent
+	local style = STYLES[KaijuRoster.Of(character).id] or STYLES.brontide
+	local shine = style.shine
+	if shine then
+		return accent:Lerp(Color3.new(1, 1, 1), 0.8), shine
+	end
+	return accent, 1
+end
 
 local function clear()
 	local aura = current
@@ -67,9 +87,10 @@ local function build(character: Model, chest: BasePart, level: number): Aura
 	local style = STYLES[KaijuRoster.Of(character).id] or STYLES.brontide
 	local glow = Instance.new("PointLight")
 	glow.Name = "AuraGlow"
-	glow.Color = form.accent
+	local color, shine = KaijuAura.Shine(character)
+	glow.Color = color
 	glow.Range = 60
-	glow.Brightness = 1.1 * level
+	glow.Brightness = 1.1 * level * shine
 	glow.Shadows = false
 	glow.Parent = chest
 	local motes = Instance.new("ParticleEmitter")

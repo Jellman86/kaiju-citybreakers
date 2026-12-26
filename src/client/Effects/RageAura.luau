@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CameraShake = require(script.Parent.CameraShake)
 local CombatVisuals = require(script.Parent.CombatVisuals)
+local KaijuAura = require(script.Parent.KaijuAura)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
@@ -89,9 +90,10 @@ function RageAura.Update(character: Model?)
 	local form = KaijuForm.Of(character)
 	local glow = Instance.new("PointLight")
 	glow.Name = "RageGlow"
-	glow.Color = form.accent
+	local color, shine = KaijuAura.Shine(character)
+	glow.Color = color
 	glow.Range = 60
-	glow.Brightness = if calm then 2 else 5
+	glow.Brightness = (if calm then 2 else 4.5) * shine
 	glow.Shadows = false
 	glow.Parent = chest
 	local made: { Instance } = { glow }

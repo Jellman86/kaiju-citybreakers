@@ -4024,7 +4024,11 @@ else:
         ob.data.polygons.foreach_set("material_index", [0] * len(ob.data.polygons))
     if job == "pack":
         # Each mesh centred on its own box, as Roblox will have it; the manifest says where that is.
+        only = [n for n in os.environ.get("ONLY", "").split(",") if n]  # Just these, for a small change.
         for ob in everything:
+            if only and ob.name not in only:
+                ob.select_set(False)
+                continue
             lo = Vector([min(v.co[i] for v in ob.data.vertices) for i in range(3)])
             hi = Vector([max(v.co[i] for v in ob.data.vertices) for i in range(3)])
             ob.data.transform(Matrix.Translation(-(lo + hi) / 2))

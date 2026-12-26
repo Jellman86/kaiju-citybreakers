@@ -35,7 +35,7 @@ local BURST = Vector2.new(170, 132)
 local GAP = 14
 local LAYOUT_SECONDS = 0.25
 
-local CARD = Vector2.new(356, 72)
+local CARD = Vector2.new(356, 80)
 -- On a phone only the title stays, once there has been time to read the rest.
 local SLIM, READ_SECONDS = 44, 8
 local RESULT_SECONDS = 2.8

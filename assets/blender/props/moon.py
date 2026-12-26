@@ -833,7 +833,7 @@ def moon_forms():
             pts.append(game(c.x + q * math.cos(k * 2.4) * w * 0.8, c.y + z * w * 1.35, c.z + q * math.sin(k * 2.4) * w * 0.8))
         p.hull(pts, "regolith", 0.12)
         # Torn out by the root: the underside still burns.
-        shard(g, game(c.x, c.y - size * 0.5, c.z), game(c.x + rng.uniform(-0.6, 0.6), c.y - size * 2.3, c.z), size * 0.95, "white", rng, 5)
+        shard(g, game(c.x, c.y - size * 0.5, c.z), game(c.x + rng.uniform(-0.6, 0.6), c.y - size * 1.75, c.z), size * 0.62, "white", rng, 6)
     # Then four more arms, folded over its back like a spider's.
     p, g = pair("PerigonFormB")
     made += [p, g]

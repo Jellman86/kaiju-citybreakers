@@ -381,7 +381,7 @@ function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent
 	HudScale.Attach(card, 0.68)
 	HudScale.Bind(card, function()
 		-- Just under the top bar, which grows on a television.
-		card.Position = UDim2.new(0.5, 0, 0, 122 * HudScale.Get(0.68))
+		card.Position = UDim2.new(0.5, 0, 0, 152 * HudScale.Get(0.68))
 	end)
 	-- Whoever won it leaves their mark across the top.
 	local scratches = Look.Shape(card, "Scratches", accent)

@@ -34,9 +34,26 @@ local FLAT = Vector3.new(1, 0, 1)
 
 local AIR_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Air))
 local SLATE_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Slate))
-local COBBLE_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Rock))
 local BASALT_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Basalt))
 local ZERO_ROW = table.freeze(table.create(TILE_CELLS, 0))
+-- The dark plains of the moon are the same dust in another grey, which takes a slot of
+-- their own. Concrete, which stands for them until they are written, has hard edges that
+-- show as rows of dark triangles on a slope.
+local DARK_DUST_SLOT = 30
+local DARK_DUST = Color3.fromRGB(116, 116, 122)
+-- And the sides of the small craters, where dust has slid off. Slate stands for it.
+local THIN_DUST_SLOT = 29
+local THIN_DUST = Color3.fromRGB(148, 147, 151)
+-- What Terrain calls everything there is on the moon, by number.
+local MOON_SLOTS: { [Enum.Material]: number } = table.freeze({
+	[Enum.Material.Salt] = 20,
+	[Enum.Material.Concrete] = DARK_DUST_SLOT,
+	[Enum.Material.Slate] = THIN_DUST_SLOT,
+	[Enum.Material.Rock] = 8,
+	[Enum.Material.Asphalt] = 16,
+	[Enum.Material.Pavement] = 22,
+}) :: any
+local MOON_CORE_ROW = table.freeze(table.create(TILE_CELLS, 8))
 local FULL_ROW = table.freeze(table.create(TILE_CELLS, 1))
 
 local PAINT_NONE, PAINT_STREET, PAINT_URBAN, PAINT_SHOULDER = 0, 1, 2, 3
@@ -161,10 +178,11 @@ local function configureAppearance(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(226, 234, 240))
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(168, 152, 124))
 	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(146, 122, 96))
-	-- Only the moon has these: dust, the dark old seas, and bare rock.
+	-- Only the moon has these: dust, the dark old plains, and bare rock.
 	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromRGB(178, 177, 180))
-	terrain:SetMaterialColor(Enum.Material.Concrete, Color3.fromRGB(116, 116, 124))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(136, 133, 132))
+	terrain:SetMaterialSlot(DARK_DUST_SLOT, Enum.Material.Salt, "", DARK_DUST)
+	terrain:SetMaterialSlot(THIN_DUST_SLOT, Enum.Material.Salt, "", THIN_DUST)
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 150, 151))
 end
 
 -- Sand on the flat, with old shell beds and mud in the hollows. Dark rock on anything
@@ -193,8 +211,13 @@ end
 
 local function moonMaterial(x: number, z: number, slope: number): Enum.Material
 	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
-	if slope + rough * 0.2 > 0.62 then
-		return Enum.Material.Rock
+	local steep = slope + rough * 0.2
+	if steep > 0.62 then
+		-- Rock is all hard edges: right for a cliff, and a patchwork in a small crater.
+		return if steep > 1
+				or WorldPlan.LairReach(GREAT_CRATER, x, z) < GREAT_CRATER.outerRadius
+			then Enum.Material.Rock
+			else Enum.Material.Slate
 	elseif
 		WorldPlan.IsDarkSea(x, z)
 		or WorldPlan.LairReach(GREAT_CRATER, x, z) < GREAT_CRATER.floorRadius + rough * 40
@@ -337,7 +360,11 @@ function TerrainSculptor.Build(
 				then Enum.Material.Rock
 				elseif dark then Enum.Material.Basalt
 				else Enum.Material.Slate
-			local coreRow = if moon then COBBLE_ROW elseif dark then BASALT_ROW else SLATE_ROW
+			local coreRow: any = if moon
+				then MOON_CORE_ROW
+				elseif dark then BASALT_ROW
+				else SLATE_ROW
+			local airRow: any = if moon then ZERO_ROW else AIR_ROW
 			for cx = 0, TILE_CELLS, spacing do
 				for cz = 0, TILE_CELLS, spacing do
 					heights[cx * stride + cz + 1] =
@@ -397,7 +424,8 @@ function TerrainSculptor.Build(
 			local bottom = math.floor((lowest - 14) / CELL) * CELL
 			local top = math.max(math.ceil((highest + 1) / CELL) * CELL, CELL)
 			local layers = (top - bottom) / CELL
-			local solidMaterial = table.create(TILE_CELLS)
+			-- Materials, or on the moon their numbers.
+			local solidMaterial = table.create(TILE_CELLS) :: { any }
 			local solidOccupancy = table.create(TILE_CELLS)
 			local liquidOccupancy = table.create(TILE_CELLS)
 			for cx = 1, TILE_CELLS do
@@ -420,7 +448,7 @@ function TerrainSculptor.Build(
 						and WorldPlan.LairReach(QUARRY, x, z) < QUARRY.rimRadius + 30
 					sandy = sandy or (surface == Enum.Material.Sand and not deep)
 				end
-				local materialX = table.create(layers)
+				local materialX = table.create(layers) :: { any }
 				local solidX = table.create(layers)
 				local liquidX = table.create(layers)
 				for layer = 1, layers do
@@ -428,8 +456,7 @@ function TerrainSculptor.Build(
 					-- Mountains are mostly rows of nothing but air or nothing but
 					-- rock, and every one of those can be the same table.
 					if floor >= rowHigh and floor >= WorldPlan.SeaLevel then
-						materialX[layer], solidX[layer], liquidX[layer] =
-							AIR_ROW, ZERO_ROW, ZERO_ROW
+						materialX[layer], solidX[layer], liquidX[layer] = airRow, ZERO_ROW, ZERO_ROW
 						continue
 					elseif not sandy and not nearQuarry and floor + 3 * CELL < rowLow then
 						materialX[layer], solidX[layer], liquidX[layer] =
@@ -440,7 +467,8 @@ function TerrainSculptor.Build(
 					local stone = if (floor / CELL) % 6 == 0
 						then Enum.Material.Limestone
 						else Enum.Material.Sandstone
-					local materialRow = table.create(TILE_CELLS, Enum.Material.Air)
+					local materialRow =
+						table.create(TILE_CELLS, if moon then 0 else Enum.Material.Air) :: { any }
 					local solidRow = table.create(TILE_CELLS, 0)
 					local liquidRow = table.create(TILE_CELLS, 0)
 					for cz = 1, TILE_CELLS do
@@ -448,11 +476,12 @@ function TerrainSculptor.Build(
 						if fill > 0 then
 							local surface = surfaces[cz]
 							solidRow[cz] = math.min(fill, 1)
-							materialRow[cz] = if fill < 2.2
+							local material = if fill < 2.2
 									or (surface == Enum.Material.Sand and not deep)
 								then surface
 								elseif cut[cz] then stone
 								else core
+							materialRow[cz] = if moon then MOON_SLOTS[material] else material
 						end
 						if fill < 1 and floor < WorldPlan.SeaLevel then
 							liquidRow[cz] =
@@ -473,7 +502,7 @@ function TerrainSculptor.Build(
 				),
 				CELL,
 				{
-					SolidMaterial = solidMaterial,
+					[if moon then "SolidMaterialIndex" else "SolidMaterial"] = solidMaterial,
 					SolidOccupancy = solidOccupancy,
 					LiquidOccupancy = liquidOccupancy,
 				} :: any

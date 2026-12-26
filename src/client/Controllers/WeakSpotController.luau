@@ -210,7 +210,8 @@ local function buildMark(part: BasePart, face: Attachment, parent: Instance): Ma
 
 	local light = Instance.new("PointLight")
 	light.Color = GOLD
-	light.Range = 26
+	-- Enough to catch the eye, and not so much that it paints the whole body gold.
+	light.Range = 17
 	light.Shadows = false
 	light.Parent = face
 	local glints = Instance.new("ParticleEmitter")
@@ -326,7 +327,7 @@ function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: n
 	local calm = player:GetAttribute("ReducedEffects") == true
 	local beat = 0.5 + 0.5 * math.sin(now * 5.5)
 	mark.light.Enabled = not isBroken
-	mark.light.Brightness = 0.9 + 0.9 * beat
+	mark.light.Brightness = 0.45 + 0.5 * beat
 	mark.glints.Enabled = not isBroken and not calm
 	mark.smoke.Enabled = isBroken
 
