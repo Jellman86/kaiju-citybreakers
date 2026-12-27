@@ -68,9 +68,9 @@ function WakeShot.View(share: number): View
 	local eased = along * along * (3 - 2 * along)
 	return {
 		angle = math.rad(38 - 26 * eased),
-		reach = 100 + 26 * eased,
-		eye = -15 + 17 * eased,
-		look = -5 + 17 * eased,
+		reach = 125 + 33 * eased,
+		eye = -20 + 22 * eased,
+		look = -6 + 22 * eased,
 	}
 end
 

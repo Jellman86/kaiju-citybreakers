@@ -46,9 +46,6 @@ local function test(name: string, body: () -> ())
 end
 
 local ALL = { "island", "deep", "moon" }
-local function first(_: number): number
-	return 1
-end
 
 test("with nobody asking, the maps are built in their own order", function()
 	assert(MapRoster.BuildNext(ALL, {}) == 1)
@@ -68,11 +65,15 @@ test("a level vote goes to the one that comes first", function()
 	assert(MapRoster.BuildNext(ALL, { "moon", "deep" }) == 2)
 end)
 
-test("a map that is still being built cannot win", function()
+test("with nobody asking it is the same map again, once there is one", function()
+	assert(MapRoster.Usual().id == "island", "nothing is finished yet")
+	MapRoster.SetReady("deep")
+	assert(MapRoster.Usual().id == "deep", "the only one there is")
 	MapRoster.SetReady("island")
-	assert(MapRoster.Winner({ "moon", "moon" }, first).id == "island")
+	assert(MapRoster.Usual().id == "island")
 	MapRoster.SetReady("moon")
-	assert(MapRoster.Winner({ "moon", "moon", "island" }, first).id == "moon")
+	MapRoster.SetInPlay(MapRoster.Get("moon"))
+	assert(MapRoster.Usual().id == "moon")
 end)
 
 print(`{passed} passed, {failed} failed`)

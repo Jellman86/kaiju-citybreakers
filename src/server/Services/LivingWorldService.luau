@@ -76,6 +76,68 @@ local function groundAt(position: Vector3): number
 	return if hit then hit.Position.Y else WorldPlan.BaseHeight(position.X, position.Z)
 end
 
+-- A factory is open at the front, and anybody can walk in and watch. So are the sheds at an
+-- airbase. What the building is held up by becomes its back wall, and these stand and fall
+-- with that. Each has a mouth: how much of the front it takes up, and how high it is.
+local MOUTHS: { [string]: Vector2 } = {
+	Works = Vector2.new(54 / 74, 25),
+	MoonWorks = Vector2.new(54 / 74, 25),
+	AirHangar = Vector2.new(74 / 96, 27),
+	SubPen = Vector2.new(78 / 100, 24),
+	LaunchBay = Vector2.new(82 / 100, 27),
+}
+local function hollow(plan: BuildingPlan, back: Part, parent: Instance)
+	local size = plan.size
+	local mouth = MOUTHS[plan.kind]
+	local isWorks = plan.kind == "Works" or plan.kind == "MoonWorks"
+	local wide = size.X / 74
+	back.Size = Vector3.new(size.X, size.Y, 2)
+	back.CFrame = plan.cframe * CFrame.new(0, size.Y / 2, size.Z / 2 - 1)
+	local jamb = size.X * (1 - mouth.X) / 2
+	local walls = {
+		{ Vector3.new(size.X, 2, size.Z), Vector3.new(0, size.Y - 1, 0) },
+		{
+			Vector3.new(size.X, size.Y - mouth.Y, 2),
+			Vector3.new(0, (size.Y + mouth.Y) / 2, 1 - size.Z / 2),
+		},
+	}
+	if isWorks then
+		-- The belt, and what stands beside it (WorksScene).
+		table.insert(walls, { Vector3.new(20, 2.6, 46), Vector3.new(0, 1.6, -6) })
+	elseif plan.kind ~= "AirHangar" then
+		-- Between the two docks.
+		table.insert(walls, { Vector3.new(6, size.Y, size.Z), Vector3.new(0, size.Y / 2, 0) })
+	end
+	for side = -1, 1, 2 do
+		local wall = side * (size.X / 2 - 1)
+		table.insert(walls, { Vector3.new(2, size.Y, size.Z), Vector3.new(wall, size.Y / 2, 0) })
+		table.insert(walls, {
+			Vector3.new(jamb, size.Y, 2),
+			Vector3.new(side * (size.X - jamb) / 2, size.Y / 2, 1 - size.Z / 2),
+		})
+		if not isWorks then
+			continue
+		end
+		table.insert(walls, { Vector3.new(4, 25, 8), Vector3.new(side * 14, 12.5, 9) })
+		for _, z in { 0, -11.5 } do
+			table.insert(walls, { Vector3.new(6, 7, 6), Vector3.new(side * 17 * wide, 3.5, z) })
+		end
+	end
+	local parts = {} :: { Part }
+	for _, wall in walls do
+		local part = makeProxy("Wall", wall[1], plan.cframe * CFrame.new(wall[2]), parent, true)
+		if plan.crushable then
+			CollectionService:AddTag(part, PlayerRole.HumanScaleGeometryTag)
+		end
+		table.insert(parts, part)
+	end
+	back:GetPropertyChangedSignal("CanCollide"):Connect(function()
+		for _, part in parts do
+			part.CanCollide = back.CanCollide
+		end
+	end)
+end
+
 local function buildStructure(plan: BuildingPlan): Model
 	local size = plan.size
 	local structure = Instance.new("Model")
@@ -115,6 +177,9 @@ local function buildStructure(plan: BuildingPlan): Model
 		collision,
 		false
 	)
+	if MOUTHS[plan.kind] then
+		hollow(plan, intact, collision)
+	end
 	collision.Parent = structure
 
 	local hitboxSize = size + Vector3.new(2, 1, 2)

@@ -14,15 +14,17 @@ local Config = {
 		MaxPlayers = 6,
 		MaxDefenders = 4,
 		-- From the first player asking to play, for the others to decide.
-		GatherSeconds = 20,
+		GatherSeconds = 30,
 		-- Left at least while somebody is still choosing, but not for longer in all
 		-- than the second number when others are waiting for them.
-		ChoosingSeconds = 8,
-		GatherMaxSeconds = 60,
+		ChoosingSeconds = 10,
+		GatherMaxSeconds = 120,
 		-- And one player alone cannot hold up those in line for more than this.
-		HoldSeconds = 40,
-		-- Everybody here is in: no need to wait any longer.
+		HoldSeconds = 75,
+		-- Everybody here is in: no need to wait any longer. With friends there is a moment to
+		-- see what they voted for, and to change your mind. Provisional.
 		AllInSeconds = 1.5,
+		AllInTogetherSeconds = 6,
 		-- To see who drew the kaiju and what your own side has to do.
 		RevealSeconds = 7,
 		-- Nothing pressed for this long: a warning, and then back to the lobby, so that
@@ -43,16 +45,18 @@ local Config = {
 		-- The battlefield stays on screen this long after the last blow.
 		FinaleSeconds = 5,
 		SpawnProtectionSeconds = 3,
-		-- Sized for a city with five captured guns and five tanks, which together
-		-- do about 200 damage a second when they can all see it. Provisional.
-		KaijuHealthBase = 5250,
-		KaijuHealthPerExtraCity = 1000,
+		-- A city with five basic guns and five tanks does about 150 damage a second when they
+		-- can all see it, so it is brought down in just over a minute if it only stands there,
+		-- and in half that by a city that has upgraded them all. Everybody who has played it so
+		-- far called it too soft, three times. Provisional.
+		KaijuHealthBase = 10500,
+		KaijuHealthPerExtraCity = 2000,
 		KaijuCoreKillHealFraction = 0.22,
 		KaijuPowerStationHealFraction = 0.08,
 		SoloAiCityCount = 3,
 		-- What a lone kaiju player takes from cities the computer runs. Their guns
 		-- sit behind buildings and nobody aims for the weak spots, so more than one.
-		SoloAiDamageScale = 1.35,
+		SoloAiDamageScale = 1.2,
 	},
 
 	CityCore = {
@@ -132,14 +136,16 @@ local Config = {
 		-- More forgiving against small moving things than against walls.
 		BeamUnitCastRadius = 9,
 		-- Tecton's second special. Three rings, each wider and weaker than the last; a
-		-- commander who is off the ground when one passes is not hurt by it.
+		-- commander who is off the ground when one passes is not hurt by it. Every one of
+		-- these big attacks sends a wave of air out after it, much further (ShoveRules), so
+		-- none of them hurts a commander much: they are flung.
 		QuakeCooldownSeconds = 8.5,
 		QuakeWindupSeconds = 0.62,
 		QuakeRingIntervalSeconds = 0.16,
 		QuakeRings = {
-			{ radius = 42, damage = 10, turretDamage = 150, humanDamage = 90 },
-			{ radius = 74, damage = 7, turretDamage = 110, humanDamage = 60 },
-			{ radius = 104, damage = 4.5, turretDamage = 80, humanDamage = 35 },
+			{ radius = 42, damage = 10, turretDamage = 170, vehicleDamage = 100, humanDamage = 45 },
+			{ radius = 74, damage = 7, turretDamage = 130, vehicleDamage = 70, humanDamage = 32 },
+			{ radius = 112, damage = 4.5, turretDamage = 95, vehicleDamage = 45, humanDamage = 22 },
 		},
 		QuakeStructuresPerRing = 9,
 		QuakeChunksPerRing = 3,
@@ -147,12 +153,12 @@ local Config = {
 		-- for a moment. It frees a surrounded kaiju; it does not level a street.
 		ClapCooldownSeconds = 11,
 		ClapWindupSeconds = 0.42,
-		ClapRadius = 96,
+		ClapRadius = 110,
 		ClapDamage = 3,
 		ClapStructures = 8,
-		ClapVehicleDamage = 45,
-		ClapTurretDamage = 40,
-		ClapHumanDamage = 30,
+		ClapVehicleDamage = 55,
+		ClapTurretDamage = 55,
+		ClapHumanDamage = 22,
 		ClapStunSeconds = 3.2,
 		-- Maelgrim's: a whirlpool wherever its sights are. It takes hold of everything
 		-- around it, drags whoever is on foot to the middle, then throws it all out
@@ -172,19 +178,19 @@ local Config = {
 		WhirlpoolStructures = 7,
 		WhirlpoolVehicleDamage = 70,
 		WhirlpoolTurretDamage = 80,
-		WhirlpoolHumanDamage = 55,
+		WhirlpoolHumanDamage = 35,
 		WhirlpoolStunSeconds = 1.6,
 		-- Perigon's: everything round it floats up, helpless, and is thrown back down.
 		-- It stands still for all of it, so it is for when it is surrounded.
 		LiftCooldownSeconds = 12,
 		LiftWindupSeconds = 0.45,
 		LiftSeconds = 1.65,
-		LiftRadius = 92,
+		LiftRadius = 104,
 		LiftDamage = 5,
 		LiftStructures = 10,
 		LiftVehicleDamage = 62,
 		LiftTurretDamage = 70,
-		LiftHumanDamage = 45,
+		LiftHumanDamage = 30,
 		LiftStunSeconds = 1.4,
 		-- Tecton's answer to the beam: rocks torn out of the ground and hurled one
 		-- after another at wherever the sights are. All of them on one building do
@@ -202,14 +208,14 @@ local Config = {
 		BoulderSplash = 20,
 		BoulderDamage = 5,
 		BoulderStructures = 3,
-		BoulderVehicleDamage = 75,
-		BoulderTurretDamage = 95,
+		BoulderVehicleDamage = 95,
+		BoulderTurretDamage = 120,
 		BoulderHumanDamage = 50,
 		-- How far off the ground counts as out of reach.
 		QuakeClearanceStuds = 6,
 		BeamHumanDamage = 100,
 		-- Per sample, five a second: a tank lasts about a second in the beam.
-		BeamVehicleDamage = 42,
+		BeamVehicleDamage = 52,
 		-- A direct beam or rock takes this much of a whole gunship. A beam held on
 		-- one counts again after the rest.
 		FlierHitShare = 0.5,
@@ -245,9 +251,9 @@ local Config = {
 		BeamMouthVerticalOffset = -1.1 * KAIJU_METRIC_SCALE,
 		BeamCastRadius = 4,
 		BeamVisualSeconds = 0.3,
-		BeamTurretDamage = 42,
-		BasicAttackTurretDamage = 110,
-		ChargeTurretDamage = 150,
+		BeamTurretDamage = 52,
+		BasicAttackTurretDamage = 150,
+		ChargeTurretDamage = 190,
 	},
 
 	Destruction = {
@@ -474,19 +480,19 @@ local Config = {
 		FlightThrust = 1.8,
 		FlightCoast = 1.15,
 		FlightLift = 3,
-		GunshipPlayerTurnDegrees = 150,
+		GunshipPlayerTurnDegrees = 215,
 		-- Low enough for the kaiju to look up at it and hit it.
 		GunshipPlayerCeiling = 115,
 		GunshipPlayerFloor = 9,
 		GunshipDamageMultiplier = 2.6,
 		GunshipMissileSeconds = 4,
-		GunshipMissileDamage = 90,
+		GunshipMissileDamage = 64,
 		GunshipMissileUnitDamage = 70,
 		GunshipMissileSplash = 18,
 		-- What the crew sends by itself: less often than a pilot, and lighter, so a
 		-- commander at the stick is still worth more. Provisional.
 		GunshipCrewMissileSeconds = 8,
-		GunshipCrewMissileDamage = 26,
+		GunshipCrewMissileDamage = 18,
 		HelicopterProjectileSpeed = 700,
 		HelicopterProjectileLifetimeSeconds = 0.45,
 		-- How far off a crew's shot at one of the kaiju's young can be.
@@ -845,10 +851,10 @@ local Config = {
 		ShellReferenceScale = 4,
 		-- Back and up far enough to see over its shoulders. From 130 studs and 16 up its own
 		-- back filled the middle of the screen, and hid what it was breaking.
-		CameraMinZoom = 82,
-		CameraMaxZoom = 190,
+		CameraMinZoom = 96,
+		CameraMaxZoom = 220,
 		CameraFieldOfView = 67,
-		CameraFocusHeight = 45,
+		CameraFocusHeight = 58,
 		-- Far enough to look straight at a gunship overhead, or at its own feet.
 		CameraPitchMinDegrees = -72,
 		CameraPitchMaxDegrees = 68,

@@ -21,6 +21,14 @@ export type Step = {
 	progress: number?,
 }
 
+-- The nearest place where a treasure still waits (TreasureRules).
+export type Treasure = {
+	name: string,
+	distance: number,
+	inRing: boolean,
+	progress: number,
+	contested: boolean?,
+}
 -- The wild place that is awake (WildRules).
 export type Wild = {
 	name: string,
@@ -82,6 +90,7 @@ export type CommanderState = {
 	isDeep: boolean?,
 	hasHitWeakSpot: boolean,
 	wild: Wild?,
+	treasure: Treasure?,
 	-- The step on the card now. Its limits are wider than those for starting it, so
 	-- that standing on a boundary does not swap two steps back and forth.
 	current: string?,
@@ -104,6 +113,9 @@ export type KaijuState = {
 	evolutionReady: boolean,
 	hasBroken: boolean,
 	hasCharged: boolean,
+	-- Whether it has come down on something fists first, and run.
+	hasSlammed: boolean?,
+	hasRun: boolean?,
 	hasUsedSpecial: boolean,
 	-- Not evolved yet, and so too weak for a city (CoreShield).
 	isYoung: boolean?,
@@ -123,13 +135,14 @@ export type KaijuState = {
 	settlementName: string?,
 	settlementPosition: Vector3?,
 	settlementDistance: number?,
-	-- 0 to 1, and whether this kaiju heals by getting away from the guns.
+	-- 0 to 1, and whether it is far enough from every city to heal fast (KaijuRest).
 	health: number?,
-	canRest: boolean?,
+	isAway: boolean?,
 	-- The nearest gap in the walls of its lair, while the kaiju is still inside.
 	wayOut: Vector3?,
 	lairName: string?,
 	wild: Wild?,
+	treasure: Treasure?,
 	-- As for a commander.
 	current: string?,
 }
@@ -153,7 +166,7 @@ GuideRules.OutOfReach = 330
 GuideRules.AtTheirSide = 420
 GuideRules.FinishCaptureDistance = 120
 GuideRules.BadlyHurt = 0.35
-GuideRules.Rested = 0.5
+GuideRules.Rested = 0.75
 -- This near its outer buildings, a kaiju is in town.
 GuideRules.InTown = 60
 GuideRules.TankCost = 90
@@ -179,6 +192,8 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		jet = "Hold the jump button",
 		smash = "Tap SMASH",
 		charge = "Tap CHARGE",
+		jump = "Tap JUMP",
+		run = "Tap SPRINT",
 		special = "Tap",
 		power = "Tap",
 		brood = "Tap PACK",
@@ -193,6 +208,8 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		jet = "Hold SPACE",
 		smash = "Click",
 		charge = "Press Q",
+		jump = "Press SPACE",
+		run = "Hold SHIFT",
 		special = "Press R",
 		power = "Press F",
 		brood = "Press G",
@@ -207,6 +224,8 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		jet = "Hold A",
 		smash = "Pull RT",
 		charge = "Pull LT",
+		jump = "Press A",
+		run = "Press the left stick in",
 		special = "Press X",
 		power = "Press RB",
 		brood = "Press LB",
@@ -221,6 +240,8 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		jet = "Hold CROSS",
 		smash = "Pull R2",
 		charge = "Pull L2",
+		jump = "Press CROSS",
+		run = "Press L3",
 		special = "Press SQUARE",
 		power = "Press R1",
 		brood = "Press L1",
@@ -229,6 +250,11 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		pick = "Press D-pad down",
 	}),
 })
+
+-- Further from a treasure than this, a kaiju has something better to do. A commander can
+-- drive there.
+local KAIJU_TREASURE_REACH = 1500
+local COMMANDER_TREASURE_REACH = 3000
 
 -- Whether there is time to get to a wild place that is awake.
 local function canReach(wild: Wild?, isDriving: boolean?): boolean
@@ -341,6 +367,19 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
+	local treasure = state.treasure
+	if treasure and treasure.inRing then
+		return {
+			id = "treasure",
+			title = if treasure.contested then "DRIVE THE KAIJU OFF" else "TAKE THE TREASURE",
+			detail = if treasure.contested
+				then "It is too close! Shoot its yellow spots until it leaves."
+				elseif state.mode ~= "OnFoot" then "Get out and stand in the ring."
+				else "Stay inside until the bar is full. Then it is yours for the whole round!",
+			progress = treasure.progress,
+		}
+	end
+
 	local hasRoom = state.units < state.capacity
 	-- Sends the player to the shop, then says what to do once they are there.
 	local function shop(id: string, title: string, there: string, away: string): Step
@@ -439,6 +478,18 @@ function GuideRules.Commander(state: CommanderState): Step
 			id = "hunt",
 			title = "HUNT IT WHILE IT IS SMALL",
 			detail = "Follow the red marker. Every hit pays double until it evolves.",
+		}
+	elseif
+		treasure
+		and state.gunsHeld >= GuideRules.GunGoal
+		and treasure.distance < COMMANDER_TREASURE_REACH
+	then
+		return {
+			id = "treasure",
+			title = `TREASURE AT THE {string.upper(treasure.name)}`,
+			detail = if state.mode == "OnFoot" and treasure.distance > 180
+				then `First one there keeps it! Go up to a vehicle and {lowerFirst(controls.board)}.`
+				else "First one there keeps it! Follow the gold marker and stand in the ring.",
 		}
 	elseif state.allyName and state.allyPosition then
 		local near = (state.allyDistance or math.huge) < GuideRules.AtTheirSide
@@ -549,6 +600,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	-- Whichever of the two is nearer: a kaiju at either wants to know about both.
 	local siteDistance = math.min(coreDistance, generatorDistance)
 
+	local treasure = state.treasure
 	local wild = state.wild
 	local goHome: Step? = if wild
 			and canReach(wild)
@@ -569,11 +621,13 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	elseif goHome and (state.health or 1) < hurtBelow then
 		-- It heals far more there than by keeping out of the way.
 		return goHome
-	elseif state.canRest and (state.health or 1) < hurtBelow and coreDistance > 140 then
+	elseif (state.health or 1) < hurtBelow and coreDistance > 140 then
 		return {
 			id = "rest",
-			title = "LOW HEALTH",
-			detail = "Get away from the guns. You heal when you are safe.",
+			title = if state.isAway then "GETTING STRONGER" else "GET OUT OF THE CITY",
+			detail = if state.isAway
+				then "You heal fast out here. Go back in when you are strong!"
+				else "Sprint away! You heal fast out in the country.",
 			progress = state.health,
 		}
 	elseif
@@ -605,6 +659,24 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		}
 	elseif goHome and not inTown then
 		return goHome
+	elseif treasure and treasure.inRing then
+		return {
+			id = "treasure",
+			title = "TAKE THE TREASURE",
+			detail = "Stay in the ring. It makes you stronger for the whole round!",
+			progress = treasure.progress,
+		}
+	elseif
+		treasure
+		and state.hasBroken
+		and not inTown
+		and treasure.distance < KAIJU_TREASURE_REACH
+	then
+		return {
+			id = "treasure",
+			title = `TREASURE AT THE {string.upper(treasure.name)}`,
+			detail = "Get there before the commanders do! Follow the gold marker.",
+		}
 	elseif not state.hasBroken then
 		if inTown then
 			return {
@@ -636,8 +708,8 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			detail = if special == "ROCKS"
 				then `{useSpecial}, then aim. The rocks lock on to enemy vehicles.`
 				elseif
-					special == "LEAP"
-				then `{useSpecial} to jump right over a city. You crush what you land on.`
+					special == "STARS"
+				then `{useSpecial}, then aim. The stars chase planes and helicopters.`
 				else `{useSpecial}, then aim. It locks on to enemy vehicles.`,
 		}
 	elseif not state.hasUsedPower and inTown and isLearning then
@@ -671,6 +743,23 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			id = "charge",
 			title = "TRY A CHARGE",
 			detail = `{controls.charge} to rush forward. Great for tanks and walls.`,
+		}
+	elseif state.hasSlammed == false and inTown and isLearning then
+		return {
+			id = "slam",
+			title = "TRY A BODY SLAM",
+			-- The alien's jump is a leap, and its button says so.
+			detail = `{if special == "STARS" and state.input == "Touch"
+				then "Tap LEAP"
+				else controls.jump}, then {lowerFirst(controls.smash)} while you are in the air.`,
+		}
+	elseif state.hasRun == false and not inTown and isLearning then
+		return {
+			id = "run",
+			title = "TRY RUNNING",
+			detail = `{controls.run}. Run straight through small buildings to flatten them!`,
+			target = if state.isYoung then state.settlementPosition else nil,
+			targetName = string.upper(state.settlementName or "town"),
 		}
 	end
 	local goal = state.nextEvolutionAt
@@ -750,6 +839,10 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 		return state.hasCalledBrood
 	elseif id == "charge" then
 		return state.hasCharged
+	elseif id == "slam" then
+		return state.hasSlammed == true
+	elseif id == "run" then
+		return state.hasRun == true
 	elseif id == "evolve" then
 		return not state.evolutionReady
 	end

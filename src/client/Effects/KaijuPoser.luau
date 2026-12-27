@@ -14,6 +14,7 @@ local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local WakeShot = require(ReplicatedStorage.Shared.WakeShot)
+local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 -- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
@@ -24,7 +25,7 @@ type Pose = {
 	shoulder: Vector3,
 	elbow: Vector3,
 	wrist: Vector3,
-	-- How far the left arm stays out of it, from 0 to 1.
+	-- How far the left arm stays out of it, from 0 to 1. Below 0 it is the right arm.
 	spare: number,
 	-- Off its feet: how much of the height of its hips is gone, from 0 to 1, and how far
 	-- the hips tip back (X), the thighs come forward (Y) and the knees bend (Z).
@@ -44,6 +45,10 @@ type Rig = {
 
 export type ClipName =
 	"Smash"
+	| "SmashRight"
+	| "SmashLeft"
+	| "SmashFinish"
+	| "Slam"
 	| "Charge"
 	| "Beam"
 	| "Quake"
@@ -53,6 +58,7 @@ export type ClipName =
 	| "Whirl"
 	| "Lift"
 	| "Raise"
+	| "Stars"
 	| "TossLeft"
 	| "TossRight"
 	| "Grab"
@@ -154,6 +160,51 @@ local function toss(side: number): Clip
 	}
 end
 
+-- One fist from over its shoulder, thrown from the waist. Lands when both together do.
+local function punch(side: number): Clip
+	local down = pose(
+		v3(-34, 40 * side, 0),
+		v3(22, -26 * side, 0),
+		v3(56, 0, -18),
+		v3(2, 0, 0),
+		v3(18, 0, 0),
+		0.8 * side
+	)
+	return {
+		impactAt = combat.SmashWindupSeconds + combat.SmashStrikeSeconds * 0.72,
+		keys = {
+			{
+				at = combat.SmashWindupSeconds,
+				pose = pose(
+					v3(12, -36 * side, 0),
+					v3(6, 24 * side, 0),
+					v3(142, 0, 24),
+					v3(44, 0, 0),
+					v3(-18, 0, 0),
+					0.75 * side
+				),
+				ease = easeOut,
+			},
+			{ at = smashStrike, pose = down, ease = easeIn },
+			{ at = smashHold, pose = down, ease = smooth },
+			{ at = smashHold + combat.SmashRecoverySeconds, pose = REST, ease = smooth },
+		},
+	}
+end
+
+-- Both fists and all its weight, down on one knee.
+local HAMMER_UP = pose(v3(26, 0, 0), v3(14, 0, 0), v3(152, 0, 12), v3(34, 0, 0), v3(-24, 0, 0))
+local HAMMER_DOWN = pose(
+	v3(-46, 0, 0),
+	v3(34, 0, 0),
+	v3(44, 0, -8),
+	v3(0, 0, 0),
+	v3(20, 0, 0),
+	0,
+	0.2,
+	v3(-12, 44, -66)
+)
+
 -- On its backside with its legs out in front, propped on its arms.
 local function sitting(shake: number): Pose
 	return pose(
@@ -229,6 +280,28 @@ local CLIPS: { [string]: Clip } = {
 			{ at = smashStrike, pose = SMASH_DOWN, ease = easeIn },
 			{ at = smashHold, pose = SMASH_DOWN, ease = smooth },
 			{ at = smashHold + combat.SmashRecoverySeconds, pose = REST, ease = smooth },
+		},
+	},
+	SmashRight = punch(1),
+	SmashLeft = punch(-1),
+	SmashFinish = {
+		impactAt = combat.SmashWindupSeconds + combat.SmashStrikeSeconds * 0.72,
+		keys = {
+			{ at = combat.SmashWindupSeconds, pose = HAMMER_UP, ease = easeOut },
+			{ at = smashStrike, pose = HAMMER_DOWN, ease = easeIn },
+			{ at = smashHold + 0.16, pose = HAMMER_DOWN, ease = smooth },
+			{ at = smashHold + 0.62, pose = REST, ease = smooth },
+		},
+	},
+	-- Fists over its head for as long as it falls, then into the ground with everything.
+	Slam = {
+		holdAt = 0.2,
+		keys = {
+			{ at = 0.16, pose = HAMMER_UP, ease = easeOut },
+			{ at = 0.2, pose = HAMMER_UP, ease = smooth },
+			{ at = 0.27, pose = HAMMER_DOWN, ease = easeIn },
+			{ at = 0.56, pose = HAMMER_DOWN, ease = smooth },
+			{ at = 1.05, pose = REST, ease = smooth },
 		},
 	},
 	-- Head down, arms swept back, shoulders first.
@@ -385,6 +458,32 @@ local CLIPS: { [string]: Clip } = {
 			},
 			{ at = combat.BarrageWindupSeconds, pose = LIFTED, ease = smooth },
 			{ at = combat.BarrageWindupSeconds + 0.6, pose = REST, ease = smooth },
+		},
+	},
+	-- Perigon opens both arms to the sky and looks up into it. The stars do the rest.
+	Stars = {
+		holdAt = VolleyRules.Stars.windup,
+		keys = {
+			{
+				at = VolleyRules.Stars.windup * 0.45,
+				pose = pose(
+					v3(-22, 0, 0),
+					v3(24, 0, 0),
+					v3(24, 0, 20),
+					v3(58, 0, 0),
+					v3(-24, 0, 0),
+					nil,
+					0.5
+				),
+				ease = easeOut,
+			},
+			{
+				at = VolleyRules.Stars.windup,
+				-- Any further back and its own player sees nothing but chin.
+				pose = pose(v3(5, 0, 0), v3(8, 0, 0), v3(104, 0, 74), v3(22, 0, 0), v3(-46, 0, 0)),
+				ease = smooth,
+			},
+			{ at = VolleyRules.Stars.windup + 0.6, pose = REST, ease = smooth },
 		},
 	},
 	TossLeft = toss(-1),
@@ -712,7 +811,7 @@ function KaijuPoser:_apply(rig: Rig, current: Pose)
 
 	for _, side in { "Left", "Right" } do
 		local sign = if side == "Left" then -1 else 1
-		local share = if side == "Left" then 1 - current.spare else 1
+		local share = 1 - math.max(0, if side == "Left" then current.spare else -current.spare)
 		local upperName, lowerName, handName = `{side}UpperArm`, `{side}LowerArm`, `{side}Hand`
 		local upper = carried(torso, "UpperTorso", upperName)
 			* about(joint(upperName, 0.4), turn(current.shoulder * share, sign))
@@ -817,6 +916,15 @@ function KaijuPoser:Play(
 		self:_step(dt)
 	end)
 	return true
+end
+
+-- The pose for one blow of a row of them, as the server names it.
+function KaijuPoser.Blow(blow: any): ClipName
+	return if blow == "Right"
+		then "SmashRight"
+		elseif blow == "Left" then "SmashLeft"
+		elseif blow == "Finish" then "SmashFinish"
+		else "Smash"
 end
 
 -- Lets a held pose, such as the beam, finish.

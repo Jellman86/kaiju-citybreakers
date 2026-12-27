@@ -21,7 +21,7 @@ export type Map = {
 
 local MapRoster = {}
 
--- What a player has voted for.
+-- What a player has voted for in the coming round. Nothing until they press it.
 MapRoster.VoteAttribute = "MapVote"
 local IN_PLAY = "MapInPlay"
 local READY = "MapReady_"
@@ -131,25 +131,19 @@ function MapRoster.BuildNext(waiting: { string }, votes: { any }): number
 	return best
 end
 
--- The finished map with the most votes. `pick` breaks a tie: given how many are level, it
--- says which one.
-function MapRoster.Winner(votes: { any }, pick: (count: number) -> number): Map
-	local counts = {} :: { [string]: number }
-	local most = 0
-	for _, id in votes do
-		local map = MapRoster.FindOpen(id)
-		if map and MapRoster.IsReady(map) then
-			counts[map.id] = (counts[map.id] or 0) + 1
-			most = math.max(most, counts[map.id])
-		end
+-- What is played when nobody has asked for anything: the same again, and on a new server
+-- the first one that is finished.
+function MapRoster.Usual(): Map
+	local last = MapRoster.InPlay()
+	if MapRoster.IsReady(last) then
+		return last
 	end
-	local level = {} :: { Map }
 	for _, map in MapRoster.Order do
-		if map.open and MapRoster.IsReady(map) and (counts[map.id] or 0) == most then
-			table.insert(level, map)
+		if map.open and MapRoster.IsReady(map) then
+			return map
 		end
 	end
-	return level[math.clamp(pick(#level), 1, #level)] or ISLAND
+	return last
 end
 
 return table.freeze(MapRoster)

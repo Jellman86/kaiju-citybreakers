@@ -57,3 +57,35 @@ Reported by the project owner while playing version 27 on 2026-12-24. Worked top
 
 - [x] **F1. Some of the sounds are a bit funny.** Listen to every one next to what it plays for, and replace the ones that do not fit: weapons, engines, footsteps, roars, hatchlings, buttons and warnings. **Done:** most of the 44 effects are rebuilt from 40 recordings chosen for what they play for. Every one was played in Studio and its loudness measured. How they sound is still for a person to judge.
   - Free packs are fine, but only with a licence that covers a game that earns money: CC0, or Roblox's own library. No "non-commercial" sounds. Each one is recorded in `assets/ASSET_REGISTER.md` with its licence.
+
+# Third list: version 37
+
+Asked for on 27 December 2026 after the family played version 36. All of it goes into one version. A tick means built and seen working in Studio, not played by people.
+
+- [x] **G1. Results card with a way out.** Three buttons: PLAY AGAIN, CHANGE MAP, LOBBY.
+- [x] **G2. Votes that count.** Only people who were asked count, a vote is sent the moment it is made, and a draw goes to whoever missed out last time.
+- [x] **G3. Stronger kaiju.** Twice the health, harder hits on guns and vehicles, about a third bigger.
+- [x] **G4. Fast healing away from the cities**, seen by both sides.
+- [x] **G5. A sprint for the kaiju.**
+- [x] **G6. Area attacks that throw everything away** over a wide circle, with light damage.
+- [x] **G7. Helicopters that fly nose first.**
+- [x] **G8. More range for the missile silo.**
+- [x] **G9. Orders that can be read**: what units and young are doing now, and what a press will do.
+- [x] **G10. More young, and orders for them**: hunt commanders, break guns, wreck the city.
+- [x] **G11. A broken dome on the moon throws its cars out.**
+- [x] **G12. A broken dome in The Deep fills up**: commanders swim with thrusters and the cars float to the top.
+- [x] **G13. Helmets** on the moon and in The Deep.
+- [x] **G14. An airbase for every city**, with aircraft that make passes and never stop in the air.
+- [x] **G15. Slightly bigger cities.**
+- [x] **G16. A factory that visibly builds what is bought**, and takes a moment over it.
+- [x] **G17. More to find on the maps**: an alien wreck on the moon, bones and ruins in The Deep, an old war machine on the island.
+- [x] **G18. More fun as the kaiju**: running through things, a slam from the air, a finishing blow.
+- [x] **G19. Something unique for whoever gets to a special place first**: a weapon, a robot friend, a power or a giant.
+- [x] **G20. Special places with a look of their own**: light, mist and specks for each, different on every map, with sleeping aliens on the moon.
+- [x] **G21. Planes that kaiju can hit**, and an alien kaiju that can shoot: Perigon's stars chase whatever flies.
+- [x] **G22. Guns, tanks and aircraft hurt the kaiju less, by tier.**
+- [x] **G23. Climb on the kaiju**, from the critic's list.
+- [ ] **G24. Make it run better.**
+- [x] **G25. A plan for getting the game seen**, with new store texts. See [MARKETING.md](MARKETING.md).
+- [ ] **G26. New store pictures**, with things falling down.
+- [ ] **G27. A fresh reviewer, and a last polish.**

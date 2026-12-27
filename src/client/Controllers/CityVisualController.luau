@@ -66,7 +66,7 @@ local SCAN_PER_FRAME = 150
 local MAXIMUM_WOUNDS = 7
 local FADE_TRANSPARENCY = 0.82
 -- From the camera; as far as it ever is from the kaiju it follows.
-local FADE_REACH = 260
+local FADE_REACH = 310
 -- A kaiju is wide enough to be half hidden by what is not in the way of its middle. What
 -- is level with it or beyond stays solid, or it could not see what it is hitting.
 local FADE_WIDTH, KAIJU_FADE_WIDTH, KAIJU_ELBOW_ROOM = 2, 9, 11

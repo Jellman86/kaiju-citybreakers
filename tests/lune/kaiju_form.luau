@@ -96,13 +96,13 @@ test("its fists reach the street at every size", function()
 	end
 end)
 
--- The players of version 35 asked for a quarter more of both (docs/DECISIONS.md).
-test("a kaiju is a quarter bigger and tougher than it was in version 35", function()
+-- What the players of versions 35 and 36 asked for (docs/DECISIONS.md).
+test("a kaiju is a good deal bigger, and twice as tough, as in version 36", function()
 	for _, id in { "brontide", "tecton", "maelgrim", "perigon" } do
-		assert(math.abs(KaijuForm.Get(id, 0).scale - 1.25) < 0.001, id)
+		assert(KaijuForm.Get(id, 0).scale >= 1.25 * 1.25, id)
 	end
-	assert(config.Round.KaijuHealthBase == 4200 * 1.25)
-	assert(config.Round.KaijuHealthPerExtraCity == 800 * 1.25)
+	assert(config.Round.KaijuHealthBase == 5250 * 2)
+	assert(config.Round.KaijuHealthPerExtraCity == 1000 * 2)
 end)
 
 print(`{passed} passed, {failed} failed`)

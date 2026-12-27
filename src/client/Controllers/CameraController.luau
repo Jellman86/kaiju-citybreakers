@@ -11,12 +11,14 @@ local Workspace = game:GetService("Workspace")
 local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputKind = require(script.Parent.Parent.InputKind)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local Driving = require(script.Parent.Parent.Driving)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -42,7 +44,7 @@ local FOLLOW_STEP_NAME = "VehicleTurnFollow"
 local SHOULDER_STEP_NAME = "CommanderShoulderCamera"
 local ZOOM_SETTLE_SECONDS = 0.15
 local KAIJU_ZOOM_PER_LEVEL = 0.07
-local KAIJU_RISE_PER_LEVEL = 11
+local KAIJU_RISE_PER_LEVEL = 14
 -- How quickly the view steps back to show something, and returns.
 local AWE_SECONDS = 0.7
 local player = Players.LocalPlayer
@@ -195,6 +197,8 @@ function CameraController.new()
 	self._turret = nil :: Model?
 	self._turretAnchor = nil :: Part?
 	self._vehicleYaw = nil :: number?
+	self._climbYaw = nil :: number?
+	self._seatSeen = nil :: BasePart?
 	self._panelConnections = {} :: { RBXScriptConnection }
 	self._mouseCameraEnabled = false
 	self._zoomToken = 0
@@ -451,6 +455,58 @@ local function keepOwnSubject()
 	end
 end
 
+-- Turns the view about whoever it is looking at.
+function CameraController:_turnView(turn: number)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	elseif self._mouseCameraEnabled then
+		self._yaw += turn
+		return
+	end
+	local focus = CFrame.new(camera.Focus.Position)
+	camera.CFrame = focus * CFrame.Angles(0, turn, 0) * focus:ToObjectSpace(camera.CFrame)
+end
+
+-- Hanging on to the kaiju's back: the view swings round to it, since that is what there is
+-- to shoot at, and then turns when it turns.
+function CameraController:_followClimb()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local camera = Workspace.CurrentCamera
+	if not ClimbRules.IsOn(character) or not root or not root:IsA("BasePart") or not camera then
+		self._climbYaw = nil
+		return
+	end
+	local look = root.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local before = self._climbYaw
+	self._climbYaw = yaw
+	local view = camera.CFrame.LookVector
+	local turn = yaw - (before or math.atan2(-view.X, -view.Z))
+	self:_turnView((turn + math.pi) % (math.pi * 2) - math.pi)
+end
+
+-- Whoever climbs into something looks out over its nose from then on. They came up to it
+-- from any side at all, and a stick steers by the view: without this the first push sent a
+-- helicopter off backwards.
+function CameraController:_lookOverNose(seat: BasePart)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local look = seat.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	if self._mouseCameraEnabled then
+		self._yaw = yaw
+		return
+	end
+	local view = camera.CFrame.LookVector
+	local turn = yaw - math.atan2(-view.X, -view.Z)
+	local focus = CFrame.new(camera.Focus.Position)
+	camera.CFrame = focus * CFrame.Angles(0, turn, 0) * focus:ToObjectSpace(camera.CFrame)
+end
+
 -- Steering with a wheel turns the view with the vehicle, on top of whatever the
 -- player is doing with the mouse. A stick or a thumb steers by where the camera looks,
 -- so there the view only drifts round behind, the way Roblox's own does on foot. It
@@ -462,6 +518,11 @@ function CameraController:_followVehicleTurn(deltaTime: number)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
 	local ridden = seat and seat:FindFirstAncestorOfClass("Model")
+	local drives = seat ~= nil and (mode == "Tank" or mode == "Mobility")
+	if seat and drives and self._seatSeen ~= seat then
+		self:_lookOverNose(seat)
+	end
+	self._seatSeen = if drives then seat else nil
 	if
 		not seat
 		-- A kaiju is turning it, or it is going head over heels.
@@ -516,6 +577,7 @@ function CameraController:_driftBehind(
 	if
 		pace < DRIFT_PACE
 		or PilotedVehicle.Reversing()
+		or Driving.ComesTowards()
 		or os.clock() - self._lookedAt < LOOK_SECONDS
 	then
 		return 0
@@ -721,7 +783,11 @@ function CameraController:_updateSights(deltaTime: number)
 	end
 	-- A run opens the view up a little, which is most of what makes it feel quick.
 	local wasRushing = self._rush
-	local rushing = if usesShoulderCamera() and SprintController.IsRunning() then 1 else 0
+	local character = player.Character
+	local rushing = if (usesShoulderCamera() and SprintController.IsRunning())
+			or (character and character:GetAttribute(KaijuSprint.Attribute) == true)
+		then 1
+		else 0
 	self._rush += (rushing - wasRushing) * (1 - math.exp(-deltaTime / 0.16))
 	if math.abs(self._rush - rushing) < 0.004 then
 		self._rush = rushing
@@ -876,6 +942,7 @@ function CameraController:Start()
 		function(deltaTime)
 			keepOwnSubject()
 			self:_followVehicleTurn(deltaTime)
+			self:_followClimb()
 		end
 	)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value, function()

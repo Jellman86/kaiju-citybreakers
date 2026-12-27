@@ -23,6 +23,8 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
+local LockRules = require(ReplicatedStorage.Shared.LockRules)
+local LockTarget = require(ReplicatedStorage.Shared.LockTarget)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
@@ -30,6 +32,7 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
@@ -76,10 +79,13 @@ type TownIndex = {
 local WALK_ANIMATION = "rbxassetid://507777826"
 local IDLE_ANIMATION = "rbxassetid://507766388"
 
-local STRIKE_REACH = 48
+local STRIKE_REACH = 62
 -- It has the other attacks to think about too, and no thumbs to slow it down.
 local POWER_COOLDOWN_SCALE = 1.8
-local AI_ROCKS = 4
+-- It throws this much of what a player would.
+local AI_VOLLEY = 0.45
+-- What flies is only worth it from here on in, as a share of how far it can throw.
+local AI_AIR_REACH = 0.72
 local ARRIVAL_RADIUS = 48
 -- It leaps rather than walks when there is this far to go, and lands short by this much.
 local WORTH_A_LEAP = 210
@@ -128,6 +134,27 @@ local function isHostileModel(model: Instance): boolean
 	local health = model:GetAttribute(TurretContract.Attribute.Health)
 		or model:GetAttribute(VehicleContract.Attribute.Health)
 	return type(health) ~= "number" or health > 0
+end
+
+-- They come and go too fast to be worth turning round for, so they are not among the things
+-- it makes up its mind about. It throws at them when it has something to throw, and swats
+-- what comes too near.
+local function isJet(model: Instance): boolean
+	return model:GetAttribute(VehicleContract.Attribute.Archetype) == VehicleContract.Archetype.Jet
+end
+
+local function jetsNear(position: Vector3, reach: number): { Model }
+	local near = {} :: { Model }
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		if
+			model:IsA("Model")
+			and isJet(model)
+			and flat(model:GetPivot().Position - position).Magnitude < reach
+		then
+			table.insert(near, model)
+		end
+	end
+	return near
 end
 
 local function buildMindConfig(): KaijuMind.MindConfig
@@ -179,6 +206,7 @@ function AiKaijuService.new(
 	self._nextSmashAt = 0
 	self._nextSpecialAt = 0
 	self._nextPowerAt = 0
+	self._nextLeapAt = 0
 	self._nextCarAt = 0
 	self._grabService = nil :: any
 	self._grabbedAt = -math.huge
@@ -471,7 +499,7 @@ function AiKaijuService:_leapTo(body: Body, target: Vector3, now: number)
 	if way.Magnitude > 0.1 then
 		self._facing = way.Unit
 	end
-	self._nextPowerAt = now + MoonRules.LeapCooldown * settings.LeapCooldownScale
+	self._nextLeapAt = now + MoonRules.LeapCooldown * settings.LeapCooldownScale
 	self._busyUntil = now + self._combatService:AiLeap(body.model, body.root, target) + 0.3
 	self._stuckAt = self._busyUntil
 	self._stuckPosition = body.root.Position
@@ -479,8 +507,8 @@ end
 
 -- Whether it can get off the ground now. A young one keeps out of the domes.
 function AiKaijuService:_canLeapTo(body: Body, target: Vector3, now: number): boolean
-	return body.kind.special == "Leap"
-		and now >= self._nextPowerAt
+	return body.kind.leaps == true
+		and now >= self._nextLeapAt
 		and self._cableSince == nil
 		and not (
 			self._cityCoreService:IsKaijuYoung()
@@ -656,6 +684,7 @@ function AiKaijuService:Spawn(
 	self._nextSmashAt = self._busyUntil
 	self._nextSpecialAt = self._busyUntil + 10
 	self._nextPowerAt = self._busyUntil + 16
+	self._nextLeapAt = self._busyUntil + 12
 	self._nextCarAt = self._busyUntil + 12
 	self._grabbedAt = -math.huge
 	table.clear(self._closeSince)
@@ -725,7 +754,7 @@ function AiKaijuService:_vehicleThreatStats(model: Model): (number, number, numb
 	local isAirborne = isUnarmed or archetype == VehicleContract.Archetype.Helicopter
 	local piloted = (tonumber(model:GetAttribute(VehicleContract.Attribute.DriverUserId)) or 0) > 0
 	if unit then
-		local burst = unit.damage
+		local burst = UnitContract.KaijuDamage(unit)
 		local interval = math.max(0.15, unit.fireInterval)
 		if piloted and unit.archetype == "Tank" then
 			burst *= Config.Factories.TankDriverDamageMultiplier
@@ -773,7 +802,7 @@ function AiKaijuService:_refreshCityDefences(now: number)
 	self._activeTurretCount = activeTurrets
 
 	for _, instance in CollectionService:GetTagged(VehicleContract.Tag) do
-		if isHostileModel(instance) then
+		if isHostileModel(instance) and not isJet(instance) then
 			local model = instance :: Model
 			local pos = model:GetPivot().Position
 			local city = WorldPlan.CityAt(pos)
@@ -895,7 +924,7 @@ function AiKaijuService:_gatherThreats(
 
 	-- 2. Hostile vehicles (tanks, siege tanks, gunships, scouts).
 	for _, instance in CollectionService:GetTagged(VehicleContract.Tag) do
-		if not isHostileModel(instance) then
+		if not isHostileModel(instance) or isJet(instance) then
 			continue
 		end
 		local model = instance :: Model
@@ -1027,7 +1056,7 @@ function AiKaijuService:_gatherThreats(
 	return threats, commanderCount
 end
 
--- Whether a commander far away can be seen from its mouth.
+-- Whether somebody or something far away can be seen from its mouth.
 function AiKaijuService:_canSee(character: Model, position: Vector3): boolean
 	local body = self._body
 	if not body then
@@ -1305,7 +1334,7 @@ function AiKaijuService:_checkStuck(body: Body, now: number)
 		local horiz = flat(direction)
 		local unit = if horiz.Magnitude > 0.01 then horiz.Unit else -Vector3.zAxis
 		local ahead = position + unit * 60
-		body.root.CFrame = CFrame.new(ahead + Vector3.new(0, 32, 0)) * body.root.CFrame.Rotation
+		body.root.CFrame = CFrame.new(ahead + Vector3.new(0, 42, 0)) * body.root.CFrame.Rotation
 		self._stuckCount = 0
 	elseif self._stuckCount % 3 == 0 then
 		local side = if self._random:NextNumber() < 0.5 then 1 else -1
@@ -1375,17 +1404,11 @@ end
 
 function AiKaijuService:_answerWithRocks(body: Body, decision: KaijuMind.Decision, now: number)
 	local aim = decision.aimPosition
-	if body.kind.special == "Leap" then
-		if self:_canLeapTo(body, aim, now) then
-			self:_leapTo(body, aim, now)
-		end
-		return
-	end
 	local sampledAt = os.clock()
 	self._facing = decision.facing
-	self._nextPowerAt = now + Config.Combat.BarrageCooldownSeconds * POWER_COOLDOWN_SCALE
+	self._nextPowerAt = now + VolleyRules.Cooldown(body.kind.special) * POWER_COOLDOWN_SCALE
 	self._busyUntil = now
-		+ self._combatService:AiBarrage(body.model, body.root, AI_ROCKS, function(): Vector3?
+		+ self._combatService:AiBarrage(body.model, body.root, AI_VOLLEY, function(): Vector3?
 			local clock = os.clock()
 			local position = self:_resolveLiveTarget(decision.aimTargetId, clock)
 			aim = self:_chase(aim, position or aim, clock - sampledAt)
@@ -1552,6 +1575,64 @@ function AiKaijuService:_whirlpool(
 	return true
 end
 
+-- Rocks or stars at whatever is in the air round it, if anything is. They turn after what
+-- nobody sits in. Where a commander flies they only go to where that one was going, so
+-- there is a way out.
+function AiKaijuService:_throwAtFliers(body: Body, volley: VolleyRules.Volley, now: number): boolean
+	local position = body.root.Position
+	local reach = volley.range * AI_AIR_REACH
+	local found = {} :: { Model }
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		if
+			vehicle:IsA("Model")
+			and LockTarget.IsFair(vehicle)
+			and LockTarget.Flies(vehicle)
+			and (vehicle:GetPivot().Position - position).Magnitude < reach
+		then
+			table.insert(found, vehicle)
+		end
+	end
+	table.sort(found, function(a, b)
+		return (a:GetPivot().Position - position).Magnitude
+			< (b:GetPivot().Position - position).Magnitude
+	end)
+	local first = found[1]
+	if not first or not self:_canSee(first, first:GetPivot().Position) then
+		return false
+	end
+	local empty = {} :: { Model }
+	for _, vehicle in found do
+		if #empty < LockRules.Weapons[volley.weapon].most and not LockTarget.IsCrewed(vehicle) then
+			table.insert(empty, vehicle)
+		end
+	end
+	local aim = first:GetPivot().Position
+	local facing = flat(aim - position)
+	if facing.Magnitude > 0.1 then
+		self._facing = facing.Unit
+	end
+	self._nextPowerAt = now + volley.cooldown * POWER_COOLDOWN_SCALE
+	self._busyUntil = now
+		+ self._combatService:AiBarrage(body.model, body.root, AI_VOLLEY, function(): Vector3?
+			for _, vehicle in found do
+				if LockTarget.IsFair(vehicle) then
+					aim = vehicle:GetPivot().Position
+					break
+				end
+			end
+			return aim
+		end, function(): { Model }
+			local fair = {} :: { Model }
+			for _, vehicle in empty do
+				if LockTarget.IsFair(vehicle) then
+					table.insert(fair, vehicle)
+				end
+			end
+			return fair
+		end)
+	return true
+end
+
 -- Its second special, whenever there is a good moment for it: the clap when it is
 -- surrounded, a few rocks at a gun or a tank that is out of reach.
 function AiKaijuService:_usePower(
@@ -1573,6 +1654,11 @@ function AiKaijuService:_usePower(
 				near += 1
 			end
 		end
+		for _, jet in jetsNear(position, combat.ClapRadius) do
+			if jet:GetPivot().Position.Y - position.Y < combat.ClapAirReach then
+				near += 1
+			end
+		end
 		if near < 2 then
 			return false
 		end
@@ -1584,8 +1670,13 @@ function AiKaijuService:_usePower(
 	if body.kind.power == "Whirlpool" then
 		return self:_whirlpool(body, threats, now)
 	end
-	local leaps = body.kind.special == "Leap"
-	local furthest = if leaps then MoonRules.LeapFurthest * 0.95 else combat.BoulderRange * 0.85
+	local volley = VolleyRules.Of(body.kind.special)
+	if not volley then
+		return false
+	elseif self:_throwAtFliers(body, volley, now) then
+		return true
+	end
+	local furthest = volley.range * 0.85
 	local best: KaijuMind.ThreatObs? = nil
 	for _, threat in threats do
 		local distance = (threat.position - position).Magnitude
@@ -1594,7 +1685,6 @@ function AiKaijuService:_usePower(
 			and threat.kind ~= "Commander"
 			and distance > 80
 			and distance < furthest
-			and (not leaps or self:_canLeapTo(body, threat.position, now))
 			and (not best or threat.dps > best.dps)
 		then
 			best = threat
@@ -1604,13 +1694,13 @@ function AiKaijuService:_usePower(
 		return false
 	end
 	local target = best
-	if leaps then
+	if self._random:NextNumber() < 0.4 and self:_canLeapTo(body, target.position, now) then
 		-- On top of it, or where it will have got to.
 		self:_leapTo(body, target.position + flat(target.velocity) * 1.2, now)
 		return true
 	end
-	local flight = (target.position - position).Magnitude / combat.BoulderSpeed
-	local miss = combat.BoulderSplash * 0.7
+	local flight = (target.position - position).Magnitude / volley.speed
+	local miss = volley.load.splash * 0.7
 	local startedAt = os.clock()
 	local function getAim(): Vector3?
 		-- Where it will have got to, as far as anybody can tell from here.
@@ -1627,8 +1717,8 @@ function AiKaijuService:_usePower(
 	if facing.Magnitude > 0.1 then
 		self._facing = facing.Unit
 	end
-	self._nextPowerAt = now + combat.BarrageCooldownSeconds * POWER_COOLDOWN_SCALE
-	self._busyUntil = now + self._combatService:AiBarrage(body.model, body.root, AI_ROCKS, getAim)
+	self._nextPowerAt = now + volley.cooldown * POWER_COOLDOWN_SCALE
+	self._busyUntil = now + self._combatService:AiBarrage(body.model, body.root, AI_VOLLEY, getAim)
 	return true
 end
 

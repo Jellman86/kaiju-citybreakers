@@ -44,6 +44,7 @@ end
 test("rocks find gunships over most of the view, and tanks only under the sights", function()
 	assert(LockRules.Score("Rocks", seen(18)))
 	assert(not LockRules.Score("Rocks", seen(24)))
+	assert(LockRules.Score("Stars", seen(24)), "stars look wider")
 	assert(LockRules.Score("Rocks", seen(4, { flies = false })))
 	assert(not LockRules.Score("Rocks", seen(8, { flies = false })))
 	assert(not LockRules.Score("Rocks", seen(2, { distance = 430 })), "out of range")
@@ -51,14 +52,14 @@ test("rocks find gunships over most of the view, and tanks only under the sights
 end)
 
 test("the beam takes hold of less than the rocks do", function()
-	assert(LockRules.Score("Beam", seen(7)))
-	assert(not LockRules.Score("Beam", seen(12)))
+	assert(LockRules.Score("Beam", seen(11)))
+	assert(not LockRules.Score("Beam", seen(15)))
 	assert(LockRules.Weapons.Beam.most == 1 and LockRules.Weapons.Throw.most == 1)
 	assert(LockRules.Weapons.Rocks.most >= 3)
 end)
 
 test("anything that flies comes before anything that does not", function()
-	local far = LockRules.Score("Rocks", seen(19, { distance = 415 }))
+	local far = LockRules.Score("Rocks", seen(21, { distance = 415 }))
 	local near = LockRules.Score("Rocks", seen(0, { flies = false, distance = 40, crewed = true }))
 	assert(far < near)
 end)
@@ -94,10 +95,12 @@ test("nothing is thrown over the shoulder", function()
 	assert(LockRules.IsAhead(hands, aim, v3(0, 140, 10)))
 end)
 
+local BEND = LockRules.Weapons.Rocks.bend
+
 test("whoever flies straight on is hit, and whoever turns hard from far off is not", function()
 	local lead, landing = v3(60, 0, 0), v3(400, 90, 0)
 	local function endsUp(target: any): any
-		return landing + LockRules.Follow(landing, lead, target, 0, 1)
+		return landing + LockRules.Follow(landing, lead, target, 0, 1, BEND)
 	end
 	assert((endsUp(landing) - landing).Magnitude < 0.01)
 	local swerved = landing + v3(0, 0, 40)
@@ -105,7 +108,7 @@ test("whoever flies straight on is hit, and whoever turns hard from far off is n
 	-- Two seconds of flying back the way it came.
 	local turned = landing - lead * 4
 	assert((endsUp(turned) - turned).Magnitude > 100, "it cannot be dodged")
-	assert((endsUp(turned) - landing).Magnitude <= LockRules.Bend + 0.01)
+	assert((endsUp(turned) - landing).Magnitude <= BEND + 0.01)
 end)
 
 test("on its way a rock does not jump about", function()
@@ -117,11 +120,11 @@ test("on its way a rock does not jump about", function()
 		local left = seconds * (1 - share)
 		-- Flying on, and weaving as it goes.
 		local target = landing - lead * left + v3(0, math.sin(share * 9) * 12, 0)
-		local off = LockRules.Follow(landing, lead, target, left, share)
+		local off = LockRules.Follow(landing, lead, target, left, share, BEND)
 		assert((off - last).Magnitude < 4, `at {share}`)
 		last = off
 	end
-	assert(LockRules.Follow(landing, lead, v3(0, 0, 0), seconds, 0).Magnitude == 0)
+	assert(LockRules.Follow(landing, lead, v3(0, 0, 0), seconds, 0, BEND).Magnitude == 0)
 end)
 
 test("the locked beam lets a gunship that crosses close by at full speed get away", function()
@@ -130,6 +133,23 @@ test("the locked beam lets a gunship that crosses close by at full speed get awa
 	assert(math.deg(speed / 150) > LockRules.BeamChaseDegrees, "close")
 	assert(math.deg(speed / 260) < LockRules.BeamChaseDegrees, "far off")
 	assert(LockRules.BeamChaseDegrees < 62, "slower than by hand")
+end)
+
+test("a city's own aircraft do not get away from anything", function()
+	-- AirWing: the fastest of them, going by overhead.
+	assert(math.deg(135 / 100) < LockRules.BeamChaseJetDegrees, "the beam keeps up")
+	assert(LockRules.JetFrailty * 0.5 >= 1, "one good hit is enough (Config.FlierHitShare)")
+	-- It turns as hard as it can for as long as a star takes to come from far off.
+	local seconds, turn = 480 / 330, math.rad(70)
+	local lead = v3(0, 0, 135)
+	local at, heading = v3(400, 90, 0), 0
+	for _ = 1, 60 do
+		heading += turn * seconds / 60
+		at += v3(math.sin(heading), 0, math.cos(heading)) * 135 * seconds / 60
+	end
+	local landing = v3(400, 90, 0) + lead * seconds
+	local off = LockRules.Follow(landing, lead, at, 0, 1, LockRules.Weapons.Stars.bend)
+	assert((landing + off - at).Magnitude < 1, "a star keeps up")
 end)
 
 print(`{passed} passed, {failed} failed`)

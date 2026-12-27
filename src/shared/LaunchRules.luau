@@ -34,19 +34,27 @@ LaunchRules.Kinds = table.freeze({
 	Charge = { out = 162, up = 92, hurtOut = 82, hurtUp = 56 },
 	-- Along the beam.
 	Beam = { out = 134, up = 74, hurtOut = 60, hurtUp = 44 },
-	Clap = { out = 118, up = 104, hurtOut = 78, hurtUp = 54 },
-	Whirlpool = { out = 96, up = 142, hurtOut = 74, hurtUp = 70 },
+	Clap = { out = 138, up = 112, hurtOut = 118, hurtUp = 78 },
+	Whirlpool = { out = 116, up = 142, hurtOut = 104, hurtUp = 82 },
 	-- Hung in the air, then dashed down: most of the way back up again.
-	Lift = { out = 72, up = 150, hurtOut = 42, hurtUp = 62 },
+	Lift = { out = 92, up = 150, hurtOut = 92, hurtUp = 74 },
+	-- The wave of air that goes out after every one of those (ShoveRules).
+	Shove = { out = 122, up = 84, hurtOut = 100, hurtUp = 62 },
 	Boulder = { out = 96, up = 124, hurtOut = 52, hurtUp = 68 },
 	-- Out of its hand, from up beside its head: the furthest anybody goes.
 	Throw = { out = 158, up = 98, hurtOut = 70, hurtUp = 64 },
+	-- Off its back, where they had been hanging on (ClimbRules).
+	Buck = { out = 146, up = 110, hurtOut = 112, hurtUp = 94 },
 	-- The ground itself jumps.
-	Quake = { out = 58, up = 156, hurtOut = 26, hurtUp = 84 },
+	Quake = { out = 96, up = 150, hurtOut = 98, hurtUp = 90 },
 	-- Walked into. It only sends somebody flying if it finishes them.
 	Kick = { out = 112, up = 84, hurtOut = 0, hurtUp = 0 },
+	-- Run into. Off to one side and over the parked cars.
+	Ram = { out = 146, up = 88, hurtOut = 96, hurtUp = 58 },
 	-- The sea, bursting in through a broken dome.
 	Flood = { out = 124, up = 84, hurtOut = 92, hurtUp = 66 },
+	-- The air of a whole city, leaving through one hole in the glass on the moon.
+	Vacuum = { out = 158, up = 96, hurtOut = 140, hurtUp = 78 },
 	-- The bolt of a grown Galewing, which is a gust as much as a spark.
 	Gust = { out = 98, up = 90, hurtOut = 54, hurtUp = 60 },
 	-- Out of a gun or a vehicle the kaiju has just wrecked.

@@ -42,6 +42,9 @@ local LOOKS: { [string]: Look } = table.freeze({
 	Longshot = { scale = 0.86, muzzle = Vector3.new(0, 0.66, -3.9), kick = 0.4, flash = 2 },
 	Launcher = { scale = 0.92, muzzle = Vector3.new(0, 0.92, -2.2), kick = 0.5, flash = 2.6 },
 	Designator = { scale = 1, muzzle = Vector3.new(0, 0.78, -1.62), kick = 0, flash = 0 },
+	Railgun = { scale = 1, muzzle = Vector3.new(0, 0.76, -3.6), kick = 0.5, flash = 2.4 },
+	Trident = { scale = 1, muzzle = Vector3.new(0, 0.68, -3.98), kick = 0.2, flash = 1.6 },
+	RayGun = { scale = 1, muzzle = Vector3.new(0, 0.86, -2), kick = 0.08, flash = 1.2 },
 })
 local MODEL_NAME = "HeldWeapon"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"

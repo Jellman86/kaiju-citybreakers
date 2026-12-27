@@ -52,7 +52,7 @@ WildRules.Fade = 0.5
 WildRules.HealShare = 0.18
 WildRules.Energy = 60
 -- Its young come with it for nothing, however many are already about, up to this.
-WildRules.GiftMaximumAlive = 12
+WildRules.GiftMaximumAlive = 18
 
 -- What commanders get: it is a long way on foot or in a buggy, with a kaiju that wants
 -- to be in the same place. A cannon with both upgrades costs 490.

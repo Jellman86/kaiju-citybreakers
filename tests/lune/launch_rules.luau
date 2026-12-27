@@ -70,7 +70,20 @@ test("right on top of each other, it is the way the kaiju faces", function()
 	assert(nowhere.Magnitude > 1 and nowhere.Magnitude < 500, "no direction broke it")
 end)
 
-test("a knock-out is a proper flight and a hit you live through a short one", function()
+-- Moves that are there to throw people, and the air going out of a dome. The rest only knock
+-- a survivor down.
+local THROWS = {
+	Clap = true,
+	Whirlpool = true,
+	Lift = true,
+	Quake = true,
+	Shove = true,
+	Vacuum = true,
+	Ram = true,
+	Buck = true,
+}
+
+test("a knock-out is a proper flight and a hit you live through a shorter one", function()
 	for kind in LaunchRules.Kinds do
 		local out = LaunchRules.Velocity(kind, KAIJU, HERE, AHEAD, true)
 		local hurt = LaunchRules.Velocity(kind, KAIJU, HERE, AHEAD, false)
@@ -79,7 +92,9 @@ test("a knock-out is a proper flight and a hit you live through a short one", fu
 			assert(reach(out) < 260, `{kind} leaves the district: {reach(out)}`)
 		end
 		if hurt then
-			assert(reach(hurt) < 70, `{kind} throws a survivor too far: {reach(hurt)}`)
+			local most = if THROWS[kind] then 115 else 70
+			assert(reach(hurt) < most, `{kind} throws a survivor too far: {reach(hurt)}`)
+			assert(out == nil or reach(hurt) < reach(out), `{kind} throws the living furthest`)
 			local airborne = 2 * hurt.Y / GRAVITY
 			assert(
 				airborne < LaunchRules.LongestTumble,

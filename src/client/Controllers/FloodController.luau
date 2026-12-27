@@ -122,8 +122,19 @@ function FloodController:_step(dt: number)
 		if not step(running, seconds) then
 			finish(running)
 			table.remove(self._running, index)
-		elseif washes and seconds < FloodRules.RushSeconds + WASH_SECONDS * 3 then
-			self._decor:Wash(running.dome, running.breach, FloodRules.Rush(running.dome, seconds))
+		elseif
+			washes
+			and seconds
+				< (if running.dome.airless
+					then FloodRules.LeavingSeconds
+					else FloodRules.RushSeconds + WASH_SECONDS * 3)
+		then
+			self._decor:Wash(
+				running.dome,
+				running.breach,
+				FloodRules.Rush(running.dome, seconds),
+				running.startedAt
+			)
 		end
 	end
 end

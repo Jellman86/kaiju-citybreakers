@@ -78,24 +78,41 @@ BroodContract.BodiesName = "HatchlingBodies"
 -- On each limb of such a body: the joint it swings about, how, and when in the stride.
 BroodContract.LimbAttribute = table.freeze({ Hip = "Hip", Move = "Move", Phase = "Phase" })
 
+-- What the kaiju has told its young to go for. `Guns` is what they do of their own accord:
+-- whatever is nearest that can shoot. The other two leave guns alone unless one hurts them.
+export type Order = "Guns" | "Commanders" | "City"
+BroodContract.Order = table.freeze({
+	Guns = "Guns" :: Order,
+	Commanders = "Commanders" :: Order,
+	City = "City" :: Order,
+})
+-- On whoever plays the kaiju.
+BroodContract.OrderAttribute = "BroodOrder"
+-- How much nearer something seems to a pack that has been sent after it.
+local SENT = 0.02
+-- A pack hunting commanders finds them this far off.
+BroodContract.HuntRange = 2600
+
 BroodContract.PlayerAttribute = table.freeze({
 	-- Energy that can still be spent. Evolutions count everything ever eaten, so
 	-- calling hatchlings never puts one off.
 	Energy = "BroodEnergy",
 	Alive = "BroodAlive",
+	-- Whether it has a giant, which is not one of those.
+	Alpha = "BroodAlpha",
 })
 
 BroodContract.Cost = 90
-BroodContract.PerCall = 4
-BroodContract.MaximumAlive = 8
+BroodContract.PerCall = 6
+BroodContract.MaximumAlive = 12
 -- For a kaiju that has become a Pack Leader (KaijuGrowth.Leader): so many times as many
 -- come, and no more than this are about at once.
 BroodContract.LeaderTimes = 2
-BroodContract.LeaderMost = 14
+BroodContract.LeaderMost = 18
 BroodContract.CooldownSeconds = 16
 BroodContract.MaximumEnergy = 360
 BroodContract.SightRange = 420
-BroodContract.LifetimeSeconds = 100
+BroodContract.LifetimeSeconds = 130
 BroodContract.StunEveryBites = 4
 -- For how long a pack is after whoever hurt its parent, and how much nearer they
 -- seem to it.
@@ -138,14 +155,14 @@ local ZAPLING: Mob = table.freeze({
 	id = "Zapling",
 	name = "Zapling",
 	move = "Walk" :: Move,
-	count = 3,
-	health = 24,
+	count = 4,
+	health = 20,
 	speed = 40,
 	size = Vector3.new(5, 6, 7),
 	bodyHeight = 7,
 	reach = 8,
 	biteSeconds = 0.75,
-	bite = table.freeze({ turret = 5, unit = 5, human = 4, structure = 0.4, core = 0.4 }),
+	bite = table.freeze({ turret = 4, unit = 4, human = 2.1, structure = 0.4, core = 0.4 }),
 	taste = table.freeze({ Turret = 0.6, Human = 0.9, Unit = 1, Core = 1.6 }),
 	points = 10,
 	stunSeconds = 1.4,
@@ -155,18 +172,18 @@ local STORMWING: Mob = table.freeze({
 	id = "Stormwing",
 	name = "Stormwing",
 	move = "Fly" :: Move,
-	count = 1,
-	health = 30,
+	count = 2,
+	health = 23,
 	speed = 36,
 	size = Vector3.new(9, 7, 8),
 	bodyHeight = 9,
 	reach = 46,
 	biteSeconds = 1.5,
 	bite = table.freeze({
-		turret = 6,
-		unit = 9,
-		gunship = 18,
-		human = 7,
+		turret = 4.5,
+		unit = 6.5,
+		gunship = 8.5,
+		human = 3.8,
 		structure = 0.5,
 		core = 0.5,
 	}),
@@ -179,14 +196,14 @@ local CRAGLING: Mob = table.freeze({
 	id = "Cragling",
 	name = "Cragling",
 	move = "Walk" :: Move,
-	count = 2,
-	health = 46,
+	count = 3,
+	health = 36,
 	speed = 25,
 	size = Vector3.new(7, 8, 9),
 	bodyHeight = 9.5,
 	reach = 9,
 	biteSeconds = 1.3,
-	bite = table.freeze({ turret = 11, unit = 12, human = 9, structure = 1.1, core = 1.1 }),
+	bite = table.freeze({ turret = 7.5, unit = 9, human = 6, structure = 1.1, core = 1.1 }),
 	taste = table.freeze({ Core = 0.8, Turret = 0.9, Unit = 0.9, Human = 1.2 }),
 	points = 16,
 })
@@ -195,14 +212,14 @@ local RUMBLER: Mob = table.freeze({
 	id = "Rumbler",
 	name = "Rumbler",
 	move = "Roll" :: Move,
-	count = 2,
-	health = 20,
+	count = 3,
+	health = 16,
 	speed = 44,
 	size = Vector3.new(6.5, 6.5, 6.5),
 	bodyHeight = 6.5,
 	reach = 5,
 	biteSeconds = 1,
-	bite = table.freeze({ turret = 62, unit = 55, human = 28, structure = 4, core = 3 }),
+	bite = table.freeze({ turret = 42, unit = 40, human = 20, structure = 4, core = 3 }),
 	taste = table.freeze({ Unit = 0.5, Turret = 0.6, Human = 1.4, Core = 1.8 }),
 	points = 12,
 	blastRadius = 14,
@@ -215,14 +232,14 @@ local SNAPLING: Mob = table.freeze({
 	id = "Snapling",
 	name = "Snapling",
 	move = "Walk" :: Move,
-	count = 2,
-	health = 32,
+	count = 3,
+	health = 25,
 	speed = 34,
 	size = Vector3.new(6, 7, 8),
 	bodyHeight = 8.5,
 	reach = 8,
 	biteSeconds = 0.95,
-	bite = table.freeze({ turret = 7, unit = 10, human = 6, structure = 0.7, core = 0.7 }),
+	bite = table.freeze({ turret = 5, unit = 7.5, human = 4.2, structure = 0.7, core = 0.7 }),
 	taste = table.freeze({ Unit = 0.6, Turret = 0.8, Human = 0.9, Core = 1.4 }),
 	points = 13,
 })
@@ -230,18 +247,18 @@ local RAYLING: Mob = table.freeze({
 	id = "Rayling",
 	name = "Rayling",
 	move = "Fly" :: Move,
-	count = 2,
-	health = 18,
+	count = 3,
+	health = 15,
 	speed = 46,
 	size = Vector3.new(9, 5, 8),
 	bodyHeight = 6,
 	reach = 34,
 	biteSeconds = 1.6,
 	bite = table.freeze({
-		turret = 6,
-		unit = 7,
-		gunship = 14,
-		human = 5,
+		turret = 4.4,
+		unit = 5,
+		gunship = 8.5,
+		human = 3.6,
 		structure = 0.4,
 		core = 0.4,
 	}),
@@ -256,14 +273,14 @@ local GREYLING: Mob = table.freeze({
 	id = "Greyling",
 	name = "Greyling",
 	move = "Walk" :: Move,
-	count = 3,
-	health = 25,
+	count = 4,
+	health = 20,
 	speed = 37,
 	size = Vector3.new(6, 9, 6),
 	bodyHeight = 10.5,
 	reach = 8,
 	biteSeconds = 1,
-	bite = table.freeze({ turret = 7, unit = 6, human = 4, structure = 0.4, core = 0.4 }),
+	bite = table.freeze({ turret = 5, unit = 4.5, human = 2.8, structure = 0.4, core = 0.4 }),
 	taste = table.freeze({ Human = 0.6, Turret = 0.7, Unit = 1, Core = 1.6 }),
 	points = 10,
 })
@@ -271,18 +288,18 @@ local GLOAMLING: Mob = table.freeze({
 	id = "Gloamling",
 	name = "Gloamling",
 	move = "Fly" :: Move,
-	count = 1,
-	health = 28,
+	count = 2,
+	health = 22,
 	speed = 32,
 	size = Vector3.new(7, 8, 7),
 	bodyHeight = 9,
 	reach = 42,
 	biteSeconds = 1.6,
 	bite = table.freeze({
-		turret = 7,
-		unit = 9,
-		gunship = 18,
-		human = 6,
+		turret = 5,
+		unit = 6.5,
+		gunship = 8.5,
+		human = 4.4,
 		structure = 0.5,
 		core = 0.5,
 	}),
@@ -381,6 +398,26 @@ function BroodContract.GetMob(id: any): Mob
 	return ZAPLING
 end
 
+-- The one giant that a kaiju gets for being first to a treasure (TreasureRules). It is the
+-- first of its two kinds fully grown, with a body as if its parent had evolved this often,
+-- and it stays until somebody brings it down.
+BroodContract.AlphaGrowth = 7
+BroodContract.AlphaAttribute = "HatchlingAlpha"
+local ALPHA_HEALTH = 340
+local ALPHA_BITE = 3.2
+function BroodContract.Alpha(kaijuId: string): Mob
+	local mob = table.clone((PACKS[kaijuId] or PACKS.brontide)[1].grown) :: any
+	local bite = {}
+	for what, amount in mob.bite do
+		bite[what] = amount * ALPHA_BITE
+	end
+	mob.bite = table.freeze(bite)
+	mob.health = ALPHA_HEALTH
+	mob.reach *= 2
+	mob.points = 150
+	return table.freeze(mob) :: Mob
+end
+
 -- One entry for each creature in a call, by the kaiju making it. Its first evolution
 -- brings up the first kind fully grown, and its second the other as well.
 function BroodContract.Pack(kaijuId: string, evolutions: number?, leads: boolean?): { Mob }
@@ -435,6 +472,20 @@ function BroodContract.PreyScore(
 		* (if isCurrent then 0.7 else 1)
 		* (1 + 0.3 * math.max(0, company))
 		* (if hurtParent then BroodContract.RevengePull else 1)
+end
+
+-- How an order changes what a creature wants. `isCrewed` is a vehicle with a commander in it.
+function BroodContract.Pull(order: string?, kind: string, isCrewed: boolean?): number
+	if order == "Commanders" then
+		return if kind == "Human" or isCrewed then SENT else 1
+	elseif order == "City" then
+		return if kind == "Core" then SENT else 1
+	end
+	return 1
+end
+
+function BroodContract.IsOrder(value: any): boolean
+	return type(value) == "string" and (BroodContract.Order :: any)[value] ~= nil
 end
 
 -- There has to be room for a whole call.

@@ -33,7 +33,7 @@ MissileFlight.Vertical = table.freeze({
 	Steepness = 3,
 	StraightDown = 10,
 	TurnDegreesPerSecond = 255,
-	LifeSeconds = 8,
+	LifeSeconds = 10,
 	-- How far from the middle of the target each one of them comes down.
 	Spread = 6,
 })

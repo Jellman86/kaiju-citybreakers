@@ -122,6 +122,14 @@ RoundTally.Stats = table.freeze({
 			many = "TIMES YOU FLOORED IT",
 		},
 		{
+			id = "Ridden",
+			icon = "Jump",
+			normal = 8,
+			least = 2,
+			one = "SECOND ON ITS BACK",
+			many = "SECONDS ON ITS BACK",
+		},
+		{
 			id = "Built",
 			icon = "Cannon",
 			normal = 5.5,
@@ -178,6 +186,7 @@ RoundTally.Titles = table.freeze({
 	Commander = table.freeze({
 		{ stat = "Floored", title = "GIANT TRIPPER" },
 		{ stat = "Damage", title = "SHARPSHOOTER" },
+		{ stat = "Ridden", title = "KAIJU RIDER", atLeast = 10 },
 		{ stat = "Built", title = "GUN BUILDER" },
 		{ stat = "Mended", title = "MASTER MECHANIC" },
 		{ stat = "Flights", title = "FREQUENT FLYER" },

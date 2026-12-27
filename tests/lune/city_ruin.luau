@@ -52,24 +52,9 @@ local function test(name: string, body: () -> ())
 	end
 end
 
-local function first(): number
-	return 1
-end
-
-test("the mode with the most votes wins and a tie is picked", function()
-	assert(GameMode.Winner({ "ruin", "ruin", "cores" }, first).id == "ruin")
-	assert(GameMode.Winner({ "ruin", "cores", "cores" }, first).id == "cores")
-	local asked = 0
-	local won = GameMode.Winner({ "ruin", "cores" }, function(count)
-		asked = count
-		return 2
-	end)
-	assert(asked == 2 and won.id == "ruin")
-end)
-
 test("nothing, or nonsense, is a core attack", function()
-	assert(GameMode.Winner({}, first).id == "cores")
-	assert(GameMode.Winner({ 7, "?" }, first).id == "cores")
+	assert(GameMode.Find("ruin").id == "ruin" and GameMode.Find("?") == nil)
+	assert(GameMode.Get(7).id == "cores")
 	assert(GameMode.InPlay().id == "cores" and not GameMode.IsRuin())
 	GameMode.SetInPlay(GameMode.Get("ruin"))
 	assert(GameMode.IsRuin())

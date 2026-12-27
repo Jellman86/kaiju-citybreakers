@@ -93,7 +93,7 @@ test("the camera looks up at its front and never jumps", function()
 		local view = WakeShot.View(step / 100)
 		assert(math.abs(view.angle) < math.rad(60), "it is seen from the side")
 		-- The floor of the smallest lair is 175 studs from its middle to the wall.
-		assert(view.reach > 60 and view.reach < 130, `{view.reach} studs away`)
+		assert(view.reach > 80 and view.reach < 165, `{view.reach} studs away`)
 		assert(view.look > view.eye, "a giant is seen from below")
 		if last then
 			assert(math.abs(view.reach - last.reach) < 2, "it jumps back")

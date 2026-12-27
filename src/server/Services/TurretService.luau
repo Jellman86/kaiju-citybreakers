@@ -158,6 +158,8 @@ type MissileOrder = {
 	turretId: string?,
 	sequence: number?,
 	climb: Climb?,
+	-- How fast it leaves, for one let go by something that is itself quick.
+	speed: number?,
 }
 
 local AI_CITY_TIER = 2
@@ -1256,8 +1258,19 @@ function TurretService:_hasLineOfSight(record: TurretRecord, entry: TargetEntry)
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 	raycastParams.FilterDescendantsInstances = { record.model }
 	raycastParams.IgnoreWater = false
-	local result = workspace:Raycast(origin, targetPosition - origin, raycastParams)
-	return result == nil or result.Instance:IsDescendantOf(entry.character), targetPosition
+	local function sees(from: Vector3): boolean
+		local result = workspace:Raycast(from, targetPosition - from, raycastParams)
+		return result == nil or result.Instance:IsDescendantOf(entry.character)
+	end
+	if sees(origin) then
+		return true, targetPosition
+	end
+	-- What a silo fires goes over the roofs, so it only has to see from up there.
+	local lookout = Vector3.new(0, MissileFlight.Vertical.Climb, 0)
+	local overRoofs = record.profile.Upright == true
+		and workspace:Raycast(origin, lookout, raycastParams) == nil
+		and sees(origin + lookout)
+	return overRoofs, targetPosition
 end
 
 local function targetHealthOf(entry: TargetEntry): (number, number)
@@ -1739,7 +1752,10 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 	end
 	local now = os.clock()
 	local velocity = order.direction
-		* (if order.climb then MissileFlight.Vertical.PopSpeed else MissileFlight.LaunchSpeed)
+		* (
+			order.speed
+			or if order.climb then MissileFlight.Vertical.PopSpeed else MissileFlight.LaunchSpeed
+		)
 	local life = if order.climb
 		then MissileFlight.Vertical.LifeSeconds
 		else MissileFlight.LifeSeconds

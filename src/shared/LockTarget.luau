@@ -12,6 +12,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
 
 local LockTarget = {}
 
@@ -25,8 +26,19 @@ function LockTarget.IsCrewed(vehicle: Instance): boolean
 end
 
 function LockTarget.Flies(vehicle: Instance): boolean
-	local archetype = vehicle:GetAttribute(VEHICLE.Archetype)
-	return archetype == VehicleContract.Archetype.Helicopter or archetype == "ArcadeHeli"
+	return VehicleContract.Flies(vehicle:GetAttribute(VEHICLE.Archetype))
+end
+
+-- One of a city's own aircraft (AirWing), with nobody in it.
+function LockTarget.IsJet(vehicle: Instance): boolean
+	return vehicle:GetAttribute(VEHICLE.Archetype) == VehicleContract.Archetype.Jet
+end
+
+-- How fast the beam goes after one it has hold of.
+function LockTarget.BeamChase(vehicle: Instance): number
+	return if LockTarget.IsJet(vehicle)
+		then LockRules.BeamChaseJetDegrees
+		else LockRules.BeamChaseDegrees
 end
 
 function LockTarget.IsFair(vehicle: any): boolean
@@ -56,7 +68,7 @@ function LockTarget.Range(kaiju: Model?, weapon: LockRules.Weapon): number
 	if weapon == "Throw" then
 		return CarryRules.Range
 	end
-	return (if weapon == "Beam" then combat.BeamRange else combat.BoulderRange)
+	return (if weapon == "Beam" then combat.BeamRange else VolleyRules.Get(weapon).range)
 		* (if KaijuGrowth.Has(kaiju, KaijuGrowth.Power) then combat.OverbeamRangeScale else 1)
 end
 

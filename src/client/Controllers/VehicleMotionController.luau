@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
+local JetVisual = require(script.Parent.Parent.Effects.JetVisual)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -33,6 +34,8 @@ local PARKED_SECONDS = 0.3
 local WHEEL_RADIUS = 1.75
 local MAX_WHEEL_STEER = math.rad(30)
 local TELEPORT_DISTANCE = 60
+-- A jet comes further than that between two late updates.
+local JET_TELEPORT_DISTANCE = 170
 local SETTLE_SECONDS = 0.6
 local STILL_SECONDS = 3
 local ROTOR_SPEED = 26
@@ -69,6 +72,7 @@ local PROBE_STEP = 1.5
 -- How hard a rover must be going up for its thrusters to be what is doing it.
 local ROVER_JUMP = 60
 local ROTOR_HEARD = 400
+local JET_HEARD = 1000
 local ENGINE_HEARD = 240
 -- Studs a second at which an engine is flat out.
 local REVS_AT = 60
@@ -99,6 +103,8 @@ type Entry = {
 	-- Typical time between two updates of it.
 	gap: number,
 	flies: boolean,
+	-- Drawn as the server flies it: its lean is part of its flying (AirWing).
+	jet: JetVisual.Jet?,
 	snapshots: { Snapshot },
 	rootIndex: number,
 	drawn: CFrame,
@@ -159,7 +165,10 @@ local function build(model: Model): Entry?
 		barrelIndex = nil,
 		aim = nil,
 		gap = 0.05,
-		flies = archetype == "ArcadeHeli" or archetype == VehicleContract.Archetype.Helicopter,
+		flies = VehicleContract.Flies(archetype),
+		jet = if archetype == VehicleContract.Archetype.Jet
+			then JetVisual.New(model, root)
+			else nil,
 		snapshots = { { at = os.clock(), frame = root.CFrame } },
 		rootIndex = 0,
 		drawn = root.CFrame,
@@ -213,7 +222,8 @@ local function readServer(entry: Entry, now: number)
 	local snapshots = entry.snapshots
 	if root ~= entry.written then
 		local newest = snapshots[#snapshots]
-		if (root.Position - newest.frame.Position).Magnitude > TELEPORT_DISTANCE then
+		local furthest = if entry.jet then JET_TELEPORT_DISTANCE else TELEPORT_DISTANCE
+		if (root.Position - newest.frame.Position).Magnitude > furthest then
 			table.clear(snapshots)
 			entry.drawn = root
 		elseif now - newest.at > PARKED_SECONDS then
@@ -463,7 +473,10 @@ local function draw(entry: Entry, dt: number, now: number)
 		frame = level
 	else
 		rollWheels(entry, level, dt)
-		frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
+		frame = if entry.jet
+			then level
+			elseif entry.flies then lean(entry, level, dt)
+			else settleOnGround(entry, level, dt)
 		steerWithGas(entry, level, dt, now, driven ~= nil)
 	end
 	entry.drawn = level
@@ -497,7 +510,9 @@ local function draw(entry: Entry, dt: number, now: number)
 		end
 		local offset = entry.offsets[index]
 		local target
-		if entry.rotors[index] == false then
+		if part.Name == "TailScrew" then
+			target = frame * offset * CFrame.Angles(0, 0, rotorAngle)
+		elseif entry.rotors[index] == false then
 			target = frame * offset * CFrame.Angles(rotorAngle, 0, 0)
 		elseif entry.rotors[index] then
 			-- About its own shaft: a submarine's screw lies on its back.
@@ -532,6 +547,7 @@ end
 type Note = { name: string, sound: Sfx.LoopHandle?, level: number, last: Vector3?, pace: number }
 local rotorNote: Note = { name = "Rotor", level = 0, pace = 0 }
 local engineNote: Note = { name = "Engine", level = 0, pace = 0 }
+local jetNote: Note = { name = "Jets", level = 0, pace = 0 }
 
 local function updateNote(note: Note, nearest: Entry?, dt: number)
 	local wanted = if nearest then 1 else 0
@@ -579,6 +595,9 @@ function VehicleMotionController.Start()
 		task.defer(function()
 			local health = instance:GetAttribute(VehicleContract.Attribute.Health)
 			if instance:IsDescendantOf(Workspace) and type(health) == "number" and health <= 0 then
+				if entry.jet then
+					JetVisual.PutOut(entry.root)
+				end
 				VehicleCrash.Begin(
 					instance,
 					GrabVisual.Crash(instance) or velocityOf(entry),
@@ -634,15 +653,19 @@ function VehicleMotionController.Start()
 		if #moveParts > 0 then
 			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		local flying: Entry?, rolling: Entry? = nil, nil
-		local flyingAt, rollingAt = ROTOR_HEARD, ENGINE_HEARD
+		local flying: Entry?, rolling: Entry?, streaking: Entry? = nil, nil, nil
+		local flyingAt, rollingAt, streakingAt = ROTOR_HEARD, ENGINE_HEARD, JET_HEARD
 		for _, entry in drawn do
 			remember(entry)
 		end
 		for _, entry in near do
 			if now - entry.lastChangeAt < ENGINE_IDLE_SECONDS then
 				local distance = (entry.drawn.Position - eye).Magnitude
-				if entry.flies and distance < flyingAt then
+				if entry.jet then
+					if distance < streakingAt then
+						streaking, streakingAt = entry, distance
+					end
+				elseif entry.flies and distance < flyingAt then
 					flying, flyingAt = entry, distance
 				elseif not entry.flies and distance < rollingAt then
 					rolling, rollingAt = entry, distance
@@ -654,6 +677,10 @@ function VehicleMotionController.Start()
 		end
 		updateNote(rotorNote, flying, math.max(dt, 1 / 240))
 		updateNote(engineNote, rolling, math.max(dt, 1 / 240))
+		if streaking and streaking.jet and not jetNote.sound then
+			jetNote.name = streaking.jet.sound
+		end
+		updateNote(jetNote, streaking, math.max(dt, 1 / 240))
 	end)
 end
 

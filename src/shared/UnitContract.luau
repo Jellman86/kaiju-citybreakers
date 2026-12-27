@@ -88,11 +88,12 @@ UnitContract.DepotCost = 200
 UnitContract.DepotSeconds = 8
 -- Units built at a tier 3 factory are tougher.
 UnitContract.TierHealth = table.freeze({ 1, 1, 1.4 })
--- Seconds between two units leaving the same factory.
-UnitContract.DeploySeconds = 2.5
 -- Points paid to the owner for damage done by a unit nobody is driving. Lower
 -- than a commander's own shots, so sending units is help, not a second income.
 UnitContract.DamagePointShare = 0.2
+-- The share of its damage that a vehicle does to the kaiju, by what the factory had to be to
+-- build it, whoever is at the wheel. Against its young each does all of it.
+UnitContract.KaijuShare = table.freeze({ 0.62, 0.74, 0.86 })
 -- What a gunship's rounds do to the kaiju's walk. Several do not add up.
 UnitContract.GunshipSlow = 0.8
 UnitContract.GunshipSlowSeconds = 1.4
@@ -179,6 +180,11 @@ function UnitContract.Get(id: any): Definition?
 		return nil
 	end
 	return (UnitContract.Units :: { [string]: Definition })[id]
+end
+
+-- What one shot of this vehicle is worth against the kaiju.
+function UnitContract.KaijuDamage(unit: Definition): number
+	return unit.damage * (UnitContract.KaijuShare[unit.tier] or 1)
 end
 
 export type FactoryState = {

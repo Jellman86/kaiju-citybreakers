@@ -726,7 +726,7 @@ test("every step the guide can give is covered, whatever the state of the game",
 			settlementPosition = somewhere,
 			settlementDistance = pick(20, 900),
 			health = pick(0.2, 1),
-			canRest = pick(true, false),
+			isAway = pick(true, false),
 			wayOut = pick(nil, somewhere),
 			lairName = pick(nil, "Storm Peak", "The Old Quarry", "The Rift"),
 		}))

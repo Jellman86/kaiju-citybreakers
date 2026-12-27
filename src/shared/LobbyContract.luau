@@ -9,8 +9,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 export type Side = "Kaiju" | "Commander"
--- What the chooser sends. The server checks every part of it.
-export type Choice = { map: string, mode: string?, side: Side, kaiju: string?, city: string? }
+-- What the chooser sends. The server checks every part of it. The map and the mode are votes,
+-- and only there if somebody pressed them.
+export type Choice = { map: string?, mode: string?, side: Side, kaiju: string?, city: string? }
 
 local LobbyContract = {}
 

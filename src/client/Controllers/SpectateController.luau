@@ -26,7 +26,7 @@ local CLIMB_STEPS = 7
 local LOOK_SECONDS = 0.2
 -- How far away and how high the camera flies for each kind of view, in studs.
 local FLIGHT = table.freeze({
-	kaiju = table.freeze({ away = 190, up = 74, lift = 18 }),
+	kaiju = table.freeze({ away = 240, up = 94, lift = 22 }),
 	player = table.freeze({ away = 46, up = 20, lift = 5 }),
 	city = table.freeze({ away = 520, up = 250, lift = 40 }),
 }) :: { [string]: { away: number, up: number, lift: number } }
@@ -36,8 +36,8 @@ local SpectateController = {}
 local remote: RemoteEvent? = nil
 local angle = 0
 local middle: Vector3? = nil
-local away, up, lift = 190, 74, 18
-local wantedUp = 74
+local away, up, lift = 240, 94, 22
+local wantedUp = 94
 local lookedAt = 0
 
 function SpectateController.IsWatching(): boolean

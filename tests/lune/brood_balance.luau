@@ -146,7 +146,7 @@ end)
 
 for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
 	local pack = BroodContract.Pack(kaiju)
-	test(`{kaiju}: four creatures of two kinds in a call`, function()
+	test(`{kaiju}: six creatures of two kinds in a call`, function()
 		local kinds = {}
 		for _, mob in pack do
 			kinds[mob.id] = true
@@ -314,7 +314,8 @@ test("packs grow with the round, within limits", function()
 	assert(late < 3, `{late} times as tough`)
 	assert(alone < 2.2, `{alone} times as tough for one commander`)
 	assert(BroodContract.Problem(0, 0) ~= nil and BroodContract.Problem(90, 0) == nil, "price")
-	assert(BroodContract.Problem(360, 5) ~= nil, "room")
+	local full = BroodContract.MaximumAlive - BroodContract.PerCall + 1
+	assert(BroodContract.Problem(360, full) ~= nil, "room")
 end)
 
 test("a pack spreads out, and goes for whoever hurts its parent", function()
@@ -327,6 +328,25 @@ test("a pack spreads out, and goes for whoever hurts its parent", function()
 	-- Three on the same thing leave the fourth to look elsewhere, within reason.
 	assert(score(60, 1, false, 3, false) > score(100, 1, false, 0, false), "no pile")
 	assert(score(60, 1, false, 3, false) < score(300, 1, false, 0, false), "nothing else near")
+end)
+
+test("a pack goes for what it is sent after, however far off that is", function()
+	local score, pull = BroodContract.PreyScore, BroodContract.Pull
+	for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
+		for _, mob in BroodContract.Pack(kaiju, 0) do
+			local gun = score(150, mob.taste.Turret * pull("Commanders", "Turret"), true, 0, false)
+			local person =
+				score(1500, mob.taste.Human * pull("Commanders", "Human"), false, 0, false)
+			local tank =
+				score(1500, mob.taste.Unit * pull("Commanders", "Unit", true), false, 0, false)
+			assert(person < gun, `{mob.id} stops for a gun`)
+			assert(tank < gun, `{mob.id} does not mind who is driving`)
+			local core = score(900, mob.taste.Core * pull("City", "Core"), false, 0, false)
+			assert(core < score(150, mob.taste.Turret * pull("City", "Turret"), true, 0, false))
+			assert(pull("Guns", "Human") == 1 and pull(nil, "Core") == 1)
+		end
+	end
+	assert(BroodContract.IsOrder("City") and not BroodContract.IsOrder("Dance"))
 end)
 
 print(`\nSummary: {passed} passed, {failed} failed`)

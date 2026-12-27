@@ -11,19 +11,24 @@ local RunService = game:GetService("RunService")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local BlowRules = require(ReplicatedStorage.Shared.BlowRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
+local LooseCars = require(script.Parent.Parent.Effects.LooseCars)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local AirfieldScene = require(script.Parent.Parent.World.AirfieldScene)
 local HarbourScene = require(script.Parent.Parent.World.HarbourScene)
 local DeepScene = require(script.Parent.Parent.World.DeepScene)
 local DeepWater = require(script.Parent.Parent.World.DeepWater)
@@ -778,6 +783,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 			and hit.Normal.Y > 0.75
 			and WorldPlan.IsOpenCountry(hit.Position, 30)
 			and not WorldPlan.WildAt(x, z, 0)
+			and not WorldPlan.AirbaseAt(x, z, 0)
 			and not MoonRules.DomeAt(hit.Position)
 		then
 			local frame = CFrame.new(hit.Position)
@@ -938,7 +944,7 @@ end
 
 -- The camera is never further from what it follows than this, even behind a kaiju that is
 -- fully grown and looked at from as far away as the wheel goes.
-local LONGEST_VIEW = 320
+local LONGEST_VIEW = 390
 -- A tree this near the camera hides things a long way to either side.
 local IN_FACE = 45
 
@@ -1047,6 +1053,9 @@ wallParams.RespectCanCollide = true
 -- one of them goes.
 local TOPPLES_AT = 0.5
 local TOPPLE_SHARE = 0.6
+-- The same for a kaiju's wave of air, and how much weaker than the sea that is on a car.
+local SHOVE_TOPPLES_AT = 0.72
+local SHOVED_CAR = 0.62
 -- The highest point of a throw comes early: up in a rush, down at leisure.
 local PEAK = 0.3
 
@@ -1128,8 +1137,15 @@ function CityDecorController:_washStep(dt: number)
 	end
 end
 
--- The rush has got this far from the hole, and whatever it has reached goes with it.
-function CityDecorController:Wash(dome: FloodRules.Dome, breach: Vector3, rush: number)
+-- The rush has got this far from the hole, and whatever it has reached goes with it. The
+-- sea throws the cars about and then lifts them off the street; the air that leaves a dome
+-- on the moon takes every one of them along. `startedAt` is by the server's clock.
+function CityDecorController:Wash(
+	dome: FloodRules.Dome,
+	breach: Vector3,
+	rush: number,
+	startedAt: number
+)
 	local function hit(position: Vector3): number?
 		local distance = (position - breach).Magnitude
 		if distance > rush or not FloodRules.IsInside(dome, position) then
@@ -1153,16 +1169,31 @@ function CityDecorController:Wash(dome: FloodRules.Dome, breach: Vector3, rush: 
 			local push = FloodRules.Push(dome, breach, prop.position)
 			local part = prop.parts[1]
 			if prop.kind == "Car" then
-				if #washes >= MOST_WASHED or not part:IsA("MeshPart") then
+				if not part:IsA("MeshPart") then
+					continue
+				elseif dome.airless then
+					local isGone = LooseCars.Throw(part, dome, breach, function(place)
+						if place then
+							prop.position = place
+							prop.crushed = false
+						else
+							part:Destroy()
+						end
+					end)
+					if isGone then
+						prop.washed = true
+						prop.crushed = true
+					end
+					continue
+				elseif #washes >= MOST_WASHED then
 					continue
 				end
 				prop.washed = true
-				-- Out of a kaiju's reach until it has come to rest.
+				-- Out of a kaiju's reach, and up against the glass before long.
 				prop.crushed = true
-				washCar(part, prop.position.Y, push, strength, function(landed, place)
+				washCar(part, prop.position.Y, push, strength, function(landed)
 					prop.parts[1] = landed
-					prop.position = Vector3.new(place.X, prop.position.Y, place.Z)
-					prop.crushed = false
+					LooseCars.Float(landed, dome, startedAt)
 				end)
 			elseif prop.kind == "Tree" or prop.kind == "Lamp" then
 				prop.washed = true
@@ -1175,13 +1206,129 @@ function CityDecorController:Wash(dome: FloodRules.Dome, breach: Vector3, rush: 
 	for _, car in self._cars do
 		local position = car.part.Position
 		local strength = if car.wrecked or #washes >= MOST_WASHED then nil else hit(position)
-		if strength then
+		if not strength then
+			continue
+		elseif dome.airless then
+			local part = car.part
+			car.wrecked = LooseCars.Throw(part, dome, breach, function(place)
+				if not place then
+					part:Destroy()
+				end
+			end)
+		else
 			car.wrecked = true
 			washCar(
 				car.part,
 				position.Y - car.part.Size.Y / 2,
 				FloodRules.Push(dome, breach, position),
 				strength,
+				function(landed)
+					car.part = landed
+					LooseCars.Float(landed, dome, startedAt)
+				end
+			)
+		end
+	end
+end
+
+-- Streets that are only now being drawn, in a city whose dome went some time ago, and the
+-- odd car the rush missed: there is nothing left standing on the road there.
+function CityDecorController:_domeStep()
+	local region = Realm.Get()
+	if not WorldPlan.HasDomes(region) then
+		return
+	end
+	for _, city in WorldPlan.CitiesOf(region.id) do
+		local since = DeepWater.FloodedFor(city.cityId)
+		if not since or since < FloodRules.LeavingSeconds then
+			continue
+		end
+		local dome = WorldPlan.DomeOf(city)
+		for chunk in self._active do
+			if
+				((chunk.center - dome.center) * Vector3.new(1, 0, 1)).Magnitude
+				> dome.radius + chunk.reach
+			then
+				continue
+			end
+			for _, prop in chunk.props do
+				local part = prop.parts[1]
+				if
+					prop.kind ~= "Car"
+					or prop.crushed
+					or prop.washed
+					or not FloodRules.IsInside(dome, prop.position)
+				then
+					continue
+				end
+				prop.washed = true
+				prop.crushed = true
+				if dome.airless or not part:IsA("MeshPart") then
+					part:Destroy()
+				else
+					LooseCars.Float(part, dome, workspace:GetServerTimeNow() - since)
+				end
+			end
+		end
+	end
+end
+
+-- A kaiju's wave of air has just gone through here: every car in its way goes with it, and the
+-- trees and lamps nearest to it go over.
+function CityDecorController:Shove(center: Vector3, power: string)
+	local radius = ShoveRules.Radius(power)
+	for chunk in self._active do
+		if
+			#chunk.props == 0
+			or ((chunk.center - center) * Vector3.new(1, 0, 1)).Magnitude > radius + chunk.reach
+		then
+			continue
+		end
+		for _, prop in chunk.props do
+			local strength = if prop.crushed
+				then nil
+				else ShoveRules.Strength(power, center, prop.position)
+			if not strength then
+				continue
+			end
+			local part = prop.parts[1]
+			if prop.kind == "Car" then
+				if #washes >= MOST_WASHED or not part:IsA("MeshPart") then
+					continue
+				end
+				prop.crushed = true
+				washCar(
+					part,
+					prop.position.Y,
+					ShoveRules.Way(center, prop.position),
+					strength * SHOVED_CAR,
+					function(landed, place)
+						prop.parts[1] = landed
+						prop.position = Vector3.new(place.X, prop.position.Y, place.Z)
+						prop.crushed = false
+					end
+				)
+			elseif
+				(prop.kind == "Tree" or prop.kind == "Lamp")
+				and strength > SHOVE_TOPPLES_AT
+				and washRandom:NextNumber() < TOPPLE_SHARE
+			then
+				crushProp(prop, center)
+			end
+		end
+	end
+	for _, car in self._cars do
+		local position = car.part.Position
+		local strength = if car.wrecked or #washes >= MOST_WASHED
+			then nil
+			else ShoveRules.Strength(power, center, position)
+		if strength then
+			car.wrecked = true
+			washCar(
+				car.part,
+				position.Y - car.part.Size.Y / 2,
+				ShoveRules.Way(center, position),
+				strength * SHOVED_CAR,
 				function(landed)
 					car.part = landed
 				end
@@ -1365,6 +1512,34 @@ function crushProp(prop: Prop, giant: Vector3)
 	end
 end
 
+-- On ahead of a running kaiju and off to whichever side it is already on.
+local function onAndAside(offset: Vector3, way: Vector3): Vector3
+	local flat = offset * Vector3.new(1, 0, 1)
+	local side = flat - way * flat:Dot(way)
+	return (way + (if side.Magnitude > 0.5 then side.Unit else Vector3.zero) * 0.9).Unit
+end
+
+local function kickProp(prop: Prop, giant: Vector3, way: Vector3)
+	local part = prop.parts[1]
+	if not part:IsA("MeshPart") then
+		crushProp(prop, giant)
+		return
+	end
+	prop.crushed = true
+	Sfx.Play("Crunch", prop.position)
+	washCar(
+		part,
+		prop.position.Y,
+		onAndAside(prop.position - giant, way),
+		BlowRules.Ram.Car,
+		function(landed, place)
+			prop.parts[1] = landed
+			prop.position = Vector3.new(place.X, prop.position.Y, place.Z)
+			prop.crushed = false
+		end
+	)
+end
+
 function CityDecorController:_crushStep()
 	local character = KaijuLocator.Character()
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -1376,6 +1551,11 @@ function CityDecorController:_crushStep()
 		local overhead = not grounded and math.abs(rising) > OVERHEAD_SPEED
 		local scale = KaijuForm.Of(character).scale
 		local crush = CRUSH_RADIUS * scale
+		-- Running, it does not tread on cars: it sends them flying.
+		local pace = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		local runs = character:GetAttribute(KaijuSprint.Attribute) == true
+			and pace.Magnitude > KaijuSprint.Moving
+		local way = if runs then pace.Unit else nil
 		if WorldPlan.HasDomes(Realm.Get()) then
 			DeepScene.Trample(position)
 		end
@@ -1389,7 +1569,11 @@ function CityDecorController:_crushStep()
 				for _, prop in chunk.props do
 					if not prop.crushed then
 						local offset = (prop.position - position) * Vector3.new(1, 0, 1)
-						if offset.Magnitude < (prop.reach or crush) then
+						if offset.Magnitude >= (prop.reach or crush) then
+							continue
+						elseif way and prop.kind == "Car" and #washes < MOST_WASHED then
+							kickProp(prop, position, way)
+						else
 							crushProp(prop, position)
 						end
 					end
@@ -1404,6 +1588,19 @@ function CityDecorController:_crushStep()
 			then
 				car.wrecked = true
 				Sfx.Play("Crunch", car.part.Position)
+				if way and #washes < MOST_WASHED then
+					local at = car.part.Position
+					washCar(
+						car.part,
+						at.Y - car.part.Size.Y / 2,
+						onAndAside(at - position, way),
+						BlowRules.Ram.Car,
+						function(landed)
+							car.part = landed
+						end
+					)
+					continue
+				end
 				local bent = CrumpleVisual.Tread(car.part)
 				if bent then
 					car.part = bent
@@ -1974,6 +2171,7 @@ end
 function CityDecorController:ResetProps()
 	DeepScene.Reset()
 	table.clear(washes)
+	LooseCars.Clear()
 	-- Rebuild anything that was flattened last round.
 	for chunk in self._active do
 		local damaged = false
@@ -2027,6 +2225,7 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 	table.clear(self._queue)
 	table.clear(falls)
 	table.clear(washes)
+	LooseCars.Clear()
 	for chunk in self._active do
 		if chunk.model then
 			chunk.model:Destroy()
@@ -2117,6 +2316,11 @@ function CityDecorController:Start()
 		end,
 		plantTree = plantTree,
 	})
+	AirfieldScene.Plan({
+		addChunk = function(center, reach, range, build)
+			self:_addChunk(center, reach, range, build)
+		end,
+	})
 	self:_harbour()
 	self:_quarryChunk()
 	table.insert(
@@ -2144,8 +2348,10 @@ function CityDecorController:_step(dt: number, camera: Camera)
 	self:_trafficStep(dt, position)
 	self:_fallStep(dt)
 	self:_washStep(dt)
+	LooseCars.Step(dt)
 	self:_floatStep()
 	HarbourScene.Step(position)
+	AirfieldScene.Step(position)
 	KelpSway.Step(dt, position)
 	self._vehicleClock += dt
 	if self._vehicleClock > 0.06 then
@@ -2171,6 +2377,7 @@ function CityDecorController:_step(dt: number, camera: Camera)
 	if self._forestClock > 0.6 then
 		self._forestClock = 0
 		self:_updateForest(position)
+		self:_domeStep()
 	end
 end
 

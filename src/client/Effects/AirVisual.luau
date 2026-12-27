@@ -12,7 +12,7 @@ local Sfx = require(script.Parent.Sfx)
 
 local FROST = Color3.fromRGB(232, 242, 255)
 local DUST = Color3.fromRGB(196, 196, 204)
-local PLUME_SECONDS = 4.6
+local PLUME_SECONDS = 6.4
 local GUST_SECONDS = 0.1
 local FLAT = Vector3.new(1, 0, 1)
 
@@ -49,9 +49,9 @@ function AirVisual.Begin(dome: FloodRules.Dome, breach: Vector3): Leak
 	plume.LightEmission = 0.25
 	plume.Rate = if game:GetService("Players").LocalPlayer:GetAttribute("ReducedEffects")
 			== true
-		then 24
-		else 70
-	plume.Speed = NumberRange.new(170, 260)
+		then 30
+		else 95
+	plume.Speed = NumberRange.new(210, 340)
 	plume.SpreadAngle = Vector2.new(13, 13)
 	plume.Lifetime = NumberRange.new(1, 1.8)
 	plume.Rotation = NumberRange.new(0, 360)
@@ -64,7 +64,7 @@ function AirVisual.Begin(dome: FloodRules.Dome, breach: Vector3): Leak
 	})
 	plume.Parent = part
 	part.Parent = workspace
-	CameraShake.AddAt(breach, 0.9, 700)
+	CameraShake.AddAt(breach, 1.15, 850)
 	return {
 		dome = dome,
 		breach = breach,
@@ -96,7 +96,7 @@ function AirVisual.Step(leak: Leak, seconds: number): boolean
 	if leak.sound then
 		leak.sound:SetVolume(left)
 	end
-	if seconds < FloodRules.RushSeconds and seconds - leak.gustAt > GUST_SECONDS then
+	if seconds < FloodRules.LeavingSeconds and seconds - leak.gustAt > GUST_SECONDS then
 		leak.gustAt = seconds
 		-- Street dust, streaming for the hole from as far in as it has begun to pull.
 		local back = FloodRules.Rush(leak.dome, seconds) * leak.random:NextNumber(0.25, 1)

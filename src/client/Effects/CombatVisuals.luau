@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local CameraShake = require(script.Parent.CameraShake)
+local BlowRules = require(ReplicatedStorage.Shared.BlowRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.DustPool)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
@@ -18,6 +19,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
 local Sfx = require(script.Parent.Sfx)
+local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 
 -- assets/sky/sea_sky.py
 local STREAKS = "rbxassetid://111704995833487"
@@ -27,6 +29,8 @@ local CombatVisuals = {}
 -- One right by the camera is a wall of light with an edge to it, so it may not take up more
 -- of the view than this.
 local FLASH_SHARE = 0.1
+-- What a shove drives before it.
+local AIR, DUST = Color3.fromRGB(236, 240, 246), Color3.fromRGB(186, 176, 160)
 
 function CombatVisuals.Flash(position: Vector3, color: Color3, size: number)
 	local camera = workspace.CurrentCamera
@@ -113,7 +117,16 @@ function CombatVisuals.Charge(character: Model?)
 	CombatVisuals.Wake(character, rootPart)
 end
 
-function CombatVisuals.SmashImpact(character: Model?, position: Vector3, hit: boolean)
+function CombatVisuals.SmashImpact(
+	character: Model?,
+	position: Vector3,
+	hit: boolean,
+	-- Which blow of the row it was (BlowRules).
+	blow: string?
+)
+	if blow == "Finish" then
+		CombatVisuals.Finish(character, position)
+	end
 	Sfx.Play(if hit then "SmashHit" else "SmashMiss", position)
 	local growth = KaijuGrowth.Size(character)
 	if KaijuGrowth.Has(character, KaijuGrowth.Smash) then
@@ -503,6 +516,53 @@ function CombatVisuals.Shockring(position: Vector3, radius: number, color: Color
 	end)
 end
 
+-- The wave of air after a big area attack: a wall of dust that runs out along the ground, as
+-- far as it throws things.
+function CombatVisuals.Shove(character: Model?, center: Vector3, power: string)
+	local radius = ShoveRules.Radius(power)
+	local ground = groundAt(center.X, center.Z, center.Y)
+	local foot = if ground then ground.Position else center
+	local accent = KaijuForm.Of(character).accent
+	CombatVisuals.Shockring(foot + Vector3.new(0, 3, 0), radius, AIR)
+	task.delay(
+		0.07,
+		CombatVisuals.Shockring,
+		foot + Vector3.new(0, 16, 0),
+		radius * 0.86,
+		accent:Lerp(AIR, 0.5)
+	)
+	CameraShake.AddAt(foot, 0.7, radius * 2.4)
+	local waves, count = 3, if reducedEffects() then 5 else 11
+	local random = Random.new()
+	for wave = 1, waves do
+		-- Along with the ring, which slows down on its way out.
+		local out = radius * (0.28 + 0.62 * wave / waves)
+		task.delay(0.05 + 0.16 * (wave - 1), function()
+			for index = 1, count do
+				local heading = (index + wave * 0.5 + random:NextNumber(-0.2, 0.2))
+					/ count
+					* math.pi
+					* 2
+				local spot = groundAt(
+					center.X + math.cos(heading) * out,
+					center.Z + math.sin(heading) * out,
+					center.Y
+				)
+				if spot then
+					DustPool.Burst(spot, {
+						count = 5,
+						size = 17,
+						speed = 46,
+						lifetime = 1.1,
+						color = DUST,
+						area = Vector3.new(16, 3, 16),
+					})
+				end
+			end
+		end)
+	end
+end
+
 -- Where something is about to land: a red ring on the ground that closes in.
 function CombatVisuals.DangerRing(position: Vector3, radius: number, seconds: number)
 	local params = RaycastParams.new()
@@ -605,6 +665,51 @@ function CombatVisuals.GroundShock(character: Model?, position: Vector3)
 	CameraShake.AddAt(at, 0.4, 320)
 	fling(at + Vector3.new(0, 2, 0), 9, 62, 3, Color3.fromRGB(116, 98, 82))
 	throwSlabs(at, radius, if reducedEffects() then 5 else 10, 13)
+end
+
+-- Both fists at once: the street jumps round them.
+function CombatVisuals.Finish(character: Model?, position: Vector3)
+	local ground = groundAt(position.X, position.Z, position.Y)
+	local at = if ground then ground.Position else position
+	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), 44, KaijuForm.Of(character).accent)
+	Sfx.Play("BoulderHit", at)
+	fling(at + Vector3.new(0, 2, 0), 7, 54, 2.6, Color3.fromRGB(116, 98, 82), nil, 78)
+	throwSlabs(at, 36, if reducedEffects() then 4 else 7, 11)
+end
+
+-- The end of a jump, with everything it weighs. The wave of air goes out after it (Shove).
+function CombatVisuals.Slam(character: Model?, position: Vector3)
+	local accent = KaijuForm.Of(character).accent
+	local ground = groundAt(position.X, position.Z, position.Y)
+	local at = if ground then ground.Position else position
+	local radius = BlowRules.Slam.Ring.radius
+	Sfx.Play("Quake", at)
+	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), radius, accent)
+	CombatVisuals.Flash(at + Vector3.new(0, 6, 0), accent, 12)
+	fling(at + Vector3.new(0, 2, 0), 16, 74, 3.4, Color3.fromRGB(116, 98, 82), nil, 104)
+	throwSlabs(at, radius, if reducedEffects() then 6 else 14, 17)
+	CameraShake.AddAt(at, 0.7, 520)
+	DustPool.Burst(CFrame.new(at + Vector3.new(0, 2, 0)), {
+		count = 30,
+		size = 20,
+		speed = 62,
+		lifetime = 2.2,
+		color = DUST,
+		area = Vector3.new(24, 2, 24),
+		spread = 75,
+		opacity = 0.6,
+	})
+end
+
+-- It has run into a vehicle, which leaves in a shower of sparks.
+function CombatVisuals.Ram(character: Model?, from: Vector3, at: Vector3)
+	Sfx.Play("Crunch", at)
+	Sfx.Play("BoulderHit", at)
+	local hit = from:Lerp(at, 0.7) * Vector3.new(1, 0, 1) + Vector3.new(0, at.Y + 5, 0)
+	CombatVisuals.Sparks(hit, Color3.fromRGB(255, 196, 96), 26, 62)
+	CombatVisuals.Flash(hit, Color3.fromRGB(255, 220, 160), 7)
+	CombatVisuals.Shockring(hit, 20, KaijuForm.Of(character).accent)
+	CameraShake.AddAt(at, 0.4, 260)
 end
 
 local CRACK_CLIMB = 24
@@ -955,6 +1060,13 @@ function CombatVisuals.Zap(origin: Vector3, target: Vector3, color: Color3)
 	CombatVisuals.Flash(target, color, 3.5)
 end
 
+-- One that hurts nobody and makes no noise: something broken, still trying to work.
+function CombatVisuals.Arc(from: Vector3, to: Vector3, color: Color3, thickness: number)
+	crookedBolt(from, to, color, thickness, 7, 0.22)
+	CombatVisuals.Flash(from, color, thickness * 5)
+	CombatVisuals.Flash(to, color, thickness * 5)
+end
+
 -- What an attack sends up out of the ground, high enough to reach something flying over
 -- it: a bolt for Brontide, burning rock for Tecton, a spout of water for Maelgrim.
 -- A power station letting go of everything it held: it blows, and bolts jump from it to
@@ -1294,7 +1406,7 @@ function CombatVisuals.Boulder(
 	lock: Model?,
 	lead: Vector3?
 )
-	local path = Homing.After(lock, lead, target, seconds)
+	local path = Homing.After(lock, lead, target, seconds, "Rocks")
 	local rocks = if character then hovering[character] else nil
 	if rocks then
 		-- The one nearest the hand is the one it throws.
@@ -1518,14 +1630,106 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	Debris:AddItem(sign, 2.7)
 end
 
+-- What only one commander in a round can have. Nothing else fires like any of them.
+local RAIL, STORM, RAY =
+	Color3.fromRGB(150, 220, 255), Color3.fromRGB(70, 255, 196), Color3.fromRGB(176, 84, 255)
+
+-- Two rails of light with a ring at every so many studs, all the way through the city.
+local function railShot(origin: Vector3, target: Vector3, hit: boolean)
+	local delta = target - origin
+	if delta.Magnitude < 0.5 then
+		return
+	end
+	Sfx.Play("Railgun", origin)
+	local along = CFrame.lookAt(origin, target)
+	for _, width in { 1.1, 0.35 } do
+		local streak = effectPart(
+			"RailStreak",
+			Vector3.new(width, width, delta.Magnitude),
+			if width > 1 then RAIL else Color3.new(1, 1, 1),
+			Enum.Material.Neon
+		)
+		streak.CFrame = along * CFrame.new(0, 0, -delta.Magnitude / 2)
+		streak.Transparency = if width > 1 then 0.35 else 0
+		TweenService:Create(
+			streak,
+			TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Transparency = 1, Size = Vector3.new(0.05, 0.05, delta.Magnitude) }
+		):Play()
+		Debris:AddItem(streak, 0.6)
+	end
+	local rings = if reducedEffects() then 3 else 9
+	for index = 1, rings do
+		local ring = effectPart("RailRing", Vector3.one, RAIL, Enum.Material.Neon)
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Size = Vector3.new(0.12, 1, 1)
+		ring.Transparency = 0.45
+		ring.CFrame = along
+			* CFrame.new(0, 0, -math.min(delta.Magnitude, 200) * (index - 0.5) / rings)
+			* CFrame.Angles(0, math.pi / 2, 0)
+		TweenService:Create(
+			ring,
+			TweenInfo.new(0.35 + index * 0.03, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Transparency = 1, Size = Vector3.new(0.05, 7, 7) }
+		):Play()
+		Debris:AddItem(ring, 0.8)
+	end
+	CombatVisuals.Flash(target, RAIL, if hit then 6 else 3)
+end
+
+-- A short bolt that flies there rather than being there at once.
+local function rayShot(origin: Vector3, target: Vector3, hit: boolean)
+	local delta = target - origin
+	if delta.Magnitude < 0.5 then
+		return
+	end
+	Sfx.Play("RayGun", origin)
+	local bolt = effectPart("RayBolt", Vector3.new(0.7, 0.7, 7), RAY, Enum.Material.Neon)
+	local along = CFrame.lookAt(origin, target)
+	bolt.CFrame = along * CFrame.new(0, 0, -3)
+	local seconds = math.clamp(delta.Magnitude / 1100, 0.04, 0.3)
+	local flight = TweenService:Create(
+		bolt,
+		TweenInfo.new(seconds, Enum.EasingStyle.Linear),
+		{ CFrame = along * CFrame.new(0, 0, -delta.Magnitude) }
+	)
+	flight.Completed:Once(function()
+		bolt:Destroy()
+		CombatVisuals.Flash(target, RAY, if hit then 2.6 else 1)
+	end)
+	flight:Play()
+	Debris:AddItem(bolt, seconds + 0.2)
+end
+
 function CombatVisuals.CommanderShot(
 	weaponId: string?,
 	origin: Vector3,
 	target: Vector3,
-	hit: boolean
+	hit: boolean,
+	chain: { Vector3 }?
 )
 	if weaponId == "Launcher" then
 		-- The rocket is drawn by whoever draws all the missiles.
+		return
+	elseif weaponId == "Railgun" then
+		railShot(origin, target, hit)
+		return
+	elseif weaponId == "RayGun" then
+		rayShot(origin, target, hit)
+		return
+	elseif weaponId == "Trident" then
+		Sfx.Play("Trident", origin)
+		crookedBolt(origin, target, STORM, 1.1, 7, 0.28)
+		CombatVisuals.Flash(target, STORM, if hit then 4.5 else 2)
+		local from = target
+		for index, onward in chain or {} do
+			local start = from
+			task.delay(index * 0.07, function()
+				crookedBolt(start, onward, STORM, 0.8, 4, 0.26)
+				CombatVisuals.Flash(onward, STORM, 4)
+			end)
+			from = onward
+		end
 		return
 	elseif weaponId ~= "Longshot" then
 		CombatVisuals.BlasterShot(origin, target, hit)

@@ -291,6 +291,32 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 	end
 end)
 
+test("the slam is taught in a town and running on the way to one", function()
+	local known =
+		{ hasBroken = true, hasUsedSpecial = true, hasUsedPower = true, hasCharged = true }
+	local function at(change: any): any
+		local state = table.clone(known) :: any
+		state.hasSlammed, state.hasRun = false, false
+		for key, value in change do
+			state[key] = value
+		end
+		return kaiju(state)
+	end
+	for input, jump in { Touch = "JUMP", Keyboard = "SPACE", Gamepad = "A", PlayStation = "CROSS" } do
+		local slam = GuideRules.Kaiju(at({ input = input, settlementDistance = 20 }))
+		assert(slam.id == "slam" and slam.detail:find(jump, 1, true), slam.detail)
+		assert(#slam.detail <= 82, slam.detail)
+		local run = GuideRules.Kaiju(at({ input = input, settlementDistance = 400 }))
+		assert(run.id == "run" and #run.detail <= 104, run.detail)
+	end
+	local taught = GuideRules.Kaiju(at({ settlementDistance = 20, hasSlammed = true }))
+	assert(taught.id ~= "slam" and taught.id ~= "run", taught.id)
+	local ran = GuideRules.Kaiju(at({ settlementDistance = 400, hasRun = true }))
+	assert(ran.id ~= "run", ran.id)
+	assert(GuideRules.IsKaijuStepDone("slam", at({ hasSlammed = true })), "ticked off")
+	assert(not GuideRules.IsKaijuStepDone("run", at({})), "not yet")
+end)
+
 test("no input is told to press another input's buttons", function()
 	for _, input in { "Touch", "Gamepad", "PlayStation" } do
 		for _, state in
@@ -399,12 +425,12 @@ test("a lesson the player ignores gives way once a core is down", function()
 end)
 
 test("a badly hurt kaiju is told to back off, unless the core will heal it", function()
-	local hurt = { hasBroken = true, health = 0.2, canRest = true, coreDistance = 250 }
-	assert(GuideRules.Kaiju(kaiju(hurt)).id == "rest", "back off")
+	local hurt = { hasBroken = true, health = 0.2, coreDistance = 250 } :: any
+	assert(GuideRules.Kaiju(kaiju(hurt)).title == "GET OUT OF THE CITY", "back off")
+	hurt.isAway, hurt.coreDistance = true, 900
+	assert(GuideRules.Kaiju(kaiju(hurt)).title == "GETTING STRONGER", "and stay there a while")
 	hurt.coreDistance = 60
 	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "the core heals it")
-	hurt.coreDistance, hurt.canRest = 250, false
-	assert(GuideRules.Kaiju(kaiju(hurt)).id == "core", "no resting against people")
 end)
 
 test("a commander far away while the core is hit is told to go back first", function()
@@ -539,7 +565,7 @@ test("standing on a boundary does not swap two steps back and forth", function()
 	assert(GuideRules.Kaiju(kaiju(town)).id == "walk", "not in town yet")
 	town.current = "smash"
 	assert(GuideRules.Kaiju(kaiju(town)).id == "smash", "a step back from the houses")
-	local hurt = { hasBroken = true, health = 0.42, canRest = true, coreDistance = 900 }
+	local hurt = { hasBroken = true, health = 0.42, coreDistance = 900 } :: any
 	assert(GuideRules.Kaiju(kaiju(hurt)).id ~= "rest", "not badly hurt")
 	hurt.current = "rest"
 	assert(GuideRules.Kaiju(kaiju(hurt)).id == "rest", "rests until it is worth going back")
@@ -569,8 +595,6 @@ test("losing makes the computer easier, winning harder, within limits", function
 	assert(SoloTuning.HeadStart(level) == 0, "no head start for a strong player")
 	assert(SoloTuning.RaidSeconds(level) >= 60, "and still time to get ready")
 	assert(SoloTuning.Mobilised(0) < 1 and SoloTuning.Mobilised(300) == 1, "cities wake up")
-	assert(SoloTuning.Rest(0) == 0, "no healing under fire")
-	assert(SoloTuning.Rest(SoloTuning.RestAfter) > 0, "heals after a pause")
 	assert(SoloTuning.Clamp(0 / 0) == SoloTuning.First, "not a number")
 end)
 

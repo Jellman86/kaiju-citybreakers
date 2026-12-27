@@ -443,6 +443,7 @@ def scan_file(path: Path, rel: str) -> list[tuple[int, str, bool]]:
                     "LocalSupplies", "LocalAirstrikes", "LocalHorizon", "CaptureMarkers",
                     "EvolveName", "EvolveGlow", "BombMark", "LaserDot", "PlayPad",
                     "PlaySign", "ScopeSign", "BattleScreen", "TutorialButton", "ViewScope",
+                    "Stars", "Star", "Trophy", "Power", "Boom", "Drop", "Paint", "Plate", "Person",
                     "ConsolePrompt", "PromptAnchor", "ZoneName", "HealthPlate",
                 }:
                     continue

@@ -41,6 +41,8 @@ Look.Color = table.freeze({
 	Purple = rgb(164, 91, 255),
 	-- Marks a wild place, and whatever sends anybody to one.
 	Wild = rgb(112, 236, 140),
+	-- And one where something waits for whoever is first.
+	Treasure = rgb(255, 184, 44),
 })
 local C = Look.Color
 

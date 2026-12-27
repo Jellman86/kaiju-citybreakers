@@ -7,6 +7,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
 local WorldPlan = require("./support/plan")()
+local Vector3 = roblox.Vector3
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -118,7 +119,15 @@ test("three wild places on each map, in the open and off the roads", function()
 	for _, region in WorldPlan.Regions do
 		local places = WorldPlan.WildPlacesOf(region.id)
 		assert(#places == 3, `{#places} on {region.id}`)
-		for _, place in places do
+		local treasures = WorldPlan.TreasuresOf(region.id)
+		assert(#treasures == 2, `{#treasures} treasures on {region.id}`)
+		assert(treasures[1].prize ~= treasures[2].prize, `{region.id}: the same prize twice`)
+		table.move(treasures, 1, 2, 4, places)
+		for index, place in places do
+			for other = 1, index - 1 do
+				local apart = flat(places[other].center, place.center)
+				assert(apart > 700, `{place.id} is {apart} from {places[other].id}`)
+			end
 			local at = place.center
 			assert(WorldPlan.RegionAt(at.X).id == region.id, `{place.id} is on the other map`)
 			assert(WorldPlan.CoastDistance(at.X, at.Z) > 300, `{place.id} is by the edge`)
@@ -142,6 +151,85 @@ test("three wild places on each map, in the open and off the roads", function()
 				if city.region == region.id then
 					local away = flat(city.center, at)
 					assert(away > 900, `{place.id} is {away} from {city.cityId}`)
+				end
+			end
+		end
+	end
+end)
+
+test("every city has an airbase on level ground of its own", function()
+	for _, city in plan.cities do
+		local base = WorldPlan.AirbaseOf(city.cityId) :: any
+		assert(base, `{city.cityId} has none`)
+		assert(base.region == city.region, `{city.cityId}: on the wrong map`)
+		local at = base.center
+		assert(flat(at, city.center) - base.flat > city.radius * 1.1, `{city.cityId}: in the city`)
+		assert(WorldPlan.CoastDistance(at.X, at.Z) > base.flat + 60, `{city.cityId}: in the sea`)
+		assert(WorldPlan.IsOpenCountry(at, base.flat * 0.55), `{city.cityId}: in a town`)
+		if city.region == "island" then
+			assert(WorldPlan.RiverDistance(at.X, at.Z) > base.flat + 60, `{city.cityId}: river`)
+		end
+		local nearest = math.huge
+		for _, highway in plan.highways do
+			for _, point in highway.points do
+				nearest = math.min(nearest, flat(point.position, at))
+			end
+		end
+		assert(nearest > base.flat + 24, `{city.cityId}: {nearest} from a road`)
+		for _, place in WorldPlan.WildPlaces do
+			assert(flat(place.center, at) > place.flat + base.flat, `{city.cityId}: {place.id}`)
+		end
+		for _, lair in WorldPlan.Lairs do
+			if lair.region == city.region then
+				local away = WorldPlan.LairReach(lair, at.X, at.Z)
+				assert(away > lair.rimRadius + base.flat, `{city.cityId}: {away} from {lair.id}`)
+			end
+		end
+		local steepest = 0
+		for turn = 0, 35 do
+			local angle = turn / 36 * math.pi * 2
+			local before = at.Y
+			for distance = 0, base.clear, 12 do
+				local x = at.X + math.cos(angle) * distance
+				local z = at.Z + math.sin(angle) * distance
+				local height = WorldPlan.BaseHeight(x, z)
+				if distance <= base.flat then
+					assert(math.abs(height - at.Y) < 0.6, `{city.cityId}: {height - at.Y} off`)
+				end
+				steepest = math.max(steepest, math.abs(height - before) / 12)
+				before = height
+			end
+		end
+		print(`        {city.cityId}: {math.round(nearest)} from a road, bank {steepest}`)
+		for _, id in { base.hangar, base.tower } do
+			local building = plan.buildingById[id]
+			assert(building and building.cityId == city.cityId, `{id} is missing`)
+			local reach = Vector3.new(building.size.X, 0, building.size.Z).Magnitude / 2
+			assert(
+				flat(building.cframe.Position, at) + reach < base.flat + 10,
+				`{id}: off the level`
+			)
+			if city.region ~= "island" then
+				local dome = WorldPlan.DomeOf(city)
+				local gap = flat(building.cframe.Position, dome.center) - reach - dome.radius
+				assert(gap > 30, `{id}: {gap} from the glass`)
+			end
+		end
+	end
+end)
+
+test("the ground of cities and towns is as level as it was", function()
+	for _, group in { plan.cities, plan.towns } do
+		for _, city in group do
+			for turn = 0, 23 do
+				local angle = turn / 24 * math.pi * 2
+				for share = 0, 1.05, 0.15 do
+					local x = city.center.X + math.cos(angle) * city.radius * share
+					local z = city.center.Z + math.sin(angle) * city.radius * share
+					local off = WorldPlan.BaseHeight(x, z) - city.center.Y
+					local wet = WorldPlan.CoastDistance(x, z) < 90
+						or (city.region == "island" and WorldPlan.RiverDistance(x, z) < 190)
+					assert(wet or math.abs(off) < 0.9, `{city.cityId}: {off} at {share}`)
 				end
 			end
 		end

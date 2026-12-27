@@ -515,6 +515,15 @@ function ActionPad.SetWait(self: Pad, id: string, seconds: number)
 	)
 end
 
+-- How full the touch button is, for something that runs out instead of making you wait.
+function ActionPad.SetLevel(self: Pad, id: string, share: number)
+	local entry = self._byId[id]
+	local drawn = entry and entry.drawn
+	if drawn then
+		drawn.level.Set(share, drawn.color, drawn.color:Lerp(Look.Color.Ink, WAITING))
+	end
+end
+
 -- A hidden action still belongs to the pad but cannot be used and is not shown.
 function ActionPad.SetEnabled(self: Pad, id: string, enabled: boolean)
 	local entry = self._byId[id]

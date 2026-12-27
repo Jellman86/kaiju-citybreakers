@@ -17,15 +17,18 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
-local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local OrderSwitch = require(script.Parent.Parent.OrderSwitch)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local WorksRules = require(ReplicatedStorage.Shared.WorksRules)
 
 local C, Face = Look.Color, Look.Face
 
@@ -50,6 +53,9 @@ local WEAPON_ICONS: { [string]: string } = table.freeze({
 	Blaster = "Fire",
 	Longshot = "Look",
 	Launcher = "Rocket",
+	Railgun = "Beam",
+	Trident = "Pulse",
+	RayGun = "Star",
 	Designator = "Strike",
 })
 
@@ -70,6 +76,11 @@ local TABS = {
 	{ page = PAGE.Units, title = "UNITS" },
 	{ page = PAGE.Drive, title = "DRIVE" },
 	{ page = PAGE.Gear, title = "WEAPONS" },
+}
+
+local ORDERS: { OrderSwitch.Choice } = {
+	{ id = UnitContract.Order.Defend, label = "GUARD", icon = "Shield" },
+	{ id = UnitContract.Order.Strike, label = "ATTACK", icon = "Claw" },
 }
 
 local player = Players.LocalPlayer
@@ -101,13 +112,12 @@ function UnitShopController.new(remote: RemoteEvent, roundController: any)
 		_remote = remote,
 		_roundController = roundController,
 		_gui = nil :: ScreenGui?,
-		_chip = nil :: TextButton?,
+		_switch = nil :: OrderSwitch.Switch?,
 		_panel = nil :: Frame?,
 		_title = nil :: TextLabel?,
 		_points = nil :: TextLabel?,
 		_footer = nil :: TextLabel?,
 		_tabs = {} :: { [string]: { button: TextButton, skin: Look.Skin } },
-		_chipSkin = nil :: Look.Skin?,
 		_rows = {} :: { Row },
 		_page = PAGE.Units :: string,
 		_pad = nil :: any,
@@ -188,13 +198,11 @@ function UnitShopController:_send(payload: { [string]: any })
 	self._remote:FireServer(payload)
 end
 
-function UnitShopController:_toggleOrder()
-	self:_send({
-		action = UnitContract.Action.Order,
-		order = if order() == UnitContract.Order.Strike
-			then UnitContract.Order.Defend
-			else UnitContract.Order.Strike,
-	})
+function UnitShopController:_giveOrder(id: string)
+	if id ~= order() then
+		Sfx.Play("Click")
+		self:_send({ action = UnitContract.Action.Order, order = id })
+	end
 end
 
 function UnitShopController:_setOpen(open: boolean, page: string?)
@@ -235,6 +243,15 @@ end
 
 -- What each page has on it --------------------------------------------------
 
+-- What the line is doing about this kind of unit, if it is on it.
+local function onTheLine(shop: Instance, unitId: string): string?
+	if shop:GetAttribute(WorksRules.Attribute.Making) ~= unitId then
+		return nil
+	end
+	local left = number(shop, WorksRules.Attribute.By, 0) - workspace:GetServerTimeNow()
+	return `Being built now. {math.max(0, math.ceil(left))}s to go`
+end
+
 function UnitShopController:_unitOffers(shop: Instance): { Offer }
 	local balance = points()
 	local tier = number(shop, SHOP.Tier, 1)
@@ -250,7 +267,7 @@ function UnitShopController:_unitOffers(shop: Instance): { Offer }
 		table.insert(offers, {
 			title = UnitContract.Label(unit, MapRoster.InPlay().id),
 			icon = unitIcon(unitId),
-			note = UnitContract.Role(unit, MapRoster.InPlay().id),
+			note = onTheLine(shop, unitId) or UnitContract.Role(unit, MapRoster.InPlay().id),
 			button = if problem then `{unit.cost}\n{problem}` else `BUY\n{unit.cost}`,
 			ready = problem == nil,
 			press = function()
@@ -297,13 +314,14 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 			icon = unitIcon(unitId),
 			note = if free > 0
 				then `{free} of yours {if free == 1 then "is" else "are"} ready. Jump straight in.`
+				elseif onTheLine(shop, unitId) then onTheLine(shop, unitId) :: string
 				elseif owned > 0 then "Yours is taken or still being built"
 				elseif unit.tier > tier then `Upgrade the factory to tier {unit.tier} first`
-				else "Buy one and take it out yourself",
+				else "Have one built and take it out yourself",
 			button = if free > 0
 				then "GET IN"
 				elseif problem then `{unit.cost}\n{problem}`
-				else `BUY + GET IN\n{unit.cost}`,
+				else `BUILD MINE\n{unit.cost}`,
 			ready = problem == nil,
 			press = function()
 				self:_send({
@@ -324,6 +342,9 @@ function UnitShopController:_weaponOffers(): { Offer }
 	for _, weapon in WeaponContract.Order do
 		local inHand = WeaponContract.Equipped(player).id == weapon.id
 		local owned = WeaponContract.Owns(player, weapon.id)
+		if weapon.isTreasure and not owned then
+			continue
+		end
 		local short = weapon.cost - balance
 		table.insert(offers, {
 			title = weapon.label,
@@ -363,33 +384,52 @@ end
 
 -- Drawing -------------------------------------------------------------------
 
-function UnitShopController:_refreshChip(shop: Instance?)
-	local chip = self._chip :: TextButton
+-- How many of this factory's units are shooting at something as we speak.
+local function fighting(shop: Instance): number
+	local count = 0
+	local own = shop:GetAttribute(FactoryContract.Attribute.Id)
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		if
+			vehicle:GetAttribute(VehicleContract.Attribute.FactoryId) == own
+			and vehicle:GetAttribute(VehicleContract.Attribute.State)
+				== VehicleContract.State.Engaging
+		then
+			count += 1
+		end
+	end
+	return count
+end
+
+function UnitShopController:_refreshOrders(shop: Instance?)
+	local switch = self._switch :: OrderSwitch.Switch
 	local working = shop ~= nil and shop:GetAttribute(SHOP.Open) == true
 	local units = if shop then number(shop, SHOP.Units, 0) else 0
-	chip.Visible = working and units > 0
+	local shown = working and units > 0
 	local strike = order() == UnitContract.Order.Strike
 	if self._pad then
-		self._pad:SetEnabled("orders", chip.Visible)
-		self._pad:SetLabel("orders", if strike then "UNITS: GUARD" else "UNITS: ATTACK")
+		self._pad:SetEnabled("orders", shown)
+		self._pad:SetLabel("orders", if strike then "CALL UNITS HOME" else "SEND UNITS TO ATTACK")
 	end
-	if not shop or not chip.Visible then
+	if not shop or not shown then
+		switch.Set(nil)
 		return
 	end
 	local device = Buttons.Device()
-	local tier = number(shop, SHOP.Tier, 1)
-	local press = if device == "Touch"
-		then "TAP"
-		else Buttons.Name(if device == "Gamepad" then KEY.DPadDown else KEY.G)
-	chip.Text = `{units}/{UnitContract.Capacity[tier]} UNITS {if strike
-		then "ATTACKING"
-		else "GUARDING"}\n{press}: SEND TO {if strike then "GUARD" else "ATTACK"}`
-	(self._chipSkin :: Look.Skin).Tint(if strike then C.Yellow else C.White)
+	local busy = fighting(shop)
+	switch.Set({
+		heading = if busy > 0
+			then `{units} UNITS, {busy} FIGHTING NOW`
+			elseif strike then `{units} UNITS HUNTING THE KAIJU`
+			else `{units} UNITS GUARDING THE CITY`,
+		choices = ORDERS,
+		current = order(),
+		key = if device == "Touch" then nil elseif device == "Gamepad" then KEY.DPadDown else KEY.G,
+	})
 end
 
 function UnitShopController:_refresh()
 	local shop = myShop()
-	self:_refreshChip(shop)
+	self:_refreshOrders(shop)
 	if not self._open then
 		return
 	end
@@ -458,33 +498,9 @@ function UnitShopController:_press(index: number)
 end
 
 function UnitShopController:_build(gui: ScreenGui)
-	local chip = Instance.new("TextButton")
-	chip.Name = "UnitOrders"
-	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Size = UDim2.fromOffset(172, 52)
-	chip.FontFace = Face.Plate
-	chip.TextSize = 16
-	chip.TextColor3 = C.Ink
-	chip.Parent = gui
-	-- A controller's button names are the longest.
-	chip.TextWrapped = false
-	chip.AutomaticSize = Enum.AutomaticSize.X
-	local margin = Instance.new("UIPadding")
-	margin.PaddingLeft = UDim.new(0, 18)
-	margin.PaddingRight = UDim.new(0, 18)
-	margin.Parent = chip
-	self._chipSkin = Look.Dress(chip, "Plate", C.White)
-	chip.Visible = false
-	HudScale.Attach(chip, 0.75)
-	HudScale.Bind(chip, function()
-		-- To the left of the minimap, which shrinks on a phone.
-		chip.Position = UDim2.new(1, -22 - math.round(148 * HudScale.Get(0.6)), 0, 60)
+	self._switch = OrderSwitch.New(gui, function(id)
+		self:_giveOrder(id)
 	end)
-	chip.Activated:Connect(function()
-		self:_toggleOrder()
-	end)
-	self._chip = chip
-	MarkerLayer.KeepClear(chip)
 
 	local panel = Instance.new("Frame")
 	panel.Name = "UnitShop"
@@ -603,11 +619,11 @@ function UnitShopController:_syncPad()
 		local actions: { ActionPad.Action } = {
 			{
 				id = "orders",
-				label = "UNITS: ATTACK",
+				label = "SEND UNITS TO ATTACK",
 				keys = { KEY.G },
 				pad = { KEY.DPadDown },
 				pressed = function()
-					self:_toggleOrder()
+					self:_giveOrder(OrderSwitch.Next(ORDERS, order()))
 				end,
 			},
 		}

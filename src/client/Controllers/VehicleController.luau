@@ -15,6 +15,10 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 
 local FIRE_REQUEST_SECONDS = 0.15
+-- How far from the sights it has to be sent, and for how long, before a gunship whose guns
+-- have been quiet turns its nose the way it flies.
+local LEAVING = -0.55
+local LEAVING_SECONDS, QUIET_SECONDS = 0.5, 2.5
 local KEY = Enum.KeyCode
 local player = Players.LocalPlayer
 
@@ -47,6 +51,8 @@ function VehicleController.new(vehicleControlRemote: RemoteEvent, aimController:
 	self._flying = false
 	self._reversing = false
 	self._missileAt = -math.huge
+	self._leftAt = 0
+	self._turnedAway = false
 	self._attributeConnection = nil :: RBXScriptConnection?
 	self._tagAddedConnection = nil :: RBXScriptConnection?
 	self._tagRemovedConnection = nil :: RBXScriptConnection?
@@ -63,6 +69,25 @@ function VehicleController:_isDriving(): boolean
 		and self._vehicle:GetAttribute(VehicleContract.Attribute.DriverUserId) == player.UserId
 end
 
+-- Where a gunship points. Its nose is on the sights, so it can circle something and shoot
+-- all the while. Sent away from what it looks at with its guns quiet, it turns round and
+-- flies off nose first; the first shot brings the nose back.
+function VehicleController:_nose(way: Vector3): Vector3
+	local aim = self._aimController:GetAimDirection()
+	local flat = aim * Vector3.new(1, 0, 1)
+	local leaves = way.Magnitude > 0.35
+		and flat.Magnitude > 0.05
+		and way.Unit:Dot(flat.Unit) < (if self._turnedAway then -0.2 else LEAVING)
+	local now = os.clock()
+	if not leaves then
+		self._leftAt = now
+	end
+	self._turnedAway = leaves
+		and now - math.max(self._lastFireAt, self._missileAt) > QUIET_SECONDS
+		and now - self._leftAt > LEAVING_SECONDS
+	return if self._turnedAway then way else aim
+end
+
 -- What the driver is asking for right now, read once a frame.
 function VehicleController:_read(): VehicleDrive.Input
 	local pad = self._pad
@@ -71,12 +96,13 @@ function VehicleController:_read(): VehicleDrive.Input
 		local climb = if pad
 			then (if pad:IsDown("up") then 1 else 0) - (if pad:IsDown("down") then 1 else 0)
 			else 0
+		local way = Driving.World(stick)
 		return {
 			throttle = 0,
 			steer = 0,
 			climb = climb,
-			move = Driving.World(stick) + Vector3.new(0, climb, 0),
-			aim = self._aimController:GetAimDirection(),
+			move = way + Vector3.new(0, climb, 0),
+			aim = self:_nose(way),
 		}
 	end
 	local pose = PilotedVehicle.Pose() or CFrame.identity

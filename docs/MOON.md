@@ -22,10 +22,18 @@ It answers one question the other maps do not: what does a kaiju do where nothin
 
 A thin grey thing with a big head, long fingers and black eyes. Its name is a working one: the owner's children choose the final name, after a check that nobody else uses it. Two web searches on 2026-12-27 found no monster, game or Roblox place called Perigon.
 
-- **Leap** (R, X or Square): up to 780 studs, which is right over a city. A mark on the ground shows where it will land and it crushes what is there. 9 seconds between leaps. It goes through the glass of a dome.
-- **Lift** (F, RB or R1): everything within 92 studs flies up, hangs, then slams back down: cars, tanks, guns, people. 12 seconds between uses.
+- **Stars** (R, X or Square): twelve small stars that fall out of the sky after whatever flies, and after tanks and guns if nothing does. The owner asked for something it can shoot.
+- **Leap** (jump): up to 780 studs, which is right over a city. A mark on the ground shows where it will land and it crushes what is there. 9 seconds between leaps. It goes through the glass of a dome.
+- **Lift** (F, RB or R1): everything within 104 studs flies up, hangs, then slams back down: cars, tanks, guns, people. 12 seconds between uses.
 - **Grey pack:** Greylings, which would rather have a commander than a gun, and Gloamlings, eyes that drift over the roofs. Grown ones are the Longfinger, which blinks from place to place, and the Nightgaze, whose stare stops a gun or a crew.
 - **Four forms** in moonlight, ice, violet and rose, with floating stones, then more arms, then a broken halo.
+
+## Two places the aliens left
+
+- **The Alien Wreck:** a ship broken in two across a crater, violet light in the cracks. First there gets the ray gun, or a star heart.
+- **The Alien Nest:** tall glowing pods with an alien asleep in each, in green mist. First there gets BLIP, a robot friend, or a giant for the pack.
+
+They are asleep and not dead, on purpose: see [DECISIONS.md](DECISIONS.md).
 
 ## What commanders have
 
@@ -34,6 +42,8 @@ A thin grey thing with a big head, long fingers and black eyes. Its name is a wo
 | Moon rover | Has gas thrusters. KICK throws it about 30 studs up, higher off a ramp or the rim of a crater. |
 | Hopper | The helicopter's place: four clusters of small thrusters and no blades. |
 | Tether gunship | A hit puts a cable on the kaiju for 5 seconds: no leaping, and one already in the air is pulled down. A charge tears it. 7 seconds before the next can catch it. |
+
+Everybody wears a helmet. When a dome breaks, its air rushes out of the hole and takes the cars with it.
 
 Units, guns and the kaiju's marks follow the same rules of sight as on the other maps.
 

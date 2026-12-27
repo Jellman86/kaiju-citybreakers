@@ -124,8 +124,8 @@ export type EvolutionDef = {
 	stat: string,
 	-- Of no use to the computer's kaiju, or no fun against it.
 	onlyPlayers: boolean?,
-	-- A kaiju with this special can do it already.
-	notWith: string?,
+	-- Of no use to one that leaps over whole cities anyway (KaijuRoster).
+	notForLeapers: boolean?,
 }
 
 -- Five of each kind, and only one of each is dealt at a time, so that no two rounds offer
@@ -224,7 +224,7 @@ EconomyContract.Evolutions = table.freeze({
 		description = "Jump twice as high and land like a bomb",
 		stat = "SUPER JUMP",
 		onlyPlayers = true,
-		notWith = "Leap",
+		notForLeapers = true,
 	}),
 	table.freeze({
 		id = "mob_bulldozer",
@@ -263,8 +263,9 @@ end
 
 export type Deal = {
 	has: (id: string) -> boolean,
-	-- The kaiju it is for: its special, and whether somebody plays it.
-	special: string?,
+	-- The kaiju it is for: whether its jump is a great leap already, and whether somebody
+	-- plays it.
+	leaps: boolean?,
 	isPlayer: boolean,
 	-- How often each has been dealt here, over all the rounds so far.
 	dealt: { [string]: number },
@@ -284,7 +285,7 @@ function EconomyContract.DealEvolutions(deal: Deal): { string }
 				def.branch ~= branch
 				or deal.has(def.id)
 				or (def.onlyPlayers and not deal.isPlayer)
-				or (def.notWith ~= nil and def.notWith == deal.special)
+				or (def.notForLeapers and deal.leaps)
 			then
 				continue
 			end

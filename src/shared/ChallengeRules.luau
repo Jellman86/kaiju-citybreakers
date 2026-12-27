@@ -24,8 +24,8 @@ export type Tuning = {
 export type Field = {
 	mapId: string,
 	-- As in KaijuRoster.
-	special: string,
 	power: string,
+	leaps: boolean,
 	-- Not evolved yet: too weak for a city.
 	isYoung: boolean,
 	hasCars: boolean,
@@ -141,7 +141,7 @@ local SUITS: { [string]: (tuning: Tuning, field: Field) -> boolean } = {
 		return town ~= nil and town.left >= tuning.TownLeast and town.left <= tuning.TownMost
 	end,
 	TankLanding = function(_, field)
-		return field.special == "Leap" and field.tanks > 0
+		return field.leaps and field.tanks > 0
 	end,
 	Chain = function(tuning, field)
 		return field.buildings >= tuning.Goals.Chain.count

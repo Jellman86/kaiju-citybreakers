@@ -23,6 +23,8 @@ local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
+local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
+local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -33,6 +35,7 @@ local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -44,6 +47,7 @@ local STEP_ICONS: { [string]: string } = table.freeze({
 	fight = "Kaiju",
 	manGun = "MachineGun",
 	wild = "Star",
+	treasure = "Trophy",
 	factory = "Factory",
 	ride = "Tank",
 	guns = "MachineGun",
@@ -104,6 +108,8 @@ function GuideController.new(
 		_hasSmashed = false,
 		_hasThrownCar = false,
 		_hasCharged = false,
+		_hasSlammed = false,
+		_hasRun = false,
 		_hasUsedSpecial = false,
 		_hasUsedPower = false,
 		_hasCalledBrood = false,
@@ -152,6 +158,33 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 		secondsLeft = numberOn(state, WildRules.Attribute.Until, 0) - Workspace:GetServerTimeNow(),
 		points = WildRules.HolderPoints * RoundTwist.PointTimes(),
 	}
+end
+
+-- The nearest treasure that nobody has taken yet.
+local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Treasure?
+	local states = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
+	local best: GuideRules.Treasure? = nil
+	local radius = if isKaiju then TreasureRules.KaijuRadius else TreasureRules.CommanderRadius
+	local share = if isKaiju
+		then TreasureRules.Attribute.Kaiju
+		else TreasureRules.Attribute.Commanders
+	for _, state in if states then states:GetChildren() else {} do
+		local place = WorldPlan.WildPlace(state.Name)
+		if not place or state:GetAttribute(TreasureRules.Attribute.Open) ~= true then
+			continue
+		end
+		local distance = flatDistance(place.center, position)
+		if not best or distance < best.distance then
+			best = {
+				name = place.name,
+				distance = distance,
+				inRing = distance <= radius,
+				progress = numberOn(state, share, 0),
+				contested = state:GetAttribute(TreasureRules.Attribute.Contested) == true,
+			}
+		end
+	end
+	return best
 end
 
 function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRules.Step, any)
@@ -313,6 +346,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		isYoung = isYoung,
 		kaijuDistance = if report then flatDistance(report.position, root.Position) else nil,
 		wild = wildFrom(root.Position, false),
+		treasure = treasureFrom(root.Position, false),
 		current = current,
 	}
 	return GuideRules.Commander(state), state
@@ -383,6 +417,9 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 			end
 		end
 	end
+	if player.Character and player.Character:GetAttribute(KaijuSprint.Attribute) then
+		self._hasRun = true
+	end
 	local energy = numberOn(player, attributes.BioEnergy, 0)
 	local pending = player:GetAttribute(attributes.EvolutionChoicesPending)
 	local kind = KaijuRoster.Get(snapshot.kaijuKind)
@@ -402,6 +439,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		-- Trees and cars go down underfoot, which teaches nobody to smash.
 		hasBroken = level > 0 or (self._hasSmashed and energy > 0),
 		hasCharged = self._hasCharged,
+		hasSlammed = self._hasSlammed,
+		hasRun = self._hasRun,
 		hasUsedSpecial = self._hasUsedSpecial,
 		isYoung = isYoung,
 		energy = energy,
@@ -422,8 +461,9 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		wayOut = wayOut,
 		lairName = if lair then lair.name else nil,
 		wild = wildFrom(root.Position, true),
+		treasure = treasureFrom(root.Position, true),
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
-		canRest = snapshot.isSoloAiCity == true,
+		isAway = WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin),
 		current = if self._step then self._step.id else nil,
 	}
 	return GuideRules.Kaiju(state), state
@@ -646,6 +686,8 @@ function GuideController:Start()
 					self._hasSmashed = true
 				elseif result.abilityId == "charge" then
 					self._hasCharged = true
+				elseif result.abilityId == "slam" or result.abilityId == "leapLand" then
+					self._hasSlammed = true
 				elseif result.abilityId == "beamStart" or result.abilityId == "barrageLift" then
 					self._hasUsedSpecial = true
 				elseif

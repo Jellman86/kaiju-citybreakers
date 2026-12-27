@@ -16,13 +16,10 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Launch = require(script.Parent.Parent.World.Launch)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
-local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
+local VehicleShove = require(script.Parent.Parent.World.VehicleShove)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local STEP_SECONDS = 0.05
--- Where a vehicle feels for walls: across it, from its middle.
-local FEELERS = { -4, 0, 4 }
-local NOSE = 9
 
 type Flood = {
 	dome: FloodRules.Dome,
@@ -30,13 +27,6 @@ type Flood = {
 	startedAt: number,
 	-- Whatever it has already hit.
 	passed: { [Instance]: boolean },
-}
-type Slide = {
-	model: Model,
-	push: Vector3,
-	furthest: number,
-	gone: number,
-	startedAt: number,
 }
 
 local FloodService = {}
@@ -54,7 +44,6 @@ function FloodService.new(remote: RemoteEvent, roundService: any, enemyService: 
 	self._folder = folder
 	self._broken = {} :: { [string]: { [number]: boolean } }
 	self._floods = {} :: { [string]: Flood }
-	self._slides = {} :: { Slide }
 	self._clock = 0
 	self._connection = nil :: RBXScriptConnection?
 	return self
@@ -63,7 +52,7 @@ end
 function FloodService:Clear()
 	table.clear(self._broken)
 	table.clear(self._floods)
-	table.clear(self._slides)
+	VehicleShove.Clear()
 	for name in self._folder:GetAttributes() do
 		self._folder:SetAttribute(name, nil)
 	end
@@ -122,6 +111,43 @@ function FloodService:_watchGlass(now: number)
 	end
 end
 
+-- Whether there is still glass between two places. The missiles of whoever flies outside go
+-- in by the way the kaiju did, or not at all.
+function FloodService:IsGlassBetween(from: Vector3, to: Vector3): boolean
+	for _, city in WorldPlan.CitiesOf(WorldPlan.RegionAt(to.X).id) do
+		if WorldPlan.HasDomes(WorldPlan.RegionAt(to.X)) then
+			local sector = FloodRules.SectorBetween(WorldPlan.DomeOf(city), from, to)
+			if sector and not (self._broken[city.cityId] or {})[sector] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- For somebody under glass: which way the hole nearest to it lies, from the middle of the
+-- city. Nil in the open, and where nothing is broken.
+function FloodService:HoleBy(position: Vector3): (WorldPlan.CityPlan?, Vector3?)
+	if not WorldPlan.HasDomes(WorldPlan.RegionAt(position.X)) then
+		return nil, nil
+	end
+	for _, city in WorldPlan.CitiesOf(WorldPlan.RegionAt(position.X).id) do
+		if FloodRules.IsInside(WorldPlan.DomeOf(city), position) then
+			local offset = position - city.center
+			local best, most = nil :: Vector3?, -math.huge
+			for sector in self._broken[city.cityId] or {} do
+				local out = FloodRules.SectorOut(sector)
+				local along = offset:Dot(out)
+				if along > most then
+					best, most = out, along
+				end
+			end
+			return city, best
+		end
+	end
+	return nil, nil
+end
+
 -- How hard the water has just hit something, or nil if it has not got there, has been
 -- there already, or never will.
 function FloodService:_hit(flood: Flood, target: Instance, position: Vector3, rush: number): number?
@@ -157,18 +183,20 @@ function FloodService:_hitCommanders(flood: Flood, rush: number)
 				humanoid,
 				math.min(FloodRules.Scratch, humanoid.Health * FloodRules.MostOfHealth),
 				root.Position - FloodRules.Push(flood.dome, flood.breach, root.Position) * 10,
-				"Flood"
+				if flood.dome.airless then "Vacuum" else "Flood"
 			)
 		end
 	end
 end
 
-function FloodService:_hitVehicles(flood: Flood, rush: number, now: number)
+function FloodService:_hitVehicles(flood: Flood, rush: number)
 	for _, target in self._enemyService:GetTargets() do
 		local model = target.character
 		if
 			target.team ~= FactoryContract.Team.Human
 			or not CollectionService:HasTag(model, VehicleContract.Tag)
+			or model:GetAttribute(VehicleContract.Attribute.Archetype)
+				== VehicleContract.Archetype.Jet
 		then
 			continue
 		end
@@ -178,57 +206,12 @@ function FloodService:_hitVehicles(flood: Flood, rush: number, now: number)
 			continue
 		end
 		self._enemyService:Stun(target.id, FloodRules.VehicleStunSeconds)
-		table.insert(self._slides, {
-			model = model,
-			push = FloodRules.Push(flood.dome, flood.breach, position),
-			furthest = FloodRules.Slide(strength),
-			gone = 0,
-			startedAt = now,
-		})
-	end
-end
-
-local function hasRoom(model: Model, frame: CFrame, step: Vector3): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { model }
-	params.RespectCanCollide = true
-	local across = step.Unit:Cross(Vector3.yAxis)
-	for _, side in FEELERS do
-		local from = frame.Position + across * side + Vector3.new(0, 2, 0)
-		if workspace:Raycast(from, step + step.Unit * NOSE, params) then
-			return false
-		end
-	end
-	return true
-end
-
-function FloodService:_sweep(now: number)
-	for index = #self._slides, 1, -1 do
-		local slide = self._slides[index]
-		local model = slide.model
-		local health = model:GetAttribute(VehicleContract.Attribute.Health)
-		if not model:IsDescendantOf(workspace) or type(health) ~= "number" or health <= 0 then
-			table.remove(self._slides, index)
-			continue
-		end
-		local done = math.clamp((now - slide.startedAt) / FloodRules.SlideSeconds, 0, 1)
-		local wanted = slide.furthest * (1 - (1 - done) ^ 2)
-		local step = slide.push * (wanted - slide.gone)
-		slide.gone = wanted
-		if step.Magnitude > 0.01 then
-			local frame = model:GetPivot()
-			if not hasRoom(model, frame, step) then
-				table.remove(self._slides, index)
-				continue
-			end
-			model:PivotTo(frame + step)
-			-- Whoever is driving is told where the water took them.
-			model:SetAttribute(VehicleDrive.ResetAttribute, frame + step)
-		end
-		if done >= 1 then
-			table.remove(self._slides, index)
-		end
+		VehicleShove.Push(
+			model,
+			FloodRules.Push(flood.dome, flood.breach, position),
+			FloodRules.Slide(flood.dome, strength),
+			FloodRules.SlideSeconds
+		)
 	end
 end
 
@@ -244,10 +227,9 @@ function FloodService:_step()
 		if seconds <= FloodRules.RushSeconds + STEP_SECONDS * 4 then
 			local rush = FloodRules.Rush(flood.dome, seconds)
 			self:_hitCommanders(flood, rush)
-			self:_hitVehicles(flood, rush, now)
+			self:_hitVehicles(flood, rush)
 		end
 	end
-	self:_sweep(now)
 end
 
 function FloodService:Start()

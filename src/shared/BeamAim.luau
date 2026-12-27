@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
-local LockRules = require(ReplicatedStorage.Shared.LockRules)
 
 local BeamAim = {}
 
@@ -51,18 +50,12 @@ function BeamAim.Within(rootFrame: CFrame, direction: Vector3): Vector3
 	)
 end
 
--- Turns `current` towards `wanted` by what the beam can swing in `seconds`. It follows
--- something it is locked on to more slowly than it does the player's own sights.
-function BeamAim.Swing(
-	current: Vector3,
-	wanted: Vector3,
-	seconds: number,
-	isLocked: boolean?
-): Vector3
+-- Turns `current` towards `wanted` by what the beam can swing in `seconds`: as fast as the
+-- player's own sights, or `chase` degrees a second after something it is locked on to
+-- (LockTarget.BeamChase).
+function BeamAim.Swing(current: Vector3, wanted: Vector3, seconds: number, chase: number?): Vector3
 	local angle = math.acos(math.clamp(current:Dot(wanted), -1, 1))
-	local rate = if isLocked
-		then LockRules.BeamChaseDegrees
-		else Config.Combat.BeamSwingDegreesPerSecond
+	local rate = chase or Config.Combat.BeamSwingDegreesPerSecond
 	local limit = math.rad(rate) * seconds
 	if angle <= limit or angle < 1e-4 then
 		return wanted

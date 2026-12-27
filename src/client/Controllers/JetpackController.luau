@@ -9,20 +9,25 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
+local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
+-- In the air it burns. In the sea it is a pair of water jets, and only churns.
+type Look = "Off" | "Fire" | "Foam"
 type Flames = {
 	pack: Instance,
-	emitters: { ParticleEmitter },
+	emitters: { [Look]: { ParticleEmitter } },
 	loop: Sfx.LoopHandle?,
 	rising: number,
-	lit: boolean,
+	look: Look,
 }
 
 local player = Players.LocalPlayer
@@ -31,6 +36,13 @@ local LOOK_SECONDS = 0.1
 local RISING_SPEED = 26
 local RISING_SECONDS = 0.3
 local FLAME_RANGE = 700
+-- Slower than this in the water and the jets are still.
+local CHURNING_SPEED = 12
+local FOAM_VOLUME = 0.3
+local AIR_LABEL = "JETPACK (HOLD)"
+local WATER_LABEL = "SWIM UP (HOLD)"
+-- Lit for this long, they know how it works.
+local LEARNT_SECONDS = 0.9
 
 local JetpackController = {}
 
@@ -41,6 +53,7 @@ local burning = false
 local touchHeld = false
 local walkSpeed: number? = nil
 local pad: ActionPad.Pad? = nil
+local inWater = false
 
 local function body(owner: Player): (Model?, Humanoid?, BasePart?)
 	local character = owner.Character
@@ -54,6 +67,7 @@ end
 
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local BUBBLE = "rbxassetid://97802141678799"
 
 local function emitter(parent: Instance): ParticleEmitter
 	local created = Instance.new("ParticleEmitter")
@@ -101,6 +115,31 @@ local function jet(nozzle: Attachment): { ParticleEmitter }
 	return { fire, smoke }
 end
 
+-- A rope of bubbles that opens out and slows down behind the swimmer.
+local function churn(nozzle: Attachment): ParticleEmitter
+	local foam = emitter(nozzle)
+	foam.Texture = BUBBLE
+	foam.LightInfluence = 0.3
+	foam.Color = ColorSequence.new(Color3.fromRGB(226, 248, 252))
+	foam.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1.5),
+	})
+	foam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.7, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	foam.Lifetime = NumberRange.new(0.7, 1.5)
+	foam.Speed = NumberRange.new(9, 17)
+	foam.Drag = 2.4
+	foam.Acceleration = Vector3.new(0, 9, 0)
+	foam.SpreadAngle = Vector2.new(15, 15)
+	foam.Rotation = NumberRange.new(0, 360)
+	foam.Rate = 38
+	return foam
+end
+
 local function flamesOf(character: Model): Flames?
 	local known = flames[character]
 	if known and known.pack.Parent then
@@ -110,33 +149,48 @@ local function flamesOf(character: Model): Flames?
 	if not pack then
 		return nil
 	end
-	local created: Flames = { pack = pack, emitters = {}, loop = nil, rising = 0, lit = false }
+	local fire, foam = {}, {}
+	local created: Flames = {
+		pack = pack,
+		emitters = { Off = {}, Fire = fire, Foam = foam } :: any,
+		loop = nil,
+		rising = 0,
+		look = "Off",
+	}
 	for _, nozzle in pack:GetDescendants() do
 		if nozzle:IsA("Attachment") and nozzle.Name == JetpackRules.NozzleName then
 			for _, each in jet(nozzle) do
-				table.insert(created.emitters, each)
+				table.insert(fire, each)
 			end
+			table.insert(foam, churn(nozzle))
 		end
 	end
 	flames[character] = created
 	return created
 end
 
-local function light(character: Model, root: BasePart, lit: boolean)
+local function light(character: Model, root: BasePart, look: Look)
 	local found = flamesOf(character)
 	if not found then
 		return
 	end
-	if found.lit ~= lit then
-		found.lit = lit
-		for _, each in found.emitters do
-			each.Enabled = lit
+	if found.look ~= look then
+		found.look = look
+		for kind, emitters in found.emitters do
+			for _, each in emitters do
+				each.Enabled = kind == look
+			end
 		end
-		if lit then
-			found.loop = Sfx.Loop("Jetpack", root.Position)
-		elseif found.loop then
+		if found.loop then
 			found.loop:Stop()
 			found.loop = nil
+		end
+		if look ~= "Off" then
+			local loop = Sfx.Loop("Jetpack", root.Position)
+			found.loop = loop
+			if loop and look == "Foam" then
+				loop:SetVolume(FOAM_VOLUME)
+			end
 		end
 	elseif found.loop then
 		found.loop:MoveTo(root.Position)
@@ -173,7 +227,7 @@ local function sync()
 		pad = ActionPad.Open("Jetpack", ActionPad.Priority.OnFoot, {
 			{
 				id = "jet",
-				label = "JETPACK (HOLD)",
+				label = if inWater then WATER_LABEL else AIR_LABEL,
 				keys = { Enum.KeyCode.Space },
 				pad = { Enum.KeyCode.ButtonA },
 				-- It starts with an ordinary jump, which Roblox makes.
@@ -198,14 +252,24 @@ local function fly(dt: number)
 		or character:GetAttribute(LaunchRules.TumbleAttribute)
 		-- Nor out of a kaiju's fist.
 		or character:GetAttribute(GrabRules.Attribute.HeldBy) ~= nil
+		or ClimbRules.IsOn(character)
 	then
 		burning = false
 		return
 	end
+	if inWater then
+		-- The water jets need no fuel, and SwimController does the steering.
+		fuel, burning = 1, false
+		airborne = if JetpackController.IsHeld() then airborne + dt else 0
+		restoreWalk(humanoid)
+		if airborne > LEARNT_SECONDS then
+			player:SetAttribute(JetpackRules.UsedAttribute, true)
+		end
+		return
+	end
 	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
 	airborne = if grounded then 0 else airborne + dt
-	local held = (pad :: ActionPad.Pad):IsDown("jet") or (touchHeld and not PanelState.TakesInput())
-	local wants = held and airborne > JetpackRules.LightAfterSeconds
+	local wants = JetpackController.IsHeld() and airborne > JetpackRules.LightAfterSeconds
 	fuel, burning = JetpackRules.Step(fuel, wants, grounded, dt)
 	if burning then
 		local velocity = root.AssemblyLinearVelocity
@@ -215,7 +279,10 @@ local function fly(dt: number)
 			walkSpeed = humanoid.WalkSpeed
 			humanoid.WalkSpeed = JetpackRules.AirSpeed
 		end
-		if player:GetAttribute(JetpackRules.UsedAttribute) ~= true and airborne > 0.9 then
+		if
+			player:GetAttribute(JetpackRules.UsedAttribute) ~= true
+			and airborne > LEARNT_SECONDS
+		then
 			player:SetAttribute(JetpackRules.UsedAttribute, true)
 		end
 	elseif grounded and walkSpeed then
@@ -228,6 +295,19 @@ local function drawFlames()
 	for _, owner in Players:GetPlayers() do
 		local character, humanoid, root = body(owner)
 		if not character or not humanoid or not root then
+			continue
+		end
+		local isWet = WorldPlan.RegionAt(root.Position.X) == WorldPlan.Deep
+			and not DeepWater.IsDry(root.Position)
+		if isWet then
+			local isNear = camera ~= nil
+				and (root.Position - camera.CFrame.Position).Magnitude < FLAME_RANGE
+			local swims = isNear
+				and not humanoid.Sit
+				and humanoid.FloorMaterial == Enum.Material.Air
+				and not character:GetAttribute(LaunchRules.TumbleAttribute)
+				and root.AssemblyLinearVelocity.Magnitude > CHURNING_SPEED
+			light(character, root, if swims then "Foam" else "Off")
 			continue
 		end
 		local lit = burning
@@ -245,7 +325,7 @@ local function drawFlames()
 				and camera ~= nil
 				and (root.Position - camera.CFrame.Position).Magnitude < FLAME_RANGE
 		end
-		light(character, root, lit)
+		light(character, root, if lit then "Fire" else "Off")
 	end
 	for character in flames do
 		if not character:IsDescendantOf(workspace) then
@@ -256,7 +336,20 @@ end
 
 -- What is left in the tank, or nothing while there is no jetpack to use.
 function JetpackController.Fuel(): number?
-	return if pad then fuel else nil
+	return if pad and not inWater then fuel else nil
+end
+
+-- Whether the player is holding the button that lights it, however they do that here.
+function JetpackController.IsHeld(): boolean
+	return pad ~= nil and (pad:IsDown("jet") or (touchHeld and not PanelState.TakesInput()))
+end
+
+-- Swimming, it is a pair of water jets.
+function JetpackController.SetInWater(isIn: boolean)
+	inWater, airborne = isIn, 0
+	if pad then
+		pad:SetLabel("jet", if isIn then WATER_LABEL else AIR_LABEL)
+	end
 end
 
 -- Roblox's own jump button, on a touch screen.

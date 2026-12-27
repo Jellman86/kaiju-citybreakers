@@ -1,0 +1,372 @@
+--!strict
+
+-- Commanders hanging on to a kaiju's back (ClimbRules). The server says who gets hold of
+-- it, keeps their body there, and lets go of it again; every device draws them on the back
+-- it can see (ClimbController). However it ends, it ends in `_letGo`.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local Launch = require(script.Parent.Parent.World.Launch)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+
+type Ride = {
+	player: Player,
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	kaiju: Model,
+	spot: BasePart,
+	hold: number,
+	since: number,
+	movedAt: number,
+	shaken: boolean,
+	letGo: boolean,
+}
+
+local ATTRIBUTE = ClimbRules.Attribute
+-- Every device draws it for itself; this only has to be near.
+local MOVE_SECONDS = 0.1
+local LOOK_SECONDS = 0.5
+-- Out from its back before they are let go of, or they would come down inside it.
+local CLEAR = 9
+
+local ClimbService = {}
+ClimbService.__index = ClimbService
+
+function ClimbService.new(remote: RemoteEvent, roundService: any, combatService: any)
+	return setmetatable({
+		_remote = remote,
+		_roundService = roundService,
+		_combatService = combatService,
+		_rides = {} :: { [Player]: Ride },
+		_prompt = nil :: ProximityPrompt?,
+		_lookedAt = -math.huge,
+		-- When the computer's kaiju has had enough, and whether it has said so.
+		_shakesAt = math.huge,
+		_hasWarned = false,
+		_random = Random.new(),
+		_connections = {} :: { RBXScriptConnection },
+	}, ClimbService)
+end
+
+local function backOf(kaiju: Model): BasePart?
+	for _, part in kaiju:GetDescendants() do
+		if
+			part:IsA("BasePart")
+			and part:GetAttribute(WeakSpotContract.Attribute.Id) == ClimbRules.SpotId
+		then
+			return part
+		end
+	end
+	return nil
+end
+
+local function putShield(character: Model)
+	local shield = Instance.new("ForceField")
+	shield.Name = "ClimbShield"
+	shield.Visible = false
+	shield.Parent = character
+	task.delay(ClimbRules.ShieldSeconds, shield.Destroy, shield)
+end
+
+-- The body of somebody who could get hold of something now, or nil.
+local function freeBody(player: Player): (Model?, Humanoid?, BasePart?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if
+		not character
+		or not humanoid
+		or not root
+		or not root:IsA("BasePart")
+		or humanoid.Health <= 0
+		or humanoid.SeatPart
+		or root.Anchored
+		or not PlayerRole.IsHuman(player)
+		or not VehicleContract.IsOnFoot(player)
+		or GrabTarget.IsTaken(character)
+		or character:GetAttribute(LaunchRules.TumbleAttribute) ~= nil
+		or character:GetAttribute(LaunchRules.FlungAttribute) ~= nil
+	then
+		return nil, nil, nil
+	end
+	return character, humanoid, root
+end
+
+function ClimbService:_freeHold(): number?
+	local taken = {} :: { [number]: boolean }
+	for _, ride in self._rides do
+		taken[ride.hold] = true
+	end
+	for hold = 1, ClimbRules.Holds do
+		if not taken[hold] then
+			return hold
+		end
+	end
+	return nil
+end
+
+function ClimbService:_count(kaiju: Model)
+	local count = 0
+	for _, ride in self._rides do
+		if ride.kaiju == kaiju then
+			count += 1
+		end
+	end
+	kaiju:SetAttribute(ATTRIBUTE.Riders, if count > 0 then count else nil)
+end
+
+function ClimbService:_grab(player: Player, kaiju: Model, spot: BasePart)
+	local now = workspace:GetServerTimeNow()
+	local restsUntil = player:GetAttribute(ATTRIBUTE.RestsUntil)
+	local character, humanoid, root = freeBody(player)
+	local hold = self:_freeHold()
+	if
+		self._rides[player]
+		or not hold
+		or not character
+		or not humanoid
+		or not root
+		or self._roundService:GetPhase() ~= "Active"
+		or KaijuLocator.Character() ~= kaiju
+		or (type(restsUntil) == "number" and now < restsUntil)
+		or (root.Position - spot.Position).Magnitude
+			> ClimbRules.Reach + ClimbRules.ReachSlack + spot.Size.Magnitude / 2
+	then
+		return
+	end
+	local isFirst = next(self._rides) == nil
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	local owner = Players:GetPlayerFromCharacter(kaiju)
+	local ride: Ride = {
+		player = player,
+		character = character,
+		humanoid = humanoid,
+		root = root,
+		kaiju = kaiju,
+		spot = spot,
+		hold = hold,
+		since = os.clock(),
+		movedAt = -math.huge,
+		shaken = false,
+		letGo = false,
+	}
+	self._rides[player] = ride
+	character:SetAttribute(ATTRIBUTE.Hold, hold)
+	character:SetAttribute(ATTRIBUTE.Since, now)
+	-- Last, because this is what every device waits for.
+	character:SetAttribute(ATTRIBUTE.On, if owner then owner.UserId else KaijuLocator.AiUserId)
+	self:_count(kaiju)
+	if isFirst and not owner then
+		self._shakesAt = os.clock()
+			+ self._random:NextNumber(ClimbRules.AiPatience.Min, ClimbRules.AiPatience.Max)
+		self._hasWarned = false
+	end
+end
+
+function ClimbService:_letGo(ride: Ride, how: ClimbRules.End)
+	local player, character, root = ride.player, ride.character, ride.root
+	if self._rides[player] ~= ride then
+		return
+	end
+	self._rides[player] = nil
+	for _, name in { ATTRIBUTE.On, ATTRIBUTE.Since, ATTRIBUTE.Hold } do
+		character:SetAttribute(name, nil)
+	end
+	if ride.kaiju.Parent then
+		self:_count(ride.kaiju)
+	end
+	player:SetAttribute(ATTRIBUTE.RestsUntil, workspace:GetServerTimeNow() + ClimbRules.RestSeconds)
+	self._roundService:RecordFeat(player, "Ridden", os.clock() - ride.since)
+	if not root:IsDescendantOf(workspace) then
+		return
+	end
+	local out = if ride.spot.Parent then ride.spot.CFrame.ZVector else Vector3.zero
+	root.CFrame += Vector3.new(out.X, 0, out.Z) * CLEAR
+	root.Anchored = false
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	if
+		player.Parent == Players
+		and player.Character == character
+		and root:CanSetNetworkOwnership()
+	then
+		root:SetNetworkOwner(player)
+	end
+	if ride.humanoid.Health <= 0 then
+		return
+	elseif how == "Shaken" then
+		Launch.Strike(
+			character,
+			ride.humanoid,
+			-- It is a ride and not an end: they are meant to get up and tell of it.
+			math.min(ClimbRules.ShakeDamage, math.max(0, ride.humanoid.Health - 1)),
+			ride.kaiju:GetPivot().Position,
+			"Buck",
+			out
+		)
+	else
+		SafeDescent.Begin(character, false)
+	end
+	putShield(character)
+end
+
+function ClimbService:_isFit(ride: Ride): boolean
+	local kaijuHumanoid = ride.kaiju:FindFirstChildOfClass("Humanoid")
+	return self._roundService:GetPhase() == "Active"
+		and ride.spot:IsDescendantOf(workspace)
+		and kaijuHumanoid ~= nil
+		and kaijuHumanoid.Health > 0
+		and ride.player.Parent == Players
+		and ride.player.Character == ride.character
+		and ride.root:IsDescendantOf(workspace)
+		and ride.humanoid.Health > 0
+		and PlayerRole.IsHuman(ride.player)
+		and VehicleContract.IsOnFoot(ride.player)
+end
+
+function ClimbService:_step(clock: number)
+	for _, ride in table.clone(self._rides) do
+		local ends = ClimbRules.Ends({
+			fit = self:_isFit(ride),
+			heldFor = clock - ride.since,
+			shaken = ride.shaken,
+			letGo = ride.letGo,
+		})
+		if ends then
+			self:_letGo(ride, ends)
+		elseif clock - ride.movedAt >= MOVE_SECONDS then
+			ride.movedAt = clock
+			ride.root.CFrame = CFrame.new(
+				(ride.spot.CFrame * ClimbRules.Place(ride.hold, ride.spot.Size)).Position
+			) * ride.root.CFrame.Rotation
+		end
+	end
+end
+
+-- Nobody's thumb is on the computer's kaiju, so this decides when it has had enough.
+function ClimbService:_stepAi(clock: number)
+	if self._shakesAt == math.huge then
+		return
+	end
+	local model, _, root = KaijuLocator.Ai()
+	if not model or not root or next(self._rides) == nil then
+		self._shakesAt = math.huge
+	elseif WeakSpotContract.IsDown(model, workspace:GetServerTimeNow()) then
+		-- On its hands and knees it cannot do anything about it.
+		self._shakesAt = math.max(self._shakesAt, clock + ClimbRules.AiWarnSeconds)
+	elseif not self._hasWarned and clock >= self._shakesAt - ClimbRules.AiWarnSeconds then
+		self._hasWarned = true
+		self._combatService:AiRoar(root)
+	elseif clock >= self._shakesAt then
+		self._shakesAt = math.huge
+		self._combatService:AiShakeOff(model)
+	end
+end
+
+-- The way up, on whichever body the kaiju has now.
+function ClimbService:_offer()
+	local kaiju = KaijuLocator.Character()
+	local prompt = self._prompt :: ProximityPrompt?
+	if prompt and kaiju and prompt:IsDescendantOf(kaiju) then
+		return
+	elseif prompt then
+		prompt:Destroy()
+		self._prompt = nil
+	end
+	local spot = if kaiju then backOf(kaiju) else nil
+	if not kaiju or not spot then
+		return
+	end
+	local made = Instance.new("ProximityPrompt")
+	made.Name = ClimbRules.PromptName
+	made.ActionText = "Grab hold"
+	made.ObjectText = "The kaiju's back"
+	made.KeyboardKeyCode = Enum.KeyCode.E
+	made.GamepadKeyCode = Enum.KeyCode.ButtonX
+	made.HoldDuration = 0
+	made.MaxActivationDistance = ClimbRules.Reach
+	made.RequiresLineOfSight = false
+	made.Style = Enum.ProximityPromptStyle.Custom
+	made.Parent = spot
+	made.Triggered:Connect(function(player)
+		self:_grab(player, kaiju, spot)
+	end)
+	self._prompt = made
+end
+
+-- Something shook its whole body. Whoever is on it goes flying.
+function ClimbService:Shake(kaiju: Model)
+	for _, ride in self._rides do
+		if ride.kaiju == kaiju and os.clock() - ride.since >= ClimbRules.SettleSeconds then
+			ride.shaken = true
+		end
+	end
+end
+
+-- Somebody is leaving the round, or the game.
+function ClimbService:ReleasePlayer(player: Player)
+	local ride = self._rides[player]
+	if ride then
+		self:_letGo(ride, "Over")
+	end
+end
+
+function ClimbService:Clear()
+	for _, ride in table.clone(self._rides) do
+		self:_letGo(ride, "Over")
+	end
+	self._shakesAt = math.huge
+end
+
+function ClimbService:Start()
+	table.insert(
+		self._connections,
+		self._remote.OnServerEvent:Connect(function(player)
+			local ride = self._rides[player]
+			if ride then
+				ride.letGo = true
+			end
+		end)
+	)
+	table.insert(
+		self._connections,
+		Players.PlayerRemoving:Connect(function(player)
+			self:ReleasePlayer(player)
+		end)
+	)
+	table.insert(
+		self._connections,
+		RunService.Heartbeat:Connect(function()
+			local clock = os.clock()
+			if clock - self._lookedAt >= LOOK_SECONDS then
+				self._lookedAt = clock
+				self:_offer()
+			end
+			if next(self._rides) then
+				self:_step(clock)
+				self:_stepAi(clock)
+			end
+		end)
+	)
+end
+
+function ClimbService:Stop()
+	self:Clear()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+end
+
+return ClimbService

@@ -273,7 +273,10 @@ export type WildPlace = {
 	-- Level out to here, and as the country lies again from there on.
 	flat: number,
 	clear: number,
+	-- Something waits here for whoever is first (TreasureRules). Such a place never wakes.
+	prize: Prize?,
 }
+export type Prize = "Weapon" | "Helper"
 local WILD_PLACES = {
 	table.freeze({
 		id = "WhisperingWood",
@@ -345,9 +348,65 @@ local WILD_PLACES = {
 		id = "LostLanders",
 		region = "moon",
 		name = "Lost Landers",
-		center = Vector3.new(-20480 - 1200, 152, -1300),
+		center = Vector3.new(-20480 - 1300, 146, -1380),
 		flat = 126,
+		clear = 270,
+	}) :: WildPlace,
+	-- Two on each map where something waits for whoever gets there first. They stand about
+	-- as far from the lairs as from the nearest city, and well away from the other three.
+	table.freeze({
+		id = "CrashedPlane",
+		region = "island",
+		name = "Crashed Plane",
+		center = Vector3.new(1280, 31, -100),
+		flat = 140,
+		clear = 340,
+		prize = "Weapon" :: Prize,
+	}) :: WildPlace,
+	table.freeze({
+		id = "OldGuardian",
+		region = "island",
+		name = "Old Guardian",
+		center = Vector3.new(-1180, 43, -100),
+		flat = 165,
+		clear = 360,
+		prize = "Helper" :: Prize,
+	}) :: WildPlace,
+	table.freeze({
+		id = "SunkenTemple",
+		region = "deep",
+		name = "Sunken Temple",
+		center = Vector3.new(20480 - 640, 31, -760),
+		flat = 140,
+		clear = 330,
+		prize = "Weapon" :: Prize,
+	}) :: WildPlace,
+	table.freeze({
+		id = "GiantBones",
+		region = "deep",
+		name = "Giant Bones",
+		center = Vector3.new(20480 + 1160, 29, 140),
+		flat = 165,
+		clear = 360,
+		prize = "Helper" :: Prize,
+	}) :: WildPlace,
+	table.freeze({
+		id = "AlienWreck",
+		region = "moon",
+		name = "Alien Wreck",
+		center = Vector3.new(-20480 + 400, 250, 740),
+		flat = 165,
+		clear = 360,
+		prize = "Weapon" :: Prize,
+	}) :: WildPlace,
+	table.freeze({
+		id = "AlienNest",
+		region = "moon",
+		name = "Alien Nest",
+		center = Vector3.new(-20480 - 580, 243, -700),
+		flat = 130,
 		clear = 320,
+		prize = "Helper" :: Prize,
 	}) :: WildPlace,
 } :: { WildPlace }
 WorldPlan.WildPlaces = table.freeze(WILD_PLACES) :: { WildPlace }
@@ -370,7 +429,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		x = -2536,
 		z = 411,
 		y = 18,
-		radius = 480,
+		radius = 509,
 		pitchX = 190,
 		pitchZ = 162,
 		rotation = 14,
@@ -390,7 +449,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		x = -298,
 		z = -2493,
 		y = 14,
-		radius = 582,
+		radius = 611,
 		pitchX = 190,
 		pitchZ = 127,
 		rotation = -9,
@@ -410,7 +469,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		x = 2380,
 		z = -567,
 		y = 10,
-		radius = 516,
+		radius = 552,
 		pitchX = 149,
 		pitchZ = 149,
 		rotation = 23,
@@ -430,7 +489,7 @@ local CITY_DEFINITIONS: { CityDefinition } = {
 		x = 326,
 		z = 2578,
 		y = 42,
-		radius = 472,
+		radius = 505,
 		pitchX = 155,
 		pitchZ = 155,
 		rotation = -21,
@@ -455,7 +514,7 @@ local DEEP_CITIES: { CityDefinition } = {
 		x = 20480 + 420,
 		z = -2110,
 		y = 34,
-		radius = 322,
+		radius = 351,
 		pitchX = 148,
 		pitchZ = 134,
 		rotation = 12,
@@ -475,7 +534,7 @@ local DEEP_CITIES: { CityDefinition } = {
 		x = 20480 + 2120,
 		z = 380,
 		y = 28,
-		radius = 322,
+		radius = 351,
 		pitchX = 160,
 		pitchZ = 142,
 		rotation = -17,
@@ -495,7 +554,7 @@ local DEEP_CITIES: { CityDefinition } = {
 		x = 20480 - 390,
 		z = 2130,
 		y = 30,
-		radius = 322,
+		radius = 351,
 		pitchX = 142,
 		pitchZ = 142,
 		rotation = 28,
@@ -515,7 +574,7 @@ local DEEP_CITIES: { CityDefinition } = {
 		x = 20480 - 2140,
 		z = -330,
 		y = 40,
-		radius = 322,
+		radius = 351,
 		pitchX = 150,
 		pitchZ = 150,
 		rotation = 7,
@@ -539,7 +598,7 @@ local MOON_CITIES: { CityDefinition } = {
 		x = MOON.originX + -1480,
 		z = -300,
 		y = math.round(moonCurve(MOON.originX + -1480, -300)),
-		radius = 322,
+		radius = 351,
 		pitchX = 148,
 		pitchZ = 138,
 		rotation = 16,
@@ -559,7 +618,7 @@ local MOON_CITIES: { CityDefinition } = {
 		x = MOON.originX + 290,
 		z = -1480,
 		y = math.round(moonCurve(MOON.originX + 290, -1480)),
-		radius = 322,
+		radius = 351,
 		pitchX = 150,
 		pitchZ = 142,
 		rotation = 9,
@@ -579,7 +638,7 @@ local MOON_CITIES: { CityDefinition } = {
 		x = MOON.originX + 1450,
 		z = 360,
 		y = math.round(moonCurve(MOON.originX + 1450, 360)),
-		radius = 322,
+		radius = 351,
 		pitchX = 148,
 		pitchZ = 138,
 		rotation = -13,
@@ -599,7 +658,7 @@ local MOON_CITIES: { CityDefinition } = {
 		x = MOON.originX + -290,
 		z = 1480,
 		y = math.round(moonCurve(MOON.originX + -290, 1480)),
-		radius = 322,
+		radius = 351,
 		pitchX = 146,
 		pitchZ = 140,
 		rotation = -8,
@@ -723,10 +782,88 @@ local ALL_SETTLEMENTS = {
 	MOON_TOWNS,
 } :: { { CityDefinition } }
 -- How far the glass over a city stands from its middle, and how high.
-WorldPlan.DomeRadius = 436
-WorldPlan.DomeHeight = 319
+WorldPlan.DomeRadius = 466
+WorldPlan.DomeHeight = 341
 -- How much bigger that is than the glass in assets/blender/props was modelled.
-WorldPlan.DomeScale = 436 / 410
+WorldPlan.DomeScale = 466 / 410
+
+-- Where a city's aircraft fly from (AirWing): level ground of its own, just outside the
+-- last houses, with a hangar and a tower that can be smashed.
+export type Airbase = {
+	cityId: string,
+	region: string,
+	-- On the ground in the middle of it, facing the way they take off.
+	frame: CFrame,
+	center: Vector3,
+	-- Level out to here, and as the country lies again from there on.
+	flat: number,
+	clear: number,
+	-- The buildings it is made of. Without the hangar nothing flies.
+	hangar: string,
+	tower: string?,
+}
+-- Which way out of its city each one lies: degrees from the direction of the middle of the
+-- map. Picked where the land is least disturbed, and clear of roads, towns and water.
+local AIRBASE_TURNS: { [string]: number } = {
+	ArcPowerPlant = 40,
+	CentralCity = -80,
+	AzureHarbour = -30,
+	TitanFortress = 70,
+	PearlHaven = -90,
+	VentWorks = -10,
+	LanternBay = 110,
+	FortFathom = -20,
+	MoonGardens = 80,
+	DeepDig = -70,
+	RocketPort = -90,
+	EchoStation = -70,
+}
+local AIRFIELD_FLAT, DOCK_FLAT = 190, 105
+local AIRBASE_CLEAR = 1.9
+-- Seen from the middle of the base: the runway of an airfield starts at the doors of its
+-- hangar. Submarines and spaceships need none.
+WorldPlan.Airfield = table.freeze({
+	hangar = Vector3.new(0, 0, 140),
+	hangarSize = Vector3.new(96, 36, 62),
+	tower = Vector3.new(-78, 0, 95),
+	towerSize = Vector3.new(20, 66, 20),
+	dock = Vector3.new(0, 0, 46),
+	penSize = Vector3.new(100, 38, 64),
+	baySize = Vector3.new(100, 40, 64),
+	runwayFrom = 104,
+	runwayTo = -184,
+	runwayWidth = 46,
+})
+local AIRBASES: { [string]: Airbase } = {}
+for _, region in WorldPlan.Regions do
+	local isIsland = region.id == ISLAND.id
+	for _, city in
+		if isIsland
+			then CITY_DEFINITIONS
+			elseif region.id == DEEP.id then DEEP_CITIES
+			else MOON_CITIES
+	do
+		local toMiddle = math.atan2(-city.z, region.originX - city.x)
+		local turn = toMiddle + math.rad(AIRBASE_TURNS[city.cityId])
+		local out = if isIsland then city.radius * 1.12 + 215 else WorldPlan.DomeRadius + 165
+		local center =
+			Vector3.new(city.x + math.cos(turn) * out, city.y, city.z + math.sin(turn) * out)
+		-- Past the city and not over it, on the side the middle of the map is.
+		local side = if AIRBASE_TURNS[city.cityId] > 0 then -1 else 1
+		local along = Vector3.new(-math.sin(turn) * side, 0, math.cos(turn) * side)
+		local flat = if isIsland then AIRFIELD_FLAT else DOCK_FLAT
+		AIRBASES[city.cityId] = table.freeze({
+			cityId = city.cityId,
+			region = region.id,
+			frame = CFrame.new(center) * CFrame.Angles(0, math.atan2(-along.X, -along.Z), 0),
+			center = center,
+			flat = flat,
+			clear = flat * AIRBASE_CLEAR,
+			hangar = `airbase_{city.cityId}`,
+			tower = if isIsland then `airtower_{city.cityId}` else nil,
+		})
+	end
+end
 
 local AVENUE_HALF_WIDTH = 26
 local STREET_HALF_WIDTH = 18.5
@@ -928,6 +1065,14 @@ local function levelSettlements(
 			else 1.6
 		if distance < city.radius * clear then
 			local blend = smoothstep(city.radius * flat, city.radius * clear, distance)
+			land = city.y + (land - city.y) * blend
+		end
+		-- At the height of its city, so that one runs on into the other.
+		local base = AIRBASES[city.cityId]
+		local bx, bz = x - base.center.X, z - base.center.Z
+		local squared = bx * bx + bz * bz
+		if squared < base.clear * base.clear then
+			local blend = smoothstep(base.flat, base.clear, math.sqrt(squared))
 			land = city.y + (land - city.y) * blend
 		end
 	end
@@ -1264,7 +1409,8 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	Rocket = "Metal",
 	FuelTanks = "Metal",
 	MoonShed = "Concrete",
-	MoonFactory = "Metal",
+	Works = "Metal",
+	MoonWorks = "Metal",
 	PowerStation = "Metal",
 }
 
@@ -1355,12 +1501,46 @@ WorldPlan.TownEnergy = 2
 -- How far out of the middle of its city one stands, as a share of the radius.
 local POWER_REACH = 0.72
 local POWER_HEALTH = 90
+local HANGAR_HEALTH = 60
+local AIR_TOWER_HEALTH = 14
 
 function WorldPlan.PowerStationId(cityId: string): string
 	return `power_{cityId}`
 end
 
 local plan: Plan? = nil
+
+-- They belong to their city: they count as part of it, and fall when it falls.
+local function placeAirbase(definition: CityDefinition, output: Plan)
+	local base = AIRBASES[definition.cityId]
+	local field = WorldPlan.Airfield
+	local function add(id: string, kind: string, at: Vector3, size: Vector3, health: number)
+		local building: BuildingPlan = {
+			id = id,
+			cityId = definition.cityId,
+			style = definition.style,
+			kind = kind,
+			cframe = base.frame * CFrame.new(at + Vector3.new(0, 0.3, 0)),
+			size = size,
+			seed = definition.seed + 7,
+			health = health,
+			energy = math.clamp(math.round(size.X * size.Y * size.Z / 9000), 3, 34),
+			material = "Metal",
+			crushable = false,
+			surface = "Box",
+		}
+		table.insert(output.buildings, building)
+		output.buildingById[id] = building
+	end
+	if base.tower then
+		add(base.hangar, "AirHangar", field.hangar, field.hangarSize, HANGAR_HEALTH)
+		add(base.tower, "AirTower", field.tower, field.towerSize, AIR_TOWER_HEALTH)
+	elseif base.region == DEEP.id then
+		add(base.hangar, "SubPen", field.dock, field.penSize, HANGAR_HEALTH)
+	else
+		add(base.hangar, "LaunchBay", field.dock, field.baySize, HANGAR_HEALTH)
+	end
+end
 
 local function generateSettlement(
 	definition: CityDefinition,
@@ -1671,6 +1851,22 @@ local function generateSettlement(
 		reserved[powerIndex] = "Power"
 	end
 
+	local domed = not isTown and definition.region ~= ISLAND.id
+	-- Whether any corner of it would come through the glass.
+	local function pokesOut(position: Vector2, yaw: number, size: Vector3): boolean
+		local across = Vector2.new(math.cos(yaw), -math.sin(yaw)) * size.X / 2
+		local along = Vector2.new(math.sin(yaw), math.cos(yaw)) * size.Z / 2
+		for _, corner in
+			{ across + along, across - along, along - across, -across - along } :: { Vector2 }
+		do
+			local out = (position + corner - center).Magnitude / (WorldPlan.DomeRadius - 10)
+			if out >= 1 or size.Y + 8 > WorldPlan.DomeHeight * math.sqrt(1 - out * out) then
+				return true
+			end
+		end
+		return false
+	end
+
 	local buildingNumber = 0
 	-- What a block would have held is worked out and thrown away, so that everything
 	-- after it in the city stays as it was.
@@ -1684,6 +1880,7 @@ local function generateSettlement(
 		health: number?
 	)
 		buildingNumber += 1
+		local isHidden = muted or (domed and pokesOut(position, yaw, size))
 		local building: BuildingPlan = {
 			id = id or `{string.lower(cityId)}_{buildingNumber}`,
 			cityId = cityId,
@@ -1705,7 +1902,7 @@ local function generateSettlement(
 				then "Cylinder"
 				else "Box",
 		}
-		if muted then
+		if isHidden then
 			return
 		end
 		table.insert(output.buildings, building)
@@ -1744,7 +1941,7 @@ local function generateSettlement(
 			if reserved[index] == "Factory" then
 				local back = bilinear(quad, 0.5, 0.76)
 				addBuilding(
-					if WorldPlan.IsMoon(back.X) then "MoonFactory" else "Warehouse",
+					if WorldPlan.IsMoon(back.X) then "MoonWorks" else "Works",
 					`factory_{cityId}`,
 					back,
 					yaw,
@@ -1941,8 +2138,12 @@ local function generateSettlement(
 				else math.min(block.size.X, block.size.Y)
 		) / 2
 		local room = toKerb - toWall
-		local back = math.clamp(22 - room, 0, math.max(0, room - 4))
-		local out = math.min(toWall - back + 14, toKerb - 11)
+		local back = math.clamp(22 - room, 0, math.max(0, if room < 12 then room + 1 else room - 4))
+		-- Downtown it stands back to the kerb and they on the pavement in front of it.
+		local out = math.max(
+			math.min(toWall - back + 14, toKerb - 11),
+			math.min(toWall - back + 10, toKerb - 8.1)
+		)
 		local apart = (if endOn then size.Z else size.X) / 2 - 9
 		for _, side in { -1, 1 } do
 			local spot = front * out + along * side * apart
@@ -2085,6 +2286,7 @@ function WorldPlan.Get(): Plan
 	for _, group in { CITY_DEFINITIONS, DEEP_CITIES, MOON_CITIES } do
 		for _, definition in group do
 			table.insert(output.cities, generateSettlement(definition, output, false))
+			placeAirbase(definition, output)
 		end
 	end
 
@@ -2307,6 +2509,19 @@ function WorldPlan.IsOpenCountry(position: Vector3, margin: number): boolean
 	return true
 end
 
+-- The same of the cities alone: a town has a gun or two at most.
+function WorldPlan.IsClearOfCities(position: Vector3, margin: number): boolean
+	for _, group in { CITY_DEFINITIONS, DEEP_CITIES, MOON_CITIES } do
+		for _, city in group do
+			local dx, dz = position.X - city.x, position.Z - city.z
+			if dx * dx + dz * dz < (city.radius * 1.1 + margin) ^ 2 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 function WorldPlan.WildPlace(id: any): WildPlace?
 	for _, place in WorldPlan.WildPlaces do
 		if place.id == id then
@@ -2316,10 +2531,22 @@ function WorldPlan.WildPlace(id: any): WildPlace?
 	return nil
 end
 
+-- Those of one map that wake and sleep.
 function WorldPlan.WildPlacesOf(regionId: string): { WildPlace }
 	local found = {}
 	for _, place in WorldPlan.WildPlaces do
-		if place.region == regionId then
+		if place.region == regionId and not place.prize then
+			table.insert(found, place)
+		end
+	end
+	return found
+end
+
+-- Those of one map where something waits for whoever is first.
+function WorldPlan.TreasuresOf(regionId: string): { WildPlace }
+	local found = {}
+	for _, place in WorldPlan.WildPlaces do
+		if place.region == regionId and place.prize then
 			table.insert(found, place)
 		end
 	end
@@ -2332,6 +2559,21 @@ function WorldPlan.WildAt(x: number, z: number, margin: number): WildPlace?
 		local dx, dz = x - place.center.X, z - place.center.Z
 		if dx * dx + dz * dz < (place.flat + margin) ^ 2 then
 			return place
+		end
+	end
+	return nil
+end
+
+function WorldPlan.AirbaseOf(cityId: string): Airbase?
+	return AIRBASES[cityId]
+end
+
+-- The airbase whose level ground, and `margin` studs round it, this is part of.
+function WorldPlan.AirbaseAt(x: number, z: number, margin: number): Airbase?
+	for _, base in AIRBASES do
+		local dx, dz = x - base.center.X, z - base.center.Z
+		if dx * dx + dz * dz < (base.flat + margin) ^ 2 then
+			return base
 		end
 	end
 	return nil

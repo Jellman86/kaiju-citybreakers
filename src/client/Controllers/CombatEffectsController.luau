@@ -22,6 +22,8 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LiftVisual = require(script.Parent.Parent.Effects.LiftVisual)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local StarVisual = require(script.Parent.Parent.Effects.StarVisual)
+local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
 local WhirlpoolVisual = require(script.Parent.Parent.Effects.WhirlpoolVisual)
 
 local CombatEffectsController = {}
@@ -84,17 +86,27 @@ function CombatEffectsController:_handle(payload: any)
 			HeldWeapon.Fire(shooter, target - origin)
 			from = HeldWeapon.Muzzle(shooter, origin)
 		end
-		CombatVisuals.CommanderShot(payload.weapon, from, target, hit)
+		CombatVisuals.CommanderShot(payload.weapon, from, target, hit, payload.chain)
 	elseif kind == "basic" and target then
 		local function land()
-			CombatVisuals.SmashImpact(character, target, hit)
-			CameraShake.AddAt(target, 0.35, 260)
+			CombatVisuals.SmashImpact(character, target, hit, payload.weapon)
+			CameraShake.AddAt(target, if payload.weapon == "Finish" then 0.7 else 0.35, 260)
 		end
 		if character then
-			self:_attacker(payload.userId).poser:Play(character, "Smash", land)
+			self:_attacker(payload.userId).poser
+				:Play(character, KaijuPoser.Blow(payload.weapon), land)
 		else
 			land()
 		end
+	elseif kind == "slam" and target then
+		CombatVisuals.Slam(character, target)
+		if character then
+			local poser = self:_attacker(payload.userId).poser
+			poser:Play(character, "Slam")
+			poser:Release()
+		end
+	elseif kind == "ram" and origin and target then
+		CombatVisuals.Ram(character, origin, target)
 	elseif kind == "charge" then
 		CombatVisuals.Charge(character)
 		if character then
@@ -107,6 +119,9 @@ function CombatEffectsController:_handle(payload: any)
 		self:_attacker(payload.userId).poser:Play(shaker, "Quake", function()
 			CombatVisuals.Quake(shaker, center)
 		end)
+	elseif kind == "shove" and origin and type(payload.weapon) == "string" then
+		CombatVisuals.Shove(character, origin, payload.weapon)
+		self._cityDecorController:Shove(origin, payload.weapon)
 	elseif kind == "leap" and character and target then
 		local seconds = payload.seconds or 3
 		CombatVisuals.DangerRing(target, MoonRules.Landing.splash, seconds)
@@ -145,14 +160,34 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "whirlpool" and character and target then
 		WhirlpoolVisual.Play(character, target)
 		self:_attacker(payload.userId).poser:Play(character, "Whirl")
+	elseif kind == "barrageLift" and character and payload.weapon == "Stars" then
+		StarVisual.Gather(character, payload.seconds or VolleyRules.Stars.shots)
+		self:_attacker(payload.userId).poser:Play(character, "Stars")
 	elseif kind == "barrageLift" and character then
 		CombatVisuals.BarrageLift(character, payload.seconds or Config.Combat.BarrageRocks)
 		self:_attacker(payload.userId).poser:Play(character, "Raise")
 	elseif kind == "barrageEnd" and character then
 		CombatVisuals.BarrageDrop(character)
+		StarVisual.Drop(character)
 		self:_attacker(payload.userId).poser:Release()
 	elseif kind == "pulse" and origin and target then
 		CombatVisuals.Pulse(character, origin, target)
+	elseif
+		kind == "boulder"
+		and origin
+		and target
+		and payload.velocity
+		and payload.weapon == "Stars"
+	then
+		StarVisual.Shoot(
+			character,
+			origin,
+			payload.velocity,
+			target,
+			payload.seconds or 1,
+			payload.lock,
+			payload.lead
+		)
 	elseif kind == "boulder" and origin and target and payload.velocity then
 		if character then
 			local root = character.PrimaryPart

@@ -868,3 +868,34 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** a player can say which gun is for what. Measure: ask commanders after a round which gun they would build against a pack. If fewer than half say a minigun, say it on the build tray.
 - **Hypothesis:** calling the pack is still worth 90 energy. Measure: calls in each round, and gun health and buildings lost to each. If calls fall by a third against version 35, lower the miniguns before raising the pack.
 - **Hypothesis:** the prize makes hunting commanders tempting without making it the whole game. Measure: commanders beaten in each round, and the time until one city core falls. If rounds with two or more commanders have one down more than every 60 seconds, take the attacks off the prize first.
+
+## 2026-12-27 — Stronger kaiju that can get away, and guns that count by tier
+
+- **Basis:** the owner and their children played version 36 and called the kaiju "way too soft", the third time anybody has. They asked for another quarter of strength and size, for fast healing away from a city because "that would promote reattacks", for a sprint "away from danger", and later for guns, tanks and aircraft to do less, by tier. How many rounds was not written down.
+- **Decision, health:** `10,500` for one city and `2,000` for each more, twice version 36. **Decision, size:** `KaijuForm.Stature` is `1.65`, from `1.25`.
+- **Decision, damage by tier:** against the kaiju every tier does about `1.8` times what the one below it does each second: `20`, `37`, `65`. The small ones were cut most, by a third, and the top ones by about a fifth. What guns do to the pack was not changed.
+- **Decision, rest:** `110` studs outside the last houses and `3` seconds after the last hit, a kaiju heals `3.5%` a second, all of it in half a minute. While it is being shot at out there it heals a quarter of that. The computer's kaiju heals at `45%` of these. Commanders are told, so there is a reason to go after it.
+- **Decision, sprint:** `1.55` times its pace for `6` seconds, full again in `11`.
+- **Hypothesis:** a player's kaiju goes back out and comes in again. Measure: the share of rounds in which it heals at least `20%` out in the country and then attacks a city again. Under a third, raise the rate or lower the margin.
+- **Hypothesis:** commanders can still win. Measure: wins by side in rounds with two or more commanders. Over `60%` for the kaiju, take the healing down first, then the health.
+
+## 2026-12-27 — Treasures, places worth the walk, and a climb
+
+- **Basis:** the owner wanted "more interesting parts to the maps", light that makes them "places where a player will want to visit", and for "whoever gets to the special locations first" to get a unique item or robot, because "that'd be a real reason to go". The climb was the outside critic's first wish.
+- **Decision, treasures:** two places on each map, one prize for each side in each, once a round (`TreasureRules`). A commander stands in the ring for `6` seconds, a kaiju for `5`. A kaiju within `100` studs stops commanders from getting on with it. What is won lasts for the round and cannot be had in any other way. The computer's kaiju leaves them alone for the first `150` seconds.
+- **Decision, light:** each place has a mood of its own, seen from about `400` studs: colour, mist, specks and one thing that moves. The low graphics setting keeps the colour and drops the rest.
+- **Decision, the aliens are asleep.** They lie in glowing pods. Dead bodies would have cost the game its mild rating, and what might wake is more interesting.
+- **Decision, climb:** hold the kaiju's back for up to `8` seconds, where shots count double, then wait `12` (`ClimbRules`). An ordinary smash does not reach its own back. A slam, a charge or a big attack shakes riders off, and the computer's kaiju puts up with it for 3.5 to 6 seconds.
+- **Hypothesis:** a treasure is a reason to leave the city. Measure: treasures taken in each round, and by whom. If fewer than half are taken in rounds of ten minutes or more, bring them nearer before making them stronger.
+- **Hypothesis:** the light is what makes people go and look. Measure: ask testers after a round which place they remember. If nobody names one, the money is better spent on what is in it.
+- **Hypothesis:** climbing is fun and not a chore. Measure: whether a tester does it again without being told. **If nobody has by their third round, take it out.**
+
+## 2026-12-27 — Airbases, a factory line, and orders in words
+
+- **Basis:** the owner asked for an airbase in each city whose aircraft "don't stop, they fly like aircraft", for a factory that "churns it out" with "a slight delay", and was unclear on "what the mobs are doing" and what a press would change.
+- **Decision, airbases:** two craft for each city, `95` health each, up only for a kaiju that has evolved and is near. They make four passes, go home to rearm, and a new one takes `40` seconds. Smashing the hangar ends it for the round. Each volley does `17` for each missile, so they are a nuisance and not the defence.
+- **Decision, the line:** 2.5 to 11 seconds by unit and tier. One thing is built at a time and the rest wait. Whoever bought a vehicle to drive is put in it as it leaves, if they are within `110` studs.
+- **Decision, orders:** all the choices are on the screen with the one in force lit, in place of a chip that named the next one.
+- **Hypothesis:** the wait makes a purchase feel like something and not like a delay. Measure: the share of buyers who walk off before theirs is done. Over a third, halve the times.
+- **Hypothesis:** players know what their units are doing. Measure: ask a commander in the middle of a round. Fewer than two in three right, make the heading larger.
+

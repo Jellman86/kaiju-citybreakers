@@ -25,6 +25,7 @@ local SpectateController = require(script.Parent.SpectateController)
 local TitleController = require(script.Parent.TitleController)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UiKit = require(script.Parent.Parent.UiKit)
+local VoteRules = require(ReplicatedStorage.Shared.VoteRules)
 
 type RoundSnapshot = Types.RoundSnapshot
 type View = {
@@ -70,6 +71,9 @@ local wasDrawn = false
 -- Since this player joined. The card at the end of a round has PLAY AGAIN on it, but only
 -- for some seconds; after that it is here.
 local hasPlayed = false
+-- Whether they have put the card of the last round away. It lies over the middle of the
+-- screen, so this one only comes up once that has gone.
+local hasClosedResults = false
 
 local function others(matches: (Player) -> boolean): { string }
 	local names = {}
@@ -109,12 +113,58 @@ local function wishWords(): string
 		)}`
 end
 
+local function hasVotes(attribute: string): boolean
+	for _, other in Players:GetPlayers() do
+		if other:GetAttribute(attribute) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- What they asked for, or where it is off to if they did not ask for anything.
+local function voteWords(map: any, mode: any): string
+	if map and mode then
+		return `Your vote: {MapRoster.Get(map).name}, {GameMode.Get(mode).name}.`
+	elseif map or mode then
+		return `Your vote: {if map then MapRoster.Get(map).name else GameMode.Get(mode).name}.`
+	elseif hasVotes(MapRoster.VoteAttribute) then
+		return "The others are picking the map. CHANGE to vote too."
+	end
+	return `Next map: {MapRoster.Usual().name}. CHANGE to vote for another.`
+end
+
+-- How the map was chosen, for whoever wonders why it is not theirs.
+local function howChosen(snapshot: RoundSnapshot): string
+	local vote = snapshot.vote
+	if not vote or #Players:GetPlayers() < 2 then
+		return ""
+	end
+	local lines = {} :: { string }
+	local function say(result: VoteRules.Result, name: string)
+		if result.how == "Most" then
+			table.insert(lines, Say(`{name} won the vote, {result.votes} to {result.against}.`))
+		elseif result.how == "Turn" and result.turnOf then
+			table.insert(lines, Say(`The vote was a draw. {result.turnOf} gets {name} this time.`))
+		elseif result.how ~= "Same" then
+			table.insert(lines, Say(`The vote was a draw. {name} was picked at random.`))
+		end
+	end
+	say(vote.map, MapRoster.Get(vote.map.id).name)
+	if vote.mode.against > 0 then
+		say(vote.mode, GameMode.Get(vote.mode.id).name)
+	end
+	return table.concat(lines, "\n")
+end
+
 -- Before the draw: who is in, and how long there is left to join them.
 local function gathering(snapshot: RoundSnapshot, seconds: number): View
 	local names = others(function()
 		return true
 	end)
-	local map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute))
+	local vote = player:GetAttribute(MapRoster.VoteAttribute)
+	local modeVote = player:GetAttribute(GameMode.VoteAttribute)
+	local map = if vote then MapRoster.Get(vote) else MapRoster.Usual()
 	if LobbyContract.IsQueued(player) then
 		local waitingFor = {}
 		for _, other in Players:GetPlayers() do
@@ -125,9 +175,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = "YOU'RE IN!",
 			accent = C.Yellow,
-			body = `{wishWords()}\n{Say(
-				`Your vote: {map.name}, {GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).name}.`
-			)}`,
+			body = `{wishWords()}\n{Say(voteWords(vote, modeVote))}`,
 			foot = if snapshot.phase ~= "Countdown"
 				then "Getting ready..."
 				elseif #waitingFor > 0 then `{listOf(waitingFor)} still choosing. {seconds}s`
@@ -149,6 +197,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 			else "Step on the glowing pad to play. Or take a look around first.",
 		welcome = #names == 0 and not hasPlayed,
 		again = hasPlayed,
+		change = hasPlayed,
 		foot = if #names > 0 and snapshot.phase == "Countdown"
 			then `Starts in {seconds}s`
 			elseif hasPlayed then "The glowing pad changes your pick."
@@ -190,7 +239,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = `YOU ARE {string.upper(kind.name)}!`,
 			accent = kind.accent,
-			body = "",
+			body = howChosen(snapshot),
 			lines = GuideRules.Briefing(true, cities, "", GameMode.IsRuin()),
 			foot = foot,
 			briefing = true,
@@ -205,7 +254,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = `YOU DEFEND {string.upper(place)}`,
 			accent = C.Blue,
-			body = "",
+			body = howChosen(snapshot),
 			lines = lines,
 			foot = `{missedWish(snapshot, cityId)}{Say(
 				if snapshot.kaijuName
@@ -248,7 +297,14 @@ local function viewOf(snapshot: RoundSnapshot, remaining: number): View?
 	local seconds = math.ceil(remaining)
 	if snapshot.phase == "Countdown" and snapshot.drawn then
 		return drawn(snapshot, seconds)
-	elseif not PlayerRole.IsSpectator(player) or snapshot.phase == "Results" then
+	elseif
+		not PlayerRole.IsSpectator(player)
+		or (
+			snapshot.phase == "Results"
+			and not hasClosedResults
+			and not LobbyContract.IsQueued(player)
+		)
+	then
 		return nil
 	elseif snapshot.phase == "Active" then
 		return running(seconds)
@@ -279,24 +335,37 @@ function QueueController.LeaveBattle()
 	end
 end
 
--- The same again, for somebody who has just finished a game.
+-- The same side again, for somebody who has just finished a game. It is not a vote: with nobody
+-- asking for anything it is the same map as well, and otherwise the others decide.
 function QueueController.PlayAgain()
 	if remote and not LobbyContract.IsQueued(player) then
-		local map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute))
 		local side = LobbyContract.SideOf(player)
 		remote:FireServer({
 			play = {
-				map = map.id,
-				mode = GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).id,
 				side = side,
-				kaiju = if side == "Kaiju"
-					then MapRoster.KaijuOn(map, player:GetAttribute(KaijuRoster.ChoiceAttribute)).id
-					else nil,
 				city = if side == "Commander"
 					then player:GetAttribute(LobbyContract.Attribute.City)
 					else nil,
 			},
 		})
+	end
+end
+
+-- The card of the round that has just ended is up again for the next one.
+function QueueController.OpenResults()
+	hasClosedResults = false
+end
+
+function QueueController.HasClosedResults(): boolean
+	return hasClosedResults
+end
+
+function QueueController.CloseResults()
+	if not hasClosedResults then
+		hasClosedResults = true
+		if remote then
+			remote:FireServer({ done = true })
+		end
 	end
 end
 

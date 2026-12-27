@@ -84,6 +84,8 @@ All profiles share acquisition and team rules, but they must not collapse into o
 | Cannon | Fast server-simulated shell with swept segment raycasts and a small impact radius | visible travelling shell, trail, heavy impact ring | move after the firing cue |
 | Rocket | Slow server-simulated missile with swept segment raycasts and a larger radial impact | clearly visible missile body, longer trail, warning colour, explosion ring | dodge the travelling missile or use solid cover |
 
+Damage goes by tier. Against the kaiju a gun of tier 1, 2 and 3 does about `20`, `37` and `65` a second, and a minigun about a third more. What it does to the pack is written down separately (`UnitDamage`, `PackDamage`), so that making the kaiju tougher does not make its young tougher. The missile silo reaches `780` studs, the furthest of any gun, because it fires over the roofs.
+
 The server owns logical projectile position, collision, lifetime, team filtering, radial damage, and active count. Clients interpolate bounded pooled visuals from launch data and render impact effects from server results. Cosmetic parts are anchored, non-colliding, non-queryable, and do not create damage or physical blast pressure.
 
 ## Initial budgets

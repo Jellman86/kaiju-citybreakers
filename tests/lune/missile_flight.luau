@@ -165,11 +165,11 @@ test("pushed out cold, it clears the gun and all but stops before its motor ligh
 end)
 
 test("fired straight up, it comes down on its target from above", function()
-	for _, distance in { 30, 60, 120, 260, 420, 520 } do
+	for _, distance in { 30, 60, 120, 260, 420, 520, 650, 780 } do
 		for _, turn in { 0.25, 0.5, 0.75, 1 } do
 			local hit, age, highest, dive = flyUpward(still(Vector3.new(0, 25, -distance)), turn)
 			assert(hit, `{distance} studs, {turn}: missed`)
-			assert(age < 6.2, `{distance} studs took {age} seconds`)
+			assert(age < 7.5, `{distance} studs took {age} seconds`)
 			assert(highest > 130 and highest < 230, `{distance} studs: climbed to {highest}`)
 			assert(dive > 60, `{distance} studs: came in at {dive} degrees`)
 		end

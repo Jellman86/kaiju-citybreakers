@@ -11,7 +11,10 @@ SoloTuning.First = -1
 SoloTuning.Easiest = -4
 SoloTuning.Hardest = 3
 
-local KAIJU_HEALTH_STEP = 0.07
+-- Four commanders with four cities' guns are what a kaiju's health is made for. Alone against
+-- the computer's there is less of everything to bring it down with.
+local KAIJU_HEALTH_SHARE = 0.8
+local KAIJU_HEALTH_STEP = 0.045
 local CITY_DAMAGE_STEP = 0.09
 local HEAD_START_STEP = 12
 local RAID_SECONDS = 120
@@ -19,8 +22,6 @@ local RAID_STEP = 15
 local SLEEPY_CITY = 0.5
 local WAKES_AFTER = 45
 local AWAKE_BY = 150
-local REST_PER_SECOND = 0.006
-SoloTuning.RestAfter = 6
 
 function SoloTuning.Clamp(level: any): number
 	if type(level) ~= "number" or level ~= level then
@@ -35,7 +36,7 @@ end
 
 -- For a lone commander: how tough the computer's kaiju is.
 function SoloTuning.KaijuHealth(level: any): number
-	return 1 + KAIJU_HEALTH_STEP * SoloTuning.Clamp(level)
+	return KAIJU_HEALTH_SHARE + KAIJU_HEALTH_STEP * SoloTuning.Clamp(level)
 end
 
 -- For a lone commander on an easier level: how many seconds longer the computer's
@@ -61,12 +62,6 @@ function SoloTuning.Mobilised(seconds: number): number
 	return SLEEPY_CITY
 		+ (1 - SLEEPY_CITY)
 			* math.clamp((seconds - WAKES_AFTER) / (AWAKE_BY - WAKES_AFTER), 0, 1)
-end
-
--- The share of its health a lone kaiju gets back each second, once nothing has hurt
--- it for a while. It makes backing off a choice, and the clock is what it costs.
-function SoloTuning.Rest(secondsSinceHurt: number): number
-	return if secondsSinceHurt >= SoloTuning.RestAfter then REST_PER_SECOND else 0
 end
 
 -- What to tell the player about the next round, or nil when nothing changes.

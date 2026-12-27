@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
@@ -19,6 +20,7 @@ local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local OpeningRules = require(ReplicatedStorage.Shared.OpeningRules)
 local OwnThings = require(script.Parent.Parent.OwnThings)
@@ -39,9 +41,10 @@ local AMBER = Look.Color.Yellow
 local BONE = Look.Color.Bone
 local BLUE = Look.Color.Blue
 local GREEN = Look.Color.Green
-local HEAD_HEIGHT = 70
+local GOLD = Look.Color.Treasure
+local HEAD_HEIGHT = 92
 -- What each evolution puts on top of that.
-local GROWN_HEIGHT = 15
+local GROWN_HEIGHT = 20
 -- Up to here a kaiju in plain view needs no arrow, which would cover its weak spots.
 local PLAIN_VIEW = 300
 local PLAIN_VIEW_SECONDS = 0.2
@@ -59,6 +62,8 @@ local HELP_REST_SECONDS = 40
 local TOO_SOON_REST_SECONDS = 25
 local TOWN_MARGIN = 60
 local LAST_SECONDS = 60
+-- Nearly whole, it is not worth leaving a city for.
+local WORTH_CHASING, REST_NOTICE_SECONDS = 0.8, 45
 local LOCK_LOOK_SECONDS = 0.15
 local CALLED_OUT_RADIUS = 16
 -- Between two lines that were kept for later, and how long one has to have been up to
@@ -86,6 +91,8 @@ function KaijuIntelController.new(roundController: any)
 		_roundController = roundController,
 		_gui = nil :: ScreenGui?,
 		_isLocked = false,
+		_toldOfRestUntil = 0,
+		_toldOfFighters = false,
 		_lockLookAt = 0,
 		_notice = nil :: TextLabel?,
 		_noticeSkin = nil :: Look.Skin?,
@@ -556,6 +563,54 @@ function KaijuIntelController:_watchCores(snapshot: any)
 	end
 end
 
+-- The kaiju has backed off to get its strength back, which is the moment to go after it: any
+-- hit stops the worst of it (KaijuRest).
+function KaijuIntelController:_watchRest()
+	local character = KaijuLocator.Character()
+	local heals = character ~= nil and character:GetAttribute(KaijuRest.Attribute) == "Fast"
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if
+		not heals
+		or not humanoid
+		or humanoid.Health > humanoid.MaxHealth * WORTH_CHASING
+		or os.clock() < self._toldOfRestUntil
+		or PlayerRole.IsSpectator(player)
+	then
+		return
+	end
+	self._toldOfRestUntil = os.clock() + REST_NOTICE_SECONDS
+	if PlayerRole.IsKaiju(player) then
+		self:_say("YOU HEAL FAST OUT HERE!", GREEN, RANK.Teammate)
+	else
+		self:_say("THE KAIJU IS HEALING! GO AFTER IT!", RED, RANK.Teammate)
+	end
+end
+
+-- The first time in a round that a city sends its own aircraft up: it is news to both sides
+-- that there are any, and where they come from.
+function KaijuIntelController:_watchFighters()
+	local bases = ReplicatedStorage:FindFirstChild(AirWing.FolderName)
+	if not bases or self._toldOfFighters or self._isOpening or PlayerRole.IsSpectator(player) then
+		return
+	end
+	local isKaiju = PlayerRole.IsKaiju(player)
+	for cityId, flying in bases:GetAttributes() do
+		if
+			type(flying) == "number"
+			and flying > 0
+			and (isKaiju or cityId == player:GetAttribute("AssignedCityId"))
+		then
+			self._toldOfFighters = true
+			if isKaiju then
+				self:_say("FIGHTERS! SMASH THEIR BASE TO STOP THEM", AMBER, RANK.Teammate)
+			else
+				self:_say("YOUR BASE SENT FIGHTERS TO HELP!", GREEN, RANK.Teammate)
+			end
+			return
+		end
+	end
+end
+
 -- What each side is there for. The goal card has the first word in a round, so this waits
 -- until that goal is done or the kaiju could do harm.
 function KaijuIntelController:_watchStart(snapshot: any)
@@ -569,6 +624,7 @@ function KaijuIntelController:_watchStart(snapshot: any)
 	self._firstStep = nil
 	self._heldNow = nil
 	self._hasSaidHeld = false
+	self._toldOfFighters = false
 	table.clear(self._held)
 	table.clear(self._knownPowers)
 	if not isActive then
@@ -657,6 +713,25 @@ function KaijuIntelController:Grabbed(name: string?)
 	end
 end
 
+-- Somebody else has got hold of the kaiju's back.
+function KaijuIntelController:Climbed(name: string)
+	if PlayerRole.IsKaiju(player) then
+		self:_say("ON YOUR BACK! JUMP AND SMASH TO THROW THEM OFF", RED, RANK.Urgent)
+		Sfx.Play("Alarm")
+	elseif PlayerRole.IsHuman(player) then
+		self:_say(`{string.upper(name)} IS ON ITS BACK!`, GREEN, RANK.Teammate)
+	end
+end
+
+-- Says that it can be done at all. False if something else is being said.
+function KaijuIntelController:ClimbTip(): boolean
+	if self._isOpening or os.clock() < self._noticeUntil then
+		return false
+	end
+	self:_say("FLY UP BEHIND IT AND GRAB HOLD OF ITS BACK!", GREEN, RANK.Teammate)
+	return true
+end
+
 -- A tank with nobody in it, shot out of its hand.
 function KaijuIntelController:LostGrip()
 	self:_say("SHOT OUT OF YOUR HAND!", AMBER, RANK.Teammate)
@@ -741,6 +816,46 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 			if isKaiju then RED else GREEN,
 			RANK.Teammate
 		)
+	end
+end
+
+-- Two of them, on every map, and nobody has been told yet.
+function KaijuIntelController:TreasureNear()
+	if PlayerRole.IsSpectator(player) then
+		return
+	end
+	local function say()
+		self:_say("FIND THE TREASURES! FIRST ONE THERE KEEPS IT", GOLD, RANK.Teammate)
+		Sfx.Play("Capture", nil, 0.6)
+	end
+	if self._isOpening then
+		self:_hold(say, function()
+			return player:GetAttribute("RoundActive") ~= true
+		end)
+	else
+		say()
+	end
+end
+
+-- Somebody else was first. `who` is a commander, if it was one.
+function KaijuIntelController:TreasureTaken(
+	side: "Kaiju" | "Commander",
+	place: string,
+	prize: string,
+	who: string?
+)
+	if PlayerRole.IsSpectator(player) then
+		return
+	end
+	if side == "Kaiju" then
+		self:_say(`THE KAIJU FOUND A TREASURE: {prize}!`, RED, RANK.Urgent)
+		Sfx.Play("Alarm")
+	elseif PlayerRole.IsKaiju(player) then
+		self:_say(`COMMANDERS TOOK A TREASURE: {prize}!`, RED, RANK.Teammate)
+	elseif who then
+		self:_say(`{string.upper(who)} FOUND A TREASURE: {prize}!`, GOLD, RANK.Teammate)
+	else
+		self:_say(`{string.upper(place)}: THE TREASURE IS GONE`, GOLD, RANK.Teammate)
 	end
 end
 
@@ -925,6 +1040,8 @@ function KaijuIntelController:Start()
 			self:_countDown(snapshot)
 		end
 		self:_watchPack()
+		self:_watchRest()
+		self:_watchFighters()
 		self:_watchPowers()
 		self:_watchWind()
 		self:_watchLock()

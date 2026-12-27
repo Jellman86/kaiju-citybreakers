@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 Players.CharacterAutoLoads = false
 
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
+local AirbaseService = require(script.Services.AirbaseService)
 local AirstrikeService = require(script.Services.AirstrikeService)
 local AiKaijuService = require(script.Services.AiKaijuService)
 local AtmosphereService = require(script.Services.AtmosphereService)
@@ -17,6 +18,8 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local BroodService = require(script.Services.BroodService)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityCoreService = require(script.Services.CityCoreService)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local ClimbService = require(script.Services.ClimbService)
 local CombatService = require(script.Services.CombatService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -38,6 +41,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local FallGuard = require(script.World.FallGuard)
 local HatchlingBody = require(script.World.HatchlingBody)
+local KaijuRestService = require(script.Services.KaijuRestService)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
@@ -69,10 +73,15 @@ local TwistService = require(script.Services.TwistService)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local TurretService = require(script.Services.TurretService)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local VoteService = require(script.Services.VoteService)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeakSpotService = require(script.Services.WeakSpotService)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WildService = require(script.Services.WildService)
+local HelperService = require(script.Services.HelperService)
+local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
+local TreasureService = require(script.Services.TreasureService)
+local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -93,6 +102,7 @@ end
 local roundStateRemote = getOrCreateRemoteEvent("RoundState")
 local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
 local grabWriggleRemote = getOrCreateRemoteEvent(GrabRules.RemoteName)
+local climbRemote = getOrCreateRemoteEvent(ClimbRules.RemoteName)
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
 local abilityEffectRemote = getOrCreateRemoteEvent("AbilityEffect")
 local destructionStateRemote = getOrCreateRemoteEvent("DestructionState")
@@ -139,6 +149,7 @@ local broodService: any = nil
 local enemyService: any = nil
 local combatService: any = nil
 local grabService: any = nil
+local climbService: any = nil
 local rampageService: any = nil
 local powerService: any = nil
 local remoteRateLimiter = RateLimiter.new()
@@ -216,7 +227,7 @@ cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 		local feast = economyService:HasEvolution(KaijuGrowth.Core)
 		kaijuService:HealKaiju(
 			if feast then 0.35 else Config.Round.KaijuCoreKillHealFraction,
-			if feast then 400 else 0
+			if feast then 800 else 0
 		)
 	end
 	roundService:RecordCoreDestroyed(killerPlayer)
@@ -268,7 +279,12 @@ local soloNotice: string? = nil
 local activeSince = 0
 
 local function kaijuDamageMultiplier(): number
-	local hide = if economyService:HasEvolution(KaijuGrowth.Hide) then 0.75 else 1.0
+	local hide = (if economyService:HasEvolution(KaijuGrowth.Hide) then 0.75 else 1)
+		* (
+			if TreasureRules.Has(KaijuLocator.Character(), "StoneSkin")
+				then TreasureRules.StoneSkinShare
+				else 1
+		)
 	if not cityCoreService:IsSoloAiCity() then
 		return hide
 	end
@@ -278,29 +294,6 @@ local function kaijuDamageMultiplier(): number
 		* SoloTuning.CityDamage(level)
 		* SoloTuning.Mobilised(os.clock() - activeSince)
 end
-
--- A lone kaiju gets its breath back when nothing is hitting it.
-task.spawn(function()
-	local lastHealth, hurtAt = 0, 0
-	while true do
-		task.wait(1)
-		local health = if kaijuService and cityCoreService:IsSoloAiCity()
-			then kaijuService:GetKaijuHealth()
-			else nil
-		if not health then
-			lastHealth, hurtAt = 0, os.clock()
-			continue
-		end
-		if health < lastHealth - 0.5 then
-			hurtAt = os.clock()
-		end
-		local rest = SoloTuning.Rest(os.clock() - hurtAt)
-		if rest > 0 then
-			kaijuService:HealKaiju(rest)
-		end
-		lastHealth = kaijuService:GetKaijuHealth() or 0
-	end
-end)
 
 -- What a player does to the kaiju helps whoever it has in its fist.
 local function freeWithDamage(player: Player?, damage: number)
@@ -381,6 +374,9 @@ end)
 local function releaseControls(player: Player)
 	if grabService then
 		grabService:ReleasePlayer(player)
+	end
+	if climbService then
+		climbService:ReleasePlayer(player)
 	end
 	if turretService then
 		turretService:ReleasePlayerPilot(player)
@@ -629,6 +625,14 @@ combatService:SetAirstrikeService(airstrikeService)
 combatService:SetMoonService(moonService)
 combatService:SetNoiseCallback(noise)
 local floodService = FloodService.new(floodRemote, roundService, enemyService)
+local airbaseService = AirbaseService.new({
+	roundService = roundService,
+	enemyService = enemyService,
+	turretService = turretService,
+	cityCoreService = cityCoreService,
+	floodService = floodService,
+	onDestroyed = rewardVehicleDestroyed,
+})
 combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 
 broodService =
@@ -654,8 +658,14 @@ broodService:SetStrengthProvider(function()
 			else 0
 	)
 end)
+combatService:SetSprintCallback(function(player, wants)
+	kaijuService:SetSprint(player, wants)
+end)
 combatService:SetBroodCallback(function(player)
 	return broodService:Call(player)
+end)
+combatService:SetBroodOrderCallback(function(player, order)
+	broodService:SetOrder(player, order)
 end)
 factoryService:SetMissileLauncher(function(order)
 	return turretService:LaunchMissile(order)
@@ -684,8 +694,49 @@ local wildService = WildService.new(roundService, {
 		end
 	end,
 })
+-- And these are worth going to first, because there is only one of each.
+local helperService = HelperService.new(roundService, {
+	getPack = function()
+		return broodService:GetTargets()
+	end,
+	hurtPack = function(id, amount, owner)
+		broodService:Damage(id, amount, owner)
+	end,
+	hurtKaiju = function(owner, amount)
+		combatService:HelperShot(owner, amount)
+	end,
+})
+local treasureService = TreasureService.new(roundService, {
+	onKaiju = function(place)
+		local power = TreasureRules.PrizesOf(place.id).power
+		local kaiju = KaijuLocator.Character()
+		if power and kaiju then
+			kaiju:SetAttribute(TreasureRules.PowerAttribute, power)
+		else
+			broodService:GiveAlpha(kaijuService:GetKaijuPlayer())
+		end
+	end,
+	onCommander = function(place, player)
+		local prizes = TreasureRules.PrizesOf(place.id)
+		if prizes.weapon then
+			player:SetAttribute(WeaponContract.OwnedPrefix .. prizes.weapon, true)
+			player:SetAttribute(WeaponContract.EquippedAttribute, prizes.weapon)
+		elseif prizes.helper then
+			helperService:Give(player, prizes.helper)
+		end
+	end,
+})
+combatService:SetKaijuSlowedCallback(function()
+	kaijuService:Slow()
+	aiKaijuService:RecordSlowed()
+end)
 aiKaijuService:SetWildPlaceProvider(function()
-	return wildService:GetAwake()
+	local place, awakeFor = wildService:GetAwake()
+	if place then
+		return place, awakeFor
+	end
+	local kaiju = KaijuLocator.Character()
+	return if kaiju then treasureService:ForComputer(kaiju:GetPivot().Position) else nil, math.huge
 end)
 
 rampageService = RampageService.new({
@@ -704,6 +755,10 @@ combatService:SetRampageService(rampageService)
 grabService = GrabService.new(grabWriggleRemote, roundService, combatService, enemyService)
 combatService:SetGrabService(grabService)
 aiKaijuService:SetGrabService(grabService)
+climbService = ClimbService.new(climbRemote, roundService, combatService)
+combatService:SetShakeCallback(function(kaiju)
+	climbService:Shake(kaiju)
+end)
 weakSpotService:SetStruckCallback(function(player, body, isSpot, hit)
 	grabService:NoteStruck(player, body, isSpot, hit)
 end)
@@ -736,6 +791,7 @@ local function evolve(evolutionId: string)
 	if character then
 		-- Nobody goes through that in its fist.
 		grabService:LetGo(character)
+		climbService:Clear()
 		KaijuRig.Grow(character, economyService:GetEvolutions())
 		-- It roars as it grows.
 		noise(character:GetPivot().Position, Config.Perception.HearRoar)
@@ -754,6 +810,7 @@ end)
 
 -- Where the round is, or the one before it was.
 local currentMap = MapRoster.Default
+local currentVote: VoteService.Outcome? = nil
 local joinLate: (player: Player) -> boolean
 
 -- Whether anybody is still playing, as opposed to watching.
@@ -786,21 +843,11 @@ end
 
 roundService:SetHooks({
 	onPrepareRound = function(roundNumber)
-		local votes = {}
-		for _, player in PlayerReadiness.GetReady() do
-			table.insert(votes, MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)).id)
-		end
-		currentMap = MapRoster.Winner(votes, function(count)
-			return math.random(count)
-		end)
+		local vote = VoteService.Count()
+		currentVote = vote
+		currentMap = MapRoster.Get(vote.map.id)
 		MapRoster.SetInPlay(currentMap)
-		local modes = {}
-		for _, player in PlayerReadiness.GetReady() do
-			table.insert(modes, GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).id)
-		end
-		GameMode.SetInPlay(GameMode.Winner(modes, function(count)
-			return math.random(count)
-		end))
+		GameMode.SetInPlay(GameMode.Get(vote.mode.id))
 		twistService:Draw(roundNumber, currentMap.id, PlayerReadiness.GetReady())
 		kaijuService:SetMap(currentMap)
 		moonService:SetMap(currentMap)
@@ -846,6 +893,12 @@ roundService:SetHooks({
 		end
 		turretService:ManStationGuards(isInPlay)
 		wildService:Begin(currentMap.id)
+		treasureService:Begin(currentMap.id)
+		-- It may be the same body as in the last round.
+		local body = KaijuLocator.Character()
+		if body then
+			body:SetAttribute(TreasureRules.PowerAttribute, nil)
+		end
 		if isComputer then
 			local level = if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else nil
 			aiKaijuService:Spawn(
@@ -855,7 +908,7 @@ roundService:SetHooks({
 				if soloPlayer then SoloTuning.RaidSeconds(level) else 0
 			)
 		end
-		economyService:DealEvolutions(kaijuService:GetRoundKind().special)
+		economyService:DealEvolutions(kaijuService:GetRoundKind().leaps == true)
 		rampageService:Begin()
 		powerService:Begin()
 		twistService:Begin()
@@ -863,10 +916,15 @@ roundService:SetHooks({
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
 		end
-		-- Whoever has a part in this game is no longer waiting for one.
+		if currentVote then
+			VoteService.Settle(currentVote)
+		end
+		-- Whoever has a part in this game is no longer waiting for one, and is asked again
+		-- for the next.
 		for _, player in Players:GetPlayers() do
 			if not PlayerRole.IsSpectator(player) then
 				PlayerReadiness.SetQueued(player, false)
+				VoteService.Clear(player)
 			end
 		end
 	end,
@@ -906,6 +964,7 @@ roundService:SetHooks({
 	onActiveEnd = function()
 		-- First of all, while whoever is in the fist is still where they were.
 		grabService:Clear()
+		climbService:Clear()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
 		powerService:Clear()
@@ -919,9 +978,12 @@ roundService:SetHooks({
 		broodService:ClearRound()
 		supplyDropService:Clear()
 		airstrikeService:Clear()
+		airbaseService:ClearRound()
 		floodService:Clear()
 		moonService:Clear()
 		wildService:Clear()
+		treasureService:Clear()
+		helperService:ClearRound()
 	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
@@ -941,13 +1003,15 @@ roundService:SetHooks({
 	end,
 	areMapsReady = function()
 		for _, player in PlayerReadiness.GetReady() do
-			if
-				not MapRoster.IsReady(MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)))
-			then
+			local map = MapRoster.FindOpen(player:GetAttribute(MapRoster.VoteAttribute))
+			if map and not MapRoster.IsReady(map) then
 				return false
 			end
 		end
-		return true
+		return MapRoster.IsReady(MapRoster.Usual())
+	end,
+	getVote = function()
+		return currentVote
 	end,
 })
 
@@ -971,6 +1035,7 @@ function joinLate(player: Player, asked: string?): boolean
 	soloPlayer = nil
 	spectateService:Stop(player)
 	PlayerReadiness.SetQueued(player, false)
+	VoteService.Clear(player)
 	economyService:AddDefender(player, elapsed)
 	kaijuService:JoinRound(player)
 	roundService:RecordLateDefender(player, cityId)
@@ -998,11 +1063,10 @@ local function leave(player: Player)
 	roundService:RecordDefenderLeft(player)
 end
 
--- What somebody asked for in the lobby. Every part of it is checked here: the map has
--- to be one that is open and the kaiju has to live on it.
+-- What somebody asked for in the lobby. Every part of it is checked here. Without a map or
+-- a mode they have no vote on it (PLAY AGAIN, or a first game), and go where the others do.
 local function play(player: Player, choice: { [any]: any })
-	local map = MapRoster.FindOpen(choice.map)
-	if not map or not PlayerRole.IsSpectator(player) and roundService:GetPhase() == "Active" then
+	if not PlayerRole.IsSpectator(player) and roundService:GetPhase() == "Active" then
 		return
 	end
 	local wouldDefend = choice.side == "Commander"
@@ -1012,22 +1076,19 @@ local function play(player: Player, choice: { [any]: any })
 	if roundService:IsDrawn() and LobbyContract.IsQueued(player) then
 		return
 	end
-	player:SetAttribute(MapRoster.VoteAttribute, map.id)
-	player:SetAttribute(GameMode.VoteAttribute, GameMode.Get(choice.mode).id)
+	VoteService.SetMap(player, choice.map)
+	VoteService.SetMode(player, choice.mode)
 	if wouldDefend then
 		local city = if type(choice.city) == "string"
 			then CityCoreContract.GetDefinition(choice.city)
 			else nil
-		-- The game under way may be on the other map. A wish is for the next one.
-		player:SetAttribute(
-			LobbyContract.Attribute.City,
-			if city and city.map == map.id then city.cityId else nil
-		)
+		-- It counts for whichever map that city is on.
+		player:SetAttribute(LobbyContract.Attribute.City, if city then city.cityId else nil)
 	else
-		if type(choice.kaiju) ~= "string" or not table.find(map.kaiju, choice.kaiju) then
-			return
+		-- One of another map turns into that map's own (MapRoster.KaijuOn).
+		if type(choice.kaiju) == "string" then
+			kaijuService:SetKaijuChoice(player, choice.kaiju)
 		end
-		kaijuService:SetKaijuChoice(player, choice.kaiju)
 		player:SetAttribute(LobbyContract.Attribute.City, nil)
 	end
 	kaijuService:SetKaijuOptOut(player, wouldDefend)
@@ -1056,6 +1117,38 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 	if type(payload.choosing) == "boolean" then
 		if not payload.choosing or remoteRateLimiter:Allow(player, "choosing", 0.2) then
 			PlayerReadiness.SetChoosing(player, payload.choosing)
+			if not payload.choosing and not LobbyContract.IsQueued(player) then
+				-- They have walked away from it.
+				VoteService.Clear(player)
+			end
+		end
+		return
+	end
+	-- Each on its own count, so that none of them is lost to another a moment before.
+	if type(payload.vote) == "table" then
+		if
+			PlayerRole.IsSpectator(player)
+			and not roundService:IsDrawn()
+			and remoteRateLimiter:Allow(player, "vote", 0.1)
+		then
+			if payload.vote.map ~= nil then
+				VoteService.SetMap(player, payload.vote.map)
+			end
+			if payload.vote.mode ~= nil then
+				VoteService.SetMode(player, payload.vote.mode)
+			end
+		end
+		return
+	end
+	if payload.done == true then
+		if roundService:GetPhase() == "Results" then
+			PlayerReadiness.SetDone(player)
+		end
+		return
+	end
+	if type(payload.play) == "table" then
+		if remoteRateLimiter:Allow(player, "play", 0.2) then
+			play(player, payload.play)
 		end
 		return
 	end
@@ -1068,10 +1161,9 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 	if not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
 	end
-	if type(payload.play) == "table" then
-		play(player, payload.play)
-	elseif payload.sitOut == true and not roundService:IsDrawn() then
+	if payload.sitOut == true and not roundService:IsDrawn() then
 		PlayerReadiness.SetQueued(player, false)
+		VoteService.Clear(player)
 	end
 	if MathValidation.IsFiniteNumber(payload.sfxVolume) then
 		player:SetAttribute("SfxVolume", math.clamp(payload.sfxVolume, 0, 1))
@@ -1125,6 +1217,7 @@ end)
 local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
 	remoteRateLimiter:ClearPlayer(player)
 	PlayerReadiness.Forget(player)
+	VoteService.Forget(player)
 end)
 
 playtestService:Start()
@@ -1142,6 +1235,7 @@ economyService:Start()
 modularDestructionService:Start()
 cityCoreService:Start()
 kaijuService:Start()
+KaijuRestService.new(kaijuService):Start()
 enemyService:Start()
 broodService:Start()
 kaijuIntelService:Start()
@@ -1151,14 +1245,18 @@ turretService:Start()
 turretPlacementService:Start()
 supplyDropService:Start()
 airstrikeService:Start()
+airbaseService:Start()
 floodService:Start()
 moonService:Start()
 wildService:Start()
+treasureService:Start()
+helperService:Start()
 rampageService:Start()
 powerService:Start()
 twistService:Start()
 combatService:Start()
 grabService:Start()
+climbService:Start()
 aiKaijuService:Start()
 task.spawn(function()
 	for index, kind in KaijuRoster.Order do
@@ -1216,12 +1314,16 @@ game:BindToClose(function()
 	twistService:Stop()
 	aiKaijuService:Stop()
 	grabService:Stop()
+	climbService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()
 	airstrikeService:Stop()
+	airbaseService:Stop()
 	floodService:Stop()
 	moonService:Stop()
 	wildService:Stop()
+	treasureService:Stop()
+	helperService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
 	transportService:Stop()

@@ -17,6 +17,7 @@ local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
@@ -28,6 +29,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
+local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
@@ -55,9 +57,9 @@ local COLOR_RUIN = rgb(74, 40, 36)
 
 -- Drawn again whenever the land, a road or a city moves, or one of the reaches above.
 local PICTURES = table.freeze({
-	island = "rbxassetid://94574177536242",
-	deep = "rbxassetid://93961742338449",
-	moon = "rbxassetid://79751143744190",
+	island = "rbxassetid://134168277145582",
+	deep = "rbxassetid://127597794623523",
+	moon = "rbxassetid://91644030481555",
 }) :: { [string]: string }
 -- What a marker is when it is not a picture.
 local ARROW, DOT = "Arrow", "Dot"
@@ -437,7 +439,31 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			if large then string.upper(wild.name) else nil
 		)
 	end
+	local treasures = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
+	for _, state in if treasures then treasures:GetChildren() else {} do
+		local place = WorldPlan.WildPlace(state.Name)
+		if place and state:GetAttribute(TreasureRules.Attribute.Open) == true then
+			setMarker(
+				surface,
+				`treasure_{place.id}`,
+				"Trophy",
+				C.Treasure,
+				if large then 34 else 20,
+				place.center,
+				nil,
+				if large then string.upper(place.name) else nil
+			)
+		end
+	end
 	if large then
+		-- Where the fighters come from, for as long as the hangar stands.
+		local airbases = ReplicatedStorage:FindFirstChild(AirWing.FolderName)
+		for cityId in if airbases then airbases:GetAttributes() else {} do
+			local base = WorldPlan.AirbaseOf(cityId)
+			if base then
+				setMarker(surface, `airbase_{cityId}`, "Strike", C.Blue, 26, base.center)
+			end
+		end
 		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 			local id = turret:GetAttribute(TurretContract.Attribute.Id)
 			if turret:IsA("Model") and type(id) == "string" then

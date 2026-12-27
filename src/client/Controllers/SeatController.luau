@@ -8,6 +8,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -26,6 +27,7 @@ local function sync()
 	-- kaiju use one, so it is not offered them; nor is anybody who is down. In the
 	-- lobby everyone may use what is there.
 	ProximityPromptService.Enabled = mode == "OnFoot"
+		and not ClimbRules.IsOn(player.Character)
 		and not PanelState.IsDown()
 		and not (PlayerRole.IsKaiju(player) and player:GetAttribute("RoundActive") == true)
 
@@ -55,6 +57,9 @@ local function sync()
 		end
 	end
 end
+
+-- For whoever changes something that this goes by.
+SeatController.Sync = sync
 
 function SeatController.Start()
 	ControlMode.OnChanged(sync)

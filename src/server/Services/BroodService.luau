@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -37,6 +38,8 @@ local STEEPEST_STEP = 9
 local BLOCKED_SECONDS = 4
 -- A commander this far above it is out of reach, on a roof or in the air.
 local OUT_OF_REACH = 14
+-- How far above or below its parent's feet one may come up.
+local SPOT_STEP = 30
 local TRICK = BroodContract.Trick
 
 type Prey = {
@@ -46,6 +49,8 @@ type Prey = {
 	part: BasePart,
 	radius: number,
 	isGunship: boolean?,
+	-- Whether a commander is in it.
+	isCrewed: boolean?,
 }
 
 type Hatchling = {
@@ -56,6 +61,8 @@ type Hatchling = {
 	health: number,
 	-- How hard this one bites, for the round it was called in.
 	might: number,
+	-- The giant (BroodContract.Alpha). It takes up nobody's place and never tires.
+	isAlpha: boolean,
 	caller: Player?,
 	bornAt: number,
 	nextThinkAt: number,
@@ -73,6 +80,12 @@ type Hatchling = {
 }
 
 -- What flies and shoots. A scout drone does neither one's young any harm.
+-- None of them is as fast as a jet.
+local function isCatchable(vehicle: Instance): boolean
+	return vehicle:GetAttribute(VehicleContract.Attribute.Archetype)
+		~= VehicleContract.Archetype.Jet
+end
+
 local function isGunship(vehicle: Instance): boolean
 	return vehicle:GetAttribute(UnitContract.VehicleAttribute.Unit) == UnitContract.Units.Gunship.id
 end
@@ -116,18 +129,34 @@ function BroodService.new(
 	return self
 end
 
+-- The giant is not one of the pack that there is only so much room for.
 function BroodService:GetAliveCount(): number
 	local count = 0
-	for _ in self._brood do
-		count += 1
+	for _, record in self._brood do
+		count += if record.isAlpha then 0 else 1
 	end
 	return count
 end
 
+function BroodService:_hasAlpha(): boolean
+	for _, record in self._brood do
+		if record.isAlpha then
+			return true
+		end
+	end
+	return false
+end
+
 function BroodService:_publishCount()
 	local alive = self:GetAliveCount()
+	local hasAlpha = self:_hasAlpha()
 	for _, player in Players:GetPlayers() do
-		local shown = if PlayerRole.IsKaiju(player) then alive else 0
+		local isKaiju = PlayerRole.IsKaiju(player)
+		local shown = if isKaiju then alive else 0
+		local alpha = if isKaiju and hasAlpha then true else nil
+		if player:GetAttribute(BroodContract.PlayerAttribute.Alpha) ~= alpha then
+			player:SetAttribute(BroodContract.PlayerAttribute.Alpha, alpha)
+		end
 		if player:GetAttribute(BroodContract.PlayerAttribute.Alive) ~= shown then
 			player:SetAttribute(BroodContract.PlayerAttribute.Alive, shown)
 		end
@@ -207,16 +236,36 @@ function BroodService:Gift(player: Player?)
 	self:_publishCount()
 end
 
--- Up to `count` places on the ground round the kaiju.
+-- One giant, for whoever was first to a treasure.
+function BroodService:GiveAlpha(player: Player?)
+	local kaiju = KaijuLocator.Character()
+	local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
+	if not kaiju or not root or not root:IsA("BasePart") then
+		return
+	end
+	local kindId = KaijuRoster.Of(kaiju).id
+	local spot = self:_spotsRound(root, 3)[1]
+	if spot then
+		self:_hatch(player, spot, kindId, BroodContract.Alpha(kindId), os.clock(), true)
+		self:_publishCount()
+	end
+end
+
+-- Up to `count` places on the ground round the kaiju, clear of its feet however big it is.
 function BroodService:_spotsRound(root: BasePart, count: number): { Vector3 }
 	local spots = {} :: { Vector3 }
+	local kaiju = root.Parent :: Model
+	local humanoid = kaiju:FindFirstChildOfClass("Humanoid")
+	local feet = root.Position.Y - root.Size.Y / 2 - (if humanoid then humanoid.HipHeight else 0)
+	local scale = KaijuForm.Of(kaiju).scale
 	for index = 1, count do
 		local angle = (index - 0.5) / count * math.pi * 2
-		for _, distance in { 26, 40, 16 } do
-			local at = root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+		for _, distance in { 22, 34, 14 } do
+			local at = root.Position
+				+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance * scale
 			local ground = self:_ground(at)
 			-- Not on top of a tower the kaiju happens to be standing beside.
-			if ground and math.abs(ground.Y - root.Position.Y) < 45 then
+			if ground and math.abs(ground.Y - feet) < SPOT_STEP then
 				table.insert(spots, ground)
 				break
 			end
@@ -230,7 +279,8 @@ function BroodService:_hatch(
 	position: Vector3,
 	kindId: string,
 	mob: BroodContract.Mob,
-	now: number
+	now: number,
+	isAlpha: boolean?
 )
 	local folder = self._folder
 	if not folder or not folder.Parent then
@@ -247,7 +297,9 @@ function BroodService:_hatch(
 	model.Name = mob.name
 	local root = Instance.new("Part")
 	root.Name = "Body"
-	local growth = KaijuGrowth.Level(KaijuLocator.Character())
+	local growth = if isAlpha
+		then BroodContract.AlphaGrowth
+		else KaijuGrowth.Level(KaijuLocator.Character())
 	local size = mob.size * (1 + BroodContract.SizePerGrowth * growth)
 	root.Size = size
 	root.Transparency = 1
@@ -268,6 +320,9 @@ function BroodService:_hatch(
 	model:SetAttribute(KaijuRoster.CharacterAttribute, kindId)
 	model:SetAttribute(BroodContract.BiteAttribute, 0)
 	model:SetAttribute(BroodContract.GrowthAttribute, growth)
+	if isAlpha then
+		model:SetAttribute(BroodContract.AlphaAttribute, true)
+	end
 	CollectionService:AddTag(model, BroodContract.Tag)
 	model.Parent = folder
 	self._brood[id] = {
@@ -277,6 +332,7 @@ function BroodService:_hatch(
 		root = root,
 		health = health,
 		might = might,
+		isAlpha = isAlpha == true,
 		caller = player,
 		bornAt = now,
 		-- They climb out of the ground before they run.
@@ -404,6 +460,9 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 		end
 	end
 	local now = os.clock()
+	local caller = record.caller
+	local order = if caller then caller:GetAttribute(BroodContract.OrderAttribute) else nil
+	local hunts = order == BroodContract.Order.Commanders
 	local function consider(prey: Prey, furthest: number)
 		local offset = (prey.part.Position - origin) * HORIZONTAL
 		local distance = offset.Magnitude
@@ -417,7 +476,11 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 		local current = record.prey
 		local score = BroodContract.PreyScore(
 			distance,
-			mob.taste[if prey.isGunship then "Gunship" else prey.kind] or mob.taste[prey.kind] or 1,
+			(
+				mob.taste[if prey.isGunship then "Gunship" else prey.kind]
+				or mob.taste[prey.kind]
+				or 1
+			) * BroodContract.Pull(order, prey.kind, prey.isCrewed),
 			current ~= nil and current.model == prey.model,
 			-- There is room for all of them round a core.
 			if prey.kind == "Core" then 0 else company[prey.model] or 0,
@@ -440,7 +503,7 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 		then
 			consider(
 				{ kind = "Human", model = character, part = root, radius = 2 },
-				BroodContract.SightRange * 0.6
+				if hunts then BroodContract.HuntRange else BroodContract.SightRange * 0.6
 			)
 		end
 	end
@@ -464,8 +527,12 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 			part
 			and type(id) == "string"
 			and vehicle:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and isCatchable(vehicle)
 			and (flies or math.abs(part.Position.Y - origin.Y) < OUT_OF_REACH)
 		then
+			local isCrewed = (
+				tonumber(vehicle:GetAttribute(VehicleContract.Attribute.DriverUserId)) or 0
+			) > 0
 			consider({
 				kind = "Unit",
 				id = id,
@@ -473,7 +540,8 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 				part = part,
 				radius = 8,
 				isGunship = isGunship(vehicle),
-			}, BroodContract.SightRange)
+				isCrewed = isCrewed,
+			}, if hunts and isCrewed then BroodContract.HuntRange else BroodContract.SightRange)
 		end
 	end
 	for _, core in self._getCores() do
@@ -494,6 +562,18 @@ end
 -- The buildings that hold the cores still standing.
 function BroodService:SetCoreProvider(getCores: () -> { Model })
 	self._getCores = getCores
+end
+
+-- The kaiju has told its young what to go for. They look round again at once.
+function BroodService:SetOrder(player: Player, order: any)
+	if not BroodContract.IsOrder(order) or not PlayerRole.IsKaiju(player) then
+		return
+	end
+	player:SetAttribute(BroodContract.OrderAttribute, order)
+	for _, record in self._brood do
+		record.prey = nil
+		record.nextThinkAt = 0
+	end
 end
 
 -- What this round makes of a pack: how tough it is, and how hard it bites.
@@ -581,7 +661,10 @@ function BroodService:_machinesNear(position: Vector3, reach: number, except: Mo
 		consider("Turret", turret, turret:GetAttribute(TurretContract.Attribute.Id))
 	end
 	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
-		if vehicle:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human then
+		if
+			vehicle:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and isCatchable(vehicle)
+		then
 			consider("Unit", vehicle, vehicle:GetAttribute(VehicleContract.Attribute.Id))
 		end
 	end
@@ -878,7 +961,7 @@ function BroodService:_step(dt: number, now: number)
 		end
 	end
 	for _, record in table.clone(self._brood) do
-		if now - record.bornAt > BroodContract.LifetimeSeconds then
+		if not record.isAlpha and now - record.bornAt > BroodContract.LifetimeSeconds then
 			self:_remove(record, "Gone")
 			continue
 		end

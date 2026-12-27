@@ -47,7 +47,6 @@ local USES: { [string]: string } = table.freeze({
 	basic = "smash",
 	beamStart = "special",
 	barrageLift = "special",
-	leap = "special",
 	clap = "power",
 	quake = "power",
 	whirlpool = "power",
@@ -239,8 +238,7 @@ function RampageService:NoteGun()
 end
 
 local function isFlier(model: Instance): boolean
-	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
-	return archetype == VehicleContract.Archetype.Helicopter or archetype == "ArcadeHeli"
+	return VehicleContract.Flies(model:GetAttribute(VehicleContract.Attribute.Archetype))
 end
 
 local function isTank(model: Instance): boolean
@@ -432,8 +430,8 @@ function RampageService:_look(character: Model, at: Vector3): ChallengeRules.Fie
 	local isYoung = self._links.cityCoreService:IsKaijuYoung()
 	local field: ChallengeRules.Field = {
 		mapId = MapRoster.InPlay().id,
-		special = kind.special,
 		power = kind.power,
+		leaps = kind.leaps == true,
 		isYoung = isYoung,
 		hasCars = false,
 		guns = 0,
@@ -470,6 +468,9 @@ function RampageService:_look(character: Model, at: Vector3): ChallengeRules.Fie
 		if
 			model:IsA("Model")
 			and model:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human
+			-- They are gone again before anybody has read what to do about them.
+			and model:GetAttribute(VehicleContract.Attribute.Archetype)
+				~= VehicleContract.Archetype.Jet
 		then
 			local distance = flatDistance(model:GetPivot().Position, at)
 			if isFlier(model) and distance < GOALS.FlierReach then

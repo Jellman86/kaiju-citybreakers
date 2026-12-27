@@ -35,6 +35,7 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local VehicleKit = require(script.Parent.Parent.World.VehicleKit)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local WorksRules = require(ReplicatedStorage.Shared.WorksRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 -- How big a shell's burst looks. Its damage is only ever a direct hit.
@@ -73,6 +74,10 @@ local VEHICLE_RESET_SECONDS = 0.25
 
 type VehicleArchetype = "Tank" | "Helicopter"
 
+-- `rides` is somebody who will take it out themselves.
+type Order = { unit: UnitContract.Definition, buyer: Player?, rides: boolean? }
+type Making = { order: Order, readyAt: number }
+
 type FactoryRecord = {
 	model: Model,
 	id: string,
@@ -94,7 +99,9 @@ type FactoryRecord = {
 	-- Working from the ruins, after its commander paid to start again.
 	depot: boolean,
 	automaticSince: number,
-	orders: { { unit: UnitContract.Definition, buyer: Player? } },
+	orders: { Order },
+	-- What is on the line now.
+	making: Making?,
 	linkedStructure: Model?,
 	captureZone: BasePart?,
 	tankSpawn: BasePart?,
@@ -201,6 +208,8 @@ type ProjectileRecord = {
 	position: Vector3,
 	velocity: Vector3,
 	damage: number,
+	-- Of that, what a kaiju feels (UnitContract).
+	kaijuShare: number,
 	kind: string,
 	burst: number,
 	-- From a siege tank: a direct hit checks even a kaiju's stride.
@@ -457,6 +466,10 @@ function FactoryService.new(
 	shopFolder.Name = UnitContract.ShopsName
 	shopFolder.Parent = ReplicatedStorage
 	self._shopFolder = shopFolder
+	local bodies = Instance.new("Folder")
+	bodies.Name = WorksRules.BodiesName
+	bodies.Parent = ReplicatedStorage
+	self._bodies = bodies
 	self._random = Random.new()
 	self._factories = {} :: { [Model]: FactoryRecord }
 	self._factoryIds = {} :: { [string]: Model }
@@ -515,6 +528,7 @@ function FactoryService:_hurtKaiju(
 )
 	local callbacks: Callbacks? = self._callbacks
 	local damage = projectile.damage
+		* projectile.kaijuShare
 		* (if result then 1 else Config.Factories.TankSplashShare)
 		* (if callbacks then callbacks.getKaijuDamageMultiplier() else 1)
 	-- A shell fired by a commander at the wheel counts for that commander.
@@ -583,6 +597,7 @@ function FactoryService:_resetFactory(record: FactoryRecord)
 	record.nextSpawnAt = os.clock() + 2
 	record.automatic = false
 	record.depot = false
+	record.making = nil
 	table.clear(record.orders)
 	self:_setTier(record, 1)
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.OwnerTeam, record.ownerTeam)
@@ -662,6 +677,7 @@ function FactoryService:_register(instance: Instance)
 		depot = false,
 		automaticSince = 0,
 		orders = {},
+		making = nil,
 		linkedStructure = if type(linkedStructureId) == "string"
 			then findLinkedStructure(linkedStructureId)
 			else nil,
@@ -1006,6 +1022,12 @@ function FactoryService:_countUnits(record: FactoryRecord, unitId: string?): (nu
 			ofKind += 1
 		end
 	end
+	if record.making then
+		total += 1
+		if record.making.order.unit.id == unitId then
+			ofKind += 1
+		end
+	end
 	return total, ofKind
 end
 
@@ -1042,6 +1064,72 @@ function FactoryService:_publishShop(record: FactoryRecord)
 		setAttributeIfChanged(shop, attribute.Units, total)
 		setAttributeIfChanged(shop, attribute.CountPrefix .. unitId, ofKind)
 		setAttributeIfChanged(shop, attribute.FreePrefix .. unitId, self:_countFree(record, unitId))
+	end
+	setAttributeIfChanged(shop, WorksRules.Attribute.Waiting, #record.orders)
+	setAttributeIfChanged(
+		shop,
+		WorksRules.Attribute.Making,
+		if record.making then record.making.order.unit.id else nil
+	)
+end
+
+-- What the finished machine looks like, so that every device can draw it on the line.
+function FactoryService:_publishBody(unit: UnitContract.Definition)
+	local mapId = MapRoster.InPlay().id
+	local name = `{mapId}_{unit.id}`
+	if self._bodies:FindFirstChild(name) then
+		return
+	end
+	local model = VehicleKit.Build(unit, mapId).model
+	for _, thing in model:GetDescendants() do
+		if thing:IsA("BasePart") then
+			thing.CanCollide = false
+			thing.CanTouch = false
+			thing.CanQuery = false
+			thing.Anchored = true
+		end
+		if thing:IsA("Seat") or thing:IsA("VehicleSeat") or thing:IsA("ProximityPrompt") then
+			thing:Destroy()
+		end
+	end
+	model.Name = name
+	model.Parent = self._bodies
+end
+
+-- Puts the first order on the line.
+function FactoryService:_begin(record: FactoryRecord, now: number)
+	local order = table.remove(record.orders, 1) :: Order
+	local seconds = WorksRules.Seconds(order.unit.id, record.tier)
+	record.making = { order = order, readyAt = now + seconds }
+	self:_publishBody(order.unit)
+	local shop, attribute = record.shop, WorksRules.Attribute
+	local clock = workspace:GetServerTimeNow()
+	shop:SetAttribute(attribute.From, clock)
+	shop:SetAttribute(attribute.By, clock + seconds)
+	shop:SetAttribute(
+		attribute.Rider,
+		if order.rides and order.buyer then order.buyer.UserId else nil
+	)
+	-- Last, since this is what everybody waits for.
+	shop:SetAttribute(attribute.Making, order.unit.id)
+end
+
+-- It is built: out it goes, with whoever is waiting for it in the seat.
+function FactoryService:_finish(record: FactoryRecord, now: number)
+	local making = record.making :: Making
+	record.making = nil
+	record.nextSpawnAt = math.max(record.nextSpawnAt, now + WorksRules.ClearSeconds)
+	local order = making.order
+	local vehicle = self:_spawnVehicle(record, order.unit, order.buyer)
+	self:_publishShop(record)
+	local buyer = order.buyer
+	if not vehicle or not order.rides or not buyer or not VehicleContract.IsOnFoot(buyer) then
+		return
+	end
+	local character = buyer.Character
+	local at = if character then character:GetPivot().Position else nil
+	if at and (at - record.station).Magnitude < WorksRules.RiderReach then
+		self:_assignDriver(vehicle, buyer, true)
 	end
 end
 
@@ -1330,7 +1418,7 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 		elseif choice == "Scout" then 0.75
 		else 1.0
 	record.nextSpawnAt = now + record.spawnInterval * cadenceScale
-	self:_spawnVehicle(record, unit, nil)
+	table.insert(record.orders, { unit = unit })
 end
 
 -- A commander who moves into a city the computer was running takes its factory on,
@@ -1356,12 +1444,22 @@ function FactoryService:_deploy(record: FactoryRecord, now: number)
 	then
 		return
 	end
+	if record.making then
+		if now >= record.making.readyAt then
+			self:_finish(record, now)
+		end
+		return
+	end
 	if record.automatic then
-		self:_runAutomatically(record, now)
+		-- It sets its own pace, and what it chooses goes straight on the line.
+		if #record.orders == 0 then
+			self:_runAutomatically(record, now)
+		end
+		if #record.orders > 0 then
+			self:_begin(record, now)
+		end
 	elseif #record.orders > 0 and now >= record.nextSpawnAt then
-		record.nextSpawnAt = now + UnitContract.DeploySeconds
-		local order = table.remove(record.orders, 1) :: any
-		self:_spawnVehicle(record, order.unit, order.buyer)
+		self:_begin(record, now)
 	end
 end
 
@@ -1465,7 +1563,7 @@ function FactoryService:_handleUnitAction(player: Player, payload: any)
 			weapon
 			and (
 				WeaponContract.Owns(player, weapon.id)
-				or self._economyService:TrySpend(player, weapon.cost)
+				or not weapon.isTreasure and self._economyService:TrySpend(player, weapon.cost)
 			)
 		then
 			if weapon.id ~= WeaponContract.Default then
@@ -1496,8 +1594,8 @@ function FactoryService:_isAtConsole(player: Player, record: FactoryRecord): boo
 		or (root.Position - record.station).Magnitude <= reach
 end
 
--- Puts a commander straight into a unit: the nearest of theirs that is free, or a
--- new one if they can pay for it.
+-- Puts a commander into a unit: the nearest of theirs that is free at once, or a new one
+-- as soon as it is built, if they can pay for it.
 function FactoryService:_ride(
 	player: Player,
 	record: FactoryRecord,
@@ -1528,16 +1626,12 @@ function FactoryService:_ride(
 			{ tier = record.tier, units = total, ofKind = ofKind },
 			self._economyService:GetPoints(player)
 		)
-		if problem ~= nil or not self._economyService:TrySpend(player, unit.cost) then
-			return
+		if problem == nil and self._economyService:TrySpend(player, unit.cost) then
+			-- Somebody is standing there waiting for this one.
+			table.insert(record.orders, 1, { unit = unit, buyer = player, rides = true })
+			self:_publishShop(record)
 		end
-		chosen = self:_spawnVehicle(record, unit, player)
-		if not chosen then
-			self._economyService:AwardPoints(player, unit.cost)
-			return
-		end
-		self:_publishShop(record)
-		nearest = 0
+		return
 	end
 	local vehicle = chosen :: VehicleRecord
 	if nearest <= STREAM_DISTANCE then
@@ -1555,6 +1649,10 @@ end
 
 -- A factory that falls takes its unfinished orders with it, but not the money.
 function FactoryService:_refundOrders(record: FactoryRecord)
+	if record.making then
+		table.insert(record.orders, record.making.order)
+		record.making = nil
+	end
 	for _, order in record.orders do
 		if order.buyer then
 			self._economyService:AwardPoints(order.buyer, order.unit.cost)
@@ -2981,6 +3079,7 @@ function FactoryService:_launchProjectileAt(
 		velocity = velocity,
 		-- A commander's own aim is worth more than the crew's.
 		damage = damage,
+		kaijuShare = UnitContract.KaijuShare[record.unit.tier] or 1,
 		kind = kind,
 		burst = SHELL_BURST_STUDS * record.unit.scale ^ 2,
 		heavy = isTank and record.unit.id == "SiegeTank",
@@ -3812,6 +3911,7 @@ function FactoryService:ActivateForAiDefence(isDefended: (cityId: string) -> boo
 		if record.ownerTeam == FactoryContract.Team.Human then
 			-- Its commander has left; the factory carries on without orders.
 			if not record.automatic then
+				record.making = nil
 				table.clear(record.orders)
 				record.automatic = true
 				record.automaticSince = os.clock()

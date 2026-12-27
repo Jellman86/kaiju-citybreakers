@@ -11,6 +11,7 @@ local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
 local TallyService = require(script.Parent.TallyService)
 local Types = require(ReplicatedStorage.Shared.Types)
+local VoteRules = require(ReplicatedStorage.Shared.VoteRules)
 
 type RoundPhase = Types.RoundPhase
 type RoundStage = Types.RoundStage
@@ -37,6 +38,8 @@ export type RoundHooks = {
 	getNotice: (() -> string?)?,
 	-- Whether every map somebody has voted for is there to be played on.
 	areMapsReady: (() -> boolean)?,
+	-- How the map and the mode of this round were chosen.
+	getVote: (() -> { map: VoteRules.Result, mode: VoteRules.Result }?)?,
 }
 
 -- Between two looks at who is ready.
@@ -111,6 +114,12 @@ function RoundService:_snapshot(): RoundSnapshot
 		mapId = if self._hooks and self._hooks.getMapId then self._hooks.getMapId() else nil,
 		drawn = self._drawn,
 		diceCandidates = self._diceCandidates,
+		vote = if self._drawn
+				and self._phase == "Countdown"
+				and self._hooks
+				and self._hooks.getVote
+			then self._hooks.getVote()
+			else nil,
 		assignedCities = self._assignedCities,
 		coreSnapshots = coreSnapshots,
 		notice = if self._phase == "Results"
@@ -322,8 +331,15 @@ function RoundService:_gather(): boolean
 			then
 				self:_setPhase("Countdown", Config.Round.ChoosingSeconds)
 			end
-		elseif left > Config.Round.AllInSeconds and PlayerReadiness.IsEverybodyReady() then
-			self:_setPhase("Countdown", Config.Round.AllInSeconds)
+		elseif PlayerReadiness.IsEverybodyReady() then
+			-- With more than one of them there is time to see what the others picked, and to
+			-- change your own.
+			local allIn = if #ready > 1
+				then Config.Round.AllInTogetherSeconds
+				else Config.Round.AllInSeconds
+			if left > allIn then
+				self:_setPhase("Countdown", allIn)
+			end
 		end
 		task.wait(GATHER_STEP)
 	end
@@ -467,6 +483,7 @@ function RoundService:_settleTally()
 end
 
 function RoundService:_runResults(): boolean
+	PlayerReadiness.ClearDone()
 	self:_settleTally()
 	local finale = RoundLength.Finale(self._winnerTeam)
 	self:_setPhase("Results", Config.Round.ResultsSeconds - Config.Round.FinaleSeconds + finale)
@@ -479,11 +496,11 @@ function RoundService:_runResults(): boolean
 		self._hooks.onActiveEnd()
 	end
 
-	-- Nobody is kept waiting once everybody has asked for another game.
+	-- Nobody is kept waiting once everybody has seen it.
 	while
 		self._running
 		and workspace:GetServerTimeNow() < endsAt
-		and not PlayerReadiness.IsEverybodyReady()
+		and not PlayerReadiness.IsEverybodyDone()
 	do
 		task.wait(0.25)
 	end

@@ -68,11 +68,9 @@ type Star =
 	{ frame: Frame, icon: ImageLabel, caption: TextLabel, name: TextLabel, title: TextLabel }
 export type ResultsCard = {
 	frame: Frame,
-	again: UiKit.KeyButton,
 	-- Draws the round that has just ended. Asked again about the same one it does nothing.
 	Fill: (snapshot: Types.RoundSnapshot) -> (),
 	SetShown: (shown: boolean) -> (),
-	SetFooter: (words: string) -> (),
 }
 
 -- What the card is made of on each side.
@@ -202,7 +200,11 @@ end
 
 local ResultsCard = {}
 
-function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
+-- Any of the three puts the card away: straight into another game, off to pick another map, or
+-- back to walking about in the lobby.
+export type Ways = { again: () -> (), change: () -> (), lobby: () -> () }
+
+function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	local frame = Instance.new("Frame")
 	frame.Name = "ResultsCard"
 	-- High up, so the pads and whoever is walking to them stay in view.
@@ -290,22 +292,39 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 		createStar(frame, "BestCommander", "Person", "BEST COMMANDER"),
 	}
 
-	local again = UiKit.KeyButton(
-		frame,
+	local buttons = {} :: { UiKit.KeyButton }
+	local function button(
+		id: string,
+		words: string,
+		key: Enum.KeyCode,
+		pad: Enum.KeyCode,
+		wide: number,
+		at: number,
+		run: () -> ()
+	)
+		local made = UiKit.KeyButton(frame, id, words, key, pad, C.Yellow, run)
+		made.button.AnchorPoint = Vector2.new(0.5, 1)
+		made.button.Position = UDim2.new(0, at, 1, -40)
+		made.button.Size = UDim2.fromOffset(wide, 56)
+		made.button.TextSize = 24
+		made.button.ZIndex = 3
+		table.insert(buttons, made)
+	end
+	-- The same keys as on the card in the lobby (QueueController).
+	button(
 		"PlayAgain",
 		"PLAY AGAIN",
 		Enum.KeyCode.Return,
 		Enum.KeyCode.ButtonY,
-		C.Yellow,
-		playAgain
+		214,
+		135,
+		ways.again
 	)
-	again.button.AnchorPoint = Vector2.new(0.5, 1)
-	again.button.Position = UDim2.new(0.5, 0, 1, -40)
-	again.button.Size = UDim2.fromOffset(270, 56)
-	again.button.TextSize = 26
-	again.button.ZIndex = 3
+	button("ChangeMap", "CHANGE MAP", Enum.KeyCode.C, Enum.KeyCode.ButtonX, 214, 357, ways.change)
+	button("ToLobby", "LOBBY", Enum.KeyCode.X, Enum.KeyCode.ButtonB, 170, 557, ways.lobby)
 	local footer =
 		write(frame, "Footer", Face.Body, 16, UDim2.new(0, 30, 1, -36), UDim2.new(1, -60, 0, 22))
+	footer.Text = "Every new round has a surprise."
 
 	-- It has to end above the bottom of a phone, whatever there is to say.
 	local function fit()
@@ -440,7 +459,11 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 			star.name.TextColor3 = style.words
 			star.title.TextColor3 = if isKaiju then accent else C.Slate
 		end
-		again.skin.Set(style.button, C.Yellow)
+		for index, made in buttons do
+			-- The way out is the quieter one.
+			local color = if index == #buttons then C.Bone else C.Yellow
+			made.skin.Set(style.button, color)
+		end
 	end
 
 	-- Everything under everything else, as there is more after some rounds than others.
@@ -477,7 +500,7 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 		if #shownStars > 0 then
 			y += STAR.Y + GAP
 		end
-		-- PLAY AGAIN and the footer.
+		-- The buttons and the footer.
 		return y + 56 + 40
 	end
 
@@ -520,7 +543,6 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 
 	return {
 		frame = frame,
-		again = again,
 		Fill = fill,
 		SetShown = function(shown: boolean)
 			if frame.Visible == shown then
@@ -528,6 +550,10 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 			end
 			frame.Visible = shown
 			shade.Enabled = shown
+			for _, made in buttons do
+				-- They would go on listening for their keys.
+				made.SetShown(shown)
+			end
 			if not shown then
 				stop()
 				settle()
@@ -537,11 +563,6 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 				if player:GetAttribute("ReducedEffects") ~= true then
 					playing = task.spawn(play)
 				end
-			end
-		end,
-		SetFooter = function(words: string)
-			if footer.Text ~= words then
-				footer.Text = words
 			end
 		end,
 	}

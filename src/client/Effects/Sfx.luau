@@ -318,6 +318,32 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = COMET, volume = 0.8, speed = range(0.8, 0.95), length = 1.5 },
 		},
 	},
+	-- Perigon's stars: called up, sent off, and striking.
+	StarsCall = {
+		range = 1300,
+		gap = 0.5,
+		layers = {
+			{ assets = WHALE, volume = 1, speed = range(1.7, 1.85), length = 2 },
+			{ assets = { PULSE }, volume = 0.9, speed = range(0.8, 0.88) },
+			{ assets = DING, volume = 0.5, speed = range(0.5), length = 1.8, delay = 0.25 },
+		},
+	},
+	StarShot = {
+		range = 900,
+		gap = 0.08,
+		layers = {
+			{ assets = COMET, volume = 0.6, speed = range(1.45, 1.75), length = 1 },
+			{ assets = { PULSE }, volume = 0.45, speed = range(1.7, 2) },
+		},
+	},
+	StarHit = {
+		range = 1000,
+		gap = 0.07,
+		layers = {
+			{ assets = ZAP, volume = 0.7, speed = range(1.05, 1.25), length = 0.7 },
+			{ assets = BLAST, volume = 0.5, speed = range(1.25, 1.4), length = 1.2 },
+		},
+	},
 	-- A blow turned away by the shield over a core, and that shield giving out.
 	ShieldHit = {
 		range = 900,
@@ -391,6 +417,31 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = HEAVY_LASER, volume = 0.9, speed = range(0.85, 0.95), length = 1.2 },
 			{ assets = MORTAR, volume = 0.5, speed = range(1.4, 1.5), length = 0.8 },
+		},
+	},
+	Railgun = {
+		range = 1300,
+		gap = 0.2,
+		layers = {
+			{ assets = HEAVY_LASER, volume = 1.1, speed = range(0.5, 0.56), length = 2 },
+			{ assets = THUNDER, volume = 0.5, speed = range(1.5, 1.7), length = 1 },
+			{ assets = { PULSE }, volume = 0.8, speed = range(0.7, 0.78) },
+		},
+	},
+	Trident = {
+		range = 700,
+		gap = 0.1,
+		layers = {
+			{ assets = ZAP, volume = 1, speed = range(0.85, 1), length = 1 },
+			{ assets = ARC, volume = 0.5, speed = range(1.5, 1.8), length = 0.5 },
+		},
+	},
+	RayGun = {
+		range = 520,
+		gap = 0.05,
+		layers = {
+			{ assets = { PULSE }, volume = 0.5, speed = range(2.1, 2.5) },
+			{ assets = LASER, volume = 0.3, speed = range(1.7, 1.9), length = 0.4 },
 		},
 	},
 	Jetpack = {
@@ -568,6 +619,31 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = DING, volume = 0.4, speed = range(0.62), length = 1.6, delay = 0.34 },
 		},
 	},
+	-- A city's own aircraft (AirWing), and what stands in for them under water and in space.
+	Jets = {
+		range = 1100,
+		gap = 0,
+		layers = {
+			{ assets = JET, volume = 0.75, speed = range(1.05) },
+			{ assets = PLANE, volume = 0.35, speed = range(1.3) },
+		},
+	},
+	JetSub = {
+		range = 900,
+		gap = 0,
+		layers = {
+			{ assets = DIESEL, volume = 0.45, speed = range(1.7) },
+			{ assets = GUSH, volume = 0.4, speed = range(0.9) },
+		},
+	},
+	JetStar = {
+		range = 900,
+		gap = 0,
+		layers = {
+			{ assets = JET, volume = 0.45, speed = range(0.7) },
+			{ assets = DIESEL, volume = 0.2, speed = range(2.2) },
+		},
+	},
 	-- And a greater one, in orbit.
 	Warship = {
 		range = 2600,
@@ -606,6 +682,43 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = DENT, volume = 0.6, speed = range(0.6, 0.75), length = 0.6 },
 			{ assets = ROCK, volume = 0.45, speed = range(0.7, 0.9) },
+		},
+	},
+	-- A factory at work: the press, a piece set down, a torch, and the whole of it running.
+	Press = {
+		range = 300,
+		gap = 0.2,
+		layers = {
+			{ assets = DENT, volume = 0.9, speed = range(0.5, 0.56), length = 1 },
+			{ assets = WALL, volume = 0.5, speed = range(0.7, 0.8), length = 0.8 },
+		},
+	},
+	WorksClank = {
+		range = 220,
+		gap = 0.1,
+		layers = {
+			{ assets = DENT, volume = 0.7, speed = range(0.85, 1), length = 0.6 },
+		},
+	},
+	WorksReady = {
+		range = 260,
+		gap = 0.2,
+		layers = {
+			{ assets = DING, volume = 0.5, speed = range(0.8) },
+		},
+	},
+	Weld = {
+		range = 150,
+		gap = 0.35,
+		layers = {
+			{ assets = ARC, volume = 0.28, speed = range(1.3, 1.6), length = 0.5 },
+		},
+	},
+	WorksHum = {
+		range = 200,
+		gap = 0,
+		layers = {
+			{ assets = DIESEL, volume = 0.3, speed = range(0.62) },
 		},
 	},
 	Engine = {

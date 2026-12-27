@@ -43,7 +43,7 @@ end
 -- Plays rounds: takes one of what is dealt each time. Calls `look` with every deal.
 local function play(
 	rounds: number,
-	special: string,
+	leaps: boolean,
 	isPlayer: boolean,
 	seed: number,
 	look: (ids: { string }, has: { [string]: boolean }) -> ()
@@ -57,7 +57,7 @@ local function play(
 				has = function(id: string)
 					return has[id] == true
 				end,
-				special = special,
+				leaps = leaps,
 				isPlayer = isPlayer,
 				dealt = dealt,
 				pick = pick,
@@ -73,8 +73,8 @@ end
 
 test("three to choose from, one of each kind, and none it has already", function()
 	for seed = 1, 60 do
-		for _, special in { "Beam", "Barrage", "Leap" } do
-			play(4, special, seed % 2 == 0, seed, function(ids, has)
+		for _, leaps in { false, true } do
+			play(4, leaps, seed % 2 == 0, seed, function(ids, has)
 				assert(#ids == 3, `{#ids} dealt`)
 				for index, id in ids do
 					local def = Contract.GetEvolutionDef(id)
@@ -88,7 +88,7 @@ end)
 
 test("the computer is never dealt what only a player can use", function()
 	for seed = 1, 60 do
-		play(4, "Beam", false, seed, function(ids)
+		play(4, false, false, seed, function(ids)
 			for _, id in ids do
 				assert(not Contract.GetEvolutionDef(id).onlyPlayers, id)
 			end
@@ -98,7 +98,7 @@ end)
 
 test("a kaiju that leaps is not offered a leap", function()
 	for seed = 1, 60 do
-		play(4, "Leap", true, seed, function(ids)
+		play(4, true, true, seed, function(ids)
 			assert(not table.find(ids, Growth.Meteor))
 		end)
 	end

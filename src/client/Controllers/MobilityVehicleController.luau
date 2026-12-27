@@ -19,6 +19,8 @@ local player = Players.LocalPlayer
 local MobilityVehicleController = {}
 MobilityVehicleController.__index = MobilityVehicleController
 
+local BACKING_OFF = 0.4
+
 -- `intel` says what somebody who pulls the trigger should know.
 function MobilityVehicleController.new(mobilityRemote: RemoteEvent, intel: any)
 	local self = setmetatable({}, MobilityVehicleController)
@@ -163,6 +165,10 @@ function MobilityVehicleController:_read(): (number, number, number)
 		if wheels then 0.5 else nil
 	)
 	self._reversing = reversing
+	if not wheels and throttle < 0 then
+		-- On the keys it can back off, but slowly: a flier goes where its nose points.
+		throttle *= BACKING_OFF
+	end
 	return throttle, steer, climb
 end
 

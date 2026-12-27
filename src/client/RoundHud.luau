@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Bar = require(script.Parent.Bar)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HudScale = require(script.Parent.HudScale)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Look)
 local MarkerLayer = require(script.Parent.MarkerLayer)
@@ -306,8 +308,12 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 			local share = if most > 0
 				then math.clamp((snapshot.kaijuHealth or 0) / most, 0, 1)
 				else 0
-			health.Set(share, C.Red)
-			name.Text = string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)
+			local kaiju = KaijuLocator.Character()
+			local heals = kaiju ~= nil and kaiju:GetAttribute(KaijuRest.Attribute) == "Fast"
+			health.Set(share, if heals then C.Green else C.Red)
+			name.Text = if heals
+				then "HEALING FAST"
+				else string.upper(KaijuRoster.Get(snapshot.kaijuKind).name)
 			left.Text = `{math.ceil(share * 100)}%`
 		end,
 	}

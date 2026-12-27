@@ -88,9 +88,10 @@ function JourneyService:Finished(round: Round)
 		count(function()
 			AnalyticsService:LogCustomEvent(player, ROUND_EVENT, math.floor(round.seconds), {
 				[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = if wasKaiju
-					then `Kaiju, {round.kaiju}`
+					-- These may not have a comma in them.
+					then `Kaiju {round.kaiju}`
 					else `Commander against {round.kaiju}`,
-				[Enum.AnalyticsCustomFieldKeys.CustomField02.Name] = `{round.map}, {round.mode}`,
+				[Enum.AnalyticsCustomFieldKeys.CustomField02.Name] = `{round.map} {round.mode}`,
 				[Enum.AnalyticsCustomFieldKeys.CustomField03.Name] = if wasKaiju
 						== round.kaijuWon
 					then "Won"

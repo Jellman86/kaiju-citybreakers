@@ -480,7 +480,7 @@ function WildAnimals.Step(eye: Vector3, awake: string?, dt: number)
 	end
 	if not life then
 		for _, place in WorldPlan.WildPlaces do
-			if (place.center - eye).Magnitude < SEEN then
+			if not place.prize and (place.center - eye).Magnitude < SEEN then
 				life = begin(place)
 				live = life
 				break

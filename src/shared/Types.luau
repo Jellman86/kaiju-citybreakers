@@ -1,6 +1,7 @@
 --!strict
 
 local RoundTally = require(script.Parent.RoundTally)
+local VoteRules = require(script.Parent.VoteRules)
 
 export type RoundPhase = "Waiting" | "Countdown" | "Active" | "Results"
 export type RoundStage = "Mobilization" | "Siege"
@@ -71,6 +72,8 @@ export type RoundSnapshot = {
 	-- joining in, and who asked to be the kaiju.
 	drawn: boolean?,
 	diceCandidates: { string }?,
+	-- How the map and the mode were chosen, once they are.
+	vote: { map: VoteRules.Result, mode: VoteRules.Result }?,
 	assignedCities: { [string]: string }?,
 	coreSnapshots: { CoreSnapshot }?,
 	-- In the results: what whoever this is sent to did, if they played to the end, and who
@@ -83,8 +86,12 @@ export type RoundSnapshot = {
 
 export type PlayerSettingsPayload = {
 	-- What somebody chose in the lobby, or that they would rather stay there.
-	play: { map: string, mode: string?, side: string, kaiju: string?, city: string? }?,
+	play: { map: string?, mode: string?, side: string, kaiju: string?, city: string? }?,
+	-- What they have just voted for, while they are still answering the rest.
+	vote: { map: string?, mode: string? }?,
 	sitOut: boolean?,
+	-- They have put the card of the last round away.
+	done: boolean?,
 	-- Out of the battle and back to the lobby.
 	leave: boolean?,
 	-- Whether the chooser is open, and whether the tutorial is.
@@ -114,8 +121,9 @@ export type AbilityResult = {
 	-- What a rock or a car follows on its way, and where that was going.
 	effectLock: Model?,
 	effectLead: Vector3?,
-	-- Which weapon a commander's shot came from.
+	-- Which weapon a commander's shot came from, and where it jumped on to from there.
 	weapon: string?,
+	effectChain: { Vector3 }?,
 }
 
 export type DestructionEvent = {

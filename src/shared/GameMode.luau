@@ -13,7 +13,7 @@ export type Mode = {
 
 local GameMode = {}
 
--- What a player has voted for.
+-- What a player has voted for in the coming round. Nothing until they press it.
 GameMode.VoteAttribute = "ModeVote"
 local IN_PLAY = "ModeInPlay"
 
@@ -36,14 +36,18 @@ local RUIN: Mode = table.freeze({
 GameMode.Order = table.freeze({ CORES, RUIN }) :: { Mode }
 GameMode.Default = CORES
 
--- Falls back to the first, so an unknown id can never break a round.
-function GameMode.Get(id: any): Mode
+function GameMode.Find(id: any): Mode?
 	for _, mode in GameMode.Order do
 		if mode.id == id then
 			return mode
 		end
 	end
-	return CORES
+	return nil
+end
+
+-- Falls back to the first, so an unknown id can never break a round.
+function GameMode.Get(id: any): Mode
+	return GameMode.Find(id) or CORES
 end
 
 -- What this round is played by, or the last one was.
@@ -58,25 +62,6 @@ end
 
 function GameMode.IsRuin(): boolean
 	return GameMode.InPlay().id == RUIN.id
-end
-
--- The one with the most votes. `pick` breaks a tie: given how many are level, it says
--- which.
-function GameMode.Winner(votes: { any }, pick: (count: number) -> number): Mode
-	local counts = {} :: { [string]: number }
-	local most = 0
-	for _, id in votes do
-		local mode = GameMode.Get(id)
-		counts[mode.id] = (counts[mode.id] or 0) + 1
-		most = math.max(most, counts[mode.id])
-	end
-	local level = {} :: { Mode }
-	for _, mode in GameMode.Order do
-		if most > 0 and counts[mode.id] == most then
-			table.insert(level, mode)
-		end
-	end
-	return if #level > 0 then level[math.clamp(pick(#level), 1, #level)] else CORES
 end
 
 return table.freeze(GameMode)

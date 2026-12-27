@@ -264,7 +264,7 @@ function CarryVisual.Throw(
 	lock: Model?,
 	lead: Vector3?
 )
-	local path = Homing.After(lock, lead, target, seconds)
+	local path = Homing.After(lock, lead, target, seconds, "Throw")
 	if kind == GrabRules.Rubble then
 		LumpVisual.Throw(character, origin, velocity, target, seconds, path)
 		return

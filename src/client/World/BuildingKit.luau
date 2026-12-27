@@ -165,6 +165,7 @@ type Builder = {
 	size: Vector3,
 	variant: number,
 	barn: boolean,
+	moon: boolean,
 }
 
 local function pick<T>(random: Random, list: { T }): T
@@ -1185,12 +1186,32 @@ local function moonShed(builder: Builder)
 	row(builder, "MoonShed", 44, 25, 30, 2)
 end
 
--- 74 by 34 and 32 high as it was modelled, with its door on the yard.
-local function moonFactory(builder: Builder)
-	if PropPieces.Has("MoonFactory") then
-		placed(builder, "MoonFactory", CFrame.identity, builder.size / Vector3.new(74, 32, 34))
+-- Where a commander's units are built, open at the front so that everybody can see it done
+-- (WorksScene). 74 by 34 as it was modelled, and what the plan calls 32 high.
+local function works(builder: Builder)
+	local hall = if builder.moon then "WorksHallMoon" else "WorksHall"
+	if PropPieces.Has(hall) then
+		local wide = Vector3.new(builder.size.X / 74, builder.size.Y / 32, builder.size.Z / 34)
+		placed(builder, hall, CFrame.identity, wide, nil, rgb(255, 214, 150))
 	else
 		warehouse(builder)
+	end
+end
+
+-- What stands at an airbase (AirfieldScene). Each was modelled at the size it is planned.
+local AIRFIELD: { [string]: Color3 } = {
+	AirHangar = rgb(255, 214, 150),
+	AirTower = rgb(255, 206, 128),
+	SubPen = rgb(126, 232, 255),
+	LaunchBay = rgb(150, 206, 255),
+}
+local function airfield(kind: string): (builder: Builder) -> ()
+	return function(builder)
+		if PropPieces.Has(kind) then
+			placed(builder, kind, CFrame.identity, Vector3.one, nil, AIRFIELD[kind])
+		else
+			warehouse(builder)
+		end
 	end
 end
 
@@ -1307,7 +1328,8 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	MoonHome = moonHome,
 	Greenhouse = greenhouse,
 	MoonShed = moonShed,
-	MoonFactory = moonFactory,
+	Works = works,
+	MoonWorks = works,
 	FuelTanks = fuelTanks,
 	Rocket = rocket,
 	Spire = spire,
@@ -1316,6 +1338,10 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	CoreMoonMine = landmark,
 	CoreMoonStation = landmark,
 	PowerStation = powerStation,
+	AirHangar = airfield("AirHangar"),
+	AirTower = airfield("AirTower"),
+	SubPen = airfield("SubPen"),
+	LaunchBay = airfield("LaunchBay"),
 }
 
 local CYLINDRICAL = { CoolingTower = true, Silo = true, Lab = true, Spire = true }
@@ -1347,6 +1373,7 @@ local function makeBuilder(plan: BuildingPlan, detail: number): Builder
 		size = plan.size,
 		variant = Random.new(plan.seed + 5):NextInteger(0, 999),
 		barn = plan.kind == "Barn",
+		moon = plan.kind == "MoonWorks",
 	}
 end
 
@@ -1357,13 +1384,27 @@ function BuildingKit.Build(plan: BuildingPlan, detail: number): Built
 	return { model = builder.model, parts = builder.parts, core = builder.core }
 end
 
+local WORKS = {
+	Works = true,
+	MoonWorks = true,
+	AirHangar = true,
+	AirTower = true,
+	SubPen = true,
+	LaunchBay = true,
+}
+
 local SILHOUETTE_FAMILY: { [string]: string } = {
 	GlassTower = "Glass",
 	DecoTower = "Deco",
 	OfficeSlab = "Office",
 	Hotel = "Balcony",
 	Warehouse = "Factory",
-	MoonFactory = "Factory",
+	Works = "Factory",
+	MoonWorks = "Factory",
+	AirHangar = "Factory",
+	AirTower = "Factory",
+	SubPen = "Brutal",
+	LaunchBay = "Factory",
 	Plant = "Factory",
 	BrutalTower = "Brutal",
 	Bunker = "Brutal",
@@ -1446,7 +1487,7 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 		)
 	elseif kind == "House" or kind == "Barn" then
 		house(builder)
-	elseif string.sub(kind, 1, 4) == "Core" or kind == "PowerStation" or kind == "MoonFactory" then
+	elseif string.sub(kind, 1, 4) == "Core" or kind == "PowerStation" or WORKS[kind] then
 		-- Two or three landmarks to a city, so they can afford their real shape.
 		return BuildingKit.Build(plan, 1)
 	else

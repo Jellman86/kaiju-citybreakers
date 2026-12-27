@@ -8,6 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Treasures.** Two places on every map hold something nobody can get any other way, for whoever is there first. Commanders win a rail gun that shoots through buildings, a storm trident, an alien ray gun, or a robot friend that flies along and fires for them. The kaiju wins fists that explode, stone skin, a star heart or a giant for its pack.
+- **Six new places to find, each lit in its own way:** a crashed plane with a camp round its fire and a fallen war machine on Storm Island, a sunken temple and the bones of something enormous in The Deep, and on The Moon a broken alien ship and a nest of pods with aliens asleep in them. The three wild places of each map have light, mist and drifting specks of their own too.
+- **Climb the kaiju.** Fly up behind it, grab its back and hang on: every shot from there counts double, until your grip goes or it throws you off with a jump or a big attack.
+- **The kaiju can run.** SPRINT is a short burst for getting out of trouble, and it goes straight through small buildings, cars and tanks.
+- **New blows for the kaiju.** Three smashes in a row end in one with both fists, and a smash in the middle of a jump brings it down on whatever is below.
+- **The kaiju heals fast away from the cities,** and both sides see it: it glows and its bar says so, and commanders are told to go after it.
+- **Big attacks throw things.** Thunder, the quake, the whirlpool, the lift and landing from a leap send out a wave of air much wider than the attack itself. It does little harm and sends people, cars, tanks and gunships flying.
+- **Every city has an airbase.** Fighters on Storm Island, attack subs in The Deep and small spaceships on The Moon take off when a grown kaiju comes near, fly past, turn round and come again. They never stop in the air. Smash the hangar and they stop coming. The big map shows where the bases are.
+- **The factory builds what you buy.** A belt, robot arms and a press put it together in front of you in 3 to 11 seconds, a board says what is on the line and what waits, and it rolls out of the door. If you bought it to drive, you are in it as it leaves.
+- **Orders that say what they do.** One switch for the units and one for the kaiju's pack show the choices and light up the one in force. The pack can be sent after guns, after the commanders or into the city.
+- **A broken dome lets everything out, or in.** On The Moon the air rushes out of the hole and takes the cars with it. In The Deep the city fills up with water, the cars float to the top and commanders swim, with thrusters on their pack.
+- **Helmets** for commanders on The Moon and in The Deep.
+- **The results card has three ways on:** PLAY AGAIN, CHANGE MAP and LOBBY.
+- **A plan for getting the game seen** ([docs/MARKETING.md](docs/MARKETING.md)), and new store texts in eleven languages.
 - **Kaiju are a quarter bigger and a quarter tougher.** The camera stands further back to match, and the computer's kaiju reaches as far as it looks as if it should.
 - **The published game counts how far players get and how rounds go,** through Roblox's own free analytics: where newcomers stop, how long rounds last and which side wins ([where to look](docs/RELEASE.md#how-it-is-doing)).
 - **Attacks lock on.** Put the sights near a tank, a buggy or anything that flies and a bracket closes round it. Tecton throws its rocks at up to four things at once and they bend after them; the beam and a thrown car follow one. A pilot hears it and reads LOCKED ON! TURN HARD!, and turning hard still gets them out of it.
@@ -87,6 +101,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **A vote counts from the moment it is pressed,** only people who were asked count, a draw goes to whoever missed out last time, and the card says how the map was chosen. There is more time to choose.
+- Helicopters, hoppers and submarines fly nose first. They often flew backwards.
+- The kaiju's pack comes again when called: it could not find room to land round the bigger bodies.
 - **A commander who wriggled free could be put down inside a building.** The kaiju's fist is often in a wall downtown. They now come down in open air beside it.
 - A commander who was grabbed with the map, the settings or the tutorial open could not wriggle, because the open panel took the button. Those now close.
 - Skipping the opening shot with D-PAD UP or N also opened the map.
@@ -232,6 +249,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Kaiju are much stronger.** Twice the health of version 36, harder hits on guns and vehicles, and a third taller.
+- **Guns, tanks and aircraft hurt the kaiju less, and by their tier.** Each tier does about 1.8 times what the one below it does. A top gun is what a kaiju has to be afraid of, not a crowd of small ones.
+- **The missile silo reaches 780 studs,** the furthest of any gun.
+- **Perigon throws stars.** They hunt planes and helicopters. Its leap is on the jump button now, and a smash in the middle of one drops it straight down.
+- **Six young to a call instead of four,** and up to twelve at once, each a little weaker.
+- Cities are slightly bigger.
 - **Clearer screens, after a review by somebody new to them.** Text and panels are larger on a television. The world goes dark behind the results and the play menu. Lobby buttons are torn paint like the card they are on. A gun that costs too much is on a grey plate instead of a pale one. The evolve wheel shrinks once there is nothing left to evolve. The marker light no longer fills the screen of whoever flies up to it.
 - The kaiju's camera stands higher and looks over its shoulders, so that the city shows and not only its back.
 - Standing at a core and hitting it is the slow way to break it. Charges, specials, landings and thrown cars do more.

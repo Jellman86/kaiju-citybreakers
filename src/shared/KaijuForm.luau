@@ -28,9 +28,10 @@ local KaijuForm = {}
 KaijuForm.Last = 3
 -- The pieces that come with each evolution are props called <Kaiju>Form<letter>.
 KaijuForm.Pieces = table.freeze({ "A", "B", "C" })
--- What the first players asked for: everybody who played it said the kaiju was too small.
--- The table below says how much each one grows from how it woke, and this is put on top.
-KaijuForm.Stature = 1.25
+-- What the first players asked for, twice: everybody who played it said the kaiju was too
+-- small. A quarter bigger, then a quarter again and a little taller. The table below says how
+-- much each one grows from how it woke, and this is put on top.
+KaijuForm.Stature = 1.65
 
 local rgb = Color3.fromRGB
 local FORMS: { [string]: { Form } } = {

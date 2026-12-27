@@ -18,6 +18,16 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local SkyController = {}
 SkyController.__index = SkyController
 
+-- A place with a light of its own (PlaceMoods): how much sun gets in, the colour of the
+-- shade, and the air.
+export type Shade = {
+	sun: number,
+	ambient: Color3,
+	air: Color3,
+	decay: Color3,
+	density: number,
+	haze: number,
+}
 type Mood = {
 	at: number,
 	clock: number,
@@ -218,6 +228,8 @@ function SkyController.new(roundController: any)
 		_turned = 0,
 		_moods = NIGHT_MOODS,
 		_isTurning = false,
+		_shade = nil :: Shade?,
+		_shaded = 0,
 	}, SkyController)
 end
 
@@ -277,13 +289,33 @@ local function moodAt(moods: { Mood }, progress: number): Mood
 	return between(before, after, t)
 end
 
-local function apply(progress: number, turned: number, moods: { Mood })
+local function shaded(mood: Mood, shade: Shade, share: number): Mood
+	local under = table.clone(mood)
+	under.brightness *= 1 + (shade.sun - 1) * share
+	under.ambient = mood.ambient:Lerp(shade.ambient, share)
+	under.air = mood.air:Lerp(shade.air, share)
+	under.decay = mood.decay:Lerp(shade.decay, share)
+	under.haze = mood.haze + (shade.haze - mood.haze) * share
+	under.density = mood.density + (shade.density - mood.density) * share
+	return under
+end
+
+local function apply(
+	progress: number,
+	turned: number,
+	moods: { Mood },
+	shade: Shade?,
+	share: number
+)
 	local mood = moodAt(
 		if Realm.IsDeep() then DEEP_MOODS elseif Realm.IsMoon() then MOON_MOODS else MOODS,
 		progress
 	)
 	if turned > 0 and Realm.Get() == WorldPlan.Island then
 		mood = between(mood, moodAt(moods, progress), turned)
+	end
+	if shade and share > 0 then
+		mood = shaded(mood, shade, share)
 	end
 	Lighting.ClockTime = mood.clock
 	Lighting.Brightness = mood.brightness
@@ -307,8 +339,19 @@ local function ownMoods(): { Mood }?
 	return if RoundTwist.Is(RoundTwist.Gold) then GOLD_MOODS else nil
 end
 
+function SkyController:_light()
+	apply(math.max(self._applied, 0), self._turned, self._moods, self._shade, self._shaded)
+end
+
+-- Turns the light over to that of a place, this far. The sky itself stays as it is.
+function SkyController:SetShade(shade: Shade?, share: number)
+	self._shade = shade
+	self._shaded = if shade then share else 0
+	self:_light()
+end
+
 function SkyController:_apply()
-	apply(math.max(self._applied, 0), self._turned, self._moods)
+	self:_light()
 	local isIsland = Realm.Get() == WorldPlan.Island
 	local isTurned = self._turned > SKY_TURNS
 	local isNight = isTurned and self._moods == NIGHT_MOODS

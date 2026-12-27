@@ -11,19 +11,22 @@ local LockRules = {}
 LockRules.WarnAttribute = "KaijuLockedUntil"
 
 -- Rocks go one after another, so there can be several; the beam and the hand have one.
-export type Weapon = "Rocks" | "Beam" | "Throw"
+export type Weapon = "Rocks" | "Stars" | "Beam" | "Throw"
 export type Reach = {
 	most: number,
 	-- How far off the sights something may be, on the screen. Whatever flies is hard to
 	-- hit and has nothing behind it that anybody would rather have hit.
 	air: number,
 	ground: number,
+	-- How far what was thrown may bend after it.
+	bend: number,
 }
 
 LockRules.Weapons = table.freeze({
-	Rocks = table.freeze({ most = 4, air = math.rad(20), ground = math.rad(5) }),
-	Beam = table.freeze({ most = 1, air = math.rad(9), ground = math.rad(3) }),
-	Throw = table.freeze({ most = 1, air = math.rad(15), ground = math.rad(5) }),
+	Rocks = table.freeze({ most = 4, air = math.rad(22), ground = math.rad(5), bend = 60 }),
+	Stars = table.freeze({ most = 6, air = math.rad(26), ground = math.rad(6), bend = 170 }),
+	Beam = table.freeze({ most = 1, air = math.rad(13), ground = math.rad(3), bend = 0 }),
+	Throw = table.freeze({ most = 1, air = math.rad(18), ground = math.rad(5), bend = 60 }),
 }) :: { [string]: Reach }
 
 -- It takes this many to bring a gunship down (FlierHitShare), so nobody gets more while
@@ -32,16 +35,23 @@ LockRules.RocksEach = 2
 -- Something held may drift this much further off before it is let go of, or it would
 -- flicker at the edge; and it is let go of when it has been out of sight this long.
 LockRules.Grip = 1.35
+-- An aircraft crosses the whole screen in a second or two, so it is held on to for longer.
+LockRules.AirGrip = 1.8
 LockRules.LostSeconds = 0.6
 
--- A rock ends up at most this far from where it was thrown to. Flying on in a straight
--- line does not get anybody out of its way; turning hard, from a long way off, does.
-LockRules.Bend = 45
+-- What is thrown ends up at most `bend` studs from where it was thrown to. Flying on in a
+-- straight line does not get anybody out of a rock's way; turning hard, from a long way
+-- off, does. Hardly anything gets away from a star.
 
 -- How fast the beam goes after what it is locked on to, in degrees a second. Less than it
 -- can be swung by hand (BeamSwingDegreesPerSecond): a gunship crossing in front of it at
 -- full speed, a hundred and fifty studs off or nearer, gets away; one that hovers does not.
 LockRules.BeamChaseDegrees = 30
+-- Nobody sits in a city's own aircraft, so there it is as easy as it can be: the beam keeps
+-- up with one that goes by close, and one good hit brings it down (JetFrailty times what a
+-- gunship would lose of its health).
+LockRules.BeamChaseJetDegrees = 95
+LockRules.JetFrailty = 2
 
 -- The server allows for whatever happened while the message was on its way.
 LockRules.RangeSlack = 1.15
@@ -65,7 +75,7 @@ export type Sighted = {
 function LockRules.Score(weapon: Weapon, seen: Sighted): number?
 	local reach = LockRules.Weapons[weapon]
 	local cone = (if seen.flies then reach.air else reach.ground)
-		* (if seen.held then LockRules.Grip else 1)
+		* (if not seen.held then 1 elseif seen.flies then LockRules.AirGrip else LockRules.Grip)
 	if seen.angle ~= seen.angle or seen.angle > cone or seen.distance > seen.range then
 		return nil
 	end
@@ -109,10 +119,10 @@ function LockRules.Follow(
 	lead: Vector3,
 	target: Vector3,
 	left: number,
-	share: number
+	share: number,
+	most: number
 ): Vector3
 	local off = target - (landing - lead * math.max(0, left))
-	local most = LockRules.Bend
 	if off.Magnitude > most then
 		off = off.Unit * most
 	end

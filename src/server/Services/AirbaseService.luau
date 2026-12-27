@@ -1,0 +1,468 @@
+--!strict
+
+-- Every city has an airbase of its own, and sends its aircraft up at a kaiju that comes too
+-- near. Nobody buys them and nobody flies them. They can be shot and swatted out of the air,
+-- and whoever wants rid of them for good smashes the hangar they come from. How they fly is
+-- in AirWing; where the bases are is in WorldPlan.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local AirKit = require(script.Parent.Parent.World.AirKit)
+local AirWing = require(ReplicatedStorage.Shared.AirWing)
+local Config = require(ReplicatedStorage.Shared.Config)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+
+local ATTRIBUTE = VehicleContract.Attribute
+local STEP_SECONDS = 1 / 20
+local LOOK_SECONDS = 0.5
+local FLAT = Vector3.new(1, 0, 1)
+-- Roofs are looked for from this high up.
+local SKY, DROP = 700, 900
+-- Where the missiles hang, seen from its middle.
+local RACK = Vector3.new(7, -2, -4)
+-- Out past the hole in a dome before it turns round.
+local OUTLET = Vector3.new(0, 150, 0)
+local OUTLET_ROOM = 330
+-- From the middle of a kaiju to its chest.
+local CHEST = Vector3.new(0, 12, 0)
+
+local MISSILE = {
+	Id = "JetMissile",
+	Effect = "Rocket",
+	AttackKind = "Projectile",
+	FireIntervalSeconds = 0,
+	TargetLockSeconds = 0,
+	Range = AirWing.FireFar,
+	HumanDamage = 0,
+	KaijuDamage = AirWing.MissileDamage,
+	UnitDamage = Config.Factories.GunshipMissileUnitDamage,
+	ProjectileSpeed = MissileFlight.TopSpeed,
+	ProjectileLifetimeSeconds = MissileFlight.LifeSeconds,
+	ImpactRadius = Config.Factories.GunshipMissileSplash,
+}
+
+type Flyer = {
+	id: string,
+	model: Model,
+	root: BasePart,
+	craft: AirWing.Craft,
+	health: number,
+	missiles: number,
+}
+type Base = {
+	city: WorldPlan.CityPlan,
+	base: WorldPlan.Airbase,
+	hangar: Model?,
+	-- One place for each of its aircraft, and when that one may go next.
+	flyers: { [number]: Flyer },
+	-- The ones that stand there until they are sent up. Nothing but something to look at.
+	parked: { [number]: Model },
+	readyAt: { number },
+	lastUpAt: number,
+	isWanted: boolean,
+}
+type Links = {
+	roundService: any,
+	enemyService: any,
+	turretService: any,
+	cityCoreService: any,
+	floodService: any,
+	onDestroyed: (model: Model) -> (),
+}
+
+local AirbaseService = {}
+AirbaseService.__index = AirbaseService
+
+function AirbaseService.new(links: Links)
+	return setmetatable({
+		_links = links,
+		_bases = {} :: { Base },
+		_byId = {} :: { [string]: { base: Base, berth: number, flyer: Flyer } },
+		_mapId = "",
+		_serial = 0,
+		_clock = 0,
+		_lookClock = 0,
+		_params = nil :: RaycastParams?,
+		_folder = nil :: Folder?,
+		_news = Instance.new("Folder"),
+		_connection = nil :: RBXScriptConnection?,
+	}, AirbaseService)
+end
+
+local function kaijuNow(): BasePart?
+	local character = KaijuLocator.Character()
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then root else nil
+end
+
+-- The bases of the map that is in play, found afresh for each round.
+function AirbaseService:_open()
+	self._mapId = MapRoster.InPlay().id
+	table.clear(self._bases)
+	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
+	local cities = if world then world:FindFirstChild("Cities") else nil
+	if not cities then
+		return
+	end
+	local own = AirWing.Shapes[self._mapId]
+	if not own or not AirKit.Has(own.kind) then
+		return
+	end
+	for _, city in WorldPlan.CitiesOf(self._mapId) do
+		local base = WorldPlan.AirbaseOf(city.cityId)
+		local hangar = if base then cities:FindFirstChild(base.hangar) else nil
+		if base and hangar and hangar:IsA("Model") then
+			table.insert(self._bases, {
+				city = city,
+				base = base,
+				hangar = hangar,
+				flyers = {},
+				parked = {},
+				readyAt = table.create(AirWing.Craft, 0),
+				lastUpAt = -math.huge,
+				isWanted = false,
+			})
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain, world :: Instance }
+	params.IgnoreWater = true
+	self._params = params
+end
+
+-- The top of whatever stands here: ground, a roof, or the glass over a city.
+function AirbaseService:_floor(x: number, z: number): number
+	local hit = workspace:Raycast(
+		Vector3.new(x, SKY, z),
+		Vector3.new(0, -DROP, 0),
+		self._params :: RaycastParams
+	)
+	local top = if hit then hit.Position.Y else 0
+	for _, base in self._bases do
+		if base.base.region == WorldPlan.Island.id then
+			break
+		end
+		local dome = WorldPlan.DomeOf(base.city)
+		local dx, dz = (x - dome.center.X) / dome.radius, (z - dome.center.Z) / dome.radius
+		local out = dx * dx + dz * dz
+		if out < 1 then
+			top = math.max(top, dome.center.Y + dome.height * math.sqrt(1 - out))
+		end
+	end
+	return top
+end
+
+local function isStanding(structure: Model?): boolean
+	return structure ~= nil
+		and structure:IsDescendantOf(workspace)
+		and structure:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
+end
+
+-- Which cities want their aircraft up. A kaiju that has not evolved is no danger to a city
+-- yet, and one that has gone off to rest is left to it.
+function AirbaseService:_look(kaiju: BasePart?)
+	local cityCoreService = self._links.cityCoreService
+	local stands = {} :: { [string]: boolean }
+	for _, core in cityCoreService:GetSnapshots() do
+		stands[core.cityId] = core.state ~= "Destroyed"
+	end
+	local isYoung = cityCoreService:IsKaijuYoung()
+	for _, base in self._bases do
+		local isWanted = false
+		if kaiju and not isYoung and stands[base.city.cityId] and isStanding(base.hangar) then
+			local at = kaiju.Position
+			local toCity = ((at - base.city.center) * FLAT).Magnitude - base.city.radius * 1.1
+			local toBase = ((at - base.base.center) * FLAT).Magnitude
+			isWanted = AirWing.IsNear(toCity, toBase)
+		end
+		base.isWanted = isWanted
+		self:_tell(base)
+		for berth = 1, AirWing.Craft do
+			if not isStanding(base.hangar) then
+				self:_clearStand(base, berth)
+			elseif not base.flyers[berth] and os.clock() >= base.readyAt[berth] then
+				self:_park(base, berth)
+			end
+		end
+	end
+end
+
+-- Everyone may know which hangars stand and how many of each city's aircraft are up.
+function AirbaseService:_tell(base: Base)
+	local flying = 0
+	for _ in base.flyers do
+		flying += 1
+	end
+	self._news:SetAttribute(base.city.cityId, if isStanding(base.hangar) then flying else nil)
+end
+
+function AirbaseService:_clearStand(base: Base, berth: number)
+	local parked = base.parked[berth]
+	if parked then
+		base.parked[berth] = nil
+		parked:Destroy()
+	end
+end
+
+function AirbaseService:_park(base: Base, berth: number)
+	if base.parked[berth] or not isStanding(base.hangar) then
+		return
+	end
+	local craft = AirWing.New(self._mapId, berth, base.base.frame)
+	local model = AirKit.Build(craft.shape.kind)
+	model.Name = "Parked"
+	model:PivotTo(AirWing.Frame(craft))
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanQuery = false
+		end
+	end
+	model.Parent = self._folder
+	base.parked[berth] = model
+end
+
+function AirbaseService:_send(base: Base, berth: number, now: number)
+	self:_clearStand(base, berth)
+	local craft = AirWing.New(self._mapId, berth, base.base.frame)
+	local model, root = AirKit.Build(craft.shape.kind)
+	self._serial += 1
+	local id = `{base.base.hangar}:{self._serial}`
+	model.Name = `Jet_{self._serial}`
+	model:PivotTo(AirWing.Frame(craft))
+	model:SetAttribute(ATTRIBUTE.Id, id)
+	model:SetAttribute(ATTRIBUTE.FactoryId, base.base.hangar)
+	model:SetAttribute(ATTRIBUTE.OwnerTeam, PlayerRole.Human)
+	model:SetAttribute(ATTRIBUTE.Archetype, VehicleContract.Archetype.Jet)
+	model:SetAttribute(ATTRIBUTE.State, VehicleContract.State.Advancing)
+	model:SetAttribute(ATTRIBUTE.Health, AirWing.Health)
+	model:SetAttribute(ATTRIBUTE.MaxHealth, AirWing.Health)
+	model:SetAttribute(ATTRIBUTE.DriverUserId, 0)
+	model.Parent = self._folder
+	CollectionService:AddTag(model, VehicleContract.Tag)
+	local flyer: Flyer = {
+		id = id,
+		model = model,
+		root = root,
+		craft = craft,
+		health = AirWing.Health,
+		missiles = 0,
+	}
+	base.flyers[berth] = flyer
+	base.lastUpAt = now
+	self._byId[id] = { base = base, berth = berth, flyer = flyer }
+end
+
+-- Nothing solid and no glass between them.
+function AirbaseService:_canSee(from: Vector3, to: Vector3): boolean
+	if self._links.floodService:IsGlassBetween(from, to) then
+		return false
+	end
+	local way = to - from
+	local hit = workspace:Raycast(from, way, self._params :: RaycastParams)
+	return hit == nil or (hit.Position - to).Magnitude < 24
+end
+
+function AirbaseService:_fire(flyer: Flyer)
+	local craft = flyer.craft
+	craft.hasFired = true
+	flyer.model:SetAttribute(ATTRIBUTE.State, VehicleContract.State.Engaging)
+	local frame = AirWing.Frame(craft)
+	local function follow(): Vector3?
+		local kaiju = kaijuNow()
+		return if kaiju then kaiju.Position + CHEST else nil
+	end
+	local goal = follow()
+	if not goal then
+		return
+	end
+	for _, side in { -1, 1 } do
+		flyer.missiles += 1
+		local from = frame * (RACK * Vector3.new(side, 1, 1))
+		self._links.turretService:LaunchMissile({
+			id = `{flyer.id}:{flyer.missiles}`,
+			source = flyer.model,
+			origin = from,
+			direction = (craft.forward + frame.RightVector * side * 0.08).Unit,
+			goal = goal,
+			follow = follow,
+			profile = MISSILE,
+			ownerTeam = PlayerRole.Human,
+			ownerUserId = 0,
+			speed = MissileFlight.TopSpeed,
+		})
+	end
+end
+
+function AirbaseService:_fly(
+	base: Base,
+	berth: number,
+	flyer: Flyer,
+	world: AirWing.World,
+	dt: number
+)
+	local craft = flyer.craft
+	AirWing.Step(craft, world, dt)
+	if craft.phase == "Inside" then
+		base.flyers[berth] = nil
+		base.readyAt[berth] = os.clock() + AirWing.TurnaroundSeconds
+		self._byId[flyer.id] = nil
+		flyer.model:Destroy()
+		self:_park(base, berth)
+		return
+	end
+	flyer.model:PivotTo(AirWing.Frame(craft))
+	local target = world.target
+	if target and AirWing.IsLinedUp(craft, target) and self:_canSee(craft.position, target) then
+		self:_fire(flyer)
+	end
+end
+
+function AirbaseService:_step(dt: number)
+	local now = os.clock()
+	local kaiju = kaijuNow()
+	self._lookClock += dt
+	if self._lookClock >= LOOK_SECONDS then
+		self._lookClock = 0
+		self:_look(kaiju)
+	end
+	local outlet = nil :: Vector3?
+	if kaiju and next(self._byId) then
+		local city, out = self._links.floodService:HoleBy(kaiju.Position)
+		if city and out then
+			outlet = city.center + out * (WorldPlan.DomeRadius + OUTLET_ROOM) + OUTLET
+		end
+	end
+	for _, base in self._bases do
+		if base.isWanted and now - base.lastUpAt >= AirWing.GapSeconds then
+			for berth = 1, AirWing.Craft do
+				if not base.flyers[berth] and now >= base.readyAt[berth] then
+					self:_send(base, berth, now)
+					break
+				end
+			end
+		end
+		if next(base.flyers) then
+			local world: AirWing.World = {
+				base = base.base.frame,
+				target = if kaiju and base.isWanted then kaiju.Position else nil,
+				floor = function(x, z)
+					return self:_floor(x, z)
+				end,
+				outlet = outlet,
+			}
+			for berth, flyer in table.clone(base.flyers) do
+				self:_fly(base, berth, flyer, world, dt)
+			end
+		end
+	end
+end
+
+-- For EnemyService ---------------------------------------------------------------------
+
+function AirbaseService:GetTargets(): { any }
+	local targets = {}
+	for id, up in self._byId do
+		local craft = up.flyer.craft
+		table.insert(targets, {
+			id = id,
+			team = PlayerRole.Human,
+			character = up.flyer.model,
+			rootPart = up.flyer.root,
+			userId = 0,
+			flies = true,
+			velocity = craft.forward * craft.shape.speed,
+		})
+	end
+	return targets
+end
+
+function AirbaseService:Damage(id: string, amount: number): boolean
+	local up = self._byId[id]
+	if not up or amount <= 0 or amount ~= amount then
+		return false
+	end
+	local flyer = up.flyer
+	flyer.health = math.max(0, flyer.health - amount)
+	flyer.model:SetAttribute(ATTRIBUTE.Health, flyer.health)
+	if flyer.health > 0 then
+		return true
+	end
+	self._byId[id] = nil
+	up.base.flyers[up.berth] = nil
+	up.base.readyAt[up.berth] = os.clock() + AirWing.ReplaceSeconds
+	self._links.onDestroyed(flyer.model)
+	flyer.model:SetAttribute(ATTRIBUTE.State, VehicleContract.State.Defeated)
+	CollectionService:RemoveTag(flyer.model, VehicleContract.Tag)
+	-- Clients bring it down and blow it up; see VehicleCrash.
+	for _, part in flyer.model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanQuery = false
+		end
+	end
+	task.delay(VehicleContract.WreckSeconds, flyer.model.Destroy, flyer.model)
+	return true
+end
+
+-- Nothing stops one in the air. It is thrown about, and breaks off.
+function AirbaseService:Stun(id: string, _seconds: number)
+	local up = self._byId[id]
+	if up then
+		AirWing.Tumble(up.flyer.craft)
+	end
+end
+
+function AirbaseService:ClearRound()
+	table.clear(self._bases)
+	table.clear(self._byId)
+	self._mapId = ""
+	if self._folder then
+		self._folder:ClearAllChildren()
+		for cityId in self._news:GetAttributes() do
+			self._news:SetAttribute(cityId, nil)
+		end
+	end
+end
+
+function AirbaseService:Start()
+	local folder = Instance.new("Folder")
+	folder.Name = "Airborne"
+	folder.Parent = workspace
+	self._folder = folder
+	self._news.Name = AirWing.FolderName
+	self._news.Parent = ReplicatedStorage
+	self._links.enemyService:RegisterTargetProvider("AirWing", self)
+	self._connection = RunService.Heartbeat:Connect(function(dt)
+		self._clock += dt
+		if self._clock < STEP_SECONDS then
+			return
+		end
+		local elapsed = math.min(self._clock, 0.2)
+		self._clock = 0
+		if self._links.roundService:GetPhase() ~= "Active" then
+			return
+		end
+		if self._mapId == "" then
+			self:_open()
+		end
+		self:_step(elapsed)
+	end)
+end
+
+function AirbaseService:Stop()
+	if self._connection then
+		self._connection:Disconnect()
+		self._connection = nil
+	end
+	self:ClearRound()
+end
+
+return AirbaseService

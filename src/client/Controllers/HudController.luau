@@ -11,6 +11,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
+local ChooserController = require(script.Parent.ChooserController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
@@ -413,7 +414,17 @@ function HudController:Start()
 
 	local topBar = RoundHud.New(screenGui)
 	local controlsLabel = self:_buildSettings(screenGui)
-	local results = ResultsCard.New(screenGui, QueueController.PlayAgain)
+	local results = ResultsCard.New(screenGui, {
+		again = function()
+			QueueController.PlayAgain()
+			QueueController.CloseResults()
+		end,
+		change = function()
+			QueueController.CloseResults()
+			ChooserController.Open(true)
+		end,
+		lobby = QueueController.CloseResults,
+	})
 
 	self._preferredInputConnection = InputKind.Changed:Connect(function()
 		controlsLabel.Text = getControlsSummary()
@@ -439,6 +450,7 @@ function HudController:Start()
 			results.Fill(snapshot)
 		else
 			results.SetShown(false)
+			QueueController.OpenResults()
 		end
 		topBar.Update(snapshot)
 	end
@@ -457,23 +469,18 @@ function HudController:Start()
 		)
 
 		if snapshot.phase ~= "Results" then
-			results.again.SetShown(false)
 			topBar.SetDone(false)
 		else
 			local showing = self:_updateFinale(dt)
 			-- The card takes the place of the kaiju's health, as it is in the lobby that it
 			-- is read.
 			topBar.SetDone(not showing)
-			local shown = not showing and not PanelState.IsOpen()
-			results.SetShown(shown)
-			local isIn = LobbyContract.IsQueued(player)
-			results.again.SetShown(shown and not isIn)
-			results.SetFooter(
-				if isIn
-					then "You're in the next round!"
-					else `{Say("Every new round has a surprise.")} {Say(
-						"The glowing pad changes your pick."
-					)}`
+			results.SetShown(
+				not showing
+					and not PanelState.IsOpen()
+					and not QueueController.HasClosedResults()
+					-- Already in line, from before this one ended.
+					and not LobbyContract.IsQueued(player)
 			)
 		end
 	end)

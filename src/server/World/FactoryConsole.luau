@@ -15,7 +15,8 @@ local FactoryConsole = {}
 local DARK = Color3.fromRGB(52, 48, 46)
 -- At the back of the yard, facing whoever walks in from the street or stands in
 -- the capture ring.
-local SIDE = 13
+-- They leave the middle free for what comes out of the hall.
+local SIDE = 18
 local FORWARD = 9
 -- Above the paint of the helipad it can overlap.
 local RING_HEIGHT = 0.5

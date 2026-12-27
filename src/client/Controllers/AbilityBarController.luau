@@ -1,7 +1,8 @@
 --!strict
 
 -- The kaiju's six attacks, their buttons, and how long until each is ready: three on
--- either side of its evolution (EvolutionController). Touch screens already have this on
+-- either side of its evolution (EvolutionController), and one more on the left for a kaiju
+-- that leaps. Touch screens already have this on
 -- the round buttons, so this is for a keyboard or a gamepad, where nothing else says
 -- which key does what.
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local RunService = game:GetService("RunService")
 local InputKind = require(script.Parent.Parent.InputKind)
 local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local Bar = require(script.Parent.Parent.Bar)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -49,6 +51,7 @@ function AbilityBarController.new(combatController: any)
 		_combatController = combatController,
 		_gui = nil :: ScreenGui?,
 		_slots = {} :: { Slot },
+		_breath = nil :: Bar.Bar?,
 		_connection = nil :: RBXScriptConnection?,
 		_clock = 0,
 	}, AbilityBarController)
@@ -57,8 +60,12 @@ end
 local function buildSlot(parent: Frame, index: number): Slot
 	local box = Instance.new("Frame")
 	box.Name = `Attack{index}`
-	local side = if index > SLOT_COUNT / 2 then MIDDLE else 0
+	local side = if index > SLOT_COUNT
+		then -SLOT_WIDTH * (SLOT_COUNT + 1)
+		elseif index > SLOT_COUNT / 2 then MIDDLE
+		else 0
 	box.Position = UDim2.fromOffset((index - 1) * SLOT_WIDTH + side, 0)
+	box.Visible = index <= SLOT_COUNT
 	box.Size = UDim2.new(0, SLOT_WIDTH, 1, 0)
 	box.BackgroundTransparency = 1
 	box.Parent = parent
@@ -111,14 +118,22 @@ function AbilityBarController:_refresh()
 	if not gui.Enabled then
 		return
 	end
+	local breath = self._breath
+	if breath then
+		local left, runs = self._combatController:GetSprint()
+		breath.frame.Visible = runs or left < 0.995
+		breath.Set(left, if runs then C.Bone else C.Ash)
+	end
 	local gamepad = preferred == Enum.PreferredInput.Gamepad
 	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ActiveAttribute))
-	for index, ability in self._combatController:GetAbilities() do
+	local abilities = self._combatController:GetAbilities()
+	self._slots[SLOT_COUNT + 1].box.Visible = #abilities > SLOT_COUNT
+	for index, ability in abilities do
 		local slot = self._slots[index]
 		if not slot then
 			continue
 		end
-		slot.key.Set(ActionPad.KeyFor(ability.id, gamepad))
+		slot.key.Set(ActionPad.KeyFor(if ability.id == "leap" then "jump" else ability.id, gamepad))
 		local style = ActionLook.Get(ability.id, kind)
 		local icon = ability.icon or (if style then style.icon else nil)
 		if icon and slot.id ~= icon then
@@ -167,9 +182,12 @@ function AbilityBarController:Start()
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
 	HudScale.Attach(bar, 0.8)
-	for index = 1, SLOT_COUNT do
+	for index = 1, SLOT_COUNT + 1 do
 		self._slots[index] = buildSlot(bar, index)
 	end
+	-- Its breath: a thin line over the attacks, only there while some of it is spent.
+	self._breath = Bar.New(bar, UDim2.new(0.5, -110, 0, -14), UDim2.fromOffset(220, 9))
+	self._breath.frame.Visible = false
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self._clock += dt
 		if self._clock >= REFRESH_SECONDS then

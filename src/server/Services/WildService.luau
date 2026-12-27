@@ -3,14 +3,12 @@
 -- Wakes the wild places one at a time and sees who gets to each of them first
 -- (WildRules). Everything that is said about it is an attribute on one folder; clients
 -- draw the rest.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
-local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local RingWatch = require(script.Parent.Parent.World.RingWatch)
 local WildLayout = require(ReplicatedStorage.Shared.World.WildLayout)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -145,29 +143,6 @@ function WildService:_finish(side: WildRules.Side, now: number)
 	self:_set(ATTRIBUTE.LastCount, (self._folder:GetAttribute(ATTRIBUTE.LastCount) or 0) + 1)
 end
 
--- Commanders on their own feet in the ring.
-local function holdersOf(place: WorldPlan.WildPlace): { Player }
-	local holders = {} :: { Player }
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if
-			root
-			and root:IsA("BasePart")
-			and humanoid
-			and humanoid.Health > 0
-			and PlayerRole.IsHuman(player)
-			and VehicleContract.IsOnFoot(player)
-			and math.abs(root.Position.Y - place.center.Y) < WildRules.CommanderCeiling
-			and WildRules.IsInRing(place.center, root.Position, WildRules.CommanderRadius)
-		then
-			table.insert(holders, player)
-		end
-	end
-	return holders
-end
-
 function WildService:_nearestToKaiju(): string?
 	local kaiju = KaijuLocator.Character()
 	if not kaiju then
@@ -206,17 +181,10 @@ function WildService:_step(dt: number, now: number)
 		end
 		return
 	end
-	local kaiju = KaijuLocator.Character()
-	local root = kaiju and kaiju:FindFirstChild("HumanoidRootPart")
-	local humanoid = kaiju and kaiju:FindFirstChildOfClass("Humanoid")
-	local where = if root
-			and root:IsA("BasePart")
-			and humanoid
-			and humanoid.Health > 0
-		then root.Position
-		else nil
+	local where = RingWatch.Kaiju()
 	local isHome = where ~= nil and WildRules.IsInRing(place.center, where, WildRules.KaijuRadius)
-	local holders = holdersOf(place)
+	local holders =
+		RingWatch.Commanders(place.center, WildRules.CommanderRadius, WildRules.CommanderCeiling)
 	local contested = where ~= nil
 		and WildRules.IsInRing(place.center, where, WildRules.ContestRadius)
 	self._kaiju = WildRules.AdvanceKaiju(self._kaiju, isHome, dt)

@@ -36,7 +36,8 @@ test("each tier hits harder and has a name of its own", function()
 			assert(not names[profile.Name], `{profile.Name} twice`)
 			names[profile.Name] = true
 			local damage = TurretDefinitions.DamagePerSecond(profile)
-			assert(damage > before * 1.15, `{profile.Name}: {damage} after {before}`)
+			-- Upgrading has to be worth more than building another small one.
+			assert(damage > before * 1.6, `{profile.Name}: {damage} after {before}`)
 			before = damage
 		end
 	end
@@ -58,7 +59,8 @@ test("each kind keeps to what it is for", function()
 		)
 		assert(cannon.Range > machineGun.Range and rocket.Range > machineGun.Range)
 	end
-	assert(top("Cannon", 3).Range > top("Rocket", 3).Range, "the auto cannon reaches furthest")
+	assert(top("Rocket", 3).Range >= top("Rocket", 2).Range * 1.5, "the silo reaches much further")
+	assert(top("Rocket", 3).Range > top("Cannon", 3).Range, "further than anything else")
 	assert(top("Rocket", 3).Upright and not top("Rocket", 2).Upright, "only the silo stands on end")
 end)
 

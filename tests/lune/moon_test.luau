@@ -109,7 +109,7 @@ test("the works at the back of a yard are the moon's own, and only there", funct
 		local works = plan.buildingById[`factory_{city.cityId}`]
 		if works then
 			local isMoon = WorldPlan.IsMoon(works.cframe.X)
-			assert(works.kind == if isMoon then "MoonFactory" else "Warehouse", works.id)
+			assert(works.kind == if isMoon then "MoonWorks" else "Works", works.id)
 			if isMoon then
 				-- What it was modelled for: assets/blender/props/moon.py.
 				assert((works.size - Vector3.new(74, 32, 34)).Magnitude < 0.01, works.id)

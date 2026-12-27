@@ -3,7 +3,7 @@
 -- Every kaiju a player can choose. They share the same rig, controls and rules;
 -- what differs is the body, the pace, the toughness and the special attack.
 -- All multipliers are provisional and relative to Brontide.
-export type Special = "Beam" | "Barrage" | "Leap"
+export type Special = "Beam" | "Barrage" | "Stars"
 export type Power = "Clap" | "Quake" | "Whirlpool" | "Lift"
 export type Kind = {
 	id: string,
@@ -14,6 +14,8 @@ export type Kind = {
 	specialLabel: string,
 	power: Power,
 	powerLabel: string,
+	-- Its jump takes it right over a city, to wherever the sights are (MoonRules).
+	leaps: boolean?,
 	-- What its hatchlings are called together.
 	broodLabel: string,
 	-- Where on its map it wakes: a key of WorldPlan.Lairs.
@@ -102,11 +104,12 @@ local PERIGON: Kind = table.freeze({
 	id = "perigon",
 	name = "Perigon",
 	title = "Thing from the dark side",
-	summary = "Leaps clean over cities and lifts whole streets off the ground.",
-	special = "Leap" :: Special,
-	specialLabel = "LEAP",
+	summary = "Calls down stars that hunt aircraft, leaps over cities and lifts whole streets.",
+	special = "Stars" :: Special,
+	specialLabel = "STARS",
 	power = "Lift" :: Power,
 	powerLabel = "LIFT",
+	leaps = true,
 	broodLabel = "GREY PACK",
 	lair = "GreatCrater",
 	accent = Color3.fromRGB(150, 214, 255),

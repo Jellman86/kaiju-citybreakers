@@ -7,6 +7,8 @@ VehicleContract.Tag = "CombatVehicle"
 VehicleContract.Archetype = table.freeze({
 	Tank = "Tank",
 	Helicopter = "Helicopter",
+	-- A city's own aircraft (AirWing). Nobody gets in, and nobody gets hold of one.
+	Jet = "Jet",
 })
 
 VehicleContract.State = table.freeze({
@@ -72,6 +74,14 @@ local OPERATING = table.freeze({
 	"ActiveMobilityVehicleId",
 	"ActiveTurretId",
 })
+
+-- Whether something of this archetype is in the air. The last is the unarmed one that stands
+-- on every city's hub.
+function VehicleContract.Flies(archetype: any): boolean
+	return archetype == VehicleContract.Archetype.Helicopter
+		or archetype == VehicleContract.Archetype.Jet
+		or archetype == "ArcadeHeli"
+end
 
 -- False while the player is driving, flying or manning a gun.
 function VehicleContract.IsOnFoot(player: Player): boolean

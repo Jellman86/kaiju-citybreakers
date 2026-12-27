@@ -48,8 +48,8 @@ end
 -- Alone in the open, with nothing to do.
 local EMPTY = {
 	mapId = "island",
-	special = "Beam",
 	power = "Clap",
+	leaps = false,
 	isYoung = false,
 	hasCars = false,
 	guns = 0,
@@ -114,7 +114,7 @@ end)
 
 test("only a kaiju that leaps is asked to land on a tank", function()
 	assert(not offers("TankLanding", BUSY))
-	assert(offers("TankLanding", with(BUSY, { special = "Leap" })))
+	assert(offers("TankLanding", with(BUSY, { leaps = true })))
 end)
 
 test("a wild place has to be near enough to get there in time", function()
@@ -151,7 +151,7 @@ test("no repeats until every suitable one has been had, whatever is suitable whe
 		local last: number? = nil
 		for _ = 1, 9 do
 			local field = with(BUSY, {
-				special = if math.random() < 0.5 then "Leap" else "Beam",
+				leaps = math.random() < 0.5,
 				hasCars = math.random() < 0.5,
 				fliers = math.random(0, 1),
 			})

@@ -10,6 +10,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
 local WorldPlan: any = nil
+local FindSolids: any = nil
 local function load(path: string): any
 	return luau.load(fs.readFile(path), {
 		debugName = path,
@@ -17,9 +18,9 @@ local function load(path: string): any
 			Vector2 = roblox.Vector2,
 			Vector3 = roblox.Vector3,
 			CFrame = roblox.CFrame,
-			script = { Parent = { WorldPlan = "WorldPlan" } },
-			require = function(_name: any): any
-				return WorldPlan
+			script = { Parent = { WorldPlan = "WorldPlan", FindSolids = "FindSolids" } },
+			require = function(name: any): any
+				return if name == "FindSolids" then FindSolids else WorldPlan
 			end,
 		} :: { [string]: any },
 	})()
@@ -28,6 +29,8 @@ end
 local Vector3 = roblox.Vector3
 local WildRules = load("src/shared/WildRules.luau")
 WorldPlan = require("./support/plan")()
+FindSolids = load("src/shared/World/FindSolids.luau")
+local TreasureRules = load("src/shared/TreasureRules.luau")
 local WildLayout = load("src/shared/World/WildLayout.luau")
 
 local passed, failed = 0, 0
@@ -113,7 +116,7 @@ test("the first one wakes while the shields are up, and can be reached from any 
 	local speed = 31 * 1.45
 	for _, place in WorldPlan.WildPlaces do
 		for _, lair in WorldPlan.Lairs do
-			if lair.region == place.region then
+			if lair.region == place.region and not place.prize then
 				local away = (lair.center - place.center) * Vector3.new(1, 0, 1)
 				local seconds = away.Magnitude * 1.2 / speed + WildRules.KaijuSeconds
 				print(string.format("        %s from %s: %d s", place.id, lair.id, seconds))
@@ -166,17 +169,49 @@ test("nothing stands in the ring but flowers, and nothing on the way to it", fun
 			assert(away.Magnitude < place.flat + 110, `{place.id}: {piece.prop} is far out`)
 		end
 		assert(lit >= 3, `{place.id} hardly lights up`)
+		local ring = if place.prize
+			then TreasureRules.CommanderRadius
+			else WildRules.CommanderRadius
+		local nearest = math.huge
 		for _, solid in solids do
-			local away = (solid.frame.Position - place.center) * Vector3.new(1, 0, 1)
-			local half = if solid.round
-				then solid.size.Y / 2
-				else math.max(solid.size.X, solid.size.Z) / 2
-			assert(
-				away.Magnitude - half > WildRules.CommanderRadius,
-				`{place.id}: something solid {away.Magnitude - half} from the middle`
+			-- From the middle, at the height of somebody's chest, to the nearest of its skin.
+			local from = solid.frame:PointToObjectSpace(place.center + Vector3.new(0, 3, 0))
+			local half = solid.size / 2
+			local onSkin = Vector3.new(
+				math.clamp(from.X, -half.X, half.X),
+				math.clamp(from.Y, -half.Y, half.Y),
+				math.clamp(from.Z, -half.Z, half.Z)
 			)
+			nearest = math.min(nearest, (from - onSkin).Magnitude)
+		end
+		print(`        {place.id}: {#pieces} things, {#solids} solids, the nearest {nearest}`)
+		assert(nearest > ring, `{place.id}: something solid {nearest} from the middle`)
+	end
+end)
+
+test("everything that stands somewhere has been made", function()
+	local made: { [string]: boolean } = {}
+	for _, path in { "src/world/Props.rbxm", "src/world/ReefMeshes.rbxmx" } do
+		for _, root in roblox.deserializeModel(fs.readFile(path)) do
+			for _, thing in root:GetDescendants() do
+				made[thing.Name] = true
+			end
 		end
 	end
+	assert(made.StoneGate, "no models found")
+	local missing: { [string]: boolean } = {}
+	local list = {}
+	for _, place in WorldPlan.WildPlaces do
+		for _, piece in WildLayout.Pieces(place) do
+			for _, name in { piece.prop, if piece.lit then `{piece.prop}_Glow` else piece.prop } do
+				if not made[name] and not missing[name] then
+					missing[name] = true
+					table.insert(list, name)
+				end
+			end
+		end
+	end
+	assert(#list == 0, `not in the model file: {table.concat(list, ", ")}`)
 end)
 
 test("the server and every player lay a place out the same", function()

@@ -38,7 +38,7 @@ function EconomyService.new(
 	-- What it chooses from next, and how often each has come up on this server.
 	self._offer = {} :: { string }
 	self._dealt = {} :: { [string]: number }
-	self._special = nil :: string?
+	self._leaps = false
 	self._unlocked = {} :: { [string]: boolean }
 	self._upkeepAccumulator = 0
 	self._heartbeat = nil :: RBXScriptConnection?
@@ -102,7 +102,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	table.clear(self._pendingChoices)
 	table.clear(self._offer)
 	table.clear(self._unlocked)
-	self._special = nil
+	self._leaps = false
 	self._upkeepAccumulator = 0
 
 	for _, player in Players:GetPlayers() do
@@ -241,8 +241,8 @@ function EconomyService:_evolveAi()
 end
 
 -- Once it is settled which kaiju this round has.
-function EconomyService:DealEvolutions(special: string)
-	self._special = special
+function EconomyService:DealEvolutions(leaps: boolean)
+	self._leaps = leaps
 	self:_deal()
 	self:_syncKaijuEnergy(nil)
 end
@@ -253,7 +253,7 @@ function EconomyService:_deal()
 			-- Nobody has to spend an evolution on what this round gives away.
 			return self._unlocked[id] == true or RoundTwist.Gives(id)
 		end,
-		special = self._special,
+		leaps = self._leaps,
 		isPlayer = not self._aiKaiju,
 		dealt = self._dealt,
 		pick = function(count)

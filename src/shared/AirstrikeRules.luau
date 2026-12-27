@@ -76,7 +76,7 @@ AirstrikeRules.Volley = table.freeze({
 		warning = 1.6,
 		gap = 0.16,
 		radius = 20,
-		kaijuDamage = 70,
+		kaijuDamage = 58,
 		unitDamage = 120,
 	}),
 	Submarine = table.freeze({
@@ -85,7 +85,7 @@ AirstrikeRules.Volley = table.freeze({
 		warning = 1.15,
 		gap = 0.26,
 		radius = 17,
-		kaijuDamage = 74,
+		kaijuDamage = 62,
 		unitDamage = 120,
 	}),
 	Warship = table.freeze({
@@ -94,7 +94,7 @@ AirstrikeRules.Volley = table.freeze({
 		warning = 1.2,
 		gap = 0.8,
 		radius = 30,
-		kaijuDamage = 140,
+		kaijuDamage = 118,
 		unitDamage = 220,
 	}),
 }) :: { [Kind]: Volley }

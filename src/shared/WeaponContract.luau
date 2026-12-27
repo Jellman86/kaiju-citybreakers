@@ -17,6 +17,14 @@ export type Definition = {
 	damage: number,
 	range: number,
 	color: Color3,
+	-- Not for sale: it waits somewhere for whoever is first (TreasureRules).
+	isTreasure: boolean?,
+	-- Its shot goes on through whatever stands in the way.
+	pierces: boolean?,
+	-- To how many more of a pack it jumps, how far each time, and how much of it is left.
+	chain: { count: number, reach: number, share: number }?,
+	-- Every hit holds the kaiju up a little.
+	slows: boolean?,
 }
 
 local WeaponContract = {}
@@ -80,7 +88,60 @@ local DESIGNATOR: Definition = table.freeze({
 	color = Color3.fromRGB(255, 64, 92),
 })
 
-WeaponContract.Order = table.freeze({ BLASTER, LONGSHOT, LAUNCHER, DESIGNATOR }) :: { Definition }
+-- One on each map. There is no other like it in the round, so each may well be better
+-- than anything in the shop: about half as much again as the rifle or the rockets.
+local RAILGUN: Definition = table.freeze({
+	id = "Railgun",
+	label = "Rail gun",
+	short = "RAIL GUN",
+	role = "Shoots straight through buildings.",
+	cost = 0,
+	kind = "Hitscan" :: Kind,
+	cooldown = 1.7,
+	damage = 44,
+	range = 1100,
+	color = Color3.fromRGB(150, 220, 255),
+	isTreasure = true,
+	pierces = true,
+})
+local TRIDENT: Definition = table.freeze({
+	id = "Trident",
+	label = "Storm trident",
+	short = "TRIDENT",
+	role = "Lightning that jumps from one monster to the next.",
+	cost = 0,
+	kind = "Hitscan" :: Kind,
+	cooldown = 0.7,
+	damage = 17,
+	range = 460,
+	color = Color3.fromRGB(96, 255, 206),
+	isTreasure = true,
+	chain = table.freeze({ count = 3, reach = 70, share = 0.7 }),
+})
+local RAY_GUN: Definition = table.freeze({
+	id = "RayGun",
+	label = "Alien ray gun",
+	short = "RAY GUN",
+	role = "Fires very fast. Every hit slows the kaiju down.",
+	cost = 0,
+	kind = "Hitscan" :: Kind,
+	cooldown = 0.24,
+	damage = 6,
+	range = 420,
+	color = Color3.fromRGB(178, 110, 255),
+	isTreasure = true,
+	slows = true,
+})
+
+WeaponContract.Order = table.freeze({
+	BLASTER,
+	LONGSHOT,
+	LAUNCHER,
+	DESIGNATOR,
+	RAILGUN,
+	TRIDENT,
+	RAY_GUN,
+}) :: { Definition }
 
 function WeaponContract.Get(id: any): Definition?
 	for _, weapon in WeaponContract.Order do

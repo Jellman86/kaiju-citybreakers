@@ -1,9 +1,10 @@
 --!strict
 
 -- What comes up on the pad that starts a game: vote for a map and a mode, pick a side, and then
--- which kaiju to be or which city to command. One question at a time, one press each, and nothing is
--- sent until the last of them is answered. Somebody's first game of a visit asks for the side alone,
--- with the rest already set, and a button to change it (ChooserRules).
+-- which kaiju to be or which city to command. One question at a time, one press each. A vote counts
+-- from the moment it is pressed. When the round is about to start without them, whoever has answered
+-- something goes in with what is marked. Somebody's first game of a visit asks for the side alone, with
+-- the rest already set, and a button to change it (ChooserRules).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -59,8 +60,8 @@ local TITLE = table.freeze({
 	City = "WHICH CITY WILL YOU DEFEND?",
 }) :: { [Step]: string }
 local HINT = table.freeze({
-	Map = "The map with the most votes wins.",
-	Mode = "The mode with the most votes wins.",
+	Map = "Most votes wins. A draw goes to whoever missed out last time.",
+	Mode = "Most votes wins. A draw goes to whoever missed out last time.",
 	Side = "One kaiju against all the commanders.",
 	Kaiju = "If more than one player wants to be the kaiju, one of them is picked at random.",
 	City = "While a city stands, it helps the whole team.",
@@ -68,6 +69,11 @@ local HINT = table.freeze({
 
 local WIDTH, HEIGHT = 960, 540
 local MOST_CARDS = 4
+-- A press that was meant for something else, like the jump onto the pad, answers nothing, and
+-- neither does the second tap of a double one.
+local OPEN_GUARD_SECONDS, STEP_GUARD_SECONDS = 0.6, 0.3
+-- When to start counting down, and when to go in with whatever is marked. In seconds.
+local HURRY_SECONDS, LAST_SECONDS = 7, 1.2
 
 local ChooserController = {}
 
@@ -76,13 +82,17 @@ local gui: ScreenGui? = nil
 local pad: any = nil
 local step: Step = "Map"
 local marked = 1
+local listensAt = 0
+-- Whether they have answered anything since it came up.
+local hasAnswered = false
 -- Whether this player has been in a round on this visit. Until then only the side is
 -- asked, unless they press CHANGE, and BACK from the first question returns to that.
 local hasPlayed = false
 local isQuick = false
 local cameFromQuick = false
--- They have picked a map themselves, so nobody else's votes decide it any more.
-local hasPickedMap = false
+-- What they have pressed themselves for the coming round. The rest is only a suggestion, and
+-- is not sent as a vote.
+local voted = { map = false, mode = false }
 local changeButton: UiKit.KeyButton? = nil
 local choice = {
 	map = MapRoster.Default.id,
@@ -102,11 +112,7 @@ local render: () -> () = function() end
 local function votesFor(attribute: string, id: string): number
 	local votes = 0
 	for _, other in Players:GetPlayers() do
-		if
-			LobbyContract.IsQueued(other)
-			and other ~= player
-			and other:GetAttribute(attribute) == id
-		then
+		if other ~= player and other:GetAttribute(attribute) == id then
 			votes += 1
 		end
 	end
@@ -262,17 +268,16 @@ local function questions(): { Step }
 	return ChooserRules.Steps(choice.side, #map.kaiju, #CityCoreContract.CitiesOf(map.id))
 end
 
--- The map and the mode for somebody who is not asked about them.
+-- The map and the mode for somebody who is not asked about them: where it looks as if the
+-- round will be.
 local function suggest()
-	if hasPickedMap then
-		return
-	elseif joinable() then
+	if joinable() then
 		choice.map, choice.mode = MapRoster.InPlay().id, GameMode.InPlay().id
 		return
 	end
 	local mapVotes, modeVotes = {}, {}
 	for _, other in Players:GetPlayers() do
-		if other ~= player and LobbyContract.IsQueued(other) then
+		if other ~= player then
 			table.insert(mapVotes, other:GetAttribute(MapRoster.VoteAttribute))
 			table.insert(modeVotes, other:GetAttribute(GameMode.VoteAttribute))
 		end
@@ -286,12 +291,18 @@ local function suggest()
 	for _, mode in GameMode.Order do
 		table.insert(modes, mode.id)
 	end
-	choice.map = ChooserRules.Suggest(maps, mapVotes, function(id)
-		return MapRoster.IsReady(MapRoster.Get(id))
-	end, MapRoster.Default.id)
-	choice.mode = ChooserRules.Suggest(modes, modeVotes, function(id)
-		return id == GameMode.Default.id
-	end, GameMode.Default.id)
+	if not voted.map then
+		local usual = MapRoster.Usual().id
+		choice.map = ChooserRules.Suggest(maps, mapVotes, function(id)
+			return id == usual
+		end, usual)
+	end
+	if not voted.mode then
+		local usual = GameMode.InPlay().id
+		choice.mode = ChooserRules.Suggest(modes, modeVotes, function(id)
+			return id == usual
+		end, usual)
+	end
 end
 
 -- Starts on what this player picked last time.
@@ -321,8 +332,15 @@ end
 
 local function go(to: Step)
 	step = to
+	listensAt = math.max(listensAt, os.clock() + STEP_GUARD_SECONDS)
 	markRemembered()
 	render()
+end
+
+local function vote(on: { map: string?, mode: string? })
+	if remote then
+		remote:FireServer({ vote = on })
+	end
 end
 
 local function finish()
@@ -333,8 +351,8 @@ local function finish()
 		local kaiju = MapRoster.KaijuOn(MapRoster.Get(choice.map), choice.kaiju)
 		remote:FireServer({
 			play = {
-				map = choice.map,
-				mode = choice.mode,
+				map = if voted.map then choice.map else nil,
+				mode = if voted.mode then choice.mode else nil,
 				side = choice.side,
 				kaiju = if isKaiju then kaiju.id else nil,
 				city = if not isKaiju and choice.city ~= "" then choice.city else nil,
@@ -366,16 +384,21 @@ local function pick(index: number)
 	if not option then
 		return
 	end
+	if os.clock() < listensAt then
+		return
+	end
 	marked = index
 	if not option.open then
 		render()
 		return
 	end
+	hasAnswered = true
 	if step == "Map" then
-		choice.map = option.id
-		hasPickedMap = true
+		choice.map, voted.map = option.id, true
+		vote({ map = option.id })
 	elseif step == "Mode" then
-		choice.mode = option.id
+		choice.mode, voted.mode = option.id, true
+		vote({ mode = option.id })
 	elseif step == "Side" then
 		choice.side = option.id
 	elseif step == "City" then
@@ -413,6 +436,17 @@ local function back()
 	else
 		ChooserController.Close()
 	end
+end
+
+-- How long there is left to choose, once that is nearly over. Up to then the server adds to it
+-- for whoever is still at it (RoundService).
+local function hurrySeconds(): number?
+	local snapshot = if rounds then rounds:GetSnapshot() else nil
+	if not snapshot or snapshot.phase ~= "Countdown" or snapshot.drawn then
+		return nil
+	end
+	local left = rounds:GetRemainingSeconds()
+	return if left <= HURRY_SECONDS then left else nil
 end
 
 local function makeCard(parent: Instance, index: number): Card
@@ -656,6 +690,14 @@ local function build(): ScreenGui
 			-- Two sentences in one label, so each has to be translated on its own.
 			words = `{LocaleFit.Say(words)}\n{LocaleFit.Say(how)}`
 		end
+		local hurry = hurrySeconds()
+		if hurry then
+			local left = `Starts in {math.ceil(hurry)}s`
+			words = if Buttons.Device() == "Gamepad"
+				then `{LocaleFit.Say(left)}\n{words}`
+				else `{LocaleFit.Say(left)} {LocaleFit.Say(words)}`
+		end
+		hint.TextColor3 = if hurry then C.Yellow else C.Bone
 		hint.Text = words
 	end
 	made.Parent = player:WaitForChild("PlayerGui")
@@ -680,8 +722,14 @@ function ChooserController.Open(askAll: boolean?)
 	local made = gui or build()
 	gui = made
 	local kind = KaijuRoster.Get(player:GetAttribute(KaijuRoster.ChoiceAttribute))
-	choice.map = MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)).id
-	choice.mode = GameMode.Get(player:GetAttribute(GameMode.VoteAttribute)).id
+	-- What they voted for already, or picked last time.
+	local mapVote = player:GetAttribute(MapRoster.VoteAttribute)
+	local modeVote = player:GetAttribute(GameMode.VoteAttribute)
+	voted.map, voted.mode = mapVote ~= nil, modeVote ~= nil
+	choice.map = MapRoster.Get(mapVote or choice.map).id
+	choice.mode = GameMode.Get(modeVote or choice.mode).id
+	hasAnswered = false
+	listensAt = os.clock() + OPEN_GUARD_SECONDS
 	choice.side = LobbyContract.SideOf(player)
 	choice.kaiju = kind.id
 	choice.city = tostring(player:GetAttribute(LobbyContract.Attribute.City) or "")
@@ -783,13 +831,16 @@ function ChooserController.Start(settingsRemote: RemoteEvent, roundController: a
 		while true do
 			task.wait(0.5)
 			if ChooserController.IsOpen() then
-				if PlayerRole.IsSpectator(player) then
+				local hurry = hurrySeconds()
+				if not PlayerRole.IsSpectator(player) then
+					ChooserController.Close()
+				elseif hurry and hurry <= LAST_SECONDS and hasAnswered then
+					finish()
+				else
 					if isQuick then
 						suggest()
 					end
 					render()
-				else
-					ChooserController.Close()
 				end
 			end
 		end

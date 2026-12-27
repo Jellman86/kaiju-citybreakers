@@ -28,6 +28,8 @@ local SLOWING = 1.7
 local SPENT = 0.1
 -- Until the water is at the top.
 FloodRules.FillSeconds = 7
+-- By now nothing loose stands on the streets any more, whichever it was.
+FloodRules.LeavingSeconds = 6
 
 -- It throws people about and does not hurt them: this is a scratch, of a hundred, and
 -- never the last of somebody's health.
@@ -39,6 +41,8 @@ FloodRules.Harmless = 0.42
 FloodRules.VehicleStunSeconds = 1.3
 FloodRules.SlideSeconds = 1
 FloodRules.SlideFurthest = 62
+-- Air on its way out into nothing pulls harder than the sea pushes.
+FloodRules.AirPull = 1.7
 
 -- `airless` is a dome on the moon. There is nothing outside to come in: the air goes out
 -- through the hole and takes the same things with it, the other way.
@@ -68,6 +72,33 @@ function FloodRules.SectorsAt(center: Vector3, radius: number, giant: Vector3): 
 		end
 	end
 	return found
+end
+
+-- The piece of the glass that stands in a straight line between two places, or nil if none
+-- does. Over the city it is half a ball, as high as it is wide or not.
+function FloodRules.SectorBetween(dome: Dome, from: Vector3, to: Vector3): number?
+	local shrink = Vector3.new(1 / dome.radius, 1 / dome.height, 1 / dome.radius)
+	local start, step = (from - dome.center) * shrink, (to - from) * shrink
+	local a, b, c = step:Dot(step), start:Dot(step), start:Dot(start) - 1
+	local under = b * b - a * c
+	if a < 1e-9 or under <= 0 then
+		return nil
+	end
+	local root = math.sqrt(under)
+	for _, along in { (-b - root) / a, (-b + root) / a } do
+		if along > 0 and along < 1 then
+			local out = flat(from + (to - from) * along - dome.center)
+			local best, most = 1, -math.huge
+			for sector = 1, FloodRules.Sectors do
+				local agrees = out:Dot(FloodRules.SectorOut(sector))
+				if agrees > most then
+					best, most = sector, agrees
+				end
+			end
+			return best
+		end
+	end
+	return nil
 end
 
 -- Where on the ground the water comes in.
@@ -116,8 +147,8 @@ function FloodRules.IsInside(dome: Dome, position: Vector3): boolean
 end
 
 -- How far it sweeps something that stays on its wheels.
-function FloodRules.Slide(strength: number): number
-	return FloodRules.SlideFurthest * strength
+function FloodRules.Slide(dome: Dome, strength: number): number
+	return FloodRules.SlideFurthest * strength * (if dome.airless then FloodRules.AirPull else 1)
 end
 
 return table.freeze(FloodRules)

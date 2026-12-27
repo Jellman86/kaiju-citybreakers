@@ -11,9 +11,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local HelmetModel = require(script.Parent.Parent.World.HelmetModel)
 local JetpackModel = require(script.Parent.Parent.World.JetpackModel)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
@@ -75,6 +77,9 @@ function KaijuService.new(
 	-- On top of what it has evolved, while it is on a rampage (RampageService).
 	self._rampageSpeed = 1
 	self._slowedUntil = 0
+	self._sprint = KaijuSprint.New()
+	-- The button for it is down.
+	self._wantsSprint = false
 	self._nextStrideCheckAt = 0
 	self._staggeredUntil = 0
 	self._flooredAt = -math.huge
@@ -389,6 +394,7 @@ function KaijuService:SetRoundActive(active: boolean)
 		end
 		self._speedMultiplier = 1
 		self._rampageSpeed = 1
+		self._sprint, self._wantsSprint = KaijuSprint.New(), false
 		self._staggeredUntil = 0
 		self._flooredAt = -math.huge
 		self._roundKind = self:GetRoundKind()
@@ -517,6 +523,36 @@ function KaijuService:SetRampageSpeed(multiplier: number)
 	self:_applySpeed()
 end
 
+-- Its player has pressed the button to run, or let go of it. Whether it does run, and for how
+-- long, is for KaijuSprint to say.
+function KaijuService:SetSprint(player: Player, wants: boolean)
+	if player == self._kaijuPlayer then
+		self._wantsSprint = wants
+	end
+end
+
+function KaijuService:_stepSprint(dt: number)
+	local player = self._kaijuPlayer
+	local character = if player then player.Character else nil
+	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
+	if not character or not humanoid then
+		return
+	end
+	local root = humanoid.RootPart
+	local speed = if root then (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude else 0
+	local before = self._sprint.running
+	local running = KaijuSprint.Step(
+		self._sprint,
+		self._wantsSprint,
+		speed > KaijuSprint.Moving and humanoid.Health > 0,
+		dt
+	)
+	if running ~= before then
+		character:SetAttribute(KaijuSprint.Attribute, running or nil)
+		self:_applySpeed()
+	end
+end
+
 -- Walking speed depends on where the kaiju is: it strides out in the open.
 function KaijuService:_applySpeed()
 	local humanoid = if self._roundActive then self:_kaijuHumanoid() else nil
@@ -541,9 +577,14 @@ function KaijuService:_applySpeed()
 	local pace = tonumber(humanoid:GetAttribute(KaijuLocator.PaceAttribute)) or 1
 	local walk = self:GetRoundKind().speed
 	local gait = math.max(walk * stride, if pace > 1 then math.max(walk, 1) * pace else 0)
-	local speed = base * gait * self._speedMultiplier * self._rampageSpeed * stagger * slow
+	local sprint = if self._sprint.running then KaijuSprint.Boost else 1
+	local speed = base * gait * self._speedMultiplier * self._rampageSpeed * stagger * slow * sprint
 	if math.abs(humanoid.WalkSpeed - speed) > 0.1 then
 		humanoid.WalkSpeed = speed
+	end
+	-- Its own device holds it back during an attack, and has to know what to go back to.
+	if humanoid:GetAttribute(KaijuSprint.PaceAttribute) ~= speed then
+		humanoid:SetAttribute(KaijuSprint.PaceAttribute, speed)
 	end
 end
 
@@ -673,6 +714,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		humanoid.NameDisplayDistance = 80
 		humanoid.HealthDisplayDistance = 100
 		JetpackModel.Wear(character)
+		HelmetModel.Wear(character)
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 		player.CameraMinZoomDistance = Config.Human.CameraMinZoom
 		player.CameraMaxZoomDistance = Config.Human.CameraMaxZoom
@@ -831,8 +873,9 @@ function KaijuService:Start()
 	self:_configureCollisionGroups()
 	table.insert(
 		self._connections,
-		RunService.Heartbeat:Connect(function()
+		RunService.Heartbeat:Connect(function(dt)
 			local now = os.clock()
+			self:_stepSprint(dt)
 			if Config.World.LivingIsland and now >= self._nextStrideCheckAt then
 				self._nextStrideCheckAt = now + 0.25
 				self:_applySpeed()

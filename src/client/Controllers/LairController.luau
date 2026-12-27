@@ -16,6 +16,7 @@ local IslandSky = require(script.Parent.Parent.World.IslandSky)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local SkyShaft = require(script.Parent.Parent.World.SkyShaft)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -312,17 +313,16 @@ function LairController:_craterArrival(root: BasePart)
 	model.Name = "CraterArrival"
 	model.Parent = self._folder
 	self._slabs = model
-	local shaft = hidden("Shaft", Vector3.new(BEAM_HEIGHT, 84, 84), model)
-	shaft.Shape = Enum.PartType.Cylinder
-	shaft.Material = Enum.Material.Neon
-	shaft.Color = accent
-	shaft.CastShadow = false
-	shaft.CFrame = CFrame.new(foot + Vector3.new(0, BEAM_HEIGHT / 2, 0))
-		* CFrame.Angles(0, 0, math.rad(90))
-	local core = shaft:Clone()
-	core.Size = Vector3.new(BEAM_HEIGHT, 26, 26)
-	core.Color = Color3.new(1, 1, 1)
-	core.Parent = model
+	local shaft = SkyShaft.new("Shaft", model, accent, BEAM_HEIGHT, 210, 330)
+	local core = SkyShaft.new("Core", model, Color3.new(1, 1, 1), BEAM_HEIGHT, 84, 150)
+	shaft.Place(foot)
+	core.Place(foot)
+	local light = Instance.new("NumberValue")
+	light.Parent = model
+	light.Changed:Connect(function(strength: number)
+		shaft.Show(strength * 0.55)
+		core.Show(strength * 0.7)
+	end)
 	local stones = {} :: { { part: BasePart, from: CFrame, height: number } }
 	local count = if calm then 6 else 16
 	for index = 1, count do
@@ -347,15 +347,7 @@ function LairController:_craterArrival(root: BasePart)
 	end
 	local rise = TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 	local drop = TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	for _, light in { shaft, core } do
-		TweenService
-			:Create(
-				light,
-				TweenInfo.new(0.25),
-				{ Transparency = if light == core then 0.35 else 0.72 }
-			)
-			:Play()
-	end
+	TweenService:Create(light, TweenInfo.new(0.25), { Value = 1 }):Play()
 	for _, stone in stones do
 		local up = (stone.from + Vector3.new(0, stone.height, 0))
 			* CFrame.Angles(self._random:NextNumber(-1, 1), 0.8, self._random:NextNumber(-1, 1))
@@ -370,13 +362,7 @@ function LairController:_craterArrival(root: BasePart)
 		for _, stone in stones do
 			TweenService:Create(stone.part, drop, { CFrame = stone.from }):Play()
 		end
-		for _, light in { shaft, core } do
-			TweenService:Create(
-				light,
-				TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-				{ Size = Vector3.new(BEAM_HEIGHT, 0.2, 0.2), Transparency = 1 }
-			):Play()
-		end
+		TweenService:Create(light, TweenInfo.new(0.6), { Value = 0 }):Play()
 		task.wait(drop.Time)
 		Sfx.Play("LiftDrop", foot)
 		CameraShake.AddAt(foot, 0.9, 800)

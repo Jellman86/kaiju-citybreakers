@@ -1,0 +1,290 @@
+--!strict
+
+-- Hanging on to a kaiju's back (ClimbRules). Every screen puts the body on the back it can
+-- see, bending and falling with it; whoever it is also sees how long their grip will last.
+-- The server has hold of the body all this while and says when it is over (ClimbService).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local Bar = require(script.Parent.Parent.Bar)
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local Look = require(script.Parent.Parent.Look)
+local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local SeatController = require(script.Parent.SeatController)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local UiKit = require(script.Parent.Parent.UiKit)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+
+type Body = { root: BasePart, from: CFrame, startedAt: number, place: CFrame }
+
+local ATTRIBUTE = ClimbRules.Attribute
+local KEY = Enum.KeyCode
+-- From where they were in the air to the back.
+local REACH_SECONDS = 0.22
+-- Legs all over the place.
+local LOOSE = 0.14
+local LOOK_SECONDS = 0.1
+local CARD = Vector2.new(330, 74)
+-- Above the guns, which are what this is for.
+local PLACE = UDim2.fromScale(0.5, 0.745)
+local PLACE_COMPACT = UDim2.fromScale(0.5, 0.655)
+-- With less than this left, the bar goes red.
+local SLIPPING = 0.3
+-- Said once a visit, to a commander on foot who is this near.
+local TIP_REACH = 190
+
+local player = Players.LocalPlayer
+
+local ClimbController = {}
+ClimbController.__index = ClimbController
+
+function ClimbController.new(remote: RemoteEvent, kaijuIntelController: any)
+	return setmetatable({
+		_remote = remote,
+		_intel = kaijuIntelController,
+		_bodies = {} :: { [Model]: Body },
+		-- The back of the kaiju there is now.
+		_kaiju = nil :: Model?,
+		_spot = nil :: BasePart?,
+		_clock = 0,
+		_isOn = false,
+		_told = {} :: { [Player]: boolean },
+		_hasTip = false,
+		_pad = nil :: ActionPad.Pad?,
+		_gui = nil :: ScreenGui?,
+		_frame = nil :: Frame?,
+		_card = nil :: Frame?,
+		_bar = nil :: Bar.Bar?,
+	}, ClimbController)
+end
+
+local function spotOf(kaiju: Model): BasePart?
+	for _, part in kaiju:GetDescendants() do
+		if
+			part:IsA("BasePart")
+			and part:GetAttribute(WeakSpotContract.Attribute.Id) == ClimbRules.SpotId
+		then
+			return part
+		end
+	end
+	return nil
+end
+
+function ClimbController:_back(): BasePart?
+	local kaiju = KaijuLocator.Character()
+	local spot = self._spot :: BasePart?
+	if kaiju ~= self._kaiju or not spot or not spot:IsDescendantOf(Workspace) then
+		self._kaiju = kaiju
+		spot = if kaiju then spotOf(kaiju) else nil
+		self._spot = spot
+	end
+	return spot
+end
+
+-- Before the camera looks where they are. The server's own idea of it comes ten times a
+-- second, and is written over here.
+function ClimbController:_carry()
+	local now = os.clock()
+	for _, owner in Players:GetPlayers() do
+		local character = owner.Character
+		if not character or not ClimbRules.IsOn(character) then
+			if character then
+				self._bodies[character] = nil
+			end
+			continue
+		end
+		local spot = self:_back()
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local hold = character:GetAttribute(ATTRIBUTE.Hold)
+		if not spot or not root or not root:IsA("BasePart") then
+			continue
+		end
+		local body: Body = self._bodies[character]
+			or { root = root, from = root.CFrame, startedAt = now, place = root.CFrame }
+		self._bodies[character] = body
+		local elapsed = now - body.startedAt
+		local swing =
+			CFrame.Angles(math.sin(elapsed * 5.1) * LOOSE, 0, math.cos(elapsed * 3.7) * LOOSE * 1.6)
+		local place = spot.CFrame
+			* ClimbRules.Place(if type(hold) == "number" then hold else 1, spot.Size)
+			* swing
+		local alpha = math.clamp(elapsed / REACH_SECONDS, 0, 1)
+		body.place = body.from:Lerp(place, alpha * (2 - alpha))
+		root.CFrame = body.place
+	end
+	for character in self._bodies do
+		if not character.Parent then
+			self._bodies[character] = nil
+		end
+	end
+end
+
+-- After our own has been turned to where we aim (AimController): it still leans with the
+-- back it is on.
+function ClimbController:_settle()
+	local character = player.Character
+	local body: Body? = if character then self._bodies[character] else nil
+	if body and body.root.Parent then
+		body.root.CFrame = body.place
+	end
+end
+
+function ClimbController:_build()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "ClimbHud"
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 17
+	gui.Enabled = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	-- The one gets the size of the screen and the other pops, so neither undoes the other.
+	local frame = Instance.new("Frame")
+	frame.Name = "Place"
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Size = UDim2.fromOffset(CARD.X, CARD.Y)
+	frame.BackgroundTransparency = 1
+	frame.Parent = gui
+	HudScale.Attach(frame, 0.7)
+	HudScale.Bind(frame, function()
+		frame.Position = if HudScale.IsCompact() then PLACE_COMPACT else PLACE
+	end)
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromScale(1, 1)
+	card.Parent = frame
+	Look.Dress(card, "Plate", Look.Color.Yellow)
+	local title = UiKit.Label(
+		card,
+		UDim2.fromOffset(16, 6),
+		UDim2.new(1, -32, 0, 38),
+		34,
+		Look.Color.Ink,
+		Look.Face.Plate
+	)
+	title.Name = "Title"
+	title.Text = "HANG ON AND SHOOT!"
+	self._bar = Bar.New(card, UDim2.fromOffset(20, 48), UDim2.new(1, -40, 0, 14))
+	gui.Parent = player:WaitForChild("PlayerGui")
+	self._gui, self._frame, self._card = gui, frame, card
+end
+
+function ClimbController:_begin()
+	self._isOn = true
+	-- They have found out for themselves.
+	self._hasTip = true
+	(self._bar :: Bar.Bar).Set(1, Bar.Color.Good, true);
+	(self._gui :: ScreenGui).Enabled = true
+	SeatController.Sync()
+	Look.Pop(self._card :: Frame, 1.3)
+	Sfx.Play("Bump")
+	CameraShake.Add(0.35)
+	self._pad = ActionPad.Open("Climbing", ActionPad.Priority.Held, {
+		{
+			id = "climbLetGo",
+			label = "LET GO",
+			keys = { KEY.Space },
+			pad = { KEY.ButtonA },
+			color = ActionPad.Color.Exit,
+			pressed = function()
+				self._remote:FireServer()
+			end,
+		},
+	})
+end
+
+function ClimbController:_finish()
+	self._isOn = false
+	(self._gui :: ScreenGui).Enabled = false
+	SeatController.Sync()
+	if self._pad then
+		self._pad:Close()
+		self._pad = nil
+	end
+end
+
+function ClimbController:_grip()
+	local character = player.Character
+	local since = character and character:GetAttribute(ATTRIBUTE.Since)
+	if type(since) == "number" then
+		local left = 1 - (Workspace:GetServerTimeNow() - since) / ClimbRules.HoldSeconds;
+		(self._bar :: Bar.Bar).Set(left, if left < SLIPPING then Bar.Color.Bad else Bar.Color.Good)
+	end
+end
+
+-- Nobody would think of it by themselves.
+function ClimbController:_tip()
+	local character = player.Character
+	local spot = self:_back()
+	if
+		self._hasTip
+		or not spot
+		or not character
+		or player:GetAttribute("RoundActive") ~= true
+		or not PlayerRole.IsHuman(player)
+		or not VehicleContract.IsOnFoot(player)
+		or PanelState.IsDown()
+		or (character:GetPivot().Position - spot.Position).Magnitude > TIP_REACH
+	then
+		return
+	end
+	self._hasTip = self._intel:ClimbTip()
+end
+
+function ClimbController:_look()
+	local character = player.Character
+	local isOn = ClimbRules.IsOn(character)
+	if isOn and not self._isOn then
+		self:_begin()
+	elseif not isOn and self._isOn then
+		self:_finish()
+	end
+	if isOn then
+		self:_grip()
+	else
+		self:_tip()
+	end
+	for _, owner in Players:GetPlayers() do
+		local rides = ClimbRules.IsOn(owner.Character)
+		if rides and not self._told[owner] then
+			self._told[owner] = true
+			if owner ~= player then
+				self._intel:Climbed(owner.DisplayName)
+			end
+		elseif not rides then
+			self._told[owner] = nil
+		end
+	end
+end
+
+function ClimbController:Start()
+	self:_build()
+	-- Before the camera, and after whoever turns our own body with it.
+	RunService:BindToRenderStep("Climbers", Enum.RenderPriority.Camera.Value - 1, function()
+		self:_carry()
+	end)
+	RunService:BindToRenderStep("ClimberLeans", Enum.RenderPriority.Camera.Value + 3, function()
+		self:_settle()
+	end)
+	RunService.Heartbeat:Connect(function(dt)
+		self._clock += dt
+		if self._clock >= LOOK_SECONDS then
+			self._clock = 0
+			self:_look()
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(owner)
+		self._told[owner] = nil
+	end)
+end
+
+return ClimbController

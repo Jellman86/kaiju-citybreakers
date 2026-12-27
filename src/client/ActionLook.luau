@@ -34,10 +34,12 @@ local STYLES: { [string]: Style } = table.freeze({
 	cancel = { icon = "Exit", color = C.Slate },
 	aim = { icon = "Look", color = C.Slate },
 	kick = { icon = "Jump", color = C.Purple },
+	leap = { icon = "Jump", color = rgb(40, 130, 220) },
 	wriggle = { icon = "Jump", color = rgb(240, 84, 40) },
+	climbLetGo = { icon = "Exit", color = C.Slate },
 }) :: any
 
-local SPECIALS = table.freeze({ Beam = "Beam", Barrage = "Rocks", Leap = "Meteor" }) :: any
+local SPECIALS = table.freeze({ Beam = "Beam", Barrage = "Rocks", Stars = "Leap" }) :: any
 local POWERS =
 	table.freeze({ Clap = "Clap", Quake = "Quake", Whirlpool = "Whirlpool", Lift = "Lift" }) :: any
 

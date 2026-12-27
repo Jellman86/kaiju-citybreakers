@@ -100,9 +100,11 @@ function HatchlingController:_dress(record: Hatchling)
 		record.drop *= record.size
 		local aura = Instance.new("Highlight")
 		aura.FillColor = record.accent
-		aura.FillTransparency = 0.9 - 0.08 * growth
+		-- A giant grows as much as it likes; its glow does not.
+		local shine = math.min(growth, 3)
+		aura.FillTransparency = 0.9 - 0.08 * shine
 		aura.OutlineColor = record.accent
-		aura.OutlineTransparency = 0.5 - 0.12 * growth
+		aura.OutlineTransparency = 0.5 - 0.12 * shine
 		aura.DepthMode = Enum.HighlightDepthMode.Occluded
 		aura.Parent = body
 	end

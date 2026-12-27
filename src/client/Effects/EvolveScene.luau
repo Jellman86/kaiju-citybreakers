@@ -4,23 +4,51 @@
 -- goes round it while it roars, black bars close in, and its new strength is written
 -- across the screen. The server keeps it from harm for as long (KaijuService.Shelter).
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Look = require(script.Parent.Parent.Look)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local PanelState = require(script.Parent.Parent.PanelState)
 local SceneStage = require(script.Parent.SceneStage)
 
 local C = Look.Color
 local STEP = "EvolveScene"
 local SECONDS = 2.3
--- Studs from the middle of the body, and how far round it goes.
-local REACH, TURN = 113, math.rad(70)
+-- Studs from the middle of the body for each time its size, and how far round it goes.
+local REACH, TURN = 78, math.rad(70)
+-- Where it may start instead when a tower stands in the way of the front.
+local SIDES = table.freeze({ 0, 65, -65, 130, -130, 180 })
 
 local EvolveScene = {}
 EvolveScene.Attribute = PanelState.Scene
 
 local playing = false
+
+-- Round to the first side from which nothing stands in front of it, or else the clearest.
+local function clearSide(character: Model, middle: Vector3, front: number, reach: number): number
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { character }
+	params.IgnoreWater = true
+	local best, bestClear = front, -1
+	for _, side in SIDES do
+		local start = front + math.rad(side)
+		local clear = 1
+		for _, share in { 0, 0.5, 1 } do
+			local angle = start + TURN * share
+			local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * reach
+			local hit = Workspace:Raycast(middle, out, params)
+			clear = math.min(clear, if hit then hit.Distance / reach else 1)
+		end
+		if clear >= 1 then
+			return start
+		elseif clear > bestClear then
+			best, bestClear = start, clear
+		end
+	end
+	return best
+end
 
 function EvolveScene.Play(
 	character: Model,
@@ -84,7 +112,9 @@ function EvolveScene.Play(
 	-- Starts in front of it and a little to one side.
 	local facing = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	facing = if facing.Magnitude > 0.01 then facing.Unit else -Vector3.zAxis
-	local startAngle = math.atan2(facing.Z, facing.X) - TURN / 2
+	local size = KaijuForm.Of(character).scale
+	local startAngle =
+		clearSide(character, root.Position, math.atan2(facing.Z, facing.X) - TURN / 2, REACH * size)
 	local startedAt = os.clock()
 	local ground = RaycastParams.new()
 	ground.FilterType = Enum.RaycastFilterType.Include
@@ -111,10 +141,14 @@ function EvolveScene.Play(
 		end
 		camera.CameraType = Enum.CameraType.Scriptable
 		local angle = startAngle + TURN * share
-		local middle = root.Position + Vector3.new(0, 10, 0)
-		local reach = REACH - 17 * share
+		local middle = root.Position + Vector3.new(0, 7 * size, 0)
+		local reach = (REACH - 12 * share) * size
 		local eye = middle
-			+ Vector3.new(math.cos(angle) * reach, -8 + share * 18, math.sin(angle) * reach)
+			+ Vector3.new(
+				math.cos(angle) * reach,
+				(-6 + share * 13) * size,
+				math.sin(angle) * reach
+			)
 		local hit = Workspace:Raycast(middle, eye - middle, ground)
 		if hit then
 			eye = hit.Position + hit.Normal * 4

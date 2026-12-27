@@ -11,6 +11,8 @@ local EvolvePosters = require(script.Parent.Parent.EvolvePosters)
 local EvolveScene = require(script.Parent.Parent.Effects.EvolveScene)
 local KaijuAura = require(script.Parent.Parent.Effects.KaijuAura)
 local RageAura = require(script.Parent.Parent.Effects.RageAura)
+local RestGlow = require(script.Parent.Parent.Effects.RestGlow)
+local TreasureAura = require(script.Parent.Parent.Effects.TreasureAura)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -23,6 +25,7 @@ function GrowthController.Start()
 	local body: Model? = nil
 	local seen = 0
 	local lookedAt = 0
+	TreasureAura.Start()
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		if now - lookedAt < LOOK_SECONDS then
@@ -49,6 +52,8 @@ function GrowthController.Start()
 		seen = #growths
 		KaijuAura.Update(character)
 		RageAura.Update(character)
+		RestGlow.Update(character)
+		TreasureAura.Update(character)
 	end)
 end
 

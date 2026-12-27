@@ -17,6 +17,8 @@ local PlayerReadiness = {}
 local settled = {} :: { [Player]: boolean }
 local connectedAt = {} :: { [Player]: number }
 local reading = {} :: { [Player]: boolean }
+-- Who has put the card of the last round away.
+local done = {} :: { [Player]: boolean }
 
 -- The client says its title card has gone. It can only make itself wait longer.
 function PlayerReadiness.MarkSettled(player: Player)
@@ -74,6 +76,26 @@ function PlayerReadiness.IsEverybodyReady(): boolean
 	return #Players:GetPlayers() > 0
 end
 
+function PlayerReadiness.SetDone(player: Player)
+	if player.Parent == Players then
+		done[player] = true
+	end
+end
+
+function PlayerReadiness.ClearDone()
+	table.clear(done)
+end
+
+-- Whether nobody is looking at how the last round went any more.
+function PlayerReadiness.IsEverybodyDone(): boolean
+	for _, player in Players:GetPlayers() do
+		if not done[player] and not PlayerReadiness.IsReady(player) then
+			return false
+		end
+	end
+	return #Players:GetPlayers() > 0
+end
+
 function PlayerReadiness.GetReady(): { Player }
 	local ready = {} :: { Player }
 	for _, player in Players:GetPlayers() do
@@ -88,6 +110,7 @@ function PlayerReadiness.Forget(player: Player)
 	settled[player] = nil
 	connectedAt[player] = nil
 	reading[player] = nil
+	done[player] = nil
 end
 
 return table.freeze(PlayerReadiness)
