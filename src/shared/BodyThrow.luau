@@ -34,6 +34,25 @@ function BodyThrow.Middle(character: Model?): BasePart?
 	return if middle and middle:IsA("BasePart") then middle else nil
 end
 
+function BodyThrow.Parts(character: Model): { BasePart }
+	local parts = {} :: { BasePart }
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(parts, part)
+		end
+	end
+	return parts
+end
+
+-- Speeds all of a body up alike for one step, so that no limb pulls on another.
+function BodyThrow.Lean(parts: { BasePart }, acceleration: Vector3, seconds: number)
+	for _, part in parts do
+		if part.AssemblyRootPart == part and not part.Anchored then
+			part:ApplyImpulse(acceleration * (part.AssemblyMass * seconds))
+		end
+	end
+end
+
 -- Yields for the few steps it takes.
 function BodyThrow.Send(character: Model, velocity: Vector3)
 	local spin = LaunchRules.Spin(velocity, TURNS_PER_SECOND)

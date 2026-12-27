@@ -249,7 +249,7 @@ local function fly(dt: number)
 		or not humanoid
 		or not root
 		or not pad
-		or character:GetAttribute(LaunchRules.TumbleAttribute)
+		or LaunchRules.IsFlying(character)
 		-- Nor out of a kaiju's fist.
 		or character:GetAttribute(GrabRules.Attribute.HeldBy) ~= nil
 		or ClimbRules.IsOn(character)
@@ -305,7 +305,7 @@ local function drawFlames()
 			local swims = isNear
 				and not humanoid.Sit
 				and humanoid.FloorMaterial == Enum.Material.Air
-				and not character:GetAttribute(LaunchRules.TumbleAttribute)
+				and not LaunchRules.IsFlying(character)
 				and root.AssemblyLinearVelocity.Magnitude > CHURNING_SPEED
 			light(character, root, if swims then "Foam" else "Off")
 			continue
@@ -317,7 +317,7 @@ local function drawFlames()
 				continue
 			end
 			local rising = humanoid.FloorMaterial == Enum.Material.Air
-				and not character:GetAttribute(LaunchRules.TumbleAttribute)
+				and not LaunchRules.IsFlying(character)
 				and not humanoid.Sit
 				and root.AssemblyLinearVelocity.Y > RISING_SPEED
 			found.rising = if rising then found.rising + LOOK_SECONDS else 0

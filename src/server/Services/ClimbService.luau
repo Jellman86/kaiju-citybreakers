@@ -7,10 +7,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local Flights = require(script.Parent.Parent.World.Flights)
 local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Launch = require(script.Parent.Parent.World.Launch)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -51,6 +55,9 @@ function ClimbService.new(remote: RemoteEvent, roundService: any, combatService:
 		_combatService = combatService,
 		_rides = {} :: { [Player]: Ride },
 		_prompt = nil :: ProximityPrompt?,
+		-- The back of the kaiju there is now.
+		_kaiju = nil :: Model?,
+		_spot = nil :: BasePart?,
 		_lookedAt = -math.huge,
 		-- When the computer's kaiju has had enough, and whether it has said so.
 		_shakesAt = math.huge,
@@ -161,22 +168,87 @@ function ClimbService:_count(kaiju: Model)
 	kaiju:SetAttribute(ATTRIBUTE.Riders, if count > 0 then count else nil)
 end
 
-function ClimbService:_grab(player: Player, kaiju: Model, spot: BasePart)
-	local now = workspace:GetServerTimeNow()
+function ClimbService:_back(): (Model?, BasePart?)
+	local kaiju = KaijuLocator.Character()
+	local spot = self._spot :: BasePart?
+	if kaiju ~= self._kaiju or not spot or not spot:IsDescendantOf(workspace) then
+		self._kaiju = kaiju
+		spot = if kaiju then backOf(kaiju) else nil
+		self._spot = spot
+	end
+	return kaiju, spot
+end
+
+-- Whether they could hang on to it, were they there.
+function ClimbService:_mayHold(player: Player): boolean
+	local kaiju = KaijuLocator.Character()
+	local humanoid = kaiju and kaiju:FindFirstChildOfClass("Humanoid")
 	local restsUntil = player:GetAttribute(ATTRIBUTE.RestsUntil)
+	return self._rides[player] == nil
+		and self:_freeHold() ~= nil
+		and self._roundService:GetPhase() == "Active"
+		and PlayerRole.IsHuman(player)
+		and humanoid ~= nil
+		and humanoid.Health > 0
+		and not (type(restsUntil) == "number" and workspace:GetServerTimeNow() < restsUntil)
+end
+
+-- Out of the air and on to its back. The caller has seen to it that they are near enough.
+function ClimbService:_catch(character: Model): boolean
+	local player = Players:GetPlayerFromCharacter(character)
+	local kaiju, spot = self:_back()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if
+		not player
+		or not kaiju
+		or not spot
+		or not root
+		or not root:IsA("BasePart")
+		or root.Anchored
+		or not VehicleContract.IsOnFoot(player)
+		or not self:_mayHold(player)
+	then
+		return false
+	end
+	Launch.Steady(character)
+	self:_grab(player, kaiju, spot, FlightRules.GraceSeconds * LaunchRules.MaximumSpeed)
+	return self._rides[player] ~= nil
+end
+
+-- A press while they are flying. Whoever was as good as knocked out is moved by the server,
+-- which knows when they are near. Anybody else is where their own device says.
+function ClimbService:GrabFlying(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 or Flights.Press(character) then
+		return
+	end
+	local middle = BodyThrow.Middle(character)
+	local _, spot = self:_back()
+	if
+		character:GetAttribute(LaunchRules.TumbleAttribute) ~= nil
+		and middle
+		and spot
+		and FlightRules.IsNear(middle.Position, spot.Position, ClimbRules.ReachSlack)
+	then
+		self:_catch(character)
+	end
+end
+
+-- `more` is how much further away they may be than somebody who reaches for the prompt.
+function ClimbService:_grab(player: Player, kaiju: Model, spot: BasePart, more: number?)
+	local now = workspace:GetServerTimeNow()
 	local character, humanoid, root = freeBody(player)
 	local hold = self:_freeHold()
 	if
-		self._rides[player]
-		or not hold
+		not hold
 		or not character
 		or not humanoid
 		or not root
-		or self._roundService:GetPhase() ~= "Active"
+		or not self:_mayHold(player)
 		or KaijuLocator.Character() ~= kaiju
-		or (type(restsUntil) == "number" and now < restsUntil)
 		or (root.Position - spot.Position).Magnitude
-			> ClimbRules.Reach + ClimbRules.ReachSlack + spot.Size.Magnitude / 2
+			> ClimbRules.Reach + ClimbRules.ReachSlack + spot.Size.Magnitude / 2 + (more or 0)
 	then
 		return
 	end
@@ -313,7 +385,7 @@ end
 
 -- The way up, on whichever body the kaiju has now.
 function ClimbService:_offer()
-	local kaiju = KaijuLocator.Character()
+	local kaiju, spot = self:_back()
 	local prompt = self._prompt :: ProximityPrompt?
 	if prompt and kaiju and prompt:IsDescendantOf(kaiju) then
 		return
@@ -321,7 +393,6 @@ function ClimbService:_offer()
 		prompt:Destroy()
 		self._prompt = nil
 	end
-	local spot = if kaiju then backOf(kaiju) else nil
 	if not kaiju or not spot then
 		return
 	end
@@ -357,6 +428,9 @@ function ClimbService:ReleasePlayer(player: Player)
 	if ride then
 		self:_letGo(ride, "Over")
 	end
+	if player.Character then
+		Flights.GiveUp(player.Character)
+	end
 end
 
 function ClimbService:Clear()
@@ -367,6 +441,17 @@ function ClimbService:Clear()
 end
 
 function ClimbService:Start()
+	Flights.SetClimb({
+		back = function()
+			return self:_back()
+		end,
+		mayHold = function(player)
+			return self:_mayHold(player)
+		end,
+		catch = function(character)
+			return self:_catch(character)
+		end,
+	})
 	table.insert(
 		self._connections,
 		self._remote.OnServerEvent:Connect(function(player)

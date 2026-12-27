@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
@@ -28,6 +29,7 @@ local function sync()
 	-- lobby everyone may use what is there.
 	ProximityPromptService.Enabled = mode == "OnFoot"
 		and not ClimbRules.IsOn(player.Character)
+		and not LaunchRules.IsFlying(player.Character)
 		and not PanelState.IsDown()
 		and not (PlayerRole.IsKaiju(player) and player:GetAttribute("RoundActive") == true)
 
