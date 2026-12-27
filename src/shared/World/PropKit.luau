@@ -240,7 +240,9 @@ end
 -- All that the streets, yards and parks of a map are drawn with. What belongs to the
 -- other maps is not loaded, for the sake of an iPad's memory.
 function PropKit.NamesOn(mapId: string): { string }
-	local names = if mapId == "moon" then { "Broadleaf", "Maple" } else table.clone(PropKit.Trees)
+	local names = if mapId == "moon"
+		then { "Broadleaf", "Maple", "Bush" }
+		else table.clone(PropKit.Trees)
 	if mapId == "island" then
 		table.move(PropKit.Woods, 1, #PropKit.Woods, #names + 1, names)
 	end

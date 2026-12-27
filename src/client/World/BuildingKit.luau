@@ -7,6 +7,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
+local MoonGrounds = require(ReplicatedStorage.Shared.World.MoonGrounds)
+local MoonGroundsScene = require(script.Parent.MoonGroundsScene)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -1288,6 +1290,18 @@ local function landmark(builder: Builder)
 	end
 end
 
+-- The one tall thing of a city on the moon that is not its core.
+local function moonLandmark(kind: string): (builder: Builder) -> ()
+	return function(builder)
+		local pieces = MoonGrounds.Landmark(kind, builder.origin, builder.size)
+		for _, given in pieces or {} do
+			for _, part in MoonGroundsScene.Make(given, builder.model) do
+				table.insert(builder.parts, part)
+			end
+		end
+	end
+end
+
 -- The colour of every shield, so that what holds one up can be told by it.
 local function powerStation(builder: Builder)
 	local isMoon = WorldPlan.IsMoon(builder.origin.X)
@@ -1338,6 +1352,10 @@ local BUILDERS: { [string]: (builder: Builder) -> () } = {
 	CoreMoonMine = landmark,
 	CoreMoonStation = landmark,
 	PowerStation = powerStation,
+	SkyGarden = moonLandmark("SkyGarden"),
+	HeadFrame = moonLandmark("HeadFrame"),
+	Starship = moonLandmark("Starship"),
+	GreatDish = moonLandmark("GreatDish"),
 	AirHangar = airfield("AirHangar"),
 	AirTower = airfield("AirTower"),
 	SubPen = airfield("SubPen"),
@@ -1392,6 +1410,8 @@ local WORKS = {
 	SubPen = true,
 	LaunchBay = true,
 }
+
+local MOON_LANDMARKS = { SkyGarden = true, HeadFrame = true, Starship = true, GreatDish = true }
 
 local SILHOUETTE_FAMILY: { [string]: string } = {
 	GlassTower = "Glass",
@@ -1487,7 +1507,12 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 		)
 	elseif kind == "House" or kind == "Barn" then
 		house(builder)
-	elseif string.sub(kind, 1, 4) == "Core" or kind == "PowerStation" or WORKS[kind] then
+	elseif
+		string.sub(kind, 1, 4) == "Core"
+		or kind == "PowerStation"
+		or WORKS[kind]
+		or MOON_LANDMARKS[kind]
+	then
 		-- Two or three landmarks to a city, so they can afford their real shape.
 		return BuildingKit.Build(plan, 1)
 	else
