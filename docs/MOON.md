@@ -18,6 +18,21 @@ It answers one question the other maps do not: what does a kaiju do where nothin
 | Lair | The Great Crater, in the middle. |
 | Streets | Their own cars, haulers, buses, lamps, cargo and vehicle works. |
 
+## The ground inside the domes
+
+| City | Between the streets and the glass | Landmark in the middle |
+| --- | --- | --- |
+| Moon Gardens | Beds in rings under warm lamps, orchards, rows of crops, ponds, on grass | Sky Garden: planted plates round a stem |
+| Deep Dig | A stepped hill with ramps, ore heaps between walls, a conveyor, silos, rails, amber work lights, on rust-red earth | Head Frame: the winding wheel over a shaft |
+| Rocket Port | Landing pads with ringed lights and blast walls, fuel tanks, pipes, a crawler on its track, cargo, on concrete | Starship beside its tower |
+| Echo Station | Dishes of several sizes that all look at the blue planet, mirrors, cables, cabins, on frost | Great Dish |
+
+Every city also has a walk along the wall, with lamps, benches and planters.
+
+- **What stands where** is worked out in `src/shared/World/MoonGrounds.luau` from the city's own seed. Each city's recipe (what, how many, how big, which colours) is one entry in the `RECIPES` table there. A plot goes only where there is room beside the streets, blocks, guns, factory, power station, airbase, spawns and roads out; `tests/lune/moon_grounds.luau` checks it.
+- **It is drawn on each player's device** (`src/client/World/MoonGroundsScene.luau`), near the camera only: at most 350 parts and 12 lights to a city, none with shadows, and nothing that runs every frame. Both limits are provisional. The kaiju treads it flat; shots and computer-driven tanks go through it.
+- **The landmark is a real building** in the place of the tallest round one near the middle, so it can be smashed.
+
 ## Perigon
 
 A thin grey thing with a big head, long fingers and black eyes. Its name is a working one: the owner's children choose the final name, after a check that nobody else uses it. Two web searches on 2026-12-27 found no monster, game or Roblox place called Perigon.
@@ -66,6 +81,7 @@ All provisional. They are together in `src/shared/MoonRules.luau`, and the Lift'
 | Low gravity is not sluggish | "It takes ages to come down" | Nobody says it unasked twice |
 | The rover is worth taking | Rover or hopper used rather than walking | Both players take one without being told |
 | Losing gravity is noticed | They say or show that the city changed | One player out of two |
+| The four cities can be told apart | Ask which city they are in, without the sign | 3 right out of 4 |
 | It is a place of its own | "This is just the underwater one again" | Nobody says it |
 
 Ask afterwards: best bit, worst bit, would you vote for it again?

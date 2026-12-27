@@ -3,7 +3,9 @@
 -- The sky over the moon: black at midday, full of stars, with the blue planet it goes
 -- round hanging over the horizon.
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MoonGrounds = require(ReplicatedStorage.Shared.World.MoonGrounds)
 local SkySigns = require(script.Parent.SkySigns)
 
 local MoonSky = {}
@@ -14,8 +16,8 @@ local PLANET_DISTANCE = 1800
 -- A photograph from space, made ready by assets/sky/planet.py. The planet fills nine tenths of it, its glow the rest.
 local PLANET = "rbxassetid://116865558258476"
 local PLANET_WIDTH = 2 * 262 / 0.9
--- Away from the sun, so its lit side shows.
-local PLANET_WAY = SkySigns.Way(math.rad(21), math.rad(38))
+-- Away from the sun, so its lit side shows. Every dish on the moon looks there.
+local PLANET_WAY = SkySigns.Way(MoonGrounds.PlanetUp, MoonGrounds.PlanetRound)
 
 local takeDown: (() -> ())? = nil
 local sky: Sky? = nil

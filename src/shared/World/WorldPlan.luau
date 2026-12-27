@@ -889,7 +889,7 @@ local BAY_DEPTH = 832
 
 -- A small generator of our own keeps the island identical in every tool that
 -- can run Luau, so the plan can be drawn and checked outside Studio.
-type Dice = {
+export type Dice = {
 	NextNumber: (self: Dice, minimum: number?, maximum: number?) -> number,
 	NextInteger: (self: Dice, minimum: number, maximum: number) -> number,
 }
@@ -913,6 +913,7 @@ local function newDice(seed: number): Dice
 	end
 	return dice
 end
+WorldPlan.Dice = newDice
 
 local function smoothstep(edge0: number, edge1: number, value: number): number
 	local t = math.clamp((value - edge0) / (edge1 - edge0), 0, 1)
@@ -1339,7 +1340,11 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 			{ kind = "Greenhouse", weight = 4 },
 			{ kind = "MoonHome", weight = 2 },
 		},
-		Low = { { kind = "MoonHome", weight = 4 }, { kind = "Greenhouse", weight = 3 } },
+		Low = {
+			{ kind = "MoonHome", weight = 4 },
+			{ kind = "Greenhouse", weight = 3 },
+			{ kind = "Spire", weight = 1 },
+		},
 	},
 	MoonPort = {
 		High = { { kind = "Rocket", weight = 4 }, { kind = "Spire", weight = 3 } },
@@ -1353,6 +1358,7 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 			{ kind = "MoonHome", weight = 3 },
 			{ kind = "MoonShed", weight = 3 },
 			{ kind = "FuelTanks", weight = 1 },
+			{ kind = "Spire", weight = 1 },
 		},
 	},
 	MoonMine = {
@@ -1362,7 +1368,11 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 			{ kind = "FuelTanks", weight = 2 },
 			{ kind = "Spire", weight = 2 },
 		},
-		Low = { { kind = "MoonShed", weight = 3 }, { kind = "MoonHome", weight = 4 } },
+		Low = {
+			{ kind = "MoonShed", weight = 3 },
+			{ kind = "MoonHome", weight = 4 },
+			{ kind = "Spire", weight = 1 },
+		},
 	},
 	MoonStation = {
 		High = { { kind = "Spire", weight = 6 } },
@@ -1371,7 +1381,11 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 			{ kind = "MoonHome", weight = 3 },
 			{ kind = "MoonShed", weight = 1 },
 		},
-		Low = { { kind = "MoonHome", weight = 5 }, { kind = "Greenhouse", weight = 1 } },
+		Low = {
+			{ kind = "MoonHome", weight = 5 },
+			{ kind = "Greenhouse", weight = 1 },
+			{ kind = "Spire", weight = 1 },
+		},
 	},
 	MoonCamp = {
 		High = { { kind = "MoonHome", weight = 3 }, { kind = "FuelTanks", weight = 2 } },
@@ -1384,6 +1398,31 @@ local KINDS: { [string]: { [string]: { KindRule } } } = {
 		Low = { { kind = "House", weight = 6 }, { kind = "Barn", weight = 1 } },
 	},
 }
+
+-- What one building near the middle of each city on the moon is instead, and how high, so
+-- that the four look different from outside. MoonGrounds says what they are made of.
+local LANDMARK_BY_STYLE: { [string]: { kind: string, height: number } } = {
+	MoonGarden = { kind = "SkyGarden", height = 178 },
+	MoonMine = { kind = "HeadFrame", height = 150 },
+	MoonPort = { kind = "Starship", height = 176 },
+	MoonStation = { kind = "GreatDish", height = 186 },
+}
+-- How far out it may stand, as a share of the radius.
+local LANDMARK_REACH = 0.5
+
+-- The lowest and the highest of each kind that only the moon has. In a city they differ more
+-- than in a camp, or its skyline would be a straight line. What a kaiju can walk over stays
+-- low enough for that.
+type Heights = { camp: { number }, city: { number } }
+local MOON_HEIGHTS: { [string]: Heights } = {
+	MoonHome = { camp = { 18, 26 }, city = { 16, 32 } },
+	Greenhouse = { camp = { 16, 21 }, city = { 15, 25 } },
+	MoonShed = { camp = { 21, 28 }, city = { 19, 33 } },
+	FuelTanks = { camp = { 21, 28 }, city = { 19, 33 } },
+	Rocket = { camp = { 54, 74 }, city = { 46, 92 } },
+}
+-- And what a tower among the low houses on the outside is worked out from.
+local LONE_SPIRE = 84
 
 local MATERIAL_BY_KIND: { [string]: string } = {
 	GlassTower = "Glass",
@@ -1412,6 +1451,10 @@ local MATERIAL_BY_KIND: { [string]: string } = {
 	Works = "Metal",
 	MoonWorks = "Metal",
 	PowerStation = "Metal",
+	SkyGarden = "Concrete",
+	HeadFrame = "Metal",
+	Starship = "Metal",
+	GreatDish = "Metal",
 }
 
 local function pickKind(rules: { KindRule }, random: Dice): string
@@ -1434,24 +1477,19 @@ local function heightFor(
 	tier: string,
 	centrality: number,
 	scale: number,
-	random: Dice
+	random: Dice,
+	isTown: boolean
 ): number
-	if kind == "House" then
+	local moon = MOON_HEIGHTS[kind]
+	if moon then
+		local range = if isTown then moon.camp else moon.city
+		return random:NextNumber(range[1], range[2])
+	elseif kind == "House" then
 		return random:NextNumber(15, 22)
 	elseif kind == "Barn" then
 		return random:NextNumber(20, 26)
 	elseif kind == "Habitat" then
 		return random:NextNumber(18, 27)
-	elseif kind == "MoonHome" then
-		return random:NextNumber(18, 26)
-	elseif kind == "Greenhouse" then
-		return random:NextNumber(16, 21)
-	elseif kind == "MoonShed" then
-		return random:NextNumber(21, 28)
-	elseif kind == "FuelTanks" then
-		return random:NextNumber(21, 28)
-	elseif kind == "Rocket" then
-		return random:NextNumber(54, 74)
 	elseif kind == "Shop" then
 		return random:NextNumber(17, 30)
 	elseif kind == "Warehouse" then
@@ -1474,7 +1512,7 @@ local function heightFor(
 	elseif tier == "Mid" then
 		base = 44 + 60 * math.clamp((centrality - 0.22) / 0.28, 0, 1)
 	else
-		base = 30
+		base = if kind == "Spire" then LONE_SPIRE else 30
 	end
 	return math.max(26, base * scale * random:NextNumber(0.72, 1.25))
 end
@@ -1506,6 +1544,11 @@ local AIR_TOWER_HEALTH = 14
 
 function WorldPlan.PowerStationId(cityId: string): string
 	return `power_{cityId}`
+end
+
+local function energyFor(size: Vector3, isTown: boolean): number
+	return math.clamp(math.round(size.X * size.Y * size.Z / 9000), 3, 34)
+		* (if isTown then WorldPlan.TownEnergy else 1)
 end
 
 local plan: Plan? = nil
@@ -1890,8 +1933,7 @@ local function generateSettlement(
 			size = size,
 			seed = random:NextInteger(1, 1_000_000),
 			health = health or WorldPlan.HealthFor(size),
-			energy = math.clamp(math.round(size.X * size.Y * size.Z / 9000), 3, 34)
-				* (if isTown then WorldPlan.TownEnergy else 1),
+			energy = energyFor(size, isTown),
 			material = MATERIAL_BY_KIND[kind] or "Concrete",
 			crushable = health == nil and size.Y <= 34,
 			surface = if kind == "CoolingTower"
@@ -1998,7 +2040,8 @@ local function generateSettlement(
 						tier,
 						block.centrality,
 						definition.heightScale,
-						random
+						random,
+						isTown
 					)
 					if single then
 						height *= 1.18
@@ -2056,6 +2099,36 @@ local function generateSettlement(
 			seed = random:NextInteger(1, 1_000_000),
 			centrality = block.centrality,
 		})
+	end
+
+	-- The tallest house near the middle makes way for the landmark, on the same plot. It is
+	-- done here so that nothing else in the city moves.
+	local landmark = LANDMARK_BY_STYLE[definition.style]
+	if landmark and not isTown then
+		local best: BuildingPlan? = nil
+		local bestScore = -math.huge
+		for _, building in output.buildings do
+			local at = building.cframe.Position
+			local out = (Vector2.new(at.X, at.Z) - center).Magnitude
+			local score = building.size.Y - out * 0.1
+			if
+				building.cityId == cityId
+				and not building.crushable
+				and building.surface == "Cylinder"
+				and out < definition.radius * LANDMARK_REACH
+				and score > bestScore
+			then
+				best, bestScore = building, score
+			end
+		end
+		if best then
+			local size = Vector3.new(best.size.X, landmark.height, best.size.Z)
+			best.kind = landmark.kind
+			best.size = size
+			best.health = WorldPlan.HealthFor(size)
+			best.energy = energyFor(size, isTown)
+			best.material = MATERIAL_BY_KIND[landmark.kind]
+		end
 	end
 
 	-- Turret emplacements occupy intersections around the inner ring so their

@@ -25,6 +25,7 @@ local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local LooseCars = require(script.Parent.Parent.Effects.LooseCars)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
+local MoonGroundsScene = require(script.Parent.Parent.World.MoonGroundsScene)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -204,6 +205,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._chunks = {} :: { Chunk }
 	self._chunksOf = {} :: { [string]: { Chunk } }
 	self._paving = nil :: thread?
+	self._hasMoonGrounds = false
 	self._active = {} :: { [Chunk]: boolean }
 	self._queue = {} :: { Chunk }
 	self._scanIndex = 1
@@ -1469,8 +1471,48 @@ function CityDecorController:_floatStep()
 	end
 end
 
+-- Trodden into the ground: every part of it is pressed flat, whichever way round it was made.
+local PRESSED = 0.3
+local function pressFlat(prop: Prop)
+	for _, part in prop.parts do
+		local frame, size = part.CFrame, part.Size
+		local x, y, z =
+			math.abs(frame.XVector.Y), math.abs(frame.YVector.Y), math.abs(frame.ZVector.Y)
+		if y >= x and y >= z then
+			size *= Vector3.new(1.04, PRESSED, 1.04)
+		elseif x >= z then
+			size *= Vector3.new(PRESSED, 1.04, 1.04)
+		else
+			size *= Vector3.new(1.04, 1.04, PRESSED)
+		end
+		part.Size = size
+		part.CFrame = frame - Vector3.new(0, (frame.Y - prop.position.Y) * (1 - PRESSED), 0)
+	end
+end
+
 function crushProp(prop: Prop, giant: Vector3)
 	prop.crushed = true
+	for _, part in prop.parts do
+		-- Nobody walks into what has come down, and no lamp shines from the ground.
+		part.CanCollide = false
+		local light = part:FindFirstChildWhichIsA("Light")
+		if light then
+			light:Destroy()
+		end
+	end
+	if prop.kind == "Bed" then
+		pressFlat(prop)
+		Sfx.Play("Crunch", prop.position, 0.6)
+		DustPool.Burst(CFrame.new(prop.position + Vector3.new(0, 2, 0)), {
+			count = 6,
+			size = 10,
+			speed = 14,
+			lifetime = 1.8,
+			color = Color3.fromRGB(150, 140, 126),
+			opacity = 0.6,
+		})
+		return
+	end
 	if prop.kind == "Machine" then
 		local body, lit = prop.parts[1], prop.parts[2]
 		lit.Transparency = 1
@@ -2314,6 +2356,29 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 		end
 		RoadKit.BuildBase(WorldPlan.Get(), region, roads, breathe)
 		self._paving = nil
+	end)
+	if region == WorldPlan.Moon and not self._hasMoonGrounds then
+		self._hasMoonGrounds = true
+		task.spawn(function()
+			self:_moonGrounds()
+		end)
+	end
+end
+
+-- Worked out when somebody first comes to the moon, a little in every frame. The chunks are
+-- the moon's, so they wait there for the next round.
+function CityDecorController:_moonGrounds()
+	local startedAt = os.clock()
+	MoonGroundsScene.Plan({
+		addChunk = function(center, reach, range, build)
+			self:_addChunk(center, reach, range, build)
+		end,
+		addProp = addPropWithin,
+	}, function()
+		if os.clock() - startedAt > 0.003 then
+			task.wait()
+			startedAt = os.clock()
+		end
 	end)
 end
 

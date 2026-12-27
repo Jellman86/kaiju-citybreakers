@@ -9,6 +9,7 @@ local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Land = require(ReplicatedStorage.Shared.World.Land)
+local MoonGrounds = require(ReplicatedStorage.Shared.World.MoonGrounds)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local TerrainSculptor = {}
@@ -41,7 +42,7 @@ local REEF_ROCK, REEF_DARK, CORAL_RED, CORAL_GOLD, CORAL_VIOLET = 44, 45, 46, 47
 local SAND_PALE, SAND_DEEP = 49, 50
 -- Moon dust, from the old plains of lava to what a crater threw out last week.
 local DUST = table.freeze({ 51, 52, 53, 54, 55, 56, 57 })
-local MOON_ROCK, CINDER = 58, 59
+local MOON_ROCK, CINDER, FROST = 58, 59, 60
 
 -- The pictures are photographs of real ground (tools/landform/ground.py), one for each
 -- MaterialVariant in src/materials. Terrain multiplies a picture by the colour given here.
@@ -77,7 +78,16 @@ local SLOTS: { Slot } = {
 	{ slot = DUST[5], variant = "LandMoon", tint = rgb(180, 179, 178) },
 	{ slot = DUST[6], variant = "LandMoon", tint = rgb(200, 198, 196) },
 	{ slot = DUST[7], variant = "LandMoon", tint = rgb(226, 224, 220) },
+	{ slot = FROST, variant = "LandSand", tint = rgb(206, 218, 236) },
 	{ slot = MOON_ROCK, variant = "LandMoon", tint = rgb(196, 195, 193) },
+}
+
+-- What a city on the moon has under its glass (MoonGrounds), and what lies in patches on it.
+local MOON_FLOORS: { [string]: { number } } = {
+	Lawn = { GRASS, DRY_GRASS },
+	Rust = { CINDER, DUST[2] },
+	Apron = { PAVEMENT, PAVEMENT },
+	Frost = { FROST, FROST },
 }
 
 -- Rows of nothing but one material, for the inside of a mountain.
@@ -277,6 +287,11 @@ local function surfaceMaterial(
 		return ASPHALT
 	elseif paint == PAINT_URBAN then
 		return PAVEMENT
+	end
+	local floor = if moon then MoonGrounds.FloorAt(x, z) else nil
+	if floor then
+		local kinds = MOON_FLOORS[floor]
+		return if math.noise(x * 0.021, z * 0.021, 8.6) > 0.24 then kinds[2] else kinds[1]
 	elseif paint == PAINT_SHOULDER then
 		return if deep then SAND_DEEP elseif moon then DUST[3] else SCREE
 	end

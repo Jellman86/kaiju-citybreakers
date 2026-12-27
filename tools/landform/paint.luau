@@ -12,6 +12,7 @@ local serde = require("@lune/serde")
 
 local folder = process.args[1] or "landform"
 local WorldPlan, Land = require("../../tests/lune/support/plan")()
+local MoonGrounds = require("../../tests/lune/support/moon_grounds")(WorldPlan)
 
 -- The rules are the sculptor's own. It keeps them to itself, so they are taken out here.
 local source = fs.readFile("src/server/World/TerrainSculptor.luau")
@@ -30,11 +31,22 @@ local sculptor = luau.load(source, {
 		Enum = roblox.Enum,
 		game = {
 			GetService = function(_self: any, _name: string): any
-				return { Shared = { World = { Land = "Land", WorldPlan = "WorldPlan" } } }
+				return {
+					Shared = {
+						World = {
+							Land = "Land",
+							MoonGrounds = "MoonGrounds",
+							WorldPlan = "WorldPlan",
+						},
+					},
+				}
 			end,
 		},
 		require = function(name: any): any
-			return if name == "Land" then Land else WorldPlan
+			return if name == "Land"
+				then Land
+				elseif name == "MoonGrounds" then MoonGrounds
+				else WorldPlan
 		end,
 	} :: { [string]: any },
 })()
