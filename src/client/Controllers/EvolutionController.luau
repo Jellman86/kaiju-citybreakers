@@ -39,6 +39,8 @@ local PICK_KEYS: { [Enum.KeyCode]: number } = {
 }
 local PAD_KEYS = { Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadRight }
 local HEART, LIQUID = 128, 104
+-- How often the heart is looked at while nothing about it is moving.
+local IDLE_SECONDS = 0.05
 
 local function parseIds(raw: any): { string }
 	local out = {} :: { string }
@@ -214,7 +216,8 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 
 	local filled = 0
 	local lastEnergy = 0
-	return function(energy: number, evolved: number, resting: number, dt: number)
+	-- Says whether it is still on the move, and has to be drawn again in the next frame.
+	return function(energy: number, evolved: number, resting: number, dt: number): boolean
 		local ready = #self._pendingIds > 0
 		local threshold = EconomyContract.EvolutionThresholds[evolved + 1]
 		local accent = KaijuForm.Of(player.Character).accent
@@ -265,6 +268,8 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 		if cap.frame.Visible then
 			cap.Set(ActionPad.KeyFor("evolve", gamepad))
 		end
+		local rest = if threshold then 1 else 0.68
+		return ready or filled ~= wanted or math.abs(pulse.Scale - rest) > 0.002
 	end,
 		heart
 end
@@ -297,6 +302,7 @@ function EvolutionController:Start()
 		end
 	end
 
+	local idle, isMoving = 0, false
 	local function syncStandingPad(wanted: boolean)
 		if wanted and not self._standingPad then
 			self._standingPad = ActionPad.Open("Evolve", ActionPad.Priority.OnFoot, {
@@ -332,7 +338,13 @@ function EvolutionController:Start()
 	)
 	table.insert(
 		self._connections,
-		RunService.RenderStepped:Connect(function(dt)
+		RunService.RenderStepped:Connect(function(frameTime)
+			idle += frameTime
+			if not isMoving and idle < IDLE_SECONDS then
+				return
+			end
+			local dt = if isMoving then frameTime else math.min(idle, IDLE_SECONDS)
+			idle, isMoving = 0, false
 			local snapshot = self._roundController:GetSnapshot()
 			local show = snapshot ~= nil
 				and snapshot.phase == "Active"
@@ -355,7 +367,7 @@ function EvolutionController:Start()
 			heart.Visible = not posters.IsOpen()
 				and not PanelState.IsOpen()
 				and player:GetAttribute(EvolveScene.Attribute) ~= true
-			draw(energy, evolved, resting, dt)
+			isMoving = draw(energy, evolved, resting, dt)
 			syncStandingPad(threshold ~= nil)
 
 			local now = os.clock()

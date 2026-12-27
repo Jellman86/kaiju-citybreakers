@@ -520,12 +520,17 @@ function CityVisualController:_updateFading(cameraPosition: Vector3)
 			)
 		end
 	end
+	local isThere = root ~= nil and root:IsA("BasePart")
+	local middle = (cameraPosition + target) / 2
+	-- Half the way to the player, and the corner of what is added round a building.
+	local spare = (target - cameraPosition).Magnitude / 2 + 2 * width + 2
 	for _, record in self._nearby do
 		local built = record.built
 		if built and not record.collapsed then
 			local blocked = false
-			if root and root:IsA("BasePart") then
-				local size = record.plan.size
+			-- Most of a city is nowhere near the line, which a ball round each will tell.
+			local size = record.plan.size
+			if isThere and (record.center - middle).Magnitude <= spare + size.Magnitude / 2 then
 				blocked = segmentHitsBox(
 					cameraPosition,
 					target,
