@@ -76,11 +76,12 @@ function SafeDescent.Begin(character: Model?, blownOut: boolean)
 		return
 	end
 	local airborne = heightAboveGround(character, root) > AIRBORNE_HEIGHT
+	local isFlung = false
 	if blownOut then
 		shield(character)
-		Launch.Eject(character, root)
+		isFlung = Launch.Eject(character, root)
 	end
-	if airborne then
+	if airborne and not isFlung then
 		parachute(character, root)
 	end
 end

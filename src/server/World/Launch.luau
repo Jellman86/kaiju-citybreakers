@@ -28,6 +28,9 @@ local ROOT_JOINT = "Root"
 
 -- Counts up with every throw, so an older one never ends a newer one.
 local throws = setmetatable({} :: { [Model]: number }, { __mode = "k" }) :: any
+-- Whoever is about to be thrown clear of a crash of their own doing, and how fast.
+local crashes = {} :: { [Model]: { velocity: Vector3, seconds: number } }
+local CRASH_SECONDS = 0.5
 local torques = setmetatable({} :: { [Instance]: number }, { __mode = "k" }) :: any
 
 local function setLimp(character: Model, limp: boolean)
@@ -44,10 +47,20 @@ local function setLimp(character: Model, limp: boolean)
 	end
 end
 
-local function tumble(character: Model, humanoid: Humanoid, velocity: Vector3)
+-- `cleared` is for somebody thrown clear of a crash: they are in the air for longer, and it
+-- counts as a flight.
+local function tumble(
+	character: Model,
+	humanoid: Humanoid,
+	velocity: Vector3,
+	cleared: { from: Vector3, seconds: number }?
+)
+	local longest = if cleared then cleared.seconds else LaunchRules.LongestTumble
 	local turn = (throws[character] or 0) + 1
 	throws[character] = turn
 	setLimp(character, true)
+	-- Before the throw itself, which is what every device waits for.
+	character:SetAttribute(LaunchRules.ClearedAttribute, if cleared then cleared.from else nil)
 	character:SetAttribute(LaunchRules.TumbleAttribute, velocity)
 	task.spawn(function()
 		local startedAt = os.clock()
@@ -57,7 +70,7 @@ local function tumble(character: Model, humanoid: Humanoid, velocity: Vector3)
 			local elapsed = os.clock() - startedAt
 			if
 				not middle
-				or elapsed > LaunchRules.LongestTumble
+				or elapsed > longest
 				or (
 					elapsed > LaunchRules.ShortestTumble
 					and middle.AssemblyLinearVelocity.Magnitude < LaunchRules.RestingSpeed
@@ -69,6 +82,7 @@ local function tumble(character: Model, humanoid: Humanoid, velocity: Vector3)
 		if throws[character] == turn and character.Parent and humanoid.Health > 0 then
 			setLimp(character, false)
 			character:SetAttribute(LaunchRules.TumbleAttribute, nil)
+			character:SetAttribute(LaunchRules.ClearedAttribute, nil)
 		end
 	end)
 end
@@ -120,6 +134,7 @@ local function fling(
 	-- An older flight ends here, and any chance it had with it.
 	Flights.Drop(character)
 	character:SetAttribute(LaunchRules.TumbleAttribute, nil)
+	character:SetAttribute(LaunchRules.ClearedAttribute, nil)
 	-- Before the flight itself, which is what every device waits for.
 	character:SetAttribute(FlightRules.Attribute.Chance, if breaks ~= nil then true else nil)
 	character:SetAttribute(LaunchRules.FlungAttribute, from)
@@ -203,6 +218,7 @@ function Launch.Steady(character: Model)
 	local chance = Flights.Drop(character)
 	setLimp(character, false)
 	character:SetAttribute(LaunchRules.TumbleAttribute, nil)
+	character:SetAttribute(LaunchRules.ClearedAttribute, nil)
 	character:SetAttribute(LaunchRules.FlungAttribute, nil)
 	character:SetAttribute(FlightRules.Attribute.Chance, nil)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -270,22 +286,48 @@ function Launch.Strike(
 	return true
 end
 
--- Throws somebody clear of a gun or vehicle the kaiju has just wrecked.
-function Launch.Eject(character: Model, root: BasePart)
+-- They have just crashed what they are driving on purpose (RamService), and leave it at this
+-- speed, limp for no longer than this. Say so right before it is wrecked.
+function Launch.Crash(character: Model, velocity: Vector3, seconds: number)
+	local crash = { velocity = velocity, seconds = seconds }
+	crashes[character] = crash
+	task.delay(CRASH_SECONDS, function()
+		if crashes[character] == crash then
+			crashes[character] = nil
+		end
+	end)
+end
+
+-- Throws somebody clear of a gun or vehicle the kaiju has just wrecked. True if they are off
+-- across the city and need no parachute.
+function Launch.Eject(character: Model, root: BasePart): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local kaiju = KaijuLocator.Character()
-	if not humanoid or humanoid.Health <= 0 or not kaiju then
-		return
+	local crash = crashes[character]
+	crashes[character] = nil
+	if not humanoid or humanoid.Health <= 0 then
+		return false
 	end
-	local from = kaiju:GetPivot().Position
-	if (from - root.Position).Magnitude > EJECT_RANGE then
-		return
+	if crash then
+		local at = root.Position
+		tumble(
+			character,
+			humanoid,
+			towardsRoom(character, at, crash.velocity),
+			{ from = at, seconds = crash.seconds }
+		)
+		return true
+	end
+	local from = if kaiju then kaiju:GetPivot().Position else nil
+	if not kaiju or not from or (from - root.Position).Magnitude > EJECT_RANGE then
+		return false
 	end
 	local velocity =
 		LaunchRules.Velocity("Eject", from, root.Position, kaiju:GetPivot().LookVector, false)
 	if velocity then
 		tumble(character, humanoid, velocity)
 	end
+	return false
 end
 
 return table.freeze(Launch)

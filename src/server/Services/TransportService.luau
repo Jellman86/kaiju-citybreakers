@@ -14,6 +14,7 @@ local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local ThrusterMarks = require(script.Parent.Parent.World.ThrusterMarks)
@@ -532,6 +533,11 @@ function TransportService:Damage(id: string, amount: number): boolean
 		end
 		local delaySeconds = RESPAWN_SECONDS
 			* (if self._getRespawnMultiplier then self._getRespawnMultiplier() else 1.0)
+			* (
+				if model:GetAttribute(RamRules.Attribute.Wreck) == true
+					then RamRules.RespawnTimes
+					else 1
+			)
 		task.delay(delaySeconds, function()
 			if
 				self._roundGeneration == gen

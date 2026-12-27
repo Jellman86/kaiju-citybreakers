@@ -785,6 +785,15 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = SIREN, volume = 0.5, speed = range(1), length = 5 },
 		},
 	},
+	-- Somebody leans on the horn of whatever they are about to drive into the kaiju.
+	Horn = {
+		range = 900,
+		gap = 0.6,
+		layers = {
+			{ assets = DIESEL, volume = 1.1, speed = range(2.5, 2.6), length = 0.7 },
+			{ assets = SIREN, volume = 0.8, speed = range(1.9, 2), length = 0.7 },
+		},
+	},
 	Click = {
 		range = 0,
 		gap = 0.03,

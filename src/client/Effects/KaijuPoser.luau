@@ -15,6 +15,7 @@ local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local WakeShot = require(ReplicatedStorage.Shared.WakeShot)
 local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
+local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 -- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
@@ -68,6 +69,7 @@ export type ClipName =
 	| "Thrown"
 	| "FallBack"
 	| "FallForward"
+	| "Reel"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -254,6 +256,43 @@ local function fall(reel: Pose, down: (shake: number) -> Pose, up: Pose): Clip
 end
 
 local CLIPS: { [string]: Clip } = {
+	-- Something has driven into it: knocked back on its heels, and it shakes that off.
+	Reel = {
+		keys = {
+			{
+				at = 0.14,
+				pose = pose(
+					v3(34, 14, 0),
+					v3(26, 0, 0),
+					v3(72, 0, 66),
+					v3(26, 0, 0),
+					nil,
+					nil,
+					0.08
+				),
+				ease = easeOut,
+			},
+			{
+				at = 0.55,
+				pose = pose(
+					v3(-26, -12, 0),
+					v3(18, -20, 0),
+					v3(34, 0, 34),
+					v3(30, 0, 0),
+					nil,
+					nil,
+					0.12
+				),
+				ease = smooth,
+			},
+			{
+				at = 0.9,
+				pose = pose(v3(8, 6, 0), v3(-4, 18, 0), v3(20, 0, 22), v3(18, 0, 0)),
+				ease = smooth,
+			},
+			{ at = RamRules.StaggerSeconds, pose = REST, ease = smooth },
+		},
+	},
 	FallBack = fall(
 		pose(v3(32, 0, 0), v3(20, 0, 0), v3(84, 0, 70), v3(24, 0, 0), nil, nil, 0.08),
 		sitting,

@@ -929,3 +929,13 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Decision, a limit:** the extra harm comes out of a purse that holds `4%` of the kaiju's full health and takes `40` seconds to fill. One commander with a blaster never notices it. Four with rail guns or big guns empty it in one fall, and a whole minute of falls costs the kaiju at most a tenth of its health.
 - **Hypothesis:** everybody turns round and shoots when it falls. Measure: the share of commanders within range who hit it during a fall, before and after. If that does not rise, the gold is not saying it.
 - **Hypothesis:** four commanders do not finish it much sooner. Measure: how long the kaiju lives in rounds with three commanders or more. Down by more than a tenth, halve the purse.
+
+## 2026-12-27 — Driving into the kaiju on purpose
+
+- **Basis:** being thrown across the city is what players laugh at most, and a free buggy or helicopter without guns had nothing to do near the kaiju. Nobody has played with this: n = 0, and it was written without seeing it run in Studio.
+- **Decision, what counts:** a run-up, held for `0.5` seconds (`0.8` in a vehicle that was paid for), at `45` studs a second or more, pointed at the kaiju from within `170` studs, and then touching it between its feet and its head (`RamRules`). The server measures all of that from where it believes the vehicle to be. Tanks are too slow, on purpose.
+- **Decision, what it does:** `2%` of the kaiju's full health for a free vehicle, `3%` for a bought one, a stagger of `1.3` seconds and `80` points. The kaiju gets nothing for the wreck. The driver is thrown `130` out and `150` up, to their own side of the kaiju, and is safe for `3` seconds.
+- **Decision, against doing nothing else:** one ram in `10` seconds, whoever does it. After a player's third in a round theirs do `1.5%` and pay `40`. A free vehicle that was rammed takes twice as long to come back.
+- **Decision, the kaiju's side:** it sees RAM! over the vehicle and hears a horn at least half a second ahead. A jump goes over a buggy; a smash that costs the vehicle `15%` of its health ends the run-up; a grab wins. The computer's kaiju swings at one in three.
+- **Hypothesis:** players do it again. Measure: rams in each round by whoever has done it once. If most never do a second, it hurts too little or takes too long to get back to a vehicle.
+- **Hypothesis:** the player who is the kaiju thinks it is fair. Measure: the share of run-ups with the sign up that end in a ram. Over three quarters, warn earlier; under a quarter, shorten the run-up.

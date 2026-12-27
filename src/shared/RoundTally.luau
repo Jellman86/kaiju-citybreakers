@@ -130,6 +130,15 @@ RoundTally.Stats = table.freeze({
 			many = "SECONDS ON ITS BACK",
 		},
 		{
+			-- Drove something into it on purpose.
+			id = "Rams",
+			icon = "Buggy",
+			normal = 1.5,
+			least = 1,
+			one = "TIME YOU RAMMED IT",
+			many = "TIMES YOU RAMMED IT",
+		},
+		{
 			id = "Built",
 			icon = "Cannon",
 			normal = 5.5,
@@ -187,6 +196,7 @@ RoundTally.Titles = table.freeze({
 		{ stat = "Floored", title = "GIANT TRIPPER" },
 		{ stat = "Damage", title = "SHARPSHOOTER" },
 		{ stat = "Ridden", title = "KAIJU RIDER", atLeast = 10 },
+		{ stat = "Rams", title = "CRASH TEST HERO" },
 		{ stat = "Built", title = "GUN BUILDER" },
 		{ stat = "Mended", title = "MASTER MECHANIC" },
 		{ stat = "Flights", title = "FREQUENT FLYER" },
@@ -202,7 +212,7 @@ RoundTally.Consolation = table.freeze({
 
 -- What makes one commander better than another. Being thrown about is no help to
 -- anybody, and the cities that still stand are everybody's doing.
-local DEEDS = table.freeze({ "Damage", "Floored", "Built", "Mended" })
+local DEEDS = table.freeze({ "Damage", "Floored", "Rams", "Built", "Mended" })
 
 local byId = {} :: { [string]: Stat }
 for _, stats in RoundTally.Stats do

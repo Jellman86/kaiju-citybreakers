@@ -69,6 +69,8 @@ local LAST_SECONDS = 60
 local WORTH_CHASING, REST_NOTICE_SECONDS = 0.8, 45
 local LOCK_LOOK_SECONDS = 0.15
 local CALLED_OUT_RADIUS = 16
+-- Between two warnings of a vehicle that means to ram this player's kaiju.
+local RAM_REST_SECONDS = 9
 -- Between two lines that were kept for later, and how long one has to have been up to
 -- count as read.
 local HELD_REST_SECONDS = 4
@@ -125,6 +127,7 @@ function KaijuIntelController.new(roundController: any)
 		_viewedAt = 0,
 		_isInView = false,
 		_alarmedAt = -math.huge,
+		_ramToldAt = -math.huge,
 		_lookedAt = 0,
 		_lookedDistance = nil :: number?,
 		_calledOut = nil :: RBXScriptConnection?,
@@ -771,6 +774,20 @@ function KaijuIntelController:Cable()
 	elseif PlayerRole.IsHuman(player) then
 		self:_say("A CABLE HAS THE KAIJU! HIT IT NOW", GREEN, RANK.Teammate)
 	end
+end
+
+-- Somebody is driving something at this player's kaiju and means it (RamController).
+function KaijuIntelController:RamComing(flies: boolean)
+	local now = os.clock()
+	if now - self._ramToldAt < RAM_REST_SECONDS then
+		return
+	end
+	self._ramToldAt = now
+	self:_say(
+		if flies then "RAM COMING! SMASH IT!" else "RAM COMING! JUMP OR SMASH IT!",
+		RED,
+		RANK.Urgent
+	)
 end
 
 -- With its power station gone, a city on the moon weighs no more than the rest of it.

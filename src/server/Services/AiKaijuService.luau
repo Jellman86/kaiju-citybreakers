@@ -1346,6 +1346,19 @@ function AiKaijuService:_checkStuck(body: Body, now: number)
 	end
 end
 
+-- Something is being driven at it, and its fist can get there in time.
+function AiKaijuService:SwatAt(at: Vector3)
+	local body, now = self._body, os.clock()
+	if
+		body
+		and now >= self._nextSmashAt
+		and now >= self._busyUntil
+		and now >= self._staggeredUntil
+	then
+		self:_smash(body, at - body.root.Position, now, 1)
+	end
+end
+
 function AiKaijuService:_smash(body: Body, direction: Vector3, now: number, cooldownScale: number)
 	self._nextSmashAt = now
 		+ settings.SmashIntervalSeconds * cooldownScale * self._random:NextNumber(0.9, 1.15)

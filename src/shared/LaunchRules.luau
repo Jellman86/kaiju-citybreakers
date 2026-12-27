@@ -14,7 +14,11 @@ LaunchRules.FlungAttribute = "FlungFrom"
 -- On the same body, once it has come to rest and should be seen no more.
 LaunchRules.GoneAttribute = "FlungGone"
 
--- Either of the two, so nothing else may move or turn it.
+-- On a body that was thrown clear of a crash and lives: where that was. It is there while
+-- they are in the air, and their flight is measured like the other kind.
+LaunchRules.ClearedAttribute = "ClearedFrom"
+
+-- Either of the first two, so nothing else may move or turn it.
 function LaunchRules.IsFlying(character: Instance?): boolean
 	return character ~= nil
 		and (

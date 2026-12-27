@@ -28,7 +28,9 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local FlightService = require(script.Services.FlightService)
+local RamService = require(script.Services.RamService)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local FloodService = require(script.Services.FloodService)
 local MoonService = require(script.Services.MoonService)
@@ -106,6 +108,7 @@ local roundStateRemote = getOrCreateRemoteEvent("RoundState")
 local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
 local grabWriggleRemote = getOrCreateRemoteEvent(GrabRules.RemoteName)
 local climbRemote = getOrCreateRemoteEvent(ClimbRules.RemoteName)
+local ramRemote = getOrCreateRemoteEvent(RamRules.RemoteName)
 local flightRemote = getOrCreateRemoteEvent(FlightRules.RemoteName)
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
 local abilityEffectRemote = getOrCreateRemoteEvent("AbilityEffect")
@@ -333,7 +336,8 @@ local function provokePack(player: Player?, vehicleId: string?)
 end
 
 local function rewardVehicleDestroyed(model: Model)
-	if isNobodys() then
+	-- One that was driven into it on purpose is no doing of the kaiju's.
+	if isNobodys() or model:GetAttribute(RamRules.Attribute.Wreck) == true then
 		return
 	end
 	rampageService:NoteVehicle(model)
@@ -779,6 +783,27 @@ combatService:SetGrabService(grabService)
 aiKaijuService:SetGrabService(grabService)
 climbService = ClimbService.new(climbRemote, roundService, combatService)
 local flightService = FlightService.new(flightRemote, climbService)
+local ramService = RamService.new(ramRemote, roundService, {
+	wreck = function(id)
+		enemyService:Damage(id, 1e6)
+	end,
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
+	stagger = function(seconds)
+		kaijuService:Stagger(seconds)
+	end,
+	onRam = function(player, damage, points)
+		roundService:RecordKaijuDamage(player, damage)
+		roundService:RecordFeat(player, "Rams")
+		economyService:AwardPoints(player, points)
+		freeWithDamage(player, damage)
+		provokePack(player)
+		-- As far as the computer's kaiju can tell, it came out of the sky.
+		aiKaijuService:RecordPlayerDamage(player, damage, "Airstrike")
+	end,
+	answer = function(at)
+		aiKaijuService:SwatAt(at)
+	end,
+})
 combatService:SetShakeCallback(function(kaiju)
 	climbService:Shake(kaiju)
 end)
@@ -992,6 +1017,7 @@ roundService:SetHooks({
 		rampageService:Clear()
 		powerService:Clear()
 		twistService:Clear()
+		ramService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
@@ -1283,6 +1309,7 @@ combatService:Start()
 grabService:Start()
 climbService:Start()
 flightService:Start()
+ramService:Start()
 aiKaijuService:Start()
 task.spawn(function()
 	for index, kind in KaijuRoster.Order do
@@ -1332,6 +1359,10 @@ if RunService:IsStudio() then
 				floorKaiju(body, true)
 			end
 		end,
+		-- Whatever they are driving hits the kaiju, wherever the two of them are.
+		StudioRam = function(player)
+			ramService:Try(player)
+		end,
 	})
 end
 
@@ -1350,6 +1381,7 @@ game:BindToClose(function()
 	aiKaijuService:Stop()
 	grabService:Stop()
 	flightService:Stop()
+	ramService:Stop()
 	climbService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()
