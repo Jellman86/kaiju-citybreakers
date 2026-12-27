@@ -32,7 +32,7 @@ local ISLAND: Map = table.freeze({
 	detail = "Four cities, a stormy peak and an old quarry.",
 	kaiju = table.freeze({ "brontide", "tecton" }) :: { string },
 	open = true,
-	image = "rbxassetid://128249776985899",
+	image = "rbxassetid://127057173807594",
 	accent = Color3.fromRGB(96, 214, 140),
 	gravity = 196.2,
 })
@@ -43,7 +43,7 @@ local DEEP: Map = table.freeze({
 	detail = "Cities under glass at the bottom of the sea.",
 	kaiju = table.freeze({ "maelgrim" }) :: { string },
 	open = true,
-	image = "rbxassetid://120528606324500",
+	image = "rbxassetid://138200636969785",
 	accent = Color3.fromRGB(64, 156, 255),
 	gravity = 196.2,
 })
@@ -54,7 +54,7 @@ local MOON: Map = table.freeze({
 	detail = "Low gravity, huge leaps and a ship that is not ours.",
 	kaiju = table.freeze({ "perigon" }) :: { string },
 	open = true,
-	image = "rbxassetid://112764789648618",
+	image = "rbxassetid://98906717537702",
 	accent = Color3.fromRGB(196, 206, 232),
 	gravity = 65,
 })

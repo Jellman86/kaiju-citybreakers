@@ -1312,3 +1312,23 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **Several players at once, in Studio:** Siege with three players (52 checks) and Rounds (58 checks) passed on Storm Island, on the build before the leap fix. **The Deep and the moon have not been through either yet.** Four tries ended before the game started: the windows opened too slowly on a busy Mac, the moon was still being built, and then Studio signed itself out (see [MULTIPLAYER_TESTING.md](MULTIPLAYER_TESTING.md)).
 - **Waiting for the moon on a new server.** The four windows' server took 75 seconds to finish it, because it was always built last. The map people have voted for now goes ahead of the ones nobody wants: 38 seconds in the same test. One window alone, before the change: 44 seconds.
 - **The guide's new pages, a commander's screen on the moon and the results screen** were looked at on a simulated iPad. Nothing cut off or covered.
+
+## 2026-12-27 — New land, strikes, the grab, bigger kaiju that lock on, and favourites
+
+- **People:** the owner and their children played version 35, the published one, and said that the kaiju are too soft and too small, that Tecton has nothing good against gunships, and that the maps "look pretty bad". Everything below answers that. **Nobody has played it yet.**
+- **Everything below:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**. Branch `feat/ui-restyle`.
+- **Frames a second, simulated devices, before the kaiju grew:**
+
+| Device | Where | Frames a second |
+| --- | --- | --- |
+| iPad, 1080 by 810 | Azure Harbour in a night round | 60 |
+| iPhone 7, low setting | Storm Island as the kaiju, and the moon | 60 |
+| 1080p window, high setting | woods, and downtown | 36, and 39 |
+
+  The Mac draws these, so they say that the screen's shape is no problem. They say nothing about a real iPad.
+- **Lock-on:** Tecton's rocks held four gunships at once and followed them; Brontide's beam and thrown cars followed one. A pilot saw the warning.
+- **The grab:** a commander was picked up by the computer's kaiju after about 6 seconds within its reach, pressed free, and was thrown. Cars, tanks, helicopters and lumps of building were thrown too.
+- **Favourites.** A second minigun left the kaiju for its pack, took four young ones one after another in 5.5 seconds and went back to the kaiju. A rocket launcher left the kaiju for a Stormwing and brought it down with one salvo; with neither in view it took a Zapling. An upright launcher brought the flier down with the first of its salvo and hit the kaiju with the rest. Gunships and the flier went for each other.
+- **Found on the way:** the first version of that minigun ate a whole pack in 3 seconds; it now does less to the young. Bullets from gunships and from guns with a player at them went straight through the pack, and always had: two gunships did no damage in 20 seconds. After the fix 8 of 9 shots landed, so their crews now aim a little wide at the young. That last change was not measured again.
+- **A beaten commander:** health went from 4,000 to 4,480 of 8,000, energy by 30, the chain to three, and both big attacks were ready at once. One who had just come back paid nothing, and the card said so.
+- **Not seen:** the lock with a real controller, a second player's view of bending rocks, the grab with somebody driving the vehicle that is taken, and whether any of it is more fun.

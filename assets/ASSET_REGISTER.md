@@ -154,8 +154,8 @@ Captured from the running game in Studio on 2026-12-24 with the interface hidden
 | --- | --- |
 | `brontide.jpg` | `71723431381047` |
 | `tecton.jpg` | `127112991074900` |
-| `island.jpg` | `128249776985899` (retaken with the new harbour; replaces `123156439717897`) |
-| `deep.jpg` | `120528606324500` |
+| `island.jpg` | `127057173807594` (retaken on 2026-12-27 with the new land; replaces `128249776985899`) |
+| `deep.jpg` | `138200636969785` (retaken on 2026-12-27 in the reef garden; replaces `120528606324500`) |
 | `maelgrim.jpg` | `131295317982182` |
 
 The city pictures were captured the same way on 2026-12-25.
@@ -175,7 +175,7 @@ The moon's pictures were captured the same way on 2026-12-26.
 
 | Picture | Image ID |
 | --- | --- |
-| `moon.jpg` | `112764789648618` (retaken with the new planet; replaces `97321183716230`) |
+| `moon.jpg` | `98906717537702` (retaken on 2026-12-27 with the new ground and the photograph of the Earth; replaces `112764789648618`) |
 | `perigon.jpg` | `130345343423826` |
 | `city-gardens.jpg` | `94054096441107` |
 | `city-dig.jpg` | `80183485499103` |

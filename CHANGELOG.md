@@ -35,6 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **The end of a round shows what you did.** A title for what you did best next to a normal round (CAR THROWER, TOWN EATER, GIANT TRIPPER, FREQUENT FLYER and nine more), your four best numbers counting up one after another, and NEW BEST on any that beat what you had managed since you joined the server. With more than one player it also names the best kaiju and the best commander. The card is torn ink or painted steel, for the side you were on. The kaiju's empty health bar and the small map of the finished battle no longer stay up over the lobby. The server counts everything, and nothing is saved between visits.
 - **A lone commander gets time to build.** The computer's kaiju feeds for longer before it marches on the only city, and goes round a city's guns while it is still small.
 - **How to play** has a page on staying hidden and one on the moon.
+- **PLAY AGAIN waits in the lobby.** After a round the card by the pad offers the same map, side and mode in one press.
+- The three map cards in the vote are new pictures of the new land.
 - A new server builds the map people have voted for before the ones nobody has asked for, so picking the moon first means a shorter wait.
 - Buildings on the moon leave wreckage of their own: white shell, the city's colour and bare metal.
 - A click in a free helicopter, buggy or submarine now says that it has no guns and where to get one that does.
@@ -85,6 +87,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Words in the settings rows and other menus moved to the left after the first press and lost their first letters. They now stay where they were.
+- On a small phone the end of the settings panel was off the screen, and the card for a beaten commander lay under the goal card.
+- The tutorial said that beating a commander brings the kaiju closer to evolving. It heals it, gives it energy and makes its big attacks ready again.
 - **Bullets went straight through the kaiju's pack.** Those of gunships, flown or not, and of guns with a player at them. With a mouse, shots from over the shoulder also went past whatever young the crosshair was on. All of them hit now.
 - Trees and buildings between the camera and a kaiju fade over the whole distance the camera can be away, and the holes in a wall that is being seen through no longer hang in the air. A gun that fires right beside the camera no longer fills the screen with a pale ball.
 - **A leap lands where its ring says.** Roblox braked a kaiju in the air, harder on a slow device, so leaps came down up to 360 studs short and sometimes stopped dead. They now land within 20 studs, at 23 frames a second as at 60. The same goes for a kaiju thrown by a bomb.
