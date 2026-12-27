@@ -457,7 +457,9 @@ function HudController:Start()
 			results.SetFooter(
 				if isIn
 					then "You're in the next round!"
-					else "Or step on the glowing pad to change your pick."
+					else `{Say("Every new round has a surprise.")} {Say(
+						"The glowing pad changes your pick."
+					)}`
 			)
 		end
 	end)

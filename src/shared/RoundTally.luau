@@ -161,15 +161,18 @@ RoundTally.Stats = table.freeze({
 -- where how far they went says more.
 RoundTally.NormalFlights = 4
 
--- When two are just as good, the one that comes first wins.
+-- When two are just as good, the one that comes first wins. Some are only worth having
+-- from so many up: nobody was unstoppable for eight buildings.
 RoundTally.Titles = table.freeze({
 	Kaiju = table.freeze({
 		{ stat = "Cars", title = "CAR THROWER" },
-		{ stat = "Chain", title = "UNSTOPPABLE" },
+		{ stat = "Chain", title = "UNSTOPPABLE", atLeast = 12 },
 		{ stat = "Flung", title = "CATAPULT" },
 		{ stat = "Vehicles", title = "TANK SQUASHER" },
 		{ stat = "Guns", title = "GUN CRUNCHER" },
 		{ stat = "Buildings", title = "TOWN EATER" },
+		{ stat = "Cities", title = "CITY CRUSHER", atLeast = 2 },
+		{ stat = "Evolutions", title = "FULLY GROWN", atLeast = 3 },
 	}),
 	Commander = table.freeze({
 		{ stat = "Floored", title = "GIANT TRIPPER" },
@@ -177,8 +180,9 @@ RoundTally.Titles = table.freeze({
 		{ stat = "Built", title = "GUN BUILDER" },
 		{ stat = "Mended", title = "MASTER MECHANIC" },
 		{ stat = "Flights", title = "FREQUENT FLYER" },
+		{ stat = "Furthest", title = "HUMAN CANNONBALL", atLeast = 250 },
 	}),
-} :: { [Side]: { { stat: string, title: string } } })
+} :: { [Side]: { { stat: string, title: string, atLeast: number? } } })
 
 -- For a round in which nothing went right. It should make them smile.
 RoundTally.Consolation = table.freeze({
@@ -219,8 +223,9 @@ end
 function RoundTally.Title(side: Side, counts: Counts, isRuin: boolean?): string
 	local best, most = RoundTally.Consolation[side], 0
 	for _, entry in RoundTally.Titles[side] do
-		local own = share(entry.stat, counts[entry.stat] or 0, isRuin)
-		if own >= WORTH_A_TITLE and own > most then
+		local count = counts[entry.stat] or 0
+		local own = share(entry.stat, count, isRuin)
+		if own >= WORTH_A_TITLE and own > most and count >= (entry.atLeast or 0) then
 			best, most = entry.title, own
 		end
 	end

@@ -85,6 +85,16 @@ test("the title is for what was done best next to a normal round", function()
 	assert(title("Commander", "Built") == "GUN BUILDER")
 	assert(title("Commander", "Mended") == "MASTER MECHANIC")
 	assert(title("Commander", "Flights") == "FREQUENT FLYER")
+	assert(title("Kaiju", "Cities") == "CITY CRUSHER")
+	assert(title("Kaiju", "Evolutions") == "FULLY GROWN")
+	assert(title("Commander", "Furthest") == "HUMAN CANNONBALL")
+end)
+
+test("a grand title is not for a small thing", function()
+	-- Eight in a row and nothing else: a fair share of a normal chain, but no more.
+	assert(RoundTally.Title("Kaiju", { Chain = 8 }) == RoundTally.Consolation.Kaiju)
+	assert(RoundTally.Title("Kaiju", { Chain = 12 }) == "UNSTOPPABLE")
+	assert(RoundTally.Title("Commander", { Furthest = 120 }) == RoundTally.Consolation.Commander)
 end)
 
 test("a big number is not a title if everybody gets one", function()

@@ -36,6 +36,7 @@ type View = {
 	change: boolean?,
 	leave: boolean?,
 	watch: boolean?,
+	again: boolean?,
 	-- What your side has to do: at the top, and as large as it was.
 	briefing: boolean?,
 	-- Only for somebody who has not taken a step yet.
@@ -66,6 +67,9 @@ local Say = LocaleFit.Say
 local remote: RemoteEvent? = nil
 local drawnAt = 0
 local wasDrawn = false
+-- Since this player joined. The card at the end of a round has PLAY AGAIN on it, but only
+-- for some seconds; after that it is here.
+local hasPlayed = false
 
 local function others(matches: (Player) -> boolean): { string }
 	local names = {}
@@ -136,13 +140,19 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 	return {
 		title = if #names > 0
 			then string.upper(`{listOf(names)} {if #names == 1 then "wants" else "want"} to play!`)
+			elseif hasPlayed then "ONE MORE ROUND?"
 			else "WELCOME ABOARD",
 		accent = C.Yellow,
-		body = if #names > 0
-			then "Step on the glowing pad to join in, or stay here and watch."
+		body = if hasPlayed
+			then "Every new round has a surprise."
+			elseif #names > 0 then "Step on the glowing pad to join in, or stay here and watch."
 			else "Step on the glowing pad to play. Or take a look around first.",
-		welcome = #names == 0,
-		foot = if #names > 0 and snapshot.phase == "Countdown" then `Starts in {seconds}s` else "",
+		welcome = #names == 0 and not hasPlayed,
+		again = hasPlayed,
+		foot = if #names > 0 and snapshot.phase == "Countdown"
+			then `Starts in {seconds}s`
+			elseif hasPlayed then "The glowing pad changes your pick."
+			else "",
 	}
 end
 
@@ -381,6 +391,17 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		end
 	)
 	watch.button.Size = UDim2.fromOffset(260, 50)
+	-- The same keys as on the card at the end of a round, and never next to WATCH.
+	local again = UiKit.KeyButton(
+		buttons,
+		"Again",
+		"PLAY AGAIN",
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonY,
+		C.Yellow,
+		QueueController.PlayAgain
+	)
+	again.button.Size = UDim2.fromOffset(260, 50)
 	local change = UiKit.KeyButton(
 		buttons,
 		"Change",
@@ -437,6 +458,9 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			ChooserController.Close()
 		end
 		wasDrawn = isDrawn
+		if snapshot and snapshot.phase == "Active" and not PlayerRole.IsSpectator(player) then
+			hasPlayed = true
+		end
 		local view = if snapshot
 			then viewOf(snapshot, roundController:GetRemainingSeconds())
 			else nil
@@ -454,9 +478,13 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		end
 		card.Visible = view ~= nil
 		watch.SetShown(view ~= nil and view.watch == true)
+		again.SetShown(view ~= nil and view.again == true)
 		change.SetShown(view ~= nil and view.change == true)
 		leave.SetShown(view ~= nil and view.leave == true)
-		buttons.Visible = watch.button.Visible or change.button.Visible or leave.button.Visible
+		buttons.Visible = watch.button.Visible
+			or again.button.Visible
+			or change.button.Visible
+			or leave.button.Visible
 		if not view then
 			return
 		end
