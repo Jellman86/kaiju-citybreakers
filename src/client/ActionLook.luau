@@ -64,6 +64,7 @@ local CATCHES: { [string]: Catch } = table.freeze({
 	[GrabRules.Kind.Buggy] = { label = "BUGGY", icon = "Buggy" },
 	[GrabRules.Kind.Car] = { label = "GRAB CAR", icon = "Car" },
 	[GrabRules.Kind.Building] = { label = "BUILDING", icon = "City" },
+	[GrabRules.Kind.Heart] = { label = "RIP IT OUT!", icon = "Core" },
 }) :: any
 -- What flies on the other two maps.
 local FLYING: { [string]: Catch } = table.freeze({

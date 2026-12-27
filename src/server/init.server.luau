@@ -69,6 +69,7 @@ local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
 local SpectateService = require(script.Services.SpectateService)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local SupplyDropService = require(script.Services.SupplyDropService)
+local TimberService = require(script.Services.TimberService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -798,6 +799,17 @@ powerService = PowerService.new({
 	combatService = combatService,
 })
 
+local timberService = TimberService.new({
+	roundService = roundService,
+	kaijuService = kaijuService,
+	combatService = combatService,
+	broodService = broodService,
+	powerService = powerService,
+})
+destructionService:SetFeller(function(structure, player)
+	return timberService:Fell(structure, player)
+end)
+
 local twistService = TwistService.new({
 	roundService = roundService,
 	economyService = economyService,
@@ -995,10 +1007,12 @@ roundService:SetHooks({
 	onActiveEnd = function()
 		-- First of all, while whoever is in the fist is still where they were.
 		grabService:Clear()
+		combatService:ClearHands()
 		climbService:Clear()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
 		powerService:Clear()
+		timberService:Clear()
 		twistService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
@@ -1335,6 +1349,11 @@ if RunService:IsStudio() then
 	MultiplayerDestructionRegression.TryStart(roundService, remotes, function(kaiju, energy)
 		economyService:AwardBioEnergy(kaiju, energy, "Food")
 	end, kaijuRestService)
+	require(script.Tests.StudioTry).Start({
+		kaijuService = kaijuService,
+		economyService = economyService,
+		destructionService = destructionService,
+	})
 end
 
 game:BindToClose(function()

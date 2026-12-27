@@ -492,6 +492,15 @@ function ActionPad.SetIcon(self: Pad, id: string, icon: string)
 	end
 end
 
+-- Makes the picture on a touch button jump, for a chance that will not last.
+function ActionPad.Nudge(self: Pad, id: string)
+	local entry = self._byId[id]
+	local icon = entry and entry.drawn and entry.drawn.icon
+	if icon then
+		Look.Pop(icon, 1.45, 0.45)
+	end
+end
+
 -- Counts down on the touch button. Zero means ready.
 function ActionPad.SetWait(self: Pad, id: string, seconds: number)
 	local entry = self._byId[id]

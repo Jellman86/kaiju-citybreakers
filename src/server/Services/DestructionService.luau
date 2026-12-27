@@ -19,6 +19,8 @@ type DestructionState = Types.DestructionState
 type StructureDamageContext = Types.StructureDamageContext
 type SurfaceProfile = LocalizedDamage.SurfaceProfile
 type StateCallback = (player: Player?, structure: Model, state: DestructionState) -> ()
+-- Which way something that is about to come down goes over, if it does.
+type Feller = (structure: Model, player: Player?) -> Vector3?
 
 type StructureRecord = {
 	structure: Model,
@@ -87,8 +89,13 @@ function DestructionService.new(destructionStateRemote: RemoteEvent, onStateChan
 	self._recordsById = {} :: { [string]: StructureRecord }
 	self._connections = {} :: { RBXScriptConnection }
 	self._citiesClosed = false
+	self._feller = nil :: Feller?
 
 	return self
+end
+
+function DestructionService:SetFeller(feller: Feller)
+	self._feller = feller
 end
 
 function DestructionService:_configureCollisionGroups()
@@ -134,7 +141,8 @@ end
 function DestructionService:_setState(
 	record: StructureRecord,
 	state: DestructionState,
-	player: Player?
+	player: Player?,
+	way: Vector3?
 ): boolean
 	local changed = record.state ~= state
 	if changed then
@@ -147,7 +155,8 @@ function DestructionService:_setState(
 	record.structure:SetAttribute(DestructibleContract.Attribute.StateSequence, record.sequence)
 	local blueprintId = record.structure:GetAttribute(CityState.BlueprintAttribute)
 	if type(blueprintId) == "string" then
-		CityState.GetFolder():SetAttribute(blueprintId, if state == "Collapsed" then true else nil)
+		CityState.GetFolder()
+			:SetAttribute(blueprintId, if state == "Collapsed" then way or true else nil)
 	end
 
 	if changed and player then
@@ -319,7 +328,11 @@ function DestructionService:Damage(
 	structure:SetAttribute(DestructibleContract.Attribute.CurrentHealth, nextHealth)
 	structure:SetAttribute(DestructibleContract.Attribute.DamageZoneState, record.damageZoneState)
 	structure:SetAttribute(DestructibleContract.Attribute.ImpactSequence, record.impactSequence)
-	local stateChanged = self:_setState(record, nextState, nil)
+	local way: Vector3? = nil
+	if nextState == "Collapsed" and self._feller and not self._isToppling then
+		way = if context.fallsStraight then nil else self._feller(structure, player)
+	end
+	local stateChanged = self:_setState(record, nextState, nil, way)
 
 	local payload: DestructionEvent = {
 		structureId = record.structureId,

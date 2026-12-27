@@ -120,6 +120,18 @@ function PowerService:NoteCollapse(structure: Model)
 	end)
 end
 
+-- Whatever `run` brings down does not go off as well: a street that is crushed all at once
+-- would otherwise take the next one with it.
+function PowerService:Quietly(run: () -> ())
+	local before = self._generation
+	self._generation = KaijuGrowth.Blast.generations
+	local ok, problem = pcall(run)
+	self._generation = before
+	if not ok then
+		warn(`[PowerService] {problem}`)
+	end
+end
+
 -- Comes down from as high as only this power takes it, or from as high as a bomb does.
 function PowerService:_watchLanding(character: Model, humanoid: Humanoid, root: BasePart)
 	self._params.FilterDescendantsInstances = { character }

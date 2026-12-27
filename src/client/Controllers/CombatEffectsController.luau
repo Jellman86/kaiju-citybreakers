@@ -207,7 +207,7 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "carLift" and character and origin and type(payload.weapon) == "string" then
 		-- The street looks a little different on every device: if that car is not
 		-- here, one comes up from where it was said to be.
-		local isCar = payload.weapon ~= GrabRules.Rubble
+		local isCar = payload.weapon ~= GrabRules.Rubble and payload.weapon ~= GrabRules.Kind.Heart
 		local from = (if isCar then self._cityDecorController:TakeCar(origin, 24) else nil)
 			or CFrame.new(origin)
 		CarryVisual.Lift(character, payload.weapon, from)

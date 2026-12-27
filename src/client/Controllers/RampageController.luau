@@ -12,6 +12,8 @@ local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Bar = require(script.Parent.Parent.Bar)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
@@ -25,11 +27,14 @@ local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
 local CHAIN, CHALLENGE = RampageRules.Attribute, ChallengeRules.Attribute
 local TROPHY = RampageRules.Trophy
+local TIMBER = TimberRules.Attribute
 local CALM: RampageRules.Tuning = Config.Rampage
 local TEMPERED = RampageRules.Tempered(CALM, Config.Rampage.Temper)
 
@@ -51,6 +56,11 @@ local SHOUT = Vector2.new(560, 150)
 local SHOUT_SECONDS = 3.2
 -- How much of that the widest line in it takes up.
 local TROPHY_WIDTH = 470
+
+local CRUSHED = Vector2.new(330, 50)
+local CRUSHED_SECONDS = 2
+-- Near enough to a tall building to be told what it can do with it.
+local TIP_REACH, TIP_SECONDS = 70, 0.5
 
 local RampageController = {}
 
@@ -532,6 +542,97 @@ local function buildTrophy(gui: ScreenGui): Drawn
 	}
 end
 
+-- What lay under the building that has just come down (TimberService) -----------------
+
+local function buildCrushed(gui: ScreenGui, trophy: Drawn): Drawn
+	local card = Instance.new("Frame")
+	card.Name = "Crushed"
+	card.AnchorPoint = Vector2.new(0.5, 0)
+	card.Size = UDim2.fromOffset(CRUSHED.X, CRUSHED.Y)
+	card.Rotation = -2
+	card.Visible = false
+	card.Parent = gui
+	Look.Dress(card, "Ink")
+	local scale = Instance.new("UIScale")
+	scale.Parent = card
+	MarkerLayer.KeepClear(card)
+	local words = write(card, "Words", Face.Shout, 28, C.Bone, 0)
+	words.AnchorPoint = Vector2.new(0.5, 0.5)
+	words.Position = UDim2.fromScale(0.5, 0.5)
+	words.Size = UDim2.new(1, -36, 0, 30)
+	-- Some languages need more letters.
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = 28
+	fit.MinTextSize = 12
+	fit.Parent = words
+	words.TextScaled = true
+
+	local seen: number? = nil
+	local shownUntil = 0
+	return {
+		frame = card,
+		Place = function()
+			local size = HudScale.Get(0.7)
+			scale.Scale = size
+			card.Position = trophy.frame.Position
+		end,
+		Draw = function(now, accent)
+			local latest = numberOn(TIMBER.Count)
+			if seen ~= latest then
+				if seen and latest > seen then
+					shownUntil = now + CRUSHED_SECONDS
+					words.Text = TimberRules.Say(wordOn(TIMBER.What), numberOn(TIMBER.Number))
+					words.TextColor3 = accent:Lerp(C.Bone, 0.35)
+					local calm = player:GetAttribute("ReducedEffects") == true
+					Look.Pop(words, if calm then 1.1 else 1.7, 0.3)
+					Sfx.Play("Upgrade")
+				end
+				seen = latest
+			end
+			-- A commander beaten is the bigger news, and says it in the same place.
+			card.Visible = now < shownUntil and not trophy.frame.Visible
+		end,
+	}
+end
+
+-- One that it could bring down now, and close by.
+local function isBesideTall(tall: { WorldPlan.BuildingPlan }, character: Model): boolean
+	local at = character:GetPivot().Position
+	local isYoung = KaijuForm.Level(character) < 1
+	local ruins = CityState.GetFolder()
+	for _, plan in tall do
+		local away = (plan.cframe.Position - at) * Vector3.new(1, 0, 1)
+		if
+			away.Magnitude < TIP_REACH + math.max(plan.size.X, plan.size.Z) / 2
+			and not ruins:GetAttribute(plan.id)
+			-- The cities are too strong for a young one.
+			and not (isYoung and CityCoreContract.GetDefinition(plan.cityId))
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Nobody would think of it by themselves, so they are told the first time that they could.
+local function watchForTall(intel: any)
+	local tall = {} :: { WorldPlan.BuildingPlan }
+	for _, plan in WorldPlan.Get().buildings do
+		if TimberRules.IsTall(plan.size) and RampageRules.GivesWay(plan.id) then
+			table.insert(tall, plan)
+		end
+	end
+	local hasTold = false
+	while not hasTold do
+		task.wait(TIP_SECONDS)
+		local character = player.Character
+		hasTold = character ~= nil
+			and isShown()
+			and isBesideTall(tall, character)
+			and intel:TimberTip()
+	end
+end
+
 -- A commander near a kaiju that has just lost its temper hears of it, once each time.
 local function watchForRampage(intel: any)
 	local warned = 0
@@ -562,6 +663,7 @@ end
 
 function RampageController.Start(intel: any)
 	task.spawn(watchForRampage, intel)
+	task.spawn(watchForTall, intel)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RampageHud"
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -570,7 +672,8 @@ function RampageController.Start(intel: any)
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local parts = { buildChain(gui), buildChallenge(gui), buildTrophy(gui) }
+	local trophy = buildTrophy(gui)
+	local parts = { buildChain(gui), buildChallenge(gui), trophy, buildCrushed(gui, trophy) }
 
 	local clock = LAYOUT_SECONDS
 	RunService.RenderStepped:Connect(function(dt)

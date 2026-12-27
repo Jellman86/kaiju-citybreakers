@@ -301,6 +301,7 @@ function CityCoreService:_syncStructureAttributes(record: CoreRecord)
 	if not structure then
 		return
 	end
+	structure:AddTag(CityCoreContract.Tag)
 	structure:SetAttribute(CityCoreContract.Attribute.CityId, record.cityId)
 	structure:SetAttribute(CityCoreContract.Attribute.DisplayName, record.displayName)
 	structure:SetAttribute(CityCoreContract.Attribute.CoreId, record.coreId)
@@ -635,7 +636,11 @@ function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Mo
 					CityRuin.Weight(maxHealth)
 						* CityRuin.NeighbourShare
 						/ CityRuin.DamageShare(#self._activeCityIds, #ruin.buildings),
-					{ attackType = "Smash", position = position:Lerp(from, 0.4) }
+					{
+						attackType = "Smash",
+						position = position:Lerp(from, 0.4),
+						fallsStraight = true,
+					}
 				)
 			end
 		end

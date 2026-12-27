@@ -22,6 +22,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local LockTarget = require(ReplicatedStorage.Shared.LockTarget)
@@ -32,6 +33,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
+local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -201,6 +203,7 @@ local STOMP: Load = {
 	vehicleDamage = KaijuGrowth.Stomp.vehicleDamage,
 	humanDamage = KaijuGrowth.Stomp.humanDamage,
 }
+local HEART: Load = HeartRules.Load
 -- What takes both hands, so a car in them is let go of.
 local NEEDS_HANDS = {
 	basic = true,
@@ -2481,6 +2484,8 @@ function CombatService:_landThrow(
 					attackType = "Smash",
 					position = position,
 					isWaste = load.isWaste,
+					-- What one falling house sets off falls where it stands.
+					fallsStraight = load.isWaste,
 				})
 			then
 				hitCount += 1
@@ -2836,6 +2841,127 @@ function CombatService:LandCarried(
 	self:_tell(player, { abilityId = "grabHit", hitCount = hitCount, effectTarget = position })
 end
 
+-- What lies under a tall building that has just come down along `line` (TimberService).
+-- Only what is wrecked is counted, and commanders who were sent flying. With
+-- `sparesHouses` nothing that stands is hurt.
+function CombatService:Crush(
+	player: Player?,
+	line: TimberRules.Line,
+	sparesHouses: boolean
+): TimberRules.Crushed
+	local harm = TimberRules.Harm
+	local crushed: TimberRules.Crushed = { gun = 0, vehicle = 0, commander = 0, building = 0 }
+	local middle = line.foot + line.way * line.height / 2
+	self:_noise(middle, Config.Perception.HearFall)
+
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if not turret:IsA("Model") or not TimberRules.Along(line, turret:GetPivot().Position) then
+			continue
+		end
+		local id = turret:GetAttribute(TurretContract.Attribute.Id)
+		if type(id) == "string" and self._turretService:Damage(id, harm.gun) then
+			local left = turret:GetAttribute(TurretContract.Attribute.Health)
+			crushed.gun += if type(left) == "number" and left <= 0 then 1 else 0
+		end
+	end
+
+	for _, target in self._enemyService:GetTargets() do
+		local root = target.rootPart
+		if
+			target.team == PlayerRole.Kaiju
+			or not root
+			or isInFist(root)
+			or not TimberRules.Along(line, root.Position)
+		then
+			continue
+		end
+		local model = findVehicle(root)
+		if model and isFlier(model) then
+			self:_hitVehicle(model, harm.vehicle, 0)
+		else
+			self._enemyService:Damage(target.id, harm.vehicle)
+		end
+		local left = if model then model:GetAttribute(VehicleContract.Attribute.Health) else nil
+		crushed.vehicle += if type(left) == "number" and left <= 0 then 1 else 0
+	end
+
+	for _, other in Players:GetPlayers() do
+		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if
+			not body
+			or not root
+			or not humanoid
+			or ClimbRules.IsOn(body)
+			-- In its hand, or on their way through the air already.
+			or GrabTarget.IsTaken(body)
+			or body:GetAttribute(LaunchRules.TumbleAttribute)
+		then
+			continue
+		end
+		local along = TimberRules.Along(line, root.Position)
+		if
+			along
+			and Launch.Strike(
+				body,
+				humanoid,
+				-- It never finishes anybody.
+				math.min(harm.commander, math.max(0, humanoid.Health - 1)),
+				-- Out to the side they are on, and on ahead.
+				line.foot + line.way * (along - 12),
+				"Shove"
+			)
+		then
+			crushed.commander += 1
+		end
+	end
+
+	if sparesHouses then
+		return crushed
+	end
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	local lying = CFrame.lookAlong(middle + Vector3.new(0, line.thick / 2, 0), line.way)
+	local far = {} :: { [Model]: number }
+	local houses = {} :: { Model }
+	for _, part in
+		workspace:GetPartBoundsInBox(
+			lying,
+			Vector3.new(line.half * 2, line.thick, line.height),
+			overlapParams
+		)
+	do
+		local structure = findDestructible(part)
+		if
+			structure
+			and not far[structure]
+			and RampageRules.GivesWay(
+				structure:GetAttribute(DestructibleContract.Attribute.StructureId)
+			)
+		then
+			far[structure] = (structure:GetPivot().Position - line.foot):Dot(line.way)
+			table.insert(houses, structure)
+		end
+	end
+	table.sort(houses, function(a, b)
+		return far[a] < far[b]
+	end)
+	for index = 1, math.min(harm.buildings, #houses) do
+		local house = houses[index]
+		self._destructionService:Damage(player, house, harm.building, {
+			attackType = "Smash",
+			position = house:GetPivot().Position:Lerp(line.foot, 0.3),
+			-- It adds to the chain, and it is no food.
+			isWaste = true,
+			fallsStraight = true,
+		})
+		crushed.building += if house:GetAttribute(DestructibleContract.Attribute.State)
+				== "Collapsed"
+			then 1
+			else 0
+	end
+	return crushed
+end
+
 -- A car, from the hand to wherever it comes down. The blow is worked out here
 -- and drawn everywhere.
 function CombatService:_throwCar(
@@ -2862,8 +2988,11 @@ function CombatService:_throwCar(
 	task.delay(throw.seconds, function()
 		if self._roundService:GetPhase() == "Active" then
 			local isStrong = self:_has(KaijuGrowth.Arm)
-			local load = if kind == GrabRules.Rubble
-				then (if isStrong then STRONG_LUMP else GrabRules.Loads.Building)
+			local load = if kind == GrabRules.Kind.Heart
+				then HEART
+				elseif kind == GrabRules.Rubble then (if isStrong
+					then STRONG_LUMP
+					else GrabRules.Loads.Building)
 				else (if isStrong then STRONG_CAR else CAR)
 			if kind ~= GrabRules.Rubble and RoundTwist.Is(RoundTwist.GiantCars) then
 				-- With a strong arm it is as wide as that makes it, and no wider.
@@ -2873,7 +3002,7 @@ function CombatService:_throwCar(
 				end
 			end
 			local hitCount = self:_landThrow(player, character, landingOf(throw), load)
-			announce({ abilityId = "carHit", hitCount = hitCount })
+			announce({ abilityId = "carHit", hitCount = hitCount, weapon = kind })
 		end
 	end)
 end
@@ -2952,12 +3081,31 @@ function CombatService:_emptyHand(player: Player, character: Model?)
 	end
 end
 
--- Why it cannot pick anything up now, whatever it is.
+-- The round is over and everybody has seen how. A heart that broke the last city has been
+-- held up until now.
+function CombatService:ClearHands()
+	for character in self._carried do
+		local owner = Players:GetPlayerFromCharacter(character)
+		if owner then
+			self:_sendResult(owner, {
+				accepted = true,
+				abilityId = "carDrop",
+				sequence = 0,
+				hitCount = 0,
+			})
+		end
+	end
+	table.clear(self._carried)
+end
+
+-- Why it cannot pick anything up now, whatever it is. A heart does not wait for the hand to
+-- have rested: the core would be gone by then.
 function CombatService:_handProblem(
 	player: Player,
 	state: RateState,
 	character: Model?,
-	now: number
+	now: number,
+	isHeart: boolean?
 ): string?
 	if self._roundService:GetPhase() ~= "Active" then
 		return "round_inactive"
@@ -2970,7 +3118,7 @@ function CombatService:_handProblem(
 		or now < state.plantedUntil
 	then
 		return "busy"
-	elseif not isReady(state.lastCar, self:_handWait(state), now) then
+	elseif not isHeart and not isReady(state.lastCar, self:_handWait(state), now) then
 		return "cooldown"
 	end
 	return nil
@@ -3059,6 +3207,50 @@ function CombatService:_tearLump(
 	return type(before) == "number" and (type(after) ~= "number" or after < before)
 end
 
+-- The core comes down here and now, with everything that goes with that, and its heart is
+-- in the fist. False if it still stands.
+function CombatService:_breakCore(player: Player?, thing: GrabTarget.Thing): boolean
+	self._destructionService:Damage(player, thing.model, 1e6, {
+		attackType = "Smash",
+		position = thing.position,
+	})
+	return thing.model:GetAttribute(DestructibleContract.Attribute.State) == "Collapsed"
+end
+
+function CombatService:_ripHeart(
+	player: Player,
+	character: Model,
+	sequence: number,
+	thing: GrabTarget.Thing,
+	state: RateState,
+	now: number
+)
+	if not self:_breakCore(player, thing) then
+		self:_refuse(player, "grab", sequence, "too_strong")
+		return
+	end
+	self:_spendHand(state, CarryRules.CooldownSeconds, now)
+	local carried: Carried = {
+		kind = GrabRules.Kind.Heart,
+		readyAt = now + CarryRules.LiftSeconds - COOLDOWN_GRACE_SECONDS * 2,
+	}
+	self._carried[character] = carried
+	self:_noise(thing.position, Config.Perception.HearRoar)
+	self:_sendResult(player, {
+		accepted = true,
+		abilityId = "carLift",
+		sequence = sequence,
+		hitCount = 1,
+		effectOrigin = thing.position,
+		weapon = GrabRules.Kind.Heart,
+	})
+	task.delay(HeartRules.HoldSeconds, function()
+		if self._carried[character] == carried and player.Parent == Players then
+			self:_performThrow(player, sequence, nil, nil)
+		end
+	end)
+end
+
 -- Anything but a car. The request only names it (GrabRules.Parse); what that is, where it
 -- is and whether it may be taken is all looked up here.
 function CombatService:_performGrabThing(player: Player, sequence: number, id: any)
@@ -3066,7 +3258,9 @@ function CombatService:_performGrabThing(player: Player, sequence: number, id: a
 	assert(state, "Rate state must exist before picking anything up")
 	local now = os.clock()
 	local character, rootPart = self:_getLivingCharacter(player)
-	local reason = self:_handProblem(player, state, character, now)
+	local named = GrabRules.Parse(id)
+	local isHeart = named ~= nil and named.what == "Heart"
+	local reason = self:_handProblem(player, state, character, now, isHeart)
 	if reason or not character or not rootPart then
 		self:_refuse(player, "grab", sequence, reason or "invalid_character")
 		return
@@ -3076,7 +3270,10 @@ function CombatService:_performGrabThing(player: Player, sequence: number, id: a
 		self:_refuse(player, "grab", sequence, "gone")
 		return
 	end
-	if thing.kind ~= GrabRules.Kind.Building then
+	if thing.kind == GrabRules.Kind.Heart then
+		self:_ripHeart(player, character, sequence, thing, state, now)
+		return
+	elseif thing.kind ~= GrabRules.Kind.Building then
 		reason = self._grabService:Take(player, character, thing, GrabRules.HoldFor(thing.crewed))
 		if reason then
 			self:_refuse(player, "grab", sequence, reason)
@@ -3132,6 +3329,14 @@ function CombatService:_performThrow(
 	end
 	local carried: Carried? = if character then self._carried[character] else nil
 	local now = os.clock()
+	if
+		carried
+		and carried.kind == GrabRules.Kind.Heart
+		and self._roundService:GetPhase() ~= "Active"
+	then
+		-- That was the last city. It holds the heart up until everybody has gone.
+		return
+	end
 	if character and carried and now < carried.readyAt and not carried.isLetGo then
 		-- The message that picked it up came late, so this one looks early. It is
 		-- thrown as soon as it could have been.
@@ -3804,6 +4009,44 @@ function CombatService:AiCar(
 		local aim = getAim()
 		if aim and self:_canAct(character) then
 			self:_throwCar(nil, character, rootPart, kind, aim, announce)
+		else
+			announce({ abilityId = "carDrop", hitCount = 0 })
+		end
+	end)
+	return seconds + 0.4
+end
+
+-- The computer's kaiju tears the heart out of the core it is standing at, if it can, holds
+-- it up and throws it. Returns how long that takes, or nil if there is none to be had. In
+-- the last city it holds on to it until it is gone itself.
+function CombatService:AiHeart(
+	character: Model,
+	rootPart: BasePart,
+	getAim: () -> Vector3?
+): number?
+	local thing = if self:_canAct(character) then GrabTarget.Heart(character) else nil
+	if not thing or not self:_breakCore(nil, thing) then
+		return nil
+	end
+	local function announce(result: any)
+		result.accepted = true
+		result.sequence = 0
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end
+	announce({
+		abilityId = "carLift",
+		hitCount = 1,
+		effectOrigin = thing.position,
+		weapon = GrabRules.Kind.Heart,
+	})
+	local seconds = CarryRules.LiftSeconds + HeartRules.AiHoldSeconds
+	task.delay(seconds, function()
+		if self._roundService:GetPhase() ~= "Active" then
+			return
+		end
+		local aim = getAim()
+		if aim and self:_canAct(character) then
+			self:_throwCar(nil, character, rootPart, GrabRules.Kind.Heart, aim, announce)
 		else
 			announce({ abilityId = "carDrop", hitCount = 0 })
 		end

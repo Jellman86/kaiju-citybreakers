@@ -255,6 +255,26 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = { RUBBLE }, volume = 1.1, speed = range(0.55, 0.7), length = 4.2 },
 		},
 	},
+	-- A tall building starts to go over, and lands.
+	TimberCreak = {
+		range = 900,
+		gap = 0.4,
+		layers = {
+			{ assets = WHALE, volume = 0.8, speed = range(0.5, 0.58), length = 2.6 },
+			{ assets = DENT, volume = 0.9, speed = range(0.34, 0.4), length = 1.4 },
+			{ assets = WALL, volume = 0.6, speed = range(0.6, 0.7), length = 1.4, delay = 0.7 },
+		},
+	},
+	TimberLand = {
+		range = 1800,
+		gap = 0.2,
+		layers = {
+			{ assets = { BOOM }, volume = 1.3, speed = range(0.28, 0.33), length = 2.4 },
+			{ assets = ROCK, volume = 1.2, speed = range(0.36, 0.42) },
+			{ assets = WALL, volume = 1.1, speed = range(0.5, 0.58), length = 3 },
+			{ assets = { RUBBLE }, volume = 1.1, speed = range(0.5, 0.6), length = 4, delay = 0.1 },
+		},
+	},
 	SmallCollapse = {
 		range = 700,
 		gap = 0.12,
@@ -565,6 +585,24 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = MISSILE, volume = 0.9, speed = range(0.8, 0.9), length = 1.6 },
 			{ assets = { BOOM }, volume = 0.3, speed = range(1.3, 1.5), length = 0.8 },
+		},
+	},
+	-- A core's heart in a fist, and going off.
+	Heartbeat = {
+		range = 420,
+		gap = 0.3,
+		layers = {
+			{ assets = { BOOM }, volume = 0.45, speed = range(0.42), length = 0.5 },
+			{ assets = { BOOM }, volume = 0.3, speed = range(0.5), length = 0.5, delay = 0.2 },
+		},
+	},
+	HeartBurst = {
+		range = 3000,
+		gap = 0.3,
+		layers = {
+			{ assets = THUNDER, volume = 1.2, speed = range(0.8, 0.9), length = 3 },
+			{ assets = ZAP, volume = 1, speed = range(0.5, 0.6) },
+			{ assets = { BOOM }, volume = 1.2, speed = range(0.3, 0.35), length = 2.6 },
 		},
 	},
 	BigExplosion = {

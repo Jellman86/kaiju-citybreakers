@@ -723,7 +723,7 @@ test("every step the guide can give is covered, whatever the state of the game",
 			coreDistance = pick(150, 900),
 			generatorDistance = pick(nil, 150, 900),
 			isRuin = pick(true, false),
-			cityLeft = 0.4,
+			cityLeft = pick(0.15, 0.4),
 			settlementName = pick(nil, "Pinegate"),
 			settlementPosition = somewhere,
 			settlementDistance = pick(20, 900),
@@ -764,6 +764,21 @@ test("every word of the rampage chain and every challenge is covered", function(
 	for _, words in asked do
 		if not isCovered(words) then
 			uncovered[words] = true
+		end
+	end
+	report(uncovered)
+end)
+
+test("everything a falling building can land on is covered", function()
+	local TimberRules = shared("TimberRules")
+	local uncovered = {}
+	for _, what in { "gun", "vehicle", "commander", "building" } do
+		for number = 1, 3 do
+			local words = TimberRules.Say(what, number)
+			assert(words ~= "", what)
+			if not isCovered(words) then
+				uncovered[words] = true
+			end
 		end
 	end
 	report(uncovered)

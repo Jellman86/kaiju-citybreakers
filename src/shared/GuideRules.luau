@@ -211,6 +211,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		power = "Tap",
 		brood = "Tap PACK",
 		car = "Tap GRAB CAR",
+		rip = "Tap RIP IT OUT!",
 		walk = "Drag with your left thumb",
 		pick = "Tap the glowing mouth",
 	}),
@@ -227,6 +228,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		power = "Press F",
 		brood = "Press G",
 		car = "Press T",
+		rip = "Press T",
 		walk = "Hold W",
 		pick = "Press V",
 	}),
@@ -243,6 +245,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		power = "Press RB",
 		brood = "Press LB",
 		car = "Press Y",
+		rip = "Press Y",
 		walk = "Push the left stick",
 		pick = "Press D-pad down",
 	}),
@@ -259,6 +262,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		power = "Press R1",
 		brood = "Press L1",
 		car = "Press TRIANGLE",
+		rip = "Press TRIANGLE",
 		walk = "Push the left stick",
 		pick = "Press D-pad down",
 	}),
@@ -267,6 +271,9 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 -- Further from a treasure than this, a kaiju has something better to do. A commander can
 -- drive there.
 local KAIJU_TREASURE_REACH = 1500
+-- So little left of a core that its heart comes out (HeartRules.Share).
+GuideRules.HeartShare = 0.2
+local HEART_REACH = 240
 local COMMANDER_TREASURE_REACH = 3000
 
 -- Whether there is time to get to a wild place that is awake.
@@ -737,6 +744,18 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = "FLATTEN THE CITY",
 			detail = `{controls.smash} next to buildings. One that falls damages the ones beside it!`,
 			progress = 1 - (state.cityLeft or 1),
+		}
+	elseif
+		not state.isYoung
+		and not state.generatorDistance
+		and state.cityLeft
+		and state.cityLeft <= GuideRules.HeartShare
+		and coreDistance < HEART_REACH
+	then
+		return {
+			id = "core",
+			title = "RIP OUT ITS HEART!",
+			detail = `{controls.rip} next to the glowing tower. Then throw it!`,
 		}
 	elseif not state.isYoung and coreDistance < (if current == "core" then 360 else 300) then
 		return {

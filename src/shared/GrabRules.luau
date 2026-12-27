@@ -9,7 +9,7 @@ local CarryRules = require(script.Parent.CarryRules)
 
 local GrabRules = {}
 
-export type Kind = "Commander" | "Helicopter" | "Tank" | "Buggy" | "Car" | "Building"
+export type Kind = "Commander" | "Helicopter" | "Tank" | "Buggy" | "Car" | "Building" | "Heart"
 
 GrabRules.Kind = table.freeze({
 	Commander = "Commander" :: "Commander",
@@ -18,6 +18,8 @@ GrabRules.Kind = table.freeze({
 	Buggy = "Buggy" :: "Buggy",
 	Car = "Car" :: "Car",
 	Building = "Building" :: "Building",
+	-- Out of a core that is nearly broken (HeartRules).
+	Heart = "Heart" :: "Heart",
 })
 
 -- What a lump of building goes by once it is in the hand, where a car has its kind.
@@ -263,7 +265,13 @@ end
 
 -- How a thing is named in a request. Everything in it is made up until it is looked up.
 local LONGEST_ID = 120
-local PREFIX = table.freeze({ C = "Commander", V = "Vehicle", B = "Structure", M = "Chunk" })
+local PREFIX = table.freeze({
+	C = "Commander",
+	V = "Vehicle",
+	B = "Structure",
+	M = "Chunk",
+	H = "Heart",
+})
 
 export type Named = { what: string, id: string, index: number? }
 
@@ -277,6 +285,10 @@ end
 
 function GrabRules.StructureId(structureId: string): string
 	return `B:{structureId}`
+end
+
+function GrabRules.HeartId(structureId: string): string
+	return `H:{structureId}`
 end
 
 function GrabRules.ChunkId(towerId: string, index: number): string
