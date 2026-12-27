@@ -284,6 +284,10 @@ function HudController:_buildSettings(parent: ScreenGui)
 	HudScale.Bind(drawer, function()
 		controlsLabel.Visible = not HudScale.IsCompact()
 		drawer.Size = UDim2.fromOffset(340, if controlsLabel.Visible then 412 else 336)
+		-- Beside the cog there, as under it the last line would be off the screen.
+		drawer.Position = if HudScale.IsCompact()
+			then UDim2.new(1, -62, 0, 6)
+			else UDim2.new(1, -10, 0, 58)
 	end)
 
 	local function setSettingsOpen(open: boolean)

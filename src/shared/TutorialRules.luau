@@ -82,7 +82,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "BEAT A COMMANDER",
 				short = "It makes you stronger.",
-				text = "Knock one out and you heal, get closer to evolving, and both your big attacks are ready again. One who has only just come back gives you nothing.",
+				text = "Knock one out and you heal, get energy, and both your big attacks are ready again. One who has only just come back gives you nothing.",
 				image = IMAGE.beam,
 			},
 			{

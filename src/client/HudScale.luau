@@ -35,6 +35,12 @@ function HudScale.IsTouch(): boolean
 	return InputKind.Get() == Enum.PreferredInput.Touch
 end
 
+-- What is free along the top of a kaiju's screen: its goals are on the left and the map
+-- is on the right. `across` is how wide the screen is.
+function HudScale.KaijuGap(across: number): (number, number)
+	return 12 + 356 * HudScale.Get(0.74) + 8, across - 10 - 148 * HudScale.Get(0.6) - 6
+end
+
 -- Runs the layout now and whenever the screen or the input device changes, until
 -- the owner is destroyed.
 function HudScale.Bind(owner: Instance, layout: () -> ())

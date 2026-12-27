@@ -246,13 +246,33 @@ end
 -- It goes down when it is pressed, and up a little when it is pointed at.
 local PRESS = TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local function feel(button: GuiButton, movers: { GuiObject })
+	-- Where they rest is only known once somebody has laid the button out, so it is looked
+	-- up when a press begins, and not again until they have settled.
 	local homes = {} :: { [GuiObject]: UDim2 }
-	for _, mover in movers do
-		homes[mover] = mover.Position
-	end
+	local isAway = false
 	local function sink(by: number)
-		for mover, home in homes do
-			TweenService:Create(mover, PRESS, { Position = home + UDim2.fromOffset(0, by) }):Play()
+		if by ~= 0 and not isAway then
+			isAway = true
+			for _, mover in movers do
+				homes[mover] = mover.Position
+			end
+		elseif not isAway then
+			return
+		end
+		for index, mover in movers do
+			local tween = TweenService:Create(
+				mover,
+				PRESS,
+				{ Position = homes[mover] + UDim2.fromOffset(0, by) }
+			)
+			if by == 0 and index == 1 then
+				tween.Completed:Once(function(state)
+					if state == Enum.PlaybackState.Completed then
+						isAway = false
+					end
+				end)
+			end
+			tween:Play()
 		end
 	end
 	button.MouseButton1Down:Connect(function()

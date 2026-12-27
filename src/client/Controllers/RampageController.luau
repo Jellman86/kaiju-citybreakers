@@ -48,6 +48,8 @@ local HURRY_SECONDS = 10
 
 local SHOUT = Vector2.new(560, 150)
 local SHOUT_SECONDS = 3.2
+-- How much of that the widest line in it takes up.
+local TROPHY_WIDTH = 470
 
 local RampageController = {}
 
@@ -390,7 +392,9 @@ local function buildTrophy(gui: ScreenGui): Drawn
 	frame.BackgroundTransparency = 1
 	frame.Visible = false
 	frame.Parent = gui
-	HudScale.Attach(frame, 0.7)
+	MarkerLayer.KeepClear(frame)
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
 	local burst = Look.Shape(frame, "Burst")
 	burst.AnchorPoint = Vector2.new(0.5, 0.5)
 	burst.Position = UDim2.new(0.5, 0, 0, 58)
@@ -499,8 +503,18 @@ local function buildTrophy(gui: ScreenGui): Drawn
 	return {
 		frame = frame,
 		Place = function()
-			-- Clear of the clock and of the line under it, and above the sights.
-			frame.Position = UDim2.new(0.5, 0, 0, math.round(gui.AbsoluteSize.Y * 0.17))
+			-- Clear of the clock and of the line under it, above the sights, and between the
+			-- goals and the map.
+			local screen = gui.AbsoluteSize
+			local left, right = HudScale.KaijuGap(screen.X)
+			local size = math.clamp((right - left) / TROPHY_WIDTH, 0.55, HudScale.Get(0.7))
+			local half = TROPHY_WIDTH * size / 2
+			local middle = math.min(math.max(screen.X / 2, left + half), right - half)
+			scale.Scale = size
+			frame.Position = UDim2.fromOffset(
+				math.round(middle),
+				math.round(math.max(screen.Y * 0.17, 100 * size))
+			)
 		end,
 		Draw = function(now, accent)
 			local latest = numberOn(TROPHY.Count)
