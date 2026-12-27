@@ -19,7 +19,7 @@ end
 -- How long everybody looks at how it ended. A whole city takes a while to come down, and
 -- it is the best thing there is to see.
 function RoundLength.Finale(winnerTeam: string?): number
-	return if winnerTeam == "Kaiju" and GameMode.IsRuin()
+	return if winnerTeam == "Kaiju"
 		then CityRuin.FallDelay + CityRuin.FallSeconds + 1.5
 		else Config.Round.FinaleSeconds
 end

@@ -187,6 +187,10 @@ function RampageService:GetStrength(): number
 	return if self._isRaging then TUNING.Strength else 1
 end
 
+function RampageService:IsRaging(): boolean
+	return self._isRaging
+end
+
 -- What others say has happened ---------------------------------------------------------
 
 function RampageService:NoteStructure(structure: Model, isToppling: boolean)
@@ -206,11 +210,9 @@ function RampageService:NotePiece()
 	self:_hit()
 end
 
-function RampageService:NoteGun(isToppling: boolean)
-	if not isToppling then
-		self:_hit()
-		self:_note({ kind = "Gun" })
-	end
+function RampageService:NoteGun()
+	self:_hit()
+	self:_note({ kind = "Gun" })
 end
 
 local function isFlier(model: Instance): boolean

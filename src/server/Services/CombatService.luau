@@ -21,6 +21,7 @@ local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -1024,6 +1025,7 @@ function CombatService:_landSmash(
 					{
 						attackType = "Smash",
 						position = hitboxCFrame.Position,
+						isPlain = true,
 					}
 				)
 			then
@@ -3047,6 +3049,66 @@ end
 
 -- Low-rise buildings crumble under a walking kaiju. The server finds them, so a
 -- client can never nominate what it stepped on.
+-- On a rampage nothing in the way holds a kaiju up. A wall it is leaning on has stopped it
+-- already, so then it is the way it faces that counts.
+function CombatService:_stomp(body: KaijuBody, velocity: Vector3)
+	local character, rootPart, player = body.character, body.rootPart, body.player
+	local rage = Config.Rampage
+	local facing = rootPart.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local ahead = if velocity.Magnitude > 4 then velocity.Unit else aimOr(Vector3.zAxis, facing)
+	local size = rage.StompSize * KaijuForm.Of(character).scale
+	local place = CFrame.lookAlong(rootPart.Position + ahead * 8, ahead)
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+	overlapParams.FilterDescendantsInstances = { character }
+	local stomped = 0
+	local seen = {} :: { [any]: boolean }
+	for _, part in workspace:GetPartBoundsInBox(place, size, overlapParams) do
+		if stomped >= rage.StompsPerStep then
+			break
+		elseif
+			self._modularDestructionService
+			and CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag)
+		then
+			if self._modularDestructionService:DamageChunk(part, ahead, player) then
+				stomped += 1
+			end
+			continue
+		end
+		local vehicleId = findTargetId(part)
+		if vehicleId and not seen[vehicleId] then
+			seen[vehicleId] = true
+			self:_hitTouched(
+				part,
+				vehicleId,
+				rage.StompVehicleDamage,
+				Config.Combat.ChargeFlierShare
+			)
+		end
+		local structure = findDestructible(part)
+		if
+			structure
+			and not seen[structure]
+			and RampageRules.GivesWay(
+				structure:GetAttribute(DestructibleContract.Attribute.StructureId)
+			)
+		then
+			seen[structure] = true
+			if
+				self._destructionService:Damage(player, structure, rage.StompDamage, {
+					attackType = "Charge",
+					position = part.Position,
+					isStomp = true,
+				})
+			then
+				stomped += 1
+			end
+		end
+	end
+	self:_damageTurretsInBox(character, place, size, rage.StompTurretDamage)
+end
+
 function CombatService:_applyTrample()
 	if self._roundService:GetPhase() ~= "Active" then
 		return
@@ -3054,7 +3116,10 @@ function CombatService:_applyTrample()
 	for _, body in self:_kaijuBodies() do
 		local character, rootPart, player = body.character, body.rootPart, body.player
 		local velocity = rootPart.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-		if velocity.Magnitude < 4 then
+		if self._rampageService and self._rampageService:IsRaging() then
+			self:_stomp(body, velocity)
+			continue
+		elseif velocity.Magnitude < 4 then
 			continue
 		end
 		local overlapParams = OverlapParams.new()

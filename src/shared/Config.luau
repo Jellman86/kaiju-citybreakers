@@ -759,8 +759,19 @@ local Config = {
 		StepEnergy = { 2, 3, 5 },
 		Seconds = 8,
 		RestSeconds = 45,
-		Speed = 1.12,
-		Strength = 1.15,
+		Speed = 1.3,
+		-- Enough to save a blow on every kind of building.
+		Strength = 1.7,
+		-- For as long as it lasts, whatever it walks into comes down: any building but a core
+		-- or a power station, and a gun in well under a second. None of that is food, or one
+		-- rampage would be half an evolution.
+		StompSize = Vector3.new(48, 70, 40),
+		StompDamage = 200,
+		StompsPerStep = 3,
+		StompTurretDamage = 90,
+		StompVehicleDamage = 90,
+		-- Commanders this near are told to run.
+		WarnRange = 620,
 		-- Chains and challenges together pay no more than this share of the energy an
 		-- evolution takes, so that nobody evolves much sooner for them.
 		BonusShare = 0.1,

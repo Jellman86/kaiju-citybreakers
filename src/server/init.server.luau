@@ -161,7 +161,7 @@ destructionService = DestructionService.new(
 		if state == "Collapsed" then
 			roundService:RecordStructureCollapsed(player)
 			local energyVal = structure:GetAttribute(DestructibleContract.Attribute.EnergyValue)
-			if not destructionService:IsToppling() then
+			if not destructionService:IsToppling() and not destructionService:IsStomp() then
 				economyService:AwardBioEnergy(
 					if kaijuService then kaijuService:GetKaijuPlayer() else nil,
 					if type(energyVal) == "number" and energyVal > 0
@@ -438,10 +438,13 @@ turretService:SetCallbacks({
 		noise(model:GetPivot().Position, Config.Perception.HearGun)
 		-- One that goes down with a city that is falling by itself is nobody's doing.
 		local base = model:GetAttribute(TurretContract.Attribute.SupportStructureId)
-		rampageService:NoteGun(
+		if
 			destructionService:IsToppling()
-				or (type(base) == "string" and modularDestructionService:IsToppling(base))
-		)
+			or (type(base) == "string" and modularDestructionService:IsToppling(base))
+		then
+			return
+		end
+		rampageService:NoteGun()
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.TurretDestroyed,

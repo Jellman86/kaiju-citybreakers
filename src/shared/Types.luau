@@ -11,6 +11,10 @@ export type StructureDamageContext = {
 	attackType: DamageAttackType,
 	position: Vector3,
 	normal: Vector3?,
+	-- A plain blow of the fist, which a core or a power station stands up to best.
+	isPlain: boolean?,
+	-- Walked through on a rampage, which feeds nobody.
+	isStomp: boolean?,
 }
 
 -- A power station that still stands, and so holds up its city's shield.

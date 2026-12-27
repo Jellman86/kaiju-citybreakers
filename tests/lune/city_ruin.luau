@@ -166,6 +166,15 @@ local function flatten(city: any, cities: number): (number, number, number)
 	return smashes, walked, felled / #all
 end
 
+test("a city comes down in stages round a core that is losing", function()
+	assert(CityRuin.StageOf(1) == 0 and CityRuin.StageOf(0.67) == 0, "too soon")
+	assert(CityRuin.StageOf(0.6) == 1 and CityRuin.StageOf(0.2) == 2)
+	-- Most of it is left for the end.
+	local first, second = CityRuin.StageFalls(1, 200), CityRuin.StageFalls(2, 180)
+	assert(first > 0 and second > first and first + second < 70, `{first} and {second}`)
+	assert(CityRuin.StageFalls(0, 200) == 0, "falling before it is hit")
+end)
+
 test("every city takes a kaiju a while, and none takes for ever", function()
 	for _, city in WorldPlan.Get().cities do
 		for _, cities in { 1, 4 } do

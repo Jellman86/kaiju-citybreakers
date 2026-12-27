@@ -116,7 +116,7 @@ local function findFinaleFocus(snapshot: RoundSnapshot): (Vector3?, number)
 	for _, core in snapshot.coreSnapshots or {} do
 		local fellAt = core.fellAt or 0
 		if core.state == "Destroyed" and core.position and fellAt > latest then
-			local city = if GameMode.IsRuin() then WorldPlan.CityById(core.cityId) else nil
+			local city = WorldPlan.CityById(core.cityId)
 			latest, focus = fellAt, if city then city.center else core.position
 			-- All of it has to be in the picture.
 			reach = if city then city.radius * 1.05 else FINALE_REACH

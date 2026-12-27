@@ -17,6 +17,9 @@ CoreShield.HitsAttribute = "ShieldHits"
 
 -- How much of a blow a core feels, by how many cores there are to defend.
 local SHARE = table.freeze({ 0.4, 0.6, 0.8, 1 })
+-- Only fists are cut that far. Anything it has to wait for, aim or throw does more, so that
+-- there is a better way to beat a core than to stand there and hit it.
+local OTHER_GAIN = 1.75
 -- Repairs are never cut to less than this share.
 local LEAST_MEND = 0.5
 
@@ -26,6 +29,11 @@ function CoreShield.DamageShare(commanders: number, cores: number): number
 		return 1
 	end
 	return SHARE[math.min(cores, #SHARE)]
+end
+
+-- And how much of a charge, a special, a landing or a thrown car.
+function CoreShield.OtherShare(damageShare: number): number
+	return math.min(1, damageShare * OTHER_GAIN)
 end
 
 -- What a repair, or a city's own shield, gives back. Where a core feels only part of

@@ -37,6 +37,28 @@ CityRuin.RepairMargin = 60
 -- More time for each city than a core takes.
 CityRuin.SecondsPerCity = 60
 
+-- In a Core Attack a city goes with its core. At each of these shares of the core's health
+-- some of what stands nearest to it comes down, and with the core all the rest.
+local CORE_STAGES = table.freeze({ 0.66, 0.33 })
+local STAGE_SHARES = table.freeze({ 0.1, 0.18 })
+CityRuin.StageSeconds = 2.6
+
+-- How many of those a core with this share of its health left has been through.
+function CityRuin.StageOf(healthShare: number): number
+	local stage = 0
+	for index, share in CORE_STAGES do
+		if healthShare <= share then
+			stage = index
+		end
+	end
+	return stage
+end
+
+-- How many of a city's buildings a stage brings down.
+function CityRuin.StageFalls(stage: number, buildings: number): number
+	return math.floor(buildings * (STAGE_SHARES[stage] or 0) + 0.5)
+end
+
 -- How much of a city has to be broken before it falls.
 function CityRuin.Needed(buildings: number): number
 	return math.clamp(WANTED / math.max(1, buildings), LEAST, MOST)

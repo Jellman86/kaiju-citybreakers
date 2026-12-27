@@ -14,6 +14,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -369,7 +370,36 @@ local function buildChallenge(gui: ScreenGui): Drawn
 	}
 end
 
-function RampageController.Start()
+-- A commander near a kaiju that has just lost its temper hears of it, once each time.
+local function watchForRampage(intel: any)
+	local warned = 0
+	while true do
+		task.wait(0.3)
+		local kaiju = KaijuLocator.Character()
+		local ends = kaiju and kaiju:GetAttribute(RampageRules.RageAttribute)
+		local character = player.Character
+		if
+			not kaiju
+			or not character
+			or type(ends) ~= "number"
+			or ends <= warned
+			or ends <= workspace:GetServerTimeNow()
+		then
+			continue
+		end
+		warned = ends
+		if
+			PlayerRole.IsHuman(player)
+			and (kaiju:GetPivot().Position - character:GetPivot().Position).Magnitude
+				< TUNING.WarnRange
+		then
+			intel:Rampage()
+		end
+	end
+end
+
+function RampageController.Start(intel: any)
+	task.spawn(watchForRampage, intel)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RampageHud"
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling

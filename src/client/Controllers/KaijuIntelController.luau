@@ -542,6 +542,12 @@ function KaijuIntelController:AirRushesOut(whom: "Kaiju" | "Here" | "Home")
 	Sfx.Play("Alarm")
 end
 
+-- For the next few seconds it walks through anything.
+function KaijuIntelController:Rampage()
+	self:_say("RAMPAGE! GET OUT OF ITS WAY!", RED, RANK.Urgent)
+	Sfx.Play("Alarm")
+end
+
 -- Somebody pulls the trigger in a vehicle that has none.
 function KaijuIntelController:Unarmed()
 	self:_say("THIS ONE HAS NO GUNS. BUY ONE AT YOUR FACTORY", AMBER, RANK.Sighting)

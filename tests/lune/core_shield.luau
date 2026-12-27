@@ -84,5 +84,14 @@ test("cities run by the computer are left as they were", function()
 	assert(CoreShield.DamageShare(0, 3) == 1, "a lone kaiju's cores changed")
 end)
 
+test("anything but a plain fist does more to a core, and never more than all", function()
+	for cores = 1, 4 do
+		local share = CoreShield.DamageShare(cores, cores)
+		local other = CoreShield.OtherShare(share)
+		assert(other >= share and other <= 1, `{cores} cores: {other}`)
+	end
+	assert(CoreShield.OtherShare(CoreShield.DamageShare(1, 1)) > 0.6, "no better than a fist")
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

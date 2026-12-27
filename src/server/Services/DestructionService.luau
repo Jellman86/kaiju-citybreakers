@@ -33,6 +33,7 @@ type StructureRecord = {
 	surfaceProfile: SurfaceProfile,
 	-- How much of each blow it feels.
 	damageShare: number,
+	otherShare: number,
 	-- The city or town it stands in.
 	homeId: string,
 }
@@ -190,6 +191,7 @@ function DestructionService:_register(tagged: Instance)
 		damageZoneState = LocalizedDamage.EmptyState,
 		surfaceProfile = surfaceProfile,
 		damageShare = 1,
+		otherShare = 1,
 		homeId = tostring(tagged:GetAttribute("HomeCityId")),
 	}
 
@@ -292,8 +294,8 @@ function DestructionService:Damage(
 		return true
 	end
 
-	local nextHealth =
-		math.max(0, math.min(record.maxHealth, currentHealth - amount * record.damageShare))
+	local share = if context.isPlain then record.damageShare else record.otherShare
+	local nextHealth = math.max(0, math.min(record.maxHealth, currentHealth - amount * share))
 	local nextState: DestructionState = if nextHealth <= 0 then "Collapsed" else "Damaged"
 	local zoneIndex = LocalizedDamage.ResolveImpactZone(
 		record.components.damageHitbox,
@@ -336,7 +338,9 @@ function DestructionService:Damage(
 	-- Invoke state callbacks after firing the Damage payload so re-entrant
 	-- Repair calls (e.g. Aegis Shield) always emit strictly newer sequences.
 	if stateChanged or nextState == "Damaged" then
+		self._isStomp = context.isStomp == true
 		self._onStateChanged(player, record.structure, nextState)
+		self._isStomp = false
 	end
 
 	return true
@@ -367,16 +371,24 @@ function DestructionService:IsToppling(): boolean
 	return self._isToppling == true
 end
 
+-- Whether what is falling this moment is being walked through on a rampage. That is no food
+-- either, but it does count.
+function DestructionService:IsStomp(): boolean
+	return self._isStomp == true
+end
+
 -- Whether nothing in a city can be hurt. The towns always can.
 function DestructionService:SetCitiesClosed(closed: boolean)
 	self._citiesClosed = closed
 end
 
--- Makes something tougher until it is next reset.
-function DestructionService:SetDamageShare(structure: Model, share: number)
+-- Makes something tougher until it is next reset: against plain blows, and if it is given
+-- against everything else.
+function DestructionService:SetDamageShare(structure: Model, share: number, other: number?)
 	local record = self._records[structure]
 	if record then
 		record.damageShare = share
+		record.otherShare = other or share
 	end
 end
 
@@ -423,6 +435,7 @@ function DestructionService:Reset(structure: Model): boolean
 	structure:SetAttribute(CoreShield.PoweredAttribute, nil)
 	structure:SetAttribute(CoreShield.HitsAttribute, nil)
 	record.damageShare = 1
+	record.otherShare = 1
 	record.damageZoneState = LocalizedDamage.EmptyState
 	structure:SetAttribute(
 		DestructibleContract.Attribute.DamageZoneState,

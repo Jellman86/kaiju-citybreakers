@@ -101,6 +101,14 @@ function RampageRules.StepPay(tuning: Tuning, step: number, left: number): numbe
 	return math.max(0, math.floor(math.min(tuning.StepEnergy[step] or 0, left)))
 end
 
+-- What a kaiju on a rampage walks straight through. A core and what holds up its shield
+-- have to be fought.
+function RampageRules.GivesWay(structureId: any): boolean
+	return type(structureId) == "string"
+		and string.sub(structureId, 1, 5) ~= "core_"
+		and string.sub(structureId, 1, 6) ~= "power_"
+end
+
 -- A core has a city full of guns to itself and takes a hundred blows. Standing there is
 -- no rampage, and neither is what comes down by itself.
 function RampageRules.Feeds(structureId: any, isToppling: boolean): boolean

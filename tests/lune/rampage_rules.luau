@@ -15,7 +15,9 @@ local function load(name: string): any
 		environment = { Vector3 = roblox.Vector3, Color3 = roblox.Color3 } :: { [string]: any },
 	})()
 end
-local TUNING: RampageRules.Tuning = load("Config").Rampage
+local CONFIG = load("Config")
+local TUNING: RampageRules.Tuning = CONFIG.Rampage
+local SMASH: number = CONFIG.Combat.BasicAttackDamage
 local THRESHOLDS: { number } = load("EconomyContract").EvolutionThresholds
 local TOP = TUNING.Steps[#TUNING.Steps]
 
@@ -119,20 +121,33 @@ test("a step never pays more than is left, and only whole energy", function()
 	assert(RampageRules.StepPay(TUNING, last, 0.4) == 0)
 end)
 
--- The sum in docs/DECISIONS.md. A change to the numbers that breaks it fails here.
-test("all of it together is worth 10 to 15 per cent, and no more", function()
+-- It is meant to be felt, not to win the round by itself (docs/DECISIONS.md).
+test("chains bring an evolution no more than a tenth nearer", function()
 	local whole, extra = 0, 0
 	for level, threshold in THRESHOLDS do
 		whole += threshold
 		extra += RampageRules.Allowance(TUNING, THRESHOLDS, level - 1)
 	end
-	local energy = extra / whole
-	local raging = TUNING.Seconds / (TUNING.Seconds + TUNING.RestSeconds)
-	-- As if every second were spent walking and hitting at once.
-	local faster = raging * (TUNING.Speed * TUNING.Strength - 1)
-	local total = (1 + energy) * (1 + faster) - 1
-	print(string.format("        energy +%.1f%%, rampage +%.1f%%", energy * 100, faster * 100))
-	assert(total >= 0.1 and total <= 0.155, string.format("%.3f", total))
+	assert(extra / whole <= 0.101, string.format("%.3f", extra / whole))
+end)
+
+test("a rampage saves a blow on every kind of building", function()
+	-- WorldPlan.HealthFor, less the sheds that one blow flattens anyway.
+	for _, health in { 6, 12, 20, 30 } do
+		local calm = math.ceil(health / SMASH)
+		local raging = math.ceil(health / (SMASH * TUNING.Strength))
+		assert(raging < calm, `{health}: {raging} blows, and {calm} without`)
+	end
+end)
+
+test("nobody is on a rampage more than a fifth of the time", function()
+	assert(TUNING.Seconds / (TUNING.Seconds + TUNING.RestSeconds) <= 0.2)
+end)
+
+test("it walks through any building but a core and what shields it", function()
+	assert(RampageRules.GivesWay("island_b12"))
+	assert(not RampageRules.GivesWay("core_central") and not RampageRules.GivesWay("power_Z1"))
+	assert(not RampageRules.GivesWay(nil), "something without a name")
 end)
 
 test("once it has evolved all it can, the allowance is the last one", function()

@@ -18,6 +18,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local SafeSpawn = require(script.Parent.Parent.World.SafeSpawn)
 local StreamHold = require(script.Parent.Parent.World.StreamHold)
+local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -67,12 +68,14 @@ type CoreRecord = {
 	lastRepairAt: number,
 	aegisReadyAt: number,
 	ruin: Ruin?,
+	-- How much of the city has come down round a core that is losing (CityRuin.StageOf).
+	stage: number,
 	fellAt: number?,
 }
 
 local REPAIR = EconomyContract.CoreRepair
 local EVACUATE_COOLDOWN_SECONDS = 2
--- In Total Destruction, long enough to see the city go before being asked where to next.
+-- Long enough to see the city go before being asked where to next.
 local WATCH_IT_FALL_SECONDS = 4.5
 local AEGIS_COOLDOWN_SECONDS = 25
 local AEGIS_HEAL_FRACTION = 0.15
@@ -433,6 +436,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	end
 	local damageShare = CoreShield.DamageShare(#defenders, #deal.active)
 	self._damageShare = damageShare
+	local otherShare = CoreShield.OtherShare(damageShare)
 
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("NeedsEvacuation", false)
@@ -471,6 +475,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 			active = true,
 			lastRepairAt = -math.huge,
 			aegisReadyAt = 0,
+			stage = 0,
 			ruin = if self._isRuin
 				then surveyCity(cityId, if linked then linked:GetPivot().Position else Vector3.zero)
 				else nil,
@@ -487,11 +492,15 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 		if linked then
 			if self._destructionService then
 				if not record.ruin then
-					self._destructionService:SetDamageShare(linked, damageShare)
+					self._destructionService:SetDamageShare(linked, damageShare, otherShare)
 				end
 				if record.station then
 					if not record.ruin then
-						self._destructionService:SetDamageShare(record.station, damageShare)
+						self._destructionService:SetDamageShare(
+							record.station,
+							damageShare,
+							otherShare
+						)
 					end
 					record.station:SetAttribute(CoreShield.PoweredAttribute, true)
 				end
@@ -633,27 +642,43 @@ function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Mo
 	end)
 end
 
--- Enough of it has gone, and the rest comes down by itself, outwards from the last blow.
-function CityCoreService:_bringDown(record: CoreRecord)
-	local ruin = record.ruin
-	if not ruin or not self._destructionService then
-		return
-	end
-	local token = self._roundToken
-	local rest = {} :: { Model }
-	for _, building in ruin.buildings do
-		if isStanding(building) then
-			table.insert(rest, building)
+-- What still stands of a city, but for its core and power station, nearest first.
+local function standingIn(record: CoreRecord, from: Vector3): { Model }
+	local list = {} :: { Model }
+	local buildings = if record.ruin
+		then record.ruin.buildings
+		else CollectionService:GetTagged(DestructibleContract.Tag)
+	for _, building in buildings do
+		if
+			building:IsA("Model")
+			and building:GetAttribute("HomeCityId") == record.cityId
+			and isStanding(building)
+			and (
+				record.ruin ~= nil
+				or (building ~= record.linkedStructure and building ~= record.station)
+			)
+		then
+			table.insert(list, building)
 		end
 	end
-	local from = ruin.hitAt
-	table.sort(rest, function(a, b)
+	table.sort(list, function(a, b)
 		return across(a:GetPivot().Position, from) < across(b:GetPivot().Position, from)
 	end)
+	return list
+end
+
+-- These come down by themselves, one after another.
+function CityCoreService:_topple(
+	rest: { Model },
+	delaySeconds: number,
+	seconds: number,
+	done: (() -> ())?
+)
+	local token = self._roundToken
 	task.spawn(function()
-		local startedAt = os.clock() + CityRuin.FallDelay
+		local startedAt = os.clock() + delaySeconds
 		for index, building in rest do
-			local due = startedAt + (index - 1) / #rest * CityRuin.FallSeconds
+			local due = startedAt + (index - 1) / #rest * seconds
 			if due > os.clock() then
 				task.wait(due - os.clock())
 			end
@@ -664,8 +689,75 @@ function CityCoreService:_bringDown(record: CoreRecord)
 			end
 			self._destructionService:Topple(building)
 		end
-		if self._onCityFalls then
-			self._onCityFalls(ruin.center, ruin.radius)
+		if done then
+			done()
+		end
+	end)
+end
+
+-- The city is lost, and all that is left of it comes down, outwards from the last blow.
+function CityCoreService:_bringDown(record: CoreRecord)
+	if not self._destructionService then
+		return
+	end
+	local ruin = record.ruin
+	local city = WorldPlan.CityById(record.cityId)
+	local middle = if record.linkedStructure
+		then record.linkedStructure:GetPivot().Position
+		elseif city then city.center
+		else Vector3.zero
+	local center = if ruin then ruin.center elseif city then city.center else middle
+	local radius = if ruin then ruin.radius elseif city then city.radius else 340
+	self:_topple(
+		standingIn(record, if ruin then ruin.hitAt else middle),
+		CityRuin.FallDelay,
+		CityRuin.FallSeconds,
+		function()
+			if self._onCityFalls then
+				self._onCityFalls(center, radius)
+			end
+		end
+	)
+end
+
+-- A core that is losing takes what stands round it along. Nothing with a gun on it: those
+-- are the kaiju's to break.
+function CityCoreService:_crumble(record: CoreRecord)
+	local stage = CityRuin.StageOf(record.health / math.max(1, record.maxHealth))
+	local core = record.linkedStructure
+	if stage <= record.stage or not core or not self._destructionService then
+		return
+	end
+	local list = standingIn(record, core:GetPivot().Position)
+	local holdsGun = {} :: { [any]: boolean }
+	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+		local base = gun:GetAttribute(TurretContract.Attribute.SupportStructureId)
+		if base then
+			holdsGun[base] = true
+		end
+	end
+	local wanted = 0
+	for passed = record.stage + 1, stage do
+		wanted += CityRuin.StageFalls(passed, #list)
+	end
+	record.stage = stage
+	local falling = {} :: { Model }
+	for _, building in list do
+		if #falling >= wanted then
+			break
+		elseif not holdsGun[building:GetAttribute(DestructibleContract.Attribute.StructureId)] then
+			table.insert(falling, building)
+		end
+	end
+	self:_topple(falling, 0, CityRuin.StageSeconds)
+end
+
+-- Its commanders watch it go before they are asked where to next.
+function CityCoreService:_evacuateSoon(record: CoreRecord)
+	local token = self._roundToken
+	task.delay(WATCH_IT_FALL_SECONDS, function()
+		if self:_isFighting(token) then
+			self:_notifyEvacuationNeeded(record.cityId)
 		end
 	end)
 end
@@ -706,12 +798,7 @@ function CityCoreService:_handleRuinBlow(
 	self:_updateBeacon(record)
 	self:_bringDown(record)
 	self._onCoreDestroyed(record.cityId, player)
-	local token = self._roundToken
-	task.delay(WATCH_IT_FALL_SECONDS, function()
-		if self:_isFighting(token) then
-			self:_notifyEvacuationNeeded(record.cityId)
-		end
-	end)
+	self:_evacuateSoon(record)
 	self._onCoreChanged()
 end
 
@@ -948,8 +1035,9 @@ function CityCoreService:HandleStructureState(
 				record.fellAt = workspace:GetServerTimeNow()
 				self:_syncStructureAttributes(record)
 				self:_updateBeacon(record)
+				self:_bringDown(record)
 				self._onCoreDestroyed(record.cityId, player)
-				self:_notifyEvacuationNeeded(record.cityId)
+				self:_evacuateSoon(record)
 				self._onCoreChanged()
 			elseif newState == "Damaged" and record.state ~= CityCoreContract.State.Destroyed then
 				-- Rechargeable Aegis Shield absorbs a portion of damage every
@@ -975,6 +1063,7 @@ function CityCoreService:HandleStructureState(
 					else CityCoreContract.State.Damaged
 				self:_syncStructureAttributes(record)
 				self:_updateBeacon(record)
+				self:_crumble(record)
 				self._onCoreChanged()
 			end
 			return
