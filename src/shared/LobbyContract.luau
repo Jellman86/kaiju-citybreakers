@@ -42,6 +42,12 @@ function LobbyContract.IsQueued(player: Player): boolean
 	return player:GetAttribute(LobbyContract.Attribute.Queued) == true
 end
 
+-- Whether what they see is the lobby: neither playing nor watching through a scope.
+function LobbyContract.IsInLobby(player: Player): boolean
+	return PlayerRole.IsSpectator(player)
+		and player:GetAttribute(LobbyContract.Attribute.Watching) == nil
+end
+
 function LobbyContract.SideOf(player: Player): Side
 	return if player:GetAttribute(LobbyContract.Attribute.WouldDefend) == true
 		then "Commander"

@@ -23,6 +23,7 @@ local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -366,6 +367,7 @@ function TacticalMapController.new(roundController: any)
 	self._roundController = roundController
 	self._gui = nil :: ScreenGui?
 	self._minimap = nil :: Surface?
+	self._minimapButton = nil :: TextButton?
 	self._fullMap = nil :: Surface?
 	self._mirror = nil :: Surface?
 	self._mirrorSeen = nil :: (() -> boolean)?
@@ -922,6 +924,7 @@ function TacticalMapController:_build(gui: ScreenGui)
 	inner.Parent = button
 	local minimap = self:_surface(inner)
 	self._minimap = minimap
+	self._minimapButton = button
 	button.Activated:Connect(function()
 		self:_setOpen(not self._open)
 	end)
@@ -1094,13 +1097,13 @@ function TacticalMapController:Start()
 			end
 			self._clock = 0
 			local snapshot = self._roundController:GetSnapshot()
-			if
-				self._open
-				and (
-					player:GetAttribute("NeedsEvacuation") == true
-					or (snapshot and snapshot.phase == "Results")
-				)
-			then
+			local isOver = snapshot ~= nil and snapshot.phase == "Results"
+			local small = self._minimapButton
+			if small then
+				-- Nobody back in the lobby has any use for the battle that is over.
+				small.Visible = not (isOver and LobbyContract.IsInLobby(player))
+			end
+			if self._open and (player:GetAttribute("NeedsEvacuation") == true or isOver) then
 				-- Something needs the screen more than the map does.
 				self:_setOpen(false)
 			end
@@ -1108,7 +1111,7 @@ function TacticalMapController:Start()
 				self:_drawMarkers(self._fullMap, true)
 				forgetStale(self._fullMap)
 				self:_updateCoreRows()
-			elseif self._minimap then
+			elseif self._minimap and small and small.Visible then
 				self:_drawMarkers(self._minimap, false)
 				forgetStale(self._minimap)
 			end
@@ -1134,6 +1137,7 @@ function TacticalMapController:Destroy()
 		self._gui = nil
 	end
 	self._minimap = nil
+	self._minimapButton = nil
 	self._fullMap = nil
 	self._mirror = nil
 	player:SetAttribute("MapOpen", false)

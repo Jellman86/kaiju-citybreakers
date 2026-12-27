@@ -12,7 +12,6 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Config = require(ReplicatedStorage.Shared.Config)
-local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local Look = require(script.Parent.Parent.Look)
@@ -20,10 +19,10 @@ local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local QueueController = require(script.Parent.QueueController)
+local ResultsCard = require(script.Parent.Parent.ResultsCard)
 local RoundHud = require(script.Parent.Parent.RoundHud)
 local SpectateController = require(script.Parent.SpectateController)
 local TutorialController = require(script.Parent.TutorialController)
-local UiKit = require(script.Parent.Parent.UiKit)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -382,70 +381,6 @@ function HudController:_buildSettings(parent: ScreenGui)
 	return controlsLabel
 end
 
-function HudController:_buildOverlayCard(parent: ScreenGui, name: string, accent: Color3)
-	local card = Instance.new("Frame")
-	card.Name = name
-	-- High up, so the pads and whoever is walking to them stay in view.
-	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.Size = UDim2.fromOffset(560, 330)
-	card.Visible = false
-	card.Parent = parent
-	Look.Dress(card, "Ink")
-	HudScale.Attach(card, 0.68)
-	HudScale.Bind(card, function()
-		-- Just under the top bar, which grows on a television.
-		card.Position = UDim2.new(0.5, 0, 0, 152 * HudScale.Get(0.68))
-	end)
-	-- Whoever won it leaves their mark across the top.
-	local scratches = Look.Shape(card, "Scratches", accent)
-	scratches.AnchorPoint = Vector2.new(0.5, 0.5)
-	scratches.Position = UDim2.fromOffset(280, 34)
-	scratches.Size = UDim2.fromOffset(600, 116)
-	scratches.ZIndex = 1
-
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.Position = UDim2.fromOffset(18, -4)
-	title.Size = UDim2.new(1, -36, 0, 74)
-	title.BackgroundTransparency = 1
-	title.FontFace = Face.Shout
-	title.TextSize = 62
-	title.TextColor3 = C.Bone
-	title.Rotation = -2
-	title.ZIndex = 2
-	title.Parent = card
-	Look.Outline(title, 6)
-
-	local body = Instance.new("TextLabel")
-	body.Name = "Body"
-	body.Position = UDim2.fromOffset(36, 88)
-	body.Size = UDim2.new(1, -72, 0, 126)
-	body.BackgroundTransparency = 1
-	body.FontFace = Face.Body
-	body.TextSize = 22
-	body.TextWrapped = true
-	body.TextColor3 = C.Bone
-	body.Parent = card
-
-	local footer = Instance.new("TextLabel")
-	footer.Name = "Footer"
-	footer.Position = UDim2.new(0, 30, 1, -46)
-	footer.Size = UDim2.new(1, -60, 0, 24)
-	footer.BackgroundTransparency = 1
-	footer.FontFace = Face.Body
-	footer.TextSize = 16
-	footer.TextColor3 = C.Ash
-	footer.Parent = card
-
-	return {
-		frame = card,
-		title = title,
-		scratches = scratches,
-		body = body,
-		footer = footer,
-	}
-end
-
 function HudController:Start()
 	player:SetAttribute("ReducedEffects", false)
 	player:SetAttribute("SfxVolume", 1)
@@ -464,21 +399,7 @@ function HudController:Start()
 
 	local topBar = RoundHud.New(screenGui)
 	local controlsLabel = self:_buildSettings(screenGui)
-	local resultsCard = self:_buildOverlayCard(screenGui, "ResultsCard", C.Yellow)
-
-	local again = UiKit.KeyButton(
-		resultsCard.frame,
-		"PlayAgain",
-		"PLAY AGAIN",
-		Enum.KeyCode.Return,
-		Enum.KeyCode.ButtonY,
-		C.Yellow,
-		QueueController.PlayAgain
-	)
-	again.button.AnchorPoint = Vector2.new(0.5, 1)
-	again.button.Position = UDim2.new(0.5, 0, 1, -52)
-	again.button.Size = UDim2.fromOffset(260, 58)
-	again.button.TextSize = 26
+	local results = ResultsCard.New(screenGui, QueueController.PlayAgain)
 
 	self._preferredInputConnection = InputKind.Changed:Connect(function()
 		controlsLabel.Text = getControlsSummary()
@@ -501,47 +422,9 @@ function HudController:Start()
 			self._finaleStartedAt = os.clock()
 		end
 		if snapshot.phase == "Results" then
-			resultsCard.frame.Visible = true
-			local winner = snapshot.winnerTeam or "None"
-			local wasKaiju = snapshot.kaijuUserId == player.UserId
-			local side = if winner == "Kaiju" then "THE KAIJU" else "THE COMMANDERS"
-			if winner == "None" then
-				resultsCard.title.Text = "ROUND OVER"
-			elseif tookPart(snapshot) then
-				local won = (winner == "Kaiju") == wasKaiju
-				resultsCard.title.Text = if won then "YOU WON!" else `{side} WON`
-				resultsCard.scratches.ImageColor3 = if won then C.Yellow else C.Red
-			else
-				resultsCard.title.Text = `{side} WON`
-				resultsCard.scratches.ImageColor3 = if winner == "Kaiju" then C.Red else C.Yellow
-			end
-			local lines = { snapshot.winReason or "" }
-			if snapshot.mvpCallouts then
-				if snapshot.mvpCallouts.TopWrecker then
-					table.insert(lines, `Top Wrecker: {snapshot.mvpCallouts.TopWrecker}`)
-				end
-				if snapshot.mvpCallouts.TopDefender then
-					table.insert(lines, `Top Commander: {snapshot.mvpCallouts.TopDefender}`)
-				end
-				if snapshot.mvpCallouts.CoreBreaker then
-					table.insert(
-						lines,
-						if GameMode.IsRuin()
-							then `City Breaker: {snapshot.mvpCallouts.CoreBreaker}`
-							else `Core Breaker: {snapshot.mvpCallouts.CoreBreaker}`
-					)
-				end
-			end
-			if snapshot.notice then
-				table.insert(lines, snapshot.notice)
-			end
-			LocaleFit.SetTextSize(resultsCard.body, if #lines > 3 then 18 else 22)
-			for index, line in lines do
-				lines[index] = Say(line)
-			end
-			resultsCard.body.Text = table.concat(lines, "\n")
+			results.Fill(snapshot)
 		else
-			resultsCard.frame.Visible = false
+			results.SetShown(false)
 		end
 		topBar.Update(snapshot)
 	end
@@ -560,15 +443,22 @@ function HudController:Start()
 		)
 
 		if snapshot.phase ~= "Results" then
-			again.SetShown(false)
+			results.again.SetShown(false)
+			topBar.SetDone(false)
 		else
 			local showing = self:_updateFinale(dt)
-			resultsCard.frame.Visible = not showing and not PanelState.IsOpen()
+			-- The card takes the place of the kaiju's health, as it is in the lobby that it
+			-- is read.
+			topBar.SetDone(not showing)
+			local shown = not showing and not PanelState.IsOpen()
+			results.SetShown(shown)
 			local isIn = LobbyContract.IsQueued(player)
-			again.SetShown(resultsCard.frame.Visible and not isIn)
-			resultsCard.footer.Text = if isIn
-				then "You're in the next round!"
-				else "Or step on the glowing pad to change your pick."
+			results.again.SetShown(shown and not isIn)
+			results.SetFooter(
+				if isIn
+					then "You're in the next round!"
+					else "Or step on the glowing pad to change your pick."
+			)
 		end
 	end)
 end

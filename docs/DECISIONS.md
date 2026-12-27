@@ -773,3 +773,11 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** nobody calls it AI-made. Measure: ask the same tester, without prompting, what they think of the screens.
 - **Hypothesis:** players evolve sooner after the meter is full. Measure: seconds from full to chosen.
 
+
+## 2026-12-27 — The end of a round is about the player, and remembers only this visit
+
+- **Basis:** the old card said who had won and nothing about what anybody did. That this costs replays is an inference; nobody has measured it.
+- **Decision:** everybody gets one title and at most four numbers, picked by how they compare with a normal round and not by how big they are. A poor round gets a kind, funny title and never a row of noughts.
+- **Records last for the visit.** They are in the server's memory and gone when the player leaves, so the rule about saving nothing stands.
+- **Provisional:** what a normal round comes to (`RoundTally.Stats`) is a guess from solo rounds. Correct it from real ones before judging which titles come up.
+- **Hypothesis:** H26 in [RESEARCH.md](RESEARCH.md) has the measures. n = 0: no player has seen it yet.

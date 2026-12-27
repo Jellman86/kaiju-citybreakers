@@ -380,11 +380,12 @@ local function towerNoise(towerId: string, reach: number)
 end
 modularDestructionService = ModularDestructionService.new(
 	modularChunkRemote,
-	function(towerId, _killerPlayer)
+	function(towerId, killerPlayer)
 		turretService:HandleStructureCollapsed(towerId)
 		if modularDestructionService:IsToppling(towerId) then
 			return
 		end
+		roundService:RecordStructureCollapsed(killerPlayer)
 		towerNoise(towerId, Config.Perception.HearFall)
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
@@ -488,6 +489,7 @@ turretService:SetCallbacks({
 local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body, spotId)
 	kaijuService:Stagger()
 	if kaijuService:TryFloor(body, spotId == "chest") then
+		roundService:RecordFeat(player, "Floored")
 		combatService:ShowFall(body)
 		if aiKaijuService then
 			aiKaijuService:Floor(WeakSpotContract.FallSeconds)
@@ -997,6 +999,7 @@ local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function
 		return
 	end
 	if economyService:UnlockEvolution(player, payload.evolutionId) then
+		roundService:RecordFeat(player, "Evolutions")
 		evolve(payload.evolutionId)
 	end
 end)

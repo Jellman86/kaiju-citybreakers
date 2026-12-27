@@ -36,6 +36,8 @@ type Tile = {
 export type RoundHud = {
 	frame: Frame,
 	SetClock: (words: string, urgent: boolean) -> (),
+	-- The battle is finished with, and the clock is for the next one.
+	SetDone: (done: boolean) -> (),
 	Update: (snapshot: Types.RoundSnapshot) -> (),
 }
 
@@ -155,10 +157,11 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 	local targetBar = Bar.New(target, UDim2.fromOffset(0, 23), UDim2.new(1, 0, 0, 8))
 
 	local shown = 0
+	local isDone = false
 	local function place()
 		local isKaiju = PlayerRole.IsKaiju(player)
 		local width = shown * (TILE + TILE_GAP) - TILE_GAP
-		boss.Visible = not isKaiju
+		boss.Visible = not isKaiju and not isDone
 		strip.Size = UDim2.fromOffset(math.max(0, width), TILE)
 		clockSkin.image.Visible = not isKaiju
 		clockInk.Enabled = isKaiju
@@ -176,7 +179,8 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 		strip.Visible = not HudScale.IsCompact()
 		local row = if strip.Visible and shown > 0 then CLOCK_WIDTH + 10 + width else CLOCK_WIDTH
 		clock.Size = UDim2.fromOffset(CLOCK_WIDTH, 42)
-		clock.Position = UDim2.new(0.5, (CLOCK_WIDTH - row) / 2, 0, BOSS_HEIGHT + 5)
+		clock.Position =
+			UDim2.new(0.5, (CLOCK_WIDTH - row) / 2, 0, if isDone then 0 else BOSS_HEIGHT + 5)
 		strip.Position = UDim2.new(0.5, (row - width) / 2, 0, BOSS_HEIGHT + 4)
 		target.Position = UDim2.new(0.5, 0, 0, BOSS_HEIGHT + 50)
 	end
@@ -287,6 +291,12 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 				then C.Red
 				elseif PlayerRole.IsKaiju(player) then C.Bone
 				else C.Ink
+		end,
+		SetDone = function(done: boolean)
+			if isDone ~= done then
+				isDone = done
+				place()
+			end
 		end,
 		Update = function(snapshot: Types.RoundSnapshot)
 			-- In the lobby there is nothing to time and nobody to keep an eye on.

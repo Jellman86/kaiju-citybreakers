@@ -990,6 +990,7 @@ function TurretService:TryRepair(turretId: string, player: Player, economyServic
 	record.health = record.maxHealth
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
 	self:_syncPrompts(record)
+	self._roundService:RecordFeat(player, "Mended")
 	return true
 end
 
@@ -1033,6 +1034,7 @@ function TurretService:TryRebuild(turretId: string, player: Player, economyServi
 	setAttributeIfChanged(model, TurretContract.Attribute.Health, record.health)
 	self:_setCaptureState(record, PlayerRole.Human, TurretContract.State.Owned, PlayerRole.Human, 1)
 	self:_syncTierVisuals(record)
+	self._roundService:RecordFeat(player, "Mended")
 	return true
 end
 
@@ -1066,6 +1068,7 @@ function TurretService:TryUpgrade(turretId: string, player: Player, economyServi
 		setAttributeIfChanged(record.model, TurretContract.Attribute.OwnerUserId, player.UserId)
 	end
 	self:_raiseTo(record, nextTier)
+	self._roundService:RecordFeat(player, "Mended")
 	return true
 end
 
