@@ -1,9 +1,9 @@
 --!strict
 
 -- Shows what is known about where the kaiju is: a marker while someone can see
--- it, its last known place when nobody can, and a line of text when that changes.
--- The kaiju's own player is told whether they are being watched. The same line tells
--- everybody what happens to the cities, and that time is running out.
+-- it, its last known place when nobody can, and a line of text when that changes. The
+-- same line tells everybody what happens to the cities, and that time is running out.
+-- It leaves the first goal of a round alone: whatever is not urgent waits (OpeningRules).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,10 +14,12 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
+local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local OpeningRules = require(ReplicatedStorage.Shared.OpeningRules)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -30,7 +32,7 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local RED = Look.Color.Red
 local AMBER = Look.Color.Yellow
-local PANEL = Look.Color.Bone
+local BONE = Look.Color.Bone
 local BLUE = Look.Color.Blue
 local GREEN = Look.Color.Green
 local HEAD_HEIGHT = 56
@@ -56,8 +58,17 @@ local TOO_SOON_REST_SECONDS = 25
 local TOWN_MARGIN = 60
 local LAST_SECONDS = 60
 local CALLED_OUT_RADIUS = 16
+-- Between two lines that were kept for later, and how long one has to have been up to
+-- count as read.
+local HELD_REST_SECONDS = 4
+local READ_SECONDS = 2.5
+-- A wild place that is about to go back to sleep is no news any more.
+local WILD_LEFT_SECONDS = 20
 -- A line in use is only replaced by one that matters at least as much.
 local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
+
+-- Something to say when there is a moment for it, and whether it is too late for that.
+type Held = { say: () -> (), isStale: () -> boolean }
 
 local player = Players.LocalPlayer
 local viewParams = RaycastParams.new()
@@ -87,6 +98,13 @@ function KaijuIntelController.new(roundController: any)
 		_hadToLeave = false,
 		_toldTooSoonAt = -math.huge,
 		_hasBegun = false,
+		-- Nothing but the first goal and what is urgent, until that is over.
+		_isOpening = false,
+		_firstStep = nil :: string?,
+		_held = {} :: { Held },
+		_heldNow = nil :: Held?,
+		_heldAt = 0,
+		_hasSaidHeld = false,
 		_wasSpotted = false,
 		_known = false,
 		_viewedAt = 0,
@@ -122,6 +140,12 @@ function KaijuIntelController:_say(message: string, color: Color3, rank: number)
 	if os.clock() < self._noticeUntil and rank < self._noticeRank then
 		return
 	end
+	local cut = self._heldNow
+	self._heldNow = nil
+	if cut and os.clock() - self._heldAt < READ_SECONDS then
+		-- Nobody has read that yet, so it gets another turn.
+		table.insert(self._held, 1, cut)
+	end
 	self._noticeRank = rank
 	local notice = self._notice :: TextLabel
 	notice.Text = message
@@ -135,6 +159,46 @@ function KaijuIntelController:_say(message: string, color: Color3, rank: number)
 	self._noticeUntil = os.clock()
 		+ NOTICE_SECONDS
 		+ (if player:GetAttribute(PanelState.Scene) == true then SCENE_SECONDS else 0)
+end
+
+-- Says it at the first quiet moment after the opening of the round.
+function KaijuIntelController:_hold(say: () -> (), isStale: () -> boolean)
+	table.insert(self._held, { say = say, isStale = isStale })
+end
+
+function KaijuIntelController:_watchOpening()
+	if not self._hasBegun then
+		return
+	end
+	if self._isOpening then
+		local value = player:GetAttribute(GuideRules.StepAttribute)
+		local step = if type(value) == "string" then value else nil
+		self._firstStep = self._firstStep or step
+		self._isOpening = not OpeningRules.IsOver({
+			isKaiju = PlayerRole.IsKaiju(player),
+			first = self._firstStep,
+			step = step,
+			guideOff = player:GetAttribute("GuideOff") == true,
+			isYoung = self._wasYoung,
+			kaijuToCity = self._lookedDistance,
+		})
+	end
+	local now = os.clock()
+	if
+		self._isOpening
+		or #self._held == 0
+		or now < self._noticeUntil + (if self._hasSaidHeld then HELD_REST_SECONDS else 0)
+		or player:GetAttribute(PanelState.Scene) == true
+	then
+		return
+	end
+	local held = table.remove(self._held, 1) :: Held
+	if held.isStale() then
+		return
+	end
+	held.say()
+	self._hasSaidHeld = true
+	self._heldNow, self._heldAt = held, now
 end
 
 -- Close by, on the screen, and nothing in front of it.
@@ -211,17 +275,18 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		-- The start of a round: everyone can see it wake.
 		self._known = true
 		self._wasSpotted = spotted
-	elseif spotted ~= self._wasSpotted then
+	elseif
+		spotted ~= self._wasSpotted
+		-- The kaiju's own player has one word for this, by its health: HIDDEN, NOTICED or
+		-- SPOTTED (AwarenessController). Being on the commanders' map is something else, and
+		-- a second line about it only contradicted the first.
+		and PlayerRole.IsHuman(player)
+		-- Said when there is room for it, if it is still so by then.
+		and not self._isOpening
+		and (os.clock() >= self._noticeUntil or self._noticeRank <= RANK.Sighting)
+	then
 		self._wasSpotted = spotted
-		if PlayerRole.IsKaiju(player) then
-			self:_say(
-				-- What is on the commanders' map. Who has really seen it is up to each unit,
-				-- and AwarenessController shows that.
-				if spotted then "ON THEIR RADAR" else "OFF THEIR RADAR",
-				if spotted then RED else PANEL,
-				RANK.Sighting
-			)
-		elseif spotted then
+		if spotted then
 			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED, RANK.Sighting)
 			Sfx.Play("Click")
 		else
@@ -263,8 +328,10 @@ function KaijuIntelController:_watchCity(report: KaijuIntel.Report?, snapshot: a
 		local before = self._lookedDistance
 		self._lookedDistance = distance
 		local closing = if before then (before - distance) / elapsed else 0
+		-- One that is still small is only on its way to a camp out there.
+		local reach = if self._wasYoung then OpeningRules.NearCity else ALARM_DISTANCE
 		if
-			distance < ALARM_DISTANCE
+			distance < reach
 			and distance > 260
 			and closing > ALARM_CLOSING
 			and now - self._alarmedAt > ALARM_REST_SECONDS
@@ -312,8 +379,12 @@ function KaijuIntelController:_watchChances(report: KaijuIntel.Report?, snapshot
 			local offset = (town.center - report.position) * Vector3.new(1, 0, 1)
 			if offset.Magnitude < town.radius + TOWN_MARGIN then
 				self._toldOfHunt = true
-				self:_say("IT IS STILL SMALL! EVERY HIT PAYS DOUBLE", GREEN, RANK.Urgent)
-				self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
+				self:_hold(function()
+					self:_say("IT IS STILL SMALL! EVERY HIT PAYS DOUBLE", GREEN, RANK.Urgent)
+					self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
+				end, function()
+					return not self._wasYoung
+				end)
 				return
 			end
 		end
@@ -455,7 +526,7 @@ function KaijuIntelController:_watchCores(snapshot: any)
 					if GameMode.IsRuin()
 						then `CITY FLATTENED! {standing} TO GO`
 						else `CORE BROKEN! {standing} TO GO`,
-					PANEL,
+					BONE,
 					RANK.Urgent
 				)
 			elseif isHuman and standing > 0 and core.cityId ~= home then
@@ -477,7 +548,8 @@ function KaijuIntelController:_watchCores(snapshot: any)
 	end
 end
 
--- What each side is there for, as the round begins.
+-- What each side is there for. The goal card has the first word in a round, so this waits
+-- until that goal is done or the kaiju could do harm.
 function KaijuIntelController:_watchStart(snapshot: any)
 	local isActive = snapshot.phase == "Active"
 	if PlayerRole.IsSpectator(player) or isActive == self._hasBegun then
@@ -485,19 +557,36 @@ function KaijuIntelController:_watchStart(snapshot: any)
 		return
 	end
 	self._hasBegun = isActive
-	if isActive then
+	self._isOpening = isActive
+	self._firstStep = nil
+	self._heldNow = nil
+	self._hasSaidHeld = false
+	table.clear(self._held)
+	if not isActive then
+		return
+	end
+	local isKaiju, isRuin = PlayerRole.IsKaiju(player), GameMode.IsRuin()
+	self:_hold(function()
 		self:_say(
-			if PlayerRole.IsKaiju(player)
-				then (if GameMode.IsRuin()
+			if isKaiju
+				then (if isRuin
 					then "TOTAL DESTRUCTION! EVOLVE, THEN FLATTEN CITIES"
 					else "SMASH A TOWN AND EVOLVE! THEN ATTACK A CITY")
-				elseif GameMode.IsRuin() then "TOTAL DESTRUCTION! KEEP YOUR CITY STANDING"
+				elseif isRuin then "TOTAL DESTRUCTION! KEEP YOUR CITY STANDING"
 				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
 			BLUE,
 			RANK.Urgent
 		)
 		self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
-	end
+	end, function()
+		if isRuin then
+			return false
+		elseif isKaiju then
+			return not self._wasYoung
+		end
+		-- There is another line for a station that has fallen already.
+		return self._powerHealth[player:GetAttribute("AssignedCityId")] == 0
+	end)
 end
 
 -- A blow of this player's own that a shield turned away: because it has not evolved, or
@@ -569,6 +658,17 @@ function KaijuIntelController:LostWeight(city: WorldPlan.CityPlan)
 	)
 end
 
+local function isStillAwake(name: string): boolean
+	local state = ReplicatedStorage:FindFirstChild(WildRules.FolderName)
+	local id = if state then state:GetAttribute(WildRules.Attribute.Awake) else nil
+	local place = if type(id) == "string" then WorldPlan.WildPlace(id) else nil
+	local ends = if state then state:GetAttribute(WildRules.Attribute.Until) else nil
+	return place ~= nil
+		and place.name == name
+		and type(ends) == "number"
+		and ends - Workspace:GetServerTimeNow() > WILD_LEFT_SECONDS
+end
+
 -- A wild place has woken, or one side has got there first.
 function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", place: string)
 	if PlayerRole.IsSpectator(player) then
@@ -577,14 +677,23 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 	local isKaiju = PlayerRole.IsKaiju(player)
 	local name = string.upper(place)
 	if what == "Awake" then
-		self:_say(
-			if isKaiju
-				then `{name}: HEAL THERE AND CALL A PACK`
-				else `{name}: GET THERE FIRST FOR {WildRules.HolderPoints} POINTS`,
-			GREEN,
-			RANK.Teammate
-		)
-		Sfx.Play("Capture", nil, 0.6)
+		local function say()
+			self:_say(
+				if isKaiju
+					then `{name}: HEAL THERE AND CALL A PACK`
+					else `{name}: GET THERE FIRST FOR {WildRules.HolderPoints} POINTS`,
+				GREEN,
+				RANK.Teammate
+			)
+			Sfx.Play("Capture", nil, 0.6)
+		end
+		if self._isOpening then
+			self:_hold(say, function()
+				return not isStillAwake(place)
+			end)
+		else
+			say()
+		end
 	elseif what == "Kaiju" then
 		self:_say(
 			if isKaiju
@@ -719,6 +828,7 @@ function KaijuIntelController:Start()
 			self:_watchCity(report, snapshot)
 			self:_watchChances(report, snapshot)
 		end
+		self:_watchOpening()
 	end)
 end
 
