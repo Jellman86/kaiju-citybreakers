@@ -127,6 +127,7 @@ function BroodService.new(
 	self._sequence = 0
 	self._lastCallAt = -math.huge
 	self._folder = nil :: Folder?
+	self._isStepping = false
 	self._connection = nil :: RBXScriptConnection?
 	self._accumulator = 0
 	self._isBiting = false
@@ -178,7 +179,13 @@ local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 groundParams.IgnoreWater = false
 
-function BroodService:_ground(position: Vector3): Vector3?
+local aheadParams = RaycastParams.new()
+aheadParams.FilterType = Enum.RaycastFilterType.Exclude
+aheadParams.IgnoreWater = true
+
+-- What the rays of the pack go through: the pack and the kaiju. Set once for a whole step
+-- and not for every ray in it.
+function BroodService:_lookPast()
 	local filter = {} :: { Instance }
 	if self._folder then
 		table.insert(filter, self._folder)
@@ -188,6 +195,13 @@ function BroodService:_ground(position: Vector3): Vector3?
 		table.insert(filter, kaiju)
 	end
 	groundParams.FilterDescendantsInstances = filter
+	aheadParams.FilterDescendantsInstances = filter
+end
+
+function BroodService:_ground(position: Vector3): Vector3?
+	if not self._isStepping then
+		self:_lookPast()
+	end
 	local hit =
 		Workspace:Raycast(position + Vector3.new(0, 16, 0), Vector3.new(0, -120, 0), groundParams)
 	return if hit and hit.Material ~= Enum.Material.Water then hit.Position else nil
@@ -852,10 +866,6 @@ function BroodService:_hurtBystanders(record: Hatchling, prey: Prey, reach: numb
 	end
 end
 
-local aheadParams = RaycastParams.new()
-aheadParams.FilterType = Enum.RaycastFilterType.Exclude
-aheadParams.IgnoreWater = true
-
 local function structureOf(part: Instance): Model?
 	local candidate: Instance? = part
 	while candidate and candidate ~= Workspace do
@@ -919,12 +929,6 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 	end
 	direction = if direction.Magnitude > 0.05 then direction.Unit else offset.Unit
 
-	local filter = { self._folder :: Instance }
-	local kaiju = KaijuLocator.Character()
-	if kaiju then
-		table.insert(filter, kaiju)
-	end
-	aheadParams.FilterDescendantsInstances = filter
 	local size = record.root.Size
 	local step = record.mob.speed * dt
 	local ahead = Workspace:Raycast(position, direction * (step + size.Z / 2 + 2), aheadParams)
@@ -1014,6 +1018,8 @@ function BroodService:_step(dt: number, now: number)
 			self._revenge[model] = nil
 		end
 	end
+	self:_lookPast()
+	self._isStepping = true
 	for _, record in table.clone(self._brood) do
 		if not record.isAlpha and now - record.bornAt > BroodContract.LifetimeSeconds then
 			self:_remove(record, "Gone")
@@ -1027,6 +1033,7 @@ function BroodService:_step(dt: number, now: number)
 		self:_pursue(record, dt, now)
 		record.velocity = (record.root.Position - before) / dt
 	end
+	self._isStepping = false
 end
 
 -- One step towards what it is after, or a bite if it is there.
