@@ -5,8 +5,10 @@
 -- Turns WorldPlan's height field into smooth terrain. Work is split into tiles
 -- so the server keeps answering while the island appears.
 
+local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Land = require(ReplicatedStorage.Shared.World.Land)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local TerrainSculptor = {}
@@ -27,33 +29,65 @@ local NO_ROAD = 1e6
 local STORM_PEAK = WorldPlan.Lairs.StormPeak
 local QUARRY = WorldPlan.Lairs.Quarry
 local RIFT = WorldPlan.Lairs.Rift
-local GREAT_CRATER = WorldPlan.Lairs.GreatCrater
 -- Past the sea bed shelf and half a tile.
 local OPEN_SEA_DISTANCE = 260
 local FLAT = Vector3.new(1, 0, 1)
 
-local AIR_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Air))
-local SLATE_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Slate))
-local BASALT_ROW = table.freeze(table.create(TILE_CELLS, Enum.Material.Basalt))
+-- What Terrain calls its materials, by number: 2 to 22 are its own, and the rest are ours.
+local GRASS, SNOW, LAVA, ASPHALT, PAVEMENT = 30, 10, 15, 16, 22
+local CLIFF, CLIFF_WARM, CLIFF_DARK, SCREE, DRY_GRASS, WOOD_FLOOR = 31, 32, 33, 34, 35, 36
+local HEATH, MOSS_ROCK, BEACH, STONE, STONE_BAND, STONE_DUST, BASALT = 37, 38, 39, 40, 41, 42, 43
+local REEF_ROCK, REEF_DARK, CORAL_RED, CORAL_GOLD, CORAL_VIOLET = 44, 45, 46, 47, 48
+local SAND_PALE, SAND_DEEP = 49, 50
+-- Moon dust, from the old plains of lava to what a crater threw out last week.
+local DUST = table.freeze({ 51, 52, 53, 54, 55, 56, 57 })
+local MOON_ROCK, CINDER = 58, 59
+
+-- The pictures are photographs of real ground (tools/landform/ground.py), one for each
+-- MaterialVariant in src/materials. Terrain multiplies a picture by the colour given here.
+type Slot = { slot: number, variant: string, tint: Color3 }
+local rgb = Color3.fromRGB
+local SLOTS: { Slot } = {
+	{ slot = GRASS, variant = "LandGrass", tint = rgb(232, 246, 222) },
+	{ slot = DRY_GRASS, variant = "LandGrass", tint = rgb(255, 240, 196) },
+	{ slot = WOOD_FLOOR, variant = "LandGrass", tint = rgb(150, 166, 128) },
+	{ slot = HEATH, variant = "LandHeath", tint = rgb(246, 255, 236) },
+	{ slot = MOSS_ROCK, variant = "LandMossRock", tint = rgb(240, 246, 236) },
+	{ slot = CLIFF, variant = "LandCliff", tint = rgb(214, 214, 214) },
+	{ slot = CLIFF_WARM, variant = "LandStrata", tint = rgb(196, 188, 178) },
+	{ slot = CLIFF_DARK, variant = "LandBasalt", tint = rgb(226, 222, 224) },
+	{ slot = SCREE, variant = "LandScree", tint = rgb(240, 238, 232) },
+	{ slot = BEACH, variant = "LandSand", tint = rgb(255, 250, 234) },
+	{ slot = STONE, variant = "LandStrata", tint = rgb(255, 240, 214) },
+	{ slot = STONE_BAND, variant = "LandStrata", tint = rgb(236, 206, 168) },
+	{ slot = STONE_DUST, variant = "LandScree", tint = rgb(255, 238, 206) },
+	{ slot = BASALT, variant = "LandBasalt", tint = rgb(196, 194, 200) },
+	{ slot = CINDER, variant = "LandScree", tint = rgb(190, 146, 130) },
+	{ slot = REEF_ROCK, variant = "LandReef", tint = rgb(255, 250, 244) },
+	{ slot = REEF_DARK, variant = "LandReef", tint = rgb(176, 184, 196) },
+	{ slot = CORAL_RED, variant = "LandCoral", tint = rgb(206, 138, 128) },
+	{ slot = CORAL_GOLD, variant = "LandCoral", tint = rgb(214, 186, 128) },
+	{ slot = CORAL_VIOLET, variant = "LandCoral", tint = rgb(170, 146, 172) },
+	{ slot = SAND_PALE, variant = "LandSand", tint = rgb(255, 252, 240) },
+	{ slot = SAND_DEEP, variant = "LandSand", tint = rgb(206, 212, 206) },
+	{ slot = DUST[1], variant = "LandMoon", tint = rgb(118, 119, 124) },
+	{ slot = DUST[2], variant = "LandMoon", tint = rgb(132, 133, 137) },
+	{ slot = DUST[3], variant = "LandMoon", tint = rgb(147, 147, 150) },
+	{ slot = DUST[4], variant = "LandMoon", tint = rgb(163, 162, 163) },
+	{ slot = DUST[5], variant = "LandMoon", tint = rgb(180, 179, 178) },
+	{ slot = DUST[6], variant = "LandMoon", tint = rgb(200, 198, 196) },
+	{ slot = DUST[7], variant = "LandMoon", tint = rgb(226, 224, 220) },
+	{ slot = MOON_ROCK, variant = "LandMoon", tint = rgb(196, 195, 193) },
+}
+
+-- Rows of nothing but one material, for the inside of a mountain.
+local coreRows = {} :: { [number]: { number } }
+local function coreRowOf(material: number): { number }
+	local row = coreRows[material] or table.create(TILE_CELLS, material)
+	coreRows[material] = row
+	return row
+end
 local ZERO_ROW = table.freeze(table.create(TILE_CELLS, 0))
--- The dark plains of the moon are the same dust in another grey, which takes a slot of
--- their own. Concrete, which stands for them until they are written, has hard edges that
--- show as rows of dark triangles on a slope.
-local DARK_DUST_SLOT = 30
-local DARK_DUST = Color3.fromRGB(116, 116, 122)
--- And the sides of the small craters, where dust has slid off. Slate stands for it.
-local THIN_DUST_SLOT = 29
-local THIN_DUST = Color3.fromRGB(170, 168, 170)
--- What Terrain calls everything there is on the moon, by number.
-local MOON_SLOTS: { [Enum.Material]: number } = table.freeze({
-	[Enum.Material.Salt] = 20,
-	[Enum.Material.Concrete] = DARK_DUST_SLOT,
-	[Enum.Material.Slate] = THIN_DUST_SLOT,
-	[Enum.Material.Rock] = 8,
-	[Enum.Material.Asphalt] = 16,
-	[Enum.Material.Pavement] = 22,
-}) :: any
-local MOON_CORE_ROW = table.freeze(table.create(TILE_CELLS, 8))
 local FULL_ROW = table.freeze(table.create(TILE_CELLS, 1))
 
 local PAINT_NONE, PAINT_STREET, PAINT_URBAN, PAINT_SHOULDER = 0, 1, 2, 3
@@ -165,66 +199,71 @@ local function configureAppearance(terrain: Terrain)
 	terrain.WaterWaveSize = 0.18
 	terrain.WaterWaveSpeed = 9
 	-- Grass decoration is not scriptable; Terrain.rbxmx already turns it off.
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(94, 122, 66))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(78, 108, 56))
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 96, 74))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(134, 128, 120))
-	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(40, 38, 43))
-	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 96, 24))
-	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(206, 186, 140))
-	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromRGB(70, 73, 78))
-	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(142, 142, 138))
-	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(126, 110, 84))
-	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(226, 234, 240))
-	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(168, 152, 124))
-	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(146, 122, 96))
-	-- Only the moon has these: dust, the dark old plains, and bare rock.
-	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromRGB(178, 177, 180))
-	terrain:SetMaterialSlot(DARK_DUST_SLOT, Enum.Material.Salt, "", DARK_DUST)
-	terrain:SetMaterialSlot(THIN_DUST_SLOT, Enum.Material.Salt, "", THIN_DUST)
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(150, 150, 151))
+	terrain:SetMaterialColor(Enum.Material.CrackedLava, rgb(255, 190, 70))
+	terrain:SetMaterialColor(Enum.Material.Asphalt, rgb(70, 73, 78))
+	terrain:SetMaterialColor(Enum.Material.Pavement, rgb(142, 142, 138))
+	terrain:SetMaterialColor(Enum.Material.Snow, rgb(226, 234, 240))
+	for _, slot in SLOTS do
+		local variant = MaterialService:FindFirstChild(slot.variant) :: MaterialVariant
+		terrain:SetMaterialSlot(slot.slot, variant.BaseMaterial, slot.variant, slot.tint)
+	end
 end
 
--- Sand on the flat, with old shell beds and mud in the hollows. Dark rock on anything
--- steep, and heat showing through the floor of the rift.
-local function seaFloorMaterial(x: number, z: number, slope: number): Enum.Material
+local function smoothstep(edge0: number, edge1: number, value: number): number
+	local t = math.clamp((value - edge0) / (edge1 - edge0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- Sand on the flat, bare rock on the sides of the reefs, and coral all over the tops of
+-- them, where the light is.
+local function seaFloorMaterial(x: number, z: number, height: number, slope: number): number
 	local reach = WorldPlan.LairReach(RIFT, x, z)
 	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
-	if reach < RIFT.rimRadius then
-		if slope < 0.7 and math.abs(math.noise(x * 0.012, z * 0.012, 21.3)) < 0.035 then
-			return Enum.Material.CrackedLava
+	if reach < RIFT.outerRadius + rough * 50 then
+		if
+			reach < RIFT.rimRadius
+			and slope < 0.7
+			and math.abs(math.noise(x * 0.012, z * 0.012, 21.3)) < 0.035
+		then
+			return LAVA
+		elseif reach < RIFT.rimRadius or slope > 0.4 then
+			return BASALT
 		end
-		return Enum.Material.Basalt
 	end
-	local steep = slope + rough * 0.35 + math.max(0, 1 - (reach - RIFT.rimRadius) / 200) * 0.5
-	if steep > 0.95 then
-		return Enum.Material.Basalt
-	elseif steep > 0.62 then
-		return Enum.Material.Slate
-	elseif math.noise(x * 0.008, z * 0.008, 61.2) > 0.42 then
-		return Enum.Material.Limestone
-	elseif math.noise(x * 0.012, z * 0.012, 17.4) > 0.5 then
-		return Enum.Material.Mud
+	local fine = math.noise(x * 0.055, z * 0.055, 9.4)
+	local steep = slope + rough * 0.2 + fine * 0.15
+	if steep > 0.62 then
+		return if math.noise(x * 0.01, height * 0.035, z * 0.01) > 0.1 then REEF_DARK else REEF_ROCK
+	elseif height > 52 + rough * 14 and WorldPlan.CoastDistance(x, z) > 60 then
+		-- Growing in patches of one kind, with bare sand between.
+		local kind = math.noise(x * 0.021, z * 0.021, 61.2) + fine * 0.35
+		if kind > 0.14 then
+			return CORAL_RED
+		elseif kind < -0.2 then
+			return CORAL_VIOLET
+		elseif kind < -0.04 then
+			return CORAL_GOLD
+		end
+		return REEF_ROCK
+	elseif steep > 0.42 then
+		return REEF_ROCK
 	end
-	return Enum.Material.Sand
+	return if math.noise(x * 0.0045, z * 0.0045, 17.4) + fine * 0.12 > 0.05
+		then SAND_DEEP
+		else SAND_PALE
 end
 
-local function moonMaterial(x: number, z: number, slope: number): Enum.Material
-	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
-	local steep = slope + rough * 0.2
-	if steep > 0.62 then
-		-- Rock is all hard edges: right for a cliff, and a patchwork in a small crater.
-		return if steep > 1
-				or WorldPlan.LairReach(GREAT_CRATER, x, z) < GREAT_CRATER.outerRadius
-			then Enum.Material.Rock
-			else Enum.Material.Slate
-	elseif
-		WorldPlan.IsDarkSea(x, z)
-		or WorldPlan.LairReach(GREAT_CRATER, x, z) < GREAT_CRATER.floorRadius + rough * 40
-	then
-		return Enum.Material.Concrete
+local function moonMaterial(x: number, z: number, slope: number): number
+	if slope > 1.25 then
+		return MOON_ROCK
 	end
-	return Enum.Material.Salt
+	local rough = math.noise(x * 0.012, z * 0.012, 44.7)
+		+ math.noise(x * 0.09, z * 0.09, 12.1) * 0.5
+	local bend = Land.Bend("moon", x, z)
+	-- Dust slides off what is steep and lies in what is hollow.
+	local grey = 4.4 - 2.9 * WorldPlan.DarkSea(x, z) + smoothstep(0.25, 0.8, slope) * 2
+	grey += rough * 0.8 - math.clamp(bend * 0.8, -0.9, 0.6)
+	return DUST[math.clamp(math.round(grey), 1, #DUST)]
 end
 
 local function surfaceMaterial(
@@ -233,76 +272,87 @@ local function surfaceMaterial(
 	height: number,
 	slope: number,
 	paint: number
-): Enum.Material
+): number
 	if paint == PAINT_STREET then
-		return Enum.Material.Asphalt
+		return ASPHALT
 	elseif paint == PAINT_URBAN then
-		return Enum.Material.Pavement
+		return PAVEMENT
 	elseif paint == PAINT_SHOULDER then
-		return if deep
-			then Enum.Material.Limestone
-			elseif moon then Enum.Material.Concrete
-			else Enum.Material.Mud
+		return if deep then SAND_DEEP elseif moon then DUST[3] else SCREE
 	end
 	if moon then
 		return moonMaterial(x, z, slope)
 	end
 	if deep then
-		return seaFloorMaterial(x, z, slope)
+		return seaFloorMaterial(x, z, height, slope)
 	end
+	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
+	local fine = math.noise(x * 0.06, z * 0.06, 9.4)
 	local r = WorldPlan.LairReach(STORM_PEAK, x, z)
 	if r < STORM_PEAK.outerRadius then
-		-- Black rock that fades into the countryside, with lava in the cracks of
-		-- the crater floor.
+		-- Black rock with lava in the cracks of the crater floor. Red cinders lie under the
+		-- rim, and green comes up the gullies of the old flanks to meet them.
 		if r < STORM_PEAK.floorRadius + 60 and slope < 0.7 then
 			local crack = math.abs(math.noise(x * 0.013, z * 0.013, 33.3))
 			local reach = 0.05 * math.clamp((r - 45) / 60, 0, 1)
 			if crack < reach then
-				return Enum.Material.CrackedLava
+				return LAVA
 			end
-			return Enum.Material.Basalt
+			return BASALT
 		end
-		local edge = 1 - r / STORM_PEAK.outerRadius
-		if edge * 3.2 + math.noise(x * 0.012, z * 0.012, 27.1) > 0.42 then
-			return Enum.Material.Basalt
+		local burnt = smoothstep(STORM_PEAK.outerRadius - 20, STORM_PEAK.rimRadius + 30, r) * 1.5
+			+ slope * 0.5
+			+ rough * 0.5
+			+ fine * 0.3
+			- Land.Bend("island", x, z) * 0.4
+		if burnt > 1.25 or r < STORM_PEAK.rimRadius - 40 then
+			local isRed = r > STORM_PEAK.rimRadius - 40
+				and math.noise(x * 0.008, height * 0.012, z * 0.008) + fine * 0.25 > 0.12
+			return if isRed then CINDER elseif slope > 0.75 then CLIFF_DARK else BASALT
+		elseif burnt > 0.95 then
+			return if slope > 0.8 then MOSS_ROCK else HEATH
 		end
 	end
 	local quarry = WorldPlan.LairReach(QUARRY, x, z)
 	if quarry < QUARRY.outerRadius then
 		-- Bare cut stone on the faces, dust underfoot.
 		if slope > 0.6 and quarry < QUARRY.rimRadius + 30 then
-			return Enum.Material.Sandstone
+			return STONE
 		elseif quarry < QUARRY.rimRadius - 6 then
-			return if math.noise(x * 0.022, z * 0.022, 12.6) > 0.24
-				then Enum.Material.Sandstone
-				else Enum.Material.Mud
+			return if math.noise(x * 0.022, z * 0.022, 12.6) > 0.24 then STONE else STONE_DUST
 		elseif
 			math.noise(x * 0.016, z * 0.016, 19.8) + (QUARRY.outerRadius - quarry) / 160 > 0.4
 		then
-			return Enum.Material.Ground
+			return STONE_DUST
 		end
 	end
-	if height < 5.5 + math.noise(x * 0.03, z * 0.03, 1.3) * 3 then
-		return Enum.Material.Sand
+	if height < 5.5 + math.noise(x * 0.03, z * 0.03, 1.3) * 3 and slope < 0.8 then
+		return BEACH
 	end
-	-- Green up to where grass could hold on, bare stone on the steep parts and round the
-	-- tops, and snow only on the highest of them.
-	local rough = math.noise(x * 0.017, z * 0.017, 44.7)
-	if height > 218 + rough * 26 and slope < 1.1 then
-		return Enum.Material.Snow
+	-- The ribs of a mountain are bare and the gullies between them hold soil, or snow.
+	-- Green climbs further up a low hill than a high one.
+	local bend = Land.Bend("island", x, z)
+	local hold = 0.26 * smoothstep(300, 40, height)
+	local bare = slope - bend * 0.24 + rough * 0.2 + fine * 0.12 + math.max(0, height - 260) / 420
+	if WorldPlan.IsSnowy(x, z) and height > 350 + rough * 80 - bend * 60 and slope < 1.75 then
+		return SNOW
+	elseif bare > 1.04 + hold then
+		-- Beds of different rock, one on top of the other.
+		local bed = math.noise(x * 0.004, height * 0.028, z * 0.004)
+		return if bed > 0.2 then CLIFF_WARM else CLIFF
+	elseif bend > 0.5 and bare > 0.7 + hold and height > 120 then
+		-- What has fallen off lies at the bottom of the gullies.
+		return SCREE
+	elseif bare > 0.72 + hold then
+		return MOSS_ROCK
+	elseif WorldPlan.Woods(x, z) + fine * 0.2 > 0.02 and height < 300 then
+		return WOOD_FLOOR
+	elseif bare > 0.46 + hold or height > 210 + rough * 90 then
+		return HEATH
+	elseif math.noise(x * 0.0024, z * 0.0024, 61.2) * 1.4 + fine * 0.2 > 0.12 then
+		return DRY_GRASS
 	end
-	local steep = slope + rough * 0.3 + math.max(0, height - 120) / 150
-	if steep > 1.12 then
-		-- Rock turns into pink speckles from far away. Slate does not.
-		return Enum.Material.Slate
-	elseif steep > 1 then
-		return Enum.Material.Ground
-	elseif math.noise(x * 0.009, z * 0.009, 61.2) > 0.3 then
-		return Enum.Material.LeafyGrass
-	elseif math.noise(x * 0.014, z * 0.014, 17.4) > 0.42 then
-		return Enum.Material.Ground
-	end
-	return Enum.Material.Grass
+	return GRASS
 end
 
 function TerrainSculptor.Prepare(terrain: Terrain)
@@ -332,7 +382,7 @@ function TerrainSculptor.Build(
 	local tiles = CELLS / TILE_CELLS
 	local stride = TILE_CELLS + 1
 	local heights = table.create(stride * stride, 0)
-	local surfaces = table.create(TILE_CELLS, Enum.Material.Grass)
+	local surfaces = table.create(TILE_CELLS, GRASS)
 	local cut = table.create(TILE_CELLS, false)
 	local sliceStartedAt = os.clock()
 	local slice = sliceSeconds()
@@ -347,24 +397,21 @@ function TerrainSculptor.Build(
 			if WorldPlan.CoastDistance(middleX, middleZ) < -OPEN_SEA_DISTANCE then
 				continue
 			end
-			-- Hills are smooth enough to sample every other cell and draw the rest
-			-- between, for a quarter of the work. The quarry's steps are not.
+			-- The land is known every other cell, so the rest can be drawn between, for a
+			-- quarter of the work. The quarry's steps are finer than that.
 			local nearQuarry = (Vector3.new(middleX, 0, middleZ) - QUARRY.center * FLAT).Magnitude
 				< QUARRY.outerRadius + 200
 			local spacing = if nearQuarry then 1 else 2
 			-- What shows where a slope is too steep for its surface to cover.
-			local dark = deep
-				or WorldPlan.LairReach(STORM_PEAK, middleX, middleZ)
-					< STORM_PEAK.outerRadius - 40
 			local core = if moon
-				then Enum.Material.Rock
-				elseif dark then Enum.Material.Basalt
-				else Enum.Material.Slate
-			local coreRow: any = if moon
-				then MOON_CORE_ROW
-				elseif dark then BASALT_ROW
-				else SLATE_ROW
-			local airRow: any = if moon then ZERO_ROW else AIR_ROW
+				then MOON_ROCK
+				elseif deep then REEF_DARK
+				elseif
+					WorldPlan.LairReach(STORM_PEAK, middleX, middleZ)
+					< STORM_PEAK.outerRadius - 40
+				then CLIFF_DARK
+				else CLIFF
+			local coreRow = coreRowOf(core)
 			for cx = 0, TILE_CELLS, spacing do
 				for cz = 0, TILE_CELLS, spacing do
 					heights[cx * stride + cz + 1] =
@@ -424,7 +471,6 @@ function TerrainSculptor.Build(
 			local bottom = math.floor((lowest - 14) / CELL) * CELL
 			local top = math.max(math.ceil((highest + 1) / CELL) * CELL, CELL)
 			local layers = (top - bottom) / CELL
-			-- Materials, or on the moon their numbers.
 			local solidMaterial = table.create(TILE_CELLS) :: { any }
 			local solidOccupancy = table.create(TILE_CELLS)
 			local liquidOccupancy = table.create(TILE_CELLS)
@@ -435,10 +481,9 @@ function TerrainSculptor.Build(
 					local height = heights[(cx - 1) * stride + cz]
 					rowLow = math.min(rowLow, height)
 					rowHigh = math.max(rowHigh, height)
-					local slope = math.max(
-						math.abs(heights[cx * stride + cz] - height),
-						math.abs(heights[(cx - 1) * stride + cz + 1] - height)
-					) / CELL
+					local east = heights[cx * stride + cz] - height
+					local south = heights[(cx - 1) * stride + cz + 1] - height
+					local slope = math.sqrt(east * east + south * south) / CELL
 					local x = originX + (cx - 1) * CELL + 2
 					local z = originZ + (cz - 1) * CELL + 2
 					local paintValue = buffer.readu8(paint, cellIndex(x, z) or 0)
@@ -446,7 +491,7 @@ function TerrainSculptor.Build(
 					surfaces[cz] = surface
 					cut[cz] = nearQuarry
 						and WorldPlan.LairReach(QUARRY, x, z) < QUARRY.rimRadius + 30
-					sandy = sandy or (surface == Enum.Material.Sand and not deep)
+					sandy = sandy or surface == BEACH
 				end
 				local materialX = table.create(layers) :: { any }
 				local solidX = table.create(layers)
@@ -456,7 +501,8 @@ function TerrainSculptor.Build(
 					-- Mountains are mostly rows of nothing but air or nothing but
 					-- rock, and every one of those can be the same table.
 					if floor >= rowHigh and floor >= WorldPlan.SeaLevel then
-						materialX[layer], solidX[layer], liquidX[layer] = airRow, ZERO_ROW, ZERO_ROW
+						materialX[layer], solidX[layer], liquidX[layer] =
+							ZERO_ROW, ZERO_ROW, ZERO_ROW
 						continue
 					elseif not sandy and not nearQuarry and floor + 3 * CELL < rowLow then
 						materialX[layer], solidX[layer], liquidX[layer] =
@@ -464,11 +510,8 @@ function TerrainSculptor.Build(
 						continue
 					end
 					-- A cut face shows what is under the surface, in level bands.
-					local stone = if (floor / CELL) % 6 == 0
-						then Enum.Material.Limestone
-						else Enum.Material.Sandstone
-					local materialRow =
-						table.create(TILE_CELLS, if moon then 0 else Enum.Material.Air) :: { any }
+					local stone = if (floor / CELL) % 6 == 0 then STONE_BAND else STONE
+					local materialRow = table.create(TILE_CELLS, 0)
 					local solidRow = table.create(TILE_CELLS, 0)
 					local liquidRow = table.create(TILE_CELLS, 0)
 					for cz = 1, TILE_CELLS do
@@ -476,12 +519,10 @@ function TerrainSculptor.Build(
 						if fill > 0 then
 							local surface = surfaces[cz]
 							solidRow[cz] = math.min(fill, 1)
-							local material = if fill < 2.2
-									or (surface == Enum.Material.Sand and not deep)
+							materialRow[cz] = if fill < 2.2 or surface == BEACH
 								then surface
 								elseif cut[cz] then stone
 								else core
-							materialRow[cz] = if moon then MOON_SLOTS[material] else material
 						end
 						if fill < 1 and floor < WorldPlan.SeaLevel then
 							liquidRow[cz] =
@@ -502,7 +543,7 @@ function TerrainSculptor.Build(
 				),
 				CELL,
 				{
-					[if moon then "SolidMaterialIndex" else "SolidMaterial"] = solidMaterial,
+					SolidMaterialIndex = solidMaterial,
 					SolidOccupancy = solidOccupancy,
 					LiquidOccupancy = liquidOccupancy,
 				} :: any

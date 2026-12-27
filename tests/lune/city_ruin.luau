@@ -9,6 +9,8 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
+local loadPlan = require("./support/plan")
+
 local attributes = {} :: { [string]: any }
 local function load(path: string): any
 	return luau.load(fs.readFile(path), {
@@ -36,7 +38,7 @@ end
 
 local GameMode = load("src/shared/GameMode.luau")
 local CityRuin = load("src/shared/CityRuin.luau")
-local WorldPlan = load("src/shared/World/WorldPlan.luau")
+local WorldPlan = loadPlan()
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())

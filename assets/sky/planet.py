@@ -1,5 +1,12 @@
-# The blue planet over the moon, as one picture with nothing round it.
-#   uv run --with numpy --with pillow planet.py OUT.png
+"""The blue planet over the moon, as one picture with nothing round it.
+
+    python planet.py <photograph> <picture to write>
+
+The photograph is NASA's own of the whole Earth, taken by the EPIC camera of DSCOVR from a
+million miles away ("'EPIC' View of Africa and Europe from a Million Miles Away"). NASA's
+pictures are free for anyone to use; it is not used to suggest that NASA has anything to
+do with the game. The camera only ever sees the full disc, so the night side is put in here.
+"""
 import sys
 import numpy as np
 from PIL import Image
@@ -7,101 +14,41 @@ from PIL import Image
 N = 1024
 # The planet fills this much of the picture; its glow has the rest.
 RADIUS = 0.9
-SUN = np.array([-0.55, 0.62, 0.56])
+# Lit from the left and a little behind whoever is looking, as the ground is.
+SUN = np.array([-0.74, 0.3, 0.6])
 SUN = SUN / np.linalg.norm(SUN)
 
+photo = Image.open(sys.argv[1]).convert("RGB")
+grey = np.asarray(photo.convert("L"), dtype=float)
+rows, cols = np.where(grey > 26)
+top, bottom = np.percentile(rows, (0.02, 99.98))
+left, right = np.percentile(cols, (0.02, 99.98))
+middle, half = ((left + right) / 2, (top + bottom) / 2), max(right - left, bottom - top) / 2 * 0.992
+size = int(N * RADIUS)
+box = (middle[0] - half, middle[1] - half, middle[0] + half, middle[1] + half)
+disc = np.asarray(photo.resize((size, size), Image.LANCZOS, box=box), dtype=float) / 255
+pad = (N - size) // 2
+colour = np.zeros((N, N, 3))
+colour[pad:pad + size, pad:pad + size] = disc
+
 s = ((np.arange(N) + 0.5) / N * 2 - 1) / RADIUS
-everywhere = np.meshgrid(s, -s)
-PIXEL = 2 / N / RADIUS
-beyond = np.hypot(*everywhere)
-inside = beyond < 1 + PIXEL
-x, y = everywhere[0][inside], everywhere[1][inside]
-out = beyond[inside]
+x, y = np.meshgrid(s, -s)
+out = np.hypot(x, y)
 z = np.sqrt(np.clip(1 - out**2, 0, 1))
-at = np.stack([x, y, z], -1)
-
-
-def lattice(p, seed):
-    g = np.random.default_rng(seed).random((32, 32, 32))
-    i = np.floor(p).astype(int)
-    f = p - i
-    f = f * f * (3 - 2 * f)
-    total = 0
-    for a in (0, 1):
-        for b in (0, 1):
-            for c in (0, 1):
-                w = (f[..., 0] if a else 1 - f[..., 0]) * (f[..., 1] if b else 1 - f[..., 1])
-                w = w * (f[..., 2] if c else 1 - f[..., 2])
-                total = total + w * g[(i[..., 0] + a) % 32, (i[..., 1] + b) % 32, (i[..., 2] + c) % 32]
-    return total
-
-
-def layered(p, cells, seed, layers):
-    total, weight, sum_ = 0, 1, 0
-    for n in range(layers):
-        total = total + weight * lattice(p * cells * 2**n + 40, seed + n)
-        sum_ += weight
-        weight *= 0.5
-    return total / sum_
-
-
-def mix(a, b, t):
-    t = np.clip(t, 0, 1)[..., None]
-    return a * (1 - t) + b * t
-
-
-def rgb(r, g, b):
-    return np.array([r, g, b], float)
-
-
-# Tipped over a little, as planets are.
-tip = np.radians(23)
-turned = np.stack([x * np.cos(tip) + y * np.sin(tip), -x * np.sin(tip) + y * np.cos(tip), z], -1)
-high = layered(turned, 1.55, 11, 6)
-north = np.abs(turned[..., 1])
-COAST = 0.515
-land = (high - COAST) * 26
-picture = mix(rgb(16, 62, 158), rgb(32, 120, 214), (high - 0.36) * 6)
-# A pale shelf runs along every coast.
-picture = mix(picture, rgb(74, 196, 224), 1 - np.abs(high - COAST + 0.012) / 0.03)
-dry = layered(turned, 3.1, 60, 4)
-ground = mix(rgb(70, 158, 76), rgb(206, 178, 104), (dry - 0.5) * 9)
-ground = mix(ground, rgb(142, 122, 92), (high - 0.6) * 14)
-ground = mix(ground, rgb(244, 250, 255), (north - 0.74 + (dry - 0.5) * 0.3) * 16)
-picture = mix(picture, ground, land)
-picture = mix(picture, rgb(240, 248, 255), (north - 0.9 + (dry - 0.5) * 0.2) * 24)
-
-# Clouds go round it in bands, each with its shadow a little way off.
-drawn = turned * np.array([1.0, 2.1, 1.0])
-
-
-def cloud(shift):
-    p = drawn + shift
-    swirl = (layered(p, 1.3, 90, 3) - 0.5)[..., None] * 0.9
-    return np.clip((layered(p + swirl, 2.2, 120, 5) - 0.555) * 13, 0, 1)
-
-
-picture = picture * (1 - 0.34 * cloud(np.array([-0.05, 0.07, 0.0])))[..., None]
-picture = mix(picture, rgb(255, 255, 255), cloud(np.zeros(3)) * 0.94)
-
-facing = at @ SUN
-light = np.clip(facing * 1.25 + 0.3, 0.05, 1.08)
-picture = picture * light[..., None]
-# Sun on the water, and blue air that thickens to the edge.
-half = SUN + np.array([0, 0, 1.0])
-half /= np.linalg.norm(half)
-wet = np.clip(1 - land, 0, 1) * (1 - cloud(np.zeros(3)))
-picture = picture + (np.clip(at @ half, 0, 1) ** 46 * 120 * wet)[..., None]
-rim = (1 - z) ** 2.6
-picture = mix(picture, rgb(120, 198, 255) * np.clip(light, 0.25, 1)[..., None], rim * 0.85)
-
-# Outside of it, only the glow of its air, brighter on the side of the sun.
-edge = np.clip((beyond - 1) / (1 / RADIUS - 1), 0, 1)
-side = (everywhere[0] * SUN[0] + everywhere[1] * SUN[1]) / np.maximum(beyond, 1e-6)
-glow = (1 - edge) ** 2.4 * 0.62 * np.clip(side * 0.5 + 0.62, 0.12, 1)
-solid = np.clip((1 - beyond) / PIXEL + 0.5, 0, 1)
+# As the eye saw it from Apollo: deeper blue and whiter cloud than the camera makes it.
+level = (colour @ np.array([0.3, 0.59, 0.11]))[..., None]
+colour = np.clip(level + (colour - level) * 1.5, 0, 1) ** 0.8
+colour = colour * np.array([0.98, 1.02, 1.12])
+facing = x * SUN[0] + y * SUN[1] + z * SUN[2]
+light = np.clip(facing * 1.5 + 0.18, 0, 1.12) ** 0.85
+air = np.array([0.42, 0.7, 1.0])
+rim = (1 - z)[..., None] ** 3
+colour = (colour * (1 - rim * 0.75) + air * rim * 0.75) * (light[..., None] * 0.985 + 0.015)
+solid = np.clip((1 - out) * N * RADIUS / 2 + 0.5, 0, 1)
+edge = np.clip((out - 1) / (1 / RADIUS - 1), 0, 1)
+side = (x * SUN[0] + y * SUN[1]) / np.maximum(out, 1e-6) / np.hypot(SUN[0], SUN[1])
+glow = (1 - edge) ** 3 * 0.5 * np.clip(side * 0.62 + 0.4, 0.0, 1)
 full = np.zeros((N, N, 4))
-full[..., :3] = rgb(110, 188, 255)
-full[inside, :3] = np.clip(picture, 0, 255)
-full[..., 3] = (solid + (1 - solid) * glow) * 255
-Image.fromarray(full.astype("uint8"), "RGBA").save(sys.argv[1], optimize=True)
+full[..., :3] = np.where(solid[..., None] > 0, colour, air)
+full[..., 3] = solid + (1 - solid) * glow
+Image.fromarray((np.clip(full, 0, 1) * 255 + 0.5).astype("uint8"), "RGBA").save(sys.argv[2], optimize=True)

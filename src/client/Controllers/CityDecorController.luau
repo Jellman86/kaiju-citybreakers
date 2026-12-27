@@ -26,9 +26,11 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local HarbourScene = require(script.Parent.Parent.World.HarbourScene)
 local DeepScene = require(script.Parent.Parent.World.DeepScene)
 local DeepWater = require(script.Parent.Parent.World.DeepWater)
+local KelpSway = require(script.Parent.Parent.World.KelpSway)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WildScene = require(script.Parent.Parent.World.WildScene)
+local Woodland = require(script.Parent.Parent.World.Woodland)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Prop = {
@@ -98,6 +100,8 @@ local PAVEMENT_RANGE = 760
 local MARKING_RANGE = 900
 local HIGHWAY_CHUNK = 14
 local FOREST_RANGE = 640
+-- Trees come as big as they are in a forest (PropKit). Those of a street are clipped.
+local STREET_TREE = 0.56
 local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
@@ -190,6 +194,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._queue = {} :: { Chunk }
 	self._scanIndex = 1
 	self._forest = {} :: { [string]: Chunk }
+	self._farWoods = (nil :: any) :: typeof(Woodland.NewFar(Instance.new("Folder")))
 	self._cars = {} :: { Car }
 	self._streetLinks = {} :: { [string]: { WorldPlan.StreetPlan } }
 	self._gunJunctions = {} :: { [string]: boolean }
@@ -392,7 +397,7 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 						else "Maple",
 					top:Lerp(bottom, v) + Vector3.new(0, 0.6, 0),
 					random,
-					1.15
+					1.2 * STREET_TREE
 				)
 			end
 			local north = (block.corners[1] + block.corners[2]) / 2
@@ -495,7 +500,7 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 						species,
 						position + Vector3.new(0, 0.6, 0),
 						random,
-						0.95
+						STREET_TREE
 					)
 				end
 			end
@@ -516,7 +521,7 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 						species,
 						Vector3.new(position.X, y, position.Z),
 						random,
-						if block.kind == "Suburb" then 0.95 else 0.72
+						STREET_TREE * (if block.kind == "Suburb" then 1 else 0.8)
 					)
 				end
 			end
@@ -527,7 +532,14 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 				local position = block.corners[1]
 					:Lerp(block.corners[2], u)
 					:Lerp(block.corners[4]:Lerp(block.corners[3], u), v)
-				plantTree(chunk, model, species, Vector3.new(position.X, y, position.Z), random, 1)
+				plantTree(
+					chunk,
+					model,
+					species,
+					Vector3.new(position.X, y, position.Z),
+					random,
+					STREET_TREE
+				)
 			end
 		end
 	end)
@@ -639,13 +651,6 @@ local MOON_GROUND: { [Enum.Material]: boolean } = {
 	[Enum.Material.Concrete] = true,
 	[Enum.Material.Rock] = true,
 }
-local COUNTRY_MATERIALS: { [Enum.Material]: boolean } = {
-	[Enum.Material.Grass] = true,
-	[Enum.Material.LeafyGrass] = true,
-	[Enum.Material.Ground] = true,
-	[Enum.Material.Snow] = true,
-}
-
 function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 	local center = Vector3.new((cx + 0.5) * FOREST_CELL, 40, (cz + 0.5) * FOREST_CELL)
 	local chunk: Chunk = {
@@ -666,47 +671,13 @@ function CityDecorController:_forestChunk(cx: number, cz: number): Chunk
 				return
 			end
 			local random = Random.new((cx + 200) * 977 + (cz + 200) * 131)
-			local density = math.noise(center.X * 0.0026, center.Z * 0.0026, 77.3) + 0.35
-			local count = math.clamp(math.floor(density * 22), 1, 14)
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Include
-			params.FilterDescendantsInstances = { workspace.Terrain }
-			local missing = 0
-			for _ = 1, count do
-				local x = cx * FOREST_CELL + random:NextNumber(0, FOREST_CELL)
-				local z = cz * FOREST_CELL + random:NextNumber(0, FOREST_CELL)
-				local scale = random:NextNumber(0.9, 1.7)
-				local hit =
-					workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -520, 0), params)
-				if not hit then
-					missing += 1
-					continue
-				end
-				if
-					COUNTRY_MATERIALS[hit.Material]
-					and WorldPlan.LairReach(QUARRY, x, z) > QUARRY.rimRadius + 36
-					and not WorldPlan.WildAt(x, z, 0)
-					and hit.Position.Y > 4
-					and hit.Normal.Y > 0.72
-				then
-					local high = hit.Position.Y > 52 or z > 990
-					local species = if hit.Position.Y < 10
-						then "Palm"
-						elseif high or math.noise(x * 0.004, z * 0.004, 31) > 0.05 then "Pine"
-						elseif math.noise(x * 0.006, z * 0.006, 53) > 0.24 then "Maple"
-						else "Broadleaf"
-					plantTree(
-						forest,
-						model,
-						species,
-						hit.Position,
-						random,
-						scale * (if species == "Pine" then 1.35 else 1)
-					)
-				end
+			local corner = Vector2.new(cx, cz) * FOREST_CELL
+			local trees = Woodland.Trees(corner, FOREST_CELL, random)
+			for _, tree in trees or {} do
+				plantTree(forest, model, tree.species, tree.position, random, tree.scale)
 			end
 			-- Terrain may still be streaming in; try again shortly.
-			if missing == count then
+			if not trees then
 				forest.model = nil
 				model:Destroy()
 			end
@@ -748,13 +719,15 @@ function CityDecorController:_plantDeep(chunk: Chunk, model: Model, cx: number, 
 				params
 			)
 			if hit and hit.Material == Material.Sand then
-				plantTree(chunk, model, "Palm", hit.Position, random, 1.1)
+				plantTree(chunk, model, "Palm", hit.Position, random, 1.1 * STREET_TREE)
 			end
 		end
 	end
 end
 
--- Stones thrown out of the craters. Nothing has ever moved them.
+-- Stones thrown out of the craters. Nothing has ever moved them. They lie the way they do
+-- in the photographs: a big one broken into a crowd of small ones, and then bare dust.
+local MOON_STONE = Color3.fromRGB(150, 145, 138)
 local MOON_THINGS = { "MoonBoulder", "MoonSlab" }
 local function moonStone(
 	frame: CFrame,
@@ -764,7 +737,11 @@ local function moonStone(
 ): { BasePart }
 	local name = MOON_THINGS[random:NextInteger(1, #MOON_THINGS)]
 	local stone = PropPieces.Place(name, frame, parent, size)
-	stone.CastShadow = size > 0.6
+	stone.TextureID = ""
+	stone.Material = Material.Salt
+	stone.MaterialVariant = "StoneMoon"
+	stone.Color = MOON_STONE
+	stone.CastShadow = size > 0.3
 	return { stone }
 end
 
@@ -774,11 +751,23 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local missing = 0
-	for _ = 1, 7 do
-		local x = (cx + random:NextNumber()) * FOREST_CELL
-		local z = (cz + random:NextNumber()) * FOREST_CELL
-		-- Most are small. None is so big that it looks odd to drive through.
-		local size = 0.3 + 0.55 * random:NextNumber() ^ 3
+	local isCrowd = random:NextNumber() < 0.24 + math.noise(cx * 0.31, cz * 0.31, 71.3) * 0.7
+	local heartX, heartZ = random:NextNumber(0.3, 0.7), random:NextNumber(0.3, 0.7)
+	local many = if isCrowd then random:NextInteger(9, 13) else 2
+	for index = 1, many do
+		local x, z = random:NextNumber(), random:NextNumber()
+		-- None is so big that it looks odd to drive through.
+		local size = 0.1 + 0.18 * random:NextNumber() ^ 2
+		if isCrowd then
+			local angle, out = random:NextNumber(0, 6.28), 0.42 * random:NextNumber() ^ 1.4
+			if index == 1 then
+				out, size = 0, random:NextNumber(0.6, 0.9)
+			elseif index < 4 then
+				size = random:NextNumber(0.28, 0.45)
+			end
+			x, z = heartX + math.cos(angle) * out, heartZ + math.sin(angle) * out
+		end
+		x, z = (cx + x) * FOREST_CELL, (cz + z) * FOREST_CELL
 		local hit = workspace:Raycast(Vector3.new(x, 620, z), Vector3.new(0, -800, 0), params)
 		if not hit then
 			missing += 1
@@ -798,7 +787,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 			addProp(chunk, "Reef", hit.Position, moonStone(frame, size, random, model))
 		end
 	end
-	if missing == 7 then
+	if missing == many then
 		-- Terrain may still be streaming in; try again shortly.
 		chunk.model = nil
 		model:Destroy()
@@ -1332,9 +1321,10 @@ function crushProp(prop: Prop, giant: Vector3)
 	elseif prop.kind == "Reef" and prop.parts[1].Size.Y < 34 then
 		-- Coral and rock are trodden into the sand.
 		for _, part in prop.parts do
-			local sunk = part.Size.Y * 0.62
+			KelpSway.Still(part)
+			local above = part.Position.Y - prop.position.Y
 			part.Size *= Vector3.new(1.12, 0.38, 1.12)
-			part.CFrame += Vector3.new(0, -sunk / 2, 0)
+			part.CFrame += Vector3.new(0, -above * 0.62, 0)
 		end
 		DustPool.Burst(CFrame.new(prop.position + Vector3.new(0, 2, 0)), {
 			count = 5,
@@ -1348,6 +1338,7 @@ function crushProp(prop: Prop, giant: Vector3)
 		-- Trees, lamps and cranes topple away from the foot that caught them.
 		local from = {} :: { CFrame }
 		for _, part in prop.parts do
+			KelpSway.Still(part)
 			table.insert(from, part.CFrame)
 		end
 		local tall = prop.kind == "Tower"
@@ -2035,6 +2026,7 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 	end
 	table.clear(self._active)
 	table.clear(self._forest)
+	self._farWoods:Clear()
 	table.clear(self._faded)
 	for _, car in self._cars do
 		car.part:Destroy()
@@ -2078,6 +2070,7 @@ function CityDecorController:Start()
 	folder.Name = "LocalCityDecor"
 	folder.Parent = workspace
 	self._folder = folder
+	self._farWoods = Woodland.NewFar(folder)
 
 	for _, region in WorldPlan.Regions do
 		self._chunksOf[region.id] = {}
@@ -2143,6 +2136,7 @@ function CityDecorController:_step(dt: number, camera: Camera)
 	self:_washStep(dt)
 	self:_floatStep()
 	HarbourScene.Step(position)
+	KelpSway.Step(dt, position)
 	self._vehicleClock += dt
 	if self._vehicleClock > 0.06 then
 		self._vehicleClock = 0
@@ -2158,6 +2152,10 @@ function CityDecorController:_step(dt: number, camera: Camera)
 		self._crushClock = 0
 		self._vehicleClock = 0
 		self:_crushStep()
+	end
+	if self._stocked and Realm.Get() == WorldPlan.Island then
+		local quality = self._visuals:GetQuality()
+		self._farWoods:Step(position, FOREST_RANGE * quality, quality)
 	end
 	self._forestClock += dt
 	if self._forestClock > 0.6 then

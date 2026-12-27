@@ -181,13 +181,47 @@ The moon's pictures were captured the same way on 2026-12-26.
 | `city-rocket.jpg` | `74461564677857` |
 | `city-echo.jpg` | `108758978003264` |
 
-## The planet over the moon
+## The Earth over the moon
 
-Original work: every pixel is computed by `assets/sky/planet.py`. No photos or outside images. December 2026, `£0`.
+A photograph by NASA, darkened on one side by `assets/sky/planet.py`: "'EPIC' View of Africa and Europe from a Million Miles Away", taken by the EPIC camera of the DSCOVR satellite. NASA's pictures are not under copyright ([NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)); the game does not say or suggest that NASA has anything to do with it. December 2026, `£0`.
 
 | Picture | Used for | Image ID |
 | --- | --- | --- |
-| Planet (`exports/models/sky/planet.png`) | The planet in the moon's sky | `139196524885931` |
+| Earth (`exports/models/sky/planet.png`) | The planet in the moon's sky | `116865558258476` (replaces the drawn planet `139196524885931`) |
+
+## Ground, sky, trees and reefs from photographs
+
+Made on 2026-12-27 from photographs on [Poly Haven](https://polyhaven.com/license), all CC0: free for any use, sold games included, with no credit owed. Changed by the scripts named below. `£0`. The originals and the finished pictures are not in Git; the scripts make them again from the names in this table.
+
+| Used for | Photographs | Script |
+| --- | --- | --- |
+| Ground | `marble_cliff_06`, `marble_cliff_04`, `aerial_rocks_02`, `aerial_rocks_04`, `forrest_ground_01`, `aerial_grass_rock`, `aerial_ground_rock`, `aerial_beach_01`, `coral_ground_02`, `lichen_rock`, `dark_rock_02`; the moon's is computed, no photograph | `tools/landform/ground.py` |
+| Sky over the island | `kloofendal_48d_partly_cloudy_puresky` | `assets/sky/day_sky.py` |
+| Leaves and bark | `fir_tree_01`, `pine_tree_01`, `island_tree_01` | `assets/blender/trees/leaves.py` |
+
+| Ground (`src/materials`) | Picture | Bumps |
+| --- | --- | --- |
+| Cliff | `140667102134718` | `139517836134804` |
+| Strata | `117087229953469` | `106175973907879` |
+| Moss rock | `116872875918553` | `126545293768163` |
+| Heath | `91170871045691` | `74136144961667` |
+| Grass | `77707802615061` | `97324384930269` |
+| Scree | `81951188591950` | `107523136420827` |
+| Sand | `127532161012186` | `76306755394911` |
+| Coral | `94144419243751` | `101727231067201` |
+| Reef | `110232760186393` | `100920145124257` |
+| Basalt | `134396292164765` | `72779200858178` |
+| Moon, and moon stones | `87496095644977` | `76050923280642` |
+
+| Thing | IDs |
+| --- | --- |
+| Day sky: Ft, Bk, Rt, Lf, Up | `101100145150429`, `95132755084592`, `139936386395671`, `73933151506477`, `83494116746092` |
+| Leaves; whole trees for far woods | `95712656426035`; `89446439818044` |
+| Trees (`assets/blender/trees/trees.py`, original models) | Model `103299795652507`: Broadleaf `83106374978131`, BroadleafWide `130757746855150`, Maple `114365862908542`, Palm `77675995470182`, Pine `78621533168974`, PineTall `131683940876378`, Bush `114343655951706`, WoodLeaf `114300453586697`, WoodMixed `135570017930576`, WoodPine `73445805126905` |
+| Reef (`assets/blender/reef`, original models and pictures) | Picture `91106482187118`, bumps `78438166395060`, model `128436034243949`: ReefRock `100469767419234`, KelpShort `100014925398582`, CoralFan `105586630613933`, CoralTube `132954512568042`, KelpTall `76815726998479`, CoralTable `98470996982286`, CoralBranch `75333031612564`, CoralBrain `101720655399679` |
+| Distant land (`tools/landform/far.py`, `far_glb.py`, original) | Model `132646299280322`; its meshes are listed in `src/client/World/FarPieces.luau`. Pictures: island `84865434780549`, moon `83825345061980`, isles `79365307982396` |
+
+Uploaded on the way and no longer used: far land `88256375242285`, `116737620907747`, `132501173759826`, `81848442101551`, `81531025111238`, `122811870718172`, `122490608179620`, `106542245621799`; far pictures `132136989571975`, `91739667239821`, `107271346334218`, `75458656848971`, `110162061882615`, `108878366524390`, `118455994388877`, `138039062622530`; far trees `136737639745273`; moon ground `126514259125821`, `119945375596133`.
 
 ## Light and water in The Deep
 

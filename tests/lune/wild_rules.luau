@@ -27,7 +27,7 @@ end
 
 local Vector3 = roblox.Vector3
 local WildRules = load("src/shared/WildRules.luau")
-WorldPlan = load("src/shared/World/WorldPlan.luau")
+WorldPlan = require("./support/plan")()
 local WildLayout = load("src/shared/World/WildLayout.luau")
 
 local passed, failed = 0, 0

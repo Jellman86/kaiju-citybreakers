@@ -128,6 +128,8 @@ type CityDefinition = {
 	seed: number,
 }
 
+local Land = require(script.Parent.Land)
+
 local WorldPlan = {}
 
 WorldPlan.Seed = 74119
@@ -143,6 +145,9 @@ WorldPlan.Island = ISLAND
 WorldPlan.Deep = DEEP
 WorldPlan.Moon = MOON
 WorldPlan.Regions = table.freeze({ ISLAND, DEEP, MOON }) :: { Region }
+for _, region in WorldPlan.Regions do
+	Land.Load(region.id, region.originX)
+end
 local BORDER = 11000
 
 function WorldPlan.RegionAt(x: number): Region
@@ -153,9 +158,23 @@ function WorldPlan.IsMoon(x: number): boolean
 	return x < -BORDER
 end
 
--- The dark plains between the craters of the moon.
-function WorldPlan.IsDarkSea(x: number, z: number): boolean
-	return math.noise(x * 0.0016, z * 0.0016, 29.3) > 0.12
+-- How dark the dust of the moon is: 0 on the high ground, 1 on the old plains of lava.
+function WorldPlan.DarkSea(x: number, z: number): number
+	local value = math.noise(x * 0.0011, z * 0.0011, 29.3)
+		+ math.noise(x * 0.0047, z * 0.0047, 12.1) * 0.22
+	return math.clamp((value - 0.02) / 0.26, 0, 1)
+end
+
+-- How thick the woods are: over 0 there are trees, and the more the closer they stand.
+-- They come in belts with open grass between them, as they do where people farm.
+function WorldPlan.Woods(x: number, z: number): number
+	return math.noise(x * 0.0016, z * 0.0016, 77.3) * 1.3
+		+ math.noise(x * 0.0058, z * 0.0058, 31.9) * 0.5
+end
+
+-- The range in the south-west is the only one with snow on it.
+function WorldPlan.IsSnowy(x: number, z: number): boolean
+	return x < 200 and z > 700 and x > -BORDER
 end
 
 -- Where the cities stand under glass.
@@ -891,23 +910,6 @@ function WorldPlan.CoastDistance(x: number, z: number): number
 	return islandCoast(x, z)
 end
 
--- Long ridges that wander across the country, high in some parts and only hills in
--- others, with smaller spurs running off them.
-local function mountainAt(x: number, z: number): number
-	local bend = 150
-	local wx = x + math.noise(x * 0.0017, z * 0.0017, 71.3) * bend
-	local wz = z + math.noise(x * 0.0017, z * 0.0017, 83.9) * bend
-	local ridge = math.max(0, 1 - math.abs(math.noise(wx * 0.00125, wz * 0.00125, 23.9)) * 2.5)
-	local spur = math.max(0, 1 - math.abs(math.noise(wx * 0.0034, wz * 0.0034, 52.3)) * 2.2)
-	local range = smoothstep(-0.35, 0.4, math.noise(x * 0.0007, z * 0.0007, 37.1))
-	-- Summits and passes along the crest of a ridge.
-	local crest = 0.78 + math.noise(x * 0.0031, z * 0.0031, 66.2) * 0.75
-	local rise = ridge ^ 1.6
-	local height = rise * (90 + 215 * range) * crest
-	height += spur * spur * (0.25 + 0.75 * ridge) * (16 + 38 * range)
-	return height + fbm(x * 0.011, z * 0.011, 14.8, 3) * 24 * rise
-end
-
 local function levelSettlements(
 	x: number,
 	z: number,
@@ -940,19 +942,6 @@ local function levelSettlements(
 	return land
 end
 
--- How far the mountains stand back from the wild places: 0 at one, 1 far from all.
-local function wildOpenness(x: number, z: number): number
-	local open = 1
-	for _, place in WorldPlan.WildPlaces do
-		local dx, dz = x - place.center.X, z - place.center.Z
-		local squared = dx * dx + dz * dz
-		if squared < place.clear * place.clear then
-			open *= smoothstep(place.flat, place.clear, math.sqrt(squared))
-		end
-	end
-	return open
-end
-
 local function levelWilds(x: number, z: number, land: number): number
 	for _, place in WorldPlan.WildPlaces do
 		local dx, dz = x - place.center.X, z - place.center.Z
@@ -965,109 +954,21 @@ local function levelWilds(x: number, z: number, land: number): number
 	return land
 end
 
--- The sea floor: rippled sand, shelves and long reefs of rock, a rift in the middle
--- and cliffs all the way round.
+-- The sea floor. Reefs, pinnacles and the walls all round are in the land already; the
+-- floor of the rift is made level here.
 local function seaFloor(x: number, z: number): number
-	local edge = basinEdge(x, z)
 	local reach = WorldPlan.LairReach(RIFT, x, z)
-	local land = 34 + fbm(x * 0.0019, z * 0.0019, 61.5, 3) * 40
-	land += math.noise(x * 0.012, z * 0.005, 8.8) * 3.4
-
-	local openness = smoothstep(RIFT.outerRadius, RIFT.outerRadius + 260, reach)
-	for _, city in DEEP_CITIES do
-		local dx, dz = x - city.x, z - city.z
-		openness *= smoothstep(430, 760, math.sqrt(dx * dx + dz * dz))
-	end
-	for _, town in DEEP_TOWNS do
-		local dx, dz = x - town.x, z - town.z
-		openness *= smoothstep(town.radius, town.radius + 200, math.sqrt(dx * dx + dz * dz))
-	end
-	openness *= wildOpenness(x, z)
-	if openness > 0.001 then
-		land += mountainAt(x, z) * openness * 0.62
-	end
-	land = math.max(land, 12)
-
-	if reach < RIFT.outerRadius then
+	local land = math.max(Land.Height("deep", x, z), 12)
+	if reach < RIFT.rimRadius then
 		local floor = RIFT.center.Y
-		local calm = smoothstep(RIFT.rimRadius, RIFT.outerRadius, reach)
-		land = floor + (land - floor) * calm
-		local away = reach - RIFT.rimRadius
-		local spread = if away < 0 then 56 else 92
-		local crags = 105 + fbm(x * 0.012, z * 0.012, 72.2, 3) * 150
-		land += math.exp(-(away / spread) ^ 2) * crags * lairWall(RIFT, x, z)
-		land += fbm(x * 0.02, z * 0.02, 17.7, 2) * 6 * smoothstep(60, 130, reach) * (1 - calm)
+			+ fbm(x * 0.02, z * 0.02, 17.7, 2) * 6 * smoothstep(60, 130, reach)
+		land = floor + (land - floor) * smoothstep(215, 330, reach)
 	end
-
-	land = levelWilds(x, z, levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS))
-	if edge < 150 then
-		land += (1 - smoothstep(-160, 150, edge)) * (250 + fbm(x * 0.01, z * 0.01, 3.7, 3) * 110)
-	end
-	return land
-end
-
--- The same every time, everywhere: 0 to 1 out of two whole numbers.
-local function chance(a: number, b: number, salt: number): number
-	local value = math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453
-	return value - math.floor(value)
-end
-
--- One crater at most in each square of a grid: a bowl with a raised lip, which is what
--- a rover takes off from.
-local function craters(
-	x: number,
-	z: number,
-	cell: number,
-	least: number,
-	most: number,
-	share: number,
-	salt: number
-): number
-	local column, row = math.floor(x / cell), math.floor(z / cell)
-	local height = 0
-	for a = column - 1, column + 1 do
-		for b = row - 1, row + 1 do
-			if chance(a, b, salt) > share then
-				continue
-			end
-			local radius = least + (most - least) * chance(a, b, salt + 1) ^ 2
-			local dx = x - (a + 0.25 + 0.5 * chance(a, b, salt + 2)) * cell
-			local dz = z - (b + 0.25 + 0.5 * chance(a, b, salt + 3)) * cell
-			local reach = math.sqrt(dx * dx + dz * dz) / radius
-			if reach < 1 then
-				height += radius * (0.3 * reach * reach - 0.21)
-			elseif reach < 1.7 then
-				height += radius * 0.09 * (1 - (reach - 1) / 0.7) ^ 2
-			end
-		end
-	end
-	return height
+	return levelWilds(x, z, levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS))
 end
 
 local function moonGround(x: number, z: number): number
-	local reach = WorldPlan.LairReach(GREAT_CRATER, x, z)
-	local land = moonCurve(x, z) + fbm(x * 0.0021, z * 0.0021, 33.5, 3) * 16
-	local openness = smoothstep(GREAT_CRATER.outerRadius, GREAT_CRATER.outerRadius + 160, reach)
-	for _, city in MOON_CITIES do
-		local dx, dz = x - city.x, z - city.z
-		openness *= smoothstep(500, 760, math.sqrt(dx * dx + dz * dz))
-	end
-	for _, town in MOON_TOWNS do
-		local dx, dz = x - town.x, z - town.z
-		openness *= smoothstep(town.radius * 1.2, town.radius * 1.9, math.sqrt(dx * dx + dz * dz))
-	end
-	openness *= wildOpenness(x, z)
-	if openness > 0.001 then
-		land += openness * (craters(x, z, 420, 60, 150, 0.6, 3) + craters(x, z, 130, 14, 40, 0.5, 9))
-	end
-	if reach < GREAT_CRATER.outerRadius then
-		local calm = smoothstep(GREAT_CRATER.rimRadius, GREAT_CRATER.outerRadius, reach)
-		land = GREAT_CRATER.center.Y + (land - GREAT_CRATER.center.Y) * calm
-		local away = reach - GREAT_CRATER.rimRadius
-		local spread = if away < 0 then 60 else 105
-		local rim = 74 + fbm(x * 0.01, z * 0.01, 27.2, 3) * 40
-		land += math.exp(-(away / spread) ^ 2) * rim * lairWall(GREAT_CRATER, x, z)
-	end
+	local land = moonCurve(x, z) + Land.Height("moon", x, z)
 	return levelWilds(x, z, levelSettlements(x, z, land, MOON_CITIES, MOON_TOWNS))
 end
 
@@ -1081,40 +982,18 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	local peak = WorldPlan.LairReach(STORM_PEAK, x, z)
 	local quarry = WorldPlan.LairReach(QUARRY, x, z)
 
-	local land = 15 + fbm(x * 0.0021, z * 0.0021, 11.5, 4) * 34
-
-	-- Mountain ridges fill the space between settlements.
-	local openness = smoothstep(90, 420, coast)
-		* smoothstep(STORM_PEAK.outerRadius, STORM_PEAK.outerRadius + 380, peak)
-		* smoothstep(QUARRY.outerRadius, QUARRY.outerRadius + 380, quarry)
-	for _, city in CITY_DEFINITIONS do
-		local dx, dz = x - city.x, z - city.z
-		openness *= smoothstep(city.radius + 20, city.radius + 380, math.sqrt(dx * dx + dz * dz))
-	end
-	for _, town in TOWN_DEFINITIONS do
-		local dx, dz = x - town.x, z - town.z
-		openness *= smoothstep(town.radius, town.radius + 220, math.sqrt(dx * dx + dz * dz))
-	end
-	openness *= wildOpenness(x, z)
-	if openness > 0.001 then
-		land += mountainAt(x, z) * openness
-	end
+	local land = Land.Height("island", x, z)
 
 	-- Only the river and the sea may reach the water.
 	land = math.max(land, 10 + fbm(x * 0.01, z * 0.01, 4.4, 2) * 4)
 
-	-- The crater Brontide wakes in.
-	if peak < STORM_PEAK.outerRadius then
-		local calm = smoothstep(STORM_PEAK.rimRadius, STORM_PEAK.outerRadius, peak)
-		land = PEAK_FLOOR_HEIGHT + (land - PEAK_FLOOR_HEIGHT) * calm
-		-- Steep inside, longer slopes outside.
-		local away = peak - STORM_PEAK.rimRadius
-		local spread = if away < 0 then 62 else 98
-		local peaks = 150 + fbm(x * 0.009, z * 0.009, 2.2, 3) * 170
-		land += math.exp(-(away / spread) ^ 2) * peaks * lairWall(STORM_PEAK, x, z)
-		-- A low shelf in the middle, and rough ground around it.
-		land += 9 * (1 - smoothstep(60, 105, peak))
-		land += fbm(x * 0.02, z * 0.02, 7.7, 2) * 5 * smoothstep(100, 160, peak) * (1 - calm)
+	-- The floor of the crater Brontide wakes in: a low shelf in the middle, and rough
+	-- ground around it.
+	if peak < STORM_PEAK.rimRadius then
+		local floor = PEAK_FLOOR_HEIGHT
+			+ 9 * (1 - smoothstep(60, 105, peak))
+			+ fbm(x * 0.02, z * 0.02, 7.7, 2) * 5 * smoothstep(100, 160, peak)
+		land = floor + (land - floor) * smoothstep(245, 325, peak)
 	end
 
 	-- The quarry Tecton breaks out of: benches cut into a hill, a ramp out each way.

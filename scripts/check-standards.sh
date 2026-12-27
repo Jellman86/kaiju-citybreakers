@@ -95,7 +95,8 @@ fi
 
 for authored_world_source in src/world/Terrain.rbxmx src/world/KaijuFeelLab.rbxmx \
   src/world/CityKitMeshes.rbxmx src/world/CityKitSheets.rbxm \
-  src/world/KaijuMeshes.rbxmx src/world/KaijuSheets.rbxm src/world/Props.rbxm; do
+  src/world/KaijuMeshes.rbxmx src/world/KaijuSheets.rbxm src/world/Props.rbxm \
+  src/world/ReefMeshes.rbxmx; do
   if [[ ! -s "${authored_world_source}" ]]; then
     echo "Canonical authored world source is missing or empty: ${authored_world_source}" >&2
     exit 1
@@ -145,7 +146,7 @@ if grep --extended-regexp --ignore-case --line-number \
 fi
 
 tracked_generated="$(git ls-files -- '*.rbxl' '*.rbxlx' '*.rbxm' '*.rbxmx' \
-  | grep -Ev '^src/world/((Terrain|KaijuFeelLab|CityKitMeshes|KaijuMeshes)\.rbxmx|((CityKit|Kaiju)Sheets|Props)\.rbxm)$' || true)"
+  | grep -Ev '^src/world/((Terrain|KaijuFeelLab|CityKitMeshes|KaijuMeshes|ReefMeshes)\.rbxmx|((CityKit|Kaiju)Sheets|Props)\.rbxm)$' || true)"
 if [[ -n "${tracked_generated}" ]]; then
   echo "Generated Roblox files must not be tracked:" >&2
   echo "${tracked_generated}" >&2

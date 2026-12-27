@@ -11,6 +11,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local DeepWater = require(script.Parent.DeepWater)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
+local KelpSway = require(script.Parent.KelpSway)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -108,7 +109,19 @@ local WRECKS = {
 local WRECK_SCALE = 1.7
 -- Bare sand round each, so they can be made out.
 local WRECK_CLEARING = 78
-local CORALS = { "CoralBranch", "CoralFan", "CoralBrain", "CoralTube", "CoralTable" }
+-- The commoner ones are listed more than once.
+local CORALS = {
+	"CoralBranch",
+	"CoralBranch",
+	"CoralFan",
+	"CoralFan",
+	"CoralBrain",
+	"CoralBrain",
+	"CoralTube",
+	"CoralTable",
+	"KelpShort",
+}
+local CROWNS = { "CoralBranch", "CoralFan", "CoralTable", "CoralTube", "CoralBranch" }
 local SEA_BED: { [Enum.Material]: boolean } = {
 	[Enum.Material.Sand] = true,
 	[Enum.Material.Limestone] = true,
@@ -355,17 +368,57 @@ function DeepScene.PlantSeaBed(
 		end
 		return nil
 	end
-	local function plant(name: string, hit: RaycastResult, scale: number, upright: boolean)
-		local turn = CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
+	-- `crown` grows on top of it, and is trodden down with it.
+	local function plant(
+		name: string,
+		hit: RaycastResult,
+		scale: number,
+		upright: boolean,
+		crown: { name: string, up: number, scale: number }?
+	)
+		-- The current sweeps all the weed one way, which is also where the light is.
+		local spin = if upright then random:NextNumber(2, 3.2) else random:NextNumber(0, 6.28)
+		local turn = CFrame.Angles(0, spin, 0)
 		local up = if upright then Vector3.yAxis else (Vector3.yAxis * 0.3 + hit.Normal * 0.7).Unit
 		local side = up:Cross(Vector3.zAxis).Unit
 		local frame = CFrame.fromMatrix(hit.Position, side, up) * turn
 		local part = PropPieces.Place(name, frame, model, scale)
 		part.CastShadow = scale > 1.2
-		tools.addProp(chunk, "Reef", hit.Position, { part })
+		if upright then
+			KelpSway.Add(part, frame)
+		end
+		local parts = { part :: BasePart }
+		if crown then
+			local top = frame * CFrame.new(0, crown.up * scale, 0)
+			table.insert(parts, PropPieces.Place(crown.name, top, model, crown.scale))
+		end
+		tools.addProp(chunk, "Reef", hit.Position, parts)
+	end
+	-- Coral grows the way it does on a real reef: crowded over and round a head of rock,
+	-- the big ones close in and the small ones out on the sand, with bare sand between
+	-- one head and the next.
+	local function garden(hit: RaycastResult, size: number)
+		plant("ReefRock", hit, size * 1.35, false, {
+			name = CROWNS[random:NextInteger(1, #CROWNS)],
+			up = 9.6,
+			scale = size * random:NextNumber(0.6, 0.85),
+		})
+		local many = random:NextInteger(6, 10)
+		for index = 1, many do
+			local angle = index * 2.4 + random:NextNumber(-0.35, 0.35)
+			local out = size * (9 + 19 * math.sqrt(index / many))
+			local at = hit.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * out
+			local beside = ground(at.X, at.Z)
+			if beside and beside.Normal.Y > 0.66 then
+				local small = size * (1.3 - 0.75 * index / many) * random:NextNumber(0.8, 1.15)
+				local kind = CORALS[random:NextInteger(1, #CORALS)]
+				plant(kind, beside, small, false)
+			end
+		end
 	end
 
-	for _ = 1, 9 do
+	local gardens = 0
+	for _ = 1, 15 do
 		local x = corner.X + random:NextNumber(0, cell)
 		local z = corner.Y + random:NextNumber(0, cell)
 		local size = random:NextNumber(0.8, 1.5)
@@ -406,27 +459,22 @@ function DeepScene.PlantSeaBed(
 		end
 		local kelp = math.noise(x * 0.0042, z * 0.0042, 12.6)
 		local coral = math.noise(x * 0.005, z * 0.005, 84.1)
-		if kelp > 0.12 and roll < 0.85 then
-			plant(if roll < 0.55 then "KelpTall" else "KelpShort", hit, size * 1.25, true)
-		elseif coral > -0.05 then
-			-- A little garden: a big one with small ones round it.
-			plant(CORALS[random:NextInteger(1, #CORALS)], hit, size * 1.5, false)
-			for _ = 1, 3 do
-				local beside =
-					ground(x + random:NextNumber(-20, 20), z + random:NextNumber(-20, 20))
-				if beside and beside.Normal.Y > 0.7 then
-					plant(
-						CORALS[random:NextInteger(1, #CORALS)],
-						beside,
-						size * random:NextNumber(0.6, 1),
-						false
-					)
-				end
+		if kelp > 0.12 then
+			-- Taller the deeper in, with weed on the floor under it.
+			if roll < 0.62 then
+				plant("KelpTall", hit, size * math.min(0.5 + (kelp - 0.12) * 3, 1), true)
+			elseif roll < 0.9 then
+				plant("KelpShort", hit, size, true)
 			end
-		elseif roll < 0.5 then
+		elseif coral > -0.05 then
+			if gardens < 3 and roll < 0.5 then
+				gardens += 1
+				garden(hit, size * math.min(0.75 + (coral + 0.05) * 1.6, 1.25))
+			end
+		elseif roll < 0.18 then
 			plant("ReefRock", hit, size, false)
-		elseif roll < 0.7 then
-			plant("KelpShort", hit, size, true)
+		elseif roll < 0.42 then
+			plant("KelpShort", hit, size * 0.8, true)
 		end
 	end
 	-- A thread of bubbles here and there.

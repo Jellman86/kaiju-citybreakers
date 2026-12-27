@@ -4,6 +4,17 @@
 
 > **Since M8 the playable maps are generated.** `WorldPlan` lays out both Storm Island and The Deep from a seed when `Config.World.LivingIsland` is `true` (the default), so the captured feel-lab models below are no longer what players see. This workflow still works for landmarks and for capturing a hand-made place. To change Storm Island or The Deep, edit `src/shared/World/WorldPlan.luau`. See the 2026-12-23 entries in [DECISIONS.md](DECISIONS.md).
 
+## Changing the shape of the land
+
+The hills, reefs and craters are not drawn by formulas in the game. `tools/landform/sculpt.cpp` makes them: it lifts the ground where there should be mountains and lets rain run over it a few hundred times, which is what gives real ones their ridges and gullies. `island.inc`, `moon.inc` and `deep.inc` say where things go on each map. The game adds roads, towns, beaches and lairs on top (`WorldPlan.BaseHeight`).
+
+1. `lune run tools/landform/export.luau <data>` writes down what the land must leave room for: cities, towns, lairs, wild places and roads.
+2. `g++ -O3 -march=native -fopenmp -o sculpt tools/landform/sculpt.cpp && ./sculpt <data> island` (or `moon`, `deep`) shapes one map in about 20 seconds and draws pictures of it. Look at them next to photographs of real places before going on.
+3. `lune run tools/landform/pack.luau <data>` packs all three into `src/shared/World/Land/*.txt`.
+4. `lune run tools/landform/paint.luau <data>`, `python tools/landform/far.py …`, then `blender -b -P tools/landform/far_glb.py -- …` make the light copy that is drawn beyond where Roblox stops. Upload `Far.glb` and its pictures, put the new ids in a text file and run `far_table.py`. **Do this whenever the land, a road or a building moves,** or the old far land will stick out of the new ground.
+
+`python tools/landform/ground.py` makes the ground's pictures. Which goes where is in `TerrainSculptor.surfaceMaterial`.
+
 The playable environment is authored visually in Roblox Studio. `Workspace.KaijuFeelLab` owns roads, buildings, props, landmarks, tags, attributes, and destruction packages; `Workspace.Terrain` owns sculpted land and water. Rojo-managed scripts remain owned by `src/` and must not be edited in Studio.
 
 The canonical legacy feel-lab map sources (`Config.World.LivingIsland = false`) are:

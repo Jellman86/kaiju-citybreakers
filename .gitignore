@@ -24,6 +24,11 @@
 /exports/models/citykit/
 /exports/models/kaiju/
 /exports/models/props/
+/exports/models/far/
+/exports/models/ground/
+/exports/models/reef/
+/exports/models/trees/
+/exports/models/sky/DaySky*.png
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga

@@ -3,19 +3,10 @@
 -- Standalone Lune tests for the power stations the cities are planned with (WorldPlan).
 -- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/world_plan.luau
 
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
-local WorldPlan = luau.load(fs.readFile("src/shared/World/WorldPlan.luau"), {
-	debugName = "WorldPlan",
-	environment = {
-		Vector2 = roblox.Vector2,
-		Vector3 = roblox.Vector3,
-		CFrame = roblox.CFrame,
-	} :: { [string]: any },
-})()
+local WorldPlan = require("./support/plan")()
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())

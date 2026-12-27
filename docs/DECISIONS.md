@@ -820,3 +820,17 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** eight presses in three seconds is hard for a nine-year-old and not out of reach. Measure: presses reached and the share of holds that end in a wriggle, by device. If fewer than one in five get out on touch, ask for six.
 - **Hypothesis:** the others will shoot to free a friend once they are told how. Measure: the share of holds ended by a hit, in rounds with two or more commanders.
 - **Hypothesis:** the kaiju does not win more for it. Measure: wins by side, and vehicles lost to throws, against rounds before this. If it wins more than 60%, lengthen the rest of the hand first.
+
+## 2026-12-27 — The maps are shaped by rain and painted with photographs
+
+- **Basis:** the owner said the maps "look pretty bad", that the mountains are "not the right shape" and the sea bed is naff, and asked for pictures of real places as the guide. That was a fair description: every hill was a sum of smooth waves, and no real hill is.
+- **Places used as the measure,** next to screenshots from the same height: the Na Pali coast in Hawaii, Moorea, the Alps, Torres del Paine and Ngauruhoe for the island; the Apollo 15 and 17 sites and Tycho for the moon; coral reefs, kelp forests and black smokers for The Deep. Their pictures were looked at and are not in the game.
+- **Decision, shape:** the land is made before the game runs (`tools/landform`). The ground is lifted and rain cuts it, as in the stream power model geologists use. The game reads the finished heights, 1.4 MB for three maps.
+- **Decision, surface:** real photographs (CC0) through Roblox's own terrain materials. What lies where follows the ground: bare rock on ribs, soil, snow and scree in gullies, grass where it is gentle.
+- **Decision, distance:** Roblox stops drawing about 1,700 studs away on a tablet, less than half way across the island. A light copy of each map, with its towns, is always drawn behind. It is kept in a mesh whose box holds the whole map, which is what Roblox measures distance to. Found by testing, not documented, so it could change.
+- **What had to stay:** where cities, towns, roads, lairs and wild places are, and level ways out of each lair towards every city. A kaiju's walk to its first town is as long as it was.
+- **Lairs:** gaps in their walls used to widen upwards, which left four separate cones. They are now gorges with steep sides.
+- **Seen** in Studio at a middling graphics setting, close to an iPad's. No person has played on the new land and no real device has run it: n = 0.
+- **Hypothesis:** testers will say something about the place without being asked. Measure: unprompted remarks about how the map looks, good or bad, in the first round of each map.
+- **Hypothesis:** seeing the next city from a hill helps players find it. Measure: seconds from leaving one city to reaching the next, against rounds before this.
+- **Watch:** loading time and frames a second on an iPad and a phone. If a map takes more than 20 seconds to be ready, or a full city drops under 30 frames, thin the woods first and the reefs second.

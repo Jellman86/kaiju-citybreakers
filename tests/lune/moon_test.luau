@@ -9,8 +9,9 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
+local loadPlan = require("./support/plan")
+
 local Vector3 = roblox.Vector3
-local PLAN = "src/shared/World/WorldPlan.luau"
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -24,18 +25,7 @@ local function test(name: string, body: () -> ())
 	end
 end
 
-local function loadPlan(source: string): any
-	return luau.load(source, {
-		debugName = "WorldPlan",
-		environment = {
-			Vector2 = roblox.Vector2,
-			Vector3 = Vector3,
-			CFrame = roblox.CFrame,
-		} :: { [string]: any },
-	})()
-end
-
-local WorldPlan = loadPlan(fs.readFile(PLAN))
+local WorldPlan = loadPlan()
 local plan = WorldPlan.Get()
 local MOON = WorldPlan.Moon.id
 
@@ -135,12 +125,15 @@ end)
 test("the ground falls away from the middle on every side", function()
 	local origin = WorldPlan.Moon.originX
 	local function around(reach: number): number
-		local sum = 0
-		for turn = 1, 24 do
-			local angle = turn / 24 * math.pi * 2
-			sum += WorldPlan.BaseHeight(origin + math.cos(angle) * reach, math.sin(angle) * reach)
+		-- Mountains stand on some of it, so what counts is the lower half.
+		local heights = {}
+		for turn = 1, 48 do
+			local angle = turn / 48 * math.pi * 2
+			local x, z = origin + math.cos(angle) * reach, math.sin(angle) * reach
+			table.insert(heights, WorldPlan.BaseHeight(x, z))
 		end
-		return sum / 24
+		table.sort(heights)
+		return heights[12]
 	end
 	local near, mid, far = around(700), around(1400), around(2100)
 	assert(near > mid + 20 and mid > far + 20, `{near}, {mid}, {far}`)

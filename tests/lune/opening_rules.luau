@@ -91,15 +91,7 @@ test("somebody who has switched the card off is told straight away", function()
 end)
 
 test("no kaiju wakes so near a city that nothing would ever be held back", function()
-	local roblox = require("@lune/roblox")
-	local WorldPlan = luau.load(fs.readFile("src/shared/World/WorldPlan.luau"), {
-		debugName = "WorldPlan",
-		environment = {
-			Vector2 = roblox.Vector2,
-			Vector3 = roblox.Vector3,
-			CFrame = roblox.CFrame,
-		} :: { [string]: any },
-	})() :: any
+	local WorldPlan = require("./support/plan")()
 	for _, lair in WorldPlan.Lairs do
 		for _, city in WorldPlan.Get().cities do
 			local x, z = city.center.X - lair.center.X, city.center.Z - lair.center.Z

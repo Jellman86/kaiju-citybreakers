@@ -19,9 +19,15 @@ export type Definition = {
 	size: Vector3,
 	-- Drawn in its place for as long as it has no mesh of its own.
 	standIn: string?,
+	-- Which of ReplicatedStorage.PropSheets it wears, for only a sheet can cut a picture out.
+	-- It has the same picture as `texture`. Both sides of these are seen.
+	sheet: string?,
 }
 
-local PropKit = {}
+local PropKit = {
+	Trees = { "Broadleaf", "BroadleafWide", "Maple", "Pine", "PineTall", "Palm", "Bush" },
+	Woods = { "WoodLeaf", "WoodMixed", "WoodPine" },
+}
 
 local DEFINITIONS: { [string]: Definition } = {
 	Hatchback = {
@@ -90,25 +96,68 @@ local DEFINITIONS: { [string]: Definition } = {
 		texture = "rbxassetid://134412478979179",
 		size = Vector3.new(9, 8.275, 31.424),
 	},
+	-- The trees, as tall as they are in a forest: assets/blender/trees. Cards with a
+	-- picture of leaves on them, which is cut out along the edges of the leaves.
 	Broadleaf = {
-		mesh = "rbxassetid://96625328809801",
-		texture = "rbxassetid://87904335980323",
-		size = Vector3.new(19.4, 20, 16.97),
+		mesh = "rbxassetid://83106374978131",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(31.393, 37.394, 29.53),
+		sheet = "Leaves",
+	},
+	BroadleafWide = {
+		mesh = "rbxassetid://130757746855150",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(35.083, 32.938, 36.751),
+		sheet = "Leaves",
 	},
 	Maple = {
-		mesh = "rbxassetid://99685268874183",
-		texture = "rbxassetid://85445429920095",
-		size = Vector3.new(14.1, 19, 15.2),
+		mesh = "rbxassetid://114365862908542",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(23.082, 33.97, 26.742),
+		sheet = "Leaves",
 	},
 	Palm = {
-		mesh = "rbxassetid://85802540320324",
-		texture = "rbxassetid://70417289135198",
-		size = Vector3.new(17.263, 21, 17.323),
+		mesh = "rbxassetid://77675995470182",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(26.819, 38.907, 28.035),
+		sheet = "Leaves",
 	},
 	Pine = {
-		mesh = "rbxassetid://87062153773398",
-		texture = "rbxassetid://126411084876084",
-		size = Vector3.new(14.902, 17.883, 15),
+		mesh = "rbxassetid://78621533168974",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(24.05, 52.344, 25.836),
+		sheet = "Leaves",
+	},
+	PineTall = {
+		mesh = "rbxassetid://131683940876378",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(25.211, 64.74, 25.525),
+		sheet = "Leaves",
+	},
+	Bush = {
+		mesh = "rbxassetid://114343655951706",
+		texture = "rbxassetid://95712656426035",
+		size = Vector3.new(12.284, 12.185, 14.103),
+		sheet = "Leaves",
+	},
+	-- Seven or so of them seen from far away, two crossed pictures each.
+	WoodLeaf = {
+		mesh = "rbxassetid://114300453586697",
+		texture = "rbxassetid://89446439818044",
+		size = Vector3.new(73.923, 44, 76.052),
+		sheet = "FarTrees",
+	},
+	WoodMixed = {
+		mesh = "rbxassetid://135570017930576",
+		texture = "rbxassetid://89446439818044",
+		size = Vector3.new(67.808, 58, 59.173),
+		sheet = "FarTrees",
+	},
+	WoodPine = {
+		mesh = "rbxassetid://73445805126905",
+		texture = "rbxassetid://89446439818044",
+		size = Vector3.new(61.74, 66, 57.849),
+		sheet = "FarTrees",
 	},
 	-- Modelled in Blender: assets/blender/citykit/container.py.
 	Container = {
@@ -191,9 +240,10 @@ end
 -- All that the streets, yards and parks of a map are drawn with. What belongs to the
 -- other maps is not loaded, for the sake of an iPad's memory.
 function PropKit.NamesOn(mapId: string): { string }
-	local names = if mapId == "moon"
-		then { "Broadleaf", "Maple" }
-		else { "Broadleaf", "Maple", "Pine", "Palm" }
+	local names = if mapId == "moon" then { "Broadleaf", "Maple" } else table.clone(PropKit.Trees)
+	if mapId == "island" then
+		table.move(PropKit.Woods, 1, #PropKit.Woods, #names + 1, names)
+	end
 	for _, more in { CarryRules.CarsOn(mapId), PropKit.CargoOn(mapId) } do
 		table.move(more, 1, #more, #names + 1, names)
 	end
@@ -247,6 +297,14 @@ local function dress(part: MeshPart, name: string, definition: Definition)
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = false
+	if definition.sheet then
+		local sheets = ReplicatedStorage:FindFirstChild("PropSheets")
+		local sheet = sheets and sheets:FindFirstChild(definition.sheet)
+		if sheet then
+			sheet:Clone().Parent = part
+		end
+		part.DoubleSided = true
+	end
 	local source = if definition.standIn then moonSheet() else nil
 	if source then
 		local sheet = source:Clone()

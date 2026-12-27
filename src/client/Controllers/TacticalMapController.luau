@@ -176,7 +176,7 @@ local function moonAt(x: number, z: number): string
 	elseif reach < lair.rimRadius + 110 and WorldPlan.LairWall(lair, x, z) > 0.5 then
 		return "MoonRim"
 	end
-	return if WorldPlan.IsDarkSea(x, z) then "MoonDark" else "Moon"
+	return if WorldPlan.DarkSea(x, z) > 0.5 then "MoonDark" else "Moon"
 end
 
 local function groundAt(x: number, z: number): string?
@@ -199,14 +199,14 @@ local function groundAt(x: number, z: number): string?
 		end
 	end
 	local height = WorldPlan.BaseHeight(x, z)
-	if height > 235 then
+	if height > 340 and WorldPlan.IsSnowy(x, z) then
 		return "Peak"
-	elseif height > 82 then
+	elseif height > 105 then
 		return "Rock"
 	elseif coast < 55 then
 		return "Sand"
 	end
-	return if math.noise(x * 0.0026, z * 0.0026, 77.3) > 0.02 then "Wood" else "Grass"
+	return if WorldPlan.Woods(x, z) > 0.02 then "Wood" else "Grass"
 end
 
 local function piece(

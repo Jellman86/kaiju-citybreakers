@@ -28,6 +28,12 @@
       },
       "Props": {
         "$path": "src/world/Props.rbxm"
+      },
+      "Reef": {
+        "$path": "src/world/ReefMeshes.rbxmx"
+      },
+      "PropSheets": {
+        "$path": "src/sheets"
       }
     },
     "ServerStorage": {
@@ -72,6 +78,10 @@
       "KaijuFeelLab": {
         "$path": "src/world/KaijuFeelLab.rbxmx"
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "$path": "src/materials"
     },
     "SoundService": {
       "$properties": {

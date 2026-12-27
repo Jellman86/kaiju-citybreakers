@@ -51,15 +51,15 @@ local TREES: { [string]: Trees } = {
 		count = 96,
 		near = 122,
 		far = 262,
-		species = { "Broadleaf", "Pine", "Broadleaf", "Maple" },
-		scale = 1.9,
+		species = { "Broadleaf", "Pine", "BroadleafWide", "PineTall", "Maple" },
+		scale = 1,
 	},
 	MirrorLake = {
 		count = 26,
 		near = 76,
 		far = 150,
-		species = { "Broadleaf", "Pine" },
-		scale = 1.4,
+		species = { "BroadleafWide", "Pine", "Broadleaf" },
+		scale = 0.8,
 	},
 }
 
@@ -87,7 +87,7 @@ local function plantTrees(tools: Tools, place: WorldPlan.WildPlace, trees: Trees
 			local away = math.sqrt(random:NextNumber(trees.near ^ 2, trees.far ^ 2))
 			local at = place.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * away
 			local hit =
-				workspace:Raycast(Vector3.new(at.X, 420, at.Z), Vector3.new(0, -520, 0), params)
+				workspace:Raycast(Vector3.new(at.X, 660, at.Z), Vector3.new(0, -760, 0), params)
 			if not hit then
 				continue
 			end

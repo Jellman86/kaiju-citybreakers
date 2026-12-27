@@ -11,8 +11,8 @@ local MoonSky = {}
 -- It comes with every copy of Roblox.
 local BLACK = "rbxasset://textures/blackBkg_square.png"
 local PLANET_DISTANCE = 1800
--- Painted by assets/sky/planet.py. The planet fills nine tenths of it, its glow the rest.
-local PLANET = "rbxassetid://139196524885931"
+-- A photograph from space, made ready by assets/sky/planet.py. The planet fills nine tenths of it, its glow the rest.
+local PLANET = "rbxassetid://116865558258476"
 local PLANET_WIDTH = 2 * 262 / 0.9
 -- Away from the sun, so its lit side shows.
 local PLANET_WAY = SkySigns.Way(math.rad(21), math.rad(38))

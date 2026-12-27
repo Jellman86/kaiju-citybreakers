@@ -153,10 +153,46 @@ local function oldStones(build: Build)
 	end)
 end
 
+local ARCH_ROCKS = 11
 local function coralGardens(build: Build)
-	add(build, "CoralArch", CFrame.new(0, 0, -94), 1.6, true)
+	-- The sea has worn a way through an old head of rock, and everything grows on it.
+	for index = 0, ARCH_ROCKS do
+		local turn = math.pi * index / ARCH_ROCKS
+		local high = math.sin(turn)
+		add(
+			build,
+			"ReefRock",
+			CFrame.new(math.cos(turn) * 37, high * 52 - 7, -94 + (pick(index, 13) - 0.5) * 7)
+				* CFrame.Angles(0, 0, turn - math.pi / 2)
+				* CFrame.Angles(pick(index, 14) * 6, 0, 0),
+			(2.3 - high * 0.85) * (0.9 + pick(index, 15) * 0.25),
+			false
+		)
+	end
+	for index, spot in
+		{
+			{ "CoralFan", 1.5, 1.6 },
+			{ "CoralTable", 1.18, 1.3 },
+			{ "CoralBranch", 1.78, 1.5 },
+			{ "CoralTube", 2.12, 1.7 },
+			{ "CoralFan", 0.82, 1.3 },
+			{ "CoralBranch", 0.62, 1.2 },
+			{ "CoralBrain", 2.5, 1.3 },
+		} :: { { any } }
+	do
+		local turn = spot[2]
+		add(
+			build,
+			spot[1],
+			CFrame.new(math.cos(turn) * 43, math.sin(turn) * 57 - 7, -94)
+				* CFrame.Angles(0, 0, (turn - math.pi / 2) * 0.7)
+				* CFrame.Angles(0, index * 1.9, 0),
+			spot[3],
+			false
+		)
+	end
 	for _, side in { -1, 1 } do
-		pillar(build, CFrame.new(side * 32, 0, -94), 8, 26)
+		pillar(build, CFrame.new(side * 34, 0, -94), 13, 26)
 	end
 	scatter(40, 68, 126, 5, function(index, spot)
 		if awayFromLandmark(spot, 46) then
