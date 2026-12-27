@@ -40,6 +40,8 @@ local IMAGE = table.freeze({
 	jet = "rbxassetid://126649713654482",
 	shoot = "rbxassetid://118663989924054",
 	hold = "rbxassetid://111263537086940",
+	hide = "rbxassetid://96121636305335",
+	moon = "rbxassetid://112764789648618",
 })
 TutorialRules.Images = IMAGE
 
@@ -66,6 +68,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 				image = IMAGE.core,
 			},
 			{
+				title = "STAY HIDDEN",
+				short = "They only shoot what they see.",
+				text = "A ? over a gun or a tank means it is looking for you. A ! means it has seen you. Go slowly and keep buildings between you.",
+				image = IMAGE.hide,
+			},
+			{
 				title = "CALL YOUR PACK",
 				short = "They go for the guns.",
 				text = `{controls.brood} when you have {BroodContract.Cost} energy. Your little monsters attack guns, tanks and commanders.`,
@@ -75,7 +83,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 				title = "USE YOUR POWERS",
 				short = "Aim at what you want to hit.",
 				text = `Aim at a target, then {if input == "Touch"
-					then "tap BEAM or ROCKS"
+					then "tap BEAM, ROCKS or LEAP"
 					else GuideRules.LowerFirst(controls.special)} for your big attack. {controls.charge} to charge through a street.`,
 				image = IMAGE.beam,
 			},
@@ -123,6 +131,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			short = "Keep one core standing.",
 			text = "Your power station holds up your shield, so guard it. Beat the kaiju, or keep a core standing until time runs out.",
 			image = IMAGE.hold,
+		},
+		{
+			title = "ON THE MOON",
+			short = "Everything is light.",
+			text = "You jump high and fall slowly. The kaiju can leap over a whole city. Hit it with a tether gunship's cable to pull it down!",
+			image = IMAGE.moon,
 		},
 		{
 			title = "TOTAL DESTRUCTION",

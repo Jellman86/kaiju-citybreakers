@@ -1468,6 +1468,37 @@ function BuildingKit.BuildSilhouette(plan: BuildingPlan): Built
 	return { model = builder.model, parts = builder.parts, core = builder.core }
 end
 
+-- What sticks out of a wreck on the moon: broken bits of a round white shell with the
+-- city's colour round them. Nothing there was made of brick.
+local function shellShards(builder: Builder, random: Random, count: number)
+	local size = builder.size
+	for _ = 1, count do
+		local frame = CFrame.new(
+			random:NextNumber(-0.32, 0.32) * size.X,
+			random:NextNumber(-1, 1),
+			random:NextNumber(-0.32, 0.32) * size.Z
+		) * CFrame.Angles(0, random:NextNumber(0, 6.28), random:NextNumber(-0.35, 0.35)) * CFrame.Angles(
+			-random:NextNumber(0.1, 0.8),
+			0,
+			0
+		)
+		local wide = random:NextNumber(7, 12)
+		-- Three plates, each leaning in a little more than the last, read as a curve.
+		for step = 1, 3 do
+			local tall = 5.6 - step * 0.6
+			frame *= CFrame.new(0, tall / 2, 0)
+			box(
+				builder,
+				Vector3.new(wide * (1.1 - step * 0.16), tall, 1),
+				frame,
+				if step == 2 then builder.accent else rgb(214, 212, 208),
+				Material.SmoothPlastic
+			)
+			frame *= CFrame.new(0, tall / 2 - 0.2, 0) * CFrame.Angles(0.42, 0, 0)
+		end
+	end
+end
+
 -- Slumped slabs, steel and dust-coloured spoil in the building's own colours.
 -- From far off only a few big slabs, so that a flattened city is a field of ruins and not
 -- of clean tarmac.
@@ -1480,6 +1511,8 @@ function BuildingKit.BuildRubble(plan: BuildingPlan, isFar: boolean?): Built
 		then math.clamp(math.floor(size.X * size.Z / 420), 2, 4)
 		else math.clamp(math.floor(size.X * size.Z / 130), 6, 16)
 	local broad = if isFar then 1.9 else 1
+	local isMoon = WorldPlan.IsMoon(builder.origin.X)
+	local dust = if isMoon then rgb(120, 121, 130) else rgb(128, 122, 114)
 	for index = 1, count do
 		local ring = math.sqrt(random:NextNumber())
 		local angle = random:NextNumber(0, math.pi * 2)
@@ -1488,7 +1521,7 @@ function BuildingKit.BuildRubble(plan: BuildingPlan, isFar: boolean?): Built
 		local height = pile * (1.15 - ring) * random:NextNumber(0.5, 1.1) + 1.5
 		local slab =
 			Vector3.new(random:NextNumber(5, 14) * broad, height, random:NextNumber(5, 13) * broad)
-		local dusty = builder.wall.color:Lerp(rgb(128, 122, 114), random:NextNumber(0.25, 0.7))
+		local dusty = builder.wall.color:Lerp(dust, random:NextNumber(0.25, 0.7))
 		box(
 			builder,
 			slab,
@@ -1507,7 +1540,9 @@ function BuildingKit.BuildRubble(plan: BuildingPlan, isFar: boolean?): Built
 	end
 	-- A few lengths of the real wall stick out, so the wreck still reads as the
 	-- building it was. Panels are one-sided, hence the slab behind each.
-	if not CYLINDRICAL[plan.kind] and string.sub(plan.kind, 1, 4) ~= "Core" then
+	if isMoon then
+		shellShards(builder, random, if size.Y > 40 then 4 elseif size.Y > 24 then 3 else 2)
+	elseif not CYLINDRICAL[plan.kind] and string.sub(plan.kind, 1, 4) ~= "Core" then
 		local family = SILHOUETTE_FAMILY[plan.kind]
 			or if plan.kind == "House" or plan.kind == "Barn"
 				then "Siding"
@@ -1553,8 +1588,8 @@ function BuildingKit.BuildRubble(plan: BuildingPlan, isFar: boolean?): Built
 				random:NextNumber(-0.4, 0.4) * size.Z
 			)
 				* CFrame.Angles(random:NextNumber(-0.9, 0.9), 0, random:NextNumber(-0.9, 0.9)),
-			rgb(108, 74, 60),
-			Material.CorrodedMetal
+			if isMoon then rgb(142, 146, 158) else rgb(108, 74, 60),
+			if isMoon then Material.Metal else Material.CorrodedMetal
 		)
 	end
 	return { model = builder.model, parts = builder.parts, core = builder.core }
