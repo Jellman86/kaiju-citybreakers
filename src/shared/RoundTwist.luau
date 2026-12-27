@@ -183,6 +183,9 @@ RoundTwist.FlightPoints = 1
 RoundTwist.FlightPointsMost = 250
 -- GIANT CARS: how much bigger one is drawn, and what it does as so many times the usual.
 RoundTwist.GiantCar = table.freeze({ size = 2.4, splash = 2, damage = 1.4, structures = 6 })
+-- And the computer waits this much of its usual time between two cars, or a commander would
+-- hardly notice what kind of round it is.
+RoundTwist.GiantCarWait = 0.4
 -- THE BIG ONE. Most of the surprises suit the kaiju: it starts evolved, with a double pack
 -- and buildings that explode. So commanders start with more, see further in the dark than on
 -- an ordinary night, and have a little less kaiju to bring down.

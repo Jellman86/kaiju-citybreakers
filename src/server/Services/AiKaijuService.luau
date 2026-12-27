@@ -33,6 +33,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Refuges = require(script.Parent.Parent.World.Refuges)
 local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -1887,7 +1888,10 @@ function AiKaijuService:_throwCar(
 	if facing.Magnitude > 0.1 then
 		self._facing = facing.Unit
 	end
-	self._nextCarAt = now + CarryRules.AiCooldownSeconds * self._random:NextNumber(0.85, 1.3)
+	self._nextCarAt = now
+		+ CarryRules.AiCooldownSeconds
+			* self._random:NextNumber(0.85, 1.3)
+			* (if RoundTwist.Is(RoundTwist.GiantCars) then RoundTwist.GiantCarWait else 1)
 	local kinds = CarryRules.CarsOn(WorldPlan.RegionAt(car.X).id)
 	local kind = kinds[self._random:NextInteger(1, #kinds)]
 	self._busyUntil = now + self._combatService:AiCar(body.model, body.root, car, kind, getAim)
