@@ -805,3 +805,18 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Waiting for the owner:** anything a player keeps between visits (levels, colours, titles). It needs saved data, which the project rules out until the owner says otherwise. Badges, which are made on the owner's account.
 - **Provisional:** night sight 0.55; meteors every 15 seconds, 40 energy or 100 points each; head start 140 energy and 250 points; rampage speed 1.3 and strength 1.7. In a solo round with a script playing, gold paid 12 energy where a plain round paid 6, a pack had 8 where it had 4, and one blow in BOOM TOWN took four buildings.
 - **Hypothesis:** H27 in [RESEARCH.md](RESEARCH.md). n = 0.
+
+## 2026-12-27 — The kaiju's car button takes almost anything
+
+- **Basis:** the owner's child said there is not much to do as the kaiju, and testers like throwing cars best. The owner likes players being thrown across the city. That more things to throw answers the first is a hypothesis (H28 in [RESEARCH.md](RESEARCH.md)). n = 0: nobody has played it, and it has not been run in Studio by whoever wrote it. The rules are tested (`tests/lune/grab_rules.luau`).
+- **One button and no new one to learn.** It takes the best thing in reach by the same score as cars, with a head start in studs for what is more fun to throw: 18 for a commander, 12 for a vehicle, none for a car. A building is only taken when there is nothing else.
+- **The server decides.** Cars are still drawn on each player's own device and checked as before. Everything else is real, so the device only names it, and the server looks it up and checks role, reach, state and cooldown.
+- **One way out.** Every hold ends in one function (`GrabService._letGo`), whatever ended it, so that nobody can be left fixed in the air or without control of their own body.
+- **Provisional numbers,** all in `GrabRules`: held for 3 seconds; freed by 8 presses, by 120 damage or by one hit from somebody else on the fist or a weak spot; 20 seconds before the same commander or vehicle can be taken again, 5 after appearing; the hand rests 8 seconds after a tank, a helicopter or a commander and 5 after the rest, counted from picking up, as with cars; reach upwards 78 studs for what flies; no tanks before the first evolution.
+- **What a throw is worth:** a car has a splash of 24 and does 15; a buggy 25 and 16, a lump 26 and 17, a helicopter 28 and 19, a tank 30 and 22. A lump also costs the building it came from one ordinary smash.
+- **The computer does it seldom:** to whoever has stayed within 54 studs for 2 seconds, at most once in 25. It roars and marks the spot 1.5 seconds before it closes its hand, misses anybody who is 16 studs from there by then, and holds for 1.5 seconds.
+- **Left alone:** gunners, commanders on a hub's free helicopter or buggy, and anybody with a solid roof within 12 studs above them. Drivers cannot fire from the fist; commanders on foot can.
+- **Hypothesis:** seeing the world from the fist is the fun of it. Measure: ask whoever was grabbed what happened, and whether they want it to happen again.
+- **Hypothesis:** eight presses in three seconds is hard for a nine-year-old and not out of reach. Measure: presses reached and the share of holds that end in a wriggle, by device. If fewer than one in five get out on touch, ask for six.
+- **Hypothesis:** the others will shoot to free a friend once they are told how. Measure: the share of holds ended by a hit, in rounds with two or more commanders.
+- **Hypothesis:** the kaiju does not win more for it. Measure: wins by side, and vehicles lost to throws, against rounds before this. If it wins more than 60%, lengthen the rest of the hand first.

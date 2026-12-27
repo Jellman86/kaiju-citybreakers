@@ -14,6 +14,7 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -25,6 +26,7 @@ local SLOT_COUNT = 6
 -- What the evolution takes up between the third and the fourth.
 local MIDDLE = 168
 local HEIGHT = 128
+local NAME_SIZE = 22
 
 local player = Players.LocalPlayer
 
@@ -81,7 +83,7 @@ local function buildSlot(parent: Frame, index: number): Slot
 	name.Position = UDim2.fromScale(0.5, 1)
 	name.Size = UDim2.new(1, -2, 0, 32)
 	name.FontFace = Look.Face.Shout
-	name.TextSize = 22
+	name.TextSize = NAME_SIZE
 	name.TextColor3 = C.Bone
 	name.ZIndex = 3
 	name.Parent = box
@@ -118,9 +120,10 @@ function AbilityBarController:_refresh()
 		end
 		slot.key.Set(ActionPad.KeyFor(ability.id, gamepad))
 		local style = ActionLook.Get(ability.id, kind)
-		if style and slot.id ~= ability.id .. kind.id then
-			slot.id = ability.id .. kind.id
-			Look.SetIcon(slot.icon, style.icon)
+		local icon = ability.icon or (if style then style.icon else nil)
+		if icon and slot.id ~= icon then
+			slot.id = icon
+			Look.SetIcon(slot.icon, icon)
 		end
 		local waiting = ability.wait > 0
 		local idle = waiting or ability.problem ~= nil
@@ -128,6 +131,10 @@ function AbilityBarController:_refresh()
 			then string.format("%.1f", ability.wait)
 			elseif ability.problem then ability.problem
 			else string.upper(ability.label)
+		if ability.icon then
+			-- HELICOPTER is the longest of what a hand can take.
+			LocaleFit.SetTextSize(slot.name, if #slot.name.Text > 9 then 19 else NAME_SIZE)
+		end
 		slot.name.TextColor3 = if idle then C.Ash else C.Bone
 		slot.icon.ImageColor3 = if idle then C.Ash else C.Bone
 		local color = if style then style.color else C.Orange

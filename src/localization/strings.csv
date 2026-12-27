@@ -1307,7 +1307,7 @@ KELUAR DULU","街を修理
 ,SMASH!,,Rampage chain word 1,¡GOLPE!,PANCADA!,BOUM !,RUMMS!,BOTTA!,ŁUP!,GÜM!,HANTAM!,ドカン!,쾅!
 ,WRECKER!,,Rampage chain word 2,¡DEMOLEDOR!,DEMOLIDOR!,DÉMOLISSEUR !,ABRISSPROFI!,DEMOLITORE!,DEMOLKA!,YIKICI!,PENGHANCUR!,壊し屋!,파괴왕!
 ,RAMPAGE!,,Rampage chain word 3,¡FURIA!,FÚRIA!,FUREUR !,RASEREI!,FURIA!,SZAŁ!,ÇILGINLIK!,MENGAMUK!,大暴れ!,대폭주!
-,THROW {1:int} CARS,,Kaiju challenge,LANZA {1:int} COCHES,ARREMESSE {1:int} CARROS,LANCE {1:int} VOITURES,WIRF {1:int} AUTOS,LANCIA {1:int} AUTO,RZUĆ {1:int} AUTAMI,{1:int} ARABA FIRLAT,LEMPAR {1:int} MOBIL,車を{1:int}台投げよう,자동차 {1:int}대 던지기
+,THROW {1:int} THINGS,,Kaiju challenge,LANZA {1:int} COSAS,ARREMESSE {1:int} COISAS,LANCE {1:int} OBJETS,WIRF {1:int} DINGE,LANCIA {1:int} COSE,RZUĆ {1:int} RZECZAMI,{1:int} ŞEY FIRLAT,LEMPAR {1:int} BENDA,ものを{1:int}つ投げよう,물건 {1:int}개 던지기
 ,"Pick one up, aim and throw. It has to hit something!",,Kaiju challenge,"Coge uno, apunta y lánzalo. ¡Tiene que darle a algo!","Pegue um, mire e arremesse. Tem que acertar alguma coisa!","Prends-en une, vise et lance. Il faut toucher quelque chose !","Heb eins auf, ziel und wirf. Es muss etwas treffen!","Prendine una, mira e lancia. Deve colpire qualcosa!","Podnieś jedno, wyceluj i rzuć. Musi w coś trafić!","Birini kaldır, nişan al ve fırlat. Bir şeye çarpması lazım!","Angkat satu, bidik, lalu lempar. Harus kena sesuatu!",持ち上げて、ねらって投げよう。何かに当てないとダメ!,하나 들고 겨눠서 던지세요. 뭔가에 맞아야 해요!
 ,SMASH {1:int} GUNS,,Kaiju challenge,DESTROZA {1:int} CAÑONES,DESTRUA {1:int} CANHÕES,ÉCRASE {1:int} CANONS,ZERSTÖRE {1:int} GESCHÜTZE,DISTRUGGI {1:int} CANNONI,ZNISZCZ DZIAŁA: {1:int},{1:int} TOP PARÇALA,HANCURKAN {1:int} MERIAM,砲台を{1:int}基壊そう,포탑 {1:int}개 부수기
 ,Any guns will do. They started it.,,Kaiju challenge,Vale cualquiera. Empezaron ellos.,Qualquer um serve. Foram eles que começaram.,N'importe lesquels. C'est eux qui ont commencé.,Egal welche. Die haben angefangen.,Vanno bene tutti. Hanno iniziato loro.,Mogą być dowolne. To one zaczęły.,Hangisi olursa olsun. Önce onlar başlattı.,Yang mana saja boleh. Mereka yang mulai duluan.,どれでもOK。先に始めたのは向こうだ。,아무거나 좋아요. 쟤네가 먼저 시작했거든요.
@@ -1443,8 +1443,8 @@ KELUAR DULU","街を修理
 ,GUN BROKEN,,Results card; under a 1,CAÑÓN DESTROZADO,CANHÃO DESTRUÍDO,CANON CASSÉ,GESCHÜTZ ZERSTÖRT,CANNONE DISTRUTTO,ZNISZCZONE DZIAŁO,PARÇALANAN TOP,MERIAM HANCUR,壊した砲台,부순 포탑
 ,VEHICLES WRECKED,,"Results card; tanks, helicopters and buggies",VEHÍCULOS DESTROZADOS,VEÍCULOS DESTRUÍDOS,VÉHICULES DÉTRUITS,FAHRZEUGE ZERLEGT,VEICOLI DISTRUTTI,ROZBITE POJAZDY,PARÇALANAN ARAÇ,KENDARAAN HANCUR,壊した乗り物,부순 탈것
 ,VEHICLE WRECKED,,Results card; under a 1,VEHÍCULO DESTROZADO,VEÍCULO DESTRUÍDO,VÉHICULE DÉTRUIT,FAHRZEUG ZERLEGT,VEICOLO DISTRUTTO,ROZBITY POJAZD,PARÇALANAN ARAÇ,KENDARAAN HANCUR,壊した乗り物,부순 탈것
-,CARS THROWN,,Results card; under a number,COCHES LANZADOS,CARROS ARREMESSADOS,VOITURES LANCÉES,AUTOS GEWORFEN,AUTO LANCIATE,RZUCONE AUTA,FIRLATILAN ARABA,MOBIL DILEMPAR,投げた車,던진 자동차
-,CAR THROWN,,Results card; under a 1,COCHE LANZADO,CARRO ARREMESSADO,VOITURE LANCÉE,AUTO GEWORFEN,AUTO LANCIATA,RZUCONE AUTO,FIRLATILAN ARABA,MOBIL DILEMPAR,投げた車,던진 자동차
+,THINGS THROWN,,"Results card; under a number: cars, tanks, commanders",COSAS LANZADAS,COISAS ARREMESSADAS,OBJETS LANCÉS,DINGE GEWORFEN,COSE LANCIATE,RZUCONE RZECZY,FIRLATILAN ŞEY,BENDA DILEMPAR,投げたもの,던진 것
+,THING THROWN,,Results card; under a 1,COSA LANZADA,COISA ARREMESSADA,OBJET LANCÉ,DING GEWORFEN,COSA LANCIATA,RZUCONA RZECZ,FIRLATILAN ŞEY,BENDA DILEMPAR,投げたもの,던진 것
 ,LONGEST CHAIN,,Results card; the most things broken in a row,CADENA MÁS LARGA,MAIOR SEQUÊNCIA,PLUS LONGUE CHAÎNE,LÄNGSTE KETTE,CATENA PIÙ LUNGA,NAJDŁUŻSZA SERIA,EN UZUN ZİNCİR,RANTAI TERPANJANG,最多の連続破壊,최다 연속 파괴
 ,COMMANDERS SENT FLYING,,Results card; under a number,COMANDANTES POR LOS AIRES,COMANDANTES PELOS ARES,COMMANDANTS ENVOYÉS EN L'AIR,KOMMANDANTEN WEGGESCHLEUDERT,COMANDANTI FATTI VOLARE,DOWÓDCY WYSTRZELENI W GÓRĘ,UÇURULAN KOMUTAN,KOMANDAN TERPENTAL,吹っ飛ばした司令官,날려 보낸 지휘관
 ,COMMANDER SENT FLYING,,Results card; under a 1,COMANDANTE POR LOS AIRES,COMANDANTE PELOS ARES,COMMANDANT ENVOYÉ EN L'AIR,KOMMANDANT WEGGESCHLEUDERT,COMANDANTE FATTO VOLARE,DOWÓDCA WYSTRZELONY W GÓRĘ,UÇURULAN KOMUTAN,KOMANDAN TERPENTAL,吹っ飛ばした司令官,날려 보낸 지휘관
@@ -1547,3 +1547,11 @@ KELUAR DULU","街を修理
 ,CITY CRUSHER,,Title for a kaiju: cities beaten,APLASTACIUDADES,ESMAGADOR DE CIDADES,BROYEUR DE VILLES,STADTZERMALMER,SCHIACCIACITTÀ,MIAŻDŻYCIEL MIAST,ŞEHİR EZEN,PENGHANCUR KOTA,街つぶし,도시 파괴자
 ,FULLY GROWN,,Title for a kaiju: every evolution,CRECIDO DEL TODO,TOTALMENTE CRESCIDO,GÉANT ADULTE,AUSGEWACHSEN,CRESCIUTO AL MASSIMO,W PEŁNI WYROŚNIĘTY,TAM BÜYÜMÜŞ,SUDAH BESAR PENUH,最終形態,완전 성장
 ,HUMAN CANNONBALL,,Title for a commander: a very long flight,BALA HUMANA,BALA HUMANA,HOMME-CANON,KANONENKUGEL,PALLA DI CANNONE,LUDZKI POCISK,İNSAN GÜLLESİ,PELURU MANUSIA,人間大砲,인간 대포알
+,NONE NEAR,,Under the kaiju's grab button; nothing to pick up here,NADA CERCA,NADA PERTO,RIEN DE PROCHE,NICHTS DA,NULLA VICINO,NIC W POBLIŻU,YAKINDA YOK,TIDAK ADA,近くになし,주변에 없음
+,COMMANDER,,Kaiju button; pick up a player on foot,COMANDANTE,COMANDANTE,COMMANDANT,KOMMANDANT,COMANDANTE,DOWÓDCA,KOMUTAN,KOMANDAN,司令官,사령관
+,BUILDING,,Kaiju button; tear a lump out of the building in front,EDIFICIO,PRÉDIO,IMMEUBLE,GEBÄUDE,EDIFICIO,BUDYNEK,BİNA,GEDUNG,ビル,건물
+,GRABBED!,,Big words for a commander in the kaiju's fist,¡TE ATRAPÓ!,ELE PEGOU VOCÊ!,IL TE TIENT !,GEPACKT!,TI HA PRESO!,MA CIĘ!,YAKALANDIN!,TERTANGKAP!,つかまった！,잡혔어요!
+,JUMP TO WRIGGLE FREE,,Under GRABBED!; press jump again and again,SALTA PARA SOLTARTE,PULE PARA ESCAPAR,SAUTE POUR TE LIBÉRER,"SPRING, UM FREIZUKOMMEN",SALTA PER LIBERARTI,"SKACZ, ABY SIĘ UWOLNIĆ",KURTULMAK İÇİN ZIPLA,LOMPAT UNTUK LEPAS,ジャンプでぬけ出そう,점프해서 빠져나오세요
+,FREE!,,Big words for a commander who has got out of the fist,¡LIBRE!,LIVRE!,LIBRE !,FREI!,LIBERTÀ!,WOLNOŚĆ!,KURTULDUN!,BEBAS!,ぬけ出した！,탈출했어요!
+,{1} IS GRABBED! SHOOT ITS FIST!,,SAM IS GRABBED! SHOOT ITS FIST!,¡TIENE A {1}! ¡DISPARA AL PUÑO!,PEGOU {1}! ATIRE NO PUNHO!,IL TIENT {1} ! TIRE SUR SON POING !,ER HAT {1}! SCHIESS AUF DIE FAUST!,HA PRESO {1}! SPARA AL PUGNO!,MA GRACZA {1}! STRZELAJ W PIĘŚĆ!,{1} YAKALANDI! YUMRUĞA ATEŞ ET!,{1} TERTANGKAP! TEMBAK TINJUNYA!,{1} がつかまった！こぶしを撃て！,{1} 님이 잡혔어요! 주먹을 쏘세요!
+,THEY GOT AWAY!,,To the kaiju; somebody got out of its fist,¡SE ESCAPÓ!,ESCAPOU!,ÉVASION !,ENTWISCHT!,TI È SFUGGITO!,UCIECZKA!,KAÇTI!,DIA LOLOS!,にげられた！,도망쳤어요!

@@ -30,6 +30,8 @@ local MoonService = require(script.Services.MoonService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local GrabService = require(script.Services.GrabService)
 local HipSway = require(ReplicatedStorage.Shared.HipSway)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -89,6 +91,7 @@ end
 
 local roundStateRemote = getOrCreateRemoteEvent("RoundState")
 local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
+local grabWriggleRemote = getOrCreateRemoteEvent(GrabRules.RemoteName)
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
 local abilityEffectRemote = getOrCreateRemoteEvent("AbilityEffect")
 local destructionStateRemote = getOrCreateRemoteEvent("DestructionState")
@@ -133,6 +136,7 @@ local aiKaijuService: any = nil
 local broodService: any = nil
 local enemyService: any = nil
 local combatService: any = nil
+local grabService: any = nil
 local rampageService: any = nil
 local powerService: any = nil
 local remoteRateLimiter = RateLimiter.new()
@@ -355,8 +359,11 @@ transportService:SetToughnessProvider(vehicleToughness)
 transportService:SetRespawnMultiplierProvider(function()
 	return if cityCoreService:IsPerkActive(CityCoreContract.Perk.AirSortieBoost) then 0.5 else 1.0
 end)
--- Out of whatever gun or vehicle they are in.
+-- Out of whatever gun or vehicle they are in, and out of the kaiju's fist before that.
 local function releaseControls(player: Player)
+	if grabService then
+		grabService:ReleasePlayer(player)
+	end
 	if turretService then
 		turretService:ReleasePlayerPilot(player)
 	end
@@ -657,6 +664,12 @@ rampageService = RampageService.new({
 	broodService = broodService,
 })
 combatService:SetRampageService(rampageService)
+grabService = GrabService.new(grabWriggleRemote, roundService, combatService, enemyService)
+combatService:SetGrabService(grabService)
+aiKaijuService:SetGrabService(grabService)
+weakSpotService:SetStruckCallback(function(player, body, isSpot, hit)
+	grabService:NoteStruck(player, body, isSpot, hit)
+end)
 enemyService:SetDefeatedCallback(function(model, attacker)
 	rampageService:NoteRobot(model, attacker)
 end)
@@ -684,6 +697,8 @@ local function evolve(evolutionId: string)
 	end
 	local character = KaijuLocator.Character()
 	if character then
+		-- Nobody goes through that in its fist.
+		grabService:LetGo(character)
 		KaijuRig.Grow(character, economyService:GetEvolutions())
 		-- It roars as it grows.
 		noise(character:GetPivot().Position, Config.Perception.HearRoar)
@@ -842,6 +857,8 @@ roundService:SetHooks({
 		return soloNotice
 	end,
 	onActiveEnd = function()
+		-- First of all, while whoever is in the fist is still where they were.
+		grabService:Clear()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
 		powerService:Clear()
@@ -1093,6 +1110,7 @@ rampageService:Start()
 powerService:Start()
 twistService:Start()
 combatService:Start()
+grabService:Start()
 aiKaijuService:Start()
 task.spawn(function()
 	for index, kind in KaijuRoster.Order do
@@ -1149,6 +1167,7 @@ game:BindToClose(function()
 	powerService:Stop()
 	twistService:Stop()
 	aiKaijuService:Stop()
+	grabService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()
 	airstrikeService:Stop()

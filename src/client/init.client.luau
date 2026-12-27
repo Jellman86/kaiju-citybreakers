@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local HipSway = require(ReplicatedStorage.Shared.HipSway)
 
 local ActionPad = require(script.ActionPad)
@@ -32,6 +33,7 @@ local EvolutionController = require(script.Controllers.EvolutionController)
 local FlockController = require(script.Controllers.FlockController)
 local FloodController = require(script.Controllers.FloodController)
 local MoonController = require(script.Controllers.MoonController)
+local GrabController = require(script.Controllers.GrabController)
 local GuideController = require(script.Controllers.GuideController)
 local HatchlingController = require(script.Controllers.HatchlingController)
 local HudController = require(script.Controllers.HudController)
@@ -101,6 +103,7 @@ local unitActionRemote = remotes:WaitForChild("UnitAction") :: RemoteEvent
 local watchRemote = remotes:WaitForChild("WatchBattle") :: RemoteEvent
 local weakSpotRemote = remotes:WaitForChild("WeakSpot") :: RemoteEvent
 local floodRemote = remotes:WaitForChild("Flood") :: RemoteEvent
+local grabWriggleRemote = remotes:WaitForChild(GrabRules.RemoteName) :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
 local hudController = HudController.new(roundController)
@@ -146,6 +149,8 @@ local awarenessController = AwarenessController.new()
 local abilityBarController = AbilityBarController.new(combatController)
 local vehicleController = VehicleController.new(vehicleControlRemote, aimController)
 local kaijuIntelController = KaijuIntelController.new(roundController)
+local grabController =
+	GrabController.new(grabWriggleRemote, abilityResultRemote, kaijuIntelController)
 local mobilityVehicleController =
 	MobilityVehicleController.new(mobilityControlRemote, kaijuIntelController)
 local coreShieldController = CoreShieldController.new(roundController, kaijuIntelController)
@@ -226,6 +231,7 @@ awarenessController:Start()
 abilityBarController:Start()
 vehicleController:Start()
 kaijuIntelController:Start()
+grabController:Start()
 coreShieldController:Start()
 unitShopController:Start()
 weakSpotController:Start()

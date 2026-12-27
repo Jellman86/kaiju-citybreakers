@@ -39,6 +39,8 @@ LaunchRules.Kinds = table.freeze({
 	-- Hung in the air, then dashed down: most of the way back up again.
 	Lift = { out = 72, up = 150, hurtOut = 42, hurtUp = 62 },
 	Boulder = { out = 96, up = 124, hurtOut = 52, hurtUp = 68 },
+	-- Out of its hand, from up beside its head: the furthest anybody goes.
+	Throw = { out = 158, up = 98, hurtOut = 70, hurtUp = 64 },
 	-- The ground itself jumps.
 	Quake = { out = 58, up = 156, hurtOut = 26, hurtUp = 84 },
 	-- Walked into. It only sends somebody flying if it finishes them.

@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -195,6 +196,8 @@ local function fly(dt: number)
 		or not root
 		or not pad
 		or character:GetAttribute(LaunchRules.TumbleAttribute)
+		-- Nor out of a kaiju's fist.
+		or character:GetAttribute(GrabRules.Attribute.HeldBy) ~= nil
 	then
 		burning = false
 		return

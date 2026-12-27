@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
@@ -410,7 +411,10 @@ function TransportService:_handleControl(player: Player, payload: any)
 		return
 	end
 	if payload.action == "exit" then
-		self:_releaseDriver(record, false)
+		-- Nobody climbs out of a kaiju's fist, or in mid-throw. They wriggle (GrabService).
+		if not GrabTarget.IsTaken(record.model) then
+			self:_releaseDriver(record, false)
+		end
 		return
 	end
 	if os.clock() < record.stunnedUntil then

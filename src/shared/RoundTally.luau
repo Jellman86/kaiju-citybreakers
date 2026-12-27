@@ -63,12 +63,13 @@ RoundTally.Stats = table.freeze({
 			many = "VEHICLES WRECKED",
 		},
 		{
+			-- And whatever else it picks up and throws.
 			id = "Cars",
 			icon = "Car",
 			normal = 5,
 			least = 1,
-			one = "CAR THROWN",
-			many = "CARS THROWN",
+			one = "THING THROWN",
+			many = "THINGS THROWN",
 		},
 		{
 			id = "Chain",

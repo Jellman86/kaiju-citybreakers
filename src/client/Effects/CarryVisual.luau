@@ -1,7 +1,8 @@
 --!strict
 
 -- A car in a kaiju's hand: up off the street, held beside its head, and through the
--- air to wherever the server says it comes down. Everybody draws their own.
+-- air to wherever the server says it comes down. Everybody draws their own. A lump of a
+-- building goes the same way and is drawn by LumpVisual.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,9 +16,12 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CrumpleRules = require(ReplicatedStorage.Shared.CrumpleRules)
 local CrumpleVisual = require(script.Parent.CrumpleVisual)
 local DustPool = require(script.Parent.DustPool)
+local Fist = require(script.Parent.Fist)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LumpVisual = require(script.Parent.LumpVisual)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local Sfx = require(script.Parent.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -27,8 +31,6 @@ local CarryVisual = {}
 -- Larger than life once it is off the ground: its fist is twice as long as a car, and
 -- a car no bigger than its knuckles is lost up there.
 local IN_HAND = 1.75
--- How deep it sits in the fist, as a share of the height of the fist.
-local GRIP = 0.32
 -- Out of the hands and on to the curve it flies along.
 local RELEASE_SECONDS = 0.12
 local WRECK_SECONDS = 7
@@ -49,35 +51,6 @@ groundParams.IgnoreWater = false
 local function rootOf(character: Model): BasePart?
 	local root = character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
-end
-
--- The biggest thing the body wears on its right hand: the fist.
-local function fistOf(character: Model): BasePart?
-	local hand = character:FindFirstChild("RightHand")
-	local fist: BasePart?, most = nil, 0
-	for _, joint in character:GetDescendants() do
-		if joint:IsA("Motor6D") and joint.Part0 == hand and joint.Part1 then
-			local size = joint.Part1.Size
-			local volume = size.X * size.Y * size.Z
-			if volume > most then
-				fist, most = joint.Part1, volume
-			end
-		end
-	end
-	return fist
-end
-
--- Across the body, nose outwards, on top of the fist.
-local function restOn(character: Model, root: BasePart, fist: BasePart?, height: number): CFrame
-	local at = (root.CFrame * CFrame.new(CarryRules.Hand * KaijuForm.Of(character).scale)).Position
-	if fist and fist.Parent then
-		local half = fist.Size / 2
-		local up = math.abs(fist.CFrame.RightVector.Y) * half.X
-			+ math.abs(fist.CFrame.UpVector.Y) * half.Y
-			+ math.abs(fist.CFrame.LookVector.Y) * half.Z
-		at = fist.Position + Vector3.new(0, up * (1 - GRIP) + height / 2, 0)
-	end
-	return CFrame.new(at) * root.CFrame.Rotation * CFrame.Angles(0, math.rad(-70), 0)
 end
 
 -- What a wreck would come to rest on: a street, a roof or a hillside, but nobody's
@@ -112,7 +85,7 @@ local function groundUnder(position: Vector3): Vector3?
 end
 
 function CarryVisual.IsHolding(character: Model?): boolean
-	return character ~= nil and held[character] ~= nil
+	return character ~= nil and (held[character] ~= nil or LumpVisual.IsHolding(character))
 end
 
 local function forget(character: Model): Held?
@@ -126,6 +99,10 @@ end
 
 -- `from` is where the car was standing.
 function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
+	if kind == GrabRules.Rubble then
+		LumpVisual.Lift(character, from.Position)
+		return
+	end
 	local old = forget(character)
 	if old then
 		old.part:Destroy()
@@ -136,7 +113,6 @@ function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
 		return
 	end
 	local size = part.Size
-	local fist = fistOf(character)
 	local start = CFrame.new(from.Position) * from.Rotation
 	part.CFrame = start
 	part.Parent = Workspace
@@ -164,7 +140,7 @@ function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
 		alpha = alpha * alpha * (3 - 2 * alpha)
 		local sway =
 			CFrame.Angles(math.sin(elapsed * 2.6) * 0.05, 0, math.cos(elapsed * 2.1) * 0.05)
-		local wanted = restOn(character, root, fist, size.Y * IN_HAND) * sway
+		local wanted = Fist.Rest(character, root, size.Y * IN_HAND) * sway
 		part.Size = size * (1 + (IN_HAND - 1) * alpha)
 		-- Out and round the body instead of through it.
 		local swing = Vector3.new(0, math.sin(alpha * math.pi) * 6, 0)
@@ -284,6 +260,10 @@ function CarryVisual.Throw(
 	target: Vector3,
 	seconds: number
 )
+	if kind == GrabRules.Rubble then
+		LumpVisual.Throw(character, origin, velocity, target, seconds)
+		return
+	end
 	local carried = if character then forget(character) else nil
 	local strength = if KaijuGrowth.Has(character, KaijuGrowth.Arm)
 		then KaijuGrowth.StrongArm.splash
@@ -357,6 +337,7 @@ end
 
 -- Let go of: it falls out of the hands and is a wreck where it lands.
 function CarryVisual.Drop(character: Model)
+	LumpVisual.Drop(character)
 	local carried = forget(character)
 	if not carried then
 		return
@@ -367,6 +348,7 @@ end
 
 -- Taken back: the server said no.
 function CarryVisual.Cancel(character: Model)
+	LumpVisual.Cancel(character)
 	local carried = forget(character)
 	if carried then
 		carried.part:Destroy()

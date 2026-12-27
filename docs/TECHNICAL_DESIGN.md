@@ -173,7 +173,7 @@ Required attributes:
 All remotes live under `ReplicatedStorage.Remotes` and are created by `src/server/init.server.luau`:
 
 - **Server to client:** `RoundState`, `AbilityResult`, `AbilityEffect`, `DestructionState`, `TurretFired`, `ModularChunkEvent`, `WeakSpot`.
-- **Client to server (intent):** `AbilityRequest`, `VehicleControl`, `MobilityVehicleControl`, `TurretAction`, `UnitAction`, `CityAction`, `EvolutionSelect`, `PlayerSettings`, `WatchBattle`.
+- **Client to server (intent):** `AbilityRequest`, `VehicleControl`, `MobilityVehicleControl`, `TurretAction`, `UnitAction`, `CityAction`, `EvolutionSelect`, `PlayerSettings`, `WatchBattle`, `GrabWriggle` (no payload).
 
 Every client-to-server payload has type, finite-number (`MathValidation`), rate (`RateLimiter`), ownership, state, and spatial validation. Replicated attributes remain the durable late-join source of truth.
 

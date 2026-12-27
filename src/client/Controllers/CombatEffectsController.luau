@@ -11,6 +11,8 @@ local BeamVisual = require(script.Parent.Parent.Effects.BeamVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CarryVisual = require(script.Parent.Parent.Effects.CarryVisual)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -162,7 +164,9 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "carLift" and character and origin and type(payload.weapon) == "string" then
 		-- The street looks a little different on every device: if that car is not
 		-- here, one comes up from where it was said to be.
-		local from = self._cityDecorController:TakeCar(origin, 24) or CFrame.new(origin)
+		local isCar = payload.weapon ~= GrabRules.Rubble
+		local from = (if isCar then self._cityDecorController:TakeCar(origin, 24) else nil)
+			or CFrame.new(origin)
 		CarryVisual.Lift(character, payload.weapon, from)
 		self:_attacker(payload.userId).poser:Play(character, "Grab")
 	elseif
@@ -186,6 +190,26 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "carDrop" and character then
 		CarryVisual.Drop(character)
 		self:_attacker(payload.userId).poser:Release()
+	elseif kind == "grabWarn" and character and origin and target then
+		-- The computer's reaches for that spot in a moment. Whoever it wants has a ring
+		-- of their own (KaijuIntelController).
+		local calledOut = Players.LocalPlayer:GetAttribute(KaijuLocator.CalledOutAttribute)
+		if type(calledOut) ~= "number" or calledOut < workspace:GetServerTimeNow() then
+			CombatVisuals.DangerRing(target, GrabRules.AiMissBy, payload.seconds or 1)
+		end
+		Sfx.Roar(KaijuRoster.Of(character).id, origin)
+		self:_attacker(payload.userId).poser:Play(character, "Roar")
+	elseif kind == "grabLift" and character and origin then
+		-- What is in the hand is drawn by whoever draws it anyway (GrabVisual).
+		GrabVisual.Take(origin)
+		self:_attacker(payload.userId).poser:Play(character, "Grab")
+	elseif kind == "grabThrow" and character and origin then
+		Sfx.Play("Hurl", origin)
+		self:_attacker(payload.userId).poser:Play(character, "Hurl")
+	elseif kind == "grabDrop" and character then
+		self:_attacker(payload.userId).poser:Release()
+	elseif kind == "grabHit" and target then
+		GrabVisual.Land(character, target)
 	elseif kind == "thrown" and character then
 		local poser = self:_attacker(payload.userId).poser
 		poser:Play(character, "Thrown")
@@ -195,8 +219,12 @@ function CombatEffectsController:_handle(payload: any)
 	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Roar(KaijuRoster.Of(character).id, origin)
 		CameraShake.AddAt(origin, 0.3, 500)
-		-- With a car in its hands it only opens its mouth.
-		if character and not CarryVisual.IsHolding(character) then
+		-- With something in its hand it only opens its mouth.
+		if
+			character
+			and not CarryVisual.IsHolding(character)
+			and character:GetAttribute(GrabRules.Attribute.Holding) == nil
+		then
 			self:_attacker(payload.userId).poser:Play(character, "Roar")
 		end
 	elseif kind == "beamTick" and origin and target then

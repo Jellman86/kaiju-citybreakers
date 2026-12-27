@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -442,11 +443,13 @@ local moveFrames = {} :: { CFrame }
 local function draw(entry: Entry, dt: number, now: number)
 	readServer(entry, now)
 	local driven = PilotedVehicle.Step(entry.model, dt)
-	local lifted = LiftField.HeightAt(entry.drawn.Position, entry.turn)
+	-- In a kaiju's fist, thrown out of it, or on the way back down.
+	local carried, share = GrabVisual.Step(entry.model, entry.drawn, now)
+	local lifted = if carried then 0 else LiftField.HeightAt(entry.drawn.Position, entry.turn)
 	-- Off the ground, or just back on it.
 	local floats = lifted > 0 or entry.lifted > 0
 	entry.lifted = lifted
-	if driven or floats then
+	if driven or floats or carried then
 		entry.lastChangeAt = now
 	end
 	if not entry.flies and not entry.turretIndex and now - entry.lastChangeAt > SETTLE_SECONDS then
@@ -454,9 +457,15 @@ local function draw(entry: Entry, dt: number, now: number)
 	end
 	local delay = math.clamp(entry.gap * DELAY_IN_UPDATES, MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
 	local level = driven or sample(entry.snapshots, now - delay)
-	rollWheels(entry, level, dt)
-	local frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
-	steerWithGas(entry, level, dt, now, driven ~= nil)
+	local frame
+	if carried then
+		level = level:Lerp(carried, share)
+		frame = level
+	else
+		rollWheels(entry, level, dt)
+		frame = if entry.flies then lean(entry, level, dt) else settleOnGround(entry, level, dt)
+		steerWithGas(entry, level, dt, now, driven ~= nil)
+	end
 	entry.drawn = level
 	frame = recoil(entry, frame, dt)
 	if lifted > 0 then
@@ -470,7 +479,7 @@ local function draw(entry: Entry, dt: number, now: number)
 				tip * 0.36 * math.cos(now * 1.1 + entry.sway)
 			)
 	end
-	if not entry.flies and lifted <= 0 then
+	if not entry.flies and lifted <= 0 and not carried then
 		raiseDust(entry, now, driven ~= nil)
 	end
 	local turret, barrel = aimGun(entry, frame, dt)
@@ -570,7 +579,11 @@ function VehicleMotionController.Start()
 		task.defer(function()
 			local health = instance:GetAttribute(VehicleContract.Attribute.Health)
 			if instance:IsDescendantOf(Workspace) and type(health) == "number" and health <= 0 then
-				VehicleCrash.Begin(instance, velocityOf(entry), entry.flies)
+				VehicleCrash.Begin(
+					instance,
+					GrabVisual.Crash(instance) or velocityOf(entry),
+					entry.flies
+				)
 			end
 		end)
 	end

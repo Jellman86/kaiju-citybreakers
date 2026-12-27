@@ -11,6 +11,9 @@ local RunService = game:GetService("RunService")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuMind = require(script.Parent.Parent.World.KaijuMind)
 local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
@@ -176,6 +179,10 @@ function AiKaijuService.new(
 	self._nextSpecialAt = 0
 	self._nextPowerAt = 0
 	self._nextCarAt = 0
+	self._grabService = nil :: any
+	self._grabbedAt = -math.huge
+	-- How long each thing round it has been this close, by its id.
+	self._closeSince = {} :: { [string]: number }
 	self._nextBroodAt = 0
 	self._nextChargeAt = 0
 	self._nextCommanderAt = 0
@@ -649,6 +656,8 @@ function AiKaijuService:Spawn(
 	self._nextSpecialAt = self._busyUntil + 10
 	self._nextPowerAt = self._busyUntil + 16
 	self._nextCarAt = self._busyUntil + 12
+	self._grabbedAt = -math.huge
+	table.clear(self._closeSince)
 	self._nextBroodAt = self._busyUntil + 40
 	self._nextChargeAt = self._busyUntil + 6
 	self._nextCommanderAt = self._busyUntil
@@ -1232,6 +1241,10 @@ function AiKaijuService:_directionTo(position: Vector3, target: Vector3, now: nu
 	return if offset.Magnitude > 0.5 then offset.Unit else Vector3.zero
 end
 
+function AiKaijuService:SetGrabService(grabService: any)
+	self._grabService = grabService
+end
+
 function AiKaijuService:SetWildPlaceProvider(getPlace: () -> (WorldPlan.WildPlace?, number))
 	self._getWildPlace = getPlace
 end
@@ -1618,16 +1631,11 @@ function AiKaijuService:_usePower(
 	return true
 end
 
--- Picks up a car, if it is standing in a street, and throws it at whoever is worst
--- to have around and out of reach of its fists.
-function AiKaijuService:_throwCar(
-	body: Body,
-	threats: { KaijuMind.ThreatObs },
-	now: number
-): boolean
-	local position = body.root.Position
-	-- Nothing to throw or to throw at: look again in a moment.
-	self._nextCarAt = now + 1.5
+-- Whoever is worst to have around and out of reach of its fists.
+function AiKaijuService:_worstFarOff(
+	position: Vector3,
+	threats: { KaijuMind.ThreatObs }
+): KaijuMind.ThreatObs?
 	local best: KaijuMind.ThreatObs?, most = nil, 0
 	for _, threat in threats do
 		local distance = flat(threat.position - position).Magnitude
@@ -1642,6 +1650,106 @@ function AiKaijuService:_throwCar(
 			end
 		end
 	end
+	return best
+end
+
+-- Whoever has stayed close to it for a while, in something or on foot. Somebody comes
+-- before an empty tank.
+function AiKaijuService:_tooClose(body: Body, now: number): GrabTarget.Thing?
+	local root, feet = GrabTarget.Root(body.model)
+	local close = {} :: { [string]: number }
+	local best: GrabTarget.Thing?, bestSince = nil, math.huge
+	if root then
+		local scale = KaijuForm.Of(body.model).scale
+		local clock = workspace:GetServerTimeNow()
+		for _, thing in GrabTarget.Near(feet) do
+			local since = GrabRules.CloseSince(
+				self._closeSince[thing.id],
+				flat(thing.position - feet).Magnitude,
+				now
+			)
+			if not since then
+				continue
+			end
+			close[thing.id] = since
+			local rank = if thing.crewed then since - 1000 else since
+			if
+				rank < bestSince
+				and GrabRules.AiWants(since, self._grabbedAt, now)
+				and GrabRules.CanReach(feet, thing, scale, 0)
+				and not GrabTarget.Problem(thing, body.model, clock)
+			then
+				best, bestSince = thing, rank
+			end
+		end
+	end
+	self._closeSince = close
+	return best
+end
+
+-- Roars, reaches for where they are standing a moment later, holds up whoever is still
+-- there and throws them at whoever is worst.
+function AiKaijuService:_grab(body: Body, threats: { KaijuMind.ThreatObs }, now: number): boolean
+	local grabService = self._grabService
+	local thing = if grabService then self:_tooClose(body, now) else nil
+	if not thing then
+		return false
+	end
+	local id, spot = thing.id, thing.position
+	local warn, hold = GrabRules.AiWarnSeconds, GrabRules.AiHoldSeconds
+	self._grabbedAt = now
+	self._busyUntil = now + warn + hold + 0.6
+	local facing = flat(spot - body.root.Position)
+	if facing.Magnitude > 0.1 then
+		self._facing = facing.Unit
+	end
+	if thing.player then
+		thing.player:SetAttribute(
+			KaijuLocator.CalledOutAttribute,
+			workspace:GetServerTimeNow() + warn
+		)
+	end
+	self._combatService:AiReachFor(body.root, spot, warn)
+	local worst = self:_worstFarOff(body.root.Position, threats)
+	local generation = self._generation
+	task.delay(warn, function()
+		if generation ~= self._generation or self._body ~= body then
+			return
+		end
+		local still = GrabTarget.Find(body.model, id)
+		local problem: string? = "gone"
+		if
+			still
+			and not GrabRules.AiMisses(spot, still.position)
+			and self._roundService:GetPhase() == "Active"
+		then
+			problem = grabService:Take(nil, body.model, still, hold, function(): Vector3?
+				if not worst then
+					return nil
+				end
+				local live = self:_resolveLiveTarget(worst.id, os.clock())
+				return live or worst.position
+			end)
+		end
+		if problem then
+			-- They got away. It stands there for a moment with nothing in its hand.
+			self._busyUntil = os.clock() + 0.4
+		end
+	end)
+	return true
+end
+
+-- Picks up a car, if it is standing in a street, and throws it at whoever is worst
+-- to have around and out of reach of its fists.
+function AiKaijuService:_throwCar(
+	body: Body,
+	threats: { KaijuMind.ThreatObs },
+	now: number
+): boolean
+	local position = body.root.Position
+	-- Nothing to throw or to throw at: look again in a moment.
+	self._nextCarAt = now + 1.5
+	local best = self:_worstFarOff(position, threats)
 	if not best then
 		return false
 	end
@@ -1769,6 +1877,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		and now >= self._staggeredUntil
 		and (
 			(now >= self._nextPowerAt and self:_usePower(body, threats, now))
+			or self:_grab(body, threats, now)
 			or (now >= self._nextCarAt and self:_throwCar(body, threats, now))
 		)
 	then
