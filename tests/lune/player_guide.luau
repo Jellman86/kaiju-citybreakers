@@ -669,6 +669,7 @@ test("losing makes the computer easier, winning harder, within limits", function
 		local nextLevel = SoloTuning.After(level, false)
 		assert(SoloTuning.KaijuHealth(nextLevel) <= SoloTuning.KaijuHealth(level), "kaiju")
 		assert(SoloTuning.CityDamage(nextLevel) <= SoloTuning.CityDamage(level), "city")
+		assert(SoloTuning.CityPace(nextLevel) <= SoloTuning.CityPace(level), "guns")
 		assert(SoloTuning.HeadStart(nextLevel) >= SoloTuning.HeadStart(level), "head start")
 		assert(SoloTuning.RaidSeconds(nextLevel) >= SoloTuning.RaidSeconds(level), "raids")
 		level = nextLevel
@@ -687,6 +688,19 @@ test("losing makes the computer easier, winning harder, within limits", function
 	assert(SoloTuning.RaidSeconds(level) >= 60, "and still time to get ready")
 	assert(SoloTuning.Mobilised(0) < 1 and SoloTuning.Mobilised(300) == 1, "cities wake up")
 	assert(SoloTuning.Clamp(0 / 0) == SoloTuning.First, "not a number")
+end)
+
+test("a lone kaiju that loses gets back to a fair fight quickly", function()
+	local hardest = SoloTuning.Hardest
+	assert(SoloTuning.After(hardest, false, true) == hardest - 2, "two steps at once")
+	assert(SoloTuning.After(hardest, false, false) == hardest - 1, "a commander one")
+	assert(
+		SoloTuning.After(SoloTuning.First + 1, false, true) == SoloTuning.First,
+		"not past where a first round starts"
+	)
+	assert(SoloTuning.After(SoloTuning.First, false, true) == SoloTuning.First - 1, "then one")
+	assert(SoloTuning.After(SoloTuning.First, true, true) == SoloTuning.First + 1, "and one up")
+	assert(SoloTuning.CityPace(SoloTuning.First) > 0, "even a first round grows")
 end)
 
 test("a kaiju that has run is chased, and one that is coming back is prepared for", function()

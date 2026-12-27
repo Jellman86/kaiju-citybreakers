@@ -411,6 +411,8 @@ function MultiplayerDestructionRegression.TryStart(
 						== human.UserId
 			end)
 
+			-- Whoever defends now was the kaiju in the first round. Only somebody who has
+			-- commanded before starts with their factory, so theirs has to be captured.
 			-- The factory shop: closed until it is captured, then it sells what its
 			-- tier allows to its own commander and to nobody else.
 			local shop = (
@@ -768,9 +770,24 @@ function MultiplayerDestructionRegression.TryStart(
 			expect("last round's guns belong to nobody", 1, function()
 				return cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId) == 0
 			end)
+			-- By now both of them have commanded a city, so either gets the factory of
+			-- the new one as it is after capturing it: open, with one free tank.
+			local veteran = if human:GetAttribute(PlayerRole.Attribute) == PlayerRole.Human
+				then human
+				else kaiju
+			local theirs = (shop.Parent :: Instance):FindFirstChild(
+				tostring(veteran:GetAttribute("AssignedCityId"))
+			) :: Instance
+			expect("somebody who has commanded before starts with their factory", 3, function()
+				return theirs:GetAttribute(shopAttribute.Open) == true
+					and theirs:GetAttribute(shopAttribute.Units) == 1
+					and theirs:GetAttribute(shopAttribute.CountPrefix .. "Tank") == 1
+			end, function()
+				return `{theirs.Name}, {theirs:GetAttribute(shopAttribute.Units)} units`
+			end)
 			expect("last round's factory and orders are gone", 1, function()
-				return shop:GetAttribute(shopAttribute.Open) ~= true
-					and shop:GetAttribute(shopAttribute.Units) == 0
+				return stock("Scout") == 0
+					and (shop == theirs or shop:GetAttribute(shopAttribute.Open) ~= true)
 					and human:GetAttribute(UnitContract.OrderAttribute)
 						== UnitContract.Order.Defend
 			end)
@@ -1131,8 +1148,10 @@ function MultiplayerDestructionRegression.TryStart(
 			testRemote:FireClient(evacuee, repairRequest)
 			task.wait(1)
 			expect("a second repair has to wait", 1, function()
-				-- Lower is fine: the kaiju may still be swinging.
-				return coreHealth(refugeCore) <= repaired
+				-- Lower is fine: the kaiju may still be swinging. So is a little more: the
+				-- city's own crews are at work too (CityHelp).
+				local most = refugeCore:GetAttribute(DestructibleContract.Attribute.MaxHealth)
+				return coreHealth(refugeCore) <= repaired + (most :: number) * 0.05
 			end)
 
 			-- Going through the lobby is worth nothing: no new points, no shorter wait.

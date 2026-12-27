@@ -1,31 +1,42 @@
 --!strict
 
 -- What compare.luau tries: a name, and for each change the module, what it says now and what
--- it should say instead. These ask what a fair game of one against one would take.
+-- it should say instead. These ask what each part of the cities' help is worth (CityHelp).
 return {
 	{ name = "as it is", changes = {} },
 	{
-		name = "the kaiju has a third less health against one commander",
+		name = "the kaiju is no tougher for it",
 		changes = {
-			{ "Config", "KaijuHealthBase = 10500", "KaijuHealthBase = 7000" },
-			{ "Config", "KaijuHealthPerExtraCity = 3000", "KaijuHealthPerExtraCity = 4200" },
+			{ "CityHelp", "KaijuHealth = 1.7", "KaijuHealth = 1" },
+			{ "CityHelp", "KaijuHealth = 1.15", "KaijuHealth = 1" },
 		},
 	},
 	{
-		name = "and it grows up half as fast",
+		name = "power stations and cores are no harder to break",
 		changes = {
-			{ "Config", "KaijuHealthBase = 10500", "KaijuHealthBase = 7000" },
-			{ "Config", "KaijuHealthPerExtraCity = 3000", "KaijuHealthPerExtraCity = 4200" },
-			{ "EconomyContract", "{ 140, 240, 380 }", "{ 280, 240, 380 }" },
+			{ "CityHelp", "Armour = 0.5", "Armour = 1" },
+			{ "CityHelp", "Armour = 0.85", "Armour = 1" },
 		},
 	},
 	{
-		name = "and one core feels a quarter of a blow",
+		-- What Total Destruction gets, as far as this can say anything about that.
+		name = "units and crews, and nothing else",
 		changes = {
-			{ "Config", "KaijuHealthBase = 10500", "KaijuHealthBase = 7000" },
-			{ "Config", "KaijuHealthPerExtraCity = 3000", "KaijuHealthPerExtraCity = 4200" },
-			{ "EconomyContract", "{ 140, 240, 380 }", "{ 280, 240, 380 }" },
-			{ "CoreShield", "{ 0.32, 0.55", "{ 0.26, 0.51" },
+			{ "CityHelp", "KaijuHealth = 1.7", "KaijuHealth = 1" },
+			{ "CityHelp", "KaijuHealth = 1.15", "KaijuHealth = 1" },
+			{ "CityHelp", "Armour = 0.5", "Armour = 1" },
+			{ "CityHelp", "Armour = 0.85", "Armour = 1" },
+		},
+	},
+	{
+		name = "no units and no crews",
+		changes = {
+			{ "CityHelp", "UnitSeconds = 30", "UnitSeconds = 9999" },
+			{ "CityHelp", "UnitSeconds = 50", "UnitSeconds = 9999" },
+			{ "CityHelp", "GunSeconds = 25", "GunSeconds = 9999" },
+			{ "CityHelp", "GunSeconds = 45", "GunSeconds = 9999" },
+			{ "CityHelp", "PlateSeconds = 5", "PlateSeconds = 9999" },
+			{ "CityHelp", "PlateSeconds = 10", "PlateSeconds = 9999" },
 		},
 	},
 }

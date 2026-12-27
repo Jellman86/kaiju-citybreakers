@@ -11,6 +11,8 @@ local load = require("./shared")
 
 local BroodContract = load("BroodContract")
 local CityCoreContract = load("CityCoreContract")
+local CityGrowth = load("CityGrowth")
+local CityHelp = load("CityHelp")
 local Config = load("Config")
 local CoreShield = load("CoreShield")
 local EarlyRaid = load("EarlyRaid")
@@ -19,6 +21,7 @@ local KaijuGrowth = load("KaijuGrowth")
 local KaijuRest = load("KaijuRest")
 local KaijuRoster = load("KaijuRoster")
 local RespawnRules = load("RespawnRules")
+local RetreatRules = load("RetreatRules")
 local SoloTuning = load("SoloTuning")
 local SupplyContract = load("SupplyContract")
 local TurretDefinitions = load("TurretDefinitions")
@@ -50,6 +53,10 @@ local USUAL = table.freeze({
 	FightsToTheEnd = 0.5,
 	-- Of the fire it was under, what still finds it on the way out of a city.
 	FireBehind = 0.5,
+	-- Of the wrecks in a city under attack, how often one is far enough from the kaiju for the
+	-- crews to work on. And how much of its strength it loses to those who chase it, by skill.
+	WreckInReach = 0.45,
+	Chase = 0.12,
 	-- Of a kaiju's time, on guns and units in reach: on its way through a city, and once it is
 	-- at the station or the core. The rest goes on buildings.
 	FightsOnTheWay = 0.6,
@@ -81,6 +88,8 @@ export type Side = {
 	-- Tests of one thing at a time: no unit is ever driven, or the commanders do nothing.
 	onFoot: boolean?,
 	idle: boolean?,
+	-- The factory is theirs from the start: anything but a first round as a commander.
+	held: boolean?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
@@ -125,6 +134,10 @@ type City = {
 	repairedAt: number,
 	aegisAt: number,
 	buildReady: number,
+	-- What the city sees to itself (CityHelp), and how often it has grown (CityGrowth).
+	gunAt: number,
+	plateAt: number,
+	steps: number,
 }
 type Commander = {
 	skill: number,
@@ -157,9 +170,14 @@ function Round.Run(side: Side, random: any): Outcome
 	local alone = isComputer and #side.commanders == 1
 	local lone = #side.commanders == 0
 	local level = side.soloLevel or SoloTuning.First
+	local pacing = SoloTuning.CityPace(level)
 	local policy = side.policy or "Mixed"
 	local count = if lone then Config.Round.SoloAiCityCount else #side.commanders
 	local damageShare = CoreShield.DamageShare(#side.commanders, count)
+	local help = CityHelp.For(#side.commanders, not isComputer)
+	if help then
+		damageShare *= help.Armour
+	end
 	local otherShare = CoreShield.OtherShare(damageShare)
 	local limit = Config.Round.ActiveSeconds + Config.Round.SecondsPerCity * count
 
@@ -236,6 +254,9 @@ function Round.Run(side: Side, random: any): Outcome
 			repairedAt = -math.huge,
 			aegisAt = 0,
 			buildReady = 0,
+			gunAt = 0,
+			plateAt = 0,
+			steps = 0,
 		})
 	end
 	local function hasPerk(perk: string): boolean
@@ -266,11 +287,19 @@ function Round.Run(side: Side, random: any): Outcome
 			captured = 0,
 			crateAt = SupplyContract.FirstDelaySeconds + SupplyContract.FallSeconds,
 		})
+		if side.held then
+			commanders[index].busyUntil = 10
+			cities[index].factory = 1
+			table.insert(cities[index].units, { id = "Tank", health = 180, owner = index })
+		end
 	end
 
 	-- The kaiju ------------------------------------------------------------------
-	local whole =
-		Figures.KaijuHealth(kind, count, if alone then SoloTuning.KaijuHealth(level) else 1)
+	local whole = Figures.KaijuHealth(
+		kind,
+		count,
+		if alone then SoloTuning.KaijuHealth(level) elseif help then help.KaijuHealth else 1
+	)
 	local health = whole
 	local grown = {} :: { string }
 	local bio, brood, restUntil = 0, 0, 0
@@ -315,6 +344,8 @@ function Round.Run(side: Side, random: any): Outcome
 	local packBites = 0
 	local might = Figures.Might(kind, grown, isComputer)
 	local mightAt = 0
+	local flight = RetreatRules.For(kind.id)
+	local runs, ranAt, ceiling = 0, -math.huge, 1
 	local by = {} :: { [string]: number }
 
 	local function grow()
@@ -741,11 +772,86 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 		end
 
+		-- What a city does for its commander -------------------------------------------
+		for index, each in cities do
+			if not help or each.core <= 0 then
+				continue
+			end
+			local near = inCity and target == index
+			if
+				each.factory > 0
+				and now >= each.buildReady
+				and CityHelp.HasRoom(#each.units, UnitContract.Capacity[each.factory])
+			then
+				local counts = {} :: { [string]: number }
+				for _, unit in each.units do
+					counts[unit.id] = (counts[unit.id] or 0) + 1
+				end
+				local wanted = if each.factory >= 3 and not counts.SiegeTank
+					then "SiegeTank"
+					elseif each.factory >= 2 and (counts.Gunship or 0) < math.min(
+						3,
+						counts.Tank or 0
+					) then "Gunship"
+					else "Tank"
+				each.buildReady = now + help.UnitSeconds + WorksRules.Seconds(wanted, each.factory)
+				table.insert(each.units, {
+					id = wanted,
+					health = Figures.Unit(wanted, each.factory).health,
+					owner = index,
+				})
+			end
+			if now >= each.gunAt then
+				for _, gun in each.guns do
+					local most = Figures.Gun(gun.kind, gun.tier).health
+					if gun.owner < 0 or gun.health >= most then
+						continue
+					elseif gun.health > 0 then
+						gun.health = math.min(most, gun.health + most * help.GunShare)
+					elseif not near or random:NextNumber() < PLAY.WreckInReach then
+						gun.tier = 1
+						gun.health = Figures.Gun(gun.kind, 1).health
+					else
+						continue
+					end
+					each.gunAt = now + help.GunSeconds
+					break
+				end
+			end
+			-- While it is being hit they stay away (CityHelp.CalmSeconds).
+			if now >= each.plateAt and not (near and where ~= "Wander") then
+				each.plateAt = now + help.PlateSeconds
+				if each.station > 0 then
+					each.station = math.min(STATION, each.station + STATION * help.PlateShare)
+				else
+					each.core = math.min(CORE, each.core + CORE * help.PlateShare)
+				end
+			end
+		end
+
 		-- Cities the computer runs ------------------------------------------------------
 		for _, each in cities do
 			if each.automatic and each.core > 0 then
 				each.factory = math.clamp(1 + now // 110, 1, 3)
-				local most = ({ 3, 5, 6 })[each.factory]
+				local most = ({ 3, 5, 6 })[each.factory] + CityGrowth.Room(now, pacing)
+				while each.steps < CityGrowth.Steps(now, pacing) do
+					each.steps += 1
+					local worst: Gun? = nil
+					for _, gun in each.guns do
+						if
+							gun.health > 0
+							and gun.tier < 3
+							and (not worst or gun.tier < worst.tier)
+						then
+							worst = gun
+						end
+					end
+					if worst then
+						local before = Figures.Gun(worst.kind, worst.tier).health
+						worst.tier += 1
+						worst.health += Figures.Gun(worst.kind, worst.tier).health - before
+					end
+				end
 				if #each.units < most and now >= each.buildReady then
 					each.buildReady = now + Config.Factories.DefaultSpawnIntervalSeconds
 					local counts = {} :: { [string]: number }
@@ -787,7 +893,11 @@ function Round.Run(side: Side, random: any): Outcome
 		end
 		local away = not inCity and where ~= "Leaving"
 		local rate = KaijuRest.Rate(away, now - hurtAt, isComputer)
-		health = math.min(whole, health + whole * rate)
+		if isComputer and where == "Rest" then
+			health = math.max(health, math.min(whole * ceiling, health + whole * rate))
+		else
+			health = math.min(whole, health + whole * rate)
+		end
 
 		if now < delay then
 			continue
@@ -843,7 +953,15 @@ function Round.Run(side: Side, random: any): Outcome
 				where = "Rest"
 			end
 		elseif where == "Rest" then
-			if health >= whole * 0.88 or limit - now < 100 then
+			if isComputer then
+				if
+					now - ranAt >= flight.BackBy
+					or (now - ranAt >= flight.BackFrom and health >= whole * ceiling * 0.98)
+				then
+					where, towards = "Way", "City"
+					togo = flight.Ideal
+				end
+			elseif health >= whole * 0.88 or limit - now < 100 then
 				where = "Way"
 				towards = "City"
 				togo = 700
@@ -961,7 +1079,7 @@ function Round.Run(side: Side, random: any): Outcome
 					city.core = 0
 					local feast = hasGrown(KaijuGrowth.Core)
 					if feast then
-						whole += 800
+						whole += KaijuGrowth.CoreHealth
 					end
 					health = math.min(
 						whole,
@@ -985,6 +1103,34 @@ function Round.Run(side: Side, random: any): Outcome
 			-- city if there is one, and otherwise fights on (KaijuMind:_checkAbandonOrCover).
 			local nearlyDone = where == "Core" and city.core < CORE * 0.35
 			if where ~= "Way" and not nearlyDone then
+				-- The computer's runs from a fight it is losing (RetreatRules), and is shot at
+				-- by whoever goes after it.
+				local line = flight.Line + flight.Haste / 2 - (if runs > 0 then flight.Wiser else 0)
+				if
+					isComputer
+					and #grown > 0
+					and runs < flight.Most
+					and health <= whole * line
+					and health > whole * flight.TooLate
+					and limit - now >= flight.LastSeconds
+					and now - ranAt >= flight.AgainSeconds + flight.BackBy
+					and taken / whole > onto / (CORE + STATION)
+				then
+					runs += 1
+					ranAt = now
+					leftFrom = where
+					where, togo = "Leaving", flight.Ideal * 0.6
+					retreats += 1
+					local best = 0
+					for _, commander in commanders do
+						best = math.max(best, commander.skill)
+					end
+					local shot = PLAY.Chase * best * random:NextNumber(0, 2)
+					health -= whole * math.min(shot, health / whole - 0.02)
+					ceiling =
+						math.max(flight.CeilingLeast, flight.Ceiling - shot * flight.ChasedCost)
+					continue
+				end
 				if not isComputer and not forgets and health < whole * retreatAt then
 					leftFrom = where
 					where = "Leaving"

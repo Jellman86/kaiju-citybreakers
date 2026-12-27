@@ -198,9 +198,9 @@ function RoundService:RecordBest(player: Player?, stat: string, value: number)
 	self._tally:Most(player, stat, value)
 end
 
--- Whether they have been to the end of a round here before.
-function RoundService:HasPlayed(player: Player): boolean
-	return self._run:IsVeteran(player.UserId)
+-- Whether they have been to the end of a round here before, on that side if it matters.
+function RoundService:HasPlayed(player: Player, side: ("Kaiju" | "Commander")?): boolean
+	return if side then self._tally:HasPlayed(player, side) else self._run:IsVeteran(player.UserId)
 end
 
 -- How many metres somebody flew, each time they have been sent flying.

@@ -118,6 +118,12 @@ function TallyService:Settle(
 	self._stars = if self._players > 0 then stars else nil
 end
 
+-- Whether they have been to the end of a round here before, on that side if it matters.
+function TallyService:HasPlayed(player: Player, side: Side?): boolean
+	local bests = self._bests[player.UserId]
+	return bests ~= nil and (side == nil or bests[side] ~= nil)
+end
+
 function TallyService:CardFor(player: Player): RoundTally.Card?
 	return self._cards[player.UserId]
 end

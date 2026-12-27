@@ -52,6 +52,8 @@ KaijuGrowth.Blast = table.freeze({
 	vehicleDamage = 60,
 	humanDamage = 25,
 })
+-- Core Feast: what each core it breaks adds to its whole health.
+KaijuGrowth.CoreHealth = 800
 -- Big Eater: of its whole health, for each building.
 KaijuGrowth.EaterShare = 0.012
 -- Second Wind: comes at this share of its health, once, and gives back this much.

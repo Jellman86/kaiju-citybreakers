@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The city fights with you.** With only one or two commanders against a person's kaiju, the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The kaiju gets more health to match, so the fight is longer and closer, not softer.
+- **Your factory is yours from your second round.** Whoever has commanded a city before on this server starts with the factory open and the free tank on the line.
 - **Hurt it badly and it runs.** The computer's kaiju now flees a fight that it is losing, rests somewhere wild and comes back from another side with its pack. Chase it: every hit pays double, and the more you hit it, the less it heals.
 - **A run of five rounds with a finale.** An ordinary round, two with a surprise, a DOUBLE TWIST and then THE BIG ONE, with every surprise that fits the map. Five discs in the lobby and on the results show how far you are, which you won and what comes next.
 - **Three new surprises.** LOW GRAVITY: everybody jumps over houses and on to roofs. MEGA FLING: whoever is knocked out flies twice as far, for a point a metre. GIANT CARS: every car the kaiju picks up is huge and lands like it.
@@ -273,6 +275,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **A lone kaiju's first round is easier, and the next ones get harder faster.** The computer's cities go on getting better guns and a little more room for units after minute four, sooner the more you have won. Losing makes it easier again by two steps.
+- **Core Feast says what it gives:** 800 health, not 400.
 - **Fairer numbers, from rounds played on paper.** Perigon's leap no longer breaks a power station in one landing and a core in two, and the four kaiju are closer to each other in strength. Playing alone, the computer's cities hit harder and its kaiju is tougher and quicker, and both change more with each round you win or lose. A kaiju has more health against several commanders and gets a little less back for each core. Rockets, siege tanks and better factories cost less. Nobody has played with these yet ([before and after](docs/DECISIONS.md)); `tools/balance/` holds the simulation.
 - **Less work for the device.** A server builds the island's road map in a small part of the time it took. Cars, birds, the kaiju's young, markers and buildings that are far off or out of sight are moved and checked less often.
 - **Kaiju are much stronger.** Twice the health of version 36, harder hits on guns and vehicles, and a third taller.

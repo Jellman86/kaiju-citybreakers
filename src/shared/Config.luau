@@ -57,9 +57,9 @@ local Config = {
 		-- What a lone kaiju player takes from cities the computer runs. Their guns
 		-- sit behind buildings and nobody aims for the weak spots, so more than one. At 1.2 an
 		-- evolved kaiju could stand still in a fully armed city for five minutes; now it is
-		-- a minute and a half. Three cities in a row still fell to nearly everybody at 2, on paper
-		-- (tools/balance). Provisional.
-		SoloAiDamageScale = 3,
+		-- about two. This is for a first round, which is meant to be won; SoloTuning makes more of
+		-- it with every round that is. Provisional.
+		SoloAiDamageScale = 2,
 	},
 
 	CityCore = {

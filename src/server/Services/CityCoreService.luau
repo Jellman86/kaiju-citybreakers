@@ -71,6 +71,10 @@ type CoreRecord = {
 	-- How much of the city has come down round a core that is losing (CityRuin.StageOf).
 	stage: number,
 	fellAt: number?,
+	-- The health of what its crews look after when they last looked, and from when it has been
+	-- quiet long enough for them to work on it (CrewPlate).
+	crewSaw: number,
+	crewCalmAt: number,
 }
 
 local REPAIR = EconomyContract.CoreRepair
@@ -394,7 +398,13 @@ function CityCoreService:IsPerkActive(perkName: string): boolean
 	return false
 end
 
-function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { [string]: string }
+-- `armour` is what is left of every blow against a power station or a core on top of what the
+-- number of cities makes of it (CityHelp).
+function CityCoreService:ResetForRound(
+	defenders: { Player },
+	mapId: string,
+	armour: number?
+): { [string]: string }
 	self:_clearBeacons()
 	-- A city that sits this round out must not still look like a core in play.
 	for _, record in self._cores do
@@ -435,7 +445,7 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 	if self._destructionService then
 		self._destructionService:SetCitiesClosed(true)
 	end
-	local damageShare = CoreShield.DamageShare(#defenders, #deal.active)
+	local damageShare = CoreShield.DamageShare(#defenders, #deal.active) * (armour or 1)
 	self._damageShare = damageShare
 	local otherShare = CoreShield.OtherShare(damageShare)
 
@@ -477,6 +487,8 @@ function CityCoreService:ResetForRound(defenders: { Player }, mapId: string): { 
 			lastRepairAt = -math.huge,
 			aegisReadyAt = 0,
 			stage = 0,
+			crewSaw = math.huge,
+			crewCalmAt = -math.huge,
 			ruin = if self._isRuin
 				then surveyCity(cityId, if linked then linked:GetPivot().Position else Vector3.zero)
 				else nil,
@@ -975,11 +987,16 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 		self._onCoreChanged()
 		return true
 	end
-	local repairAmount = CoreShield.Mend(maxHealth, REPAIR.Fraction, self._damageShare)
+	self:_mendWard(record, CoreShield.Mend(maxHealth, REPAIR.Fraction, self._damageShare))
+	return true
+end
+
+-- Gives the power station some of its health back, or the core once that is down.
+function CityCoreService:_mendWard(record: CoreRecord, repairAmount: number)
 	if record.station then
 		self._destructionService:Repair(record.station, repairAmount)
 		self._onCoreChanged()
-		return true
+		return
 	end
 	if self._destructionService then
 		self._destructionService:Repair(record.linkedStructure, repairAmount)
@@ -1001,6 +1018,48 @@ function CityCoreService:TryEmergencyRepair(player: Player, cityId: string): boo
 	self:_syncStructureAttributes(record)
 	self:_updateBeacon(record)
 	self._onCoreChanged()
+end
+
+-- The city's own crews put `share` of its health back on the power station, or on the core
+-- once that is down. Only once nothing has hit it for `calmSeconds`. To be asked often: it
+-- sees a blow by the health there is left. Says whether they did anything.
+function CityCoreService:CrewPlate(cityId: string, share: number, calmSeconds: number): boolean
+	local record = self._cores[cityId]
+	if
+		not record
+		or not record.active
+		or record.state == CityCoreContract.State.Destroyed
+		or not record.linkedStructure
+		or not self._destructionService
+	then
+		return false
+	end
+	self:_measure(record)
+	local ward = record.station or record.linkedStructure
+	local health, maxHealth = healthOf(ward)
+	if record.ruin then
+		health, maxHealth = record.health, record.maxHealth
+	end
+	local now = os.clock()
+	if health < record.crewSaw then
+		record.crewCalmAt = now + calmSeconds
+	end
+	record.crewSaw = health
+	if share <= 0 or health >= maxHealth or now < record.crewCalmAt then
+		return false
+	end
+	if record.ruin then
+		if not record.ruin.mendable then
+			return false
+		end
+		-- As much less than a commander's own repair as it is anywhere else.
+		self:_mendCity(record, CityRuin.MendShare * share / REPAIR.Fraction)
+		record.crewSaw = record.health
+		self:_publishSoon()
+	else
+		self:_mendWard(record, math.max(1, maxHealth * share))
+		record.crewSaw = healthOf(ward)
+	end
 	return true
 end
 

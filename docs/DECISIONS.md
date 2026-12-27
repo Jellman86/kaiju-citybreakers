@@ -1030,3 +1030,35 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, the computer:** its kaiju notices one in two and walks round it for up to `5` seconds. Its cities lay four each for somebody who plays the kaiju alone.
 - **Hypothesis:** commanders lay them where it will walk, and enjoy being right. Measure: the share of mines laid that the kaiju treads on. Under one in five, make them reach further; over three in five against a player, make them easier to see.
 - **Hypothesis:** the player who is the kaiju starts to look where they walk and does not feel stuck. Measure: the share of mines dealt with by a jump, a throw or a big attack. If it stays near nothing after the first round, the warning is not saying enough.
+
+## 2026-12-27 — The cities fight with you
+
+- **Basis:** `tools/balance/`, not people. **n = 0 people.** 240 rounds on paper for each line, so a few points either way are chance. The retreat of the computer's kaiju is in both columns. The owner's rule: the kaiju must not get softer, so the city gets help instead.
+- **Decision, help by the number of commanders** (`CityHelp`), against a person's kaiju only. An idle line builds a free unit, crews put up one wreck or mend one gun at a time, and they lay plates on the power station or the core once nothing has hit it for `6` seconds.
+
+| Commanders | Free unit after | A gun every | A whole power station takes | What station and core feel of a blow | Kaiju's health |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 30 s idle | 25 s | 200 s of calm | half | 1.7 times |
+| 2 | 50 s idle | 45 s | 500 s of calm | 85% | 1.15 times |
+| 3 or 4 | none | none | none | as before | as before |
+
+| Who plays | Kaiju wins, before | After | Middle round, before | After | Close finishes |
+| --- | --- | --- | --- | --- | --- |
+| One against one, first round | 96% | 72% | 4:21 | 7:09 | 8% to 26% |
+| The same, factory held from the start | | 63% | | 7:16 | 35% |
+| One against two, first round | 75% | 66% | 6:26 | 7:07 | 34% to 37% |
+| The same, factory held | | 65% | | 6:54 | 38% |
+| One against four | 30% | 30% | 11:53 | 11:53 | 18% |
+| Lone kaiju, first round | 92% | 94% | | 8:51 | 12% |
+| Lone kaiju, two rounds won | | 82% | | 8:40 | 18% |
+| Lone kaiju, four rounds won | 60% | 62% | | 8:44 | 24% |
+| Lone commander, factory held | 36% | 29% | 9:09 | 9:29 | 27% |
+
+- **Why the kaiju is tougher too.** With the help alone it won 41% of one against one. With help and no harder buildings it still won in four and a half minutes. Only the two together give a long, close round. With every guess a quarter out, the middle eight tenths of the answers run from 40 to 90% for one against one, and from 42 to 92% for one against two.
+- **Decision, the factory from the second round as a commander on.** Same free tank as for capturing it. Rounds played as the kaiju do not count, because the guide has not taught them that yet.
+- **Decision, a lone kaiju.** `SoloAiDamageScale` back to `2`. Each win makes the guns hit 8% harder and the cities grow faster; a loss above the first level takes two steps back. From minute four each city gets one gun a tier better every `45` seconds divided by the pace (`0.4` at first, `0.2` more for each win), and room for one more unit.
+- **Total Destruction gets the units and the crews only.** The simulation does not play it. In a Core Attack that much alone takes one against one from 96 to 88% and one against two from 75 to 62%.
+- **Guesswork:** how well people shoot, build and drive; how often a wreck lies within the kaiju's reach (45%); what a chase does (12% of the usual fire); that a person's kaiju goes for the nearest city as soon as it has evolved.
+- **Hypothesis:** one against one is a fight. Measure: the owner's next ten rounds of it. Outside five to nine wins for the kaiju, change `KaijuHealth` for one commander by `0.15` a time. Never below `1`.
+- **Hypothesis:** the kaiju does not feel softer. Measure: ask. If breaking a power station feels like hitting a wall, raise `Armour` to `0.6` and lower the crews' plates first, not the kaiju.
+- **Hypothesis:** commanders notice the help. Measure: ask after the round who built the last tank. If nobody knows, the notice is not enough.
