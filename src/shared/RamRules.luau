@@ -46,6 +46,8 @@ RamRules.Reach = 13
 -- How far under its feet and over its head still counts.
 RamRules.Under = 3
 RamRules.Over = 8
+-- Further off than that it may still come up or down to it during the run-up, by this much.
+RamRules.Climb = 25
 
 -- Shares of the kaiju's full health.
 RamRules.FreeShare = 0.02
@@ -146,6 +148,8 @@ function RamRules.IsLined(at: Vector3, velocity: Vector3, target: Target): boole
 	local way = flat(velocity)
 	local offset = flat(target.middle - at)
 	if way.Magnitude < RamRules.LeastSpeed or offset.Magnitude > RamRules.Range then
+		return false
+	elseif at.Y < target.feet - RamRules.Climb or at.Y > target.head + RamRules.Climb then
 		return false
 	end
 	local along = offset:Dot(way.Unit)

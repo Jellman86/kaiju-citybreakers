@@ -95,6 +95,12 @@ test("driving past it is no ram", function()
 	assert(not drive({ from = Vector3.new(160, 5, 42), speed = 78, way = way }))
 end)
 
+test("flying high over its head is no run-up", function()
+	local way = Vector3.new(-96, 0, 0)
+	assert(not Ram.IsLined(Vector3.new(100, 145, 0), way, KAIJU))
+	assert(Ram.IsLined(Vector3.new(100, 110, 0), way, KAIJU))
+end)
+
 test("a kaiju that jumps or is far above is not hit", function()
 	assert(not Ram.IsLevel(Vector3.new(0, 5, 0), { feet = 20, head = 115 }))
 	assert(not Ram.IsLevel(Vector3.new(0, 130, 0), KAIJU))
