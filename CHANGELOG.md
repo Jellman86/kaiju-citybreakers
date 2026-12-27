@@ -101,6 +101,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **LOBBY after a round backs all the way out.** It put the results away but left a card asking for ONE MORE ROUND. That card now has NOT NOW too, and stays away until you play again or somebody else asks for a round.
+- **The two stands in the factory yard are the colour every hint calls them:** blue for units, yellow for vehicles. The new look had painted them yellow and orange.
+- On a phone the order switches are smaller and the news line keeps clear of the map and the sights. The button that swaps weapons shows the weapon you have, not always a rocket.
 - **A vote counts from the moment it is pressed,** only people who were asked count, a draw goes to whoever missed out last time, and the card says how the map was chosen. There is more time to choose.
 - Helicopters, hoppers and submarines fly nose first. They often flew backwards.
 - The kaiju's pack comes again when called: it could not find room to land round the bigger bodies.
@@ -249,6 +252,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Less work for the device.** A server builds the island's road map in a small part of the time it took. Cars, birds, the kaiju's young, markers and buildings that are far off or out of sight are moved and checked less often.
 - **Kaiju are much stronger.** Twice the health of version 36, harder hits on guns and vehicles, and a third taller.
 - **Guns, tanks and aircraft hurt the kaiju less, and by their tier.** Each tier does about 1.8 times what the one below it does. A top gun is what a kaiju has to be afraid of, not a crowd of small ones.
 - **The missile silo reaches 780 studs,** the furthest of any gun.
