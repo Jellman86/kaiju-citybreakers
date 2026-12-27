@@ -186,7 +186,9 @@ function MultiplayerDestructionRegression.TryStart(
 				local remote = remotes:FindFirstChild("EvolutionSelect")
 				if remote and remote:IsA("RemoteEvent") then
 					remote:FireServer({
-						evolutionId = payload.evolutionId or string.split(pending, ",")[1],
+						-- What is on offer is chance. This branch leaves its blows as they are.
+						evolutionId = string.match(pending, "mob_[%w_]+")
+							or string.split(pending, ",")[1],
 					})
 				end
 			elseif payload.command == "city" then

@@ -219,8 +219,8 @@ function MultiplayerDestructionRegression.TryStart(
 				return health() == fullHealth
 			end)
 			feed(first, EconomyContract.EvolutionThresholds[1])
-			-- One that leaves its blows as they are.
-			testRemote:FireClient(first, { command = "evolve", evolutionId = "mob_stride" })
+			task.wait(0.3)
+			testRemote:FireClient(first, { command = "evolve" })
 			expect("until it has eaten enough to evolve", 5, function()
 				return first:GetAttribute("EvolutionLevel") == 1
 			end)
@@ -1017,7 +1017,8 @@ function MultiplayerDestructionRegression.TryStart(
 			expect("one core falling does not end the round", 1, function()
 				return roundService:GetPhase() == "Active"
 			end)
-			expect("only its commander is told to evacuate, with points to rebuild", 3, function()
+			-- They are left to watch it come down first.
+			expect("only its commander is told to evacuate, with points to rebuild", 10, function()
 				return evacuee:GetAttribute("NeedsEvacuation") == true
 					and host:GetAttribute("NeedsEvacuation") ~= true
 					and (evacuee:GetAttribute("DefenderPoints") :: number) >= points + 300
