@@ -14,6 +14,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local HelmetModel = require(script.Parent.Parent.World.HelmetModel)
 local JetpackModel = require(script.Parent.Parent.World.JetpackModel)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
+local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -545,7 +546,8 @@ function KaijuService:_stepSprint(dt: number)
 		self._sprint,
 		self._wantsSprint,
 		speed > KaijuSprint.Moving and humanoid.Health > 0,
-		dt
+		dt,
+		root ~= nil and WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin)
 	)
 	if running ~= before then
 		character:SetAttribute(KaijuSprint.Attribute, running or nil)

@@ -80,6 +80,17 @@ test("standing still costs nothing", function()
 	assert(runFor(state, 5, true, false) == 0 and state.left == 1)
 end)
 
+test("out in the country a run lasts three times as long, and still ends", function()
+	local state, ran = KaijuSprint.New(), 0
+	for _ = 1, 60 / STEP do
+		if not KaijuSprint.Step(state, true, true, STEP, true) then
+			break
+		end
+		ran += STEP
+	end
+	assert(math.abs(ran - KaijuSprint.Seconds * 3) < 0.3, `it ran for {ran}`)
+end)
+
 test("it gets its breath back", function()
 	local state = KaijuSprint.New()
 	runFor(state, KaijuSprint.Seconds + 0.1, true, true)

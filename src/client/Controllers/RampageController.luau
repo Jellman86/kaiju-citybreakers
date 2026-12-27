@@ -310,8 +310,8 @@ local function buildChallenge(gui: ScreenGui): Drawn
 		end
 		title.Text = "NICE ONE!"
 		detail.Text = if result == "Energy"
-			then `+{numberOn(CHALLENGE.Paid)} energy to evolve with. Yum!`
-			else "You feel better already. That healed you a bit."
+			then `+{numberOn(CHALLENGE.Paid)} energy, and both big attacks are ready!`
+			else "That healed you, and both big attacks are ready!"
 		Look.SetIcon(icon, "Trophy")
 		Look.Pop(icon, 2.6, 0.5)
 		Sfx.Play("Evolve")

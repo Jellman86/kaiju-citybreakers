@@ -21,6 +21,7 @@ local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
@@ -30,6 +31,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local InputKind = require(script.Parent.Parent.InputKind)
+local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local Leap = require(ReplicatedStorage.Shared.Leap)
@@ -55,6 +57,7 @@ local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local Whirlpool = require(ReplicatedStorage.Shared.Whirlpool)
 local WhirlpoolVisual = require(script.Parent.Parent.Effects.WhirlpoolVisual)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type AbilityResult = Types.AbilityResult
 export type Ability = {
@@ -208,12 +211,9 @@ function CombatController:_cooldown(id: string): number
 	return self._carWait * (if isStrong then KaijuGrowth.StrongArm.wait else 1)
 end
 
--- It has beaten a commander: the server has made both big attacks ready again.
+-- It has beaten a commander or reached a small goal: the server has made both big attacks
+-- ready again.
 function CombatController:_recharge()
-	local paid = player:GetAttribute(RampageRules.Trophy.Paid)
-	if type(paid) ~= "number" or paid <= 0 then
-		return
-	end
 	local now = os.clock()
 	for _, id in { "special", "power", "leap" } do
 		local last = self._usedAt[id]
@@ -712,7 +712,14 @@ function CombatController:_stepSprint(dt: number)
 		busy = PanelState.TakesInput(),
 		dt = dt,
 	})
-	KaijuSprint.Step(self._sprint, wants, stick > 0.2, dt)
+	local root = if humanoid then humanoid.RootPart else nil
+	KaijuSprint.Step(
+		self._sprint,
+		wants,
+		stick > 0.2,
+		dt,
+		root ~= nil and WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin)
+	)
 	if wants and self._sprint.left <= 0 then
 		-- Spent: it takes another press.
 		self._sprintInput = SprintRules.New()
@@ -1741,7 +1748,19 @@ function CombatController:Start()
 	table.insert(
 		self._connections,
 		player:GetAttributeChangedSignal(RampageRules.Trophy.Count):Connect(function()
-			self:_recharge()
+			local paid = player:GetAttribute(RampageRules.Trophy.Paid)
+			if type(paid) == "number" and paid > 0 then
+				self:_recharge()
+			end
+		end)
+	)
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal(ChallengeRules.Attribute.Ended):Connect(function()
+			local result = player:GetAttribute(ChallengeRules.Attribute.Result)
+			if result == "Energy" or result == "Heal" then
+				self:_recharge()
+			end
 		end)
 	)
 	table.insert(

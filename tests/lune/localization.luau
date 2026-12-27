@@ -743,8 +743,8 @@ test("every word of the rampage chain and every challenge is covered", function(
 	local RampageRules, ChallengeRules = shared("RampageRules"), shared("ChallengeRules")
 	local uncovered = {}
 	local asked = { "NICE ONE!", "TOO SLOW!", "Never mind. Another one is on its way." }
-	table.insert(asked, "+8 energy to evolve with. Yum!")
-	table.insert(asked, "You feel better already. That healed you a bit.")
+	table.insert(asked, "+8 energy, and both big attacks are ready!")
+	table.insert(asked, "That healed you, and both big attacks are ready!")
 	for _, word in RampageRules.Words do
 		table.insert(asked, word)
 	end

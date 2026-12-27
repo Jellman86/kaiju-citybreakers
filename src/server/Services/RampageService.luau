@@ -385,6 +385,11 @@ function RampageService:_note(event: ChallengeRules.Event)
 	if not ChallengeRules.IsDone(after) then
 		return
 	end
+	-- What it feels is worth more than what a meter says.
+	local player = self._links.kaijuService:GetKaijuPlayer()
+	if player then
+		self._links.combatService:Recharge(player)
+	end
 	if self:_left() >= RULES.Energy then
 		self:_end("Energy", RULES.Energy)
 		self:_pay(RULES.Energy)

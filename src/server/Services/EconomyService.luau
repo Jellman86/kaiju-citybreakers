@@ -195,11 +195,13 @@ function EconomyService:AwardBioEnergy(
 		return
 	end
 	amount *= RoundTwist.EnergyTimes()
-	if
-		workspace:GetServerTimeNow() >= self._restUntil
-		and (from == "Food" or (from == "Fight" and self._evolutionLevel > 0))
-	then
-		self._bioEnergy += amount
+	if from == "Food" or (from == "Fight" and self._evolutionLevel > 0) then
+		self._bioEnergy = EconomyContract.Eat(
+			self._bioEnergy,
+			amount,
+			EconomyContract.EvolutionThresholds[self._evolutionLevel + 1],
+			workspace:GetServerTimeNow() < self._restUntil
+		)
 	end
 	self._broodEnergy = math.min(BroodContract.MaximumEnergy, self._broodEnergy + amount)
 	local targetKaiju = kaijuPlayer

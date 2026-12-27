@@ -40,6 +40,19 @@ local function dice(seed: number): (count: number) -> number
 	end
 end
 
+test("a resting kaiju's meals count for half, and never for the last bite", function()
+	assert(Contract.Eat(100, 20, 240, false) == 120)
+	assert(Contract.Eat(100, 20, 240, true) == 110)
+	local energy = 0
+	for _ = 1, 200 do
+		energy = Contract.Eat(energy, 10, 240, true)
+	end
+	assert(energy < 240 and energy > 200, `{energy}`)
+	-- What it had already is never taken away, and there may be nothing left to grow into.
+	assert(Contract.Eat(239, 10, 240, true) == 239)
+	assert(Contract.Eat(5, 10, nil, true) == 5)
+end)
+
 -- Plays rounds: takes one of what is dealt each time. Calls `look` with every deal.
 local function play(
 	rounds: number,

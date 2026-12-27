@@ -108,10 +108,27 @@ EconomyContract.CoreRepair = table.freeze({
 
 -- What each evolution takes, from nothing. Until the first only buildings and wild
 -- places count, which with the cities closed (CoreShield) means a town. After each one
--- the kaiju rests, and what it eats then only feeds its pack: without that, one city's
--- middle was all three evolutions in a row. All provisional.
+-- the kaiju rests: without that, one city's middle was all three evolutions in a row. What
+-- it eats then still counts, but for half, and never for the last bite: a minute in which
+-- smashing moves nothing on the screen was the dullest of the round. All provisional.
 EconomyContract.EvolutionThresholds = table.freeze({ 140, 240, 380 })
 EconomyContract.EvolutionRestSeconds = 60
+EconomyContract.RestingFoodShare = 0.5
+EconomyContract.RestingFull = 0.9
+
+-- How far along the next evolution is after a bite, resting or not.
+function EconomyContract.Eat(
+	energy: number,
+	bite: number,
+	threshold: number?,
+	resting: boolean
+): number
+	if not resting then
+		return energy + bite
+	end
+	local most = (threshold or 0) * EconomyContract.RestingFull
+	return math.max(energy, math.min(most, energy + bite * EconomyContract.RestingFoodShare))
+end
 -- How long nothing hurts a kaiju that has just evolved: it is watching itself do it.
 EconomyContract.EvolveShelterSeconds = 3
 

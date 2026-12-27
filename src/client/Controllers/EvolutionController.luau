@@ -218,10 +218,7 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 		local ready = #self._pendingIds > 0
 		local threshold = EconomyContract.EvolutionThresholds[evolved + 1]
 		local accent = KaijuForm.Of(player.Character).accent
-		local wanted = if ready or not threshold
-			then 1
-			elseif resting > 0 then 1 - resting / EconomyContract.EvolutionRestSeconds
-			else math.clamp(energy / threshold, 0, 1)
+		local wanted = if ready or not threshold then 1 else math.clamp(energy / threshold, 0, 1)
 		filled += (wanted - filled) * math.min(1, dt * 7)
 		if math.abs(filled - wanted) < 0.004 then
 			filled = wanted
@@ -252,7 +249,7 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 			pulse.Scale += (0.68 - pulse.Scale) * math.min(1, dt * 3)
 			beat.Position = UDim2.fromOffset(75, 87)
 			LocaleFit.SetTextSize(label, 21)
-		elseif energy > lastEnergy and resting <= 0 then
+		elseif energy > lastEnergy then
 			-- Another mouthful.
 			pulse.Scale = 1.14
 		else

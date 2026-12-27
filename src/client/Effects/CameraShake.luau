@@ -5,6 +5,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Rumble = require(script.Parent.Rumble)
+
 local CameraShake = {}
 
 local RENDER_STEP = "CitybreakersCameraShake"
@@ -42,11 +44,13 @@ end
 
 function CameraShake.Add(amount: number)
 	trauma = math.clamp(trauma + amount, 0, 1)
+	Rumble.Hit(amount)
 end
 
 -- A rumble that goes on until it is set back to zero.
 function CameraShake.Sustain(level: number)
 	sustained = math.clamp(level, 0, 1)
+	Rumble.Hum(sustained > 0)
 end
 
 -- Strength falls off linearly to nothing at `radius` studs from the camera.

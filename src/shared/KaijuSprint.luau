@@ -14,6 +14,9 @@ KaijuSprint.Boost = 1.55
 -- From full to spent, and back.
 KaijuSprint.Seconds = 6
 KaijuSprint.RefillSeconds = 11
+-- Far from every city a run lasts three times as long: nobody is in its way there, and
+-- walking from one place to the next is the dullest part of its round.
+KaijuSprint.OpenShare = 1 / 3
 -- Slower than this and it is standing still, whatever the button says.
 KaijuSprint.Moving = 6
 -- It gets its breath back only this long after it has stopped.
@@ -27,12 +30,20 @@ function KaijuSprint.New(): State
 	return { left = 1, running = false, restedFor = 0 }
 end
 
--- Whether it runs this step. `wants` is the button, `moving` whether it is going anywhere.
-function KaijuSprint.Step(state: State, wants: boolean, moving: boolean, dt: number): boolean
+-- Whether it runs this step. `wants` is the button, `moving` whether it is going anywhere and
+-- `open` whether it is out in the country (as KaijuRest has it).
+function KaijuSprint.Step(
+	state: State,
+	wants: boolean,
+	moving: boolean,
+	dt: number,
+	open: boolean?
+): boolean
 	local can = if state.running then state.left > 0 else state.left >= KaijuSprint.LeastToStart
 	state.running = wants and moving and can
 	if state.running then
-		state.left = math.max(0, state.left - dt / KaijuSprint.Seconds)
+		local cost = if open then KaijuSprint.OpenShare else 1
+		state.left = math.max(0, state.left - cost * dt / KaijuSprint.Seconds)
 		state.restedFor = 0
 	else
 		state.restedFor += dt
