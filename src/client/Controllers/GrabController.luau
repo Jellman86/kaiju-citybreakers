@@ -51,6 +51,11 @@ local FREE_SECONDS = 1.6
 local CARD_WIDTH = 400
 local CARD_HEIGHT = 146
 local FREE_HEIGHT = 86
+-- Where the guns and the health were (PanelState.Held), so that the fist can be seen; and
+-- above them once they are back.
+local HELD_PLACE = UDim2.fromScale(0.5, 0.97)
+local FREE_PLACE = UDim2.fromScale(0.5, 0.75)
+local FREE_PLACE_COMPACT = UDim2.fromScale(0.5, 0.655)
 
 local player = Players.LocalPlayer
 
@@ -166,9 +171,7 @@ function GrabController:_build()
 	-- The one gets the size of the screen and the other pops, so neither undoes the other.
 	local frame = Instance.new("Frame")
 	frame.Name = "Place"
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	-- Under the sights, and above whatever is along the bottom.
-	frame.Position = UDim2.fromScale(0.5, 0.67)
+	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
 	frame.BackgroundTransparency = 1
 	frame.Parent = gui
@@ -235,6 +238,10 @@ function GrabController:_write(words: string, isHeld: boolean)
 	(self._bar :: Bar.Bar).frame.Visible = isHeld;
 	(self._frame :: Frame).Size =
 		UDim2.fromOffset(CARD_WIDTH, if isHeld then CARD_HEIGHT else FREE_HEIGHT);
+	(self._frame :: Frame).Position = if isHeld
+		then HELD_PLACE
+		elseif HudScale.IsCompact() then FREE_PLACE_COMPACT
+		else FREE_PLACE;
 	(self._skin :: Look.Skin).Set(
 		if isHeld then "Main" else "Plate",
 		if isHeld then nil else Look.Color.Green
@@ -346,12 +353,14 @@ function GrabController:_caught(model: Model)
 	(self._bar :: Bar.Bar).Set(0, Bar.Color.Good, true)
 	self:_write("GRABBED!", true)
 	self:_openPad()
+	player:SetAttribute(PanelState.Held, true)
 	Sfx.Play("Alarm")
 	CameraShake.Add(0.6)
 end
 
 function GrabController:_released()
 	self._heldIn = nil
+	player:SetAttribute(PanelState.Held, nil)
 	self:_closePad();
 	(self._gui :: ScreenGui).Enabled = false
 	self._freeAt = os.clock() + FREE_AFTER

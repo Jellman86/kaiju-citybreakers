@@ -38,6 +38,9 @@ PanelState.Scene = "EvolveScene"
 PanelState.Stamp = "TwistStamp"
 -- A line of news is across the top, which on a phone is most of the way across.
 PanelState.Notice = "NoticeUp"
+-- This commander is in the kaiju's fist (GrabController). Getting out is all there is to
+-- do, so whatever is along the bottom makes room for how.
+PanelState.Held = "InTheFist"
 
 -- `except` is for a panel that asks about the others.
 function PanelState.IsOpen(except: string?): boolean

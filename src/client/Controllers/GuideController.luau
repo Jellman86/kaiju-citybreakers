@@ -683,6 +683,7 @@ function GuideController:Start()
 					and player:GetAttribute(PanelState.CardsUp) ~= true
 					and player:GetAttribute(PanelState.Scene) ~= true
 					and player:GetAttribute(PanelState.Stamp) ~= true
+					and player:GetAttribute(PanelState.Held) ~= true
 					and not (HudScale.IsCompact() and player:GetAttribute(PanelState.Notice))
 					and player:GetAttribute(PanelState.Attribute.Map) ~= true
 			end

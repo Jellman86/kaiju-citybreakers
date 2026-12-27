@@ -286,6 +286,7 @@ function VitalsController.Start()
 			and player:GetAttribute("PlacingGun") ~= true
 			and not PanelState.IsOpen()
 			and not PanelState.IsDown()
+			and player:GetAttribute(PanelState.Held) ~= true
 			and player:GetAttribute("NeedsEvacuation") ~= true
 		if not wanted then
 			panel.Visible = false

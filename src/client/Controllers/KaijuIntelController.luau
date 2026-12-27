@@ -828,7 +828,15 @@ function KaijuIntelController:_warnCalledOut()
 	if seconds <= 0 or seconds > 5 then
 		return
 	end
-	self:_say("IT SEES YOU! MOVE!", RED, RANK.Urgent)
+	local warning = "IT SEES YOU! MOVE!"
+	self:_say(warning, RED, RANK.Urgent)
+	-- It has happened by then, or they are in its fist and there is another card to read.
+	task.delay(seconds + 0.2, function()
+		local notice = self._notice :: TextLabel?
+		if notice and notice.Text == warning then
+			self._noticeUntil = 0
+		end
+	end)
 	Sfx.Play("Alarm")
 	CombatVisuals.DangerRing(root.Position, CALLED_OUT_RADIUS, seconds + 0.5)
 end

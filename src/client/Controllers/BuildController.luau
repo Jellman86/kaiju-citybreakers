@@ -410,6 +410,7 @@ function BuildController:Start()
 			and PlayerRole.IsHuman(player)
 			and ControlMode.Get() == "OnFoot"
 			and not PanelState.TakesInput()
+			and player:GetAttribute(PanelState.Held) ~= true
 		self._trayVisible = visible
 		tray.Visible = visible
 		self:_syncPad(visible)
