@@ -102,6 +102,8 @@ export type CommanderState = {
 	-- Whether it has yet to evolve, and how far away it was last seen.
 	isYoung: boolean?,
 	kaijuDistance: number?,
+	-- "Running", "Resting" or "Returning" once it has had enough of a city (RetreatRules).
+	retreat: string?,
 }
 
 export type KaijuState = {
@@ -159,6 +161,8 @@ GuideRules.GunGoal = 3
 GuideRules.SneakFrom = 1100
 -- Any further, and it will have evolved before anybody gets there.
 GuideRules.HuntReach = 1500
+-- And one that has run from a fight is still worth going after this far off.
+GuideRules.ChaseReach = 2800
 -- The kaiju this near the core means fight now, whatever is still unfinished.
 GuideRules.AlarmDistance = 620
 GuideRules.AlarmMargin = 120
@@ -438,6 +442,25 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
+	-- It has had enough of a city, and is slower than anything with wheels or a rotor.
+	if
+		(state.retreat == "Running" or state.retreat == "Resting")
+		and state.factoryOpen
+		and not state.shopOpen
+		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
+	then
+		local isFar = (state.kaijuDistance or 0) > GuideRules.OutOfReach
+		return {
+			id = "chase",
+			title = if state.retreat == "Running" then "CHASE IT!" else "DO NOT LET IT REST!",
+			detail = if isFar and (state.mode == "OnFoot" or state.mode == "Turret")
+				then "Get a vehicle and follow the red marker. Every hit pays double!"
+				elseif isFar then "Follow the red marker. Every hit pays double!"
+				elseif state.retreat == "Running" then "It is hurt! Every hit pays double."
+				else "It heals until you hit it. Every hit pays double!",
+		}
+	end
+
 	local hasRoom = state.units < state.capacity
 	-- Sends the player to the shop, then says what to do once they are there.
 	local function shop(id: string, title: string, there: string, away: string): Step
@@ -525,6 +548,12 @@ function GuideRules.Commander(state: CommanderState): Step
 			detail = `Go up to the wreck and {lowerFirst(controls.board)}. It costs less than a new gun.`,
 			target = state.brokenGun,
 			targetName = "WRECK",
+		}
+	elseif state.retreat == "Returning" then
+		return {
+			id = "ready",
+			title = "GET READY",
+			detail = "It is coming back! Fix your guns and buy more units.",
 		}
 	elseif
 		state.isYoung

@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local STEP_SECONDS = 0.25
@@ -35,7 +36,8 @@ function KaijuRestService:_step(seconds: number)
 		self._hurtAt = os.clock()
 	end
 	local pace: KaijuRest.Pace? = nil
-	if health < most - 1 then
+	local ceiling = character:GetAttribute(RetreatRules.CeilingAttribute)
+	if health < most * (if type(ceiling) == "number" then ceiling else 1) - 1 then
 		local rate, how = KaijuRest.Rate(
 			WorldPlan.IsClearOfCities(character:GetPivot().Position, KaijuRest.Margin),
 			os.clock() - self._hurtAt,

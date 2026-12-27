@@ -18,6 +18,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local SafeSpawn = require(script.Parent.Parent.World.SafeSpawn)
@@ -447,7 +448,11 @@ function KaijuService:HealKaiju(fraction: number, bonusMaxHealth: number?)
 			humanoid.MaxHealth += bonusMaxHealth
 		end
 		local amount = humanoid.MaxHealth * math.clamp(fraction, 0, 1)
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+		-- The computer's, back from a beating, does not get all of it back (RetreatRules).
+		local body = humanoid.Parent
+		local ceiling = body and body:GetAttribute(RetreatRules.CeilingAttribute)
+		local most = humanoid.MaxHealth * (if type(ceiling) == "number" then ceiling else 1)
+		humanoid.Health = math.max(humanoid.Health, math.min(most, humanoid.Health + amount))
 	end
 end
 

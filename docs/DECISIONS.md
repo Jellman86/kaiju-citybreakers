@@ -911,3 +911,12 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Not done:** steering in the air after being flung, to land on the kaiju's back. It was the critic's biggest idea and is worth trying later, once anybody has climbed at all.
 - **Hypothesis:** new commanders stay through the first four minutes. Measure: the share of first rounds as a commander that reach `240` seconds, before and after. If the raid costs more than one basic gun in more than a third of rounds, send three and not five.
 - **Hypothesis:** a lone kaiju wins most rounds and not all. Measure: wins in rounds against the computer's cities. Over `85%`, go to `2.5`; under `50%`, back to `1.6`.
+
+## 2026-12-27 — The computer's kaiju runs from a lost fight and comes back
+
+- **Basis:** the owner's wish for a boss fight with a rhythm. No playtest yet. Every number is provisional and stands in `RetreatRules`.
+- **Decision, when.** It runs when it loses health faster than the city loses its core and power station, at or below about `45%` (up to `8` points sooner when it goes very badly, `8` later the second time). At most twice a round. Never with a core nearly down, in the last `150` seconds, below `14%` or outside a city, so that commanders can always finish it.
+- **Decision, the chase pays.** Hits while it runs or rests pay double, as they do for a kaiju that has not evolved: no new reward. It heals to `75%` at most, every hit lowers that by as much as it hurts, down to `55%`, and `8%` lost at rest gets it up early. Units told to defend stay near their city.
+- **Decision, the return.** It sets out `42` to `58` seconds after it ran, from another side, and goes for the guns that hurt it most, then for the power station the next time. Tecton runs late, Brontide is back first, Maelgrim comes from furthest round, and Perigon goes furthest away.
+- **Checked:** Lune tests of the rules, and of the ways out of and back into all twelve cities on the real maps: `20` to `49` seconds on foot at a run. Not yet seen in Studio.
+- **Hypothesis:** the chase is what players tell each other about, and it does not make the round unwinnable. Measure, in rounds of a lone commander against the computer: how many have a retreat, in how many of those the commander hits it while it is away, and how many are won with and without one. If fewer than half give chase, bring `Ideal` nearer; if rounds with a retreat are won much less often, lower `Ceiling` to `0.65` or `Most` to `1`.

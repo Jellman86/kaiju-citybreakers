@@ -700,6 +700,8 @@ test("every step the guide can give is covered, whatever the state of the game",
 			allyDistance = pick(100, 2000),
 			isDeep = pick(true, false),
 			hasHitWeakSpot = pick(true, false),
+			retreat = pick(nil, nil, "Running", "Resting", "Returning"),
+			kaijuDistance = pick(120, 900),
 		}))
 		ask(GuideRules.Kaiju({
 			wild = wild,

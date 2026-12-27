@@ -27,6 +27,7 @@ local OpeningRules = require(ReplicatedStorage.Shared.OpeningRules)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
@@ -95,6 +96,8 @@ function KaijuIntelController.new(roundController: any)
 		_gui = nil :: ScreenGui?,
 		_isLocked = false,
 		_toldOfRestUntil = 0,
+		-- What the kaiju was up to when last looked at (RetreatRules).
+		_retreat = nil :: string?,
 		_toldOfFighters = false,
 		_lockLookAt = 0,
 		_notice = nil :: TextLabel?,
@@ -579,6 +582,8 @@ function KaijuIntelController:_watchRest()
 		or not humanoid
 		or humanoid.Health > humanoid.MaxHealth * WORTH_CHASING
 		or os.clock() < self._toldOfRestUntil
+		-- Said over another line it would not be seen, and not be said again.
+		or os.clock() < self._noticeUntil
 		or PlayerRole.IsSpectator(player)
 	then
 		return
@@ -588,6 +593,30 @@ function KaijuIntelController:_watchRest()
 		self:_say("YOU HEAL FAST OUT HERE!", GREEN, RANK.Teammate)
 	else
 		self:_say("THE KAIJU IS HEALING! GO AFTER IT!", RED, RANK.Teammate)
+	end
+end
+
+-- The computer's kaiju has had enough and runs, or has got its breath back and is coming. That
+-- it is healing in between is for _watchRest to say.
+function KaijuIntelController:_watchRetreat()
+	local character = KaijuLocator.Character()
+	local value = character and character:GetAttribute(RetreatRules.Attribute)
+	local stage = if type(value) == "string" then value else nil
+	if stage == self._retreat then
+		return
+	end
+	self._retreat = stage
+	if not stage or not PlayerRole.IsHuman(player) then
+		return
+	elseif stage == RetreatRules.Stage.Running then
+		self:_say("IT IS RUNNING AWAY! CHASE IT!", GREEN, RANK.Urgent)
+		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
+		-- The next time it heals is another time.
+		self._toldOfRestUntil = 0
+	elseif stage == RetreatRules.Stage.Returning then
+		self:_say("IT IS COMING BACK! GET READY!", RED, RANK.Urgent)
+		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
+		Sfx.Play("Alarm")
 	end
 end
 
@@ -1069,6 +1098,7 @@ function KaijuIntelController:Start()
 			self:_countDown(snapshot)
 		end
 		self:_watchPack()
+		self:_watchRetreat()
 		self:_watchRest()
 		self:_watchFighters()
 		self:_watchPowers()

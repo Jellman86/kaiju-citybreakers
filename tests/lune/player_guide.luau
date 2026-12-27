@@ -665,6 +665,35 @@ test("losing makes the computer easier, winning harder, within limits", function
 	assert(SoloTuning.Clamp(0 / 0) == SoloTuning.First, "not a number")
 end)
 
+test("a kaiju that has run is chased, and one that is coming back is prepared for", function()
+	local ready = {
+		factoryOpen = true,
+		factoryDistance = 400,
+		gunsHeld = 3,
+		units = 3,
+		tanks = 1,
+		kaijuSpotted = true,
+		kaijuToCore = 1500,
+		coreDistance = 100,
+		kaijuDistance = 1500,
+	}
+	local function step(changes: { [string]: any }): any
+		local state = commander(ready)
+		for key, value in changes do
+			state[key] = value
+		end
+		return GuideRules.Commander(state)
+	end
+	assert(step({}).id ~= "chase", "it is not running")
+	local running = step({ retreat = "Running" })
+	assert(running.id == "chase" and running.title == "CHASE IT!", running.title)
+	assert(string.find(running.detail, "vehicle"), "on foot it cannot be caught")
+	assert(step({ retreat = "Resting" }).title == "DO NOT LET IT REST!")
+	assert(step({ retreat = "Resting", kaijuDistance = 9000 }).id ~= "chase", "too far")
+	local back = step({ retreat = "Returning" })
+	assert(string.find(back.detail, "coming back"), back.detail)
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

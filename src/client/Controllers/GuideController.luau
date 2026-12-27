@@ -24,6 +24,7 @@ local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -32,6 +33,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -56,6 +58,7 @@ local STEP_ICONS: { [string]: string } = table.freeze({
 	guns = "MachineGun",
 	rebuild = "Repair",
 	hunt = "Look",
+	chase = "Kaiju",
 	help = "Core",
 	jet = "Jetpack",
 	strike = "Strike",
@@ -336,6 +339,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		end
 	end
 	local tier = numberOn(mine, shop.Tier, 1)
+	local kaiju = KaijuLocator.Character()
 	local state: GuideRules.CommanderState = {
 		input = inputKind(),
 		mode = mode,
@@ -378,6 +382,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		young = young,
 		youngDistance = youngDistance,
 		isYoung = isYoung,
+		retreat = if kaiju then kaiju:GetAttribute(RetreatRules.Attribute) :: string? else nil,
 		kaijuDistance = if report then flatDistance(report.position, root.Position) else nil,
 		wild = wildFrom(root.Position, false),
 		treasure = treasureFrom(root.Position, false),
