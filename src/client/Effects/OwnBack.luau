@@ -88,6 +88,8 @@ function OwnBack.Start(getSights: () -> Vector2)
 		local ray = camera:ViewportPointToRay(sights.X, sights.Y)
 		local from, line = ray.Origin, ray.Direction * REACH
 		local step = math.min(1, dt / SECONDS)
+		-- Nothing is in the way of a camera that has come to look at it.
+		local isAiming = camera.CameraType ~= Enum.CameraType.Scriptable
 		local grown = {} :: { BasePart }
 		-- What is rock and what glows on it are two parts, and fade as one.
 		local inWay = {} :: { [string]: boolean }
@@ -95,7 +97,7 @@ function OwnBack.Start(getSights: () -> Vector2)
 			if part:IsA("BasePart") and string.sub(part.Name, 1, #GROWN) == GROWN then
 				table.insert(grown, part)
 				local piece = string.gsub(part.Name, GLOW, "")
-				inWay[piece] = inWay[piece] or OwnBack.IsInWay(part, from, line)
+				inWay[piece] = inWay[piece] or (isAiming and OwnBack.IsInWay(part, from, line))
 			end
 		end
 		for _, part in grown do

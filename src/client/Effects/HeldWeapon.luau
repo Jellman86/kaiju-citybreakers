@@ -227,7 +227,15 @@ end
 
 -- Holding on to the kaiju's back: chest against it, the free arm hooked over whatever there
 -- is to hold, knees drawn up and the feet dug in. `look` is into the back.
-local function hang(limbs: { [string]: any }, root: BasePart, now: number)
+local function hang(current: Held, root: BasePart, now: number)
+	local limbs = current.limbs
+	-- An arm or a leg may only arrive, or be made anew, once the weapon is in the hand.
+	for _, name in GRIP_JOINTS do
+		local motor = limbs[name]
+		if not motor or not motor:IsDescendantOf(current.character) then
+			limbs[name] = joint(current.character, name)
+		end
+	end
 	local look, up, right = root.CFrame.LookVector, root.CFrame.UpVector, root.CFrame.RightVector
 	-- The front of a limb goes with the way it bends, and a limb points down its own -Y.
 	local function reach(name: string, along: Vector3, front: Vector3)
@@ -260,11 +268,19 @@ end
 
 local function pose(owner: Player, current: Held, dt: number)
 	local root = current.character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") or not current.shoulder then
+	if not root or not root:IsA("BasePart") then
 		return
 	end
+	if not current.shoulder or not current.shoulder:IsDescendantOf(current.character) then
+		current.shoulder = joint(current.character, "RightShoulder")
+		current.elbow = joint(current.character, "RightElbow")
+		current.wrist = joint(current.character, "RightWrist")
+		if not current.shoulder then
+			return
+		end
+	end
 	if ClimbRules.IsOn(current.character) then
-		hang(current.limbs, root, os.clock())
+		hang(current, root, os.clock())
 	end
 	local now = os.clock()
 	local firing = now < current.raisedUntil or (owner == Players.LocalPlayer and Sights.Held())

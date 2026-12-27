@@ -48,19 +48,20 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 
 	local key = Buttons.CreateCap(button, 36, keyFor(prompt))
 	key.frame.Position = UDim2.fromOffset(14, if small then 7 else 12)
-	key.frame.Visible = not small or not HudScale.IsTouch()
-	local left, top = if key.frame.Visible then 64 else 18, if small then 6 else 10
+	local top = if small then 6 else 10
 
 	local action = text(button, 20, Look.Color.Ink, Look.Face.Plate)
-	action.Position = UDim2.fromOffset(left, top)
-	action.Size = UDim2.new(1, -left - 8, 0, 20)
 	action.TextTruncate = Enum.TextTruncate.AtEnd
 	local object = text(button, 14, Look.Color.Soot, Look.Face.Body)
-	object.Position = UDim2.fromOffset(left, top + 20)
-	object.Size = UDim2.new(1, -left - 8, 0, 16)
+	object.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local function refresh()
 		key.Set(keyFor(prompt))
+		key.frame.Visible = not small or not HudScale.IsTouch()
+		local left = if key.frame.Visible then 64 else 18
+		action.Size = UDim2.new(1, -left - 8, 0, 20)
+		object.Position = UDim2.fromOffset(left, top + 20)
+		object.Size = UDim2.new(1, -left - 8, 0, 16)
 		local does, what = prompt.ActionText, prompt.ObjectText
 		if small then
 			-- "Upgrade: Twin guns (60)" is too long for one line of a small plate.

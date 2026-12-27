@@ -18,8 +18,11 @@ EarlyRaid.Waves = table.freeze({
 }) :: { Wave }
 -- Whoever joined the round too late for one does without it.
 EarlyRaid.LateSeconds = 25
--- With the kaiju this near the middle of the city there is enough going on.
-EarlyRaid.KaijuNear = 900
+-- With the kaiju this near the edge of the city there is enough going on. The camps of The
+-- Moon are 640 off, and it starts with those.
+EarlyRaid.KaijuNear = 600
+-- They come even when the kaiju has all the young of its own that it may have.
+EarlyRaid.MaximumAlive = 20
 
 -- How far off they come up: where the commander can see them at once, and not on top of
 -- anybody.

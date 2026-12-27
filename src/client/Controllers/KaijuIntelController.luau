@@ -1072,9 +1072,9 @@ function KaijuIntelController:Start()
 			-- As wide as it is at its own size, whatever it is popping up from.
 			local pop = notice:FindFirstChild("PopScale") :: UIScale?
 			local whole = notice.AbsoluteSize.X / scale.Scale / (if pop then pop.Scale else 1)
-			size = math.clamp((right - left) / math.max(1, whole), 0.6, size)
+			size = math.clamp((right - left) / math.max(1, whole), 0.42, size)
 			local half = whole * size / 2
-			middle = math.min(math.max(middle, left + half), right - half)
+			middle = math.max(math.min(math.max(middle, left + half), right - half), left + half)
 		end
 		if math.abs(scale.Scale - size) > 0.005 then
 			scale.Scale = size

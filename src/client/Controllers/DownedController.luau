@@ -113,6 +113,7 @@ function DownedController:_build()
 	HudScale.Attach(card, 0.75)
 	self._card = card
 	self._title = label(card, 24, C.Red, Face.Shout, 14, 28)
+	self._title.TextWrapped = false
 	self._count = label(card, 58, C.Bone, Face.Shout, 40, 60)
 	local tip = label(card, 18, C.Ash, Face.Body, 122, 46)
 	self._tip = tip
@@ -178,7 +179,11 @@ function DownedController:_describeChoice()
 		then flew :: string
 		elseif offered then `COMING BACK IN {cityName(standing[now])}`
 		else "YOU ARE DOWN"
-	title.TextColor3 = if isNews then C.Yellow else C.Red;
+	title.TextColor3 = if isNews then C.Yellow else C.Red
+	-- With the headline taken, where they come back goes under the count instead.
+	if isNews and offered then
+		(self._tip :: TextLabel).Text = `COMING BACK IN {cityName(standing[now])}`
+	end
 	(self._card :: Frame).Size =
 		UDim2.fromOffset(CARD_WIDTH, if offered then CARD_HEIGHT_WITH_CHOICE else CARD_HEIGHT)
 end

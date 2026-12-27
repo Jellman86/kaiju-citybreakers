@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -247,25 +248,29 @@ function BroodService:Gift(player: Player?)
 end
 
 -- A few that have come on ahead of their parent, which may be at the other end of the
--- island (EarlyRaid). Says how many found somewhere to come up.
-function BroodService:Raid(places: { Vector3 }, player: Player): number
+-- island (EarlyRaid). Says how many found somewhere to come up, and whether there were as
+-- many about as there may be already.
+function BroodService:Raid(places: { Vector3 }, player: Player): (number, boolean)
 	local kaiju = KaijuLocator.Character()
 	if not kaiju then
-		return 0
+		return 0, false
 	end
 	local kindId = KaijuRoster.Of(kaiju).id
 	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju))
 	local hatched = 0
 	for index, place in places do
 		local ground = self:_ground(place)
-		if ground and self:GetAliveCount() < BroodContract.MaximumAlive then
+		if self:GetAliveCount() >= EarlyRaid.MaximumAlive then
+			self:_publishCount()
+			return hatched, true
+		elseif ground then
 			local mob = pack[(self._sequence + index) % #pack + 1]
 			self:_hatch(nil, ground, kindId, mob, os.clock()).raids = player
 			hatched += 1
 		end
 	end
 	self:_publishCount()
-	return hatched
+	return hatched, false
 end
 
 -- One giant, for whoever was first to a treasure.
@@ -874,7 +879,7 @@ function BroodService:_waypoint(record: Hatchling, goal: Vector3): Vector3
 		return goal
 	end
 	local planned = record.routeGoal
-	if not planned or (planned - goal).Magnitude > ROAD_DISTANCE then
+	if not planned or (planned - goal).Magnitude > direct then
 		record.route = RoadNavigator.Route(position, goal)
 		record.routeIndex = 1
 		record.routeGoal = goal

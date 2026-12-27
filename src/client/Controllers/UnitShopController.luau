@@ -296,6 +296,8 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 		local owned = number(shop, SHOP.CountPrefix .. unitId, 0)
 		-- One still being built, or with somebody in it, cannot be climbed into.
 		local free = number(shop, SHOP.FreePrefix .. unitId, 0)
+		local isMine = shop:GetAttribute(WorksRules.Attribute.Rider) == player.UserId
+			and onTheLine(shop, unitId) ~= nil
 		local problem = if free > 0
 			then nil
 			else UnitContract.BuyProblem(unit, {
@@ -314,7 +316,8 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 				else "Have one built and take it out yourself",
 			button = if free > 0
 				then "GET IN"
-				elseif isWaiting and onTheLine(shop, unitId) then "BUILDING NOW"
+				elseif isMine then "BUILDING NOW"
+				elseif isWaiting then "ONE RIDE\nAT A TIME"
 				elseif problem then `{unit.cost}\n{problem}`
 				else `BUILD MINE\n{unit.cost}`,
 			ready = free > 0 or (problem == nil and not isWaiting),

@@ -79,7 +79,7 @@ local hasClosedResults = false
 -- card then stays away until they play again, or somebody else asks for a round who was not
 -- asking already.
 local hasBackedOut = false
-local turnedDown = {} :: { [string]: boolean }
+local turnedDown = {} :: { [Player]: boolean }
 
 local function others(matches: (Player) -> boolean): { string }
 	local names = {}
@@ -317,8 +317,14 @@ local function viewOf(snapshot: RoundSnapshot, remaining: number): View?
 		return running(seconds)
 	end
 	if hasBackedOut and not LobbyContract.IsQueued(player) then
+		-- Somebody who stops asking and starts again is asking something new.
+		for other in turnedDown do
+			if other.Parent ~= Players or not LobbyContract.IsQueued(other) then
+				turnedDown[other] = nil
+			end
+		end
 		local asking = others(function(other)
-			return not turnedDown[other.DisplayName]
+			return not turnedDown[other]
 		end)
 		if #asking == 0 then
 			return nil
@@ -388,12 +394,10 @@ end
 function QueueController.BackOut()
 	hasBackedOut = true
 	table.clear(turnedDown)
-	for _, name in
-		others(function()
-			return true
-		end)
-	do
-		turnedDown[name] = true
+	for _, other in Players:GetPlayers() do
+		if other ~= player and LobbyContract.IsQueued(other) then
+			turnedDown[other] = true
+		end
 	end
 	QueueController.CloseResults()
 end
@@ -522,9 +526,8 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		function()
 			if LobbyContract.IsQueued(player) then
 				settingsRemote:FireServer({ sitOut = true })
-			else
-				QueueController.BackOut()
 			end
+			QueueController.BackOut()
 		end
 	)
 	-- Torn paint, like the card they are on.
