@@ -46,7 +46,7 @@ Workspace
 
 ### LivingWorldService and PrototypeWorldService
 
-When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` builds both Storm Island and The Deep in the background from `src/shared/World/WorldPlan.luau` while players already stand in the lobby. Clients build matching local visuals from the same deterministic plan so only health, state changes, and collapses replicate. `PrototypeWorldService` remains as the fallback when `LivingIsland` is turned off.
+When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` builds both Storm Island and The Deep in the background from `src/shared/World/WorldPlan.luau` while players already stand in the lobby. Clients build matching local visuals from the same deterministic plan so only health, state changes, and collapses replicate. The heights are made outside the game by `tools/landform` (`sculpt.cpp` wears the land down with rain, `pack.luau` packs it) and read from `src/shared/World/Land`; `TerrainSculptor` turns them into Roblox terrain with materials of our own (`src/materials`). `PrototypeWorldService` remains as the fallback when `LivingIsland` is turned off.
 
 ### RoundService
 
@@ -105,6 +105,7 @@ Client input is unified in `src/client/ActionPad.luau` using Roblox's Input Acti
 - `ChooserController`, `LobbyController`, `SpectateController`, `TitleController`, and `TutorialController`: sky carrier lobby, game chooser (one question for a first game, up to four after that: `ChooserRules`), live battle cameras, and picture tutorial.
 - `OpeningShotController`: the start of a round. A commander sees the kaiju wake in its lair (`WakeShot`), on the same black-barred stage as an evolution (`SceneStage`); the server asks for the lair to be streamed ahead.
 - `CaptureMarkerController`, `KaijuIntelController` and the others that point at things: all of them ask `MarkerLayer`, and `MarkerRules` decides which has words. `OpeningRules` says how long the banners wait for the first goal.
+- `HorizonController` and `SkyController`: Roblox stops drawing land about 1,700 studs away on a tablet, so `FarLand` shows the rest of the map, cities included, as light meshes made from the same heights (`tools/landform/far.py`). `IslandSky` has a photographed sky for day, sunset and night. After any change to the land, a road or a city, `far.py` and `map.py` (the pictures of `TacticalMapController`) must be run again.
 - `HudController`, `RoundController`, `GuideController`, `AbilityBarController`, `TacticalMapController`, `EvolutionController`, `EvacuationController`, and `CoreShieldController`: HUD gauges, dynamic one-step goal cards (`GuideRules`), minimap and full map, evolutions, evacuation/core repair, and core shields.
 - `BuildController`, `UnitShopController`, `TurretPilotController`, `VehicleController`, `MobilityVehicleController`, and `JetpackController`: gun placement, factory shop, vehicle/gun piloting, and jetpack flight.
 - `DestructionController`, `ModularDestructionController`, `AudioController`, `FlockController`, `ShoalController`, and `UnderwaterController`: pooled debris, modern Roblox Audio API SFX/ambience, birds, underwater shoals, and biome lighting.

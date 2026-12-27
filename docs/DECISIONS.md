@@ -735,7 +735,7 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 
 ## 2026-12-26 — Units and guns have to see the kaiju for themselves
 
-- **Basis:** the owner found the kaiju is swamped as soon as it enters a city, and asked for units to meet it naturally so that it can sneak in. That this makes the game better is a hypothesis (H23 in [RESEARCH.md](RESEARCH.md)). Sample size: zero people, and it has not been run in Studio. Only the rules are tested (`tests/lune/perception.luau`).
+- **Basis:** the owner found the kaiju is swamped as soon as it enters a city, and asked for units to meet it naturally so that it can sneak in. That this makes the game better is a hypothesis (H23 in [RESEARCH.md](RESEARCH.md)). Sample size: zero people. The rules are tested (`tests/lune/perception.luau`); what was seen in Studio is in [PLAYTESTS.md](PLAYTESTS.md).
 - **Hypothesis: a kaiju walking in openly should face a defence that builds up over seconds, not all at once.** Units notice faster when it is near, in front of them, running or smashing. Measure: units on it 5 and 20 seconds after it enters.
 - **Hypothesis: breaking off should work.** A unit that loses it searches for 18 seconds, then goes back to its patrol. Radio only makes others curious about a place; it never gives them sight. Measure: how often a player gets from SPOTTED back to HIDDEN inside a city.
 - **Hypothesis: a core still gets a proper defence.** A hit on a core or power station alerts that whole city. Measure: seconds from the first hit on a core to its fall, against version 34.
@@ -808,7 +808,7 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 
 ## 2026-12-27 — The kaiju's car button takes almost anything
 
-- **Basis:** the owner's child said there is not much to do as the kaiju, and testers like throwing cars best. The owner likes players being thrown across the city. That more things to throw answers the first is a hypothesis (H28 in [RESEARCH.md](RESEARCH.md)). n = 0: nobody has played it, and it has not been run in Studio by whoever wrote it. The rules are tested (`tests/lune/grab_rules.luau`).
+- **Basis:** the owner's child said there is not much to do as the kaiju, and testers like throwing cars best. The owner likes players being thrown across the city. That more things to throw answers the first is a hypothesis (H28 in [RESEARCH.md](RESEARCH.md)). n = 0: nobody has played it. In Studio every kind of catch was seen picked up, held and thrown, and the computer's kaiju caught a commander, who was thrown 410 studs or wriggled free with 8 presses ([PLAYTESTS.md](PLAYTESTS.md)). The rules are tested (`tests/lune/grab_rules.luau`).
 - **One button and no new one to learn.** It takes the best thing in reach by the same score as cars, with a head start in studs for what is more fun to throw: 18 for a commander, 12 for a vehicle, none for a car. A building is only taken when there is nothing else.
 - **The server decides.** Cars are still drawn on each player's own device and checked as before. Everything else is real, so the device only names it, and the server looks it up and checks role, reach, state and cooldown.
 - **One way out.** Every hold ends in one function (`GrabService._letGo`), whatever ended it, so that nobody can be left fixed in the air or without control of their own body.
