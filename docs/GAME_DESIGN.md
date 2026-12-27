@@ -68,7 +68,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
    - *Controls:* only the buttons of the device in use are ever drawn.
    - *Both sides:* one goal at a time, as a small card and a marker in the world, naming the buttons of the device in use. It can be switched off in Settings.
 3. **Evacuation Map Picker:** Opens automatically when a defender's city core collapses; shows surviving cities, core HP, and defender counts; tap a city for immediate emergency airlift with brief spawn protection.
-4. **Round Results and Auto-Rematch (5s finale hold + 20s results):** Victory banner (Kaiju Victory / Defenders Victory), highlight MVPs (*Top Wrecker*, *Top Pilot*, *Master Builder*, *Top Defender Damage*), return to the command deck, and a PLAY AGAIN button that keeps the last choices.
+4. **Round Results and Auto-Rematch (5s finale hold + 20s results):** Who won, a title for what this player did best, their four best numbers with NEW BEST on any record of this visit, the best kaiju and commander when there are several players, return to the command deck, and a PLAY AGAIN button that keeps the last choices.
 5. **Settings Drawer:** Volume sliders, **Reduced Effects / Camera Shake**, iPad/mobile comfort hints, and a visual controls card.
 
 ---

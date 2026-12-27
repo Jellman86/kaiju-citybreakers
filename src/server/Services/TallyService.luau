@@ -1,0 +1,191 @@
+--!strict
+
+-- Counts what each player does in a round, for the card at the end of it, and remembers
+-- the best they have done since they joined. Every number is one the server saw happen.
+-- What is worth showing, and what it earns, is up to RoundTally. Nothing is saved: whoever
+-- leaves the server starts again.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
+
+type Counts = RoundTally.Counts
+type Side = RoundTally.Side
+
+-- How often a body in the air is measured, and for how long at the most.
+local LOOK_SECONDS = 0.1
+local LONGEST_FLIGHT_SECONDS = 8
+
+local TallyService = {}
+TallyService.__index = TallyService
+
+function TallyService.new()
+	return setmetatable({
+		_open = false,
+		_counts = {} :: { [number]: Counts },
+		_cards = {} :: { [number]: RoundTally.Card },
+		_stars = nil :: RoundTally.Stars?,
+		_players = 0,
+		-- By player, and then by side: a good kaiju is not measured against their own guns.
+		_bests = {} :: { [number]: { [Side]: Counts } },
+		_connections = {} :: { RBXScriptConnection },
+	}, TallyService)
+end
+
+function TallyService:Clear()
+	self._open = false
+	self._players = 0
+	self._stars = nil
+	table.clear(self._counts)
+	table.clear(self._cards)
+end
+
+function TallyService:Begin()
+	self:Clear()
+	self._open = true
+end
+
+function TallyService:_of(player: Player): Counts
+	local counts = self._counts[player.UserId]
+	if not counts then
+		counts = {}
+		self._counts[player.UserId] = counts
+	end
+	return counts
+end
+
+function TallyService:Count(player: Player?, stat: string, amount: number?)
+	if self._open and player then
+		local counts = self:_of(player)
+		counts[stat] = (counts[stat] or 0) + (amount or 1)
+	end
+end
+
+-- For a number that is only as good as its best try.
+function TallyService:Most(player: Player?, stat: string, value: number)
+	if self._open and player then
+		local counts = self:_of(player)
+		counts[stat] = math.max(counts[stat] or 0, value)
+	end
+end
+
+-- The round is decided. Works out everybody's card, and what they have to beat next time.
+-- `sides` has whoever played to the end and is still here.
+function TallyService:Settle(sides: { [Player]: Side }, standing: number, isRuin: boolean)
+	if not self._open then
+		return
+	end
+	self._open = false
+	local stars: RoundTally.Stars = {}
+	local mostDone, first = -1, math.huge
+	for player, side in sides do
+		local counts = self:_of(player)
+		if side == "Commander" then
+			counts.Standing = standing
+		end
+		local bests = self._bests[player.UserId]
+		if not bests then
+			bests = {}
+			self._bests[player.UserId] = bests
+		end
+		local card = RoundTally.Card(side, counts, bests[side], isRuin)
+		bests[side] = RoundTally.Bests(side, counts, bests[side])
+		self._cards[player.UserId] = card
+		self._players += 1
+		local star = { name = player.DisplayName, title = card.title }
+		if side == "Kaiju" then
+			stars.kaiju = star
+			continue
+		end
+		-- Two who did exactly as much: whoever has the lower number, so it is not chance.
+		local done = RoundTally.Score(counts)
+		if done > mostDone or (done == mostDone and player.UserId < first) then
+			mostDone, first = done, player.UserId
+			stars.commander = star
+		end
+	end
+	self._stars = if self._players > 0 then stars else nil
+end
+
+function TallyService:CardFor(player: Player): RoundTally.Card?
+	return self._cards[player.UserId]
+end
+
+-- Somebody who played alone was the best by themselves, and need not be told so. Whoever
+-- was only watching still wants to know who it was.
+function TallyService:StarsFor(player: Player): RoundTally.Stars?
+	return if self._players > 1 or not self._cards[player.UserId] then self._stars else nil
+end
+
+-- Sent flying: one more for the kaiju, and as far as it goes for whoever is in the air.
+-- The server throws a knocked-out body itself, so it knows where that is (Launch).
+function TallyService:_follow(player: Player, character: Model)
+	local from = character:GetAttribute(LaunchRules.FlungAttribute)
+	if not self._open or typeof(from) ~= "Vector3" then
+		return
+	end
+	self:Count(player, "Flights")
+	for _, other in Players:GetPlayers() do
+		if PlayerRole.IsKaiju(other) then
+			self:Count(other, "Flung")
+		end
+	end
+	local startedAt = os.clock()
+	while self._open and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
+		local middle = BodyThrow.Middle(character)
+		if not middle or not character.Parent then
+			return
+		end
+		self:Most(player, "Furthest", LaunchRules.Distance(from, middle.Position))
+		if character:GetAttribute(LaunchRules.GoneAttribute) then
+			return
+		end
+		task.wait(LOOK_SECONDS)
+	end
+end
+
+function TallyService:_watch(player: Player)
+	-- Both go with the player, so nobody has to undo them.
+	local function look(character: Model)
+		character:GetAttributeChangedSignal(LaunchRules.FlungAttribute):Connect(function()
+			self:_follow(player, character)
+		end)
+	end
+	player.CharacterAdded:Connect(look)
+	if player.Character then
+		look(player.Character)
+	end
+end
+
+function TallyService:Start()
+	table.insert(
+		self._connections,
+		Players.PlayerAdded:Connect(function(player)
+			self:_watch(player)
+		end)
+	)
+	table.insert(
+		self._connections,
+		Players.PlayerRemoving:Connect(function(player)
+			self._counts[player.UserId] = nil
+			self._cards[player.UserId] = nil
+			self._bests[player.UserId] = nil
+		end)
+	)
+	for _, player in Players:GetPlayers() do
+		self:_watch(player)
+	end
+end
+
+function TallyService:Stop()
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	self:Clear()
+end
+
+return TallyService

@@ -1,5 +1,7 @@
 --!strict
 
+local RoundTally = require(script.Parent.RoundTally)
+
 export type RoundPhase = "Waiting" | "Countdown" | "Active" | "Results"
 export type RoundStage = "Mobilization" | "Siege"
 export type WinnerTeam = "Kaiju" | "Defenders" | "None"
@@ -66,7 +68,10 @@ export type RoundSnapshot = {
 	diceCandidates: { string }?,
 	assignedCities: { [string]: string }?,
 	coreSnapshots: { CoreSnapshot }?,
-	mvpCallouts: { [string]: string }?,
+	-- In the results: what whoever this is sent to did, if they played to the end, and who
+	-- was the best of each side.
+	card: RoundTally.Card?,
+	stars: RoundTally.Stars?,
 	-- Something to add under the result.
 	notice: string?,
 }

@@ -761,5 +761,28 @@ test("every word of the rampage chain and every challenge is covered", function(
 	report(uncovered)
 end)
 
+test("every title and every number on the results card is covered", function()
+	local RoundTally = shared("RoundTally")
+	local uncovered = {}
+	local asked = { "NEW BEST", "BEST KAIJU", "BEST COMMANDER" }
+	for side, stats in RoundTally.Stats do
+		table.insert(asked, RoundTally.Consolation[side])
+		for _, entry in RoundTally.Titles[side] do
+			table.insert(asked, entry.title)
+		end
+		for _, stat in stats do
+			table.insert(asked, RoundTally.Label(stat.id, 1))
+			table.insert(asked, RoundTally.Label(stat.id, 2))
+		end
+	end
+	assert(#asked > 30, `only {#asked} came up`)
+	for _, words in asked do
+		if not isCovered(words) then
+			uncovered[words] = true
+		end
+	end
+	report(uncovered)
+end)
+
 print(`{passed} passed, {failed} failed ({totalRows} rows across {#csvFiles} CSV file(s))`)
 process.exit(if failed == 0 then 0 else 1)

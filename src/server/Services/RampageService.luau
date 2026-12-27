@@ -180,6 +180,16 @@ function RampageService:_hit()
 	end
 	self:_showChain()
 	self:_note({ kind = "Chain", amount = chain.count })
+	self:_record("Chain", math.floor(chain.count))
+end
+
+-- For the results card. Nothing for the computer's kaiju, which is not shown one.
+function RampageService:_count(feat: string)
+	self._links.roundService:RecordFeat(self._links.kaijuService:GetKaijuPlayer(), feat)
+end
+
+function RampageService:_record(feat: string, value: number)
+	self._links.roundService:RecordBest(self._links.kaijuService:GetKaijuPlayer(), feat, value)
 end
 
 -- How much harder the kaiju hits right now.
@@ -210,6 +220,7 @@ function RampageService:NoteGun(isToppling: boolean)
 	if not isToppling then
 		self:_hit()
 		self:_note({ kind = "Gun" })
+		self:_count("Guns")
 	end
 end
 
@@ -224,6 +235,7 @@ end
 
 function RampageService:NoteVehicle(model: Model)
 	self:_hit()
+	self:_count("Vehicles")
 	if isFlier(model) then
 		self:_note({ kind = "Flier" })
 	elseif isTank(model) then
@@ -285,6 +297,8 @@ function RampageService:NoteAttack(userId: number, result: any)
 		self:_note({ kind = "CarHit" })
 	elseif result.abilityId == "leapLand" and self:_landedOnTank(result.effectOrigin) then
 		self:_note({ kind = "TankLanding" })
+	elseif result.abilityId == "carThrow" then
+		self:_count("Cars")
 	end
 end
 

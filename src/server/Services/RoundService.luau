@@ -8,6 +8,8 @@ local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
+local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
+local TallyService = require(script.Parent.TallyService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type RoundPhase = Types.RoundPhase
@@ -66,10 +68,7 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._isSoloAiCity = false
 	self._diceCandidates = {} :: { string }
 	self._assignedCities = {} :: { [string]: string }
-	self._collapsesByUserId = {} :: { [number]: number }
-	self._damageByUserId = {} :: { [number]: number }
-	self._coresDestroyedByUserId = {} :: { [number]: number }
-	self._playerNames = {} :: { [number]: string }
+	self._tally = TallyService.new()
 	self._running = false
 	self._abandoned = false
 	self._starting = false
@@ -80,56 +79,6 @@ end
 
 function RoundService:SetHooks(hooks: RoundHooks)
 	self._hooks = hooks
-end
-
-function RoundService:_buildMvpCallouts(): { [string]: string }
-	local callouts = {} :: { [string]: string }
-
-	local topWreckerId: number? = nil
-	local topWreckerCount = 0
-	for userId, count in self._collapsesByUserId do
-		if count > topWreckerCount then
-			topWreckerCount = count
-			topWreckerId = userId
-		end
-	end
-	if topWreckerId then
-		local unit = if topWreckerCount == 1 then "building" else "buildings"
-		callouts.TopWrecker =
-			`{self._playerNames[topWreckerId] or "Kaiju"} ({topWreckerCount} {unit})`
-	end
-
-	local topDamagerId: number? = nil
-	local topDamage = 0
-	for userId, amount in self._damageByUserId do
-		if amount > topDamage then
-			topDamage = amount
-			topDamagerId = userId
-		end
-	end
-	if topDamagerId then
-		callouts.TopDefender =
-			`{self._playerNames[topDamagerId] or "Commander"} ({math.round(topDamage)} damage)`
-	end
-
-	local topBreakerId: number? = nil
-	local topCores = 0
-	for userId, count in self._coresDestroyedByUserId do
-		if count > topCores then
-			topCores = count
-			topBreakerId = userId
-		end
-	end
-	if topBreakerId then
-		local coreWord = if GameMode.IsRuin()
-			then (if topCores == 1 then "city" else "cities")
-			elseif topCores == 1 then "core"
-			else "cores"
-		callouts.CoreBreaker =
-			`{self._playerNames[topBreakerId] or "Kaiju"} ({topCores} {coreWord})`
-	end
-
-	return callouts
 end
 
 function RoundService:_snapshot(): RoundSnapshot
@@ -167,14 +116,29 @@ function RoundService:_snapshot(): RoundSnapshot
 				and self._hooks.getNotice
 			then self._hooks.getNotice()
 			else nil,
-		mvpCallouts = if self._phase == "Results" then self:_buildMvpCallouts() else nil,
 	}
+end
+
+-- What everybody is sent, and once it is over what this one did as well.
+function RoundService:_send(player: Player, snapshot: RoundSnapshot)
+	if self._phase == "Results" then
+		snapshot = table.clone(snapshot)
+		snapshot.card = self._tally:CardFor(player)
+		snapshot.stars = self._tally:StarsFor(player)
+	end
+	self._roundStateRemote:FireClient(player, snapshot)
 end
 
 function RoundService:_publish()
 	self._sequence += 1
 	local snapshot = self:_snapshot()
-	self._roundStateRemote:FireAllClients(snapshot)
+	if self._phase ~= "Results" then
+		self._roundStateRemote:FireAllClients(snapshot)
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		self:_send(player, snapshot)
+	end
 end
 
 function RoundService:PublishState()
@@ -185,7 +149,7 @@ function RoundService:PublishState()
 end
 
 function RoundService:_sendToPlayer(player: Player)
-	self._roundStateRemote:FireClient(player, self:_snapshot())
+	self:_send(player, self:_snapshot())
 end
 
 function RoundService:_setPhase(phase: RoundPhase, durationSeconds: number?)
@@ -200,42 +164,34 @@ function RoundService:_setPhase(phase: RoundPhase, durationSeconds: number?)
 	print(("[RoundService] Phase %s (sequence %d)"):format(phase, self._sequence))
 end
 
-function RoundService:_clearStats()
-	table.clear(self._collapsesByUserId)
-	table.clear(self._damageByUserId)
-	table.clear(self._coresDestroyedByUserId)
-	table.clear(self._playerNames)
-	for _, player in Players:GetPlayers() do
-		self._playerNames[player.UserId] = player.DisplayName
-	end
+-- For the card at the end. Whoever sees one of these happen says so here (RoundTally has
+-- the list); outside a round nothing is counted.
+function RoundService:RecordFeat(player: Player?, stat: string, amount: number?)
+	self._tally:Count(player, stat, amount)
+end
+
+-- The same for a number that is only as good as its best try.
+function RoundService:RecordBest(player: Player?, stat: string, value: number)
+	self._tally:Most(player, stat, value)
 end
 
 function RoundService:RecordStructureCollapsed(player: Player?)
-	if not player or self._phase ~= "Active" then
-		return
-	end
-	self._playerNames[player.UserId] = player.DisplayName
-	self._collapsesByUserId[player.UserId] = (self._collapsesByUserId[player.UserId] or 0) + 1
+	self:RecordFeat(player, "Buildings")
 end
 
 function RoundService:RecordKaijuDamage(player: Player?, amount: number)
-	if not player or self._phase ~= "Active" or amount <= 0 then
-		return
+	if amount > 0 then
+		self:RecordFeat(player, "Damage", amount)
 	end
-	self._playerNames[player.UserId] = player.DisplayName
-	self._damageByUserId[player.UserId] = (self._damageByUserId[player.UserId] or 0) + amount
 end
 
 function RoundService:RecordCoreDestroyed(killer: Player?)
 	if self._phase ~= "Active" then
 		return
 	end
-	if killer then
-		self._playerNames[killer.UserId] = killer.DisplayName
-		self._coresDestroyedByUserId[killer.UserId] = (
-			self._coresDestroyedByUserId[killer.UserId] or 0
-		) + 1
-	end
+	-- Whoever gave the last push, a city is the kaiju's.
+	local kaiju = if self._kaijuUserId then Players:GetPlayerByUserId(self._kaijuUserId) else nil
+	self:RecordFeat(killer or kaiju, "Cities")
 	if self._hooks and self._hooks.areAllCoresDestroyed() then
 		self:EndRoundEarly("Kaiju", winWords())
 	else
@@ -283,7 +239,6 @@ function RoundService:RecordLateDefender(player: Player, cityId: string)
 		return
 	end
 	self._assignedCities[tostring(player.UserId)] = cityId
-	self._playerNames[player.UserId] = player.DisplayName
 	self._isSoloAiCity = false
 	self:_publish()
 end
@@ -382,7 +337,7 @@ function RoundService:_runCountdown(): boolean
 	self._earlyEndWinner = nil
 	self._earlyEndReason = nil
 	self._stage = "Mobilization"
-	self:_clearStats()
+	self._tally:Clear()
 
 	if not self:_gather() then
 		-- Everyone who was going to play has gone. Wait for somebody.
@@ -430,6 +385,7 @@ function RoundService:_runActive(): boolean
 		self._hooks.onActiveStart(self._isSoloAiCity)
 	end
 	local cities = if self._hooks then #self._hooks.getCoreSnapshots() else 0
+	self._tally:Begin()
 	self:_setPhase("Active", RoundLength.For(cities))
 	self._starting = false
 
@@ -480,7 +436,28 @@ function RoundService:_runActive(): boolean
 	return self._running
 end
 
+-- Everybody's card, before anybody is shown one. It is for whoever played to the end:
+-- somebody who went back to the lobby is not told how it went without them.
+function RoundService:_settleTally()
+	local sides = {} :: { [Player]: RoundTally.Side }
+	for _, player in Players:GetPlayers() do
+		if player.UserId == self._kaijuUserId then
+			sides[player] = "Kaiju"
+		elseif self._assignedCities[tostring(player.UserId)] then
+			sides[player] = "Commander"
+		end
+	end
+	local standing = 0
+	for _, core in if self._hooks then self._hooks.getCoreSnapshots() else {} do
+		if core.state ~= "Destroyed" then
+			standing += 1
+		end
+	end
+	self._tally:Settle(sides, standing, GameMode.IsRuin())
+end
+
 function RoundService:_runResults(): boolean
+	self:_settleTally()
 	local finale = RoundLength.Finale(self._winnerTeam)
 	self:_setPhase("Results", Config.Round.ResultsSeconds - Config.Round.FinaleSeconds + finale)
 	local endsAt = self._endsAt
@@ -547,13 +524,12 @@ function RoundService:Start()
 	end
 
 	self._running = true
+	self._tally:Start()
 	self._playerAddedConnection = Players.PlayerAdded:Connect(function(player)
-		self._playerNames[player.UserId] = player.DisplayName
 		self:_sendToPlayer(player)
 	end)
 
 	for _, player in Players:GetPlayers() do
-		self._playerNames[player.UserId] = player.DisplayName
 		self:_sendToPlayer(player)
 	end
 
@@ -564,6 +540,7 @@ end
 
 function RoundService:Stop()
 	self._running = false
+	self._tally:Stop()
 
 	if self._playerAddedConnection then
 		self._playerAddedConnection:Disconnect()

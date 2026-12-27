@@ -146,6 +146,7 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	gun:SetAttribute(TurretContract.Attribute.PilotUserId, 0)
 	gun.Parent = self:_ensureRuntimeFolder()
 	CollectionService:AddTag(gun, TurretContract.Tag)
+	self._roundService:RecordFeat(player, "Built")
 end
 
 function TurretPlacementService:_handleUpgrade(player: Player, payload: any)

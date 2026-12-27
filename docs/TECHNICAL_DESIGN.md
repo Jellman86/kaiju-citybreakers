@@ -52,6 +52,8 @@ When `Config.World.LivingIsland` is `true` (the default), `LivingWorldService` b
 
 Controls Waiting (the command deck), Countdown (the map vote and the draw for the kaiju), Active (Stage 1 Mobilisation until the first blow on a power station or 150 seconds, then Stage 2 Siege; 11 minutes plus one a city in total, `RoundLength`), and Results (5-second finale hold plus 20-second results) phases. Publishes timestamps rather than trusting client timers. Enforces the max `6`-player server flow, late commander joins while at least 20 seconds remain, idle timeout (`60s` warning, `85s` return to lobby), win/loss resolution, and mid-round disconnect recovery.
 
+`TallyService` belongs to it and counts what each player does in a round. Whatever sees something happen says so through `RoundService:RecordFeat` or `RecordBest`. `RoundTally` (shared, no Roblox in it) decides the title, the numbers worth showing and what is a record. In the Results phase each player is sent their own card of at most four numbers. Bests are kept in memory until the player leaves; nothing is saved. `ResultsCard` draws it.
+
 ### LobbyService, PlayerReadiness and SpectateService
 
 `LobbyDeck` builds the sky carrier deck. `PlayerReadiness` holds each player's map vote, side, kaiju choice, and city wish (`CityDraft`), checks them against `MapRoster` and `KaijuRoster`, and publishes votes. `RoundService` draws teams from it. `SpectateService` streams the world around whichever battle camera a watching player is using.
