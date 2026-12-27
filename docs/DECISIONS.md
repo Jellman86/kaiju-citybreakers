@@ -773,7 +773,6 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** nobody calls it AI-made. Measure: ask the same tester, without prompting, what they think of the screens.
 - **Hypothesis:** players evolve sooner after the meter is full. Measure: seconds from full to chosen.
 
-
 ## 2026-12-27 — The end of a round is about the player, and remembers only this visit
 
 - **Basis:** the old card said who had won and nothing about what anybody did. That this costs replays is an inference; nobody has measured it.
@@ -781,3 +780,16 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Records last for the visit.** They are in the server's memory and gone when the player leaves, so the rule about saving nothing stands.
 - **Provisional:** what a normal round comes to (`RoundTally.Stats`) is a guess from solo rounds. Correct it from real ones before judging which titles come up.
 - **Hypothesis:** H26 in [RESEARCH.md](RESEARCH.md) has the measures. n = 0: no player has seen it yet.
+
+## 2026-12-27 — One thing at a time at the start of a round
+
+- **Basis:** a critic's report, checked against the code and pictures from an iPad and a PC. In its first second a commander's round showed the goal card, a banner about something else, and up to six named markers in one heap. A young kaiju was sent to smash a factory it could not scratch. Nobody new has played what is described here. [RESEARCH.md](RESEARCH.md) has the platform guidance: rapid onboarding, little text, camera framing, and the action within the first minute.
+- **Decision, markers:** the goal and the kaiju have words. Everything else is a small picture until the player is near it or looks at it, and two sets of words never touch (`MarkerRules`).
+- **Decision, banners:** the opening ones wait until the first goal is done, or until they matter. Each is still said once (`OpeningRules`).
+- **Decision, sneaking:** a kaiju is told only HIDDEN, NOTICED or SPOTTED. The radar banner is gone from its side, because the two could disagree.
+- **Decision, first game:** only the side is asked. The map and mode come from the votes, or else the map that is built, and CHANGE brings the other questions back (`ChooserRules`).
+- **Decision, opening shot:** a commander sees the kaiju get up and roar before their own city. It lasts 3.5 seconds at most, waiting included, and any press ends it (`WakeShot`). Provisional.
+- **Hypothesis:** a new commander does the first thing asked of them sooner. Measure: seconds from the start of a round to taking the factory, first rounds only, against rounds before this.
+- **Hypothesis:** a new player can say what they are meant to be doing. Measure: ask ten seconds after the round starts; most should name what is on the goal card.
+- **Hypothesis:** fewer questions bring more people into a first round. Measure: the share of visitors who step on the pad and are in a round afterwards, seconds from the pad to the last press, and how often CHANGE is pressed. If more than a third press it, ask for the map again.
+- **Hypothesis:** seeing the kaiju first makes it worth being afraid of, and costs no building. Measure: the share of shots skipped, by round played; guns built in the first two minutes, against rounds before this. If more than half of first-time players skip it, shorten it. If most skip from the second round on, show it once a visit.

@@ -18,6 +18,8 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -833,8 +835,26 @@ function TacticalMapController:_paintRuins()
 	end
 end
 
--- Where to go next, what it is called, how far it is, and how high up its sign goes.
-function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, number)
+-- Nothing in a city feels a kaiju that has yet to evolve, so it is sent to a town. The
+-- goal card does that (GuideController), and this does while the card is switched off.
+local function nearestTown(from: Vector3): (Vector3?, string, number, number, string)
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	local name = ""
+	if player:GetAttribute("GuideOff") == true then
+		for _, town in WorldPlan.Get().towns do
+			local distance = ((town.center - from) * Vector3.new(1, 0, 1)).Magnitude
+			if distance < bestDistance then
+				best, bestDistance, name = town.center, distance, string.upper(town.displayName)
+			end
+		end
+	end
+	return best, name, bestDistance, 44, "City"
+end
+
+-- Where to go next, what it is called, how far it is, how high up its sign goes and the
+-- picture on it.
+function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, number, string)
 	local snapshot = self._roundController:GetSnapshot()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if
@@ -844,7 +864,14 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, nu
 		or not root:IsA("BasePart")
 		or PlayerRole.IsSpectator(player)
 	then
-		return nil, "", 0, 0
+		return nil, "", 0, 0, "Core"
+	end
+	local isKaiju = PlayerRole.IsKaiju(player)
+	if
+		isKaiju
+		and CoreShield.IsYoung(player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel))
+	then
+		return nearestTown(root.Position)
 	end
 	local best: Vector3? = nil
 	local bestDistance = math.huge
@@ -855,12 +882,7 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, nu
 			-- The city they are in now, whoever had it first.
 			local isMine = PlayerRole.IsHuman(player)
 				and core.cityId == player:GetAttribute("AssignedCityId")
-			-- A kaiju that has yet to evolve is sent to a town instead (GuideController).
-			local isTooSoon = PlayerRole.IsKaiju(player)
-				and core.power ~= nil
-				and core.power.locked == true
-				and player:GetAttribute("GuideOff") ~= true
-			if (PlayerRole.IsKaiju(player) and not isTooSoon) or isMine then
+			if isKaiju or isMine then
 				-- The power station first, because nothing gets through until it is down.
 				local isRuin = GameMode.IsRuin()
 				local power = if isRuin then nil else core.power
@@ -877,7 +899,7 @@ function TacticalMapController:_objectiveTarget(): (Vector3?, string, number, nu
 			end
 		end
 	end
-	return best, name, bestDistance, height
+	return best, name, bestDistance, height, "Core"
 end
 
 -- The same map again somewhere else, such as on the lobby's big screen. It is only
@@ -890,7 +912,7 @@ function TacticalMapController:Mirror(parent: Frame, isSeen: () -> boolean)
 end
 
 function TacticalMapController:_updateObjective()
-	local target, name, distance, height = self:_objectiveTarget()
+	local target, name, distance, height, icon = self:_objectiveTarget()
 	if not target or distance < 170 then
 		MarkerLayer.Hide("Core")
 		return
@@ -898,8 +920,9 @@ function TacticalMapController:_updateObjective()
 	MarkerLayer.Show("Core", {
 		world = target + Vector3.new(0, height, 0),
 		text = name,
-		color = Look.Color.White,
-		icon = "Core",
+		-- The kaiju's goal card says to follow the blue marker.
+		color = if PlayerRole.IsKaiju(player) then Look.Color.Blue else Look.Color.White,
+		icon = icon,
 		priority = MarkerLayer.Priority.Core,
 		distance = distance,
 	})

@@ -16,6 +16,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
 local OwnThings = require(script.Parent.Parent.OwnThings)
+local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -347,7 +348,9 @@ function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: n
 	mark.smoke.Enabled = isBroken
 
 	local camera = Workspace.CurrentCamera
-	local isShown = PlayerRole.IsHuman(player) and camera ~= nil
+	local isShown = PlayerRole.IsHuman(player)
+		and camera ~= nil
+		and player:GetAttribute(PanelState.Scene) ~= true
 	mark.gui.Enabled = isShown
 	if not isShown then
 		return

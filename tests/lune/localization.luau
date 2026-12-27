@@ -318,6 +318,12 @@ local function validateCsvContent(
 			continue
 		end
 
+		-- It says where on the screen a row applies, and nothing here needs that. A note for
+		-- whoever translates belongs in Example.
+		if context ~= "" then
+			table.insert(issues, `{fileName}:{row.line}: Context must be blank for "{source}"`)
+		end
+
 		local scKey = `{source}\0{context}`
 		local prevSc = seenSourceContext[scKey]
 		if prevSc then

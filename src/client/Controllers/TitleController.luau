@@ -26,6 +26,9 @@ local HINTS = {
 
 local TitleController = {}
 
+-- It is there for as long as nothing behind it can be seen.
+TitleController.GuiName = "TitleCard"
+
 local function label(
 	parent: Instance,
 	text: string,
@@ -54,7 +57,7 @@ function TitleController.Start(onSettled: () -> ())
 	local C = Look.Color
 	local gui = Instance.new("ScreenGui")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Name = "TitleCard"
+	gui.Name = TitleController.GuiName
 	gui.DisplayOrder = 100
 	gui.IgnoreGuiInset = true
 	gui.ScreenInsets = Enum.ScreenInsets.None

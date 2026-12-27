@@ -1,0 +1,77 @@
+--!strict
+
+-- How a commander's round opens: a few seconds of the kaiju getting up in its lair and
+-- roaring, before anything is asked of them. This says who sees it, for how long, when
+-- it roars and where the camera is. OpeningShotController does the rest.
+-- Pure arithmetic with no game services, so tests/lune can run it.
+local WakeShot = {}
+
+export type Moment = {
+	before: string, -- the phase before this one, "" for somebody who has only just come
+	phase: string,
+	isCommander: boolean,
+	isCalm: boolean, -- they have asked for fewer effects
+	isBusy: boolean, -- a panel is open, or the camera belongs to something else
+}
+-- From the kaiju's middle: how far round from its front, how far out, and how high the
+-- camera is and looks.
+export type View = { angle: number, reach: number, eye: number, look: number }
+
+-- From the start of the round to the cut, waiting for the kaiju included: these seconds
+-- come out of the time there is for building. Provisional.
+WakeShot.Seconds = 3.5
+-- If its body or its lair is not here by then, there is no shot.
+WakeShot.Patience = 1
+-- A thumb that was already on its way down is not asking to skip.
+WakeShot.DeafSeconds = 0.4
+-- Up off its hands and knees.
+WakeShot.RiseSeconds = 0.5
+WakeShot.FieldOfView = 58
+
+-- Each lair has a welcome of its own (LairController): the big bolt, the floor breaking,
+-- the water, the stones dropping. The roar comes on top of that and not before it.
+local ROAR_AT: { [string]: number } = table.freeze({
+	StormPeak = 1.2,
+	Quarry = 1,
+	Rift = 1.1,
+	GreatCrater = 1.7,
+})
+local USUAL_ROAR = 1.2
+
+function WakeShot.IsWanted(moment: Moment): boolean
+	return moment.phase == "Active"
+		and moment.before ~= "Active"
+		and moment.before ~= ""
+		and moment.isCommander
+		and not moment.isCalm
+		and not moment.isBusy
+end
+
+-- What is left for the shot after waiting for the kaiju.
+function WakeShot.Length(waited: number): number
+	return WakeShot.Seconds - math.clamp(waited, 0, WakeShot.Patience)
+end
+
+-- Seconds into the shot.
+function WakeShot.RoarAt(lairId: string): number
+	return ROAR_AT[lairId] or USUAL_ROAR
+end
+
+function WakeShot.CanSkip(elapsed: number): boolean
+	return elapsed >= WakeShot.DeafSeconds
+end
+
+-- Starts close and low, and draws back and looks up as it gets to its feet. High enough
+-- to see over the slabs that Tecton throws up round itself.
+function WakeShot.View(share: number): View
+	local along = math.clamp(share, 0, 1)
+	local eased = along * along * (3 - 2 * along)
+	return {
+		angle = math.rad(38 - 26 * eased),
+		reach = 82 + 22 * eased,
+		eye = -12 + 14 * eased,
+		look = -4 + 14 * eased,
+	}
+end
+
+return table.freeze(WakeShot)
