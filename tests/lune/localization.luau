@@ -767,6 +767,21 @@ test("every word of the rampage chain and every challenge is covered", function(
 	report(uncovered)
 end)
 
+test("everything a falling building can land on is covered", function()
+	local TimberRules = shared("TimberRules")
+	local uncovered = {}
+	for _, what in { "gun", "vehicle", "commander", "building" } do
+		for number = 1, 3 do
+			local words = TimberRules.Say(what, number)
+			assert(words ~= "", what)
+			if not isCovered(words) then
+				uncovered[words] = true
+			end
+		end
+	end
+	report(uncovered)
+end)
+
 test("every title and every number on the results card is covered", function()
 	local RoundTally = shared("RoundTally")
 	local uncovered = {}

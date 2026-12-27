@@ -19,6 +19,8 @@ export type StructureDamageContext = {
 	-- Walked through on a rampage or blown up by what stood next to it. It counts, but it
 	-- feeds nobody.
 	isWaste: boolean?,
+	-- However tall it is, it goes straight down and not over (TimberService).
+	fallsStraight: boolean?,
 }
 
 -- A power station that still stands, and so holds up its city's shield.

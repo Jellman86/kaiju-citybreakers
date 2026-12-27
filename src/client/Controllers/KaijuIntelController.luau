@@ -748,6 +748,15 @@ function KaijuIntelController:ClimbTip(): boolean
 	return true
 end
 
+-- That a tall building goes over, and which way. False if something else is being said.
+function KaijuIntelController:TimberTip(): boolean
+	if self._isOpening or os.clock() < self._noticeUntil then
+		return false
+	end
+	self:_say("TALL BUILDINGS FALL AWAY FROM YOU!", GREEN, RANK.Teammate)
+	return true
+end
+
 -- A tank with nobody in it, shot out of its hand.
 function KaijuIntelController:LostGrip()
 	self:_say("SHOT OUT OF YOUR HAND!", AMBER, RANK.Teammate)

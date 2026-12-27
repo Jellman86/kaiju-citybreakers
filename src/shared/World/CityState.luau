@@ -2,7 +2,8 @@
 
 -- Collapsed buildings are mirrored as attributes on one replicated folder so a
 -- client knows about distant ruins, and late joiners see the same skyline, even
--- when the building itself has never streamed in.
+-- when the building itself has never streamed in. The value is true, or for a tall one
+-- that went over the way it fell (TimberRules).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 

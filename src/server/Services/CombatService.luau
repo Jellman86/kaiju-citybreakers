@@ -31,6 +31,7 @@ local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
+local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -2468,6 +2469,8 @@ function CombatService:_landThrow(
 					attackType = "Smash",
 					position = position,
 					isWaste = load.isWaste,
+					-- What one falling house sets off falls where it stands.
+					fallsStraight = load.isWaste,
 				})
 			then
 				hitCount += 1
@@ -2821,6 +2824,127 @@ function CombatService:LandCarried(
 		if self:_has(KaijuGrowth.Arm) then strengthen(load) else load
 	)
 	self:_tell(player, { abilityId = "grabHit", hitCount = hitCount, effectTarget = position })
+end
+
+-- What lies under a tall building that has just come down along `line` (TimberService).
+-- Only what is wrecked is counted, and commanders who were sent flying. With
+-- `sparesHouses` nothing that stands is hurt.
+function CombatService:Crush(
+	player: Player?,
+	line: TimberRules.Line,
+	sparesHouses: boolean
+): TimberRules.Crushed
+	local harm = TimberRules.Harm
+	local crushed: TimberRules.Crushed = { gun = 0, vehicle = 0, commander = 0, building = 0 }
+	local middle = line.foot + line.way * line.height / 2
+	self:_noise(middle, Config.Perception.HearFall)
+
+	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+		if not turret:IsA("Model") or not TimberRules.Along(line, turret:GetPivot().Position) then
+			continue
+		end
+		local id = turret:GetAttribute(TurretContract.Attribute.Id)
+		if type(id) == "string" and self._turretService:Damage(id, harm.gun) then
+			local left = turret:GetAttribute(TurretContract.Attribute.Health)
+			crushed.gun += if type(left) == "number" and left <= 0 then 1 else 0
+		end
+	end
+
+	for _, target in self._enemyService:GetTargets() do
+		local root = target.rootPart
+		if
+			target.team == PlayerRole.Kaiju
+			or not root
+			or isInFist(root)
+			or not TimberRules.Along(line, root.Position)
+		then
+			continue
+		end
+		local model = findVehicle(root)
+		if model and isFlier(model) then
+			self:_hitVehicle(model, harm.vehicle, 0)
+		else
+			self._enemyService:Damage(target.id, harm.vehicle)
+		end
+		local left = if model then model:GetAttribute(VehicleContract.Attribute.Health) else nil
+		crushed.vehicle += if type(left) == "number" and left <= 0 then 1 else 0
+	end
+
+	for _, other in Players:GetPlayers() do
+		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
+		if
+			not body
+			or not root
+			or not humanoid
+			or ClimbRules.IsOn(body)
+			-- In its hand, or on their way through the air already.
+			or GrabTarget.IsTaken(body)
+			or body:GetAttribute(LaunchRules.TumbleAttribute)
+		then
+			continue
+		end
+		local along = TimberRules.Along(line, root.Position)
+		if
+			along
+			and Launch.Strike(
+				body,
+				humanoid,
+				-- It never finishes anybody.
+				math.min(harm.commander, math.max(0, humanoid.Health - 1)),
+				-- Out to the side they are on, and on ahead.
+				line.foot + line.way * (along - 12),
+				"Shove"
+			)
+		then
+			crushed.commander += 1
+		end
+	end
+
+	if sparesHouses then
+		return crushed
+	end
+	local overlapParams = OverlapParams.new()
+	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+	local lying = CFrame.lookAlong(middle + Vector3.new(0, line.thick / 2, 0), line.way)
+	local far = {} :: { [Model]: number }
+	local houses = {} :: { Model }
+	for _, part in
+		workspace:GetPartBoundsInBox(
+			lying,
+			Vector3.new(line.half * 2, line.thick, line.height),
+			overlapParams
+		)
+	do
+		local structure = findDestructible(part)
+		if
+			structure
+			and not far[structure]
+			and RampageRules.GivesWay(
+				structure:GetAttribute(DestructibleContract.Attribute.StructureId)
+			)
+		then
+			far[structure] = (structure:GetPivot().Position - line.foot):Dot(line.way)
+			table.insert(houses, structure)
+		end
+	end
+	table.sort(houses, function(a, b)
+		return far[a] < far[b]
+	end)
+	for index = 1, math.min(harm.buildings, #houses) do
+		local house = houses[index]
+		self._destructionService:Damage(player, house, harm.building, {
+			attackType = "Smash",
+			position = house:GetPivot().Position:Lerp(line.foot, 0.3),
+			-- It adds to the chain, and it is no food.
+			isWaste = true,
+			fallsStraight = true,
+		})
+		crushed.building += if house:GetAttribute(DestructibleContract.Attribute.State)
+				== "Collapsed"
+			then 1
+			else 0
+	end
+	return crushed
 end
 
 -- A car, from the hand to wherever it comes down. The blow is worked out here

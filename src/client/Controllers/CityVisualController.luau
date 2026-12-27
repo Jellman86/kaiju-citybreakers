@@ -21,6 +21,8 @@ local Realm = require(script.Parent.Parent.World.Realm)
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
+local TimberVisual = require(script.Parent.Parent.Effects.TimberVisual)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type BuildingPlan = WorldPlan.BuildingPlan
@@ -89,6 +91,8 @@ local GLOW_START_CLOCK, GLOW_END_CLOCK = 16, 17.62
 local GLOW_MINIMUM, GLOW_MAXIMUM, GLOW_STEP = 0.8, 2.6, 0.3
 
 local GREY_DUST = Color3.fromRGB(176, 168, 156)
+-- One that went over lies there for a moment before the ground has it.
+local LIE_SECONDS, SINK_SECONDS = 0.5, 1.3
 
 function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	local self = setmetatable({}, CityVisualController)
@@ -593,7 +597,81 @@ function CityVisualController:_fadeTowers(
 	end
 end
 
-function CityVisualController:_collapse(record: Record)
+-- Over like a tree and into the ground behind the dust, from the same numbers that the
+-- server goes by (TimberRules).
+function CityVisualController:_topple(record: Record, built: Built, line: TimberRules.Line)
+	local base = record.plan.cframe
+	local isFar = record.built == nil
+	local seconds = TimberRules.Seconds(line.height)
+	if record.smoke then
+		-- It would go on rising from where the roof was.
+		record.smoke:Destroy()
+		record.smoke = nil
+	end
+	local dusty = not isFar and dustyFalls < MAXIMUM_DUSTY_FALLS
+	dustyFalls += 1
+	CameraShake.AddAt(base.Position, 0.25, 420)
+	if not isFar then
+		Sfx.Play("TimberCreak", base.Position + Vector3.yAxis * 20)
+		TimberVisual.Shadow(line, seconds, true)
+	end
+	DustPool.Burst(CFrame.new(line.foot + Vector3.new(0, 3, 0)), {
+		count = if dusty then 18 else 7,
+		size = 16,
+		speed = 24,
+		lifetime = 3.4,
+		color = GREY_DUST,
+		area = Vector3.new(line.half, 2, line.half),
+	})
+	task.spawn(function()
+		local parts = built.parts
+		local offsets = table.create(#parts) :: { CFrame }
+		for index, part in parts do
+			offsets[index] = part.CFrame
+		end
+		local frames = table.create(#parts) :: { CFrame }
+		local function show(turn: CFrame)
+			for index, offset in offsets do
+				frames[index] = turn * offset
+			end
+			workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		local elapsed = 0
+		while elapsed < seconds do
+			elapsed += RunService.Heartbeat:Wait()
+			local t = math.min(elapsed / seconds, 1)
+			-- It trembles before it goes.
+			local shake = math.max(0, 0.45 - t) * math.sin(elapsed * 47) * 0.8
+			show(CFrame.new(line.way * shake) * TimberRules.Turn(line, TimberRules.Tilt(t)))
+		end
+		dustyFalls -= 1
+		local lying = TimberRules.Turn(line, TimberRules.Tilt(1))
+		TimberVisual.Land(line, isFar, dusty)
+		task.wait(LIE_SECONDS)
+		local depth = line.thick + 14
+		elapsed = 0
+		while elapsed < SINK_SECONDS do
+			elapsed += RunService.Heartbeat:Wait()
+			local t = math.min(elapsed / SINK_SECONDS, 1)
+			show(CFrame.new(0, -depth * t * t, 0) * lying)
+		end
+		self:_hasFallen(record, built, isFar)
+	end)
+end
+
+function CityVisualController:_hasFallen(record: Record, built: Built, isFar: boolean)
+	record.collapsing = false
+	record.wanted = record.detail
+	if isFar then
+		-- It lies under the ground now, so the next round needs a new one.
+		built.model:Destroy()
+		record.silhouette = nil
+	end
+	self:_applyDetail(record)
+end
+
+-- `way` is the way it goes over, if it is one of those that do.
+function CityVisualController:_collapse(record: Record, way: Vector3?)
 	if record.collapsed then
 		return
 	end
@@ -619,6 +697,16 @@ function CityVisualController:_collapse(record: Record)
 	if record.faded then
 		record.faded = false
 		setFade(built, false)
+	end
+	if way then
+		local line = TimberRules.Line(base, size, way)
+		if not reducedEffects() then
+			self:_topple(record, built, line)
+			return
+		elseif not isFar then
+			-- It goes straight down, and harms what is on the line all the same.
+			TimberVisual.Shadow(line, TimberRules.Seconds(size.Y), false)
+		end
 	end
 	local random = Random.new()
 	local lean =
@@ -725,14 +813,7 @@ function CityVisualController:_collapse(record: Record)
 				})
 			end
 		end
-		record.collapsing = false
-		record.wanted = record.detail
-		if isFar then
-			-- It lies under the ground now, so the next round needs a new one.
-			built.model:Destroy()
-			record.silhouette = nil
-		end
-		self:_applyDetail(record)
+		self:_hasFallen(record, built, isFar)
 	end)
 end
 
@@ -907,8 +988,9 @@ function CityVisualController:Start()
 		local function sync(name: string)
 			local record = self._byId[name]
 			if record then
-				if state:GetAttribute(name) == true then
-					self:_collapse(record)
+				local fallen = state:GetAttribute(name)
+				if fallen then
+					self:_collapse(record, if typeof(fallen) == "Vector3" then fallen else nil)
 				else
 					self:_restore(record)
 				end

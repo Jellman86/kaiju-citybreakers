@@ -911,3 +911,12 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Not done:** steering in the air after being flung, to land on the kaiju's back. It was the critic's biggest idea and is worth trying later, once anybody has climbed at all.
 - **Hypothesis:** new commanders stay through the first four minutes. Measure: the share of first rounds as a commander that reach `240` seconds, before and after. If the raid costs more than one basic gun in more than a third of rounds, send three and not five.
 - **Hypothesis:** a lone kaiju wins most rounds and not all. Measure: wins in rounds against the computer's cities. Over `85%`, go to `2.5`; under `50%`, back to `1.6`.
+
+## 2026-12-27 — Tall buildings fall over
+
+- **Basis:** the outside critic's second idea, chosen by the owner's side for the night's work. Nobody has played it yet.
+- **Decision, which ones:** `45` studs or more and slender (`TimberRules.IsTall`), not the `60` in the brief. At `60` The Deep and The Moon have about 35 each, which is too few to learn from. At `45` it is 342 of 1,243 buildings on Storm Island, 78 of 456 in The Deep and 50 of 462 on The Moon. Cores, power stations, and what comes down by itself, by a chain reaction or by the pack's teeth go straight down.
+- **Decision, harm:** `180` to guns, `120` to vehicles, `30` to commanders and never their last health, `12` to the first three buildings. It takes `1.6` to `2.8` seconds to land. At most four are on their way at once. Buildings crushed like this add to the chain and are no food, so that the kaiju does not evolve faster than before.
+- **Decision, Total Destruction:** the falling building hurts guns, vehicles and commanders, and no other building, because a building that falls there hurts its neighbours already.
+- **Hypothesis:** a kaiju player learns to aim with where they stand. Measure: count CRUSHED: GUN and CRUSHED: VEHICLE in a tester's first and third rounds. If the third has no more than the first, the line needs to be shown before the last blow, or the idea is only decoration.
+- **Hypothesis:** commanders find it fair. Measure: ask whoever was thrown whether they saw the shadow. If fewer than half did, lengthen the shortest fall from `1.6` to `2` seconds.
