@@ -146,8 +146,9 @@ def moon():
     level = 0.62 * (0.45 + 0.55 * grain) * (1 - hollow) + bright * 0.06
     level *= 0.62 / level.mean()
     # Terrain softens the relief picture until small craters are hardly there, so half of
-    # their light and shade is painted in. The sun over the moon always stands in the west.
-    sun = np.array([-0.93, 0.05, 0.36], dtype=np.float32)
+    # their light and shade is painted in. The sun over the moon always stands in the west,
+    # which is on the right here: Roblox lays a picture on level ground turned half round.
+    sun = np.array([0.93, 0.08, 0.36], dtype=np.float32)
     sun /= np.linalg.norm(sun)
     lit = np.clip(way @ sun, 0, None) / sun[2]
     level = level * (0.55 + 0.45 * np.clip(lit, 0, 1.75))

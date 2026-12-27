@@ -727,7 +727,7 @@ end
 
 -- Stones thrown out of the craters. Nothing has ever moved them. They lie the way they do
 -- in the photographs: a big one broken into a crowd of small ones, and then bare dust.
-local MOON_STONE = Color3.fromRGB(150, 145, 138)
+local MOON_STONE = Color3.fromRGB(122, 119, 114)
 local MOON_THINGS = { "MoonBoulder", "MoonSlab" }
 local function moonStone(
 	frame: CFrame,

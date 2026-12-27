@@ -9,13 +9,13 @@ export type Land = Piece & { kind: "island" | "moon" | "isles" }
 local land: { Land } = {
 	{
 		kind = "island",
-		mesh = "rbxassetid://124773726402807",
+		mesh = "rbxassetid://88646231984013",
 		scale = 8,
 		middle = Vector3.new(0, 204.38, 0),
 	},
 	{
 		kind = "island",
-		mesh = "rbxassetid://89193847834847",
+		mesh = "rbxassetid://98194835962679",
 		scale = 8,
 		middle = Vector3.new(0, 208.2, 0),
 	},
@@ -86,7 +86,7 @@ local cities: { [string]: Piece } = {
 
 return table.freeze({
 	Pictures = table.freeze({
-		island = "rbxassetid://84865434780549",
+		island = "rbxassetid://72015237530769",
 		moon = "rbxassetid://83825345061980",
 		isles = "rbxassetid://79365307982396",
 	}),

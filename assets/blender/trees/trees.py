@@ -55,6 +55,63 @@ class Shape:
         self.grid(sides, len(path) - 1, place,
                   lambda u, v: (math.cos(u * 2 * math.pi), math.sin(u * 2 * math.pi), 0.1), box)
 
+    def limb(self, path, radius, sides, tip=1.0):
+        """A bent tube through the points of `path`, drawn out to `tip` of its width."""
+        pts, last, across = [Vector(p) for p in path], None, None
+        # The grain runs along it, as much of the strip of bark as is true to its width.
+        strip = 2 * math.pi * radius * (BARK[3] - BARK[1]) / (BARK[2] - BARK[0])
+        done = self.random.uniform(0, max(0, 1 - sum((b - a).length for a, b in zip(pts, pts[1:])) / strip))
+        for index, at in enumerate(pts):
+            way = (pts[min(index + 1, len(pts) - 1)] - pts[max(index - 1, 0)]).normalized()
+            # Carried on from the ring before, or the tube would wring itself.
+            across = (across - way * across.dot(way)).normalized() if across else \
+                way.cross(Vector((0.3, 0.2, 1) if abs(way.z) < 0.9 else (1, 0, 0))).normalized()
+            other = way.cross(across)
+            thick = radius * (1 + (tip - 1) * index / (len(pts) - 1))
+            out = [across * math.cos(k / sides * 2 * math.pi) + other * math.sin(k / sides * 2 * math.pi)
+                   for k in range(sides + 1)]
+            if last:
+                (from_at, from_thick, from_out) = last
+                low = done
+                done = min(1, low + (at - from_at).length / strip)
+                box = tuple(BARK[1] + (BARK[3] - BARK[1]) * v for v in (low, done))
+                self.grid(sides, 1, lambda u, v: (at + out[round(u * sides)] * thick) if v else
+                          (from_at + from_out[round(u * sides)] * from_thick),
+                          lambda u, v: out[round(u * sides)] if v else from_out[round(u * sides)],
+                          (BARK[0], box[0], BARK[2], box[1]))
+            last = (at, thick, out)
+
+    def leaves(self, lobes, cards, card, box, centre):
+        """Clumps of leaves round every one of `lobes` (where, how big), lit as from `centre`."""
+        r = self.random
+        golden = math.pi * (3 - math.sqrt(5))
+        for index in range(cards):
+            lobe, radius = lobes[index % len(lobes)]
+            part = index // len(lobes)
+            many = cards / len(lobes)
+            level = 1 - 1.72 * (part + 0.5) / many
+            flat = math.sqrt(max(0, 1 - level * level))
+            angle = golden * index + r.uniform(-0.3, 0.3)
+            way = Vector((math.cos(angle) * flat, math.sin(angle) * flat, level)).normalized()
+            at = lobe + Vector((way.x, way.y, way.z * 0.82)) * radius * r.uniform(0.62, 0.86)
+            # Facing outwards, but not all quite the same way, so that some show from every side.
+            face = (way + Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-0.5, 0.8))) * 0.5).normalized()
+            right = face.cross(Vector((0, 0, 1)))
+            right = right.normalized() if right.length > 0.05 else Vector((1, 0, 0))
+            up = right.cross(face).normalized()
+            roll = r.uniform(-0.5, 0.5)
+            right, up = right * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - right * math.sin(roll)
+            size = card * r.uniform(0.85, 1.18)
+
+            def place(u, v, at=at, right=right, up=up, face=face, size=size):
+                bulge = 1 - 2 * max(abs(u - 0.5), abs(v - 0.5))
+                return at + right * ((u - 0.5) * size) + up * ((v - 0.5) * size) + face * (bulge * size * 0.2)
+
+            def normal(u, v, place=place, centre=centre):
+                return (place(u, v) - centre).normalized() + Vector((0, 0, 0.25))
+            # Two folded triangles each way: a card that is not flat catches the light like leaves.
+            self.grid(2, 2, place, normal, box) if index % 3 == 0 else self.grid(1, 1, place, normal, box)
+
     def build(self, name):
         mesh = bpy.data.meshes.new(name)
         # The front of a card is the side its light comes from.
@@ -132,34 +189,35 @@ def leafy(seed, height, crown, box, bare, cards, card):
             s.trunk([((0, 0, fork - 1), height * 0.015), (lobe, height * 0.005)], 3, BARK)
     lobes.append((middle + Vector((r.uniform(-1, 1), r.uniform(-1, 1), tall * 0.42)), crown * 0.56))
     lobes.append((middle, crown * 0.6))
-    golden = math.pi * (3 - math.sqrt(5))
-    for index in range(cards):
-        lobe, radius = lobes[index % len(lobes)]
-        part = index // len(lobes)
-        many = cards / len(lobes)
-        level = 1 - 1.72 * (part + 0.5) / many
-        flat = math.sqrt(max(0, 1 - level * level))
-        angle = golden * index + r.uniform(-0.3, 0.3)
-        way = Vector((math.cos(angle) * flat, math.sin(angle) * flat, level)).normalized()
-        at = lobe + Vector((way.x, way.y, way.z * 0.82)) * radius * r.uniform(0.62, 0.86)
-        # Facing outwards, but not all quite the same way, so that some show from every side.
-        face = (way + Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-0.5, 0.8))) * 0.5).normalized()
-        right = face.cross(Vector((0, 0, 1)))
-        right = right.normalized() if right.length > 0.05 else Vector((1, 0, 0))
-        up = right.cross(face).normalized()
-        roll = r.uniform(-0.5, 0.5)
-        right, up = right * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - right * math.sin(roll)
-        size = card * r.uniform(0.85, 1.18)
-        centre = middle - Vector((0, 0, tall * 0.35))
+    s.leaves(lobes, cards, card, box, middle - Vector((0, 0, tall * 0.35)))
+    return s
 
-        def place(u, v, at=at, right=right, up=up, face=face, size=size):
-            bulge = 1 - 2 * max(abs(u - 0.5), abs(v - 0.5))
-            return at + right * ((u - 0.5) * size) + up * ((v - 0.5) * size) + face * (bulge * size * 0.2)
 
-        def normal(u, v, place=place, centre=centre):
-            return (place(u, v) - centre).normalized() + Vector((0, 0, 0.25))
-        # Two folded triangles each way: a card that is not flat catches the light like leaves.
-        s.grid(2, 2, place, normal, box) if index % 3 == 0 else s.grid(1, 1, place, normal, box)
+def heart():
+    """The oldest tree on the island: stems wound into one trunk, on roots tall enough to
+    walk under. What glows in it is HeartTree_Glow in props.py, which has the same bones."""
+    s = Shape(4)
+    r = s.random
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        def on(away, turn, z):
+            return (away * math.cos(a + turn), away * math.sin(a + turn), z)
+        s.limb([on(15.5, -0.66, -6), on(9.6, -0.4, 2), on(6, -0.16, 7)]
+               + [on((4.4, 3.6, 3.0, 2.8, 3.6)[i], i * 0.5, z) for i, z in enumerate((13, 18, 23, 30, 38))], 3.5, 8, 0.68)
+        for turn, long, thick in ((0.24, 19, 2.0), (-0.9, 16, 1.5)):
+            s.limb([on(4.6, turn, 10), on(8, turn - 0.05, 5.6), on(long * 0.7, turn - 0.16, 1.4), on(long, turn - 0.32, -5)], thick, 6, 0.4)
+    lobes = []
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + 0.3
+        reach, top = r.uniform(16.5, 20), r.uniform(48, 55)
+        s.limb([(2 * math.cos(a), 2 * math.sin(a), 34), (reach * 0.45 * math.cos(a), reach * 0.45 * math.sin(a), 43),
+                (reach * math.cos(a + 0.2), reach * math.sin(a + 0.2), top)], 2.0, 6, 0.35)
+        lobes.append((Vector((reach * math.cos(a + 0.2), reach * math.sin(a + 0.2), top + 1.5)), r.uniform(10, 12)))
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + 0.9
+        lobes.append((Vector((9 * math.cos(a), 9 * math.sin(a), 60 + r.uniform(-1.5, 1.5))), r.uniform(9.5, 11)))
+    lobes.append((Vector((0, 0, 66)), 9.5))
+    s.leaves(lobes, 276, 12.5, GREEN, Vector((0, 0, 44)))
     return s
 
 
@@ -224,6 +282,15 @@ for name, make in TREES.items():
     print(f"TREE {name}: {len(thing.data.polygons)} triangles, {size.x:.1f} x {size.z:.1f} x {size.y:.1f}, "
           f"middle {(min(v.co.z for v in thing.data.vertices) + max(v.co.z for v in thing.data.vertices)) / 2:.2f}")
 
+# The one that is not in the woods. It goes to assets/blender/reef/model.py with the corals.
+heart_tree = heart().build("HeartTree")
+heart_tree.data.materials.append(material)
+heart_tree.hide_render = True
+low, high = ([pick(v.co[axis] for v in heart_tree.data.vertices) for axis in range(3)] for pick in (min, max))
+size, middle = [b - a for a, b in zip(low, high)], [(a + b) / 2 for a, b in zip(low, high)]
+print("REEF HeartTree", *(f"{size[a]:.4f}" for a in (0, 2, 1)), *(f"{v:.4f}" for v in (middle[0], middle[2], -middle[1])),
+      len(heart_tree.data.polygons))
+
 # A wood seen from across the valley: a few flat pictures of the same trees, on one mesh.
 # Where each stands on the far picture, in 64ths of it: left, bottom, width, height.
 FAR = {
@@ -259,6 +326,7 @@ def wood(seed, trees):
 
 for thing in things.values():
     thing.select_set(True)
+heart_tree.select_set(True)
 for seed, (name, trees) in enumerate(WOODS.items()):
     thing = wood(seed + 40, trees).build(name)
     thing.select_set(True)
@@ -296,6 +364,17 @@ scene.view_settings.view_transform = "Standard"
 scene.render.image_settings.file_format = "JPEG"
 scene.render.filepath = os.path.abspath(os.path.join(OUT, "trees.jpg"))
 bpy.ops.render.render(write_still=True)
+
+for thing in things.values():
+    thing.hide_render = True
+heart_tree.hide_render = False
+eye.location, eye.data.ortho_scale = (0, -300, 65), 125
+scene.render.resolution_x, scene.render.resolution_y = 900, 640
+scene.render.filepath = os.path.abspath(os.path.join(OUT, "heart.jpg"))
+bpy.ops.render.render(write_still=True)
+heart_tree.hide_render = True
+for thing in things.values():
+    thing.hide_render = False
 
 # And the far picture: every tree from the side, each in its own square, lit softly from above.
 sun.data.energy = 2.2

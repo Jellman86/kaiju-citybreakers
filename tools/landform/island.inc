@@ -66,9 +66,14 @@ static Field island(const Field &coastFull, const Field &riverFull) {
 			double r = std::hypot(dx, dz) + 34 * fbm(x * 0.006, wz * 0.006, 77, 2);
 			double turn = std::atan2(dz, dx);
 			double crest = 0.82 + 0.34 * std::cos(turn - 0.6) + 0.34 * fbm(std::cos(turn) * 2.6, std::sin(turn) * 2.6, 78, 2);
-			// Close to straight in, and running out in a long foot.
-			double flank = std::pow(smooth(690, 392, r), 1.35);
-			return smooth(292, 372, r) * flank * crest * gorge(peak, x, wz);
+			// Never level for long: teeth and notches along it, and shoulders that fall away
+			// to each gorge. A level rim looks like a block somebody has sawn the top off.
+			crest *= 1 + 0.6 * fbm(x * 0.0135, wz * 0.0135, 80, 3);
+			crest *= 0.74 + 0.3 * lairWall(peak, 90, 270, x, wz);
+			// A cliff on the inside, a sharp edge, and a side that runs out in a long foot.
+			double cliff = std::pow(clamp((r - 288) / 88, 0, 1), 0.85);
+			double flank = std::pow(clamp((705 - r) / 329, 0, 1), 1.55);
+			return cliff * flank * crest * gorge(peak, x, wz);
 		});
 		Field rise(z.size());
 		rise.resize((size_t)n * n);
@@ -132,6 +137,8 @@ static Field island(const Field &coastFull, const Field &riverFull) {
 	scene.view(folder + "/island_2.ppm", -1500, 220, 1300, -2600, 200, 2500);
 	scene.view(folder + "/island_3.ppm", 1500, 260, 1500, 430, 100, 300);
 	scene.view(folder + "/island_5.ppm", -500, 300, -120, 430, 60, 300);
+	scene.view(folder + "/island_6.ppm", -1000, 150, 420, 430, 130, 300);
+	scene.view(folder + "/island_7.ppm", 1500, 150, -500, 430, 130, 300);
 	scene.view(folder + "/island_4.ppm", -4300, 260, -2900, -2400, 150, -2100);
 	return z;
 }

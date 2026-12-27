@@ -1,12 +1,15 @@
-"""Writes src/world/ReefMeshes.rbxmx from what reef.py printed and the ids Roblox gave.
+"""Writes src/world/ReefMeshes.rbxmx from what reef.py and trees.py printed and the ids
+Roblox gave.
 
-    python model.py <reef.py's output> <file of "name id" lines> <file to write>
+    python model.py <their output> <file of "name id" lines> <file to write>
 """
 import sys
 
 PICTURE, BUMPS = 91106482187118, 78438166395060
+# The leaves of the woods, for the tree of them that grows among the hero props.
+LEAVES = 95712656426035
 # Seen through at the edges, and from both sides.
-SHEETS = {"CoralFan", "CoralTable", "KelpShort", "KelpTall"}
+SHEETS = {"CoralFan", "CoralTable", "KelpShort", "KelpTall", "HeartTree"}
 # The same shape in more than one colour of the same animal. The picture is multiplied.
 TINTS = {
     "CoralFan": [(158, 104, 168), (206, 104, 72), (222, 176, 92)],
@@ -16,6 +19,7 @@ TINTS = {
     "CoralTube": [(255, 236, 200), (236, 156, 142)],
     "KelpTall": [(255, 250, 232), (222, 236, 196)],
     "KelpShort": [(255, 255, 240)],
+    "HeartTree": [(255, 255, 255)],
     "ReefRock": [(214, 208, 200), (190, 196, 196)],
 }
 ids = dict(line.split() for line in open(sys.argv[2]) if line.strip())
@@ -43,7 +47,8 @@ for line in open(sys.argv[1]):
             '<R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame></Properties>'
             f'<Item class="SurfaceAppearance" referent="S{count}"><Properties><string name="Name">Skin</string>'
             f'<token name="AlphaMode">{1 if sheet else 0}</token><Color3 name="Color">{rgb}</Color3>'
-            f'<Content name="ColorMap"><url>rbxassetid://{PICTURE}</url></Content><Content name="NormalMap"><url>rbxassetid://{BUMPS}</url></Content>'
+            + (f'<Content name="ColorMap"><url>rbxassetid://{LEAVES}</url></Content>' if name == "HeartTree" else
+               f'<Content name="ColorMap"><url>rbxassetid://{PICTURE}</url></Content><Content name="NormalMap"><url>rbxassetid://{BUMPS}</url></Content>') +
             '</Properties></Item></Item>\n')
         count += 1
 out.append("</Item>\n</roblox>\n")
