@@ -1,5 +1,7 @@
 # Store listing and metadata
 
+> **For version 37** the texts to use are in [listing-v37.json](../assets/store/listing-v37.json), in all eleven languages, and the plan round them is in [MARKETING.md](MARKETING.md). What follows is how the version 36 listing was made.
+
 > **Applied on 2026-12-27 with version 36:** the English description and the ten translated ones, which now name all three maps and Perigon, and a picture of Perigon on The Moon as the second of six. The names are from version 30. Genre, promotional text and icon are still open. If Roblox refuses a translation with error code 0, wait a minute and send that language alone: it is a rate limit. Error code 20 means its text filter refused a word; Turkish went through once "sıçra" (leap) became "zıpla" (jump).
 
 Ready-to-paste store copy, genre pick, visual audit, translations, and Creator Hub / Open Cloud mapping for **Kaiju Citybreakers** (universe `10609698937`, start place `137103245194702`).

@@ -1235,7 +1235,8 @@ economyService:Start()
 modularDestructionService:Start()
 cityCoreService:Start()
 kaijuService:Start()
-KaijuRestService.new(kaijuService):Start()
+local kaijuRestService = KaijuRestService.new(kaijuService)
+kaijuRestService:Start()
 enemyService:Start()
 broodService:Start()
 kaijuIntelService:Start()
@@ -1297,7 +1298,7 @@ if RunService:IsStudio() then
 	local MultiplayerDestructionRegression = require(script.Tests.MultiplayerDestructionRegression)
 	MultiplayerDestructionRegression.TryStart(roundService, remotes, function(kaiju, energy)
 		economyService:AwardBioEnergy(kaiju, energy, "Food")
-	end)
+	end, kaijuRestService)
 end
 
 game:BindToClose(function()

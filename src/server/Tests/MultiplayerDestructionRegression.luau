@@ -83,7 +83,9 @@ function MultiplayerDestructionRegression.TryStart(
 	roundService: RoundService,
 	remotes: Folder,
 	-- What eating that much of a town would do for the kaiju.
-	feed: (kaiju: Player, energy: number) -> ()
+	feed: (kaiju: Player, energy: number) -> (),
+	-- What heals it out in the country. Off while small amounts of harm are being measured.
+	rest: { Start: (any) -> (), Destroy: (any) -> () }
 )
 	local requested, mapId = requestedTest()
 	local mapKaiju = MapRoster.Get(mapId).kaiju[1]
@@ -456,7 +458,8 @@ function MultiplayerDestructionRegression.TryStart(
 				human,
 				{ command = "unit", request = { action = "buy", unit = "Scout" } }
 			)
-			expect("buying a scout takes the points and builds it", 5, function()
+			-- It goes through the factory first (WorksRules).
+			expect("buying a scout takes the points and builds it", 12, function()
 				return stock("Scout") == 1 and pointsOf(human) < purse
 			end)
 			testRemote:FireClient(
@@ -630,6 +633,7 @@ function MultiplayerDestructionRegression.TryStart(
 				)
 			stand.Parent = workspace
 			task.wait(1)
+			rest:Destroy()
 			local before = (humanoidOf(kaiju) :: Humanoid).Health
 			testRemote:FireClient(
 				human,
@@ -749,6 +753,8 @@ function MultiplayerDestructionRegression.TryStart(
 			end, function()
 				return `{os.clock() - fellAt} seconds`
 			end)
+
+			rest:Start()
 
 			-- Nothing carries over into the next round.
 			local ending = humanoidOf(kaiju) :: Humanoid

@@ -125,6 +125,27 @@ local function looking(degrees: number)
 	return Vector3.new(0, math.sin(math.rad(degrees)), -math.cos(math.rad(degrees)))
 end
 
+test("the glass between two places is the piece the line goes through", function()
+	local middle = SEA.center + Vector3.new(0, 20, 0)
+	for sector = 1, Flood.Sectors do
+		local out = Flood.SectorOut(sector)
+		local far = SEA.center + out * 900 + Vector3.new(0, 40, 0)
+		assert(Flood.SectorBetween(SEA, far, middle) == sector, `in through {sector}`)
+		assert(Flood.SectorBetween(SEA, middle, far) == sector, `and out through {sector}`)
+		-- On past the city and through it: the side it comes to first.
+		assert(Flood.SectorBetween(SEA, far, SEA.center - out * 900) == sector, "the near side")
+		assert(Flood.SectorBetween(SEA, far, SEA.center + out * 500) == nil, "both outside")
+	end
+	assert(Flood.SectorBetween(SEA, middle, middle + Vector3.new(60, 10, 0)) == nil, "both inside")
+	assert(Flood.SectorBetween(SEA, middle, middle) == nil, "no way at all")
+	local over = SEA.center + Vector3.new(0, 900, 0)
+	assert(
+		Flood.SectorBetween(SEA, over + Vector3.new(-900, 0, 0), over + Vector3.new(900, 0, 0))
+			== nil,
+		"over the top of it"
+	)
+end)
+
 test("a swimmer goes the way they look, and an ordinary look is level", function()
 	assert(math.abs(Swim.Wanted(AHEAD, looking(-15), false, false).Y) < 0.01)
 	assert(Swim.Wanted(AHEAD, looking(-60), false, false).Y < -12)

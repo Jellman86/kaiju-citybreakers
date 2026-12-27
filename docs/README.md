@@ -18,6 +18,7 @@ This folder holds current policy and design references alongside append-only his
 | [REUSE_AUDIT.md](REUSE_AUDIT.md) | Reuse-before-custom acceptance checklist and audit log of evaluated candidates. | Current |
 | [RESEARCH.md](RESEARCH.md) | Evidence ledger linking design decisions to Roblox platform facts, hypotheses, and thresholds. | Current (living ledger) |
 | [MOON.md](MOON.md) | The Moon, the third level: its places, its kaiju, its vehicles, and what would show that it works. | Current |
+| [MARKETING.md](MARKETING.md) | How to get the game seen: what matters, who does what, and what to watch for two weeks. | Current |
 | [MONETIZATION.md](MONETIZATION.md) | Ethical post-slice monetization rules (zero pay-to-win, cosmetics and private servers only). | Current reference (deferred) |
 
 ## Ongoing history and playtest logs

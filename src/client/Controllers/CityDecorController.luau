@@ -332,7 +332,28 @@ local function pickBus(position: Vector3, random: Random): string
 	return kinds[random:NextInteger(1, #kinds)]
 end
 
+-- Nobody parks across a factory's door: what it builds drives out there.
+local FACTORY_DOOR, DOOR_CLEARANCE = Vector3.new(0, 0, -34), 26
+local doors = {} :: { Vector3 }
+for _, region in WorldPlan.Regions do
+	for _, city in WorldPlan.CitiesOf(region.id) do
+		table.insert(doors, city.factory * FACTORY_DOOR)
+	end
+end
+
+local function isInDoorway(position: Vector3): boolean
+	for _, door in doors do
+		if (door - position).Magnitude < DOOR_CLEARANCE then
+			return true
+		end
+	end
+	return false
+end
+
 local function parkCar(chunk: Chunk, model: Model, frame: CFrame, random: Random)
+	if isInDoorway(frame.Position) then
+		return
+	end
 	local car = PropKit.Clone(pickParked(frame.Position, random), CarryRules.CarScale)
 	if not car then
 		return
