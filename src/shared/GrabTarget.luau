@@ -16,6 +16,7 @@ local DestructibleContract = require(script.Parent.DestructibleContract)
 local GrabRules = require(script.Parent.GrabRules)
 local KaijuForm = require(script.Parent.KaijuForm)
 local KaijuGrowth = require(script.Parent.KaijuGrowth)
+local LaunchRules = require(script.Parent.LaunchRules)
 local ModularDestructibleContract = require(script.Parent.ModularDestructibleContract)
 local PlayerRole = require(script.Parent.PlayerRole)
 local VehicleContract = require(script.Parent.VehicleContract)
@@ -112,6 +113,8 @@ function GrabTarget.OfCommander(player: Player): Thing?
 		or not character:IsDescendantOf(workspace)
 		or not humanoid
 		or humanoid.Health <= 0
+		-- As good as knocked out, and flying past.
+		or character:GetAttribute(LaunchRules.FlungAttribute) ~= nil
 		or not root
 		or not root:IsA("BasePart")
 	then

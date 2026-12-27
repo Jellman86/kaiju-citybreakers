@@ -141,7 +141,12 @@ function TallyService:_follow(player: Player, character: Model)
 	local startedAt = os.clock()
 	while self._open and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
 		local middle = BodyThrow.Middle(character)
-		if not middle or not character.Parent then
+		-- With no flight to go on, they have saved themselves (Flights).
+		if
+			not middle
+			or not character.Parent
+			or character:GetAttribute(LaunchRules.FlungAttribute) == nil
+		then
 			return
 		end
 		self:Most(player, "Furthest", LaunchRules.Distance(from, middle.Position))

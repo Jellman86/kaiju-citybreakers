@@ -3,6 +3,7 @@
 -- A commander sent flying by the kaiju. The server decides who and how hard. Here
 -- our own body is thrown if we are still in the fight, everybody's flight gets a
 -- streak, a whistle and a thump, and a flight that ended our turn is measured.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,6 +16,8 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UiKit = require(script.Parent.Parent.UiKit)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Flight = {
 	character: Model,
@@ -37,6 +40,8 @@ local THUMP_GAP = 0.22
 local THUMP_RANGE = 700
 -- How long somebody can still be getting out of a seat when the throw arrives.
 local SEAT_SECONDS = 0.6
+-- Lying this far above where they were hit, on something built, is lying on a roof.
+local ROOF_HEIGHT = 20
 local DUST = Color3.fromRGB(196, 188, 174)
 
 local LaunchController = {}
@@ -44,6 +49,7 @@ local LaunchController = {}
 local flights = {} :: { [Model]: Flight }
 local gui: ScreenGui? = nil
 local distanceLabel: TextLabel? = nil
+local landingLabel: TextLabel? = nil
 local shownDistance = -1
 -- Our own flight, for the counter: where it began, and when it came to rest.
 local measuring: { character: Model, from: Vector3, furthest: number, ended: boolean }? = nil
@@ -207,6 +213,14 @@ local function watchCharacter(owner: Player, character: Model)
 	local function flung()
 		local from = character:GetAttribute(LaunchRules.FlungAttribute)
 		if typeof(from) ~= "Vector3" then
+			-- They have got hold of its back, and are not flying any more (FlightController).
+			local flight = flights[character]
+			if flight then
+				land(flight)
+			end
+			if owner == player then
+				measuring, result = nil, nil
+			end
 			return
 		end
 		follow(character)
@@ -215,6 +229,9 @@ local function watchCharacter(owner: Player, character: Model)
 			measuring = { character = character, from = from, furthest = 0, ended = false }
 			result = nil
 			shownDistance = -1
+			if landingLabel then
+				landingLabel.Text = ""
+			end
 		end
 	end
 	character:GetAttributeChangedSignal(LaunchRules.TumbleAttribute):Connect(tumbled)
@@ -256,9 +273,59 @@ local function buildCounter()
 	label.AnchorPoint = Vector2.new(0.5, 1)
 	Look.Outline(label, 6)
 	HudScale.Attach(label, 0.6)
+	local landing = UiKit.Label(
+		screen,
+		UDim2.new(0.5, 0, 1, -92),
+		UDim2.fromOffset(720, 46),
+		36,
+		Look.Color.White,
+		Look.Face.Shout
+	)
+	landing.Name = "Landing"
+	landing.AnchorPoint = Vector2.new(0.5, 1)
+	Look.Outline(landing, 5)
+	HudScale.Attach(landing, 0.6)
+	HudScale.Bind(landing, function()
+		-- On top of the other one, however big that is on this screen.
+		landing.Position = UDim2.new(0.5, 0, 1, -24 - 72 * HudScale.Get(0.6))
+	end)
+	landingLabel = landing
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
 	distanceLabel = label
+end
+
+-- Somewhere funny to come down, or nil.
+local function landedOn(character: Model, at: Vector3, from: Vector3): string?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	-- From above, as a body goes under. All of The Deep is under water.
+	local sea = workspace:Raycast(at + Vector3.new(0, 40, 0), Vector3.new(0, -44, 0), params)
+	if
+		sea
+		and sea.Material == Enum.Material.Water
+		and WorldPlan.RegionAt(at.X) ~= WorldPlan.Deep
+	then
+		return "SPLASH!"
+	end
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	local under = workspace:Raycast(at + Vector3.new(0, 2, 0), Vector3.new(0, -8, 0), params)
+	local model = under and under.Instance:FindFirstAncestorOfClass("Model")
+	while model do
+		if CollectionService:HasTag(model, VehicleContract.Tag) then
+			local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
+			return if VehicleContract.Flies(archetype) then "YOU LANDED ON A GUNSHIP!" else nil
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return if under
+			and under.Instance ~= workspace.Terrain
+			and at.Y - from.Y > ROOF_HEIGHT
+		then "ROOFTOP LANDING!"
+		else nil
 end
 
 -- Counts up while we fly, then says what it came to. Afterwards the card that says
@@ -293,6 +360,11 @@ local function measure()
 			else `YOU FLEW {own.furthest}m!`
 		label.Text = words
 		result = words
+		local funny = if middle then landedOn(own.character, middle.Position, own.from) else nil
+		if funny and landingLabel then
+			landingLabel.Text = funny
+			Look.Pop(landingLabel, 1.3)
+		end
 	end
 	screen.Enabled = own.furthest > 0 and not gone
 end

@@ -78,7 +78,8 @@ local function spotOf(kaiju: Model): BasePart?
 	return nil
 end
 
-function ClimbController:_back(): BasePart?
+-- The glow on the back of the kaiju there is now, if it has come this far.
+function ClimbController:Back(): BasePart?
 	local kaiju = KaijuLocator.Character()
 	local spot = self._spot :: BasePart?
 	if kaiju ~= self._kaiju or not spot or not spot:IsDescendantOf(Workspace) then
@@ -101,7 +102,7 @@ function ClimbController:_carry()
 			end
 			continue
 		end
-		local spot = self:_back()
+		local spot = self:Back()
 		local root = character:FindFirstChild("HumanoidRootPart")
 		local hold = character:GetAttribute(ATTRIBUTE.Hold)
 		if not spot or not root or not root:IsA("BasePart") then
@@ -224,7 +225,7 @@ end
 -- Nobody would think of it by themselves.
 function ClimbController:_tip()
 	local character = player.Character
-	local spot = self:_back()
+	local spot = self:Back()
 	if
 		self._hasTip
 		or not spot
@@ -242,7 +243,7 @@ end
 
 -- Nothing is offered that the server would turn down: they need a rest after a ride.
 function ClimbController:_rest()
-	local spot = self:_back()
+	local spot = self:Back()
 	local prompt = spot and spot:FindFirstChild(ClimbRules.PromptName)
 	if prompt and prompt:IsA("ProximityPrompt") then
 		local untilTime = player:GetAttribute(ATTRIBUTE.RestsUntil)

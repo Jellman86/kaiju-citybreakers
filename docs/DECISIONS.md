@@ -911,3 +911,13 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Not done:** steering in the air after being flung, to land on the kaiju's back. It was the critic's biggest idea and is worth trying later, once anybody has climbed at all.
 - **Hypothesis:** new commanders stay through the first four minutes. Measure: the share of first rounds as a commander that reach `240` seconds, before and after. If the raid costs more than one basic gun in more than a third of rounds, send three and not five.
 - **Hypothesis:** a lone kaiju wins most rounds and not all. Measure: wins in rounds against the computer's cities. Over `85%`, go to `2.5`; under `50%`, back to `1.6`.
+
+## 2026-12-27 — Steering a flight, and landing on the kaiju's back
+
+- **Basis:** the critic's biggest idea, put off in the entry above. Players like being thrown and can only watch. Nobody has played with this: n = 0, and it was written without seeing it run in Studio.
+- **Decision, steering:** the stick pushes with `0.2` of the body's weight, so a smash can be bent by about 35 studs to either side and never turned round (`FlightRules`).
+- **Decision, a chance:** a knock-out by a smash, a kick, a clap, a quake or a lift throws the commander up over the kaiju and past its back, if there is a clear way and room on it. Unsteered they miss. Throws, rams, beams and rocks still send people straight across the city, with no way back.
+- **Decision, not dead yet:** Roblox cannot wake a humanoid that has died. So whoever has a chance keeps `1` health in the air. Grabbing hold gives them `35%`. When it is too late they lose the last of it, and only then does the knock-out count, up to 3 seconds after the blow. The respawn wait starts then too.
+- **Decision, once in each life,** and not in the `12` seconds after a climb. A kaiju that sprints gets out from under them, and it can shake them off as it can anybody.
+- **Hypothesis:** being knocked out beside the kaiju becomes something to try for. Measure: of the knock-outs that leave a chance, the share that end on its back. Under one in ten, widen `Reach` or say it better; over half, raise `Miss`.
+- **Hypothesis:** the player who is the kaiju laughs and does not feel robbed. Measure: ask after a round, and compare commanders beaten in each round before and after. If those fall by more than a quarter, give the chance to every second knock-out only.
