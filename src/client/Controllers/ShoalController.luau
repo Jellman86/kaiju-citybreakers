@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local DeepWater = require(script.Parent.Parent.World.DeepWater)
+local InView = require(script.Parent.Parent.InView)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Realm = require(script.Parent.Parent.World.Realm)
@@ -16,6 +17,8 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type Swimmer = {
 	parts: { MeshPart },
+	-- From the pivot of each to its middle, which never changes.
+	backs: { CFrame },
 	place: Vector3,
 	phase: number,
 	last: Vector3,
@@ -47,7 +50,10 @@ type Shoal = {
 	turnAt: number,
 	fright: number,
 	flee: Vector3,
+	-- Time gone by since they last moved.
+	wait: number,
 }
+type Whale = { body: MeshPart, tail: MeshPart, bodyBack: CFrame, tailBack: CFrame }
 
 local rgb = Color3.fromRGB
 local WHITE = rgb(255, 255, 255)
@@ -129,6 +135,10 @@ local WHALE_HEIGHT = 330
 local WHALE_SCALE = 2.4
 local WHALE_LAP_SECONDS = 460
 local FLAT = Vector3.new(1, 0, 1)
+-- A shoal that is out of the picture swims every so many frames.
+local UNSEEN_EVERY = 3
+-- How far the fish stray from the middle of a shoal, for each stud they keep apart.
+local STRAY = 2.4
 
 local ShoalController = {}
 ShoalController.__index = ShoalController
@@ -138,7 +148,10 @@ function ShoalController.new()
 		_folder = nil :: Folder?,
 		_shoals = {} :: { Shoal },
 		_spare = {} :: { [string]: { Swimmer } },
-		_whales = {} :: { { MeshPart } },
+		_whales = {} :: { Whale },
+		_turn = 0,
+		_parts = {} :: { BasePart },
+		_frames = {} :: { CFrame },
 		_random = Random.new(),
 		_clock = 0,
 		_songAt = 0,
@@ -154,7 +167,7 @@ function ShoalController:_swimmer(species: Species): Swimmer
 	end
 	local random = self._random
 	local scale = random:NextNumber(species.scale.Min, species.scale.Max)
-	local parts = {} :: { MeshPart }
+	local parts, backs = {} :: { MeshPart }, {} :: { CFrame }
 	for _, piece in species.pieces do
 		local part = PropPieces.Place(piece, HIDDEN_AT, self._folder, scale)
 		part.CastShadow = false
@@ -162,9 +175,11 @@ function ShoalController:_swimmer(species: Species): Swimmer
 			part.Transparency = 0.3
 		end
 		table.insert(parts, part)
+		table.insert(backs, part.PivotOffset:Inverse())
 	end
 	return {
 		parts = parts,
+		backs = backs,
 		place = Vector3.zero,
 		phase = 0,
 		last = Vector3.zero,
@@ -254,6 +269,7 @@ function ShoalController:_gather(eye: Vector3)
 		turnAt = 0,
 		fright = 0,
 		flee = Vector3.zAxis,
+		wait = 0,
 	})
 end
 
@@ -331,18 +347,14 @@ function ShoalController:_swim(shoal: Shoal, dt: number, parts: { BasePart }, fr
 		local frame = CFrame.lookAt(at, at + swimmer.facing)
 		local stroke = math.sin(swimmer.phase) * species.swing
 		if #swimmer.parts == 3 then
-			for index, swing in { 0, -stroke, stroke } do
-				local part = swimmer.parts[index]
+			for index, part in swimmer.parts do
+				local swing = if index == 1 then 0 elseif index == 2 then -stroke else stroke
 				table.insert(parts, part)
-				table.insert(
-					frames,
-					frame * CFrame.Angles(0, 0, swing) * part.PivotOffset:Inverse()
-				)
+				table.insert(frames, frame * CFrame.Angles(0, 0, swing) * swimmer.backs[index])
 			end
 		else
-			local part = swimmer.parts[1]
-			table.insert(parts, part)
-			table.insert(frames, frame * CFrame.Angles(0, stroke, 0) * part.PivotOffset:Inverse())
+			table.insert(parts, swimmer.parts[1])
+			table.insert(frames, frame * CFrame.Angles(0, stroke, 0) * swimmer.backs[1])
 		end
 	end
 end
@@ -360,16 +372,15 @@ function ShoalController:_whaleStep(parts: { BasePart }, frames: { CFrame }, eye
 		)
 		local ahead = Vector3.new(-math.sin(angle), math.cos(angle * 5) * 0.12, math.cos(angle))
 		local frame = CFrame.lookAt(at, at + ahead) * CFrame.Angles(stroke * 0.04, 0, 0)
-		local body, tail = whale[1], whale[2]
-		table.insert(parts, body)
-		table.insert(frames, frame * body.PivotOffset:Inverse())
-		table.insert(parts, tail)
+		table.insert(parts, whale.body)
+		table.insert(frames, frame * whale.bodyBack)
+		table.insert(parts, whale.tail)
 		table.insert(
 			frames,
 			frame
 				* CFrame.new(0, 0, 19 * WHALE_SCALE)
 				* CFrame.Angles(math.sin(now * 0.9 + index * 2 - 0.9) * 0.3, 0, 0)
-				* tail.PivotOffset:Inverse()
+				* whale.tailBack
 		)
 		if os.clock() > self._songAt and (at - eye).Magnitude < 1300 then
 			self._songAt = os.clock() + self._random:NextNumber(35, 70)
@@ -389,9 +400,21 @@ function ShoalController:_step(dt: number)
 		self._clock = 0
 		self:_check(eye)
 	end
-	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
-	for _, shoal in self._shoals do
-		self:_swim(shoal, dt, parts, frames)
+	local parts, frames = self._parts, self._frames
+	table.clear(parts)
+	table.clear(frames)
+	self._turn += 1
+	local view = InView.Of(camera)
+	for index, shoal in self._shoals do
+		shoal.wait += dt
+		if
+			(self._turn + index) % UNSEEN_EVERY ~= 0
+			and not InView.Sees(view, shoal.position - eye, shoal.species.spread * STRAY + 12)
+		then
+			continue
+		end
+		self:_swim(shoal, shoal.wait, parts, frames)
+		shoal.wait = 0
 	end
 	self:_whaleStep(parts, frames, eye)
 	if #parts > 0 then
@@ -419,7 +442,12 @@ function ShoalController:_enter(region: WorldPlan.Region)
 		local body = PropPieces.Place("Whale", HIDDEN_AT, folder, WHALE_SCALE)
 		local tail = PropPieces.Place("WhaleTail", HIDDEN_AT, folder, WHALE_SCALE)
 		body.CastShadow, tail.CastShadow = false, false
-		self._whales[index] = { body, tail }
+		self._whales[index] = {
+			body = body,
+			tail = tail,
+			bodyBack = body.PivotOffset:Inverse(),
+			tailBack = tail.PivotOffset:Inverse(),
+		}
 	end
 end
 

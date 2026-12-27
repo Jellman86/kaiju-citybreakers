@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local InView = require(script.Parent.Parent.InView)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Realm = require(script.Parent.Parent.World.Realm)
@@ -17,6 +18,10 @@ type Bird = {
 	body: MeshPart,
 	left: MeshPart,
 	right: MeshPart,
+	-- From the pivot of each to its middle, which never changes.
+	bodyBack: CFrame,
+	leftBack: CFrame,
+	rightBack: CFrame,
 	-- Its place in the flock, and how its wings are timed.
 	place: Vector3,
 	phase: number,
@@ -53,6 +58,8 @@ local GULL_RANGE = 700
 -- Birds further off than this are specks, and move less often.
 local FAR_BIRDS = 350
 local FAR_SECONDS = 0.06
+-- Wide enough for a flock that has opened out.
+local FLOCK_REACH = 34
 local PARKED = CFrame.new(0, -4000, 0)
 local FEATHERS = {
 	Color3.fromRGB(255, 255, 255),
@@ -70,6 +77,8 @@ function FlockController.new(cityDecorController: any)
 	self._spare = {} :: { Bird }
 	self._startled = {} :: { [BasePart]: boolean }
 	self._count = 0
+	self._parts = {} :: { BasePart }
+	self._frames = {} :: { CFrame }
 	self._clock = 0
 	self._random = Random.new()
 	self._gullSpots = {} :: { Vector3 }
@@ -86,10 +95,14 @@ function FlockController:_bird(color: Color3): Bird
 			part.CastShadow = false
 			return part
 		end
+		local body, left, right = piece("Bird"), piece("BirdWingLeft"), piece("BirdWingRight")
 		bird = {
-			body = piece("Bird"),
-			left = piece("BirdWingLeft"),
-			right = piece("BirdWingRight"),
+			body = body,
+			left = left,
+			right = right,
+			bodyBack = body.PivotOffset:Inverse(),
+			leftBack = left.PivotOffset:Inverse(),
+			rightBack = right.PivotOffset:Inverse(),
 			place = Vector3.zero,
 			phase = 0,
 			beat = 0,
@@ -248,13 +261,20 @@ function FlockController:_step(dt: number)
 		self:_startle(camera.CFrame.Position)
 		self:_updateGulls(camera.CFrame.Position)
 	end
-	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
+	if #self._flocks == 0 then
+		return
+	end
+	local eye, view = camera.CFrame.Position, InView.Of(camera)
+	local parts, frames = self._parts, self._frames
+	table.clear(parts)
+	table.clear(frames)
 	for index = #self._flocks, 1, -1 do
 		local flock = self._flocks[index]
 		flock.wait += dt
+		local offset = flock.position - eye
 		if
 			flock.wait < FAR_SECONDS
-			and (flock.position - camera.CFrame.Position).Magnitude > FAR_BIRDS
+			and (offset.Magnitude > FAR_BIRDS or not InView.Sees(view, offset, FLOCK_REACH))
 		then
 			continue
 		end
@@ -282,17 +302,11 @@ function FlockController:_step(dt: number)
 			bird.phase += elapsed * bird.beat
 			local lift = math.sin(bird.phase) * (if flock.home then 0.3 else 0.85)
 			table.insert(parts, bird.body)
-			table.insert(frames, frame * bird.body.PivotOffset:Inverse())
+			table.insert(frames, frame * bird.bodyBack)
 			table.insert(parts, bird.left)
-			table.insert(
-				frames,
-				frame * CFrame.Angles(0, 0, -lift) * bird.left.PivotOffset:Inverse()
-			)
+			table.insert(frames, frame * CFrame.Angles(0, 0, -lift) * bird.leftBack)
 			table.insert(parts, bird.right)
-			table.insert(
-				frames,
-				frame * CFrame.Angles(0, 0, lift) * bird.right.PivotOffset:Inverse()
-			)
+			table.insert(frames, frame * CFrame.Angles(0, 0, lift) * bird.rightBack)
 		end
 	end
 	if #parts > 0 then
