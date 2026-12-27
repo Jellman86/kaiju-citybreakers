@@ -54,6 +54,7 @@ local ROLL_SECONDS = 2.4
 local BRIEFING =
 	table.freeze({ width = 580, title = 42, body = 21, foot = 17, top = 18, bottom = 22 })
 local LOW = table.freeze({ width = 516, title = 30, body = 18, foot = 15, top = 12, bottom = 16 })
+local WIDE = 600
 local MARGIN = 10
 -- A few steps: on the way to somewhere, and no longer in need of a welcome. In studs. In
 -- one look nobody walks further than a step; further is the server putting them somewhere.
@@ -74,6 +75,11 @@ local hasPlayed = false
 -- Whether they have put the card of the last round away. It lies over the middle of the
 -- screen, so this one only comes up once that has gone.
 local hasClosedResults = false
+-- Whether they said they have had enough for now: LOBBY after a round, or NOT NOW here. The
+-- card then stays away until they play again, or somebody else asks for a round who was not
+-- asking already.
+local hasBackedOut = false
+local turnedDown = {} :: { [string]: boolean }
 
 local function others(matches: (Player) -> boolean): { string }
 	local names = {}
@@ -198,6 +204,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		welcome = #names == 0 and not hasPlayed,
 		again = hasPlayed,
 		change = hasPlayed,
+		leave = hasPlayed,
 		foot = if #names > 0 and snapshot.phase == "Countdown"
 			then `Starts in {seconds}s`
 			elseif hasPlayed then "The glowing pad changes your pick."
@@ -309,6 +316,14 @@ local function viewOf(snapshot: RoundSnapshot, remaining: number): View?
 	elseif snapshot.phase == "Active" then
 		return running(seconds)
 	end
+	if hasBackedOut and not LobbyContract.IsQueued(player) then
+		local asking = others(function(other)
+			return not turnedDown[other.DisplayName]
+		end)
+		if #asking == 0 then
+			return nil
+		end
+	end
 	return gathering(snapshot, seconds)
 end
 
@@ -369,6 +384,20 @@ function QueueController.CloseResults()
 	end
 end
 
+-- LOBBY: no card, no question. The glowing pad is how to get into the next one.
+function QueueController.BackOut()
+	hasBackedOut = true
+	table.clear(turnedDown)
+	for _, name in
+		others(function()
+			return true
+		end)
+	do
+		turnedDown[name] = true
+	end
+	QueueController.CloseResults()
+end
+
 function QueueController.Start(roundController: any, settingsRemote: RemoteEvent)
 	remote = settingsRemote
 	local gui = Instance.new("ScreenGui")
@@ -422,6 +451,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	end
 	local foot = row(8, BRIEFING.foot, C.Ash)
 	local isLow: boolean? = nil
+	local isWide = false
 	local function place(low: boolean)
 		if low == isLow then
 			return
@@ -430,7 +460,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		local look = if low then LOW else BRIEFING
 		card.AnchorPoint = Vector2.new(0.5, if low then 1 else 0)
 		card.Position = if low then UDim2.new(0.5, 0, 1, -MARGIN) else UDim2.new(0.5, 0, 0, MARGIN)
-		card.Size = UDim2.fromOffset(look.width, 0)
+		card.Size = UDim2.fromOffset(if isWide then WIDE else look.width, 0)
 		padding.PaddingTop = UDim.new(0, look.top)
 		padding.PaddingBottom = UDim.new(0, look.bottom)
 		title.TextSize, body.TextSize, foot.TextSize = look.title, look.body, look.foot
@@ -490,7 +520,11 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		Enum.KeyCode.ButtonB,
 		C.Steel,
 		function()
-			settingsRemote:FireServer({ sitOut = true })
+			if LobbyContract.IsQueued(player) then
+				settingsRemote:FireServer({ sitOut = true })
+			else
+				QueueController.BackOut()
+			end
 		end
 	)
 	-- Torn paint, like the card they are on.
@@ -535,6 +569,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		wasDrawn = isDrawn
 		if snapshot and snapshot.phase == "Active" and not PlayerRole.IsSpectator(player) then
 			hasPlayed = true
+			hasBackedOut = false
 		end
 		local view = if snapshot
 			then viewOf(snapshot, roundController:GetRemainingSeconds())
@@ -556,6 +591,15 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		again.SetShown(view ~= nil and view.again == true)
 		change.SetShown(view ~= nil and view.change == true)
 		leave.SetShown(view ~= nil and view.leave == true)
+		-- Three of them side by side want a wider card.
+		local three = again.button.Visible and leave.button.Visible
+		if three ~= isWide then
+			isWide = three
+			again.button.Size = UDim2.fromOffset(if three then 196 else 260, 50)
+			change.button.Size = UDim2.fromOffset(if three then 156 else 180, 50)
+			leave.button.Size = change.button.Size
+			isLow = nil
+		end
 		buttons.Visible = watch.button.Visible
 			or again.button.Visible
 			or change.button.Visible

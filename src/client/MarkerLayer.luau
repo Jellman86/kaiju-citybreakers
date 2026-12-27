@@ -89,6 +89,11 @@ local gui: ScreenGui? = nil
 -- Cards and buttons that no label may slide under.
 local fixed = {} :: { GuiObject }
 local sightsAt: (() -> Vector2)? = nil
+-- Working out who has to make way for whom is most of what this costs, and it hardly
+-- changes from one frame to the next. Where each of them points is worked out every frame.
+local ARRANGE_EVERY = 2
+local arranged = {} :: { [string]: MarkerRules.Place }
+local framesSince, secondsSince = 0, 0
 
 local function word(parent: Instance, name: string, order: number): TextLabel
 	local label = Instance.new("TextLabel")
@@ -330,6 +335,44 @@ local function draw(
 	label.frame.Visible = true
 end
 
+local function arrange(
+	measured: { [string]: Measured },
+	goal: string?,
+	isKaiju: boolean,
+	taken: { MarkerRules.Box },
+	view: Vector2,
+	compact: boolean
+): { [string]: MarkerRules.Place }
+	local wanted = {} :: { MarkerRules.Marker }
+	for id, one in measured do
+		local request, at, shift = one.request, one.placement.position, one.label.shift
+		local icon, words = reachOf(one)
+		table.insert(wanted, {
+			id = id,
+			x = at.X,
+			y = at.Y,
+			worldX = request.world.X,
+			worldZ = request.world.Z,
+			rank = if id == goal then MarkerRules.GoalRank else request.priority,
+			distance = request.distance or 0,
+			full = MarkerRules.IsFull(id, goal, isKaiju),
+			asks = one.asks,
+			icon = icon,
+			words = words,
+			shiftX = if shift then shift.X else nil,
+			shiftY = if shift then shift.Y else nil,
+			hadWords = one.label.words,
+		})
+	end
+	return MarkerRules.Arrange(
+		wanted,
+		taken,
+		{ width = view.X, height = view.Y },
+		if compact then MOST - 2 else MOST,
+		secondsSince
+	)
+end
+
 local function layout(dt: number)
 	local layer, camera = gui, Workspace.CurrentCamera
 	if not layer or not camera then
@@ -397,37 +440,22 @@ local function layout(dt: number)
 		measured[lookedAt].asks = true
 	end
 
-	local wanted = {} :: { MarkerRules.Marker }
-	for id, one in measured do
-		local request, at, shift = one.request, one.placement.position, one.label.shift
-		local icon, words = reachOf(one)
-		table.insert(wanted, {
-			id = id,
-			x = at.X,
-			y = at.Y,
-			worldX = request.world.X,
-			worldZ = request.world.Z,
-			rank = if id == goal then MarkerRules.GoalRank else request.priority,
-			distance = request.distance or 0,
-			full = MarkerRules.IsFull(id, goal, isKaiju),
-			asks = one.asks,
-			icon = icon,
-			words = words,
-			shiftX = if shift then shift.X else nil,
-			shiftY = if shift then shift.Y else nil,
-			hadWords = one.label.words,
-		})
+	local isKnown = true
+	for id in measured do
+		if not arranged[id] then
+			isKnown = false
+			break
+		end
 	end
-	local places = MarkerRules.Arrange(
-		wanted,
-		takenBoxes(layer, view, compact),
-		{ width = view.X, height = view.Y },
-		if compact then MOST - 2 else MOST,
-		dt
-	)
+	framesSince += 1
+	secondsSince += dt
+	if not isKnown or framesSince >= ARRANGE_EVERY then
+		arranged = arrange(measured, goal, isKaiju, takenBoxes(layer, view, compact), view, compact)
+		framesSince, secondsSince = 0, 0
+	end
 	local sights = if compact then SIGHTS * 0.6 else SIGHTS
 	for id, one in measured do
-		draw(one, places[id], aim, sights, dt)
+		draw(one, arranged[id], aim, sights, dt)
 	end
 end
 

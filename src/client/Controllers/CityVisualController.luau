@@ -67,6 +67,7 @@ local MAXIMUM_WOUNDS = 7
 local FADE_TRANSPARENCY = 0.82
 -- From the camera; as far as it ever is from the kaiju it follows.
 local FADE_REACH = 310
+local FADE_SECONDS = 0.04
 -- A kaiju is wide enough to be half hidden by what is not in the way of its middle. What
 -- is level with it or beyond stays solid, or it could not see what it is hitting.
 local FADE_WIDTH, KAIJU_FADE_WIDTH, KAIJU_ELBOW_ROOM = 2, 9, 11
@@ -103,6 +104,7 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._frameTime = 1 / 60
 	self._nearby = {} :: { Record }
 	self._towers = {} :: { [Instance]: Tower }
+	self._fadeClock = 0
 	self._towersAt = 0
 	self._ready = false
 	self._glow = 0
@@ -417,7 +419,11 @@ function CityVisualController:_scan(cameraPosition: Vector3)
 	if total == 0 then
 		return
 	end
-	for _ = 1, math.min(SCAN_PER_FRAME, total) do
+	-- With nothing left to build, looking round at half the pace is soon enough.
+	local share = if #self._queue > 0 or not self._ready
+		then SCAN_PER_FRAME
+		else SCAN_PER_FRAME // 2
+	for _ = 1, math.min(share, total) do
 		local record = records[self._scanIndex]
 		self._scanIndex = self._scanIndex % total + 1
 		if record.glow ~= self._glow then
@@ -958,7 +964,11 @@ function CityVisualController:Start()
 			if not self._ready and self._scanIndex == 1 and backlog == 0 then
 				self._ready = true
 			end
-			self:_updateFading(position)
+			self._fadeClock += dt
+			if self._fadeClock > FADE_SECONDS then
+				self._fadeClock = 0
+				self:_updateFading(position)
+			end
 			self:_updateQuality(dt)
 		end)
 	)

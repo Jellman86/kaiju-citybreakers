@@ -23,8 +23,9 @@ local LUNGE_SECONDS = 0.3
 local FOLLOW_RATE = 11
 local STRIDE = 7.5
 local HOP = 0.7
--- Past this, one is redrawn every third frame.
-local FAR_DISTANCE = 420
+-- Past this, one is redrawn every third frame. One behind the camera every sixth, and
+-- further off than the second there is no seeing its legs move.
+local FAR_DISTANCE, LIMBS_DISTANCE = 420, 700
 local EARTH = Color3.fromRGB(128, 104, 82)
 local INK = Color3.fromRGB(26, 20, 44)
 local AIR = Color3.fromRGB(226, 240, 250)
@@ -219,7 +220,7 @@ function HatchlingController:_add(instance: Instance)
 		accent = if growth > 0 then KaijuForm.Get(kind.id, growth).accent else kind.accent,
 		connections = {},
 		wait = 0,
-		turn = math.random(3),
+		turn = math.random(6),
 	}
 	self._brood[instance] = record
 	self:_dress(record)
@@ -333,7 +334,7 @@ local function swingLimbs(record: Hatchling, lunge: number)
 	end
 end
 
-function HatchlingController:_step(record: Hatchling, now: number, dt: number)
+function HatchlingController:_step(record: Hatchling, now: number, dt: number, hasLimbs: boolean)
 	local body = record.body
 	if not record.root:IsDescendantOf(Workspace) then
 		self:_remove(record.model)
@@ -393,7 +394,9 @@ function HatchlingController:_step(record: Hatchling, now: number, dt: number)
 				math.rad(math.cos(record.phase) * 4 * record.pace)
 			)
 	)
-	swingLimbs(record, lunge)
+	if hasLimbs then
+		swingLimbs(record, lunge)
+	end
 end
 
 function HatchlingController:Start()
@@ -423,12 +426,21 @@ function HatchlingController:Start()
 			local now = os.clock()
 			local camera = Workspace.CurrentCamera
 			local eye = if camera then camera.CFrame.Position else Vector3.zero
+			local ahead = if camera then camera.CFrame.LookVector else -Vector3.zAxis
 			frameCount += 1
 			for _, record in self._brood do
 				record.wait += dt
-				local isFar = (record.frame.Position - eye).Magnitude > FAR_DISTANCE
-				if not isFar or (frameCount + record.turn) % 3 == 0 then
-					self:_step(record, now, math.min(record.wait, 0.1))
+				local offset = record.frame.Position - eye
+				local distance = offset.Magnitude
+				local isBehind = offset:Dot(ahead) < -record.mob.bodyHeight * record.size
+				local every = if isBehind then 6 elseif distance > FAR_DISTANCE then 3 else 1
+				if every == 1 or (frameCount + record.turn) % every == 0 then
+					self:_step(
+						record,
+						now,
+						math.min(record.wait, 0.1),
+						not isBehind and distance < LIMBS_DISTANCE
+					)
 					record.wait = 0
 				end
 			end

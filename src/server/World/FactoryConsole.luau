@@ -142,6 +142,9 @@ local function stand(
 	return base.Position + Vector3.new(0, 3, 0)
 end
 
+-- What GuideRules calls them: the blue stand and the yellow stand.
+local BLUE, YELLOW = Color3.fromRGB(40, 150, 255), Color3.fromRGB(255, 200, 10)
+
 -- Returns where the console and the vehicle station are.
 function FactoryConsole.Build(factory: Model, yard: BasePart?, cityId: string): (Vector3, Vector3)
 	local middle = if yard then yard.CFrame else factory:GetPivot()
@@ -152,7 +155,7 @@ function FactoryConsole.Build(factory: Model, yard: BasePart?, cityId: string): 
 		cityId,
 		"BUY UNITS & WEAPONS",
 		"Buy units & weapons",
-		Color3.fromRGB(255, 200, 10)
+		BLUE
 	)
 	local station = stand(
 		factory,
@@ -161,7 +164,7 @@ function FactoryConsole.Build(factory: Model, yard: BasePart?, cityId: string): 
 		cityId,
 		"DRIVE A VEHICLE",
 		"Get in a vehicle",
-		Color3.fromRGB(255, 92, 28)
+		YELLOW
 	)
 	return console, station
 end

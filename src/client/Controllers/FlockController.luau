@@ -34,6 +34,8 @@ type Flock = {
 	home: Vector3?,
 	radius: number,
 	pace: number,
+	-- Time gone by since it last moved.
+	wait: number,
 }
 
 local FlockController = {}
@@ -48,6 +50,9 @@ local FLOCK = NumberRange.new(5, 9)
 local SEEN_FROM = 900
 local GULLS = 6
 local GULL_RANGE = 700
+-- Birds further off than this are specks, and move less often.
+local FAR_BIRDS = 350
+local FAR_SECONDS = 0.06
 local PARKED = CFrame.new(0, -4000, 0)
 local FEATHERS = {
 	Color3.fromRGB(255, 255, 255),
@@ -137,6 +142,7 @@ function FlockController:_gather(
 		home = nil,
 		radius = 0,
 		pace = 1,
+		wait = 0,
 	}
 	table.insert(self._flocks, flock)
 	return flock
@@ -245,7 +251,16 @@ function FlockController:_step(dt: number)
 	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
 	for index = #self._flocks, 1, -1 do
 		local flock = self._flocks[index]
-		advance(flock, dt)
+		flock.wait += dt
+		if
+			flock.wait < FAR_SECONDS
+			and (flock.position - camera.CFrame.Position).Magnitude > FAR_BIRDS
+		then
+			continue
+		end
+		local elapsed = flock.wait
+		flock.wait = 0
+		advance(flock, elapsed)
 		if not flock.home and flock.age > flock.life then
 			table.remove(self._flocks, index)
 			self:_release(flock)
@@ -264,7 +279,7 @@ function FlockController:_step(dt: number)
 				then moved.Unit
 				else bird.body.CFrame.LookVector
 			local frame = CFrame.lookAt(at, at + facing)
-			bird.phase += dt * bird.beat
+			bird.phase += elapsed * bird.beat
 			local lift = math.sin(bird.phase) * (if flock.home then 0.3 else 0.85)
 			table.insert(parts, bird.body)
 			table.insert(frames, frame * bird.body.PivotOffset:Inverse())

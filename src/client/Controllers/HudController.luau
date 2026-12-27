@@ -423,7 +423,7 @@ function HudController:Start()
 			QueueController.CloseResults()
 			ChooserController.Open(true)
 		end,
-		lobby = QueueController.CloseResults,
+		lobby = QueueController.BackOut,
 	})
 
 	self._preferredInputConnection = InputKind.Changed:Connect(function()

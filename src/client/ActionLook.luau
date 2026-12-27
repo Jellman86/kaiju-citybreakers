@@ -39,6 +39,17 @@ local STYLES: { [string]: Style } = table.freeze({
 	climbLetGo = { icon = "Exit", color = C.Slate },
 }) :: any
 
+-- The commander's weapons, wherever one of them has a picture.
+local WEAPONS: { [string]: string } = table.freeze({
+	Blaster = "Fire",
+	Longshot = "Look",
+	Launcher = "Rocket",
+	Railgun = "Beam",
+	Trident = "Pulse",
+	RayGun = "Star",
+	Designator = "Strike",
+})
+
 local SPECIALS = table.freeze({ Beam = "Beam", Barrage = "Rocks", Stars = "Leap" }) :: any
 local POWERS =
 	table.freeze({ Clap = "Clap", Quake = "Quake", Whirlpool = "Whirlpool", Lift = "Lift" }) :: any
@@ -63,6 +74,10 @@ local FLYING: { [string]: Catch } = table.freeze({
 function ActionLook.Catch(kind: string?, region: string): Catch
 	return (if kind == GrabRules.Kind.Helicopter then FLYING[region] else nil)
 		or CATCHES[kind or GrabRules.Kind.Car]
+end
+
+function ActionLook.Weapon(id: string): string
+	return WEAPONS[id] or "Fire"
 end
 
 function ActionLook.Get(id: string, kind: KaijuRoster.Kind?): Style?

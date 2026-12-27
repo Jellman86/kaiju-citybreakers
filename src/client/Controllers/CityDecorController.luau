@@ -82,6 +82,10 @@ type Car = {
 	-- How fast it is really going, which depends on what is in front of it.
 	pace: number,
 	crossing: Crossing?,
+	-- Time gone by since it last moved, and whose turn it is among the ones far away.
+	wait: number,
+	turn: number,
+	isFar: boolean,
 }
 
 -- Driving through a junction, from one street's lane to the next one's.
@@ -116,6 +120,9 @@ local CRUSH_RADIUS = 19
 -- How fast a kaiju's body moves up or down when it is over the street, not on it.
 local OVERHEAD_SPEED = 20
 local PANIC_RADIUS = 170
+-- Cars further off than this take turns to move.
+local FAR_CAR = 260
+local FAR_CAR_TURNS = 3
 local PANIC_SPEED = 2.1
 -- Studs a second at which a vehicle sends a car flying instead of pushing it aside.
 local RAM_SPEED = 30
@@ -203,6 +210,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._forest = {} :: { [string]: Chunk }
 	self._farWoods = (nil :: any) :: typeof(Woodland.NewFar(Instance.new("Folder")))
 	self._cars = {} :: { Car }
+	self._trafficTurn = 0
 	self._streetLinks = {} :: { [string]: { WorldPlan.StreetPlan } }
 	self._gunJunctions = {} :: { [string]: boolean }
 	-- Whoever is in the middle of each junction; the rest wait their turn.
@@ -1776,6 +1784,9 @@ function CityDecorController:_spawnCar()
 		length = part.Size.Z,
 		pace = 0,
 		crossing = nil,
+		wait = 0,
+		turn = math.random(0, FAR_CAR_TURNS - 1),
+		isFar = false,
 	})
 end
 
@@ -1962,6 +1973,7 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 		self:_spawnCar()
 	end
 	local now = os.clock()
+	self._trafficTurn = (self._trafficTurn + 1) % FAR_CAR_TURNS
 	local kaiju = KaijuLocator.Character()
 	local threat = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil
 	local parts = {} :: { BasePart }
@@ -1969,7 +1981,9 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 	local lanes = {} :: { [string]: { Car } }
 	for index = #self._cars, 1, -1 do
 		local car = self._cars[index]
-		if (car.part.Position - cameraPosition).Magnitude > 620 and car.travelled > 5 then
+		local distance = (car.part.Position - cameraPosition).Magnitude
+		car.isFar = distance > FAR_CAR
+		if distance > 620 and car.travelled > 5 then
 			car.part:Destroy()
 			table.remove(self._cars, index)
 			continue
@@ -1995,8 +2009,16 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			ahead = car
 			if car.haltedUntil > now then
 				car.pace = 0
+				car.wait = 0
 				continue
 			end
+			-- Far down the street nobody can tell that a car moves on every third frame.
+			car.wait += dt
+			if car.isFar and car.turn ~= self._trafficTurn then
+				continue
+			end
+			local elapsed = car.wait
+			car.wait = 0
 			local street = car.street
 			local speed = car.speed
 			if threat and threat:IsA("BasePart") then
@@ -2043,15 +2065,15 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			end
 			limit = math.max(0, limit)
 			car.pace = if limit < car.pace
-				then math.max(limit, car.pace - CAR_BRAKING * dt)
-				else math.min(limit, car.pace + CAR_PULLING_AWAY * dt)
+				then math.max(limit, car.pace - CAR_BRAKING * elapsed)
+				else math.min(limit, car.pace + CAR_PULLING_AWAY * elapsed)
 
 			local position: Vector3
 			local look: Vector3
 			local crossing = car.crossing
 			if crossing then
 				-- `travelled` stays at the start of the new street until it is there.
-				local t = math.min(1, crossing.done + car.pace * dt / crossing.length)
+				local t = math.min(1, crossing.done + car.pace * elapsed / crossing.length)
 				crossing.done = t
 				position =
 					crossing.from:Lerp(crossing.bend, t):Lerp(crossing.bend:Lerp(crossing.to, t), t)
@@ -2063,7 +2085,7 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 					end
 				end
 			else
-				car.travelled += car.pace * dt
+				car.travelled += car.pace * elapsed
 				if car.travelled >= stopLine then
 					car.travelled = stopLine
 					if not self:_enterJunction(car, now) then
@@ -2083,7 +2105,7 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			local current = car.part.CFrame
 			local blend = if (current.Position - position).Magnitude > 60
 				then 1
-				else math.min(1, dt * 9)
+				else math.min(1, elapsed * 9)
 			table.insert(parts, car.part)
 			table.insert(frames, current:Lerp(frame, blend))
 		end

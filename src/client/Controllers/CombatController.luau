@@ -1523,6 +1523,7 @@ function CombatController:_syncWeapon()
 		local following = WeaponContract.Next(player)
 		pad:SetEnabled("weapon", following ~= WeaponContract.Equipped(player))
 		pad:SetLabel("weapon", following.short)
+		pad:SetIcon("weapon", ActionLook.Weapon(following.id))
 		pad:SetLabel(
 			"fire",
 			if WeaponContract.Equipped(player).kind == "Laser" then "POINT" else "FIRE"

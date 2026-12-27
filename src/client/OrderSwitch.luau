@@ -15,6 +15,8 @@ local OrderSwitch = {}
 local C = Look.Color
 local WIDTH, HEIGHT, HEAD, GAP = 286, 88, 28, 6
 local MOST = 3
+-- On a phone there is only room for the pictures. The line over them still says it in words.
+local SMALL = 58
 
 export type Choice = { id: string, label: string, icon: string }
 export type State = {
@@ -125,7 +127,8 @@ function OrderSwitch.New(gui: ScreenGui, choose: (id: string) -> ()): Switch
 			end
 			heading.Text = state.heading
 			local count = #state.choices
-			local width = (WIDTH - GAP * (count - 1)) / count
+			local isSmall = HudScale.IsCompact()
+			local width = if isSmall then SMALL else (WIDTH - GAP * (count - 1)) / count
 			local after = OrderSwitch.Next(state.choices, state.current)
 			local onKaiju = Look.Side() == "Kaiju"
 			for index, made in cells do
@@ -136,8 +139,11 @@ function OrderSwitch.New(gui: ScreenGui, choose: (id: string) -> ()): Switch
 					continue
 				end
 				made.id = choice.id
-				made.button.Position = UDim2.fromOffset((index - 1) * (width + GAP), HEAD + 4)
+				made.button.Position =
+					UDim2.fromOffset(WIDTH - (count - index + 1) * (width + GAP) + GAP, HEAD + 4)
 				made.button.Size = UDim2.fromOffset(width, HEIGHT - HEAD - 4)
+				made.name.Visible = not isSmall
+				made.icon.Position = UDim2.new(0, if isSmall then (SMALL - 30) / 2 else 8, 0.5, -2)
 				made.name.Text = choice.label
 				LocaleFit.SetTextSize(
 					made.name,

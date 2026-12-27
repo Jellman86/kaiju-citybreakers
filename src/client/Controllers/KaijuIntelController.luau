@@ -49,6 +49,8 @@ local GROWN_HEIGHT = 20
 local PLAIN_VIEW = 300
 local PLAIN_VIEW_SECONDS = 0.2
 local NOTICE_SECONDS = 3.5
+-- How wide three orders are on a phone (OrderSwitch), and some air.
+local ORDERS_ROOM = 154
 local SCENE_SECONDS = 2
 -- The siren: how near, how fast it has to be coming, and how long before it can
 -- sound again for the same city.
@@ -1006,9 +1008,19 @@ function KaijuIntelController:Start()
 		local top = math.round(152 * HudScale.Get(0.64)) + (if HudScale.IsTouch() then 22 else 0)
 		local across = gui.AbsoluteSize.X
 		local size, middle = HudScale.Get(0.8), across / 2
-		if PlayerRole.IsKaiju(player) then
+		local isSmall = HudScale.IsCompact()
+		if isSmall then
+			-- A phone has the middle of the screen for the aim and nothing else: over it for a
+			-- commander, under it for a kaiju, whose camera looks from higher up.
+			top = if PlayerRole.IsKaiju(player) then 120 else 78
+		end
+		if isSmall or PlayerRole.IsKaiju(player) then
 			-- On a narrow screen that is less room than the longest of these lines wants.
 			local left, right = HudScale.KaijuGap(across)
+			if isSmall then
+				-- The goals make way for it (GuideController), the orders of a pack do not.
+				left, right = 12, right - ORDERS_ROOM
+			end
 			-- As wide as it is at its own size, whatever it is popping up from.
 			local pop = notice:FindFirstChild("PopScale") :: UIScale?
 			local whole = notice.AbsoluteSize.X / scale.Scale / (if pop then pop.Scale else 1)

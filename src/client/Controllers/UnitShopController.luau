@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local InputKind = require(script.Parent.Parent.InputKind)
+local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
@@ -49,15 +50,6 @@ end
 
 local UNIT_ICONS: { [string]: string } =
 	table.freeze({ Scout = "Look", Tank = "Tank", SiegeTank = "Tank", Gunship = "Gunship" })
-local WEAPON_ICONS: { [string]: string } = table.freeze({
-	Blaster = "Fire",
-	Longshot = "Look",
-	Launcher = "Rocket",
-	Railgun = "Beam",
-	Trident = "Pulse",
-	RayGun = "Star",
-	Designator = "Strike",
-})
 
 local function unitIcon(id: string): string
 	return if id == "Gunship" and isDeep() then "Submarine" else UNIT_ICONS[id] or "Tank"
@@ -322,7 +314,7 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 				else "Have one built and take it out yourself",
 			button = if free > 0
 				then "GET IN"
-				elseif isWaiting then "BUILDING NOW"
+				elseif isWaiting and onTheLine(shop, unitId) then "BUILDING NOW"
 				elseif problem then `{unit.cost}\n{problem}`
 				else `BUILD MINE\n{unit.cost}`,
 			ready = free > 0 or (problem == nil and not isWaiting),
@@ -351,7 +343,7 @@ function UnitShopController:_weaponOffers(): { Offer }
 		local short = weapon.cost - balance
 		table.insert(offers, {
 			title = weapon.label,
-			icon = WEAPON_ICONS[weapon.id] or "Fire",
+			icon = ActionLook.Weapon(weapon.id),
 			note = weapon.role,
 			button = if inHand
 				then "IN HAND"
@@ -422,6 +414,9 @@ function UnitShopController:_refreshOrders(shop: Instance?)
 	switch.Set({
 		heading = if busy > 0
 			then `{units} UNITS, {busy} FIGHTING NOW`
+			elseif units == 1 then if strike
+				then "1 UNIT HUNTING THE KAIJU"
+				else "1 UNIT GUARDING THE CITY"
 			elseif strike then `{units} UNITS HUNTING THE KAIJU`
 			else `{units} UNITS GUARDING THE CITY`,
 		choices = ORDERS,
