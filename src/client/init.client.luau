@@ -35,6 +35,8 @@ local EvolutionController = require(script.Controllers.EvolutionController)
 local FlockController = require(script.Controllers.FlockController)
 local FlightController = require(script.Controllers.FlightController)
 local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local MineController = require(script.Controllers.MineController)
+local MineRules = require(ReplicatedStorage.Shared.MineRules)
 local RamController = require(script.Controllers.RamController)
 local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local FloodController = require(script.Controllers.FloodController)
@@ -118,6 +120,7 @@ local watchRemote = remotes:WaitForChild("WatchBattle") :: RemoteEvent
 local weakSpotRemote = remotes:WaitForChild("WeakSpot") :: RemoteEvent
 local floodRemote = remotes:WaitForChild("Flood") :: RemoteEvent
 local grabWriggleRemote = remotes:WaitForChild(GrabRules.RemoteName) :: RemoteEvent
+local mineRemote = remotes:WaitForChild(MineRules.RemoteName) :: RemoteEvent
 local ramRemote = remotes:WaitForChild(RamRules.RemoteName) :: RemoteEvent
 local flightRemote = remotes:WaitForChild(FlightRules.RemoteName) :: RemoteEvent
 local climbRemote = remotes:WaitForChild(ClimbRules.RemoteName) :: RemoteEvent
@@ -177,11 +180,14 @@ local climbController = ClimbController.new(climbRemote, kaijuIntelController)
 local flightController = FlightController.new(flightRemote, climbController, kaijuIntelController)
 local mobilityVehicleController =
 	MobilityVehicleController.new(mobilityControlRemote, kaijuIntelController)
-local ramController = RamController.new(ramRemote, kaijuIntelController, function(kaiju)
+-- Whatever moves a kaiju's body on this screen, its own player's or anybody else's.
+local function poserOf(kaiju: Model): any
 	return if kaiju == Players.LocalPlayer.Character
 		then combatController:GetPoser()
 		else combatEffectsController:PoserOf(kaiju)
-end)
+end
+local ramController = RamController.new(ramRemote, kaijuIntelController, poserOf)
+local mineController = MineController.new(mineRemote, kaijuIntelController, poserOf)
 local coreShieldController = CoreShieldController.new(roundController, kaijuIntelController)
 local moonController = MoonController.new(kaijuIntelController)
 local floodController = FloodController.new(floodRemote, cityDecorController, kaijuIntelController)
@@ -272,6 +278,7 @@ grabController:Start()
 climbController:Start()
 flightController:Start()
 ramController:Start()
+mineController:Start()
 coreShieldController:Start()
 unitShopController:Start()
 weakSpotController:Start()

@@ -939,3 +939,14 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Decision, the kaiju's side:** it sees RAM! over the vehicle and hears a horn at least half a second ahead. A jump goes over a buggy; a smash that costs the vehicle `15%` of its health ends the run-up; a grab wins. The computer's kaiju swings at one in three.
 - **Hypothesis:** players do it again. Measure: rams in each round by whoever has done it once. If most never do a second, it hurts too little or takes too long to get back to a vehicle.
 - **Hypothesis:** the player who is the kaiju thinks it is fair. Measure: the share of run-ups with the sign up that end in a ram. Over three quarters, warn earlier; under a quarter, shorten the run-up.
+
+## 2026-12-27 — Mines in the streets
+
+- **Basis:** everything a commander can build shoots by itself, and nothing asks them to guess where the kaiju will go. Nobody has played with this: n = 0, and it was written without seeing it run in Studio.
+- **Decision, in plain sight:** `40` points, six for each commander in a city, live after `3` seconds, not within `60` studs of the kaiju, and never on a roof (`MineRules`, `MinePlacement`). A trap that cannot be seen would only annoy, so its lamp blinks for both sides.
+- **Decision, what it does:** a kaiju with its feet on it hears it beep for half a second, then loses `2.5%` of its health and stumbles for `1.3` seconds. Its owner gets `60` points for each of their first six in a round and `20` for the rest, which is less than one costs.
+- **Decision, limits:** mines within `30` studs go off as well, three at most in `8` seconds. All the mines of a round cost the kaiju no more than `20%` of its health.
+- **Decision, answers:** a jump, anything thrown within reach of it, the ground shaken by a big attack, or one of the pack that runs. None of those pays anybody.
+- **Decision, the computer:** its kaiju notices one in two and walks round it for up to `5` seconds. Its cities lay four each for somebody who plays the kaiju alone.
+- **Hypothesis:** commanders lay them where it will walk, and enjoy being right. Measure: the share of mines laid that the kaiju treads on. Under one in five, make them reach further; over three in five against a player, make them easier to see.
+- **Hypothesis:** the player who is the kaiju starts to look where they walk and does not feel stuck. Measure: the share of mines dealt with by a jump, a throw or a big attack. If it stays near nothing after the first round, the warning is not saying enough.

@@ -28,8 +28,11 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local MineRules = require(ReplicatedStorage.Shared.MineRules)
 local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local FlightService = require(script.Services.FlightService)
+local MineService = require(script.Services.MineService)
 local RamService = require(script.Services.RamService)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local FloodService = require(script.Services.FloodService)
@@ -108,6 +111,7 @@ local roundStateRemote = getOrCreateRemoteEvent("RoundState")
 local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
 local grabWriggleRemote = getOrCreateRemoteEvent(GrabRules.RemoteName)
 local climbRemote = getOrCreateRemoteEvent(ClimbRules.RemoteName)
+local mineRemote = getOrCreateRemoteEvent(MineRules.RemoteName)
 local ramRemote = getOrCreateRemoteEvent(RamRules.RemoteName)
 local flightRemote = getOrCreateRemoteEvent(FlightRules.RemoteName)
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
@@ -783,14 +787,45 @@ combatService:SetGrabService(grabService)
 aiKaijuService:SetGrabService(grabService)
 climbService = ClimbService.new(climbRemote, roundService, combatService)
 local flightService = FlightService.new(flightRemote, climbService)
+local function staggerKaiju(seconds: number)
+	kaijuService:Stagger(seconds)
+	aiKaijuService:Stagger(seconds)
+end
+local mineService = MineService.new(mineRemote, {
+	trySpend = function(player, cost)
+		return economyService:TrySpend(player, cost)
+	end,
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
+	onHurt = function(owner, damage, points)
+		if owner then
+			roundService:RecordKaijuDamage(owner, damage)
+			economyService:AwardPoints(owner, points)
+			freeWithDamage(owner, damage)
+		end
+	end,
+	stagger = staggerKaiju,
+	getPack = function()
+		return broodService:GetTargets()
+	end,
+	loseYoung = function(id)
+		broodService:Damage(id, 1e6)
+	end,
+})
+turretPlacementService:SetMineService(mineService)
+combatService:SetGroundCallback(function(center, radius)
+	mineService:Sweep(center, radius)
+end)
+aiKaijuService:SetSteering(function(body, way, seconds)
+	local root = body.root
+	local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + body.humanoid.HipHeight, 0)
+	return mineService:Steer(feet, way, KaijuForm.Of(body.model).scale, seconds)
+end)
 local ramService = RamService.new(ramRemote, roundService, {
 	wreck = function(id)
 		enemyService:Damage(id, 1e6)
 	end,
 	getKaijuDamageMultiplier = kaijuDamageMultiplier,
-	stagger = function(seconds)
-		kaijuService:Stagger(seconds)
-	end,
+	stagger = staggerKaiju,
 	onRam = function(player, damage, points)
 		roundService:RecordKaijuDamage(player, damage)
 		roundService:RecordFeat(player, "Rams")
@@ -900,6 +935,7 @@ roundService:SetHooks({
 		kaijuService:SetMap(currentMap)
 		moonService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
+		mineService:Clear()
 		supplyDropService:Clear()
 		airstrikeService:Clear()
 		destructionService:ResetAll()
@@ -963,6 +999,7 @@ roundService:SetHooks({
 		if isSoloAiCity then
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
+			mineService:LayFor(cityCoreService:GetActiveCityIds())
 		end
 		if currentVote then
 			VoteService.Settle(currentVote)
@@ -1018,6 +1055,7 @@ roundService:SetHooks({
 		powerService:Clear()
 		twistService:Clear()
 		ramService:Clear()
+		mineService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
@@ -1310,6 +1348,7 @@ grabService:Start()
 climbService:Start()
 flightService:Start()
 ramService:Start()
+mineService:Start()
 aiKaijuService:Start()
 task.spawn(function()
 	for index, kind in KaijuRoster.Order do
@@ -1363,6 +1402,10 @@ if RunService:IsStudio() then
 		StudioRam = function(player)
 			ramService:Try(player)
 		end,
+		-- A mine 70 studs ahead of them, whichever side they are on.
+		StudioMine = function(player)
+			mineService:Try(player)
+		end,
 	})
 end
 
@@ -1382,6 +1425,7 @@ game:BindToClose(function()
 	grabService:Stop()
 	flightService:Stop()
 	ramService:Stop()
+	mineService:Stop()
 	climbService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()

@@ -8,6 +8,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
+local MineRules = require(ReplicatedStorage.Shared.MineRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local GunBody = require(script.Parent.Parent.World.GunBody)
@@ -52,12 +53,18 @@ function TurretPlacementService.new(
 	self._roundService = roundService
 	self._economyService = economyService
 	self._turretService = turretService
+	self._mineService = nil :: any
 	self._runtimeFolder = nil :: Folder?
 	self._sequence = 0
 	self._connection = nil :: RBXScriptConnection?
 	self._playerRemovingConn = nil :: RBXScriptConnection?
 	self._rateLimiter = RateLimiter.new()
 	return self
+end
+
+-- Mines come out of the same tray and are asked for in the same way.
+function TurretPlacementService:SetMineService(mineService: any)
+	self._mineService = mineService
 end
 
 function TurretPlacementService:_ensureRuntimeFolder(): Folder
@@ -86,6 +93,12 @@ function TurretPlacementService:_handlePlace(player: Player, payload: any)
 	end
 	local archetype = payload.archetype
 	local requestedPos = payload.position
+	if archetype == MineRules.Archetype then
+		if self._mineService then
+			self._mineService:Place(player, requestedPos)
+		end
+		return
+	end
 	if not TurretDefinitions.Get(archetype) or not isFiniteVector3(requestedPos) then
 		return
 	end

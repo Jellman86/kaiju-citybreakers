@@ -95,6 +95,8 @@ function WeakSpotController.new(remote: RemoteEvent, getAimPoint: () -> Vector3?
 		_gui = nil :: ScreenGui?,
 		_connections = {} :: { RBXScriptConnection },
 		_nextScanAt = 0,
+		-- As of the last scan.
+		_kaiju = nil :: Model?,
 		_gold = nil :: { outline: Highlight, sign: BillboardGui, before: { [string]: any } }?,
 	}, WeakSpotController)
 end
@@ -310,6 +312,7 @@ end
 
 function WeakSpotController:_scan()
 	local kaiju = KaijuLocator.Character()
+	self._kaiju = kaiju
 	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
 	-- Nobody has to aim at one that is down.
 	local isUp = humanoid ~= nil and humanoid.Health > 0
@@ -510,7 +513,7 @@ function WeakSpotController:_setGold(shell: Instance?, root: Instance?)
 end
 
 function WeakSpotController:_drawGold(now: number)
-	local kaiju = KaijuLocator.Character()
+	local kaiju = self._kaiju
 	local isDown = kaiju ~= nil
 		and PlayerRole.IsHuman(player)
 		and WeakSpotContract.IsDown(kaiju, Workspace:GetServerTimeNow())

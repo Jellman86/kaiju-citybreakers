@@ -40,6 +40,7 @@ function RamController.new(remote: RemoteEvent, intelController: any, getPoser: 
 		_intel = intelController,
 		_getPoser = getPoser,
 		_plate = nil :: TextLabel?,
+		_words = nil :: TextLabel?,
 		-- What this player is driving, while it would ram the kaiju.
 		_own = nil :: Model?,
 		_marks = {} :: { [Model]: BillboardGui },
@@ -66,7 +67,7 @@ function RamController:_build()
 	plate.AnchorPoint = Vector2.new(0.5, 0.5)
 	plate.Text = "RAM SPEED!"
 	plate.Visible = false
-	Look.Dress(plate, "Plate", Look.Color.Yellow)
+	self._words = Look.Dress(plate, "Plate", Look.Color.Yellow).words
 	HudScale.Attach(plate, 0.7)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._plate, self._gui = plate, gui
@@ -124,7 +125,9 @@ function RamController:_look(model: Model)
 		local plate = self._plate :: TextLabel
 		self._own = model
 		plate.Visible = true
-		Look.Pop(plate, 1.3, 0.2)
+		if self._words then
+			Look.Pop(self._words, 1.4, 0.2)
+		end
 	elseif PlayerRole.IsKaiju(player) and not self._marks[model] then
 		self._marks[model] = buildMark(model, root, self._gui :: ScreenGui)
 		local craft = RamRules.CraftOf(model:GetAttribute(VehicleContract.Attribute.Archetype))

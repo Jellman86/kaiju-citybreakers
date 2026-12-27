@@ -785,6 +785,14 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = SIREN, volume = 0.5, speed = range(1), length = 5 },
 		},
 	},
+	-- A mine that has been trodden on, in the half second that is left.
+	MineBeep = {
+		range = 600,
+		gap = 0.1,
+		layers = {
+			{ assets = TICK, volume = 1.1, speed = range(2.1, 2.15), length = 0.12 },
+		},
+	},
 	-- Somebody leans on the horn of whatever they are about to drive into the kaiju.
 	Horn = {
 		range = 900,

@@ -790,6 +790,11 @@ function KaijuIntelController:RamComing(flies: boolean)
 	)
 end
 
+-- It has trodden on one of the commanders' mines (MineController).
+function KaijuIntelController:SteppedOnMine()
+	self:_say("MINE! JUMP OVER THEM OR THROW A CAR", RED, RANK.Urgent)
+end
+
 -- With its power station gone, a city on the moon weighs no more than the rest of it.
 function KaijuIntelController:LostWeight(city: WorldPlan.CityPlan)
 	if PlayerRole.IsSpectator(player) then
