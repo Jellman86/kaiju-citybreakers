@@ -21,6 +21,8 @@ local SECONDS = 0.14
 -- As far as anybody aims, and how much further than its own edge a piece is in the way.
 local REACH = 420
 local MARGIN = 2
+-- How often it looks what is in the way. The fading itself goes on every frame.
+local LOOK_SECONDS = 0.05
 
 local OwnBack = {}
 
@@ -74,44 +76,101 @@ function OwnBack.IsInWay(part: BasePart, from: Vector3, line: Vector3): boolean
 	return false
 end
 
+-- What is rock and what glows on it are two parts, and fade as one.
+type Piece = { parts: { BasePart }, inWay: boolean, faded: number }
+
+local function piecesOf(shell: Instance): { Piece }
+	local byName = {} :: { [string]: Piece }
+	local pieces = {} :: { Piece }
+	for _, part in shell:GetChildren() do
+		if part:IsA("BasePart") and string.sub(part.Name, 1, #GROWN) == GROWN then
+			local name = string.gsub(part.Name, GLOW, "")
+			local piece = byName[name]
+			if not piece then
+				-- One that was fading when something else grew goes on from there.
+				local wasFaded = part.LocalTransparencyModifier > 0
+				piece = { parts = {}, inWay = false, faded = if wasFaded then 1 else 0 }
+				byName[name] = piece
+				table.insert(pieces, piece)
+			end
+			table.insert(piece.parts, part)
+		end
+	end
+	return pieces
+end
+
 -- `getSights` says where on the screen the aiming ring is: not in the middle of it.
 function OwnBack.Start(getSights: () -> Vector2)
-	local faded = setmetatable({}, { __mode = "k" }) :: { [BasePart]: number }
+	local known: Instance? = nil
+	local isStale = false
+	local pieces = {} :: { Piece }
+	local connections = {} :: { RBXScriptConnection }
+	local clock = 0
+	local function follow(shell: Instance?)
+		known, isStale = shell, true
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
+		if shell then
+			local function changed()
+				isStale = true
+			end
+			table.insert(connections, shell.ChildAdded:Connect(changed))
+			table.insert(connections, shell.ChildRemoved:Connect(changed))
+		end
+	end
 	RunService:BindToRenderStep("OwnBack", Enum.RenderPriority.Last.Value, function(dt)
 		local character = Players.LocalPlayer.Character
 		local shell = if character then character:FindFirstChild(KaijuRoster.ShellName) else nil
+		if shell ~= known then
+			follow(shell)
+		end
+		if isStale then
+			isStale = false
+			pieces = if shell then piecesOf(shell) else {}
+			clock = LOOK_SECONDS
+		end
 		local camera = workspace.CurrentCamera
-		if not shell or not camera then
+		if #pieces == 0 or not camera then
 			return
 		end
-		local sights = getSights()
-		local ray = camera:ViewportPointToRay(sights.X, sights.Y)
-		local from, line = ray.Origin, ray.Direction * REACH
-		local step = math.min(1, dt / SECONDS)
-		-- Nothing is in the way of a camera that has come to look at it.
-		local isAiming = camera.CameraType ~= Enum.CameraType.Scriptable
-		local grown = {} :: { BasePart }
-		-- What is rock and what glows on it are two parts, and fade as one.
-		local inWay = {} :: { [string]: boolean }
-		for _, part in shell:GetChildren() do
-			if part:IsA("BasePart") and string.sub(part.Name, 1, #GROWN) == GROWN then
-				table.insert(grown, part)
-				local piece = string.gsub(part.Name, GLOW, "")
-				inWay[piece] = inWay[piece] or (isAiming and OwnBack.IsInWay(part, from, line))
+		clock += dt
+		if clock >= LOOK_SECONDS then
+			clock = 0
+			-- Nothing is in the way of a camera that has come to look at it.
+			local isAiming = camera.CameraType ~= Enum.CameraType.Scriptable
+			local sights = getSights()
+			local ray = camera:ViewportPointToRay(sights.X, sights.Y)
+			local from, line = ray.Origin, ray.Direction * REACH
+			for _, piece in pieces do
+				piece.inWay = false
+				for _, part in piece.parts do
+					if isAiming and OwnBack.IsInWay(part, from, line) then
+						piece.inWay = true
+						break
+					end
+				end
 			end
 		end
-		for _, part in grown do
-			local wanted = if not inWay[string.gsub(part.Name, GLOW, "")]
-				then 0
-				elseif part.Material == Enum.Material.Neon then CLEAR_LIGHT
-				else CLEAR
-			local now = faded[part] or 0
-			now += (wanted - now) * step
+		local step = math.min(1, dt / SECONDS)
+		for _, piece in pieces do
+			local wanted = if piece.inWay then 1 else 0
+			if wanted == 0 and piece.faded == 0 then
+				continue
+			end
+			local now = piece.faded + (wanted - piece.faded) * step
 			if math.abs(wanted - now) < 0.01 then
 				now = wanted
 			end
-			faded[part] = now
-			part.LocalTransparencyModifier = now
+			piece.faded = now
+			for _, part in piece.parts do
+				local most = if part.Material == Enum.Material.Neon then CLEAR_LIGHT else CLEAR
+				-- Asked of the part itself: Roblox's own camera also has a say in this.
+				if math.abs(part.LocalTransparencyModifier - now * most) > 0.002 then
+					part.LocalTransparencyModifier = now * most
+				end
+			end
 		end
 	end)
 end
