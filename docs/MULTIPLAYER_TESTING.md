@@ -29,7 +29,7 @@ local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(
 print(game:GetService("HttpService"):JSONEncode(result))
 ```
 
-Add `Deep` to either name, as in `KaijuLivingIslandV10SiegeDeep`, to play the same half in The Deep with Maelgrim.
+Add `Deep` or `Moon` to either name, as in `KaijuLivingIslandV10SiegeDeep`, to play the same half in The Deep with Maelgrim or on the moon with Perigon.
 
 Use a freshly opened window for each half: in one attempt, a second test started from the same window never launched its clients. Run them one after the other, because together they would open seven copies of Studio.
 

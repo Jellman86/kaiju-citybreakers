@@ -7,8 +7,8 @@ local StudioTestProtocol = {
 	RoundsTest = "KaijuLivingIslandV10Rounds",
 	-- Start with 3 players: losing a core, evacuating, repairing, leaving.
 	SiegeTest = "KaijuLivingIslandV10Siege",
-	-- Either name with this after it plays the same half in The Deep.
-	DeepSuffix = "Deep",
+	-- Either name with one of these after it plays the same half on that map.
+	MapSuffixes = table.freeze({ Deep = "deep", Moon = "moon" }) :: { [string]: string },
 	RemoteName = "__StudioMultiplayerDestructionTest",
 }
 
@@ -20,8 +20,11 @@ function StudioTestProtocol.Read(args: any): (string?, string)
 	for _, name in { StudioTestProtocol.RoundsTest, StudioTestProtocol.SiegeTest } do
 		if args == name then
 			return name, "island"
-		elseif args == name .. StudioTestProtocol.DeepSuffix then
-			return name, "deep"
+		end
+		for suffix, map in StudioTestProtocol.MapSuffixes do
+			if args == name .. suffix then
+				return name, map
+			end
 		end
 	end
 	return nil, "island"
