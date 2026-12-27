@@ -242,6 +242,13 @@ test("the pull is a third, except under a dome that has its power", function()
 	assert(MoonRules.PullAt(Vector3.new(0, 10, 0)) == 1, "the island")
 end)
 
+test("a landing flattens a house and only dents what a round is about", function()
+	-- A power station has 90 and a core 170.
+	local damage = MoonRules.Landing.damage
+	assert(damage >= 30, `{damage} leaves an ordinary building standing`)
+	assert(damage * 3 <= 90, `{damage} breaks a power station in fewer than three`)
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

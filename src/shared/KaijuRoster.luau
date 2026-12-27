@@ -76,7 +76,7 @@ local TECTON: Kind = table.freeze({
 	speed = 0.86,
 	chargeSpeed = 0.9,
 	health = 1.18,
-	smash = 1.25,
+	smash = 1.12,
 	cameraRise = 0,
 })
 

@@ -50,15 +50,16 @@ local Config = {
 		-- and in half that by a city that has upgraded them all. Everybody who has played it so
 		-- far called it too soft, three times. Provisional.
 		KaijuHealthBase = 10500,
-		KaijuHealthPerExtraCity = 2000,
-		KaijuCoreKillHealFraction = 0.22,
+		KaijuHealthPerExtraCity = 3000,
+		KaijuCoreKillHealFraction = 0.17,
 		KaijuPowerStationHealFraction = 0.08,
 		SoloAiCityCount = 3,
 		-- What a lone kaiju player takes from cities the computer runs. Their guns
 		-- sit behind buildings and nobody aims for the weak spots, so more than one. At 1.2 an
 		-- evolved kaiju could stand still in a fully armed city for five minutes; now it is
-		-- half of that. Provisional.
-		SoloAiDamageScale = 2,
+		-- a minute and a half. Three cities in a row still fell to nearly everybody at 2, on paper
+		-- (tools/balance). Provisional.
+		SoloAiDamageScale = 3,
 	},
 
 	CityCore = {
@@ -125,7 +126,7 @@ local Config = {
 		BeamDurationSeconds = 4,
 		BeamSampleIntervalSeconds = 0.2,
 		BeamAimUpdateIntervalSeconds = 0.15,
-		BeamDamage = 2,
+		BeamDamage = 2.3,
 		-- The beam builds up, then lands with a shove and swings like something heavy.
 		BeamWindupSeconds = 0.55,
 		BeamSwingDegreesPerSecond = 62,
@@ -701,7 +702,7 @@ local Config = {
 		AngryCooldownMultiplier = 0.86,
 		DesperateCooldownMultiplier = 0.72,
 		-- Gentle difficulty scaling from a lone beginner up to a full squad.
-		SoloDifficultyScale = 0.78,
+		SoloDifficultyScale = 0.9,
 		MaxDifficultyScale = 1.15,
 		-- Threat scoring weights and target commitment hysteresis.
 		ThreatDpsWeight = 1.85,

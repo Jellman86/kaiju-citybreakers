@@ -120,6 +120,7 @@ Then open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studi
 - `src/world/` - Git LFS Roblox model files for city kit meshes, kaiju meshes, props, and legacy feel-lab sources.
 - `assets/` - Blender source files (`assets/blender/`), store art, and `ASSET_REGISTER.md`.
 - `tests/lune/` - standalone Lune tests for pure gameplay rules.
+- `tools/balance/` - prints what every weapon is worth and plays whole rounds on paper, from the game's own numbers. `compare.luau` tries other numbers without touching the game.
 - `scripts/` - check, key-check, map-capture, and release-preparation scripts.
 - `docs/` - standards, design docs, playtest log, decision log, and historical records.
 

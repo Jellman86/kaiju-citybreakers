@@ -26,9 +26,11 @@ MoonRules.LeapCooldown = 9
 MoonRules.LeapNearest = 50
 MoonRules.LeapFurthest = 780
 MoonRules.LeapAttribute = "MeteorLeap"
+-- What it does to buildings flattens any ordinary one. It must stay well under a power station's
+-- 90 and a core's 170: at 190 one landing broke the first and two broke the second.
 MoonRules.Landing = table.freeze({
 	splash = 54,
-	damage = 190,
+	damage = 30,
 	structures = 5,
 	turretDamage = 130,
 	vehicleDamage = 80,
