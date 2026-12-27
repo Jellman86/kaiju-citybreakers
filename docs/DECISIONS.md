@@ -727,7 +727,7 @@ Not changed: a lost reload when 60 missiles are in the air already (hardly reach
 
 The owner asked for a moon map with low gravity, domes, a curve and a new kaiju, and agreed to try the leap, the rover and the cable first. It is a small third map with a borrowed kaiju body, on its own branch, behind a switch that a test keeps off.
 
-Basis: a design belief that travelling by leaps is fun, not evidence. Nobody has played it. The measures and what would stop it are in [MOON_TEST.md](MOON_TEST.md).
+Basis: a design belief that travelling by leaps is fun, not evidence. Nobody has played it. The measures and what would stop it are in [MOON.md](MOON.md).
 
 Choices: a third of normal gravity, not the real sixth; cities keep normal gravity, so building and aiming there feel as they do elsewhere; the gunship's slowing hit becomes the cable, so the kaiju's new strength has an answer from the first shop visit; a rover's true height is shared with everybody on the moon, where on other maps the server puts a buggy on the ground.
 
@@ -754,3 +754,22 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **The computer's kaiju has the chain and no goals.**
 - **Cars and lamp posts do not count.** Only each player's own device knows about them.
 - **Provisional.** Measures: rampages a round and the share of rounds without one; minutes to each evolution, against rounds before this; goals done, missed and offered, by kind; the longest stretch in which the kaiju breaks nothing; wins by side; and whether kaiju players bring up the chain or a goal without being asked. If the first evolution comes more than 15% sooner, halve the allowance. If a kind of goal is missed more than two times in three, make it easier or drop it. If more than half of all rounds have no rampage, bring the last step down from 16.
+
+## 2026-12-27 — The Moon becomes a full third level
+
+- **Basis:** the owner tried the trial patch, liked it, and asked for a full level: a kaiju of its own ("creepy grey alien"), a bigger leap, reaction thrusters and not jet engines, and nothing reused from the sea floor. One person, who also commissioned it.
+- **What changed from the patch:** four cities where there were two, each with its own buildings, core, streets, cars and vehicle works; four camps, three wild places and a crater for a lair; Perigon with its own body, pack, walk and voice; the leap up from 430 to 780 studs; LIFT as its power. It is described in [MOON.md](MOON.md), with six hypotheses and what would show each.
+- **The switch is gone.** The moon is built and offered like the other two maps.
+- **How long an undefended city lasts,** one round each, a lone commander who does nothing against the computer: about 290 seconds on the moon and 365 on Storm Island. It was 170 to 215 before the kaiju had to feed first.
+- **How strong a city is:** a kaiju with one evolution standing still in the middle of Deep Dig, against its starting guns and units, lost all its 5,568 health in 36 seconds. 94% of that came from guns. It was left as it is: a player who moves, breaks guns and backs off takes far less, and now has to be seen first. If kaiju players lose more than half of solo rounds, start with the guns' damage.
+- **Provisional.** Measures: which map wins the vote; leaps a minute; the share of leaps that miss or are pulled down; wins by side on each map.
+
+## 2026-12-27 — The interface is redrawn, and each side gets its own
+
+- **Basis:** the owner's child said it was obvious the game was made by AI, and named the interface. The owner added that evolving should feel special and was "just an item at the bottom". n = 1, but it matches what the screens had: navy panels, teal lines, round corners, one safe typeface.
+- **Decision:** two looks and not one. The kaiju's side is torn black ink; the commanders' is painted steel. The rules, and what must not come back, are in [ART_DIRECTION.md](ART_DIRECTION.md). The owner saw mock-ups of both first and approved them.
+- **Evolving stops the show.** The meter is the biggest thing on the kaiju's screen. Full, it dims the world and three posters slam in.
+- **Cost:** pictures are one sheet of icons and a few torn or plated shapes, tinted in code, so every device downloads them once.
+- **Hypothesis:** nobody calls it AI-made. Measure: ask the same tester, without prompting, what they think of the screens.
+- **Hypothesis:** players evolve sooner after the meter is full. Measure: seconds from full to chosen.
+

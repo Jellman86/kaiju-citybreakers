@@ -2,7 +2,7 @@
 
 -- What is different on the moon: how weakly it pulls, the leap that comes down like a
 -- meteor, the kick under a rover and the cable that holds a kaiju down. All numbers are
--- provisional, and whether any of it is fun is what the test is for (docs/MOON_TEST.md).
+-- provisional, and whether any of it is fun is for players to say (docs/MOON.md).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)

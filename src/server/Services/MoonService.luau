@@ -2,7 +2,7 @@
 
 -- The moon's own rules, as the server keeps them: how hard the ground pulls, which cities
 -- still hold their weight, the kaiju's long leap, and the cable that ends one early
--- (MoonRules, docs/MOON_TEST.md). On the other maps it only sets their gravity.
+-- (MoonRules, docs/MOON.md). On the other maps it only sets their gravity.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

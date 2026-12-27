@@ -1,8 +1,8 @@
 # Kaiju Citybreakers
 
-An asymmetric Roblox action-defence game where one giant original kaiju marches against up to four City Commanders across two four-city maps.
+An asymmetric Roblox action-defence game where one giant original kaiju marches against up to four City Commanders across three four-city maps: an island, the sea floor and the moon.
 
-![Brontide facing a city on Storm Island](docs/images/brontide-storm-island.jpg)
+![Tecton, evolved, breaking the core of Azure Harbour](docs/images/tecton-at-the-core.jpg)
 
 ## What the game is
 
@@ -36,22 +36,23 @@ Commanders carry a jetpack (2.8 seconds of thrust, refilling on solid ground in 
 
 ## Maps, kaiju, and cities
 
-Both maps are generated from a seed in `src/shared/World/WorldPlan.luau` and live in the same server so switching between rounds needs no teleport.
+All three maps are generated from a seed in `src/shared/World/WorldPlan.luau` and live in the same server so switching between rounds needs no teleport.
 
 | Map | Kaiju (lair) | Special and power | Pack | Cities (core perk while intact) |
 | --- | --- | --- | --- | --- |
 | **Storm Island** (four cities, nine towns, harbour, mountains) | **Brontide** (Storm Peak) | Lightning beam (4s sweep), Thunder clap stun | 3 Zaplings, 1 Stormwing | **Arc Power Plant** (guns fire 20% faster), **Central City** (cities earn 35% more points), **Azure Harbour** (vehicles 25% tougher, free transports return 2x faster), **Titan Fortress** (cores heal slightly when hit) |
 | **Storm Island** | **Tecton** (The Old Quarry) | Rock barrage (9 boulders), Quake (3 ground rings) | 2 Craglings, 2 Rumblers | Same four Storm Island cities |
 | **The Deep** (sea floor, four domed cities, four outposts) | **Maelgrim** (The Rift) | Freezing beam (4s sweep), Whirlpool pull and burst | 2 Snaplings, 2 Raylings | **Vent Works** (guns fire 20% faster), **Pearl Haven** (cities earn 35% more points), **Lantern Bay** (vehicles 25% tougher, free transports return 2x faster), **Fort Fathom** (cores heal slightly when hit) |
+| **The Moon** (low gravity, four domed cities, four camps, craters) | **Perigon** (Great Crater) | Leap (up to 780 studs, over a whole city), Lift (throws up everything near it) | 3 Greylings, 1 Gloamling | **Moon Gardens** (cities earn 35% more points), **Deep Dig** (guns fire 20% faster), **Rocket Port** (vehicles 25% tougher, free transports return 2x faster), **Echo Station** (cores heal slightly when hit) |
 
 ## Pictures
 
 | | |
 | --- | --- |
-| ![Maelgrim outside a shielded core in Pearl Haven, on the PlayStation layout](docs/images/core-shield-the-deep.jpg) | ![A commander choosing a city in the lobby, on the PlayStation layout](docs/images/pick-a-city.jpg) |
-| ![Start of a round as a commander in Central City, on the PlayStation layout](docs/images/commander-playstation.jpg) | ![Tecton leaving The Old Quarry on Storm Island, on the iPad layout](docs/images/kaiju-ipad.jpg) |
-| ![Maelgrim leaving The Rift in The Deep, on a small phone layout](docs/images/kaiju-phone.jpg) | ![Brontide firing its lightning beam on Storm Island](docs/images/lightning-beam.jpg) |
-| ![A commander flying over a city on Storm Island using a jetpack](docs/images/commander-jetpack.jpg) | ![Tecton walking through a city on Storm Island](docs/images/tecton.jpg) |
+| ![Maelgrim outside the dome of Pearl Haven in The Deep](docs/images/maelgrim-the-deep.jpg) | ![Perigon breaking into the dome of Moon Gardens](docs/images/perigon-breaks-a-dome.jpg) |
+| ![The three posters of an evolution, on the PlayStation layout](docs/images/evolve-playstation.jpg) | ![Flying a hopper in Moon Gardens, on the PlayStation layout](docs/images/moon-hopper-playstation.jpg) |
+| ![Start of a round as a commander in Azure Harbour](docs/images/commander-start.jpg) | ![Flying the free helicopter over Azure Harbour](docs/images/helicopter-azure-harbour.jpg) |
+| ![The lobby, with all four kaiju behind the PLAY pad](docs/images/lobby.jpg) | ![Choosing a city to defend on the moon](docs/images/pick-a-city.jpg) |
 
 ## Controls
 
@@ -64,8 +65,8 @@ On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, P
 | Kaiju Smash | Left click or `E` | `RT` / `R2` | `SMASH` |
 | Kaiju Jump | `Space` | `A` / `Cross` | `JUMP` |
 | Kaiju Charge | `Q` or `Shift` | `LT` / `L2` or `B` / `Circle` | `CHARGE` |
-| Kaiju Special (Beam / Rocks) | `R` or right click | `X` / `Square` | `BEAM` / `ROCKS` |
-| Kaiju Power (Thunder / Quake / Whirlpool) | `F` | `RB` / `R1` | `THUNDER` / `QUAKE` / `WHIRLPOOL` |
+| Kaiju Special (Beam / Rocks / Leap) | `R` or right click | `X` / `Square` | `BEAM` / `ROCKS` / `LEAP` |
+| Kaiju Power (Thunder / Quake / Whirlpool / Lift) | `F` | `RB` / `R1` | `THUNDER` / `QUAKE` / `WHIRLPOOL` / `LIFT` |
 | Kaiju Call pack | `G` | `LB` / `L1` | `PACK` |
 | Kaiju Grab and throw a car | `T` (left click also throws) | `Y` / `Triangle` (`RT` / `R2` also throws) | `GRAB CAR` / `THROW` |
 | Kaiju Pick evolution | `1`, `2`, `3` | D-pad left, down, right | Tap card |

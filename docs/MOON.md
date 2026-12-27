@@ -1,0 +1,67 @@
+# The Moon
+
+Status: **a full third level.** It began as a trial patch on 2026-12-26; the owner tried it, liked it and asked for a whole level with nothing borrowed from the other two maps. No player outside the project has played it yet.
+
+It answers one question the other maps do not: what does a kaiju do where nothing weighs much?
+
+## What is there
+
+| Part | What it does |
+| --- | --- |
+| The ground | 5120 studs across and curved: it falls away from the middle, so a dome comes up over the horizon. Craters, dark plains, black sky, stars, a blue planet. |
+| Gravity | A third of normal. The real one is a sixth, which leaves people hanging in the air. |
+| Four cities under domes | Moon Gardens, Deep Dig, Rocket Port and Echo Station. Each has its own buildings and core. Inside, commanders and vehicles have normal weight. A kaiju is as light in there as outside. |
+| Four camps | Food for a kaiju that has not evolved, as the towns are on the island. |
+| Broken glass | The air rushes out: cars tumble to the hole and commanders on foot are thrown that way. 1% of their health at most, like the flood in The Deep. |
+| Power station | It also makes the city's gravity. When it falls, the city is as light as the rest, which helps the commanders' jetpacks as well as the kaiju. |
+| Wild places | Crystal Garden, Fallen Star, Lost Landers. |
+| Lair | The Great Crater, in the middle. |
+| Streets | Their own cars, haulers, buses, lamps, cargo and vehicle works. |
+
+## Perigon
+
+A thin grey thing with a big head, long fingers and black eyes. Its name is a working one: the owner's children choose the final name, after a check that nobody else uses it.
+
+- **Leap** (R, X or Square): up to 780 studs, which is right over a city. A mark on the ground shows where it will land and it crushes what is there. 9 seconds between leaps. It goes through the glass of a dome.
+- **Lift** (F, RB or R1): everything within 92 studs flies up, hangs, then slams back down: cars, tanks, guns, people. 12 seconds between uses.
+- **Grey pack:** Greylings, which would rather have a commander than a gun, and Gloamlings, eyes that drift over the roofs. Grown ones are the Longfinger, which blinks from place to place, and the Nightgaze, whose stare stops a gun or a crew.
+- **Four forms** in moonlight, ice, violet and rose, with floating stones, then more arms, then a broken halo.
+
+## What commanders have
+
+| Vehicle | What it does |
+| --- | --- |
+| Moon rover | Has gas thrusters. KICK throws it about 30 studs up, higher off a ramp or the rim of a crater. |
+| Hopper | The helicopter's place: four clusters of small thrusters and no blades. |
+| Tether gunship | A hit puts a cable on the kaiju for 5 seconds: no leaping, and one already in the air is pulled down. A charge tears it. 7 seconds before the next can catch it. |
+
+Units, guns and the kaiju's marks follow the same rules of sight as on the other maps.
+
+## Numbers
+
+All provisional. They are together in `src/shared/MoonRules.luau`, and the Lift's are in `Config.Combat`.
+
+## Approaches considered
+
+1. **A tiny flat arena.** Quickest, but says nothing about the curve or about travelling by leaps, which is most of the idea.
+2. **A third map in the real game** (chosen). Uses the rounds, cities, vehicles and computer players there are, so a round on it is a real round.
+3. **A round planet to walk on.** Every system here takes down to be down. It would be another game.
+
+## What we hope is true, and how to tell
+
+| Hypothesis | What to look for | Provisional pass |
+| --- | --- | --- |
+| Leaping is the fun part | How often the kaiju leaps when it does not have to | More than 4 leaps a minute, and somebody laughs |
+| The leap can be answered | Commanders use the mark to get away, and the cable | At least 1 leap in 4 misses or is pulled down |
+| Low gravity is not sluggish | "It takes ages to come down" | Nobody says it unasked twice |
+| The rover is worth taking | Rover or hopper used rather than walking | Both players take one without being told |
+| Losing gravity is noticed | They say or show that the city changed | One player out of two |
+| It is a place of its own | "This is just the underwater one again" | Nobody says it |
+
+Ask afterwards: best bit, worst bit, would you vote for it again?
+
+## Left for later
+
+- The Slinger (a launch rail that works), The Long Crack (a canyon), an eclipse in the last minute.
+- The rubble of a power station is the island's, with its windows.
+- A test on a real iPad and PlayStation. Both have only been simulated.

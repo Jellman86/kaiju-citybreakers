@@ -17,6 +17,7 @@ This folder holds current policy and design references alongside append-only his
 | [ART_DIRECTION.md](ART_DIRECTION.md) | Visual thesis, shape language, lighting, and readability principles. | Current |
 | [REUSE_AUDIT.md](REUSE_AUDIT.md) | Reuse-before-custom acceptance checklist and audit log of evaluated candidates. | Current |
 | [RESEARCH.md](RESEARCH.md) | Evidence ledger linking design decisions to Roblox platform facts, hypotheses, and thresholds. | Current (living ledger) |
+| [MOON.md](MOON.md) | The Moon, the third level: its places, its kaiju, its vehicles, and what would show that it works. | Current |
 | [MONETIZATION.md](MONETIZATION.md) | Ethical post-slice monetization rules (zero pay-to-win, cosmetics and private servers only). | Current reference (deferred) |
 
 ## Ongoing history and playtest logs
@@ -28,7 +29,6 @@ These files are chronological records. Older entries are preserved rather than r
 | [DECISIONS.md](DECISIONS.md) | Chronological log of design and engineering decisions, evidence, and review conditions. | History record (ongoing) |
 | [PLAYTESTS.md](PLAYTESTS.md) | Chronological log of Studio checks, multi-client regressions, publications, and family playtests. | History record (ongoing) |
 | [HIT_LIST.md](HIT_LIST.md) | Action checklist from the second family playtest (version 27), with Studio verification ticks. | History record (mostly complete) |
-| [MOON_TEST.md](MOON_TEST.md) | The moon map being tried out: what is in it, how to build it, what would make it worth finishing. | Trial (switched off in the game) |
 
 ## Older plans, specifications, and historical records
 

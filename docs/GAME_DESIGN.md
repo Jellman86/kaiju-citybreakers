@@ -4,7 +4,7 @@ Major design claims and provisional playtest gates are traced in [RESEARCH.md](R
 
 ## One-sentence pitch
 
-One player selected via a fair draw becomes a giant original kaiju marching across one of two four-city maps (Storm Island or The Deep) to smash distinct cities and their unique cores, while up to four human commanders capture and place ground and rooftop guns, upgrade defences with personal points, and pilot allied guns, tanks, buggies, gunships, or submarines to stop the monster.
+One player selected via a fair draw becomes a giant original kaiju marching across one of three four-city maps (Storm Island, The Deep or The Moon) to smash distinct cities and their unique cores, while up to four human commanders capture and place ground and rooftop guns, upgrade defences with personal points, and pilot allied guns, tanks, buggies, gunships, or submarines to stop the monster.
 
 ## Audience, rating, and primary hardware baseline
 
@@ -53,7 +53,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 - **PLAY pad:** stepping on it opens four short steps. Vote for a map and a game (Core Attack or Total Destruction), choose kaiju or commander, then choose either which of that map's kaiju to play or which city to defend (`CityDraft`). The choice is locked in, shown on a card, and can be changed until the draw.
 - **The draw:** the map with the most votes wins. The kaiju is drawn from everybody who asked for one. If nobody did, the computer plays it. A round needs one player in line.
-- **Kaiju belong to maps** (`MapRoster`), and each has its own lair: Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak, and Maelgrim wakes in a rift on the sea floor.
+- **Kaiju belong to maps** (`MapRoster`), and each has its own lair: Tecton breaks out of a quarry, Brontide comes down from a storm-struck peak, Maelgrim wakes in a rift on the sea floor, and Perigon stands up in a crater on the moon.
 - **Arriving during a round:** a player who asks for commander joins at once if a city is free. Anybody else is in line for the next round and can watch.
 - **HOW TO PLAY button:** a picture tutorial.
 
@@ -61,8 +61,8 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 1. **Reveal (7s):** who the kaiju is, which kaiju it is, and the city each commander defends (`Config.Round.RevealSeconds = 7`).
 2. **In-Round HUD:**
-   - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk).
-   - *Kaiju HUD:* Bio-Energy meter, Smash / Jump / Charge / Special (Beam or Rocks) / Power (Thunder, Quake, or Whirlpool) / Pack controls, and a flashing **Evolution Upgrade** 3-card quick picker (`1`/`2`/`3`, D-pad, or tap, with a short timeout auto-pick so a popup never gets the kaiju killed mid-fight).
+   - *Shared top bar:* Round timer, surviving city core icons (intact / under attack / destroyed), Kaiju health bar, and an **always-on Kaiju horizon threat marker** (never gated behind a perk). Each side has its own look: [ART_DIRECTION.md](ART_DIRECTION.md).
+   - *Kaiju HUD:* Bio-Energy meter, Smash / Jump / Charge / Special (Beam or Rocks) / Power (Thunder, Quake, or Whirlpool) / Pack controls, the **evolve meter** in the middle of them, which opens three posters when it is full (`1`/`2`/`3`, D-pad, or tap), HIDDEN / NOTICED / SPOTTED by its health, a chain count, and one small goal at a time.
    - *Commander HUD:* Personal Points, **Turret Build Tray** (Machine Gun / Minigun / Cannon / Rocket with cost + ground/rooftop ghost preview), **Unit Order** toggle (`Defend` / `Strike`), **Tactical Map** toggle (`N` / D-pad up), jetpack fuel and weapon indicator, and contextual unit pilot controls (`FIRE`, `MISSILES`, `UP`/`DOWN`, `GET OUT`).
    - *Aiming:* everybody aims with a crosshair in the middle of the view. Commanders are seen over the shoulder, and hold L2, LT or right mouse for careful aim.
    - *Controls:* only the buttons of the device in use are ever drawn.
@@ -110,7 +110,7 @@ At full scale (4 cities), each city occupies a distinct urban district separated
 | 3 | **Azure Harbour** | **Aero-Naval Hangar** | All vehicles are `25%` tougher and free hub transports return `2x` faster | Halts vehicle durability and respawn bonus + Kaiju heal |
 | 4 | **Titan Fortress** | **Aegis Shield Pylon** | All active city cores heal slightly when hit | Drops core shield healing + Kaiju heal |
 
-The table is Storm Island. **The Deep** is the second map, with the same rules and the same four perks: **Vent Works** (Heat Engine, gun speed), **Pearl Haven** (Pearl Light, economy), **Lantern Bay** (Lantern Dock, tougher/faster vehicles), and **Fort Fathom** (Pressure Shield, core healing), each under a breakable glass dome. A dome's panes break where they are hit, which looks dramatic and changes no rule.
+The table is Storm Island. **The Deep** is the second map, with the same rules and the same four perks: **Vent Works** (Heat Engine, gun speed), **Pearl Haven** (Pearl Light, economy), **Lantern Bay** (Lantern Dock, tougher/faster vehicles), and **Fort Fathom** (Pressure Shield, core healing), each under a breakable glass dome. **The Moon** is the third: **Moon Gardens**, **Deep Dig**, **Rocket Port** and **Echo Station**, where nothing weighs much outside the glass ([MOON.md](MOON.md)). Breaking a dome lets the sea in or the air out.
 
 *(Always-on Kaiju horizon tracking is baseline HUD for every defender—never gated behind Central City's core.)*
 
@@ -221,19 +221,20 @@ To deliver genuinely dynamic building destruction while keeping modern iPads smo
 
 ## Diverse original Kaiju roster (zero IP risk)
 
-Three original Blender-sculpted kaiju are implemented in `KaijuRoster.luau`, with two further concepts kept as post-slice ideas:
+Four original Blender-sculpted kaiju are implemented in `KaijuRoster.luau`, with two further concepts kept as post-slice ideas:
 
 1. **Brontide (Storm bull, Storm Island, in the game):** Balanced, fast brawler waking at Storm Peak; Smash, Charge, 4-second lightning Beam, Thunder clap stun, and Storm Pack (`3` Zaplings + `1` Stormwing).
 2. **Tecton (Rock giant, Storm Island, in the game):** Slower, tougher (`1.18x` HP, `1.25x` Smash), waking at The Old Quarry; Rock barrage (`9` boulders), three-ring Quake (avoidable in the air), and Rock Pack (`2` Craglings + `2` exploding Rumblers).
 3. **Maelgrim (Beast of the deep, The Deep, in the game):** The sole kaiju of The Deep, waking at The Rift; 4-second freezing Beam, Whirlpool pull-and-burst, and Reef Pack (`2` Snaplings + `2` Raylings).
-4. **Tempest (Agile Rooftop Leaper / Glider, post-slice concept):** Faster traversal, leaps onto skyscrapers or glides across gaps.
-5. **Voltscale (Ranged Bio-Sieger, post-slice concept):** Long-range arc/plasma barrages that out-range static turrets.
+4. **Perigon (Thing from the dark side, The Moon, in the game):** The moon's own, waking in the Great Crater; a Leap of up to `780` studs, a Lift that throws up everything within `92` studs, and Grey Pack (`3` Greylings + `1` Gloamling).
+5. **Tempest (Agile Rooftop Leaper / Glider, post-slice concept):** Faster traversal, leaps onto skyscrapers or glides across gaps.
+6. **Voltscale (Ranged Bio-Sieger, post-slice concept):** Long-range arc/plasma barrages that out-range static turrets.
 
 ---
 
 ## Current scope status and non-goals
 
-The two-map four-city loop, three kaiju, lobby deck chooser, core shields, factory console, vehicles, weapons, jetpack, packs, and evolutions are implemented in code and in early family playtesting (see [PLAYTESTS.md](PLAYTESTS.md)). Physical-device frame-rate profiling on consumer iPads and phones, sound mix review, and multi-commander balance remain open gates before public rollout.
+The three-map four-city loop, four kaiju, lobby deck chooser, core shields, factory console, vehicles, weapons, jetpack, packs, and evolutions are implemented in code and in early family playtesting (see [PLAYTESTS.md](PLAYTESTS.md)). Physical-device frame-rate profiling on consumer iPads and phones, sound mix review, and multi-commander balance remain open gates before public rollout.
 
 Non-goals during the vertical slice:
 - Monetization UI or Robux purchases (deferred post-slice per [MONETIZATION.md](MONETIZATION.md)).
