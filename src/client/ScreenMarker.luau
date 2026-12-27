@@ -24,20 +24,37 @@ local COMPACT_LEFT_CORNER = Vector2.new(262, 126)
 
 export type Placement = { position: Vector2, inside: boolean, direction: Vector2 }
 
--- The position is an offset inside the given gui, whatever insets it uses.
-function ScreenMarker.Place(gui: ScreenGui, camera: Camera, world: Vector3): Placement
-	local inset = GuiService:GetGuiInset()
-	local view = gui.AbsoluteSize
-	local projected = camera:WorldToViewportPoint(world)
-	local point = Vector2.new(projected.X, projected.Y) - inset - gui.AbsolutePosition
+-- Where markers may go on this screen, which is the same for all of them in a frame.
+export type Space = {
+	origin: Vector2,
+	view: Vector2,
+	corner: Vector2,
+	left: Vector2,
+	low: Vector2,
+	high: Vector2,
+}
 
-	local corner = FULL_CORNER * HudScale.Get(0.6)
+function ScreenMarker.Space(gui: ScreenGui): Space
+	local view = gui.AbsoluteSize
 	local side = math.max(SIDE_MINIMUM, view.X * SIDE_FRACTION)
 	-- Short screens keep at least a band in the middle to put markers in.
 	local top = math.min(TOP, view.Y * 0.3)
 	local bottom = math.min(if HudScale.IsTouch() then TOUCH_BOTTOM else BOTTOM, view.Y * 0.3)
-	local low = Vector2.new(side, top)
-	local high = Vector2.new(view.X - side, view.Y - bottom)
+	return {
+		origin = GuiService:GetGuiInset() + gui.AbsolutePosition,
+		view = view,
+		corner = FULL_CORNER * HudScale.Get(0.6),
+		left = if HudScale.IsCompact() then COMPACT_LEFT_CORNER else LEFT_CORNER,
+		low = Vector2.new(side, top),
+		high = Vector2.new(view.X - side, view.Y - bottom),
+	}
+end
+
+-- The position is an offset inside the gui the space is of, whatever insets it uses.
+function ScreenMarker.Place(space: Space, camera: Camera, world: Vector3): Placement
+	local view, corner, low, high = space.view, space.corner, space.low, space.high
+	local projected = camera:WorldToViewportPoint(world)
+	local point = Vector2.new(projected.X, projected.Y) - space.origin
 	local inCorner = point.X > view.X - corner.X and point.Y < corner.Y
 	local inside = projected.Z > 0
 		and not inCorner
@@ -72,7 +89,7 @@ function ScreenMarker.Place(gui: ScreenGui, camera: Camera, world: Vector3): Pla
 	if position.X > view.X - corner.X and position.Y < corner.Y then
 		position = Vector2.new(view.X - corner.X, position.Y)
 	end
-	local left = if HudScale.IsCompact() then COMPACT_LEFT_CORNER else LEFT_CORNER
+	local left = space.left
 	if position.X < left.X and position.Y < left.Y then
 		position = Vector2.new(position.X, left.Y)
 	end
