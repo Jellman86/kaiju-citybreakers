@@ -13,16 +13,17 @@ EarlyRaid.Attribute = "RaidAt"
 -- and how many.
 export type Wave = { after: number, anyway: number, count: number }
 EarlyRaid.Waves = table.freeze({
-	table.freeze({ after = 65, anyway = 100, count = 3 }),
-	table.freeze({ after = 150, anyway = 165, count = 5 }),
+	table.freeze({ after = 65, anyway = 100, count = 5 }),
+	table.freeze({ after = 150, anyway = 165, count = 7 }),
 }) :: { Wave }
 -- Whoever joined the round too late for one does without it.
 EarlyRaid.LateSeconds = 25
 -- With the kaiju this near the middle of the city there is enough going on.
 EarlyRaid.KaijuNear = 900
 
--- How far from the gun they come up: in its sights, and not on top of anybody.
-local NEAREST, BEST, FURTHEST = 110, 190, 380
+-- How far off they come up: where the commander can see them at once, and not on top of
+-- anybody.
+local NEAREST, BEST, FURTHEST = 110, 170, 380
 -- What a stud towards the kaiju is worth against one of those: they come from its side.
 local TOWARDS = 0.25
 local APART = 13
@@ -41,13 +42,12 @@ function EarlyRaid.When(wave: Wave, elapsed: number, guns: number): "Wait" | "No
 	return if elapsed >= wave.anyway or (guns > 0 and elapsed >= wave.after) then "Now" else "Wait"
 end
 
--- Places in a row along one of the city's streets. `gun` is what they are after and
--- `commander` is where they must not come up. Heights are the street's own.
+-- Places in a row along one of the city's streets, near whoever has to deal with them.
+-- Heights are the street's own.
 function EarlyRaid.Places(
 	streets: { Street },
 	cityId: string,
-	gun: Vector3,
-	commander: Vector3,
+	near: Vector3,
 	kaiju: Vector3,
 	count: number
 ): { Vector3 }
@@ -58,8 +58,8 @@ function EarlyRaid.Places(
 			continue
 		end
 		local middle = street.from:Lerp(street.to, 0.5)
-		local far = flatDistance(middle, gun)
-		if far < NEAREST or far > FURTHEST or flatDistance(middle, commander) < NEAREST then
+		local far = flatDistance(middle, near)
+		if far < NEAREST or far > FURTHEST then
 			continue
 		end
 		local cost = math.abs(far - BEST) + flatDistance(middle, kaiju) * TOWARDS

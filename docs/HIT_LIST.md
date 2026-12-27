@@ -85,7 +85,7 @@ Asked for on 27 December 2026 after the family played version 36. All of it goes
 - [x] **G21. Planes that kaiju can hit**, and an alien kaiju that can shoot: Perigon's stars chase whatever flies.
 - [x] **G22. Guns, tanks and aircraft hurt the kaiju less, by tier.**
 - [x] **G23. Climb on the kaiju**, from the critic's list.
-- [ ] **G24. Make it run better.**
+- [x] **G24. Make it run better.**
 - [x] **G25. A plan for getting the game seen**, with new store texts. See [MARKETING.md](MARKETING.md).
-- [ ] **G26. New store pictures**, with things falling down.
-- [ ] **G27. A fresh reviewer, and a last polish.**
+- [x] **G26. New store pictures**, with things falling down.
+- [x] **G27. A fresh reviewer, and a last polish.**

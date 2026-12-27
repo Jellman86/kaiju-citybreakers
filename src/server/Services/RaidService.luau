@@ -17,11 +17,13 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local HORIZONTAL = Vector3.new(1, 0, 1)
 local LOOK_SECONDS = 1
+-- A city's last streets lie outside its circle.
+local OUTSKIRTS = 160
 
 type Callbacks = {
 	isComputers: () -> boolean,
-	-- Has this many come up there, and says how many did.
-	send: (places: { Vector3 }) -> number,
+	-- Has one come up at each of those places for that commander, and says how many did.
+	send: (places: { Vector3 }, player: Player) -> number,
 }
 
 local RaidService = {}
@@ -33,6 +35,9 @@ function RaidService.new(roundService: any, callbacks: Callbacks)
 		_callbacks = callbacks,
 		-- How many waves each commander has had.
 		_waves = {} :: { [Player]: number },
+		-- Where the rest of a wave is still to come up. One a second makes a fight of it;
+		-- a single gun mows down a row of them.
+		_coming = {} :: { [Player]: { Vector3 } },
 		_clock = 0,
 		_connection = nil :: RBXScriptConnection?,
 	}, RaidService)
@@ -55,7 +60,7 @@ local function gunsOf(city: WorldPlan.CityPlan): (number, Vector3?)
 		end
 		local position = gun:GetPivot().Position
 		local distance = ((position - city.center) * HORIZONTAL).Magnitude
-		if distance < city.radius then
+		if distance < city.radius + OUTSKIRTS then
 			count += 1
 			if distance < shortest then
 				nearest, shortest = position, distance
@@ -68,7 +73,16 @@ end
 function RaidService:_look()
 	if self._roundService:GetPhase() ~= "Active" or not self._callbacks.isComputers() then
 		table.clear(self._waves)
+		table.clear(self._coming)
 		return
+	end
+	for player, places in self._coming do
+		local place = table.remove(places)
+		if place and player.Parent then
+			self._callbacks.send({ place }, player)
+		else
+			self._coming[player] = nil
+		end
 	end
 	local kaiju = KaijuLocator.Character()
 	if not kaiju then
@@ -95,18 +109,17 @@ function RaidService:_look()
 		then
 			continue
 		end
+		-- Where they are, so that they see it happen; the city they left behind otherwise.
 		local character = player.Character
-		local sent = self._callbacks.send(
-			EarlyRaid.Places(
-				WorldPlan.Get().streets,
-				city.cityId,
-				gun or city.center,
-				if character then character:GetPivot().Position else city.center,
-				from,
-				wave.count
-			)
-		)
-		if sent > 0 then
+		local at = if character then character:GetPivot().Position else nil
+		if not at or ((at - city.center) * HORIZONTAL).Magnitude > city.radius + OUTSKIRTS then
+			at = gun or city.center
+		end
+		local places =
+			EarlyRaid.Places(WorldPlan.Get().streets, city.cityId, at :: Vector3, from, wave.count)
+		local first = table.remove(places)
+		if first and self._callbacks.send({ first }, player) > 0 then
+			self._coming[player] = places
 			player:SetAttribute(EarlyRaid.Attribute, Workspace:GetServerTimeNow())
 		end
 	end
@@ -128,6 +141,7 @@ function RaidService:Stop()
 		self._connection = nil
 	end
 	table.clear(self._waves)
+	table.clear(self._coming)
 end
 
 return RaidService

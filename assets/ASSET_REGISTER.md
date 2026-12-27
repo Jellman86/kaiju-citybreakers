@@ -249,21 +249,19 @@ Original work: every pixel is computed by `assets/sky/sea_sky.py`. No photos or 
 
 ## Store page pictures
 
-Captured on 2026-12-24 from the running game in Studio, at 1920 by 1080, with the interface hidden and the kaiju, camera and falling towers placed by script. Nothing was painted in afterwards; the icon is a crop. They follow Roblox's rules for icons and thumbnails: no crosshair, and no gun pointed at anybody. Sources are in `assets/store/`. All six passed moderation the same day.
+All of them are the running game in Studio, at 1920 by 1080, with the interface hidden and the kaiju, commander and camera placed by script. They follow Roblox's rules for icons and thumbnails: no crosshair, and no gun pointed at anybody. Sources are in `assets/store/`.
 
-| Picture | Image ID |
-| --- | --- |
-| `icon.png` | `136808568109686` |
-| `thumb-1-jetpack.jpg` | `99814114919724` |
-| `thumb-2-brontide.jpg` | `121562130022946` |
-| `thumb-3-beam.jpg` | `114690381857766` |
-| `thumb-4-tecton.jpg` | `137741199321602` |
-| `thumb-5-maelgrim.jpg` | `78707050778741` |
-| `thumb-6-perigon.jpg` | `98131169524244` |
+| Picture | Captured | Changed afterwards | Image ID |
+| --- | --- | --- | --- |
+| `icon.png` | 2026-12-27 | Cropped, thin outlines and the aiming cross painted out | not uploaded yet |
+| `thumb-1-jetpack.jpg` | 2026-12-24 | Nothing | `99814114919724` |
+| `thumb-2-climb.jpg` | 2026-12-27 | Aiming cross painted out, words added | not uploaded yet |
+| `thumb-3-monster.jpg` | 2026-12-27 | The same | not uploaded yet |
+| `thumb-4-treasure.jpg` | 2026-12-27 | The same | not uploaded yet |
+| `thumb-5-maelgrim.jpg` | 2026-12-25 | Nothing | `78707050778741` |
+| `thumb-6-moon.jpg` | 2026-12-27 | Aiming cross painted out | not uploaded yet |
 
-`thumb-5-maelgrim.jpg` was captured the same way on 2026-12-25 and passed moderation. It replaces a picture of the old lobby (`128445304472352`), which did not show Maelgrim.
-
-`thumb-6-perigon.jpg` was captured on 2026-12-27 on the moon. A small aiming cross was painted out of it, because Roblox does not allow one; nothing else was changed.
+The words are set in Londrina Solid (OFL 1.1), as in the game. Older pictures, still on Roblox and no longer used: icon `136808568109686`, `121562130022946`, `114690381857766`, `137741199321602`, `98131169524244`, and the old lobby `128445304472352`.
 
 Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867`, `105911601144778`, `124769193611948` and `139033195990691`. All are approved and active.
 

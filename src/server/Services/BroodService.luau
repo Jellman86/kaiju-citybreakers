@@ -31,6 +31,8 @@ local STEP_SECONDS = 1 / 12
 local THINK_SECONDS = 0.6
 -- Further than this it follows the roads; nearer, it runs straight at its target.
 local ROAD_DISTANCE = 130
+-- With a building between them it only cuts the last corner, for this long.
+local HEMMED_DISTANCE, BY_ROAD_SECONDS = 36, 5
 local WAYPOINT_REACHED = 14
 local TURN_RATE = math.rad(420)
 local SPACING = 7
@@ -64,6 +66,8 @@ type Hatchling = {
 	-- The giant (BroodContract.Alpha). It takes up nobody's place and never tires.
 	isAlpha: boolean,
 	caller: Player?,
+	-- Whoever it has come for (Raid): it goes for them and what is beside them.
+	raids: Player?,
 	bornAt: number,
 	nextThinkAt: number,
 	nextBiteAt: number,
@@ -76,8 +80,14 @@ type Hatchling = {
 	-- Over the last step, for whoever is aiming at it.
 	velocity: Vector3,
 	blockedSince: number?,
+	-- Until when it keeps to the streets, however near its prey is.
+	byRoadUntil: number,
 	side: number,
 }
+
+-- What each stud between a raider's prey and the commander it came for adds to how far off
+-- that prey seems.
+local RAID_PULL = 2
 
 -- What flies and shoots. A scout drone does neither one's young any harm.
 -- None of them is as fast as a jet.
@@ -238,7 +248,7 @@ end
 
 -- A few that have come on ahead of their parent, which may be at the other end of the
 -- island (EarlyRaid). Says how many found somewhere to come up.
-function BroodService:Raid(places: { Vector3 }): number
+function BroodService:Raid(places: { Vector3 }, player: Player): number
 	local kaiju = KaijuLocator.Character()
 	if not kaiju then
 		return 0
@@ -249,7 +259,8 @@ function BroodService:Raid(places: { Vector3 }): number
 	for index, place in places do
 		local ground = self:_ground(place)
 		if ground and self:GetAliveCount() < BroodContract.MaximumAlive then
-			self:_hatch(nil, ground, kindId, pack[(index - 1) % #pack + 1], os.clock())
+			local mob = pack[(self._sequence + index) % #pack + 1]
+			self:_hatch(nil, ground, kindId, mob, os.clock()).raids = player
 			hatched += 1
 		end
 	end
@@ -302,7 +313,7 @@ function BroodService:_hatch(
 	mob: BroodContract.Mob,
 	now: number,
 	isAlpha: boolean?
-)
+): Hatchling
 	local folder = self._folder
 	if not folder or not folder.Parent then
 		folder = Instance.new("Folder")
@@ -346,7 +357,7 @@ function BroodService:_hatch(
 	end
 	CollectionService:AddTag(model, BroodContract.Tag)
 	model.Parent = folder
-	self._brood[id] = {
+	local record: Hatchling = {
 		id = id,
 		mob = mob,
 		model = model,
@@ -355,6 +366,7 @@ function BroodService:_hatch(
 		might = might,
 		isAlpha = isAlpha == true,
 		caller = player,
+		raids = nil,
 		bornAt = now,
 		-- They climb out of the ground before they run.
 		nextThinkAt = now + 0.9 + self._random:NextNumber(0, 0.4),
@@ -367,8 +379,11 @@ function BroodService:_hatch(
 		routeGoal = nil,
 		velocity = Vector3.zero,
 		blockedSince = nil,
+		byRoadUntil = 0,
 		side = if self._sequence % 2 == 0 then 1 else -1,
 	}
+	self._brood[id] = record
+	return record
 end
 
 function BroodService:_remove(record: Hatchling, how: "Defeated" | "Burst" | "Gone")
@@ -484,6 +499,8 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 	local caller = record.caller
 	local order = if caller then caller:GetAttribute(BroodContract.OrderAttribute) else nil
 	local hunts = order == BroodContract.Order.Commanders
+	local raided = record.raids and record.raids.Character
+	local centre = if raided then raided:GetPivot().Position else nil
 	local function consider(prey: Prey, furthest: number)
 		local offset = (prey.part.Position - origin) * HORIZONTAL
 		local distance = offset.Magnitude
@@ -493,6 +510,9 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 			or not self:_isPreyAlive(prey)
 		then
 			return
+		end
+		if centre then
+			distance += ((prey.part.Position - centre) * HORIZONTAL).Magnitude * RAID_PULL
 		end
 		local current = record.prey
 		local score = BroodContract.PreyScore(
@@ -524,7 +544,10 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 		then
 			consider(
 				{ kind = "Human", model = character, part = root, radius = 2 },
-				if hunts then BroodContract.HuntRange else BroodContract.SightRange * 0.6
+				-- A raider never loses sight of them, or it would turn back at each corner.
+				if hunts or player == record.raids
+					then BroodContract.HuntRange
+					else BroodContract.SightRange * 0.6
 			)
 		end
 	end
@@ -844,7 +867,9 @@ end
 -- Where to run next on the way to `goal`.
 function BroodService:_waypoint(record: Hatchling, goal: Vector3): Vector3
 	local position = record.root.Position
-	if ((goal - position) * HORIZONTAL).Magnitude < ROAD_DISTANCE then
+	-- Close to it, straight there, unless a building turned out to be in the way.
+	local direct = if os.clock() < record.byRoadUntil then HEMMED_DISTANCE else ROAD_DISTANCE
+	if ((goal - position) * HORIZONTAL).Magnitude < direct then
 		record.routeGoal = nil
 		return goal
 	end
@@ -901,6 +926,9 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 	if ahead and ahead.Normal.Y < 0.6 and not ahead.Instance:IsA("Terrain") then
 		record.blockedSince = record.blockedSince or now
 		local structure = structureOf(ahead.Instance)
+		if structure then
+			record.byRoadUntil = now + BY_ROAD_SECONDS
+		end
 		if structure and isStanding(structure) and now - (record.blockedSince :: number) > 0.8 then
 			-- A building in the way is as good as anything else to bite.
 			self:_bite(record, {

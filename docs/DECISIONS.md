@@ -899,3 +899,15 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** the wait makes a purchase feel like something and not like a delay. Measure: the share of buyers who walk off before theirs is done. Over a third, halve the times.
 - **Hypothesis:** players know what their units are doing. Measure: ask a commander in the middle of a round. Fewer than two in three right, make the heading larger.
 
+
+## 2026-12-27 — What the second game critic said, and what was done about it
+
+- **Basis:** a fresh critic (Claude Opus, told nothing about the first one's opinion) read the rules and looked at 22 pictures of version 37 while it was being made. It gave 7 out of 10 and named eight problems. It has never played the game, so this is one informed opinion, not a playtest.
+- **Decision, a lone kaiju can lose again.** `SoloAiDamageScale` goes from `1.2` to `2`. The guns had just been turned down by tier and the kaiju doubled, and together that let one stand in a fully armed city for about five minutes. The critic asked for `3`. The owner has now called the kaiju too soft three times, so it is the smaller step.
+- **Decision, its young come first.** Against the computer, a commander had 200 to 290 seconds before there was anything to shoot. Now five of the young come up in the commander's own streets after `65` seconds, once there is a gun to meet them, and at `100` whatever there is; seven more at `150` to `165` (`EarlyRaid`). They come up `110` to `380` studs from the commander, one a second, on the kaiju's side, and not at all if the kaiju is already close. They go for the commander and whatever is beside them. Only when the computer plays the kaiju. The first try was three and five, all at once, near a gun: one basic minigun had shot them in eight seconds, two streets from anybody, so it became this.
+- **Decision, goals that suit the moment.** A new kaiju smashes something before it is sent anywhere else. "Rest in a wild place" is only offered below `65%` health and outside the cities.
+- **Decision, the climb explains itself.** Whoever has hit a yellow spot and is within `190` studs on foot is told GRAB ITS BACK!, once. A page of How to Play says it too, and the body on the back now holds on with arms and legs.
+- **Decision, losing has news in it.** The results say how many cities fell and how weak the next was, or how much health the kaiju had left. A flight of `60` metres or more is the headline of the respawn card.
+- **Not done:** steering in the air after being flung, to land on the kaiju's back. It was the critic's biggest idea and is worth trying later, once anybody has climbed at all.
+- **Hypothesis:** new commanders stay through the first four minutes. Measure: the share of first rounds as a commander that reach `240` seconds, before and after. If the raid costs more than one basic gun in more than a third of rounds, send three and not five.
+- **Hypothesis:** a lone kaiju wins most rounds and not all. Measure: wins in rounds against the computer's cities. Over `85%`, go to `2.5`; under `50%`, back to `1.6`.

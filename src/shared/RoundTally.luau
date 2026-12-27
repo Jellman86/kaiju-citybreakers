@@ -313,12 +313,11 @@ function RoundTally.Close(winner: string?, cores: { number }, kaiju: number?): C
 			weakest = math.min(weakest, left)
 		end
 	end
-	return {
-		kind = "Cities",
-		beaten = beaten,
-		of = #cores,
-		weakest = math.max(1, math.round(weakest * 100)),
-	}
+	local percent = math.max(1, math.round(weakest * 100))
+	if beaten == 0 and percent >= 100 then
+		return nil
+	end
+	return { kind = "Cities", beaten = beaten, of = #cores, weakest = percent }
 end
 
 function RoundTally.Score(counts: Counts): number

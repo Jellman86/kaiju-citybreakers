@@ -56,18 +56,18 @@ test("the second comes after the first, and before the kaiju does", function()
 	assert(FIRST.count < SECOND.count)
 end)
 
-test("they come up in the gun's sights, on the kaiju's side and on nobody's toes", function()
+test("they come up where they can be seen, on the kaiju's side and on nobody's toes", function()
 	local streets = grid("Home", 0)
 	for _, other in grid("Away", 150) do
 		table.insert(streets, other)
 	end
-	local gun, me = Vector3.new(0, 0, 0), Vector3.new(20, 0, 10)
+	local me = Vector3.new(20, 0, 10)
 	for _, kaiju in { Vector3.new(3000, 0, 0), Vector3.new(0, 0, -3000) } do
-		local places = EarlyRaid.Places(streets, "Home", gun, me, kaiju, 5)
-		assert(#places == 5, #places)
+		local places = EarlyRaid.Places(streets, "Home", me, kaiju, SECOND.count)
+		assert(#places == SECOND.count, #places)
 		for _, place in places do
-			assert(place.Magnitude > 80 and place.Magnitude < 420, tostring(place))
-			assert((place - me).Magnitude > 80)
+			local far = (place - me).Magnitude
+			assert(far > 80 and far < 420, tostring(place))
 			assert(place:Dot(kaiju) > 0, "from the wrong side")
 			assert(math.abs(place.Z % 100) < 0.01, "off the street")
 		end
@@ -80,7 +80,6 @@ test("a city with no street in reach gets none", function()
 		grid("Home", 0),
 		"Home",
 		Vector3.new(5000, 0, 0),
-		Vector3.zero,
 		Vector3.new(9000, 0, 0),
 		3
 	)

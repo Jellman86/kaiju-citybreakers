@@ -700,8 +700,8 @@ local raidService = RaidService.new(roundService, {
 	isComputers = function()
 		return kaijuService:GetKaijuPlayer() == nil
 	end,
-	send = function(places)
-		return broodService:Raid(places)
+	send = function(places, player)
+		return broodService:Raid(places, player)
 	end,
 })
 -- And these are worth going to first, because there is only one of each.

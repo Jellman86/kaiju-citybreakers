@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Treasures.** Two places on every map hold something nobody can get any other way, for whoever is there first. Commanders win a rail gun that shoots through buildings, a storm trident, an alien ray gun, or a robot friend that flies along and fires for them. The kaiju wins fists that explode, stone skin, a star heart or a giant for its pack.
 - **Six new places to find, each lit in its own way:** a crashed plane with a camp round its fire and a fallen war machine on Storm Island, a sunken temple and the bones of something enormous in The Deep, and on The Moon a broken alien ship and a nest of pods with aliens asleep in them. The three wild places of each map have light, mist and drifting specks of their own too.
 - **Climb the kaiju.** Fly up behind it, grab its back and hang on: every shot from there counts double, until your grip goes or it throws you off with a jump or a big attack.
+- **Its young come first.** Playing commander against the computer, some of the kaiju's young now come for you after about a minute, long before it does, so the first guns have something to do.
+- **You see what you have grown into.** A kaiju's new antlers, spikes and wings stay on its player's screen, and fade only while you aim through them.
+- **The yellow spots look like something.** From close by they are rough golden crystal, not a flat yellow shape.
+- **The results say how near it was:** how many cities fell and how weak the next one was, or how much health the kaiju had left. If you were flung a long way, how far is the headline.
 - **The kaiju can run.** SPRINT is a short burst for getting out of trouble, and it goes straight through small buildings, cars and tanks.
 - **New blows for the kaiju.** Three smashes in a row end in one with both fists, and a smash in the middle of a jump brings it down on whatever is below.
 - **The kaiju heals fast away from the cities,** and both sides see it: it glows and its bar says so, and commanders are told to go after it.

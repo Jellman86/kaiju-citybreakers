@@ -204,6 +204,8 @@ function KaijuIntelController:_watchOpening()
 	if
 		self._isOpening
 		or #self._held == 0
+		-- They have their hands full.
+		or player:GetAttribute(GuideRules.StepAttribute) == "young"
 		or now < self._noticeUntil + (if self._hasSaidHeld then HELD_REST_SECONDS else 0)
 		or player:GetAttribute(PanelState.Scene) == true
 		or player:GetAttribute(PanelState.Stamp) == true
@@ -733,6 +735,7 @@ function KaijuIntelController:_warnRaid()
 		return
 	end
 	self:_say("ITS YOUNG ARE IN YOUR CITY! SHOOT THEM!", RED, RANK.Urgent)
+	self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.6
 	Sfx.Play("Alarm")
 end
 

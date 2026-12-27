@@ -61,11 +61,18 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 
 	local function refresh()
 		key.Set(keyFor(prompt))
-		action.Text = prompt.ActionText
+		local does, what = prompt.ActionText, prompt.ObjectText
+		if small then
+			-- "Upgrade: Twin guns (60)" is too long for one line of a small plate.
+			local verb, name, cost = string.match(does, "^(%a+): (.+) %((%d+)%)$")
+			if verb and name and cost then
+				does, what = `{verb} ({cost})`, name
+			end
+		end
+		action.Text = does
 		-- "Drive buggy" has no need of "BUGGY" under it.
-		local said =
-			string.find(string.lower(prompt.ActionText), string.lower(prompt.ObjectText), 1, true)
-		local words = if said then "" else string.upper(prompt.ObjectText)
+		local said = string.find(string.lower(does), string.lower(what), 1, true)
+		local words = if said then "" else string.upper(what)
 		if small and HudScale.IsTouch() then
 			words = if words == "" then "TAP HERE" else `TAP HERE: {words}`
 		end
@@ -86,7 +93,6 @@ function InteractController.Start()
 	local stack = Instance.new("Frame")
 	stack.Name = "Stack"
 	stack.AnchorPoint = Vector2.new(0.5, 1)
-	stack.Position = UDim2.new(0.5, 0, 1, -192)
 	stack.Size = UDim2.fromOffset(280, 0)
 	stack.AutomaticSize = Enum.AutomaticSize.Y
 	stack.BackgroundTransparency = 1
@@ -94,8 +100,8 @@ function InteractController.Start()
 	HudScale.Attach(stack, 0.85)
 	HudScale.Bind(stack, function()
 		stack.Position = if HudScale.IsCompact()
-			then UDim2.new(0.5, -35, 1, -100)
-			else UDim2.new(0.5, 0, 1, -192)
+			then UDim2.new(0.5, -35, 1, -126)
+			else UDim2.new(0.5, 0, 1, -202)
 	end)
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder

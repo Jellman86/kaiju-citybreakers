@@ -762,6 +762,8 @@ function GuideController:Start()
 					and player:GetAttribute(PanelState.Scene) ~= true
 					and player:GetAttribute(PanelState.Stamp) ~= true
 					and player:GetAttribute(PanelState.Held) ~= true
+					-- Hanging on to the kaiju there is one thing to do, and a sign for it.
+					and not ClimbRules.IsOn(player.Character)
 					and not (HudScale.IsCompact() and player:GetAttribute(PanelState.Notice))
 					and player:GetAttribute(PanelState.Attribute.Map) ~= true
 			end

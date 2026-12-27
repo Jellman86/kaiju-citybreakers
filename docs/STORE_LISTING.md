@@ -80,29 +80,23 @@ Roblox defines **Survival** as *"Games where the objective is for players to sur
 
 ## Icon and thumbnails review
 
-### Honest review of existing files in `assets/store/`
+### The set for version 37
 
-All six existing images meet Roblox's technical specs (`icon.png` is `1024×1024` PNG; all five thumbnails are `1920×1080` JPEG) and follow Roblox's broad-audience content guidelines (no blood, no firearm crosshairs, no weapons aimed at the viewer). Their visual effectiveness varies:
+Every picture is the running game. Three have two or three words on them, because most people see them at the size of a stamp. `icon.png` is 1024 by 1024, the rest 1920 by 1080 and under 3 MB.
 
-| File | Verdict | Honest assessment |
+| Order | File | What it is there to say |
 | --- | --- | --- |
-| `icon.png` | **Usable, can be stronger** | Bold purple/white silhouette of Brontide with lightning horns and bright city skyline behind. Weakness: it is a direct crop of `thumb-2-brontide.jpg` (so the icon and thumb 2 repeat the same picture), and at `150×150` px Brontide's dark snout blends slightly into its dark chest. Take a fresh close-up with brighter contrast on the face/eyes and lightning, or show a tiny flying jetpack silhouette near Brontide's horns so scale reads even at tiny icon size. |
-| `thumb-1-jetpack.jpg` | **Strong — keep #1** | Immediately explains the game without words: a tiny Roblox commander on a jetpack hovering over skyscrapers facing giant rock monster Tecton in the street. Bright daylight, clear scale, clear fantasy. Minor blemish: the single floating brown rubble block on the right edge looks slightly stray; a future retake with a blaster trail or a tank on the road below would be even stronger. |
-| `thumb-2-brontide.jpg` | **Solid, slightly static** | Great scale read (Brontide looming between towers with two helicopters overhead and tiny cars below). Weakness: duplicates `icon.png` and shows Brontide standing still rather than mid-attack. Keep temporarily until replaced by an active destruction shot or retake `icon.png` separately. |
-| `thumb-3-beam.jpg` | **Weak — replace** | Shot from behind Brontide's shoulder, hiding the monster's face completely. The beam washes out pure white against the sky and bright building facade, and there is no visible rubble or collapsing tower at impact. Retake from a 3/4 front-side street angle showing Brontide's face, purple lightning beam, and a skyscraper actively cracking and shedding debris. |
-| `thumb-4-tecton.jpg` | **Weak — replace** | Static street portrait of Tecton doing nothing, with almost no human/vehicle scale cue (only one tiny car) and a blown-out white glare rectangle in the bottom-left corner. Tecton already stars in `thumb-1-jetpack.jpg`. Replace with **The Deep** and **Maelgrim**. |
-| `thumb-5-maelgrim.jpg` | **New, shown second** | Maelgrim among the coral outside Pearl Haven's dome, with attack subs overhead and the city behind it. Taken on 2026-12-25 to replace the old picture of the lobby statues, which left out Maelgrim and The Deep. |
+| Icon | `icon.png` | A huge face, and somebody tiny flying at it. |
+| 1 | `thumb-1-jetpack.jpg` | One commander on a jetpack against a giant between the towers: the whole game in one look. |
+| 2 | `thumb-2-climb.jpg` | CLIMB IT! The thing to do that other kaiju games do not have. |
+| 3 | `thumb-3-monster.jpg` | BE THE MONSTER. You can play the other side. |
+| 4 | `thumb-4-treasure.jpg` | NEW TREASURES. What this version adds. |
+| 5 | `thumb-5-maelgrim.jpg` | The Deep: another world, and another monster. |
+| 6 | `thumb-6-moon.jpg` | A dome on the moon bursting. The critic's favourite of the lot. |
 
-### Recommended thumbnail order (5 images + optional video preview)
+They replace four that repeated the icon, hid the kaiju's face or showed it standing about. Still worth making one day: a tank or gunship picture, and a 15 to 25 second video.
 
-1. **Asymmetric scale clash (Storm Island):** Keep `thumb-1-jetpack.jpg` (jetpack commander facing Tecton across city towers).
-2. **The Deep & Maelgrim (done, `thumb-5-maelgrim.jpg`):** Wide 16:9 shot of **Maelgrim** rising beside a glowing underwater glass dome (such as Pearl Haven), angler lure bright against the deep blue sea floor, with a commander or attack sub in the foreground. This instantly shows the game has two very different worlds.
-3. **Kaiju destruction in action (replaces `thumb-3-beam.jpg`):** 3/4 front shot of **Brontide** sweeping its purple beam into a mid-collapse skyscraper with flying debris and dust, face clearly visible.
-4. **Commander vehicles & firepower (replaces `thumb-4-tecton.jpg`):** A commander piloting a tank or gunship firing on a kaiju's glowing weak spot while bombers pass overhead (keep camera angled away from gun muzzles so no weapon points at the viewer, and hide any crosshair).
-5. **Pack & evolution finale:** An evolved kaiju surrounded by its glowing pack advancing on a glowing city core plaza with city turrets firing back.
-6. **Optional 15–25 s gameplay video preview:** Fast cuts of smashing a skyscraper, jetpacking to a roof, driving a tank, and diving into The Deep. No voice-over, no promo text; remember Xbox and PlayStation players only see static image thumbnails, so thumbnails #1–#5 must carry the page on their own.
-
-**Home Page thumbnail personalisation:** Upload 3–4 distinct candidates (under 3 MB each) to the **Home Page** tab and keep them all active together so Roblox can match each player segment (for example: Jetpack vs Tecton, Maelgrim in The Deep, Brontide Beam Destruction, Tank & Gunship Defence). Add plain **alt text** on each detail-page thumbnail for accessibility.
+**Home Page thumbnail personalisation:** Upload 3–4 distinct candidates (under 3 MB each) to the **Home Page** tab and keep them all active together so Roblox can match each player segment (for version 37: 1, 2, 5 and 6). Add plain **alt text** on each detail-page thumbnail for accessibility.
 
 ---
 

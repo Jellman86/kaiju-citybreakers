@@ -28,6 +28,11 @@ local WHITE = Color3.new(1, 1, 1)
 local BROKEN = Color3.fromRGB(150, 150, 160)
 -- What its own player sees in place of the gold.
 local OWN = Color3.fromRGB(226, 158, 44)
+-- Glowing gold is a flat yellow shape to whoever hangs beside it, so from close by it is
+-- cut crystal instead. Studs from the camera, on the way in and on the way out.
+local CLOSE = Color3.fromRGB(255, 178, 26)
+local CLOSE_MATERIAL = Enum.Material.Salt
+local CLOSE_IN, CLOSE_OUT = 150, 175
 -- About as far as the kaiju itself can be made out.
 local MARK_RANGE = 1500
 -- Its name, close enough to shoot at it.
@@ -282,6 +287,22 @@ local function soften(piece: Instance)
 	end
 end
 
+local function faceted(piece: Instance, eye: Vector3)
+	if not piece:IsA("BasePart") then
+		return
+	end
+	local distance = (piece.Position - eye).Magnitude
+	if piece.Material == Enum.Material.Neon and piece.Color == GOLD then
+		if distance < CLOSE_IN then
+			piece.Material = CLOSE_MATERIAL
+			piece.Color = CLOSE
+		end
+	elseif distance > CLOSE_OUT and piece.Material == CLOSE_MATERIAL and piece.Color == CLOSE then
+		piece.Material = Enum.Material.Neon
+		piece.Color = GOLD
+	end
+end
+
 function WeakSpotController:_scan()
 	local kaiju = KaijuLocator.Character()
 	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
@@ -301,9 +322,12 @@ function WeakSpotController:_scan()
 		return
 	end
 	local isOwn = PlayerRole.IsKaiju(player)
+	local camera = Workspace.CurrentCamera
 	for _, part in shell:GetChildren() do
 		if isOwn then
 			soften(part)
+		elseif camera then
+			faceted(part, camera.CFrame.Position)
 		end
 		local face = part:FindFirstChild(WeakSpotContract.FaceName)
 		if

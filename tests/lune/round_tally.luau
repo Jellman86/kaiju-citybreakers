@@ -220,6 +220,7 @@ test("the card says how near the losers came", function()
 	assert((RoundTally.Close("Defenders", { 0.001 }, 0) :: any).weakest == 1)
 	local kaiju = RoundTally.Close("Kaiju", { 0, 0 }, 0.12) :: any
 	assert(kaiju.kind == "Kaiju" and kaiju.left == 12)
+	assert(RoundTally.Close("Defenders", { 1, 1 }, 0) == nil, "not near at all")
 	assert(RoundTally.Close("None", { 1 }, 1) == nil and RoundTally.Close("Kaiju", {}, nil) == nil)
 end)
 
