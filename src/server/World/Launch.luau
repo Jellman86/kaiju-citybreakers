@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 
 local Launch = {}
 
@@ -160,6 +161,7 @@ function Launch.Strike(
 		-- In one piece, or there would be nothing to throw.
 		humanoid.BreakJointsOnDeath = false
 	end
+	character:SetAttribute(RampageRules.StruckAttribute, workspace:GetServerTimeNow())
 	humanoid:TakeDamage(damage)
 	local knockedOut = humanoid.Health <= 0
 	if not knockedOut then

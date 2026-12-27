@@ -25,6 +25,7 @@ local function load(path: string): any
 end
 
 local BroodContract = load("src/shared/BroodContract.luau")
+local TurretDefinitions = load("src/shared/TurretDefinitions.luau")
 local BLASTER = { damage = 6, cooldown = 0.35 }
 local GUN_HEALTH = 300
 local COMMANDER_HEALTH = 100
@@ -186,6 +187,112 @@ for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
 		assert(result.cleared and result.commander > 0.3, `commander {result.commander}`)
 	end)
 end
+
+-- Those that fly go for gunships, and gunships for those that fly. One of each side's
+-- purchases: neither should be a waste of what it cost.
+test("the fliers of one call and one gunship are about a match", function()
+	local GUNSHIP = { health = 125, damage = 4, every = 0.42, hits = 0.6 }
+	local lasted = {} :: { string }
+	for _, kaiju in { "brontide", "maelgrim", "perigon" } do
+		for level = 0, 2 do
+			local toughness, might = BroodContract.Strength(1, level, 0)
+			local fliers = {} :: { any }
+			for _, mob in BroodContract.Pack(kaiju, level) do
+				if mob.move == "Fly" then
+					assert(mob.taste.Gunship < mob.taste.Turret, `{mob.id} would sooner have a gun`)
+					assert(mob.bite.gunship > mob.bite.unit, `{mob.id} bites it like a tank`)
+					table.insert(fliers, { mob = mob, health = mob.health * toughness, next = 0 })
+				end
+			end
+			assert(#fliers > 0, `{kaiju} has none`)
+			local gunship, clock = GUNSHIP.health, 0
+			while #fliers > 0 and gunship > 0 do
+				clock += STEP
+				fliers[1].health -= GUNSHIP.damage * GUNSHIP.hits * STEP / GUNSHIP.every
+				if fliers[1].health <= 0 then
+					table.remove(fliers, 1)
+				end
+				for _, flier in fliers do
+					if clock >= flier.next then
+						flier.next = clock + flier.mob.biteSeconds
+						gunship -= flier.mob.bite.gunship * might
+					end
+				end
+			end
+			local left = math.max(0, gunship) / GUNSHIP.health
+			table.insert(
+				lasted,
+				`{kaiju} {level}: {math.round(left * 100)}% in {math.round(clock)} s`
+			)
+			assert(left < 0.65, `{kaiju} {level}: the gunship hardly noticed, {left} left`)
+			assert(level > 0 or left > 0.05, `{kaiju}: the young win outright`)
+		end
+	end
+	print("        " .. table.concat(lasted, ", "))
+end)
+
+-- A minigun goes for the pack before the kaiju, so it has to be good at it without
+-- wiping out what 90 energy bought before any of it has arrived.
+test("one minigun on its own beats a call, but not before some of it bites", function()
+	local SWING = 0.4
+	local HEALTH = { 300, 450, 600 }
+	for _, kaiju in { "brontide", "tecton", "maelgrim", "perigon" } do
+		local lines = {} :: { string }
+		for level = 0, 2 do
+			local tier = level + 1
+			local profile = TurretDefinitions.Get("Minigun", tier)
+			local toughness, might = BroodContract.Strength(1, level, 0)
+			local alive = {} :: { any }
+			for _, mob in BroodContract.Pack(kaiju, level) do
+				table.insert(
+					alive,
+					{ mob = mob, health = mob.health * toughness, away = START, next = 0 }
+				)
+			end
+			local gun, clock, ready = HEALTH[tier], 0, SWING
+			while #alive > 0 and gun > 0 and clock < 60 do
+				clock += STEP
+				table.sort(alive, function(a, b)
+					return a.away < b.away
+				end)
+				if clock >= ready then
+					ready = clock + profile.FireIntervalSeconds
+					alive[1].health -= profile.PackDamage
+					if alive[1].health <= 0 then
+						table.remove(alive, 1)
+						ready = clock + SWING
+					end
+				end
+				for index = #alive, 1, -1 do
+					local each = alive[index]
+					each.away = math.max(each.mob.reach, each.away - each.mob.speed * STEP)
+					if each.away <= each.mob.reach and clock >= each.next then
+						each.next = clock + each.mob.biteSeconds
+						gun -= each.mob.bite.turret * might
+						if each.mob.blastRadius then
+							table.remove(alive, index)
+						end
+					end
+				end
+			end
+			local left = math.max(0, gun) / HEALTH[tier]
+			table.insert(
+				lines,
+				`{level}: {math.round(clock * 10) / 10} s, {math.round(left * 100)}%`
+			)
+			assert(#alive == 0, `{kaiju} {level}: {#alive} left over a dead gun`)
+			assert(clock >= 5, `{kaiju} {level}: gone in {clock} s`)
+			assert(left < 1, `{kaiju} {level}: never reached it`)
+		end
+		print(`        {kaiju} {table.concat(lines, ", ")}`)
+	end
+end)
+
+test("Tecton has nothing that flies", function()
+	for _, mob in BroodContract.Pack("tecton", 3) do
+		assert(mob.move ~= "Fly", mob.id)
+	end
+end)
 
 test("every kaiju's call is worth about the same", function()
 	local least, most = math.huge, 0

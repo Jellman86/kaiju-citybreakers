@@ -44,6 +44,8 @@ local TIPS = {
 	"A vehicle takes the hits for you. Get in one at your factory.",
 	"Kaiju close in fast. Shoot from far away, or from a rooftop.",
 	"Hit the yellow spots for much more damage.",
+	"Miniguns shoot its pack first. Rockets shoot whatever flies first.",
+	"Beating you makes the kaiju stronger. Take cover when you are hurt.",
 }
 
 local DownedController = {}

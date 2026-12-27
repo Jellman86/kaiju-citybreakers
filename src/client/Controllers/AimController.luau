@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -98,6 +99,26 @@ end
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Exclude
 aimParams.IgnoreWater = false
+-- What the kaiju's young are made of is only there for attacks.
+local youngParams = RaycastParams.new()
+youngParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
+youngParams.FilterType = Enum.RaycastFilterType.Include
+
+-- Where a commander's sights rest on one of the kaiju's young, if nothing is in front of
+-- it. Without this the shot would go to whatever is behind it, and pass it by.
+local function youngUnder(ray: Ray, behind: RaycastResult?): Vector3?
+	if not PlayerRole.IsHuman(player) then
+		return nil
+	end
+	local young = CollectionService:GetTagged(BroodContract.Tag)
+	if #young == 0 then
+		return nil
+	end
+	youngParams.FilterDescendantsInstances = young
+	local hit =
+		Workspace:Raycast(ray.Origin, ray.Direction.Unit * Config.Combat.AimQueryRange, youngParams)
+	return if hit and (not behind or hit.Distance < behind.Distance) then hit.Position else nil
+end
 
 local function setAimJointPose(aimJoint: AimJoint, pose: CFrame)
 	if aimJoint:IsA("Motor6D") and aimJoint.Name == "HeadAimMotor" then
@@ -210,8 +231,10 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 		aimRay.Direction.Unit * Config.Combat.AimQueryRange,
 		aimParams
 	)
-	local targetPosition = if result
-		then result.Position
+	local young = youngUnder(aimRay, result)
+	local targetPosition = if young
+		then young
+		elseif result then result.Position
 		else aimRay.Origin + aimRay.Direction.Unit * Config.Combat.AimQueryRange
 	local assist = self:_findAssist(aimRay)
 	if assist then

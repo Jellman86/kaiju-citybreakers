@@ -158,6 +158,33 @@ test("once it has evolved all it can, the allowance is the last one", function()
 	)
 end)
 
+test(
+	"a commander is a trophy when the kaiju did it, and when they had been back a while",
+	function()
+		local trophy = CONFIG.Rampage.Trophy
+		local isIts, isWorthIt = RampageRules.IsTrophy(trophy, 0.1, 200)
+		assert(isIts and isWorthIt, "beaten fair and square")
+		isIts, isWorthIt = RampageRules.IsTrophy(trophy, trophy.StruckSeconds + 1, 200)
+		assert(not isIts and not isWorthIt, "they fell off a roof long after it hit them")
+		isIts, isWorthIt = RampageRules.IsTrophy(trophy, 0.1, trophy.FreshSeconds - 1)
+		assert(isIts and not isWorthIt, "waiting where they come back does not pay")
+		assert(trophy.HealShare < CONFIG.Round.KaijuPowerStationHealFraction, "less than a station")
+		assert(trophy.ChainHits < TUNING.Steps[1], "one commander is not a chain")
+	end
+)
+
+test("both big attacks are ready again, but never two at once", function()
+	local now, cooldown = 1000, 7.5
+	local function waits(last: number): number
+		return math.max(0, cooldown - (now - RampageRules.Recharged(last, cooldown, now)))
+	end
+	assert(waits(now - 6) == 0, "used a while ago")
+	assert(waits(-math.huge) == 0, "never used")
+	assert(waits(now - 100) == 0, "ready already")
+	local during = waits(now - 1)
+	assert(during > 3 and during < 4, `in the middle of one: {during}`)
+end)
+
 print(`\nrampage_rules: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

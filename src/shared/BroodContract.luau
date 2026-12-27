@@ -28,6 +28,8 @@ export type Bite = {
 	human: number,
 	structure: number,
 	core: number,
+	-- What those that fly do to a gunship, if that is not what they do to any vehicle.
+	gunship: number?,
 }
 export type Mob = {
 	id: string,
@@ -99,6 +101,9 @@ BroodContract.StunEveryBites = 4
 -- seem to it.
 BroodContract.RevengeSeconds = 9
 BroodContract.RevengePull = 0.32
+-- Those that fly go for gunships before anything else, and faster than they fly about:
+-- as fast as one with only its crew aboard. A commander at the stick can outrun them.
+BroodContract.ChaseTimes = 1.5
 
 -- The numbers behind the tricks.
 BroodContract.Trick = table.freeze({
@@ -145,7 +150,7 @@ local ZAPLING: Mob = table.freeze({
 	points = 10,
 	stunSeconds = 1.4,
 })
--- The answer to a commander who has made a roof their home.
+-- The answer to a gunship, and to a commander who has made a roof their home.
 local STORMWING: Mob = table.freeze({
 	id = "Stormwing",
 	name = "Stormwing",
@@ -157,8 +162,15 @@ local STORMWING: Mob = table.freeze({
 	bodyHeight = 9,
 	reach = 46,
 	biteSeconds = 1.5,
-	bite = table.freeze({ turret = 6, unit = 9, human = 7, structure = 0.5, core = 0.5 }),
-	taste = table.freeze({ Human = 0.5, Unit = 0.8, Turret = 1.2, Core = 2 }),
+	bite = table.freeze({
+		turret = 6,
+		unit = 9,
+		gunship = 18,
+		human = 7,
+		structure = 0.5,
+		core = 0.5,
+	}),
+	taste = table.freeze({ Gunship = 0.2, Human = 0.5, Unit = 0.8, Turret = 1.2, Core = 2 }),
 	points = 18,
 	hover = 15,
 })
@@ -225,8 +237,15 @@ local RAYLING: Mob = table.freeze({
 	bodyHeight = 6,
 	reach = 34,
 	biteSeconds = 1.6,
-	bite = table.freeze({ turret = 6, unit = 7, human = 5, structure = 0.4, core = 0.4 }),
-	taste = table.freeze({ Turret = 0.6, Human = 0.8, Unit = 0.9, Core = 1.8 }),
+	bite = table.freeze({
+		turret = 6,
+		unit = 7,
+		gunship = 14,
+		human = 5,
+		structure = 0.4,
+		core = 0.4,
+	}),
+	taste = table.freeze({ Gunship = 0.2, Turret = 0.6, Human = 0.8, Unit = 0.9, Core = 1.8 }),
 	points = 12,
 	hover = 11,
 })
@@ -259,8 +278,15 @@ local GLOAMLING: Mob = table.freeze({
 	bodyHeight = 9,
 	reach = 42,
 	biteSeconds = 1.6,
-	bite = table.freeze({ turret = 7, unit = 9, human = 6, structure = 0.5, core = 0.5 }),
-	taste = table.freeze({ Turret = 0.6, Unit = 0.7, Human = 0.9, Core = 1.9 }),
+	bite = table.freeze({
+		turret = 7,
+		unit = 9,
+		gunship = 18,
+		human = 6,
+		structure = 0.5,
+		core = 0.5,
+	}),
+	taste = table.freeze({ Gunship = 0.2, Turret = 0.6, Unit = 0.7, Human = 0.9, Core = 1.9 }),
 	points = 18,
 	hover = 13,
 })

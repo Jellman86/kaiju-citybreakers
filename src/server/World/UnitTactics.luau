@@ -175,13 +175,23 @@ export type CombatTargetInfo = {
 	incomingDamage: number,
 	isKaiju: boolean,
 	distToCore: number?,
+	-- One of the kaiju's young, and whether it is one of those that fly.
+	isYoung: boolean?,
+	flies: boolean?,
 }
+
+-- What something is best at, and so takes on before anything else.
+export type First = "Pack" | "Fliers"
 
 export type TargetScoreOptions = {
 	stickinessBonus: number?,
 	focusBonus: number?,
 	overkillPenalty: number?,
+	first: First?,
 }
+
+-- A missile that goes off beside something small does about this much of its damage.
+local NEAR_MISS_SHARE = 0.8
 
 export type IdleScanOptions = {
 	scanIntervalSeconds: number?,
@@ -1487,6 +1497,60 @@ local function scoreTarget(
 	return score
 end
 
+-- What it is there for, while there is any of it in range that enough is not already on
+-- its way to. Otherwise everything.
+local function firstOf(
+	targets: { CombatTargetInfo },
+	range: number,
+	first: First?
+): { CombatTargetInfo }
+	if not first then
+		return targets
+	end
+	local suited = {} :: { CombatTargetInfo }
+	for _, target in targets do
+		if
+			target.isYoung
+			and (first == "Pack" or target.flies)
+			and target.distance <= range
+			and isFiniteVec(target.position)
+			and target.incomingDamage < target.health
+		then
+			table.insert(suited, target)
+		end
+	end
+	return if #suited > 0 then suited else targets
+end
+
+-- Whom each missile of a salvo is for when there are fliers about: as many at each as it
+-- takes, the nearest first, and the others at the kaiju. Six at one small flier would be
+-- a waste of a silo. With no kaiju in sight the rest go round the fliers again. `health`
+-- is what is left of each after whatever is on its way already.
+function UnitTactics.ShareSalvo(
+	rounds: number,
+	missileDamage: number,
+	fliers: { { id: string, health: number } },
+	kaijuId: string?
+): { string }
+	local orders = {} :: { string }
+	for _, flier in fliers do
+		local needed = math.ceil(flier.health / math.max(missileDamage * NEAR_MISS_SHARE, 0.01))
+		for _ = 1, math.max(1, needed) do
+			if #orders < rounds then
+				table.insert(orders, flier.id)
+			end
+		end
+	end
+	local used = #orders
+	for index = used + 1, rounds do
+		local id = kaijuId or orders[(index - used - 1) % math.max(used, 1) + 1]
+		if id then
+			table.insert(orders, id)
+		end
+	end
+	return orders
+end
+
 function UnitTactics.SelectVehicleTarget(
 	origin: Vector3,
 	range: number,
@@ -1503,7 +1567,7 @@ function UnitTactics.SelectVehicleTarget(
 
 	local bestId: string? = nil
 	local bestScore = -math.huge
-	for _, target in targets do
+	for _, target in firstOf(targets, range, opts.first) do
 		if target.distance <= range and isFiniteVec(target.position) then
 			local focusCount = if squadFocusCounts then (squadFocusCounts[target.id] or 0) else 0
 			local score = scoreTarget(
@@ -1540,7 +1604,7 @@ function UnitTactics.SelectTurretTarget(
 
 	local bestId: string? = nil
 	local bestScore = -math.huge
-	for _, target in targets do
+	for _, target in firstOf(targets, range, opts.first) do
 		if target.distance <= range and isFiniteVec(target.position) then
 			local score = scoreTarget(
 				origin,

@@ -76,8 +76,14 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "CALL YOUR PACK",
 				short = "They go for the guns.",
-				text = `{controls.brood} when you have {BroodContract.Cost} energy. Your little monsters attack guns, tanks and commanders.`,
+				text = `{controls.brood} when you have {BroodContract.Cost} energy. Your little monsters attack guns, tanks and commanders. Any that fly go for gunships.`,
 				image = IMAGE.pack,
+			},
+			{
+				title = "BEAT A COMMANDER",
+				short = "It makes you stronger.",
+				text = "Knock one out and you heal, get closer to evolving, and both your big attacks are ready again. One who has only just come back gives you nothing.",
+				image = IMAGE.beam,
 			},
 			{
 				title = "USE YOUR POWERS",
@@ -119,6 +125,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			short = "They hurt the kaiju most.",
 			text = `{controls.aim}. {controls.shoot} to fire. Hits on the yellow spots hurt the kaiju far more.`,
 			image = IMAGE.shoot,
+		},
+		{
+			title = "PICK THE RIGHT GUN",
+			short = "Every gun has its own job.",
+			text = "Miniguns shoot the kaiju's pack first. Rockets and your gunships shoot anything that flies first. Cannons and machine guns go for the kaiju.",
+			image = IMAGE.capture,
 		},
 		{
 			title = "FLY",

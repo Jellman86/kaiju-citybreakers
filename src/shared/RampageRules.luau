@@ -38,6 +38,18 @@ RampageRules.Attribute = table.freeze({
 	-- What the last step paid.
 	Paid = "ChainPaid",
 })
+-- And for a commander it has beaten. `Count` goes up with every one, so that the same
+-- one twice is still news.
+RampageRules.Trophy = table.freeze({
+	Count = "TrophyCount",
+	Name = "TrophyName",
+	-- How much energy it was. 0 when they had only just come back and it got nothing.
+	Paid = "TrophyPaid",
+})
+-- On a commander's body: the server time at which the kaiju or its pack last hit it.
+RampageRules.StruckAttribute = "KaijuStruckAt"
+-- The longest any big attack goes on, from the press.
+local LONGEST_ATTACK = 4.6
 -- On the body of the kaiju, so that everybody sees it steam.
 RampageRules.RageAttribute = "RampageUntil"
 
@@ -97,6 +109,25 @@ function RampageRules.Hit(
 		after.restedAt = after.ragesUntil + tuning.RestSeconds
 	end
 	return after, after.step
+end
+
+export type Trophy = { FreshSeconds: number, StruckSeconds: number }
+
+-- Whether a commander who has just gone down is the kaiju's doing, and whether they are
+-- worth anything to it. Times are in seconds before now.
+function RampageRules.IsTrophy(
+	tuning: Trophy,
+	struckAgo: number,
+	backFor: number
+): (boolean, boolean)
+	local isIts = struckAgo <= tuning.StruckSeconds
+	return isIts, isIts and backFor >= tuning.FreshSeconds
+end
+
+-- When an attack was last used, as far as its cooldown goes, if it is to be ready now.
+-- One that is still going on is ready as soon as it is over, and not twice at once.
+function RampageRules.Recharged(last: number, cooldown: number, now: number): number
+	return math.min(last, math.max(now, last + LONGEST_ATTACK) - cooldown)
 end
 
 -- What there is to earn on top of the food until the next evolution. One that has

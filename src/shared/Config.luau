@@ -489,6 +489,8 @@ local Config = {
 		GunshipCrewMissileDamage = 26,
 		HelicopterProjectileSpeed = 700,
 		HelicopterProjectileLifetimeSeconds = 0.45,
+		-- How far off a crew's shot at one of the kaiju's young can be.
+		GunshipCrewSpreadDegrees = 4,
 		RouteArrivalDistance = 8,
 		MaximumActiveProjectiles = 48,
 		-- Provisional unit tactics thresholds for squad slots, retreat, dodging and AI cities.
@@ -778,6 +780,19 @@ local Config = {
 		},
 		-- Commanders this near are told to run.
 		WarnRange = 620,
+		-- What a player's kaiju gets for beating a commander: some of its health, energy, its
+		-- two big attacks ready at once, and a good push towards a rampage. The computer's
+		-- gets nothing, as somebody who plays alone has already lost their time.
+		Trophy = {
+			HealShare = 0.06,
+			Energy = 30,
+			ChainHits = 3,
+			-- Nothing for whoever has only been back this long, or it would pay to wait
+			-- for them where they come back.
+			FreshSeconds = 25,
+			-- The kaiju did it if it or its pack hit them this short a time ago.
+			StruckSeconds = 6,
+		},
 		-- Chains and challenges together pay no more than this share of the energy an
 		-- evolution takes, so that nobody evolves much sooner for them.
 		BonusShare = 0.1,

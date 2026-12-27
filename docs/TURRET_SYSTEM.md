@@ -70,6 +70,7 @@ Destroyed --round reset--> Neutral
 - The server raycasts from the authored muzzle and rejects targets obstructed by world geometry.
 - A target change starts a visible lock/wind-up before the first shot. Loss of eligibility, range, or line of sight cancels the lock.
 - A turret never accepts a target, hit, damage amount, capture result, or projectile position from a client.
+- A minigun prefers the kaiju's young and a rocket launcher whatever flies. That is a preference among what it can see and reach, and it falls back to the ordinary choice when there is none.
 - Target lock time, nearest-target priority, and the absence of friendly fire are provisional rules. Test whether the giant kaiju is unfairly focused and whether human cover creates real counterplay.
 
 ## Distinct attack profiles

@@ -392,6 +392,88 @@ check(
 	end
 )
 
+local function seen(id: string, distance: number, changes: any?): any
+	local target = {
+		id = id,
+		position = Vector3.new(0, 10, distance),
+		velocity = Vector3.zero,
+		distance = distance,
+		health = 30,
+		maxHealth = 30,
+		incomingDamage = 0,
+		isKaiju = false,
+		distToCore = 300,
+		isYoung = true,
+		flies = false,
+	}
+	for name, value in changes or {} do
+		target[name] = value
+	end
+	return target
+end
+
+check("what something is there for comes before the kaiju, for as long as there is any", function()
+	local origin = Vector3.new(0, 10, 0)
+	local kaiju = seen("kaiju", 60, {
+		isKaiju = true,
+		isYoung = false,
+		health = 6000,
+		maxHealth = 6000,
+		distToCore = 20,
+	})
+	local runner = seen("runner", 200)
+	local flier = seen("flier", 205, { flies = true })
+	local field = { kaiju, runner, flier }
+	local function pick(first: any, targets: any): string?
+		return (UnitTactics.SelectTurretTarget(origin, 210, 0, "kaiju", targets, { first = first }))
+	end
+	assert(pick(nil, field) == "kaiju", "without a taste of its own it takes the kaiju")
+	assert(pick("Pack", field) ~= "kaiju", "a minigun leaves the kaiju for its pack")
+	assert(pick("Pack", { kaiju, flier }) == "flier", "those that fly are of the pack too")
+	assert(pick("Fliers", field) == "flier", "a rocket goes past the runner for the flier")
+	assert(pick("Fliers", { kaiju, runner }) == "kaiju", "with none flying it is as before")
+	assert(pick("Pack", { kaiju, seen("far", 260) }) == "kaiju", "out of range does not count")
+	assert(
+		pick("Pack", { kaiju, seen("doomed", 100, { incomingDamage = 30 }) }) == "kaiju",
+		"nor does what enough is on its way to"
+	)
+	assert(
+		pick("Pack", { kaiju, seen("robot", 100, { isYoung = false }) }) == "kaiju",
+		"a stray robot is nobody's pack"
+	)
+	local gunship = UnitTactics.SelectVehicleTarget(
+		origin,
+		210,
+		700,
+		"kaiju",
+		{},
+		field,
+		{ first = "Fliers" }
+	)
+	assert(gunship == "flier", `a gunship took {tostring(gunship)}`)
+end)
+
+check("a salvo is shared out and none of it is wasted", function()
+	local function count(orders: { string }, id: string): number
+		local many = 0
+		for _, order in orders do
+			many += if order == id then 1 else 0
+		end
+		return many
+	end
+	local two = { { id = "a", health = 30 }, { id = "b", health = 50 } }
+	local silo = UnitTactics.ShareSalvo(6, 69, two, "kaiju")
+	assert(#silo == 6 and count(silo, "a") == 1 and count(silo, "b") == 1, "one each is enough")
+	assert(count(silo, "kaiju") == 4, "and the kaiju has the rest")
+	local tough = UnitTactics.ShareSalvo(6, 69, { { id = "a", health = 90 } }, "kaiju")
+	assert(count(tough, "a") == 2, "a tough one takes two")
+	local small = UnitTactics.ShareSalvo(2, 37, { two[1], two[2], two[1] }, "kaiju")
+	assert(#small == 2 and count(small, "kaiju") == 0, "never more than there are")
+	local alone = UnitTactics.ShareSalvo(6, 69, two, nil)
+	assert(#alone == 6 and count(alone, "a") == 3 and count(alone, "b") == 3, "with no kaiju")
+	assert(#UnitTactics.ShareSalvo(4, 40, {}, nil) == 0, "nobody at all")
+end)
+
 -- 5. Target choice prefers threats, focuses fire, and avoids overkill
 check("target choice prefers threats, focuses squad fire and avoids overkill", function()
 	local origin = Vector3.new(0, 10, 0)

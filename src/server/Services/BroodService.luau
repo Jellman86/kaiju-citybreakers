@@ -17,9 +17,11 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Launch = require(script.Parent.Parent.World.Launch)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 
@@ -43,6 +45,7 @@ type Prey = {
 	model: Model,
 	part: BasePart,
 	radius: number,
+	isGunship: boolean?,
 }
 
 type Hatchling = {
@@ -63,9 +66,16 @@ type Hatchling = {
 	route: { Vector3 },
 	routeIndex: number,
 	routeGoal: Vector3?,
+	-- Over the last step, for whoever is aiming at it.
+	velocity: Vector3,
 	blockedSince: number?,
 	side: number,
 }
+
+-- What flies and shoots. A scout drone does neither one's young any harm.
+local function isGunship(vehicle: Instance): boolean
+	return vehicle:GetAttribute(UnitContract.VehicleAttribute.Unit) == UnitContract.Units.Gunship.id
+end
 
 local BroodService = {}
 BroodService.__index = BroodService
@@ -278,6 +288,7 @@ function BroodService:_hatch(
 		route = {},
 		routeIndex = 1,
 		routeGoal = nil,
+		velocity = Vector3.zero,
 		blockedSince = nil,
 		side = if self._sequence % 2 == 0 then 1 else -1,
 	}
@@ -305,6 +316,9 @@ function BroodService:GetTargets(): { any }
 			character = record.model,
 			rootPart = record.root,
 			userId = 0,
+			isYoung = true,
+			flies = record.mob.move == "Fly",
+			velocity = record.velocity,
 		})
 	end
 	return targets
@@ -403,7 +417,7 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 		local current = record.prey
 		local score = BroodContract.PreyScore(
 			distance,
-			mob.taste[prey.kind] or 1,
+			mob.taste[if prey.isGunship then "Gunship" else prey.kind] or mob.taste[prey.kind] or 1,
 			current ~= nil and current.model == prey.model,
 			-- There is room for all of them round a core.
 			if prey.kind == "Core" then 0 else company[prey.model] or 0,
@@ -452,10 +466,14 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 			and vehicle:GetAttribute(VehicleContract.Attribute.OwnerTeam) == PlayerRole.Human
 			and (flies or math.abs(part.Position.Y - origin.Y) < OUT_OF_REACH)
 		then
-			consider(
-				{ kind = "Unit", id = id, model = vehicle, part = part, radius = 8 },
-				BroodContract.SightRange
-			)
+			consider({
+				kind = "Unit",
+				id = id,
+				model = vehicle,
+				part = part,
+				radius = 8,
+				isGunship = isGunship(vehicle),
+			}, BroodContract.SightRange)
 		end
 	end
 	for _, core in self._getCores() do
@@ -494,7 +512,12 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 		end
 	elseif prey.kind == "Unit" and prey.id then
 		-- What bites it is all it learns: not where the kaiju is.
-		self._enemyService:Damage(prey.id, bite.unit * might, nil, record.root.Position)
+		self._enemyService:Damage(
+			prey.id,
+			(if prey.isGunship then bite.gunship or bite.unit else bite.unit) * might,
+			nil,
+			record.root.Position
+		)
 	elseif prey.kind == "Human" then
 		local humanoid = prey.model:FindFirstChildOfClass("Humanoid")
 		local target = Players:GetPlayerFromCharacter(prey.model)
@@ -516,6 +539,7 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 			)
 			self:_showTrick(record, prey.part.Position)
 		elseif humanoid then
+			prey.model:SetAttribute(RampageRules.StruckAttribute, Workspace:GetServerTimeNow())
 			humanoid:TakeDamage(bite.human * might)
 		end
 	else
@@ -830,7 +854,10 @@ function BroodService:_fly(record: Hatchling, prey: Prey, dt: number, now: numbe
 		then direction
 		elseif offset.Magnitude < wanted - 8 then (aside - direction * 0.6).Unit
 		else aside
-	local speed = if travel == direction then mob.speed else mob.speed * 0.45
+	local speed = if travel ~= direction
+		then mob.speed * 0.45
+		elseif prey.isGunship then mob.speed * BroodContract.ChaseTimes
+		else mob.speed
 	local following = position + travel * speed * dt
 	local ground = self:_ground(following + Vector3.new(0, 30, 0))
 	local height = math.max(
@@ -859,26 +886,33 @@ function BroodService:_step(dt: number, now: number)
 			record.nextThinkAt = now + THINK_SECONDS * self._random:NextNumber(0.8, 1.3)
 			record.prey = self:_choosePrey(record)
 		end
-		local prey = record.prey
-		if not prey or now - record.bornAt < 0.9 or not self:_isPreyAlive(prey) then
-			continue
+		local before = record.root.Position
+		self:_pursue(record, dt, now)
+		record.velocity = (record.root.Position - before) / dt
+	end
+end
+
+-- One step towards what it is after, or a bite if it is there.
+function BroodService:_pursue(record: Hatchling, dt: number, now: number)
+	local prey = record.prey
+	if not prey or now - record.bornAt < 0.9 or not self:_isPreyAlive(prey) then
+		return
+	end
+	if record.mob.move == "Fly" then
+		self:_fly(record, prey, dt, now)
+		return
+	end
+	local offset = (prey.part.Position - record.root.Position) * HORIZONTAL
+	if offset.Magnitude <= prey.radius + record.mob.reach then
+		record.blockedSince = nil
+		if offset.Magnitude > 0.1 then
+			record.root.CFrame =
+				CFrame.lookAt(record.root.Position, record.root.Position + offset.Unit)
 		end
-		if record.mob.move == "Fly" then
-			self:_fly(record, prey, dt, now)
-			continue
-		end
-		local offset = (prey.part.Position - record.root.Position) * HORIZONTAL
-		if offset.Magnitude <= prey.radius + record.mob.reach then
-			record.blockedSince = nil
-			if offset.Magnitude > 0.1 then
-				record.root.CFrame =
-					CFrame.lookAt(record.root.Position, record.root.Position + offset.Unit)
-			end
-			self:_bite(record, prey, now)
-		else
-			self:_blink(record, prey, now)
-			self:_move(record, self:_waypoint(record, prey.part.Position), dt, now)
-		end
+		self:_bite(record, prey, now)
+	else
+		self:_blink(record, prey, now)
+		self:_move(record, self:_waypoint(record, prey.part.Position), dt, now)
 	end
 end
 

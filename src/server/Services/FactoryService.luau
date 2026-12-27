@@ -220,6 +220,9 @@ type CombatTarget = {
 	distance: number,
 	entityId: string,
 	team: string,
+	isYoung: boolean?,
+	flies: boolean?,
+	velocity: Vector3?,
 }
 
 local GUNSHIP_MISSILE = {
@@ -1577,6 +1580,9 @@ function FactoryService:_getVehicleTargets(record: VehicleRecord, range: number)
 					distance = distance,
 					entityId = entry.id,
 					team = entry.team,
+					isYoung = entry.isYoung,
+					flies = entry.flies,
+					velocity = entry.velocity,
 				})
 			end
 		end
@@ -1666,6 +1672,8 @@ function FactoryService:_selectVehicleTarget(
 				incomingDamage = self._incomingDamage[target.entityId] or 0,
 				isKaiju = isTheKaiju(target),
 				distToCore = self:_nearestCoreDistance(target.rootPart.Position),
+				isYoung = target.isYoung,
+				flies = target.flies,
 			})
 		end
 	end
@@ -1683,6 +1691,8 @@ function FactoryService:_selectVehicleTarget(
 			stickinessBonus = 0.18,
 			focusBonus = Config.Factories.SquadFocusBonus,
 			overkillPenalty = 0.72,
+			-- Whatever flies is a gunship's business, and it is theirs.
+			first = if record.unit.id == UnitContract.Units.Gunship.id then "Fliers" else nil,
 		}
 	)
 	local best = if chosenId then byId[chosenId] else nil
@@ -2944,6 +2954,9 @@ function FactoryService:_launchProjectileAt(
 		-- The pilot sits in front of the gun.
 		params.FilterDescendantsInstances = { record.model, sourceCharacter :: any }
 		local hit = workspace:Raycast(origin, velocity * lifetime, params)
+		if record.ownerTeam == FactoryContract.Team.Human then
+			hit = self._enemyService:FirstInPath(origin, velocity * lifetime, hit) or hit
+		end
 		self._effectRemote:FireAllClients({
 			phase = "Hitscan",
 			effect = "Chain",
@@ -2994,10 +3007,16 @@ function FactoryService:_launchProjectile(record: VehicleRecord, target: CombatT
 	local targetPosition = UnitTactics.PredictIntercept(
 		origin,
 		target.rootPart.Position,
-		target.rootPart.AssemblyLinearVelocity,
+		(if isTank then nil else target.velocity) or target.rootPart.AssemblyLinearVelocity,
 		speed,
 		Config.Factories.VehicleMaximumLeadSeconds
 	)
+	if target.isYoung and not isTank then
+		-- A crew hits something that small when it is close, and mostly misses far off.
+		local off = (targetPosition - origin).Magnitude
+			* math.tan(math.rad(Config.Factories.GunshipCrewSpreadDegrees))
+		targetPosition += self._random:NextUnitVector() * off * self._random:NextNumber()
+	end
 	self:_setVehicleAim(record, targetPosition)
 	self:_launchProjectileAt(record, targetPosition, now, nil, target.entityId)
 	record.shotsSinceRelocate += 1
@@ -3447,6 +3466,13 @@ function FactoryService:_stepProjectiles(dt: number, now: number)
 		params.FilterDescendantsInstances = filter
 		params.IgnoreWater = false
 		local result = workspace:Raycast(projectile.position, displacement, params)
+		if
+			projectile.kind == VehicleContract.Attack.HelicopterBullet
+			and projectile.ownerTeam == FactoryContract.Team.Human
+		then
+			result = self._enemyService:FirstInPath(projectile.position, displacement, result)
+				or result
+		end
 		if result then
 			self:_finishProjectile(id, projectile, result)
 		else

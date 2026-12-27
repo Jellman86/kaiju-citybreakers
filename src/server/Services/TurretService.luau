@@ -43,7 +43,12 @@ type TargetEntry = {
 	humanoid: Humanoid?,
 	rootPart: BasePart,
 	userId: number,
+	isYoung: boolean?,
+	flies: boolean?,
 }
+
+-- One missile of a salvo: whom it is for, and where that is now.
+type Aim = { id: string, at: Vector3 }
 
 type TurretRecord = {
 	model: Model,
@@ -350,6 +355,8 @@ function TurretService:_getTargets(roster: { RosterEntry }): { TargetEntry }
 			humanoid = nil,
 			rootPart = entry.rootPart,
 			userId = entry.userId,
+			isYoung = entry.isYoung,
+			flies = entry.flies,
 		})
 	end
 	return targets
@@ -724,7 +731,9 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 			table.insert(filter, player.Character)
 		end
 		params.FilterDescendantsInstances = filter
-		local hit = workspace:Raycast(record.muzzle.Position, dir * record.profile.Range, params)
+		local reach = dir * record.profile.Range
+		local hit = workspace:Raycast(record.muzzle.Position, reach, params)
+		hit = self._enemyService:FirstInPath(record.muzzle.Position, reach, hit) or hit
 		local endPos = if hit then hit.Position else targetPos
 		if hit then
 			local kaiju = KaijuLocator.Character()
@@ -1333,7 +1342,7 @@ function TurretService:_findTarget(
 	ownerTeam: string,
 	targets: { TargetEntry },
 	incomingDamage: { [string]: number }
-): (TargetEntry?, Vector3?)
+): (TargetEntry?, Vector3?, { UnitTactics.CombatTargetInfo })
 	local byId: { [string]: TargetEntry } = {}
 	local positionsById: { [string]: Vector3 } = {}
 	local candidates: { UnitTactics.CombatTargetInfo } = {}
@@ -1357,13 +1366,15 @@ function TurretService:_findTarget(
 						incomingDamage = incomingDamage[entry.id] or 0,
 						isKaiju = entry.team == PlayerRole.Kaiju and entry.humanoid ~= nil,
 						distToCore = nearestCoreDistance(targetPosition),
+						isYoung = entry.isYoung,
+						flies = entry.flies,
 					})
 				end
 			end
 		end
 	end
 	if #candidates == 0 then
-		return nil, nil
+		return nil, nil, candidates
 	end
 	local chosenId = UnitTactics.SelectTurretTarget(
 		muzzlePos,
@@ -1374,12 +1385,55 @@ function TurretService:_findTarget(
 		{
 			stickinessBonus = Config.Turrets.TargetStickinessBonus,
 			overkillPenalty = Config.Turrets.OverkillPenalty,
+			first = record.profile.First,
 		}
 	)
 	if not chosenId then
-		return nil, nil
+		return nil, nil, candidates
 	end
-	return byId[chosenId], positionsById[chosenId]
+	return byId[chosenId], positionsById[chosenId], candidates
+end
+
+-- A salvo at fliers is shared out: enough at each of them, and the others at the kaiju if
+-- this gun has seen it lately. Nil when all of it goes the same way.
+function TurretService:_shareOut(
+	record: TurretRecord,
+	inSight: { UnitTactics.CombatTargetInfo },
+	incomingDamage: { [string]: number },
+	now: number
+): { Aim }?
+	local profile = record.profile
+	local places = {} :: { [string]: Vector3 }
+	local fliers = {} :: { UnitTactics.CombatTargetInfo }
+	local kaijuId: string? = nil
+	for _, seen in inSight do
+		places[seen.id] = seen.position
+		if seen.flies and seen.health > (incomingDamage[seen.id] or 0) then
+			table.insert(fliers, seen)
+		elseif seen.isKaiju and now - record.kaijuSeenAt < Config.Turrets.KaijuMemorySeconds then
+			kaijuId = seen.id
+		end
+	end
+	if #fliers == 0 then
+		return nil
+	end
+	table.sort(fliers, function(a, b)
+		return a.distance < b.distance
+	end)
+	local left = {} :: { { id: string, health: number } }
+	for _, flier in fliers do
+		table.insert(left, {
+			id = flier.id,
+			health = flier.health - (incomingDamage[flier.id] or 0),
+		})
+	end
+	local aims = {} :: { Aim }
+	for _, id in
+		UnitTactics.ShareSalvo(profile.Rounds, profile.KaijuDamage / profile.Rounds, left, kaijuId)
+	do
+		table.insert(aims, { id = id, at = places[id] })
+	end
+	return aims
 end
 
 local function isTheKaiju(target: TargetEntry): boolean
@@ -1487,6 +1541,8 @@ end
 local function damageTo(target: TargetEntry, profile: TurretProfile): number
 	if target.team == PlayerRole.Human then
 		return profile.HumanDamage
+	elseif target.isYoung and profile.PackDamage then
+		return profile.PackDamage
 	elseif not target.humanoid and profile.UnitDamage then
 		return profile.UnitDamage
 	end
@@ -1549,7 +1605,8 @@ function TurretService:_launchProjectile(
 	pilot: Player?,
 	pointMultiplier: number?,
 	targetEntityId: string?,
-	expectedDamage: number?
+	expectedDamage: number?,
+	aims: { Aim }?
 ): boolean
 	if self:GetActiveProjectileCount() >= Config.Turrets.MaximumActiveProjectiles then
 		warn("[TurretService] Projectile cap reached; launch skipped")
@@ -1573,6 +1630,7 @@ function TurretService:_launchProjectile(
 		local upward = room >= vertical.LeastRoom
 		local count = profile.Rounds
 		for index = 1, count do
+			local aim = if aims then aims[index] else nil
 			local function launch()
 				if record.health <= 0 or self._roundService:GetPhase() ~= "Active" then
 					return
@@ -1595,7 +1653,10 @@ function TurretService:_launchProjectile(
 							if index % 2 == 1 then -1 else 1,
 							if pilot then 0.05 else 0.34
 						),
-					goal = if pilot then record.pilotAimPoint or targetPosition else targetPosition,
+					goal = if pilot
+						then record.pilotAimPoint or targetPosition
+						elseif aim then aim.at
+						else targetPosition,
 					follow = if pilot
 						then function(): Vector3?
 							return if record.pilot == pilot then record.pilotAimPoint else nil
@@ -1607,7 +1668,7 @@ function TurretService:_launchProjectile(
 					pilot = pilot,
 					pointMultiplier = pointMultiplier,
 					damageMultiplier = 1 / count,
-					targetEntityId = targetEntityId,
+					targetEntityId = if aim then aim.id else targetEntityId,
 					expectedDamage = expected / count,
 					turretId = turretId,
 					sequence = sequence,
@@ -1823,7 +1884,8 @@ function TurretService:_tryFire(
 	if record.pilot or now < record.stunnedUntil then
 		return
 	end
-	local target, targetPosition = self:_findTarget(record, ownerTeam, targets, incomingDamage)
+	local target, targetPosition, inSight =
+		self:_findTarget(record, ownerTeam, targets, incomingDamage)
 	if not target or not targetPosition then
 		-- Owned idle guns sweep the horizon smoothly and return to rest, never snapping.
 		self:_clearTarget(record, true)
@@ -1903,6 +1965,9 @@ function TurretService:_tryFire(
 	else
 		local leadPoint = self:_computeAimPoint(record, target, targetPosition, true)
 		local expectedDamage = damageTo(target, record.profile)
+		local aims = if target.flies and record.profile.Effect == "Rocket"
+			then self:_shareOut(record, inSight, incomingDamage, now)
+			else nil
 		fired = self:_launchProjectile(
 			record,
 			ownerTeam,
@@ -1911,9 +1976,14 @@ function TurretService:_tryFire(
 			nil,
 			nil,
 			target.id,
-			expectedDamage
+			expectedDamage,
+			aims
 		)
-		if fired then
+		if fired and aims then
+			for _, aim in aims do
+				incomingDamage[aim.id] = (incomingDamage[aim.id] or 0) + expectedDamage / #aims
+			end
+		elseif fired then
 			incomingDamage[target.id] = (incomingDamage[target.id] or 0) + expectedDamage
 		end
 	end

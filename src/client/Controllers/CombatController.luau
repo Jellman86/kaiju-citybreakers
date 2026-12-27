@@ -40,6 +40,7 @@ local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -187,6 +188,21 @@ function CombatController:_cooldown(id: string): number
 	end
 	local isStrong = KaijuGrowth.Has(player.Character, KaijuGrowth.Arm)
 	return self._carWait * (if isStrong then KaijuGrowth.StrongArm.wait else 1)
+end
+
+-- It has beaten a commander: the server has made both big attacks ready again.
+function CombatController:_recharge()
+	local paid = player:GetAttribute(RampageRules.Trophy.Paid)
+	if type(paid) ~= "number" or paid <= 0 then
+		return
+	end
+	local now = os.clock()
+	for _, id in { "special", "power" } do
+		local last = self._usedAt[id]
+		if last then
+			self._usedAt[id] = RampageRules.Recharged(last, self:_cooldown(id), now)
+		end
+	end
 end
 
 function CombatController:_remaining(id: string): number
@@ -1557,6 +1573,12 @@ function CombatController:Start()
 	do
 		table.insert(self._connections, connection)
 	end
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal(RampageRules.Trophy.Count):Connect(function()
+			self:_recharge()
+		end)
+	)
 	table.insert(
 		self._connections,
 		player.AttributeChanged:Connect(function(attribute)

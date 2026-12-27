@@ -1,13 +1,14 @@
 --!strict
 
--- What the player of a kaiju sees of the chain and of the goals (RampageService): a count
--- that gets louder on the right, and one line under the guide. Both only draw what the
--- server has written on the player. Everybody sees the steam; that is RageAura.
+-- What the player of a kaiju sees of the chain, of the goals and of a commander it has
+-- beaten (RampageService): a count that gets louder on the right, one line under the guide,
+-- and a shout across the top. They only draw what the server has written on the player. Everybody sees the steam; that is RageAura.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Bar = require(script.Parent.Parent.Bar)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
@@ -28,6 +29,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
 local CHAIN, CHALLENGE = RampageRules.Attribute, ChallengeRules.Attribute
+local TROPHY = RampageRules.Trophy
 local CALM: RampageRules.Tuning = Config.Rampage
 local TEMPERED = RampageRules.Tempered(CALM, Config.Rampage.Temper)
 
@@ -43,6 +45,9 @@ local CARD = Vector2.new(356, 80)
 local SLIM, READ_SECONDS = 44, 8
 local RESULT_SECONDS = 2.8
 local HURRY_SECONDS = 10
+
+local SHOUT = Vector2.new(560, 150)
+local SHOUT_SECONDS = 3.2
 
 local RampageController = {}
 
@@ -375,6 +380,142 @@ local function buildChallenge(gui: ScreenGui): Drawn
 	}
 end
 
+-- A commander beaten ---------------------------------------------------------------
+
+local function buildTrophy(gui: ScreenGui): Drawn
+	local frame = Instance.new("Frame")
+	frame.Name = "Trophy"
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Size = UDim2.fromOffset(SHOUT.X, SHOUT.Y)
+	frame.BackgroundTransparency = 1
+	frame.Visible = false
+	frame.Parent = gui
+	HudScale.Attach(frame, 0.7)
+	local burst = Look.Shape(frame, "Burst")
+	burst.AnchorPoint = Vector2.new(0.5, 0.5)
+	burst.Position = UDim2.new(0.5, 0, 0, 58)
+	burst.ZIndex = 1
+	local name = write(frame, "Who", Face.Shout, 26, C.Bone, 4)
+	-- It is somebody's own name.
+	name.AutoLocalize = false
+	name.Position = UDim2.fromOffset(0, 4)
+	name.Size = UDim2.new(1, 0, 0, 28)
+	local title = write(frame, "Title", Face.Shout, 58, C.Yellow, 7)
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	title.Position = UDim2.new(0.5, 0, 0, 62)
+	title.Size = UDim2.new(1, 0, 0, 60)
+	title.Rotation = -3
+	title.Text = "COMMANDER DOWN!"
+
+	local row = Instance.new("Frame")
+	row.Name = "Spoils"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(0, 102)
+	row.Size = UDim2.new(1, 0, 0, 40)
+	row.ZIndex = 3
+	row.Parent = frame
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = row
+	local function spoil(order: number, picture: string): (Frame, ImageLabel, TextLabel)
+		local chip = Instance.new("Frame")
+		chip.Name = picture
+		chip.LayoutOrder = order
+		chip.AutomaticSize = Enum.AutomaticSize.X
+		chip.Size = UDim2.fromOffset(0, 38)
+		chip.Parent = row
+		local inside = Instance.new("UIPadding")
+		inside.PaddingLeft, inside.PaddingRight = UDim.new(0, 12), UDim.new(0, 16)
+		inside.Parent = chip
+		Look.Dress(chip, "Info")
+		local icon = Look.Icon(chip, picture, 26)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.fromScale(0, 0.5)
+		local label = write(chip, "Words", Face.Shout, 20, C.Bone, 0)
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.Position = UDim2.fromOffset(32, 0)
+		label.Size = UDim2.fromScale(0, 1)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		return chip, icon, label
+	end
+	local health, healthIcon, healthWords = spoil(1, "Feast")
+	local ready, readyIcon, readyWords = spoil(2, "Beam")
+	local food, foodIcon, foodWords = spoil(3, "Evolve")
+	local none, noneIcon, noneWords = spoil(4, "Clock")
+	healthWords.Text = `+{math.round(Config.Rampage.Trophy.HealShare * 100)}% HEALTH`
+	readyWords.Text = "ATTACKS READY"
+	noneWords.Text = "THEY ONLY JUST CAME BACK. NOTHING THIS TIME"
+
+	local seen: number? = nil
+	local shownUntil = 0
+	local function begin(now: number, accent: Color3)
+		local paid = numberOn(TROPHY.Paid)
+		local isPaid = paid > 0
+		shownUntil = now + SHOUT_SECONDS
+		name.Text = string.upper(wordOn(TROPHY.Name))
+		for _, chip in { health, ready, food } do
+			chip.Visible = isPaid
+		end
+		none.Visible = not isPaid
+		foodWords.Text = `+{paid} ENERGY`
+		local special = ActionLook.Get("special", KaijuRoster.Of(player.Character))
+		if special then
+			Look.SetIcon(readyIcon, special.icon)
+		end
+		for _, icon in { healthIcon, readyIcon, foodIcon, noneIcon } do
+			icon.ImageColor3 = accent
+		end
+		burst.ImageColor3 = accent
+		burst.Visible = isPaid
+		local calm = player:GetAttribute("ReducedEffects") == true
+		Look.Pop(title, if calm then 1.1 else 2.2, 0.35)
+		if not isPaid then
+			Sfx.Play("Click")
+			return
+		end
+		Sfx.Play("Evolve")
+		local root = player.Character and player.Character.PrimaryPart
+		if root then
+			Sfx.Roar(KaijuRoster.Of(player.Character).id, root.Position)
+		end
+		for index, chip in { health, ready, food } do
+			Look.Pop(chip, if calm then 1.05 else 1.3 + 0.25 * index, 0.3 + 0.1 * index)
+		end
+		burst.Rotation = -10
+		burst.Size = if calm then UDim2.fromOffset(430, 150) else UDim2.fromOffset(120, 50)
+		if not calm then
+			TweenService:Create(
+				burst,
+				TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(480, 190), Rotation = -4 }
+			):Play()
+		end
+	end
+
+	return {
+		frame = frame,
+		Place = function()
+			-- Clear of the clock and of the line under it, and above the sights.
+			frame.Position = UDim2.new(0.5, 0, 0, math.round(gui.AbsoluteSize.Y * 0.17))
+		end,
+		Draw = function(now, accent)
+			local latest = numberOn(TROPHY.Count)
+			if seen ~= latest then
+				-- Back to nothing is a new round, and no news.
+				if seen and latest > seen then
+					begin(now, accent)
+				end
+				seen = latest
+			end
+			frame.Visible = now < shownUntil
+		end,
+	}
+end
+
 -- A commander near a kaiju that has just lost its temper hears of it, once each time.
 local function watchForRampage(intel: any)
 	local warned = 0
@@ -413,7 +554,7 @@ function RampageController.Start(intel: any)
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local parts = { buildChain(gui), buildChallenge(gui) }
+	local parts = { buildChain(gui), buildChallenge(gui), buildTrophy(gui) }
 
 	local clock = LAYOUT_SECONDS
 	RunService.RenderStepped:Connect(function(dt)

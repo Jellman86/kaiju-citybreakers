@@ -5,9 +5,11 @@
 --
 -- The four kinds have different jobs:
 --   MachineGun  steady at a middling range; at its top tier it bursts among packs.
---   Minigun     the most damage of all, but only up close, and it has to spin up.
+--   Minigun     the most damage of all, but only up close, and it has to spin up. It
+--               goes for the kaiju's pack before the kaiju.
 --   Cannon      artillery: slow shells that burst wide, from further off each tier.
---   Rocket      missiles that chase; at its top tier they come down from above.
+--   Rocket      missiles that chase; at its top tier they come down from above. They go
+--               for whatever flies before the kaiju.
 
 export type Profile = {
 	Id: string,
@@ -25,6 +27,9 @@ export type Profile = {
 	KaijuDamage: number,
 	-- What it does to robots and hatchlings, where that differs.
 	UnitDamage: number?,
+	-- What it does to a kaiju's young when it aims itself. They are small and quick, so
+	-- most of a burst goes past them.
+	PackDamage: number?,
 	ProjectileSpeed: number,
 	ProjectileLifetimeSeconds: number,
 	ImpactRadius: number,
@@ -32,6 +37,8 @@ export type Profile = {
 	Rounds: number,
 	-- Whether it stands still and fires at the sky.
 	Upright: boolean?,
+	-- What it shoots at before anything else, left to itself.
+	First: ("Pack" | "Fliers")?,
 }
 
 local PROFILES: { [string]: { Profile } } = {
@@ -99,10 +106,12 @@ local PROFILES: { [string]: { Profile } } = {
 			Range = 210,
 			HumanDamage = 2,
 			KaijuDamage = 9,
+			PackDamage = 4,
 			ProjectileSpeed = 0,
 			ProjectileLifetimeSeconds = 0,
 			ImpactRadius = 0,
 			Rounds = 3,
+			First = "Pack",
 		},
 		{
 			Id = "Minigun",
@@ -115,10 +124,12 @@ local PROFILES: { [string]: { Profile } } = {
 			Range = 220,
 			HumanDamage = 3,
 			KaijuDamage = 16,
+			PackDamage = 6,
 			ProjectileSpeed = 0,
 			ProjectileLifetimeSeconds = 0,
 			ImpactRadius = 0,
 			Rounds = 6,
+			First = "Pack",
 		},
 		{
 			Id = "Minigun",
@@ -131,10 +142,12 @@ local PROFILES: { [string]: { Profile } } = {
 			Range = 235,
 			HumanDamage = 5,
 			KaijuDamage = 28,
+			PackDamage = 8,
 			ProjectileSpeed = 0,
 			ProjectileLifetimeSeconds = 0,
 			ImpactRadius = 0,
 			Rounds = 10,
+			First = "Pack",
 		},
 	},
 	Cannon = {
@@ -209,6 +222,7 @@ local PROFILES: { [string]: { Profile } } = {
 			ProjectileLifetimeSeconds = 4,
 			ImpactRadius = 20,
 			Rounds = 2,
+			First = "Fliers",
 		},
 		{
 			Id = "Rocket",
@@ -225,6 +239,7 @@ local PROFILES: { [string]: { Profile } } = {
 			ProjectileLifetimeSeconds = 4,
 			ImpactRadius = 20,
 			Rounds = 4,
+			First = "Fliers",
 		},
 		{
 			Id = "Rocket",
@@ -241,6 +256,7 @@ local PROFILES: { [string]: { Profile } } = {
 			ProjectileLifetimeSeconds = 4,
 			ImpactRadius = 20,
 			Rounds = 6,
+			First = "Fliers",
 			Upright = true,
 		},
 	},

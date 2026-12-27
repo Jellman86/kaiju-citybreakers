@@ -62,5 +62,14 @@ test("each kind keeps to what it is for", function()
 	assert(top("Rocket", 3).Upright and not top("Rocket", 2).Upright, "only the silo stands on end")
 end)
 
+test("a minigun is for the pack, rockets are for what flies, the rest for the kaiju", function()
+	for tier = 1, 3 do
+		assert(TurretDefinitions.Get("Minigun", tier).First == "Pack", `minigun {tier}`)
+		assert(TurretDefinitions.Get("Rocket", tier).First == "Fliers", `rockets {tier}`)
+		assert(TurretDefinitions.Get("Cannon", tier).First == nil, `cannon {tier}`)
+		assert(TurretDefinitions.Get("MachineGun", tier).First == nil, `machine gun {tier}`)
+	end
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

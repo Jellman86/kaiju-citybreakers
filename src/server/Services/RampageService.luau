@@ -30,6 +30,7 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local CALM: RampageRules.Tuning = Config.Rampage
 local TEMPERED = RampageRules.Tempered(CALM, Config.Rampage.Temper)
 local GOALS = Config.Rampage.Challenge
+local TROPHY = Config.Rampage.Trophy
 local RULES: ChallengeRules.Tuning = GOALS :: any
 
 local STEP_SECONDS = 0.2
@@ -60,6 +61,7 @@ export type Links = {
 	cityCoreService: any,
 	wildService: any,
 	broodService: any,
+	combatService: any,
 }
 
 local RampageService = {}
@@ -79,6 +81,7 @@ function RampageService.new(links: Links)
 		_lastGoal = nil :: number?,
 		_nextGoalAt = 0,
 		_ended = 0,
+		_trophies = 0,
 		_bag = ShuffleBag.new(),
 		_health = 0,
 		_crushed = nil :: { at: number, position: Vector3 }?,
@@ -165,7 +168,8 @@ function RampageService:_showChain()
 	set(player, CHAIN.Count, math.floor(chain.count))
 end
 
-function RampageService:_hit()
+-- One thing broken, unless it is said to count for more.
+function RampageService:_hit(weight: number?)
 	if not self:_isOn() then
 		return
 	end
@@ -174,7 +178,7 @@ function RampageService:_hit()
 	local chain, step = RampageRules.Hit(
 		tuning,
 		self._chain,
-		if isPack then tuning.PackShare else 1,
+		weight or (if isPack then tuning.PackShare else 1),
 		workspace:GetServerTimeNow()
 	)
 	self._chain = chain
@@ -266,6 +270,34 @@ end
 
 function RampageService:NoteMissiles(count: number)
 	self:_note({ kind = "Missile", amount = count })
+end
+
+-- A commander has gone down. `backFor` is how many seconds they had been in the fight.
+function RampageService:NoteCommander(victim: Player, character: Model, backFor: number)
+	local kaiju: Player? = self._links.kaijuService:GetKaijuPlayer()
+	local struckAt = character:GetAttribute(RampageRules.StruckAttribute)
+	if not kaiju or not self:_isOn() or type(struckAt) ~= "number" then
+		return
+	end
+	local isIts, isWorthIt =
+		RampageRules.IsTrophy(TROPHY, workspace:GetServerTimeNow() - struckAt, backFor)
+	if not isIts then
+		return
+	end
+	if isWorthIt then
+		-- Before the energy, which may evolve it.
+		self._links.kaijuService:HealKaiju(TROPHY.HealShare)
+		self._links.combatService:Recharge(kaiju)
+	end
+	local paid = if isWorthIt then TROPHY.Energy * RoundTwist.EnergyTimes() else 0
+	set(kaiju, RampageRules.Trophy.Name, victim.DisplayName)
+	set(kaiju, RampageRules.Trophy.Paid, paid)
+	self._trophies += 1
+	set(kaiju, RampageRules.Trophy.Count, self._trophies)
+	if isWorthIt then
+		self:_hit(TROPHY.ChainHits)
+		self._links.economyService:AwardBioEnergy(kaiju, TROPHY.Energy, "Fight")
+	end
 end
 
 function RampageService:NoteWild()
@@ -550,7 +582,7 @@ function RampageService:_reset()
 	self._challenge = nil
 	local shownTo: Player? = self._shownTo
 	if shownTo then
-		for _, names in { CHAIN, CHALLENGE } :: { { [string]: string } } do
+		for _, names in { CHAIN, CHALLENGE, RampageRules.Trophy } :: { { [string]: string } } do
 			for _, name in names do
 				set(shownTo, name, nil)
 			end

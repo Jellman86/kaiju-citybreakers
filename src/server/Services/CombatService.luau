@@ -487,6 +487,33 @@ function CombatService:_kaijuBodies(): { KaijuBody }
 	return bodies
 end
 
+-- Both big attacks of a player's kaiju are ready again.
+function CombatService:Recharge(player: Player)
+	local state = self._rateStates[player]
+	local character = player.Character
+	if not state or not character then
+		return
+	end
+	local combat, kind, now = Config.Combat, KaijuRoster.Of(character), os.clock()
+	state.lastBeam = RampageRules.Recharged(
+		state.lastBeam,
+		if kind.special == "Barrage"
+			then combat.BarrageCooldownSeconds
+			elseif kind.special == "Leap" then MoonRules.LeapCooldown
+			else combat.BeamCooldownSeconds,
+		now
+	)
+	state.lastPower = RampageRules.Recharged(
+		state.lastPower,
+		if kind.power == "Quake"
+			then combat.QuakeCooldownSeconds
+			elseif kind.power == "Whirlpool" then combat.WhirlpoolCooldownSeconds
+			elseif kind.power == "Lift" then combat.LiftCooldownSeconds
+			else combat.ClapCooldownSeconds,
+		now
+	)
+end
+
 function CombatService:_consumeRateToken(player: Player): boolean
 	local now = os.clock()
 	local state = self._rateStates[player]

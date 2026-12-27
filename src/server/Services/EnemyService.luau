@@ -25,6 +25,12 @@ export type Target = {
 	userId: number,
 	-- Left standing empty: nothing that aims for itself should waste a shot on it.
 	parked: boolean?,
+	-- One of the kaiju's young, and whether it is one of those that fly.
+	isYoung: boolean?,
+	flies: boolean?,
+	-- How fast it is going, for things that are moved by hand and so have no speed as
+	-- far as the engine knows.
+	velocity: Vector3?,
 }
 
 export type TargetProvider = {
@@ -96,6 +102,9 @@ local PATROL_DIRECTIONS = table.freeze({
 	Vector3.new(-0.7, 0, -0.72),
 	Vector3.new(0.45, 0, -0.9),
 })
+
+-- They are small and quick, so a near miss is a hit.
+local BULLET_RADIUS = 1.5
 
 local EnemyService = {}
 EnemyService.__index = EnemyService
@@ -802,6 +811,30 @@ function EnemyService:GetTargets(): { Target }
 		end
 	end
 	return targets
+end
+
+-- The robot or hatchling a commander's bullet meets before it gets to `stop`, if there
+-- is one. Their bodies are only there for attacks, so an ordinary ray goes through them.
+function EnemyService:FirstInPath(
+	origin: Vector3,
+	travel: Vector3,
+	stop: RaycastResult?
+): RaycastResult?
+	local bodies = {} :: { Instance }
+	for _, target in self:GetTargets() do
+		if target.team ~= PlayerRole.Human then
+			table.insert(bodies, target.character)
+		end
+	end
+	if #bodies == 0 then
+		return nil
+	end
+	local params = RaycastParams.new()
+	params.CollisionGroup = PlayerRole.CollisionGroup.HumanWeaponQuery
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = bodies
+	local met = workspace:Spherecast(origin, BULLET_RADIUS, travel, params)
+	return if met and (not stop or met.Distance < stop.Distance) then met else nil
 end
 
 function EnemyService:Stun(enemyId: string, seconds: number)

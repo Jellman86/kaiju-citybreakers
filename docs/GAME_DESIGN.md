@@ -122,7 +122,7 @@ The table is Storm Island. **The Deep** is the second map, with the same rules a
 
 ### Kaiju packs
 
-Broken buildings feed two things: evolutions, and a store of pack energy. A full store calls a pack that is different for each kaiju. It hunts guns, units and commanders, and what it breaks gives energy back. Packs are meant to be easy to shoot: they keep commanders busy, and are not how a kaiju wins. Costs and health are provisional (`BroodContract`, `tests/lune/brood_balance.luau`).
+Broken buildings feed two things: evolutions, and a store of pack energy. A full store calls a pack that is different for each kaiju. It hunts guns, units and commanders, and what it breaks gives energy back. Packs are meant to be easy to shoot: they keep commanders busy, and are not how a kaiju wins. Those that fly would sooner have a gunship than anything else, and bite it twice as hard. Costs and health are provisional (`BroodContract`, `tests/lune/brood_balance.luau`).
 
 Each kind has two tiers. The young come first. The kaiju's first evolution brings its first kind up fully grown, and its second the other as well: a bigger body and one trick.
 
@@ -159,9 +159,11 @@ Each defender owns an **individual server-authoritative point balance**. Income 
   | Kind | Tier 1 | Tier 2 | Tier 3 | Its job |
   | --- | --- | --- | --- | --- |
   | Machine gun | Machine gun | Twin guns | **Flak guns:** four barrels, shells that burst among packs and aircraft | Steady fire at a middling range |
-  | Minigun | Minigun | Twin miniguns | **Storm guns:** two big rotary guns | Most damage of all, close up, after a spin-up |
+  | Minigun | Minigun | Twin miniguns | **Storm guns:** two big rotary guns | Most damage of all, close up, after a spin-up. Goes for the pack before the kaiju, and hits so small a thing with only part of a burst |
   | Cannon | Cannon, a field gun | Long cannon | **Auto cannon:** a revolving magazine, a shell every 0.9 s, 620 studs of reach | Artillery: slow, wide bursts from far away |
-  | Rocket | Rockets, in pods | Rocket rack | **Missile silo:** hatches open, gas pops six missiles out, their motors light, they come down from above | Missiles that chase |
+  | Rocket | Rockets, in pods | Rocket rack | **Missile silo:** hatches open, gas pops six missiles out, their motors light, they come down from above | Missiles that chase. Goes for whatever flies first: enough of a salvo for each flier, the rest at the kaiju |
+
+  These are favourites and not rules. With nothing of its favourite in reach, or enough shots already on their way to it, a gun takes the next best thing (`Profile.First`, `UnitTactics`). A gunship's crew has the same favourite as a rocket launcher.
 - **Surface-snapping placement (streets & rooftops):** Defenders open the Build Tray and place turrets on flat horizontal street/plaza zones **or intact destructible building rooftops** (green/red ghost preview with range ring). The server validates flat surface normal, clearance, inside owned city bounds, sufficient points, and turret cap.
 - **Rooftop collapse synergy:** Every rooftop turret binds to its supporting building's `StructureId`. Putting a turret high on a skyscraper grants commanding sightlines above ground Smash—but if the Kaiju collapses that building, **the rooftop turret crashes down and is destroyed with it** (safely ejecting any human pilot).
 - **Rooftop access:** Defenders reach rooftops with their **jetpack** (`JetpackRules`) or by landing a helicopter or submarine nearby.
@@ -198,6 +200,8 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 Allied defences share one server-validated `PlayerControlled` possession pattern (walk-up `ProximityPrompt`, shared reticle from [AimController.luau](../src/client/Controllers/AimController.luau), automatic AI handback on exit/AFK/disconnect, safe parachute ejection on destruction):
 
 Commanders buy their own tanks, gunships, siege tank and scouts at a captured factory, over three tiers, and give them all one order: Defend or Strike. Shooting a kaiju's yellow weak spots in person does 2.5 times the damage, which is the main reason to fight alongside your units.
+
+Going in person is a risk as well. A commander the kaiju or its pack brings down is worth `6%` of its health, `30` energy, three on its chain and both of its big attacks at once (`Config.Rampage.Trophy`), if a player is the kaiju. One who has been back for less than `25` seconds is worth nothing.
 
 Everything that moves has weight (`VehicleDrive`): it takes time to reach its speed and to lose it, and aircraft and submarines sway with the wind or current.
 

@@ -61,6 +61,9 @@ function KaijuService.new(
 	self._roundActive = false
 	-- How often each commander has been taken down this round.
 	self._timesDown = {} :: { [number]: number }
+	-- When each of them was last put back into the fight.
+	self._backAt = {} :: { [number]: number }
+	self._onCommanderDown = nil :: ((player: Player, character: Model, backFor: number) -> ())?
 	-- When each of them who left while they were down would have been back.
 	self._owedUntil = {} :: { [number]: number }
 	-- The round has been won or lost; only its last moments are left.
@@ -456,6 +459,16 @@ function KaijuService:Shelter()
 	Debris:AddItem(shelter, EconomyContract.EvolveShelterSeconds)
 end
 
+-- Told of every commander who goes down while the round is still open, and how many
+-- seconds they had been back for.
+function KaijuService:SetCommanderDownCallback(onCommanderDown: (
+	player: Player,
+	character: Model,
+	backFor: number
+) -> ())
+	self._onCommanderDown = onCommanderDown
+end
+
 function KaijuService:SetKaijuSpeedMultiplier(multiplier: number)
 	if self._roundActive then
 		self._speedMultiplier = math.clamp(multiplier, 0.5, 2)
@@ -652,6 +665,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 		then
 			return
 		end
+		self._backAt[player.UserId] = os.clock()
 		humanoid.MaxHealth = Config.Human.MaxHealth
 		humanoid.WalkSpeed = Config.Human.WalkSpeed
 		humanoid.CameraOffset = Vector3.new(0, Config.Human.CameraFocusHeight, 0)
@@ -716,6 +730,13 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 			then
 				local times = (self._timesDown[player.UserId] or 0) + 1
 				self._timesDown[player.UserId] = times
+				if self._onCommanderDown then
+					self._onCommanderDown(
+						player,
+						character,
+						os.clock() - (self._backAt[player.UserId] or -math.huge)
+					)
+				end
 				delaySeconds = RespawnRules.Wait(times)
 				player:SetAttribute(
 					RespawnRules.Attribute,

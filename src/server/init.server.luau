@@ -679,7 +679,11 @@ rampageService = RampageService.new({
 	cityCoreService = cityCoreService,
 	wildService = wildService,
 	broodService = broodService,
+	combatService = combatService,
 })
+kaijuService:SetCommanderDownCallback(function(player, character, backFor)
+	rampageService:NoteCommander(player, character, backFor)
+end)
 combatService:SetRampageService(rampageService)
 grabService = GrabService.new(grabWriggleRemote, roundService, combatService, enemyService)
 combatService:SetGrabService(grabService)
