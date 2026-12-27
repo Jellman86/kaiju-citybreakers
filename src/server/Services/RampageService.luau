@@ -21,6 +21,7 @@ local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -179,7 +180,7 @@ function RampageService:_hit()
 	self._chain = chain
 	if step then
 		local pay = RampageRules.StepPay(tuning, step, self:_left())
-		set(self._links.kaijuService:GetKaijuPlayer(), CHAIN.Paid, pay)
+		set(self._links.kaijuService:GetKaijuPlayer(), CHAIN.Paid, pay * RoundTwist.EnergyTimes())
 		self:_pay(pay)
 		if step == #tuning.Steps then
 			self:_setRage(true)
@@ -332,7 +333,7 @@ function RampageService:_end(result: "Energy" | "Heal" | "Missed" | "", paid: nu
 	self._nextGoalAt = os.clock() + RULES.PauseSeconds
 	self._ended += 1
 	set(player, CHALLENGE.Result, result)
-	set(player, CHALLENGE.Paid, paid)
+	set(player, CHALLENGE.Paid, paid * RoundTwist.EnergyTimes())
 	set(player, CHALLENGE.Ended, self._ended)
 	self:_showChallenge()
 end

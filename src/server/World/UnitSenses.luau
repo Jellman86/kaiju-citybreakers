@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 
 local ATTRIBUTE = PerceptionRules.Attribute
 local TUNING = Config.Perception
@@ -164,7 +165,8 @@ local function findKaiju(): Kaiju?
 		position = root.Position,
 		velocity = velocity,
 		motion = { speed = velocity.Magnitude, isAttacking = false },
-		softness = if KaijuGrowth.Has(body, KaijuGrowth.Quiet) then KaijuGrowth.QuietShare else 1,
+		softness = (if KaijuGrowth.Has(body, KaijuGrowth.Quiet) then KaijuGrowth.QuietShare else 1)
+			* (if RoundTwist.Is(RoundTwist.Night) then RoundTwist.NightSight else 1),
 		isPlayer = Players:GetPlayerFromCharacter(body) ~= nil,
 	}
 end

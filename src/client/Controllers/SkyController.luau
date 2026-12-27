@@ -8,7 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local MoonSky = require(script.Parent.Parent.World.MoonSky)
+local NightSky = require(script.Parent.Parent.World.NightSky)
 local Realm = require(script.Parent.Parent.World.Realm)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -125,6 +127,37 @@ local MOON_MOODS: { Mood } = {
 		density = 0,
 	},
 }
+-- NIGHT RAID on the island (RoundTwist). Bright moonlight: nobody has to feel their way
+-- on a small screen in a sunny room. The sun is only just down, because later than this
+-- the sky is black instead of purple.
+local NIGHT_MOODS: { Mood } = {
+	{
+		at = 0,
+		clock = 18.38,
+		brightness = 3.6,
+		sun = rgb(150, 176, 255),
+		ambient = rgb(168, 184, 236),
+		air = rgb(86, 104, 190),
+		decay = rgb(50, 54, 130),
+		haze = 1.6,
+		density = 0.3,
+	},
+	{
+		at = 1,
+		clock = 18.46,
+		brightness = 3.8,
+		sun = rgb(160, 186, 255),
+		ambient = rgb(172, 188, 240),
+		air = rgb(80, 98, 186),
+		decay = rgb(46, 50, 126),
+		haze = 1.7,
+		density = 0.3,
+	},
+}
+local DUSK_SECONDS = 3
+-- METEOR SHOWER falls out of a sunset: this far to the night.
+local METEOR_DUSK = 0.76
+local MOON_OUT = 0.9
 -- The surface seen from the bottom (assets/sky/sea_sky.py). The picture is the same
 -- after a quarter turn, so one does for all four sides.
 local SEA_ABOVE = "rbxassetid://117202782948542"
@@ -143,6 +176,8 @@ function SkyController.new(roundController: any)
 		_applied = -1,
 		_wanted = 0,
 		_clock = 0,
+		-- 0 is day and 1 is night.
+		_night = 0,
 	}, SkyController)
 end
 
@@ -173,8 +208,24 @@ local function showSea(isDeep: boolean)
 	seaSky = sky
 end
 
-local function apply(progress: number)
-	local moods = if Realm.IsDeep() then DEEP_MOODS elseif Realm.IsMoon() then MOON_MOODS else MOODS
+local function between(a: Mood, b: Mood, t: number): Mood
+	local function blend(from: number, to: number): number
+		return from + (to - from) * t
+	end
+	return {
+		at = blend(a.at, b.at),
+		clock = blend(a.clock, b.clock),
+		brightness = blend(a.brightness, b.brightness),
+		sun = a.sun:Lerp(b.sun, t),
+		ambient = a.ambient:Lerp(b.ambient, t),
+		air = a.air:Lerp(b.air, t),
+		decay = a.decay:Lerp(b.decay, t),
+		haze = blend(a.haze, b.haze),
+		density = blend(a.density, b.density),
+	}
+end
+
+local function moodAt(moods: { Mood }, progress: number): Mood
 	local before, after = moods[1], moods[#moods]
 	for index = 1, #moods - 1 do
 		if progress >= moods[index].at and progress <= moods[index + 1].at then
@@ -183,21 +234,41 @@ local function apply(progress: number)
 		end
 	end
 	local t = math.clamp((progress - before.at) / math.max(after.at - before.at, 0.001), 0, 1)
-	local function blend(a: number, b: number): number
-		return a + (b - a) * t
+	return between(before, after, t)
+end
+
+local function apply(progress: number, night: number)
+	local mood = moodAt(
+		if Realm.IsDeep() then DEEP_MOODS elseif Realm.IsMoon() then MOON_MOODS else MOODS,
+		progress
+	)
+	if night > 0 and Realm.Get() == WorldPlan.Island then
+		mood = between(mood, moodAt(NIGHT_MOODS, progress), night)
 	end
-	Lighting.ClockTime = blend(before.clock, after.clock)
-	Lighting.Brightness = blend(before.brightness, after.brightness)
-	Lighting.ColorShift_Top = before.sun:Lerp(after.sun, t)
-	Lighting.OutdoorAmbient = before.ambient:Lerp(after.ambient, t)
+	Lighting.ClockTime = mood.clock
+	Lighting.Brightness = mood.brightness
+	Lighting.ColorShift_Top = mood.sun
+	Lighting.OutdoorAmbient = mood.ambient
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmosphere then
-		atmosphere.Color = before.air:Lerp(after.air, t)
-		atmosphere.Decay = before.decay:Lerp(after.decay, t)
-		atmosphere.Haze = blend(before.haze, after.haze)
-		atmosphere.Density = blend(before.density, after.density)
+		atmosphere.Color = mood.air
+		atmosphere.Decay = mood.decay
+		atmosphere.Haze = mood.haze
+		atmosphere.Density = mood.density
 		atmosphere.Glare = if Realm.Get() == WorldPlan.Island then 0.35 else 0
 	end
+end
+
+local function wantedNight(): number
+	if RoundTwist.Is(RoundTwist.Night) then
+		return 1
+	end
+	return if RoundTwist.Is(RoundTwist.Meteors) then METEOR_DUSK else 0
+end
+
+-- The moon comes out at the end of the dusk, and only the island has one.
+local function showMoon(night: number)
+	NightSky.Show(night > MOON_OUT and Realm.Get() == WorldPlan.Island)
 end
 
 function SkyController:_step(dt: number)
@@ -215,9 +286,20 @@ function SkyController:_step(dt: number)
 		-- A new round: the sun climbs back while everyone is on the command deck.
 		target = math.max(target, self._applied - REWIND_PER_SECOND * dt)
 	end
-	if math.abs(target - self._applied) >= STEP or (target == 0 and self._applied ~= 0) then
+	local night = wantedNight()
+	local isTurning = night ~= self._night
+	if isTurning then
+		local step = dt / DUSK_SECONDS
+		self._night += math.clamp(night - self._night, -step, step)
+	end
+	if
+		isTurning
+		or math.abs(target - self._applied) >= STEP
+		or (target == 0 and self._applied ~= 0)
+	then
 		self._applied = target
-		apply(target)
+		apply(target, self._night)
+		showMoon(self._night)
 	end
 end
 
@@ -225,11 +307,12 @@ function SkyController:Start()
 	self._realm = Realm.Observe(function()
 		showSea(Realm.IsDeep())
 		MoonSky.Show(Realm.IsMoon())
-		apply(math.max(self._applied, 0))
+		showMoon(self._night)
+		apply(math.max(self._applied, 0), self._night)
 	end)
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self._clock += dt
-		local rewinding = self._applied > self._wanted + STEP
+		local rewinding = self._applied > self._wanted + STEP or self._night ~= wantedNight()
 		if rewinding or self._clock >= CHECK_SECONDS then
 			self:_step(if rewinding then dt else self._clock)
 			self._clock = 0
@@ -248,6 +331,7 @@ function SkyController:Destroy()
 	end
 	showSea(false)
 	MoonSky.Show(false)
+	NightSky.Show(false)
 end
 
 return SkyController

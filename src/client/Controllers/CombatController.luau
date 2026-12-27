@@ -34,6 +34,7 @@ local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -860,11 +861,17 @@ function CombatController:_clap()
 	end)
 end
 
+-- Whether each call brings twice as many.
+local function leadsPack(): boolean
+	return KaijuGrowth.Has(player.Character, KaijuGrowth.Leader)
+		or RoundTwist.Gives(KaijuGrowth.Leader)
+end
+
 function CombatController:_callBrood()
 	local problem = BroodContract.Problem(
 		number(BroodContract.PlayerAttribute.Energy),
 		number(BroodContract.PlayerAttribute.Alive),
-		KaijuGrowth.Has(player.Character, KaijuGrowth.Leader)
+		leadsPack()
 	)
 	if problem or not self:_use("brood") then
 		return
@@ -1035,7 +1042,7 @@ function CombatController:GetAbilities(): { Ability }
 				then BroodContract.Problem(
 					number(BroodContract.PlayerAttribute.Energy),
 					number(BroodContract.PlayerAttribute.Alive),
-					KaijuGrowth.Has(player.Character, KaijuGrowth.Leader)
+					leadsPack()
 				)
 				elseif
 					id == "car"

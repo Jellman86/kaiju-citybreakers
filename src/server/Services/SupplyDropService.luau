@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -28,7 +29,12 @@ type Drop = {
 	record: Configuration,
 	position: Vector3,
 	landsAt: number,
-	commander: Player,
+	-- Whom a crate was sent to. A rock is nobody's.
+	commander: Player?,
+	points: number,
+	lifetime: number,
+	-- Once, when it comes down.
+	onLanded: (() -> ())?,
 }
 
 local SupplyDropService = {}
@@ -38,7 +44,7 @@ function SupplyDropService.new(
 	roundService: any,
 	economyService: any,
 	isCityStanding: (cityId: string) -> boolean,
-	onCrushed: () -> ()
+	onCrushed: (isRock: boolean) -> ()
 )
 	local self = setmetatable({}, SupplyDropService)
 	self._roundService = roundService
@@ -110,23 +116,66 @@ function SupplyDropService:_findSpot(cityId: string, commander: Vector3, kaiju: 
 	return nil
 end
 
-function SupplyDropService:_drop(commander: Player, cityId: string, position: Vector3)
+function SupplyDropService:_record(
+	position: Vector3,
+	landsAt: number,
+	points: number
+): Configuration
 	self._serial += 1
-	local landsAt = workspace:GetServerTimeNow() + SupplyContract.FallSeconds
 	local record = Instance.new("Configuration")
 	record.Name = `Supply{self._serial}`
 	record:SetAttribute(ATTRIBUTE.Position, position)
 	record:SetAttribute(ATTRIBUTE.LandsAt, landsAt)
-	record:SetAttribute(ATTRIBUTE.CityId, cityId)
-	record:SetAttribute(ATTRIBUTE.Points, SupplyContract.Points)
+	record:SetAttribute(ATTRIBUTE.Points, points * RoundTwist.PointTimes())
 	record:SetAttribute(ATTRIBUTE.State, STATE.Open)
+	return record
+end
+
+function SupplyDropService:_drop(commander: Player, cityId: string, position: Vector3)
+	local landsAt = workspace:GetServerTimeNow() + SupplyContract.FallSeconds
+	local record = self:_record(position, landsAt, SupplyContract.Points)
+	record:SetAttribute(ATTRIBUTE.CityId, cityId)
 	record.Parent = self._folder
 	table.insert(self._drops, {
 		record = record,
 		position = position,
 		landsAt = landsAt,
 		commander = commander,
+		points = SupplyContract.Points,
+		lifetime = SupplyContract.LifetimeSeconds,
 	})
+end
+
+-- A rock from the sky (TwistService). It comes down hard, and is worth something to
+-- whoever gets to it first: the kaiju eats it, a commander is paid for it.
+function SupplyDropService:DropRock(position: Vector3, onLanded: () -> ())
+	local rock = RoundTwist.Rock
+	local landsAt = workspace:GetServerTimeNow() + rock.fallSeconds
+	local record = self:_record(position, landsAt, rock.points)
+	record:SetAttribute(ATTRIBUTE.Kind, SupplyContract.Rock)
+	record.Parent = self._folder
+	table.insert(self._drops, {
+		record = record,
+		position = position,
+		landsAt = landsAt,
+		points = rock.points,
+		lifetime = rock.restSeconds,
+		onLanded = onLanded,
+	})
+end
+
+local function isRock(drop: Drop): boolean
+	return drop.commander == nil
+end
+
+function SupplyDropService:CountRocks(): number
+	local count = 0
+	for _, drop in self._drops do
+		if isRock(drop) then
+			count += 1
+		end
+	end
+	return count
 end
 
 function SupplyDropService:_close(index: number, state: string, collector: Player?)
@@ -182,9 +231,14 @@ function SupplyDropService:_resolve(now: number, kaiju: Vector3?)
 		if now < drop.landsAt then
 			continue
 		end
+		local onLanded = drop.onLanded
+		if onLanded then
+			drop.onLanded = nil
+			onLanded()
+		end
 		if kaiju and ((kaiju - drop.position) * FLAT).Magnitude < SupplyContract.CrushRadius then
 			self:_close(index, STATE.Crushed)
-			self._onCrushed()
+			self._onCrushed(isRock(drop))
 			continue
 		end
 		local collector: Player? = nil
@@ -202,8 +256,8 @@ function SupplyDropService:_resolve(now: number, kaiju: Vector3?)
 		end
 		if collector then
 			self:_close(index, STATE.Collected, collector)
-			self._economyService:AwardPoints(collector, SupplyContract.Points)
-		elseif now > drop.landsAt + SupplyContract.LifetimeSeconds then
+			self._economyService:AwardPoints(collector, drop.points)
+		elseif now > drop.landsAt + drop.lifetime then
 			self:_close(index, STATE.Expired)
 		end
 	end

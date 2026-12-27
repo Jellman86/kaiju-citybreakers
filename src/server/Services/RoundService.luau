@@ -175,6 +175,10 @@ function RoundService:RecordBest(player: Player?, stat: string, value: number)
 	self._tally:Most(player, stat, value)
 end
 
+function RoundService:HasPlayed(player: Player): boolean
+	return self._tally:HasPlayed(player)
+end
+
 function RoundService:RecordStructureCollapsed(player: Player?)
 	self:RecordFeat(player, "Buildings")
 end

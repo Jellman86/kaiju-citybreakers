@@ -9,6 +9,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 
 local EconomyService = {}
 EconomyService.__index = EconomyService
@@ -154,7 +155,8 @@ function EconomyService:AwardPoints(player: Player?, amount: number)
 		return
 	end
 	-- Fractions are kept: a gunship earns less than one point a round.
-	self._defenderPoints[player] = (self._defenderPoints[player] or 0) + amount
+	self._defenderPoints[player] = (self._defenderPoints[player] or 0)
+		+ amount * RoundTwist.PointTimes()
 	self:_syncPlayerPoints(player)
 end
 
@@ -192,6 +194,7 @@ function EconomyService:AwardBioEnergy(
 	then
 		return
 	end
+	amount *= RoundTwist.EnergyTimes()
 	if
 		workspace:GetServerTimeNow() >= self._restUntil
 		and (from == "Food" or (from == "Fight" and self._evolutionLevel > 0))
@@ -247,7 +250,8 @@ end
 function EconomyService:_deal()
 	self._offer = EconomyContract.DealEvolutions({
 		has = function(id)
-			return self._unlocked[id] == true
+			-- Nobody has to spend an evolution on what this round gives away.
+			return self._unlocked[id] == true or RoundTwist.Gives(id)
 		end,
 		special = self._special,
 		isPlayer = not self._aiKaiju,

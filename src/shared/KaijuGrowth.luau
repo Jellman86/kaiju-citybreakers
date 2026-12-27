@@ -56,6 +56,8 @@ KaijuGrowth.Blast = table.freeze({
 KaijuGrowth.EaterShare = 0.012
 -- Second Wind: comes at this share of its health, once, and gives back this much.
 KaijuGrowth.WindAt = 0.2
+-- On the body, from the moment it has come (server time).
+KaijuGrowth.WindAttribute = "SecondWindAt"
 KaijuGrowth.WindHeal = 0.45
 -- Meteor Stomp. A jump this high, as so many times the usual, and what it does coming
 -- down from at least that far up. Jumping again at once is only a jump.

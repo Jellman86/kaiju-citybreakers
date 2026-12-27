@@ -29,6 +29,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -149,7 +150,7 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 		progress = numberOn(state, share, 0),
 		contested = state:GetAttribute(WildRules.Attribute.Contested) == true,
 		secondsLeft = numberOn(state, WildRules.Attribute.Until, 0) - Workspace:GetServerTimeNow(),
-		points = WildRules.HolderPoints,
+		points = WildRules.HolderPoints * RoundTwist.PointTimes(),
 	}
 end
 

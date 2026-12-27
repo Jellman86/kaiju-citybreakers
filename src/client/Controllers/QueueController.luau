@@ -20,6 +20,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local SpectateController = require(script.Parent.SpectateController)
 local TitleController = require(script.Parent.TitleController)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -332,13 +333,15 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	end
 	local title = row(1, BRIEFING.title, C.Yellow, Face.Shout)
 	local body = row(2, BRIEFING.body, C.Bone)
+	local twistTitle = row(3, 26, C.Yellow, Face.Shout)
+	local twistLine = row(4, 19, C.Bone)
 	local lines = {} :: { TextLabel }
 	for index = 1, 3 do
-		local line = row(2 + index, 19, C.Bone)
+		local line = row(4 + index, 19, C.Bone)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		lines[index] = line
 	end
-	local foot = row(6, BRIEFING.foot, C.Ash)
+	local foot = row(8, BRIEFING.foot, C.Ash)
 	local isLow: boolean? = nil
 	local function place(low: boolean)
 		if low == isLow then
@@ -356,7 +359,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	place(true)
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
-	buttons.LayoutOrder = 7
+	buttons.LayoutOrder = 9
 	buttons.Size = UDim2.new(1, 0, 0, 52)
 	buttons.BackgroundTransparency = 1
 	buttons.Parent = inside
@@ -464,6 +467,20 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			local words = if view.lines then view.lines[index] else nil
 			show(line, if words then `{index}.  {Say(words)}` else "")
 		end
+		-- What is different about this one, once everybody knows what they are.
+		local twist = if view.lines then RoundTwist.InPlay() else nil
+		show(
+			twistTitle,
+			if twist then `THIS ROUND: {twist.title}!` else "",
+			if twist then twist.accent else nil
+		)
+		show(
+			twistLine,
+			if not twist
+				then ""
+				elseif PlayerRole.IsHuman(player) then twist.commander
+				else twist.kaiju
+		)
 		show(foot, view.foot)
 	end
 	task.spawn(function()

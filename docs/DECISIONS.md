@@ -793,3 +793,15 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** a new player can say what they are meant to be doing. Measure: ask ten seconds after the round starts; most should name what is on the goal card.
 - **Hypothesis:** fewer questions bring more people into a first round. Measure: the share of visitors who step on the pad and are in a round afterwards, seconds from the pad to the last press, and how often CHANGE is pressed. If more than a third press it, ask for the map again.
 - **Hypothesis:** seeing the kaiju first makes it worth being afraid of, and costs no building. Measure: the share of shots skipped, by round played; guns built in the first two minutes, against rounds before this. If more than half of first-time players skip it, shorten it. If most skip from the second round on, show it once a visit.
+
+## 2026-12-27 — Why anybody would play a second round, and a tenth
+
+- **Basis:** the owner asked how to make people want to replay it "over and over again". A critic's read of the game the same day put it at 6.5 out of 10 and said the same thing in other words: every round had the same five upgrades, the same start, and an end that did not show what you did. Both are opinions. No player numbers exist yet.
+- **Decision, powers:** fifteen evolutions where there were five, three of them dealt each time, at least one of which changes what a button does. A kaiju that can already do something is not dealt it again.
+- **Decision, twists:** one change to the rules a round, said in one sentence to each side (`RoundTwist`). It never adds a control and never takes one away. A round with nobody in it who has played before has none, and neither has one where more than half are new.
+- **Decision, spectacle:** the thing people come for is a city falling down, so it does: with its core, from the middle outwards. A rampage goes straight through buildings and feeds nobody, or one would be half an evolution.
+- **Night is moonlight.** The first version was dark enough to hide the ground. A round on an iPad in a sunny room has to be readable, so the light is bright and blue, and what tells you it is night is the sky, the moon and the windows.
+- **Refused from the critic's list:** hiding HIDDEN / NOTICED / SPOTTED, because sneaking is something the owner asked for and it is the only thing that shows it. More maps or kaiju, because three and four are not worn out.
+- **Waiting for the owner:** anything a player keeps between visits (levels, colours, titles). It needs saved data, which the project rules out until the owner says otherwise. Badges, which are made on the owner's account.
+- **Provisional:** night sight 0.55; meteors every 15 seconds, 40 energy or 100 points each; head start 140 energy and 250 points; rampage speed 1.3 and strength 1.7. In a solo round with a script playing, gold paid 12 energy where a plain round paid 6, a pack had 8 where it had 4, and one blow in BOOM TOWN took four buildings.
+- **Hypothesis:** H27 in [RESEARCH.md](RESEARCH.md). n = 0.

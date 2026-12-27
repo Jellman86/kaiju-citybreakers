@@ -17,6 +17,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Launch = require(script.Parent.Parent.World.Launch)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -153,7 +154,7 @@ function BroodService:Call(player: Player?): string?
 	if now - self._lastCallAt < BroodContract.CooldownSeconds - 0.25 then
 		return "cooldown"
 	end
-	local leads = KaijuGrowth.Has(kaiju, KaijuGrowth.Leader)
+	local leads = KaijuGrowth.Has(kaiju, KaijuGrowth.Leader) or RoundTwist.Gives(KaijuGrowth.Leader)
 	local problem =
 		BroodContract.Problem(self._economyService:GetBroodEnergy(), self:GetAliveCount(), leads)
 	if problem then
@@ -317,7 +318,10 @@ function BroodService:Damage(id: string, amount: number, attacker: Player?): boo
 	record.health -= amount
 	record.model:SetAttribute(EnemyContract.Attribute.Health, math.max(0, record.health))
 	if record.health <= 0 then
-		self._economyService:AwardPoints(attacker, record.mob.points)
+		self._economyService:AwardPoints(
+			attacker,
+			record.mob.points * (if RoundTwist.Is(RoundTwist.Pack) then 2 else 1)
+		)
 		self:_remove(record, "Defeated")
 		self:_scatterPieces(record)
 	end

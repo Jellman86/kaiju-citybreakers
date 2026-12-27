@@ -23,6 +23,7 @@ local OpeningRules = require(ReplicatedStorage.Shared.OpeningRules)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -114,6 +115,8 @@ function KaijuIntelController.new(roundController: any)
 		_lookedDistance = nil :: number?,
 		_calledOut = nil :: RBXScriptConnection?,
 		_level = 0,
+		_windAt = nil :: any,
+		_knownPowers = {} :: { [string]: boolean },
 		_connection = nil :: RBXScriptConnection?,
 	}, KaijuIntelController)
 end
@@ -562,7 +565,10 @@ function KaijuIntelController:_watchStart(snapshot: any)
 	self._heldNow = nil
 	self._hasSaidHeld = false
 	table.clear(self._held)
+	table.clear(self._knownPowers)
 	if not isActive then
+		-- Nobody needs telling what to do when it is over.
+		self._noticeUntil, self._noticeRank = 0, 0
 		return
 	end
 	local isKaiju, isRuin = PlayerRole.IsKaiju(player), GameMode.IsRuin()
@@ -687,7 +693,7 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 			self:_say(
 				if isKaiju
 					then `{name}: HEAL THERE AND CALL A PACK`
-					else `{name}: GET THERE FIRST FOR {WildRules.HolderPoints} POINTS`,
+					else `{name}: GET THERE FIRST FOR {WildRules.HolderPoints * RoundTwist.PointTimes()} POINTS`,
 				GREEN,
 				RANK.Teammate
 			)
@@ -743,6 +749,46 @@ function KaijuIntelController:_countDown(snapshot: any)
 		Sfx.Play("Click")
 	end
 	self._countedAt = left
+end
+
+-- What the kaiju has learned, for those who have to face it.
+function KaijuIntelController:_watchPowers()
+	local growths = if PlayerRole.IsHuman(player)
+		then KaijuGrowth.List(KaijuLocator.Character())
+		else {}
+	for _, id in growths do
+		if self._knownPowers[id] then
+			continue
+		end
+		self._knownPowers[id] = true
+		local def = EconomyContract.GetEvolutionDef(id)
+		if def then
+			local title = string.upper(def.title)
+			self:_hold(function()
+				self:_say(`IT HAS LEARNED {title}!`, RED, RANK.Teammate)
+			end, function()
+				return false
+			end)
+		end
+	end
+end
+
+-- It was nearly beaten, and is not any more (KaijuGrowth.Wind).
+function KaijuIntelController:_watchWind()
+	local kaiju = KaijuLocator.Character()
+	local at = if kaiju then kaiju:GetAttribute(KaijuGrowth.WindAttribute) else nil
+	if at == self._windAt then
+		return
+	end
+	self._windAt = at
+	if at == nil then
+		return
+	elseif PlayerRole.IsKaiju(player) then
+		self:_say("SECOND WIND! YOU HEALED", GREEN, RANK.Urgent)
+	elseif PlayerRole.IsHuman(player) then
+		self:_say("SECOND WIND! IT HAS HEALED", RED, RANK.Urgent)
+		Sfx.Play("Alarm")
+	end
 end
 
 -- A kaiju's young grow up when it evolves, which is easy to miss in all the light.
@@ -827,6 +873,8 @@ function KaijuIntelController:Start()
 			self:_countDown(snapshot)
 		end
 		self:_watchPack()
+		self:_watchPowers()
+		self:_watchWind()
 		self:_watchTooSoon()
 		self:_updateMarker(report)
 		self:_updateNotices(report)

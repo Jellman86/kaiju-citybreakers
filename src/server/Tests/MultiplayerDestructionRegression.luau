@@ -28,6 +28,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
@@ -90,6 +91,8 @@ function MultiplayerDestructionRegression.TryStart(
 	if not requested then
 		return
 	end
+	-- What is counted here is what an ordinary round pays.
+	ReplicatedStorage:SetAttribute(RoundTwist.OffAttribute, true)
 
 	task.spawn(function()
 		local testRemote = Instance.new("RemoteEvent")

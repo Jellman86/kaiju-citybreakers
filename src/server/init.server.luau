@@ -54,6 +54,7 @@ local PowerService = require(script.Services.PowerService)
 local RampageService = require(script.Services.RampageService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
 local SpectateService = require(script.Services.SpectateService)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
@@ -61,6 +62,7 @@ local SupplyDropService = require(script.Services.SupplyDropService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local TwistService = require(script.Services.TwistService)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local TurretService = require(script.Services.TurretService)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -140,6 +142,7 @@ local function damagePoints(damage: number, share: number?): number
 	return damage
 		* (share or EconomyContract.DamagePointMultiplier)
 		* (if cityCoreService:IsKaijuYoung() then EconomyContract.YoungKaijuPoints else 1)
+		* (if RoundTwist.Is(RoundTwist.Boom) then 2 else 1)
 end
 
 -- Everything loud, for whoever is near enough to hear it.
@@ -516,11 +519,11 @@ cityCoreService:SetCityFallsCallback(function(center, radius)
 end)
 local supplyDropService = SupplyDropService.new(roundService, economyService, function(cityId)
 	return cityCoreService:IsCityStanding(cityId)
-end, function()
+end, function(isRock)
 	economyService:AwardBioEnergy(
 		kaijuService:GetKaijuPlayer(),
-		SupplyContract.CrushBioEnergy,
-		"Fight"
+		if isRock then RoundTwist.Rock.energy else SupplyContract.CrushBioEnergy,
+		if isRock then "Food" else "Fight"
 	)
 	rampageService:NotePiece()
 end)
@@ -665,6 +668,15 @@ powerService = PowerService.new({
 	combatService = combatService,
 })
 
+local twistService = TwistService.new({
+	roundService = roundService,
+	economyService = economyService,
+	kaijuService = kaijuService,
+	combatService = combatService,
+	cityCoreService = cityCoreService,
+	supplyDropService = supplyDropService,
+})
+
 -- Everything an evolution changes that is not a number in somebody's sums.
 local function evolve(evolutionId: string)
 	if evolutionId == KaijuGrowth.Stride then
@@ -721,7 +733,7 @@ local function sendLairAhead()
 end
 
 roundService:SetHooks({
-	onPrepareRound = function(_roundNumber)
+	onPrepareRound = function(roundNumber)
 		local votes = {}
 		for _, player in PlayerReadiness.GetReady() do
 			table.insert(votes, MapRoster.Get(player:GetAttribute(MapRoster.VoteAttribute)).id)
@@ -737,6 +749,7 @@ roundService:SetHooks({
 		GameMode.SetInPlay(GameMode.Winner(modes, function(count)
 			return math.random(count)
 		end))
+		twistService:Draw(roundNumber, currentMap.id, PlayerReadiness.GetReady())
 		kaijuService:SetMap(currentMap)
 		moonService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
@@ -793,6 +806,7 @@ roundService:SetHooks({
 		economyService:DealEvolutions(kaijuService:GetRoundKind().special)
 		rampageService:Begin()
 		powerService:Begin()
+		twistService:Begin()
 		if isSoloAiCity then
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
@@ -831,6 +845,7 @@ roundService:SetHooks({
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
 		powerService:Clear()
+		twistService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
@@ -1076,6 +1091,7 @@ moonService:Start()
 wildService:Start()
 rampageService:Start()
 powerService:Start()
+twistService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
@@ -1131,6 +1147,7 @@ game:BindToClose(function()
 	stopFallGuard()
 	rampageService:Stop()
 	powerService:Stop()
+	twistService:Stop()
 	aiKaijuService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()

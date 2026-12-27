@@ -1,16 +1,19 @@
 --!strict
 
 -- Draws the supply crates the server has scheduled: the parachute, the beam that
--- marks one from across the city, and a HUD marker on the nearest of your own.
+-- marks one from across the city, and a HUD marker on the nearest of your own. The rocks
+-- of a meteor shower (RoundTwist) come the same way, only faster, and are for anybody.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 
@@ -22,6 +25,14 @@ local CRATE_HEIGHT = 6.4
 local BEAM_HEIGHT = 170
 -- The marker steps aside once the crate itself is easy to see.
 local MARKER_HIDE_DISTANCE = 45
+-- A rock: how high it comes from, how far to the side, and from how far off it is worth
+-- a marker.
+local ROCK_HEIGHT = 620
+local ROCK_ASIDE = Vector3.new(330, 0, 190)
+local ROCK_SIZE = 18
+local ROCK_MARKER_REACH = 900
+local ROCK_DANGER_RADIUS = 34
+local EMBER = rgb(255, 122, 46)
 
 type Crate = {
 	model: Model,
@@ -32,6 +43,9 @@ type Crate = {
 	landsAt: number,
 	landed: boolean,
 	swing: number,
+	isRock: boolean,
+	-- What only shows while it falls.
+	tail: { Instance },
 }
 
 local player = Players.LocalPlayer
@@ -156,6 +170,100 @@ local function buildCrate(parent: Instance): Crate
 		landsAt = 0,
 		landed = false,
 		swing = 0,
+		isRock = false,
+		tail = {},
+	}
+end
+
+-- A black lump with fire in its cracks, and a tail that can be seen from anywhere.
+local function buildRock(parent: Instance): Crate
+	local model = Instance.new("Model")
+	model.Name = "StarRock"
+	local base = block(
+		model,
+		Vector3.one * ROCK_SIZE,
+		CFrame.new(0, ROCK_SIZE * 0.3, 0),
+		rgb(44, 36, 40),
+		Enum.Material.Slate
+	)
+	model.PrimaryPart = base
+	for index = 1, 5 do
+		local turn = CFrame.Angles(index * 1.7, index * 2.4, index * 0.9)
+		local lump = block(
+			model,
+			Vector3.new(0.9, 0.7, 0.8) * ROCK_SIZE * (0.72 + index % 3 * 0.12),
+			base.CFrame * turn * CFrame.new(0, ROCK_SIZE * 0.2, 0),
+			if index % 2 == 0 then rgb(66, 52, 54) else rgb(38, 32, 38),
+			Enum.Material.Slate
+		)
+		lump.CastShadow = false
+		block(
+			model,
+			Vector3.new(ROCK_SIZE * 1.06, 1.1, 1.3),
+			base.CFrame * CFrame.Angles(index * 0.8, index * 1.3, index * 0.5),
+			if index % 2 == 0 then EMBER else rgb(255, 196, 70),
+			Enum.Material.Neon
+		).CastShadow =
+			false
+	end
+	local beam = block(
+		model,
+		Vector3.new(BEAM_HEIGHT, 3.4, 3.4),
+		CFrame.new(0, ROCK_SIZE * 0.6 + BEAM_HEIGHT / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		EMBER,
+		Enum.Material.Neon
+	)
+	beam.Shape = Enum.PartType.Cylinder
+	beam.CastShadow = false
+	beam.Transparency = 1
+
+	local light = Instance.new("PointLight")
+	light.Color = EMBER
+	light.Range = 48
+	light.Brightness = 3
+	light.Parent = base
+	local tail = {} :: { Instance }
+	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+	top.Position = Vector3.new(0, ROCK_SIZE * 0.55, 0)
+	bottom.Position = Vector3.new(0, -ROCK_SIZE * 0.55, 0)
+	top.Parent, bottom.Parent = base, base
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = top, bottom
+	trail.FaceCamera = true
+	trail.Lifetime = 1.3
+	trail.LightEmission = 0.5
+	trail.LightInfluence = 0
+	trail.Color = ColorSequence.new(rgb(255, 206, 92), rgb(255, 74, 30))
+	trail.Transparency = NumberSequence.new(0, 1)
+	trail.WidthScale = NumberSequence.new(1.3, 0.1)
+	trail.Parent = base
+	table.insert(tail, trail)
+	-- The air burns in front of it, so that it can be seen against a bright sky.
+	local fire = block(
+		model,
+		Vector3.one * ROCK_SIZE * 1.55,
+		base.CFrame,
+		rgb(255, 132, 40),
+		Enum.Material.Neon
+	)
+	fire.Shape = Enum.PartType.Ball
+	fire.CastShadow = false
+	fire.Transparency = 0.45
+	table.insert(tail, fire)
+	-- Its foot is the ground it lies on.
+	base.PivotOffset = CFrame.new(0, -ROCK_SIZE * 0.3, 0)
+	model.Parent = parent
+	return {
+		model = model,
+		base = base,
+		chute = {},
+		beam = beam,
+		position = Vector3.zero,
+		landsAt = 0,
+		landed = false,
+		swing = 0,
+		isRock = true,
+		tail = tail,
 	}
 end
 
@@ -240,6 +348,9 @@ function SupplyDropController:_finish(record: Instance)
 	elseif state == STATE.Crushed then
 		Sfx.Play("Crunch", crate.position)
 		landingDust(crate.position)
+		if crate.isRock then
+			CombatVisuals.Shockring(crate.position + Vector3.new(0, 3, 0), 40, EMBER)
+		end
 	end
 	crate.model:Destroy()
 end
@@ -257,7 +368,17 @@ function SupplyDropController:_add(record: Instance)
 	then
 		return
 	end
-	local crate = buildCrate(folder)
+	local isRock = record:GetAttribute(ATTRIBUTE.Kind) == SupplyContract.Rock
+	local crate = if isRock then buildRock(folder) else buildCrate(folder)
+	if isRock then
+		-- Where it is going to hit, for whoever is standing there.
+		local seconds = landsAt - workspace:GetServerTimeNow()
+		CombatVisuals.DangerRing(
+			position + Vector3.new(0, 6, 0),
+			ROCK_DANGER_RADIUS,
+			math.max(0.5, seconds)
+		)
+	end
 	crate.position = position
 	crate.landsAt = landsAt
 	crate.swing = math.random() * 6
@@ -272,7 +393,16 @@ function SupplyDropController:_animate()
 	local now = workspace:GetServerTimeNow()
 	for _, crate in self._crates do
 		local remaining = crate.landsAt - now
-		if remaining > 0 then
+		if remaining > 0 and crate.isRock then
+			-- Straight down a slope, faster and faster.
+			local share = math.min(1, remaining / RoundTwist.Rock.fallSeconds)
+			local away = share * (0.6 + 0.4 * share)
+			local offset = (ROCK_ASIDE + Vector3.new(0, ROCK_HEIGHT, 0)) * away
+			crate.model:PivotTo(
+				CFrame.new(crate.position + offset)
+					* CFrame.Angles(remaining * 3.1, crate.swing, remaining * 2.3)
+			)
+		elseif remaining > 0 then
 			local height = SupplyContract.FallHeight * remaining / SupplyContract.FallSeconds
 			local sway = math.sin(now * 1.5 + crate.swing) * math.min(1, remaining)
 			crate.model:PivotTo(
@@ -284,7 +414,13 @@ function SupplyDropController:_animate()
 			crate.model:PivotTo(CFrame.new(crate.position) * CFrame.Angles(0, crate.swing, 0))
 			dropChute(crate)
 			landingDust(crate.position)
-			Sfx.Play("Bump", crate.position)
+			for _, part in crate.tail do
+				part:Destroy()
+			end
+			-- The bang itself is the server's to send: it does harm (TwistService).
+			if not crate.isRock then
+				Sfx.Play("Bump", crate.position)
+			end
 		else
 			crate.beam.Transparency = 0.68 + math.sin(now * 3) * 0.1
 		end
@@ -296,11 +432,16 @@ function SupplyDropController:_updateMarker()
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local best: Crate? = nil
 	local bestDistance = math.huge
-	if root and root:IsA("BasePart") and PlayerRole.IsHuman(player) then
+	if root and root:IsA("BasePart") and not PlayerRole.IsSpectator(player) then
+		-- A kaiju has no city, and crates are nothing it is sent out for.
 		local cityId = player:GetAttribute("AssignedCityId")
+		local isHuman = PlayerRole.IsHuman(player)
 		for record, crate in self._crates do
 			local distance = (crate.position - root.Position).Magnitude
-			if record:GetAttribute(ATTRIBUTE.CityId) == cityId and distance < bestDistance then
+			local isWanted = if crate.isRock
+				then distance < ROCK_MARKER_REACH
+				else isHuman and record:GetAttribute(ATTRIBUTE.CityId) == cityId
+			if isWanted and distance < bestDistance then
 				best, bestDistance = crate, distance
 			end
 		end
@@ -311,9 +452,9 @@ function SupplyDropController:_updateMarker()
 	end
 	MarkerLayer.Show("Supplies", {
 		world = best.base.Position + Vector3.new(0, 16, 0),
-		text = "SUPPLIES",
-		color = AMBER,
-		icon = "Drop",
+		text = if best.isRock then "STAR ROCK" else "SUPPLIES",
+		color = if best.isRock then EMBER else AMBER,
+		icon = if best.isRock then "Meteor" else "Drop",
 		priority = MarkerLayer.Priority.Supplies,
 		distance = bestDistance,
 	})

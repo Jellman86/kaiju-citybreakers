@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Round twists.** From a player's second round on, every round has one surprise, shown on the card by the pad and stamped across the screen at the start. NIGHT RAID: a full moon, lit windows, and guns that see only half as far. METEOR SHOWER: star rocks fall out of a sunset; the kaiju eats them and commanders pick them up for points. GOLD RUSH: everything pays double. PACK ATTACK: packs twice the size. BOOM TOWN: whatever is flattened explodes. HEAD START: the kaiju can evolve at once and commanders start richer. None comes up twice running, and all of them come up before one comes back.
+- **Fifteen ways to evolve, three of them dealt each time.** Ten new ones that change what the kaiju does: a smash that rips a crack down the street, buildings that blow up their neighbours, rampages sooner and longer, a comeback roar when nearly beaten, healing by smashing, double packs, thrown cars that go off like bombs, a jump that lands like a bomb, a charge twice as far, and feet guns are slow to hear.
+- **A city falls with its core.** Buildings around it come down as it weakens, and when it breaks the rest of the city goes, from the middle outwards. The view steps back to show it.
+- **A rampage walks through buildings.** For as long as it lasts, everything but a core or a power station gives way. Commanders nearby are told to run.
 - **A round starts with one thing at a time.** Commanders first see the kaiju wake in its lair and roar, for three and a half seconds or until any press. After that only the goal and the kaiju have words on the screen: every other marker is a small picture until you are near it or look at it, and the banners wait until the first goal is done. A kaiju is no longer sent to smash a factory before it is strong enough, nor told it is on the radar while its own screen says HIDDEN.
 - **A first game asks one question.** Which side? The map and the mode are already set, with a button to change them. A question with only one answer is never asked. The welcome card in the lobby is smaller, sits at the bottom and leaves once you walk.
 - **The Moon, a third level.** Low gravity, a horizon that curves away, black sky and four cities under glass: Moon Gardens, Deep Dig, Rocket Port and Echo Station, each with buildings, streets, vehicles and a core of its own. Domes keep their city's gravity until its power station falls. Break the glass and the air rushes out, taking cars with it. Four camps, three wild places and a crater for a lair. See [docs/MOON.md](docs/MOON.md).
@@ -204,6 +208,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- The kaiju's camera stands higher and looks over its shoulders, so that the city shows and not only its back.
+- Standing at a core and hitting it is the slow way to break it. Charges, specials, landings and thrown cars do more.
 - **The kaiju's pack goes for whoever hurts the kaiju,** from up to 840 studs away for a few seconds, and spreads out instead of all biting the same target.
 - **The goal card knows how far away you are.** A commander across the map while the core is being hit is told to get back to it, not to aim. A kaiju at a shielded core is told to smash buildings until the shield drops.
 - One word for one thing in every message: machine gun, glowing spots, pack, round, guard and attack.

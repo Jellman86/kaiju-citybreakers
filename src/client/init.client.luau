@@ -67,6 +67,7 @@ local TurretTierController = require(script.Controllers.TurretTierController)
 local GrowthController = require(script.Controllers.GrowthController)
 local TurretWreckController = require(script.Controllers.TurretWreckController)
 local TutorialController = require(script.Controllers.TutorialController)
+local TwistController = require(script.Controllers.TwistController)
 local UnderwaterController = require(script.Controllers.UnderwaterController)
 local UnitShopController = require(script.Controllers.UnitShopController)
 local HealthPlateController = require(script.Controllers.HealthPlateController)
@@ -250,6 +251,7 @@ SpectateController.Start(watchRemote)
 QueueController.Start(roundController, playerSettingsRemote)
 LobbyController.Start(roundController)
 PresenceController.Start(roundController)
+TwistController.Start(roundController)
 
 -- Never load Studio-only test dependencies in a live client. In particular,
 -- this lets the HUD and controls start even though StudioTestService does not

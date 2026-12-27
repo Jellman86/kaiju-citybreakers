@@ -10,6 +10,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 
 local STEP_SECONDS = 0.1
 -- Its feet are this near the ground, or it is in the air.
@@ -51,7 +52,7 @@ function PowerService:_isOn(): boolean
 end
 
 function PowerService:_has(growth: string): boolean
-	return self._links.economyService:HasEvolution(growth) == true
+	return self._links.economyService:HasEvolution(growth) == true or RoundTwist.Gives(growth)
 end
 
 local function body(): (Model?, Humanoid?, BasePart?)
@@ -147,6 +148,7 @@ function PowerService:_step()
 		and self:_has(KaijuGrowth.Wind)
 	then
 		self._hasHadWind = true
+		character:SetAttribute(KaijuGrowth.WindAttribute, workspace:GetServerTimeNow())
 		self._links.kaijuService:HealKaiju(KaijuGrowth.WindHeal)
 		self._links.kaijuService:Shelter()
 		self._links.combatService:SecondWind(

@@ -17,7 +17,12 @@ SupplyContract.Attribute = table.freeze({
 	State = "State",
 	CollectorUserId = "CollectorUserId",
 	Points = "Points",
+	-- What it is: a crate for the commanders, or a rock that has fallen from the sky
+	-- (RoundTwist), which is for whoever is first.
+	Kind = "Kind",
 })
+
+SupplyContract.Rock = "Rock"
 
 SupplyContract.State = table.freeze({
 	Open = "Open",
