@@ -271,19 +271,24 @@ function LockController:Start()
 	self._gui = gui
 	RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 5, function()
 		local now = os.clock()
-		gui.Enabled = self._weapon ~= nil
+		local isShown = self._weapon ~= nil
 			and not PanelState.IsOpen()
 			and not PanelState.IsDown()
 			and player:GetAttribute(PanelState.Scene) ~= true
+		if gui.Enabled ~= isShown then
+			gui.Enabled = isShown
+		end
 		if now - self._lookedAt >= LOOK_SECONDS then
 			self._lookedAt = now
-			if gui.Enabled then
+			if isShown then
 				self:_look(now)
 			else
 				table.clear(self._held)
 			end
 		end
-		self:_draw(gui, now)
+		if #self._held > 0 or next(self._brackets) then
+			self:_draw(gui, now)
+		end
 	end)
 end
 

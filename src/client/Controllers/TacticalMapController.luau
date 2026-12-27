@@ -49,6 +49,8 @@ local region: WorldPlan.Region = WorldPlan.Island
 local reachOut = REACH.island
 local MINIMAP_SIZE = 148
 local MARKER_INTERVAL = 0.1
+local OBJECTIVE_SECONDS = 0.1
+local objectiveClock = 0
 -- How wide the big map has to be for its pins to be as big as they are written.
 local FULL_WIDTH = 480
 
@@ -985,7 +987,12 @@ function TacticalMapController:Start()
 	table.insert(
 		self._connections,
 		RunService.RenderStepped:Connect(function(dt)
-			self:_updateObjective()
+			-- A core stays where it is; only how far off it is changes.
+			objectiveClock += dt
+			if objectiveClock >= OBJECTIVE_SECONDS then
+				objectiveClock = 0
+				self:_updateObjective()
+			end
 			self._clock += dt
 			if self._clock < MARKER_INTERVAL then
 				return

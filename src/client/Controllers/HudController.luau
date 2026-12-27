@@ -35,6 +35,7 @@ local player = Players.LocalPlayer
 
 local C, Face = Look.Color, Look.Face
 local LEAVE_ASK_SECONDS = 4
+local CLOCK_SECONDS = 0.1
 -- How far from it the camera circles whatever decided the round.
 local FINALE_REACH = 170
 
@@ -457,11 +458,18 @@ function HudController:Start()
 
 	self._unsubscribeRound = self._roundController:OnChanged(applySnapshot)
 
+	local clock = CLOCK_SECONDS
 	self._renderConnection = RunService.RenderStepped:Connect(function(dt)
 		local snapshot = self._roundController:GetSnapshot() :: RoundSnapshot?
 		if not snapshot then
 			return
 		end
+		clock += dt
+		-- The clock shows whole seconds. Only the finale moves.
+		if clock < CLOCK_SECONDS and snapshot.phase ~= "Results" then
+			return
+		end
+		clock = 0
 		local remaining = self._roundController:GetRemainingSeconds()
 		topBar.SetClock(
 			if snapshot.endsAt then formatClock(remaining) else "--:--",
