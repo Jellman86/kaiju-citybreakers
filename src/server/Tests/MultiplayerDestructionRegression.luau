@@ -842,7 +842,9 @@ function MultiplayerDestructionRegression.TryStart(
 				command = "city",
 				request = { action = "returnTo", cityId = refuge },
 			})
-			expect("and comes back to help in a teammate's city", 40, function()
+			-- It takes 15 seconds. But all the Studio windows of this test share one store on the
+			-- disk, and a new body has been seen to wait 25 for that.
+			expect("and comes back to help in a teammate's city", 75, function()
 				local city = WorldPlan.CityById(refuge) :: any
 				return evacuee:GetAttribute("RespawnAt") == nil
 					and isDeployed(evacuee, PlayerRole.Human)
