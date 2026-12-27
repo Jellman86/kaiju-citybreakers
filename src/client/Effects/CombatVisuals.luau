@@ -108,7 +108,7 @@ function CombatVisuals.SmashImpact(character: Model?, position: Vector3, hit: bo
 	Sfx.Play(if hit then "SmashHit" else "SmashMiss", position)
 	local growth = KaijuGrowth.Size(character)
 	if KaijuGrowth.Has(character, KaijuGrowth.Smash) then
-		CombatVisuals.GroundShock(character, position)
+		CombatVisuals.Crack(character, position)
 	end
 	CombatVisuals.SmashBloom(character, position)
 	DustPool.Burst(CFrame.new(position), {
@@ -551,27 +551,18 @@ function CombatVisuals.Sparks(position: Vector3, color: Color3, count: number, s
 	Debris:AddItem(holder, 1.4)
 end
 
--- What Seismic Smash adds: the ground jumps in a wide ring round the fist.
-function CombatVisuals.GroundShock(character: Model?, position: Vector3)
-	local accent = KaijuForm.Of(character).accent
-	local ground = groundAt(position.X, position.Z, position.Y)
-	local at = if ground then ground.Position else position
-	local radius = KaijuGrowth.ShockRadius
-	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), radius, accent)
-	Sfx.Play("BoulderHit", at)
-	CameraShake.AddAt(at, 0.4, 320)
-	fling(at + Vector3.new(0, 2, 0), 9, 62, 3, Color3.fromRGB(116, 98, 82))
+-- Slabs of the ground jump up inside a circle and sink again.
+local function throwSlabs(at: Vector3, radius: number, count: number, tallest: number)
 	local random = Random.new()
-	local slabs = if reducedEffects() then 5 else 10
-	for index = 1, slabs do
-		local heading = (index + random:NextNumber(-0.3, 0.3)) / slabs * math.pi * 2
-		local distance = radius * random:NextNumber(0.4, 0.85)
+	for index = 1, count do
+		local heading = (index + random:NextNumber(-0.3, 0.3)) / count * math.pi * 2
+		local distance = radius * random:NextNumber(0.3, 0.85)
 		local spot =
 			groundAt(at.X + math.cos(heading) * distance, at.Z + math.sin(heading) * distance, at.Y)
 		if not spot then
 			continue
 		end
-		local height = random:NextNumber(7, 13)
+		local height = tallest * random:NextNumber(0.55, 1)
 		local slab = effectPart(
 			"ShockSlab",
 			Vector3.new(random:NextNumber(4, 8), height, random:NextNumber(2.5, 4)),
@@ -592,6 +583,106 @@ function CombatVisuals.GroundShock(character: Model?, position: Vector3)
 			{ CFrame = up * CFrame.new(0, -height, 0) }
 		)
 	end
+end
+
+-- The ground jumps in a wide ring round where something heavy came down.
+function CombatVisuals.GroundShock(character: Model?, position: Vector3)
+	local accent = KaijuForm.Of(character).accent
+	local ground = groundAt(position.X, position.Z, position.Y)
+	local at = if ground then ground.Position else position
+	local radius = 58
+	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), radius, accent)
+	Sfx.Play("BoulderHit", at)
+	CameraShake.AddAt(at, 0.4, 320)
+	fling(at + Vector3.new(0, 2, 0), 9, 62, 3, Color3.fromRGB(116, 98, 82))
+	throwSlabs(at, radius, if reducedEffects() then 5 else 10, 13)
+end
+
+local CRACK_CLIMB = 24
+
+-- Seismic Smash: the street splits open from the fist onwards. A glowing crack runs along
+-- it and the ground bursts up out of it, further off each time.
+function CombatVisuals.Crack(character: Model?, position: Vector3)
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		CombatVisuals.GroundShock(character, position)
+		return
+	end
+	local crack = KaijuGrowth.Crack
+	local accent = KaijuForm.Of(character).accent
+	local forward = (position - root.Position) * Vector3.new(1, 0, 1)
+	forward = if forward.Magnitude > 1
+		then forward.Unit
+		else root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local across = forward:Cross(Vector3.yAxis)
+	local random = Random.new()
+	local from: Vector3? = nil
+	local isOver = false
+	for index = 0, crack.bursts - 1 do
+		task.delay(index * crack.seconds, function()
+			local along = position + forward * index * crack.step
+			local ground = groundAt(along.X, along.Z, position.Y)
+			-- It ends at the foot of a cliff, or at the edge of one.
+			if
+				isOver
+				or not ground
+				or (from and math.abs(ground.Position.Y - from.Y) > CRACK_CLIMB)
+			then
+				isOver = true
+				return
+			end
+			local at = ground.Position
+			-- Crooked, or it is a road marking.
+			local bend = at + across * random:NextNumber(-9, 9) + Vector3.new(0, 0.5, 0)
+			local last: Vector3 = from or at - forward * crack.step * 0.6
+			for _, width in { 7, 2.6 } do
+				local length = (bend - last).Magnitude
+				local seam = effectPart(
+					"SeismicSeam",
+					Vector3.new(width, 0.5, length + width),
+					if width > 5 then Color3.fromRGB(34, 26, 22) else accent,
+					if width > 5 then Enum.Material.Slate else Enum.Material.Neon
+				)
+				seam.CFrame = CFrame.lookAt(last:Lerp(bend, 0.5), bend)
+					+ Vector3.new(0, if width > 5 then 0 else 0.15, 0)
+				TweenService:Create(
+					seam,
+					TweenInfo.new(
+						1.1,
+						Enum.EasingStyle.Quad,
+						Enum.EasingDirection.In,
+						0,
+						false,
+						0.5
+					),
+					{ Transparency = 1, Size = Vector3.new(0.2, 0.5, length + width) }
+				):Play()
+				Debris:AddItem(seam, 1.7)
+			end
+			from = bend
+			Sfx.Play("BoulderHit", at, 0.8)
+			CameraShake.AddAt(at, 0.32, 300)
+			CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), crack.radius, accent)
+			fling(at + Vector3.new(0, 2, 0), 5, 58, 3, Color3.fromRGB(116, 98, 82))
+			throwSlabs(at, crack.radius * 0.8, if reducedEffects() then 3 else 5, 16)
+			DustPool.Burst(CFrame.new(at + Vector3.new(0, 2, 0)), {
+				count = 9,
+				size = 14,
+				speed = 34,
+				lifetime = 1.4,
+				color = Color3.fromRGB(168, 152, 132),
+				area = Vector3.new(16, 2, 16),
+				spread = 60,
+				opacity = 0.5,
+			})
+		end)
+	end
+end
+
+-- Second Wind: it was as good as beaten, and it is not.
+function CombatVisuals.SecondWind(character: Model)
+	CombatVisuals.Evolve(character, "Second Wind")
+	CombatVisuals.Clap(character)
 end
 
 -- A kaiju coming down on its feet. Dust and noise only: it is not an attack, so it has
@@ -1016,9 +1107,10 @@ function CombatVisuals.Wake(character: Model, root: BasePart)
 	if level == 0 then
 		return
 	end
-	local steps = if reducedEffects() then 4 else 8
+	local times = KaijuGrowth.ChargeTimes(character)
+	local steps = (if reducedEffects() then 4 else 8) * times
 	for index = 1, steps do
-		task.delay((index - 1) / steps * Config.Combat.ChargeDurationSeconds, function()
+		task.delay((index - 1) / steps * Config.Combat.ChargeDurationSeconds * times, function()
 			if not root.Parent then
 				return
 			end

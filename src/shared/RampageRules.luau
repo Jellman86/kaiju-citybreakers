@@ -43,6 +43,15 @@ RampageRules.RageAttribute = "RampageUntil"
 
 RampageRules.Words = table.freeze({ "SMASH!", "WRECKER!", "RAMPAGE!" }) :: { string }
 
+-- The same rules for a kaiju with less patience (Config.Rampage.Temper).
+function RampageRules.Tempered(tuning: Tuning, temper: { [string]: any }): Tuning
+	local changed = table.clone(tuning :: any)
+	for name, value in temper do
+		changed[name] = value
+	end
+	return table.freeze(changed)
+end
+
 function RampageRules.New(restedAt: number?): Chain
 	return { count = 0, endsAt = 0, step = 0, ragesUntil = 0, restedAt = restedAt or 0 }
 end

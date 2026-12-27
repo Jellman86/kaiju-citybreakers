@@ -86,6 +86,10 @@ BroodContract.PlayerAttribute = table.freeze({
 BroodContract.Cost = 90
 BroodContract.PerCall = 4
 BroodContract.MaximumAlive = 8
+-- For a kaiju that has become a Pack Leader (KaijuGrowth.Leader): so many times as many
+-- come, and no more than this are about at once.
+BroodContract.LeaderTimes = 2
+BroodContract.LeaderMost = 14
 BroodContract.CooldownSeconds = 16
 BroodContract.MaximumEnergy = 360
 BroodContract.SightRange = 420
@@ -353,11 +357,11 @@ end
 
 -- One entry for each creature in a call, by the kaiju making it. Its first evolution
 -- brings up the first kind fully grown, and its second the other as well.
-function BroodContract.Pack(kaijuId: string, evolutions: number?): { Mob }
+function BroodContract.Pack(kaijuId: string, evolutions: number?, leads: boolean?): { Mob }
 	local pack = {} :: { Mob }
 	for index, kind in PACKS[kaijuId] or PACKS.brontide do
 		local mob = if (evolutions or 0) >= index then kind.grown else kind.young
-		for _ = 1, mob.count do
+		for _ = 1, mob.count * (if leads then BroodContract.LeaderTimes else 1) do
 			table.insert(pack, mob)
 		end
 	end
@@ -407,8 +411,13 @@ function BroodContract.PreyScore(
 		* (if hurtParent then BroodContract.RevengePull else 1)
 end
 
-function BroodContract.Problem(energy: number, alive: number): string?
-	if alive > BroodContract.MaximumAlive - BroodContract.PerCall then
+-- There has to be room for a whole call.
+function BroodContract.Problem(energy: number, alive: number, leads: boolean?): string?
+	local most, call = BroodContract.MaximumAlive, BroodContract.PerCall
+	if leads then
+		most, call = BroodContract.LeaderMost, call * BroodContract.LeaderTimes
+	end
+	if alive > most - call then
 		return "PACK FULL"
 	elseif energy < BroodContract.Cost then
 		return `NEED {BroodContract.Cost - energy}`

@@ -13,6 +13,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -25,7 +26,8 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
-local TUNING: RampageRules.Tuning = Config.Rampage
+local CALM: RampageRules.Tuning = Config.Rampage
+local TEMPERED = RampageRules.Tempered(CALM, Config.Rampage.Temper)
 local GOALS = Config.Rampage.Challenge
 local RULES: ChallengeRules.Tuning = GOALS :: any
 
@@ -112,6 +114,10 @@ function RampageService:_isOn(): boolean
 	return self._running == true and self._links.roundService:GetPhase() == "Active"
 end
 
+function RampageService:_tuning(): RampageRules.Tuning
+	return if self._links.economyService:HasEvolution(KaijuGrowth.Temper) then TEMPERED else CALM
+end
+
 -- What is left to pay out before the next evolution.
 function RampageService:_left(): number
 	local economy = self._links.economyService
@@ -122,7 +128,7 @@ function RampageService:_left(): number
 	if not economy:IsGrowing() then
 		return 0
 	end
-	return RampageRules.Allowance(TUNING, EconomyContract.EvolutionThresholds, level) - self._paid
+	return RampageRules.Allowance(CALM, EconomyContract.EvolutionThresholds, level) - self._paid
 end
 
 function RampageService:_pay(amount: number)
@@ -142,7 +148,7 @@ function RampageService:_setRage(isRaging: boolean)
 		return
 	end
 	self._isRaging = isRaging
-	self._links.kaijuService:SetRampageSpeed(if isRaging then TUNING.Speed else 1)
+	self._links.kaijuService:SetRampageSpeed(if isRaging then CALM.Speed else 1)
 	set(
 		KaijuLocator.Character(),
 		RampageRules.RageAttribute,
@@ -163,18 +169,19 @@ function RampageService:_hit()
 		return
 	end
 	local isPack = self._links.broodService:IsBiting()
+	local tuning = self:_tuning()
 	local chain, step = RampageRules.Hit(
-		TUNING,
+		tuning,
 		self._chain,
-		if isPack then TUNING.PackShare else 1,
+		if isPack then tuning.PackShare else 1,
 		workspace:GetServerTimeNow()
 	)
 	self._chain = chain
 	if step then
-		local pay = RampageRules.StepPay(TUNING, step, self:_left())
+		local pay = RampageRules.StepPay(tuning, step, self:_left())
 		set(self._links.kaijuService:GetKaijuPlayer(), CHAIN.Paid, pay)
 		self:_pay(pay)
-		if step == #TUNING.Steps then
+		if step == #tuning.Steps then
 			self:_setRage(true)
 		end
 	end
@@ -184,7 +191,7 @@ end
 
 -- How much harder the kaiju hits right now.
 function RampageService:GetStrength(): number
-	return if self._isRaging then TUNING.Strength else 1
+	return if self._isRaging then CALM.Strength else 1
 end
 
 function RampageService:IsRaging(): boolean

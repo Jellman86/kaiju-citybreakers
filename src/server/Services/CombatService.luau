@@ -75,6 +75,8 @@ type Load = {
 	turretDamage: number,
 	vehicleDamage: number,
 	humanDamage: number,
+	-- What it brings down is not food.
+	isWaste: boolean?,
 }
 
 -- A car in a kaiju's hand.
@@ -123,6 +125,31 @@ local CAR: Load = {
 	turretDamage = CarryRules.TurretDamage,
 	vehicleDamage = CarryRules.VehicleDamage,
 	humanDamage = CarryRules.HumanDamage,
+}
+local STRONG_CAR: Load = {
+	splash = CarryRules.Splash * KaijuGrowth.StrongArm.splash,
+	damage = CarryRules.Damage * KaijuGrowth.StrongArm.damage,
+	structures = KaijuGrowth.StrongArm.structures,
+	turretDamage = CarryRules.TurretDamage * KaijuGrowth.StrongArm.damage,
+	vehicleDamage = CarryRules.VehicleDamage * KaijuGrowth.StrongArm.damage,
+	humanDamage = CarryRules.HumanDamage,
+}
+local BLAST: Load = {
+	splash = KaijuGrowth.Blast.splash,
+	damage = KaijuGrowth.Blast.damage,
+	structures = KaijuGrowth.Blast.structures,
+	turretDamage = KaijuGrowth.Blast.turretDamage,
+	vehicleDamage = KaijuGrowth.Blast.vehicleDamage,
+	humanDamage = KaijuGrowth.Blast.humanDamage,
+	isWaste = true,
+}
+local STOMP: Load = {
+	splash = KaijuGrowth.Stomp.splash,
+	damage = KaijuGrowth.Stomp.damage,
+	structures = KaijuGrowth.Stomp.structures,
+	turretDamage = KaijuGrowth.Stomp.turretDamage,
+	vehicleDamage = KaijuGrowth.Stomp.vehicleDamage,
+	humanDamage = KaijuGrowth.Stomp.humanDamage,
 }
 -- What takes both hands, so a car in them is let go of.
 local NEEDS_HANDS = {
@@ -746,15 +773,17 @@ function CombatService:_rage(): number
 	return if self._rampageService then self._rampageService:GetStrength() else 1
 end
 
+function CombatService:_has(growth: string): boolean
+	return self._hasEvolution ~= nil and self._hasEvolution(growth) == true
+end
+
 -- What the kaiju's chosen evolutions add to every attack.
 function CombatService:_structureMultiplier(): number
-	return self:_rage()
-		* (if self._hasEvolution and self._hasEvolution("siege_shockwave") then 1.35 else 1)
+	return self:_rage() * (if self:_has(KaijuGrowth.Smash) then 1.35 else 1)
 end
 
 function CombatService:_vehicleMultiplier(): number
-	return self:_rage()
-		* (if self._hasEvolution and self._hasEvolution("mob_aa_pulse") then 2 else 1)
+	return self:_rage() * (if self:_has(KaijuGrowth.Pulse) then 2 else 1)
 end
 
 -- A gunship goes down to two direct hits of a special, whatever its tier. The beam
@@ -840,10 +869,30 @@ end
 
 -- What Focused Power does to a special's damage.
 function CombatService:_specialMultiplier(): number
-	return if self._hasEvolution and self._hasEvolution(KaijuGrowth.Power) then 1.3 else 1
+	return if self:_has(KaijuGrowth.Power) then 1.3 else 1
 end
 
--- With Seismic Smash the ground carries the blow on to whatever stands around it.
+-- With Seismic Smash the ground splits and the blow runs on along it, one burst after
+-- another. Counts what the first of them hits.
+function CombatService:_crack(
+	player: Player?,
+	character: Model,
+	from: Vector3,
+	forward: Vector3,
+	seen: { [Model]: boolean },
+	struck: { [any]: boolean }
+): number
+	local crack = KaijuGrowth.Crack
+	for index = 1, crack.bursts - 1 do
+		task.delay(index * crack.seconds, function()
+			if self._roundService:GetPhase() == "Active" then
+				self:_shake(player, character, from + forward * index * crack.step, seen, struck)
+			end
+		end)
+	end
+	return self:_shake(player, character, from, seen, struck)
+end
+
 function CombatService:_shake(
 	player: Player?,
 	character: Model,
@@ -856,11 +905,11 @@ function CombatService:_shake(
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
 	overlapParams.MaxParts = 160
-	local share = KaijuGrowth.ShockShare
+	local radius, share = KaijuGrowth.Crack.radius, KaijuGrowth.Crack.share
 	local hitCount, shaken = 0, 0
-	for _, part in workspace:GetPartBoundsInRadius(center, KaijuGrowth.ShockRadius, overlapParams) do
+	for _, part in workspace:GetPartBoundsInRadius(center, radius, overlapParams) do
 		local structure = findDestructible(part)
-		if structure and not seen[structure] and shaken < KaijuGrowth.ShockStructures then
+		if structure and not seen[structure] and shaken < KaijuGrowth.Crack.structures then
 			seen[structure] = true
 			shaken += 1
 			if
@@ -878,8 +927,10 @@ function CombatService:_shake(
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 		if
 			turret:IsA("Model")
-			and (turret:GetPivot().Position - center).Magnitude <= KaijuGrowth.ShockRadius
+			and not struck[turret]
+			and (turret:GetPivot().Position - center).Magnitude <= radius
 		then
+			struck[turret] = true
 			local id = turret:GetAttribute(TurretContract.Attribute.Id)
 			if
 				type(id) == "string"
@@ -890,7 +941,7 @@ function CombatService:_shake(
 		end
 	end
 	hitCount += self:_hitFliers(
-		AirReach.Ring(center, KaijuGrowth.ShockRadius, Config.Combat.SmashAirReach),
+		AirReach.Ring(center, radius, Config.Combat.SmashAirReach),
 		Config.Combat.ShockFlierShare,
 		struck
 	)
@@ -898,14 +949,19 @@ function CombatService:_shake(
 		if
 			target.team == PlayerRole.Human
 			and target.rootPart
+			and not struck[target.id]
 			and not isFlyingTarget(target)
-			and (target.rootPart.Position - center).Magnitude <= KaijuGrowth.ShockRadius
-			and self._enemyService:Damage(
-				target.id,
-				Config.Combat.BasicAttackHumanDamage * share * self:_vehicleMultiplier()
-			)
+			and (target.rootPart.Position - center).Magnitude <= radius
 		then
-			hitCount += 1
+			struck[target.id] = true
+			if
+				self._enemyService:Damage(
+					target.id,
+					Config.Combat.BasicAttackHumanDamage * share * self:_vehicleMultiplier()
+				)
+			then
+				hitCount += 1
+			end
 		end
 	end
 	return hitCount
@@ -916,8 +972,7 @@ end
 function CombatService:_pulse(now: number)
 	if
 		now < self._nextPulseAt
-		or not self._hasEvolution
-		or not self._hasEvolution(KaijuGrowth.Pulse)
+		or not self:_has(KaijuGrowth.Pulse)
 		or self._roundService:GetPhase() ~= "Active"
 	then
 		return
@@ -1044,8 +1099,15 @@ function CombatService:_landSmash(
 		Config.Combat.BasicAttackTurretDamage
 	)
 	hitCount += fliersHit
-	if self._hasEvolution and self._hasEvolution(KaijuGrowth.Smash) then
-		hitCount += self:_shake(player, character, hitboxCFrame.Position, seen, seenVehicles)
+	if self:_has(KaijuGrowth.Smash) then
+		hitCount += self:_crack(
+			player,
+			character,
+			hitboxCFrame.Position,
+			forward,
+			seen,
+			seenVehicles
+		)
 	end
 	return hitCount, hitboxCFrame.Position
 end
@@ -1134,13 +1196,19 @@ function CombatService:_launchCharge(
 	end
 	local scale = KaijuForm.Of(character).scale
 	local hitboxSize = Config.Combat.ChargeImpactHitboxSize * scale
+	local seconds = Config.Combat.ChargeDurationSeconds
+	local blow, most = 1, Config.Combat.MaximumChargeStructures
+	if self:_has(KaijuGrowth.Bulldozer) then
+		seconds *= KaijuGrowth.Bulldoze.seconds
+		blow, most = KaijuGrowth.Bulldoze.damage, KaijuGrowth.Bulldoze.structures
+	end
 	local chargeThreatId = publishThreat(
 		"Charge",
 		rootPart.Position,
 		forward,
 		hitboxSize.X * 0.5,
-		Config.StarterKaiju.ChargeSpeed * Config.Combat.ChargeDurationSeconds,
-		Config.Combat.ChargeDurationSeconds
+		Config.StarterKaiju.ChargeSpeed * seconds,
+		seconds
 	)
 	rootPart.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + forward)
 	local attachment = Instance.new("Attachment")
@@ -1160,14 +1228,14 @@ function CombatService:_launchCharge(
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
-	overlapParams.MaxParts = Config.Combat.MaximumChargeStructures * 2
+	overlapParams.MaxParts = most * 2
 	local seen = {} :: { [Model]: boolean }
 	local seenVehicles = {} :: { [any]: boolean }
 	local seenChunks = {} :: { [BasePart]: boolean }
 	local seenTurrets = {} :: { [string]: boolean }
 	local impactCount = 0
 	task.spawn(function()
-		local endsAt = os.clock() + Config.Combat.ChargeDurationSeconds
+		local endsAt = os.clock() + seconds
 		while os.clock() < endsAt and rootPart.Parent and self:_canAct(character) do
 			local impactCFrame = rootPart.CFrame
 				* CFrame.new(0, 0, -Config.Combat.ChargeImpactForwardOffset * scale)
@@ -1190,10 +1258,7 @@ function CombatService:_launchCharge(
 					self._modularDestructionService
 					and CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag)
 				then
-					if
-						not seenChunks[part]
-						and impactCount < Config.Combat.MaximumChargeStructures
-					then
+					if not seenChunks[part] and impactCount < most then
 						seenChunks[part] = true
 						if self._modularDestructionService:DamageChunk(part, forward, player) then
 							impactCount += 1
@@ -1223,7 +1288,7 @@ function CombatService:_launchCharge(
 						self._destructionService:Damage(
 							player,
 							structure,
-							Config.Combat.ChargeImpactDamage * self:_structureMultiplier(),
+							Config.Combat.ChargeImpactDamage * blow * self:_structureMultiplier(),
 							{
 								attackType = "Charge",
 								position = impactCFrame.Position,
@@ -1232,7 +1297,7 @@ function CombatService:_launchCharge(
 					then
 						impactCount += 1
 						onImpact(part.Position)
-						if impactCount >= Config.Combat.MaximumChargeStructures then
+						if impactCount >= most then
 							break
 						end
 					end
@@ -1242,17 +1307,17 @@ function CombatService:_launchCharge(
 				character,
 				impactCFrame,
 				hitboxSize,
-				Config.Combat.ChargeTurretDamage,
+				Config.Combat.ChargeTurretDamage * blow,
 				seenTurrets
 			)
-			if impactCount >= Config.Combat.MaximumChargeStructures then
+			if impactCount >= most then
 				break
 			end
 			RunService.Heartbeat:Wait()
 		end
 	end)
 
-	task.delay(Config.Combat.ChargeDurationSeconds, function()
+	task.delay(seconds, function()
 		clearThreat(chargeThreatId)
 		velocity:Destroy()
 		attachment:Destroy()
@@ -1884,12 +1949,11 @@ function CombatService:_landThrow(
 			seen[structure] = true
 			broken += 1
 			if
-				self._destructionService:Damage(
-					player,
-					structure,
-					damage,
-					{ attackType = "Smash", position = position }
-				)
+				self._destructionService:Damage(player, structure, damage, {
+					attackType = "Smash",
+					position = position,
+					isWaste = load.isWaste,
+				})
 			then
 				hitCount += 1
 			end
@@ -2163,10 +2227,48 @@ function CombatService:_throwCar(
 	})
 	task.delay(seconds, function()
 		if self._roundService:GetPhase() == "Active" then
-			local hitCount = self:_landThrow(player, character, target, CAR)
+			local load = if self:_has(KaijuGrowth.Arm) then STRONG_CAR else CAR
+			local hitCount = self:_landThrow(player, character, target, load)
 			announce({ abilityId = "carHit", hitCount = hitCount })
 		end
 	end)
+end
+
+-- Tells everybody about something the kaiju did without being asked to.
+function CombatService:_tell(player: Player?, result: any)
+	result.accepted = true
+	result.sequence = 1
+	if player then
+		self:_sendResult(player, result)
+	else
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end
+end
+
+-- Chain Reaction: something it flattened goes off (PowerService).
+function CombatService:Blast(player: Player?, character: Model, position: Vector3)
+	self:_tell(player, { abilityId = "blast", hitCount = 0, effectTarget = position })
+	self:_landThrow(player, character, position, BLAST)
+end
+
+-- Meteor Stomp: it has come down from a long way up.
+function CombatService:Stomp(player: Player?, character: Model, position: Vector3)
+	self:_tell(player, {
+		abilityId = "leapLand",
+		hitCount = self:_landThrow(player, character, position, STOMP),
+		effectOrigin = position,
+		effectTarget = position,
+	})
+end
+
+-- Second Wind: a roar that throws everything back, and stops every gun near it.
+function CombatService:SecondWind(player: Player?, character: Model, rootPart: BasePart)
+	self:_noise(rootPart.Position, Config.Perception.HearRoar)
+	self:_tell(player, {
+		abilityId = "secondWind",
+		hitCount = self:_landClap(player, character, rootPart),
+		effectOrigin = rootPart.Position,
+	})
 end
 
 function CombatService:_dropCar(player: Player, character: Model?)
@@ -2190,6 +2292,8 @@ function CombatService:_performGrab(
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before picking up a car")
 	local now = os.clock()
+	local wait = CarryRules.CooldownSeconds
+		* (if self:_has(KaijuGrowth.Arm) then KaijuGrowth.StrongArm.wait else 1)
 	local character, rootPart = self:_getLivingCharacter(player)
 	local reason = nil :: string?
 	if self._roundService:GetPhase() ~= "Active" then
@@ -2198,7 +2302,7 @@ function CombatService:_performGrab(
 		reason = "invalid_character"
 	elseif self._carried[character] or self._beamSessions[player] or now < state.plantedUntil then
 		reason = "busy"
-	elseif not isReady(state.lastCar, CarryRules.CooldownSeconds, now) then
+	elseif not isReady(state.lastCar, wait, now) then
 		reason = "cooldown"
 	elseif
 		not CarryRules.IsCar(requestedKind, WorldPlan.RegionAt(rootPart.Position.X).id)
@@ -2212,7 +2316,7 @@ function CombatService:_performGrab(
 		self:_refuse(player, "carGrab", sequence, reason)
 		return
 	end
-	state.lastCar = nextUse(state.lastCar, CarryRules.CooldownSeconds, now)
+	state.lastCar = nextUse(state.lastCar, wait, now)
 	state.plantedUntil = now + CarryRules.LiftSeconds - 0.15
 	self._carried[character] = {
 		kind = requestedKind,
@@ -3099,7 +3203,7 @@ function CombatService:_stomp(body: KaijuBody, velocity: Vector3)
 				self._destructionService:Damage(player, structure, rage.StompDamage, {
 					attackType = "Charge",
 					position = part.Position,
-					isStomp = true,
+					isWaste = true,
 				})
 			then
 				stomped += 1

@@ -172,12 +172,15 @@ function KaijuRig.Grow(character: Model, growths: { string })
 		if table.find(worn, id) then
 			continue
 		end
+		local pieces = KaijuGrowth.PiecesOf(id, worn)
 		table.insert(worn, id)
 		local level = #worn
 		-- First, so that the new pieces are made for the new size.
 		character:ScaleTo(Config.StarterKaiju.PrototypeScale * KaijuForm.Get(kind.id, level).scale)
 		local scale = pieceScale(character)
-		GrowthRig.Attach(kind.id, id, scale, fit)
+		if pieces then
+			GrowthRig.Attach(kind.id, pieces, scale, fit)
+		end
 		GrowthRig.AttachForm(kind.id, kind.name, level, scale, fit)
 	end
 	-- Last, so whoever hears of it finds the new pieces in place.

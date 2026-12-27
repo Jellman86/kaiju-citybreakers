@@ -7,6 +7,8 @@ EconomyContract.PlayerAttribute = table.freeze({
 	BioEnergy = "BioEnergy",
 	EvolutionLevel = "EvolutionLevel",
 	EvolutionChoicesPending = "EvolutionChoicesPending",
+	-- What it will choose from next, before it has the energy for it.
+	EvolutionOffer = "EvolutionOffer",
 	-- Server time from which what a kaiju eats counts towards its next evolution.
 	EvolutionRestUntil = "EvolutionRestUntil",
 	UnlockedEvolutions = "UnlockedEvolutions",
@@ -120,15 +122,23 @@ export type EvolutionDef = {
 	description: string,
 	-- What it comes to, in two or three words.
 	stat: string,
+	-- Of no use to the computer's kaiju, or no fun against it.
+	onlyPlayers: boolean?,
+	-- A kaiju with this special can do it already.
+	notWith: string?,
 }
 
+-- Five of each kind, and only one of each is dealt at a time, so that no two rounds offer
+-- the same. Most of them change what a kaiju does, not a number: a new move is worth
+-- another round and another 5 per cent is not (a design belief, see docs/DECISIONS.md).
+EconomyContract.EvolutionBranches = table.freeze({ "Siege", "Juggernaut", "Mobility" })
 EconomyContract.Evolutions = table.freeze({
 	table.freeze({
 		id = "siege_shockwave",
 		branch = "Siege",
 		title = "Seismic Smash",
-		description = "Every smash shakes the ground around it",
-		stat = "+35% SMASH",
+		description = "Every smash rips a crack down the street",
+		stat = "LONG-RANGE SMASH",
 	}),
 	table.freeze({
 		id = "siege_overbeam",
@@ -136,6 +146,27 @@ EconomyContract.Evolutions = table.freeze({
 		title = "Focused Power",
 		description = "A bigger special that hits harder",
 		stat = "+30% REACH",
+	}),
+	table.freeze({
+		id = "siege_arm",
+		branch = "Siege",
+		title = "Strong Arm",
+		description = "Cars you throw go off like bombs",
+		stat = "HUGE CAR BOMBS",
+	}),
+	table.freeze({
+		id = "siege_chain",
+		branch = "Siege",
+		title = "Chain Reaction",
+		description = "Buildings you flatten blow up the ones next door",
+		stat = "BOOM! BOOM! BOOM!",
+	}),
+	table.freeze({
+		id = "siege_temper",
+		branch = "Siege",
+		title = "Bad Temper",
+		description = "You go on a rampage much sooner, and for longer",
+		stat = "MORE RAMPAGES",
 	}),
 	table.freeze({
 		id = "jug_mineral_hide",
@@ -152,6 +183,27 @@ EconomyContract.Evolutions = table.freeze({
 		stat = "+400 HEALTH",
 	}),
 	table.freeze({
+		id = "jug_second_wind",
+		branch = "Juggernaut",
+		title = "Second Wind",
+		description = "Nearly beaten? Roar, heal and knock them all back",
+		stat = "ONE BIG COMEBACK",
+	}),
+	table.freeze({
+		id = "jug_big_eater",
+		branch = "Juggernaut",
+		title = "Big Eater",
+		description = "Every building you flatten heals you",
+		stat = "SMASH TO HEAL",
+	}),
+	table.freeze({
+		id = "jug_pack",
+		branch = "Juggernaut",
+		title = "Pack Leader",
+		description = "Twice as many answer when you call your pack",
+		stat = "DOUBLE PACK",
+	}),
+	table.freeze({
 		id = "mob_stride",
 		branch = "Mobility",
 		title = "Titanic Stride",
@@ -164,6 +216,30 @@ EconomyContract.Evolutions = table.freeze({
 		title = "Skybreaker Pulse",
 		description = "Lightning strikes the nearest vehicle",
 		stat = "2x VEHICLE DAMAGE",
+	}),
+	table.freeze({
+		id = "mob_meteor",
+		branch = "Mobility",
+		title = "Meteor Stomp",
+		description = "Jump twice as high and land like a bomb",
+		stat = "SUPER JUMP",
+		onlyPlayers = true,
+		notWith = "Leap",
+	}),
+	table.freeze({
+		id = "mob_bulldozer",
+		branch = "Mobility",
+		title = "Bulldozer",
+		description = "Your charge goes twice as far and hits twice as hard",
+		stat = "2x CHARGE",
+	}),
+	table.freeze({
+		id = "mob_quiet",
+		branch = "Mobility",
+		title = "Quiet Feet",
+		description = "Guns, tanks and helicopters take twice as long to spot you",
+		stat = "HARD TO SPOT",
+		onlyPlayers = true,
 	}),
 } :: { EvolutionDef })
 
@@ -185,15 +261,44 @@ function EconomyContract.GetEvolutionDef(id: string): EvolutionDef?
 	return nil
 end
 
--- What a kaiju may choose from next: the first it has not got of each kind.
-function EconomyContract.NextEvolutions(has: (id: string) -> boolean): { string }
+export type Deal = {
+	has: (id: string) -> boolean,
+	-- The kaiju it is for: its special, and whether somebody plays it.
+	special: string?,
+	isPlayer: boolean,
+	-- How often each has been dealt here, over all the rounds so far.
+	dealt: { [string]: number },
+	-- One of this many, by chance.
+	pick: (count: number) -> number,
+}
+
+-- What a kaiju may choose from next: one of each kind that it has not got. Always one of
+-- those that have come up least, so a few rounds in a row show all of them.
+function EconomyContract.DealEvolutions(deal: Deal): { string }
 	local choices = {} :: { string }
-	for _, branch in { "Siege", "Juggernaut", "Mobility" } do
+	for _, branch in EconomyContract.EvolutionBranches do
+		local fresh = {} :: { string }
+		local fewest = math.huge
 		for _, def in EconomyContract.Evolutions do
-			if def.branch == branch and not has(def.id) then
-				table.insert(choices, def.id)
-				break
+			if
+				def.branch ~= branch
+				or deal.has(def.id)
+				or (def.onlyPlayers and not deal.isPlayer)
+				or (def.notWith ~= nil and def.notWith == deal.special)
+			then
+				continue
 			end
+			local times = deal.dealt[def.id] or 0
+			if times < fewest then
+				fewest = times
+				table.clear(fresh)
+			end
+			if times == fewest then
+				table.insert(fresh, def.id)
+			end
+		end
+		if #fresh > 0 then
+			table.insert(choices, fresh[deal.pick(#fresh)])
 		end
 	end
 	return choices

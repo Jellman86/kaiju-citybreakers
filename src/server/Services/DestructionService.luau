@@ -338,9 +338,9 @@ function DestructionService:Damage(
 	-- Invoke state callbacks after firing the Damage payload so re-entrant
 	-- Repair calls (e.g. Aegis Shield) always emit strictly newer sequences.
 	if stateChanged or nextState == "Damaged" then
-		self._isStomp = context.isStomp == true
+		self._isWaste = context.isWaste == true
 		self._onStateChanged(player, record.structure, nextState)
-		self._isStomp = false
+		self._isWaste = false
 	end
 
 	return true
@@ -371,10 +371,10 @@ function DestructionService:IsToppling(): boolean
 	return self._isToppling == true
 end
 
--- Whether what is falling this moment is being walked through on a rampage. That is no food
--- either, but it does count.
-function DestructionService:IsStomp(): boolean
-	return self._isStomp == true
+-- Whether what is falling this moment is being walked through on a rampage, or blown up by
+-- its neighbour. That is no food either, but it does count.
+function DestructionService:IsWaste(): boolean
+	return self._isWaste == true
 end
 
 -- Whether nothing in a city can be hurt. The towns always can.

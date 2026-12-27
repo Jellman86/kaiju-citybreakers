@@ -153,13 +153,14 @@ function BroodService:Call(player: Player?): string?
 	if now - self._lastCallAt < BroodContract.CooldownSeconds - 0.25 then
 		return "cooldown"
 	end
+	local leads = KaijuGrowth.Has(kaiju, KaijuGrowth.Leader)
 	local problem =
-		BroodContract.Problem(self._economyService:GetBroodEnergy(), self:GetAliveCount())
+		BroodContract.Problem(self._economyService:GetBroodEnergy(), self:GetAliveCount(), leads)
 	if problem then
 		return problem
 	end
 	local kindId = KaijuRoster.Of(kaiju).id
-	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju))
+	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju), leads)
 	local spots = self:_spotsRound(root, #pack)
 	if #spots == 0 then
 		return "no_room"

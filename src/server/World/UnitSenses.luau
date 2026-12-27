@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 
@@ -47,6 +48,8 @@ type Kaiju = {
 	position: Vector3,
 	velocity: Vector3,
 	motion: PerceptionRules.Motion,
+	-- Treads softly (KaijuGrowth.Quiet): seen more slowly and heard less far.
+	softness: number,
 	-- Only a player has any use for the marks.
 	isPlayer: boolean,
 }
@@ -161,6 +164,7 @@ local function findKaiju(): Kaiju?
 		position = root.Position,
 		velocity = velocity,
 		motion = { speed = velocity.Magnitude, isAttacking = false },
+		softness = if KaijuGrowth.Has(body, KaijuGrowth.Quiet) then KaijuGrowth.QuietShare else 1,
 		isPlayer = Players:GetPlayerFromCharacter(body) ~= nil,
 	}
 end
@@ -177,12 +181,14 @@ function UnitSenses:Begin(threat: Threat?, now: number)
 		self._attackedAt = now
 	end
 	for _, noise in self._noises do
+		local reach = noise.reach
 		-- Its pack makes a noise too, and may be doing it somewhere else.
 		if kaiju and (kaiju.position - noise.position).Magnitude < TUNING.AttackingStuds then
 			self._attackedAt = now
+			reach *= kaiju.softness
 		end
 		for _, lookout in self._lookouts do
-			if PerceptionRules.CanHear(lookout.root.Position, noise.position, noise.reach) then
+			if PerceptionRules.CanHear(lookout.root.Position, noise.position, reach) then
 				self:Tell(lookout, noise.position, now)
 			end
 		end
@@ -241,7 +247,7 @@ function UnitSenses:Look(lookout: Lookout, now: number)
 			PerceptionRules.Eyes(lookout.mind, lookout.sight, lookout.halfAngle, TUNING),
 			kaiju.motion,
 			TUNING
-		)
+		) * kaiju.softness
 		if rate > 0 and not self:_isClear(lookout, eye, kaiju) then
 			rate = 0
 		end

@@ -31,6 +31,7 @@ local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
 local HipSway = require(ReplicatedStorage.Shared.HipSway)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local FallGuard = require(script.World.FallGuard)
 local HatchlingBody = require(script.World.HatchlingBody)
@@ -49,6 +50,7 @@ local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local PowerService = require(script.Services.PowerService)
 local RampageService = require(script.Services.RampageService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RoundService = require(script.Services.RoundService)
@@ -129,6 +131,7 @@ local broodService: any = nil
 local enemyService: any = nil
 local combatService: any = nil
 local rampageService: any = nil
+local powerService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 -- What hurting the kaiju pays.
@@ -161,7 +164,7 @@ destructionService = DestructionService.new(
 		if state == "Collapsed" then
 			roundService:RecordStructureCollapsed(player)
 			local energyVal = structure:GetAttribute(DestructibleContract.Attribute.EnergyValue)
-			if not destructionService:IsToppling() and not destructionService:IsStomp() then
+			if not destructionService:IsToppling() and not destructionService:IsWaste() then
 				economyService:AwardBioEnergy(
 					if kaijuService then kaijuService:GetKaijuPlayer() else nil,
 					if type(energyVal) == "number" and energyVal > 0
@@ -177,6 +180,9 @@ destructionService = DestructionService.new(
 			if rampageService then
 				rampageService:NoteStructure(structure, destructionService:IsToppling())
 			end
+			if powerService and not destructionService:IsToppling() then
+				powerService:NoteCollapse(structure)
+			end
 		end
 		if cityCoreService then
 			cityCoreService:HandleStructureState(player, structure, state)
@@ -191,7 +197,7 @@ cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 		"Core"
 	)
 	if kaijuService then
-		local feast = economyService:HasEvolution("jug_core_feast")
+		local feast = economyService:HasEvolution(KaijuGrowth.Core)
 		kaijuService:HealKaiju(
 			if feast then 0.35 else Config.Round.KaijuCoreKillHealFraction,
 			if feast then 400 else 0
@@ -246,7 +252,7 @@ local soloNotice: string? = nil
 local activeSince = 0
 
 local function kaijuDamageMultiplier(): number
-	local hide = if economyService:HasEvolution("jug_mineral_hide") then 0.75 else 1.0
+	local hide = if economyService:HasEvolution(KaijuGrowth.Hide) then 0.75 else 1.0
 	if not cityCoreService:IsSoloAiCity() then
 		return hide
 	end
@@ -649,9 +655,16 @@ enemyService:SetDefeatedCallback(function(model, attacker)
 	rampageService:NoteRobot(model, attacker)
 end)
 
+powerService = PowerService.new({
+	roundService = roundService,
+	economyService = economyService,
+	kaijuService = kaijuService,
+	combatService = combatService,
+})
+
 -- Everything an evolution changes that is not a number in somebody's sums.
 local function evolve(evolutionId: string)
-	if evolutionId == "mob_stride" then
+	if evolutionId == KaijuGrowth.Stride then
 		kaijuService:SetKaijuSpeedMultiplier(1.22)
 	end
 	local character = KaijuLocator.Character()
@@ -756,7 +769,9 @@ roundService:SetHooks({
 				if soloPlayer then SoloTuning.RaidSeconds(level) else 0
 			)
 		end
+		economyService:DealEvolutions(kaijuService:GetRoundKind().special)
 		rampageService:Begin()
+		powerService:Begin()
 		if isSoloAiCity then
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
@@ -794,6 +809,7 @@ roundService:SetHooks({
 	onActiveEnd = function()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
+		powerService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
@@ -1037,6 +1053,7 @@ floodService:Start()
 moonService:Start()
 wildService:Start()
 rampageService:Start()
+powerService:Start()
 combatService:Start()
 aiKaijuService:Start()
 task.spawn(function()
@@ -1091,6 +1108,7 @@ game:BindToClose(function()
 	remoteRateLimiter:ClearAll()
 	stopFallGuard()
 	rampageService:Stop()
+	powerService:Stop()
 	aiKaijuService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()

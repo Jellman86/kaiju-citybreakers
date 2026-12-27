@@ -770,6 +770,12 @@ local Config = {
 		StompsPerStep = 3,
 		StompTurretDamage = 90,
 		StompVehicleDamage = 90,
+		-- What Bad Temper makes of it. Still only this many times in a round.
+		Temper = {
+			Steps = { 4, 7, 10 },
+			Seconds = 12,
+			RestSeconds = 28,
+		},
 		-- Commanders this near are told to run.
 		WarnRange = 620,
 		-- Chains and challenges together pay no more than this share of the energy an

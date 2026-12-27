@@ -34,6 +34,10 @@ function EconomyService.new(
 	-- Server time at which it has rested from the last one.
 	self._restUntil = 0
 	self._pendingChoices = {} :: { string }
+	-- What it chooses from next, and how often each has come up on this server.
+	self._offer = {} :: { string }
+	self._dealt = {} :: { [string]: number }
+	self._special = nil :: string?
 	self._unlocked = {} :: { [string]: boolean }
 	self._upkeepAccumulator = 0
 	self._heartbeat = nil :: RBXScriptConnection?
@@ -68,6 +72,10 @@ function EconomyService:_syncKaijuEnergy(kaijuPlayer: Player?)
 		EconomyContract.PlayerAttribute.EvolutionChoicesPending,
 		table.concat(self._pendingChoices, ",")
 	)
+	target:SetAttribute(
+		EconomyContract.PlayerAttribute.EvolutionOffer,
+		table.concat(self._offer, ",")
+	)
 	local unlockedList = {} :: { string }
 	for id, active in self._unlocked do
 		if active then
@@ -91,7 +99,9 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	self._evolutionLevel = 0
 	self._restUntil = 0
 	table.clear(self._pendingChoices)
+	table.clear(self._offer)
 	table.clear(self._unlocked)
+	self._special = nil
 	self._upkeepAccumulator = 0
 
 	for _, player in Players:GetPlayers() do
@@ -100,6 +110,7 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 		player:SetAttribute(BroodContract.PlayerAttribute.Energy, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending, "")
+		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionOffer, "")
 		player:SetAttribute(EconomyContract.PlayerAttribute.EvolutionRestUntil, 0)
 		player:SetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions, "")
 		self:_syncPlayerPoints(player)
@@ -226,17 +237,43 @@ function EconomyService:_evolveAi()
 	end
 end
 
+-- Once it is settled which kaiju this round has.
+function EconomyService:DealEvolutions(special: string)
+	self._special = special
+	self:_deal()
+	self:_syncKaijuEnergy(nil)
+end
+
+function EconomyService:_deal()
+	self._offer = EconomyContract.DealEvolutions({
+		has = function(id)
+			return self._unlocked[id] == true
+		end,
+		special = self._special,
+		isPlayer = not self._aiKaiju,
+		dealt = self._dealt,
+		pick = function(count)
+			return math.random(count)
+		end,
+	})
+	for _, id in self._offer do
+		self._dealt[id] = (self._dealt[id] or 0) + 1
+	end
+end
+
 function EconomyService:_grow(evolutionId: string)
 	self._unlocked[evolutionId] = true
+	self:_deal()
 	self._evolutionLevel += 1
 	self._bioEnergy = 0
 	self._restUntil = workspace:GetServerTimeNow() + EconomyContract.EvolutionRestSeconds
 end
 
 function EconomyService:_pickEvolutionChoices(): { string }
-	return EconomyContract.NextEvolutions(function(id)
-		return self._unlocked[id] == true
-	end)
+	if #self._offer == 0 then
+		self:_deal()
+	end
+	return table.clone(self._offer)
 end
 
 function EconomyService:_checkEvolutionThreshold(kaijuPlayer: Player)
@@ -276,8 +313,8 @@ function EconomyService:UnlockEvolution(kaijuPlayer: Player, evolutionId: string
 	if not allowed then
 		return false
 	end
-	self:_grow(evolutionId)
 	table.clear(self._pendingChoices)
+	self:_grow(evolutionId)
 	self:_syncKaijuEnergy(kaijuPlayer)
 	return true
 end

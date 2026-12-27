@@ -70,6 +70,11 @@ local function number(attribute: string): number
 	return if type(value) == "number" then value else 0
 end
 
+-- How long this player's own charge lasts.
+local function chargeSeconds(): number
+	return combat.ChargeDurationSeconds * KaijuGrowth.ChargeTimes(player.Character)
+end
+
 local function cooldownOf(id: string): number
 	local kind = activeKind()
 	if id == "smash" then
@@ -83,6 +88,11 @@ local function cooldownOf(id: string): number
 			else combat.BeamCooldownSeconds
 	elseif id == "car" then
 		return CarryRules.CooldownSeconds
+			* (
+				if KaijuGrowth.Has(player.Character, KaijuGrowth.Arm)
+					then KaijuGrowth.StrongArm.wait
+					else 1
+			)
 	elseif id == "power" then
 		return if kind.power == "Quake"
 			then combat.QuakeCooldownSeconds
@@ -478,7 +488,12 @@ function CombatController:_charge()
 		aimDirection = self._aimController:GetAimDirection(),
 	})
 	if player.Character then
-		self._poser:Play(player.Character, "Charge")
+		self._poser:Play(
+			player.Character,
+			"Charge",
+			nil,
+			1 / KaijuGrowth.ChargeTimes(player.Character)
+		)
 	end
 end
 
@@ -487,10 +502,12 @@ function CombatController:_jump()
 	if not character or not PlayerRole.IsKaiju(player) then
 		return
 	end
-	local charging = self:_remaining("charge")
-		> combat.ChargeCooldownSeconds - combat.ChargeDurationSeconds
+	local charging = self:_remaining("charge") > combat.ChargeCooldownSeconds - chargeSeconds()
 	local busy = charging or self._beamSequence ~= nil or os.clock() < self._plantedUntil
-	if self._leap:Begin(character, busy) and not self:_isCarrying() then
+	local times = if KaijuGrowth.Has(character, KaijuGrowth.Meteor)
+		then KaijuGrowth.JumpTimes
+		else 1
+	if self._leap:Begin(character, busy, times) and not self:_isCarrying() then
 		self._poser:Play(character, "Leap")
 	end
 end
@@ -846,7 +863,8 @@ end
 function CombatController:_callBrood()
 	local problem = BroodContract.Problem(
 		number(BroodContract.PlayerAttribute.Energy),
-		number(BroodContract.PlayerAttribute.Alive)
+		number(BroodContract.PlayerAttribute.Alive),
+		KaijuGrowth.Has(player.Character, KaijuGrowth.Leader)
 	)
 	if problem or not self:_use("brood") then
 		return
@@ -1016,7 +1034,8 @@ function CombatController:GetAbilities(): { Ability }
 			problem = if id == "brood"
 				then BroodContract.Problem(
 					number(BroodContract.PlayerAttribute.Energy),
-					number(BroodContract.PlayerAttribute.Alive)
+					number(BroodContract.PlayerAttribute.Alive),
+					KaijuGrowth.Has(player.Character, KaijuGrowth.Leader)
 				)
 				elseif
 					id == "car"
@@ -1304,6 +1323,12 @@ function CombatController:_landed(result: AbilityResult)
 		CombatVisuals.MeteorTrail(player.Character, seconds + 1)
 	elseif id == "leapLand" and target then
 		CombatVisuals.MeteorLand(player.Character, target)
+	elseif id == "blast" and target then
+		CombatVisuals.Explosion(target + Vector3.new(0, 8, 0), KaijuGrowth.Blast.splash * 0.7)
+	elseif id == "secondWind" and player.Character then
+		CombatVisuals.SecondWind(player.Character)
+		self._poser:Play(player.Character, "Roar")
+		self:_pulseCamera(12, 0.05, 0.7)
 	elseif id == "basic" then
 		if result.sequence == self._predictedSmash then
 			self._predictedSmash = nil

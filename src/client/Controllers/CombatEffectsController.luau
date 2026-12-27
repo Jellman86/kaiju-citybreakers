@@ -13,6 +13,7 @@ local CarryVisual = require(script.Parent.Parent.Effects.CarryVisual)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -88,7 +89,8 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "charge" then
 		CombatVisuals.Charge(character)
 		if character then
-			self:_attacker(payload.userId).poser:Play(character, "Charge")
+			self:_attacker(payload.userId).poser
+				:Play(character, "Charge", nil, 1 / KaijuGrowth.ChargeTimes(character))
 		end
 	elseif kind == "quake" and character then
 		local shaker: Model = character
@@ -111,6 +113,11 @@ function CombatEffectsController:_handle(payload: any)
 	elseif kind == "leapLand" and target then
 		CombatVisuals.MeteorLand(character, target)
 		self:_attacker(payload.userId).poser:Release()
+	elseif kind == "blast" and target then
+		CombatVisuals.Explosion(target + Vector3.new(0, 8, 0), KaijuGrowth.Blast.splash * 0.7)
+	elseif kind == "secondWind" and character then
+		CombatVisuals.SecondWind(character)
+		self:_attacker(payload.userId).poser:Play(character, "Roar")
 	elseif kind == "chargeImpact" and target then
 		CombatVisuals.ChargeImpact(character, target)
 	elseif kind == "beamStart" and character then

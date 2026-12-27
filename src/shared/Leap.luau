@@ -22,6 +22,8 @@ function Leap.new(onLanded: () -> ())
 	local self = setmetatable({
 		_phase = "Ground" :: Phase,
 		_since = -math.huge,
+		-- How much higher than usual it is going.
+		_times = 1,
 		_root = nil :: BasePart?,
 		_humanoid = nil :: Humanoid?,
 		-- Which way a throw is carrying it, and what keeps that up.
@@ -47,7 +49,7 @@ function Leap:IsUp(): boolean
 end
 
 -- False when it cannot jump now.
-function Leap:Begin(character: Model, busy: boolean): boolean
+function Leap:Begin(character: Model, busy: boolean, times: number?): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if
@@ -66,6 +68,7 @@ function Leap:Begin(character: Model, busy: boolean): boolean
 		return false
 	end
 	self._humanoid, self._root = humanoid, root
+	self._times = times or 1
 	self:_enter("Crouch")
 	return true
 end
@@ -149,7 +152,7 @@ function Leap:_step()
 			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 			local velocity = root.AssemblyLinearVelocity
 			root.AssemblyLinearVelocity =
-				Vector3.new(velocity.X, LeapRules.Speed(workspace.Gravity), velocity.Z)
+				Vector3.new(velocity.X, LeapRules.Speed(workspace.Gravity, self._times), velocity.Z)
 		end
 	elseif self._phase == "Lift" then
 		if not grounded then

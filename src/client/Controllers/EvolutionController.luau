@@ -106,11 +106,7 @@ function EvolutionController:_open()
 	local ready = #self._pendingIds > 0
 	local ids = self._pendingIds
 	if not ready then
-		local owned =
-			parseIds(player:GetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions))
-		ids = EconomyContract.NextEvolutions(function(id)
-			return table.find(owned, id) ~= nil
-		end)
+		ids = parseIds(player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionOffer))
 		self._peekUntil = os.clock() + PEEK_SECONDS
 	end
 	if #ids == 0 then

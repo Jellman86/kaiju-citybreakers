@@ -632,6 +632,7 @@ function KaijuPoser.new()
 	self._from = REST
 	self._current = REST
 	self._elapsed = 0
+	self._pace = 1
 	self._holding = false
 	self._onImpact = nil :: (() -> ())?
 	self._wasLow = false
@@ -742,7 +743,7 @@ function KaijuPoser:_step(dt: number)
 		self:Reset()
 		return
 	end
-	self._elapsed += dt
+	self._elapsed += dt * self._pace
 	if self._holding and clip.holdAt then
 		self._elapsed = math.min(self._elapsed, clip.holdAt - 0.0001)
 	end
@@ -767,8 +768,14 @@ function KaijuPoser:_step(dt: number)
 	self:_apply(rig, current)
 end
 
--- Returns false, and runs the impact at once, if this body cannot be posed.
-function KaijuPoser:Play(character: Model, clipName: ClipName, onImpact: (() -> ())?): boolean
+-- Returns false, and runs the impact at once, if this body cannot be posed. `pace` is how
+-- many times as fast as usual it goes.
+function KaijuPoser:Play(
+	character: Model,
+	clipName: ClipName,
+	onImpact: (() -> ())?,
+	pace: number?
+): boolean
 	local rig = self._rig
 	if
 		not rig
@@ -792,6 +799,7 @@ function KaijuPoser:Play(character: Model, clipName: ClipName, onImpact: (() -> 
 	self._rig = rig
 	self._clip = clip
 	self._elapsed = 0
+	self._pace = pace or 1
 	self._holding = clip.holdAt ~= nil
 	self._onImpact = onImpact
 	character:SetAttribute("ClientPose", clipName)

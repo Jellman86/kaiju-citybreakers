@@ -14,6 +14,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
@@ -27,7 +28,8 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
 local CHAIN, CHALLENGE = RampageRules.Attribute, ChallengeRules.Attribute
-local TUNING = Config.Rampage
+local CALM: RampageRules.Tuning = Config.Rampage
+local TEMPERED = RampageRules.Tempered(CALM, Config.Rampage.Temper)
 
 -- One thing is not a chain yet.
 local SHOWN_FROM = 2
@@ -154,14 +156,17 @@ local function buildChain(gui: ScreenGui): Drawn
 		Place = place,
 		Draw = function(now, accent)
 			local hits, reached = numberOn(CHAIN.Count), numberOn(CHAIN.Step)
+			local tuning = if KaijuGrowth.Has(player.Character, KaijuGrowth.Temper)
+				then TEMPERED
+				else CALM
 			local rages = if player.Character
 				then player.Character:GetAttribute(RampageRules.RageAttribute)
 				else nil
 			local ragesUntil = if type(rages) == "number" then rages else 0
 			local isRaging = now < ragesUntil
 			local left = if isRaging
-				then (ragesUntil - now) / TUNING.Seconds
-				else (numberOn(CHAIN.Until) - now) / TUNING.ChainSeconds
+				then (ragesUntil - now) / tuning.Seconds
+				else (numberOn(CHAIN.Until) - now) / tuning.ChainSeconds
 			-- The word that it is over is still on its way.
 			local isOn = hits >= SHOWN_FROM and left > 0
 			frame.Visible = isOn
@@ -172,7 +177,7 @@ local function buildChain(gui: ScreenGui): Drawn
 			local calm = player:GetAttribute("ReducedEffects") == true
 			burst.ImageColor3 = accent
 			-- It swells with the count, and throbs on a rampage.
-			local swell = 0.86 + 0.14 * math.min(1, hits / TUNING.Steps[#TUNING.Steps])
+			local swell = 0.86 + 0.14 * math.min(1, hits / tuning.Steps[#tuning.Steps])
 			if isRaging and not calm then
 				swell += 0.07 * math.abs(math.sin(now * 9))
 			end
@@ -192,7 +197,7 @@ local function buildChain(gui: ScreenGui): Drawn
 					Look.Pop(art, if calm then 1.1 else 1.2 + 0.2 * reached, 0.35)
 					Look.Pop(word, 1.6, 0.3)
 					-- The top one has the roar of the kaiju itself (RageAura).
-					if reached < #TUNING.Steps then
+					if reached < #tuning.Steps then
 						Sfx.Play("Upgrade")
 					end
 					local pay = numberOn(CHAIN.Paid)
@@ -391,7 +396,7 @@ local function watchForRampage(intel: any)
 		if
 			PlayerRole.IsHuman(player)
 			and (kaiju:GetPivot().Position - character:GetPivot().Position).Magnitude
-				< TUNING.WarnRange
+				< Config.Rampage.WarnRange
 		then
 			intel:Rampage()
 		end

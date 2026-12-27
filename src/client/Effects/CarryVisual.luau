@@ -16,6 +16,7 @@ local CrumpleRules = require(ReplicatedStorage.Shared.CrumpleRules)
 local CrumpleVisual = require(script.Parent.CrumpleVisual)
 local DustPool = require(script.Parent.DustPool)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local Sfx = require(script.Parent.Sfx)
@@ -284,6 +285,9 @@ function CarryVisual.Throw(
 	seconds: number
 )
 	local carried = if character then forget(character) else nil
+	local strength = if KaijuGrowth.Has(character, KaijuGrowth.Arm)
+		then KaijuGrowth.StrongArm.splash
+		else 1
 	local part = if carried
 		then carried.part
 		else PropKit.Clone(kind, CarryRules.ScaleOf(kind) * IN_HAND)
@@ -327,7 +331,14 @@ function CarryVisual.Throw(
 		if not part.Parent then
 			return
 		end
-		CombatVisuals.Explosion(target + Vector3.new(0, 3, 0), 22)
+		CombatVisuals.Explosion(target + Vector3.new(0, 3, 0), 22 * strength)
+		if strength > 1 then
+			CombatVisuals.Shockring(
+				target + Vector3.new(0, 3, 0),
+				CarryRules.Splash * strength,
+				KaijuForm.Of(character).accent
+			)
+		end
 		CombatVisuals.Scrap(
 			target + Vector3.new(0, 3, 0),
 			8,

@@ -12,6 +12,7 @@ local GunBody = require(script.Parent.Parent.World.GunBody)
 local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -1399,7 +1400,9 @@ function TurretService:_acquireTarget(
 			now - record.lastShotAt,
 			now - record.lastHitAt,
 			Config.Perception
-		)
+		) / (if KaijuGrowth.Has(KaijuLocator.Character(), KaijuGrowth.Quiet)
+			then KaijuGrowth.QuietShare
+			else 1)
 		else 0
 	setAttributeIfChanged(record.model, TurretContract.Attribute.TargetUserId, target.userId)
 	setAttributeIfChanged(

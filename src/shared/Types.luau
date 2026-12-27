@@ -13,8 +13,9 @@ export type StructureDamageContext = {
 	normal: Vector3?,
 	-- A plain blow of the fist, which a core or a power station stands up to best.
 	isPlain: boolean?,
-	-- Walked through on a rampage, which feeds nobody.
-	isStomp: boolean?,
+	-- Walked through on a rampage or blown up by what stood next to it. It counts, but it
+	-- feeds nobody.
+	isWaste: boolean?,
 }
 
 -- A power station that still stands, and so holds up its city's shield.

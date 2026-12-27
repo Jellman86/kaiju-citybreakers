@@ -39,8 +39,9 @@ function LeapRules.HeightIn(gravity: number): number
 end
 
 -- How fast it has to leave the ground.
-function LeapRules.Speed(gravity: number): number
-	return math.sqrt(2 * gravity * LeapRules.HeightIn(gravity))
+-- `times` is for a kaiju that has learnt to jump higher.
+function LeapRules.Speed(gravity: number, times: number?): number
+	return math.sqrt(2 * gravity * LeapRules.HeightIn(gravity) * (times or 1))
 end
 
 -- From leaving flat ground to coming back to it.
