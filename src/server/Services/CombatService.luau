@@ -32,6 +32,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
+local TauntRules = require(ReplicatedStorage.Shared.TauntRules)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -417,6 +418,7 @@ function CombatService.new(
 	self._onBroodOrder = nil :: ((player: Player, order: any) -> ())?
 	self._airstrikeService = nil :: any
 	self._roarService = nil :: any
+	self._tauntService = nil :: any
 	self._rampageService = nil :: any
 	self._grabService = nil :: any
 	self._getKaijuDamageMultiplier = nil :: (() -> number)?
@@ -470,6 +472,11 @@ end
 -- What a roar does to everything round it.
 function CombatService:SetRoarService(roarService: any)
 	self._roarService = roarService
+end
+
+-- Commanders who make fun of the kaiju.
+function CombatService:SetTauntService(tauntService: any)
+	self._tauntService = tauntService
 end
 
 -- Told when a kaiju does something that shakes its whole body.
@@ -3953,6 +3960,15 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		and WeakSpotContract.IsDown(player.Character, workspace:GetServerTimeNow())
 	then
 		return
+	end
+	if self._tauntService then
+		if abilityId == TauntRules.Ability then
+			self._tauntService:Request(player)
+			return
+		elseif abilityId ~= "guide" then
+			-- Whatever else they are up to, the joke is over.
+			self._tauntService:End(player)
+		end
 	end
 	if NEEDS_HANDS[abilityId] then
 		self:_emptyHand(player, player.Character)

@@ -1696,3 +1696,5 @@ PER SATU","乗り物は
 ,ROAR,,Button for the kaiju: let out a roar,RUGIR,RUGIR,RUGIR,BRÜLLEN,RUGGISCI,RYK,KÜKRE,MENGAUM,ほえる,포효
 ,LOUDEST OF ALL,,Title for a kaiju: roared a lot,EL MÁS RUIDOSO,O MAIS BARULHENTO,LE PLUS BRUYANT,LAUTESTER VON ALLEN,IL PIÙ RUMOROSO,NAJGŁOŚNIEJSZY,EN GÜRÜLTÜCÜ,PALING BERISIK,声の大きさナンバーワン,목청왕
 ,CHEEKIEST OF ALL,,Title for a commander: made fun of the kaiju a lot,EL MÁS DESCARADO,O MAIS ATREVIDO,LE PLUS CULOTTÉ,FRECHSTER VON ALLEN,IL PIÙ SFACCIATO,NAJWIĘKSZY ZGRYWUS,EN MUZİP,PALING JAHIL,いたずら王,장난왕
+,TAUNT,,Button for a commander: make fun of the kaiju,BURLARSE,PROVOCAR,NARGUER,NECKEN,SBEFFEGGIA,DRWIJ,DALGA GEÇ,EJEK,からかう,놀리기
+,CHEEKY! +{1:int},,CHEEKY! +25,¡QUÉ DESCARO! +{1:int},QUE OUSADIA! +{1:int},QUEL CULOT ! +{1:int},GANZ SCHÖN FRECH! +{1:int},CHE FACCIA TOSTA! +{1:int},ALE TUPET! +{1:int},NE CESARET! +{1:int},NAKAL! +{1:int},なまいき！ +{1:int},까불기 성공! +{1:int}

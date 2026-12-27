@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -22,6 +21,7 @@ local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
 local KaijuRetreat = require(script.Parent.Parent.World.KaijuRetreat)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local KaijuSight = require(script.Parent.Parent.World.KaijuSight)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
@@ -34,6 +34,7 @@ local Refuges = require(script.Parent.Parent.World.Refuges)
 local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
+local TauntRules = require(ReplicatedStorage.Shared.TauntRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -255,6 +256,10 @@ function AiKaijuService.new(
 	self._cableSince = nil :: number?
 	-- What it has to roar about, and which cities it has roared at.
 	self._temper = RoarRules.NewTemper()
+	-- Who has made a fool of it, until when it minds, and when somebody else may.
+	self._teasedBy = nil :: string?
+	self._teasedUntil = 0
+	self._teaseAgainAt = 0
 	self._leap = Leap.new(function() end)
 	return self
 end
@@ -467,6 +472,17 @@ function AiKaijuService:_creditDamage(sourceId: string, amount: number, now: num
 	self._pendingRecordedDamage += amount
 	table.insert(self._pendingSources, { id = sourceId, amount = amount })
 	self._lastFiredAt[sourceId] = now
+end
+
+-- A commander makes fun of it where it can see (TauntService). It goes for them for a while,
+-- unless it has something better to do (KaijuMind).
+function AiKaijuService:Tease(player: Player)
+	local now = os.clock()
+	if self._body and now >= self._teaseAgainAt then
+		self._teasedBy = `cmd:{player.UserId}`
+		self._teasedUntil = now + TauntRules.LureSeconds
+		self._teaseAgainAt = self._teasedUntil + TauntRules.LureRestSeconds
+	end
 end
 
 -- Blames the vehicle that fired, whoever owns it and whether or not it has a driver.
@@ -717,6 +733,9 @@ function AiKaijuService:Spawn(
 	self._stuckCount = 0
 	self._sidestepUntil = 0
 	self._temper = RoarRules.NewTemper()
+	self._teasedBy = nil
+	self._teasedUntil = 0
+	self._teaseAgainAt = 0
 end
 
 function AiKaijuService:Despawn()
@@ -1036,7 +1055,14 @@ function AiKaijuService:_gatherThreats(
 		local id = `cmd:{player.UserId}`
 		local near = dist <= settings.CommanderNoticeRange + 35
 		local shotAt = now - (self._lastFiredAt[id] or -math.huge)
-		if not near and (dist > settings.CallOutRange or shotAt > CALL_OUT_MEMORY_SECONDS) then
+		local teases = id == self._teasedBy
+			and now < self._teasedUntil
+			and dist <= TauntRules.LureReach
+		if
+			not near
+			and not teases
+			and (dist > settings.CallOutRange or shotAt > CALL_OUT_MEMORY_SECONDS)
+		then
 			continue
 		end
 		local hasShield = character:FindFirstChildOfClass("ForceField") ~= nil
@@ -1063,6 +1089,7 @@ function AiKaijuService:_gatherThreats(
 			hasSpawnShield = hasShield,
 			cityId = nil,
 			inSight = near or self:_canSee(character, pos),
+			pull = if teases then TauntRules.LurePull else nil,
 		}
 		table.insert(threats, obs)
 		self._threatHandles[id] = {
@@ -1080,24 +1107,7 @@ end
 -- Whether somebody or something far away can be seen from its mouth.
 function AiKaijuService:_canSee(character: Model, position: Vector3): boolean
 	local body = self._body
-	if not body then
-		return false
-	end
-	local from = BeamAim.Throat(body.model, body.root)
-	local params = RaycastParams.new()
-	params.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { body.model, character }
-	params.IgnoreWater = true
-	if workspace:Raycast(from, position - from, params) then
-		return false
-	end
-	-- That group passes through the ground, so hills need a look of their own.
-	local ground = RaycastParams.new()
-	ground.FilterType = Enum.RaycastFilterType.Include
-	ground.FilterDescendantsInstances = { workspace.Terrain }
-	ground.IgnoreWater = true
-	return workspace:Raycast(from, position - from, ground) == nil
+	return body ~= nil and KaijuSight.Sees(body.model, body.root, character, position)
 end
 
 -- Pulls only buildings in the 3x3 spatial buckets around the kaiju plus active cores.
@@ -2143,6 +2153,8 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		self._stuckAt = now
 		self._stuckPosition = position
 		if decision.attackedCommander then
+			-- It has had its answer, whether or not that hit anybody.
+			self._teasedUntil = 0
 			local mult = if commanderCount <= 1 then settings.SoloCommanderCooldownMultiplier else 1
 			self._nextCommanderAt = now + settings.CommanderAttackCooldownSeconds * mult
 		end

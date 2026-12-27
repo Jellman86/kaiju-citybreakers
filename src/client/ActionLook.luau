@@ -23,6 +23,7 @@ local STYLES: { [string]: Style } = table.freeze({
 	brood = { icon = "Pack", color = rgb(108, 152, 40) },
 	evolve = { icon = "Evolve", color = C.Purple },
 	fire = { icon = "Fire", color = rgb(240, 84, 40) },
+	taunt = { icon = "Person", color = rgb(222, 164, 0) },
 	weapon = { icon = "Rocket", color = C.Blue },
 	place = { icon = "Fist", color = C.Green },
 	sprint = { icon = "Run", color = C.Blue },

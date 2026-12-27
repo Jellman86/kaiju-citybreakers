@@ -15,6 +15,13 @@ local player = Players.LocalPlayer
 
 local InteractController = {}
 
+local shown = 0
+
+-- Whether there is something to press for right now.
+function InteractController.IsPrompting(): boolean
+	return shown > 0
+end
+
 -- Nil on a touch screen, where the button itself is what to press.
 local function keyFor(prompt: ProximityPrompt): Enum.KeyCode?
 	local device = Buttons.Device()
@@ -127,6 +134,7 @@ function InteractController.Start()
 			return
 		end
 		local button, refresh = createButton(prompt, stack)
+		shown += 1
 		local connections = {
 			prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh),
 			prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh),
@@ -149,6 +157,7 @@ function InteractController.Start()
 			end),
 		}
 		prompt.PromptHidden:Once(function()
+			shown -= 1
 			for _, connection in connections do
 				connection:Disconnect()
 			end

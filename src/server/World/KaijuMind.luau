@@ -167,6 +167,9 @@ export type ThreatObs = {
 	cityId: string?,
 	-- Whether anything stands between it and a commander far away.
 	inSight: boolean?,
+	-- A commander who has just made a fool of it: how much it wants them for that, against
+	-- the scores of everything else here.
+	pull: number?,
 }
 
 export type BuildingObs = {
@@ -1246,15 +1249,20 @@ function KaijuMind:_buildCandidates(
 		if threat.health <= 0 or threat.hasSpawnShield then
 			continue
 		end
-		if threat.kind == "Commander" and now < obs.cooldowns.commanderReadyAt then
-			continue
-		end
-
 		local offset = flat(threat.position - position)
 		local dist = offset.Magnitude
+		if
+			threat.kind == "Commander"
+			and now < obs.cooldowns.commanderReadyAt
+			-- It may still walk up to whoever makes a fool of it.
+			and not (threat.pull and dist > (cfg.StrikeReach or DEFAULT_STRIKE_REACH))
+		then
+			continue
+		end
 		local memory = self._sourceMemory[threat.id] or 0
-		local maxNotice = if threat.kind == "Commander"
-			then cfg.CommanderNoticeRange
+		local maxNotice = if threat.pull
+			then math.huge
+			elseif threat.kind == "Commander" then cfg.CommanderNoticeRange
 			elseif memory > 15 then math.max(cfg.TurretNoticeRange, 420)
 			else cfg.TurretNoticeRange
 		if dist > maxNotice then
@@ -1334,6 +1342,9 @@ function KaijuMind:_buildCandidates(
 			score *= 0.5
 		elseif timeCrunch and dist > 95 then
 			score *= 0.65
+		end
+		if threat.pull then
+			score = math.max(score, threat.pull)
 		end
 
 		local aimY = if threat.kind == "Commander" then 0 else 6

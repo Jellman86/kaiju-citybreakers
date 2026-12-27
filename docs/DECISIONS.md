@@ -982,3 +982,12 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, the computer's.** At a city that it sees for the first time, on its way back from a rest and over a beaten commander, `40` seconds apart at least.
 - **Checked:** Lune tests of the rules. Not yet seen in Studio.
 - **Hypothesis:** children press it for the fun of it, and still when they know what it does. Measure: `Roars` a round, and whether somebody laughs. Under three a round after the first, it is too hard to find: look at the button before the numbers. If it is pressed the moment it is ready all round long, the flinch is worth too much: `1` second.
+
+## 2026-12-27 — A commander can taunt the kaiju
+
+- **Basis:** the owner's wish that both sides can show off. No playtest yet. Every number is provisional and stands in `TauntRules`.
+- **Decision, what it is.** One of four short poses, made from the joints in code, on foot and standing still. A step, a shot or a hit ends it. It takes D-pad left from SWAP, which keeps R1. On a touch screen its button is there only after `0.8` seconds of standing still with nothing else to press.
+- **Decision, what it pays.** Within `220` studs of the kaiju and in its sight, for at least a second, and then alive for `8`: `25` points, once in `60` seconds. That is under a third of a machine gun, so nobody can live off it.
+- **Decision, the lure.** The computer's kaiju goes for them for `10` seconds, or until it has struck at them once, and takes no notice of any more for `30`. It wants them more than a core, and less than one that is nearly down. While it runs or rests it does not care.
+- **Checked:** Lune tests of the rules and of the kaiju's choice. Not yet seen in Studio.
+- **Hypothesis:** brothers do it at each other, and one keeps the computer's kaiju busy while the other repairs. Measure: `Cheeky` a round, and whether anybody says "distract it". If a city is saved by it over and over, raise `LureRestSeconds` to `45`. If nobody does it twice, it is too dangerous or too hidden: ask which.

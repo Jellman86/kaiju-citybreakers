@@ -1494,6 +1494,61 @@ runTest("a stagger breaks off the answer", function()
 	assert(answer.aimTargetId ~= "cmd:7", "it fired anyway")
 end)
 
+-- Beside a core at full health, with somebody a way off who may have made a fool of it.
+local function besideCore(coreHealth: number, joker: { [string]: any }): any
+	local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 9)
+	local city = makeCity("home", Vector3.new(-60, 15, 0), { coreHealth = coreHealth })
+	local core = {
+		id = "core_home",
+		position = Vector3.new(-60, 15, 0),
+		radius = 22,
+		height = 60,
+		isCore = true,
+		cityId = "home",
+	}
+	local decision
+	for tick = 0, 20 do
+		-- It goes for the core first, and then they start.
+		local isOn = tick >= 10
+		local threat = makeSniper({
+			position = Vector3.new(180, 15, 0),
+			recentlyFiredAtKaiju = false,
+			pull = if isOn then joker.pull else nil,
+		});
+		(mind :: any)._cityStage = "Core"
+		decision = mind:Step(makeBaseObs({
+			now = 20 + tick * 0.5,
+			dt = 0.5,
+			commanderCount = 1,
+			cities = { city },
+			buildings = { core },
+			threats = { threat },
+			cooldowns = {
+				smashReadyAt = 0,
+				specialReadyAt = 900,
+				chargeReadyAt = 900,
+				powerReadyAt = 900,
+				commanderReadyAt = joker.readyAt or 0,
+			},
+		}))
+		assertDecisionValid(decision, "teased")
+	end
+	return decision
+end
+
+runTest("it leaves a core for a commander who makes a fool of it, and for no other", function()
+	local pull = 145
+	local ignored = besideCore(600, {})
+	assert(ignored.focusKind == "Core", `it wants {ignored.focusKind}`)
+	local lured = besideCore(600, { pull = pull })
+	assert(lured.focusId == "cmd:7", tostring(lured.focusId))
+	assert(lured.action == "Move" and lured.moveDirection.X > 0.7, lured.action)
+	local rested = besideCore(600, { pull = pull, readyAt = 900 })
+	assert(rested.focusId == "cmd:7", "it can walk up to them before it may hit them again")
+	local busy = besideCore(100, { pull = pull })
+	assert(busy.focusKind == "Core", "a core that is nearly down comes first")
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

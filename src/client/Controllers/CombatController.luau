@@ -31,6 +31,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
 local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local InputKind = require(script.Parent.Parent.InputKind)
+local InteractController = require(script.Parent.InteractController)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
@@ -52,6 +53,8 @@ local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SprintRules = require(ReplicatedStorage.Shared.SprintRules)
+local TauntRules = require(ReplicatedStorage.Shared.TauntRules)
+local TauntVisual = require(script.Parent.Parent.Effects.TauntVisual)
 local StarVisual = require(script.Parent.Parent.Effects.StarVisual)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
@@ -182,6 +185,9 @@ function CombatController.new(
 	self._predictedSmash = nil :: number?
 	-- The roar it has drawn already, before the server has said anything about it.
 	self._predictedRoar = nil :: number?
+	-- A commander's taunt: until when it waits for them to stand, and since when they do.
+	self._tauntWishUntil = 0
+	self._stillSince = nil :: number?
 	-- Which fist is next, and whether it is on its way down with both.
 	self._chain = BlowRules.New()
 	self._isSlamming = false
@@ -440,6 +446,7 @@ function CombatController:_fire()
 	end
 	self._usedAt.fire = now
 	self._aimController:FaceFor(1.4)
+	TauntVisual.Cut(player.Character)
 	HeldWeapon.Fire(player)
 	self._abilityRequestRemote:FireServer({
 		abilityId = "humanFire",
@@ -511,6 +518,50 @@ function CombatController:_nextWeapon()
 			weapon = weapon.id,
 		})
 	end
+end
+
+-- Whether they stand on their own two feet and do nothing with them.
+local function isStill(): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return humanoid ~= nil
+		and humanoid.Health > 0
+		and humanoid.MoveDirection.Magnitude < 0.1
+		and root ~= nil
+		and root:IsA("BasePart")
+		and root.AssemblyLinearVelocity.Magnitude < TauntRules.StandSpeed
+end
+
+-- Makes fun of the kaiju as soon as they stand still. The server picks what they do, and
+-- everybody sees it at the same time (TauntVisual).
+function CombatController:_taunt(pad: ActionPad.Pad)
+	local now = os.clock()
+	local still = isStill()
+	self._stillSince = if still then self._stillSince or now else nil
+	local since = self._stillSince
+	local isRested = now - (self._usedAt.taunt or -math.huge) >= TauntRules.RestSeconds
+	if still and isRested and now < self._tauntWishUntil then
+		self._tauntWishUntil = 0
+		self._usedAt.taunt = now
+		self._abilityRequestRemote:FireServer({
+			abilityId = TauntRules.Ability,
+			sequence = self:_nextSequence(),
+		})
+		isRested = false
+	end
+	-- A thumb has enough to do: there it is only a button while nothing else is going on.
+	pad:SetEnabled(
+		"taunt",
+		InputKind.Get() ~= Enum.PreferredInput.Touch
+			or (
+				isRested
+				and since ~= nil
+				and now - since >= TauntRules.StillSeconds
+				and not pad:IsDown("fire")
+				and not InteractController.IsPrompting()
+			)
+	)
 end
 
 -- Kaiju -------------------------------------------------------------------
@@ -1346,6 +1397,7 @@ function CombatController:_step(dt: number)
 			self:_fire()
 		end
 		self:_guideRocket()
+		self:_taunt(pad)
 		pad:SetWait("fire", if self:GetWeaponWait() > 0.5 then (self:GetWeaponWait()) else 0)
 		return
 	end
@@ -1441,10 +1493,21 @@ function CombatController:_bind()
 				id = "weapon",
 				label = "SWAP",
 				keys = { KEY.Q },
-				pad = { KEY.ButtonR1, KEY.DPadLeft },
+				pad = { KEY.ButtonR1 },
 				color = color.Move,
 				pressed = function()
 					self:_nextWeapon()
+				end,
+			},
+			{
+				id = "taunt",
+				label = "TAUNT",
+				keys = { KEY.T },
+				pad = { KEY.DPadLeft },
+				color = color.Help,
+				aside = true,
+				pressed = function()
+					self._tauntWishUntil = os.clock() + TauntRules.WishSeconds
 				end,
 			},
 		})
@@ -1582,6 +1645,8 @@ end
 function CombatController:_unbind()
 	self._predictedSmash = nil
 	self._predictedRoar = nil
+	self._tauntWishUntil = 0
+	self._stillSince = nil
 	self._whenDown = nil
 	self._isSlamming = false
 	self._leap:Reset()

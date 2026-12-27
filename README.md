@@ -74,7 +74,8 @@ On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, P
 | Kaiju Pick evolution | `1`, `2`, `3` | D-pad left, down, right | Tap card |
 | Commander Fire (on foot, vehicle, or gun) | Left click or `F` | `RT` / `R2` | `FIRE` |
 | Commander Careful aim (on foot) | Hold right click | Hold `LT` / `L2` | Drag view |
-| Commander Swap weapon | `Q` | `RB` / `R1` or D-pad left | `SWAP` |
+| Commander Swap weapon | `Q` | `RB` / `R1` | `SWAP` |
+| Commander Taunt (on foot, standing still) | `T` | D-pad left | `TAUNT`, while standing still |
 | Commander Jetpack | Hold `Space` | Hold `A` / `Cross` | Hold jump button |
 | Commander Build a gun | `1` to `4` pick, click or `Enter` place, `X` or right click cancel | D-pad right cycle, `RT` / `R2` place, `B` / `Circle` cancel | Build tray, `PLACE` / `CANCEL` |
 | Commander Unit order (Attack / Guard) | `G` | D-pad down | On-screen order button |
