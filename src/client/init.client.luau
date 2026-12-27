@@ -32,6 +32,8 @@ local EnemyEffectsController = require(script.Controllers.EnemyEffectsController
 local EvacuationController = require(script.Controllers.EvacuationController)
 local EvolutionController = require(script.Controllers.EvolutionController)
 local FlockController = require(script.Controllers.FlockController)
+local FlightController = require(script.Controllers.FlightController)
+local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
 local FloodController = require(script.Controllers.FloodController)
 local MoonController = require(script.Controllers.MoonController)
 local ClimbController = require(script.Controllers.ClimbController)
@@ -113,6 +115,7 @@ local watchRemote = remotes:WaitForChild("WatchBattle") :: RemoteEvent
 local weakSpotRemote = remotes:WaitForChild("WeakSpot") :: RemoteEvent
 local floodRemote = remotes:WaitForChild("Flood") :: RemoteEvent
 local grabWriggleRemote = remotes:WaitForChild(GrabRules.RemoteName) :: RemoteEvent
+local flightRemote = remotes:WaitForChild(FlightRules.RemoteName) :: RemoteEvent
 local climbRemote = remotes:WaitForChild(ClimbRules.RemoteName) :: RemoteEvent
 
 local roundController = RoundController.new(roundStateRemote)
@@ -167,6 +170,7 @@ local kaijuIntelController = KaijuIntelController.new(roundController)
 local grabController =
 	GrabController.new(grabWriggleRemote, abilityResultRemote, kaijuIntelController)
 local climbController = ClimbController.new(climbRemote, kaijuIntelController)
+local flightController = FlightController.new(flightRemote, climbController, kaijuIntelController)
 local mobilityVehicleController =
 	MobilityVehicleController.new(mobilityControlRemote, kaijuIntelController)
 local coreShieldController = CoreShieldController.new(roundController, kaijuIntelController)
@@ -257,6 +261,7 @@ vehicleController:Start()
 kaijuIntelController:Start()
 grabController:Start()
 climbController:Start()
+flightController:Start()
 coreShieldController:Start()
 unitShopController:Start()
 weakSpotController:Start()

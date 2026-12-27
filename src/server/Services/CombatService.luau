@@ -3963,8 +3963,9 @@ function CombatService:_applyContactDamage()
 				or seen[humanPlayer]
 				or not PlayerRole.IsHuman(humanPlayer)
 				or humanoid.Health <= 0
-				-- Its feet do not get anybody who is on its back.
+				-- Its feet do not get anybody who is on its back, or flying past it.
 				or ClimbRules.IsOn(humanCharacter)
+				or humanCharacter:GetAttribute(LaunchRules.FlungAttribute) ~= nil
 			then
 				continue
 			end
@@ -3992,7 +3993,13 @@ function CombatService:_applyContactDamage()
 			end
 
 			local humanRoot = humanCharacter:FindFirstChild("HumanoidRootPart")
-			if humanRoot and humanRoot:IsA("BasePart") and humanoid.Health > 0 then
+			if
+				humanRoot
+				and humanRoot:IsA("BasePart")
+				and humanoid.Health > 0
+				-- As good as knocked out, and on their way (Launch).
+				and humanCharacter:GetAttribute(LaunchRules.FlungAttribute) == nil
+			then
 				local away = humanRoot.Position - rootPart.Position
 				local horizontalAway = Vector3.new(away.X, 0, away.Z)
 				if horizontalAway.Magnitude < 0.01 then

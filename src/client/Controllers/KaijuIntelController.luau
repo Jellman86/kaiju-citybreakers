@@ -728,6 +728,11 @@ function KaijuIntelController:Climbed(name: string)
 	end
 end
 
+-- Knocked out, and on its back after all (FlightController).
+function KaijuIntelController:Saved()
+	self:_say("SAVED! YOU GRABBED ITS BACK!", GREEN, RANK.Urgent)
+end
+
 -- Its young have come on ahead of it, into this player's own city (EarlyRaid).
 function KaijuIntelController:_warnRaid()
 	local began = player:GetAttribute(EarlyRaid.Attribute)

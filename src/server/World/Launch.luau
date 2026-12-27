@@ -3,10 +3,13 @@
 -- Hurts a commander and, if the blow was big enough, sends them flying. The server
 -- alone decides who is thrown and how hard. A knocked-out body belongs to it, so it
 -- throws that one itself. A living one is moved by its owner's device, which is told
--- how; a device that ignores it gains nothing but staying where the kaiju is.
+-- how; a device that ignores it gains nothing but staying where the kaiju is. In the air
+-- both can steer, and a few who are knocked out may still save themselves (Flights).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
+local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local Flights = require(script.Parent.Flights)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
@@ -103,9 +106,22 @@ local function towardsRoom(character: Model, at: Vector3, velocity: Vector3): Ve
 	return best
 end
 
-local function fling(character: Model, humanoid: Humanoid, from: Vector3, velocity: Vector3)
-	throws[character] = (throws[character] or 0) + 1
+-- `breaks` is for somebody with a chance to save themselves: what their humanoid was set to
+-- do when it dies, before the blow.
+local function fling(
+	character: Model,
+	humanoid: Humanoid,
+	from: Vector3,
+	velocity: Vector3,
+	breaks: boolean?
+)
+	local turn = (throws[character] or 0) + 1
+	throws[character] = turn
+	-- An older flight ends here, and any chance it had with it.
+	Flights.Drop(character)
 	character:SetAttribute(LaunchRules.TumbleAttribute, nil)
+	-- Before the flight itself, which is what every device waits for.
+	character:SetAttribute(FlightRules.Attribute.Chance, if breaks ~= nil then true else nil)
 	character:SetAttribute(LaunchRules.FlungAttribute, from)
 	humanoid.Sit = false
 	task.spawn(function()
@@ -118,11 +134,20 @@ local function fling(character: Model, humanoid: Humanoid, from: Vector3, veloci
 		if middle and middle:CanSetNetworkOwnership() then
 			middle:SetNetworkOwner(nil)
 		end
+		if throws[character] ~= turn then
+			return
+		elseif middle then
+			Flights.Begin(character, humanoid, middle, breaks)
+		end
 		BodyThrow.Send(character, velocity)
 		local startedAt = os.clock()
 		local stillFor = 0
 		while character.Parent and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
 			local waited = task.wait(LOOK_SECONDS)
+			-- Thrown again, or holding on to something.
+			if throws[character] ~= turn then
+				return
+			end
 			local body = BodyThrow.Middle(character)
 			if not body then
 				break
@@ -134,10 +159,59 @@ local function fling(character: Model, humanoid: Humanoid, from: Vector3, veloci
 				break
 			end
 		end
+		if throws[character] ~= turn then
+			return
+		end
+		Flights.GiveUp(character)
 		if character.Parent then
 			character:SetAttribute(LaunchRules.GoneAttribute, true)
 		end
 	end)
+end
+
+-- As good as knocked out. They hang on to a sliver of health while they are in the air, and
+-- lose that as well unless they get hold of the kaiju's back.
+local function dangle(
+	character: Model,
+	humanoid: Humanoid,
+	from: Vector3,
+	velocity: Vector3,
+	breaks: boolean
+)
+	humanoid.Health = math.min(humanoid.Health, FlightRules.SpareHealth)
+	local shield = Instance.new("ForceField")
+	shield.Name = "FlightShield"
+	shield.Visible = false
+	shield.Parent = character
+	task.delay(FlightRules.ShieldSeconds, shield.Destroy, shield)
+	-- The server has the body from here on, and its humanoid must not try to stand. It takes
+	-- all of it, before the limbs come loose.
+	for _, part in BodyThrow.Parts(character) do
+		if part.AssemblyRootPart == part and part:CanSetNetworkOwnership() then
+			part:SetNetworkOwner(nil)
+		end
+	end
+	humanoid.PlatformStand = true
+	setLimp(character, true)
+	fling(character, humanoid, from, velocity, breaks)
+end
+
+-- Somebody in the air has got hold of something: they are upright again, and if they were
+-- as good as knocked out, they are not any more.
+function Launch.Steady(character: Model)
+	throws[character] = (throws[character] or 0) + 1
+	local chance = Flights.Drop(character)
+	setLimp(character, false)
+	character:SetAttribute(LaunchRules.TumbleAttribute, nil)
+	character:SetAttribute(LaunchRules.FlungAttribute, nil)
+	character:SetAttribute(FlightRules.Attribute.Chance, nil)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and chance then
+		humanoid.PlatformStand = false
+		humanoid.BreakJointsOnDeath = chance.breaks
+		humanoid.Health = math.max(humanoid.Health, humanoid.MaxHealth * FlightRules.SavedShare)
+		character:SetAttribute(FlightRules.Attribute.Saved, workspace:GetServerTimeNow())
+	end
 end
 
 -- One blow from the kaiju to a commander. Says whether it did anything.
@@ -164,6 +238,13 @@ function Launch.Strike(
 	end
 	if not isNobodys then
 		character:SetAttribute(RampageRules.StruckAttribute, workspace:GetServerTimeNow())
+	end
+	local plan = if free and damage >= before
+		then Flights.Plan(character, humanoid, kind, at)
+		else nil
+	if plan then
+		dangle(character, humanoid, at, plan.velocity, breaks)
+		return true
 	end
 	humanoid:TakeDamage(damage)
 	local knockedOut = humanoid.Health <= 0

@@ -14,8 +14,7 @@ function FreeBody.Is(character: Model, root: BasePart): boolean
 	return not root.Anchored
 		and not GrabTarget.IsTaken(character)
 		and not ClimbRules.IsOn(character)
-		and character:GetAttribute(LaunchRules.TumbleAttribute) == nil
-		and character:GetAttribute(LaunchRules.FlungAttribute) == nil
+		and not LaunchRules.IsFlying(character)
 end
 
 return table.freeze(FreeBody)

@@ -13,6 +13,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -372,6 +373,9 @@ function AimController:_updateFacing(deltaTime: number)
 		if humanoid.AutoRotate then
 			humanoid.AutoRotate = false
 		end
+	elseif LaunchRules.IsFlying(player.Character) then
+		-- Head over heels: turning it now would only make it twitch.
+		humanoid.AutoRotate = false
 	elseif self._braced or os.clock() < self._faceUntil or usesCameraFacing() then
 		if humanoid.AutoRotate then
 			humanoid.AutoRotate = false

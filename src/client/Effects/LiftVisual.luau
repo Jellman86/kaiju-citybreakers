@@ -187,7 +187,7 @@ local function carry(field: LiftField.Field, elapsed: number, floor: number?): n
 		or root.Anchored
 		or not humanoid
 		or humanoid.Health <= 0
-		or character:GetAttribute(LaunchRules.TumbleAttribute) ~= nil
+		or LaunchRules.IsFlying(character)
 	then
 		return floor
 	end

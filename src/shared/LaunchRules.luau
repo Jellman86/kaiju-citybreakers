@@ -14,6 +14,15 @@ LaunchRules.FlungAttribute = "FlungFrom"
 -- On the same body, once it has come to rest and should be seen no more.
 LaunchRules.GoneAttribute = "FlungGone"
 
+-- Either of the two, so nothing else may move or turn it.
+function LaunchRules.IsFlying(character: Instance?): boolean
+	return character ~= nil
+		and (
+			character:GetAttribute(LaunchRules.TumbleAttribute) ~= nil
+			or character:GetAttribute(LaunchRules.FlungAttribute) ~= nil
+		)
+end
+
 -- Nothing is ever thrown faster than this, whatever the numbers below say.
 LaunchRules.MaximumSpeed = 200
 
