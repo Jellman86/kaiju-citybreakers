@@ -90,7 +90,8 @@ test("anything but a plain fist does more to a core, and never more than all", f
 		local other = CoreShield.OtherShare(share)
 		assert(other >= share and other <= 1, `{cores} cores: {other}`)
 	end
-	assert(CoreShield.OtherShare(CoreShield.DamageShare(1, 1)) > 0.6, "no better than a fist")
+	local least = CoreShield.DamageShare(1, 1)
+	assert(CoreShield.OtherShare(least) > least * 1.6, "no better than a fist")
 end)
 
 print(`{passed} passed, {failed} failed`)

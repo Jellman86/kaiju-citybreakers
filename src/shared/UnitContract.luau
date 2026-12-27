@@ -81,7 +81,7 @@ UnitContract.ConsoleGrace = 14
 
 UnitContract.MaxTier = 3
 UnitContract.Capacity = table.freeze({ 3, 5, 7 })
-UnitContract.UpgradeCost = table.freeze({ [2] = 200, [3] = 350 })
+UnitContract.UpgradeCost = table.freeze({ [2] = 160, [3] = 280 })
 -- What it costs to build units from the ruins of a fallen factory. The kaiju has
 -- still taken the tiers, the orders and the time.
 UnitContract.DepotCost = 200
@@ -158,7 +158,7 @@ UnitContract.Units = table.freeze({
 		role = "Slow, tough, hits hard. You can drive it",
 		archetype = "Tank",
 		tier = 3,
-		cost = 260,
+		cost = 210,
 		limit = 1,
 		health = 420,
 		speed = 26,

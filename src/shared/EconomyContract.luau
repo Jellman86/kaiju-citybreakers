@@ -36,7 +36,7 @@ EconomyContract.TurretPlaceCost = table.freeze({
 	MachineGun = 80,
 	Minigun = 120,
 	Cannon = 150,
-	Rocket = 200,
+	Rocket = 170,
 })
 
 -- By kind, or nobody would better a cheap gun: five new machine guns did twice as much
@@ -45,7 +45,7 @@ EconomyContract.TurretUpgradeCost = table.freeze({
 	MachineGun = table.freeze({ [2] = 60, [3] = 100 }),
 	Minigun = table.freeze({ [2] = 90, [3] = 150 }),
 	Cannon = table.freeze({ [2] = 110, [3] = 190 }),
-	Rocket = table.freeze({ [2] = 150, [3] = 250 }),
+	Rocket = table.freeze({ [2] = 130, [3] = 210 }),
 })
 
 -- For every commander whose city falls, to start again with in the next one.

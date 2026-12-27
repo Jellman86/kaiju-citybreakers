@@ -102,7 +102,7 @@ test("a kaiju is a good deal bigger, and twice as tough, as in version 36", func
 		assert(KaijuForm.Get(id, 0).scale >= 1.25 * 1.25, id)
 	end
 	assert(config.Round.KaijuHealthBase == 5250 * 2)
-	assert(config.Round.KaijuHealthPerExtraCity == 1000 * 2)
+	assert(config.Round.KaijuHealthPerExtraCity == 1000 * 3)
 end)
 
 print(`{passed} passed, {failed} failed`)

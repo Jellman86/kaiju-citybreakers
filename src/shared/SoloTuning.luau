@@ -11,11 +11,12 @@ SoloTuning.First = -1
 SoloTuning.Easiest = -4
 SoloTuning.Hardest = 3
 
--- Four commanders with four cities' guns are what a kaiju's health is made for. Alone against
--- the computer's there is less of everything to bring it down with.
-local KAIJU_HEALTH_SHARE = 0.8
-local KAIJU_HEALTH_STEP = 0.045
-local CITY_DAMAGE_STEP = 0.09
+-- A little over what it has against one person, because the computer plays it more gently than
+-- a person would (Config.AiKaiju.SoloDifficultyScale). A step is what a round won or lost
+-- changes, and wide enough that three or four rounds find a fair fight (tools/balance).
+local KAIJU_HEALTH_SHARE = 1.1
+local KAIJU_HEALTH_STEP = 0.06
+local CITY_DAMAGE_STEP = 0.12
 local HEAD_START_STEP = 12
 local RAID_SECONDS = 120
 local RAID_STEP = 15

@@ -1,0 +1,202 @@
+--!strict
+
+-- What the simulation needs to know about the maps, read from the real world plan: how far
+-- it is from each lair to food and from there to a city, what a town feeds, what stands in a
+-- city, and how many of its guns reach its core and its power station.
+-- Run on its own it prints the table: qcheck.sh lune tools/balance/world.luau
+
+local load = require("./shared")
+
+local WorldPlan = load("WorldPlan")
+local TurretDefinitions = load("TurretDefinitions")
+local World = {}
+
+export type City = {
+	id: string,
+	region: string,
+	radius: number,
+	buildings: number,
+	-- Buildings by what they can take.
+	byHealth: { [number]: number },
+	energy: number,
+	guns: { string },
+	-- Of the guns that come with it (without the guards): how many of them reach the core and
+	-- the station from where they stand, by tier.
+	reachCore: { number },
+	reachStation: { number },
+	coreToStation: number,
+}
+export type Region = {
+	id: string,
+	cities: { City },
+	-- Averages over its towns and cities, in studs.
+	lairToTown: number,
+	townToTown: number,
+	townToCity: number,
+	cityToCity: number,
+	townEnergy: number,
+	townBuildings: number,
+	towns: number,
+}
+
+local function flat(a: any, b: any): number
+	return math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
+end
+
+local function average(list: { number }): number
+	local sum = 0
+	for _, value in list do
+		sum += value
+	end
+	return if #list > 0 then sum / #list else 0
+end
+
+function World.Read(): { [string]: Region }
+	local plan = WorldPlan.Get()
+	local regions = {} :: { [string]: Region }
+	for _, region in WorldPlan.Regions do
+		local cities = {} :: { City }
+		local centers, towns = {} :: { any }, {} :: { any }
+		for index, city in plan.cities do
+			if city.region ~= region.id then
+				continue
+			end
+			-- As LivingWorldService deals them out.
+			local kinds = { "Cannon", if index % 2 == 0 then "Minigun" else "MachineGun", "Rocket" }
+			local guns, reachCore, reachStation = {}, { 0, 0, 0 }, { 0, 0, 0 }
+			for site, frame in city.turretSites do
+				local kind = kinds[(site - 1) % #kinds + 1]
+				table.insert(guns, kind)
+				for tier = 1, 3 do
+					local range = TurretDefinitions.Get(kind, tier).Range
+					if flat(frame.Position, city.corePosition) <= range then
+						reachCore[tier] += 1
+					end
+					if flat(frame.Position, city.power.Position) <= range then
+						reachStation[tier] += 1
+					end
+				end
+			end
+			local count, energy, byHealth = 0, 0, {} :: { [number]: number }
+			for _, building in plan.buildings do
+				if building.cityId == city.cityId then
+					count += 1
+					energy += building.energy
+					byHealth[building.health] = (byHealth[building.health] or 0) + 1
+				end
+			end
+			table.insert(centers, city.center)
+			table.insert(cities, {
+				id = city.cityId,
+				region = region.id,
+				radius = city.radius,
+				buildings = count,
+				byHealth = byHealth,
+				energy = energy,
+				guns = guns,
+				reachCore = reachCore,
+				reachStation = reachStation,
+				coreToStation = flat(city.corePosition, city.power.Position),
+			})
+		end
+		local energies, sizes = {} :: { number }, {} :: { number }
+		for _, town in plan.towns do
+			if WorldPlan.RegionAt(town.center.X).id ~= region.id then
+				continue
+			end
+			table.insert(towns, town.center)
+			local energy, count = 0, 0
+			for _, building in plan.buildings do
+				if building.cityId == town.cityId then
+					energy += building.energy
+					count += 1
+				end
+			end
+			table.insert(energies, energy)
+			table.insert(sizes, count)
+		end
+		local fromLair, between, toCity, apart = {}, {}, {}, {}
+		for id in WorldPlan.Lairs :: any do
+			local spawn = WorldPlan.KaijuSpawn(id).Position
+			if WorldPlan.RegionAt(spawn.X).id == region.id then
+				local nearest = math.huge
+				for _, town in towns do
+					nearest = math.min(nearest, flat(spawn, town))
+				end
+				table.insert(fromLair, nearest)
+			end
+		end
+		for index, town in towns do
+			local nearest = math.huge
+			for other, position in towns do
+				if other ~= index then
+					nearest = math.min(nearest, flat(town, position))
+				end
+			end
+			table.insert(between, nearest)
+			for _, center in centers do
+				table.insert(toCity, flat(town, center))
+			end
+		end
+		for index, center in centers do
+			for other, position in centers do
+				if other ~= index then
+					table.insert(apart, flat(center, position))
+				end
+			end
+		end
+		regions[region.id] = {
+			id = region.id,
+			cities = cities,
+			lairToTown = average(fromLair),
+			townToTown = average(between),
+			townToCity = average(toCity),
+			cityToCity = average(apart),
+			townEnergy = average(energies),
+			townBuildings = average(sizes),
+			towns = #towns,
+		}
+	end
+	return regions
+end
+
+function World.Print()
+	print("\n== THE MAPS (from WorldPlan)")
+	for _, id in { "island", "deep", "moon" } do
+		local region = World.Read()[id]
+		print(
+			string.format(
+				"%s: %d towns of %.0f buildings and %.0f energy; studs lair-town %.0f, town-town %.0f, town-city %.0f, city-city %.0f",
+				id,
+				region.towns,
+				region.townBuildings,
+				region.townEnergy,
+				region.lairToTown,
+				region.townToTown,
+				region.townToCity,
+				region.cityToCity
+			)
+		)
+		for _, city in region.cities do
+			local health = {} :: { string }
+			for _, amount in { 3, 6, 12, 20, 30 } do
+				table.insert(health, `{city.byHealth[amount] or 0}x{amount}`)
+			end
+			print(
+				string.format(
+					"  %-14s radius %3.0f  %3d buildings (%s)  %d guns; reach core %s, station %s of tiers 1/2/3; core-station %.0f",
+					city.id,
+					city.radius,
+					city.buildings,
+					table.concat(health, " "),
+					#city.guns,
+					table.concat(city.reachCore :: any, "/"),
+					table.concat(city.reachStation :: any, "/"),
+					city.coreToStation
+				)
+			)
+		end
+	end
+end
+
+return table.freeze(World)

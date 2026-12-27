@@ -921,3 +921,46 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Decision, once in each life,** and not in the `12` seconds after a climb. A kaiju that sprints gets out from under them, and it can shake them off as it can anybody.
 - **Hypothesis:** being knocked out beside the kaiju becomes something to try for. Measure: of the knock-outs that leave a chance, the share that end on its back. Under one in ten, widen `Reach` or say it better; over half, raise `Miss`.
 - **Hypothesis:** the player who is the kaiju laughs and does not feel robbed. Measure: ask after a round, and compare commanders beaten in each round before and after. If those fall by more than a quarter, give the chance to every second knock-out only.
+## 2026-12-27 — The numbers, played on paper
+
+- **Basis:** a simulation, not people. `tools/balance/` loads the game's own numbers and plays whole rounds second by second. **n = 0 people.** Each line below is 160 or more rounds on paper, built on commit `d0a0b05`. What the guns, units and kaiju do comes from the code. What people do is guessed: how often they hit, how fast they buy, when a kaiju backs off. Against the three rounds measured in Studio with a commander who does nothing, the core falls within 40 s on Storm Island, 90 s in The Deep and 15 s on The Moon.
+- **Everything here is a hypothesis**, and every number is provisional. Two runs of the same numbers can be 4 points apart, so the last three rows of the first table say nothing changed.
+
+| Who wins (the kaiju's share) | Before | After | With every guess up to a quarter out, after | How sure |
+| --- | --- | --- | --- | --- |
+| Lone kaiju, first round | 97% | 92% | 71 to 100% | Fair: easy at first, by how much is not known |
+| Lone kaiju, after four wins | 90% | 60% | not tried | Fair |
+| Lone commander, first round | 25% | 33% | 8 to 58% | Low: it hangs on how well a child shoots |
+| Lone commander, after two wins | 45% | 58% | not tried | Low |
+| One against one | 97% | 95% | 85 to 100% | Fair: the kaiju is ahead whatever is guessed |
+| One against two | 71% | 75% | 48 to 92% | Low |
+| One against four | 27% | 29% | 8 to 54% | Low |
+
+The four kaiju came closer together. Between the best and the worst, against four commanders: 1 to 96% before, 10 to 59% after. For a lone commander's opponent: 6 to 69% before, 19 to 49% after.
+
+| What | Before | After | Why |
+| --- | --- | --- | --- |
+| Perigon's landing, on a building (`MoonRules.Landing.damage`) | 190 | 30 | One landing broke a power station (90) and two broke a core (170). Every other blow does 5 to 22. It looks left over from a test. |
+| Tecton's fists (`KaijuRoster`) | 1.25 | 1.12 | The toughest kaiju also broke a core half as fast again as Brontide. |
+| The beam (`BeamDamage`) | 2 | 2.3 | Brontide and Maelgrim, who have it, were the weakest two. |
+| Kaiju health for each city after the first | 2,000 | 3,000 | Against four it was driven off before it could finish. |
+| Healing for a fallen core | 22% | 17% | A kaiju with three cities to break got about a third of its health back at each, with the station. |
+| What the computer's cities do to a lone kaiju (`SoloAiDamageScale`) | 2 | 3 | See the hypothesis of the critic's section above: over 85% goes up. It has more health too, so it lasts a fifth less long, and not a third. |
+| What one level changes in that (`SoloTuning`) | 9% | 12% | Nine rounds in ten were won at the hardest level. |
+| The computer's kaiju for a lone commander: health | 80% | 110% | Without Perigon's landing the commander nearly always won. |
+| What one level changes in that | 4.5% | 6% | So that the easiest level is as easy as it was. |
+| The same kaiju's pace (`SoloDifficultyScale`) | 0.78 | 0.9 | As above. Two commanders get 0.94. |
+| What one core feels of a fist, and two (`CoreShield`) | 0.4, 0.6 | 0.32, 0.55 | A game of two was over four minutes in. |
+| The least a repair mends there | 0.5 | 0.4 | Goes with it, or repairs would be worth more than in a full game. |
+| Rockets: to place, second and third tier | 200, 150, 250 | 170, 130, 210 | Dearest for what they do at every tier: 10.5 points for a point of damage a second against 3.8 for a machine gun. Now 8.9. |
+| Siege tank | 260 | 210 | It took 810 points to get the first one, and its crew does what a 450-point cannon does. Now 650. |
+| Factory, second and third tier | 200, 350 | 160, 280 | As above. |
+
+- **More than a quarter, on purpose:** Perigon's landing, the kaiju's health for each further city (18% more in all against four), and the numbers for playing alone. In smaller steps they changed nothing that showed.
+- **Tried and left alone:** paying commanders less for each hit, more points to start with, and a first evolution that takes a quarter more. None of them moved who wins. Commanders run out of time to buy things, not out of points.
+- **Not solved: one against one.** The kaiju is at the city after a minute and a half and has won after four and a half. A third less health for it brings that to 85%, growing up half as fast to 74%, and a core that feels a quarter of each blow to 62%. All three together go against what the owner asked for, so they are the owner's to decide (`tools/balance/tries.luau`).
+- **Hypothesis:** a lone kaiju wins most first rounds, and an even share once the levels have settled. Measure: wins by `SoloLevel` over the first 50 rounds alone. Over `85%` at level 1 and up, go to `3.5`; under `50%` at the first level, back to `2.5`.
+- **Hypothesis:** a lone commander wins a little more than half. Measure: the same. Under `45%` at the first level, take the computer's kaiju back to `0.95` health; over `75%`, up to `1.2`.
+- **Hypothesis:** Perigon is as good as the others and no better. Measure: wins by kaiju in rounds with people on both sides, at least 20 each. More than 15 points above the rest, look at how early it arrives and not at its blows; more than 15 below, `40` for the landing.
+- **Hypothesis:** in one against one the kaiju nearly always wins. Measure: the owner's next ten rounds of it. If the commander takes four or more, the simulation is wrong about it and nothing needs to change.
+- **Hypothesis:** rockets and siege tanks get bought. Measure: ask what people bought and why. If nobody has a siege tank by the end of a ten-minute round, give its crew more to do before it is made cheaper again.
