@@ -19,17 +19,26 @@ local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local MinePlacement = require(ReplicatedStorage.Shared.MinePlacement)
+local MineRules = require(ReplicatedStorage.Shared.MineRules)
+local MineShape = require(ReplicatedStorage.Shared.World.MineShape)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local player = Players.LocalPlayer
 
 local C, Face = Look.Color, Look.Face
-local POINTS_WIDTH, SLOT_WIDTH, SLOT_HEIGHT = 112, 86, 90
+-- Five of them and the purse are as wide as four used to be, which is all the room there is
+-- between the stick and the fire button of a phone.
+local POINTS_WIDTH, SLOT_WIDTH, SLOT_HEIGHT, GAP = 96, 72, 90, 6
 
 local ARCHETYPES = {
 	"MachineGun",
 	"Minigun",
 	"Cannon",
 	"Rocket",
+	MineRules.Archetype,
 }
 
 local KEY = Enum.KeyCode
@@ -38,6 +47,7 @@ local SLOT_KEYS = {
 	Enum.KeyCode.Two,
 	Enum.KeyCode.Three,
 	Enum.KeyCode.Four,
+	Enum.KeyCode.Five,
 }
 
 type Slot = {
@@ -79,17 +89,84 @@ function BuildController.new(
 	return self
 end
 
+local function costOf(archetype: string): number?
+	return if archetype == MineRules.Archetype
+		then MineRules.Cost
+		else EconomyContract.GetPlacementCost(archetype)
+end
+
+local function nameOf(archetype: string): string
+	return if archetype == MineRules.Archetype
+		then "MINE"
+		else string.upper(TurretContract.Label(archetype))
+end
+
+-- How far it reaches: a gun's shots, or a mine, which has to be trodden on.
+local function rangeOf(archetype: string): number?
+	if archetype == MineRules.Archetype then
+		return MineRules.ReachOf(KaijuForm.Of(KaijuLocator.Character()).scale)
+	end
+	local profile = TurretDefinitions.Get(archetype)
+	return if profile then profile.Range else nil
+end
+
+-- There is no picture of a mine on the sheet, so this is the thing itself from above.
+local function drawMine(parent: GuiObject): ImageLabel
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.Size = UDim2.fromOffset(52, 52)
+	icon.Parent = parent
+	local function disc(across: number, color: Color3, layer: number): Frame
+		local frame = Instance.new("Frame")
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.fromScale(0.5, 0.5)
+		frame.Size = UDim2.fromOffset(across, across)
+		frame.BackgroundColor3 = color
+		frame.BorderSizePixel = 0
+		frame.ZIndex = layer
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = frame
+		frame.Parent = icon
+		return frame
+	end
+	disc(44, C.Ink, 1)
+	for index = 1, 3 do
+		local arm = Instance.new("Frame")
+		arm.AnchorPoint = Vector2.new(0.5, 0.5)
+		arm.Position = UDim2.fromScale(0.5, 0.5)
+		arm.Size = UDim2.fromOffset(36, 5)
+		arm.Rotation = index * 60
+		arm.BackgroundColor3 = C.Bone
+		arm.BorderSizePixel = 0
+		arm.ZIndex = 2
+		arm.Parent = icon
+	end
+	disc(22, C.Ink, 3)
+	disc(14, C.Red, 4)
+	return icon
+end
+
 -- The very pieces it will be built from, so what you see is what you get.
 local function buildGhost(archetype: string): Model
-	local ghost = Instance.new("Model")
-	ghost.Name = "TurretPlacementGhost"
-	local shape = GunShape.Get(archetype)
-	if shape then
-		GunShape.Place(shape, CFrame.identity, ghost)
+	local ghost: Model
+	if archetype == MineRules.Archetype then
+		local camera = Workspace.CurrentCamera
+		local isDeep = camera ~= nil
+			and WorldPlan.RegionAt(camera.CFrame.Position.X) == WorldPlan.Deep
+		ghost = MineShape.Build(isDeep)
+	else
+		ghost = Instance.new("Model")
+		local shape = GunShape.Get(archetype)
+		if shape then
+			GunShape.Place(shape, CFrame.identity, ghost)
+		end
 	end
+	ghost.Name = "TurretPlacementGhost"
 	ghost.WorldPivot = CFrame.identity
 	for _, part in ghost:GetDescendants() do
-		if part:IsA("SurfaceAppearance") then
+		if part:IsA("SurfaceAppearance") or part:IsA("Light") then
 			part:Destroy()
 		end
 	end
@@ -245,7 +322,7 @@ function BuildController:Start()
 	local tray = Instance.new("Frame")
 	tray.Name = "Tray"
 	tray.AnchorPoint = Vector2.new(0.5, 1)
-	tray.Size = UDim2.fromOffset(POINTS_WIDTH + #ARCHETYPES * (SLOT_WIDTH + 8), SLOT_HEIGHT)
+	tray.Size = UDim2.fromOffset(POINTS_WIDTH + #ARCHETYPES * (SLOT_WIDTH + GAP), SLOT_HEIGHT)
 	tray.BackgroundTransparency = 1
 	tray.Visible = false
 	tray.Parent = gui
@@ -262,15 +339,15 @@ function BuildController:Start()
 	purse.Size = UDim2.fromOffset(POINTS_WIDTH, 62)
 	purse.Parent = tray
 	Look.Dress(purse, "Plate", C.Soot)
-	local coins = Look.Icon(purse, "Money", 34, C.Yellow)
-	coins.Position = UDim2.fromOffset(12, 11)
+	local coins = Look.Icon(purse, "Money", 28, C.Yellow)
+	coins.Position = UDim2.fromOffset(8, 14)
 	local pointsLabel = Instance.new("TextLabel")
 	pointsLabel.Name = "Points"
 	pointsLabel.BackgroundTransparency = 1
-	pointsLabel.Position = UDim2.fromOffset(48, 0)
-	pointsLabel.Size = UDim2.new(1, -56, 1, -5)
+	pointsLabel.Position = UDim2.fromOffset(37, 0)
+	pointsLabel.Size = UDim2.new(1, -42, 1, -5)
 	pointsLabel.FontFace = Face.Plate
-	pointsLabel.TextSize = 26
+	pointsLabel.TextSize = 23
 	pointsLabel.TextColor3 = C.Yellow
 	pointsLabel.Text = "0"
 	pointsLabel.Parent = purse
@@ -281,11 +358,13 @@ function BuildController:Start()
 		button.Name = `Build_{archetype}`
 		button.Text = ""
 		button.Selectable = false
-		button.Position = UDim2.fromOffset(POINTS_WIDTH + 8 + (index - 1) * (SLOT_WIDTH + 8), 0)
+		button.Position = UDim2.fromOffset(POINTS_WIDTH + GAP + (index - 1) * (SLOT_WIDTH + GAP), 0)
 		button.Size = UDim2.fromOffset(SLOT_WIDTH, SLOT_HEIGHT)
 		button.Parent = tray
 		local skin = Look.Dress(button, "Plate", C.Yellow)
-		local icon = Look.Icon(button, archetype, 52, C.Ink)
+		local icon = if archetype == MineRules.Archetype
+			then drawMine(button)
+			else Look.Icon(button, archetype, 52, C.Ink)
 		icon.AnchorPoint = Vector2.new(0.5, 0)
 		icon.Position = UDim2.new(0.5, 0, 0, 9)
 		local price = Instance.new("TextLabel")
@@ -297,7 +376,7 @@ function BuildController:Start()
 		price.FontFace = Face.Plate
 		price.TextSize = 21
 		price.TextColor3 = C.Ink
-		price.Text = tostring(EconomyContract.GetPlacementCost(archetype) or 0)
+		price.Text = tostring(costOf(archetype) or 0)
 		price.Parent = button
 		local cap = Buttons.CreateCap(button, 24, SLOT_KEYS[index])
 		cap.frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -423,7 +502,7 @@ function BuildController:Start()
 		local pts = player:GetAttribute(EconomyContract.PlayerAttribute.DefenderPoints)
 		local balance = if type(pts) == "number" then pts else 0
 		for id, slot in slots do
-			local canPay = balance >= (EconomyContract.GetPlacementCost(id) or 0)
+			local canPay = balance >= (costOf(id) or 0)
 			slot.skin.Tint(
 				if self._selectedArchetype == id
 					then C.Green
@@ -434,7 +513,7 @@ function BuildController:Start()
 			slot.price.TextColor3 = if canPay then C.Ink else C.White
 		end
 		local held = self._selectedArchetype
-		holding.Text = if held then string.upper(TurretContract.Label(held)) else ""
+		holding.Text = if held then nameOf(held) else ""
 
 		placeBar.Visible = self._selectedArchetype ~= nil
 		if not self._selectedArchetype then
@@ -470,9 +549,14 @@ function BuildController:Start()
 		local pos = root.Position + root.CFrame.LookVector * 20
 		if hit then
 			pos = hit.Position
-			local cost = EconomyContract.GetPlacementCost(self._selectedArchetype) or math.huge
+			local cost = costOf(self._selectedArchetype) or math.huge
 			problem = if balance < cost
 				then `NEED {cost - balance} MORE POINTS`
+				elseif self._selectedArchetype == MineRules.Archetype then MinePlacement.Problem(
+					player,
+					character,
+					hit
+				)
 				else TurretPlacementRules.Problem(player, character, hit, filter)
 		end
 		local valid = problem == nil
@@ -496,13 +580,13 @@ function BuildController:Start()
 			look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
 			self._ghost:PivotTo(CFrame.lookAt(pos, pos + look))
 		end
-		local profile = TurretDefinitions.Get(self._selectedArchetype)
-		if self._rangeRing and profile then
+		local range = rangeOf(self._selectedArchetype)
+		if self._rangeRing and range then
 			local ring = self._rangeRing:FindFirstChild("Ring")
 			if ring and ring:IsA("CylinderHandleAdornment") then
 				ring.Color3 = color
-				ring.Radius = profile.Range
-				ring.InnerRadius = profile.Range - 1.6
+				ring.Radius = range
+				ring.InnerRadius = range - 1.6
 			end
 			self._rangeRing.CFrame = CFrame.new(pos + Vector3.new(0, 1.2, 0))
 		end

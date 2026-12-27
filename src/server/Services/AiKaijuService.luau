@@ -541,6 +541,12 @@ function AiKaijuService:Floor(seconds: number)
 	self._staggeredUntil = math.max(self._staggeredUntil, os.clock() + seconds)
 end
 
+-- Something has knocked it off its stride: it can neither use its powers nor swing at what is
+-- coming for so long.
+function AiKaijuService:Stagger(seconds: number)
+	self._staggeredUntil = math.max(self._staggeredUntil, os.clock() + seconds)
+end
+
 function AiKaijuService:RecordWeakSpotBroken(player: Player, bodyModel: Model)
 	local body = self._body
 	if not body or body.model ~= bodyModel then
@@ -1308,6 +1314,11 @@ function AiKaijuService:SetWildPlaceProvider(getPlace: () -> (WorldPlan.WildPlac
 	self._getWildPlace = getPlace
 end
 
+-- Bends its way round what it has noticed lying in the street.
+function AiKaijuService:SetSteering(steer: (body: Body, way: Vector3, seconds: number) -> Vector3)
+	self._steer = steer
+end
+
 -- The wild place it would rather go to first, while it is only on its way somewhere.
 function AiKaijuService:_errand(
 	obs: KaijuMind.Observation,
@@ -1372,6 +1383,19 @@ function AiKaijuService:_checkStuck(body: Body, now: number)
 	elseif now >= self._nextSmashAt then
 		-- Usually it is a building in the way, and that is not a problem.
 		self:_smash(body, self._facing or body.root.CFrame.LookVector, now, 1)
+	end
+end
+
+-- Something is being driven at it, and its fist can get there in time.
+function AiKaijuService:SwatAt(at: Vector3)
+	local body, now = self._body, os.clock()
+	if
+		body
+		and now >= self._nextSmashAt
+		and now >= self._busyUntil
+		and now >= self._staggeredUntil
+	then
+		self:_smash(body, at - body.root.Position, now, 1)
 	end
 end
 
@@ -2197,6 +2221,9 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		moveDir = self:_directionTo(position, errand.center, now)
 	elseif decision.usePathfinder and decision.moveTarget then
 		moveDir = self:_directionTo(position, decision.moveTarget, now)
+	end
+	if self._steer then
+		moveDir = self._steer(body, moveDir, dt)
 	end
 	-- On its way out of a city it goes through whatever is in front of it.
 	if

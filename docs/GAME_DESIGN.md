@@ -178,6 +178,10 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 - **Getting out of the fist:** `8` presses of jump, a hit by somebody else on the fist or a weak spot, or `120` damage to the kaiju during the hold. Nobody is grabbed twice within `20` seconds, nor in their first `5`, nor in a gun, on a hub's free transport or under a roof. The computer's kaiju tries it on somebody who has stayed within `54` studs for `2` seconds, at most once in `25`, and roars `1.5` seconds before.
 - **Turret limits:** Each commander can build up to `8` guns in each city (`Config.Turrets.MaximumPlacedPerPlayer`; guns left behind in a lost city do not count against the next one), with `80` max active server-wide (`Config.Turrets.MaximumActive`). Physical-iPad rig profiling remains open.
 
+### Mines
+
+The fifth thing in the tray costs `40` points and lies in the street: a striped disc with a red light, or in The Deep a ball on a chain. It is seen by both sides, goes live after `3` seconds and may not be laid within `60` studs of the kaiju. A kaiju on the ground sets it off by standing on it, loses `2.5%` of its health and stumbles. Jumping over it, throwing something at it, shaking the ground or sending the pack ahead all deal with it. Three in `8` seconds is the most there is, and a whole round of them costs it no more than `20%` (`MineRules`).
+
 ### Evacuation rules (no shared bank, no griefing, no infinite snowball)
 
 - **No shared bank:** Evacuees keep their own personal points and can never spend the host commander's bank.
@@ -224,6 +228,10 @@ Everything that moves has weight (`VehicleDrive`): it takes time to reach its sp
 *Engineering gate:* Measure anchored server-movement latency on the Combat Tank (Slice A / M0) before finalizing the helicopter movement architecture (Slice C2 / M5).
 
 ---
+
+### Ramming the kaiju
+
+Whatever is fast enough can be driven into the kaiju, on purpose and after a run-up. The vehicle is lost, the kaiju staggers and loses `2%` or `3%` of its health, and the driver is thrown clear across the city, alive. It works once in `10` seconds, and the kaiju sees and hears it coming (`RamRules`).
 
 ## Dynamic building destruction (iPad-safe hybrid architecture)
 

@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
 
 type Counts = RoundTally.Counts
@@ -167,11 +168,39 @@ function TallyService:_follow(player: Player, character: Model)
 	end
 end
 
+-- Thrown clear of a crash of their own doing. That one is moved by its owner's device, so no
+-- more than a throw can do is believed.
+function TallyService:_followCleared(player: Player, character: Model)
+	local from = character:GetAttribute(LaunchRules.ClearedAttribute)
+	local startedAt = os.clock()
+	while
+		self._open
+		and typeof(from) == "Vector3"
+		and character.Parent
+		and character:GetAttribute(LaunchRules.ClearedAttribute) == from
+		and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS
+	do
+		local middle = BodyThrow.Middle(character)
+		if not middle then
+			return
+		end
+		self:Most(
+			player,
+			"Furthest",
+			math.min(RamRules.FurthestMetres, LaunchRules.Distance(from, middle.Position))
+		)
+		task.wait(LOOK_SECONDS)
+	end
+end
+
 function TallyService:_watch(player: Player)
 	-- Both go with the player, so nobody has to undo them.
 	local function look(character: Model)
 		character:GetAttributeChangedSignal(LaunchRules.FlungAttribute):Connect(function()
 			self:_follow(player, character)
+		end)
+		character:GetAttributeChangedSignal(LaunchRules.ClearedAttribute):Connect(function()
+			self:_followCleared(player, character)
 		end)
 	end
 	player.CharacterAdded:Connect(look)

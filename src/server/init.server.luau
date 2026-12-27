@@ -28,7 +28,12 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local EconomyService = require(script.Services.EconomyService)
 local EnemyService = require(script.Services.EnemyService)
 local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local MineRules = require(ReplicatedStorage.Shared.MineRules)
+local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local FlightService = require(script.Services.FlightService)
+local MineService = require(script.Services.MineService)
+local RamService = require(script.Services.RamService)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local FloodService = require(script.Services.FloodService)
 local MoonService = require(script.Services.MoonService)
@@ -108,6 +113,8 @@ local roundStateRemote = getOrCreateRemoteEvent("RoundState")
 local abilityRequestRemote = getOrCreateRemoteEvent("AbilityRequest")
 local grabWriggleRemote = getOrCreateRemoteEvent(GrabRules.RemoteName)
 local climbRemote = getOrCreateRemoteEvent(ClimbRules.RemoteName)
+local mineRemote = getOrCreateRemoteEvent(MineRules.RemoteName)
+local ramRemote = getOrCreateRemoteEvent(RamRules.RemoteName)
 local flightRemote = getOrCreateRemoteEvent(FlightRules.RemoteName)
 local abilityResultRemote = getOrCreateRemoteEvent("AbilityResult")
 local abilityEffectRemote = getOrCreateRemoteEvent("AbilityEffect")
@@ -343,7 +350,8 @@ local function provokePack(player: Player?, vehicleId: string?)
 end
 
 local function rewardVehicleDestroyed(model: Model)
-	if isNobodys() then
+	-- One that was driven into it on purpose is no doing of the kaiju's.
+	if isNobodys() or model:GetAttribute(RamRules.Attribute.Wreck) == true then
 		return
 	end
 	rampageService:NoteVehicle(model)
@@ -537,14 +545,21 @@ turretService:SetCallbacks({
 			else 1.0
 	end,
 })
+-- Takes its feet from under it, if it is on them and has not just been down.
+local function floorKaiju(body: Model, backwards: boolean): boolean
+	if not kaijuService:TryFloor(body, backwards) then
+		return false
+	end
+	combatService:ShowFall(body)
+	if aiKaijuService then
+		aiKaijuService:Floor(WeakSpotContract.FallSeconds)
+	end
+	return true
+end
 local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body, spotId)
 	kaijuService:Stagger()
-	if kaijuService:TryFloor(body, spotId == "chest") then
+	if floorKaiju(body, spotId == "chest") then
 		roundService:RecordFeat(player, "Floored")
-		combatService:ShowFall(body)
-		if aiKaijuService then
-			aiKaijuService:Floor(WeakSpotContract.FallSeconds)
-		end
 	end
 	economyService:AwardPoints(player, WeakSpotContract.BreakPoints)
 	if aiKaijuService then
@@ -782,6 +797,58 @@ combatService:SetGrabService(grabService)
 aiKaijuService:SetGrabService(grabService)
 climbService = ClimbService.new(climbRemote, roundService, combatService)
 local flightService = FlightService.new(flightRemote, climbService)
+local function staggerKaiju(seconds: number)
+	kaijuService:Stagger(seconds)
+	aiKaijuService:Stagger(seconds)
+end
+local mineService = MineService.new(mineRemote, {
+	trySpend = function(player, cost)
+		return economyService:TrySpend(player, cost)
+	end,
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
+	onHurt = function(owner, damage, points)
+		if owner then
+			roundService:RecordKaijuDamage(owner, damage)
+			economyService:AwardPoints(owner, points)
+			freeWithDamage(owner, damage)
+		end
+	end,
+	stagger = staggerKaiju,
+	getPack = function()
+		return broodService:GetTargets()
+	end,
+	loseYoung = function(id)
+		broodService:Damage(id, 1e6)
+	end,
+})
+turretPlacementService:SetMineService(mineService)
+combatService:SetGroundCallback(function(center, radius)
+	mineService:Sweep(center, radius)
+end)
+aiKaijuService:SetSteering(function(body, way, seconds)
+	local root = body.root
+	local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + body.humanoid.HipHeight, 0)
+	return mineService:Steer(feet, way, KaijuForm.Of(body.model).scale, seconds)
+end)
+local ramService = RamService.new(ramRemote, roundService, {
+	wreck = function(id)
+		enemyService:Damage(id, 1e6)
+	end,
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
+	stagger = staggerKaiju,
+	onRam = function(player, damage, points)
+		roundService:RecordKaijuDamage(player, damage)
+		roundService:RecordFeat(player, "Rams")
+		economyService:AwardPoints(player, points)
+		freeWithDamage(player, damage)
+		provokePack(player)
+		-- As far as the computer's kaiju can tell, it came out of the sky.
+		aiKaijuService:RecordPlayerDamage(player, damage, "Airstrike")
+	end,
+	answer = function(at)
+		aiKaijuService:SwatAt(at)
+	end,
+})
 combatService:SetShakeCallback(function(kaiju)
 	climbService:Shake(kaiju)
 end)
@@ -893,6 +960,7 @@ roundService:SetHooks({
 		kaijuService:SetMap(currentMap)
 		moonService:SetMap(currentMap)
 		turretPlacementService:ClearRuntimeTurrets()
+		mineService:Clear()
 		supplyDropService:Clear()
 		airstrikeService:Clear()
 		destructionService:ResetAll()
@@ -958,6 +1026,7 @@ roundService:SetHooks({
 		if isSoloAiCity then
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
+			mineService:LayFor(cityCoreService:GetActiveCityIds())
 		end
 		if currentVote then
 			VoteService.Settle(currentVote)
@@ -1014,6 +1083,8 @@ roundService:SetHooks({
 		powerService:Clear()
 		timberService:Clear()
 		twistService:Clear()
+		ramService:Clear()
+		mineService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
@@ -1307,6 +1378,8 @@ combatService:Start()
 grabService:Start()
 climbService:Start()
 flightService:Start()
+ramService:Start()
+mineService:Start()
 aiKaijuService:Start()
 task.spawn(function()
 	for index, kind in KaijuRoster.Order do
@@ -1354,6 +1427,23 @@ if RunService:IsStudio() then
 		economyService = economyService,
 		destructionService = destructionService,
 	})
+	require(script.Tests.StudioTries).Start({
+		-- The kaiju falls over, as if its chest had just been broken.
+		StudioFloor = function()
+			local body = KaijuLocator.Character()
+			if body then
+				floorKaiju(body, true)
+			end
+		end,
+		-- Whatever they are driving hits the kaiju, wherever the two of them are.
+		StudioRam = function(player)
+			ramService:Try(player)
+		end,
+		-- A mine 70 studs ahead of them, whichever side they are on.
+		StudioMine = function(player)
+			mineService:Try(player)
+		end,
+	})
 end
 
 game:BindToClose(function()
@@ -1371,6 +1461,8 @@ game:BindToClose(function()
 	aiKaijuService:Stop()
 	grabService:Stop()
 	flightService:Stop()
+	ramService:Stop()
+	mineService:Stop()
 	climbService:Stop()
 	combatService:Stop()
 	supplyDropService:Stop()

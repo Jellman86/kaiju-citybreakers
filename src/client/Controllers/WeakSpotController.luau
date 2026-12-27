@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local JackpotRules = require(ReplicatedStorage.Shared.JackpotRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
@@ -47,6 +48,9 @@ local TICKS = 4
 -- Room round the mark for its name, its worth and its bar. A floating sign never draws
 -- what is outside its own box, whether it clips or not.
 local MARGIN = Vector2.new(200, 124)
+-- While it is down a hit anywhere counts, so its whole body is gold for commanders: how
+-- clear the gold is between beats and on one, and with effects turned down.
+local DOWN_CLEAR, DOWN_BRIGHT, DOWN_CALM = 0.78, 0.42, 0.62
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
@@ -91,6 +95,9 @@ function WeakSpotController.new(remote: RemoteEvent, getAimPoint: () -> Vector3?
 		_gui = nil :: ScreenGui?,
 		_connections = {} :: { RBXScriptConnection },
 		_nextScanAt = 0,
+		-- As of the last scan.
+		_kaiju = nil :: Model?,
+		_gold = nil :: { outline: Highlight, sign: BillboardGui, before: { [string]: any } }?,
 	}, WeakSpotController)
 end
 
@@ -305,6 +312,7 @@ end
 
 function WeakSpotController:_scan()
 	local kaiju = KaijuLocator.Character()
+	self._kaiju = kaiju
 	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
 	-- Nobody has to aim at one that is down.
 	local isUp = humanoid ~= nil and humanoid.Health > 0
@@ -460,6 +468,72 @@ local function floatText(position: Vector3, content: string, size: number, secon
 	Debris:AddItem(anchor, seconds)
 end
 
+-- The outline every kaiju wears is filled in, as a body shows only one Highlight at a time.
+function WeakSpotController:_setGold(shell: Instance?, root: Instance?)
+	local gold = self._gold
+	if gold and (not shell or not gold.outline:IsDescendantOf(shell)) then
+		for property, value in gold.before do
+			(gold.outline :: any)[property] = value
+		end
+		gold.sign:Destroy()
+		self._gold = nil
+	end
+	local outline = if shell then shell:FindFirstChildOfClass("Highlight") else nil
+	if self._gold or not outline or not root or not root:IsA("BasePart") then
+		return
+	end
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "WorthMore"
+	sign.Adornee = root
+	sign.AlwaysOnTop = true
+	sign.LightInfluence = 0
+	sign.MaxDistance = MARK_RANGE
+	sign.Size = UDim2.fromOffset(160, 60)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, root.Size.Y * 1.6, 0)
+	local worth = text(sign, "Worth", 44)
+	worth.Size = UDim2.fromScale(1, 1)
+	worth.Position = UDim2.fromScale(0.5, 0)
+	worth.TextStrokeTransparency = 0.1
+	worth.Text = `x{JackpotRules.Times}`
+	sign.Parent = self._gui :: ScreenGui
+	Look.Pop(worth, 1.5)
+	self._gold = {
+		outline = outline,
+		sign = sign,
+		before = {
+			FillColor = outline.FillColor,
+			FillTransparency = outline.FillTransparency,
+			OutlineColor = outline.OutlineColor,
+			OutlineTransparency = outline.OutlineTransparency,
+		},
+	}
+	outline.FillColor = GOLD
+	outline.OutlineColor = GOLD
+	outline.OutlineTransparency = 0
+end
+
+function WeakSpotController:_drawGold(now: number)
+	local kaiju = self._kaiju
+	local isDown = kaiju ~= nil
+		and PlayerRole.IsHuman(player)
+		and WeakSpotContract.IsDown(kaiju, Workspace:GetServerTimeNow())
+	local humanoid = if kaiju and isDown then kaiju:FindFirstChildOfClass("Humanoid") else nil
+	if kaiju and humanoid and humanoid.Health > 0 then
+		self:_setGold(
+			kaiju:FindFirstChild(KaijuRoster.ShellName),
+			kaiju:FindFirstChild("HumanoidRootPart")
+		)
+	elseif self._gold then
+		self:_setGold(nil, nil)
+	end
+	local gold = self._gold
+	if gold then
+		gold.outline.FillTransparency = if player:GetAttribute("ReducedEffects") == true
+			then DOWN_CALM
+			else DOWN_CLEAR + (DOWN_BRIGHT - DOWN_CLEAR) * (0.5 + 0.5 * math.sin(now * 9))
+	end
+end
+
 function WeakSpotController:_onHit(message: any)
 	if type(message) ~= "table" or typeof(message.position) ~= "Vector3" then
 		return
@@ -468,7 +542,7 @@ function WeakSpotController:_onHit(message: any)
 		floatText(message.position, tostring(math.round(message.damage)), 34, 0.8)
 		Sfx.Play("WeakSpotHit", message.position)
 		for part, mark in self._marks do
-			if part:GetAttribute(ATTRIBUTE.Label) == message.label then
+			if not message.anywhere and part:GetAttribute(ATTRIBUTE.Label) == message.label then
 				mark.hitAt = os.clock()
 				mark.glints:Emit(6)
 			end
@@ -514,6 +588,7 @@ function WeakSpotController:Start()
 			for part, mark in self._marks do
 				self:_draw(part, mark, now, dt)
 			end
+			self:_drawGold(now)
 		end)
 	)
 end
@@ -527,6 +602,7 @@ function WeakSpotController:Destroy()
 		discard(mark)
 	end
 	table.clear(self._marks)
+	self:_setGold(nil, nil)
 	if self._gui then
 		self._gui:Destroy()
 		self._gui = nil

@@ -28,6 +28,7 @@ local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local LockTarget = require(ReplicatedStorage.Shared.LockTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
+local MineRules = require(ReplicatedStorage.Shared.MineRules)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
@@ -482,6 +483,12 @@ end
 -- Told when a kaiju does something that shakes its whole body.
 function CombatService:SetShakeCallback(onShake: (kaiju: Model) -> ())
 	self._onShake = onShake
+end
+
+-- Told when something thrown comes down, or an attack shakes the ground: where, and how far
+-- round it nothing that lies in the street is left alone.
+function CombatService:SetGroundCallback(onGround: (center: Vector3, radius: number) -> ())
+	self._onGround = onGround
 end
 
 function CombatService:_shakes(kaiju: Model)
@@ -2123,6 +2130,9 @@ function CombatService:_shove(character: Model, power: string, center: Vector3)
 		self:_shakes(character)
 	end
 	self._turretService:SwatMissiles(center, ShoveRules.Radius(power))
+	if self._onGround then
+		self._onGround(center, ShoveRules.Radius(power) * MineRules.ShakeShare)
+	end
 	for _, target in self._enemyService:GetTargets() do
 		local model = target.character
 		if
@@ -2451,6 +2461,9 @@ function CombatService:_landThrow(
 	local hitCount = 0
 	-- Heard where it lands, so a car thrown over the rooftops sends them the wrong way.
 	self:_noise(position, Config.Perception.HearHit + load.splash * 3)
+	if self._onGround then
+		self._onGround(position, load.splash + MineRules.ThrowSlack)
+	end
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }

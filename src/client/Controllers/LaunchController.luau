@@ -42,6 +42,8 @@ local THUMP_RANGE = 700
 local SEAT_SECONDS = 0.6
 -- Lying this far above where they were hit, on something built, is lying on a roof.
 local ROOF_HEIGHT = 20
+-- How long somebody who is back on their feet can read how far they went.
+local READ_SECONDS = 3.5
 local DUST = Color3.fromRGB(196, 188, 174)
 
 local LaunchController = {}
@@ -52,7 +54,17 @@ local distanceLabel: TextLabel? = nil
 local landingLabel: TextLabel? = nil
 local shownDistance = -1
 -- Our own flight, for the counter: where it began, and when it came to rest.
-local measuring: { character: Model, from: Vector3, furthest: number, ended: boolean }? = nil
+-- One that was thrown clear of a crash plays on, so theirs is higher up, out of the way of
+-- what they build with, and goes again by itself.
+local measuring: {
+	character: Model,
+	from: Vector3,
+	furthest: number,
+	ended: boolean,
+	isCleared: boolean,
+	hidesAt: number,
+}? =
+	nil
 local result: string? = nil
 local best = 0
 
@@ -198,15 +210,60 @@ local function stand(character: Model)
 	end
 end
 
+-- Where the two lines are: at the foot of the screen, or over the middle of it.
+local function place()
+	local label, landing = distanceLabel, landingLabel
+	if not label or not landing then
+		return
+	end
+	local isHigh = measuring ~= nil and measuring.isCleared
+	label.Position = if isHigh then UDim2.fromScale(0.5, 0.4) else UDim2.new(0.5, 0, 1, -24)
+	-- On top of the other one, however big that is on this screen.
+	landing.Position = if isHigh
+		then UDim2.new(0.5, 0, 0.4, 48 * HudScale.Get(0.6))
+		else UDim2.new(0.5, 0, 1, -24 - 72 * HudScale.Get(0.6))
+end
+
+local function begin(character: Model, from: Vector3, isCleared: boolean)
+	measuring = {
+		character = character,
+		from = from,
+		furthest = 0,
+		ended = false,
+		isCleared = isCleared,
+		hidesAt = math.huge,
+	}
+	result = nil
+	shownDistance = -1
+	place()
+	if landingLabel then
+		landingLabel.Text = if isCleared then "RAMMED IT!" else ""
+		if isCleared then
+			Look.Pop(landingLabel, 1.6)
+		end
+	end
+end
+
 local function watchCharacter(owner: Player, character: Model)
 	local function tumbled()
 		local velocity = character:GetAttribute(LaunchRules.TumbleAttribute)
 		if typeof(velocity) == "Vector3" then
 			follow(character)
 			if owner == player then
+				local from = character:GetAttribute(LaunchRules.ClearedAttribute)
+				if typeof(from) == "Vector3" then
+					begin(character, from, true)
+				elseif measuring and measuring.isCleared then
+					measuring, result = nil, nil
+				end
 				tumble(character, velocity)
 			end
 		elseif owner == player then
+			local flight = flights[character]
+			if flight and measuring and measuring.isCleared then
+				-- What they walk from here on is no part of it.
+				land(flight)
+			end
 			stand(character)
 		end
 	end
@@ -226,12 +283,7 @@ local function watchCharacter(owner: Player, character: Model)
 		follow(character)
 		if owner == player then
 			CameraShake.Add(0.8)
-			measuring = { character = character, from = from, furthest = 0, ended = false }
-			result = nil
-			shownDistance = -1
-			if landingLabel then
-				landingLabel.Text = ""
-			end
+			begin(character, from, false)
 		end
 	end
 	character:GetAttributeChangedSignal(LaunchRules.TumbleAttribute):Connect(tumbled)
@@ -285,14 +337,11 @@ local function buildCounter()
 	landing.AnchorPoint = Vector2.new(0.5, 1)
 	Look.Outline(landing, 5)
 	HudScale.Attach(landing, 0.6)
-	HudScale.Bind(landing, function()
-		-- On top of the other one, however big that is on this screen.
-		landing.Position = UDim2.new(0.5, 0, 1, -24 - 72 * HudScale.Get(0.6))
-	end)
 	landingLabel = landing
+	distanceLabel = label
+	HudScale.Bind(landing, place)
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
-	distanceLabel = label
 end
 
 -- Somewhere funny to come down, or nil.
@@ -336,7 +385,7 @@ local function measure()
 		return
 	end
 	local own = measuring
-	if not own or player.Character ~= own.character then
+	if not own or player.Character ~= own.character or os.clock() > own.hidesAt then
 		measuring = nil
 		result = nil
 		screen.Enabled = false
@@ -353,6 +402,9 @@ local function measure()
 	local gone = own.character:GetAttribute(LaunchRules.GoneAttribute) == true
 	if not own.ended and (gone or flights[own.character] == nil) then
 		own.ended = true
+		if own.isCleared then
+			own.hidesAt = os.clock() + READ_SECONDS
+		end
 		local record = best > 0 and own.furthest > best
 		best = math.max(best, own.furthest)
 		local words = if record
@@ -364,6 +416,8 @@ local function measure()
 		if funny and landingLabel then
 			landingLabel.Text = funny
 			Look.Pop(landingLabel, 1.3)
+		elseif own.isCleared and landingLabel then
+			landingLabel.Text = ""
 		end
 	end
 	screen.Enabled = own.furthest > 0 and not gone

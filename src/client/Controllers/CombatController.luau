@@ -655,6 +655,11 @@ function CombatController:_watchThrows(character: Model)
 	end)
 end
 
+-- Whatever moves this player's own kaiju, for anything else that wants it to.
+function CombatController:GetPoser(): any
+	return self._poser
+end
+
 -- Somebody has broken a weak spot and put this player's kaiju on the ground. Nothing
 -- works until it is up again.
 function CombatController:_watchFalls(character: Model)
