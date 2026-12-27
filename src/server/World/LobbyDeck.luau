@@ -43,9 +43,10 @@ local ARRIVAL = Vector3.new(0, 0, 44)
 local PAD = Vector3.new(0, 0, -6)
 local PAD_SCALE = 1.3
 local PLINTHS = table.freeze({
-	Vector3.new(-44, 0, -40),
-	Vector3.new(44, 0, -40),
-	Vector3.new(0, 0, -50),
+	Vector3.new(-32, 0, -46),
+	Vector3.new(32, 0, -46),
+	Vector3.new(-66, 0, -48),
+	Vector3.new(66, 0, -48),
 })
 local PLINTH_HEIGHT = 3
 local BOARD_SCALE = 1.2
@@ -694,7 +695,7 @@ local function buildComforts(build: Builder)
 	planter(Vector3.new(-24, 0, 58))
 	planter(Vector3.new(24, 0, 58))
 	for _, side in { -1, 1 } do
-		lamp(Vector3.new(side * 25, 0, -54), Vector3.new(0, 0, -40))
+		lamp(Vector3.new(side * 49, 0, -61), Vector3.new(side * 49, 0, -40))
 		lamp(Vector3.new(side * 60, 0, 58), Vector3.new(side * 60, 0, 0))
 	end
 end
@@ -703,10 +704,6 @@ local function buildPlinths(build: Builder): { CFrame }
 	local feet = {}
 	for index, kind in KaijuRoster.Order do
 		local at = PLINTHS[index]
-		-- The one being tried out on the moon has no place here yet.
-		if not at then
-			break
-		end
 		local offset = facing(at, ARRIVAL)
 		disc(build, "PlinthBase", 30, 1.8, at + Vector3.new(0, 0.9, 0), DARK, Enum.Material.Metal)
 		disc(
