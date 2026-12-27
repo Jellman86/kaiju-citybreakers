@@ -130,12 +130,25 @@ local function shoulderPosition(
 	return if behind then behind.Position + behind.Normal * padding else from + back, from
 end
 
+-- These are asked with every frame, so there is one of each. A giant's view only stops at
+-- the land.
+local landParams = RaycastParams.new()
+landParams.FilterType = Enum.RaycastFilterType.Include
+landParams.FilterDescendantsInstances = { Workspace.Terrain }
+landParams.IgnoreWater = true
+local cameraParams = RaycastParams.new()
+cameraParams.FilterType = Enum.RaycastFilterType.Exclude
+local shoulderFilter = RaycastParams.new()
+shoulderFilter.FilterType = Enum.RaycastFilterType.Exclude
+shoulderFilter.RespectCanCollide = true
+local shoulderOf: Model? = nil
+
 local function shoulderParams(character: Model): RaycastParams
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-	params.RespectCanCollide = true
-	return params
+	if shoulderOf ~= character then
+		shoulderOf = character
+		shoulderFilter.FilterDescendantsInstances = { character }
+	end
+	return shoulderFilter
 end
 
 -- In a round everyone starts zoomed out; on the command deck that is over the rail.
@@ -655,11 +668,7 @@ function CameraController:_updateAwe(deltaTime: number)
 			Vector3.yAxis * Config.StarterKaiju.CameraAweRise
 			- look * Config.StarterKaiju.CameraAweDistance
 		) * self._awe
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { Workspace.Terrain }
-		params.IgnoreWater = true
-		local hill = Workspace:Raycast(camera.CFrame.Position, back, params)
+		local hill = Workspace:Raycast(camera.CFrame.Position, back, landParams)
 		camera.CFrame += if hill then back.Unit * math.max(0, hill.Distance - 4) else back
 	end
 end
@@ -735,30 +744,27 @@ function CameraController:_updateCamera()
 		+ cameraRotation.RightVector * metrics.CameraShoulderOffset
 	local desiredPosition = focusPosition - cameraRotation.LookVector * self._distance
 
-	local raycastParams = RaycastParams.new()
-	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	local cameraFilter = { character }
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local seatPart = humanoid and humanoid.SeatPart
-	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
-	if seatedModel then
-		table.insert(cameraFilter, seatedModel)
-		-- Nor whoever is holding it, or there is nothing to see but the inside of a hand.
-		local holder = GrabVisual.HolderOf(seatedModel)
-		if holder then
-			table.insert(cameraFilter, holder)
+	-- A giant's camera only respects the land; buildings in the way turn translucent
+	-- instead (see CityVisualController).
+	local raycastParams = landParams
+	if not PlayerRole.IsKaiju(player) then
+		raycastParams = cameraParams
+		local cameraFilter = { character }
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local seatPart = humanoid and humanoid.SeatPart
+		local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
+		if seatedModel then
+			table.insert(cameraFilter, seatedModel)
+			-- Nor whoever is holding it, or there is nothing to see but the inside of a hand.
+			local holder = GrabVisual.HolderOf(seatedModel)
+			if holder then
+				table.insert(cameraFilter, holder)
+			end
 		end
-	end
-	if turret then
-		table.insert(cameraFilter, turret)
-	end
-	raycastParams.FilterDescendantsInstances = cameraFilter
-	if PlayerRole.IsKaiju(player) then
-		-- A giant's camera only respects the land; buildings in the way turn
-		-- translucent instead (see CityVisualController).
-		raycastParams.FilterType = Enum.RaycastFilterType.Include
-		raycastParams.FilterDescendantsInstances = { Workspace.Terrain }
-		raycastParams.IgnoreWater = true
+		if turret then
+			table.insert(cameraFilter, turret)
+		end
+		raycastParams.FilterDescendantsInstances = cameraFilter
 	end
 
 	local collision =
