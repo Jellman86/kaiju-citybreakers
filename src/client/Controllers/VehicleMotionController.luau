@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
+local InView = require(script.Parent.Parent.InView)
 local JetVisual = require(script.Parent.Parent.Effects.JetVisual)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
@@ -43,6 +44,12 @@ local DRAW_DISTANCE = 1400
 -- Past these, one is redrawn every second frame, and then every third.
 local HALF_DISTANCE = 380
 local SPARSE_DISTANCE = 800
+-- Out of the picture, every third as well: nearer than this its shadow may still be in it.
+local UNSEEN_DISTANCE = 70
+-- The longest of them, wings and rotor and all, from its middle.
+local REACH = 45
+-- How often it looks which vehicles there are at all, besides whenever one comes or goes.
+local LIST_SECONDS = 0.25
 local MAX_PITCH = math.rad(20)
 local MAX_BANK = math.rad(28)
 -- How far something flying tips for its speed, for a change of speed, and for a turn.
@@ -79,6 +86,9 @@ local REVS_AT = 60
 -- A helicopter that has not moved for this long has its engine off.
 local ENGINE_IDLE_SECONDS = 1.5
 
+-- What a part of a vehicle does besides going along with it.
+local FIXED, SCREW, SIDE_ROTOR, ROTOR, WHEEL, STEERING, TURRET, BARREL = 0, 1, 2, 3, 4, 5, 6, 7
+
 type Snapshot = { at: number, frame: CFrame }
 type Entry = {
 	model: Model,
@@ -91,9 +101,12 @@ type Entry = {
 	wait: number,
 	-- Which frames are its own, so that they do not all fall on the same one.
 	turn: number,
-	rotors: { [number]: boolean },
-	-- Wheels, and whether each one steers.
-	wheels: { [number]: boolean },
+	kinds: { number },
+	-- Those that go on turning while it stands still.
+	turning: { number },
+	hasWheels: boolean,
+	-- Whether the rotor can be looked through; not known before the first time.
+	isRotorClear: boolean?,
 	wheelAngle: number,
 	wheelSteer: number,
 	-- A tank's gun, which follows its target by itself.
@@ -157,8 +170,10 @@ local function build(model: Model): Entry?
 		written = root.CFrame,
 		wait = 0,
 		turn = turns,
-		rotors = {},
-		wheels = {},
+		kinds = {},
+		turning = {},
+		hasWheels = false,
+		isRotorClear = nil,
 		wheelAngle = 0,
 		wheelSteer = 0,
 		turretIndex = nil,
@@ -197,16 +212,27 @@ local function build(model: Model): Entry?
 			local index = #entry.parts + 1
 			entry.parts[index] = part
 			entry.offsets[index] = root.CFrame:ToObjectSpace(part.CFrame)
-			if part.Name == "Rotor" then
-				entry.rotors[index] = true
-			elseif part.Name == "TailRotor" then
-				entry.rotors[index] = false
-			elseif part.Name == "Wheel" or part.Name == "SteeringWheel" then
-				entry.wheels[index] = part.Name == "SteeringWheel"
-			elseif part.Name == "Turret" then
+			local name = part.Name
+			local kind = FIXED
+			if name == "TailScrew" then
+				kind = SCREW
+			elseif name == "Rotor" then
+				kind = ROTOR
+			elseif name == "TailRotor" then
+				kind = SIDE_ROTOR
+			elseif name == "Wheel" or name == "SteeringWheel" then
+				kind = if name == "Wheel" then WHEEL else STEERING
+				entry.hasWheels = true
+			elseif name == "Turret" then
+				kind = TURRET
 				entry.turretIndex = index
-			elseif part.Name == VehicleContract.Authoring.BarrelName then
+			elseif name == VehicleContract.Authoring.BarrelName then
+				kind = BARREL
 				entry.barrelIndex = index
+			end
+			entry.kinds[index] = kind
+			if kind == ROTOR or kind == SIDE_ROTOR or kind == TURRET or kind == BARREL then
+				table.insert(entry.turning, index)
 			end
 			if part == root then
 				entry.rootIndex = index
@@ -254,7 +280,7 @@ end
 
 -- Wheels roll as far as the vehicle has gone, and the front ones turn into a bend.
 local function rollWheels(entry: Entry, frame: CFrame, dt: number)
-	if not next(entry.wheels) then
+	if not entry.hasWheels then
 		return
 	end
 	local rolled = -entry.drawn:PointToObjectSpace(frame.Position).Z
@@ -449,6 +475,42 @@ end
 
 local moveParts = {} :: { BasePart }
 local moveFrames = {} :: { CFrame }
+local moveCount = 0
+
+local function place(
+	entry: Entry,
+	index: number,
+	frame: CFrame,
+	turret: CFrame?,
+	barrel: CFrame?,
+	rolling: CFrame,
+	steering: CFrame
+)
+	local kind, offset = entry.kinds[index], entry.offsets[index]
+	local target
+	if kind == SCREW then
+		target = frame * offset * CFrame.Angles(0, 0, rotorAngle)
+	elseif kind == SIDE_ROTOR then
+		target = frame * offset * CFrame.Angles(rotorAngle, 0, 0)
+	elseif kind == ROTOR then
+		-- About its own shaft: a submarine's screw lies on its back.
+		target = frame * offset * CFrame.Angles(0, rotorAngle, 0)
+	elseif kind == WHEEL or kind == STEERING then
+		target = frame
+			* CFrame.new(offset.Position)
+			* (if kind == STEERING then steering else rolling)
+			* offset.Rotation
+	elseif kind == TURRET and turret then
+		target = turret
+	elseif kind == BARREL and barrel then
+		target = barrel
+	else
+		target = frame * offset
+	end
+	moveCount += 1
+	moveParts[moveCount] = entry.parts[index]
+	moveFrames[moveCount] = target
+end
 
 local function draw(entry: Entry, dt: number, now: number)
 	readServer(entry, now)
@@ -496,45 +558,30 @@ local function draw(entry: Entry, dt: number, now: number)
 		raiseDust(entry, now, driven ~= nil)
 	end
 	local turret, barrel = aimGun(entry, frame, dt)
-	local roll = CFrame.Angles(entry.wheelAngle, 0, 0)
-	-- Parked, and done settling: only what still turns has to be moved.
-	local still = not driven and now - entry.lastChangeAt > STILL_SECONDS and entry.kick < 0.01
-	for index, part in entry.parts do
-		if
-			still
-			and entry.rotors[index] == nil
-			and index ~= entry.turretIndex
-			and index ~= entry.barrelIndex
-		then
-			continue
+	-- Whoever flies it looks down through the blades.
+	local isRotorClear = driven ~= nil
+	if entry.isRotorClear ~= isRotorClear then
+		entry.isRotorClear = isRotorClear
+		for index, kind in entry.kinds do
+			if kind == ROTOR then
+				entry.parts[index].LocalTransparencyModifier = if isRotorClear then 0.82 else 0
+			end
 		end
-		local offset = entry.offsets[index]
-		local target
-		if part.Name == "TailScrew" then
-			target = frame * offset * CFrame.Angles(0, 0, rotorAngle)
-		elseif entry.rotors[index] == false then
-			target = frame * offset * CFrame.Angles(rotorAngle, 0, 0)
-		elseif entry.rotors[index] then
-			-- About its own shaft: a submarine's screw lies on its back.
-			target = frame * offset * CFrame.Angles(0, rotorAngle, 0)
-			-- Whoever flies it looks down through the blades.
-			part.LocalTransparencyModifier = if driven then 0.82 else 0
-		elseif entry.wheels[index] ~= nil then
-			local steer = if entry.wheels[index] then entry.wheelSteer else 0
-			target = frame
-				* CFrame.new(offset.Position)
-				* CFrame.Angles(0, steer, 0)
-				* roll
-				* offset.Rotation
-		elseif index == entry.turretIndex and turret then
-			target = turret
-		elseif index == entry.barrelIndex and barrel then
-			target = barrel
-		else
-			target = frame * offset
+	end
+	local rolling, steering = CFrame.identity, CFrame.identity
+	if entry.hasWheels then
+		rolling = CFrame.Angles(entry.wheelAngle, 0, 0)
+		steering = CFrame.Angles(0, entry.wheelSteer, 0) * rolling
+	end
+	if not driven and now - entry.lastChangeAt > STILL_SECONDS and entry.kick < 0.01 then
+		-- Parked, and done settling: only what still turns has to be moved.
+		for _, index in entry.turning do
+			place(entry, index, frame, turret, barrel, rolling, steering)
 		end
-		table.insert(moveParts, part)
-		table.insert(moveFrames, target)
+		return
+	end
+	for index in entry.parts do
+		place(entry, index, frame, turret, barrel, rolling, steering)
 	end
 end
 
@@ -544,10 +591,20 @@ local function remember(entry: Entry)
 end
 
 -- One note each for the nearest aircraft and the nearest thing on wheels or tracks.
-type Note = { name: string, sound: Sfx.LoopHandle?, level: number, last: Vector3?, pace: number }
-local rotorNote: Note = { name = "Rotor", level = 0, pace = 0 }
-local engineNote: Note = { name = "Engine", level = 0, pace = 0 }
-local jetNote: Note = { name = "Jets", level = 0, pace = 0 }
+type Note = {
+	name: string,
+	sound: Sfx.LoopHandle?,
+	level: number,
+	last: Vector3?,
+	pace: number,
+	-- Since it was last seen to move: it is not drawn every frame.
+	since: number,
+}
+local rotorNote: Note = { name = "Rotor", level = 0, pace = 0, since = 0 }
+local engineNote: Note = { name = "Engine", level = 0, pace = 0, since = 0 }
+local jetNote: Note = { name = "Jets", level = 0, pace = 0, since = 0 }
+-- Not having moved for this long, it is standing still.
+local NOTE_STILL_SECONDS = 0.07
 
 local function updateNote(note: Note, nearest: Entry?, dt: number)
 	local wanted = if nearest then 1 else 0
@@ -557,18 +614,24 @@ local function updateNote(note: Note, nearest: Entry?, dt: number)
 		local sound = note.sound or Sfx.Loop(note.name, position)
 		note.sound = sound
 		local last = note.last or position
-		note.last = position
-		-- It revs as it picks up speed. A jump is a different vehicle, not a fast one.
-		local pace = (position - last).Magnitude / dt
-		if pace < REVS_AT * 3 then
-			note.pace += (pace - note.pace) * math.min(1, dt * 3)
+		note.since += dt
+		if position ~= last or note.since > NOTE_STILL_SECONDS then
+			-- It revs as it picks up speed. A jump is a different vehicle, not a fast one.
+			local pace = (position - last).Magnitude / note.since
+			if pace < REVS_AT * 3 then
+				note.pace += (pace - note.pace) * math.min(1, note.since * 3)
+			end
+			note.since = 0
+			if sound and position ~= last then
+				sound:MoveTo(position)
+			end
 		end
+		note.last = position
 		if sound then
-			sound:MoveTo(position)
 			sound:SetPitch(0.86 + 0.4 * math.min(1, note.pace / REVS_AT))
 		end
 	else
-		note.last = nil
+		note.last, note.since = nil, 0
 	end
 	local sound = note.sound
 	if sound then
@@ -580,11 +643,41 @@ local function updateNote(note: Note, nearest: Entry?, dt: number)
 	end
 end
 
+-- Those near enough to be drawn.
+local near, drawn = {} :: { Entry }, {} :: { Entry }
+local listClock = math.huge
+
+local function list(eye: Vector3)
+	table.clear(near)
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		if not model:IsA("Model") or not model:IsDescendantOf(Workspace) then
+			continue
+		end
+		local body = model.PrimaryPart
+		if not body or (body.Position - eye).Magnitude > DRAW_DISTANCE then
+			-- Too far to see it judder. Take the server's word for it.
+			entries[model] = nil
+			continue
+		end
+		local entry = entries[model]
+		if not entry or not entry.root.Parent then
+			local created = build(model)
+			if not created then
+				continue
+			end
+			entries[model] = created
+			entry = created
+		end
+		table.insert(near, entry)
+	end
+end
+
 function VehicleMotionController.Start()
 	local function forget(instance: Instance)
 		if not instance:IsA("Model") then
 			return
 		end
+		listClock = math.huge
 		local entry = entries[instance]
 		entries[instance] = nil
 		if not entry then
@@ -607,50 +700,54 @@ function VehicleMotionController.Start()
 		end)
 	end
 	CollectionService:GetInstanceRemovedSignal(VehicleContract.Tag):Connect(forget)
+	CollectionService:GetInstanceAddedSignal(VehicleContract.Tag):Connect(function()
+		listClock = math.huge
+	end)
 
 	-- Before the camera, so the view follows where the vehicle is drawn.
 	RunService:BindToRenderStep("VehicleMotion", Enum.RenderPriority.Camera.Value - 5, function(dt)
 		local now = os.clock()
 		frameCount += 1
 		rotorAngle = (rotorAngle + dt * ROTOR_SPEED) % (math.pi * 2)
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local view = InView.Of(camera)
+		local eye = view.eye
+		listClock += dt
+		if listClock >= LIST_SECONDS then
+			listClock = 0
+			list(eye)
+		end
 		table.clear(moveParts)
 		table.clear(moveFrames)
-		local camera = Workspace.CurrentCamera
-		local eye = if camera then camera.CFrame.Position else Vector3.zero
-		local near, drawn = {} :: { Entry }, {} :: { Entry }
-		for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
-			if not model:IsA("Model") or not model:IsDescendantOf(Workspace) then
+		table.clear(drawn)
+		moveCount = 0
+		for _, entry in near do
+			if not entry.root.Parent then
+				listClock = math.huge
 				continue
-			end
-			local body = model.PrimaryPart
-			if not body or (body.Position - eye).Magnitude > DRAW_DISTANCE then
-				-- Too far to see it judder. Take the server's word for it.
-				entries[model] = nil
-				continue
-			end
-			local entry = entries[model]
-			if not entry or not entry.root.Parent then
-				local created = build(model)
-				if not created then
-					continue
-				end
-				entries[model] = created
-				entry = created
 			end
 			entry.wait += dt
-			local distance = (body.Position - eye).Magnitude
+			local offset = entry.root.Position - eye
+			local distance = offset.Magnitude
 			local every = if distance > SPARSE_DISTANCE
+					or (
+						distance > UNSEEN_DISTANCE
+						and not PilotedVehicle.Is(entry.model)
+						and not InView.Sees(view, offset, REACH)
+					)
 				then 3
 				elseif distance > HALF_DISTANCE then 2
 				else 1
-			table.insert(near, entry)
 			if (frameCount + entry.turn) % every == 0 then
 				draw(entry, math.max(entry.wait, 1 / 240), now)
 				entry.wait = 0
 				table.insert(drawn, entry)
 			end
 		end
-		if #moveParts > 0 then
+		if moveCount > 0 then
 			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 		local flying: Entry?, rolling: Entry?, streaking: Entry? = nil, nil, nil
