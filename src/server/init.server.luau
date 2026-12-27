@@ -32,6 +32,7 @@ local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabService = require(script.Services.GrabService)
+local JourneyService = require(script.Services.JourneyService)
 local HipSway = require(ReplicatedStorage.Shared.HipSway)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -109,6 +110,7 @@ local weakSpotRemote = getOrCreateRemoteEvent(WeakSpotContract.RemoteName)
 local floodRemote = getOrCreateRemoteEvent(FloodRules.Remote)
 
 local playtestService = PlaytestService.new()
+local journeyService = JourneyService.new()
 local roundService = RoundService.new(roundStateRemote)
 local worldService: any = if Config.World.LivingIsland
 	then LivingWorldService.new(function()
@@ -848,8 +850,18 @@ roundService:SetHooks({
 			end
 		end
 	end,
+	onFeat = function(player)
+		journeyService:Did(player)
+	end,
 	onDecided = function(winner)
 		kaijuService:MarkDecided()
+		journeyService:Finished({
+			map = currentMap.name,
+			mode = GameMode.InPlay().name,
+			kaiju = kaijuService:GetRoundKind().name,
+			kaijuWon = winner == "Kaiju",
+			seconds = os.clock() - activeSince,
+		})
 		-- Nobody is waiting to come back, or for a new city, once it is over: the
 		-- camera is wanted for the last moments and the prompts for the deck.
 		for _, player in Players:GetPlayers() do
@@ -1096,6 +1108,7 @@ local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
 end)
 
 playtestService:Start()
+journeyService:Start()
 worldService:Start()
 if not Config.World.LivingIsland then
 	for _, map in MapRoster.Order do
@@ -1204,6 +1217,7 @@ game:BindToClose(function()
 	roundService:Stop()
 	lobbyService:Stop()
 	atmosphereService:Stop()
+	journeyService:Stop()
 	playtestService:Stop()
 end)
 

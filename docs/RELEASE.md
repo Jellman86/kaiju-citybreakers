@@ -33,6 +33,13 @@ Do not use **Publish to Roblox** from a live Rojo-synced editing session as the 
 
 If any check fails, stop testing that version. Use Creator Hub place version history to restore the last known-good version, then diagnose from a clean artifact before publishing again.
 
+## How it is doing
+
+The published game counts by itself how far each player gets and how each round went, through Roblox's own free analytics (`JourneyService`). Nothing is sent from Studio, nothing goes anywhere but Roblox, and the first numbers show about a day after a version is published. On [create.roblox.com](https://create.roblox.com/) open the game, then **Analytics**:
+
+- **Onboarding funnel:** how many joined, chose a side, started a round, did something that counts, finished it, and started and finished a second one. Mend the step where most people stop.
+- **Custom events → `RoundPlayed`:** its value is the length of the round in seconds, and it can be split by map and mode, by kaiju, and by who won.
+
 ## Who can play it
 
 Checked on 2026-12-24, and read again the same day when Roblox's rating page changed. The steps are the same. The published game is open to players whose age Roblox has checked as 16 or over, and to the owner's Trusted Friends. Players of 9 to 15, the audience this game is designed for, cannot find or join it otherwise.

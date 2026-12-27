@@ -22,6 +22,8 @@ export type RoundHooks = {
 		roundNumber: number
 	) -> (Player?, { Player }, { string }, { [string]: string }, boolean),
 	onActiveStart: (isSoloAiCity: boolean) -> (),
+	-- Somebody did a thing that goes on their card.
+	onFeat: ((player: Player) -> ())?,
 	-- The round has a winner, before anybody is told.
 	onDecided: ((winner: WinnerTeam) -> ())?,
 	onActiveEnd: () -> (),
@@ -168,6 +170,10 @@ end
 -- the list); outside a round nothing is counted.
 function RoundService:RecordFeat(player: Player?, stat: string, amount: number?)
 	self._tally:Count(player, stat, amount)
+	local onFeat = if self._hooks then self._hooks.onFeat else nil
+	if onFeat and player and self._phase == "Active" then
+		onFeat(player)
+	end
 end
 
 -- The same for a number that is only as good as its best try.
