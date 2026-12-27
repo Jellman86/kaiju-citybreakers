@@ -177,7 +177,7 @@ local function build(): ScreenGui
 		label(card, UDim2.fromOffset(612, 120), UDim2.fromOffset(328, 76), Face.Shout, 44, C.Yellow)
 	title.TextYAlignment = Enum.TextYAlignment.Center
 	local words =
-		label(card, UDim2.fromOffset(612, 210), UDim2.fromOffset(328, 200), Face.Body, 24, C.Bone)
+		label(card, UDim2.fromOffset(612, 210), UDim2.fromOffset(316, 200), Face.Body, 24, C.Bone)
 	words.LineHeight = 1.1
 
 	local previous = button(card, "Back", UDim2.fromOffset(612, 446), UDim2.fromOffset(120, 64))

@@ -34,14 +34,14 @@ local IMAGE = table.freeze({
 	core = "rbxassetid://89525026338855",
 	beam = "rbxassetid://97470266143156",
 	pack = "rbxassetid://87130578638171",
-	evolve = "rbxassetid://96121636305335",
+	evolve = "rbxassetid://135293890315953",
 	capture = "rbxassetid://99859871752161",
-	shop = "rbxassetid://139674791518963",
+	shop = "rbxassetid://135169634378719",
 	jet = "rbxassetid://126649713654482",
 	shoot = "rbxassetid://118663989924054",
 	hold = "rbxassetid://111263537086940",
-	hide = "rbxassetid://96121636305335",
-	moon = "rbxassetid://112764789648618",
+	hide = "rbxassetid://111237169344462",
+	moon = "rbxassetid://92057713212957",
 })
 TutorialRules.Images = IMAGE
 

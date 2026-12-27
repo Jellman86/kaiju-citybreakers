@@ -63,5 +63,4 @@ Ask afterwards: best bit, worst bit, would you vote for it again?
 ## Left for later
 
 - The Slinger (a launch rail that works), The Long Crack (a canyon), an eclipse in the last minute.
-- The rubble of a power station is the island's, with its windows.
 - A test on a real iPad and PlayStation. Both have only been simulated.

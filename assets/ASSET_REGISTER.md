@@ -215,8 +215,11 @@ Captured on 2026-12-24 from the running game in Studio, at 1920 by 1080, with th
 | `thumb-3-beam.jpg` | `114690381857766` |
 | `thumb-4-tecton.jpg` | `137741199321602` |
 | `thumb-5-maelgrim.jpg` | `78707050778741` |
+| `thumb-6-perigon.jpg` | `98131169524244` |
 
 `thumb-5-maelgrim.jpg` was captured the same way on 2026-12-25 and passed moderation. It replaces a picture of the old lobby (`128445304472352`), which did not show Maelgrim.
+
+`thumb-6-perigon.jpg` was captured on 2026-12-27 on the moon. A small aiming cross was painted out of it, because Roblox does not allow one; nothing else was changed.
 
 Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867`, `105911601144778`, `124769193611948` and `139033195990691`. All are approved and active.
 
@@ -230,12 +233,16 @@ Screenshots of this game taken in Studio, December 2026; `£0`; used by the boar
 | Break the core | `89525026338855` |
 | Beam | `97470266143156` |
 | Pack | `87130578638171` |
-| Evolve | `96121636305335` |
+| Evolve | `135293890315953` |
 | Capture | `99859871752161` |
-| Shop | `139674791518963` |
+| Shop | `135169634378719` |
 | Jetpack | `126649713654482` |
 | Shoot | `118663989924054` |
 | Hold the core | `111263537086940` |
+| Stay hidden | `111237169344462` |
+| On the moon | `92057713212957` |
+
+Evolve, shop, stay hidden and on the moon were taken on 2026-12-27. The first two replace `96121636305335` and `139674791518963`, which showed the old look. The aiming cross was painted out of the evolve and moon ones.
 
 ## Audio
 
