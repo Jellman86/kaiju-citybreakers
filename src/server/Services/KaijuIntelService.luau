@@ -12,6 +12,7 @@ local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local ATTRIBUTE = KaijuIntel.Attribute
@@ -148,6 +149,16 @@ function KaijuIntelService:_seenBy(position: Vector3): string?
 				return lookout.name
 			end
 		end
+	end
+	-- Hurt and on the run it leaves tracks that nobody could miss, so whoever goes after it
+	-- never loses it. The last to have seen it keeps the credit.
+	local kaiju = KaijuLocator.Character()
+	if
+		self._spotted
+		and kaiju
+		and RetreatRules.IsPrey(kaiju:GetAttribute(RetreatRules.Attribute))
+	then
+		return tostring((self._folder :: Folder):GetAttribute(ATTRIBUTE.SpottedBy) or "")
 	end
 	return nil
 end

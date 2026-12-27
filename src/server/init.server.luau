@@ -59,6 +59,7 @@ local PlaytestService = require(script.Services.PlaytestService)
 local PrototypeWorldService = require(script.Services.PrototypeWorldService)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local PowerService = require(script.Services.PowerService)
 local RampageService = require(script.Services.RampageService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
@@ -158,11 +159,19 @@ local rampageService: any = nil
 local powerService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
+-- The computer's kaiju has run from a city, and is there for the taking.
+local function isOnTheRun(): boolean
+	local model = KaijuLocator.Ai()
+	return model ~= nil and RetreatRules.IsPrey(model:GetAttribute(RetreatRules.Attribute))
+end
+
 -- What hurting the kaiju pays.
 local function damagePoints(damage: number, share: number?): number
 	return damage
 		* (share or EconomyContract.DamagePointMultiplier)
-		* (if cityCoreService:IsKaijuYoung() then EconomyContract.YoungKaijuPoints else 1)
+		* (if cityCoreService:IsKaijuYoung() or isOnTheRun()
+			then EconomyContract.YoungKaijuPoints
+			else 1)
 		* (if RoundTwist.Is(RoundTwist.Boom) then 2 else 1)
 end
 

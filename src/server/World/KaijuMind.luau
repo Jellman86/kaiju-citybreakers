@@ -29,6 +29,9 @@ export type TacticMode =
 	| "GuardWeakSpot"
 	| "Feint"
 	| "CallOut"
+	| "Flee"
+	| "Rest"
+	| "Return"
 
 export type FocusKind = "Building" | "Turret" | "Vehicle" | "Commander" | "Core" | "Travel"
 
@@ -126,7 +129,11 @@ export type CityObs = {
 	perk: string,
 	coreStructureId: string?,
 	-- The power station that still holds up its shield, if any: that goes first.
-	station: { position: Vector3, structureId: string }?,
+	station: { position: Vector3, structureId: string, left: number? }?,
+	-- The middle of its streets, which the core may stand some way from, and places just
+	-- outside them to come in from (Refuges).
+	middle: Vector3?,
+	sides: { Vector3 }?,
 	defencePower: number,
 	commanderCount: number,
 }
@@ -216,6 +223,8 @@ export type Observation = {
 	isYoung: boolean?,
 	threats: { ThreatObs },
 	buildings: { BuildingObs },
+	-- Where it could go to be left alone (Refuges).
+	refuges: { { id: string, kind: string, position: Vector3 } }?,
 }
 
 export type Decision = {
@@ -246,6 +255,10 @@ export type Decision = {
 	-- Set while it stares somebody down, with how long they have.
 	calledOutId: string?,
 	callOutSeconds: number,
+	-- "Running", "Resting" or "Returning" while it has had enough (KaijuRetreat), and the
+	-- share of its health that it does not heal past meanwhile.
+	retreat: string?,
+	healsUpTo: number?,
 }
 
 type CallOut = {
@@ -289,10 +302,14 @@ local GUN_REACH = 260
 -- How much of its mind a far-off gun gets while there is a town to be eaten.
 local FEEDING_CALM = 0.3
 local FEEDING_REACH = 150
+-- How much more it wants the guns that it has come back for.
+local GRUDGE_PULL = 1.8
 local QUAKE_CEILING, QUAKE_AIR_CEILING = 66, 84
 local SMASH_CEILING, SMASH_AIR_CEILING = 35, 50
 local CHARGE_CEILING = 25
 local PATHFIND_THRESHOLD = 110
+-- How much of holding a city is its core, and the rest its power station.
+local CORE_PART = 0.6
 local RAMPAGE_BUILDING_RANGE = 190
 local CITY_ANNOUNCE_DISTANCE = 330
 
@@ -363,6 +380,15 @@ export type Mind = typeof(setmetatable(
 		_nextWeaveFlipAt: number,
 		_callOut: CallOut?,
 		_nextCallOutAt: number,
+		-- Runs from a fight that is lost and comes back to it. None, and it never does.
+		_retreat: any,
+		-- What was done to it since KaijuRetreat last had a look, which it does not have in the
+		-- middle of an attack.
+		_missed: { lost: number, hurt: { DamageSourceObs }, wasBusy: boolean },
+		_blowAt: { id: string, by: number }?,
+		_nextBlowAt: number,
+		-- The guns it has come back for.
+		_grudge: { [string]: boolean },
 	},
 	KaijuMind
 ))
@@ -418,7 +444,14 @@ function KaijuMind:_nextRandom(minVal: number?, maxVal: number?): number
 	return lo + (hi - lo) * u
 end
 
-function KaijuMind.new(kindId: string, special: Special, config: MindConfig, seed: number?): Mind
+-- `retreat` is a KaijuRetreat, or nothing for one that stays until the end.
+function KaijuMind.new(
+	kindId: string,
+	special: Special,
+	config: MindConfig,
+	seed: number?,
+	retreat: any?
+): Mind
 	local initialSeed = math.floor(math.abs(finiteNumber(seed, 13371))) % 2147483646
 	if initialSeed <= 0 then
 		initialSeed = 13371
@@ -474,6 +507,11 @@ function KaijuMind.new(kindId: string, special: Special, config: MindConfig, see
 		_nextWeaveFlipAt = 0,
 		_callOut = nil :: CallOut?,
 		_nextCallOutAt = 0,
+		_retreat = retreat,
+		_missed = { lost = 0, hurt = {} :: { DamageSourceObs }, wasBusy = false },
+		_blowAt = nil :: { id: string, by: number }?,
+		_nextBlowAt = 0,
+		_grudge = {} :: { [string]: boolean },
 	}, KaijuMind)
 	-- Warm up the generator once so small seeds diverge immediately.
 	for _ = 1, 5 do
@@ -494,6 +532,13 @@ end
 
 function KaijuMind:GetFocusId(): string?
 	return self._focusId
+end
+
+-- For trying it out: it has had enough at the next look.
+function KaijuMind:ForceRetreat()
+	if self._retreat then
+		self._retreat:Force()
+	end
 end
 
 function KaijuMind:_computeDifficultyScale(obs: Observation): number
@@ -1268,7 +1313,11 @@ function KaijuMind:_buildCandidates(
 			danger *= pressureMult
 		end
 
-		local score = danger * distFactor * reach * aggressionMult
+		local score = danger
+			* distFactor
+			* reach
+			* aggressionMult
+			* (if self._grudge[threat.id] then GRUDGE_PULL else 1)
 
 		-- Commander fairness cap: threat when close, but never pulls the boss
 		-- off a nearly dead core or a siege tank shelling it.
@@ -1670,6 +1719,207 @@ function KaijuMind:_findDistantShooter(obs: Observation, position: Vector3, now:
 	return worst
 end
 
+-- What KaijuRetreat has to know, from what everything else here is decided by.
+function KaijuMind:_viewForRetreat(
+	obs: Observation,
+	targetCity: CityObs?,
+	position: Vector3,
+	healthFraction: number
+): any
+	local function describe(city: CityObs): any
+		local coreMax = math.max(1, finiteNumber(city.coreMaxHealth, 600))
+		local core = math.clamp(finiteNumber(city.coreHealth, coreMax), 0, coreMax) / coreMax
+		local station = if city.station
+			then math.clamp(finiteNumber(city.station.left, 1), 0, 1)
+			else 0
+		return {
+			id = city.cityId,
+			center = city.middle or city.center or city.position,
+			radius = finiteNumber(city.radius, 320),
+			-- In Total Destruction there is only the one number for all of it.
+			left = if city.center then core else core * CORE_PART + station * (1 - CORE_PART),
+			isFinishing = core <= self._cfg.FinishCoreHealthFraction,
+			hasStation = city.station ~= nil,
+			sides = city.sides,
+		}
+	end
+	local cities = {}
+	for _, city in self:_aliveCities(obs.cities) do
+		table.insert(cities, describe(city))
+	end
+	local fire = Vector3.zero
+	for _, threat in obs.threats do
+		if threat.recentlyFiredAtKaiju and threat.health > 0 then
+			fire += safeUnitFlat(threat.position - position, Vector3.zero) * math.max(1, threat.dps)
+		end
+	end
+	return {
+		now = finiteNumber(obs.now, 0),
+		position = position,
+		health = healthFraction,
+		lost = self._missed.lost / math.max(1, finiteNumber(obs.maxHealth, 1)),
+		timeLeft = obs.roundTimeLeft,
+		isYoung = obs.isYoung == true,
+		isHeld = self._missed.wasBusy or obs.isStaggered,
+		city = if targetCity then describe(targetCity) else nil,
+		cities = cities,
+		refuges = obs.refuges or {},
+		fire = fire,
+		hurt = self._missed.hurt,
+		placeOf = function(id: string): Vector3?
+			for _, threat in obs.threats do
+				if threat.id == id then
+					return threat.position
+				end
+			end
+			return nil
+		end,
+	}
+end
+
+-- Whoever has just hurt it and is near enough to be hit back, for one blow in a while.
+function KaijuMind:_findPest(obs: Observation, position: Vector3, now: number): ThreatObs?
+	local reach = (self._cfg.StrikeReach or DEFAULT_STRIKE_REACH)
+	local nearest: ThreatObs? = nil
+	local shortest = math.huge
+	local marked = self._blowAt
+	for _, threat in obs.threats do
+		local gap = flat(threat.position - position).Magnitude - threat.radius
+		if
+			threat.health <= 0
+			or threat.hasSpawnShield
+			or gap > reach
+			or not (threat.recentlyFiredAtKaiju or (self._sourceMemory[threat.id] or 0) > 0)
+			or not isUnder(threat, SMASH_CEILING, SMASH_AIR_CEILING)
+			or (threat.kind == "Commander" and now < obs.cooldowns.commanderReadyAt)
+		then
+			continue
+		end
+		if marked and marked.id == threat.id then
+			return threat
+		end
+		if gap < shortest then
+			nearest, shortest = threat, gap
+		end
+	end
+	return nearest
+end
+
+-- It is back, from another side and with something else in mind than the last time.
+function KaijuMind:_comeBack(obs: Observation, plan: any, now: number)
+	local city = self:_findCity(obs.cities, plan.cityId)
+	if not city then
+		return
+	end
+	self._visitedTown = true
+	self:_planCity(obs, city, plan.from, now)
+	self._announcedCities[city.cityId] = nil
+	self._abandonedCities[city.cityId] = nil
+	self._abandonCooldownUntil = now + self._cfg.AbandonCooldownSeconds
+	table.clear(self._grudge)
+	if plan.aim == "Guns" then
+		table.clear(self._rampagePoints)
+		for _, gun in plan.guns do
+			self._grudge[gun.id] = true
+			table.insert(self._rampagePoints, gun.position)
+		end
+		self._cityStage = "Rampage"
+		self._coreStageStartedAt = nil
+	elseif plan.aim == "Power" then
+		-- Straight there: the station is what that stage goes for while it stands.
+		self._cityStage = "Core"
+		self._coreStageStartedAt = now
+	end
+end
+
+-- Runs, rests or walks back, and hits out once at whoever comes too near meanwhile.
+function KaijuMind:_followOrder(
+	obs: Observation,
+	order: any,
+	position: Vector3,
+	forward: Vector3,
+	now: number,
+	phaseRoar: boolean,
+	buildDecision: any
+): Decision
+	local mode: TacticMode = if order.stage == "Running"
+		then "Flee"
+		elseif order.stage == "Resting" then "Rest"
+		else "Return"
+	local roar = phaseRoar or order.roar
+	local function stand(
+		action: ActionKind,
+		facing: Vector3,
+		at: Vector3,
+		pest: ThreatObs?
+	): Decision
+		return buildDecision(
+			action,
+			mode,
+			nil,
+			Vector3.zero,
+			false,
+			facing,
+			at,
+			if pest then pest.id else nil,
+			{},
+			if pest then pest.kind else "Travel",
+			nil,
+			roar,
+			0,
+			action == "Smash" and pest ~= nil and pest.kind == "Commander"
+		)
+	end
+
+	local rules = self._retreat:Rules()
+	local pest = if now >= self._nextBlowAt then self:_findPest(obs, position, now) else nil
+	local blow = self._blowAt
+	if pest and (not blow or blow.id ~= pest.id) then
+		-- Turning to somebody else does not give it any longer.
+		blow = { id = pest.id, by = if blow then blow.by else now + rules.BlowSeconds }
+		self._blowAt = blow
+	end
+	if blow and (not pest or now > blow.by) then
+		self._blowAt = nil
+		self._nextBlowAt = now + rules.BlowRest
+		pest = nil
+	end
+	if pest then
+		local towards = safeUnitFlat(pest.position - position, forward)
+		if forward:Dot(towards) > 0.78 and now >= obs.cooldowns.smashReadyAt then
+			self._blowAt = nil
+			self._nextBlowAt = now + rules.BlowRest
+			return stand("Smash", towards, pest.position, pest)
+		end
+		return stand("Hold", towards, pest.position, pest)
+	end
+
+	local goal: Vector3? = order.goal
+	if not goal then
+		return stand("Hold", forward, position + forward * 40, nil)
+	end
+	local offset = flat(goal - position)
+	local dir = safeUnitFlat(offset, forward)
+	local decision = buildDecision(
+		"Move",
+		mode,
+		goal,
+		dir,
+		offset.Magnitude > PATHFIND_THRESHOLD,
+		dir,
+		goal,
+		nil,
+		{},
+		"Travel",
+		nil,
+		roar,
+		0,
+		false
+	)
+	decision.paceScale = order.pace
+	return decision
+end
+
 function KaijuMind:Step(obs: Observation): Decision
 	local cfg = self._cfg
 	local now = finiteNumber(obs.now, 0)
@@ -1777,6 +2027,8 @@ function KaijuMind:Step(obs: Observation): Decision
 			attackedCommander = attackedCommander,
 			calledOutId = nil,
 			callOutSeconds = 0,
+			retreat = if self._retreat then self._retreat:Stage() else nil,
+			healsUpTo = if self._retreat then self._retreat:Ceiling() else nil,
 		}
 	end
 
@@ -1784,6 +2036,15 @@ function KaijuMind:Step(obs: Observation): Decision
 	if obs.isStaggered then
 		self._callOut = nil
 	end
+
+	local missed = self._missed
+	missed.lost += math.max(0, finiteNumber(obs.recentDamage, 0))
+	for _, source in obs.recentDamageSources or {} do
+		if finiteNumber(source.amount, 0) > 0 then
+			table.insert(missed.hurt, source)
+		end
+	end
+	missed.wasBusy = missed.wasBusy or obs.isBusy
 
 	-- While executing a wind-up, charge, or beam, hold still and let it finish.
 	if obs.isBusy then
@@ -1834,6 +2095,28 @@ function KaijuMind:Step(obs: Observation): Decision
 	local targetCity = self:_findCity(obs.cities, self._targetCityId)
 	if not targetCity then
 		targetCity = self:_selectBestCity(obs, position, now)
+	end
+
+	-- A fight that is lost is one to run from, and to come back to.
+	local retreat = self._retreat
+	if retreat then
+		local order, plan =
+			retreat:Step(self:_viewForRetreat(obs, targetCity, position, healthFraction))
+		self._missed = { lost = 0, hurt = {}, wasBusy = false }
+		if plan then
+			self:_comeBack(obs, plan, now)
+			targetCity = self:_findCity(obs.cities, self._targetCityId)
+		end
+		if order then
+			if order.roar then
+				-- Whatever it was in the middle of is off.
+				self._focusId, self._callOut, self._blowAt = nil, nil, nil
+				self._focusCommitUntil, self._coverUntil = 0, 0
+				self._flankUntil, self._guardUntil = 0, 0
+				self._feintUntil, self._quakeWaitingSince = 0, nil
+			end
+			return self:_followOrder(obs, order, position, forward, now, phaseRoar, buildDecision)
+		end
 	end
 
 	-- 2. Check for abandoning a losing fight (city switch, cover, or flank).

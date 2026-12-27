@@ -7,6 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
@@ -18,8 +19,10 @@ local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuMind = require(script.Parent.Parent.World.KaijuMind)
 local KaijuNavigator = require(script.Parent.Parent.World.KaijuNavigator)
+local KaijuRetreat = require(script.Parent.Parent.World.KaijuRetreat)
 local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
@@ -27,6 +30,8 @@ local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local LockTarget = require(ReplicatedStorage.Shared.LockTarget)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Refuges = require(script.Parent.Parent.World.Refuges)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
@@ -91,6 +96,8 @@ local ARRIVAL_RADIUS = 48
 local WORTH_A_LEAP = 210
 local LEAP_SHORT = 30
 local LEAP_FACING = 0.6
+-- It charges on its way out of a city when it is going this nearly straight ahead.
+local CHARGE_FACING = 0.92
 -- It fights a cable for this long before it thinks of tearing it.
 local STRAIN_SECONDS = 1.6
 local TURN_RATE_TRAVEL = math.rad(98)
@@ -184,6 +191,9 @@ function AiKaijuService.new(
 	self._template = nil :: Model?
 	self._body = nil :: Body?
 	self._mind = nil :: KaijuMind.Mind?
+	-- Where it can go to be left alone, and the ways round each city, for this round's map.
+	self._refuges = {} :: { Refuges.Refuge }
+	self._sides = {} :: { [string]: { Vector3 } }
 	self._connections = {} :: { RBXScriptConnection }
 	self._diedConnection = nil :: RBXScriptConnection?
 	self._structures = {} :: { [string]: Structure }
@@ -651,12 +661,19 @@ function AiKaijuService:Spawn(
 
 	local now = os.clock()
 	local seed = self._random:NextInteger(1, 2000000000)
+	self._refuges = Refuges.For(WorldPlan, kind.lair)
+	table.clear(self._sides)
+	for _, core in self._cityCoreService:GetSnapshots() do
+		local city = WorldPlan.CityById(core.cityId)
+		self._sides[core.cityId] = if city then Refuges.Sides(WorldPlan, city) else nil
+	end
 	self._mind = KaijuMind.new(
 		kind.id,
 		-- What it does to everything around it, or along a line.
 		if kind.power == "Quake" or kind.power == "Lift" then "Quake" else "Beam",
 		buildMindConfig(),
-		seed
+		seed,
+		KaijuRetreat.new(RetreatRules.For(kind.id))
 	)
 	table.clear(self._path)
 	table.clear(self._pendingSources)
@@ -1172,8 +1189,14 @@ function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
 				perk = core.perk,
 				coreStructureId = if coreStructure then coreStructure.id else nil,
 				station = if core.power and self._structures[stationId]
-					then { position = core.power.position, structureId = stationId }
+					then {
+						position = core.power.position,
+						structureId = stationId,
+						left = core.power.health / math.max(1, core.power.maxHealth),
+					}
 					else nil,
+				middle = if planCity then planCity.center else nil,
+				sides = self._sides[core.cityId],
 				defencePower = self._cityDefenceCache[core.cityId] or 0,
 				commanderCount = self._cityCommandersCache[core.cityId] or 0,
 			})
@@ -1881,6 +1904,39 @@ function AiKaijuService:_charge(body: Body, direction: Vector3, now: number, coo
 	self._combatService:AiCharge(body.model, body.root, direction)
 end
 
+-- What it is up to while it is away from the fight, where everybody can read it, and how far
+-- it heals meanwhile (KaijuService).
+function AiKaijuService:_showRetreat(body: Body, decision: KaijuMind.Decision)
+	local model = body.model
+	local stage = decision.retreat
+	if model:GetAttribute(RetreatRules.Attribute) ~= stage then
+		model:SetAttribute(RetreatRules.Attribute, stage)
+		-- Flat out, so that small things and tanks in its way go flying.
+		model:SetAttribute(
+			KaijuSprint.Attribute,
+			if stage == RetreatRules.Stage.Running then true else nil
+		)
+		if not stage then
+			-- Its pack comes up round it as it gets there.
+			self._nextBroodAt = os.clock()
+		end
+	end
+	local ceiling = if decision.healsUpTo then math.round(decision.healsUpTo * 100) / 100 else nil
+	if model:GetAttribute(RetreatRules.CeilingAttribute) ~= ceiling then
+		model:SetAttribute(RetreatRules.CeilingAttribute, ceiling)
+	end
+end
+
+-- For trying it out in Studio: hurt enough to have a reason, and off it goes.
+function AiKaijuService:_forceRetreat()
+	local body, mind = self._body, self._mind
+	if body and mind and body.humanoid.Health > 0 then
+		body.humanoid.Health =
+			math.min(body.humanoid.Health, body.humanoid.MaxHealth * RetreatRules.TryHealth)
+		mind:ForceRetreat()
+	end
+end
+
 function AiKaijuService:_think(body: Body, now: number, dt: number)
 	local mind = self._mind
 	if not mind then
@@ -1933,15 +1989,19 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		isYoung = now < self._raidsUntil or self._cityCoreService:IsKaijuYoung(),
 		threats = threats,
 		buildings = buildings,
+		refuges = self._refuges,
 	}
 
 	local decision = mind:Step(obs)
+	self:_showRetreat(body, decision)
+	-- Running, resting and on its way back it saves everything it has for when it is there.
+	local isAway = decision.retreat ~= nil
 
 	if decision.roar then
 		self._combatService:AiRoar(body.root)
 	end
 
-	if now >= self._nextBroodAt and commanderCount > 0 and not self._beaming then
+	if now >= self._nextBroodAt and commanderCount > 0 and not self._beaming and not isAway then
 		self._nextBroodAt = now + 9
 		self._combatService:AiBrood(body.root)
 	end
@@ -1965,6 +2025,7 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 
 	if
 		decision.mode ~= "CallOut"
+		and not isAway
 		and now >= self._staggeredUntil
 		and (
 			(now >= self._nextPowerAt and self:_usePower(body, threats, now))
@@ -2095,6 +2156,17 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	elseif decision.usePathfinder and decision.moveTarget then
 		moveDir = self:_directionTo(position, decision.moveTarget, now)
 	end
+	-- On its way out of a city it goes through whatever is in front of it.
+	if
+		decision.mode == "Flee"
+		and now >= self._nextChargeAt
+		and now >= self._staggeredUntil
+		and forward:Dot(moveDir) > CHARGE_FACING
+		and WorldPlan.CityAt(position)
+	then
+		self:_charge(body, moveDir, now, 1)
+		return
+	end
 	self._desiredMove = moveDir
 
 	-- During long travel, face where the path is actually turning.
@@ -2167,6 +2239,17 @@ function AiKaijuService:_animate(body: Body, dt: number)
 end
 
 function AiKaijuService:Start()
+	if RunService:IsStudio() then
+		table.insert(
+			self._connections,
+			ServerStorage:GetAttributeChangedSignal(RetreatRules.TryAttribute):Connect(function()
+				if ServerStorage:GetAttribute(RetreatRules.TryAttribute) then
+					ServerStorage:SetAttribute(RetreatRules.TryAttribute, nil)
+					self:_forceRetreat()
+				end
+			end)
+		)
+	end
 	task.spawn(function()
 		self:_createTemplate()
 		for _, region in WorldPlan.Regions do

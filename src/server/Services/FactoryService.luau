@@ -23,6 +23,7 @@ local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
+local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
@@ -2621,6 +2622,11 @@ function FactoryService:_kaijuGoal(record: VehicleRecord, reach: number): Vector
 		local reinforce = self._aiReinforce[record.cityId]
 		if isStrike or (reinforce and reinforce.sendUnits[record.id]) then
 			return place
+		end
+		-- Told to defend, nobody runs after a kaiju that has had enough.
+		local kaiju = KaijuLocator.Character()
+		if kaiju and RetreatRules.IsPrey(kaiju:GetAttribute(RetreatRules.Attribute)) then
+			reach = math.min(reach, TANK_DEFENCE_REACH)
 		end
 		local city = WorldPlan.CityById(record.cityId)
 		if city and ((place - city.center) * HORIZONTAL).Magnitude < city.radius + reach then
