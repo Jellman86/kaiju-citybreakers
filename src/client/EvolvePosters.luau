@@ -94,19 +94,19 @@ local function createPoster(parent: Instance, index: number, chosen: () -> ()): 
 	local function picture(color: Color3, shift: number, order: number): ImageLabel
 		local icon = Look.Icon(button, "Evolve", 146, color)
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Position = UDim2.new(0.5, shift, 0.33, shift)
+		icon.Position = UDim2.new(0.5, shift, 0.322, shift)
 		icon.ZIndex = order
 		return icon
 	end
 	local shade, icon = picture(C.Ink, 5, 2), picture(C.Bone, 0, 3)
 	local title = text(button, Face.Shout, 33, C.White)
 	title.Name = "CardTitle"
-	title.Position = UDim2.new(0, 14, 0.565, 0)
+	title.Position = UDim2.new(0, 14, 0.55, 0)
 	title.Size = UDim2.new(1, -28, 0, 40)
 	Look.Outline(title, 5)
 	local line = text(button, Face.Body, 17, C.Bone)
 	line.Name = "CardDesc"
-	line.Position = UDim2.new(0, 26, 0.672, 0)
+	line.Position = UDim2.new(0, 26, 0.65, 0)
 	line.Size = UDim2.new(1, -52, 0, 42)
 	local stat = text(button, Face.Shout, 28, C.Orange)
 	stat.Name = "CardStat"
@@ -154,7 +154,7 @@ function EvolvePosters.New(choose: (index: number) -> (), away: () -> ()): Evolv
 	back.ZIndex = 0
 	back.Parent = gui
 	back.Activated:Connect(away)
-	local vignette = Look.Shape(gui, "Vignette", C.Ink)
+	local vignette = Look.Shape(gui, "Vignette", Color3.new())
 	vignette.ZIndex = 1
 	local stage = Instance.new("Frame")
 	stage.Name = "Stage"
@@ -211,7 +211,6 @@ function EvolvePosters.New(choose: (index: number) -> (), away: () -> ()): Evolv
 		Open = function(ids: { string }, ready: boolean, accent: Color3)
 			heading.Text = if ready then "EVOLVE!" else "COMING NEXT"
 			scratches.ImageColor3 = accent
-			vignette.ImageColor3 = accent:Lerp(C.Ink, 0.9)
 			local device = Buttons.Device()
 			for index, poster in posters do
 				local id = ids[index]

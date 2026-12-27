@@ -232,6 +232,12 @@ local function buildChallenge(gui: ScreenGui): Drawn
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Position = UDim2.fromOffset(68, 8)
 	title.Size = UDim2.new(1, -146, 0, 26)
+	-- A long one is written smaller, so that it never runs into the count.
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = 24
+	fit.MinTextSize = 13
+	fit.Parent = title
+	title.TextScaled = true
 	local detail = write(card, "Detail", Face.Body, 14, C.Bone, 0)
 	detail.TextXAlignment = Enum.TextXAlignment.Left
 	detail.TextYAlignment = Enum.TextYAlignment.Top

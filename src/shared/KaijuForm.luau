@@ -63,10 +63,10 @@ local FORMS: { [string]: { Form } } = {
 		{
 			accent = rgb(255, 70, 150),
 			core = rgb(255, 222, 238),
-			hide = rgb(80, 78, 86),
+			hide = rgb(146, 142, 154),
 			veins = rgb(255, 80, 160),
 			veinStrength = 14,
-			stone = rgb(106, 102, 114),
+			stone = rgb(166, 160, 176),
 			scale = 1.2,
 		},
 	},

@@ -39,6 +39,8 @@ local GROWN_HEIGHT = 12
 -- Up to here a kaiju in plain view needs no arrow, which would cover its weak spots.
 local PLAIN_VIEW = 300
 local PLAIN_VIEW_SECONDS = 0.2
+-- The small map in the corner (TacticalMapController).
+local MAP_WIDTH = 148
 local NOTICE_SECONDS = 3.5
 local SCENE_SECONDS = 2
 -- The siren: how near, how fast it has to be coming, and how long before it can
@@ -661,17 +663,34 @@ function KaijuIntelController:Start()
 	local notice, skin = strip(gui)
 	self._noticeSkin = skin
 	notice.AnchorPoint = Vector2.new(0.5, 0)
-	HudScale.Attach(notice, 0.8)
 	MarkerLayer.KeepClear(notice)
-	HudScale.Bind(notice, function()
+	local scale = Instance.new("UIScale")
+	scale.Parent = notice
+	local function place()
 		-- Under the clock, the cities, and how the one that matters is doing.
-		notice.Position = UDim2.new(
-			0.5,
-			0,
-			0,
-			math.round(152 * HudScale.Get(0.64)) + (if HudScale.IsTouch() then 22 else 0)
-		)
-	end)
+		local top = math.round(152 * HudScale.Get(0.64)) + (if HudScale.IsTouch() then 22 else 0)
+		local across = gui.AbsoluteSize.X
+		local size, middle = HudScale.Get(0.8), across / 2
+		if PlayerRole.IsKaiju(player) then
+			-- Its goals are on the left and the map is on the right. On a narrow screen
+			-- that leaves less room than the longest of these lines wants.
+			local left = 12 + 356 * HudScale.Get(0.74) + 8
+			local right = across - 10 - MAP_WIDTH * HudScale.Get(0.6) - 6
+			-- As wide as it is at its own size, whatever it is popping up from.
+			local pop = notice:FindFirstChild("PopScale") :: UIScale?
+			local whole = notice.AbsoluteSize.X / scale.Scale / (if pop then pop.Scale else 1)
+			size = math.clamp((right - left) / math.max(1, whole), 0.6, size)
+			local half = whole * size / 2
+			middle = math.min(math.max(middle, left + half), right - half)
+		end
+		if math.abs(scale.Scale - size) > 0.005 then
+			scale.Scale = size
+		end
+		notice.Position = UDim2.fromOffset(math.round(middle), top)
+	end
+	HudScale.Bind(notice, place)
+	notice:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	self._notice = notice
 
 	self._calledOut = player

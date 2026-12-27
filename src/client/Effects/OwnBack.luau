@@ -12,6 +12,8 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 -- What GrowthRig names everything it adds.
 local GROWN = "Growth_"
 local CLEAR = 0.62
+-- Light shows through far more than rock does, so it has to go further.
+local CLEAR_LIGHT = 0.86
 local SECONDS = 0.18
 -- How squarely the view has to be along the way it faces.
 local BEHIND = 0.15
@@ -30,10 +32,11 @@ function OwnBack.Start()
 			return
 		end
 		local isBehind = camera.CFrame.LookVector:Dot(root.CFrame.LookVector) > BEHIND
-		shown += ((if isBehind then CLEAR else 0) - shown) * math.min(1, dt / SECONDS)
+		shown += ((if isBehind then 1 else 0) - shown) * math.min(1, dt / SECONDS)
 		for _, part in shell:GetChildren() do
 			if part:IsA("BasePart") and string.sub(part.Name, 1, #GROWN) == GROWN then
 				part.LocalTransparencyModifier = shown
+					* (if part.Material == Enum.Material.Neon then CLEAR_LIGHT else CLEAR)
 			end
 		end
 	end)
