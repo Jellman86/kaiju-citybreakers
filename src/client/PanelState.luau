@@ -22,19 +22,24 @@ PanelState.Attribute = table.freeze({
 	Shop = "ShopOpen",
 	Tutorial = "TutorialOpen",
 	Play = "PlayOpen",
+	-- The kaiju waking, before a commander's round (OpeningShotController). It is over
+	-- at a press, and that press should do nothing else.
+	Opening = "OpeningShot",
 })
 
 -- The evolution cards are up. They take no pointer, but on a touch screen they need
 -- the guide's corner.
 PanelState.CardsUp = "EvolutionCardsUp"
--- A kaiju's own evolution has the whole screen for a moment (EvolveScene).
+-- A scene has the whole screen for a moment: a kaiju's own evolution (EvolveScene), or
+-- the kaiju waking at the start of a commander's round (OpeningShotController).
 PanelState.Scene = "EvolveScene"
 -- A line of news is across the top, which on a phone is most of the way across.
 PanelState.Notice = "NoticeUp"
 
-function PanelState.IsOpen(): boolean
+-- `except` is for a panel that asks about the others.
+function PanelState.IsOpen(except: string?): boolean
 	for _, attribute in PanelState.Attribute do
-		if player:GetAttribute(attribute) == true then
+		if attribute ~= except and player:GetAttribute(attribute) == true then
 			return true
 		end
 	end

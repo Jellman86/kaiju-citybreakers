@@ -5,11 +5,11 @@
 -- across the screen. The server keeps it from harm for as long (KaijuService.Shelter).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
+local SceneStage = require(script.Parent.SceneStage)
 
 local C = Look.Color
 local STEP = "EvolveScene"
@@ -21,17 +21,6 @@ local EvolveScene = {}
 EvolveScene.Attribute = PanelState.Scene
 
 local playing = false
-
-local function bar(parent: Instance, top: boolean): Frame
-	local frame = Instance.new("Frame")
-	frame.BackgroundColor3 = C.Ink
-	frame.BorderSizePixel = 0
-	frame.AnchorPoint = Vector2.new(0, if top then 0 else 1)
-	frame.Position = UDim2.fromScale(0, if top then 0 else 1)
-	frame.Size = UDim2.fromScale(1, 0)
-	frame.Parent = parent
-	return frame
-end
 
 function EvolveScene.Play(
 	character: Model,
@@ -48,24 +37,14 @@ function EvolveScene.Play(
 	end
 	playing = true
 	player:SetAttribute(EvolveScene.Attribute, true)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "EvolveScene"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = 40
-	gui.Parent = player:WaitForChild("PlayerGui")
-	local quick = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local bars = { bar(gui, true), bar(gui, false) }
-	for _, frame in bars do
-		TweenService:Create(frame, quick, { Size = UDim2.fromScale(1, 0.12) }):Play()
-	end
+	-- Nothing else belongs in the picture.
+	local screen = SceneStage.Open("EvolveScene")
 	local stage = Instance.new("Frame")
 	stage.AnchorPoint = Vector2.new(0.5, 1)
-	stage.Position = UDim2.fromScale(0.5, 0.88)
+	stage.Position = UDim2.fromScale(0.5, SceneStage.Foot)
 	stage.Size = UDim2.fromOffset(1000, 190)
 	stage.BackgroundTransparency = 1
-	stage.Parent = gui
+	stage.Parent = screen.gui
 	local scale = Instance.new("UIScale")
 	scale.Scale =
 		math.clamp(math.min(camera.ViewportSize.X / 1060, camera.ViewportSize.Y / 640), 0.4, 1.8)
@@ -100,19 +79,6 @@ function EvolveScene.Play(
 	Look.Pop(under, 0.2, 0.5)
 	Look.Pop(picture, 2.4, 0.3)
 
-	-- Nothing else belongs in the picture. Whatever was on comes back after it.
-	local others = {} :: { ScreenGui }
-	for _, other in (gui.Parent :: Instance):GetChildren() do
-		if other:IsA("ScreenGui") and other ~= gui and other.Enabled then
-			table.insert(others, other)
-		end
-	end
-	local function setOthers(shown: boolean)
-		for _, other in others do
-			other.Enabled = shown
-		end
-	end
-
 	local held = camera.CFrame
 	local heldType = camera.CameraType
 	-- Starts in front of it and a little to one side.
@@ -126,8 +92,7 @@ function EvolveScene.Play(
 	local still = player:GetAttribute("ReducedEffects") == true
 	local function finish()
 		RunService:UnbindFromRenderStep(STEP)
-		gui:Destroy()
-		setOthers(true)
+		screen.Close()
 		camera.CameraType = heldType
 		camera.CFrame = held
 		playing = false
@@ -140,7 +105,7 @@ function EvolveScene.Play(
 			finish()
 			return
 		end
-		setOthers(false)
+		screen.Hold()
 		if still then
 			return
 		end
@@ -156,9 +121,7 @@ function EvolveScene.Play(
 		end
 		camera.CFrame = CFrame.lookAt(eye, middle)
 		if share > 0.86 then
-			for _, frame in bars do
-				frame.Size = UDim2.fromScale(1, 0.12 * (1 - share) / 0.14)
-			end
+			screen.SetBars((1 - share) / 0.14)
 			scale.Scale *= 0.94
 		end
 	end)

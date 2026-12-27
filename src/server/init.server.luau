@@ -66,6 +66,7 @@ local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local WeakSpotService = require(script.Services.WeakSpotService)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WildService = require(script.Services.WildService)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -686,6 +687,21 @@ local function hasParticipants(): boolean
 	return false
 end
 
+-- A commander's round opens on the kaiju in its lair (OpeningShotController), which is a
+-- long way from their city. Roblox only sends what is near a player unless it is asked.
+local function sendLairAhead()
+	local place = WorldPlan.KaijuSpawn(kaijuService:GetRoundKind().lair).Position
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsHuman(player) then
+			task.spawn(function()
+				pcall(function()
+					player:RequestStreamAroundAsync(place, 5)
+				end)
+			end)
+		end
+	end
+end
+
 roundService:SetHooks({
 	onPrepareRound = function(_roundNumber)
 		local votes = {}
@@ -724,6 +740,7 @@ roundService:SetHooks({
 				then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
 				else 1
 		)
+		sendLairAhead()
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
 	end,
 	onActiveStart = function(isSoloAiCity)
@@ -737,6 +754,8 @@ roundService:SetHooks({
 				cityCoreService:GetActiveCityIds()
 			)
 		end
+		-- Again: it may be another kaiju by now, and what was sent is not kept for ever.
+		sendLairAhead()
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
 		local function isInPlay(cityId: string): boolean

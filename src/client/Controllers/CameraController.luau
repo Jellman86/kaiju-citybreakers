@@ -300,6 +300,13 @@ function CameraController:_applySubject()
 	end
 end
 
+-- A little way behind a character, looking where it looks.
+local function viewBehind(root: BasePart): CFrame
+	local position = root.Position
+	local eye = position - root.CFrame.LookVector * getStartingDistance() + Vector3.new(0, 6, 0)
+	return CFrame.lookAt(eye, position + Vector3.new(0, 2, 0))
+end
+
 -- A new character starts by looking the way it is facing: spawns point at whatever
 -- the player should see first. The server moves it to its spawn a moment after it
 -- appears here, so a jump in the first seconds turns the view again.
@@ -329,12 +336,32 @@ function CameraController:_faceForward(character: Model)
 			and not self._mouseCameraEnabled
 			and camera.CameraType == Enum.CameraType.Custom
 		then
-			local eye = position - look * getStartingDistance() + Vector3.new(0, 6, 0)
-			camera.CFrame = CFrame.lookAt(eye, position + Vector3.new(0, 2, 0))
+			camera.CFrame = viewBehind(root)
 		end
 		last = position
 		RunService.Heartbeat:Wait()
 	end
+end
+
+-- For whatever has had the camera for a scene to hand it back: behind the player's own
+-- character, looking the way it faces. Without a character the view is still theirs, and
+-- goes to the next one when it appears.
+function CameraController:TakeBack()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	self:_disableMouseCamera()
+	camera.CameraType = Enum.CameraType.Custom
+	camera.FieldOfView = getCameraMetrics().CameraFieldOfView
+	self:_applySubject()
+	local _, root = getCharacterRoot()
+	if root then
+		camera.CFrame = viewBehind(root)
+		camera.Focus = root.CFrame
+	end
+	self:_moveToDistance(getStartingDistance())
+	self:_updateInputMode()
 end
 
 function CameraController:_setMouseCaptured(isCaptured: boolean)

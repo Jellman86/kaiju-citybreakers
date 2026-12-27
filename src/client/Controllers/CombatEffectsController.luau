@@ -48,6 +48,13 @@ function CombatEffectsController:_attacker(userId: number): Attacker
 	return created
 end
 
+-- For anything else that wants a kaiju to move: the same poser that draws its attacks, so
+-- that a blow takes over from it and the two never pull at one body.
+function CombatEffectsController:PoserOf(character: Model): any
+	local driver = Players:GetPlayerFromCharacter(character)
+	return self:_attacker(if driver then driver.UserId else KaijuLocator.AiUserId).poser
+end
+
 function CombatEffectsController:_handle(payload: any)
 	if type(payload) ~= "table" or type(payload.userId) ~= "number" then
 		return

@@ -13,6 +13,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
+local WakeShot = require(ReplicatedStorage.Shared.WakeShot)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 -- Degrees. +X lifts an arm forward or tips the body back; +Z opens the arms.
@@ -47,6 +48,7 @@ export type ClipName =
 	| "Beam"
 	| "Quake"
 	| "Roar"
+	| "Wake"
 	| "Clap"
 	| "Whirl"
 	| "Lift"
@@ -178,6 +180,11 @@ local function kneeling(shake: number): Pose
 		v3(-34, 40, -96)
 	)
 end
+local GETTING_UP =
+	pose(v3(-24, 0, 0), v3(14, 0, 0), v3(24, 0, 14), v3(20, 0, 0), nil, nil, 0.28, v3(-10, 56, -80))
+-- The same place on the ground, with its head hanging.
+local ASLEEP =
+	pose(v3(-30, 0, 0), v3(-26, 0, 0), v3(96, 0, 12), v3(6, 0, 0), nil, nil, 0.46, v3(-34, 40, -96))
 -- Reels, goes down with a thud, shakes its head clear and gets up.
 local function fall(reel: Pose, down: (shake: number) -> Pose, up: Pose): Clip
 	local seconds = WeakSpotContract.FallSeconds
@@ -213,16 +220,7 @@ local CLIPS: { [string]: Clip } = {
 	FallForward = fall(
 		pose(v3(-34, 0, 0), v3(26, 0, 0), v3(-30, 0, 60), v3(20, 0, 0), nil, nil, 0.08),
 		kneeling,
-		pose(
-			v3(-24, 0, 0),
-			v3(14, 0, 0),
-			v3(24, 0, 14),
-			v3(20, 0, 0),
-			nil,
-			nil,
-			0.28,
-			v3(-10, 56, -80)
-		)
+		GETTING_UP
 	),
 	Smash = {
 		impactAt = combat.SmashWindupSeconds + combat.SmashStrikeSeconds * 0.72,
@@ -508,6 +506,16 @@ local CLIPS: { [string]: Clip } = {
 			{ at = combat.QuakeWindupSeconds, pose = QUAKE_DOWN, ease = easeIn },
 			{ at = quakeHold, pose = QUAKE_DOWN, ease = smooth },
 			{ at = quakeHold + 0.5, pose = REST, ease = smooth },
+		},
+	},
+	-- Asleep on its hands and knees until told to get up. The roar takes over from there.
+	Wake = {
+		holdAt = 0.05,
+		keys = {
+			{ at = 0.02, pose = ASLEEP, ease = smooth },
+			{ at = 0.05, pose = ASLEEP, ease = smooth },
+			{ at = 0.05 + WakeShot.RiseSeconds, pose = GETTING_UP, ease = smooth },
+			{ at = 0.45 + WakeShot.RiseSeconds, pose = REST, ease = smooth },
 		},
 	},
 	Roar = {
