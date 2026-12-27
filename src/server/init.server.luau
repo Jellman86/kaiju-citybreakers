@@ -708,6 +708,8 @@ local helperService = HelperService.new(roundService, {
 })
 local treasureService = TreasureService.new(roundService, {
 	onKaiju = function(place)
+		-- It stands and glows for a moment, and cannot do a thing about being shot at.
+		kaijuService:Shelter()
 		local power = TreasureRules.PrizesOf(place.id).power
 		local kaiju = KaijuLocator.Character()
 		if power and kaiju then

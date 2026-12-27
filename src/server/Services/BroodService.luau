@@ -1008,6 +1008,10 @@ function BroodService:ClearRound()
 	table.clear(self._tossedAt)
 	table.clear(self._stunnableAt)
 	self._lastCallAt = -math.huge
+	-- Whoever is the kaiju next starts with a pack that goes for anything.
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute(BroodContract.OrderAttribute, nil)
+	end
 	self:_publishCount()
 end
 

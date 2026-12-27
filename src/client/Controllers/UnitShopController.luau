@@ -296,6 +296,8 @@ end
 function UnitShopController:_rideOffers(shop: Instance): { Offer }
 	local balance = points()
 	local tier = number(shop, SHOP.Tier, 1)
+	local isWaiting =
+		WorksRules.IsRider(shop:GetAttribute(WorksRules.Attribute.Riders), player.UserId)
 	local offers = {} :: { Offer }
 	for _, unitId in UnitContract.Rides do
 		local unit = UnitContract.Get(unitId) :: UnitContract.Definition
@@ -320,9 +322,10 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 				else "Have one built and take it out yourself",
 			button = if free > 0
 				then "GET IN"
+				elseif isWaiting then "BUILDING NOW"
 				elseif problem then `{unit.cost}\n{problem}`
 				else `BUILD MINE\n{unit.cost}`,
-			ready = problem == nil,
+			ready = free > 0 or (problem == nil and not isWaiting),
 			press = function()
 				self:_send({
 					action = UnitContract.Action.Ride,

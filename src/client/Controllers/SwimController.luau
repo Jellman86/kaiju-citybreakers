@@ -15,6 +15,7 @@ local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local JetpackController = require(script.Parent.JetpackController)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local SeatController = require(script.Parent.SeatController)
 local SprintController = require(script.Parent.SprintController)
 local SwimRules = require(ReplicatedStorage.Shared.SwimRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -72,6 +73,8 @@ local function stop()
 			now.humanoid:ChangeState(State.Freefall)
 		end
 	end
+	-- Getting into a boat ends a swim too, and there Space must not mean "jump out".
+	SeatController.Sync()
 end
 
 local function start(character: Model, humanoid: Humanoid, root: BasePart, lift: boolean)

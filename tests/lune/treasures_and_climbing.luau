@@ -129,6 +129,8 @@ test("a climb ends when it should, and not by accident", function()
 	assert(ends({ heldFor = 0.2, shaken = true }) == nil)
 	assert(ends({ heldFor = 0.2, letGo = true }) == nil)
 	assert(ends({ heldFor = 0.2, fit = false }) == "Over")
+	-- Nor is that press kept for later (ClimbService).
+	assert(not ClimbRules.CanLetGo(0.2) and ClimbRules.CanLetGo(ClimbRules.SettleSeconds))
 	assert(ClimbRules.AiPatience.Max < ClimbRules.HoldSeconds, "the computer never throws them off")
 end)
 

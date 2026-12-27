@@ -2111,6 +2111,8 @@ function CombatService:_shove(character: Model, power: string, center: Vector3)
 			target.team ~= PlayerRole.Human
 			or not model
 			or not CollectionService:HasTag(model, VehicleContract.Tag)
+			-- The one in its own fist stays there, and one in the air is on its way already.
+			or GrabTarget.IsTaken(model)
 		then
 			continue
 		end
@@ -4064,6 +4066,7 @@ function CombatService:_ram(body: KaijuBody, way: Vector3)
 			or not model
 			or not CollectionService:HasTag(model, VehicleContract.Tag)
 			or isFlier(model)
+			or GrabTarget.IsTaken(model)
 			or now - (self._rammedAt[model] or -math.huge) < ram.RestSeconds
 		then
 			continue

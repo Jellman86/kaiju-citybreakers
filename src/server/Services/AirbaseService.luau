@@ -326,9 +326,8 @@ function AirbaseService:_fly(
 	end
 end
 
-function AirbaseService:_step(dt: number)
+function AirbaseService:_step(dt: number, kaiju: BasePart?)
 	local now = os.clock()
-	local kaiju = kaijuNow()
 	self._lookClock += dt
 	if self._lookClock >= LOOK_SECONDS then
 		self._lookClock = 0
@@ -447,13 +446,14 @@ function AirbaseService:Start()
 		end
 		local elapsed = math.min(self._clock, 0.2)
 		self._clock = 0
-		if self._links.roundService:GetPhase() ~= "Active" then
-			return
-		end
-		if self._mapId == "" then
+		local isActive = self._links.roundService:GetPhase() == "Active"
+		if isActive and self._mapId == "" then
 			self:_open()
 		end
-		self:_step(elapsed)
+		-- Whoever is still up when it is over flies home, behind the closing pictures.
+		if isActive or next(self._byId) then
+			self:_step(elapsed, if isActive then kaijuNow() else nil)
+		end
 	end)
 end
 

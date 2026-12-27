@@ -8,13 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
-local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Launch = require(script.Parent.Parent.World.Launch)
-local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
 type Ride = {
@@ -35,8 +35,11 @@ local ATTRIBUTE = ClimbRules.Attribute
 -- Every device draws it for itself; this only has to be near.
 local MOVE_SECONDS = 0.1
 local LOOK_SECONDS = 0.5
--- Out from its back before they are let go of, or they would come down inside it.
-local CLEAR = 9
+-- Out from its back before they are let go of, or they would come down inside it. In a
+-- street there is often a wall that near, so this goes round it, or less far.
+local CLEAR = { 9, 5 }
+local CLEAR_DEGREES = { 0, 40, -40, 80, -80 }
+local BODY_ROOM = Vector3.new(3, 5, 3)
 
 local ClimbService = {}
 ClimbService.__index = ClimbService
@@ -89,16 +92,50 @@ local function freeBody(player: Player): (Model?, Humanoid?, BasePart?)
 		or not root:IsA("BasePart")
 		or humanoid.Health <= 0
 		or humanoid.SeatPart
-		or root.Anchored
 		or not PlayerRole.IsHuman(player)
 		or not VehicleContract.IsOnFoot(player)
-		or GrabTarget.IsTaken(character)
-		or character:GetAttribute(LaunchRules.TumbleAttribute) ~= nil
-		or character:GetAttribute(LaunchRules.FlungAttribute) ~= nil
+		or not FreeBody.Is(character, root)
 	then
 		return nil, nil, nil
 	end
 	return character, humanoid, root
+end
+
+-- Where they come off: behind the kaiju, and never inside or beyond a wall.
+local function clearAir(ride: Ride): Vector3
+	local from, out = ride.root.Position, ride.spot.CFrame.ZVector * Vector3.new(1, 0, 1)
+	if not ride.spot.Parent or out.Magnitude < 0.01 then
+		return from
+	end
+	local ignored = { ride.kaiju } :: { Instance }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignored, player.Character)
+		end
+	end
+	local rays = VehicleDrive.Params(ignored)
+	rays.RespectCanCollide = true
+	rays.IgnoreWater = true
+	local around = OverlapParams.new()
+	around.FilterType = Enum.RaycastFilterType.Exclude
+	around.FilterDescendantsInstances = ignored
+	around.RespectCanCollide = true
+	around.MaxParts = 1
+	-- From the glow, since the place they hang may be in the wall itself.
+	local spot = ride.spot.Position
+	for _, distance in CLEAR do
+		for _, degrees in CLEAR_DEGREES do
+			local way = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(out.Unit)
+			local at = from + way * distance
+			if
+				not workspace:Raycast(spot, at - spot, rays)
+				and #workspace:GetPartBoundsInBox(CFrame.new(at), BODY_ROOM, around) == 0
+			then
+				return at
+			end
+		end
+	end
+	return from
 end
 
 function ClimbService:_freeHold(): number?
@@ -192,7 +229,7 @@ function ClimbService:_letGo(ride: Ride, how: ClimbRules.End)
 		return
 	end
 	local out = if ride.spot.Parent then ride.spot.CFrame.ZVector else Vector3.zero
-	root.CFrame += Vector3.new(out.X, 0, out.Z) * CLEAR
+	root.CFrame = CFrame.new(clearAir(ride)) * root.CFrame.Rotation
 	root.Anchored = false
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
@@ -334,7 +371,8 @@ function ClimbService:Start()
 		self._connections,
 		self._remote.OnServerEvent:Connect(function(player)
 			local ride = self._rides[player]
-			if ride then
+			-- Kept, a press that was meant for the jetpack would drop them a moment later.
+			if ride and ClimbRules.CanLetGo(os.clock() - ride.since) then
 				ride.letGo = true
 			end
 		end)

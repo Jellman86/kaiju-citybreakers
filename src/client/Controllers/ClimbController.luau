@@ -240,9 +240,20 @@ function ClimbController:_tip()
 	self._hasTip = self._intel:ClimbTip()
 end
 
+-- Nothing is offered that the server would turn down: they need a rest after a ride.
+function ClimbController:_rest()
+	local spot = self:_back()
+	local prompt = spot and spot:FindFirstChild(ClimbRules.PromptName)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		local untilTime = player:GetAttribute(ATTRIBUTE.RestsUntil)
+		prompt.Enabled = type(untilTime) ~= "number" or Workspace:GetServerTimeNow() >= untilTime
+	end
+end
+
 function ClimbController:_look()
 	local character = player.Character
 	local isOn = ClimbRules.IsOn(character)
+	self:_rest()
 	if isOn and not self._isOn then
 		self:_begin()
 	elseif not isOn and self._isOn then

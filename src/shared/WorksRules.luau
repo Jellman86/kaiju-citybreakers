@@ -21,7 +21,10 @@ WorksRules.Attribute = table.freeze({
 	From = "MakingFrom",
 	By = "MakingBy",
 	Waiting = "MakingWaiting",
+	-- Who the one on the line is for, if they are going to drive it.
 	Rider = "MakingFor",
+	-- Everybody who gets into theirs as soon as it is done (WorksRules.RiderList).
+	Riders = "MakingRiders",
 })
 -- In ReplicatedStorage: what each finished machine looks like, called <map>_<unit>.
 WorksRules.BodiesName = "UnitBodies"
@@ -35,6 +38,19 @@ local SLAB = 0.16
 
 function WorksRules.Seconds(unitId: string, tier: number): number
 	return (SECONDS[unitId] or 6) * (TIER_SPEED[tier] or 1)
+end
+
+-- An attribute holds no list, so this writes one down. The order does not matter.
+function WorksRules.RiderList(userIds: { number }): string?
+	if #userIds == 0 then
+		return nil
+	end
+	table.sort(userIds)
+	return `|{table.concat(userIds, "|")}|`
+end
+
+function WorksRules.IsRider(list: any, userId: number): boolean
+	return type(list) == "string" and string.find(list, `|{userId}|`, 1, true) ~= nil
 end
 
 -- How far down the ram of the press is, from 0 to 1.

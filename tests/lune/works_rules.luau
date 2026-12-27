@@ -103,6 +103,17 @@ test("the arm bends so that its torch is where it should be", function()
 	assert(lean == lean and climb == climb, "out of reach it is not a number")
 end)
 
+test("whoever waits for theirs is on the list, and nobody else", function()
+	assert(Rules.RiderList({}) == nil)
+	local list = Rules.RiderList({ 812, 81, -2 })
+	assert(Rules.IsRider(list, 812) and Rules.IsRider(list, 81) and Rules.IsRider(list, -2))
+	assert(
+		not Rules.IsRider(list, 8) and not Rules.IsRider(list, 12) and not Rules.IsRider(list, 2)
+	)
+	assert(not Rules.IsRider(nil, 81))
+	assert(list == Rules.RiderList({ -2, 81, 812 }), "the order changes the attribute")
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

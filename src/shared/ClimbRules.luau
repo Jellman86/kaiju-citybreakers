@@ -68,6 +68,11 @@ function ClimbRules.IsOn(character: Instance?): boolean
 	return character ~= nil and character:GetAttribute(ClimbRules.Attribute.On) ~= nil
 end
 
+-- Whether a press on "let go" means anything yet.
+function ClimbRules.CanLetGo(heldFor: number): boolean
+	return heldFor >= ClimbRules.SettleSeconds
+end
+
 export type State = {
 	-- The round, the kaiju and the climber are all still there.
 	fit: boolean,
@@ -83,7 +88,7 @@ function ClimbRules.Ends(state: State): End?
 		return "Over"
 	elseif state.shaken and state.heldFor >= ClimbRules.SettleSeconds then
 		return "Shaken"
-	elseif state.letGo and state.heldFor >= ClimbRules.SettleSeconds then
+	elseif state.letGo and ClimbRules.CanLetGo(state.heldFor) then
 		return "LetGo"
 	end
 	return if state.heldFor >= ClimbRules.HoldSeconds then "Tired" else nil

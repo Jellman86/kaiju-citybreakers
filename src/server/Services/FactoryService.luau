@@ -14,6 +14,7 @@ local FactoryConsole = require(script.Parent.Parent.World.FactoryConsole)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
+local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
@@ -836,6 +837,8 @@ function FactoryService:_assignDriver(record: VehicleRecord, player: Player, fro
 		or humanoid.Health <= 0
 		or not rootPart
 		or not rootPart:IsA("BasePart")
+		-- They were waiting for it when the kaiju got to them.
+		or not FreeBody.Is(character, rootPart)
 		or (
 			not fromStation
 			and (rootPart.Position - record.driverSeat.Position).Magnitude
@@ -1045,6 +1048,21 @@ function FactoryService:_countFree(record: FactoryRecord, unitId: string): numbe
 	return free
 end
 
+-- Whoever is waiting to be put into something that is not finished yet.
+local function ridersOf(record: FactoryRecord): { [Player]: boolean }
+	local riders = {} :: { [Player]: boolean }
+	local making = record.making
+	if making and making.order.rides and making.order.buyer then
+		riders[making.order.buyer] = true
+	end
+	for _, order in record.orders do
+		if order.rides and order.buyer then
+			riders[order.buyer] = true
+		end
+	end
+	return riders
+end
+
 -- Copies what the shop needs to know to where every client can read it.
 function FactoryService:_publishShop(record: FactoryRecord)
 	local shop, attribute = record.shop, UnitContract.ShopAttribute
@@ -1066,6 +1084,11 @@ function FactoryService:_publishShop(record: FactoryRecord)
 		setAttributeIfChanged(shop, attribute.FreePrefix .. unitId, self:_countFree(record, unitId))
 	end
 	setAttributeIfChanged(shop, WorksRules.Attribute.Waiting, #record.orders)
+	local riders = {}
+	for rider in ridersOf(record) do
+		table.insert(riders, rider.UserId)
+	end
+	setAttributeIfChanged(shop, WorksRules.Attribute.Riders, WorksRules.RiderList(riders))
 	setAttributeIfChanged(
 		shop,
 		WorksRules.Attribute.Making,
@@ -1617,6 +1640,10 @@ function FactoryService:_ride(
 	end
 	if not chosen and onlyFree then
 		-- They were told it was free, so they have not agreed to pay for one.
+		return
+	end
+	if not chosen and ridersOf(record)[player] then
+		-- Theirs is on its way, and they have only the one pair of hands.
 		return
 	end
 	if not chosen then

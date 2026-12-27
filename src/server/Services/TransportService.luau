@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -308,6 +309,7 @@ function TransportService:_assignDriver(record: MobilityRecord, player: Player)
 		or hum.Health <= 0
 		or not root
 		or not root:IsA("BasePart")
+		or not FreeBody.Is(char, root)
 		or (root.Position - record.seat.Position).Magnitude > 24
 	then
 		return
