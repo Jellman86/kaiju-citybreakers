@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -153,7 +155,11 @@ local function factorySite(model: Model, from: Vector3, isHuman: boolean, cityId
 	end
 	local owned = model:GetAttribute(attribute.OwnerTeam) == FactoryContract.Team.Human
 	if not isHuman then
-		return if owned
+		-- Nothing a kaiju does in a city gets through before it has evolved once, so until
+		-- then this would send it the wrong way.
+		local isYoung =
+			CoreShield.IsYoung(player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel))
+		return if owned and not isYoung
 			then {
 				model = model,
 				centre = centre,
