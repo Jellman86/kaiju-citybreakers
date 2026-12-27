@@ -26,6 +26,10 @@ MoonRules.LeapCooldown = 9
 MoonRules.LeapNearest = 50
 MoonRules.LeapFurthest = 780
 MoonRules.LeapAttribute = "MeteorLeap"
+-- Whatever flies this near its middle on the way is swatted, once a leap, for this much of
+-- a whole one: a gunship that hangs in its path does not survive two.
+MoonRules.SwatReach = 46
+MoonRules.SwatShare = 0.6
 MoonRules.Landing = table.freeze({
 	splash = 54,
 	damage = 190,

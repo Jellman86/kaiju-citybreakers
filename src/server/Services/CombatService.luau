@@ -146,6 +146,8 @@ export type KaijuThreat = {
 
 local COOLDOWN_GRACE_SECONDS = 0.08
 -- A leap that has not landed this long after it should have is stuck on something.
+-- How often a leaping kaiju looks for what it flies into: every eight studs or so.
+local LEAP_SWAT_SECONDS = 0.05
 local LEAP_GRACE_SECONDS = 2.5
 local CAR: Load = {
 	splash = CarryRules.Splash,
@@ -3446,11 +3448,28 @@ function CombatService:_launchLeap(
 			MoonRules.Leap(feetOf(character, rootPart), target, workspace.Gravity)
 		self._moonService:Send(character, velocity)
 		self:_shakes(character)
-		task.wait(flight * 0.4)
-		local givesUpAt = os.clock() + flight * 0.6 + LEAP_GRACE_SECONDS
+		local struck = {} :: { [any]: boolean }
+		local swatsAt = 0
+		local function swat()
+			if os.clock() < swatsAt or not rootPart.Parent then
+				return
+			end
+			swatsAt = os.clock() + LEAP_SWAT_SECONDS
+			local middle = rootPart.Position
+			self:_hitFliers(function(position)
+				return (position - middle).Magnitude <= MoonRules.SwatReach
+			end, MoonRules.SwatShare, struck)
+		end
+		local rising = os.clock() + flight * 0.4
+		while os.clock() < rising and isFree() do
+			swat()
+			task.wait()
+		end
+		local givesUpAt = rising + flight * 0.6 + LEAP_GRACE_SECONDS
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local reach = rootPart.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 0) + 6
 		while isFree() and os.clock() < givesUpAt and not groundBelow(rootPart, reach, character) do
+			swat()
 			task.wait()
 		end
 		clearThreat(threatId)
