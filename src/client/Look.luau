@@ -401,15 +401,14 @@ function Look.Level(image: GuiObject, upright: boolean): Level
 	-- It turns with its picture, and a level is level however that hangs.
 	gradient.Rotation = if upright then -90 - image.Rotation else 0
 	gradient.Parent = image
-	local last = ""
+	local lastAt, lastFull, lastEmpty = -1, C.White, C.White
 	return {
 		Set = function(share: number, full: Color3, empty: Color3)
 			local at = math.clamp(math.round(share * 200) / 200, 0.002, 0.996)
-			local key = `{at}{full}{empty}`
-			if key == last then
+			if at == lastAt and full == lastFull and empty == lastEmpty then
 				return
 			end
-			last = key
+			lastAt, lastFull, lastEmpty = at, full, empty
 			gradient.Color = if share >= 0.998
 				then ColorSequence.new(full)
 				elseif share <= 0.002 then ColorSequence.new(empty)
