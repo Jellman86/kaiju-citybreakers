@@ -921,3 +921,11 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Decision, once in each life,** and not in the `12` seconds after a climb. A kaiju that sprints gets out from under them, and it can shake them off as it can anybody.
 - **Hypothesis:** being knocked out beside the kaiju becomes something to try for. Measure: of the knock-outs that leave a chance, the share that end on its back. Under one in ten, widen `Reach` or say it better; over half, raise `Miss`.
 - **Hypothesis:** the player who is the kaiju laughs and does not feel robbed. Measure: ask after a round, and compare commanders beaten in each round before and after. If those fall by more than a quarter, give the chance to every second knock-out only.
+
+## 2026-12-27 — A jackpot while the kaiju is down
+
+- **Basis:** a broken yellow spot already floors the kaiju for `2.7` seconds and the screen says HIT IT NOW!, but the shots of whoever could not see a yellow spot were worth no more than before. Nobody has played with this: n = 0, and it was written without seeing it run in Studio.
+- **Decision:** while it is down, every shot a player aims is worth `2.5` times, anywhere on its body (`JackpotRules`). Guns, tanks and gunships that fire by themselves get nothing extra. A spot that still glows counts as it always did.
+- **Decision, a limit:** the extra harm comes out of a purse that holds `4%` of the kaiju's full health and takes `40` seconds to fill. One commander with a blaster never notices it. Four with rail guns or big guns empty it in one fall, and a whole minute of falls costs the kaiju at most a tenth of its health.
+- **Hypothesis:** everybody turns round and shoots when it falls. Measure: the share of commanders within range who hit it during a fall, before and after. If that does not rise, the gold is not saying it.
+- **Hypothesis:** four commanders do not finish it much sooner. Measure: how long the kaiju lives in rounds with three commanders or more. Down by more than a tenth, halve the purse.

@@ -527,14 +527,21 @@ turretService:SetCallbacks({
 			else 1.0
 	end,
 })
+-- Takes its feet from under it, if it is on them and has not just been down.
+local function floorKaiju(body: Model, backwards: boolean): boolean
+	if not kaijuService:TryFloor(body, backwards) then
+		return false
+	end
+	combatService:ShowFall(body)
+	if aiKaijuService then
+		aiKaijuService:Floor(WeakSpotContract.FallSeconds)
+	end
+	return true
+end
 local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body, spotId)
 	kaijuService:Stagger()
-	if kaijuService:TryFloor(body, spotId == "chest") then
+	if floorKaiju(body, spotId == "chest") then
 		roundService:RecordFeat(player, "Floored")
-		combatService:ShowFall(body)
-		if aiKaijuService then
-			aiKaijuService:Floor(WeakSpotContract.FallSeconds)
-		end
 	end
 	economyService:AwardPoints(player, WeakSpotContract.BreakPoints)
 	if aiKaijuService then
@@ -1317,6 +1324,15 @@ if RunService:IsStudio() then
 	MultiplayerDestructionRegression.TryStart(roundService, remotes, function(kaiju, energy)
 		economyService:AwardBioEnergy(kaiju, energy, "Food")
 	end, kaijuRestService)
+	require(script.Tests.StudioTries).Start({
+		-- The kaiju falls over, as if its chest had just been broken.
+		StudioFloor = function()
+			local body = KaijuLocator.Character()
+			if body then
+				floorKaiju(body, true)
+			end
+		end,
+	})
 end
 
 game:BindToClose(function()

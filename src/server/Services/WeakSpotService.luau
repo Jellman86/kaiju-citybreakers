@@ -4,6 +4,7 @@
 -- the server's ray, so a client can only aim; it cannot claim a weak spot.
 local Players = game:GetService("Players")
 
+local JackpotRules = require(game:GetService("ReplicatedStorage").Shared.JackpotRules)
 local KaijuLocator = require(game:GetService("ReplicatedStorage").Shared.KaijuLocator)
 local KaijuRoster = require(game:GetService("ReplicatedStorage").Shared.KaijuRoster)
 local WeakSpotContract = require(game:GetService("ReplicatedStorage").Shared.WeakSpotContract)
@@ -27,6 +28,8 @@ function WeakSpotService.new(
 		_damage = {} :: { [Instance]: number },
 		-- When whoever plays the kaiju last attacked, by user id.
 		_attackedAt = {} :: { [number]: number },
+		-- What is left of the extra harm a kaiju can take while it is down, and whose.
+		_purse = nil :: { body: Model, purse: JackpotRules.Purse }?,
 		_onStruck = nil :: ((Player, Instance?, boolean, Instance) -> ())?,
 	}, WeakSpotService)
 end
@@ -105,6 +108,31 @@ function WeakSpotService:_isPosed(body: Instance?): boolean
 	return attackedAt ~= nil and os.clock() - attackedAt < WeakSpotContract.PoseSeconds
 end
 
+-- It is down: hit it anywhere.
+function WeakSpotService:_strikeDowned(
+	player: Player,
+	body: Model,
+	humanoid: Humanoid,
+	position: Vector3,
+	damage: number
+): number
+	local held = self._purse
+	if not held or held.body ~= body then
+		held = { body = body, purse = JackpotRules.New(os.clock()) }
+		self._purse = held
+	end
+	local dealt, extra = JackpotRules.Strike(held.purse, os.clock(), humanoid.MaxHealth, damage)
+	if extra > damage * 0.25 then
+		self._remote:FireClient(player, {
+			position = position,
+			damage = dealt,
+			anywhere = true,
+			shooterUserId = player.UserId,
+		})
+	end
+	return dealt
+end
+
 -- Returns the damage this shot should do. Call it only for a shot a player aimed.
 function WeakSpotService:Strike(
 	player: Player,
@@ -133,6 +161,13 @@ function WeakSpotService:Strike(
 		or not body
 		or not body:IsA("Model")
 	then
+		if
+			body
+			and body:IsA("Model")
+			and WeakSpotContract.IsDown(body, workspace:GetServerTimeNow())
+		then
+			return self:_strikeDowned(player, body, humanoid, position, damage)
+		end
 		return damage
 	end
 	if not self._damage[part] then
