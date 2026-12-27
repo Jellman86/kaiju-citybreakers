@@ -176,6 +176,12 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = { BOOM }, volume = 0.9, speed = range(0.4), length = 2 },
 		},
 	},
+	-- A few windows giving way to a roar.
+	WindowsBreak = {
+		range = 700,
+		gap = 1,
+		layers = { { assets = GLASS, volume = 0.6, speed = range(0.95, 1.15), length = 1.8 } },
+	},
 	-- The sea coming through what is left of it, and then down the street.
 	FloodCrash = {
 		range = 1600,
@@ -861,7 +867,14 @@ local function setVolume(voice: Voice, volume: number)
 	voice.player.Volume = math.clamp(volume * voice.gain, 0, LOUDEST)
 end
 
-local function start(voice: Voice, layer: Layer, reach: number, position: Vector3, volume: number)
+local function start(
+	voice: Voice,
+	layer: Layer,
+	reach: number,
+	position: Vector3,
+	volume: number,
+	pitch: number?
+)
 	voice.token += 1
 	voice.attachment.WorldPosition = position
 	voice.emitter:SetDistanceAttenuation(curve(reach))
@@ -877,13 +890,14 @@ local function start(voice: Voice, layer: Layer, reach: number, position: Vector
 	else
 		player.Asset = chosen
 	end
-	player.PlaybackSpeed = random:NextNumber(layer.speed.Min, layer.speed.Max)
+	player.PlaybackSpeed = random:NextNumber(layer.speed.Min, layer.speed.Max) * (pitch or 1)
 	setVolume(voice, volume)
 	player.TimePosition = from
 	player:Play()
 end
 
-function Sfx.Play(name: string, position: Vector3?, intensity: number?)
+-- `pitch` is 1 for how it was recorded for this game, and lower for something bigger.
+function Sfx.Play(name: string, position: Vector3?, intensity: number?, pitch: number?)
 	local definition = DEFINITIONS[name]
 	local camera = workspace.CurrentCamera
 	if not definition or not camera then
@@ -912,9 +926,9 @@ function Sfx.Play(name: string, position: Vector3?, intensity: number?)
 			voice.freeAt = clock + length
 			if definition.range == 0 then
 				-- Interface sounds ride along with the listener.
-				start(voice, layer, 100, camera.CFrame.Position, layer.volume * strength)
+				start(voice, layer, 100, camera.CFrame.Position, layer.volume * strength, pitch)
 			else
-				start(voice, layer, definition.range, where, layer.volume * strength)
+				start(voice, layer, definition.range, where, layer.volume * strength, pitch)
 			end
 			local token = voice.token
 			task.delay(length - 0.25, function()
@@ -1000,14 +1014,16 @@ function Sfx.Loop(name: string, position: Vector3): LoopHandle?
 end
 
 -- Each kaiju has a voice of its own.
-function Sfx.Roar(kaijuId: string, position: Vector3)
+function Sfx.Roar(kaijuId: string, position: Vector3, intensity: number?, pitch: number?)
 	Sfx.Play(
 		if kaijuId == "tecton"
 			then "RoarTecton"
 			elseif kaijuId == "maelgrim" then "RoarMaelgrim"
 			elseif kaijuId == "perigon" then "RoarPerigon"
 			else "Roar",
-		position
+		position,
+		intensity,
+		pitch
 	)
 end
 

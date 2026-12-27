@@ -13,6 +13,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local UnitSenses = require(script.Parent.Parent.World.UnitSenses)
 local UnitTactics = require(script.Parent.Parent.World.UnitTactics)
@@ -82,6 +83,9 @@ type EnemyRecord = {
 	flankSwitchAt: number,
 	nextAttackReadyAt: number,
 	backoffUntil: number,
+	-- Running from a roar until then, and where to.
+	flinchUntil: number,
+	flinchTo: Vector3,
 	random: Random,
 	pathWaypoints: { PathWaypoint },
 	pathIndex: number,
@@ -339,6 +343,8 @@ function EnemyService:_spawnActors()
 			flankSwitchAt = os.clock() + Config.Enemies.FlankSwitchSeconds,
 			nextAttackReadyAt = 0,
 			backoffUntil = 0,
+			flinchUntil = 0,
+			flinchTo = spawnPosition,
 			random = Random.new(1009 + spawned * 37),
 			pathWaypoints = {},
 			pathIndex = 1,
@@ -658,6 +664,10 @@ function EnemyService:_stepRecord(record: EnemyRecord, dt: number, now: number)
 		record.backoffUntil = now + Config.Enemies.BackoffDurationSeconds
 		self:_setState(record, EnemyContract.State.Investigating, 0)
 	end
+	if now < record.flinchUntil then
+		self:_moveToward(record, record.flinchTo, dt)
+		return
+	end
 	if record.state == EnemyContract.State.Telegraphing then
 		self:_facePosition(record, record.lastKnownTargetPosition)
 		if now >= record.stateEndsAt then
@@ -848,6 +858,25 @@ function EnemyService:Stun(enemyId: string, seconds: number)
 	for _, provider in self._targetProviders do
 		if provider.Stun then
 			provider:Stun(enemyId, seconds)
+		end
+	end
+end
+
+-- A kaiju has roared. Every robot that sees it drops what it was about to do and backs off.
+function EnemyService:Flinch(character: Model, root: BasePart, reach: number, seconds: number)
+	local now = os.clock()
+	for _, record in self._records do
+		if
+			record.health > 0
+			and record.state ~= EnemyContract.State.Staggered
+			and RoarRules.IsInReach(root.Position, record.rootPart.Position, reach)
+			and self:_hasLineOfSight(record, character, root)
+		then
+			record.flinchUntil = now + seconds
+			record.flinchTo = RoarRules.BackTo(root.Position, record.rootPart.Position)
+			record.forcePathRecompute = true
+			self:_setAttack(record, EnemyContract.Attack.None)
+			self:_setState(record, EnemyContract.State.Investigating, 0)
 		end
 	end
 end

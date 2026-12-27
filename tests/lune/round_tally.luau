@@ -97,6 +97,24 @@ test("a grand title is not for a small thing", function()
 	assert(RoundTally.Title("Commander", { Furthest = 120 }) == RoundTally.Consolation.Commander)
 end)
 
+test("the loudest and the cheekiest have a title, and no number on the card", function()
+	assert(RoundTally.Title("Kaiju", { Buildings = 40, Roars = 20 }) == "LOUDEST OF ALL")
+	assert(RoundTally.Title("Kaiju", { Buildings = 40, Roars = 5 }) == "TOWN EATER")
+	assert(RoundTally.Title("Kaiju", { Roars = 7 }) == RoundTally.Consolation.Kaiju)
+	assert(RoundTally.Title("Commander", { Damage = 900, Cheeky = 3 }) == "CHEEKIEST OF ALL")
+	assert(RoundTally.Title("Commander", { Cheeky = 1 }) == RoundTally.Consolation.Commander)
+	assert(#RoundTally.Tiles("Kaiju", { Roars = 20 }) == 0)
+	assert(#RoundTally.Tiles("Commander", { Cheeky = 5 }) == 0)
+end)
+
+test("every title is measured against something", function()
+	for _, side in SIDES do
+		for _, entry in RoundTally.Titles[side] do
+			assert(RoundTally.Title(side, { [entry.stat] = 1e5 }) == entry.title, entry.title)
+		end
+	end
+end)
+
 test("a big number is not a title if everybody gets one", function()
 	-- Forty buildings are fewer than usual, and seven cars are more.
 	assert(RoundTally.Title("Kaiju", { Buildings = 40, Cars = 7 }) == "CAR THROWER")

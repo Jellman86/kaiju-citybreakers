@@ -29,6 +29,7 @@ local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
@@ -57,6 +58,7 @@ type RateState = {
 	lastPower: number,
 	lastCar: number,
 	lastSlam: number,
+	lastRoar: number,
 	-- How many blows in a row, and when the last one was.
 	chain: BlowRules.Chain,
 	-- How long that hand rests after what it last took.
@@ -211,6 +213,7 @@ local KAIJU_ONLY = {
 	carGrab = true,
 	carThrow = true,
 	grab = true,
+	[RoarRules.Ability] = true,
 }
 local HOLD_TICK = 0.25
 -- Nothing thrown lands sooner than this, or nobody would see it go.
@@ -413,6 +416,7 @@ function CombatService.new(
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 	self._onBroodOrder = nil :: ((player: Player, order: any) -> ())?
 	self._airstrikeService = nil :: any
+	self._roarService = nil :: any
 	self._rampageService = nil :: any
 	self._grabService = nil :: any
 	self._getKaijuDamageMultiplier = nil :: (() -> number)?
@@ -461,6 +465,11 @@ end
 
 function CombatService:SetRampageService(rampageService: any)
 	self._rampageService = rampageService
+end
+
+-- What a roar does to everything round it.
+function CombatService:SetRoarService(roarService: any)
+	self._roarService = roarService
 end
 
 -- Told when a kaiju does something that shakes its whole body.
@@ -573,6 +582,7 @@ function CombatService:_consumeRateToken(player: Player): boolean
 			lastPower = -math.huge,
 			lastCar = -math.huge,
 			lastSlam = -math.huge,
+			lastRoar = -math.huge,
 			chain = BlowRules.New(),
 			carWait = CarryRules.CooldownSeconds,
 			plantedUntil = -math.huge,
@@ -3628,6 +3638,52 @@ function CombatService:AiRoar(rootPart: BasePart)
 	})
 end
 
+-- The real thing (RoarRules), from the kaiju of a player or the computer's.
+function CombatService:Bellow(
+	player: Player?,
+	character: Model,
+	rootPart: BasePart,
+	sequence: number?
+)
+	if not self._roarService or not self:_canAct(character) then
+		return
+	end
+	-- Before anybody hears it, so that only those who saw it coming flinch.
+	local isVictory = self._roarService:Roar(character, rootPart)
+	self:_noise(rootPart.Position, Config.Perception.HearRoar)
+	local result = {
+		accepted = true,
+		abilityId = RoarRules.Ability,
+		-- Without one it was not asked for, and its own player has yet to see it.
+		sequence = sequence or 0,
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+		weapon = if isVictory then RoarRules.Victory else nil,
+	}
+	if player then
+		self:_sendResult(player, result)
+	else
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end
+end
+
+function CombatService:_performRoar(player: Player, sequence: number)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before a roar")
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	if not isReady(state.lastRoar, RoarRules.CooldownSeconds, now) then
+		self:_refuse(player, RoarRules.Ability, sequence, "cooldown")
+	elseif self._roundService:GetPhase() ~= "Active" then
+		self:_refuse(player, RoarRules.Ability, sequence, "round_inactive")
+	elseif not character or not rootPart or not self:_canAct(character) then
+		self:_refuse(player, RoarRules.Ability, sequence, "invalid_character")
+	else
+		state.lastRoar = nextUse(state.lastRoar, RoarRules.CooldownSeconds, now)
+		self:Bellow(player, character, rootPart, sequence)
+	end
+end
+
 -- It has had enough of whoever is on its back: a stamp that shakes all of it.
 function CombatService:AiShakeOff(character: Model)
 	local rootPart = character:FindFirstChild("HumanoidRootPart")
@@ -3931,6 +3987,8 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		self:_performGrabThing(player, sequence, payload.id)
 	elseif abilityId == "carThrow" then
 		self:_performThrow(player, sequence, payload.aimPoint, payload.locks)
+	elseif abilityId == RoarRules.Ability then
+		self:_performRoar(player, sequence)
 	elseif abilityId == "guide" then
 		self._turretService:GuideHandRockets(player, payload.aimPoint)
 	end

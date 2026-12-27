@@ -972,3 +972,13 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, the return.** It sets out `42` to `58` seconds after it ran, from another side, and goes for the guns that hurt it most, then for the power station the next time. Tecton runs late, Brontide is back first, Maelgrim comes from furthest round, and Perigon goes furthest away.
 - **Checked:** Lune tests of the rules, and of the ways out of and back into all twelve cities on the real maps: `20` to `49` seconds on foot at a run. Not yet seen in Studio.
 - **Hypothesis:** the chase is what players tell each other about, and it does not make the round unwinnable. Measure, in rounds of a lone commander against the computer: how many have a retreat, in how many of those the commander hits it while it is away, and how many are won with and without one. If fewer than half give chase, bring `Ideal` nearer; if rounds with a retreat are won much less often, lower `Ceiling` to `0.65` or `Most` to `1`.
+
+## 2026-12-27 — The kaiju can roar
+
+- **Basis:** the owner's wish that both sides can show off. No playtest yet. Every number is provisional and stands in `RoarRules`.
+- **Decision, what it is for.** Mostly for fun. It hurts nothing: tanks, gunships and robots within `170` studs that see it hold their fire and back away for `1.5` seconds, its young within `200` run `1.35` times as fast for `4`. Whoever sits at a wheel or a gun is never made to do anything. Once in `12` seconds.
+- **Decision, the price.** The city hears it as far as the warning of the computer's kaiju (`HearRoar`), so it ends any sneaking.
+- **Decision, the victory roar.** Within `4` seconds of a building, a commander or a core it is longer and louder and adds one to the chain, once for each.
+- **Decision, the computer's.** At a city that it sees for the first time, on its way back from a rest and over a beaten commander, `40` seconds apart at least.
+- **Checked:** Lune tests of the rules. Not yet seen in Studio.
+- **Hypothesis:** children press it for the fun of it, and still when they know what it does. Measure: `Roars` a round, and whether somebody laughs. Under three a round after the first, it is too hard to find: look at the button before the numbers. If it is pressed the moment it is ready all round long, the flinch is worth too much: `1` second.

@@ -21,6 +21,8 @@ local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
+local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local LooseCars = require(script.Parent.Parent.Effects.LooseCars)
@@ -1471,6 +1473,90 @@ function CityDecorController:_floatStep()
 	end
 end
 
+-- Cars that a roar has made jump. Each comes down exactly where it stood, and nothing else
+-- may move it meanwhile.
+type Hop = { part: BasePart, from: CFrame, at: number, strength: number, land: () -> () }
+local hops = {} :: { Hop }
+-- Studs a second at which a roar runs down the street.
+local ROAR_SPEED = 420
+
+function CityDecorController:Hop(center: Vector3)
+	local function add(part: BasePart, land: () -> ()): boolean
+		local away = ((part.Position - center) * Vector3.new(1, 0, 1)).Magnitude
+		if away > RoarRules.Reach or #hops >= RoarRules.MostHops then
+			return false
+		end
+		table.insert(hops, {
+			part = part,
+			from = part.CFrame,
+			at = -away / ROAR_SPEED,
+			strength = (1 - 0.65 * away / RoarRules.Reach) * washRandom:NextNumber(0.7, 1.1),
+			land = land,
+		})
+		return true
+	end
+	for chunk in self._active do
+		if
+			#chunk.props == 0
+			or not RoarRules.IsInReach(center, chunk.center, RoarRules.Reach + chunk.reach)
+		then
+			continue
+		end
+		for _, prop in chunk.props do
+			if
+				prop.kind == "Car"
+				and not prop.crushed
+				and add(prop.parts[1], function()
+					prop.crushed = false
+				end)
+			then
+				prop.crushed = true
+			end
+		end
+	end
+	for _, car in self._cars do
+		if
+			not car.wrecked
+			and not car.crossing
+			and add(car.part, function()
+				car.wrecked = false
+			end)
+		then
+			car.wrecked = true
+		end
+	end
+end
+
+function CityDecorController:_hopStep(dt: number)
+	if #hops == 0 then
+		return
+	end
+	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
+	for index = #hops, 1, -1 do
+		local hop = hops[index]
+		hop.at += dt
+		local height = RoarRules.HopAt(hop.at, hop.strength)
+		if hop.part.Parent then
+			table.insert(parts, hop.part)
+			table.insert(
+				frames,
+				if height
+					then (hop.from + Vector3.new(0, height, 0)) * CFrame.Angles(
+						math.rad(height * 2.5),
+						0,
+						math.rad(height * 1.5)
+					)
+					else hop.from
+			)
+		end
+		if not height or not hop.part.Parent then
+			table.remove(hops, index)
+			hop.land()
+		end
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 -- Trodden into the ground: every part of it is pressed flat, whichever way round it was made.
 local PRESSED = 0.3
 local function pressFlat(prop: Prop)
@@ -2256,6 +2342,7 @@ end
 function CityDecorController:ResetProps()
 	DeepScene.Reset()
 	table.clear(washes)
+	table.clear(hops)
 	LooseCars.Clear()
 	-- Rebuild anything that was flattened last round.
 	for chunk in self._active do
@@ -2310,6 +2397,7 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 	table.clear(self._queue)
 	table.clear(falls)
 	table.clear(washes)
+	table.clear(hops)
 	LooseCars.Clear()
 	for chunk in self._active do
 		if chunk.model then
@@ -2437,6 +2525,11 @@ function CityDecorController:Start()
 			self:_enter(region)
 		end)
 	)
+	RoarVisual.OnRoar(function(origin)
+		if self._folder then
+			self:Hop(origin)
+		end
+	end)
 
 	table.insert(
 		self._connections,
@@ -2458,6 +2551,7 @@ function CityDecorController:_step(dt: number, camera: Camera)
 	self:_washStep(dt)
 	LooseCars.Step(dt)
 	self:_floatStep()
+	self:_hopStep(dt)
 	HarbourScene.Step(position)
 	AirfieldScene.Step(position)
 	KelpSway.Step(dt, position)

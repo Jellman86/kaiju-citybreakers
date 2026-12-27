@@ -32,6 +32,9 @@ export type Action = {
 	-- A touch button is only made for an action with a colour. The first in a pad
 	-- is the biggest and the easiest to reach.
 	color: Color3?,
+	-- Small, and on the other side of the screen from the thumb that fights: for what is
+	-- done for show.
+	aside: boolean?,
 	-- Left out of the hints when something else on screen already explains it.
 	quiet: boolean?,
 	-- Still works while a panel is open: what opens and closes the panels.
@@ -100,6 +103,8 @@ ActionPad.Color = table.freeze({
 	Exit = Color3.fromRGB(70, 86, 105),
 })
 
+-- Where a button that is out of the way goes, and how big it is, as shares of the screen.
+local ASIDE_HEIGHT, ASIDE_SIZE, ASIDE_IN = 0.665, 0.12, 14
 local LAYOUT_SECONDS = 0.2
 local DEFAULT_JUMP = Vector2.new(104, 104)
 
@@ -618,7 +623,7 @@ function ActionPad.LeftEdge(top: number, bottom: number): number?
 	end
 	for _, pad in open do
 		for _, entry in pad._entries do
-			if entry.button and entry.button.Visible then
+			if entry.button and entry.button.Visible and not entry.action.aside then
 				count(entry.button)
 			end
 		end
@@ -652,7 +657,13 @@ local function layout()
 			if button then
 				local visible = touch and entry.enabled and not PanelState.TakesInput()
 				button.Visible = visible
-				if visible then
+				if visible and entry.action.aside then
+					-- Between what is told at the top and the stick at the bottom.
+					local extent = math.clamp(math.round(frame.AbsoluteSize.Y * ASIDE_SIZE), 46, 64)
+					button.Size = UDim2.fromOffset(extent, extent)
+					button.Position = UDim2.new(0, MARGIN + extent / 2 + ASIDE_IN, ASIDE_HEIGHT, 0)
+					fit(button)
+				elseif visible then
 					table.insert(shown, button)
 				end
 			end

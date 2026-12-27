@@ -19,6 +19,7 @@ local STYLES: { [string]: Style } = table.freeze({
 	charge = { icon = "Charge", color = C.Blue },
 	jump = { icon = "Jump", color = rgb(60, 176, 200) },
 	car = { icon = "Car", color = rgb(222, 164, 0) },
+	roar = { icon = "Roar", color = rgb(214, 62, 62) },
 	brood = { icon = "Pack", color = rgb(108, 152, 40) },
 	evolve = { icon = "Evolve", color = C.Purple },
 	fire = { icon = "Fire", color = rgb(240, 84, 40) },

@@ -32,6 +32,7 @@ local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Refuges = require(script.Parent.Parent.World.Refuges)
 local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
@@ -252,6 +253,8 @@ function AiKaijuService.new(
 	end
 	self._errandTo = nil :: string?
 	self._cableSince = nil :: number?
+	-- What it has to roar about, and which cities it has roared at.
+	self._temper = RoarRules.NewTemper()
 	self._leap = Leap.new(function() end)
 	return self
 end
@@ -713,6 +716,7 @@ function AiKaijuService:Spawn(
 	self._stuckAt = now
 	self._stuckCount = 0
 	self._sidestepUntil = 0
+	self._temper = RoarRules.NewTemper()
 end
 
 function AiKaijuService:Despawn()
@@ -1910,6 +1914,9 @@ function AiKaijuService:_showRetreat(body: Body, decision: KaijuMind.Decision)
 	local model = body.model
 	local stage = decision.retreat
 	if model:GetAttribute(RetreatRules.Attribute) ~= stage then
+		if stage == RetreatRules.Stage.Returning then
+			RoarRules.Want(self._temper, "Back", os.clock())
+		end
 		model:SetAttribute(RetreatRules.Attribute, stage)
 		-- Flat out, so that small things and tanks in its way go flying.
 		model:SetAttribute(
@@ -1925,6 +1932,39 @@ function AiKaijuService:_showRetreat(body: Body, decision: KaijuMind.Decision)
 	if model:GetAttribute(RetreatRules.CeilingAttribute) ~= ceiling then
 		model:SetAttribute(RetreatRules.CeilingAttribute, ceiling)
 	end
+end
+
+-- It has beaten a commander, and wants everybody to know.
+function AiKaijuService:Gloat()
+	if self._body then
+		RoarRules.Want(self._temper, "Won", os.clock())
+	end
+end
+
+-- Roars for all it is worth (RoarRules) if it has a reason to and nothing better to do with
+-- its mouth. Says whether it did.
+function AiKaijuService:_bellow(
+	body: Body,
+	cities: { KaijuMind.CityObs },
+	stage: string?,
+	now: number
+): boolean
+	local position = body.root.Position
+	for _, city in cities do
+		if city.coreHealth > 0 then
+			local distance = flat((city.middle or city.position) - position).Magnitude
+			RoarRules.Look(self._temper, city.cityId, distance, city.radius, now)
+		end
+	end
+	local isFree = not self._beaming
+		and now >= self._busyUntil
+		and now >= self._staggeredUntil
+		and not RetreatRules.IsPrey(stage)
+	if not RoarRules.LetOut(self._temper, isFree, now) then
+		return false
+	end
+	self._combatService:Bellow(nil, body.model, body.root)
+	return true
 end
 
 -- For trying it out in Studio: hurt enough to have a reason, and off it goes.
@@ -1997,7 +2037,8 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	-- Running, resting and on its way back it saves everything it has for when it is there.
 	local isAway = decision.retreat ~= nil
 
-	if decision.roar then
+	-- The real one says all that the warning would.
+	if not self:_bellow(body, cities, decision.retreat, now) and decision.roar then
 		self._combatService:AiRoar(body.root)
 	end
 

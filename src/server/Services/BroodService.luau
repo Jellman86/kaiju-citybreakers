@@ -20,6 +20,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Launch = require(script.Parent.Parent.World.Launch)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -83,6 +84,8 @@ type Hatchling = {
 	blockedSince: number?,
 	-- Until when it keeps to the streets, however near its prey is.
 	byRoadUntil: number,
+	-- Its parent has roared, and until then it runs faster.
+	hurriesUntil: number,
 	side: number,
 }
 
@@ -99,6 +102,10 @@ end
 
 local function isGunship(vehicle: Instance): boolean
 	return vehicle:GetAttribute(UnitContract.VehicleAttribute.Unit) == UnitContract.Units.Gunship.id
+end
+
+local function paceOf(record: Hatchling, now: number): number
+	return record.mob.speed * (if now < record.hurriesUntil then RoarRules.PackPace else 1)
 end
 
 local BroodService = {}
@@ -385,6 +392,7 @@ function BroodService:_hatch(
 		velocity = Vector3.zero,
 		blockedSince = nil,
 		byRoadUntil = 0,
+		hurriesUntil = 0,
 		side = if self._sequence % 2 == 0 then 1 else -1,
 	}
 	self._brood[id] = record
@@ -482,6 +490,16 @@ end
 function BroodService:Provoke(model: Model?)
 	if model and next(self._brood) ~= nil then
 		self._revenge[model] = os.clock() + BroodContract.RevengeSeconds
+	end
+end
+
+-- Every one of them near its parent runs faster for a moment.
+function BroodService:Hurry(from: Vector3, reach: number, seconds: number)
+	local till = os.clock() + seconds
+	for _, record in self._brood do
+		if RoarRules.IsInReach(from, record.root.Position, reach) then
+			record.hurriesUntil = till
+		end
 	end
 end
 
@@ -926,7 +944,7 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 	end
 	aheadParams.FilterDescendantsInstances = filter
 	local size = record.root.Size
-	local step = record.mob.speed * dt
+	local step = paceOf(record, now) * dt
 	local ahead = Workspace:Raycast(position, direction * (step + size.Z / 2 + 2), aheadParams)
 	if ahead and ahead.Normal.Y < 0.6 and not ahead.Instance:IsA("Terrain") then
 		record.blockedSince = record.blockedSince or now
@@ -993,8 +1011,8 @@ function BroodService:_fly(record: Hatchling, prey: Prey, dt: number, now: numbe
 		else aside
 	local speed = if travel ~= direction
 		then mob.speed * 0.45
-		elseif prey.isGunship then mob.speed * BroodContract.ChaseTimes
-		else mob.speed
+		elseif prey.isGunship then paceOf(record, now) * BroodContract.ChaseTimes
+		else paceOf(record, now)
 	local following = position + travel * speed * dt
 	local ground = self:_ground(following + Vector3.new(0, 30, 0))
 	local height = math.max(

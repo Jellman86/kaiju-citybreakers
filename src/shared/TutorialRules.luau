@@ -96,7 +96,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "GO ON A RAMPAGE",
 				short = "Do not stop smashing!",
-				text = "Break things quickly, one after another, to build a chain. Keep it going and you get faster and stronger for a while!",
+				text = "Break things quickly, one after another, to build a chain. Keep it going and you get faster and stronger for a while! Roar after a building falls to add to it!",
 				image = IMAGE.smash,
 			},
 			{

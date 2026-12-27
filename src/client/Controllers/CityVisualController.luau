@@ -18,6 +18,8 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local Realm = require(script.Parent.Parent.World.Realm)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
+local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -88,6 +90,7 @@ local REDUCED_SMOKE_COLUMNS = 4
 local GLOW_START_CLOCK, GLOW_END_CLOCK = 16, 17.62
 local GLOW_MINIMUM, GLOW_MAXIMUM, GLOW_STEP = 0.8, 2.6, 0.3
 
+local GLASS = Color3.fromRGB(214, 236, 250)
 local GREY_DUST = Color3.fromRGB(176, 168, 156)
 
 function CityVisualController.new(destructionStateRemote: RemoteEvent)
@@ -504,6 +507,54 @@ end
 
 -- Buildings between the camera and the player's body turn ghostly instead of
 -- shoving the camera around, which matters when the player is a giant.
+-- A roar takes the glass out of a few windows of the nearest buildings: a glitter down the
+-- wall that faces it, and no more. The buildings themselves are not touched.
+function CityVisualController:_shatter(origin: Vector3)
+	local struck = 0
+	for _, record in self._nearby do
+		if struck >= RoarRules.MostWindows then
+			break
+		end
+		local plan = record.plan
+		if
+			record.collapsed
+			or record.collapsing
+			or not record.built
+			or not RoarRules.IsInReach(origin, record.center, RoarRules.Reach)
+		then
+			continue
+		end
+		struck += 1
+		local there = plan.cframe:PointToObjectSpace(origin)
+		local half = plan.size / 2
+		-- The side of the box that looks at it the most.
+		local isAcross = math.abs(there.X) / half.X > math.abs(there.Z) / half.Z
+		local out = if isAcross
+			then Vector3.new(math.sign(there.X), 0, 0)
+			else Vector3.new(0, 0, math.sign(there.Z))
+		local at = out * (half + Vector3.one)
+			+ Vector3.new(0, math.min(plan.size.Y * 0.6, math.max(there.Y, 14)), 0)
+		DustPool.Burst(plan.cframe * CFrame.new(at), {
+			count = if reducedEffects() then 6 else 16,
+			size = 1.1,
+			speed = 12,
+			lifetime = 1.1,
+			color = GLASS,
+			area = Vector3.new(
+				if isAcross then 1 else half.X * 1.5,
+				10,
+				if isAcross then half.Z * 1.5 else 1
+			),
+			opacity = 0.95,
+			glow = 0.7,
+			acceleration = Vector3.new(0, -46, 0),
+		})
+	end
+	if struck > 0 then
+		Sfx.Play("WindowsBreak", origin)
+	end
+end
+
 function CityVisualController:_updateFading(cameraPosition: Vector3)
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -871,6 +922,11 @@ function CityVisualController:_updateQuality(dt: number)
 end
 
 function CityVisualController:Start()
+	RoarVisual.OnRoar(function(origin)
+		if self._folder then
+			self:_shatter(origin)
+		end
+	end)
 	CameraShake.Start()
 	local folder = Instance.new("Folder")
 	folder.Name = "LocalCityVisuals"

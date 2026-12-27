@@ -47,6 +47,8 @@ local PanelState = require(script.Parent.Parent.PanelState)
 local Sights = require(script.Parent.Parent.Sights)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
+local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SprintRules = require(ReplicatedStorage.Shared.SprintRules)
@@ -118,6 +120,8 @@ local function cooldownOf(id: string): number
 			elseif kind.power == "Whirlpool" then combat.WhirlpoolCooldownSeconds
 			elseif kind.power == "Lift" then combat.LiftCooldownSeconds
 			else combat.ClapCooldownSeconds
+	elseif id == "roar" then
+		return RoarRules.CooldownSeconds
 	end
 	return BroodContract.CooldownSeconds
 end
@@ -135,6 +139,7 @@ local SLOTS: { [string]: string } = {
 	brood = "brood",
 	carGrab = "car",
 	grab = "car",
+	[RoarRules.Ability] = "roar",
 }
 
 function CombatController.new(
@@ -175,6 +180,8 @@ function CombatController.new(
 	self._sprintHeld = false
 	self._wantsSprint = false
 	self._predictedSmash = nil :: number?
+	-- The roar it has drawn already, before the server has said anything about it.
+	self._predictedRoar = nil :: number?
 	-- Which fist is next, and whether it is on its way down with both.
 	self._chain = BlowRules.New()
 	self._isSlamming = false
@@ -240,7 +247,7 @@ function CombatController:_use(id: string): boolean
 		return false
 	end
 	self._usedAt[id] = os.clock()
-	if id ~= "car" and id ~= "brood" then
+	if id ~= "car" and id ~= "brood" and id ~= "roar" then
 		-- Everything else takes that hand.
 		self:_letGo()
 	end
@@ -1040,6 +1047,25 @@ function CombatController:_callBrood()
 	end
 end
 
+-- It can do this and walk, whatever it has in its hand.
+function CombatController:_roar()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if
+		not character
+		or not root
+		or not root:IsA("BasePart")
+		or WeakSpotContract.IsDown(character, workspace:GetServerTimeNow())
+		or not self:_use("roar")
+	then
+		return
+	end
+	local sequence = self:_nextSequence()
+	self._predictedRoar = sequence
+	self._abilityRequestRemote:FireServer({ abilityId = RoarRules.Ability, sequence = sequence })
+	RoarVisual.Play(self._poser, character, root.Position, false)
+end
+
 -- Picking up and throwing ------------------------------------------------------
 
 function CombatController:_feet(): Vector3?
@@ -1333,6 +1359,10 @@ function CombatController:_step(dt: number)
 		self._carClock = 0
 		self:_lookForCar()
 	end
+	-- A touch button counts down. Anywhere else its name goes until it can be used again.
+	local untilRoar = self:_remaining("roar")
+	pad:SetWait("roar", untilRoar)
+	pad:SetEnabled("roar", untilRoar <= 0 or InputKind.Get() == Enum.PreferredInput.Touch)
 	local held = self:_catchLook()
 	pad:SetLabel("car", if self:_isCarrying() then "THROW" else held.label)
 	pad:SetIcon("car", held.icon)
@@ -1499,6 +1529,17 @@ function CombatController:_bind()
 			end,
 		},
 		{
+			id = "roar",
+			label = "ROAR",
+			keys = { KEY.C },
+			pad = { KEY.DPadLeft },
+			color = color.Fire,
+			aside = true,
+			pressed = function()
+				self:_roar()
+			end,
+		},
+		{
 			id = "brood",
 			label = "PACK",
 			keys = { KEY.G },
@@ -1540,6 +1581,7 @@ end
 
 function CombatController:_unbind()
 	self._predictedSmash = nil
+	self._predictedRoar = nil
 	self._whenDown = nil
 	self._isSlamming = false
 	self._leap:Reset()
@@ -1616,6 +1658,15 @@ function CombatController:_landed(result: AbilityResult)
 	elseif id == "shove" and result.effectOrigin and result.weapon then
 		CombatVisuals.Shove(player.Character, result.effectOrigin, result.weapon)
 		self._cityDecorController:Shove(result.effectOrigin, result.weapon)
+	elseif id == RoarRules.Ability and player.Character then
+		local isVictory = result.weapon == RoarRules.Victory
+		if result.sequence ~= self._predictedRoar then
+			local origin = result.effectOrigin or player.Character:GetPivot().Position
+			RoarVisual.Play(self._poser, player.Character, origin, isVictory)
+		elseif isVictory then
+			RoarVisual.Crown(self._poser, player.Character)
+		end
+		self._predictedRoar = nil
 	elseif id == "blast" and target then
 		CombatVisuals.Explosion(target + Vector3.new(0, 8, 0), KaijuGrowth.Blast.splash * 0.7)
 	elseif id == "secondWind" and player.Character then

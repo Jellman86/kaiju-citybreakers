@@ -10,6 +10,8 @@ local RunService = game:GetService("RunService")
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Realm = require(script.Parent.Parent.World.Realm)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
+local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -167,9 +169,14 @@ function FlockController:_startle(cameraPosition: Vector3)
 	if (giant - cameraPosition).Magnitude > SEEN_FROM then
 		return
 	end
+	self:_flush(giant, STARTLE_REACH, false)
+end
+
+-- A roar sends up birds from trees that are already empty as well: they had come back.
+function FlockController:_flush(giant: Vector3, reach: number, isRoar: boolean)
 	local random = self._random
-	self._decor:VisitTrees(giant, STARTLE_REACH, function(tree: BasePart)
-		if self._startled[tree] or self._count >= MOST_STARTLED then
+	self._decor:VisitTrees(giant, reach, function(tree: BasePart)
+		if (self._startled[tree] and not isRoar) or self._count >= MOST_STARTLED then
 			return
 		end
 		self._startled[tree] = true
@@ -319,6 +326,17 @@ function FlockController:Start()
 	end
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self:_step(math.min(dt, 0.1))
+	end)
+	RoarVisual.OnRoar(function(origin)
+		local camera = workspace.CurrentCamera
+		if
+			self._folder
+			and Realm.Get() == WorldPlan.Island
+			and camera
+			and (origin - camera.CFrame.Position).Magnitude < SEEN_FROM
+		then
+			self:_flush(origin, RoarRules.BirdReach, true)
+		end
 	end)
 end
 
