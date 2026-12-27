@@ -1,10 +1,12 @@
 --!strict
 
--- The card at the top of the screen in the lobby. It says what is going on for
--- somebody who is only looking around, that you are in and what you asked for once
--- you are, and then who drew the kaiju and what your side has to do.
+-- The card in the lobby. It says what is going on for somebody who is only looking
+-- around, that you are in and what you asked for once you are, and then who drew the
+-- kaiju and what your side has to do. Only that last one is large and at the top: the
+-- others lie at the bottom, where they hide neither the gate nor the statues.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local ChooserController = require(script.Parent.ChooserController)
@@ -19,6 +21,7 @@ local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SpectateController = require(script.Parent.SpectateController)
+local TitleController = require(script.Parent.TitleController)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UiKit = require(script.Parent.Parent.UiKit)
 
@@ -32,6 +35,10 @@ type View = {
 	change: boolean?,
 	leave: boolean?,
 	watch: boolean?,
+	-- What your side has to do: at the top, and as large as it was.
+	briefing: boolean?,
+	-- Only for somebody who has not taken a step yet.
+	welcome: boolean?,
 }
 
 local player = Players.LocalPlayer
@@ -40,7 +47,15 @@ local C, Face = Look.Color, Look.Face
 local REFRESH_SECONDS = 0.1
 -- How long the names spin before the draw is shown.
 local ROLL_SECONDS = 2.4
-local WIDTH = 580
+-- How large each of the two is, and how far from the edge of the screen.
+local BRIEFING =
+	table.freeze({ width = 580, title = 42, body = 21, foot = 17, top = 18, bottom = 22 })
+local LOW = table.freeze({ width = 516, title = 30, body = 18, foot = 15, top = 12, bottom = 16 })
+local MARGIN = 10
+-- A few steps: on the way to somewhere, and no longer in need of a welcome. In studs. In
+-- one look nobody walks further than a step; further is the server putting them somewhere.
+local FEW_STEPS, ONE_STEP = 18, 4
+local LEAVE_SECONDS = 0.3
 
 local QueueController = {}
 
@@ -125,6 +140,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		body = if #names > 0
 			then "Step on the glowing pad to join in, or stay here and watch."
 			else "Step on the glowing pad to play. Or take a look around first.",
+		welcome = #names == 0,
 		foot = if #names > 0 and snapshot.phase == "Countdown" then `Starts in {seconds}s` else "",
 	}
 end
@@ -155,6 +171,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			accent = C.Purple,
 			body = string.upper(candidates[math.floor(since / 0.12) % #candidates + 1]),
 			foot = foot,
+			briefing = true,
 		}
 	end
 	local cities = #(snapshot.coreSnapshots or {})
@@ -165,6 +182,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			body = "",
 			lines = GuideRules.Briefing(true, cities, "", GameMode.IsRuin()),
 			foot = foot,
+			briefing = true,
 		}
 	elseif PlayerRole.IsHuman(player) then
 		local cityId = player:GetAttribute("AssignedCityId")
@@ -183,6 +201,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 					then `{snapshot.kaijuName} is {kind.name}.`
 					else `The computer plays {kind.name}.`
 			)} {Say(foot)}`,
+			briefing = true,
 		}
 	end
 	return {
@@ -226,6 +245,22 @@ local function viewOf(snapshot: RoundSnapshot, remaining: number): View?
 	return gathering(snapshot, seconds)
 end
 
+-- How far this player has walked since the last look.
+local walkedFrom: Vector3? = nil
+local function stepsTaken(): number
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not root or not root:IsA("BasePart") or not humanoid then
+		walkedFrom = nil
+		return 0
+	end
+	local from = walkedFrom or root.Position
+	walkedFrom = root.Position
+	local step = ((root.Position - from) * Vector3.new(1, 0, 1)).Magnitude
+	return if step < ONE_STEP and humanoid.MoveDirection.Magnitude > 0.1 then step else 0
+end
+
 -- Out of the battle and back to the lobby.
 function QueueController.LeaveBattle()
 	if remote and not PlayerRole.IsSpectator(player) then
@@ -262,13 +297,11 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local playerGui = player:WaitForChild("PlayerGui")
+	gui.Parent = playerGui
 
 	local card = Instance.new("Frame")
 	card.Name = "Card"
-	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.Position = UDim2.new(0.5, 0, 0, 10)
-	card.Size = UDim2.fromOffset(WIDTH, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Visible = false
 	card.Parent = gui
@@ -287,8 +320,6 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	stack.Padding = UDim.new(0, 6)
 	stack.Parent = inside
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 18)
-	padding.PaddingBottom = UDim.new(0, 22)
 	padding.PaddingLeft = UDim.new(0, 28)
 	padding.PaddingRight = UDim.new(0, 28)
 	padding.Parent = inside
@@ -299,15 +330,30 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		label.LayoutOrder = order
 		return label
 	end
-	local title = row(1, 42, C.Yellow, Face.Shout)
-	local body = row(2, 21, C.Bone)
+	local title = row(1, BRIEFING.title, C.Yellow, Face.Shout)
+	local body = row(2, BRIEFING.body, C.Bone)
 	local lines = {} :: { TextLabel }
 	for index = 1, 3 do
 		local line = row(2 + index, 19, C.Bone)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		lines[index] = line
 	end
-	local foot = row(6, 17, C.Ash)
+	local foot = row(6, BRIEFING.foot, C.Ash)
+	local isLow: boolean? = nil
+	local function place(low: boolean)
+		if low == isLow then
+			return
+		end
+		isLow = low
+		local look = if low then LOW else BRIEFING
+		card.AnchorPoint = Vector2.new(0.5, if low then 1 else 0)
+		card.Position = if low then UDim2.new(0.5, 0, 1, -MARGIN) else UDim2.new(0.5, 0, 0, MARGIN)
+		card.Size = UDim2.fromOffset(look.width, 0)
+		padding.PaddingTop = UDim.new(0, look.top)
+		padding.PaddingBottom = UDim.new(0, look.bottom)
+		title.TextSize, body.TextSize, foot.TextSize = look.title, look.body, look.foot
+	end
+	place(true)
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
 	buttons.LayoutOrder = 7
@@ -364,6 +410,22 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			label.TextColor3 = color
 		end
 	end
+	local walked, hasLeft = 0, false
+	-- Out over the bottom edge, unless something else is to be said in the meantime.
+	local function leaveScreen()
+		hasLeft = true
+		if player:GetAttribute("ReducedEffects") ~= true then
+			TweenService:Create(
+				card,
+				TweenInfo.new(LEAVE_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+				{ Position = UDim2.new(0.5, 0, 1, card.AbsoluteSize.Y + MARGIN) }
+			):Play()
+			task.wait(LEAVE_SECONDS)
+		end
+		card.Visible = false
+		-- Back to where it lies for whatever it says next.
+		isLow = nil
+	end
 	local function paint()
 		local snapshot = roundController:GetSnapshot() :: RoundSnapshot?
 		local isDrawn = snapshot ~= nil and snapshot.phase == "Countdown" and snapshot.drawn == true
@@ -375,6 +437,18 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		local view = if snapshot
 			then viewOf(snapshot, roundController:GetRemainingSeconds())
 			else nil
+		if view and view.welcome then
+			-- Nobody can see it yet while the game is still loading in front of it.
+			if card.Visible and not playerGui:FindFirstChild(TitleController.GuiName) then
+				walked += stepsTaken()
+			end
+			if not hasLeft and walked > FEW_STEPS then
+				leaveScreen()
+			end
+			if hasLeft then
+				view = nil
+			end
+		end
 		card.Visible = view ~= nil
 		watch.SetShown(view ~= nil and view.watch == true)
 		change.SetShown(view ~= nil and view.change == true)
@@ -383,6 +457,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		if not view then
 			return
 		end
+		place(not view.briefing)
 		show(title, view.title, view.accent)
 		show(body, view.body)
 		for index, line in lines do
