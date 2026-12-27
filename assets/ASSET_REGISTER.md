@@ -344,10 +344,8 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9126073001` | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) | ProSoundEffects | Sound effect layer |
 | `9126073026` | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) | ProSoundEffects | Sound effect layer |
 | `9126073318` | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) | ProSoundEffects | Sound effect layer |
-| `9114531425` | Freeway Traffic 2 (SFX) | ProSoundEffects | Ambience |
-| `9112835056` | Neighborhood Birds 1 (SFX) | ProSoundEffects | Ambience |
-| `9112878496` | Stern Wash 1 (SFX) | ProSoundEffects | Ambience |
-| `9112889917` | Underwater Ambience 1 (SFX) | ProSoundEffects | Ambience |
+| `9112835056` | Neighborhood Birds 1 (SFX) | ProSoundEffects | Place: open country |
+| `9112889917` | Underwater Ambience 1 (SFX) | ProSoundEffects | Place: The Deep |
 | `9114590265` | Glass Break 2 (SFX) | ProSoundEffects | Sound effect layer |
 | `9113966327` | Crash Wood Glass 3 (SFX) | ProSoundEffects | Sound effect layer |
 | `9126210261` | Whale Vocal Underwater Talk With Sea Creatur (SFX) | ProSoundEffects | Sound effect layer |
@@ -358,9 +356,36 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9120559990` | Water Gush 2 (SFX) | ProSoundEffects | Sound effect layer: the dome filling |
 | `9113604121` | Bubble Pass By 8 (SFX) | ProSoundEffects | Sound effect layer |
 | `9113604075` | Bubble Pass By 7 (SFX) | ProSoundEffects | Sound effect layer |
-| `9045942872` | Secret Warrior - Alternative Mix | APMOfficial | Mobilization music |
-| `9046497002` | The final Battle | APMOfficial | Siege music |
-| `1835248722` | Stalking the Prey 60 | APMOfficial | Lobby music |
+| `9046497002` | The final Battle | APMOfficial | Music: nearly over |
+| `1835248722` | Stalking the Prey 60 | APMOfficial | Music: lobby and results |
+| `9119661511` | Sub Boom Slapback Element 1 (SFX) | ProSoundEffects | Low layer under blows, collapses and throws |
+| `9119661508` | Sub Boom Slapback Element 2 (SFX) | ProSoundEffects | Low layer under blows, collapses and throws |
+| `9125484367` | Deep Hits Big Reverberant Booms Rumbling Tai (SFX) | ProSoundEffects | Low layer: slams, last blows, evolving, a city falling |
+| `9125484743` | Deep Hits Big Reverberant Booms Rumbling Tai (SFX) | ProSoundEffects | Low layer: slams, last blows, evolving, a city falling |
+| `9118614998` | Rock Impact 3 (SFX) | ProSoundEffects | Sound effect layer: slams and last blows |
+| `9114224721` | Earthquake Explosion 1 (SFX) | ProSoundEffects | Sound effect layer: evolving, a city falling |
+| `9116892199` | Metal Tank Impact Deep Metallic Boom 2 (SFX) | ProSoundEffects | Sound effect layer: a blow on a core |
+| `9125486009` | Destroy Building Long Bursts Of Destruction  (SFX) | ProSoundEffects | Sound effect layer: a city falling |
+| `9125667610` | Metal Duct Groan Deep Humming Creaks Clatter (SFX) | ProSoundEffects | Now and then in the Sunken Fleet |
+| `9116638410` | Metal Groans Twisting Creaking Movement 2 (SFX) | ProSoundEffects | Now and then in the Sunken Fleet |
+| `9114057128` | Desert Wind Whistley Light Gusts 2 (SFX) | ProSoundEffects | Place: hills, high up, fallen cities |
+| `9126201834` | Waves Long Rolling In Constantly Heavy Surf  (SFX) | ProSoundEffects | Place: the coast |
+| `9112832311` | Morning Forest Birds 3 (SFX) | ProSoundEffects | Place: forest |
+| `9112762614` | Crickets And Cicadas 2 (SFX) | ProSoundEffects | Place: the country at night |
+| `9126147254` | Underwater Movement Gurgly Mysterious Cu Boa (SFX) | ProSoundEffects | Place: Sunken Fleet |
+| `9112889907` | Underwater Ambience 2 (SFX) | ProSoundEffects | Place: Coral Gardens and Jelly Garden |
+| `9112775414` | Eerie Ambience 2 (SFX) | ProSoundEffects | Place: Sunken Temple and Giant Bones |
+| `9112780462` | Fireplace Constant Burning Flame 4 (SFX) | ProSoundEffects | Place: Crashed Plane |
+| `9125360862` | Alien Ship Ambience Static Crackles Air Chuf (SFX) | ProSoundEffects | Place: Alien Wreck and Alien Nest |
+| `9125446564` | Command Room Tone Deep Air Conditioning Hum  (SFX) | ProSoundEffects | Place: under the domes on The Moon, and outside as next to nothing |
+| `9112772101` | Distant Traffic 2 (SFX) | ProSoundEffects | Place: a city that still stands |
+| `9040419520` | Calm Before The Storm D | APMOfficial | Music: nobody near a city |
+| `9045942549` | Secret Warrior | APMOfficial | Music: the kaiju in a city |
+| `1837951360` | Vigilante Sting | APMOfficial | Short piece: the round starts |
+| `1837950656` | Brute Force Sting 3 | APMOfficial | Short piece: the kaiju evolves |
+| `1837950427` | Imminent Turmoil Sting | APMOfficial | Short piece: a city falls |
+| `94590027038118` | Victorious Journey Sting | APMOfficial | Short piece: won |
+| `1835142334` | Accepting Defeat StingB | APMOfficial | Short piece: lost |
 
 ## Rejected candidates
 
