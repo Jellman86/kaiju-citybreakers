@@ -108,6 +108,7 @@ function TwistController.Start(roundController: any)
 			shown.gui:Destroy()
 			shown = nil
 		end
+		player:SetAttribute(PanelState.Stamp, nil)
 	end
 	local function announce()
 		clear()
@@ -131,6 +132,7 @@ function TwistController.Start(roundController: any)
 		local card =
 			build(twist, if PlayerRole.IsKaiju(player) then twist.kaiju else twist.commander)
 		shown = card
+		player:SetAttribute(PanelState.Stamp, true)
 		Look.Pop(card.words, 1.9, 0.3)
 		Sfx.Play("Capture", nil, 0.7)
 		task.wait(SHOWN_SECONDS)

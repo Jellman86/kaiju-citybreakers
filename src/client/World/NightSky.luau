@@ -1,6 +1,7 @@
 --!strict
 
--- The sky over the island in a Night Raid: stars, and a full moon as big as a poster.
+-- The sky over the island on the nights there are (RoundTwist): stars, and for a Night
+-- Raid a full moon as big as a poster.
 local SkySigns = require(script.Parent.SkySigns)
 
 local NightSky = {}
@@ -27,6 +28,7 @@ local CRATERS = {
 }
 
 local takeDown: (() -> ())? = nil
+local isMoonUp = false
 
 local function disc(
 	parent: Instance,
@@ -62,14 +64,18 @@ local function buildMoon(parent: Instance)
 	end
 end
 
-function NightSky.Show(isNight: boolean)
-	if isNight == (takeDown ~= nil) then
+function NightSky.Show(isNight: boolean, hasMoon: boolean?)
+	local moon = isNight and hasMoon == true
+	if isNight == (takeDown ~= nil) and moon == isMoonUp then
 		return
-	elseif takeDown then
+	end
+	if takeDown then
 		takeDown()
 		takeDown = nil
-	else
-		takeDown = SkySigns.Show("LocalNightSky", buildMoon)
+	end
+	isMoonUp = moon
+	if isNight then
+		takeDown = SkySigns.Show("LocalNightSky", if moon then buildMoon else nil)
 	end
 end
 

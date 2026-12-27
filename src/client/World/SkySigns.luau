@@ -66,7 +66,7 @@ end
 
 -- A sky of stars with whatever `add` hangs in it. The function it gives back takes it
 -- all away.
-function SkySigns.Show(name: string, add: (Instance) -> ()): () -> ()
+function SkySigns.Show(name: string, add: ((Instance) -> ())?): () -> ()
 	local folder = Instance.new("Folder")
 	folder.Name = name
 	local middle = Instance.new("Part")
@@ -80,7 +80,9 @@ function SkySigns.Show(name: string, add: (Instance) -> ()): () -> ()
 	middle.Size = Vector3.one
 	middle.Parent = folder
 	buildStars(middle)
-	add(middle)
+	if add then
+		add(middle)
+	end
 	folder.Parent = workspace
 	local follow = RunService.PreRender:Connect(function()
 		local camera = workspace.CurrentCamera

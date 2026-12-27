@@ -682,6 +682,7 @@ function GuideController:Start()
 					-- The posters say it themselves, and need the room.
 					and player:GetAttribute(PanelState.CardsUp) ~= true
 					and player:GetAttribute(PanelState.Scene) ~= true
+					and player:GetAttribute(PanelState.Stamp) ~= true
 					and not (HudScale.IsCompact() and player:GetAttribute(PanelState.Notice))
 					and player:GetAttribute(PanelState.Attribute.Map) ~= true
 			end

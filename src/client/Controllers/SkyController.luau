@@ -154,10 +154,34 @@ local NIGHT_MOODS: { Mood } = {
 		density = 0.3,
 	},
 }
-local DUSK_SECONDS = 3
--- METEOR SHOWER falls out of a sunset: this far to the night.
-local METEOR_DUSK = 0.76
-local MOON_OUT = 0.9
+-- GOLD RUSH: a golden evening from the first minute to the last.
+local GOLD_MOODS: { Mood } = {
+	{
+		at = 0,
+		clock = 17.3,
+		brightness = 3.4,
+		sun = rgb(255, 176, 70),
+		ambient = rgb(168, 140, 104),
+		air = rgb(255, 206, 130),
+		decay = rgb(236, 150, 70),
+		haze = 2.2,
+		density = 0.36,
+	},
+	{
+		at = 1,
+		clock = 17.5,
+		brightness = 3.3,
+		sun = rgb(255, 160, 60),
+		ambient = rgb(168, 132, 100),
+		air = rgb(255, 196, 120),
+		decay = rgb(236, 136, 66),
+		haze = 2.3,
+		density = 0.36,
+	},
+}
+-- How long the light takes to change when a round has one of its own, or is over.
+local TURN_SECONDS = 3
+local STARS_OUT = 0.9
 -- The surface seen from the bottom (assets/sky/sea_sky.py). The picture is the same
 -- after a quarter turn, so one does for all four sides.
 local SEA_ABOVE = "rbxassetid://117202782948542"
@@ -176,8 +200,10 @@ function SkyController.new(roundController: any)
 		_applied = -1,
 		_wanted = 0,
 		_clock = 0,
-		-- 0 is day and 1 is night.
-		_night = 0,
+		-- How far the light has gone over to the one this round has of its own.
+		_turned = 0,
+		_moods = NIGHT_MOODS,
+		_isTurning = false,
 	}, SkyController)
 end
 
@@ -237,13 +263,13 @@ local function moodAt(moods: { Mood }, progress: number): Mood
 	return between(before, after, t)
 end
 
-local function apply(progress: number, night: number)
+local function apply(progress: number, turned: number, moods: { Mood })
 	local mood = moodAt(
 		if Realm.IsDeep() then DEEP_MOODS elseif Realm.IsMoon() then MOON_MOODS else MOODS,
 		progress
 	)
-	if night > 0 and Realm.Get() == WorldPlan.Island then
-		mood = between(mood, moodAt(NIGHT_MOODS, progress), night)
+	if turned > 0 and Realm.Get() == WorldPlan.Island then
+		mood = between(mood, moodAt(moods, progress), turned)
 	end
 	Lighting.ClockTime = mood.clock
 	Lighting.Brightness = mood.brightness
@@ -259,16 +285,22 @@ local function apply(progress: number, night: number)
 	end
 end
 
-local function wantedNight(): number
-	if RoundTwist.Is(RoundTwist.Night) then
-		return 1
+-- The light this round has of its own, if it does.
+local function ownMoods(): { Mood }?
+	if RoundTwist.Is(RoundTwist.Night) or RoundTwist.Is(RoundTwist.Meteors) then
+		return NIGHT_MOODS
 	end
-	return if RoundTwist.Is(RoundTwist.Meteors) then METEOR_DUSK else 0
+	return if RoundTwist.Is(RoundTwist.Gold) then GOLD_MOODS else nil
 end
 
--- The moon comes out at the end of the dusk, and only the island has one.
-local function showMoon(night: number)
-	NightSky.Show(night > MOON_OUT and Realm.Get() == WorldPlan.Island)
+function SkyController:_apply()
+	apply(math.max(self._applied, 0), self._turned, self._moods)
+	-- Stars come out at the end of the dusk, and only over the island. The big moon is for
+	-- NIGHT RAID: in a METEOR SHOWER it would take the eye off what is falling.
+	NightSky.Show(
+		self._turned > STARS_OUT and self._moods == NIGHT_MOODS and Realm.Get() == WorldPlan.Island,
+		RoundTwist.Is(RoundTwist.Night)
+	)
 end
 
 function SkyController:_step(dt: number)
@@ -286,11 +318,17 @@ function SkyController:_step(dt: number)
 		-- A new round: the sun climbs back while everyone is on the command deck.
 		target = math.max(target, self._applied - REWIND_PER_SECOND * dt)
 	end
-	local night = wantedNight()
-	local isTurning = night ~= self._night
+	local own = ownMoods()
+	-- From one of them to the other goes by way of the ordinary day.
+	local isOwn = own ~= nil and (own == self._moods or self._turned == 0)
+	if own and isOwn then
+		self._moods = own
+	end
+	local goal = if isOwn then 1 else 0
+	local isTurning = goal ~= self._turned
 	if isTurning then
-		local step = dt / DUSK_SECONDS
-		self._night += math.clamp(night - self._night, -step, step)
+		local step = dt / TURN_SECONDS
+		self._turned += math.clamp(goal - self._turned, -step, step)
 	end
 	if
 		isTurning
@@ -298,21 +336,20 @@ function SkyController:_step(dt: number)
 		or (target == 0 and self._applied ~= 0)
 	then
 		self._applied = target
-		apply(target, self._night)
-		showMoon(self._night)
+		self:_apply()
 	end
+	self._isTurning = isTurning
 end
 
 function SkyController:Start()
 	self._realm = Realm.Observe(function()
 		showSea(Realm.IsDeep())
 		MoonSky.Show(Realm.IsMoon())
-		showMoon(self._night)
-		apply(math.max(self._applied, 0), self._night)
+		self:_apply()
 	end)
 	self._connection = RunService.Heartbeat:Connect(function(dt)
 		self._clock += dt
-		local rewinding = self._applied > self._wanted + STEP or self._night ~= wantedNight()
+		local rewinding = self._applied > self._wanted + STEP or self._isTurning
 		if rewinding or self._clock >= CHECK_SECONDS then
 			self:_step(if rewinding then dt else self._clock)
 			self._clock = 0

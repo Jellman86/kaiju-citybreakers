@@ -33,6 +33,9 @@ PanelState.CardsUp = "EvolutionCardsUp"
 -- A scene has the whole screen for a moment: a kaiju's own evolution (EvolveScene), or
 -- the kaiju waking at the start of a commander's round (OpeningShotController).
 PanelState.Scene = "EvolveScene"
+-- What is different about this round is stamped across the screen (TwistController).
+-- Nothing else is said until it has gone.
+PanelState.Stamp = "TwistStamp"
 -- A line of news is across the top, which on a phone is most of the way across.
 PanelState.Notice = "NoticeUp"
 

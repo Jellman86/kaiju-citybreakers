@@ -18,6 +18,9 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
+-- Later than this on the clock it is a night round (SkyController).
+local NIGHT_CLOCK = 18
+
 local LairController = {}
 LairController.__index = LairController
 
@@ -174,10 +177,15 @@ function LairController:_weather(eye: Vector3, dt: number)
 		self._shower.CFrame = CFrame.new(eye + Vector3.new(0, 70, 0))
 	end
 	local gloom = self._gloom
+	-- At night it is dark enough in there without the storm's help, so it is lit instead.
+	local isNight = Lighting.ClockTime > NIGHT_CLOCK
 	gloom.Enabled = under > 0
-	gloom.Brightness = -0.05 * under
-	gloom.Saturation = -0.22 * under
-	gloom.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(178, 186, 226), under)
+	gloom.Brightness = (if isNight then 0.09 else -0.05) * under
+	gloom.Saturation = (if isNight then -0.1 else -0.22) * under
+	gloom.TintColor = Color3.new(1, 1, 1):Lerp(
+		if isNight then Color3.fromRGB(214, 220, 255) else Color3.fromRGB(178, 186, 226),
+		under
+	)
 end
 
 -- One bolt, and the cloud it came from lights up.

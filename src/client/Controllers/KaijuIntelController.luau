@@ -192,6 +192,7 @@ function KaijuIntelController:_watchOpening()
 		or #self._held == 0
 		or now < self._noticeUntil + (if self._hasSaidHeld then HELD_REST_SECONDS else 0)
 		or player:GetAttribute(PanelState.Scene) == true
+		or player:GetAttribute(PanelState.Stamp) == true
 	then
 		return
 	end
