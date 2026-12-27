@@ -164,7 +164,7 @@ function KaijuRig.Grow(character: Model, growths: { string })
 		return
 	end
 	local kind = KaijuRoster.Of(character)
-	local worn = KaijuGrowth.List(character)
+	local worn = table.clone(KaijuGrowth.List(character))
 	local function fit(limb: string, part: BasePart, offset: CFrame)
 		local target = getBodyPart(character, limb)
 		if target then

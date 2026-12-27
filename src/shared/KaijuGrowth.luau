@@ -117,8 +117,19 @@ function KaijuGrowth.PiecesOf(id: string, before: { string }): string?
 	return chosen
 end
 
+-- There is one kaiju, and it is asked for this many times a frame, so the last answer is
+-- kept. Nobody may change what they are given.
+local lastText = ""
+local lastList: { string } = table.freeze({}) :: any
+local none: { string } = lastList
+
 function KaijuGrowth.Parse(list: any): { string }
-	return if type(list) == "string" and list ~= "" then string.split(list, ",") else {}
+	if type(list) ~= "string" or list == "" then
+		return none
+	elseif list ~= lastText then
+		lastText, lastList = list, table.freeze(string.split(list, ","))
+	end
+	return lastList
 end
 
 function KaijuGrowth.List(character: Model?): { string }
