@@ -1298,3 +1298,15 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **The gunship's shots.** Before: on the player's device each shot was drawn to a point 4.5 studs from the muzzle, because it stopped at the pilot's own body. The damage always landed. After: a stream of bright rounds to the crosshair, checked on video. The free helicopter has no gun, and now says so.
 - **On a simulated PlayStation 5, iPad and iPhone:** the lobby, the evolve screen, both sides' screens, the rover and the hopper. Real presses on the simulated controller worked. **Found there:** the message bar sat under the cards on an iPad and a phone, and the third form was too dark to read. Both fixed.
 - **All four statues** stand in the lobby. Perigon's had been thrown away for want of a plinth.
+- **Outside review** (Luna, extra high effort, read only): two findings, one cause. A leap could be aimed at the sky. Tried as an ordinary player looking up as far as the camera goes: 641 studs high and 1,174 along, where 780 is meant to be the most. Straight up, which only a cheat can ask for: 1,692. After the fix: 117 and 42 studs high.
+- **Found while checking that:** leaps came down short of their ring, by 83 to 362 studs in four tries, because Roblox brakes a body in the air and brakes harder with fewer frames. After the fix, over open ground:
+
+| Frames a second | Aimed | Went |
+| --- | --- | --- |
+| 60 | 200 | 190 |
+| 59 | 400 | 385 |
+| 23 | 200 | 193 |
+| 23 | 400 | 393 |
+| 24 | 600 | 583 |
+
+- **Several players at once, in Studio:** Siege with three players (52 checks) and Rounds (58 checks) passed on Storm Island.

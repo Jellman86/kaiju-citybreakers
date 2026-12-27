@@ -1485,7 +1485,7 @@ local function shellShards(builder: Builder, random: Random, count: number)
 		local wide = random:NextNumber(7, 12)
 		-- Three plates, each leaning in a little more than the last, read as a curve.
 		for step = 1, 3 do
-			local tall = 5.6 - step * 0.6
+			local tall = if step == 2 then 1.8 else 5 - step * 0.6
 			frame *= CFrame.new(0, tall / 2, 0)
 			box(
 				builder,
@@ -1494,7 +1494,7 @@ local function shellShards(builder: Builder, random: Random, count: number)
 				if step == 2 then builder.accent else rgb(214, 212, 208),
 				Material.SmoothPlastic
 			)
-			frame *= CFrame.new(0, tall / 2 - 0.2, 0) * CFrame.Angles(0.42, 0, 0)
+			frame *= CFrame.new(0, tall / 2 - 0.2, 0) * CFrame.Angles(0.36, 0, 0)
 		end
 	end
 end

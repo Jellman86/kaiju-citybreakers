@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
+local FLAT = Vector3.new(1, 0, 1)
+
 local MoonRules = {}
 
 MoonRules.EarthGravity = 196.2
@@ -87,23 +89,27 @@ function MoonRules.KickAt(position: Vector3): number?
 	return if WorldPlan.IsMoon(position.X) then MoonRules.RoverKick else nil
 end
 
--- Where a leap can go, seen from here.
-function MoonRules.LeapTo(from: Vector3, aim: Vector3): Vector3
-	local offset = (aim - from) * Vector3.new(1, 0, 1)
-	if offset.Magnitude < 1 then
-		return aim
-	end
+-- Where a leap can go, seen from here: along the ground, at the height it starts from.
+-- How high or low the sights are does not count, or a kaiju looking at the sky would
+-- jump into it. Whoever asks finds the real ground there. With the sights straight up or
+-- down it goes the way it is facing.
+function MoonRules.LeapTo(from: Vector3, aim: Vector3, facing: Vector3?): Vector3
+	local offset = (aim - from) * FLAT
 	local reach = math.clamp(offset.Magnitude, MoonRules.LeapNearest, MoonRules.LeapFurthest)
-	return if math.abs(reach - offset.Magnitude) < 0.01
-		then aim
-		else from + offset.Unit * reach + Vector3.new(0, aim.Y - from.Y, 0)
+	if offset.Magnitude < 1 then
+		offset = (facing or Vector3.zero) * FLAT
+	end
+	if offset.Magnitude < 0.01 then
+		offset = Vector3.new(0, 0, -1)
+	end
+	return from + offset.Unit * reach
 end
 
 -- How long it is in the air and how fast it leaves the ground. The longer the leap, the
 -- higher: clean over any tower at the far end of its reach.
 function MoonRules.Leap(from: Vector3, to: Vector3, gravity: number): (Vector3, number)
 	local offset = to - from
-	local distance = (offset * Vector3.new(1, 0, 1)).Magnitude
+	local distance = (offset * FLAT).Magnitude
 	local seconds = 2.1 + distance / 330
 	return offset / seconds + Vector3.new(0, gravity * seconds / 2, 0), seconds
 end

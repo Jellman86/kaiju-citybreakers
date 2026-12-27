@@ -209,6 +209,34 @@ test("nobody can leap further than the leap goes", function()
 	assert(math.abs(flat(from, near) - MoonRules.LeapNearest) < 0.1, `{near}`)
 end)
 
+test("aiming at the sky is a leap along the ground, not off the moon", function()
+	local from = Vector3.new(-20480, 290, 0)
+	local facing = Vector3.new(0, 0, -1)
+	for _, aim in
+		{
+			Vector3.new(535, 594, 0), -- as far up as the camera looks
+			Vector3.new(0.1, 1100, 0), -- straight up, which only a cheat can ask for
+			Vector3.new(0, 1199, 0),
+			Vector3.new(300, -1100, 0),
+			Vector3.zero,
+		}
+	do
+		local target = MoonRules.LeapTo(from, from + aim, facing)
+		local distance = flat(from, target)
+		assert(target.Y == from.Y, `{aim} goes to {target}`)
+		assert(
+			distance > MoonRules.LeapNearest - 0.1 and distance < MoonRules.LeapFurthest + 0.1,
+			`{aim} goes {distance} studs`
+		)
+		local velocity, seconds = MoonRules.Leap(from, target, MoonRules.Gravity)
+		local top = velocity.Y ^ 2 / (2 * MoonRules.Gravity)
+		assert(top < 260 and seconds < 5, `{aim} rises {top} in {seconds} seconds`)
+	end
+	-- With nothing to go by it goes the way it is facing, up or down slopes alike.
+	local ahead = MoonRules.LeapTo(from, from + Vector3.new(0, 900, 0), Vector3.new(3, 5, 0))
+	assert(ahead.X > from.X and math.abs(ahead.Z) < 0.01, `{ahead}`)
+end)
+
 test("the pull is a third, except under a dome that has its power", function()
 	local city = WorldPlan.CitiesOf(MOON)[1]
 	local open = Vector3.new(WorldPlan.Moon.originX, 220, 0)

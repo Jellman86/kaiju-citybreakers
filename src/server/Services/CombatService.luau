@@ -2527,21 +2527,21 @@ function CombatService:_launchLeap(
 	announce: (result: any) -> ()
 ): number
 	local start = feetOf(character, rootPart)
-	local target = MoonRules.LeapTo(start, aimPoint)
+	local flat = WorldPlan.KeepInside(MoonRules.LeapTo(start, aimPoint, rootPart.CFrame.LookVector))
+	-- The height is the server's to find, never the aim's.
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
+	local planned = WorldPlan.BaseHeight(flat.X, flat.Z)
 	local ground = workspace:Raycast(
-		Vector3.new(target.X, math.max(target.Y, start.Y) + 260, target.Z),
+		Vector3.new(flat.X, planned + 260, flat.Z),
 		Vector3.new(0, -700, 0),
 		params
 	)
-	if ground then
-		target = ground.Position
-	end
+	local target = if ground then ground.Position else Vector3.new(flat.X, planned, flat.Z)
 	local load = MoonRules.Landing
-	local _, planned = MoonRules.Leap(start, target, workspace.Gravity)
-	local whole = MoonRules.LeapWindup + planned
+	local _, airborne = MoonRules.Leap(start, target, workspace.Gravity)
+	local whole = MoonRules.LeapWindup + airborne
 	local threatId =
 		publishThreat("Quake", target, rootPart.CFrame.LookVector, load.splash, load.splash, whole)
 	announce({

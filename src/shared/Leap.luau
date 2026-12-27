@@ -10,6 +10,11 @@ local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 
 type Phase = "Ground" | "Crouch" | "Lift" | "Air"
 
+-- How hard a throw is held to its course, in studs a second squared.
+local HOLD = 6000
+-- Stopped for this long, it has hit something and drops.
+local BLOCKED_SECONDS = 0.12
+
 local Leap = {}
 Leap.__index = Leap
 
@@ -19,8 +24,11 @@ function Leap.new(onLanded: () -> ())
 		_since = -math.huge,
 		_root = nil :: BasePart?,
 		_humanoid = nil :: Humanoid?,
-		-- Which way a bomb is carrying it. Its legs would stop that at once otherwise.
+		-- Which way a throw is carrying it, and what keeps that up.
 		_drift = nil :: Vector3?,
+		_carrier = nil :: { Instance }?,
+		-- Since when something in the way has had it stopped.
+		_blockedAt = nil :: number?,
 		_onLanded = onLanded,
 	}, Leap)
 	self._connection = RunService.PreSimulation:Connect(function()
@@ -62,6 +70,35 @@ function Leap:Begin(character: Model, busy: boolean): boolean
 	return true
 end
 
+-- Roblox's legs brake a body in the air, harder the fewer frames there are, so a throw
+-- would come down short and shortest on a slow device. This holds the speed along the
+-- ground for as long as the throw lasts. What it runs into still stops it.
+function Leap:_hold(root: BasePart, drift: Vector3)
+	self:_drop()
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "ThrowPoint"
+	attachment.Parent = root
+	local carrier = Instance.new("LinearVelocity")
+	carrier.Name = "ThrowCarrier"
+	carrier.Attachment0 = attachment
+	carrier.RelativeTo = Enum.ActuatorRelativeTo.World
+	carrier.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	carrier.PrimaryTangentAxis = Vector3.xAxis
+	carrier.SecondaryTangentAxis = Vector3.zAxis
+	carrier.PlaneVelocity = Vector2.new(drift.X, drift.Z)
+	carrier.MaxForce = root.AssemblyMass * HOLD
+	carrier.Parent = root
+	self._drift = drift
+	self._carrier = { attachment, carrier }
+end
+
+function Leap:_drop()
+	for _, piece in self._carrier or {} do
+		piece:Destroy()
+	end
+	self._drift, self._carrier, self._blockedAt = nil, nil, nil
+end
+
 -- Sends it flying, whatever it was doing.
 function Leap:Throw(character: Model, velocity: Vector3)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -70,23 +107,27 @@ function Leap:Throw(character: Model, velocity: Vector3)
 		return
 	end
 	self._humanoid, self._root = humanoid, root
-	self._drift = velocity * Vector3.new(1, 0, 1)
+	self:_hold(root, velocity * Vector3.new(1, 0, 1))
 	self:_enter("Lift")
 	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	root.AssemblyLinearVelocity = velocity
 end
 
--- A wall in the way takes the speed out of it for good.
+-- A wall in the way takes the speed out of it for good, but one bad frame does not.
 function Leap:_carry(root: BasePart)
 	local drift = self._drift
-	if drift and drift.Magnitude > 1 then
-		local velocity = root.AssemblyLinearVelocity
-		local kept = math.clamp(velocity:Dot(drift.Unit) / drift.Magnitude, 0, 1)
-		if os.clock() - self._since > LeapRules.LiftSeconds and kept < 0.4 then
-			self._drift = nil
-			return
-		end
-		root.AssemblyLinearVelocity = Vector3.new(drift.X, velocity.Y, drift.Z)
+	if not drift or drift.Magnitude <= 1 then
+		return
+	end
+	if root.AssemblyLinearVelocity:Dot(drift.Unit) / drift.Magnitude >= 0.4 then
+		self._blockedAt = nil
+		return
+	end
+	local now = os.clock()
+	local blockedAt = self._blockedAt or now
+	self._blockedAt = blockedAt
+	if now - blockedAt >= BLOCKED_SECONDS and now - self._since > LeapRules.LiftSeconds then
+		self:_drop()
 	end
 end
 
@@ -123,17 +164,19 @@ end
 
 function Leap:_land()
 	self:_enter("Ground")
-	self._drift = nil
+	self:_drop()
 	self._onLanded()
 end
 
 function Leap:Reset()
 	self._phase = "Ground"
-	self._root, self._humanoid, self._drift = nil, nil, nil
+	self:_drop()
+	self._root, self._humanoid = nil, nil
 end
 
 function Leap:Destroy()
 	self._connection:Disconnect()
+	self:_drop()
 end
 
 return Leap
