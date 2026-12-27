@@ -34,33 +34,32 @@ The current name is `Kaiju Citybreakers`. The brand stays intact in all three op
 
 ---
 
-## Experience description (English, ready to paste — 971 / 1,000 characters)
+## Experience description (English, ready to paste — 996 / 1,000 characters)
 
 ```text
 Play as a giant monster smashing cities, or team up as a City Commander with jetpacks, tanks and airstrikes to stop it!
 
 BE THE KAIJU
-Stomp across Storm Island as Brontide or Tecton, or dive into The Deep as Maelgrim. Smash buildings for energy, sweep your beam or hurl rocks, unleash thunder, quakes or whirlpools, call your pack and evolve. Break every city core to win.
+Stomp across Storm Island as Brontide or Tecton, dive into The Deep as Maelgrim, or leap over The Moon as Perigon, the grey alien. Smash buildings for energy, fire your beam, hurl rocks, call your pack and evolve. Break every city core to win.
 
 BE A CITY COMMANDER
-Pick your city and defend it from rooftops with your jetpack. Capture and place guns, build tanks, gunships and attack subs at your factory, then pilot them yourself. Unlock rifles, rockets and a laser pointer to call in bombers. Aim for the kaiju's yellow spots!
+Pick your city and defend it from rooftops with your jetpack. Place guns, build tanks, gunships, attack subs and moon rovers at your factory, then pilot them yourself. Unlock rifles, rockets and a laser that calls in bombers. Aim for the kaiju's yellow spots!
 
 GOOD TO KNOW
 - Solo play on either side, or up to 6 players (1 kaiju vs up to 4 commanders)
-- 2 maps: Storm Island and The Deep under glass domes
+- 3 maps: Storm Island, The Deep and The Moon, with low gravity
 - 2 games: Core Attack or Total Destruction
 - Rounds last up to 19 minutes
 - Phone, tablet, PC and console
 - Open "How to play" in the lobby for a quick picture guide
 ```
 
-Why this replaces the current live description:
+What changed for the moon:
 
-- Updates round length from "about 7 minutes" to **up to 19 minutes** (`RoundLength`: 11 minutes and one for each city, or two for each in Total Destruction).
-- Names the two games to vote for.
-- Adds the second map (**The Deep** under glass domes), the third kaiju (**Maelgrim**), **attack subs**, choosing a city, and the four commander weapons (including the **laser pointer** airstrike).
-- Drops the apologetic "early test version" footer, which can discourage clicks on the detail page (*hypothesis*: measure detail-page PTR before and after).
-- Keeps natural sentences with zero keyword lists, zero hashtags, and zero references to third-party films or games.
+- Names the third map (**The Moon**, with its low gravity) and the fourth kaiju (**Perigon**, a working name until the family picks one).
+- Adds **moon rovers** to the vehicles. The list of each kaiju's own special attack made way for it, to stay under 1,000 characters.
+- Round length is still **up to 19 minutes** (`RoundLength`: 11 minutes and one for each city, or two for each in Total Destruction).
+- No keyword lists, no hashtags, and no mention of anybody else's films or games.
 
 ---
 
@@ -147,20 +146,20 @@ All names are under Roblox's **50-character limit** and keep `Kaiju Citybreakers
 ### Spanish (`es`)
 
 - **Name (40 / 50):** `Kaiju Citybreakers: Batalla de Monstruos`
-- **Description (979 / 1,000):**
+- **Description (997 / 1,000):**
 
 ```text
 ¡Juega como un monstruo gigante que destruye ciudades o únete como Comandante con jetpacks, tanques y bombardeos para detenerlo!
 
 SÉ EL KAIJU
-Arrasa Storm Island con Brontide o Tecton, o sumérgete en The Deep con Maelgrim. Destroza edificios por energía, dispara tu rayo o lanza rocas, usa truenos, terremotos o remolinos, llama a tu manada y evoluciona. Rompe todos los núcleos para ganar.
+Arrasa Storm Island con Brontide o Tecton, sumérgete en The Deep con Maelgrim o salta por la Luna con Perigon, el alien gris. Destroza edificios por energía, dispara tu rayo, lanza rocas, llama a tu manada y evoluciona. Rompe todos los núcleos para ganar.
 
 SÉ COMANDANTE
-Elige tu ciudad y defiéndela desde los tejados con tu jetpack. Captura y coloca cañones, fabrica tanques, helicópteros y submarinos de ataque, y pilótalos tú mismo. Desbloquea rifle, cohetes y láser para llamar bombarderos. ¡Apunta a los puntos brillantes!
+Elige tu ciudad y defiéndela desde los tejados con tu jetpack. Coloca cañones, fabrica tanques, helicópteros, submarinos y rovers lunares, y pilótalos tú mismo. Desbloquea rifle, cohetes y láser para llamar bombarderos. ¡Apunta a los puntos brillantes!
 
 DATOS ÚTILES
 - Solo en cualquier bando o hasta 6 jugadores (1 kaiju vs hasta 4 comandantes)
-- 2 mapas: Storm Island y The Deep bajo cúpulas de cristal
+- 3 mapas: Storm Island, The Deep y la Luna (poca gravedad)
 - 2 modos: Ataque al núcleo o Destrucción total
 - Partidas de hasta 19 minutos
 - Móvil, tablet, PC y consola
@@ -170,20 +169,20 @@ DATOS ÚTILES
 ### Portuguese — Brazil (`pt`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers: Batalha de Monstros`
-- **Description (964 / 1,000):**
+- **Description (990 / 1,000):**
 
 ```text
 Jogue como um monstro gigante destruindo cidades ou vire Comandante com jetpacks, tanques e ataques aéreos para detê-lo!
 
 SEJA O KAIJU
-Invada Storm Island com Brontide ou Tecton, ou mergulhe em The Deep com Maelgrim. Destrua prédios por energia, dispare seu raio ou lance pedras, solte trovões, tremores ou redemoinhos, chame sua matilha e evolua. Quebre todos os núcleos para vencer.
+Invada Storm Island com Brontide ou Tecton, mergulhe em The Deep com Maelgrim ou salte pela Lua com Perigon, o alienígena cinza. Destrua prédios por energia, dispare seu raio, lance pedras, chame sua matilha e evolua. Quebre todos os núcleos para vencer.
 
 SEJA COMANDANTE
-Escolha sua cidade e defenda os telhados com seu jetpack. Capture e coloque canhões, fabrique tanques, helicópteros e submarinos de ataque, e pilote você mesmo. Desbloqueie rifle, foguetes e laser para chamar bombardeiros. Mire nos pontos brilhantes!
+Escolha sua cidade e defenda os telhados com seu jetpack. Coloque canhões, fabrique tanques, helicópteros, submarinos e veículos lunares, e pilote você mesmo. Desbloqueie rifle, foguetes e laser para chamar bombardeiros. Mire nos pontos brilhantes!
 
 BOM SABER
 - Solo em qualquer lado ou até 6 jogadores (1 kaiju contra até 4 comandantes)
-- 2 mapas: Storm Island e The Deep sob domos de vidro
+- 3 mapas: Storm Island, The Deep e a Lua, com pouca gravidade
 - 2 modos: Ataque ao núcleo ou Destruição total
 - Partidas de até 19 minutos
 - Celular, tablet, PC e console
@@ -193,20 +192,20 @@ BOM SABER
 ### French (`fr`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers : Combat de Monstres`
-- **Description (998 / 1,000):**
+- **Description (997 / 1,000):**
 
 ```text
 Incarne un monstre géant qui détruit des villes, ou défends-les en Commandant avec jetpack, chars et frappes aériennes !
 
 SOIS LE KAIJU
-Fonce sur Storm Island avec Brontide ou Tecton, ou plonge dans The Deep avec Maelgrim. Détruis des immeubles pour ton énergie, tire ton rayon ou lance des rochers, déclenche tonnerre, séismes ou tourbillons, appelle ta meute et évolue. Brise tous les cœurs pour gagner.
+Fonce sur Storm Island avec Brontide ou Tecton, plonge dans The Deep avec Maelgrim ou bondis sur la Lune avec Perigon, l'alien gris. Détruis des immeubles pour ton énergie, tire ton rayon, lance des rochers, appelle ta meute et évolue. Brise tous les cœurs pour gagner.
 
 SOIS COMMANDANT
-Choisis ta ville et défends-la depuis les toits avec ton jetpack. Capture et pose des tourelles, fabrique chars, hélicos et sous-marins d'attaque, puis pilote-les. Débloque fusil, roquettes et laser pour appeler les bombardiers. Vise les points brillants !
+Choisis ta ville et défends-la depuis les toits avec ton jetpack. Pose des tourelles, fabrique chars, hélicos, sous-marins et rovers lunaires, puis pilote-les. Débloque fusil, roquettes et laser pour appeler les bombardiers. Vise les points brillants !
 
 BON À SAVOIR
 - Solo des deux côtés ou jusqu'à 6 joueurs (1 kaiju vs 4 commandants max)
-- 2 cartes : Storm Island et The Deep sous dômes de verre
+- 3 cartes : Storm Island, The Deep et la Lune
 - 2 modes : Attaque des cœurs ou Destruction totale
 - Manches jusqu'à 19 minutes
 - Mobile, tablette, PC et console
@@ -216,20 +215,20 @@ BON À SAVOIR
 ### German (`de`)
 
 - **Name (36 / 50):** `Kaiju Citybreakers: Monster-Schlacht`
-- **Description (986 / 1,000):**
+- **Description (999 / 1,000):**
 
 ```text
 Spiel als Riesenmonster und zerstöre ganze Städte, oder halte es als Kommandant mit Jetpack, Panzern und Luftschlägen auf!
 
 SEI DER KAIJU
-Zieh als Brontide oder Tecton über Storm Island oder tauch als Maelgrim in The Deep ab. Zerstöre Gebäude für Energie, feure deinen Strahl oder wirf Felsen, nutze Donner, Beben oder Strudel, ruf dein Rudel und entwickle dich weiter. Brich alle Kerne zum Sieg.
+Zieh als Brontide oder Tecton über Storm Island, tauch als Maelgrim in The Deep ab oder spring als Perigon, das graue Alien, über den Mond. Zerstöre Gebäude für Energie, feure deinen Strahl, wirf Felsen, ruf dein Rudel und entwickle dich weiter. Brich alle Kerne zum Sieg.
 
 SEI KOMMANDANT
-Wähl deine Stadt und verteidige sie per Jetpack von den Dächern. Erobere und bau Geschütze, fertige Panzer, Helis und Kampf-U-Boote in deiner Fabrik und steuere sie selbst. Hol dir Gewehr, Raketen und Laser für Bomber. Ziel auf die leuchtenden Stellen!
+Wähl deine Stadt und verteidige sie per Jetpack von den Dächern. Bau Geschütze, fertige Panzer, Helis, U-Boote und Mondrover in deiner Fabrik und steuere sie selbst. Hol dir Gewehr, Raketen und Laser für Bomber. Ziel auf die leuchtenden Stellen!
 
 GUT ZU WISSEN
 - Solo auf beiden Seiten oder bis zu 6 Spieler (1 Kaiju gegen bis zu 4 Kommandanten)
-- 2 Karten: Storm Island und The Deep unter Glaskuppeln
+- 3 Karten: Storm Island, The Deep und der Mond
 - 2 Spielarten: Kernangriff oder Totale Zerstörung
 - Runden bis 19 Minuten
 - Handy, Tablet, PC und Konsole
@@ -239,20 +238,20 @@ GUT ZU WISSEN
 ### Italian (`it`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers: Battaglia di Mostri`
-- **Description (968 / 1,000):**
+- **Description (993 / 1,000):**
 
 ```text
 Gioca come un mostro gigante che distrugge città, oppure fermalo da Comandante con jetpack, carri armati e raid aerei!
 
 SII IL KAIJU
-Scatenati su Storm Island con Brontide o Tecton, o tuffati in The Deep con Maelgrim. Distruggi edifici per avere energia, spara il raggio o lancia rocce, usa tuoni, terremoti o vortici, chiama il branco ed evolvi. Distruggi tutti i nuclei per vincere.
+Scatenati su Storm Island con Brontide o Tecton, tuffati in The Deep con Maelgrim o salta sulla Luna con Perigon, l'alieno grigio. Distruggi edifici per avere energia, spara il raggio, lancia rocce, chiama il branco ed evolvi. Distruggi tutti i nuclei per vincere.
 
 SII COMANDANTE
-Scegli la tua città e difendila dai tetti con il jetpack. Cattura e piazza cannoni, costruisci carri, elicotteri e sottomarini d'assalto, poi pilotali tu stesso. Sblocca fucile, lanciarazzi e laser per chiamare i bombardieri. Mira ai punti luminosi!
+Scegli la tua città e difendila dai tetti con il jetpack. Piazza cannoni, costruisci carri, elicotteri, sottomarini e rover lunari, poi pilotali tu stesso. Sblocca fucile, lanciarazzi e laser per chiamare i bombardieri. Mira ai punti luminosi!
 
 DA SAPERE
 - Solo su entrambi i lati o fino a 6 giocatori (1 kaiju vs fino a 4 comandanti)
-- 2 mappe: Storm Island e The Deep sotto cupole di vetro
+- 3 mappe: Storm Island, The Deep e la Luna, a bassa gravità
 - 2 modalità: Assalto ai nuclei o Distruzione totale
 - Round fino a 19 minuti
 - Telefono, tablet, PC e console
@@ -262,20 +261,20 @@ DA SAPERE
 ### Polish (`pl`)
 
 - **Name (34 / 50):** `Kaiju Citybreakers: Bitwa Potworów`
-- **Description (957 / 1,000):**
+- **Description (990 / 1,000):**
 
 ```text
 Graj jako wielki potwór niszczący miasta albo zatrzymaj go jako Dowódca z plecakiem odrzutowym, czołgami i nalotami!
 
 BĄDŹ KAIJU
-Ruszaj na Storm Island jako Brontide lub Tecton albo zanurkuj w The Deep jako Maelgrim. Burz budynki po energię, strzelaj promieniem lub ciskaj głazami, wywołuj grom, wstrząsy lub wir, wzywaj stado i ewoluuj. Rozbij wszystkie rdzenie miast, by wygrać.
+Ruszaj na Storm Island jako Brontide lub Tecton, zanurkuj w The Deep jako Maelgrim albo skacz po Księżycu jako Perigon, szary kosmita. Burz budynki po energię, strzelaj promieniem, ciskaj głazami, wzywaj stado i ewoluuj. Rozbij wszystkie rdzenie miast, by wygrać.
 
 BĄDŹ DOWÓDCĄ
-Wybierz miasto i broń go z dachów z plecakiem odrzutowym. Przejmuj i stawiaj działa, buduj czołgi, śmigłowce bojowe i łodzie podwodne w fabryce, a potem sam je prowadź. Odblokuj karabin, wyrzutnię rakiet i laser do wzywania bombowców. Celuj w świecące punkty!
+Wybierz miasto i broń go z dachów z plecakiem odrzutowym. Stawiaj działa, buduj czołgi, śmigłowce, łodzie podwodne i łaziki księżycowe w fabryce, a potem sam je prowadź. Odblokuj karabin, wyrzutnię rakiet i laser do wzywania bombowców. Celuj w świecące punkty!
 
 WARTO WIEDZIEĆ
 - Solo po obu stronach albo do 6 osób (1 kaiju kontra do 4 dowódców)
-- 2 mapy: Storm Island i The Deep pod szklanymi kopułami
+- 3 mapy: Storm Island, The Deep i Księżyc ze słabą grawitacją
 - 2 tryby: Atak na rdzenie lub Totalne zniszczenie
 - Rundy trwają do 19 minut
 - Telefon, tablet, PC i konsola
@@ -285,20 +284,20 @@ WARTO WIEDZIEĆ
 ### Turkish (`tr`)
 
 - **Name (38 / 50):** `Kaiju Citybreakers: Dev Canavar Savaşı`
-- **Description (944 / 1,000):**
+- **Description (952 / 1,000):**
 
 ```text
 Şehirleri yıkan dev bir canavar ol ya da jetpack, tank ve hava saldırılarıyla onu durduran bir Komutan!
 
 KAIJU OL
-Brontide veya Tecton ile Storm Island'ı sars, ya da Maelgrim ile The Deep'e dal. Enerji için binaları yık, ışınını ateşle veya kaya yağdır; gök gürültüsü, deprem ya da girdap kullan, sürünü çağır ve evrimleş. Kazanmak için tüm şehir çekirdeklerini kır.
+Brontide veya Tecton ile Storm Island'ı sars, Maelgrim ile The Deep'e dal ya da gri uzaylı Perigon ile Ay'da sıçra. Enerji için binaları yık, ışınını ateşle, kaya fırlat, sürünü çağır ve evrimleş. Kazanmak için tüm şehir çekirdeklerini kır.
 
 KOMUTAN OL
-Şehrini seç ve jetpack'inle çatılardan savun. Topları ele geçirip yerleştir, fabrikanda tank, saldırı helikopteri ve denizaltı üretip kendin sür. Tüfek, roketatar ve bombardıman uçağı çağıran lazeri aç. Kaiju'nun parlayan noktalarına nişan al!
+Şehrini seç ve jetpack'inle çatılardan savun. Toplar yerleştir, fabrikanda tank, saldırı helikopteri, denizaltı ve ay aracı üretip kendin sür. Tüfek, roketatar ve bombardıman uçağı çağıran lazeri aç. Kaiju'nun parlayan noktalarına nişan al!
 
 BİLMEN GEREKENLER
 - İki tarafta da tek başına ya da 6 kişiye kadar oyna (1 kaiju, en fazla 4 komutan)
-- 2 harita: Storm Island ve cam kubbeli The Deep
+- 3 harita: Storm Island, The Deep ve düşük yerçekimli Ay
 - 2 oyun modu: Çekirdek saldırısı veya Tam yıkım
 - Turlar en fazla 19 dakika sürer
 - Telefon, tablet, PC ve konsol
@@ -308,20 +307,20 @@ BİLMEN GEREKENLER
 ### Indonesian (`id`)
 
 - **Name (39 / 50):** `Kaiju Citybreakers: Pertarungan Monster`
-- **Description (968 / 1,000):**
+- **Description (987 / 1,000):**
 
 ```text
 Jadilah monster raksasa penghancur kota, atau hentikan ia sebagai Komandan dengan jetpack, tank, dan serangan udara!
 
 JADI KAIJU
-Hancurkan Storm Island sebagai Brontide atau Tecton, atau selami The Deep sebagai Maelgrim. Runtuhkan gedung untuk energi, tembakkan sinar atau lempar batu, lepaskan petir, gempa, atau pusaran air, panggil kawananmu, lalu berevolusi. Hancurkan semua inti kota untuk menang.
+Hancurkan Storm Island sebagai Brontide atau Tecton, selami The Deep sebagai Maelgrim, atau lompati Bulan sebagai Perigon, si alien abu-abu. Runtuhkan gedung untuk energi, tembakkan sinar, lempar batu, panggil kawananmu, lalu berevolusi. Hancurkan semua inti kota untuk menang.
 
 JADI KOMANDAN
-Pilih kotamu dan bertahanlah dari atap dengan jetpack. Rebut dan pasang meriam, buat tank, helikopter tempur, dan kapal selam serang di pabrik, lalu kemudikan sendiri. Buka senapan, peluncur roket, dan laser pemanggil pengebom. Bidik titik bercahaya kaiju!
+Pilih kotamu dan bertahanlah dari atap dengan jetpack. Pasang meriam, buat tank, helikopter, kapal selam, dan kendaraan bulan di pabrik, lalu kemudikan sendiri. Buka senapan, peluncur roket, dan laser pemanggil pengebom. Bidik titik bercahaya kaiju!
 
 INFO PENTING
 - Solo di kedua sisi atau hingga 6 pemain (1 kaiju vs hingga 4 komandan)
-- 2 peta: Storm Island dan The Deep di bawah kubah kaca
+- 3 peta: Storm Island, The Deep, dan Bulan bergravitasi rendah
 - 2 mode: Serangan inti atau Hancurkan semua
 - Ronde hingga 19 menit
 - HP, tablet, PC, dan konsol
@@ -331,20 +330,20 @@ INFO PENTING
 ### Japanese (`ja`)
 
 - **Name (29 / 50):** `Kaiju Citybreakers：巨大モンスターバトル`
-- **Description (450 / 1,000):**
+- **Description (501 / 1,000):**
 
 ```text
 巨大モンスターになって街を破壊するか、ジェットパックや戦車、爆撃で街を守る司令官になるか！
 
 カイジュウ側
-Storm IslandでBrontideやTectonとして暴れ回り、海底マップ「The Deep」ではMaelgrimで戦おう。建物を壊してエネルギーを集め、ビームや岩投げ、雷・地震・渦潮を発動。仲間を呼び出して進化し、すべてのシティコアを破壊すれば勝利！
+Storm IslandではBrontideやTecton、海底マップ「The Deep」ではMaelgrim、重力の弱い月では不気味な灰色エイリアンPerigonで大暴れ。建物を壊してエネルギーを集め、ビームや岩投げ、雷・地震・渦潮、大ジャンプを発動。仲間を呼び出して進化し、すべてのシティコアを破壊すれば勝利！
 
 司令官側
-守る街を選び、ジェットパックで屋上へ。砲台を制圧・設置し、工場で戦車・ガンシップ・攻撃潜水艦を作って自分で操縦しよう。ライフルやロケット、爆撃機を呼ぶレーザーポインターも解禁可能。光る弱点を狙え！
+守る街を選び、ジェットパックで屋上へ。砲台を制圧・設置し、工場で戦車・ガンシップ・攻撃潜水艦・月面車を作って自分で操縦しよう。ライフルやロケット、爆撃機を呼ぶレーザーポインターも解禁可能。光る弱点を狙え！
 
 プレイ情報
 ・どちら側でもソロOK！最大6人対戦（カイジュウ1対司令官最大4人）
-・2マップ：Storm Island と海底ガラスドーム都市 The Deep
+・3マップ：Storm Island、海底ガラスドーム都市 The Deep、重力の弱い月
 ・2つのモード：コアアタックと全面破壊
 ・1ラウンド最大19分
 ・スマホ、タブレット、PC、ゲーム機対応
@@ -354,20 +353,20 @@ Storm IslandでBrontideやTectonとして暴れ回り、海底マップ「The De
 ### Korean (`ko`)
 
 - **Name (29 / 50):** `Kaiju Citybreakers: 거대 몬스터 배틀`
-- **Description (535 / 1,000):**
+- **Description (600 / 1,000):**
 
 ```text
 도시를 부수는 거대 몬스터가 되거나, 제트팩과 탱크, 폭격으로 도시를 지키는 지휘관이 되어 보세요!
 
 카이주 플레이
-Storm Island에서 Brontide나 Tecton으로 질주하고, 해저 맵 The Deep에서는 Maelgrim으로 싸우세요. 건물을 부숴 에너지를 모으고, 빔과 바위 투척, 천둥·지진·소용돌이를 날리며 무리를 불러 진화하세요. 모든 도시 코어를 부수면 승리합니다.
+Storm Island에서는 Brontide나 Tecton, 해저 맵 The Deep에서는 Maelgrim, 중력이 약한 달에서는 으스스한 회색 외계인 Perigon이 되어 싸우세요. 건물을 부숴 에너지를 모으고, 빔과 바위 투척, 천둥·지진·소용돌이, 거대한 도약을 쓰며 무리를 불러 진화하세요. 모든 도시 코어를 부수면 승리합니다.
 
 지휘관 플레이
-지킬 도시를 고르고 제트팩으로 옥상에서 방어하세요. 포탑을 점령·배치하고 공장에서 탱크, 건십, 공격 잠수함을 만들어 직접 조종하세요. 소총, 로켓 런처, 폭격기를 부르는 레이저 포인터도 열 수 있어요. 빛나는 약점을 노리세요!
+지킬 도시를 고르고 제트팩으로 옥상에서 방어하세요. 포탑을 점령·배치하고 공장에서 탱크, 건십, 공격 잠수함, 월면차를 만들어 직접 조종하세요. 소총, 로켓 런처, 폭격기를 부르는 레이저 포인터도 열 수 있어요. 빛나는 약점을 노리세요!
 
 알아 두기
 - 어느 진영이든 솔로 가능, 최대 6인 플레이(카이주 1 vs 지휘관 최대 4)
-- 2개 맵: Storm Island와 유리 돔 해저 도시 The Deep
+- 3개 맵: Storm Island, 유리 돔 해저 도시 The Deep, 중력이 약한 달
 - 2개 모드: 코어 공격, 완전 파괴
 - 라운드 최대 19분
 - 폰, 태블릿, PC, 콘솔 지원

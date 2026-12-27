@@ -1281,3 +1281,20 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **Broken glass:** a commander 136 studs from the hole was carried 114 studs to it and lost 1% health.
 - **Cost:** the moon is built in 2.5 seconds at the start of a server. 60 frames a second in Moon Gardens on an M5 MacBook at a high setting. Not a tablet or a console.
 - **Not tested:** real devices, several players at once, Total Destruction on the moon, and whether any of it is fun.
+
+## 2026-12-27 — The Moon as a full level, enemies with eyes, and the redrawn screens
+
+- **People:** the owner tried the moon test version once, on a PC. The play button could not be pressed (fixed). They approved the new look, and said the gunship's shots could not be seen.
+- **Everything below:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**. Branch `feat/ui-restyle`.
+- **A lone commander who does nothing, against the computer's kaiju,** one round on each map:
+
+| Map | First evolution | Second | At the city | Core falls |
+| --- | --- | --- | --- | --- |
+| The Moon (Perigon) | 61 s | about 165 s | about 200 s | about 290 s |
+| Storm Island (Tecton) | about 80 s | about 210 s | 200 to 215 s | about 365 s |
+| The Deep (Maelgrim) | about 105 s | about 210 s | about 290 s | about 370 s |
+
+- **A city's strength:** a kaiju that has evolved once and stands still in Deep Dig dies in about 36 seconds, 94% of it to guns. Left as it is.
+- **The gunship's shots.** Before: on the player's device each shot was drawn to a point 4.5 studs from the muzzle, because it stopped at the pilot's own body. The damage always landed. After: a stream of bright rounds to the crosshair, checked on video. The free helicopter has no gun, and now says so.
+- **On a simulated PlayStation 5, iPad and iPhone:** the lobby, the evolve screen, both sides' screens, the rover and the hopper. Real presses on the simulated controller worked. **Found there:** the message bar sat under the cards on an iPad and a phone, and the third form was too dark to read. Both fixed.
+- **All four statues** stand in the lobby. Perigon's had been thrown away for want of a plinth.
