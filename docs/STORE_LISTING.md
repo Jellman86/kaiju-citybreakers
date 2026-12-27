@@ -1,6 +1,6 @@
 # Store listing and metadata
 
-> **Applied on 2026-12-26 with version 34:** the English description and the ten translated ones, which now name both games and the round length. The names and the picture of The Deep are from version 30. Genre, promotional text, icon and the other new pictures are still open. If Roblox refuses a translation with error code 0, wait a minute and send that language alone: it is a rate limit.
+> **Applied on 2026-12-27 with version 36:** the English description and the ten translated ones, which now name all three maps and Perigon, and a picture of Perigon on The Moon as the second of six. The names are from version 30. Genre, promotional text and icon are still open. If Roblox refuses a translation with error code 0, wait a minute and send that language alone: it is a rate limit. Error code 20 means its text filter refused a word; Turkish went through once "sıçra" (leap) became "zıpla" (jump).
 
 Ready-to-paste store copy, genre pick, visual audit, translations, and Creator Hub / Open Cloud mapping for **Kaiju Citybreakers** (universe `10609698937`, start place `137103245194702`).
 
@@ -287,7 +287,7 @@ WARTO WIEDZIEĆ
 Şehirleri yıkan dev bir canavar ol ya da jetpack, tank ve hava saldırılarıyla onu durduran bir Komutan!
 
 KAIJU OL
-Brontide veya Tecton ile Storm Island'ı sars, Maelgrim ile The Deep'e dal ya da gri uzaylı Perigon ile Ay'da sıçra. Enerji için binaları yık, ışınını ateşle, kaya fırlat, sürünü çağır ve evrimleş. Kazanmak için tüm şehir çekirdeklerini kır.
+Brontide veya Tecton ile Storm Island'ı sars, Maelgrim ile The Deep'e dal ya da gri uzaylı Perigon ile Ay'da zıpla. Enerji için binaları yık, ışınını ateşle, kaya fırlat, sürünü çağır ve evrimleş. Kazanmak için tüm şehir çekirdeklerini kır.
 
 KOMUTAN OL
 Şehrini seç ve jetpack'inle çatılardan savun. Toplar yerleştir, fabrikanda tank, saldırı helikopteri, denizaltı ve ay aracı üretip kendin sür. Tüfek, roketatar ve bombardıman uçağı çağıran lazeri aç. Kaiju'nun parlayan noktalarına nişan al!
