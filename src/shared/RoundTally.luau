@@ -178,6 +178,15 @@ RoundTally.Stats = table.freeze({
 -- How often a commander was sent flying. It can earn a title but is not on the card,
 -- where how far they went says more.
 RoundTally.NormalFlights = 4
+-- The same for a kaiju's roars and for the CHEEKY! a commander has earned: a title and no
+-- more, because neither is a feat.
+RoundTally.NormalRoars = 14
+RoundTally.NormalCheeky = 2.5
+local ONLY_FOR_A_TITLE = table.freeze({
+	Flights = RoundTally.NormalFlights,
+	Roars = RoundTally.NormalRoars,
+	Cheeky = RoundTally.NormalCheeky,
+}) :: { [string]: number }
 
 -- When two are just as good, the one that comes first wins. Some are only worth having
 -- from so many up: nobody was unstoppable for eight buildings.
@@ -191,6 +200,7 @@ RoundTally.Titles = table.freeze({
 		{ stat = "Buildings", title = "TOWN EATER" },
 		{ stat = "Cities", title = "CITY CRUSHER", atLeast = 2 },
 		{ stat = "Evolutions", title = "FULLY GROWN", atLeast = 3 },
+		{ stat = "Roars", title = "LOUDEST OF ALL", atLeast = 8 },
 	}),
 	Commander = table.freeze({
 		{ stat = "Floored", title = "GIANT TRIPPER" },
@@ -201,6 +211,7 @@ RoundTally.Titles = table.freeze({
 		{ stat = "Mended", title = "MASTER MECHANIC" },
 		{ stat = "Flights", title = "FREQUENT FLYER" },
 		{ stat = "Furthest", title = "HUMAN CANNONBALL", atLeast = 250 },
+		{ stat = "Cheeky", title = "CHEEKIEST OF ALL", atLeast = 2 },
 	}),
 } :: { [Side]: { { stat: string, title: string, atLeast: number? } } })
 
@@ -240,7 +251,7 @@ end
 local function share(id: string, value: number, isRuin: boolean?): number
 	local stat = byId[id]
 	local normal = if not stat
-		then RoundTally.NormalFlights
+		then ONLY_FOR_A_TITLE[id]
 		elseif isRuin and stat.normalRuin then stat.normalRuin
 		else stat.normal
 	return value / normal

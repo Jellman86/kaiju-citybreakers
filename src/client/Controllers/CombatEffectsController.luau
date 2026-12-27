@@ -21,6 +21,8 @@ local KaijuPoser = require(script.Parent.Parent.Effects.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LiftVisual = require(script.Parent.Parent.Effects.LiftVisual)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
+local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local StarVisual = require(script.Parent.Parent.Effects.StarVisual)
 local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
@@ -261,6 +263,13 @@ function CombatEffectsController:_handle(payload: any)
 		task.delay(payload.seconds or 1, poser.Release, poser)
 	elseif kind == "fall" and character then
 		KaijuFall.Play(self:_attacker(payload.userId).poser, character)
+	elseif kind == RoarRules.Ability and character and origin then
+		RoarVisual.Play(
+			self:_attacker(payload.userId).poser,
+			character,
+			origin,
+			payload.weapon == RoarRules.Victory
+		)
 	elseif (kind == "roar" or kind == "brood") and origin then
 		Sfx.Roar(KaijuRoster.Of(character).id, origin)
 		CameraShake.AddAt(origin, 0.3, 500)

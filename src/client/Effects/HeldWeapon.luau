@@ -9,9 +9,11 @@ local RunService = game:GetService("RunService")
 
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
+local Limbs = require(script.Parent.Limbs)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sights = require(script.Parent.Parent.Sights)
+local TauntVisual = require(script.Parent.TauntVisual)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 
 type Look = { scale: number, muzzle: Vector3, kick: number, flash: number }
@@ -74,13 +76,6 @@ local GRIP_JOINTS = {
 local held = {} :: { [Player]: Held }
 local aimOfLocal: (() -> Vector3)? = nil
 
-local function joint(character: Model, name: string): any
-	local found = character:FindFirstChild(name, true)
-	return if found and (found:IsA("Motor6D") or found:IsA("AnimationConstraint"))
-		then found
-		else nil
-end
-
 local function drop(owner: Player)
 	local current = held[owner]
 	if current then
@@ -140,7 +135,7 @@ local function take(owner: Player, character: Model, weaponId: string)
 	model.Parent = character
 	local limbs = {} :: { [string]: any }
 	for _, name in GRIP_JOINTS do
-		limbs[name] = joint(character, name)
+		limbs[name] = Limbs.Joint(character, name)
 	end
 	held[owner] = {
 		character = character,
@@ -150,9 +145,9 @@ local function take(owner: Player, character: Model, weaponId: string)
 		muzzle = muzzle,
 		flash = flash,
 		light = light,
-		shoulder = joint(character, "RightShoulder"),
-		elbow = joint(character, "RightElbow"),
-		wrist = joint(character, "RightWrist"),
+		shoulder = Limbs.Joint(character, "RightShoulder"),
+		elbow = Limbs.Joint(character, "RightElbow"),
+		wrist = Limbs.Joint(character, "RightWrist"),
 		limbs = limbs,
 		raised = 0,
 		raisedUntil = 0,
@@ -209,24 +204,6 @@ local function refresh()
 	end
 end
 
--- Turns one joint so that the part it carries ends up facing the way asked.
-local function face(motor: any, rotation: CFrame, blend: number)
-	local parent: CFrame, child: CFrame
-	if motor:IsA("Motor6D") then
-		if not motor.Part0 then
-			return
-		end
-		parent, child = motor.Part0.CFrame * motor.C0, motor.C1
-	else
-		if not motor.Attachment0 or not motor.Attachment1 then
-			return
-		end
-		parent, child = motor.Attachment0.WorldCFrame, motor.Attachment1.CFrame
-	end
-	local wanted = parent.Rotation:Inverse() * rotation * child.Rotation
-	motor.Transform = motor.Transform:Lerp(wanted, blend)
-end
-
 -- Holding on to the kaiju's back: chest against it, the free arm hooked over whatever there
 -- is to hold, knees drawn up and the feet dug in. `look` is into the back.
 local function hang(current: Held, root: BasePart, now: number)
@@ -235,19 +212,14 @@ local function hang(current: Held, root: BasePart, now: number)
 	for _, name in GRIP_JOINTS do
 		local motor = limbs[name]
 		if not motor or not motor:IsDescendantOf(current.character) then
-			limbs[name] = joint(current.character, name)
+			limbs[name] = Limbs.Joint(current.character, name)
 		end
 	end
 	local look, up, right = root.CFrame.LookVector, root.CFrame.UpVector, root.CFrame.RightVector
-	-- The front of a limb goes with the way it bends, and a limb points down its own -Y.
 	local function reach(name: string, along: Vector3, front: Vector3)
 		local motor = limbs[name]
 		if motor then
-			local down = along.Unit
-			local side = down:Cross(front)
-			if side.Magnitude > 0.05 then
-				face(motor, CFrame.fromMatrix(Vector3.zero, side.Unit, -down), 1)
-			end
+			Limbs.Reach(motor, along, front, 1)
 		end
 	end
 	-- It is a living thing that they are holding on to.
@@ -274,9 +246,9 @@ local function pose(owner: Player, current: Held, dt: number)
 		return
 	end
 	if not current.shoulder or not current.shoulder:IsDescendantOf(current.character) then
-		current.shoulder = joint(current.character, "RightShoulder")
-		current.elbow = joint(current.character, "RightElbow")
-		current.wrist = joint(current.character, "RightWrist")
+		current.shoulder = Limbs.Joint(current.character, "RightShoulder")
+		current.elbow = Limbs.Joint(current.character, "RightElbow")
+		current.wrist = Limbs.Joint(current.character, "RightWrist")
 		if not current.shoulder then
 			return
 		end
@@ -309,7 +281,7 @@ local function pose(owner: Player, current: Held, dt: number)
 	right = right.Unit
 	-- An arm points down its own -Y, and the top of what it holds is towards -Z.
 	local arm = CFrame.fromMatrix(Vector3.zero, right, -along) * CFrame.Angles(current.kick, 0, 0)
-	face(current.shoulder, arm, 1)
+	Limbs.Face(current.shoulder, arm, 1)
 	if current.elbow then
 		current.elbow.Transform = CFrame.identity
 	end
@@ -345,6 +317,7 @@ end
 function HeldWeapon.Start(getAim: () -> Vector3)
 	aimOfLocal = getAim
 	Players.PlayerRemoving:Connect(drop)
+	TauntVisual.Start()
 	-- After the animator has moved the joints and before they are used.
 	local clock = 0
 	RunService.PreSimulation:Connect(function(dt)
@@ -356,6 +329,8 @@ function HeldWeapon.Start(getAim: () -> Vector3)
 		for owner, current in held do
 			pose(owner, current, dt)
 		end
+		-- Whoever is making fun of the kaiju does it with the weapon in their hand.
+		TauntVisual.Step(dt)
 	end)
 end
 

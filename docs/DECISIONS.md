@@ -1069,3 +1069,22 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, looks and moves apart.** What is only looked up goes by a clock: the kaiju's news, the map's goal, the clock and the build tray `10` times a second, the attack buttons `15`, a weak spot's light, the shield, the rampage card and an idle heart `20`. What moves on the screen still moves in every frame.
 - **Decision, on the server.** A computer-run gun with nothing to shoot looks about only within `1500` studs of a player, of what they are watching or of the computer's kaiju. Its aim is unchanged: it still looks for targets five times a second.
 - **Hypothesis:** client script falls by a quarter to a third in the same fight, and nobody notices anything late at the edge of the screen. Measure: the same fight as last time in the script profiler, before and after this branch, and then the camera thrown round with a mouse in a street full of cars. If anything is seen to jump, raise `SPARE` in `InView` to `15` degrees before undoing anything.
+
+## 2026-12-27 — The kaiju can roar
+
+- **Basis:** the owner's wish that both sides can show off. No playtest yet. Every number is provisional and stands in `RoarRules`.
+- **Decision, what it is for.** Mostly for fun. It hurts nothing: tanks, gunships and robots within `170` studs that see it hold their fire and back away for `1.5` seconds, its young within `200` run `1.35` times as fast for `4`. Whoever sits at a wheel or a gun is never made to do anything. Once in `12` seconds.
+- **Decision, the price.** The city hears it as far as the warning of the computer's kaiju (`HearRoar`), so it ends any sneaking.
+- **Decision, the victory roar.** Within `4` seconds of a building, a commander or a core it is longer and louder and adds one to the chain, once for each.
+- **Decision, the computer's.** At a city that it sees for the first time, on its way back from a rest and over a beaten commander, `40` seconds apart at least.
+- **Checked:** Lune tests of the rules. Not yet seen in Studio.
+- **Hypothesis:** children press it for the fun of it, and still when they know what it does. Measure: `Roars` a round, and whether somebody laughs. Under three a round after the first, it is too hard to find: look at the button before the numbers. If it is pressed the moment it is ready all round long, the flinch is worth too much: `1` second.
+
+## 2026-12-27 — A commander can taunt the kaiju
+
+- **Basis:** the owner's wish that both sides can show off. No playtest yet. Every number is provisional and stands in `TauntRules`.
+- **Decision, what it is.** One of four short poses, made from the joints in code, on foot and standing still. A step, a shot or a hit ends it. It takes D-pad left from SWAP, which keeps R1. On a touch screen its button is there only after `0.8` seconds of standing still with nothing else to press.
+- **Decision, what it pays.** Within `220` studs of the kaiju and in its sight, for at least a second, and then alive for `8`: `25` points, once in `60` seconds. That is under a third of a machine gun, so nobody can live off it.
+- **Decision, the lure.** The computer's kaiju goes for them for `10` seconds, or until it has struck at them once, and takes no notice of any more for `30`. It wants them more than a core, and less than one that is nearly down. While it runs or rests it does not care.
+- **Checked:** Lune tests of the rules and of the kaiju's choice. Not yet seen in Studio.
+- **Hypothesis:** brothers do it at each other, and one keeps the computer's kaiju busy while the other repairs. Measure: `Cheeky` a round, and whether anybody says "distract it". If a city is saved by it over and over, raise `LureRestSeconds` to `45`. If nobody does it twice, it is too dangerous or too hidden: ask which.

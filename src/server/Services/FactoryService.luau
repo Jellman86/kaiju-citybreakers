@@ -25,6 +25,7 @@ local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
 local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoadNavigator = require(script.Parent.Parent.World.RoadNavigator)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
@@ -139,6 +140,9 @@ type VehicleRecord = {
 	lastMissileAt: number,
 	missileSequence: number,
 	stunnedUntil: number,
+	-- Backing away from a roar until then, and from where it came.
+	flinchUntil: number,
+	flinchFrom: Vector3,
 	controlSequence: number,
 	lastControlRequestAt: number,
 	-- How far the driver's word is still good for, and when it last was not.
@@ -1291,6 +1295,8 @@ function FactoryService:_spawnVehicle(
 		lastMissileAt = -math.huge,
 		missileSequence = 0,
 		stunnedUntil = 0,
+		flinchUntil = 0,
+		flinchFrom = Vector3.zero,
 		controlSequence = 0,
 		lastControlRequestAt = -math.huge,
 		allowance = VehicleDrive.NewAllowance(now),
@@ -3535,6 +3541,30 @@ local function isTargetStillValid(target: CombatTarget?, origin: Vector3, range:
 	return (target.rootPart.Position - origin).Magnitude <= range
 end
 
+-- Away from what frightened it, still facing it, and not a shot meanwhile.
+function FactoryService:_backAway(
+	record: VehicleRecord,
+	field: { ground: { Model }, ignore: { Instance } },
+	dt: number
+)
+	local from = record.flinchFrom
+	local goal = RoarRules.BackTo(from, record.rootPart.Position)
+	if record.archetype == VehicleContract.Archetype.Tank then
+		UnitPilot.Reverse(record.pilot, goal, from, field.ground, dt)
+	else
+		UnitPilot.FlyTo(
+			record.pilot,
+			goal,
+			if record.unit.range <= 0
+				then SCOUT_CLEARANCE
+				else GUNSHIP_CLEARANCE + (record.orderIndex % 3) * 10,
+			from,
+			field.ignore,
+			dt
+		)
+	end
+end
+
 function FactoryService:_stepVehicle(
 	record: VehicleRecord,
 	field: { ground: { Model }, ignore: { Instance } },
@@ -3550,6 +3580,10 @@ function FactoryService:_stepVehicle(
 		return
 	end
 	if now < record.stunnedUntil then
+		return
+	end
+	if now < record.flinchUntil then
+		self:_backAway(record, field, dt)
 		return
 	end
 	self:_followOwner(record)
@@ -3781,6 +3815,26 @@ function FactoryService:Stun(vehicleId: string, seconds: number)
 		VehicleContract.Attribute.StunnedUntil,
 		workspace:GetServerTimeNow() + record.stunnedUntil - os.clock()
 	)
+end
+
+-- A kaiju has roared there. Whatever the computer drives and has its eyes on it holds its fire
+-- and backs away. Somebody at the wheel makes up their own mind.
+function FactoryService:Flinch(from: Vector3, reach: number, seconds: number)
+	local now = os.clock()
+	for _, record in self._vehicles do
+		if
+			record.health > 0
+			and not record.driver
+			and record.ownerTeam == FactoryContract.Team.Human
+			and record.lookout.mind.isVisible
+			and RoarRules.IsInReach(from, record.rootPart.Position, reach)
+			-- The one in its fist is not going anywhere.
+			and not GrabTarget.IsTaken(record.model)
+		then
+			record.flinchUntil = now + seconds
+			record.flinchFrom = from
+		end
+	end
 end
 
 function FactoryService:Damage(

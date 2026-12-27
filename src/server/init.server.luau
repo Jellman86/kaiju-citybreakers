@@ -69,6 +69,7 @@ local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local PowerService = require(script.Services.PowerService)
 local RampageService = require(script.Services.RampageService)
 local RateLimiter = require(ReplicatedStorage.Shared.RateLimiter)
+local RoarService = require(script.Services.RoarService)
 local RoundService = require(script.Services.RoundService)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
@@ -78,6 +79,7 @@ local SupplyDropService = require(script.Services.SupplyDropService)
 local TimberService = require(script.Services.TimberService)
 local TransportService = require(script.Services.TransportService)
 local TurretPlacementService = require(script.Services.TurretPlacementService)
+local TauntService = require(script.Services.TauntService)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TwistService = require(script.Services.TwistService)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -166,6 +168,7 @@ local grabService: any = nil
 local climbService: any = nil
 local rampageService: any = nil
 local powerService: any = nil
+local roarService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 -- The computer's kaiju has run from a city, and is there for the taking.
@@ -222,6 +225,9 @@ destructionService = DestructionService.new(
 					"Food"
 				)
 			end
+			if pays and roarService then
+				roarService:NoteBeaten()
+			end
 			local structureId = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
 			if turretService and type(structureId) == "string" then
 				turretService:HandleStructureCollapsed(structureId)
@@ -253,6 +259,7 @@ cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 		)
 	end
 	roundService:RecordCoreDestroyed(killerPlayer)
+	roarService:NoteBeaten()
 end, function()
 	roundService:PublishState()
 end, function(_cityId, killerPlayer)
@@ -444,6 +451,7 @@ modularDestructionService = ModularDestructionService.new(
 			"Food"
 		)
 		rampageService:NotePiece()
+		roarService:NoteBeaten()
 	end,
 	function(towerId, _killerPlayer)
 		if modularDestructionService:IsToppling(towerId) then
@@ -804,8 +812,23 @@ rampageService = RampageService.new({
 })
 kaijuService:SetCommanderDownCallback(function(player, character, backFor)
 	rampageService:NoteCommander(player, character, backFor)
+	if roarService:NoteCommander(character) then
+		aiKaijuService:Gloat()
+	end
 end)
 combatService:SetRampageService(rampageService)
+roarService = RoarService.new({
+	roundService = roundService,
+	kaijuService = kaijuService,
+	combatService = combatService,
+	rampageService = rampageService,
+	factoryService = factoryService,
+	enemyService = enemyService,
+	broodService = broodService,
+})
+combatService:SetRoarService(roarService)
+local tauntService = TauntService.new(roundService, economyService, aiKaijuService)
+combatService:SetTauntService(tauntService)
 grabService = GrabService.new(grabWriggleRemote, roundService, combatService, enemyService)
 combatService:SetGrabService(grabService)
 aiKaijuService:SetGrabService(grabService)
@@ -1045,6 +1068,8 @@ roundService:SetHooks({
 		economyService:DealEvolutions(kaijuService:GetRoundKind().leaps == true)
 		rampageService:Begin()
 		powerService:Begin()
+		roarService:Clear()
+		tauntService:Clear()
 		twistService:Begin()
 		if isSoloAiCity then
 			turretService:ActivateForAiDefence(isInPlay)
@@ -1102,6 +1127,7 @@ roundService:SetHooks({
 		grabService:Clear()
 		combatService:ClearHands()
 		climbService:Clear()
+		tauntService:Clear()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
 		powerService:Clear()
@@ -1397,6 +1423,8 @@ helperService:Start()
 raidService:Start()
 cityHelpService:Start()
 rampageService:Start()
+roarService:Start()
+tauntService:Start()
 powerService:Start()
 twistService:Start()
 combatService:Start()
@@ -1481,6 +1509,8 @@ game:BindToClose(function()
 	remoteRateLimiter:ClearAll()
 	stopFallGuard()
 	rampageService:Stop()
+	roarService:Stop()
+	tauntService:Stop()
 	powerService:Stop()
 	twistService:Stop()
 	aiKaijuService:Stop()

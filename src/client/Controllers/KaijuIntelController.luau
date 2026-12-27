@@ -36,6 +36,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local TauntRules = require(ReplicatedStorage.Shared.TauntRules)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
@@ -833,6 +834,16 @@ function KaijuIntelController:_tellOfHelp(kind: string, line: string?, at: numbe
 	end)
 end
 
+-- They made fun of the kaiju to its face, and are still there.
+function KaijuIntelController:_praiseCheek()
+	local at = player:GetAttribute(TauntRules.CheekyAttribute)
+	if type(at) ~= "number" or Workspace:GetServerTimeNow() - at > NOTICE_SECONDS then
+		return
+	end
+	self:_say(`CHEEKY! +{TauntRules.Points * RoundTwist.PointTimes()}`, GOLD, RANK.Teammate)
+	Sfx.Play("Capture")
+end
+
 -- Says that it can be done at all. False if something else is being said.
 function KaijuIntelController:ClimbTip(): boolean
 	if self._isOpening or os.clock() < self._noticeUntil then
@@ -1177,6 +1188,9 @@ function KaijuIntelController:Start()
 		:Connect(function()
 			self:_warnCalledOut()
 		end)
+	self._cheeky = player:GetAttributeChangedSignal(TauntRules.CheekyAttribute):Connect(function()
+		self:_praiseCheek()
+	end)
 	self._raided = player:GetAttributeChangedSignal(EarlyRaid.Attribute):Connect(function()
 		self:_warnRaid()
 	end)
@@ -1235,7 +1249,7 @@ function KaijuIntelController:_look()
 end
 
 function KaijuIntelController:Destroy()
-	for _, name in { "_calledOut", "_raided", "_sent", "_mended" } do
+	for _, name in { "_calledOut", "_raided", "_sent", "_mended", "_cheeky" } do
 		if self[name] then
 			self[name]:Disconnect()
 			self[name] = nil

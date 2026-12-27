@@ -23,6 +23,7 @@ local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local ShuffleBag = require(ReplicatedStorage.Shared.ShuffleBag)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -231,6 +232,11 @@ end
 -- A piece of a tower, or a supply crate.
 function RampageService:NotePiece()
 	self:_hit()
+end
+
+-- It has roared over something it has just beaten (RoarService).
+function RampageService:NoteVictoryRoar()
+	self:_hit(RoarRules.VictoryHits)
 end
 
 function RampageService:NoteGun()

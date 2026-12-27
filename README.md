@@ -67,13 +67,15 @@ On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, P
 | Kaiju Charge | `Q` or `Shift` | `LT` / `L2` or `B` / `Circle` | `CHARGE` |
 | Kaiju Special (Beam / Rocks / Leap) | `R` or right click | `X` / `Square` | `BEAM` / `ROCKS` / `LEAP` |
 | Kaiju Power (Thunder / Quake / Whirlpool / Lift) | `F` | `RB` / `R1` | `THUNDER` / `QUAKE` / `WHIRLPOOL` / `LIFT` |
+| Kaiju Roar | `C` | D-pad left | `ROAR` |
 | Kaiju Call pack | `G` | `LB` / `L1` | `PACK` |
 | Kaiju Grab and throw a car, a vehicle, a commander or a lump of building | `T` (left click also throws) | `Y` / `Triangle` (`RT` / `R2` also throws) | What it will take, such as `GRAB CAR` or `TANK` / `THROW` |
 | Commander Wriggle out of the kaiju's fist | `Space`, again and again | `A` / `Cross` | `JUMP` |
 | Kaiju Pick evolution | `1`, `2`, `3` | D-pad left, down, right | Tap card |
 | Commander Fire (on foot, vehicle, or gun) | Left click or `F` | `RT` / `R2` | `FIRE` |
 | Commander Careful aim (on foot) | Hold right click | Hold `LT` / `L2` | Drag view |
-| Commander Swap weapon | `Q` | `RB` / `R1` or D-pad left | `SWAP` |
+| Commander Swap weapon | `Q` | `RB` / `R1` | `SWAP` |
+| Commander Taunt (on foot, standing still) | `T` | D-pad left | `TAUNT`, while standing still |
 | Commander Jetpack | Hold `Space` | Hold `A` / `Cross` | Hold jump button |
 | Commander Build a gun | `1` to `4` pick, click or `Enter` place, `X` or right click cancel | D-pad right cycle, `RT` / `R2` place, `B` / `Circle` cancel | Build tray, `PLACE` / `CANCEL` |
 | Commander Unit order (Attack / Guard) | `G` | D-pad down | On-screen order button |

@@ -70,6 +70,14 @@ export type ClipName =
 	| "FallBack"
 	| "FallForward"
 	| "Reel"
+	| "BellowBrontide"
+	| "BellowTecton"
+	| "BellowMaelgrim"
+	| "BellowPerigon"
+	| "WinBrontide"
+	| "WinTecton"
+	| "WinMaelgrim"
+	| "WinPerigon"
 
 local KaijuPoser = {}
 KaijuPoser.__index = KaijuPoser
@@ -255,6 +263,46 @@ local function fall(reel: Pose, down: (shake: number) -> Pose, up: Pose): Clip
 	}
 end
 
+-- A roar of its own: draws its breath, throws its head up and lets go of all of it, with the
+-- whole of it shaking one way and the other. Its legs are left to walk with.
+local function bellow(breath: Pose, out: Pose, shake: Vector3, seconds: number): Clip
+	local keys: { Key } = {
+		{ at = 0.3, pose = breath, ease = smooth },
+		{ at = 0.55, pose = out, ease = easeOut },
+	}
+	local beats = math.floor(seconds / 0.24)
+	for beat = 1, beats do
+		local side = (if beat % 2 == 0 then -1 else 1) * (1 - 0.5 * beat / beats)
+		table.insert(keys, {
+			at = 0.55 + seconds * beat / beats,
+			pose = pose(
+				out.waist + shake * side * 0.4,
+				out.neck + shake * side,
+				out.shoulder,
+				out.elbow,
+				out.wrist
+			),
+			ease = smooth,
+		})
+	end
+	table.insert(keys, { at = 1.05 + seconds, pose = REST, ease = smooth })
+	return { keys = keys }
+end
+local BREATH = pose(v3(-14, 0, 0), v3(-10, 0, 0), v3(16, 0, 8), v3(40, 0, 0))
+local STOOP = pose(v3(-24, 0, 0), v3(-4, 0, 0), v3(30, 0, 6), v3(56, 0, 0))
+-- Brontide throws its chest out and its arms back.
+local PROUD = pose(v3(18, 0, 0), v3(24, 0, 0), v3(-30, 0, 56), v3(38, 0, 0))
+local PROUDER = pose(v3(20, 0, 0), v3(26, 0, 0), v3(116, 0, 58), v3(30, 0, 0))
+-- Tecton leans into it with both fists up, like a bull.
+local BULLISH = pose(v3(-12, 0, 0), v3(34, 0, 0), v3(58, 0, 46), v3(84, 0, 0))
+local BEATING = pose(v3(8, 0, 0), v3(26, 0, 0), v3(138, 0, 34), v3(48, 0, 0))
+-- Maelgrim sings, and sways to it with its arms trailing.
+local SWAYING = pose(v3(12, 0, 0), v3(20, 0, 0), v3(34, 0, 72), v3(20, 0, 0), v3(-28, 0, 0))
+local CROWNED = pose(v3(16, 0, 0), v3(24, 0, 0), v3(96, 0, 78), v3(16, 0, 0), v3(-34, 0, 0))
+-- Perigon hardly moves: palms up, and a hum that goes on and on.
+local CALLING = pose(v3(6, 0, 0), v3(14, 0, 0), v3(54, 0, 44), v3(48, 0, 0), v3(-46, 0, 0))
+local OPENED = pose(v3(10, 0, 0), v3(18, 0, 0), v3(112, 0, 66), v3(24, 0, 0), v3(-46, 0, 0))
+
 local CLIPS: { [string]: Clip } = {
 	-- Something has driven into it: knocked back on its heels, and it shakes that off.
 	Reel = {
@@ -293,6 +341,14 @@ local CLIPS: { [string]: Clip } = {
 			{ at = RamRules.StaggerSeconds, pose = REST, ease = smooth },
 		},
 	},
+	BellowBrontide = bellow(BREATH, PROUD, v3(4, 9, 0), 1.4),
+	WinBrontide = bellow(BREATH, PROUDER, v3(4, 11, 0), 2.4),
+	BellowTecton = bellow(STOOP, BULLISH, v3(9, 5, 0), 1.3),
+	WinTecton = bellow(STOOP, BEATING, v3(10, 6, 0), 2.3),
+	BellowMaelgrim = bellow(BREATH, SWAYING, v3(0, 22, 0), 1.7),
+	WinMaelgrim = bellow(BREATH, CROWNED, v3(0, 26, 0), 2.7),
+	BellowPerigon = bellow(STOOP, CALLING, v3(2, 0, 0), 2),
+	WinPerigon = bellow(STOOP, OPENED, v3(3, 0, 0), 3),
 	FallBack = fall(
 		pose(v3(32, 0, 0), v3(20, 0, 0), v3(84, 0, 70), v3(24, 0, 0), nil, nil, 0.08),
 		sitting,
@@ -964,6 +1020,15 @@ function KaijuPoser.Blow(blow: any): ClipName
 		elseif blow == "Left" then "SmashLeft"
 		elseif blow == "Finish" then "SmashFinish"
 		else "Smash"
+end
+
+local BELLOWS: { [string]: string } =
+	{ brontide = "Brontide", tecton = "Tecton", maelgrim = "Maelgrim", perigon = "Perigon" }
+
+-- How this one roars when its player tells it to, and when it has just beaten something.
+function KaijuPoser.Bellow(kindId: string, isVictory: boolean): ClipName
+	local name = BELLOWS[kindId] or "Brontide"
+	return (if isVictory then `Win{name}` else `Bellow{name}`) :: any
 end
 
 -- Lets a held pose, such as the beam, finish.

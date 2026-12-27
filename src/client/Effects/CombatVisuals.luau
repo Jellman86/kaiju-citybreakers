@@ -19,6 +19,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
 local Sfx = require(script.Parent.Sfx)
+local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 
 -- assets/sky/sea_sky.py
@@ -556,6 +557,72 @@ function CombatVisuals.Shove(character: Model?, center: Vector3, power: string)
 						lifetime = 1.1,
 						color = DUST,
 						area = Vector3.new(16, 3, 16),
+					})
+				end
+			end
+		end)
+	end
+end
+
+-- A roar: what comes out of its mouth, and the street's dust running away from it as far as it
+-- is felt. Perigon has rings of its own light instead, one above the other.
+function CombatVisuals.Bellow(character: Model, center: Vector3, isVictory: boolean)
+	local form = KaijuForm.Of(character)
+	local radius = RoarRules.Reach
+	local ground = groundAt(center.X, center.Z, center.Y)
+	local foot = if ground then ground.Position else center
+	local color = form.accent:Lerp(AIR, 0.45)
+	local isCall = KaijuRoster.Of(character).id == "perigon"
+	CombatVisuals.Shockring(foot + Vector3.new(0, 3, 0), radius, color)
+	for ring = 1, (if isVictory then 2 else 1) + (if isCall then 1 else 0) do
+		task.delay(
+			0.28 * ring,
+			CombatVisuals.Shockring,
+			foot + Vector3.new(0, 3 + (if isCall then 22 * ring else 0), 0),
+			radius * (1 - 0.18 * ring),
+			color
+		)
+	end
+	local head = character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local out = head.CFrame.LookVector + Vector3.new(0, 0.5, 0)
+		-- They leave through the top of the box.
+		local mouth = CFrame.lookAlong(head.Position, out) * CFrame.Angles(-math.pi / 2, 0, 0)
+		DustPool.Burst(mouth, {
+			count = if reducedEffects() then 8 else 20,
+			size = 7 * form.scale,
+			speed = 70,
+			lifetime = 0.8,
+			color = color,
+			spread = 16,
+			opacity = 0.35,
+			glow = 0.6,
+			acceleration = Vector3.zero,
+		})
+	end
+	if isCall then
+		return
+	end
+	local count = if reducedEffects() then 5 else 9
+	for wave = 1, 2 do
+		local out = radius * (0.12 + 0.36 * wave)
+		task.delay(0.05 + 0.18 * (wave - 1), function()
+			for index = 1, count do
+				local heading = (index + wave * 0.5) / count * math.pi * 2
+				local spot = groundAt(
+					center.X + math.cos(heading) * out,
+					center.Z + math.sin(heading) * out,
+					center.Y
+				)
+				if spot then
+					DustPool.Burst(spot, {
+						count = 4,
+						size = 12,
+						speed = 34,
+						lifetime = 1,
+						color = DUST,
+						area = Vector3.new(14, 2, 14),
+						opacity = 0.5,
 					})
 				end
 			end
