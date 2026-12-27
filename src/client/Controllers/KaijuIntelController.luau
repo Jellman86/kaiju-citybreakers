@@ -18,6 +18,7 @@ local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -105,6 +106,7 @@ function KaijuIntelController.new(roundController: any)
 		_coreHealth = {} :: { [string]: number },
 		_powerHealth = {} :: { [string]: number },
 		_helpAskedAt = {} :: { [string]: number },
+		_toldCritical = false,
 		_countedAt = math.huge,
 		-- Whether the kaiju was too weak for a city when last looked at.
 		_wasYoung = false,
@@ -515,6 +517,7 @@ function KaijuIntelController:_watchCores(snapshot: any)
 		table.clear(self._coreHealth)
 		table.clear(self._powerHealth)
 		table.clear(self._helpAskedAt)
+		self._toldCritical = false
 		self._wasYoung = false
 		self._toldOfHunt = false
 		self._countedAt = math.huge
@@ -552,6 +555,20 @@ function KaijuIntelController:_watchCores(snapshot: any)
 			elseif isHuman and standing > 0 and core.cityId ~= home then
 				self:_say(`{name} HAS FALLEN! {standing} LEFT`, RED, RANK.Urgent)
 			end
+		elseif
+			isHuman
+			and core.cityId == home
+			and not GameMode.IsRuin()
+			and not self._toldCritical
+			and HeartRules.IsCritical(
+				health / math.max(1, core.maxHealth),
+				before / math.max(1, core.maxHealth)
+			)
+		then
+			-- A little further and it can have its heart torn out.
+			self._toldCritical = true
+			self:_say("YOUR CORE IS CRITICAL! REPAIR IT!", RED, RANK.Urgent)
+			Sfx.Play("Alarm")
 		elseif
 			isHuman
 			and (core.cityId ~= home or GameMode.IsRuin())

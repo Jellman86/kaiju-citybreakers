@@ -13,7 +13,9 @@ local CityState = require(script.Parent.World.CityState)
 local Config = require(script.Parent.Config)
 local CoreShield = require(script.Parent.CoreShield)
 local DestructibleContract = require(script.Parent.DestructibleContract)
+local GameMode = require(script.Parent.GameMode)
 local GrabRules = require(script.Parent.GrabRules)
+local HeartRules = require(script.Parent.HeartRules)
 local KaijuForm = require(script.Parent.KaijuForm)
 local KaijuGrowth = require(script.Parent.KaijuGrowth)
 local ModularDestructibleContract = require(script.Parent.ModularDestructibleContract)
@@ -317,6 +319,60 @@ function GrabTarget.Building(kaiju: Model, look: Vector3): Thing?
 	)
 end
 
+-- As far as a smash reaches, all the way round.
+local function armOf(kaiju: Model): number
+	local scale = KaijuForm.Of(kaiju).scale
+	return Config.Combat.BasicAttackForwardOffset * scale + BUILDING_BOX.Z * scale / 2
+end
+
+-- The heart of a core that is so nearly broken that it can be torn out, if one is in
+-- reach. `position` is where on the core the fist goes in.
+function GrabTarget.Heart(kaiju: Model, slack: number?): Thing?
+	local root = GrabTarget.Root(kaiju)
+	if not root or GameMode.IsRuin() or CoreShield.IsYoung(KaijuGrowth.Level(kaiju)) then
+		return nil
+	end
+	local attribute = DestructibleContract.Attribute
+	local best: Thing?, nearest = nil, armOf(kaiju) + (slack or 0)
+	for _, core in CollectionService:GetTagged(CityCoreContract.Tag) do
+		local id = core:GetAttribute(attribute.StructureId)
+		-- Only a city in this round has one, and only until it falls.
+		local state = core:GetAttribute(CityCoreContract.Attribute.CoreState)
+		local part = core:FindFirstChild("DamageHitbox")
+		if
+			not core:IsA("Model")
+			or not core:IsDescendantOf(workspace)
+			or type(id) ~= "string"
+			or state == nil
+			or state == CityCoreContract.State.Destroyed
+			or core:GetAttribute(attribute.State) == "Collapsed"
+			or CoreShield.Holds(core:GetAttribute(CoreShield.PoweredAttribute))
+			or not HeartRules.IsLoose(
+				core:GetAttribute(attribute.CurrentHealth),
+				core:GetAttribute(attribute.MaxHealth)
+			)
+			or not part
+			or not part:IsA("BasePart")
+		then
+			continue
+		end
+		local at = part:GetClosestPointOnSurface(root.Position)
+		local distance = (at - root.Position).Magnitude
+		if distance < nearest then
+			nearest = distance
+			best = {
+				id = GrabRules.HeartId(id),
+				kind = GrabRules.Kind.Heart,
+				position = at,
+				crewed = false,
+				model = core,
+				part = part,
+			}
+		end
+	end
+	return best
+end
+
 -- What a request names, or nil. It is all made up until it is found here. Says nothing
 -- about whether it can be reached, but for a building, which is only looked for within
 -- the reach of a smash in any direction.
@@ -340,11 +396,11 @@ function GrabTarget.Find(kaiju: Model, id: any): Thing?
 			end
 		end
 		return nil
+	elseif named.what == "Heart" then
+		local heart = GrabTarget.Heart(kaiju, CarryRules.ReachSlack)
+		return if heart and heart.id == id then heart else nil
 	end
-	local scale = KaijuForm.Of(kaiju).scale
-	local reach = Config.Combat.BasicAttackForwardOffset * scale
-		+ BUILDING_BOX.Z * scale / 2
-		+ CarryRules.ReachSlack
+	local reach = armOf(kaiju) + CarryRules.ReachSlack
 	return nearestBuilding(
 		workspace:GetPartBoundsInRadius(root.Position, reach, buildingParams(kaiju)),
 		root.Position,

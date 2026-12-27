@@ -25,6 +25,8 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
+local HeartVisual = require(script.Parent.Parent.Effects.HeartVisual)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
@@ -75,6 +77,10 @@ local KEY = Enum.KeyCode
 -- Slow enough to leave the server room for the shots fired meanwhile.
 local GUIDE_SECONDS = 0.2
 local CAR_LOOK_SECONDS = 0.12
+-- How often the button jumps while a heart is there to be had.
+local NUDGE_SECONDS = 0.9
+-- How long a press for it counts that came in the middle of a blow.
+local HEART_ASK_SECONDS = 0.8
 -- The sights take hold of things a moment before there is anything to fire at them.
 local EARLY_SECONDS = 0.8
 local combat = Config.Combat
@@ -164,6 +170,8 @@ function CombatController.new(
 	self._shownCatch = nil :: string?
 	self._carMark = nil :: Highlight?
 	self._carClock = 0
+	self._nudgedAt = 0
+	self._heartAskedAt = -math.huge
 	self._guideUntil = -math.huge
 	self._guidedAt = 0
 	self._isBraced = false
@@ -1081,20 +1089,30 @@ function CombatController:_lookForCar()
 	local camera = workspace.CurrentCamera
 	local character = player.Character
 	local catch: Catch? = nil
-	if
-		feet
-		and camera
-		and character
-		and not self._carriedAt
-		and self._beamSequence == nil
-		and self:_remaining("car") <= 0
-	then
-		catch = self:_findCatch(character, feet, camera.CFrame.LookVector)
+	if feet and camera and character and not self._carriedAt and self._beamSequence == nil then
+		-- That chance will not wait for the hand to have rested, and nothing beats it.
+		local heart = GrabTarget.Heart(character)
+		if heart then
+			catch = { kind = heart.kind, thing = heart }
+		elseif self:_remaining("car") <= 0 then
+			catch = self:_findCatch(character, feet, camera.CFrame.LookVector)
+		end
 	end
 	self._catch = catch
 	if catch then
 		-- What the button goes on saying while the hand rests.
 		self._shownCatch = catch.kind
+	elseif self._shownCatch == GrabRules.Kind.Heart then
+		self._shownCatch = nil
+	end
+	if catch and catch.kind == GrabRules.Kind.Heart then
+		if os.clock() - self._nudgedAt > NUDGE_SECONDS then
+			self._nudgedAt = os.clock()
+			if self._pad then
+				self._pad:Nudge("car")
+			end
+			Sfx.Play("Heartbeat", (catch.thing :: GrabTarget.Thing).position)
+		end
 	end
 	-- The guide only teaches cars.
 	player:SetAttribute(
@@ -1102,7 +1120,7 @@ function CombatController:_lookForCar()
 		(catch ~= nil and catch.car ~= nil) or self._carriedAt ~= nil
 	)
 	local car: Instance? = nil
-	if catch and catch.kind ~= GrabRules.Kind.Building then
+	if catch and catch.kind ~= GrabRules.Kind.Building and catch.kind ~= GrabRules.Kind.Heart then
 		car = catch.car or (if catch.thing then catch.thing.model else nil)
 	end
 	local mark = self._carMark
@@ -1150,6 +1168,11 @@ function CombatController:_car()
 		return
 	end
 	local thing = catch.thing
+	if thing and self:_seesHeart() and os.clock() < self._plantedUntil then
+		-- Whoever is beating on a core is nearly always in the middle of a blow.
+		self._heartAskedAt = os.clock()
+		return
+	end
 	if thing then
 		self:_grab(character, thing)
 		return
@@ -1179,6 +1202,10 @@ end
 
 -- Something the server knows about. It is only told which, and decides.
 function CombatController:_grab(character: Model, thing: GrabTarget.Thing)
+	local isHeart = thing.kind == GrabRules.Kind.Heart
+	if isHeart then
+		self._usedAt.car = nil
+	end
 	if not thing.model.Parent or not self:_use("car") then
 		return
 	end
@@ -1195,6 +1222,9 @@ function CombatController:_grab(character: Model, thing: GrabTarget.Thing)
 	self:_plant(CarryRules.LiftSeconds * 0.8)
 	if thing.kind == GrabRules.Kind.Building then
 		CarryVisual.Lift(character, GrabRules.Rubble, CFrame.new(thing.position))
+	elseif isHeart then
+		CarryVisual.Lift(character, GrabRules.Kind.Heart, CFrame.new(thing.position))
+		self:_pulseCamera(9, 0.05, 0.4)
 	else
 		-- It leaves the ground when the server says so (GrabVisual).
 		GrabVisual.Take(thing.position)
@@ -1245,6 +1275,11 @@ function CombatController:_catchLook(): ActionLook.Catch
 	return ActionLook.Catch(self._shownCatch, MapRoster.InPlay().id)
 end
 
+function CombatController:_seesHeart(): boolean
+	local catch: Catch? = self._catch
+	return catch ~= nil and catch.kind == GrabRules.Kind.Heart
+end
+
 -- Every attack this kaiju has, for whoever draws them.
 function CombatController:GetAbilities(): { Ability }
 	local kind = activeKind()
@@ -1268,7 +1303,8 @@ function CombatController:GetAbilities(): { Ability }
 			id = id,
 			label = entry[2],
 			-- A smash is always nearly ready; counting it down only flickers.
-			wait = if id == "smash" or (id == "car" and self:_isCarrying())
+			wait = if id == "smash"
+					or (id == "car" and (self:_isCarrying() or self:_seesHeart()))
 				then 0
 				else self:_remaining(id),
 			length = self:_cooldown(id),
@@ -1318,8 +1354,22 @@ function CombatController:_step(dt: number)
 	end
 	self:_stepSprint(dt)
 	pad:SetLevel("sprint", (self:GetSprint()))
+	if os.clock() - self._heartAskedAt < HEART_ASK_SECONDS and os.clock() >= self._plantedUntil then
+		self._heartAskedAt = -math.huge
+		if self:_seesHeart() and not self:_isCarrying() then
+			self:_car()
+		end
+	end
 	if pad:IsDown("smash") and not self:_isCarrying() then
 		self:_smash()
+	end
+	if
+		self._carriedAt
+		and os.clock() - self._carriedAt >= HeartRules.OwnSeconds
+		and HeartVisual.IsHolding(player.Character)
+	then
+		-- The server would throw it straight ahead a moment later.
+		self:_throwCar()
 	end
 	self._carClock += dt
 	if self._carClock >= CAR_LOOK_SECONDS then
@@ -1537,11 +1587,20 @@ function CombatController:_unbind()
 	self._isSlamming = false
 	self._leap:Reset()
 	self:_endBeam()
-	if self._carriedAt and player.Character then
-		CarryVisual.Drop(player.Character)
+	local character = player.Character
+	local hasHeart = HeartVisual.IsHolding(character)
+	-- The last city has fallen to it, so it holds the heart up until the server says that
+	-- everybody has gone.
+	local isTriumph = hasHeart
+		and PlayerRole.IsKaiju(player)
+		and player:GetAttribute("RoundActive") ~= true
+	if character and not isTriumph and (self._carriedAt or hasHeart) then
+		CarryVisual.Drop(character)
 	end
 	self:_forgetCar()
-	self._poser:Reset()
+	if not isTriumph then
+		self._poser:Reset()
+	end
 	self:_destroyReticle()
 	Sights.Set(false)
 	if self._pad then
@@ -1693,6 +1752,12 @@ function CombatController:_landed(result: AbilityResult)
 		end
 	elseif id == "grabHit" and target then
 		GrabVisual.Land(player.Character, target)
+	elseif id == "carDrop" then
+		self._carriedAt = nil
+		self._poser:Release()
+		if player.Character then
+			CarryVisual.Drop(player.Character)
+		end
 	elseif
 		id == "carThrow"
 		and target

@@ -2,7 +2,8 @@
 
 -- A car in a kaiju's hand: up off the street, held beside its head, and through the
 -- air to wherever the server says it comes down. Everybody draws their own. A lump of a
--- building goes the same way and is drawn by LumpVisual.
+-- building goes the same way and is drawn by LumpVisual, and the heart of a core by
+-- HeartVisual.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,7 @@ local DustPool = require(script.Parent.DustPool)
 local Fist = require(script.Parent.Fist)
 local Homing = require(script.Parent.Homing)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local HeartVisual = require(script.Parent.HeartVisual)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -86,7 +88,12 @@ local function groundUnder(position: Vector3): Vector3?
 end
 
 function CarryVisual.IsHolding(character: Model?): boolean
-	return character ~= nil and (held[character] ~= nil or LumpVisual.IsHolding(character))
+	return character ~= nil
+		and (
+			held[character] ~= nil
+			or LumpVisual.IsHolding(character)
+			or HeartVisual.IsHolding(character)
+		)
 end
 
 local function forget(character: Model): Held?
@@ -102,6 +109,9 @@ end
 function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
 	if kind == GrabRules.Rubble then
 		LumpVisual.Lift(character, from.Position)
+		return
+	elseif kind == GrabRules.Kind.Heart then
+		HeartVisual.Lift(character, from.Position)
 		return
 	end
 	local old = forget(character)
@@ -268,6 +278,9 @@ function CarryVisual.Throw(
 	if kind == GrabRules.Rubble then
 		LumpVisual.Throw(character, origin, velocity, target, seconds, path)
 		return
+	elseif kind == GrabRules.Kind.Heart then
+		HeartVisual.Throw(character, origin, velocity, target, seconds, path)
+		return
 	end
 	local carried = if character then forget(character) else nil
 	local strength = if KaijuGrowth.Has(character, KaijuGrowth.Arm)
@@ -344,6 +357,7 @@ end
 -- Let go of: it falls out of the hands and is a wreck where it lands.
 function CarryVisual.Drop(character: Model)
 	LumpVisual.Drop(character)
+	HeartVisual.Drop(character)
 	local carried = forget(character)
 	if not carried then
 		return
@@ -355,6 +369,7 @@ end
 -- Taken back: the server said no.
 function CarryVisual.Cancel(character: Model)
 	LumpVisual.Cancel(character)
+	HeartVisual.Cancel(character)
 	local carried = forget(character)
 	if carried then
 		carried.part:Destroy()

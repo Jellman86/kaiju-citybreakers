@@ -988,6 +988,7 @@ roundService:SetHooks({
 	onActiveEnd = function()
 		-- First of all, while whoever is in the fist is still where they were.
 		grabService:Clear()
+		combatService:ClearHands()
 		climbService:Clear()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()

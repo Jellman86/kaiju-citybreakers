@@ -920,3 +920,13 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Decision, Total Destruction:** the falling building hurts guns, vehicles and commanders, and no other building, because a building that falls there hurts its neighbours already.
 - **Hypothesis:** a kaiju player learns to aim with where they stand. Measure: count CRUSHED: GUN and CRUSHED: VEHICLE in a tester's first and third rounds. If the third has no more than the first, the line needs to be shown before the last blow, or the idea is only decoration.
 - **Hypothesis:** commanders find it fair. Measure: ask whoever was thrown whether they saw the shadow. If fewer than half did, lengthen the shortest fall from `1.6` to `2` seconds.
+
+## 2026-12-27 — The heart of a core
+
+- **Basis:** the outside critic's fourth idea, chosen for the same night. The last blows on a core were the same as the first ones. Nobody has played it yet.
+- **Decision:** at `20%` or less, with the shield down and the core in reach of a fist, the grab button says RIP IT OUT! It works while the hand still rests from a car. Everything that follows a fallen core follows as before. The heart is held for up to `8` seconds and does `36` to buildings, `260` to guns, `190` to vehicles and `60` to commanders within `72` studs. Hitting anything pays `30` energy. Falling over, or using another attack, loses it.
+- **Decision, the last city:** the round is over when the last core falls, so the kaiju holds the heart up through the ending and does not throw it.
+- **Decision, commanders:** YOUR CORE IS CRITICAL! once a round, at `30%`, because nothing told them how their own core was doing.
+- **Decision, the computer's kaiju** does it to about one core in three.
+- **Hypothesis:** this is the moment a kaiju player tells somebody about. Measure: whether a tester mentions it unasked after a round in which they did it, and how many cores that could have been torn open were. Under half in a tester's second round, the button is not seen, and the core itself has to show it.
+- **Hypothesis:** the shortcut does not cost commanders the city. Measure: how often a core that has been called critical is repaired to over `30%` again. If never, move the warning up to `40%`.

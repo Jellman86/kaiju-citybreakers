@@ -301,6 +301,7 @@ function CityCoreService:_syncStructureAttributes(record: CoreRecord)
 	if not structure then
 		return
 	end
+	structure:AddTag(CityCoreContract.Tag)
 	structure:SetAttribute(CityCoreContract.Attribute.CityId, record.cityId)
 	structure:SetAttribute(CityCoreContract.Attribute.DisplayName, record.displayName)
 	structure:SetAttribute(CityCoreContract.Attribute.CoreId, record.coreId)

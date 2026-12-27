@@ -587,6 +587,24 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = { BOOM }, volume = 0.3, speed = range(1.3, 1.5), length = 0.8 },
 		},
 	},
+	-- A core's heart in a fist, and going off.
+	Heartbeat = {
+		range = 420,
+		gap = 0.3,
+		layers = {
+			{ assets = { BOOM }, volume = 0.45, speed = range(0.42), length = 0.5 },
+			{ assets = { BOOM }, volume = 0.3, speed = range(0.5), length = 0.5, delay = 0.2 },
+		},
+	},
+	HeartBurst = {
+		range = 3000,
+		gap = 0.3,
+		layers = {
+			{ assets = THUNDER, volume = 1.2, speed = range(0.8, 0.9), length = 3 },
+			{ assets = ZAP, volume = 1, speed = range(0.5, 0.6) },
+			{ assets = { BOOM }, volume = 1.2, speed = range(0.3, 0.35), length = 2.6 },
+		},
+	},
 	BigExplosion = {
 		range = 1500,
 		gap = 0.08,

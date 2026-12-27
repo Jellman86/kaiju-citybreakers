@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuMind = require(script.Parent.Parent.World.KaijuMind)
@@ -208,6 +209,9 @@ function AiKaijuService.new(
 	self._nextPowerAt = 0
 	self._nextLeapAt = 0
 	self._nextCarAt = 0
+	self._nextHeartAt = 0
+	-- The cores it has decided to break the long way, by the id of their hearts.
+	self._leftHearts = {} :: { [string]: boolean }
 	self._grabService = nil :: any
 	self._grabbedAt = -math.huge
 	-- How long each thing round it has been this close, by its id.
@@ -686,6 +690,7 @@ function AiKaijuService:Spawn(
 	self._nextPowerAt = self._busyUntil + 16
 	self._nextLeapAt = self._busyUntil + 12
 	self._nextCarAt = self._busyUntil + 12
+	table.clear(self._leftHearts)
 	self._grabbedAt = -math.huge
 	table.clear(self._closeSince)
 	self._nextBroodAt = self._busyUntil + 40
@@ -1871,6 +1876,38 @@ function AiKaijuService:_throwCar(
 	return true
 end
 
+-- Now and then it does what a player could: tears the heart out of a core that is nearly
+-- broken and throws it at whatever is worst.
+function AiKaijuService:_tearHeart(
+	body: Body,
+	threats: { KaijuMind.ThreatObs },
+	now: number
+): boolean
+	self._nextHeartAt = now + 0.7
+	local thing = GrabTarget.Heart(body.model)
+	if not thing or self._leftHearts[thing.id] then
+		return false
+	elseif self._random:NextNumber() > HeartRules.AiChance then
+		self._leftHearts[thing.id] = true
+		return false
+	end
+	local target = self:_worstFarOff(body.root.Position, threats)
+	local ahead = body.root.Position + body.root.CFrame.LookVector * 200
+	local seconds = self._combatService:AiHeart(body.model, body.root, function(): Vector3?
+		local live = if target then self:_resolveLiveTarget(target.id, os.clock()) else nil
+		return live or (if target then target.position else ahead)
+	end)
+	if not seconds then
+		return false
+	end
+	local facing = flat((if target then target.position else thing.position) - body.root.Position)
+	if facing.Magnitude > 0.1 then
+		self._facing = facing.Unit
+	end
+	self._busyUntil = now + seconds
+	return true
+end
+
 function AiKaijuService:_charge(body: Body, direction: Vector3, now: number, cooldownScale: number)
 	self._nextChargeAt = now + settings.ChargeCooldownSeconds * cooldownScale
 	self._busyUntil = now + Config.Combat.ChargeDurationSeconds + 0.3
@@ -1967,7 +2004,8 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 		decision.mode ~= "CallOut"
 		and now >= self._staggeredUntil
 		and (
-			(now >= self._nextPowerAt and self:_usePower(body, threats, now))
+			(now >= self._nextHeartAt and self:_tearHeart(body, threats, now))
+			or (now >= self._nextPowerAt and self:_usePower(body, threats, now))
 			or self:_grab(body, threats, now)
 			or (now >= self._nextCarAt and self:_throwCar(body, threats, now))
 		)

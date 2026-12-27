@@ -5,13 +5,21 @@
 --   game.ServerStorage.StudioTry:Invoke("grow")  food for the next evolution
 --   game.ServerStorage.StudioTry:Invoke("tall")  puts your kaiju beside a tall building that
 --     one smash brings down, with a gun behind it if there is one
+--   game.ServerStorage.StudioTry:Invoke("core")  puts it at the nearest core, with the
+--     power station gone and a fifth of the core left, so that its heart can be torn out
+--   game.ServerStorage.StudioTry:Invoke("last")  the same, with every other city down
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local GameMode = require(ReplicatedStorage.Shared.GameMode)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
+local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
@@ -101,6 +109,74 @@ local function tall(links: Links, kaiju: Model): string
 		else "Smash it. No gun stands within reach of a tall building."
 end
 
+local function breakDown(links: Links, structure: Model)
+	links.destructionService:Damage(links.kaijuService:GetKaijuPlayer(), structure, 1e6, {
+		attackType = "Smash",
+		position = structure:GetPivot().Position,
+	})
+end
+
+local function dropShield(links: Links, core: Model)
+	for _, structure in CollectionService:GetTagged(DestructibleContract.Tag) do
+		local id = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
+		if
+			structure:IsA("Model")
+			and type(id) == "string"
+			and string.sub(id, 1, 6) == "power_"
+			and structure:GetAttribute("HomeCityId") == core:GetAttribute("HomeCityId")
+		then
+			breakDown(links, structure)
+		end
+	end
+end
+
+local function nearlyBroken(links: Links, kaiju: Model, isLast: boolean): string
+	if GameMode.IsRuin() then
+		return "There are no cores in Total Destruction."
+	elseif CoreShield.IsYoung(KaijuGrowth.Level(kaiju)) then
+		return 'It has to evolve first: "grow", and pick something.'
+	end
+	local from = kaiju:GetPivot().Position
+	local cores = {} :: { Model }
+	for _, core in CollectionService:GetTagged(CityCoreContract.Tag) do
+		local state = core:GetAttribute(CityCoreContract.Attribute.CoreState)
+		if core:IsA("Model") and state ~= nil and state ~= CityCoreContract.State.Destroyed then
+			table.insert(cores, core)
+		end
+	end
+	table.sort(cores, function(a, b)
+		return (a:GetPivot().Position - from).Magnitude < (b:GetPivot().Position - from).Magnitude
+	end)
+	local core = cores[1]
+	if not core then
+		return "No core is standing."
+	end
+	if isLast then
+		for index = 2, #cores do
+			dropShield(links, cores[index])
+			breakDown(links, cores[index])
+		end
+	end
+	dropShield(links, core)
+	local attribute = DestructibleContract.Attribute
+	local most = core:GetAttribute(attribute.MaxHealth)
+	if type(most) ~= "number" then
+		return "That core has no health."
+	end
+	-- Twice, because a city may mend itself a little when it is hit.
+	for _ = 1, 2 do
+		core:SetAttribute(attribute.CurrentHealth, most * HeartRules.Share * 0.95)
+		links.destructionService:Damage(nil, core, 0.01, {
+			attackType = "Smash",
+			position = core:GetPivot().Position,
+		})
+	end
+	local _, size = core:GetBoundingBox()
+	local base = core:GetPivot().Position
+	standBefore(kaiju, base, base + core:GetPivot().LookVector, math.max(size.X, size.Z) / 2 + 18)
+	return "RIP IT OUT!"
+end
+
 function StudioTry.Start(links: Links)
 	local try = Instance.new("BindableFunction")
 	try.Name = "StudioTry"
@@ -117,6 +193,8 @@ function StudioTry.Start(links: Links)
 			return "There is no kaiju."
 		elseif what == "tall" then
 			return tall(links, kaiju)
+		elseif what == "core" or what == "last" then
+			return nearlyBroken(links, kaiju, what == "last")
 		end
 		return `There is no "{what}".`
 	end

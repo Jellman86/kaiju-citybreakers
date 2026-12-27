@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **RIP IT OUT!** When a core has a fifth of its health left, a kaiju beside it can tear out its glowing heart with the grab button. The city comes down at once, and the heart can be held for 8 seconds and thrown for the biggest blast in the game. Commanders are warned when their core is critical.
 - **TIMBER!** A tall building that the kaiju knocks down now falls over, away from the kaiju, and crushes the guns and vehicles it lands on. Commanders see its shadow first and are thrown, never finished off.
 - **Treasures.** Two places on every map hold something nobody can get any other way, for whoever is there first. Commanders win a rail gun that shoots through buildings, a storm trident, an alien ray gun, or a robot friend that flies along and fires for them. The kaiju wins fists that explode, stone skin, a star heart or a giant for its pack.
 - **Six new places to find, each lit in its own way:** a crashed plane with a camp round its fire and a fallen war machine on Storm Island, a sunken temple and the bones of something enormous in The Deep, and on The Moon a broken alien ship and a nest of pods with aliens asleep in them. The three wild places of each map have light, mist and drifting specks of their own too.

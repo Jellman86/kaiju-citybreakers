@@ -521,6 +521,30 @@ test("a commander defends the power station while it stands", function()
 	assert(step.title:find("AT YOUR POWER STATION"), step.title)
 end)
 
+test(
+	"a core that is nearly broken is torn open, and not under its shield or in Total Destruction",
+	function()
+		local function at(changes: { [string]: any }): any
+			local state = { hasBroken = true, coreDistance = 120, cityLeft = 0.15 } :: any
+			for key, value in changes do
+				state[key] = value
+			end
+			return GuideRules.Kaiju(kaiju(state))
+		end
+		for input, press in
+			{ Touch = "RIP IT OUT!", Keyboard = "T ", Gamepad = "Y ", PlayStation = "TRIANGLE" }
+		do
+			local step = at({ input = input })
+			assert(step.id == "core" and step.title == "RIP OUT ITS HEART!", step.title)
+			assert(step.detail:find(press, 1, true) and #step.detail <= 80, step.detail)
+		end
+		assert(at({ cityLeft = 0.5 }).title == "BREAK THE CORE", "not yet")
+		assert(at({ isRuin = true }).title == "FLATTEN THE CITY", "no heart there")
+		assert(at({ generatorDistance = 420 }).title ~= "RIP OUT ITS HEART!", "shielded")
+		assert(at({ isYoung = true }).title ~= "RIP OUT ITS HEART!", "too weak")
+	end
+)
+
 test("the kaiju is sent to the power station first, and to the core when it is down", function()
 	local at = { hasBroken = true, coreDistance = 250, generatorDistance = 330 } :: any
 	assert(GuideRules.Kaiju(kaiju(at)).id == "generator", "the core cannot be hurt yet")

@@ -13,6 +13,8 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -337,6 +339,9 @@ function RampageService:NoteAttack(userId: number, result: any)
 		(result.abilityId == "carHit" or result.abilityId == "grabHit") and result.hitCount > 0
 	then
 		self:_note({ kind = "CarHit" })
+		if result.weapon == GrabRules.Kind.Heart then
+			self._links.economyService:AwardBioEnergy(player, HeartRules.Energy, "Fight")
+		end
 	elseif result.abilityId == "leapLand" and self:_landedOnTank(result.effectOrigin) then
 		self:_note({ kind = "TankLanding" })
 	elseif result.abilityId == "carThrow" or result.abilityId == "grabThrow" then
