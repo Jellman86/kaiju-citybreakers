@@ -20,7 +20,7 @@ It answers one question the other maps do not: what does a kaiju do where nothin
 
 ## Perigon
 
-A thin grey thing with a big head, long fingers and black eyes. Its name is a working one: the owner's children choose the final name, after a check that nobody else uses it.
+A thin grey thing with a big head, long fingers and black eyes. Its name is a working one: the owner's children choose the final name, after a check that nobody else uses it. Two web searches on 2026-12-27 found no monster, game or Roblox place called Perigon.
 
 - **Leap** (R, X or Square): up to 780 studs, which is right over a city. A mark on the ground shows where it will land and it crushes what is there. 9 seconds between leaps. It goes through the glass of a dome.
 - **Lift** (F, RB or R1): everything within 92 studs flies up, hangs, then slams back down: cars, tanks, guns, people. 12 seconds between uses.

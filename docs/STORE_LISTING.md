@@ -108,22 +108,19 @@ All six existing images meet Roblox's technical specs (`icon.png` is `1024×1024
 
 ### Update announcement (limit: 60 characters, max once every 3 days)
 
-- For The Deep / Maelgrim launch:
-  `New map The Deep! Play as Maelgrim under domed sea cities!` *(58 / 60)*
-- For launching the 10-language update alongside The Deep:
-  `Now in 10 languages + underwater map The Deep & Maelgrim!` *(57 / 60)*
-- Short gameplay hook:
-  `Pick your city, fly jetpacks & fight Maelgrim in The Deep!` *(58 / 60)*
+- `New map The Moon! Leap over whole cities as the grey alien!` *(59 / 60)*
+- `Everything looks new! Plus The Moon, moon rovers & Perigon!` *(59 / 60)*
+- `Low gravity! Drive moon rovers & cable the kaiju down!` *(54 / 60)*
 
 ### Promotional Text (beta field in Game Details)
 
-`New underwater map: The Deep & Maelgrim!` *(40 chars)*
+`New map: The Moon, low gravity & a grey alien kaiju!` *(52 chars)*
 
 ### Experience Event draft (Engagement → Events & Updates)
 
-- **Title:** `The Deep Has Opened!`
-- **Subtitle:** `New underwater map, new kaiju Maelgrim & attack subs`
-- **Description:** `Dive to the sea floor in our brand-new map, The Deep! Defend four glass-domed cities with attack subs and sea drones, or play as Maelgrim and drag whole squads into your whirlpool. Works solo or with friends.`
+- **Title:** `The Moon Is Open!`
+- **Subtitle:** `New map, new kaiju, low gravity and moon rovers`
+- **Description:** `Jump to The Moon, our newest map! Leap over whole cities as Perigon, the grey alien, and lift cars and tanks into the air. Or defend four domed cities with moon rovers, hoppers and gunships that cable the kaiju to the ground. Works solo or with friends.`
 
 ### Social links (Engagement → Social Links)
 
