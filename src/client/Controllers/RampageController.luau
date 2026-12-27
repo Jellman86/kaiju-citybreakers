@@ -41,7 +41,8 @@ local GAP = 14
 local LAYOUT_SECONDS = 0.25
 
 local CARD = Vector2.new(356, 80)
--- On a phone only the title stays, once there has been time to read the rest.
+-- Only the title stays once there has been time to read the rest: a kaiju has a goal card
+-- of its own right above it.
 local SLIM, READ_SECONDS = 44, 8
 local RESULT_SECONDS = 2.8
 local HURRY_SECONDS = 10
@@ -360,7 +361,7 @@ local function buildChallenge(gui: ScreenGui): Drawn
 			end
 			-- As green as the marker it sends you to.
 			icon.ImageColor3 = if goal == "Wild" and not isResult then C.Wild else accent
-			local isSlim = not isResult and HudScale.IsCompact() and now > readUntil
+			local isSlim = not isResult and now > readUntil
 			detail.Visible = not isSlim
 			card.Size = UDim2.fromOffset(CARD.X, if isSlim then SLIM else CARD.Y)
 			if goal == "" then

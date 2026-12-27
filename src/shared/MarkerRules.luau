@@ -47,8 +47,9 @@ export type Place = {
 -- Above everything a controller can ask for.
 MarkerRules.GoalRank = 10
 
--- In studs. A kaiju is ten times the size of a commander, and covers ground like it.
-MarkerRules.Near = table.freeze({ Commander = 160, Kaiju = 320 })
+-- In studs. A kaiju is ten times the size of a commander, but it has a goal, a small goal and a
+-- pack to read about already.
+MarkerRules.Near = table.freeze({ Commander = 160, Kaiju = 200 })
 -- Straight at it is within this share of the height of the screen from the sights.
 MarkerRules.LookShare = 0.09
 -- Once it has said its name, it takes this much more to make it stop.

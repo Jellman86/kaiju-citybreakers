@@ -138,7 +138,7 @@ test("a quiet marker speaks when it is near, and does not stutter at the edge", 
 	assert(not Near(edge * 1.5, false, true))
 	assert(not Near(nil, false, false))
 	-- A kaiju is ten times the size, and near is further off for it.
-	assert(Near(edge + 100, true, false))
+	assert(Near(edge + 30, true, false))
 end)
 
 test("a quiet marker speaks when it is looked straight at", function()
