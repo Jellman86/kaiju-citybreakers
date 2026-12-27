@@ -44,11 +44,16 @@ local MOST_THROWN = 80
 local MOST_FLOATING = 110
 local FLOAT_SPEED = 62
 local SLIDE_SPEED = 9
+-- One that has come to rest under the glass only bobs. From this far away nobody can tell
+-- that it does so on every fourth frame, and there may be a hundred.
+local FAR = 340
+local FAR_FRAMES = 4
 local DUST = Color3.fromRGB(196, 196, 204)
 
 local random = Random.new()
 local thrown = {} :: { Thrown }
 local floating = {} :: { Floating }
+local frame = 0
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Exclude
 wallParams.RespectCanCollide = true
@@ -200,8 +205,18 @@ local function land(car: Thrown)
 end
 
 local function stepFloating(dt: number, now: number, parts: { BasePart }, frames: { CFrame })
+	frame += 1
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for index = #floating, 1, -1 do
 		local car = floating[index]
+		if
+			car.eased == 1
+			and (index + frame) % FAR_FRAMES ~= 0
+			and (car.position - eye).Magnitude > FAR
+		then
+			continue
+		end
 		if not car.part.Parent then
 			table.remove(floating, index)
 			continue

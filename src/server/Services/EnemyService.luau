@@ -171,6 +171,8 @@ function EnemyService.new(roundService: any)
 	self._accumulator = 0
 	self._lastRoundPhase = roundService:GetPhase()
 	self._targetProviders = {} :: { [string]: TargetProvider }
+	-- What a bullet can meet, worked out once a frame however many are in the air.
+	self._bullets = nil :: { params: RaycastParams, isEmpty: boolean }?
 	self._senses = UnitSenses.new()
 	self._reportWatchers = nil :: ((alert: number, noticing: number) -> ())?
 	return self
@@ -820,20 +822,25 @@ function EnemyService:FirstInPath(
 	travel: Vector3,
 	stop: RaycastResult?
 ): RaycastResult?
-	local bodies = {} :: { Instance }
-	for _, target in self:GetTargets() do
-		if target.team ~= PlayerRole.Human then
-			table.insert(bodies, target.character)
+	local bullets = self._bullets
+	if not bullets then
+		local bodies = {} :: { Instance }
+		for _, target in self:GetTargets() do
+			if target.team ~= PlayerRole.Human then
+				table.insert(bodies, target.character)
+			end
 		end
+		local params = RaycastParams.new()
+		params.CollisionGroup = PlayerRole.CollisionGroup.HumanWeaponQuery
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = bodies
+		bullets = { params = params, isEmpty = #bodies == 0 }
+		self._bullets = bullets
 	end
-	if #bodies == 0 then
+	if bullets.isEmpty then
 		return nil
 	end
-	local params = RaycastParams.new()
-	params.CollisionGroup = PlayerRole.CollisionGroup.HumanWeaponQuery
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = bodies
-	local met = workspace:Spherecast(origin, BULLET_RADIUS, travel, params)
+	local met = workspace:Spherecast(origin, BULLET_RADIUS, travel, bullets.params)
 	return if met and (not stop or met.Distance < stop.Distance) then met else nil
 end
 
@@ -916,6 +923,7 @@ end
 
 function EnemyService:Start()
 	self._heartbeat = RunService.Heartbeat:Connect(function(dt)
+		self._bullets = nil
 		local phase = self._roundService:GetPhase()
 		if phase ~= self._lastRoundPhase then
 			self._lastRoundPhase = phase

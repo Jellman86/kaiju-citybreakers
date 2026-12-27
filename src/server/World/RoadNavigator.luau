@@ -19,10 +19,38 @@ type Node = { position: Vector3, links: { { to: number, cost: number } } }
 local RoadNavigator = {}
 
 local nodes: { Node }? = nil
+-- Where every node is, as bare numbers: there are thousands of them, and each search for
+-- the nearest one goes through the lot.
+local acrossOf = {} :: { number }
+local alongOf = {} :: { number }
 
 local function flatDistance(a: Vector3, b: Vector3): number
 	local dx, dz = a.X - b.X, a.Z - b.Z
 	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- The nodes sorted into squares, so that building the map never compares two that are
+-- nowhere near each other.
+local CELL = END_JOIN_DISTANCE
+
+type Cells = { [number]: { number } }
+
+local function cellOf(x: number, z: number): number
+	return math.floor(x / CELL) * 4096 + math.floor(z / CELL)
+end
+
+local function around(cells: Cells, position: Vector3): { number }
+	local found = {} :: { number }
+	for x = -1, 1 do
+		for z = -1, 1 do
+			for _, index in cells[cellOf(position.X + x * CELL, position.Z + z * CELL)] or {} do
+				table.insert(found, index)
+			end
+		end
+	end
+	-- In the order they were made, so that of two as near the first one wins.
+	table.sort(found)
+	return found
 end
 
 local function build(): { Node }
@@ -62,11 +90,16 @@ local function build(): { Node }
 			link(from, to)
 		end
 	end
-	local lastStreetNode = #built
+	local streets = {} :: Cells
+	for index, node in built do
+		local cell = cellOf(node.position.X, node.position.Z)
+		streets[cell] = streets[cell] or {}
+		table.insert(streets[cell], index)
+	end
 
 	local function joinNear(node: number, reach: number, everyone: boolean)
 		local best, bestDistance = 0, reach
-		for other = 1, lastStreetNode do
+		for _, other in around(streets, built[node].position) do
 			local distance = flatDistance(built[other].position, built[node].position)
 			if distance <= reach then
 				if everyone then
@@ -81,6 +114,7 @@ local function build(): { Node }
 		end
 	end
 	local highwayNodes = {} :: { { number } }
+	local highwayCells = {} :: { Cells }
 	for _, highway in plan.highways do
 		local run = {} :: { number }
 		for index, point in highway.points do
@@ -95,13 +129,20 @@ local function build(): { Node }
 			joinNear(node, if isEnd then END_JOIN_DISTANCE else JOIN_DISTANCE, not isEnd)
 		end
 		table.insert(highwayNodes, run)
+		local cells = {} :: Cells
+		for _, node in run do
+			local cell = cellOf(built[node].position.X, built[node].position.Z)
+			cells[cell] = cells[cell] or {}
+			table.insert(cells[cell], node)
+		end
+		table.insert(highwayCells, cells)
 	end
 	-- Two highways that meet in the open.
 	for index, run in highwayNodes do
 		for otherIndex = index + 1, #highwayNodes do
 			local bestA, bestB, bestDistance = 0, 0, JOIN_DISTANCE
 			for _, a in run do
-				for _, b in highwayNodes[otherIndex] do
+				for _, b in around(highwayCells[otherIndex], built[a].position) do
 					local distance = flatDistance(built[a].position, built[b].position)
 					if distance < bestDistance then
 						bestA, bestB, bestDistance = a, b, distance
@@ -112,6 +153,9 @@ local function build(): { Node }
 				link(bestA, bestB)
 			end
 		end
+	end
+	for index, node in built do
+		acrossOf[index], alongOf[index] = node.position.X, node.position.Z
 	end
 	return built
 end
@@ -126,11 +170,13 @@ local function getNodes(): { Node }
 end
 
 local function nearest(graph: { Node }, position: Vector3): number
-	local best, bestDistance = 1, math.huge
-	for index, node in graph do
-		local distance = flatDistance(node.position, position)
-		if distance < bestDistance and #node.links > 0 then
-			best, bestDistance = index, distance
+	local best, bestSquare = 1, math.huge
+	local x, z = position.X, position.Z
+	for index, across in acrossOf do
+		local dx, dz = across - x, alongOf[index] - z
+		local square = dx * dx + dz * dz
+		if square < bestSquare and #graph[index].links > 0 then
+			best, bestSquare = index, square
 		end
 	end
 	return best
@@ -201,7 +247,15 @@ end
 function RoadNavigator.Route(from: Vector3, to: Vector3): { Vector3 }
 	local graph = getNodes()
 	local start, goal = nearest(graph, from), nearest(graph, to)
+	local goalX, goalZ = acrossOf[goal], alongOf[goal]
 	local best = { [start] = 0 } :: { [number]: number }
+	-- What it has cost so far, and what is left as the crow flies.
+	local scores = {} :: { [number]: number }
+	local function score(index: number)
+		local dx, dz = acrossOf[index] - goalX, alongOf[index] - goalZ
+		scores[index] = best[index] + math.sqrt(dx * dx + dz * dz)
+	end
+	score(start)
 	local cameFrom = {} :: { [number]: number }
 	local closed = {} :: { [number]: boolean }
 	-- A small open list: it stays in the tens, so a scan beats keeping a heap.
@@ -209,9 +263,8 @@ function RoadNavigator.Route(from: Vector3, to: Vector3): { Vector3 }
 	while #open > 0 do
 		local pick, pickScore = 1, math.huge
 		for slot, index in open do
-			local score = best[index] + flatDistance(graph[index].position, graph[goal].position)
-			if score < pickScore then
-				pick, pickScore = slot, score
+			if scores[index] < pickScore then
+				pick, pickScore = slot, scores[index]
 			end
 		end
 		local current = open[pick]
@@ -229,6 +282,7 @@ function RoadNavigator.Route(from: Vector3, to: Vector3): { Vector3 }
 			if not closed[edge.to] and (not best[edge.to] or total < best[edge.to]) then
 				best[edge.to] = total
 				cameFrom[edge.to] = current
+				score(edge.to)
 				table.insert(open, edge.to)
 			end
 		end
