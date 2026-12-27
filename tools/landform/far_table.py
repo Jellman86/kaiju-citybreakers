@@ -2,7 +2,7 @@
 game places the far land by.
 
 ids.txt has a line "name id" for each mesh of Far.glb as Roblox numbered them, and for
-picture_island, picture_moon and picture_isles. Run stylua on what comes out.
+picture_island, picture_moon, picture_isles and picture_night. Run stylua on what comes out.
 """
 import sys
 
@@ -19,7 +19,7 @@ for line in open(LOG):
         cities.append(f"\t{label[8:]} = {{ {row} }},")
     else:
         land.append(f'\t{{ kind = "{label.split("_")[1]}", {row} }},')
-pictures = [f'\t\t{kind} = "rbxassetid://{ids.pop("picture_" + kind)}",' for kind in ("island", "moon", "isles")]
+pictures = [f'\t\t{kind} = "rbxassetid://{ids.pop("picture_" + kind)}",' for kind in ("island", "moon", "isles", "night")]
 assert not ids, f"nothing is called {list(ids)}"
 new = "\n"
 open(OUT, "w").write(f"""--!strict

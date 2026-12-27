@@ -1,8 +1,8 @@
 --!strict
 
--- Minimap, full-screen tactical map and the on-screen objective marker. The map
--- is drawn from WorldPlan with plain frames, so it always matches the island,
--- needs no uploaded image and costs nothing to redraw.
+-- Minimap, full-screen tactical map and the on-screen objective marker. The land and the
+-- streets are a picture drawn from the same plan (tools/landform/map.py); the houses are
+-- drawn here, because they turn dark as they fall.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -47,31 +47,18 @@ local region: WorldPlan.Region = WorldPlan.Island
 local reachOut = REACH.island
 local MINIMAP_SIZE = 148
 local MARKER_INTERVAL = 0.1
+-- How wide the big map has to be for its pins to be as big as they are written.
+local FULL_WIDTH = 480
 
 local C, Face = Look.Color, Look.Face
 local COLOR_RUIN = rgb(74, 40, 36)
 
-local GROUND_COLORS: { [string]: Color3 } = {
-	Sand = rgb(214, 190, 138),
-	Grass = rgb(96, 142, 78),
-	Wood = rgb(72, 118, 66),
-	Rock = rgb(112, 106, 100),
-	Peak = rgb(210, 214, 220),
-	Lava = rgb(206, 82, 40),
-	Volcano = rgb(62, 56, 62),
-	Quarry = rgb(176, 142, 98),
-	QuarryFloor = rgb(206, 194, 168),
-	Cliff = rgb(26, 42, 58),
-	SeaBed = rgb(112, 164, 172),
-	Weed = rgb(62, 130, 118),
-	Shelf = rgb(60, 98, 126),
-	Rift = rgb(24, 34, 54),
-	RiftWall = rgb(56, 72, 92),
-	Moon = rgb(156, 160, 172),
-	MoonDark = rgb(112, 116, 132),
-	MoonRim = rgb(196, 200, 210),
-	MoonFloor = rgb(84, 88, 106),
-}
+-- Drawn again whenever the land, a road or a city moves, or one of the reaches above.
+local PICTURES = table.freeze({
+	island = "rbxassetid://94574177536242",
+	deep = "rbxassetid://93961742338449",
+	moon = "rbxassetid://79751143744190",
+}) :: { [string]: string }
 -- What a marker is when it is not a picture.
 local ARROW, DOT = "Arrow", "Dot"
 local UNIT_ICONS: { [string]: string } =
@@ -107,12 +94,6 @@ type Surface = {
 	buildings: { [string]: Frame },
 }
 type CoreRow = { frame: Frame, name: TextLabel, bar: Bar.Bar, detail: TextLabel }
-
-local function corner(parent: Instance, radius: number)
-	local instance = Instance.new("UICorner")
-	instance.CornerRadius = UDim.new(0, radius)
-	instance.Parent = parent
-end
 
 local function text(parent: Instance, content: string, size: number, color: Color3): TextLabel
 	local label = Instance.new("TextLabel")
@@ -152,63 +133,6 @@ local function yawDegrees(frame: CFrame): number
 	return math.deg(math.atan2(look.X, -look.Z))
 end
 
-local function seaBedAt(x: number, z: number): string
-	if WorldPlan.CoastDistance(x, z) < 40 then
-		return "Cliff"
-	end
-	local rift = WorldPlan.Lairs.Rift
-	local reach = WorldPlan.LairReach(rift, x, z)
-	if reach < rift.floorRadius then
-		return "Rift"
-	elseif reach < rift.rimRadius + 110 and WorldPlan.LairWall(rift, x, z) > 0.5 then
-		return "RiftWall"
-	elseif WorldPlan.BaseHeight(x, z) > 78 then
-		return "Shelf"
-	end
-	return if math.noise(x * 0.0042, z * 0.0042, 12.6) > 0.12 then "Weed" else "SeaBed"
-end
-
-local function moonAt(x: number, z: number): string
-	local lair = WorldPlan.Lairs.GreatCrater
-	local reach = WorldPlan.LairReach(lair, x, z)
-	if reach < lair.floorRadius then
-		return "MoonFloor"
-	elseif reach < lair.rimRadius + 110 and WorldPlan.LairWall(lair, x, z) > 0.5 then
-		return "MoonRim"
-	end
-	return if WorldPlan.DarkSea(x, z) > 0.5 then "MoonDark" else "Moon"
-end
-
-local function groundAt(x: number, z: number): string?
-	if WorldPlan.IsDeep(x) then
-		return seaBedAt(x, z)
-	elseif WorldPlan.IsMoon(x) then
-		return moonAt(x, z)
-	end
-	local coast = WorldPlan.CoastDistance(x, z)
-	if coast < 0 or WorldPlan.RiverDistance(x, z) < WorldPlan.RiverHalfWidth then
-		return nil
-	end
-	local lairs = WorldPlan.Lairs
-	for _, lair in lairs do
-		local reach = WorldPlan.LairReach(lair, x, z)
-		if reach < lair.floorRadius then
-			return if lair == lairs.Quarry then "QuarryFloor" else "Lava"
-		elseif reach < lair.rimRadius + 110 and WorldPlan.LairWall(lair, x, z) > 0.5 then
-			return if lair == lairs.Quarry then "Quarry" else "Volcano"
-		end
-	end
-	local height = WorldPlan.BaseHeight(x, z)
-	if height > 340 and WorldPlan.IsSnowy(x, z) then
-		return "Peak"
-	elseif height > 105 then
-		return "Rock"
-	elseif coast < 55 then
-		return "Sand"
-	end
-	return if WorldPlan.Woods(x, z) > 0.02 then "Wood" else "Grass"
-end
-
 local function piece(
 	parent: Instance,
 	position: UDim2,
@@ -227,137 +151,38 @@ local function piece(
 	return frame
 end
 
--- Scan-lines: neighbouring cells of the same ground merge into one frame.
 -- Stops when the map has been thrown away to draw the other one.
-local function drawGround(canvas: Frame, rows: number)
-	local step = reachOut * 2 / rows
-	local west = region.originX - reachOut
-	for row = 0, rows - 1 do
-		local z = -reachOut + (row + 0.5) * step
-		local runKind: string? = nil
-		local runStart = 0
-		for column = 0, rows do
-			local kind = if column < rows then groundAt(west + (column + 0.5) * step, z) else nil
-			if kind ~= runKind then
-				if runKind then
-					local width = column - runStart
-					piece(
-						canvas,
-						UDim2.fromScale((runStart + width / 2) / rows, (row + 0.5) / rows),
-						UDim2.new(width / rows, 1, 1 / rows, 1),
-						GROUND_COLORS[runKind],
-						2
-					)
-				end
-				runKind = kind
-				runStart = column
-			end
-		end
-		if row % 8 == 7 then
-			task.wait()
-			if not canvas.Parent then
-				return
-			end
-		end
-	end
-end
-
-local function drawLine(canvas: Frame, a: Vector3, b: Vector3, width: number, color: Color3)
-	local delta = b - a
-	local length = Vector3.new(delta.X, 0, delta.Z).Magnitude
-	local line = piece(
-		canvas,
-		mapPosition((a + b) / 2),
-		UDim2.new(length / (reachOut * 2), 1, 0, width),
-		color,
-		3
-	)
-	line.Rotation = math.deg(math.atan2(delta.Z, delta.X))
-end
-
 local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame }
-	local plan = WorldPlan.Get()
-	drawGround(canvas, if detailed then 92 else 46)
-	if not canvas.Parent then
-		return {}
+	local picture = Instance.new("ImageLabel")
+	picture.Name = "Land"
+	picture.Size = UDim2.fromScale(1, 1)
+	picture.BackgroundTransparency = 1
+	picture.Image = PICTURES[region.id]
+	picture.ZIndex = 2
+	picture.Parent = canvas
+	local buildings = {} :: { [string]: Frame }
+	if not detailed then
+		return buildings
 	end
-	local function isShown(position: Vector3): boolean
-		return WorldPlan.RegionAt(position.X) == region
-	end
-	for _, highway in plan.highways do
-		local from = highway.points[1]
-		if not isShown(from.position) then
+	for index, building in WorldPlan.Get().buildings do
+		if WorldPlan.RegionAt(building.cframe.Position.X) ~= region then
 			continue
 		end
-		for index = 2, #highway.points do
-			local point = highway.points[index]
-			if
-				index == #highway.points
-				or (point.position - from.position).Magnitude > (if detailed then 90 else 170)
-			then
-				drawLine(
-					canvas,
-					from.position,
-					point.position,
-					if detailed then 3 else 1,
-					rgb(70, 74, 82)
-				)
-				from = point
-			end
-		end
-	end
-	local buildings = {} :: { [string]: Frame }
-	if detailed then
-		for _, street in plan.streets do
-			if not isShown(street.from) then
-				continue
-			end
-			drawLine(
-				canvas,
-				street.from,
-				street.to,
-				if street.avenue then 3 else 1,
-				rgb(70, 74, 82)
-			)
-		end
-		for index, building in plan.buildings do
-			if not isShown(building.cframe.Position) then
-				continue
-			end
-			local color = STYLE_COLORS[building.style] or STYLE_COLORS.Town
-			local span = reachOut * 2
-			local block = piece(
-				canvas,
-				mapPosition(building.cframe.Position),
-				UDim2.fromScale(building.size.X / span, building.size.Z / span),
-				color:Lerp(rgb(255, 255, 255), math.clamp(building.size.Y / 420, 0, 0.5)),
-				4
-			)
-			block.Rotation = yawDegrees(building.cframe)
-			buildings[building.id] = block
-			if index % 90 == 0 then
-				task.wait()
-				if not canvas.Parent then
-					return buildings
-				end
-			end
-		end
-	else
-		for _, group in { plan.cities, plan.towns } do
-			for _, city in group do
-				if city.region ~= region.id then
-					continue
-				end
-				local size = city.radius * 1.6 / (reachOut * 2)
-				local blob = piece(
-					canvas,
-					mapPosition(city.center),
-					UDim2.fromScale(size, size),
-					STYLE_COLORS[city.style] or STYLE_COLORS.Town,
-					3
-				)
-				blob.BackgroundTransparency = 0.15
-				corner(blob, 100)
+		local color = STYLE_COLORS[building.style] or STYLE_COLORS.Town
+		local span = reachOut * 2
+		local block = piece(
+			canvas,
+			mapPosition(building.cframe.Position),
+			UDim2.fromScale(building.size.X / span, building.size.Z / span),
+			color:Lerp(rgb(255, 255, 255), math.clamp(building.size.Y / 420, 0, 0.5)),
+			4
+		)
+		block.Rotation = yawDegrees(building.cframe)
+		buildings[building.id] = block
+		if index % 90 == 0 then
+			task.wait()
+			if not canvas.Parent then
+				return buildings
 			end
 		end
 	end
@@ -490,6 +315,8 @@ local function setMarker(
 	if WorldPlan.RegionAt(position.X) ~= region then
 		return
 	end
+	-- On a phone the big map is a third as wide as on a television.
+	size = math.round(size * surface.scale)
 	local marker = surface.markers[key]
 	if marker and marker.symbol ~= symbol then
 		marker.image:Destroy()
@@ -515,6 +342,7 @@ local function setMarker(
 		surface.markers[key] = marker
 	end
 	local image = marker.image
+	image.Size = UDim2.fromOffset(size, size)
 	image.ImageColor3 = color
 	image.Position = mapPosition(position)
 	image.Rotation = rotation or 0
@@ -523,10 +351,20 @@ local function setMarker(
 	if icon and icon:IsA("ImageLabel") then
 		icon.ImageColor3 = Look.On(color)
 	end
-	if marker.label and caption then
-		marker.label.Text = caption
-		marker.label.Position = image.Position + UDim2.fromOffset(0, size * 0.5)
-		marker.label.Visible = true
+	local label = marker.label
+	if label and caption then
+		label.Text = caption
+		-- A city by the edge would have its name cut off, and a player is often in a city.
+		local isAbove = string.sub(key, 1, 7) == "player_"
+		local canvas = surface.canvas.AbsoluteSize
+		local half = label.TextBounds.X / 2 + 5
+		local x = image.Position.X.Scale * canvas.X
+		local y = image.Position.Y.Scale * canvas.Y + size * 0.5
+		label.Position = UDim2.fromOffset(
+			math.clamp(x, half, math.max(half, canvas.X - half)),
+			if isAbove or y + 18 > canvas.Y then y - size - 16 else y
+		)
+		label.Visible = true
 	end
 end
 
@@ -544,6 +382,9 @@ local function forgetStale(surface: Surface)
 end
 
 function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
+	if large then
+		surface.scale = math.clamp(surface.canvas.AbsoluteSize.X / FULL_WIDTH, 0.62, 1)
+	end
 	for _, marker in surface.markers do
 		marker.image.Visible = false
 		if marker.label then

@@ -28,7 +28,10 @@
 /exports/models/ground/
 /exports/models/reef/
 /exports/models/trees/
+/exports/models/map/
 /exports/models/sky/DaySky*.png
+/exports/models/sky/EveningSky*.png
+/exports/models/sky/NightSky*.png
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga

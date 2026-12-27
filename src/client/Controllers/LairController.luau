@@ -12,14 +12,12 @@ local TweenService = game:GetService("TweenService")
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local IslandSky = require(script.Parent.Parent.World.IslandSky)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
-
--- Later than this on the clock it is a night round (SkyController).
-local NIGHT_CLOCK = 18
 
 local LairController = {}
 LairController.__index = LairController
@@ -178,7 +176,7 @@ function LairController:_weather(eye: Vector3, dt: number)
 	end
 	local gloom = self._gloom
 	-- At night it is dark enough in there without the storm's help, so it is lit instead.
-	local isNight = Lighting.ClockTime > NIGHT_CLOCK
+	local isNight = IslandSky.IsNight()
 	gloom.Enabled = under > 0
 	gloom.Brightness = (if isNight then 0.09 else -0.05) * under
 	gloom.Saturation = (if isNight then -0.1 else -0.22) * under

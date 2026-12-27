@@ -197,7 +197,7 @@ Made on 2026-12-27 from photographs on [Poly Haven](https://polyhaven.com/licens
 | Used for | Photographs | Script |
 | --- | --- | --- |
 | Ground | `marble_cliff_06`, `marble_cliff_04`, `aerial_rocks_02`, `aerial_rocks_04`, `forrest_ground_01`, `aerial_grass_rock`, `aerial_ground_rock`, `aerial_beach_01`, `coral_ground_02`, `lichen_rock`, `dark_rock_02`; the moon's is computed, no photograph | `tools/landform/ground.py` |
-| Sky over the island | `kloofendal_48d_partly_cloudy_puresky` | `assets/sky/day_sky.py` |
+| Sky over the island | `kloofendal_48d_partly_cloudy_puresky` by day, `kloppenheim_06_puresky` at sunset and at night | `assets/sky/day_sky.py` |
 | Leaves and bark | `fir_tree_01`, `pine_tree_01`, `island_tree_01` | `assets/blender/trees/leaves.py` |
 
 | Ground (`src/materials`) | Picture | Bumps |
@@ -217,10 +217,13 @@ Made on 2026-12-27 from photographs on [Poly Haven](https://polyhaven.com/licens
 | Thing | IDs |
 | --- | --- |
 | Day sky: Ft, Bk, Rt, Lf, Up | `101100145150429`, `95132755084592`, `139936386395671`, `73933151506477`, `83494116746092` |
+| Evening sky: Ft, Bk, Rt, Lf, Up | `140293638923020`, `96701237666268`, `94343142451198`, `98573580730241`, `109892246989526` |
+| Night sky: Ft, Bk, Rt, Lf, Up | `100966586515172`, `125563422476034`, `129968044738800`, `97234126368659`, `133225871318805` |
 | Leaves; whole trees for far woods | `95712656426035`; `89446439818044` |
 | Trees (`assets/blender/trees/trees.py`, original models) | Model `103299795652507`: Broadleaf `83106374978131`, BroadleafWide `130757746855150`, Maple `114365862908542`, Palm `77675995470182`, Pine `78621533168974`, PineTall `131683940876378`, Bush `114343655951706`, WoodLeaf `114300453586697`, WoodMixed `135570017930576`, WoodPine `73445805126905`. The Heart Tree of Whispering Wood is `118817858104186` in the later model `113050574206885`; its glow is still the one from `props.py` |
 | Reef (`assets/blender/reef`, original models and pictures) | Picture `91106482187118`, bumps `78438166395060`, model `128436034243949`: ReefRock `100469767419234`, KelpShort `100014925398582`, CoralFan `105586630613933`, CoralTube `132954512568042`, KelpTall `76815726998479`, CoralTable `98470996982286`, CoralBranch `75333031612564`, CoralBrain `101720655399679` |
-| Distant land (`tools/landform/far.py`, `far_glb.py`, original) | Model `106508621300680`; its meshes are listed in `src/client/World/FarPieces.luau`. Pictures: island `72015237530769`, moon `83825345061980`, isles `79365307982396` |
+| Maps on the screen (`tools/landform/map.py`, original) | Island `94574177536242`, The Deep `93961742338449`, The Moon `79751143744190` |
+| Distant land (`tools/landform/far.py`, `far_glb.py`, original) | Model `106508621300680`; its meshes are listed in `src/client/World/FarPieces.luau`. Pictures: island `72015237530769`, moon `83825345061980`, isles `79365307982396`, cities by night `133045583732057` |
 
 Uploaded on the way and no longer used: far land `88256375242285`, `116737620907747`, `132501173759826`, `81848442101551`, `81531025111238`, `122811870718172`, `122490608179620`, `106542245621799`, `132646299280322`; far pictures `132136989571975`, `91739667239821`, `107271346334218`, `75458656848971`, `110162061882615`, `108878366524390`, `118455994388877`, `138039062622530`, `84865434780549`; far trees `136737639745273`; moon ground `126514259125821`, `119945375596133`, `87496095644977`.
 

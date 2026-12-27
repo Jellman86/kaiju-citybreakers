@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local FarPieces = require(script.Parent.FarPieces)
+local IslandSky = require(script.Parent.IslandSky)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local FarLand = {}
@@ -30,6 +31,9 @@ local GROUND_TINT = Vector3.new(0.74, 0.79, 0.68)
 local PLAIN_TINT = Vector3.new(0.86, 0.86, 0.86)
 -- Nothing on the moon is lit from the sky, and white would stand out like chalk.
 local MOON_TINT = Vector3.new(0.6, 0.6, 0.62)
+-- After dark the island's cities change to a picture with lights in the windows, turned up
+-- because a picture cannot shine by itself.
+local NIGHT_TINT = Vector3.new(1.7, 1.6, 1.5)
 
 local function place(
 	piece: FarPieces.Piece,
@@ -46,8 +50,8 @@ local function place(
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Size = Vector3.new(4, 4, 4)
-	-- Plastic shines.
-	part.Material = Enum.Material.Sand
+	-- Anything smoother throws the low sun back in one great pale patch.
+	part.Material = Enum.Material.Fabric
 	-- A model comes out of Roblox's importer facing the other way.
 	part.CFrame = CFrame.new(at + piece.middle) * CFrame.Angles(0, math.pi, 0)
 	-- A part may not be as big as this, but the mesh in it may.
@@ -63,6 +67,18 @@ local function place(
 end
 
 local cities = {} :: { [string]: City }
+local isDark = false
+
+local function lightCities(isNight: boolean)
+	isDark = isNight
+	for _, city in cities do
+		local mesh = city.part:FindFirstChildOfClass("SpecialMesh")
+		if mesh and WorldPlan.RegionAt(city.center.X) == WorldPlan.Island then
+			mesh.TextureId = FarPieces.Pictures[if isNight then "night" else "island"]
+			mesh.VertexColor = if isNight then NIGHT_TINT else PLAIN_TINT
+		end
+	end
+end
 
 function FarLand.Build(region: WorldPlan.Region, parent: Instance)
 	local at = Vector3.new(region.originX, 0, 0)
@@ -114,6 +130,10 @@ end
 function FarLand.Step(camera: Vector3)
 	if next(cities) == nil then
 		return
+	end
+	local isNight = IslandSky.IsNight()
+	if isNight ~= isDark then
+		lightCities(isNight)
 	end
 	for _, city in cities do
 		city.fallen = 0

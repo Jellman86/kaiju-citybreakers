@@ -1,7 +1,7 @@
 --!strict
 
--- Writes down which ground TerrainSculptor would paint on every eight studs of the island
--- and the moon, for far.py to make the land on the horizon from.
+-- Writes down which ground TerrainSculptor would paint on every eight studs of the three
+-- maps, for far.py to make the land on the horizon from and map.py the maps on the screen.
 -- Run in Lune from the root of the repository: lune run tools/landform/paint.luau <data folder>
 
 local fs = require("@lune/fs")
@@ -116,22 +116,25 @@ for _, building in WorldPlan.Get().buildings do
 		building.seed % 9973
 	)
 end
-for _, city in WorldPlan.CitiesOf(WorldPlan.Moon.id) do
-	local at = city.center
-	put(
-		"dome moon %s %.1f %.1f %.1f %.1f %.1f",
-		city.cityId,
-		at.X,
-		at.Y,
-		at.Z,
-		WorldPlan.DomeRadius,
-		WorldPlan.DomeHeight
-	)
+for _, region in { WorldPlan.Deep, WorldPlan.Moon } do
+	for _, city in WorldPlan.CitiesOf(region.id) do
+		local at = city.center
+		put(
+			"dome %s %s %.1f %.1f %.1f %.1f %.1f",
+			region.id,
+			city.cityId,
+			at.X,
+			at.Y,
+			at.Z,
+			WorldPlan.DomeRadius,
+			WorldPlan.DomeHeight
+		)
+	end
 end
 fs.writeFile(`{folder}/towns.txt`, table.concat(towns, "\n") .. "\n")
 
 local STEP = 8
-for _, region in { WorldPlan.Island, WorldPlan.Moon } do
+for _, region in { WorldPlan.Island, WorldPlan.Deep, WorldPlan.Moon } do
 	sculptor.of(region == WorldPlan.Moon)
 	local side = region.halfExtent * 2 / STEP
 	local out = buffer.create(side * side)

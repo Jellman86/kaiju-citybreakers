@@ -58,6 +58,18 @@ def walls(wide=32, high=16):
     return Image.fromarray(sheet.astype(np.uint8))
 
 
+def night_walls(day, wide=32, high=16):
+    """The same walls after dark, with somebody in at rather less than half of the windows."""
+    sheet = np.asarray(day).astype(float) * (0.13, 0.15, 0.24)
+    random = np.random.default_rng(11)
+    lamps = np.array([(255, 206, 122), (255, 226, 164), (255, 186, 96), (190, 220, 255)])
+    for y in (y for y in range(sheet.shape[0]) if y % high % 3 == 2):
+        for x in range(sheet.shape[1]):
+            if x % wide % 3 == 1 and x % wide < wide - 1 and random.random() < 0.46:
+                sheet[y, x:x + 2] = lamps[random.choice(4, p=(0.4, 0.3, 0.2, 0.1))]
+    return Image.fromarray(sheet.astype(np.uint8))
+
+
 def lay_towns(name, half, originX, over=4):
     side = 1024 * over
     layer = Image.new("RGBA", (side, side), (74, 77, 82, 0))
@@ -239,6 +251,10 @@ for name, region in REGIONS.items():
     picture.paste(towns, (0, 0), towns)
     if name == "island":
         # A corner of the open sea has the walls of the houses on it.
+        # The cities have a second picture for the night: dark roofs, and lights in the windows.
+        dark = Image.fromarray((np.asarray(picture) * (0.17, 0.2, 0.3)).astype(np.uint8))
+        dark.paste(night_walls(walls()), (0, 0))
+        dark.save(f"{OUT}/Far_night.png", optimize=True)
         picture.paste(walls(), (0, 0))
     picture.save(f"{OUT}/Far_{name}.png", optimize=True)
 

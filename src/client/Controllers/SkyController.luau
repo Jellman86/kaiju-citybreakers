@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
-local DaySky = require(script.Parent.Parent.World.DaySky)
+local IslandSky = require(script.Parent.Parent.World.IslandSky)
 local MoonSky = require(script.Parent.Parent.World.MoonSky)
 local NightSky = require(script.Parent.Parent.World.NightSky)
 local Realm = require(script.Parent.Parent.World.Realm)
@@ -31,7 +31,8 @@ type Mood = {
 }
 
 local rgb = Color3.fromRGB
--- The air is thin enough to see mountains through, and turns them blue with distance.
+-- The air is thin enough to see mountains through, and turns them blue with distance. It is
+-- drawn far thicker in front of one of our own skies than in front of Roblox's.
 local MOODS: { Mood } = {
 	{
 		at = 0,
@@ -61,21 +62,21 @@ local MOODS: { Mood } = {
 		brightness = 2.95,
 		sun = rgb(255, 192, 136),
 		ambient = rgb(104, 95, 111),
-		air = rgb(232, 196, 168),
-		decay = rgb(164, 122, 128),
-		haze = 1.3,
-		density = 0.235,
+		air = rgb(226, 190, 164),
+		decay = rgb(172, 122, 116),
+		haze = 0.75,
+		density = 0.195,
 	},
 	{
 		at = 1,
-		clock = 17.62,
-		brightness = 2.8,
+		clock = 17.6,
+		brightness = 2.85,
 		sun = rgb(255, 160, 104),
 		ambient = rgb(112, 94, 116),
-		air = rgb(240, 178, 144),
-		decay = rgb(182, 100, 110),
-		haze = 1.8,
-		density = 0.25,
+		air = rgb(226, 176, 158),
+		decay = rgb(168, 104, 112),
+		haze = 0.7,
+		density = 0.19,
 	},
 }
 -- Under the sea there is no sunset: it only gets darker.
@@ -132,30 +133,30 @@ local MOON_MOODS: { Mood } = {
 	},
 }
 -- NIGHT RAID on the island (RoundTwist). Bright moonlight: nobody has to feel their way
--- on a small screen in a sunny room. The sun is only just down, because later than this
--- the sky is black instead of purple.
+-- on a small screen in a sunny room. The clock stays before sunset, because after it Roblox
+-- draws any sky black.
 local NIGHT_MOODS: { Mood } = {
 	{
 		at = 0,
-		clock = 18.38,
+		clock = 17.62,
 		brightness = 3.6,
 		sun = rgb(150, 176, 255),
 		ambient = rgb(168, 184, 236),
-		air = rgb(86, 104, 190),
-		decay = rgb(50, 54, 130),
-		haze = 1.6,
-		density = 0.3,
+		air = rgb(74, 90, 158),
+		decay = rgb(56, 64, 122),
+		haze = 0.8,
+		density = 0.2,
 	},
 	{
 		at = 1,
-		clock = 18.46,
+		clock = 17.66,
 		brightness = 3.8,
 		sun = rgb(160, 186, 255),
 		ambient = rgb(172, 188, 240),
-		air = rgb(80, 98, 186),
-		decay = rgb(46, 50, 126),
-		haze = 1.7,
-		density = 0.3,
+		air = rgb(70, 86, 154),
+		decay = rgb(52, 60, 118),
+		haze = 0.8,
+		density = 0.2,
 	},
 }
 -- GOLD RUSH: a golden evening from the first minute to the last.
@@ -166,10 +167,10 @@ local GOLD_MOODS: { Mood } = {
 		brightness = 3.4,
 		sun = rgb(255, 176, 70),
 		ambient = rgb(168, 140, 104),
-		air = rgb(255, 206, 130),
-		decay = rgb(236, 150, 70),
-		haze = 2.2,
-		density = 0.36,
+		air = rgb(226, 190, 160),
+		decay = rgb(190, 130, 100),
+		haze = 0.75,
+		density = 0.2,
 	},
 	{
 		at = 1,
@@ -177,17 +178,19 @@ local GOLD_MOODS: { Mood } = {
 		brightness = 3.3,
 		sun = rgb(255, 160, 60),
 		ambient = rgb(168, 132, 100),
-		air = rgb(255, 196, 120),
-		decay = rgb(236, 136, 66),
-		haze = 2.3,
-		density = 0.36,
+		air = rgb(228, 184, 150),
+		decay = rgb(190, 120, 92),
+		haze = 0.75,
+		density = 0.2,
 	},
 }
 -- How long the light takes to change when a round has one of its own, or is over.
 local TURN_SECONDS = 3
-local STARS_OUT = 0.9
--- How far into a round the photographed sky gives way to one the sun can set in.
-local SUNSET_AT = 0.8
+-- How far it has changed when the sky does.
+local SKY_TURNS = 0.5
+-- How far into a round the sky of the day gives way to the one at sunset, and when that is
+-- fetched so that it is there in time.
+local SUNSET_AT, SUNSET_COMING = 0.8, 0.6
 -- The surface seen from the bottom (assets/sky/sea_sky.py). The picture is the same
 -- after a quarter turn, so one does for all four sides.
 local SEA_ABOVE = "rbxassetid://117202782948542"
@@ -306,10 +309,24 @@ end
 
 function SkyController:_apply()
 	apply(math.max(self._applied, 0), self._turned, self._moods)
-	-- Stars come out at the end of the dusk, and only over the island. The big moon is for
-	-- NIGHT RAID: in a METEOR SHOWER it would take the eye off what is falling.
 	local isIsland = Realm.Get() == WorldPlan.Island
-	DaySky.Show(isIsland and self._turned == 0 and self._applied < SUNSET_AT)
+	local isTurned = self._turned > SKY_TURNS
+	local isNight = isTurned and self._moods == NIGHT_MOODS
+	if isIsland then
+		if self._applied >= SUNSET_COMING then
+			IslandSky.Warm("Evening")
+		end
+		if self._turned > 0 then
+			IslandSky.Warm(if self._moods == NIGHT_MOODS then "Night" else "Evening")
+		end
+	end
+	IslandSky.Show(
+		if not isIsland
+			then nil
+			elseif isNight then "Night"
+			elseif isTurned or self._applied >= SUNSET_AT then "Evening"
+			else "Day"
+	)
 	local colours = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	if colours then
 		local grade = if Realm.IsMoon()
@@ -320,10 +337,9 @@ function SkyController:_apply()
 		colours.Contrast = grade.contrast
 		colours.TintColor = grade.tint
 	end
-	NightSky.Show(
-		self._turned > STARS_OUT and self._moods == NIGHT_MOODS and isIsland,
-		RoundTwist.Is(RoundTwist.Night)
-	)
+	-- The big moon is for NIGHT RAID: in a METEOR SHOWER it would take the eye off what is
+	-- falling.
+	NightSky.Show(isNight and isIsland, RoundTwist.Is(RoundTwist.Night))
 end
 
 function SkyController:_step(dt: number)
@@ -392,7 +408,7 @@ function SkyController:Destroy()
 	showSea(false)
 	MoonSky.Show(false)
 	NightSky.Show(false)
-	DaySky.Show(false)
+	IslandSky.Show(nil)
 end
 
 return SkyController

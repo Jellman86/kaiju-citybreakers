@@ -89,6 +89,7 @@ return table.freeze({
 		island = "rbxassetid://72015237530769",
 		moon = "rbxassetid://83825345061980",
 		isles = "rbxassetid://79365307982396",
+		night = "rbxassetid://133045583732057",
 	}),
 	Land = land,
 	Cities = cities,
