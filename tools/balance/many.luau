@@ -45,6 +45,7 @@ export type Setup = {
 	policy: string?,
 	onFoot: boolean?,
 	idle: boolean?,
+	held: boolean?,
 	play: any?,
 	tries: number?,
 }
@@ -82,6 +83,7 @@ function Rounds.Play(setup: Setup): any
 			policy = setup.policy,
 			onFoot = setup.onFoot,
 			idle = setup.idle,
+			held = setup.held,
 			play = setup.play,
 		}, random)
 		wins += if outcome.winner == "Kaiju" then 1 else 0

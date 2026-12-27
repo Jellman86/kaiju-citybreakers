@@ -16,7 +16,11 @@ SoloTuning.Hardest = 3
 -- changes, and wide enough that three or four rounds find a fair fight (tools/balance).
 local KAIJU_HEALTH_SHARE = 1.1
 local KAIJU_HEALTH_STEP = 0.06
-local CITY_DAMAGE_STEP = 0.12
+local CITY_DAMAGE_FIRST, CITY_DAMAGE_GROWTH = 0.9, 1.08
+local CITY_PACE_FIRST, CITY_PACE_STEP = 0.4, 0.2
+-- A lone kaiju that loses gets this many steps back, or two lost rounds could follow each other
+-- for as long as it takes to get back to a fair fight. Never past where a first round starts.
+local KAIJU_EASING = 2
 local HEAD_START_STEP = 12
 local RAID_SECONDS = 120
 local RAID_STEP = 15
@@ -31,8 +35,14 @@ function SoloTuning.Clamp(level: any): number
 	return math.clamp(math.round(level), SoloTuning.Easiest, SoloTuning.Hardest)
 end
 
-function SoloTuning.After(level: any, won: boolean): number
-	return SoloTuning.Clamp(SoloTuning.Clamp(level) + (if won then 1 else -1))
+function SoloTuning.After(level: any, won: boolean, wasKaiju: boolean?): number
+	local now = SoloTuning.Clamp(level)
+	if won then
+		return SoloTuning.Clamp(now + 1)
+	elseif wasKaiju and now > SoloTuning.First then
+		return math.max(SoloTuning.First, now - KAIJU_EASING)
+	end
+	return SoloTuning.Clamp(now - 1)
 end
 
 -- For a lone commander: how tough the computer's kaiju is.
@@ -52,9 +62,19 @@ function SoloTuning.RaidSeconds(level: any): number
 	return RAID_SECONDS - RAID_STEP * SoloTuning.Clamp(level)
 end
 
--- For a lone kaiju: how hard the computer's cities hit.
+-- For a lone kaiju: how hard the computer's cities hit. A little under what the guns do to
+-- anybody else's kaiju in a first round, and each round won adds a twelfth. Most of what gets
+-- harder is how soon the cities have better guns (CityPace).
 function SoloTuning.CityDamage(level: any): number
-	return 1 + CITY_DAMAGE_STEP * SoloTuning.Clamp(level)
+	return CITY_DAMAGE_FIRST * CITY_DAMAGE_GROWTH ^ (SoloTuning.Clamp(level) - SoloTuning.First)
+end
+
+-- And how quickly they get better guns as the round goes on (CityGrowth).
+function SoloTuning.CityPace(level: any): number
+	return math.max(
+		0,
+		CITY_PACE_FIRST + CITY_PACE_STEP * (SoloTuning.Clamp(level) - SoloTuning.First)
+	)
 end
 
 -- The computer's cities take this long to wake up, so a first go at smashing is not
@@ -66,8 +86,8 @@ function SoloTuning.Mobilised(seconds: number): number
 end
 
 -- What to tell the player about the next round, or nil when nothing changes.
-function SoloTuning.Notice(level: any, won: boolean): string?
-	if SoloTuning.After(level, won) == SoloTuning.Clamp(level) then
+function SoloTuning.Notice(level: any, won: boolean, wasKaiju: boolean?): string?
+	if SoloTuning.After(level, won, wasKaiju) == SoloTuning.Clamp(level) then
 		return nil
 	end
 	return if won then "Next round will be a bit harder." else "Next round will be a bit easier."

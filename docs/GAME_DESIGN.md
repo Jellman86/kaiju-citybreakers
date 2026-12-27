@@ -96,8 +96,10 @@ Players arrive on a wide deck above the island, and come back to it between roun
   - If the **Kaiju disconnects**, the round concludes cleanly as a Defender Victory (rather than ripping a human commander out of their city) and starts a fresh countdown.
   - If a **Defender disconnects**, their city seamlessly switches to AI defence until destroyed or round end. Guns belong to a city, and only its own commander can capture them.
 - **Solo and low-player-count scaling (hard product invariant):**
-  - **1 player (Solo):** Plays as either **Kaiju** against three AI-defended cities, or as a **Commander** against a computer-run kaiju. The computer gets a step easier after a loss and a step harder after a win. A lone kaiju meets cities that take time to wake up, and heals when nothing is hitting it.
+  - **1 player (Solo):** Plays as either **Kaiju** against three AI-defended cities, or as a **Commander** against a computer-run kaiju. The computer gets a step easier after a loss and a step harder after a win. A lone kaiju meets cities that take time to wake up, and heals when nothing is hitting it. From minute four on those cities get better guns one at a time (`CityGrowth`), sooner with every round it has won.
   - **2 players:** `1` Kaiju vs. `1` Human Defender in `1` active city (deterministic city #1).
+  - **One or two commanders against a person's kaiju get help from their cities (`CityHelp`, `CityHelpService`):** free units off the idle factory line, crews that see to guns, power station and core, and buildings that feel less of each blow. The kaiju has more health to match. Three or more get none.
+  - **Whoever has commanded before on this server starts with their factory** (`FactoryService:Grant`).
   - **3–5 players:** `1` Kaiju vs. `2–4` Human Defenders activating deterministic cities `1..N`. *(During Slice B single-city testing, 2 defenders share 1 city intentionally as the host/guest permissions test.)*
 
 ---

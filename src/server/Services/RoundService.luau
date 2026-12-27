@@ -190,8 +190,8 @@ function RoundService:RecordBest(player: Player?, stat: string, value: number)
 	self._tally:Most(player, stat, value)
 end
 
-function RoundService:HasPlayed(player: Player): boolean
-	return self._tally:HasPlayed(player)
+function RoundService:HasPlayed(player: Player, side: ("Kaiju" | "Commander")?): boolean
+	return self._tally:HasPlayed(player, side)
 end
 
 function RoundService:RecordStructureCollapsed(player: Player?)

@@ -1005,48 +1005,118 @@ function TurretService:TryRepair(turretId: string, player: Player, economyServic
 	return true
 end
 
--- A wreck back on its feet, as good as new but no better than that. It belongs to
--- whoever paid for it.
+-- Whether this commander has as many guns of their own in that city as they may have.
+function TurretService:_hasEnough(userId: number, position: Vector3): boolean
+	local owned = 0
+	for _, other in self._records do
+		if
+			other.isRuntimePlaced
+			and other.health > 0
+			and other.ownerUserId == userId
+			and TurretPlacementRules.InSameCity(other.model, position)
+		then
+			owned += 1
+		end
+	end
+	return owned >= Config.Turrets.MaximumPlacedPerPlayer
+end
+
+-- A wreck back on its feet, as good as new but no better than that.
+function TurretService:_rebuild(record: TurretRecord, ownerUserId: number)
+	local model = record.model
+	standUp(record)
+	setTier(record, 1)
+	record.stunnedUntil = 0
+	record.maxHealth = Config.Turrets.MaximumHealth
+	record.health = record.maxHealth
+	record.ownerUserId = ownerUserId
+	setAttributeIfChanged(model, TurretContract.Attribute.StunnedUntil, 0)
+	setAttributeIfChanged(model, TurretContract.Attribute.OwnerUserId, ownerUserId)
+	setAttributeIfChanged(model, TurretContract.Attribute.MaxHealth, record.maxHealth)
+	setAttributeIfChanged(model, TurretContract.Attribute.Health, record.health)
+	self:_setCaptureState(record, PlayerRole.Human, TurretContract.State.Owned, PlayerRole.Human, 1)
+	self:_syncTierVisuals(record)
+end
+
+-- It belongs to whoever paid for it.
 function TurretService:TryRebuild(turretId: string, player: Player, economyService: any): boolean
 	local model = self._ids[turretId]
 	local record = model and self._records[model]
 	if not record or not self:_canWorkOn(record, player) or not canRebuild(record) then
 		return false
 	end
-	if record.isRuntimePlaced then
-		local owned = 0
-		for _, other in self._records do
-			if
-				other.isRuntimePlaced
-				and other.health > 0
-				and other.ownerUserId == player.UserId
-				and TurretPlacementRules.InSameCity(other.model, record.model:GetPivot().Position)
-			then
-				owned += 1
-			end
-		end
-		if owned >= Config.Turrets.MaximumPlacedPerPlayer then
-			return false
-		end
+	if record.isRuntimePlaced and self:_hasEnough(player.UserId, model:GetPivot().Position) then
+		return false
 	end
 	local cost = EconomyContract.GetRebuildCost(record.profile.Id)
 	if not cost or not economyService:TrySpend(player, cost) then
 		return false
 	end
-	standUp(record)
-	setTier(record, 1)
-	record.stunnedUntil = 0
-	record.maxHealth = Config.Turrets.MaximumHealth
-	record.health = record.maxHealth
-	record.ownerUserId = player.UserId
-	setAttributeIfChanged(model, TurretContract.Attribute.StunnedUntil, 0)
-	setAttributeIfChanged(model, TurretContract.Attribute.OwnerUserId, player.UserId)
-	setAttributeIfChanged(model, TurretContract.Attribute.MaxHealth, record.maxHealth)
-	setAttributeIfChanged(model, TurretContract.Attribute.Health, record.health)
-	self:_setCaptureState(record, PlayerRole.Human, TurretContract.State.Owned, PlayerRole.Human, 1)
-	self:_syncTierVisuals(record)
+	self:_rebuild(record, player.UserId)
 	self._roundService:RecordFeat(player, "Mended")
 	return true
+end
+
+-- The city's own crews see to one gun: the wreck of one that was somebody's, or else the one
+-- that is worst off. The same rules hold for them as for a commander with points: not while
+-- it is being hit, and not under the kaiju's nose (canRebuild). Says what they did.
+function TurretService:CrewWork(cityId: string, share: number): ("Rebuilt" | "Mended")?
+	local wreck: TurretRecord?, worst: TurretRecord?, least = nil, nil, 1
+	for model, record in self._records do
+		local city = WorldPlan.CityAt(model:GetPivot().Position)
+		if not city or city.cityId ~= cityId then
+			continue
+		elseif record.health <= 0 then
+			local isTheirs = record.ownerUserId ~= 0
+				or model:GetAttribute(TurretContract.Attribute.GuardsStation) == true
+			if
+				not wreck
+				and isTheirs
+				and canRebuild(record)
+				and not (
+					record.isRuntimePlaced
+					and self:_hasEnough(record.ownerUserId, model:GetPivot().Position)
+				)
+			then
+				wreck = record
+			end
+		elseif
+			model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and isCalm(record)
+			and record.health / record.maxHealth < least
+		then
+			worst, least = record, record.health / record.maxHealth
+		end
+	end
+	if wreck then
+		self:_rebuild(wreck, wreck.ownerUserId)
+		return "Rebuilt"
+	elseif worst then
+		worst.health = math.min(worst.maxHealth, worst.health + worst.maxHealth * share)
+		setAttributeIfChanged(worst.model, TurretContract.Attribute.Health, worst.health)
+		self:_syncPrompts(worst)
+		return "Mended"
+	end
+	return nil
+end
+
+-- One gun of a city the computer runs gets better: the poorest that still stands.
+function TurretService:GrowCity(cityId: string)
+	local poorest: TurretRecord? = nil
+	for model, record in self._records do
+		if
+			record.health > 0
+			and record.tier < EconomyContract.MaxTurretTier
+			and model:GetAttribute("HomeCityId") == cityId
+			and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and (not poorest or record.tier < poorest.tier)
+		then
+			poorest = record
+		end
+	end
+	if poorest then
+		self:_raiseTo(poorest, poorest.tier + 1)
+	end
 end
 
 function TurretService:TryUpgrade(turretId: string, player: Player, economyService: any): boolean

@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local AirWing = require(ReplicatedStorage.Shared.AirWing)
+local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
@@ -33,6 +34,7 @@ local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 local LockRules = require(ReplicatedStorage.Shared.LockRules)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
@@ -76,6 +78,16 @@ local HELD_REST_SECONDS = 4
 local READ_SECONDS = 2.5
 -- A wild place that is about to go back to sleep is no news any more.
 local WILD_LEFT_SECONDS = 20
+-- What their own city has just done for a commander, by what the unit is called on this map,
+-- and how soon that has to be said or not at all.
+local SENT: { [string]: string } = table.freeze({
+	Tank = "YOUR CITY SENT YOU A TANK!",
+	Gunship = "YOUR CITY SENT YOU A GUNSHIP!",
+	["Attack sub"] = "YOUR CITY SENT YOU AN ATTACK SUB!",
+	["Tether gunship"] = "YOUR CITY SENT YOU A TETHER GUNSHIP!",
+	["Siege tank"] = "YOUR CITY SENT YOU A SIEGE TANK!",
+})
+local CITY_NEWS_SECONDS = 12
 -- A line in use is only replaced by one that matters at least as much.
 local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
 
@@ -131,6 +143,8 @@ function KaijuIntelController.new(roundController: any)
 		_lookedAt = 0,
 		_lookedDistance = nil :: number?,
 		_calledOut = nil :: RBXScriptConnection?,
+		-- When something of each kind was last said to have come from their own city.
+		_cityNewsAt = {} :: { [string]: number },
 		_level = 0,
 		_windAt = nil :: any,
 		_knownPowers = {} :: { [string]: boolean },
@@ -773,6 +787,25 @@ function KaijuIntelController:_warnRaid()
 	Sfx.Play("Alarm")
 end
 
+-- Their city built them something, or its crews put a gun up again. Not worth cutting
+-- anything short for, nor saying every time.
+function KaijuIntelController:_tellOfHelp(kind: string, line: string?, at: number)
+	local now = os.clock()
+	if
+		not line
+		or Workspace:GetServerTimeNow() - at > CITY_NEWS_SECONDS
+		or now - (self._cityNewsAt[kind] or -math.huge) < CityHelp.SameNewsSeconds
+	then
+		return
+	end
+	self._cityNewsAt[kind] = now
+	self:_hold(function()
+		self:_say(line, GREEN, RANK.Teammate)
+	end, function()
+		return os.clock() - now > CITY_NEWS_SECONDS or not PlayerRole.IsHuman(player)
+	end)
+end
+
 -- Says that it can be done at all. False if something else is being said.
 function KaijuIntelController:ClimbTip(): boolean
 	if self._isOpening or os.clock() < self._noticeUntil then
@@ -1094,6 +1127,17 @@ function KaijuIntelController:Start()
 	self._raided = player:GetAttributeChangedSignal(EarlyRaid.Attribute):Connect(function()
 		self:_warnRaid()
 	end)
+	self._sent = player:GetAttributeChangedSignal(CityHelp.SentAttribute):Connect(function()
+		local unitId, at = CityHelp.ReadSent(player:GetAttribute(CityHelp.SentAttribute))
+		local unit = UnitContract.Get(unitId)
+		if unit then
+			self:_tellOfHelp(unit.id, SENT[UnitContract.Label(unit, MapRoster.InPlay().id)], at)
+		end
+	end)
+	self._mended = player:GetAttributeChangedSignal(CityHelp.MendedAttribute):Connect(function()
+		local at = tonumber(player:GetAttribute(CityHelp.MendedAttribute)) or 0
+		self:_tellOfHelp("Gun", "YOUR CREWS FIXED A GUN!", at)
+	end)
 	self._connection = RunService.RenderStepped:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
 		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
@@ -1121,7 +1165,7 @@ function KaijuIntelController:Start()
 end
 
 function KaijuIntelController:Destroy()
-	for _, name in { "_calledOut", "_raided" } do
+	for _, name in { "_calledOut", "_raided", "_sent", "_mended" } do
 		if self[name] then
 			self[name]:Disconnect()
 			self[name] = nil

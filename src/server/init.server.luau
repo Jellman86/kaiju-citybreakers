@@ -18,6 +18,7 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local BroodService = require(script.Services.BroodService)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityCoreService = require(script.Services.CityCoreService)
+local CityHelpService = require(script.Services.CityHelpService)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local ClimbService = require(script.Services.ClimbService)
 local CombatService = require(script.Services.CombatService)
@@ -716,6 +717,19 @@ local raidService = RaidService.new(roundService, {
 		return broodService:Raid(places, player)
 	end,
 })
+-- What the cities do by themselves: for one or two commanders, and against a lone kaiju.
+local cityHelpService = CityHelpService.new({
+	roundService = roundService,
+	cityCoreService = cityCoreService,
+	turretService = turretService,
+	factoryService = factoryService,
+	isKaijuPlayed = function()
+		return kaijuService:GetKaijuPlayer() ~= nil
+	end,
+	getSoloLevel = function()
+		return if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else nil
+	end,
+})
 -- And these are worth going to first, because there is only one of each.
 local helperService = HelperService.new(roundService, {
 	getPack = function()
@@ -884,7 +898,15 @@ roundService:SetHooks({
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
 			kaijuService:AssignRolesForRound(Config.Round.SoloAiCityCount)
 		economyService:ResetForRound(defenders, kaijuPlayer)
-		local assignedCities = cityCoreService:ResetForRound(defenders, currentMap.id)
+		-- Total Destruction keeps its own numbers: the help there is units and crews.
+		local help = if GameMode.IsRuin()
+			then nil
+			else cityHelpService:For(#defenders, kaijuPlayer ~= nil)
+		local assignedCities = cityCoreService:ResetForRound(
+			defenders,
+			currentMap.id,
+			if help then help.Armour else nil
+		)
 		kaijuService:SetActiveCityCount(cityCoreService:GetActiveCityCount())
 		local isSoloAiCity = #defenders == 0
 		local taking = #defenders + (if kaijuPlayer then 1 else 0)
@@ -893,6 +915,7 @@ roundService:SetHooks({
 		kaijuService:SetHealthScale(
 			if soloPlayer and not kaijuPlayer
 				then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
+				elseif help then help.KaijuHealth
 				else 1
 		)
 		sendLairAhead()
@@ -941,6 +964,7 @@ roundService:SetHooks({
 			turretService:ActivateForAiDefence(isInPlay)
 			factoryService:ActivateForAiDefence(isInPlay)
 		end
+		cityHelpService:OpenFactories()
 		if currentVote then
 			VoteService.Settle(currentVote)
 		end
@@ -979,8 +1003,8 @@ roundService:SetHooks({
 		local wasKaiju = kaijuService:GetKaijuPlayer() == alone
 		local won = (winner == "Kaiju") == wasKaiju
 		local level = alone:GetAttribute(SoloTuning.Attribute)
-		soloNotice = SoloTuning.Notice(level, won)
-		alone:SetAttribute(SoloTuning.Attribute, SoloTuning.After(level, won))
+		soloNotice = SoloTuning.Notice(level, won, wasKaiju)
+		alone:SetAttribute(SoloTuning.Attribute, SoloTuning.After(level, won, wasKaiju))
 	end,
 	hasParticipants = hasParticipants,
 	getNotice = function()
@@ -1278,6 +1302,7 @@ wildService:Start()
 treasureService:Start()
 helperService:Start()
 raidService:Start()
+cityHelpService:Start()
 rampageService:Start()
 powerService:Start()
 twistService:Start()
@@ -1353,6 +1378,7 @@ game:BindToClose(function()
 	wildService:Stop()
 	treasureService:Stop()
 	helperService:Stop()
+	cityHelpService:Stop()
 	raidService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()

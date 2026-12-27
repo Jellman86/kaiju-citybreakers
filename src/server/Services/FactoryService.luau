@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
 local CombatService = require(script.Parent.CombatService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -76,8 +77,15 @@ local VEHICLE_RESET_SECONDS = 0.25
 
 type VehicleArchetype = "Tank" | "Helicopter"
 
--- `rides` is somebody who will take it out themselves.
-type Order = { unit: UnitContract.Definition, buyer: Player?, rides: boolean? }
+-- `rides` is somebody who will take it out themselves. Nobody paid for a `free` one, and a
+-- `sent` one is the city's own idea (CityHelp).
+type Order = {
+	unit: UnitContract.Definition,
+	buyer: Player?,
+	rides: boolean?,
+	free: boolean?,
+	sent: boolean?,
+}
 type Making = { order: Order, readyAt: number }
 
 type FactoryRecord = {
@@ -464,6 +472,10 @@ function FactoryService.new(
 	self._intelService = intelService
 	self._rateLimiter = RateLimiter.new()
 	self._nextFieldReportAt = 0
+	-- What the cities do for their commanders this round, and how many units more than usual
+	-- the ones the computer runs may have by now (CityHelpService).
+	self._help = nil :: CityHelp.Help?
+	self._extraRoom = 0
 	local shopFolder = Instance.new("Folder")
 	shopFolder.Name = UnitContract.ShopsName
 	shopFolder.Parent = ReplicatedStorage
@@ -936,6 +948,45 @@ function FactoryService:_transferVehicles(record: FactoryRecord, ownerTeam: stri
 	end
 end
 
+-- The commanders of its city have it now.
+function FactoryService:_take(record: FactoryRecord)
+	record.ownerTeam = FactoryContract.Team.Human
+	record.captureProgress = 0
+	record.captureTeam = FactoryContract.Team.Neutral
+	setAttributeIfChanged(record.model, FactoryContract.Attribute.OwnerTeam, record.ownerTeam)
+	setAttributeIfChanged(record.model, FactoryContract.Attribute.CaptureTeam, record.captureTeam)
+	setAttributeIfChanged(record.model, FactoryContract.Attribute.CaptureProgress, 0)
+	self:_setFactoryState(record, FactoryContract.State.Captured)
+	self:_captureNearbyTurrets(record, record.ownerTeam)
+	self:_transferVehicles(record, record.ownerTeam)
+end
+
+-- And for that they get a tank, which goes straight on the line.
+function FactoryService:_takeFor(record: FactoryRecord, captor: Player)
+	self:_take(record)
+	record.nextSpawnAt = os.clock() + 0.75
+	table.insert(record.orders, { unit = UnitContract.Units.Tank, buyer = captor, free = true })
+end
+
+-- For a commander who knows how it is done: the factory of their city, as if they had just
+-- stood in its yard. Nothing happens if somebody has it, or if it lies in ruins.
+function FactoryService:Grant(player: Player)
+	local cityId = player:GetAttribute("AssignedCityId")
+	if not PlayerRole.IsHuman(player) or type(cityId) ~= "string" or cityId == "" then
+		return
+	end
+	for _, record in self._factories do
+		if
+			record.cityId == cityId
+			and record.ownerTeam ~= FactoryContract.Team.Human
+			and record.state ~= FactoryContract.State.Destroyed
+		then
+			self:_takeFor(record, player)
+			self:_publishShop(record)
+		end
+	end
+end
+
 function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 	if
 		record.state == FactoryContract.State.Destroyed
@@ -985,20 +1036,7 @@ function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 		record.captureProgress = math.min(1, record.captureProgress + dt / record.captureSeconds)
 		self:_setFactoryState(record, FactoryContract.State.Capturing)
 		if record.captureProgress >= 1 then
-			record.ownerTeam = FactoryContract.Team.Human
-			record.captureProgress = 0
-			record.captureTeam = FactoryContract.Team.Neutral
-			setAttributeIfChanged(
-				record.model,
-				FactoryContract.Attribute.OwnerTeam,
-				record.ownerTeam
-			)
-			self:_setFactoryState(record, FactoryContract.State.Captured)
-			record.nextSpawnAt = os.clock() + 0.75
-			-- The first tank is already on the line.
-			table.insert(record.orders, { unit = UnitContract.Units.Tank, buyer = captor })
-			self:_captureNearbyTurrets(record, record.ownerTeam)
-			self:_transferVehicles(record, record.ownerTeam)
+			self:_takeFor(record, captor)
 		end
 	end
 	setAttributeIfChanged(record.model, FactoryContract.Attribute.CaptureTeam, record.captureTeam)
@@ -1147,6 +1185,12 @@ function FactoryService:_finish(record: FactoryRecord, now: number)
 	local vehicle = self:_spawnVehicle(record, order.unit, order.buyer)
 	self:_publishShop(record)
 	local buyer = order.buyer
+	if vehicle and order.sent and buyer and buyer.Parent then
+		buyer:SetAttribute(
+			CityHelp.SentAttribute,
+			CityHelp.Sent(order.unit.id, workspace:GetServerTimeNow())
+		)
+	end
 	if not vehicle or not order.rides or not buyer or not VehicleContract.IsOnFoot(buyer) then
 		return
 	end
@@ -1365,18 +1409,49 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 	self:_setTier(record, tier)
 	local units, scouts = self:_countUnits(record, "Scout")
 	local total = units - scouts
-	local capacity = AUTOMATIC_CAPACITY[tier]
+	local capacity = AUTOMATIC_CAPACITY[tier] + self._extraRoom
 	if now < record.nextSpawnAt or total >= capacity then
 		return
 	end
+	local secondsToNextTier = if tier < UnitContract.MaxTier
+		then math.max(0, tier * AUTOMATIC_TIER_SECONDS - elapsed)
+		else 0
+	local choice = self:_chooseUnit(record, total, capacity, 1, secondsToNextTier)
+	if choice == "Save" or choice == "None" then
+		-- Re-check shortly so the siege tank rolls out the moment tier 3 unlocks.
+		record.nextSpawnAt = now + 2
+		return
+	end
+	local unit = UnitContract.Get(choice)
+	if not unit then
+		record.nextSpawnAt = now + record.spawnInterval
+		return
+	end
+	-- Heavy siege tanks take a touch longer to roll out; light scouts deploy faster.
+	local cadenceScale = if choice == "SiegeTank"
+		then 1.25
+		elseif choice == "Scout" then 0.75
+		else 1.0
+	record.nextSpawnAt = now + record.spawnInterval * cadenceScale
+	table.insert(record.orders, { unit = unit })
+end
 
+-- What this city could do with most against what the kaiju is up to: a unit, or `Save` or
+-- `None`.
+function FactoryService:_chooseUnit(
+	record: FactoryRecord,
+	total: number,
+	capacity: number,
+	mostScouts: number,
+	secondsToNextTier: number
+): string
 	local counts: { [string]: number } = {}
 	local limits: { [string]: number } = {}
 	for _, unitId in UnitContract.Shelf do
 		local _, ofKind = self:_countUnits(record, unitId)
 		counts[unitId] = ofKind
 		local def = UnitContract.Get(unitId)
-		limits[unitId] = if unitId == "Scout" then 1 elseif def then def.limit else 1
+		limits[unitId] = if unitId == "Scout" then mostScouts elseif def then def.limit else 1
 	end
 
 	local lastSeen, spotted, kaijuVelocity = self._intelService:GetTracking()
@@ -1403,12 +1478,8 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 			end
 		end
 	end
-	local secondsToNextTier = if tier < UnitContract.MaxTier
-		then math.max(0, tier * AUTOMATIC_TIER_SECONDS - elapsed)
-		else 0
-
-	local choice = UnitTactics.DecideAiFactoryBuild({
-		tier = tier,
+	return UnitTactics.DecideAiFactoryBuild({
+		tier = record.tier,
 		totalUnits = total,
 		capacity = capacity,
 		counts = counts,
@@ -1425,24 +1496,51 @@ function FactoryService:_runAutomatically(record: FactoryRecord, now: number)
 		coreThreatDistance = Config.Factories.AiCoreThreatDistance,
 		saveWindowSeconds = Config.Factories.AiSaveWindowSeconds,
 	})
+end
 
-	if choice == "Save" or choice == "None" then
-		-- Re-check shortly so the siege tank rolls out the moment tier 3 unlocks.
-		record.nextSpawnAt = now + 2
+-- Which of a city's commanders gets what it sends: whoever has the fewest units.
+function FactoryService:_neediest(record: FactoryRecord): Player?
+	local best: Player?, fewest = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		if
+			PlayerRole.IsHuman(player)
+			and player:GetAttribute("AssignedCityId") == record.cityId
+		then
+			local own = 0
+			for _, vehicle in self._vehicles do
+				if vehicle.ownerUserId == player.UserId and vehicle.health > 0 then
+					own += 1
+				end
+			end
+			if own < fewest then
+				best, fewest = player, own
+			end
+		end
+	end
+	return best
+end
+
+-- The line has nothing to do, so the city builds its commander something for nothing. An
+-- order of theirs comes next, whatever is on the line.
+function FactoryService:_sendHelp(record: FactoryRecord, help: CityHelp.Help, now: number)
+	if now < record.nextSpawnAt + help.UnitSeconds then
 		return
 	end
-	local unit = UnitContract.Get(choice)
-	if not unit then
-		record.nextSpawnAt = now + record.spawnInterval
-		return
+	local total = self:_countUnits(record)
+	local capacity = UnitContract.Capacity[record.tier]
+	local player = if CityHelp.HasRoom(total, capacity) then self:_neediest(record) else nil
+	-- No scouts: they would take the place of something that can shoot.
+	local unit = if player
+		then UnitContract.Get(self:_chooseUnit(record, total, capacity, 0, 0))
+		else nil
+	if unit then
+		table.insert(record.orders, { unit = unit, buyer = player, free = true, sent = true })
+		self:_begin(record, now)
 	end
-	-- Heavy siege tanks take a touch longer to roll out; light scouts deploy faster.
-	local cadenceScale = if choice == "SiegeTank"
-		then 1.25
-		elseif choice == "Scout" then 0.75
-		else 1.0
-	record.nextSpawnAt = now + record.spawnInterval * cadenceScale
-	table.insert(record.orders, { unit = unit })
+end
+
+function FactoryService:SetHelp(help: CityHelp.Help?, extraRoom: number)
+	self._help, self._extraRoom = help, extraRoom
 end
 
 -- A commander who moves into a city the computer was running takes its factory on,
@@ -1482,8 +1580,12 @@ function FactoryService:_deploy(record: FactoryRecord, now: number)
 		if #record.orders > 0 then
 			self:_begin(record, now)
 		end
-	elseif #record.orders > 0 and now >= record.nextSpawnAt then
-		self:_begin(record, now)
+	elseif #record.orders > 0 then
+		if now >= record.nextSpawnAt then
+			self:_begin(record, now)
+		end
+	elseif self._help then
+		self:_sendHelp(record, self._help, now)
 	end
 end
 
@@ -1682,7 +1784,7 @@ function FactoryService:_refundOrders(record: FactoryRecord)
 		record.making = nil
 	end
 	for _, order in record.orders do
-		if order.buyer then
+		if order.buyer and not order.free then
 			self._economyService:AwardPoints(order.buyer, order.unit.cost)
 		end
 	end
@@ -3931,6 +4033,7 @@ function FactoryService:ClearRound()
 			player:SetAttribute(WeaponContract.OwnedPrefix .. weapon.id, nil)
 		end
 	end
+	self:SetHelp(nil, 0)
 	for _, record in self._factories do
 		self:_resetFactory(record)
 	end
@@ -3951,20 +4054,10 @@ function FactoryService:ActivateForAiDefence(isDefended: (cityId: string) -> boo
 				record.nextSpawnAt = os.clock() + 1.5
 			end
 		else
-			record.ownerTeam = FactoryContract.Team.Human
-			record.captureProgress = 0
-			record.captureTeam = FactoryContract.Team.Neutral
-			setAttributeIfChanged(
-				record.model,
-				FactoryContract.Attribute.OwnerTeam,
-				record.ownerTeam
-			)
-			self:_setFactoryState(record, FactoryContract.State.Captured)
+			self:_take(record)
 			record.automatic = true
 			record.automaticSince = os.clock()
 			record.nextSpawnAt = os.clock() + 1.5
-			self:_captureNearbyTurrets(record, record.ownerTeam)
-			self:_transferVehicles(record, record.ownerTeam)
 		end
 	end
 end
