@@ -17,6 +17,7 @@ local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
+local InView = require(script.Parent.Parent.InView)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -86,7 +87,15 @@ type Car = {
 	-- Time gone by since it last moved, and whose turn it is among the ones far away.
 	wait: number,
 	turn: number,
+	-- Down the street, or out of the picture.
 	isFar: boolean,
+	-- Where it was at the last look, and the lane it is in: made up again when it takes
+	-- another.
+	at: Vector3,
+	key: string,
+	keyStreet: WorldPlan.StreetPlan,
+	keyForward: boolean,
+	keyLane: number,
 }
 
 -- Driving through a junction, from one street's lane to the next one's.
@@ -124,6 +133,12 @@ local PANIC_RADIUS = 170
 -- Cars further off than this take turns to move.
 local FAR_CAR = 260
 local FAR_CAR_TURNS = 3
+-- Nearer than this the shadow of a car behind the camera may still be in the picture.
+local UNSEEN_CAR = 60
+-- Further than this from it, a vehicle never touches a car.
+local CAR_REACH = 40
+-- No tree is so wide that it hides anything this far to the side of it.
+local WIDEST_TREE = 90
 local PANIC_SPEED = 2.1
 -- Studs a second at which a vehicle sends a car flying instead of pushing it aside.
 local RAM_SPEED = 30
@@ -930,7 +945,8 @@ function CityDecorController:_scan(cameraPosition: Vector3)
 	local quality = self._visuals:GetQuality()
 	local total = #self._chunks
 	self._scanIndex = math.min(self._scanIndex, math.max(total, 1))
-	for _ = 1, math.min(130, total) do
+	-- With nothing left to build it can take its time to find the next thing.
+	for _ = 1, math.min(if #self._queue > 0 then 130 else 65, total) do
 		local chunk = self._chunks[self._scanIndex]
 		self._scanIndex = self._scanIndex % total + 1
 		local distance = math.max(0, (chunk.center - cameraPosition).Magnitude - chunk.reach)
@@ -987,6 +1003,10 @@ function CityDecorController:_fadeStep(camera: Camera)
 	local blocking = {} :: { [BasePart]: boolean }
 	if length > 4 and length < LONGEST_VIEW then
 		local along = toFocus / length
+		-- The same line seen from above.
+		local onGround = toFocus * Vector3.new(1, 0, 1)
+		local flatLength = onGround.Magnitude
+		local flat = if flatLength > 0.01 then onGround / flatLength else Vector3.zero
 		for chunk in self._active do
 			if
 				#chunk.props == 0
@@ -997,6 +1017,12 @@ function CityDecorController:_fadeStep(camera: Camera)
 			end
 			for _, prop in chunk.props do
 				if (prop.kind ~= "Tree" and prop.kind ~= "Reef") or prop.crushed then
+					continue
+				end
+				-- Most of them are nowhere near, and need not be asked how big they are.
+				local aside = (prop.position - eye) * Vector3.new(1, 0, 1)
+				local beside = math.clamp(aside:Dot(flat), 0, flatLength)
+				if (aside - flat * beside).Magnitude > WIDEST_TREE then
 					continue
 				end
 				local tree = prop.parts[1]
@@ -1019,7 +1045,9 @@ function CityDecorController:_fadeStep(camera: Camera)
 		end
 	end
 	for tree in blocking do
-		tree.LocalTransparencyModifier = 0.82
+		if not self._faded[tree] then
+			tree.LocalTransparencyModifier = 0.82
+		end
 	end
 	self._faded = blocking
 end
@@ -1746,15 +1774,36 @@ local function laneKey(street: WorldPlan.StreetPlan, forward: boolean, lane: num
 	return `{street.cityId}:{street.fromKey}:{street.toKey}:{forward}:{lane > 8}`
 end
 
+local function keyOf(car: Car): string
+	if car.keyStreet ~= car.street or car.keyForward ~= car.forward or car.keyLane ~= car.lane then
+		car.keyStreet, car.keyForward, car.keyLane = car.street, car.forward, car.lane
+		car.key = laneKey(car.street, car.forward, car.lane)
+	end
+	return car.key
+end
+
+-- A street stays where it is, and every car on it asks in every frame.
+type Line = { there: CFrame, back: CFrame, length: number }
+local lines = setmetatable({}, { __mode = "k" }) :: { [WorldPlan.StreetPlan]: Line }
+local function lineOf(street: WorldPlan.StreetPlan): Line
+	local line = lines[street]
+	if not line then
+		local middle, length = RoadKit.StreetFrame(street)
+		line = { there = middle, back = middle * CFrame.Angles(0, math.pi, 0), length = length }
+		lines[street] = line
+	end
+	return line
+end
+
 local function lanePoint(
 	street: WorldPlan.StreetPlan,
 	forward: boolean,
 	lane: number,
 	travelled: number
 ): (Vector3, Vector3)
-	local middle, length = RoadKit.StreetFrame(street)
-	local frame = (if forward then middle else middle * CFrame.Angles(0, math.pi, 0))
-		* CFrame.new(lane, 0.26, length / 2 - travelled)
+	local line = lineOf(street)
+	local frame = (if forward then line.there else line.back)
+		* CFrame.new(lane, 0.26, line.length / 2 - travelled)
 	return frame.Position, frame.LookVector
 end
 
@@ -1763,7 +1812,7 @@ function CityDecorController:_isLaneFree(key: string, at: number, length: number
 	for _, car in self._cars do
 		if
 			not car.wrecked
-			and laneKey(car.street, car.forward, car.lane) == key
+			and keyOf(car) == key
 			and math.abs(car.travelled - at) < (car.length + length) / 2 + BUMPER_GAP
 		then
 			return false
@@ -1829,6 +1878,11 @@ function CityDecorController:_spawnCar()
 		wait = 0,
 		turn = math.random(0, FAR_CAR_TURNS - 1),
 		isFar = false,
+		at = position,
+		key = laneKey(street, forward, lane),
+		keyStreet = street,
+		keyForward = forward,
+		keyLane = lane,
 	})
 end
 
@@ -1885,7 +1939,8 @@ function CityDecorController:_vehicleStep(cameraPosition: Vector3)
 		end
 		local velocity = (position - previous) / since * Vector3.new(1, 0, 1)
 		for _, car in self._cars do
-			local shove = if car.wrecked then nil else getShove(car.part, position)
+			local isNear = not car.wrecked and (car.at - position).Magnitude < CAR_REACH
+			local shove = if isNear then getShove(car.part, position) else nil
 			local way, force = nil, 0
 			if shove then
 				way, force = getRam(car.part, position, velocity)
@@ -1923,6 +1978,9 @@ function CityDecorController:_vehicleStep(cameraPosition: Vector3)
 					continue
 				end
 				if prop.kind == "Car" then
+					if (prop.position - position).Magnitude > CAR_REACH then
+						continue
+					end
 					local part = prop.parts[1]
 					local shove = getShove(part, position)
 					local way, force = nil, 0
@@ -2010,28 +2068,32 @@ function CityDecorController:_enterJunction(car: Car, now: number): boolean
 	return true
 end
 
-function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
+function CityDecorController:_trafficStep(dt: number, view: InView.View)
 	if #self._cars < math.floor(MAXIMUM_CARS * self._visuals:GetQuality()) then
 		self:_spawnCar()
 	end
 	local now = os.clock()
 	self._trafficTurn = (self._trafficTurn + 1) % FAR_CAR_TURNS
 	local kaiju = KaijuLocator.Character()
-	local threat = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil
+	local root = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil
+	local threat = if root and root:IsA("BasePart") then root.Position else nil
 	local parts = {} :: { BasePart }
 	local frames = {} :: { CFrame }
 	local lanes = {} :: { [string]: { Car } }
 	for index = #self._cars, 1, -1 do
 		local car = self._cars[index]
-		local distance = (car.part.Position - cameraPosition).Magnitude
+		car.at = car.part.Position
+		local offset = car.at - view.eye
+		local distance = offset.Magnitude
 		car.isFar = distance > FAR_CAR
+			or (distance > UNSEEN_CAR and not InView.Sees(view, offset, car.length))
 		if distance > 620 and car.travelled > 5 then
 			car.part:Destroy()
 			table.remove(self._cars, index)
 			continue
 		end
 		if not car.wrecked then
-			local key = laneKey(car.street, car.forward, car.lane)
+			local key = keyOf(car)
 			local lane = lanes[key]
 			if lane then
 				table.insert(lane, car)
@@ -2063,14 +2125,14 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 			car.wait = 0
 			local street = car.street
 			local speed = car.speed
-			if threat and threat:IsA("BasePart") then
+			local length = lineOf(street).length
+			if threat then
 				-- Nobody drives calmly past a kaiju: turn round, then put a foot down.
-				local offset = (car.part.Position - threat.Position) * Vector3.new(1, 0, 1)
+				local offset = (car.at - threat) * Vector3.new(1, 0, 1)
 				if offset.Magnitude < PANIC_RADIUS then
 					speed *= PANIC_SPEED
 					local heading = (street.to - street.from) * (if car.forward then 1 else -1)
-					local _, stretch = RoadKit.StreetFrame(street)
-					local across = math.max(0, stretch - car.travelled)
+					local across = math.max(0, length - car.travelled)
 					if
 						not car.crossing
 						and heading:Dot(offset) < 0
@@ -2089,7 +2151,6 @@ function CityDecorController:_trafficStep(dt: number, cameraPosition: Vector3)
 					end
 				end
 			end
-			local _, length = RoadKit.StreetFrame(street)
 			local limit = speed
 			if car.crossing then
 				limit = math.min(limit, JUNCTION_SPEED * (speed / car.speed))
@@ -2453,7 +2514,7 @@ function CityDecorController:_step(dt: number, camera: Camera)
 	local position = camera.CFrame.Position
 	self:_scan(position)
 	self:_drain()
-	self:_trafficStep(dt, position)
+	self:_trafficStep(dt, InView.Of(camera))
 	self:_fallStep(dt)
 	self:_washStep(dt)
 	LooseCars.Step(dt)
