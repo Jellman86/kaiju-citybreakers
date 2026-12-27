@@ -197,7 +197,7 @@ EconomyContract.Evolutions = table.freeze({
 		branch = "Juggernaut",
 		title = "Core Feast",
 		description = "Beat a city to heal and grow tougher",
-		stat = "+400 HEALTH",
+		stat = "+800 HEALTH",
 	}),
 	table.freeze({
 		id = "jug_second_wind",

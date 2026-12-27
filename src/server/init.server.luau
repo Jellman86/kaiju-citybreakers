@@ -240,7 +240,7 @@ cityCoreService = CityCoreService.new(function(_cityId, killerPlayer)
 		local feast = economyService:HasEvolution(KaijuGrowth.Core)
 		kaijuService:HealKaiju(
 			if feast then 0.35 else Config.Round.KaijuCoreKillHealFraction,
-			if feast then 800 else 0
+			if feast then KaijuGrowth.CoreHealth else 0
 		)
 	end
 	roundService:RecordCoreDestroyed(killerPlayer)
