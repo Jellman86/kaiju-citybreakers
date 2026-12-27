@@ -294,6 +294,13 @@ task.spawn(function()
 	end
 end)
 
+-- What a player does to the kaiju helps whoever it has in its fist.
+local function freeWithDamage(player: Player?, damage: number)
+	if grabService and player then
+		grabService:NoteHurt(player, damage)
+	end
+end
+
 -- The kaiju's young go for whatever hurt it: a vehicle, a gun with somebody in it,
 -- or a commander on foot.
 local function provokePack(player: Player?, vehicleId: string?)
@@ -431,6 +438,10 @@ factoryService:SetCallbacks({
 	onKaijuDamaged = function(player, damage, vehicleId, pointShare)
 		roundService:RecordKaijuDamage(player, damage)
 		economyService:AwardPoints(player, damagePoints(damage, pointShare))
+		-- Without a share, whoever it was is in there.
+		if not pointShare then
+			freeWithDamage(player, damage)
+		end
 		provokePack(nil, vehicleId)
 		if aiKaijuService then
 			aiKaijuService:RecordVehicleDamage(vehicleId, damage)
@@ -479,6 +490,7 @@ turretService:SetCallbacks({
 			roundService:RecordKaijuDamage(owner, damage)
 			-- A gun that fires by itself is not the doing of whoever built it.
 			if byHand or not VehicleContract.IsOnFoot(owner) then
+				freeWithDamage(owner, damage)
 				provokePack(owner)
 			end
 		end
@@ -548,6 +560,7 @@ combatService = CombatService.new(
 		if aiKaijuService then
 			aiKaijuService:RecordPlayerDamage(attacker, amount, "Blaster")
 		end
+		freeWithDamage(attacker, amount)
 		provokePack(attacker)
 	end,
 	function(evolutionId)
@@ -566,6 +579,7 @@ local airstrikeService = AirstrikeService.new(
 		if aiKaijuService then
 			aiKaijuService:RecordPlayerDamage(player, amount, "Airstrike")
 		end
+		freeWithDamage(player, amount)
 	end,
 	function(player)
 		-- The computer's kaiju looks for whoever is pointing a laser at it.

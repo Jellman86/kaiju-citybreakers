@@ -432,7 +432,7 @@ function GrabController:Start()
 			self:_look()
 		end
 	end)
-	-- The kaiju's own player hears that somebody got out of its hand.
+	-- The kaiju's own player hears why its hand is empty.
 	self._abilityResultRemote.OnClientEvent:Connect(function(result: any)
 		if
 			type(result) == "table"
@@ -440,7 +440,11 @@ function GrabController:Start()
 			and result.abilityId == "grabDrop"
 			and (result.weapon == "Freed" or result.weapon == "Wriggled")
 		then
-			self._intel:Grabbed(nil)
+			if result.hitCount == 0 then
+				self._intel:LostGrip()
+			else
+				self._intel:Grabbed(nil)
+			end
 		end
 	end)
 end

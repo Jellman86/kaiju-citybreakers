@@ -159,6 +159,10 @@ test("a hold ends by itself with a throw, and not a moment before", function()
 	assert(GrabRules.Ends(hold({ heldFor = GrabRules.HoldSeconds - 0.01 })) == nil)
 	assert(GrabRules.Ends(hold({ heldFor = GrabRules.HoldSeconds })) == "Thrown")
 	assert(GrabRules.Ends(hold({ heldFor = 1.5, holdFor = GrabRules.AiHoldSeconds })) == "Thrown")
+	-- What has nobody in it can be carried somewhere first.
+	assert(GrabRules.HoldFor(true) == GrabRules.HoldSeconds)
+	assert(GrabRules.HoldFor(false) == GrabRules.EmptyHoldSeconds)
+	assert(GrabRules.EmptyHoldSeconds > GrabRules.HoldSeconds)
 end)
 
 test("the others can shoot somebody free, and they can wriggle out", function()

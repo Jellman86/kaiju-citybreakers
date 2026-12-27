@@ -151,8 +151,8 @@ EconomyContract.Evolutions = table.freeze({
 		id = "siege_arm",
 		branch = "Siege",
 		title = "Strong Arm",
-		description = "Cars you throw go off like bombs",
-		stat = "HUGE CAR BOMBS",
+		description = "Everything you throw goes off like a bomb",
+		stat = "HUGE EXPLOSIONS",
 	}),
 	table.freeze({
 		id = "siege_chain",

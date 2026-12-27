@@ -2492,7 +2492,7 @@ function CombatService:_performGrabThing(player: Player, sequence: number, id: a
 		return
 	end
 	if thing.kind ~= GrabRules.Kind.Building then
-		reason = self._grabService:Take(player, character, thing, GrabRules.HoldSeconds)
+		reason = self._grabService:Take(player, character, thing, GrabRules.HoldFor(thing.crewed))
 		if reason then
 			self:_refuse(player, "grab", sequence, reason)
 		else
@@ -2517,7 +2517,7 @@ function CombatService:_performGrabThing(player: Player, sequence: number, id: a
 		effectOrigin = thing.position,
 		weapon = GrabRules.Rubble,
 	})
-	task.delay(GrabRules.HoldSeconds, function()
+	task.delay(GrabRules.EmptyHoldSeconds, function()
 		if self._carried[character] == carried and player.Parent == Players then
 			self:_performThrow(player, sequence, nil)
 		end

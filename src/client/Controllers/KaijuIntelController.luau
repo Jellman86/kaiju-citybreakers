@@ -653,6 +653,11 @@ function KaijuIntelController:Grabbed(name: string?)
 	end
 end
 
+-- A tank with nobody in it, shot out of its hand.
+function KaijuIntelController:LostGrip()
+	self:_say("SHOT OUT OF YOUR HAND!", AMBER, RANK.Teammate)
+end
+
 -- Somebody pulls the trigger in a vehicle that has none.
 function KaijuIntelController:Unarmed()
 	self:_say("THIS ONE HAS NO GUNS. BUY ONE AT YOUR FACTORY", AMBER, RANK.Sighting)

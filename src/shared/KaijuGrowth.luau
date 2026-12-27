@@ -37,7 +37,7 @@ KaijuGrowth.Crack = table.freeze({
 KaijuGrowth.PulseSeconds = 3.5
 KaijuGrowth.PulseRange = 170
 KaijuGrowth.PulseDamage = 45
--- Strong Arm: what a thrown car does, as so many times what it usually does.
+-- Strong Arm: what anything thrown does, as so many times what it usually does.
 KaijuGrowth.StrongArm = table.freeze({ splash = 1.9, damage = 1.8, structures = 7, wait = 0.5 })
 -- Chain Reaction: a building that comes down goes off a moment later. What it brings down
 -- with it goes off as well, and there it ends. None of that is food, or it would be an

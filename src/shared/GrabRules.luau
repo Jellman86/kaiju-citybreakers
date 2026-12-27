@@ -54,8 +54,10 @@ GrabRules.RoofHeight = 12
 -- How far round the kaiju to look for anything at all.
 GrabRules.LookRadius = 150
 
--- From picking something up to it leaving the hand by itself.
+-- From picking somebody up to them leaving the hand by itself, and the same for what has
+-- nobody in it: long enough to carry it to somewhere worth throwing it at.
 GrabRules.HoldSeconds = 3
+GrabRules.EmptyHoldSeconds = 8
 -- Between two times for the same commander or vehicle, from when it was let go.
 GrabRules.RestSeconds = 20
 -- And for somebody who has only just arrived.
@@ -64,7 +66,9 @@ GrabRules.NewSeconds = 5
 GrabRules.BigCooldownSeconds = 8
 
 -- Getting out. Three people with the gun everybody starts with do this much in about two
--- and a half seconds. One person has to hit the fist, or a weak spot.
+-- and a half seconds. One person has to hit the fist, or a weak spot. Guns that fire by
+-- themselves free nobody: a city has so many that a kaiju could not hold on to anything
+-- in one.
 GrabRules.FreeDamage = 120
 GrabRules.WrigglePresses = 8
 -- Presses closer together than a thumb can manage are counted as one.
@@ -207,12 +211,17 @@ function GrabRules.Cooldown(kind: string, crewed: boolean?): number
 		else CarryRules.CooldownSeconds
 end
 
+function GrabRules.HoldFor(crewed: boolean?): number
+	return if crewed then GrabRules.HoldSeconds else GrabRules.EmptyHoldSeconds
+end
+
 export type HoldFacts = {
 	-- The round is on, and the kaiju stands there with the same body it took this with.
 	kaijuFit: boolean,
 	-- What it holds is still there, and whoever was in it still is.
 	thingFit: boolean,
-	-- Damage done to the kaiju since, and whether anybody hit the fist or a weak spot.
+	-- Damage that players have done to the kaiju since, and whether anybody hit the fist
+	-- or a weak spot.
 	hurt: number,
 	struck: boolean,
 	wriggles: number,

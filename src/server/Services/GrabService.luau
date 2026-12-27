@@ -41,7 +41,6 @@ type Hold = {
 	clearance: number,
 	takenAt: number,
 	holdFor: number,
-	health: number,
 	hurt: number,
 	struck: boolean,
 	wriggles: number,
@@ -209,7 +208,6 @@ function GrabService:Take(
 		clearance = heightOf(model, thing.position),
 		takenAt = clock,
 		holdFor = seconds,
-		health = humanoid.Health,
 		hurt = 0,
 		struck = false,
 		wriggles = 0,
@@ -309,9 +307,6 @@ function GrabService:_isFit(hold: Hold): boolean
 end
 
 function GrabService:_stepHold(hold: Hold, clock: number)
-	local health = hold.humanoid.Health
-	hold.hurt += math.max(0, hold.health - health)
-	hold.health = health
 	local heldFor = clock - hold.takenAt
 	local ends = GrabRules.Ends({
 		kaijuFit = self:_isFit(hold),
@@ -489,7 +484,7 @@ function GrabService:_letGo(hold: Hold, how: string)
 	if not isThrown then
 		self._combatService:Tell(hold.player, {
 			abilityId = "grabDrop",
-			hitCount = 0,
+			hitCount = if victim then 1 else 0,
 			effectOrigin = model:GetPivot().Position,
 			weapon = how,
 		})
@@ -693,6 +688,15 @@ function GrabService:ReleasePlayer(player: Player)
 	for _, hold in table.clone(self._holds) do
 		if hold.thing.player == player or hold.player == player then
 			self:_letGo(hold, "Over")
+		end
+	end
+end
+
+-- A player has hurt the kaiju, by hand or at the wheel.
+function GrabService:NoteHurt(player: Player, damage: number)
+	for _, hold in self._holds do
+		if hold.thing.player ~= player then
+			hold.hurt += math.max(0, damage)
 		end
 	end
 end
