@@ -263,7 +263,7 @@ function ChallengeRules.Say(
 	power: string
 ): (string, string)
 	if goal == "Cars" then
-		return `THROW {target} CARS`, "Pick one up, aim and throw. It has to hit something!"
+		return `THROW {target} THINGS`, "Pick one up, aim and throw. It has to hit something!"
 	elseif goal == "Guns" then
 		return `SMASH {target} GUNS`, "Any guns will do. They started it."
 	elseif goal == "Untouched" then

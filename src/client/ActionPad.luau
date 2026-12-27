@@ -59,6 +59,8 @@ type Entry = {
 	held: boolean,
 	hidden: boolean,
 	enabled: boolean,
+	-- The picture on the button, once it has been given another than its own.
+	icon: string?,
 	-- Where a stick is, when it is one Roblox would otherwise keep to itself.
 	stick: Vector2?,
 }
@@ -88,7 +90,8 @@ local ActionPad = {}
 ActionPad.__index = ActionPad
 
 -- Higher wins a button that two open pads both want.
-ActionPad.Priority = table.freeze({ OnFoot = 1200, Menu = 1300, Seat = 1500, Placing = 1600 })
+ActionPad.Priority =
+	table.freeze({ OnFoot = 1200, Menu = 1300, Seat = 1500, Placing = 1600, Held = 1700 })
 ActionPad.Color = table.freeze({
 	Fire = Color3.fromRGB(230, 105, 59),
 	Move = Color3.fromRGB(52, 145, 230),
@@ -320,6 +323,7 @@ function ActionPad.Open(name: string, priority: number, actions: { Action })
 			held = false,
 			hidden = false,
 			enabled = true,
+			icon = nil,
 			stick = nil,
 		}
 		local function bind(key: Enum.KeyCode)
@@ -469,6 +473,17 @@ function ActionPad.SetLabel(self: Pad, id: string, label: string)
 			write(entry.button, label)
 		end
 		announce()
+	end
+end
+
+-- For a button that does the same to different things.
+function ActionPad.SetIcon(self: Pad, id: string, icon: string)
+	local entry = self._byId[id]
+	if entry and entry.icon ~= icon then
+		entry.icon = icon
+		if entry.drawn and entry.drawn.icon then
+			Look.SetIcon(entry.drawn.icon, icon)
+		end
 	end
 end
 

@@ -637,6 +637,15 @@ function KaijuIntelController:Rampage()
 	Sfx.Play("Alarm")
 end
 
+-- It has picked up another commander. With no name, somebody got out of its hand.
+function KaijuIntelController:Grabbed(name: string?)
+	if name then
+		self:_say(`{string.upper(name)} IS GRABBED! SHOOT ITS FIST!`, RED, RANK.Teammate)
+	else
+		self:_say("THEY GOT AWAY!", AMBER, RANK.Teammate)
+	end
+end
+
 -- Somebody pulls the trigger in a vehicle that has none.
 function KaijuIntelController:Unarmed()
 	self:_say("THIS ONE HAS NO GUNS. BUY ONE AT YOUR FACTORY", AMBER, RANK.Sighting)

@@ -13,6 +13,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local Driving = require(script.Parent.Parent.Driving)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -459,8 +461,11 @@ function CameraController:_followVehicleTurn(deltaTime: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
+	local ridden = seat and seat:FindFirstAncestorOfClass("Model")
 	if
 		not seat
+		-- A kaiju is turning it, or it is going head over heels.
+		or (ridden ~= nil and GrabTarget.IsTaken(ridden))
 		or (mode ~= "Tank" and mode ~= "Mobility")
 		or (mode == "Tank" and not Driving.TurnsWithWheel())
 		or (
@@ -676,6 +681,11 @@ function CameraController:_updateCamera()
 	local seatedModel = seatPart and seatPart:FindFirstAncestorOfClass("Model")
 	if seatedModel then
 		table.insert(cameraFilter, seatedModel)
+		-- Nor whoever is holding it, or there is nothing to see but the inside of a hand.
+		local holder = GrabVisual.HolderOf(seatedModel)
+		if holder then
+			table.insert(cameraFilter, holder)
+		end
 	end
 	if turret then
 		table.insert(cameraFilter, turret)

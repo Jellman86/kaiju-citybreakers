@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
@@ -20,6 +21,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuFall = require(script.Parent.Parent.Effects.KaijuFall)
@@ -29,6 +33,7 @@ local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local LiftVisual = require(script.Parent.Parent.Effects.LiftVisual)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -49,7 +54,12 @@ export type Ability = {
 	length: number,
 	-- Why it cannot be used, other than still recovering.
 	problem: string?,
+	-- Its picture, where that depends on what is in front of it.
+	icon: string?,
 }
+-- What the hand would close on: a parked car, which only this device can see, or
+-- something the server knows as well.
+type Catch = { kind: GrabRules.Kind, car: BasePart?, thing: GrabTarget.Thing? }
 
 local KEY = Enum.KeyCode
 -- Slow enough to leave the server room for the shots fired meanwhile.
@@ -86,13 +96,6 @@ local function cooldownOf(id: string): number
 			then combat.BarrageCooldownSeconds
 			elseif kind.special == "Leap" then MoonRules.LeapCooldown
 			else combat.BeamCooldownSeconds
-	elseif id == "car" then
-		return CarryRules.CooldownSeconds
-			* (
-				if KaijuGrowth.Has(player.Character, KaijuGrowth.Arm)
-					then KaijuGrowth.StrongArm.wait
-					else 1
-			)
 	elseif id == "power" then
 		return if kind.power == "Quake"
 			then combat.QuakeCooldownSeconds
@@ -114,6 +117,7 @@ local SLOTS: { [string]: string } = {
 	power = "power",
 	brood = "brood",
 	carGrab = "car",
+	grab = "car",
 }
 
 function CombatController.new(
@@ -135,10 +139,13 @@ function CombatController.new(
 	self._beamFiresAt = 0
 	self._beamRumble = 0
 	self._beamSentAt = 0
-	-- The car in its hands, the one it could pick up, and what marks that one.
+	-- What is in its hand, what it could pick up, and what marks that. How long the hand
+	-- rests depends on what was in it.
 	self._carriedAt = nil :: number?
 	self._carSequence = 0
-	self._carInReach = nil :: BasePart?
+	self._carWait = CarryRules.CooldownSeconds
+	self._catch = nil :: Catch?
+	self._shownCatch = nil :: string?
 	self._carMark = nil :: Highlight?
 	self._carClock = 0
 	self._guideUntil = -math.huge
@@ -168,8 +175,16 @@ function CombatController:_nextSequence(): number
 	return self._sequence
 end
 
+function CombatController:_cooldown(id: string): number
+	if id ~= "car" then
+		return cooldownOf(id)
+	end
+	local isStrong = KaijuGrowth.Has(player.Character, KaijuGrowth.Arm)
+	return self._carWait * (if isStrong then KaijuGrowth.StrongArm.wait else 1)
+end
+
 function CombatController:_remaining(id: string): number
-	return math.max(0, cooldownOf(id) - (os.clock() - (self._usedAt[id] or -math.huge)))
+	return math.max(0, self:_cooldown(id) - (os.clock() - (self._usedAt[id] or -math.huge)))
 end
 
 -- Marks an attack as used. False while it is recovering, or while the body is
@@ -881,7 +896,7 @@ function CombatController:_callBrood()
 	end
 end
 
--- Cars -----------------------------------------------------------------------
+-- Picking up and throwing ------------------------------------------------------
 
 function CombatController:_feet(): Vector3?
 	local character = player.Character
@@ -907,22 +922,52 @@ function CombatController:_letGo()
 	end
 end
 
--- Looks for a car to pick up, and marks it so everybody can see which one.
+-- The best thing in reach: somebody or something real before a car that is no nearer,
+-- and a lump out of the building in front when there is nothing else.
+function CombatController:_findCatch(character: Model, feet: Vector3, look: Vector3): Catch?
+	local thing, score = GrabTarget.Best(character, look, workspace:GetServerTimeNow())
+	local car: BasePart? = self._cityDecorController:FindCar(feet, look)
+	local carScore = if car then CarryRules.Score(feet, look, car.Position) else nil
+	if car and carScore and carScore < score then
+		return { kind = GrabRules.Kind.Car, car = car }
+	elseif thing then
+		return { kind = thing.kind, thing = thing }
+	end
+	local building = GrabTarget.Building(character, look)
+	return if building then { kind = building.kind, thing = building } else nil
+end
+
+-- Looks for something to pick up, and marks it so the player can see which. A building
+-- is right in front and is said by the button.
 function CombatController:_lookForCar()
 	local feet = self:_feet()
 	local camera = workspace.CurrentCamera
-	local car: BasePart? = nil
+	local character = player.Character
+	local catch: Catch? = nil
 	if
 		feet
 		and camera
+		and character
 		and not self._carriedAt
 		and self._beamSequence == nil
 		and self:_remaining("car") <= 0
 	then
-		car = self._cityDecorController:FindCar(feet, camera.CFrame.LookVector)
+		catch = self:_findCatch(character, feet, camera.CFrame.LookVector)
 	end
-	self._carInReach = car
-	player:SetAttribute(CarryRules.NearAttribute, car ~= nil or self._carriedAt ~= nil)
+	self._catch = catch
+	if catch then
+		-- What the button goes on saying while the hand rests.
+		self._shownCatch = catch.kind
+	end
+	-- The guide only teaches cars.
+	player:SetAttribute(
+		CarryRules.NearAttribute,
+		(catch ~= nil and catch.car ~= nil) or self._carriedAt ~= nil
+	)
+	local car: Instance? = nil
+	if catch and catch.kind ~= GrabRules.Kind.Building then
+		car = catch.car or (if catch.thing then catch.thing.model else nil)
+	end
 	local mark = self._carMark
 	if car and not mark then
 		mark = Instance.new("Highlight")
@@ -946,7 +991,8 @@ end
 function CombatController:_forgetCar()
 	player:SetAttribute(CarryRules.NearAttribute, nil)
 	self._carriedAt = nil
-	self._carInReach = nil
+	self._catch = nil
+	self._shownCatch = nil
 	if self._carMark then
 		self._carMark:Destroy()
 		self._carMark = nil
@@ -962,10 +1008,20 @@ function CombatController:_car()
 		return
 	end
 	local character = player.Character
-	local car = self._carInReach
-	if not character or not car or not car.Parent or not self:_use("car") then
+	local catch: Catch? = self._catch
+	if not character or not catch then
 		return
 	end
+	local thing = catch.thing
+	if thing then
+		self:_grab(character, thing)
+		return
+	end
+	local car = catch.car
+	if not car or not car.Parent or not self:_use("car") then
+		return
+	end
+	self._carWait = CarryRules.CooldownSeconds
 	local kind, frame = car.Name, car.CFrame
 	local sequence = self:_nextSequence()
 	self._predictedSmash = nil
@@ -982,6 +1038,44 @@ function CombatController:_car()
 	CarryVisual.Lift(character, kind, frame)
 	self._poser:Play(character, "Grab")
 	self:_lookForCar()
+end
+
+-- Something the server knows about. It is only told which, and decides.
+function CombatController:_grab(character: Model, thing: GrabTarget.Thing)
+	if not thing.model.Parent or not self:_use("car") then
+		return
+	end
+	self._carWait = GrabRules.Cooldown(thing.kind, thing.crewed)
+	local sequence = self:_nextSequence()
+	self._predictedSmash = nil
+	self._carSequence = sequence
+	self._carriedAt = os.clock()
+	self._abilityRequestRemote:FireServer({
+		abilityId = "grab",
+		sequence = sequence,
+		id = thing.id,
+	})
+	self:_plant(CarryRules.LiftSeconds * 0.8)
+	if thing.kind == GrabRules.Kind.Building then
+		CarryVisual.Lift(character, GrabRules.Rubble, CFrame.new(thing.position))
+	else
+		-- It leaves the ground when the server says so (GrabVisual).
+		GrabVisual.Take(thing.position)
+	end
+	self._poser:Play(character, "Grab")
+	self:_lookForCar()
+end
+
+-- The hand has opened by itself, because its time was up.
+function CombatController:_threwByItself()
+	if not self._carriedAt then
+		return
+	end
+	self._carriedAt = nil
+	self._usedAt.smash = os.clock()
+	if player.Character then
+		self._poser:Play(player.Character, "Hurl")
+	end
 end
 
 function CombatController:_throwCar()
@@ -1008,9 +1102,15 @@ function CombatController:_throwCar()
 	CameraShake.Add(0.2)
 end
 
+-- The name and the picture of what the button would take, or has in its hand.
+function CombatController:_catchLook(): ActionLook.Catch
+	return ActionLook.Catch(self._shownCatch, MapRoster.InPlay().id)
+end
+
 -- Every attack this kaiju has, for whoever draws them.
 function CombatController:GetAbilities(): { Ability }
 	local kind = activeKind()
+	local held = self:_catchLook()
 	local list = {} :: { Ability }
 	for _, entry in
 		{
@@ -1019,7 +1119,7 @@ function CombatController:GetAbilities(): { Ability }
 			{ "special", kind.specialLabel },
 			{ "power", kind.powerLabel },
 			{ "brood", kind.broodLabel },
-			{ "car", if self:_isCarrying() then "THROW" else "GRAB CAR" },
+			{ "car", if self:_isCarrying() then "THROW" else held.label },
 		}
 	do
 		local id = entry[1]
@@ -1030,18 +1130,15 @@ function CombatController:GetAbilities(): { Ability }
 			wait = if id == "smash" or (id == "car" and self:_isCarrying())
 				then 0
 				else self:_remaining(id),
-			length = cooldownOf(id),
+			length = self:_cooldown(id),
+			icon = if id == "car" then held.icon else nil,
 			problem = if id == "brood"
 				then BroodContract.Problem(
 					number(BroodContract.PlayerAttribute.Energy),
 					number(BroodContract.PlayerAttribute.Alive),
 					KaijuGrowth.Has(player.Character, KaijuGrowth.Leader)
 				)
-				elseif
-					id == "car"
-					and not self:_isCarrying()
-					and not self._carInReach
-				then "NONE NEAR"
+				elseif id == "car" and not self:_isCarrying() and not self._catch then "NONE NEAR"
 				elseif id == "special" and kind.special == "Leap" and isCabled() then "CABLED"
 				else nil,
 		})
@@ -1070,11 +1167,10 @@ function CombatController:_step(dt: number)
 		self._carClock = 0
 		self:_lookForCar()
 	end
-	pad:SetLabel("car", if self:_isCarrying() then "THROW" else "GRAB CAR")
-	pad:SetEnabled(
-		"car",
-		self:_isCarrying() or self._carInReach ~= nil or self:_remaining("car") > 0
-	)
+	local held = self:_catchLook()
+	pad:SetLabel("car", if self:_isCarrying() then "THROW" else held.label)
+	pad:SetIcon("car", held.icon)
+	pad:SetEnabled("car", self:_isCarrying() or self._catch ~= nil or self:_remaining("car") > 0)
 	for _, ability in self:GetAbilities() do
 		if ability.id ~= "smash" then
 			pad:SetWait(ability.id, ability.wait)
@@ -1284,7 +1380,10 @@ function CombatController:_refused(result: AbilityResult)
 	if slot and result.reason ~= "cooldown" then
 		self._usedAt[slot] = nil
 	end
-	if result.abilityId == "carGrab" and result.sequence == self._carSequence then
+	if
+		(result.abilityId == "carGrab" or result.abilityId == "grab")
+		and result.sequence == self._carSequence
+	then
 		self._carriedAt = nil
 		self._plantedUntil = -math.huge
 		self:_unbrace()
@@ -1368,6 +1467,15 @@ function CombatController:_landed(result: AbilityResult)
 			target,
 			result.effectSeconds or 1
 		)
+	elseif id == "grabThrow" and result.effectOrigin then
+		self:_threwByItself()
+		Sfx.Play("Hurl", result.effectOrigin)
+	elseif id == "grabDrop" then
+		if self._carriedAt then
+			self:_letGo()
+		end
+	elseif id == "grabHit" and target then
+		GrabVisual.Land(player.Character, target)
 	elseif
 		id == "carThrow"
 		and target
@@ -1375,6 +1483,7 @@ function CombatController:_landed(result: AbilityResult)
 		and result.effectVelocity
 		and result.weapon
 	then
+		self:_threwByItself()
 		CarryVisual.Throw(
 			player.Character,
 			result.weapon,

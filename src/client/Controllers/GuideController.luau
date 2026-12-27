@@ -652,7 +652,7 @@ function GuideController:Start()
 					or result.abilityId == "lift"
 				then
 					self._hasUsedPower = true
-				elseif result.abilityId == "carThrow" then
+				elseif result.abilityId == "carThrow" or result.abilityId == "grabThrow" then
 					self._hasThrownCar = true
 				elseif result.abilityId == "brood" then
 					self._hasCalledBrood = true

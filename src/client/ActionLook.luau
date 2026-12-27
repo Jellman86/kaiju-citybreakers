@@ -3,6 +3,7 @@
 -- The picture and the paint of everything there is to do, by the id of its action.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Look)
 
@@ -33,11 +34,34 @@ local STYLES: { [string]: Style } = table.freeze({
 	cancel = { icon = "Exit", color = C.Slate },
 	aim = { icon = "Look", color = C.Slate },
 	kick = { icon = "Jump", color = C.Purple },
+	wriggle = { icon = "Jump", color = rgb(240, 84, 40) },
 }) :: any
 
 local SPECIALS = table.freeze({ Beam = "Beam", Barrage = "Rocks", Leap = "Meteor" }) :: any
 local POWERS =
 	table.freeze({ Clap = "Clap", Quake = "Quake", Whirlpool = "Whirlpool", Lift = "Lift" }) :: any
+
+-- What the kaiju's hand would close on, on the button that does it. A car is still called
+-- what the guide calls it.
+export type Catch = { label: string, icon: string }
+local CATCHES: { [string]: Catch } = table.freeze({
+	[GrabRules.Kind.Commander] = { label = "COMMANDER", icon = "Person" },
+	[GrabRules.Kind.Helicopter] = { label = "HELICOPTER", icon = "Gunship" },
+	[GrabRules.Kind.Tank] = { label = "TANK", icon = "Tank" },
+	[GrabRules.Kind.Buggy] = { label = "BUGGY", icon = "Buggy" },
+	[GrabRules.Kind.Car] = { label = "GRAB CAR", icon = "Car" },
+	[GrabRules.Kind.Building] = { label = "BUILDING", icon = "City" },
+}) :: any
+-- What flies on the other two maps.
+local FLYING: { [string]: Catch } = table.freeze({
+	deep = { label = "SUBMARINE", icon = "Submarine" },
+	moon = { label = "HOPPER", icon = "Gunship" },
+}) :: any
+
+function ActionLook.Catch(kind: string?, region: string): Catch
+	return (if kind == GrabRules.Kind.Helicopter then FLYING[region] else nil)
+		or CATCHES[kind or GrabRules.Kind.Car]
+end
 
 function ActionLook.Get(id: string, kind: KaijuRoster.Kind?): Style?
 	if id == "special" and kind then

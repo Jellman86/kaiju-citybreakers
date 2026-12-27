@@ -64,7 +64,7 @@ end)
 test("one is not called by the name of several", function()
 	assert(RoundTally.Label("Buildings", 1) == "BUILDING FLATTENED")
 	assert(RoundTally.Label("Buildings", 2) == "BUILDINGS FLATTENED")
-	assert(RoundTally.Label("Cars", 1) == "CAR THROWN")
+	assert(RoundTally.Label("Cars", 1) == "THING THROWN")
 	assert(RoundTally.Label("Furthest", 1) == RoundTally.Label("Furthest", 90))
 end)
 

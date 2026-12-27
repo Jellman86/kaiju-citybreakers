@@ -31,9 +31,8 @@ GrabRules.Attribute = table.freeze({
 	-- On a vehicle or a commander's body in the fist: the user id of the kaiju, which is
 	-- KaijuLocator.AiUserId for the computer's. Absent when it is free.
 	HeldBy = "HeldBy",
-	-- Server times: when it was taken, and when it is thrown by itself.
-	HeldAt = "HeldAt",
-	HeldUntil = "HeldUntil",
+	-- Where the middle of it was when the fist closed.
+	HeldFrom = "HeldFrom",
 	-- How often whoever is in there has pressed.
 	Wriggles = "Wriggles",
 	-- On a vehicle on its way through the air.

@@ -233,8 +233,7 @@ function GrabService:Take(
 		end
 	end
 	model:SetAttribute(ATTRIBUTE.Wriggles, 0)
-	model:SetAttribute(ATTRIBUTE.HeldAt, now)
-	model:SetAttribute(ATTRIBUTE.HeldUntil, now + seconds)
+	model:SetAttribute(ATTRIBUTE.HeldFrom, thing.position)
 	kaiju:SetAttribute(ATTRIBUTE.Holding, thing.kind)
 	-- Last, because this is what every device waits for.
 	model:SetAttribute(ATTRIBUTE.HeldBy, if player then player.UserId else KaijuLocator.AiUserId)
@@ -478,7 +477,7 @@ function GrabService:_letGo(hold: Hold, how: string)
 		self:_setDownVehicle(hold)
 	end
 	-- Each device takes it from the fist to wherever it is now.
-	for _, name in { ATTRIBUTE.HeldBy, ATTRIBUTE.HeldAt, ATTRIBUTE.HeldUntil, ATTRIBUTE.Wriggles } do
+	for _, name in { ATTRIBUTE.HeldBy, ATTRIBUTE.HeldFrom, ATTRIBUTE.Wriggles } do
 		model:SetAttribute(name, nil)
 	end
 	local shield = hold.shield
