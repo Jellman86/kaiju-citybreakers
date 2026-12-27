@@ -634,11 +634,11 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			id = "special",
 			title = `USE YOUR {special}`,
 			detail = if special == "ROCKS"
-				then `{useSpecial}, then keep aiming. Each rock goes where your sights are.`
+				then `{useSpecial}, then aim. The rocks lock on to enemy vehicles.`
 				elseif
 					special == "LEAP"
 				then `{useSpecial} to jump right over a city. You crush what you land on.`
-				else `{useSpecial}, then aim. It hits whatever your sights are on.`,
+				else `{useSpecial}, then aim. It locks on to enemy vehicles.`,
 		}
 	elseif not state.hasUsedPower and inTown and isLearning then
 		return {

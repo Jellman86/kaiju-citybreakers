@@ -158,7 +158,10 @@ function KaijuAura.Update(character: Model?)
 	local heading = math.random() * math.pi * 2
 	CombatVisuals.Surge(
 		character,
-		chest.Position + Vector3.new(math.cos(heading), 0, math.sin(heading)) * 24,
+		chest.Position
+			+ Vector3.new(math.cos(heading), 0, math.sin(heading))
+				* 24
+				* KaijuForm.Of(character).scale,
 		22 + 6 * level,
 		1 + 0.5 * level
 	)

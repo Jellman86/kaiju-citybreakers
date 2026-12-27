@@ -96,6 +96,11 @@ local function paint(character: Model, shell: Instance)
 	GrowthRig.Paint(shell, form)
 end
 
+-- Before it is dressed, so that everything it wears is made for this size.
+function KaijuRig.Size(character: Model, kindId: string, level: number)
+	character:ScaleTo(Config.StarterKaiju.PrototypeScale * KaijuForm.Get(kindId, level).scale)
+end
+
 function KaijuRig.HideAvatar(character: Model)
 	local shell = character:FindFirstChild(KaijuRoster.ShellName)
 	for _, descendant in character:GetDescendants() do
@@ -126,7 +131,7 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	shell.Parent = character
 	createHeadAimPivot(character, shell)
 
-	local scale = Config.StarterKaiju.PrototypeScale / Config.StarterKaiju.ShellReferenceScale
+	local scale = pieceScale(character)
 	local function fit(limb: string, part: BasePart, offset: CFrame)
 		local target = getBodyPart(character, limb)
 		if target then
@@ -176,7 +181,7 @@ function KaijuRig.Grow(character: Model, growths: { string })
 		table.insert(worn, id)
 		local level = #worn
 		-- First, so that the new pieces are made for the new size.
-		character:ScaleTo(Config.StarterKaiju.PrototypeScale * KaijuForm.Get(kind.id, level).scale)
+		KaijuRig.Size(character, kind.id, level)
 		local scale = pieceScale(character)
 		if pieces then
 			GrowthRig.Attach(kind.id, pieces, scale, fit)
@@ -197,7 +202,7 @@ function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)
 	local hull = Instance.new("Part")
 	hull.Name = "KaijuContactHull"
 	hull.Shape = Enum.PartType.Cylinder
-	hull.Size = Config.MixedScale.ContactHullSize
+	hull.Size = Config.MixedScale.ContactHullSize * KaijuForm.Of(character).scale
 	hull.CFrame = rootPart.CFrame
 		* CFrame.new(Config.MixedScale.ContactHullOffset)
 		* CFrame.Angles(0, 0, math.rad(90))

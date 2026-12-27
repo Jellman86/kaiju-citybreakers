@@ -12,6 +12,7 @@ local CameraShake = require(script.Parent.CameraShake)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.DustPool)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
+local Homing = require(script.Parent.Homing)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -23,7 +24,15 @@ local STREAKS = "rbxassetid://111704995833487"
 
 local CombatVisuals = {}
 
+-- One right by the camera is a wall of light with an edge to it, so it may not take up more
+-- of the view than this.
+local FLASH_SHARE = 0.1
+
 function CombatVisuals.Flash(position: Vector3, color: Color3, size: number)
+	local camera = workspace.CurrentCamera
+	if camera then
+		size = math.min(size, (camera.CFrame.Position - position).Magnitude * FLASH_SHARE)
+	end
 	local flash = Instance.new("Part")
 	flash.Name = "KaijuImpactFlash"
 	flash.Shape = Enum.PartType.Ball
@@ -1205,7 +1214,7 @@ end
 local hovering = setmetatable({} :: { [Model]: { Model } }, { __mode = "k" })
 
 local function rockScale(character: Model?): number
-	return 0.66 * KaijuGrowth.Size(character)
+	return 0.8 * KaijuGrowth.Size(character)
 end
 
 function CombatVisuals.BarrageDrop(character: Model)
@@ -1236,7 +1245,7 @@ function CombatVisuals.BarrageLift(character: Model, count: number)
 	Sfx.Play("Heave", root.Position)
 	CameraShake.AddAt(root.Position, 0.4, 380)
 	local ground = groundAt(root.Position.X, root.Position.Z, root.Position.Y)
-	local low = if ground then ground.Position.Y - root.Position.Y else -30
+	local low = if ground then ground.Position.Y - root.Position.Y else -30 * form.scale
 	CombatVisuals.Shockring(root.Position + Vector3.new(0, low + 2, 0), 44, accent)
 	DustPool.Burst(root.CFrame * CFrame.new(0, low, 0), {
 		count = 18,
@@ -1258,8 +1267,9 @@ function CombatVisuals.BarrageLift(character: Model, count: number)
 			local alpha = math.clamp((elapsed - late) / (lift * 0.6), 0, 1)
 			local risen = 1 - (1 - alpha) ^ 3
 			local heading = index / count * math.pi * 2 + elapsed * 1.1
-			local reach = 27 - 5 * risen
-			local height = low + (30 + index % 3 * 7 - low) * risen + math.sin(elapsed * 3 + index)
+			local reach = (27 - 5 * risen) * form.scale
+			local over = (30 + index % 3 * 7) * form.scale
+			local height = low + (over - low) * risen + math.sin(elapsed * 3 + index)
 			rock:PivotTo(
 				CFrame.new(root.Position)
 					* CFrame.new(math.cos(heading) * reach, height, math.sin(heading) * reach)
@@ -1279,8 +1289,12 @@ function CombatVisuals.Boulder(
 	origin: Vector3,
 	velocity: Vector3,
 	target: Vector3,
-	seconds: number
+	seconds: number,
+	-- What it follows, and where that was going.
+	lock: Model?,
+	lead: Vector3?
 )
+	local path = Homing.After(lock, lead, target, seconds)
 	local rocks = if character then hovering[character] else nil
 	if rocks then
 		-- The one nearest the hand is the one it throws.
@@ -1303,7 +1317,7 @@ function CombatVisuals.Boulder(
 	local trailAt = 0
 	animate(seconds, function(elapsed)
 		boulder:PivotTo(
-			CFrame.new(origin + velocity * elapsed + fall * elapsed * elapsed)
+			CFrame.new(origin + velocity * elapsed + fall * elapsed * elapsed + path(elapsed))
 				* CFrame.Angles(elapsed * 5, elapsed * 2, 0)
 		)
 		if elapsed >= trailAt then
@@ -1322,6 +1336,7 @@ function CombatVisuals.Boulder(
 		end
 	end, function()
 		boulder:Destroy()
+		target += path(seconds)
 		Sfx.Play("BoulderHit", target)
 		CameraShake.AddAt(target, 0.45, 340)
 		DustPool.Burst(CFrame.new(target), {
@@ -1355,7 +1370,7 @@ function CombatVisuals.Clap(character: Model)
 	end
 	local form, level = KaijuForm.Of(character), KaijuForm.Level(character)
 	local accent = form.accent
-	local center = (root.CFrame * CFrame.new(0, 14, -13)).Position
+	local center = (root.CFrame * CFrame.new(Vector3.new(0, 14, -13) * form.scale)).Position
 	local radius = Config.Combat.ClapRadius
 	Sfx.Play("Thunder", center)
 	CameraShake.AddAt(center, 0.8, 520)
@@ -1429,8 +1444,9 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	Sfx.Play("Evolve", at)
 	CameraShake.AddAt(at, 0.7, 700)
 	-- Bright enough to hide the moment one body turns into the next.
-	CombatVisuals.Flash(at + Vector3.new(0, 14, 0), form.core, 30)
-	CombatVisuals.Flash(at + Vector3.new(0, 14, 0), accent, 44)
+	local chest = at + Vector3.new(0, 14, 0) * form.scale
+	CombatVisuals.Flash(chest, form.core, 38)
+	CombatVisuals.Flash(chest, accent, 55)
 	local jets = if reducedEffects() then 4 else 4 + level * 2
 	for index = 1, jets do
 		local heading = index / jets * math.pi * 2
@@ -1443,7 +1459,7 @@ function CombatVisuals.Evolve(character: Model, title: string)
 			)
 		end)
 	end
-	CombatVisuals.Shockring(at - Vector3.new(0, 27, 0), 96, accent)
+	CombatVisuals.Shockring(at - Vector3.new(0, 27, 0) * form.scale, 96, accent)
 	task.delay(0.16, CombatVisuals.Shockring, at + Vector3.new(0, 12, 0), 60, accent)
 	CombatVisuals.Sparks(at + Vector3.new(0, 16, 0), accent, 60, 74)
 	local glow = Instance.new("Highlight")
@@ -1470,7 +1486,7 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	sign.Name = "EvolveName"
 	sign.Adornee = root
 	sign.Size = UDim2.fromScale(76, 13)
-	sign.StudsOffsetWorldSpace = Vector3.new(0, 44, 0)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 44 * form.scale, 0)
 	sign.AlwaysOnTop = true
 	sign.LightInfluence = 0
 	sign.MaxDistance = 900
@@ -1487,7 +1503,7 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	TweenService:Create(
 		sign,
 		TweenInfo.new(2.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ StudsOffsetWorldSpace = Vector3.new(0, 56, 0) }
+		{ StudsOffsetWorldSpace = Vector3.new(0, 56 * form.scale, 0) }
 	):Play()
 	TweenService:Create(
 		label,

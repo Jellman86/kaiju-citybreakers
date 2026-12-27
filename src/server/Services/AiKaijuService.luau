@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BeamAim = require(ReplicatedStorage.Shared.BeamAim)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
@@ -75,7 +76,7 @@ type TownIndex = {
 local WALK_ANIMATION = "rbxassetid://507777826"
 local IDLE_ANIMATION = "rbxassetid://507766388"
 
-local STRIKE_REACH = 40
+local STRIKE_REACH = 48
 -- It has the other attacks to think about too, and no thumbs to slow it down.
 local POWER_COOLDOWN_SCALE = 1.8
 local AI_ROCKS = 4
@@ -581,7 +582,7 @@ function AiKaijuService:Spawn(
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	root.Anchored = true
 	model.Parent = workspace
-	model:ScaleTo(Config.StarterKaiju.PrototypeScale)
+	KaijuRig.Size(model, kind.id, 0)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.CollisionGroup = PlayerRole.CollisionGroup.Kaiju
@@ -1032,7 +1033,7 @@ function AiKaijuService:_canSee(character: Model, position: Vector3): boolean
 	if not body then
 		return false
 	end
-	local from = body.root.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0)
+	local from = BeamAim.Throat(body.model, body.root)
 	local params = RaycastParams.new()
 	params.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -1304,7 +1305,7 @@ function AiKaijuService:_checkStuck(body: Body, now: number)
 		local horiz = flat(direction)
 		local unit = if horiz.Magnitude > 0.01 then horiz.Unit else -Vector3.zAxis
 		local ahead = position + unit * 60
-		body.root.CFrame = CFrame.new(ahead + Vector3.new(0, 26, 0)) * body.root.CFrame.Rotation
+		body.root.CFrame = CFrame.new(ahead + Vector3.new(0, 32, 0)) * body.root.CFrame.Rotation
 		self._stuckCount = 0
 	elseif self._stuckCount % 3 == 0 then
 		local side = if self._random:NextNumber() < 0.5 then 1 else -1
@@ -2063,7 +2064,12 @@ function AiKaijuService:_animate(body: Body, dt: number)
 			if not walk.IsPlaying then
 				walk:Play(0.3)
 			end
-			walk:AdjustSpeed(math.clamp(speed / settings.WalkSpeed, 0.4, 1.8) * 0.5)
+			-- Longer legs take fewer steps.
+			walk:AdjustSpeed(
+				math.clamp(speed / settings.WalkSpeed, 0.4, 1.8)
+					* 0.5
+					/ KaijuForm.Of(body.model).scale
+			)
 		elseif walk.IsPlaying then
 			walk:Stop(0.35)
 		end

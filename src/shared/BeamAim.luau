@@ -6,7 +6,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LockRules = require(ReplicatedStorage.Shared.LockRules)
 
 local BeamAim = {}
 
@@ -23,11 +25,18 @@ function BeamAim.Mouth(character: Model): Vector3?
 	end
 	local head = character:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
+		local scale = KaijuForm.Of(character).scale
 		return head.Position
-			+ Vector3.new(0, Config.Combat.BeamMouthVerticalOffset, 0)
-			+ head.CFrame.LookVector * Config.Combat.BeamMouthForwardOffset
+			+ Vector3.new(0, Config.Combat.BeamMouthVerticalOffset * scale, 0)
+			+ head.CFrame.LookVector * Config.Combat.BeamMouthForwardOffset * scale
 	end
 	return nil
+end
+
+-- About as high up as its mouth, whichever way its head is turned.
+function BeamAim.Throat(character: Model, root: BasePart): Vector3
+	local height = Config.Combat.BeamOriginHeight * KaijuForm.Of(character).scale
+	return root.Position + Vector3.new(0, height, 0)
 end
 
 -- A direction the neck can manage from the way the body is facing.
@@ -42,10 +51,19 @@ function BeamAim.Within(rootFrame: CFrame, direction: Vector3): Vector3
 	)
 end
 
--- Turns `current` towards `wanted` by what the beam can swing in `seconds`.
-function BeamAim.Swing(current: Vector3, wanted: Vector3, seconds: number): Vector3
+-- Turns `current` towards `wanted` by what the beam can swing in `seconds`. It follows
+-- something it is locked on to more slowly than it does the player's own sights.
+function BeamAim.Swing(
+	current: Vector3,
+	wanted: Vector3,
+	seconds: number,
+	isLocked: boolean?
+): Vector3
 	local angle = math.acos(math.clamp(current:Dot(wanted), -1, 1))
-	local limit = math.rad(Config.Combat.BeamSwingDegreesPerSecond) * seconds
+	local rate = if isLocked
+		then LockRules.BeamChaseDegrees
+		else Config.Combat.BeamSwingDegreesPerSecond
+	local limit = math.rad(rate) * seconds
 	if angle <= limit or angle < 1e-4 then
 		return wanted
 	end

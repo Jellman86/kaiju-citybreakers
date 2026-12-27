@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Kaiju are a quarter bigger and a quarter tougher.** The camera stands further back to match, and the computer's kaiju reaches as far as it looks as if it should.
+- **Attacks lock on.** Put the sights near a tank, a buggy or anything that flies and a bracket closes round it. Tecton throws its rocks at up to four things at once and they bend after them; the beam and a thrown car follow one. A pilot hears it and reads LOCKED ON! TURN HARD!, and turning hard still gets them out of it.
 - **All three maps are made again, from pictures of real places.** The island has ridges with gullies cut by rain, snow on the high ones, sea cliffs, beaches, a river valley and woods, painted with photographs of real grass, rock and sand. You can see the far side of it from any hill, on every device: mountains, towns and all. Storm Peak is one broken crater with lava in its floor. The Deep has reefs with corals growing on the rock, forests of kelp that sway, and old warships lying in them. The moon has overlapping craters, a dry lava channel, fields of stones and the real Earth over it, with the other cities' domes on the horizon.
 - **A real sky over the island,** with sunlit clouds by day, a golden sunset for the last minutes of a round and all through GOLD RUSH, and moonlit clouds and stars at night. Cities far away light their windows in a night round.
 - **The map is a relief map** of the mountains, woods, rivers, reefs and craters that are really there, in place of coloured blocks. Names no longer run off the edge on a phone.
@@ -80,6 +82,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Trees and buildings between the camera and a kaiju fade over the whole distance the camera can be away, and the holes in a wall that is being seen through no longer hang in the air. A gun that fires right beside the camera no longer fills the screen with a pale ball.
 - **A leap lands where its ring says.** Roblox braked a kaiju in the air, harder on a slow device, so leaps came down up to 360 studs short and sometimes stopped dead. They now land within 20 studs, at 23 frames a second as at 60. The same goes for a kaiju thrown by a bomb.
 - **Looking up no longer launches Perigon into space.** Aiming at the sky sent it 640 studs high and far out of reach. A leap is now always along the ground, and the server finds the height itself.
 - **A gunship's bullets could not be seen by whoever flew it.** They were drawn as far as the pilot's own body, which sits in front of the gun. They are now bright, thick rounds that go where the sights are.

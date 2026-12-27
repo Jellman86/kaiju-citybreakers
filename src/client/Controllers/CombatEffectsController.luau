@@ -160,7 +160,15 @@ function CombatEffectsController:_handle(payload: any)
 			self:_attacker(payload.userId).poser
 				:Play(character, if left then "TossLeft" else "TossRight")
 		end
-		CombatVisuals.Boulder(character, origin, payload.velocity, target, payload.seconds or 1)
+		CombatVisuals.Boulder(
+			character,
+			origin,
+			payload.velocity,
+			target,
+			payload.seconds or 1,
+			payload.lock,
+			payload.lead
+		)
 	elseif kind == "carLift" and character and origin and type(payload.weapon) == "string" then
 		-- The street looks a little different on every device: if that car is not
 		-- here, one comes up from where it was said to be.
@@ -185,7 +193,9 @@ function CombatEffectsController:_handle(payload: any)
 			origin,
 			payload.velocity,
 			target,
-			payload.seconds or 1
+			payload.seconds or 1,
+			payload.lock,
+			payload.lead
 		)
 	elseif kind == "carDrop" and character then
 		CarryVisual.Drop(character)

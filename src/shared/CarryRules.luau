@@ -12,7 +12,7 @@ CarryRules.NearAttribute = "CarNear"
 
 -- From the kaiju to a car, along the ground. Anything nearer than its feet reach is
 -- flattened, so this has to be well past that.
-CarryRules.Reach = 64
+CarryRules.Reach = 80
 -- For a car that drove on while the message was on its way.
 CarryRules.ReachSlack = 26
 CarryRules.HeightReach = 45
@@ -174,7 +174,7 @@ function CarryRules.NearestKerb(streets: { Street }, kaiju: Vector3): Vector3?
 				local spot = CarryRules.OnStreet(street, middle + along.Unit * slide)
 					+ across * side
 				local distance = ((spot - kaiju) * Vector3.new(1, 0, 1)).Magnitude
-				if distance > 22 and distance < CarryRules.Reach and distance < bestDistance then
+				if distance > 30 and distance < CarryRules.Reach and distance < bestDistance then
 					best, bestDistance = spot, distance
 				end
 			end

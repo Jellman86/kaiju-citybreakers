@@ -15,7 +15,7 @@ local C = Look.Color
 local STEP = "EvolveScene"
 local SECONDS = 2.3
 -- Studs from the middle of the body, and how far round it goes.
-local REACH, TURN = 92, math.rad(70)
+local REACH, TURN = 113, math.rad(70)
 
 local EvolveScene = {}
 EvolveScene.Attribute = PanelState.Scene
@@ -111,10 +111,10 @@ function EvolveScene.Play(
 		end
 		camera.CameraType = Enum.CameraType.Scriptable
 		local angle = startAngle + TURN * share
-		local middle = root.Position + Vector3.new(0, 8, 0)
-		local reach = REACH - 14 * share
+		local middle = root.Position + Vector3.new(0, 10, 0)
+		local reach = REACH - 17 * share
 		local eye = middle
-			+ Vector3.new(math.cos(angle) * reach, -6 + share * 14, math.sin(angle) * reach)
+			+ Vector3.new(math.cos(angle) * reach, -8 + share * 18, math.sin(angle) * reach)
 		local hit = Workspace:Raycast(middle, eye - middle, ground)
 		if hit then
 			eye = hit.Position + hit.Normal * 4

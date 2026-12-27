@@ -50,6 +50,8 @@ type Hold = {
 	-- Asked for before the arm was all the way up.
 	isAsked: boolean,
 	aimPoint: Vector3?,
+	-- What the sights had hold of when it was asked to throw.
+	lock: Model?,
 	getAim: (() -> Vector3?)?,
 	movedAt: number,
 	stunnedAt: number,
@@ -216,6 +218,7 @@ function GrabService:Take(
 		shield = putShield(if victim then victim.Character else nil),
 		isAsked = false,
 		aimPoint = nil,
+		lock = nil,
 		getAim = getAim,
 		movedAt = -math.huge,
 		stunnedAt = -math.huge,
@@ -506,8 +509,10 @@ function GrabService:_throw(hold: Hold)
 		self:_fling(hold, aimPoint)
 		return
 	end
+	local throw =
+		self._combatService:PlanCarried(hold.kaiju, root, aimPoint, thing.model, hold.lock)
 	local origin, velocity, target, seconds =
-		self._combatService:PlanCarried(hold.kaiju, root, aimPoint, thing.model)
+		throw.origin, throw.velocity, throw.target, throw.seconds
 	self:_letGo(hold, "Thrown")
 	local model = thing.model
 	local flight: Flight = {
@@ -662,7 +667,7 @@ end
 
 -- The second press: thrown at once, or as soon as the arm is up. False if the hand is
 -- empty.
-function GrabService:Throw(kaiju: Model, aimPoint: Vector3?): boolean
+function GrabService:Throw(kaiju: Model, aimPoint: Vector3?, lock: Model?): boolean
 	local hold = self._holds[kaiju]
 	if not hold then
 		return false
@@ -670,6 +675,7 @@ function GrabService:Throw(kaiju: Model, aimPoint: Vector3?): boolean
 	if not hold.isAsked then
 		hold.isAsked = true
 		hold.aimPoint = aimPoint
+		hold.lock = lock
 		self:_stepHold(hold, os.clock())
 	end
 	return true

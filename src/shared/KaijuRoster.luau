@@ -95,7 +95,7 @@ local MAELGRIM: Kind = table.freeze({
 	chargeSpeed = 1,
 	health = 1.08,
 	smash = 1.08,
-	cameraRise = 13,
+	cameraRise = 16,
 })
 
 local PERIGON: Kind = table.freeze({
@@ -115,7 +115,7 @@ local PERIGON: Kind = table.freeze({
 	chargeSpeed = 1,
 	health = 0.96,
 	smash = 0.96,
-	cameraRise = 9,
+	cameraRise = 11,
 })
 
 KaijuRoster.Order = table.freeze({ BRONTIDE, TECTON, MAELGRIM, PERIGON }) :: { Kind }

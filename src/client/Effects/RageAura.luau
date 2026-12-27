@@ -105,7 +105,7 @@ function RageAura.Update(character: Model?)
 	end
 	current = { character = character, made = made }
 	Sfx.Roar(KaijuRoster.Of(character).id, chest.Position)
-	CombatVisuals.Shockring(chest.Position - Vector3.new(0, 18, 0), 70, form.accent)
+	CombatVisuals.Shockring(chest.Position - Vector3.new(0, 18, 0) * form.scale, 70, form.accent)
 	if not calm then
 		CameraShake.AddAt(chest.Position, 0.4, 260)
 	end

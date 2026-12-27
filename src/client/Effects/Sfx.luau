@@ -639,6 +639,15 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = DING, volume = 0.9, speed = range(1, 1.02), length = 1.8 },
 		},
 	},
+	-- The sights have taken hold of something.
+	LockOn = {
+		range = 0,
+		gap = 0.07,
+		layers = {
+			{ assets = TICK, volume = 0.5, speed = range(1.5, 1.6), length = 0.35 },
+			{ assets = ROCK, volume = 0.18, speed = range(2.6, 2.8) },
+		},
+	},
 	WeakSpotHit = {
 		range = 0,
 		gap = 0.06,

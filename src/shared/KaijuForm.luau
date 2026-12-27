@@ -18,7 +18,7 @@ export type Form = {
 	veinStrength: number,
 	-- Washed over whatever has grown on it.
 	stone: Color3,
-	-- How much bigger it stands than when the round began.
+	-- How big it stands, against the size that every reach in Config was measured for.
 	scale: number,
 }
 
@@ -28,6 +28,9 @@ local KaijuForm = {}
 KaijuForm.Last = 3
 -- The pieces that come with each evolution are props called <Kaiju>Form<letter>.
 KaijuForm.Pieces = table.freeze({ "A", "B", "C" })
+-- What the first players asked for: everybody who played it said the kaiju was too small.
+-- The table below says how much each one grows from how it woke, and this is put on top.
+KaijuForm.Stature = 1.25
 
 local rgb = Color3.fromRGB
 local FORMS: { [string]: { Form } } = {
@@ -191,6 +194,7 @@ local FORMS: { [string]: { Form } } = {
 }
 for _, forms in FORMS do
 	for _, form in forms do
+		form.scale *= KaijuForm.Stature
 		table.freeze(form)
 	end
 	table.freeze(forms)

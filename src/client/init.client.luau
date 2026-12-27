@@ -48,6 +48,7 @@ local JetpackController = require(script.Controllers.JetpackController)
 local LaunchController = require(script.Controllers.LaunchController)
 local LairController = require(script.Controllers.LairController)
 local LobbyController = require(script.Controllers.LobbyController)
+local LockController = require(script.Controllers.LockController)
 local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
 local ModularDestructionController = require(script.Controllers.ModularDestructionController)
 local PresenceController = require(script.Controllers.PresenceController)
@@ -122,11 +123,13 @@ local modularDestructionController = ModularDestructionController.new(modularChu
 local aimController = AimController.new()
 local buildController = BuildController.new(turretActionRemote, roundController, aimController)
 local cameraController = CameraController.new()
+local lockController = LockController.new(aimController)
 local combatController = CombatController.new(
 	abilityRequestRemote,
 	abilityResultRemote,
 	aimController,
-	cityDecorController
+	cityDecorController,
+	lockController
 )
 local combatEffectsController =
 	CombatEffectsController.new(abilityEffectRemote, cityDecorController)
@@ -209,6 +212,7 @@ roundController:OnChanged(function(snapshot)
 	cameraController:WatchCities(snapshot)
 end)
 combatController:Start()
+lockController:Start()
 combatEffectsController:Start()
 openingShotController:Start()
 destructionController:Start()

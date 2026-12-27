@@ -19,7 +19,7 @@ One player selected via a fair draw becomes a giant original kaiju marching acro
 
 ### 1. Massive scale that makes vehicles essential
 
-The world must feel genuinely colossal (`3,500–5,000+` studs across at full 4-city scale, with a `~65–80` stud kaiju at `>= 10:1` height over `~5.5` stud humans). Humans walk at `16 studs/s` for local block-level action, but crossing a city or reinforcing a neighbour **requires** driving a fast transport vehicle, tank, or helicopter. For the kaiju, marching between cities is a fighting **strife** across bridges, passes, and outward interception waves—not an instant hop.
+The world must feel genuinely colossal (`3,500–5,000+` studs across at full 4-city scale, with a `~80–100` stud kaiju at `>= 14:1` height over `~5.5` stud humans). Humans walk at `16 studs/s` for local block-level action, but crossing a city or reinforcing a neighbour **requires** driving a fast transport vehicle, tank, or helicopter. For the kaiju, marching between cities is a fighting **strife** across bridges, passes, and outward interception waves—not an instant hop.
 
 ### 2. Dynamic-feeling destruction as the main verb
 
@@ -82,7 +82,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 - **Power stations:** one in every city, well away from its core. Destroying it takes the core's shield down for the rest of the round, pays `40` Bio-Energy once and heals the kaiju by `8%`. Its commander can repair it like a core while it stands.
 - **Wild places:** three on each map, away from the cities (`WorldPlan.WildPlaces`, `WildRules`). One wakes `35` seconds into the round, never the one nearest the kaiju, and stays awake for `95`, or until a side takes it; the next follows `35` seconds later. A kaiju in the ring for `5` seconds heals `18%`, gains `60` energy and gets a free pack, one step further grown than its own. Commanders holding the ring for `11` seconds between them earn `500` points each for those in it and `200` for the rest. A kaiju within `110` studs stops them getting on. Nothing in a wild place can be broken: cities are for smashing, wild places are home.
 - **Floods:** in The Deep the kaiju has to walk through a city's glass to get in. The sea then fills that dome to the top in `7` seconds, throwing cars about and sweeping people and vehicles along, for at most `1%` of a commander's health (`FloodRules`). It stays full until the next round.
-- **Kaiju health and death:** **One large server-scaled health bar (`4,200` base plus `800` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
+- **Kaiju health and death:** **One large server-scaled health bar (`5,250` base plus `1,000` per extra city, scaled per kaiju) and no Kaiju respawn.** Destroying a City Core restores `22%` of Kaiju health (`35%` plus `400` max health with Core Feast). If Kaiju HP reaches `0`, **Defenders win immediately**.
 - **Core toughness in small games:** With human commanders, each core feels `40%` of each blow when `1` core is in play, `60%` for `2`, `80%` for `3`, and `100%` for `4` (`CoreShield`).
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.
 - **Total Destruction (second game mode, `GameMode`):** voted for on the PLAY pad beside the map; a tie is drawn at random. The core counts as one more big building; stations, shields and the core's stream of light are off. A city is lost once a set share of it is flat (`CityRuin.Share`: `90` buildings' worth, held between `60%` and `80%`), and what is left then falls over `11` seconds. Each building counts by its health, up to a limit, so one tower is not worth a street. A falling building takes `30%` off up to six neighbours. A commander's repair gives `50%` back to every damaged building still standing, from anywhere in the city. The round is a minute longer for each city. The kaiju still has to evolve once before it can hurt a city, and city perks still last as long as the city.
@@ -115,6 +115,8 @@ The table is Storm Island. **The Deep** is the second map, with the same rules a
 *(Always-on Kaiju horizon tracking is baseline HUD for every defender—never gated behind Central City's core.)*
 
 ---
+
+- **Lock-on (`LockRules`):** what a kaiju's sights are near, they take hold of by themselves, with a bracket on each. Tecton's rocks go after up to four things at once, the beam and a thrown car after one. Whatever flies comes first, and what has somebody in it before what has not. Rocks bend after what they were thrown at and the beam follows it more slowly than a hand could, so a pilot who turns hard gets away. They are told: `LOCKED ON! TURN HARD!`. The server checks every lock it is sent.
 
 ## Two-sided economies, manual rooftop placement, and anti-griefing
 

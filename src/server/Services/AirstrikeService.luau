@@ -19,8 +19,8 @@ local STATE = AirstrikeRules.State
 local STEP_SECONDS = 0.1
 local FLAT = Vector3.new(1, 0, 1)
 -- Half the width of a kaiju, and how much of it stands above or below its middle.
-local KAIJU_REACH = 11
-local KAIJU_HEIGHT = 34
+local KAIJU_REACH = 14
+local KAIJU_HEIGHT = 42
 -- From the last thing it fired, or from when it turned away: long enough for every client
 -- to see it off.
 local FAREWELL_SECONDS = 7

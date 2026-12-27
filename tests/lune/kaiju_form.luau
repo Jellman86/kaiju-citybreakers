@@ -26,9 +26,10 @@ local KaijuForm = luau.load(fs.readFile("src/shared/KaijuForm.luau"), {
 		end,
 	}, { __index = _G }) :: any,
 })() :: any
-local combat = (luau.load(fs.readFile("src/shared/Config.luau"), {
+local config = luau.load(fs.readFile("src/shared/Config.luau"), {
 	environment = setmetatable({ Vector3 = roblox.Vector3 }, { __index = _G }) :: any,
-})() :: any).Combat
+})() :: any
+local combat = config.Combat
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -93,6 +94,15 @@ test("its fists reach the street at every size", function()
 			assert(bottom <= 0.01, `level {level}: {bottom} above the street`)
 		end
 	end
+end)
+
+-- The players of version 35 asked for a quarter more of both (docs/DECISIONS.md).
+test("a kaiju is a quarter bigger and tougher than it was in version 35", function()
+	for _, id in { "brontide", "tecton", "maelgrim", "perigon" } do
+		assert(math.abs(KaijuForm.Get(id, 0).scale - 1.25) < 0.001, id)
+	end
+	assert(config.Round.KaijuHealthBase == 4200 * 1.25)
+	assert(config.Round.KaijuHealthPerExtraCity == 800 * 1.25)
 end)
 
 print(`{passed} passed, {failed} failed`)

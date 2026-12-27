@@ -45,8 +45,8 @@ local Config = {
 		SpawnProtectionSeconds = 3,
 		-- Sized for a city with five captured guns and five tanks, which together
 		-- do about 200 damage a second when they can all see it. Provisional.
-		KaijuHealthBase = 4200,
-		KaijuHealthPerExtraCity = 800,
+		KaijuHealthBase = 5250,
+		KaijuHealthPerExtraCity = 1000,
 		KaijuCoreKillHealFraction = 0.22,
 		KaijuPowerStationHealFraction = 0.08,
 		SoloAiCityCount = 3,
@@ -830,10 +830,10 @@ local Config = {
 		ShellReferenceScale = 4,
 		-- Back and up far enough to see over its shoulders. From 130 studs and 16 up its own
 		-- back filled the middle of the screen, and hid what it was breaking.
-		CameraMinZoom = 72,
-		CameraMaxZoom = 168,
+		CameraMinZoom = 82,
+		CameraMaxZoom = 190,
 		CameraFieldOfView = 67,
-		CameraFocusHeight = 36,
+		CameraFocusHeight = 45,
 		-- Far enough to look straight at a gunship overhead, or at its own feet.
 		CameraPitchMinDegrees = -72,
 		CameraPitchMaxDegrees = 68,
@@ -842,8 +842,8 @@ local Config = {
 		MouseCameraSensitivity = 0.003,
 		CameraShoulderOffset = 0,
 		-- Further still while a city comes down near it, and a little on a rampage.
-		CameraAweDistance = 130,
-		CameraAweRise = 62,
+		CameraAweDistance = 150,
+		CameraAweRise = 72,
 		CameraAweRange = 1100,
 		CameraRageShare = 0.3,
 	},

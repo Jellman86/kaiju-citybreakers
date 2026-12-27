@@ -52,7 +52,7 @@ GrabRules.GroundReach = CarryRules.HeightReach
 -- A roof this close over a commander's head and they are indoors, out of its reach.
 GrabRules.RoofHeight = 12
 -- How far round the kaiju to look for anything at all.
-GrabRules.LookRadius = 150
+GrabRules.LookRadius = 180
 
 -- From picking somebody up to them leaving the hand by itself, and the same for what has
 -- nobody in it: long enough to carry it to somewhere worth throwing it at.
@@ -82,7 +82,7 @@ GrabRules.TakesRiders = false
 -- first. Then it reaches for the spot they were standing on, and whoever has got this far
 -- from it is missed: a second's walk, with half a second to see it coming.
 GrabRules.AiCloseSeconds = 2
-GrabRules.AiReach = 54
+GrabRules.AiReach = 66
 GrabRules.AiRestSeconds = 25
 GrabRules.AiWarnSeconds = 1.5
 GrabRules.AiMissBy = 16

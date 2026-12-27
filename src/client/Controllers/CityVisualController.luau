@@ -16,6 +16,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local Realm = require(script.Parent.Parent.World.Realm)
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -60,6 +61,11 @@ local BUILD_BUDGET_SECONDS = 0.0024
 local SCAN_PER_FRAME = 150
 local MAXIMUM_WOUNDS = 7
 local FADE_TRANSPARENCY = 0.82
+-- From the camera; as far as it ever is from the kaiju it follows.
+local FADE_REACH = 260
+-- A kaiju is wide enough to be half hidden by what is not in the way of its middle. What
+-- is level with it or beyond stays solid, or it could not see what it is hitting.
+local FADE_WIDTH, KAIJU_FADE_WIDTH, KAIJU_ELBOW_ROOM = 2, 9, 11
 local FALLING_PIECES = 8
 -- A quake can bring down two dozen buildings at once. Past these limits the rest
 -- still fall, with less thrown off them.
@@ -127,10 +133,12 @@ end
 -- Only what holds a building up is left to see. Ghostly walls, windows and floors are
 -- drawn one through another, which costs more than all the rest of the city.
 local function setFade(built: Built, faded: boolean)
+	-- One modelled as a single piece has nothing holding it up to be left with.
+	local isOnePiece = next(built.core) == nil
 	for _, part in built.parts do
 		part.LocalTransparencyModifier = if not faded
 			then 0
-			elseif built.core[part] then FADE_TRANSPARENCY
+			elseif built.core[part] or (isOnePiece and part:IsA("MeshPart")) then FADE_TRANSPARENCY
 			else 1
 	end
 end
@@ -416,7 +424,7 @@ function CityVisualController:_scan(cameraPosition: Vector3)
 				if candidate.smoke then
 					table.insert(smoking, candidate)
 				end
-				if candidate.distance < 190 then
+				if candidate.distance < FADE_REACH then
 					table.insert(nearby, candidate)
 				elseif candidate.faded then
 					-- Out of reach of the check that would have made it solid again.
@@ -481,6 +489,18 @@ end
 function CityVisualController:_updateFading(cameraPosition: Vector3)
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local width, target = FADE_WIDTH, Vector3.zero
+	if character and root and root:IsA("BasePart") then
+		target = root.Position
+		if character:GetAttribute("KaijuId") then
+			local back = cameraPosition - target
+			width = KAIJU_FADE_WIDTH
+			target += back.Unit * math.min(
+				back.Magnitude,
+				KAIJU_ELBOW_ROOM * KaijuForm.Of(character).scale
+			)
+		end
+	end
 	for _, record in self._nearby do
 		local built = record.built
 		if built and not record.collapsed then
@@ -489,9 +509,9 @@ function CityVisualController:_updateFading(cameraPosition: Vector3)
 				local size = record.plan.size
 				blocked = segmentHitsBox(
 					cameraPosition,
-					root.Position,
+					target,
 					record.plan.cframe * CFrame.new(0, size.Y / 2, 0),
-					size / 2 + Vector3.new(2, 2, 2)
+					size / 2 + Vector3.new(width, 2, width)
 				)
 			end
 			if blocked ~= record.faded then
@@ -712,6 +732,8 @@ function CityVisualController:_onImpact(payload: any)
 	local built = record.built
 	if built and record.detail == 2 and not record.collapsing then
 		for _, part in woundParts(record, wound, built.model) do
+			-- A hole does not show in a wall that is being seen through.
+			part.LocalTransparencyModifier = if record.faded then 1 else 0
 			table.insert(built.parts, part)
 		end
 	end

@@ -17,6 +17,7 @@ local CrumpleRules = require(ReplicatedStorage.Shared.CrumpleRules)
 local CrumpleVisual = require(script.Parent.CrumpleVisual)
 local DustPool = require(script.Parent.DustPool)
 local Fist = require(script.Parent.Fist)
+local Homing = require(script.Parent.Homing)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -258,10 +259,14 @@ function CarryVisual.Throw(
 	origin: Vector3,
 	velocity: Vector3,
 	target: Vector3,
-	seconds: number
+	seconds: number,
+	-- What it follows, and where that was going.
+	lock: Model?,
+	lead: Vector3?
 )
+	local path = Homing.After(lock, lead, target, seconds)
 	if kind == GrabRules.Rubble then
-		LumpVisual.Throw(character, origin, velocity, target, seconds)
+		LumpVisual.Throw(character, origin, velocity, target, seconds, path)
 		return
 	end
 	local carried = if character then forget(character) else nil
@@ -289,7 +294,7 @@ function CarryVisual.Throw(
 	connection = RunService.PreRender:Connect(function()
 		local elapsed = os.clock() - startedAt
 		if elapsed < seconds and part.Parent then
-			local at = origin + velocity * elapsed + fall * elapsed * elapsed
+			local at = origin + velocity * elapsed + fall * elapsed * elapsed + path(elapsed)
 			at = start.Position:Lerp(at, math.clamp(elapsed / RELEASE_SECONDS, 0, 1))
 			part.CFrame = CFrame.new(at) * CFrame.fromAxisAngle(axis, -elapsed * 8) * start.Rotation
 			if elapsed >= trailAt then
@@ -311,6 +316,7 @@ function CarryVisual.Throw(
 		if not part.Parent then
 			return
 		end
+		target += path(seconds)
 		CombatVisuals.Explosion(target + Vector3.new(0, 3, 0), 22 * strength)
 		if strength > 1 then
 			CombatVisuals.Shockring(

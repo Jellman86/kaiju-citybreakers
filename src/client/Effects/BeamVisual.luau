@@ -387,7 +387,7 @@ function BeamVisual:_ignite(vfx: Vfx, now: number)
 		self._sound = Sfx.Loop("Beam", self._origin)
 	end
 	-- The blast kicks up whatever is lying under the kaiju's chin.
-	DustPool.Burst(CFrame.new(self._origin - Vector3.new(0, 22, 0)), {
+	DustPool.Burst(CFrame.new(self._origin - Vector3.new(0, 28, 0)), {
 		count = 14,
 		size = 15,
 		speed = 44,

@@ -33,6 +33,7 @@ local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local LiftVisual = require(script.Parent.Parent.Effects.LiftVisual)
+local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
@@ -66,6 +67,8 @@ local KEY = Enum.KeyCode
 -- Slow enough to leave the server room for the shots fired meanwhile.
 local GUIDE_SECONDS = 0.2
 local CAR_LOOK_SECONDS = 0.12
+-- The sights take hold of things a moment before there is anything to fire at them.
+local EARLY_SECONDS = 0.8
 local combat = Config.Combat
 local player = Players.LocalPlayer
 
@@ -125,13 +128,15 @@ function CombatController.new(
 	abilityRequestRemote: RemoteEvent,
 	abilityResultRemote: RemoteEvent,
 	aimController: any,
-	cityDecorController: any
+	cityDecorController: any,
+	lockController: any
 )
 	local self = setmetatable({}, CombatController)
 	self._cityDecorController = cityDecorController
 	self._abilityRequestRemote = abilityRequestRemote
 	self._abilityResultRemote = abilityResultRemote
 	self._aimController = aimController
+	self._lockController = lockController
 	self._sequence = 0
 	self._usedAt = {} :: { [string]: number }
 	self._plantedUntil = -math.huge
@@ -694,12 +699,13 @@ function CombatController:_traceBeam(dt: number, mouth: Vector3): (Vector3, Vect
 	if not character or not root or not root:IsA("BasePart") then
 		return mouth + Vector3.zAxis, nil, false
 	end
-	local offset = self._aimController:GetAimPoint() - mouth
+	local at, isLocked = self._lockController:AimPoint()
+	local offset = at - mouth
 	local wanted = BeamAim.Within(
 		root.CFrame,
 		if offset.Magnitude > 1 then offset.Unit else root.CFrame.LookVector
 	)
-	local direction = BeamAim.Swing(self._beamDirection or wanted, wanted, dt)
+	local direction = BeamAim.Swing(self._beamDirection or wanted, wanted, dt, isLocked)
 	self._beamDirection = direction
 	local unlocked = player:GetAttribute(EconomyContract.PlayerAttribute.UnlockedEvolutions)
 	local far = type(unlocked) == "string" and string.find(unlocked, "siege_overbeam", 1, true)
@@ -726,6 +732,7 @@ function CombatController:_beam()
 		abilityId = "beam",
 		sequence = sequence,
 		aimPoint = self._aimController:GetAimPoint(),
+		locks = self._lockController:List(),
 	})
 	self._beamSequence = sequence
 	self._beamDirection = nil
@@ -766,6 +773,7 @@ function CombatController:_barrage()
 		abilityId = "barrage",
 		sequence = sequence,
 		aimPoint = self._aimController:GetAimPoint(),
+		locks = self._lockController:List(),
 	})
 	local rocks = combat.BarrageRocks
 		+ (if KaijuGrowth.Has(character, KaijuGrowth.Power) then combat.BarrageExtraRocks else 0)
@@ -1103,6 +1111,7 @@ function CombatController:_throwCar()
 		abilityId = "carThrow",
 		sequence = self:_nextSequence(),
 		aimPoint = self._aimController:GetAimPoint(),
+		locks = self._lockController:List(),
 	})
 	self._poser:Play(character, "Hurl")
 	self:_pulseCamera(7, 0.07, 0.35)
@@ -1153,7 +1162,25 @@ function CombatController:GetAbilities(): { Ability }
 	return list
 end
 
+-- What the sights should be taking hold of things for: whatever is in its hand, or a
+-- special that is as good as ready.
+function CombatController:_lockWeapon(): LockRules.Weapon?
+	if not self._pad or not PlayerRole.IsKaiju(player) then
+		return nil
+	elseif self:_isCarrying() then
+		return "Throw"
+	end
+	local special = activeKind().special
+	if
+		special == "Leap" or (not self._beamSequence and self:_remaining("special") > EARLY_SECONDS)
+	then
+		return nil
+	end
+	return if special == "Barrage" then "Rocks" else "Beam"
+end
+
 function CombatController:_step(dt: number)
+	self._lockController:Watch(self:_lockWeapon(), self._beamSequence ~= nil)
 	local pad = self._pad
 	if not pad then
 		return
@@ -1198,6 +1225,7 @@ function CombatController:_step(dt: number)
 				abilityId = "beamAim",
 				sequence = sequence,
 				aimPoint = self._aimController:GetAimPoint(),
+				locks = self._lockController:List(),
 			})
 		end
 	end
@@ -1472,7 +1500,9 @@ function CombatController:_landed(result: AbilityResult)
 			result.effectOrigin,
 			result.effectVelocity,
 			target,
-			result.effectSeconds or 1
+			result.effectSeconds or 1,
+			result.effectLock,
+			result.effectLead
 		)
 	elseif id == "grabThrow" and result.effectOrigin then
 		self:_threwByItself()
@@ -1497,7 +1527,9 @@ function CombatController:_landed(result: AbilityResult)
 			result.effectOrigin,
 			result.effectVelocity,
 			target,
-			result.effectSeconds or 1
+			result.effectSeconds or 1,
+			result.effectLock,
+			result.effectLead
 		)
 	elseif id == "humanFire" and result.effectOrigin and target then
 		CombatVisuals.CommanderShot(

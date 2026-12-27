@@ -19,6 +19,8 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
+local LockRules = require(ReplicatedStorage.Shared.LockRules)
+local LockTarget = require(ReplicatedStorage.Shared.LockTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
@@ -50,6 +52,10 @@ type RateState = {
 	-- Rooted to the spot until a quake lands.
 	plantedUntil: number,
 }
+
+-- How high the box of its trampling feet starts over the ground, at the size that Config
+-- measures by.
+local ANKLE_HEIGHT = 10
 
 -- One kaiju body and the player to credit for it, if a player is driving.
 type KaijuBody = { character: Model, rootPart: BasePart, player: Player? }
@@ -98,6 +104,23 @@ type BeamSession = {
 	direction: Vector3,
 	firesAt: number,
 	endsAt: number,
+	-- What the sights have taken hold of (LockRules), looked over here.
+	locks: { Model },
+}
+
+-- Where something was seen last, and how fast it was going.
+type Motion = { at: number, position: Vector3, velocity: Vector3 }
+
+-- Something thrown, worked out before it leaves the hand.
+type Throw = {
+	origin: Vector3,
+	velocity: Vector3,
+	target: Vector3,
+	seconds: number,
+	-- What it follows on its way, and where that was going as it was thrown. Neither if
+	-- there is a wall in the way.
+	lock: Model?,
+	lead: Vector3?,
 }
 
 export type KaijuThreat = {
@@ -186,6 +209,9 @@ local KAIJU_ONLY = {
 	grab = true,
 }
 local HOLD_TICK = 0.25
+-- How often to look where every vehicle is going, and a jump that is not driving.
+local MOTION_SECONDS = 0.2
+local MOTION_JUMP = 60
 
 -- A gunship on its usual circle is just inside this.
 -- How far off a gunship the sights can be for a rock still to be thrown at it.
@@ -362,6 +388,8 @@ function CombatService.new(
 	self._carried = setmetatable({} :: { [Model]: Carried }, { __mode = "k" }) :: any
 	self._nextPulseAt = 0
 	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
+	self._motionAt = 0
+	self._motions = setmetatable({} :: { [Model]: Motion }, { __mode = "k" })
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 	self._airstrikeService = nil :: any
 	self._rampageService = nil :: any
@@ -435,6 +463,8 @@ function CombatService:_broadcastEffect(except: Player?, userId: number, result:
 				target = result.effectTarget,
 				velocity = result.effectVelocity,
 				seconds = result.effectSeconds,
+				lock = result.effectLock,
+				lead = result.effectLead,
 				weapon = result.weapon,
 			})
 		end
@@ -627,6 +657,64 @@ local function validAimPoint(rootPart: BasePart, requested: any): Vector3?
 			<= Config.Combat.AimQueryRange * 1.5
 		then requested
 		else nil
+end
+
+-- Where everything that drives or flies is going, for whoever throws something at it.
+function CombatService:_watchVehicles(now: number)
+	if now - self._motionAt < MOTION_SECONDS then
+		return
+	end
+	self._motionAt = now
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		if not model:IsA("Model") or not model:IsDescendantOf(workspace) then
+			continue
+		end
+		local position = model:GetPivot().Position
+		local before = self._motions[model]
+		local moved = if before then position - before.position else Vector3.zero
+		self._motions[model] = {
+			at = now,
+			position = position,
+			velocity = if before and moved.Magnitude < MOTION_JUMP
+				then moved / math.max(0.01, now - before.at)
+				else Vector3.zero,
+		}
+	end
+end
+
+-- What the player says the sights have hold of, looked over: the right kind of thing,
+-- near enough, and in front. Whoever is in one of them is told.
+function CombatService:_checkLocks(
+	character: Model,
+	rootPart: BasePart,
+	aimPoint: Vector3,
+	requested: any,
+	weapon: LockRules.Weapon
+): { Model }
+	local locks = {} :: { Model }
+	if type(requested) ~= "table" then
+		return locks
+	end
+	local range = LockTarget.Range(character, weapon) * LockRules.RangeSlack
+	local clock = workspace:GetServerTimeNow()
+	for index = 1, LockRules.Weapons[weapon].most do
+		local lock = requested[index]
+		if not LockTarget.IsFair(lock) or table.find(locks, lock) then
+			continue
+		end
+		local at = lock:GetPivot().Position
+		if
+			(at - rootPart.Position).Magnitude <= range
+			and LockRules.IsAhead(rootPart.Position, aimPoint, at)
+		then
+			table.insert(locks, lock)
+			local warned = lock:GetAttribute(LockRules.WarnAttribute)
+			if type(warned) ~= "number" or warned < clock + 0.5 then
+				lock:SetAttribute(LockRules.WarnAttribute, clock + 1.5)
+			end
+		end
+	end
+	return locks
 end
 
 -- One blaster shot that landed; where it landed decides what it is worth.
@@ -968,7 +1056,7 @@ function CombatService:_shake(
 		end
 	end
 	hitCount += self:_hitFliers(
-		AirReach.Ring(center, radius, Config.Combat.SmashAirReach),
+		AirReach.Ring(center, radius, Config.Combat.SmashAirReach * KaijuForm.Of(character).scale),
 		Config.Combat.ShockFlierShare,
 		struck
 	)
@@ -1006,7 +1094,8 @@ function CombatService:_pulse(now: number)
 	end
 	self._nextPulseAt = now + 0.3
 	for _, body in self:_kaijuBodies() do
-		local from = body.rootPart.Position + Vector3.new(0, 34, 0)
+		local from = body.rootPart.Position
+			+ Vector3.new(0, 34 * KaijuForm.Of(body.character).scale, 0)
 		local nearest, best = nil :: any, KaijuGrowth.PulseRange
 		for _, target in self._enemyService:GetTargets() do
 			if
@@ -1071,7 +1160,7 @@ function CombatService:_landSmash(
 	local hitCount = 0
 	-- Counted at the end: a gunship overhead does not save the building in front.
 	local fliersHit = self:_hitFliers(
-		AirReach.Box(hitboxCFrame, hitboxSize, Config.Combat.SmashAirReach),
+		AirReach.Box(hitboxCFrame, hitboxSize, Config.Combat.SmashAirReach * scale),
 		Config.Combat.SmashFlierShare,
 		seenVehicles
 	)
@@ -1281,7 +1370,7 @@ function CombatService:_launchCharge(
 			)
 			-- It goes through these, so they do not count towards what stops it.
 			self:_hitFliers(
-				AirReach.Box(impactCFrame, hitboxSize, Config.Combat.SmashAirReach),
+				AirReach.Box(impactCFrame, hitboxSize, Config.Combat.SmashAirReach * scale),
 				Config.Combat.ChargeFlierShare,
 				seenVehicles
 			)
@@ -1428,8 +1517,7 @@ function CombatService:_castBeam(
 	aimDirection: Vector3
 ): (number, Vector3, Vector3)
 	local combat = Config.Combat
-	local origin = BeamAim.Mouth(character)
-		or rootPart.Position + Vector3.new(0, combat.BeamOriginHeight, 0)
+	local origin = BeamAim.Mouth(character) or BeamAim.Throat(character, rootPart)
 	local power = self:_specialMultiplier()
 	local splash = combat.BeamSplashRadius * power
 	local range = combat.BeamRange * power
@@ -1563,7 +1651,12 @@ function CombatService:_refuse(player: Player, abilityId: string, sequence: numb
 	})
 end
 
-function CombatService:_performBeam(player: Player, sequence: number, requestedPoint: any)
+function CombatService:_performBeam(
+	player: Player,
+	sequence: number,
+	requestedPoint: any,
+	requestedLocks: any
+)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before performing a beam")
 	local combat = Config.Combat
@@ -1598,6 +1691,7 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedP
 		),
 		firesAt = now + combat.BeamWindupSeconds,
 		endsAt = now + combat.BeamWindupSeconds + combat.BeamDurationSeconds,
+		locks = self:_checkLocks(character, rootPart, aimPoint, requestedLocks, "Beam"),
 	}
 	local overbeam = self._hasEvolution and self._hasEvolution("siege_overbeam")
 	local threatId = publishThreat(
@@ -1626,7 +1720,9 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedP
 				break
 			end
 			local from = BeamAim.Mouth(body) or root.Position
-			local wanted = session.aimPoint - from
+			local lock = session.locks[1]
+			local isLocked = lock ~= nil and LockTarget.IsFair(lock)
+			local wanted = (if isLocked then lock:GetPivot().Position else session.aimPoint) - from
 			local direction = BeamAim.Within(
 				root.CFrame,
 				if wanted.Magnitude > 1 then wanted.Unit else session.direction
@@ -1637,7 +1733,7 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedP
 				session.direction = direction
 				continue
 			end
-			session.direction = BeamAim.Swing(session.direction, direction, dt)
+			session.direction = BeamAim.Swing(session.direction, direction, dt, isLocked)
 			updateThreatAim(threatId, from, session.direction)
 			if clock - sampledAt >= combat.BeamSampleIntervalSeconds then
 				sampledAt = clock
@@ -1666,11 +1762,23 @@ function CombatService:_performBeam(player: Player, sequence: number, requestedP
 	end)
 end
 
-function CombatService:_updateBeamAim(player: Player, sequence: number, requestedPoint: any)
+function CombatService:_updateBeamAim(
+	player: Player,
+	sequence: number,
+	requestedPoint: any,
+	requestedLocks: any
+)
 	local session = self._beamSessions[player]
-	local _, rootPart = self:_getLivingCharacter(player)
-	if session and rootPart and session.sequence == sequence then
+	local character, rootPart = self:_getLivingCharacter(player)
+	if session and character and rootPart and session.sequence == sequence then
 		session.aimPoint = validAimPoint(rootPart, requestedPoint) or session.aimPoint
+		session.locks = self:_checkLocks(
+			character,
+			rootPart,
+			session.aimPoint,
+			requestedLocks,
+			if KaijuRoster.Of(character).special == "Barrage" then "Rocks" else "Beam"
+		)
 	end
 end
 
@@ -1911,7 +2019,7 @@ local function planThrow(
 	burstsAtAim: boolean,
 	-- What is being thrown, if it is there to be hit.
 	thrown: Model?
-)
+): Throw
 	local combat = Config.Combat
 	local offset = aimPoint - origin
 	if offset.Magnitude > range then
@@ -1938,11 +2046,50 @@ local function planThrow(
 			or workspace:Raycast(from, to - from, landParams)
 		if hit then
 			local share = hit.Distance / math.max(0.01, (to - from).Magnitude)
-			return origin, velocity, hit.Position, elapsed - step + step * share
+			return {
+				origin = origin,
+				velocity = velocity,
+				target = hit.Position,
+				seconds = elapsed - step + step * share,
+			}
 		end
 		from = to
 	end
-	return origin, velocity, from, elapsed
+	return { origin = origin, velocity = velocity, target = from, seconds = elapsed }
+end
+
+-- The same at something the sights have hold of: ahead of it, by as far as it will have
+-- gone, and after it if it turns (LockRules.Follow).
+function CombatService:_planLocked(
+	character: Model,
+	origin: Vector3,
+	lock: Model,
+	speed: number,
+	range: number,
+	thrown: Model?
+): Throw
+	local motion = self._motions[lock]
+	local lead = if motion then motion.velocity else Vector3.zero
+	local at = lock:GetPivot().Position
+	local ahead = at
+	for _ = 1, 3 do
+		ahead = at + lead * math.clamp((ahead - origin).Magnitude / speed, 0.45, 3)
+	end
+	local throw = planThrow(character, origin, ahead, speed, range, true, thrown)
+	-- Short of that, something stood in the way.
+	if throw.seconds >= math.clamp((ahead - origin).Magnitude / speed, 0.45, 3) - 0.01 then
+		throw.lock, throw.lead = lock, lead
+	end
+	return throw
+end
+
+-- Where it comes down in the end.
+local function landingOf(throw: Throw): Vector3
+	local lock, lead = throw.lock, throw.lead
+	if lock and lead and LockTarget.IsFair(lock) then
+		return throw.target + LockRules.Follow(throw.target, lead, lock:GetPivot().Position, 0, 1)
+	end
+	return throw.target
 end
 
 function CombatService:_landThrow(
@@ -2106,7 +2253,9 @@ function CombatService:_launchBarrage(
 	rootPart: BasePart,
 	rocks: number,
 	getAim: () -> Vector3?,
-	announce: (result: any) -> ()
+	announce: (result: any) -> (),
+	-- What a player's sights have hold of. The computer throws at what it looks at.
+	getLocks: (() -> { Model })?
 )
 	local combat = Config.Combat
 	local range = combat.BoulderRange * self:_specialMultiplier()
@@ -2130,51 +2279,57 @@ function CombatService:_launchBarrage(
 		local random = Random.new()
 		-- Where the gunship being thrown at was, to throw ahead of it.
 		local flier, flierAt, flierSeenAt = nil :: Model?, Vector3.zero, 0
+		local shares = {} :: { [Model]: number }
 		for index = 1, rocks do
 			local aim = getAim()
 			if not aim or not self:_canAct(character) then
 				break
 			end
-			local spread = if index == 1 then 0 else combat.BarrageSpread
-			local scattered = aim
-				+ Vector3.new(
-					random:NextNumber(-spread, spread),
-					random:NextNumber(-spread, spread) * 0.5,
-					random:NextNumber(-spread, spread)
-				)
-			local hands = rootPart.Position + Vector3.new(0, 34, 0)
-			local aimed = self:_flierAimedAt(hands, aim, range)
-			if aimed then
-				local now = os.clock()
-				local at = aimed:GetPivot().Position
-				local speed = if aimed == flier and now > flierSeenAt
-					then (at - flierAt) / (now - flierSeenAt)
-					else Vector3.zero
-				flier, flierAt, flierSeenAt = aimed, at, now
-				local ahead = math.max(0.45, (at - hands).Magnitude / combat.BoulderSpeed)
-				scattered = at + speed * ahead
-			end
+			local scale = KaijuForm.Of(character).scale
 			local side = if index % 2 == 0 then -1 else 1
-			local origin, velocity, target, seconds = planThrow(
-				character,
-				(rootPart.CFrame * CFrame.new(side * 15, 34, -9)).Position,
-				scattered,
-				combat.BoulderSpeed,
-				range,
-				aimed ~= nil
-			)
+			local hand = (rootPart.CFrame * CFrame.new(Vector3.new(side * 15, 34, -9) * scale)).Position
+			local throw: Throw
+			local lock = if getLocks then LockRules.Next(getLocks(), shares) else nil
+			if lock then
+				shares[lock] = (shares[lock] or 0) + 1
+				throw = self:_planLocked(character, hand, lock, combat.BoulderSpeed, range * 1.1)
+			else
+				local spread = if index == 1 then 0 else combat.BarrageSpread
+				local scattered = aim
+					+ Vector3.new(
+						random:NextNumber(-spread, spread),
+						random:NextNumber(-spread, spread) * 0.5,
+						random:NextNumber(-spread, spread)
+					)
+				local hands = rootPart.Position + Vector3.new(0, 34 * scale, 0)
+				local aimed = self:_flierAimedAt(hands, aim, range)
+				if aimed then
+					local now = os.clock()
+					local at = aimed:GetPivot().Position
+					local speed = if aimed == flier and now > flierSeenAt
+						then (at - flierAt) / (now - flierSeenAt)
+						else Vector3.zero
+					flier, flierAt, flierSeenAt = aimed, at, now
+					local ahead = math.max(0.45, (at - hands).Magnitude / combat.BoulderSpeed)
+					scattered = at + speed * ahead
+				end
+				throw =
+					planThrow(character, hand, scattered, combat.BoulderSpeed, range, aimed ~= nil)
+			end
 			announce({
 				abilityId = "boulder",
 				hitCount = 0,
-				effectOrigin = origin,
-				effectTarget = target,
-				effectVelocity = velocity,
-				effectSeconds = seconds,
+				effectOrigin = throw.origin,
+				effectTarget = throw.target,
+				effectVelocity = throw.velocity,
+				effectSeconds = throw.seconds,
+				effectLock = throw.lock,
+				effectLead = throw.lead,
 			})
-			task.delay(seconds, function()
+			task.delay(throw.seconds, function()
 				-- A rock already in the air lands even if its thrower has fallen.
 				if self._roundService:GetPhase() == "Active" then
-					local hitCount = self:_landThrow(player, character, target, BOULDER)
+					local hitCount = self:_landThrow(player, character, landingOf(throw), BOULDER)
 					announce({ abilityId = "boulderHit", hitCount = hitCount })
 				end
 			end)
@@ -2185,7 +2340,12 @@ function CombatService:_launchBarrage(
 	end)
 end
 
-function CombatService:_performBarrage(player: Player, sequence: number, requestedPoint: any)
+function CombatService:_performBarrage(
+	player: Player,
+	sequence: number,
+	requestedPoint: any,
+	requestedLocks: any
+)
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before throwing rocks")
 	local combat = Config.Combat
@@ -2213,13 +2373,15 @@ function CombatService:_performBarrage(player: Player, sequence: number, request
 	local rocks = self:_barrageRocks()
 	-- The same kind of session as the beam: it says where the sights are, and that
 	-- the arms are busy.
+	local aimPoint = validAimPoint(rootPart, requestedPoint)
+		or rootPart.Position + rootPart.CFrame.LookVector * 160
 	local session: BeamSession = {
 		sequence = sequence,
-		aimPoint = validAimPoint(rootPart, requestedPoint)
-			or rootPart.Position + rootPart.CFrame.LookVector * 160,
+		aimPoint = aimPoint,
 		direction = rootPart.CFrame.LookVector,
 		firesAt = now + combat.BarrageWindupSeconds,
 		endsAt = now + combat.BarrageWindupSeconds + rocks * combat.BarrageIntervalSeconds,
+		locks = self:_checkLocks(character, rootPart, aimPoint, requestedLocks, "Rocks"),
 	}
 	self._beamSessions[player] = session
 	self:_launchBarrage(player, character, rootPart, rocks, function(): Vector3?
@@ -2231,6 +2393,14 @@ function CombatService:_performBarrage(player: Player, sequence: number, request
 			self._beamSessions[player] = nil
 		end
 		self:_sendResult(player, result)
+	end, function(): { Model }
+		local fair = {} :: { Model }
+		for _, lock in session.locks do
+			if LockTarget.IsFair(lock) then
+				table.insert(fair, lock)
+			end
+		end
+		return fair
 	end)
 end
 
@@ -2246,9 +2416,20 @@ function CombatService:PlanCarried(
 	character: Model,
 	rootPart: BasePart,
 	aimPoint: Vector3,
-	thrown: Model?
-): (Vector3, Vector3, Vector3, number)
+	thrown: Model?,
+	lock: Model?
+): Throw
 	local hands = (rootPart.CFrame * CFrame.new(CarryRules.Hand * KaijuForm.Of(character).scale)).Position
+	if lock and lock ~= thrown then
+		return self:_planLocked(
+			character,
+			hands,
+			lock,
+			CarryRules.Speed,
+			CarryRules.Range * 1.1,
+			thrown
+		)
+	end
 	local aimed = self:_flierAimedAt(hands, aimPoint, CarryRules.Range, thrown)
 	return planThrow(
 		character,
@@ -2286,25 +2467,28 @@ function CombatService:_throwCar(
 	rootPart: BasePart,
 	kind: string,
 	aimPoint: Vector3,
-	announce: (result: any) -> ()
+	announce: (result: any) -> (),
+	lock: Model?
 )
-	local origin, velocity, target, seconds = self:PlanCarried(character, rootPart, aimPoint)
+	local throw = self:PlanCarried(character, rootPart, aimPoint, nil, lock)
 	announce({
 		abilityId = "carThrow",
 		hitCount = 0,
-		effectOrigin = origin,
-		effectTarget = target,
-		effectVelocity = velocity,
-		effectSeconds = seconds,
+		effectOrigin = throw.origin,
+		effectTarget = throw.target,
+		effectVelocity = throw.velocity,
+		effectSeconds = throw.seconds,
+		effectLock = throw.lock,
+		effectLead = throw.lead,
 		weapon = kind,
 	})
-	task.delay(seconds, function()
+	task.delay(throw.seconds, function()
 		if self._roundService:GetPhase() == "Active" then
 			local isStrong = self:_has(KaijuGrowth.Arm)
 			local load = if kind == GrabRules.Rubble
 				then (if isStrong then STRONG_LUMP else GrabRules.Loads.Building)
 				else (if isStrong then STRONG_CAR else CAR)
-			local hitCount = self:_landThrow(player, character, target, load)
+			local hitCount = self:_landThrow(player, character, landingOf(throw), load)
 			announce({ abilityId = "carHit", hitCount = hitCount })
 		end
 	end)
@@ -2519,18 +2703,29 @@ function CombatService:_performGrabThing(player: Player, sequence: number, id: a
 	})
 	task.delay(GrabRules.EmptyHoldSeconds, function()
 		if self._carried[character] == carried and player.Parent == Players then
-			self:_performThrow(player, sequence, nil)
+			self:_performThrow(player, sequence, nil, nil)
 		end
 	end)
 end
 
-function CombatService:_performThrow(player: Player, sequence: number, requestedPoint: any)
+function CombatService:_performThrow(
+	player: Player,
+	sequence: number,
+	requestedPoint: any,
+	requestedLocks: any
+)
 	local character, rootPart = self:_getLivingCharacter(player)
+	local aimPoint = if rootPart then validAimPoint(rootPart, requestedPoint) else nil
+	local lock = if character
+			and rootPart
+			and aimPoint
+		then self:_checkLocks(character, rootPart, aimPoint, requestedLocks, "Throw")[1]
+		else nil
 	if
 		character
 		and rootPart
 		and self._grabService
-		and self._grabService:Throw(character, validAimPoint(rootPart, requestedPoint))
+		and self._grabService:Throw(character, aimPoint, lock)
 	then
 		return
 	end
@@ -2542,7 +2737,7 @@ function CombatService:_performThrow(player: Player, sequence: number, requested
 		carried.isLetGo = true
 		task.delay(carried.readyAt - now + 0.02, function()
 			if self._carried[character] == carried then
-				self:_performThrow(player, sequence, requestedPoint)
+				self:_performThrow(player, sequence, requestedPoint, requestedLocks)
 			end
 		end)
 		return
@@ -2565,13 +2760,13 @@ function CombatService:_performThrow(player: Player, sequence: number, requested
 		character,
 		rootPart,
 		carried.kind,
-		validAimPoint(rootPart, requestedPoint)
-			or rootPart.Position + rootPart.CFrame.LookVector * 160,
+		aimPoint or rootPart.Position + rootPart.CFrame.LookVector * 160,
 		function(result)
 			result.accepted = true
 			result.sequence = sequence
 			self:_sendResult(player, result)
-		end
+		end,
+		lock
 	)
 end
 
@@ -3185,7 +3380,7 @@ function CombatService:AiBeam(
 		* (if overbeam then Config.Combat.OverbeamRangeScale else 1)
 	local aiBeamThreatId = publishThreat(
 		"Beam",
-		rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
+		BeamAim.Throat(character, rootPart),
 		initialDir,
 		Config.Combat.BeamCastRadius,
 		beamRange,
@@ -3215,11 +3410,7 @@ function CombatService:AiBeam(
 			Config.Combat.BeamSampleIntervalSeconds
 		)
 		swung = direction
-		updateThreatAim(
-			aiBeamThreatId,
-			rootPart.Position + Vector3.new(0, Config.Combat.BeamOriginHeight, 0),
-			direction
-		)
+		updateThreatAim(aiBeamThreatId, BeamAim.Throat(character, rootPart), direction)
 		local hitCount, origin, target = self:_castBeam(nil, character, rootPart, direction)
 		self:_broadcastEffect(nil, userId, {
 			accepted = true,
@@ -3281,15 +3472,15 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 	elseif abilityId == "charge" then
 		self:_performCharge(player, sequence, payload.aimDirection)
 	elseif abilityId == "beam" then
-		self:_performBeam(player, sequence, payload.aimPoint)
+		self:_performBeam(player, sequence, payload.aimPoint, payload.locks)
 	elseif abilityId == "beamAim" then
-		self:_updateBeamAim(player, sequence, payload.aimPoint)
+		self:_updateBeamAim(player, sequence, payload.aimPoint, payload.locks)
 	elseif abilityId == "quake" then
 		self:_performQuake(player, sequence)
 	elseif abilityId == "power" then
 		self:_performPower(player, sequence, payload.aimPoint)
 	elseif abilityId == "barrage" then
-		self:_performBarrage(player, sequence, payload.aimPoint)
+		self:_performBarrage(player, sequence, payload.aimPoint, payload.locks)
 	elseif abilityId == "leap" then
 		self:_performLeap(player, sequence, payload.aimPoint)
 	elseif abilityId == "brood" then
@@ -3299,7 +3490,7 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 	elseif abilityId == "grab" then
 		self:_performGrabThing(player, sequence, payload.id)
 	elseif abilityId == "carThrow" then
-		self:_performThrow(player, sequence, payload.aimPoint)
+		self:_performThrow(player, sequence, payload.aimPoint, payload.locks)
 	elseif abilityId == "guide" then
 		self._turretService:GuideHandRockets(player, payload.aimPoint)
 	end
@@ -3452,12 +3643,18 @@ function CombatService:_applyTrample()
 		overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 		overlapParams.FilterType = Enum.RaycastFilterType.Exclude
 		overlapParams.FilterDescendantsInstances = { character }
+		local scale = KaijuForm.Of(character).scale
 		local crushed = 0
 		local seen = {} :: { [Model]: boolean }
 		for _, part in
 			workspace:GetPartBoundsInBox(
-				CFrame.new(rootPart.Position + velocity.Unit * 6),
-				Config.Combat.TrampleSize * KaijuForm.Of(character).scale,
+				-- However tall it is, whatever stands no higher than its ankles goes down.
+				CFrame.new(
+					rootPart.Position
+						+ velocity.Unit * 6
+						- Vector3.new(0, ANKLE_HEIGHT * (scale - 1), 0)
+				),
+				Config.Combat.TrampleSize * scale,
 				overlapParams
 			)
 		do
@@ -3506,6 +3703,7 @@ function CombatService:Start()
 				self._trampleAccumulator = 0
 				self:_applyTrample()
 			end
+			self:_watchVehicles(os.clock())
 			self._contactAccumulator += deltaTime
 			if self._contactAccumulator < Config.MixedScale.ContactQueryIntervalSeconds then
 				return

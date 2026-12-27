@@ -611,8 +611,8 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 	if role == PlayerRole.Kaiju and self._roundActive then
 		-- It has to be on the threat marker and the map from across the island.
 		character.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-		character:ScaleTo(Config.StarterKaiju.PrototypeScale)
 		local kind = self:GetRoundKind()
+		KaijuRig.Size(character, kind.id, 0)
 		character:SetAttribute(KaijuRoster.CharacterAttribute, kind.id)
 		KaijuRig.Dress(character, kind.id)
 		KaijuRig.AddContactHull(character, rootPart)

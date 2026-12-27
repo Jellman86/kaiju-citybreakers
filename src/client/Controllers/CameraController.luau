@@ -42,7 +42,7 @@ local FOLLOW_STEP_NAME = "VehicleTurnFollow"
 local SHOULDER_STEP_NAME = "CommanderShoulderCamera"
 local ZOOM_SETTLE_SECONDS = 0.15
 local KAIJU_ZOOM_PER_LEVEL = 0.07
-local KAIJU_RISE_PER_LEVEL = 9
+local KAIJU_RISE_PER_LEVEL = 11
 -- How quickly the view steps back to show something, and returns.
 local AWE_SECONDS = 0.7
 local player = Players.LocalPlayer

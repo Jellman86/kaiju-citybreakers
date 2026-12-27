@@ -97,6 +97,8 @@ export type AbilityRequest = {
 	sequence: number,
 	aimDirection: Vector3?,
 	aimPoint: Vector3?,
+	-- What a kaiju's sights have hold of (LockRules).
+	locks: { Model }?,
 }
 
 export type AbilityResult = {
@@ -109,6 +111,9 @@ export type AbilityResult = {
 	effectTarget: Vector3?,
 	effectVelocity: Vector3?,
 	effectSeconds: number?,
+	-- What a rock or a car follows on its way, and where that was going.
+	effectLock: Model?,
+	effectLead: Vector3?,
 	-- Which weapon a commander's shot came from.
 	weapon: string?,
 }

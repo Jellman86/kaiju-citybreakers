@@ -4,6 +4,7 @@
 -- it, its last known place when nobody can, and a line of text when that changes. The
 -- same line tells everybody what happens to the cities, and that time is running out.
 -- It leaves the first goal of a round alone: whatever is not urgent waits (OpeningRules).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,7 +28,9 @@ local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -36,9 +39,9 @@ local AMBER = Look.Color.Yellow
 local BONE = Look.Color.Bone
 local BLUE = Look.Color.Blue
 local GREEN = Look.Color.Green
-local HEAD_HEIGHT = 56
+local HEAD_HEIGHT = 70
 -- What each evolution puts on top of that.
-local GROWN_HEIGHT = 12
+local GROWN_HEIGHT = 15
 -- Up to here a kaiju in plain view needs no arrow, which would cover its weak spots.
 local PLAIN_VIEW = 300
 local PLAIN_VIEW_SECONDS = 0.2
@@ -58,6 +61,7 @@ local HELP_REST_SECONDS = 40
 local TOO_SOON_REST_SECONDS = 25
 local TOWN_MARGIN = 60
 local LAST_SECONDS = 60
+local LOCK_LOOK_SECONDS = 0.15
 local CALLED_OUT_RADIUS = 16
 -- Between two lines that were kept for later, and how long one has to have been up to
 -- count as read.
@@ -83,6 +87,8 @@ function KaijuIntelController.new(roundController: any)
 	return setmetatable({
 		_roundController = roundController,
 		_gui = nil :: ScreenGui?,
+		_isLocked = false,
+		_lockLookAt = 0,
 		_notice = nil :: TextLabel?,
 		_noticeSkin = nil :: Look.Skin?,
 		_noticeUntil = 0,
@@ -841,6 +847,33 @@ function KaijuIntelController:_warnCalledOut()
 	CombatVisuals.DangerRing(root.Position, CALLED_OUT_RADIUS, seconds + 0.5)
 end
 
+-- Its sights have hold of whatever this player is driving. It is flying straight on that
+-- gets them hit.
+function KaijuIntelController:_watchLock()
+	local now = os.clock()
+	if now < self._lockLookAt then
+		return
+	end
+	self._lockLookAt = now + LOCK_LOOK_SECONDS
+	if VehicleContract.IsOnFoot(player) then
+		return
+	end
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		if vehicle:GetAttribute(VehicleContract.Attribute.DriverUserId) ~= player.UserId then
+			continue
+		end
+		local ends = vehicle:GetAttribute(LockRules.WarnAttribute)
+		local isLocked = type(ends) == "number" and ends > Workspace:GetServerTimeNow()
+		if isLocked and not self._isLocked then
+			self:_say("LOCKED ON! TURN HARD!", RED, RANK.Urgent)
+			Sfx.Play("Alarm")
+		end
+		self._isLocked = isLocked
+		return
+	end
+	self._isLocked = false
+end
+
 function KaijuIntelController:Start()
 	local gui = Instance.new("ScreenGui")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -898,6 +931,7 @@ function KaijuIntelController:Start()
 		self:_watchPack()
 		self:_watchPowers()
 		self:_watchWind()
+		self:_watchLock()
 		self:_watchTooSoon()
 		self:_updateMarker(report)
 		self:_updateNotices(report)

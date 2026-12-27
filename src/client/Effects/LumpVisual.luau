@@ -12,6 +12,7 @@ local CombatVisuals = require(script.Parent.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.DustPool)
 local Fist = require(script.Parent.Fist)
+local Homing = require(script.Parent.Homing)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -189,7 +190,8 @@ function LumpVisual.Throw(
 	origin: Vector3,
 	velocity: Vector3,
 	target: Vector3,
-	seconds: number
+	seconds: number,
+	path: Homing.Path
 )
 	local carried = if character then forget(character) else nil
 	local model = if carried then carried.model else build(origin)
@@ -205,6 +207,7 @@ function LumpVisual.Throw(
 		local elapsed = os.clock() - startedAt
 		if elapsed < seconds and model.Parent then
 			local at = GrabRules.Along(origin, velocity, Config.Combat.BoulderGravity, elapsed)
+				+ path(elapsed)
 			at = start.Position:Lerp(at, math.clamp(elapsed / RELEASE_SECONDS, 0, 1))
 			model:PivotTo(
 				CFrame.new(at)
@@ -221,6 +224,7 @@ function LumpVisual.Throw(
 		if not model.Parent then
 			return
 		end
+		target += path(seconds)
 		shatter(model, target)
 		CombatVisuals.Shockring(
 			target + Vector3.new(0, 3, 0),

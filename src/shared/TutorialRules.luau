@@ -81,7 +81,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			},
 			{
 				title = "USE YOUR POWERS",
-				short = "Aim at what you want to hit.",
+				short = "They lock on to enemy vehicles.",
 				text = `Aim at a target, then {if input == "Touch"
 					then "tap BEAM, ROCKS or LEAP"
 					else GuideRules.LowerFirst(controls.special)} for your big attack. {controls.charge} to charge through a street.`,

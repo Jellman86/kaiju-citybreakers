@@ -16,6 +16,7 @@ local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
+local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
@@ -105,6 +106,7 @@ local STREET_TREE = 0.56
 local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
+-- For a kaiju of the size that Config measures by.
 local CRUSH_RADIUS = 19
 -- How fast a kaiju's body moves up or down when it is over the street, not on it.
 local OVERHEAD_SPEED = 20
@@ -934,13 +936,19 @@ function CityDecorController:_drain()
 	end
 end
 
+-- The camera is never further from what it follows than this, even behind a kaiju that is
+-- fully grown and looked at from as far away as the wheel goes.
+local LONGEST_VIEW = 320
+-- A tree this near the camera hides things a long way to either side.
+local IN_FACE = 45
+
 -- A tree standing between the camera and what it is following turns to glass.
 function CityDecorController:_fadeStep(camera: Camera)
 	local eye, focus = camera.CFrame.Position, camera.Focus.Position
 	local toFocus = focus - eye
 	local length = toFocus.Magnitude
 	local blocking = {} :: { [BasePart]: boolean }
-	if length > 4 and length < 140 then
+	if length > 4 and length < LONGEST_VIEW then
 		local along = toFocus / length
 		for chunk in self._active do
 			if
@@ -961,7 +969,8 @@ function CityDecorController:_fadeStep(camera: Camera)
 				local canopy = tree.Position + Vector3.new(0, tree.Size.Y * 0.14, 0)
 				local reach = math.clamp((canopy - eye):Dot(along), 0, length)
 				local gap = (canopy - (eye + along * reach)).Magnitude
-				if gap < math.max(tree.Size.X, tree.Size.Z) * 0.62 then
+				local width = math.max(tree.Size.X, tree.Size.Z)
+				if gap < width * (if reach < IN_FACE then 0.95 else 0.62) then
 					blocking[tree] = true
 				end
 			end
@@ -1365,6 +1374,8 @@ function CityDecorController:_crushStep()
 		local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
 		local rising = root.AssemblyLinearVelocity.Y
 		local overhead = not grounded and math.abs(rising) > OVERHEAD_SPEED
+		local scale = KaijuForm.Of(character).scale
+		local crush = CRUSH_RADIUS * scale
 		if WorldPlan.HasDomes(Realm.Get()) then
 			DeepScene.Trample(position)
 		end
@@ -1378,7 +1389,7 @@ function CityDecorController:_crushStep()
 				for _, prop in chunk.props do
 					if not prop.crushed then
 						local offset = (prop.position - position) * Vector3.new(1, 0, 1)
-						if offset.Magnitude < (prop.reach or CRUSH_RADIUS) then
+						if offset.Magnitude < (prop.reach or crush) then
 							crushProp(prop, position)
 						end
 					end
@@ -1389,8 +1400,7 @@ function CityDecorController:_crushStep()
 			if
 				not car.wrecked
 				and not overhead
-				and ((car.part.Position - position) * Vector3.new(1, 0, 1)).Magnitude
-					< CRUSH_RADIUS
+				and ((car.part.Position - position) * Vector3.new(1, 0, 1)).Magnitude < crush
 			then
 				car.wrecked = true
 				Sfx.Play("Crunch", car.part.Position)
@@ -1423,7 +1433,7 @@ function CityDecorController:_crushStep()
 		track.fall = if grounded then 0 else math.max(track.fall, -rising)
 		track.travelled += ((position - track.position) * Vector3.new(1, 0, 1)).Magnitude
 		track.position = position
-		if grounded and track.travelled > 27 then
+		if grounded and track.travelled > 27 * scale then
 			track.travelled = 0
 			CameraShake.AddAt(ground, 0.24, 420)
 			Sfx.Play(
