@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputKind = require(script.Parent.Parent.InputKind)
 local ControlMode = require(script.Parent.Parent.ControlMode)
@@ -19,6 +20,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
+local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local Sights = require(script.Parent.Parent.Sights)
 local SprintController = require(script.Parent.SprintController)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -38,7 +40,9 @@ local FOLLOW_STEP_NAME = "VehicleTurnFollow"
 local SHOULDER_STEP_NAME = "CommanderShoulderCamera"
 local ZOOM_SETTLE_SECONDS = 0.15
 local KAIJU_ZOOM_PER_LEVEL = 0.07
-local KAIJU_RISE_PER_LEVEL = 12
+local KAIJU_RISE_PER_LEVEL = 9
+-- How quickly the view steps back to show something, and returns.
+local AWE_SECONDS = 0.7
 local player = Players.LocalPlayer
 
 local function isKaiju(): boolean
@@ -204,6 +208,10 @@ function CameraController.new()
 	self._ownLook = nil :: Vector3?
 	self._lookedAt = -math.huge
 	self._ride = 0
+	-- How far the view has stepped back to take in a falling city, and until when it does.
+	self._awe = 0
+	self._aweUntil = 0
+	self._fallen = {} :: { [string]: boolean }
 
 	return self
 end
@@ -504,6 +512,64 @@ function CameraController:_updateRide(deltaTime: number)
 	camera.FieldOfView = getCameraMetrics().CameraFieldOfView + RIDE_FIELD_OF_VIEW * self._ride
 end
 
+-- What there is to see at the fall of a city is seen: the player of a kaiju close to one
+-- gets a wider view until most of it is down. They go on steering it all the while.
+function CameraController:WatchCities(snapshot: any)
+	if snapshot.phase ~= "Active" then
+		table.clear(self._fallen)
+		return
+	end
+	local character = player.Character
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.state ~= "Destroyed" or self._fallen[core.cityId] then
+			continue
+		end
+		self._fallen[core.cityId] = true
+		if
+			isKaiju()
+			and character
+			and core.position
+			and (core.position - character:GetPivot().Position).Magnitude
+				< Config.StarterKaiju.CameraAweRange
+		then
+			self._aweUntil = os.clock() + CityRuin.FallDelay + CityRuin.FallSeconds * 0.8
+		end
+	end
+end
+
+-- After the camera has had its turn, whoever moves it, so that no zoom has to change.
+function CameraController:_updateAwe(deltaTime: number)
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local ends = if character then character:GetAttribute(RampageRules.RageAttribute) else nil
+	local isCalm = player:GetAttribute("ReducedEffects") == true
+	local wanted = if not isKaiju()
+			or player:GetAttribute("RoundActive") ~= true
+			or isCalm
+		then 0
+		elseif os.clock() < self._aweUntil then 1
+		elseif
+			type(ends) == "number" and Workspace:GetServerTimeNow() < ends
+		then Config.StarterKaiju.CameraRageShare
+		else 0
+	self._awe += (wanted - self._awe) * (1 - math.exp(-deltaTime / AWE_SECONDS))
+	if self._awe < 0.004 then
+		self._awe = 0
+	elseif camera and PanelState.IsDown() == false then
+		local look = camera.CFrame.LookVector
+		local back = (
+			Vector3.yAxis * Config.StarterKaiju.CameraAweRise
+			- look * Config.StarterKaiju.CameraAweDistance
+		) * self._awe
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { Workspace.Terrain }
+		params.IgnoreWater = true
+		local hill = Workspace:Raycast(camera.CFrame.Position, back, params)
+		camera.CFrame += if hill then back.Unit * math.max(0, hill.Distance - 4) else back
+	end
+end
+
 -- Beside the gun and not behind it, for sticks and thumbs, whose camera is Roblox's.
 function CameraController:_stepAside()
 	local camera = Workspace.CurrentCamera
@@ -785,6 +851,7 @@ function CameraController:Start()
 			self:_updateShoulder(deltaTime)
 			self:_updateRide(deltaTime)
 			self:_stepAside()
+			self:_updateAwe(deltaTime)
 		end
 	)
 

@@ -822,10 +822,12 @@ local Config = {
 		ChargeSpeed = 120,
 		PrototypeScale = KAIJU_PROTOTYPE_SCALE,
 		ShellReferenceScale = 4,
-		CameraMinZoom = 58,
-		CameraMaxZoom = 130,
+		-- Back and up far enough to see over its shoulders. From 130 studs and 16 up its own
+		-- back filled the middle of the screen, and hid what it was breaking.
+		CameraMinZoom = 72,
+		CameraMaxZoom = 168,
 		CameraFieldOfView = 67,
-		CameraFocusHeight = 16,
+		CameraFocusHeight = 36,
 		-- Far enough to look straight at a gunship overhead, or at its own feet.
 		CameraPitchMinDegrees = -72,
 		CameraPitchMaxDegrees = 68,
@@ -833,6 +835,11 @@ local Config = {
 		CameraZoomStep = 6,
 		MouseCameraSensitivity = 0.003,
 		CameraShoulderOffset = 0,
+		-- Further still while a city comes down near it, and a little on a rampage.
+		CameraAweDistance = 130,
+		CameraAweRise = 62,
+		CameraAweRange = 1100,
+		CameraRageShare = 0.3,
 	},
 
 	Prototype = {

@@ -25,6 +25,8 @@ local GOLD = WeakSpotContract.Color
 local INK = Color3.fromRGB(34, 20, 4)
 local WHITE = Color3.new(1, 1, 1)
 local BROKEN = Color3.fromRGB(150, 150, 160)
+-- What its own player sees in place of the gold.
+local OWN = Color3.fromRGB(226, 158, 44)
 -- About as far as the kaiju itself can be made out.
 local MARK_RANGE = 1500
 -- Its name, close enough to shoot at it.
@@ -270,6 +272,15 @@ local function discard(mark: Mark)
 	mark.smoke:Destroy()
 end
 
+-- The gold is there to be shot at, and flat from being so bright. Its own player, who has
+-- the one on its back in the middle of the screen all round, sees the shape of it instead.
+local function soften(piece: Instance)
+	if piece:IsA("BasePart") and piece.Material == Enum.Material.Neon and piece.Color == GOLD then
+		piece.Material = Enum.Material.SmoothPlastic
+		piece.Color = OWN
+	end
+end
+
 function WeakSpotController:_scan()
 	local kaiju = KaijuLocator.Character()
 	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
@@ -288,7 +299,11 @@ function WeakSpotController:_scan()
 	if not shell then
 		return
 	end
+	local isOwn = PlayerRole.IsKaiju(player)
 	for _, part in shell:GetChildren() do
+		if isOwn then
+			soften(part)
+		end
 		local face = part:FindFirstChild(WeakSpotContract.FaceName)
 		if
 			part:IsA("BasePart")
