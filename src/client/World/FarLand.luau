@@ -119,8 +119,9 @@ function FarLand.Build(region: WorldPlan.Region, parent: Instance)
 		end
 	end
 	for _, building in built.buildings do
+		-- Those of a map that is built already have been counted.
 		local city = cities[building.cityId]
-		if city then
+		if city and WorldPlan.RegionAt(city.center.X) == region then
 			city.houses += 1
 		end
 	end

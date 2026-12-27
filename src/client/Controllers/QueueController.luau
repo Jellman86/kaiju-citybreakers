@@ -424,6 +424,12 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			settingsRemote:FireServer({ sitOut = true })
 		end
 	)
+	-- Torn paint, like the card they are on.
+	for _, made in { watch, again, change, leave } do
+		made.skin.Set("Paint", if made == leave then C.Bone else C.Yellow)
+		made.button.FontFace = Face.Shout
+		made.button.TextSize = 25
+	end
 
 	local function show(label: TextLabel, words: string, color: Color3?)
 		if label.Text ~= words then

@@ -428,10 +428,10 @@ function BuildController:Start()
 				if self._selectedArchetype == id
 					then C.Green
 					elseif canPay then C.Yellow
-					else C.White
+					else C.Slate
 			)
-			slot.icon.ImageColor3 = if canPay then C.Ink else C.Steel
-			slot.price.TextColor3 = if canPay then C.Ink else C.Red
+			slot.icon.ImageColor3 = C.Ink
+			slot.price.TextColor3 = if canPay then C.Ink else C.White
 		end
 		local held = self._selectedArchetype
 		holding.Text = if held then string.upper(TurretContract.Label(held)) else ""

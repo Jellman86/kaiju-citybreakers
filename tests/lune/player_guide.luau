@@ -421,7 +421,8 @@ test("a commander defends the power station while it stands", function()
 	state.hasPower = true :: any
 	local step = GuideRules.Commander(commander(state))
 	assert(step.title == "GET TO YOUR POWER STATION", step.title)
-	assert(step.detail:find("YOUR POWER STATION"), step.detail)
+	-- The title says where, so the rest is how to get there, and fits on two lines.
+	assert(step.detail:find("fast ride") and #step.detail <= 90, step.detail)
 	state.coreDistance = 200
 	step = GuideRules.Commander(commander(state))
 	assert(step.title:find("AT YOUR POWER STATION"), step.title)

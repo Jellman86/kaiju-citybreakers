@@ -385,6 +385,8 @@ function CombatService.new(
 	self._trampleAccumulator = 0
 	self._connections = {} :: { RBXScriptConnection }
 	self._beamSessions = {} :: { [Player]: BeamSession }
+	-- While something falls that no kaiju threw.
+	self._isNobodys = false
 	self._carried = setmetatable({} :: { [Model]: Carried }, { __mode = "k" }) :: any
 	self._nextPulseAt = 0
 	self._flierHitAt = setmetatable({} :: { [Model]: number }, { __mode = "k" })
@@ -2200,7 +2202,15 @@ function CombatService:_landThrow(
 	for _, other in Players:GetPlayers() do
 		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
 		if body and root and humanoid and (root.Position - position).Magnitude <= load.splash then
-			Launch.Strike(body, humanoid, load.humanDamage, position, "Boulder")
+			Launch.Strike(
+				body,
+				humanoid,
+				load.humanDamage,
+				position,
+				"Boulder",
+				nil,
+				self._isNobodys
+			)
 			hitCount += 1
 		end
 	end
@@ -2540,6 +2550,23 @@ end
 function CombatService:Blast(player: Player?, character: Model, position: Vector3)
 	self:_tell(player, { abilityId = "blast", hitCount = 0, effectTarget = position })
 	self:_landThrow(player, character, position, BLAST)
+end
+
+-- A star rock comes down as hard as that, but it is nobody's doing: what it breaks pays
+-- the kaiju nothing.
+function CombatService:RockFall(character: Model, position: Vector3)
+	self._isNobodys = true
+	local ok, problem = pcall(function()
+		self:Blast(nil, character, position)
+	end)
+	self._isNobodys = false
+	if not ok then
+		warn(`[CombatService] {problem}`)
+	end
+end
+
+function CombatService:IsNobodys(): boolean
+	return self._isNobodys
 end
 
 -- Meteor Stomp: it has come down from a long way up.

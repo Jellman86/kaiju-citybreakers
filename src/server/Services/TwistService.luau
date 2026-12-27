@@ -166,7 +166,7 @@ function TwistService:_land(at: Vector3)
 	if not self._running or not character or not root then
 		return
 	end
-	self._links.combatService:Blast(self._links.kaijuService:GetKaijuPlayer(), character, at)
+	self._links.combatService:RockFall(character, at)
 	if ((root.Position - at) * FLAT).Magnitude < ROCK.kaijuRadius then
 		local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 		humanoid:TakeDamage(ROCK.kaijuDamage)

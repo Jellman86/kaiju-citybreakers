@@ -25,6 +25,7 @@ local REFRESH_SECONDS = 0.1
 local DRAW_SECONDS = 1 / 15
 local BEACON_HEIGHT = 90
 local BEACON_WIDTH = 1.6
+local FLAT = Vector3.new(1, 0, 1)
 -- Labels for the nearest few. Closer than this the panel at the bottom of the
 -- screen says it instead.
 local LABELS = 2
@@ -330,12 +331,17 @@ end
 
 function CaptureMarkerController:_animate()
 	local pulse = 0.5 + 0.5 * math.sin(os.clock() * 4)
+	local camera = workspace.CurrentCamera
 	for _, marker in self._markers do
 		local site = marker.site
 		if not site then
 			continue
 		end
-		marker.beacon.Transparency = 0.62 + 0.18 * pulse
+		-- From close by it would be a wall of light across the screen.
+		local near = if camera
+			then ((site.centre - camera.CFrame.Position) * FLAT).Magnitude
+			else VISIBLE_RANGE
+		marker.beacon.Transparency = 1 - (0.38 - 0.18 * pulse) * math.clamp((near - 25) / 75, 0, 1)
 		if site.ring then
 			local filled = site.progress * SEGMENTS
 			for index, segment in marker.segments do

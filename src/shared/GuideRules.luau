@@ -314,9 +314,9 @@ function GuideRules.Commander(state: CommanderState): Step
 				title = if state.isRuin and state.coreDistance < GuideRules.InOwnCity
 					then `DEFEND YOUR {ward}`
 					else `GET TO YOUR {ward}`,
-				detail = `Follow the YOUR {ward} marker. Go up to a vehicle and {lowerFirst(
-					controls.board
-				)} for a fast ride.`,
+				detail = `Go up to a vehicle and {lowerFirst(controls.board)} for a fast ride. Or {lowerFirst(
+					controls.jet
+				)} to fly.`,
 			}
 		end
 		return {

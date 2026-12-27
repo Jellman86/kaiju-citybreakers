@@ -33,12 +33,22 @@ function JourneyService.new()
 	}, JourneyService)
 end
 
+-- Counting is never worth a round: whatever goes wrong with it stays in here.
+local function count(what: () -> ())
+	local ok, problem = pcall(what)
+	if not ok then
+		warn(`[JourneyService] {problem}`)
+	end
+end
+
 function JourneyService:_reach(player: Player, moment: JourneySteps.Moment)
 	local reached = self._reached[player]
 	local step = if reached then JourneySteps.Next(reached, moment) else nil
 	if step then
 		self._reached[player] = step
-		AnalyticsService:LogOnboardingFunnelStepEvent(player, step, JourneySteps.Name(step))
+		count(function()
+			AnalyticsService:LogOnboardingFunnelStepEvent(player, step, JourneySteps.Name(step))
+		end)
 	end
 end
 
@@ -75,15 +85,18 @@ function JourneyService:Finished(round: Round)
 			continue
 		end
 		self:_reach(player, "Finished")
-		AnalyticsService:LogCustomEvent(player, ROUND_EVENT, math.floor(round.seconds), {
-			[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = if wasKaiju
-				then `Kaiju, {round.kaiju}`
-				else `Commander against {round.kaiju}`,
-			[Enum.AnalyticsCustomFieldKeys.CustomField02.Name] = `{round.map}, {round.mode}`,
-			[Enum.AnalyticsCustomFieldKeys.CustomField03.Name] = if wasKaiju == round.kaijuWon
-				then "Won"
-				else "Lost",
-		})
+		count(function()
+			AnalyticsService:LogCustomEvent(player, ROUND_EVENT, math.floor(round.seconds), {
+				[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = if wasKaiju
+					then `Kaiju, {round.kaiju}`
+					else `Commander against {round.kaiju}`,
+				[Enum.AnalyticsCustomFieldKeys.CustomField02.Name] = `{round.map}, {round.mode}`,
+				[Enum.AnalyticsCustomFieldKeys.CustomField03.Name] = if wasKaiju
+						== round.kaijuWon
+					then "Won"
+					else "Lost",
+			})
+		end)
 	end
 end
 

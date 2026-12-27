@@ -147,7 +147,8 @@ function Launch.Strike(
 	damage: number,
 	from: Vector3,
 	kind: string,
-	ahead: Vector3?
+	ahead: Vector3?,
+	isNobodys: boolean?
 ): boolean
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
@@ -161,7 +162,9 @@ function Launch.Strike(
 		-- In one piece, or there would be nothing to throw.
 		humanoid.BreakJointsOnDeath = false
 	end
-	character:SetAttribute(RampageRules.StruckAttribute, workspace:GetServerTimeNow())
+	if not isNobodys then
+		character:SetAttribute(RampageRules.StruckAttribute, workspace:GetServerTimeNow())
+	end
 	humanoid:TakeDamage(damage)
 	local knockedOut = humanoid.Health <= 0
 	if not knockedOut then

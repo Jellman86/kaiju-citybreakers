@@ -158,6 +158,11 @@ local function noise(position: Vector3, reach: number)
 	end
 end
 
+-- What a falling star rock breaks pays the kaiju nothing (TwistService).
+local function isNobodys(): boolean
+	return combatService ~= nil and combatService:IsNobodys()
+end
+
 local destructionService: any = nil
 destructionService = DestructionService.new(
 	destructionStateRemote,
@@ -174,7 +179,8 @@ destructionService = DestructionService.new(
 		if state == "Collapsed" then
 			roundService:RecordStructureCollapsed(player)
 			local energyVal = structure:GetAttribute(DestructibleContract.Attribute.EnergyValue)
-			if not destructionService:IsToppling() and not destructionService:IsWaste() then
+			local pays = not destructionService:IsToppling() and not isNobodys()
+			if pays and not destructionService:IsWaste() then
 				economyService:AwardBioEnergy(
 					if kaijuService then kaijuService:GetKaijuPlayer() else nil,
 					if type(energyVal) == "number" and energyVal > 0
@@ -187,7 +193,7 @@ destructionService = DestructionService.new(
 			if turretService and type(structureId) == "string" then
 				turretService:HandleStructureCollapsed(structureId)
 			end
-			if rampageService then
+			if rampageService and not isNobodys() then
 				rampageService:NoteStructure(structure, destructionService:IsToppling())
 			end
 			if powerService and not destructionService:IsToppling() then
@@ -330,6 +336,9 @@ local function provokePack(player: Player?, vehicleId: string?)
 end
 
 local function rewardVehicleDestroyed(model: Model)
+	if isNobodys() then
+		return
+	end
 	rampageService:NoteVehicle(model)
 	economyService:AwardBioEnergy(
 		if kaijuService then kaijuService:GetKaijuPlayer() else nil,
@@ -407,6 +416,9 @@ modularDestructionService = ModularDestructionService.new(
 		end
 		roundService:RecordStructureCollapsed(killerPlayer)
 		towerNoise(towerId, Config.Perception.HearFall)
+		if isNobodys() then
+			return
+		end
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback * 3,
@@ -419,6 +431,9 @@ modularDestructionService = ModularDestructionService.new(
 			return
 		end
 		towerNoise(towerId, Config.Perception.HearHit)
+		if isNobodys() then
+			return
+		end
 		economyService:AwardBioEnergy(
 			kaijuService:GetKaijuPlayer(),
 			EconomyContract.BioEnergyReward.StructureBaseFallback,
@@ -470,7 +485,8 @@ turretService:SetCallbacks({
 		-- One that goes down with a city that is falling by itself is nobody's doing.
 		local base = model:GetAttribute(TurretContract.Attribute.SupportStructureId)
 		if
-			destructionService:IsToppling()
+			isNobodys()
+			or destructionService:IsToppling()
 			or (type(base) == "string" and modularDestructionService:IsToppling(base))
 		then
 			return

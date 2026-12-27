@@ -83,7 +83,7 @@ local ONE_LINE_SIZE = 12
 -- Japanese and Korean letters fill a whole square.
 local WIDE_FROM = 0x1100
 
-local MARGIN = 14
+local MARGIN = 18
 local GAP = 12
 
 local ActionPad = {}
@@ -220,6 +220,11 @@ local function fit(button: TextButton)
 		shown.AnchorPoint = Vector2.new(0.5, 1)
 		shown.Position = UDim2.new(0.5, 0, 1, 5)
 		shown.Size = UDim2.fromOffset(room, height + 2)
+		-- Two lines of words push the picture up and make it smaller.
+		local picture = button:FindFirstChild("Icon") :: ImageLabel
+		local isTall = height > text * 1.5
+		picture.Position = UDim2.fromScale(0.5, if isTall then 0.36 else 0.43)
+		picture.Size = if isTall then UDim2.fromScale(0.46, 0.46) else UDim2.fromScale(0.58, 0.58)
 	end
 end
 

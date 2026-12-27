@@ -93,6 +93,8 @@ local STEP_HEIGHT = 14
 -- Lower than this and a helicopter was parked.
 local PARKED_HEIGHT = 14
 local BODY_ASIDE = 30
+local BODY_DEGREES = { 0, 45, -45, 90, -90, 135, -135, 180 }
+local BODY_ROOM = Vector3.new(5, 7, 5)
 -- Nobody is kicked by the kaiju that has just had to let go of them.
 local SHIELD_SECONDS = 2.5
 -- Wrecks whatever it is done to.
@@ -419,6 +421,34 @@ function GrabService:_place(id: string, model: Model, frame: CFrame)
 	model:SetAttribute(VehicleDrive.ResetAttribute, frame)
 end
 
+-- Beside the kaiju and out of every wall, for a commander to come down from. In a street
+-- its hand is often inside a building.
+function GrabService:_clearAir(hold: Hold, from: Vector3): Vector3
+	local ignored = { hold.thing.model, hold.kaiju } :: { Instance }
+	local rays = VehicleDrive.Params(ignored)
+	rays.RespectCanCollide = true
+	rays.IgnoreWater = true
+	local around = OverlapParams.new()
+	around.FilterType = Enum.RaycastFilterType.Exclude
+	around.FilterDescendantsInstances = ignored
+	around.RespectCanCollide = true
+	around.MaxParts = 1
+	local middle = Vector3.new(hold.root.Position.X, from.Y, hold.root.Position.Z)
+	local out = from - middle
+	local reach = math.max(out.Magnitude, BODY_ASIDE * KaijuForm.Of(hold.kaiju).scale)
+	local way = if out.Magnitude > 0.1 then out.Unit else Vector3.xAxis
+	for _, degrees in BODY_DEGREES do
+		local arm = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(way) * reach
+		if
+			not workspace:Raycast(middle, arm, rays)
+			and #workspace:GetPartBoundsInBox(CFrame.new(middle + arm), BODY_ROOM, around) == 0
+		then
+			return middle + arm
+		end
+	end
+	return hold.from.Position
+end
+
 function GrabService:_setDownBody(hold: Hold, isThrown: boolean)
 	local thing = hold.thing
 	local body = rootOf(thing.model)
@@ -428,16 +458,7 @@ function GrabService:_setDownBody(hold: Hold, isThrown: boolean)
 	end
 	if not isThrown and hold.root.Parent then
 		-- Off to the side, or they would come down against its chest.
-		local out = (body.Position - hold.root.Position) * FAR
-		if out.Magnitude > 0.1 then
-			local at = Vector3.new(hold.root.Position.X, body.Position.Y, hold.root.Position.Z)
-				+ out.Unit
-					* math.max(out.Magnitude, BODY_ASIDE * KaijuForm.Of(hold.kaiju).scale)
-			local params = VehicleDrive.Params({ thing.model, hold.kaiju })
-			if not workspace:Raycast(body.Position, at - body.Position, params) then
-				body.CFrame = CFrame.new(at) * body.CFrame.Rotation
-			end
-		end
+		body.CFrame = CFrame.new(self:_clearAir(hold, body.Position)) * body.CFrame.Rotation
 	end
 	body.Anchored = false
 	body.AssemblyLinearVelocity = Vector3.zero

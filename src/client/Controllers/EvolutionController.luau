@@ -12,6 +12,7 @@ local EvolvePosters = require(script.Parent.Parent.EvolvePosters)
 local EvolveScene = require(script.Parent.Parent.Effects.EvolveScene)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
@@ -246,11 +247,20 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 			local knock = math.max(0, 1 - math.abs(phase - 0.08) * 12)
 				+ math.max(0, 1 - math.abs(phase - 0.28) * 12) * 0.7
 			pulse.Scale = 1.06 + knock * 0.12
+		elseif not threshold then
+			-- Nothing left to wait for, so it gets out of the way.
+			pulse.Scale += (0.68 - pulse.Scale) * math.min(1, dt * 3)
+			beat.Position = UDim2.fromOffset(75, 87)
+			LocaleFit.SetTextSize(label, 21)
 		elseif energy > lastEnergy and resting <= 0 then
 			-- Another mouthful.
 			pulse.Scale = 1.14
 		else
 			pulse.Scale += (1 - pulse.Scale) * math.min(1, dt * 9)
+		end
+		if threshold or ready then
+			beat.Position = UDim2.fromOffset(75, 68)
+			LocaleFit.SetTextSize(label, 27)
 		end
 		lastEnergy = energy
 		local gamepad = Buttons.Device() == "Gamepad"

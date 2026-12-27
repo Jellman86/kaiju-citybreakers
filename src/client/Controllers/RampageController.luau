@@ -358,7 +358,8 @@ local function buildChallenge(gui: ScreenGui): Drawn
 			if not card.Visible then
 				return
 			end
-			icon.ImageColor3 = accent
+			-- As green as the marker it sends you to.
+			icon.ImageColor3 = if goal == "Wild" and not isResult then C.Wild else accent
 			local isSlim = not isResult and HudScale.IsCompact() and now > readUntil
 			detail.Visible = not isSlim
 			card.Size = UDim2.fromOffset(CARD.X, if isSlim then SLIM else CARD.Y)

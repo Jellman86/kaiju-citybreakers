@@ -13,7 +13,7 @@ local FULL_SIZE_HEIGHT = 620
 local COMPACT_HEIGHT = 500
 -- A controller on a tall screen is a television seen from a sofa. Provisional.
 local SOFA_HEIGHT = 1000
-local SOFA_SCALE = 1.22
+local SOFA_SCALE = 1.32
 
 local function viewportHeight(): number
 	local camera = Workspace.CurrentCamera

@@ -918,7 +918,10 @@ function TacticalMapController:Start()
 			pad = { Enum.KeyCode.DPadUp },
 			always = true,
 			pressed = function()
-				self:_setOpen(not self._open)
+				-- Any press ends the opening shot, and does nothing else.
+				if self._open or not PanelState.JustClosed() then
+					self:_setOpen(not self._open)
+				end
 			end,
 		},
 	})
@@ -929,6 +932,8 @@ function TacticalMapController:Start()
 		PanelState.Attribute.Shop,
 		PanelState.Attribute.Tutorial,
 		PanelState.Attribute.Play,
+		PanelState.Attribute.Opening,
+		PanelState.Held,
 		"NeedsEvacuation",
 	}
 	for _, attribute in others do
@@ -967,8 +972,15 @@ function TacticalMapController:Start()
 				-- Nobody back in the lobby has any use for the battle that is over.
 				small.Visible = not (isOver and LobbyContract.IsInLobby(player))
 			end
-			if self._open and (player:GetAttribute("NeedsEvacuation") == true or isOver) then
-				-- Something needs the screen more than the map does.
+			if
+				self._open
+				and (
+					isOver
+					or player:GetAttribute("NeedsEvacuation") == true
+					or player:GetAttribute(PanelState.Held) == true
+				)
+			then
+				-- Something needs the screen, or the buttons, more than the map does.
 				self:_setOpen(false)
 			end
 			if self._open and self._fullMap then

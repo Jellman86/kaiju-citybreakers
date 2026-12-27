@@ -64,10 +64,15 @@ function PanelState.IsDown(): boolean
 	return player:GetAttribute(RespawnRules.Attribute) ~= nil
 end
 
+-- The press that closed something may still be on its way to whatever else it does.
+function PanelState.JustClosed(): boolean
+	return os.clock() - closedAt < CLOSING_SECONDS
+end
+
 -- Whether buttons belong to a panel, or to the choice of a new city, right now.
 function PanelState.TakesInput(): boolean
 	return PanelState.IsOpen()
-		or os.clock() - closedAt < CLOSING_SECONDS
+		or PanelState.JustClosed()
 		or player:GetAttribute("NeedsEvacuation") == true
 		or PanelState.IsDown()
 end

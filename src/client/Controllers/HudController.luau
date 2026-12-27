@@ -292,7 +292,10 @@ function HudController:_buildSettings(parent: ScreenGui)
 
 	local function setSettingsOpen(open: boolean)
 		-- One panel at a time, or a controller loses its place in the first.
-		if open == self._settingsOpen or (open and PanelState.IsOpen()) then
+		if
+			open == self._settingsOpen
+			or (open and (PanelState.IsOpen() or PanelState.JustClosed()))
+		then
 			return
 		end
 		self._settingsOpen = open
@@ -320,6 +323,13 @@ function HudController:_buildSettings(parent: ScreenGui)
 		player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(function()
 			if player:GetAttribute("NeedsEvacuation") == true then
 				setSettingsOpen(false)
+			end
+		end),
+		-- So does getting out of the kaiju's fist, which takes the same buttons.
+		player:GetAttributeChangedSignal(PanelState.Held):Connect(function()
+			if player:GetAttribute(PanelState.Held) == true then
+				setSettingsOpen(false)
+				TutorialController.Close()
 			end
 		end),
 	}

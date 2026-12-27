@@ -19,6 +19,7 @@ local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local Realm = require(script.Parent.Parent.World.Realm)
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
+local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -49,6 +50,9 @@ type Record = {
 	coreAsleep: boolean?,
 }
 
+-- One that the server keeps in pieces of its own (ModularDestructionService).
+type Tower = { frame: CFrame, half: Vector3, faded: boolean }
+
 local CityVisualController = {}
 CityVisualController.__index = CityVisualController
 
@@ -66,6 +70,8 @@ local FADE_REACH = 260
 -- A kaiju is wide enough to be half hidden by what is not in the way of its middle. What
 -- is level with it or beyond stays solid, or it could not see what it is hitting.
 local FADE_WIDTH, KAIJU_FADE_WIDTH, KAIJU_ELBOW_ROOM = 2, 9, 11
+-- How often to see what is left of the tower that comes apart floor by floor.
+local TOWER_SECONDS = 0.5
 local FALLING_PIECES = 8
 -- A quake can bring down two dozen buildings at once. Past these limits the rest
 -- still fall, with less thrown off them.
@@ -96,6 +102,8 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._quality = if UserInputService.TouchEnabled then 0.8 else 1
 	self._frameTime = 1 / 60
 	self._nearby = {} :: { Record }
+	self._towers = {} :: { [Instance]: Tower }
+	self._towersAt = 0
 	self._ready = false
 	self._glow = 0
 	return self
@@ -131,14 +139,18 @@ local function rationSmoke(smoking: { Record })
 end
 
 -- Only what holds a building up is left to see. Ghostly walls, windows and floors are
--- drawn one through another, which costs more than all the rest of the city.
-local function setFade(built: Built, faded: boolean)
+-- drawn one through another, which costs more than all the rest of the city. A kaiju's
+-- camera is up among the roofs, where that would be a grey box across the sky, so there
+-- nothing is left of it.
+local function setFade(built: Built, faded: boolean, isKaiju: boolean?)
 	-- One modelled as a single piece has nothing holding it up to be left with.
 	local isOnePiece = next(built.core) == nil
 	for _, part in built.parts do
 		part.LocalTransparencyModifier = if not faded
 			then 0
-			elseif built.core[part] or (isOnePiece and part:IsA("MeshPart")) then FADE_TRANSPARENCY
+			elseif
+				(built.core[part] and not isKaiju) or (isOnePiece and part:IsA("MeshPart"))
+			then FADE_TRANSPARENCY
 			else 1
 	end
 end
@@ -490,9 +502,10 @@ function CityVisualController:_updateFading(cameraPosition: Vector3)
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local width, target = FADE_WIDTH, Vector3.zero
+	local isKaiju = character ~= nil and character:GetAttribute("KaijuId") ~= nil
 	if character and root and root:IsA("BasePart") then
 		target = root.Position
-		if character:GetAttribute("KaijuId") then
+		if isKaiju then
 			local back = cameraPosition - target
 			width = KAIJU_FADE_WIDTH
 			target += back.Unit * math.min(
@@ -516,7 +529,59 @@ function CityVisualController:_updateFading(cameraPosition: Vector3)
 			end
 			if blocked ~= record.faded then
 				record.faded = blocked
-				setFade(built, blocked)
+				setFade(built, blocked, isKaiju)
+			end
+		end
+	end
+	self:_fadeTowers(cameraPosition, if root then target else nil, width, isKaiju)
+end
+
+-- The same for the tower that comes apart, which is not one of these buildings.
+function CityVisualController:_fadeTowers(
+	cameraPosition: Vector3,
+	target: Vector3?,
+	width: number,
+	isKaiju: boolean
+)
+	local now = os.clock()
+	local isTime = now - self._towersAt > TOWER_SECONDS
+	if isTime then
+		self._towersAt = now
+		for model in self._towers do
+			if not model:IsDescendantOf(workspace) then
+				self._towers[model] = nil
+			end
+		end
+		for _, model in CollectionService:GetTagged(ModularDestructibleContract.Tag) do
+			if model:IsA("Model") and model:IsDescendantOf(workspace) then
+				local frame, size = model:GetBoundingBox()
+				local tower = self._towers[model]
+					or { frame = frame, half = size / 2, faded = false }
+				tower.frame, tower.half = frame, size / 2
+				self._towers[model] = tower
+			end
+		end
+	end
+	for model, tower in self._towers do
+		local isNear = (tower.frame.Position - cameraPosition).Magnitude < FADE_REACH
+		local blocked = isNear
+			and target ~= nil
+			and segmentHitsBox(
+				cameraPosition,
+				target,
+				tower.frame,
+				tower.half + Vector3.new(width, 2, width)
+			)
+		-- Pieces can still be streaming in, so one that is faded is gone over again.
+		if blocked ~= tower.faded or (blocked and isTime) then
+			tower.faded = blocked
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = if not blocked
+						then 0
+						elseif part:IsA("MeshPart") and not isKaiju then FADE_TRANSPARENCY
+						else 1
+				end
 			end
 		end
 	end

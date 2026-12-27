@@ -39,6 +39,8 @@ Look.Color = table.freeze({
 	Green = rgb(46, 196, 92),
 	Blue = rgb(40, 150, 255),
 	Purple = rgb(164, 91, 255),
+	-- Marks a wild place, and whatever sends anybody to one.
+	Wild = rgb(112, 236, 140),
 })
 local C = Look.Color
 

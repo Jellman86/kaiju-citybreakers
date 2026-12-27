@@ -538,7 +538,9 @@ function GuideController:_drawMarker()
 		return
 	end
 	local distance = flatDistance(target, root.Position)
-	beacon.Transparency = if distance > 24 then 0.55 else 1
+	-- From close by, or flown up to, it would be a wall of light across the screen.
+	local near = flatDistance(target, camera.CFrame.Position)
+	beacon.Transparency = if distance > 24 then 1 - 0.45 * math.clamp((near - 30) / 90, 0, 1) else 1
 	beacon.Position = target + Vector3.new(0, BEACON_HEIGHT / 2, 0)
 	if distance <= 24 then
 		MarkerLayer.Hide("Goal")
@@ -588,7 +590,7 @@ function GuideController:_build(gui: ScreenGui)
 		label.Name = name
 		label.BackgroundTransparency = 1
 		label.Position = UDim2.fromOffset(76, y)
-		label.Size = UDim2.new(1, -94, 0, height)
+		label.Size = UDim2.new(1, -88, 0, height)
 		label.TextSize = size
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextYAlignment = Enum.TextYAlignment.Top
@@ -598,7 +600,7 @@ function GuideController:_build(gui: ScreenGui)
 	local title = text("Title", 21, 12, 24)
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	self._title = title
-	local detail = text("Detail", 15, 36, 34)
+	local detail = text("Detail", 16, 36, 36)
 	detail.TextWrapped = true
 	self._detail = detail
 	Look.OnSide(card, function()

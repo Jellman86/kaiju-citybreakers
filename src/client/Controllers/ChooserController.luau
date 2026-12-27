@@ -499,7 +499,7 @@ local function build(): ScreenGui
 	shade.Selectable = false
 	shade.Size = UDim2.fromScale(1, 1)
 	shade.BackgroundColor3 = C.Ink
-	shade.BackgroundTransparency = 0.3
+	shade.BackgroundTransparency = 0.16
 	shade.Parent = made
 
 	local panel = Instance.new("Frame")
@@ -602,6 +602,9 @@ local function build(): ScreenGui
 	change.button.Position = UDim2.new(1, -20, 1, -58)
 	change.button.Size = UDim2.fromOffset(190, 54)
 	change.button.Selectable = false
+	change.button.FontFace = Face.Shout
+	change.button.TextSize = 27
+	change.skin.Set("Paint", C.Yellow)
 	changeButton = change
 
 	render = function()
@@ -640,6 +643,8 @@ local function build(): ScreenGui
 			card.detail.TextColor3 = if on then C.Ink elseif option.open then C.Bone else C.Ash
 		end
 		previous.Text = if before() or cameFromQuick then "BACK" else "NOT NOW"
+		-- A controller has a button for that.
+		close.Visible = Buttons.Device() ~= "Gamepad"
 		local words = if isQuick
 			then `Map: {MapRoster.Get(choice.map).name}. Mode: {GameMode.Get(choice.mode).name}.`
 			else HINT[step]

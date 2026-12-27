@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -21,7 +22,7 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 local player = Players.LocalPlayer
 local ATTRIBUTE = WildRules.Attribute
 
-local GREEN = Color3.fromRGB(112, 236, 140)
+local GREEN = Look.Color.Wild
 -- The same green, once Neon has made it lighter.
 local GLOW = Color3.fromRGB(38, 206, 84)
 local KAIJU = Color3.fromRGB(255, 96, 30)

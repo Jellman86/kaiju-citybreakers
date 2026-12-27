@@ -213,6 +213,30 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 	frame.Parent = parent
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
+	-- The world goes dark behind it, though not at the bottom, where whoever is walking to
+	-- the pads has to see where to go. A screen of its own, to reach every edge.
+	local shade = Instance.new("ScreenGui")
+	shade.Name = "ResultsShade"
+	shade.ResetOnSpawn = false
+	shade.IgnoreGuiInset = true
+	shade.ScreenInsets = Enum.ScreenInsets.None
+	shade.DisplayOrder = parent.DisplayOrder - 1
+	shade.Enabled = false
+	local dark = Instance.new("Frame")
+	dark.Name = "Dark"
+	dark.Size = UDim2.fromScale(1, 1)
+	dark.BackgroundColor3 = C.Ink
+	dark.BorderSizePixel = 0
+	dark.Parent = shade
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = 90
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.6, 0.42),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fade.Parent = dark
+	shade.Parent = parent.Parent
 	local board = Look.Shape(frame, "Torn")
 	board.Name = "Board"
 	board.ZIndex = -5
@@ -503,6 +527,7 @@ function ResultsCard.New(parent: ScreenGui, playAgain: () -> ()): ResultsCard
 				return
 			end
 			frame.Visible = shown
+			shade.Enabled = shown
 			if not shown then
 				stop()
 				settle()

@@ -87,6 +87,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **A commander who wriggled free could be put down inside a building.** The kaiju's fist is often in a wall downtown. They now come down in open air beside it.
+- A commander who was grabbed with the map, the settings or the tutorial open could not wriggle, because the open panel took the button. Those now close.
+- Skipping the opening shot with D-PAD UP or N also opened the map.
+- The star rocks of a METEOR SHOWER paid the kaiju energy, and built up its rampage, for buildings it never touched.
+- See-through buildings left grey boxes across the sky in front of a kaiju, and the tall downtown tower that breaks floor by floor did not go see-through at all.
+- Goal text telling a commander to get back to the city ran out of its card.
 - Words in the settings rows and other menus moved to the left after the first press and lost their first letters. They now stay where they were.
 - On a small phone the end of the settings panel was off the screen, and the card for a beaten commander lay under the goal card.
 - The tutorial said that beating a commander brings the kaiju closer to evolving. It heals it, gives it energy and makes its big attacks ready again.
@@ -226,6 +232,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Clearer screens, after a review by somebody new to them.** Text and panels are larger on a television. The world goes dark behind the results and the play menu. Lobby buttons are torn paint like the card they are on. A gun that costs too much is on a grey plate instead of a pale one. The evolve wheel shrinks once there is nothing left to evolve. The marker light no longer fills the screen of whoever flies up to it.
 - The kaiju's camera stands higher and looks over its shoulders, so that the city shows and not only its back.
 - Standing at a core and hitting it is the slow way to break it. Charges, specials, landings and thrown cars do more.
 - **The kaiju's pack goes for whoever hurts the kaiju,** from up to 840 studs away for a few seconds, and spreads out instead of all biting the same target.
