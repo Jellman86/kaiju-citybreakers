@@ -14,6 +14,7 @@ local FactoryConsole = require(script.Parent.Parent.World.FactoryConsole)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -3183,7 +3184,10 @@ function FactoryService:_handleVehicleControl(player: Player, payload: any)
 	end
 	if action == VehicleContract.ControlAction.Exit then
 		record.controlSequence = sequence
-		self:_releaseDriver(record, true)
+		-- Nobody climbs out of a kaiju's fist, or in mid-throw. They wriggle (GrabService).
+		if not GrabTarget.IsTaken(record.model) then
+			self:_releaseDriver(record, true)
+		end
 		return
 	end
 	local aimDirection = normalizedDirection(payload.aimDirection)

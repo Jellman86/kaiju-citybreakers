@@ -27,7 +27,19 @@ function WeakSpotService.new(
 		_damage = {} :: { [Instance]: number },
 		-- When whoever plays the kaiju last attacked, by user id.
 		_attackedAt = {} :: { [number]: number },
+		_onStruck = nil :: ((Player, Instance?, boolean, Instance) -> ())?,
 	}, WeakSpotService)
+end
+
+-- Told of every shot a player lands on a kaiju: whose body, whether it was on a spot that
+-- glows, and the part it hit.
+function WeakSpotService:SetStruckCallback(onStruck: (
+	player: Player,
+	body: Instance?,
+	isSpot: boolean,
+	hit: Instance
+) -> ())
+	self._onStruck = onStruck
 end
 
 local function setGlow(shell: Model, kindId: string, spotId: string, lit: boolean)
@@ -105,6 +117,14 @@ function WeakSpotService:Strike(
 	local spotId = part:GetAttribute(ATTRIBUTE.Id)
 	local shell = part.Parent
 	local body = humanoid.Parent
+	if self._onStruck then
+		self._onStruck(
+			player,
+			body,
+			type(spotId) == "string" and part:GetAttribute(ATTRIBUTE.Broken) ~= true,
+			hit
+		)
+	end
 	if
 		type(spotId) ~= "string"
 		or part:GetAttribute(ATTRIBUTE.Broken) == true

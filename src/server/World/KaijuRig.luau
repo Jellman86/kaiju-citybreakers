@@ -225,6 +225,37 @@ function KaijuRig.AddContactHull(character: Model, rootPart: BasePart)
 	weld.Parent = hull
 end
 
+-- A ball round the fist it holds something up in, for the others to shoot at. The arm
+-- goes up on the players' screens only, so to the server there is nothing there.
+local FIST_ACROSS = 24
+
+function KaijuRig.AddGrabFist(character: Model, rootPart: BasePart, at: Vector3): BasePart
+	local ball = Instance.new("Part")
+	ball.Name = "GrabFist"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.one * FIST_ACROSS
+	ball.CFrame = rootPart.CFrame * CFrame.new(at)
+	ball.Transparency = 1
+	ball.Anchored = false
+	ball.CanCollide = false
+	ball.CanQuery = true
+	ball.CanTouch = false
+	ball.Massless = true
+	ball.CastShadow = false
+	-- For the same reason as the hull above.
+	local original = Instance.new("Vector3Value")
+	original.Name = "OriginalSize"
+	original.Value = ball.Size / character:GetScale()
+	original.Parent = ball
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = rootPart
+	weld.Part1 = ball
+	weld.Parent = ball
+	ball.Parent = character
+	ball.CollisionGroup = PlayerRole.CollisionGroup.Kaiju
+	return ball
+end
+
 -- `instead` is where to stand when the spawn itself will not do.
 function KaijuRig.PlaceAtSpawn(
 	character: Model,

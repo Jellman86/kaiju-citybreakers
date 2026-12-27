@@ -12,6 +12,8 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
+local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -43,6 +45,8 @@ type RateState = {
 	lastBeam: number,
 	lastPower: number,
 	lastCar: number,
+	-- How long that hand rests after what it last took.
+	carWait: number,
 	-- Rooted to the spot until a quake lands.
 	plantedUntil: number,
 }
@@ -79,7 +83,7 @@ type Load = {
 	isWaste: boolean?,
 }
 
--- A car in a kaiju's hand.
+-- A car in a kaiju's hand, or a lump of a building.
 type Carried = {
 	kind: string,
 	readyAt: number,
@@ -126,14 +130,20 @@ local CAR: Load = {
 	vehicleDamage = CarryRules.VehicleDamage,
 	humanDamage = CarryRules.HumanDamage,
 }
-local STRONG_CAR: Load = {
-	splash = CarryRules.Splash * KaijuGrowth.StrongArm.splash,
-	damage = CarryRules.Damage * KaijuGrowth.StrongArm.damage,
-	structures = KaijuGrowth.StrongArm.structures,
-	turretDamage = CarryRules.TurretDamage * KaijuGrowth.StrongArm.damage,
-	vehicleDamage = CarryRules.VehicleDamage * KaijuGrowth.StrongArm.damage,
-	humanDamage = CarryRules.HumanDamage,
-}
+-- The same from the arm of a kaiju that has grown a stronger one.
+local function strengthen(load: Load): Load
+	local arm = KaijuGrowth.StrongArm
+	return {
+		splash = load.splash * arm.splash,
+		damage = load.damage * arm.damage,
+		structures = math.max(load.structures, arm.structures),
+		turretDamage = load.turretDamage * arm.damage,
+		vehicleDamage = load.vehicleDamage * arm.damage,
+		humanDamage = load.humanDamage,
+	}
+end
+local STRONG_CAR = strengthen(CAR)
+local STRONG_LUMP = strengthen(GrabRules.Loads.Building)
 local BLAST: Load = {
 	splash = KaijuGrowth.Blast.splash,
 	damage = KaijuGrowth.Blast.damage,
@@ -173,6 +183,7 @@ local KAIJU_ONLY = {
 	brood = true,
 	carGrab = true,
 	carThrow = true,
+	grab = true,
 }
 local HOLD_TICK = 0.25
 
@@ -261,6 +272,10 @@ end
 
 local function findVehicleId(part: BasePart): string?
 	local vehicle = findVehicle(part)
+	-- What it has in its own fist is not in its way.
+	if vehicle and vehicle:GetAttribute(GrabRules.Attribute.HeldBy) ~= nil then
+		return nil
+	end
 	local id = if vehicle then vehicle:GetAttribute(VehicleContract.Attribute.Id) else nil
 	return if type(id) == "string" and id ~= "" then id else nil
 end
@@ -276,6 +291,12 @@ end
 local function isFlyingTarget(target: any): boolean
 	local model = if target.rootPart then target.rootPart:FindFirstAncestorOfClass("Model") else nil
 	return model ~= nil and isFlier(model)
+end
+
+-- Whether a vehicle is in a kaiju's fist.
+local function isInFist(part: BasePart): boolean
+	local vehicle = findVehicle(part)
+	return vehicle ~= nil and vehicle:GetAttribute(GrabRules.Attribute.HeldBy) ~= nil
 end
 
 local function findTargetId(part: BasePart): string?
@@ -344,6 +365,7 @@ function CombatService.new(
 	self._callBrood = nil :: ((player: Player?) -> string?)?
 	self._airstrikeService = nil :: any
 	self._rampageService = nil :: any
+	self._grabService = nil :: any
 	self._getKaijuDamageMultiplier = nil :: (() -> number)?
 	self._onNoise = nil :: ((position: Vector3, reach: number) -> ())?
 
@@ -373,6 +395,10 @@ end
 
 function CombatService:SetRampageService(rampageService: any)
 	self._rampageService = rampageService
+end
+
+function CombatService:SetGrabService(grabService: any)
+	self._grabService = grabService
 end
 
 function CombatService:SetMoonService(moonService: any)
@@ -444,6 +470,7 @@ function CombatService:_consumeRateToken(player: Player): boolean
 			lastBeam = -math.huge,
 			lastPower = -math.huge,
 			lastCar = -math.huge,
+			carWait = CarryRules.CooldownSeconds,
 			plantedUntil = -math.huge,
 		}
 		self._rateStates[player] = state
@@ -982,7 +1009,12 @@ function CombatService:_pulse(now: number)
 		local from = body.rootPart.Position + Vector3.new(0, 34, 0)
 		local nearest, best = nil :: any, KaijuGrowth.PulseRange
 		for _, target in self._enemyService:GetTargets() do
-			if target.team == PlayerRole.Human and target.rootPart and target.parked ~= true then
+			if
+				target.team == PlayerRole.Human
+				and target.rootPart
+				and target.parked ~= true
+				and not isInFist(target.rootPart)
+			then
 				local distance = (target.rootPart.Position - from).Magnitude
 				if distance < best then
 					nearest, best = target, distance
@@ -1876,7 +1908,9 @@ local function planThrow(
 	speed: number,
 	range: number,
 	-- Bursts there in the air instead of flying on to whatever is behind.
-	burstsAtAim: boolean
+	burstsAtAim: boolean,
+	-- What is being thrown, if it is there to be hit.
+	thrown: Model?
 )
 	local combat = Config.Combat
 	local offset = aimPoint - origin
@@ -1889,7 +1923,7 @@ local function planThrow(
 	local params = RaycastParams.new()
 	params.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
+	params.FilterDescendantsInstances = { character, thrown :: any }
 	local landParams = RaycastParams.new()
 	landParams.FilterType = Enum.RaycastFilterType.Include
 	landParams.FilterDescendantsInstances = { workspace.Terrain }
@@ -2033,7 +2067,12 @@ end
 
 -- The gunship nearest the line from the hands through the sights, if any is close
 -- enough to it to be what is being aimed at.
-function CombatService:_flierAimedAt(origin: Vector3, aim: Vector3, range: number): Model?
+function CombatService:_flierAimedAt(
+	origin: Vector3,
+	aim: Vector3,
+	range: number,
+	except: Model?
+): Model?
 	local line = aim - origin
 	if line.Magnitude < 1 then
 		return nil
@@ -2041,7 +2080,12 @@ function CombatService:_flierAimedAt(origin: Vector3, aim: Vector3, range: numbe
 	local direction = line.Unit
 	local found, best = nil :: Model?, FLIER_AIM_RADIANS
 	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
-		if model:IsA("Model") and isFlier(model) and model:IsDescendantOf(workspace) then
+		if
+			model:IsA("Model")
+			and model ~= except
+			and isFlier(model)
+			and model:IsDescendantOf(workspace)
+		then
 			local offset = model:GetPivot().Position - origin
 			if offset.Magnitude > 1 and offset.Magnitude < range then
 				local off = math.acos(math.clamp(offset.Unit:Dot(direction), -1, 1))
@@ -2196,6 +2240,44 @@ local function feetOf(character: Model, rootPart: BasePart): Vector3
 	return rootPart.Position - Vector3.new(0, rootPart.Size.Y / 2 + hips, 0)
 end
 
+-- Where something thrown out of the hand comes down: `thrown` is the thing itself, unless
+-- it is only drawn.
+function CombatService:PlanCarried(
+	character: Model,
+	rootPart: BasePart,
+	aimPoint: Vector3,
+	thrown: Model?
+): (Vector3, Vector3, Vector3, number)
+	local hands = (rootPart.CFrame * CFrame.new(CarryRules.Hand * KaijuForm.Of(character).scale)).Position
+	local aimed = self:_flierAimedAt(hands, aimPoint, CarryRules.Range, thrown)
+	return planThrow(
+		character,
+		hands,
+		if aimed then aimed:GetPivot().Position else aimPoint,
+		CarryRules.Speed,
+		CarryRules.Range,
+		aimed ~= nil,
+		thrown
+	)
+end
+
+-- What something bigger than a car does there (GrabService).
+function CombatService:LandCarried(
+	player: Player?,
+	character: Model,
+	position: Vector3,
+	kind: string
+)
+	local load = GrabRules.Loads[kind] or CAR
+	local hitCount = self:_landThrow(
+		player,
+		character,
+		position,
+		if self:_has(KaijuGrowth.Arm) then strengthen(load) else load
+	)
+	self:_tell(player, { abilityId = "grabHit", hitCount = hitCount, effectTarget = position })
+end
+
 -- A car, from the hand to wherever it comes down. The blow is worked out here
 -- and drawn everywhere.
 function CombatService:_throwCar(
@@ -2206,16 +2288,7 @@ function CombatService:_throwCar(
 	aimPoint: Vector3,
 	announce: (result: any) -> ()
 )
-	local hands = (rootPart.CFrame * CFrame.new(CarryRules.Hand * KaijuForm.Of(character).scale)).Position
-	local aimed = self:_flierAimedAt(hands, aimPoint, CarryRules.Range)
-	local origin, velocity, target, seconds = planThrow(
-		character,
-		hands,
-		if aimed then aimed:GetPivot().Position else aimPoint,
-		CarryRules.Speed,
-		CarryRules.Range,
-		aimed ~= nil
-	)
+	local origin, velocity, target, seconds = self:PlanCarried(character, rootPart, aimPoint)
 	announce({
 		abilityId = "carThrow",
 		hitCount = 0,
@@ -2227,11 +2300,18 @@ function CombatService:_throwCar(
 	})
 	task.delay(seconds, function()
 		if self._roundService:GetPhase() == "Active" then
-			local load = if self:_has(KaijuGrowth.Arm) then STRONG_CAR else CAR
+			local isStrong = self:_has(KaijuGrowth.Arm)
+			local load = if kind == GrabRules.Rubble
+				then (if isStrong then STRONG_LUMP else GrabRules.Loads.Building)
+				else (if isStrong then STRONG_CAR else CAR)
 			local hitCount = self:_landThrow(player, character, target, load)
 			announce({ abilityId = "carHit", hitCount = hitCount })
 		end
 	end)
+end
+
+function CombatService:Tell(player: Player?, result: any)
+	self:_tell(player, result)
 end
 
 -- Tells everybody about something the kaiju did without being asked to.
@@ -2271,7 +2351,11 @@ function CombatService:SecondWind(player: Player?, character: Model, rootPart: B
 	})
 end
 
-function CombatService:_dropCar(player: Player, character: Model?)
+-- Puts down whatever it has: a car or a lump, which are only drawn, or something real.
+function CombatService:_emptyHand(player: Player, character: Model?)
+	if self._grabService then
+		self._grabService:LetGo(character)
+	end
 	if character and self._carried[character] then
 		self._carried[character] = nil
 		self:_broadcastEffect(player, player.UserId, {
@@ -2283,6 +2367,41 @@ function CombatService:_dropCar(player: Player, character: Model?)
 	end
 end
 
+-- Why it cannot pick anything up now, whatever it is.
+function CombatService:_handProblem(
+	player: Player,
+	state: RateState,
+	character: Model?,
+	now: number
+): string?
+	if self._roundService:GetPhase() ~= "Active" then
+		return "round_inactive"
+	elseif not character then
+		return "invalid_character"
+	elseif
+		self._carried[character]
+		or (self._grabService and self._grabService:IsHolding(character))
+		or self._beamSessions[player]
+		or now < state.plantedUntil
+	then
+		return "busy"
+	elseif not isReady(state.lastCar, self:_handWait(state), now) then
+		return "cooldown"
+	end
+	return nil
+end
+
+function CombatService:_handWait(state: RateState): number
+	return state.carWait * (if self:_has(KaijuGrowth.Arm) then KaijuGrowth.StrongArm.wait else 1)
+end
+
+-- It has something: the arm is busy lifting, and rests for `wait` seconds after this.
+function CombatService:_spendHand(state: RateState, wait: number, now: number)
+	state.lastCar = nextUse(state.lastCar, self:_handWait(state), now)
+	state.carWait = wait
+	state.plantedUntil = now + CarryRules.LiftSeconds - 0.15
+end
+
 function CombatService:_performGrab(
 	player: Player,
 	sequence: number,
@@ -2292,23 +2411,18 @@ function CombatService:_performGrab(
 	local state = self._rateStates[player]
 	assert(state, "Rate state must exist before picking up a car")
 	local now = os.clock()
-	local wait = CarryRules.CooldownSeconds
-		* (if self:_has(KaijuGrowth.Arm) then KaijuGrowth.StrongArm.wait else 1)
 	local character, rootPart = self:_getLivingCharacter(player)
-	local reason = nil :: string?
-	if self._roundService:GetPhase() ~= "Active" then
-		reason = "round_inactive"
-	elseif not character or not rootPart then
-		reason = "invalid_character"
-	elseif self._carried[character] or self._beamSessions[player] or now < state.plantedUntil then
-		reason = "busy"
-	elseif not isReady(state.lastCar, wait, now) then
-		reason = "cooldown"
-	elseif
-		not CarryRules.IsCar(requestedKind, WorldPlan.RegionAt(rootPart.Position.X).id)
-		or not MathValidation.IsFiniteVector3(requestedCar)
-		or not CarryRules.CanReach(feetOf(character, rootPart), requestedCar)
-		or not CarryRules.IsOnAnyStreet(WorldPlan.Get().streets, requestedCar)
+	local reason = self:_handProblem(player, state, character, now)
+	if
+		not reason
+		and character
+		and rootPart
+		and (
+			not CarryRules.IsCar(requestedKind, WorldPlan.RegionAt(rootPart.Position.X).id)
+			or not MathValidation.IsFiniteVector3(requestedCar)
+			or not CarryRules.CanReach(feetOf(character, rootPart), requestedCar)
+			or not CarryRules.IsOnAnyStreet(WorldPlan.Get().streets, requestedCar)
+		)
 	then
 		reason = "no_car"
 	end
@@ -2316,8 +2430,7 @@ function CombatService:_performGrab(
 		self:_refuse(player, "carGrab", sequence, reason)
 		return
 	end
-	state.lastCar = nextUse(state.lastCar, wait, now)
-	state.plantedUntil = now + CarryRules.LiftSeconds - 0.15
+	self:_spendHand(state, CarryRules.CooldownSeconds, now)
 	self._carried[character] = {
 		kind = requestedKind,
 		readyAt = now + CarryRules.LiftSeconds - COOLDOWN_GRACE_SECONDS * 2,
@@ -2332,8 +2445,95 @@ function CombatService:_performGrab(
 	})
 end
 
+-- One ordinary smash of the building in front, with a piece of it left in the hand. False
+-- if it did not feel a thing: there is nothing to be had out of a shield, or out of a
+-- city that is still too strong.
+function CombatService:_tearLump(
+	player: Player,
+	character: Model,
+	rootPart: BasePart,
+	thing: GrabTarget.Thing
+): boolean
+	local part = thing.part
+	if part and CollectionService:HasTag(part, ModularDestructibleContract.ChunkTag) then
+		local push = levelAim(rootPart, thing.position - rootPart.Position)
+		return self._modularDestructionService ~= nil
+			and self._modularDestructionService:DamageChunk(part, push, player)
+	end
+	local attribute = DestructibleContract.Attribute.CurrentHealth
+	local before = thing.model:GetAttribute(attribute)
+	self._destructionService:Damage(
+		player,
+		thing.model,
+		Config.Combat.BasicAttackDamage
+			* self:_structureMultiplier()
+			* KaijuRoster.Of(character).smash,
+		{ attackType = "Smash", position = thing.position, isPlain = true }
+	)
+	local after = thing.model:GetAttribute(attribute)
+	return type(before) == "number" and (type(after) ~= "number" or after < before)
+end
+
+-- Anything but a car. The request only names it (GrabRules.Parse); what that is, where it
+-- is and whether it may be taken is all looked up here.
+function CombatService:_performGrabThing(player: Player, sequence: number, id: any)
+	local state = self._rateStates[player]
+	assert(state, "Rate state must exist before picking anything up")
+	local now = os.clock()
+	local character, rootPart = self:_getLivingCharacter(player)
+	local reason = self:_handProblem(player, state, character, now)
+	if reason or not character or not rootPart then
+		self:_refuse(player, "grab", sequence, reason or "invalid_character")
+		return
+	end
+	local thing = GrabTarget.Find(character, id)
+	if not thing or not self._grabService then
+		self:_refuse(player, "grab", sequence, "gone")
+		return
+	end
+	if thing.kind ~= GrabRules.Kind.Building then
+		reason = self._grabService:Take(player, character, thing, GrabRules.HoldSeconds)
+		if reason then
+			self:_refuse(player, "grab", sequence, reason)
+		else
+			self:_spendHand(state, GrabRules.Cooldown(thing.kind, thing.crewed), now)
+		end
+		return
+	elseif not self:_tearLump(player, character, rootPart, thing) then
+		self:_refuse(player, "grab", sequence, "too_strong")
+		return
+	end
+	self:_spendHand(state, GrabRules.Cooldown(thing.kind), now)
+	local carried: Carried = {
+		kind = GrabRules.Rubble,
+		readyAt = now + CarryRules.LiftSeconds - COOLDOWN_GRACE_SECONDS * 2,
+	}
+	self._carried[character] = carried
+	self:_sendResult(player, {
+		accepted = true,
+		abilityId = "carLift",
+		sequence = sequence,
+		hitCount = 1,
+		effectOrigin = thing.position,
+		weapon = GrabRules.Rubble,
+	})
+	task.delay(GrabRules.HoldSeconds, function()
+		if self._carried[character] == carried and player.Parent == Players then
+			self:_performThrow(player, sequence, nil)
+		end
+	end)
+end
+
 function CombatService:_performThrow(player: Player, sequence: number, requestedPoint: any)
 	local character, rootPart = self:_getLivingCharacter(player)
+	if
+		character
+		and rootPart
+		and self._grabService
+		and self._grabService:Throw(character, validAimPoint(rootPart, requestedPoint))
+	then
+		return
+	end
 	local carried: Carried? = if character then self._carried[character] else nil
 	local now = os.clock()
 	if character and carried and now < carried.readyAt and not carried.isLetGo then
@@ -2355,7 +2555,7 @@ function CombatService:_performThrow(player: Player, sequence: number, requested
 		or self._roundService:GetPhase() ~= "Active"
 	then
 		-- Whoever is refused puts it down on their own screen, so everybody has to.
-		self:_dropCar(player, character)
+		self:_emptyHand(player, character)
 		self:_refuse(player, "carThrow", sequence, if carried then "busy" else "no_car")
 		return
 	end
@@ -2793,6 +2993,21 @@ function CombatService:AiSmash(character: Model, rootPart: BasePart, forward: Ve
 	end)
 end
 
+-- It is about to reach for this spot: everybody sees where, and whoever stands there has
+-- time to leave.
+function CombatService:AiReachFor(rootPart: BasePart, at: Vector3, seconds: number)
+	self:_noise(rootPart.Position, Config.Perception.HearRoar)
+	self:_broadcastEffect(nil, KaijuLocator.AiUserId, {
+		accepted = true,
+		abilityId = "grabWarn",
+		sequence = 0,
+		hitCount = 0,
+		effectOrigin = rootPart.Position,
+		effectTarget = at,
+		effectSeconds = seconds,
+	})
+end
+
 -- A warning, not an attack: it has chosen where to go next.
 function CombatService:AiRoar(rootPart: BasePart)
 	self:_noise(rootPart.Position, Config.Perception.HearRoar)
@@ -2808,6 +3023,9 @@ end
 -- Its own player's device throws it; the others only have to see it flail.
 function CombatService:ShowThrown(character: Model, flight: number)
 	local owner = Players:GetPlayerFromCharacter(character)
+	if self._grabService then
+		self._grabService:LetGo(character)
+	end
 	self:_broadcastEffect(owner, if owner then owner.UserId else KaijuLocator.AiUserId, {
 		accepted = true,
 		abilityId = "thrown",
@@ -2821,7 +3039,9 @@ end
 function CombatService:ShowFall(character: Model)
 	local owner = Players:GetPlayerFromCharacter(character)
 	if owner then
-		self:_dropCar(owner, character)
+		self:_emptyHand(owner, character)
+	elseif self._grabService then
+		self._grabService:LetGo(character)
 	end
 	self:_broadcastEffect(owner, if owner then owner.UserId else KaijuLocator.AiUserId, {
 		accepted = true,
@@ -3050,7 +3270,7 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		return
 	end
 	if NEEDS_HANDS[abilityId] then
-		self:_dropCar(player, player.Character)
+		self:_emptyHand(player, player.Character)
 	end
 	if abilityId == "humanFire" then
 		self:_performHumanFire(player, sequence, payload.aimDirection, payload.aimPoint)
@@ -3076,6 +3296,8 @@ function CombatService:_onAbilityRequest(player: Player, payload: any)
 		self:_performBrood(player, sequence)
 	elseif abilityId == "carGrab" then
 		self:_performGrab(player, sequence, payload.car, payload.kind)
+	elseif abilityId == "grab" then
+		self:_performGrabThing(player, sequence, payload.id)
 	elseif abilityId == "carThrow" then
 		self:_performThrow(player, sequence, payload.aimPoint)
 	elseif abilityId == "guide" then

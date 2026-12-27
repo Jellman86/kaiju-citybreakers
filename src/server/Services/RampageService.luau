@@ -302,11 +302,14 @@ function RampageService:NoteAttack(userId: number, result: any)
 	local use = USES[result.abilityId]
 	if use then
 		self._used[use] = true
-	elseif result.abilityId == "carHit" and result.hitCount > 0 then
+	elseif
+		(result.abilityId == "carHit" or result.abilityId == "grabHit") and result.hitCount > 0
+	then
 		self:_note({ kind = "CarHit" })
 	elseif result.abilityId == "leapLand" and self:_landedOnTank(result.effectOrigin) then
 		self:_note({ kind = "TankLanding" })
-	elseif result.abilityId == "carThrow" then
+	elseif result.abilityId == "carThrow" or result.abilityId == "grabThrow" then
+		-- Whatever it was: a car, a lump, a tank or somebody.
 		self:_count("Cars")
 	end
 end
