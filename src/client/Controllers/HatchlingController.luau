@@ -14,6 +14,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local InView = require(script.Parent.Parent.InView)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -26,6 +27,8 @@ local HOP = 0.7
 -- Past this, one is redrawn every third frame. One behind the camera every sixth, and
 -- further off than the second there is no seeing its legs move.
 local FAR_DISTANCE, LIMBS_DISTANCE = 420, 700
+-- Past this its limbs move every second frame, and only the body every one.
+local NEAR_DISTANCE = 160
 local EARTH = Color3.fromRGB(128, 104, 82)
 local INK = Color3.fromRGB(26, 20, 44)
 local AIR = Color3.fromRGB(226, 240, 250)
@@ -425,21 +428,32 @@ function HatchlingController:Start()
 		RunService.RenderStepped:Connect(function(dt)
 			local now = os.clock()
 			local camera = Workspace.CurrentCamera
-			local eye = if camera then camera.CFrame.Position else Vector3.zero
-			local ahead = if camera then camera.CFrame.LookVector else -Vector3.zAxis
+			if not camera then
+				return
+			end
+			local view = InView.Of(camera)
 			frameCount += 1
 			for _, record in self._brood do
 				record.wait += dt
-				local offset = record.frame.Position - eye
+				local offset = record.frame.Position - view.eye
 				local distance = offset.Magnitude
-				local isBehind = offset:Dot(ahead) < -record.mob.bodyHeight * record.size
-				local every = if isBehind then 6 elseif distance > FAR_DISTANCE then 3 else 1
-				if every == 1 or (frameCount + record.turn) % every == 0 then
+				local reach = record.mob.bodyHeight * record.size
+				local isBehind = offset:Dot(view.look) < -reach
+				-- Beside the picture its shadow may be in it, and it is soon looked at.
+				local isUnseen = isBehind or not InView.Sees(view, offset, reach * 2)
+				local every = if isBehind
+					then 6
+					elseif isUnseen or distance > FAR_DISTANCE then 3
+					else 1
+				local turn = frameCount + record.turn
+				if turn % every == 0 then
 					self:_step(
 						record,
 						now,
 						math.min(record.wait, 0.1),
-						not isBehind and distance < LIMBS_DISTANCE
+						not isUnseen
+							and distance < LIMBS_DISTANCE
+							and (distance < NEAR_DISTANCE or every > 1 or turn % 2 == 0)
 					)
 					record.wait = 0
 				end
