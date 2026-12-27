@@ -489,6 +489,7 @@ function FactoryService.new(
 	self._factoryIds = {} :: { [string]: Model }
 	self._vehicles = {} :: { [string]: VehicleRecord }
 	self._projectiles = {} :: { [string]: ProjectileRecord }
+	self._listed = nil :: { any }?
 	self._connections = {} :: { RBXScriptConnection }
 	self._heartbeat = nil :: RBXScriptConnection?
 	self._accumulator = 0
@@ -1077,16 +1078,6 @@ local function isFree(vehicle: VehicleRecord): boolean
 	return vehicle.health > 0 and vehicle.driver == nil and vehicle.driverSeat ~= nil
 end
 
-function FactoryService:_countFree(record: FactoryRecord, unitId: string): number
-	local free = 0
-	for _, vehicle in self._vehicles do
-		if vehicle.factoryId == record.id and vehicle.unit.id == unitId and isFree(vehicle) then
-			free += 1
-		end
-	end
-	return free
-end
-
 -- Whoever is waiting to be put into something that is not finished yet.
 local function ridersOf(record: FactoryRecord): { [Player]: boolean }
 	local riders = {} :: { [Player]: boolean }
@@ -1116,11 +1107,30 @@ function FactoryService:_publishShop(record: FactoryRecord)
 		attribute.Destroyed,
 		record.state == FactoryContract.State.Destroyed
 	)
+	-- Once through the units and the orders, for everything on the shelf.
+	local total, ofKind, free = 0, {} :: { [string]: number }, {} :: { [string]: number }
+	local function add(unitId: string)
+		total += 1
+		ofKind[unitId] = (ofKind[unitId] or 0) + 1
+	end
+	for _, vehicle in self._vehicles do
+		if vehicle.factoryId == record.id and vehicle.health > 0 then
+			add(vehicle.unit.id)
+			if isFree(vehicle) then
+				free[vehicle.unit.id] = (free[vehicle.unit.id] or 0) + 1
+			end
+		end
+	end
+	for _, order in record.orders do
+		add(order.unit.id)
+	end
+	if record.making then
+		add(record.making.order.unit.id)
+	end
+	setAttributeIfChanged(shop, attribute.Units, total)
 	for _, unitId in UnitContract.Shelf do
-		local total, ofKind = self:_countUnits(record, unitId)
-		setAttributeIfChanged(shop, attribute.Units, total)
-		setAttributeIfChanged(shop, attribute.CountPrefix .. unitId, ofKind)
-		setAttributeIfChanged(shop, attribute.FreePrefix .. unitId, self:_countFree(record, unitId))
+		setAttributeIfChanged(shop, attribute.CountPrefix .. unitId, ofKind[unitId] or 0)
+		setAttributeIfChanged(shop, attribute.FreePrefix .. unitId, free[unitId] or 0)
 	end
 	setAttributeIfChanged(shop, WorksRules.Attribute.Waiting, #record.orders)
 	local riders = {}
@@ -1791,11 +1801,28 @@ function FactoryService:_refundOrders(record: FactoryRecord)
 	table.clear(record.orders)
 end
 
+-- Robots and hatchlings, listed once in a step: every unit with nothing to shoot at asks.
+function FactoryService:_hostiles(): { any }
+	local listed = self._listed
+	if not listed then
+		local found = {} :: { any }
+		for _, entry in self._enemyService:GetTargets() do
+			if entry.team ~= PlayerRole.Human then
+				table.insert(found, entry)
+			end
+		end
+		self._listed = found
+		return found
+	end
+	return listed
+end
+
 function FactoryService:_getVehicleTargets(record: VehicleRecord, range: number): { CombatTarget }
 	local targets = getLivingPlayerTargets(record.rootPart.Position, range, record.ownerTeam)
 	if record.ownerTeam == FactoryContract.Team.Human then
-		for _, entry in self._enemyService:GetTargets() do
-			if entry.team == PlayerRole.Human then
+		for _, entry in self:_hostiles() do
+			-- One that fell since the list was made is no target.
+			if not entry.character.Parent then
 				continue
 			end
 			local distance = (entry.rootPart.Position - record.rootPart.Position).Magnitude
@@ -3872,6 +3899,7 @@ function FactoryService:GetLookouts(): { { name: string, position: Vector3, sigh
 end
 
 function FactoryService:_step(dt: number, now: number)
+	self._listed = nil
 	local threat = CombatService.GetActiveThreat()
 	self._senses:Begin(threat, now)
 	self:_refreshCoreStatuses(now)

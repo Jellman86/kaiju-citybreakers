@@ -42,6 +42,8 @@ local ARCHETYPES = {
 }
 
 local KEY = Enum.KeyCode
+-- How often the row of guns and what they cost is gone over.
+local TRAY_SECONDS = 0.1
 local SLOT_KEYS = {
 	Enum.KeyCode.One,
 	Enum.KeyCode.Two,
@@ -81,6 +83,7 @@ function BuildController.new(
 	self._raycastParams.FilterType = Enum.RaycastFilterType.Exclude
 	self._raycastParams.IgnoreWater = true
 	self._trayVisible = false
+	self._trayClock = 0
 	self._trayPad = nil :: any
 	self._placePad = nil :: any
 	self._renderConnection = nil :: RBXScriptConnection?
@@ -233,6 +236,7 @@ function BuildController:_select(archetype: string?)
 	end
 	self:_clearPreview()
 	self._selectedArchetype = archetype
+	self._trayClock = TRAY_SECONDS
 	-- The panel about the nearest gun makes way for the reason a spot is refused.
 	player:SetAttribute("PlacingGun", archetype ~= nil)
 	if archetype then
@@ -482,7 +486,13 @@ function BuildController:Start()
 		end
 	end)
 
-	self._renderConnection = RunService.Heartbeat:Connect(function()
+	self._renderConnection = RunService.Heartbeat:Connect(function(dt)
+		-- Only a gun that is being held up has to keep pace with the sights.
+		self._trayClock += dt
+		if not self._selectedArchetype and self._trayClock < TRAY_SECONDS then
+			return
+		end
+		self._trayClock = 0
 		local snapshot = self._roundController:GetSnapshot()
 		local visible = snapshot ~= nil
 			and snapshot.phase == "Active"

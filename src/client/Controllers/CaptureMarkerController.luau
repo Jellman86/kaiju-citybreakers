@@ -23,6 +23,7 @@ local SEGMENTS = 24
 local VISIBLE_RANGE = 460
 local REFRESH_SECONDS = 0.1
 local DRAW_SECONDS = 1 / 15
+local HIDDEN = -2
 local BEACON_HEIGHT = 90
 local BEACON_WIDTH = 1.6
 local FLAT = Vector3.new(1, 0, 1)
@@ -52,6 +53,8 @@ type Marker = {
 	model: Model?,
 	segments: { Part },
 	beacon: Part,
+	-- How many pieces of the ring are drawn as taken, or -1 to draw them all again.
+	filled: number,
 }
 
 local CaptureMarkerController = {}
@@ -84,6 +87,7 @@ local function createMarker(folder: Folder): Marker
 		model = nil,
 		segments = segments,
 		beacon = beacon,
+		filled = -1,
 	}
 end
 
@@ -268,8 +272,12 @@ local function layRing(marker: Marker, site: Site)
 end
 
 local function hide(marker: Marker)
+	if not marker.site and marker.filled == HIDDEN then
+		return
+	end
 	marker.site = nil
 	marker.model = nil
+	marker.filled = HIDDEN
 	marker.beacon.Transparency = 1
 	for _, segment in marker.segments do
 		segment.Transparency = 1
@@ -299,6 +307,7 @@ function CaptureMarkerController:_refresh()
 			marker.model = model
 			marker.site = site
 			layRing(marker, site)
+			marker.filled = -1
 		else
 			hide(marker)
 		end
@@ -343,11 +352,18 @@ function CaptureMarkerController:_animate()
 			else VISIBLE_RANGE
 		marker.beacon.Transparency = 1 - (0.38 - 0.18 * pulse) * math.clamp((near - 25) / 75, 0, 1)
 		if site.ring then
-			local filled = site.progress * SEGMENTS
+			local filled = math.floor(site.progress * SEGMENTS)
+			local isNew = filled ~= marker.filled
+			marker.filled = filled
 			for index, segment in marker.segments do
 				local taken = index <= filled
-				segment.Color = if taken then BLUE else AMBER
-				segment.Transparency = if taken then 0 else 0.12 + 0.35 * pulse
+				if isNew then
+					segment.Color = if taken then BLUE else AMBER
+				end
+				-- Only what is still to be taken goes on beating.
+				if isNew or not taken then
+					segment.Transparency = if taken then 0 else 0.12 + 0.35 * pulse
+				end
 			end
 		end
 	end

@@ -25,6 +25,8 @@ local ARM_ROWS = { 0, -11.5 }
 local HOOK_REST, HOOK_Z, HOOK_Y = -9, -5, 27
 -- From how far up a piece comes down on the hoist.
 local HOISTED = 9
+-- As good as back at rest.
+local SETTLED = 0.01
 local TIP = Vector3.new(0, -0.95, -10.6)
 
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
@@ -46,6 +48,10 @@ type Arm = {
 	sparks: ParticleEmitter,
 	light: PointLight,
 	welding: boolean,
+	-- From the pivot of each piece to its middle, which never changes.
+	baseBack: CFrame,
+	upperBack: CFrame,
+	foreBack: CFrame,
 }
 type Piece = { part: BasePart, offset: CFrame, size: Vector3, isLamp: boolean, isBody: boolean }
 type Body = {
@@ -76,12 +82,17 @@ export type Scene = {
 	slats: { MeshPart },
 	ram: MeshPart,
 	hook: MeshPart,
+	slatBack: CFrame,
+	ramBack: CFrame,
+	hookBack: CFrame,
 	hookAt: number,
 	arms: { Arm },
 	lamps: { BasePart },
 	body: Body?,
 	travelled: number,
 	busy: boolean,
+	-- Nothing on the line, and everything back where it rests: nothing to move.
+	isStill: boolean,
 	hum: Sfx.LoopHandle?,
 	random: Random,
 }
@@ -117,10 +128,15 @@ local function arm(scene: Scene, side: number, z: number)
 	light.Enabled = false
 	light.Parent = tip
 	local rest = Vector3.new(side * (ARM_X * scene.wide - 8), FLOOR + 14, z)
+	local base = PropPieces.Place("WorksArmBase", scene.frame, folder)
+	local upper = PropPieces.Place("WorksArmUpper", scene.frame, folder)
 	table.insert(scene.arms, {
 		side = side,
-		base = PropPieces.Place("WorksArmBase", scene.frame, folder),
-		upper = PropPieces.Place("WorksArmUpper", scene.frame, folder),
+		base = base,
+		upper = upper,
+		baseBack = base.PivotOffset:Inverse(),
+		upperBack = upper.PivotOffset:Inverse(),
+		foreBack = fore.PivotOffset:Inverse(),
 		fore = fore,
 		foot = foot,
 		tip = rest,
@@ -152,19 +168,25 @@ function WorksScene.New(frame: CFrame, wide: number, parent: Instance, rich: boo
 		slats[index] = PropPieces.Place("WorksSlat", frame, folder)
 		slats[index].CastShadow = false
 	end
+	local ram = PropPieces.Place("WorksPressHead", frame, folder)
+	local hook = PropPieces.Place("WorksHook", frame, folder)
 	local scene: Scene = {
 		frame = frame,
 		wide = wide,
 		folder = folder,
 		slats = slats,
-		ram = PropPieces.Place("WorksPressHead", frame, folder),
-		hook = PropPieces.Place("WorksHook", frame, folder),
+		ram = ram,
+		hook = hook,
+		slatBack = slats[1].PivotOffset:Inverse(),
+		ramBack = ram.PivotOffset:Inverse(),
+		hookBack = hook.PivotOffset:Inverse(),
 		hookAt = HOOK_REST,
 		arms = {},
 		lamps = lamps,
 		body = nil,
 		travelled = 0,
 		busy = false,
+		isStill = false,
 		hum = nil,
 		random = Random.new(),
 	}
@@ -408,10 +430,12 @@ local function moveArm(
 	local upper = base * CFrame.new(0, WorksRules.Shoulder, 0) * CFrame.Angles(-lean, 0, 0)
 	local elbow = (upper * CFrame.new(0, WorksRules.UpperArm, 0)).Position
 	local fore = CFrame.new(elbow) * base.Rotation * CFrame.Angles(climb, 0, 0)
-	for part, frame in { [each.base] = base, [each.upper] = upper, [each.fore] = fore } do
-		table.insert(parts, part)
-		table.insert(frames, frame * part.PivotOffset:Inverse())
-	end
+	table.insert(parts, each.base)
+	table.insert(frames, base * each.baseBack)
+	table.insert(parts, each.upper)
+	table.insert(frames, upper * each.upperBack)
+	table.insert(parts, each.fore)
+	table.insert(frames, fore * each.foreBack)
 end
 
 local function setBusy(scene: Scene, busy: boolean)
@@ -442,6 +466,11 @@ function WorksScene.Step(scene: Scene, dt: number, job: Job?)
 		body = scene.body
 	end
 	setBusy(scene, body ~= nil)
+	if body then
+		scene.isStill = false
+	elseif scene.isStill then
+		return
+	end
 	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
 	local done, at = 1, nil :: CFrame?
 	if body and job then
@@ -463,16 +492,13 @@ function WorksScene.Step(scene: Scene, dt: number, job: Job?)
 		frames,
 		scene.frame
 			* CFrame.new(0, FLOOR + RAM_TOP + (lowest - FLOOR - RAM_TOP) * ram, PRESS_Z)
-			* scene.ram.PivotOffset:Inverse()
+			* scene.ramBack
 	)
 
 	local isFitting = body ~= nil and done > WorksRules.StampedAt and done < WorksRules.DoneAt
 	scene.hookAt += ((if isFitting then 0 else HOOK_REST) - scene.hookAt) * (1 - math.exp(-dt * 2.4))
 	table.insert(parts, scene.hook)
-	table.insert(
-		frames,
-		scene.frame * CFrame.new(scene.hookAt, HOOK_Y, HOOK_Z) * scene.hook.PivotOffset:Inverse()
-	)
+	table.insert(frames, scene.frame * CFrame.new(scene.hookAt, HOOK_Y, HOOK_Z) * scene.hookBack)
 
 	local shift = scene.travelled % SLAT_PITCH
 	for index, slat in scene.slats do
@@ -481,7 +507,7 @@ function WorksScene.Step(scene: Scene, dt: number, job: Job?)
 			frames,
 			scene.frame
 				* CFrame.new(0, SLAT_HEIGHT, SLAT_FIRST - (index - 1) * SLAT_PITCH - shift)
-				* slat.PivotOffset:Inverse()
+				* scene.slatBack
 		)
 	end
 
@@ -489,6 +515,13 @@ function WorksScene.Step(scene: Scene, dt: number, job: Job?)
 	local isStill = isFitting and WorksRules.Along(done) == WorksRules.Along(done + 0.004)
 	for _, each in scene.arms do
 		moveArm(scene, each, if isStill then at else nil, body, dt, parts, frames)
+	end
+	if not body then
+		local settled = math.abs(scene.hookAt - HOOK_REST) < SETTLED
+		for _, each in scene.arms do
+			settled = settled and (each.tip - each.goal).Magnitude < SETTLED
+		end
+		scene.isStill = settled
 	end
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end

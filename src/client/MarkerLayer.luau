@@ -39,6 +39,8 @@ local FADED, FADED_WORDS = 0.55, 0.2
 -- How fast one comes and goes, and how fast its words come up. They go at once, because
 -- something else wants the place.
 local FADE_SPEED, WORDS_SPEED = 14, 9
+-- Two fades nobody can tell apart.
+local SAME_FADE = 0.004
 
 MarkerLayer.Priority = table.freeze({ Kaiju = 5, Goal = 4, Core = 3, Supplies = 2, Site = 1 })
 
@@ -72,6 +74,19 @@ type Label = {
 	-- 0 to 1: how much of it can be seen, and of its words.
 	seen: number,
 	heard: number,
+	-- What it is drawn with now. Writing to the screen is most of what this costs, and
+	-- from one frame to the next a label only moves.
+	now: {
+		at: Vector2,
+		scale: number,
+		pinScale: number,
+		color: Color3?,
+		inside: boolean?,
+		way: Vector2,
+		pinFade: number,
+		wordsFade: number,
+		metres: number?,
+	},
 }
 -- What is worked out about a label each frame before it is known where it goes.
 type Measured = {
@@ -167,6 +182,17 @@ local function create(id: string, parent: Instance): Label
 		words = false,
 		seen = 0,
 		heard = 0,
+		now = {
+			at = Vector2.new(math.huge, 0),
+			scale = -1,
+			pinScale = -1,
+			color = nil,
+			inside = nil,
+			way = Vector2.zero,
+			pinFade = -1,
+			wordsFade = -1,
+			metres = -1,
+		},
 	}
 end
 
@@ -292,9 +318,21 @@ local function draw(
 	-- One that is on its way out stays where it was.
 	local shift = label.shift or Vector2.zero
 	local at = placement.position + shift
-	label.scale.Scale = one.scale
-	label.pinScale.Scale = one.pinScale
-	label.frame.Position = UDim2.fromOffset(math.round(at.X), math.round(at.Y))
+	local now = label.now
+	if now.scale ~= one.scale then
+		now.scale = one.scale
+		label.scale.Scale = one.scale
+	end
+	local isResized = now.pinScale ~= one.pinScale
+	if isResized then
+		now.pinScale = one.pinScale
+		label.pinScale.Scale = one.pinScale
+	end
+	local spot = Vector2.new(math.round(at.X), math.round(at.Y))
+	if now.at ~= spot then
+		now.at = spot
+		label.frame.Position = UDim2.fromOffset(spot.X, spot.Y)
+	end
 
 	local off = at - aim
 	local isInSights = math.abs(off.X) < sights.X and math.abs(off.Y) < sights.Y
@@ -305,13 +343,21 @@ local function draw(
 		Look.SetShape(label.pin, shape)
 		Look.SetIcon(label.icon, request.icon)
 	end
-	label.pin.ImageColor3 = request.color
-	label.icon.ImageColor3 = Look.On(request.color)
-	label.arrow.ImageColor3 = request.color
-	label.arrow.Visible = not placement.inside
-	if not placement.inside then
+	if now.color ~= request.color then
+		now.color = request.color
+		label.pin.ImageColor3 = request.color
+		label.icon.ImageColor3 = Look.On(request.color)
+		label.arrow.ImageColor3 = request.color
+	end
+	local inside, way = placement.inside, placement.direction
+	if now.inside ~= inside then
+		now.inside = inside
+		label.arrow.Visible = not inside
+		now.way = Vector2.zero
+	end
+	if not inside and (isResized or (way - now.way).Magnitude > 0.004) then
+		now.way = way
 		-- Beside the pin, clear of its name, and turned to what it stands for.
-		local way = placement.direction
 		local out = PIN.X / 2 * one.pinScale + ARROW_OUT
 		label.arrow.Position = UDim2.new(
 			0.5,
@@ -322,17 +368,25 @@ local function draw(
 		label.arrow.Rotation = math.deg(math.atan2(way.X, -way.Y))
 	end
 	local pinFade = 1 - (if isInSights then 1 - FADED else 1) * label.seen
-	for _, image in { label.pin, label.icon, label.arrow } do
-		image.ImageTransparency = pinFade
+	if math.abs(now.pinFade - pinFade) > SAME_FADE then
+		now.pinFade = pinFade
+		label.pin.ImageTransparency = pinFade
+		label.icon.ImageTransparency = pinFade
+		label.arrow.ImageTransparency = pinFade
 	end
 	-- Somebody who looks straight at a quiet one wants to read it.
 	local wordsSeen = if not isInSights then 1 elseif one.asks then 1 - FADED_WORDS else 1 - FADED
 	local wordsFade = 1 - wordsSeen * label.seen * label.heard
-	label.text.TextTransparency, label.range.TextTransparency = wordsFade, wordsFade
-	for _, outline in label.outlines do
-		outline.Transparency = wordsFade
+	if math.abs(now.wordsFade - wordsFade) > SAME_FADE then
+		now.wordsFade = wordsFade
+		label.text.TextTransparency, label.range.TextTransparency = wordsFade, wordsFade
+		for _, outline in label.outlines do
+			outline.Transparency = wordsFade
+		end
 	end
-	label.frame.Visible = true
+	if not label.frame.Visible then
+		label.frame.Visible = true
+	end
 end
 
 local function arrange(
@@ -398,6 +452,7 @@ local function layout(dt: number)
 	local step = player:GetAttribute(GuideRules.StepAttribute)
 	local goal = MarkerRules.GoalMarker(if type(step) == "string" then step else nil, isKaiju)
 
+	local space = ScreenMarker.Space(layer)
 	local measured = {} :: { [string]: Measured }
 	-- Of those that are only a picture, the one nearest to the sights.
 	local lookedAt: string?, nearest = nil :: string?, math.huge
@@ -409,7 +464,7 @@ local function layout(dt: number)
 			end
 			continue
 		end
-		local placement = ScreenMarker.Place(layer, camera, request.world)
+		local placement = ScreenMarker.Place(space, camera, request.world)
 		local full = MarkerRules.IsFull(id, goal, isKaiju)
 		measured[id] = {
 			label = label,
@@ -421,8 +476,12 @@ local function layout(dt: number)
 		}
 		write(label.text, request.text)
 		local distance = request.distance
-		write(label.range, if distance then `{math.round(distance)}m` else "")
-		label.range.Visible = distance ~= nil
+		local metres = if distance then math.round(distance) else nil
+		if label.now.metres ~= metres then
+			label.now.metres = metres
+			label.range.Text = if metres then `{metres}m` else ""
+			label.range.Visible = metres ~= nil
+		end
 		local off = (placement.position - aim).Magnitude
 		if
 			not full

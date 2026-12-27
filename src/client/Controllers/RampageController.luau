@@ -44,6 +44,8 @@ local BURST = Vector2.new(170, 132)
 -- Off the sights in the middle of the screen, and off the buttons.
 local GAP = 14
 local LAYOUT_SECONDS = 0.25
+-- Bars that take seconds to empty are gone over twenty times in each.
+local DRAW_SECONDS = 0.05
 
 local CARD = Vector2.new(356, 80)
 -- Only the title stays once there has been time to read the rest: a kaiju has a goal card
@@ -675,7 +677,7 @@ function RampageController.Start(intel: any)
 	local trophy = buildTrophy(gui)
 	local parts = { buildChain(gui), buildChallenge(gui), trophy, buildCrushed(gui, trophy) }
 
-	local clock = LAYOUT_SECONDS
+	local clock, drawClock = LAYOUT_SECONDS, DRAW_SECONDS
 	RunService.RenderStepped:Connect(function(dt)
 		local shown = isShown()
 		gui.Enabled = shown
@@ -683,6 +685,11 @@ function RampageController.Start(intel: any)
 			return
 		end
 		clock += dt
+		drawClock += dt
+		if drawClock < DRAW_SECONDS then
+			return
+		end
+		drawClock = 0
 		local isPlacing = clock >= LAYOUT_SECONDS
 		if isPlacing then
 			clock = 0

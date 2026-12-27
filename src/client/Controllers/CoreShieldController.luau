@@ -44,6 +44,8 @@ local PULSES = 5
 local PULSE_SECONDS = 1.5
 local PULSE_SIZE = 9
 local STREAM_SEEN = 1700
+-- How often it looks at the shields. One that has just been hit fades in every frame.
+local UPDATE_SECONDS = 0.05
 
 -- How far the bolts fly when a station blows, and from how far off that is shown.
 local BLAST_REACH = 95
@@ -68,6 +70,11 @@ type Stream = {
 	lift: Vector3,
 	to: Vector3,
 	isNear: boolean,
+	-- The share of its health the station has left.
+	health: number,
+	-- As it is drawn now.
+	isLit: boolean?,
+	isRunning: boolean?,
 }
 
 local player = Players.LocalPlayer
@@ -197,15 +204,17 @@ local function buildStream(cityId: string, coreId: string): Stream?
 		lift = lift,
 		to = to,
 		isNear = true,
+		health = 1,
+		isLit = nil,
+		isRunning = nil,
 	}
 end
 
-local function runStream(stream: Stream, health: number, now: number)
-	local camera = Workspace.CurrentCamera
+local function runStream(stream: Stream, camera: Camera?, still: boolean, now: number)
 	if camera and (camera.CFrame.Position - stream.from).Magnitude > STREAM_SEEN then
 		-- Its light can be seen from anywhere, but not what runs along it.
 		if stream.isNear then
-			stream.isNear = false
+			stream.isNear, stream.isRunning = false, false
 			for _, pulse in stream.pulses do
 				pulse.Transparency = 1
 			end
@@ -213,16 +222,28 @@ local function runStream(stream: Stream, health: number, now: number)
 		return
 	end
 	stream.isNear = true
-	local still = player:GetAttribute("ReducedEffects") == true
 	-- It stutters as the station is broken up.
+	local health = stream.health
 	local steady = still or math.noise(now * 9, health * 7) * 1.6 + health > 0.1
-	for _, beam in stream.beams do
-		beam.Enabled = steady
+	if stream.isLit ~= steady then
+		stream.isLit = steady
+		for _, beam in stream.beams do
+			beam.Enabled = steady
+		end
+	end
+	local isRunning = steady and not still
+	if stream.isRunning ~= isRunning then
+		stream.isRunning = isRunning
+		for _, pulse in stream.pulses do
+			pulse.Transparency = if isRunning then 0.1 else 1
+		end
+	end
+	if not isRunning then
+		return
 	end
 	for index, pulse in stream.pulses do
 		local share = (now / PULSE_SECONDS + index / PULSES) % 1
 		pulse.CFrame = CFrame.new(alongStream(stream, share))
-		pulse.Transparency = if steady and not still then 0.1 else 1
 	end
 end
 
@@ -295,7 +316,6 @@ end
 function CoreShieldController:_update()
 	local snapshot = self._roundController:GetSnapshot()
 	local isActive = snapshot ~= nil and snapshot.phase == "Active"
-	local now = Workspace:GetServerTimeNow()
 	local wanted = {} :: { [string]: boolean }
 	for _, core in if isActive then snapshot.coreSnapshots or {} else {} do
 		local definition = CityCoreContract.GetDefinition(core.cityId)
@@ -327,7 +347,7 @@ function CoreShieldController:_update()
 			if stream then
 				self._streams[core.cityId] = stream
 				wanted[core.cityId] = true
-				runStream(stream, core.power.health / math.max(1, core.power.maxHealth), now)
+				stream.health = core.power.health / math.max(1, core.power.maxHealth)
 			end
 		end
 	end
@@ -363,8 +383,26 @@ function CoreShieldController:_update()
 end
 
 function CoreShieldController:Start()
-	self._connection = RunService.Heartbeat:Connect(function()
-		self:_update()
+	local clock = 0
+	self._connection = RunService.Heartbeat:Connect(function(dt)
+		clock += dt
+		local isFading = false
+		local struck = os.clock() - STRUCK_SECONDS - UPDATE_SECONDS * 2
+		for _, dome in self._domes do
+			isFading = isFading or dome.struckAt > struck
+		end
+		if isFading or clock >= UPDATE_SECONDS then
+			clock = 0
+			self:_update()
+		end
+		if next(self._streams) then
+			local camera = Workspace.CurrentCamera
+			local still = player:GetAttribute("ReducedEffects") == true
+			local now = Workspace:GetServerTimeNow()
+			for _, stream in self._streams do
+				runStream(stream, camera, still, now)
+			end
+		end
 	end)
 end
 

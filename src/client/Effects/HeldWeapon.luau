@@ -52,6 +52,8 @@ local LOOKS: { [string]: Look } = table.freeze({
 local MODEL_NAME = "HeldWeapon"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local RAISED_SECONDS = 1.4
+-- How often to see who should be holding what.
+local REFRESH_SECONDS = 1 / 15
 -- How far from straight ahead the arm will follow the aim.
 local REACH_DEGREES = 78
 local RANGE = 420
@@ -170,7 +172,7 @@ local function busy(owner: Player): boolean
 	return false
 end
 
--- Gives everybody the weapon they should have. Cheap enough to ask every frame.
+-- Gives everybody the weapon they should have.
 local function refresh()
 	local camera = workspace.CurrentCamera
 	for _, owner in Players:GetPlayers() do
@@ -344,8 +346,13 @@ function HeldWeapon.Start(getAim: () -> Vector3)
 	aimOfLocal = getAim
 	Players.PlayerRemoving:Connect(drop)
 	-- After the animator has moved the joints and before they are used.
+	local clock = 0
 	RunService.PreSimulation:Connect(function(dt)
-		refresh()
+		clock += dt
+		if clock >= REFRESH_SECONDS then
+			clock = 0
+			refresh()
+		end
 		for owner, current in held do
 			pose(owner, current, dt)
 		end

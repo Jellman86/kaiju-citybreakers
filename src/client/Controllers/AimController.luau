@@ -26,6 +26,7 @@ AimController.__index = AimController
 
 local RENDER_STEP_NAME = "SharedReticleAim"
 local AIM_RESPONSE_SECONDS = 0.18
+local SAME_POINT_SECONDS = 0.05
 -- A giant swings round; it does not flick. A commander turns as fast as a thumb.
 local KAIJU_TURN = math.rad(300)
 local COMMANDER_TURN = math.rad(1100)
@@ -121,6 +122,20 @@ local function youngUnder(ray: Ray, behind: RaycastResult?): Vector3?
 	return if hit and (not behind or hit.Distance < behind.Distance) then hit.Position else nil
 end
 
+local seenThrough = {} :: { Instance }
+
+-- The list is nearly always the one it was the frame before.
+local function seeThrough(things: { Instance })
+	local isSame = #things == #seenThrough
+	for index, thing in things do
+		isSame = isSame and seenThrough[index] == thing
+	end
+	if not isSame then
+		seenThrough = things
+		aimParams.FilterDescendantsInstances = things
+	end
+end
+
 local function setAimJointPose(aimJoint: AimJoint, pose: CFrame)
 	if aimJoint:IsA("Motor6D") and aimJoint.Name == "HeadAimMotor" then
 		-- This dedicated visual pivot is not animator-owned, so C0 survives the
@@ -157,6 +172,7 @@ function AimController.new()
 	self._latestAimDirection = nil :: Vector3?
 	self._latestAimPoint = nil :: Vector3?
 	self._aimViewportPoint = nil :: Vector2?
+	self._viewportAt = 0
 	self._faceUntil = -math.huge
 	self._braced = false
 	self._assist = nil :: BasePart?
@@ -216,6 +232,7 @@ function AimController:_updateAimViewportPoint(camera: Camera): Vector2
 		math.clamp(point.Y, margin.Y, math.max(margin.Y, viewportSize.Y - margin.Y))
 	)
 	self._aimViewportPoint = point
+	self._viewportAt = os.clock()
 	return point
 end
 
@@ -226,7 +243,7 @@ function AimController:_getDesiredAimDirection(rootPart: BasePart, camera: Camer
 		return rootPart.CFrame.LookVector
 	end
 
-	aimParams.FilterDescendantsInstances = OwnThings.List()
+	seeThrough(OwnThings.List())
 	local result = Workspace:Raycast(
 		aimRay.Origin,
 		aimRay.Direction.Unit * Config.Combat.AimQueryRange,
@@ -466,6 +483,12 @@ function AimController:GetAimViewportPoint(): Vector2
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return Vector2.zero
+	end
+	-- Half a dozen others ask in every frame, and it is worked out once in each of them
+	-- while there is somebody to aim.
+	local point = self._aimViewportPoint
+	if point and os.clock() - self._viewportAt < SAME_POINT_SECONDS then
+		return point
 	end
 	return self:_updateAimViewportPoint(camera)
 end

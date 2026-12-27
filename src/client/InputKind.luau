@@ -14,11 +14,12 @@ local InputKind = {}
 
 local player = Players.LocalPlayer
 local changed = Instance.new("BindableEvent")
+local isStudio = RunService:IsStudio()
 
 InputKind.Changed = changed.Event
 
 function InputKind.Get(): Enum.PreferredInput
-	if RunService:IsStudio() then
+	if isStudio then
 		local pretended = player:GetAttribute(OVERRIDE)
 		if pretended == "Gamepad" then
 			return Enum.PreferredInput.Gamepad
@@ -32,7 +33,7 @@ end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 	changed:Fire()
 end)
-if RunService:IsStudio() then
+if isStudio then
 	player:GetAttributeChangedSignal(OVERRIDE):Connect(function()
 		changed:Fire()
 	end)

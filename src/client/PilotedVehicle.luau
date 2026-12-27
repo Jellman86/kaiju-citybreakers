@@ -89,6 +89,10 @@ function PilotedVehicle.Step(vehicle: Model, dt: number): CFrame?
 	return VehicleDrive.Frame(state)
 end
 
+function PilotedVehicle.Is(vehicle: Model): boolean
+	return vehicle == model
+end
+
 -- How fast it is going, as a share of its best, and the way it is moving.
 function PilotedVehicle.Pace(): number
 	if not state or not spec then

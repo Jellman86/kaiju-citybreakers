@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local HudScale = require(script.Parent.Parent.HudScale)
+local InView = require(script.Parent.Parent.InView)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -28,6 +29,10 @@ local BOARD_SEEN = 210
 -- The real one takes a moment to get here after it has left the hall.
 local LINGER_SECONDS = 0.35
 local HALL = Vector3.new(74, 32, 34)
+-- Holds the hall and what has just come out of it. Out of the picture it is drawn every
+-- so many frames.
+local HALL_REACH = 130
+local UNSEEN_EVERY = 3
 local TANK_AT, AIR_AT = CFrame.new(0, 2, -30), CFrame.new(30, 70, -10)
 local BOARD_AT = CFrame.new(0, 28.4, -19.6)
 
@@ -47,6 +52,9 @@ type Works = {
 	board: Board?,
 	job: WorksScene.Job?,
 	ends: number,
+	-- Time gone by since it was last drawn, and whose turn it is.
+	wait: number,
+	turn: number,
 }
 
 local player = Players.LocalPlayer
@@ -152,7 +160,7 @@ function WorksController:_enter(region: WorldPlan.Region)
 	end
 	table.clear(self._works)
 	local plan = WorldPlan.Get()
-	for _, city in WorldPlan.CitiesOf(region.id) do
+	for index, city in WorldPlan.CitiesOf(region.id) do
 		local building = plan.buildingById[`factory_{city.cityId}`]
 		if building then
 			table.insert(self._works, {
@@ -164,6 +172,8 @@ function WorksController:_enter(region: WorldPlan.Region)
 				board = nil,
 				job = nil,
 				ends = 0,
+				wait = 0,
+				turn = index,
 			})
 		end
 	end
@@ -266,10 +276,22 @@ function WorksController:_step(dt: number)
 		end
 		self:_writePlate(now)
 	end
+	local camera = workspace.CurrentCamera
+	local view = if camera then InView.Of(camera) else nil
 	for _, works in self._works do
 		local scene = works.scene
 		if not scene then
 			works.job = nil
+			continue
+		end
+		-- The line goes by the server's clock, so it is where it should be when seen again.
+		works.wait += dt
+		works.turn += 1
+		if
+			view
+			and works.turn % UNSEEN_EVERY ~= 0
+			and not InView.Sees(view, works.frame.Position - view.eye, HALL_REACH)
+		then
 			continue
 		end
 		local shop = shopOf(works.city.cityId)
@@ -281,7 +303,8 @@ function WorksController:_step(dt: number)
 			-- Out and gone, or called off half way.
 			works.job = nil
 		end
-		WorksScene.Step(scene, dt, works.job)
+		WorksScene.Step(scene, works.wait, works.job)
+		works.wait = 0
 	end
 end
 

@@ -93,6 +93,10 @@ type TurretRecord = {
 	lastHitAt: number,
 	-- What it stood on has come down, so it cannot be put up again.
 	footingGone: boolean,
+	-- Sees past the gun itself. Which that is never changes.
+	sight: RaycastParams,
+	-- When what its prompts offer is next gone over, if nothing happens to it first.
+	promptsAt: number,
 }
 
 -- How each part was before the gun was wrecked.
@@ -193,6 +197,10 @@ local HAND_ROCKET: TurretProfile = {
 	ImpactRadius = WeaponContract.RocketSplash,
 }
 
+-- Past this an idle gun is a speck, and stays as it is.
+local SWEEP_SEEN = 1500
+local PROMPT_SECONDS = 0.6
+
 local TurretService = {}
 TurretService.__index = TurretService
 
@@ -240,6 +248,35 @@ local function skyOver(record: TurretRecord): number
 	params.FilterDescendantsInstances = { record.model }
 	local hit = workspace:Raycast(record.muzzle.Position, Vector3.new(0, most, 0), params)
 	return if hit then hit.Distance - 40 else most - 40
+end
+
+-- Where anybody is looking on from: every player, or what they are watching, and the
+-- computer's kaiju, which is what most of them are watching.
+local function onlookers(): { Vector3 }
+	local places = {} :: { Vector3 }
+	for _, player in Players:GetPlayers() do
+		local focus = player.ReplicationFocus
+		local character = player.Character
+		if focus and focus:IsA("BasePart") then
+			table.insert(places, focus.Position)
+		elseif character then
+			table.insert(places, character:GetPivot().Position)
+		end
+	end
+	local _, _, root = KaijuLocator.Ai()
+	if root then
+		table.insert(places, root.Position)
+	end
+	return places
+end
+
+local function isWatched(position: Vector3, places: { Vector3 }): boolean
+	for _, place in places do
+		if (place - position).Magnitude < SWEEP_SEEN then
+			return true
+		end
+	end
+	return false
 end
 
 local function getRoster(): { RosterEntry }
@@ -898,6 +935,10 @@ function TurretService:_register(instance: Instance)
 		then rigRoot.CFrame.LookVector
 		else muzzle.CFrame.LookVector
 
+	local sight = RaycastParams.new()
+	sight.FilterType = Enum.RaycastFilterType.Exclude
+	sight.FilterDescendantsInstances = { instance }
+	sight.IgnoreWater = false
 	local record: TurretRecord = {
 		model = instance,
 		muzzle = muzzle,
@@ -937,6 +978,8 @@ function TurretService:_register(instance: Instance)
 		partStates = {},
 		lastHitAt = -math.huge,
 		footingGone = false,
+		sight = sight,
+		promptsAt = 0,
 	}
 	noteParts(record)
 	self._records[instance] = record
@@ -1324,10 +1367,7 @@ end
 function TurretService:_hasLineOfSight(record: TurretRecord, entry: TargetEntry): (boolean, Vector3)
 	local targetPosition = entry.rootPart.Position
 	local origin = record.muzzle.Position
-	local raycastParams = RaycastParams.new()
-	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	raycastParams.FilterDescendantsInstances = { record.model }
-	raycastParams.IgnoreWater = false
+	local raycastParams = record.sight
 	local function sees(from: Vector3): boolean
 		local result = workspace:Raycast(from, targetPosition - from, raycastParams)
 		return result == nil or result.Instance:IsDescendantOf(entry.character)
@@ -1942,6 +1982,7 @@ function TurretService:_tryFire(
 	record: TurretRecord,
 	targets: { TargetEntry },
 	incomingDamage: { [string]: number },
+	places: { Vector3 },
 	now: number
 )
 	if record.pilot and not self:_isPilotValid(record) then
@@ -1975,6 +2016,10 @@ function TurretService:_tryFire(
 	if not target or not targetPosition then
 		-- Owned idle guns sweep the horizon smoothly and return to rest, never snapping.
 		self:_clearTarget(record, true)
+		-- Nobody is near enough to see it look about, on this map or another.
+		if not isWatched(record.muzzle.Position, places) then
+			return
+		end
 		local idleActive, idleTarget = UnitTactics.ComputeTurretIdleAim(
 			record.muzzle.Position,
 			record.restDirection,
@@ -2361,10 +2406,11 @@ function TurretService:_stepPerception(dt: number, now: number)
 		end
 	end
 	local isPlayers = KaijuLocator.Ai() == nil
+	local places = onlookers()
 	local alert, noticing = 0, 0
 	for _, record in self._records do
 		self:_updateCapture(record, roster, dt)
-		self:_tryFire(record, targets, incomingDamage, now)
+		self:_tryFire(record, targets, incomingDamage, places, now)
 		local state, awareness = awarenessOf(record, now)
 		if state == "Alert" then
 			alert += 1
@@ -2376,8 +2422,12 @@ function TurretService:_stepPerception(dt: number, now: number)
 			setAttributeIfChanged(record.model, PerceptionRules.Attribute.Awareness, awareness)
 			setAttributeIfChanged(record.model, PerceptionRules.Attribute.State, state)
 		end
-		-- A gun is safe to work on again some time after the last hit.
-		self:_syncPrompts(record)
+		-- A gun is safe to work on again some time after the last hit. Everything else that
+		-- changes what is offered says so itself.
+		if now >= record.promptsAt then
+			record.promptsAt = now + PROMPT_SECONDS
+			self:_syncPrompts(record)
+		end
 	end
 	if self._reportWatchers then
 		self._reportWatchers(alert, noticing)

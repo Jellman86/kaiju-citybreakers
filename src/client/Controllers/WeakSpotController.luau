@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local JackpotRules = require(ReplicatedStorage.Shared.JackpotRules)
+local InView = require(script.Parent.Parent.InView)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
@@ -45,6 +46,10 @@ local LOOK_SECONDS = 0.15
 local ON_IT = 4
 local FLASH_SECONDS = 0.22
 local TICKS = 4
+-- The glow swells and sinks slowly, and is a light, so it is changed twenty times a second.
+local LIGHT_SECONDS = 0.05
+-- As far as a mark reaches, near enough to be larger than the spot.
+local REACH = 30
 -- Room round the mark for its name, its worth and its bar. A floating sign never draws
 -- what is outside its own box, whether it clips or not.
 local MARGIN = Vector2.new(200, 124)
@@ -76,6 +81,13 @@ type Mark = {
 	-- How clearly it shows, gliding from one to the other.
 	shown: number,
 	hitAt: number,
+	-- As it is drawn now, so that only what has changed is written to it.
+	wasBroken: boolean?,
+	wasCalm: boolean?,
+	litAt: number,
+	color: Color3?,
+	clear: number,
+	share: number,
 }
 
 local player = Players.LocalPlayer
@@ -275,6 +287,12 @@ local function buildMark(part: BasePart, face: Attachment, parent: Instance): Ma
 		inSight = false,
 		shown = 0,
 		hitAt = -math.huge,
+		wasBroken = nil,
+		wasCalm = nil,
+		litAt = 0,
+		color = nil,
+		clear = -1,
+		share = -1,
 	}
 end
 
@@ -370,24 +388,42 @@ local function isOpen(part: BasePart, face: Attachment, eye: Vector3): boolean
 	return Workspace:Raycast(eye, (at - eye) * 0.98, lookParams) == nil
 end
 
-function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: number)
+function WeakSpotController:_draw(
+	part: BasePart,
+	mark: Mark,
+	view: InView.View,
+	now: number,
+	dt: number
+)
 	local isBroken = part:GetAttribute(ATTRIBUTE.Broken) == true
 	local calm = player:GetAttribute("ReducedEffects") == true
 	local beat = 0.5 + 0.5 * math.sin(now * 5.5)
-	mark.light.Enabled = not isBroken
-	mark.light.Brightness = 0.45 + 0.5 * beat
-	mark.glints.Enabled = not isBroken and not calm
-	mark.smoke.Enabled = isBroken
+	local hasChanged = mark.wasBroken ~= isBroken or mark.wasCalm ~= calm
+	if hasChanged then
+		mark.wasBroken, mark.wasCalm = isBroken, calm
+		mark.light.Enabled = not isBroken
+		mark.glints.Enabled = not isBroken and not calm
+		mark.smoke.Enabled = isBroken
+	end
+	if not isBroken and now - mark.litAt > LIGHT_SECONDS then
+		mark.litAt = now
+		mark.light.Brightness = 0.45 + 0.5 * beat
+	end
 
 	local camera = Workspace.CurrentCamera
 	local isShown = PlayerRole.IsHuman(player)
 		and camera ~= nil
 		and player:GetAttribute(PanelState.Scene) ~= true
-	mark.gui.Enabled = isShown
+	if mark.gui.Enabled ~= isShown then
+		mark.gui.Enabled = isShown
+	end
 	if not isShown then
 		return
 	end
 	local eye = camera.CFrame.Position
+	if not hasChanged and not InView.Sees(view, mark.face.WorldPosition - eye, REACH) then
+		return
+	end
 	if now - mark.lookedAt > LOOK_SECONDS then
 		mark.lookedAt = now
 		mark.inSight = isOpen(part, mark.face, eye)
@@ -402,13 +438,29 @@ function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: n
 		and WeakSpotContract.Gap(part.CFrame:PointToObjectSpace(aimPoint), part.Size) < ON_IT
 	local flash = math.clamp(1 - (now - mark.hitAt) / FLASH_SECONDS, 0, 1)
 	local color = if isBroken then BROKEN else GOLD:Lerp(WHITE, if isOnIt then 1 else flash)
-	mark.strokes[1].Transparency = math.min(1, 0.45 + clear)
-	mark.strokes[2].Transparency = if isBroken then 0.5 else clear
-	mark.strokes[2].Color = color
-	for _, tick in mark.ticks do
-		tick.Visible = not isBroken
-		tick.BackgroundColor3 = color
-		tick.BackgroundTransparency = clear
+	local isRepainted = hasChanged or mark.color ~= color
+	local isFading = hasChanged or math.abs(mark.clear - clear) > 0.004
+	if isRepainted then
+		mark.color = color
+		mark.strokes[2].Color = color
+		mark.label.TextColor3, mark.worth.TextColor3 = color, color
+		mark.fill.BackgroundColor3 = color
+		for _, tick in mark.ticks do
+			tick.BackgroundColor3 = color
+		end
+	end
+	if isFading then
+		mark.clear = clear
+		mark.strokes[1].Transparency = math.min(1, 0.45 + clear)
+		mark.strokes[2].Transparency = if isBroken then 0.5 else clear
+		for _, tick in mark.ticks do
+			tick.Visible = not isBroken
+			tick.BackgroundTransparency = clear
+		end
+		for _, words in { mark.label, mark.worth } do
+			words.TextTransparency = clear
+			words.TextStrokeTransparency = math.min(1, 0.1 + clear)
+		end
 	end
 	-- It turns and breathes until the sights are on it, then closes in and holds still.
 	mark.sight.Rotation = if isOnIt then 45 else (now * 40) % 360
@@ -417,17 +469,14 @@ function WeakSpotController:_draw(part: BasePart, mark: Mark, now: number, dt: n
 		* (1 + 0.45 * flash)
 
 	local isNamed = open and distance < LABEL_RANGE and not isBroken
-	for _, words in { mark.label, mark.worth } do
-		words.Visible = isNamed
-		words.TextTransparency = clear
-		words.TextStrokeTransparency = math.min(1, 0.1 + clear)
-		words.TextColor3 = color
-	end
+	mark.label.Visible, mark.worth.Visible = isNamed, isNamed
 	local progress = part:GetAttribute(ATTRIBUTE.Damage)
 	local share = if type(progress) == "number" then math.clamp(progress, 0, 1) else 0
 	mark.bar.Visible = isNamed and share > 0
-	mark.fill.Size = UDim2.fromScale(share, 1)
-	mark.fill.BackgroundColor3 = color
+	if mark.share ~= share then
+		mark.share = share
+		mark.fill.Size = UDim2.fromScale(share, 1)
+	end
 	local healsAt = part:GetAttribute(ATTRIBUTE.HealsAt)
 	mark.count.Visible = isBroken and open
 	if isBroken and type(healsAt) == "number" then
@@ -585,10 +634,15 @@ function WeakSpotController:Start()
 				self._nextScanAt = now + SCAN_SECONDS
 				self:_scan()
 			end
-			for part, mark in self._marks do
-				self:_draw(part, mark, now, dt)
-			end
 			self:_drawGold(now)
+			local camera = Workspace.CurrentCamera
+			if not camera or not next(self._marks) then
+				return
+			end
+			local view = InView.Of(camera)
+			for part, mark in self._marks do
+				self:_draw(part, mark, view, now, dt)
+			end
 		end)
 	)
 end

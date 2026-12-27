@@ -47,6 +47,9 @@ type Drawn = {
 	count: TextLabel,
 	level: Look.Level,
 	color: Color3,
+	-- Its colour where it has not filled up yet, and the count it shows.
+	dim: Color3,
+	wait: string,
 }
 type Entry = {
 	action: Action,
@@ -278,7 +281,15 @@ local function createButton(action: Action): Drawn
 	write(button, action.label)
 	button.Visible = false
 	button.Parent = ensureCanvas()
-	return { button = button, icon = icon, count = count, level = level, color = color }
+	return {
+		button = button,
+		icon = icon,
+		count = count,
+		level = level,
+		color = color,
+		dim = color:Lerp(Look.Color.Ink, WAITING),
+		wait = "",
+	}
 end
 
 local INPUT_TYPES = {
@@ -510,18 +521,19 @@ function ActionPad.SetWait(self: Pad, id: string, seconds: number)
 	end
 	local waiting = seconds > 0.04
 	entry.longest = if waiting then math.max(entry.longest, seconds) else 0
-	drawn.count.Visible = waiting
-	drawn.count.Text = if seconds >= 3
-		then `{math.ceil(seconds)}`
+	local words = if not waiting
+		then ""
+		elseif seconds >= 3 then `{math.ceil(seconds)}`
 		else string.format("%.1f", seconds)
-	if drawn.icon then
-		drawn.icon.ImageTransparency = if waiting then 0.7 else 0
+	if drawn.wait ~= words then
+		drawn.wait = words
+		drawn.count.Visible = waiting
+		drawn.count.Text = words
+		if drawn.icon then
+			drawn.icon.ImageTransparency = if waiting then 0.7 else 0
+		end
 	end
-	drawn.level.Set(
-		if waiting then 1 - seconds / entry.longest else 1,
-		drawn.color,
-		drawn.color:Lerp(Look.Color.Ink, WAITING)
-	)
+	drawn.level.Set(if waiting then 1 - seconds / entry.longest else 1, drawn.color, drawn.dim)
 end
 
 -- How full the touch button is, for something that runs out instead of making you wait.
@@ -529,7 +541,7 @@ function ActionPad.SetLevel(self: Pad, id: string, share: number)
 	local entry = self._byId[id]
 	local drawn = entry and entry.drawn
 	if drawn then
-		drawn.level.Set(share, drawn.color, drawn.color:Lerp(Look.Color.Ink, WAITING))
+		drawn.level.Set(share, drawn.color, drawn.dim)
 	end
 end
 

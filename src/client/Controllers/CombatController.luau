@@ -84,6 +84,8 @@ local CAR_LOOK_SECONDS = 0.12
 local NUDGE_SECONDS = 0.9
 -- How long a press for it counts that came in the middle of a blow.
 local HEART_ASK_SECONDS = 0.8
+-- How often the words and the counts on the buttons are gone over.
+local PAD_SECONDS = 1 / 15
 -- The sights take hold of things a moment before there is anything to fire at them.
 local EARLY_SECONDS = 0.8
 local combat = Config.Combat
@@ -172,6 +174,9 @@ function CombatController.new(
 	self._catch = nil :: Catch?
 	self._shownCatch = nil :: string?
 	self._carMark = nil :: Highlight?
+	self._padClock = 0
+	-- The pad that was drawn last: a new one is drawn at once.
+	self._padDrawn = nil :: any
 	self._carClock = 0
 	self._nudgedAt = 0
 	self._heartAskedAt = -math.huge
@@ -343,14 +348,19 @@ function CombatController:_createReticle()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._reticle = gui
 	self._hitMarker = marker
+	local at: Vector2? = nil
 	self._reticleConnection = RunService.RenderStepped:Connect(function(dt)
-		gui.Enabled = player:GetAttribute("RoundActive") == true
+		local isShown = player:GetAttribute("RoundActive") == true
 			and not PanelState.IsOpen()
 			and not PanelState.IsDown()
 			and player:GetAttribute(PanelState.Scene) ~= true
-		if gui.Enabled then
+		gui.Enabled = isShown
+		if isShown then
 			local point = self._aimController:GetAimViewportPoint()
-			reticle.Position = UDim2.fromOffset(point.X, point.Y)
+			if point ~= at then
+				at = point
+				reticle.Position = UDim2.fromOffset(point.X, point.Y)
+			end
 		end
 		self:_step(dt)
 	end)
@@ -1361,7 +1371,8 @@ function CombatController:_step(dt: number)
 			self:_fire()
 		end
 		self:_guideRocket()
-		pad:SetWait("fire", if self:GetWeaponWait() > 0.5 then (self:GetWeaponWait()) else 0)
+		local wait = self:GetWeaponWait()
+		pad:SetWait("fire", if wait > 0.5 then wait else 0)
 		return
 	end
 	self:_stepSprint(dt)
@@ -1388,22 +1399,10 @@ function CombatController:_step(dt: number)
 		self._carClock = 0
 		self:_lookForCar()
 	end
-	local held = self:_catchLook()
-	pad:SetLabel("car", if self:_isCarrying() then "THROW" else held.label)
-	pad:SetIcon("car", held.icon)
-	pad:SetEnabled("car", self:_isCarrying() or self._catch ~= nil or self:_remaining("car") > 0)
-	for _, ability in self:GetAbilities() do
-		if ability.id == "leap" then
-			pad:SetLabel(
-				"jump",
-				if ability.wait <= 0 and not ability.problem then "LEAP" else "JUMP"
-			)
-		elseif ability.id ~= "smash" then
-			pad:SetWait(ability.id, ability.wait)
-		end
-		if ability.id == "brood" then
-			pad:SetLabel("brood", if ability.problem then `PACK\n{ability.problem}` else "PACK")
-		end
+	self._padClock += dt
+	if self._padClock >= PAD_SECONDS or self._padDrawn ~= pad then
+		self._padClock, self._padDrawn = 0, pad
+		self:_drawPad(pad)
 	end
 	local sequence = self._beamSequence
 	if sequence then
@@ -1419,6 +1418,27 @@ function CombatController:_step(dt: number)
 				aimPoint = self._aimController:GetAimPoint(),
 				locks = self._lockController:List(),
 			})
+		end
+	end
+end
+
+-- What the buttons say, and how long until each of them can be used.
+function CombatController:_drawPad(pad: ActionPad.Pad)
+	local held = self:_catchLook()
+	pad:SetLabel("car", if self:_isCarrying() then "THROW" else held.label)
+	pad:SetIcon("car", held.icon)
+	pad:SetEnabled("car", self:_isCarrying() or self._catch ~= nil or self:_remaining("car") > 0)
+	for _, ability in self:GetAbilities() do
+		if ability.id == "leap" then
+			pad:SetLabel(
+				"jump",
+				if ability.wait <= 0 and not ability.problem then "LEAP" else "JUMP"
+			)
+		elseif ability.id ~= "smash" then
+			pad:SetWait(ability.id, ability.wait)
+		end
+		if ability.id == "brood" then
+			pad:SetLabel("brood", if ability.problem then `PACK\n{ability.problem}` else "PACK")
 		end
 	end
 end

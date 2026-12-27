@@ -53,6 +53,8 @@ local GROWN_HEIGHT = 20
 -- Up to here a kaiju in plain view needs no arrow, which would cover its weak spots.
 local PLAIN_VIEW = 300
 local PLAIN_VIEW_SECONDS = 0.2
+-- How often it looks for something to say. Lines stay up for seconds.
+local LOOK_SECONDS = 0.1
 local NOTICE_SECONDS = 3.5
 -- How wide three orders are on a phone (OrderSwitch), and some air.
 local ORDERS_ROOM = 154
@@ -151,6 +153,11 @@ function KaijuIntelController.new(roundController: any)
 		-- When something of each kind was last said to have come from their own city.
 		_cityNewsAt = {} :: { [string]: number },
 		_level = 0,
+		-- As of the last look (LOOK_SECONDS).
+		_lookClock = math.huge,
+		_report = nil :: KaijuIntel.Report?,
+		_body = nil :: Model?,
+		_bodyLevel = 0,
 		_windAt = nil :: any,
 		_knownPowers = {} :: { [string]: boolean },
 		_connection = nil :: RBXScriptConnection?,
@@ -270,7 +277,7 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 	local place = report.position
 	if report.spotted then
 		-- Smoother than the server's half-second reports, when it is near enough.
-		local body = KaijuLocator.Character()
+		local body = self._body
 		local root = if body then body:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
 			if body and self:_isPlainToSee(body, root, camera) then
@@ -280,11 +287,7 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 			place = root.Position
 		end
 	end
-	place += Vector3.new(
-		0,
-		HEAD_HEIGHT + GROWN_HEIGHT * KaijuGrowth.Level(KaijuLocator.Character()),
-		0
-	)
+	place += Vector3.new(0, HEAD_HEIGHT + GROWN_HEIGHT * self._bodyLevel, 0)
 	MarkerLayer.Show("Kaiju", {
 		world = place,
 		text = if report.spotted then "KAIJU" else "LAST SEEN",
@@ -309,7 +312,6 @@ local function canSendScout(): boolean
 end
 
 function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
-	local notice = self._notice :: TextLabel
 	local spotted = report ~= nil and report.spotted
 	if not report then
 		self._known = false
@@ -339,6 +341,11 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 			)
 		end
 	end
+end
+
+-- Every frame, as a line begins to pop the moment it is said and has to be seen doing it.
+function KaijuIntelController:_showNotice(report: KaijuIntel.Report?)
+	local notice = self._notice :: TextLabel
 	local shown = os.clock() < self._noticeUntil
 		-- What was last known of the kaiju is no use without a report of it.
 		and (report ~= nil or self._noticeRank > RANK.Sighting)
@@ -405,7 +412,7 @@ function KaijuIntelController:_watchChances(report: KaijuIntel.Report?, snapshot
 	end
 	self._hadToLeave = mustLeave
 
-	local kaiju = KaijuLocator.Character()
+	local kaiju = self._body
 	local downUntil = kaiju and kaiju:GetAttribute(WeakSpotContract.DownUntilAttribute)
 	if
 		type(downUntil) == "number"
@@ -608,7 +615,7 @@ end
 -- The kaiju has backed off to get its strength back, which is the moment to go after it: any
 -- hit stops the worst of it (KaijuRest).
 function KaijuIntelController:_watchRest()
-	local character = KaijuLocator.Character()
+	local character = self._body
 	local heals = character ~= nil and character:GetAttribute(KaijuRest.Attribute) == "Fast"
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if
@@ -633,7 +640,7 @@ end
 -- The computer's kaiju has had enough and runs, or has got its breath back and is coming. That
 -- it is healing in between is for _watchRest to say.
 function KaijuIntelController:_watchRetreat()
-	local character = KaijuLocator.Character()
+	local character = self._body
 	local value = character and character:GetAttribute(RetreatRules.Attribute)
 	local stage = if type(value) == "string" then value else nil
 	if stage == self._retreat then
@@ -1018,9 +1025,7 @@ end
 
 -- What the kaiju has learned, for those who have to face it.
 function KaijuIntelController:_watchPowers()
-	local growths = if PlayerRole.IsHuman(player)
-		then KaijuGrowth.List(KaijuLocator.Character())
-		else {}
+	local growths = if PlayerRole.IsHuman(player) then KaijuGrowth.List(self._body) else {}
 	for _, id in growths do
 		if self._knownPowers[id] then
 			continue
@@ -1040,7 +1045,7 @@ end
 
 -- It was nearly beaten, and is not any more (KaijuGrowth.Wind).
 function KaijuIntelController:_watchWind()
-	local kaiju = KaijuLocator.Character()
+	local kaiju = self._body
 	local at = if kaiju then kaiju:GetAttribute(KaijuGrowth.WindAttribute) else nil
 	if at == self._windAt then
 		return
@@ -1186,30 +1191,47 @@ function KaijuIntelController:Start()
 		local at = tonumber(player:GetAttribute(CityHelp.MendedAttribute)) or 0
 		self:_tellOfHelp("Gun", "YOUR CREWS FIXED A GUN!", at)
 	end)
-	self._connection = RunService.RenderStepped:Connect(function()
+	self._connection = RunService.RenderStepped:Connect(function(dt)
+		self._lookClock += dt
+		if self._lookClock >= LOOK_SECONDS then
+			self._lookClock = 0
+			self:_look()
+		end
+		-- These three can be seen, or heard, to be late.
 		local snapshot = self._roundController:GetSnapshot()
-		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
 		if snapshot then
-			self:_watchCores(snapshot)
-			self:_watchStart(snapshot)
 			self:_countDown(snapshot)
 		end
-		self:_watchPack()
-		self:_watchRetreat()
-		self:_watchRest()
-		self:_watchFighters()
-		self:_watchPowers()
-		self:_watchWind()
-		self:_watchLock()
-		self:_watchTooSoon()
-		self:_updateMarker(report)
-		self:_updateNotices(report)
-		if snapshot then
-			self:_watchCity(report, snapshot)
-			self:_watchChances(report, snapshot)
-		end
-		self:_watchOpening()
+		self:_updateMarker(self._report)
+		self:_showNotice(self._report)
 	end)
+end
+
+-- Everything that there might be something to say about.
+function KaijuIntelController:_look()
+	local snapshot = self._roundController:GetSnapshot()
+	local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
+	local body = KaijuLocator.Character()
+	self._report = report
+	self._body, self._bodyLevel = body, KaijuGrowth.Level(body)
+	if snapshot then
+		self:_watchCores(snapshot)
+		self:_watchStart(snapshot)
+	end
+	self:_watchPack()
+	self:_watchRetreat()
+	self:_watchRest()
+	self:_watchFighters()
+	self:_watchPowers()
+	self:_watchWind()
+	self:_watchLock()
+	self:_watchTooSoon()
+	self:_updateNotices(report)
+	if snapshot then
+		self:_watchCity(report, snapshot)
+		self:_watchChances(report, snapshot)
+	end
+	self:_watchOpening()
 end
 
 function KaijuIntelController:Destroy()

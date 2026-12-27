@@ -29,6 +29,8 @@ export type Tools = {
 
 type Boat = {
 	parts: { BasePart },
+	-- Copies share an origin, so each keeps its own offset from it.
+	offsets: { CFrame },
 	home: CFrame,
 	-- Small boats roll more and faster than big ones.
 	roll: number,
@@ -47,11 +49,12 @@ local QUAY_TOP = 7.9
 local QUAYS = { -330, -190, 200, 340 }
 local MOORINGS = 14
 local LIGHTHOUSE_AT = -520
-local FLOAT_RANGE = 900
+local FLOAT_RANGE, CLOSE_RANGE = 900, 250
 local TURN_SECONDS = 9
 
 local boats = {} :: { Boat }
 local lamps = {} :: { BasePart }
+local swell = 0
 
 local function shoreline(offset: number, coast: number): Vector3?
 	local city = WorldPlan.CityById("AzureHarbour")
@@ -83,8 +86,13 @@ local function launch(
 	else
 		parts = { PropPieces.Place(name, home, model) }
 	end
+	local offsets = {} :: { CFrame }
+	for index, part in parts do
+		offsets[index] = part.PivotOffset:Inverse()
+	end
 	table.insert(boats, {
 		parts = parts,
+		offsets = offsets,
 		home = home,
 		roll = roll,
 		pace = pace,
@@ -259,6 +267,7 @@ end
 function HarbourScene.Step(cameraPosition: Vector3)
 	local now = workspace:GetServerTimeNow() % 3600
 	local parts, frames = {} :: { BasePart }, {} :: { CFrame }
+	swell += 1
 	for index = #boats, 1, -1 do
 		local boat = boats[index]
 		if not boat.parts[1].Parent then
@@ -266,7 +275,9 @@ function HarbourScene.Step(cameraPosition: Vector3)
 			table.remove(boats)
 			continue
 		end
-		if (boat.home.Position - cameraPosition).Magnitude < FLOAT_RANGE then
+		local distance = (boat.home.Position - cameraPosition).Magnitude
+		-- They rise and fall over seconds: further out every third frame is as good.
+		if distance < CLOSE_RANGE or (distance < FLOAT_RANGE and (swell + index) % 3 == 0) then
 			local at = now * boat.pace + boat.offset
 			local moved = boat.home
 				* CFrame.new(0, math.sin(at) * boat.roll * 9, 0)
@@ -275,10 +286,9 @@ function HarbourScene.Step(cameraPosition: Vector3)
 					0,
 					math.sin(at * 1.13) * boat.roll
 				)
-			for _, part in boat.parts do
+			for slot, part in boat.parts do
 				table.insert(parts, part)
-				-- Copies share an origin, so each keeps its own offset from it.
-				table.insert(frames, moved * part.PivotOffset:Inverse())
+				table.insert(frames, moved * boat.offsets[slot])
 			end
 		end
 	end
