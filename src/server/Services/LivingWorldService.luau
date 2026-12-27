@@ -4,6 +4,7 @@
 -- here: terrain, collision, health and markers. Clients draw the buildings.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
@@ -138,9 +139,22 @@ function LivingWorldService.new(isRoundActive: () -> boolean)
 end
 
 -- One map after another, in the background: it takes longer than everything else a
--- server does to start, and nobody should wait for it in front of an empty sky.
+-- server does to start, and nobody should wait for it in front of an empty sky. The one
+-- people are waiting to play goes ahead of the others.
 function LivingWorldService:_buildLand(plan: WorldPlan.Plan)
+	local waiting = {} :: { string }
+	local regions = {} :: { [string]: WorldPlan.Region }
 	for _, region in WorldPlan.Regions do
+		table.insert(waiting, region.id)
+		regions[region.id] = region
+	end
+	while #waiting > 0 do
+		local votes = {}
+		for _, player in Players:GetPlayers() do
+			table.insert(votes, player:GetAttribute(MapRoster.VoteAttribute))
+		end
+		local id = table.remove(waiting, MapRoster.BuildNext(waiting, votes)) :: string
+		local region = regions[id]
 		local seconds = TerrainSculptor.Build(workspace.Terrain, plan, region, function()
 			return if self._isRoundActive() then BATTLE_SLICE_SECONDS else SLICE_SECONDS
 		end)

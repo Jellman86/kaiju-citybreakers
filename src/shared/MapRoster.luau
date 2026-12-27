@@ -115,6 +115,22 @@ function MapRoster.IsReady(map: Map): boolean
 	return ReplicatedStorage:GetAttribute(READY .. map.id) == true
 end
 
+-- Which of the maps still to be built should be next: the one most people have voted for.
+-- With nobody asking, or a level vote, the first of them.
+function MapRoster.BuildNext(waiting: { string }, votes: { any }): number
+	local best, most = 1, 0
+	for index, id in waiting do
+		local count = 0
+		for _, vote in votes do
+			count += if vote == id then 1 else 0
+		end
+		if count > most then
+			best, most = index, count
+		end
+	end
+	return best
+end
+
 -- The finished map with the most votes. `pick` breaks a tie: given how many are level, it
 -- says which one.
 function MapRoster.Winner(votes: { any }, pick: (count: number) -> number): Map

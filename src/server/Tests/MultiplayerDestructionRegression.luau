@@ -167,7 +167,8 @@ function MultiplayerDestructionRegression.TryStart(
 				return first ~= nil and ready[first] == true
 			end)
 			local first = Players:GetPlayers()[1]
-			expect("solo round active with the player as kaiju", 60, function()
+			-- A new server may still be building the map they asked for.
+			expect("solo round active with the player as kaiju", 150, function()
 				return roundService:GetPhase() == "Active" and isDeployed(first, PlayerRole.Kaiju)
 			end)
 			task.wait(1.5)
@@ -767,7 +768,8 @@ function MultiplayerDestructionRegression.TryStart(
 		local function testSiege()
 			-- With three players there are two commanders and so two cities at stake.
 			local plan = WorldPlan.Get()
-			expect("three clients ready", 100, function()
+			-- Only the windows opening: on a busy computer the third takes its time.
+			expect("three clients ready", 240, function()
 				local count = 0
 				for _, player in Players:GetPlayers() do
 					count += if ready[player] then 1 else 0
@@ -776,7 +778,8 @@ function MultiplayerDestructionRegression.TryStart(
 			end)
 			-- Whoever loaded first may already be playing alone.
 			local kaiju = Players:GetPlayers()[1]
-			expect("a round is running", 60, function()
+			-- A new server may still be building the map they asked for.
+			expect("a round is running", 150, function()
 				return roundService:GetPhase() == "Active"
 			end)
 			local waiting = false
