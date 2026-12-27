@@ -428,6 +428,8 @@ end
 function RampageService:_look(character: Model, at: Vector3): ChallengeRules.Field
 	local kind = KaijuRoster.Of(character)
 	local isYoung = self._links.cityCoreService:IsKaijuYoung()
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local here = WorldPlan.CityAt(at)
 	local field: ChallengeRules.Field = {
 		mapId = MapRoster.InPlay().id,
 		power = kind.power,
@@ -439,6 +441,8 @@ function RampageService:_look(character: Model, at: Vector3): ChallengeRules.Fie
 		buildings = 0,
 		fliers = 0,
 		tanks = 0,
+		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else 1,
+		inCity = here ~= nil and not isTown(here.cityId),
 	}
 	for _, street in WorldPlan.Get().streets do
 		if
@@ -484,7 +488,6 @@ function RampageService:_look(character: Model, at: Vector3): ChallengeRules.Fie
 			end
 		end
 	end
-	local here = WorldPlan.CityAt(at)
 	local town = if here and isTown(here.cityId) then here.cityId else nil
 	local standing = 0
 	for _, model in CollectionService:GetTagged(DestructibleContract.Tag) do

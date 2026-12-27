@@ -198,6 +198,30 @@ local function headline(snapshot: Types.RoundSnapshot): (string, boolean)
 	return if winner == "Kaiju" then "THE KAIJU WON" else "THE COMMANDERS WON", card == nil
 end
 
+local function howClose(snapshot: Types.RoundSnapshot): string
+	local cores = {} :: { number }
+	for _, core in snapshot.coreSnapshots or {} do
+		table.insert(
+			cores,
+			if core.state == "Destroyed" then 0 else core.health / math.max(1, core.maxHealth)
+		)
+	end
+	local health, most = snapshot.kaijuHealth, snapshot.kaijuMaxHealth
+	local near = RoundTally.Close(
+		snapshot.winnerTeam,
+		cores,
+		if health and most and most > 0 then health / most else nil
+	)
+	if not near then
+		return ""
+	elseif near.kind == "Kaiju" then
+		return `The kaiju had {near.left}% of its health left.`
+	elseif near.weakest < 100 then
+		return `Cities beaten: {near.beaten} of {near.of}. The weakest one left was down to {near.weakest}%.`
+	end
+	return `Cities beaten: {near.beaten} of {near.of}.`
+end
+
 local ResultsCard = {}
 
 -- Any of the three puts the card away: straight into another game, off to pick another map, or
@@ -274,6 +298,9 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	local reason =
 		write(frame, "Reason", Face.Body, 17, UDim2.fromOffset(28, 76), UDim2.new(1, -56, 0, 24))
 	reason.TextWrapped = true
+	-- How near it was, which is what somebody who has just lost goes round again for.
+	local close =
+		write(frame, "Close", Face.Strong, 19, UDim2.fromOffset(28, 100), UDim2.new(1, -56, 0, 26))
 
 	local stamp = box(frame, "Stamp", Vector2.new(384, 56))
 	stamp.Rotation = -2.5
@@ -430,6 +457,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		LocaleFit.SetTextSize(title, if isKaiju then 62 else 46)
 		outline.Enabled = isKaiju or not won
 		reason.TextColor3 = style.words
+		close.TextColor3 = if isKaiju then accent else style.words
 		footer.TextColor3 = style.quiet
 
 		Look.SetShape(stampSkin, style.stamp)
@@ -469,7 +497,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	-- Everything under everything else, as there is more after some rounds than others.
 	-- Says how high it all came to.
 	local function place(best: RoundTally.Stars): number
-		local y = 104
+		local y = if close.Visible then 128 else 104
 		if hasStamp then
 			stamp.Position = UDim2.fromOffset(MIDDLE, y + 32)
 			y += 74
@@ -527,6 +555,8 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			table.insert(said, LocaleFit.Say(snapshot.notice))
 		end
 		reason.Text = table.concat(said, "  ")
+		close.Text = howClose(snapshot)
+		close.Visible = close.Text ~= ""
 		stampText.Text = if card then card.title else ""
 		for index, own in shownTiles do
 			local stat = RoundTally.Get(own.stat)

@@ -43,6 +43,8 @@ type Vfx = {
 
 local rgb = Color3.fromRGB
 local WIDTHS = { 21, 11, 5 }
+-- As it leaves the mouth: a flat end that shows past the ball of light is a square one.
+local STARTS = { 0.36, 0.5, 0.72 }
 -- To begin with, and with everything.
 local FORKS, MOST_FORKS = 2, 5
 local KNOTS_PER_LEVEL = 3
@@ -465,7 +467,7 @@ function BeamVisual:_step(dt: number)
 	vfx.impact.WorldPosition = target
 	local wave = math.sin(now * 18) * math.min(3.5, length * 0.012)
 	for index, beam in vfx.beams do
-		beam.Width0 = WIDTHS[index] * pulse * 0.72
+		beam.Width0 = WIDTHS[index] * pulse * STARTS[index]
 		beam.Width1 = WIDTHS[index] * pulse
 		beam.CurveSize0 = if index == 3 then 0 else wave
 		beam.CurveSize1 = if index == 3 then 0 else -wave * 0.7

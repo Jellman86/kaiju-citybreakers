@@ -292,6 +292,35 @@ function RoundTally.Bests(side: Side, counts: Counts, before: Counts?): Counts
 	return bests
 end
 
+-- One line on how near the side that lost came to it. `cores` is how much is left of each
+-- city's, 0 to 1, and `kaiju` is how much is left of it. Nil when there is nothing to say.
+export type Close =
+	{ kind: "Cities", beaten: number, of: number, weakest: number }
+	| { kind: "Kaiju", left: number }
+function RoundTally.Close(winner: string?, cores: { number }, kaiju: number?): Close?
+	if winner == "Kaiju" then
+		return if kaiju and kaiju > 0
+			then { kind = "Kaiju", left = math.max(1, math.round(kaiju * 100)) }
+			else nil
+	elseif winner ~= "Defenders" or #cores == 0 then
+		return nil
+	end
+	local beaten, weakest = 0, 1
+	for _, left in cores do
+		if left <= 0 then
+			beaten += 1
+		else
+			weakest = math.min(weakest, left)
+		end
+	end
+	return {
+		kind = "Cities",
+		beaten = beaten,
+		of = #cores,
+		weakest = math.max(1, math.round(weakest * 100)),
+	}
+end
+
 function RoundTally.Score(counts: Counts): number
 	local score = 0
 	for _, id in DEEDS do

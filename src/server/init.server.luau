@@ -79,6 +79,7 @@ local WeakSpotService = require(script.Services.WeakSpotService)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WildService = require(script.Services.WildService)
 local HelperService = require(script.Services.HelperService)
+local RaidService = require(script.Services.RaidService)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local TreasureService = require(script.Services.TreasureService)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
@@ -694,6 +695,15 @@ local wildService = WildService.new(roundService, {
 		end
 	end,
 })
+-- Something to shoot at while the computer's kaiju is still a long way off.
+local raidService = RaidService.new(roundService, {
+	isComputers = function()
+		return kaijuService:GetKaijuPlayer() == nil
+	end,
+	send = function(places)
+		return broodService:Raid(places)
+	end,
+})
 -- And these are worth going to first, because there is only one of each.
 local helperService = HelperService.new(roundService, {
 	getPack = function()
@@ -1254,6 +1264,7 @@ moonService:Start()
 wildService:Start()
 treasureService:Start()
 helperService:Start()
+raidService:Start()
 rampageService:Start()
 powerService:Start()
 twistService:Start()
@@ -1327,6 +1338,7 @@ game:BindToClose(function()
 	wildService:Stop()
 	treasureService:Stop()
 	helperService:Stop()
+	raidService:Stop()
 	turretPlacementService:Stop()
 	turretService:Stop()
 	transportService:Stop()

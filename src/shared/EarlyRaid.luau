@@ -1,0 +1,85 @@
+--!strict
+
+-- Against the computer, a commander has three minutes or more to build a city's defence
+-- before the kaiju itself turns up, and nothing at all to shoot at. So a few of its young
+-- come on ahead: enough to see what the guns are for, and too few to lose a city to. Plain
+-- sums; RaidService does the rest. Every number is provisional (docs/DECISIONS.md).
+local EarlyRaid = {}
+
+-- On a commander: the server time at which the last one began in their city.
+EarlyRaid.Attribute = "RaidAt"
+
+-- Seconds into the round: from when, once there is a gun to meet them; when at the latest;
+-- and how many.
+export type Wave = { after: number, anyway: number, count: number }
+EarlyRaid.Waves = table.freeze({
+	table.freeze({ after = 65, anyway = 100, count = 3 }),
+	table.freeze({ after = 150, anyway = 165, count = 5 }),
+}) :: { Wave }
+-- Whoever joined the round too late for one does without it.
+EarlyRaid.LateSeconds = 25
+-- With the kaiju this near the middle of the city there is enough going on.
+EarlyRaid.KaijuNear = 900
+
+-- How far from the gun they come up: in its sights, and not on top of anybody.
+local NEAREST, BEST, FURTHEST = 110, 190, 380
+-- What a stud towards the kaiju is worth against one of those: they come from its side.
+local TOWARDS = 0.25
+local APART = 13
+
+type Street = { cityId: string, from: Vector3, to: Vector3 }
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return ((a - b) * Vector3.new(1, 0, 1)).Magnitude
+end
+
+-- "Wait", "Now", or "Missed" when it is too late for it.
+function EarlyRaid.When(wave: Wave, elapsed: number, guns: number): "Wait" | "Now" | "Missed"
+	if elapsed > wave.anyway + EarlyRaid.LateSeconds then
+		return "Missed"
+	end
+	return if elapsed >= wave.anyway or (guns > 0 and elapsed >= wave.after) then "Now" else "Wait"
+end
+
+-- Places in a row along one of the city's streets. `gun` is what they are after and
+-- `commander` is where they must not come up. Heights are the street's own.
+function EarlyRaid.Places(
+	streets: { Street },
+	cityId: string,
+	gun: Vector3,
+	commander: Vector3,
+	kaiju: Vector3,
+	count: number
+): { Vector3 }
+	local best: Street? = nil
+	local cheapest = math.huge
+	for _, street in streets do
+		if street.cityId ~= cityId then
+			continue
+		end
+		local middle = street.from:Lerp(street.to, 0.5)
+		local far = flatDistance(middle, gun)
+		if far < NEAREST or far > FURTHEST or flatDistance(middle, commander) < NEAREST then
+			continue
+		end
+		local cost = math.abs(far - BEST) + flatDistance(middle, kaiju) * TOWARDS
+		if cost < cheapest then
+			best, cheapest = street, cost
+		end
+	end
+	local places = {} :: { Vector3 }
+	if not best then
+		return places
+	end
+	local along = best.to - best.from
+	local room = along.Magnitude
+	-- Closer together on a short street, and never round the corner.
+	local step = math.min(APART, room * 0.8 / math.max(1, count - 1))
+	for index = 1, count do
+		local offset = (index - (count + 1) / 2) * step
+		table.insert(places, best.from + along * (0.5 + offset / math.max(1, room)))
+	end
+	return places
+end
+
+return table.freeze(EarlyRaid)

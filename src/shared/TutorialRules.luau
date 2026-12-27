@@ -127,6 +127,14 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			image = IMAGE.shoot,
 		},
 		{
+			title = "RIDE THE KAIJU",
+			short = "Grab hold of its back.",
+			text = `{controls.jet} to fly up behind the kaiju, then {GuideRules.LowerFirst(
+				controls.board
+			)}. Hang on and shoot! From there you do double damage.`,
+			image = IMAGE.shoot,
+		},
+		{
 			title = "PICK THE RIGHT GUN",
 			short = "Every gun has its own job.",
 			text = "Miniguns shoot the kaiju's pack first. Rockets and your gunships shoot anything that flies first. Cannons and machine guns go for the kaiju.",

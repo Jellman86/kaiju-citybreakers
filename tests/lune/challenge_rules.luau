@@ -57,6 +57,8 @@ local EMPTY = {
 	buildings = 0,
 	fliers = 0,
 	tanks = 0,
+	health = 0.4,
+	inCity = false,
 }
 -- In the middle of everything.
 local BUSY = with(EMPTY, {
@@ -123,6 +125,13 @@ test("a wild place has to be near enough to get there in time", function()
 		return offers("Wild", with(EMPTY, { wild = wild }))
 	end
 	assert(at(20, 60) and not at(20, 25) and not at(TUNING.WildWalkSeconds + 1, 90))
+end)
+
+test("nobody is sent off for a rest while they are well, or in the middle of a city", function()
+	local wild = { name = "Mirror Lake", walkSeconds = 20, secondsLeft = 60 }
+	assert(offers("Wild", with(EMPTY, { wild = wild })))
+	assert(not offers("Wild", with(EMPTY, { wild = wild, health = 0.9 })))
+	assert(not offers("Wild", with(EMPTY, { wild = wild, inCity = true })))
 end)
 
 test("a town is asked for when it is nearly gone, not whole and not flat", function()

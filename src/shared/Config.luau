@@ -55,8 +55,10 @@ local Config = {
 		KaijuPowerStationHealFraction = 0.08,
 		SoloAiCityCount = 3,
 		-- What a lone kaiju player takes from cities the computer runs. Their guns
-		-- sit behind buildings and nobody aims for the weak spots, so more than one.
-		SoloAiDamageScale = 1.2,
+		-- sit behind buildings and nobody aims for the weak spots, so more than one. At 1.2 an
+		-- evolved kaiju could stand still in a fully armed city for five minutes; now it is
+		-- half of that. Provisional.
+		SoloAiDamageScale = 2,
 	},
 
 	CityCore = {

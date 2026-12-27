@@ -15,6 +15,7 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
@@ -45,6 +46,8 @@ local GREEN = Look.Color.Green
 local STEP_ICONS: { [string]: string } = table.freeze({
 	shoot = "Fire",
 	fight = "Kaiju",
+	climb = "Kaiju",
+	young = "Pack",
 	manGun = "MachineGun",
 	wild = "Star",
 	treasure = "Trophy",
@@ -75,6 +78,8 @@ local ALARM_MEMORY = 8
 local ALLY_REACH = 450
 -- Guns further from the core than this belong to somebody else's city.
 local OWN_GUN_REACH = 750
+-- Its young this near a commander or one of their guns are theirs to deal with.
+local YOUNG_REACH = 230
 local BEACON_HEIGHT = 240
 
 local player = Players.LocalPlayer
@@ -115,6 +120,7 @@ function GuideController.new(
 		_hasCalledBrood = false,
 		_hasDriven = false,
 		_hasHitWeakSpot = false,
+		_hasClimbed = false,
 		_connections = {} :: { RBXScriptConnection },
 	}, GuideController)
 end
@@ -187,6 +193,27 @@ local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Tre
 	return best
 end
 
+-- The nearest of the kaiju's young that is close to this commander or to one of their guns.
+local function nearestYoung(position: Vector3, guns: { Vector3 }): (Vector3?, number?)
+	local best: Vector3? = nil
+	local shortest = math.huge
+	for _, young in CollectionService:GetTagged(BroodContract.Tag) do
+		local at = if young:IsA("Model") then young:GetPivot().Position else nil
+		local distance = if at then flatDistance(at, position) else math.huge
+		if not at or distance >= shortest then
+			continue
+		end
+		local isClose = distance < YOUNG_REACH
+		for _, gun in if isClose then {} else guns do
+			isClose = isClose or flatDistance(at, gun) < YOUNG_REACH
+		end
+		if isClose then
+			best, shortest = at, distance
+		end
+	end
+	return best, if best then shortest else nil
+end
+
 function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRules.Step, any)
 	local shop = UnitContract.ShopAttribute
 	local cityId = player:GetAttribute("AssignedCityId")
@@ -212,6 +239,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		end
 	end
 
+	local ownGuns = {} :: { Vector3 }
 	local gunsHeld = 0
 	local freeGun, ownGun = nil :: Vector3?, nil :: Vector3?
 	local brokenGun: Vector3? = nil
@@ -242,6 +270,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			if gun:GetAttribute(TurretContract.Attribute.GuardsStation) ~= true then
 				gunsHeld += 1
 			end
+			table.insert(ownGuns, position)
 			if
 				distance < ownDistance
 				and numberOn(gun, TurretContract.Attribute.PilotUserId, 0) == 0
@@ -277,6 +306,8 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	local station, stationDistance = stand(shop.Station)
 	local mode = ControlMode.Get()
 	self._hasDriven = self._hasDriven or mode == "Tank"
+	self._hasClimbed = self._hasClimbed or ClimbRules.IsOn(player.Character)
+	local young, youngDistance = nearestYoung(root.Position, ownGuns)
 
 	local report = KaijuIntel.Read()
 	local current = if self._step then self._step.id else nil
@@ -343,6 +374,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		allyDistance = if ally then flatDistance(ally.position, root.Position) else nil,
 		isDeep = MapRoster.InPlay().id == "deep",
 		hasHitWeakSpot = self._hasHitWeakSpot,
+		hasClimbed = self._hasClimbed,
+		young = young,
+		youngDistance = youngDistance,
 		isYoung = isYoung,
 		kaijuDistance = if report then flatDistance(report.position, root.Position) else nil,
 		wild = wildFrom(root.Position, false),

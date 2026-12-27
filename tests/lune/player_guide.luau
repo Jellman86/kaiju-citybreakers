@@ -102,6 +102,73 @@ local function kaiju(changes: { [string]: any }): any
 	return state
 end
 
+test("the kaiju's young come before the next purchase, but not before a fight at home", function()
+	local raid = {
+		factoryOpen = true,
+		gunsHeld = 1,
+		freeGun = Vector3.new(50, 0, 0),
+		young = Vector3.new(300, 0, 0),
+		youngDistance = 220,
+	}
+	local step = GuideRules.Commander(commander(raid))
+	assert(step.id == "young" and step.target == raid.young, step.id)
+	raid.youngDistance = 40
+	step = GuideRules.Commander(commander(raid))
+	assert(step.id == "young" and step.target == nil, "still a marker on what is in front of them")
+	assert(not GuideRules.IsCommanderStepDone("young", commander(raid)))
+	assert(GuideRules.IsCommanderStepDone("young", commander({})))
+	local shopping = table.clone(raid) :: any
+	shopping.shopOpen = true
+	assert(GuideRules.Commander(commander(shopping)).id ~= "young", "torn out of the shop")
+	local taking = table.clone(raid) :: any
+	taking.factoryOpen, taking.factoryDistance = false, 10
+	assert(GuideRules.Commander(commander(taking)).id == "factory", "called off its first ring")
+	local siege = table.clone(raid) :: any
+	siege.kaijuSpotted, siege.kaijuToCore = true, 300
+	assert(GuideRules.IsAlarm(GuideRules.Commander(commander(siege)).id))
+end)
+
+test("whoever has hit a yellow spot is told about its back, until they have been on it", function()
+	local close = {
+		factoryOpen = true,
+		kaijuSpotted = true,
+		kaijuToCore = 300,
+		kaijuDistance = 120,
+		coreDistance = 200,
+		hasHitWeakSpot = true,
+	}
+	local step = GuideRules.Commander(commander(close))
+	assert(step.id == "climb" and GuideRules.IsAlarm("climb"), step.id)
+	for _, change in
+		{
+			{ hasHitWeakSpot = false },
+			{ hasClimbed = true },
+			{ kaijuDistance = 400 },
+			{ mode = "Tank" },
+		} :: { any }
+	do
+		local state = table.clone(close) :: any
+		for key, value in change do
+			state[key] = value
+		end
+		assert(GuideRules.Commander(commander(state)).id ~= "climb")
+	end
+	close.hasClimbed = true
+	assert(GuideRules.IsCommanderStepDone("climb", commander(close)))
+end)
+
+test("a kaiju smashes something before anybody sends it to a wild place", function()
+	local wild = {
+		name = "Mirror Lake",
+		distance = 300,
+		inRing = false,
+		progress = 0,
+		secondsLeft = 60,
+	}
+	assert(GuideRules.Kaiju(kaiju({ wild = wild })).id == "walk")
+	assert(GuideRules.Kaiju(kaiju({ wild = wild, hasBroken = true })).id == "wild")
+end)
+
 test("a teammate's city under attack comes after your own base, and before the rest", function()
 	local ally = {
 		factoryOpen = true,

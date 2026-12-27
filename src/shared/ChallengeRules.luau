@@ -37,6 +37,9 @@ export type Field = {
 	tanks: number,
 	town: { id: string, left: number }?,
 	wild: { name: string, walkSeconds: number, secondsLeft: number }?,
+	-- 0 to 1, and whether it stands in one of the cities it has come for.
+	health: number,
+	inCity: boolean,
 }
 
 export type Moment = {
@@ -103,6 +106,8 @@ ChallengeRules.Attribute = table.freeze({
 	Ended = "ChallengeEnded",
 })
 
+-- Nobody leaves a fight they are winning for a rest at the lake.
+local WILD_BELOW = 0.65
 -- Seconds in a wild place's ring, and a few to spare.
 local WILD_SPARE = 12
 
@@ -130,6 +135,8 @@ local SUITS: { [string]: (tuning: Tuning, field: Field) -> boolean } = {
 	Wild = function(tuning, field)
 		local wild = field.wild
 		return wild ~= nil
+			and field.health < WILD_BELOW
+			and not field.inCity
 			and wild.walkSeconds <= tuning.WildWalkSeconds
 			and wild.walkSeconds + WILD_SPARE <= wild.secondsLeft
 	end,

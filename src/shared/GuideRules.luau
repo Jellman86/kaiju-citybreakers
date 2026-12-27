@@ -89,6 +89,11 @@ export type CommanderState = {
 	-- On the sea floor what flies is a submarine.
 	isDeep: boolean?,
 	hasHitWeakSpot: boolean,
+	-- Whether they have ever been on its back (ClimbRules).
+	hasClimbed: boolean?,
+	-- The nearest of its young, once some are close to them or to one of their guns.
+	young: Vector3?,
+	youngDistance: number?,
 	wild: Wild?,
 	treasure: Treasure?,
 	-- The step on the card now. Its limits are wider than those for starting it, so
@@ -164,6 +169,10 @@ GuideRules.InOwnCity = 700
 GuideRules.OutOfReach = 330
 -- This near a teammate's core, there is something to shoot at.
 GuideRules.AtTheirSide = 420
+-- This near its young there is no need to be told where they are.
+GuideRules.YoungInSight = 90
+-- This near the kaiju, its back is a short flight away.
+GuideRules.ClimbReach = 190
 GuideRules.FinishCaptureDistance = 120
 GuideRules.BadlyHurt = 0.35
 GuideRules.Rested = 0.75
@@ -265,7 +274,7 @@ local function canReach(wild: Wild?, isDriving: boolean?): boolean
 end
 
 local ALARM_STEPS: { [string]: boolean } =
-	table.freeze({ shoot = true, manGun = true, fight = true })
+	table.freeze({ shoot = true, manGun = true, fight = true, climb = true })
 
 -- How to do each thing on what the player is holding.
 function GuideRules.Controls(input: Input): { [string]: string }
@@ -281,6 +290,26 @@ local function lowerFirst(words: string): string
 	return string.lower(string.sub(words, 1, 1)) .. string.sub(words, 2)
 end
 GuideRules.LowerFirst = lowerFirst
+
+-- Hanging on to its back is the best thing there is to do on foot, and nobody would think
+-- of it. Said once they know what the yellow spots are for, and until they have done it.
+local function climb(state: CommanderState): Step?
+	if
+		state.mode ~= "OnFoot"
+		or not state.hasHitWeakSpot
+		or state.hasClimbed
+		or (state.kaijuDistance or math.huge)
+			> GuideRules.ClimbReach * (if state.current == "climb" then 1.3 else 1)
+	then
+		return nil
+	end
+	local controls = CONTROLS[state.input]
+	return {
+		id = "climb",
+		title = "GRAB ITS BACK!",
+		detail = `{controls.jet} to fly behind it, then {lowerFirst(controls.board)}. Double damage!`,
+	}
+end
 
 function GuideRules.Commander(state: CommanderState): Step
 	local controls = CONTROLS[state.input]
@@ -345,12 +374,41 @@ function GuideRules.Commander(state: CommanderState): Step
 				)} to fly.`,
 			}
 		end
+		local onItsBack = climb(state)
+		if onItsBack then
+			return onItsBack
+		end
 		return {
 			id = "fight",
 			title = if toCore < GuideRules.CoreInReach
 				then `IT IS AT YOUR {ward}!`
 				else `DEFEND YOUR {ward}`,
 			detail = `Aim at {state.kaijuName}'s yellow spots, then {lowerFirst(controls.shoot)}.`,
+		}
+	end
+
+	-- They are quicker than it is, and get there first. Not for somebody who has a factory
+	-- almost taken, or is in the middle of buying something to stop them with.
+	local youngDistance = state.youngDistance or math.huge
+	if
+		state.young
+		and not state.shopOpen
+		and (
+			state.factoryOpen
+			or state.factoryLost
+			or (state.factoryDistance or math.huge) >= GuideRules.FinishCaptureDistance
+		)
+	then
+		local isThere = youngDistance < GuideRules.YoungInSight
+		return {
+			id = "young",
+			title = "SHOOT ITS YOUNG!",
+			detail = if not isThere
+				then "They are biting your guns! Follow the marker."
+				elseif state.mode == "Mobility" then "Get out and shoot them! Each one pays points."
+				else `{controls.shoot}! Each one pays points. They bite your guns.`,
+			target = if isThere then nil else state.young,
+			targetName = "ITS YOUNG",
 		}
 	end
 
@@ -657,7 +715,8 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = "BREAK THE CORE",
 			detail = `{controls.smash} next to the glowing tower. Breaking it heals you.`,
 		}
-	elseif goHome and not inTown then
+	elseif goHome and state.hasBroken and not inTown then
+		-- Not before its first smash: that is what it came for, and what teaches the rest.
 		return goHome
 	elseif treasure and treasure.inRing then
 		return {
@@ -818,6 +877,10 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 		return state.mode == "Tank"
 	elseif id == "jet" then
 		return state.hasFlown
+	elseif id == "young" then
+		return state.young == nil
+	elseif id == "climb" then
+		return state.hasClimbed == true
 	end
 	return false
 end

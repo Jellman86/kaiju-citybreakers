@@ -213,6 +213,16 @@ test("a card has the side, the title and the numbers", function()
 	assert(#card.tiles == 1 and card.tiles[1].value == 9 and card.tiles[1].isBest)
 end)
 
+test("the card says how near the losers came", function()
+	local close = RoundTally.Close("Defenders", { 0, 0.35, 0.8 }, 0) :: any
+	assert(close.kind == "Cities" and close.beaten == 1 and close.of == 3 and close.weakest == 35)
+	-- Nothing was nearly nothing, so it never says nought.
+	assert((RoundTally.Close("Defenders", { 0.001 }, 0) :: any).weakest == 1)
+	local kaiju = RoundTally.Close("Kaiju", { 0, 0 }, 0.12) :: any
+	assert(kaiju.kind == "Kaiju" and kaiju.left == 12)
+	assert(RoundTally.Close("None", { 1 }, 1) == nil and RoundTally.Close("Kaiju", {}, nil) == nil)
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

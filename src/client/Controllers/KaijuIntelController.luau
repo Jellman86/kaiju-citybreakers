@@ -14,6 +14,7 @@ local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
+local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
@@ -725,6 +726,16 @@ function KaijuIntelController:Climbed(name: string)
 	end
 end
 
+-- Its young have come on ahead of it, into this player's own city (EarlyRaid).
+function KaijuIntelController:_warnRaid()
+	local began = player:GetAttribute(EarlyRaid.Attribute)
+	if type(began) ~= "number" or Workspace:GetServerTimeNow() - began > NOTICE_SECONDS then
+		return
+	end
+	self:_say("ITS YOUNG ARE IN YOUR CITY! SHOOT THEM!", RED, RANK.Urgent)
+	Sfx.Play("Alarm")
+end
+
 -- Says that it can be done at all. False if something else is being said.
 function KaijuIntelController:ClimbTip(): boolean
 	if self._isOpening or os.clock() < self._noticeUntil then
@@ -1043,6 +1054,9 @@ function KaijuIntelController:Start()
 		:Connect(function()
 			self:_warnCalledOut()
 		end)
+	self._raided = player:GetAttributeChangedSignal(EarlyRaid.Attribute):Connect(function()
+		self:_warnRaid()
+	end)
 	self._connection = RunService.RenderStepped:Connect(function()
 		local snapshot = self._roundController:GetSnapshot()
 		local report = if snapshot and snapshot.phase == "Active" then KaijuIntel.Read() else nil
@@ -1069,9 +1083,11 @@ function KaijuIntelController:Start()
 end
 
 function KaijuIntelController:Destroy()
-	if self._calledOut then
-		self._calledOut:Disconnect()
-		self._calledOut = nil
+	for _, name in { "_calledOut", "_raided" } do
+		if self[name] then
+			self[name]:Disconnect()
+			self[name] = nil
+		end
 	end
 	if self._connection then
 		self._connection:Disconnect()

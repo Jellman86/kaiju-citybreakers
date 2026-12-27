@@ -34,6 +34,8 @@ local CHASE_SLOPES = {
 }
 local CHASE_NEAREST = 7
 local LONGEST_CHASE = 6.5
+-- As far as this, and that is the news rather than being out of the fight. Provisional.
+local FAR_FLIGHT = 60
 local ORBIT_RADIUS = 190
 local ORBIT_HEIGHT = 120
 local CARD_WIDTH = 470
@@ -168,10 +170,15 @@ function DownedController:_describeChoice()
 				else `HELP {cityName(self._next)} INSTEAD`
 		)
 	end
-	choice.SetShown(offered and (self._gui :: ScreenGui).Enabled);
-	(self._title :: TextLabel).Text = if offered
-		then `COMING BACK IN {cityName(standing[now])}`
+	choice.SetShown(offered and (self._gui :: ScreenGui).Enabled)
+	local flew, metres = LaunchController.Result()
+	local isNews = flew ~= nil and metres >= FAR_FLIGHT
+	local title = self._title :: TextLabel
+	title.Text = if isNews
+		then flew :: string
+		elseif offered then `COMING BACK IN {cityName(standing[now])}`
 		else "YOU ARE DOWN"
+	title.TextColor3 = if isNews then C.Yellow else C.Red;
 	(self._card :: Frame).Size =
 		UDim2.fromOffset(CARD_WIDTH, if offered then CARD_HEIGHT_WITH_CHOICE else CARD_HEIGHT)
 end
@@ -260,8 +267,13 @@ function DownedController:_watchCity(dt: number)
 	if flying then
 		return
 	end
-	local flew = LaunchController.Result()
-	if flew and self._tip.Text ~= flew then
+	local flew, metres = LaunchController.Result()
+	if flew and metres >= FAR_FLIGHT then
+		if self._title.Text ~= flew then
+			self:_describeChoice()
+			Look.Pop(self._card :: Frame, 1.12)
+		end
+	elseif flew and self._tip.Text ~= flew then
 		self._tip.Text = flew
 		self._tip.TextColor3 = C.Yellow
 		self._tip.FontFace = Face.Plate

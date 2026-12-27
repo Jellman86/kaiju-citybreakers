@@ -297,9 +297,9 @@ local function measure()
 	screen.Enabled = own.furthest > 0 and not gone
 end
 
--- What our last flight came to, once it is over.
-function LaunchController.Result(): string?
-	return result
+-- What our last flight came to in words and in metres, once it is over.
+function LaunchController.Result(): (string?, number)
+	return result, if measuring then measuring.furthest else 0
 end
 
 local function look()

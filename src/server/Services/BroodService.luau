@@ -236,6 +236,27 @@ function BroodService:Gift(player: Player?)
 	self:_publishCount()
 end
 
+-- A few that have come on ahead of their parent, which may be at the other end of the
+-- island (EarlyRaid). Says how many found somewhere to come up.
+function BroodService:Raid(places: { Vector3 }): number
+	local kaiju = KaijuLocator.Character()
+	if not kaiju then
+		return 0
+	end
+	local kindId = KaijuRoster.Of(kaiju).id
+	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju))
+	local hatched = 0
+	for index, place in places do
+		local ground = self:_ground(place)
+		if ground and self:GetAliveCount() < BroodContract.MaximumAlive then
+			self:_hatch(nil, ground, kindId, pack[(index - 1) % #pack + 1], os.clock())
+			hatched += 1
+		end
+	end
+	self:_publishCount()
+	return hatched
+end
+
 -- One giant, for whoever was first to a treasure.
 function BroodService:GiveAlpha(player: Player?)
 	local kaiju = KaijuLocator.Character()

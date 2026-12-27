@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
@@ -26,6 +27,8 @@ type Held = {
 	shoulder: any,
 	elbow: any,
 	wrist: any,
+	-- The rest of the body, which only does anything while it hangs on to a kaiju.
+	limbs: { [string]: any },
 	-- 0 is carried, 1 is levelled at `aim`.
 	raised: number,
 	raisedUntil: number,
@@ -52,6 +55,19 @@ local RAISED_SECONDS = 1.4
 -- How far from straight ahead the arm will follow the aim.
 local REACH_DEGREES = 78
 local RANGE = 420
+local GRIP_JOINTS = {
+	"Waist",
+	"Neck",
+	"LeftShoulder",
+	"LeftElbow",
+	"LeftWrist",
+	"LeftHip",
+	"LeftKnee",
+	"LeftAnkle",
+	"RightHip",
+	"RightKnee",
+	"RightAnkle",
+}
 
 local held = {} :: { [Player]: Held }
 local aimOfLocal: (() -> Vector3)? = nil
@@ -120,6 +136,10 @@ local function take(owner: Player, character: Model, weaponId: string)
 	light.Enabled = false
 	light.Parent = body
 	model.Parent = character
+	local limbs = {} :: { [string]: any }
+	for _, name in GRIP_JOINTS do
+		limbs[name] = joint(character, name)
+	end
 	held[owner] = {
 		character = character,
 		weaponId = weaponId,
@@ -131,6 +151,7 @@ local function take(owner: Player, character: Model, weaponId: string)
 		shoulder = joint(character, "RightShoulder"),
 		elbow = joint(character, "RightElbow"),
 		wrist = joint(character, "RightWrist"),
+		limbs = limbs,
 		raised = 0,
 		raisedUntil = 0,
 		aim = Vector3.zAxis,
@@ -204,10 +225,46 @@ local function face(motor: any, rotation: CFrame, blend: number)
 	motor.Transform = motor.Transform:Lerp(wanted, blend)
 end
 
+-- Holding on to the kaiju's back: chest against it, the free arm hooked over whatever there
+-- is to hold, knees drawn up and the feet dug in. `look` is into the back.
+local function hang(limbs: { [string]: any }, root: BasePart, now: number)
+	local look, up, right = root.CFrame.LookVector, root.CFrame.UpVector, root.CFrame.RightVector
+	-- The front of a limb goes with the way it bends, and a limb points down its own -Y.
+	local function reach(name: string, along: Vector3, front: Vector3)
+		local motor = limbs[name]
+		if motor then
+			local down = along.Unit
+			local side = down:Cross(front)
+			if side.Magnitude > 0.05 then
+				face(motor, CFrame.fromMatrix(Vector3.zero, side.Unit, -down), 1)
+			end
+		end
+	end
+	-- It is a living thing that they are holding on to.
+	local tug = math.sin(now * 6.3) * 0.08
+	if limbs.Waist then
+		limbs.Waist.Transform = CFrame.Angles(math.rad(-14) + tug * 0.5, 0, tug * 0.6)
+	end
+	reach("LeftShoulder", look * 0.75 + up * (0.95 + tug) - right * 0.35, up - look * 0.4)
+	reach("LeftElbow", look * 1 + up * 0.35 + right * 0.15, up)
+	reach("LeftHip", look * 0.95 - up * (0.35 + tug) - right * 0.45, look + up)
+	reach("LeftKnee", -up * 0.95 + look * 0.15 - right * 0.1, look)
+	reach("RightHip", look * 0.6 - up * (0.75 - tug) + right * 0.4, look + up)
+	reach("RightKnee", -up * 0.95 - look * 0.2, look)
+	for _, name in { "Neck", "LeftWrist", "LeftAnkle", "RightAnkle" } do
+		if limbs[name] then
+			limbs[name].Transform = CFrame.identity
+		end
+	end
+end
+
 local function pose(owner: Player, current: Held, dt: number)
 	local root = current.character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") or not current.shoulder then
 		return
+	end
+	if ClimbRules.IsOn(current.character) then
+		hang(current.limbs, root, os.clock())
 	end
 	local now = os.clock()
 	local firing = now < current.raisedUntil or (owner == Players.LocalPlayer and Sights.Held())
