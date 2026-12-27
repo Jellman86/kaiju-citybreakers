@@ -61,6 +61,8 @@ Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, 
 
 If the first check fails with nothing after it, the Mac was too busy to open the game in time. Close other work and run it again.
 
+**Studio can sign itself out.** It renews its sign-in when a window opens, if the last renewal is about 14 minutes old. Two windows that do so in the same second trip over each other: Roblox refuses the second one, which then wipes the saved sign-in for all of them. This happened on 2026-12-27 at 01:34. Every window after that stops at the sign-in page, and only the owner can sign in again. Start a run within ten minutes of the last renewal. The newest `Saving ... oauth2RefreshToken` line in `~/Library/Logs/Roblox` says when that was; opening Studio once after it has run out renews it.
+
 ## Production safety
 
 The test entry points return at once unless `RunService:IsStudio()` is true and `StudioTestService:GetTestArgs()` exactly matches one of the versioned names. Clients only submit observations; the server decides pass or fail. GitHub Actions lints and builds the harness but cannot run Studio. Record each run against its commit in [PLAYTESTS.md](PLAYTESTS.md).

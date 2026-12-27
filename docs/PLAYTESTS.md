@@ -1309,4 +1309,6 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 | 23 | 400 | 393 |
 | 24 | 600 | 583 |
 
-- **Several players at once, in Studio:** Siege with three players (52 checks) and Rounds (58 checks) passed on Storm Island.
+- **Several players at once, in Studio:** Siege with three players (52 checks) and Rounds (58 checks) passed on Storm Island, on the build before the leap fix. **The Deep and the moon have not been through either yet.** Four tries ended before the game started: the windows opened too slowly on a busy Mac, the moon was still being built, and then Studio signed itself out (see [MULTIPLAYER_TESTING.md](MULTIPLAYER_TESTING.md)).
+- **Waiting for the moon on a new server.** The four windows' server took 75 seconds to finish it, because it was always built last. The map people have voted for now goes ahead of the ones nobody wants: 38 seconds in the same test. One window alone, before the change: 44 seconds.
+- **The guide's new pages, a commander's screen on the moon and the results screen** were looked at on a simulated iPad. Nothing cut off or covered.
