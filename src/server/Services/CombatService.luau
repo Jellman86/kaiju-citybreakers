@@ -30,6 +30,7 @@ local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDest
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local ShoveRules = require(ReplicatedStorage.Shared.ShoveRules)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -170,6 +171,18 @@ local function strengthen(load: Load): Load
 	}
 end
 local STRONG_CAR = strengthen(CAR)
+-- And in a round of GIANT CARS, whoever throws it.
+local function enlarge(load: Load): Load
+	local giant = RoundTwist.GiantCar
+	return {
+		splash = load.splash * giant.splash,
+		damage = load.damage * giant.damage,
+		structures = math.max(load.structures, giant.structures),
+		turretDamage = load.turretDamage * giant.damage,
+		vehicleDamage = load.vehicleDamage * giant.damage,
+		humanDamage = load.humanDamage,
+	}
+end
 local STRONG_LUMP = strengthen(GrabRules.Loads.Building)
 local BLAST: Load = {
 	splash = KaijuGrowth.Blast.splash,
@@ -2852,6 +2865,13 @@ function CombatService:_throwCar(
 			local load = if kind == GrabRules.Rubble
 				then (if isStrong then STRONG_LUMP else GrabRules.Loads.Building)
 				else (if isStrong then STRONG_CAR else CAR)
+			if kind ~= GrabRules.Rubble and RoundTwist.Is(RoundTwist.GiantCars) then
+				-- With a strong arm it is as wide as that makes it, and no wider.
+				load = enlarge(CAR)
+				if isStrong then
+					load.damage *= KaijuGrowth.StrongArm.damage
+				end
+			end
 			local hitCount = self:_landThrow(player, character, landingOf(throw), load)
 			announce({ abilityId = "carHit", hitCount = hitCount })
 		end

@@ -166,7 +166,7 @@ local function findKaiju(): Kaiju?
 		velocity = velocity,
 		motion = { speed = velocity.Magnitude, isAttacking = false },
 		softness = (if KaijuGrowth.Has(body, KaijuGrowth.Quiet) then KaijuGrowth.QuietShare else 1)
-			* (if RoundTwist.Is(RoundTwist.Night) then RoundTwist.NightSight else 1),
+			* RoundTwist.Sight(),
 		isPlayer = Players:GetPlayerFromCharacter(body) ~= nil,
 	}
 end

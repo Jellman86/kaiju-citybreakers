@@ -13,6 +13,7 @@ local Flights = require(script.Parent.Flights)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 
 local Launch = {}
 
@@ -262,6 +263,7 @@ function Launch.Strike(
 	local velocity = LaunchRules.Velocity(kind, from, at, ahead or Vector3.zero, knockedOut)
 	if velocity then
 		if knockedOut then
+			velocity *= RoundTwist.FlingTimes()
 			fling(character, humanoid, at, towardsRoom(character, at, velocity))
 		else
 			tumble(character, humanoid, velocity)

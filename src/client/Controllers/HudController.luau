@@ -419,6 +419,10 @@ function HudController:Start()
 			QueueController.PlayAgain()
 			QueueController.CloseResults()
 		end,
+		swap = function(side, isDuel)
+			QueueController.SwapSides(side, isDuel)
+			QueueController.CloseResults()
+		end,
 		change = function()
 			QueueController.CloseResults()
 			ChooserController.Open(true)

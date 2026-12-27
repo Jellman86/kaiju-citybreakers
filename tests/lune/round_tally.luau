@@ -224,6 +224,33 @@ test("the card says how near the losers came", function()
 	assert(RoundTally.Close("None", { 1 }, 1) == nil and RoundTally.Close("Kaiju", {}, nil) == nil)
 end)
 
+test("whoever has won is never called a tourist", function()
+	for _, side in SIDES do
+		local title = RoundTally.Title(side, {}, false, true)
+		assert(title == RoundTally.Winner[side] and title ~= RoundTally.Consolation[side])
+		assert(RoundTally.Card(side, {}, nil, false, true).title == title)
+		-- Something well done still counts for more, won or lost.
+		local counts = normal(side)
+		assert(RoundTally.Title(side, counts, false, true) == RoundTally.Title(side, counts))
+	end
+end)
+
+test("how near it was is told to whoever reads it", function()
+	local yours = RoundTally.Close("Defenders", { 0.62, 0 }, 0, "Commander", 0.62) :: any
+	assert(yours.kind == "Yours" and yours.left == 62)
+	assert((RoundTally.Close("Defenders", { 1 }, 0, "Commander", 1) :: any).left == 100)
+	local lost = RoundTally.Close("Defenders", { 0.62, 0, 1 }, 0, "Commander", 0) :: any
+	assert(lost.kind == "Lost" and lost.standing == 2 and lost.of == 3)
+	-- The kaiju that lost reads how near it came, and so does whoever only watched.
+	for _, reader in { "Kaiju", false } :: { any } do
+		local near = RoundTally.Close("Defenders", { 0.2 }, 0, reader or nil) :: any
+		assert(near.kind == "Cities" and near.beaten == 0 and near.weakest == 20)
+	end
+	local won = RoundTally.Close("Kaiju", { 0 }, 0.3, "Kaiju") :: any
+	assert(won.isYou and won.left == 30)
+	assert((RoundTally.Close("Kaiju", { 0 }, 0.3, "Commander", 0) :: any).isYou == false)
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

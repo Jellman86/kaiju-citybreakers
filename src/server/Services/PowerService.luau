@@ -38,6 +38,9 @@ function PowerService.new(links: Links)
 		_round = 0,
 		-- How many buildings back the one is that set off what is coming down now.
 		_generation = 0,
+		-- How many have gone off in the second that began then.
+		_blasts = 0,
+		_blastsSince = 0,
 		_hasHadWind = false,
 		_highest = 0,
 		_stompedAt = -math.huge,
@@ -65,6 +68,16 @@ local function body(): (Model?, Humanoid?, BasePart?)
 	return nil, nil, nil
 end
 
+-- With several surprises at once a whole street could go off in one frame (RoundTwist).
+function PowerService:_mayBlast(): boolean
+	local now = os.clock()
+	if now - self._blastsSince >= 1 then
+		self._blastsSince, self._blasts = now, 0
+	end
+	self._blasts += 1
+	return self._blasts <= RoundTwist.MostBlasts()
+end
+
 -- The kaiju, or something of its doing, has brought this down.
 function PowerService:NoteCollapse(structure: Model)
 	if not self:_isOn() then
@@ -81,6 +94,7 @@ function PowerService:NoteCollapse(structure: Model)
 		or not RampageRules.GivesWay(
 			structure:GetAttribute(DestructibleContract.Attribute.StructureId)
 		)
+		or not self:_mayBlast()
 	then
 		return
 	end

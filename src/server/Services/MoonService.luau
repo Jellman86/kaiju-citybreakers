@@ -2,7 +2,8 @@
 
 -- The moon's own rules, as the server keeps them: how hard the ground pulls, which cities
 -- still hold their weight, the kaiju's long leap, and the cable that ends one early
--- (MoonRules, docs/MOON.md). On the other maps it only sets their gravity.
+-- (MoonRules, docs/MOON.md). On the other maps it only sets their gravity, which a round of
+-- LOW GRAVITY changes (RoundTwist).
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -40,12 +42,23 @@ function MoonService.new(onSent: (velocity: Vector3) -> ())
 end
 
 function MoonService:SetMap(map: MapRoster.Map)
-	workspace.Gravity = map.gravity
 	self._isOn = map.id == WorldPlan.Moon.id
+	-- First, as it takes back what the draw before this one may have set.
 	self:Clear()
+	local gravity = RoundTwist.Gravity(map.gravity)
+	workspace.Gravity = gravity
+	-- What drives by itself, and whoever walks, asks MoonRules and not the workspace.
+	ReplicatedStorage:SetAttribute(
+		MoonRules.LightAttribute,
+		if gravity < map.gravity then true else nil
+	)
 end
 
 function MoonService:Clear()
+	if ReplicatedStorage:GetAttribute(MoonRules.LightAttribute) then
+		ReplicatedStorage:SetAttribute(MoonRules.LightAttribute, nil)
+		workspace.Gravity = MoonRules.EarthGravity
+	end
 	self:Snap()
 	self._restUntil = 0
 	self:_weigh()

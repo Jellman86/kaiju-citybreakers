@@ -21,6 +21,8 @@ local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
+local RunPips = require(script.Parent.Parent.RunPips)
+local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local SpectateController = require(script.Parent.SpectateController)
 local TitleController = require(script.Parent.TitleController)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -42,6 +44,8 @@ type View = {
 	briefing: boolean?,
 	-- Only for somebody who has not taken a step yet.
 	welcome: boolean?,
+	-- How far the run is, and what comes next.
+	run: boolean?,
 }
 
 local player = Players.LocalPlayer
@@ -163,6 +167,36 @@ local function howChosen(snapshot: RoundSnapshot): string
 	return table.concat(lines, "\n")
 end
 
+-- What the next round will be, if it starts with whoever has asked for it by now.
+local function nextKind(): RunRules.Kind
+	if ReplicatedStorage:GetAttribute(RoundTwist.OffAttribute) == true then
+		return "WarmUp"
+	end
+	local count, veterans = 0, 0
+	for _, other in Players:GetPlayers() do
+		if other == player or LobbyContract.IsQueued(other) then
+			count += 1
+			if other:GetAttribute(RunRules.VeteranAttribute) == true then
+				veterans += 1
+			end
+		end
+	end
+	local marks = player:GetAttribute(RunRules.MarksAttribute)
+	return RunRules.KindFor(if type(marks) == "string" then #marks else 0, count, veterans)
+end
+
+-- How it stands between this player and the one they last played alone against.
+local function rivalWords(): string
+	local id = player:GetAttribute(RunRules.RivalAttribute)
+	local wins = player:GetAttribute(RunRules.RivalWinsAttribute)
+	local rival = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
+	local own, theirs = string.match(if type(wins) == "string" then wins else "", "^(%d+):(%d+)$")
+	if not rival or not own then
+		return ""
+	end
+	return `\n{Say(`Wins: you {own}, {rival.DisplayName} {theirs}.`)}`
+end
+
 -- Before the draw: who is in, and how long there is left to join them.
 local function gathering(snapshot: RoundSnapshot, seconds: number): View
 	local names = others(function()
@@ -181,7 +215,8 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = "YOU'RE IN!",
 			accent = C.Yellow,
-			body = `{wishWords()}\n{Say(voteWords(vote, modeVote))}`,
+			body = `{wishWords()}\n{Say(voteWords(vote, modeVote))}{rivalWords()}`,
+			run = true,
 			foot = if snapshot.phase ~= "Countdown"
 				then "Getting ready..."
 				elseif #waitingFor > 0 then `{listOf(waitingFor)} still choosing. {seconds}s`
@@ -198,10 +233,11 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 			else "WELCOME ABOARD",
 		accent = C.Yellow,
 		body = if hasPlayed
-			then "Every new round has a surprise."
+			then ""
 			elseif #names > 0 then "Step on the glowing pad to join in, or stay here and watch."
 			else "Step on the glowing pad to play. Or take a look around first.",
 		welcome = #names == 0 and not hasPlayed,
+		run = hasPlayed,
 		again = hasPlayed,
 		change = hasPlayed,
 		leave = hasPlayed,
@@ -227,6 +263,57 @@ local function missedWish(snapshot: RoundSnapshot, cityId: any): string
 	return ""
 end
 
+-- Two of them asked for the same side, and only one could have what they asked for.
+local function drawWords(snapshot: RoundSnapshot): string
+	local first, second = nil :: Player?, nil :: Player?
+	local count = 0
+	for _, other in Players:GetPlayers() do
+		if LobbyContract.IsQueued(other) then
+			count += 1
+			first, second = other, first
+		end
+	end
+	local name = snapshot.kaijuName
+	if count ~= 2 or not first or not second or not name then
+		return ""
+	end
+	local side = LobbyContract.SideOf(first)
+	if side ~= LobbyContract.SideOf(second) then
+		return ""
+	end
+	return Say(
+		if side == "Kaiju"
+			then `You both asked for the kaiju. The draw picked {name}!`
+			else `You both asked to defend. The draw made {name} the kaiju!`
+	)
+end
+
+-- What is different about this round, for the side of whoever reads it.
+local function twistWords(): (string, string, Color3?)
+	local twists = RoundTwist.InPlay()
+	local first = twists[1]
+	local isHuman = PlayerRole.IsHuman(player)
+	if not first then
+		return "", "", nil
+	elseif RoundTwist.Kind() == "Big" then
+		return "THE BIG ONE!",
+			if isHuman
+				then `Every surprise at once! You start with {RoundTwist.ExtraPoints()} extra points.`
+				else "Every surprise at once! Smash it all before they stop you.",
+			C.Yellow
+	end
+	local said = {} :: { string }
+	for _, twist in twists do
+		table.insert(said, Say(if isHuman then twist.commander else twist.kaiju))
+	end
+	local second = twists[2]
+	return if second
+		then `DOUBLE TWIST: {first.title} + {second.title}`
+		else `THIS ROUND: {first.title}!`,
+		table.concat(said, "\n"),
+		if second then C.Yellow else first.accent
+end
+
 local function drawn(snapshot: RoundSnapshot, seconds: number): View
 	local kind = KaijuRoster.Get(snapshot.kaijuKind)
 	local foot = `Starts in {seconds}s`
@@ -242,11 +329,18 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 		}
 	end
 	local cities = #(snapshot.coreSnapshots or {})
+	local chosen = {} :: { string }
+	for _, words in { drawWords(snapshot), howChosen(snapshot) } do
+		if words ~= "" then
+			table.insert(chosen, words)
+		end
+	end
+	local how = table.concat(chosen, "\n")
 	if snapshot.kaijuUserId == player.UserId then
 		return {
 			title = `YOU ARE {string.upper(kind.name)}!`,
 			accent = kind.accent,
-			body = howChosen(snapshot),
+			body = how,
 			lines = GuideRules.Briefing(true, cities, "", GameMode.IsRuin()),
 			foot = foot,
 			briefing = true,
@@ -261,7 +355,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = `YOU DEFEND {string.upper(place)}`,
 			accent = C.Blue,
-			body = howChosen(snapshot),
+			body = how,
 			lines = lines,
 			foot = `{missedWish(snapshot, cityId)}{Say(
 				if snapshot.kaijuName
@@ -372,6 +466,14 @@ function QueueController.PlayAgain()
 	end
 end
 
+-- The same map on the other side. With one other player it is a change of places: should they
+-- both want the same side after that, the server draws, and the card says who got what.
+function QueueController.SwapSides(side: LobbyContract.Side, isDuel: boolean)
+	if remote and not LobbyContract.IsQueued(player) then
+		remote:FireServer({ play = { side = side, swap = isDuel } })
+	end
+end
+
 -- The card of the round that has just ended is up again for the next one.
 function QueueController.OpenResults()
 	hasClosedResults = false
@@ -445,15 +547,26 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	end
 	local title = row(1, BRIEFING.title, C.Yellow, Face.Shout)
 	local body = row(2, BRIEFING.body, C.Bone)
-	local twistTitle = row(3, 26, C.Yellow, Face.Shout)
-	local twistLine = row(4, 19, C.Bone)
+	local twistTitle = row(4, 26, C.Yellow, Face.Shout)
+	local twistLine = row(5, 19, C.Bone)
 	local lines = {} :: { TextLabel }
 	for index = 1, 3 do
-		local line = row(4 + index, 19, C.Bone)
+		local line = row(5 + index, 19, C.Bone)
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		lines[index] = line
 	end
-	local foot = row(8, BRIEFING.foot, C.Ash)
+	local foot = row(9, BRIEFING.foot, C.Ash)
+	local runHolder = Instance.new("Frame")
+	runHolder.Name = "RunRow"
+	runHolder.LayoutOrder = 3
+	runHolder.Size = UDim2.new(1, 0, 0, RunPips.Size.Y + 4)
+	runHolder.BackgroundTransparency = 1
+	runHolder.Visible = false
+	runHolder.Parent = inside
+	local pips = RunPips.New(runHolder)
+	pips.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	pips.frame.Position = UDim2.fromScale(0.5, 0.5)
+	local shownMarks: string? = nil
 	local isLow: boolean? = nil
 	local isWide = false
 	local function place(low: boolean)
@@ -472,7 +585,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 	place(true)
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
-	buttons.LayoutOrder = 9
+	buttons.LayoutOrder = 10
 	buttons.Size = UDim2.new(1, 0, 0, 52)
 	buttons.BackgroundTransparency = 1
 	buttons.Parent = inside
@@ -617,20 +730,27 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			local words = if view.lines then view.lines[index] else nil
 			show(line, if words then `{index}.  {Say(words)}` else "")
 		end
-		-- What is different about this one, once everybody knows what they are.
-		local twist = if view.lines then RoundTwist.InPlay() else nil
-		show(
-			twistTitle,
-			if twist then `THIS ROUND: {twist.title}!` else "",
-			if twist then twist.accent else nil
-		)
-		show(
-			twistLine,
-			if not twist
-				then ""
-				elseif PlayerRole.IsHuman(player) then twist.commander
-				else twist.kaiju
-		)
+		-- What is different about this one, once everybody knows what they are. Until then,
+		-- how far the run is and what the next one will be.
+		runHolder.Visible = view.run == true
+		if view.run then
+			local marks = player:GetAttribute(RunRules.MarksAttribute)
+			local now = if type(marks) == "string" then marks else ""
+			if now ~= shownMarks then
+				shownMarks = now
+				pips.Set(now, "Ink")
+			end
+			local look = RunRules.Kinds[nextKind()]
+			show(twistTitle, `NEXT: {look.title}`, C.Yellow)
+			show(twistLine, look.say)
+		else
+			local heading, words, color = "", "", nil :: Color3?
+			if view.lines then
+				heading, words, color = twistWords()
+			end
+			show(twistTitle, heading, color)
+			show(twistLine, words)
+		end
 		show(foot, view.foot)
 	end
 	task.spawn(function()

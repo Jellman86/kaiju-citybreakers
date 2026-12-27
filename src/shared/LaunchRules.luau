@@ -23,7 +23,8 @@ function LaunchRules.IsFlying(character: Instance?): boolean
 		)
 end
 
--- Nothing is ever thrown faster than this, whatever the numbers below say.
+-- Nothing is ever thrown faster than this, whatever the numbers below say. Only a round
+-- of MEGA FLING goes past it (RoundTwist.FlingTimes).
 LaunchRules.MaximumSpeed = 200
 
 -- A thrown survivor is limp for at least this long, and never longer than that.

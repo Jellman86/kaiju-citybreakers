@@ -172,7 +172,7 @@ local function damagePoints(damage: number, share: number?): number
 		* (if cityCoreService:IsKaijuYoung() or isOnTheRun()
 			then EconomyContract.YoungKaijuPoints
 			else 1)
-		* (if RoundTwist.Is(RoundTwist.Boom) then 2 else 1)
+		* RoundTwist.HitTimes()
 end
 
 -- Everything loud, for whoever is near enough to hear it.
@@ -279,7 +279,7 @@ end, function()
 end, function()
 	roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 end, function()
-	roundService:EndRoundEarly("Defenders", "The kaiju left the game.")
+	roundService:EndRoundEarly("Defenders", "The kaiju left the game.", true)
 end, handOver)
 kaijuService:SetReturnCityProvider(function(player)
 	return cityCoreService:TakeReturnCity(player)
@@ -806,6 +806,10 @@ local twistService = TwistService.new({
 	cityCoreService = cityCoreService,
 	supplyDropService = supplyDropService,
 })
+-- MEGA FLING pays by the metre.
+roundService:SetFlightCallback(function(player, metres)
+	economyService:AwardPoints(player, RoundTwist.FlightPay(metres))
+end)
 
 -- Everything an evolution changes that is not a number in somebody's sums.
 local function evolve(evolutionId: string)
@@ -891,9 +895,11 @@ roundService:SetHooks({
 		soloPlayer = if taking == 1 then kaijuPlayer or defenders[1] else nil
 		soloNotice = nil
 		kaijuService:SetHealthScale(
-			if soloPlayer and not kaijuPlayer
-				then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
-				else 1
+			(
+				if soloPlayer and not kaijuPlayer
+					then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
+					else 1
+			) * RoundTwist.KaijuHealth()
 		)
 		sendLairAhead()
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
@@ -1079,7 +1085,7 @@ local function leave(player: Player)
 	end
 	PlayerReadiness.SetQueued(player, false)
 	if role == PlayerRole.Kaiju then
-		roundService:EndRoundEarly("Defenders", "The kaiju gave up!")
+		roundService:EndRoundEarly("Defenders", "The kaiju gave up!", true)
 		return
 	end
 	handOver(player, true)
@@ -1117,6 +1123,7 @@ local function play(player: Player, choice: { [any]: any })
 		player:SetAttribute(LobbyContract.Attribute.City, nil)
 	end
 	kaijuService:SetKaijuOptOut(player, wouldDefend)
+	kaijuService:SetSwap(player, choice.swap == true)
 	PlayerReadiness.SetChoosing(player, false)
 	PlayerReadiness.SetQueued(player, true)
 	if wouldDefend and roundService:GetPhase() == "Active" then
@@ -1187,6 +1194,7 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 		return
 	end
 	if payload.sitOut == true and not roundService:IsDrawn() then
+		kaijuService:SetSwap(player, false)
 		PlayerReadiness.SetQueued(player, false)
 		VoteService.Clear(player)
 	end
@@ -1322,6 +1330,7 @@ HipSway.Start()
 -- module completely outside the production bootstrap dependency graph so a
 -- Studio-only API can never prevent the city or player character from loading.
 if RunService:IsStudio() then
+	require(script.Tests.RunTest).Start(roundService, twistService)
 	local MultiplayerDestructionRegression = require(script.Tests.MultiplayerDestructionRegression)
 	MultiplayerDestructionRegression.TryStart(roundService, remotes, function(kaiju, energy)
 		economyService:AwardBioEnergy(kaiju, energy, "Food")

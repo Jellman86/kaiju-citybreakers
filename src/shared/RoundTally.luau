@@ -200,6 +200,12 @@ RoundTally.Consolation = table.freeze({
 	Commander = "HAPPY TOURIST",
 } :: { [Side]: string })
 
+-- And for the same on the side that won, which is no time for a joke about them.
+RoundTally.Winner = table.freeze({
+	Kaiju = "CITY SMASHER",
+	Commander = "CITY SAVER",
+} :: { [Side]: string })
+
 -- What makes one commander better than another. Being thrown about is no help to
 -- anybody, and the cities that still stand are everybody's doing.
 local DEEDS = table.freeze({ "Damage", "Floored", "Built", "Mended" })
@@ -230,8 +236,8 @@ local function share(id: string, value: number, isRuin: boolean?): number
 	return value / normal
 end
 
-function RoundTally.Title(side: Side, counts: Counts, isRuin: boolean?): string
-	local best, most = RoundTally.Consolation[side], 0
+function RoundTally.Title(side: Side, counts: Counts, isRuin: boolean?, won: boolean?): string
+	local best, most = (if won then RoundTally.Winner else RoundTally.Consolation)[side], 0
 	for _, entry in RoundTally.Titles[side] do
 		local count = counts[entry.stat] or 0
 		local own = share(entry.stat, count, isRuin)
@@ -292,15 +298,30 @@ function RoundTally.Bests(side: Side, counts: Counts, before: Counts?): Counts
 	return bests
 end
 
--- One line on how near the side that lost came to it. `cores` is how much is left of each
--- city's, 0 to 1, and `kaiju` is how much is left of it. Nil when there is nothing to say.
+-- One line on how near it was, for the one who reads it. `cores` is how much is left of each
+-- city's, 0 to 1, and `kaiju` is how much is left of it. A commander who has won reads what
+-- was left of their own (`own`, one of the cores), a kaiju that has won what was left of
+-- itself, and everybody else how near the losers came. Nil when there is nothing to say.
 export type Close =
 	{ kind: "Cities", beaten: number, of: number, weakest: number }
-	| { kind: "Kaiju", left: number }
-function RoundTally.Close(winner: string?, cores: { number }, kaiju: number?): Close?
+	| { kind: "Kaiju", left: number, isYou: boolean }
+	| { kind: "Yours", left: number }
+	| { kind: "Lost", standing: number, of: number }
+
+local function percent(left: number): number
+	return math.clamp(math.round(left * 100), 1, 100)
+end
+
+function RoundTally.Close(
+	winner: string?,
+	cores: { number },
+	kaiju: number?,
+	reader: Side?,
+	own: number?
+): Close?
 	if winner == "Kaiju" then
 		return if kaiju and kaiju > 0
-			then { kind = "Kaiju", left = math.max(1, math.round(kaiju * 100)) }
+			then { kind = "Kaiju", left = percent(kaiju), isYou = reader == "Kaiju" }
 			else nil
 	elseif winner ~= "Defenders" or #cores == 0 then
 		return nil
@@ -313,11 +334,15 @@ function RoundTally.Close(winner: string?, cores: { number }, kaiju: number?): C
 			weakest = math.min(weakest, left)
 		end
 	end
-	local percent = math.max(1, math.round(weakest * 100))
-	if beaten == 0 and percent >= 100 then
+	if reader == "Commander" and own then
+		return if own > 0
+			then { kind = "Yours", left = percent(own) }
+			else { kind = "Lost", standing = #cores - beaten, of = #cores }
+	end
+	if beaten == 0 and percent(weakest) >= 100 then
 		return nil
 	end
-	return { kind = "Cities", beaten = beaten, of = #cores, weakest = percent }
+	return { kind = "Cities", beaten = beaten, of = #cores, weakest = percent(weakest) }
 end
 
 function RoundTally.Score(counts: Counts): number
@@ -328,10 +353,16 @@ function RoundTally.Score(counts: Counts): number
 	return score
 end
 
-function RoundTally.Card(side: Side, counts: Counts, bests: Counts?, isRuin: boolean?): Card
+function RoundTally.Card(
+	side: Side,
+	counts: Counts,
+	bests: Counts?,
+	isRuin: boolean?,
+	won: boolean?
+): Card
 	return {
 		side = side,
-		title = RoundTally.Title(side, counts, isRuin),
+		title = RoundTally.Title(side, counts, isRuin, won),
 		tiles = RoundTally.Tiles(side, counts, bests, isRuin),
 	}
 end
