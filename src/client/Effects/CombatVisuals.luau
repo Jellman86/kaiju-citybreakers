@@ -127,8 +127,9 @@ function CombatVisuals.SmashImpact(
 )
 	if blow == "Finish" then
 		CombatVisuals.Finish(character, position)
+	else
+		Sfx.Play(if hit then "SmashHit" else "SmashMiss", position)
 	end
-	Sfx.Play(if hit then "SmashHit" else "SmashMiss", position)
 	local growth = KaijuGrowth.Size(character)
 	if KaijuGrowth.Has(character, KaijuGrowth.Smash) then
 		CombatVisuals.Crack(character, position)
@@ -739,7 +740,7 @@ function CombatVisuals.Finish(character: Model?, position: Vector3)
 	local ground = groundAt(position.X, position.Z, position.Y)
 	local at = if ground then ground.Position else position
 	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), 44, KaijuForm.Of(character).accent)
-	Sfx.Play("BoulderHit", at)
+	Sfx.Play("SmashFinish", at)
 	fling(at + Vector3.new(0, 2, 0), 7, 54, 2.6, Color3.fromRGB(116, 98, 82), nil, 78)
 	throwSlabs(at, 36, if reducedEffects() then 4 else 7, 11)
 end
@@ -750,7 +751,7 @@ function CombatVisuals.Slam(character: Model?, position: Vector3)
 	local ground = groundAt(position.X, position.Z, position.Y)
 	local at = if ground then ground.Position else position
 	local radius = BlowRules.Slam.Ring.radius
-	Sfx.Play("Quake", at)
+	Sfx.Play("Slam", at)
 	CombatVisuals.Shockring(at + Vector3.new(0, 2.5, 0), radius, accent)
 	CombatVisuals.Flash(at + Vector3.new(0, 6, 0), accent, 12)
 	fling(at + Vector3.new(0, 2, 0), 16, 74, 3.4, Color3.fromRGB(116, 98, 82), nil, 104)

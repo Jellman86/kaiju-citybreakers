@@ -1088,3 +1088,17 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, the lure.** The computer's kaiju goes for them for `10` seconds, or until it has struck at them once, and takes no notice of any more for `30`. It wants them more than a core, and less than one that is nearly down. While it runs or rests it does not care.
 - **Checked:** Lune tests of the rules and of the kaiju's choice. Not yet seen in Studio.
 - **Hypothesis:** brothers do it at each other, and one keeps the computer's kaiju busy while the other repairs. Measure: `Cheeky` a round, and whether anybody says "distract it". If a city is saved by it over and over, raise `LureRestSeconds` to `45`. If nobody does it twice, it is too dangerous or too hidden: ask which.
+
+## 2026-12-27 — Music that follows the fight, places that sound like themselves, and heavier blows
+
+- **Basis:** the owner's wish. Nobody has listened to it yet: recordings were chosen by title, description, length and measured loudness (`ffmpeg`, `ebur128`). Every number is provisional and stands in `SoundRules` and `SoundBeds`.
+- **Found on the way:** the old city and country sounds were played at about `-60` and `-57` LUFS, which nobody can hear, and the city recording starts with about `21` seconds of near silence. Helicopters were as good as silent.
+- **Decision, music.** Four tracks: lobby, calm, tense, last. It heats up after `0.8` s and cools down after `9` s, and then not within `18` s of the last change. Borders differ on the way in and out (`110` and `240` studs beyond a city, `25%` and `33%` of the kaiju's health, `30%` and `38%` of a core). Two tracks at most, during a change of `2.4` s. Under an alarm it drops to `30%`.
+- **Decision, it does not tell on the kaiju.** Whoever is not the kaiju hears music by `KaijuIntel`, which is what the map shows them.
+- **Decision, no new switch.** There has never been a setting for music alone, only Sound (100, 50 and 0%). Music obeys that. One of its own is the owner's to decide.
+- **Decision, places.** One of fourteen at a time, by where the camera is. On The Moon a low-pass at `850` Hz stands in for having no air, about `4,300` Hz in a dome that has lost its air, because that is where the fight is. Buttons, alarms and music are not muffled.
+- **Decision, room.** At most `24` recordings: `5` kept for music and places, at most `11` for engines and the like, the rest for effects. What matters least and is quietest gives way.
+- **Audio system:** still `AudioPlayer`, `AudioEmitter` and `Wire`, which is what Roblox recommends. A sound without a place now goes straight to the output and no longer drifts away as the camera moves.
+- **Hypothesis:** players notice that the music has changed because something happened, and never that it restarted. Measure: ask after a round what the music did. If two in five cannot say, shorten the change to `1.5` s; if anybody mentions it jumping about, `least` goes up to `30` s.
+- **Hypothesis:** the kaiju feels heavier when it has grown. Measure: ask testers which of two smashes was the bigger kaiju's. No better than a guess: the exponent in `PitchOf` goes from `-1.6` to `-2.2`.
+- **Hypothesis:** the music does not hide what players need to hear. Measure: ask commanders what warned them of the kaiju. If alarms and footsteps are not among it, music goes down by `3` dB.

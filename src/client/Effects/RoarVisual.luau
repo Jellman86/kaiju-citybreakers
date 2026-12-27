@@ -9,7 +9,6 @@ local CameraShake = require(script.Parent.CameraShake)
 local CarryVisual = require(script.Parent.CarryVisual)
 local CombatVisuals = require(script.Parent.CombatVisuals)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
-local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuPoser = require(script.Parent.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
@@ -40,9 +39,8 @@ end
 -- `poser` is whichever one draws this kaiju's attacks.
 function RoarVisual.Play(poser: any, character: Model, origin: Vector3, isVictory: boolean)
 	local kind = KaijuRoster.Of(character).id
-	-- The bigger it has grown, the deeper.
-	local pitch = KaijuForm.Of(character).scale ^ -0.8 * (if isVictory then 0.88 else 1)
-	Sfx.Roar(kind, origin, if isVictory then 1.6 else 1.15, pitch)
+	-- Deeper with every form it takes, which Sfx sees to, and once more for a victory.
+	Sfx.Roar(kind, origin, if isVictory then 1.6 else 1.15, if isVictory then 0.88 else 1)
 	-- With something in its hand it only opens its mouth.
 	if
 		not CarryVisual.IsHolding(character)
@@ -67,7 +65,7 @@ function RoarVisual.Crown(poser: any, character: Model)
 	if root and root:IsA("BasePart") then
 		-- Its voice only answers once in a while, so what goes on is another sound of its own.
 		local isCall = KaijuRoster.Of(character).id == "perigon"
-		Sfx.Play(if isCall then "LiftUp" else "QuakeWindup", root.Position, 1.3, 0.9)
+		Sfx.Play(if isCall then "LiftUp" else "QuakeWindup", root.Position, 1.3, nil, 0.9)
 		task.delay(OPEN_SECONDS + 0.35, function()
 			if character.Parent then
 				CameraShake.Add(0.4)

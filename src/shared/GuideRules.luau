@@ -184,11 +184,12 @@ GuideRules.Rested = 0.75
 GuideRules.InTown = 60
 GuideRules.TankCost = 90
 GuideRules.ScoutCost = 40
-GuideRules.TierTwoCost = 200
+-- UnitContract.UpgradeCost[2], which the tests hold it to.
+GuideRules.TierTwoCost = 160
 -- This near a stand, the only thing left to say is which button to press.
 GuideRules.AtStand = 18
 -- A commander with this much to spend is sent back to the shop from anywhere.
-GuideRules.WorthTheWalk = 220
+GuideRules.WorthTheWalk = 180
 GuideRules.ShortWalk = 260
 -- Further from a wild place than this, there is something better to do.
 GuideRules.WildReach = 2600

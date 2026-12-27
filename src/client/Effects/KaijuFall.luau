@@ -27,7 +27,7 @@ function KaijuFall.Play(poser: any, character: Model)
 	poser:Play(character, clip, function()
 		local ground = root.Position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
 		CombatVisuals.Land(ground, humanoid.FloorMaterial == Enum.Material.Water)
-		Sfx.Play("Collapse", ground)
+		Sfx.Play("Slam", ground)
 		CameraShake.AddAt(ground, 0.9, FELT_STUDS)
 	end)
 end

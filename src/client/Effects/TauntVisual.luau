@@ -204,7 +204,7 @@ local function changed(owner: Player, character: Model)
 	}
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
-		Sfx.Play("Flung", root.Position, 0.8, PITCH[kind])
+		Sfx.Play("Flung", root.Position, 0.8, nil, PITCH[kind])
 	end
 end
 

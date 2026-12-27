@@ -327,7 +327,7 @@ local function buildChallenge(gui: ScreenGui): Drawn
 			else "That healed you, and both big attacks are ready!"
 		Look.SetIcon(icon, "Trophy")
 		Look.Pop(icon, 2.6, 0.5)
-		Sfx.Play("Evolve")
+		Sfx.Play("Evolve", nil, 0.5)
 		if player:GetAttribute("ReducedEffects") == true then
 			return
 		end
@@ -495,7 +495,7 @@ local function buildTrophy(gui: ScreenGui): Drawn
 			Sfx.Play("Click")
 			return
 		end
-		Sfx.Play("Evolve")
+		Sfx.Play("Evolve", nil, 0.5)
 		local root = player.Character and player.Character.PrimaryPart
 		if root then
 			Sfx.Roar(KaijuRoster.Of(player.Character).id, root.Position)

@@ -26,6 +26,10 @@ end
 
 local GuideRules = load("src/shared/GuideRules.luau")
 local SoloTuning = load("src/shared/SoloTuning.luau")
+assert(
+	GuideRules.TierTwoCost == load("src/shared/UnitContract.luau").UpgradeCost[2],
+	"the guide knows what the second tier costs"
+)
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())

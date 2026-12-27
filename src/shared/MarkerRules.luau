@@ -73,6 +73,9 @@ local POINTS_AT: { [string]: string } = table.freeze({
 	hunt = "Kaiju",
 	strike = "Kaiju",
 	shoot = "Kaiju",
+	chase = "Kaiju",
+	-- One for each of them: the layer takes the nearest.
+	treasure = "Treasure",
 	wild = "Wild",
 	fight = "Core",
 	city = "Core",

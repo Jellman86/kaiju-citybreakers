@@ -33,6 +33,7 @@ local LOUD = 1.15
 -- it reaches either way when it is turned.
 local ARROW, ARROW_OUT, ARROW_HALF = 24, 15, 14
 local MOST = 6
+local TREASURE = "Treasure"
 -- Labels fade when they come near the sights, where they would hide the target.
 local SIGHTS = Vector2.new(150, 70)
 local FADED, FADED_WORDS = 0.55, 0.2
@@ -427,6 +428,21 @@ local function arrange(
 	)
 end
 
+-- The card about a treasure goes with the nearest of their markers.
+local function nearestTreasure(): string?
+	local nearest: string?, shortest = nil, math.huge
+	for id, label in labels do
+		local request = label.request
+		if request and string.sub(id, 1, #TREASURE) == TREASURE then
+			local distance = request.distance or 0
+			if distance < shortest then
+				nearest, shortest = id, distance
+			end
+		end
+	end
+	return nearest
+end
+
 local function layout(dt: number)
 	local layer, camera = gui, Workspace.CurrentCamera
 	if not layer or not camera then
@@ -451,6 +467,9 @@ local function layout(dt: number)
 	local isKaiju = PlayerRole.IsKaiju(player)
 	local step = player:GetAttribute(GuideRules.StepAttribute)
 	local goal = MarkerRules.GoalMarker(if type(step) == "string" then step else nil, isKaiju)
+	if goal == TREASURE then
+		goal = nearestTreasure()
+	end
 
 	local space = ScreenMarker.Space(layer)
 	local measured = {} :: { [string]: Measured }

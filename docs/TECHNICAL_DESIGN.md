@@ -108,7 +108,7 @@ Client input is unified in `src/client/ActionPad.luau` using Roblox's Input Acti
 - `HorizonController` and `SkyController`: Roblox stops drawing land about 1,700 studs away on a tablet, so `FarLand` shows the rest of the map, cities included, as light meshes made from the same heights (`tools/landform/far.py`). `IslandSky` has a photographed sky for day, sunset and night. After any change to the land, a road or a city, `far.py` and `map.py` (the pictures of `TacticalMapController`) must be run again.
 - `HudController`, `RoundController`, `GuideController`, `AbilityBarController`, `TacticalMapController`, `EvolutionController`, `EvacuationController`, and `CoreShieldController`: HUD gauges, dynamic one-step goal cards (`GuideRules`), minimap and full map, evolutions, evacuation/core repair, and core shields.
 - `BuildController`, `UnitShopController`, `TurretPilotController`, `VehicleController`, `MobilityVehicleController`, and `JetpackController`: gun placement, factory shop, vehicle/gun piloting, and jetpack flight.
-- `DestructionController`, `ModularDestructionController`, `AudioController`, `FlockController`, `ShoalController`, and `UnderwaterController`: pooled debris, modern Roblox Audio API SFX/ambience, birds, underwater shoals, and biome lighting.
+- `DestructionController`, `ModularDestructionController`, `AudioController`, `FlockController`, `ShoalController`, and `UnderwaterController`: pooled debris, modern Roblox Audio API SFX/ambience, birds, underwater shoals, and biome lighting. What music, place and effects are heard when is decided by the pure `SoundRules`; the recordings are listed in `SoundBeds` and `Sfx`.
 
 ## World contracts
 

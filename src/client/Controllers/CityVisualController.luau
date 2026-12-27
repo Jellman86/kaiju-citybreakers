@@ -25,6 +25,7 @@ local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDest
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local TimberVisual = require(script.Parent.Parent.Effects.TimberVisual)
+local SoundRules = require(ReplicatedStorage.Shared.SoundRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type BuildingPlan = WorldPlan.BuildingPlan
@@ -781,7 +782,9 @@ function CityVisualController:_collapse(record: Record, way: Vector3?)
 	if not isFar then
 		Sfx.Play(
 			if size.Y > 34 then "Collapse" else "SmallCollapse",
-			base.Position + Vector3.yAxis * 8
+			base.Position + Vector3.yAxis * 8,
+			1,
+			SoundRules.TowerSize(size.Y)
 		)
 	end
 	DustPool.Burst(base * CFrame.new(0, 4, 0), {
