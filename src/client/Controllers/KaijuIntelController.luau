@@ -542,6 +542,11 @@ function KaijuIntelController:AirRushesOut(whom: "Kaiju" | "Here" | "Home")
 	Sfx.Play("Alarm")
 end
 
+-- Somebody pulls the trigger in a vehicle that has none.
+function KaijuIntelController:Unarmed()
+	self:_say("THIS ONE HAS NO GUNS. BUY ONE AT YOUR FACTORY", AMBER, RANK.Sighting)
+end
+
 -- A cable has the kaiju by the leg.
 function KaijuIntelController:Cable()
 	if PlayerRole.IsKaiju(player) then

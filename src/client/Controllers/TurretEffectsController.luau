@@ -131,6 +131,8 @@ local STRAY = 0.013
 -- Nobody can make out single bullets from further than this.
 local VOLLEY_DISTANCE = 700
 local TRACER_LENGTH = 15
+-- Bullets that hit nothing are drawn this far.
+local TRACER_REACH = 700
 -- A gunship's gun: a burst of thick, hot rounds, as its pilot sees them from right behind,
 -- where a single thin one is a dot against the sky.
 local CHAIN_ROUNDS = 4
@@ -777,9 +779,10 @@ function TurretEffectsController:_fireBullet(volley: VolleyEntry)
 		then self:_chainMuzzle(volley)
 		else self:_fireFrom(volley.aim, volley.origin)
 	local offset = volley.target - origin
-	if offset.Magnitude < 1 or offset.Magnitude > 700 then
+	if offset.Magnitude < 1 then
 		return
 	end
+	offset = offset.Unit * math.min(offset.Magnitude, TRACER_REACH)
 	if effect == "Minigun" or effect == "Flak" or chain then
 		local stray = offset.Magnitude * (if effect == "Flak" then STRAY * 2 else STRAY)
 		offset += Vector3.new(math.random() * 2 - 1, math.random() * 2 - 1, math.random() * 2 - 1) * stray

@@ -2940,7 +2940,8 @@ function FactoryService:_launchProjectileAt(
 	else
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { record.model }
+		-- The pilot sits in front of the gun.
+		params.FilterDescendantsInstances = { record.model, sourceCharacter :: any }
 		local hit = workspace:Raycast(origin, velocity * lifetime, params)
 		self._effectRemote:FireAllClients({
 			phase = "Hitscan",

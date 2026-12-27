@@ -19,9 +19,11 @@ local player = Players.LocalPlayer
 local MobilityVehicleController = {}
 MobilityVehicleController.__index = MobilityVehicleController
 
-function MobilityVehicleController.new(mobilityRemote: RemoteEvent)
+-- `intel` says what somebody who pulls the trigger should know.
+function MobilityVehicleController.new(mobilityRemote: RemoteEvent, intel: any)
 	local self = setmetatable({}, MobilityVehicleController)
 	self._remote = mobilityRemote
+	self._intel = intel
 	self._vehicleId = ""
 	self._kind = ""
 	self._seat = nil :: VehicleSeat?
@@ -102,6 +104,17 @@ function MobilityVehicleController:_bind()
 			if self._vehicleId ~= "" then
 				self._remote:FireServer({ action = "exit", vehicleId = self._vehicleId })
 			end
+		end,
+	})
+	-- None of these is armed, and somebody who has flown a gunship expects it.
+	table.insert(actions, {
+		id = "unarmed",
+		label = "FIRE",
+		keys = { KEY.MouseLeftButton, KEY.F },
+		pad = { KEY.ButtonR1 },
+		quiet = true,
+		pressed = function()
+			self._intel:Unarmed()
 		end,
 	})
 	table.insert(actions, {
