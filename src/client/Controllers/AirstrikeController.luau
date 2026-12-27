@@ -1,22 +1,24 @@
 --!strict
 
 -- Draws what a laser pointer does: the red line itself, the meter that fills while
--- it is held on the kaiju, and the bombers that come. Everything is worked out from
--- attributes the server sets, so all of it happens at the same moment for everybody.
+-- it is held on the kaiju, and what comes: bombers, a submarine or a warship. Everything is
+-- worked out from attributes the server sets, so all of it happens at the same moment for
+-- everybody.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
-local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local StrikeCraft = require(script.Parent.Parent.Effects.StrikeCraft)
+local StrikeShots = require(script.Parent.Parent.Effects.StrikeShots)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -29,8 +31,46 @@ local RED = rgb(255, 64, 92)
 local HOT = rgb(255, 214, 96)
 local TEXT = Look.Color.White
 local MESSAGE_SECONDS = 2.2
--- How long a row of bombs can be heard falling.
-local WHISTLE_SECONDS = 1.4
+local LOOK_SECONDS = 1
+-- What each has to say for itself. {1} is a number of seconds.
+type Words = {
+	calling: string,
+	coming: string,
+	next: string,
+	fired: string,
+	gone: string,
+	hide: string,
+	dodge: string,
+}
+local WORDS: { [AirstrikeRules.Kind]: Words } = {
+	Bombers = {
+		calling = "CALLING BOMBERS",
+		coming = "BOMBERS IN {1}s. HOLD IT THERE",
+		next = "NEXT BOMBERS IN {1}s",
+		fired = "BOMBS AWAY!",
+		gone = "LASER SLIPPED. BOMBERS GONE",
+		hide = "BOMBERS IN {1}s. HIDE FROM THE LASER",
+		dodge = "BOMBS! KEEP MOVING",
+	},
+	Submarine = {
+		calling = "CALLING A SUBMARINE",
+		coming = "SUBMARINE IN {1}s. HOLD IT THERE",
+		next = "NEXT SUBMARINE IN {1}s",
+		fired = "MISSILES AWAY!",
+		gone = "LASER SLIPPED. SUBMARINE GONE",
+		hide = "SUBMARINE IN {1}s. HIDE FROM THE LASER",
+		dodge = "MISSILES! KEEP DODGING",
+	},
+	Warship = {
+		calling = "CALLING A WARSHIP",
+		coming = "WARSHIP IN {1}s. HOLD IT THERE",
+		next = "NEXT WARSHIP IN {1}s",
+		fired = "WARSHIP FIRING!",
+		gone = "LASER SLIPPED. WARSHIP GONE",
+		hide = "WARSHIP IN {1}s. HIDE FROM THE LASER",
+		dodge = "CANNONS! KEEP DODGING",
+	},
+}
 
 type Laser = {
 	from: Attachment,
@@ -41,13 +81,16 @@ type Laser = {
 	glow: PointLight,
 	point: Vector3,
 }
-type Plane = { model: Model, body: MeshPart, lit: MeshPart }
-type Bomb = { part: BasePart, ring: BasePart, start: Vector3, lands: Vector3, at: number }
 type Flight = {
 	record: Instance,
-	planes: { Plane },
-	bombs: { Bomb },
-	dropped: boolean,
+	kind: AirstrikeRules.Kind,
+	craft: StrikeCraft.Craft,
+	shots: { [number]: StrikeShots.Shot },
+	-- How many have been let go.
+	fired: number,
+	turnedAway: boolean,
+	heading: Vector3,
+	releaseAt: number,
 	point: Vector3,
 	sound: Sfx.LoopHandle?,
 }
@@ -73,6 +116,7 @@ function AirstrikeController.new(aimController: any, combatController: any)
 		_message = "",
 		_messageUntil = 0,
 		_warnedAt = -math.huge,
+		_lookedAt = -math.huge,
 		_connections = {} :: { RBXScriptConnection },
 	}, AirstrikeController)
 end
@@ -186,59 +230,59 @@ function AirstrikeController:_updateLasers(now: number, dt: number)
 	end
 end
 
--- The bombers ---------------------------------------------------------------
+-- What comes -----------------------------------------------------------------
 
-local function vaporTrail(body: MeshPart)
-	for _, side in { -1, 1 } do
-		local inner = Instance.new("Attachment")
-		inner.Position = Vector3.new(side * body.Size.X * 0.4, 0, 0)
-		local outer = Instance.new("Attachment")
-		outer.Position = inner.Position + Vector3.new(side * 1.6, 0, 0)
-		inner.Parent = body
-		outer.Parent = body
-		local trail = Instance.new("Trail")
-		trail.Attachment0 = inner
-		trail.Attachment1 = outer
-		trail.Lifetime = 1.3
-		trail.FaceCamera = true
-		trail.LightInfluence = 0.6
-		trail.Color = ColorSequence.new(rgb(240, 246, 252))
-		trail.Transparency = NumberSequence.new(0.35, 1)
-		trail.Parent = body
+-- What is called where this player is.
+local function kindHere(): AirstrikeRules.Kind
+	local character = player.Character
+	local x = if character then character:GetPivot().X else 0
+	return AirstrikeRules.KindIn(WorldPlan.RegionAt(x).id)
+end
+
+-- As soon as anybody has a pointer in hand, what it calls is got ready.
+function AirstrikeController:_prepare()
+	local now = os.clock()
+	if now - self._lookedAt < LOOK_SECONDS then
+		return
+	end
+	self._lookedAt = now
+	for _, owner in Players:GetPlayers() do
+		if PlayerRole.IsHuman(owner) and WeaponContract.Equipped(owner).kind == "Laser" then
+			StrikeCraft.Warm(kindHere())
+			return
+		end
 	end
 end
 
 function AirstrikeController:_add(record: Instance)
 	local folder = self._folder
 	local point = record:GetAttribute(ATTRIBUTE.Point)
-	if not folder or self._flights[record] or typeof(point) ~= "Vector3" then
+	local heading = record:GetAttribute(ATTRIBUTE.Heading)
+	local landsAt = record:GetAttribute(ATTRIBUTE.LandsAt)
+	if
+		not folder
+		or self._flights[record]
+		or typeof(point) ~= "Vector3"
+		or typeof(heading) ~= "Vector3"
+		or type(landsAt) ~= "number"
+	then
 		return
 	end
+	local kind = (record:GetAttribute(ATTRIBUTE.Kind) or "Bombers") :: AirstrikeRules.Kind
+	local station = record:GetAttribute(ATTRIBUTE.Station) :: Vector3?
+	local course = record:GetAttribute(ATTRIBUTE.Course) :: Vector3?
 	local flight: Flight = {
 		record = record,
-		planes = {},
-		bombs = {},
-		dropped = false,
+		kind = kind,
+		craft = StrikeCraft.New(kind, folder, point, heading, station, course),
+		shots = {},
+		fired = 0,
+		turnedAway = false,
+		heading = heading,
+		releaseAt = landsAt - AirstrikeRules.Volley[kind].flight,
 		point = point,
-		sound = Sfx.Loop("Bombers", point),
+		sound = Sfx.Loop(kind, station or point),
 	}
-	for index = 1, AirstrikeRules.Planes do
-		local model = Instance.new("Model")
-		model.Name = `Bomber{index}`
-		-- Under water they are great metal rays. On the moon they leave no trail: there
-		-- is no air for one to hang in.
-		local isMoon = WorldPlan.IsMoon(point.X)
-		local kind = if WorldPlan.IsDeep(point.X)
-			then "SeaManta"
-			elseif isMoon then "MoonBomber"
-			else "Bomber"
-		local body, lit = PropPieces.PlaceLit(kind, CFrame.new(point), model, RED)
-		if not isMoon then
-			vaporTrail(body)
-		end
-		model.Parent = folder
-		flight.planes[index] = { model = model, body = body, lit = lit }
-	end
 	self._flights[record] = flight
 end
 
@@ -248,117 +292,85 @@ function AirstrikeController:_remove(record: Instance)
 		return
 	end
 	self._flights[record] = nil
-	for _, plane in flight.planes do
-		plane.model:Destroy()
-	end
-	for _, bomb in flight.bombs do
-		bomb.part:Destroy()
-		bomb.ring:Destroy()
+	flight.craft.Destroy()
+	for _, shot in flight.shots do
+		StrikeShots.Remove(shot)
 	end
 	if flight.sound then
 		flight.sound:Stop()
 	end
 end
 
-function AirstrikeController:_dropBombs(flight: Flight, heading: Vector3, landsAt: number)
-	flight.dropped = true
-	for index = 1, AirstrikeRules.Bombs do
-		local lands = flight.record:GetAttribute(`{ATTRIBUTE.BombPrefix}{index}`)
-		if typeof(lands) ~= "Vector3" then
-			continue
+function AirstrikeController:_updateShots(flight: Flight, now: number, dt: number)
+	local folder, kind = self._folder, flight.kind
+	local volley = AirstrikeRules.Volley[kind]
+	-- One whose spot is settled as it leaves waits for the server to say where that is.
+	while flight.fired < volley.shots do
+		local index = flight.fired + 1
+		local _, leaves = AirstrikeRules.Shot(kind, index, flight.heading)
+		local lands = flight.record:GetAttribute(`{ATTRIBUTE.ShotPrefix}{index}`)
+		if
+			now < flight.releaseAt + leaves
+			or (typeof(lands) ~= "Vector3" and volley.warning >= volley.flight)
+		then
+			break
 		end
-		local _, delay = AirstrikeRules.Bomb(index, heading)
-		local plane = (index - 1) % AirstrikeRules.Planes + 1
-		local part = PropPieces.Place("Bomb", CFrame.new(lands), self._folder, 1.5)
-		local ring = scenery(
-			"BombMark",
-			Vector3.new(0.4, AirstrikeRules.Radius * 2, AirstrikeRules.Radius * 2),
-			RED
+		flight.fired = index
+		flight.shots[index] = StrikeShots.New(
+			kind,
+			folder,
+			flight.craft.Muzzle(index),
+			flight.releaseAt + leaves,
+			flight.point
 		)
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Transparency = 0.8
-		ring.CFrame = CFrame.new(lands + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-		ring.Parent = self._folder
-		-- One whistle for each row of bombs, over as the row lands.
-		if index % AirstrikeRules.Planes == 1 then
-			local wait = landsAt + delay - WHISTLE_SECONDS - workspace:GetServerTimeNow()
-			task.delay(math.max(0, wait), Sfx.Play, "BombFall", lands)
+		flight.craft.Fired(index)
+	end
+	for index, shot in flight.shots do
+		if not shot.lands then
+			local lands = flight.record:GetAttribute(`{ATTRIBUTE.ShotPrefix}{index}`)
+			if typeof(lands) == "Vector3" then
+				StrikeShots.Settle(shot, lands, now)
+				if kind == "Bombers" and index % AirstrikeRules.Planes == 1 then
+					StrikeShots.Whistle(shot, lands)
+				end
+			end
 		end
-		table.insert(flight.bombs, {
-			part = part,
-			ring = ring,
-			start = AirstrikeRules.Plane(
-				plane,
-				flight.point,
-				heading,
-				delay - AirstrikeRules.FallSeconds
-			),
-			lands = lands,
-			at = landsAt + delay,
-		})
+		if StrikeShots.Step(shot, now, dt, flight.point) then
+			flight.shots[index] = nil
+			StrikeShots.Remove(shot)
+		end
 	end
 end
 
-local function flyBomb(bomb: Bomb, now: number)
-	local u = math.clamp(1 - (bomb.at - now) / AirstrikeRules.FallSeconds, 0, 1)
-	-- It keeps the speed of the plane along the ground and falls faster and faster.
-	local across = bomb.lands - bomb.start
-	local position = bomb.start + Vector3.new(across.X * u, across.Y * u * u, across.Z * u)
-	local along = Vector3.new(across.X, across.Y * 2 * u - 1, across.Z)
-	bomb.part:PivotTo(CFrame.lookAlong(position, along))
-	bomb.part.LocalTransparencyModifier = if u <= 0 then 1 else 0
-	bomb.ring.Transparency = 0.86 - 0.34 * u
-end
-
 function AirstrikeController:_updateFlights(now: number, dt: number)
+	if next(self._flights) == nil then
+		return
+	end
+	local kaiju = KaijuLocator.Character()
+	local root = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil
 	for record, flight in self._flights do
 		local point = record:GetAttribute(ATTRIBUTE.Point)
-		local heading = record:GetAttribute(ATTRIBUTE.Heading)
-		local landsAt = record:GetAttribute(ATTRIBUTE.LandsAt)
-		if
-			typeof(point) ~= "Vector3"
-			or typeof(heading) ~= "Vector3"
-			or type(landsAt) ~= "number"
-		then
-			continue
-		end
 		local state = record:GetAttribute(ATTRIBUTE.State)
-		local seconds = now - landsAt
-		flight.point = flight.point:Lerp(point, math.min(1, dt * 5))
-		-- The bombs come from where the planes were, so settle that first.
-		if state == STATE.Dropped and not flight.dropped then
-			self:_dropBombs(flight, heading, landsAt)
+		local seconds = now - flight.releaseAt
+		-- Missiles and guns stay on the kaiju after the laser has done its work.
+		local goal = if state == STATE.Dropped
+				and flight.kind ~= "Bombers"
+				and root
+			then (root :: BasePart).Position
+			else point
+		if typeof(goal) == "Vector3" then
+			flight.point = flight.point:Lerp(goal, math.min(1, dt * 5))
 		end
-		-- Sent away, they pull up and bank off to one side.
-		local turned = if state == STATE.Spoiled
-			then math.clamp(seconds + AirstrikeRules.FallSeconds + 1, 0, 6)
-			else math.clamp(seconds - 1.5, 0, 6)
-		for index, plane in flight.planes do
-			local place = AirstrikeRules.Plane(index, flight.point, heading, seconds)
-				+ Vector3.new(0, turned * turned * 9, 0)
-				+ heading:Cross(Vector3.yAxis) * turned * turned * 14
-			local sway = math.sin(now * 1.7 + index * 2) * 0.03
-			local frame = CFrame.lookAlong(place, heading)
-				* CFrame.Angles(math.min(turned * 0.09, 0.4), 0, sway - math.min(turned * 0.2, 0.7))
-			plane.body:PivotTo(frame)
-			plane.lit:PivotTo(frame)
-			if index == 2 and flight.sound then
-				flight.sound:MoveTo(place)
-			end
+		if state == STATE.Spoiled and not flight.turnedAway then
+			flight.turnedAway = true
+			flight.craft.TurnAway(seconds)
 		end
-		for index = #flight.bombs, 1, -1 do
-			local bomb = flight.bombs[index]
-			if now >= bomb.at then
-				table.remove(flight.bombs, index)
-				bomb.part:Destroy()
-				bomb.ring:Destroy()
-				CombatVisuals.Explosion(
-					bomb.lands + Vector3.new(0, 5, 0),
-					AirstrikeRules.Radius * 1.5
-				)
-			else
-				flyBomb(bomb, now)
-			end
+		flight.craft.Step(seconds, flight.point, dt)
+		if flight.sound then
+			flight.sound:MoveTo(flight.craft.Middle())
+		end
+		if state == STATE.Dropped then
+			self:_updateShots(flight, now, dt)
 		end
 	end
 end
@@ -370,6 +382,14 @@ function AirstrikeController:_say(message: string)
 	self._messageUntil = os.clock() + MESSAGE_SECONDS
 end
 
+local function here(): Words
+	return WORDS[kindHere()]
+end
+
+local function counted(words: string, seconds: number): string
+	return (string.gsub(words, "{1}", tostring(math.ceil(seconds))))
+end
+
 -- What a commander with the pointer in hand sees: a line of text, how full the
 -- meter is, and its colour. Nothing at all while there is nothing to say.
 function AirstrikeController:_commanderReading(now: number): (string?, number, Color3)
@@ -377,6 +397,7 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 	local ends = player:GetAttribute(MARK.Until)
 	local left = if type(ends) == "number" then math.max(0, ends - now) else 0
 	local before = self._phase
+	local words = here()
 	if phase ~= before then
 		self._phase = phase
 		self._ticks = 0
@@ -384,7 +405,7 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 			Sfx.Play("Capture")
 		elseif before == "Inbound" and phase == "Waiting" then
 			local spoiled = left < AirstrikeRules.CooldownSeconds / 2
-			self:_say(if spoiled then "LASER SLIPPED. BOMBERS GONE" else "BOMBS AWAY!")
+			self:_say(if spoiled then words.gone else words.fired)
 		end
 	end
 	if os.clock() < self._messageUntil then
@@ -398,13 +419,11 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 	local pointing = self._combatController:IsPointing()
 	local onKaiju = pointing and player:GetAttribute(MARK.OnKaiju) == true
 	if phase == "Inbound" then
-		return if onKaiju
-			then `BOMBERS IN {math.ceil(left)}s. HOLD IT THERE`
-			else "BACK ON THE KAIJU!",
+		return if onKaiju then counted(words.coming, left) else "BACK ON THE KAIJU!",
 			1 - left / AirstrikeRules.InboundSeconds,
 			if onKaiju then HOT else RED
 	elseif phase == "Waiting" then
-		return `NEXT BOMBERS IN {math.ceil(left)}s`, 0, RED
+		return counted(words.next, left), 0, RED
 	end
 	local progress = player:GetAttribute(MARK.Progress)
 	local full = if type(progress) == "number" then progress else 0
@@ -414,7 +433,7 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 	end
 	self._ticks = ticks
 	return if onKaiju
-		then "CALLING BOMBERS"
+		then words.calling
 		elseif pointing then "POINT IT AT THE KAIJU"
 		else "HOLD TO POINT THE LASER",
 		full,
@@ -436,8 +455,8 @@ function AirstrikeController:_kaijuReading(now: number): (string?, number, Color
 		end
 	end
 	for _, flight in self._flights do
-		if #flight.bombs > 0 then
-			return "BOMBS! KEEP MOVING", 0, RED
+		if next(flight.shots) ~= nil then
+			return WORDS[flight.kind].dodge, 0, RED
 		end
 	end
 	if soonest < math.huge then
@@ -445,9 +464,7 @@ function AirstrikeController:_kaijuReading(now: number): (string?, number, Color
 			self._warnedAt = os.clock()
 			Sfx.Play("Alarm")
 		end
-		return `BOMBERS IN {math.ceil(soonest)}s. HIDE FROM THE LASER`,
-			1 - soonest / AirstrikeRules.InboundSeconds,
-			HOT
+		return counted(here().hide, soonest), 1 - soonest / AirstrikeRules.InboundSeconds, HOT
 	end
 	return if lit then "A LASER IS ON YOU" else nil, 0, RED
 end
@@ -554,6 +571,7 @@ function AirstrikeController:Start()
 		self._connections,
 		RunService.RenderStepped:Connect(function(dt)
 			local now = workspace:GetServerTimeNow()
+			self:_prepare()
 			self:_updateLasers(now, dt)
 			self:_updateFlights(now, dt)
 			self:_updateMeter(now)

@@ -834,3 +834,13 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Hypothesis:** testers will say something about the place without being asked. Measure: unprompted remarks about how the map looks, good or bad, in the first round of each map.
 - **Hypothesis:** seeing the next city from a hill helps players find it. Measure: seconds from leaving one city to reaching the next, against rounds before this.
 - **Watch:** loading time and frames a second on an iPad and a phone. If a map takes more than 20 seconds to be ready, or a full city drops under 30 frames, thin the woods first and the reefs second.
+
+## 2026-12-27 — What the laser pointer calls depends on the map
+
+- **Basis:** the owner asked for it: in The Deep an attack submarine that "pulls up quite far away, fires some missiles" and leaves, and on The Moon a spaceship that pulls up "in high orbit" and fires cannons, "not a bombing run again". Bombers with new paint had been standing in for both.
+- **Decision:** the same tool, price, `2.4` seconds of pointing, `5` seconds of holding and `45` seconds of rest everywhere. Only what comes is different. The submarine stops about 540 studs away and 70 up; the warship about 1,020 away and 640 up. Both stop ahead of whoever called them, a little to one side, so that they can be seen past the kaiju.
+- **Each shot is aimed for itself.** Bombs fall where the kaiju was heading when they were let go. A missile or a shell follows it until 1.15 or 1.2 seconds before landing, and only then is its spot marked. A ship that shoots for several seconds would otherwise hit nothing that moves.
+- **Provisional numbers** (`AirstrikeRules.Volley`): nine bombs of 70, eight missiles of 74, four shells of 140 with a wider blast. All that can land adds up to 630, 592 and 560. In the rules' own tests a kaiju that stands still takes most of each, and one that keeps turning takes little.
+- **Seen** in Studio on all three maps at a middling graphics setting, in the open and through the glass of a dome, with the computer's kaiju held still. No person has played with it: n = 0.
+- **Hypothesis:** a player who has never been told knows what is coming and from where. Measure: ask both sides, after the first strike they see on each map, what fired and what they did about it.
+- **Hypothesis:** the three are worth the same. Measure: damage landed for each strike, by map. If one lands less than half of another, change its warning time first.

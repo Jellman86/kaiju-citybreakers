@@ -682,9 +682,11 @@ function MultiplayerDestructionRegression.TryStart(
 			end)
 			kaijuRoot.Anchored = true
 
-			-- The laser pointer: let go too soon and the bombers turn away, hold it on
-			-- the kaiju and they bomb it. The kaiju is warned.
+			-- The laser pointer: let go too soon and what it called turns away, hold it on
+			-- the kaiju and it is hit. The kaiju is warned.
 			local mark = AirstrikeRules.PlayerAttribute
+			local strike = AirstrikeRules.KindIn(WorldPlan.RegionAt(kaijuRoot.Position.X).id)
+			local volley = AirstrikeRules.Volley[strike]
 			local function phaseIs(phase: string): () -> boolean
 				return function()
 					return human:GetAttribute(mark.Phase) == phase
@@ -695,29 +697,29 @@ function MultiplayerDestructionRegression.TryStart(
 			task.wait(0.5)
 			local beforeStrike = (humanoidOf(kaiju) :: Humanoid).Health
 			testRemote:FireClient(human, { command = "human_fire", shots = 8, part = kaijuRoot })
-			expect("a laser held on the kaiju calls bombers", 6, phaseIs("Inbound"))
+			expect("a laser held on the kaiju calls a strike", 6, phaseIs("Inbound"))
 			-- The kaiju's screen needs a frame or two to draw it.
 			task.wait(0.5)
 			local warned = report(kaiju, "bombers")
-			expect("the kaiju is warned about them", 0, function()
-				return string.find(warned.airstrike, "BOMBERS", 1, true) ~= nil
+			expect("the kaiju is warned about it", 0, function()
+				return string.find(warned.airstrike, string.upper(strike), 1, true) ~= nil
 			end, function()
 				return tostring(warned.airstrike)
 			end)
-			expect("letting go sends them away", 6, phaseIs("Waiting"))
-			task.wait(AirstrikeRules.FallSeconds + 1)
+			expect("letting go sends it away", 6, phaseIs("Waiting"))
+			task.wait(volley.flight + 1)
 			expect("and nothing falls", 0, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health >= beforeStrike
 			end)
 			expect(
-				"they can be called again",
+				"it can be called again",
 				AirstrikeRules.SpoiledCooldownSeconds + 1,
 				phaseIs("Ready")
 			)
 			testRemote:FireClient(human, { command = "human_fire", shots = 20, part = kaijuRoot })
-			expect("bombers that are guided in hit the kaiju", 14, function()
+			expect("a strike that is guided in hits the kaiju", 16, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health
-					<= beforeStrike - AirstrikeRules.KaijuDamage * 3
+					<= beforeStrike - volley.kaijuDamage * 3
 			end, function()
 				return `lost {beforeStrike - (humanoidOf(kaiju) :: Humanoid).Health}`
 			end)

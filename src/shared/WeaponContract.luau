@@ -70,7 +70,7 @@ local DESIGNATOR: Definition = table.freeze({
 	id = "Designator",
 	label = "Laser pointer",
 	short = "LASER",
-	role = "Hold it on the kaiju to call in bombers.",
+	role = "Hold it on the kaiju to call in a big strike.",
 	cost = 160,
 	kind = "Laser" :: Kind,
 	-- How often it says where it is pointing.

@@ -551,6 +551,40 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = JET, volume = 0.7, speed = range(0.6) },
 		},
 	},
+	-- A great hull under way, a long way off.
+	Submarine = {
+		range = 1700,
+		gap = 0,
+		layers = {
+			{ assets = DIESEL, volume = 0.8, speed = range(0.42) },
+			{ assets = GUSH, volume = 0.35, speed = range(0.5) },
+		},
+	},
+	Sonar = {
+		range = 2600,
+		gap = 0.6,
+		layers = {
+			{ assets = DING, volume = 0.9, speed = range(0.62), length = 1.6 },
+			{ assets = DING, volume = 0.4, speed = range(0.62), length = 1.6, delay = 0.34 },
+		},
+	},
+	-- And a greater one, in orbit.
+	Warship = {
+		range = 2600,
+		gap = 0,
+		layers = {
+			{ assets = JET, volume = 0.8, speed = range(0.34) },
+			{ assets = DIESEL, volume = 0.6, speed = range(0.5) },
+		},
+	},
+	OrbitCannon = {
+		range = 3000,
+		gap = 0.1,
+		layers = {
+			{ assets = HEAVY_LASER, volume = 0.9, speed = range(0.4, 0.46), length = 2 },
+			{ assets = MORTAR, volume = 1.2, speed = range(0.5, 0.56), length = 2.4 },
+		},
+	},
 	BombFall = {
 		range = 900,
 		gap = 0.1,

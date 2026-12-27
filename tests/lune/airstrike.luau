@@ -29,18 +29,32 @@ local function test(name: string, body: () -> ())
 end
 
 local STEP = 0.1
--- How far from its middle the server counts a kaiju as hit.
-local REACH = Rules.Radius + 11
 local NORTH = Vector3.new(0, 0, 1)
+local STILL = Vector3.new(0, 0, 0)
+local KINDS = { "Bombers", "Submarine", "Warship" }
+-- As fast as a kaiju runs.
+local RUN = 57
 
--- Bombs that hit a kaiju walking at `before` until they drop and `after` from then on.
-local function hits(before: any, after: any): number
-	local middle = Rules.Lead(before)
+-- Shots that hit a kaiju that goes at `speed(seconds)`, counted from the first being let
+-- go. Each is settled its warning before it lands, and led by how fast it goes then.
+local function hits(kind: string, speed: (number) -> any): number
+	local volley = Rules.Volley[kind]
+	-- How far from its middle the server counts a kaiju as hit.
+	local reach = volley.radius + 11
+	local function at(seconds: number): any
+		local place = STILL
+		for step = 0, math.floor(seconds * 50) - 1 do
+			place += speed(step / 50) / 50
+		end
+		return place
+	end
 	local count = 0
-	for index = 1, Rules.Bombs do
-		local offset, delay = Rules.Bomb(index, NORTH)
-		local kaiju = after * (Rules.FallSeconds + delay)
-		if (middle + offset - kaiju).Magnitude <= REACH then
+	for index = 1, volley.shots do
+		local offset, leaves = Rules.Shot(kind, index, NORTH)
+		local lands = leaves + volley.flight
+		local settles = lands - volley.warning
+		local spot = at(settles) + Rules.Lead(kind, speed(settles - 0.01)) + offset
+		if (spot - at(lands)).Magnitude <= reach then
 			count += 1
 		end
 	end
@@ -64,42 +78,105 @@ test("a laser that is on it less than a third of the time never gets there", fun
 	end
 end)
 
-test("the pattern is centred on the kaiju", function()
-	local total = Vector3.new(0, 0, 0)
-	for index = 1, Rules.Bombs do
-		total += (Rules.Bomb(index, NORTH))
+test("bombs, missiles and shells are centred on the kaiju", function()
+	for _, kind in KINDS do
+		local total, shots = STILL, Rules.Volley[kind].shots
+		for index = 1, shots do
+			total += (Rules.Shot(kind, index, NORTH))
+		end
+		assert(math.abs(total.X) < 0.01, `{kind} is off to one side`)
+		assert(math.abs(total.Z / shots) < 8, `{kind} is long or short`)
 	end
-	assert(math.abs(total.X) < 0.01, "it is off to one side")
-	assert(math.abs(total.Z / Rules.Bombs) < 8, "it is long or short")
 end)
 
-test("a kaiju that stands still is hit by most of them", function()
-	local count = hits(Vector3.zero, Vector3.zero)
-	assert(count >= 5 and count <= Rules.Bombs, `{count} hit`)
+test("each part of the world has its own", function()
+	assert(Rules.KindIn("island") == "Bombers", "the island")
+	assert(Rules.KindIn("deep") == "Submarine", "the deep")
+	assert(Rules.KindIn("moon") == "Warship", "the moon")
+end)
+
+test("a kaiju that stands still is hit by most of it, and by about as much of each", function()
+	for _, kind in KINDS do
+		local volley = Rules.Volley[kind]
+		local count = hits(kind, function()
+			return STILL
+		end)
+		local hurt = count * volley.kaijuDamage
+		assert(count > volley.shots / 2, `{kind}: {count} hit`)
+		assert(hurt >= 350 and hurt <= 660, `{kind} does {hurt}`)
+	end
 end)
 
 test("running in a straight line does not get away", function()
-	local run = NORTH * 57
-	assert(hits(run, run) >= 4, `{hits(run, run)} hit`)
+	for _, kind in KINDS do
+		local count = hits(kind, function()
+			return NORTH * RUN
+		end)
+		assert(count >= Rules.Volley[kind].shots * 0.44, `{kind}: {count} hit`)
+	end
 end)
 
-test("turning back when they drop gets away from most of them", function()
-	local run = NORTH * 57
-	local back = hits(run, run * -1)
-	assert(back <= 2, `{back} hit`)
+test("turning back and forth once the marks appear gets away from most of it", function()
+	for _, kind in KINDS do
+		local volley = Rules.Volley[kind]
+		-- It turns round as each mark appears, or for what comes thick and fast, as soon
+		-- as it has run clear of the last.
+		local every = math.max(volley.gap, 0.8)
+		local count = hits(kind, function(seconds)
+			local since = seconds - (volley.flight - volley.warning)
+			return NORTH * (if since >= 0 and since // every % 2 == 0 then -RUN else RUN)
+		end)
+		assert(count <= volley.shots * 0.55, `{kind}: {count} of {volley.shots} hit`)
+	end
 end)
 
-test("running once the marks appear gets away from some of them", function()
-	local still = hits(Vector3.zero, Vector3.zero)
-	local ran = hits(Vector3.zero, Vector3.new(57, 0, 0))
-	assert(ran < still, `{ran} hit, against {still} standing still`)
+test("there is always time to run clear of a mark", function()
+	for _, kind in KINDS do
+		local volley = Rules.Volley[kind]
+		assert(volley.warning * RUN > volley.radius + 11, `{kind} cannot be dodged`)
+		assert(volley.warning <= volley.flight, `{kind} is settled before it is fired`)
+	end
 end)
 
 test("the planes are over the kaiju when the bombs land and far off when called", function()
-	local over = Rules.Plane(2, Vector3.zero, NORTH, 0)
+	local over = Rules.Plane(2, STILL, NORTH, 0)
 	assert(math.abs(over.X) < 0.01 and math.abs(over.Z) < 0.01, "they miss it")
-	local start = Rules.Plane(2, Vector3.zero, NORTH, -Rules.InboundSeconds - Rules.FallSeconds)
+	local seconds = Rules.InboundSeconds + Rules.Volley.Bombers.flight
+	local start = Rules.Plane(2, STILL, NORTH, -seconds)
 	assert(start.Magnitude > 1500, `only {start.Magnitude} studs off`)
+end)
+
+test("a ship stops far off, side on, in front of whoever called it", function()
+	assert(#Rules.Berths("Bombers", STILL, NORTH) == 0, "bombers do not stop")
+	for kind, least in { Submarine = 450, Warship = 900 } do
+		local berths = Rules.Berths(kind, STILL, NORTH)
+		local best = berths[1].place
+		assert(best.Unit:Dot(NORTH) > 0.6, `{kind} is not on the screen`)
+		for _, berth in berths do
+			local flat = Vector3.new(berth.place.X, 0, berth.place.Z)
+			assert(flat.Magnitude > least, `{kind} is {flat.Magnitude} studs off`)
+			assert(math.abs(flat.Unit:Dot(berth.course)) < 0.01, `{kind} is not side on`)
+			assert(math.abs(berth.course.Magnitude - 1) < 0.01, "its course is no direction")
+		end
+	end
+end)
+
+test("a ship comes in, lies still while it fires, and leaves", function()
+	for _, kind in { "Submarine", "Warship" } do
+		assert(Rules.Along(kind, -Rules.InboundSeconds) < -400, `{kind} is there at once`)
+		local _, last = Rules.Shot(kind, Rules.Volley[kind].shots, NORTH)
+		for seconds = -Rules.SteadySeconds, last, 0.1 do
+			assert(Rules.Along(kind, seconds) == 0, `{kind} moves at {seconds}`)
+		end
+		assert(Rules.Along(kind, last + 5) > 400, `{kind} stays`)
+		-- Sent away while it was still coming, it never jumps.
+		local before = Rules.Along(kind, -3, -3)
+		for step = 1, 60 do
+			local along = Rules.Along(kind, -3 + step * 0.05, -3)
+			assert(math.abs(along - before) < 60, `{kind} jumps {along - before}`)
+			before = along
+		end
+	end
 end)
 
 test("a hit throws the kaiju on along the bombers' way, whichever side it was on", function()

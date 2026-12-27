@@ -12,7 +12,8 @@ the dockside crane and the lighthouse, and SET=wildlife birds and sea creatures,
 on the sea floor, SET=subs what moves about down there, and SET=landmarks the cores of the cities and the tall
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
 a city's power station, SET=moonbase, moonwild, moonfleet and moonkin all there is on the moon
-(moon.py), SET=moonstreet its traffic, cargo and vehicle works, SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
+(moon.py), SET=moonstreet its traffic, cargo and vehicle works, SET=strike the submarine and the warship that a
+laser pointer calls (strike.py), SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
 trees, stones, wrecks and anemones of the wild places, and SET=battery the guns of the cities, four
 kinds with three tiers each, each on a sheet of its own.
 
@@ -3769,6 +3770,8 @@ DENSITY = {"AutoCannonBarrel": 0.75, "AutoCannonCradle": 0.75, "AutoCannonDrum":
 
 # The moon has a file of its own: more materials, more makers, and where they stand for a picture.
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moon.py")).read(), "moon.py", "exec"))
+# So have the two great ships that a laser pointer calls.
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "strike.py")).read(), "strike.py", "exec"))
 
 
 def material(name, what):

@@ -139,7 +139,7 @@ No gun or vehicle is stunned again within `2.5` seconds of the last time, howeve
 
 Units and weapons are bought at a console beside the factory and vehicles are boarded at a station next to it. A commander has to be there, so shopping costs time away from the fight and the factory is worth defending. If the kaiju destroys a factory, `200` points rebuilds a depot in its ruins from Tier 1 (`UnitContract`).
 
-Commanders start with the free **Blaster** and can buy three other hand weapons at the factory console (`WeaponContract`): the **Longshot rifle** (`80` pts, long-range shots for weak spots), the guided **Rocket launcher** (`120` pts, follows the crosshair), and the **Laser pointer** (`160` pts, held on the kaiju for `2.4s` to call three bombers dropping nine bombs; `AirstrikeRules`). Every commander also wears a **jetpack** (`2.8s` thrust, `1.5s` ground refill; `JetpackRules`).
+Commanders start with the free **Blaster** and can buy three other hand weapons at the factory console (`WeaponContract`): the **Longshot rifle** (`80` pts, long-range shots for weak spots), the guided **Rocket launcher** (`120` pts, follows the crosshair), and the **Laser pointer** (`160` pts, held on the kaiju for `2.4s`, then for another `5s` while help arrives: three bombers with nine bombs on Storm Island, an attack submarine with eight missiles in The Deep, a warship in orbit with four heavy shots on The Moon; `AirstrikeRules`). Every commander also wears a **jetpack** (`2.8s` thrust, `1.5s` ground refill; `JetpackRules`).
 
 ### Defender personal economy
 

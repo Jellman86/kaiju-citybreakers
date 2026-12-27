@@ -72,7 +72,7 @@ Controls Waiting (the command deck), Countdown (the map vote and the draw for th
 
 ### CombatService, WeakSpotService, BroodService and AirstrikeService
 
-`CombatService` validates role, living state, cooldowns, range, aim, obstruction, and target state across kaiju abilities (Smash, Charge, Beam, Rock barrage, Thunder clap, Quake, Whirlpool) and commander hand weapons (Blaster, Longshot rifle, guided Rocket launcher, Laser pointer). `WeakSpotService` tracks the two glowing spots per kaiju (`2.5x` player-aimed damage, a spot that breaks floors the kaiju for 2.7 s, at most every 12 s). `BroodService` spawns and drives kaiju packs (`BroodContract`). `AirstrikeService` runs laser-designated bomber runs (`AirstrikeRules`).
+`CombatService` validates role, living state, cooldowns, range, aim, obstruction, and target state across kaiju abilities (Smash, Charge, Beam, Rock barrage, Thunder clap, Quake, Whirlpool) and commander hand weapons (Blaster, Longshot rifle, guided Rocket launcher, Laser pointer). `WeakSpotService` tracks the two glowing spots per kaiju (`2.5x` player-aimed damage, a spot that breaks floors the kaiju for 2.7 s, at most every 12 s). `BroodService` spawns and drives kaiju packs (`BroodContract`). `AirstrikeService` runs what a laser pointer calls (`AirstrikeRules`): bombers, a submarine or a warship, by map.
 
 ### DestructionService and ModularDestructionService
 
@@ -92,14 +92,16 @@ Tanks, aircraft, robots and guns each know only what they have seen, heard or be
 
 City starter guns and factories begin dormant for Stage-1 capture, then operate under city ownership (`CityId`, `OwnerUserId`). `TurretService` and `TurretPlacementService` handle manual street and rooftop gun placement (`SupportStructureId`, up to `8` per player), three upgrade tiers, direct manual piloting (`1.35x` point bonus, AFK handback, `SafeDescent` ejection), and wrecks that can be rebuilt for points (`EconomyContract.TurretRepair`). `FactoryService` runs the three-tier factory console and vehicle station (`UnitContract`), spawns AI and player-drivable tanks, gunships, attack subs, siege tanks, and scouts (`UnitTactics`), and supports depot rebuilding (`200` pts). `TransportService` manages free hub buggies, rescue helicopters, and transport subs. Player-driven vehicles move smoothly client-side via `VehicleDrive`, which keeps their momentum, while the server validates step bounds, health, and firing. A tank shell is solved once on the server (`ShellArc.Shoot`) for the point under the driver's sights and flown under gravity there and on every client alike. A tier-3 rocket launcher uses `MissileFlight.Vertical`, if there is open sky above it.
 
-`AirstrikeService` throws the kaiju when a bomb lands on it. A player's kaiju is moved by its own device, so the server sets the `Thrown` attribute (`LeapRules.ThrownAttribute`) and the client plays the flight with the shared `Leap`; the computer's kaiju uses the same module on the server.
+Each strike is a set of attributes on a `Configuration` in `ReplicatedStorage`, so every client draws the same one from the clock. The server picks a place for a ship to stop with open ground and no dome in its way, and settles each shot a fixed time before it lands (`Shot1`, `Shot2` and so on). `StrikeCraft` draws the ships and `StrikeShots` what they fire.
+
+`AirstrikeService` throws the kaiju when a shot lands on it. A player's kaiju is moved by its own device, so the server sets the `Thrown` attribute (`LeapRules.ThrownAttribute`) and the client plays the flight with the shared `Leap`; the computer's kaiju uses the same module on the server.
 
 ## Client controllers
 
 Client input is unified in `src/client/ActionPad.luau` using Roblox's Input Action System, generating touch buttons and device-accurate prompts (`Buttons.luau`, `ControlHintsController`) for keyboard/mouse, Xbox, PlayStation, and touch. Key controllers under `src/client/Controllers/` include:
 
 - `AimController` and `CameraController`: shared centre reticle, over-the-shoulder commander aiming (with careful aim on `L2`/`LT`/right click), scale-aware cameras across every device, and vehicle/gun cameras.
-- `CombatController`, `CombatEffectsController`, `WeakSpotController`, `AirstrikeController`, and `HatchlingController`: abilities, hand weapons, `KaijuPoser` attack animations, glowing spots, bombers, and packs.
+- `CombatController`, `CombatEffectsController`, `WeakSpotController`, `AirstrikeController`, and `HatchlingController`: abilities, hand weapons, `KaijuPoser` attack animations, glowing spots, strikes, and packs.
 - `ChooserController`, `LobbyController`, `SpectateController`, `TitleController`, and `TutorialController`: sky carrier lobby, game chooser (one question for a first game, up to four after that: `ChooserRules`), live battle cameras, and picture tutorial.
 - `OpeningShotController`: the start of a round. A commander sees the kaiju wake in its lair (`WakeShot`), on the same black-barred stage as an evolution (`SceneStage`); the server asks for the lair to be streamed ahead.
 - `CaptureMarkerController`, `KaijuIntelController` and the others that point at things: all of them ask `MarkerLayer`, and `MarkerRules` decides which has words. `OpeningRules` says how long the banners wait for the first goal.

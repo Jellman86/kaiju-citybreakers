@@ -584,7 +584,8 @@ local airstrikeService = AirstrikeService.new(
 	function(player)
 		-- The computer's kaiju looks for whoever is pointing a laser at it.
 		if aiKaijuService then
-			aiKaijuService:RecordPlayerDamage(player, AirstrikeRules.KaijuDamage, "Airstrike")
+			local worth = AirstrikeRules.Volley.Bombers.kaijuDamage
+			aiKaijuService:RecordPlayerDamage(player, worth, "Airstrike")
 		end
 		provokePack(player)
 	end,

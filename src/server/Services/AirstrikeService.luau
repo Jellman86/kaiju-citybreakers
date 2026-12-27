@@ -1,7 +1,8 @@
 --!strict
 
--- Bombers for a commander who can keep a laser pointer on the kaiju. The count, the
--- aim and the damage are all kept here: a client only says which way it is pointing.
+-- Bombers, an attack submarine or a warship for a commander who can keep a laser pointer
+-- on the kaiju. The count, the aim and the damage are all kept here: a client only says
+-- which way it is pointing.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +11,7 @@ local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local MARK = AirstrikeRules.PlayerAttribute
 local ATTRIBUTE = AirstrikeRules.Attribute
@@ -19,18 +21,23 @@ local FLAT = Vector3.new(1, 0, 1)
 -- Half the width of a kaiju, and how much of it stands above or below its middle.
 local KAIJU_REACH = 11
 local KAIJU_HEIGHT = 34
--- Long enough for every client to see the planes off.
-local FAREWELL_SECONDS = 9
+-- From the last thing it fired, or from when it turned away: long enough for every client
+-- to see it off.
+local FAREWELL_SECONDS = 7
+-- Where a shot is looked for on its way down starts this far over the kaiju.
+local SHOT_HEIGHT = 150
+-- A ship keeps this much sea under it, along the whole of the way it comes and goes.
+local KEEL_ROOM = 48
+local PATH = { -520, -390, -260, -130, 0, 130, 260, 390 }
+local DOME_ROOM = 90
 
 type Strike = {
 	record: Configuration,
+	kind: AirstrikeRules.Kind,
 	heading: Vector3,
 	releaseAt: number,
 	-- When the laser was last on the kaiju.
 	heldAt: number,
-	-- The kaiju as it was a moment ago, and how fast it has been going since.
-	seen: Vector3,
-	velocity: Vector3,
 }
 type Pointer = {
 	phase: AirstrikeRules.Phase,
@@ -65,8 +72,12 @@ function AirstrikeService.new(
 	self._connections = {} :: { RBXScriptConnection }
 	self._clock = 0
 	self._serial = 0
-	-- Bombs still in the air belong to the round they were dropped in.
+	-- What is still in the air belongs to the round it was fired in.
 	self._round = 0
+	-- The kaiju as it was a moment ago, and how fast it has been going since. The
+	-- computer's is moved by hand, so its physics velocity is no use.
+	self._seen = nil :: Vector3?
+	self._velocity = Vector3.zero
 	local folder = Instance.new("Folder")
 	folder.Name = AirstrikeRules.FolderName
 	folder.Parent = ReplicatedStorage
@@ -142,29 +153,75 @@ function AirstrikeService:_enter(
 	player:SetAttribute(MARK.Phase, phase)
 end
 
--- They come in over the commander's shoulder, so whoever called them sees it.
+-- Where a ship can stop with open sea under it and no city's glass in its way.
+local function berth(
+	kind: AirstrikeRules.Kind,
+	kaiju: Vector3,
+	heading: Vector3
+): AirstrikeRules.Berth?
+	local berths = AirstrikeRules.Berths(kind, kaiju, heading)
+	local cities = WorldPlan.CitiesOf(WorldPlan.RegionAt(kaiju.X).id)
+	local function rises(at: AirstrikeRules.Berth): number
+		local lowest = -math.huge
+		for _, along in PATH do
+			local place = at.place + at.course * along
+			lowest = math.max(lowest, WorldPlan.BaseHeight(place.X, place.Z) + KEEL_ROOM - place.Y)
+			for _, city in cities do
+				local dome = WorldPlan.DomeOf(city)
+				if ((place - dome.center) * FLAT).Magnitude < dome.radius + DOME_ROOM then
+					lowest = math.max(lowest, dome.center.Y + dome.height + DOME_ROOM - place.Y)
+				end
+			end
+		end
+		return lowest
+	end
+	local best, least = nil :: AirstrikeRules.Berth?, math.huge
+	for _, at in berths do
+		local lift = rises(at)
+		if lift <= 0 then
+			return at
+		elseif lift < least then
+			best, least = at, lift
+		end
+	end
+	-- Hemmed in on every side: over the lowest of what is in the way.
+	return if best
+		then { place = best.place + Vector3.new(0, least, 0), course = best.course }
+		else nil
+end
+
+-- They come in over the commander's shoulder, or pull up beyond the kaiju, so whoever
+-- called them sees it.
 function AirstrikeService:_call(player: Player, pointer: Pointer, kaiju: BasePart, now: number)
 	local _, root = living(player.Character)
 	local away = if root then (kaiju.Position - root.Position) * FLAT else Vector3.zero
 	local heading = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
+	local kind = AirstrikeRules.KindIn(WorldPlan.RegionAt(kaiju.Position.X).id)
 	self._serial += 1
 	local record = Instance.new("Configuration")
 	record.Name = `Strike{self._serial}`
+	record:SetAttribute(ATTRIBUTE.Kind, kind)
+	local stop = berth(kind, kaiju.Position, heading)
+	if stop then
+		record:SetAttribute(ATTRIBUTE.Station, stop.place)
+		record:SetAttribute(ATTRIBUTE.Course, stop.course)
+	end
 	record:SetAttribute(ATTRIBUTE.State, STATE.Coming)
 	record:SetAttribute(ATTRIBUTE.Point, kaiju.Position)
 	record:SetAttribute(ATTRIBUTE.Heading, heading)
 	record:SetAttribute(
 		ATTRIBUTE.LandsAt,
-		workspace:GetServerTimeNow() + AirstrikeRules.InboundSeconds + AirstrikeRules.FallSeconds
+		workspace:GetServerTimeNow()
+			+ AirstrikeRules.InboundSeconds
+			+ AirstrikeRules.Volley[kind].flight
 	)
 	record.Parent = self._folder
 	pointer.strike = {
 		record = record,
+		kind = kind,
 		heading = heading,
 		releaseAt = now + AirstrikeRules.InboundSeconds,
 		heldAt = now,
-		seen = kaiju.Position,
-		velocity = Vector3.zero,
 	}
 	self:_enter(player, pointer, "Inbound", AirstrikeRules.InboundSeconds)
 	self._onCalled(player)
@@ -175,7 +232,8 @@ function AirstrikeService:_close(player: Player, pointer: Pointer, state: string
 	pointer.strike = nil
 	if strike then
 		strike.record:SetAttribute(ATTRIBUTE.State, state)
-		task.delay(FAREWELL_SECONDS, function()
+		local busy = if state == STATE.Dropped then AirstrikeRules.Lasts(strike.kind) else 0
+		task.delay(busy + FAREWELL_SECONDS, function()
 			strike.record:Destroy()
 		end)
 	end
@@ -189,16 +247,21 @@ function AirstrikeService:_close(player: Player, pointer: Pointer, state: string
 	)
 end
 
-function AirstrikeService:_burst(player: Player, position: Vector3, heading: Vector3)
+function AirstrikeService:_burst(
+	player: Player,
+	position: Vector3,
+	heading: Vector3,
+	volley: AirstrikeRules.Volley
+)
 	local kaiju = KaijuLocator.Character()
 	local humanoid, root = living(kaiju)
 	if humanoid and root then
 		local offset = root.Position - position
 		if
-			(offset * FLAT).Magnitude <= AirstrikeRules.Radius + KAIJU_REACH
-			and math.abs(offset.Y) <= AirstrikeRules.Radius + KAIJU_HEIGHT
+			(offset * FLAT).Magnitude <= volley.radius + KAIJU_REACH
+			and math.abs(offset.Y) <= volley.radius + KAIJU_HEIGHT
 		then
-			local damage = AirstrikeRules.KaijuDamage * self._getKaijuDamageMultiplier()
+			local damage = volley.kaijuDamage * self._getKaijuDamageMultiplier()
 			humanoid:TakeDamage(damage)
 			self._onKaijuBombed(player, damage)
 			local now = os.clock()
@@ -211,33 +274,48 @@ function AirstrikeService:_burst(player: Player, position: Vector3, heading: Vec
 	for _, target in self._enemyService:GetTargets() do
 		if
 			target.team ~= PlayerRole.Human
-			and (target.rootPart.Position - position).Magnitude <= AirstrikeRules.Radius
+			and (target.rootPart.Position - position).Magnitude <= volley.radius
 		then
-			self._enemyService:Damage(target.id, AirstrikeRules.UnitDamage, player)
+			self._enemyService:Damage(target.id, volley.unitDamage, player)
 		end
 	end
 end
 
--- Lets the bombs go. Where each will land is settled now and told to everybody, so
--- the kaiju has the length of the fall to get out from under them.
-function AirstrikeService:_release(player: Player, strike: Strike, kaiju: BasePart)
-	local middle = kaiju.Position + AirstrikeRules.Lead(strike.velocity)
+-- Settles where one shot comes down, tells everybody, and has it land there.
+function AirstrikeService:_settle(player: Player, strike: Strike, index: number, offset: Vector3)
+	local _, kaiju = living(KaijuLocator.Character())
+	if not kaiju or not kaiju.Parent then
+		return
+	end
+	local volley = AirstrikeRules.Volley[strike.kind]
+	local middle = kaiju.Position + AirstrikeRules.Lead(strike.kind, self._velocity) + offset
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { kaiju.Parent :: Instance }
+	params.FilterDescendantsInstances = { kaiju.Parent }
 	params.IgnoreWater = false
-	local record = strike.record
+	local above = middle + Vector3.new(0, SHOT_HEIGHT, 0)
+	local ground = workspace:Raycast(above, Vector3.new(0, -600, 0), params)
+	local lands = if ground then ground.Position else middle
+	strike.record:SetAttribute(`{ATTRIBUTE.ShotPrefix}{index}`, lands)
 	local round = self._round
-	record:SetAttribute(ATTRIBUTE.Point, middle)
-	for index = 1, AirstrikeRules.Bombs do
-		local offset, delay = AirstrikeRules.Bomb(index, strike.heading)
-		local above = middle + offset + Vector3.new(0, AirstrikeRules.Altitude, 0)
-		local ground = workspace:Raycast(above, Vector3.new(0, -600, 0), params)
-		local lands = if ground then ground.Position else middle + offset
-		record:SetAttribute(`{ATTRIBUTE.BombPrefix}{index}`, lands)
-		task.delay(AirstrikeRules.FallSeconds + delay, function()
+	task.delay(volley.warning, function()
+		if self._round == round and self._roundService:GetPhase() == "Active" then
+			self:_burst(player, lands, strike.heading, volley)
+		end
+	end)
+end
+
+-- Opens fire. Each shot follows the kaiju until its warning runs out, so that there is
+-- always the same time to get out from under it.
+function AirstrikeService:_release(player: Player, strike: Strike, kaiju: BasePart)
+	strike.record:SetAttribute(ATTRIBUTE.Point, kaiju.Position)
+	local volley = AirstrikeRules.Volley[strike.kind]
+	local round = self._round
+	for index = 1, volley.shots do
+		local offset, leaves = AirstrikeRules.Shot(strike.kind, index, strike.heading)
+		task.delay(leaves + volley.flight - volley.warning, function()
 			if self._round == round and self._roundService:GetPhase() == "Active" then
-				self:_burst(player, lands, strike.heading)
+				self:_settle(player, strike, index, offset)
 			end
 		end)
 	end
@@ -273,11 +351,6 @@ function AirstrikeService:_step(player: Player, pointer: Pointer, now: number, d
 	if not strike then
 		return
 	end
-	if kaiju then
-		-- The computer's kaiju is moved by hand, so its physics velocity is no use.
-		strike.velocity = strike.velocity:Lerp((kaiju.Position - strike.seen) / dt, 0.4)
-		strike.seen = kaiju.Position
-	end
 	if held and kaiju then
 		strike.heldAt = now
 		strike.record:SetAttribute(ATTRIBUTE.Point, kaiju.Position)
@@ -288,6 +361,15 @@ function AirstrikeService:_step(player: Player, pointer: Pointer, now: number, d
 		self:_release(player, strike, kaiju)
 		self:_close(player, pointer, STATE.Dropped)
 	end
+end
+
+function AirstrikeService:_watch(dt: number)
+	local _, kaiju = living(KaijuLocator.Character())
+	local before = self._seen
+	self._seen = if kaiju then kaiju.Position else nil
+	self._velocity = if kaiju and before
+		then self._velocity:Lerp((kaiju.Position - before) / dt, 0.4)
+		else Vector3.zero
 end
 
 function AirstrikeService:_forget(player: Player)
@@ -321,6 +403,7 @@ function AirstrikeService:Start()
 				self:Clear()
 				return
 			end
+			self:_watch(elapsed)
 			local now = os.clock()
 			for player, pointer in self._pointers do
 				self:_step(player, pointer, now, elapsed)
