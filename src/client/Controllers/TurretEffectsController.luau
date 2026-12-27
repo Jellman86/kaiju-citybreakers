@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
+local InView = require(script.Parent.Parent.InView)
 local MissileVisual = require(script.Parent.Parent.Effects.MissileVisual)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -20,6 +21,9 @@ type TracerEntry = {
 	distance: number,
 	startedAt: number,
 	active: boolean,
+	width: number,
+	-- As drawn: it flies most of its way at one length. 0 while it is not in the world.
+	length: number,
 	-- A flak shell, which goes off at the end of it.
 	bursts: boolean,
 	-- Strikes sparks off whatever it hits.
@@ -40,7 +44,7 @@ type VolleyEntry = {
 	ship: BasePart?,
 }
 
-type FlashEntry = { part: Part, light: PointLight, expiresAt: number }
+type FlashEntry = { part: Part, light: PointLight, lit: boolean, expiresAt: number }
 
 type ProjectileEntry = {
 	part: Part,
@@ -91,7 +95,15 @@ type AimEntry = {
 	spin: number,
 	spinRate: number,
 	drum: number,
+	drumAt: number,
 	open: number,
+	-- The kick its slides were last drawn with.
+	slid: number,
+	-- Its motors have only just been found, and are where they were built.
+	fresh: boolean,
+	-- Pointing where it should with nothing on it moving. It is left alone until the server
+	-- says something about it, or it fires.
+	asleep: boolean,
 	connections: { RBXScriptConnection },
 	-- Where it stands, how long since it was last drawn, and which frames are its own.
 	at: Vector3,
@@ -113,6 +125,13 @@ local STUN_SPARK_SECONDS = 0.16
 local STUN_DROOP = math.rad(-16)
 local FAR_AIM_DISTANCE = 700
 local FAR_AIM_FRAMES = 6
+-- One that is not in the picture. Nearer than this its shadow may be.
+local UNSEEN_AIM_DISTANCE = 70
+local UNSEEN_AIM_FRAMES = 3
+local GUN_REACH = 30
+-- So near to where it should be, nobody sees it stop: in radians, and in studs.
+local SETTLED = 0.0015
+local SETTLED_KICK = 0.004
 
 local TRACER_SPEED = 950
 -- How big a cannon's shell is drawn, by tier. The last fires long, thin ones.
@@ -196,7 +215,7 @@ local function createFlash(): FlashEntry
 	light.Brightness = 1.1
 	light.Shadows = false
 	light.Parent = part
-	return { part = part, light = light, expiresAt = 0 }
+	return { part = part, light = light, lit = false, expiresAt = 0 }
 end
 
 local function createProjectile(): ProjectileEntry
@@ -301,6 +320,8 @@ function TurretEffectsController.new(effectRemote: RemoteEvent)
 			distance = 0,
 			startedAt = 0,
 			active = false,
+			width = 1,
+			length = 0,
 			bursts = false,
 			sparks = false,
 		})
@@ -384,7 +405,11 @@ function TurretEffectsController:_registerAim(instance: Instance)
 		spin = 0,
 		spinRate = 0,
 		drum = 0,
+		drumAt = 0,
 		open = 0,
+		slid = 0,
+		fresh = true,
+		asleep = false,
 		at = rigRoot.Position,
 		wait = 0,
 		turn = self._frameCount + math.random(FAR_AIM_FRAMES),
@@ -392,10 +417,14 @@ function TurretEffectsController:_registerAim(instance: Instance)
 			instance.DescendantAdded:Connect(function(descendant)
 				if descendant:IsA("Motor6D") then
 					entry.stale = true
+					entry.asleep = false
 				end
 			end),
-			instance:GetAttributeChangedSignal(TurretContract.Attribute.Tier):Connect(function()
-				entry.stale = true
+			instance.AttributeChanged:Connect(function(name)
+				if name == TurretContract.Attribute.Tier then
+					entry.stale = true
+				end
+				entry.asleep = false
 			end),
 		},
 	}
@@ -423,6 +452,7 @@ end
 -- What it has become, and the motors that move it.
 local function refresh(entry: AimEntry)
 	entry.stale = false
+	entry.fresh = true
 	local tier = entry.model:GetAttribute(TurretContract.Attribute.Tier)
 	entry.profile = TurretDefinitions.Get(entry.kind, tier) or entry.profile
 	entry.shape = GunShape.Get(entry.kind, tier) or entry.shape
@@ -472,6 +502,7 @@ function TurretEffectsController:_fireFrom(entry: AimEntry?, fallback: Vector3):
 	local tip = tipOf(entry, entry.shots)
 	entry.shots += 1
 	entry.recoil = entry.shape.kick
+	entry.asleep = false
 	entry.drum += DRUM_STEP
 
 	-- A missile pushed out of its cell by gas makes steam, not fire.
@@ -516,8 +547,11 @@ local function muzzleSmoke(aim: AimEntry?, tip: Vector3, velocity: Vector3, cold
 end
 
 -- The parts that move by themselves: barrels that turn, slide back or feed, and lids.
-local function renderParts(entry: AimEntry, dt: number)
+-- Says whether any of them still does.
+local function renderParts(entry: AimEntry, dt: number): boolean
 	local ready = entry.model:GetAttribute(TurretContract.Attribute.Ready) == true
+	local isMoving, isFresh = false, entry.fresh
+	entry.fresh = false
 	if #entry.spinners > 0 then
 		local full = (SPIN_RATES[entry.profile.Tier] or SPIN_RATES[1]) * math.pi * 2
 		local wanted = if ready then full else 0
@@ -525,26 +559,44 @@ local function renderParts(entry: AimEntry, dt: number)
 		entry.spinRate += (wanted - entry.spinRate) * rate
 		if entry.spinRate > 0.05 then
 			entry.spin = (entry.spin + entry.spinRate * dt) % (math.pi * 2)
+			-- Side by side, they turn towards each other.
+			local one, other = CFrame.Angles(0, 0, entry.spin), CFrame.Angles(0, 0, -entry.spin)
 			for index, motor in entry.spinners do
-				-- Side by side, they turn towards each other.
-				motor.Transform =
-					CFrame.Angles(0, 0, if index % 2 == 0 then -entry.spin else entry.spin)
+				motor.Transform = if index % 2 == 0 then other else one
+			end
+		end
+		isMoving = ready or entry.spinRate > 0.05
+	end
+	if #entry.sliders > 0 and (isFresh or entry.slid ~= entry.recoil) then
+		entry.slid = entry.recoil
+		local slide = CFrame.new(0, 0, entry.recoil)
+		for _, motor in entry.sliders do
+			motor.Transform = slide
+		end
+	end
+	if #entry.drums > 0 then
+		local at = stepAngle(entry.drumAt, entry.drum, 1 - math.exp(-16 * dt))
+		if math.abs(at - entry.drumAt) > SETTLED then
+			isMoving = true
+			local turned = CFrame.Angles(0, 0, at)
+			for _, motor in entry.drums do
+				motor.Transform = turned
+			end
+		end
+		entry.drumAt = at
+	end
+	if #entry.hatches > 0 then
+		local change = ((if ready then 1 else 0) - entry.open) * (1 - math.exp(-7 * dt))
+		entry.open += change
+		if isFresh or math.abs(change) > SETTLED / 10 then
+			isMoving = true
+			local tipped = CFrame.Angles(0, 0, HATCH_ANGLE * entry.open)
+			for _, motor in entry.hatches do
+				motor.Transform = tipped
 			end
 		end
 	end
-	for _, motor in entry.sliders do
-		motor.Transform = CFrame.new(0, 0, entry.recoil)
-	end
-	for _, motor in entry.drums do
-		local _, _, at = motor.Transform:ToOrientation()
-		motor.Transform = CFrame.Angles(0, 0, stepAngle(at, entry.drum, 1 - math.exp(-16 * dt)))
-	end
-	if #entry.hatches > 0 then
-		entry.open += ((if ready then 1 else 0) - entry.open) * (1 - math.exp(-7 * dt))
-		for _, motor in entry.hatches do
-			motor.Transform = CFrame.Angles(0, 0, HATCH_ANGLE * entry.open)
-		end
-	end
+	return isMoving
 end
 
 function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
@@ -560,12 +612,16 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 	entry.recoil = if #entry.sliders > 0
 		then math.max(0, entry.recoil - (entry.recoil * 3 + 3) * dt)
 		else entry.recoil * math.exp(-13 * dt)
-	renderParts(entry, dt)
+	if entry.recoil < SETTLED_KICK then
+		entry.recoil = 0
+	end
+	local isMoving = renderParts(entry, dt) or entry.recoil > 0
 	if entry.shape.fixed then
 		entry.currentYaw, entry.currentPitch = 0, 0
 		entry.direction = entry.restDirection
 		entry.yawMotor.Transform = CFrame.identity
 		entry.pitchMotor.Transform = CFrame.identity
+		entry.asleep = not isMoving
 		return
 	end
 
@@ -588,6 +644,8 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 	if type(stunnedUntil) == "number" and stunnedUntil > workspace:GetServerTimeNow() then
 		local flat = horizontalUnit(entry.direction, entry.restDirection)
 		desired = (flat + Vector3.yAxis * math.tan(STUN_DROOP)).Unit
+		-- Nothing says when that is over.
+		isMoving = true
 	end
 	local alpha = 1 - math.exp(-8 * dt)
 	local blended = entry.direction:Lerp(desired, alpha)
@@ -605,6 +663,10 @@ function TurretEffectsController:_renderAim(entry: AimEntry, dt: number)
 	)
 	entry.currentYaw = stepAngle(entry.currentYaw, desiredYaw, alpha)
 	entry.currentPitch += (desiredPitch - entry.currentPitch) * alpha
+	entry.asleep = not isMoving
+		and (entry.direction - desired).Magnitude < SETTLED
+		and math.abs(math.sin((desiredYaw - entry.currentYaw) / 2)) < SETTLED
+		and math.abs(desiredPitch - entry.currentPitch) < SETTLED
 	entry.yawMotor.Transform = CFrame.Angles(0, entry.currentYaw, 0)
 	-- A barrel that slides takes the kick itself.
 	local slides = #entry.sliders > 0
@@ -705,6 +767,7 @@ function TurretEffectsController:_flash(
 	flash.part.CFrame = CFrame.lookAt(tip, tip + direction) * CFrame.new(0, 0, -size * 0.7)
 	flash.part.Transparency = 0.3
 	flash.part.Parent = workspace
+	flash.lit = true
 	flash.expiresAt = os.clock() + FLASH_SECONDS
 end
 
@@ -806,7 +869,9 @@ function TurretEffectsController:_fireBullet(volley: VolleyEntry)
 		elseif effect == "Minigun" then 0.45
 		elseif effect == "Flak" then 1.1
 		else 0.7
-	entry.part.Size = Vector3.new(width, width, 1)
+	entry.width = width
+	-- Drawn anew, as this may be one that was still on its way.
+	entry.length = 0
 	entry.part.Transparency = 0.05
 end
 
@@ -845,6 +910,7 @@ function TurretEffectsController:_renderTracer(entry: TracerEntry, now: number)
 	local back = math.max(0, front - TRACER_LENGTH)
 	if back >= entry.distance then
 		entry.active = false
+		entry.length = 0
 		entry.part.Parent = nil
 		if entry.bursts then
 			flakBurst(entry.origin + entry.direction * entry.distance)
@@ -873,9 +939,15 @@ function TurretEffectsController:_renderTracer(entry: TracerEntry, now: number)
 	front = math.min(math.max(front, 2), entry.distance)
 	local length = math.max(0.5, front - back)
 	local centre = entry.origin + entry.direction * (back + length / 2)
-	entry.part.Size = Vector3.new(entry.part.Size.X, entry.part.Size.Y, length)
 	entry.part.CFrame = CFrame.lookAt(centre, centre + entry.direction)
-	entry.part.Parent = workspace
+	if math.abs(length - entry.length) > 0.01 then
+		local isNew = entry.length == 0
+		entry.length = length
+		entry.part.Size = Vector3.new(entry.width, entry.width, length)
+		if isNew then
+			entry.part.Parent = workspace
+		end
+	end
 end
 
 function TurretEffectsController:_deactivateProjectile(entry: ProjectileEntry)
@@ -1110,12 +1182,26 @@ function TurretEffectsController:_render(now: number, dt: number)
 	end
 	-- One across the map is still seen to turn, but not every frame.
 	local camera = workspace.CurrentCamera
-	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	local view = if camera then InView.Of(camera) else nil
 	self._frameCount += 1
 	for _, entry in self._aimByModel do
+		if entry.asleep then
+			entry.wait = 0
+			continue
+		end
 		entry.wait += dt
-		local isFar = (entry.at - eye).Magnitude > FAR_AIM_DISTANCE
-		if not isFar or (self._frameCount + entry.turn) % FAR_AIM_FRAMES == 0 then
+		local every = 1
+		if view then
+			local offset = entry.at - view.eye
+			local distance = offset.Magnitude
+			every = if distance > FAR_AIM_DISTANCE
+				then FAR_AIM_FRAMES
+				elseif
+					distance > UNSEEN_AIM_DISTANCE and not InView.Sees(view, offset, GUN_REACH)
+				then UNSEEN_AIM_FRAMES
+				else 1
+		end
+		if (self._frameCount + entry.turn) % every == 0 then
 			self:_renderAim(entry, entry.wait)
 			entry.wait = 0
 		end
@@ -1127,7 +1213,8 @@ function TurretEffectsController:_render(now: number, dt: number)
 		end
 	end
 	for _, flash in self._flashes do
-		if flash.part.Parent and now >= flash.expiresAt then
+		if flash.lit and now >= flash.expiresAt then
+			flash.lit = false
 			flash.part.Parent = nil
 		end
 	end
@@ -1183,6 +1270,15 @@ function TurretEffectsController:Start()
 		self._connections,
 		CollectionService:GetInstanceRemovedSignal(TurretContract.Tag):Connect(function(instance)
 			self:_unregisterAim(instance)
+		end)
+	)
+	table.insert(
+		self._connections,
+		CollectionService:GetInstanceRemovedSignal(VehicleContract.Tag):Connect(function(vehicle)
+			local id = vehicle:GetAttribute(VehicleContract.Attribute.Id)
+			if type(id) == "string" then
+				ships[id] = nil
+			end
 		end)
 	)
 	self._remoteConnection = self._effectRemote.OnClientEvent:Connect(function(payload)
