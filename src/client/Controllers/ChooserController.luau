@@ -2,12 +2,14 @@
 
 -- What comes up on the pad that starts a game: vote for a map and a mode, pick a side, and then
 -- which kaiju to be or which city to command. One question at a time, one press each, and nothing is
--- sent until the last of them is answered.
+-- sent until the last of them is answered. Somebody's first game of a visit asks for the side alone,
+-- with the rest already set, and a button to change it (ChooserRules).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
+local ChooserRules = require(ReplicatedStorage.Shared.ChooserRules)
 local CityCards = require(script.Parent.Parent.CityCards)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
@@ -27,7 +29,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
 
-type Step = "Map" | "Mode" | "Side" | "Kaiju" | "City"
+type Step = ChooserRules.Step
 type Option = {
 	id: string,
 	name: string,
@@ -47,9 +49,8 @@ type Card = {
 	badge: TextLabel,
 }
 
--- The last question depends on the side.
-local STEPS = table.freeze({ "Map", "Mode", "Side", "Kaiju" }) :: { Step }
-local COMMANDER_STEPS = table.freeze({ "Map", "Mode", "Side", "City" }) :: { Step }
+-- There are never more questions than this.
+local MOST_STEPS = 4
 local TITLE = table.freeze({
 	Map = "WHERE SHALL WE PLAY?",
 	Mode = "HOW SHALL WE PLAY?",
@@ -75,6 +76,14 @@ local gui: ScreenGui? = nil
 local pad: any = nil
 local step: Step = "Map"
 local marked = 1
+-- Whether this player has been in a round on this visit. Until then only the side is
+-- asked, unless they press CHANGE, and BACK from the first question returns to that.
+local hasPlayed = false
+local isQuick = false
+local cameFromQuick = false
+-- They have picked a map themselves, so nobody else's votes decide it any more.
+local hasPickedMap = false
+local changeButton: UiKit.KeyButton? = nil
 local choice = {
 	map = MapRoster.Default.id,
 	mode = GameMode.Default.id,
@@ -247,6 +256,44 @@ local function options(): { Option }
 	return list
 end
 
+-- Every question for the side and the map picked so far.
+local function questions(): { Step }
+	local map = MapRoster.Get(choice.map)
+	return ChooserRules.Steps(choice.side, #map.kaiju, #CityCoreContract.CitiesOf(map.id))
+end
+
+-- The map and the mode for somebody who is not asked about them.
+local function suggest()
+	if hasPickedMap then
+		return
+	elseif joinable() then
+		choice.map, choice.mode = MapRoster.InPlay().id, GameMode.InPlay().id
+		return
+	end
+	local mapVotes, modeVotes = {}, {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player and LobbyContract.IsQueued(other) then
+			table.insert(mapVotes, other:GetAttribute(MapRoster.VoteAttribute))
+			table.insert(modeVotes, other:GetAttribute(GameMode.VoteAttribute))
+		end
+	end
+	local maps, modes = {}, {}
+	for _, map in MapRoster.Order do
+		if map.open then
+			table.insert(maps, map.id)
+		end
+	end
+	for _, mode in GameMode.Order do
+		table.insert(modes, mode.id)
+	end
+	choice.map = ChooserRules.Suggest(maps, mapVotes, function(id)
+		return MapRoster.IsReady(MapRoster.Get(id))
+	end, MapRoster.Default.id)
+	choice.mode = ChooserRules.Suggest(modes, modeVotes, function(id)
+		return id == GameMode.Default.id
+	end, GameMode.Default.id)
+end
+
 -- Starts on what this player picked last time.
 local function markRemembered()
 	local wanted = if step == "Map"
@@ -281,17 +328,37 @@ end
 local function finish()
 	Sfx.Play("Click")
 	if remote then
+		local isKaiju = choice.side == "Kaiju"
+		-- Whoever was not asked gets the map's own kaiju, or a city that nobody has.
+		local kaiju = MapRoster.KaijuOn(MapRoster.Get(choice.map), choice.kaiju)
 		remote:FireServer({
 			play = {
 				map = choice.map,
 				mode = choice.mode,
 				side = choice.side,
-				kaiju = if choice.side == "Kaiju" then choice.kaiju else nil,
-				city = if choice.side == "Commander" then choice.city else nil,
+				kaiju = if isKaiju then kaiju.id else nil,
+				city = if not isKaiju and choice.city ~= "" then choice.city else nil,
 			},
 		})
 	end
 	ChooserController.Close()
+end
+
+local function openQuick()
+	isQuick, cameFromQuick = true, false
+	choice.kaiju, choice.city = "", ""
+	suggest()
+	go("Side")
+end
+
+-- From there to the usual questions.
+local function changeSettings()
+	if not isQuick then
+		return
+	end
+	Sfx.Play("Click")
+	isQuick, cameFromQuick = false, true
+	go("Map")
 end
 
 local function pick(index: number)
@@ -306,21 +373,21 @@ local function pick(index: number)
 	end
 	if step == "Map" then
 		choice.map = option.id
-		Sfx.Play("Click")
-		go("Mode")
+		hasPickedMap = true
 	elseif step == "Mode" then
 		choice.mode = option.id
-		Sfx.Play("Click")
-		go("Side")
 	elseif step == "Side" then
 		choice.side = option.id
-		Sfx.Play("Click")
-		go(if option.id == "Kaiju" then "Kaiju" else "City")
 	elseif step == "City" then
 		choice.city = option.id
-		finish()
 	else
 		choice.kaiju = option.id
+	end
+	local after = if isQuick then nil else ChooserRules.After(questions(), step)
+	if after then
+		Sfx.Play("Click")
+		go(after)
+	else
 		finish()
 	end
 end
@@ -331,12 +398,20 @@ local function move(by: number)
 	render()
 end
 
+local function before(): Step?
+	return if isQuick then nil else ChooserRules.Before(questions(), step)
+end
+
 local function back()
-	if step == "Map" then
-		ChooserController.Close()
-	else
+	local previous = before()
+	if previous then
 		Sfx.Play("Click")
-		go(if step == "Mode" then "Map" elseif step == "Side" then "Mode" else "Side")
+		go(previous)
+	elseif cameFromQuick then
+		Sfx.Play("Click")
+		openQuick()
+	else
+		ChooserController.Close()
 	end
 end
 
@@ -461,7 +536,7 @@ local function build(): ScreenGui
 
 	-- Where you are: a claw mark for each question.
 	local marks = {} :: { ImageLabel }
-	for index = 1, #STEPS do
+	for index = 1, MOST_STEPS do
 		local mark = Look.Icon(panel, "Claw", 30, C.Bone)
 		mark.Position = UDim2.fromOffset(24 + (index - 1) * 36, 80)
 		marks[index] = mark
@@ -512,17 +587,34 @@ local function build(): ScreenGui
 	local hint =
 		UiKit.Label(panel, UDim2.new(0, 210, 1, -58), UDim2.new(1, -234, 0, 54), 20, C.Bone)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
+	-- Only there when the map and the mode have been set for you.
+	local change = UiKit.KeyButton(
+		panel,
+		"ChangeSettings",
+		"CHANGE",
+		Enum.KeyCode.C,
+		Enum.KeyCode.ButtonY,
+		C.Yellow,
+		changeSettings,
+		true
+	)
+	change.button.AnchorPoint = Vector2.new(1, 0)
+	change.button.Position = UDim2.new(1, -20, 1, -58)
+	change.button.Size = UDim2.fromOffset(190, 54)
+	change.button.Selectable = false
+	changeButton = change
 
 	render = function()
 		local shown = options()
 		title.Text = TITLE[step]
-		local steps = if step == "City" or (step ~= "Kaiju" and choice.side == "Commander")
-			then COMMANDER_STEPS
-			else STEPS
-		local reached = table.find(steps, step) or 1
+		local steps = questions()
+		local reached = table.find(steps, step) or #steps
 		for index, mark in marks do
+			mark.Visible = not isQuick and index <= #steps
 			mark.ImageColor3 = if index <= reached then C.Yellow else C.Slate
 		end
+		change.SetShown(isQuick)
+		hint.Size = UDim2.new(1, if isQuick then -438 else -234, 0, 54)
 		local touch = Buttons.Device() == "Touch"
 		for index, card in cards do
 			local option = shown[index]
@@ -547,8 +639,10 @@ local function build(): ScreenGui
 			card.name.TextColor3 = if on then C.Ink elseif option.open then option.accent else C.Ash
 			card.detail.TextColor3 = if on then C.Ink elseif option.open then C.Bone else C.Ash
 		end
-		previous.Text = if step == "Map" then "NOT NOW" else "BACK"
-		local words = HINT[step]
+		previous.Text = if before() or cameFromQuick then "BACK" else "NOT NOW"
+		local words = if isQuick
+			then `Map: {MapRoster.Get(choice.map).name}. Mode: {GameMode.Get(choice.mode).name}.`
+			else HINT[step]
 		if Buttons.Device() == "Gamepad" then
 			local name = Buttons.Name
 			local how = `LEFT STICK: move   {name(Enum.KeyCode.ButtonA)}: choose   {name(
@@ -573,7 +667,8 @@ function ChooserController.CanOpen(): boolean
 		and not PanelState.IsOpen()
 end
 
-function ChooserController.Open()
+-- `askAll` is for somebody who wants to change what is set, and not to start quickly.
+function ChooserController.Open(askAll: boolean?)
 	if not ChooserController.CanOpen() then
 		return
 	end
@@ -585,7 +680,12 @@ function ChooserController.Open()
 	choice.side = LobbyContract.SideOf(player)
 	choice.kaiju = kind.id
 	choice.city = tostring(player:GetAttribute(LobbyContract.Attribute.City) or "")
-	go("Map")
+	if hasPlayed or askAll then
+		isQuick, cameFromQuick = false, false
+		go("Map")
+	else
+		openQuick()
+	end
 	made.Enabled = true
 	PanelState.Set(PanelState.Attribute.Play, true)
 	if remote then
@@ -642,6 +742,10 @@ function ChooserController.Close()
 		return
 	end
 	made.Enabled = false
+	if changeButton then
+		-- It would go on listening for its key.
+		changeButton.SetShown(false)
+	end
 	PanelState.Set(PanelState.Attribute.Play, false)
 	if remote then
 		remote:FireServer({ choosing = false })
@@ -656,6 +760,14 @@ function ChooserController.Start(settingsRemote: RemoteEvent, roundController: a
 	remote = settingsRemote
 	rounds = roundController
 	player:SetAttribute(PanelState.Attribute.Play, false)
+	local function notePlaying()
+		if player:GetAttribute("RoundActive") == true and not PlayerRole.IsSpectator(player) then
+			hasPlayed = hasPlayed or PlayerRole.Get(player) ~= nil
+		end
+	end
+	player:GetAttributeChangedSignal("RoundActive"):Connect(notePlaying)
+	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(notePlaying)
+	notePlaying()
 	InputKind.Changed:Connect(function()
 		if ChooserController.IsOpen() then
 			render()
@@ -667,6 +779,9 @@ function ChooserController.Start(settingsRemote: RemoteEvent, roundController: a
 			task.wait(0.5)
 			if ChooserController.IsOpen() then
 				if PlayerRole.IsSpectator(player) then
+					if isQuick then
+						suggest()
+					end
 					render()
 				else
 					ChooserController.Close()
