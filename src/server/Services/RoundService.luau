@@ -9,6 +9,9 @@ local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
+local RunBook = require(script.Parent.RunBook)
+local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local TallyService = require(script.Parent.TallyService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VoteRules = require(ReplicatedStorage.Shared.VoteRules)
@@ -68,16 +71,20 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._winReason = nil :: string?
 	self._earlyEndReason = nil :: string?
 	self._earlyEndWinner = nil :: WinnerTeam?
+	-- Its kaiju walked out of it, so it was not played to the end.
+	self._isForfeit = false
 	self._kaijuUserId = nil :: number?
 	self._kaijuName = nil :: string?
 	self._isSoloAiCity = false
 	self._diceCandidates = {} :: { string }
 	self._assignedCities = {} :: { [string]: string }
 	self._tally = TallyService.new()
+	self._run = RunBook.new()
 	self._running = false
 	self._abandoned = false
 	self._starting = false
 	self._playerAddedConnection = nil :: RBXScriptConnection?
+	self._playerRemovingConnection = nil :: RBXScriptConnection?
 
 	return self
 end
@@ -136,6 +143,7 @@ function RoundService:_send(player: Player, snapshot: RoundSnapshot)
 		snapshot = table.clone(snapshot)
 		snapshot.card = self._tally:CardFor(player)
 		snapshot.stars = self._tally:StarsFor(player)
+		snapshot.run = self._run:ViewFor(player.UserId)
 	end
 	self._roundStateRemote:FireClient(player, snapshot)
 end
@@ -190,8 +198,41 @@ function RoundService:RecordBest(player: Player?, stat: string, value: number)
 	self._tally:Most(player, stat, value)
 end
 
+-- Whether they have been to the end of a round here before.
 function RoundService:HasPlayed(player: Player): boolean
-	return self._tally:HasPlayed(player)
+	return self._run:IsVeteran(player.UserId)
+end
+
+-- How many metres somebody flew, each time they have been sent flying.
+function RoundService:SetFlightCallback(onFlight: (player: Player, metres: number) -> ())
+	self._tally:SetFlightCallback(onFlight)
+end
+
+-- How many rounds of the run have been played (RunRules).
+function RoundService:GetRunDone(): number
+	return self._run:GetDone()
+end
+
+function RoundService:GetRoundNumber(): number
+	return self._roundNumber
+end
+
+-- The cards in the lobby read it off the players themselves.
+function RoundService:_shareRun()
+	for _, player in Players:GetPlayers() do
+		local id = player.UserId
+		local rival, own, theirs = self._run:RivalOf(id)
+		player:SetAttribute(RunRules.MarksAttribute, self._run:MarksOf(id))
+		player:SetAttribute(RunRules.VeteranAttribute, self._run:IsVeteran(id))
+		player:SetAttribute(RunRules.RivalAttribute, rival)
+		player:SetAttribute(RunRules.RivalWinsAttribute, if rival then `{own}:{theirs}` else nil)
+	end
+end
+
+-- Only for trying a late round in Studio (RunTest).
+function RoundService:PretendRun(done: number)
+	self._run:Pretend(done)
+	self:_shareRun()
 end
 
 function RoundService:RecordStructureCollapsed(player: Player?)
@@ -218,13 +259,14 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 	end
 end
 
-function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string)
+function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string, isForfeit: boolean?)
 	-- Characters load before the phase changes, and the kaiju can leave in between.
 	if (self._phase ~= "Active" and not self._starting) or self._earlyEndWinner ~= nil then
 		return
 	end
 	self._earlyEndWinner = winnerTeam
 	self._earlyEndReason = reason
+	self._isForfeit = isForfeit == true
 end
 
 function RoundService:_waitForMinimumPlayers(): boolean
@@ -362,6 +404,7 @@ function RoundService:_runCountdown(): boolean
 	self._winReason = nil
 	self._earlyEndWinner = nil
 	self._earlyEndReason = nil
+	self._isForfeit = false
 	self._stage = "Mobilization"
 	self._tally:Clear()
 
@@ -479,7 +522,20 @@ function RoundService:_settleTally()
 			standing += 1
 		end
 	end
-	self._tally:Settle(sides, standing, GameMode.IsRuin())
+	local winner: RoundTally.Side = if self._winnerTeam == "Kaiju" then "Kaiju" else "Commander"
+	self._tally:Settle(sides, standing, GameMode.IsRuin(), winner)
+	local byId, names = {} :: { [number]: RoundTally.Side }, {} :: { [number]: string }
+	for player, side in sides do
+		byId[player.UserId], names[player.UserId] = side, player.DisplayName
+	end
+	self._run:Finish({
+		sides = byId,
+		names = names,
+		winner = winner,
+		-- What it was is still on the board until everybody is back in the lobby.
+		counts = not self._isForfeit and RunRules.Counts(self._run:GetDone(), RoundTwist.Kind()),
+	})
+	self:_shareRun()
 end
 
 function RoundService:_runResults(): boolean
@@ -553,12 +609,20 @@ function RoundService:Start()
 	self._running = true
 	self._tally:Start()
 	self._playerAddedConnection = Players.PlayerAdded:Connect(function(player)
+		self._run:Join(player.UserId)
+		self:_shareRun()
 		self:_sendToPlayer(player)
+	end)
+	self._playerRemovingConnection = Players.PlayerRemoving:Connect(function(player)
+		self._run:Leave(player.UserId)
+		self:_shareRun()
 	end)
 
 	for _, player in Players:GetPlayers() do
+		self._run:Join(player.UserId)
 		self:_sendToPlayer(player)
 	end
+	self:_shareRun()
 
 	task.spawn(function()
 		self:_runLoop()
@@ -572,6 +636,10 @@ function RoundService:Stop()
 	if self._playerAddedConnection then
 		self._playerAddedConnection:Disconnect()
 		self._playerAddedConnection = nil
+	end
+	if self._playerRemovingConnection then
+		self._playerRemovingConnection:Disconnect()
+		self._playerRemovingConnection = nil
 	end
 end
 

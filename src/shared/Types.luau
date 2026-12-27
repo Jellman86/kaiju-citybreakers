@@ -1,6 +1,7 @@
 --!strict
 
 local RoundTally = require(script.Parent.RoundTally)
+local RunRules = require(script.Parent.RunRules)
 local VoteRules = require(script.Parent.VoteRules)
 
 export type RoundPhase = "Waiting" | "Countdown" | "Active" | "Results"
@@ -80,13 +81,22 @@ export type RoundSnapshot = {
 	-- was the best of each side.
 	card: RoundTally.Card?,
 	stars: RoundTally.Stars?,
+	-- And how far the run is with it, and what comes next.
+	run: RunRules.View?,
 	-- Something to add under the result.
 	notice: string?,
 }
 
 export type PlayerSettingsPayload = {
 	-- What somebody chose in the lobby, or that they would rather stay there.
-	play: { map: string?, mode: string?, side: string, kaiju: string?, city: string? }?,
+	play: {
+		map: string?,
+		mode: string?,
+		side: string,
+		kaiju: string?,
+		city: string?,
+		swap: boolean?,
+	}?,
 	-- What they have just voted for, while they are still answering the rest.
 	vote: { map: string?, mode: string? }?,
 	sitOut: boolean?,

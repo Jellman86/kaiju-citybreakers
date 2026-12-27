@@ -31,6 +31,8 @@ function TallyService.new()
 		_players = 0,
 		-- By player, and then by side: a good kaiju is not measured against their own guns.
 		_bests = {} :: { [number]: { [Side]: Counts } },
+		-- Told how many metres each of them flew, once they are down.
+		_onFlight = nil :: ((player: Player, metres: number) -> ())?,
 		_connections = {} :: { RBXScriptConnection },
 	}, TallyService)
 end
@@ -74,7 +76,12 @@ end
 
 -- The round is decided. Works out everybody's card, and what they have to beat next time.
 -- `sides` has whoever played to the end and is still here.
-function TallyService:Settle(sides: { [Player]: Side }, standing: number, isRuin: boolean)
+function TallyService:Settle(
+	sides: { [Player]: Side },
+	standing: number,
+	isRuin: boolean,
+	winner: Side?
+)
 	if not self._open then
 		return
 	end
@@ -91,7 +98,7 @@ function TallyService:Settle(sides: { [Player]: Side }, standing: number, isRuin
 			bests = {}
 			self._bests[player.UserId] = bests
 		end
-		local card = RoundTally.Card(side, counts, bests[side], isRuin)
+		local card = RoundTally.Card(side, counts, bests[side], isRuin, side == winner)
 		bests[side] = RoundTally.Bests(side, counts, bests[side])
 		self._cards[player.UserId] = card
 		self._players += 1
@@ -110,11 +117,6 @@ function TallyService:Settle(sides: { [Player]: Side }, standing: number, isRuin
 	self._stars = if self._players > 0 then stars else nil
 end
 
--- Whether they have been to the end of a round here before.
-function TallyService:HasPlayed(player: Player): boolean
-	return self._bests[player.UserId] ~= nil
-end
-
 function TallyService:CardFor(player: Player): RoundTally.Card?
 	return self._cards[player.UserId]
 end
@@ -123,6 +125,10 @@ end
 -- was only watching still wants to know who it was.
 function TallyService:StarsFor(player: Player): RoundTally.Stars?
 	return if self._players > 1 or not self._cards[player.UserId] then self._stars else nil
+end
+
+function TallyService:SetFlightCallback(onFlight: (player: Player, metres: number) -> ())
+	self._onFlight = onFlight
 end
 
 -- Sent flying: one more for the kaiju, and as far as it goes for whoever is in the air.
@@ -138,17 +144,21 @@ function TallyService:_follow(player: Player, character: Model)
 			self:Count(other, "Flung")
 		end
 	end
-	local startedAt = os.clock()
+	local startedAt, furthest = os.clock(), 0
 	while self._open and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
 		local middle = BodyThrow.Middle(character)
 		if not middle or not character.Parent then
-			return
+			break
 		end
-		self:Most(player, "Furthest", LaunchRules.Distance(from, middle.Position))
+		furthest = math.max(furthest, LaunchRules.Distance(from, middle.Position))
+		self:Most(player, "Furthest", furthest)
 		if character:GetAttribute(LaunchRules.GoneAttribute) then
-			return
+			break
 		end
 		task.wait(LOOK_SECONDS)
+	end
+	if self._open and self._onFlight then
+		self._onFlight(player, furthest)
 	end
 end
 

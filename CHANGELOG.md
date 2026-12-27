@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **A run of five rounds with a finale.** An ordinary round, two with a surprise, a DOUBLE TWIST and then THE BIG ONE, with every surprise that fits the map. Five discs in the lobby and on the results show how far you are, which you won and what comes next.
+- **Three new surprises.** LOW GRAVITY: everybody jumps over houses and on to roofs. MEGA FLING: whoever is knocked out flies twice as far, for a point a metre. GIANT CARS: every car the kaiju picks up is huge and lands like it.
+- **SWAP SIDES, and a score between two players.** After a round between two, the first button changes places and a strip shows who has won how often, and as what. With more players everybody's wins are there, and alone there is a button to play the other side.
+- **Winners get a winner's title** (CITY SAVER, CITY SMASHER), and the line on how near it was is about you: what was left of your core, or of your health.
 - **Treasures.** Two places on every map hold something nobody can get any other way, for whoever is there first. Commanders win a rail gun that shoots through buildings, a storm trident, an alien ray gun, or a robot friend that flies along and fires for them. The kaiju wins fists that explode, stone skin, a star heart or a giant for its pack.
 - **Six new places to find, each lit in its own way:** a crashed plane with a camp round its fire and a fallen war machine on Storm Island, a sunken temple and the bones of something enormous in The Deep, and on The Moon a broken alien ship and a nest of pods with aliens asleep in them. The three wild places of each map have light, mist and drifting specks of their own too.
 - **Climb the kaiju.** Fly up behind it, grab its back and hang on: every shot from there counts double, until your grip goes or it throws you off with a jump or a big attack.

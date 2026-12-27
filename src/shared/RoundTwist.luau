@@ -1,13 +1,17 @@
 --!strict
 
--- One thing that is different about this round, so that no two feel the same. Everybody is
--- told in the lobby, while they wait. A first round has none: there is enough to learn.
+-- What is different about this round, so that no two feel the same. Everybody is told in the
+-- lobby, while they wait. How many there are at once is up to the run (RunRules): none in a
+-- first round, as there is enough to learn, then one, two, and in the last all that fit.
 --
--- Which one it is, is an attribute that only the server writes. Whoever does something
--- another way because of it asks `Is`, or `Gives` for a power that all kaiju have.
+-- Which ones, is an attribute that only the server writes. Whoever does something another
+-- way because of one asks `Is`, or `Gives` for a power that all kaiju have. Where two of
+-- them pull at the same number, the sum is in here and nowhere else.
 -- Every number in here is provisional.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+-- As in RunRules.
+export type Kind = "WarmUp" | "One" | "Double" | "Big"
 export type Twist = {
 	id: string,
 	title: string,
@@ -21,13 +25,16 @@ export type Twist = {
 	maps: { string }?,
 	-- A power of an evolved kaiju (KaijuGrowth) that comes with it, for nothing.
 	gives: string?,
+	-- It helps the kaiju more than it helps the commanders. Never two of those in a pair.
+	helpsKaiju: boolean?,
+	-- Never in a pair with this one, which would undo it.
+	clash: string?,
 }
 export type Draw = {
 	map: string,
-	-- How many are playing, and how many of them have been to the end of a round before.
-	players: number,
-	veterans: number,
-	last: string?,
+	kind: Kind,
+	-- Those of the round there has just been.
+	last: { string },
 	-- How often each has come up here.
 	drawn: { [string]: number },
 	-- One of this many, by chance.
@@ -36,7 +43,9 @@ export type Draw = {
 
 local RoundTwist = {}
 
+-- The ids with commas between them, and the kind of round it is.
 local IN_PLAY = "TwistInPlay"
+local KIND = "TwistKind"
 -- For tests that count every blow, and for turning all of this off in a hurry.
 RoundTwist.OffAttribute = "TwistsOff"
 
@@ -46,6 +55,9 @@ RoundTwist.Gold = "gold"
 RoundTwist.Pack = "pack"
 RoundTwist.Boom = "boom"
 RoundTwist.HeadStart = "headstart"
+RoundTwist.LowGravity = "lowgravity"
+RoundTwist.MegaFling = "megafling"
+RoundTwist.GiantCars = "giantcars"
 
 local rgb = Color3.fromRGB
 RoundTwist.Order = table.freeze({
@@ -58,6 +70,7 @@ RoundTwist.Order = table.freeze({
 		accent = rgb(150, 160, 255),
 		-- It is always dark at the bottom of the sea, and the moon has no night.
 		maps = table.freeze({ "island" }) :: { string },
+		helpsKaiju = true,
 	}),
 	table.freeze({
 		id = RoundTwist.Meteors,
@@ -85,6 +98,7 @@ RoundTwist.Order = table.freeze({
 		icon = "Pack",
 		accent = rgb(140, 214, 74),
 		gives = "jug_pack",
+		helpsKaiju = true,
 	}),
 	table.freeze({
 		id = RoundTwist.Boom,
@@ -94,6 +108,7 @@ RoundTwist.Order = table.freeze({
 		icon = "Fire",
 		accent = rgb(255, 74, 52),
 		gives = "siege_chain",
+		helpsKaiju = true,
 	}),
 	table.freeze({
 		id = RoundTwist.HeadStart,
@@ -102,12 +117,44 @@ RoundTwist.Order = table.freeze({
 		commander = "You start with 250 more points. The kaiju starts stronger too!",
 		icon = "Evolve",
 		accent = rgb(196, 120, 255),
+		helpsKaiju = true,
+	}),
+	table.freeze({
+		id = RoundTwist.LowGravity,
+		title = "LOW GRAVITY",
+		kaiju = "You weigh almost nothing. Jump right over the houses!",
+		commander = "You weigh almost nothing. Jump up onto the roofs!",
+		icon = "Jump",
+		accent = rgb(110, 220, 230),
+		-- The moon is like that anyway, and in the sea everybody floats already.
+		maps = table.freeze({ "island" }) :: { string },
+		clash = RoundTwist.MegaFling,
+	}),
+	table.freeze({
+		id = RoundTwist.MegaFling,
+		title = "MEGA FLING",
+		kaiju = "Commanders you knock out fly twice as far!",
+		commander = "Knocked out? You fly twice as far. 1 point for each metre!",
+		icon = "Throw",
+		accent = rgb(255, 130, 190),
+		-- On the moon a body flies out of sight without any help.
+		maps = table.freeze({ "island", "deep" }) :: { string },
+		clash = RoundTwist.LowGravity,
+	}),
+	table.freeze({
+		id = RoundTwist.GiantCars,
+		title = "GIANT CARS",
+		kaiju = "Every car you pick up turns giant. Throw it at them!",
+		commander = "The cars it throws are giant. Do not stand still!",
+		icon = "Car",
+		accent = rgb(255, 170, 60),
+		helpsKaiju = true,
 	}),
 }) :: { Twist }
 
--- NIGHT RAID: how far away a kaiju is seen, as a share of the usual.
+-- NIGHT RAID: how far away a kaiju is seen, as a share of the usual (Sight).
 RoundTwist.NightSight = 0.55
--- HEAD START: what each commander gets on top.
+-- HEAD START: what each commander gets on top (ExtraPoints).
 RoundTwist.StartPoints = 250
 -- METEOR SHOWER. Studs from whoever a rock is meant for, and how far it stays from a core
 -- or a power station, which are for the kaiju to break and nothing else.
@@ -127,6 +174,29 @@ RoundTwist.Rock = table.freeze({
 	-- How long one lies there glowing.
 	restSeconds = 45,
 })
+-- LOW GRAVITY pulls as hard as the moon does (MoonRules.Gravity).
+RoundTwist.LightGravity = 65
+-- MEGA FLING: so many times as fast is this much squared as far. What a flight pays, by the
+-- metre and at the most.
+RoundTwist.FlingSpeed = 1.45
+RoundTwist.FlightPoints = 1
+RoundTwist.FlightPointsMost = 250
+-- GIANT CARS: how much bigger one is drawn, and what it does as so many times the usual.
+RoundTwist.GiantCar = table.freeze({ size = 2.4, splash = 2, damage = 1.4, structures = 6 })
+-- THE BIG ONE. Most of the surprises suit the kaiju: it starts evolved, with a double pack
+-- and buildings that explode. So commanders start with more, see further in the dark than on
+-- an ordinary night, and have a little less kaiju to bring down.
+RoundTwist.BigOne = table.freeze({
+	startPoints = 500,
+	nightSight = 0.75,
+	kaijuHealth = 0.85,
+	-- So that an iPad keeps up: young out at once, and fewer rocks, further apart.
+	mostYoung = 14,
+	rocksAtOnce = 4,
+	rockSeconds = 24,
+})
+-- Buildings that may go off in one second: any number with one surprise, then fewer.
+RoundTwist.BlastsASecond = table.freeze({ Double = 5, Big = 3 }) :: { [string]: number }
 
 function RoundTwist.Get(id: any): Twist?
 	for _, twist in RoundTwist.Order do
@@ -141,18 +211,30 @@ local function fits(twist: Twist, map: string): boolean
 	return twist.maps == nil or table.find(twist.maps, map) ~= nil
 end
 
--- What the next round gets. One of those that have come up least, so a few rounds in a
--- row show all of them, and never the one there has just been.
-function RoundTwist.Draw(draw: Draw): Twist?
-	-- Somebody who plays with friends who know the game can do with a surprise. A crowd of
-	-- newcomers cannot.
-	if draw.veterans <= 0 or draw.veterans * 2 < draw.players then
-		return nil
+-- Whether these two can be the pair of a DOUBLE TWIST.
+function RoundTwist.GoTogether(a: Twist, b: Twist): boolean
+	return a.id ~= b.id
+		and a.clash ~= b.id
+		and b.clash ~= a.id
+		and not (a.helpsKaiju == true and b.helpsKaiju == true)
+end
+
+function RoundTwist.AllOn(map: string): { Twist }
+	local all = {} :: { Twist }
+	for _, twist in RoundTwist.Order do
+		if fits(twist, map) then
+			table.insert(all, twist)
+		end
 	end
+	return all
+end
+
+-- One of those that have come up least, out of whichever pass.
+local function leastDrawn(draw: Draw, passes: (Twist) -> boolean): Twist?
 	local fresh = {} :: { Twist }
 	local fewest = math.huge
-	for _, twist in RoundTwist.Order do
-		if twist.id == draw.last or not fits(twist, draw.map) then
+	for _, twist in RoundTwist.AllOn(draw.map) do
+		if not passes(twist) then
 			continue
 		end
 		local times = draw.drawn[twist.id] or 0
@@ -167,22 +249,76 @@ function RoundTwist.Draw(draw: Draw): Twist?
 	return if #fresh > 0 then fresh[draw.pick(#fresh)] else nil
 end
 
+-- What the next round gets. A few rounds in a row show all of them, and never one of those
+-- there have just been, unless nothing else would do.
+function RoundTwist.Draw(draw: Draw): { Twist }
+	if draw.kind == "WarmUp" then
+		return {}
+	elseif draw.kind == "Big" then
+		return RoundTwist.AllOn(draw.map)
+	end
+	local function isNew(twist: Twist): boolean
+		return table.find(draw.last, twist.id) == nil
+	end
+	local first = leastDrawn(draw, isNew)
+	if not first then
+		return {}
+	elseif draw.kind == "One" then
+		return { first }
+	end
+	local second = leastDrawn(draw, function(twist)
+		return isNew(twist) and RoundTwist.GoTogether(first, twist)
+	end) or leastDrawn(draw, function(twist)
+		return RoundTwist.GoTogether(first, twist)
+	end)
+	return if second then { first, second } else { first }
+end
+
+-- Asked many times a second, and it hardly ever changes.
+local readFrom: any = nil
+local inPlay = {} :: { Twist }
+
 -- What is different about this round, or the one about to start.
-function RoundTwist.InPlay(): Twist?
-	return RoundTwist.Get(ReplicatedStorage:GetAttribute(IN_PLAY))
+function RoundTwist.InPlay(): { Twist }
+	local list = ReplicatedStorage:GetAttribute(IN_PLAY)
+	if list ~= readFrom then
+		readFrom = list
+		inPlay = {}
+		for _, id in if type(list) == "string" then string.split(list, ",") else {} do
+			local twist = RoundTwist.Get(id)
+			if twist then
+				table.insert(inPlay, twist)
+			end
+		end
+	end
+	return inPlay
+end
+
+function RoundTwist.Kind(): Kind
+	return ReplicatedStorage:GetAttribute(KIND) or "WarmUp"
 end
 
 -- Only the server says so.
-function RoundTwist.SetInPlay(twist: Twist?)
-	ReplicatedStorage:SetAttribute(IN_PLAY, if twist then twist.id else nil)
-end
-
-function RoundTwist.Observe(changed: () -> ()): RBXScriptConnection
-	return ReplicatedStorage:GetAttributeChangedSignal(IN_PLAY):Connect(changed)
+function RoundTwist.SetInPlay(twists: { Twist }, kind: Kind)
+	local ids = {} :: { string }
+	for _, twist in twists do
+		table.insert(ids, twist.id)
+	end
+	ReplicatedStorage:SetAttribute(KIND, if kind == "WarmUp" then nil else kind)
+	ReplicatedStorage:SetAttribute(IN_PLAY, if #ids > 0 then table.concat(ids, ",") else nil)
 end
 
 function RoundTwist.Is(id: string): boolean
-	return ReplicatedStorage:GetAttribute(IN_PLAY) == id
+	for _, twist in RoundTwist.InPlay() do
+		if twist.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+local function isBig(): boolean
+	return RoundTwist.Kind() == "Big"
 end
 
 -- So many times what the kaiju eats, and what a commander is paid.
@@ -194,10 +330,85 @@ function RoundTwist.PointTimes(): number
 	return if RoundTwist.Is(RoundTwist.Gold) then 2 else 1
 end
 
+-- Something that pays double by itself. Everything is paid through PointTimes too, and
+-- together they come to three times as much and not to four.
+local function doubled(id: string): number
+	return if not RoundTwist.Is(id) then 1 elseif RoundTwist.Is(RoundTwist.Gold) then 1.5 else 2
+end
+
+function RoundTwist.HitTimes(): number
+	return doubled(RoundTwist.Boom)
+end
+
+function RoundTwist.PackPointTimes(): number
+	return doubled(RoundTwist.Pack)
+end
+
+-- HEAD START: what each commander gets on top.
+function RoundTwist.ExtraPoints(): number
+	return if isBig() then RoundTwist.BigOne.startPoints else RoundTwist.StartPoints
+end
+
+-- How far away a kaiju is seen, as a share of the usual.
+function RoundTwist.Sight(): number
+	if not RoundTwist.Is(RoundTwist.Night) then
+		return 1
+	end
+	return if isBig() then RoundTwist.BigOne.nightSight else RoundTwist.NightSight
+end
+
+function RoundTwist.KaijuHealth(): number
+	return if isBig() then RoundTwist.BigOne.kaijuHealth else 1
+end
+
+-- How hard the ground pulls, on a map where it usually pulls this hard.
+function RoundTwist.Gravity(usual: number): number
+	return if RoundTwist.Is(RoundTwist.LowGravity)
+		then math.min(usual, RoundTwist.LightGravity)
+		else usual
+end
+
+-- How much faster a knocked-out body is sent off. With nothing pulling it down it goes
+-- three times as far already.
+function RoundTwist.FlingTimes(): number
+	return if RoundTwist.Is(RoundTwist.MegaFling) and not RoundTwist.Is(RoundTwist.LowGravity)
+		then RoundTwist.FlingSpeed
+		else 1
+end
+
+-- What a flight of so many metres pays whoever made it.
+function RoundTwist.FlightPay(metres: number): number
+	return if RoundTwist.Is(RoundTwist.MegaFling)
+		then math.min(math.floor(metres) * RoundTwist.FlightPoints, RoundTwist.FlightPointsMost)
+		else 0
+end
+
+-- How many young may be about at once.
+function RoundTwist.MostYoung(): number
+	return if isBig() then RoundTwist.BigOne.mostYoung else math.huge
+end
+
+-- Seconds between two rocks, and how many may lie about.
+function RoundTwist.RockPace(): (number, number)
+	if isBig() then
+		return RoundTwist.BigOne.rockSeconds, RoundTwist.BigOne.rocksAtOnce
+	end
+	return RoundTwist.Rock.everySeconds, RoundTwist.Rock.mostAtOnce
+end
+
+-- How many buildings may go off in one second.
+function RoundTwist.MostBlasts(): number
+	return RoundTwist.BlastsASecond[RoundTwist.Kind()] or math.huge
+end
+
 -- Whether every kaiju has this power for now, evolved or not.
 function RoundTwist.Gives(growth: string): boolean
-	local twist = RoundTwist.InPlay()
-	return twist ~= nil and twist.gives == growth
+	for _, twist in RoundTwist.InPlay() do
+		if twist.gives == growth then
+			return true
+		end
+	end
+	return false
 end
 
 return table.freeze(RoundTwist)

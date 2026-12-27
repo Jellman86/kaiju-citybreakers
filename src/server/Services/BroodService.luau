@@ -211,7 +211,8 @@ function BroodService:Call(player: Player?): string?
 	end
 	local kindId = KaijuRoster.Of(kaiju).id
 	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju), leads)
-	local spots = self:_spotsRound(root, #pack)
+	local room = RoundTwist.MostYoung() - self:GetAliveCount()
+	local spots = self:_spotsRound(root, math.min(#pack, room))
 	if #spots == 0 then
 		return "no_room"
 	end
@@ -424,10 +425,7 @@ function BroodService:Damage(id: string, amount: number, attacker: Player?): boo
 	record.health -= amount
 	record.model:SetAttribute(EnemyContract.Attribute.Health, math.max(0, record.health))
 	if record.health <= 0 then
-		self._economyService:AwardPoints(
-			attacker,
-			record.mob.points * (if RoundTwist.Is(RoundTwist.Pack) then 2 else 1)
-		)
+		self._economyService:AwardPoints(attacker, record.mob.points * RoundTwist.PackPointTimes())
 		self:_remove(record, "Defeated")
 		self:_scatterPieces(record)
 	end

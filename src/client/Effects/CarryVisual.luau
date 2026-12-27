@@ -24,6 +24,7 @@ local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LumpVisual = require(script.Parent.LumpVisual)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
@@ -32,6 +33,10 @@ local CarryVisual = {}
 -- Larger than life once it is off the ground: its fist is twice as long as a car, and
 -- a car no bigger than its knuckles is lost up there.
 local IN_HAND = 1.75
+-- Or much larger, in a round of GIANT CARS.
+local function inHand(): number
+	return IN_HAND * (if RoundTwist.Is(RoundTwist.GiantCars) then RoundTwist.GiantCar.size else 1)
+end
 -- Out of the hands and on to the curve it flies along.
 local RELEASE_SECONDS = 0.12
 local WRECK_SECONDS = 7
@@ -128,6 +133,7 @@ function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
 		area = Vector3.new(8, 1, 8),
 		opacity = 0.5,
 	})
+	local grown = inHand()
 	local startedAt = os.clock()
 	local step = RunService.PreRender:Connect(function()
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -141,8 +147,8 @@ function CarryVisual.Lift(character: Model, kind: string, from: CFrame)
 		alpha = alpha * alpha * (3 - 2 * alpha)
 		local sway =
 			CFrame.Angles(math.sin(elapsed * 2.6) * 0.05, 0, math.cos(elapsed * 2.1) * 0.05)
-		local wanted = Fist.Rest(character, root, size.Y * IN_HAND) * sway
-		part.Size = size * (1 + (IN_HAND - 1) * alpha)
+		local wanted = Fist.Rest(character, root, size.Y * grown) * sway
+		part.Size = size * (1 + (grown - 1) * alpha)
 		-- Out and round the body instead of through it.
 		local swing = Vector3.new(0, math.sin(alpha * math.pi) * 6, 0)
 		part.CFrame = start:Lerp(wanted, alpha) + swing
@@ -273,9 +279,12 @@ function CarryVisual.Throw(
 	local strength = if KaijuGrowth.Has(character, KaijuGrowth.Arm)
 		then KaijuGrowth.StrongArm.splash
 		else 1
+	if RoundTwist.Is(RoundTwist.GiantCars) then
+		strength = RoundTwist.GiantCar.splash
+	end
 	local part = if carried
 		then carried.part
-		else PropKit.Clone(kind, CarryRules.ScaleOf(kind) * IN_HAND)
+		else PropKit.Clone(kind, CarryRules.ScaleOf(kind) * inHand())
 	Sfx.Play("Hurl", origin)
 	if not part then
 		return

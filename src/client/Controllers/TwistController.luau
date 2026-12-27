@@ -2,7 +2,7 @@
 
 -- Says what is different about this round (RoundTwist), large and once, as soon as the
 -- player can see the battle. In the lobby the card by the pad has said it already
--- (QueueController).
+-- (QueueController). With more than one, they come one after another.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -13,6 +13,7 @@ local MeteorStreaks = require(script.Parent.Parent.Effects.MeteorStreaks)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
+local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UiKit = require(script.Parent.Parent.UiKit)
 
@@ -23,15 +24,19 @@ local WIDTH = 760
 -- After the view has settled on the player.
 local AFTER_SECONDS = 0.5
 local SHOWN_SECONDS = 4.5
+-- The name of the round first, and then two with a sentence each, or all of them in a row
+-- like drumbeats: nobody reads nine sentences while a kaiju is waking.
+local NAME_SECONDS, PAIR_SECONDS, BEAT_SECONDS, LAST_SECONDS = 1.6, 3, 0.55, 1.4
 local LEAVE_SECONDS = 0.3
 -- A scene is over by then, or something has gone wrong with it.
 local PATIENCE_SECONDS = 12
 
 local TwistController = {}
 
+type Stamp = { title: string, line: string?, icon: string, accent: Color3, seconds: number }
 type Card = { gui: ScreenGui, holder: Frame, words: TextLabel }
 
-local function build(twist: RoundTwist.Twist, line: string): Card
+local function build(stamp: Stamp): Card
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TwistHud"
 	gui.ResetOnSpawn = false
@@ -46,7 +51,7 @@ local function build(twist: RoundTwist.Twist, line: string): Card
 	holder.Parent = gui
 	HudScale.Attach(holder, 0.6)
 
-	local scratches = Look.Shape(holder, "Scratches", twist.accent)
+	local scratches = Look.Shape(holder, "Scratches", stamp.accent)
 	scratches.Size = UDim2.fromOffset(WIDTH, 122)
 	-- As wide as the picture and the words are together, in any language.
 	local heading = Instance.new("Frame")
@@ -66,7 +71,7 @@ local function build(twist: RoundTwist.Twist, line: string): Card
 	row.Parent = heading
 	local badge = Look.Shape(heading, "Disc", C.White)
 	badge.Size = UDim2.fromOffset(92, 92)
-	local icon = Look.Icon(badge, twist.icon, 60, twist.accent)
+	local icon = Look.Icon(badge, stamp.icon, 60, stamp.accent)
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	local words =
@@ -74,29 +79,64 @@ local function build(twist: RoundTwist.Twist, line: string): Card
 	words.AutomaticSize = Enum.AutomaticSize.X
 	words.LayoutOrder = 2
 	words.TextWrapped = false
-	words.Text = twist.title
+	words.Text = stamp.title
 	Look.Outline(words, 6)
 
-	local note = UiKit.Label(
-		holder,
-		UDim2.new(0.5, 0, 0, 122),
-		UDim2.fromOffset(0, 40),
-		22,
-		C.Bone,
-		Face.Body
-	)
-	note.AnchorPoint = Vector2.new(0.5, 0)
-	note.AutomaticSize = Enum.AutomaticSize.X
-	note.TextWrapped = false
-	note.Text = line
-	note.ZIndex = 2
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 26)
-	padding.PaddingRight = UDim.new(0, 26)
-	padding.Parent = note
-	Look.Dress(note, "Ink")
+	local line = stamp.line
+	if line then
+		local note = UiKit.Label(
+			holder,
+			UDim2.new(0.5, 0, 0, 122),
+			UDim2.fromOffset(0, 40),
+			22,
+			C.Bone,
+			Face.Body
+		)
+		note.AnchorPoint = Vector2.new(0.5, 0)
+		note.AutomaticSize = Enum.AutomaticSize.X
+		note.TextWrapped = false
+		note.Text = line
+		note.ZIndex = 2
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 26)
+		padding.PaddingRight = UDim.new(0, 26)
+		padding.Parent = note
+		Look.Dress(note, "Ink")
+	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return { gui = gui, holder = holder, words = words }
+end
+
+-- Everything to be said about this round, in order.
+local function stampsOf(twists: { RoundTwist.Twist }): { Stamp }
+	local kind = RoundTwist.Kind()
+	local isKaiju = PlayerRole.IsKaiju(player)
+	local stamps = {} :: { Stamp }
+	if #twists > 1 then
+		local look = RunRules.Kinds[kind]
+		table.insert(stamps, {
+			title = look.title,
+			line = look.say,
+			icon = if kind == "Big" then "Boom" else "Star",
+			accent = C.Yellow,
+			seconds = NAME_SECONDS,
+		})
+	end
+	local isBig = kind == "Big"
+	for index, twist in twists do
+		table.insert(stamps, {
+			title = twist.title,
+			line = if isBig then nil elseif isKaiju then twist.kaiju else twist.commander,
+			icon = twist.icon,
+			accent = twist.accent,
+			seconds = if #twists == 1
+				then SHOWN_SECONDS
+				elseif not isBig then PAIR_SECONDS
+				elseif index == #twists then LAST_SECONDS
+				else BEAT_SECONDS,
+		})
+	end
+	return stamps
 end
 
 function TwistController.Start(roundController: any)
@@ -113,8 +153,8 @@ function TwistController.Start(roundController: any)
 	local function announce()
 		clear()
 		local mine = run
-		local twist = RoundTwist.InPlay()
-		if not twist then
+		local twists = RoundTwist.InPlay()
+		if #twists == 0 then
 			return
 		end
 		task.wait(AFTER_SECONDS)
@@ -129,14 +169,22 @@ function TwistController.Start(roundController: any)
 		if mine ~= run or PlayerRole.IsSpectator(player) then
 			return
 		end
-		local card =
-			build(twist, if PlayerRole.IsKaiju(player) then twist.kaiju else twist.commander)
-		shown = card
 		player:SetAttribute(PanelState.Stamp, true)
-		Look.Pop(card.words, 1.9, 0.3)
-		Sfx.Play("Capture", nil, 0.7)
-		task.wait(SHOWN_SECONDS)
-		if mine ~= run then
+		local card: Card? = nil
+		for _, stamp in stampsOf(twists) do
+			if card then
+				card.gui:Destroy()
+			end
+			card = build(stamp)
+			shown = card
+			Look.Pop(card.words, 1.9, math.min(0.3, stamp.seconds * 0.5))
+			Sfx.Play("Capture", nil, 0.7)
+			task.wait(stamp.seconds)
+			if mine ~= run then
+				return
+			end
+		end
+		if not card then
 			return
 		end
 		-- Up and away, to where the clock is.

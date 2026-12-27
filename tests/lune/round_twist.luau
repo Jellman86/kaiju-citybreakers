@@ -1,7 +1,7 @@
 --!strict
 
--- The one thing that is different about a round: not in a first one, never the same twice
--- running, all of them in turn, and never where it makes no sense.
+-- What is different about a round: nothing in a first one, never the same twice running, all
+-- of them in turn, pairs that go together, and never one where it makes no sense.
 -- Run via: lune run tests/lune/round_twist.luau
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -55,12 +55,13 @@ local function dice(seed: number): (count: number) -> number
 	end
 end
 
-local function draw(changes: { [string]: any }): any
+local MAPS = { "island", "deep", "moon" }
+
+local function draw(changes: { [string]: any }): { any }
 	local whole = {
 		map = "island",
-		players = 1,
-		veterans = 1,
-		last = nil,
+		kind = "One",
+		last = {},
 		drawn = {},
 		pick = dice(3),
 	} :: { [string]: any }
@@ -70,64 +71,140 @@ local function draw(changes: { [string]: any }): any
 	return Twists.Draw(whole)
 end
 
-test("somebody's first round is an ordinary one", function()
-	assert(draw({ veterans = 0 }) == nil)
-	assert(draw({ players = 5, veterans = 0 }) == nil)
-end)
+local function has(twists: { any }, id: string): boolean
+	for _, twist in twists do
+		if twist.id == id then
+			return true
+		end
+	end
+	return false
+end
 
-test("a crowd of newcomers is spared, one new friend is not", function()
-	assert(draw({ players = 5, veterans = 2 }) == nil)
-	assert(draw({ players = 2, veterans = 1 }) ~= nil)
-	assert(draw({ players = 5, veterans = 3 }) ~= nil)
+test("a warm-up has none, and the big one all that fit the map", function()
+	for _, map in MAPS do
+		assert(#draw({ map = map, kind = "WarmUp" }) == 0)
+		local all = draw({ map = map, kind = "Big", last = { "gold" } })
+		assert(#all == #Twists.AllOn(map) and #all >= 5, `{#all} on {map}`)
+		-- What the lobby card promises.
+		assert(has(all, "headstart"), map)
+	end
 end)
 
 test("no twist twice running, and all of them before one comes back", function()
-	for seed = 1, 20 do
-		local drawn, last = {} :: { [string]: number }, nil :: string?
-		local seen, count = {} :: { [string]: boolean }, 0
-		local pick = dice(seed)
-		for _ = 1, #Twists.Order * 3 do
-			local twist = draw({ drawn = drawn, last = last, pick = pick })
-			assert(twist and twist.id ~= last, `{last} came twice`)
-			drawn[twist.id] = (drawn[twist.id] or 0) + 1
-			last = twist.id
-			if not seen[twist.id] then
-				seen[twist.id] = true
-				count += 1
-			end
-			if _ == #Twists.Order then
-				assert(count == #Twists.Order, `{count} of them in {_} rounds`)
+	for _, map in MAPS do
+		local many = #Twists.AllOn(map)
+		for seed = 1, 20 do
+			local drawn, last = {} :: { [string]: number }, "" :: string
+			local pick = dice(seed)
+			for round = 1, many * 3 do
+				local twists = draw({ map = map, drawn = drawn, last = { last }, pick = pick })
+				assert(#twists == 1 and twists[1].id ~= last, `{last} came twice`)
+				last = twists[1].id
+				drawn[last] = (drawn[last] or 0) + 1
+				if round == many then
+					for _, twist in Twists.AllOn(map) do
+						assert(drawn[twist.id] == 1, `{twist.id} on {map}`)
+					end
+				end
 			end
 		end
 	end
 end)
 
-test("every map has a choice of them, and none that makes no sense there", function()
-	for _, map in { "island", "deep", "moon" } do
-		local found = {} :: { [string]: boolean }
-		local pick = dice(11)
-		for _ = 1, 200 do
-			found[draw({ map = map, pick = pick }).id] = true
+test("a pair goes together, on every map and whatever came before", function()
+	for _, map in MAPS do
+		local seen = {} :: { [string]: boolean }
+		for seed = 1, 300 do
+			local pick = dice(seed)
+			local before = draw({ map = map, pick = pick })[1]
+			local pair = draw({ map = map, kind = "Double", last = { before.id }, pick = pick })
+			assert(#pair == 2, `{#pair} on {map}`)
+			local a, b = pair[1], pair[2]
+			assert(a.id ~= b.id and Twists.GoTogether(a, b), `{a.id} {b.id}`)
+			assert(not (a.helpsKaiju and b.helpsKaiju), `{a.id} {b.id} both help the kaiju`)
+			assert(not has(pair, "lowgravity") or not has(pair, "megafling"))
+			seen[a.id], seen[b.id] = true, true
 		end
-		local count = 0
-		for _ in found do
-			count += 1
+		for _, twist in Twists.AllOn(map) do
+			assert(seen[twist.id], `{twist.id} is never in a pair on {map}`)
 		end
-		assert(count >= 4, `{count} on {map}`)
-		assert(not found.night or map == "island", `night on {map}`)
-		assert(not found.meteors or map ~= "deep", "meteors under water")
 	end
 end)
+
+test("none makes no sense where it comes", function()
+	for _, map in MAPS do
+		local all = Twists.AllOn(map)
+		assert(not has(all, "night") or map == "island", `night on {map}`)
+		assert(not has(all, "meteors") or map ~= "deep", "meteors under water")
+		assert(not has(all, "lowgravity") or map == "island", `low gravity on {map}`)
+		assert(not has(all, "megafling") or map ~= "moon", "a fling off the moon")
+	end
+end)
+
+local function play(kind: string, ...: string)
+	local twists = {} :: { any }
+	for _, id in { ... } do
+		table.insert(twists, Twists.Get(id))
+	end
+	Twists.SetInPlay(twists, kind)
+end
 
 test("what is in play is what the server said, and nothing when it said nothing", function()
-	Twists.SetInPlay(nil)
-	assert(Twists.InPlay() == nil and not Twists.Is("gold") and not Twists.Gives("jug_pack"))
-	Twists.SetInPlay(Twists.Get("pack"))
-	assert(Twists.InPlay().id == "pack" and Twists.Is("pack") and Twists.Gives("jug_pack"))
-	assert(not Twists.Gives("siege_chain"))
+	play("WarmUp")
+	assert(#Twists.InPlay() == 0 and not Twists.Is("gold") and not Twists.Gives("jug_pack"))
+	assert(Twists.Kind() == "WarmUp")
+	play("Double", "pack", "gold")
+	assert(#Twists.InPlay() == 2 and Twists.Is("pack") and Twists.Is("gold"))
+	assert(Twists.Gives("jug_pack") and not Twists.Gives("siege_chain"))
+	assert(Twists.Kind() == "Double")
 	attributes.TwistInPlay = "nonsense"
-	assert(Twists.InPlay() == nil)
-	Twists.SetInPlay(nil)
+	assert(#Twists.InPlay() == 0)
+	play("WarmUp")
+	assert(attributes.TwistInPlay == nil and attributes.TwistKind == nil)
+end)
+
+test("with nothing in play every number is the usual one", function()
+	play("WarmUp")
+	assert(Twists.HitTimes() == 1 and Twists.PackPointTimes() == 1 and Twists.PointTimes() == 1)
+	assert(Twists.EnergyTimes() == 1 and Twists.Sight() == 1 and Twists.KaijuHealth() == 1)
+	assert(Twists.Gravity(196) == 196 and Twists.FlingTimes() == 1 and Twists.FlightPay(80) == 0)
+	assert(Twists.MostYoung() == math.huge and Twists.MostBlasts() == math.huge)
+end)
+
+test("two that both pay do not multiply out of hand", function()
+	play("One", "boom")
+	assert(Twists.HitTimes() * Twists.PointTimes() == 2)
+	play("Double", "boom", "gold")
+	assert(Twists.HitTimes() * Twists.PointTimes() == 3)
+	play("Double", "pack", "gold")
+	assert(Twists.PackPointTimes() * Twists.PointTimes() == 3)
+end)
+
+test("the big one is kinder to commanders and to an iPad", function()
+	play("One", "night")
+	local dark = Twists.Sight()
+	play("Big", "night", "gold", "boom", "pack", "headstart", "lowgravity", "megafling")
+	assert(Twists.Sight() > dark and Twists.Sight() < 1)
+	assert(Twists.KaijuHealth() < 1 and Twists.ExtraPoints() > Twists.StartPoints)
+	assert(Twists.MostYoung() < 24 and Twists.MostBlasts() <= 3)
+	local seconds, most = Twists.RockPace()
+	assert(seconds > Twists.Rock.everySeconds and most < Twists.Rock.mostAtOnce)
+	-- With nothing pulling them down they fly far enough already.
+	assert(Twists.FlingTimes() == 1)
+	play("Double", "boom", "gold")
+	assert(Twists.MostBlasts() > 3 and Twists.MostBlasts() < math.huge)
+end)
+
+test("low gravity never pulls harder than the map does", function()
+	play("One", "lowgravity")
+	assert(Twists.Gravity(196) < 100 and Twists.Gravity(32) == 32)
+end)
+
+test("a flight pays by the metre, and only so much", function()
+	play("One", "megafling")
+	assert(Twists.FlingTimes() > 1 and Twists.FlightPay(80.9) == 80 and Twists.FlightPay(0) == 0)
+	assert(Twists.FlightPay(100000) == Twists.FlightPointsMost)
+	play("WarmUp")
 end)
 
 test("each says what it does to both sides, in few words, with a picture there is", function()

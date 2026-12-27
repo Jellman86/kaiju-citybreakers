@@ -19,6 +19,8 @@ MoonRules.Share = MoonRules.Gravity / MoonRules.EarthGravity
 -- In ReplicatedStorage, one for each city whose power station still keeps its floor heavy.
 MoonRules.HeavyPrefix = "Heavy_"
 MoonRules.ForceName = "DomeGravity"
+-- In ReplicatedStorage, while it pulls that weakly on another map too (RoundTwist).
+MoonRules.LightAttribute = "LightGravity"
 
 -- The leap. It says where it is going, so there is time to run or to shoot it on the way.
 MoonRules.LeapWindup = 0.45
@@ -82,7 +84,9 @@ end
 -- How hard the ground pulls here, where 1 is Earth.
 function MoonRules.PullAt(position: Vector3): number
 	if not WorldPlan.IsMoon(position.X) then
-		return 1
+		return if ReplicatedStorage:GetAttribute(MoonRules.LightAttribute) == true
+			then MoonRules.Share
+			else 1
 	end
 	local cityId = MoonRules.DomeAt(position)
 	return if cityId and MoonRules.IsHeavy(cityId) then 1 else MoonRules.Share

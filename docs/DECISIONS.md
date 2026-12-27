@@ -911,3 +911,15 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Not done:** steering in the air after being flung, to land on the kaiju's back. It was the critic's biggest idea and is worth trying later, once anybody has climbed at all.
 - **Hypothesis:** new commanders stay through the first four minutes. Measure: the share of first rounds as a commander that reach `240` seconds, before and after. If the raid costs more than one basic gun in more than a third of rounds, send three and not five.
 - **Hypothesis:** a lone kaiju wins most rounds and not all. Measure: wins in rounds against the computer's cities. Over `85%`, go to `2.5`; under `50%`, back to `1.6`.
+
+## 2026-12-27 — A run of five rounds, three more twists, and changing places
+
+- **Basis:** the owner's list for the night: a reason for one more round, twists that change how a round is played, and two children who want to swap. Nobody has played any of it yet: n = 0. Every number is provisional (`RunRules`, `RoundTwist`).
+- **Decision, the run belongs to the server and not to each player,** so that every card names the same next round. Wins and discs are each player's own. It moves on only when its next round is played to the end: not if the kaiju gives up, and not in the plain round a crowd of newcomers gets instead. It starts again when nobody who has played any of it is left.
+- **Decision, pairs:** never two that both help the kaiju, never the same twist as the round before if there is another, and never LOW GRAVITY with MEGA FLING. Two that both pay double come to three times and not four.
+- **Decision, THE BIG ONE leans towards commanders,** as most twists help the kaiju: `500` points to start with and not `250`, guns that see `75%` as far in the dark and not `55%`, and a kaiju with `85%` of its health. For the sake of an iPad: `14` young, `4` star rocks and `3` exploding buildings a second at the most.
+- **Decision, changing places is asked for and not forced.** If both want the same side after it, the server draws and the lobby card says who got what.
+- **Hypothesis:** the run makes people play on. Measure: rounds a visit, and the share of visits that reach a fifth round, against version 36. If rounds a visit do not go up, the discs are decoration.
+- **Hypothesis:** naming the next round makes PLAY AGAIN quicker. Measure: seconds to the press after rounds 3 and 4 against rounds 1 and 2.
+- **Hypothesis:** THE BIG ONE is fair. Measure: wins by side in it. Over `65%` for the kaiju, take its health down first.
+- **Hypothesis:** two children swap. Measure: SWAP SIDES pressed after rounds between two. Under one in four, put PLAY AGAIN first again.

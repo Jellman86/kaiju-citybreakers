@@ -1,0 +1,218 @@
+--!strict
+
+-- Keeps the run (RunRules) and who has won what on this visit. RoundService tells it how
+-- each round ended. It only knows players by their number, so it can be tried without any.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local RunRules = require(ReplicatedStorage.Shared.RunRules)
+
+type Side = RunRules.Side
+
+export type Ending = {
+	-- Whoever played to the end.
+	sides: { [number]: Side },
+	names: { [number]: string },
+	winner: Side,
+	-- Whether it was the next round of the run and was played out.
+	counts: boolean,
+}
+type Win = { by: number, on: Side }
+
+-- As many wins as there is room for a picture of.
+local MOST_PICTURES = 5
+local MARK = RunRules.Mark
+
+local RunBook = {}
+RunBook.__index = RunBook
+
+function RunBook.new()
+	return setmetatable({
+		_done = 0,
+		-- Of everybody who is here.
+		_marks = {} :: { [number]: string },
+		_wins = {} :: { [number]: number },
+		_veterans = {} :: { [number]: boolean },
+		-- By the two of them, the lower number first.
+		_duels = {} :: { [string]: { Win } },
+		_rivals = {} :: { [number]: number },
+		_views = {} :: { [number]: RunRules.View },
+	}, RunBook)
+end
+
+local function pair(a: number, b: number): string
+	return `{math.min(a, b)}:{math.max(a, b)}`
+end
+
+function RunBook:Join(id: number)
+	if not self._marks[id] then
+		self._marks[id] = string.rep(MARK.Missed, self._done)
+		self._wins[id] = 0
+	end
+end
+
+function RunBook:_restart()
+	self._done = 0
+	for id in self._marks do
+		self._marks[id] = ""
+	end
+end
+
+function RunBook:Leave(id: number)
+	self._marks[id], self._wins[id], self._veterans[id] = nil, nil, nil
+	self._views[id], self._rivals[id] = nil, nil
+	for other, rival in self._rivals do
+		if rival == id then
+			self._duels[pair(other, id)] = nil
+			self._rivals[other] = nil
+		end
+	end
+	for key in self._duels do
+		local a, b = string.match(key, "^(%-?%d+):(%-?%d+)$")
+		if tonumber(a) == id or tonumber(b) == id then
+			self._duels[key] = nil
+		end
+	end
+	-- Nobody is left who had a part in this run, so the next one here starts their own.
+	for _, marks in self._marks do
+		if select(2, RunRules.Tally(marks)) > 0 then
+			return
+		end
+	end
+	self:_restart()
+end
+
+-- How many rounds of the run have been played.
+function RunBook:GetDone(): number
+	return self._done
+end
+
+function RunBook:MarksOf(id: number): string
+	return self._marks[id] or ""
+end
+
+function RunBook:IsVeteran(id: number): boolean
+	return self._veterans[id] == true
+end
+
+local function record(wins: { Win }, id: number, name: string?): RunRules.Record
+	local on = {} :: { Side }
+	for _, win in wins do
+		if win.by == id then
+			table.insert(on, win.on)
+		end
+	end
+	local all = #on
+	while #on > MOST_PICTURES do
+		table.remove(on, 1)
+	end
+	return { name = name or "", wins = all, on = on }
+end
+
+-- Whom they last played alone against, and how often each of the two has won.
+function RunBook:RivalOf(id: number): (number?, number, number)
+	local rival = self._rivals[id]
+	if not rival then
+		return nil, 0, 0
+	end
+	local wins = self._duels[pair(id, rival)] or {}
+	return rival, record(wins, id).wins, record(wins, rival).wins
+end
+
+function RunBook:_duel(ending: Ending): any
+	local sides, names, winner = ending.sides, ending.names, ending.winner
+	local kaiju, commander = nil :: number?, nil :: number?
+	local players = 0
+	for id, side in sides do
+		players += 1
+		if side == "Kaiju" then
+			kaiju = id
+		else
+			commander = id
+		end
+	end
+	if players ~= 2 or not kaiju or not commander then
+		return nil
+	end
+	local key = pair(kaiju, commander)
+	local wins = self._duels[key] or {}
+	self._duels[key] = wins
+	table.insert(wins, { by = if winner == "Kaiju" then kaiju else commander, on = winner })
+	self._rivals[kaiju], self._rivals[commander] = commander, kaiju
+	return {
+		kaiju = record(wins, kaiju, names[kaiju]),
+		commander = record(wins, commander, names[commander]),
+	}
+end
+
+function RunBook:Finish(ending: Ending)
+	local players = 0
+	for id, side in ending.sides do
+		players += 1
+		self:Join(id)
+		self._veterans[id] = true
+		if side == ending.winner then
+			self._wins[id] += 1
+		end
+	end
+	if ending.counts and players > 0 then
+		self._done += 1
+		for id, marks in self._marks do
+			local side = ending.sides[id]
+			self._marks[id] = marks
+				.. (
+					if not side
+						then MARK.Missed
+						elseif side == ending.winner then MARK.Won
+						else MARK.Lost
+				)
+		end
+	end
+	local duel = self:_duel(ending)
+	local wins: { { name: string, wins: number } }? = nil
+	if players > 1 and not duel then
+		local list = {}
+		for id in ending.sides do
+			table.insert(list, { name = ending.names[id] or "", wins = self._wins[id] })
+		end
+		table.sort(list, function(a, b)
+			if a.wins ~= b.wins then
+				return a.wins > b.wins
+			end
+			return a.name < b.name
+		end)
+		wins = list
+	end
+	local isDone = self._done >= RunRules.Length
+	table.clear(self._views)
+	for id, marks in self._marks do
+		self._views[id] = {
+			marks = marks,
+			isCounted = ending.counts,
+			isDone = isDone,
+			next = RunRules.KindAt(self._done + 1),
+			duel = duel,
+			wins = wins,
+		}
+	end
+	if isDone then
+		self:_restart()
+	end
+end
+
+-- Nil for somebody who arrived after it ended.
+function RunBook:ViewFor(id: number): RunRules.View?
+	return self._views[id]
+end
+
+-- For trying a late round without playing the ones before it (RunTest). Never in a
+-- published game.
+function RunBook:Pretend(done: number)
+	self:_restart()
+	self._done = math.clamp(math.floor(done), 0, RunRules.Length - 1)
+	for id in self._marks do
+		self._marks[id] = string.rep(MARK.Won, self._done)
+		self._veterans[id] = true
+	end
+end
+
+return RunBook

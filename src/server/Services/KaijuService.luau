@@ -58,6 +58,8 @@ function KaijuService.new(
 	self._drawnUserId = nil :: number?
 	self._roles = {} :: { [Player]: Role }
 	self._kaijuOptOut = {} :: { [Player]: boolean }
+	-- Who asked to change places with the one other player there is (SWAP SIDES).
+	self._swaps = {} :: { [Player]: boolean }
 	self._shuffleBag = ShuffleBag.new()
 	self._kaijuPlayer = nil :: Player?
 	self._roundActive = false
@@ -199,6 +201,13 @@ function KaijuService:SetKaijuOptOut(player: Player, optOut: boolean)
 	player:SetAttribute("KaijuOptOut", optOut)
 end
 
+-- Whether they asked for their side by changing places. It counts for one round, and for
+-- one other player: two of them who would both rather defend are then drawn for, where the
+-- computer would otherwise take the kaiju from both.
+function KaijuService:SetSwap(player: Player, swaps: boolean)
+	self._swaps[player] = if swaps then true else nil
+end
+
 -- Takes effect from the next time a round starts, never in the middle of one.
 function KaijuService:SetKaijuChoice(player: Player, kindId: string): boolean
 	local kind = KaijuRoster.Find(kindId)
@@ -242,12 +251,20 @@ function KaijuService:AssignRolesForRound(
 	end)
 	local candidates = {} :: { ShuffleBag.Candidate }
 	local diceCandidates = {} :: { string }
+	local isSwap, wouldDefend = false, 0
 	for _, player in players do
+		isSwap = isSwap or self._swaps[player] == true
+		wouldDefend += if self._kaijuOptOut[player] == true then 1 else 0
+	end
+	-- One pressed SWAP SIDES and the other PLAY AGAIN, so both asked to defend.
+	local mustDraw = isSwap and #players == 2 and wouldDefend == 2
+	for _, player in players do
+		local optOut = self._kaijuOptOut[player] == true and not mustDraw
 		table.insert(candidates, {
 			id = player.UserId,
-			optOut = self._kaijuOptOut[player] == true,
+			optOut = optOut,
 		})
-		if self._kaijuOptOut[player] ~= true then
+		if not optOut then
 			table.insert(diceCandidates, player.DisplayName)
 		end
 	end
@@ -385,6 +402,7 @@ function KaijuService:SetRoundActive(active: boolean)
 	table.clear(self._owedUntil)
 	if active then
 		self._drawnUserId = nil
+		table.clear(self._swaps)
 		local before = self._satOut
 		self._satOut = {}
 		for _, player in self._pending do
@@ -907,6 +925,7 @@ function KaijuService:Start()
 			self._reloadPlayers[player] = nil
 			self._roles[player] = nil
 			self._kaijuOptOut[player] = nil
+			self._swaps[player] = nil
 			self._satOut[player] = nil
 			self._shuffleBag:Remove(player.UserId)
 			if self._kaijuPlayer == player then

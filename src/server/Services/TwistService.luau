@@ -13,6 +13,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
+local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local ROCK = RoundTwist.Rock
@@ -46,10 +47,14 @@ function TwistService.new(links: Links)
 		_random = Random.new(),
 		_params = params,
 		_drawn = {} :: { [string]: number },
-		_last = nil :: string?,
-		-- Of the round that is being got ready, in case it is drawn again.
+		_last = {} :: { string },
+		-- Of the round that is being got ready, in case it is drawn again: which it has
+		-- counted, and those of the round before.
 		_round = 0,
-		_before = nil :: string?,
+		_counted = {} :: { string },
+		_before = {} :: { string },
+		-- What every round is to have from now on, whatever is drawn (Force).
+		_forced = nil :: { twists: { RoundTwist.Twist }, kind: RoundTwist.Kind }?,
 		_hasGiven = false,
 		_nextRockAt = 0,
 		_clock = 0,
@@ -58,7 +63,7 @@ function TwistService.new(links: Links)
 end
 
 -- Before a round, with everybody who is in it. Somebody leaving can have it drawn again,
--- and then only what no longer fits is changed.
+-- and then nothing is left of the draw before.
 function TwistService:Draw(round: number, map: string, players: { Player })
 	local veterans = 0
 	for _, player in players do
@@ -67,43 +72,79 @@ function TwistService:Draw(round: number, map: string, players: { Player })
 		end
 	end
 	if round == self._round then
-		local twist = RoundTwist.InPlay()
-		if twist then
-			self._drawn[twist.id] = math.max(0, (self._drawn[twist.id] or 0) - 1)
+		for _, id in self._counted do
+			self._drawn[id] = math.max(0, (self._drawn[id] or 0) - 1)
 		end
 		self._last = self._before
 	end
-	self._round, self._before = round, self._last
-	local twist: RoundTwist.Twist? = nil
-	if ReplicatedStorage:GetAttribute(RoundTwist.OffAttribute) ~= true then
-		twist = RoundTwist.Draw({
-			map = map,
-			players = #players,
-			veterans = veterans,
-			last = self._last,
-			drawn = self._drawn,
-			pick = function(count)
-				return self._random:NextInteger(1, count)
-			end,
-		})
+	self._round, self._before, self._counted = round, self._last, {}
+	local done = self._links.roundService:GetRunDone()
+	local kind: RoundTwist.Kind = if ReplicatedStorage:GetAttribute(RoundTwist.OffAttribute)
+			== true
+		then "WarmUp"
+		else RunRules.KindFor(done, #players, veterans)
+	local twists = RoundTwist.Draw({
+		map = map,
+		kind = kind,
+		last = self._last,
+		drawn = self._drawn,
+		pick = function(count)
+			return self._random:NextInteger(1, count)
+		end,
+	})
+	local forced = self._forced
+	if forced then
+		kind, twists = forced.kind, forced.twists
+	elseif kind ~= "Big" then
+		-- All of them at once says nothing about whose turn it is.
+		for _, twist in twists do
+			self._drawn[twist.id] = (self._drawn[twist.id] or 0) + 1
+			table.insert(self._counted, twist.id)
+		end
+		if #twists > 0 then
+			self._last = table.clone(self._counted)
+		end
 	end
-	if twist then
-		self._drawn[twist.id] = (self._drawn[twist.id] or 0) + 1
-		self._last = twist.id
+	RoundTwist.SetInPlay(twists, kind)
+end
+
+-- Only for trying them in Studio (RunTest): every round has these, until it is told nil.
+function TwistService:Force(ids: { string }?)
+	if not ids then
+		self._forced = nil
+		return
 	end
-	RoundTwist.SetInPlay(twist)
+	local twists = {} :: { RoundTwist.Twist }
+	for _, id in ids do
+		local twist = RoundTwist.Get(id)
+		if twist then
+			table.insert(twists, twist)
+		end
+	end
+	self._forced = {
+		twists = twists,
+		kind = if #twists == 0
+			then "WarmUp"
+			elseif #twists == 1 then "One"
+			elseif #twists == 2 then "Double"
+			else "Big",
+	}
 end
 
 function TwistService:_giveHeadStart()
 	local links = self._links
+	-- Exactly as much as it takes, and what the card says: a GOLD RUSH would double both.
 	links.economyService:AwardBioEnergy(
 		links.kaijuService:GetKaijuPlayer(),
-		EconomyContract.EvolutionThresholds[1],
+		EconomyContract.EvolutionThresholds[1] / RoundTwist.EnergyTimes(),
 		"Food"
 	)
 	for _, player in Players:GetPlayers() do
 		if PlayerRole.IsHuman(player) then
-			links.economyService:AwardPoints(player, RoundTwist.StartPoints)
+			links.economyService:AwardPoints(
+				player,
+				RoundTwist.ExtraPoints() / RoundTwist.PointTimes()
+			)
 		end
 	end
 end
@@ -175,7 +216,8 @@ end
 
 function TwistService:_drop(near: Vector3)
 	local supplies = self._links.supplyDropService
-	local spot = if supplies:CountRocks() < ROCK.mostAtOnce then self:_findSpot(near) else nil
+	local _, most = RoundTwist.RockPace()
+	local spot = if supplies:CountRocks() < most then self:_findSpot(near) else nil
 	if spot then
 		supplies:DropRock(spot, function()
 			self:_land(spot)
@@ -206,7 +248,7 @@ function TwistService:_step()
 		self._hasGiven = true
 		self:_giveHeadStart()
 	elseif RoundTwist.Is(RoundTwist.Meteors) and os.clock() >= self._nextRockAt then
-		self._nextRockAt = os.clock() + ROCK.everySeconds
+		self._nextRockAt = os.clock() + RoundTwist.RockPace()
 		self:_shower()
 	end
 end
@@ -219,7 +261,7 @@ end
 
 function TwistService:Clear()
 	self._running = false
-	RoundTwist.SetInPlay(nil)
+	RoundTwist.SetInPlay({}, "WarmUp")
 end
 
 function TwistService:Start()
@@ -227,8 +269,17 @@ function TwistService:Start()
 		self._clock += dt
 		if self._clock >= STEP_SECONDS then
 			self._clock = 0
-			if self._running and self._links.roundService:GetPhase() == "Active" then
+			local rounds = self._links.roundService
+			if self._running and rounds:GetPhase() == "Active" then
 				self:_step()
+			elseif
+				not self._running
+				and self._round ~= rounds:GetRoundNumber()
+				and #RoundTwist.InPlay() > 0
+			then
+				-- They all left after the draw, so that round never came. Its sky stays
+				-- up otherwise, over whoever is next.
+				self:Clear()
 			end
 		end
 	end)
