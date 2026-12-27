@@ -264,6 +264,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Smoother on iPads and phones.** Cars, birds, fish, guns, tanks and the kaiju's pack move less often while they are behind the camera or far away, and signs, buttons and meters are only written when what they say changes. On the server, guns that nobody is near stop looking about, and units share one list of what there is to shoot at. Nothing looks or plays differently.
 - **Fairer numbers, from rounds played on paper.** Perigon's leap no longer breaks a power station in one landing and a core in two, and the four kaiju are closer to each other in strength. Playing alone, the computer's cities hit harder and its kaiju is tougher and quicker, and both change more with each round you win or lose. A kaiju has more health against several commanders and gets a little less back for each core. Rockets, siege tanks and better factories cost less. Nobody has played with these yet ([before and after](docs/DECISIONS.md)); `tools/balance/` holds the simulation.
 - **Less work for the device.** A server builds the island's road map in a small part of the time it took. Cars, birds, the kaiju's young, markers and buildings that are far off or out of sight are moved and checked less often.
 - **Kaiju are much stronger.** Twice the health of version 36, harder hits on guns and vehicles, and a third taller.
