@@ -39,6 +39,7 @@ The published game counts by itself how far each player gets and how each round 
 
 - **Onboarding funnel:** how many joined, chose a side, started a round, did something that counts, finished it, and started and finished a second one. Mend the step where most people stop.
 - **Custom events → `RoundPlayed`:** its value is the length of the round in seconds, and it can be split by map and mode, by kaiju, and by who won.
+- **Custom events → `AirbaseTaken`, `PlaneFlown`, `NestWoken`, `NestBroken`** (from version 38)**:** how often a player did each, split by map. The value of `PlaneFlown` is how many seconds they were up. Against the number of rounds this shows whether anybody bothers with these places.
 
 ## Who can play it
 

@@ -84,6 +84,8 @@ export type Links = {
 	-- How tough what hatches is and how hard it bites, as for the rest of the young.
 	getStrength: () -> (number, number),
 	onWoken: () -> (),
+	-- By whom, if it was a player.
+	onBroken: (attacker: Player?) -> (),
 }
 
 local NestService = {}
@@ -499,6 +501,7 @@ function NestService:_break(egg: Egg, attacker: Player?)
 	nest.progress = 0
 	self:_nextIn(nest, NestContract.RestSeconds)
 	self._links.economyService:AwardPoints(attacker, NestContract.BreakPoints)
+	self._links.onBroken(attacker)
 end
 
 function NestService:Damage(id: string, amount: number, attacker: Player?): boolean

@@ -77,6 +77,7 @@ type Jet = {
 	pilot: Player?,
 	phase: Phase,
 	since: number,
+	boughtAt: number,
 	-- What flies it while its pilot does not.
 	craft: AirWing.Craft,
 	base: CFrame,
@@ -103,6 +104,8 @@ type Links = {
 	floodService: any,
 	-- The kaiju brought one down.
 	onDestroyed: (model: Model) -> (),
+	-- Somebody is out of theirs, whatever became of it.
+	onFlown: (pilot: Player, seconds: number) -> (),
 }
 
 local JetService = {}
@@ -293,6 +296,7 @@ function JetService:_launch(player: Player, stand: any)
 		pilot = player,
 		phase = "Launch",
 		since = now,
+		boughtAt = now,
 		craft = craft,
 		base = stand.frame,
 		velocity = Vector3.zero,
@@ -327,6 +331,7 @@ function JetService:_empty(jet: Jet): Model?
 	if not pilot then
 		return nil
 	end
+	self._links.onFlown(pilot, os.clock() - jet.boughtAt)
 	if pilot:GetAttribute(VehicleContract.PlayerAttribute) == jet.id then
 		pilot:SetAttribute(VehicleContract.PlayerAttribute, "")
 		pilot:SetAttribute(VehicleContract.PlayerKindAttribute, "")

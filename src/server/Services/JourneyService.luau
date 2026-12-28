@@ -22,6 +22,8 @@ export type Round = {
 -- One name for every round, and what it was in its fields: there may only be a hundred
 -- names, and three fields.
 local ROUND_EVENT = "RoundPlayed"
+-- And one for each of the places away from the cities, to see whether anybody goes there.
+export type Outing = "AirbaseTaken" | "PlaneFlown" | "NestWoken" | "NestBroken"
 
 local JourneyService = {}
 JourneyService.__index = JourneyService
@@ -75,6 +77,18 @@ end
 -- They broke, built, hurt or took something.
 function JourneyService:Did(player: Player)
 	self:_reach(player, "Did")
+end
+
+-- `value` is how long a plane was up, in seconds.
+function JourneyService:Went(player: Player?, outing: Outing, map: string, value: number?)
+	if not player or player.Parent ~= Players then
+		return
+	end
+	count(function()
+		AnalyticsService:LogCustomEvent(player, outing, math.floor(value or 1), {
+			[Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = map,
+		})
+	end)
 end
 
 -- The round is decided, and everybody who played it still has the side they played for.

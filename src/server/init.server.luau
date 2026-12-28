@@ -748,6 +748,7 @@ airbaseService = AirbaseService.new({
 	onDestroyed = rewardVehicleDestroyed,
 	onTaken = function(player)
 		economyService:AwardPoints(player, AirbaseContract.RewardPoints)
+		journeyService:Went(player, "AirbaseTaken", MapRoster.InPlay().id)
 	end,
 })
 jetService = JetService.new(vehicleControlRemote, {
@@ -759,6 +760,9 @@ jetService = JetService.new(vehicleControlRemote, {
 	airbaseService = airbaseService,
 	floodService = floodService,
 	onDestroyed = rewardVehicleDestroyed,
+	onFlown = function(pilot, seconds)
+		journeyService:Went(pilot, "PlaneFlown", MapRoster.InPlay().id, seconds)
+	end,
 })
 combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 
@@ -794,7 +798,12 @@ local nestService = NestService.new({
 	airbaseService = airbaseService,
 	getStrength = youngStrength,
 	onWoken = function()
-		economyService:AwardBioEnergy(kaijuService:GetKaijuPlayer(), NestContract.Energy, "Food")
+		local kaiju = kaijuService:GetKaijuPlayer()
+		economyService:AwardBioEnergy(kaiju, NestContract.Energy, "Food")
+		journeyService:Went(kaiju, "NestWoken", MapRoster.InPlay().id)
+	end,
+	onBroken = function(attacker)
+		journeyService:Went(attacker, "NestBroken", MapRoster.InPlay().id)
 	end,
 })
 combatService:SetSprintCallback(function(player, wants)
