@@ -130,6 +130,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.
+- After a round the kaiju's own player was offered to grab hold of the kaiju's back, on top of the results.
 - Whoever drives a tank or gunship that a falling tower, a throw or a big attack wrecks is no longer hurt again by the same blow.
 - A big attack hit a commander on the kaiju's back twice. It throws them off, once.
 - **A falling tower lands for whoever knocked it down.** The kaiju hides most of the fall from its own player, so the far end now throws up a column of dust above its head and out to both sides, and the landing is felt in the view and in the hands.

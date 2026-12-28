@@ -1353,3 +1353,15 @@ Pearl Haven, one computer-played kaiju moved to the glass by the test script. No
 - **Climbing, seen again:** the body holds on with an arm and its knees, the yellow spot is crystal from close by, and the goal card is out of the way.
 - **Its own back:** an evolved Brontide's player had never seen the antlers, because the whole of the box round them faded. Now they stay.
 - **Phone, simulated iPhone 7:** the bars for a gun no longer cover the commander's health, and the upgrade button says what it upgrades to.
+
+## 2026-12-28 — Version 37, the night's additions
+
+- **Everything below:** Studio on one Mac, driven by scripts and simulated input; **zero human testers**. Branch `feat/ui-restyle`.
+- **Seen working as a commander:** being thrown and steering back on to the kaiju, standing up afterwards; ramming (thrown 315 m, `YOU FLEW 315m!`, the buggy wrecked, 244 health off the kaiju); a mine laid, spotted and trodden on (134 health, +60 points); KAIJU DOWN with the whole body gold; the flex taunt; THE BIG ONE with night, meteors and PACK ATTACK; the lobby's five discs.
+- **Seen working as the kaiju:** RIP IT OUT!, the heart thrown and the city going down behind it; the roar with its wait on the button; a tower going over away from it, dust, and `CRUSHED: GUN`; the red ring round a mine; Tecton and Perigon on a simulated iPad and iPhone; two twists at once on The Moon.
+- **The computer's kaiju runs.** In The Deep at 43% health: `IT IS RUNNING AWAY! CHASE IT!`. About 14 seconds later it was 1,289 m off with 64% and its bar said HEALING FAST. **Not yet seen:** somebody catching it.
+- **The four cities of The Moon** and the opening shots of the maps were looked at one by one.
+- **Six faults that only showed on a small screen, all fixed:** the evolve dial lay on GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER on the results, THROW showed a car while a heart was in the hand, the kaiju's own player was offered `Grab hold` of its own back on the results, and a marker could sit on ROAR.
+- **What it costs.** 149 milliseconds of client script a second in a night fight in Central City with traffic, spread over many small things (138 in the scene measured before). About 2.5 ms of each picture at 60 a second on this Mac. Not measured on an iPad or a console.
+- **A stall that was Studio's.** With three windows open, a dead commander once came back 50 seconds late. All windows share one file on disk, and it was locked just when the new body was due. Roblox's own servers have no such file. The test now waits 75 seconds.
+- **Reviews:** two Gemini Neon reviewers found 28 faults in the night's code. Each was fixed, or left with a reason in the commit.

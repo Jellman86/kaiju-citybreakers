@@ -89,3 +89,20 @@ Asked for on 27 December 2026 after the family played version 36. All of it goes
 - [x] **G25. A plan for getting the game seen**, with new store texts. See [MARKETING.md](MARKETING.md).
 - [x] **G26. New store pictures**, with things falling down.
 - [x] **G27. A fresh reviewer, and a last polish.**
+
+Added in the night to 28 December, to make rounds more fun and worth repeating:
+
+- [x] **G28. Steer your flight** when the kaiju throws you, and grab its back to be saved.
+- [x] **G29. Rip the heart out of a nearly broken core** and throw it.
+- [x] **G30. Tall buildings fall over**, away from the kaiju, and crush what is under them.
+- [x] **G31. Ram the kaiju** with whatever you drive.
+- [x] **G32. Mines.**
+- [x] **G33. A jackpot while the kaiju is down.**
+- [x] **G34. A run of five rounds with a finale**, three new twists, SWAP SIDES and a score between two players.
+- [x] **G35. The computer's kaiju runs from a lost fight**, and can be chased.
+- [x] **G36. Roar, and taunts for commanders.**
+- [x] **G37. Music that follows the fight**, and sound for every place.
+- [x] **G38. Four moon cities that are places**: gardens, open-cast workings, landing pads and dishes.
+- [x] **G39. Cities that help one or two commanders**, and fairer numbers from rounds played on paper.
+- [x] **G40. Rumble in the controller.**
+- [x] **G41. Less work for an iPad.**
