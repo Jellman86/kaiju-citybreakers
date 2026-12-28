@@ -1125,7 +1125,7 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, who is new.** Whoever has not been to the end of a round on this server (`HasPlayedRound`) and has not switched the card off. Everybody else keeps the order they had.
 - **Decision, a commander.** Factory, tank and guns, the first young, a treasure, then the wild places and supply crates. The treasure comes `8` seconds or more after the young arrived, once none are left; at `78` seconds with three guns if no young come ahead, as with a person for a kaiju; and at `110` seconds whatever is unfinished. The rest follows when a treasure has gone, or after `100` seconds, `150` for whoever is within `500` studs of one.
 - **Decision, the quiet minute.** For `60` seconds one card, one marker with a name and no line across the screen. The kaiju close to the city, or evolved, ends it.
-- **Decision, a kaiju.** Its buttons until the first evolution, then a treasure, then the rest. Small goals start `25` seconds after that evolution.
+- **Decision, a kaiju.** Its buttons until the first evolution, then a treasure, then the rest. There are no small goals in a first round (see the next entry).
 - **Decision, for everybody.** The goals to send a scout and to fly to a roof are gone. With the kaiju within `1,250` studs of the core (`900` while it is young) the card sends nobody to a treasure or a wild place, unless a treasure is within `300`.
 - **Checked:** Lune tests of the order, second by second. Not yet seen in Studio.
 - **Hypothesis:** new players do more of what the card says when it says less. Measure: of new commanders, how many have the factory by `0:50`, three guns by `1:30` and go for a treasure in their first round, and whether they come back for a second. If fewer than half go for the treasure, look at the way there before the timing. If anybody asks "what now?" in the first minute, it is too quiet: bring `QuietSeconds` down to `40`.
@@ -1220,3 +1220,15 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Not known:** whether commanders help each other. With `60%` of their time in the other's city the kaiju wins `38`, `36` and `32%`.
 - **Hypothesis:** two brothers together find it close. Measure: their next ten rounds against the computer. Outside three to six losses, move the number for two by `0.1`. If no city falls in three rounds or more, look at the way it chooses cities first.
 - **Hypothesis:** the kaiju does not feel like a sponge with twice the health. Measure: ask. If it does, take `0.2` off and shorten the pauses between its blows (`MaxDifficultyScale`).
+
+## 2026-12-28 — Sooner to the first shot and the first smash
+
+- **Basis:** a newcomer's round followed second by second on an iPad, and a second critic: a commander's first minute is errands, and a kaiju walks 20 to 40 seconds before it breaks anything. Every number is provisional.
+- **Decision, young.** Three come for a new commander at `20` seconds once the factory is theirs, at `35` whatever happens, `60` studs or more away (`EarlyRaid.Greeting`). Each has `12` health, two hits, `0.7` of the pace and `0.4` of the bite, and leaves a commander half their health. Only against the computer's kaiju. The later waves stay as they were, and the treasure now waits for three guns or `110` seconds.
+- **Found on the way:** a kaiju woke facing any city of the round, while its lair only opens towards cities and the towns lie between them. The way to a town was `1,105` to `1,900` studs, and up to `800` longer through the wrong gap.
+- **Decision, the walk.** Somebody new faces the gap with the shortest way to a town and starts `90` studs short of the edge of the lair's floor. That leaves about `985` studs on The Moon, `1,040` from Storm Peak, `1,180` from the quarry and `1,740` in The Deep. None is under `900`: that takes a town moved, which is the map's designer's to decide.
+- **Decision, errands.** No wild place wakes while a treasure is open, until `120` seconds. This also takes the first `85` seconds of wild places from the computer's kaiju.
+- **Decision, words on the dial.** Not NEXT FORM IN 52: when the time is up the kaiju still has to eat, and only then does all of it count.
+- **Checked:** Lune tests of the rules, the distances and the ground at the new starting points. Not yet seen in Studio.
+- **Hypothesis:** new players act sooner. Measure: seconds to a commander's first hit (under `40` in most first rounds) and to a kaiju's first broken building (under `30`, The Deep apart). If new commanders leave the factory to chase the young, let them come only once it is taken.
+
