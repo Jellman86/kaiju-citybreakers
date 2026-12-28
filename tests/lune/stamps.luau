@@ -119,6 +119,7 @@ local modules: { [string]: any } = {
 	MeteorStreaks = { Show = nothing },
 	MarkerLayer = { Hide = nothing, Show = nothing, Priority = {} },
 	Sfx = { Play = nothing },
+	Rumble = { Play = nothing },
 	SpectateController = {
 		IsWatching = function()
 			return false
