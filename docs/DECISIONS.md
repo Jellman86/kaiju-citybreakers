@@ -1220,3 +1220,11 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Not known:** whether commanders help each other. With `60%` of their time in the other's city the kaiju wins `38`, `36` and `32%`.
 - **Hypothesis:** two brothers together find it close. Measure: their next ten rounds against the computer. Outside three to six losses, move the number for two by `0.1`. If no city falls in three rounds or more, look at the way it chooses cities first.
 - **Hypothesis:** the kaiju does not feel like a sponge with twice the health. Measure: ask. If it does, take `0.2` off and shorten the pauses between its blows (`MaxDifficultyScale`).
+
+## 2026-12-28 — The lobby deck is dressed
+
+- **Basis:** a reviewer called the lobby "a bare grey deck". Nobody has seen the result: n = 0 people, and it has not been opened in Studio. It was laid out from the numbers in `LobbyDeck` and looked at only as a plan and a side view drawn from them.
+- **What was added:** paint (lines to the pad, a hold bar, a landing mark, lanes to the glass deck and the seats, a clawed footprint and claw marks), a flight line with a covered gunship, a motor pool with a buggy, stores, a control room behind the gate, a radar and a flag in the far corners, and rocks round the four plinths. All from parts and from props that were already in `src/world/Props.rbxm`. No uploads.
+- **Cost:** 277 parts against a limit of 450, six lights against eight, one of them with shadows (the pad's). It is a model of its own, `LobbyDressing`, that streams in after the deck, so the pad never waits for it. Nothing moves on the server. `tests/lune/lobby_dressing.luau` runs the real `LobbyDeck` and fails if anything is in the way to the pad, in a station, through a rail, or painted on other paint.
+- **Hypothesis:** a stranger walks about for a minute and still finds the pad at once. Measures: seconds from arriving to stepping on the pad (it must not go up), and whether a tester names anything on the deck without being asked.
+- **Not known:** how bright the lights are by day, whether the canvas on the gunship reads as canvas, whether the control room behind the gate helps the gate or crowds it, and the frame rate on a phone. All four need one look in Studio. If the control room crowds the gate, take `planControlRoom` out of `LobbyDressingPlan.Plan`.

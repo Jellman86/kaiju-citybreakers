@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The lobby is a place.** The deck you arrive on has a landing mark with a gunship under canvas on it, a buggy in its bay, crates, fuel drums and cable reels, a control room with its windows lit behind the gate, a radar that turns and a flag that flies in the far corners, and vents that steam. White lines lead from where you arrive to the pad, which has the brightest light on the deck. Something with claws has stood there, and the crew have roped the dent off. Each kaiju stands in a little of where it comes from: storm slabs, lava rock, coral and moon rock. Nothing of it is in the way to the pad, and what moves only moves for those who are in the lobby.
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has the same health there as in any other round.
 - **Two, three or four against the computer's kaiju is a fight.** It can take more the more of you there are, does not dawdle when it has several cities to break, and gets tougher or easier as you win or lose together.
 - **Your first round alone as the kaiju is a little easier.** The computer's guns hit less hard in it, and harder again with every round you win.
