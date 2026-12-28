@@ -68,7 +68,9 @@ export type RoundSnapshot = {
 	stage: RoundStage?,
 	winnerTeam: WinnerTeam?,
 	winReason: string?,
-	-- In the results: the last blow, if there was one.
+	-- In the results: nobody won it before the time was up.
+	isTimeUp: boolean?,
+	-- And the last blow, if there was one.
 	finish: FinishRules.Finish?,
 	kaijuUserId: number?,
 	kaijuName: string?,

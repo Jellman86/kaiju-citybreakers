@@ -77,6 +77,8 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._winReason = nil :: string?
 	self._earlyEndReason = nil :: string?
 	self._earlyEndWinner = nil :: WinnerTeam?
+	-- Nobody won it before the clock ran out.
+	self._isTimeUp = false
 	-- The last blow, once it is over and if there was one.
 	self._finish = nil :: FinishRules.Finish?
 	-- Its kaiju walked out of it, so it was not played to the end.
@@ -135,6 +137,7 @@ function RoundService:_snapshot(): RoundSnapshot
 		stage = if self._phase == "Active" then self._stage else nil,
 		winnerTeam = self._winnerTeam,
 		winReason = self._winReason,
+		isTimeUp = if self._phase == "Results" then self._isTimeUp else nil,
 		finish = self:_describeFinish(),
 		kaijuUserId = self._kaijuUserId,
 		kaijuName = self._kaijuName,
@@ -482,6 +485,7 @@ function RoundService:_runCountdown(): boolean
 	self._earlyEndWinner = nil
 	self._earlyEndReason = nil
 	self._forfeit = nil
+	self._isTimeUp = false
 	self._finish = nil
 	LastBlow.Clear()
 	table.clear(self._quitters)
@@ -578,6 +582,7 @@ function RoundService:_runActive(): boolean
 
 	-- A core that fell in the last quarter second still counts.
 	if not self:_readDecision() then
+		self._isTimeUp = true
 		self._winnerTeam = "Defenders"
 		self._winReason = if GameMode.IsRuin()
 			then "Time ran out! A city still stands!"

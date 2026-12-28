@@ -311,7 +311,8 @@ local function howClose(snapshot: Types.RoundSnapshot): string
 		cores,
 		if health and most and most > 0 then health / most else nil,
 		if snapshot.card then snapshot.card.side else nil,
-		own
+		own,
+		snapshot.isTimeUp
 	)
 	local isRuin = GameMode.IsRuin()
 	if not near then
@@ -320,6 +321,18 @@ local function howClose(snapshot: Types.RoundSnapshot): string
 		return if near.isYou
 			then `You had {near.left}% of your health left.`
 			else `The kaiju had {near.left}% of its health left.`
+	elseif near.kind == "Time" then
+		-- Both of them, in one line: either could have done it.
+		if near.reader == "Own" then
+			return if isRuin
+				then `Your city had {near.city}% left. The kaiju had {near.kaiju}%.`
+				else `Your core had {near.city}% left. The kaiju had {near.kaiju}%.`
+		elseif near.reader == "Other" then
+			return `The weakest city had {near.city}% left. The kaiju had {near.kaiju}%.`
+		elseif near.isLast then
+			return `One city to go, and it had {near.city}% left! You had {near.kaiju}%.`
+		end
+		return `The weakest city had {near.city}% left. You had {near.kaiju}%.`
 	elseif near.kind == "Yours" then
 		if near.left >= 100 then
 			return if isRuin then "Nothing touched your city!" else "Nothing touched your core!"
