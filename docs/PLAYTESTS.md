@@ -2,6 +2,14 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — Version 39 is published, and every screen was looked at
+
+- **Published:** place version 39 at 16:50, built from commit `4f3a7ed`. Roblox's own server reports version 39 with 472 scripts, and none of the test tools. **Nobody has played it yet: n = 0.**
+- **Every screen, by one agent in Studio on one Mac**, one player, with the PS5, iPad and small phone presets, on the code that was published: the PLAY questions, choosing a city, the briefing, on foot, building, the big map on both sides, the shop, tank, gunship and jet, a young and a grown kaiju, evolving, and the results. Not every screen on every device. No script errors of ours. What was missing or covered is listed under version 39 in the [changelog](../CHANGELOG.md).
+- **Not run: the suites with several players.** They have not been run on version 38 either. Never tried with two people: guns in somebody else's city, two commanders at one airbase stand, and the vote about the computer's city with more than one voter.
+- **Not looked at:** the screen for watching others, which needs a second player, and the screen in a jet on a phone.
+- **To watch:** the kaiju has a tenth less health, commanders have more guns between them and faster planes. On paper that takes a kaiju against two commanders from 58% of rounds won to between 38 and 47%. If the family finds it weak against a team, that is where to look first.
+
 ## 2026-12-28 — The owner's family plays version 38
 
 - **Who and how:** the owner and family on a PlayStation 5, the published version 38 (commit `e601589`), the same afternoon. How many played, and how many rounds, was not said, so this counts as **one report**. Nothing was measured; this is what they said.

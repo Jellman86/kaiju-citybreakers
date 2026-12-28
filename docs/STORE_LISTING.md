@@ -90,10 +90,10 @@ Roblox defines **Survival** as *"Games where the objective is for players to sur
 
 ## Icon and thumbnails review
 
-### What version 38 changes
+### What versions 38 and 39 change
 
 - **Icon:** `icon.png` is drawn now: Maelgrim over a street at night, a bus in its jaws, two jets. The scripts are in [assets/blender/icon](../assets/blender/icon/README.md). The bus is empty, nobody is hurt and no gun points at anybody.
-- **Picture 4:** `thumb-4-jets.jpg`, FLY A JET!, in the place of NEW TREASURES: a jet pulling away from Brontide over the city at sunset. The words are put on by [words.swift](../assets/store/words.swift).
+- **Picture 4 (on the page since version 39):** `thumb-4-jets.jpg`, FLY A JET!, in the place of NEW TREASURES: a jet pulling away from Brontide over the city at sunset. The words are put on by [words.swift](../assets/store/words.swift).
 - **Video:** 27 seconds of the running game with its own sound: a tower falls, the beam, a jet flying at Brontide, the dome bursts and floods, a jet on the island and one on The Moon. The camera is free in some shots, which Roblox [recommends](https://create.roblox.com/docs/production/publishing/thumbnails); the aiming cross is painted out, and nothing else is changed. No voice, no claims, nobody's name in the picture. It is not in the repository. **Only the owner can upload it**, once version 38 is live, as it shows what is new there: [creations](https://create.roblox.com/dashboard/creations) → Kaiju Citybreakers → Configurations → Places → the start place → Videos. Three uploads a month, and refused ones count. PlayStation and Xbox do not show it.
 
 ### The set for version 37

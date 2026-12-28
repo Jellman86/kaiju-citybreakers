@@ -267,13 +267,13 @@ All of them but the icon are the running game in Studio, at 1920 by 1080, with t
 | `thumb-1-jetpack.jpg` | 2026-12-24 | Nothing | `99814114919724` |
 | `thumb-2-climb.jpg` | 2026-12-27 | Aiming cross painted out, words added | `115682051414396` |
 | `thumb-3-monster.jpg` | 2026-12-27 | The same | `117894389524427` |
-| `thumb-4-treasure.jpg` | 2026-12-27 | The same | `119570498776117` |
+| `thumb-4-jets.jpg` | 2026-12-28, version 38 | The same | `122740927385428` |
 | `thumb-5-maelgrim.jpg` | 2026-12-25 | Nothing | `78707050778741` |
 | `thumb-6-moon.jpg` | 2026-12-27 | Aiming cross painted out | `94851421231545` |
 
-All but the icon went on the store page with version 37, on 2026-12-28.
+All but the icon and the jet picture went on the store page with version 37, on 2026-12-28. The icon followed with version 38 and the jet picture with version 39, the same day.
 
-The words are set in Londrina Solid (OFL 1.1), as in the game. Older pictures, still on Roblox and no longer used: icon `136808568109686`, `130111491188744` (version 37), `121562130022946`, `114690381857766`, `137741199321602`, `98131169524244`, and the old lobby `128445304472352`.
+The words are set in Londrina Solid (OFL 1.1), as in the game. Older pictures, still on Roblox and no longer used: icon `136808568109686`, `130111491188744` (version 37), `119570498776117` (`thumb-4-treasure.jpg`, version 37), `121562130022946`, `114690381857766`, `137741199321602`, `98131169524244`, and the old lobby `128445304472352`.
 
 Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867` (jetpack), `126585206945554` (climb), `107276973499449` (Maelgrim) and `119047311898773` (moon). All are approved, and active since version 37. No longer active: `105911601144778`, `124769193611948`, `139033195990691`.
 
