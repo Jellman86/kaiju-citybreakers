@@ -6,6 +6,7 @@
 -- decide. Neither believes the other.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CarryRules = require(script.Parent.CarryRules)
 local CityCoreContract = require(script.Parent.CityCoreContract)
@@ -333,6 +334,10 @@ end
 function GrabTarget.Heart(kaiju: Model, slack: number?): Thing?
 	local root = GrabTarget.Root(kaiju)
 	if not root or GameMode.IsRuin() or CoreShield.IsYoung(KaijuGrowth.Level(kaiju)) then
+		return nil
+	end
+	-- The last one is out, and its city falls when it lands.
+	if ReplicatedStorage:GetAttribute(HeartRules.LastAttribute) then
 		return nil
 	end
 	local attribute = DestructibleContract.Attribute

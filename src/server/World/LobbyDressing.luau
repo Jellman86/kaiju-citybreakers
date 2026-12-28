@@ -1,6 +1,6 @@
 --!strict
 
--- Makes the parts that LobbyDressingPlan lays out: paint, vehicles under canvas, stores,
+-- Makes the parts that LobbyDressingPlan lays out: paint, parked vehicles, stores,
 -- a control room, masts and lights. All of it is scenery. Nothing here is needed to
 -- start a game, so it is a model of its own that arrives after the deck and its pad,
 -- and nothing in it moves on the server: clients turn the radar and fly the flag.

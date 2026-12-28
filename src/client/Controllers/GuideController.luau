@@ -23,6 +23,7 @@ local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -626,6 +627,8 @@ function GuideController:_refresh()
 		or player:GetAttribute("GuideOff") == true
 		or player:GetAttribute("NeedsEvacuation") == true
 		or PanelState.IsDown()
+		-- It is won, and the last city falls in a moment.
+		or ReplicatedStorage:GetAttribute(HeartRules.LastAttribute) == true
 		or not (isKaiju or PlayerRole.IsHuman(player))
 	then
 		if not snapshot or snapshot.phase ~= "Active" then

@@ -108,9 +108,11 @@ local rgb = Color3.fromRGB
 local YELLOW, WHITE, BLACK = rgb(226, 178, 34), rgb(220, 218, 208), rgb(30, 28, 26)
 local STEEL, DARK, PALE = rgb(112, 113, 110), rgb(66, 64, 61), rgb(196, 194, 184)
 local RUST, CANVAS, WOOD = rgb(140, 70, 48), rgb(104, 104, 78), rgb(150, 116, 62)
-local RUBBER, DENT, BARE = rgb(34, 33, 32), rgb(46, 43, 41), rgb(170, 172, 172)
+local RUBBER, DENT, BARE = rgb(34, 33, 32), rgb(30, 28, 27), rgb(170, 172, 172)
 local SCUFF = rgb(58, 56, 54)
 local WARM, AMBER = rgb(255, 214, 150), rgb(255, 170, 40)
+-- Glowing glass goes white if it is any lighter.
+local LAMPLIT = rgb(214, 150, 74)
 -- What the kaiju stand in: storm slate, lava rock and its glow.
 local SLATE, BASALT, EMBER = rgb(84, 86, 96), rgb(52, 46, 44), rgb(255, 120, 40)
 
@@ -440,12 +442,14 @@ end
 local function planFootprint(make: Maker)
 	local foot = turned(-27, -6, 197.5)
 	local sole = foot * CFrame.new(0, 0, 1.5)
-	paintedDisc(make, "PrintSole", 9, sole, DENT, 1)
-	paintedDisc(make, "PrintHeel", 6, foot * CFrame.new(0, 0, 6), DENT, 1)
+	-- Rough and dull: a smooth floor would shine like a puddle.
+	local rough = Enum.Material.Slate
+	paintedDisc(make, "PrintSole", 9, sole, DENT, 1).material = rough
+	paintedDisc(make, "PrintHeel", 6, foot * CFrame.new(0, 0, 6), DENT, 1).material = rough
 	for _, degrees in { -28, 0, 28 } do
 		local toe = sole * CFrame.Angles(0, math.rad(degrees), 0)
-		paint(make, "PrintToe", 2.6, 5, toe * CFrame.new(0, 0, -6.5), DENT, 1)
-		paintedDisc(make, "PrintToeTip", 2.6, toe * CFrame.new(0, 0, -9), DENT, 1)
+		paint(make, "PrintToe", 2.6, 5, toe * CFrame.new(0, 0, -6.5), DENT, 1).material = rough
+		paintedDisc(make, "PrintToeTip", 2.6, toe * CFrame.new(0, 0, -9), DENT, 1).material = rough
 		paint(make, "PrintClaw", 0.8, 3.6, toe * CFrame.new(0, 0, -12.4), BARE, 1).material = METAL
 	end
 	-- Plates that it bent up at the edges.
@@ -499,7 +503,7 @@ local function planFootprint(make: Maker)
 	end
 end
 
--- The landing mark, with a gunship under canvas on it.
+-- The landing mark, with a gunship on it.
 local function planFlightLine(make: Maker)
 	local middle = Vector3.new(-70, 0, 44)
 	local heading = -55
@@ -533,48 +537,6 @@ local function planFlightLine(make: Maker)
 	prop(make, "HeliBlades", "ParkedRotor", foot * CFrame.new(0, 12.3, 0), 1)
 	prop(make, "TailBlades", "ParkedTailRotor", foot * CFrame.new(1.3, 10, 20), 1)
 	solid(make, Vector3.new(6, 10, 28), foot * CFrame.new(0, 5, 5))
-	-- The canvas over its cockpits, and the ropes that hold it down.
-	local cloth = Enum.Material.Fabric
-	block(
-		make,
-		"Tarpaulin",
-		Vector3.new(6.4, 0.35, 15.4),
-		foot * CFrame.new(0, 9.9, -1) * CFrame.Angles(math.rad(4), 0, 0),
-		CANVAS,
-		cloth
-	)
-	for _, side in { -1, 1 } do
-		block(
-			make,
-			"Tarpaulin",
-			Vector3.new(0.35, 5.4, 15.4),
-			foot * CFrame.new(side * 3.5, 7.3, -1) * CFrame.Angles(0, 0, math.rad(side * 9)),
-			CANVAS,
-			cloth
-		)
-		for _, end_ in { -1, 1 } do
-			local hem = (foot * CFrame.new(side * 3.9, 4.7, -1 + end_ * 7.2)).Position
-			local ring = (foot * CFrame.new(side * 7.4, 0, -1 + end_ * 9.4)).Position
-			rod(make, "TieRope", hem, ring, 0.12, 0.12, RUBBER, cloth)
-			paintedDisc(make, "TieRing", 0.9, CFrame.new(ring), DARK, 4)
-		end
-	end
-	block(
-		make,
-		"Tarpaulin",
-		Vector3.new(6.2, 4.6, 0.35),
-		foot * CFrame.new(0, 7.9, -8.9) * CFrame.Angles(math.rad(-24), 0, 0),
-		CANVAS,
-		cloth
-	)
-	block(
-		make,
-		"Tarpaulin",
-		Vector3.new(6.2, 3.8, 0.35),
-		foot * CFrame.new(0, 8.2, 6.8) * CFrame.Angles(math.rad(20), 0, 0),
-		CANVAS,
-		cloth
-	)
 
 	fuelDrum(make, -52, 52, YELLOW)
 	fuelDrum(make, -49.4, 52.3, DARK)
@@ -861,7 +823,7 @@ local function planControlRoom(make: Maker, deck: Deck)
 			"WindowLight",
 			Vector3.new(2.8, 1.8, 0.16),
 			room * CFrame.new(x, 5.4, front + 0.14),
-			WARM,
+			LAMPLIT,
 			Enum.Material.Neon
 		)
 	end
