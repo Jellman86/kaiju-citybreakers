@@ -356,6 +356,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **NIGHT RAID in Total Destruction:** a city's guns get their sight back once the kaiju starts on it. Until now they stayed half blind until a sixth of the city was gone.
+- **Nobody is told to shoot children.** Tonight's new words were read again in ten languages and 115 of them corrected; in Japanese, German and Indonesian the kaiju's young had come out as somebody's sons and daughters.
 - **The way out of the moon's crater is marked where it is.** The marker stood deep in the rock and its arrow pointed off the side of the screen.
 - **SMASH THE OUTPOST! is ticked off for smashing it**, no longer for getting there.
 - **On a tablet the goal card no longer touches the kaiju's health plate**, and a tip's torn ends no longer slide under it.

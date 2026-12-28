@@ -550,9 +550,13 @@ function CityCoreService:ResetForRound(
 				)
 			end
 		end
-		self:_measure(record)
 		self._cores[def.cityId] = record
 		table.insert(self._activeCityIds, def.cityId)
+	end
+	-- Once all of them are known: how much of a city has to go depends on how many there are.
+	for _, cityId in self._activeCityIds do
+		local record = self._cores[cityId]
+		self:_measure(record)
 		self:_syncStructureAttributes(record)
 		self:_updateBeacon(record)
 	end

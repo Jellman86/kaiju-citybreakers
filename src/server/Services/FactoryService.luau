@@ -2258,6 +2258,8 @@ end
 -- What a city is there for is being hit, so all of its units hear of it, wherever they
 -- are. In Total Destruction that is the whole city, and they come once much of it is gone.
 function FactoryService:_raiseAlarm(status: UnitTactics.AiCityStatus, now: number)
+	-- Its guns hear of the first blow in either game: in a NIGHT RAID that is what they wait for.
+	self._alarm = { cityId = status.cityId, at = now }
 	local fight = self._fight
 	local place = status.objective or status.center
 	if GameMode.IsRuin() then
@@ -2269,7 +2271,6 @@ function FactoryService:_raiseAlarm(status: UnitTactics.AiCityStatus, now: numbe
 		end
 	end
 	self._fight = PerceptionRules.NoteFight(fight, status.cityId, place, now, Config.Perception)
-	self._alarm = { cityId = status.cityId, at = now }
 	for _, record in self._vehicles do
 		if record.health > 0 and record.cityId == status.cityId then
 			self._senses:Tell(record.lookout, place, now)
