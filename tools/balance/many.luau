@@ -47,6 +47,9 @@ export type Setup = {
 	policy: string?,
 	gunLimit: number?,
 	gunShare: number?,
+	fill: string?,
+	-- How much of its time in a siege elsewhere a commander is there (round.luau's Helps).
+	helps: number?,
 	onFoot: boolean?,
 	idle: boolean?,
 	held: boolean?,
@@ -125,10 +128,12 @@ function Rounds.Play(setup: Setup): any
 				noAir = setup.noAir,
 				gunLimit = setup.gunLimit,
 				gunShare = setup.gunShare,
+				fill = setup.fill,
 				noMinute = setup.noMinute,
 				ruin = setup.ruin,
 				twist = if place == last then setup.twist else nil,
 				play = setup.play,
+				helps = setup.helps,
 			}, random)
 			if place < last then
 				local won = (outcome.winner == "Kaiju") == (kaiju ~= nil)
@@ -298,6 +303,7 @@ Rounds.Sorts = table.freeze({
 	TeamFour = { name = "computer's kaiju against four", commanders = { TEN, TEN, TEN, TEN } },
 	Two = { name = "one against one", kaiju = EQUAL, commanders = { EQUAL } },
 	Three = { name = "one against two", kaiju = EQUAL, commanders = { EQUAL, EQUAL } },
+	Four = { name = "one against three", kaiju = EQUAL, commanders = { EQUAL, EQUAL, EQUAL } },
 	Five = { name = "one against four", kaiju = EQUAL, commanders = { EQUAL, EQUAL, EQUAL, EQUAL } },
 }) :: { [string]: any }
 

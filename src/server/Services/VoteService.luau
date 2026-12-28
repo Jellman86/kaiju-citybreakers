@@ -6,12 +6,17 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FillRules = require(ReplicatedStorage.Shared.FillRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local VoteRules = require(ReplicatedStorage.Shared.VoteRules)
 
-export type Outcome = { map: VoteRules.Result, mode: VoteRules.Result }
+export type Outcome = {
+	map: VoteRules.Result,
+	mode: VoteRules.Result,
+	fill: VoteRules.Result,
+}
 
 local VoteService = {}
 
@@ -19,6 +24,7 @@ local VoteService = {}
 local missed = {} :: { [string]: { [Player]: number } }
 missed[MapRoster.VoteAttribute] = {}
 missed[GameMode.VoteAttribute] = {}
+missed[FillRules.VoteAttribute] = {}
 
 local function pickAny(count: number): number
 	return math.random(count)
@@ -48,14 +54,20 @@ function VoteService.SetMode(player: Player, id: any)
 	player:SetAttribute(GameMode.VoteAttribute, if mode then mode.id else nil)
 end
 
+function VoteService.SetFill(player: Player, id: any)
+	local fill = FillRules.Find(id)
+	player:SetAttribute(FillRules.VoteAttribute, if fill then fill.id else nil)
+end
+
 function VoteService.Clear(player: Player)
+	player:SetAttribute(FillRules.VoteAttribute, nil)
 	player:SetAttribute(MapRoster.VoteAttribute, nil)
 	player:SetAttribute(GameMode.VoteAttribute, nil)
 end
 
 -- What it comes to for whoever is in line now.
 function VoteService.Count(): Outcome
-	local maps, modes = {}, {}
+	local maps, modes, fills = {}, {}, {}
 	for _, map in MapRoster.Order do
 		if map.open and MapRoster.IsReady(map) then
 			table.insert(maps, map.id)
@@ -63,6 +75,9 @@ function VoteService.Count(): Outcome
 	end
 	for _, mode in GameMode.Order do
 		table.insert(modes, mode.id)
+	end
+	for _, fill in FillRules.Order do
+		table.insert(fills, fill.id)
 	end
 	return {
 		map = VoteRules.Count(
@@ -77,15 +92,26 @@ function VoteService.Count(): Outcome
 			GameMode.InPlay().id,
 			pickAny
 		),
+		fill = VoteRules.Count(
+			fills,
+			ballots(FillRules.VoteAttribute),
+			(
+				FillRules.Find(ReplicatedStorage:GetAttribute(FillRules.UsualAttribute))
+				or FillRules.Default
+			).id,
+			pickAny
+		),
 	}
 end
 
 -- The round it was for has started: whoever missed out has the next draw coming to them.
 function VoteService.Settle(outcome: Outcome)
+	ReplicatedStorage:SetAttribute(FillRules.UsualAttribute, outcome.fill.id)
 	for attribute, winner in
 		{
 			[MapRoster.VoteAttribute] = outcome.map.id,
 			[GameMode.VoteAttribute] = outcome.mode.id,
+			[FillRules.VoteAttribute] = outcome.fill.id,
 		}
 	do
 		for _, player in Players:GetPlayers() do

@@ -31,7 +31,8 @@ local function last(count: number): number
 	return count
 end
 local function deal(wishes: { string }, rotation: number?, pick: any): any
-	return CityDraft.Deal(ORDER, wishes, 3, rotation or 0, pick or first)
+	local least = if #wishes > 0 then #wishes else 3
+	return CityDraft.Deal(ORDER, wishes, least, rotation or 0, pick or first)
 end
 
 test("one commander gets the city they asked for, whatever the turn", function()
@@ -40,6 +41,21 @@ test("one commander gets the city they asked for, whatever the turn", function()
 		assert(#dealt.active == 1 and dealt.active[1] == "Azure", "wrong city in play")
 		assert(dealt.assigned[1] == "Azure", "wrong city given")
 	end
+end)
+
+test("with one city more than commanders, nobody loses theirs and nobody has the other", function()
+	for rotation = 0, 7 do
+		local dealt = CityDraft.Deal(ORDER, { "Azure", "Azure" }, 3, rotation, first)
+		assert(#dealt.active == 3 and #dealt.assigned == 2, "three cities, two of them taken")
+		assert(dealt.assigned[1] == "Azure" and dealt.assigned[2] ~= "Azure", "the wish was lost")
+		local seen = {}
+		for _, cityId in dealt.active do
+			assert(not seen[cityId], "a city twice")
+			seen[cityId] = true
+		end
+		assert(seen[dealt.assigned[2]], "a commander outside the cities in play")
+	end
+	assert(#CityDraft.Deal(ORDER, { "", "", "", "" }, 9, 0, first).active == 4, "no more than all")
 end)
 
 test("without a wish the cities take turns", function()

@@ -28,9 +28,7 @@ if mine then
 		setup.level = 0
 	end
 	local result = Many.Play(setup)
-	print(
-		string.format("%3.0f%% g%.1f p%.0f", result.wins * 100, result.guns, result.unspent)
-	)
+	print(string.format("%3.0f%% g%.1f p%.0f", result.wins * 100, result.guns, result.unspent))
 	return
 end
 

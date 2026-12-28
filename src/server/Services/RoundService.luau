@@ -32,7 +32,7 @@ export type RoundHooks = {
 	) -> (Player?, { Player }, { string }, { [string]: string }, boolean),
 	-- Everybody left before a round began, whether or not it had been prepared.
 	onAbandoned: (() -> ())?,
-	onActiveStart: (isSoloAiCity: boolean) -> (),
+	onActiveStart: () -> (),
 	-- Somebody did a thing that goes on their card.
 	onFeat: ((player: Player) -> ())?,
 	-- The round is over, before anybody is told. Its winner is "None" if it does not count.
@@ -49,7 +49,7 @@ export type RoundHooks = {
 	-- Whether every map somebody has voted for is there to be played on.
 	areMapsReady: (() -> boolean)?,
 	-- How the map and the mode of this round were chosen.
-	getVote: (() -> { map: VoteRules.Result, mode: VoteRules.Result }?)?,
+	getVote: (() -> { map: VoteRules.Result, mode: VoteRules.Result, fill: VoteRules.Result }?)?,
 }
 
 type Held = { endsAt: number, bringDown: () -> () }
@@ -615,7 +615,7 @@ function RoundService:_runActive(): boolean
 	self._stage = "Mobilization"
 	self._starting = true
 	if self._hooks then
-		self._hooks.onActiveStart(self._isSoloAiCity)
+		self._hooks.onActiveStart()
 	end
 	local cities = if self._hooks then #self._hooks.getCoreSnapshots() else 0
 	self._tally:Begin()

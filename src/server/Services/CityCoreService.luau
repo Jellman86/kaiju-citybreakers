@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local FillRules = require(ReplicatedStorage.Shared.FillRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
@@ -425,11 +426,12 @@ end
 
 -- `armour` is what is left of every blow against a power station or a core (and, in Total
 -- Destruction, a tower) on top of what the
--- number of cities makes of it (CityHelp).
+-- number of cities makes of it (CityHelp). `fill` is what was voted for (FillRules).
 function CityCoreService:ResetForRound(
 	defenders: { Player },
 	mapId: string,
-	armour: number?
+	armour: number?,
+	fill: string?
 ): { [string]: string }
 	self:_clearBeacons()
 	-- A city that sits this round out must not still look like a core in play.
@@ -449,7 +451,8 @@ function CityCoreService:ResetForRound(
 	self._isRuin = GameMode.IsRuin()
 
 	local assignedCities = {} :: { [string]: string }
-	-- One city for each commander, or a few run by the computer for a lone kaiju.
+	-- One city for each commander and one more (FillRules), or a few run by the computer for a
+	-- lone kaiju.
 	local order, wishes = {} :: { string }, {} :: { string }
 	for _, definition in CityCoreContract.CitiesOf(mapId) do
 		table.insert(order, definition.cityId)
@@ -460,7 +463,9 @@ function CityCoreService:ResetForRound(
 	local deal = CityDraft.Deal(
 		order,
 		wishes,
-		Config.Round.SoloAiCityCount,
+		if #defenders > 0
+			then FillRules.Cities(#defenders, fill or FillRules.Default.id)
+			else Config.Round.SoloAiCityCount,
 		self._rotation,
 		function(count)
 			return math.random(count)
@@ -471,7 +476,10 @@ function CityCoreService:ResetForRound(
 	if self._destructionService then
 		self._destructionService:SetCitiesClosed(true)
 	end
-	local damageShare = CoreShield.DamageShare(#defenders, #deal.active) * (armour or 1)
+	local damageShare = CoreShield.DamageShare(
+		#defenders,
+		FillRules.SolidCities(#defenders, #deal.active)
+	) * (armour or 1)
 	self._damageShare = damageShare
 	self._armour = armour or 1
 	local otherShare = CoreShield.OtherShare(damageShare)
@@ -1213,7 +1221,7 @@ function CityCoreService:SyncCoreHealth()
 end
 
 -- Whoever commands it now, whether they started there or moved in.
-function CityCoreService:_hasCommander(cityId: string): boolean
+function CityCoreService:HasCommander(cityId: string): boolean
 	for _, assigned in self._assignedCities do
 		if assigned == cityId then
 			return true
@@ -1240,7 +1248,7 @@ function CityCoreService:HandleDefenderRemoved(player: Player): string?
 		not record
 		or not record.active
 		or record.state == CityCoreContract.State.Destroyed
-		or self:_hasCommander(record.cityId)
+		or self:HasCommander(record.cityId)
 	then
 		return nil
 	end
@@ -1259,7 +1267,7 @@ function CityCoreService:AddDefender(player: Player, asked: string?): string?
 		local record = self._cores[cityId]
 		if record and record.active and record.state ~= CityCoreContract.State.Destroyed then
 			local score = record.health / math.max(1, record.maxHealth)
-				+ (if self:_hasCommander(cityId) then 0 else 10)
+				+ (if self:HasCommander(cityId) then 0 else 10)
 				+ (if cityId == wish then 20 else 0)
 			if score > bestScore then
 				best, bestScore = record, score

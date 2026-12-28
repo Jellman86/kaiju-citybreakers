@@ -12,6 +12,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local ChooserRules = require(ReplicatedStorage.Shared.ChooserRules)
 local CityCards = require(script.Parent.Parent.CityCards)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local FillRules = require(ReplicatedStorage.Shared.FillRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InputKind = require(script.Parent.Parent.InputKind)
@@ -89,10 +90,11 @@ local hasAnswered = false
 local hasPlayed = false
 -- What they have pressed themselves for the coming round. The rest is only a suggestion, and
 -- is not sent as a vote.
-local voted = { map = false, mode = false }
+local voted = { map = false, mode = false, fill = false }
 local choice = {
 	map = MapRoster.Default.id,
 	mode = GameMode.Default.id,
+	fill = FillRules.Default.id,
 	side = "Kaiju",
 	kaiju = "",
 	city = "",
@@ -338,7 +340,7 @@ local function go(to: Step)
 	render()
 end
 
-local function vote(on: { map: string?, mode: string? })
+local function vote(on: { map: string?, mode: string?, fill: string? })
 	if remote then
 		remote:FireServer({ vote = on })
 	end
@@ -354,6 +356,7 @@ local function finish()
 			play = {
 				map = if voted.map then choice.map else nil,
 				mode = if voted.mode then choice.mode else nil,
+				fill = if voted.fill then choice.fill else nil,
 				side = choice.side,
 				kaiju = if isKaiju then kaiju.id else nil,
 				city = if not isKaiju and choice.city ~= "" then choice.city else nil,
@@ -397,6 +400,22 @@ local function pick(index: number)
 	else
 		finish()
 	end
+end
+
+-- Whether to ask about the computer's city here: with the last question, and only where there
+-- can be a commander whose city it would stand beside.
+local function asksToFill(): boolean
+	return not joinable() and (step == "City" or (step == "Kaiju" and #Players:GetPlayers() > 1))
+end
+
+local function switchFill()
+	if not asksToFill() or os.clock() < listensAt then
+		return
+	end
+	choice.fill, voted.fill = FillRules.Other(choice.fill).id, true
+	Sfx.Play("Click")
+	vote({ fill = choice.fill })
+	render()
 end
 
 local function move(by: number)
@@ -599,6 +618,35 @@ local function build(): ScreenGui
 	previous.Parent = panel
 	Look.Dress(previous, "Paint", C.Bone)
 	previous.Activated:Connect(back)
+	-- A switch and not another question: most will leave it as it is.
+	local switch = Instance.new("TextButton")
+	switch.Name = "ComputerCity"
+	switch.Position = UDim2.new(0, 210, 1, -58)
+	switch.Size = UDim2.fromOffset(340, 54)
+	switch.Text = ""
+	switch.Selectable = false
+	switch.Parent = panel
+	Look.Dress(switch, "Ink")
+	local asks = UiKit.Label(
+		switch,
+		UDim2.fromOffset(18, 0),
+		UDim2.new(1, -96, 1, 0),
+		24,
+		C.Bone,
+		Face.Shout
+	)
+	asks.TextXAlignment = Enum.TextXAlignment.Left
+	asks.TextWrapped = false
+	local says = UiKit.Label(
+		switch,
+		UDim2.new(1, -78, 0, 0),
+		UDim2.new(0, 60, 1, 0),
+		28,
+		C.Yellow,
+		Face.Shout
+	)
+	says.TextWrapped = false
+	switch.Activated:Connect(switchFill)
 	local hint =
 		UiKit.Label(panel, UDim2.new(0, 210, 1, -58), UDim2.new(1, -234, 0, 54), 20, C.Bone)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
@@ -638,8 +686,20 @@ local function build(): ScreenGui
 		previous.Text = if before() then "BACK" else "NOT NOW"
 		-- A controller has a button for that.
 		close.Visible = Buttons.Device() ~= "Gamepad"
-		local words = HINT[step]
-		if Buttons.Device() == "Gamepad" then
+		local fills = asksToFill()
+		switch.Visible = fills
+		local onGamepad = Buttons.Device() == "Gamepad"
+		asks.Text = if onGamepad
+			then `{Buttons.Name(Enum.KeyCode.ButtonY)}: COMPUTER CITY`
+			else "COMPUTER CITY"
+		local fill = FillRules.Find(choice.fill) or FillRules.Default
+		says.Text = fill.name
+		says.TextColor3 = if fill == FillRules.Default then C.Yellow else C.Ash
+		hint.Position = UDim2.new(0, if fills then 562 else 210, 1, -58)
+		hint.Size = UDim2.new(1, if fills then -586 else -234, 0, 54)
+		LocaleFit.SetTextSize(hint, if fills then 17 else 20)
+		local words = if fills and voted.fill then fill.detail else HINT[step]
+		if onGamepad then
 			local name = Buttons.Name
 			local how = `LEFT STICK: move   {name(Enum.KeyCode.ButtonA)}: choose   {name(
 				Enum.KeyCode.ButtonB
@@ -681,7 +741,11 @@ function ChooserController.Open()
 	-- What they voted for already, or picked last time.
 	local mapVote = player:GetAttribute(MapRoster.VoteAttribute)
 	local modeVote = player:GetAttribute(GameMode.VoteAttribute)
-	voted.map, voted.mode = mapVote ~= nil, modeVote ~= nil
+	local fillVote = player:GetAttribute(FillRules.VoteAttribute)
+	voted.map, voted.mode, voted.fill = mapVote ~= nil, modeVote ~= nil, fillVote ~= nil
+	choice.fill = (FillRules.Find(fillVote) or FillRules.Find(
+		ReplicatedStorage:GetAttribute(FillRules.UsualAttribute)
+	) or FillRules.Default).id
 	choice.map = MapRoster.Get(mapVote or choice.map).id
 	choice.mode = GameMode.Get(modeVote or choice.mode).id
 	hasAnswered = false
@@ -740,6 +804,7 @@ function ChooserController.Open()
 			end
 		),
 		press("back", { Enum.KeyCode.Backspace, Enum.KeyCode.Q }, { Enum.KeyCode.ButtonB }, back),
+		press("fill", { Enum.KeyCode.F }, { Enum.KeyCode.ButtonY }, switchFill),
 	})
 end
 

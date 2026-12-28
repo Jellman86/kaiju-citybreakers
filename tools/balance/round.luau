@@ -21,6 +21,7 @@ local Config = load("Config")
 local CoreShield = load("CoreShield")
 local EarlyRaid = load("EarlyRaid")
 local EconomyContract = load("EconomyContract")
+local FillRules = load("FillRules")
 local GameMode = load("GameMode")
 local HeartRules = load("HeartRules")
 local JetContract = load("JetContract")
@@ -228,6 +229,10 @@ export type Side = {
 	gunLimit: number?,
 	-- And what the hits of a gun that fires by itself pay.
 	gunShare: number?,
+	-- What they voted for about the empty cities (FillRules), if not what is usual.
+	fill: string?,
+	-- Instead of `Helps` below.
+	helps: number?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
@@ -379,8 +384,12 @@ function Round.Run(side: Side, random: any): Outcome
 	local level = side.soloLevel or SoloTuning.First
 	local pacing = SoloTuning.CityPace(level)
 	local policy = side.policy or "Mixed"
-	local count = if lone then Config.Round.SoloAiCityCount else #side.commanders
-	local damageShare = CoreShield.DamageShare(#side.commanders, count)
+	local helps = side.helps or PLAY.Helps
+	local count = if lone
+		then Config.Round.SoloAiCityCount
+		else FillRules.Cities(#side.commanders, side.fill or FillRules.Default.id)
+	local damageShare =
+		CoreShield.DamageShare(#side.commanders, FillRules.SolidCities(#side.commanders, count))
 	local help = CityHelp.For(#side.commanders, not isComputer)
 	local isRuin = side.ruin == true
 	local armour = if help then help.Armour else 1
@@ -439,6 +448,7 @@ function Round.Run(side: Side, random: any): Outcome
 	end
 	local cities = {} :: { City }
 	for index = 1, count do
+		local isRun = index > #side.commanders -- By the computer.
 		local plan = order[index]
 		local guns = {} :: { Gun }
 		for site, gunKind in plan.guns do
@@ -454,9 +464,9 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			table.insert(guns, {
 				kind = gunKind,
-				tier = if lone then 2 else 1,
-				health = Figures.Gun(gunKind, if lone then 2 else 1).health,
-				owner = if lone then 0 else -1,
+				tier = if isRun then 2 else 1,
+				health = Figures.Gun(gunKind, if isRun then 2 else 1).health,
+				owner = if isRun then 0 else -1,
 				at = at,
 				far = far,
 				guard = false,
@@ -484,8 +494,8 @@ function Round.Run(side: Side, random: any): Outcome
 			apart = plan.coreToStation,
 			guns = guns,
 			units = {},
-			factory = if lone then 1 else 0,
-			automatic = lone,
+			factory = if isRun then 1 else 0,
+			automatic = isRun,
 			id = plan.id,
 			-- In Total Destruction `core` is what is left of the whole city.
 			station = if isRuin then 0 else STATION,
@@ -499,7 +509,7 @@ function Round.Run(side: Side, random: any): Outcome
 			gunAt = 0,
 			plateAt = 0,
 			steps = 0,
-			mines = if lone then table.create(MineRules.ComputersEach, 0) else {},
+			mines = if isRun then table.create(MineRules.ComputersEach, 0) else {},
 			heart = random:NextNumber()
 				< (if isComputer then HeartRules.AiChance else 0.4 + 0.5 * skill),
 			shunnedUntil = 0,
@@ -508,9 +518,20 @@ function Round.Run(side: Side, random: any): Outcome
 			stationCracks = 0,
 			coreCracks = 0,
 			coreFor = 0,
-			airOpen = lone or side.noAir == true or index > #side.commanders,
+			airOpen = isRun or side.noAir == true,
 			piloted = 0,
 		})
+	end
+	-- In which order the kaiju goes to them.
+	local route = table.create(count, 0)
+	for index in route do
+		route[index] = index
+	end
+	if count > #side.commanders and not lone then
+		for index = count, 2, -1 do
+			local other = random:NextInteger(1, index)
+			route[index], route[other] = route[other], route[index]
+		end
 	end
 	-- Until when the nest it woke hatches, or before when it cannot be woken again.
 	local nestAwake, nestRests = false, 0
@@ -569,7 +590,7 @@ function Round.Run(side: Side, random: any): Outcome
 	-- The kaiju ------------------------------------------------------------------
 	local whole = Figures.KaijuHealth(
 		kind,
-		count,
+		FillRules.HealthCities(#side.commanders, count),
 		(
 			if alone
 				then SoloTuning.KaijuHealth(level)
@@ -748,7 +769,7 @@ function Round.Run(side: Side, random: any): Outcome
 					and raised < LastStandRules.Guns[kindOfStand]
 				then
 					raised += 1
-					gun.tier = if lone then 2 else 1
+					gun.tier = if each.automatic then 2 else 1
 					gun.owner = math.max(gun.owner, 0)
 					gun.health = Figures.Gun(gun.kind, gun.tier).health
 				end
@@ -1139,10 +1160,7 @@ function Round.Run(side: Side, random: any): Outcome
 				continue
 			end
 			local underAttack = inCity
-				and (
-					target == commander.city
-					or (PLAY.Helps > 0 and random:NextNumber() < PLAY.Helps)
-				)
+				and (target == commander.city or (helps > 0 and random:NextNumber() < helps))
 			if now >= commander.crateAt then
 				local prepares = not siege and now < Config.Round.Stage1MobilizationSeconds
 				commander.crateAt = now
@@ -1877,7 +1895,8 @@ function Round.Run(side: Side, random: any): Outcome
 		-- The next city to go for: the one it was at, or the first that stands.
 		if towards == "City" and (target == 0 or cities[target].core <= 0) then
 			target = 0
-			for index, each in cities do
+			for _, index in route do
+				local each = cities[index]
 				if each.core > 0 then
 					target = index
 					break

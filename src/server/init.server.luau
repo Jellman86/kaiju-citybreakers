@@ -59,6 +59,7 @@ local HatchlingBody = require(script.World.HatchlingBody)
 local KaijuRestService = require(script.Services.KaijuRestService)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
+local FillRules = require(ReplicatedStorage.Shared.FillRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local LastStandService = require(script.Services.LastStandService)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
@@ -1183,9 +1184,12 @@ roundService:SetHooks({
 		local assignedCities = cityCoreService:ResetForRound(
 			defenders,
 			currentMap.id,
-			if help then help.Armour else nil
+			if help then help.Armour else nil,
+			vote.fill.id
 		)
-		kaijuService:SetActiveCityCount(cityCoreService:GetActiveCityCount())
+		kaijuService:SetActiveCityCount(
+			FillRules.HealthCities(#defenders, cityCoreService:GetActiveCityCount())
+		)
 		local isSoloAiCity = #defenders == 0
 		local taking = #defenders + (if kaijuPlayer then 1 else 0)
 		soloPlayer = if taking == 1 then kaijuPlayer or defenders[1] else nil
@@ -1219,7 +1223,7 @@ roundService:SetHooks({
 		twistService:Clear()
 		moonService:Clear()
 	end,
-	onActiveStart = function(isSoloAiCity)
+	onActiveStart = function()
 		-- Asked before characters load: a kaiju who leaves while they do has lost,
 		-- and the computer does not step in.
 		local kaijuPlayer = kaijuService:GetKaijuPlayer()
@@ -1265,11 +1269,19 @@ roundService:SetHooks({
 		roarService:Clear()
 		tauntService:Clear()
 		twistService:Begin()
-		if isSoloAiCity then
-			turretService:ActivateForAiDefence(isInPlay)
-			factoryService:ActivateForAiDefence(isInPlay)
-			mineService:LayFor(cityCoreService:GetActiveCityIds())
+		-- Every city without a commander of its own is the computer's.
+		local function isComputers(cityId: string): boolean
+			return cityCoreService:IsCityInPlay(cityId) and not cityCoreService:HasCommander(cityId)
 		end
+		turretService:ActivateForAiDefence(isComputers)
+		factoryService:ActivateForAiDefence(isComputers)
+		local mined = {} :: { string }
+		for _, cityId in cityCoreService:GetActiveCityIds() do
+			if isComputers(cityId) then
+				table.insert(mined, cityId)
+			end
+		end
+		mineService:LayFor(mined)
 		cityHelpService:OpenFactories()
 		lastStandService:Begin()
 		if currentVote then
@@ -1458,7 +1470,8 @@ local function leave(player: Player)
 end
 
 -- What somebody asked for in the lobby. Every part of it is checked here. Without a map or
--- a mode they have no vote on it (PLAY AGAIN, or a first game), and go where the others do.
+-- a mode they have no vote on it (PLAY AGAIN, or no answer to that yet), and go where the
+-- others do.
 local function play(player: Player, choice: { [any]: any })
 	if not PlayerRole.IsSpectator(player) and roundService:GetPhase() == "Active" then
 		return
@@ -1472,6 +1485,7 @@ local function play(player: Player, choice: { [any]: any })
 	end
 	VoteService.SetMap(player, choice.map)
 	VoteService.SetMode(player, choice.mode)
+	VoteService.SetFill(player, choice.fill)
 	if wouldDefend then
 		local city = if type(choice.city) == "string"
 			then CityCoreContract.GetDefinition(choice.city)
@@ -1531,6 +1545,9 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 			end
 			if payload.vote.mode ~= nil then
 				VoteService.SetMode(player, payload.vote.mode)
+			end
+			if payload.vote.fill ~= nil then
+				VoteService.SetFill(player, payload.vote.fill)
 			end
 		end
 		return

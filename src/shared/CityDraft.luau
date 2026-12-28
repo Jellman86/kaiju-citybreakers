@@ -13,16 +13,16 @@ export type Deal = {
 }
 
 -- `order` is every city of the map, `wishes` one entry for each commander ("" for no
--- wish), and `spare` how many cities to play with when there are no commanders.
+-- wish), and `least` how many cities to play with if there are fewer commanders than that.
 -- `pick` is given a number and says which one of that many it is to be.
 function CityDraft.Deal(
 	order: { string },
 	wishes: { string },
-	spare: number,
+	least: number,
 	rotation: number,
 	pick: (count: number) -> number
 ): Deal
-	local count = math.clamp(if #wishes > 0 then #wishes else spare, 1, #order)
+	local count = math.clamp(math.max(#wishes, least), 1, #order)
 	local active = {} :: { string }
 	local assigned = {} :: { [number]: string }
 	for _, cityId in order do

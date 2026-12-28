@@ -393,6 +393,7 @@ function KaijuService:SetHealthScale(scale: number)
 	self._healthScale = scale
 end
 
+-- Not always a whole number: a city of the computer's counts for less (FillRules).
 function KaijuService:SetActiveCityCount(count: number)
 	self._activeCityCount = math.max(1, count)
 end

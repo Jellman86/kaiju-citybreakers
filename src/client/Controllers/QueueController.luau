@@ -176,6 +176,16 @@ local function howChosen(snapshot: RoundSnapshot): string
 	return table.concat(lines, "\n")
 end
 
+-- Which city the computer holds beside those of the commanders (FillRules).
+local function computersWords(snapshot: RoundSnapshot): string
+	for _, core in snapshot.coreSnapshots or {} do
+		if core.ownerUserId == 0 then
+			return `{Say(`The computer commands {core.displayName}.`)} `
+		end
+	end
+	return ""
+end
+
 -- How it stands between this player and the one they last played alone against.
 local function rivalWords(): string
 	local id = player:GetAttribute(RunRules.RivalAttribute)
@@ -357,7 +367,7 @@ local function drawn(snapshot: RoundSnapshot, seconds: number): View
 			accent = C.Blue,
 			body = how,
 			lines = lines,
-			foot = `{missedWish(snapshot, cityId)}{Say(
+			foot = `{missedWish(snapshot, cityId)}{computersWords(snapshot)}{Say(
 				if snapshot.kaijuName
 					then `{snapshot.kaijuName} is {kind.name}.`
 					else `The computer plays {kind.name}.`

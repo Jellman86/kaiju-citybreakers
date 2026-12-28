@@ -85,7 +85,7 @@ export type RoundSnapshot = {
 	drawn: boolean?,
 	diceCandidates: { string }?,
 	-- How the map and the mode were chosen, once they are.
-	vote: { map: VoteRules.Result, mode: VoteRules.Result }?,
+	vote: { map: VoteRules.Result, mode: VoteRules.Result, fill: VoteRules.Result }?,
 	assignedCities: { [string]: string }?,
 	coreSnapshots: { CoreSnapshot }?,
 	-- In the results: what whoever this is sent to did, if they played to the end, and who
@@ -105,13 +105,14 @@ export type PlayerSettingsPayload = {
 	play: {
 		map: string?,
 		mode: string?,
+		fill: string?,
 		side: string,
 		kaiju: string?,
 		city: string?,
 		swap: boolean?,
 	}?,
 	-- What they have just voted for, while they are still answering the rest.
-	vote: { map: string?, mode: string? }?,
+	vote: { map: string?, mode: string?, fill: string? }?,
 	sitOut: boolean?,
 	-- They have played on another day (RunBook.Claim).
 	knowsGame: boolean?,
