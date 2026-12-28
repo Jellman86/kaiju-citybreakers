@@ -3,14 +3,14 @@
 -- Whether the computer holds a city as well as the players. With one commander there was one
 -- city: the kaiju went straight there and the round was over in five minutes. One more, on top
 -- of theirs, gives it somewhere else to go and them time to build. Players vote for it on the
--- PLAY pad; unless most would rather not, it is there.
+-- PLAY pad, as a question of its own (ChooserRules); unless most would rather not, it is there.
 -- How much each such city adds to the kaiju comes from tools/balance/fill.luau. Provisional: no
 -- person has played with any of it.
 local FillRules = {}
 
 export type Choice = {
 	id: string,
-	-- As it reads on the switch, and what it means.
+	-- As it reads on its card, and what it means.
 	name: string,
 	detail: string,
 }
@@ -22,12 +22,12 @@ FillRules.UsualAttribute = "FillUsual"
 
 local COMPUTER: Choice = table.freeze({
 	id = "computer",
-	name = "ON",
+	name = "COMPUTER PLAYS TOO",
 	detail = "The computer holds one more city, so games last longer.",
 })
 local NOBODY: Choice = table.freeze({
 	id = "nobody",
-	name = "OFF",
+	name = "ONLY PLAYERS",
 	detail = "Only cities with a commander are in the game, so it is shorter.",
 })
 
@@ -51,10 +51,6 @@ function FillRules.Find(id: any): Choice?
 	return nil
 end
 
-function FillRules.Other(id: string): Choice
-	return if id == COMPUTER.id then NOBODY else COMPUTER
-end
-
 -- How many cities there are to be. With no commanders at all the computer has every one, and
 -- how many that is, is not decided here.
 function FillRules.Cities(commanders: number, id: string): number
@@ -62,6 +58,12 @@ function FillRules.Cities(commanders: number, id: string): number
 		return commanders
 	end
 	return math.max(commanders, math.min(MOST, commanders + EXTRA))
+end
+
+-- Whether it can make a difference: only where there can be a commander, whose city the
+-- computer's would stand beside.
+function FillRules.Matters(side: any, players: number): boolean
+	return side == "Commander" or players > 1
 end
 
 -- For how many cities the kaiju is as tough as it is.

@@ -980,9 +980,11 @@ WorldPlan.Airfield = table.freeze({
 	-- Clear of the runway and of the lamps that lead in to a dock.
 	runwayGuns = table.freeze({ Vector3.new(62, 0, 10), Vector3.new(-62, 0, -60) }),
 	dockGuns = table.freeze({ Vector3.new(74, 0, -14), Vector3.new(-74, 0, -14) }),
-	-- Clear of whatever comes out of the doors. On the side of +x; the other is its mirror.
-	runwayStand = Vector3.new(33, 0.3, 88),
-	dockStand = Vector3.new(33, 0.3, -6),
+	-- Clear of the wings of whatever comes out of the doors or goes home through them, which
+	-- reach 34 studs out on a runway there and 41 at a dock. On the side of +x; the other is
+	-- its mirror.
+	runwayStand = Vector3.new(41, 0.3, 90),
+	dockStand = Vector3.new(46, 0.3, 6),
 	standTurn = 60,
 })
 local AIRBASES: { [string]: Airbase } = {}

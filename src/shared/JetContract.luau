@@ -36,7 +36,7 @@ JetContract.Ceilings = table.freeze({ island = 820, deep = 640, moon = 860 })
 
 JetContract.Gun = table.freeze({
 	seconds = 0.14,
-	damage = 10,
+	damage = 11,
 	kaijuShare = 2,
 	-- Studs a second on top of its own speed, and for how long.
 	speed = 760,
@@ -46,8 +46,8 @@ JetContract.Gun = table.freeze({
 })
 JetContract.Missile = table.freeze({
 	seconds = 6,
-	kaijuDamage = 140,
-	unitDamage = 80,
+	kaijuDamage = 154,
+	unitDamage = 88,
 	splash = 18,
 	speed = 330,
 	near = 70,

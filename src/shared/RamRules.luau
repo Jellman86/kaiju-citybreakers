@@ -27,7 +27,7 @@ RamRules.Craft = table.freeze({
 	Jet = table.freeze({ bought = true, flies = true, hold = 0.35 }),
 } :: { [string]: Craft })
 
--- Studs a second. A buggy does 78, a helicopter 96, a gunship 84 and a jet up to 196 with
+-- Studs a second. A buggy does 78, a helicopter 96, a gunship 84 and a jet up to 216 with
 -- somebody at the stick.
 RamRules.LeastSpeed = 45
 -- From how far out a run-up counts, and how long it has to be held. Somebody in a gunship

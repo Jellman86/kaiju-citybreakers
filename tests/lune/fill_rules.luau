@@ -54,11 +54,12 @@ test("cities are built as for two, once there are two", function()
 	assert(FillRules.SolidCities(3, 4) == 3)
 end)
 
-test("the switch goes there and back, and starts with the computer's city", function()
+test("it is asked where there can be a commander, and starts with the computer's city", function()
+	assert(FillRules.Matters("Commander", 1) and FillRules.Matters("Kaiju", 2))
+	assert(not FillRules.Matters("Kaiju", 1), "alone as the kaiju there is nobody to stand beside")
 	assert(FillRules.Default.id == "computer")
 	for _, choice in FillRules.Order do
 		assert(FillRules.Find(choice.id) == choice)
-		assert(FillRules.Other(FillRules.Other(choice.id).id) == choice)
 	end
 	assert(FillRules.Find(nil) == nil and FillRules.Find("others") == nil)
 end)

@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local ChooserController = require(script.Parent.ChooserController)
+local FillRules = require(ReplicatedStorage.Shared.FillRules)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
@@ -153,6 +154,22 @@ local function voteWords(map: any, mode: any): string
 	return `Next map: {MapRoster.Usual().name}. CHANGE to vote for another.`
 end
 
+-- And whether the computer will hold a city beside theirs, as it stands now: nobody has to ask
+-- themselves where that is decided.
+local function fillWords(): string
+	if not FillRules.Matters(LobbyContract.SideOf(player), #Players:GetPlayers()) then
+		return ""
+	end
+	local id = player:GetAttribute(FillRules.VoteAttribute)
+		or ReplicatedStorage:GetAttribute(FillRules.UsualAttribute)
+	local fill = FillRules.Find(id) or FillRules.Default
+	return `\n{Say(
+		if fill == FillRules.Default
+			then "The computer holds one more city. CHANGE to vote."
+			else "Only players hold cities. CHANGE to vote."
+	)}`
+end
+
 -- How the map was chosen, for whoever wonders why it is not theirs.
 local function howChosen(snapshot: RoundSnapshot): string
 	local vote = snapshot.vote
@@ -222,7 +239,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		return {
 			title = "YOU'RE IN!",
 			accent = C.Yellow,
-			body = `{wishWords()}\n{Say(voteWords(vote, modeVote))}{rivalWords()}`,
+			body = `{wishWords()}\n{Say(voteWords(vote, modeVote))}{fillWords()}{rivalWords()}`,
 			run = true,
 			foot = if snapshot.phase ~= "Countdown"
 				then "Getting ready..."

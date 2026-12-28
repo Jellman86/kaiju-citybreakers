@@ -8,9 +8,9 @@
 local JetFlight = {}
 
 -- Studs a second: hands off, flat out, and with the brakes on.
-JetFlight.Cruise = 132
-JetFlight.Top = 196
-JetFlight.Slowest = 84
+JetFlight.Cruise = 145
+JetFlight.Top = 216
+JetFlight.Slowest = 92
 -- Under the first it falls, until it is over the second again.
 JetFlight.Stall = 66
 JetFlight.StallOver = 88
@@ -35,8 +35,8 @@ local BANK_TURN = 24
 -- How soon it answers the stick, each way it turns.
 local ROLL_ANSWER, PULL_ANSWER, RUDDER_ANSWER = 8, 6, 4
 -- The speed it turns best at, and how fast that is lost on either side of it.
-local BEST = 128
-local THRUST, BOOST_THRUST, DRAG = 26, 46, 52
+local BEST = 140
+local THRUST, BOOST_THRUST, DRAG = 29, 51, 57
 -- What a hard pull takes off its speed, and what a climb does.
 local PULL_COST = 42
 local CLIMB_COST = 34

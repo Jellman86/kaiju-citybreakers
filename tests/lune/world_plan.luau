@@ -179,8 +179,11 @@ test("every city has an airbase on level ground of its own", function()
 		-- city.
 		local stand = base.stand
 		local across = base.frame:PointToObjectSpace(stand.Position)
-		assert(math.abs(across.X) > 29, `{city.cityId}: the stand is in the way`)
-		assert(flat(stand.Position, base.gate) < 45, `{city.cityId}: the stand is far off`)
+		assert(
+			math.abs(across.X) - 4.4 > (if city.region == "island" then 34 else 41),
+			`{city.cityId}: the stand is in the way`
+		)
+		assert(flat(stand.Position, base.gate) < 52, `{city.cityId}: the stand is far off`)
 		assert(
 			stand.LookVector:Dot((base.gate - stand.Position).Unit) > 0.6,
 			`{city.cityId}: the stand has its back to the ring`

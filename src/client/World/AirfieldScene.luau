@@ -146,7 +146,10 @@ local function leadIn(tools: Tools, base: WorldPlan.Airbase)
 		for step = 0, 5 do
 			for side = -1, 1, 2 do
 				local at = Vector3.new(side * (42 + step * 3), 1.2, 6 - step * 18)
-				lamp(model, base.frame * CFrame.new(at), if step == 5 then FAR_END else LEAD)
+				-- Not where people stand to get in.
+				if (base.frame * at - base.stand.Position).Magnitude > 9 then
+					lamp(model, base.frame * CFrame.new(at), if step == 5 then FAR_END else LEAD)
+				end
 			end
 		end
 	end)

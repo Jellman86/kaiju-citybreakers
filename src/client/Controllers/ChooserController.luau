@@ -23,6 +23,7 @@ local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local UiKit = require(script.Parent.Parent.UiKit)
@@ -51,11 +52,12 @@ type Card = {
 }
 
 -- There are never more questions than this.
-local MOST_STEPS = 4
+local MOST_STEPS = 5
 local TITLE = table.freeze({
 	Map = "WHERE SHALL WE PLAY?",
 	Mode = "HOW SHALL WE PLAY?",
 	Side = "WHICH SIDE ARE YOU ON?",
+	Fill = "ONE MORE CITY?",
 	Kaiju = "PICK YOUR KAIJU",
 	City = "WHICH CITY WILL YOU DEFEND?",
 }) :: { [Step]: string }
@@ -63,6 +65,7 @@ local HINT = table.freeze({
 	Map = "The most votes win. A draw goes to whoever missed out last time.",
 	Mode = "The most votes win. A draw goes to whoever missed out last time.",
 	Side = "One kaiju against all the commanders.",
+	Fill = "The most votes win. A draw goes to whoever missed out last time.",
 	Kaiju = "If more than one player wants to be the kaiju, one of them is picked at random.",
 	City = "While a city stands, it helps the whole team.",
 }) :: { [Step]: string }
@@ -104,6 +107,10 @@ local MODE_IMAGE = table.freeze({
 	cores = TutorialRules.Images.core,
 	ruin = TutorialRules.Images.smash,
 }) :: { [string]: string }
+local FILL_LOOK = table.freeze({
+	computer = { image = TutorialRules.Images.shop, accent = C.Yellow },
+	nobody = { image = TutorialRules.Images.jet, accent = C.Blue },
+}) :: { [string]: { image: string, accent: Color3 } }
 local rounds: any = nil
 local render: () -> () = function() end
 
@@ -243,6 +250,18 @@ local function options(): { Option }
 			end),
 			open = true,
 		})
+	elseif step == "Fill" then
+		for _, fill in FillRules.Order do
+			table.insert(list, {
+				id = fill.id,
+				name = fill.name,
+				detail = fill.detail,
+				image = FILL_LOOK[fill.id].image,
+				accent = FILL_LOOK[fill.id].accent,
+				badge = voteWords(votesFor(FillRules.VoteAttribute, fill.id)),
+				open = true,
+			})
+		end
 	elseif step == "City" then
 		return cityOptions()
 	else
@@ -267,7 +286,8 @@ local function questions(): { Step }
 		choice.side,
 		#map.kaiju,
 		#CityCoreContract.CitiesOf(map.id),
-		not hasPlayed
+		not hasPlayed and player:GetAttribute(RunRules.VeteranAttribute) ~= true,
+		not joinable() and FillRules.Matters(choice.side, #Players:GetPlayers())
 	)
 end
 
@@ -314,6 +334,7 @@ local function markRemembered()
 		then choice.map
 		elseif step == "Mode" then choice.mode
 		elseif step == "Side" then choice.side
+		elseif step == "Fill" then choice.fill
 		elseif step == "City" then choice.city
 		else choice.kaiju
 	local list = options()
@@ -388,6 +409,9 @@ local function pick(index: number)
 		vote({ mode = option.id })
 	elseif step == "Side" then
 		choice.side = option.id
+	elseif step == "Fill" then
+		choice.fill, voted.fill = option.id, true
+		vote({ fill = option.id })
 	elseif step == "City" then
 		choice.city = option.id
 	else
@@ -400,22 +424,6 @@ local function pick(index: number)
 	else
 		finish()
 	end
-end
-
--- Whether to ask about the computer's city here: with the last question, and only where there
--- can be a commander whose city it would stand beside.
-local function asksToFill(): boolean
-	return not joinable() and (step == "City" or (step == "Kaiju" and #Players:GetPlayers() > 1))
-end
-
-local function switchFill()
-	if not asksToFill() or os.clock() < listensAt then
-		return
-	end
-	choice.fill, voted.fill = FillRules.Other(choice.fill).id, true
-	Sfx.Play("Click")
-	vote({ fill = choice.fill })
-	render()
 end
 
 local function move(by: number)
@@ -618,35 +626,6 @@ local function build(): ScreenGui
 	previous.Parent = panel
 	Look.Dress(previous, "Paint", C.Bone)
 	previous.Activated:Connect(back)
-	-- A switch and not another question: most will leave it as it is.
-	local switch = Instance.new("TextButton")
-	switch.Name = "ComputerCity"
-	switch.Position = UDim2.new(0, 210, 1, -58)
-	switch.Size = UDim2.fromOffset(340, 54)
-	switch.Text = ""
-	switch.Selectable = false
-	switch.Parent = panel
-	Look.Dress(switch, "Ink")
-	local asks = UiKit.Label(
-		switch,
-		UDim2.fromOffset(18, 0),
-		UDim2.new(1, -96, 1, 0),
-		24,
-		C.Bone,
-		Face.Shout
-	)
-	asks.TextXAlignment = Enum.TextXAlignment.Left
-	asks.TextWrapped = false
-	local says = UiKit.Label(
-		switch,
-		UDim2.new(1, -78, 0, 0),
-		UDim2.new(0, 60, 1, 0),
-		28,
-		C.Yellow,
-		Face.Shout
-	)
-	says.TextWrapped = false
-	switch.Activated:Connect(switchFill)
 	local hint =
 		UiKit.Label(panel, UDim2.new(0, 210, 1, -58), UDim2.new(1, -234, 0, 54), 20, C.Bone)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
@@ -686,20 +665,8 @@ local function build(): ScreenGui
 		previous.Text = if before() then "BACK" else "NOT NOW"
 		-- A controller has a button for that.
 		close.Visible = Buttons.Device() ~= "Gamepad"
-		local fills = asksToFill()
-		switch.Visible = fills
-		local onGamepad = Buttons.Device() == "Gamepad"
-		asks.Text = if onGamepad
-			then `{Buttons.Name(Enum.KeyCode.ButtonY)}: COMPUTER CITY`
-			else "COMPUTER CITY"
-		local fill = FillRules.Find(choice.fill) or FillRules.Default
-		says.Text = fill.name
-		says.TextColor3 = if fill == FillRules.Default then C.Yellow else C.Ash
-		hint.Position = UDim2.new(0, if fills then 562 else 210, 1, -58)
-		hint.Size = UDim2.new(1, if fills then -586 else -234, 0, 54)
-		LocaleFit.SetTextSize(hint, if fills then 17 else 20)
-		local words = if fills and voted.fill then fill.detail else HINT[step]
-		if onGamepad then
+		local words = HINT[step]
+		if Buttons.Device() == "Gamepad" then
 			local name = Buttons.Name
 			local how = `LEFT STICK: move   {name(Enum.KeyCode.ButtonA)}: choose   {name(
 				Enum.KeyCode.ButtonB
@@ -804,7 +771,6 @@ function ChooserController.Open()
 			end
 		),
 		press("back", { Enum.KeyCode.Backspace, Enum.KeyCode.Q }, { Enum.KeyCode.ButtonB }, back),
-		press("fill", { Enum.KeyCode.F }, { Enum.KeyCode.ButtonY }, switchFill),
 	})
 end
 

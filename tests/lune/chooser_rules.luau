@@ -45,6 +45,15 @@ test("a first game is not asked how to play, and is asked for a map all the same
 	assert(table.concat(ChooserRules.Steps("Commander", 1, 4, true), " ") == "Map Side City")
 end)
 
+test("whether the computer plays too is asked before the city, new or not", function()
+	local list = ChooserRules.Steps("Commander", 1, 4, false, true)
+	assert(table.concat(list, " ") == "Map Mode Side Fill City")
+	list = ChooserRules.Steps("Commander", 1, 4, true, true)
+	assert(table.concat(list, " ") == "Map Side Fill City")
+	list = ChooserRules.Steps("Kaiju", 1, 4, true, true)
+	assert(table.concat(list, " ") == "Map Side Fill")
+end)
+
 test("no question that has only one answer", function()
 	assert(steps("Kaiju", 1, 4) == "Map Mode Side", "The Deep and The Moon have one kaiju")
 	assert(steps("Commander", 1, 4) == "Map Mode Side City")
