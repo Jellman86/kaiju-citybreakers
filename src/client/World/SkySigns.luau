@@ -64,9 +64,9 @@ local function buildStars(parent: Instance)
 	end
 end
 
--- A sky of stars with whatever `add` hangs in it. The function it gives back takes it
--- all away.
-function SkySigns.Show(name: string, add: ((Instance) -> ())?): () -> ()
+-- A sky of stars with whatever `add` hangs in it, or without the stars. The function it
+-- gives back takes it all away.
+function SkySigns.Show(name: string, add: ((Instance) -> ())?, isBare: boolean?): () -> ()
 	local folder = Instance.new("Folder")
 	folder.Name = name
 	local middle = Instance.new("Part")
@@ -79,7 +79,9 @@ function SkySigns.Show(name: string, add: ((Instance) -> ())?): () -> ()
 	middle.Transparency = 1
 	middle.Size = Vector3.one
 	middle.Parent = folder
-	buildStars(middle)
+	if not isBare then
+		buildStars(middle)
+	end
 	if add then
 		add(middle)
 	end

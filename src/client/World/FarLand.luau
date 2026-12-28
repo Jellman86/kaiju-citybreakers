@@ -102,10 +102,11 @@ function FarLand.Build(region: WorldPlan.Region, parent: Instance)
 			local piece = FarPieces.Cities[plan.cityId]
 			if piece and WorldPlan.RegionAt(plan.center.X) == region then
 				cities[plan.cityId] = {
-					-- The walls are painted in a corner of the picture of the island.
+					-- The walls are painted in a corner of the picture of the island. Those on
+					-- the moon have their own, or it looks like the island on the horizon.
 					part = place(
 						piece,
-						FarPieces.Pictures.island,
+						FarPieces.Pictures[if region == WorldPlan.Moon then "base" else "island"],
 						if region == WorldPlan.Moon then MOON_TINT else PLAIN_TINT,
 						at,
 						parent

@@ -113,7 +113,7 @@ end
 for _, building in WorldPlan.Get().buildings do
 	local at, side, size = building.cframe.Position, building.cframe.XVector, building.size
 	put(
-		"building %s %s %s %.1f %.1f %.1f %.4f %.4f %.1f %.1f %.1f %d",
+		"building %s %s %s %.1f %.1f %.1f %.4f %.4f %.1f %.1f %.1f %d %s",
 		WorldPlan.RegionAt(at.X).id,
 		building.cityId,
 		building.style,
@@ -125,7 +125,8 @@ for _, building in WorldPlan.Get().buildings do
 		size.X,
 		size.Y,
 		size.Z,
-		building.seed % 9973
+		building.seed % 9973,
+		building.kind
 	)
 end
 for _, region in { WorldPlan.Deep, WorldPlan.Moon } do

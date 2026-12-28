@@ -1,7 +1,8 @@
 --!strict
 
--- The sky over the moon: black at midday, full of stars, with the blue planet it goes
--- round hanging over the horizon.
+-- The sky over the moon: black at midday and full of stars over the mountains where
+-- Apollo 17 landed (assets/sky/moon_sky.py), with the blue planet it goes round hanging
+-- over them.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,8 +11,14 @@ local SkySigns = require(script.Parent.SkySigns)
 
 local MoonSky = {}
 
--- It comes with every copy of Roblox.
-local BLACK = "rbxasset://textures/blackBkg_square.png"
+local FACES = {
+	Up = "rbxassetid://0",
+	Dn = "rbxassetid://0",
+	Bk = "rbxassetid://0",
+	Ft = "rbxassetid://0",
+	Lf = "rbxassetid://0",
+	Rt = "rbxassetid://0",
+}
 local PLANET_DISTANCE = 1800
 -- A photograph from space, made ready by assets/sky/planet.py. The planet fills nine tenths of it, its glow the rest.
 local PLANET = "rbxassetid://116865558258476"
@@ -44,16 +51,17 @@ function MoonSky.Show(isMoon: boolean)
 	elseif takeDown then
 		return
 	end
-	takeDown = SkySigns.Show("LocalMoonSky", buildPlanet)
-	local black = Instance.new("Sky")
-	black.Name = "MoonSky"
-	for _, side in { "Up", "Dn", "Bk", "Ft", "Lf", "Rt" } do
-		(black :: any)[`Skybox{side}`] = BLACK
+	-- Its stars are in the pictures.
+	takeDown = SkySigns.Show("LocalMoonSky", buildPlanet, true)
+	local around = Instance.new("Sky")
+	around.Name = "MoonSky"
+	for side, picture in FACES do
+		(around :: any)[`Skybox{side}`] = picture
 	end
-	black.StarCount = 0
-	black.CelestialBodiesShown = false
-	black.Parent = Lighting
-	sky = black
+	around.StarCount = 0
+	around.CelestialBodiesShown = false
+	around.Parent = Lighting
+	sky = around
 end
 
 return table.freeze(MoonSky)

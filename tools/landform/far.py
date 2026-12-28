@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+from moon_shapes import paint
 from styles import MOON_ROOFS, ROOFS, WALLS
 
 DATA, GROUND, TREES, OUT = sys.argv[1:5]
@@ -288,3 +289,4 @@ for name, region in REGIONS.items():
                             f.write(f"f {a}/{a} {d}/{d} {b}/{b}\nf {b}/{b} {d}/{d} {e}/{e}\n")
                 base += (tile + 1) ** 2
     print(name, count, "points", tiles, "tiles a side, highest", points.max())
+paint(f"{OUT}/Far_base.png")  # what the cities of the moon wear

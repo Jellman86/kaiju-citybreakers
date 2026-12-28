@@ -10,9 +10,12 @@ import bpy, sys, os, math, random
 from mathutils import Vector
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from moon_shapes import CELLS, shape
 from styles import STYLES
 
 OUT, DATA = (os.path.abspath(a) for a in sys.argv[sys.argv.index("--") + 1:])
+# Set to "moon" to make nothing but the cities of the moon.
+ONLY = os.environ.get("ONLY")
 SCALE = {"island": 8, "moon": 4, "isles": 16, "city": 8}
 HALF = 4352
 MOON_HALF, MOON_X = 2560, -20480
@@ -57,7 +60,7 @@ def build(label, kind, picture, points, normals, uvs, faces):
     print("FAR", label, by, *(f"{(a + b) / 2:.2f}" for a, b in zip(low, high)), *(f"{b - a:.2f}" for a, b in zip(low, high)), len(faces))
 
 
-for name in ("island", "moon", "isles"):
+for name in ("island", "moon", "isles") if not ONLY else ():
     points, uvs, tiles = [], [], []
     for line in open(f"{OUT}/Far_{name}.obj"):
         word = line.split()
@@ -113,13 +116,12 @@ for name in ("island", "moon", "isles"):
               [uvs[i] for i in used], [[to[i] for i in face] for face in faces])
 
 # The cities, a box for each building, painted from the corner of the picture of the land.
-# Bare white wall, between the windows of the eleventh.
-PLAIN = (32 * 1 / 1024 + 0.0005, 1 - (16 * 3 + 0.8) / 1024)
+# On the moon they are drums, barrels and domes, and have a picture of their own.
 cities, domes = {}, {}
 for line in open(f"{DATA}/towns.txt"):
     word = line.split()
-    if word[0] == "building" and word[1] != "deep":
-        cities.setdefault((word[1], word[2]), []).append((word[3], [float(n) for n in word[4:12]], int(word[12])))
+    if word[0] == "building" and word[1] != "deep" and ONLY in (None, word[1]):
+        cities.setdefault((word[1], word[2]), []).append((word[3], [float(n) for n in word[4:12]], int(word[12]), word[13]))
     elif word[0] == "dome":
         domes[word[2]] = [float(n) for n in word[3:]]
 for (region, city), buildings in cities.items():
@@ -127,17 +129,21 @@ for (region, city), buildings in cities.items():
     half, origin = (MOON_HALF, MOON_X) if region == "moon" else (HALF, 0)
 
     def quad(corners, normal, cell):
+        """One normal for all of it, or one for each corner."""
         base = len(points)
         points.extend(corners)
-        normals.extend([normal] * 4)
+        normals.extend(normal if isinstance(normal, list) else [normal] * 4)
         uvs.extend(cell)
         faces.extend(([base, base + 1, base + 2], [base, base + 2, base + 3]))
-    for style, (x, y, z, ux, uz, w, h, d), seed in buildings:
+    for style, (x, y, z, ux, uz, w, h, d), seed, kind in buildings:
         x -= origin
         # Inside the real one, which is drawn over it from near by.
         w, d, h = w * 0.94 / 2, d * 0.94 / 2, max(4, h * 0.97 - 1)
         side, front = Vector((ux, 0, uz)), Vector((-uz, 0, ux))
         middle, up = Vector((x, y - 1, z)), Vector((0, h + 1, 0))
+        if region == "moon":
+            shape(quad, kind, seed, middle, side, front, w, h + 1, d)
+            continue
         choices = STYLES.get(style, STYLES["Town"])
         wall = choices[seed % len(choices)]
         # Each wall is three swatches across and four down, 32 by 16 of 1024.
@@ -146,8 +152,8 @@ for (region, city), buildings in cities.items():
         for out, along, a, b in ((side, front, w, d), (-side, -front, w, d), (front, -side, d, w), (-front, side, d, w)):
             low, high = middle + out * a - along * b, middle + out * a + along * b
             quad([low, high, high + up, low + up], out, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
-        # The roofs of the island are in the picture of it. The moon's are plain white.
-        spot = ((x + HALF) / (2 * HALF), 1 - (z + HALF) / (2 * HALF)) if region == "island" else PLAIN
+        # The roofs are in the picture of the island.
+        spot = ((x + HALF) / (2 * HALF), 1 - (z + HALF) / (2 * HALF))
         quad([middle + up + side * a * w + front * b * d for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], Vector((0, 1, 0)), [spot] * 4)
     if city in domes:
         # The steel of the dome. The glass is too clear to miss from this far.
@@ -163,8 +169,8 @@ for (region, city), buildings in cities.items():
             (p, n), (q, m) = a, b
             along = (q - p).normalized()
             side = along.cross(n).normalized() * flat / 2
-            quad([p - side, q - side, q + side, p + side], n, [PLAIN] * 4)
-            quad([p - side, q - side, q + side, p + side], -n, [PLAIN] * 4)
+            quad([p - side, q - side, q + side, p + side], n, CELLS["Steel"])
+            quad([p - side, q - side, q + side, p + side], -n, CELLS["Steel"])
         for index in range(12):
             for step in range(6):
                 rib(on(index / 12 * math.tau, step / 6 * 1.5), on(index / 12 * math.tau, (step + 1) / 6 * 1.5), 8)
@@ -178,7 +184,7 @@ for (region, city), buildings in cities.items():
         normals.extend([Vector((0, 1, 0))] * 3)
         uvs.extend([(0.5, 0.5), (0.51, 0.5), (0.5, 0.51)])
         faces.append([base, base + 1, base + 2])
-    build(f"FarCity_{city}", "city", "island", points, normals, uvs, faces)
+    build(f"FarCity_{city}", "city", "base" if region == "moon" else "island", points, normals, uvs, faces)
 bpy.ops.export_scene.gltf(filepath=f"{OUT}/Far.glb", export_format="GLB", export_materials="NONE", export_yup=True)
 
 scene = bpy.context.scene
@@ -204,6 +210,8 @@ moon_places = {city for region, city in cities if region == "moon"}
 for thing in everything:
     thing.scale = [SCALE["isles" if "isles" in thing.name else "city" if "City" in thing.name else thing.name.split("_")[1]] / 8] * 3
 for name, half, spot in (("isles", 8000 / 8, (-0.5, -1.25, 0.2)), ("island", 4352 / 8, (0.3, -0.75, 0.16)), ("moon", 2560 / 8, (-0.5, -1.25, 0.42))):
+    if ONLY not in (None, name):
+        continue
     for thing in everything:
         thing.hide_render = not (name in thing.name or name == "island" and "moon" not in thing.name and thing.name[8:] not in moon_places or name == "moon" and thing.name[8:] in moon_places)
     eye.location = [a * half for a in spot]
