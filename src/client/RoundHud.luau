@@ -11,6 +11,7 @@ local HudScale = require(script.Parent.HudScale)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local Look = require(script.Parent.Look)
 local MarkerLayer = require(script.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -25,7 +26,7 @@ local HIT_SECONDS = 5
 local WIDTH = 480
 local BOSS_HEIGHT = 60
 local TILE, TILE_GAP = 44, 6
-local CLOCK_WIDTH = 104
+local CLOCK_WIDTH, DONE_WIDTH = 104, 196
 
 type Tile = {
 	frame: Frame,
@@ -180,9 +181,13 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 		-- A phone only has room for the clock.
 		strip.Visible = not HudScale.IsCompact()
 		local row = if strip.Visible and shown > 0 then CLOCK_WIDTH + 10 + width else CLOCK_WIDTH
-		clock.Size = UDim2.fromOffset(CLOCK_WIDTH, 42)
-		clock.Position =
-			UDim2.new(0.5, (CLOCK_WIDTH - row) / 2, 0, if isDone then 0 else BOSS_HEIGHT + 5)
+		clock.Size = UDim2.fromOffset(if isDone then DONE_WIDTH else CLOCK_WIDTH, 42)
+		clock.Position = UDim2.new(
+			0.5,
+			if isDone then 0 else (CLOCK_WIDTH - row) / 2,
+			0,
+			if isDone then 0 else BOSS_HEIGHT + 5
+		)
 		strip.Position = UDim2.new(0.5, (row - width) / 2, 0, BOSS_HEIGHT + 4)
 		target.Position = UDim2.new(0.5, 0, 0, BOSS_HEIGHT + 50)
 	end
@@ -286,6 +291,12 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 	return {
 		frame = holder,
 		SetClock = function(words: string, urgent: boolean)
+			if isDone then
+				-- Over the results: what happens at nought.
+				words = if LobbyContract.IsQueued(player)
+					then `NEXT ROUND {words}`
+					else `LOBBY IN {words}`
+			end
 			if clockText.Text ~= words then
 				clockText.Text = words
 			end

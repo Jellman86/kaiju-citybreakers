@@ -239,7 +239,7 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 			then "EVOLVE!"
 			elseif not threshold then "FULLY EVOLVED"
 			elseif resting > 0 then `RESTING {resting}`
-			else `{math.floor(energy)}/{threshold}`
+			else `{math.floor(energy)}/{threshold} ENERGY`
 		if label.Text ~= words then
 			label.Text = words
 		end
