@@ -23,7 +23,9 @@ local function heightAboveGround(character: Model, root: BasePart): number
 	return if ground then ground.Distance else math.huge
 end
 
-local function shield(character: Model)
+-- For somebody who has yet to be got out of a wreck: the blow that wrecked it often goes on
+-- to whoever is standing there, and must not have them as well.
+function SafeDescent.Shield(character: Model)
 	local existing = character:FindFirstChild(SHIELD_NAME)
 	if existing then
 		existing:Destroy()
@@ -78,7 +80,7 @@ function SafeDescent.Begin(character: Model?, blownOut: boolean)
 	local airborne = heightAboveGround(character, root) > AIRBORNE_HEIGHT
 	local isFlung = false
 	if blownOut then
-		shield(character)
+		SafeDescent.Shield(character)
 		isFlung = Launch.Eject(character, root)
 	end
 	if airborne and not isFlung then

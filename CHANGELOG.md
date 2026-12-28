@@ -34,7 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Perigon's leap knocks down what flies in its way,** so a gunship over its path is no longer safe.
 - **Steer your flight.** When the kaiju sends you flying, the stick bends your flight. A blow from close by can throw you over the kaiju: steer to its back, press GRAB ON! as you pass, and you are saved, with a little health left, once in each life. A splash, a roof or a gunship to land on gets its own line.
 - **Ram it.** Drive a buggy, a rover, a helicopter, a hopper, a gunship or a submarine into the kaiju at full speed. The vehicle is a wreck, the kaiju staggers and loses a little health, and you are thrown clear across the city, alive, with your metres counted. RAM SPEED! says when it will work. The kaiju hears a horn and can jump, step aside, grab it or smash it first.
-- **Mines.** A fifth thing in the build tray: cheap, laid in the street and in plain sight of both sides. A kaiju that walks onto one stumbles, loses a little health and pays its owner. It can jump over them, throw a car at them, shake the ground or send its young ahead. The computer's cities lay a few too, and the computer's kaiju walks round some and into others.
+- **Mines.** A fifth thing in the build tray: cheap, laid in the street and in plain sight of both sides. A kaiju that walks onto one stumbles, loses a little health and pays its owner. It sees a red ring round each one as it comes near, and can jump over them, throw a car at them, drop a tower on them, shake the ground or send its young ahead. When yours works you are told so, and for how much, wherever you are looking. The computer's cities lay a few too, and the computer's kaiju walks round some and into others.
 - **KAIJU DOWN means a jackpot.** While a broken yellow spot has the kaiju on the ground, its whole body turns gold for commanders and every shot they aim counts as much as one on a yellow spot, wherever it lands.
 - **Its young come first.** Playing commander against the computer, some of the kaiju's young now come for you after about a minute, long before it does, so the first guns have something to do.
 - **You see what you have grown into.** A kaiju's new antlers, spikes and wings stay on its player's screen, and fade only while you aim through them.
@@ -130,6 +130,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- Whoever drives a tank or gunship that a falling tower, a throw or a big attack wrecks is no longer hurt again by the same blow.
+- A big attack hit a commander on the kaiju's back twice. It throws them off, once.
 - **LOBBY after a round backs all the way out.** It put the results away but left a card asking for ONE MORE ROUND. That card now has NOT NOW too, and stays away until you play again or somebody else asks for a round.
 - **The two stands in the factory yard are the colour every hint calls them:** blue for units, yellow for vehicles. The new look had painted them yellow and orange.
 - On a phone the order switches are smaller and the news line keeps clear of the map and the sights. The button that swaps weapons shows the weapon you have, not always a rocket.

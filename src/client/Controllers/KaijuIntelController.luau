@@ -901,6 +901,12 @@ function KaijuIntelController:SteppedOnMine()
 	self:_say("MINE! JUMP OVER THEM OR THROW A CAR", RED, RANK.Urgent)
 end
 
+-- One of this player's own has caught it, wherever they are looking.
+function KaijuIntelController:MineWorked(points: number)
+	self:_say(`YOUR MINE GOT IT! +{points * RoundTwist.PointTimes()}`, GOLD, RANK.Teammate)
+	Sfx.Play("Capture")
+end
+
 -- With its power station gone, a city on the moon weighs no more than the rest of it.
 function KaijuIntelController:LostWeight(city: WorldPlan.CityPlan)
 	if PlayerRole.IsSpectator(player) then

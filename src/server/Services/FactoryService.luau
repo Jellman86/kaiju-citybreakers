@@ -804,7 +804,9 @@ function FactoryService:_releaseDriver(record: VehicleRecord, moveBesideTank: bo
 			end)
 		end
 	elseif character and record.health <= 0 then
-		-- Blown out of it.
+		-- Blown out of it. The shield cannot wait for the rest, which can only see how high up
+		-- they are once the wreck is out of the way (Damage).
+		SafeDescent.Shield(character)
 		task.defer(SafeDescent.Begin, character, true)
 	end
 end

@@ -110,8 +110,9 @@ function MineService:_lay(owner: Player?, at: Vector3)
 	})
 end
 
--- One that has lain longest in a city its owner has left behind makes way for a new one.
-function MineService:_makeRoom(player: Player): boolean
+-- When a player has laid all they may, the one that has lain longest in a city they have left
+-- behind. It makes way for a new one.
+function MineService:_spare(player: Player): Mine?
 	local own, oldest = 0, nil :: Mine?
 	local cityId = player:GetAttribute("AssignedCityId")
 	for _, mine in self._mines do
@@ -123,10 +124,7 @@ function MineService:_makeRoom(player: Player): boolean
 			end
 		end
 	end
-	if own >= MineRules.MostEach and oldest then
-		self:_remove(oldest)
-	end
-	return #self._mines < MOST_MINES
+	return if own >= MineRules.MostEach then oldest else nil
 end
 
 -- Asked for by a player who is on foot in an active round; TurretPlacementService has seen to
@@ -147,13 +145,18 @@ function MineService:Place(player: Player, requested: any)
 	params.FilterDescendantsInstances = { character }
 	params.IgnoreWater = true
 	local hit = Workspace:Raycast(requested + Vector3.new(0, 14, 0), Vector3.new(0, -32, 0), params)
+	if not hit or MinePlacement.Problem(player, character, hit) then
+		return
+	end
+	local spare = self:_spare(player)
 	if
-		not hit
-		or MinePlacement.Problem(player, character, hit)
-		or not self:_makeRoom(player)
+		#self._mines - (if spare then 1 else 0) >= MOST_MINES
 		or not self._callbacks.trySpend(player, MineRules.Cost)
 	then
 		return
+	end
+	if spare then
+		self:_remove(spare)
 	end
 	self:_lay(player, hit.Position)
 end
@@ -200,26 +203,24 @@ function MineService:LayFor(cityIds: { string })
 	end
 end
 
--- Gone, with a bang. `hurt` is for whoever's trap has worked.
-function MineService:_burst(mine: Mine, hurt: boolean)
+-- Gone, with a bang. `points` is what it has earned, if the kaiju was on it.
+function MineService:_burst(mine: Mine, points: number?)
 	self:_remove(mine)
 	self._remote:FireAllClients({
 		at = mine.at,
-		hurt = hurt,
+		hurt = points ~= nil,
+		points = points,
 		ownerUserId = if mine.owner then mine.owner.UserId else 0,
 	})
 end
 
--- Something has come down there, or shaken the ground: every mine that near goes off for
--- nothing.
-function MineService:Sweep(center: Vector3, radius: number)
+-- Something has come down on the street, or shaken it: every mine that it reaches goes off
+-- for nothing.
+function MineService:Sweep(reaches: (at: Vector3) -> boolean)
 	for index = #self._mines, 1, -1 do
 		local mine = self._mines[index]
-		if
-			((mine.at - center) * FLAT).Magnitude <= radius
-			and math.abs(mine.at.Y - center.Y) < 80
-		then
-			self:_burst(mine, false)
+		if reaches(mine.at) then
+			self:_burst(mine)
 		end
 	end
 end
@@ -232,7 +233,10 @@ function MineService:_goesOff(mine: Mine, now: number, body: Model?, feet: Vecto
 		and body ~= nil
 		and body:FindFirstChildOfClass("ForceField") == nil
 		and MineRules.IsOn(mine.at, feet, scale, MineRules.BlastShare)
-	self:_burst(mine, isCaught)
+	local owner = mine.owner
+	local paid = if owner then self._paid[owner] or 0 else 0
+	local points = MineRules.PointsFor(paid)
+	self:_burst(mine, if isCaught then points else nil)
 	if not isCaught or not humanoid then
 		return
 	end
@@ -245,12 +249,10 @@ function MineService:_goesOff(mine: Mine, now: number, body: Model?, feet: Vecto
 		humanoid:TakeDamage(damage)
 	end
 	self._callbacks.stagger(MineRules.StaggerSeconds)
-	local owner = mine.owner
-	local paid = if owner then self._paid[owner] or 0 else 0
 	if owner then
 		self._paid[owner] = paid + 1
 	end
-	self._callbacks.onHurt(owner, damage, MineRules.PointsFor(paid))
+	self._callbacks.onHurt(owner, damage, points)
 	-- And whatever lies beside it, one after the other.
 	for _, other in self._mines do
 		if
@@ -313,7 +315,7 @@ function MineService:_look(now: number)
 		elseif now < mine.armedAt then
 			continue
 		elseif self:_isTroddenByYoung(mine, pack) then
-			self:_burst(mine, false)
+			self:_burst(mine)
 		elseif
 			isOpen
 			and feet
@@ -345,6 +347,16 @@ function MineService:Steer(feet: Vector3, way: Vector3, scale: number, seconds: 
 	return turned
 end
 
+-- Theirs go with them, whether they leave the round or the game. What they have been paid
+-- for stays, or going through the lobby would make their mines worth more again.
+function MineService:ReleasePlayer(player: Player)
+	for index = #self._mines, 1, -1 do
+		if self._mines[index].owner == player then
+			self:_remove(self._mines[index])
+		end
+	end
+end
+
 function MineService:Start()
 	table.insert(
 		self._connections,
@@ -362,12 +374,8 @@ function MineService:Start()
 	table.insert(
 		self._connections,
 		Players.PlayerRemoving:Connect(function(player)
+			self:ReleasePlayer(player)
 			self._paid[player] = nil
-			for index = #self._mines, 1, -1 do
-				if self._mines[index].owner == player then
-					self:_remove(self._mines[index])
-				end
-			end
 		end)
 	)
 end

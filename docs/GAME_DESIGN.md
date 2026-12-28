@@ -182,7 +182,7 @@ Each defender owns an **individual server-authoritative point balance**. Income 
 
 ### Mines
 
-The fifth thing in the tray costs `40` points and lies in the street: a striped disc with a red light, or in The Deep a ball on a chain. It is seen by both sides, goes live after `3` seconds and may not be laid within `60` studs of the kaiju. A kaiju on the ground sets it off by standing on it, loses `2.5%` of its health and stumbles. Jumping over it, throwing something at it, shaking the ground or sending the pack ahead all deal with it. Three in `8` seconds is the most there is, and a whole round of them costs it no more than `20%` (`MineRules`).
+The fifth thing in the tray costs `40` points and lies in the street: a striped disc with a red light, or in The Deep a ball on a chain. It is seen by both sides, goes live after `3` seconds and may not be laid within `60` studs of the kaiju. A kaiju on the ground sets it off by standing on it, loses `2.5%` of its health and stumbles. Within `95` studs the player who is the kaiju sees the ring that sets it off, and everybody sees that while the fuse burns. Jumping over it, throwing something at it, dropping a tower on it, shaking the ground or sending the pack ahead all deal with it. A commander's mines go when they leave the round, and none is left once it is decided. Three in `8` seconds is the most there is, and a whole round of them costs it no more than `20%` (`MineRules`).
 
 ### Evacuation rules (no shared bank, no griefing, no infinite snowball)
 

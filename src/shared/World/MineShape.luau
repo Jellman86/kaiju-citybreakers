@@ -48,6 +48,8 @@ end
 function MineShape.Build(isDeep: boolean): Model
 	local model = Instance.new("Model")
 	model.Name = "Mine"
+	-- All of it reaches a device at once, or none of it.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	if isDeep then
 		local up = 11
 		local foot =
