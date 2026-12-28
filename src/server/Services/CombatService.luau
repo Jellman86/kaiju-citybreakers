@@ -112,6 +112,8 @@ type Carried = {
 	readyAt: number,
 	-- The throw has been asked for and waits until it is all the way up.
 	isLetGo: boolean?,
+	-- The heart of the last city: the round is over once it is out of the hand.
+	isLast: boolean?,
 }
 
 type BeamSession = {
@@ -3080,6 +3082,9 @@ function CombatService:_throwCar(
 				if isCar then "Car" else "Throw"
 			)
 			announce({ abilityId = "carHit", hitCount = hitCount, weapon = kind })
+			if kind == GrabRules.Kind.Heart then
+				self._roundService:LandHeart()
+			end
 		end
 	end)
 end
@@ -3149,7 +3154,8 @@ function CombatService:_emptyHand(player: Player, character: Model?)
 	if self._grabService then
 		self._grabService:LetGo(character)
 	end
-	if character and self._carried[character] then
+	local carried = if character then self._carried[character] else nil
+	if character and carried then
 		self._carried[character] = nil
 		self:_broadcastEffect(player, player.UserId, {
 			accepted = true,
@@ -3157,6 +3163,9 @@ function CombatService:_emptyHand(player: Player, character: Model?)
 			sequence = 0,
 			hitCount = 0,
 		})
+		if carried.isLast then
+			self._roundService:LandHeart()
+		end
 	end
 end
 
@@ -3167,10 +3176,15 @@ function CombatService:DropCarried(character: Model)
 	if self._grabService then
 		self._grabService:LetGo(character)
 	end
-	if not self._carried[character] then
+	local carried = self._carried[character]
+	if not carried then
 		return
 	end
 	self._carried[character] = nil
+	if carried.isLast then
+		-- It goes out where it falls, and that is that.
+		self._roundService:LandHeart()
+	end
 	local result: AbilityResult = {
 		accepted = true,
 		abilityId = "carDrop",
@@ -3314,6 +3328,18 @@ function CombatService:_breakCore(player: Player?, thing: GrabTarget.Thing): boo
 	return thing.model:GetAttribute(DestructibleContract.Attribute.State) == "Collapsed"
 end
 
+-- The same for the last city there is, which stands until its heart has landed. The round is
+-- decided there and then (RoundService.HoldWin). False if it is not the last.
+function CombatService:_holdLast(player: Player?, thing: GrabTarget.Thing): boolean
+	local isLast = self._roundService:HoldWin(function()
+		self:_breakCore(if player and player.Parent == Players then player else nil, thing)
+	end)
+	if isLast then
+		self._destructionService:Spare(thing.model)
+	end
+	return isLast
+end
+
 function CombatService:_ripHeart(
 	player: Player,
 	character: Model,
@@ -3322,7 +3348,13 @@ function CombatService:_ripHeart(
 	state: RateState,
 	now: number
 )
-	if not self:_breakCore(player, thing) then
+	if self._roundService:IsWinHeld() then
+		-- It is out already, and on its way.
+		self:_refuse(player, "grab", sequence, "gone")
+		return
+	end
+	local isLast = self:_holdLast(player, thing)
+	if not isLast and not self:_breakCore(player, thing) then
 		self:_refuse(player, "grab", sequence, "too_strong")
 		return
 	end
@@ -3330,6 +3362,7 @@ function CombatService:_ripHeart(
 	local carried: Carried = {
 		kind = GrabRules.Kind.Heart,
 		readyAt = now + CarryRules.LiftSeconds - COOLDOWN_GRACE_SECONDS * 2,
+		isLast = isLast,
 	}
 	self._carried[character] = carried
 	self:_noise(thing.position, Config.Perception.HearRoar)
@@ -3341,7 +3374,7 @@ function CombatService:_ripHeart(
 		effectOrigin = thing.position,
 		weapon = GrabRules.Kind.Heart,
 	})
-	task.delay(HeartRules.HoldSeconds, function()
+	task.delay(if isLast then HeartRules.LastHoldSeconds else HeartRules.HoldSeconds, function()
 		if self._carried[character] == carried and player.Parent == Players then
 			self:_performThrow(player, sequence, nil, nil)
 		end
@@ -4165,15 +4198,18 @@ function CombatService:AiCar(
 end
 
 -- The computer's kaiju tears the heart out of the core it is standing at, if it can, holds
--- it up and throws it. Returns how long that takes, or nil if there is none to be had. In
--- the last city it holds on to it until it is gone itself.
+-- it up and throws it. Returns how long that takes, or nil if there is none to be had.
 function CombatService:AiHeart(
 	character: Model,
 	rootPart: BasePart,
 	getAim: () -> Vector3?
 ): number?
 	local thing = if self:_canAct(character) then GrabTarget.Heart(character) else nil
-	if not thing or not self:_breakCore(nil, thing) then
+	if not thing or self._roundService:IsWinHeld() then
+		return nil
+	end
+	local isLast = self:_holdLast(nil, thing)
+	if not isLast and not self:_breakCore(nil, thing) then
 		return nil
 	end
 	local function announce(result: any)
@@ -4182,7 +4218,11 @@ function CombatService:AiHeart(
 		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
 	end
 	local seconds = CarryRules.LiftSeconds + HeartRules.AiHoldSeconds
-	local carried: Carried = { kind = GrabRules.Kind.Heart, readyAt = os.clock() + seconds }
+	local carried: Carried = {
+		kind = GrabRules.Kind.Heart,
+		readyAt = os.clock() + seconds,
+		isLast = isLast,
+	}
 	self._carried[character] = carried
 	announce({
 		abilityId = "carLift",

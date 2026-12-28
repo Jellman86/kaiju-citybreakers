@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The last heart decides the round when it lands:** the kaiju tears it out of the last core, holds it, throws it, it bursts, and then the city falls. From the moment it is out nobody can take the win away, and the round is over at most 8 seconds later.
 - **The next surprise has a name:** the results and the lobby card say "NEXT: NIGHT RAID" with its picture, and the next surprise round really has it. If the map changes to one where it does not exist, another is drawn and named.
 - **The next round is the default:** whoever played and presses nothing on the results goes straight into the next round on the same side. LOBBY and CHANGE MAP are how to stay out. The clock says NEXT ROUND, and somebody who did nothing for a whole round goes back to the lobby.
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has the same health there as in any other round.

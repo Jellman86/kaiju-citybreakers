@@ -14,6 +14,8 @@ local LastBlow = {}
 
 local kaiju = nil :: Finish?
 local city = nil :: Finish?
+-- The round is decided already, and the kaiju has won it.
+local isSafe = false
 
 local function finishBy(side: FinishRules.Side, kind: string, player: Player?): Finish
 	local isTheirs = player ~= nil and not FinishRules.IsNobodys(side, kind)
@@ -27,6 +29,9 @@ end
 -- Hurts the kaiju and says how much that came to, which is more in the last minute. Only the
 -- blow that brings it down is remembered: what hits it afterwards has not finished anything.
 function LastBlow.Strike(humanoid: Humanoid, damage: number, kind: string, player: Player?): number
+	if isSafe then
+		return 0
+	end
 	damage *= LastMinute.HitTimes()
 	local stood = humanoid.Health > 0
 	humanoid:TakeDamage(damage)
@@ -45,8 +50,13 @@ function LastBlow.Get(side: FinishRules.Side): Finish?
 	return if side == "Kaiju" then kaiju else city
 end
 
+-- Nothing hurts the kaiju from here on, until the next round.
+function LastBlow.Spare()
+	isSafe = true
+end
+
 function LastBlow.Clear()
-	kaiju, city = nil, nil
+	kaiju, city, isSafe = nil, nil, false
 end
 
 return table.freeze(LastBlow)

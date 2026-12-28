@@ -40,6 +40,8 @@ type StructureRecord = {
 	otherShare: number,
 	-- A round is about this one: a core, a power station, or a city that has to come down.
 	isObjective: boolean,
+	-- Its heart is out, and it stands until that has landed: nothing else touches it.
+	isSpared: boolean,
 	-- The city or town it stands in.
 	homeId: string,
 }
@@ -206,6 +208,7 @@ function DestructionService:_register(tagged: Instance)
 		damageShare = 1,
 		otherShare = 1,
 		isObjective = false,
+		isSpared = false,
 		homeId = tostring(tagged:GetAttribute("HomeCityId")),
 	}
 
@@ -285,7 +288,7 @@ function DestructionService:Damage(
 	end
 
 	local currentState = record.state
-	if currentState == "Collapsed" then
+	if currentState == "Collapsed" or (record.isSpared and context.by ~= "Heart") then
 		return false
 	end
 
@@ -402,6 +405,14 @@ function DestructionService:SetCitiesClosed(closed: boolean)
 	self._citiesClosed = closed
 end
 
+-- Until it is next reset, only its own heart brings it down.
+function DestructionService:Spare(structure: Model)
+	local record = self._records[structure]
+	if record then
+		record.isSpared = true
+	end
+end
+
 -- Makes something tougher until it is next reset: against plain blows, and if it is given
 -- against everything else. Only what a round is about is, and that feels the last minute.
 function DestructionService:SetDamageShare(structure: Model, share: number, other: number?)
@@ -415,7 +426,12 @@ end
 
 function DestructionService:Repair(structure: Model, amount: number): boolean
 	local record = self._records[structure]
-	if not record or not isFinitePositiveNumber(amount) or record.state == "Collapsed" then
+	if
+		not record
+		or not isFinitePositiveNumber(amount)
+		or record.state == "Collapsed"
+		or record.isSpared
+	then
 		return false
 	end
 	local currentHealth = structure:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
@@ -458,6 +474,7 @@ function DestructionService:Reset(structure: Model): boolean
 	record.damageShare = 1
 	record.otherShare = 1
 	record.isObjective = false
+	record.isSpared = false
 	record.damageZoneState = LocalizedDamage.EmptyState
 	structure:SetAttribute(
 		DestructibleContract.Attribute.DamageZoneState,

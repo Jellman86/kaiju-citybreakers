@@ -10,6 +10,7 @@ local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local GoOn = require(ReplicatedStorage.Shared.GoOn)
+local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
@@ -54,6 +55,8 @@ export type RoundHooks = {
 	getVote: (() -> { map: VoteRules.Result, mode: VoteRules.Result }?)?,
 }
 
+type Held = { endsAt: number, bringDown: () -> () }
+
 -- Between two looks at who is ready.
 local GATHER_STEP = 0.25
 
@@ -88,6 +91,8 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._forfeit = nil :: RunRules.Forfeit?
 	-- Whoever walked out of it themselves, and so gets no card.
 	self._quitters = {} :: { [number]: boolean }
+	-- The heart of the last city is out, and the kaiju has won as soon as it lands.
+	self._held = nil :: Held?
 	self._kaijuUserId = nil :: number?
 	self._kaijuName = nil :: string?
 	self._isSoloAiCity = false
@@ -337,10 +342,64 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 	end
 end
 
+-- The heart of the last city standing has been torn out. The round is the kaiju's from this
+-- moment, whatever becomes of it, of the clock and of its player, but it goes on until the
+-- heart has landed: `bringDown` has the city fall then. False if it is not the last city, or
+-- there is nothing to win any more.
+function RoundService:HoldWin(bringDown: () -> ()): boolean
+	if self._phase ~= "Active" or self._earlyEndWinner or self._held or not self._hooks then
+		return false
+	end
+	local standing = 0
+	for _, core in self._hooks.getCoreSnapshots() do
+		standing += if core.state ~= "Destroyed" then 1 else 0
+	end
+	if standing ~= 1 then
+		return false
+	end
+	self._held = { endsAt = os.clock() + HeartRules.LastLimitSeconds, bringDown = bringDown }
+	LastBlow.Spare()
+	ReplicatedStorage:SetAttribute(HeartRules.LastAttribute, true)
+	return true
+end
+
+function RoundService:IsWinHeld(): boolean
+	return self._held ~= nil
+end
+
+function RoundService:_letGo(): Held?
+	local held = self._held
+	self._held = nil
+	ReplicatedStorage:SetAttribute(HeartRules.LastAttribute, nil)
+	return held
+end
+
+-- It has landed, or it never will. Does nothing if it was not the last city's.
+function RoundService:LandHeart()
+	local held = self:_letGo()
+	if not held or self._phase ~= "Active" then
+		return
+	end
+	local ok, problem = pcall(held.bringDown)
+	if not ok then
+		warn(`[RoundService] {problem}`)
+	end
+	if not self._earlyEndWinner then
+		-- The city would not fall. It is won all the same.
+		LastBlow.NoteCity("Heart")
+		self:_noteCityFinish()
+		self:EndRoundEarly("Kaiju", winWords())
+	end
+end
+
 -- `isForfeit` if it is because its kaiju has walked out.
 function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string, isForfeit: boolean?)
 	-- Characters load before the phase changes, and the kaiju can leave in between.
 	if (self._phase ~= "Active" and not self._starting) or self._earlyEndWinner ~= nil then
+		return
+	elseif self._held and winnerTeam ~= "Kaiju" then
+		-- Too late for that.
+		self:LandHeart()
 		return
 	end
 	self._earlyEndWinner = winnerTeam
@@ -567,14 +626,19 @@ function RoundService:_runActive(): boolean
 
 	local lastHudPush = os.clock()
 	-- Asked for again each time, as RunTest can bring it nearer.
-	while self._running and self:_secondsLeft() > 0 do
+	while self._running and (self._held or self:_secondsLeft() > 0) do
 		-- Before the result: the last one leaving also decides the round.
 		if self._hooks and not self._hooks.hasParticipants() then
 			-- Nobody is playing any more. Do not make the next person watch.
 			self._abandoned = true
+			self:_letGo()
 			LastMinute.Set(false)
 			self._hooks.onActiveEnd()
 			return self._running
+		end
+		local held = self._held
+		if held and os.clock() >= held.endsAt then
+			self:LandHeart()
 		end
 		if self:_readDecision() then
 			break
@@ -601,6 +665,7 @@ function RoundService:_runActive(): boolean
 
 	-- With the round, however that ended: the next one starts without it.
 	LastMinute.Set(false)
+	self:_letGo()
 
 	-- A core that fell in the last quarter second still counts.
 	if not self:_readDecision() then
