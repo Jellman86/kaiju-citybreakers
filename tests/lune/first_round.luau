@@ -79,6 +79,7 @@ local CARD = {
 	hasHitWeakSpot = false,
 	isYoung = true,
 	treasure = {
+		id = "plane",
 		name = "Crashed Plane",
 		distance = 1500,
 		inRing = false,

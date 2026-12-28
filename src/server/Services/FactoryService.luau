@@ -502,6 +502,8 @@ function FactoryService.new(
 	self._random = Random.new()
 	self._factories = {} :: { [Model]: FactoryRecord }
 	self._factoryIds = {} :: { [string]: Model }
+	-- How many commanders have started this round in the yard of each.
+	self._startedAt = {} :: { [string]: number }
 	self._vehicles = {} :: { [string]: VehicleRecord }
 	self._projectiles = {} :: { [string]: ProjectileRecord }
 	self._listed = nil :: { any }?
@@ -982,15 +984,21 @@ function FactoryService:_take(record: FactoryRecord)
 end
 
 -- And for that they get a tank, which goes straight on the line.
-function FactoryService:_takeFor(record: FactoryRecord, captor: Player)
+function FactoryService:_takeFor(record: FactoryRecord, captor: Player, rides: boolean?)
 	self:_take(record)
 	record.nextSpawnAt = os.clock() + 0.75
-	table.insert(record.orders, { unit = UnitContract.Units.Tank, buyer = captor, free = true })
+	table.insert(record.orders, {
+		unit = UnitContract.Units.Tank,
+		buyer = captor,
+		free = true,
+		rides = rides,
+	})
 end
 
--- For a commander who knows how it is done: the factory of their city, as if they had just
--- stood in its yard. Nothing happens if somebody has it, or if it lies in ruins.
-function FactoryService:Grant(player: Player)
+-- At the start of a round, for a commander of the city: its factory, as if they had just stood
+-- in its yard. Nothing happens if somebody has it, or if it lies in ruins. Whoever `rides` is
+-- put in the tank that comes with it if they are still there when it is done.
+function FactoryService:Grant(player: Player, rides: boolean?)
 	local cityId = player:GetAttribute("AssignedCityId")
 	if not PlayerRole.IsHuman(player) or type(cityId) ~= "string" or cityId == "" then
 		return
@@ -1001,10 +1009,26 @@ function FactoryService:Grant(player: Player)
 			and record.ownerTeam ~= FactoryContract.Team.Human
 			and record.state ~= FactoryContract.State.Destroyed
 		then
-			self:_takeFor(record, player)
+			self:_takeFor(record, player, rides)
 			self:_publishShop(record)
 		end
 	end
+end
+
+-- Where a commander of this city starts a round, or nil if there is no yard to start in.
+function FactoryService:StartPlace(cityId: string): CFrame?
+	for _, record in self._factories do
+		if
+			record.cityId == cityId
+			and record.captureZone
+			and record.state ~= FactoryContract.State.Destroyed
+		then
+			local others = self._startedAt[record.id] or 0
+			self._startedAt[record.id] = others + 1
+			return FactoryConsole.InFront(record.captureZone, others)
+		end
+	end
+	return nil
 end
 
 function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
@@ -4351,6 +4375,7 @@ end
 
 -- Takes the last round's units off the island and gives every factory back.
 function FactoryService:ClearRound()
+	table.clear(self._startedAt)
 	self:_clearRuntime()
 	self:_reportField()
 	for _, player in Players:GetPlayers() do

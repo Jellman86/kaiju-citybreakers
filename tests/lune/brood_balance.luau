@@ -316,6 +316,7 @@ test("packs grow with the round, within limits", function()
 	assert(BroodContract.Problem(0, 0) ~= nil and BroodContract.Problem(90, 0) == nil, "price")
 	local full = BroodContract.MaximumAlive - BroodContract.PerCall + 1
 	assert(BroodContract.Problem(360, full) ~= nil, "room")
+	assert(BroodContract.Problem(BroodContract.Cost / 2, 0) == "50%", "half way there")
 end)
 
 test("a pack spreads out, and goes for whoever hurts its parent", function()

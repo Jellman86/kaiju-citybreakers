@@ -121,6 +121,12 @@ function RampageRules.Hit(
 	return after, after.step
 end
 
+-- Whether there is a chain going that can still earn a rampage of its own. A free one would
+-- swallow what it has left to pay, so it waits until that is over.
+function RampageRules.IsClimbing(chain: Chain, now: number): boolean
+	return chain.count > 0 and now >= chain.restedAt and not RampageRules.IsRaging(chain, now)
+end
+
 -- A rampage it did not need a chain for. It takes nothing from the next one that it earns.
 function RampageRules.Enrage(tuning: Tuning, chain: Chain, now: number): Chain
 	local after = table.clone(RampageRules.Settle(chain, now))

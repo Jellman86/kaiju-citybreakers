@@ -110,6 +110,11 @@ function EvolutionController:_open()
 	local ready = #self._pendingIds > 0
 	local ids = self._pendingIds
 	if not ready then
+		local level = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel)
+		if type(level) == "number" and level >= #EconomyContract.EvolutionThresholds then
+			-- The ring is for rampages now, and there is nothing left to look forward to here.
+			return
+		end
 		ids = parseIds(player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionOffer))
 		self._peekUntil = os.clock() + PEEK_SECONDS
 	end

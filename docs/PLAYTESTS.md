@@ -2,6 +2,16 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — The commander's start, the outline and the cards
+
+- Environment: Roblox Studio on macOS, one player, by hand and by script, on all three maps. **Zero human testers.** Uncommitted work on top of `7d264d1`.
+- **A newcomer's start:** on the island, in The Deep and on The Moon they stood at the vehicle stand with the card "Your factory is building it. Stay here and you will be in it!" and sat in the tank after `4.6` to `6.8` seconds.
+- **The first young:** they came at `21` to `25` seconds. An idle commander lost the whole tank to them by about `60`. After the change it stood still for `70` seconds and the tank never went below half.
+- **A tank in a gun's ring** took the gun in `5` seconds, so the card no longer says to get out.
+- **A wider camera at a power station** was tried and dropped: the station was as hidden as before and the kaiju looked smaller. The outline was tried in its place. Roblox draws only the nearer of two outlines on one spot of the screen, so the kaiju goes without its own thin one for as long. Seen at a station and at a core as Tecton, gone again once the station was down and while the evolution cards are up.
+- No script errors in any of them.
+- **Not judged:** whether the outline helps or distracts, and whether anybody minds being put in a tank.
+
 ## 2026-12-28 — Torpedoes, hitting back, the bomb and the first half minute
 
 - Environment: Roblox Studio on macOS, one player, by hand and by script. **Zero human testers.** Uncommitted work on top of `2c12af1`.

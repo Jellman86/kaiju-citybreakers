@@ -45,6 +45,7 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
+local WorksRules = require(ReplicatedStorage.Shared.WorksRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 -- One is asked about from a little further away than the rules care for (GuideRules).
@@ -54,6 +55,7 @@ local GREEN = Look.Color.Green
 -- What each goal is about. Those about one action have the picture of that action.
 local STEP_ICONS: { [string]: string } = table.freeze({
 	shoot = "Fire",
+	beside = "Fire",
 	fight = "Kaiju",
 	climb = "Kaiju",
 	young = "Pack",
@@ -202,6 +204,7 @@ local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Tre
 		local inRing = distance <= radius
 		if (inRing or not LastStandRules.IsOn()) and (not best or distance < best.distance) then
 			best = {
+				id = place.id,
 				name = place.name,
 				distance = distance,
 				inRing = inRing,
@@ -405,6 +408,8 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		capacity = UnitContract.Capacity[tier] or 0,
 		tanks = numberOn(mine, shop.CountPrefix .. "Tank", 0)
 			+ numberOn(mine, shop.CountPrefix .. "SiegeTank", 0),
+		isTankComing = mine ~= nil
+			and WorksRules.IsRider(mine:GetAttribute(WorksRules.Attribute.Riders), player.UserId),
 		shopOpen = player:GetAttribute(PanelState.Attribute.Shop) == true,
 		console = console,
 		consoleDistance = consoleDistance,
@@ -676,6 +681,7 @@ function GuideController:_refresh()
 		self._step = nil
 		self._doneUntil = 0
 		player:SetAttribute(GuideRules.StepAttribute, nil)
+		player:SetAttribute(GuideRules.TreasureAttribute, nil)
 		return
 	end
 	if os.clock() < self._doneUntil then
@@ -705,6 +711,10 @@ function GuideController:_refresh()
 	self:_show(step)
 	FirstRoundStage.Carded(step.id)
 	player:SetAttribute(GuideRules.StepAttribute, step.id)
+	player:SetAttribute(
+		GuideRules.TreasureAttribute,
+		if step.id == "treasure" and state.treasure then state.treasure.id else nil
+	)
 end
 
 function GuideController:_drawMarker()

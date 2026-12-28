@@ -78,6 +78,8 @@ export type Ability = {
 	length: number,
 	-- Why it cannot be used, other than still recovering.
 	problem: string?,
+	-- And how far it is from being usable again, if that is not a matter of time.
+	share: number?,
 	-- Its picture, where that depends on what is in front of it.
 	icon: string?,
 }
@@ -1435,6 +1437,9 @@ function CombatController:GetAbilities(): { Ability }
 				)
 				elseif id == "car" and not self:_isCarrying() and not self._catch then "NONE NEAR"
 				elseif id == "leap" and isCabled() then "CABLED"
+				else nil,
+			share = if id == "brood"
+				then BroodContract.Share(number(BroodContract.PlayerAttribute.Energy))
 				else nil,
 		})
 	end

@@ -23,6 +23,7 @@ export type Step = {
 
 -- The nearest place where a treasure still waits (TreasureRules).
 export type Treasure = {
+	id: string,
 	name: string,
 	distance: number,
 	inRing: boolean,
@@ -63,6 +64,8 @@ export type CommanderState = {
 	units: number,
 	capacity: number,
 	tanks: number,
+	-- One that is still being built, for them to drive.
+	isTankComing: boolean?,
 	shopOpen: boolean,
 	-- The two stands in the factory yard: the shop, and the way into a vehicle.
 	console: Vector3?,
@@ -164,6 +167,9 @@ export type KaijuState = {
 
 -- On the player's own device: what they are being told to do.
 GuideRules.StepAttribute = "GuideStep"
+-- Beside it, while that is about a treasure: the id of the place, so that the marker is on the
+-- same one.
+GuideRules.TreasureAttribute = "GuideTreasure"
 GuideRules.GunGoal = 3
 -- This near the city it is going for, a kaiju is told how to get in.
 GuideRules.SneakFrom = 1100
@@ -171,6 +177,9 @@ GuideRules.SneakFrom = 1100
 GuideRules.HuntReach = 1500
 -- And one that has run from a fight is still worth going after this far off.
 GuideRules.ChaseReach = 2800
+-- Whoever has it this near to them is not sent to anything else.
+GuideRules.BesideIt = 300
+GuideRules.BesideMargin = 60
 -- The kaiju this near the core means fight now, whatever is still unfinished.
 GuideRules.AlarmDistance = 620
 GuideRules.AlarmMargin = 120
@@ -305,7 +314,7 @@ local function canReach(wild: Wild?, isDriving: boolean?): boolean
 end
 
 local ALARM_STEPS: { [string]: boolean } =
-	table.freeze({ shoot = true, manGun = true, fight = true, climb = true })
+	table.freeze({ shoot = true, manGun = true, fight = true, climb = true, beside = true })
 
 -- How to do each thing on what the player is holding.
 function GuideRules.Controls(input: Input): { [string]: string }
@@ -458,6 +467,38 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
+	-- Right beside it there is only one thing to do, wherever in the country that is. Whoever has
+	-- its young at their feet as well shoots those first.
+	local isBeside = (state.kaijuDistance or math.huge)
+		< GuideRules.BesideIt
+			+ (if state.current == "beside" then GuideRules.BesideMargin else 0)
+	if
+		isBeside
+		and state.kaijuSpotted
+		and not chase
+		and not state.shopOpen
+		and (state.youngDistance or math.huge) >= GuideRules.YoungInSight
+		and not (state.wild and state.wild.inRing)
+		and not (state.treasure and state.treasure.inRing)
+	then
+		return climb(state)
+			or {
+				id = "beside",
+				title = "SHOOT THE YELLOW SPOTS",
+				detail = if state.mode == "Turret"
+					then "Huge damage! Hold the button down to keep shooting."
+					elseif
+						state.mode == "Mobility"
+					then `Get there, then get out and shoot {state.kaijuName}'s yellow spots.`
+					elseif
+						state.mode == "Tank"
+					then `{controls.shoot}! Back off if {state.kaijuName} runs at you.`
+					else `Aim at {state.kaijuName}'s yellow spots, then {lowerFirst(
+						controls.shoot
+					)}.`,
+			}
+	end
+
 	-- They are quicker than it is, and get there first. Not for somebody who has a factory
 	-- almost taken, or is in the middle of buying something to stop them with.
 	local youngDistance = state.youngDistance or math.huge
@@ -468,6 +509,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		state.young
 		and not state.shopOpen
 		and not isOnTheWay
+		and not (isBeside and youngDistance > GuideRules.YoungInSight)
 		and not (chase and state.retreat == "Running" and youngDistance > GuideRules.YoungInSight)
 		and (
 			state.factoryOpen
@@ -603,7 +645,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	elseif
 		not state.hasDriven
-		and state.tanks > 0
+		and (state.tanks > 0 or state.isTankComing)
 		-- Whoever takes a buggy to it is told how to go on.
 		and (state.mode == "OnFoot" or (state.mode == "Mobility" and isLearning))
 		and state.station
@@ -615,6 +657,11 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = "JUMP IN YOUR TANK",
 			detail = if state.shopOpen
 				then "Pick GET IN. You can get out whenever you like."
+				elseif
+					state.isTankComing
+					and state.mode == "OnFoot"
+					and atStand
+				then "Your factory is building it. Stay here and you will be in it!"
 				elseif state.mode == "Mobility" then "Go to the yellow stand and get out there."
 				elseif
 					(state.stationDistance or 0) > 180
@@ -638,7 +685,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			id = "guns",
 			title = `TAKE {GuideRules.GunGoal} GUNS  ({state.gunsHeld}/{GuideRules.GunGoal})`,
 			detail = if state.mode == "Tank" or state.mode == "Mobility"
-				then "Go to a gun, get out and stand in its ring. Guns earn points."
+				then "Go to a gun and stop in its ring until it is yours. Guns earn points."
 				else "Stand in a gun's ring. It fires on its own and earns points.",
 			target = state.freeGun,
 			targetName = "GUN",

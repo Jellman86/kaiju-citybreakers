@@ -644,7 +644,11 @@ function RampageService:_step(isLooking: boolean)
 	if not player or not character or not humanoid then
 		return
 	end
-	if not RampageRules.IsRaging(chain, now) and self._links.economyService:TakeFrenzy(player) then
+	if
+		not RampageRules.IsRaging(chain, now)
+		and not RampageRules.IsClimbing(chain, now)
+		and self._links.economyService:TakeFrenzy(player)
+	then
 		local tuning = self:_tuning()
 		self._chain = RampageRules.Enrage(tuning, chain, now)
 		self._links.combatService:Recharge(player)

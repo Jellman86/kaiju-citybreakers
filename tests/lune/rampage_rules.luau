@@ -214,6 +214,19 @@ test(
 	end
 )
 
+test("a free rampage waits while a chain can still earn one of its own", function()
+	assert(not RampageRules.IsClimbing(RampageRules.New(), 100), "nothing broken")
+	local chain, _, now = smash(RampageRules.New(), 4, 100, 1)
+	assert(RampageRules.IsClimbing(chain, now), "four in a row")
+	local raging = smash(RampageRules.New(), TOP, 100, 1)
+	assert(not RampageRules.IsClimbing(raging, 100 + TOP), "it has it")
+	local free = RampageRules.Enrage(TUNING, RampageRules.New(), 100)
+	assert(not RampageRules.IsClimbing(free, 101), "in the free one")
+	-- What it breaks while the last one is resting earns nothing, so nothing is lost.
+	local after, _, last = smash(raging, 3, raging.ragesUntil + 1, 1)
+	assert(last < after.restedAt and not RampageRules.IsClimbing(after, last), "resting")
+end)
+
 test("both big attacks are ready again, but never two at once", function()
 	local now, cooldown = 1000, 7.5
 	local function waits(last: number): number

@@ -117,6 +117,52 @@ local function kaiju(changes: { [string]: any }): any
 	return state
 end
 
+test("whoever has the kaiju beside them is not sent anywhere else", function()
+	local near = {
+		factoryOpen = true,
+		gunsHeld = 1,
+		points = 400,
+		kaijuSpotted = true,
+		kaijuDistance = 200,
+		kaijuToCore = 2400,
+		treasure = { id = "plane", name = "Plane", distance = 900, inRing = false, progress = 0 },
+	}
+	local function card(changes: { [string]: any }): any
+		local state = commander(near)
+		for key, value in changes do
+			state[key] = value
+		end
+		return GuideRules.Commander(state)
+	end
+	assert(card({}).id == "beside", card({}).id)
+	assert(GuideRules.IsAlarm("beside"), "out of sight for a moment does not end it")
+	assert(card({ kaijuDistance = GuideRules.BesideIt + 10 }).id ~= "beside")
+	assert(
+		card({ kaijuDistance = GuideRules.BesideIt + 10, current = "beside" }).id == "beside",
+		"no flicker at the edge"
+	)
+	assert(card({ kaijuSpotted = false }).id ~= "beside", "nobody has seen it")
+	assert(card({ shopOpen = true }).id ~= "beside", "not out of the shop")
+	local young = Vector3.new(30, 0, 0)
+	assert(card({ young = young, youngDistance = 40 }).id == "young", "biting them")
+	assert(card({ young = young, youngDistance = 700 }).id == "beside", "somewhere else")
+	assert(card({ hasHitWeakSpot = true, kaijuDistance = 60 }).id == "climb")
+	for _, mode in { "Turret", "Tank", "Mobility", "OnFoot" } do
+		local step = card({ mode = mode })
+		assert(step.id == "beside" and step.target == nil and #step.detail > 0, mode)
+	end
+end)
+
+test("the tank that is being built for somebody is worth waiting for", function()
+	local start = { factoryOpen = true, tanks = 0, hasDriven = false, stationDistance = 9 }
+	local waiting = commander(start)
+	waiting.isTankComing = true
+	local step = GuideRules.Commander(waiting)
+	assert(step.id == "ride" and string.find(step.detail, "Stay here", 1, true), step.detail)
+	waiting.stationDistance = 90
+	assert(not string.find(GuideRules.Commander(waiting).detail, "Stay here", 1, true), "far off")
+end)
+
 test("the kaiju's young come before the next purchase, but not before a fight at home", function()
 	local raid = {
 		factoryOpen = true,

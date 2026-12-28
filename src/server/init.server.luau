@@ -277,7 +277,9 @@ end, function(_cityId, killerPlayer)
 	)
 	kaijuService:HealKaiju(Config.Round.KaijuPowerStationHealFraction, 0)
 end, function()
-	rampageService:NoteFeat("Cracked")
+	if not isNobodys() then
+		rampageService:NoteFeat("Cracked")
+	end
 end)
 cityCoreService:SetEconomyService(economyService)
 economyService:SetUpkeepMultiplierProvider(function()
@@ -338,6 +340,8 @@ local function giveComebacks(kaijuPlayer: Player?, defenders: { Player }): numbe
 	return ComebackRules.KaijuHealth(levelOf(kaijuPlayer))
 end
 local activeSince = 0
+-- As long as it may take everybody's body to load.
+local START_SECONDS = 10
 
 local function kaijuDamageMultiplier(): number
 	local hide = (if economyService:HasEvolution(KaijuGrowth.Hide) then 0.75 else 1)
@@ -831,6 +835,12 @@ local cityHelpService = CityHelpService.new({
 		return if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else nil
 	end,
 })
+-- Only as a round starts. Whoever is knocked out, or comes later, is put down at the hub.
+kaijuService:SetStartPlaceProvider(function(cityId)
+	return if os.clock() - activeSince < START_SECONDS
+		then cityHelpService:StartPlace(cityId)
+		else nil
+end)
 supplyDropService:SetParts({
 	has = function()
 		return cityHelpService:HasParts()
@@ -1166,8 +1176,8 @@ roundService:SetHooks({
 		end
 		-- Again: it may be another kaiju by now, and what was sent is not kept for ever.
 		sendLairAhead(wakesAt)
-		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
+		kaijuService:SetRoundActive(true)
 		local function isInPlay(cityId: string): boolean
 			return cityCoreService:IsCityInPlay(cityId)
 		end

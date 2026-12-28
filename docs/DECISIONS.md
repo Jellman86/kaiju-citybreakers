@@ -1456,3 +1456,16 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypotheses, and how to tell.** A new commander shoots at something within a minute: seconds from the start of the round to the first hit, from a recording. A kaiju with its third form keeps attacking: free rampages a round, and what it does with them. Nobody lands in the parked buggy at the stand any more: watch the first three testers there.
 - **Not taken:** wins in Roblox's player list (the list is switched off on purpose, as it covers the clock on a phone), and a camera on the kaiju's face for a victory roar (every evolution shows it already, and turning the view in a fight takes the aim away).
 - **Not done, and the biggest thing on the critic's list:** something that is still yours tomorrow. That needs saved progress, which the owner has to want.
+
+## 2026-12-28 — What the sixth critic found
+
+- **Basis:** a fresh critic (Claude Opus 5.6, not told what others had said) read the rules and the pictures of commit `c1e2e8a` and gave **7 out of 10**: looks `8`, playing the kaiju `7`, playing the commander `7`, the first five minutes `7` (`8` as the kaiju, `6` as a commander), clarity `6`, and reasons to play again `5`. Expert opinion from a reader: **n = 0 players**. A second reader went through the code and found three small faults, all mended.
+- **Decision, a commander starts beside the vehicle stand** and not at the hub across the city, for the first `10` seconds of a round only. A newcomer is put in the tank as it is finished; a veteran finds it next to them and may want something else first.
+- **Decision, the first young leave a tank half of its health** (`BroodContract.GreeterSpares`), as they already did with people. They are there to be shot at, not to take away the first toy.
+- **Decision, an outline through the kaiju's back** for the station or the core that it is close enough to break (`SiegeOutline`). The critic's own idea, a camera further out over the shoulders, was built and looked at first. It hid as much as before and made the kaiju small, which is the last thing it should be.
+- **Decision, the card never leads away from the kaiju** once it has been seen within `300` studs. Its young come first only when they are at the commander's feet.
+- **Decision, the pack's price is shown as a share,** `40%`, with its icon filling up. ENERGY now means the ring in the middle and nothing else.
+- **Hypotheses, and how to tell.** A new commander fires within `30` seconds: time to the first shot, from a recording. A kaiju player can say how nearly a station is down: ask them. Both provisional.
+- **Not taken:** cores that shrug off fewer blows in one against one (they crack twice on the way now, and more damage would end the round too soon), sprint without a button on a tablet (the owner asked for the button, and two things on one stick go wrong), and an album of what somebody has met in one visit (worth little if it is empty again tomorrow).
+- **Already so:** the climber's camera is `13` studs from them. The critic had seen a picture from a free camera.
+- **For the owner:** a second city run by the computer in one against one, about a week's work, and saved progress, which both of the last two critics call the biggest thing missing.

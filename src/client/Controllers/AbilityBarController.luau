@@ -159,7 +159,7 @@ function AbilityBarController:_refresh()
 		local color = if style then style.color else C.Orange
 		-- It fills up again from below.
 		local share = if ability.problem and not waiting
-			then 0
+			then ability.share or 0
 			else 1 - math.clamp(ability.wait / math.max(ability.length, 0.1), 0, 1)
 		slot.level.Set(share, color, color:Lerp(C.Ink, 0.72))
 		if slot.waited and not idle then

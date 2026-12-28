@@ -14,15 +14,20 @@ local UserInputService = game:GetService("UserInputService")
 local BuildingKit = require(script.Parent.Parent.World.BuildingKit)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
+local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
 local KitPieces = require(ReplicatedStorage.Shared.World.KitPieces)
 local ModularDestructibleContract = require(ReplicatedStorage.Shared.ModularDestructibleContract)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local SiegeOutline = require(script.Parent.Parent.Effects.SiegeOutline)
 local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local TimberVisual = require(script.Parent.Parent.Effects.TimberVisual)
 local SoundRules = require(ReplicatedStorage.Shared.SoundRules)
@@ -53,6 +58,8 @@ type Record = {
 	glow: number,
 	-- Set on the core of a city that is not in this round.
 	coreAsleep: boolean?,
+	-- What the server has of it, while that is streamed in.
+	instance: Instance?,
 }
 
 -- One that the server keeps in pieces of its own (ModularDestructionService).
@@ -97,6 +104,10 @@ local GLASS = Color3.fromRGB(214, 236, 250)
 local GREY_DUST = Color3.fromRGB(176, 168, 156)
 -- One that went over lies there for a moment before the ground has it.
 local LIE_SECONDS, SINK_SECONDS = 0.5, 1.3
+-- From the middle of a station or a core to the kaiju that is breaking it, and how much
+-- further it may step back before that is over.
+local SIEGE_REACH, SIEGE_MARGIN = 150, 40
+local SIEGE_SECONDS = 0.2
 
 function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	local self = setmetatable({}, CityVisualController)
@@ -114,6 +125,10 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._towers = {} :: { [Instance]: Tower }
 	self._fadeClock = 0
 	self._towersAt = 0
+	-- The stations and the cores, and the one the player is at.
+	self._prizes = {} :: { Record }
+	self._siege = nil :: Record?
+	self._siegeClock = 0
 	self._ready = false
 	self._glow = 0
 	return self
@@ -974,6 +989,52 @@ function CityVisualController:SetCitiesInPlay(inPlay: { [string]: boolean })
 	end
 end
 
+-- What the player's kaiju is near enough to break, and cannot see for its own body.
+function CityVisualController:_updateSiege(folder: Folder)
+	local player = Players.LocalPlayer
+	local character = player.Character
+	local level = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel)
+	local before, after = self._siege, nil :: Record?
+	local isWatching = player:GetAttribute(PanelState.CardsUp) == true
+		or player:GetAttribute(PanelState.Scene) == true
+	if
+		character
+		and PlayerRole.IsKaiju(player)
+		and type(level) == "number"
+		and level > 0
+		and not isWatching
+	then
+		local at = character:GetPivot().Position
+		local nearest = math.huge
+		for _, record in self._prizes do
+			local instance = record.instance
+			if
+				record.collapsed
+				or record.collapsing
+				or record.coreAsleep
+				or not record.built
+				or not instance
+				or not instance.Parent
+			then
+				continue
+			end
+			-- Nothing gets through to a core before its station is down.
+			local isCore = string.sub(record.plan.kind, 1, 4) == "Core"
+			if isCore and CoreShield.Holds(instance:GetAttribute(CoreShield.PoweredAttribute)) then
+				continue
+			end
+			local distance = ((record.center - at) * Vector3.new(1, 0, 1)).Magnitude
+			local reach = SIEGE_REACH + (if record == before then SIEGE_MARGIN else 0)
+			if distance < reach and distance < nearest then
+				after, nearest = record, distance
+			end
+		end
+	end
+	self._siege = after
+	local built = if after then after.built else nil
+	SiegeOutline.Show(if built then built.model else nil, character, folder)
+end
+
 function CityVisualController:_watchStructure(instance: Instance)
 	local id = instance:GetAttribute(CityState.BlueprintAttribute)
 	local record = if type(id) == "string" then self._byId[id] else nil
@@ -983,6 +1044,9 @@ function CityVisualController:_watchStructure(instance: Instance)
 	local function sync()
 		local health = instance:GetAttribute(DestructibleContract.Attribute.CurrentHealth)
 		if type(health) == "number" then
+			if health < record.health and record == self._siege then
+				SiegeOutline.Hit()
+			end
 			record.health = health
 			if health >= record.plan.health and #record.wounds > 0 and not record.collapsed then
 				self:_restore(record)
@@ -991,6 +1055,7 @@ function CityVisualController:_watchStructure(instance: Instance)
 			end
 		end
 	end
+	record.instance = instance
 	self._structureConnections[instance] = instance
 		:GetAttributeChangedSignal(DestructibleContract.Attribute.CurrentHealth)
 		:Connect(sync)
@@ -1045,6 +1110,9 @@ function CityVisualController:Start()
 		}
 		table.insert(self._records, record)
 		self._byId[building.id] = record
+		if string.sub(building.kind, 1, 4) == "Core" or building.kind == "PowerStation" then
+			table.insert(self._prizes, record)
+		end
 	end
 
 	task.spawn(function()
@@ -1114,6 +1182,11 @@ function CityVisualController:Start()
 			if self._fadeClock > FADE_SECONDS then
 				self._fadeClock = 0
 				self:_updateFading(position)
+			end
+			self._siegeClock += dt
+			if self._siegeClock > SIEGE_SECONDS then
+				self._siegeClock = 0
+				self:_updateSiege(folder)
 			end
 			self:_updateQuality(dt)
 		end)

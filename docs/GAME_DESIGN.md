@@ -101,7 +101,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
   - **2 players:** `1` Kaiju vs. `1` Human Defender in `1` active city (deterministic city #1).
   - **Commanders against a person's kaiju get help from their cities, the more the fewer they are (`CityHelp`, `CityHelpService`):** free units off the idle factory line, crews that see to guns, power station and core, and buildings that feel less of each blow. Every supply crate also holds parts that make one gun a tier better. The kaiju has `1.15`, `1.2`, `1.2` or `1.25` times the health for one, two, three or four commanders.
   - **Two or more commanders against the computer's kaiju (`TeamTuning`):** its health is `1.4`, `1.7` or `2` times the usual for two, three or four, and moves by `0.08` with every round they win or lose together, three steps at most either way. In Total Destruction it is `1.2` times that.
-  - **Every commander starts with their city's factory open and a free tank ready at its stand**, from the very first round (`CityHelpService`, `FactoryService:Grant`). The first card is JUMP IN YOUR TANK.
+  - **Every commander starts with their city's factory open and a free tank ready at its stand**, from the very first round (`CityHelpService`, `FactoryService:Grant`). They arrive beside that stand (`FactoryService:StartPlace`), and a newcomer is put in the tank as it rolls out; whoever is knocked out comes back at the hub as before. The first card is JUMP IN YOUR TANK.
   - **3–5 players:** `1` Kaiju vs. `2–4` Human Defenders activating deterministic cities `1..N`. *(During Slice B single-city testing, 2 defenders share 1 city intentionally as the host/guest permissions test.)*
 
 ### A run of four rounds

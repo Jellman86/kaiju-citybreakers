@@ -423,7 +423,7 @@ end
 local GREETER_HEALTH = 12
 local GREETER_PACE = 0.7
 local GREETER_BITE = 0.4
--- It leaves whoever it bites at least this share of their health.
+-- It leaves whoever it bites, or the vehicle they are in, at least this share of their health.
 BroodContract.GreeterSpares = 0.5
 function BroodContract.Greeter(kaijuId: string): Mob
 	local mob = table.clone((PACKS[kaijuId] or PACKS.brontide)[1].young) :: any
@@ -517,9 +517,15 @@ function BroodContract.Problem(energy: number, alive: number, leads: boolean?): 
 	if alive > most - call then
 		return "PACK FULL"
 	elseif energy < BroodContract.Cost then
-		return `{BroodContract.Cost - energy} ENERGY`
+		-- Not in energy: that word belongs to the ring in the middle.
+		return `{math.floor(BroodContract.Share(energy) * 100)}%`
 	end
 	return nil
+end
+
+-- How much of the price of a pack it has.
+function BroodContract.Share(energy: number): number
+	return math.clamp(energy / BroodContract.Cost, 0, 1)
 end
 
 return table.freeze(BroodContract)

@@ -192,10 +192,12 @@ function TreasureController:_taken(site: Site)
 	end
 end
 
--- For whoever is being sent to one, however far it is; and in a first round one at a time.
+-- For whoever is being sent to one, that one alone, however far it is; and in a first round one
+-- at a time.
 local function hasMarker(site: Site, distance: number, nearest: Site?): boolean
-	if player:GetAttribute(GuideRules.StepAttribute) == "treasure" and site == nearest then
-		return true
+	local named = player:GetAttribute(GuideRules.TreasureAttribute)
+	if named ~= nil then
+		return site.place.id == named
 	elseif FirstRoundStage.Get() == "Treasure" and site ~= nearest then
 		return false
 	end

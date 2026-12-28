@@ -680,6 +680,16 @@ function BroodService:SetStrengthProvider(getStrength: () -> (number, number))
 	self._getStrength = getStrength
 end
 
+-- What a greeter may still take from a vehicle: somebody's first tank outlives the lesson.
+local function spareOf(vehicle: Model): number
+	local health = vehicle:GetAttribute(VehicleContract.Attribute.Health)
+	local most = vehicle:GetAttribute(VehicleContract.Attribute.MaxHealth)
+	if type(health) ~= "number" or type(most) ~= "number" then
+		return math.huge
+	end
+	return math.max(0, health - most * BroodContract.GreeterSpares)
+end
+
 -- `share` is for whatever is only caught by the edge of it.
 function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 	local bite, might = record.mob.bite, record.might * (share or 1)
@@ -690,13 +700,12 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 			self:_stun(prey, stun)
 		end
 	elseif prey.kind == "Unit" and prey.id then
+		local amount = (if prey.isGunship then bite.gunship or bite.unit else bite.unit) * might
+		if record.isGreeter then
+			amount = math.min(amount, spareOf(prey.model))
+		end
 		-- What bites it is all it learns: not where the kaiju is.
-		self._enemyService:Damage(
-			prey.id,
-			(if prey.isGunship then bite.gunship or bite.unit else bite.unit) * might,
-			nil,
-			record.root.Position
-		)
+		self._enemyService:Damage(prey.id, amount, nil, record.root.Position)
 	elseif prey.kind == "Human" then
 		local humanoid = prey.model:FindFirstChildOfClass("Humanoid")
 		local target = Players:GetPlayerFromCharacter(prey.model)
