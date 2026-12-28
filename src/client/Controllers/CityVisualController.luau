@@ -5,6 +5,7 @@
 -- small per-frame budget. The server only ever sees collision boxes.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local QualityRules = require(ReplicatedStorage.Shared.QualityRules)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoarRules = require(ReplicatedStorage.Shared.RoarRules)
 local RoarVisual = require(script.Parent.Parent.Effects.RoarVisual)
@@ -119,8 +121,9 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 	self._folder = nil :: Folder?
 	self._connections = {} :: { RBXScriptConnection }
 	self._structureConnections = {} :: { [Instance]: RBXScriptConnection }
-	self._quality = if UserInputService.TouchEnabled then 0.8 else 1
-	self._frameTime = 1 / 60
+	self._quality = if UserInputService.TouchEnabled
+		then QualityRules.New(0.8, 0.95)
+		else QualityRules.New(1, if GuiService:IsTenFootInterface() then 1 else 1.2)
 	self._nearby = {} :: { Record }
 	self._towers = {} :: { [Instance]: Tower }
 	self._fadeClock = 0
@@ -135,7 +138,7 @@ function CityVisualController.new(destructionStateRemote: RemoteEvent)
 end
 
 function CityVisualController:GetQuality(): number
-	return self._quality
+	return self._quality.quality
 end
 
 function CityVisualController:IsReady(): boolean
@@ -425,7 +428,7 @@ function CityVisualController:_wantedDetail(record: Record, cameraPosition: Vect
 	if not Realm.Has(record.center) then
 		return HIDDEN
 	end
-	local quality = self._quality
+	local quality = self._quality.quality
 	local near = NEAR_DISTANCE * quality
 	local mid = MID_DISTANCE * quality
 	local slack = if record.detail == 2 then HYSTERESIS else 0
@@ -1069,14 +1072,11 @@ end
 
 function CityVisualController:_updateQuality(dt: number)
 	-- Trade draw distance for frame rate instead of letting slow devices stutter.
-	self._frameTime += (dt - self._frameTime) * 0.02
-	if self._frameTime > 1 / 38 then
-		self._quality = math.max(0.45, self._quality - dt * 0.04)
-	elseif self._frameTime < 1 / 54 then
-		self._quality = math.min(
-			if UserInputService.TouchEnabled then 0.95 else 1.2,
-			self._quality + dt * 0.012
-		)
+	local state = self._quality
+	local hadShadows = state.hasShadows
+	QualityRules.Step(state, dt, self._ready and #self._queue < 20 and state.clock > 45)
+	if state.hasShadows ~= hadShadows then
+		Lighting.GlobalShadows = state.hasShadows
 	end
 end
 

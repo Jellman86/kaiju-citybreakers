@@ -40,6 +40,7 @@ local HarbourScene = require(script.Parent.Parent.World.HarbourScene)
 local DeepScene = require(script.Parent.Parent.World.DeepScene)
 local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local KelpSway = require(script.Parent.Parent.World.KelpSway)
+local QualityRules = require(ReplicatedStorage.Shared.QualityRules)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoadKit = require(script.Parent.Parent.World.RoadKit)
 local WildScene = require(script.Parent.Parent.World.WildScene)
@@ -72,6 +73,8 @@ type Chunk = {
 	street: WorldPlan.StreetPlan?,
 	-- Dropped while it waited to be built.
 	discarded: boolean?,
+	-- What of its cars and trees had a shadow before they were too far off for one.
+	shadeless: { BasePart }?,
 }
 
 type Car = {
@@ -96,6 +99,8 @@ type Car = {
 	turn: number,
 	-- Down the street, or out of the picture.
 	isFar: boolean,
+	-- Too far off for a shadow of its own.
+	isShadeless: boolean,
 	-- Where it was at the last look, and the lane it is in: made up again when it takes
 	-- another.
 	at: Vector3,
@@ -131,6 +136,12 @@ local FOREST_RANGE = 640
 local STREET_TREE = 0.56
 local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
+-- Seconds a frame for what is taken away, and how many things between two looks at the clock.
+local CLEAR_BUDGET, CLEARED_AT_ONCE = 0.001, 8
+-- Cars and trees do without a shadow of their own when far off, and this much sooner than
+-- they get it back.
+local SHADOW_MARGIN = 30
+local SHADED = { Tree = true, Car = true, Reef = true }
 local MAXIMUM_CARS = 26
 -- Looking for room for another car: how often, how many places at a time, and how long to
 -- leave it when there is no street to drive in.
@@ -277,6 +288,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._queue = {} :: { Chunk }
 	self._scanIndex = 1
 	self._forest = {} :: { [string]: Chunk }
+	self._retired = {} :: { Model }
 	self._farWoods = (nil :: any) :: typeof(Woodland.NewFar(Instance.new("Folder")))
 	self._cars = {} :: { Car }
 	self._nextCarAt = 0
@@ -301,6 +313,31 @@ end
 
 local function addProp(chunk: Chunk, kind: string, position: Vector3, parts: { BasePart })
 	table.insert(chunk.props, { parts = parts, position = position, kind = kind, crushed = false })
+end
+
+local function shade(chunk: Chunk, distance: number, reach: number)
+	local shadeless = chunk.shadeless
+	if shadeless then
+		if distance < reach - SHADOW_MARGIN then
+			chunk.shadeless = nil
+			for _, part in shadeless do
+				part.CastShadow = true
+			end
+		end
+	elseif distance > reach then
+		local without = {}
+		for _, prop in chunk.props do
+			if SHADED[prop.kind] then
+				for _, part in prop.parts do
+					if part.CastShadow then
+						part.CastShadow = false
+						table.insert(without, part)
+					end
+				end
+			end
+		end
+		chunk.shadeless = without
+	end
 end
 
 -- The same, for something wide enough to be trodden on from further away.
@@ -984,11 +1021,12 @@ function CityDecorController:_updateForest(cameraPosition: Vector3)
 			end
 		end
 	end
+	local shadowReach = QualityRules.PropShadowReach(self._visuals:GetQuality())
 	for key, chunk in self._forest do
 		local distance = ((chunk.center - cameraPosition) * Vector3.new(1, 0, 1)).Magnitude
 		if distance > range + 170 then
 			if chunk.model then
-				chunk.model:Destroy()
+				self:_retire(chunk.model)
 				chunk.model = nil
 			end
 			table.clear(chunk.props)
@@ -996,12 +1034,15 @@ function CityDecorController:_updateForest(cameraPosition: Vector3)
 			self._forest[key] = nil
 			-- It may still be waiting in the queue, where nobody would find it again.
 			chunk.discarded = true
+		elseif chunk.model then
+			shade(chunk, distance - FOREST_CELL * 0.7, shadowReach)
 		end
 	end
 end
 
 function CityDecorController:_scan(cameraPosition: Vector3)
 	local quality = self._visuals:GetQuality()
+	local shadowReach = QualityRules.PropShadowReach(quality)
 	local total = #self._chunks
 	self._scanIndex = math.min(self._scanIndex, math.max(total, 1))
 	-- With nothing left to build it can take its time to find the next thing.
@@ -1015,10 +1056,13 @@ function CityDecorController:_scan(cameraPosition: Vector3)
 			chunk.queued = true
 			table.insert(self._queue, chunk)
 		elseif chunk.model and distance > range + 90 then
-			chunk.model:Destroy()
+			self:_retire(chunk.model)
 			chunk.model = nil
 			table.clear(chunk.props)
 			self._active[chunk] = nil
+			chunk.shadeless = nil
+		elseif chunk.model then
+			shade(chunk, distance, shadowReach)
 		end
 		if self._scanIndex == 1 then
 			table.sort(self._queue, function(a, b)
@@ -1028,8 +1072,33 @@ function CityDecorController:_scan(cameraPosition: Vector3)
 	end
 end
 
-function CityDecorController:_drain()
+-- Out of reach, and taken away a little at a time. A wood that went in one go held the
+-- picture up for two frames.
+function CityDecorController:_retire(model: Model)
+	table.insert(self._retired, model)
+end
+
+function CityDecorController:_clearAway()
 	local startedAt = os.clock()
+	local retired = self._retired
+	while #retired > 0 and os.clock() - startedAt < CLEAR_BUDGET do
+		local model = retired[#retired]
+		local left = model:GetChildren()
+		if #left <= CLEARED_AT_ONCE then
+			table.remove(retired)
+			model:Destroy()
+		else
+			for index = #left, #left - CLEARED_AT_ONCE + 1, -1 do
+				left[index]:Destroy()
+			end
+		end
+	end
+end
+
+function CityDecorController:_drain()
+	self:_clearAway()
+	local startedAt = os.clock()
+	local shadowReach = QualityRules.PropShadowReach(self._visuals:GetQuality())
 	local budget = if #self._queue > 80 then 0.005 else BUILD_BUDGET
 	while #self._queue > 0 and os.clock() - startedAt < budget do
 		local chunk = table.remove(self._queue) :: Chunk
@@ -1042,6 +1111,8 @@ function CityDecorController:_drain()
 		chunk.model = model
 		chunk.build(chunk, model)
 		if chunk.model then
+			chunk.shadeless = nil
+			shade(chunk, chunk.distance, shadowReach)
 			model.Parent = self._folder
 			self._active[chunk] = true
 		end
@@ -2036,6 +2107,7 @@ function CityDecorController:_tryCar(options: { WorldPlan.StreetPlan }): boolean
 		wait = 0,
 		turn = math.random(0, FAR_CAR_TURNS - 1),
 		isFar = false,
+		isShadeless = false,
 		at = position,
 		key = laneKey(street, forward, lane),
 		keyStreet = street,
@@ -2242,6 +2314,7 @@ function CityDecorController:_trafficStep(dt: number, view: InView.View)
 	local parts = {} :: { BasePart }
 	local frames = {} :: { CFrame }
 	local lanes = {} :: { [string]: { Car } }
+	local shadowReach = QualityRules.PropShadowReach(self._visuals:GetQuality())
 	for index = #self._cars, 1, -1 do
 		local car = self._cars[index]
 		car.at = car.part.Position
@@ -2249,6 +2322,12 @@ function CityDecorController:_trafficStep(dt: number, view: InView.View)
 		local distance = offset.Magnitude
 		car.isFar = distance > FAR_CAR
 			or (distance > UNSEEN_CAR and not InView.Sees(view, offset, car.length))
+		local isShadeless = distance
+			> (if car.isShadeless then shadowReach - SHADOW_MARGIN else shadowReach)
+		if isShadeless ~= car.isShadeless then
+			car.isShadeless = isShadeless
+			car.part.CastShadow = not isShadeless
+		end
 		if distance > 620 and car.travelled > 5 then
 			car.part:Destroy()
 			table.remove(self._cars, index)
@@ -2567,6 +2646,10 @@ function CityDecorController:_enter(region: WorldPlan.Region)
 		end
 		table.clear(chunk.props)
 	end
+	for _, model in self._retired do
+		model:Destroy()
+	end
+	table.clear(self._retired)
 	table.clear(self._active)
 	table.clear(self._forest)
 	self._farWoods:Clear()

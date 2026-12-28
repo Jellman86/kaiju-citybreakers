@@ -51,6 +51,11 @@ local NAMED_ICON = 0.76
 local KEY = Enum.KeyCode
 -- How often the row of guns and what they cost is gone over.
 local TRAY_SECONDS = 0.1
+-- A gun held up while looking straight ahead goes this far in front, or this far from a wall.
+local STEPS_AHEAD = 26
+local WALL_ROOM = 9
+-- How nearly they have to look at one of their own guns for that to be the one they mean.
+local OWN_GUN_AHEAD, GUN_MIDDLE = math.cos(math.rad(18)), Vector3.new(0, 6, 0)
 local SLOT_KEYS = {
 	Enum.KeyCode.One,
 	Enum.KeyCode.Two,
@@ -72,6 +77,46 @@ type Slot = {
 
 local BuildController = {}
 BuildController.__index = BuildController
+
+-- Whoever looks straight ahead, as everybody does, still gets the gun on the ground: some
+-- steps in front of them, or at the foot of the wall they are looking at.
+local function onGround(
+	hit: RaycastResult?,
+	feet: Vector3,
+	look: Vector3,
+	params: RaycastParams
+): RaycastResult?
+	if hit and hit.Normal.Y >= EconomyContract.MinPlacementNormalY then
+		return hit
+	end
+	local ahead = look * Vector3.new(1, 0, 1)
+	if ahead.Magnitude < 0.05 then
+		return hit
+	end
+	local over = if hit
+		then hit.Position + hit.Normal * WALL_ROOM
+		else feet + ahead.Unit * STEPS_AHEAD
+	return Workspace:Raycast(
+		Vector3.new(over.X, math.max(over.Y, feet.Y) + 4, over.Z),
+		Vector3.new(0, -60, 0),
+		params
+	) or hit
+end
+
+-- With no room for another one, the nearest thing to aim at is one of their own to take down.
+local function ownGunAhead(ray: Ray, feet: Vector3): Model?
+	local best, straightest = nil, OWN_GUN_AHEAD
+	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+		if gun:IsA("Model") and TurretPlacementRules.CanTakeDown(player, gun, feet) then
+			local way = gun:GetPivot().Position + GUN_MIDDLE - ray.Origin
+			local straight = way.Unit:Dot(ray.Direction.Unit)
+			if straight > straightest then
+				best, straightest = gun, straight
+			end
+		end
+	end
+	return best
+end
 
 function BuildController.new(
 	turretActionRemote: RemoteEvent,
@@ -649,6 +694,12 @@ function BuildController:Start()
 		local gun = if hit then hit.Instance:FindFirstAncestorOfClass("Model") else nil
 		while gun and not CollectionService:HasTag(gun, TurretContract.Tag) do
 			gun = gun:FindFirstAncestorOfClass("Model")
+		end
+		if not gun and TurretPlacementRules.FullProblem(player.UserId, root.Position) then
+			gun = ownGunAhead(ray, root.Position)
+		end
+		if not gun then
+			hit = onGround(hit, root.Position, ray.Direction, params)
 		end
 		self._takeDown = if gun
 				and TurretPlacementRules.CanTakeDown(player, gun, root.Position)

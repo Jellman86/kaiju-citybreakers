@@ -772,9 +772,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		return {
 			id = "ride",
 			title = "PICK A RIDE",
-			detail = `The helicopter, the buggy or the tank. Go up to one and {lowerFirst(
-				controls.board
-			)}.`,
+			detail = `Go up to one of them and {lowerFirst(controls.board)}.`,
 		}
 	elseif stage == "Treasure" and treasure and canGo and not prepare and not state.shopOpen then
 		-- What there is to do before the kaiju comes: a prize and a way through the country,

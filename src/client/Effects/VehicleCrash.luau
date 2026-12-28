@@ -23,8 +23,9 @@ local GRAVITY = 74
 -- Water holds a sinking submarine up.
 local DEEP_GRAVITY = 26
 local BLAST_GRAVITY = 110
--- Never seen to fall for longer than this, whatever is under it.
-local LONGEST_FALL = 4.2
+-- Anything steeper than this it slides down instead of coming to rest on it, how near its
+-- middle gets, and how much of its way sideways is left after that.
+local STEEP, WALL_ROOM, AFTER_WALL = 0.5, 7, 0.3
 local SINK_SECONDS = 0.8
 
 type Chunk = {
@@ -37,6 +38,8 @@ type Chunk = {
 	-- How far its middle is from the ground once it lies there.
 	clearance: number,
 	landed: boolean,
+	-- Has run into a wall on its way down.
+	hasStruck: boolean,
 	onLand: ((Vector3) -> ())?,
 }
 
@@ -107,6 +110,7 @@ local function chunkOf(parts: { BasePart }, frame: CFrame, clearance: number): C
 		spin = Vector3.zero,
 		clearance = clearance,
 		landed = false,
+		hasStruck = false,
 		onLand = nil,
 	}
 end
@@ -233,8 +237,29 @@ function VehicleCrash.Begin(model: Model, velocity: Vector3, flies: boolean)
 		for _, chunk in table.clone(chunks) do
 			if not chunk.landed then
 				chunk.velocity -= Vector3.new(0, gravity * dt, 0)
-				local step = chunk.velocity * dt
 				local from = chunk.frame.Position
+				-- Off the side of a house, and on down: it does not stick to it.
+				local flat = chunk.velocity * Vector3.new(1, 0, 1)
+				if flat.Magnitude > 1 then
+					local way = flat.Unit
+					local wall = Workspace:Raycast(
+						from - way * WALL_ROOM,
+						way * (WALL_ROOM * (1 + scale) + flat.Magnitude * dt),
+						params
+					)
+					if wall and math.abs(wall.Normal.Y) < STEEP then
+						local out = (wall.Normal * Vector3.new(1, 0, 1)).Unit
+						local back = math.max(0, -flat:Dot(out))
+						flat = (flat + out * back * 1.4) * AFTER_WALL
+						chunk.velocity = Vector3.new(flat.X, math.min(chunk.velocity.Y, 0), flat.Z)
+						if not chunk.hasStruck and chunk == body then
+							CombatVisuals.Explosion(wall.Position, 13 * scale)
+							CombatVisuals.Scrap(wall.Position, 6, 40, 2.2, STEEL)
+						end
+						chunk.hasStruck = true
+					end
+				end
+				local step = chunk.velocity * dt
 				local below = Workspace:Raycast(
 					from + Vector3.new(0, 2, 0),
 					Vector3.new(step.X, step.Y - chunk.clearance - 2, step.Z),
@@ -243,9 +268,14 @@ function VehicleCrash.Begin(model: Model, velocity: Vector3, flies: boolean)
 				local turned =
 					CFrame.Angles(chunk.spin.X * dt, chunk.spin.Y * dt, chunk.spin.Z * dt)
 				chunk.frame = (chunk.frame * turned).Rotation + from + step
-				if chunk.velocity.Y < 0 and (below or elapsed > LONGEST_FALL) then
+				if below and below.Normal.Y < STEEP then
+					below = nil
+				end
+				-- Far off there may be no ground to hit yet.
+				local floor = WorldPlan.BaseHeight(from.X, from.Z)
+				if chunk.velocity.Y < 0 and (below or from.Y < floor) then
 					chunk.landed = true
-					local at = if below then below.Position else chunk.frame.Position
+					local at = if below then below.Position else Vector3.new(from.X, floor, from.Z)
 					chunk.frame = chunk.frame.Rotation + at + Vector3.new(0, chunk.clearance, 0)
 					if chunk == body and falling then
 						falling:Stop()

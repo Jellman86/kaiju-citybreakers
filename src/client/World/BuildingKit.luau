@@ -160,6 +160,8 @@ type Builder = {
 	detail: number,
 	parts: { BasePart },
 	core: { [BasePart]: boolean },
+	-- Roofs stand out over the walls, so they throw a shadow too.
+	roofed: { [BasePart]: boolean },
 	wall: Finish,
 	trim: Color3,
 	roof: Color3,
@@ -702,7 +704,15 @@ local function house(builder: Builder)
 	local scale = Vector3.new(size.X / 24, rise, size.Z / 16)
 	local wall = if builder.barn then rgb(156, 62, 52) else builder.wall.color
 	builder.core[piece(builder, `House{shape}`, "Siding", CFrame.identity, scale, wall)] = true
-	piece(builder, `Roof{shape}`, "Tiles", CFrame.new(0, 9.6 * rise, 0), scale, builder.roof)
+	builder.roofed[piece(
+		builder,
+		`Roof{shape}`,
+		"Tiles",
+		CFrame.new(0, 9.6 * rise, 0),
+		scale,
+		builder.roof
+	)] =
+		true
 	if builder.detail < 2 or builder.barn then
 		return
 	end
@@ -1384,6 +1394,7 @@ local function makeBuilder(plan: BuildingPlan, detail: number): Builder
 		detail = detail,
 		parts = {},
 		core = {},
+		roofed = {},
 		wall = pick(paint, palette.walls),
 		trim = pick(paint, palette.trims),
 		roof = pick(paint, palette.roofs),
@@ -1399,6 +1410,15 @@ function BuildingKit.Build(plan: BuildingPlan, detail: number): Built
 	local builder = makeBuilder(plan, detail)
 	local construct = BUILDERS[plan.kind] or officeSlab
 	construct(builder)
+	-- The plain box inside throws the shadow. Every ledge and window frame doing it as well
+	-- was most of what the island cost to draw, and not to be seen in the picture.
+	if next(builder.core) then
+		for _, part in builder.parts do
+			if part:IsA("MeshPart") and not builder.core[part] and not builder.roofed[part] then
+				part.CastShadow = false
+			end
+		end
+	end
 	return { model = builder.model, parts = builder.parts, core = builder.core }
 end
 

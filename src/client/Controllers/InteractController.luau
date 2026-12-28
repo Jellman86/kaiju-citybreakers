@@ -142,9 +142,13 @@ function InteractController.Start()
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local function syncVisible()
-		gui.Enabled = not PanelState.IsOpen() and player:GetAttribute("NeedsEvacuation") ~= true
+		-- With a new gun in hand it is about where that goes, not what the last one can do.
+		gui.Enabled = not PanelState.IsOpen()
+			and player:GetAttribute("NeedsEvacuation") ~= true
+			and player:GetAttribute("PlacingGun") ~= true
 	end
 	player:GetAttributeChangedSignal("NeedsEvacuation"):Connect(syncVisible)
+	player:GetAttributeChangedSignal("PlacingGun"):Connect(syncVisible)
 	PanelState.OnChanged(syncVisible)
 	syncVisible()
 
