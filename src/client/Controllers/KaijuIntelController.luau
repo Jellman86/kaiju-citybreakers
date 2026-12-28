@@ -63,6 +63,8 @@ local LOOK_SECONDS = 0.1
 local NOTICE_SECONDS = 3.5
 -- How wide three orders are on a phone (OrderSwitch), and some air.
 local ORDERS_ROOM = 154
+-- How far the torn end of its paint sticks out past the line itself.
+local TORN_END = 34
 local SCENE_SECONDS = 2
 -- The siren: how near, how fast it has to be coming, and how long before it can
 -- sound again for the same city.
@@ -1230,6 +1232,8 @@ function KaijuIntelController:Start()
 			if isSmall then
 				-- The goals make way for it (GuideController), the orders of a pack do not.
 				left, right = 12, right - ORDERS_ROOM
+			else
+				left += TORN_END
 			end
 			-- As wide as it is at its own size, whatever it is popping up from.
 			local pop = notice:FindFirstChild("PopScale") :: UIScale?
