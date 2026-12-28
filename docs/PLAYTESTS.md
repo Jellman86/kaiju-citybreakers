@@ -2,6 +2,15 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — Version 40 is published, with the first five badges
+
+- **Published:** place version 40 at 18:47, built from commit `da469d0`. Roblox's own server reports version 40 with 475 scripts, none of the test tools, and the five badges by name, all enabled. The call that asks which badges somebody has was run there too, and answered with an empty list, which is right. **Nobody has played it yet: n = 0.**
+- **What was run:** all the checks on the code, and one agent in Studio on one Mac, one player, on three maps and both sides. All ten were earned by doing what they ask for, except that rounds were ended by hand: `First`, `Saved`, `Smashed`, `Grown`, `Pilot` (with the gun alone, and that found that only missiles counted, which is mended), `Climber`, `Nest`, `Treasure` on both sides, `Deep` and `Moon`. No script errors of ours. Losing a round gave no badge for winning it.
+- **Someone who has played before:** made up in Studio, as there are no badges there. The lobby says WELCOME BACK, the button I'VE PLAYED BEFORE is gone and the next round is one with a surprise.
+- **Not tried:** a badge really being given by Roblox, and somebody coming back with one. That needs the published game and a player.
+- **Not run: the suites with several players**, as with versions 38 and 39.
+- **Still to come:** `Climber`, `Nest`, `Treasure`, `Deep` and `Moon` are not on Roblox yet, as it gives away five badges a day. Until then nothing happens when they are earned.
+
 ## 2026-12-28 — Version 39 is published, and every screen was looked at
 
 - **Published:** place version 39 at 16:50, built from commit `4f3a7ed`. Roblox's own server reports version 39 with 472 scripts, and none of the test tools. **Nobody has played it yet: n = 0.**
