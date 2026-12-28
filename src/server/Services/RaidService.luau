@@ -13,7 +13,7 @@ local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
-local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local HORIZONTAL = Vector3.new(1, 0, 1)
@@ -78,10 +78,9 @@ local function gunsOf(city: WorldPlan.CityPlan): (number, Vector3?)
 	return count, nearest
 end
 
-local function hasFactory(cityId: string): boolean
-	local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName)
-	local shop = if shops then shops:FindFirstChild(cityId) else nil
-	return shop ~= nil and shop:GetAttribute(UnitContract.ShopAttribute.Open) == true
+local function isInTank(player: Player): boolean
+	local kind = player:GetAttribute(VehicleContract.PlayerKindAttribute)
+	return type(kind) == "string" and kind ~= ""
 end
 
 -- Where they are, so that they see it happen; the city they left behind otherwise.
@@ -124,7 +123,7 @@ function RaidService:_greet(
 	if self._greeted[player] then
 		return
 	end
-	local when = EarlyRaid.GreetsWhen(elapsed, hasFactory(city.cityId))
+	local when = EarlyRaid.GreetsWhen(elapsed, isInTank(player))
 	if when == "Wait" then
 		return
 	end

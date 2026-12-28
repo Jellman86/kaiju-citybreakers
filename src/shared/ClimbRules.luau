@@ -40,8 +40,9 @@ ClimbRules.RestSeconds = 12
 -- For whoever has set one: longer, or its back would be all there is to do.
 ClimbRules.BombRestSeconds = 22
 ClimbRules.DamageTimes = 1.5
--- Of all its health, as for a mine or a ram.
-ClimbRules.BombShare = 0.03
+-- Of all its health: as much as an airstrike that hits, for six seconds on its back and the way
+-- up there.
+ClimbRules.BombShare = 0.05
 ClimbRules.BombStagger = 1.3
 ClimbRules.BombPoints = 80
 -- A blow that had begun when they got hold does not count, and neither does a press on

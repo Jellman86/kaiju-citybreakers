@@ -166,7 +166,7 @@ export type Side = {
 	-- Tests of one thing at a time: no unit is ever driven, or the commanders do nothing.
 	onFoot: boolean?,
 	idle: boolean?,
-	-- The factory is theirs from the start: anything but a first round as a commander.
+	-- The factory is theirs from the start, as it always is.
 	held: boolean?,
 	-- Which sort of round of a run it is (RunRules), and how often each twist has come up.
 	kind: string?,

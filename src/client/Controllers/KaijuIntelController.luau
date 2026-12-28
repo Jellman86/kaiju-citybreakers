@@ -100,6 +100,8 @@ local SENT: { [string]: string } = table.freeze({
 	["Siege tank"] = "YOUR CITY SENT YOU A SIEGE TANK!",
 })
 local CITY_NEWS_SECONDS = 12
+-- What a full ring is for after the last evolution is worth saying for this long.
+local GROWN_NEWS_SECONDS = 40
 -- A line in use is only replaced by one that matters at least as much.
 local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
 
@@ -1275,6 +1277,19 @@ function KaijuIntelController:Start()
 	self._raided = player:GetAttributeChangedSignal(EarlyRaid.Attribute):Connect(function()
 		self:_warnRaid()
 	end)
+	local levelName = EconomyContract.PlayerAttribute.EvolutionLevel
+	self._grown = player:GetAttributeChangedSignal(levelName):Connect(function()
+		local level = player:GetAttribute(levelName)
+		if level ~= #EconomyContract.EvolutionThresholds or not PlayerRole.IsKaiju(player) then
+			return
+		end
+		local at = os.clock()
+		self:_hold(function()
+			self:_say("KEEP SMASHING! A FULL RING IS A RAMPAGE!", GREEN, RANK.Teammate)
+		end, function()
+			return os.clock() - at > GROWN_NEWS_SECONDS
+		end)
+	end)
 	self._sent = player:GetAttributeChangedSignal(CityHelp.SentAttribute):Connect(function()
 		local unitId, at = CityHelp.ReadSent(player:GetAttribute(CityHelp.SentAttribute))
 		local unit = UnitContract.Get(unitId)
@@ -1330,7 +1345,7 @@ function KaijuIntelController:_look()
 end
 
 function KaijuIntelController:Destroy()
-	for _, name in { "_calledOut", "_raided", "_sent", "_mended", "_cheeky" } do
+	for _, name in { "_calledOut", "_raided", "_sent", "_mended", "_cheeky", "_grown" } do
 		if self[name] then
 			self[name]:Disconnect()
 			self[name] = nil

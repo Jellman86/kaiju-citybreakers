@@ -207,8 +207,10 @@ local function buildChain(gui: ScreenGui): Drawn
 			local left = if isRaging
 				then (ragesUntil - now) / tuning.Seconds
 				else (numberOn(CHAIN.Until) - now) / tuning.ChainSeconds
+			-- A full ring is a rampage without a chain: the word alone, in the middle.
+			local isCounting = hits >= SHOWN_FROM
 			-- The word that it is over is still on its way.
-			local isOn = hits >= SHOWN_FROM and left > 0
+			local isOn = (isCounting or isRaging) and left > 0
 			frame.Visible = isOn
 			if not isOn then
 				shown, step = 0, 0
@@ -217,13 +219,17 @@ local function buildChain(gui: ScreenGui): Drawn
 			local calm = player:GetAttribute("ReducedEffects") == true
 			burst.ImageColor3 = accent
 			-- It swells with the count, and throbs on a rampage.
-			local swell = 0.86 + 0.14 * math.min(1, hits / tuning.Steps[#tuning.Steps])
+			local swell = if isRaging
+				then 1
+				else 0.86 + 0.14 * math.min(1, hits / tuning.Steps[#tuning.Steps])
 			if isRaging and not calm then
 				swell += 0.07 * math.abs(math.sin(now * 9))
 			end
 			burst.Size = UDim2.fromScale(swell, swell)
 			burst.Rotation = if isRaging and not calm then 5 * math.sin(now * 13) else -4
 			time.Set(left, if isRaging then C.Red else accent, true)
+			count.Visible = isCounting
+			word.Position = UDim2.fromScale(0.5, if isCounting then 0.74 else 0.5)
 			if hits ~= shown then
 				count.Text = `x{hits}`
 				if hits > shown then

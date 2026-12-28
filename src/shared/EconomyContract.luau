@@ -113,8 +113,16 @@ EconomyContract.CoreRepair = table.freeze({
 -- smashing moves nothing on the screen was the dullest of the round. All provisional.
 EconomyContract.EvolutionThresholds = table.freeze({ 140, 240, 320 })
 EconomyContract.EvolutionRestSeconds = 40
+-- Once it has evolved all it can, the ring goes on filling: so much is a free rampage
+-- (RampageRules.Enrage), again and again.
+EconomyContract.FrenzyEnergy = 240
 EconomyContract.RestingFoodShare = 0.5
 EconomyContract.RestingFull = 0.9
+
+-- What the ring wants to be full: the next evolution, or a rampage when there is none left.
+function EconomyContract.RingEnergy(level: number): number
+	return EconomyContract.EvolutionThresholds[level + 1] or EconomyContract.FrenzyEnergy
+end
 
 -- How far along the next evolution is after a bite, resting or not.
 function EconomyContract.Eat(

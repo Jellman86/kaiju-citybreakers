@@ -68,12 +68,6 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 				image = IMAGE.core,
 			},
 			{
-				title = "STAY HIDDEN",
-				short = "They only shoot what they see.",
-				text = "A ? over a gun or a tank means it is looking for you. A ! means it has seen you. Go slowly and keep buildings between you.",
-				image = IMAGE.hide,
-			},
-			{
 				title = "CALL YOUR PACK",
 				short = "They go for the guns.",
 				text = `{controls.brood} when you have {BroodContract.Cost} energy. Your little monsters attack guns, tanks and commanders. Any that fly go for gunships.`,
@@ -100,6 +94,12 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 				image = IMAGE.smash,
 			},
 			{
+				title = "STAY HIDDEN",
+				short = "They only shoot what they see.",
+				text = "A ? over a gun or a tank means it is looking for you. A ! means it has seen you. Go slowly and keep buildings between you.",
+				image = IMAGE.hide,
+			},
+			{
 				title = "TOTAL DESTRUCTION",
 				short = "Another way to play.",
 				text = "Vote for it and there are no cores. Flatten most of a city and the rest falls too. Flatten every city to win.",
@@ -109,16 +109,16 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 	end
 	return {
 		{
-			title = "CAPTURE YOUR BASE",
-			short = "Stand in the glowing rings.",
-			text = "Stand in a glowing ring until it fills up. Take your factory first, then the guns.",
-			image = IMAGE.capture,
-		},
-		{
 			title = "GET A TANK",
 			short = "Use the stands at the factory.",
 			text = `Walk up to a stand at your factory. {controls.board} to buy units and weapons, or to jump in a tank, gunship or sub.`,
 			image = IMAGE.shop,
+		},
+		{
+			title = "TAKE THE GUNS",
+			short = "Stand in the glowing rings.",
+			text = "Stand in a gun's glowing ring until it fills up. Then it shoots for you, and earns you points.",
+			image = IMAGE.capture,
 		},
 		{
 			title = "HIT THE YELLOW SPOTS",

@@ -366,7 +366,6 @@ function GuideRules.Commander(state: CommanderState): Step
 	local isResting = state.retreat == "Resting" or state.isHealing == true
 	if
 		(state.retreat == "Running" or (isResting and toCore > GuideRules.CoreInReach))
-		and state.factoryOpen
 		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
 	then
 		alarm = false
@@ -435,7 +434,8 @@ function GuideRules.Commander(state: CommanderState): Step
 	local chase: Step? = nil
 	if
 		(state.retreat == "Running" or isResting)
-		and state.factoryOpen
+		-- Whoever is about to have a factory waits for that.
+		and (state.factoryOpen or state.factoryLost or (state.factoryDistance or math.huge) >= GuideRules.FinishCaptureDistance)
 		and not state.shopOpen
 		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
 	then
@@ -548,7 +548,11 @@ function GuideRules.Commander(state: CommanderState): Step
 	end
 	local nearShop = state.shopOpen or (state.consoleDistance or math.huge) < GuideRules.ShortWalk
 	local worthTheWalk = nearShop or state.points >= GuideRules.WorthTheWalk
-	local stationReach = if state.current == "ride" then 170 else 120
+	-- In a first round it is the first thing there is to do, wherever they have landed.
+	local stationReach = if isLearning
+		then math.huge
+		elseif state.current == "ride" then 170
+		else 120
 
 	-- With the kaiju on its way nobody is sent off into the country.
 	local isComing = state.kaijuSpotted
@@ -600,7 +604,8 @@ function GuideRules.Commander(state: CommanderState): Step
 	elseif
 		not state.hasDriven
 		and state.tanks > 0
-		and state.mode == "OnFoot"
+		-- Whoever takes a buggy to it is told how to go on.
+		and (state.mode == "OnFoot" or (state.mode == "Mobility" and isLearning))
 		and state.station
 		and (state.stationDistance or math.huge) < stationReach
 	then
@@ -610,6 +615,12 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = "JUMP IN YOUR TANK",
 			detail = if state.shopOpen
 				then "Pick GET IN. You can get out whenever you like."
+				elseif state.mode == "Mobility" then "Go to the yellow stand and get out there."
+				elseif
+					(state.stationDistance or 0) > 180
+				then `It is at the yellow stand. Go up to a vehicle and {lowerFirst(
+					controls.board
+				)} for a fast ride.`
 				elseif atStand then `{controls.board}, then pick GET IN.`
 				else "Go to the yellow stand to drive the tank you just got.",
 			target = if atStand or state.shopOpen then nil else state.station,
@@ -944,6 +955,12 @@ function GuideRules.Kaiju(state: KaijuState): Step
 				then `{usePower}. Everything near you flies up, then slams back down.`
 				else `{usePower}. It knocks missiles away and stops guns for a moment.`,
 		}
+	elseif not state.hasCharged and isLearning then
+		return {
+			id = "charge",
+			title = "TRY A CHARGE",
+			detail = `{controls.charge} to rush forward. Great for tanks and walls.`,
+		}
 	elseif state.canTakeCar and not state.hasThrownCar and isLearning then
 		return {
 			id = "car",
@@ -955,12 +972,6 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			id = "brood",
 			title = "CALL YOUR PACK",
 			detail = `{controls.brood}. Uses {GuideRules.BroodCost} energy. They bite guns and tanks and bring energy back.`,
-		}
-	elseif not state.hasCharged and isLearning then
-		return {
-			id = "charge",
-			title = "TRY A CHARGE",
-			detail = `{controls.charge} to rush forward. Great for tanks and walls.`,
 		}
 	elseif state.hasSlammed == false and inTown and isLearning then
 		return {

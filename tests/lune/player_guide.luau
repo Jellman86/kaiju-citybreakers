@@ -426,15 +426,25 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 			state = kaiju({
 				hasBroken = true,
 				hasUsedSpecial = true,
+				hasCharged = true,
 				canTakeCar = true,
 				canCallBrood = true,
 			}),
 		},
 		{
 			id = "brood",
-			state = kaiju({ hasBroken = true, hasUsedSpecial = true, canCallBrood = true }),
+			state = kaiju({
+				hasBroken = true,
+				hasUsedSpecial = true,
+				hasCharged = true,
+				canCallBrood = true,
+			}),
 		},
-		{ id = "charge", state = kaiju({ hasBroken = true, hasUsedSpecial = true }) },
+		-- A car that comes into reach and leaves it again does not take the card's place.
+		{
+			id = "charge",
+			state = kaiju({ hasBroken = true, hasUsedSpecial = true, canTakeCar = true }),
+		},
 		{
 			id = "city",
 			state = kaiju({ hasBroken = true, hasUsedSpecial = true, hasCharged = true }),
@@ -446,6 +456,33 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 		local id = GuideRules.Kaiju(step.state).id
 		assert(id == step.id, `step {index}: wanted {step.id}, got {id}`)
 	end
+end)
+
+test("a first round begins with the tank, however far off it stands", function()
+	local first = {
+		factoryOpen = true,
+		tanks = 1,
+		units = 1,
+		hasDriven = false,
+		stationDistance = 420,
+		consoleDistance = 420,
+		stage = "Learning",
+	}
+	assert(GuideRules.Commander(commander(first)).id == "ride", "the tank is there to be driven")
+	-- It is a long walk, and there is a buggy right beside them.
+	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
+		first.input = input
+		local far = GuideRules.Commander(commander(first))
+		assert(far.detail:find("fast ride") and #far.detail <= 90, far.detail)
+		assert(far.target ~= nil, "the marker shows where")
+	end
+	first.mode = "Mobility"
+	local riding = GuideRules.Commander(commander(first))
+	assert(riding.id == "ride" and riding.detail:find("get out"), riding.detail)
+	first.mode, first.stationDistance = "OnFoot", 60
+	assert(not GuideRules.Commander(commander(first)).detail:find("fast ride"), "a short walk")
+	first.stage, first.stationDistance = nil, 420
+	assert(GuideRules.Commander(commander(first)).id ~= "ride", "whoever knows the game knows it")
 end)
 
 test("the slam is taught in a town and running on the way to one", function()
@@ -853,6 +890,15 @@ test("a kaiju that has run is chased, and one that is coming back is prepared fo
 			(change :: any)[key] = value
 		end
 		assert(step(change).id == "chase", step(change).id)
+		-- The news tells everybody, with a factory or without. Only a ring they stand in waits.
+		for name, value in { factoryOpen = false, factoryLost = true, factoryDistance = 900 } do
+			(change :: any)[name] = value
+		end
+		assert(step(change).id == "chase", `without a factory: {step(change).id}`)
+		change.factoryLost = false
+		assert(step(change).id == "chase", `far from it: {step(change).id}`)
+		change.factoryDistance = 20
+		assert(step(change).id == "factory", step(change).id)
 	end
 	-- Only the computer's pays double for being chased.
 	local healing = { isHealing = true, kaijuDistance = 100, kaijuToCore = 1500 }

@@ -644,6 +644,16 @@ function RampageService:_step(isLooking: boolean)
 	if not player or not character or not humanoid then
 		return
 	end
+	if not RampageRules.IsRaging(chain, now) and self._links.economyService:TakeFrenzy(player) then
+		local tuning = self:_tuning()
+		self._chain = RampageRules.Enrage(tuning, chain, now)
+		self._links.combatService:Recharge(player)
+		-- As one that was earned with a chain does.
+		self._links.kaijuService:HealKaiju(tuning.StepHeal[#tuning.Steps] or 0)
+		set(player, CHAIN.Paid, 0)
+		self:_setRage(true)
+		self:_showChain()
+	end
 	if humanoid.Health < self._health - 0.5 then
 		self:_note({ kind = "Hurt" })
 	end

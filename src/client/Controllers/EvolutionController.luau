@@ -207,7 +207,7 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 	label.Position = UDim2.fromScale(0.5, 1)
 	label.Size = UDim2.new(1, 40, 0, 32)
 	label.FontFace = Look.Face.Shout
-	label.TextSize = 27
+	LocaleFit.SetTextSize(label, 27)
 	label.TextColor3 = C.Bone
 	label.ZIndex = 4
 	label.Parent = heart
@@ -225,16 +225,18 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 	-- Says whether it is still on the move, and has to be drawn again in the next frame.
 	return function(energy: number, evolved: number, resting: number, dt: number): boolean
 		local ready = #self._pendingIds > 0
-		local threshold = EconomyContract.EvolutionThresholds[evolved + 1]
+		-- With nothing left to evolve into, each full ring is a rampage.
+		local isGrown = evolved >= #EconomyContract.EvolutionThresholds
+		local threshold = EconomyContract.RingEnergy(evolved)
 		local accent = KaijuForm.Of(player.Character).accent
-		local wanted = if ready or not threshold then 1 else math.clamp(energy / threshold, 0, 1)
+		local wanted = if ready then 1 else math.clamp(energy / threshold, 0, 1)
 		filled += (wanted - filled) * math.min(1, dt * 7)
 		if math.abs(filled - wanted) < 0.004 then
 			filled = wanted
 		end
 		-- What it eats counts while it rests as well, for half, and never for the last bite.
 		local isFull = resting > 0
-			and threshold ~= nil
+			and not isGrown
 			and energy >= threshold * EconomyContract.RestingFull - 0.5
 		local paint = if ready
 			then C.Yellow
@@ -244,7 +246,7 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 		icon.ImageColor3 = if ready then C.Ink else C.Bone
 		local words = if ready
 			then "EVOLVE!"
-			elseif not threshold then "FULLY EVOLVED"
+			elseif isGrown then `{math.floor(energy)}/{threshold} RAMPAGE`
 			elseif isFull then `EVOLVE IN {resting}`
 			else `{math.floor(energy)}/{threshold} ENERGY`
 		if label.Text ~= words then
@@ -260,29 +262,19 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 			local knock = math.max(0, 1 - math.abs(phase - 0.08) * 12)
 				+ math.max(0, 1 - math.abs(phase - 0.28) * 12) * 0.7
 			pulse.Scale = 1.06 + knock * 0.12
-		elseif not threshold then
-			-- Nothing left to wait for, so it gets out of the way.
-			pulse.Scale += (0.68 - pulse.Scale) * math.min(1, dt * 3)
-			beat.Position = UDim2.fromOffset(75, 87)
-			LocaleFit.SetTextSize(label, 21)
 		elseif energy > lastEnergy then
 			-- Another mouthful.
 			pulse.Scale = 1.14
 		else
 			pulse.Scale += (1 - pulse.Scale) * math.min(1, dt * 9)
 		end
-		if threshold or ready then
-			beat.Position = UDim2.fromOffset(75, 68)
-			LocaleFit.SetTextSize(label, 27)
-		end
 		lastEnergy = energy
 		local gamepad = Buttons.Device() == "Gamepad"
-		cap.frame.Visible = Buttons.Device() ~= "Touch" and threshold ~= nil
+		cap.frame.Visible = Buttons.Device() ~= "Touch" and not isGrown
 		if cap.frame.Visible then
 			cap.Set(ActionPad.KeyFor("evolve", gamepad))
 		end
-		local rest = if threshold then 1 else 0.68
-		return ready or filled ~= wanted or math.abs(pulse.Scale - rest) > 0.002
+		return ready or filled ~= wanted or math.abs(pulse.Scale - 1) > 0.002
 	end,
 		heart
 end

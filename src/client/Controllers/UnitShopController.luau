@@ -116,6 +116,8 @@ function UnitShopController.new(remote: RemoteEvent, roundController: any)
 		_connections = {} :: { RBXScriptConnection },
 		_open = false,
 		_usable = false,
+		-- Whether the free rides near them keep quiet.
+		_isQuiet = false,
 		_clock = 0,
 	}, UnitShopController)
 end
@@ -608,6 +610,41 @@ function UnitShopController:_syncConsoles(shop: Instance?)
 		local prompt = promptOf(console)
 		if prompt then
 			prompt.Enabled = offered and console:GetAttribute("HomeCityId") == cityId
+		end
+	end
+	self:_quietRides(offered and self:_isAtStand(shop :: Instance))
+end
+
+function UnitShopController:_isAtStand(shop: Instance): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	for _, attribute in { SHOP.Console, SHOP.Station } do
+		local position = shop:GetAttribute(attribute)
+		if
+			typeof(position) == "Vector3"
+			and (root.Position - position).Magnitude <= UnitContract.ConsoleReach
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- The key that opens a stand is the key that gets into the buggy left beside it, and only one
+-- of them shows. It is the stand, or whoever drove there for a tank ends up in the buggy again.
+-- By how far it reaches and not by Enabled, which is the server's to say.
+function UnitShopController:_quietRides(isQuiet: boolean)
+	if not isQuiet and not self._isQuiet then
+		return
+	end
+	self._isQuiet = isQuiet
+	for _, vehicle in CollectionService:GetTagged(VehicleContract.Tag) do
+		local prompt = vehicle:FindFirstChild(VehicleContract.RidePrompt, true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.MaxActivationDistance = if isQuiet then 0 else VehicleContract.RideReach
 		end
 	end
 end

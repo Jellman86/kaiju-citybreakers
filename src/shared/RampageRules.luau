@@ -121,6 +121,15 @@ function RampageRules.Hit(
 	return after, after.step
 end
 
+-- A rampage it did not need a chain for. It takes nothing from the next one that it earns.
+function RampageRules.Enrage(tuning: Tuning, chain: Chain, now: number): Chain
+	local after = table.clone(RampageRules.Settle(chain, now))
+	after.step = #tuning.Steps
+	after.ragesUntil = math.max(after.ragesUntil, now + tuning.Seconds)
+	after.endsAt = math.max(after.endsAt, after.ragesUntil)
+	return after
+end
+
 export type Trophy = { FreshSeconds: number, StruckSeconds: number }
 
 -- Whether a commander who has just gone down is the kaiju's doing, and whether they are

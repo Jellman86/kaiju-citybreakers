@@ -117,14 +117,15 @@ local DEEP_MOODS: { Mood } = {
 -- On the moon the sun stands still in a black sky, and only the light from the planet
 -- changes. Nothing hides what is far away, for there is no air.
 -- It stands low, as it does in the photographs worth looking at: with the sun overhead
--- the moon is a flat grey field, and from the side every stone has a shadow.
+-- the moon is a flat grey field, and from the side every stone has a shadow. The planet lights
+-- the shade blue: with less of it half of the ground was black, and what stood on it as well.
 local MOON_MOODS: { Mood } = {
 	{
 		at = 0,
 		clock = 16.8,
 		brightness = 3.3,
 		sun = rgb(255, 252, 246),
-		ambient = rgb(88, 90, 98),
+		ambient = rgb(138, 146, 166),
 		air = rgb(20, 24, 36),
 		decay = rgb(10, 12, 20),
 		haze = 0,
@@ -135,7 +136,7 @@ local MOON_MOODS: { Mood } = {
 		clock = 17.25,
 		brightness = 3.2,
 		sun = rgb(255, 248, 236),
-		ambient = rgb(84, 88, 100),
+		ambient = rgb(134, 144, 168),
 		air = rgb(20, 24, 40),
 		decay = rgb(10, 12, 24),
 		haze = 0,

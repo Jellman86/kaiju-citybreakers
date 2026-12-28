@@ -10,11 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - **Torpedoes.** In The Deep the attack submarine now glides in high above the domes and fires three heavy torpedoes, one after another. Each bursts in a great bubble that throws everything near it about: commanders, tanks, cars, and the kaiju, which can be sent flying right across a square.
 - **Smash it back!** In The Deep a kaiju that turns to face a torpedo can knock it back with a well-timed blow. It goes to the submarine it came from, and two of them sink it. That fills the evolution ring, heals, and makes the big attacks ready. A big attack or a slam just before bombs land blows them up in the air. `SMASH IT BACK NOW!` says when.
-- **A bomb on its back.** Climbing the kaiju has a point now: hang on for four seconds, stick a bomb to it, and jump before it goes off. The kaiju has just that long to shake the climber off, and is paid if it does, once in half a minute for each climber. A bomb that is set stays set, even if the kaiju evolves.
+- **A bomb on its back.** Climbing the kaiju has a point now: hang on for four seconds, stick a bomb to it, and jump before it goes off. It takes a twentieth of the kaiju's health, as much as an airstrike. The kaiju has just that long to shake the climber off, and is paid if it does, once in half a minute for each climber. A bomb that is set stays set, even if the kaiju evolves.
 - **Playing the kaiju pays.** Every step of a chain gives energy, heals, and counts from the very first smash. Hitting back, sinking a submarine, shaking off a climber and beating a commander all fill the ring, and the signs say how much really went in. The third evolution comes sooner, and the rest after each is forty seconds, not sixty.
 - **CRACKED IT!** A power station and a city core now crack twice before they give out, with lightning that jumps to the streets. Each crack makes the kaiju's big attacks ready at once, so there is always something bigger to do than hit it again. Plain blows do a little less to them, so a siege lasts as long as before.
 - **Every round as the kaiju opens with a smash.** It wakes facing the way out with the outpost beside it, not just in a first round, and the five buildings there fill a quarter of the first ring.
-- **Big hits are told.** An airstrike, a bomb, a mine and a ram show what they took off the kaiju, `-2%`, `-3%`, `-5%`, counting up over its head on every screen.
+- **Big hits are told.** An airstrike, a bomb, a mine and a ram show what they took off the kaiju, `-220`, `-430`, `-650`, counting up over its head on every screen. The worse it was, the bigger it is written.
+- **A full ring is a rampage.** After its third evolution the kaiju's ring used to be of no more use. Now every time it fills, the kaiju goes on a rampage for free and heals, again and again until the round ends.
 - **COMEBACK!** Whoever loses two rounds in a row to other players starts the next one stronger: a kaiju with more health, a commander with more points. Everybody is told, and it is gone as soon as they win.
 - **Something to smash straight away.** Just outside every lair, on the way to the nearest town, stands an outpost of five small buildings that people put up to watch the monster: storm watchers below Storm Peak, the quarry's own office with its silo and fuel, drillers in The Deep and a survey camp with its rocket on The Moon. Each goes down in one or two smashes, and the tall ones topple. The goal card sends a kaiju there first.
 - **Gun parts in every supply crate.** Against a person's kaiju every crate a commander opens makes one of their guns better, for nothing. A core breaks a little sooner there with one or two commanders.
@@ -47,7 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **LAST MINUTE! EVERYTHING HITS HARDER!** With 60 seconds left the clock pulses, everything that hurts the kaiju counts one and a half times, and so do the kaiju's blows on power stations, cores and cities that have to come down. City crews stop mending. So nobody can sit out the end of a round.
 - **Who finished it, and with what.** `JOE FINISHED IT WITH A RAM!` is stamped across the screen when a kaiju goes down or the last city falls, and stands on the results: a last shot, a city gun, a mine, a ram, an airstrike, a heart torn out, a thrown car, fists, a falling building. Without a player behind it, it was your guns.
 - **The city fights with you.** Against a person's kaiju the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The fewer commanders there are, the more it does. The kaiju gets more health to match, so the fight is longer and closer, not softer.
-- **Your factory is yours from your second round.** Whoever has commanded a city before on this server starts with the factory open and the free tank on the line.
+- **Your factory is yours from the first second.** Every commander starts with it open and a free tank at its stand, in their very first round too. The first card is JUMP IN YOUR TANK, and it says to take a buggy when the stand is a long way off.
+- **The monster comes sooner for somebody new.** Alone as a commander for the first time, the computer's kaiju reaches the city after about two and a half minutes, where it was over three. Its young come when you sit in your tank, or after 40 seconds.
 - **ROAR.** The kaiju can throw back its head and roar, each of the four in its own way. Tanks, gunships and robots that see it stop shooting and back away for a moment, cars hop, windows shatter and its young run faster, but the whole city hears where it is. Straight after a building, a commander or a core goes down it is a victory roar: louder, longer, and one more on the chain. The computer's kaiju roars too.
 - **Taunt it.** A commander on foot can wave, flex, dance or beckon at the kaiju. Do it where it can see you, live for eight seconds, and it is CHEEKY! and 25 points, once a minute. The computer's kaiju comes after you for it, so you can lure it off a core. The results have a title for the loudest kaiju and for the cheekiest commander.
 - **Music that follows the fight.** Calm while nobody is near a city, tense once the kaiju is in one, and a last track when a core is nearly down, the kaiju is nearly beaten or two minutes are left. The start, an evolution, a falling city, winning and losing each have a few seconds of their own. For commanders it goes by where the kaiju was last seen, so it never gives away one that sneaks.
@@ -284,13 +286,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **CHARGE before GRAB CAR.** A new kaiju is shown its attacks first and the car button after them.
+- **A brighter Moon.** The ground in the shade is lit blue by the planet above it, so it can be told from the sky, and Perigon from the ground.
+- **HIDDEN only when it says something.** The tag appears once something has come near noticing the kaiju, not from the first step in the lair.
 - **An airstrike is worth a twentieth of the kaiju's health again,** however big it is. The kaiju had grown and the strikes had not.
 - **Brontide and Maelgrim are tougher,** by a tenth and by a fourteenth. They were the two that lost most against two and four commanders.
 - **Nothing can keep the kaiju on the ground.** A broken yellow spot, a mine, a ram, a bomb and a strike share one clock now: once one of them has knocked it down, the next seven seconds hurt but do not stop it.
 - **A first round alone as a commander is gentler:** the computer's kaiju runs off only once, and heals less while it is away.
 - **The goal card and the news agree.** While the kaiju rests, both say to go after it. One that can evolve is no longer told to smash a town first.
 - **Less work in a busy city.** Traffic, the small map, the rings round treasures, the far woods, the sights at a gun and the health bars no longer do again what is done already. Nothing looks different. Counted, not yet measured on a device.
-- **Something to shoot at in the first half minute.** Against the computer's kaiju, three small, slow young come for a commander in their first round. They cannot finish anybody off.
+- **Something to shoot at in the first minute.** Against the computer's kaiju, three small, slow young come for a commander in their first round, once they sit in their tank. They cannot finish anybody off.
 - **A new kaiju is sooner at its first town.** It wakes facing the shortest way to one and nearer to the way out, and the card says how to sprint.
 - **The kaiju's own player sees it wake,** from in front, for up to three seconds. Any press skips it.
 - **ALL OR NOTHING!** In the last minute the kaiju's card sends nobody off to heal.
@@ -372,6 +377,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- GET IN at a vehicle stand put a commander back into the buggy that they had come in. The stand comes first now.
+- Maelgrim's opening shot hid its head behind a white cloud until it was nearly over. Water jets rise round it instead.
+- A rampage that did not come from a chain had no RAMPAGE! sign.
 - **Kaiju are thrown as far as they should be.** They are so tall that the game took them for landed while they were still going up, so most of every throw and every big jump was cut off.
 - Food signs said more energy than the kaiju got before its first evolution.
 - **NIGHT RAID in Total Destruction:** a city's guns get their sight back once the kaiju starts on it. Until now they stayed half blind until a sixth of the city was gone.

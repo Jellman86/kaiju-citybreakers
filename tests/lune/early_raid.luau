@@ -75,16 +75,22 @@ test("they come up where they can be seen, on the kaiju's side and on nobody's t
 	end
 end)
 
-test("somebody new has something to shoot at within the first half minute", function()
-	local greeting = EarlyRaid.Greeting
-	assert(greeting.after <= 25 and greeting.anyway <= 35 and greeting.count == 3)
-	assert(EarlyRaid.GreetsWhen(greeting.after - 1, true) == "Wait")
-	assert(EarlyRaid.GreetsWhen(greeting.after, true) == "Now")
-	assert(EarlyRaid.GreetsWhen(greeting.after, false) == "Wait", "a factory is being taken")
-	assert(EarlyRaid.GreetsWhen(greeting.anyway, false) == "Now")
-	assert(EarlyRaid.GreetsWhen(200, true) == "Missed", "whoever joins late does without")
-	assert(greeting.anyway < FIRST.after - 20, "and is done before the others come")
-end)
+test(
+	"somebody new has something to shoot at in the first minute, and a tank to do it with",
+	function()
+		local greeting = EarlyRaid.Greeting
+		assert(greeting.after <= 25 and greeting.anyway <= 40 and greeting.count == 3)
+		assert(EarlyRaid.GreetsWhen(greeting.after - 1, true) == "Wait")
+		assert(EarlyRaid.GreetsWhen(greeting.after, true) == "Now")
+		assert(
+			EarlyRaid.GreetsWhen(greeting.after, false) == "Wait",
+			"they are on the way to their tank"
+		)
+		assert(EarlyRaid.GreetsWhen(greeting.anyway, false) == "Now")
+		assert(EarlyRaid.GreetsWhen(200, true) == "Missed", "whoever joins late does without")
+		assert(greeting.anyway < FIRST.after - 20, "and is done before the others come")
+	end
+)
 
 test("those come up nearer", function()
 	local streets, me = grid("Home", 0), Vector3.new(20, 0, 10)

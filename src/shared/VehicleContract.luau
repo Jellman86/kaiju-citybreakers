@@ -55,6 +55,9 @@ VehicleContract.WreckSeconds = 8
 VehicleContract.PlayerAttribute = "ActiveVehicleId"
 -- Which kind of unit that is.
 VehicleContract.PlayerKindAttribute = "ActiveVehicleKind"
+-- What the free buggies and helicopters offer to whoever is this near.
+VehicleContract.RidePrompt = "RidePrompt"
+VehicleContract.RideReach = 20
 
 VehicleContract.ControlAction = table.freeze({
 	Input = "input",

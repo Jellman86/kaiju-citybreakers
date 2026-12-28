@@ -305,6 +305,8 @@ function AwarenessController.Tag(
 	tag.Name = "Seen"
 	tag.Position = position
 	tag.Size = size
+	-- Not a word about sneaking until something has looked its way for the first time.
+	tag.Visible = false
 	tag.Parent = parent
 	local skin = Look.Dress(tag, "Ink")
 	local eye = Look.Icon(tag, "Eye", 22)
@@ -345,6 +347,9 @@ function AwarenessController.Tag(
 			skin.Set("Ink")
 		else
 			skin.Set("Paint", if text == "SPOTTED" then C.Red else C.Yellow)
+		end
+		if text ~= "HIDDEN" then
+			tag.Visible = true
 		end
 		if last ~= "" and text ~= "HIDDEN" then
 			Look.Pop(tag, 1.25)

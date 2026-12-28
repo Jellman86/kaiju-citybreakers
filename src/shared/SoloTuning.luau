@@ -15,16 +15,16 @@ SoloTuning.Hardest = 3
 -- A little over what it has against one person, because the computer plays it more gently than
 -- a person would (Config.AiKaiju.SoloDifficultyScale). A step is what a round won or lost
 -- changes, and wide enough that three or four rounds find a fair fight (tools/balance).
-local KAIJU_HEALTH_SHARE = 1.1
-local KAIJU_HEALTH_STEP = 0.06
+local KAIJU_HEALTH_SHARE = 1.06
+local KAIJU_HEALTH_STEP = 0.07
 local CITY_DAMAGE_FIRST, CITY_DAMAGE_GROWTH = 0.8, 1.12
 local CITY_PACE_FIRST, CITY_PACE_STEP = 0.4, 0.2
 -- A lone kaiju that loses gets this many steps back, or two lost rounds could follow each other
 -- for as long as it takes to get back to a fair fight. Never past where a first round starts.
 local KAIJU_EASING = 2
-local HEAD_START_STEP = 12
-local RAID_SECONDS = 120
-local RAID_STEP = 15
+local HEAD_START_STEP = 8
+local RAID_SECONDS = 78
+local RAID_STEP = 6
 local SLEEPY_CITY = 0.5
 local WAKES_AFTER = 45
 local AWAKE_BY = 150

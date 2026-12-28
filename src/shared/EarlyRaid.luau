@@ -17,10 +17,10 @@ EarlyRaid.Waves = table.freeze({
 	table.freeze({ after = 150, anyway = 165, count = 7 }),
 }) :: { Wave }
 -- Before those, for a commander in their first round: the smallest there are, so that there
--- is something to shoot in the first half minute. They wait for a factory that is being
--- taken, but not for ever, and cannot finish anybody off (BroodContract.Greeter). No line
--- across the screen says so: the goal card does.
-EarlyRaid.Greeting = table.freeze({ after = 20, anyway = 35, count = 3 }) :: Wave
+-- is something to shoot in the first minute. They wait until the commander sits in their tank,
+-- but not for ever, and cannot finish anybody off (BroodContract.Greeter). No line across the
+-- screen says so: the goal card does.
+EarlyRaid.Greeting = table.freeze({ after = 20, anyway = 40, count = 3 }) :: Wave
 -- Whoever joined the round too late for one does without it.
 EarlyRaid.LateSeconds = 25
 -- With the kaiju this near the edge of the city there is enough going on. The camps of The
@@ -52,8 +52,8 @@ function EarlyRaid.When(wave: Wave, elapsed: number, guns: number): "Wait" | "No
 	return if elapsed >= wave.anyway or (guns > 0 and elapsed >= wave.after) then "Now" else "Wait"
 end
 
-function EarlyRaid.GreetsWhen(elapsed: number, hasFactory: boolean): "Wait" | "Now" | "Missed"
-	return EarlyRaid.When(EarlyRaid.Greeting, elapsed, if hasFactory then 1 else 0)
+function EarlyRaid.GreetsWhen(elapsed: number, hasTank: boolean): "Wait" | "Now" | "Missed"
+	return EarlyRaid.When(EarlyRaid.Greeting, elapsed, if hasTank then 1 else 0)
 end
 
 -- Places in a row along one of the city's streets, near whoever has to deal with them.

@@ -61,17 +61,11 @@ function CityHelpService:For(commanders: number, isKaijuPlayed: boolean): CityHe
 	return CityHelp.For(commanders, isKaijuPlayed)
 end
 
--- Whoever has played a round as a commander since they came in knows how to take a factory,
--- and starts with it.
+-- Every commander starts with their factory open and a tank on the line: the first thing to do
+-- is to drive it, and the guns teach the rings.
 function CityHelpService:OpenFactories()
 	for _, player in Players:GetPlayers() do
-		if
-			PlayerRole.IsHuman(player)
-			and (
-				self._links.roundService:HasPlayed(player, "Commander")
-				or tried(CityHelp.Try.Factory) == true
-			)
-		then
+		if PlayerRole.IsHuman(player) and tried(CityHelp.Try.Factory) ~= false then
 			self._links.factoryService:Grant(player)
 		end
 	end

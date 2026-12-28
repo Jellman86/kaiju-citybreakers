@@ -171,6 +171,7 @@ function MultiplayerDestructionRegression.TryStart(
 		end
 
 		local function testRounds()
+			ServerStorage:SetAttribute(CityHelp.Try.Factory, false)
 			-- A lone player gets a full round as the kaiju.
 			expect("first client ready", 100, function()
 				local first = Players:GetPlayers()[1]
@@ -416,8 +417,8 @@ function MultiplayerDestructionRegression.TryStart(
 						== human.UserId
 			end)
 
-			-- Whoever defends now was the kaiju in the first round. Only somebody who has
-			-- commanded before starts with their factory, so theirs has to be captured.
+			-- Everybody starts with their factory, but not in this test: one that was left or
+			-- lost has to be captured, and that is what is tried here.
 			-- The factory shop: closed until it is captured, then it sells what its
 			-- tier allows to its own commander and to nobody else.
 			local shop = (
@@ -445,6 +446,7 @@ function MultiplayerDestructionRegression.TryStart(
 			expect("standing at the factory opens the shop with a free tank", 14, function()
 				return shop:GetAttribute(shopAttribute.Open) == true and stock("Tank") == 1
 			end)
+			ServerStorage:SetAttribute(CityHelp.Try.Factory, nil)
 			-- Buying means going to the stand: from across town it does nothing.
 			local purse = pointsOf(human)
 			humanRoot.CFrame = cityGun:GetPivot() * CFrame.new(9, 4, 9)
@@ -781,15 +783,15 @@ function MultiplayerDestructionRegression.TryStart(
 			expect("last round's guns belong to nobody", 1, function()
 				return cityGun:GetAttribute(TurretContract.Attribute.OwnerUserId) == 0
 			end)
-			-- By now both of them have commanded a city, so either gets the factory of
-			-- the new one as it is after capturing it: open, with one free tank.
+			-- Whoever commands now has the factory of their city as it is after capturing it:
+			-- open, with one free tank.
 			local veteran = if human:GetAttribute(PlayerRole.Attribute) == PlayerRole.Human
 				then human
 				else kaiju
 			local theirs = (shop.Parent :: Instance):FindFirstChild(
 				tostring(veteran:GetAttribute("AssignedCityId"))
 			) :: Instance
-			expect("somebody who has commanded before starts with their factory", 3, function()
+			expect("a commander starts with their factory", 3, function()
 				return theirs:GetAttribute(shopAttribute.Open) == true
 					and theirs:GetAttribute(shopAttribute.Units) == 1
 					and theirs:GetAttribute(shopAttribute.CountPrefix .. "Tank") == 1

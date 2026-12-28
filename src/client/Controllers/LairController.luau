@@ -266,7 +266,9 @@ function LairController:_quarryArrival(root: BasePart)
 	CombatVisuals.Explosion(center + Vector3.new(0, 4, 0), 26)
 end
 
--- A column of water comes up out of the rift, and Maelgrim comes up in it.
+-- Water comes up out of the rift in five jets, one after another from its left side round
+-- behind it to its right. Nothing comes up in front: the opening shot looks into its face,
+-- and one white column over all of it hid the head until the shot was nearly over.
 function LairController:_riftArrival(root: BasePart)
 	local center = Vector3.new(
 		root.Position.X,
@@ -274,20 +276,23 @@ function LairController:_riftArrival(root: BasePart)
 		root.Position.Z
 	)
 	local accent = KaijuRoster.Get("maelgrim").accent
-	local count = if reduced() then 10 else 34
+	local count = if reduced() then 7 else 20
 	for index = 0, 4 do
 		task.delay(index * 0.22, function()
-			DustPool.Burst(CFrame.new(center + Vector3.new(0, 4 + index * 14, 0)), {
+			local out = root.CFrame:VectorToWorldSpace(
+				CFrame.Angles(0, math.rad(60 + index * 60), 0).LookVector
+			)
+			local at = center + Vector3.new(out.X, 0, out.Z).Unit * 62
+			DustPool.Burst(CFrame.new(at + Vector3.new(0, 4, 0)), {
 				count = count,
-				size = 20 + index * 5,
-				speed = 90,
-				lifetime = 3,
-				color = accent:Lerp(Color3.new(1, 1, 1), 0.55),
-				area = Vector3.new(56, 4, 56),
-				spread = 16,
-				opacity = 0.7,
-				glow = 0.35,
-				acceleration = Vector3.new(0, 10, 0),
+				size = 17,
+				speed = 120,
+				lifetime = 1.7,
+				color = accent:Lerp(Color3.new(1, 1, 1), 0.45),
+				area = Vector3.new(16, 4, 16),
+				spread = 9,
+				opacity = 0.5,
+				acceleration = Vector3.new(0, -30, 0),
 			})
 			CombatVisuals.Shockring(
 				center + Vector3.new(0, 3 + index * 6, 0),

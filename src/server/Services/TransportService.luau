@@ -205,6 +205,7 @@ function TransportService:_buildVehicle(
 	seat.Parent = model
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = VehicleContract.RidePrompt
 	prompt.Style = Enum.ProximityPromptStyle.Custom
 	prompt.ActionText = if isSub
 		then "Drive submarine"
@@ -219,7 +220,7 @@ function TransportService:_buildVehicle(
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 20
+	prompt.MaxActivationDistance = VehicleContract.RideReach
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = seat
 

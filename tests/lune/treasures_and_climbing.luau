@@ -148,7 +148,7 @@ test(
 		local patience = ClimbRules.AiPatience
 		local inTime = (ClimbRules.SetSeconds - patience.Min) / (patience.Max - patience.Min)
 		assert(inTime > 0.2 and inTime < 0.5, `the computer is in time {inTime} of the time`)
-		assert(ClimbRules.BombShare <= 0.03 and ClimbRules.BombRestSeconds >= 20)
+		assert(ClimbRules.BombShare <= 0.05 and ClimbRules.BombRestSeconds >= 20)
 	end
 )
 

@@ -208,9 +208,12 @@ function EconomyService:AwardBioEnergy(
 		self._bioEnergy = EconomyContract.Eat(
 			self._bioEnergy,
 			amount,
-			EconomyContract.EvolutionThresholds[self._evolutionLevel + 1],
+			EconomyContract.RingEnergy(self._evolutionLevel),
 			workspace:GetServerTimeNow() < self._restUntil
 		)
+		if self._evolutionLevel >= #EconomyContract.EvolutionThresholds then
+			self._bioEnergy = math.min(self._bioEnergy, EconomyContract.FrenzyEnergy)
+		end
 	end
 	local gained = self._bioEnergy - before
 	self._broodEnergy = math.min(BroodContract.MaximumEnergy, self._broodEnergy + amount)
@@ -332,6 +335,20 @@ function EconomyService:UnlockEvolution(kaijuPlayer: Player, evolutionId: string
 	end
 	table.clear(self._pendingChoices)
 	self:_grow(evolutionId)
+	self:_syncKaijuEnergy(kaijuPlayer)
+	return true
+end
+
+-- The ring is full with nothing left to evolve into, so it is spent on a rampage. Only for a
+-- player's kaiju.
+function EconomyService:TakeFrenzy(kaijuPlayer: Player): boolean
+	if
+		self._evolutionLevel < #EconomyContract.EvolutionThresholds
+		or self._bioEnergy < EconomyContract.FrenzyEnergy
+	then
+		return false
+	end
+	self._bioEnergy = 0
 	self:_syncKaijuEnergy(kaijuPlayer)
 	return true
 end

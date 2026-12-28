@@ -40,6 +40,7 @@ local function tell(humanoid: Humanoid)
 	if body and percent > 0 then
 		local count = tonumber(body:GetAttribute(TollRules.CountAttribute)) or 0
 		body:SetAttribute(TollRules.PercentAttribute, percent)
+		body:SetAttribute(TollRules.HarmAttribute, TollRules.Harm(told))
 		body:SetAttribute(TollRules.CountAttribute, count + 1)
 	end
 end

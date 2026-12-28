@@ -1432,3 +1432,27 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **A fault that made the kaiju feel light:** its hips are `33` studs up, so Roblox called it landed until it was `32` studs off the ground, and every throw and leap was cut off after `0.3` seconds. The same throw went `26` studs before and `97` after.
 - **Hypotheses, and how to tell.** The kaiju is as much fun as the commander: ask both sides which they want to play next, and count SWAP SIDES. A torpedo is remembered: whether a child tells somebody about it. The bomb is worth the climb: how many climbs end in a bang. If the kaiju wins over `65%` of rounds between people once there are `20`, take the healing by chains down first.
 - **Not done:** progress kept between visits (the owner has to want it), and a run watched with children.
+
+## 2026-12-28 — What the fifth critic found
+
+- **Basis:** a fresh critic (Claude Opus, not told what others had said) read the rules and the pictures of commit `d213291` and gave **7 out of 10**: playing the kaiju `8`, looks `8`, playing the commander `7`, clarity `7`, the first five minutes `7` (`8.5` as the kaiju, `5.5` as a commander), and reasons to play again `5`. Expert opinion from a reader: **n = 0 players**. Every number is provisional.
+- **Decision, every commander has their factory from the first round.** Reaching and capturing it took a newcomer half a minute before anything happened. The first card is JUMP IN YOUR TANK. When the stand is far off it says to take a vehicle, and at the stand the parked buggy no longer takes the button that belongs to the stand.
+- **Decision, the monster comes sooner for a lone newcomer** (`SoloTuning`): `78` seconds until it sets out in place of `120`, and `6` more a level in place of `15`. In the lab it stands before the city at `2:26` in a first round. Its first young wait until the commander sits in a tank, `40` seconds at the latest (`EarlyRaid`).
+- **Decision, the ring pays after the third evolution** (`EconomyContract.FrenzyEnergy = 240`): a free rampage with the heal of a whole chain, as often as it fills. Before, the best-played minutes of a kaiju were the ones in which its meter was dead.
+- **Decision, CHARGE is taught before GRAB CAR,** as one is an attack and the other a trick.
+- **Decision, the bomb takes `5%`, not `3%`** (replaces the `3%` in the entry on the fourth critic). It costs a climb and six seconds on its back, and paid less than a mark with the laser pointer. A hit is told as health lost, `-650`, not as a share of it: a child reads a big number as big.
+- **Decision, HIDDEN stays out of sight until something has nearly noticed the kaiju,** and the ground of The Moon is lit blue in the shade.
+- **In the lab,** how often the kaiju wins against people with all of this, except that it knows nothing of the free rampages:
+
+  | | one commander | two | four |
+  | --- | --- | --- | --- |
+  | Brontide | `56%` | `54%` | `56%` |
+  | Tecton | `70%` | `61%` | `71%` |
+  | Maelgrim | `55%` | `54%` | `64%` |
+  | Perigon | `73%` | `72%` | `74%` |
+
+  Against a lone commander the computer's kaiju wins `39%` of first rounds, and `15`, `27`, `39`, `53`, `58`, `70` and `68%` from the easiest step to the hardest. The ladder still makes a round harder with every win, so somebody who keeps playing ends up near the middle of it.
+
+- **Hypotheses, and how to tell.** A new commander shoots at something within a minute: seconds from the start of the round to the first hit, from a recording. A kaiju with its third form keeps attacking: free rampages a round, and what it does with them. Nobody lands in the parked buggy at the stand any more: watch the first three testers there.
+- **Not taken:** wins in Roblox's player list (the list is switched off on purpose, as it covers the clock on a phone), and a camera on the kaiju's face for a victory roar (every evolution shows it already, and turning the view in a fight takes the aim away).
+- **Not done, and the biggest thing on the critic's list:** something that is still yours tomorrow. That needs saved progress, which the owner has to want.

@@ -11,8 +11,8 @@ for _, sort in { "LoneKaiju", "LoneCommander", "Two", "Three", "Five" } do
 end
 for _, sort in { "LoneCommander", "Two", "Three" } do
 	local setup = table.clone(Rounds.Sorts[sort])
-	setup.tries, setup.held = 240, true
-	Rounds.Line(`{setup.name}, factory held`, Rounds.Play(setup))
+	setup.tries, setup.held = 240, false
+	Rounds.Line(`{setup.name}, factory to be taken`, Rounds.Play(setup))
 end
 for _, level in { 1, 3 } do
 	local kaiju = table.clone(Rounds.Sorts.LoneKaiju)

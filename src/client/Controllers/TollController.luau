@@ -36,7 +36,7 @@ end
 -- There is one number at a time: the next one goes on counting from it.
 local standing: (() -> ())? = nil
 
-local function show(kaiju: Model, percent: number)
+local function show(kaiju: Model, percent: number, harm: number)
 	if standing then
 		standing()
 	end
@@ -63,7 +63,7 @@ local function show(kaiju: Model, percent: number)
 		Look.Face.Shout
 	)
 	words.AnchorPoint = Vector2.new(0.5, 0.5)
-	words.Text = `-{percent}%`
+	words.Text = `-{harm}`
 	local stroke = Look.Outline(words, 5)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	Look.Pop(words, 2, 0.25)
@@ -100,8 +100,9 @@ function TollController:_look()
 	end
 	self._count = count
 	local percent = if kaiju then kaiju:GetAttribute(TollRules.PercentAttribute) else nil
-	if kaiju and type(percent) == "number" and percent > 0 then
-		show(kaiju, percent)
+	local harm = if kaiju then kaiju:GetAttribute(TollRules.HarmAttribute) else nil
+	if kaiju and type(percent) == "number" and percent > 0 and type(harm) == "number" then
+		show(kaiju, percent, harm)
 	end
 end
 

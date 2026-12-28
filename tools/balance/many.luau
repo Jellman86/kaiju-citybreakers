@@ -115,8 +115,7 @@ function Rounds.Play(setup: Setup): any
 				policy = setup.policy,
 				onFoot = setup.onFoot,
 				idle = setup.idle,
-				-- The factory waits for whoever has been a commander before.
-				held = setup.held or place > 1,
+				held = setup.held ~= false,
 				kind = RunRules.KindAt(place),
 				drawn = drawn[region],
 				noStand = setup.noStand,
