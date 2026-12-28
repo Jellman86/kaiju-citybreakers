@@ -46,6 +46,7 @@ export type Setup = {
 	onFoot: boolean?,
 	idle: boolean?,
 	held: boolean?,
+	noStand: boolean?,
 	play: any?,
 	tries: number?,
 }
@@ -69,6 +70,9 @@ function Rounds.Play(setup: Setup): any
 	local seconds, arrived = {} :: { number }, {} :: { number }
 	local grown = { 0, 0, 0 }
 	local by = {} :: { [string]: number }
+	-- Of the rounds that came to a last city: how many were won, how much health the kaiju had
+	-- then and at the least, and how often that was under half and under a quarter.
+	local stands, stood, least, half, quarter, standWins = 0, 0, 0, 0, 0, 0
 	for try = 1, tries do
 		local people = {} :: { number }
 		for _, usual in setup.commanders do
@@ -84,8 +88,17 @@ function Rounds.Play(setup: Setup): any
 			onFoot = setup.onFoot,
 			idle = setup.idle,
 			held = setup.held,
+			noStand = setup.noStand,
 			play = setup.play,
 		}, random)
+		if outcome.stoodAt then
+			stands += 1
+			stood += outcome.stoodAt
+			least += outcome.leastStood
+			half += if outcome.leastStood < 0.5 then 1 else 0
+			quarter += if outcome.leastStood < 0.25 then 1 else 0
+			standWins += if outcome.winner == "Kaiju" then 1 else 0
+		end
 		wins += if outcome.winner == "Kaiju" then 1 else 0
 		-- Close: the winner had little left, or the loser nearly had it.
 		close += if outcome.left < 0.4 then 1 else 0
@@ -105,6 +118,14 @@ function Rounds.Play(setup: Setup): any
 		end
 	end
 	return {
+		stands = {
+			share = stands / tries,
+			wins = standWins / math.max(1, stands),
+			stood = stood / math.max(1, stands),
+			least = least / math.max(1, stands),
+			half = half / math.max(1, stands),
+			quarter = quarter / math.max(1, stands),
+		},
 		wins = wins / tries,
 		close = close / tries,
 		late = late / tries,

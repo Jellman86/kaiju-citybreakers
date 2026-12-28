@@ -184,6 +184,11 @@ local modules: { [string]: any } = {
 			return true
 		end,
 	},
+	LastStandRules = {
+		IsOn = function()
+			return false
+		end,
+	},
 	Types = {},
 }
 local FILES = {

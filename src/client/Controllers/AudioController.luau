@@ -9,6 +9,7 @@ local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -218,6 +219,7 @@ function AudioController:_fight(snapshot: Types.RoundSnapshot, eye: Vector3): So
 		secondsLeft = if snapshot.endsAt
 			then self._roundController:GetRemainingSeconds()
 			else math.huge,
+		isLastStand = LastStandRules.IsOn(),
 		cities = cities,
 	}
 end

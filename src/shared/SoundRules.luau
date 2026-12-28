@@ -86,6 +86,8 @@ export type Fight = {
 	-- Whether this is a commander, and where they are.
 	commanderAt: Vector3?,
 	secondsLeft: number,
+	-- Only one city is left, and everything there is comes out for it (LastStandRules).
+	isLastStand: boolean?,
 	-- Cities that have not fallen, and how much is left of the core of each.
 	cities: { Standing },
 }
@@ -114,7 +116,7 @@ function SoundRules.TrackFor(fight: Fight, playing: string): Track
 	end
 	local isFinal = playing == "Final"
 	local isHot = isFinal or playing == "Tense"
-	if fight.secondsLeft <= SoundRules.LastSeconds then
+	if fight.secondsLeft <= SoundRules.LastSeconds or fight.isLastStand then
 		return "Final"
 	end
 	local health = fight.kaijuShare

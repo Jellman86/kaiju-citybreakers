@@ -13,6 +13,7 @@ local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContra
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
 local FactoryConsole = require(script.Parent.Parent.World.FactoryConsole)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local FreeBody = require(script.Parent.Parent.World.FreeBody)
@@ -57,6 +58,11 @@ local SCOUT_CLEARANCE = 105
 local SCOUT_ORBIT_STEP = 0.35
 local GUNSHIP_CLEARANCE = 48
 local GUNSHIP_ORBIT = 95
+-- Aircraft of the last stand come up from behind the houses, side by side.
+local MARCH_LIFT = 60
+local MARCH_ASIDE = 45
+-- How far from the middle of the city that is, as a share of the way to its edge.
+local MARCH_BEHIND = 0.6
 -- How far short of a spot a gunship stops to look at it.
 local GUNSHIP_LOOK_FROM = 90
 -- Tanks this near the one with the best view of the kaiju are in the same fight.
@@ -200,6 +206,10 @@ type VehicleRecord = {
 	-- On patrol: which way round its route it goes, and until when it stands and looks.
 	patrolStep: number,
 	patrolPauseUntil: number,
+	-- One of the last stand's, which nobody ordered: it takes nobody's place in the shop.
+	isExtra: boolean,
+	-- Until then it goes for the kaiju wherever that is, whatever it was told before.
+	marchUntil: number,
 }
 
 type Callbacks = {
@@ -1054,11 +1064,17 @@ function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
 	)
 end
 
+-- What the last stand sends for nothing does not keep a commander from buying their own. The
+-- computer has no such trouble, and builds nothing more while it has plenty.
+local function takesRoom(record: FactoryRecord, vehicle: VehicleRecord): boolean
+	return record.automatic or not vehicle.isExtra
+end
+
 -- Units alive or on order, in all and of one kind.
 function FactoryService:_countUnits(record: FactoryRecord, unitId: string?): (number, number)
 	local total, ofKind = 0, 0
 	for _, vehicle in self._vehicles do
-		if vehicle.factoryId == record.id and vehicle.health > 0 then
+		if vehicle.factoryId == record.id and vehicle.health > 0 and takesRoom(record, vehicle) then
 			total += 1
 			if vehicle.unit.id == unitId then
 				ofKind += 1
@@ -1121,7 +1137,9 @@ function FactoryService:_publishShop(record: FactoryRecord)
 	end
 	for _, vehicle in self._vehicles do
 		if vehicle.factoryId == record.id and vehicle.health > 0 then
-			add(vehicle.unit.id)
+			if takesRoom(record, vehicle) then
+				add(vehicle.unit.id)
+			end
 			if isFree(vehicle) then
 				free[vehicle.unit.id] = (free[vehicle.unit.id] or 0) + 1
 			end
@@ -1225,8 +1243,11 @@ end
 function FactoryService:_spawnVehicle(
 	record: FactoryRecord,
 	unit: UnitContract.Definition,
-	owner: Player?
+	owner: Player?,
+	place: CFrame?
 ): VehicleRecord?
+	-- The commanders' always: the last stand has them from a factory nobody has taken too.
+	local ownerTeam = FactoryContract.Team.Human
 	local archetype = unit.archetype
 	local spawn = if archetype == VehicleContract.Archetype.Tank
 		then record.tankSpawn
@@ -1242,7 +1263,7 @@ function FactoryService:_spawnVehicle(
 	local id = `{record.id}:{string.lower(unit.id)}:{record.spawnSequence}`
 	model.Name = `{unit.id}_{record.spawnSequence}`
 	model.Parent = self:_ensureRuntimeFolder()
-	model:PivotTo(spawn.CFrame)
+	model:PivotTo(place or spawn.CFrame)
 	local maximumHealth = math.round(
 		unit.health
 			* UnitContract.TierHealth[record.tier]
@@ -1253,7 +1274,7 @@ function FactoryService:_spawnVehicle(
 	model:SetAttribute(UnitContract.VehicleAttribute.Owner, ownerUserId)
 	model:SetAttribute(VehicleContract.Attribute.Id, id)
 	model:SetAttribute(VehicleContract.Attribute.FactoryId, record.id)
-	model:SetAttribute(VehicleContract.Attribute.OwnerTeam, record.ownerTeam)
+	model:SetAttribute(VehicleContract.Attribute.OwnerTeam, ownerTeam)
 	model:SetAttribute(VehicleContract.Attribute.Archetype, archetype)
 	model:SetAttribute(VehicleContract.Attribute.State, VehicleContract.State.Advancing)
 	model:SetAttribute(VehicleContract.Attribute.Health, maximumHealth)
@@ -1310,7 +1331,7 @@ function FactoryService:_spawnVehicle(
 		cityId = record.cityId,
 		pilot = UnitPilot.new(model, unit.speed, record.spawnSequence),
 		searchGoal = nil,
-		ownerTeam = record.ownerTeam,
+		ownerTeam = ownerTeam,
 		health = maximumHealth,
 		maxHealth = maximumHealth,
 		route = if isTank then record.groundRoute else {},
@@ -1366,6 +1387,8 @@ function FactoryService:_spawnVehicle(
 		lookout = lookout,
 		patrolStep = if orderIndex % 2 == 0 then 1 else -1,
 		patrolPauseUntil = -math.huge,
+		isExtra = false,
+		marchUntil = -math.huge,
 	}
 	self._vehicles[id] = vehicleRecord
 	self._squadSlotsDirty = true
@@ -1555,6 +1578,135 @@ function FactoryService:_sendHelp(record: FactoryRecord, help: CityHelp.Help, no
 		table.insert(record.orders, { unit = unit, buyer = player, free = true, sent = true })
 		self:_begin(record, now)
 	end
+end
+
+-- For the last stand --------------------------------------------------------------------
+
+local function isMarching(record: VehicleRecord, now: number): boolean
+	return record.health > 0 and record.driver == nil and now < record.marchUntil
+end
+
+-- Units of any kind that are alive.
+function FactoryService:CountAlive(): number
+	local alive = 0
+	for _, record in self._vehicles do
+		if record.health > 0 then
+			alive += 1
+		end
+	end
+	return alive
+end
+
+-- Everything on the map that fights and has nobody to answer to belongs to that city now, and
+-- goes for the kaiju. What a commander owns stays under their orders.
+function FactoryService:MarchAll(cityId: string, seconds: number)
+	local now = os.clock()
+	local home: FactoryRecord? = nil
+	for _, factory in self._factories do
+		if factory.cityId == cityId then
+			home = factory
+		end
+	end
+	for _, record in self._vehicles do
+		if
+			record.health <= 0
+			or record.driver
+			or record.unit.range <= 0
+			or Players:GetPlayerByUserId(record.ownerUserId)
+		then
+			continue
+		end
+		record.marchUntil = now + seconds
+		if home and record.cityId ~= cityId then
+			record.cityId = cityId
+			record.route = if record.archetype == VehicleContract.Archetype.Tank
+				then home.groundRoute
+				else {}
+			record.routeIndex = 1
+		end
+	end
+end
+
+-- One more, for nothing, out to meet the kaiju. A tank sets out from a street on that side of
+-- the city, where nobody sees it appear, and an aircraft comes up from behind the houses. It
+-- works from a factory in ruins as well: these come from all over the island.
+function FactoryService:March(
+	cityId: string,
+	unitId: string,
+	kaiju: Vector3,
+	commanders: { Vector3 },
+	seconds: number
+): boolean
+	local unit, city = UnitContract.Get(unitId), WorldPlan.CityById(cityId)
+	local home: FactoryRecord? = nil
+	for _, factory in self._factories do
+		if factory.cityId == cityId then
+			home = factory
+		end
+	end
+	if not unit or not city or not home then
+		return false
+	end
+	local away = (city.center - kaiju) * HORIZONTAL
+	local out = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
+	local place: CFrame? = nil
+	if unit.archetype == VehicleContract.Archetype.Tank then
+		local taken = {} :: { Vector3 }
+		for _, record in self._vehicles do
+			if record.health > 0 and record.archetype == VehicleContract.Archetype.Tank then
+				table.insert(taken, record.rootPart.Position)
+			end
+		end
+		local streets =
+			RoadNavigator.NodesNear(city.center, 0, city.radius + PLACE_MARGIN, math.huge)
+		local street = LastStandRules.SetOut(streets, kaiju, commanders, taken)
+		if street then
+			local at = street + Vector3.new(0, Config.Factories.TankDriverGroundClearance, 0)
+			place = CFrame.lookAt(at, at - out)
+		end
+	else
+		local side = (home.spawnSequence % 3 - 1) * MARCH_ASIDE
+		local at = city.center
+			+ out * city.radius * MARCH_BEHIND
+			+ out:Cross(Vector3.yAxis) * side
+			+ Vector3.new(0, MARCH_LIFT, 0)
+		place = CFrame.lookAt(at, at - out)
+	end
+	local record = self:_spawnVehicle(home, unit, self:_neediest(home), place)
+	if not record then
+		return false
+	end
+	local now = os.clock()
+	record.isExtra = true
+	record.marchUntil = now + seconds
+	self._senses:Tell(record.lookout, kaiju, now)
+	return true
+end
+
+-- Says where the kaiju is to all who are looking for it.
+function FactoryService:TellMarchers(kaiju: Vector3)
+	local now = os.clock()
+	for _, record in self._vehicles do
+		if isMarching(record, now) then
+			self._senses:Tell(record.lookout, kaiju, now)
+		end
+	end
+end
+
+-- Where the first of them is who still has further to go than `near`.
+function FactoryService:MarchersAt(kaiju: Vector3, near: number): Vector3?
+	local now = os.clock()
+	local first: Vector3?, least = nil, math.huge
+	for _, record in self._vehicles do
+		if isMarching(record, now) then
+			local at = record.rootPart.Position
+			local distance = ((at - kaiju) * HORIZONTAL).Magnitude
+			if distance > near and distance < least then
+				first, least = at, distance
+			end
+		end
+	end
+	return first
 end
 
 function FactoryService:SetHelp(help: CityHelp.Help?, extraRoom: number)
@@ -1971,6 +2123,9 @@ function FactoryService:_selectVehicleTarget(
 end
 
 function FactoryService:_orderFor(record: VehicleRecord): string
+	if os.clock() < record.marchUntil then
+		return UnitContract.Order.Strike
+	end
 	local owner = if record.ownerUserId > 0
 		then Players:GetPlayerByUserId(record.ownerUserId)
 		else nil

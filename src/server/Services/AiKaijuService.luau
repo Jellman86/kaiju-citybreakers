@@ -24,6 +24,7 @@ local KaijuRig = require(script.Parent.Parent.World.KaijuRig)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSight = require(script.Parent.Parent.World.KaijuSight)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
@@ -2061,6 +2062,14 @@ function AiKaijuService:_think(body: Body, now: number, dt: number)
 	local health = body.humanoid.Health
 	local damageDelta = math.max(0, self._lastHealth - health)
 	self._lastHealth = health
+
+	-- Its big attacks come back as much sooner in the last stand as a player's do.
+	local sooner = dt * (1 / LastStandRules.Wait() - 1)
+	if sooner > 0 then
+		self._nextSpecialAt -= sooner
+		self._nextPowerAt -= sooner
+		self._nextLeapAt -= sooner
+	end
 
 	self:_refreshCityDefences(now)
 	local threats, commanderCount = self:_gatherThreats(position, now)

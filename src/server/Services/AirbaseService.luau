@@ -13,6 +13,7 @@ local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -167,6 +168,15 @@ local function isStanding(structure: Model?): boolean
 		and structure:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
 end
 
+-- The airbase of the city that makes the last stand, while it lasts.
+local function isLast(base: Base): boolean
+	return LastStandRules.IsAt(base.city.cityId)
+end
+
+local function turned(base: Base, seconds: number): number
+	return seconds * (if isLast(base) then LastStandRules.AirTimes else 1)
+end
+
 -- Which cities want their aircraft up. A kaiju that has not evolved is no danger to a city
 -- yet, and one that has gone off to rest is left to it.
 function AirbaseService:_look(kaiju: BasePart?)
@@ -183,6 +193,14 @@ function AirbaseService:_look(kaiju: BasePart?)
 			local toCity = ((at - base.city.center) * FLAT).Magnitude - base.city.radius * 1.1
 			local toBase = ((at - base.base.center) * FLAT).Magnitude
 			isWanted = AirWing.IsNear(toCity, toBase)
+				or (isLast(base) and toCity <= LastStandRules.AirReach)
+		end
+		if isLast(base) then
+			-- Those that were on the ground when the last stand began hurry as well.
+			local latest = os.clock() + turned(base, AirWing.ReplaceSeconds)
+			for berth, readyAt in base.readyAt do
+				base.readyAt[berth] = math.min(readyAt, latest)
+			end
 		end
 		base.isWanted = isWanted
 		self:_tell(base)
@@ -313,7 +331,7 @@ function AirbaseService:_fly(
 	AirWing.Step(craft, world, dt)
 	if craft.phase == "Inside" then
 		base.flyers[berth] = nil
-		base.readyAt[berth] = os.clock() + AirWing.TurnaroundSeconds
+		base.readyAt[berth] = os.clock() + turned(base, AirWing.TurnaroundSeconds)
 		self._byId[flyer.id] = nil
 		flyer.model:Destroy()
 		self:_park(base, berth)
@@ -397,7 +415,7 @@ function AirbaseService:Damage(id: string, amount: number): boolean
 	end
 	self._byId[id] = nil
 	up.base.flyers[up.berth] = nil
-	up.base.readyAt[up.berth] = os.clock() + AirWing.ReplaceSeconds
+	up.base.readyAt[up.berth] = os.clock() + turned(up.base, AirWing.ReplaceSeconds)
 	self._links.onDestroyed(flyer.model)
 	flyer.model:SetAttribute(ATTRIBUTE.State, VehicleContract.State.Defeated)
 	CollectionService:RemoveTag(flyer.model, VehicleContract.Tag)

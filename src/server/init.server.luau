@@ -54,6 +54,7 @@ local KaijuRestService = require(script.Services.KaijuRestService)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
+local LastStandService = require(script.Services.LastStandService)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local Launch = require(script.World.Launch)
 local LivingWorldService = require(script.Services.LivingWorldService)
@@ -744,6 +745,17 @@ local raidService = RaidService.new(roundService, {
 		return broodService:Raid(places, player)
 	end,
 })
+-- When one city is left, everything there is comes out to meet the kaiju.
+local lastStandService = LastStandService.new({
+	roundService = roundService,
+	cityCoreService = cityCoreService,
+	turretService = turretService,
+	factoryService = factoryService,
+	combatService = combatService,
+	getKaijuPlayer = function()
+		return kaijuService:GetKaijuPlayer()
+	end,
+})
 -- What the cities do by themselves: for one or two commanders, and against a lone kaiju.
 local cityHelpService = CityHelpService.new({
 	roundService = roundService,
@@ -1089,6 +1101,7 @@ roundService:SetHooks({
 			mineService:LayFor(cityCoreService:GetActiveCityIds())
 		end
 		cityHelpService:OpenFactories()
+		lastStandService:Begin()
 		if currentVote then
 			VoteService.Settle(currentVote)
 		end
@@ -1106,6 +1119,7 @@ roundService:SetHooks({
 	end,
 	onDecided = function(winner)
 		kaijuService:MarkDecided()
+		lastStandService:Clear()
 		-- They would go off all through the last moments.
 		mineService:Clear()
 		-- Only a kaiju that has won stands there with a heart held high.
@@ -1164,6 +1178,7 @@ roundService:SetHooks({
 		mineService:Clear()
 		kaijuService:SetRoundActive(false)
 		aiKaijuService:Despawn()
+		lastStandService:Clear()
 		-- Everybody is on the deck now, so nothing from the round stays behind.
 		factoryService:ClearRound()
 		turretService:ClearRound()
@@ -1452,6 +1467,7 @@ treasureService:Start()
 helperService:Start()
 raidService:Start()
 cityHelpService:Start()
+lastStandService:Start()
 rampageService:Start()
 roarService:Start()
 tauntService:Start()

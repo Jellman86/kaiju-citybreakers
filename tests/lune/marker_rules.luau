@@ -127,6 +127,7 @@ test("only the goal is loud, and for commanders the kaiju as well", function()
 	end
 	assert(Full("Core", "Core", true))
 	assert(not Full("Site1", nil, false))
+	assert(Full(MarkerRules.LastStand, "Core", true), "those who are coming")
 end)
 
 test("a quiet marker speaks when it is near, and does not stutter at the edge", function()

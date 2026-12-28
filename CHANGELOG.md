@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **LAST STAND!** When only one city is left, everything there is comes out to meet the kaiju: its wrecked guns are up again, free tanks and aircraft set out in waves, and its airbase hardly lets them land. A siren and a stamp say so to both sides, and a marker shows the kaiju where they come from. For as long as it lasts, everything the kaiju smashes counts double for its chain and its big attacks come back much sooner. It works against people, the computer's cities and the computer's kaiju, in both modes, but only if another city has fallen first.
 - **The city fights with you.** With only one or two commanders against a person's kaiju, the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The kaiju gets more health to match, so the fight is longer and closer, not softer.
 - **Your factory is yours from your second round.** Whoever has commanded a city before on this server starts with the factory open and the free tank on the line.
 - **ROAR.** The kaiju can throw back its head and roar, each of the four in its own way. Tanks, gunships and robots that see it stop shooting and back away for a moment, cars hop, windows shatter and its young run faster, but the whole city hears where it is. Straight after a building, a commander or a core goes down it is a victory roar: louder, longer, and one more on the chain. The computer's kaiju roars too.

@@ -96,9 +96,10 @@ test("a kaiju nobody has seen changes nothing", function()
 	same(Rules.TrackFor(unseen, "Calm"), "Calm")
 end)
 
-test("the last track comes for each of its three reasons", function()
+test("the last track comes for each of its reasons", function()
 	same(Rules.TrackFor(fight({ secondsLeft = 120 }), "Calm"), "Final")
 	same(Rules.TrackFor(fight({ secondsLeft = 121 }), "Calm"), "Calm")
+	same(Rules.TrackFor(fight({ isLastStand = true }), "Calm"), "Final")
 	same(Rules.TrackFor(fight({ kaijuShare = 0.2 }), "Calm"), "Final")
 	local weak = { { center = CITY, radius = 500, share = 0.25 } }
 	same(Rules.TrackFor(fight({ kaijuAt = CITY, cities = weak }), "Tense"), "Final")
