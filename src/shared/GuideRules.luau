@@ -340,6 +340,14 @@ function GuideRules.Commander(state: CommanderState): Step
 	then
 		alarm = false
 	end
+	-- It is on its way out, which the news has told them by now: "chase" below.
+	if
+		state.retreat == "Running"
+		and state.factoryOpen
+		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
+	then
+		alarm = false
+	end
 
 	-- What is being defended, so that every line names the same thing.
 	local ward = if state.isRuin then "CITY" elseif state.hasPower then "POWER STATION" else "CORE"
@@ -610,7 +618,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			id = "wild",
 			title = `RACE TO {string.upper(wild.name)}`,
 			detail = if state.mode == "OnFoot" and wild.distance > 180
-				then `Go up to a vehicle and {lowerFirst(controls.board)}. Get to the green marker first for {wild.points or 0} points!`
+				then `Go up to a vehicle and {lowerFirst(controls.board)}. First to the green marker gets {wild.points or 0} points!`
 				else `Get to the green marker before the kaiju. It pays {wild.points or 0} points!`,
 		}
 	elseif not state.hasFlown and state.mode == "OnFoot" then

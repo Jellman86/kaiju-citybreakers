@@ -730,6 +730,10 @@ test("a kaiju that has run is chased, and one that is coming back is prepared fo
 	local running = step({ retreat = "Running" })
 	assert(running.id == "chase" and running.title == "CHASE IT!", running.title)
 	assert(string.find(running.detail, "vehicle"), "on foot it cannot be caught")
+	-- Still beside the core, but on its way out.
+	local leaving = step({ retreat = "Running", kaijuToCore = 300, kaijuDistance = 300 })
+	assert(leaving.id == "chase", leaving.id)
+	assert(step({ kaijuToCore = 300, kaijuDistance = 300 }).id ~= "chase", "not running")
 	assert(step({ retreat = "Resting" }).title == "DO NOT LET IT REST!")
 	assert(step({ retreat = "Resting", kaijuDistance = 9000 }).id ~= "chase", "too far")
 	local back = step({ retreat = "Returning" })
