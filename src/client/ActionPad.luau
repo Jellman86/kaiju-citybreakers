@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ActionLook = require(script.Parent.ActionLook)
+local HudPlaces = require(script.Parent.HudPlaces)
 local InputKind = require(script.Parent.InputKind)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LocaleFit = require(script.Parent.LocaleFit)
@@ -108,7 +109,7 @@ ActionPad.Color = table.freeze({
 })
 
 -- Where a button that is out of the way goes, and how big it is, as shares of the screen.
-local ASIDE_HEIGHT, ASIDE_SIZE, ASIDE_IN = 0.665, 0.12, 14
+local ASIDE_SIZE, ASIDE_IN = 0.12, 14
 local LAYOUT_SECONDS = 0.2
 local DEFAULT_JUMP = Vector2.new(104, 104)
 
@@ -687,7 +688,10 @@ local function layout()
 					-- Between what is told at the top and the stick at the bottom.
 					local extent = math.clamp(math.round(frame.AbsoluteSize.Y * ASIDE_SIZE), 46, 64)
 					button.Size = UDim2.fromOffset(extent, extent)
-					button.Position = UDim2.new(0, MARGIN + extent / 2 + ASIDE_IN, ASIDE_HEIGHT, 0)
+					button.Position = UDim2.fromOffset(
+						MARGIN + extent / 2 + ASIDE_IN,
+						HudPlaces.AsideMiddle(frame.AbsoluteSize.Y, extent)
+					)
 					fit(button)
 				elseif visible then
 					table.insert(shown, button)

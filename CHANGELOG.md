@@ -132,6 +132,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.
 - After a round the kaiju's own player was offered to grab hold of the kaiju's back, on top of the results.
+- **You can see past your kaiju's back with a mouse again.** Antlers, spikes and plates in front of the sights fade while a computer player aims, as they already did for everybody else.
+- **Messages keep off each other.** RAM SPEED! and STEER! no longer lie on the news or, on a phone, on the goal; HANG ON AND SHOOT! and FREE! no longer cover a phone's health; a rampage's goal and ROAR no longer touch; and COMMANDER DOWN! and the news take turns.
+- When the kaiju runs from a city, the goal says to chase it at once, as the news does, instead of sending you back to your power station.
+- On The Moon the view stays with a commander who has been knocked far away until they come down.
+- A round that ends in the middle of the kaiju's evolution no longer leaves its player with a view that stands still, and watching a round no longer leaves the view narrower in the lobby.
+- Nobody is offered a taunt or a gun to build while they hang on the kaiju's back or fly through the air.
+- Less work every frame while a kaiju has no glow on its back yet.
 - Whoever drives a tank or gunship that a falling tower, a throw or a big attack wrecks is no longer hurt again by the same blow.
 - A big attack hit a commander on the kaiju's back twice. It throws them off, once.
 - **A falling tower lands for whoever knocked it down.** The kaiju hides most of the fall from its own player, so the far end now throws up a column of dust above its head and out to both sides, and the landing is felt in the view and in the hands.

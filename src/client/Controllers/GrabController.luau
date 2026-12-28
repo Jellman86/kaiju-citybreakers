@@ -15,6 +15,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
+local HudPlaces = require(script.Parent.Parent.HudPlaces)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InputKind = require(script.Parent.Parent.InputKind)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -55,7 +56,6 @@ local FREE_HEIGHT = 86
 -- above them once they are back.
 local HELD_PLACE = UDim2.fromScale(0.5, 0.97)
 local FREE_PLACE = UDim2.fromScale(0.5, 0.75)
-local FREE_PLACE_COMPACT = UDim2.fromScale(0.5, 0.655)
 
 local player = Players.LocalPlayer
 
@@ -240,7 +240,7 @@ function GrabController:_write(words: string, isHeld: boolean)
 		UDim2.fromOffset(CARD_WIDTH, if isHeld then CARD_HEIGHT else FREE_HEIGHT);
 	(self._frame :: Frame).Position = if isHeld
 		then HELD_PLACE
-		elseif HudScale.IsCompact() then FREE_PLACE_COMPACT
+		elseif HudScale.IsCompact() then HudPlaces.Foot
 		else FREE_PLACE;
 	(self._skin :: Look.Skin).Set(
 		if isHeld then "Main" else "Plate",

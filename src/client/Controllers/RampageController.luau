@@ -15,6 +15,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
+local HudPlaces = require(script.Parent.Parent.HudPlaces)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -280,8 +281,7 @@ local function buildChallenge(gui: ScreenGui): Drawn
 	local function place()
 		-- Right under the goal line, wherever that is (GuideController).
 		local size = HudScale.Get(0.74)
-		card.Position =
-			UDim2.fromOffset(12, 14 + math.round(104 * size) + math.round(90 * size) + 6)
+		card.Position = UDim2.fromOffset(12, HudPlaces.ChallengeTop(size, HudScale.IsCompact()))
 	end
 
 	local goal, progress = "", -1
@@ -540,7 +540,18 @@ local function buildTrophy(gui: ScreenGui): Drawn
 				end
 				seen = latest
 			end
-			frame.Visible = now < shownUntil
+			local isUp = now < shownUntil
+			if isUp then
+				player:SetAttribute(PanelState.Shout, "Trophy")
+			elseif player:GetAttribute(PanelState.Shout) == "Trophy" then
+				player:SetAttribute(PanelState.Shout, nil)
+			end
+			-- The news that is still up cannot wait, so this does.
+			local waits = isUp and player:GetAttribute(PanelState.Notice) == true
+			if waits then
+				shownUntil += DRAW_SECONDS
+			end
+			frame.Visible = isUp and not waits
 		end,
 	}
 end
@@ -593,7 +604,11 @@ local function buildCrushed(gui: ScreenGui, trophy: Drawn): Drawn
 				seen = latest
 			end
 			-- A commander beaten is the bigger news, and says it in the same place.
-			card.Visible = now < shownUntil and not trophy.frame.Visible
+			local isTrophyUp = player:GetAttribute(PanelState.Shout) == "Trophy"
+			card.Visible = now < shownUntil and not isTrophyUp
+			if not isTrophyUp then
+				player:SetAttribute(PanelState.Shout, if card.Visible then "Crushed" else nil)
+			end
 		end,
 	}
 end
@@ -683,6 +698,9 @@ function RampageController.Start(intel: any)
 		local shown = isShown()
 		gui.Enabled = shown
 		if not shown then
+			if player:GetAttribute(PanelState.Shout) ~= nil then
+				player:SetAttribute(PanelState.Shout, nil)
+			end
 			return
 		end
 		clock += dt

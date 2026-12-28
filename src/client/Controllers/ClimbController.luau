@@ -12,6 +12,7 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Bar = require(script.Parent.Parent.Bar)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local HudPlaces = require(script.Parent.Parent.HudPlaces)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Look = require(script.Parent.Parent.Look)
@@ -32,10 +33,11 @@ local REACH_SECONDS = 0.22
 -- Legs all over the place.
 local LOOSE = 0.14
 local LOOK_SECONDS = 0.1
+-- How often it looks for a glow that a kaiju has not grown yet.
+local SEEK_SECONDS = 0.5
 local CARD = Vector2.new(330, 74)
 -- Above the guns, which are what this is for.
 local PLACE = UDim2.fromScale(0.5, 0.745)
-local PLACE_COMPACT = UDim2.fromScale(0.5, 0.655)
 -- With less than this left, the bar goes red.
 local SLIPPING = 0.3
 -- Said once a visit, to a commander on foot who is this near.
@@ -54,6 +56,7 @@ function ClimbController.new(remote: RemoteEvent, kaijuIntelController: any)
 		-- The back of the kaiju there is now.
 		_kaiju = nil :: Model?,
 		_spot = nil :: BasePart?,
+		_soughtAt = -math.huge,
 		_clock = 0,
 		_isOn = false,
 		_told = {} :: { [Player]: boolean },
@@ -83,7 +86,11 @@ function ClimbController:Back(): BasePart?
 	local kaiju = KaijuLocator.Character()
 	local spot = self._spot :: BasePart?
 	if kaiju ~= self._kaiju or not spot or not spot:IsDescendantOf(Workspace) then
-		self._kaiju = kaiju
+		local now = os.clock()
+		if kaiju == self._kaiju and now - self._soughtAt < SEEK_SECONDS then
+			return nil
+		end
+		self._kaiju, self._soughtAt = kaiju, now
 		spot = if kaiju then spotOf(kaiju) else nil
 		self._spot = spot
 	end
@@ -153,9 +160,9 @@ function ClimbController:_build()
 	frame.Size = UDim2.fromOffset(CARD.X, CARD.Y)
 	frame.BackgroundTransparency = 1
 	frame.Parent = gui
-	HudScale.Attach(frame, 0.7)
+	HudScale.Attach(frame, HudPlaces.FootFloor)
 	HudScale.Bind(frame, function()
-		frame.Position = if HudScale.IsCompact() then PLACE_COMPACT else PLACE
+		frame.Position = if HudScale.IsCompact() then HudPlaces.Foot else PLACE
 	end)
 	local card = Instance.new("Frame")
 	card.Name = "Card"

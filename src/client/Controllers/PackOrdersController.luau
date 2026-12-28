@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local Buttons = require(script.Parent.Parent.Buttons)
+local HudScale = require(script.Parent.Parent.HudScale)
 local OrderSwitch = require(script.Parent.Parent.OrderSwitch)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -92,7 +93,9 @@ function PackOrdersController:_refresh()
 		and alive > 0
 		and player:GetAttribute(PanelState.Attribute.Map) ~= true
 		and player:GetAttribute(PanelState.CardsUp) ~= true
+	-- On a phone there is one place for the two of them.
 	gui.Enabled = shown
+		and not (HudScale.IsCompact() and player:GetAttribute(PanelState.Shout) ~= nil)
 	if shown and not self._pad then
 		self._pad = ActionPad.Open("Pack", ActionPad.Priority.OnFoot, {
 			{

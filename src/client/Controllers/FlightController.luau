@@ -14,6 +14,7 @@ local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
+local HudPlaces = require(script.Parent.Parent.HudPlaces)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InputKind = require(script.Parent.Parent.InputKind)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -63,7 +64,6 @@ local VIEW_SHARE = 0.3
 local VIEW_TURNS = 24
 -- Somebody who has flown so often has seen that it can be steered.
 local LESSONS = 3
-local HINT_PLACE = UDim2.fromScale(0.5, 0.25)
 local BUTTON_PLACE = UDim2.fromScale(0.5, 0.68)
 -- The button is drawn as any other and then made this much bigger.
 local BUTTON_TIMES = 1.7
@@ -98,13 +98,17 @@ function FlightController:_build()
 
 	local hint = Instance.new("Frame")
 	hint.Name = "Steer"
-	hint.AnchorPoint = Vector2.new(0.5, 0.5)
-	hint.Position = HINT_PLACE
 	hint.Size = UDim2.fromOffset(410, 58)
 	hint.Visible = false
 	hint.Parent = gui
 	Look.Dress(hint, "Plate", Look.Color.Bone)
-	HudScale.Attach(hint, 0.7)
+	HudScale.Attach(hint, HudPlaces.FootFloor)
+	-- Where the button comes that takes its place, clear of the news at the top.
+	HudScale.Bind(hint, function()
+		local isCompact = HudScale.IsCompact()
+		hint.AnchorPoint = Vector2.new(0.5, if isCompact then 1 else 0.5)
+		hint.Position = if isCompact then HudPlaces.Foot else BUTTON_PLACE
+	end)
 	local words = UiKit.Label(
 		hint,
 		UDim2.fromOffset(18, 10),

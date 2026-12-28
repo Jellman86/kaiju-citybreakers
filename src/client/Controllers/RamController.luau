@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local HudPlaces = require(script.Parent.Parent.HudPlaces)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Look = require(script.Parent.Parent.Look)
@@ -57,18 +58,33 @@ function RamController:_build()
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	local plate = UiKit.Label(
 		gui,
-		UDim2.fromScale(0.5, 0.25),
+		HudPlaces.Foot,
 		UDim2.fromOffset(300, 62),
 		36,
 		Look.Color.Ink,
 		Look.Face.Plate
 	)
 	plate.Name = "RamSpeed"
-	plate.AnchorPoint = Vector2.new(0.5, 0.5)
 	plate.Text = "RAM SPEED!"
 	plate.Visible = false
 	self._words = Look.Dress(plate, "Plate", Look.Color.Yellow).words
-	HudScale.Attach(plate, 0.7)
+	HudScale.Attach(plate, HudPlaces.FootFloor)
+	-- Under the news, which is often about the same kaiju. A phone has no room there.
+	HudScale.Bind(plate, function()
+		local isCompact = HudScale.IsCompact()
+		plate.AnchorPoint = Vector2.new(0.5, if isCompact then 1 else 0)
+		plate.Position = if isCompact
+			then HudPlaces.Foot
+			else UDim2.new(
+				0.5,
+				0,
+				0,
+				HudPlaces.UnderNotice(
+					HudPlaces.NoticeTop(HudScale.Get(0.64), HudScale.IsTouch(), false, false),
+					HudScale.Get(HudPlaces.NoticeFloor)
+				)
+			)
+	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._plate, self._gui = plate, gui
 end

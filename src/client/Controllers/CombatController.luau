@@ -19,6 +19,7 @@ local CarryVisual = require(script.Parent.Parent.Effects.CarryVisual)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local Config = require(ReplicatedStorage.Shared.Config)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
@@ -37,6 +38,7 @@ local InteractController = require(script.Parent.InteractController)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
@@ -538,6 +540,11 @@ function CombatController:_nextWeapon()
 	end
 end
 
+-- On the kaiju's back or in the air there is something better to do than to make faces.
+local function isOffTheGround(): boolean
+	return ClimbRules.IsOn(player.Character) or LaunchRules.IsFlying(player.Character)
+end
+
 -- Whether they stand on their own two feet and do nothing with them.
 local function isStill(): boolean
 	local character = player.Character
@@ -545,6 +552,7 @@ local function isStill(): boolean
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	return humanoid ~= nil
 		and humanoid.Health > 0
+		and not isOffTheGround()
 		and humanoid.MoveDirection.Magnitude < 0.1
 		and root ~= nil
 		and root:IsA("BasePart")
@@ -571,13 +579,16 @@ function CombatController:_taunt(pad: ActionPad.Pad)
 	-- A thumb has enough to do: there it is only a button while nothing else is going on.
 	pad:SetEnabled(
 		"taunt",
-		InputKind.Get() ~= Enum.PreferredInput.Touch
-			or (
-				isRested
-				and since ~= nil
-				and now - since >= TauntRules.StillSeconds
-				and not pad:IsDown("fire")
-				and not InteractController.IsPrompting()
+		not isOffTheGround()
+			and (
+				InputKind.Get() ~= Enum.PreferredInput.Touch
+				or (
+					isRested
+					and since ~= nil
+					and now - since >= TauntRules.StillSeconds
+					and not pad:IsDown("fire")
+					and not InteractController.IsPrompting()
+				)
 			)
 	)
 end

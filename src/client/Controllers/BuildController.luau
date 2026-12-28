@@ -11,6 +11,7 @@ local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -21,6 +22,7 @@ local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
 local TurretPlacementRules = require(ReplicatedStorage.Shared.TurretPlacementRules)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local MinePlacement = require(ReplicatedStorage.Shared.MinePlacement)
 local MineRules = require(ReplicatedStorage.Shared.MineRules)
 local MineShape = require(ReplicatedStorage.Shared.World.MineShape)
@@ -500,6 +502,9 @@ function BuildController:Start()
 			and ControlMode.Get() == "OnFoot"
 			and not PanelState.TakesInput()
 			and player:GetAttribute(PanelState.Held) ~= true
+			-- Nor is there any ground to put it on.
+			and not ClimbRules.IsOn(player.Character)
+			and not LaunchRules.IsFlying(player.Character)
 		self._trayVisible = visible
 		tray.Visible = visible
 		self:_syncPad(visible)
