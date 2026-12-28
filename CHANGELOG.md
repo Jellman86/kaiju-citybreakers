@@ -10,11 +10,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - **A stand at every airbase, like the yellow one at your factory.** It says what flies from there and what it costs, tells you when the ring has to be taken first or no plane is free, and is where you climb in. The card and the marker lead to it.
 - **Your guns go with you.** Every commander may build a full set of five in any city that still stands, on top of what its own commander has there. A city holds fifteen, and those who come to help always leave room for five of its own commander's. Mines may be laid there too.
+- **The vote about the computer's city can be found.** FILL AN EMPTY CITY? is a question of its own on the PLAY pad now, with two big cards and the votes of the others on them. It was a small switch at the foot of another question. The card in the lobby says how it stands.
+- **Every control has its button on the screen.** The settings cog says which button opens it (TOUCHPAD on a PlayStation, VIEW on an Xbox, M on a keyboard), panels are closed with the button a controller really uses instead of an X, the shop names its page buttons on every page, and the gun button says NEXT GUN and PUT IT AWAY.
+- **The key of the big map is complete:** power stations, airbases, sky nests, treasures and supplies were missing from it. The kaiju's leaves out what it can never see there.
 
 ### Changed in version 39
 
 - **The kaiju has a tenth less health.**
+- **The planes that players fly are a tenth faster and hit a tenth harder.** The computer's own planes are as they were.
+- **Your own airbase stays on the small map** once it is yours, so you find the way back to its stand.
+- **How to play is asked in everybody's first game of a visit,** if they have played before.
 - **When a city falls, every gun in it falls with it,** nearest the last blow first, so nothing is left standing in the ruins and everybody starts afresh in the next city. The kaiju is not paid for those.
+
+### Fixed in version 39
+
+- **On an iPad, GUARD and ATTACK covered the cities beside the clock.** They sit lower where the screen is nearly square.
+- **The names on a phone's big map could not be read.** They are smaller, and only cities, whoever is about and your airbase have one there.
 
 ### Added in version 38
 

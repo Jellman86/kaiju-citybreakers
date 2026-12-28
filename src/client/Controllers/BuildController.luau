@@ -161,6 +161,14 @@ local function nameOf(archetype: string): string
 		else string.upper(TurretContract.Label(archetype))
 end
 
+-- What the button that steps through them does next.
+local function stepWords(archetype: string?): string
+	return if not archetype
+		then "BUILD A GUN"
+		elseif archetype == ARCHETYPES[#ARCHETYPES] then "PUT IT AWAY"
+		else "NEXT GUN"
+end
+
 -- How far it reaches: a gun's shots, or a mine, which has to be trodden on.
 local function rangeOf(archetype: string): number?
 	if archetype == MineRules.Archetype then
@@ -301,6 +309,9 @@ function BuildController:_select(archetype: string?)
 	self:_clearPreview()
 	self._selectedArchetype = archetype
 	self._trayClock = TRAY_SECONDS
+	if self._trayPad then
+		self._trayPad:SetLabel("build", stepWords(archetype))
+	end
 	-- The panel about the nearest gun makes way for the reason a spot is refused.
 	player:SetAttribute("PlacingGun", archetype ~= nil)
 	if archetype then
@@ -351,7 +362,7 @@ function BuildController:_syncPad(visible: boolean)
 		self._trayPad = ActionPad.Open("Build", ActionPad.Priority.OnFoot, {
 			{
 				id = "build",
-				label = "BUILD A GUN",
+				label = stepWords(self._selectedArchetype),
 				pad = { KEY.DPadRight },
 				pressed = function()
 					self:_step()

@@ -17,6 +17,8 @@ local WIDTH, HEIGHT, HEAD, GAP = 286, 88, 28, 6
 local MOST = 3
 -- On a phone there is only room for the pictures. The line over them still says it in words.
 local SMALL = 58
+-- How far the clock with four cities beside it reaches to the right of the middle.
+local CLOCK_ROW = 166
 
 export type Choice = { id: string, label: string, icon: string }
 export type State = {
@@ -89,10 +91,16 @@ function OrderSwitch.New(gui: ScreenGui, choose: (id: string) -> ()): Switch
 	frame.Visible = false
 	frame.Parent = gui
 	HudScale.Attach(frame, 0.75)
-	HudScale.Bind(frame, function()
-		-- To the left of the minimap, which shrinks on a phone.
-		frame.Position = UDim2.new(1, -22 - math.round(148 * HudScale.Get(0.6)), 0, 60)
-	end)
+	local function place()
+		-- To the left of the minimap, which shrinks on a phone. Where the screen is nearly
+		-- square, that is over the cities beside the clock, and it goes lower.
+		local fromEdge = 22 + math.round(148 * HudScale.Get(0.6))
+		local fromMiddle = gui.AbsoluteSize.X / 2 - fromEdge - WIDTH * HudScale.Get(0.75)
+		local isOver = not HudScale.IsCompact() and fromMiddle < CLOCK_ROW * HudScale.Get(0.75)
+		frame.Position = UDim2.new(1, -fromEdge, 0, if isOver then 88 else 60)
+	end
+	HudScale.Bind(frame, place)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	MarkerLayer.KeepClear(frame)
 	local heading = Instance.new("TextLabel")
 	heading.Name = "Heading"

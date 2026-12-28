@@ -6,8 +6,8 @@ Automated Studio runs validate integration and instrumentation; they do not coun
 
 - **Who and how:** the owner and family on a PlayStation 5, the published version 38 (commit `e601589`), the same afternoon. How many played, and how many rounds, was not said, so this counts as **one report**. Nothing was measured; this is what they said.
 - **Good:** "Pretty good." "The performance on the PS5 is fine." "Planes are good, actually."
-- **Asked for:** a stand at the airbase like the one at the factory to climb into a vehicle at; your own guns in the city of a commander you are helping; every gun in a fallen city destroyed; about 10% less health for the kaiju.
-- **What was done:** all four, in version 39 ([DECISIONS.md](DECISIONS.md)). The slowness reported for version 37 is closed on their word; there is still no number from the console.
+- **Asked for:** a stand at the airbase like the one at the factory to climb into a vehicle at; your own guns in the city of a commander you are helping; every gun in a fallen city destroyed; about 10% less health for the kaiju. Later the same day: planes 10% faster and 10% harder, and a look at every screen, because the vote about the computer's city could not be found.
+- **What was done:** all of it, in version 39 ([DECISIONS.md](DECISIONS.md)). The slowness reported for version 37 is closed on their word; there is still no number from the console.
 
 ## 2026-12-28 — Version 38 is published, without the several-player suites
 

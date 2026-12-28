@@ -455,10 +455,9 @@ function UnitShopController:_refresh()
 		(self._title :: TextLabel).Text =
 			`TIER {tier} FACTORY   {number(shop, SHOP.Units, 0)}/{UnitContract.Capacity[tier]} UNITS`
 		if self._page == PAGE.Drive then
-			local device = Buttons.Device()
-			local exit = if device == "Touch"
+			local exit = if Buttons.Device() == "Touch"
 				then "Tap GET OUT"
-				else `Press {Buttons.Name(if device == "Gamepad" then KEY.ButtonB else KEY.E)}`
+				else `Press {Buttons.Name(KEY.E)}`
 			offers, footer = self:_rideOffers(shop), `{exit} at any time to climb out again.`
 		elseif self._page == PAGE.Gear then
 			offers, footer = self:_weaponOffers(), "Weapons are yours until the round ends."
@@ -487,7 +486,7 @@ function UnitShopController:_refresh()
 			row.press = nil
 		end
 	end
-	if Buttons.Device() == "Gamepad" and not lost and self._page ~= PAGE.Drive then
+	if Buttons.Device() == "Gamepad" and not lost then
 		footer =
 			`{Buttons.Name(KEY.ButtonL1)} or {Buttons.Name(KEY.ButtonR1)} to change page, {Buttons.Name(
 				KEY.ButtonB
@@ -527,7 +526,7 @@ function UnitShopController:_build(gui: ScreenGui)
 	balance.TextXAlignment = Enum.TextXAlignment.Right
 	self._points = balance
 	local close = button(panel, "Close", UDim2.new(1, -66, 0, 10), UDim2.fromOffset(50, 46))
-	close.Text = "X"
+	Buttons.DressClose(close)
 	close.Activated:Connect(function()
 		self:_setOpen(false)
 	end)

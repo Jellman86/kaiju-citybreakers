@@ -36,6 +36,7 @@ local XBOX = {
 	[Enum.KeyCode.ButtonR2] = "RT",
 	[Enum.KeyCode.ButtonL3] = "LS",
 	[Enum.KeyCode.ButtonR3] = "RS",
+	[Enum.KeyCode.ButtonSelect] = "VIEW",
 }
 local PLAYSTATION = {
 	[Enum.KeyCode.ButtonA] = "CROSS",
@@ -48,6 +49,7 @@ local PLAYSTATION = {
 	[Enum.KeyCode.ButtonR2] = "R2",
 	[Enum.KeyCode.ButtonL3] = "L3",
 	[Enum.KeyCode.ButtonR3] = "R3",
+	[Enum.KeyCode.ButtonSelect] = "TOUCHPAD",
 }
 local EITHER = {
 	[Enum.KeyCode.DPadUp] = "D-PAD UP",
@@ -57,7 +59,6 @@ local EITHER = {
 	[Enum.KeyCode.Thumbstick1] = "LEFT STICK",
 	[Enum.KeyCode.Thumbstick2] = "RIGHT STICK",
 	[Enum.KeyCode.ButtonStart] = "START",
-	[Enum.KeyCode.ButtonSelect] = "SELECT",
 }
 
 function Buttons.Device(): Device
@@ -153,6 +154,25 @@ function Buttons.CreateCap(parent: Instance, height: number, shown: Enum.KeyCode
 	end
 	set(shown)
 	return { frame = frame, Set = set }
+end
+
+-- The cross that closes a panel. On a controller it is the button that does it: a PlayStation
+-- has a cross of its own, which does something else.
+function Buttons.DressClose(close: TextButton)
+	local cap = Buttons.CreateCap(close, 32, Enum.KeyCode.ButtonB)
+	cap.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	cap.frame.Position = UDim2.fromScale(0.5, 0.46)
+	local function sync()
+		local onPad = Buttons.Device() == "Gamepad"
+		close.Text = if onPad then "" else "X"
+		cap.Set(Enum.KeyCode.ButtonB)
+		cap.frame.Visible = onPad
+	end
+	sync()
+	local listening = InputKind.Changed:Connect(sync)
+	close.Destroying:Connect(function()
+		listening:Disconnect()
+	end)
 end
 
 return table.freeze(Buttons)

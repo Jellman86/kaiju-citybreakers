@@ -54,6 +54,11 @@ local OBJECTIVE_SECONDS = 0.1
 local objectiveClock = 0
 -- How wide the big map has to be for its pins to be as big as they are written.
 local FULL_WIDTH = 480
+local LEGEND_ROW = 22
+-- The names on it, and on a phone, where only the cities, whoever is about and what there is to
+-- do have one: with every name on it none could be read.
+local NAME_SIZE, SMALL_NAME_SIZE = 15, 11
+local SMALL_SCALE = 0.8
 
 local C, Face = Look.Color, Look.Face
 local COLOR_RUIN = rgb(74, 40, 36)
@@ -247,21 +252,23 @@ function TacticalMapController:_surface(parent: Frame): Surface
 	return { canvas = newCanvas(parent), turn = 0, markers = {}, scale = 1, buildings = {} }
 end
 
--- What each marker stands for, three to a row.
+-- What each marker stands for, two to a row: only what this side can find on its map.
 local function buildLegend(parent: Instance): (Frame, () -> ())
 	local legend = Instance.new("Frame")
 	legend.Name = "Legend"
 	legend.BackgroundTransparency = 1
 	legend.Parent = parent
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.new(0.5, 0, 0, 22)
+	grid.CellSize = UDim2.new(0.5, 0, 0, LEGEND_ROW)
 	grid.CellPadding = UDim2.new()
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = legend
-	local function entry(symbol: string, color: Color3, words: string): (ImageLabel, TextLabel)
+	type Entry = { cell: Frame, picture: ImageLabel, label: TextLabel, commanders: boolean }
+	local entries = {} :: { Entry }
+	local function entry(symbol: string, color: Color3, words: string, commanders: boolean?): Entry
 		local cell = Instance.new("Frame")
 		cell.BackgroundTransparency = 1
-		cell.LayoutOrder = #legend:GetChildren()
+		cell.LayoutOrder = #entries
 		cell.Parent = legend
 		local picture = symbolImage(cell, symbol, 20)
 		picture.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -269,21 +276,45 @@ local function buildLegend(parent: Instance): (Frame, () -> ())
 		picture.ImageColor3 = color
 		local label = text(cell, words, 15, C.Bone)
 		label.Position = UDim2.fromOffset(28, 0)
-		label.Size = UDim2.new(1, -28, 1, 0)
+		label.Size = UDim2.new(1, -30, 1, 0)
 		label.TextXAlignment = Enum.TextXAlignment.Left
-		return picture, label
+		-- Some of these are twice as long in another language.
+		label.TextScaled = true
+		local most = Instance.new("UITextSizeConstraint")
+		most.MaxTextSize = 15
+		most.Parent = label
+		local made =
+			{ cell = cell, picture = picture, label = label, commanders = commanders == true }
+		table.insert(entries, made)
+		return made
 	end
 	entry("Core", C.White, "City")
-	entry("Factory", C.Yellow, "Factory")
+	local power = entry("Power", C.Yellow, "Power station")
+	entry("Strike", C.Yellow, "Airbase")
+	local nest = entry("Nest", C.Yellow, "Sky nest")
+	entry("Trophy", C.Treasure, "Treasure")
 	entry(DOT, C.Blue, "Gun")
 	entry(ARROW, C.Blue, "Player")
-	entry("Tank", C.Blue, "Tank")
-	entry("Look", C.Blue, "Scout")
-	local picture, label = entry("Gunship", C.Blue, "Gunship")
+	entry("Factory", C.Yellow, "Factory", true)
+	entry("Drop", C.Yellow, "Supplies", true)
+	entry("Tank", C.Blue, "Tank", true)
+	entry("Look", C.Blue, "Scout", true)
+	local ship = entry("Gunship", C.Blue, "Gunship", true)
 	return legend,
 		function()
-			Look.SetIcon(picture:FindFirstChild("Icon"), unitIcon("Gunship"))
-			label.Text = if region == WorldPlan.Deep then "Sub" else "Gunship"
+			Look.SetIcon(ship.picture:FindFirstChild("Icon"), unitIcon("Gunship"))
+			ship.label.Text = if region == WorldPlan.Deep then "Sub" else "Gunship"
+			local isKaiju = PlayerRole.IsKaiju(player)
+			-- To a commander it is what the kaiju has woken.
+			nest.picture.ImageColor3 = if isKaiju then C.Yellow else C.Red
+			local shown = 0
+			for _, each in entries do
+				local fits = not (each.commanders and isKaiju)
+					and not (each == power and GameMode.IsRuin())
+				each.cell.Visible = fits
+				shown += if fits then 1 else 0
+			end
+			legend.Size = UDim2.new(1, 0, 0, math.ceil(shown / 2) * LEGEND_ROW)
 		end
 end
 
@@ -353,7 +384,12 @@ local function setMarker(
 		image.ZIndex = 8
 		local captionLabel: TextLabel? = nil
 		if caption then
-			local created = text(surface.canvas, caption, 15, C.White)
+			local created = text(
+				surface.canvas,
+				caption,
+				if surface.scale < SMALL_SCALE then SMALL_NAME_SIZE else NAME_SIZE,
+				C.White
+			)
 			created.AnchorPoint = Vector2.new(0.5, 0)
 			created.Size = UDim2.fromOffset(150, 16)
 			created.ZIndex = 9
@@ -430,6 +466,8 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	if large then
 		surface.scale = math.clamp(surface.canvas.AbsoluteSize.X / FULL_WIDTH, 0.62, 1)
 	end
+	-- Whether there is room for the names of places as well.
+	local named = large and surface.scale >= SMALL_SCALE
 	-- Whatever is not drawn again in this turn is thrown away after it (forgetStale).
 	surface.turn += 1
 	local snapshot = self._roundController:GetSnapshot()
@@ -475,7 +513,7 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			if large then 34 else 21,
 			wild.center,
 			nil,
-			if large then string.upper(wild.name) else nil
+			if named then string.upper(wild.name) else nil
 		)
 	end
 	local treasures = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
@@ -490,33 +528,33 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 				if large then 34 else 20,
 				place.center,
 				nil,
-				if large then string.upper(place.name) else nil
+				if named then string.upper(place.name) else nil
 			)
 		end
 	end
 	-- Where the fighters come from, for as long as the hangar stands, and the kaiju's answer to
 	-- them. Yellow, with its name on the big map, for whoever has something to do there: a
 	-- commander at the base of their own city until it is theirs, a kaiju at one that planes come
-	-- from, and at a nest that sleeps.
+	-- from, and at a nest that sleeps. A commander's own keeps its name after that: it is where
+	-- they get into a jet.
 	local playsKaiju, playsHuman = PlayerRole.IsKaiju(player), PlayerRole.IsHuman(player)
 	local ownCity = player:GetAttribute("AssignedCityId")
 	local airbases = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
 	for _, record in if airbases then airbases:GetChildren() else {} do
 		local base = WorldPlan.AirbaseOf(record.Name)
 		local isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true
-		local isGoal = if playsHuman
-			then not isOpen and record.Name == ownCity
-			else playsKaiju and isOpen
-		if base and (large or isGoal and playsHuman) then
+		local isOwn = playsHuman and record.Name == ownCity
+		local isGoal = if playsHuman then isOwn and not isOpen else playsKaiju and isOpen
+		if base and (large or isOwn) then
 			setMarker(
 				surface,
 				`airbase_{record.Name}`,
 				"Strike",
 				if isGoal then C.Yellow elseif isOpen then C.Blue else C.Steel,
-				if not large then 18 elseif isGoal then 32 else 26,
+				if not large then 18 elseif isGoal or isOwn then 32 else 26,
 				base.center,
 				nil,
-				if not large then nil elseif isGoal then "AIRBASE" else ""
+				if not large then nil elseif isGoal or isOwn then "AIRBASE" else ""
 			)
 		end
 	end
@@ -732,6 +770,9 @@ function TacticalMapController:_setOpen(open: boolean)
 	Sfx.Play("Click")
 	PanelState.Set(PanelState.Attribute.Map, open)
 	panel.Visible = open
+	if open and self._nameLegend then
+		self._nameLegend()
+	end
 	local close = self._closeButton :: TextButton
 	local device = Buttons.Device()
 	close.Text = if device == "Touch"
@@ -953,7 +994,6 @@ function TacticalMapController:_build(gui: ScreenGui)
 	self._nameLegend = nameLegend
 	legend.AnchorPoint = Vector2.new(0, 1)
 	legend.Position = UDim2.new(0, 0, 1, -62)
-	legend.Size = UDim2.new(1, 0, 0, 90)
 
 	local close = Instance.new("TextButton")
 	close.AnchorPoint = Vector2.new(0, 1)

@@ -153,7 +153,7 @@ local function build(): ScreenGui
 		tabs[name] = skin
 	end
 	local close = button(card, "Close", UDim2.new(1, -78, 0, 20), UDim2.fromOffset(52, 52))
-	close.Text = "X"
+	Buttons.DressClose(close)
 	close.Activated:Connect(function()
 		TutorialController.Close()
 	end)

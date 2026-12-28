@@ -225,6 +225,27 @@ function HudController:_buildSettings(parent: ScreenGui)
 	Look.OnSide(cog, function()
 		cog.ImageColor3 = Look.WordColor("Body")
 	end)
+	-- Which button opens it. A finger only has to tap it.
+	local key = Instance.new("TextLabel")
+	key.Name = "SettingsKey"
+	key.AnchorPoint = Vector2.new(1, 0.5)
+	key.Position = UDim2.new(1, -64, 0, 31)
+	key.Size = UDim2.fromOffset(110, 18)
+	key.BackgroundTransparency = 1
+	key.FontFace = Look.Face.Strong
+	key.TextSize = 14
+	key.TextColor3 = C.White
+	key.TextXAlignment = Enum.TextXAlignment.Right
+	key.Parent = parent
+	Look.Outline(key, 2)
+	local function nameKey()
+		local device = Buttons.Device()
+		key.Visible = device ~= "Touch"
+		key.Text =
+			Buttons.Name(if device == "Gamepad" then Enum.KeyCode.ButtonSelect else Enum.KeyCode.M)
+	end
+	nameKey()
+	InputKind.Changed:Connect(nameKey)
 
 	local drawer = Instance.new("Frame")
 	drawer.Name = "SettingsDrawer"

@@ -57,7 +57,7 @@ local TITLE = table.freeze({
 	Map = "WHERE SHALL WE PLAY?",
 	Mode = "HOW SHALL WE PLAY?",
 	Side = "WHICH SIDE ARE YOU ON?",
-	Fill = "ONE MORE CITY?",
+	Fill = "FILL AN EMPTY CITY?",
 	Kaiju = "PICK YOUR KAIJU",
 	City = "WHICH CITY WILL YOU DEFEND?",
 }) :: { [Step]: string }
@@ -107,10 +107,14 @@ local MODE_IMAGE = table.freeze({
 	cores = TutorialRules.Images.core,
 	ruin = TutorialRules.Images.smash,
 }) :: { [string]: string }
-local FILL_LOOK = table.freeze({
-	computer = { image = TutorialRules.Images.shop, accent = C.Yellow },
-	nobody = { image = TutorialRules.Images.jet, accent = C.Blue },
-}) :: { [string]: { image: string, accent: Color3 } }
+-- The computer's is a picture of the kind of place it would hold, from the map picked before.
+local function fillLook(id: string): (string, Color3)
+	if id ~= FillRules.Default.id then
+		return TutorialRules.Images.jet, C.Blue
+	end
+	local cities = CityCoreContract.CitiesOf(MapRoster.Get(choice.map).id)
+	return CityCards.Get(cities[1].cityId).image, C.Yellow
+end
 local rounds: any = nil
 local render: () -> () = function() end
 
@@ -252,12 +256,13 @@ local function options(): { Option }
 		})
 	elseif step == "Fill" then
 		for _, fill in FillRules.Order do
+			local image, accent = fillLook(fill.id)
 			table.insert(list, {
 				id = fill.id,
 				name = fill.name,
 				detail = fill.detail,
-				image = FILL_LOOK[fill.id].image,
-				accent = FILL_LOOK[fill.id].accent,
+				image = image,
+				accent = accent,
 				badge = voteWords(votesFor(FillRules.VoteAttribute, fill.id)),
 				open = true,
 			})
