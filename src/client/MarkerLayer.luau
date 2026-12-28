@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
+local FirstRoundStage = require(script.Parent.FirstRoundStage)
 local HudScale = require(script.Parent.HudScale)
 local Look = require(script.Parent.Look)
 local MarkerRules = require(ReplicatedStorage.Shared.MarkerRules)
@@ -394,6 +395,7 @@ local function arrange(
 	measured: { [string]: Measured },
 	goal: string?,
 	isKaiju: boolean,
+	isQuiet: boolean,
 	taken: { MarkerRules.Box },
 	view: Vector2,
 	compact: boolean
@@ -410,7 +412,7 @@ local function arrange(
 			worldZ = request.world.Z,
 			rank = if id == goal then MarkerRules.GoalRank else request.priority,
 			distance = request.distance or 0,
-			full = MarkerRules.IsFull(id, goal, isKaiju),
+			full = MarkerRules.IsFull(id, goal, isKaiju, isQuiet),
 			asks = one.asks,
 			icon = icon,
 			words = words,
@@ -466,6 +468,9 @@ local function layout(dt: number)
 		else view / 2
 	local isKaiju = PlayerRole.IsKaiju(player)
 	local step = player:GetAttribute(GuideRules.StepAttribute)
+	-- With the kaiju at the door its name matters, however new they are.
+	local isQuiet = FirstRoundStage.IsQuiet()
+		and not GuideRules.IsAlarm(if type(step) == "string" then step else nil)
 	local goal = MarkerRules.GoalMarker(if type(step) == "string" then step else nil, isKaiju)
 	if goal == TREASURE then
 		goal = nearestTreasure()
@@ -484,14 +489,16 @@ local function layout(dt: number)
 			continue
 		end
 		local placement = ScreenMarker.Place(space, camera, request.world)
-		local full = MarkerRules.IsFull(id, goal, isKaiju)
+		local full = MarkerRules.IsFull(id, goal, isKaiju, isQuiet)
 		measured[id] = {
 			label = label,
 			request = request,
 			placement = placement,
 			scale = size * (if id == goal or (full and request.big) then LOUD else 1),
 			pinScale = if full then 1 else QUIET_PIN,
-			asks = not full and MarkerRules.IsNear(request.distance, isKaiju, label.words),
+			asks = not full
+				and not isQuiet
+				and MarkerRules.IsNear(request.distance, isKaiju, label.words),
 		}
 		write(label.text, request.text)
 		local distance = request.distance
@@ -528,7 +535,8 @@ local function layout(dt: number)
 	framesSince += 1
 	secondsSince += dt
 	if not isKnown or framesSince >= ARRANGE_EVERY then
-		arranged = arrange(measured, goal, isKaiju, takenBoxes(layer, view, compact), view, compact)
+		local taken = takenBoxes(layer, view, compact)
+		arranged = arrange(measured, goal, isKaiju, isQuiet, taken, view, compact)
 		framesSince, secondsSince = 0, 0
 	end
 	local sights = if compact then SIGHTS * 0.6 else SIGHTS

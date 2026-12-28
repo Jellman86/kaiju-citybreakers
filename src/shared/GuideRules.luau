@@ -63,7 +63,6 @@ export type CommanderState = {
 	units: number,
 	capacity: number,
 	tanks: number,
-	scouts: number,
 	shopOpen: boolean,
 	-- The two stands in the factory yard: the shop, and the way into a vehicle.
 	console: Vector3?,
@@ -71,7 +70,6 @@ export type CommanderState = {
 	station: Vector3?,
 	stationDistance: number?,
 	hasDriven: boolean,
-	hasFlown: boolean,
 	kaijuSpotted: boolean,
 	-- Whether their power station stands. It is what has to be defended until it falls,
 	-- and the core from then on.
@@ -104,6 +102,8 @@ export type CommanderState = {
 	kaijuDistance: number?,
 	-- "Running", "Resting" or "Returning" once it has had enough of a city (RetreatRules).
 	retreat: string?,
+	-- How far a newcomer is with their first round (FirstRound), or nothing.
+	stage: string?,
 }
 
 export type KaijuState = {
@@ -152,6 +152,7 @@ export type KaijuState = {
 	treasure: Treasure?,
 	-- As for a commander.
 	current: string?,
+	stage: string?,
 }
 
 -- On the player's own device: what they are being told to do.
@@ -166,6 +167,11 @@ GuideRules.ChaseReach = 2800
 -- The kaiju this near the core means fight now, whatever is still unfinished.
 GuideRules.AlarmDistance = 620
 GuideRules.AlarmMargin = 120
+-- Once it is this near, evolved or not (KaijuIntelController), everybody is told that it is coming, and nobody is sent
+-- away from the city any more: unless they are nearly there.
+GuideRules.ComingDistance = 1250
+GuideRules.YoungComingDistance = 900
+GuideRules.NearlyThere = 300
 -- This near and it is hitting the core.
 GuideRules.CoreInReach = 170
 -- Too far from the core to hit whatever is breaking it.
@@ -175,6 +181,8 @@ GuideRules.OutOfReach = 330
 GuideRules.AtTheirSide = 420
 -- This near its young there is no need to be told where they are.
 GuideRules.YoungInSight = 90
+-- And this near a commander, or one of their guns, they are that commander's to deal with.
+GuideRules.YoungReach = 230
 -- This near the kaiju, its back is a short flight away.
 GuideRules.ClimbReach = 190
 GuideRules.FinishCaptureDistance = 120
@@ -183,9 +191,11 @@ GuideRules.Rested = 0.75
 -- This near its outer buildings, a kaiju is in town.
 GuideRules.InTown = 60
 GuideRules.TankCost = 90
-GuideRules.ScoutCost = 40
 -- UnitContract.UpgradeCost[2], which the tests hold it to.
 GuideRules.TierTwoCost = 160
+-- UnitContract.DepotCost and BroodContract.Cost, likewise.
+GuideRules.DepotCost = 200
+GuideRules.BroodCost = 90
 -- This near a stand, the only thing left to say is which button to press.
 GuideRules.AtStand = 18
 -- A commander with this much to spend is sent back to the shop from anywhere.
@@ -214,7 +224,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		car = "Tap GRAB CAR",
 		rip = "Tap RIP IT OUT!",
 		walk = "Drag with your left thumb",
-		pick = "Tap the glowing mouth",
+		pick = "Tap EVOLVE",
 	}),
 	Keyboard = table.freeze({
 		shoot = "Click",
@@ -231,7 +241,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		car = "Press T",
 		rip = "Press T",
 		walk = "Hold W",
-		pick = "Press V",
+		pick = "Press EVOLVE (V)",
 	}),
 	Gamepad = table.freeze({
 		shoot = "Pull RT",
@@ -248,7 +258,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		car = "Press Y",
 		rip = "Press Y",
 		walk = "Push the left stick",
-		pick = "Press D-pad down",
+		pick = "Press EVOLVE (D-pad down)",
 	}),
 	PlayStation = table.freeze({
 		shoot = "Pull R2",
@@ -265,7 +275,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		car = "Press TRIANGLE",
 		rip = "Press TRIANGLE",
 		walk = "Push the left stick",
-		pick = "Press D-pad down",
+		pick = "Press EVOLVE (D-pad down)",
 	}),
 })
 
@@ -326,6 +336,8 @@ end
 function GuideRules.Commander(state: CommanderState): Step
 	local controls = CONTROLS[state.input]
 	local toCore = state.kaijuToCore or math.huge
+	local stage = state.stage
+	local isLearning = stage == "First" or stage == "Learning"
 	local alarm = state.kaijuSpotted
 		and toCore
 			< GuideRules.AlarmDistance + (if GuideRules.IsAlarm(state.current)
@@ -407,12 +419,38 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
+	-- It has had enough of a city, and is slower than anything with wheels or a rotor. The line
+	-- across the screen says CHASE IT the moment it runs, so then it comes before its young.
+	local chase: Step? = nil
+	if
+		(state.retreat == "Running" or state.retreat == "Resting")
+		and state.factoryOpen
+		and not state.shopOpen
+		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
+	then
+		local isFar = (state.kaijuDistance or 0) > GuideRules.OutOfReach
+		chase = {
+			id = "chase",
+			title = if state.retreat == "Running" then "CHASE IT!" else "DO NOT LET IT REST!",
+			detail = if isFar and (state.mode == "OnFoot" or state.mode == "Turret")
+				then "Get a vehicle and follow the red marker. Every hit pays double!"
+				elseif isFar then "Follow the red marker. Every hit pays double!"
+				elseif state.retreat == "Running" then "It is hurt! Every hit pays double."
+				else "It heals until you hit it. Every hit pays double!",
+		}
+	end
+
 	-- They are quicker than it is, and get there first. Not for somebody who has a factory
 	-- almost taken, or is in the middle of buying something to stop them with.
 	local youngDistance = state.youngDistance or math.huge
+	-- Nor for somebody on the way to a treasure: the guns at home can manage a few.
+	local isOnTheWay = (state.current == "treasure" or stage == "Treasure")
+		and youngDistance > GuideRules.YoungReach
 	if
 		state.young
 		and not state.shopOpen
+		and not isOnTheWay
+		and not (chase and state.retreat == "Running" and youngDistance > GuideRules.YoungInSight)
 		and (
 			state.factoryOpen
 			or state.factoryLost
@@ -432,7 +470,15 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
-	local wild = state.wild
+	-- One thing after another in a first round. Whoever has walked into a ring by themselves is
+	-- told about it all the same.
+	local wild, treasure = state.wild, state.treasure
+	if wild and not wild.inRing and stage ~= nil and stage ~= "Open" then
+		wild = nil
+	end
+	if treasure and not treasure.inRing and isLearning then
+		treasure = nil
+	end
 	if wild and wild.inRing then
 		return {
 			id = "wild",
@@ -445,7 +491,6 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
-	local treasure = state.treasure
 	if treasure and treasure.inRing then
 		return {
 			id = "treasure",
@@ -458,23 +503,8 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
-	-- It has had enough of a city, and is slower than anything with wheels or a rotor.
-	if
-		(state.retreat == "Running" or state.retreat == "Resting")
-		and state.factoryOpen
-		and not state.shopOpen
-		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
-	then
-		local isFar = (state.kaijuDistance or 0) > GuideRules.OutOfReach
-		return {
-			id = "chase",
-			title = if state.retreat == "Running" then "CHASE IT!" else "DO NOT LET IT REST!",
-			detail = if isFar and (state.mode == "OnFoot" or state.mode == "Turret")
-				then "Get a vehicle and follow the red marker. Every hit pays double!"
-				elseif isFar then "Follow the red marker. Every hit pays double!"
-				elseif state.retreat == "Running" then "It is hurt! Every hit pays double."
-				else "It heals until you hit it. Every hit pays double!",
-		}
+	if chase then
+		return chase
 	end
 
 	local hasRoom = state.units < state.capacity
@@ -496,12 +526,22 @@ function GuideRules.Commander(state: CommanderState): Step
 	local worthTheWalk = nearShop or state.points >= GuideRules.WorthTheWalk
 	local stationReach = if state.current == "ride" then 170 else 120
 
+	-- With the kaiju on its way nobody is sent off into the country.
+	local isComing = state.kaijuSpotted
+		and state.retreat ~= "Resting"
+		and toCore
+			< (if state.isYoung then GuideRules.YoungComingDistance else GuideRules.ComingDistance)
+	local canGo = treasure ~= nil
+		and treasure.distance < COMMANDER_TREASURE_REACH
+		and state.retreat ~= "Returning"
+		and (not isComing or treasure.distance < GuideRules.NearlyThere)
+
 	if state.factoryLost then
 		return shop(
 			"depot",
 			"REBUILD YOUR FACTORY",
-			"Pick REBUILD. It costs 200 points.",
-			"Go to the blue stand in the ruins. Rebuilding costs 200 points."
+			`Pick REBUILD. It costs {GuideRules.DepotCost} points.`,
+			`Go to the blue stand in the ruins. Rebuilding costs {GuideRules.DepotCost} points.`
 		)
 	elseif not state.factoryOpen then
 		local near = (state.factoryDistance or math.huge) < 45
@@ -520,6 +560,18 @@ function GuideRules.Commander(state: CommanderState): Step
 			target = if near then nil else state.factoryPosition,
 			targetName = "FACTORY",
 			progress = state.factoryProgress,
+		}
+	elseif stage == "Treasure" and treasure and canGo and not state.shopOpen then
+		-- What there is to do before the kaiju comes: a prize and a way through the country,
+		-- in place of errands.
+		return {
+			id = "treasure",
+			title = `TREASURE AT THE {string.upper(treasure.name)}`,
+			detail = if state.mode == "OnFoot" and treasure.distance > 180
+				then `Get it before the kaiju comes! Go up to a vehicle and {lowerFirst(
+					controls.board
+				)}.`
+				else "Get it before the kaiju comes! Follow the gold marker.",
 		}
 	elseif
 		not state.hasDriven
@@ -573,6 +625,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	elseif
 		state.isYoung
+		and not isLearning
 		and state.gunsHeld >= GuideRules.GunGoal
 		and (state.kaijuDistance or math.huge) < GuideRules.HuntReach
 	then
@@ -582,11 +635,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = "HUNT IT WHILE IT IS SMALL",
 			detail = "Follow the red marker. Every hit pays double until it evolves.",
 		}
-	elseif
-		treasure
-		and state.gunsHeld >= GuideRules.GunGoal
-		and treasure.distance < COMMANDER_TREASURE_REACH
-	then
+	elseif treasure and canGo and state.gunsHeld >= GuideRules.GunGoal then
 		return {
 			id = "treasure",
 			title = `TREASURE AT THE {string.upper(treasure.name)}`,
@@ -613,7 +662,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			target = if near then nil else state.allyPosition,
 			targetName = "HELP HERE",
 		}
-	elseif wild and canReach(wild, state.mode == "Mobility") then
+	elseif wild and not isComing and canReach(wild, state.mode == "Mobility") then
 		return {
 			id = "wild",
 			title = `RACE TO {string.upper(wild.name)}`,
@@ -621,25 +670,13 @@ function GuideRules.Commander(state: CommanderState): Step
 				then `Go up to a vehicle and {lowerFirst(controls.board)}. First to the green marker gets {wild.points or 0} points!`
 				else `Get to the green marker before the kaiju. It pays {wild.points or 0} points!`,
 		}
-	elseif not state.hasFlown and state.mode == "OnFoot" then
+	elseif isLearning then
+		-- No errands: the first of its young are about to come for their guns.
 		return {
-			id = "jet",
-			title = "FLY TO A ROOFTOP",
-			detail = `{controls.jet} to use your jetpack. Roofs are great places to shoot from.`,
+			id = "ready",
+			title = "GET READY",
+			detail = `{state.kaijuName} is coming. Stay near your guns and save up for more units.`,
 		}
-	elseif
-		not state.kaijuSpotted
-		and state.scouts == 0
-		and hasRoom
-		and state.points >= GuideRules.ScoutCost
-		and worthTheWalk
-	then
-		return shop(
-			"scout",
-			"FIND THE KAIJU",
-			`Pick BUY on {if state.isDeep then "Sea drone" else "Scout drone"}.`,
-			`Buy a {if state.isDeep then "sea" else "scout"} drone at your factory. It finds and tracks {state.kaijuName}.`
-		)
 	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost and worthTheWalk then
 		return shop(
 			"upgrade",
@@ -703,8 +740,17 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	-- Whichever of the two is nearer: a kaiju at either wants to know about both.
 	local siteDistance = math.min(coreDistance, generatorDistance)
 
+	local stage = state.stage
 	local treasure = state.treasure
 	local wild = state.wild
+	-- Its buttons first, in a first round, and then one thing after another. Whoever stands in a
+	-- ring is told about it all the same.
+	if wild and not wild.inRing and stage ~= nil and stage ~= "Open" then
+		wild = nil
+	end
+	if treasure and not treasure.inRing and (stage == "First" or stage == "Learning") then
+		treasure = nil
+	end
 	local goHome: Step? = if wild
 			and canReach(wild)
 			and not state.wayOut
@@ -852,7 +898,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		return {
 			id = "brood",
 			title = "CALL YOUR PACK",
-			detail = `{controls.brood}. Uses 90 energy. They bite guns and tanks and bring energy back.`,
+			detail = `{controls.brood}. Uses {GuideRules.BroodCost} energy. They bite guns and tanks and bring energy back.`,
 		}
 	elseif not state.hasCharged and isLearning then
 		return {
@@ -924,16 +970,12 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 		return state.tanks > 0
 	elseif id == "guns" or id == "rebuild" then
 		return state.gunsHeld >= GuideRules.GunGoal
-	elseif id == "scout" then
-		return state.scouts > 0
 	elseif id == "upgrade" then
 		return state.tier >= 2
 	elseif id == "manGun" then
 		return state.mode == "Turret"
 	elseif id == "ride" then
 		return state.mode == "Tank"
-	elseif id == "jet" then
-		return state.hasFlown
 	elseif id == "young" then
 		return state.young == nil
 	elseif id == "climb" then

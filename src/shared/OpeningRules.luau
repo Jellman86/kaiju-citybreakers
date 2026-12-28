@@ -21,6 +21,8 @@ export type Moment = {
 	isYoung: boolean,
 	-- How far a kaiju that somebody can see is from this commander's city.
 	kaijuToCity: number?,
+	-- The first minute of a new commander (FirstRound.QuietSeconds).
+	isQuiet: boolean?,
 }
 
 -- In studs. Nearer than this the city needs defending, whatever is unfinished. The camps
@@ -39,6 +41,9 @@ function OpeningRules.IsOver(moment: Moment): boolean
 		if not moment.isYoung or distance < OpeningRules.NearCity then
 			return true
 		end
+	end
+	if moment.isQuiet then
+		return false
 	end
 	local first, step = moment.first, moment.step
 	return first ~= nil and step ~= nil and step ~= first and not DETOURS[step]

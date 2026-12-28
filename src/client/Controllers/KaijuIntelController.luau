@@ -18,6 +18,7 @@ local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
@@ -98,8 +99,9 @@ local CITY_NEWS_SECONDS = 12
 -- A line in use is only replaced by one that matters at least as much.
 local RANK = table.freeze({ Sighting = 1, Teammate = 2, Urgent = 3 })
 
--- Something to say when there is a moment for it, and whether it is too late for that.
-type Held = { say: () -> (), isStale: () -> boolean }
+-- Something to say when there is a moment for it, whether it is too late for that, and
+-- whether it is still too early (FirstRound).
+type Held = { say: () -> (), isStale: () -> boolean, isEarly: (() -> boolean)? }
 
 local player = Players.LocalPlayer
 local viewParams = RaycastParams.new()
@@ -210,8 +212,22 @@ function KaijuIntelController:_say(message: string, color: Color3, rank: number)
 end
 
 -- Says it at the first quiet moment after the opening of the round.
-function KaijuIntelController:_hold(say: () -> (), isStale: () -> boolean)
-	table.insert(self._held, { say = say, isStale = isStale })
+function KaijuIntelController:_hold(
+	say: () -> (),
+	isStale: () -> boolean,
+	isEarly: (() -> boolean)?
+)
+	table.insert(self._held, { say = say, isStale = isStale, isEarly = isEarly })
+end
+
+-- The first of them whose time has come.
+function KaijuIntelController:_takeHeld(): Held?
+	for index, held: Held in self._held do
+		if not held.isEarly or not held.isEarly() then
+			return table.remove(self._held, index)
+		end
+	end
+	return nil
 end
 
 function KaijuIntelController:_watchOpening()
@@ -229,6 +245,7 @@ function KaijuIntelController:_watchOpening()
 			guideOff = player:GetAttribute("GuideOff") == true,
 			isYoung = self._wasYoung,
 			kaijuToCity = self._lookedDistance,
+			isQuiet = FirstRoundStage.IsQuiet(),
 		})
 	end
 	local now = os.clock()
@@ -243,8 +260,8 @@ function KaijuIntelController:_watchOpening()
 	then
 		return
 	end
-	local held = table.remove(self._held, 1) :: Held
-	if held.isStale() then
+	local held = self:_takeHeld()
+	if not held or held.isStale() then
 		return
 	end
 	held.say()
@@ -301,18 +318,6 @@ function KaijuIntelController:_updateMarker(report: KaijuIntel.Report?)
 	})
 end
 
--- There is no sense in asking for a scout before there is a factory to build it.
-local function canSendScout(): boolean
-	local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName)
-	local cityId = player:GetAttribute("AssignedCityId")
-	local shop = if shops
-			and type(cityId) == "string"
-			and cityId ~= ""
-		then shops:FindFirstChild(cityId)
-		else nil
-	return shop ~= nil and shop:GetAttribute(UnitContract.ShopAttribute.Open) == true
-end
-
 function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 	local spotted = report ~= nil and report.spotted
 	if not report then
@@ -336,11 +341,7 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED, RANK.Sighting)
 			Sfx.Play("Click")
 		else
-			self:_say(
-				if canSendScout() then "KAIJU OUT OF SIGHT: SEND A SCOUT" else "KAIJU OUT OF SIGHT",
-				AMBER,
-				RANK.Sighting
-			)
+			self:_say("WE LOST SIGHT OF THE KAIJU", AMBER, RANK.Sighting)
 		end
 	end
 end
@@ -397,6 +398,12 @@ function KaijuIntelController:_watchCity(report: KaijuIntel.Report?, snapshot: a
 	end
 end
 
+-- Whoever is new hears about one thing after another.
+local function isStillFirst(): boolean
+	local stage = FirstRoundStage.Get()
+	return stage ~= nil and stage ~= "Open"
+end
+
 -- For commanders: a kaiju in a town that has not evolved yet, one that is on the ground,
 -- and what they are given when they move to another city.
 function KaijuIntelController:_watchChances(report: KaijuIntel.Report?, snapshot: any)
@@ -436,7 +443,7 @@ function KaijuIntelController:_watchChances(report: KaijuIntel.Report?, snapshot
 					self._noticeUntil = os.clock() + NOTICE_SECONDS * 2
 				end, function()
 					return not self._wasYoung
-				end)
+				end, isStillFirst)
 				return
 			end
 		end
@@ -505,9 +512,12 @@ function KaijuIntelController:_watchGrowth(snapshot: any)
 		if PlayerRole.IsKaiju(player) then
 			self:_say("YOU EVOLVED! NOW YOU CAN ATTACK A CITY", GREEN, RANK.Urgent)
 		elseif PlayerRole.IsHuman(player) then
+			local step = player:GetAttribute(GuideRules.StepAttribute)
 			self:_say(
-				if GameMode.IsRuin()
-					then "THE KAIJU EVOLVED! GUARD YOUR CITY"
+				-- There is time to finish that, and the card says so.
+				if step == "treasure" or step == "wild"
+					then "THE KAIJU EVOLVED! IT WILL COME FOR YOUR CITY"
+					elseif GameMode.IsRuin() then "THE KAIJU EVOLVED! GUARD YOUR CITY"
 					else "THE KAIJU EVOLVED! GUARD YOUR POWER STATION",
 				RED,
 				RANK.Urgent
@@ -517,6 +527,13 @@ function KaijuIntelController:_watchGrowth(snapshot: any)
 		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
 	end
 	self._wasYoung = isYoung
+end
+
+-- Too weak for a city. If it can evolve already, that is all there is to do about it.
+function KaijuIntelController:_sayTooWeak(words: string)
+	local pending = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
+	local canEvolve = type(pending) == "string" and pending ~= ""
+	self:_say(if canEvolve then "EVOLVE FIRST! THEN SMASH THIS CITY" else words, AMBER, RANK.Urgent)
 end
 
 -- A kaiju that has walked into a city it cannot do much to yet.
@@ -535,7 +552,7 @@ function KaijuIntelController:_watchTooSoon()
 	for _, city in WorldPlan.Get().cities do
 		if ((city.center - position) * Vector3.new(1, 0, 1)).Magnitude < city.radius then
 			self._toldTooSoonAt = now
-			self:_say("THIS CITY IS TOO TOUGH! SMASH A TOWN AND EVOLVE", AMBER, RANK.Urgent)
+			self:_sayTooWeak("THIS CITY IS TOO TOUGH! SMASH A TOWN AND EVOLVE")
 			return
 		end
 	end
@@ -729,8 +746,12 @@ function KaijuIntelController:_watchStart(snapshot: any)
 		elseif isKaiju then
 			return not self._wasYoung
 		end
-		-- There is another line for a station that has fallen already.
+		-- There is another line for a station that has fallen already, and for a kaiju that
+		-- has evolved while somebody new was still busy with their first treasure.
 		return self._powerHealth[player:GetAttribute("AssignedCityId")] == 0
+			or (FirstRoundStage.IsNewcomer() and not self._wasYoung)
+	end, function()
+		return not isKaiju and isStillFirst()
 	end)
 end
 
@@ -738,7 +759,7 @@ end
 -- on a core whose power station still stands.
 function KaijuIntelController:ShieldHeld(isTooWeak: boolean)
 	if isTooWeak then
-		self:_say("TOO STRONG FOR YOU YET! SMASH A TOWN AND EVOLVE", AMBER, RANK.Urgent)
+		self:_sayTooWeak("TOO STRONG FOR YOU YET! SMASH A TOWN AND EVOLVE")
 	else
 		self:_say("SHIELDED! BREAK ITS POWER STATION FIRST", BLUE, RANK.Urgent)
 	end
@@ -812,7 +833,14 @@ function KaijuIntelController:_warnRaid()
 	if type(began) ~= "number" or Workspace:GetServerTimeNow() - began > NOTICE_SECONDS then
 		return
 	end
-	self:_say("ITS YOUNG ARE IN YOUR CITY! SHOOT THEM!", RED, RANK.Urgent)
+	self:_say(
+		-- Whoever is on the way to a treasure can leave them to the guns.
+		if player:GetAttribute(GuideRules.StepAttribute) == "treasure"
+			then "ITS YOUNG ARE IN YOUR CITY!"
+			else "ITS YOUNG ARE IN YOUR CITY! SHOOT THEM!",
+		RED,
+		RANK.Urgent
+	)
 	self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.6
 	Sfx.Play("Alarm")
 end
@@ -877,7 +905,7 @@ end
 -- A cable has the kaiju by the leg.
 function KaijuIntelController:Cable()
 	if PlayerRole.IsKaiju(player) then
-		self:_say("CABLED! NO LEAPING. CHARGE TO SNAP IT", RED, RANK.Urgent)
+		self:_say("A CABLE HAS YOUR LEG! CHARGE TO BREAK IT", RED, RANK.Urgent)
 		Sfx.Play("Alarm")
 	elseif PlayerRole.IsHuman(player) then
 		self:_say("A CABLE HAS THE KAIJU! HIT IT NOW", GREEN, RANK.Teammate)
@@ -950,9 +978,11 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 			)
 			Sfx.Play("Capture", nil, 0.6)
 		end
-		if self._isOpening then
+		if self._isOpening or not FirstRoundStage.Shows("Wild") then
 			self:_hold(say, function()
 				return not isStillAwake(place)
+			end, function()
+				return not FirstRoundStage.Shows("Wild")
 			end)
 		else
 			say()
@@ -985,9 +1015,14 @@ function KaijuIntelController:TreasureNear()
 		self:_say("FIND THE TREASURES! FIRST ONE THERE KEEPS IT", GOLD, RANK.Teammate)
 		Sfx.Play("Capture", nil, 0.6)
 	end
-	if self._isOpening then
+	if FirstRoundStage.IsNewcomer() and PlayerRole.IsHuman(player) then
+		-- It becomes the goal on the card by itself (FirstRound).
+		return
+	elseif self._isOpening or not FirstRoundStage.Shows("Treasure") then
 		self:_hold(say, function()
 			return player:GetAttribute("RoundActive") ~= true
+		end, function()
+			return not FirstRoundStage.Shows("Treasure")
 		end)
 	else
 		say()
@@ -1075,7 +1110,7 @@ function KaijuIntelController:_watchWind()
 	elseif PlayerRole.IsKaiju(player) then
 		self:_say("SECOND WIND! YOU HEALED", GREEN, RANK.Urgent)
 	elseif PlayerRole.IsHuman(player) then
-		self:_say("SECOND WIND! IT HAS HEALED", RED, RANK.Urgent)
+		self:_say("IT WAS NEARLY BEATEN, BUT IT HEALED!", RED, RANK.Urgent)
 		Sfx.Play("Alarm")
 	end
 end

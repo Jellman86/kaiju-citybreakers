@@ -17,12 +17,13 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
+local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
-local JetpackRules = require(ReplicatedStorage.Shared.JetpackRules)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
@@ -60,7 +61,6 @@ local STEP_ICONS: { [string]: string } = table.freeze({
 	hunt = "Look",
 	chase = "Kaiju",
 	help = "Core",
-	jet = "Jetpack",
 	strike = "Strike",
 	ready = "Clock",
 	evolve = "Evolve",
@@ -81,8 +81,6 @@ local ALARM_MEMORY = 8
 local ALLY_REACH = 450
 -- Guns further from the core than this belong to somebody else's city.
 local OWN_GUN_REACH = 750
--- Its young this near a commander or one of their guns are theirs to deal with.
-local YOUNG_REACH = 230
 local BEACON_HEIGHT = 240
 
 local player = Players.LocalPlayer
@@ -112,6 +110,8 @@ function GuideController.new(
 		-- Each step gets its tick once a round.
 		_ticked = {} :: { [string]: boolean },
 		_clock = 0,
+		-- What the last look at a commander's city found.
+		_state = nil :: any,
 		-- Learnt once, not once a round.
 		_hasSmashed = false,
 		_hasThrownCar = false,
@@ -206,9 +206,9 @@ local function nearestYoung(position: Vector3, guns: { Vector3 }): (Vector3?, nu
 		if not at or distance >= shortest then
 			continue
 		end
-		local isClose = distance < YOUNG_REACH
+		local isClose = distance < GuideRules.YoungReach
 		for _, gun in if isClose then {} else guns do
-			isClose = isClose or flatDistance(at, gun) < YOUNG_REACH
+			isClose = isClose or flatDistance(at, gun) < GuideRules.YoungReach
 		end
 		if isClose then
 			best, shortest = at, distance
@@ -359,14 +359,12 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		capacity = UnitContract.Capacity[tier] or 0,
 		tanks = numberOn(mine, shop.CountPrefix .. "Tank", 0)
 			+ numberOn(mine, shop.CountPrefix .. "SiegeTank", 0),
-		scouts = numberOn(mine, shop.CountPrefix .. "Scout", 0),
 		shopOpen = player:GetAttribute(PanelState.Attribute.Shop) == true,
 		console = console,
 		consoleDistance = consoleDistance,
 		station = station,
 		stationDistance = stationDistance,
 		hasDriven = self._hasDriven,
-		hasFlown = player:GetAttribute(JetpackRules.UsedAttribute) == true,
 		kaijuSpotted = spotted,
 		hasPower = hasPower,
 		isRuin = GameMode.IsRuin(),
@@ -387,6 +385,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		wild = wildFrom(root.Position, false),
 		treasure = treasureFrom(root.Position, false),
 		current = current,
+		stage = FirstRoundStage.Get(),
 	}
 	return GuideRules.Commander(state), state
 end
@@ -504,6 +503,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
 		isAway = WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin),
 		current = if self._step then self._step.id else nil,
+		stage = FirstRoundStage.Get(),
 	}
 	return GuideRules.Kaiju(state), state
 end
@@ -560,10 +560,39 @@ function GuideController:_celebrate()
 	Sfx.Play("Capture")
 end
 
+-- How far a newcomer is with their first round (FirstRound), by the last look at things.
+function GuideController:_watchStage(isActive: boolean, isKaiju: boolean)
+	if not isActive then
+		self._state = nil
+		FirstRoundStage.Clear()
+		return
+	end
+	local state = self._state
+	local raidAt = player:GetAttribute(EarlyRaid.Attribute)
+	local treasures = 0
+	local places = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
+	for _, place in if places then places:GetChildren() else {} do
+		treasures += if place:GetAttribute(TreasureRules.Attribute.Open) == true then 1 else 0
+	end
+	FirstRoundStage.Step(isKaiju, {
+		factoryOpen = state ~= nil and state.factoryOpen == true,
+		isArmed = state ~= nil and (state.gunsHeld or 0) >= GuideRules.GunGoal,
+		raidAgo = if type(raidAt) == "number" then Workspace:GetServerTimeNow() - raidAt else nil,
+		youngNear = state ~= nil and state.young ~= nil,
+		hasEvolved = numberOn(player, EconomyContract.PlayerAttribute.EvolutionLevel, 0) > 0,
+		treasures = treasures,
+		treasureDistance = if state and state.treasure then state.treasure.distance else nil,
+	})
+end
+
 function GuideController:_refresh()
 	local snapshot = self._roundController:GetSnapshot()
 	local root = rootPart()
 	local isKaiju = PlayerRole.IsKaiju(player)
+	self:_watchStage(
+		snapshot ~= nil and snapshot.phase == "Active" and (isKaiju or PlayerRole.IsHuman(player)),
+		isKaiju
+	)
 	if
 		not snapshot
 		or snapshot.phase ~= "Active"
@@ -590,6 +619,7 @@ function GuideController:_refresh()
 	else
 		step, state = self:_commanderStep(snapshot, root)
 	end
+	self._state = state
 	local previous = self._step
 	if previous and previous.id ~= step.id then
 		local done = if isKaiju

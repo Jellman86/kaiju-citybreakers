@@ -30,6 +30,19 @@ assert(
 	GuideRules.TierTwoCost == load("src/shared/UnitContract.luau").UpgradeCost[2],
 	"the guide knows what the second tier costs"
 )
+assert(
+	GuideRules.DepotCost == load("src/shared/UnitContract.luau").DepotCost,
+	"and what a new factory does"
+)
+assert(
+	string.find(
+		fs.readFile("src/shared/BroodContract.luau"),
+		`BroodContract.Cost = {GuideRules.BroodCost}\n`,
+		1,
+		true
+	),
+	"and what a pack does"
+)
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -58,14 +71,12 @@ local function commander(changes: { [string]: any }): any
 		units = 0,
 		capacity = 3,
 		tanks = 0,
-		scouts = 0,
 		shopOpen = false,
 		console = Vector3.new(270, 0, 0),
 		consoleDistance = 40,
 		station = Vector3.new(290, 0, 0),
 		stationDistance = 40,
 		hasDriven = true,
-		hasFlown = true,
 		kaijuSpotted = false,
 		kaijuName = "Tecton",
 		hasHitWeakSpot = false,
@@ -184,7 +195,6 @@ test("a teammate's city under attack comes after your own base, and before the r
 		allyName = "Azure Harbour",
 		allyPosition = Vector3.new(3000, 0, 0),
 		allyDistance = 3600,
-		hasFlown = false,
 		points = 500,
 	}
 	local step = GuideRules.Commander(commander(ally))
@@ -226,8 +236,9 @@ test("a new commander is walked from the factory to an army in order", function(
 		},
 		{ id = "buyTank", state = commander({ factoryOpen = true, points = 120 }) },
 		{ id = "guns", state = commander({ factoryOpen = true, tanks = 1, points = 20 }) },
+		-- No scout to buy, and no roof to fly to: it is on the map, and the tutorial says it.
 		{
-			id = "scout",
+			id = "ready",
 			state = commander({ factoryOpen = true, tanks = 1, gunsHeld = 3, points = 60 }),
 		},
 		{
@@ -235,7 +246,6 @@ test("a new commander is walked from the factory to an army in order", function(
 			state = commander({
 				factoryOpen = true,
 				tanks = 1,
-				scouts = 1,
 				gunsHeld = 3,
 				points = 220,
 			}),
@@ -245,7 +255,6 @@ test("a new commander is walked from the factory to an army in order", function(
 			state = commander({
 				factoryOpen = true,
 				tanks = 1,
-				scouts = 1,
 				gunsHeld = 3,
 				points = 100,
 				tier = 2,
@@ -280,7 +289,7 @@ test("a commander is sent to an empty gun only when one is close", function()
 end)
 
 test("shopping sends a commander to the stand, and only when it is worth it", function()
-	local rich = { factoryOpen = true, points = 100, gunsHeld = 3, scouts = 1, tier = 2 }
+	local rich = { factoryOpen = true, points = 100, gunsHeld = 3, tier = 2 }
 	rich.units, rich.capacity, rich.tanks = 1, 5, 1
 	local step = GuideRules.Commander(commander(rich))
 	assert(step.id == "army" and step.targetName == "SHOP" and step.target, "points at the stand")
@@ -386,6 +395,21 @@ test("the slam is taught in a town and running on the way to one", function()
 	assert(ran.id ~= "run", ran.id)
 	assert(GuideRules.IsKaijuStepDone("slam", at({ hasSlammed = true })), "ticked off")
 	assert(not GuideRules.IsKaijuStepDone("run", at({})), "not yet")
+end)
+
+test("the ring that evolves is called what is written on it, on every device", function()
+	for input, press in
+		{
+			Touch = "Tap EVOLVE ",
+			Keyboard = "Press EVOLVE (V)",
+			Gamepad = "Press EVOLVE (D-pad down)",
+			PlayStation = "Press EVOLVE (D-pad down)",
+		}
+	do
+		local step = GuideRules.Kaiju(kaiju({ input = input, evolutionReady = true }))
+		assert(step.id == "evolve" and string.find(step.detail, press, 1, true), step.detail)
+		assert(#step.detail <= 80, step.detail)
+	end
 end)
 
 test("no input is told to press another input's buttons", function()
@@ -637,7 +661,7 @@ end)
 test("a full factory is not told to buy more", function()
 	local full = { factoryOpen = true, points = 150, units = 3, capacity = 3, gunsHeld = 3 }
 	local id = GuideRules.Commander(commander(full)).id
-	assert(id ~= "buyTank" and id ~= "scout" and id ~= "army", `was told to {id}`)
+	assert(id ~= "buyTank" and id ~= "army", `was told to {id}`)
 end)
 
 test("a commander in an unarmed vehicle is told to get out before shooting", function()
@@ -734,6 +758,11 @@ test("a kaiju that has run is chased, and one that is coming back is prepared fo
 	local leaving = step({ retreat = "Running", kaijuToCore = 300, kaijuDistance = 300 })
 	assert(leaving.id == "chase", leaving.id)
 	assert(step({ kaijuToCore = 300, kaijuDistance = 300 }).id ~= "chase", "not running")
+	-- The line across the screen says so too, whatever its young are up to further off.
+	local young = { retreat = "Running", young = Vector3.new(200, 0, 0), youngDistance = 200 }
+	assert(step(young).id == "chase", step(young).id)
+	young.youngDistance = 40
+	assert(step(young).id == "young", "these are at their feet")
 	assert(step({ retreat = "Resting" }).title == "DO NOT LET IT REST!")
 	assert(step({ retreat = "Resting", kaijuDistance = 9000 }).id ~= "chase", "too far")
 	local back = step({ retreat = "Returning" })

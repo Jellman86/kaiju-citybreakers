@@ -92,8 +92,9 @@ function MarkerRules.GoalMarker(step: string?, isKaiju: boolean): string?
 	return POINTS_AT[step] or "Goal"
 end
 
-function MarkerRules.IsFull(id: string, goal: string?, isKaiju: boolean): boolean
-	return id == goal or (id == "Kaiju" and not isKaiju)
+-- In the first minute of a new commander (`isQuiet`) only the goal has a name.
+function MarkerRules.IsFull(id: string, goal: string?, isKaiju: boolean, isQuiet: boolean?): boolean
+	return id == goal or (id == "Kaiju" and not isKaiju and not isQuiet)
 end
 
 function MarkerRules.IsNear(distance: number?, isKaiju: boolean, had: boolean?): boolean
