@@ -934,8 +934,8 @@ local function evolve(evolutionId: string)
 	end
 	local character = KaijuLocator.Character()
 	if character then
-		-- Nobody goes through that in its fist.
-		grabService:LetGo(character)
+		-- Nobody goes through that in its fist, and nothing else does.
+		combatService:DropCarried(character)
 		climbService:Clear()
 		KaijuRig.Grow(character, economyService:GetEvolutions())
 		-- It roars as it grows.
@@ -1094,6 +1094,8 @@ roundService:SetHooks({
 	end,
 	onDecided = function(winner)
 		kaijuService:MarkDecided()
+		-- Only a kaiju that has won stands there with a heart held high.
+		combatService:ClearHands(winner == "Kaiju")
 		journeyService:Finished({
 			map = currentMap.name,
 			mode = GameMode.InPlay().name,
