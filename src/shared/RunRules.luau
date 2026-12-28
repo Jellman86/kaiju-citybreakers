@@ -7,7 +7,7 @@
 -- a hypothesis (docs/DECISIONS.md).
 --
 -- The run belongs to everybody on the server, so that all the cards say the same. Who won
--- what in it is each player's own. RunBook keeps it, on the server, and nothing is saved.
+-- what in it is each player's own. RunBook keeps it, on the server, and it ends with the visit.
 local RunRules = {}
 
 export type Kind = "WarmUp" | "One" | "Double" | "Big"

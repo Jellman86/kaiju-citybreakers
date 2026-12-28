@@ -50,6 +50,7 @@ local KaijuRig = require(script.World.KaijuRig)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabService = require(script.Services.GrabService)
 local JetService = require(script.Services.JetService)
+local BadgeKeeper = require(script.Services.BadgeKeeper)
 local JourneyService = require(script.Services.JourneyService)
 local HipSway = require(ReplicatedStorage.Shared.HipSway)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -149,6 +150,10 @@ local floodRemote = getOrCreateRemoteEvent(FloodRules.Remote)
 local playtestService = PlaytestService.new()
 local journeyService = JourneyService.new()
 local roundService = RoundService.new(roundStateRemote)
+-- Roblox gives no badges in Studio, so what somebody would have been given is written on them.
+local badgeKeeper = BadgeKeeper.new(function(player)
+	roundService:Recognise(player)
+end, if RunService:IsStudio() then require(script.Tests.StudioBadges) else nil)
 local worldService: any = if Config.World.LivingIsland
 	then LivingWorldService.new(function()
 		return roundService:GetPhase() == "Active"
@@ -593,6 +598,9 @@ turretService:SetCallbacks({
 				freeWithDamage(owner, damage)
 				provokePack(owner)
 			end
+			if isAimed and jetService:IsFlying(owner) then
+				badgeKeeper:Earn(owner, "Pilot")
+			end
 		end
 		if aiKaijuService then
 			aiKaijuService:RecordOwnerDamage(
@@ -813,6 +821,7 @@ local nestService = NestService.new({
 		local kaiju = kaijuService:GetKaijuPlayer()
 		economyService:AwardBioEnergy(kaiju, NestContract.Energy, "Food")
 		journeyService:Went(kaiju, "NestWoken", MapRoster.InPlay().id)
+		badgeKeeper:Earn(kaiju, "Nest")
 	end,
 	onBroken = function(attacker)
 		journeyService:Went(attacker, "NestBroken", MapRoster.InPlay().id)
@@ -921,8 +930,10 @@ local treasureService = TreasureService.new(roundService, {
 		else
 			broodService:GiveAlpha(kaijuService:GetKaijuPlayer())
 		end
+		badgeKeeper:Earn(kaijuService:GetKaijuPlayer(), "Treasure")
 	end,
 	onCommander = function(place, player)
+		badgeKeeper:Earn(player, "Treasure")
 		local prizes = TreasureRules.PrizesOf(place.id)
 		if prizes.weapon then
 			player:SetAttribute(WeaponContract.OwnedPrefix .. prizes.weapon, true)
@@ -1002,6 +1013,7 @@ climbService = ClimbService.new(climbRemote, roundService, combatService, {
 	onBomb = function(player, damage)
 		roundService:RecordKaijuDamage(player, damage)
 		economyService:AwardPoints(player, ClimbRules.BombPoints)
+		badgeKeeper:Earn(player, "Climber")
 		freeWithDamage(player, damage)
 		provokePack(player)
 		aiKaijuService:RecordPlayerDamage(player, damage, "Blaster")
@@ -1320,6 +1332,7 @@ roundService:SetHooks({
 				kaijuWon = winner == "Kaiju",
 				seconds = os.clock() - activeSince,
 			})
+			badgeKeeper:Finished(winner == "Kaiju", currentMap.id)
 		end
 		-- Nobody is waiting to come back, or for a new city, once it is over: the
 		-- camera is wanted for the last moments and the prompts for the deck.
@@ -1610,6 +1623,9 @@ local evolutionConnection = evolutionSelectRemote.OnServerEvent:Connect(function
 	if economyService:UnlockEvolution(player, payload.evolutionId) then
 		roundService:RecordFeat(player, "Evolutions")
 		evolve(payload.evolutionId)
+		if economyService:GetEvolutionLevel() >= #EconomyContract.EvolutionThresholds then
+			badgeKeeper:Earn(player, "Grown")
+		end
 	end
 end)
 
@@ -1641,6 +1657,7 @@ end)
 
 playtestService:Start()
 journeyService:Start()
+badgeKeeper:Start()
 worldService:Start()
 if not Config.World.LivingIsland then
 	for _, map in MapRoster.Order do
@@ -1748,6 +1765,10 @@ if RunService:IsStudio() then
 		StudioRam = function(player)
 			ramService:Try(player)
 		end,
+		-- They have played on another day, as far as their badges say.
+		StudioReturns = function(player)
+			roundService:Recognise(player)
+		end,
 		-- A mine 70 studs ahead of them, whichever side they are on.
 		StudioMine = function(player)
 			mineService:Try(player)
@@ -1804,6 +1825,7 @@ game:BindToClose(function()
 	roundService:Stop()
 	lobbyService:Stop()
 	atmosphereService:Stop()
+	badgeKeeper:Stop()
 	journeyService:Stop()
 	playtestService:Stop()
 end)

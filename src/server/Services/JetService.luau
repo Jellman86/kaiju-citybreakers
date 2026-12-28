@@ -448,6 +448,15 @@ function JetService:_wreck(jet: Jet, clear: CFrame)
 	task.delay(VehicleContract.WreckSeconds, jet.model.Destroy, jet.model)
 end
 
+function JetService:IsFlying(player: Player): boolean
+	for _, jet in self._jets do
+		if jet.pilot == player then
+			return true
+		end
+	end
+	return false
+end
+
 -- They are wanted somewhere else, and whoever asks for them takes them there.
 function JetService:ReleasePlayer(player: Player)
 	for _, jet in self._jets do

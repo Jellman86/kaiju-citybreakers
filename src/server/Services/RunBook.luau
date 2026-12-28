@@ -120,12 +120,17 @@ function RunBook:IsVeteran(id: number): boolean
 	return self._veterans[id] == true
 end
 
--- Somebody says they have been here before: nothing is kept between two visits, so there is
--- only their word for it, and all it does is to spare them the lessons. If nothing of the run
--- has been played yet it goes straight to the second round, which is the first with a surprise.
-function RunBook:Claim(id: number)
+-- They know how it goes, and are spared the lessons.
+function RunBook:Know(id: number)
 	self:Join(id)
 	self._veterans[id] = true
+end
+
+-- Somebody has been here before, by their badge (BadgeKeeper) or because they say so. If
+-- nothing of the run has been played yet it goes straight to the second round, which is the
+-- first with a surprise.
+function RunBook:Claim(id: number)
+	self:Know(id)
 	if self._done == 0 then
 		self._done = 1
 		for other in self._marks do

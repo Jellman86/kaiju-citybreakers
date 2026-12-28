@@ -279,6 +279,17 @@ function RoundService:ClaimPlayed(player: Player)
 	end
 end
 
+-- The same for somebody whose badge says so (BadgeKeeper), who may arrive at any time. The
+-- first round of the run is somebody's own if it is being played already.
+function RoundService:Recognise(player: Player)
+	if self._phase == "Active" or self:IsDrawn() then
+		self._run:Know(player.UserId)
+		self:_shareRun()
+	else
+		self:ClaimPlayed(player)
+	end
+end
+
 -- Only for trying a late round in Studio (RunTest).
 function RoundService:PretendRun(done: number)
 	self._run:Pretend(done)

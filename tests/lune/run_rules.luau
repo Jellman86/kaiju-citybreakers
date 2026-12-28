@@ -333,6 +333,15 @@ test("whoever has played on another day skips the first round of the run", funct
 	assert(book:GetDone() == done and book:IsVeteran(CY))
 end)
 
+test("whoever arrives while the first round is on does not take it from the others", function()
+	local book = Book.new()
+	book:Join(ANN)
+	book:Know(BO)
+	assert(book:IsVeteran(BO) and book:GetDone() == 0 and book:MarksOf(ANN) == "")
+	finish(book, { [ANN] = "Commander" }, "Commander")
+	assert(book:MarksOf(ANN) == "W" and book:MarksOf(BO) == "-")
+end)
+
 test("the champion's name has a star", function()
 	assert(Rules.Starred("Ann", true) == "★ Ann")
 	assert(Rules.Starred("Ann", nil) == "Ann" and Rules.Starred("Ann", false) == "Ann")
