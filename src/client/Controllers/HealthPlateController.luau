@@ -157,26 +157,30 @@ function HealthPlateController:_refresh()
 		for _, kind in KINDS do
 			for _, model in CollectionService:GetTagged(kind.tag) do
 				local health = model:GetAttribute(kind.health)
-				local most = model:GetAttribute(kind.most)
-				if not model:IsA("Model") or type(health) ~= "number" or type(most) ~= "number" then
+				if not model:IsA("Model") or type(health) ~= "number" then
 					continue
 				end
 				known[model] = true
 				local hurt = self:_isHurt(model, health, now)
+				local mine = isHuman
+					and kind.tag == VehicleContract.Tag
+					and model:GetAttribute(UnitContract.VehicleAttribute.Owner) == player.UserId
+				-- Which is nearly all there is, so nothing else is asked about it.
+				if health <= 0 or not (mine or hurt) then
+					continue
+				end
+				local most = model:GetAttribute(kind.most)
 				local id = model:GetAttribute(VehicleContract.Attribute.Id)
 					or model:GetAttribute(TurretContract.Attribute.Id)
 				local root = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 				if
-					health <= 0
+					type(most) ~= "number"
 					or not root
 					-- Whatever I am in has its bar at the bottom of the screen.
 					or (id ~= nil and (id == vehicle or id == mobility or id == gun))
 				then
 					continue
 				end
-				local mine = isHuman
-					and kind.tag == VehicleContract.Tag
-					and model:GetAttribute(UnitContract.VehicleAttribute.Owner) == player.UserId
 				local distance = (root.Position - eye).Magnitude
 				if (mine and distance < OWN_DISTANCE) or (hurt and distance < HURT_DISTANCE) then
 					seen[model] = true
