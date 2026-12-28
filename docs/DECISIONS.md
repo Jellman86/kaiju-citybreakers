@@ -1358,3 +1358,15 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Cost:** 277 parts against a limit of 450, six lights against eight, one of them with shadows (the pad's). It is a model of its own, `LobbyDressing`, that streams in after the deck, so the pad never waits for it. Nothing moves on the server. `tests/lune/lobby_dressing.luau` runs the real `LobbyDeck` and fails if anything is in the way to the pad, in a station, through a rail, or painted on other paint.
 - **Hypothesis:** a stranger walks about for a minute and still finds the pad at once. Measures: seconds from arriving to stepping on the pad (it must not go up), and whether a tester names anything on the deck without being asked.
 - **Seen in Studio on 28 December:** by day the deck reads as a place, the pad and its gate stay the brightest thing on it, and the control room sits well behind the gate. Taken out: the canvas over the gunship, which looked like a black box. Changed: the footprint is dull now (it shone like a puddle), and the windows are darker (they burnt out to white). **Not known:** the frame rate on a real phone.
+
+## 2026-12-28 — Three critics, one mark, and what was done about it
+
+- **Basis:** three separate critics in one night (two Claude Opus, one Claude Fable), none of whom was told what the others had said. Each read the rules and looked at pictures. The second and the third both gave **7.5 out of 10**; the first of the week had given 6.5. This is expert opinion from readers, not a playtest: **n = 0 players**.
+- **Decision, a finale for everybody.** LAST STAND and LAST MINUTE now come in every line-up, one city or several, a person's kaiju or the computer's.
+- **Decision, something to do sooner.** A new commander has something to shoot after 20 to 35 seconds. A new kaiju sees itself get up and roar before it has the controls.
+- **Decision, the next round is what happens if you do nothing.** Going back to the lobby takes a press. The next surprise is named on the results (`NEXT: LOW GRAVITY`), and is kept.
+- **Decision, a heart in the fist decides the round when it lands,** not when it comes off.
+- **Decision, the lobby is a place.** See the entry on the deck.
+- **Kept against their advice, because the owner asked for them:** the special places away from the cities, the vote for Total Destruction, and the HIDDEN / NOTICED / SPOTTED plate, which is the only thing that tells a kaiju that sneaking works.
+- **Not taken:** one button for a tap CHARGE and a held SPRINT (two actions on one button fail under a small thumb), and a camera cut in the middle of LAST STAND (it takes the controls away at the worst moment).
+- **What they say a 9 needs,** and nobody here can give it: ten rounds by children that somebody watches, and a frame rate read off a real iPad. The first ten sessions after version 37 are for that. Measures: whether a second round is started, how long the first smash and the first shot take, and what a child says out loud.
