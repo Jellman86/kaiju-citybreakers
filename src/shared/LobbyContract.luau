@@ -16,6 +16,18 @@ export type Choice = { map: string?, mode: string?, side: Side, kaiju: string?, 
 local LobbyContract = {}
 
 LobbyContract.FolderName = "CommandOverlook"
+-- The scenery on the deck, which is a model of its own (server/World/LobbyDressing).
+LobbyContract.DressingName = "LobbyDressing"
+-- What in it moves, on each client and only while that player is in the lobby: tags on
+-- what turns, what waves and what steams, and the attributes that say how.
+LobbyContract.Life = table.freeze({
+	Turns = "LobbyTurns",
+	Waves = "LobbyWaves",
+	Steam = "LobbySteam",
+	Rate = "Rate",
+	Phase = "Phase",
+	Swing = "Swing",
+})
 LobbyContract.PadTag = "PlayPad"
 LobbyContract.PadRadius = 10.4
 LobbyContract.ButtonTag = "TutorialButton"
