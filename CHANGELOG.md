@@ -117,7 +117,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Every gun upgrade is a new weapon.** Twelve new guns, each with its own model, sound and way of firing. The machine gun becomes twin guns, then flak guns whose shells burst among packs. The minigun becomes twin miniguns, then storm guns with spinning barrels that take a moment to get going. The cannon is now artillery: a field gun, a long cannon, then an auto cannon that fires more than a shell a second across half a city. Rocket pods become a rack and then a missile silo: hatches open, six missiles pop up cold, their motors light in the air and they come down on the kaiju. Barrels kick, magazines turn and big guns raise dust.
 - **Vehicles drive like vehicles.** A buggy slides wide in a hard bend and then grips, flies off a crest and lands, squats as it pulls away and rolls in corners. Tracks and wheels raise dust. Ramming a car at speed sends it flying. Driving nose first into a wall turns along it. A gunship pushed into a building climbs over it.
 - **The view swings in behind a buggy or helicopter** when nobody is looking about, and opens up with speed. On a controller R2 and L2 drive a buggy, and the control hints now say so.
-
 - **Breaking a weak spot puts the kaiju on the ground.** Hit the chest and it sits down hard; hit the back and it falls on its face. It roars, the ground shakes, and for 2.7 seconds it cannot move, attack or jump. It cannot be floored again for 12 seconds; a spot broken before then only makes it stagger, as before.
 - **A kaiju has to grow before it can hurt a city.** It starts too weak: city buildings, power stations and cores turn its blows away, and the cities' domes glow amber with TOO STRONG FOR YOU YET. Towns, their buildings and wild places feed it, and its first evolution opens every city. The goal card, map and markers lead it to a town first, and commanders are told while it is still small. The computer's kaiju plays by the same rule.
 - **A rest of 60 seconds after every evolution.** The meter says RESTING and counts down, and nothing fills it until then. Hitting a power station or core gives nothing towards evolving any more, so standing at one does not help; breaking a station still pays once. Pack energy still comes in all the time. Each evolution now counts from zero and takes 140, 240 and 380 energy.
@@ -149,7 +148,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **The game speaks eleven languages:** English, Spanish, Portuguese, French, German, Italian, Polish, Turkish, Indonesian, Japanese and Korean, following the player's Roblox language. The words are in `src/localization/strings.csv` and [docs/LOCALISATION.md](docs/LOCALISATION.md) says how to add to them. No native speaker has checked them yet.
 - Translations are often longer than the English. `LocaleFit` measures the translated words and makes them smaller where they would be cut off, on phones above all.
 - Every check now also runs the unit tests and compiles every script the way Roblox does (`scripts/check-tests.sh`). One test asks the guide, the tutorial and the briefing for everything they can say, and fails if any of it has no translation.
-
 - **Wider streets.** Avenues are 18% wider, side streets 32% and town streets 17%, and the blocks have moved apart to make room. Lanes, traffic, trees and lamps follow. The domes in The Deep have grown with their cities.
 - **The game runs more smoothly.** Buildings between the player and their view now vanish except for a ghost of their middle, where before every wall was drawn see-through, which was the most expensive thing on the screen. Distant vehicles, guns, packs and shield lights are updated less often, and parked vehicles not at all.
 - **The first minutes belong to building.** Until the kaiju has evolved, guns take only 30% of the damage from it and its pack.
@@ -157,244 +155,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **A lost city is a fresh start.** Every commander defending it gets 300 points (120 for the first city only before), and the limit of eight guns counts for each city.
 - **Upgrades cost less for the smaller guns:** 60 and 100 points for a machine gun, 90 and 150 for a minigun, 110 and 190 for a cannon, 150 and 250 for rockets (120 and 220 for all before).
 - **Total Destruction ends with a show.** The view circles the last city for 13 seconds as it comes down. Small cities are tougher there, what falls by itself gives the kaiju no energy, and the tutorial has a page about it.
-
-### Fixed
-
-- **A kaiju is heard at every step.** One footstep in three was silent when it ran or walked in the open.
-- **A kaiju's sounds get deeper as it grows.** All of them were as deep as they could be from the start, so growing changed nothing.
-- **A warning about you is no longer lost behind a siren.** Being grabbed, locked on to or called out used the city's siren, which stays quiet for five seconds after it has been heard. Sirens are for cities now, and there are other sounds for danger to you, bad news, a critical core, the last minute and LAST STAND!
-- Small sounds step back for a moment when something big happens, and no recording is heard twice in a row where there is another. A ram, a mine and a gun blowing up no longer sound like any other explosion.
-- **One stamp at a time across the screen.** LAST MINUTE! or a round's surprise could be drawn right over LAST STAND!, and LAST MINUTE! came and went unseen behind an evolution or over the choice of a new city. They now wait for each other.
-- Whoever dropped out of a round and came back to the lobby was told how it ended, with a card and a win or a loss in the run, as if they had played it. Now only if they take a city again.
-- **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.
-- After a round the kaiju's own player was offered to grab hold of the kaiju's back, on top of the results.
-- **You can see past your kaiju's back with a mouse again.** Antlers, spikes and plates in front of the sights fade while a computer player aims, as they already did for everybody else.
-- **Messages keep off each other.** RAM SPEED! and STEER! no longer lie on the news or, on a phone, on the goal; HANG ON AND SHOOT! and FREE! no longer cover a phone's health; a rampage's goal and ROAR no longer touch; and COMMANDER DOWN! and the news take turns.
-- When the kaiju runs from a city, the goal says to chase it at once, as the news does, instead of sending you back to your power station.
-- On The Moon the view stays with a commander who has been knocked far away until they come down.
-- A round that ends in the middle of the kaiju's evolution no longer leaves its player with a view that stands still, and watching a round no longer leaves the view narrower in the lobby.
-- Nobody is offered a taunt or a gun to build while they hang on the kaiju's back or fly through the air.
-- Less work every frame while a kaiju has no glow on its back yet.
-- Whoever drives a tank or gunship that a falling tower, a throw or a big attack wrecks is no longer hurt again by the same blow.
-- A big attack hit a commander on the kaiju's back twice. It throws them off, once.
-- **A falling tower lands for whoever knocked it down.** The kaiju hides most of the fall from its own player, so the far end now throws up a column of dust above its head and out to both sides, and the landing is felt in the view and in the hands.
-- **What the kaiju holds is gone when it falls or evolves.** The heart or the car of the computer's kaiju hung in the air over it while it lay on the ground, and could still be thrown afterwards.
-- **Only a kaiju that has won holds the heart up at the end.** One that ran out of time with a heart in its hand stood there as if it had won.
-- **A last-chance flight is fair.** Nothing else can hurt you or cost you the steering while you can still reach the kaiju's back. Going back to the lobby, being evacuated or the end of the round no longer knocks you out in mid-air. SAVED! only shows once you really have hold, a flight is never counted or paid twice, and a grab no longer cuts a ram flight short.
-- Under a dome on The Moon that has its power, thrown commanders steer, and rams throw, for the pull there is in it.
-- A thrown body could now and then keep a limp arm or leg after it stood up.
-- **The buttons after a round are big enough for a thumb on a phone.** On small screens they stand two by two beside the results, no words are cut off, and the D-pad walks through them. PLAY AGAIN gives you the side you just played.
-- **A kaiju who quits no longer wins anything by it.** They get no results card. In the first minute the round counts for nobody. After that whoever stayed has won, but sets no records.
-- **Whoever joins in the middle of a round** is told what is different about it and gets the extra points of HEAD START and THE BIG ONE. The meteor sky is no longer over people waiting in the lobby.
-- **METEOR SHOWER on The Moon** no longer drops rocks through the domes. They land just outside, where whoever is under the glass can see them.
-- In Total Destruction, a building that BOOM TOWN blew up could set off the next one until the whole city was gone.
-- **LOBBY after a round backs all the way out.** It put the results away but left a card asking for ONE MORE ROUND. That card now has NOT NOW too, and stays away until you play again or somebody else asks for a round.
-- **The two stands in the factory yard are the colour every hint calls them:** blue for units, yellow for vehicles. The new look had painted them yellow and orange.
-- On a phone the order switches are smaller and the news line keeps clear of the map and the sights. The button that swaps weapons shows the weapon you have, not always a rocket.
-- **A vote counts from the moment it is pressed,** only people who were asked count, a draw goes to whoever missed out last time, and the card says how the map was chosen. There is more time to choose.
-- Helicopters, hoppers and submarines fly nose first. They often flew backwards.
-- The kaiju's pack comes again when called: it could not find room to land round the bigger bodies.
-- **A commander who wriggled free could be put down inside a building.** The kaiju's fist is often in a wall downtown. They now come down in open air beside it.
-- A commander who was grabbed with the map, the settings or the tutorial open could not wriggle, because the open panel took the button. Those now close.
-- Skipping the opening shot with D-PAD UP or N also opened the map.
-- The star rocks of a METEOR SHOWER paid the kaiju energy, and built up its rampage, for buildings it never touched.
-- See-through buildings left grey boxes across the sky in front of a kaiju, and the tall downtown tower that breaks floor by floor did not go see-through at all.
-- Goal text telling a commander to get back to the city ran out of its card.
-- Words in the settings rows and other menus moved to the left after the first press and lost their first letters. They now stay where they were.
-- On a small phone the end of the settings panel was off the screen, and the card for a beaten commander lay under the goal card.
-- The tutorial said that beating a commander brings the kaiju closer to evolving. It heals it, gives it energy and makes its big attacks ready again.
-- **Bullets went straight through the kaiju's pack.** Those of gunships, flown or not, and of guns with a player at them. With a mouse, shots from over the shoulder also went past whatever young the crosshair was on. All of them hit now.
-- Trees and buildings between the camera and a kaiju fade over the whole distance the camera can be away, and the holes in a wall that is being seen through no longer hang in the air. A gun that fires right beside the camera no longer fills the screen with a pale ball.
-- **A leap lands where its ring says.** Roblox braked a kaiju in the air, harder on a slow device, so leaps came down up to 360 studs short and sometimes stopped dead. They now land within 20 studs, at 23 frames a second as at 60. The same goes for a kaiju thrown by a bomb.
-- **Looking up no longer launches Perigon into space.** Aiming at the sky sent it 640 studs high and far out of reach. A leap is now always along the ground, and the server finds the height itself.
-- **A gunship's bullets could not be seen by whoever flew it.** They were drawn as far as the pilot's own body, which sits in front of the gun. They are now bright, thick rounds that go where the sights are.
-- **Every kaiju stood about eight studs in the ground.** Its hips were lowered twice over. All four now stand on their feet.
-- On an iPad or a phone, messages in the middle could lie under the kaiju's goal cards or the small map.
-- A buggy that flew off a crest into a wall or cliff now falls along it. It hung there while the driver kept pushing, or snapped to the ground.
-- **A good shot at a glowing spot often did not count while the kaiju was attacking.** Players see it lunge and bend; the server had it standing upright. Of shots aimed right at the spot during an attack 28 in 51 counted before, 27 in 28 now.
-- **Some rides would not steer on a touch screen or a keyboard.** The vehicle stood still until the player got out and in again. It depended on how fast the seat arrived on their device.
-- Buildings that fell far from the player vanished. They now sink in dust and leave rubble.
-- **Tank shells went somewhere else than they looked like going.** The server flew them dead straight while players saw them drop. A shell now flies a shallow, fast arc to the exact point under the sights, bursts there and hurts what stands close by. Tanks do 34 a shot (26 before) and siege tanks 100 (80 before), and a direct hit from a siege tank slows the kaiju for a moment.
-- The red KAIJU label lay on top of a kaiju that was close and in plain view, and hid its weak spot. It now goes away then.
-- **On a controller, buggies, helicopters, tanks and gunships would not steer, and the jetpack only jumped.** Roblox's own walking controls took the left stick and Cross before the game could. The game now asks for them first while it needs them.
-- **A pilot sat on top of the helicopter.** Pilots of closed vehicles are inside and out of sight.
-- **Commanders were pushed about by something unseen around a walking kaiju,** up to 100 studs from it. A part of the kaiju's body was ten times its size on players' own devices. This was also in version 30.
-- A label at the edge of the screen could lie on top of the list of controls, or under the evolution cards.
-- On a touch screen the evolution cards covered the goal card, and on a phone the PACK button lay on the third card.
-- **The kaiju could not jump on any device.** Roblox does not lift a body that size, and on a touch screen its jump button did nothing. The kaiju has a jump of its own now (see Added), and SMASH has the place of the dead button.
-- On an iPad the kaiju's EVOLVE panel lay over the end of the bar along the top.
-- A gun could be upgraded, and so gain health, while the kaiju was hitting it, and could still be repaired after the round was over.
-- The gun sights stayed on screen while a commander was down.
-- With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.
-- The repair button lay over the top of FIRE on a small phone.
-- The shop said an attack sub can be flown.
-- **A good shot at the glowing spot of a walking kaiju could count as a plain hit,** because the kaiju had moved on by the time the server looked. The server now allows for that, by as much as the kaiju is moving. Standing still, the spot itself has to be hit.
-- **From the full review before version 30:**
-  - Leaving a battle and coming straight back gave a commander new points, stronger guns and no wait after being knocked down. They now get back what they left with, and any wait goes on.
-  - A changed client could drive a slow tank faster than any kaiju runs, by sending many small steps. The server now counts every one of them.
-  - Hand rockets and bomber strikes did not anger the kaiju's pack, and hand rockets never made the computer's kaiju turn on whoever fired them.
-  - The computer's kaiju could see, and shoot at, somebody behind a hill.
-  - Mineral Hide did nothing against rifles, and a smash did not get Skybreaker Pulse's double damage to vehicles.
-  - In a small game a repair, or Titan Fortress's own shield, gave back more than twice what it does in a full one.
-  - Free buggies, helicopters and submarines did not get the tougher armour that Azure Harbour and Lantern Bay promise.
-  - Somebody who asked to be the kaiju could be given a city they had picked in an earlier game, ahead of a player who wanted it now.
-  - One player in the lobby could keep everybody else waiting for a full minute before each round. Forty seconds is now the most.
-  - Dying in the last moments of a round put YOU ARE DOWN over the results.
-  - The kaiju was not told why its long-range attacks did nothing to a shielded core.
-  - From far away, Arc Power Plant's core was a grey cylinder and not its own landmark.
-  - In other languages: long Japanese text was far smaller than it had to be, a chooser title could go back to being cut off, and the letters could stop being fitted altogether. 208 translations were corrected.
-
-- **On a phone, the gold label for your next job could be missing** when the edge of the screen was full. It now comes in from the edge until there is room, and so does the one for the kaiju.
-- On a phone: the settings drawer ran off the bottom, a long ability name broke into two lines, BEAM covered the map, the pack's button did not say what it was for, prompts did not say they were buttons, and labels lay on the thumbstick.
-- **A round could be over about a minute after it began.** With one commander there is one core, the kaiju could reach it in about 40 seconds, and it broke in 24. Cores now start behind a shield and take more in small games. See Added.
-- **Commanders could snipe the kaiju for ever from out of its reach.** The computer's kaiju only noticed them within 95 studs. It now turns on whoever keeps hitting it from up to 370. See Added.
-- The computer's kaiju took every rifle or rocket hit for a hit on a glowing spot, and kept guarding spots nobody was aiming at.
-- Somebody who left in the middle of a round, or put the device down, could keep everybody else waiting for a kaiju that never moved.
-- A commander could come back from being knocked down right under the kaiju. They now return away from it.
-- Copy: the same gun had two names, "2 of yours is ready", a tutorial that promised a helicopter on the sea floor, button names in lower case in the middle of a sentence, and a briefing that said losing your own city loses the round.
-- **The first player into a new server waited about 28 seconds** under an empty sky while the land was built. Players now stand in the lobby within seconds and the maps are built behind it. A round waits only for a map somebody voted for, and the card says so.
-- **On touch and gamepad every spawn could face the wrong way.** Roblox's camera turned to a direction of its own just after ours was set. The view is now held for the first moments, so a kaiju starts out looking at its way out.
-- **From a review of The Deep:**
-  - If the draw had to be done again while The Deep was still being built, a round could start on the unfinished map.
-  - The rogue robot was put on the map of the round before, so changing map left it alone on the other one.
-  - The screw of a submarine swung round its tail instead of turning on its shaft.
-  - Aiming Maelgrim's whirlpool at open water put it in mid-water instead of on the sea bed, and it went on pulling after Maelgrim had fallen.
-  - Somebody in the lobby was flown to the other map for the end of a battle, and saw labels pointing 19 kilometres away.
-  - The map could raise errors when the round changed maps while it was still being drawn.
-- Labels pointing at places could slide under the goal card, the map and the units button. They now make way for them, and point up at a kaiju that towers over the view.
-- Somebody sitting in the lobby was flown to the last core when a battle ended. Only people who fought in it or were watching it are now.
-- The laser pointer's messages stayed on the screen in vehicles and in guns, where it cannot be used. The label for your units touched the edges of its box on a controller.
-- **From the second family playtest (version 27):**
-  - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.
-  - Steep cliffs could show daylight under their crust where two tiles of ground met, and the quarry's outer edge was a sheer drop where a mountain ran into it.
-  - The kaiju and players could walk off the island into the sea, or drop through the ground before it had loaded. The boundary follows the coast, streaming waits for the ground, and `FallGuard` puts back anything that still falls.
-  - A commander who was down could buy units, and the repair button stayed up. Both now need somebody standing.
-  - The kaiju could use the shops, prompts and guns of the commanders.
-  - Vehicles moved in steps when the frame rate dropped. The driver's own device now moves them every frame (`VehicleDrive`) and the server checks each step.
-  - Buggy wheels turn and steer, and parked and driven vehicles stand on the ground instead of in it.
-  - Upgrades happened but could not be seen. See Added.
-  - Walking onto the commanders' pad while the title card was still closing did nothing until the player stepped off and on again.
-  - Brontide's pulse no longer spends its lightning on empty parked vehicles.
-  - Progress bars came and went. Health, capture, fuel and charge now share one bar (`Bar`). A commander always sees their own health, or that of the vehicle or gun they are in. Your own units always show a bar, and anything else shows one for five seconds after it is hurt.
-  - Labels pointing at places covered each other, the sights and the buttons. `MarkerLayer` lays them all out together and shows at most six, or four on a phone.
-  - Building signs such as "TEMP FACTORY CAPTURE" and "CORE" could be read through walls, and Roblox's player list covered the settings button and the map.
-- **From a review before the family playtest:**
-  - The hand rocket said "Follows your sights" and never did. It now steers to the crosshair for as long as it flies.
-  - The vehicle station counted tanks still being built, or with somebody in them, as free. GET IN could then do nothing, or buy a second one without saying so. It now offers only what can be climbed into, and never spends points under a GET IN label.
-  - A gunship flown by hand could leave through the sea wall.
-  - Circle closes Settings and the map, and both say so. One panel opens at a time. The PlayStation touchpad opened Settings and at the same moment made Roblox highlight a random button. WATCH THE BATTLE had no controller button.
-  - D-pad down meant both "units: attack" and "repair core". Repair is now D-pad left.
-  - A smash, charge or thunderclap in the middle of Brontide's beam broke its pose and let it run. Nothing else starts until the beam is over.
-  - A commander who was down when their city fell saw a choice of new city that did nothing. It now works, and they come back there.
-  - When a round ended while a commander was down, two cameras fought over the view.
-  - The Overbeam upgrade reached 30% further than it was drawn.
-  - "Play as kaiju" in Settings needed two presses after a pad had changed it.
-  - Capture rings are redrawn 15 times a second instead of every frame.
-- Somebody who arrived during a round had to watch until it ended, up to seven minutes. Walking onto the commanders' pad now drops them into a city that the computer was running, with points for the time they missed, while there are fewer than four commanders.
-- With two or more players, walking onto a pad during the countdown did nothing until the round after. A player drawn as the kaiju who walks onto the commanders' pad now swaps with somebody, and a round nobody wanted to be the kaiju for changes when somebody does. The pads and the lobby card say what they will do.
-- The beam's burn marks hung in front of balconies as solid orange discs. They are smaller and see-through.
-- **From the first console playtest.** Missiles were bullets with smoke: they now launch, arc, steer after their target and can be dodged (`MissileFlight`). The kaiju's beam left the chest and ignored the sights: it now goes to the crosshair (`BeamAim`). Units and capture rings from one round could stay into the next.
-- Tanks could stop inside one another, because overtaking a parked tank drove through it. No step now takes a tank into another, and tanks that stopped too close shuffle apart. In Studio the closest pair went from 5.4 studs to 17.6 (a tank is 17 wide).
-- On a controller or a touch screen, Roblox's own camera took over in vehicles: it dropped to the seat, hid the sights behind the vehicle and turned by itself against the driver's steering. Every device now keeps the game's camera.
-- Parked vehicles in villages overlapped, and small villages had too many of them.
-- START NOW and Settings had no controller button, and the control hints stayed hidden after a panel was closed.
-- The glowing core of Central City showed flat slabs of light from the air. Brontide's back turned plain white in the sun and in the light of its own beam.
-- On a phone, the card before a round covered the pads it tells players to walk to, and prompts covered the crosshair.
-- The health bars and messages over a commander's own units never showed, because Roblox throws away a folder in PlayerGui when a character spawns.
-- A badly hurt tank stopped at the edge of its city instead of driving into the factory yard, so it was never repaired. A siege tank could turn back towards the kaiju just inside the distance that made it run away.
-- When a commander left, the computer could take over a city that another commander had moved into. A commander who moves into a city the computer runs now gets its factory.
-- The goal card never noticed Brontide's beam, told commanders to buy units when the factory had no room, told people in an unarmed vehicle to shoot, and could flip between two goals at the edge of a distance.
-- The repair button lay over Settings, the shop and the map. A core outside the round could go on glowing until the rest of the island had loaded. A touch player's kaiju could start zoomed in.
-- A round everybody had left kept running, a kaiju who left while characters were loading was replaced by the computer, and a core that fell in the last quarter of a second did not count.
-- The computer switched on guns and factories in cities that were not in the round, and did nothing for a city whose commander had left. It now defends the cities in play and takes over an abandoned one.
-- A commander could capture guns in somebody else's city, from the ground below a rooftop as well. Only the city's own commander can now, and has to be level with the gun.
-- Nothing could hurt the rogue robot. Smash, charge, beam, quake, the blaster and manned guns now do.
-- Evolutions that promise more damage to vehicles or buildings only changed one attack each. They now apply to every attack their card names.
-- Holding fire or climb stopped as soon as a finger or trigger moved. Clicks on a panel also fired the weapon behind it.
-- Forests, map markers and rotor sounds that were no longer needed were never cleaned up.
-- The computer's kaiju could search most of the island for a path to a place in deep water. A helicopter could leave the map.
-- The computer's kaiju ignored groups of tanks that were killing it, and could not catch one when it tried, because a tank reverses faster than it walked. Losing health quickly now draws it to the units shooting it. It runs straight at them, charges more often and no longer retreats from tanks that would only follow.
-- Damage from a tank nobody was driving was blamed on whichever tank its owner was driving. The kaiju now blames the tank that fired.
-- Weak spots lost their damage count at random, so breaking one took a different number of hits every time, and often never happened. The count sat in a table with weak keys, and Luau may drop an Instance from such a table while it is still in the world. The computer's kaiju kept its record of who had fired at it in the same kind of table. In Studio, both of Tecton's spots now break on the 14th hit, as the numbers say.
-- Tecton's chest target was centred behind its jaw, so about a third of well-aimed shots counted. It now covers the crack that shows below the jaw, and 14 of 15 did.
-- Some containers on the harbour quay hung in mid-air.
-- The factory marker on the map stood up to 300 studs from the factory. It now points at the place where you capture it.
-- Tanks spent most of a fight driving to a better corner. One that has a clear shot now stops and fires, moves off only when it is being hit, and pulls out round a parked tank instead of queueing behind it. In one Studio fight the first tank fired at its full rate until it was destroyed; before, one tank fired 8 shots in 40 seconds and another none.
-- Scouts flew straight over the kaiju to reach their place on its far side. They now follow the edge of a circle outside the range at which the computer's kaiju fires at them.
-- Brontide's arms had stopped moving when it attacked, because the animator looked for parts the rebuilt body no longer had. `KaijuPoser` replaces `SmashAnimator` and drives both kaiju's smash, charge, beam, quake and roar, for every player watching.
-- Guns could be built on top of a parked helicopter, and a refused spot gave no reason. The preview and the server now share `TurretPlacementRules`, and the preview says what is wrong.
-- Every minigun lay on its back with its barrels pointing at the ground, and its capture area stood on edge. Guns a commander built faced to one side. All four kinds now stand upright and face forward.
-- A gun in hand could not be put away from the keyboard, because Roblox keeps Escape for its own menu. `X`, right-click or the same number key now cancels, and a click places it instead of firing the blaster. Gamepads step through the guns with D-pad right.
-- Hopping on and off a gun gave a three-second shield every time. Only being blown out does now (`SafeDescent`).
-- Leaving a helicopter could put the pilot inside a wall.
-- The core repair button looked ready when the server would refuse it. It now says when to get closer, wait, or earn more points.
-- Mineral Hide did not reduce damage from tanks and helicopters as its card says. Tank shots fired by a commander now earn points and count toward their results, and destroying a tank gives the kaiju Bio-Energy.
-- Charge did nothing to the hero tower. Guns could be manned outside an active round. The gun perk and manual fire did not stack.
-- On a phone, off-screen markers slid under the Bio-Energy bar.
-- The crosshair was drawn 58 pixels below the point shots actually went to, on every device. It now shares the camera viewport's origin.
-- Touch and gamepad cameras started far too close to the kaiju, helicopter and vehicles, because the minimum zoom was set before the maximum and clamped. They now start at the same distance as mouse players.
-- On touch, the view from a manned gun hung from the moving muzzle and swung off-centre; it now sits on a fixed point above the gun.
-- Attack buttons no longer appear in the lobby, where they did nothing.
-- A lone player who picks Commander is told the computer plays the kaiju, instead of seeing a dice roll for their own name.
-
-### Changed
-
-- **Less work in a busy city.** Traffic, the small map, the rings round treasures, the far woods, the sights at a gun and the health bars no longer do again what is done already. Nothing looks different. Counted, not yet measured on a device.
-- **Something to shoot at in the first half minute.** Against the computer's kaiju, three small, slow young come for a commander in their first round. They cannot finish anybody off.
-- **A new kaiju is sooner at its first town.** It wakes facing the shortest way to one and nearer to the way out, and the card says how to sprint.
-- **The kaiju's own player sees it wake,** from in front, for up to three seconds. Any press skips it.
-- **ALL OR NOTHING!** In the last minute the kaiju's card sends nobody off to heal.
-- **Buttons when they are needed.** In a first round ROAR and PACK appear when there is a use for them, and TAUNT comes in the second.
-- **One far errand at a time.** A wild place wakes once the treasures are gone, or after two minutes.
-- **Small goals leave a fight alone.** None starts while the kaiju is in a city, nor in a first round.
-- The evolution dial keeps counting the energy up while the kaiju rests, because what it smashes then counts too. Once it can hold no more it says EVOLVE IN 12. The build tray names its guns, except on phones.
-- **A calmer first round.** Somebody new gets one thing after another. A commander has the factory, a tank and guns, the first of the kaiju's young, then a treasure, and only after that the wild places and supply crates. In their first minute there is one goal card, one marker with a name and no line across the screen, unless the kaiju is upon them. A new kaiju learns its buttons, evolves, and then hears about treasures.
-- **Fewer errands for everybody.** The goals FIND THE KAIJU and FLY TO A ROOFTOP are gone, and nobody is sent to a treasure or a wild place while the kaiju is on its way to their city.
-- **The goal card and the lines across the screen agree.** A kaiju that can evolve is told to evolve, not to smash a town first, and nobody on the way to a treasure is called back by another line.
-- **Clearer words.** The card names the button that evolves, small goals name the two attacks that are ready, a cable says that it has your leg, and the list of controls stands in the same order on every device.
-- **A lone kaiju's first round is easier, and the next ones get harder faster.** The computer's cities go on getting better guns and a little more room for units after minute four, sooner the more you have won. Losing makes it easier again by two steps.
-- **Core Feast says what it gives:** 800 health, not 400.
-- **Smoother on iPads and phones.** Cars, birds, fish, guns, tanks and the kaiju's pack move less often while they are behind the camera or far away, and signs, buttons and meters are only written when what they say changes. On the server, guns that nobody is near stop looking about, and units share one list of what there is to shoot at. Nothing looks or plays differently.
-- **Fairer numbers, from rounds played on paper.** Perigon's leap no longer breaks a power station in one landing and a core in two, and the four kaiju are closer to each other in strength. Playing alone, the computer's cities hit harder and its kaiju is tougher and quicker, and both change more with each round you win or lose. A kaiju has more health against several commanders and gets a little less back for each core. Rockets, siege tanks and better factories cost less. Nobody has played with these yet ([before and after](docs/DECISIONS.md)); `tools/balance/` holds the simulation.
-- **Less work for the device.** A server builds the island's road map in a small part of the time it took. Cars, birds, the kaiju's young, markers and buildings that are far off or out of sight are moved and checked less often.
-- **Kaiju are much stronger.** Twice the health of version 36, harder hits on guns and vehicles, and a third taller.
-- **Guns, tanks and aircraft hurt the kaiju less, and by their tier.** Each tier does about 1.8 times what the one below it does. A top gun is what a kaiju has to be afraid of, not a crowd of small ones.
-- **The missile silo reaches 780 studs,** the furthest of any gun.
-- **Perigon throws stars.** They hunt planes and helicopters. Its leap is on the jump button now, and a smash in the middle of one drops it straight down.
-- **Six young to a call instead of four,** and up to twelve at once, each a little weaker.
-- Cities are slightly bigger.
-- **Clearer screens, after a review by somebody new to them.** Text and panels are larger on a television. The world goes dark behind the results and the play menu. Lobby buttons are torn paint like the card they are on. A gun that costs too much is on a grey plate instead of a pale one. The evolve wheel shrinks once there is nothing left to evolve. The marker light no longer fills the screen of whoever flies up to it.
-- The kaiju's camera stands higher and looks over its shoulders, so that the city shows and not only its back.
-- Standing at a core and hitting it is the slow way to break it. Charges, specials, landings and thrown cars do more.
-- **The kaiju's pack goes for whoever hurts the kaiju,** from up to 840 studs away for a few seconds, and spreads out instead of all biting the same target.
-- **The goal card knows how far away you are.** A commander across the map while the core is being hit is told to get back to it, not to aim. A kaiju at a shielded core is told to smash buildings until the shield drops.
-- One word for one thing in every message: machine gun, glowing spots, pack, round, guard and attack.
-- **Sounds that fit what they play for.** Footsteps, roars, guns, rockets, crashes, thunder, buildings coming down, sirens and hatchlings use new recordings, started where the sound begins and evened out for loudness. Tecton has a roar of its own. Ground vehicles have an engine that revs with speed, bombs whistle as they fall, and birds can be heard leaving the trees.
-- **The lobby is somewhere to stay.** Nobody has to play. It is now one wide deck with seats, plants, viewing scopes and a big screen that shows the battle live. The two pads for the two sides are gone.
-- **Choosing a game takes three short steps** on the PLAY pad: vote for a map, then kaiju or commander, then which kaiju. Votes and names are shown while they come in. The kaiju is drawn from everybody who asked to be one, and whoever has waited longest goes first.
-- **Mountains look like mountains:** long ridges with passes and spurs instead of flat-topped blocks, with grey cliffs, dark rock on Storm Peak and snow only on the highest tops.
-- **A gunship can be shot down.** The kaiju can aim nearly straight up and down, and two direct hits from a beam or a rock destroy any aircraft. In return a gunship does 2.6 times the damage it did.
-- **The large cannon lobs a shell** in an arc that bursts over an area. Its barrel lifts to match.
-- **Tecton throws a barrage of rocks** where Brontide has a beam, and its quake is the second special move.
-- **Three guns in a city instead of six,** so a commander's own guns matter. Cities run by the computer start with better ones.
-- **More warning:** a city sees the kaiju from 640 studs and sounds an alarm when it is coming your way.
-- **Commanders aim over the shoulder** on every device. Holding L2, LT or the right mouse button moves the camera in, narrows the view and slows the stick.
-- **Buying means going there.** Units and weapons are sold at a console beside the factory and vehicles at a station next to it, instead of from a button anywhere on the island. The station puts the player straight into a vehicle, and one button gets them out.
-- **Controls shown are the controls in hand.** PlayStation, Xbox, keyboard and touch each see their own buttons and nothing else, with a D-pad diagram on controllers and larger text on a television. Attacks and vehicles use Roblox's Input Action System.
-- A fallen commander waits 15 seconds, and 5 more each time up to 30, instead of coming back at once.
-- The kaiju's beam has weight: it charges, kicks, scorches what it crosses and shakes the camera.
-- **Playing alone:** the round starts after 25 seconds or on START NOW, and the computer gets a little easier after each loss and a little harder after each win. A lone kaiju meets half-strength cities at first, which reach full strength after two and a half minutes, and heals slowly when nothing is hitting it. A lone commander gets a head start of up to 48 seconds. The numbers are provisional (`SoloTuning`).
-- **Plainer words:** every line a player reads was rewritten in short everyday English for about ages 9 to 15, with one name for each thing: core, factory, gun, unit, points, energy, glowing spots.
-- The bar at the top of the screen is now two gauges, for the cores and for the kaiju's health.
-- The kaiju starts facing a city that is in the round, and the core of a city that is not has stopped glowing.
-- **Balance:** a kaiju has 4,200 health and 800 more for each extra city (was 2,400 and 450), a weak spot breaks after 3.5% of it, and the computer's kaiju turns on tanks and guns that are hurting it more readily before it settles on a core.
-- **Playing the kaiju alone:** three cities instead of two, and computer-run cities field more tanks, count their scout separately, and do 1.35 times damage instead of 0.65.
-- Containers are modelled in Blender, with ribs, doors and lock bars, instead of being plain boxes.
-- Phone and iPad HUD: panels shrink on short screens (`HudScale`), the Bio-Energy bar and evolution cards move clear of the thumbs, helicopter buttons no longer overlap, the tactical map's side column keeps a readable width, and the core repair button only appears when there is something to repair. Checked in the Device Simulator (iPad 9th generation, Galaxy A06), not on a physical device.
-- `assets/ASSET_REGISTER.md` now lists every generated mesh and audio asset used by the living island.
-
-### Added
-
 - **A shield over every core until PREPARE turns into FIGHT,** 75 seconds in. A blue dome shows it, a clock counts it down for both sides, and it lights up and rings when a blow bounces off (`CoreShield`, `CoreShieldController`).
 - **Cores are tougher in small games:** one core feels 40% of each blow, two 60%, three 80% and four all of it. Cities run by the computer are unchanged.
 - **Commanders choose their city** in the lobby, from pictures of each one with what its core does for the team. Two who want the same city are drawn for it, and the other gets one of their own (`CityDraft`). A commander who is down can choose which of the standing cities to come back in.
@@ -511,12 +271,61 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - Mouse/reticle-aware Beam aiming shared by Brontide's eased head turn, mouth muzzle cue, and server-validated swept hit query.
 - Dedicated Brontide visual-head pivot so the skull, eyes, crown, and mouth can visibly track Beam aim without fighting the native avatar animator.
 
-### Fixed
-
-- Addressed all nine must-fix Opus 5.5 review findings, all four Gemini Neon follow-up findings, and live Studio defects: gated `CityCoreService:TryEvacuatePlayer` by `NeedsEvacuation`, round phase, cooldown, control release, and single reused `ForceField`; synchronized `TryEmergencyRepair` and rechargeable `AegisShield` (`Damaged` hits every `25s`) through `DestructionService:Repair` with damage-first event ordering; unlocked the desktop cursor when `NeedsEvacuation` is active (`CameraController`, `AimController`); rejected NaN/Inf and overflow-magnitude vectors via `MathValidation.NormalizeFiniteDirection` across `CombatService`, `TurretService`, `FactoryService`, and `TransportService`; enforced pilot tether (`36` studs), genuine-change AFK timer (`30s`), death/leave/round-end release, and pilot projectile credit (`1.35x` manual bonus); enforced single control mode server-side across rifle/tank/recon/heli/turret and disabled `ProximityPromptService` while seated/piloting to eliminate `E` prompt conflicts; added `DamageHitbox` collision group, defensive seat-hijack guard, `nil == nil` occupant release guards, deferred sit verification, alive/seated `_step` enforcement, separate `mobilityExit` rate-limit bucket, `FactoryService` driver release outside `Active`, safe raycast/parachute exit clearance, round-generation respawn guard, home-spawn respawns, and `VehicleDestroyed` Bio-Energy on `TransportService`; added `ModularChunk` collision group colliding with `Default` and `AttackQuery`, `ModularDestructibleContract` rooftop turret linkage, cascade generation/idempotency, and one-time tower Bio-Energy awards on `ModularDestructionService`; scaled Kaiju HP using the actual active city count; pruned per-player/death connections in `KaijuService`; restored `Lighting` properties in `AtmosphereService:Stop()`; and optimized `BuildController`, `MobilityVehicleController`, `TurretPilotController`, `EvacuationController` (in-place button updates), and `HudController` (assigned-city core readout).
-
 ### Changed
 
+- **Less work in a busy city.** Traffic, the small map, the rings round treasures, the far woods, the sights at a gun and the health bars no longer do again what is done already. Nothing looks different. Counted, not yet measured on a device.
+- **Something to shoot at in the first half minute.** Against the computer's kaiju, three small, slow young come for a commander in their first round. They cannot finish anybody off.
+- **A new kaiju is sooner at its first town.** It wakes facing the shortest way to one and nearer to the way out, and the card says how to sprint.
+- **The kaiju's own player sees it wake,** from in front, for up to three seconds. Any press skips it.
+- **ALL OR NOTHING!** In the last minute the kaiju's card sends nobody off to heal.
+- **Buttons when they are needed.** In a first round ROAR and PACK appear when there is a use for them, and TAUNT comes in the second.
+- **One far errand at a time.** A wild place wakes once the treasures are gone, or after two minutes.
+- **Small goals leave a fight alone.** None starts while the kaiju is in a city, nor in a first round.
+- The evolution dial keeps counting the energy up while the kaiju rests, because what it smashes then counts too. Once it can hold no more it says EVOLVE IN 12. The build tray names its guns, except on phones.
+- **A calmer first round.** Somebody new gets one thing after another. A commander has the factory, a tank and guns, the first of the kaiju's young, then a treasure, and only after that the wild places and supply crates. In their first minute there is one goal card, one marker with a name and no line across the screen, unless the kaiju is upon them. A new kaiju learns its buttons, evolves, and then hears about treasures.
+- **Fewer errands for everybody.** The goals FIND THE KAIJU and FLY TO A ROOFTOP are gone, and nobody is sent to a treasure or a wild place while the kaiju is on its way to their city.
+- **The goal card and the lines across the screen agree.** A kaiju that can evolve is told to evolve, not to smash a town first, and nobody on the way to a treasure is called back by another line.
+- **Clearer words.** The card names the button that evolves, small goals name the two attacks that are ready, a cable says that it has your leg, and the list of controls stands in the same order on every device.
+- **A lone kaiju's first round is easier, and the next ones get harder faster.** The computer's cities go on getting better guns and a little more room for units after minute four, sooner the more you have won. Losing makes it easier again by two steps.
+- **Core Feast says what it gives:** 800 health, not 400.
+- **Smoother on iPads and phones.** Cars, birds, fish, guns, tanks and the kaiju's pack move less often while they are behind the camera or far away, and signs, buttons and meters are only written when what they say changes. On the server, guns that nobody is near stop looking about, and units share one list of what there is to shoot at. Nothing looks or plays differently.
+- **Fairer numbers, from rounds played on paper.** Perigon's leap no longer breaks a power station in one landing and a core in two, and the four kaiju are closer to each other in strength. Playing alone, the computer's cities hit harder and its kaiju is tougher and quicker, and both change more with each round you win or lose. A kaiju has more health against several commanders and gets a little less back for each core. Rockets, siege tanks and better factories cost less. Nobody has played with these yet ([before and after](docs/DECISIONS.md)); `tools/balance/` holds the simulation.
+- **Less work for the device.** A server builds the island's road map in a small part of the time it took. Cars, birds, the kaiju's young, markers and buildings that are far off or out of sight are moved and checked less often.
+- **Kaiju are much stronger.** Twice the health of version 36, harder hits on guns and vehicles, and a third taller.
+- **Guns, tanks and aircraft hurt the kaiju less, and by their tier.** Each tier does about 1.8 times what the one below it does. A top gun is what a kaiju has to be afraid of, not a crowd of small ones.
+- **The missile silo reaches 780 studs,** the furthest of any gun.
+- **Perigon throws stars.** They hunt planes and helicopters. Its leap is on the jump button now, and a smash in the middle of one drops it straight down.
+- **Six young to a call instead of four,** and up to twelve at once, each a little weaker.
+- Cities are slightly bigger.
+- **Clearer screens, after a review by somebody new to them.** Text and panels are larger on a television. The world goes dark behind the results and the play menu. Lobby buttons are torn paint like the card they are on. A gun that costs too much is on a grey plate instead of a pale one. The evolve wheel shrinks once there is nothing left to evolve. The marker light no longer fills the screen of whoever flies up to it.
+- The kaiju's camera stands higher and looks over its shoulders, so that the city shows and not only its back.
+- Standing at a core and hitting it is the slow way to break it. Charges, specials, landings and thrown cars do more.
+- **The kaiju's pack goes for whoever hurts the kaiju,** from up to 840 studs away for a few seconds, and spreads out instead of all biting the same target.
+- **The goal card knows how far away you are.** A commander across the map while the core is being hit is told to get back to it, not to aim. A kaiju at a shielded core is told to smash buildings until the shield drops.
+- One word for one thing in every message: machine gun, glowing spots, pack, round, guard and attack.
+- **Sounds that fit what they play for.** Footsteps, roars, guns, rockets, crashes, thunder, buildings coming down, sirens and hatchlings use new recordings, started where the sound begins and evened out for loudness. Tecton has a roar of its own. Ground vehicles have an engine that revs with speed, bombs whistle as they fall, and birds can be heard leaving the trees.
+- **The lobby is somewhere to stay.** Nobody has to play. It is now one wide deck with seats, plants, viewing scopes and a big screen that shows the battle live. The two pads for the two sides are gone.
+- **Choosing a game takes three short steps** on the PLAY pad: vote for a map, then kaiju or commander, then which kaiju. Votes and names are shown while they come in. The kaiju is drawn from everybody who asked to be one, and whoever has waited longest goes first.
+- **Mountains look like mountains:** long ridges with passes and spurs instead of flat-topped blocks, with grey cliffs, dark rock on Storm Peak and snow only on the highest tops.
+- **A gunship can be shot down.** The kaiju can aim nearly straight up and down, and two direct hits from a beam or a rock destroy any aircraft. In return a gunship does 2.6 times the damage it did.
+- **The large cannon lobs a shell** in an arc that bursts over an area. Its barrel lifts to match.
+- **Tecton throws a barrage of rocks** where Brontide has a beam, and its quake is the second special move.
+- **Three guns in a city instead of six,** so a commander's own guns matter. Cities run by the computer start with better ones.
+- **More warning:** a city sees the kaiju from 640 studs and sounds an alarm when it is coming your way.
+- **Commanders aim over the shoulder** on every device. Holding L2, LT or the right mouse button moves the camera in, narrows the view and slows the stick.
+- **Buying means going there.** Units and weapons are sold at a console beside the factory and vehicles at a station next to it, instead of from a button anywhere on the island. The station puts the player straight into a vehicle, and one button gets them out.
+- **Controls shown are the controls in hand.** PlayStation, Xbox, keyboard and touch each see their own buttons and nothing else, with a D-pad diagram on controllers and larger text on a television. Attacks and vehicles use Roblox's Input Action System.
+- A fallen commander waits 15 seconds, and 5 more each time up to 30, instead of coming back at once.
+- The kaiju's beam has weight: it charges, kicks, scorches what it crosses and shakes the camera.
+- **Playing alone:** the round starts after 25 seconds or on START NOW, and the computer gets a little easier after each loss and a little harder after each win. A lone kaiju meets half-strength cities at first, which reach full strength after two and a half minutes, and heals slowly when nothing is hitting it. A lone commander gets a head start of up to 48 seconds. The numbers are provisional (`SoloTuning`).
+- **Plainer words:** every line a player reads was rewritten in short everyday English for about ages 9 to 15, with one name for each thing: core, factory, gun, unit, points, energy, glowing spots.
+- The bar at the top of the screen is now two gauges, for the cores and for the kaiju's health.
+- The kaiju starts facing a city that is in the round, and the core of a city that is not has stopped glowing.
+- **Balance:** a kaiju has 4,200 health and 800 more for each extra city (was 2,400 and 450), a weak spot breaks after 3.5% of it, and the computer's kaiju turns on tanks and guns that are hurting it more readily before it settles on a core.
+- **Playing the kaiju alone:** three cities instead of two, and computer-run cities field more tanks, count their scout separately, and do 1.35 times damage instead of 0.65.
+- Containers are modelled in Blender, with ribs, doors and lock bars, instead of being plain boxes.
+- Phone and iPad HUD: panels shrink on short screens (`HudScale`), the Bio-Energy bar and evolution cards move clear of the thumbs, helicopter buttons no longer overlap, the tactical map's side column keeps a readable width, and the core repair button only appears when there is something to repair. Checked in the Device Simulator (iPad 9th generation, Galaxy A06), not on a physical device.
+- `assets/ASSET_REGISTER.md` now lists every generated mesh and audio asset used by the living island.
 - Realigned `README.md`, `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/RESEARCH.md`, `docs/DECISIONS.md`, `docs/TECHNICAL_DESIGN.md`, `docs/TURRET_SYSTEM.md`, `docs/FACTORY_OBJECTIVES.md`, `docs/DESTRUCTION_SYSTEM.md`, and `docs/MIXED_SCALE_PLAYERS.md` around the asymmetric 1-Kaiju vs. 3–4 City Commanders design, consumer iPad hardware baseline, manual rooftop turret placement, vehicle-essential scale, and Opus 5.5 review refinements (including the formal `PROJECT_STANDARDS.md` exception record and mandatory `M0` `H9` gate).
 - Desktop aiming now uses a stable shoulder reticle just right of screen centre, and Brontide Smash and Charge consume the same server-validated reticle direction as the human blaster and Beam.
 - The first reinforcement factory now begins neutral and dormant; verified human capture starts bounded allied production.
@@ -547,6 +356,185 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **The way out of the moon's crater is marked where it is.** The marker stood deep in the rock and its arrow pointed off the side of the screen.
+- **SMASH THE OUTPOST! is ticked off for smashing it**, no longer for getting there.
+- **On a tablet the goal card no longer touches the kaiju's health plate**, and a tip's torn ends no longer slide under it.
+- **A kaiju is heard at every step.** One footstep in three was silent when it ran or walked in the open.
+- **A kaiju's sounds get deeper as it grows.** All of them were as deep as they could be from the start, so growing changed nothing.
+- **A warning about you is no longer lost behind a siren.** Being grabbed, locked on to or called out used the city's siren, which stays quiet for five seconds after it has been heard. Sirens are for cities now, and there are other sounds for danger to you, bad news, a critical core, the last minute and LAST STAND!
+- Small sounds step back for a moment when something big happens, and no recording is heard twice in a row where there is another. A ram, a mine and a gun blowing up no longer sound like any other explosion.
+- **One stamp at a time across the screen.** LAST MINUTE! or a round's surprise could be drawn right over LAST STAND!, and LAST MINUTE! came and went unseen behind an evolution or over the choice of a new city. They now wait for each other.
+- Whoever dropped out of a round and came back to the lobby was told how it ended, with a card and a win or a loss in the run, as if they had played it. Now only if they take a city again.
+- **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.
+- After a round the kaiju's own player was offered to grab hold of the kaiju's back, on top of the results.
+- **You can see past your kaiju's back with a mouse again.** Antlers, spikes and plates in front of the sights fade while a computer player aims, as they already did for everybody else.
+- **Messages keep off each other.** RAM SPEED! and STEER! no longer lie on the news or, on a phone, on the goal; HANG ON AND SHOOT! and FREE! no longer cover a phone's health; a rampage's goal and ROAR no longer touch; and COMMANDER DOWN! and the news take turns.
+- When the kaiju runs from a city, the goal says to chase it at once, as the news does, instead of sending you back to your power station.
+- On The Moon the view stays with a commander who has been knocked far away until they come down.
+- A round that ends in the middle of the kaiju's evolution no longer leaves its player with a view that stands still, and watching a round no longer leaves the view narrower in the lobby.
+- Nobody is offered a taunt or a gun to build while they hang on the kaiju's back or fly through the air.
+- Less work every frame while a kaiju has no glow on its back yet.
+- Whoever drives a tank or gunship that a falling tower, a throw or a big attack wrecks is no longer hurt again by the same blow.
+- A big attack hit a commander on the kaiju's back twice. It throws them off, once.
+- **A falling tower lands for whoever knocked it down.** The kaiju hides most of the fall from its own player, so the far end now throws up a column of dust above its head and out to both sides, and the landing is felt in the view and in the hands.
+- **What the kaiju holds is gone when it falls or evolves.** The heart or the car of the computer's kaiju hung in the air over it while it lay on the ground, and could still be thrown afterwards.
+- **Only a kaiju that has won holds the heart up at the end.** One that ran out of time with a heart in its hand stood there as if it had won.
+- **A last-chance flight is fair.** Nothing else can hurt you or cost you the steering while you can still reach the kaiju's back. Going back to the lobby, being evacuated or the end of the round no longer knocks you out in mid-air. SAVED! only shows once you really have hold, a flight is never counted or paid twice, and a grab no longer cuts a ram flight short.
+- Under a dome on The Moon that has its power, thrown commanders steer, and rams throw, for the pull there is in it.
+- A thrown body could now and then keep a limp arm or leg after it stood up.
+- **The buttons after a round are big enough for a thumb on a phone.** On small screens they stand two by two beside the results, no words are cut off, and the D-pad walks through them. PLAY AGAIN gives you the side you just played.
+- **A kaiju who quits no longer wins anything by it.** They get no results card. In the first minute the round counts for nobody. After that whoever stayed has won, but sets no records.
+- **Whoever joins in the middle of a round** is told what is different about it and gets the extra points of HEAD START and THE BIG ONE. The meteor sky is no longer over people waiting in the lobby.
+- **METEOR SHOWER on The Moon** no longer drops rocks through the domes. They land just outside, where whoever is under the glass can see them.
+- In Total Destruction, a building that BOOM TOWN blew up could set off the next one until the whole city was gone.
+- **LOBBY after a round backs all the way out.** It put the results away but left a card asking for ONE MORE ROUND. That card now has NOT NOW too, and stays away until you play again or somebody else asks for a round.
+- **The two stands in the factory yard are the colour every hint calls them:** blue for units, yellow for vehicles. The new look had painted them yellow and orange.
+- On a phone the order switches are smaller and the news line keeps clear of the map and the sights. The button that swaps weapons shows the weapon you have, not always a rocket.
+- **A vote counts from the moment it is pressed,** only people who were asked count, a draw goes to whoever missed out last time, and the card says how the map was chosen. There is more time to choose.
+- Helicopters, hoppers and submarines fly nose first. They often flew backwards.
+- The kaiju's pack comes again when called: it could not find room to land round the bigger bodies.
+- **A commander who wriggled free could be put down inside a building.** The kaiju's fist is often in a wall downtown. They now come down in open air beside it.
+- A commander who was grabbed with the map, the settings or the tutorial open could not wriggle, because the open panel took the button. Those now close.
+- Skipping the opening shot with D-PAD UP or N also opened the map.
+- The star rocks of a METEOR SHOWER paid the kaiju energy, and built up its rampage, for buildings it never touched.
+- See-through buildings left grey boxes across the sky in front of a kaiju, and the tall downtown tower that breaks floor by floor did not go see-through at all.
+- Goal text telling a commander to get back to the city ran out of its card.
+- Words in the settings rows and other menus moved to the left after the first press and lost their first letters. They now stay where they were.
+- On a small phone the end of the settings panel was off the screen, and the card for a beaten commander lay under the goal card.
+- The tutorial said that beating a commander brings the kaiju closer to evolving. It heals it, gives it energy and makes its big attacks ready again.
+- **Bullets went straight through the kaiju's pack.** Those of gunships, flown or not, and of guns with a player at them. With a mouse, shots from over the shoulder also went past whatever young the crosshair was on. All of them hit now.
+- Trees and buildings between the camera and a kaiju fade over the whole distance the camera can be away, and the holes in a wall that is being seen through no longer hang in the air. A gun that fires right beside the camera no longer fills the screen with a pale ball.
+- **A leap lands where its ring says.** Roblox braked a kaiju in the air, harder on a slow device, so leaps came down up to 360 studs short and sometimes stopped dead. They now land within 20 studs, at 23 frames a second as at 60. The same goes for a kaiju thrown by a bomb.
+- **Looking up no longer launches Perigon into space.** Aiming at the sky sent it 640 studs high and far out of reach. A leap is now always along the ground, and the server finds the height itself.
+- **A gunship's bullets could not be seen by whoever flew it.** They were drawn as far as the pilot's own body, which sits in front of the gun. They are now bright, thick rounds that go where the sights are.
+- **Every kaiju stood about eight studs in the ground.** Its hips were lowered twice over. All four now stand on their feet.
+- On an iPad or a phone, messages in the middle could lie under the kaiju's goal cards or the small map.
+- A buggy that flew off a crest into a wall or cliff now falls along it. It hung there while the driver kept pushing, or snapped to the ground.
+- **A good shot at a glowing spot often did not count while the kaiju was attacking.** Players see it lunge and bend; the server had it standing upright. Of shots aimed right at the spot during an attack 28 in 51 counted before, 27 in 28 now.
+- **Some rides would not steer on a touch screen or a keyboard.** The vehicle stood still until the player got out and in again. It depended on how fast the seat arrived on their device.
+- Buildings that fell far from the player vanished. They now sink in dust and leave rubble.
+- **Tank shells went somewhere else than they looked like going.** The server flew them dead straight while players saw them drop. A shell now flies a shallow, fast arc to the exact point under the sights, bursts there and hurts what stands close by. Tanks do 34 a shot (26 before) and siege tanks 100 (80 before), and a direct hit from a siege tank slows the kaiju for a moment.
+- The red KAIJU label lay on top of a kaiju that was close and in plain view, and hid its weak spot. It now goes away then.
+- **On a controller, buggies, helicopters, tanks and gunships would not steer, and the jetpack only jumped.** Roblox's own walking controls took the left stick and Cross before the game could. The game now asks for them first while it needs them.
+- **A pilot sat on top of the helicopter.** Pilots of closed vehicles are inside and out of sight.
+- **Commanders were pushed about by something unseen around a walking kaiju,** up to 100 studs from it. A part of the kaiju's body was ten times its size on players' own devices. This was also in version 30.
+- A label at the edge of the screen could lie on top of the list of controls, or under the evolution cards.
+- On a touch screen the evolution cards covered the goal card, and on a phone the PACK button lay on the third card.
+- **The kaiju could not jump on any device.** Roblox does not lift a body that size, and on a touch screen its jump button did nothing. The kaiju has a jump of its own now (see Added), and SMASH has the place of the dead button.
+- On an iPad the kaiju's EVOLVE panel lay over the end of the bar along the top.
+- A gun could be upgraded, and so gain health, while the kaiju was hitting it, and could still be repaired after the round was over.
+- The gun sights stayed on screen while a commander was down.
+- With a keyboard, the left and right arrow keys turned the camera and did not move the choice in the play menu or turn the page in the tutorial.
+- The repair button lay over the top of FIRE on a small phone.
+- The shop said an attack sub can be flown.
+- **A good shot at the glowing spot of a walking kaiju could count as a plain hit,** because the kaiju had moved on by the time the server looked. The server now allows for that, by as much as the kaiju is moving. Standing still, the spot itself has to be hit.
+- **From the full review before version 30:**
+  - Leaving a battle and coming straight back gave a commander new points, stronger guns and no wait after being knocked down. They now get back what they left with, and any wait goes on.
+  - A changed client could drive a slow tank faster than any kaiju runs, by sending many small steps. The server now counts every one of them.
+  - Hand rockets and bomber strikes did not anger the kaiju's pack, and hand rockets never made the computer's kaiju turn on whoever fired them.
+  - The computer's kaiju could see, and shoot at, somebody behind a hill.
+  - Mineral Hide did nothing against rifles, and a smash did not get Skybreaker Pulse's double damage to vehicles.
+  - In a small game a repair, or Titan Fortress's own shield, gave back more than twice what it does in a full one.
+  - Free buggies, helicopters and submarines did not get the tougher armour that Azure Harbour and Lantern Bay promise.
+  - Somebody who asked to be the kaiju could be given a city they had picked in an earlier game, ahead of a player who wanted it now.
+  - One player in the lobby could keep everybody else waiting for a full minute before each round. Forty seconds is now the most.
+  - Dying in the last moments of a round put YOU ARE DOWN over the results.
+  - The kaiju was not told why its long-range attacks did nothing to a shielded core.
+  - From far away, Arc Power Plant's core was a grey cylinder and not its own landmark.
+  - In other languages: long Japanese text was far smaller than it had to be, a chooser title could go back to being cut off, and the letters could stop being fitted altogether. 208 translations were corrected.
+- **On a phone, the gold label for your next job could be missing** when the edge of the screen was full. It now comes in from the edge until there is room, and so does the one for the kaiju.
+- On a phone: the settings drawer ran off the bottom, a long ability name broke into two lines, BEAM covered the map, the pack's button did not say what it was for, prompts did not say they were buttons, and labels lay on the thumbstick.
+- **A round could be over about a minute after it began.** With one commander there is one core, the kaiju could reach it in about 40 seconds, and it broke in 24. Cores now start behind a shield and take more in small games. See Added.
+- **Commanders could snipe the kaiju for ever from out of its reach.** The computer's kaiju only noticed them within 95 studs. It now turns on whoever keeps hitting it from up to 370. See Added.
+- The computer's kaiju took every rifle or rocket hit for a hit on a glowing spot, and kept guarding spots nobody was aiming at.
+- Somebody who left in the middle of a round, or put the device down, could keep everybody else waiting for a kaiju that never moved.
+- A commander could come back from being knocked down right under the kaiju. They now return away from it.
+- Copy: the same gun had two names, "2 of yours is ready", a tutorial that promised a helicopter on the sea floor, button names in lower case in the middle of a sentence, and a briefing that said losing your own city loses the round.
+- **The first player into a new server waited about 28 seconds** under an empty sky while the land was built. Players now stand in the lobby within seconds and the maps are built behind it. A round waits only for a map somebody voted for, and the card says so.
+- **On touch and gamepad every spawn could face the wrong way.** Roblox's camera turned to a direction of its own just after ours was set. The view is now held for the first moments, so a kaiju starts out looking at its way out.
+- **From a review of The Deep:**
+  - If the draw had to be done again while The Deep was still being built, a round could start on the unfinished map.
+  - The rogue robot was put on the map of the round before, so changing map left it alone on the other one.
+  - The screw of a submarine swung round its tail instead of turning on its shaft.
+  - Aiming Maelgrim's whirlpool at open water put it in mid-water instead of on the sea bed, and it went on pulling after Maelgrim had fallen.
+  - Somebody in the lobby was flown to the other map for the end of a battle, and saw labels pointing 19 kilometres away.
+  - The map could raise errors when the round changed maps while it was still being drawn.
+- Labels pointing at places could slide under the goal card, the map and the units button. They now make way for them, and point up at a kaiju that towers over the view.
+- Somebody sitting in the lobby was flown to the last core when a battle ended. Only people who fought in it or were watching it are now.
+- The laser pointer's messages stayed on the screen in vehicles and in guns, where it cannot be used. The label for your units touched the edges of its box on a controller.
+- **From the second family playtest (version 27):**
+  - The cargo ship in Azure Harbour lay on the beach: the quay was laid out facing inland.
+  - Steep cliffs could show daylight under their crust where two tiles of ground met, and the quarry's outer edge was a sheer drop where a mountain ran into it.
+  - The kaiju and players could walk off the island into the sea, or drop through the ground before it had loaded. The boundary follows the coast, streaming waits for the ground, and `FallGuard` puts back anything that still falls.
+  - A commander who was down could buy units, and the repair button stayed up. Both now need somebody standing.
+  - The kaiju could use the shops, prompts and guns of the commanders.
+  - Vehicles moved in steps when the frame rate dropped. The driver's own device now moves them every frame (`VehicleDrive`) and the server checks each step.
+  - Buggy wheels turn and steer, and parked and driven vehicles stand on the ground instead of in it.
+  - Upgrades happened but could not be seen. See Added.
+  - Walking onto the commanders' pad while the title card was still closing did nothing until the player stepped off and on again.
+  - Brontide's pulse no longer spends its lightning on empty parked vehicles.
+  - Progress bars came and went. Health, capture, fuel and charge now share one bar (`Bar`). A commander always sees their own health, or that of the vehicle or gun they are in. Your own units always show a bar, and anything else shows one for five seconds after it is hurt.
+  - Labels pointing at places covered each other, the sights and the buttons. `MarkerLayer` lays them all out together and shows at most six, or four on a phone.
+  - Building signs such as "TEMP FACTORY CAPTURE" and "CORE" could be read through walls, and Roblox's player list covered the settings button and the map.
+- **From a review before the family playtest:**
+  - The hand rocket said "Follows your sights" and never did. It now steers to the crosshair for as long as it flies.
+  - The vehicle station counted tanks still being built, or with somebody in them, as free. GET IN could then do nothing, or buy a second one without saying so. It now offers only what can be climbed into, and never spends points under a GET IN label.
+  - A gunship flown by hand could leave through the sea wall.
+  - Circle closes Settings and the map, and both say so. One panel opens at a time. The PlayStation touchpad opened Settings and at the same moment made Roblox highlight a random button. WATCH THE BATTLE had no controller button.
+  - D-pad down meant both "units: attack" and "repair core". Repair is now D-pad left.
+  - A smash, charge or thunderclap in the middle of Brontide's beam broke its pose and let it run. Nothing else starts until the beam is over.
+  - A commander who was down when their city fell saw a choice of new city that did nothing. It now works, and they come back there.
+  - When a round ended while a commander was down, two cameras fought over the view.
+  - The Overbeam upgrade reached 30% further than it was drawn.
+  - "Play as kaiju" in Settings needed two presses after a pad had changed it.
+  - Capture rings are redrawn 15 times a second instead of every frame.
+- Somebody who arrived during a round had to watch until it ended, up to seven minutes. Walking onto the commanders' pad now drops them into a city that the computer was running, with points for the time they missed, while there are fewer than four commanders.
+- With two or more players, walking onto a pad during the countdown did nothing until the round after. A player drawn as the kaiju who walks onto the commanders' pad now swaps with somebody, and a round nobody wanted to be the kaiju for changes when somebody does. The pads and the lobby card say what they will do.
+- The beam's burn marks hung in front of balconies as solid orange discs. They are smaller and see-through.
+- **From the first console playtest.** Missiles were bullets with smoke: they now launch, arc, steer after their target and can be dodged (`MissileFlight`). The kaiju's beam left the chest and ignored the sights: it now goes to the crosshair (`BeamAim`). Units and capture rings from one round could stay into the next.
+- Tanks could stop inside one another, because overtaking a parked tank drove through it. No step now takes a tank into another, and tanks that stopped too close shuffle apart. In Studio the closest pair went from 5.4 studs to 17.6 (a tank is 17 wide).
+- On a controller or a touch screen, Roblox's own camera took over in vehicles: it dropped to the seat, hid the sights behind the vehicle and turned by itself against the driver's steering. Every device now keeps the game's camera.
+- Parked vehicles in villages overlapped, and small villages had too many of them.
+- START NOW and Settings had no controller button, and the control hints stayed hidden after a panel was closed.
+- The glowing core of Central City showed flat slabs of light from the air. Brontide's back turned plain white in the sun and in the light of its own beam.
+- On a phone, the card before a round covered the pads it tells players to walk to, and prompts covered the crosshair.
+- The health bars and messages over a commander's own units never showed, because Roblox throws away a folder in PlayerGui when a character spawns.
+- A badly hurt tank stopped at the edge of its city instead of driving into the factory yard, so it was never repaired. A siege tank could turn back towards the kaiju just inside the distance that made it run away.
+- When a commander left, the computer could take over a city that another commander had moved into. A commander who moves into a city the computer runs now gets its factory.
+- The goal card never noticed Brontide's beam, told commanders to buy units when the factory had no room, told people in an unarmed vehicle to shoot, and could flip between two goals at the edge of a distance.
+- The repair button lay over Settings, the shop and the map. A core outside the round could go on glowing until the rest of the island had loaded. A touch player's kaiju could start zoomed in.
+- A round everybody had left kept running, a kaiju who left while characters were loading was replaced by the computer, and a core that fell in the last quarter of a second did not count.
+- The computer switched on guns and factories in cities that were not in the round, and did nothing for a city whose commander had left. It now defends the cities in play and takes over an abandoned one.
+- A commander could capture guns in somebody else's city, from the ground below a rooftop as well. Only the city's own commander can now, and has to be level with the gun.
+- Nothing could hurt the rogue robot. Smash, charge, beam, quake, the blaster and manned guns now do.
+- Evolutions that promise more damage to vehicles or buildings only changed one attack each. They now apply to every attack their card names.
+- Holding fire or climb stopped as soon as a finger or trigger moved. Clicks on a panel also fired the weapon behind it.
+- Forests, map markers and rotor sounds that were no longer needed were never cleaned up.
+- The computer's kaiju could search most of the island for a path to a place in deep water. A helicopter could leave the map.
+- The computer's kaiju ignored groups of tanks that were killing it, and could not catch one when it tried, because a tank reverses faster than it walked. Losing health quickly now draws it to the units shooting it. It runs straight at them, charges more often and no longer retreats from tanks that would only follow.
+- Damage from a tank nobody was driving was blamed on whichever tank its owner was driving. The kaiju now blames the tank that fired.
+- Weak spots lost their damage count at random, so breaking one took a different number of hits every time, and often never happened. The count sat in a table with weak keys, and Luau may drop an Instance from such a table while it is still in the world. The computer's kaiju kept its record of who had fired at it in the same kind of table. In Studio, both of Tecton's spots now break on the 14th hit, as the numbers say.
+- Tecton's chest target was centred behind its jaw, so about a third of well-aimed shots counted. It now covers the crack that shows below the jaw, and 14 of 15 did.
+- Some containers on the harbour quay hung in mid-air.
+- The factory marker on the map stood up to 300 studs from the factory. It now points at the place where you capture it.
+- Tanks spent most of a fight driving to a better corner. One that has a clear shot now stops and fires, moves off only when it is being hit, and pulls out round a parked tank instead of queueing behind it. In one Studio fight the first tank fired at its full rate until it was destroyed; before, one tank fired 8 shots in 40 seconds and another none.
+- Scouts flew straight over the kaiju to reach their place on its far side. They now follow the edge of a circle outside the range at which the computer's kaiju fires at them.
+- Brontide's arms had stopped moving when it attacked, because the animator looked for parts the rebuilt body no longer had. `KaijuPoser` replaces `SmashAnimator` and drives both kaiju's smash, charge, beam, quake and roar, for every player watching.
+- Guns could be built on top of a parked helicopter, and a refused spot gave no reason. The preview and the server now share `TurretPlacementRules`, and the preview says what is wrong.
+- Every minigun lay on its back with its barrels pointing at the ground, and its capture area stood on edge. Guns a commander built faced to one side. All four kinds now stand upright and face forward.
+- A gun in hand could not be put away from the keyboard, because Roblox keeps Escape for its own menu. `X`, right-click or the same number key now cancels, and a click places it instead of firing the blaster. Gamepads step through the guns with D-pad right.
+- Hopping on and off a gun gave a three-second shield every time. Only being blown out does now (`SafeDescent`).
+- Leaving a helicopter could put the pilot inside a wall.
+- The core repair button looked ready when the server would refuse it. It now says when to get closer, wait, or earn more points.
+- Mineral Hide did not reduce damage from tanks and helicopters as its card says. Tank shots fired by a commander now earn points and count toward their results, and destroying a tank gives the kaiju Bio-Energy.
+- Charge did nothing to the hero tower. Guns could be manned outside an active round. The gun perk and manual fire did not stack.
+- On a phone, off-screen markers slid under the Bio-Energy bar.
+- The crosshair was drawn 58 pixels below the point shots actually went to, on every device. It now shares the camera viewport's origin.
+- Touch and gamepad cameras started far too close to the kaiju, helicopter and vehicles, because the minimum zoom was set before the maximum and clamped. They now start at the same distance as mouse players.
+- On touch, the view from a manned gun hung from the moving muzzle and swung off-centre; it now sits on a fixed point above the gun.
+- Attack buttons no longer appear in the lobby, where they did nothing.
+- A lone player who picks Commander is told the computer plays the kaiju, instead of seeing a dice roll for their own name.
+- Addressed all nine must-fix Opus 5.5 review findings, all four Gemini Neon follow-up findings, and live Studio defects: gated `CityCoreService:TryEvacuatePlayer` by `NeedsEvacuation`, round phase, cooldown, control release, and single reused `ForceField`; synchronized `TryEmergencyRepair` and rechargeable `AegisShield` (`Damaged` hits every `25s`) through `DestructionService:Repair` with damage-first event ordering; unlocked the desktop cursor when `NeedsEvacuation` is active (`CameraController`, `AimController`); rejected NaN/Inf and overflow-magnitude vectors via `MathValidation.NormalizeFiniteDirection` across `CombatService`, `TurretService`, `FactoryService`, and `TransportService`; enforced pilot tether (`36` studs), genuine-change AFK timer (`30s`), death/leave/round-end release, and pilot projectile credit (`1.35x` manual bonus); enforced single control mode server-side across rifle/tank/recon/heli/turret and disabled `ProximityPromptService` while seated/piloting to eliminate `E` prompt conflicts; added `DamageHitbox` collision group, defensive seat-hijack guard, `nil == nil` occupant release guards, deferred sit verification, alive/seated `_step` enforcement, separate `mobilityExit` rate-limit bucket, `FactoryService` driver release outside `Active`, safe raycast/parachute exit clearance, round-generation respawn guard, home-spawn respawns, and `VehicleDestroyed` Bio-Energy on `TransportService`; added `ModularChunk` collision group colliding with `Default` and `AttackQuery`, `ModularDestructibleContract` rooftop turret linkage, cascade generation/idempotency, and one-time tower Bio-Energy awards on `ModularDestructionService`; scaled Kaiju HP using the actual active city count; pruned per-player/death connections in `KaijuService`; restored `Lighting` properties in `AtmosphereService:Stop()`; and optimized `BuildController`, `MobilityVehicleController`, `TurretPilotController`, `EvacuationController` (in-place button updates), and `HudController` (assigned-city core readout).
 - Prevented locked-mouse camera movement from also accumulating reticle movement toward the screen edge, which made the visible crosshair and attack direction appear offset.
 - Replaced the internally advancing but visually overwritten Smash tween after a physical-device test showed no visible wind-up or body motion.
 - Reflow touch actions after Roblox's native Jump button receives its final phone layout, keeping Smash unobscured on iPhone landscape screens.

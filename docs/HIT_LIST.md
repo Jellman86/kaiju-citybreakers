@@ -119,3 +119,5 @@ Added in the night to 28 December, to make rounds more fun and worth repeating:
 - [x] **G52. Gun parts in every supply crate**, and a kaiju that is tougher the more commanders it faces.
 - [x] **G53. A lobby deck worth standing on.**
 - [x] **G54. A view that steps further back as the kaiju grows**, so that its feet can be seen on an iPad.
+- [x] **G55. An outpost outside every lair**, so that there is something to smash in the first ten seconds.
+- [x] **G56. Less for the device to do in a busy city**: traffic, small map, rings, far woods, sights and health bars. Not yet measured on an iPad or a PlayStation.
