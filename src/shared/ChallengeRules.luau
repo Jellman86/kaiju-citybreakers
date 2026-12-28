@@ -49,6 +49,10 @@ export type Moment = {
 	isBusy: boolean,
 	-- See HasLearnt.
 	hasLearnt: boolean,
+	-- In one of the cities it has come for: a fight is goal enough.
+	inCity: boolean,
+	-- Somebody new has enough to read without (FirstRound).
+	isFirstRound: boolean,
 	-- Of the weakest core that can be hit, 0 to 1; nil when there is none.
 	weakestCore: number?,
 }
@@ -176,14 +180,11 @@ function ChallengeRules.HasLearnt(
 	tuning: Tuning,
 	level: number,
 	used: { [string]: boolean },
-	elapsed: number,
-	-- In a first round one card is enough until it has evolved.
-	isNewcomer: boolean?
+	elapsed: number
 ): boolean
 	return level > 0
 		or (
-			not isNewcomer
-			and used.smash == true
+			used.smash == true
 			and used.special == true
 			and (used.power == true or elapsed >= tuning.LearntAnywaySeconds)
 		)
@@ -198,6 +199,8 @@ function ChallengeRules.MayStart(tuning: Tuning, moment: Moment): boolean
 		and moment.left >= tuning.LastCallSeconds
 		and moment.hasLearnt
 		and not moment.isBusy
+		and not moment.inCity
+		and not moment.isFirstRound
 		and not isCoreFalling(tuning, moment)
 end
 

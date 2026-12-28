@@ -71,7 +71,14 @@ local BUSY = with(EMPTY, {
 	town = { id = "Town1", left = 8 },
 	wild = { name = "Mirror Lake", walkSeconds = 10, secondsLeft = 60 },
 })
-local MOMENT = { elapsed = 200, left = 400, isBusy = false, hasLearnt = true }
+local MOMENT = {
+	elapsed = 200,
+	left = 400,
+	isBusy = false,
+	hasLearnt = true,
+	inCity = false,
+	isFirstRound = false,
+}
 
 local function offers(goal: string, field: any): boolean
 	for _, number in ChallengeRules.Suitable(TUNING, field) do
@@ -180,21 +187,26 @@ test("no repeats until every suitable one has been had, whatever is suitable whe
 	end
 end)
 
-test("not in the first minute, while learning, reading or choosing, or at the end", function()
-	assert(ChallengeRules.MayStart(TUNING, with(MOMENT)))
-	for _, change in
-		{
-			{ elapsed = 59 },
-			{ left = 20 },
-			{ hasLearnt = false },
-			{ isBusy = true },
-			{ weakestCore = 0.2 },
-		} :: { any }
-	do
-		assert(not ChallengeRules.MayStart(TUNING, with(MOMENT, change)))
+test(
+	"not in a first round, a city or the first minute, while learning, reading or choosing, or at the end",
+	function()
+		assert(ChallengeRules.MayStart(TUNING, with(MOMENT)))
+		for _, change in
+			{
+				{ elapsed = 59 },
+				{ left = 20 },
+				{ hasLearnt = false },
+				{ isBusy = true },
+				{ weakestCore = 0.2 },
+				{ inCity = true },
+				{ isFirstRound = true },
+			} :: { any }
+		do
+			assert(not ChallengeRules.MayStart(TUNING, with(MOMENT, change)))
+		end
+		assert(ChallengeRules.MayStart(TUNING, with(MOMENT, { weakestCore = 0.9 })))
 	end
-	assert(ChallengeRules.MayStart(TUNING, with(MOMENT, { weakestCore = 0.9 })))
-end)
+)
 
 test("it has learnt once it has used all three attacks, or evolved, or had time", function()
 	local all = { smash = true, special = true, power = true }
@@ -204,9 +216,6 @@ test("it has learnt once it has used all three attacks, or evolved, or had time"
 	assert(not ChallengeRules.HasLearnt(TUNING, 0, two, 60))
 	assert(ChallengeRules.HasLearnt(TUNING, 0, two, TUNING.LearntAnywaySeconds))
 	assert(not ChallengeRules.HasLearnt(TUNING, 0, {}, 500))
-	-- In a first round there is one card until it has evolved.
-	assert(not ChallengeRules.HasLearnt(TUNING, 0, all, 500, true))
-	assert(ChallengeRules.HasLearnt(TUNING, 1, all, 60, true))
 end)
 
 test("one under way is taken back only when a core is about to fall", function()
