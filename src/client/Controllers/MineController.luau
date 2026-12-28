@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -218,7 +219,11 @@ function MineController:_onBurst(message: any)
 	end
 	local at: Vector3 = message.at
 	local hurt = message.hurt == true
-	CombatVisuals.Explosion(at + Vector3.new(0, 3, 0), if hurt then BLAST else BLAST * 0.6)
+	CombatVisuals.Explosion(
+		at + Vector3.new(0, 3, 0),
+		if hurt then BLAST else BLAST * 0.6,
+		"MineBlast"
+	)
 	if not hurt then
 		return
 	end
@@ -229,6 +234,7 @@ function MineController:_onBurst(message: any)
 		self._getPoser(kaiju):Play(kaiju, "Reel")
 	end
 	if PlayerRole.IsKaiju(player) then
+		CameraShake.Add(0.35, "Mine")
 		self._intel:SteppedOnMine()
 	elseif message.ownerUserId == player.UserId then
 		gotcha(at + Vector3.new(0, 16, 0))

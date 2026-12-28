@@ -20,6 +20,7 @@ local Look = require(script.Parent.Parent.Look)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
@@ -590,6 +591,7 @@ function WeakSpotController:_onHit(message: any)
 	if message.shooterUserId == player.UserId then
 		floatText(message.position, tostring(math.round(message.damage)), 34, 0.8)
 		Sfx.Play("WeakSpotHit", message.position)
+		Rumble.Play("Spot")
 		for part, mark in self._marks do
 			if not message.anywhere and part:GetAttribute(ATTRIBUTE.Label) == message.label then
 				mark.hitAt = os.clock()

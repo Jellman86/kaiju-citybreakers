@@ -18,6 +18,7 @@ local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local SkyShaft = require(script.Parent.Parent.World.SkyShaft)
 local TreasureCard = require(script.Parent.Parent.TreasureCard)
@@ -165,7 +166,7 @@ function TreasureController:_taken(site: Site)
 		CombatVisuals.Shockring(middle, TreasureRules.KaijuRadius + 20, color)
 		CombatVisuals.Sparks(middle, GLOW, 70, 80)
 		CombatVisuals.Flash(middle + Vector3.new(0, 6, 0), GOLD, 14)
-		Sfx.Play(if side == "Kaiju" then "Evolve" else "Capture", middle)
+		Sfx.Play(if side == "Kaiju" then "Evolve" else "Treasure", middle)
 	end
 	if side == "Kaiju" then
 		local kaiju = KaijuLocator.Character()
@@ -179,7 +180,7 @@ function TreasureController:_taken(site: Site)
 	local userId = site.state:GetAttribute(ATTRIBUTE.TakenByUser)
 	if userId == player.UserId then
 		TreasureCard.Show(prize.name, prize.does, prize.icon, GOLD)
-		Sfx.Play("Upgrade")
+		Rumble.Play("Good")
 	else
 		local owner = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
 		self._intel:TreasureTaken(

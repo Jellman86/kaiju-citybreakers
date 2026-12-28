@@ -3,10 +3,13 @@
 -- What a beating does to a gun: it smokes when it is badly hurt, and when it is
 -- done for it blows apart and leaves a burnt-out wreck until the next round.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -21,6 +24,11 @@ type Gun = {
 }
 
 local HURT = 0.45
+-- The guns this player has put up that have been heard already: one that streams in again
+-- later is not new.
+local heard: { [string]: true } = {}
+local player = Players.LocalPlayer
+
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local STEEL = Color3.fromRGB(88, 92, 98)
 local EMBER = Color3.fromRGB(255, 118, 40)
@@ -117,7 +125,7 @@ function TurretWreckController:_sync(gun: Gun)
 		gun.wreck = buildWreck(model)
 		if gun.seenWhole then
 			local at = model:GetPivot().Position
-			CombatVisuals.Explosion(at, 24)
+			CombatVisuals.Explosion(at, 24, "GunWreck")
 			CombatVisuals.Scrap(at, 10, 58, 3, STEEL)
 			-- The shells inside go a moment later.
 			task.delay(0.22, function()
@@ -129,6 +137,9 @@ function TurretWreckController:_sync(gun: Gun)
 		if gun.wreck then
 			gun.wreck:Destroy()
 			gun.wreck = nil
+			if player:GetAttribute("RoundActive") == true then
+				Sfx.Play("GunBuilt", model:GetPivot().Position)
+			end
 		end
 	end
 	local smoking = not dead and left < HURT
@@ -143,6 +154,24 @@ function TurretWreckController:_sync(gun: Gun)
 		gun.smoke:Destroy()
 		gun.smoke = nil
 	end
+end
+
+-- One of their own that has just been put up.
+local function hearNew(instance: Instance)
+	local attribute = TurretContract.Attribute
+	local id = instance:GetAttribute(attribute.Id)
+	if
+		type(id) ~= "string"
+		or heard[id]
+		or not instance:IsA("Model")
+		or instance:GetAttribute(attribute.IsRuntimePlaced) ~= true
+		or instance:GetAttribute(attribute.OwnerUserId) ~= player.UserId
+	then
+		return
+	end
+	heard[id] = true
+	Sfx.Play("GunBuilt", instance:GetPivot().Position)
+	Rumble.Play("Good")
 end
 
 function TurretWreckController:_add(instance: Instance)
@@ -191,6 +220,7 @@ function TurretWreckController:Start()
 		self._connections,
 		CollectionService:GetInstanceAddedSignal(tag):Connect(function(instance)
 			self:_add(instance)
+			hearNew(instance)
 		end)
 	)
 	table.insert(

@@ -193,7 +193,7 @@ local function tumble(character: Model, velocity: Vector3)
 		return
 	end
 	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
-	CameraShake.Add(0.45)
+	CameraShake.Add(0.45, "Flung")
 	BodyThrow.Send(character, velocity)
 end
 
@@ -280,7 +280,7 @@ local function watchCharacter(owner: Player, character: Model)
 		end
 		follow(character)
 		if owner == player then
-			CameraShake.Add(0.8)
+			CameraShake.Add(0.8, "Flung")
 			begin(character, from, false)
 		end
 	end

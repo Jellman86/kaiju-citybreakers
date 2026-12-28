@@ -482,7 +482,7 @@ function CombatController:_fire()
 	end
 	if weapon.id ~= WeaponContract.Default and weapon.kind ~= "Laser" then
 		self:_pulseCamera(-3, 0.03, 0.16)
-		CameraShake.Add(0.22)
+		CameraShake.Add(0.22, "Shot")
 	end
 end
 
@@ -637,6 +637,8 @@ function CombatController:_smash()
 		end
 	end
 	if character then
+		-- The arm is heard at once. What it hits is for the server to say.
+		Sfx.Play("SmashSwing", character:GetPivot().Position)
 		self._poser:Play(character, KaijuPoser.Blow(blow), land)
 	else
 		land()
@@ -728,7 +730,7 @@ function CombatController:_watchThrows(character: Model)
 			self:_endBeam()
 			self._isSlamming, self._isLeaping = false, false
 			self._leap:Throw(character, velocity)
-			CameraShake.Add(0.8)
+			CameraShake.Add(0.8, "Floored")
 			if not self:_isCarrying() then
 				self._poser:Play(character, "Thrown")
 			end
@@ -1309,6 +1311,7 @@ function CombatController:_car()
 	self:_plant(CarryRules.LiftSeconds * 0.8)
 	CarryVisual.Lift(character, kind, frame)
 	self._poser:Play(character, "Grab")
+	CameraShake.Add(0.08, "Grab")
 	self:_lookForCar()
 end
 
@@ -1342,6 +1345,7 @@ function CombatController:_grab(character: Model, thing: GrabTarget.Thing)
 		GrabVisual.Take(thing.position)
 	end
 	self._poser:Play(character, "Grab")
+	CameraShake.Add(0.08, "Grab")
 	self:_lookForCar()
 end
 
@@ -1379,7 +1383,7 @@ function CombatController:_throwCar()
 	})
 	self._poser:Play(character, "Hurl")
 	self:_pulseCamera(7, 0.07, 0.35)
-	CameraShake.Add(0.2)
+	CameraShake.Add(0.2, "Throw")
 end
 
 -- The name and the picture of what the button would take, or has in its hand.
@@ -1846,14 +1850,14 @@ function CombatController:_landed(result: AbilityResult)
 		end
 		if result.weapon == "Finish" then
 			self:_pulseCamera(11, 0.05, 0.34)
-			CameraShake.Add(if hit then 0.75 else 0.4)
+			CameraShake.Add(if hit then 0.75 else 0.4, if hit then "Finish" else nil)
 		elseif hit then
 			self:_pulseCamera(5, 0.055, 0.2)
-			CameraShake.Add(0.32)
+			CameraShake.Add(0.32, "Smash")
 		end
 	elseif id == "slam" and target then
 		self:_pulseCamera(14, 0.05, 0.42)
-		CameraShake.Add(0.85)
+		CameraShake.Add(0.85, "Slam")
 		CombatVisuals.Slam(player.Character, target)
 	elseif id == "ram" and target and result.effectOrigin then
 		self:_pulseCamera(5, 0.04, 0.2)
