@@ -581,6 +581,21 @@ end
 
 -- The stands ------------------------------------------------------------------
 
+-- Ten times a second is too often to go through all that a stand is made of.
+local prompts = setmetatable({}, { __mode = "k" }) :: { [Instance]: ProximityPrompt }
+local function promptOf(console: Instance): ProximityPrompt?
+	local known = prompts[console]
+	if known and known:IsDescendantOf(console) then
+		return known
+	end
+	local found = console:FindFirstChild("ConsolePrompt", true)
+	if found and found:IsA("ProximityPrompt") then
+		prompts[console] = found
+		return found
+	end
+	return nil
+end
+
 -- Each commander sees only their own factory's stands light up, and only while
 -- there is something to buy at them.
 function UnitShopController:_syncConsoles(shop: Instance?)
@@ -590,8 +605,8 @@ function UnitShopController:_syncConsoles(shop: Instance?)
 		and ControlMode.Get() == "OnFoot"
 		and (shop:GetAttribute(SHOP.Open) == true or shop:GetAttribute(SHOP.Destroyed) == true)
 	for _, console in CollectionService:GetTagged(UnitContract.ConsoleTag) do
-		local prompt = console:FindFirstChild("ConsolePrompt", true)
-		if prompt and prompt:IsA("ProximityPrompt") then
+		local prompt = promptOf(console)
+		if prompt then
 			prompt.Enabled = offered and console:GetAttribute("HomeCityId") == cityId
 		end
 	end
