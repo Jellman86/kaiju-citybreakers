@@ -137,6 +137,8 @@ export type CityObs = {
 	sides: { Vector3 }?,
 	defencePower: number,
 	commanderCount: number,
+	-- Somebody who has never seen a kaiju is waiting for it here.
+	isExpected: boolean?,
 }
 
 export type TownObs = {
@@ -705,6 +707,9 @@ function KaijuMind:_isHurried(obs: Observation): boolean
 	return left ~= nil and left < self._cfg.HurrySeconds
 end
 
+-- More than guns, distance and chance come to between them.
+local EXPECTED_BONUS = 250
+
 function KaijuMind:_scoreCity(
 	city: CityObs,
 	position: Vector3,
@@ -740,6 +745,10 @@ function KaijuMind:_scoreCity(
 	local abandonedUntil = self._abandonedCities[city.cityId] or 0
 	if abandonedUntil > now and aliveCount > 1 and ratio > cfg.FinishCoreHealthFraction then
 		score -= cfg.CityAbandonedPenalty
+	end
+
+	if city.isExpected then
+		score += EXPECTED_BONUS
 	end
 
 	local spread = if isFirstCity then cfg.CityScoreRandomness * 2.2 else cfg.CityScoreRandomness

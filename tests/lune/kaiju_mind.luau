@@ -1587,6 +1587,23 @@ runTest("it leaves a core for a commander who makes a fool of it, and for no oth
 	assert(busy.focusKind == "Core", "a core that is nearly down comes first")
 end)
 
+runTest("it goes where somebody new is waiting for it, and else where it is easier", function()
+	local function firstCity(isExpected: boolean, seed: number): string?
+		local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), seed)
+		local near = makeCity("AzureHarbour", Vector3.new(300, 15, 0), { defencePower = 0 })
+		local theirs = makeCity("TitanFortress", Vector3.new(-1500, 15, 0), {
+			defencePower = 260,
+			commanderCount = 1,
+			isExpected = isExpected,
+		})
+		return mind:Step(makeBaseObs({ now = 20, cities = { near, theirs } })).targetCityId
+	end
+	for seed = 1, 12 do
+		assert(firstCity(true, seed) == "TitanFortress", "somebody new waits in vain")
+		assert(firstCity(false, seed) == "AzureHarbour", "it goes for the hard one")
+	end
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

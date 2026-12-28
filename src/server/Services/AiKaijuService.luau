@@ -220,6 +220,7 @@ function AiKaijuService.new(
 	self._beaming = false
 	self._spawnedAt = 0
 	self._raidsUntil = 0
+	self._isGentle = false
 	self._nextSmashAt = 0
 	self._nextSpecialAt = 0
 	self._nextPowerAt = 0
@@ -735,6 +736,7 @@ function AiKaijuService:Spawn(
 	self._beaming = false
 	self._spawnedAt = now
 	self._raidsUntil = now + (headStart or 0) + (raid or 0)
+	self._isGentle = isGentle == true
 	self._busyUntil = now + settings.LandfallPauseSeconds + (headStart or 0)
 	self._nextSmashAt = self._busyUntil
 	self._nextSpecialAt = self._busyUntil + 10
@@ -1256,6 +1258,7 @@ function AiKaijuService:_gatherCities(): { KaijuMind.CityObs }
 				sides = self._sides[core.cityId],
 				defencePower = self._cityDefenceCache[core.cityId] or 0,
 				commanderCount = self._cityCommandersCache[core.cityId] or 0,
+				isExpected = self._isGentle and core.ownerUserId ~= 0,
 			})
 		end
 	end
