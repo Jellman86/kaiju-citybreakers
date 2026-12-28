@@ -1369,3 +1369,14 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **The ground** under it is filled up to one level and nowhere dug away, as the land drawn from far off lies only `2` studs lower.
 - **Hypothesis:** a new kaiju breaks its first building within ten seconds of leaving the lair, and is less likely to give up on the way to the town. Measure: seconds from leaving the lair to the first smash, from a recording. The server's log has the time from getting control (`[H1] first_structure_hit`). If it is over ten for half of the new players, or they walk past it, it stands in the wrong place or does not look like something to smash.
 - **Known gap:** a kaiju that is not new starts in the middle of its lair and faces a city of the round, which may be another way out. It then sees no outpost.
+## 2026-12-28 — Three critics, one mark, and what was done about it
+
+- **Basis:** three separate critics in one night (two Claude Opus, one Claude Fable), none of whom was told what the others had said. Each read the rules and looked at pictures. The second and the third both gave **7.5 out of 10**; the first of the week had given 6.5. This is expert opinion from readers, not a playtest: **n = 0 players**.
+- **Decision, a finale for everybody.** LAST STAND and LAST MINUTE now come in every line-up, one city or several, a person's kaiju or the computer's.
+- **Decision, something to do sooner.** A new commander has something to shoot after 20 to 35 seconds. A new kaiju sees itself get up and roar before it has the controls.
+- **Decision, the next round is what happens if you do nothing.** Going back to the lobby takes a press. The next surprise is named on the results (`NEXT: LOW GRAVITY`), and is kept.
+- **Decision, a heart in the fist decides the round when it lands,** not when it comes off.
+- **Decision, the lobby is a place.** See the entry on the deck.
+- **Kept against their advice, because the owner asked for them:** the special places away from the cities, the vote for Total Destruction, and the HIDDEN / NOTICED / SPOTTED plate, which is the only thing that tells a kaiju that sneaking works.
+- **Not taken:** one button for a tap CHARGE and a held SPRINT (two actions on one button fail under a small thumb), and a camera cut in the middle of LAST STAND (it takes the controls away at the worst moment).
+- **What they say a 9 needs,** and nobody here can give it: ten rounds by children that somebody watches, and a frame rate read off a real iPad. The first ten sessions after version 37 are for that. Measures: whether a second round is started, how long the first smash and the first shot take, and what a child says out loud.

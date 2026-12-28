@@ -346,7 +346,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Buttons when they are needed.** In a first round ROAR and PACK appear when there is a use for them, and TAUNT comes in the second.
 - **One far errand at a time.** A wild place wakes once the treasures are gone, or after two minutes.
 - **Small goals leave a fight alone.** None starts while the kaiju is in a city, nor in a first round.
-- The evolution dial says HUNGRY IN 52 and not RESTING 52, and the build tray names its guns, except on phones.
+- The evolution dial keeps counting the energy up while the kaiju rests, because what it smashes then counts too. Once it can hold no more it says EVOLVE IN 12. The build tray names its guns, except on phones.
 - **A calmer first round.** Somebody new gets one thing after another. A commander has the factory, a tank and guns, the first of the kaiju's young, then a treasure, and only after that the wild places and supply crates. In their first minute there is one goal card, one marker with a name and no line across the screen, unless the kaiju is upon them. A new kaiju learns its buttons, evolves, and then hears about treasures.
 - **Fewer errands for everybody.** The goals FIND THE KAIJU and FLY TO A ROOFTOP are gone, and nobody is sent to a treasure or a wild place while the kaiju is on its way to their city.
 - **The goal card and the lines across the screen agree.** A kaiju that can evolve is told to evolve, not to smash a town first, and nobody on the way to a treasure is called back by another line.

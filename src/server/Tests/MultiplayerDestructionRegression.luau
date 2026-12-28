@@ -969,9 +969,15 @@ function MultiplayerDestructionRegression.TryStart(
 				return kaiju:GetAttribute("EvolutionLevel") == 1
 			end)
 			feed(kaiju, EconomyContract.EvolutionThresholds[2])
+			-- What it eats while it rests counts for half, and never for the last bite.
+			local fullest = EconomyContract.EvolutionThresholds[2] * EconomyContract.RestingFull
 			expect("but not twice in a row", 1, function()
+				local saved = kaiju:GetAttribute("BioEnergy") :: number
 				return kaiju:GetAttribute("EvolutionChoicesPending") == ""
-					and kaiju:GetAttribute("BioEnergy") == 0
+					and saved > 0
+					and saved <= fullest
+			end, function()
+				return `{kaiju:GetAttribute("BioEnergy")} of {fullest}`
 			end)
 			local stationStartedAt = os.clock()
 			task.spawn(function()
@@ -986,8 +992,10 @@ function MultiplayerDestructionRegression.TryStart(
 			end, function()
 				return `station health {coreHealth(lostStation)}`
 			end)
-			expect("and a resting kaiju saves nothing up from it", 1, function()
-				return kaiju:GetAttribute("BioEnergy") == 0
+			expect("and a resting kaiju never saves up all of the next one", 1, function()
+				return (kaiju:GetAttribute("BioEnergy") :: number) <= fullest
+			end, function()
+				return `{kaiju:GetAttribute("BioEnergy")} of {fullest}`
 			end)
 			expect("but the core is still whole", 1, function()
 				return coreHealth(lostCore) == sound

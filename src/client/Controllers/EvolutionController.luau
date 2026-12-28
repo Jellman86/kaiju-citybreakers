@@ -232,13 +232,20 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 		if math.abs(filled - wanted) < 0.004 then
 			filled = wanted
 		end
-		local paint = if ready then C.Yellow elseif resting > 0 then C.Slate else accent
+		-- What it eats counts while it rests as well, for half, and never for the last bite.
+		local isFull = resting > 0
+			and threshold ~= nil
+			and energy >= threshold * EconomyContract.RestingFull - 0.5
+		local paint = if ready
+			then C.Yellow
+			elseif resting > 0 then accent:Lerp(C.Slate, 0.6)
+			else accent
 		level.Set(filled, paint, C.Soot)
 		icon.ImageColor3 = if ready then C.Ink else C.Bone
 		local words = if ready
 			then "EVOLVE!"
 			elseif not threshold then "FULLY EVOLVED"
-			elseif resting > 0 then `HUNGRY IN {resting}`
+			elseif isFull then `EVOLVE IN {resting}`
 			else `{math.floor(energy)}/{threshold} ENERGY`
 		if label.Text ~= words then
 			label.Text = words
@@ -386,12 +393,7 @@ function EvolutionController:Start()
 					posters.SetFooter(if left <= COUNT_FROM then `PICK ONE! {left}` else "PICK ONE")
 				else
 					posters.SetFooter(
-						if resting > 0
-							then "REST FIRST. THEN SMASH BUILDINGS"
-							else `SMASH BUILDINGS FOR {math.max(
-								0,
-								(threshold or 0) - math.floor(energy)
-							)} MORE ENERGY`
+						`SMASH BUILDINGS FOR {math.max(0, (threshold or 0) - math.floor(energy))} MORE ENERGY`
 					)
 				end
 			elseif ready and now >= self._openAt then
