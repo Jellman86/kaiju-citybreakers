@@ -38,6 +38,7 @@ local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local NestContract = require(ReplicatedStorage.Shared.NestContract)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
@@ -136,6 +137,7 @@ function GuideController.new(
 		_hasUsedSpecial = false,
 		_hasUsedPower = false,
 		_hasCalledBrood = false,
+		_hasWokenNest = false,
 		_hasDriven = false,
 		_hasFlown = false,
 		_hasHitWeakSpot = false,
@@ -190,7 +192,6 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 	}
 end
 
--- The nearest treasure that nobody has taken yet. In a LAST STAND the same goes for these.
 -- The one outside their own city, while there is one.
 local function airbaseFrom(position: Vector3, cityId: any): GuideRules.Airbase?
 	local folder = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
@@ -208,6 +209,40 @@ local function airbaseFrom(position: Vector3, cityId: any): GuideRules.Airbase?
 	}
 end
 
+local function isAnyNestAwake(): boolean
+	local records = ReplicatedStorage:FindFirstChild(NestContract.FolderName)
+	for _, record in if records then records:GetChildren() else {} do
+		if record:GetAttribute(NestContract.Attribute.State) == NestContract.State.Awake then
+			return true
+		end
+	end
+	return false
+end
+
+-- The nearest sky nest that sleeps, for a kaiju, or that is awake, for a commander.
+local function nestFrom(position: Vector3, isKaiju: boolean): GuideRules.Nest?
+	local records = ReplicatedStorage:FindFirstChild(NestContract.FolderName)
+	local wanted = if isKaiju then NestContract.State.Asleep else NestContract.State.Awake
+	local best: GuideRules.Nest? = nil
+	for _, record in if records and not LastStandRules.IsOn() then records:GetChildren() else {} do
+		local nest = WorldPlan.Nest(record.Name)
+		if not nest or record:GetAttribute(NestContract.Attribute.State) ~= wanted then
+			continue
+		end
+		local distance = flatDistance(nest.center, position)
+		if not best or distance < best.distance then
+			best = {
+				position = nest.center,
+				distance = distance,
+				inRing = distance <= NestContract.Radius,
+				progress = numberOn(record, NestContract.Attribute.Progress, 0),
+			}
+		end
+	end
+	return best
+end
+
+-- The nearest treasure that nobody has taken yet. In a LAST STAND the same goes for these.
 local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Treasure?
 	local states = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
 	local best: GuideRules.Treasure? = nil
@@ -262,7 +297,9 @@ local function nearestYoung(position: Vector3, guns: { Vector3 }): (Vector3?, nu
 	local best: Vector3? = nil
 	local shortest = math.huge
 	for _, young in CollectionService:GetTagged(BroodContract.Tag) do
-		local at = if young:IsA("Model") then young:GetPivot().Position else nil
+		-- An egg bites nobody. The nest it lies in has a step of its own.
+		local isEgg = young:GetAttribute(BroodContract.MobAttribute) == BroodContract.SkyEgg.id
+		local at = if young:IsA("Model") and not isEgg then young:GetPivot().Position else nil
 		local distance = if at then flatDistance(at, position) else math.huge
 		if not at or distance >= shortest then
 			continue
@@ -473,6 +510,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		treasure = treasureFrom(root.Position, false),
 		jet = lesson :: GuideRules.JetLesson?,
 		airbase = airbaseFrom(root.Position, cityId),
+		nest = nestFrom(root.Position, false),
 		hasFlown = self._hasFlown,
 		current = current,
 		stage = FirstRoundStage.Get(),
@@ -559,6 +597,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	if player.Character and player.Character:GetAttribute(KaijuSprint.Attribute) then
 		self._hasRun = true
 	end
+	self._hasWokenNest = self._hasWokenNest or isAnyNestAwake()
 	local energy = numberOn(player, attributes.BioEnergy, 0)
 	local pending = player:GetAttribute(attributes.EvolutionChoicesPending)
 	local kind = KaijuRoster.Get(snapshot.kaijuKind)
@@ -603,6 +642,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		outpostDistance = outpostDistance,
 		wild = wildFrom(root.Position, true),
 		treasure = treasureFrom(root.Position, true),
+		nest = nestFrom(root.Position, true),
+		hasWokenNest = self._hasWokenNest,
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
 		isAway = WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin),
 		isLastMinute = LastMinute.IsOn(),

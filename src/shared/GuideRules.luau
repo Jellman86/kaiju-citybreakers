@@ -54,6 +54,15 @@ export type Airbase = {
 	progress: number,
 }
 
+-- The nearest sky nest that means something to them (NestContract): one that sleeps for a
+-- kaiju, one that is awake for a commander.
+export type Nest = {
+	position: Vector3,
+	distance: number,
+	inRing: boolean,
+	progress: number,
+}
+
 export type CommanderState = {
 	input: Input,
 	mode: "OnFoot" | "Tank" | "Mobility" | "Turret",
@@ -112,6 +121,7 @@ export type CommanderState = {
 	-- Their own city's, for as long as its hangar stands.
 	airbase: Airbase?,
 	hasFlown: boolean?,
+	nest: Nest?,
 	-- The step on the card now. Its limits are wider than those for starting it, so
 	-- that standing on a boundary does not swap two steps back and forth.
 	current: string?,
@@ -173,6 +183,9 @@ export type KaijuState = {
 	outpostDistance: number?,
 	wild: Wild?,
 	treasure: Treasure?,
+	nest: Nest?,
+	-- Whether it has ever woken one.
+	hasWokenNest: boolean?,
 	-- Everything hits harder (LastMinute).
 	isLastMinute: boolean?,
 	-- As for a commander.
@@ -237,6 +250,8 @@ GuideRules.WorthTheWalk = 180
 GuideRules.ShortWalk = 260
 -- Further from a wild place than this, there is something better to do.
 GuideRules.WildReach = 2600
+-- And as far as this somebody goes for a nest that is awake.
+GuideRules.NestReach = 800
 -- What anybody covers in a second on the way there: on a kaiju's legs, or with a walk to
 -- a vehicle first, and in a vehicle already.
 GuideRules.WildSpeed = 38
@@ -838,6 +853,14 @@ function GuideRules.Commander(state: CommanderState): Step
 			target = airbase.position,
 			targetName = "AIRBASE",
 		}
+	elseif state.nest and not isComing and state.nest.distance < GuideRules.NestReach then
+		return {
+			id = "nest",
+			title = "BREAK THE SKY NEST",
+			detail = `{controls.shoot} its eggs. Each one pays points, and no more flyers hatch.`,
+			target = state.nest.position,
+			targetName = "SKY NEST",
+		}
 	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost and worthTheWalk then
 		return shop(
 			"upgrade",
@@ -916,7 +939,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 
 	local stage = state.stage
 	local treasure = state.treasure
-	local wild = state.wild
+	local wild, nest = state.wild, state.nest
 	-- Its buttons first, in a first round, and then one thing after another. Whoever stands in a
 	-- ring is told about it all the same.
 	if wild and not wild.inRing and stage ~= nil and stage ~= "Open" then
@@ -930,6 +953,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		hurtBelow = 0
 		wild = if wild and wild.inRing then wild else nil
 		treasure = if treasure and treasure.inRing then treasure else nil
+		nest = nil
 	end
 	local canRip = not state.isYoung
 		and not state.generatorDistance
@@ -1018,6 +1042,13 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = "TAKE THE TREASURE",
 			detail = "Stay in the ring. It makes you stronger for the whole round!",
 			progress = treasure.progress,
+		}
+	elseif nest and nest.inRing then
+		return {
+			id = "nest",
+			title = "WAKE THE NEST",
+			detail = "Stay in the ring. What hatches here flies with you and fights for you.",
+			progress = nest.progress,
 		}
 	elseif
 		treasure
@@ -1144,6 +1175,23 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			progress = if goal and goal > 0 then math.min(1, state.energy / goal) else nil,
 		}
 	end
+	-- On its way to a city, with nothing about it that needs doing first.
+	if
+		nest
+		and not state.hasWokenNest
+		and not inTown
+		and not state.wayOut
+		and (stage == nil or stage == "Open")
+		and nest.distance < (if current == "nest" then 1100 else 900)
+	then
+		return {
+			id = "nest",
+			title = "WAKE A SKY NEST",
+			detail = "Stand in its ring. It hatches flyers that fight planes for you.",
+			target = nest.position,
+			targetName = "SKY NEST",
+		}
+	end
 	local step: Step = {
 		id = "city",
 		title = `ATTACK {coreName}  ({state.coresTotal - state.coresLeft}/{state.coresTotal})`,
@@ -1188,6 +1236,8 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 		return state.hasClimbed == true
 	elseif id == "airbase" then
 		return state.airbase ~= nil and state.airbase.isOpen
+	elseif id == "nest" then
+		return state.nest == nil
 	elseif id == "fly" then
 		return state.jet ~= nil
 	elseif id == "jetTurn" then

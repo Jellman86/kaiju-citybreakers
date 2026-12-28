@@ -1130,6 +1130,29 @@ function CombatVisuals.Zap(origin: Vector3, target: Vector3, color: Color3)
 	CombatVisuals.Flash(target, color, 3.5)
 end
 
+-- A bolt that a razorwing spits: it flies there, and is gone.
+function CombatVisuals.Spit(origin: Vector3, target: Vector3, color: Color3)
+	local way = target - origin
+	if way.Magnitude < 1 then
+		return
+	end
+	Sfx.Play("RazorSpit", origin)
+	local seconds = way.Magnitude / 460
+	local bolt = effectPart("Spit", Vector3.new(0.9, 0.9, 7), color, Enum.Material.Neon)
+	bolt.CFrame = CFrame.lookAt(origin, target)
+	TweenService:Create(
+		bolt,
+		TweenInfo.new(seconds, Enum.EasingStyle.Linear),
+		{ CFrame = CFrame.lookAt(target - way.Unit * 3, target) }
+	):Play()
+	Debris:AddItem(bolt, seconds)
+	CombatVisuals.Flash(origin, color, 2.4)
+	task.delay(seconds, function()
+		CombatVisuals.Flash(target, color, 4)
+		CombatVisuals.Sparks(target, color, 5, 18)
+	end)
+end
+
 -- One that hurts nobody and makes no noise: something broken, still trying to work.
 function CombatVisuals.Arc(from: Vector3, to: Vector3, color: Color3, thickness: number)
 	crookedBolt(from, to, color, thickness, 7, 0.22)

@@ -1097,6 +1097,51 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = SNAP, volume = 0.3, speed = range(0.7, 0.9), length = 0.4, delay = 0.5 },
 		},
 	},
+	-- A sky nest coming round: something very old draws breath.
+	NestWake = {
+		range = 1500,
+		gap = 1,
+		layers = {
+			{ assets = DEEP, volume = 1.2, speed = range(0.6, 0.66), length = 4 },
+			{ assets = LION, volume = 0.9, speed = range(0.6, 0.66), length = 2.4 },
+			{ assets = GROAN, volume = 0.8, speed = range(0.7, 0.8), length = 2.6, delay = 0.2 },
+		},
+	},
+	EggHatch = {
+		range = 620,
+		gap = 0.3,
+		layers = {
+			{ assets = CRUNCH, volume = 0.9, speed = range(1.25, 1.4), length = 0.9 },
+			{ assets = SNAP, volume = 0.6, speed = range(0.8, 0.95), length = 0.5, delay = 0.08 },
+			{ assets = LION, volume = 0.6, speed = range(1.5, 1.65), length = 1.1, delay = 0.3 },
+		},
+	},
+	EggBreak = {
+		range = 620,
+		gap = 0.1,
+		layers = {
+			{ assets = CRUNCH, volume = 1, speed = range(0.95, 1.1), length = 1.1 },
+			{ assets = GLASS, volume = 0.3, speed = range(0.6, 0.7), length = 1.2 },
+			{ assets = SUB, volume = 0.7, speed = range(1, 1.1), length = 1.2 },
+		},
+	},
+	RazorCall = {
+		range = 820,
+		gap = 1.6,
+		layers = {
+			{ assets = LION, volume = 0.7, speed = range(1.45, 1.7), length = 1.2 },
+			{ assets = GROWL, volume = 0.45, speed = range(1.7, 1.9), length = 0.9, delay = 0.1 },
+		},
+	},
+	-- What one spits at something it goes past.
+	RazorSpit = {
+		range = 520,
+		gap = 0.05,
+		layers = {
+			{ assets = LASER, volume = 0.4, speed = range(1.7, 1.95), length = 0.3 },
+			{ assets = SNAP, volume = 0.3, speed = range(1.3, 1.5), length = 0.2 },
+		},
+	},
 	Wings = {
 		range = 320,
 		gap = 0.4,
@@ -1271,6 +1316,8 @@ for rank, names in
 			"Warship",
 			"PackSteps",
 			"PackCall",
+			"RazorCall",
+			"RazorSpit",
 		},
 		{},
 		{
@@ -1351,6 +1398,7 @@ for rank, names in
 			"Evolve",
 			"Treasure",
 			"DomeBreak",
+			"NestWake",
 			"ShieldDown",
 			"Alarm",
 			"Danger",
@@ -1374,6 +1422,8 @@ local MOST: { [string]: number } = {
 	Bump = 2,
 	Bullet = 4,
 	WhaleSong = 1,
+	RazorCall = 2,
+	RazorSpit = 4,
 	WreckGroan = 1,
 	Blaster = 5,
 	RayGun = 5,

@@ -147,6 +147,19 @@ local function stormwing(model: Model, accent: Color3, scale: number)
 	end
 end
 
+-- What flies out of a sky nest, whoever woke it. Clients give it that kaiju's colour.
+local function razorwing(model: Model, scale: number)
+	local glow = Color3.new(1, 1, 1)
+	PropPieces.PlaceLit("Razorwing", CFrame.identity, model, glow, scale)
+	for _, side in { "Left", "Right" } do
+		for _, piece in
+			{ PropPieces.PlaceLit(`RazorwingWing{side}`, CFrame.identity, model, glow, scale) }
+		do
+			piece.Name = `Wing{side}`
+		end
+	end
+end
+
 -- A ray that glows from below, with a lit sting at the end of its tail.
 local function rayling(model: Model, accent: Color3, scale: number)
 	local shine = lerpWhite(accent, 0.35)
@@ -200,6 +213,8 @@ local function make(mob: BroodContract.Mob, accent: Color3)
 		walker(model, kind, accent, scale)
 	elseif kind == "Rumbler" then
 		rumbler(model, accent, scale)
+	elseif kind == "Razorwing" then
+		razorwing(model, scale)
 	elseif kind == "Rayling" then
 		rayling(model, accent, scale)
 	elseif kind == "Gloamling" then
@@ -222,6 +237,7 @@ function HatchlingBody.PublishAll()
 			make(mob, kind.accent)
 		end
 	end
+	make(BroodContract.Razorwing, Color3.new(1, 1, 1))
 end
 
 return table.freeze(HatchlingBody)

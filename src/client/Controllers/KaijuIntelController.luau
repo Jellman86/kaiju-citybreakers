@@ -1046,6 +1046,31 @@ function KaijuIntelController:WildPlace(what: "Awake" | "Kaiju" | "Commander", p
 	end
 end
 
+-- A nest has been woken by the kaiju, or put out by commanders (NestController).
+function KaijuIntelController:SkyNest(what: "Woken" | "Broken")
+	if PlayerRole.IsSpectator(player) then
+		return
+	end
+	local isKaiju = PlayerRole.IsKaiju(player)
+	if what == "Woken" then
+		self:_say(
+			if isKaiju
+				then "THE NEST IS AWAKE! ITS FLYERS GUARD YOU"
+				else "THE KAIJU WOKE A SKY NEST! BREAK ITS EGGS",
+			if isKaiju then GREEN else RED,
+			RANK.Teammate
+		)
+	else
+		self:_say(
+			if isKaiju
+				then "COMMANDERS BROKE YOUR NEST! IT WILL GROW BACK"
+				else "THE SKY NEST IS BROKEN! NO MORE FLYERS HATCH",
+			if isKaiju then RED else GREEN,
+			RANK.Teammate
+		)
+	end
+end
+
 -- Two of them, on every map, and nobody has been told yet.
 function KaijuIntelController:TreasureNear()
 	if PlayerRole.IsSpectator(player) then

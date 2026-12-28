@@ -26,6 +26,7 @@ local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local NestContract = require(ReplicatedStorage.Shared.NestContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
@@ -506,6 +507,23 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 					if isOpen then C.Blue else C.Steel,
 					26,
 					base.center
+				)
+			end
+		end
+		-- The kaiju's answer to them: grey while it sleeps or lies broken.
+		local nests = ReplicatedStorage:FindFirstChild(NestContract.FolderName)
+		for _, record in if nests then nests:GetChildren() else {} do
+			local nest = WorldPlan.Nest(record.Name)
+			if nest then
+				local isAwake = record:GetAttribute(NestContract.Attribute.State)
+					== NestContract.State.Awake
+				setMarker(
+					surface,
+					`nest_{record.Name}`,
+					"Nest",
+					if isAwake then C.Red else C.Steel,
+					26,
+					nest.center
 				)
 			end
 		end

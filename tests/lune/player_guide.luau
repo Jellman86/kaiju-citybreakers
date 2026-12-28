@@ -1014,6 +1014,49 @@ test("a kaiju that has run is chased, and one that is coming back is prepared fo
 	assert(string.find(back.detail, "coming back"), back.detail)
 end)
 
+test(
+	"a kaiju is told about a sky nest on its way, and commanders about one that is awake",
+	function()
+		local nest =
+			{ position = Vector3.new(500, 0, 0), distance = 500, inRing = false, progress = 0 }
+		local state = {
+			hasBroken = true,
+			hasUsedSpecial = true,
+			hasUsedPower = true,
+			hasCharged = true,
+			coreDistance = 1500,
+			generatorDistance = 1400,
+			settlementDistance = 1200,
+			nest = nest,
+		} :: any
+		local function on(): any
+			return GuideRules.Kaiju(kaiju(state))
+		end
+		assert(on().id == "nest" and on().target == nest.position, on().id)
+		state.hasWokenNest = true
+		assert(on().id == "city", "it knows by now")
+		state.hasWokenNest = false
+		state.stage = "Treasure"
+		assert(on().id ~= "nest", "one thing after another in a first round")
+		nest.inRing, nest.distance, nest.progress = true, 20, 0.4
+		assert(on().id == "nest" and on().progress == 0.4 and not on().target, on().id)
+		state.stage, state.isLastMinute = nil, true
+		assert(on().id ~= "nest", "no time for that now")
+		nest.inRing, nest.distance = false, GuideRules.NestReach - 100
+		local own = {
+			factoryOpen = true,
+			gunsHeld = GuideRules.GunGoal,
+			units = 1,
+			nest = nest,
+		} :: any
+		local step = GuideRules.Commander(commander(own))
+		assert(step.id == "nest" and step.target == nest.position, step.id)
+		assert(#step.detail <= 104, step.detail)
+		nest.distance = GuideRules.NestReach + 100
+		assert(GuideRules.Commander(commander(own)).id ~= "nest", "too far to be sent there")
+	end
+)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

@@ -20,6 +20,10 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local RISE_SECONDS = 0.9
+-- Razorwings are fast, and seen from far off. They leave a line in the air from each wing tip.
+local DART_FAR, DART_JUMPED, DART_RATE = 1400, 90, 14
+local TRAIL_SECONDS, TRAIL_WIDE = 0.45, 0.8
+local MOUTH = Vector3.new(0, 0.2, -11)
 local LUNGE_SECONDS = 0.3
 local FOLLOW_RATE = 11
 local STRIDE = 7.5
@@ -94,6 +98,33 @@ local function burst(position: Vector3, color: Color3, count: number, size: numb
 	})
 end
 
+-- From the tip of each wing, for as long as it lives.
+local function trail(record: Hatchling, body: Model)
+	for _, wing in body:GetChildren() do
+		local side = if wing.Name == "WingLeft" then -1 elseif wing.Name == "WingRight" then 1 else 0
+		if side == 0 or not wing:IsA("BasePart") or wing.Material == Enum.Material.Neon then
+			continue
+		end
+		local ends = {}
+		for index = 0, 1 do
+			local at = Instance.new("Attachment")
+			at.Position = Vector3.new(side * (wing.Size.X / 2 - 0.3 - index * TRAIL_WIDE), 0, 0)
+			at.Parent = wing
+			ends[index + 1] = at
+		end
+		local line = Instance.new("Trail")
+		line.Attachment0, line.Attachment1 = ends[1], ends[2]
+		line.Lifetime = TRAIL_SECONDS
+		line.MinLength = 1
+		line.LightEmission = 0.8
+		line.LightInfluence = 0
+		line.FaceCamera = true
+		line.Color = ColorSequence.new(record.accent)
+		line.Transparency = NumberSequence.new(0.35, 1)
+		line.Parent = wing
+	end
+end
+
 function HatchlingController:_dress(record: Hatchling)
 	local bodies = ReplicatedStorage:FindFirstChild(BroodContract.BodiesName)
 	local template = if bodies then bodies:FindFirstChild(record.mob.id) else nil
@@ -105,10 +136,13 @@ function HatchlingController:_dress(record: Hatchling)
 	record.drop = if type(drop) == "number" then drop else record.mob.bodyHeight / 2
 	body.Name = "HatchlingBody"
 	local growth = tonumber(record.model:GetAttribute(BroodContract.GrowthAttribute)) or 0
+	local isDart = record.mob.move == "Dart"
 	if growth > 0 then
-		record.size = 1 + BroodContract.SizePerGrowth * growth
+		record.size = BroodContract.SizeAt(record.mob, growth)
 		body:ScaleTo(record.size)
 		record.drop *= record.size
+	end
+	if growth > 0 and not isDart then
 		local aura = Instance.new("Highlight")
 		aura.FillColor = record.accent
 		-- A giant grows as much as it likes; its glow does not.
@@ -141,7 +175,10 @@ function HatchlingController:_dress(record: Hatchling)
 			})
 		end
 	end
-	if growth > 0 then
+	if isDart then
+		trail(record, body)
+	end
+	if growth > 0 or isDart then
 		-- The lights on it take after its kaiju's.
 		for _, part in body:GetDescendants() do
 			if part:IsA("BasePart") and part.Material == Enum.Material.Neon then
@@ -206,6 +243,19 @@ local function nextCall(): number
 	return CALL_EVERY.Min + math.random() * (CALL_EVERY.Max - CALL_EVERY.Min)
 end
 
+-- The nest draws its own eggs (NestController). All there is to do here is show a hit.
+local function watchEgg(instance: Model, root: BasePart)
+	local last = math.huge
+	instance:GetAttributeChangedSignal(EnemyContract.Attribute.Health):Connect(function()
+		local health = instance:GetAttribute(EnemyContract.Attribute.Health)
+		if type(health) == "number" and health < last then
+			last = health
+			CombatVisuals.Flash(root.Position, Color3.fromRGB(255, 236, 190), 7)
+			CombatVisuals.Sparks(root.Position, Color3.fromRGB(255, 220, 180), 4, 20)
+		end
+	end)
+end
+
 function HatchlingController:_add(instance: Instance)
 	if not instance:IsA("Model") or self._brood[instance] then
 		return
@@ -214,10 +264,15 @@ function HatchlingController:_add(instance: Instance)
 	if not root or not root:IsA("BasePart") or not instance:IsDescendantOf(Workspace) then
 		return
 	end
+	local mob = BroodContract.GetMob(instance:GetAttribute(BroodContract.MobAttribute))
+	if mob.move == "Still" then
+		watchEgg(instance, root)
+		return
+	end
 	local kind = KaijuRoster.Get(instance:GetAttribute(KaijuRoster.CharacterAttribute))
 	local growth = tonumber(instance:GetAttribute(BroodContract.GrowthAttribute)) or 0
 	local record: Hatchling = {
-		mob = BroodContract.GetMob(instance:GetAttribute(BroodContract.MobAttribute)),
+		mob = mob,
 		wings = {},
 		limbs = {},
 		rolled = 0,
@@ -240,16 +295,23 @@ function HatchlingController:_add(instance: Instance)
 	}
 	self._brood[instance] = record
 	self:_dress(record)
-	local feet = root.Position - Vector3.new(0, root.Size.Y / 2, 0)
-	burst(feet, EARTH, 7, 5, 16)
-	Sfx.Play("Crunch", feet, 0.7)
+	if mob.move == "Dart" then
+		-- Its egg goes to pieces round it (NestController).
+		Sfx.Play("RazorCall", root.Position)
+	else
+		local feet = root.Position - Vector3.new(0, root.Size.Y / 2, 0)
+		burst(feet, EARTH, 7, 5, 16)
+		Sfx.Play("Crunch", feet, 0.7)
+	end
 	local health = math.huge
 	table.insert(
 		record.connections,
 		instance:GetAttributeChangedSignal(BroodContract.BiteAttribute):Connect(function()
 			record.lungedAt = os.clock()
 			local target = instance:GetAttribute(BroodContract.ZapAttribute)
-			if record.mob.move == "Fly" and typeof(target) == "Vector3" then
+			if record.mob.move == "Dart" and typeof(target) == "Vector3" then
+				CombatVisuals.Spit(record.frame * (MOUTH * record.size), target, record.accent)
+			elseif record.mob.move == "Fly" and typeof(target) == "Vector3" then
 				CombatVisuals.Zap(record.frame.Position, target, record.accent)
 			else
 				Sfx.Play("Bite", record.frame.Position)
@@ -298,6 +360,12 @@ function HatchlingController:_remove(instance: Instance)
 		CombatVisuals.Explosion(position, record.mob.blastRadius or 12)
 	elseif state == "Defeated" then
 		-- It bursts into light and dust. Nothing here bleeds.
+		if record.mob.move == "Dart" then
+			CombatVisuals.Flash(position, record.accent, 18)
+			CombatVisuals.Sparks(position, record.accent, 22, 60)
+			CombatVisuals.Shockring(position, 16, record.accent)
+			Sfx.Play("RazorCall", position)
+		end
 		CombatVisuals.Flash(position, record.accent, 9)
 		DustPool.Burst(CFrame.new(position), {
 			count = 9,
@@ -366,10 +434,55 @@ local function voice(record: Hatchling, position: Vector3, now: number)
 	end
 end
 
+-- On long wings: deep strokes as it climbs, hardly any at full speed with its wings drawn back.
+local function soar(record: Hatchling, body: Model, now: number, dt: number)
+	local before = record.frame.Position
+	record.frame = if (record.root.Position - before).Magnitude > DART_JUMPED
+		then record.root.CFrame
+		else record.frame:Lerp(record.root.CFrame, 1 - math.exp(-DART_RATE * dt))
+	local position = record.frame.Position
+	local speed = if dt > 0 then (position - before).Magnitude / dt else 0
+	record.pace += (math.clamp(speed / record.mob.speed, 0, 1) - record.pace) * (1 - math.exp(
+		-4 * dt
+	))
+	local effort =
+		math.clamp(1.1 - record.pace + math.max(0, record.frame.LookVector.Y) * 1.4, 0.14, 1)
+	record.phase += dt * (4 + 7 * effort)
+	local stroke = record.phase // (math.pi * 2)
+	if stroke ~= record.stride then
+		record.stride = stroke
+		if effort > 0.45 then
+			Sfx.Play("Wings", position, 0.7 * effort)
+		end
+	end
+	if now >= record.callAt then
+		record.callAt = now + nextCall()
+		Sfx.Play("RazorCall", position, 0.8)
+	end
+	local flap = math.sin(record.phase)
+	body:PivotTo(
+		record.frame
+			* CFrame.new(0, -flap * 1.1 * effort, 0)
+			* CFrame.Angles(math.rad(flap * 4 * effort), 0, 0)
+	)
+	local lift, back = math.rad(5 + flap * (4 + 30 * effort)), math.rad(20 * record.pace)
+	for _, wing in record.wings do
+		wing.weld.C0 = CFrame.Angles(0, -wing.side * back, wing.side * lift) * wing.rest
+	end
+end
+
 function HatchlingController:_step(record: Hatchling, now: number, dt: number, hasLimbs: boolean)
 	local body = record.body
 	if not record.root:IsDescendantOf(Workspace) then
 		self:_remove(record.model)
+		return
+	end
+	if record.mob.move == "Dart" then
+		if body then
+			soar(record, body, now, dt)
+		else
+			self:_dress(record)
+		end
 		return
 	end
 	local before = record.frame.Position
@@ -473,7 +586,9 @@ function HatchlingController:Start()
 				local isUnseen = isBehind or not InView.Sees(view, offset, reach * 2)
 				local every = if isBehind
 					then 6
-					elseif isUnseen or distance > FAR_DISTANCE then 3
+					elseif isUnseen or distance > (if record.mob.move == "Dart"
+						then DART_FAR
+						else FAR_DISTANCE) then 3
 					else 1
 				local turn = frameCount + record.turn
 				if turn % every == 0 then
