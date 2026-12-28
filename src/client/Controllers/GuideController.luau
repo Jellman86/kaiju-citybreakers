@@ -29,6 +29,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -526,6 +527,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		treasure = treasureFrom(root.Position, true),
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
 		isAway = WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin),
+		isLastMinute = LastMinute.IsOn(),
 		current = if self._step then self._step.id else nil,
 		stage = FirstRoundStage.Get(),
 	}

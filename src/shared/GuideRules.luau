@@ -150,6 +150,8 @@ export type KaijuState = {
 	lairName: string?,
 	wild: Wild?,
 	treasure: Treasure?,
+	-- Everything hits harder (LastMinute).
+	isLastMinute: boolean?,
 	-- As for a commander.
 	current: string?,
 	stage: string?,
@@ -757,6 +759,17 @@ function GuideRules.Kaiju(state: KaijuState): Step
 	if treasure and not treasure.inRing and (stage == "First" or stage == "Learning") then
 		treasure = nil
 	end
+	if state.isLastMinute then
+		-- There is no time left to heal, or for anything that lies outside the city.
+		hurtBelow = 0
+		wild = if wild and wild.inRing then wild else nil
+		treasure = if treasure and treasure.inRing then treasure else nil
+	end
+	local canRip = not state.isYoung
+		and not state.generatorDistance
+		and state.cityLeft
+		and state.cityLeft <= GuideRules.HeartShare
+		and coreDistance < HEART_REACH
 	local goHome: Step? = if wild
 			and canReach(wild)
 			and not state.wayOut
@@ -772,6 +785,18 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			title = "YOU ARE HOME",
 			detail = "Stay in the ring. It heals you and helps you evolve.",
 			progress = wild.progress,
+		}
+	elseif state.isLastMinute and not state.isYoung and (state.isRuin or not canRip) then
+		return {
+			id = "core",
+			title = "ALL OR NOTHING!",
+			detail = if state.isRuin
+				then "Everything hits harder now. Flatten the city!"
+				elseif
+					state.generatorDistance
+				then "Everything hits harder now. Smash the power station, then the core!"
+				else "Everything hits harder now. Smash the core!",
+			progress = if state.isRuin then 1 - (state.cityLeft or 1) else nil,
 		}
 	elseif goHome and (state.health or 1) < hurtBelow then
 		-- It heals far more there than by keeping out of the way.
@@ -806,13 +831,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			detail = `{controls.smash} next to buildings. One that falls damages the ones beside it!`,
 			progress = 1 - (state.cityLeft or 1),
 		}
-	elseif
-		not state.isYoung
-		and not state.generatorDistance
-		and state.cityLeft
-		and state.cityLeft <= GuideRules.HeartShare
-		and coreDistance < HEART_REACH
-	then
+	elseif canRip then
 		return {
 			id = "core",
 			title = "RIP OUT ITS HEART!",

@@ -335,6 +335,34 @@ test("losing the factory explains the depot", function()
 	assert(GuideRules.Commander(commander({ factoryLost = true })).id == "depot", "depot")
 end)
 
+test("in the last minute nobody is sent out of the city to heal", function()
+	local wild = { name = "Whisper Woods", distance = 600, inRing = false, secondsLeft = 90 }
+	local hurt = {
+		isLastMinute = true,
+		isYoung = false,
+		hasBroken = true,
+		health = 0.1,
+		coreDistance = 400,
+		wild = wild,
+	}
+	local function step(more: { [string]: any })
+		local state = table.clone(hurt) :: any
+		for key, value in more do
+			state[key] = value
+		end
+		return GuideRules.Kaiju(kaiju(state))
+	end
+	for _, more in { {}, { generatorDistance = 300 }, { isRuin = true }, { coreDistance = 3000 } } do
+		local it = step(more)
+		assert(it.title == "ALL OR NOTHING!" and #it.detail <= 80, `{it.title}: {it.detail}`)
+	end
+	assert(step({ isRuin = true }).detail:find("city"), "there are no cores to win by")
+	assert(step({ coreDistance = 60, cityLeft = 0.05 }).title == "RIP OUT ITS HEART!")
+	assert(step({ evolutionReady = true }).id == "evolve", "that heals it, and at once")
+	assert(step({ isLastMinute = false }).id == "wild", "before that it goes and heals")
+	assert(step({ isYoung = true }).id ~= "wild" and step({ isYoung = true }).id ~= "rest")
+end)
+
 test("somebody new is told how to run on the way to the first town", function()
 	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
 		for _, wayOut in { Vector3.new(0, 0, 680), false } do
