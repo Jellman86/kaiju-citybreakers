@@ -146,6 +146,8 @@ local CELL = 74
 local FAR_RANGE = 2300
 local CHECKS = 70
 local BUILDS = 6
+-- How long to leave squares whose ground had not streamed in.
+local UNSTREAMED_SECONDS = 0.5
 local FarWoods = {}
 FarWoods.__index = FarWoods
 
@@ -172,6 +174,13 @@ function Woodland.NewFar(folder: Instance)
 		-- False where nothing grows.
 		_cells = {} :: { [number]: MeshPart | false },
 		_places = {} :: { [number]: Vector3 },
+		-- What the squares are being gone through for, and how many had no ground.
+		_goal = { x = 0, z = 0, near = -1, range = -1 },
+		_missing = 0,
+		-- Whether it changed part of the way through.
+		_isMixed = false,
+		-- Nothing is left to do before this, as long as the goal stays the same.
+		_restsUntil = 0,
 	}, FarWoods)
 end
 
@@ -219,12 +228,32 @@ function FarWoods:Step(camera: Vector3, near: number, quality: number)
 	local offsets = self._offsets
 	local cx, cz = math.floor(camera.X / CELL), math.floor(camera.Z / CELL)
 	local range = FAR_RANGE * quality
+	local goal = self._goal
+	if goal.x ~= cx or goal.z ~= cz or goal.near ~= near or goal.range ~= range then
+		-- What has been gone through already was gone through for somewhere else, so one
+		-- whole round has to follow this one.
+		goal.x, goal.z, goal.near, goal.range = cx, cz, near, range
+		self._restsUntil = 0
+		self._isMixed = self._index > 1
+	elseif os.clock() < self._restsUntil then
+		return
+	end
+	if self._index == 1 then
+		self._missing = 0
+	end
 	local builds = 0
 	for _ = 1, CHECKS do
 		local offset = offsets[self._index]
 		if not offset or offset.away > range then
 			self._index = 1
 			self:_forget(camera, range + CELL * 3)
+			if self._isMixed then
+				self._isMixed = false
+			else
+				self._restsUntil = if self._missing > 0
+					then os.clock() + UNSTREAMED_SECONDS
+					else math.huge
+			end
 			return
 		end
 		self._index += 1
@@ -237,6 +266,8 @@ function FarWoods:Step(camera: Vector3, near: number, quality: number)
 				self._cells[key] = wood
 				self._places[key] = Vector3.new((x + 0.5) * CELL, 0, (z + 0.5) * CELL)
 				builds += 1
+			else
+				self._missing += 1
 			end
 		end
 		if wood then
@@ -274,6 +305,8 @@ function FarWoods:Clear()
 	table.clear(self._cells)
 	table.clear(self._places)
 	self._index = 1
+	self._isMixed = false
+	self._restsUntil = 0
 end
 
 return table.freeze(Woodland)
