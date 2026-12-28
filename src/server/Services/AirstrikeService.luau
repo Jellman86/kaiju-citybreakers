@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -261,8 +262,12 @@ function AirstrikeService:_burst(
 			(offset * FLAT).Magnitude <= volley.radius + KAIJU_REACH
 			and math.abs(offset.Y) <= volley.radius + KAIJU_HEIGHT
 		then
-			local damage = volley.kaijuDamage * self._getKaijuDamageMultiplier()
-			humanoid:TakeDamage(damage)
+			local damage = LastBlow.Strike(
+				humanoid,
+				volley.kaijuDamage * self._getKaijuDamageMultiplier(),
+				"Strike",
+				player
+			)
 			self._onKaijuBombed(player, damage)
 			local now = os.clock()
 			if humanoid.Health > 0 and now - self._thrownAt > AirstrikeRules.ThrowRestSeconds then

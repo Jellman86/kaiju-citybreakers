@@ -1,5 +1,6 @@
 --!strict
 
+local FinishRules = require(script.Parent.FinishRules)
 local RoundTally = require(script.Parent.RoundTally)
 local RunRules = require(script.Parent.RunRules)
 local VoteRules = require(script.Parent.VoteRules)
@@ -22,6 +23,8 @@ export type StructureDamageContext = {
 	isWaste: boolean?,
 	-- However tall it is, it goes straight down and not over (TimberService).
 	fallsStraight: boolean?,
+	-- What it goes down as if it is the end of the last city (FinishRules).
+	by: string?,
 }
 
 -- A power station that still stands, and so holds up its city's shield.
@@ -63,6 +66,8 @@ export type RoundSnapshot = {
 	stage: RoundStage?,
 	winnerTeam: WinnerTeam?,
 	winReason: string?,
+	-- In the results: the last blow, if there was one.
+	finish: FinishRules.Finish?,
 	kaijuUserId: number?,
 	kaijuName: string?,
 	-- Which kaiju it is, as opposed to who is playing it.

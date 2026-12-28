@@ -5,7 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
+local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
+local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
@@ -73,6 +76,8 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._winReason = nil :: string?
 	self._earlyEndReason = nil :: string?
 	self._earlyEndWinner = nil :: WinnerTeam?
+	-- The last blow, once it is over and if there was one.
+	self._finish = nil :: FinishRules.Finish?
 	-- Its kaiju walked out of it, so it was not played to the end.
 	self._forfeit = nil :: RunRules.Forfeit?
 	-- Whoever walked out of it themselves, and so gets no card.
@@ -97,6 +102,21 @@ function RoundService:SetHooks(hooks: RoundHooks)
 	self._hooks = hooks
 end
 
+-- With the name of whoever it was, if they are still here.
+function RoundService:_describeFinish(): FinishRules.Finish?
+	local finish = self._finish
+	if not finish or self._phase ~= "Results" then
+		return nil
+	end
+	local player = if finish.userId then Players:GetPlayerByUserId(finish.userId) else nil
+	return {
+		side = finish.side,
+		kind = finish.kind,
+		userId = if player then player.UserId else nil,
+		name = if player then player.DisplayName else nil,
+	}
+end
+
 function RoundService:_snapshot(): RoundSnapshot
 	local kaijuHealth: number? = nil
 	local kaijuMaxHealth: number? = nil
@@ -114,6 +134,7 @@ function RoundService:_snapshot(): RoundSnapshot
 		stage = if self._phase == "Active" then self._stage else nil,
 		winnerTeam = self._winnerTeam,
 		winReason = self._winReason,
+		finish = self:_describeFinish(),
 		kaijuUserId = self._kaijuUserId,
 		kaijuName = self._kaijuName,
 		kaijuKind = if self._hooks and self._hooks.getKaijuKind
@@ -236,6 +257,31 @@ function RoundService:PretendRun(done: number)
 	self:_shareRun()
 end
 
+-- Only for trying the end of a round in Studio (RunTest): it is over, and this was the last
+-- blow. The kaiju's player did it to the last city, and a commander to the kaiju.
+function RoundService:PretendFinish(kind: string): boolean
+	local isCity = FinishRules.Looks.City[kind] ~= nil and FinishRules.Looks.Kaiju[kind] == nil
+	if self._phase ~= "Active" or not (isCity or FinishRules.Looks.Kaiju[kind]) then
+		return false
+	end
+	if isCity then
+		LastBlow.NoteCity(kind)
+		self:_noteCityFinish()
+		self:EndRoundEarly("Kaiju", winWords())
+		return true
+	end
+	local commander: Player? = nil
+	for id in self._assignedCities do
+		commander = commander or Players:GetPlayerByUserId(tonumber(id) or 0)
+	end
+	local kaiju = KaijuLocator.Character()
+	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		LastBlow.Strike(humanoid, humanoid.MaxHealth * 10, kind, commander)
+	end
+	return humanoid ~= nil
+end
+
 function RoundService:RecordStructureCollapsed(player: Player?)
 	self:RecordFeat(player, "Buildings")
 end
@@ -246,6 +292,15 @@ function RoundService:RecordKaijuDamage(player: Player?, amount: number)
 	end
 end
 
+-- Before anything else is hit: the rest of the city comes down as well.
+function RoundService:_noteCityFinish()
+	local finish = LastBlow.Get("City")
+	if finish and not finish.userId and not FinishRules.IsNobodys("City", finish.kind) then
+		finish.userId = self._kaijuUserId
+	end
+	self._finish = finish
+end
+
 function RoundService:RecordCoreDestroyed(killer: Player?)
 	if self._phase ~= "Active" then
 		return
@@ -254,6 +309,7 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 	local kaiju = if self._kaijuUserId then Players:GetPlayerByUserId(self._kaijuUserId) else nil
 	self:RecordFeat(killer or kaiju, "Cities")
 	if self._hooks and self._hooks.areAllCoresDestroyed() then
+		self:_noteCityFinish()
 		self:EndRoundEarly("Kaiju", winWords())
 	else
 		self:PublishState()
@@ -417,6 +473,8 @@ function RoundService:_runCountdown(): boolean
 	self._earlyEndWinner = nil
 	self._earlyEndReason = nil
 	self._forfeit = nil
+	self._finish = nil
+	LastBlow.Clear()
 	table.clear(self._quitters)
 	self._stage = "Mobilization"
 	self._tally:Clear()
@@ -510,6 +568,11 @@ function RoundService:_runActive(): boolean
 		self._winReason = if GameMode.IsRuin()
 			then "Time ran out! A city still stands!"
 			else "Time ran out! A core survived!"
+	end
+	if self._winnerTeam == "Defenders" and not self._forfeit then
+		self._finish = LastBlow.Get("Kaiju")
+	elseif self._winnerTeam ~= "Kaiju" then
+		self._finish = nil
 	end
 	if self._hooks and self._hooks.onDecided then
 		self._hooks.onDecided(self._winnerTeam)

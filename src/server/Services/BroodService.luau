@@ -708,7 +708,7 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 			if caller and PlayerRole.IsKaiju(caller) then caller else nil,
 			prey.model,
 			(if prey.kind == "Core" then bite.core else bite.structure) * might,
-			{ attackType = "Smash", position = record.root.Position }
+			{ attackType = "Smash", position = record.root.Position, by = "Pack" }
 		)
 	end
 end

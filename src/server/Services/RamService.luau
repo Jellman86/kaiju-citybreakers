@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local Launch = require(script.Parent.Parent.World.Launch)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -186,7 +187,7 @@ function RamService:_ram(driven: Driven, humanoid: Humanoid, middle: Vector3)
 	local damage = humanoid.MaxHealth
 		* worth
 		* math.min(1, self._callbacks.getKaijuDamageMultiplier())
-	humanoid:TakeDamage(damage)
+	damage = LastBlow.Strike(humanoid, damage, "Ram", driver)
 	self._callbacks.stagger(RamRules.StaggerSeconds)
 	self._callbacks.onRam(driver, damage, points)
 end

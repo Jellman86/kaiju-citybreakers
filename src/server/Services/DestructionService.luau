@@ -9,6 +9,7 @@ local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local LocalizedDamage = require(ReplicatedStorage.Shared.LocalizedDamage)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -351,6 +352,7 @@ function DestructionService:Damage(
 	-- Invoke state callbacks after firing the Damage payload so re-entrant
 	-- Repair calls (e.g. Aegis Shield) always emit strictly newer sequences.
 	if stateChanged or nextState == "Damaged" then
+		LastBlow.NoteCity(context.by or (if context.isPlain then "Fists" else "Power"), player)
 		self._isWaste = context.isWaste == true
 		self._onStateChanged(player, record.structure, nextState)
 		self._isWaste = false

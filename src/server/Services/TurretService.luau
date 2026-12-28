@@ -14,6 +14,7 @@ local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local MissileFlight = require(ReplicatedStorage.Shared.MissileFlight)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
@@ -801,7 +802,7 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 						dmg
 					)
 				end
-				humanoid:TakeDamage(dmg)
+				dmg = LastBlow.Strike(humanoid, dmg, "Gun", player)
 				if self._onTurretDamagedKaiju then
 					self._onTurretDamagedKaiju(
 						player.UserId,
@@ -810,7 +811,14 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 				end
 			end
 			if record.profile.ImpactRadius > 0 then
-				self:_burst(record, PlayerRole.Human, hit.Position, hit.Instance, player.UserId)
+				self:_burst(
+					record,
+					PlayerRole.Human,
+					hit.Position,
+					hit.Instance,
+					player.UserId,
+					player
+				)
 			end
 		end
 		self._effectRemote:FireAllClients({
@@ -1615,7 +1623,10 @@ function TurretService:_damageTarget(
 	ownerUserId: number?,
 	pointMultiplier: number?,
 	aimed: { pilot: Player, part: Instance, position: Vector3 }?,
-	byHand: boolean?
+	byHand: boolean?,
+	-- With what, if that is not a gun firing by itself, and whoever aimed it (FinishRules).
+	kind: string?,
+	pilot: Player?
 )
 	if target.humanoid then
 		local finalAmount = amount
@@ -1631,7 +1642,11 @@ function TurretService:_damageTarget(
 				finalAmount
 			)
 		end
-		target.humanoid:TakeDamage(finalAmount)
+		if target.team == PlayerRole.Kaiju then
+			finalAmount = LastBlow.Strike(target.humanoid, finalAmount, kind or "Guns", pilot)
+		else
+			target.humanoid:TakeDamage(finalAmount)
+		end
 		if
 			target.team == PlayerRole.Kaiju
 			and ownerUserId
@@ -1678,7 +1693,8 @@ function TurretService:_burst(
 	ownerTeam: string,
 	position: Vector3,
 	struck: Instance,
-	ownerUserId: number
+	ownerUserId: number,
+	pilot: Player?
 )
 	local radius = record.profile.ImpactRadius
 	for _, entry in self:_getTargets(getRoster()) do
@@ -1692,7 +1708,12 @@ function TurretService:_burst(
 				self:_damageTarget(
 					entry,
 					damageTo(entry, record.profile) * BURST_SHARE,
-					ownerUserId
+					ownerUserId,
+					nil,
+					nil,
+					nil,
+					if pilot then "Gun" else nil,
+					pilot
 				)
 			end
 		end
@@ -2143,6 +2164,17 @@ function TurretService:_splashHasLineOfSight(
 	return result == nil or result.Instance:IsDescendantOf(entry.character)
 end
 
+-- What it goes down as if it finishes the kaiju. A missile from a gunship is not one of the
+-- city's guns, whoever is flying it.
+local function blowKind(projectile: ProjectileRecord): string?
+	if projectile.profile == HAND_ROCKET then
+		return "Shot"
+	elseif CollectionService:HasTag(projectile.sourceModel, VehicleContract.Tag) then
+		return if projectile.pilot then "Drive" else "Units"
+	end
+	return if projectile.pilot then "Gun" else nil
+end
+
 function TurretService:_applyProjectileDamage(
 	projectile: ProjectileRecord,
 	position: Vector3,
@@ -2171,7 +2203,9 @@ function TurretService:_applyProjectileDamage(
 							and directHit
 						then { pilot = projectile.pilot, part = directHit, position = position }
 						else nil,
-					projectile.profile == HAND_ROCKET
+					projectile.profile == HAND_ROCKET,
+					blowKind(projectile),
+					projectile.pilot
 				)
 			end
 		end

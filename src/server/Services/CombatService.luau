@@ -43,6 +43,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VolleyRules = require(ReplicatedStorage.Shared.VolleyRules)
 
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local Launch = require(script.Parent.Parent.World.Launch)
 local VehicleShove = require(script.Parent.Parent.World.VehicleShove)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -877,7 +878,7 @@ function CombatService:_shootKaiju(
 	if self._weakSpotService then
 		damage = self._weakSpotService:Strike(player, hit.Instance, humanoid, hit.Position, damage)
 	end
-	humanoid:TakeDamage(damage)
+	damage = LastBlow.Strike(humanoid, damage, "Shot", player)
 	if self._onKaijuDamaged then
 		self._onKaijuDamaged(player, damage)
 	end
@@ -1081,7 +1082,7 @@ function CombatService:HelperShot(player: Player, damage: number)
 	if self._getKaijuDamageMultiplier then
 		damage *= self._getKaijuDamageMultiplier()
 	end
-	humanoid:TakeDamage(damage)
+	damage = LastBlow.Strike(humanoid, damage, "Helper", player)
 	if self._onKaijuDamaged then
 		self._onKaijuDamaged(player, damage)
 	end
@@ -1248,7 +1249,7 @@ function CombatService:_shake(
 					player,
 					structure,
 					Config.Combat.BasicAttackDamage * share * self:_structureMultiplier(),
-					{ attackType = "Smash", position = part.Position }
+					{ attackType = "Smash", position = part.Position, by = "Fists" }
 				)
 			then
 				hitCount += 1
@@ -2489,7 +2490,9 @@ function CombatService:_landThrow(
 	player: Player?,
 	character: Model,
 	position: Vector3,
-	load: Load
+	load: Load,
+	-- What it goes down as, if this is the end of the last city (FinishRules).
+	by: string?
 ): number
 	local hitCount = 0
 	-- Heard where it lands, so a car thrown over the rooftops sends them the wrong way.
@@ -2527,6 +2530,7 @@ function CombatService:_landThrow(
 				self._destructionService:Damage(player, structure, damage, {
 					attackType = "Smash",
 					position = position,
+					by = if self._isNobodys then "Rock" else by,
 					isWaste = load.isWaste,
 					-- What one falling house sets off falls where it stands.
 					fallsStraight = load.isWaste,
@@ -2886,7 +2890,8 @@ function CombatService:LandCarried(
 		player,
 		character,
 		position,
-		if self:_has(KaijuGrowth.Arm) then strengthen(load) else load
+		if self:_has(KaijuGrowth.Arm) then strengthen(load) else load,
+		"Throw"
 	)
 	self:_tell(player, { abilityId = "grabHit", hitCount = hitCount, effectTarget = position })
 end
@@ -3005,6 +3010,7 @@ function CombatService:Crush(
 		self._destructionService:Damage(player, house, harm.building, {
 			attackType = "Smash",
 			position = house:GetPivot().Position:Lerp(line.foot, 0.3),
+			by = "Tower",
 			-- It adds to the chain, and it is no food.
 			isWaste = true,
 			fallsStraight = true,
@@ -3057,7 +3063,13 @@ function CombatService:_throwCar(
 					load.damage *= KaijuGrowth.StrongArm.damage
 				end
 			end
-			local hitCount = self:_landThrow(player, character, landingOf(throw), load)
+			local hitCount = self:_landThrow(
+				player,
+				character,
+				landingOf(throw),
+				load,
+				if isCar then "Car" else "Throw"
+			)
 			announce({ abilityId = "carHit", hitCount = hitCount, weapon = kind })
 		end
 	end)
@@ -3081,7 +3093,7 @@ end
 -- Chain Reaction: something it flattened goes off (PowerService).
 function CombatService:Blast(player: Player?, character: Model, position: Vector3)
 	self:_tell(player, { abilityId = "blast", hitCount = 0, effectTarget = position })
-	self:_landThrow(player, character, position, BLAST)
+	self:_landThrow(player, character, position, BLAST, "Tower")
 end
 
 -- A star rock comes down as hard as that, but it is nobody's doing: what it breaks pays
@@ -3288,6 +3300,7 @@ function CombatService:_breakCore(player: Player?, thing: GrabTarget.Thing): boo
 	self._destructionService:Damage(player, thing.model, 1e6, {
 		attackType = "Smash",
 		position = thing.position,
+		by = "Heart",
 	})
 	return thing.model:GetAttribute(DestructibleContract.Attribute.State) == "Collapsed"
 end
@@ -4471,6 +4484,7 @@ function CombatService:_stomp(body: KaijuBody, velocity: Vector3)
 				self._destructionService:Damage(player, structure, rage.StompDamage, {
 					attackType = "Charge",
 					position = part.Position,
+					by = "Fists",
 					isWaste = true,
 				})
 			then
@@ -4586,6 +4600,7 @@ function CombatService:_applyTrample()
 							attackType = "Charge",
 							position = part.Position,
 							normal = Vector3.yAxis,
+							by = "Fists",
 						}
 					)
 				then

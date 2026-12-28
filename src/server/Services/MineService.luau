@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local MinePlacement = require(ReplicatedStorage.Shared.MinePlacement)
 local MineRules = require(ReplicatedStorage.Shared.MineRules)
@@ -246,7 +247,7 @@ function MineService:_goesOff(mine: Mine, now: number, body: Model?, feet: Vecto
 		* share
 		* math.min(1, self._callbacks.getKaijuDamageMultiplier())
 	if damage > 0 then
-		humanoid:TakeDamage(damage)
+		damage = LastBlow.Strike(humanoid, damage, "Mine", owner)
 	end
 	self._callbacks.stagger(MineRules.StaggerSeconds)
 	if owner then

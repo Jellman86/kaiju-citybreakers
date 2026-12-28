@@ -8,6 +8,9 @@
 --   run:Invoke("win", "Kaiju")          -- the round that is on is over; or "Commanders"
 --   run:Invoke("quit")                  -- it is over as if its kaiju had given up: in the
 --                                          first minute it counts for nothing
+--   run:Invoke("finish", "Ram")         -- the kaiju goes down to that: Shot, Gun, Drive, Mine, Ram,
+--                                          Strike, Helper, Guns, Units or Rock. Or the last city
+--                                          does: Heart, Car, Throw, Fists, Tower, Power or Pack
 --   run:Invoke("status")
 -- `done` and `twists` are for the lobby. Once the sides are drawn they wait for the next.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +39,8 @@ function RunTest.Start(roundService: any, twistService: any)
 			else
 				roundService:EndRoundEarly("Defenders", "Kaiju defeated!")
 			end
+		elseif what == "finish" then
+			roundService:PretendFinish(tostring(value))
 		elseif what == "quit" then
 			roundService:EndRoundEarly("Defenders", "The kaiju gave up!", true)
 		end

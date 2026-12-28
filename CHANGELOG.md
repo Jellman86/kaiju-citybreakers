@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Who finished it, and with what.** `JOE FINISHED IT WITH A RAM!` is stamped across the screen when a kaiju goes down or the last city falls, and stands on the results: a last shot, a city gun, a mine, a ram, an airstrike, a heart torn out, a thrown car, fists, a falling building. Without a player behind it, it was your guns.
 - **The city fights with you.** With only one or two commanders against a person's kaiju, the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The kaiju gets more health to match, so the fight is longer and closer, not softer.
 - **Your factory is yours from your second round.** Whoever has commanded a city before on this server starts with the factory open and the free tank on the line.
 - **ROAR.** The kaiju can throw back its head and roar, each of the four in its own way. Tanks, gunships and robots that see it stop shooting and back away for a moment, cars hop, windows shatter and its young run faster, but the whole city hears where it is. Straight after a building, a commander or a core goes down it is a victory roar: louder, longer, and one more on the chain. The computer's kaiju roars too.

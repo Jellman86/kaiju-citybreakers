@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
@@ -226,7 +227,7 @@ function TwistService:_land(at: Vector3)
 	self._links.combatService:RockFall(character, at)
 	if ((root.Position - at) * FLAT).Magnitude < ROCK.kaijuRadius then
 		local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
-		humanoid:TakeDamage(ROCK.kaijuDamage)
+		LastBlow.Strike(humanoid, ROCK.kaijuDamage, "Rock")
 	end
 end
 

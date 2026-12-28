@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionPad = require(script.Parent.ActionPad)
+local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HudScale = require(script.Parent.HudScale)
 local InputKind = require(script.Parent.InputKind)
@@ -436,7 +437,12 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		UDim2.fromOffset(28, 76),
 		UDim2.fromOffset(WIDTH - 56, 24)
 	)
-	reason.TextWrapped = true
+	-- One line, as large as that can be: there may be somebody's whole name in it.
+	reason.TextScaled = true
+	local reasonSize = Instance.new("UITextSizeConstraint")
+	reasonSize.MaxTextSize = 17
+	reasonSize.MinTextSize = 8
+	reasonSize.Parent = reason
 	-- How near it was, which is what somebody who has just lost goes round again for.
 	local close = write(
 		frame,
@@ -902,7 +908,12 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		local words, won = headline(snapshot)
 		title.Text = words
 		-- Each sentence is translated by itself, and they share a line.
-		local said = { LocaleFit.Say(snapshot.winReason or "") }
+		local finish = FinishRules.Words(
+			snapshot.finish,
+			player.UserId,
+			card ~= nil and card.side == "Commander"
+		)
+		local said = { LocaleFit.Say(finish or snapshot.winReason or "") }
 		if snapshot.notice then
 			table.insert(said, LocaleFit.Say(snapshot.notice))
 		end

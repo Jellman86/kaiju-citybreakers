@@ -1118,3 +1118,9 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** players notice that the music has changed because something happened, and never that it restarted. Measure: ask after a round what the music did. If two in five cannot say, shorten the change to `1.5` s; if anybody mentions it jumping about, `least` goes up to `30` s.
 - **Hypothesis:** the kaiju feels heavier when it has grown. Measure: ask testers which of two smashes was the bigger kaiju's. No better than a guess: the exponent in `PitchOf` goes from `-1.6` to `-2.2`.
 - **Hypothesis:** the music does not hide what players need to hear. Measure: ask commanders what warned them of the kaiju. If alarms and footsteps are not among it, music goes down by `3` dB.
+
+## 2026-12-28 — A finish worth shouting about
+
+- **Basis:** a critic's read of the game: the last minute is flat, nobody is told who finished it, and nobody is the champion of a run. Nobody has played any of this yet: n = 0. Every number is provisional.
+- **Decision, who finished it:** the server writes down the blow that brings the kaiju down, where it hurts it (`LastBlow`), and the last blow to the last city. A gun or a unit firing by itself is the city's doing and nobody's name. Somebody who has left is not named. It is stamped across the last look at the battle for `3.6` seconds and takes the place of `Kaiju defeated!` on the card.
+- **Hypothesis:** players say out loud who finished it. Measure: ask after a round who gave the last blow. If fewer than three in five know, the stamp stays up longer.
