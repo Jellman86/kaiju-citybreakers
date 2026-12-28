@@ -48,4 +48,3 @@ These documents capture earlier phases or superseded designs. Each notes where c
 | [DISTRICT_BLOCKOUT.md](DISTRICT_BLOCKOUT.md) | Phase 2C greybox scale and first three destructible archetypes. | Historical record |
 | [MIXED_DISTRICT.md](MIXED_DISTRICT.md) | Phase 2D west park and plaza greybox layout. | Historical record |
 | [MEGA_DISTRICTS.md](MEGA_DISTRICTS.md) | Early five-zone free-roam blockout before the generated island. | Historical record |
-| [HANDOFF_OPUS_5_6.md](HANDOFF_OPUS_5_6.md) | Point-in-time engineering handoff note from M5 and M6 work. | Historical record |

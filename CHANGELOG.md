@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Tidied after version 41
+
+- The kit used to try the game in Studio is kept in `tools/testkit`, with how to use it. It only ever goes into a test copy.
+- The December handoff note (`docs/HANDOFF_OPUS_5_6.md`) is gone: what still counts is in the other documents.
+- The notes on publishing version 37 are back in the playtest, testing and store documents. They had stayed behind on another branch.
+
 ### Added in version 41
 
 - **The last five badges are on Roblox:** Climb It!, Nest Waker, Treasure Hunter, Deep Diver and Moon Landing. The other five came with version 40, as Roblox gives away five a day.
