@@ -93,7 +93,8 @@ Roblox defines **Survival** as *"Games where the objective is for players to sur
 ### What version 38 changes
 
 - **Icon:** `icon.png` is drawn now: Maelgrim over a street at night, a bus in its jaws, two jets. The scripts are in [assets/blender/icon](../assets/blender/icon/README.md). The bus is empty, nobody is hurt and no gun points at anybody.
-- **Video:** 24 seconds of the running game with its own sound: a tower falls, the beam, the dome bursts and floods, a jet on the island and one on The Moon. No voice, no claims, nobody's name in the picture. It is not in the repository. **Only the owner can upload it**, once version 38 is live, as it shows what is new there: [creations](https://create.roblox.com/dashboard/creations) → Kaiju Citybreakers → Configurations → Places → the start place → Videos. Three uploads a month, and refused ones count. PlayStation and Xbox do not show it.
+- **Picture 4:** `thumb-4-jets.jpg`, FLY A JET!, in the place of NEW TREASURES: a jet pulling away from Brontide over the city at sunset. The words are put on by [words.swift](../assets/store/words.swift).
+- **Video:** 27 seconds of the running game with its own sound: a tower falls, the beam, a jet flying at Brontide, the dome bursts and floods, a jet on the island and one on The Moon. The camera is free in some shots, which Roblox [recommends](https://create.roblox.com/docs/production/publishing/thumbnails); the aiming cross is painted out, and nothing else is changed. No voice, no claims, nobody's name in the picture. It is not in the repository. **Only the owner can upload it**, once version 38 is live, as it shows what is new there: [creations](https://create.roblox.com/dashboard/creations) → Kaiju Citybreakers → Configurations → Places → the start place → Videos. Three uploads a month, and refused ones count. PlayStation and Xbox do not show it.
 
 ### The set for version 37
 
@@ -109,7 +110,7 @@ Every picture is the running game. Three have two or three words on them, becaus
 | 5 | `thumb-5-maelgrim.jpg` | The Deep: another world, and another monster. |
 | 6 | `thumb-6-moon.jpg` | A dome on the moon bursting. The critic's favourite of the lot. |
 
-They replace four that repeated the icon, hid the kaiju's face or showed it standing about. Still worth making one day: a tank or gunship picture, and a 15 to 25 second video.
+They replace four that repeated the icon, hid the kaiju's face or showed it standing about. Still worth making one day: a tank or gunship picture.
 
 **Home Page thumbnail personalisation:** Upload 3–4 distinct candidates (under 3 MB each) to the **Home Page** tab and keep them all active together so Roblox can match each player segment (for version 37: 1, 2, 5 and 6). Add plain **alt text** on each detail-page thumbnail for accessibility.
 
