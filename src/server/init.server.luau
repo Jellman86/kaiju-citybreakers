@@ -578,11 +578,11 @@ turretService:SetCallbacks({
 	onMissilesSwatted = function(count)
 		rampageService:NoteMissiles(count)
 	end,
-	onTurretDamagedKaiju = function(ownerUserId, damage, byHand)
+	onTurretDamagedKaiju = function(ownerUserId, damage, byHand, isAimed)
 		local owner = Players:GetPlayerByUserId(ownerUserId)
 		if owner then
 			-- A gun that fires by itself is not the doing of whoever built it.
-			local isDoing = byHand or not VehicleContract.IsOnFoot(owner)
+			local isDoing = byHand == true or isAimed == true
 			economyService:AwardPoints(
 				owner,
 				damagePoints(damage, if isDoing then nil else EconomyContract.GunPointShare)

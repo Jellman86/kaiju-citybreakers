@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local Types = require(ReplicatedStorage.Shared.Types)
+local CityCommander = require(script.Parent.Parent.CityCommander)
 local Bar = require(script.Parent.Parent.Bar)
 local Look = require(script.Parent.Parent.Look)
 local UiKit = require(script.Parent.Parent.UiKit)
@@ -126,7 +127,7 @@ function BattleScreenController.Start(roundController: any, tacticalMap: any)
 			local bar = cityBars[index]
 			if bar then
 				local lost = core.state == "Destroyed"
-				local owner = Players:GetPlayerByUserId(core.ownerUserId)
+				local owner = CityCommander.Of(core.cityId)
 				local who = if lost then "LOST" elseif owner then owner.DisplayName else "Computer"
 				setBar(
 					bar,

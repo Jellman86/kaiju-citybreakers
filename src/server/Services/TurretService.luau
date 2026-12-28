@@ -810,7 +810,9 @@ function TurretService:HandlePilotControl(player: Player, payload: any)
 				if self._onTurretDamagedKaiju then
 					self._onTurretDamagedKaiju(
 						player.UserId,
-						dmg * EconomyContract.ManualPilotPointBonus
+						dmg * EconomyContract.ManualPilotPointBonus,
+						false,
+						true
 					)
 				end
 			end
@@ -855,7 +857,13 @@ function TurretService:SetCallbacks(
 		onTurretCaptured: ((player: Player, turretId: string) -> ())?,
 		onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
 		-- The third is true for a rocket fired from the shoulder.
-		onTurretDamagedKaiju: ((ownerUserId: number, damage: number, byHand: boolean?) -> ())?,
+		onTurretDamagedKaiju: ((
+			ownerUserId: number,
+			damage: number,
+			byHand: boolean?,
+			-- Whether somebody aimed it, from the hand or from the gun's seat.
+			isAimed: boolean?
+		) -> ())?,
 		onMissilesSwatted: ((count: number) -> ())?,
 		getKaijuDamageMultiplier: (() -> number)?,
 		getCadenceMultiplier: (() -> number)?,
@@ -1065,8 +1073,7 @@ function TurretService:_hasEnough(userId: number, position: Vector3): boolean
 	return TurretPlacementRules.FullProblem(userId, position) ~= nil
 end
 
--- Its commander wants it somewhere else. Not from under somebody's hands, nor while it is
--- being hit: a gun about to be lost is not worth points any more.
+-- Its commander wants it somewhere else. The less is left of it, the less it is worth.
 function TurretService:TryTakeDown(turretId: string, player: Player, economyService: any): boolean
 	local model = self._ids[turretId]
 	local record = model and self._records[model]
@@ -1076,7 +1083,6 @@ function TurretService:TryTakeDown(turretId: string, player: Player, economyServ
 		or not character
 		or record.health <= 0
 		or record.pilot
-		or not isCalm(record)
 		or not TurretPlacementRules.CanTakeDown(player, model, character:GetPivot().Position)
 	then
 		return false
@@ -1087,7 +1093,8 @@ function TurretService:TryTakeDown(turretId: string, player: Player, economyServ
 		record.health / record.maxHealth
 	)
 	model:Destroy()
-	economyService:AwardPoints(player, refund or 0)
+	-- What it gives back is part of what it cost, and no reward that a round doubles.
+	economyService:AwardPoints(player, (refund or 0) / RoundTwist.PointTimes())
 	return true
 end
 
@@ -1732,7 +1739,12 @@ function TurretService:_damageTarget(
 			and ownerUserId > 0
 			and self._onTurretDamagedKaiju
 		then
-			self._onTurretDamagedKaiju(ownerUserId, finalAmount * (pointMultiplier or 1.0), byHand)
+			self._onTurretDamagedKaiju(
+				ownerUserId,
+				finalAmount * (pointMultiplier or 1.0),
+				byHand,
+				pilot ~= nil
+			)
 		end
 	else
 		self._enemyService:Damage(

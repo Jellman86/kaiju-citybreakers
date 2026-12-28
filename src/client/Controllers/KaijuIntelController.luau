@@ -779,9 +779,8 @@ function KaijuIntelController:_watchStart(snapshot: any)
 			return not self._wasYoung or canEvolve()
 		end
 		-- There is another line for a station that has fallen already, and for a kaiju that
-		-- has evolved while somebody new was still busy with their first treasure.
-		return self._powerHealth[player:GetAttribute("AssignedCityId")] == 0
-			or (FirstRoundStage.IsNewcomer() and not self._wasYoung)
+		-- has evolved while this was waiting.
+		return self._powerHealth[player:GetAttribute("AssignedCityId")] == 0 or not self._wasYoung
 	end, function()
 		return not isKaiju and isStillFirst()
 	end)

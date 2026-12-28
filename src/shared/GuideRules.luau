@@ -850,7 +850,7 @@ function GuideRules.Commander(state: CommanderState): Step
 			id = "help",
 			title = `HELP {string.upper(state.allyName)}`,
 			detail = if near
-				then `Aim at {state.kaijuName}'s yellow spots. You can use your teammate's guns.`
+				then `Aim at {state.kaijuName}'s yellow spots. You can use the guns there.`
 				elseif
 					state.mode == "OnFoot"
 				then `{state.kaijuName} is attacking it. Go up to a vehicle and {lowerFirst(

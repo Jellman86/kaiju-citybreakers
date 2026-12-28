@@ -276,7 +276,7 @@ local function readServer(entry: Entry, now: number)
 	elseif stamp - newest.at > PARKED_SECONDS then
 		-- It was parked. Start the blend from now, not from when it stopped.
 		table.insert(snapshots, { at = stamp - SET_OFF_SECONDS, frame = newest.frame })
-		Playback.Rest(entry.clock, stamp)
+		Playback.Rest(entry.clock, stamp, now)
 	else
 		Playback.Hear(entry.clock, stamp, now)
 	end

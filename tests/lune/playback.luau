@@ -149,12 +149,37 @@ end)
 
 test("after a rest it does not count as late, and a long sleep is made up at once", function()
 	local clock = Playback.New(0, 0)
-	Playback.Rest(clock, 9.95)
+	Playback.Rest(clock, 9.95, 10)
 	Playback.Hear(clock, 10, 10)
 	assert(10 - Playback.At(clock, 10, 1 / 60) < 0.1, "it waits for a pause that is over")
 	local other = Playback.New(0, 0)
 	other.lag = 5
 	assert(1 - Playback.At(other, 1, 1 / 60) < 0.2)
+end)
+
+test("however long it was parked, it sets off on time", function()
+	for _, minutes in { 1, 3, 6, 9 } do
+		-- News takes 0.05 to get here.
+		local clock = Playback.New(0, 0.05)
+		local now = 0.05
+		while now < minutes * 60 do
+			now += 1 / 60
+			Playback.At(clock, now, 1 / 60)
+		end
+		local stamp = now - 0.05
+		Playback.Rest(clock, stamp, now)
+		Playback.Hear(clock, stamp, now)
+		local behind = now - Playback.At(clock, now, 1 / 60)
+		assert(behind < 0.15, `{minutes} minutes: {behind} s behind`)
+	end
+end)
+
+test("news held up on the way is not taken for a rest", function()
+	local clock = Playback.New(0, 0.05)
+	Playback.Hear(clock, 1, 1.4)
+	local before = clock.lag
+	Playback.Rest(clock, 1.6, 1.65)
+	assert(clock.lag == before, "it would jump")
 end)
 
 print(`{passed} passed, {failed} failed`)

@@ -32,6 +32,8 @@ local FALL_BACK, CATCH_UP = 0.22, 0.06
 local FORGET = 0.025
 -- Further out than this something else is going on, such as a device that has been asleep.
 local LOST = 1
+-- Shorter than this and it may have been news that was held up on the way.
+local LONG_REST = 3
 
 function Playback.New(stamp: number, now: number): Clock
 	local quickest = now - stamp
@@ -50,8 +52,13 @@ function Playback.Hear(clock: Clock, stamp: number, now: number)
 	clock.stamp = stamp
 end
 
--- It stood still, so there was no news to be late.
-function Playback.Rest(clock: Clock, stamp: number)
+-- It stood still until `stamp`, so there was no news to be late. All that time it was taken to be
+-- a little later than before, minute after minute, and now nobody sees that being made up.
+function Playback.Rest(clock: Clock, stamp: number, now: number)
+	clock.quickest = math.min(clock.quickest, now - stamp)
+	if stamp - clock.stamp > LONG_REST then
+		clock.lag = math.min(clock.lag, clock.quickest + Playback.Least)
+	end
 	clock.stamp = stamp
 end
 

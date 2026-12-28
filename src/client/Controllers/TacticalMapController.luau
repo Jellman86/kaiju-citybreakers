@@ -14,6 +14,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Buttons = require(script.Parent.Parent.Buttons)
 local Bar = require(script.Parent.Parent.Bar)
+local CityCommander = require(script.Parent.Parent.CityCommander)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -711,7 +712,7 @@ function TacticalMapController:_updateCoreRows()
 		row.detail.Visible = height >= 60
 		row.name.Text = string.upper(core.displayName)
 		row.bar.Set(if destroyed then 0 else fraction, Bar.HealthColor(fraction))
-		local owner = Players:GetPlayerByUserId(core.ownerUserId)
+		local owner = CityCommander.Of(core.cityId)
 		row.detail.Text = if destroyed
 			then "City lost"
 			elseif owner then `Defended by {owner.DisplayName}`

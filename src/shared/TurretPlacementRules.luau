@@ -57,6 +57,7 @@ function TurretPlacementRules.CanTakeDown(player: Player, gun: Instance, from: V
 		and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
 		and gun:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
 		and gun:GetAttribute(TurretContract.Attribute.CaptureState) ~= TurretContract.State.Destroyed
+		and (tonumber(gun:GetAttribute(TurretContract.Attribute.PilotUserId)) or 0) == 0
 		and (gun:GetPivot().Position - from).Magnitude <= EconomyContract.MaxPlacementDistance
 end
 
