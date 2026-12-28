@@ -339,6 +339,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Less work in a busy city.** Traffic, the small map, the rings round treasures, the far woods, the sights at a gun and the health bars no longer do again what is done already. Nothing looks different. Counted, not yet measured on a device.
 - **Something to shoot at in the first half minute.** Against the computer's kaiju, three small, slow young come for a commander in their first round. They cannot finish anybody off.
 - **A new kaiju is sooner at its first town.** It wakes facing the shortest way to one and nearer to the way out, and the card says how to sprint.
 - **The kaiju's own player sees it wake,** from in front, for up to three seconds. Any press skips it.

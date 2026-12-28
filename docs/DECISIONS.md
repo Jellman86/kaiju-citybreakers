@@ -1380,3 +1380,15 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Kept against their advice, because the owner asked for them:** the special places away from the cities, the vote for Total Destruction, and the HIDDEN / NOTICED / SPOTTED plate, which is the only thing that tells a kaiju that sneaking works.
 - **Not taken:** one button for a tap CHARGE and a held SPRINT (two actions on one button fail under a small thumb), and a camera cut in the middle of LAST STAND (it takes the controls away at the worst moment).
 - **What they say a 9 needs,** and nobody here can give it: ten rounds by children that somebody watches, and a frame rate read off a real iPad. The first ten sessions after version 37 are for that. Measures: whether a second round is started, how long the first smash and the first shot take, and what a child says out loud.
+
+## 2026-12-28 — Nothing is done again that is done already
+
+- **Basis:** the owner saw frames drop on a PlayStation. Everything that runs in every frame or on a short timer was read again, and counted for a busy city of `40` units, `60` guns and `60` frames a second. **Counted by hand, not measured on any device.** n = 0.
+- **Traffic.** Short of a car, with the streets full or none in reach: up to `60` cars cloned and destroyed a second. Now none: room is looked for first, `6` places at a time, `10` times a second.
+- **Small map.** About `55` markers with `8` writes each, `10` times a second: `4,400` a second, and the whole map painted again each time. Now only what has moved or changed colour.
+- **Rings of the two treasures and the wild place.** Out of sight `600` writes a second each, now none. In sight `1,200`, now up to `600`, which is the pulse. While their ground has not streamed in, `600` rays a second, now `80`.
+- **Far woods.** `4,200` squares a second for ever, now none once they all stand, until the camera reaches another square. Squares without ground are tried again after half a second.
+- **At a gun.** `3,600` reads a second to find it among all the guns, for each part of the game that asks in every frame. Now `120`.
+- **Smaller ones.** Health bars `4,000` reads a second, now about `930`. The sights' list of the pack is set when it changes, not `60` times a second; so is the beam of a stare. A factory stand's prompt is found once, not `10` times a second.
+- **Left alone.** The server: its loops already go by clocks of `5` to `20` a second and send an attribute only when it changes. Vehicles pushing cars aside, robots (there is only one) and the search for the kaiju's back cost little for what a change would risk.
+- **Hypothesis:** fewer long frames on a PlayStation and an iPad in a full city, and nobody sees a difference. Measure: the same fight in the script profiler and the MicroProfiler before and after, on one of those two. If frames still drop, it is drawing and not script, and the next thing to look at is the number of draw calls.
