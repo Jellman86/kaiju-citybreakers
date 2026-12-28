@@ -4,6 +4,7 @@
 -- both ask here, and only the server's answer counts.
 local CollectionService = game:GetService("CollectionService")
 
+local CityPlay = require(script.Parent.CityPlay)
 local Config = require(script.Parent.Config)
 local CoverContract = require(script.Parent.CoverContract)
 local DestructibleContract = require(script.Parent.DestructibleContract)
@@ -58,11 +59,11 @@ function MinePlacement.Problem(player: Player, character: Model, surface: Raycas
 		return "ONLY ON THE GROUND"
 	end
 	local city = WorldPlan.CityAt(position)
-	if
-		Config.World.LivingIsland
-		and (not city or city.cityId ~= player:GetAttribute("AssignedCityId"))
-	then
-		return "ONLY IN YOUR CITY"
+	local problem = if Config.World.LivingIsland
+		then CityPlay.BuildProblem(if city then city.cityId else nil)
+		else nil
+	if problem then
+		return problem
 	end
 	local kaiju = KaijuLocator.Character()
 	if

@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Added in version 39
+
+- **A stand at every airbase, like the yellow one at your factory.** It says what flies from there and what it costs, tells you when the ring has to be taken first or no plane is free, and is where you climb in. The card and the marker lead to it.
+- **Your guns go with you.** Every commander may build a full set of five in any city that still stands, on top of what its own commander has there. A city holds fifteen, and those who come to help always leave room for five of its own commander's. Mines may be laid there too.
+
+### Changed in version 39
+
+- **The kaiju has a tenth less health.**
+- **When a city falls, every gun in it falls with it,** nearest the last blow first, so nothing is left standing in the ruins and everybody starts afresh in the next city. The kaiju is not paid for those.
+
 ### Added in version 38
 
 - **Buy a plane and fly it.** An open airbase sells its aircraft to commanders for 120 points: a fighter jet on Storm Island, an attack dart in The Deep, a starfighter on The Moon. It takes off by itself. Then it is flown the way a real one is: lean over, pull back and it turns. Hard turns cost speed, boost runs out, and a plane that is too slow drops its nose. Letting go of everything brings it level, and it is helped up from the ground. It has a nose gun with a mark for where to aim, and missiles that lock on once the target has been kept in the box. Whoever jumps out leaves it to a computer pilot. Three cards teach it, each only the first time.

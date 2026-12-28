@@ -1547,3 +1547,25 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **The airbase and the nest are signposted** for both sides, with a beam, a marker and a line that says what each is worth.
 - **Open: it is slow on a PlayStation 5.** No numbers from the console itself. On a PC shadows cost most by far, so walls, far cars and far trees no longer cast one, scenery goes a little at a time, and `QualityRules` draws less from 55 pictures a second down ([PLAYTESTS.md](PLAYTESTS.md)). *Provisional thresholds, ours:* below 40 it drops quickly, up to 55 slowly and never past a floor, and shadows go only under 45 and only if that helps. *Measure:* whether the owner still calls it slow, and Roblox's own frame-rate figures for consoles.
 - **Decision, a drawn icon.** "The Roblox icon … it just looks a bit naff", and of the next try "what is that cloud cow?" The icon is now a poster: Maelgrim over a street at night, a bus in its jaws, two jets coming in. It is made from the game's own model by our own scripts and shows only what the game has. *Hypothesis:* at 64 pixels a monster eating a bus says more than a screenshot. *Measure:* the share of people who open the game after seeing its icon, before and after, once there are enough of them.
+
+## 2026-12-28 — What the owner's family found playing version 38
+
+**Basis:** one report from the owner after an afternoon on a PlayStation 5, commit `e601589`, in their own words. All of what follows is in version 39 and **nobody has played it yet: n = 0.**
+
+- **Closed: slow on a PlayStation 5.** "The performance on the PS5 is fine." Not measured there.
+- **Kept: how planes fly.** "Planes are good, actually."
+- **Decision, a stand at every airbase.** "I think we should have a little podium like we do with yours where you can drive or something [at] the air bases." Until now the button simply appeared in the ring. The yellow stand of the factory yard now stands beside the ring too, with the plane's name, its price, and why there is none. Yellow means the same in both places: something you drive or fly yourself.
+- **Changed: how many guns, and where.** "When you're helping out a commander, you can't put your own turrets down and you should be able to." Everybody has their five in any city that is in the round and still stands, on top of what its own commander has. `15` in one city, of which helpers may fill `10`, so nobody can crowd out the city's own commander. *Provisional.*
+- **Changed: a fallen city takes its guns with it.** "All [the turrets] in the city that's fallen should be destroyed, so you can add them somewhere else." They burst outwards from the last blow while the city comes down. No points for the kaiju, and nobody can repair them.
+- **Changed: 10% less health for the kaiju,** `9,450` and `2,700` for each city more. "I think you should drop the hit points of the kaiju by maybe 10%." On paper (`tools/balance/health.luau`, 500 rounds a line), how often the kaiju wins:
+
+  | | Version 38 | 10% less health | and 10 guns in the city | and 15 guns |
+  | --- | --- | --- | --- | --- |
+  | One against one | 67% | 55% | 50% | 49% |
+  | One against two | 58% | 47% | 38% | 33% |
+  | One against four | 79% | 70% | 63% | 56% |
+  | Lone commander, computer's kaiju | 27% | 19% | 18% | 17% |
+  | Computer's kaiju against two | 44% | 29% | 23% | 28% |
+  | Computer's kaiju against four | 50% | 42% | 34% | 33% |
+
+  The columns with more guns give one commander that many, so they are the worst case for the kaiju: helpers also have to travel and pay. The computer's kaiju adapts to who wins after each round, which these numbers leave out. **Risk:** a person as the kaiju against several who help each other. *Measure:* who wins with two commanders and more, and whether whoever was the kaiju plays again.

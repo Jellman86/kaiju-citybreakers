@@ -47,10 +47,10 @@ local Config = {
 		SpawnProtectionSeconds = 3,
 		-- A city with five basic guns and five tanks does about 150 damage a second when they
 		-- can all see it, so it is brought down in just over a minute if it only stands there,
-		-- and in half that by a city that has upgraded them all. Everybody who has played it so
-		-- far called it too soft, three times. Provisional.
-		KaijuHealthBase = 10500,
-		KaijuHealthPerExtraCity = 3000,
+		-- and in half that by a city that has upgraded them all. Called too soft three times, and
+		-- a tenth too tough after that (10,500 and 3,000). Provisional.
+		KaijuHealthBase = 9450,
+		KaijuHealthPerExtraCity = 2700,
 		KaijuCoreKillHealFraction = 0.17,
 		KaijuPowerStationHealFraction = 0.08,
 		SoloAiCityCount = 3,
@@ -289,15 +289,15 @@ local Config = {
 	},
 
 	Turrets = {
-		-- All three maps' own guns (84), those that four commanders build, and as many that were
-		-- left behind in a lost city. tests/lune/world_plan.luau counts them.
-		MaximumActive = 128,
+		-- All three maps' own guns (84), and four cities full of built ones.
+		-- tests/lune/world_plan.luau counts them.
+		MaximumActive = 144,
 		-- In one city, besides the three that come with it and those of its power station and its
 		-- airbase. So few that each one matters: with eight, a good commander won by building
-		-- alone (tools/balance/guns.luau). Whoever goes to help another city has as many there,
-		-- as long as that is not full.
+		-- alone (tools/balance/guns.luau). Whoever goes to help in another city has as many there,
+		-- on top of what its own commander has: room for two who help (TurretPlacementRules).
 		MaximumPlacedPerPlayer = 5,
-		MaximumPlacedPerCity = 10,
+		MaximumPlacedPerCity = 15,
 		MaximumHealth = 300,
 		SampleIntervalSeconds = 0.2,
 		MaximumCaptureVerticalDistance = 65,

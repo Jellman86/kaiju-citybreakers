@@ -572,7 +572,7 @@ function AirbaseService:GetStands(): { any }
 				cityId = base.city.cityId,
 				mapId = self._mapId,
 				frame = base.base.frame,
-				gate = base.base.gate,
+				stand = base.base.stand,
 				isOpen = base.isOpen,
 			})
 		end

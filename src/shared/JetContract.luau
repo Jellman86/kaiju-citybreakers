@@ -11,6 +11,8 @@ local JetContract = {}
 -- What VehicleContract.PlayerKindAttribute says while somebody flies one.
 JetContract.Kind = "Jet"
 JetContract.PromptName = "JetPrompt"
+-- The stand at an airbase where one is bought.
+JetContract.StandTag = "JetStand"
 -- On the jet: goes up by one each time something shoves it.
 JetContract.KnockAttribute = "JetKnocks"
 -- On the jet: goes up by one each time its missiles really go.
@@ -26,7 +28,7 @@ JetContract.Health = 150
 -- at once.
 JetContract.PerBase = 2
 JetContract.RestSeconds = 20
--- How near the gate somebody has to be to climb in.
+-- How near its stand somebody has to be to climb in.
 JetContract.Reach = 18
 -- The top of the sky, over the highest ground of each map: clear of Storm Peak by a turn, and as
 -- much room over the moon, which lies higher than the sea.

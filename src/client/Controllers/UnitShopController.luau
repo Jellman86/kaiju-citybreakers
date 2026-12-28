@@ -21,6 +21,7 @@ local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
+local JetContract = require(ReplicatedStorage.Shared.JetContract)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local OrderSwitch = require(script.Parent.Parent.OrderSwitch)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -43,6 +44,8 @@ local ROWS = 5
 local REFRESH_SECONDS = 0.1
 -- Further than this from both stands and the panel shuts.
 local LEAVE_DISTANCE = UnitContract.ConsoleReach + 8
+-- Whoever wants the buggy they came in instead is a few steps from the stand.
+local JET_STAND_NEAR = 12
 local ROW_KEYS = { KEY.One, KEY.Two, KEY.Three, KEY.Four, KEY.Five }
 local function isDeep(): boolean
 	return MapRoster.InPlay().id == "deep"
@@ -600,6 +603,25 @@ end
 
 -- Each commander sees only their own factory's stands light up, and only while
 -- there is something to buy at them.
+-- At the stand of an airbase, with a jet to be had there and the points for it.
+local function isAtJets(): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") or points() < JetContract.Cost then
+		return false
+	end
+	for _, stand in CollectionService:GetTagged(JetContract.StandTag) do
+		if
+			stand:IsA("Model")
+			and (stand:GetPivot().Position - root.Position).Magnitude <= JET_STAND_NEAR
+		then
+			local prompt = stand:FindFirstChild(JetContract.PromptName, true)
+			return prompt ~= nil and prompt:IsA("ProximityPrompt") and prompt.Enabled
+		end
+	end
+	return false
+end
+
 function UnitShopController:_syncConsoles(shop: Instance?)
 	local cityId = player:GetAttribute("AssignedCityId")
 	local offered = self._usable
@@ -612,7 +634,10 @@ function UnitShopController:_syncConsoles(shop: Instance?)
 			prompt.Enabled = offered and console:GetAttribute("HomeCityId") == cityId
 		end
 	end
-	self:_quietRides(offered and self:_isAtStand(shop :: Instance))
+	self:_quietRides(
+		(offered and self:_isAtStand(shop :: Instance))
+			or (self._usable and ControlMode.Get() == "OnFoot" and isAtJets())
+	)
 end
 
 function UnitShopController:_isAtStand(shop: Instance): boolean

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local AirKit = require(script.Parent.Parent.World.AirKit)
 local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local Config = require(ReplicatedStorage.Shared.Config)
+local FactoryConsole = require(script.Parent.Parent.World.FactoryConsole)
 local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local JetContract = require(ReplicatedStorage.Shared.JetContract)
 local JetFlight = require(ReplicatedStorage.Shared.JetFlight)
@@ -46,10 +47,10 @@ local CHEST = Vector3.new(0, 12, 0)
 local RACK = Vector3.new(7, -2, -4)
 -- Where whoever flies it sits.
 local SEAT = Vector3.new(0, 0.6, -9)
-local WORDS: { [string]: { act: string, name: string } } = {
-	island = { act = "Fly jet", name = "Fighter jet" },
-	deep = { act = "Drive dart", name = "Attack dart" },
-	moon = { act = "Fly starfighter", name = "Starfighter" },
+local WORDS: { [string]: { act: string, name: string, sign: string } } = {
+	island = { act = "Fly jet", name = "Fighter jet", sign = "FLY A JET" },
+	deep = { act = "Drive dart", name = "Attack dart", sign = "DRIVE A DART" },
+	moon = { act = "Fly starfighter", name = "Starfighter", sign = "FLY A STARFIGHTER" },
 }
 
 local MISSILE = {
@@ -96,7 +97,7 @@ type Jet = {
 	salvos: number,
 	shots: number,
 }
-type Gate = { part: Part, prompt: ProximityPrompt, restsUntil: number, isOpen: boolean }
+type Gate = { stand: FactoryConsole.Stand, restsUntil: number, note: string }
 type Links = {
 	roundService: any,
 	enemyService: any,
@@ -167,31 +168,20 @@ function JetService:_gateOf(stand: any): Gate
 	if known then
 		return known
 	end
-	local part = Instance.new("Part")
-	part.Name = `JetGate_{stand.cityId}`
-	part.Size = Vector3.one
-	part.Transparency = 1
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Position = stand.gate + Vector3.new(0, 4, 0)
 	local words = WORDS[stand.mapId] or WORDS.island
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Style = Enum.ProximityPromptStyle.Custom
-	prompt.Name = JetContract.PromptName
-	prompt.ActionText = `{words.act} ({JetContract.Cost})`
-	prompt.ObjectText = words.name
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = JetContract.Reach
-	prompt.RequiresLineOfSight = false
-	prompt.Enabled = false
-	prompt.Parent = part
-	part.Parent = self._folder
-	local gate: Gate = { part = part, prompt = prompt, restsUntil = 0, isOpen = false }
-	prompt.Triggered:Connect(function(player)
+	local built = FactoryConsole.Stand(self._folder :: Folder, stand.stand, {
+		name = `JetStand_{stand.cityId}`,
+		title = words.sign,
+		glow = FactoryConsole.Yellow,
+		prompt = JetContract.PromptName,
+		object = words.name,
+		action = `{words.act} ({JetContract.Cost})`,
+		reach = JetContract.Reach,
+		hasNote = true,
+	})
+	CollectionService:AddTag(built.model, JetContract.StandTag)
+	local gate: Gate = { stand = built, restsUntil = 0, note = "" }
+	built.prompt.Triggered:Connect(function(player)
 		self:TryBuy(player, stand.cityId)
 	end)
 	self._gates[stand.cityId] = gate
@@ -203,7 +193,6 @@ function JetService:_syncGates()
 	local standing = {} :: { [string]: boolean }
 	for _, stand in self._links.airbaseService:GetStands() do
 		local gate = self:_gateOf(stand)
-		gate.isOpen = stand.isOpen
 		standing[stand.cityId] = true
 		local problem = JetContract.Problem(
 			stand.isOpen,
@@ -211,15 +200,24 @@ function JetService:_syncGates()
 			self:_countOut(stand.cityId),
 			math.huge
 		)
-		if gate.prompt.Enabled ~= (problem == nil) then
-			gate.prompt.Enabled = problem == nil
+		local note = if not stand.isOpen
+			then "STAND IN THE BIG RING FIRST"
+			elseif problem then "NEXT ONE SOON"
+			else `{JetContract.Cost} POINTS`
+		if gate.note ~= note then
+			gate.note = note
+			for _, label in gate.stand.notes do
+				label.Text = note
+			end
+			gate.stand.prompt.Enabled = problem == nil
+			gate.stand.ring.Transparency = if problem then 1 else FactoryConsole.RingClear
 		end
 	end
 	for cityId, gate in self._gates do
-		if not standing[cityId] and gate.prompt.Enabled then
-			-- The hangar has been smashed.
-			gate.isOpen = false
-			gate.prompt.Enabled = false
+		if not standing[cityId] then
+			-- The hangar has been smashed, and nothing will fly from here again.
+			gate.stand.model:Destroy()
+			self._gates[cityId] = nil
 		end
 	end
 end
@@ -247,7 +245,7 @@ function JetService:TryBuy(player: Player, cityId: string): boolean
 		or humanoid.Health <= 0
 		or not root
 		or not FreeBody.Is(character, root)
-		or (root.Position - gate.part.Position).Magnitude > JetContract.Reach + 6
+		or (root.Position - gate.stand.place).Magnitude > JetContract.Reach + 6
 	then
 		return false
 	end
@@ -762,7 +760,7 @@ function JetService:ClearRound()
 		self:_remove(jet)
 	end
 	for _, gate in self._gates do
-		gate.part:Destroy()
+		gate.stand.model:Destroy()
 	end
 	table.clear(self._gates)
 end

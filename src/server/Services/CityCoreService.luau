@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local CityDraft = require(ReplicatedStorage.Shared.CityDraft)
+local CityPlay = require(ReplicatedStorage.Shared.CityPlay)
 local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
@@ -213,7 +214,10 @@ function CityCoreService.new(
 )
 	local self = setmetatable({}, CityCoreService)
 	self._onCoreDestroyed = onCoreDestroyed
-	self._onCoreChanged = onCoreChanged
+	self._onCoreChanged = function()
+		self:_shareCities()
+		onCoreChanged()
+	end
 	self._onStationDestroyed = onStationDestroyed
 	self._onCracked = onCracked
 	self._cores = {} :: { [string]: CoreRecord }
@@ -231,6 +235,8 @@ function CityCoreService.new(
 	self._releasePlayerControl = nil :: ((player: Player) -> ())?
 	-- Anything else that stands in a city and goes down with it.
 	self._onCityFalls = nil :: ((center: Vector3, radius: number) -> ())?
+	-- And its guns, whoever built them, from where the last blow fell outwards.
+	self._onGunsFall = nil :: ((cityId: string, from: Vector3) -> ())?
 	self._quietly = nil :: ((run: () -> ()) -> ())?
 	self._assignedCities = {} :: { [number]: string }
 	self._lastEvacuateAt = {} :: { [Player]: number }
@@ -246,8 +252,12 @@ function CityCoreService:SetEconomyService(economyService: any)
 	self._economyService = economyService
 end
 
-function CityCoreService:SetCityFallsCallback(callback: (center: Vector3, radius: number) -> ())
-	self._onCityFalls = callback
+function CityCoreService:SetCityFallsCallback(
+	onCityFalls: (center: Vector3, radius: number) -> (),
+	onGunsFall: (cityId: string, from: Vector3) -> ()
+)
+	self._onCityFalls = onCityFalls
+	self._onGunsFall = onGunsFall
 end
 
 -- What the ripple of a falling building brings down is not to go off as well (PowerService).
@@ -341,6 +351,20 @@ function CityCoreService:_updateBeacon(record: CoreRecord)
 	else
 		beacon.Color = Color3.fromRGB(64, 198, 255)
 		beacon.Transparency = 0.68
+	end
+end
+
+-- For whoever wants to build in one: see CityPlay.
+function CityCoreService:_shareCities()
+	for _, definition in CityCoreContract.CityOrder do
+		local isIn = self._cores[definition.cityId] ~= nil
+		CityPlay.Set(
+			definition.cityId,
+			if not isIn
+				then nil
+				elseif self:IsCityStanding(definition.cityId) then "Standing"
+				else "Fallen"
+		)
 	end
 end
 
@@ -783,16 +807,15 @@ function CityCoreService:_bringDown(record: CoreRecord)
 		else Vector3.zero
 	local center = if ruin then ruin.center elseif city then city.center else middle
 	local radius = if ruin then ruin.radius elseif city then city.radius else 340
-	self:_topple(
-		standingIn(record, if ruin then ruin.hitAt else middle),
-		CityRuin.FallDelay,
-		CityRuin.FallSeconds,
-		function()
-			if self._onCityFalls then
-				self._onCityFalls(center, radius)
-			end
+	local from = if ruin then ruin.hitAt else middle
+	if self._onGunsFall then
+		self._onGunsFall(record.cityId, from)
+	end
+	self:_topple(standingIn(record, from), CityRuin.FallDelay, CityRuin.FallSeconds, function()
+		if self._onCityFalls then
+			self._onCityFalls(center, radius)
 		end
-	)
+	end)
 end
 
 -- A core that is losing takes what stands round it along. Nothing with a gun on it: those

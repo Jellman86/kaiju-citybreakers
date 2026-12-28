@@ -557,12 +557,13 @@ turretService:SetCallbacks({
 	onTurretCaptured = function(player, _turretId)
 		economyService:AwardPoints(player, EconomyContract.CaptureRewardPoints)
 	end,
-	onTurretDestroyed = function(_turretId, model)
+	onTurretDestroyed = function(_turretId, model, fellByItself)
 		noise(model:GetPivot().Position, Config.Perception.HearGun)
 		-- One that goes down with a city that is falling by itself is nobody's doing.
 		local base = model:GetAttribute(TurretContract.Attribute.SupportStructureId)
 		if
-			isNobodys()
+			fellByItself
+			or isNobodys()
 			or destructionService:IsToppling()
 			or (type(base) == "string" and modularDestructionService:IsToppling(base))
 		then
@@ -648,6 +649,8 @@ modularDestructionService:SetClosedProvider(function()
 end)
 cityCoreService:SetCityFallsCallback(function(center, radius)
 	modularDestructionService:ToppleNear(center, radius)
+end, function(cityId, from)
+	turretService:FallWithCity(cityId, from, CityRuin.FallDelay, CityRuin.FallSeconds)
 end)
 local supplyDropService = SupplyDropService.new(roundService, economyService, function(cityId)
 	return cityCoreService:IsCityStanding(cityId)

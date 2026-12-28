@@ -941,6 +941,8 @@ export type Airbase = {
 	-- Where a commander stands to take it, in front of the doors, and its two guns.
 	gate: Vector3,
 	guns: { CFrame },
+	-- And where they get into a jet: beside that ring, on the side away from the city.
+	stand: CFrame,
 }
 -- Which way out of its city each one lies: degrees from the direction of the middle of the
 -- map. Picked where the land is least disturbed, and clear of roads, towns and water.
@@ -978,6 +980,10 @@ WorldPlan.Airfield = table.freeze({
 	-- Clear of the runway and of the lamps that lead in to a dock.
 	runwayGuns = table.freeze({ Vector3.new(62, 0, 10), Vector3.new(-62, 0, -60) }),
 	dockGuns = table.freeze({ Vector3.new(74, 0, -14), Vector3.new(-74, 0, -14) }),
+	-- Clear of whatever comes out of the doors. On the side of +x; the other is its mirror.
+	runwayStand = Vector3.new(33, 0.3, 88),
+	dockStand = Vector3.new(33, 0.3, -6),
+	standTurn = 60,
 })
 local AIRBASES: { [string]: Airbase } = {}
 for _, region in WorldPlan.Regions do
@@ -1003,6 +1009,7 @@ for _, region in WorldPlan.Regions do
 		for index, at in if isIsland then field.runwayGuns else field.dockGuns do
 			guns[index] = frame * CFrame.new(at)
 		end
+		local stand = if isIsland then field.runwayStand else field.dockStand
 		AIRBASES[city.cityId] = table.freeze({
 			cityId = city.cityId,
 			region = region.id,
@@ -1014,6 +1021,9 @@ for _, region in WorldPlan.Regions do
 			tower = if isIsland then `airtower_{city.cityId}` else nil,
 			gate = frame * (if isIsland then field.runwayGate else field.dockGate),
 			guns = table.freeze(guns),
+			stand = frame
+				* CFrame.new(stand.X * -side, stand.Y, stand.Z)
+				* CFrame.Angles(0, math.rad(field.standTurn) * -side, 0),
 		})
 	end
 end

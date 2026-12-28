@@ -111,16 +111,15 @@ function MineService:_lay(owner: Player?, at: Vector3)
 	})
 end
 
--- When a player has laid all they may, the one that has lain longest in a city they have left
--- behind. It makes way for a new one.
-function MineService:_spare(player: Player): Mine?
+-- When a player has laid all they may, the one that has lain longest in any city but the one
+-- they are in now. It makes way for a new one.
+function MineService:_spare(player: Player, position: Vector3): Mine?
 	local own, oldest = 0, nil :: Mine?
-	local cityId = player:GetAttribute("AssignedCityId")
+	local here = WorldPlan.CityAt(position)
 	for _, mine in self._mines do
 		if mine.owner == player then
 			own += 1
-			local city = WorldPlan.CityAt(mine.at)
-			if not oldest and (not city or city.cityId ~= cityId) then
+			if not oldest and WorldPlan.CityAt(mine.at) ~= here then
 				oldest = mine
 			end
 		end
@@ -149,7 +148,7 @@ function MineService:Place(player: Player, requested: any)
 	if not hit or MinePlacement.Problem(player, character, hit) then
 		return
 	end
-	local spare = self:_spare(player)
+	local spare = self:_spare(player, hit.Position)
 	if
 		#self._mines - (if spare then 1 else 0) >= MOST_MINES
 		or not self._callbacks.trySpend(player, MineRules.Cost)

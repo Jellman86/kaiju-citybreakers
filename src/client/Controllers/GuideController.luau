@@ -200,10 +200,13 @@ local function airbaseFrom(position: Vector3, cityId: any): GuideRules.Airbase?
 	if not base or not record then
 		return nil
 	end
+	local isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true
+	-- Its ring until it has been taken, and then the stand where the planes are.
+	local place = if isOpen then base.stand.Position else base.gate
 	return {
-		position = base.gate,
-		distance = flatDistance(base.gate, position),
-		isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true,
+		position = place,
+		distance = flatDistance(place, position),
+		isOpen = isOpen,
 		inRing = AirbaseContract.IsInRing(position - base.gate),
 		progress = numberOn(record, AirbaseContract.Attribute.Progress, 0),
 	}

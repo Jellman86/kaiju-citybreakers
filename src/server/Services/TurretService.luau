@@ -855,7 +855,7 @@ end
 function TurretService:SetCallbacks(
 	callbacks: {
 		onTurretCaptured: ((player: Player, turretId: string) -> ())?,
-		onTurretDestroyed: ((turretId: string, model: Model) -> ())?,
+		onTurretDestroyed: ((turretId: string, model: Model, isNobodys: boolean) -> ())?,
 		-- The third is true for a rocket fired from the shoulder.
 		onTurretDamagedKaiju: ((
 			ownerUserId: number,
@@ -2650,6 +2650,36 @@ function TurretService:SetKaijuYoungProvider(isKaijuYoung: () -> boolean)
 	self._isKaijuYoung = isKaijuYoung
 end
 
+-- Its city is lost, and every gun in it goes with the buildings, whoever put it there: the
+-- nearest to `from` first. Nobody can put one up again there, so that whoever built them starts
+-- afresh in the next city.
+function TurretService:FallWithCity(cityId: string, from: Vector3, delay: number, seconds: number)
+	local falling = {} :: { { record: TurretRecord, distance: number } }
+	for model, record in self._records do
+		local position = model:GetPivot().Position
+		local city = WorldPlan.CityAt(position)
+		if model:GetAttribute("HomeCityId") == cityId or (city and city.cityId == cityId) then
+			record.footingGone = true
+			self:_syncPrompts(record)
+			if record.health > 0 then
+				table.insert(falling, { record = record, distance = (position - from).Magnitude })
+			end
+		end
+	end
+	table.sort(falling, function(a, b)
+		return a.distance < b.distance
+	end)
+	for index, each in falling do
+		local record = each.record
+		task.delay(delay + (index - 1) / #falling * seconds, function()
+			-- Unless a new round has begun, or it is gone already.
+			if self._records[record.model] == record and record.footingGone then
+				self:_takeHealth(record, record.health, true)
+			end
+		end)
+	end
+end
+
 -- From the kaiju or its pack: nobody else hurts a gun.
 function TurretService:Damage(turretId: string, amount: number): boolean
 	local model = self._ids[turretId]
@@ -2660,11 +2690,20 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	if self._isKaijuYoung and self._isKaijuYoung() then
 		amount *= EconomyContract.YoungKaijuGunDamage
 	end
+	self:_takeHealth(record, amount, false)
+	return true
+end
+
+-- `isNobodys` is when it goes down by itself.
+function TurretService:_takeHealth(record: TurretRecord, amount: number, isNobodys: boolean)
+	if record.health <= 0 then
+		return
+	end
 	record.health = math.max(0, record.health - amount)
 	record.lastHitAt = os.clock()
 	setAttributeIfChanged(record.model, TurretContract.Attribute.Health, record.health)
 	if record.health > 0 then
-		return true
+		return
 	end
 
 	self:_clearTarget(record)
@@ -2678,7 +2717,8 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 	)
 	self:_syncTierVisuals(record)
 	if self._onTurretDestroyed then
-		self._onTurretDestroyed(turretId, record.model)
+		local turretId = record.model:GetAttribute(TurretContract.Attribute.Id)
+		self._onTurretDestroyed(tostring(turretId), record.model, isNobodys)
 	end
 	for part in record.partStates do
 		if part.Parent then
@@ -2705,7 +2745,6 @@ function TurretService:Damage(turretId: string, amount: number): boolean
 			end
 		end)
 	end
-	return true
 end
 
 -- The guns beside a power station run off it, and shoot from the first second.

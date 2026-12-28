@@ -904,7 +904,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		return {
 			id = "fly",
 			title = "FLY A PLANE",
-			detail = `Go to your airbase and {lowerFirst(controls.board)}. It costs {GuideRules.JetCost} points.`,
+			detail = `Go to the yellow stand at your airbase. It costs {GuideRules.JetCost} points.`,
 			target = airbase.position,
 			targetName = "AIRBASE",
 		}

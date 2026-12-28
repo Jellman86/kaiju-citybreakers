@@ -174,7 +174,23 @@ test("every city has an airbase on level ground of its own", function()
 		-- The ring and the guns stand on it, clear of what is built there and of each other.
 		assert(flat(base.gate, at) + 20 < base.flat, `{city.cityId}: the ring`)
 		assert(#base.guns == 2, `{city.cityId}: {#base.guns} guns`)
+		-- So does the stand where they get into a jet: beside the ring and out of the way of
+		-- what comes out of the doors, turned to whoever stands in it, on the far side of the
+		-- city.
+		local stand = base.stand
+		local across = base.frame:PointToObjectSpace(stand.Position)
+		assert(math.abs(across.X) > 29, `{city.cityId}: the stand is in the way`)
+		assert(flat(stand.Position, base.gate) < 45, `{city.cityId}: the stand is far off`)
+		assert(
+			stand.LookVector:Dot((base.gate - stand.Position).Unit) > 0.6,
+			`{city.cityId}: the stand has its back to the ring`
+		)
+		assert(
+			flat(stand.Position, city.center) > flat(base.gate, city.center),
+			`{city.cityId}: the stand is on the city's side`
+		)
 		for _, site in base.guns do
+			assert(flat(site.Position, stand.Position) > 20, `{city.cityId}: a gun at the stand`)
 			local spot = site.Position
 			assert(flat(spot, at) + 14 < base.flat, `{city.cityId}: a gun off the level`)
 			assert(flat(spot, base.gate) > 20 + 14, `{city.cityId}: a gun in the ring`)
@@ -590,7 +606,7 @@ test("an outpost goes down in one or two smashes and is a good first bite", func
 	end
 end)
 
-test("the guns of all three maps leave room for what four commanders build", function()
+test("the guns of all three maps leave room for four cities full of built ones", function()
 	local turrets = (luau.load(fs.readFile("src/shared/Config.luau"), {
 		debugName = "Config",
 		environment = setmetatable(
@@ -606,7 +622,7 @@ test("the guns of all three maps leave room for what four commanders build", fun
 	print(`        {own} come with the maps`)
 	assert(
 		turrets.MaximumPlacedPerPlayer <= turrets.MaximumPlacedPerCity
-			and own + 8 * turrets.MaximumPlacedPerPlayer <= turrets.MaximumActive,
+			and own + 4 * turrets.MaximumPlacedPerCity <= turrets.MaximumActive,
 		`{own} of {turrets.MaximumActive} are gone before anybody builds one`
 	)
 end)

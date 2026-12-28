@@ -4,7 +4,9 @@
 -- so a spot shown in green is a spot the server will accept. The server's answer
 -- is the only one that counts.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 
+local CityPlay = require(script.Parent.CityPlay)
 local Config = require(script.Parent.Config)
 local CoverContract = require(script.Parent.CoverContract)
 local DestructibleContract = require(script.Parent.DestructibleContract)
@@ -21,11 +23,19 @@ local VEHICLE_CLEARANCE = 15
 
 local TurretPlacementRules = {}
 
--- How many guns this commander has built in the city at `position`, and how many everybody
--- has. Counted by the city, so whoever has lost one can start again in the next.
-function TurretPlacementRules.Count(userId: number, position: Vector3): (number, number)
+-- Whether whoever built it has come from another city to help in this one.
+local function isGuest(userId: any, cityId: string?): boolean
+	local owner = if type(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+	return owner ~= nil and owner:GetAttribute("AssignedCityId") ~= cityId
+end
+
+-- How many guns this commander has built in the city at `position`, how many everybody has, and
+-- how many of those are from commanders of another city. Counted by the city: whoever goes to
+-- help in one has as many there as at home.
+function TurretPlacementRules.Count(userId: number, position: Vector3): (number, number, number)
 	local city = WorldPlan.CityAt(position)
-	local own, built = 0, 0
+	local cityId = if city then city.cityId else nil
+	local own, built, guests = 0, 0, 0
 	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
 		if
 			gun:IsA("Model")
@@ -34,20 +44,30 @@ function TurretPlacementRules.Count(userId: number, position: Vector3): (number,
 			and gun:GetAttribute(TurretContract.Attribute.CaptureState) ~= TurretContract.State.Destroyed
 			and WorldPlan.CityAt(gun:GetPivot().Position) == city
 		then
+			local ownerId = gun:GetAttribute(TurretContract.Attribute.OwnerUserId)
 			built += 1
-			own += if gun:GetAttribute(TurretContract.Attribute.OwnerUserId) == userId then 1 else 0
+			own += if ownerId == userId then 1 else 0
+			guests += if isGuest(ownerId, cityId) then 1 else 0
 		end
 	end
-	return own, built
+	return own, built, guests
 end
 
 -- Whether there is no room for one more of theirs there, and why.
 function TurretPlacementRules.FullProblem(userId: number, position: Vector3): string?
-	local own, built = TurretPlacementRules.Count(userId, position)
-	if own >= Config.Turrets.MaximumPlacedPerPlayer then
+	local own, built, guests = TurretPlacementRules.Count(userId, position)
+	local limits = Config.Turrets
+	if own >= limits.MaximumPlacedPerPlayer then
 		return `YOUR LIMIT IS {own} GUNS. AIM AT ONE TO TAKE IT DOWN`
 	end
-	return if built >= Config.Turrets.MaximumPlacedPerCity then "THIS CITY IS FULL OF GUNS" else nil
+	-- Those who have come to help leave room for the guns of the city's own commander.
+	local city = WorldPlan.CityAt(position)
+	local isFull = built >= limits.MaximumPlacedPerCity
+		or (
+			isGuest(userId, if city then city.cityId else nil)
+			and guests >= limits.MaximumPlacedPerCity - limits.MaximumPlacedPerPlayer
+		)
+	return if isFull then "THIS CITY IS FULL OF GUNS" else nil
 end
 
 -- One of their own guns, which they may take down again to put it somewhere better.
@@ -115,10 +135,10 @@ function TurretPlacementRules.Problem(
 		return "SPOT IS BLOCKED"
 	end
 	if Config.World.LivingIsland then
-		-- Guns belong to the city their commander is assigned to defend.
 		local city = WorldPlan.CityAt(position)
-		if not city or city.cityId ~= player:GetAttribute("AssignedCityId") then
-			return "ONLY IN YOUR CITY"
+		local problem = CityPlay.BuildProblem(if city then city.cityId else nil)
+		if problem then
+			return problem
 		end
 	end
 
