@@ -106,9 +106,14 @@ test("one stage after another, and none of them twice", function()
 end)
 
 test("the treasure waits for the first young, but not for ever", function()
-	local raided = with(BUSY, { elapsed = 80, raidAgo = 15, youngNear = true })
+	local raided = with(BUSY, { elapsed = 80, raidAgo = 15, youngNear = true, isArmed = true })
 	assert(FirstRound.Next("Learning", raided) == "Learning", "they are biting its guns")
 	assert(FirstRound.Next("Learning", with(raided, { youngNear = false })) == "Treasure")
+	assert(
+		FirstRound.Next("Learning", with(raided, { youngNear = false, isArmed = false }))
+			== "Learning",
+		"three guns first"
+	)
 	assert(
 		FirstRound.Next("Learning", with(raided, { youngNear = false, raidAgo = 3 })) == "Learning",
 		"they have only begun to come"
@@ -119,7 +124,7 @@ test("the treasure waits for the first young, but not for ever", function()
 end)
 
 test("a raid from the round before is no news", function()
-	local again = with(BUSY, { elapsed = 40, raidAgo = 500 })
+	local again = with(BUSY, { elapsed = 40, raidAgo = 500, isArmed = true })
 	assert(FirstRound.Next("Learning", again) == "Learning")
 end)
 
@@ -213,6 +218,20 @@ test("the second lot of young does not call anybody back from a treasure", funct
 	assert(card(with(far, { stage = "Open" })).id == "young", "not on the way to anything")
 end)
 
+test("the first few young are on the card, but not in the middle of a capture", function()
+	local at = {
+		stage = "First",
+		factoryOpen = false,
+		factoryDistance = 40,
+		young = Vector3.new(30, 0, 0),
+		youngDistance = 60,
+	}
+	assert(card(with(at, { factoryDistance = 300 })).id == "young")
+	assert(card(at).id == "young", "at the ring, and nothing begun")
+	assert(card(with(at, { factoryProgress = 0.3 })).id == "factory", "finish that first")
+	assert(card(with(at, { factoryOpen = true, stage = "Learning" })).id == "young")
+end)
+
 test("a kaiju is not sent to a treasure or home before it has evolved", function()
 	local state = {
 		input = "Gamepad",
@@ -251,10 +270,12 @@ test("a first round against the computer, second by second", function()
 	local stage, stageAt = "First", 0
 	local seen = {} :: { string }
 	for now = 0, 260 do
-		-- The factory at 0:38, guns at 0:46, 0:54 and 1:02, young from 1:05 to 1:25, the
+		-- The first few young from 0:20 to 0:28. The factory at 0:38, guns at 0:46, 0:54 and
+		-- 1:02, more young from 1:05 to 1:25, the
 		-- treasure at 2:10. The kaiju evolves at 2:40 and arrives at 3:40.
 		local guns = math.clamp((now - 38) // 8, 0, 3)
-		local hasYoung = now >= 65 and now < 85
+		local isGreeted = now >= 20 and now < 28
+		local hasYoung = isGreeted or (now >= 65 and now < 85)
 		local left = if now >= 130 then 1 else 2
 		local after = FirstRound.Next(stage, {
 			isKaiju = false,
@@ -291,7 +312,8 @@ test("a first round against the computer, second by second", function()
 	end
 	local order = table.concat(seen, " ")
 	assert(
-		order:find("^factory guns ready young treasure wild") ~= nil and order:find("fight") ~= nil,
+		order:find("^factory young factory guns ready young treasure wild") ~= nil
+			and order:find("fight") ~= nil,
 		order
 	)
 end)

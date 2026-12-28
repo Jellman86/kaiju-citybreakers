@@ -745,8 +745,8 @@ local raidService = RaidService.new(roundService, {
 	isComputers = function()
 		return kaijuService:GetKaijuPlayer() == nil
 	end,
-	send = function(places, player)
-		return broodService:Raid(places, player)
+	send = function(places, player, isGreeting)
+		return broodService:Raid(places, player, isGreeting)
 	end,
 })
 -- When one city is left, everything there is comes out to meet the kaiju.

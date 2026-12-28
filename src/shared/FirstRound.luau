@@ -69,12 +69,16 @@ local function isReadyForTreasure(moment: Moment): boolean
 	elseif moment.elapsed >= FirstRound.TreasureBy then
 		return true
 	end
+	-- Guns first: with the kaiju's young at an empty city nobody is sent off into the country.
+	if not moment.isArmed then
+		return false
+	end
 	local ago = moment.raidAgo
 	-- One from an earlier round is no news.
 	if ago and ago <= moment.elapsed + 2 then
 		return ago >= FirstRound.YoungSeconds and not moment.youngNear
 	end
-	return moment.isArmed and moment.elapsed >= FirstRound.NoYoungBy
+	return moment.elapsed >= FirstRound.NoYoungBy
 end
 
 -- Never goes back: a factory that is lost again is the card's business (GuideRules).

@@ -13,6 +13,7 @@ local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local HORIZONTAL = Vector3.new(1, 0, 1)
@@ -24,10 +25,12 @@ local COMING_SECONDS = 45
 
 type Callbacks = {
 	isComputers: () -> boolean,
-	-- Has one come up at each of those places for that commander. Says how many did, and
-	-- whether there are as many about as there may be.
-	send: (places: { Vector3 }, player: Player) -> (number, boolean),
+	-- Has one come up at each of those places for that commander, the smallest there are for
+	-- a greeting. Says how many did, and whether there are as many about as there may be.
+	send: (places: { Vector3 }, player: Player, isGreeting: boolean) -> (number, boolean),
 }
+
+type Coming = { places: { Vector3 }, till: number, isGreeting: boolean }
 
 local RaidService = {}
 RaidService.__index = RaidService
@@ -40,7 +43,9 @@ function RaidService.new(roundService: any, callbacks: Callbacks)
 		_waves = {} :: { [Player]: number },
 		-- Where the rest of a wave is still to come up. One a second makes a fight of it;
 		-- a single gun mows down a row of them.
-		_coming = {} :: { [Player]: { places: { Vector3 }, till: number } },
+		_coming = {} :: { [Player]: Coming },
+		-- Who has had the few that come first of all (EarlyRaid.Greeting), or is past it.
+		_greeted = {} :: { [Player]: boolean },
 		_clock = 0,
 		_connection = nil :: RBXScriptConnection?,
 	}, RaidService)
@@ -73,10 +78,73 @@ local function gunsOf(city: WorldPlan.CityPlan): (number, Vector3?)
 	return count, nearest
 end
 
+local function hasFactory(cityId: string): boolean
+	local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName)
+	local shop = if shops then shops:FindFirstChild(cityId) else nil
+	return shop ~= nil and shop:GetAttribute(UnitContract.ShopAttribute.Open) == true
+end
+
+-- Where they are, so that they see it happen; the city they left behind otherwise.
+local function whereabouts(player: Player, city: WorldPlan.CityPlan, gun: Vector3?): Vector3
+	local character = player.Character
+	local at = if character then character:GetPivot().Position else nil
+	if at and ((at - city.center) * HORIZONTAL).Magnitude <= city.radius + OUTSKIRTS then
+		return at
+	end
+	return gun or city.center
+end
+
+-- Whether any came up. The rest follow one at a time.
+function RaidService:_send(
+	player: Player,
+	city: WorldPlan.CityPlan,
+	near: Vector3,
+	kaiju: Vector3,
+	count: number,
+	isGreeting: boolean
+): boolean
+	local places =
+		EarlyRaid.Places(WorldPlan.Get().streets, city.cityId, near, kaiju, count, isGreeting)
+	local first = table.remove(places)
+	if not first or self._callbacks.send({ first }, player, isGreeting) == 0 then
+		return false
+	end
+	self._coming[player] =
+		{ places = places, till = os.clock() + COMING_SECONDS, isGreeting = isGreeting }
+	return true
+end
+
+-- Something to shoot at for somebody new, long before the first real wave.
+function RaidService:_greet(
+	player: Player,
+	city: WorldPlan.CityPlan,
+	kaiju: Vector3,
+	elapsed: number
+)
+	if self._greeted[player] then
+		return
+	end
+	local when = EarlyRaid.GreetsWhen(elapsed, hasFactory(city.cityId))
+	if when == "Wait" then
+		return
+	end
+	self._greeted[player] = when == "Missed"
+		or self._roundService:HasPlayed(player)
+		or self:_send(
+			player,
+			city,
+			whereabouts(player, city),
+			kaiju,
+			EarlyRaid.Greeting.count,
+			true
+		)
+end
+
 function RaidService:_look()
 	if self._roundService:GetPhase() ~= "Active" or not self._callbacks.isComputers() then
 		table.clear(self._waves)
 		table.clear(self._coming)
+		table.clear(self._greeted)
 		return
 	end
 	for player, coming in self._coming do
@@ -84,7 +152,7 @@ function RaidService:_look()
 		if not place or os.clock() > coming.till or not PlayerRole.IsHuman(player) then
 			self._coming[player] = nil
 		else
-			local _, isFull = self._callbacks.send({ place }, player)
+			local _, isFull = self._callbacks.send({ place }, player, coming.isGreeting)
 			if isFull then
 				-- With as many about as there may be, it waits for one of them to go.
 				table.insert(coming.places, place)
@@ -98,39 +166,33 @@ function RaidService:_look()
 	local from = kaiju:GetPivot().Position
 	local elapsed = self._roundService:GetActiveSeconds()
 	for _, player in Players:GetPlayers() do
-		local wave = EarlyRaid.Waves[(self._waves[player] or 0) + 1]
 		local cityId = player:GetAttribute("AssignedCityId")
 		local city = if type(cityId) == "string" then WorldPlan.CityById(cityId) else nil
-		if not wave or not city or not PlayerRole.IsHuman(player) then
+		if not city or not PlayerRole.IsHuman(player) then
+			continue
+		end
+		local isClose = ((from - city.center) * HORIZONTAL).Magnitude
+			< city.radius + EarlyRaid.KaijuNear
+		if not isClose then
+			self:_greet(player, city, from, elapsed)
+		end
+		local wave = EarlyRaid.Waves[(self._waves[player] or 0) + 1]
+		if not wave then
 			continue
 		end
 		local guns, gun = gunsOf(city)
 		local when = EarlyRaid.When(wave, elapsed, guns)
-		if when == "Wait" then
-			continue
-		end
 		if when == "Missed" then
 			self._waves[player] = (self._waves[player] or 0) + 1
-			continue
-		elseif
-			((from - city.center) * HORIZONTAL).Magnitude < city.radius + EarlyRaid.KaijuNear
-		then
-			-- It may well move on before it is too late for this one.
-			continue
-		end
-		-- Where they are, so that they see it happen; the city they left behind otherwise.
-		local character = player.Character
-		local at = if character then character:GetPivot().Position else nil
-		if not at or ((at - city.center) * HORIZONTAL).Magnitude > city.radius + OUTSKIRTS then
-			at = gun or city.center
-		end
-		local places =
-			EarlyRaid.Places(WorldPlan.Get().streets, city.cityId, at :: Vector3, from, wave.count)
-		local first = table.remove(places)
-		if first and self._callbacks.send({ first }, player) > 0 then
-			self._waves[player] = (self._waves[player] or 0) + 1
-			self._coming[player] = { places = places, till = os.clock() + COMING_SECONDS }
-			player:SetAttribute(EarlyRaid.Attribute, Workspace:GetServerTimeNow())
+		elseif when == "Now" and not isClose then
+			-- With the kaiju there already, it may well move on before it is too late for
+			-- this one.
+			if
+				self:_send(player, city, whereabouts(player, city, gun), from, wave.count, false)
+			then
+				self._waves[player] = (self._waves[player] or 0) + 1
+				player:SetAttribute(EarlyRaid.Attribute, Workspace:GetServerTimeNow())
+			end
 		end
 	end
 end
@@ -152,6 +214,7 @@ function RaidService:Stop()
 	end
 	table.clear(self._waves)
 	table.clear(self._coming)
+	table.clear(self._greeted)
 end
 
 return RaidService

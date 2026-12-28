@@ -455,6 +455,12 @@ function GuideRules.Commander(state: CommanderState): Step
 			state.factoryOpen
 			or state.factoryLost
 			or (state.factoryDistance or math.huge) >= GuideRules.FinishCaptureDistance
+			-- Somebody new who has not got a factory going yet has the first few at their feet.
+			or (
+				stage ~= nil
+				and youngDistance < GuideRules.YoungInSight
+				and (state.factoryProgress or 0) <= 0
+			)
 		)
 	then
 		local isThere = youngDistance < GuideRules.YoungInSight
