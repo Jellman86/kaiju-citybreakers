@@ -10,7 +10,6 @@ local task = require("@lune/task")
 local Rounds = require("./many")
 
 local Sorts = Rounds.Sorts
-local PEOPLE = { 0.42, 0.42 }
 
 type Case = { name: string, sort: any, changes: { [string]: any }? }
 
@@ -59,7 +58,9 @@ for _, level in { 1, 3 } do
 end
 table.insert(CASES, { name = "one against two", sort = Sorts.Three })
 table.insert(CASES, { name = "one against four", sort = Sorts.Five })
-table.insert(CASES, { name = "computer's kaiju against two", sort = { commanders = PEOPLE } })
+for _, sort in { Sorts.TeamTwo, Sorts.TeamThree, Sorts.TeamFour } do
+	table.insert(CASES, { name = sort.name, sort = sort })
+end
 
 local which = tonumber(process.args[1])
 if which then

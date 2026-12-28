@@ -34,6 +34,7 @@ local RoundTwist = load("RoundTwist")
 local SoloTuning = load("SoloTuning")
 local SupplyContract = load("SupplyContract")
 local TauntRules = load("TauntRules")
+local TeamTuning = load("TeamTuning")
 local TimberRules = load("TimberRules")
 local TreasureRules = load("TreasureRules")
 local TurretDefinitions = load("TurretDefinitions")
@@ -58,6 +59,11 @@ local USUAL = table.freeze({
 	-- The computer's kaiju breaks an undefended city in about 80 seconds once it is in it
 	-- (docs/PLAYTESTS.md, "The Moon as a full level", one round on each map).
 	ComputerEffort = 0.9,
+	-- And how much of what shortens its waits (KaijuMind: more commanders, more guns, less
+	-- health) comes out as harm done. The blows themselves take as long as ever.
+	ComputerQuickness = 0.8,
+	-- Going round to a flank, half of it behind a tall building: what still finds it.
+	Flanking = 0.7,
 	-- Energy a second in a town, and while wandering through a city.
 	TownBite = 7,
 	CityBite = 4,
@@ -82,6 +88,9 @@ local USUAL = table.freeze({
 	WalkToGun = 3.5,
 	-- Of a commander's time in a siege, shooting and seeing it.
 	Shooting = 0.55,
+	-- Of the time that the kaiju is in somebody else's city, how much they fight there and not
+	-- see to their own. Nobody knows; `sure.luau` and `last_stand.luau` have it at nothing.
+	Helps = 0,
 	-- How often a second a commander in a siege is brought down.
 	Downed = 0.012,
 	-- From one purchase to the next, walking there included. Longer in a siege.
@@ -167,6 +176,8 @@ export type Outcome = {
 	left: number,
 	cities: number,
 	retreats: number,
+	-- How often the computer's kaiju left a city that hurt it for another.
+	changes: number,
 	evolvedAt: { number },
 	arrivedAt: number,
 	points: number,
@@ -227,6 +238,8 @@ type City = {
 	-- heart, once it is time.
 	mines: { number },
 	heart: boolean,
+	-- When the computer's kaiju, having left it for another, may think of it again.
+	shunnedUntil: number,
 	tall: number,
 	stationFor: number,
 	coreFor: number,
@@ -385,6 +398,7 @@ function Round.Run(side: Side, random: any): Outcome
 			mines = if lone then table.create(MineRules.ComputersEach, 0) else {},
 			heart = random:NextNumber()
 				< (if isComputer then HeartRules.AiChance else 0.4 + 0.5 * skill),
+			shunnedUntil = 0,
 			tall = plan.tall,
 			stationFor = 0,
 			coreFor = 0,
@@ -443,8 +457,13 @@ function Round.Run(side: Side, random: any): Outcome
 	local whole = Figures.KaijuHealth(
 		kind,
 		count,
-		(if alone then SoloTuning.KaijuHealth(level) elseif help then help.KaijuHealth else 1)
-			* RoundTwist.KaijuHealth()
+		(
+			if alone
+				then SoloTuning.KaijuHealth(level)
+				elseif isComputer then TeamTuning.KaijuHealth(#side.commanders, side.soloLevel)
+				elseif help then help.KaijuHealth
+				else 1
+		) * RoundTwist.KaijuHealth()
 	)
 	local health = whole
 	local grown = {} :: { string }
@@ -455,14 +474,71 @@ function Round.Run(side: Side, random: any): Outcome
 	local pace = (if isComputer then Config.AiKaiju.WalkSpeed else Config.StarterKaiju.WalkSpeed)
 		* kind.speed
 	local effort = if isComputer then PLAY.ComputerEffort else PLAY.Effort(skill)
-	if isComputer then
-		-- KaijuMind waits longer between blows when there are few commanders.
-		effort *= ({
-			Config.AiKaiju.SoloDifficultyScale,
-			0.94,
-			1.05,
-			Config.AiKaiju.MaxDifficultyScale,
-		})[#side.commanders]
+	-- As in KaijuMind: less health makes it quicker and keeps it longer in a hard fight, and so
+	-- do more commanders and more guns.
+	local ai = Config.AiKaiju
+	local mood = 1
+	local function takeStock()
+		local share = health / whole
+		mood = if share <= ai.PhaseDesperateHealthFraction
+			then 3
+			elseif share <= ai.PhaseAngryHealthFraction then 2
+			else 1
+		local guns = 0
+		for _, each in cities do
+			for _, gun in each.guns do
+				guns += if each.core > 0 and gun.owner >= 0 and gun.health > 0 then 1 else 0
+			end
+		end
+		local boost = math.clamp((guns - 4) * 0.015, -0.04, 0.12)
+		local scale = math.clamp(
+			({ ai.SoloDifficultyScale, 0.94, 1.05, ai.MaxDifficultyScale })[#side.commanders]
+				+ (if #side.commanders == 1 and guns <= 3 then math.min(boost, 0) else boost),
+			ai.SoloDifficultyScale,
+			ai.MaxDifficultyScale
+		)
+		local wait = ({ 1, ai.AngryCooldownMultiplier, ai.DesperateCooldownMultiplier })[mood]
+		local quicker = 1 / math.clamp(wait / scale, 0.58, 1.45)
+		effort = PLAY.ComputerEffort * (1 + PLAY.ComputerQuickness * (quicker - 1))
+	end
+	-- How long it wrecks the place before it goes for the station: its stops, but no more than so
+	-- long after it set out for that city.
+	local setOutAt, stops, flankUntil, leaveReady = 0, 0, 0, 0
+	-- What is left of the round for the city it is at, if the others are to get their share.
+	local function forThis(now: number): number
+		local others = -1
+		for _, each in cities do
+			others += if each.core > 0 then 1 else 0
+		end
+		return limit - now - ai.HurrySeconds * others
+	end
+	local function isHurried(now: number): boolean
+		return forThis(now) < ai.HurrySeconds
+	end
+	local function plan(now: number)
+		if not isComputer then
+			return
+		end
+		setOutAt = now
+		stops = (
+			{ random:NextNumber(60, 90), random:NextNumber(40, 60), random:NextNumber(15, 25) }
+		)[mood]
+		if isHurried(now) then
+			stops = math.min(stops, random:NextNumber(25, 35))
+		end
+	end
+	-- What the scouts of the computer's kaiju make of a city.
+	local function defence(city: City): number
+		local power = 0
+		for _, gun in city.guns do
+			if gun.health > 0 and gun.owner >= 0 then
+				power += Figures.Gun(gun.kind, gun.tier).typical
+			end
+		end
+		for _, unit in city.units do
+			power += Figures.Unit(unit.id, math.max(1, city.factory)).crew
+		end
+		return power
 	end
 	local raidsUntil = if alone
 		then SoloTuning.HeadStart(level) + SoloTuning.RaidSeconds(level)
@@ -492,6 +568,7 @@ function Round.Run(side: Side, random: any): Outcome
 	local retreatAt = 0.12 + 0.45 * skill * random:NextNumber(0.5, 1.3)
 	local forgets = random:NextNumber() < PLAY.FightsToTheEnd * (1 - skill)
 	local leftFrom = "Wander"
+	local changes = 0
 	local retreats, arrivedAt, packCallAt, packUntil = 0, 0, 0, 0
 	local packBites = 0
 	local might = Figures.Might(kind, grown, isComputer)
@@ -584,6 +661,7 @@ function Round.Run(side: Side, random: any): Outcome
 			left = if winner == "Kaiju" then health / whole else left,
 			cities = count - standing,
 			retreats = retreats,
+			changes = changes,
 			evolvedAt = evolvedAt,
 			arrivedAt = arrivedAt,
 			points = points / math.max(1, #commanders),
@@ -607,6 +685,9 @@ function Round.Run(side: Side, random: any): Outcome
 	end
 
 	for now = 1, limit do
+		if isComputer then
+			takeStock()
+		end
 		local city = if target > 0 then cities[target] else nil
 		local isYoung = #grown == 0
 		local inCity = where == "Wander" or where == "Station" or where == "Core"
@@ -641,6 +722,7 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			if raidsUntil <= now then
 				towards, togo = "City", region.townToCity
+				plan(now)
 			end
 		end
 
@@ -679,9 +761,13 @@ function Round.Run(side: Side, random: any): Outcome
 			by[source] = (by[source] or 0) + amount
 		end
 		local best: { [number]: number } = {}
+		-- What is aimed at it, as KaijuMind adds it up: all of it, by how many, and by tanks.
+		local crossfire, aiming, tanks = 0, 0, 0
 		if city and (inCity or where == "Leaving") then
 			local place = if inCity then where else leftFrom
-			local fire = PLAY.Fire * (if inCity then 1 else PLAY.FireBehind)
+			local fire = PLAY.Fire
+				* (if inCity then 1 else PLAY.FireBehind)
+				* (if now < flankUntil then PLAY.Flanking else 1)
 			-- Crews see less far on a dark night, and guns as far as ever (UnitSenses).
 			local dark = if RoundTwist.Is(RoundTwist.Night)
 				then PLAY.Dark + (1 - PLAY.Dark) * RoundTwist.Sight()
@@ -692,6 +778,8 @@ function Round.Run(side: Side, random: any): Outcome
 					local figure = Figures.Gun(gun.kind, gun.tier)
 					-- A minigun looks to the pack first.
 					local free = if gun.kind == "Minigun" and now < packUntil then 0.4 else 1
+					crossfire += figure.typical * 1.35
+					aiming += 1
 					hurt(figure.typical * figure.sight * cadence * free * fire, "guns", gun.owner)
 					if gun.owner > 0 then
 						best[gun.owner] =
@@ -707,6 +795,9 @@ function Round.Run(side: Side, random: any): Outcome
 					unit.owner,
 					UnitContract.DamagePointShare
 				)
+				crossfire += figure.crew * 1.35
+				aiming += 1
+				tanks += if unit.id == "Gunship" then 0 else figure.crew * 1.35
 			end
 			if not isYoung then
 				hurt(Figures.Jets() * fire * (if standAt then 1.5 else 1), "jets", 0)
@@ -786,7 +877,11 @@ function Round.Run(side: Side, random: any): Outcome
 			if now < commander.backAt then
 				continue
 			end
-			local underAttack = inCity and target == commander.city
+			local underAttack = inCity
+				and (
+					target == commander.city
+					or (PLAY.Helps > 0 and random:NextNumber() < PLAY.Helps)
+				)
 			if now >= commander.crateAt then
 				local prepares = not siege and now < Config.Round.Stage1MobilizationSeconds
 				commander.crateAt = now
@@ -1370,10 +1465,7 @@ function Round.Run(side: Side, random: any): Outcome
 					placeUntil = now
 						+ (
 							if isComputer
-								then math.min(
-									Config.AiKaiju.MaxCityRampageSeconds,
-									random:NextNumber(45, 75)
-								)
+								then math.clamp(setOutAt + ai.MaxCityRampageSeconds - now, 0, stops)
 								else PLAY.Wander
 									* random:NextNumber(0.4, 1.6)
 									-- Back from a rest it knows where it was going.
@@ -1394,6 +1486,7 @@ function Round.Run(side: Side, random: any): Outcome
 				towards = "City"
 				togo = region.townToCity
 				where = "Way"
+				plan(now)
 			end
 		elseif where == "Leaving" then
 			togo -= pace * 1.5
@@ -1404,10 +1497,14 @@ function Round.Run(side: Side, random: any): Outcome
 			if isComputer then
 				if
 					now - ranAt >= flight.BackBy
+					or forThis(now) < flight.LastSeconds / 2
 					or (now - ranAt >= flight.BackFrom and health >= whole * ceiling * 0.98)
 				then
 					where, towards = "Way", "City"
 					togo = flight.Ideal
+					-- Back for the worst guns the first time, and straight for the power the next.
+					plan(now + math.floor(togo / (pace * flight.BackPace)))
+					stops = if flights == 1 then random:NextNumber(30, 60) else 0
 				end
 			elseif health >= whole * 0.88 or limit - now < 100 then
 				where = "Way"
@@ -1592,7 +1689,7 @@ function Round.Run(side: Side, random: any): Outcome
 				if hasGrown(KaijuGrowth.Eater) then
 					health = math.min(whole, health + whole * KaijuGrowth.EaterShare * 0.45 * time)
 				end
-				if now >= placeUntil then
+				if now >= placeUntil or (isComputer and limit - now < 70) then
 					where = if city.station > 0 then "Station" else "Core"
 					placeUntil = now + city.radius * 0.5 / pace
 				end
@@ -1647,6 +1744,7 @@ function Round.Run(side: Side, random: any): Outcome
 					target = 0
 					where = "Way"
 					togo = region.cityToCity
+					plan(now)
 					local still = 0
 					for _, each in cities do
 						still += if each.core > 0 then 1 else 0
@@ -1683,7 +1781,7 @@ function Round.Run(side: Side, random: any): Outcome
 					and flights < flight.Most
 					and health <= whole * line
 					and health > whole * flight.TooLate
-					and limit - now >= flight.LastSeconds
+					and forThis(now) >= flight.LastSeconds
 					and now - ranAt >= flight.AgainSeconds + flight.BackBy
 					and taken / whole > onto / (CORE + STATION)
 				then
@@ -1719,18 +1817,51 @@ function Round.Run(side: Side, random: any): Outcome
 					where = "Leaving"
 					togo = city.radius * 0.8 + KaijuRest.Margin
 					retreats += 1
-				elseif
-					isComputer
-					and count > 1
-					and taken * 8 > whole * Config.AiKaiju.RetreatDamageFraction
-				then
-					for index, each in cities do
-						if index ~= target and each.core > 0 then
-							target = index
+				elseif isComputer and now >= leaveReady and limit - now >= 60 then
+					local lost = 0
+					for second = #lately - ai.RetreatWindowSeconds + 1, #lately do
+						lost += lately[second]
+					end
+					local most = ai.RetreatDamageFraction * ({ 1, 1.25, 1.65 })[mood]
+					local others = nth < count
+					if
+						(
+							lost >= most
+							or (
+								lost >= most * 0.55
+								and aiming >= 2
+								and crossfire >= ai.HeavyCrossfireDps
+							)
+						)
+						-- Tanks only follow it.
+						and tanks <= crossfire * 0.5
+						and (others or mood < 3)
+					then
+						leaveReady = now + ai.AbandonCooldownSeconds
+						local softest, least = nil :: City?, defence(city)
+						for _, each in cities do
+							local power = defence(each)
+							if
+								each ~= city
+								and not isHurried(now)
+								and each.core > 0
+								and now >= each.shunnedUntil
+								and power <= least
+							then
+								softest, least = each, power
+							end
+						end
+						if softest then
+							city.shunnedUntil = now + ai.AbandonedCityCooldownSeconds
+							target = softest.index
 							where = "Way"
 							togo = region.cityToCity
-							retreats += 1
-							break
+							changes += 1
+							plan(now)
+						else
+							-- Nowhere better: behind a tall building, and in from another side.
+							flankUntil = now + ai.FlankDurationSeconds
+							held = math.max(held, ai.FlankDurationSeconds)
 						end
 					end
 				end

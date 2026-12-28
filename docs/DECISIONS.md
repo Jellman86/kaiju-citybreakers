@@ -1193,3 +1193,30 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, a run of four:** warm-up, one surprise, double, THE BIG ONE. Hypothesis: a visit is shorter than five rounds, so most people left before the best one. To tell: how many of those who start a run are still there for its last round, against version 36.
 - **Decision, a champion:** whoever won most of a run in which players met each other. Rounds somebody walked out of do not count, two against the computer have none, and level at the top is a draw. Hypothesis: a title that can be lost brings two players into the next run. To tell: how often a run between two is followed by the first round of another.
 - **Decision, the wait after a knock-out:** always 15 seconds for the only commander. Hypothesis: 30 seconds of watching the city fall alone is when they leave. To tell: whether lone commanders still leave while they are down.
+## 2026-12-28 — Commanders together against the computer, and a first round as the kaiju
+
+- **Basis:** `tools/balance/`, not people. **n = 0 people**, on commit `05070fd`. 400 rounds for each figure, so five points between two of them can be chance. Weak, average and good are `0.25`, `0.42` and `0.6` of one to a player.
+- **Found, the lab was wrong.** It had the computer's kaiju change cities every second that it was hurt, and it spent the round walking. The real one (`KaijuMind`) does so once in `22` seconds, not back within `45`, only to a city with no more guns, and never from tanks. The lab now has that, its quicker blows when it is hurt or there are many guns, its flanking, and its time in a city counted from when it sets out. With the same numbers it then wins `20%` against two and not `2%`.
+- **Found, what two lacked.** Somebody alone has a level that follows their wins (`SoloTuning`). Two or more had none, and the kaiju had the usual health against them, while whoever is not attacked gets their city ready in peace.
+- **Decision, health** (`TeamTuning`): `1.4`, `1.7` and `2` times the usual for two, three and four. Every round won or lost together moves it by `0.08`, three steps at most. Not in Total Destruction, which the lab does not play.
+- **Decision, no dawdling** (`HurrySeconds`): with less than `170` seconds left for each city that stands it wrecks one stop in a city, changes to no other and does not run away. With the lab put right `55%` of rounds against four went to the clock, and now `7%`.
+- **Decision, a lone kaiju:** the cities' first damage from `0.9` to `0.8`, and `12%` more for each level, not `8%`. The second city and the last stand stay as they were. The cities cost an average player `33`, `77` and `88%` of their health.
+
+| The kaiju wins | Weak | Average | Good | Length, average |
+| --- | --- | --- | --- | --- |
+| Lone kaiju, first round, before | 61% | 82% | 95% | 8:33 |
+| Lone kaiju, first round, now | 72% | 90% | 96% | 8:28 |
+| Lone commander, first round, before | 64% | 40% | 22% | 10:17 |
+| Lone commander, first round, now | 54% | 42% | 21% | 9:12 |
+| Computer against two, before | 6% | 2% | 1% | 13:00 |
+| Computer against two, now | 59% | 43% | 26% | 9:36 |
+| Computer against three, before | 0% | 0% | 0% | 14:00 |
+| Computer against three, now | 55% | 45% | 26% | 12:06 |
+| Computer against four, before | 0% | 0% | 0% | 15:00 |
+| Computer against four, now | 57% | 40% | 27% | 13:35 |
+
+- **"Before" is the lab as it was,** so most of the distance is the lab's mistake and not the game's. A very weak lone kaiju goes from `50` to `62%`. By level, `-1` to `3`, an average one wins `90`, `79`, `72`, `65` and `55%`.
+- **How sure:** with every guess a quarter out, eight tenths of the answers lie between `12` and `79%` for two, `10` and `79%` for three, `8` and `65%` for four.
+- **Not known:** whether commanders help each other. With `60%` of their time in the other's city the kaiju wins `38`, `36` and `32%`.
+- **Hypothesis:** two brothers together find it close. Measure: their next ten rounds against the computer. Outside three to six losses, move the number for two by `0.1`. If no city falls in three rounds or more, look at the way it chooses cities first.
+- **Hypothesis:** the kaiju does not feel like a sponge with twice the health. Measure: ask. If it does, take `0.2` off and shorten the pauses between its blows (`MaxDifficultyScale`).

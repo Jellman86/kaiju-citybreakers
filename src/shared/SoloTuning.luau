@@ -16,7 +16,7 @@ SoloTuning.Hardest = 3
 -- changes, and wide enough that three or four rounds find a fair fight (tools/balance).
 local KAIJU_HEALTH_SHARE = 1.1
 local KAIJU_HEALTH_STEP = 0.06
-local CITY_DAMAGE_FIRST, CITY_DAMAGE_GROWTH = 0.9, 1.08
+local CITY_DAMAGE_FIRST, CITY_DAMAGE_GROWTH = 0.8, 1.12
 local CITY_PACE_FIRST, CITY_PACE_STEP = 0.4, 0.2
 -- A lone kaiju that loses gets this many steps back, or two lost rounds could follow each other
 -- for as long as it takes to get back to a fair fight. Never past where a first round starts.
@@ -62,8 +62,8 @@ function SoloTuning.RaidSeconds(level: any): number
 	return RAID_SECONDS - RAID_STEP * SoloTuning.Clamp(level)
 end
 
--- For a lone kaiju: how hard the computer's cities hit. A little under what the guns do to
--- anybody else's kaiju in a first round, and each round won adds a twelfth. Most of what gets
+-- For a lone kaiju: how hard the computer's cities hit. A fifth under what the guns do to
+-- anybody else's kaiju in a first round, and each round won adds an eighth. Most of what gets
 -- harder is how soon the cities have better guns (CityPace).
 function SoloTuning.CityDamage(level: any): number
 	return CITY_DAMAGE_FIRST * CITY_DAMAGE_GROWTH ^ (SoloTuning.Clamp(level) - SoloTuning.First)
@@ -85,14 +85,19 @@ function SoloTuning.Mobilised(seconds: number): number
 			* math.clamp((seconds - WAKES_AFTER) / (AWAKE_BY - WAKES_AFTER), 0, 1)
 end
 
+-- What anybody who plays against the computer is told when it changes.
+function SoloTuning.Say(won: boolean): string
+	return if won
+		then "You are getting good. The next one fights back!"
+		else "Next round will be a bit easier."
+end
+
 -- What to tell the player about the next round, or nil when nothing changes.
 function SoloTuning.Notice(level: any, won: boolean, wasKaiju: boolean?): string?
 	if SoloTuning.After(level, won, wasKaiju) == SoloTuning.Clamp(level) then
 		return nil
 	end
-	return if won
-		then "You are getting good. The next one fights back!"
-		else "Next round will be a bit easier."
+	return SoloTuning.Say(won)
 end
 
 return table.freeze(SoloTuning)

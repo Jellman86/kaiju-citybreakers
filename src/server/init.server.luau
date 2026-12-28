@@ -76,6 +76,7 @@ local RoarService = require(script.Services.RoarService)
 local RoundService = require(script.Services.RoundService)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
+local TeamTuning = require(ReplicatedStorage.Shared.TeamTuning)
 local SpectateService = require(script.Services.SpectateService)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local SupplyDropService = require(script.Services.SupplyDropService)
@@ -308,6 +309,9 @@ end)
 -- the next one will differ.
 local soloPlayer: Player? = nil
 local soloNotice: string? = nil
+-- Two or more commanders against the computer's kaiju (TeamTuning), or nobody.
+local team: { Player } = {}
+local teamLevel = TeamTuning.First
 local activeSince = 0
 
 local function kaijuDamageMultiplier(): number
@@ -1038,10 +1042,22 @@ roundService:SetHooks({
 		local taking = #defenders + (if kaijuPlayer then 1 else 0)
 		soloPlayer = if taking == 1 then kaijuPlayer or defenders[1] else nil
 		soloNotice = nil
+		team = if #defenders > 1
+				and not kaijuPlayer
+				and not GameMode.IsRuin()
+			then table.clone(defenders)
+			else {}
+		local levels = {} :: { any }
+		for _, player in team do
+			-- Somebody new has none yet, and counts as that.
+			table.insert(levels, TeamTuning.Clamp(player:GetAttribute(TeamTuning.Attribute)))
+		end
+		teamLevel = TeamTuning.LevelOf(levels)
 		kaijuService:SetHealthScale(
 			(
 				if soloPlayer and not kaijuPlayer
 					then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
+					elseif #team > 1 then TeamTuning.KaijuHealth(#team, teamLevel)
 					elseif help then help.KaijuHealth
 					else 1
 			) * RoundTwist.KaijuHealth()
@@ -1142,6 +1158,18 @@ roundService:SetHooks({
 			player:SetAttribute(RespawnRules.Attribute, nil)
 			player:SetAttribute(RespawnRules.CityAttribute, nil)
 			player:SetAttribute("NeedsEvacuation", false)
+		end
+		if winner ~= "None" and #team > 1 and kaijuService:GetKaijuPlayer() == nil then
+			local won = winner ~= "Kaiju"
+			local after = TeamTuning.After(teamLevel, won)
+			if after ~= teamLevel then
+				soloNotice = SoloTuning.Say(won)
+			end
+			for _, player in team do
+				if player.Parent == Players then
+					player:SetAttribute(TeamTuning.Attribute, after)
+				end
+			end
 		end
 		local alone = soloPlayer
 		if

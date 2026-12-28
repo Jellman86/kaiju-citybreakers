@@ -61,6 +61,7 @@ export type MindConfig = {
 	RampageStops: number,
 	TownRampageSeconds: number,
 	MaxCityRampageSeconds: number,
+	HurrySeconds: number,
 	PhaseAngryHealthFraction: number,
 	PhaseDesperateHealthFraction: number,
 	PhaseHysteresisFraction: number,
@@ -688,6 +689,22 @@ function KaijuMind:_aliveCities(cities: { CityObs }): { CityObs }
 	return alive
 end
 
+-- What is left of the round for the city it is at, if every other one is to get its share.
+function KaijuMind:_timeForThis(obs: Observation): number?
+	local left = obs.roundTimeLeft
+	if left == nil then
+		return nil
+	end
+	local others = math.max(0, #self:_aliveCities(obs.cities) - 1)
+	return left - others * self._cfg.HurrySeconds
+end
+
+-- Whether it has to get on: with several cities to break, long before the last minutes.
+function KaijuMind:_isHurried(obs: Observation): boolean
+	local left = self:_timeForThis(obs)
+	return left ~= nil and left < self._cfg.HurrySeconds
+end
+
 function KaijuMind:_scoreCity(
 	city: CityObs,
 	position: Vector3,
@@ -795,7 +812,7 @@ function KaijuMind:_planCity(obs: Observation, city: CityObs, position: Vector3,
 	local stopCount = cfg.RampageStops
 	if coreRatio <= cfg.FinishCoreHealthFraction then
 		stopCount = 0
-	elseif self._phase == "Desperate" or (obs.roundTimeLeft ~= nil and obs.roundTimeLeft < 95) then
+	elseif self._phase == "Desperate" or self:_isHurried(obs) then
 		stopCount = math.min(stopCount, 1)
 	elseif self._phase == "Angry" then
 		stopCount = math.min(stopCount, 2)
@@ -1029,8 +1046,9 @@ function KaijuMind:_checkAbandonOrCover(
 		return false
 	end
 
-	-- Option A: switch to a softer or already damaged city if another stands.
-	if #alive > 1 then
+	-- Option A: switch to a softer or already damaged city if another stands, and there is time
+	-- for the detour.
+	if #alive > 1 and not self:_isHurried(obs) then
 		local bestAlt: CityObs? = nil
 		local bestAltScore = -math.huge
 		for _, city in alive do
@@ -1769,7 +1787,7 @@ function KaijuMind:_viewForRetreat(
 		position = position,
 		health = healthFraction,
 		lost = self._missed.lost / math.max(1, finiteNumber(obs.maxHealth, 1)),
-		timeLeft = obs.roundTimeLeft,
+		timeLeft = self:_timeForThis(obs),
 		isYoung = obs.isYoung == true,
 		isHeld = self._missed.wasBusy or obs.isStaggered,
 		city = if targetCity then describe(targetCity) else nil,

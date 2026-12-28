@@ -524,6 +524,44 @@ runTest("still finishes a dying core under tank fire", function()
 	assert(share < 0.2, `a nearly dead core comes first, got {share}`)
 end)
 
+-- With two cities to break and little time for each, it stays at the one it is at.
+runTest("leaves no city for another when there is no time for a detour", function()
+	local each = Config.AiKaiju.HurrySeconds
+	local function leaves(timeLeft: number): boolean
+		local mind = KaijuMind.new("brontide", "Beam", makeMindConfig(), 9)
+		local here = makeCity("TitanFortress", Vector3.new(120, 15, 0), { defencePower = 260 })
+		local there = makeCity("AzureHarbour", Vector3.new(-700, 15, 0), { defencePower = 20 })
+		mind:Step(makeBaseObs({ position = Vector3.new(80, 15, 0), cities = { here } }))
+		local guns = {}
+		for index = 1, 2 do
+			guns[index] = makeThreat(`turret:{index}`, {
+				kind = "Turret",
+				position = Vector3.new(150, 15, index * 25),
+				dps = 65,
+				recentlyFiredAtKaiju = true,
+			})
+		end
+		local decision: any
+		for step = 1, 8 do
+			decision = mind:Step(makeBaseObs({
+				now = 20 + step * 0.15,
+				position = Vector3.new(80, 15, 0),
+				health = 2400 - 50 * step,
+				recentDamage = 50,
+				roundTimeLeft = timeLeft,
+				cities = { here, there },
+				threats = guns,
+			}))
+			if decision.targetCityId == "AzureHarbour" then
+				return true
+			end
+		end
+		return false
+	end
+	assert(leaves(each * 2 + 20), "with time for both it does go where it is easier")
+	assert(not leaves(each * 2 - 20), "without it stays")
+end)
+
 -- A city's power station comes before its core, and the core once it is down.
 runTest("goes for the power station first, and then the core", function()
 	local core, station = Vector3.new(200, 15, 0), Vector3.new(-38, 15, 0)

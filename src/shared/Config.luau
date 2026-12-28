@@ -694,6 +694,9 @@ local Config = {
 		TownRampageSeconds = 22,
 		-- Cap on rampaging inside one city before pushing its core.
 		MaxCityRampageSeconds = 75,
+		-- With less of the round left than this for every city that stands, it is in a hurry: it
+		-- wrecks one stop in a city and no more, and leaves no city for another.
+		HurrySeconds = 170,
 		-- Boss health phases; downward transitions trigger a warning roar.
 		PhaseAngryHealthFraction = 0.6,
 		PhaseDesperateHealthFraction = 0.25,
