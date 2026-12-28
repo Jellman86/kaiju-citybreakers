@@ -273,9 +273,15 @@ function VehicleCrash.Begin(model: Model, velocity: Vector3, flies: boolean)
 				end
 				-- Far off there may be no ground to hit yet.
 				local floor = WorldPlan.BaseHeight(from.X, from.Z)
-				if chunk.velocity.Y < 0 and (below or from.Y < floor) then
+				-- From as high as a plane may go on The Moon it never gets there, so it goes up
+				-- in the air at the end.
+				local isLate = sunk > 0
+				if isLate or (chunk.velocity.Y < 0 and (below or from.Y < floor)) then
 					chunk.landed = true
-					local at = if below then below.Position else Vector3.new(from.X, floor, from.Z)
+					local at = if below
+						then below.Position
+						elseif isLate and from.Y > floor then from
+						else Vector3.new(from.X, floor, from.Z)
 					chunk.frame = chunk.frame.Rotation + at + Vector3.new(0, chunk.clearance, 0)
 					if chunk == body and falling then
 						falling:Stop()

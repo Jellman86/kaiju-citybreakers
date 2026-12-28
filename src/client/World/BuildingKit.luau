@@ -826,7 +826,8 @@ local function placed(
 	scale: Vector3,
 	tint: Color3?,
 	glow: Color3?
-)
+): BasePart?
+	local main: BasePart? = nil
 	for _, half in { name, `{name}_Glow` } do
 		if not PropPieces.Has(half) then
 			continue
@@ -847,7 +848,9 @@ local function placed(
 		end
 		part.Parent = builder.model
 		table.insert(builder.parts, part)
+		main = main or part
 	end
+	return main
 end
 
 -- 48 studs across and 100 high as it was modelled.
@@ -1026,7 +1029,7 @@ local function radar(builder: Builder)
 	roof(builder, "RingPlain", 0, 0, size.X, size.Z, 14)
 	-- 40 studs across and 62 high as it was modelled.
 	local dome = math.min(size.X * 0.9, size.Z * 0.9, size.Y * 0.74) / 40
-	placed(
+	local radome = placed(
 		builder,
 		"Radome",
 		CFrame.new(0, 14, 0),
@@ -1034,6 +1037,10 @@ local function radar(builder: Builder)
 		nil,
 		rgb(255, 96, 80)
 	)
+	if radome then
+		-- The core is only the house at its foot.
+		builder.roofed[radome] = true
+	end
 end
 
 local function coreDowntown(builder: Builder)

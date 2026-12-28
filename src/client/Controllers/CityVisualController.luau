@@ -963,7 +963,11 @@ function CityVisualController:_onImpact(payload: any)
 		return
 	end
 	local surface = CFrame.lookAt(position, position + normal)
-	local offset = onTheWall(record.plan.cframe:ToObjectSpace(surface), record.plan.size, radius)
+	local offset = record.plan.cframe:ToObjectSpace(surface)
+	-- Something round has no corners, and drawing it in there would sink it into the wall.
+	if record.plan.surface ~= "Cylinder" then
+		offset = onTheWall(offset, record.plan.size, radius)
+	end
 	for _, existing in record.wounds do
 		if (existing.offset.Position - offset.Position).Magnitude < radius * 0.6 then
 			return

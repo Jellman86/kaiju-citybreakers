@@ -32,6 +32,8 @@ local function sync()
 		and not ClimbRules.IsOn(player.Character)
 		and not LaunchRules.IsFlying(player.Character)
 		and not PanelState.IsDown()
+		-- Not with a new gun in hand: the same keys would climb into the one beside it.
+		and player:GetAttribute("PlacingGun") ~= true
 		and not PlayerRole.IsKaiju(player)
 		and player:GetAttribute(PanelState.Results) ~= true
 
@@ -74,6 +76,7 @@ function SeatController.Start()
 			PanelState.Results,
 			PanelState.Attribute.Play,
 			LobbyContract.Attribute.Watching,
+			"PlacingGun",
 		}
 	do
 		player:GetAttributeChangedSignal(attribute):Connect(sync)

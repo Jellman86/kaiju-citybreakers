@@ -77,8 +77,33 @@ test("shadows go last, and not while the map is still going up", function()
 	local state = QualityRules.New(1, 1)
 	run(state, 60, at(30), false)
 	assert(state.hasShadows, "not yet")
-	run(state, 6, at(30))
+	assert(state.quality == QualityRules.LeastUneven, `{state.quality} while it loads`)
+	run(state, 10, at(30))
 	assert(not state.hasShadows, "now they do")
+end)
+
+test("a hitch now and then does not keep the picture poor", function()
+	for _, every in { 3, 5, 15 } do
+		local state = QualityRules.New(1, 1)
+		run(state, 20, at(28))
+		assert(state.quality < 0.5, `{state.quality}`)
+		for _ = 1, 150 / every do
+			run(state, every, at(60))
+			QualityRules.Step(state, 0.05, true)
+		end
+		assert(state.quality > 0.95, `one every {every} s: {state.quality}`)
+	end
+end)
+
+test("a map going up is not blamed on the shadows having gone", function()
+	local state = QualityRules.New(1, 1)
+	run(state, 20, function(now)
+		return if now.hasShadows then 36 else 60
+	end)
+	assert(not state.hasShadows)
+	run(state, 15, at(30), false)
+	run(state, 30, at(60))
+	assert(not state.hasShadows and not state.needsShadows, "they stay off")
 end)
 
 test("a device that only copes without shadows settles without them", function()

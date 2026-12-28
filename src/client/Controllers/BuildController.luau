@@ -695,13 +695,20 @@ function BuildController:Start()
 		while gun and not CollectionService:HasTag(gun, TurretContract.Tag) do
 			gun = gun:FindFirstAncestorOfClass("Model")
 		end
-		if not gun and TurretPlacementRules.FullProblem(player.UserId, root.Position) then
+		-- Laying a mine beside a gun is no reason to take the gun away.
+		local isMine = self._selectedArchetype == MineRules.Archetype
+		if
+			not isMine
+			and not gun
+			and TurretPlacementRules.FullProblem(player.UserId, root.Position)
+		then
 			gun = ownGunAhead(ray, root.Position)
 		end
 		if not gun then
 			hit = onGround(hit, root.Position, ray.Direction, params)
 		end
 		self._takeDown = if gun
+				and not isMine
 				and TurretPlacementRules.CanTakeDown(player, gun, root.Position)
 			then gun
 			else nil
@@ -727,11 +734,7 @@ function BuildController:Start()
 			local cost = costOf(self._selectedArchetype) or math.huge
 			problem = if balance < cost
 				then `NEED {cost - balance} MORE POINTS`
-				elseif self._selectedArchetype == MineRules.Archetype then MinePlacement.Problem(
-					player,
-					character,
-					hit
-				)
+				elseif isMine then MinePlacement.Problem(player, character, hit)
 				else TurretPlacementRules.Problem(player, character, hit, filter)
 		end
 		local valid = problem == nil
