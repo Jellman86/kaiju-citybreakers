@@ -26,8 +26,9 @@ export type Help = {
 
 local BY_COMMANDERS = table.freeze({
 	table.freeze({
-		UnitSeconds = 10,
-		GunSeconds = 10,
+		-- A gun put up again much sooner than this would make breaking it feel pointless.
+		UnitSeconds = 15,
+		GunSeconds = 15,
 		GunShare = 0.35,
 		PlateSeconds = 5,
 		PlateShare = 0.025,
