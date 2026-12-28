@@ -1,9 +1,9 @@
 --!strict
 
--- Five rounds make a run, and each is more of a party than the one before: an ordinary one,
--- two with a surprise, one with two of them, and THE BIG ONE with all there are. What
--- everybody sees is where the run is and what comes next, so there is always a reason for
--- one more. That it is reason enough is a hypothesis (docs/DECISIONS.md).
+-- Four rounds make a run, and each is more of a party than the one before: an ordinary one,
+-- one with a surprise, one with two of them, and THE BIG ONE with all there are. A visit is
+-- about half an hour, and the finale should be in it. What everybody sees is where the run is
+-- and what comes next, so there is always a reason for one more. That it is reason enough is a hypothesis (docs/DECISIONS.md).
 --
 -- The run belongs to everybody on the server, so that all the cards say the same. Who won
 -- what in it is each player's own. RunBook keeps it, on the server, and nothing is saved.
@@ -36,7 +36,7 @@ export type View = {
 export type Forfeit = "Void" | "Late"
 RunRules.VoidSeconds = 60
 
-RunRules.Length = 5
+RunRules.Length = 4
 RunRules.Mark = table.freeze({ Won = "W", Lost = "L", Missed = "-" })
 -- On every player, written by the server: their marks in the run that is going on, and
 -- whether they have been to the end of a round before.
@@ -46,7 +46,7 @@ RunRules.VeteranAttribute = "HasPlayedRound"
 RunRules.RivalAttribute = "Rival"
 RunRules.RivalWinsAttribute = "RivalWins"
 
-local PLAN = table.freeze({ "WarmUp", "One", "One", "Double", "Big" }) :: { Kind }
+local PLAN = table.freeze({ "WarmUp", "One", "Double", "Big" }) :: { Kind }
 
 RunRules.Kinds = table.freeze({
 	WarmUp = { title = "WARM-UP ROUND", say = "No surprises. Just smash and defend!" },

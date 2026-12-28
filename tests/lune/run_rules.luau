@@ -1,6 +1,6 @@
 --!strict
 
--- The run of five rounds (RunRules) and what the server remembers of it, and of who has
+-- The run of four rounds (RunRules) and what the server remembers of it, and of who has
 -- beaten whom, from one round to the next (RunBook).
 -- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/run_rules.luau
 local fs = require("@lune/fs")
@@ -42,23 +42,23 @@ local function finish(book: any, sides: { [number]: string }, winner: string, co
 	book:Finish({ sides = sides, names = NAMES, winner = winner, counts = counts ~= false })
 end
 
-test("five rounds, each more of a party, and then from the start", function()
+test("four rounds, each more of a party, and then from the start", function()
 	local plan = {}
-	for place = 1, 6 do
+	for place = 1, 5 do
 		table.insert(plan, Rules.KindAt(place))
 	end
-	assert(table.concat(plan, " ") == "WarmUp One One Double Big WarmUp", table.concat(plan, " "))
+	assert(table.concat(plan, " ") == "WarmUp One Double Big WarmUp", table.concat(plan, " "))
 end)
 
 test("newcomers are spared, one new friend is not", function()
-	assert(Rules.KindFor(0, 1, 0) == "WarmUp" and Rules.KindFor(3, 1, 0) == "WarmUp")
-	assert(Rules.KindFor(3, 5, 2) == "WarmUp")
-	assert(Rules.KindFor(3, 2, 1) == "Double" and Rules.KindFor(4, 5, 3) == "Big")
+	assert(Rules.KindFor(0, 1, 0) == "WarmUp" and Rules.KindFor(2, 1, 0) == "WarmUp")
+	assert(Rules.KindFor(2, 5, 2) == "WarmUp")
+	assert(Rules.KindFor(2, 2, 1) == "Double" and Rules.KindFor(3, 5, 3) == "Big")
 end)
 
 test("a round newcomers were spared is still to come", function()
-	assert(Rules.Counts(0, "WarmUp") and Rules.Counts(4, "Big") and Rules.Counts(2, "One"))
-	assert(not Rules.Counts(4, "WarmUp") and not Rules.Counts(3, "WarmUp"))
+	assert(Rules.Counts(0, "WarmUp") and Rules.Counts(3, "Big") and Rules.Counts(1, "One"))
+	assert(not Rules.Counts(3, "WarmUp") and not Rules.Counts(2, "WarmUp"))
 end)
 
 test("everybody has their own marks, and the same next round", function()
@@ -76,13 +76,13 @@ test("everybody has their own marks, and the same next round", function()
 	assert(won == 1 and played == 1)
 end)
 
-test("the fifth ends the run, is still shown, and the next begins", function()
+test("the fourth ends the run, is still shown, and the next begins", function()
 	local book = Book.new()
-	for _ = 1, 5 do
+	for _ = 1, 4 do
 		finish(book, { [ANN] = "Kaiju" }, "Kaiju")
 	end
 	local view = book:ViewFor(ANN)
-	assert(view.marks == "WWWWW" and view.isDone)
+	assert(view.marks == "WWWW" and view.isDone)
 	assert(book:GetDone() == 0 and book:MarksOf(ANN) == "")
 	finish(book, { [ANN] = "Kaiju" }, "Commander")
 	assert(book:ViewFor(ANN).marks == "L" and not book:ViewFor(ANN).isDone)

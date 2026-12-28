@@ -104,6 +104,10 @@ Players arrive on a wide deck above the island, and come back to it between roun
 
 ---
 
+### A run of four rounds
+
+Rounds come in runs of four (`RunRules`): a warm-up, a surprise round, the DOUBLE TWIST and THE BIG ONE. The run belongs to everybody on the server. A crowd of newcomers gets an ordinary round first, and the run waits for them. Nothing of it is saved.
+
 ## Cities and unique destructible cores
 
 At full scale (4 cities), each city occupies a distinct urban district separated by wide traversal terrain (bridges, highways, ridges, water channels). Commanders choose a preferred city in the lobby (`CityDraft`); ties are drawn and remaining slots rotate through the four cities. Each city houses **one unique destructible core** with a single unmistakable **global** perk while intact so the Kaiju makes real strategic routing choices:

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **A run is four rounds instead of five:** a warm-up, one surprise, the DOUBLE TWIST and THE BIG ONE, so that more visits get to see the finale.
 - **When time runs out, both sides read how near they came:** what was left of the city and of the kaiju, in one line. "One city to go, and it had 12% left! You had 31%."
 - **LAST MINUTE! EVERYTHING HITS HARDER!** With 60 seconds left the clock pulses, everything that hurts the kaiju counts one and a half times, and so do the kaiju's blows on power stations, cores and cities that have to come down. City crews stop mending. So nobody can sit out the end of a round.
 - **Who finished it, and with what.** `JOE FINISHED IT WITH A RAM!` is stamped across the screen when a kaiju goes down or the last city falls, and stands on the results: a last shot, a city gun, a mine, a ram, an airstrike, a heart torn out, a thrown car, fists, a falling building. Without a player behind it, it was your guns.
@@ -20,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Big moments sound heavy.** Smashes, slams, falling towers, a core being hit, a city falling, being thrown and evolving all have something deep underneath, and it gets deeper as the kaiju grows. Blows on a core that follow each other build up.
 - **You can hear what matters.** What you do is loudest, then what is after you, then the rest. City guns and small buildings are a little quieter, helicopters can be heard at last, and there are never more than 24 sounds at once.
 - **Hurt it badly and it runs.** The computer's kaiju now flees a fight that it is losing, rests somewhere wild and comes back from another side with its pack. Chase it: every hit pays double, and the more you hit it, the less it heals.
-- **A run of five rounds with a finale.** An ordinary round, two with a surprise, a DOUBLE TWIST and then THE BIG ONE, with every surprise that fits the map. Five discs in the lobby and on the results show how far you are, which you won and what comes next.
+- **A run of four rounds with a finale.** An ordinary round, one with a surprise, a DOUBLE TWIST and then THE BIG ONE, with every surprise that fits the map. Four discs in the lobby and on the results show how far you are, which you won and what comes next.
 - **Three new surprises.** LOW GRAVITY: everybody jumps over houses and on to roofs. MEGA FLING: whoever is knocked out flies twice as far, for a point a metre. GIANT CARS: every car the kaiju picks up is huge and lands like it.
 - **SWAP SIDES, and a score between two players.** After a round between two, the first button changes places and a strip shows who has won how often, and as what. With more players everybody's wins are there, and alone there is a button to play the other side.
 - **Winners get a winner's title** (CITY SAVER, CITY SMASHER), and the line on how near it was is about you: what was left of your core, or of your health.

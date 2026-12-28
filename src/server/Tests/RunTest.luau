@@ -1,9 +1,9 @@
 --!strict
 
 -- Studio only: a way to try a late round of the run, any set of surprises and the results
--- without playing five rounds first. From the command bar of the server, while it runs:
+-- without playing a whole run first. From the command bar of the server, while it runs:
 --   local run = game.ServerStorage.RunTest
---   run:Invoke("done", 4)               -- four rounds are behind us: the next is THE BIG ONE
+--   run:Invoke("done", 3)               -- three rounds are behind us: the next is THE BIG ONE
 --   run:Invoke("twists", "night,boom")  -- every round has these; "" for none, nil to stop
 --   run:Invoke("win", "Kaiju")          -- the round that is on is over; or "Commanders"
 --   run:Invoke("quit")                  -- it is over as if its kaiju had given up: in the
