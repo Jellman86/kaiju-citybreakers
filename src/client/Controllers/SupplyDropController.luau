@@ -299,18 +299,18 @@ local function landingDust(position: Vector3)
 	})
 end
 
--- "+60" floating up from where the crate stood.
-local function floatPoints(parent: Instance, position: Vector3, points: number)
+-- "+60" floating up from where the crate stood, and higher up what else was in it.
+local function floatWords(parent: Instance, position: Vector3, words: string, height: number)
 	local anchor = block(
 		parent,
 		Vector3.one,
-		CFrame.new(position + Vector3.new(0, 9, 0)),
+		CFrame.new(position + Vector3.new(0, height, 0)),
 		AMBER,
 		Enum.Material.SmoothPlastic
 	)
 	anchor.Transparency = 1
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(220, 44)
+	gui.Size = UDim2.fromOffset(420, 44)
 	gui.AlwaysOnTop = true
 	gui.Parent = anchor
 	local label = Instance.new("TextLabel")
@@ -320,7 +320,7 @@ local function floatPoints(parent: Instance, position: Vector3, points: number)
 	label.TextSize = 34
 	label.TextColor3 = Look.Color.Yellow
 	local outline = Look.Outline(label, 3)
-	label.Text = `+{points} PTS`
+	label.Text = words
 	label.Parent = gui
 	local info = TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(0, 14, 0) }):Play()
@@ -344,7 +344,10 @@ function SupplyDropController:_finish(record: Instance)
 		local mine = record:GetAttribute(ATTRIBUTE.CollectorUserId) == player.UserId
 		local points = record:GetAttribute(ATTRIBUTE.Points)
 		if mine and self._folder and type(points) == "number" then
-			floatPoints(self._folder, crate.position, points)
+			floatWords(self._folder, crate.position, `+{points} PTS`, 9)
+			if record:GetAttribute(ATTRIBUTE.Upgraded) == true then
+				floatWords(self._folder, crate.position, "GUN UPGRADED!", 14)
+			end
 		end
 	elseif state == STATE.Crushed then
 		Sfx.Play("Crunch", crate.position)
@@ -433,6 +436,7 @@ function SupplyDropController:_updateMarker()
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local best: Crate? = nil
 	local bestDistance = math.huge
+	local hasParts = false
 	if root and root:IsA("BasePart") and not PlayerRole.IsSpectator(player) then
 		-- A kaiju has no city, and crates are nothing it is sent out for.
 		local cityId = player:GetAttribute("AssignedCityId")
@@ -446,6 +450,7 @@ function SupplyDropController:_updateMarker()
 					and FirstRoundStage.Shows("Supplies")
 			if isWanted and distance < bestDistance then
 				best, bestDistance = crate, distance
+				hasParts = record:GetAttribute(ATTRIBUTE.Parts) == true
 			end
 		end
 	end
@@ -455,7 +460,7 @@ function SupplyDropController:_updateMarker()
 	end
 	MarkerLayer.Show("Supplies", {
 		world = best.base.Position + Vector3.new(0, 16, 0),
-		text = if best.isRock then "STAR ROCK" else "SUPPLIES",
+		text = if best.isRock then "STAR ROCK" elseif hasParts then "GUN PARTS" else "SUPPLIES",
 		color = if best.isRock then EMBER else AMBER,
 		icon = if best.isRock then "Meteor" else "Drop",
 		priority = MarkerLayer.Priority.Supplies,

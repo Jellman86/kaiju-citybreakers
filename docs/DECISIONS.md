@@ -1220,3 +1220,16 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Not known:** whether commanders help each other. With `60%` of their time in the other's city the kaiju wins `38`, `36` and `32%`.
 - **Hypothesis:** two brothers together find it close. Measure: their next ten rounds against the computer. Outside three to six losses, move the number for two by `0.1`. If no city falls in three rounds or more, look at the way it chooses cities first.
 - **Hypothesis:** the kaiju does not feel like a sponge with twice the health. Measure: ask. If it does, take `0.2` off and shorten the pauses between its blows (`MaxDifficultyScale`).
+## 2026-12-28 — Three, two and one against a person's kaiju
+
+- **Basis:** `tools/balance/`, not people. **n = 0 people**, on commit `f7f5e26`, 1,200 rounds for each figure. The lab now knows the last minute and that the only commander is back after `15` seconds. "Again" is any round after the first, in which the factory is theirs from the start, and is what two brothers mostly play.
+- **Decision, gun parts** (`CityHelp.CrateTiers`): for the only commander every supply crate they open makes the poorest gun of their city a tier better. The marker says GUN PARTS, and the crate says GUN UPGRADED! It is help they have to go out for.
+- **Decision, what makes up for it.** By themselves the parts take 12 to 16 points from the kaiju. So a core and a power station feel `68%` of a blow and not `60%`, and crews mend a damaged gun by `20%` at a time and not `35%`. A gun and a free unit still come every `15` seconds.
+
+| One against one, the kaiju wins | Weak | Average | Good |
+| --- | --- | --- | --- |
+| Before, first round / again | 47% / 43% | 58% / 55% | 63% / 58% |
+| Now, first round / again | 46% / 39% | 56% / 50% | 61% / 53% |
+
+- **Not reached:** two weak players. Whatever a city does by the clock costs a slow kaiju most.
+- **Hypothesis:** commanders go out for crates more often. Measure: crates opened in a round of one against one, before and after. If it is not a third more, the marker is not saying it.

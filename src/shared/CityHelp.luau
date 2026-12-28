@@ -19,6 +19,9 @@ export type Help = {
 	PlateShare: number,
 	-- Of what the power station and the core would otherwise feel of a blow (CoreShield).
 	Armour: number,
+	-- Parts in every supply crate: whoever opens one has a gun of their city made better by so
+	-- many tiers, for nothing.
+	CrateTiers: number,
 	-- And the kaiju is tougher by this much, if at all. Never less than 1: a city that fights
 	-- back is what makes it even, not a softer kaiju.
 	KaijuHealth: number,
@@ -29,10 +32,11 @@ local BY_COMMANDERS = table.freeze({
 		-- A gun put up again much sooner than this would make breaking it feel pointless.
 		UnitSeconds = 15,
 		GunSeconds = 15,
-		GunShare = 0.35,
+		GunShare = 0.2,
 		PlateSeconds = 5,
 		PlateShare = 0.025,
-		Armour = 0.6,
+		Armour = 0.68,
+		CrateTiers = 1,
 		KaijuHealth = 1,
 	}),
 	table.freeze({
@@ -42,6 +46,7 @@ local BY_COMMANDERS = table.freeze({
 		PlateSeconds = 10,
 		PlateShare = 0.02,
 		Armour = 0.6,
+		CrateTiers = 0,
 		KaijuHealth = 1,
 	}),
 }) :: { Help }

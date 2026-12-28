@@ -1185,16 +1185,23 @@ function TurretService:RaiseWreck(model: Model, isComputers: boolean): boolean
 	return true
 end
 
--- One gun of a city the computer runs gets better: the poorest that still stands.
-function TurretService:GrowCity(cityId: string)
+-- One gun of a city gets better: the poorest that still stands. Of those that came with it, or
+-- with `any` whatever is there. Says whether there was one.
+function TurretService:GrowCity(cityId: string, any: boolean?): boolean
+	local function isThere(model: Model): boolean
+		local city = if any then WorldPlan.CityAt(model:GetPivot().Position) else nil
+		return if any
+			then city ~= nil and city.cityId == cityId
+			else model:GetAttribute("HomeCityId") == cityId
+	end
 	local poorest: TurretRecord? = nil
 	for model, record in self._records do
 		if
 			record.health > 0
 			and record.tier < EconomyContract.MaxTurretTier
-			and model:GetAttribute("HomeCityId") == cityId
-			and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
 			and (not poorest or record.tier < poorest.tier)
+			and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and isThere(model)
 		then
 			poorest = record
 		end
@@ -1202,6 +1209,7 @@ function TurretService:GrowCity(cityId: string)
 	if poorest then
 		self:_raiseTo(poorest, poorest.tier + 1)
 	end
+	return poorest ~= nil
 end
 
 function TurretService:TryUpgrade(turretId: string, player: Player, economyService: any): boolean

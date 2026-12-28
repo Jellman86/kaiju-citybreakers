@@ -43,6 +43,8 @@ function CityHelpService.new(links: Links)
 	return setmetatable({
 		_links = links,
 		_crews = {} :: { [string]: Crew },
+		-- What this round brings with it.
+		_help = nil :: CityHelp.Help?,
 		-- How often the computer's cities have been made better this round.
 		_grown = 0,
 		_clock = 0,
@@ -73,6 +75,23 @@ function CityHelpService:OpenFactories()
 			self._links.factoryService:Grant(player)
 		end
 	end
+end
+
+-- Whether there are parts for a gun in this round's supply crates.
+function CityHelpService:HasParts(): boolean
+	local help: CityHelp.Help? = self._help
+	return help ~= nil and help.CrateTiers > 0
+end
+
+-- Whoever has opened one gets them put in. Says whether there was a gun to be made better.
+function CityHelpService:OpenCrate(player: Player): boolean
+	local help: CityHelp.Help? = self._help
+	local cityId = player:GetAttribute("AssignedCityId")
+	local did = false
+	for _ = 1, if help and type(cityId) == "string" then help.CrateTiers else 0 do
+		did = self._links.turretService:GrowCity(cityId, true) or did
+	end
+	return did
 end
 
 function CityHelpService:_work(cityId: string, help: CityHelp.Help, now: number)
@@ -132,6 +151,7 @@ end
 function CityHelpService:_look()
 	if self._links.roundService:GetPhase() ~= "Active" then
 		self._grown = 0
+		self._help = nil
 		table.clear(self._crews)
 		return
 	end
@@ -147,6 +167,7 @@ function CityHelpService:_look()
 		end
 	end
 	local help = self:For(commanders, self._links.isKaijuPlayed())
+	self._help = help
 	self._links.factoryService:SetHelp(help, self:_grow())
 	if not help then
 		return

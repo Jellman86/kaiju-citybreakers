@@ -32,7 +32,8 @@ test("the fewer commanders, the more help, and none for three or against the com
 	assert(one and two, "help for one and for two")
 	assert(one.UnitSeconds < two.UnitSeconds and one.GunSeconds < two.GunSeconds, "sooner")
 	assert(one.PlateShare / one.PlateSeconds > two.PlateShare / two.PlateSeconds, "plates")
-	assert(one.Armour <= two.Armour and two.Armour < 1, "harder to break")
+	assert(one.Armour < 1 and two.Armour < 1, "harder to break")
+	assert(one.CrateTiers > two.CrateTiers, "and parts in the crates of whoever is alone")
 	for commanders = 0, 5 do
 		assert(CityHelp.For(commanders, false) == nil, "the computer's kaiju")
 		assert(commanders == 1 or commanders == 2 or CityHelp.For(commanders, true) == nil, "many")

@@ -773,6 +773,14 @@ local cityHelpService = CityHelpService.new({
 		return if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else nil
 	end,
 })
+supplyDropService:SetParts({
+	has = function()
+		return cityHelpService:HasParts()
+	end,
+	open = function(player)
+		return cityHelpService:OpenCrate(player)
+	end,
+})
 -- And these are worth going to first, because there is only one of each.
 local helperService = HelperService.new(roundService, {
 	getPack = function()

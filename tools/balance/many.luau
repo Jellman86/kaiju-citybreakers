@@ -52,6 +52,7 @@ export type Setup = {
 	-- level that their wins and losses until then have brought them to.
 	round: number?,
 	noStand: boolean?,
+	noMinute: boolean?,
 	play: any?,
 	tries: number?,
 }
@@ -115,6 +116,7 @@ function Rounds.Play(setup: Setup): any
 				kind = RunRules.KindAt(place),
 				drawn = drawn[region],
 				noStand = setup.noStand,
+				noMinute = setup.noMinute,
 				play = setup.play,
 			}, random)
 			if place < last then
