@@ -770,7 +770,10 @@ local Config = {
 		-- The counts at which the word grows, and what each step pays. The last one is a
 		-- rampage.
 		Steps = { 5, 10, 16 },
-		StepEnergy = { 2, 3, 5 },
+		StepEnergy = { 5, 9, 15 },
+		-- And what share of its health a player's kaiju gets back with each. Going off to rest
+		-- heals more, but whoever stays and keeps smashing should be glad of it as well.
+		StepHeal = { 0.01, 0.02, 0.04 },
 		Seconds = 8,
 		RestSeconds = 45,
 		Speed = 1.3,
@@ -807,7 +810,13 @@ local Config = {
 		},
 		-- Chains and challenges together pay no more than this share of the energy an
 		-- evolution takes, so that nobody evolves much sooner for them.
-		BonusShare = 0.1,
+		BonusShare = 0.2,
+		-- What there is for hitting back. HealShare is of all its health.
+		Feats = {
+			Batted = { Energy = 12, ChainHits = 2, HealShare = 0 },
+			Sunk = { Energy = 25, ChainHits = 4, HealShare = 0.05 },
+			Shaken = { Energy = 15, ChainHits = 3, HealShare = 0.02 },
+		},
 		Challenge = {
 			FirstAfterSeconds = 60,
 			-- It has found its feet by now, even if it never tried one of its attacks.

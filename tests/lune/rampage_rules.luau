@@ -122,13 +122,13 @@ test("a step never pays more than is left, and only whole energy", function()
 end)
 
 -- It is meant to be felt, not to win the round by itself (docs/DECISIONS.md).
-test("chains bring an evolution no more than a tenth nearer", function()
+test("chains bring an evolution no more than a fifth nearer", function()
 	local whole, extra = 0, 0
 	for level, threshold in THRESHOLDS do
 		whole += threshold
 		extra += RampageRules.Allowance(TUNING, THRESHOLDS, level - 1)
 	end
-	assert(extra / whole <= 0.101, string.format("%.3f", extra / whole))
+	assert(extra / whole <= 0.201, string.format("%.3f", extra / whole))
 end)
 
 test("a rampage saves a blow on every kind of building", function()

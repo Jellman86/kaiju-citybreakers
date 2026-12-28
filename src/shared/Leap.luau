@@ -187,8 +187,18 @@ function Leap:_step()
 	elseif self._phase == "Lift" then
 		if not grounded then
 			self:_enter("Air")
-		elseif elapsed >= LeapRules.LiftSeconds then
+		elseif
+			LeapRules.IsDown({
+				grounded = grounded,
+				walking = humanoid:GetState() ~= Enum.HumanoidStateType.Freefall,
+				elapsed = elapsed,
+				rise = root.Position.Y - self._startY,
+				climb = root.AssemblyLinearVelocity.Y,
+			})
+		then
 			self:_land()
+		else
+			self:_stepDive(root)
 		end
 	elseif grounded then
 		self:_land()

@@ -736,7 +736,7 @@ function MultiplayerDestructionRegression.TryStart(
 			testRemote:FireClient(human, { command = "human_fire", shots = 20, part = kaijuRoot })
 			expect("a strike that is guided in hits the kaiju", 16, function()
 				return (humanoidOf(kaiju) :: Humanoid).Health
-					<= beforeStrike - volley.kaijuDamage * 3
+					<= beforeStrike - volley.kaijuDamage * 2
 			end, function()
 				return `lost {beforeStrike - (humanoidOf(kaiju) :: Humanoid).Health}`
 			end)

@@ -1981,11 +1981,8 @@ function CombatController:Start()
 	end
 	table.insert(
 		self._connections,
-		player:GetAttributeChangedSignal(RampageRules.Trophy.Count):Connect(function()
-			local paid = player:GetAttribute(RampageRules.Trophy.Paid)
-			if type(paid) == "number" and paid > 0 then
-				self:_recharge()
-			end
+		player:GetAttributeChangedSignal(RampageRules.ReadyAttribute):Connect(function()
+			self:_recharge()
 		end)
 	)
 	table.insert(

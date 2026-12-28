@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local ComebackRules = require(ReplicatedStorage.Shared.ComebackRules)
 local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
@@ -148,6 +149,54 @@ local function stampsOf(twists: { RoundTwist.Twist }): { Stamp }
 	return stamps
 end
 
+-- Who starts stronger this time, and by how much. Everybody hears of it: your own, if you are
+-- one of them, or else theirs.
+local function comebackStamps(): { Stamp }
+	local own: number? = player:GetAttribute(ComebackRules.Attribute) :: any
+	local kaiju, commanders, team = nil :: Player?, {} :: { Player }, 0
+	for _, who in Players:GetPlayers() do
+		local isCommander = PlayerRole.IsHuman(who)
+		team += if isCommander then 1 else 0
+		if who:GetAttribute(ComebackRules.Attribute) == nil then
+			continue
+		elseif isCommander then
+			table.insert(commanders, who)
+		else
+			kaiju = who
+		end
+	end
+	local function levelOf(who: Player): number
+		return tonumber(who:GetAttribute(ComebackRules.Attribute)) or 0
+	end
+	local function healthOf(who: Player): number
+		return math.round((ComebackRules.KaijuHealth(levelOf(who)) - 1) * 100)
+	end
+	local line: string?
+	if own and PlayerRole.IsKaiju(player) then
+		line = `You have {healthOf(player)}% more health this time!`
+	elseif own then
+		line = `You start with {ComebackRules.Points(own, team)} more points this time!`
+	elseif kaiju then
+		line = `{kaiju.DisplayName} has {healthOf(kaiju)}% more health this time!`
+	elseif #commanders == 1 then
+		local points = ComebackRules.Points(levelOf(commanders[1]), team)
+		line = `{commanders[1].DisplayName} starts with {points} more points this time!`
+	elseif #commanders > 1 then
+		line = "The commanders start with more points this time!"
+	else
+		return {}
+	end
+	return {
+		{
+			title = "COMEBACK!",
+			line = line,
+			icon = "Star",
+			accent = C.Yellow,
+			seconds = PAIR_SECONDS,
+		},
+	}
+end
+
 function TwistController.Start(roundController: any)
 	local shown = nil :: Card?
 	local run = 0
@@ -211,14 +260,17 @@ function TwistController.Start(roundController: any)
 		clear()
 		local mine = run
 		local twists = RoundTwist.InPlay()
-		if #twists == 0 then
-			return
-		end
 		task.wait(AFTER_SECONDS)
 		if not waitForStage(mine) or PlayerRole.IsSpectator(player) then
 			return
 		end
-		stampAll(mine, stampsOf(twists))
+		local stamps = if #twists > 0 then stampsOf(twists) else {}
+		for _, stamp in comebackStamps() do
+			table.insert(stamps, stamp)
+		end
+		if #stamps > 0 then
+			stampAll(mine, stamps)
+		end
 	end
 	-- For everybody who is in it, or is watching.
 	local function sayLastMinute()

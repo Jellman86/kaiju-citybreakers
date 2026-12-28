@@ -1368,7 +1368,8 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **The goal card** says SMASH THE OUTPOST! once a kaiju that has smashed nothing this round is within `290` studs of it, and goes on to the town after the first smash.
 - **The ground** under it is filled up to one level and nowhere dug away, as the land drawn from far off lies only `2` studs lower.
 - **Hypothesis:** a new kaiju breaks its first building within ten seconds of leaving the lair, and is less likely to give up on the way to the town. Measure: seconds from leaving the lair to the first smash, from a recording. The server's log has the time from getting control (`[H1] first_structure_hit`). If it is over ten for half of the new players, or they walk past it, it stands in the wrong place or does not look like something to smash.
-- **Known gap:** a kaiju that is not new starts in the middle of its lair and faces a city of the round, which may be another way out. It then sees no outpost.
+- **Closed the same day:** a kaiju that was not new started in the middle of its lair and faced a city of the round, and saw no outpost. See "What the fourth critic found".
+
 ## 2026-12-28 — Three critics, one mark, and what was done about it
 
 - **Basis:** three separate critics in one night (two Claude Opus, one Claude Fable), none of whom was told what the others had said. Each read the rules and looked at pictures. The second and the third both gave **7.5 out of 10**; the first of the week had given 6.5. This is expert opinion from readers, not a playtest: **n = 0 players**.
@@ -1403,3 +1404,29 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **The other faults like the helicopter,** found with the same measure: the hum under the domes and the bubbles in the reef. Both have other recordings now.
 - **Hypothesis:** a player can say what is near them without looking. Measure: ask a tester on an iPad, with their back to it, whether a helicopter is there; and note who turns the sound off or down, and when.
 - **Open:** the one Sound switch (100, 50 or 0%) is for everything. Whether music wants a switch of its own is the owner's to say.
+
+## 2026-12-28 — What the fourth critic found, and playing the kaiju
+
+- **Basis:** the owner, after playing version 36 with family: the kaiju is too weak, and "playing as them was not as rewarding as playing as the commanders"; and the submarine's missiles did little, so make them torpedoes "that blast and push everything away including the kaiju". A fresh critic (Claude Fable) then gave **7 out of 10**, and said much the same about the kaiju. Both are opinion. **n = 0 players on what follows**, and every number is provisional.
+- **Decision, torpedoes (`AirstrikeRules.Volley.Submarine`):** three, `1.4` seconds apart, each marked `1.25` seconds before it lands. Each throws whatever is within `105` studs (`ShoveRules`). The first two push the kaiju, the last one takes it off its feet. The submarine keeps `215` studs above the sea floor, so it is seen from inside a dome.
+- **Decision, hitting back (`AirstrikeRules.Bat`):** a blow in the last `0.8` seconds before a torpedo, a bomb or a rock lands, facing it, knocks it away. Two torpedoes back at the submarine sink it, and the next strike waits `60` seconds. The computer's kaiju tries it with `30%` of them. Played in Studio by hand: three of three came back with a press every `0.7` seconds, which may be too easy.
+- **Decision, a strike is `5%` of the kaiju's health (`AirstrikeRules.Worth`),** never less than it was. It was meant to be a twentieth and had fallen to a thirtieth when the kaiju grew.
+- **Decision, a bomb is why you climb (`ClimbRules`):** `4` seconds on its back sets one, it goes off `2.4` seconds later for `3%`, and whoever is still on is blown off with it. Shots from there count `1.5` times, not twice.
+- **Decision, one clock for everything that stops the kaiju (`WeakSpotContract.SteadySeconds = 7`).** A spot, a mine, a ram, a bomb and a strike in a row kept a player from doing anything for up to `20` seconds.
+- **Decision, a chain pays as you go (`Config.Rampage`):** `5`, `9` and `15` energy for its steps and `1%`, `2%` and `4%` of the health back. Feats pay too: a thing knocked back `12` energy, a submarine `25` and `5%` health, a climber shaken off `15` and `2%`. The third evolution costs `320`, not `380`, and the rest after one is `40` seconds, not `60`.
+- **Decision, every player's kaiju wakes facing the outpost,** and its five buildings pay `7` each, `35` of the `140`. In one run in Studio the first wall fell `10` seconds after the first step, and `12` seconds after it the ring stood at `40`.
+- **Decision, a twentieth is told (`TollRules`):** `-2%`, `-3%`, `-5%`, counted up over the kaiju's head while hits follow each other within `4` seconds.
+- **Decision, a handicap that is said out loud (`ComebackRules`):** two lost rounds in a row to other players give `15%` more health or `250` points (`120` each in a team), three or more give twice that, and a win ends it. Only between players.
+- **Decision, Brontide `1.1` and Maelgrim `1.16`** of the usual health, from `1` and `1.08`. In `tools/balance/rounds_versus.luau` (paper rounds, seeded) the kaiju wins:
+
+  | | one commander | two | four |
+  | --- | --- | --- | --- |
+  | Brontide before, after | `54%`, `59%` | `34%`, `51%` | `42%`, `49%` |
+  | Maelgrim before, after | `63%`, `69%` | `53%`, `56%` | `45%`, `45%` |
+  | Tecton | `74%` | `69%` | `59%` |
+  | Perigon | `83%` | `72%` | `68%` |
+
+  The lab knows nothing of healing by chains, of hitting back or of the bomb, so the real kaiju is stronger than this.
+- **A fault that made the kaiju feel light:** its hips are `33` studs up, so Roblox called it landed until it was `32` studs off the ground, and every throw and leap was cut off after `0.3` seconds. The same throw went `26` studs before and `97` after.
+- **Hypotheses, and how to tell.** The kaiju is as much fun as the commander: ask both sides which they want to play next, and count SWAP SIDES. A torpedo is remembered: whether a child tells somebody about it. The bomb is worth the climb: how many climbs end in a bang. If the kaiju wins over `65%` of rounds between people once there are `20`, take the healing by chains down first.
+- **Not done:** progress kept between visits (the owner has to want it), and a run watched with children.

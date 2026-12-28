@@ -11,8 +11,15 @@ LeapRules.Gravity = 196.2
 LeapRules.CrouchSeconds = 0.1
 -- On its feet again for this long before the next one.
 LeapRules.RestSeconds = 0.35
--- Its feet leave the ground within this time, or it never went up: it is jammed.
+-- It is going up by the end of this time, or it never will: it is jammed.
 LeapRules.LiftSeconds = 0.3
+-- A body this size stands on something, as Roblox sees it, until its feet are thirty studs
+-- up. So whether it is down again goes by its height and its speed as well: this near to
+-- where it began, and no longer going up.
+LeapRules.DownWithin = 3
+LeapRules.RisingSpeed = 8
+-- With ground under it for this long, it is down, whatever else is true.
+LeapRules.MostSeconds = 1.6
 -- Coming down slower than this is a step off a kerb.
 LeapRules.LandingSpeed = 55
 
@@ -31,6 +38,27 @@ export type Ask = {
 
 function LeapRules.CanLeap(ask: Ask): boolean
 	return ask.grounded and not ask.busy and ask.rested >= LeapRules.RestSeconds
+end
+
+export type Flight = {
+	-- What Roblox says of its feet, and whether its legs are at work again.
+	grounded: boolean,
+	walking: boolean,
+	elapsed: number,
+	-- Above where it began, and how fast it is going up.
+	rise: number,
+	climb: number,
+}
+
+-- Whether one that has not cleared the ground yet is back on it, or never left.
+function LeapRules.IsDown(flight: Flight): boolean
+	if not flight.grounded or flight.elapsed < LeapRules.LiftSeconds then
+		return false
+	elseif flight.elapsed >= LeapRules.MostSeconds then
+		return true
+	end
+	return flight.climb < LeapRules.RisingSpeed
+		and (flight.walking or flight.rise <= LeapRules.DownWithin)
 end
 
 -- About twice as high on the moon, where three times would never come down.

@@ -118,7 +118,7 @@ for _, weapon in WeaponContract.Order do
 	end
 end
 for _, kind in { "Bombers", "Submarine", "Warship" } do
-	local all, seconds = Figures.Strike(kind)
+	local all, seconds = Figures.Strike(kind, 18000)
 	row(
 		"%-16s cost %3d  %4d if all of it lands, every %d s: %.1f a second",
 		kind,

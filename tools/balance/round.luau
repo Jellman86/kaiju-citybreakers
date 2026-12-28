@@ -1171,7 +1171,8 @@ function Round.Run(side: Side, random: any): Outcome
 						if side.region == "deep"
 							then "Submarine"
 							elseif side.region == "moon" then "Warship"
-							else "Bombers"
+							else "Bombers",
+						whole
 					)
 					if random:NextNumber() < 0.35 + 0.5 * commander.skill then
 						hurt(worth * 0.45, "strikes", index)

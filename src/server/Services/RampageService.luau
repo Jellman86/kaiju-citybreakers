@@ -35,6 +35,7 @@ local CALM: RampageRules.Tuning = Config.Rampage
 local TEMPERED = RampageRules.Tempered(CALM, Config.Rampage.Temper)
 local GOALS = Config.Rampage.Challenge
 local TROPHY = Config.Rampage.Trophy
+local FEATS = Config.Rampage.Feats
 local RULES: ChallengeRules.Tuning = GOALS :: any
 
 local STEP_SECONDS = 0.2
@@ -138,16 +139,18 @@ function RampageService:_left(): number
 	return RampageRules.Allowance(CALM, EconomyContract.EvolutionThresholds, level) - self._paid
 end
 
-function RampageService:_pay(amount: number)
-	if amount > 0 then
-		-- First, as this may be what makes the computer's kaiju evolve.
-		self._paid += amount
-		self._links.economyService:AwardBioEnergy(
-			self._links.kaijuService:GetKaijuPlayer(),
-			amount,
-			"Food"
-		)
+-- Returns what the kaiju got out of it: half, while it rests after evolving.
+function RampageService:_pay(amount: number): number
+	if amount <= 0 then
+		return 0
 	end
+	-- First, as this may be what makes the computer's kaiju evolve.
+	self._paid += amount
+	return self._links.economyService:AwardBioEnergy(
+		self._links.kaijuService:GetKaijuPlayer(),
+		amount,
+		"Food"
+	)
 end
 
 function RampageService:_setRage(isRaging: boolean)
@@ -187,8 +190,11 @@ function RampageService:_hit(weight: number?)
 	self._chain = chain
 	if step then
 		local pay = RampageRules.StepPay(tuning, step, self:_left())
-		set(self._links.kaijuService:GetKaijuPlayer(), CHAIN.Paid, pay * RoundTwist.EnergyTimes())
-		self:_pay(pay)
+		local player: Player? = self._links.kaijuService:GetKaijuPlayer()
+		set(player, CHAIN.Paid, math.floor(self:_pay(pay) + 0.5))
+		if player then
+			self._links.kaijuService:HealKaiju(tuning.StepHeal[step] or 0)
+		end
 		if step == #tuning.Steps then
 			self:_setRage(true)
 		end
@@ -296,15 +302,44 @@ function RampageService:NoteCommander(victim: Player, character: Model, backFor:
 		self._links.kaijuService:HealKaiju(TROPHY.HealShare)
 		self._links.combatService:Recharge(kaiju)
 	end
-	local paid = if isWorthIt then TROPHY.Energy * RoundTwist.EnergyTimes() else 0
-	set(kaiju, RampageRules.Trophy.Name, victim.DisplayName)
-	set(kaiju, RampageRules.Trophy.Paid, paid)
-	self._trophies += 1
-	set(kaiju, RampageRules.Trophy.Count, self._trophies)
+	local gained = if isWorthIt
+		then self._links.economyService:AwardBioEnergy(kaiju, TROPHY.Energy, "Food")
+		else RampageRules.TooSoon
+	self:_shout(kaiju, "", victim.DisplayName, gained)
 	if isWorthIt then
 		self:_hit(TROPHY.ChainHits)
-		self._links.economyService:AwardBioEnergy(kaiju, TROPHY.Energy, "Fight")
 	end
+end
+
+function RampageService:_shout(kaiju: Player, feat: string, name: string, energy: number)
+	set(kaiju, RampageRules.Trophy.Feat, feat)
+	set(kaiju, RampageRules.Trophy.Name, name)
+	set(kaiju, RampageRules.Trophy.Paid, math.floor(energy + 0.5))
+	self._trophies += 1
+	set(kaiju, RampageRules.Trophy.Count, self._trophies)
+end
+
+-- It has hit back at something. Nothing for the computer's kaiju but the chain. It counts as
+-- food, even for one that has never evolved: nobody can do this by standing still.
+function RampageService:NoteFeat(feat: RampageRules.Feat)
+	if not self:_isOn() then
+		return
+	end
+	local worth = FEATS[feat]
+	local kaiju: Player? = self._links.kaijuService:GetKaijuPlayer()
+	if kaiju then
+		if worth.HealShare > 0 then
+			self._links.kaijuService:HealKaiju(worth.HealShare)
+			self._links.combatService:Recharge(kaiju)
+		end
+		self:_shout(
+			kaiju,
+			feat,
+			"",
+			self._links.economyService:AwardBioEnergy(kaiju, worth.Energy, "Food")
+		)
+	end
+	self:_hit(worth.ChainHits)
 end
 
 function RampageService:NoteWild()

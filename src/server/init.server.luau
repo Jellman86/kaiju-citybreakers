@@ -21,6 +21,7 @@ local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local CityCoreService = require(script.Services.CityCoreService)
 local CityHelpService = require(script.Services.CityHelpService)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local ComebackRules = require(ReplicatedStorage.Shared.ComebackRules)
 local ClimbService = require(script.Services.ClimbService)
 local CombatService = require(script.Services.CombatService)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -314,6 +315,26 @@ local soloNotice: string? = nil
 -- Two or more commanders against the computer's kaiju (TeamTuning), or nobody.
 local team: { Player } = {}
 local teamLevel = TeamTuning.First
+
+-- Whoever keeps losing to the others starts stronger (ComebackRules). Returns what the health
+-- of the kaiju is multiplied by.
+local function giveComebacks(kaijuPlayer: Player?, defenders: { Player }): number
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute(ComebackRules.Attribute, nil)
+	end
+	if not kaijuPlayer or #defenders == 0 then
+		return 1
+	end
+	local function levelOf(player: Player): number
+		local level = ComebackRules.Level(roundService:LostInARow(player))
+		player:SetAttribute(ComebackRules.Attribute, if level > 0 then level else nil)
+		return level
+	end
+	for _, defender in defenders do
+		economyService:AddHeadStart(defender, ComebackRules.Points(levelOf(defender), #defenders))
+	end
+	return ComebackRules.KaijuHealth(levelOf(kaijuPlayer))
+end
 local activeSince = 0
 
 local function kaijuDamageMultiplier(): number
@@ -572,12 +593,16 @@ local function floorKaiju(body: Model, backwards: boolean): boolean
 	if aiKaijuService then
 		aiKaijuService:Floor(WeakSpotContract.FallSeconds)
 	end
+	task.delay(WeakSpotContract.FallSeconds + 0.1, function()
+		combatService:GetUp(body)
+	end)
 	return true
 end
 local weakSpotService = WeakSpotService.new(weakSpotRemote, function(player, body, spotId)
-	kaijuService:Stagger()
 	if floorKaiju(body, spotId == "chest") then
 		roundService:RecordFeat(player, "Floored")
+	elseif kaijuService:TryStop(WeakSpotContract.StaggerSeconds) then
+		kaijuService:Stagger()
 	end
 	economyService:AwardPoints(player, WeakSpotContract.BreakPoints)
 	if aiKaijuService then
@@ -653,22 +678,43 @@ local airstrikeService = AirstrikeService.new(
 		end
 		provokePack(player)
 	end,
-	function(velocity)
+	function(velocity, isHard)
 		local character = KaijuLocator.Character()
 		if not character then
 			return
 		end
 		local flight = LeapRules.ThrownFor(velocity, workspace.Gravity)
-		kaijuService:Stagger(flight + LeapRules.DazedSeconds)
+		if isHard then
+			local dazed = flight + LeapRules.DazedSeconds
+			if not kaijuService:TryStop(dazed) then
+				return
+			end
+			kaijuService:Stagger(dazed)
+			-- Whatever it comes down on is flat, and it is fed for that.
+			task.delay(flight + 0.05, function()
+				if KaijuLocator.Character() == character then
+					combatService:CrashLand(character)
+				end
+			end)
+		end
 		-- A player's own device moves their kaiju, and every other shows it flailing.
 		character:SetAttribute(LeapRules.ThrownAttribute, velocity)
-		aiKaijuService:Throw(velocity, flight)
+		aiKaijuService:Throw(velocity, flight, isHard)
 		combatService:ShowThrown(character, flight)
 		task.delay(flight + 1, function()
 			if character:GetAttribute(LeapRules.ThrownAttribute) == velocity then
 				character:SetAttribute(LeapRules.ThrownAttribute, nil)
 			end
 		end)
+	end,
+	function(position)
+		combatService:PushAway(position, "Torpedo", true)
+	end,
+	function(feat)
+		rampageService:NoteFeat(feat)
+	end,
+	function(from)
+		aiKaijuService:SwatAt(from)
 	end
 )
 combatService:SetAirstrikeService(airstrikeService)
@@ -867,12 +913,27 @@ combatService:SetTauntService(tauntService)
 grabService = GrabService.new(grabWriggleRemote, roundService, combatService, enemyService)
 combatService:SetGrabService(grabService)
 aiKaijuService:SetGrabService(grabService)
-climbService = ClimbService.new(climbRemote, roundService, combatService)
-local flightService = FlightService.new(flightRemote, climbService)
 local function staggerKaiju(seconds: number)
-	kaijuService:Stagger(seconds)
-	aiKaijuService:Stagger(seconds)
+	if kaijuService:TryStop(seconds) then
+		kaijuService:Stagger(seconds)
+		aiKaijuService:Stagger(seconds)
+	end
 end
+climbService = ClimbService.new(climbRemote, roundService, combatService, {
+	getKaijuDamageMultiplier = kaijuDamageMultiplier,
+	stagger = staggerKaiju,
+	onBomb = function(player, damage)
+		roundService:RecordKaijuDamage(player, damage)
+		economyService:AwardPoints(player, ClimbRules.BombPoints)
+		freeWithDamage(player, damage)
+		provokePack(player)
+		aiKaijuService:RecordPlayerDamage(player, damage, "Blaster")
+	end,
+	onShaken = function()
+		rampageService:NoteFeat("Shaken")
+	end,
+})
+local flightService = FlightService.new(flightRemote, climbService)
 local mineService = MineService.new(mineRemote, {
 	trySpend = function(player, cost)
 		return economyService:TrySpend(player, cost)
@@ -1073,7 +1134,9 @@ roundService:SetHooks({
 						help and not (GameMode.IsRuin() and #defenders == 1)
 					then help.KaijuHealth
 					else 1
-			) * RoundTwist.KaijuHealth()
+			)
+				* RoundTwist.KaijuHealth()
+				* giveComebacks(kaijuPlayer, defenders)
 		)
 		sendLairAhead()
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
@@ -1094,7 +1157,7 @@ roundService:SetHooks({
 			wakesAt = worldService:PlaceKaijuSpawn(
 				kaijuService:GetRoundKind().lair,
 				cityCoreService:GetActiveCityIds(),
-				kaijuPlayer ~= nil and not roundService:HasPlayed(kaijuPlayer)
+				kaijuPlayer ~= nil
 			)
 		end
 		-- Again: it may be another kaiju by now, and what was sent is not kept for ever.
@@ -1118,7 +1181,8 @@ roundService:SetHooks({
 				kaijuService:GetStartingKaijuHealth(),
 				kaijuService:GetRoundKind(),
 				if soloPlayer then SoloTuning.HeadStart(level) else 0,
-				if soloPlayer then SoloTuning.RaidSeconds(level) else 0
+				if soloPlayer then SoloTuning.RaidSeconds(level) else 0,
+				soloPlayer ~= nil and SoloTuning.IsGentle(level)
 			)
 		end
 		economyService:DealEvolutions(kaijuService:GetRoundKind().leaps == true)

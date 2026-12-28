@@ -385,6 +385,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	end
 	local tier = numberOn(mine, shop.Tier, 1)
 	local kaiju = KaijuLocator.Character()
+	local humanoid = if kaiju then kaiju:FindFirstChildOfClass("Humanoid") else nil
 	local state: GuideRules.CommanderState = {
 		input = inputKind(),
 		mode = mode,
@@ -426,6 +427,12 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		youngDistance = youngDistance,
 		isYoung = isYoung,
 		retreat = if kaiju then kaiju:GetAttribute(RetreatRules.Attribute) :: string? else nil,
+		isHealing = humanoid ~= nil and KaijuRest.IsWorthChasing(
+			(kaiju :: Model):GetAttribute(KaijuRest.Attribute),
+			humanoid.Health,
+			humanoid.MaxHealth,
+			current == "chase"
+		),
 		kaijuDistance = if report then flatDistance(report.position, root.Position) else nil,
 		wild = wildFrom(root.Position, false),
 		treasure = treasureFrom(root.Position, false),
@@ -465,10 +472,9 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	-- the kaiju everything is reached through one of those gaps.
 	local wayOut: Vector3? = nil
 	local lair = WorldPlan.LairAt(root.Position)
-	local isNew = FirstRoundStage.Get() ~= nil
-		and numberOn(player, EconomyContract.PlayerAttribute.EvolutionLevel, 0) == 0
-	if lair and isNew then
-		-- Somebody new is looking for a town, so what counts is the whole of the way there.
+	local hasNotEvolved = numberOn(player, EconomyContract.PlayerAttribute.EvolutionLevel, 0) == 0
+	if lair and hasNotEvolved then
+		-- It cannot do much to a city yet, so what counts is the whole of the way to a town.
 		local way = WorldPlan.QuickestWayOut(lair, root.Position, root.CFrame.LookVector)
 		wayOut = if way then way.gap else nil
 	elseif lair then

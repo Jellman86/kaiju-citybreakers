@@ -53,6 +53,12 @@ local KAIJU = {
 		other = "%NAME% FINISHED IT WITH A MINE!",
 		nobody = "A MINE FINISHED IT!",
 	},
+	-- Stuck to its back by somebody who climbed up there.
+	Bomb = {
+		you = "YOU FINISHED IT WITH A BOMB ON ITS BACK!",
+		other = "%NAME% FINISHED IT WITH A BOMB ON ITS BACK!",
+		nobody = "A BOMB ON ITS BACK FINISHED IT!",
+	},
 	Ram = {
 		you = "YOU FINISHED IT WITH A RAM!",
 		other = "%NAME% FINISHED IT WITH A RAM!",

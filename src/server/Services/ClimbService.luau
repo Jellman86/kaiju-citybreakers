@@ -14,6 +14,7 @@ local Flights = require(script.Parent.Parent.World.Flights)
 local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Launch = require(script.Parent.Parent.World.Launch)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
@@ -33,6 +34,17 @@ type Ride = {
 	movedAt: number,
 	shaken: boolean,
 	letGo: boolean,
+	-- They have stuck their bomb to it.
+	hasSet: boolean,
+}
+type Bomb = { kaiju: Model, player: Player, blowsAt: number }
+export type Callbacks = {
+	getKaijuDamageMultiplier: () -> number,
+	stagger: (seconds: number) -> (),
+	-- A bomb has gone off on its back.
+	onBomb: (player: Player, damage: number) -> (),
+	-- It has thrown somebody off before they had set theirs.
+	onShaken: () -> (),
 }
 
 local ATTRIBUTE = ClimbRules.Attribute
@@ -48,8 +60,15 @@ local BODY_ROOM = Vector3.new(3, 5, 3)
 local ClimbService = {}
 ClimbService.__index = ClimbService
 
-function ClimbService.new(remote: RemoteEvent, roundService: any, combatService: any)
+function ClimbService.new(
+	remote: RemoteEvent,
+	roundService: any,
+	combatService: any,
+	callbacks: Callbacks
+)
 	return setmetatable({
+		_callbacks = callbacks,
+		_bomb = nil :: Bomb?,
 		_remote = remote,
 		_roundService = roundService,
 		_combatService = combatService,
@@ -159,13 +178,76 @@ function ClimbService:_freeHold(): number?
 end
 
 function ClimbService:_count(kaiju: Model)
-	local count = 0
+	local count, setsIn = 0, math.huge
 	for _, ride in self._rides do
 		if ride.kaiju == kaiju then
 			count += 1
+			if not ride.hasSet then
+				setsIn = math.min(setsIn, ride.since + ClimbRules.SetSeconds - os.clock())
+			end
 		end
 	end
 	kaiju:SetAttribute(ATTRIBUTE.Riders, if count > 0 then count else nil)
+	kaiju:SetAttribute(
+		ATTRIBUTE.SetsAt,
+		if setsIn < math.huge and not self._bomb then workspace:GetServerTimeNow() + setsIn else nil
+	)
+end
+
+function ClimbService:_setBomb(ride: Ride, clock: number)
+	ride.hasSet = true
+	self._bomb = {
+		kaiju = ride.kaiju,
+		player = ride.player,
+		blowsAt = clock + ClimbRules.FuseSeconds,
+	}
+	ride.kaiju:SetAttribute(
+		ATTRIBUTE.BlowsAt,
+		workspace:GetServerTimeNow() + ClimbRules.FuseSeconds
+	)
+	self:_count(ride.kaiju)
+end
+
+-- Off it goes, or it is thrown away with the kaiju or the round it belonged to.
+function ClimbService:_stepBomb(clock: number)
+	local bomb = self._bomb :: Bomb?
+	if not bomb then
+		return
+	end
+	local kaiju = bomb.kaiju
+	local humanoid = kaiju:FindFirstChildOfClass("Humanoid")
+	local isFit = self._roundService:GetPhase() == "Active"
+		and kaiju:IsDescendantOf(workspace)
+		and humanoid ~= nil
+		and humanoid.Health > 0
+	if isFit and clock < bomb.blowsAt then
+		return
+	end
+	self._bomb = nil
+	kaiju:SetAttribute(ATTRIBUTE.BlowsAt, nil)
+	if not isFit or not humanoid then
+		return
+	end
+	kaiju:SetAttribute(ATTRIBUTE.Blew, workspace:GetServerTimeNow())
+	for _, ride in table.clone(self._rides) do
+		if ride.kaiju == kaiju then
+			self:_letGo(ride, "Shaken")
+		end
+	end
+	local damage = LastBlow.Strike(
+		humanoid,
+		humanoid.MaxHealth
+			* ClimbRules.BombShare
+			* math.min(1, self._callbacks.getKaijuDamageMultiplier()),
+		"Bomb",
+		bomb.player
+	)
+	if humanoid.Health > 0 then
+		self._callbacks.stagger(ClimbRules.BombStagger)
+	end
+	if bomb.player.Parent == Players then
+		self._callbacks.onBomb(bomb.player, damage)
+	end
 end
 
 function ClimbService:_back(): (Model?, BasePart?)
@@ -288,6 +370,7 @@ function ClimbService:_grab(player: Player, kaiju: Model, spot: BasePart, more: 
 		movedAt = -math.huge,
 		shaken = false,
 		letGo = false,
+		hasSet = false,
 	}
 	self._rides[player] = ride
 	character:SetAttribute(ATTRIBUTE.Hold, hold)
@@ -314,7 +397,11 @@ function ClimbService:_letGo(ride: Ride, how: ClimbRules.End)
 	if ride.kaiju.Parent then
 		self:_count(ride.kaiju)
 	end
-	player:SetAttribute(ATTRIBUTE.RestsUntil, workspace:GetServerTimeNow() + ClimbRules.RestSeconds)
+	player:SetAttribute(
+		ATTRIBUTE.RestsUntil,
+		workspace:GetServerTimeNow()
+			+ (if ride.hasSet then ClimbRules.BombRestSeconds else ClimbRules.RestSeconds)
+	)
 	self._roundService:RecordFeat(player, "Ridden", os.clock() - ride.since)
 	if not root:IsDescendantOf(workspace) then
 		return
@@ -373,7 +460,11 @@ function ClimbService:_step(clock: number)
 		})
 		if ends then
 			self:_letGo(ride, ends)
-		elseif clock - ride.movedAt >= MOVE_SECONDS then
+			continue
+		elseif not ride.hasSet and ClimbRules.HasSet(clock - ride.since, self._bomb ~= nil) then
+			self:_setBomb(ride, clock)
+		end
+		if clock - ride.movedAt >= MOVE_SECONDS then
 			ride.movedAt = clock
 			ride.root.CFrame = CFrame.new(
 				(ride.spot.CFrame * ClimbRules.Place(ride.hold, ride.spot.Size)).Position
@@ -434,10 +525,19 @@ end
 
 -- Something shook its whole body. Whoever is on it goes flying.
 function ClimbService:Shake(kaiju: Model)
+	local isInTime = false
 	for _, ride in self._rides do
-		if ride.kaiju == kaiju and os.clock() - ride.since >= ClimbRules.SettleSeconds then
+		if
+			ride.kaiju == kaiju
+			and not ride.shaken
+			and os.clock() - ride.since >= ClimbRules.SettleSeconds
+		then
 			ride.shaken = true
+			isInTime = isInTime or not ride.hasSet
 		end
+	end
+	if isInTime then
+		self._callbacks.onShaken()
 	end
 end
 
@@ -457,6 +557,11 @@ function ClimbService:Clear()
 		self:_letGo(ride, "Over")
 	end
 	self._shakesAt = math.huge
+	local bomb = self._bomb :: Bomb?
+	if bomb then
+		self._bomb = nil
+		bomb.kaiju:SetAttribute(ATTRIBUTE.BlowsAt, nil)
+	end
 end
 
 function ClimbService:Start()
@@ -499,6 +604,7 @@ function ClimbService:Start()
 				self:_step(clock)
 				self:_stepAi(clock)
 			end
+			self:_stepBomb(clock)
 		end)
 	)
 end

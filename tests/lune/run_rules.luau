@@ -306,5 +306,22 @@ test("the names of the rounds are short enough for the card", function()
 	end
 end)
 
+test("whoever keeps losing to somebody else is known, whichever side they were on", function()
+	local book = Book.new()
+	for _, id in { ANN, BO } do
+		book:Join(id)
+	end
+	finish(book, { [ANN] = "Kaiju", [BO] = "Commander" }, "Kaiju")
+	finish(book, { [ANN] = "Commander", [BO] = "Kaiju" }, "Commander", false)
+	assert(book:LostInARow(BO) == 2 and book:LostInARow(ANN) == 0)
+	-- Together against the computer they lose nothing to each other.
+	finish(book, { [ANN] = "Commander", [BO] = "Commander" }, "Kaiju")
+	assert(book:LostInARow(BO) == 2 and book:LostInARow(ANN) == 0)
+	finish(book, { [ANN] = "Kaiju", [BO] = "Commander" }, "Commander")
+	assert(book:LostInARow(BO) == 0 and book:LostInARow(ANN) == 1)
+	book:Leave(ANN)
+	assert(book:LostInARow(ANN) == 0)
+end)
+
 print(`run_rules: {passed} passed, {failed} failed`)
 process.exit(if failed > 0 then 1 else 0)

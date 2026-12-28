@@ -50,6 +50,17 @@ BlowRules.Slam = table.freeze({
 	FlierShare = 0.34,
 })
 
+-- It has been thrown, and this is where it comes down: what stands there is crushed, and that
+-- is food like any other.
+BlowRules.Crash = table.freeze({
+	radius = 62,
+	damage = 15,
+	turretDamage = 70,
+	vehicleDamage = 70,
+	humanDamage = 20,
+	structures = 6,
+})
+
 BlowRules.Ram = table.freeze({
 	-- From its middle, at the size that Config measures by: ahead of it and to either side.
 	Ahead = 20,

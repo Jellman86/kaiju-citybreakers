@@ -304,12 +304,12 @@ test("two guns stand in front of every power station, off the road", function()
 	end
 end)
 
-test("somebody new to the kaiju wakes on the quickest way to a town", function()
+test("a player's kaiju wakes on the quickest way to a town", function()
 	local AT_MOST = { StormPeak = 1100, Quarry = 1250, Rift = 1800, GreatCrater = 1050 }
 	for id, lair in WorldPlan.Lairs do
 		local ways = WorldPlan.WaysOut(lair)
 		assert(#ways == #WorldPlan.CitiesOf(lair.region), `{id}: {#ways} ways out`)
-		local at, ahead = WorldPlan.NewKaijuSpawn(id)
+		local at, ahead = WorldPlan.PlayerKaijuSpawn(id)
 		local way = WorldPlan.QuickestWayOut(lair, at, ahead)
 		assert(
 			way and ahead:Dot(((way.gap - at) * Vector3.new(1, 0, 1)).Unit) > 0.98,
@@ -360,7 +360,7 @@ test("every lair has an outpost on the way to the nearest town, a short walk awa
 		local outpost = WorldPlan.Outposts[id]
 		assert(outpost and outpost.region == lair.region, `{id} has none on its map`)
 		found += 1
-		local at, ahead = WorldPlan.NewKaijuSpawn(id)
+		local at, ahead = WorldPlan.PlayerKaijuSpawn(id)
 		local walk = flat(outpost.center, at)
 		assert(walk >= 300 and walk <= 450, `{id}: {walk} from where the kaiju starts`)
 		local right = Vector3.new(-ahead.Z, 0, ahead.X)
@@ -470,7 +470,7 @@ test("the yard of an outpost is filled up, never dug, and can be walked onto", f
 	end
 end)
 
-test("an outpost goes down in one or two smashes and is a small meal", function()
+test("an outpost goes down in one or two smashes and is a good first bite", function()
 	local fs = require("@lune/fs")
 	local thresholds = string.match(
 		fs.readFile("src/shared/EconomyContract.luau"),
@@ -501,7 +501,8 @@ test("an outpost goes down in one or two smashes and is a small meal", function(
 				else 0
 		end
 		print(`        {id}: {pays} of {first}`)
-		assert(pays <= first * 0.13, `{id}: {pays} of {first}`)
+		-- Enough to see the ring fill, and a town still has to come down.
+		assert(pays >= first * 0.2 and pays <= first * 0.3, `{id}: {pays} of {first}`)
 		assert(topples >= 1, `{id}: nothing in it topples`)
 	end
 	for _, group in { plan.cities, plan.towns } do

@@ -79,7 +79,7 @@ local TOO_SOON_REST_SECONDS = 25
 local TOWN_MARGIN = 60
 local LAST_SECONDS = 60
 -- Nearly whole, it is not worth leaving a city for.
-local WORTH_CHASING, REST_NOTICE_SECONDS = 0.8, 45
+local REST_NOTICE_SECONDS = 45
 local LOCK_LOOK_SECONDS = 0.15
 local CALLED_OUT_RADIUS = 16
 -- Between two warnings of a vehicle that means to ram this player's kaiju.
@@ -539,11 +539,18 @@ function KaijuIntelController:_watchGrowth(snapshot: any)
 	self._wasYoung = isYoung
 end
 
+local function canEvolve(): boolean
+	local pending = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
+	return type(pending) == "string" and pending ~= ""
+end
+
 -- Too weak for a city. If it can evolve already, that is all there is to do about it.
 function KaijuIntelController:_sayTooWeak(words: string)
-	local pending = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionChoicesPending)
-	local canEvolve = type(pending) == "string" and pending ~= ""
-	self:_say(if canEvolve then "EVOLVE FIRST! THEN SMASH THIS CITY" else words, AMBER, RANK.Urgent)
+	self:_say(
+		if canEvolve() then "EVOLVE FIRST! THEN SMASH THIS CITY" else words,
+		AMBER,
+		RANK.Urgent
+	)
 end
 
 -- A kaiju that has walked into a city it cannot do much to yet.
@@ -647,12 +654,16 @@ end
 -- hit stops the worst of it (KaijuRest).
 function KaijuIntelController:_watchRest()
 	local character = self._body
-	local heals = character ~= nil and character:GetAttribute(KaijuRest.Attribute) == "Fast"
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if
-		not heals
+		not character
 		or not humanoid
-		or humanoid.Health > humanoid.MaxHealth * WORTH_CHASING
+		or not KaijuRest.IsWorthChasing(
+			character:GetAttribute(KaijuRest.Attribute),
+			humanoid.Health,
+			humanoid.MaxHealth,
+			false
+		)
 		or os.clock() < self._toldOfRestUntil
 		-- Said over another line it would not be seen, and not be said again.
 		or os.clock() < self._noticeUntil
@@ -755,7 +766,8 @@ function KaijuIntelController:_watchStart(snapshot: any)
 		if isRuin then
 			return false
 		elseif isKaiju then
-			return not self._wasYoung
+			-- Nor for one that has smashed its town while this was waiting: the card says EVOLVE.
+			return not self._wasYoung or canEvolve()
 		end
 		-- There is another line for a station that has fallen already, and for a kaiju that
 		-- has evolved while somebody new was still busy with their first treasure.
@@ -891,7 +903,7 @@ function KaijuIntelController:ClimbTip(): boolean
 	if self._isOpening or os.clock() < self._noticeUntil then
 		return false
 	end
-	self:_say("FLY UP BEHIND IT AND GRAB HOLD OF ITS BACK!", GREEN, RANK.Teammate)
+	self:_say("FLY UP BEHIND IT AND STICK A BOMB ON ITS BACK!", GREEN, RANK.Teammate)
 	return true
 end
 

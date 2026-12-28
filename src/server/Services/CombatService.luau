@@ -615,6 +615,7 @@ function CombatService:Recharge(player: Player)
 		),
 		now
 	)
+	player:SetAttribute(RampageRules.ReadyAttribute, workspace:GetServerTimeNow())
 end
 
 function CombatService:_consumeRateToken(player: Player): boolean
@@ -1489,6 +1490,13 @@ function CombatService:_isBeaming(player: Player, now: number): boolean
 	return session ~= nil and now >= session.firesAt and now < session.endsAt
 end
 
+-- A fist that meets a torpedo sends it back where it came from.
+function CombatService:_hitBack(rootPart: BasePart, forward: Vector3)
+	if self._airstrikeService then
+		self._airstrikeService:Swat(rootPart.Position, 0, forward)
+	end
+end
+
 function CombatService:_performBasicAttack(
 	player: Player,
 	sequence: number,
@@ -1540,6 +1548,7 @@ function CombatService:_performBasicAttack(
 		nextUse(state.lastBasicAttack, Config.Combat.BasicAttackCooldownSeconds, now)
 
 	local forward = levelAim(rootPart, requestedDirection)
+	self:_hitBack(rootPart, forward)
 	local chain, blow = BlowRules.Next(state.chain, now, BlowRules.ChainGrace)
 	state.chain = chain
 	local hitCount, struckAt = self:_landSmash(
@@ -2175,8 +2184,28 @@ function CombatService:_shove(character: Model, power: string, center: Vector3)
 	if power ~= "Whirlpool" then
 		self:_shakes(character)
 	end
-	self._turretService:SwatMissiles(center, ShoveRules.Radius(power))
+	self:_swat(center, ShoveRules.Radius(power))
 	self:_shakesGround(center, ShoveRules.Radius(power) * MineRules.ShakeShare)
+	self:PushAway(center, power, false)
+	self:_tell(Players:GetPlayerFromCharacter(character), {
+		abilityId = "shove",
+		hitCount = 0,
+		effectOrigin = center,
+		weapon = power,
+	})
+end
+
+-- What is on its way in goes off in the air: missiles, and what a strike has let go.
+function CombatService:_swat(center: Vector3, radius: number)
+	self._turretService:SwatMissiles(center, radius)
+	if self._airstrikeService then
+		self._airstrikeService:Swat(center, radius)
+	end
+end
+
+-- Moves everything that is not bolted down. `isOwn` is one of the commanders' own torpedoes,
+-- which nobody has to thank the kaiju for.
+function CombatService:PushAway(center: Vector3, power: string, isOwn: boolean)
 	for _, target in self._enemyService:GetTargets() do
 		local model = target.character
 		if
@@ -2217,25 +2246,16 @@ function CombatService:_shove(character: Model, power: string, center: Vector3)
 				body,
 				humanoid,
 				-- It never finishes anybody: that is for the blow to do.
-				math.min(ShoveRules.Damage, math.max(0, humanoid.Health - 1)),
+				math.min(
+					if isOwn then ShoveRules.OwnDamage else ShoveRules.Damage,
+					math.max(0, humanoid.Health - 1)
+				),
 				center,
-				"Shove"
+				"Shove",
+				nil,
+				isOwn
 			)
 		end
-	end
-	local owner = Players:GetPlayerFromCharacter(character)
-	local result = {
-		accepted = true,
-		abilityId = "shove",
-		sequence = 0,
-		hitCount = 0,
-		effectOrigin = center,
-		weapon = power,
-	}
-	if owner then
-		self:_sendResult(owner, result)
-	else
-		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
 	end
 end
 
@@ -2291,7 +2311,7 @@ function CombatService:_launchWhirlpool(
 	task.delay(combat.WhirlpoolWindupSeconds, function()
 		local burstsAt = os.clock() + combat.WhirlpoolSeconds
 		while os.clock() < burstsAt and self:_canAct(character) do
-			self._turretService:SwatMissiles(center, combat.WhirlpoolRadius)
+			self:_swat(center, combat.WhirlpoolRadius)
 			for _, target in self._enemyService:GetTargets() do
 				if
 					target.team == PlayerRole.Human
@@ -2360,7 +2380,7 @@ function CombatService:_launchLift(
 	task.delay(combat.LiftWindupSeconds, function()
 		local dropsAt = os.clock() + combat.LiftSeconds
 		while os.clock() < dropsAt and self:_canAct(character) do
-			self._turretService:SwatMissiles(center, combat.LiftRadius)
+			self:_swat(center, combat.LiftRadius)
 			for _, target in self._enemyService:GetTargets() do
 				if
 					target.team == PlayerRole.Human
@@ -3947,6 +3967,7 @@ function CombatService:AiSmash(character: Model, rootPart: BasePart, forward: Ve
 	})
 	task.delay(Config.Combat.SmashWindupSeconds + Config.Combat.SmashStrikeSeconds, function()
 		if self:_canAct(character) then
+			self:_hitBack(rootPart, forward)
 			self:_landSmash(
 				nil,
 				character,
@@ -4038,6 +4059,50 @@ function CombatService:AiShakeOff(character: Model)
 	if rootPart and rootPart:IsA("BasePart") and self:_canAct(character) then
 		self:_shove(character, "Slam", rootPart.Position - Vector3.new(0, rootPart.Size.Y, 0))
 	end
+end
+
+-- Thrown by a strike, it has come down again. What was under it is flat, the street is clear
+-- round it, and it is ready to hit back.
+function CombatService:CrashLand(character: Model)
+	local player = Players:GetPlayerFromCharacter(character)
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if not rootPart or not rootPart:IsA("BasePart") or not self:_canAct(character) then
+		return
+	end
+	local feet = feetOf(character, rootPart)
+	local hits = self:_landQuakeRing(
+		player,
+		character,
+		feet,
+		BlowRules.Crash,
+		0,
+		KaijuForm.Of(character).scale / KaijuForm.Stature,
+		{}
+	)
+	self:_tell(player, {
+		abilityId = "leapLand",
+		hitCount = hits,
+		effectOrigin = feet,
+		effectTarget = feet,
+	})
+	self:GetUp(character)
+end
+
+-- On its feet again, and angry about it: a wave of air clears the ones who stood round it,
+-- and its player has both big attacks ready.
+function CombatService:GetUp(character: Model)
+	local player = Players:GetPlayerFromCharacter(character)
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if
+		not player
+		or not rootPart
+		or not rootPart:IsA("BasePart")
+		or not self:_canAct(character)
+	then
+		return
+	end
+	self:Recharge(player)
+	self:_shove(character, "Slam", feetOf(character, rootPart))
 end
 
 -- Its own player's device throws it; the others only have to see it flail.

@@ -1,10 +1,11 @@
 --!strict
 
--- A commander flies up behind a kaiju, grabs hold of its back and hangs on. From there
--- their shots count for more, until their grip gives out or the kaiju throws them off. A
--- smash does not reach its own back: it takes something that shakes the whole body. All
--- numbers are provisional, because nobody has played with this (docs/DECISIONS.md says how
--- to tell whether it is any good).
+-- A commander flies up behind a kaiju, grabs hold of its back and hangs on. Their shots count
+-- for more from there, but what they are up there for is the bomb: if they are still on after a
+-- few seconds they have stuck one to it, and then they had better jump. So the kaiju has that
+-- long to throw them off, and gets something for it if it does. A smash does not reach its own
+-- back: it takes something that shakes the whole body. All numbers are provisional
+-- (docs/DECISIONS.md says how to tell whether it is any good).
 local ClimbRules = {}
 
 ClimbRules.RemoteName = "ClimbLetGo"
@@ -20,22 +21,36 @@ ClimbRules.Attribute = table.freeze({
 	Hold = "ClimbsAt",
 	-- On a player: the server time from which they may do it again.
 	RestsUntil = "NoClimbUntil",
-	-- On the kaiju: how many are on it.
+	-- On the kaiju: how many are on it. By the server's clock, when the first of them has the
+	-- bomb set, when the one that is set goes off, and when the last one did.
 	Riders = "Riders",
+	SetsAt = "BackBombSetsAt",
+	BlowsAt = "BackBombBlowsAt",
+	Blew = "BackBombBlew",
 })
 
 -- From the glow on its back to whoever reaches for it, and what lag may add to that.
 ClimbRules.Reach = 38
 ClimbRules.ReachSlack = 16
-ClimbRules.HoldSeconds = 8
+ClimbRules.SetSeconds = 4
+-- From there to the bang. Whoever is still on is blown off with it.
+ClimbRules.FuseSeconds = 2.4
+ClimbRules.HoldSeconds = ClimbRules.SetSeconds + ClimbRules.FuseSeconds + 0.4
 ClimbRules.RestSeconds = 12
-ClimbRules.DamageTimes = 2
+-- For whoever has set one: longer, or its back would be all there is to do.
+ClimbRules.BombRestSeconds = 22
+ClimbRules.DamageTimes = 1.5
+-- Of all its health, as for a mine or a ram.
+ClimbRules.BombShare = 0.03
+ClimbRules.BombStagger = 1.3
+ClimbRules.BombPoints = 80
 -- A blow that had begun when they got hold does not count, and neither does a press on
 -- jump that was meant for the jetpack.
 ClimbRules.SettleSeconds = 0.6
 ClimbRules.ShakeDamage = 15
--- The computer's kaiju puts up with it for this long, then roars, and then it lets fly.
-ClimbRules.AiPatience = NumberRange.new(3.5, 6)
+-- The computer's kaiju puts up with it for this long, then roars, and then it lets fly. In
+-- about one of three that is before the bomb is set.
+ClimbRules.AiPatience = NumberRange.new(3, 6)
 ClimbRules.AiWarnSeconds = 0.9
 -- They come down with a shield this long, or its feet would have them.
 ClimbRules.ShieldSeconds = 1.6
@@ -92,6 +107,17 @@ function ClimbRules.Ends(state: State): End?
 		return "LetGo"
 	end
 	return if state.heldFor >= ClimbRules.HoldSeconds then "Tired" else nil
+end
+
+-- Whether they have been on it long enough to have stuck a bomb to it. There is only room for
+-- one at a time.
+function ClimbRules.HasSet(heldFor: number, isTaken: boolean): boolean
+	return not isTaken and heldFor >= ClimbRules.SetSeconds
+end
+
+-- Where the bomb sits, in the glow's own space: above it, flat on the back.
+function ClimbRules.BombPlace(size: Vector3): CFrame
+	return CFrame.new(0, size.Y / 2 + 5, size.Z / 2 - 0.5) * CFrame.Angles(math.pi / 2, 0, 0)
 end
 
 return table.freeze(ClimbRules)

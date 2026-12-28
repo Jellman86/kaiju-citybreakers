@@ -31,6 +31,9 @@ local LastBlow = luau.load(fs.readFile("src/server/World/LastBlow.luau"), {
 					HitTimes = function()
 						return 1
 					end,
+					IsWorthSaying = function()
+						return false
+					end,
 				}
 		end,
 	} :: { [string]: any },

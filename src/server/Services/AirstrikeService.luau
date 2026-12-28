@@ -31,6 +31,8 @@ local SHOT_HEIGHT = 150
 local KEEL_ROOM = 48
 local PATH = { -520, -390, -260, -130, 0, 130, 260, 390 }
 local DOME_ROOM = 90
+-- How far from the middle of what is coming down a fist still meets it.
+local FIST_REACH = 26
 
 type Strike = {
 	record: Configuration,
@@ -39,7 +41,20 @@ type Strike = {
 	releaseAt: number,
 	-- When the laser was last on the kaiju.
 	heldAt: number,
+	-- How many of its shots the kaiju has knocked away.
+	batted: number,
 }
+-- One that everybody can see coming: where it lands is settled, and it has not yet.
+type Shot = {
+	player: Player,
+	strike: Strike,
+	index: number,
+	lands: Vector3,
+	landsAt: number,
+	-- The way to where it comes from, along the ground.
+	from: Vector3?,
+}
+export type Feat = "Batted" | "Sunk"
 type Pointer = {
 	phase: AirstrikeRules.Phase,
 	progress: number,
@@ -59,7 +74,14 @@ function AirstrikeService.new(
 	getKaijuDamageMultiplier: () -> number,
 	onKaijuBombed: (player: Player, amount: number) -> (),
 	onCalled: (player: Player) -> (),
-	onKaijuThrown: (velocity: Vector3) -> ()
+	-- Whether it is taken off its feet, or only pushed.
+	onKaijuThrown: (velocity: Vector3, isHard: boolean) -> (),
+	-- Something of the size of a torpedo has gone off here.
+	onBlast: (position: Vector3) -> (),
+	-- The kaiju has knocked shots away, or sunk what fired them.
+	onBatted: (feat: Feat) -> (),
+	-- The computer's kaiju may have a go at what is coming from there.
+	onIncoming: (from: Vector3) -> ()
 )
 	local self = setmetatable({}, AirstrikeService)
 	self._roundService = roundService
@@ -68,6 +90,11 @@ function AirstrikeService.new(
 	self._onKaijuBombed = onKaijuBombed
 	self._onCalled = onCalled
 	self._onKaijuThrown = onKaijuThrown
+	self._onBlast = onBlast
+	self._onBatted = onBatted
+	self._onIncoming = onIncoming
+	self._shots = {} :: { Shot }
+	self._random = Random.new()
 	self._thrownAt = -math.huge
 	self._pointers = {} :: { [Player]: Pointer }
 	self._connections = {} :: { RBXScriptConnection }
@@ -223,6 +250,7 @@ function AirstrikeService:_call(player: Player, pointer: Pointer, kaiju: BasePar
 		heading = heading,
 		releaseAt = now + AirstrikeRules.InboundSeconds,
 		heldAt = now,
+		batted = 0,
 	}
 	self:_enter(player, pointer, "Inbound", AirstrikeRules.InboundSeconds)
 	self._onCalled(player)
@@ -248,12 +276,10 @@ function AirstrikeService:_close(player: Player, pointer: Pointer, state: string
 	)
 end
 
-function AirstrikeService:_burst(
-	player: Player,
-	position: Vector3,
-	heading: Vector3,
-	volley: AirstrikeRules.Volley
-)
+function AirstrikeService:_burst(shot: Shot)
+	local player, position, heading = shot.player, shot.lands, shot.strike.heading
+	local kind = shot.strike.kind
+	local volley = AirstrikeRules.Volley[kind]
 	local kaiju = KaijuLocator.Character()
 	local humanoid, root = living(kaiju)
 	if humanoid and root then
@@ -264,17 +290,25 @@ function AirstrikeService:_burst(
 		then
 			local damage = LastBlow.Strike(
 				humanoid,
-				volley.kaijuDamage * self._getKaijuDamageMultiplier(),
+				AirstrikeRules.KaijuDamage(kind, humanoid.MaxHealth)
+					* self._getKaijuDamageMultiplier(),
 				"Strike",
 				player
 			)
 			self._onKaijuBombed(player, damage)
 			local now = os.clock()
-			if humanoid.Health > 0 and now - self._thrownAt > AirstrikeRules.ThrowRestSeconds then
-				self._thrownAt = now
-				self._onKaijuThrown(AirstrikeRules.Throw(offset, heading))
+			local share, isHard = AirstrikeRules.ThrowShare(kind, shot.index)
+			local isRested = now - self._thrownAt > AirstrikeRules.ThrowRestSeconds
+			if humanoid.Health > 0 and (isRested or not isHard) then
+				if isHard then
+					self._thrownAt = now
+				end
+				self._onKaijuThrown(AirstrikeRules.Throw(offset, heading, share), isHard)
 			end
 		end
+	end
+	if kind == "Submarine" then
+		self._onBlast(position)
 	end
 	for _, target in self._enemyService:GetTargets() do
 		if
@@ -284,6 +318,62 @@ function AirstrikeService:_burst(
 			self._enemyService:Damage(target.id, volley.unitDamage, player)
 		end
 	end
+end
+
+-- The kaiju has hit out, at `center` and this far round it. Whatever was about to land there
+-- goes off in the air, and a torpedo goes back to the submarine it came from. With `facing`
+-- it was one fist, that way. Returns how many that were.
+function AirstrikeService:Swat(center: Vector3, radius: number, facing: Vector3?): number
+	local now = os.clock()
+	local before = #self._shots
+	for index = before, 1, -1 do
+		local shot = self._shots[index]
+		local strike = shot.strike
+		if
+			not AirstrikeRules.CanBat(strike.kind, shot.landsAt - now, facing, shot.from)
+			or ((shot.lands - center) * FLAT).Magnitude
+				> radius + (if facing then FIST_REACH else 0) + AirstrikeRules.Volley[strike.kind].radius
+		then
+			continue
+		end
+		table.remove(self._shots, index)
+		strike.record:SetAttribute(
+			`{ATTRIBUTE.BatPrefix}{shot.index}`,
+			workspace:GetServerTimeNow()
+		)
+		if strike.kind == "Submarine" then
+			self:_return(shot)
+		end
+	end
+	local count = before - #self._shots
+	if count > 0 then
+		self._onBatted("Batted")
+	end
+	return count
+end
+
+-- It is on its way back. The second of them is the end of the submarine.
+function AirstrikeService:_return(shot: Shot)
+	local strike, player, round = shot.strike, shot.player, self._round
+	strike.batted += 1
+	if strike.batted ~= AirstrikeRules.Bat.Sinks then
+		return
+	end
+	task.delay(AirstrikeRules.Bat.BackSeconds, function()
+		if self._round ~= round then
+			return
+		end
+		self._onBatted("Sunk")
+		local pointer = self._pointers[player]
+		if pointer and pointer.phase == "Waiting" then
+			local more = AirstrikeRules.SunkCooldownSeconds - AirstrikeRules.CooldownSeconds
+			pointer.readyAt += more
+			player:SetAttribute(
+				MARK.Until,
+				workspace:GetServerTimeNow() + pointer.readyAt - os.clock()
+			)
+		end
+	end)
 end
 
 -- Settles where one shot comes down, tells everybody, and has it land there.
@@ -302,12 +392,35 @@ function AirstrikeService:_settle(player: Player, strike: Strike, index: number,
 	local ground = workspace:Raycast(above, Vector3.new(0, -600, 0), params)
 	local lands = if ground then ground.Position else middle
 	strike.record:SetAttribute(`{ATTRIBUTE.ShotPrefix}{index}`, lands)
-	local round = self._round
+	local station = strike.record:GetAttribute(ATTRIBUTE.Station)
+	local way = if typeof(station) == "Vector3" then (station - lands) * FLAT else Vector3.zero
+	local shot: Shot = {
+		player = player,
+		strike = strike,
+		index = index,
+		lands = lands,
+		landsAt = os.clock() + volley.warning,
+		from = if way.Magnitude > 1 then way.Unit else nil,
+	}
+	table.insert(self._shots, shot)
 	task.delay(volley.warning, function()
-		if self._round == round and self._roundService:GetPhase() == "Active" then
-			self:_burst(player, lands, strike.heading, volley)
+		-- Not there any more: the kaiju has knocked it away, or the round is over.
+		local at = table.find(self._shots, shot)
+		if at then
+			table.remove(self._shots, at)
+			if self._roundService:GetPhase() == "Active" then
+				self:_burst(shot)
+			end
 		end
 	end)
+	local bat = AirstrikeRules.Bat
+	if strike.kind == "Submarine" and self._random:NextNumber() < bat.AiShare then
+		task.delay(volley.warning - bat.AiSeconds, function()
+			if table.find(self._shots, shot) then
+				self._onIncoming(if typeof(station) == "Vector3" then station else lands)
+			end
+		end)
+	end
 end
 
 -- Opens fire. Each shot follows the kaiju until its warning runs out, so that there is
@@ -386,6 +499,7 @@ end
 
 function AirstrikeService:Clear()
 	self._round += 1
+	table.clear(self._shots)
 	for player in table.clone(self._pointers) do
 		self:_forget(player)
 	end

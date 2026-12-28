@@ -150,10 +150,11 @@ function Figures.Weapon(id: string): number
 	return weapon.damage / weapon.cooldown
 end
 
--- One strike, on a kaiju that stands still for all of it, and for how long it occupies.
-function Figures.Strike(kind: string): (number, number)
+-- One strike, on a kaiju with this much health that stands still for all of it, and for how
+-- long it occupies.
+function Figures.Strike(kind: string, most: number): (number, number)
 	local volley = AirstrikeRules.Volley[kind]
-	return volley.shots * volley.kaijuDamage,
+	return volley.shots * AirstrikeRules.KaijuDamage(kind :: any, most),
 		AirstrikeRules.PaintSeconds + AirstrikeRules.InboundSeconds
 end
 

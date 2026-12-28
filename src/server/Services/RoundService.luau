@@ -253,6 +253,11 @@ function RoundService:GetRunDone(): number
 	return self._run:GetDone()
 end
 
+-- How many rounds in a row they have lost to other players (ComebackRules).
+function RoundService:LostInARow(player: Player): number
+	return self._run:LostInARow(player.UserId)
+end
+
 -- The cards in the lobby read it off the players themselves.
 function RoundService:_shareRun()
 	for _, player in Players:GetPlayers() do

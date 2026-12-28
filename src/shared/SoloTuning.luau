@@ -63,6 +63,11 @@ function SoloTuning.RaidSeconds(level: any): number
 	return RAID_SECONDS - RAID_STEP * SoloTuning.Clamp(level)
 end
 
+-- For a lone commander: whether it is a first round, or an easier one after losing.
+function SoloTuning.IsGentle(level: any): boolean
+	return SoloTuning.Clamp(level) <= SoloTuning.First
+end
+
 -- For a lone kaiju: how hard the computer's cities hit. A fifth under what the guns do to
 -- anybody else's kaiju in a first round, and each round won adds an eighth. Most of what gets
 -- harder is how soon the cities have better guns (CityPace).

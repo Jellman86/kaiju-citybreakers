@@ -124,6 +124,14 @@ function EconomyService:ResetForRound(defenders: { Player }, kaijuPlayer: Player
 	self:_syncKaijuEnergy(kaijuPlayer)
 end
 
+-- On top of what everybody starts with. Before the round, when nothing can be earned yet.
+function EconomyService:AddHeadStart(player: Player, points: number)
+	if points > 0 and self._defenderPoints[player] then
+		self._defenderPoints[player] += points
+		self:_syncPlayerPoints(player)
+	end
+end
+
 -- What a commander who joins late starts with: about what they would have been
 -- paid for their city by now. One who is back has what they left with.
 function EconomyService:AddDefender(player: Player, elapsedSeconds: number)
@@ -185,16 +193,17 @@ function EconomyService:AwardBioEnergy(
 	kaijuPlayer: Player?,
 	amount: number,
 	from: "Food" | "Fight" | "Core"
-)
+): number
 	if
 		self._roundService:GetPhase() ~= "Active"
 		or type(amount) ~= "number"
 		or amount ~= amount
 		or amount <= 0
 	then
-		return
+		return 0
 	end
 	amount *= RoundTwist.EnergyTimes()
+	local before = self._bioEnergy
 	if from == "Food" or (from == "Fight" and self._evolutionLevel > 0) then
 		self._bioEnergy = EconomyContract.Eat(
 			self._bioEnergy,
@@ -203,6 +212,7 @@ function EconomyService:AwardBioEnergy(
 			workspace:GetServerTimeNow() < self._restUntil
 		)
 	end
+	local gained = self._bioEnergy - before
 	self._broodEnergy = math.min(BroodContract.MaximumEnergy, self._broodEnergy + amount)
 	local targetKaiju = kaijuPlayer
 	if not targetKaiju then
@@ -219,6 +229,7 @@ function EconomyService:AwardBioEnergy(
 	elseif self._aiKaiju then
 		self:_evolveAi()
 	end
+	return gained
 end
 
 function EconomyService:SetAiEvolutionCallback(callback: (evolutionId: string) -> ())

@@ -14,6 +14,8 @@ KaijuRest.Margin = 110
 -- Not hurt for this long counts as left alone.
 KaijuRest.CalmSeconds = 3
 KaijuRest.CityCalmSeconds = 6
+-- Nobody is sent after one that has more of its health than this.
+KaijuRest.WorthChasing = 0.8
 
 -- Shares of its whole health, each second: a full recovery takes half a minute.
 local COUNTRY, HUNTED, CITY = 0.035, 0.009, 0.006
@@ -36,6 +38,19 @@ function KaijuRest.Rate(
 	end
 	return rate * (if isComputer then COMPUTER_SHARE else 1),
 		if rate == COUNTRY then "Fast" else "Slow"
+end
+
+-- Is it getting its strength back at its best pace, with enough of it gone to be worth going
+-- after? Somebody who is after it already stays so while their hits slow it down.
+function KaijuRest.IsWorthChasing(
+	pace: any,
+	health: number,
+	most: number,
+	isChasing: boolean
+): boolean
+	return (pace == "Fast" or (isChasing and pace == "Slow"))
+		and health > 0
+		and health <= most * KaijuRest.WorthChasing
 end
 
 return table.freeze(KaijuRest)

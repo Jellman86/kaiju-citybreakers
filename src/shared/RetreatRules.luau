@@ -140,10 +140,19 @@ local MOODS: { [string]: { [string]: number } } = {
 	perigon = { Ideal = 1900, Furthest = 3000 },
 }
 
-function RetreatRules.For(kindId: string): Rules
+-- For somebody who defends alone and is new to it, or has just lost: having to beat it three
+-- times over is no first round. It runs once, and comes back not much better for it.
+local GENTLE = { Most = 1, Ceiling = 0.6 }
+
+function RetreatRules.For(kindId: string, isGentle: boolean?): Rules
 	local rules = table.clone(USUAL) :: any
 	for name, value in MOODS[kindId] or {} do
 		rules[name] = value
+	end
+	if isGentle then
+		for name, value in GENTLE do
+			rules[name] = math.min(rules[name], value)
+		end
 	end
 	return table.freeze(rules) :: Rules
 end

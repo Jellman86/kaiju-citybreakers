@@ -73,7 +73,12 @@ local workspace = {
 	end,
 }
 local services: { [string]: any } = {
-	Players = { LocalPlayer = player },
+	Players = {
+		LocalPlayer = player,
+		GetPlayers = function()
+			return { player }
+		end,
+	},
 	ReplicatedStorage = storage,
 	Workspace = workspace,
 	TweenService = {
@@ -145,6 +150,7 @@ local modules: { [string]: any } = {
 	MarkerRules = { LastStand = "LastStand" },
 }
 local FILES = {
+	ComebackRules = "src/shared/ComebackRules.luau",
 	FinishRules = "src/shared/FinishRules.luau",
 	LastMinute = "src/shared/LastMinute.luau",
 	LastStandRules = "src/shared/LastStandRules.luau",
@@ -324,6 +330,21 @@ test("whoever joins in the middle hears of the last stand and of the surprise", 
 	role = "Human"
 	player:SetAttribute("Role", "Human")
 	assert(watch(12) == "LastStandHud, TwistHud")
+end)
+
+test("a comeback is said, with a surprise or without, and otherwise nothing is", function()
+	local function start(): string
+		round += 1
+		tell({ phase = "Countdown", roundNumber = round })
+		tell({ phase = "Active", roundNumber = round })
+		return watch(12)
+	end
+	assert(start() == "", "nothing to say")
+	player:SetAttribute("Comeback", 1)
+	assert(start() == "TwistHud")
+	RoundTwist.SetInPlay({ RoundTwist.Get(RoundTwist.Gold) }, "One")
+	assert(start() == "TwistHud")
+	player:SetAttribute("Comeback", nil)
 end)
 
 test("a round that ends takes both away and says who finished it", function()

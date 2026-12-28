@@ -128,10 +128,10 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 		},
 		{
 			title = "RIDE THE KAIJU",
-			short = "Grab hold of its back.",
+			short = "Stick a bomb on its back.",
 			text = `{controls.jet} to fly up behind the kaiju, then {GuideRules.LowerFirst(
 				controls.board
-			)}. Hang on and shoot! From there you do double damage.`,
+			)}. Hang on until your bomb is set, then jump clear!`,
 			image = IMAGE.shoot,
 		},
 		{

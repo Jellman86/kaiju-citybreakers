@@ -102,6 +102,8 @@ export type CommanderState = {
 	kaijuDistance: number?,
 	-- "Running", "Resting" or "Returning" once it has had enough of a city (RetreatRules).
 	retreat: string?,
+	-- A player's own has backed off to heal, and has enough to heal.
+	isHealing: boolean?,
 	-- How far a newcomer is with their first round (FirstRound), or nothing.
 	stage: string?,
 }
@@ -336,7 +338,7 @@ local function climb(state: CommanderState): Step?
 	return {
 		id = "climb",
 		title = "GRAB ITS BACK!",
-		detail = `{controls.jet} to fly behind it, then {lowerFirst(controls.board)}. Double damage!`,
+		detail = `{controls.jet} to fly behind it, then {lowerFirst(controls.board)}. Hang on to set a bomb!`,
 	}
 end
 
@@ -359,9 +361,11 @@ function GuideRules.Commander(state: CommanderState): Step
 	then
 		alarm = false
 	end
-	-- It is on its way out, which the news has told them by now: "chase" below.
+	-- It is on its way out or licking its wounds, and the news has just told everybody to go
+	-- after it: "chase" below.
+	local isResting = state.retreat == "Resting" or state.isHealing == true
 	if
-		state.retreat == "Running"
+		(state.retreat == "Running" or (isResting and toCore > GuideRules.CoreInReach))
 		and state.factoryOpen
 		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
 	then
@@ -430,19 +434,26 @@ function GuideRules.Commander(state: CommanderState): Step
 	-- across the screen says CHASE IT the moment it runs, so then it comes before its young.
 	local chase: Step? = nil
 	if
-		(state.retreat == "Running" or state.retreat == "Resting")
+		(state.retreat == "Running" or isResting)
 		and state.factoryOpen
 		and not state.shopOpen
 		and (state.kaijuDistance or math.huge) < GuideRules.ChaseReach
 	then
 		local isFar = (state.kaijuDistance or 0) > GuideRules.OutOfReach
+		-- Only the computer's is worth double while it is away.
+		local isPrey = state.retreat == "Running" or state.retreat == "Resting"
 		chase = {
 			id = "chase",
 			title = if state.retreat == "Running" then "CHASE IT!" else "DO NOT LET IT REST!",
 			detail = if isFar and (state.mode == "OnFoot" or state.mode == "Turret")
-				then "Get a vehicle and follow the red marker. Every hit pays double!"
-				elseif isFar then "Follow the red marker. Every hit pays double!"
+				then (if isPrey
+					then "Get a vehicle and follow the red marker. Every hit pays double!"
+					else "Get a vehicle and follow the red marker. It heals until you hit it!")
+				elseif isFar then (if isPrey
+					then "Follow the red marker. Every hit pays double!"
+					else "Follow the red marker. It heals until you hit it!")
 				elseif state.retreat == "Running" then "It is hurt! Every hit pays double."
+				elseif not isPrey then "It heals until you hit it!"
 				else "It heals until you hit it. Every hit pays double!",
 		}
 	end
@@ -541,7 +552,7 @@ function GuideRules.Commander(state: CommanderState): Step
 
 	-- With the kaiju on its way nobody is sent off into the country.
 	local isComing = state.kaijuSpotted
-		and state.retreat ~= "Resting"
+		and not isResting
 		and toCore
 			< (if state.isYoung then GuideRules.YoungComingDistance else GuideRules.ComingDistance)
 	local canGo = treasure ~= nil

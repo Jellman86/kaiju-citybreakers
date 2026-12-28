@@ -134,6 +134,24 @@ test("a climb ends when it should, and not by accident", function()
 	assert(ClimbRules.AiPatience.Max < ClimbRules.HoldSeconds, "the computer never throws them off")
 end)
 
+test(
+	"hanging on long enough sets a bomb, and the kaiju has time to do something about it",
+	function()
+		assert(not ClimbRules.HasSet(ClimbRules.SetSeconds - 0.1, false), "too soon")
+		assert(ClimbRules.HasSet(ClimbRules.SetSeconds, false))
+		assert(not ClimbRules.HasSet(ClimbRules.SetSeconds, true), "there is one on it already")
+		-- A jump and a smash take about a second and a half, after the one it takes to see it.
+		assert(ClimbRules.SetSeconds >= 3.5, "nobody could shake them off in that time")
+		-- Whoever stays is still there when it goes off, and goes with it.
+		assert(ClimbRules.HoldSeconds > ClimbRules.SetSeconds + ClimbRules.FuseSeconds)
+		assert(ClimbRules.FuseSeconds >= 2, "there is no time to jump clear")
+		local patience = ClimbRules.AiPatience
+		local inTime = (ClimbRules.SetSeconds - patience.Min) / (patience.Max - patience.Min)
+		assert(inTime > 0.2 and inTime < 0.5, `the computer is in time {inTime} of the time`)
+		assert(ClimbRules.BombShare <= 0.03 and ClimbRules.BombRestSeconds >= 20)
+	end
+)
+
 test("nobody hangs in front of what they came to shoot, or on top of each other", function()
 	for _, size in { Vector3.new(6, 6, 4), Vector3.new(14, 12, 6), Vector3.new(26, 20, 9) } do
 		local places = {}

@@ -39,6 +39,8 @@ function RunBook.new()
 		_marks = {} :: { [number]: string },
 		_wins = {} :: { [number]: number },
 		_veterans = {} :: { [number]: boolean },
+		-- How many rounds in a row they have lost to other players, on whichever side.
+		_lost = {} :: { [number]: number },
 		-- By the two of them, the lower number first.
 		_duels = {} :: { [string]: { Win } },
 		_rivals = {} :: { [number]: number },
@@ -73,6 +75,7 @@ end
 
 function RunBook:Leave(id: number)
 	self._marks[id], self._wins[id], self._veterans[id] = nil, nil, nil
+	self._lost[id] = nil
 	self._views[id], self._rivals[id] = nil, nil
 	if self._fought[id] then
 		self._fought[id] = nil
@@ -113,6 +116,26 @@ end
 
 function RunBook:IsVeteran(id: number): boolean
 	return self._veterans[id] == true
+end
+
+function RunBook:LostInARow(id: number): number
+	return self._lost[id] or 0
+end
+
+-- Only against each other: the computer has its own way of keeping it close.
+function RunBook:_countLosses(ending: Ending)
+	local players, commanders = 0, 0
+	for _, side in ending.sides do
+		players += 1
+		commanders += if side == "Commander" then 1 else 0
+	end
+	local isTheirs = commanders > 0 and (commanders < players or ending.quitter ~= nil)
+	if ending.isVoid or not isTheirs then
+		return
+	end
+	for id, side in ending.sides do
+		self._lost[id] = if side == ending.winner then 0 else (self._lost[id] or 0) + 1
+	end
 end
 
 -- Whoever won the last run there was, while they are here.
@@ -249,6 +272,7 @@ function RunBook:Finish(ending: Ending)
 				)
 		end
 	end
+	self:_countLosses(ending)
 	self:_fight(ending)
 	local isDone = self._done >= RunRules.Length
 	-- Before the names are written, for the star to be at the new one's.

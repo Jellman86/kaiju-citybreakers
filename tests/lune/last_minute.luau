@@ -10,7 +10,11 @@ local process = require("@lune/process")
 local attributes = {} :: { [string]: any }
 local writes = 0
 local storage = {
-	Shared = { FinishRules = "FinishRules", LastMinute = "LastMinute" },
+	Shared = {
+		FinishRules = "FinishRules",
+		LastMinute = "LastMinute",
+		TollRules = "TollRules",
+	},
 	GetAttribute = function(_, name: string): any
 		return attributes[name]
 	end,
@@ -38,6 +42,7 @@ end
 local Minute = load("src/shared/LastMinute.luau")
 loaded.LastMinute = Minute
 loaded.FinishRules = load("src/shared/FinishRules.luau")
+loaded.TollRules = load("src/shared/TollRules.luau")
 local LastBlow = load("src/server/World/LastBlow.luau")
 local Jackpot = load("src/shared/JackpotRules.luau")
 

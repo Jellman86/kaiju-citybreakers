@@ -11,6 +11,7 @@ export type Tuning = {
 	PackShare: number,
 	Steps: { number },
 	StepEnergy: { number },
+	StepHeal: { number },
 	Seconds: number,
 	RestSeconds: number,
 	Speed: number,
@@ -43,9 +44,17 @@ RampageRules.Attribute = table.freeze({
 RampageRules.Trophy = table.freeze({
 	Count = "TrophyCount",
 	Name = "TrophyName",
-	-- How much energy it was. 0 when they had only just come back and it got nothing.
+	-- How much energy it got, or `TooSoon` for one who had only just come back.
 	Paid = "TrophyPaid",
+	-- What it was, if it was not a commander beaten.
+	Feat = "TrophyFeat",
 })
+RampageRules.TooSoon = -1
+-- The rest there is to shout about: a strike knocked back where it came from, a submarine
+-- sunk with its own torpedoes, and somebody thrown off its back before their bomb was set.
+export type Feat = "Batted" | "Sunk" | "Shaken"
+-- On its player: the server time at which its big attacks were last made ready.
+RampageRules.ReadyAttribute = "AttacksReadyAt"
 -- On a commander's body: the server time at which the kaiju or its pack last hit it.
 RampageRules.StruckAttribute = "KaijuStruckAt"
 -- The longest any big attack goes on, from the press.

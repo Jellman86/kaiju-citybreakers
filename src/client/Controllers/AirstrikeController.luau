@@ -11,9 +11,12 @@ local RunService = game:GetService("RunService")
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local HeldWeapon = require(script.Parent.Parent.Effects.HeldWeapon)
 local Bar = require(script.Parent.Parent.Bar)
+local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Look = require(script.Parent.Parent.Look)
+local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -32,6 +35,11 @@ local HOT = rgb(255, 214, 96)
 local TEXT = Look.Color.White
 local MESSAGE_SECONDS = 2.2
 local LOOK_SECONDS = 1
+local TORPEDO_MARKER = "Torpedo"
+-- A fist is on its way for this long before it lands. Pressed any later than that, with a
+-- little for the trip to the server, it comes too late.
+local FIST_SECONDS = Config.Combat.SmashWindupSeconds + Config.Combat.SmashStrikeSeconds
+local LAG_SECONDS = 0.06
 -- What each has to say for itself. {1} is a number of seconds.
 type Words = {
 	calling: string,
@@ -50,16 +58,16 @@ local WORDS: { [AirstrikeRules.Kind]: Words } = {
 		fired = "BOMBS AWAY!",
 		gone = "LASER SLIPPED. BOMBERS GONE",
 		hide = "BOMBERS IN {1}s. HIDE FROM THE LASER",
-		dodge = "BOMBS! KEEP MOVING",
+		dodge = "BOMBS! RUN, OR JUMP AND SMASH",
 	},
 	Submarine = {
 		calling = "CALLING A SUBMARINE",
 		coming = "SUBMARINE IN {1}s. HOLD IT THERE",
 		next = "NEXT SUBMARINE IN {1}s",
-		fired = "MISSILES AWAY!",
+		fired = "TORPEDOES AWAY!",
 		gone = "LASER SLIPPED. SUBMARINE GONE",
 		hide = "SUBMARINE IN {1}s. HIDE FROM THE LASER",
-		dodge = "MISSILES! KEEP DODGING",
+		dodge = "TORPEDOES! TURN AND FACE THEM",
 	},
 	Warship = {
 		calling = "CALLING A WARSHIP",
@@ -86,8 +94,9 @@ type Flight = {
 	kind: AirstrikeRules.Kind,
 	craft: StrikeCraft.Craft,
 	shots: { [number]: StrikeShots.Shot },
-	-- How many have been let go.
+	-- How many have been let go, and how many of those the kaiju has knocked away.
 	fired: number,
+	batted: number,
 	turnedAway: boolean,
 	heading: Vector3,
 	releaseAt: number,
@@ -100,8 +109,13 @@ local player = Players.LocalPlayer
 local AirstrikeController = {}
 AirstrikeController.__index = AirstrikeController
 
-function AirstrikeController.new(aimController: any, combatController: any)
+function AirstrikeController.new(
+	aimController: any,
+	combatController: any,
+	cityDecorController: any
+)
 	return setmetatable({
+		_cityDecorController = cityDecorController,
 		_aimController = aimController,
 		_combatController = combatController,
 		_lasers = {} :: { [Player]: Laser },
@@ -277,6 +291,7 @@ function AirstrikeController:_add(record: Instance)
 		craft = StrikeCraft.New(kind, folder, point, heading, station, course),
 		shots = {},
 		fired = 0,
+		batted = 0,
 		turnedAway = false,
 		heading = heading,
 		releaseAt = landsAt - AirstrikeRules.Volley[kind].flight,
@@ -326,6 +341,12 @@ function AirstrikeController:_updateShots(flight: Flight, now: number, dt: numbe
 		flight.craft.Fired(index)
 	end
 	for index, shot in flight.shots do
+		if not shot.back and flight.record:GetAttribute(`{ATTRIBUTE.BatPrefix}{index}`) then
+			self:_bat(flight, index, shot)
+			if not flight.shots[index] then
+				continue
+			end
+		end
 		if not shot.lands then
 			local lands = flight.record:GetAttribute(`{ATTRIBUTE.ShotPrefix}{index}`)
 			if typeof(lands) == "Vector3" then
@@ -338,8 +359,62 @@ function AirstrikeController:_updateShots(flight: Flight, now: number, dt: numbe
 		if StrikeShots.Step(shot, now, dt, flight.point) then
 			flight.shots[index] = nil
 			StrikeShots.Remove(shot)
+			if shot.back then
+				flight.craft.Struck(shot.back.isLast)
+			elseif kind == "Submarine" and shot.lands then
+				self._cityDecorController:Shove(shot.lands, "Torpedo")
+			end
 		end
 	end
+end
+
+-- The kaiju has hit that one. Its own screen says so louder (RampageController).
+function AirstrikeController:_bat(flight: Flight, index: number, shot: StrikeShots.Shot)
+	flight.batted += 1
+	local isGone =
+		StrikeShots.Bat(shot, flight.craft.Middle, flight.batted == AirstrikeRules.Bat.Sinks)
+	if isGone then
+		flight.shots[index] = nil
+		StrikeShots.Remove(shot)
+	end
+	if PlayerRole.IsHuman(player) and flight.batted == 1 then
+		self:_say(
+			if flight.kind == "Submarine"
+				then "IT KNOCKED THE TORPEDO BACK!"
+				else "IT BLEW THE BOMBS AWAY!"
+		)
+	end
+end
+
+-- The next torpedo that is still on its way to the kaiju, and how long it has to go.
+function AirstrikeController:_nextTorpedo(now: number): (StrikeShots.Shot?, number)
+	local soonest: StrikeShots.Shot?, least = nil, math.huge
+	for _, flight in self._flights do
+		for _, shot in flight.shots do
+			local left = shot.landsAt - now
+			if shot.torpedo and not shot.back and left < least then
+				soonest, least = shot, left
+			end
+		end
+	end
+	return soonest, least
+end
+
+-- Whoever plays the kaiju has to see where it comes from to hit it.
+function AirstrikeController:_markTorpedo(now: number)
+	local shot, _ = self:_nextTorpedo(now)
+	if not shot or not shot.torpedo or not PlayerRole.IsKaiju(player) then
+		MarkerLayer.Hide(TORPEDO_MARKER)
+		return
+	end
+	MarkerLayer.Show(TORPEDO_MARKER, {
+		world = shot.torpedo.position,
+		text = "TORPEDO",
+		color = RED,
+		priority = MarkerLayer.Priority.Kaiju,
+		icon = "Rocket",
+		big = true,
+	})
 end
 
 function AirstrikeController:_updateFlights(now: number, dt: number)
@@ -440,6 +515,20 @@ function AirstrikeController:_commanderReading(now: number): (string?, number, C
 		RED
 end
 
+-- Somebody is on its back, and how long it has before their bomb is set or goes off.
+local function ridden(now: number): (string?, number)
+	local kaiju = player.Character
+	local blowsAt = kaiju and kaiju:GetAttribute(ClimbRules.Attribute.BlowsAt)
+	local setsAt = kaiju and kaiju:GetAttribute(ClimbRules.Attribute.SetsAt)
+	if type(blowsAt) == "number" then
+		return "BOMB ON YOUR BACK!", math.max(0, blowsAt - now) / ClimbRules.FuseSeconds
+	elseif type(setsAt) == "number" and setsAt > now then
+		return counted("SHAKE THEM OFF! BOMB IN {1}", setsAt - now),
+			(setsAt - now) / ClimbRules.SetSeconds
+	end
+	return nil, 0
+end
+
 -- The kaiju is told as well: it can hide, run, or go for whoever is pointing.
 function AirstrikeController:_kaijuReading(now: number): (string?, number, Color3)
 	local lit, soonest = false, math.huge
@@ -454,8 +543,21 @@ function AirstrikeController:_kaijuReading(now: number): (string?, number, Color
 			lit = lit or (type(progress) == "number" and progress > 0)
 		end
 	end
+	local torpedo, left = self:_nextTorpedo(now)
+	if torpedo then
+		local late = FIST_SECONDS + LAG_SECONDS
+		local early = AirstrikeRules.Bat.Seconds + FIST_SECONDS - LAG_SECONDS
+		if left <= early and left >= late then
+			return "SMASH IT BACK NOW!", 1 - (left - late) / (early - late), HOT
+		end
+		return WORDS.Submarine.dodge, 0, RED
+	end
+	local words, full = ridden(now)
+	if words then
+		return words, full, RED
+	end
 	for _, flight in self._flights do
-		if next(flight.shots) ~= nil then
+		if flight.kind ~= "Submarine" and next(flight.shots) ~= nil then
 			return WORDS[flight.kind].dodge, 0, RED
 		end
 	end
@@ -574,6 +676,7 @@ function AirstrikeController:Start()
 			self:_prepare()
 			self:_updateLasers(now, dt)
 			self:_updateFlights(now, dt)
+			self:_markTorpedo(now)
 			self:_updateMeter(now)
 		end)
 	)

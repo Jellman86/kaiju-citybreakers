@@ -86,6 +86,7 @@ function KaijuService.new(
 	self._wantsSprint = false
 	self._nextStrideCheckAt = 0
 	self._staggeredUntil = 0
+	self._steadyUntil = 0
 	self._flooredAt = -math.huge
 	-- Which kaiju the computer brings next; it takes turns.
 	self._aiKindIndex = Random.new():NextInteger(1, #KaijuRoster.Order)
@@ -420,6 +421,7 @@ function KaijuService:SetRoundActive(active: boolean)
 		self._rampageSpeed = 1
 		self._sprint, self._wantsSprint = KaijuSprint.New(), false
 		self._staggeredUntil = 0
+		self._steadyUntil = 0
 		self._flooredAt = -math.huge
 		self._roundKind = self:GetRoundKind()
 	else
@@ -517,6 +519,20 @@ function KaijuService:Stagger(seconds: number?)
 	self:_applySpeed()
 end
 
+-- Whether something may take the controls out of its player's hands for this long now, or has
+-- to leave it at the damage because something else has only just done so. Nobody plays the
+-- computer's kaiju, so that takes everything.
+function KaijuService:TryStop(seconds: number): boolean
+	local now = os.clock()
+	if not self._kaijuPlayer then
+		return true
+	elseif now < self._steadyUntil then
+		return false
+	end
+	self._steadyUntil = now + seconds + WeakSpotContract.SteadySeconds
+	return true
+end
+
 -- Takes its feet from under it, if it is on them and has not just been down.
 function KaijuService:TryFloor(body: Model, backwards: boolean): boolean
 	local humanoid = body:FindFirstChildOfClass("Humanoid")
@@ -528,6 +544,7 @@ function KaijuService:TryFloor(body: Model, backwards: boolean): boolean
 			now - self._flooredAt,
 			humanoid.FloorMaterial ~= Enum.Material.Air
 		)
+		or not self:TryStop(WeakSpotContract.FallSeconds)
 	then
 		return false
 	end

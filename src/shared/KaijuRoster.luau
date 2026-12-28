@@ -55,7 +55,7 @@ local BRONTIDE: Kind = table.freeze({
 	portrait = "rbxassetid://71723431381047",
 	speed = 1,
 	chargeSpeed = 1,
-	health = 1,
+	health = 1.1,
 	smash = 1,
 	cameraRise = 0,
 })
@@ -95,7 +95,7 @@ local MAELGRIM: Kind = table.freeze({
 	portrait = "rbxassetid://131295317982182",
 	speed = 0.94,
 	chargeSpeed = 1,
-	health = 1.08,
+	health = 1.16,
 	smash = 1.08,
 	cameraRise = 16,
 })

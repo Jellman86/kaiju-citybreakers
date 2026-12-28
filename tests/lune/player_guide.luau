@@ -845,6 +845,20 @@ test("a kaiju that has run is chased, and one that is coming back is prepared fo
 	assert(step(young).id == "young", "these are at their feet")
 	assert(step({ retreat = "Resting" }).title == "DO NOT LET IT REST!")
 	assert(step({ retreat = "Resting", kaijuDistance = 9000 }).id ~= "chase", "too far")
+	-- Healing just outside a city is not an attack on it, and the news says to go after it.
+	local close = { kaijuToCore = 500, kaijuDistance = 700, coreDistance = 700 }
+	assert(GuideRules.IsAlarm(step(close).id), step(close).id)
+	for _, change in { { retreat = "Resting" }, { isHealing = true } } do
+		for key, value in close do
+			(change :: any)[key] = value
+		end
+		assert(step(change).id == "chase", step(change).id)
+	end
+	-- Only the computer's pays double for being chased.
+	local healing = { isHealing = true, kaijuDistance = 100, kaijuToCore = 1500 }
+	assert(not string.find(step(healing).detail, "double"), step(healing).detail)
+	healing.kaijuDistance = 900
+	assert(not string.find(step(healing).detail, "double"), step(healing).detail)
 	local back = step({ retreat = "Returning" })
 	assert(string.find(back.detail, "coming back"), back.detail)
 end)

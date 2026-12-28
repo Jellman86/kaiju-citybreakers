@@ -2,6 +2,17 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — Torpedoes, hitting back, the bomb and the first half minute
+
+- Environment: Roblox Studio on macOS, one player, by hand and by script. **Zero human testers.** Uncommitted work on top of `2c12af1`.
+- **Torpedoes on the computer's kaiju:** three fired, one knocked back by it, two hits of `200`, the last one threw it about `200` studs.
+- **Torpedoes on a player's Maelgrim:** with a smash every `0.7` seconds three of three went back and the submarine sank. Without any, all three hit, the kaiju was pushed `20` studs against the wall of its rift, and the bubble and the wakes can be seen well.
+- **A bomb on Tecton's back:** set after `4` seconds, off after `2.4`. The computer's kaiju threw the climber off in other tries.
+- **A throw** of the same strength went `26` studs before the fix to landing and `97` after.
+- **First half minute as Brontide:** first wall down `10` seconds after setting off, chain at x5 and `40` of `140` energy two seconds later.
+- No script errors in any of them. The capture tool does not show signs that are always on top, so the numbers over the kaiju's head were checked by reading them from the running game.
+- **Not judged:** whether hitting back is too easy, whether the push is fun or a nuisance to the commander's own tanks, frame rate on a device.
+
 ## 2026-08-02 — Dormant factory, asymmetric turrets, sustained Beam, and vehicle-AI smoke
 
 - Static gate: repository standards, StyLua, Selene, parse validation, Rojo build, and `git diff --check` passed with zero errors or warnings.

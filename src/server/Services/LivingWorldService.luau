@@ -444,21 +444,21 @@ function LivingWorldService:_placeSpawns(world: Instance, plan: WorldPlan.Plan)
 	spawnAt("HumanSpawn", plan.cities[1].spawn, Vector3.new(12, 1, 12))
 end
 
--- Puts the kaiju's starting point in its own lair, turned towards a city that is in
--- the round, so the way out it is looking at is one worth taking. Somebody new starts nearer
--- the way out that has a town behind it, as that is all they can do yet. Returns the place.
+-- Puts the kaiju's starting point in its own lair. A player's starts near the way out with
+-- the outpost and a town behind it, as those are all it can do anything to before it evolves.
+-- The computer's is turned towards a city that is in the round. Returns the place.
 function LivingWorldService:PlaceKaijuSpawn(
 	lairId: string,
 	cityIds: { string },
-	isNew: boolean
+	isPlayers: boolean
 ): Vector3?
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	local spawn = world and world:FindFirstChild("KaijuSpawn")
 	if not spawn or not spawn:IsA("BasePart") then
 		return nil
 	end
-	if isNew then
-		local at, ahead = WorldPlan.NewKaijuSpawn(lairId)
+	if isPlayers then
+		local at, ahead = WorldPlan.PlayerKaijuSpawn(lairId)
 		at = Vector3.new(at.X, groundAt(at) + spawn.Size.Y / 2, at.Z)
 		spawn.CFrame = CFrame.lookAt(at, at + ahead)
 		return at

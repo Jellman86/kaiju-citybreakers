@@ -1594,6 +1594,9 @@ local function start(
 		voice.gain = chosen.gain
 		if player.Looping and chosen.round then
 			player.LoopRegion = chosen.round
+			-- Three helicopters that start together would beat as one, and be as loud as one
+			-- that is much too near.
+			from = random:NextNumber(chosen.round.Min, chosen.round.Max)
 		end
 	else
 		player.Asset = chosen

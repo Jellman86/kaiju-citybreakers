@@ -32,6 +32,8 @@ AirstrikeRules.Attribute = table.freeze({
 	LandsAt = "LandsAt",
 	-- Where each shot comes down, from the moment that is settled.
 	ShotPrefix = "Shot",
+	-- The server time at which the kaiju knocked that one away.
+	BatPrefix = "Bat",
 	-- What came. A ship stops somewhere and looks along its course; bombers do neither.
 	Kind = "Kind",
 	Station = "Station",
@@ -46,11 +48,13 @@ AirstrikeRules.State = table.freeze({
 AirstrikeRules.PaintSeconds = 2.4
 AirstrikeRules.InboundSeconds = 5
 -- How long the laser may slip off the kaiju before they turn away.
-AirstrikeRules.GraceSeconds = 1.1
+AirstrikeRules.GraceSeconds = 2
 -- A pointer that sends nothing for this long is off.
 AirstrikeRules.LaserSeconds = 0.5
 AirstrikeRules.CooldownSeconds = 45
 AirstrikeRules.SpoiledCooldownSeconds = 14
+-- What it is made up to when the kaiju has sunk what came.
+AirstrikeRules.SunkCooldownSeconds = 60
 
 export type Volley = {
 	shots: number,
@@ -66,9 +70,10 @@ export type Volley = {
 	unitDamage: number,
 }
 
--- Each does about as much to a kaiju that stands still. Bombs all come down at once, so it
--- is where you are that counts. Missiles come one after another and each is aimed again, so
--- it is no use to run straight on. Cannons are few and slow, and hurt most.
+-- Each does about as much to a kaiju that stands still, which is a twentieth of what it has,
+-- however big it has got (KaijuDamage); what is written here is the least. Bombs all come down at once, so it is where you are that
+-- counts. Torpedoes come one after another and each is aimed again, so it is no use to run
+-- straight on, and they throw everything about. Cannons are few and slow.
 AirstrikeRules.Volley = table.freeze({
 	Bombers = table.freeze({
 		shots = 9,
@@ -76,17 +81,17 @@ AirstrikeRules.Volley = table.freeze({
 		warning = 1.6,
 		gap = 0.16,
 		radius = 20,
-		kaijuDamage = 58,
+		kaijuDamage = 66,
 		unitDamage = 120,
 	}),
 	Submarine = table.freeze({
-		shots = 8,
-		flight = 2.9,
-		warning = 1.15,
-		gap = 0.26,
-		radius = 17,
-		kaijuDamage = 62,
-		unitDamage = 120,
+		shots = 3,
+		flight = 2.8,
+		warning = 1.25,
+		gap = 1.4,
+		radius = 36,
+		kaijuDamage = 200,
+		unitDamage = 220,
 	}),
 	Warship = table.freeze({
 		shots = 4,
@@ -94,21 +99,49 @@ AirstrikeRules.Volley = table.freeze({
 		warning = 1.2,
 		gap = 0.8,
 		radius = 30,
-		kaijuDamage = 118,
+		kaijuDamage = 145,
 		unitDamage = 220,
 	}),
 }) :: { [Kind]: Volley }
 
+-- The share of all its health that a whole strike is worth.
+AirstrikeRules.Worth = 0.05
+
+-- One hit of a strike, on a kaiju with this much health when it is well.
+function AirstrikeRules.KaijuDamage(kind: Kind, most: number): number
+	local volley = AirstrikeRules.Volley[kind]
+	return math.max(volley.kaijuDamage, most * AirstrikeRules.Worth / volley.shots)
+end
+
 AirstrikeRules.Planes = 3
 AirstrikeRules.BombsPerPlane = 3
-local ABREAST = 22
+-- Near enough together that all of them reach a kaiju in the middle.
+local ABREAST = 18
 local APART = 24
--- The missiles of a submarine come down on alternate sides of the middle.
-local MISSILES_APART = 9
 -- What a hit does to the kaiju's feet: up over the shops and most of a block away.
 local THROW_UP, THROW_ALONG = 132, 84
 -- However many commanders call a strike, it gets this long on the ground in between.
 AirstrikeRules.ThrowRestSeconds = 8
+-- Every torpedo but the last only pushes it, by this share of a throw: thrown three times in
+-- three seconds, whoever plays it might as well put the controls down.
+local PUSH = 0.55
+
+-- What the kaiju can do about it. A torpedo comes in level, so it can be hit back with a fist
+-- by one that faces it, and whatever comes at it in the open goes flying from any of its big
+-- area attacks. What a warship fires is light, and nothing stops that.
+AirstrikeRules.Bat = table.freeze({
+	-- Before it lands, for a fist and for the bigger blows.
+	Seconds = 0.8,
+	BlowSeconds = 1.1,
+	-- How far it may look away from where the thing is coming from: a cosine.
+	Facing = 0.1,
+	-- From there to the submarine it came from, and how many of its own that can take.
+	BackSeconds = 1.25,
+	Sinks = 2,
+	-- The computer's kaiju tries it with this share of them, this long before they land.
+	AiShare = 0.3,
+	AiSeconds = 0.8,
+})
 
 -- Low enough to be on screen for whoever is pointing at the kaiju.
 AirstrikeRules.Altitude = 150
@@ -152,10 +185,6 @@ function AirstrikeRules.Shot(kind: Kind, index: number, heading: Vector3): (Vect
 		-- The outer planes hang back a little, so the pattern is an arrowhead.
 		return right * across * ABREAST + heading * (along * APART - math.abs(across) * 9),
 			(row - 1) * volley.gap
-	elseif kind == "Submarine" then
-		local side = if index % 2 == 1 then 1 else -1
-		local along = if (index - 1) // 2 % 2 == 0 then 1 else -1
-		return (right * side + heading * along) * MISSILES_APART, (index - 1) * volley.gap
 	end
 	return Vector3.zero, (index - 1) * volley.gap
 end
@@ -169,10 +198,36 @@ end
 
 -- How a hit throws the kaiju: away from whoever is pointing at it, and away from the
 -- bomb. `offset` is from the bomb to the kaiju.
-function AirstrikeRules.Throw(offset: Vector3, heading: Vector3): Vector3
+function AirstrikeRules.Throw(offset: Vector3, heading: Vector3, share: number?): Vector3
 	local away = Vector3.new(offset.X, 0, offset.Z)
 	local way = heading + (if away.Magnitude > 0.1 then away.Unit * 0.7 else Vector3.zero)
-	return way.Unit * THROW_ALONG + Vector3.new(0, THROW_UP, 0)
+	return (way.Unit * THROW_ALONG + Vector3.new(0, THROW_UP, 0)) * (share or 1)
+end
+
+-- What that share is for one of its shots, and whether it takes the kaiju off its feet.
+function AirstrikeRules.ThrowShare(kind: Kind, index: number): (number, boolean)
+	local isLast = kind ~= "Submarine" or index == AirstrikeRules.Volley[kind].shots
+	return if isLast then 1 else PUSH, isLast
+end
+
+-- Whether a blow knocks away something that lands in this many seconds. `facing` is which way
+-- the fist goes and `from` where the thing comes from; without them it is one of the blows
+-- that go out all round.
+function AirstrikeRules.CanBat(
+	kind: Kind,
+	landsIn: number,
+	facing: Vector3?,
+	from: Vector3?
+): boolean
+	local bat = AirstrikeRules.Bat
+	if landsIn < 0 or kind == "Warship" then
+		return false
+	elseif not facing then
+		return landsIn <= bat.BlowSeconds
+	end
+	return kind == "Submarine"
+		and landsIn <= bat.Seconds
+		and (from == nil or facing:Dot(from) >= bat.Facing)
 end
 
 -- Where plane `index` is, `seconds` after the bombs land (or before, if negative).
@@ -196,7 +251,8 @@ export type Berth = { place: Vector3, course: Vector3 }
 -- How far off a ship stops and how far above the kaiju, how much of its run up to there is
 -- seen, and how hard it pulls away afterwards.
 local SHIPS = table.freeze({
-	Submarine = table.freeze({ away = 540, rise = 70, run = 520, push = 62 }),
+	-- High over the roofs and the domes, where everybody can see it come.
+	Submarine = table.freeze({ away = 480, rise = 215, run = 520, push = 62 }),
 	Warship = table.freeze({ away = 1020, rise = 640, run = 1400, push = 280 }),
 })
 -- It has stopped this long before it opens fire, and stays this long after its last shot.

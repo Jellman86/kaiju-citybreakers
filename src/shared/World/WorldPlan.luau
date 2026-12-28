@@ -414,7 +414,7 @@ WorldPlan.WildPlaces = table.freeze(WILD_PLACES) :: { WildPlace }
 -- Where people came to look at the monster: a few small buildings just outside the way out
 -- that leads to a town soonest. A kaiju is meant to flatten one on its way past, a few steps
 -- from where it wakes. It is no town: nobody commands it, it is not on the map, no guns stand
--- in it, and it is worth a tenth of the first evolution.
+-- in it, and it is worth a quarter of the first evolution.
 export type Outpost = {
 	-- What its buildings carry in place of a city's id.
 	id: string,
@@ -443,8 +443,9 @@ type OutpostSite = {
 -- Half of the level yard, and how far round it the ground slopes back to how it lies.
 WorldPlan.OutpostYard = Vector2.new(62, 36)
 local OUTPOST_BANK = 45
--- The least that any building pays. None is as much work as the big ones of a town.
-WorldPlan.OutpostEnergy = 3
+-- Far more than their size is worth, so that the first smashes of a round fill the ring by
+-- something to look at.
+WorldPlan.OutpostEnergy = 7
 -- Two smashes of the weakest of the four, however tall it is.
 local OUTPOST_HEALTH = 8
 local OUTPOST_SITES: { OutpostSite } = {
@@ -1191,10 +1192,10 @@ function WorldPlan.QuickestWayOut(lair: Lair, from: Vector3, look: Vector3?): Wa
 	return best
 end
 
--- Where somebody new to the kaiju wakes: on the floor of the lair, but well on the way to
--- that town, with room in front of them for the camera (WakeShot).
+-- Where a player's kaiju wakes: on the floor of the lair, but well on the way to that town
+-- and the outpost before it, with room in front of them for the camera (WakeShot).
 local NEW_START_SHORT = 90
-function WorldPlan.NewKaijuSpawn(lairId: string): (Vector3, Vector3)
+function WorldPlan.PlayerKaijuSpawn(lairId: string): (Vector3, Vector3)
 	local lair: Lair = (WorldPlan.Lairs :: any)[lairId] or STORM_PEAK
 	local way = WorldPlan.QuickestWayOut(lair, lair.center)
 	if not way then

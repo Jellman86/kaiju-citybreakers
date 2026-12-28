@@ -111,8 +111,8 @@ EconomyContract.CoreRepair = table.freeze({
 -- the kaiju rests: without that, one city's middle was all three evolutions in a row. What
 -- it eats then still counts, but for half, and never for the last bite: a minute in which
 -- smashing moves nothing on the screen was the dullest of the round. All provisional.
-EconomyContract.EvolutionThresholds = table.freeze({ 140, 240, 380 })
-EconomyContract.EvolutionRestSeconds = 60
+EconomyContract.EvolutionThresholds = table.freeze({ 140, 240, 320 })
+EconomyContract.EvolutionRestSeconds = 40
 EconomyContract.RestingFoodShare = 0.5
 EconomyContract.RestingFull = 0.9
 

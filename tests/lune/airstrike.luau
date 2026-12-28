@@ -102,8 +102,20 @@ test("a kaiju that stands still is hit by most of it, and by about as much of ea
 			return STILL
 		end)
 		local hurt = count * volley.kaijuDamage
-		assert(count > volley.shots / 2, `{kind}: {count} hit`)
+		-- All nine bombs of a strike used to be dropped, and two of them never reached it.
+		assert(count >= volley.shots * 0.75, `{kind}: {count} hit`)
 		assert(hurt >= 350 and hurt <= 660, `{kind} does {hurt}`)
+	end
+end)
+
+test("a big kaiju loses as large a share of its health", function()
+	for _, kind in KINDS do
+		local volley = Rules.Volley[kind]
+		assert(Rules.KaijuDamage(kind, 6000) == volley.kaijuDamage, `{kind}: a small one`)
+		for _, most in { 18000, 40000 } do
+			local share = Rules.KaijuDamage(kind, most) * volley.shots / most
+			assert(math.abs(share - Rules.Worth) < 1e-6, `{kind}: {share} of {most}`)
+		end
 	end
 end)
 
@@ -187,6 +199,56 @@ test("a hit throws the kaiju on along the bombers' way, whichever side it was on
 		local far = Vector3.new(thrown.X, 0, thrown.Z).Magnitude * seconds
 		assert(along > 60 and far < 130, `{far} studs, {along} of them forwards`)
 		assert(seconds > 1 and seconds < 1.8, `{seconds} seconds in the air`)
+	end
+end)
+
+test("only the last torpedo takes the kaiju off its feet, and the others push it", function()
+	local shots = Rules.Volley.Submarine.shots
+	for index = 1, shots do
+		local share, isHard = Rules.ThrowShare("Submarine", index)
+		assert(isHard == (index == shots), `torpedo {index}`)
+		local seconds = 2 * Rules.Throw(NORTH * 5, NORTH, share).Y / 196.2
+		-- On its feet again, with time to hit the next one, before that gets there.
+		assert(isHard or seconds < Rules.Volley.Submarine.gap * 0.6, `{seconds} seconds up`)
+	end
+	local share, isHard = Rules.ThrowShare("Bombers", 1)
+	assert(share == 1 and isHard, "bombs throw it")
+end)
+
+test("a fist sends a torpedo back, if it is in time and goes the right way", function()
+	local bat, from = Rules.Bat, NORTH
+	assert(Rules.CanBat("Submarine", bat.Seconds * 0.5, NORTH, from), "in time, and at it")
+	assert(not Rules.CanBat("Submarine", bat.Seconds + 0.1, NORTH, from), "too soon")
+	assert(not Rules.CanBat("Submarine", -0.05, NORTH, from), "too late")
+	assert(not Rules.CanBat("Submarine", 0.3, NORTH * -1, from), "with its back to it")
+	assert(not Rules.CanBat("Bombers", 0.3, NORTH, nil), "a fist does nothing to a bomb")
+end)
+
+test("a big blow all round knocks away bombs and torpedoes, and never what is light", function()
+	assert(Rules.CanBat("Submarine", 0.9) and Rules.CanBat("Bombers", 0.9), "both")
+	assert(not Rules.CanBat("Warship", 0.3), "a beam from a warship")
+	assert(not Rules.CanBat("Bombers", Rules.Bat.BlowSeconds + 0.1), "long before they land")
+end)
+
+test("there is time to see a torpedo, turn round and hit it", function()
+	-- From the press to the blow, as in Config.Combat, and what is lost on the way there.
+	local fist, lag = 0.48, 0.12
+	local volley = Rules.Volley.Submarine
+	local window = Rules.Bat.Seconds + fist - (fist + lag)
+	assert(window >= 0.6, `only {window} seconds to press`)
+	-- The mark is there before the first moment that counts, with time to react.
+	assert(volley.flight - Rules.Bat.Seconds - fist > 1.2, "it is hardly on its way")
+	assert(volley.warning >= Rules.Bat.BlowSeconds, "it can be hit before it is marked")
+end)
+
+test("a submarine takes fewer hits than it fires", function()
+	assert(Rules.Bat.Sinks < Rules.Volley.Submarine.shots)
+	assert(Rules.SunkCooldownSeconds > Rules.CooldownSeconds)
+end)
+
+test("the submarine comes in over the roofs", function()
+	for _, berth in Rules.Berths("Submarine", STILL, NORTH) do
+		assert(berth.place.Y >= 180, `{berth.place.Y} over the kaiju`)
 	end
 end)
 

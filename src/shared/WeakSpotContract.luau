@@ -35,6 +35,11 @@ WeakSpotContract.BreakPoints = 60
 -- other spot still makes it stagger. Two commanders could keep it down otherwise.
 WeakSpotContract.FallSeconds = 2.7
 WeakSpotContract.FallRestSeconds = 12
+-- One clock for everything that takes a player's kaiju off its feet or knocks it off its
+-- stride: a broken spot, a mine, a ram, a bomb on its back, a strike. Each of them had one of
+-- its own, and one after another they kept its player from doing anything for up to twenty
+-- seconds. For this long after one is over the next still hurts, and no more than that.
+WeakSpotContract.SteadySeconds = 7
 -- How much further beside a spot counts while it is down: its body is not quite where
 -- the server has it.
 WeakSpotContract.DownStuds = 12

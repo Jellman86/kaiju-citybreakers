@@ -8,6 +8,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
+local CombatVisuals = require(script.Parent.CombatVisuals)
 local DustPool = require(script.Parent.DustPool)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Sfx = require(script.Parent.Sfx)
@@ -24,6 +25,9 @@ export type Craft = {
 	-- It has been sent away without firing.
 	TurnAway: (seconds: number) -> (),
 	Middle: () -> Vector3,
+	-- One of its own shots has come back and gone off against it. The last it can take is the
+	-- end of it.
+	Struck: (isLast: boolean) -> (),
 	Destroy: () -> (),
 }
 
@@ -33,13 +37,11 @@ local LAMP = rgb(255, 222, 156)
 local FLAME = rgb(255, 184, 104)
 local FLAT = Vector3.new(1, 0, 1)
 
+-- Out of its side, below the deck, from the front to the back: how far out, how far up and how
+-- far along.
+local TUBES = { Vector3.new(13, -3, -46), Vector3.new(13, -3, -18), Vector3.new(13, -3, 10) }
 -- The same numbers as in assets/blender/props/strike.py, with its up and back as the game
 -- has them.
-local TUBES = {} :: { Vector3 }
-for _, along in { 12, 0, -12, -24 } do
-	table.insert(TUBES, Vector3.new(4.6, 21.4, -along))
-	table.insert(TUBES, Vector3.new(-4.6, 21.4, -along))
-end
 local MOUNTS = {
 	Vector3.new(0, -25, -152),
 	Vector3.new(0, -25, -84),
@@ -129,6 +131,7 @@ local function bombers(folder: Instance, start: Vector3, heading: Vector3): Craf
 		Middle = function()
 			return middle
 		end,
+		Struck = function() end,
 		Destroy = function()
 			for _, plane in planes do
 				plane.model:Destroy()
@@ -171,7 +174,7 @@ local function submarine(folder: Instance, station: Vector3, course: Vector3): C
 	local screw = PropPieces.Place("SeaScrew", frame, model, SCREW_SCALE)
 	local pivot = body.PivotOffset
 	-- Two lamps on its sail that look for the kaiju.
-	local lamps = {} :: { { from: Attachment, to: Attachment } }
+	local lamps = {} :: { { from: Attachment, to: Attachment, beam: Beam } }
 	for _, side in { -1, 1 } do
 		local from = Instance.new("Attachment")
 		from.CFrame = pivot * CFrame.new(side * 4.6, 19.4, -73)
@@ -190,7 +193,7 @@ local function submarine(folder: Instance, station: Vector3, course: Vector3): C
 		beam.Color = ColorSequence.new(LAMP)
 		beam.Transparency = NumberSequence.new(0.62, 1)
 		beam.Parent = body
-		table.insert(lamps, { from = from, to = to })
+		table.insert(lamps, { from = from, to = to, beam = beam })
 	end
 	-- What its screw leaves behind it.
 	local stern = Instance.new("Attachment")
@@ -209,17 +212,54 @@ local function submarine(folder: Instance, station: Vector3, course: Vector3): C
 	wake.Parent = stern
 	model.Parent = folder
 
+	-- What pours out of a hole in it.
+	local leak = Instance.new("ParticleEmitter")
+	leak.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	leak.Color = ColorSequence.new(rgb(240, 248, 250), rgb(60, 66, 74))
+	leak.Size = NumberSequence.new(14, 52)
+	leak.Transparency = NumberSequence.new(0.35, 1)
+	leak.Lifetime = NumberRange.new(1.6, 2.8)
+	leak.Rate = 26
+	leak.Speed = NumberRange.new(16, 34)
+	leak.SpreadAngle = Vector2.new(24, 24)
+	leak.Acceleration = Vector3.new(0, 16, 0)
+	leak.Enabled = false
+	local hole = Instance.new("Attachment")
+	hole.CFrame = pivot * CFrame.new(0, 6, -10)
+	hole.Parent = body
+	leak.Parent = hole
+
 	local away: number? = nil
 	local turned = 0
 	local nextPing = -math.huge
+	-- How long it has been going down, and how hard the last blow still rolls it.
+	local sinking: number? = nil
+	local roll = 0
+	-- Which of its sides the kaiju is on.
+	local side = 1
+	local function tube(index: number): CFrame
+		local at = TUBES[(index - 1) % #TUBES + 1]
+		return frame
+			* CFrame.new(at.X * side, at.Y, at.Z)
+			* CFrame.Angles(0, -side * math.pi / 2, 0)
+	end
 	return {
 		Step = function(seconds, point, dt)
 			local rock = math.sin(seconds * 0.9)
 			frame = lie("Submarine", station, course, point, seconds, away, rock * 0.02)
 				+ Vector3.new(0, rock * 1.6, 0)
+			side = if frame.RightVector:Dot(point - frame.Position) >= 0 then 1 else -1
+			roll *= math.exp(-1.6 * dt)
+			frame *= CFrame.Angles(0, 0, side * roll * math.cos(seconds * 7))
+			if sinking then
+				sinking += dt
+				local gone = math.min(sinking, 9)
+				frame = (frame + Vector3.new(0, -7 * gone * gone, 0))
+					* CFrame.Angles(math.min(gone * 0.13, 0.7), 0, side * math.min(gone * 0.1, 0.5))
+			end
 			body:PivotTo(frame)
 			lit:PivotTo(frame)
-			turned += dt * (if seconds > 0 or away then 14 else 7)
+			turned += dt * (if sinking then 1.5 elseif seconds > 0 or away then 14 else 7)
 			screw:PivotTo(
 				frame
 					* CFrame.new(SCREW)
@@ -237,21 +277,19 @@ local function submarine(folder: Instance, station: Vector3, course: Vector3): C
 				Sfx.Play("Sonar", frame.Position)
 			end
 		end,
-		Muzzle = function(index)
-			local tube = TUBES[(index - 1) % #TUBES + 1]
-			return frame * CFrame.new(tube) * CFrame.Angles(math.pi / 2, 0, 0)
-		end,
+		Muzzle = tube,
 		Fired = function(index)
-			local tube = frame * CFrame.new(TUBES[(index - 1) % #TUBES + 1])
-			Sfx.Play("SiloPop", tube.Position)
-			DustPool.Burst(tube, {
-				count = 7,
-				size = 13,
-				speed = 40,
-				lifetime = 1.3,
+			local from = tube(index)
+			Sfx.Play("SiloPop", from.Position)
+			Sfx.Play("Rocket", from.Position)
+			DustPool.Burst(from * CFrame.Angles(-math.pi / 2, 0, 0), {
+				count = 12,
+				size = 18,
+				speed = 62,
+				lifetime = 1.4,
 				color = rgb(232, 246, 250),
-				area = Vector3.one * 3,
-				spread = 20,
+				area = Vector3.one * 4,
+				spread = 22,
 				opacity = 0.6,
 			})
 		end,
@@ -260,6 +298,35 @@ local function submarine(folder: Instance, station: Vector3, course: Vector3): C
 		end,
 		Middle = function()
 			return frame.Position
+		end,
+		Struck = function(isLast)
+			local at = frame.Position
+			CombatVisuals.Explosion(at, if isLast then 74 else 46)
+			CombatVisuals.Shockring(at, if isLast then 190 else 110, LAMP)
+			roll = 0.4
+			leak.Enabled = true
+			if not isLast then
+				return
+			end
+			sinking = 0
+			leak.Rate = 60
+			wake.Enabled = false
+			for _, lamp in lamps do
+				lamp.beam.Enabled = false
+			end
+			lit.Color = rgb(40, 40, 46)
+			lit.Material = Enum.Material.SmoothPlastic
+			Sfx.Play("WreckGroan", at)
+			for index = 1, 3 do
+				task.delay(0.35 * index, function()
+					if body.Parent then
+						CombatVisuals.Explosion(
+							(frame * CFrame.new(0, 8, 70 - 45 * index)).Position,
+							40
+						)
+					end
+				end)
+			end
 		end,
 		Destroy = function()
 			model:Destroy()
@@ -384,6 +451,7 @@ local function warship(folder: Instance, station: Vector3, course: Vector3): Cra
 		Middle = function()
 			return frame.Position
 		end,
+		Struck = function() end,
 		Destroy = function()
 			model:Destroy()
 		end,

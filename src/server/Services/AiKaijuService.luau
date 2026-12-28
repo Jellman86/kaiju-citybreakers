@@ -511,15 +511,17 @@ function AiKaijuService:RecordOwnerDamage(ownerUserId: number, amount: number, s
 end
 
 -- Bombs have blown it off its feet. It can do nothing until it is down again.
-function AiKaijuService:Throw(velocity: Vector3, flight: number)
+function AiKaijuService:Throw(velocity: Vector3, flight: number, isHard: boolean)
 	local body = self._body
 	if not body then
 		return
 	end
 	self._desiredMove = Vector3.zero
 	self._busyUntil = math.max(self._busyUntil, os.clock() + flight + 0.3)
-	self._staggeredUntil =
-		math.max(self._staggeredUntil, os.clock() + flight + LeapRules.DazedSeconds)
+	self._staggeredUntil = math.max(
+		self._staggeredUntil,
+		os.clock() + flight + (if isHard then LeapRules.DazedSeconds else 0)
+	)
 	self._leap:Throw(body.model, velocity)
 end
 
@@ -623,7 +625,8 @@ function AiKaijuService:Spawn(
 	maxHealth: number,
 	kind: KaijuRoster.Kind,
 	headStart: number?,
-	raid: number?
+	raid: number?,
+	isGentle: boolean?
 )
 	self:Despawn()
 	self._generation += 1
@@ -706,7 +709,7 @@ function AiKaijuService:Spawn(
 		if kind.power == "Quake" or kind.power == "Lift" then "Quake" else "Beam",
 		buildMindConfig(),
 		seed,
-		KaijuRetreat.new(RetreatRules.For(kind.id))
+		KaijuRetreat.new(RetreatRules.For(kind.id, isGentle))
 	)
 	table.clear(self._path)
 	table.clear(self._pendingSources)

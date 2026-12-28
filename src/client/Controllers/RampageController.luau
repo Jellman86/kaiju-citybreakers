@@ -2,7 +2,9 @@
 
 -- What the player of a kaiju sees of the chain, of the goals and of a commander it has
 -- beaten (RampageService): a count that gets louder on the right, one line under the guide,
--- and a shout across the top. They only draw what the server has written on the player. Everybody sees the steam; that is RageAura.
+-- and a shout across the top, which is also for the other things it does to hit back. They
+-- only draw what the server has written on the player. Everybody sees the steam; that is
+-- RageAura.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -62,6 +64,14 @@ local SHOUT_SECONDS = 3.2
 -- How much of that the widest line in it takes up.
 local TROPHY_WIDTH = 470
 
+-- What is shouted, by what it has done.
+local FEATS = Config.Rampage.Feats
+local BEATEN = "COMMANDER DOWN!"
+local SHOUTS: { [string]: string } = table.freeze({
+	Batted = "KNOCKED BACK!",
+	Sunk = "SUBMARINE SUNK!",
+	Shaken = "SHOOK THEM OFF!",
+})
 local CRUSHED = Vector2.new(330, 50)
 local CRUSHED_SECONDS = 2
 -- Near enough to a tall building to be told what it can do with it.
@@ -153,6 +163,12 @@ local function buildChain(gui: ScreenGui): Drawn
 	paid.Position = UDim2.fromScale(0.1, 0.12)
 	paid.Size = UDim2.fromOffset(60, 30)
 	paid.Rotation = 8
+	-- And what it heals, on the other side of the count.
+	local healed = write(art, "Healed", Face.Shout, 28, C.Red, 4)
+	healed.AnchorPoint = Vector2.new(0.5, 0.5)
+	healed.Position = UDim2.fromScale(0.9, 0.12)
+	healed.Size = UDim2.fromOffset(60, 30)
+	healed.Rotation = 8
 	-- How long there is to break something else.
 	local time = Bar.New(frame, UDim2.new(0.5, -50, 1, -8), UDim2.fromOffset(100, 6))
 
@@ -173,7 +189,7 @@ local function buildChain(gui: ScreenGui): Drawn
 	end
 
 	local shown, step = 0, 0
-	local paidUntil = 0
+	local paidUntil, healedUntil = 0, 0
 	return {
 		frame = frame,
 		Place = place,
@@ -229,10 +245,17 @@ local function buildChain(gui: ScreenGui): Drawn
 						paidUntil = now + 1.6
 						Look.Pop(paid, 2, 0.4)
 					end
+					local heals = math.round((tuning.StepHeal[reached] or 0) * 100)
+					if heals > 0 then
+						healed.Text = `+{heals}%`
+						healedUntil = now + 1.6
+						Look.Pop(healed, 2, 0.4)
+					end
 				end
 				step = reached
 			end
 			paid.Visible = now < paidUntil
+			healed.Visible = now < healedUntil
 		end,
 	}
 end
@@ -425,7 +448,7 @@ local function buildTrophy(gui: ScreenGui): Drawn
 	title.Position = UDim2.new(0.5, 0, 0, 62)
 	title.Size = UDim2.new(1, 0, 0, 60)
 	title.Rotation = -3
-	title.Text = "COMMANDER DOWN!"
+	title.Text = BEATEN
 
 	local row = Instance.new("Frame")
 	row.Name = "Spoils"
@@ -466,7 +489,6 @@ local function buildTrophy(gui: ScreenGui): Drawn
 	local ready, readyIcon, readyWords = spoil(2, "Beam")
 	local food, foodIcon, foodWords = spoil(3, "Evolve")
 	local none, noneIcon, noneWords = spoil(4, "Clock")
-	healthWords.Text = `+{math.round(Config.Rampage.Trophy.HealShare * 100)}% HEALTH`
 	readyWords.Text = "ATTACKS READY"
 	noneWords.Text = "THEY ONLY JUST CAME BACK. NOTHING THIS TIME"
 
@@ -474,12 +496,17 @@ local function buildTrophy(gui: ScreenGui): Drawn
 	local shownUntil = 0
 	local function begin(now: number, accent: Color3)
 		local paid = numberOn(TROPHY.Paid)
-		local isPaid = paid > 0
+		local isPaid = paid ~= RampageRules.TooSoon
 		shownUntil = now + SHOUT_SECONDS
+		local feat = wordOn(TROPHY.Feat)
+		local worth = FEATS[feat]
+		local heals = if worth then worth.HealShare else Config.Rampage.Trophy.HealShare
+		title.Text = SHOUTS[feat] or BEATEN
 		name.Text = string.upper(wordOn(TROPHY.Name))
-		for _, chip in { health, ready, food } do
-			chip.Visible = isPaid
-		end
+		healthWords.Text = `+{math.round(heals * 100)}% HEALTH`
+		food.Visible = paid > 0
+		health.Visible = isPaid and heals > 0
+		ready.Visible = health.Visible
 		none.Visible = not isPaid
 		foodWords.Text = `+{paid} ENERGY`
 		local special = ActionLook.Get("special", KaijuRoster.Of(player.Character))
