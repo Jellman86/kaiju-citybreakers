@@ -4,14 +4,18 @@
 -- above the build tray instead of small bubbles floating in the world.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local InputKind = require(script.Parent.Parent.InputKind)
 local Buttons = require(script.Parent.Parent.Buttons)
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local PanelState = require(script.Parent.Parent.PanelState)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 local player = Players.LocalPlayer
+local POINTS = EconomyContract.PlayerAttribute.DefenderPoints
 
 local InteractController = {}
 
@@ -29,6 +33,16 @@ local function keyFor(prompt: ProximityPrompt): Enum.KeyCode?
 		then nil
 		elseif device == "Gamepad" then prompt.GamepadKeyCode
 		else prompt.KeyboardKeyCode
+end
+
+-- How many points a commander still needs for what the prompt sells: its price stands in
+-- brackets after what it does.
+local function shortBy(prompt: ProximityPrompt): number
+	local price = tonumber(string.match(prompt.ActionText, "%((%d+)%)$"))
+	if not price or not PlayerRole.IsHuman(player) then
+		return 0
+	end
+	return math.max(0, price - (tonumber(player:GetAttribute(POINTS)) or 0))
 end
 
 local function text(parent: Instance, size: number, color: Color3, face: Font): TextLabel
@@ -51,7 +65,7 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 	local small = HudScale.IsCompact()
 	button.Size = if small then UDim2.fromOffset(196, 54) else UDim2.fromOffset(300, 64)
 	button.LayoutOrder = if prompt.KeyboardKeyCode == Enum.KeyCode.E then 2 else 1
-	Look.Dress(button, "Button", Look.Color.Yellow)
+	local skin = Look.Dress(button, "Button", Look.Color.Yellow)
 
 	local key = Buttons.CreateCap(button, 36, keyFor(prompt))
 	key.frame.Position = UDim2.fromOffset(14, if small then 7 else 12)
@@ -84,6 +98,11 @@ local function createButton(prompt: ProximityPrompt, parent: Instance): (TextBut
 		if small and HudScale.IsTouch() then
 			words = if words == "" then "TAP HERE" else `TAP HERE: {words}`
 		end
+		local short = shortBy(prompt)
+		if short > 0 then
+			words = `NEED {short} MORE POINTS`
+		end
+		skin.Tint(if short > 0 then Look.Color.Steel else Look.Color.Yellow)
 		object.Text = words
 		action.Position = UDim2.fromOffset(left, if words == "" then top + 9 else top)
 	end
@@ -139,6 +158,7 @@ function InteractController.Start()
 			prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh),
 			prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh),
 			InputKind.Changed:Connect(refresh),
+			player:GetAttributeChangedSignal(POINTS):Connect(refresh),
 			button.InputBegan:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch

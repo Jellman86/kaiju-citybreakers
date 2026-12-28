@@ -37,8 +37,6 @@ local ATTRIBUTE = VehicleContract.Attribute
 local VIEW_STEP, HUD_STEP = "JetView", "JetSights"
 local player = Players.LocalPlayer
 
--- On a player: the stick pushed up is nose up, for whoever wants it so.
-local FLIP_ATTRIBUTE = "FlipFlying"
 -- A stick is gentle round its middle, where aiming is done.
 local DEAD_ZONE, CURVE = 0.13, 1.5
 -- How far the mouse pushes the stick for each point it moves, and how fast that comes back.
@@ -166,7 +164,9 @@ function JetController:_read(dt: number): JetFlight.Input
 	local pushed: Vector2? = if isGamepad then pad:Value("drive") else WalkControls.Stick()
 	local stick = if pushed and not PanelState.TakesInput() then eased(pushed) else Vector2.zero
 	-- Back is up, as in a real one.
-	local pitch = if player:GetAttribute(FLIP_ATTRIBUTE) == true then stick.Y else -stick.Y
+	local pitch = if player:GetAttribute(JetContract.FlipAttribute) == true
+		then stick.Y
+		else -stick.Y
 	local function down(id: string): number
 		return if pad:IsDown(id) then 1 else 0
 	end

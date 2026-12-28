@@ -13,6 +13,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local ChooserController = require(script.Parent.ChooserController)
 local Config = require(ReplicatedStorage.Shared.Config)
+local JetContract = require(ReplicatedStorage.Shared.JetContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local Look = require(script.Parent.Parent.Look)
@@ -313,9 +314,19 @@ function HudController:_buildSettings(parent: ScreenGui)
 		tintGuide(if off then C.Steel else C.Yellow)
 	end)
 
+	-- Pulling back is up in a jet. Half of those who play want it the other way round.
+	local flipBtn, tintFlip = makeToggle(4, "Strike", "Flip up and down in planes: OFF")
+	flipBtn.Activated:Connect(function()
+		local flips = player:GetAttribute(JetContract.FlipAttribute) ~= true
+		player:SetAttribute(JetContract.FlipAttribute, flips)
+		flipBtn.Text = `Flip up and down in planes: {if flips then "ON" else "OFF"}`
+		tintFlip(if flips then C.Yellow else C.Steel)
+	end)
+	tintFlip(C.Steel)
+
 	local controlsLabel = Instance.new("TextLabel")
 	controlsLabel.Name = "ControlsSummary"
-	controlsLabel.Position = UDim2.fromOffset(24, 298)
+	controlsLabel.Position = UDim2.fromOffset(24, 346)
 	controlsLabel.Size = UDim2.new(1, -48, 0, 66)
 	controlsLabel.BackgroundTransparency = 1
 	controlsLabel.TextWrapped = true
@@ -341,7 +352,7 @@ function HudController:_buildSettings(parent: ScreenGui)
 	-- A phone has no room for the controls, and its buttons say what they do.
 	HudScale.Bind(drawer, function()
 		controlsLabel.Visible = not HudScale.IsCompact()
-		drawer.Size = UDim2.fromOffset(340, if controlsLabel.Visible then 412 else 336)
+		drawer.Size = UDim2.fromOffset(340, if controlsLabel.Visible then 460 else 384)
 		-- Beside the cog there, as under it the last line would be off the screen.
 		drawer.Position = if HudScale.IsCompact()
 			then UDim2.new(1, -62, 0, 6)
@@ -391,14 +402,14 @@ function HudController:_buildSettings(parent: ScreenGui)
 			end
 		end),
 	}
-	local tutorialBtn = makeToggle(4, "Person", "How to play")
+	local tutorialBtn = makeToggle(5, "Person", "How to play")
 	tutorialBtn.Activated:Connect(function()
 		setSettingsOpen(false)
 		TutorialController.Open()
 	end)
 
 	-- A way out that does not mean leaving the game. Asked twice, as it cannot be undone.
-	local leaveBtn, tintLeave = makeToggle(5, "Exit", "Leave the battle")
+	local leaveBtn, tintLeave = makeToggle(6, "Exit", "Leave the battle")
 	local leaveAskedAt = -math.huge
 	local function describeLeave()
 		local canLeave = player:GetAttribute("RoundActive") == true

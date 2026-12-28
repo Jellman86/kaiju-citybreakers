@@ -15,6 +15,8 @@ JetContract.PromptName = "JetPrompt"
 JetContract.KnockAttribute = "JetKnocks"
 -- On a player, by their own device: how far they are with learning to fly (GuideRules).
 JetContract.LessonAttribute = "JetLesson"
+-- On a player: the stick pushed up is nose up, for whoever wants it so.
+JetContract.FlipAttribute = "FlipFlying"
 
 JetContract.Cost = 120
 JetContract.Health = 150

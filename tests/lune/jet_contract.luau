@@ -121,5 +121,49 @@ test("one that is shoved goes round once, slows, and flies on the right way up",
 	assert(not state.stalled, "and still flies")
 end)
 
+-- Looks for `seconds` at what `seen` says it sees, and says whether it has it at the end.
+local function look(lock: any, seconds: number, seen: any): boolean
+	local has = false
+	for _ = 1, math.round(seconds * 60) do
+		has = JetContract.Track(lock, seen, 1 / 60)
+	end
+	return has
+end
+
+test("a lock takes a moment, and a tower in between does not end it", function()
+	local lock, hold = JetContract.NoLock(), JetContract.Missile.holdSeconds
+	assert(not look(lock, hold / 2, "kaiju"), "not at once")
+	assert(look(lock, hold, "kaiju"), "after that it has it")
+	assert(look(lock, JetContract.Missile.graceSeconds / 2, nil), "still, behind a tower")
+	assert(look(lock, 0.1, "kaiju"), "and out again")
+	assert(not look(lock, JetContract.Missile.graceSeconds + 0.1, nil), "but not for ever")
+	assert(lock.target == nil and lock.held == 0, "it starts again from nothing")
+end)
+
+test("a lock does not jump to whatever comes past", function()
+	local lock = JetContract.NoLock()
+	look(lock, 1, "kaiju")
+	assert(look(lock, 0.2, "flier"), "the kaiju is still what it has")
+	assert(lock.target == "kaiju", tostring(lock.target))
+	assert(not look(lock, JetContract.Missile.graceSeconds, "flier"), "the flier starts anew")
+	assert(lock.target == "flier", tostring(lock.target))
+	assert(look(lock, JetContract.Missile.holdSeconds, "flier"), "and is had in its turn")
+end)
+
+test("the gun leads what moves, and says so when it is too far", function()
+	local gun = JetContract.Gun
+	local still = JetContract.Lead(Vector3.zero, 120, Vector3.new(0, 0, -200), Vector3.zero)
+	assert(still and (still - Vector3.new(0, 0, -200)).Magnitude < 1e-3, "straight at it")
+	local way = Vector3.new(90, 0, 0)
+	local ahead = JetContract.Lead(Vector3.zero, 120, Vector3.new(0, 0, -200), way)
+	assert(ahead and ahead.X > 10, "in front of it")
+	-- A round that leaves for there now and the thing itself arrive together.
+	local seconds = ahead.Magnitude / (gun.speed + 120)
+	local there = Vector3.new(0, 0, -200) + way * seconds
+	assert((there - ahead).Magnitude < 1.5, `{(there - ahead).Magnitude} studs out`)
+	local far = Vector3.new(0, 0, -(gun.speed + 120) * gun.life - 20)
+	assert(JetContract.Lead(Vector3.zero, 120, far, Vector3.zero) == nil, "out of reach")
+end)
+
 print(`jet_contract: {passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)
