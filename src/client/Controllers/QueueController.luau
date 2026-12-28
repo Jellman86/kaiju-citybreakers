@@ -746,9 +746,9 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 				shownMarks = now
 				pips.Set(now, "Ink")
 			end
-			local look = RunRules.Kinds[NextRound.Kind()]
-			show(twistTitle, `NEXT: {look.title}`, C.Yellow)
-			show(twistLine, look.say)
+			local name, say = NextRound.Look()
+			show(twistTitle, `NEXT: {name}`, C.Yellow)
+			show(twistLine, say)
 		else
 			local heading, words, color = "", "", nil :: Color3?
 			if view.lines then
