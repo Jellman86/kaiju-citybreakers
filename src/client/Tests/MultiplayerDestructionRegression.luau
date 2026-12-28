@@ -13,12 +13,18 @@ end
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local ActionPad = require(script.Parent.Parent.ActionPad)
+local PanelState = require(script.Parent.Parent.PanelState)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 
 local MultiplayerDestructionRegression = {}
+
+-- How many pictures this window has drawn. A window that is covered up, or on a computer
+-- that is locked, draws none, and what is only written when one is drawn is then not there.
+local framesDrawn = 0
 
 -- The map the requested test plays on, or nil when there is no test.
 local function requestedMap(): MapRoster.Map?
@@ -39,6 +45,26 @@ local function collapsedList(): string
 	end
 	table.sort(ids)
 	return table.concat(ids, ",")
+end
+
+-- What a check of the screen turns on, for whoever has to find out why it failed.
+local function screenState(): string
+	local player = Players.LocalPlayer
+	local open = {} :: { string }
+	for _, attribute in PanelState.Attribute do
+		if player:GetAttribute(attribute) == true then
+			table.insert(open, attribute)
+		end
+	end
+	local strikes = {} :: { string }
+	for _, other in Players:GetPlayers() do
+		local phase = other:GetAttribute(AirstrikeRules.PlayerAttribute.Phase)
+		if phase ~= nil then
+			table.insert(strikes, tostring(phase))
+		end
+	end
+	return `{framesDrawn} frames drawn, round {player:GetAttribute("RoundActive")}, `
+		.. `open "{table.concat(open, ",")}", strikes "{table.concat(strikes, ",")}"`
 end
 
 local function observe(stage: string): { [string]: any }
@@ -80,6 +106,8 @@ local function observe(stage: string): { [string]: any }
 			then message.Text
 			else "",
 		health = if humanoid then humanoid.Health else -1,
+		framesDrawn = framesDrawn,
+		screen = screenState(),
 	}
 end
 
@@ -91,6 +119,9 @@ function MultiplayerDestructionRegression.TryStart(
 	if not map then
 		return
 	end
+	RunService.RenderStepped:Connect(function()
+		framesDrawn += 1
+	end)
 	task.spawn(function()
 		local remoteInstance = remotes:WaitForChild(StudioTestProtocol.RemoteName, 30)
 		if not remoteInstance or not remoteInstance:IsA("RemoteEvent") then
