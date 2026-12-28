@@ -1,5 +1,11 @@
 # Store listing and metadata
 
+> **Applied on 2026-12-28 with version 37:** the description in English and ten languages, the new icon, six new detail pictures and four new home-page pictures. Genre, promotional text and announcement are still open, and only the owner can do those. What was learned on the way:
+>
+> - Icon and detail pictures go together in one `PATCH` of `assets/v1/assets/137103245194702?updateMask=icon,previews`, and it has to be sent as `multipart`. As JSON it answers 404.
+> - Translations go one language to a call. Five at once all came back with error code 0, the rate limit.
+> - Home-page pictures are uploaded first and then switched on as a set with `personalization/create`, which starts their statistics afresh.
+
 > **For version 37** the texts to use are in [listing-v37.json](../assets/store/listing-v37.json), in all eleven languages, and the plan round them is in [MARKETING.md](MARKETING.md). What follows is how the version 36 listing was made.
 
 > **Applied on 2026-12-27 with version 36:** the English description and the ten translated ones, which now name all three maps and Perigon, and a picture of Perigon on The Moon as the second of six. The names are from version 30. Genre, promotional text and icon are still open. If Roblox refuses a translation with error code 0, wait a minute and send that language alone: it is a rate limit. Error code 20 means its text filter refused a word; Turkish went through once "sıçra" (leap) became "zıpla" (jump).
