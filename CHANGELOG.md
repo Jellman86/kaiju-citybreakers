@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 ### Added
 
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has the same health there as in any other round.
+- **Two, three or four against the computer's kaiju is a fight.** It can take more the more of you there are, does not dawdle when it has several cities to break, and gets tougher or easier as you win or lose together.
+- **Your first round alone as the kaiju is a little easier.** The computer's guns hit less hard in it, and harder again with every round you win.
 - **The second city is ready for you.** Alone as the kaiju, the first city to fall is a warning: guns in the others are better at once, and one more unit is waiting.
 - **Nobody is out for longer than 25 seconds.** It was 30 for a commander who had been beaten four times.
 - **LAST STAND!** When only one city is left, everything there is comes out to meet the kaiju: its wrecked guns are up again, free tanks and aircraft set out in waves, and its airbase hardly lets them land. A siren and a stamp say so to both sides, and a marker shows the kaiju where they come from. For as long as it lasts, everything the kaiju smashes counts double for its chain and its big attacks come back much sooner. It works against people, the computer's cities and the computer's kaiju, in both modes, but only if another city has fallen first.
