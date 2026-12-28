@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
+local FlightBook = require(ReplicatedStorage.Shared.FlightBook)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RamRules = require(ReplicatedStorage.Shared.RamRules)
@@ -175,6 +176,7 @@ function TallyService:_follow(player: Player, character: Model)
 		end
 		furthest = math.max(furthest, LaunchRules.Distance(from, middle.Position))
 		self:Most(player, "Furthest", furthest)
+		FlightBook.Claim(player.DisplayName, player.UserId, furthest)
 		if character:GetAttribute(LaunchRules.GoneAttribute) then
 			break
 		end
@@ -202,11 +204,10 @@ function TallyService:_followCleared(player: Player, character: Model)
 		if not middle then
 			return
 		end
-		self:Most(
-			player,
-			"Furthest",
+		local metres =
 			math.min(RamRules.FurthestMetres, LaunchRules.Distance(from, middle.Position))
-		)
+		self:Most(player, "Furthest", metres)
+		FlightBook.Claim(player.DisplayName, player.UserId, metres)
 		task.wait(LOOK_SECONDS)
 	end
 end
