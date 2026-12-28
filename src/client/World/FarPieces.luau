@@ -49,22 +49,22 @@ local cities: { [string]: Piece } = {
 		middle = Vector3.new(0, 81.56, 0),
 	},
 	DeepDig = {
-		mesh = "rbxassetid://86947194488171",
+		mesh = "rbxassetid://136070678173697",
 		scale = 8,
 		middle = Vector3.new(0, 227.57, 0),
 	},
 	EchoStation = {
-		mesh = "rbxassetid://100276236515700",
+		mesh = "rbxassetid://80425372999964",
 		scale = 8,
 		middle = Vector3.new(0, 227.57, 0),
 	},
 	MoonGardens = {
-		mesh = "rbxassetid://93400615420655",
+		mesh = "rbxassetid://83876568943778",
 		scale = 8,
 		middle = Vector3.new(0, 227.57, 0),
 	},
 	RocketPort = {
-		mesh = "rbxassetid://83953163105597",
+		mesh = "rbxassetid://129255744675035",
 		scale = 8,
 		middle = Vector3.new(0, 228.57, 0),
 	},
@@ -82,16 +82,33 @@ local cities: { [string]: Piece } = {
 	Town7 = { mesh = "rbxassetid://127027673737853", scale = 8, middle = Vector3.new(0, -14.75, 0) },
 	Town8 = { mesh = "rbxassetid://96566218322368", scale = 8, middle = Vector3.new(0, -13.18, 0) },
 	Town9 = { mesh = "rbxassetid://111316295859007", scale = 8, middle = Vector3.new(0, -12.22, 0) },
-	TownM1 = { mesh = "rbxassetid://113893191309616", scale = 8, middle = Vector3.new(0, 73.83, 0) },
-	TownM2 = { mesh = "rbxassetid://91342737411082", scale = 8, middle = Vector3.new(0, 95.04, 0) },
-	TownM3 = { mesh = "rbxassetid://102533610620411", scale = 8, middle = Vector3.new(0, 69.38, 0) },
-	TownM4 = { mesh = "rbxassetid://95823955105351", scale = 8, middle = Vector3.new(0, 90.14, 0) },
+	TownM1 = {
+		mesh = "rbxassetid://72029100516054",
+		scale = 8,
+		middle = Vector3.new(0, 73.83, 0),
+	},
+	TownM2 = {
+		mesh = "rbxassetid://106240017940824",
+		scale = 8,
+		middle = Vector3.new(0, 95.04, 0),
+	},
+	TownM3 = {
+		mesh = "rbxassetid://115197651739200",
+		scale = 8,
+		middle = Vector3.new(0, 69.38, 0),
+	},
+	TownM4 = {
+		mesh = "rbxassetid://98239642580597",
+		scale = 8,
+		middle = Vector3.new(0, 90.14, 0),
+	},
 }
 
 return table.freeze({
 	Pictures = table.freeze({
 		island = "rbxassetid://107220341540830",
 		moon = "rbxassetid://102355466651635",
+		base = "rbxassetid://82931091798292",
 		isles = "rbxassetid://79365307982396",
 		night = "rbxassetid://134724110085000",
 	}),

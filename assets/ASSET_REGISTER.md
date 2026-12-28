@@ -197,6 +197,14 @@ A photograph by NASA, darkened on one side by `assets/sky/planet.py`: "'EPIC' Vi
 | --- | --- | --- |
 | Earth (`exports/models/sky/planet.png`) | The planet in the moon's sky | `116865558258476` (replaces the drawn planet `139196524885931`) |
 
+## The sky over the moon
+
+Made by `assets/sky/moon_sky.py` from two of NASA's measurements: the heights round Taurus-Littrow, where Apollo 17 landed ([LOLA gridded data](https://pds-geosciences.wustl.edu/missions/lro/lola.htm), `LDEM_256_00N_90N_000_180`), and the stars of the [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851). NASA's pictures are not under copyright (see above), and the game does not say or suggest that NASA has anything to do with it. The small craters are made up. December 2026, `£0`.
+
+| Picture | IDs |
+| --- | --- |
+| Moon sky: Ft, Bk, Rt, Lf, Up, Dn | `84938206281340`, `121981860836194`, `131694804487460`, `77788830628629`, `109464978668588`, `105418375968130` |
+
 ## Ground, sky, trees and reefs from photographs
 
 Made on 2026-12-27 from photographs on [Poly Haven](https://polyhaven.com/license), all CC0: free for any use, sold games included, with no credit owed. Changed by the scripts named below. `£0`. The originals and the finished pictures are not in Git; the scripts make them again from the names in this table.
@@ -231,6 +239,7 @@ Made on 2026-12-27 from photographs on [Poly Haven](https://polyhaven.com/licens
 | Reef (`assets/blender/reef`, original models and pictures) | Picture `91106482187118`, bumps `78438166395060`, model `128436034243949`: ReefRock `100469767419234`, KelpShort `100014925398582`, CoralFan `105586630613933`, CoralTube `132954512568042`, KelpTall `76815726998479`, CoralTable `98470996982286`, CoralBranch `75333031612564`, CoralBrain `101720655399679` |
 | Maps on the screen (`tools/landform/map.py`, original) | Island `134168277145582`, The Deep `127597794623523`, The Moon `91644030481555` |
 | Distant land (`tools/landform/far.py`, `far_glb.py`, original) | Model `105343538938481`; its meshes are listed in `src/client/World/FarPieces.luau`. Pictures: island `107220341540830`, moon `102355466651635`, isles `79365307982396`, cities by night `134724110085000` |
+| Distant moon bases (the same tools, original), from version 38 | Model `103971322950938`; its meshes are listed in `src/client/World/FarPieces.luau`. Colours `82931091798292` |
 
 Uploaded on the way and no longer used: far land `106508621300680`, `88256375242285`, `116737620907747`, `132501173759826`, `81848442101551`, `81531025111238`, `122811870718172`, `122490608179620`, `106542245621799`, `132646299280322`; far pictures `72015237530769`, `83825345061980`, `133045583732057`, `132136989571975`, `91739667239821`, `107271346334218`, `75458656848971`, `110162061882615`, `108878366524390`, `118455994388877`, `138039062622530`, `84865434780549`; far trees `136737639745273`; maps `94574177536242`, `93961742338449`, `79751143744190`; moon ground `126514259125821`, `119945375596133`, `87496095644977`.
 

@@ -32,6 +32,7 @@
 /exports/models/sky/DaySky*.png
 /exports/models/sky/EveningSky*.png
 /exports/models/sky/NightSky*.png
+/exports/models/sky/MoonSky*.png
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga

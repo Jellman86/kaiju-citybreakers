@@ -12,12 +12,12 @@ local SkySigns = require(script.Parent.SkySigns)
 local MoonSky = {}
 
 local FACES = {
-	Up = "rbxassetid://0",
-	Dn = "rbxassetid://0",
-	Bk = "rbxassetid://0",
-	Ft = "rbxassetid://0",
-	Lf = "rbxassetid://0",
-	Rt = "rbxassetid://0",
+	Up = "rbxassetid://109464978668588",
+	Dn = "rbxassetid://105418375968130",
+	Bk = "rbxassetid://121981860836194",
+	Ft = "rbxassetid://84938206281340",
+	Lf = "rbxassetid://77788830628629",
+	Rt = "rbxassetid://131694804487460",
 }
 local PLANET_DISTANCE = 1800
 -- A photograph from space, made ready by assets/sky/planet.py. The planet fills nine tenths of it, its glow the rest.
