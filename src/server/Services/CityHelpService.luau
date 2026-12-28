@@ -110,16 +110,21 @@ function CityHelpService:_grow(): number
 	local seconds = self._links.roundService:GetActiveSeconds()
 	seconds += tonumber(tried(CityGrowth.TryAttribute)) or 0
 	local pace = SoloTuning.CityPace(self._links.getSoloLevel())
+	local cityIds: { string } = cityCoreService:GetActiveCityIds()
+	local fallen = 0
+	for _, cityId in cityIds do
+		fallen += if cityCoreService:IsCityStanding(cityId) then 0 else 1
+	end
 	-- One at a time, however many are due.
-	if self._grown < CityGrowth.Steps(seconds, pace) then
+	if self._grown < CityGrowth.Steps(seconds, pace, fallen) then
 		self._grown += 1
-		for _, cityId in cityCoreService:GetActiveCityIds() do
+		for _, cityId in cityIds do
 			if cityCoreService:IsCityStanding(cityId) then
 				self._links.turretService:GrowCity(cityId)
 			end
 		end
 	end
-	return CityGrowth.Room(seconds, pace)
+	return CityGrowth.Room(seconds, pace, fallen)
 end
 
 function CityHelpService:_look()

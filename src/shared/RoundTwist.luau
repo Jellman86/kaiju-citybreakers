@@ -195,7 +195,7 @@ RoundTwist.GiantCarWait = 0.4
 RoundTwist.BigOne = table.freeze({
 	startPoints = 500,
 	nightSight = 0.75,
-	kaijuHealth = 0.85,
+	kaijuHealth = 0.95,
 	-- So that an iPad keeps up: young out at once, and fewer rocks, further apart.
 	mostYoung = 14,
 	rocksAtOnce = 4,

@@ -39,10 +39,15 @@ local shelf: any = setmetatable({}, {
 	end,
 })
 
--- An instance on which nothing has been set.
+-- An instance on which nothing has been set, but for what the modules set themselves: which
+-- twists are in play (RoundTwist).
 local blank = {}
-function blank.GetAttribute(_self: any, _name: string): any
-	return nil
+local attributes = {} :: { [string]: any }
+function blank.GetAttribute(_self: any, name: string): any
+	return attributes[name]
+end
+function blank.SetAttribute(_self: any, name: string, value: any)
+	attributes[name] = value
 end
 function blank.GetPlayers(_self: any): { any }
 	return {}

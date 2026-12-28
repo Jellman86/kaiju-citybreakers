@@ -10,6 +10,8 @@ local Round = require("./round")
 local load = require("./shared")
 
 local KaijuRoster = load("KaijuRoster")
+local RunRules = load("RunRules")
+local SoloTuning = load("SoloTuning")
 local TRIES = 160
 local MAPS = { "island", "deep", "moon" }
 
@@ -46,6 +48,9 @@ export type Setup = {
 	onFoot: boolean?,
 	idle: boolean?,
 	held: boolean?,
+	-- Which round of a run (RunRules), one to five. Somebody who plays alone gets there at the
+	-- level that their wins and losses until then have brought them to.
+	round: number?,
 	play: any?,
 	tries: number?,
 }
@@ -67,6 +72,16 @@ function Rounds.Play(setup: Setup): any
 	local tries = setup.tries or TRIES
 	local wins, close, late, cities, retreats, points = 0, 0, 0, 0, 0, 0
 	local seconds, arrived = {} :: { number }, {} :: { number }
+	local fights, walks, aways, deads, quiets, worsts = {}, {}, {}, {}, {}, {}
+	local levels = 0
+	local costs = {} :: { { number } }
+	local stations, cores = {} :: { number }, {} :: { number }
+	local paid = {} :: { [string]: number }
+	local twists = {} :: { [string]: { rounds: number, wins: number } }
+	local drawn = {} :: { [string]: { [string]: number } }
+	local isAlone = (setup.kaiju and #setup.commanders == 0)
+		or (not setup.kaiju and #setup.commanders == 1)
+	local last = setup.round or 1
 	local grown = { 0, 0, 0 }
 	local by = {} :: { [string]: number }
 	for try = 1, tries do
@@ -74,18 +89,40 @@ function Rounds.Play(setup: Setup): any
 		for _, usual in setup.commanders do
 			table.insert(people, somebody(random, usual))
 		end
-		local outcome = Round.Run({
-			kaiju = if setup.kaiju then somebody(random, setup.kaiju) else nil,
-			commanders = people,
-			kaijuId = setup.kaijuId or KaijuRoster.Order[try % 4 + 1].id,
-			region = setup.region or MAPS[try % 3 + 1],
-			soloLevel = setup.level,
-			policy = setup.policy,
-			onFoot = setup.onFoot,
-			idle = setup.idle,
-			held = setup.held,
-			play = setup.play,
-		}, random)
+		local kaiju = if setup.kaiju then somebody(random, setup.kaiju) else nil
+		local region = setup.region or MAPS[try % 3 + 1]
+		drawn[region] = drawn[region] or {}
+		local level = setup.level
+		local outcome: any = nil
+		-- The rounds before it only matter to somebody alone, for the level they leave behind.
+		for place = if isAlone then 1 else last, last do
+			outcome = Round.Run({
+				kaiju = kaiju,
+				commanders = people,
+				kaijuId = setup.kaijuId or KaijuRoster.Order[(try + place) % 4 + 1].id,
+				region = region,
+				soloLevel = level,
+				policy = setup.policy,
+				onFoot = setup.onFoot,
+				idle = setup.idle,
+				-- The factory waits for whoever has been a commander before.
+				held = setup.held or place > 1,
+				kind = RunRules.KindAt(place),
+				drawn = drawn[region],
+				play = setup.play,
+			}, random)
+			if place < last then
+				local won = (outcome.winner == "Kaiju") == (kaiju ~= nil)
+				level = SoloTuning.After(level, won, kaiju ~= nil)
+			end
+		end
+		levels += level or 0
+		for _, id in outcome.twists do
+			local twist = twists[id] or { rounds = 0, wins = 0 }
+			twist.rounds += 1
+			twist.wins += if outcome.winner == "Kaiju" then 1 else 0
+			twists[id] = twist
+		end
 		wins += if outcome.winner == "Kaiju" then 1 else 0
 		-- Close: the winner had little left, or the loser nearly had it.
 		close += if outcome.left < 0.4 then 1 else 0
@@ -97,12 +134,36 @@ function Rounds.Play(setup: Setup): any
 		if outcome.arrivedAt > 0 then
 			table.insert(arrived, outcome.arrivedAt)
 		end
+		if outcome.fightAt > 0 then
+			table.insert(fights, outcome.fightAt)
+		end
+		table.insert(walks, outcome.walk)
+		table.insert(aways, outcome.away)
+		table.insert(deads, outcome.dead)
+		table.insert(quiets, outcome.quiet)
+		table.insert(worsts, outcome.worst)
+		for index, share in outcome.cost do
+			costs[index] = costs[index] or {}
+			-- Not of a city it never got to.
+			if index <= outcome.cities + 1 then
+				table.insert(costs[index], share)
+			end
+		end
+		table.move(outcome.stations, 1, #outcome.stations, #stations + 1, stations)
+		table.move(outcome.cores, 1, #outcome.cores, #cores + 1, cores)
+		for source, amount in outcome.paid do
+			paid[source] = (paid[source] or 0) + amount / #setup.commanders / tries
+		end
 		for index = 1, #outcome.evolvedAt do
 			grown[index] += 1
 		end
 		for source, amount in outcome.by do
 			by[source] = (by[source] or 0) + amount
 		end
+	end
+	local cost = {} :: { number }
+	for index, list in costs do
+		cost[index] = middle(list)
 	end
 	return {
 		wins = wins / tries,
@@ -116,6 +177,18 @@ function Rounds.Play(setup: Setup): any
 		grown = grown,
 		by = by,
 		tries = tries,
+		paid = paid,
+		twists = twists,
+		level = levels / tries,
+		fight = middle(fights),
+		walk = middle(walks),
+		away = middle(aways),
+		dead = middle(deads),
+		quiet = middle(quiets),
+		worst = middle(worsts),
+		station = middle(stations),
+		core = middle(cores),
+		cost = cost,
 	}
 end
 
@@ -125,7 +198,21 @@ function Rounds.Line(name: string, result: any)
 		all += amount
 	end
 	local shares = {} :: { string }
-	for _, source in { "guns", "by hand", "driving", "units", "jets", "strikes" } do
+	for _, source in
+		{
+			"guns",
+			"by hand",
+			"driving",
+			"units",
+			"jets",
+			"strikes",
+			"rams",
+			"mines",
+			"climbing",
+			"jackpot",
+			"helpers",
+		}
+	do
 		local share = (result.by[source] or 0) / math.max(1, all)
 		if share >= 0.03 then
 			table.insert(shares, string.format("%s %.0f%%", source, share * 100))
@@ -157,6 +244,51 @@ Rounds.Sorts = table.freeze({
 	Three = { name = "one against two", kaiju = EQUAL, commanders = { EQUAL, EQUAL } },
 	Five = { name = "one against four", kaiju = EQUAL, commanders = { EQUAL, EQUAL, EQUAL, EQUAL } },
 }) :: { [string]: any }
+
+-- Children differ a lot. What to call three of them, and where a skill of 0 to 1 starts.
+Rounds.Skills = table.freeze({
+	{ name = "weak", skill = 0.3 },
+	{ name = "average", skill = 0.5 },
+	{ name = "good", skill = 0.7 },
+})
+-- The same sort of round, with everybody in it that good.
+function Rounds.With(sort: any, skill: number): any
+	local own = table.clone(sort)
+	own.kaiju = if sort.kaiju then skill else nil
+	own.commanders = table.create(#sort.commanders, skill)
+	return own
+end
+
+-- What the run asks of each round, in one line: who wins, how long and how close it is, and
+-- how long anybody has nothing to do.
+Rounds.Head = string.format(
+	"%-34s %6s %6s %6s %6s %6s %6s %6s %6s %6s",
+	"",
+	"kaiju",
+	"length",
+	"close",
+	"fight",
+	"walk",
+	"away",
+	"dead",
+	"quiet",
+	"worst"
+)
+function Rounds.Row(name: string, result: any): string
+	return string.format(
+		"%-34s %5.0f%% %6s %5.0f%% %6s %5ds %5ds %5ds %5ds %5.0f%%",
+		name,
+		result.wins * 100,
+		clock(result.seconds),
+		result.close * 100,
+		clock(result.fight),
+		result.walk,
+		result.away,
+		result.dead,
+		result.quiet,
+		result.worst * 100
+	)
+end
 
 -- The same sort of round with each kaiju and on each map.
 function Rounds.Apart(sort: any)

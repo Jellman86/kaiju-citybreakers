@@ -312,13 +312,13 @@ test("the jetpack reaches a rooftop, runs dry, and fills again on the ground", f
 	assert(fuel == 1, "full again")
 end)
 
-test("a commander waits 15 seconds, then a little longer each time, up to 30", function()
+test("a commander waits 15 seconds, then a little longer each time, up to 25", function()
 	local RespawnRules = load("src/shared/RespawnRules.luau")
 	local waits = {}
 	for times = 1, 6 do
 		table.insert(waits, RespawnRules.Wait(times))
 	end
-	assert(table.concat(waits, ",") == "15,20,25,30,30,30", table.concat(waits, ","))
+	assert(table.concat(waits, ",") == "15,20,25,25,25,25", table.concat(waits, ","))
 end)
 
 test("losing the factory explains the depot", function()
