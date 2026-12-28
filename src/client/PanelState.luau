@@ -41,6 +41,8 @@ PanelState.Notice = "NoticeUp"
 -- This commander is in the kaiju's fist (GrabController). Getting out is all there is to
 -- do, so whatever is along the bottom makes room for how.
 PanelState.Held = "InTheFist"
+-- The results are up. There is nothing left in the world to press.
+PanelState.Results = "ResultsUp"
 
 -- `except` is for a panel that asks about the others.
 function PanelState.IsOpen(except: string?): boolean

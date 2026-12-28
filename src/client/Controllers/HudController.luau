@@ -460,6 +460,7 @@ function HudController:Start()
 			end
 		else
 			results.SetShown(false)
+			player:SetAttribute(PanelState.Results, false)
 			QueueController.OpenResults()
 		end
 		topBar.Update(snapshot)
@@ -492,13 +493,13 @@ function HudController:Start()
 			-- The card takes the place of the kaiju's health, as it is in the lobby that it
 			-- is read.
 			topBar.SetDone(not showing)
-			results.SetShown(
-				not showing
-					and not PanelState.IsOpen()
-					and not QueueController.HasClosedResults()
-					-- Already in line, from before this one ended.
-					and not LobbyContract.IsQueued(player)
-			)
+			local isUp = not showing
+				and not PanelState.IsOpen()
+				and not QueueController.HasClosedResults()
+				-- Already in line, from before this one ended.
+				and not LobbyContract.IsQueued(player)
+			results.SetShown(isUp)
+			player:SetAttribute(PanelState.Results, isUp)
 		end
 	end)
 end

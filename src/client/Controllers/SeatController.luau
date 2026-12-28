@@ -25,13 +25,15 @@ local walkingDisabled = false
 local function sync()
 	local mode = ControlMode.Get()
 	-- Guns, stations and vehicles belong to the commanders. The server never lets a
-	-- kaiju use one, so it is not offered them; nor is anybody who is down. In the
-	-- lobby everyone may use what is there.
+	-- kaiju use one, so it is not offered them, not even its own back once the round is
+	-- over; nor is anybody who is down or reading the results. In the lobby, where
+	-- nobody is a kaiju, everyone may use what is there.
 	ProximityPromptService.Enabled = mode == "OnFoot"
 		and not ClimbRules.IsOn(player.Character)
 		and not LaunchRules.IsFlying(player.Character)
 		and not PanelState.IsDown()
-		and not (PlayerRole.IsKaiju(player) and player:GetAttribute("RoundActive") == true)
+		and not PlayerRole.IsKaiju(player)
+		and player:GetAttribute(PanelState.Results) ~= true
 
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -69,7 +71,7 @@ function SeatController.Start()
 		{
 			PlayerRole.Attribute,
 			RespawnRules.Attribute,
-			"RoundActive",
+			PanelState.Results,
 			PanelState.Attribute.Play,
 			LobbyContract.Attribute.Watching,
 		}

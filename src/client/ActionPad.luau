@@ -17,6 +17,7 @@ local InputKind = require(script.Parent.InputKind)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LocaleFit = require(script.Parent.LocaleFit)
 local Look = require(script.Parent.Look)
+local MarkerLayer = require(script.Parent.MarkerLayer)
 local PanelState = require(script.Parent.PanelState)
 
 local player = Players.LocalPlayer
@@ -286,6 +287,10 @@ local function createButton(action: Action): Drawn
 	write(button, action.label)
 	button.Visible = false
 	button.Parent = ensureCanvas()
+	if action.aside then
+		-- The others are in a corner that markers keep out of anyway.
+		MarkerLayer.KeepClear(button)
+	end
 	return {
 		button = button,
 		icon = icon,
