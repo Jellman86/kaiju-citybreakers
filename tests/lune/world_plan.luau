@@ -334,5 +334,182 @@ test("somebody new to the kaiju wakes on the quickest way to a town", function()
 	end
 end)
 
+-- The corners of a building, the middles of its sides and its middle, from above.
+local function footprint(building: any): { any }
+	local points = {}
+	for x = -1, 1 do
+		for z = -1, 1 do
+			table.insert(
+				points,
+				building.cframe * Vector3.new(building.size.X / 2 * x, 0, building.size.Z / 2 * z)
+			)
+		end
+	end
+	return points
+end
+
+local function covers(building: any, point: any, margin: number): boolean
+	local inside = building.cframe:PointToObjectSpace(point)
+	return math.abs(inside.X) < building.size.X / 2 + margin
+		and math.abs(inside.Z) < building.size.Z / 2 + margin
+end
+
+test("every lair has an outpost on the way to the nearest town, a short walk away", function()
+	local found = 0
+	for id, lair in WorldPlan.Lairs do
+		local outpost = WorldPlan.Outposts[id]
+		assert(outpost and outpost.region == lair.region, `{id} has none on its map`)
+		found += 1
+		local at, ahead = WorldPlan.NewKaijuSpawn(id)
+		local walk = flat(outpost.center, at)
+		assert(walk >= 300 and walk <= 450, `{id}: {walk} from where the kaiju starts`)
+		local right = Vector3.new(-ahead.Z, 0, ahead.X)
+		local way = WorldPlan.QuickestWayOut(lair, at, ahead)
+		local side = math.sign((way.town.center - at):Dot(right))
+		local nearest, first = math.huge, math.huge
+		for _, name in outpost.buildings do
+			local building = plan.buildingById[name]
+			assert(building and building.cityId == outpost.id, `{name} is missing`)
+			for _, point in footprint(building) do
+				nearest = math.min(nearest, (point - at):Dot(right) * side)
+				first = math.min(first, flat(point, at))
+				local off = point - at
+				assert(off:Dot(ahead) > 0, `{name} is behind the kaiju`)
+			end
+		end
+		-- Clear of the line it walks, on the side it turns to anyway.
+		print(
+			`        {id}: {math.round(walk)} off, first wall at {math.round(first)}, {math.round(
+				nearest
+			)} beside the way`
+		)
+		assert(nearest > 18 and nearest < 105, `{id}: {nearest} beside the way out`)
+		assert(
+			WorldPlan.LairReach(lair, outpost.center.X, outpost.center.Z) > lair.rimRadius + 60,
+			`{id}: inside the lair`
+		)
+	end
+	assert(found == 4, `{found} outposts`)
+end)
+
+test("an outpost stands on level ground, clear of everything else", function()
+	for id, outpost in WorldPlan.Outposts do
+		local at = outpost.center
+		local reach = WorldPlan.OutpostYard.Magnitude
+		assert(WorldPlan.CoastDistance(at.X, at.Z) > reach + 100, `{id}: by the edge`)
+		assert(WorldPlan.RiverDistance(at.X, at.Z) > reach + 100, `{id}: in the river or the lake`)
+		assert(WorldPlan.IsOpenCountry(at, reach + 230), `{id}: counts as part of a town`)
+		assert(WorldPlan.CityAt(at) == nil, `{id}: in a city`)
+		assert(WorldPlan.WildAt(at.X, at.Z, reach + 60) == nil, `{id}: in a wild place`)
+		assert(WorldPlan.AirbaseAt(at.X, at.Z, reach + 60) == nil, `{id}: on an airbase`)
+		for _, highway in plan.highways do
+			for _, point in highway.points do
+				local away = flat(point.position, at)
+				assert(away > reach + highway.halfWidth + 60, `{id}: {away} from {highway.name}`)
+			end
+		end
+		for index, name in outpost.buildings do
+			local building = plan.buildingById[name]
+			for _, point in footprint(building) do
+				assert(WorldPlan.OutpostAt(point.X, point.Z, 0) == outpost, `{name}: off the yard`)
+				local off = WorldPlan.BaseHeight(point.X, point.Z) - building.cframe.Y
+				assert(off > -0.6 and off < 1, `{name}: the ground is {off} off`)
+			end
+			for other = 1, #outpost.buildings do
+				if other == index then
+					continue
+				end
+				for _, point in footprint(plan.buildingById[outpost.buildings[other]]) do
+					assert(not covers(building, point, 1.5), `{name} runs into {other}`)
+				end
+			end
+		end
+		assert(WorldPlan.OutpostAt(at.X + 400, at.Z, 0) == nil, `{id}: too big a yard`)
+	end
+end)
+
+test("the yard of an outpost is filled up, never dug, and can be walked onto", function()
+	-- The same world without them.
+	local fs = require("@lune/fs")
+	local source = fs.readFile("src/shared/World/WorldPlan.luau")
+	local bare, count = string.gsub(
+		source,
+		"for _, outpost in YARDS%[regionId%] do",
+		"for _, outpost in {} :: { Outpost } do"
+	)
+	assert(count == 1, "the yards are filled somewhere else now")
+	local Without = require("./support/plan")(bare)
+	for id, outpost in WorldPlan.Outposts do
+		local most, open = 0, 0
+		for turn = 0, 23 do
+			local angle = turn / 24 * math.pi * 2
+			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local before, climb = outpost.center.Y, 0
+			for distance = 0, 170, 6 do
+				local x = outpost.center.X + out.X * distance
+				local z = outpost.center.Z + out.Z * distance
+				local now, was = WorldPlan.BaseHeight(x, z), Without.BaseHeight(x, z)
+				assert(now >= was - 0.01, `{id}: {was - now} dug away at {distance}`)
+				assert(distance < 120 or now == was, `{id}: felt {distance} off`)
+				most = math.max(most, now - was)
+				if distance <= 120 then
+					climb = math.max(climb, math.abs(now - before) / 6)
+				end
+				before = now
+			end
+			-- As steep as the way into a wild place may be.
+			open += if climb < 0.9 then 1 else 0
+			-- It faces the way out of the lair, which is where the kaiju is.
+			assert(
+				climb < 0.9 or out:Dot(outpost.frame.LookVector) < 0.3,
+				`{id}: too steep on the side of the kaiju: {climb}`
+			)
+		end
+		print(`        {id}: filled {most} at most, open on {open} sides of 24`)
+		assert(most < 16 and open >= 18, `{id}: {most} high, open on {open} sides`)
+	end
+end)
+
+test("an outpost goes down in one or two smashes and is a small meal", function()
+	local fs = require("@lune/fs")
+	local thresholds = string.match(
+		fs.readFile("src/shared/EconomyContract.luau"),
+		"EvolutionThresholds = table.freeze%({ (%d+)"
+	)
+	local damage = string.match(fs.readFile("src/shared/Config.luau"), "BasicAttackDamage = (%d+)")
+	-- The weakest fists of the four.
+	local weakest = math.huge
+	for times in string.gmatch(fs.readFile("src/shared/KaijuRoster.luau"), "smash = ([%d%.]+)") do
+		weakest = math.min(weakest, tonumber(times) :: number)
+	end
+	assert(thresholds and damage and weakest < 2, "the numbers have moved")
+	local first = tonumber(thresholds) :: number
+	local smash = (tonumber(damage) :: number) * weakest
+	for id, outpost in WorldPlan.Outposts do
+		local pays, topples = 0, 0
+		assert(#outpost.buildings >= 3 and #outpost.buildings <= 6, `{id}: {#outpost.buildings}`)
+		for _, name in outpost.buildings do
+			local building = plan.buildingById[name]
+			assert(building.health <= smash * 2, `{name} takes more than two smashes`)
+			assert(WorldPlan.IsOutpost(building.cityId), building.cityId)
+			assert(not string.find(building.cityId, "^Town"), `{name} would count as a town`)
+			pays += building.energy
+			-- Tall and slender enough to fall over like a tree (TimberRules).
+			topples += if building.size.Y >= 45
+					and building.size.Y >= building.size.X * 1.15
+				then 1
+				else 0
+		end
+		print(`        {id}: {pays} of {first}`)
+		assert(pays <= first * 0.13, `{id}: {pays} of {first}`)
+		assert(topples >= 1, `{id}: nothing in it topples`)
+	end
+	for _, group in { plan.cities, plan.towns } do
+		for _, city in group do
+			assert(not WorldPlan.IsOutpost(city.cityId), city.cityId)
+		end
+	end
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

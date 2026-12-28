@@ -181,7 +181,11 @@ local function drawSurface(canvas: Frame, detailed: boolean): { [string]: Frame 
 		return buildings
 	end
 	for index, building in WorldPlan.Get().buildings do
-		if WorldPlan.RegionAt(building.cframe.Position.X) ~= region then
+		if
+			WorldPlan.RegionAt(building.cframe.Position.X) ~= region
+			-- Nobody has to defend one, and it would say where the kaiju has been.
+			or WorldPlan.IsOutpost(building.cityId)
+		then
 			continue
 		end
 		local color = STYLE_COLORS[building.style] or STYLE_COLORS.Town

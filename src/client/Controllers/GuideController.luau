@@ -13,6 +13,7 @@ local ActionLook = require(script.Parent.Parent.ActionLook)
 local Bar = require(script.Parent.Parent.Bar)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Buttons = require(script.Parent.Parent.Buttons)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
@@ -46,6 +47,8 @@ local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
+-- One is asked about from a little further away than the rules care for (GuideRules).
+local OUTPOST_MARGIN = 80
 local GOLD = Look.Color.Yellow
 local GREEN = Look.Color.Green
 -- What each goal is about. Those about one action have the picture of that action.
@@ -72,6 +75,7 @@ local STEP_ICONS: { [string]: string } = table.freeze({
 	core = "Core",
 	leave = "Exit",
 	walk = "City",
+	outpost = "City",
 	grow = "Evolve",
 	city = "City",
 })
@@ -207,6 +211,27 @@ local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Tre
 		end
 	end
 	return best
+end
+
+-- The nearest house of an outpost that is still up.
+local function nearestInOutpost(position: Vector3): (Vector3?, number?)
+	local outpost =
+		WorldPlan.OutpostAt(position.X, position.Z, GuideRules.OutpostSeen + OUTPOST_MARGIN)
+	if not outpost then
+		return nil, nil
+	end
+	local ruins = CityState.GetFolder()
+	local byId = WorldPlan.Get().buildingById
+	local best: Vector3?, bestDistance = nil, math.huge
+	for _, id in outpost.buildings do
+		local house = byId[id]
+		local at = house.cframe.Position
+		local distance = flatDistance(at, position) - math.max(house.size.X, house.size.Z) / 2
+		if distance < bestDistance and not ruins:GetAttribute(id) then
+			best, bestDistance = at, distance
+		end
+	end
+	return best, math.max(0, bestDistance)
 end
 
 -- The nearest of the kaiju's young that is close to this commander or to one of their guns.
@@ -464,6 +489,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 			end
 		end
 	end
+	local outpost, outpostDistance = nearestInOutpost(root.Position)
 	local attributes = EconomyContract.PlayerAttribute
 	local level = numberOn(player, attributes.EvolutionLevel, 0)
 	local isYoung = CoreShield.IsYoung(level)
@@ -524,6 +550,8 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		settlementDistance = settlementDistance,
 		wayOut = wayOut,
 		lairName = if lair then lair.name else nil,
+		outpost = outpost,
+		outpostDistance = outpostDistance,
 		wild = wildFrom(root.Position, true),
 		treasure = treasureFrom(root.Position, true),
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,

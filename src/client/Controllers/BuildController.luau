@@ -121,7 +121,7 @@ local function rangeOf(archetype: string): number?
 	return if profile then profile.Range else nil
 end
 
--- There is no picture of a mine on the sheet, so this is the thing itself from above.
+-- There is no picture of a mine on the sheet, so it is drawn here.
 local function drawMine(parent: GuiObject): ImageLabel
 	local icon = Instance.new("ImageLabel")
 	icon.Name = "Icon"
@@ -142,20 +142,27 @@ local function drawMine(parent: GuiObject): ImageLabel
 		frame.Parent = icon
 		return frame
 	end
-	disc(44, C.Ink, 1)
-	for index = 1, 3 do
-		local arm = Instance.new("Frame")
-		arm.AnchorPoint = Vector2.new(0.5, 0.5)
-		arm.Position = UDim2.fromScale(0.5, 0.5)
-		arm.Size = UDim2.fromOffset(36, 5)
-		arm.Rotation = index * 60
-		arm.BackgroundColor3 = C.Bone
-		arm.BorderSizePixel = 0
-		arm.ZIndex = 2
-		arm.Parent = icon
+	-- Horns all round and a red eye, the way everybody draws one. Bone spokes on a flat disc
+	-- looked like a casino chip.
+	for index = 0, 3 do
+		local horns = Instance.new("Frame")
+		horns.AnchorPoint = Vector2.new(0.5, 0.5)
+		horns.Position = UDim2.fromScale(0.5, 0.5)
+		horns.Size = UDim2.fromOffset(if index % 2 == 0 then 50 else 46, 8)
+		horns.Rotation = index * 45
+		horns.BackgroundColor3 = C.Ink
+		horns.BorderSizePixel = 0
+		horns.ZIndex = 1
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 3)
+		corner.Parent = horns
+		horns.Parent = icon
 	end
-	disc(22, C.Ink, 3)
-	disc(14, C.Red, 4)
+	disc(35, C.Ink, 2)
+	disc(17, C.Bone, 3)
+	disc(12, C.Red, 4)
+	local glint = disc(6, C.Bone, 3)
+	glint.Position = UDim2.fromScale(0.34, 0.3)
 	return icon
 end
 

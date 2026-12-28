@@ -329,7 +329,11 @@ local function isClear(x: number, z: number): boolean
 		end
 	end
 	-- The wild places have a garden of their own (WildScene).
-	if WorldPlan.WildAt(x, z, 0) or WorldPlan.AirbaseAt(x, z, 0) then
+	if
+		WorldPlan.WildAt(x, z, 0)
+		or WorldPlan.AirbaseAt(x, z, 0)
+		or WorldPlan.OutpostAt(x, z, 12)
+	then
 		return false
 	end
 	for _, wreck in WRECKS do

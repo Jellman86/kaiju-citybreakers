@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Something to smash straight away.** Just outside every lair, on the way to the nearest town, stands an outpost of five small buildings that people put up to watch the monster: storm watchers below Storm Peak, the quarry's own office with its silo and fuel, drillers in The Deep and a survey camp with its rocket on The Moon. Each goes down in one or two smashes, and the tall ones topple. The goal card sends a kaiju there first.
 - **Gun parts in every supply crate.** Against a person's kaiju every crate a commander opens makes one of their guns better, for nothing. A core breaks a little sooner there with one or two commanders.
 - **Total Destruction is a fairer fight.** The kaiju now has the same extra health there as in a Core Attack when it faces several commanders, and breaks cities faster the more there are. With only one city, more of it has to come down and its towers stand up to more; houses still go down at one blow.
 - **The kaiju gets used to mines.** Once they have cost it a fifth of its health in a round, the rest only trip it for half a second and pay nothing.
