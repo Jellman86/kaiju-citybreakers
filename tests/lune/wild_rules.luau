@@ -56,6 +56,16 @@ local function secondsFor(advance: (share: number) -> number): number
 	return seconds
 end
 
+test("one far errand at a time, but both of them in every round", function()
+	local anyway = WildRules.AnywayAfterSeconds
+	assert(not WildRules.MayWake(anyway - 1, 500, true), "there is a treasure to go for")
+	assert(WildRules.MayWake(WildRules.FirstAfterSeconds, 500, false), "they are all gone")
+	assert(WildRules.MayWake(anyway, 500, true), "nobody goes for it")
+	assert(not WildRules.MayWake(anyway, WildRules.LastCallSeconds - 1, false), "too late")
+	-- The shortest round there is has eleven minutes.
+	assert(anyway < 0.25 * 11 * 60)
+end)
+
 test("the kaiju is quick about it, and commanders are quicker together", function()
 	local kaiju = secondsFor(function(share)
 		return WildRules.AdvanceKaiju(share, true, STEP)

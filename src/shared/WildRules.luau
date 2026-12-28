@@ -32,6 +32,10 @@ export type Side = "Kaiju" | "Commander" | "Nobody"
 
 -- The first wakes while the kaiju is still on its way to a city.
 WildRules.FirstAfterSeconds = 35
+-- A treasure is far off as well, and one of those errands at a time is enough. So nothing
+-- wakes while one that nobody has taken is still there, but from here on it does anyway: a
+-- round is never without either of them.
+WildRules.AnywayAfterSeconds = 120
 WildRules.AwakeSeconds = 95
 WildRules.RestSeconds = 35
 -- Nothing wakes this close to the end; nobody could make use of it.
@@ -58,6 +62,12 @@ WildRules.GiftMaximumAlive = 18
 -- to be in the same place. A cannon with both upgrades costs 490.
 WildRules.HolderPoints = 500
 WildRules.TeamPoints = 200
+
+-- `elapsed` and `left` are the round's.
+function WildRules.MayWake(elapsed: number, left: number, hasTreasure: boolean): boolean
+	return left >= WildRules.LastCallSeconds
+		and (not hasTreasure or elapsed >= WildRules.AnywayAfterSeconds)
+end
 
 function WildRules.AdvanceKaiju(share: number, isInside: boolean, dt: number): number
 	local rate = if isInside then 1 else -WildRules.Fade
