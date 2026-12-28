@@ -78,6 +78,9 @@ local REFRESH_SECONDS = 0.25
 local DONE_SECONDS = 1.1
 local DETOUR = 1.6
 local ALARM_MEMORY = 8
+-- Once the young ones have been dealt with, a straggler by a gun further off is no new goal
+-- for this long.
+local YOUNG_REST = 10
 -- The kaiju this near a teammate's core is attacking it.
 local ALLY_REACH = 450
 -- Guns further from the core than this belong to somebody else's city.
@@ -108,6 +111,7 @@ function GuideController.new(
 		_beacon = nil :: Part?,
 		_step = nil :: GuideRules.Step?,
 		_doneUntil = 0,
+		_youngRestUntil = 0,
 		-- Each step gets its tick once a round.
 		_ticked = {} :: { [string]: boolean },
 		_clock = 0,
@@ -318,6 +322,13 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	self._hasDriven = self._hasDriven or mode == "Tank"
 	self._hasClimbed = self._hasClimbed or ClimbRules.IsOn(player.Character)
 	local young, youngDistance = nearestYoung(root.Position, ownGuns)
+	if
+		youngDistance
+		and youngDistance > GuideRules.YoungInSight
+		and os.clock() < self._youngRestUntil
+	then
+		young, youngDistance = nil, nil
+	end
 
 	local report = KaijuIntel.Read()
 	local current = if self._step then self._step.id else nil
@@ -629,6 +640,9 @@ function GuideController:_refresh()
 	self._state = state
 	local previous = self._step
 	if previous and previous.id ~= step.id then
+		if previous.id == "young" then
+			self._youngRestUntil = os.clock() + YOUNG_REST
+		end
 		local done = if isKaiju
 			then GuideRules.IsKaijuStepDone(previous.id, state)
 			else GuideRules.IsCommanderStepDone(previous.id, state)
