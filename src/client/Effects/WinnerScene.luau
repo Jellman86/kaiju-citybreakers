@@ -5,6 +5,7 @@
 -- lies there by itself. By then the server has cleared the round
 -- and sent everybody back to the lobby, so these are this device's own copies of the bodies,
 -- made in the last moment of the finale. HudController runs it. It goes when the results do.
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -64,7 +65,10 @@ local DOWN = Vector3.new(0, -160, 0)
 -- A place that costs this much has a wall across it, or stands under water.
 local WORST_SPOT = 9
 -- How bright the lamp on people is, where 0.9 is not enough.
-local LAMPS: { [string]: number } = table.freeze({ moon = 2.6, deep = 1.4 })
+local LAMPS: { [string]: number } = table.freeze({ moon = 1.3, deep = 1.4 })
+-- What is left of it where the sun does the work, and how much of the sun that takes.
+local IN_THE_SUN = 0.25
+local SUN_IN_FACE = 0.1
 local OWN_POSE = "Flex"
 local POSES = table.freeze({ "Wave", "Dance", "Flex" })
 
@@ -308,8 +312,17 @@ local function lineUp(team: { Player }, feet: Vector3, way: Vector3): { Body }
 	return people
 end
 
+-- Whether the sun is on their faces. There is no air on the moon to soften it, so a lamp on
+-- top of it leaves a face with nothing on it.
+local function isSunlit(cast: Cast): boolean
+	local sun = Lighting:GetSunDirection()
+	return sun.Y > 0
+		and sun:Dot(cast.way) > SUN_IN_FACE
+		and not Workspace:Raycast(cast.feet + Vector3.new(0, 5, 0), sun * 600)
+end
+
 -- So that nobody stands there as a shadow, whichever side the sun is on.
-local function lamp(at: Vector3): BasePart
+local function lamp(at: Vector3, isLit: boolean): BasePart
 	local part = Instance.new("Part")
 	part.Name = "WinnerLamp"
 	part.Anchored = true
@@ -320,7 +333,7 @@ local function lamp(at: Vector3): BasePart
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 240, 214)
 	light.Range = 30
-	light.Brightness = LAMPS[MapRoster.InPlay().id] or 0.9
+	light.Brightness = (LAMPS[MapRoster.InPlay().id] or 0.9) * (if isLit then IN_THE_SUN else 1)
 	light.Parent = part
 	part.Parent = Workspace
 	return part
@@ -486,7 +499,7 @@ function WinnerScene:Start()
 		body.model.Parent = Workspace
 	end
 	if #cast.people > 0 then
-		self._lamp = lamp(cast.feet + cast.way * 7 + Vector3.new(0, 7, 0))
+		self._lamp = lamp(cast.feet + cast.way * 7 + Vector3.new(0, 7, 0), isSunlit(cast))
 	end
 	self._roarAt, self._hasRoared, self._sweptAt = 0.15, false, 0
 end

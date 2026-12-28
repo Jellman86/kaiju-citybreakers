@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **I'VE PLAYED BEFORE.** Every visit used to begin with the beginners' round, as the game does not remember anybody. Whoever knows it already can say so on the first card in the lobby and starts at the first surprise round, against a kaiju that has had its warm-up.
 - **The winner stands behind the results.** A round no longer ends on a dark lobby. A kaiju that has won roars in the ruins of the last city. Commanders who brought one down flex, wave and dance in front of it, or in front of the core they saved if time ran out. A kaiju that lost to cities nobody commands lies there by itself. First comes the picture alone, then the camera draws back to make room for the card, on every size of screen. Whoever walks is in the lobby at once.
 - **Torpedoes.** In The Deep the attack submarine now glides in high above the domes and fires three heavy torpedoes, one after another. Each bursts in a great bubble that throws everything near it about: commanders, tanks, cars, and the kaiju, which can be sent flying right across a square.
 - **Smash it back!** In The Deep a kaiju that turns to face a torpedo can knock it back with a well-timed blow. It goes to the submarine it came from, and two of them sink it. That fills the evolution ring, heals, and makes the big attacks ready. A big attack or a slam just before bombs land blows them up in the air. `SMASH IT BACK NOW!` says when.
@@ -50,7 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Who finished it, and with what.** `JOE FINISHED IT WITH A RAM!` is stamped across the screen when a kaiju goes down or the last city falls, and stands on the results: a last shot, a city gun, a mine, a ram, an airstrike, a heart torn out, a thrown car, fists, a falling building. Without a player behind it, it was your guns.
 - **The city fights with you.** Against a person's kaiju the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The fewer commanders there are, the more it does. The kaiju gets more health to match, so the fight is longer and closer, not softer.
 - **Your factory is yours from the first second.** Every commander starts with it open and a free tank at its stand, in their very first round too. You arrive right beside its vehicle stand, and in a first round you are put in the tank as soon as it rolls out, seven seconds later. Its first young, which come to be shot, cannot take more than half of it.
-- **See what you are breaking.** A kaiju's own body used to hide the power station or the core in front of it. Now that is drawn through its back while the kaiju is close enough to break it, and lights up with every blow that gets through.
+- **See what you are breaking.** A kaiju's own body used to hide the power station or the core in front of it. Now that is drawn through its back while the kaiju is close enough to break it, lights up with every blow that gets through, and goes from white to orange to red as it gives way.
 - **The card stays with the monster.** With the kaiju right beside them a commander is told to shoot it or to climb it, wherever they are, and never sent off to a gun or a treasure. When the card names a treasure, that is the only one with a marker.
 - **The monster comes sooner for somebody new.** Alone as a commander for the first time, the computer's kaiju reaches the city after about two and a half minutes, where it was over three. Its young come when you sit in your tank, or after 40 seconds.
 - **ROAR.** The kaiju can throw back its head and roar, each of the four in its own way. Tanks, gunships and robots that see it stop shooting and back away for a moment, cars hop, windows shatter and its young run faster, but the whole city hears where it is. Straight after a building, a commander or a core goes down it is a victory roar: louder, longer, and one more on the chain. The computer's kaiju roars too.
@@ -381,6 +382,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **Looking back and pushing forwards turns a vehicle round.** With a stick or on a touch screen it went into reverse once the view was far enough behind it, so it drove off backwards from where the player looked. Now buggies, tanks and helicopters all swing round and go where the player looks. Only a stick pulled back puts wheels and tracks into reverse. A buggy with its nose to a wall can turn as well, and the camera waits until the turn is done.
+- The winner's picture no longer shows a commander who was down when the round ended, gives the camera back wherever it is left, and does without a picture rather than take a bad one. A stick still held from the fight does not skip it.
+- "Drive tank" and the like are gone from the screen once a round is over.
+- The free tank of a first round no longer fetches somebody who has walked away from it.
+- The card about the pack said "90 energy", which is shown nowhere. It says "when the button is full" now.
 - GET IN at a vehicle stand put a commander back into the buggy that they had come in. The stand comes first now.
 - Maelgrim's opening shot hid its head behind a white cloud until it was nearly over. Water jets rise round it instead.
 - A rampage that did not come from a chain had no RAMPAGE! sign.

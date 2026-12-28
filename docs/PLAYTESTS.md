@@ -2,6 +2,15 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — Driving with the view behind, and the button for those who know the game
+
+- **Who and how:** one agent in Studio on one Mac, commit `55a86cc`. The way it goes was found by the owner on a console; **nobody has tried the mended one on a device.** WASD was read as a stick (`StudioInputKind` on `Touch`), the view was turned `178` degrees away from the nose, and W was held.
+- **Buggy:** came round in `1.3` seconds in the space of about `25` studs and drove off where the view pointed at `78` studs a second. From `130` degrees, just past the old turning point, the same in `1.2`. With S it backed up in a straight line, as it should.
+- **Tank:** round on the spot in `2.5` seconds. **Transport helicopter:** `1.7`, climbing all the while. **Gunship:** `0.9`; it moves where it is sent at once and its nose follows.
+- **I'VE PLAYED BEFORE:** pressed with Enter on the first card, which then says WELCOME BACK. The round that followed was a surprise round, and the marks of the run start with an empty one.
+- **The winner's picture:** on the island LOBBY gave the camera back. On The Moon the lamp and the sun together left no face in the helmet. The lamp keeps a quarter of its strength where the sun shines now, and the face can be seen. Not looked at again in the shade.
+- **Not tried:** a real thumbstick or a finger.
+
 ## 2026-12-28 — The winner behind the results
 
 - **Who and how:** one agent in Studio on one Mac, no person has played it. Rounds were ended with the Studio hooks (`StudioTry "last"`, `RunTest "finish"` and `"clock"`).

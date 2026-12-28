@@ -1479,3 +1479,14 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, how it finds its place:** of sixteen ways round and up to three distances, the one with level dry ground, nothing in front of the camera and the kaiju's head and body in view. If there is none, or a body cannot be copied, the results come over the lobby as they used to.
 - **Fewer lines of news:** SPOTTED and LOST SIGHT at most every `20` seconds, provisional. The rest of the critic's "about ninety lines" was left: they are ranked already, one shows at a time, and most of them teach something once.
 - **Hypothesis, and how to tell:** more players press PLAY AGAIN than before. Measure: rounds in a row in one visit, from the analytics that are there. Provisional.
+
+## 2026-12-28 — What the seventh critic found, and driving
+
+- **Basis:** a fresh critic (Claude Opus 5.6, not told what others had said) read the rules and the pictures of commit `e3d8230` and gave **7 out of 10**: playing the commander `8`, looks `8`, playing the kaiju `7.5`, the first five minutes `7.5`, clarity `6`, and reasons to play again `5`. Expert opinion from a reader: **n = 0 players**. A second reader went through the code and found five faults, all mended.
+- **Observation, from the owner playing:** looking behind a vehicle and pushing forwards made it drive off backwards, "like there is an inflection point halfway". The reverse went by the angle between the nose and the wish alone: past `128` degrees it backed up.
+- **Decision:** only a stick pulled back (`-0.3`) reverses. Pushed any other way a vehicle turns round first: a buggy spins at its full rate even standing still, a tank turns on its tracks, a helicopter keeps a fifth of its push while it comes round. On a keyboard W still goes where the bonnet points.
+- **Decision, I'VE PLAYED BEFORE:** nothing is kept between visits, so everybody was a beginner at every visit. One press in the lobby starts them at the first surprise round and with a computer that has moved on one step. It is their word and costs nobody anything, so nothing checks it.
+- **Decision, the outline through the kaiju's back is stronger** and shows how near the thing is to breaking by its colour.
+- **Decision, the first young come up where the commander looks,** within `90` degrees, so that the first thing to shoot at is on the screen.
+- **Not taken now:** fewer buttons on a touch screen, one order at a time, and an attack for each kaiju's last form that nobody forgets. All three are fair. They follow after planes that can be flown.
+- **For the owner, again:** saved progress, and a second city run by the computer in one against one. Two critics have asked for the second by now.

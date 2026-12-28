@@ -561,7 +561,8 @@ function HudController:Start()
 				self:_endWinner()
 			end
 			results.SetShown(isUp)
-			player:SetAttribute(PanelState.Results, isUp)
+			-- Nor is there anything to press while the end of it plays.
+			player:SetAttribute(PanelState.Results, isUp or showing)
 		end
 	end)
 end
