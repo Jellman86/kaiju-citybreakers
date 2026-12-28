@@ -9,13 +9,15 @@ local SoundService = game:GetService("SoundService")
 
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local SoundLevels = require(ReplicatedStorage.Shared.SoundLevels)
 local SoundRules = require(ReplicatedStorage.Shared.SoundRules)
 
 local Sfx = {}
 
 -- `from` skips the quiet before the sound, so it lands on the frame it belongs to.
--- `gain` brings recordings made at different levels to about the same loudness.
-type Clip = { asset: string, from: number, gain: number }
+-- `gain` brings recordings made at different levels to about the same loudness. What goes on
+-- and on goes round `round`, a steady stretch whose end runs into its beginning.
+type Clip = { asset: string, from: number, gain: number, round: NumberRange? }
 -- The layers of a sound are in order of what matters: with a lot going on only the first
 -- ones are played (SoundRules.LayersFor).
 type Layer = {
@@ -24,6 +26,8 @@ type Layer = {
 	speed: NumberRange,
 	length: number?,
 	delay: number?,
+	-- Only while the thing it belongs to is moving, for something that goes on and on.
+	rolls: boolean?,
 }
 type Definition = {
 	layers: { Layer },
@@ -47,7 +51,10 @@ type Loop = {
 	layers: { Voice },
 	volumes: { number },
 	speeds: { number },
+	rolls: { boolean },
 	scale: number,
+	-- How much of what only rolls is heard.
+	rolling: number,
 	stopped: boolean,
 }
 
@@ -58,41 +65,41 @@ local ZAP = { "rbxassetid://9116272374", "rbxassetid://9116277954", "rbxassetid:
 local ROAR = { "rbxassetid://9113980319", "rbxassetid://9113980512" }
 local RUBBLE = "rbxassetid://9114221752"
 local SAND = "rbxassetid://9118770617"
-local function clip(id: number, from: number, gain: number): Clip
-	return { asset = `rbxassetid://{id}`, from = from, gain = gain }
+local function clip(id: number, from: number, gain: number, round: NumberRange?): Clip
+	return { asset = `rbxassetid://{id}`, from = from, gain = gain, round = round }
 end
 
 local STOMP = { clip(9125404769, 0, 1.8), clip(9125404774, 0, 1.7) }
-local THUNDER = { clip(9120021794, 0.2, 2), clip(9120021237, 6.4, 1.5) }
+local THUNDER = { clip(9120021794, 0.2, 1.85), clip(9120021237, 6.4, 1.6) }
 local LASER = { clip(9118792593, 0.19, 2), clip(9118793089, 0.2, 2), clip(9118792577, 0.2, 2.2) }
 local HEAVY_LASER = { clip(9118795907, 0.14, 2), clip(9118795909, 0.15, 2.4) }
-local MORTAR = { clip(9114361755, 0.03, 2.6), clip(9114363398, 0.02, 2.6) }
+local MORTAR = { clip(9114361755, 0.03, 3.1), clip(9114363398, 0.02, 2.2) }
 local GUNSHOT = { clip(9113176384, 0, 0.8), clip(9113176480, 0, 0.8), clip(9113176321, 0, 0.8) }
 local MISSILE = { clip(9126009951, 0.12, 2.6), clip(9126010171, 0.24, 2.6) }
-local BLAST = { clip(9117876706, 0.12, 1.4), clip(9117876319, 0.36, 1.2) }
+local BLAST = { clip(9117876706, 0.12, 1.15), clip(9117876319, 0.36, 1.5) }
 local WALL = { clip(9120479801, 0, 0.7), clip(9120479831, 0.4, 0.9) }
 local CRASH = { clip(9116546593, 0.2, 1.5), clip(9116546968, 0.2, 1.2) }
 local DENT = { clip(9120387061, 0.6, 0.8) }
-local JET = { clip(9119414082, 0.9, 3) }
-local PLANE = { clip(9112812185, 0.2, 2) }
+local JET = { clip(9119414082, 0.9, 3, NumberRange.new(27.1, 31.2943)) }
+local PLANE = { clip(9112812185, 0.2, 2, NumberRange.new(3.5, 7.6684)) }
 local FALLING = { clip(9125693640, 0.95, 3) }
 local SIREN = { clip(9113073742, 2.4, 2.2) }
-local GROWL = { clip(9113980507, 0.55, 1.6), clip(9113980507, 5.1, 1.6) }
+local GROWL = { clip(9113980507, 0.55, 2.5), clip(9113980507, 5.1, 1) }
 local LION = { clip(9116302323, 0.05, 1.5), clip(9116302511, 0.1, 1.2) }
 local SNAP =
 	{ clip(9125466463, 0.02, 0.9), clip(9125466992, 0.02, 0.9), clip(9125467223, 0.04, 0.9) }
 local DING = { clip(9126073318, 0.1, 3) }
 local TICK = { clip(9126073001, 0.12, 3), clip(9126073026, 0.12, 3) }
 local COMET = { clip(9125445726, 0.7, 1.3) }
-local ARC = { clip(9114524356, 0.2, 1.1) }
-local DIESEL = { clip(9114776377, 2, 2.4) }
+local ARC = { clip(9114524356, 0.2, 1.1, NumberRange.new(17.4, 21.059)) }
+local DIESEL = { clip(9114776377, 17.9, 1.8, NumberRange.new(17.9, 24.1542)) }
 local WINGS = { clip(9125738421, 0.8, 3) }
-local GLASS = { clip(9114590265, 0, 1.4), clip(9113966327, 0, 1.2) }
-local WHALE = { clip(9126210261, 0, 1.6), clip(9126210253, 0, 1.6), clip(9126210358, 0, 1.6) }
+local GLASS = { clip(9114590265, 0, 2.9), clip(9113966327, 0, 0.6) }
+local WHALE = { clip(9126210261, 0, 2), clip(9126210253, 0, 1.4), clip(9126210358, 0, 1.4) }
 local SEA_WAVE = { clip(9120610532, 0, 1.4) }
-local TORRENT = { clip(9120559990, 1, 1.3) }
-local GUSH = { clip(9120549564, 1, 1.4) }
-local BUBBLE = { clip(9113604121, 0, 2), clip(9113604075, 0, 2) }
+local TORRENT = { clip(9120559990, 1, 1.3, NumberRange.new(8.9, 14.2461)) }
+local GUSH = { clip(9120549564, 1, 1.4, NumberRange.new(5.5, 13.4927)) }
+local BUBBLE = { clip(9120311324, 2.6, 1.8), clip(9112752570, 5, 1.8) }
 -- The low ones, which go under anything heavy.
 local SUB = { clip(9119661511, 0.1, 1.6), clip(9119661508, 0.12, 1.6) }
 local DEEP = { clip(9125484367, 0, 1.6), clip(9125484743, 0, 1.3) }
@@ -101,21 +108,32 @@ local BURST = { clip(9114224721, 0, 1.2) }
 local HULL = { clip(9116892199, 0.3, 1.4) }
 local DEMOLITION = { clip(9125486009, 8.2, 1.3) }
 local GROAN = { clip(9125667610, 1.1, 0.8), clip(9116638410, 1, 1.3) }
-local PULSE = "rbxassetid://9119845261"
-local ROTOR = "rbxassetid://9117114723"
+local PULSE = clip(9119845261, 0, 1, NumberRange.new(3, 8.8599))
+-- Engines. A helicopter is the beat of its blades, ten a second, and that has to be in a range
+-- the loudspeaker of a tablet can play: the first one this had was nearly all below 60 Hz.
+local HUEY = { clip(9113417360, 7.8, 2, NumberRange.new(7.8, 12.1486)) }
+local CART = { clip(9112786418, 4.8, 3, NumberRange.new(4.8, 8.9879)) }
+local TRACKS = { clip(9112908684, 3.1, 1.4, NumberRange.new(3.1, 6.9315)) }
+local SCREW = { clip(9119663854, 5.3, 5, NumberRange.new(5.3, 8.4908)) }
+local POD = { clip(9125767745, 3, 3, NumberRange.new(3, 6.8232)) }
+local WIND_UP = { clip(9125390323, 0.12, 1.3) }
+local IGNITION = { clip(9125345489, 0.34, 1.7) }
+local DOOR = { clip(9112914966, 1.86, 1) }
 
 local function range(low: number, high: number?): NumberRange
 	return NumberRange.new(low, high or low)
 end
 
+-- After changing one of these run tools/sound/measure.sh: how loud it is by itself is in
+-- SoundLevels, and so is how loud it should be.
 local DEFINITIONS: { [string]: Definition } = {
 	Footstep = {
 		range = 900,
 		gap = 0.16,
 		layers = {
 			-- The weight for a television, and the crunch for a loudspeaker that has no bass.
-			{ assets = STOMP, volume = 1.2, speed = range(0.68, 0.82), length = 1.8 },
-			{ assets = ROCK, volume = 0.55, speed = range(0.46, 0.6), length = 1.5 },
+			{ assets = STOMP, volume = 1.05, speed = range(0.68, 0.82), length = 1.8 },
+			{ assets = ROCK, volume = 0.8, speed = range(0.46, 0.6), length = 1.5 },
 		},
 	},
 	Splash = {
@@ -193,7 +211,7 @@ local DEFINITIONS: { [string]: Definition } = {
 	ReefBubbles = {
 		range = 600,
 		gap = 2,
-		layers = { { assets = BUBBLE, volume = 0.45, speed = range(0.85, 1.25), length = 3 } },
+		layers = { { assets = BUBBLE, volume = 0.45, speed = range(0.8, 1.15), length = 3 } },
 	},
 	WreckGroan = {
 		range = 900,
@@ -381,8 +399,9 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 1500,
 		gap = 0.16,
 		layers = {
-			{ assets = HULL, volume = 1.3, speed = range(0.78, 0.86), length = 3 },
-			{ assets = SUB, volume = 1.2, speed = range(0.72, 0.8), length = 2.4 },
+			{ assets = HULL, volume = 1.4, speed = range(0.9, 0.98), length = 3 },
+			{ assets = SUB, volume = 0.7, speed = range(0.72, 0.8), length = 2.4 },
+			{ assets = CRASH, volume = 0.45, speed = range(0.6, 0.7), length = 1.6 },
 			{ assets = ZAP, volume = 0.35, speed = range(0.6, 0.7), length = 1 },
 		},
 	},
@@ -627,8 +646,8 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 0,
 		gap = 0.35,
 		layers = {
-			{ assets = DENT, volume = 0.5, speed = range(1.05, 1.3), length = 0.5 },
-			{ assets = SUB, volume = 0.6, speed = range(1.2, 1.35), length = 0.6 },
+			{ assets = DENT, volume = 1, speed = range(1.05, 1.3), length = 0.5 },
+			{ assets = SUB, volume = 0.4, speed = range(1.2, 1.35), length = 0.6 },
 		},
 	},
 	BoulderHit = {
@@ -798,7 +817,8 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 2000,
 		gap = 0.1,
 		layers = {
-			{ assets = MORTAR, volume = 1.05, speed = range(0.72, 0.8), length = 2.2 },
+			{ assets = MORTAR, volume = 0.9, speed = range(0.72, 0.8), length = 2.2 },
+			{ assets = BLAST, volume = 0.55, speed = range(1.05, 1.15), length = 1.8 },
 			{ assets = { BOOM }, volume = 0.7, speed = range(0.7, 0.8), length = 1.6 },
 		},
 	},
@@ -806,16 +826,16 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 1700,
 		gap = 0.1,
 		layers = {
-			{ assets = MORTAR, volume = 0.8, speed = range(1.2, 1.3), length = 0.9 },
-			{ assets = { BOOM }, volume = 0.45, speed = range(1.2, 1.3), length = 0.7 },
+			{ assets = MORTAR, volume = 0.75, speed = range(1.2, 1.3), length = 0.9 },
+			{ assets = BLAST, volume = 0.3, speed = range(1.6, 1.75), length = 0.7 },
 		},
 	},
 	Cannon = {
 		range = 1100,
 		gap = 0.1,
 		layers = {
-			{ assets = MORTAR, volume = 0.75, speed = range(0.95, 1.1), length = 1.6 },
-			{ assets = { BOOM }, volume = 0.35, speed = range(1.05, 1.25), length = 1 },
+			{ assets = MORTAR, volume = 0.7, speed = range(0.95, 1.1), length = 1.6 },
+			{ assets = BLAST, volume = 0.3, speed = range(1.35, 1.5), length = 1 },
 		},
 	},
 	Rocket = {
@@ -858,17 +878,29 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = { { assets = { BOOM }, volume = 0.85, speed = range(0.72, 0.95), length = 2.5 } },
 	},
 	Rotor = {
-		range = 420,
+		range = 700,
 		gap = 0,
-		layers = { { assets = { ROTOR }, volume = 1.3, speed = range(1.15) } },
+		layers = { { assets = HUEY, volume = 1, speed = range(1.04) } },
+	},
+	-- Four small ones.
+	Drone = {
+		range = 340,
+		gap = 0,
+		layers = { { assets = HUEY, volume = 0.6, speed = range(2.3) } },
+	},
+	-- The same thing under water is a small submarine.
+	Screw = {
+		range = 480,
+		gap = 0,
+		layers = { { assets = SCREW, volume = 1, speed = range(0.62) } },
 	},
 	-- What a moon flyer hums with, carried through its own seat.
 	Thrusters = {
-		range = 340,
+		range = 520,
 		gap = 0,
 		layers = {
-			{ assets = JET, volume = 0.24, speed = range(0.55) },
-			{ assets = DIESEL, volume = 0.16, speed = range(1.9) },
+			{ assets = POD, volume = 0.8, speed = range(0.82) },
+			{ assets = JET, volume = 0.5, speed = range(0.75), rolls = true },
 		},
 	},
 	Bombers = {
@@ -958,8 +990,8 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 420,
 		gap = 0.08,
 		layers = {
-			{ assets = DENT, volume = 0.9, speed = range(0.6, 0.75), length = 0.6 },
-			{ assets = SUB, volume = 0.8, speed = range(1.15, 1.3), length = 1 },
+			{ assets = DENT, volume = 1, speed = range(0.6, 0.75), length = 0.6 },
+			{ assets = SUB, volume = 0.5, speed = range(1.15, 1.3), length = 1 },
 			{ assets = ROCK, volume = 0.45, speed = range(0.7, 0.9), length = 1 },
 		},
 	},
@@ -1000,11 +1032,69 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = DIESEL, volume = 0.3, speed = range(0.62) },
 		},
 	},
-	Engine = {
-		range = 260,
+	EngineTank = {
+		range = 380,
 		gap = 0,
 		layers = {
-			{ assets = DIESEL, volume = 0.55, speed = range(1) },
+			{ assets = DIESEL, volume = 1, speed = range(0.78) },
+			{ assets = TRACKS, volume = 0.45, speed = range(0.62), rolls = true },
+		},
+	},
+	EngineCar = {
+		range = 300,
+		gap = 0,
+		layers = { { assets = CART, volume = 1, speed = range(1.12) } },
+	},
+	-- Electric: there is nothing to burn it with on the moon.
+	EngineRover = {
+		range = 300,
+		gap = 0,
+		layers = { { assets = POD, volume = 1, speed = range(1.5) } },
+	},
+	-- This player gets into something, and it starts.
+	Board = {
+		range = 160,
+		gap = 0.4,
+		layers = {
+			{ assets = DOOR, volume = 1, speed = range(0.92, 1), length = 0.8 },
+		},
+	},
+	StartCar = {
+		range = 220,
+		gap = 0.4,
+		layers = {
+			{ assets = IGNITION, volume = 1, speed = range(1.05, 1.1), length = 1.5 },
+		},
+	},
+	StartTank = {
+		range = 260,
+		gap = 0.4,
+		layers = {
+			{ assets = IGNITION, volume = 1, speed = range(0.58, 0.62), length = 2.4 },
+			{ assets = DENT, volume = 0.5, speed = range(0.6), length = 0.8 },
+		},
+	},
+	StartRotor = {
+		range = 300,
+		gap = 0.4,
+		layers = {
+			{ assets = WIND_UP, volume = 1, speed = range(0.92), length = 3.6 },
+		},
+	},
+	-- The young on the move, and now and then one that has something to say.
+	PackSteps = {
+		range = 240,
+		gap = 0.09,
+		layers = {
+			{ assets = ROCK, volume = 0.3, speed = range(1.5, 1.9), length = 0.3 },
+		},
+	},
+	PackCall = {
+		range = 460,
+		gap = 1.2,
+		layers = {
+			{ assets = GROWL, volume = 0.6, speed = range(1.45, 1.9), length = 0.9 },
+			{ assets = SNAP, volume = 0.3, speed = range(0.7, 0.9), length = 0.4, delay = 0.5 },
 		},
 	},
 	Wings = {
@@ -1087,7 +1177,7 @@ local DEFINITIONS: { [string]: Definition } = {
 		gap = 1,
 		layers = {
 			{ assets = SIREN, volume = 0.6, speed = range(1.6), length = 0.45 },
-			{ assets = SUB, volume = 0.8, speed = range(1), length = 0.9 },
+			{ assets = SUB, volume = 0.45, speed = range(1), length = 0.9 },
 			{ assets = SIREN, volume = 0.6, speed = range(1.75), length = 0.55, delay = 0.36 },
 		},
 	},
@@ -1119,7 +1209,8 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = HULL, volume = 1, speed = range(0.62), length = 2.4 },
 			{ assets = HULL, volume = 1.1, speed = range(0.62), length = 3, delay = 0.8 },
-			{ assets = SUB, volume = 0.9, speed = range(0.76), length = 2 },
+			{ assets = DING, volume = 0.5, speed = range(0.42), length = 2.4 },
+			{ assets = DING, volume = 0.6, speed = range(0.42), length = 3, delay = 0.8 },
 		},
 	},
 	-- Each of the last ten seconds.
@@ -1178,6 +1269,8 @@ for rank, names in
 			"FlakBurst",
 			"Submarine",
 			"Warship",
+			"PackSteps",
+			"PackCall",
 		},
 		{},
 		{
@@ -1227,8 +1320,17 @@ for rank, names in
 			"GunWreck",
 			"UnitReady",
 			"Bombers",
-			"Engine",
+			"Board",
+			"StartCar",
+			"StartTank",
+			"StartRotor",
 			"Rotor",
+			"Drone",
+			"Screw",
+			"Thrusters",
+			"EngineTank",
+			"EngineCar",
+			"EngineRover",
 			"Jetpack",
 		},
 		{
@@ -1328,7 +1430,8 @@ local FIRST = {
 	"Crunch",
 	"Bump",
 	"Alarm",
-	"Engine",
+	"EngineCar",
+	"EngineTank",
 	"Rotor",
 	"Blaster",
 	"Cannon",
@@ -1338,6 +1441,13 @@ local REST_AFTER = 12
 local REST_EVERY = 0.4
 
 local AUDIBLE_FLOOR = 0.02
+
+-- What brings each of them to the loudness it should have (SoundLevels).
+local TRIM: { [string]: number } = {}
+for name in DEFINITIONS do
+	local level = SoundLevels.Of[name]
+	TRIM[name] = SoundRules.VolumeFor(level.measured, level.wanted)
+end
 
 local voices = {} :: { Voice }
 local loopVoices = 0
@@ -1414,11 +1524,9 @@ local function takeVoice(now: number, rank: number, loud: number): Voice?
 	return voice
 end
 
-local LOUDEST = 3
-
 local function setVolume(voice: Voice, volume: number)
 	voice.volume = volume
-	voice.player.Volume = math.clamp(volume * voice.gain, 0, LOUDEST)
+	voice.player.Volume = math.clamp(volume * voice.gain, 0, SoundRules.Loudest)
 		* SoundRules.Under(voice.rank, roomMade)
 end
 
@@ -1484,6 +1592,9 @@ local function start(
 		player.Asset = chosen.asset
 		from = chosen.from
 		voice.gain = chosen.gain
+		if player.Looping and chosen.round then
+			player.LoopRegion = chosen.round
+		end
 	else
 		player.Asset = chosen
 	end
@@ -1537,6 +1648,7 @@ function Sfx.Play(
 		weight *= SoundRules.SizeOf(scale, KaijuForm.Stature)
 		louder = SoundRules.KaijuLouder
 	end
+	louder *= TRIM[name]
 	louder *= SoundRules.Vary(rank, where ~= nil, random:NextNumber(0, 1))
 	local pitch = SoundRules.PitchOf(weight) * (tuned or 1)
 	local room = SoundRules.Room(loopVoices)
@@ -1592,7 +1704,20 @@ end
 function LoopHandle.SetVolume(self: LoopHandle, scale: number)
 	self.scale = scale
 	for index, voice in self.layers do
-		setVolume(voice, self.volumes[index] * scale)
+		local share = if self.rolls[index] then self.rolling else 1
+		setVolume(voice, self.volumes[index] * scale * share)
+	end
+end
+
+-- How fast whatever it belongs to is going, from 0 to 1. Goes for the next SetVolume.
+function LoopHandle.SetRolling(self: LoopHandle, share: number)
+	self.rolling = share
+end
+
+-- What it gives way to while something big goes on (RANKS).
+function LoopHandle.SetRank(self: LoopHandle, rank: number)
+	for _, voice in self.layers do
+		voice.rank = rank
 	end
 end
 
@@ -1625,24 +1750,33 @@ end
 export type LoopHandle = typeof(setmetatable({} :: Loop, LoopHandle))
 
 -- A continuous sound with its own voices. The caller owns it and must Stop it. Nothing when
--- there are too many of them already.
-function Sfx.Loop(name: string, position: Vector3): LoopHandle?
+-- there are too many of them already. `ranked` is for one that matters less than its kind.
+function Sfx.Loop(name: string, position: Vector3, ranked: number?): LoopHandle?
 	local definition = DEFINITIONS[name]
-	if
-		not definition or not SoundRules.MayLoop(loopVoices, #definition.layers, RANKS[name] or 2)
-	then
+	local rank = ranked or RANKS[name] or 2
+	if not definition or not SoundRules.MayLoop(loopVoices, #definition.layers, rank) then
 		return nil
 	end
 	loopVoices += #definition.layers
-	local loop: Loop = { layers = {}, volumes = {}, speeds = {}, scale = 1, stopped = false }
+	local loop: Loop = {
+		layers = {},
+		volumes = {},
+		speeds = {},
+		rolls = {},
+		scale = 1,
+		rolling = 1,
+		stopped = false,
+	}
 	for _, layer in definition.layers do
 		local voice = createVoice()
 		voice.player.Looping = true
-		voice.rank = RANKS[name] or 2
+		voice.rank = rank
 		looping[voice] = true
-		start(voice, layer, definition.range, position, layer.volume, 1)
+		local volume = layer.volume * TRIM[name]
+		start(voice, layer, definition.range, position, volume, 1)
 		table.insert(loop.layers, voice)
-		table.insert(loop.volumes, layer.volume)
+		table.insert(loop.volumes, volume)
+		table.insert(loop.rolls, layer.rolls == true)
 		table.insert(loop.speeds, voice.player.PlaybackSpeed)
 	end
 	return setmetatable(loop, LoopHandle)
@@ -1748,6 +1882,7 @@ end
 -- What there is, for the tests and for listening in Studio.
 Sfx.Definitions = DEFINITIONS
 Sfx.Ranks = RANKS
+Sfx.Grows = GROWS
 Sfx.Most = MOST
 
 return table.freeze(Sfx)

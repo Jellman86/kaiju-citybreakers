@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local EngineRules = require(ReplicatedStorage.Shared.EngineRules)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local InView = require(script.Parent.Parent.InView)
 local JetVisual = require(script.Parent.Parent.Effects.JetVisual)
@@ -20,10 +21,12 @@ local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local ThrusterPuffs = require(script.Parent.Parent.Effects.ThrusterPuffs)
+local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleAim = require(ReplicatedStorage.Shared.VehicleAim)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleCrash = require(script.Parent.Parent.Effects.VehicleCrash)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 -- How far in the past the others are drawn: long enough to have the next update in
 -- hand, which on a slow device or a poor connection takes longer.
@@ -78,11 +81,6 @@ local GROUND_PROBE = 14
 local PROBE_STEP = 1.5
 -- How hard a rover must be going up for its thrusters to be what is doing it.
 local ROVER_JUMP = 60
-local ROTOR_HEARD = 400
-local JET_HEARD = 1000
-local ENGINE_HEARD = 240
--- Studs a second at which an engine is flat out.
-local REVS_AT = 60
 -- A helicopter that has not moved for this long has its engine off.
 local ENGINE_IDLE_SECONDS = 1.5
 
@@ -590,56 +588,171 @@ local function remember(entry: Entry)
 	entry.written = entry.root.CFrame
 end
 
--- One note each for the nearest aircraft and the nearest thing on wheels or tracks.
+-- Those whose engine is heard, the nearest few of each kind (EngineRules).
 type Note = {
+	kind: EngineRules.Kind,
 	name: string,
+	-- How high this one is next to the others of its kind.
+	pitch: number,
+	isOwn: boolean,
+	isWanted: boolean,
 	sound: Sfx.LoopHandle?,
 	level: number,
+	-- What it was last told, so that nothing is told twice.
+	told: number,
 	last: Vector3?,
 	pace: number,
 	-- Since it was last seen to move: it is not drawn every frame.
 	since: number,
+	askAt: number,
 }
-local rotorNote: Note = { name = "Rotor", level = 0, pace = 0, since = 0 }
-local engineNote: Note = { name = "Engine", level = 0, pace = 0, since = 0 }
-local jetNote: Note = { name = "Jets", level = 0, pace = 0, since = 0 }
+local notes = {} :: { [Entry]: Note }
+-- What this player sat in when it last looked.
+local boarded: Entry? = nil
+local CHOOSE_SECONDS = 0.2
+local chooseClock = 0
 -- Not having moved for this long, it is standing still.
 local NOTE_STILL_SECONDS = 0.07
+-- How fast one comes and goes, in shares a second.
+local NOTE_FADE = 1.4
+-- Faster than this many times flat out is a jump, not a drive.
+local NOTE_JUMP = 4
 
-local function updateNote(note: Note, nearest: Entry?, dt: number)
-	local wanted = if nearest then 1 else 0
-	note.level += math.clamp(wanted - note.level, -dt * 1.4, dt * 1.4)
-	if nearest then
-		local position = nearest.drawn.Position
-		local sound = note.sound or Sfx.Loop(note.name, position)
-		note.sound = sound
-		local last = note.last or position
-		note.since += dt
-		if position ~= last or note.since > NOTE_STILL_SECONDS then
-			-- It revs as it picks up speed. A jump is a different vehicle, not a fast one.
-			local pace = (position - last).Magnitude / note.since
-			if pace < REVS_AT * 3 then
-				note.pace += (pace - note.pace) * math.min(1, note.since * 3)
-			end
-			note.since = 0
-			if sound and position ~= last then
-				sound:MoveTo(position)
-			end
-		end
-		note.last = position
-		if sound then
-			sound:SetPitch(0.86 + 0.4 * math.min(1, note.pace / REVS_AT))
-		end
-	else
-		note.last, note.since = nil, 0
+local function newNote(entry: Entry): Note
+	local model = entry.model
+	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
+	local x = entry.root.Position.X
+	local name, pitch = EngineRules.SoundOf({
+		archetype = archetype,
+		unit = model:GetAttribute(UnitContract.VehicleAttribute.Unit),
+		map = if WorldPlan.IsDeep(x) then "deep" elseif WorldPlan.IsMoon(x) then "moon" else "",
+		jet = if entry.jet then entry.jet.sound else nil,
+	})
+	return {
+		kind = EngineRules.KindOf(archetype),
+		name = name,
+		pitch = pitch,
+		isOwn = false,
+		isWanted = false,
+		sound = nil,
+		level = 0,
+		told = -1,
+		last = nil,
+		pace = 0,
+		since = 0,
+		askAt = 0,
+	}
+end
+
+-- What this player sits in stays as it is under a big blow; the rest makes way.
+local function rankOf(note: Note): number
+	return if note.isOwn then 3 else 2
+end
+
+-- The door, and whatever there is to start.
+local function hearBoarding(own: Entry?)
+	if own == boarded then
+		return
 	end
-	local sound = note.sound
-	if sound then
-		sound:SetVolume(note.level)
-		if note.level <= 0 then
-			sound:Stop()
-			note.sound = nil
+	local left = boarded
+	boarded = own
+	if own then
+		local position = own.drawn.Position
+		Sfx.Play("Board", position)
+		local start = EngineRules.StartOf[(notes[own] or newNote(own)).name]
+		if start then
+			Sfx.Play(start, position)
 		end
+	elseif left and CollectionService:HasTag(left.model, VehicleContract.Tag) then
+		Sfx.Play("Board", left.drawn.Position, 0.8)
+	end
+end
+
+local function chooseNotes(entriesNear: { Entry }, eye: Vector3, now: number)
+	local running, candidates = {} :: { Entry }, {} :: { EngineRules.Candidate }
+	local own: Entry? = nil
+	for _, entry in entriesNear do
+		local isOwn = PilotedVehicle.Is(entry.model)
+		if isOwn then
+			own = entry
+		end
+		local archetype = entry.model:GetAttribute(VehicleContract.Attribute.Archetype)
+		local driver = entry.model:GetAttribute(VehicleContract.Attribute.DriverUserId)
+		local isManned = isOwn or (type(driver) == "number" and driver ~= 0)
+		if
+			entry.root.Parent
+			and EngineRules.IsRunning(archetype, now - entry.lastChangeAt, isManned)
+		then
+			local note = notes[entry]
+			table.insert(running, entry)
+			table.insert(candidates, {
+				kind = EngineRules.KindOf(archetype),
+				distance = (entry.drawn.Position - eye).Magnitude,
+				isOwn = isOwn,
+				isOn = note ~= nil and note.isWanted,
+			})
+		end
+	end
+	hearBoarding(own)
+	for _, note in notes do
+		note.isWanted = false
+	end
+	for index in EngineRules.Choose(candidates) do
+		local entry = running[index]
+		local note = notes[entry] or newNote(entry)
+		notes[entry] = note
+		note.isWanted = true
+		if note.isOwn ~= candidates[index].isOwn then
+			note.isOwn = candidates[index].isOwn
+			if note.sound then
+				note.sound:SetRank(rankOf(note))
+			end
+		end
+	end
+end
+
+local function updateNote(entry: Entry, note: Note, now: number, dt: number)
+	local step = dt * NOTE_FADE
+	note.level += math.clamp((if note.isWanted then 1 else 0) - note.level, -step, step)
+	if note.level <= 0 then
+		if note.sound then
+			note.sound:Stop()
+		end
+		notes[entry] = nil
+		return
+	end
+	local position = entry.drawn.Position
+	if not note.sound and note.isWanted and now >= note.askAt then
+		-- There may be no room for one more just now.
+		note.askAt = now + 0.5
+		note.sound = Sfx.Loop(note.name, position, rankOf(note))
+	end
+	local last = note.last or position
+	note.since += dt
+	local hasMoved = position ~= last
+	if hasMoved or note.since > NOTE_STILL_SECONDS then
+		-- It revs as it picks up speed.
+		local pace = (position - last).Magnitude / note.since
+		if pace < EngineRules.FlatOut[note.kind] * NOTE_JUMP then
+			note.pace += (pace - note.pace) * math.min(1, note.since * 3)
+		end
+		note.since = 0
+	end
+	note.last = position
+	local sound = note.sound
+	if not sound then
+		return
+	end
+	if hasMoved then
+		sound:MoveTo(position)
+	end
+	local effort = EngineRules.Effort(note.kind, note.pace)
+	local tell = note.level * EngineRules.LoudAt(note.kind, effort, note.isOwn) + effort * 0.01
+	if math.abs(tell - note.told) > 0.004 then
+		note.told = tell
+		sound:SetRolling(effort)
+		sound:SetVolume(note.level * EngineRules.LoudAt(note.kind, effort, note.isOwn))
+		sound:SetPitch(note.pitch * EngineRules.PitchAt(note.kind, effort))
 	end
 end
 
@@ -750,34 +863,17 @@ function VehicleMotionController.Start()
 		if moveCount > 0 then
 			Workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		local flying: Entry?, rolling: Entry?, streaking: Entry? = nil, nil, nil
-		local flyingAt, rollingAt, streakingAt = ROTOR_HEARD, ENGINE_HEARD, JET_HEARD
 		for _, entry in drawn do
 			remember(entry)
 		end
-		for _, entry in near do
-			if now - entry.lastChangeAt < ENGINE_IDLE_SECONDS then
-				local distance = (entry.drawn.Position - eye).Magnitude
-				if entry.jet then
-					if distance < streakingAt then
-						streaking, streakingAt = entry, distance
-					end
-				elseif entry.flies and distance < flyingAt then
-					flying, flyingAt = entry, distance
-				elseif not entry.flies and distance < rollingAt then
-					rolling, rollingAt = entry, distance
-				end
-			end
+		chooseClock += dt
+		if chooseClock >= CHOOSE_SECONDS then
+			chooseClock = 0
+			chooseNotes(near, eye, now)
 		end
-		if flying and not rotorNote.sound then
-			rotorNote.name = if #flying.jets > 0 then "Thrusters" else "Rotor"
+		for entry, note in notes do
+			updateNote(entry, note, now, math.max(dt, 1 / 240))
 		end
-		updateNote(rotorNote, flying, math.max(dt, 1 / 240))
-		updateNote(engineNote, rolling, math.max(dt, 1 / 240))
-		if streaking and streaking.jet and not jetNote.sound then
-			jetNote.name = streaking.jet.sound
-		end
-		updateNote(jetNote, streaking, math.max(dt, 1 / 240))
 	end)
 end
 

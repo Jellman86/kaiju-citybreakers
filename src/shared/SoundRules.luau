@@ -10,13 +10,13 @@ local FLAT = Vector3.new(1, 0, 1)
 
 -- Loudness ------------------------------------------------------------------------------
 
--- What a player may be turned up to by the engine.
-local LOUDEST = 3
+-- What an AudioPlayer may be turned up to.
+SoundRules.Loudest = 10
 
 -- The volume that brings a recording from the loudness it was measured at (LUFS) to the one
 -- it should have here.
 function SoundRules.VolumeFor(measured: number, wanted: number): number
-	return math.clamp(10 ^ ((wanted - measured) / 20), 0, LOUDEST)
+	return math.clamp(10 ^ ((wanted - measured) / 20), 0, SoundRules.Loudest)
 end
 
 -- One step on the way, that ends exactly there.
@@ -340,7 +340,7 @@ SoundRules.Most = 24
 SoundRules.Kept = 5
 -- Of those, engines and whatever else goes on and on.
 SoundRules.MostLoops = 11
-SoundRules.SmallLoops = 7
+SoundRules.SmallLoops = 8
 
 -- 4: news, and what must never be lost. 3: what this player and the kaiju do. 2: the rest of
 -- the fight. 1: small things in the street.

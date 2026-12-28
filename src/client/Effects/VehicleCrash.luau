@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.CombatVisuals)
+local EngineRules = require(ReplicatedStorage.Shared.EngineRules)
 local Sfx = require(script.Parent.Sfx)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
@@ -201,7 +202,15 @@ function VehicleCrash.Begin(model: Model, velocity: Vector3, flies: boolean)
 		end
 	end
 	burn(root, 5 * scale)
-	local falling = if flies then Sfx.Loop("Rotor", start.Position) else nil
+	local name = EngineRules.SoundOf({
+		archetype = VehicleContract.Archetype.Helicopter,
+		unit = nil,
+		map = if WorldPlan.IsDeep(start.X)
+			then "deep"
+			elseif WorldPlan.IsMoon(start.X) then "moon"
+			else "",
+	})
+	local falling = if flies then Sfx.Loop(name, start.Position) else nil
 
 	local elapsed = 0
 	local connection: RBXScriptConnection

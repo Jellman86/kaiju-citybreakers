@@ -482,8 +482,10 @@ function AudioController:Start()
 	output.Name = "CitybreakersAudioOutput"
 	output.Parent = SoundService
 
-	-- Stops several explosions at once from clipping.
+	-- Stops several explosions at once from clipping. It keeps a little below full, because
+	-- what comes out in between two samples can be higher than either.
 	local limiter = Instance.new("AudioLimiter")
+	limiter.MaxLevel = -1
 	limiter.Parent = SoundService
 
 	local fader = newFader("CitybreakersMasterFader", limiter)

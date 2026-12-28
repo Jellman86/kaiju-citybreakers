@@ -30,6 +30,10 @@ local FAR_DISTANCE, LIMBS_DISTANCE = 420, 700
 -- Past this its limbs move every second frame, and only the body every one.
 local NEAR_DISTANCE = 160
 local EARTH = Color3.fromRGB(128, 104, 82)
+-- One of them says something every so many seconds.
+local CALL_EVERY = NumberRange.new(5, 16)
+-- How much of its pace it has to be going at for its feet to be heard.
+local HEARD_PACE = 0.35
 local INK = Color3.fromRGB(26, 20, 44)
 local AIR = Color3.fromRGB(226, 240, 250)
 local LIMB = BroodContract.LimbAttribute
@@ -50,6 +54,9 @@ type Hatchling = {
 	frame: CFrame,
 	bornAt: number,
 	phase: number,
+	-- Which step it is on, and when it next has something to say.
+	stride: number,
+	callAt: number,
 	pace: number,
 	lungedAt: number,
 	accent: Color3,
@@ -195,6 +202,10 @@ local function showTrick(record: Hatchling, position: Vector3)
 	end
 end
 
+local function nextCall(): number
+	return CALL_EVERY.Min + math.random() * (CALL_EVERY.Max - CALL_EVERY.Min)
+end
+
 function HatchlingController:_add(instance: Instance)
 	if not instance:IsA("Model") or self._brood[instance] then
 		return
@@ -218,6 +229,8 @@ function HatchlingController:_add(instance: Instance)
 		frame = root.CFrame,
 		bornAt = os.clock(),
 		phase = math.random() * 6,
+		stride = 0,
+		callAt = os.clock() + nextCall(),
 		pace = 0,
 		lungedAt = -math.huge,
 		accent = if growth > 0 then KaijuForm.Get(kind.id, growth).accent else kind.accent,
@@ -337,6 +350,22 @@ local function swingLimbs(record: Hatchling, lunge: number)
 	end
 end
 
+-- Feet, and now and then a growl. The wings of those that fly have no feet to be heard by.
+local function voice(record: Hatchling, position: Vector3, now: number)
+	local stride = record.phase // math.pi
+	local move = record.mob.move
+	if stride ~= record.stride then
+		record.stride = stride
+		if record.pace > HEARD_PACE and move ~= "Fly" and move ~= "Roll" then
+			Sfx.Play("PackSteps", position, 1, record.size)
+		end
+	end
+	if now >= record.callAt then
+		record.callAt = now + nextCall()
+		Sfx.Play("PackCall", position, 1, record.size)
+	end
+end
+
 function HatchlingController:_step(record: Hatchling, now: number, dt: number, hasLimbs: boolean)
 	local body = record.body
 	if not record.root:IsDescendantOf(Workspace) then
@@ -358,6 +387,7 @@ function HatchlingController:_step(record: Hatchling, now: number, dt: number, h
 		self:_dress(record)
 		return
 	end
+	voice(record, position, now)
 	if record.mob.move == "Fly" then
 		local flap = math.sin(now * 8.5 + record.phase)
 		body:PivotTo(

@@ -303,7 +303,16 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9114221752` | Earthquake Debris 2 (SFX) | ProSoundEffects | Sound effect layer |
 | `9118770617` | Sand Silt 2 (SFX) | ProSoundEffects | Sound effect layer |
 | `9119845261` | Synth Tone Constant Big Pulsing Low Pitch 1 (SFX) | ProSoundEffects | Sound effect layer |
-| `9117114723` | Nightmare Helicopters 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9113417360` | Bell Huey Helicopter Hover Hovering Fly By 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9112786418` | Gas Powered Cart 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9112908684` | Zamboni Ice Surfacer 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9119663854` | Submarine Vertical Thruster 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9125767745` | Pod Idle Or Cruising Medium Speed Constant T (SFX) | ProSoundEffects | Sound effect layer |
+| `9125390323` | Bell Huey Helicopter Wind Ups Whine Fast Ris (SFX) | ProSoundEffects | Sound effect layer |
+| `9125345489` | 1987 Jeep Wrangler Engine Start Cu Short Idl (SFX) | ProSoundEffects | Sound effect layer |
+| `9112914966` | 1934 Packard Car Door Opening Closing 2 (SFX) | ProSoundEffects | Sound effect layer |
+| `9120311324` | Underwater Bubbles Med 1 (SFX) | ProSoundEffects | Sound effect layer |
+| `9112752570` | Bubbles Dribble Small Bloops 1 (SFX) | ProSoundEffects | Sound effect layer |
 | `9112812185` | Landing Craft Interior 1 (SFX) | ProSoundEffects | Sound effect layer |
 | `9113073742` | Air Raid Siren Old Fashioned 1 (SFX) | ProSoundEffects | Sound effect layer |
 | `9113176321` | Assault Rifle 1 (SFX) | ProSoundEffects | Sound effect layer |
@@ -354,8 +363,6 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9120549564` | Waterfall Background Water Roar 1 (SFX) | ProSoundEffects | Sound effect layer |
 | `9120610532` | Wave Crash 3 (SFX) | ProSoundEffects | Sound effect layer: the sea breaking into a dome |
 | `9120559990` | Water Gush 2 (SFX) | ProSoundEffects | Sound effect layer: the dome filling |
-| `9113604121` | Bubble Pass By 8 (SFX) | ProSoundEffects | Sound effect layer |
-| `9113604075` | Bubble Pass By 7 (SFX) | ProSoundEffects | Sound effect layer |
 | `9046497002` | The final Battle | APMOfficial | Music: nearly over |
 | `1835248722` | Stalking the Prey 60 | APMOfficial | Music: lobby and results |
 | `9119661511` | Sub Boom Slapback Element 1 (SFX) | ProSoundEffects | Low layer under blows, collapses and throws |
@@ -377,7 +384,8 @@ All rows: free Creator Store audio published by Roblox's licensed library accoun
 | `9112775414` | Eerie Ambience 2 (SFX) | ProSoundEffects | Place: Sunken Temple and Giant Bones |
 | `9112780462` | Fireplace Constant Burning Flame 4 (SFX) | ProSoundEffects | Place: Crashed Plane |
 | `9125360862` | Alien Ship Ambience Static Crackles Air Chuf (SFX) | ProSoundEffects | Place: Alien Wreck and Alien Nest |
-| `9125446564` | Command Room Tone Deep Air Conditioning Hum  (SFX) | ProSoundEffects | Place: under the domes on The Moon, and outside as next to nothing |
+| `9125446564` | Command Room Tone Deep Air Conditioning Hum  (SFX) | ProSoundEffects | Place: outside the domes on The Moon, as next to nothing |
+| `9125767429` | Pod Idle Or Cruising Low Speed Constant Tone (SFX) | ProSoundEffects | Place: under the domes on The Moon |
 | `9112772101` | Distant Traffic 2 (SFX) | ProSoundEffects | Place: a city that still stands |
 | `9040419520` | Calm Before The Storm D | APMOfficial | Music: nobody near a city |
 | `9045942549` | Secret Warrior | APMOfficial | Music: the kaiju in a city |

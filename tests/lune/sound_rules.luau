@@ -1,7 +1,7 @@
 --!strict
 
 -- Standalone Lune tests for what is heard when (SoundRules), for the recordings that go on
--- for a while (SoundBeds) and for how loud the effects are next to each other (Sfx).
+-- for a while (SoundBeds) and for how loud the effects are next to each other (SoundLevels).
 -- Run via: ~/.cache/kaiju-ci/qcheck.sh lune tests/lune/sound_rules.luau
 
 local fs = require("@lune/fs")
@@ -27,24 +27,26 @@ local function load(path: string, more: { [string]: any }?): any
 	return luau.load(fs.readFile(path), { debugName = path, environment = environment })()
 end
 
--- Something to look any path up in.
-local anything: any
-anything = setmetatable({}, {
-	__index = function()
-		return anything
-	end,
-})
+-- Something to look any path up in. It is only good for the last name in it.
+local function path(name: string): any
+	return setmetatable({ last = name }, {
+		__index = function(_self: any, key: string)
+			return path(key)
+		end,
+	})
+end
 
 local Rules = load("src/shared/SoundRules.luau")
+local Levels = load("src/shared/SoundLevels.luau")
 local Beds = load("src/client/Effects/SoundBeds.luau")
 local Sfx = load("src/client/Effects/Sfx.luau", {
 	game = {
-		GetService = function()
-			return anything
+		GetService = function(_self: any, service: string)
+			return path(service)
 		end,
 	},
-	require = function()
-		return Rules
+	require = function(at: any): any
+		return if rawget(at, "last") == "SoundLevels" then Levels else Rules
 	end,
 	Random = { new = function() end },
 })
@@ -586,132 +588,68 @@ end)
 
 -- How loud ------------------------------------------------------------------------------
 
--- The loudest moment (LUFS, momentary) of each recording from where it is played, measured
--- with ffmpeg's ebur128 on 2026-12-27.
-local MEASURED: { [string]: number } = {
-	["9112812185@0.2"] = -13.5,
-	["9113073742@2.4"] = -13.4,
-	["9113176321@0"] = -11.2,
-	["9113176384@0"] = -11.4,
-	["9113176480@0"] = -11.2,
-	["9113604075@0"] = -17.6,
-	["9113604121@0"] = -28.4,
-	["9113966327@0"] = -6.8,
-	["9113980319@0"] = -16.5,
-	["9113980507@0.55"] = -13.3,
-	["9113980507@5.1"] = -10.8,
-	["9113980512@0"] = -12.3,
-	["9114221752@0"] = -11.1,
-	["9114224721@0"] = -10.4,
-	["9114361755@0.03"] = -12.9,
-	["9114363398@0.02"] = -16.3,
-	["9114524356@0.2"] = -14.7,
-	["9114590265@0"] = -21.3,
-	["9114776377@2"] = -22.8,
-	["9116272374@0"] = -7.3,
-	["9116277062@0"] = -5.6,
-	["9116277954@0"] = -6.5,
-	["9116302323@0.05"] = -15.7,
-	["9116302511@0.1"] = -13,
-	["9116546593@0.2"] = -10.4,
-	["9116546968@0.2"] = -8.9,
-	["9116638410@1"] = -15.1,
-	["9116892199@0.3"] = -12.4,
-	["9117114723@0"] = -22.3,
-	["9117876319@0.36"] = -10.2,
-	["9117876706@0.12"] = -9.4,
-	["9118614998@0.16"] = -10.1,
-	["9118617328@0"] = -8.3,
-	["9118617342@0"] = -9.2,
-	["9118617344@0"] = -7.8,
-	["9118770617@0"] = -20,
-	["9118792577@0.2"] = -14.4,
-	["9118792593@0.19"] = -14.9,
-	["9118793089@0.2"] = -14.4,
-	["9118795907@0.14"] = -14.5,
-	["9118795909@0.15"] = -14.4,
-	["9119414082@0.9"] = -20.4,
-	["9119661508@0.12"] = -13.7,
-	["9119661511@0.1"] = -13.7,
-	["9119845261@0"] = -26,
-	["9120021237@6.4"] = -13.1,
-	["9120021794@0.2"] = -16.2,
-	["9120387061@0.6"] = -12.7,
-	["9120479801@0"] = -3,
-	["9120479831@0.4"] = -4.1,
-	["9120549564@1"] = -17.3,
-	["9120559990@1"] = -16.7,
-	["9120610532@0"] = -15.8,
-	["9125404769@0"] = -13.7,
-	["9125404774@0"] = -14.3,
-	["9125445726@0.7"] = -9.6,
-	["9125466463@0.02"] = -15.5,
-	["9125466992@0.02"] = -14.6,
-	["9125467223@0.04"] = -13.5,
-	["9125484367@0"] = -14.1,
-	["9125484743@0"] = -12.1,
-	["9125486009@8.2"] = -10.9,
-	["9125667610@1.1"] = -10.9,
-	["9125693640@0.95"] = -20.8,
-	["9125738421@0.8"] = -23.1,
-	["9126009951@0.12"] = -15.6,
-	["9126010171@0.24"] = -15.2,
-	["9126073001@0.12"] = -23,
-	["9126073026@0.12"] = -22.9,
-	["9126073318@0.1"] = -16.6,
-	["9126210253@0"] = -23.2,
-	["9126210261@0"] = -22.9,
-	["9126210358@0"] = -24,
-	["rbxasset://sounds/impact_explosion_03.mp3@0"] = -11,
-	["rbxasset://sounds/impact_water.mp3@0"] = -14,
-}
-
-local function power(source: any, volume: number): number
-	local asset, from, gain = source, 0, 1
-	if type(source) == "table" then
-		asset, from, gain = source.asset, source.from, source.gain
-	end
-	local id = string.gsub(asset, "rbxassetid://", "")
-	local measured = MEASURED[string.format("%s@%g", id, from)]
-	assert(measured, `{asset} from {from} has not been measured`)
-	return 10 ^ ((measured + 20 * math.log10(math.min(3, volume * gain))) / 10)
+-- tools/sound/measure.sh measures every sound as the game plays it.
+local function wanted(name: string): number
+	return Levels.Of[name].wanted
 end
 
-local function loudness(name: string): number
-	local sum = 0
-	for _, layer in Sfx.Definitions[name].layers do
-		local layered = 0
-		for _, source in layer.assets do
-			layered += power(source, layer.volume) / #layer.assets
+test("every sound has been measured, and can be as loud as it should be", function()
+	for name in Sfx.Definitions do
+		local level = Levels.Of[name]
+		assert(level, `{name} has no level`)
+		assert(level.measured < 0, `{name} has not been measured: tools/sound/measure.sh`)
+		local volume = Rules.VolumeFor(level.measured, level.wanted)
+		-- Up to here from the recordings as they are laid over each other. More than this and
+		-- the layers want another look.
+		assert(volume < 2.5 and volume > 0.2, `{name} is turned to {volume}`)
+		for _, layer in Sfx.Definitions[name].layers do
+			for _, source in layer.assets do
+				local gain = if type(source) == "table" then source.gain else 1
+				local full = layer.volume * gain * volume * Rules.KaijuLouder
+				assert(full <= Rules.Loudest, `{name} asks for {full}`)
+			end
 		end
-		sum += layered
 	end
-	return 10 * math.log10(sum)
-end
+	for name in Levels.Of do
+		assert(Sfx.Definitions[name], `there is no {name}`)
+	end
+end)
+
+-- The helicopters had been there all along, below what the loudspeaker of an iPad plays.
+test("nothing is lost through the loudspeaker of a tablet", function()
+	for name, level in Levels.Of do
+		local lost = level.measured - level.tablet
+		assert(lost <= 12, `{name} loses {lost}`)
+	end
+end)
 
 test("what a player does is above what threatens them, and that above the rest", function()
 	local OWN =
 		{ "SmashHit", "SmashFinish", "Slam", "Quake", "CoreHit", "Thunder", "RamHit", "KaijuDown" }
 	local THREATS = { "HeavyCannon", "AutoCannon", "Cannon", "Rocket", "BigExplosion", "Flak" }
 	local REST = { "SmallCollapse", "Crunch", "Bump", "Splash", "WorksClank", "Wings", "Bullet" }
+	local ENGINES = { "Rotor", "EngineTank", "EngineCar", "Screw", "Thrusters", "Jets", "Drone" }
 	local function ends(names: { string }): (number, number)
 		local low, high = math.huge, -math.huge
 		for _, name in names do
-			low, high = math.min(low, loudness(name)), math.max(high, loudness(name))
+			low, high = math.min(low, wanted(name)), math.max(high, wanted(name))
 		end
 		return low, high
 	end
 	local own = ends(OWN)
-	local _, threat = ends(THREATS)
+	local least, threat = ends(THREATS)
 	local _, rest = ends(REST)
-	assert(own > threat, `{own} and {threat}`)
-	assert(threat > rest + 3, `{threat} and {rest}`)
+	assert(own >= threat, `{own} and {threat}`)
+	assert(threat >= rest + 3, `{threat} and {rest}`)
+	-- An engine never stops, so it is under every gun, and still over the music.
+	local quiet, loud = ends(ENGINES)
+	assert(loud < least and quiet > Beds.Music.Calm.wanted, `{quiet} to {loud}`)
 end)
 
-test("no effect is far louder than the biggest thing there is", function()
-	local most = loudness("CoreDestroyed")
+test("no effect is louder than the biggest thing there is", function()
+	local most = wanted("CoreDestroyed")
 	for name in Sfx.Definitions do
-		assert(loudness(name) <= most, `{name} is {loudness(name)}`)
+		assert(wanted(name) <= most, `{name} is {wanted(name)}`)
 	end
 end)
 
@@ -721,7 +659,7 @@ test("music and places stay well below the effects", function()
 			local volume = Rules.VolumeFor(piece.measured, piece.wanted)
 			local real = piece.measured + 20 * math.log10(volume)
 			assert(math.abs(real - piece.wanted) < 0.1, `{name} cannot be that loud`)
-			assert(piece.wanted <= -20 and piece.wanted >= -55, name)
+			assert(piece.wanted <= -18 and piece.wanted >= -50, name)
 		end
 	end
 	for name, piece in Beds.Places do

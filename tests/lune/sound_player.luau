@@ -199,6 +199,7 @@ local modules: { [string]: any } = {
 }
 local FILES = {
 	SoundRules = "src/shared/SoundRules.luau",
+	SoundLevels = "src/shared/SoundLevels.luau",
 	MoonRules = "src/shared/MoonRules.luau",
 	CityCoreContract = "src/shared/CityCoreContract.luau",
 	SoundBeds = "src/client/Effects/SoundBeds.luau",
@@ -542,7 +543,7 @@ test("in the worst battle there is there are never too many", function()
 	end
 	table.sort(names)
 	local loops = {}
-	for _, name in { "Rotor", "Engine", "Jets", "Beam", "Bombers", "FloodRun", "WorksHum" } do
+	for _, name in { "Rotor", "EngineTank", "Jets", "Beam", "Bombers", "FloodRun", "WorksHum" } do
 		table.insert(loops, Sfx.Loop(name, IN_CITY) or false)
 	end
 	local turn = 0
@@ -621,7 +622,7 @@ end)
 
 test("small things make way for a big one, and come back", function()
 	run(6)
-	local engine = Sfx.Loop("Engine", IN_CITY)
+	local engine = Sfx.Loop("EngineCar", IN_CITY, 3)
 	local source = engine.layers[1].player
 	local full = source.Volume
 	assert(full > 0)
@@ -710,7 +711,7 @@ test("a blow on a core is heard, one of the beam is not", function()
 	end
 	run(1)
 	local beam, smash = blow("Beam"), blow("Smash")
-	assert(beam == 0 and smash == 3, `{beam} and {smash}`)
+	assert(beam == 0 and smash == 4, `{beam} and {smash}`)
 end)
 
 test("in Studio anything can be put on by name", function()
