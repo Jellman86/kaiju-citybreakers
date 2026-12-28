@@ -29,6 +29,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
@@ -169,7 +170,7 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 	}
 end
 
--- The nearest treasure that nobody has taken yet.
+-- The nearest treasure that nobody has taken yet. In a LAST STAND nobody is sent off to one.
 local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Treasure?
 	local states = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
 	local best: GuideRules.Treasure? = nil
@@ -183,11 +184,12 @@ local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Tre
 			continue
 		end
 		local distance = flatDistance(place.center, position)
-		if not best or distance < best.distance then
+		local inRing = distance <= radius
+		if (inRing or not LastStandRules.IsOn()) and (not best or distance < best.distance) then
 			best = {
 				name = place.name,
 				distance = distance,
-				inRing = distance <= radius,
+				inRing = inRing,
 				progress = numberOn(state, share, 0),
 				contested = state:GetAttribute(TreasureRules.Attribute.Contested) == true,
 			}

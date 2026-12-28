@@ -36,6 +36,7 @@ local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local TauntRules = require(ReplicatedStorage.Shared.TauntRules)
@@ -349,7 +350,13 @@ end
 -- Every frame, as a line begins to pop the moment it is said and has to be seen doing it.
 function KaijuIntelController:_showNotice(report: KaijuIntel.Report?)
 	local notice = self._notice :: TextLabel
+	local isStamped = player:GetAttribute(PanelState.Stamp) == true
+	if isStamped and self._noticeRank >= RANK.Urgent and os.clock() < self._noticeUntil then
+		-- What cannot be left out is read when the stamp has gone.
+		self._noticeUntil = math.max(self._noticeUntil, os.clock() + READ_SECONDS)
+	end
 	local shown = os.clock() < self._noticeUntil
+		and not isStamped
 		and (self._noticeRank >= RANK.Urgent or player:GetAttribute(PanelState.Shout) ~= "Trophy")
 		-- What was last known of the kaiju is no use without a report of it.
 		and (report ~= nil or self._noticeRank > RANK.Sighting)
@@ -1012,6 +1019,9 @@ function KaijuIntelController:TreasureNear()
 		return
 	end
 	local function say()
+		if LastStandRules.IsOn() then
+			return
+		end
 		self:_say("FIND THE TREASURES! FIRST ONE THERE KEEPS IT", GOLD, RANK.Teammate)
 		Sfx.Play("Capture", nil, 0.6)
 	end

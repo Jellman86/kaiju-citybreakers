@@ -30,6 +30,7 @@ local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
+local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
@@ -260,11 +261,7 @@ local function buildChallenge(gui: ScreenGui): Drawn
 	title.Position = UDim2.fromOffset(68, 8)
 	title.Size = UDim2.new(1, -146, 0, 26)
 	-- A long one is written smaller, so that it never runs into the count.
-	local fit = Instance.new("UITextSizeConstraint")
-	fit.MaxTextSize = 24
-	fit.MinTextSize = 13
-	fit.Parent = title
-	title.TextScaled = true
+	UiKit.Fit(title, 24, 13)
 	local detail = write(card, "Detail", Face.Body, 14, C.Bone, 0)
 	detail.TextXAlignment = Enum.TextXAlignment.Left
 	detail.TextYAlignment = Enum.TextYAlignment.Top
@@ -577,11 +574,7 @@ local function buildCrushed(gui: ScreenGui, trophy: Drawn): Drawn
 	words.Position = UDim2.fromScale(0.5, 0.5)
 	words.Size = UDim2.new(1, -36, 0, 30)
 	-- Some languages need more letters.
-	local fit = Instance.new("UITextSizeConstraint")
-	fit.MaxTextSize = 28
-	fit.MinTextSize = 12
-	fit.Parent = words
-	words.TextScaled = true
+	UiKit.Fit(words, 28, 12)
 
 	local seen: number? = nil
 	local shownUntil = 0

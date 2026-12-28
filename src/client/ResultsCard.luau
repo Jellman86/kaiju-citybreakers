@@ -228,11 +228,7 @@ local function createFighter(parent: Instance, isLeft: boolean): Fighter
 	name.AnchorPoint = Vector2.new(anchor, 0)
 	-- All of it, as small as that has to be.
 	name.AutoLocalize = false
-	name.TextScaled = true
-	local most = Instance.new("UITextSizeConstraint")
-	most.MaxTextSize = 23
-	most.MinTextSize = 8
-	most.Parent = name
+	UiKit.Fit(name, 23, 8)
 	name.TextXAlignment = align
 	local title = write(
 		parent,
@@ -261,11 +257,7 @@ local function createWin(parent: Instance, index: number): Win
 	frame.ZIndex = 2
 	local name = write(frame, "Who", Face.Strong, 16, UDim2.new(), UDim2.new(1, -44, 1, 0))
 	name.AutoLocalize = false
-	name.TextScaled = true
-	local most = Instance.new("UITextSizeConstraint")
-	most.MaxTextSize = 17
-	most.MinTextSize = 6
-	most.Parent = name
+	UiKit.Fit(name, 17, 6)
 	name.TextXAlignment = Enum.TextXAlignment.Right
 	local icon = Look.Icon(frame, "Star", 17)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
@@ -464,11 +456,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		UDim2.fromOffset(WIDTH - 56, 24)
 	)
 	-- One line, as large as that can be: there may be somebody's whole name in it.
-	reason.TextScaled = true
-	local reasonSize = Instance.new("UITextSizeConstraint")
-	reasonSize.MaxTextSize = 17
-	reasonSize.MinTextSize = 8
-	reasonSize.Parent = reason
+	UiKit.Fit(reason, 17, 8)
 	-- How near it was, which is what somebody who has just lost goes round again for.
 	local close = write(
 		frame,
@@ -526,11 +514,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	soFar.TextXAlignment = Enum.TextXAlignment.Right
 	-- There may be somebody's whole name in it, which takes two lines.
 	soFar.TextWrapped = true
-	soFar.TextScaled = true
-	local soFarSize = Instance.new("UITextSizeConstraint")
-	soFarSize.MaxTextSize = 19
-	soFarSize.MinTextSize = 8
-	soFarSize.Parent = soFar
+	UiKit.Fit(soFar, 19, 8)
 	local upNext = write(
 		runRow,
 		"Next",

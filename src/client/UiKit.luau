@@ -30,6 +30,28 @@ function UiKit.Label(
 	return label
 end
 
+-- Writes words as large as their room allows, up to `most`. Roblox counts a size constraint in
+-- points of the screen, whatever the UIScale above it says, so on a television what should be
+-- a large line would come out small: the limit grows along with the scale.
+function UiKit.Fit(label: TextLabel, most: number, least: number)
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = least
+	limit.Parent = label
+	label.TextScaled = true
+	local function work()
+		local scale = 1
+		local above = label.Parent
+		while above and above:IsA("GuiObject") do
+			local own = above:FindFirstChildOfClass("UIScale")
+			scale *= if own then own.Scale else 1
+			above = above.Parent
+		end
+		limit.MaxTextSize = math.round(most * math.max(1, scale))
+	end
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(work)
+	work()
+end
+
 export type KeyButton = {
 	button: TextButton,
 	skin: Look.Skin,

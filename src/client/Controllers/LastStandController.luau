@@ -23,6 +23,7 @@ local ATTRIBUTE = LastStandRules.Attribute
 local C, Face = Look.Color, Look.Face
 
 local WIDTH, HEIGHT = 760, 170
+local PHONE_WIDTH = 540
 local SHOWN_SECONDS, LEAVE_SECONDS = 4.5, 0.3
 -- Above the roofs, where the marker of a tank in a street can be seen.
 local MARKER_LIFT = Vector3.new(0, 26, 0)
@@ -58,7 +59,8 @@ local function build(isKaiju: boolean): Card
 		size: number,
 		face: Font,
 		skin: string?,
-		paint: Color3?
+		paint: Color3?,
+		phoneWidth: number?
 	): TextLabel
 		local label = UiKit.Label(
 			holder,
@@ -69,9 +71,15 @@ local function build(isKaiju: boolean): Card
 			face
 		)
 		label.AnchorPoint = Vector2.new(0.5, 0)
-		label.AutomaticSize = Enum.AutomaticSize.X
-		label.TextWrapped = false
 		label.Text = text
+		if phoneWidth and HudScale.IsCompact() then
+			-- Two short lines, clear of the buttons on the right.
+			label.Size = UDim2.fromOffset(phoneWidth, height + 26)
+			label.TextWrapped = true
+		else
+			label.AutomaticSize = Enum.AutomaticSize.X
+			label.TextWrapped = false
+		end
 		label.ZIndex = 2
 		if skin then
 			local padding = Instance.new("UIPadding")
@@ -87,10 +95,10 @@ local function build(isKaiju: boolean): Card
 		title = words(LastStandRules.Title, 8, 100, 84, Face.Shout)
 		title.Rotation = -2
 		Look.Outline(title, 6)
-		words(LastStandRules.Say.Kaiju, 122, 40, 22, Face.Body, "Ink")
+		words(LastStandRules.Say.Kaiju, 122, 40, 22, Face.Body, "Ink", nil, PHONE_WIDTH)
 	else
 		title = words(LastStandRules.Title, 18, 92, 64, Face.Plate, "Plate", C.Yellow)
-		words(LastStandRules.Say.Commander, 118, 40, 22, Face.Body, "Plate", C.White)
+		words(LastStandRules.Say.Commander, 118, 40, 22, Face.Body, "Plate", C.White, PHONE_WIDTH)
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return { gui = gui, holder = holder, title = title }
