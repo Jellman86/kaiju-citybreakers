@@ -60,8 +60,8 @@ local TITLE = table.freeze({
 	City = "WHICH CITY WILL YOU DEFEND?",
 }) :: { [Step]: string }
 local HINT = table.freeze({
-	Map = "Most votes wins. A draw goes to whoever missed out last time.",
-	Mode = "Most votes wins. A draw goes to whoever missed out last time.",
+	Map = "The most votes win. A draw goes to whoever missed out last time.",
+	Mode = "The most votes win. A draw goes to whoever missed out last time.",
 	Side = "One kaiju against all the commanders.",
 	Kaiju = "If more than one player wants to be the kaiju, one of them is picked at random.",
 	City = "While a city stands, it helps the whole team.",

@@ -319,7 +319,7 @@ function UnitShopController:_rideOffers(shop: Instance): { Offer }
 				elseif isMine then "BUILDING NOW"
 				elseif isWaiting then "ONE RIDE\nAT A TIME"
 				elseif problem then `{unit.cost}\n{problem}`
-				else `BUILD MINE\n{unit.cost}`,
+				else `BUILD MY OWN\n{unit.cost}`,
 			ready = free > 0 or (problem == nil and not isWaiting),
 			press = function()
 				self:_send({

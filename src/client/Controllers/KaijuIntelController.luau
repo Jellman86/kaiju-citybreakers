@@ -949,7 +949,7 @@ function KaijuIntelController:MineWorked(points: number)
 	self:_say(
 		if points > 0
 			then `YOUR MINE GOT IT! +{points * RoundTwist.PointTimes()}`
-			else "YOUR MINE TRIPPED IT! IT IS USED TO THEM NOW",
+			else "YOUR MINE TRIPPED IT! MINES NO LONGER HURT IT",
 		GOLD,
 		RANK.Teammate
 	)
@@ -1034,7 +1034,7 @@ function KaijuIntelController:TreasureNear()
 		if LastStandRules.IsOn() then
 			return
 		end
-		self:_say("FIND THE TREASURES! FIRST ONE THERE KEEPS IT", GOLD, RANK.Teammate)
+		self:_say("FIND A TREASURE! WHOEVER IS FIRST KEEPS IT", GOLD, RANK.Teammate)
 		Sfx.Play("Capture", nil, 0.6)
 	end
 	if FirstRoundStage.IsNewcomer() and PlayerRole.IsHuman(player) then
