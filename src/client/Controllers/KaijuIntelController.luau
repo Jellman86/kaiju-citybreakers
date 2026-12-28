@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local HudPlaces = require(script.Parent.Parent.HudPlaces)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
@@ -170,7 +171,7 @@ local function strip(parent: Instance): (TextLabel, Look.Skin)
 	local label = Instance.new("TextLabel")
 	label.Name = "Notice"
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, 42)
+	label.Size = UDim2.fromOffset(0, HudPlaces.NoticeHeight)
 	label.FontFace = Look.Face.Plate
 	label.TextSize = 22
 	label.TextColor3 = Look.Color.Ink
@@ -202,10 +203,10 @@ function KaijuIntelController:_say(message: string, color: Color3, rank: number)
 	if not notice.Visible then
 		Look.Pop(notice, 1.25)
 	end
-	-- Nobody can read it while the kaiju has the screen to itself.
-	self._noticeUntil = os.clock()
-		+ NOTICE_SECONDS
-		+ (if player:GetAttribute(PanelState.Scene) == true then SCENE_SECONDS else 0)
+	-- Nobody can read it while the kaiju has the screen to itself, or a trophy is up.
+	local isHidden = player:GetAttribute(PanelState.Scene) == true
+		or (rank < RANK.Urgent and player:GetAttribute(PanelState.Shout) == "Trophy")
+	self._noticeUntil = os.clock() + NOTICE_SECONDS + (if isHidden then SCENE_SECONDS else 0)
 end
 
 -- Says it at the first quiet moment after the opening of the round.
@@ -348,6 +349,7 @@ end
 function KaijuIntelController:_showNotice(report: KaijuIntel.Report?)
 	local notice = self._notice :: TextLabel
 	local shown = os.clock() < self._noticeUntil
+		and (self._noticeRank >= RANK.Urgent or player:GetAttribute(PanelState.Shout) ~= "Trophy")
 		-- What was last known of the kaiju is no use without a report of it.
 		and (report ~= nil or self._noticeRank > RANK.Sighting)
 		and not PlayerRole.IsSpectator(player)
@@ -1155,16 +1157,15 @@ function KaijuIntelController:Start()
 	local scale = Instance.new("UIScale")
 	scale.Parent = notice
 	local function place()
-		-- Under the clock, the cities, and how the one that matters is doing.
-		local top = math.round(152 * HudScale.Get(0.64)) + (if HudScale.IsTouch() then 22 else 0)
 		local across = gui.AbsoluteSize.X
-		local size, middle = HudScale.Get(0.8), across / 2
+		local size, middle = HudScale.Get(HudPlaces.NoticeFloor), across / 2
 		local isSmall = HudScale.IsCompact()
-		if isSmall then
-			-- A phone has the middle of the screen for the aim and nothing else: over it for a
-			-- commander, under it for a kaiju, whose camera looks from higher up.
-			top = if PlayerRole.IsKaiju(player) then 120 else 78
-		end
+		local top = HudPlaces.NoticeTop(
+			HudScale.Get(0.64),
+			HudScale.IsTouch(),
+			isSmall,
+			PlayerRole.IsKaiju(player)
+		)
 		if isSmall or PlayerRole.IsKaiju(player) then
 			-- On a narrow screen that is less room than the longest of these lines wants.
 			local left, right = HudScale.KaijuGap(across)

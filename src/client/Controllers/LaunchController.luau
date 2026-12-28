@@ -218,7 +218,7 @@ local function place()
 	label.Position = if isHigh then UDim2.fromScale(0.5, 0.4) else UDim2.new(0.5, 0, 1, -24)
 	-- On top of the other one, however big that is on this screen.
 	landing.Position = if isHigh
-		then UDim2.new(0.5, 0, 0.4, 48 * HudScale.Get(0.6))
+		then UDim2.new(0.5, 0, 0.4, 44 * HudScale.Get(0.6))
 		else UDim2.new(0.5, 0, 1, -24 - 72 * HudScale.Get(0.6))
 end
 

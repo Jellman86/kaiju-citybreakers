@@ -38,6 +38,10 @@ PanelState.Scene = "EvolveScene"
 PanelState.Stamp = "TwistStamp"
 -- A line of news is across the top, which on a phone is most of the way across.
 PanelState.Notice = "NoticeUp"
+-- What a kaiju is being told in large letters (RampageController): "Trophy" for a commander
+-- beaten, "Crushed" for what lay under a tower. Only news that cannot wait is told on top
+-- of the first, and on a phone the orders of a pack make way for both.
+PanelState.Shout = "RampageShout"
 -- This commander is in the kaiju's fist (GrabController). Getting out is all there is to
 -- do, so whatever is along the bottom makes room for how.
 PanelState.Held = "InTheFist"
