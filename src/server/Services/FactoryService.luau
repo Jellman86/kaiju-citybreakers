@@ -533,6 +533,8 @@ function FactoryService.new(
 	self._senses = UnitSenses.new()
 	-- The attack going on now, wherever it is.
 	self._fight = nil :: PerceptionRules.Fight?
+	-- The city whose power station or core was hit last, and when.
+	self._alarm = nil :: { cityId: string, at: number }?
 	self._coreShares = {} :: { [string]: number }
 	return self
 end
@@ -2193,11 +2195,20 @@ function FactoryService:_raiseAlarm(status: UnitTactics.AiCityStatus, now: numbe
 		end
 	end
 	self._fight = PerceptionRules.NoteFight(fight, status.cityId, place, now, Config.Perception)
+	self._alarm = { cityId = status.cityId, at = now }
 	for _, record in self._vehicles do
 		if record.health > 0 and record.cityId == status.cityId then
 			self._senses:Tell(record.lookout, place, now)
 		end
 	end
+end
+
+-- Whether what this city is there for was hit a moment ago.
+function FactoryService:IsAlarmed(cityId: string): boolean
+	local alarm: { cityId: string, at: number }? = self._alarm
+	return alarm ~= nil
+		and alarm.cityId == cityId
+		and os.clock() - alarm.at < Config.Perception.FightGapSeconds
 end
 
 -- The city or town on this map that somewhere is part of.
@@ -4053,6 +4064,7 @@ function FactoryService:_clearRuntime()
 	table.clear(self._incomingDamage)
 	table.clear(self._coreShares)
 	self._fight = nil
+	self._alarm = nil
 	self._senses:Clear()
 	self._intelService:ReportWatchers("Units", 0, 0)
 	self._squadSlotsDirty = true

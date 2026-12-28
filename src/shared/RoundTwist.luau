@@ -64,8 +64,8 @@ RoundTwist.Order = table.freeze({
 	table.freeze({
 		id = RoundTwist.Night,
 		title = "NIGHT RAID",
-		kaiju = "It is dark. Guns only see you from half as far.",
-		commander = "It is dark. Your guns only see half as far. Look for the glow!",
+		kaiju = "Guns see half as far until you hit a power station or core.",
+		commander = "Guns see half as far until it hits your power station or core.",
 		icon = "Eye",
 		accent = rgb(150, 160, 255),
 		-- It is always dark at the bottom of the sea, and the moon has no night.
@@ -154,6 +154,10 @@ RoundTwist.Order = table.freeze({
 
 -- NIGHT RAID: how far away a kaiju is seen, as a share of the usual (Sight).
 RoundTwist.NightSight = 0.55
+-- Guns too, but only until the kaiju lights itself up at a power station or core.
+RoundTwist.NightGunSight = 0.5
+RoundTwist.GunKeepsSeconds = 6
+RoundTwist.GunHitSeconds = 5
 -- HEAD START: what each commander gets on top (ExtraPoints).
 RoundTwist.StartPoints = 250
 -- METEOR SHOWER. Studs from whoever a rock is meant for, and how far it stays from a core
@@ -195,6 +199,7 @@ RoundTwist.GiantCarWait = 0.4
 RoundTwist.BigOne = table.freeze({
 	startPoints = 500,
 	nightSight = 0.75,
+	gunSight = 0.75,
 	kaijuHealth = 0.95,
 	-- So that an iPad keeps up: young out at once, and fewer rocks, further apart.
 	mostYoung = 14,
@@ -350,6 +355,14 @@ function RoundTwist.PackPointTimes(): number
 	return doubled(RoundTwist.Pack)
 end
 
+-- And by a gun, which cannot go and look for it.
+function RoundTwist.GunSight(): number
+	if not RoundTwist.Is(RoundTwist.Night) then
+		return 1
+	end
+	return if isBig() then RoundTwist.BigOne.gunSight else RoundTwist.NightGunSight
+end
+
 -- HEAD START: what each commander gets on top.
 function RoundTwist.ExtraPoints(): number
 	return if isBig() then RoundTwist.BigOne.startPoints else RoundTwist.StartPoints
@@ -361,6 +374,22 @@ function RoundTwist.Sight(): number
 		return 1
 	end
 	return if isBig() then RoundTwist.BigOne.nightSight else RoundTwist.NightSight
+end
+
+-- Whether a gun makes out the kaiju at this distance. In the dark only from less far, but one
+-- that was hit a moment ago, or had it in its sights, does not lose it for that. And while
+-- the kaiju is at a power station or a core (`isLit`), all the guns of that city see it.
+function RoundTwist.GunSees(
+	distance: number,
+	range: number,
+	sinceSeen: number,
+	sinceHit: number,
+	isLit: () -> boolean
+): boolean
+	return distance <= range * RoundTwist.GunSight()
+		or sinceSeen < RoundTwist.GunKeepsSeconds
+		or sinceHit < RoundTwist.GunHitSeconds
+		or isLit()
 end
 
 function RoundTwist.KaijuHealth(): number

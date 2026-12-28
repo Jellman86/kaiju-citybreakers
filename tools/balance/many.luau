@@ -53,6 +53,7 @@ export type Setup = {
 	round: number?,
 	noStand: boolean?,
 	noMinute: boolean?,
+	twist: string?,
 	play: any?,
 	tries: number?,
 }
@@ -117,6 +118,7 @@ function Rounds.Play(setup: Setup): any
 				drawn = drawn[region],
 				noStand = setup.noStand,
 				noMinute = setup.noMinute,
+				twist = if place == last then setup.twist else nil,
 				play = setup.play,
 			}, random)
 			if place < last then

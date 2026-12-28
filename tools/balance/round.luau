@@ -145,6 +145,8 @@ local USUAL = table.freeze({
 	Readied = 0.5,
 	-- What the dark leaves of a crew's fire, before what RoundTwist.Sight says.
 	Dark = 0.4,
+	-- And how often in a second a kaiju that walks about in it comes near to a gun.
+	Stumbles = 0.04,
 })
 
 export type Side = {
@@ -167,6 +169,8 @@ export type Side = {
 	-- Without a last stand (LastStandRules), or without a last minute, to see what they do.
 	noStand: boolean?,
 	noMinute: boolean?,
+	-- This twist and no other, whatever sort of round it is.
+	twist: string?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
@@ -215,6 +219,10 @@ type Gun = {
 	owner: number,
 	-- Whether it can reach each of the three places at each tier.
 	at: { [string]: { boolean } },
+	-- How far off they are, where it has made the kaiju out in the dark, and its health then.
+	far: { [string]: number },
+	sees: string?,
+	was: number?,
 	guard: boolean,
 }
 type Unit = { id: string, health: number, owner: number }
@@ -315,6 +323,9 @@ function Round.Run(side: Side, random: any): Outcome
 		drawn = drawn,
 		pick = pick,
 	})
+	if side.twist then
+		twists = { RoundTwist.Get(side.twist) }
+	end
 	RoundTwist.SetInPlay(twists, sort)
 	local twistIds = {} :: { string }
 	for _, twist in twists do
@@ -352,7 +363,12 @@ function Round.Run(side: Side, random: any): Outcome
 		local plan = order[index]
 		local guns = {} :: { Gun }
 		for site, gunKind in plan.guns do
-			local at = reach(gunKind, { Wander = plan.radius * random:NextNumber(0.4, 1) })
+			local far = {
+				Wander = plan.radius * random:NextNumber(0.4, 1),
+				Core = plan.toCore[site],
+				Station = plan.toStation[site],
+			}
+			local at = reach(gunKind, { Wander = far.Wander })
 			for tier = 1, 3 do
 				at.Core[tier] = site <= plan.reachCore[tier]
 				at.Station[tier] = site <= plan.reachStation[tier]
@@ -363,20 +379,23 @@ function Round.Run(side: Side, random: any): Outcome
 				health = Figures.Gun(gunKind, if lone then 2 else 1).health,
 				owner = if lone then 0 else -1,
 				at = at,
+				far = far,
 				guard = false,
 			})
 		end
 		for _, gunKind in { "Rocket", "MachineGun" } do
+			local far = {
+				Station = 60,
+				Core = plan.coreToStation,
+				Wander = plan.radius * random:NextNumber(0.4, 1),
+			}
 			table.insert(guns, {
 				kind = gunKind,
 				tier = 1,
 				health = Figures.Gun(gunKind, 1).health,
 				owner = 0,
-				at = reach(gunKind, {
-					Station = 60,
-					Core = plan.coreToStation,
-					Wander = plan.radius * random:NextNumber(0.4, 1),
-				}),
+				at = reach(gunKind, far),
+				far = far,
 				guard = true,
 			})
 		end
@@ -793,13 +812,30 @@ function Round.Run(side: Side, random: any): Outcome
 			local fire = PLAY.Fire
 				* (if inCity then 1 else PLAY.FireBehind)
 				* (if now < flankUntil then PLAY.Flanking else 1)
-			-- Crews see less far on a dark night, and guns as far as ever (UnitSenses).
+			-- On a dark night crews see less far, and so do guns until they have seen it once.
 			local dark = if RoundTwist.Is(RoundTwist.Night)
 				then PLAY.Dark + (1 - PLAY.Dark) * RoundTwist.Sight()
 				else 1
 			local cadence = if hasPerk("TurretOvercharge") then 1.2 else 1
 			for _, gun in city.guns do
 				if gun.health > 0 and gun.owner >= 0 and gun.at[place][gun.tier] then
+					-- Once it has seen the kaiju, or was hit by it, it keeps it for as long as that
+					-- stays where it is. One that walks about comes nearer to some of them.
+					if gun.sees ~= place then
+						local range = TurretDefinitions.Get(gun.kind, gun.tier).Range
+						local far = gun.far[place]
+						if
+							place == "Wander"
+							and far > range * RoundTwist.GunSight()
+							and gun.health >= (gun.was or 0)
+							and random:NextNumber() > PLAY.Stumbles
+						then
+							gun.was = gun.health
+							continue
+						end
+						gun.sees = place
+					end
+					gun.was = gun.health
 					local figure = Figures.Gun(gun.kind, gun.tier)
 					-- A minigun looks to the pack first.
 					local free = if gun.kind == "Minigun" and now < packUntil then 0.4 else 1
@@ -1266,16 +1302,18 @@ function Round.Run(side: Side, random: any): Outcome
 					-- Between the core and the station, a street or two to the side.
 					local along = home.apart * random:NextNumber(0.1, 0.9)
 					local aside = random:NextNumber(40, 150)
+					local far = {
+						Core = math.sqrt(along ^ 2 + aside ^ 2),
+						Station = math.sqrt((home.apart - along) ^ 2 + aside ^ 2),
+						Wander = home.radius * random:NextNumber(0.3, 0.9),
+					}
 					table.insert(home.guns, {
 						kind = choice,
 						tier = 1,
 						health = Figures.Gun(choice, 1).health,
 						owner = index,
-						at = reach(choice, {
-							Core = math.sqrt(along ^ 2 + aside ^ 2),
-							Station = math.sqrt((home.apart - along) ^ 2 + aside ^ 2),
-							Wander = home.radius * random:NextNumber(0.3, 0.9),
-						}),
+						at = reach(choice, far),
+						far = far,
 						guard = false,
 					})
 				end

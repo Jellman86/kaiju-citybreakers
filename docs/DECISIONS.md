@@ -1249,3 +1249,19 @@ The four kaiju came closer together. Between the best and the worst, against fou
 | Against four, now | 43% | 49% | 49% | 50% |
 
 - **Unsure:** how many crates people really open. The lab has an average commander at about half of them. If they open far fewer, the kaiju is too strong against two to four. Measure: `GUN UPGRADED!` for each commander in a round. Under three, take the health down again before anything else.
+
+## 2026-12-28 — NIGHT RAID, and what the lab says of it
+
+- **Basis:** `tools/balance/`, **n = 0 people**. The lab now lets one twist be played by itself, and guns lose sight in the dark.
+- **Found:** the sentence was only true of the crews of vehicles. If guns simply saw half as far, a kaiju would win 74 to 80% of these rounds against two to four commanders.
+- **Decision** (`RoundTwist.GunSees`): in the dark a gun makes out the kaiju from half as far, `75%` in the finale. One that was hit in the last five seconds, or had it in its sights in the last six, keeps it. And once the kaiju hits a power station or core, every gun of that city sees it as by day, until fourteen seconds after the last blow. Fliers and young are found as ever. Whoever sits at a gun has their own eyes.
+- So the dark is for sneaking up and for breaking guns one by one, and a siege is lit. Both sentences say so.
+
+| Kaiju wins, island, average players (800 rounds each) | No twist | PACK ATTACK | NIGHT RAID |
+| --- | --- | --- | --- |
+| One against one | 54% | 62% | 53% |
+| A person against two / three / four | 50% / 53% / 48% | 53% / 56% / 55% | 56% / 56% / 56% |
+| The computer against one / two / three | 32% / 41% / 46% | 45% / 46% / 48% | 39% / 44% / 46% |
+
+- **Guess in the lab:** a kaiju that walks about in a dark city comes near a gun that has not seen it once in twenty-five seconds.
+- **Hypothesis:** a kaiju takes another way in at night. Measure: guns broken before the first blow on a power station, at night and by day. If it is the same, nobody notices the dark.

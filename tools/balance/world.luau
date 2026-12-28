@@ -25,6 +25,9 @@ export type City = {
 	-- the station from where they stand, by tier.
 	reachCore: { number },
 	reachStation: { number },
+	-- And how far from both each of them stands.
+	toCore: { number },
+	toStation: { number },
 	coreToStation: number,
 	-- Of its buildings, the share that falls over like a tree (TimberRules).
 	tall: number,
@@ -67,9 +70,12 @@ function World.Read(): { [string]: Region }
 			-- As LivingWorldService deals them out.
 			local kinds = { "Cannon", if index % 2 == 0 then "Minigun" else "MachineGun", "Rocket" }
 			local guns, reachCore, reachStation = {}, { 0, 0, 0 }, { 0, 0, 0 }
+			local toCore, toStation = {} :: { number }, {} :: { number }
 			for site, frame in city.turretSites do
 				local kind = kinds[(site - 1) % #kinds + 1]
 				table.insert(guns, kind)
+				table.insert(toCore, flat(frame.Position, city.corePosition))
+				table.insert(toStation, flat(frame.Position, city.power.Position))
 				for tier = 1, 3 do
 					local range = TurretDefinitions.Get(kind, tier).Range
 					if flat(frame.Position, city.corePosition) <= range then
@@ -101,6 +107,8 @@ function World.Read(): { [string]: Region }
 				guns = guns,
 				reachCore = reachCore,
 				reachStation = reachStation,
+				toCore = toCore,
+				toStation = toStation,
 				coreToStation = flat(city.corePosition, city.power.Position),
 				tall = tall / math.max(1, count),
 			})
