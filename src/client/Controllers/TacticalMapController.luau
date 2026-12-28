@@ -89,9 +89,22 @@ local STYLE_COLORS: { [string]: Color3 } = {
 	MoonCamp = rgb(214, 214, 224),
 }
 
-type Marker = { symbol: string, image: ImageLabel, label: TextLabel? }
+type Marker = {
+	symbol: string,
+	image: ImageLabel,
+	icon: ImageLabel?,
+	label: TextLabel?,
+	-- As it was last drawn, and in which turn. A map with one marker touched is laid out and
+	-- painted again as a whole, so nothing is written that is there already.
+	turn: number,
+	size: number,
+	color: Color3?,
+	position: Vector3?,
+	rotation: number,
+}
 type Surface = {
 	canvas: Frame,
+	turn: number,
 	markers: { [string]: Marker },
 	scale: number,
 	buildings: { [string]: Frame },
@@ -225,7 +238,7 @@ local function newCanvas(parent: Instance): Frame
 end
 
 function TacticalMapController:_surface(parent: Frame): Surface
-	return { canvas = newCanvas(parent), markers = {}, scale = 1, buildings = {} }
+	return { canvas = newCanvas(parent), turn = 0, markers = {}, scale = 1, buildings = {} }
 end
 
 -- What each marker stands for, three to a row.
@@ -341,18 +354,41 @@ local function setMarker(
 			Look.Outline(created, 2)
 			captionLabel = created
 		end
-		marker = { symbol = symbol, image = image, label = captionLabel }
+		local icon = image:FindFirstChild("Icon")
+		marker = {
+			symbol = symbol,
+			image = image,
+			icon = if icon and icon:IsA("ImageLabel") then icon else nil,
+			label = captionLabel,
+			turn = 0,
+			size = size,
+			color = nil,
+			position = nil,
+			rotation = 0,
+		}
 		surface.markers[key] = marker
 	end
+	marker.turn = surface.turn
 	local image = marker.image
-	image.Size = UDim2.fromOffset(size, size)
-	image.ImageColor3 = color
-	image.Position = mapPosition(position)
-	image.Rotation = rotation or 0
-	image.Visible = true
-	local icon = image:FindFirstChild("Icon")
-	if icon and icon:IsA("ImageLabel") then
-		icon.ImageColor3 = Look.On(color)
+	if marker.size ~= size then
+		marker.size = size
+		image.Size = UDim2.fromOffset(size, size)
+	end
+	if marker.color ~= color then
+		marker.color = color
+		image.ImageColor3 = color
+		if marker.icon then
+			marker.icon.ImageColor3 = Look.On(color)
+		end
+	end
+	if marker.position ~= position then
+		marker.position = position
+		image.Position = mapPosition(position)
+	end
+	local turned = rotation or 0
+	if marker.rotation ~= turned then
+		marker.rotation = turned
+		image.Rotation = turned
 	end
 	local label = marker.label
 	if label and caption then
@@ -367,14 +403,13 @@ local function setMarker(
 			math.clamp(x, half, math.max(half, canvas.X - half)),
 			if isAbove or y + 18 > canvas.Y then y - size - 16 else y
 		)
-		label.Visible = true
 	end
 end
 
 -- Units and built guns come and go all evening, and each has its own marker.
 local function forgetStale(surface: Surface)
 	for key, marker in surface.markers do
-		if not marker.image.Visible then
+		if marker.turn ~= surface.turn then
 			marker.image:Destroy()
 			if marker.label then
 				marker.label:Destroy()
@@ -388,12 +423,8 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 	if large then
 		surface.scale = math.clamp(surface.canvas.AbsoluteSize.X / FULL_WIDTH, 0.62, 1)
 	end
-	for _, marker in surface.markers do
-		marker.image.Visible = false
-		if marker.label then
-			marker.label.Visible = false
-		end
-	end
+	-- Whatever is not drawn again in this turn is thrown away after it (forgetStale).
+	surface.turn += 1
 	local snapshot = self._roundController:GetSnapshot()
 	if snapshot and snapshot.phase == "Active" then
 		for _, core in snapshot.coreSnapshots or {} do
