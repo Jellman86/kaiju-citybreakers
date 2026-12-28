@@ -149,7 +149,8 @@ local function numberOn(instance: Instance?, name: string, fallback: number): nu
 	return if type(value) == "number" then value else fallback
 end
 
--- The wild place that is awake, as this player finds it.
+-- The wild place that is awake, as this player finds it. A LAST STAND keeps everybody by the
+-- last city, unless they are at such a place already.
 local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 	local state = ReplicatedStorage:FindFirstChild(WildRules.FolderName)
 	local id = if state then state:GetAttribute(WildRules.Attribute.Awake) else nil
@@ -158,11 +159,15 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 		return nil
 	end
 	local radius = if isKaiju then WildRules.KaijuRadius else WildRules.CommanderRadius
+	local inRing = WildRules.IsInRing(place.center, position, radius)
+	if LastStandRules.IsOn() and not inRing then
+		return nil
+	end
 	local share = if isKaiju then WildRules.Attribute.Kaiju else WildRules.Attribute.Commanders
 	return {
 		name = place.name,
 		distance = flatDistance(place.center, position),
-		inRing = WildRules.IsInRing(place.center, position, radius),
+		inRing = inRing,
 		progress = numberOn(state, share, 0),
 		contested = state:GetAttribute(WildRules.Attribute.Contested) == true,
 		secondsLeft = numberOn(state, WildRules.Attribute.Until, 0) - Workspace:GetServerTimeNow(),
@@ -170,7 +175,7 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 	}
 end
 
--- The nearest treasure that nobody has taken yet. In a LAST STAND nobody is sent off to one.
+-- The nearest treasure that nobody has taken yet. In a LAST STAND the same goes for these.
 local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Treasure?
 	local states = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
 	local best: GuideRules.Treasure? = nil
