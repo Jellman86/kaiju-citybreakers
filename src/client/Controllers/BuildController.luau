@@ -43,6 +43,9 @@ local ARCHETYPES = {
 	MineRules.Archetype,
 }
 
+-- How big the picture is with the name under it.
+local NAMED_ICON = 0.76
+
 local KEY = Enum.KeyCode
 -- How often the row of guns and what they cost is gone over.
 local TRAY_SECONDS = 0.1
@@ -59,6 +62,9 @@ type Slot = {
 	skin: Look.Skin,
 	icon: ImageLabel,
 	price: TextLabel,
+	-- What it is called, and what makes room for that.
+	name: TextLabel,
+	small: UIScale,
 	cap: Buttons.Cap,
 }
 
@@ -384,6 +390,22 @@ function BuildController:Start()
 		price.TextColor3 = C.Ink
 		price.Text = tostring(costOf(archetype) or 0)
 		price.Parent = button
+		-- The pictures alone do not say what they are to somebody new.
+		local name = Instance.new("TextLabel")
+		name.Name = "Name"
+		name.BackgroundTransparency = 1
+		name.AnchorPoint = Vector2.new(0.5, 0)
+		name.Position = UDim2.new(0.5, 0, 0, 48)
+		name.Size = UDim2.new(1, -4, 0, 15)
+		name.FontFace = Face.Plate
+		name.TextColor3 = C.Ink
+		-- Roblox makes it fit, in any language.
+		name.TextScaled = true
+		name.Text = nameOf(archetype)
+		name.Visible = false
+		name.Parent = button
+		local small = Instance.new("UIScale")
+		small.Parent = icon
 		local cap = Buttons.CreateCap(button, 24, SLOT_KEYS[index])
 		cap.frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		cap.frame.Position = UDim2.fromScale(0.5, 0)
@@ -395,7 +417,15 @@ function BuildController:Start()
 				self:_select(archetype)
 			end
 		end)
-		slots[archetype] = { button = button, skin = skin, icon = icon, price = price, cap = cap }
+		slots[archetype] = {
+			button = button,
+			skin = skin,
+			icon = icon,
+			price = price,
+			name = name,
+			small = small,
+			cap = cap,
+		}
 	end
 	-- The name of the gun in hand, as its picture alone may not say enough.
 	local holding = Instance.new("TextLabel")
@@ -432,6 +462,9 @@ function BuildController:Start()
 			UDim2.new(0.5, if HudScale.IsCompact() then -35 else 0, 1, -(SLOT_HEIGHT + 56) * size)
 		for _, slot in slots do
 			slot.cap.frame.Visible = not touch and not gamepad
+			-- On a phone they would be too small to read.
+			slot.name.Visible = not HudScale.IsCompact()
+			slot.small.Scale = if slot.name.Visible then NAMED_ICON else 1
 		end
 	end)
 
@@ -526,6 +559,7 @@ function BuildController:Start()
 			)
 			slot.icon.ImageColor3 = C.Ink
 			slot.price.TextColor3 = if canPay then C.Ink else C.White
+			slot.name.TextColor3 = slot.price.TextColor3
 		end
 		local held = self._selectedArchetype
 		holding.Text = if held then nameOf(held) else ""
