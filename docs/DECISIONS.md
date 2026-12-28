@@ -1182,6 +1182,29 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** children tell somebody about it afterwards ("they sent everything at me"). Measure: ask what the best moment of the round was. If fewer than two in five name the last city, the waves are too thin or come one at a time: `WaveSeconds` to `6`.
 - **Hypothesis:** it is a thrill and not a punishment. Measure: how often a lone kaiju loses in the last city in its first round. Over one in four: the third wave goes.
 - **Hypothesis:** the waves are seen coming. Measure: whether they turn towards the marker. If they walk on to the city without looking, it needs a sound from that side.
+## 2026-12-28 — LAST STAND with one city, and a flare
+
+- **Basis:** a critic's reading: one against one and one commander against the computer never had a finale, and for ten seconds nothing visible happened. A simulation. **n = 0 people**, built on commit `b18225e`. This replaces "a round that had one city from the start has none" above. Every number is provisional.
+- **Decision, when.** `7` seconds after the shield is down, because that has news and an alarm of its own. In Total Destruction, once `35%` of the city is left. Still once a round and with at least `75` seconds left.
+- **Decision, what comes.** A tank and an aircraft, and a tank `10` seconds later. No guns are put up again and the airbase keeps its usual pace: with both, the simulation moved 13 to 18 points towards the commander.
+- **Decision, the computer's kaiju** turns on the tanks that come to the rescue for `10` seconds, so that its commander has time to breathe, and gets `15%` of its health back to make up for it.
+- **Decision, to be seen.** A red flare where each wave sets out. The first wave starts `150` to `300` studs from the kaiju if something hides it from its eyes and from a camera behind it, and else from a road `330` to `520` studs away. The server does not know where the camera really is. The camera is never moved.
+- **On paper** (`tools/balance/last_stand.luau`, `1440` rounds each way with one commander and `480` otherwise). The lure is a rough guess in it (`FightsRescuers`), and it knows nothing of the nearer start.
+
+| Who wins (the kaiju's share) | Without | With |
+| --- | --- | --- |
+| One against one | 60% | 55% |
+| One commander against the computer, level -1 | 40% | 36% |
+| One commander against the computer, level 1 | 64% | 63% |
+| One commander against the computer, level 3 | 85% | 85% |
+| One against two | 54% | 43% |
+| One against four | 60% | 47% |
+
+- **One against two and one against four** now move 11 and 13 points towards the commanders. Their waves have not changed since the section above, so that comes from what else changed in the game since. For the balance lab.
+- **Checked:** Lune tests of the rules and of the service. Not yet seen in Studio.
+- **Hypothesis:** a lone commander feels rescued. Measure: whether they say or do something about the units that come (follow them, point at them). If not, `LureSeconds` to `15`.
+- **Hypothesis:** the kaiju's player sees the first wave within five seconds. Measure: whether they turn towards the flare. If not, it goes up higher and hangs longer.
+
 ## 2026-12-28 — A finish worth shouting about
 
 - **Basis:** a critic's read of the game: the last minute is flat, nobody is told who finished it, and nobody is the champion of a run. Nobody has played any of this yet: n = 0. Every number is provisional.

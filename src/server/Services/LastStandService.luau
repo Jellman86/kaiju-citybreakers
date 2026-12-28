@@ -1,10 +1,11 @@
 --!strict
 
--- The last act of a round (LastStandRules): once every city but one has fallen, this has that
--- city's wrecked guns put up again, sends free units out to meet the kaiju in waves, and makes
--- the kaiju's big attacks ready. That it is going on is written on ReplicatedStorage, and
--- whoever else has a part in it reads it there: the airbase, the chain, the kaiju's cooldowns,
--- the music and the screen. Once a round at most, and it lasts until the round is over.
+-- The last act of a round (LastStandRules): once every city but one has fallen, or the only
+-- one has lost its shield, this has that city's wrecked guns put up again, sends free units
+-- out to meet the kaiju in waves, and makes the kaiju's big attacks ready. That it is going on
+-- is written on ReplicatedStorage, and whoever else has a part in it reads it there: the
+-- airbase, the chain, the kaiju's cooldowns, the music and the screen. Once a round at most,
+-- and it lasts until the round is over.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,7 +27,11 @@ type Links = {
 	factoryService: any,
 	combatService: any,
 	getKaijuPlayer: () -> Player?,
+	healKaiju: (share: number) -> (),
 }
+
+-- One that has yet to set out. The first of each wave has a flare go up.
+type Coming = { unitId: string, wave: number, isFirst: boolean }
 
 type Stand = {
 	cityId: string,
@@ -34,7 +39,7 @@ type Stand = {
 	startedAt: number,
 	-- How many waves have been called up, and who of them has yet to set out.
 	called: number,
-	coming: { string },
+	coming: { Coming },
 	nextUnitAt: number,
 	nextTellAt: number,
 	-- The city's guns that lay in ruins when it began.
@@ -94,23 +99,32 @@ function LastStandService:_start(cityId: string, now: number)
 	local links = self._links
 	local kaijuPlayer = links.getKaijuPlayer()
 	local _, commanders = commandersIn(cityId)
+	local cities = links.cityCoreService:GetActiveCityCount()
+	local kind = LastStandRules.KindOf(kaijuPlayer ~= nil, commanders, cities)
+	local wrecks = links.turretService:WrecksOf(cityId)
+	while #wrecks > LastStandRules.Guns[kind] do
+		table.remove(wrecks)
+	end
 	self._isOpen = false
 	self._stand = {
 		cityId = cityId,
-		kind = LastStandRules.KindOf(kaijuPlayer ~= nil, commanders),
+		kind = kind,
 		startedAt = now,
 		called = 0,
 		coming = {},
 		nextUnitAt = now,
 		nextTellAt = now,
-		wrecks = links.turretService:WrecksOf(cityId),
+		wrecks = wrecks,
 	}
 	-- When it began comes last, because that is what everybody waits for.
 	set(ATTRIBUTE.City, cityId)
+	set(ATTRIBUTE.Only, if cities == 1 then true else nil)
 	set(ATTRIBUTE.At, Workspace:GetServerTimeNow())
 	links.factoryService:MarchAll(cityId, LastStandRules.MarchSeconds)
 	if kaijuPlayer then
 		links.combatService:Recharge(kaijuPlayer)
+	elseif kind == "Rescue" then
+		links.healKaiju(LastStandRules.RescueHeal)
 	end
 end
 
@@ -129,8 +143,11 @@ function LastStandService:_go(stand: Stand, now: number)
 	local due = LastStandRules.WavesBy(stand.kind, now - stand.startedAt)
 	while stand.called < due do
 		stand.called += 1
-		for _, unitId in LastStandRules.Waves[stand.kind][stand.called] do
-			table.insert(stand.coming, unitId)
+		for index, unitId in LastStandRules.Waves[stand.kind][stand.called] do
+			table.insert(
+				stand.coming,
+				{ unitId = unitId, wave = stand.called, isFirst = index == 1 }
+			)
 		end
 	end
 	local kaiju = KaijuLocator.Character()
@@ -145,8 +162,18 @@ function LastStandService:_go(stand: Stand, now: number)
 		and factoryService:CountAlive() < LastStandRules.MostAlive
 	then
 		stand.nextUnitAt = now + LastStandRules.UnitSeconds
-		local unitId = table.remove(stand.coming, 1) :: string
-		factoryService:March(stand.cityId, unitId, at, places, LastStandRules.MarchSeconds)
+		local coming = table.remove(stand.coming, 1) :: Coming
+		local from = factoryService:March(
+			stand.cityId,
+			coming.unitId,
+			at,
+			places,
+			LastStandRules.MarchSeconds,
+			coming.wave == 1
+		)
+		if from and coming.isFirst then
+			set(ATTRIBUTE.Flare, from)
+		end
 	end
 	if now >= stand.nextTellAt then
 		stand.nextTellAt = now + LastStandRules.TellSeconds
@@ -174,14 +201,17 @@ function LastStandService:_look()
 	end
 	local _, left = links.roundService:GetActiveSeconds()
 	local cities = links.cityCoreService:GetActiveCityCount()
-	if not LastStandRules.IsDue(cities, links.cityCoreService:GetAliveCoreCount(), left) then
+	local cityId = self:_lastCity()
+	local isLaidOpen = cityId ~= nil
+		and links.cityCoreService:IsLaidOpen(cityId, LastStandRules.RuinLeft)
+	local standing = links.cityCoreService:GetAliveCoreCount()
+	if not LastStandRules.IsDue(cities, standing, left, isLaidOpen) then
 		self._dueSince = nil
 		return
 	end
 	local since = self._dueSince or now
 	self._dueSince = since
-	local cityId = self:_lastCity()
-	if cityId and now - since >= LastStandRules.AfterSeconds then
+	if cityId and now - since >= LastStandRules.After(cities) then
 		self:_start(cityId, now)
 	end
 end
@@ -197,9 +227,11 @@ function LastStandService:Clear()
 	self._isOpen = false
 	self._dueSince = nil
 	self._stand = nil
-	set(ATTRIBUTE.At, nil)
-	set(ATTRIBUTE.City, nil)
-	set(ATTRIBUTE.Front, nil)
+	for _, name in
+		{ ATTRIBUTE.At, ATTRIBUTE.City, ATTRIBUTE.Only, ATTRIBUTE.Front, ATTRIBUTE.Flare }
+	do
+		set(name, nil)
+	end
 end
 
 function LastStandService:Start()

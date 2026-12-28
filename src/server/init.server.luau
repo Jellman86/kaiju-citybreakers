@@ -760,6 +760,9 @@ local lastStandService = LastStandService.new({
 	getKaijuPlayer = function()
 		return kaijuService:GetKaijuPlayer()
 	end,
+	healKaiju = function(share)
+		kaijuService:HealKaiju(share, 0)
+	end,
 })
 -- What the cities do by themselves: for one or two commanders, and against a lone kaiju.
 local cityHelpService = CityHelpService.new({
@@ -1580,6 +1583,7 @@ if RunService:IsStudio() then
 		economyService:AwardBioEnergy(kaiju, energy, "Food")
 	end, kaijuRestService)
 	require(script.Tests.StudioTry).Start({
+		cityCoreService = cityCoreService,
 		kaijuService = kaijuService,
 		economyService = economyService,
 		destructionService = destructionService,

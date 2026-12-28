@@ -264,6 +264,8 @@ function AiKaijuService.new(
 	self._temper = RoarRules.NewTemper()
 	-- Who has made a fool of it, until when it minds, and when somebody else may.
 	self._teasedBy = nil :: string?
+	-- Until when it has eyes only for those who came to a lone commander's rescue.
+	self._rescueUntil = nil :: number?
 	self._teasedUntil = 0
 	self._teaseAgainAt = 0
 	self._leap = Leap.new(function() end)
@@ -747,6 +749,7 @@ function AiKaijuService:Spawn(
 	self._sidestepUntil = 0
 	self._temper = RoarRules.NewTemper()
 	self._teasedBy = nil
+	self._rescueUntil = nil
 	self._teasedUntil = 0
 	self._teaseAgainAt = 0
 end
@@ -1030,6 +1033,7 @@ function AiKaijuService:_gatherThreats(
 			recentlyFiredAtKaiju = (now - (self._lastFiredAt[id] or -math.huge)) < 2.6,
 			hasSpawnShield = false,
 			cityId = nil,
+			pull = self:_pullOfRescuer(model, dist, isAirborne, now),
 		}
 		table.insert(threats, obs)
 		self._threatHandles[id] = {
@@ -1115,6 +1119,27 @@ function AiKaijuService:_gatherThreats(
 	end
 
 	return threats, commanderCount
+end
+
+-- One city, one commander, and free tanks on their way (LastStandRules): it turns on them for
+-- a while from when the first is near. What flies it might never reach, so that does not count.
+function AiKaijuService:_pullOfRescuer(
+	model: Model,
+	distance: number,
+	isAirborne: boolean,
+	now: number
+): number?
+	if
+		isAirborne
+		or distance > LastStandRules.LureReach
+		or not LastStandRules.IsOnlyCity()
+		or model:GetAttribute(LastStandRules.Attribute.SetOut) == nil
+	then
+		return nil
+	end
+	local till = self._rescueUntil or now + LastStandRules.LureSeconds
+	self._rescueUntil = till
+	return if now < till then TauntRules.LurePull else nil
 end
 
 -- Whether somebody or something far away can be seen from its mouth.
