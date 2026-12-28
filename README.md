@@ -2,7 +2,7 @@
 
 An asymmetric Roblox action-defence game where one giant original kaiju marches against up to four City Commanders across three four-city maps: an island, the sea floor and the moon.
 
-![Tecton, evolved, breaking the core of Azure Harbour](docs/images/tecton-at-the-core.jpg)
+![Brontide, evolved, burning through Central City at night, on the PlayStation layout](docs/images/brontide-night-playstation.jpg)
 
 ## What the game is
 
@@ -34,6 +34,15 @@ Commanders win by bringing the kaiju's health to zero or keeping at least one ci
 
 Commanders carry a jetpack (2.8 seconds of thrust, refilling on solid ground in 1.5 seconds) to reach rooftops and escape ground attacks. Four hand weapons are available: the free Blaster, Longshot rifle (80 points), guided Rocket launcher (120 points), and Laser pointer (160 points), which calls help after 2.4 seconds of steady lock: bombers on Storm Island, an attack submarine in The Deep, a warship in orbit on The Moon. A hit throws the kaiju. A downed commander waits 15 seconds (rising by 5 seconds per knockdown to 30 seconds). If a city's core falls, its commander evacuates to a surviving city and keeps their personal points.
 
+### What makes one round unlike the last
+
+- **An outpost outside every lair**, so that a kaiju has something to smash in its first ten seconds.
+- **Two treasures on every map**, once a round, for whoever is there first: a rail gun, a storm trident, an alien ray gun or a robot friend for a commander, and a new power or a giant that fights beside it for a kaiju.
+- **Getting close:** commanders can climb on the kaiju's back, ram it with anything they drive and lay mines in its way. A kaiju can sprint, roar, topple towers on to guns, pick up cars, commanders and lumps of building, and tear out a core that is nearly broken and throw it. Away from the cities it heals fast.
+- **LAST STAND!** when one city is left, and **LAST MINUTE!** when the clock is nearly out.
+- **A run of four rounds** in which the later ones bring surprises (NIGHT RAID, METEOR SHOWER, LOW GRAVITY and others), and the last one is THE BIG ONE. The next round starts by itself, and its surprise is named beforehand.
+- **Two games:** Core Attack, or Total Destruction, where the whole city has to go.
+
 ## Maps, kaiju, and cities
 
 All three maps are generated from a seed in `src/shared/World/WorldPlan.luau` and live in the same server so switching between rounds needs no teleport.
@@ -52,7 +61,9 @@ All three maps are generated from a seed in `src/shared/World/WorldPlan.luau` an
 | ![Maelgrim outside the dome of Pearl Haven in The Deep](docs/images/maelgrim-the-deep.jpg) | ![Perigon breaking into the dome of Moon Gardens](docs/images/perigon-breaks-a-dome.jpg) |
 | ![The three posters of an evolution, on the PlayStation layout](docs/images/evolve-playstation.jpg) | ![Flying a hopper in Moon Gardens, on the PlayStation layout](docs/images/moon-hopper-playstation.jpg) |
 | ![Start of a round as a commander in Azure Harbour](docs/images/commander-start.jpg) | ![Flying the free helicopter over Azure Harbour](docs/images/helicopter-azure-harbour.jpg) |
-| ![The lobby, with all four kaiju behind the PLAY pad](docs/images/lobby.jpg) | ![Choosing a city to defend on the moon](docs/images/pick-a-city.jpg) |
+| ![The lobby, with all four kaiju round the PLAY pad](docs/images/lobby.jpg) | ![Choosing a city to defend on the moon](docs/images/pick-a-city.jpg) |
+| ![The last minute of a round, with Tecton in its last form](docs/images/last-minute.jpg) | ![The outpost outside Maelgrim's rift in The Deep](docs/images/deep-outpost.jpg) |
+| ![Tecton, evolved, breaking the core of Azure Harbour](docs/images/tecton-at-the-core.jpg) | |
 
 ## Controls
 
@@ -64,7 +75,8 @@ On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, P
 | Interact (boards, shops, vehicles, guns) | `E` (`U` to upgrade a gun) | `X` / `Square` (`Y` / `Triangle` to upgrade) | Tap prompt button |
 | Kaiju Smash | Left click or `E` | `RT` / `R2` | `SMASH` |
 | Kaiju Jump | `Space` | `A` / `Cross` | `JUMP` |
-| Kaiju Charge | `Q` or `Shift` | `LT` / `L2` or `B` / `Circle` | `CHARGE` |
+| Kaiju Sprint | Hold `Shift` | `L3` | `SPRINT` |
+| Kaiju Charge | `Q` | `LT` / `L2` or `B` / `Circle` | `CHARGE` |
 | Kaiju Special (Beam / Rocks / Leap) | `R` or right click | `X` / `Square` | `BEAM` / `ROCKS` / `LEAP` |
 | Kaiju Power (Thunder / Quake / Whirlpool / Lift) | `F` | `RB` / `R1` | `THUNDER` / `QUAKE` / `WHIRLPOOL` / `LIFT` |
 | Kaiju Roar | `C` | D-pad left | `ROAR` |
@@ -77,7 +89,7 @@ On-screen prompts adapt automatically to keyboard and mouse, Xbox controllers, P
 | Commander Swap weapon | `Q` | `RB` / `R1` | `SWAP` |
 | Commander Taunt (on foot, standing still) | `T` | D-pad left | `TAUNT`, while standing still |
 | Commander Jetpack | Hold `Space` | Hold `A` / `Cross` | Hold jump button |
-| Commander Build a gun | `1` to `4` pick, click or `Enter` place, `X` or right click cancel | D-pad right cycle, `RT` / `R2` place, `B` / `Circle` cancel | Build tray, `PLACE` / `CANCEL` |
+| Commander Build a gun or lay a mine | `1` to `5` pick, click or `Enter` place, `X` or right click cancel | D-pad right cycle, `RT` / `R2` place, `B` / `Circle` cancel | Build tray, `PLACE` / `CANCEL` |
 | Commander Unit order (Attack / Guard) | `G` | D-pad down | On-screen order button |
 | Commander Repair core (near core) | `H` | D-pad left | `REPAIR CORE` |
 | Vehicles, gunships, and subs | `WASD`, `Space` up, `C` or `Ctrl` down, right click or `R` missiles, `E` get out | Left stick, `A` / `Cross` up, `LB` / `L1` down, `LT` / `L2` or `X` / `Square` missiles, `B` / `Circle` get out | Thumbstick, `FIRE`, `MISSILES`, `UP`, `DOWN`, `GET OUT` |
@@ -90,8 +102,8 @@ Transport helicopters in hubs also accept `RT` / `R2` to climb and `LT` / `L2` t
 
 The game is in early family playtesting and pre-release development.
 
-- **Human tests so far:** four small family playtests, on versions 25, 27, 30 and 32, on PlayStation and a tablet. They are recorded in [docs/PLAYTESTS.md](docs/PLAYTESTS.md).
-- **Studio-only so far:** everything newer than version 32, and most of The Deep and its submarines, have been checked with scripted Studio runs and the Roblox Device Simulator (PlayStation 5, iPad 9th generation, and Galaxy A06 layouts), not by people on real devices.
+- **Human tests so far:** six small family playtests, on versions 25, 27, 30, 32, 35 and 36, on PlayStation and a tablet. They are recorded in [docs/PLAYTESTS.md](docs/PLAYTESTS.md).
+- **Studio-only so far:** everything newer than version 36, and most of The Deep and its submarines, have been checked with scripted Studio runs and the Roblox Device Simulator (PlayStation 5, iPad 9th generation, and Galaxy A06 layouts), not by people on real devices.
 - **Still open:** physical iPad and phone frame-rate and memory measurements, real-ear sound mix review, multi-commander balance with human players, and Roblox's age-rating evaluation (see [docs/RELEASE.md](docs/RELEASE.md)).
 
 ## How to run it
@@ -111,8 +123,8 @@ Then open the generated `build/KaijuCitybreakers.rbxlx` directly in Roblox Studi
 ## How it is tested
 
 - **Static checks and build (`./scripts/check.sh`):** runs repository standards checks (`scripts/check-standards.sh`), StyLua formatting, Selene linting, `luau-lsp` missing-key checks (`scripts/check-keys.sh`), the unit tests below, and a full `rojo build` into `build/KaijuCitybreakers.rbxlx`. GitHub Actions runs this script on every push and pull request.
-- **Standalone Luau unit tests (`tests/lune/`):** thirteen Lune suites. Eleven test pure modules (rules, balance and the computer's decisions), `localization` checks the translations, and `compiles` compiles every script as Roblox would. Run each with `lune run tests/lune/<name>.luau`.
-- **Multi-client Studio regressions:** `src/server/Tests/MultiplayerDestructionRegression.luau` runs two-to-four-client scripted rounds through `StudioTestService` on both Storm Island and The Deep (`KaijuLivingIslandV10Rounds`, `KaijuLivingIslandV10Siege`, and their `Deep` variants). See [docs/MULTIPLAYER_TESTING.md](docs/MULTIPLAYER_TESTING.md).
+- **Standalone Luau unit tests (`tests/lune/`):** 89 Lune suites. Most test pure modules (rules, balance and the computer's decisions), `localization` checks the translations, and `compiles` compiles every script as Roblox would. Run each with `lune run tests/lune/<name>.luau`.
+- **Multi-client Studio regressions:** `src/server/Tests/MultiplayerDestructionRegression.luau` runs two-to-four-client scripted rounds through `StudioTestService` on all three maps (`KaijuLivingIslandV10Rounds`, `KaijuLivingIslandV10Siege`, and their `Deep` and `Moon` variants). See [docs/MULTIPLAYER_TESTING.md](docs/MULTIPLAYER_TESTING.md).
 
 ## Repository layout
 
