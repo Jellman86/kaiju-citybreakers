@@ -1483,7 +1483,11 @@ function CombatController:_step(dt: number)
 	end
 	if
 		self._carriedAt
-		and os.clock() - self._carriedAt >= HeartRules.OwnSeconds
+		and os.clock() - self._carriedAt >= (if ReplicatedStorage:GetAttribute(
+				HeartRules.LastAttribute
+			) == true
+			then HeartRules.LastOwnSeconds
+			else HeartRules.OwnSeconds)
 		and HeartVisual.IsHolding(player.Character)
 	then
 		-- The server would throw it straight ahead a moment later.

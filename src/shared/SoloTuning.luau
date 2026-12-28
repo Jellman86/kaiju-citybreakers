@@ -2,7 +2,8 @@
 
 -- Keeps a round against the computer close for whoever is playing alone. It
 -- starts one notch easy, and moves a notch after every result. Never used when
--- anybody else is in the round, and the player is told when it changes.
+-- anybody else is in the round. The player is told when it gets harder, and not when it gets
+-- easier: nobody who has just lost wants to hear that.
 -- Provisional: the steps have not been tried on people.
 local SoloTuning = {}
 
@@ -85,19 +86,16 @@ function SoloTuning.Mobilised(seconds: number): number
 			* math.clamp((seconds - WAKES_AFTER) / (AWAKE_BY - WAKES_AFTER), 0, 1)
 end
 
--- What anybody who plays against the computer is told when it changes.
-function SoloTuning.Say(won: boolean): string
-	return if won
-		then "You are getting good. The next one fights back!"
-		else "Next round will be a bit easier."
-end
+-- What anybody who plays against the computer is told when they have won and it changes.
+SoloTuning.Harder = "You are getting good. The next one fights back!"
 
--- What to tell the player about the next round, or nil when nothing changes.
+-- What to tell the player about the next round, or nil when nothing changes or
+-- they have lost.
 function SoloTuning.Notice(level: any, won: boolean, wasKaiju: boolean?): string?
-	if SoloTuning.After(level, won, wasKaiju) == SoloTuning.Clamp(level) then
+	if not won or SoloTuning.After(level, won, wasKaiju) == SoloTuning.Clamp(level) then
 		return nil
 	end
-	return SoloTuning.Say(won)
+	return SoloTuning.Harder
 end
 
 return table.freeze(SoloTuning)

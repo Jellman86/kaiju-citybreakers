@@ -180,9 +180,16 @@ function DownedController:_describeChoice()
 		elseif offered then `COMING BACK IN {cityName(standing[now])}`
 		else "YOU ARE DOWN"
 	title.TextColor3 = if isNews then C.Yellow else C.Red
-	-- With the headline taken, where they come back goes under the count instead.
+	-- With the headline taken, where they come back goes under the count instead. Without
+	-- that to say, it is what there is to beat.
+	local tip = self._tip :: TextLabel
+	local board = LaunchController.Board()
 	if isNews and offered then
-		(self._tip :: TextLabel).Text = `COMING BACK IN {cityName(standing[now])}`
+		tip.Text = `COMING BACK IN {cityName(standing[now])}`
+	elseif isNews and board ~= "" then
+		tip.Text = board
+		tip.TextColor3 = C.Bone
+		tip.FontFace = Face.Plate
 	end
 	(self._card :: Frame).Size =
 		UDim2.fromOffset(CARD_WIDTH, if offered then CARD_HEIGHT_WITH_CHOICE else CARD_HEIGHT)

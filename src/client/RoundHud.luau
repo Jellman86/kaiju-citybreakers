@@ -11,6 +11,7 @@ local HudScale = require(script.Parent.HudScale)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local Look = require(script.Parent.Look)
 local MarkerLayer = require(script.Parent.MarkerLayer)
@@ -296,6 +297,7 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 			if isDone then
 				-- Over the results: what happens at nought.
 				words = if LobbyContract.IsQueued(player)
+						or player:GetAttribute(GoOn.Attribute) == true
 					then `NEXT ROUND {words}`
 					else `LOBBY IN {words}`
 			end

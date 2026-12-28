@@ -73,6 +73,7 @@ local MODULES = {
 			return { Position = body.at }
 		end,
 	},
+	FlightBook = { Claim = function() end },
 	PlayerRole = {
 		IsKaiju = function(who: any)
 			return who.role == "Kaiju"

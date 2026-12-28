@@ -210,6 +210,10 @@ function KaijuService:SetSwap(player: Player, swaps: boolean)
 	self._swaps[player] = if swaps then true else nil
 end
 
+function KaijuService:IsSwapping(player: Player): boolean
+	return self._swaps[player] == true
+end
+
 -- Takes effect from the next time a round starts, never in the middle of one.
 function KaijuService:SetKaijuChoice(player: Player, kindId: string): boolean
 	local kind = KaijuRoster.Find(kindId)
