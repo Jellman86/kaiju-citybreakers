@@ -37,6 +37,9 @@ type Drop = {
 	onLanded: (() -> ())?,
 }
 
+-- What else is in a crate: whether there is anything, and what opening it does.
+type Parts = { has: () -> boolean, open: (player: Player) -> boolean }
+
 local SupplyDropService = {}
 SupplyDropService.__index = SupplyDropService
 
@@ -51,6 +54,7 @@ function SupplyDropService.new(
 	self._economyService = economyService
 	self._isCityStanding = isCityStanding
 	self._onCrushed = onCrushed
+	self._parts = nil :: Parts?
 	-- Made at once, because clients look for it before the island is finished.
 	self._folder = SupplyContract.GetFolder()
 	self._drops = {} :: { Drop }
@@ -60,6 +64,10 @@ function SupplyDropService.new(
 	self._clock = 0
 	self._connections = {} :: { RBXScriptConnection }
 	return self
+end
+
+function SupplyDropService:SetParts(parts: Parts)
+	self._parts = parts
 end
 
 local function livingRoot(character: Model?): BasePart?
@@ -135,6 +143,8 @@ function SupplyDropService:_drop(commander: Player, cityId: string, position: Ve
 	local landsAt = workspace:GetServerTimeNow() + SupplyContract.FallSeconds
 	local record = self:_record(position, landsAt, SupplyContract.Points)
 	record:SetAttribute(ATTRIBUTE.CityId, cityId)
+	local parts: Parts? = self._parts
+	record:SetAttribute(ATTRIBUTE.Parts, parts ~= nil and parts.has())
 	record.Parent = self._folder
 	table.insert(self._drops, {
 		record = record,
@@ -255,6 +265,10 @@ function SupplyDropService:_resolve(now: number, kaiju: Vector3?)
 			end
 		end
 		if collector then
+			local parts: Parts? = self._parts
+			if parts and drop.record:GetAttribute(ATTRIBUTE.Parts) == true then
+				drop.record:SetAttribute(ATTRIBUTE.Upgraded, parts.open(collector))
+			end
 			self:_close(index, STATE.Collected, collector)
 			self._economyService:AwardPoints(collector, drop.points)
 		elseif now > drop.landsAt + drop.lifetime then

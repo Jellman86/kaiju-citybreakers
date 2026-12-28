@@ -40,6 +40,7 @@ MineRules.BlastShare = 1.4
 -- Of the kaiju's full health.
 MineRules.Share = 0.025
 MineRules.StaggerSeconds = 1.3
+MineRules.TripSeconds = 0.5
 -- All the mines of a round together can cost it no more than this.
 MineRules.RoundShare = 0.2
 MineRules.Points = 60
@@ -119,7 +120,22 @@ function MineRules.Harm(spent: number): number
 	return math.clamp(MineRules.RoundShare - spent, 0, MineRules.Share)
 end
 
-function MineRules.PointsFor(paid: number): number
+-- Whether it still hurts. Once a round's mines have cost it all they may, it is used to them:
+-- the rest only trip it, and pay nothing, so that nobody can hold it up for ever or live off
+-- them. (What is left over may be next to nothing, and that is as good as none.)
+function MineRules.Bites(harm: number): boolean
+	return harm > MineRules.Share / 100
+end
+
+function MineRules.StaggerFor(harm: number): number
+	return if MineRules.Bites(harm) then MineRules.StaggerSeconds else MineRules.TripSeconds
+end
+
+-- For one that did so much, to somebody who has been paid for so many.
+function MineRules.PointsFor(paid: number, harm: number): number
+	if not MineRules.Bites(harm) then
+		return 0
+	end
 	return if paid < MineRules.PaidEach then MineRules.Points else MineRules.TiredPoints
 end
 

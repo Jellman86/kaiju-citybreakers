@@ -1254,6 +1254,77 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Not known:** whether commanders help each other. With `60%` of their time in the other's city the kaiju wins `38`, `36` and `32%`.
 - **Hypothesis:** two brothers together find it close. Measure: their next ten rounds against the computer. Outside three to six losses, move the number for two by `0.1`. If no city falls in three rounds or more, look at the way it chooses cities first.
 - **Hypothesis:** the kaiju does not feel like a sponge with twice the health. Measure: ask. If it does, take `0.2` off and shorten the pauses between its blows (`MaxDifficultyScale`).
+## 2026-12-28 — Three, two and one against a person's kaiju
+
+- **Basis:** `tools/balance/`, not people. **n = 0 people**, 800 to 1,500 rounds for each figure, equal skill. The lab now knows the last minute, and has LAST STAND with one city too. "Again" is any round after the first, in which the factory is theirs from the start, and is what two brothers mostly play. The older table that says 62% against two and 25 to 28% against four was made before the last changes; measured again, the odd one out was three, who got no help at all.
+- **Decision, gun parts** (`CityHelp.CrateTiers`): against a person's kaiju every supply crate a commander opens makes the poorest gun of their city a tier better. The marker says GUN PARTS, and the crate says GUN UPGRADED! It is help they have to go out for.
+- **Decision, a tougher kaiju** (`CityHelp.KaijuHealth`): `1.15`, `1.2`, `1.2` and `1.35` times the health against one, two, three and four. The parts alone took 12 to 30 points from it. Making up for them with health gives both sides something, and the kaiju is stronger in every one of these rounds than before.
+- **Decision, the rest:** three and four also get a free unit and a gun put right now and then (every `60` and `90` seconds). Cores and power stations feel `68%`, `80%`, `85%` and all of a blow; it was `60%` for one and for two. For one, crews mend a damaged gun by `20%` at a time and not `35%`.
+
+| A person's kaiju wins | Weak | Average | Good | Average, first round |
+| --- | --- | --- | --- | --- |
+| Against one, before | 43% | 55% | 58% | 58% |
+| Against one, with the parts and LAST STAND but no more health | 40% | 38% | 39% | 50% |
+| Against one, now | 46% | 51% | 54% | 64% |
+| Against two, before | 36% | 45% | 47% | 45% |
+| Against two, now | 50% | 53% | 49% | 56% |
+| Against three, before | 60% | 66% | 62% | 66% |
+| Against three, now | 48% | 53% | 48% | 48% |
+| Against four, before | 42% | 46% | 49% | 46% |
+| Against four, now | 46% | 54% | 47% | 52% |
+
+- **Not reached:** two weak players against each other (46%), and a first round of one against one (64%), where the commander still has to take the factory. Whatever a city does by the clock costs a slow kaiju most.
+- **Unsure:** how many crates people really open. The lab has an average commander at about half of them. If they open far fewer, the kaiju is too strong. Measure: `GUN UPGRADED!` for each commander in a round. Under three, take the health down again before anything else.
+
+## 2026-12-28 — NIGHT RAID, and what the lab says of it
+
+- **Basis:** `tools/balance/`, **n = 0 people**. The lab now lets one twist be played by itself, and guns lose sight in the dark.
+- **Found:** the sentence was only true of the crews of vehicles. If guns simply saw half as far, a kaiju would win 74 to 80% of these rounds against two to four commanders.
+- **Decision** (`RoundTwist.GunSees`): in the dark a gun makes out the kaiju from half as far, `75%` in the finale. One that was hit in the last five seconds, or had it in its sights in the last six, keeps it. And once the kaiju hits a power station or core, every gun of that city sees it as by day, until fourteen seconds after the last blow. Fliers and young are found as ever. Whoever sits at a gun has their own eyes.
+- So the dark is for sneaking up and for breaking guns one by one, and a siege is lit. Both sentences say so.
+
+| Kaiju wins, island, average players (800 rounds each) | No twist | PACK ATTACK | NIGHT RAID |
+| --- | --- | --- | --- |
+| One against one | 54% | 62% | 53% |
+| A person against two / three / four | 50% / 53% / 48% | 53% / 56% / 55% | 56% / 56% / 56% |
+| The computer against one / two / three | 32% / 41% / 46% | 45% / 46% / 48% | 39% / 44% / 46% |
+
+- With everything of this night in, NIGHT RAID against PACK ATTACK is 60% to 66% with one commander, 58% to 58% with two, 56% to 55% with three and 60% to 54% with four.
+- **Guess in the lab:** a kaiju that walks about in a dark city comes near a gun that has not seen it once in twenty-five seconds.
+- **Hypothesis:** a kaiju takes another way in at night. Measure: guns broken before the first blow on a power station, at night and by day. If it is the same, nobody notices the dark.
+
+## 2026-12-28 — Mines after the eighth
+
+- **Found:** a round's mines may cost the kaiju `20%` of its health, which is eight of them. The ninth still paid its owner up to `60` points and held the kaiju up for `1.3` seconds, three in every eight.
+- **Decision** (`MineRules.Bites`): from then on a mine does no harm, pays nothing and trips the kaiju for `0.5` seconds. It still stops one of its young. Its owner reads YOUR MINE TRIPPED IT! IT IS USED TO THEM NOW.
+- **Why not nothing at all:** they are still `40` points, and a trap that somebody has paid for has to do something. A trip buys a moment to get away, and nobody can live off it.
+- **In the lab** (800 rounds each, one to four average commanders) it moves who wins by no more than 3 points, which is within the noise.
+- **Hypothesis:** few rounds get that far. Measure: rounds with more than eight mines gone off. If it is one in four, the cap is too low for two or more commanders.
+
+## 2026-12-28 — Total Destruction in the lab
+
+- **Basis:** `tools/balance/`, 800 to 1,500 rounds a line, average players, factory from the start, **n = 0 people**. The lab now plays it (`ruin = true`): `World.Flatten` takes the real city down building by building, with neighbours, and the round uses the time that takes.
+- **How far to trust it: less than the rest of the lab.** All of it hangs on how far a smash reaches. The box ends `107` studs ahead of a kaiju; the lab says people make use of `60`. With `34`, every line against several cities falls by 10 to 30 points.
+- **Found:** Total Destruction left out the kaiju's extra health against several commanders (`TeamTuning`, `CityHelp`), because the lab could not play it. Against one city a person hardly ever lost.
+- **Decision:** the kaiju's health and the help for commanders are the same in both modes, except that a person against one commander has the usual health, and the computer's has `1.2` times its own against two and more. A blow counts for `0.6`, `1.6`, `2.6` and `3.4` with one to four cities (it was `1.2`, `1.6`, `2`, `2.4`). What a city does to hold up its core holds up towers only: a house still goes down at one blow, or the kaiju would feel soft. The only city falls at `85%` flat.
+
+| Kaiju wins | Before (three and four with the extra health already) | Now | Length now |
+| --- | --- | --- | --- |
+| A person against one | 93% | 65% | 5:49 |
+| A person against two / three / four | 60% / 35% / 44% | 48% / 39% / 51% | 7:26 / 9:23 / 11:09 |
+| The computer against one | 57% | 33% | 9:16 |
+| The computer against two / three / four | 40% / 22% / 20% | 54% / 51% / 46% | 8:31 / 11:31 / 14:41 |
+| A lone kaiju | 78% | 82% | 8:59 |
+
+- **The clock** decides 1% of these rounds.
+- **Still outside 35 to 65%:** a lone kaiju, which is easier still in a Core Attack and gets harder with every round it wins, and by two points the computer against one, which gets easier with every round it loses.
+- **How to tell in play:** seconds from the first blow on a city to its fall. The lab says about `210` with one city and `70` to `100` with more. If it is half as long again, the reach above is wrong and the kaiju needs more help against three and four.
+
+## 2026-12-28 — LAST STAND in the last minute: left as it is
+
+- **Question:** the kaiju's blows count `1.5` times in the last minute and its big attacks come back after `0.6` of the wait in a last stand. Do both at once decide rounds?
+- **In the lab** (800 rounds a line) both are on at the end of 12 to 15% of rounds between people, and the kaiju wins at most 5% of those: it is the commanders who gain, as all harm to the kaiju counts for more too. Without any last minute at all no line moves by more than 3 points. So it does not come near one round in ten, and nothing was changed.
+- **Where to look first if people disagree:** the computer against four, where both are on in 34% of rounds and the kaiju wins 45% of them.
 
 ## 2026-12-28 — Sooner to the first shot and the first smash
 

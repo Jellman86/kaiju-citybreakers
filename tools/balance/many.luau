@@ -52,6 +52,9 @@ export type Setup = {
 	-- level that their wins and losses until then have brought them to.
 	round: number?,
 	noStand: boolean?,
+	noMinute: boolean?,
+	twist: string?,
+	ruin: boolean?,
 	play: any?,
 	tries: number?,
 }
@@ -76,6 +79,8 @@ function Rounds.Play(setup: Setup): any
 	local seconds, arrived = {} :: { number }, {} :: { number }
 	local fights, walks, aways, deads, quiets, worsts = {}, {}, {}, {}, {}, {}
 	local levels = 0
+	-- Rounds with a last stand in the last minute, and those of them that the kaiju won.
+	local both, bothWins = 0, 0
 	local costs = {} :: { { number } }
 	local stations, cores = {} :: { number }, {} :: { number }
 	local paid = {} :: { [string]: number }
@@ -115,6 +120,9 @@ function Rounds.Play(setup: Setup): any
 				kind = RunRules.KindAt(place),
 				drawn = drawn[region],
 				noStand = setup.noStand,
+				noMinute = setup.noMinute,
+				ruin = setup.ruin,
+				twist = if place == last then setup.twist else nil,
 				play = setup.play,
 			}, random)
 			if place < last then
@@ -137,6 +145,8 @@ function Rounds.Play(setup: Setup): any
 			quarter += if outcome.leastStood < 0.25 then 1 else 0
 			standWins += if outcome.winner == "Kaiju" then 1 else 0
 		end
+		both += if outcome.standInMinute then 1 else 0
+		bothWins += if outcome.standInMinute and outcome.winner == "Kaiju" then 1 else 0
 		wins += if outcome.winner == "Kaiju" then 1 else 0
 		-- Close: the winner had little left, or the loser nearly had it.
 		close += if outcome.left < 0.4 then 1 else 0
@@ -191,6 +201,8 @@ function Rounds.Play(setup: Setup): any
 			quarter = quarter / math.max(1, stands),
 		},
 		wins = wins / tries,
+		both = both / tries,
+		bothWins = bothWins / math.max(1, both),
 		close = close / tries,
 		late = late / tries,
 		cities = cities / tries,

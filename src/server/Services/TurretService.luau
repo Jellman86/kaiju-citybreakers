@@ -17,6 +17,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local SafeDescent = require(script.Parent.Parent.World.SafeDescent)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
@@ -1185,16 +1186,23 @@ function TurretService:RaiseWreck(model: Model, isComputers: boolean): boolean
 	return true
 end
 
--- One gun of a city the computer runs gets better: the poorest that still stands.
-function TurretService:GrowCity(cityId: string)
+-- One gun of a city gets better: the poorest that still stands. Of those that came with it, or
+-- with `any` whatever is there. Says whether there was one.
+function TurretService:GrowCity(cityId: string, any: boolean?): boolean
+	local function isThere(model: Model): boolean
+		local city = if any then WorldPlan.CityAt(model:GetPivot().Position) else nil
+		return if any
+			then city ~= nil and city.cityId == cityId
+			else model:GetAttribute("HomeCityId") == cityId
+	end
 	local poorest: TurretRecord? = nil
 	for model, record in self._records do
 		if
 			record.health > 0
 			and record.tier < EconomyContract.MaxTurretTier
-			and model:GetAttribute("HomeCityId") == cityId
-			and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
 			and (not poorest or record.tier < poorest.tier)
+			and model:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human
+			and isThere(model)
 		then
 			poorest = record
 		end
@@ -1202,6 +1210,7 @@ function TurretService:GrowCity(cityId: string)
 	if poorest then
 		self:_raiseTo(poorest, poorest.tier + 1)
 	end
+	return poorest ~= nil
 end
 
 function TurretService:TryUpgrade(turretId: string, player: Player, economyService: any): boolean
@@ -1502,6 +1511,24 @@ function TurretService:_smoothAim(record: TurretRecord, desired: Vector3): Vecto
 	return blended
 end
 
+local function isTheKaiju(target: TargetEntry): boolean
+	return target.team == PlayerRole.Kaiju and target.humanoid ~= nil
+end
+
+-- Whether nothing but the dark keeps this gun from the kaiju. Fliers and young it finds as ever.
+function TurretService:_makesOut(record: TurretRecord, distance: number, now: number): boolean
+	return RoundTwist.GunSees(
+		distance,
+		record.profile.Range,
+		now - record.kaijuSeenAt,
+		now - record.lastHitAt,
+		function()
+			local city = WorldPlan.CityAt(record.muzzle.Position)
+			return city ~= nil and self._isAlarmed ~= nil and self._isAlarmed(city.cityId)
+		end
+	)
+end
+
 function TurretService:_findTarget(
 	record: TurretRecord,
 	ownerTeam: string,
@@ -1512,10 +1539,14 @@ function TurretService:_findTarget(
 	local positionsById: { [string]: Vector3 } = {}
 	local candidates: { UnitTactics.CombatTargetInfo } = {}
 	local muzzlePos = record.muzzle.Position
+	local now = os.clock()
 	for _, entry in targets do
 		if entry.team ~= ownerTeam then
 			local distance = (entry.rootPart.Position - muzzlePos).Magnitude
-			if distance <= record.profile.Range then
+			if
+				distance <= record.profile.Range
+				and (not isTheKaiju(entry) or self:_makesOut(record, distance, now))
+			then
 				local visible, targetPosition = self:_hasLineOfSight(record, entry)
 				if visible then
 					local hp, maxHp = targetHealthOf(entry)
@@ -1529,7 +1560,7 @@ function TurretService:_findTarget(
 						health = hp,
 						maxHealth = maxHp,
 						incomingDamage = incomingDamage[entry.id] or 0,
-						isKaiju = entry.team == PlayerRole.Kaiju and entry.humanoid ~= nil,
+						isKaiju = isTheKaiju(entry),
 						distToCore = nearestCoreDistance(targetPosition),
 						isYoung = entry.isYoung,
 						flies = entry.flies,
@@ -1599,10 +1630,6 @@ function TurretService:_shareOut(
 		table.insert(aims, { id = id, at = places[id] })
 	end
 	return aims
-end
-
-local function isTheKaiju(target: TargetEntry): boolean
-	return target.team == PlayerRole.Kaiju and target.humanoid ~= nil
 end
 
 function TurretService:_acquireTarget(
@@ -2580,6 +2607,11 @@ function TurretService:GetActiveProjectileCount(): number
 		count += 1
 	end
 	return count
+end
+
+-- Whether a city's power station or core is being hit.
+function TurretService:SetAlarmProvider(isAlarmed: (cityId: string) -> boolean)
+	self._isAlarmed = isAlarmed
 end
 
 function TurretService:SetKaijuYoungProvider(isKaijuYoung: () -> boolean)

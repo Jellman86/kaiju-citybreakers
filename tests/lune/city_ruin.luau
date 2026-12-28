@@ -61,16 +61,28 @@ test("nothing, or nonsense, is a core attack", function()
 end)
 
 test("a city that has lost its share is down to nothing", function()
-	local left, most = CityRuin.Left(1000, 0, 100)
+	local left, most = CityRuin.Left(1000, 0, 100, 3)
 	assert(left == most and math.abs(most - 800) < 1e-6, `{left}/{most}`)
-	assert(CityRuin.Left(1000, 800, 100) < 1e-6)
-	assert(CityRuin.Left(1000, 1000, 100) == 0)
+	assert(CityRuin.Left(1000, 800, 100, 3) < 1e-6)
+	assert(CityRuin.Left(1000, 1000, 100, 3) == 0)
+	local _, only = CityRuin.Left(1000, 0, 200, 1)
+	assert(only > select(2, CityRuin.Left(1000, 0, 200, 2)) and only < 900, `{only}`)
 end)
 
 test("a core stands up to no more than the biggest tower", function()
 	local blows = 170 / CityRuin.DamageShareOf(170, 3, 200)
 	local tower = 40 / CityRuin.DamageShareOf(40, 3, 200)
 	assert(math.abs(blows - tower) < 1e-6)
+end)
+
+test("whatever a city does for its commanders, a house still goes down at one blow", function()
+	local usual, armoured =
+		CityRuin.DamageShareOf(3, 1, 183), CityRuin.DamageShareOf(3, 1, 183, 0.68)
+	assert(armoured == usual and 5 * usual >= 3 - 1e-6, `{usual}`)
+	assert(CityRuin.DamageShareOf(20, 1, 183, 0.5) == CityRuin.DamageShareOf(20, 1, 183) / 2)
+	for cities = 1, 3 do
+		assert(CityRuin.DamageShare(cities, 200) < CityRuin.DamageShare(cities + 1, 200))
+	end
 end)
 
 -- A kaiju that always goes for the nearest building and hits up to three at a time.
@@ -99,7 +111,7 @@ local function flatten(city: any, cities: number): (number, number, number)
 		for _, one in all do
 			lost += CityRuin.Weight(one.most) * (1 - one.health / one.most)
 		end
-		return (CityRuin.Left(whole, lost, #all))
+		return (CityRuin.Left(whole, lost, #all, cities))
 	end
 	local me = { at = city.center + roblox.Vector3.new(city.radius, 0, 0), wide = 0 }
 	local smashes, walked, felled = 0, 0, 0

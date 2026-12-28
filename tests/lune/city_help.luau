@@ -27,16 +27,20 @@ local function test(name: string, body: () -> ())
 	end
 end
 
-test("the fewer commanders, the more help, and none for three or against the computer", function()
-	local one, two = CityHelp.For(1, true), CityHelp.For(2, true)
-	assert(one and two, "help for one and for two")
-	assert(one.UnitSeconds < two.UnitSeconds and one.GunSeconds < two.GunSeconds, "sooner")
-	assert(one.PlateShare / one.PlateSeconds > two.PlateShare / two.PlateSeconds, "plates")
-	assert(one.Armour <= two.Armour and two.Armour < 1, "harder to break")
-	for commanders = 0, 5 do
+test("the fewer commanders, the more help, and none against the computer", function()
+	for commanders = 1, 4 do
+		local help, more = CityHelp.For(commanders, true), CityHelp.For(commanders + 1, true)
+		assert(help and help.CrateTiers == 1, `{commanders}: parts in every crate`)
 		assert(CityHelp.For(commanders, false) == nil, "the computer's kaiju")
-		assert(commanders == 1 or commanders == 2 or CityHelp.For(commanders, true) == nil, "many")
+		if more then
+			local plates = help.PlateShare / help.PlateSeconds
+			assert(help.UnitSeconds < more.UnitSeconds, `{commanders}: units`)
+			assert(help.GunSeconds < more.GunSeconds, `{commanders}: guns`)
+			assert(plates >= more.PlateShare / more.PlateSeconds, `{commanders}: plates`)
+			assert(help.Armour < more.Armour, `{commanders}: harder to break`)
+		end
 	end
+	assert(CityHelp.For(0, true) == nil and CityHelp.For(5, true) == nil, "nobody, too many")
 end)
 
 test(
@@ -57,14 +61,17 @@ test(
 	end
 )
 
-test("the kaiju is never softer for it", function()
-	for commanders = 1, 2 do
-		assert(CityHelp.For(commanders, true).KaijuHealth >= 1, `{commanders}`)
+test("the kaiju is never softer for it, nor for having more of them to face", function()
+	local before = 1
+	for commanders = 1, 4 do
+		local health = CityHelp.For(commanders, true).KaijuHealth
+		assert(health >= before, `{commanders}`)
+		before = health
 	end
 end)
 
 test("crews do not undo a siege: a whole building takes them minutes", function()
-	for commanders = 1, 2 do
+	for commanders = 1, 4 do
 		local help = CityHelp.For(commanders, true)
 		assert(help.PlateSeconds / help.PlateShare >= 180, `{commanders}`)
 		assert(help.GunShare <= 0.5, "a gun is not as good as new at once")

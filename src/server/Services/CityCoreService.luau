@@ -216,6 +216,7 @@ function CityCoreService.new(
 	self._isSoloAiCity = false
 	-- How much of a blow each core feels this round (CoreShield).
 	self._damageShare = 1
+	self._armour = 1
 	-- Whether the kaiju is still too weak for a city.
 	self._isKaijuYoung = true
 	self._economyService = nil :: any
@@ -417,7 +418,8 @@ function CityCoreService:IsPerkActive(perkName: string): boolean
 	return false
 end
 
--- `armour` is what is left of every blow against a power station or a core on top of what the
+-- `armour` is what is left of every blow against a power station or a core (and, in Total
+-- Destruction, a tower) on top of what the
 -- number of cities makes of it (CityHelp).
 function CityCoreService:ResetForRound(
 	defenders: { Player },
@@ -466,6 +468,7 @@ function CityCoreService:ResetForRound(
 	end
 	local damageShare = CoreShield.DamageShare(#defenders, #deal.active) * (armour or 1)
 	self._damageShare = damageShare
+	self._armour = armour or 1
 	local otherShare = CoreShield.OtherShare(damageShare)
 
 	for _, player in Players:GetPlayers() do
@@ -517,7 +520,7 @@ function CityCoreService:ResetForRound(
 				local _, most = healthOf(building)
 				self._destructionService:SetDamageShare(
 					building,
-					CityRuin.DamageShareOf(most, #deal.active, #record.ruin.buildings)
+					CityRuin.DamageShareOf(most, #deal.active, #record.ruin.buildings, armour)
 				)
 			end
 		end
@@ -609,7 +612,8 @@ function CityCoreService:_measure(record: CoreRecord)
 			ruin.mendable = ruin.mendable or isStanding(building)
 		end
 	end
-	record.health, record.maxHealth = CityRuin.Left(ruin.whole, lost, #ruin.buildings)
+	record.health, record.maxHealth =
+		CityRuin.Left(ruin.whole, lost, #ruin.buildings, #self._activeCityIds)
 end
 
 -- A dozen buildings can be hit at once, and everybody is told once.
@@ -666,9 +670,14 @@ function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Mo
 				self._destructionService:Damage(
 					player,
 					building,
-					CityRuin.Weight(maxHealth)
+					maxHealth
 						* CityRuin.NeighbourShare
-						/ CityRuin.DamageShare(#self._activeCityIds, #ruin.buildings),
+						/ CityRuin.DamageShareOf(
+							maxHealth,
+							#self._activeCityIds,
+							#ruin.buildings,
+							self._armour
+						),
 					{
 						attackType = "Smash",
 						position = position:Lerp(from, 0.4),

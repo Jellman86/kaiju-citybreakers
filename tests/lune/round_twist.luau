@@ -184,8 +184,26 @@ test("with nothing in play every number is the usual one", function()
 	play("WarmUp")
 	assert(Twists.HitTimes() == 1 and Twists.PackPointTimes() == 1 and Twists.PointTimes() == 1)
 	assert(Twists.EnergyTimes() == 1 and Twists.Sight() == 1 and Twists.KaijuHealth() == 1)
+	assert(Twists.GunSees(100, 100, math.huge, math.huge, error))
 	assert(Twists.Gravity(196) == 196 and Twists.FlingTimes() == 1 and Twists.FlightPay(80) == 0)
 	assert(Twists.MostYoung() == math.huge and Twists.MostBlasts() == math.huge)
+end)
+
+test("in the dark a gun has to be near, be hit, know where it is, or see it at the city", function()
+	local function sees(distance: number, sinceSeen: number, sinceHit: number, isLit: boolean?)
+		return Twists.GunSees(distance, 100, sinceSeen, sinceHit, function()
+			return isLit == true
+		end)
+	end
+	play("One", "night")
+	local never = math.huge
+	assert(sees(50, never, never) and not sees(51, never, never), "half as far, as it says")
+	assert(sees(100, 1, never) and not sees(100, 30, never), "had it in its sights")
+	assert(sees(100, never, 1) and not sees(100, never, 30), "was hit")
+	assert(sees(100, never, never, true), "lit up at a power station or core")
+	play("Big", "night", "gold")
+	assert(sees(70, never, never) and not sees(80, never, never), "a little further in the finale")
+	play("WarmUp")
 end)
 
 test("two that both pay do not multiply out of hand", function()

@@ -17,6 +17,9 @@ SupplyContract.Attribute = table.freeze({
 	State = "State",
 	CollectorUserId = "CollectorUserId",
 	Points = "Points",
+	-- Whether there are parts in it that make a gun better (CityHelp), and whether they did.
+	Parts = "Parts",
+	Upgraded = "Upgraded",
 	-- What it is: a crate for the commanders, or a rock that has fallen from the sky
 	-- (RoundTwist), which is for whoever is first.
 	Kind = "Kind",
