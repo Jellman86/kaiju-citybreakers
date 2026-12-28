@@ -51,6 +51,7 @@ export type Setup = {
 	-- Which round of a run (RunRules), one to five. Somebody who plays alone gets there at the
 	-- level that their wins and losses until then have brought them to.
 	round: number?,
+	noStand: boolean?,
 	play: any?,
 	tries: number?,
 }
@@ -84,6 +85,9 @@ function Rounds.Play(setup: Setup): any
 	local last = setup.round or 1
 	local grown = { 0, 0, 0 }
 	local by = {} :: { [string]: number }
+	-- Of the rounds that came to a last city: how many were won, how much health the kaiju had
+	-- then and at the least, and how often that was under half and under a quarter.
+	local stands, stood, least, half, quarter, standWins = 0, 0, 0, 0, 0, 0
 	for try = 1, tries do
 		local people = {} :: { number }
 		for _, usual in setup.commanders do
@@ -109,6 +113,7 @@ function Rounds.Play(setup: Setup): any
 				held = setup.held or place > 1,
 				kind = RunRules.KindAt(place),
 				drawn = drawn[region],
+				noStand = setup.noStand,
 				play = setup.play,
 			}, random)
 			if place < last then
@@ -122,6 +127,14 @@ function Rounds.Play(setup: Setup): any
 			twist.rounds += 1
 			twist.wins += if outcome.winner == "Kaiju" then 1 else 0
 			twists[id] = twist
+		end
+		if outcome.stoodAt then
+			stands += 1
+			stood += outcome.stoodAt
+			least += outcome.leastStood
+			half += if outcome.leastStood < 0.5 then 1 else 0
+			quarter += if outcome.leastStood < 0.25 then 1 else 0
+			standWins += if outcome.winner == "Kaiju" then 1 else 0
 		end
 		wins += if outcome.winner == "Kaiju" then 1 else 0
 		-- Close: the winner had little left, or the loser nearly had it.
@@ -166,6 +179,14 @@ function Rounds.Play(setup: Setup): any
 		cost[index] = middle(list)
 	end
 	return {
+		stands = {
+			share = stands / tries,
+			wins = standWins / math.max(1, stands),
+			stood = stood / math.max(1, stands),
+			least = least / math.max(1, stands),
+			half = half / math.max(1, stands),
+			quarter = quarter / math.max(1, stands),
+		},
 		wins = wins / tries,
 		close = close / tries,
 		late = late / tries,

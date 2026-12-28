@@ -1155,3 +1155,30 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** one against one is even and the core does not feel like a wall. Measure: the owner's next ten rounds of it, and the time from the first blow on a core to its fall. Outside three to seven wins, change `GunSeconds` for one commander by `5` a time. Over 130 seconds, raise `Armour`.
 - **Hypothesis:** a kaiju with less health in one against one does not feel softer. Measure: ask. If it does, put `KaijuHealth` up by `0.15` and `GunSeconds` down to `7`.
 - **Hypothesis:** a lone kaiju notices that the second city is harder. Measure: ask which city was hardest. If they say the first, `AfterFall.Steps` goes to `6`.
+## 2026-12-28 — LAST STAND, the finale of a round
+
+- **Basis:** a critic's reading of a lone kaiju's round ("City three has nothing new and nothing threatens it") and a simulation. **n = 0 people**, built on commit `e814842`. Every number is provisional and stands in `LastStandRules`.
+- **Decision, when.** `5.5` seconds after all cities but one have fallen, once a round, with at least `75` seconds left. A round that had one city from the start has none, so one against one never does. Total Destruction has it too: a city falls there as well, and nothing in it needs a core.
+- **Decision, what comes.** The last city's wrecked guns are put up again one by one, except within the usual distance of the kaiju. Units without a commander go for the kaiju for `80` seconds. Free ones set out in waves `10` seconds apart: nine against a lone kaiju, six with one or two commanders, two with more, four against the computer's kaiju. None are added while `18` units are alive. Its aircraft are down for `40%` of the usual time and fly out `700` studs to meet it.
+- **Decision, what the kaiju gets.** Both big attacks are ready at once and then need `60%` of the usual wait, and what it breaks counts `2` for its chain. The computer's kaiju has the same.
+- **Decision, a commander's own units** stay under their orders, and what is sent for free takes no place in their factory.
+- **Left out:** searchlights and flares at night. The game has none, and this was to be made from what there is.
+- **On paper** (`tools/balance/last_stand.luau`, `480` rounds each way; two runs can be `4` points apart). The simulation leaves out the limit of `18` and what the double chain is worth.
+
+| Who wins (the kaiju's share) | Without | With |
+| --- | --- | --- |
+| Lone kaiju, first round, very weak player | 76% | 75% |
+| Lone kaiju, first round, weak player | 87% | 82% |
+| Lone kaiju, first round, average player | 95% | 96% |
+| Lone kaiju, first round, good player | 100% | 100% |
+| Lone kaiju, level 1 | 81% | 83% |
+| Lone kaiju, level 3 | 62% | 66% |
+| Against two commanders | 66% | 62% |
+| Against four commanders | 28% | 25% |
+| The computer's kaiju against two | 8% | 11% |
+
+- **It is no more dangerous than before, on paper.** Once one city is left, the average player falls below half health in `68%` of rounds and below a quarter in `21%`. Without it that is `76%` and `22%`. What the kaiju gets makes up for what is sent. So it changes what the last city looks and feels like, and not who wins. If it should bite, `WaitTimes` is the number to raise, to `0.8`.
+- **Checked:** Lune tests of the rules and of the service through whole rounds. Not yet seen in Studio.
+- **Hypothesis:** children tell somebody about it afterwards ("they sent everything at me"). Measure: ask what the best moment of the round was. If fewer than two in five name the last city, the waves are too thin or come one at a time: `WaveSeconds` to `6`.
+- **Hypothesis:** it is a thrill and not a punishment. Measure: how often a lone kaiju loses in the last city in its first round. Over one in four: the third wave goes.
+- **Hypothesis:** the waves are seen coming. Measure: whether they turn towards the marker. If they walk on to the city without looking, it needs a sound from that side.

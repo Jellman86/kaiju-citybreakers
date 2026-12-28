@@ -1143,6 +1143,40 @@ function TurretService:CrewWork(cityId: string, share: number): ("Rebuilt" | "Me
 	return nil
 end
 
+-- The guns of a city that lie in ruins at this moment, for RaiseWreck.
+function TurretService:WrecksOf(cityId: string): { Model }
+	local wrecks = {} :: { Model }
+	for model, record in self._records do
+		if record.health <= 0 and not record.footingGone then
+			local city = WorldPlan.CityAt(model:GetPivot().Position)
+			if city and city.cityId == cityId then
+				table.insert(wrecks, model)
+			end
+		end
+	end
+	return wrecks
+end
+
+-- One of them up again for nothing, whoever it belonged to. False while the kaiju is too near.
+function TurretService:RaiseWreck(model: Model, isComputers: boolean): boolean
+	local record = self._records[model]
+	if
+		not record
+		or not canRebuild(record)
+		or (
+			record.isRuntimePlaced
+			and self:_hasEnough(record.ownerUserId, model:GetPivot().Position)
+		)
+	then
+		return false
+	end
+	self:_rebuild(record, record.ownerUserId)
+	if isComputers then
+		self:_raiseTo(record, AI_CITY_TIER)
+	end
+	return true
+end
+
 -- One gun of a city the computer runs gets better: the poorest that still stands.
 function TurretService:GrowCity(cityId: string)
 	local poorest: TurretRecord? = nil

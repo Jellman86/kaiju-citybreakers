@@ -54,10 +54,7 @@ for _, region in { "island", "deep", "moon" } do
 	for row = 0, side - 1 do
 		for column = 0, side - 1 do
 			local index = row * side + column
-			local far = buffer.readf32(
-				coast,
-				((row // 2) * coastSide + column // 2) * 4
-			) < OUTSIDE
+			local far = buffer.readf32(coast, ((row // 2) * coastSide + column // 2) * 4) < OUTSIDE
 			local height = if far then 0 else buffer.readi16(land, index * 2)
 			buffer.writei16(heights, index * 2, height)
 			local left = if column > 0 then buffer.readi16(heights, (index - 1) * 2) else 0
@@ -78,7 +75,8 @@ for _, region in { "island", "deep", "moon" } do
 	-- By the zstd program and not by Lune, which leaves out how big the data is unpacked.
 	-- Roblox does not open it without that.
 	fs.writeFile(`{folder}/packed`, packed)
-	local squeezed = process.exec("zstd", { "-19", "-f", `{folder}/packed`, "-o", `{folder}/packed.zst` })
+	local squeezed =
+		process.exec("zstd", { "-19", "-f", `{folder}/packed`, "-o", `{folder}/packed.zst` })
 	assert(squeezed.ok, squeezed.stderr)
 	local text = base64(buffer.fromstring(fs.readFile(`{folder}/packed.zst`)))
 	local pieces = math.ceil(#text / PIECE)

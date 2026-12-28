@@ -27,6 +27,7 @@ local KaijuRoster = load("KaijuRoster")
 local KaijuSprint = load("KaijuSprint")
 local MineRules = load("MineRules")
 local RamRules = load("RamRules")
+local LastStandRules = load("LastStandRules")
 local RespawnRules = load("RespawnRules")
 local RetreatRules = load("RetreatRules")
 local RoundTwist = load("RoundTwist")
@@ -88,6 +89,14 @@ local USUAL = table.freeze({
 	CratesTaken = 0.55,
 	-- Of what Figures.Habits says guns and crews get done.
 	Fire = 1,
+	-- In a last stand (LastStandRules): seconds before a wave has found the kaiju, and how much
+	-- of its walk it gives up to break them.
+	WaveMeets = 9,
+	WaveStops = 0.55,
+	-- What the big attacks do more when they come back sooner, and all of it for the rampage
+	-- that a double chain brings on: worth less than the waits alone, as nobody keeps up.
+	StandOther = 1.4,
+	StandUnits = 1.35,
 	-- Where a commander's skill of 0 to 1 starts and how much it adds: shots that hit.
 	Aim = 0.35,
 
@@ -143,12 +152,17 @@ export type Side = {
 	-- Which sort of round of a run it is (RunRules), and how often each twist has come up.
 	kind: string?,
 	drawn: { [string]: number }?,
+	-- Without a last stand (LastStandRules), to see what it does.
+	noStand: boolean?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
 export type Outcome = {
 	winner: "Kaiju" | "Commanders",
 	seconds: number,
+	-- The kaiju's health when the last stand began and the least it had in it; nil without one.
+	stoodAt: number?,
+	leastStood: number?,
 	-- What was left: of the kaiju's health, or of the last city's station and core together.
 	left: number,
 	cities: number,
@@ -512,6 +526,10 @@ function Round.Run(side: Side, random: any): Outcome
 	local flight = RetreatRules.For(kind.id)
 	local flights, ranAt, ceiling = 0, -math.huge, 1
 	local by = {} :: { [string]: number }
+	-- The last stand: when it began, how many waves have come, and who is still out there.
+	local standAt: number?, waves, stoodAt, leastStood = nil, 0, nil :: number?, 1
+	local field = {} :: { Unit }
+	local kindOfStand = LastStandRules.KindOf(not isComputer, #side.commanders)
 
 	local function grow()
 		if #grown >= 3 or bio < EconomyContract.EvolutionThresholds[#grown + 1] then
@@ -583,6 +601,8 @@ function Round.Run(side: Side, random: any): Outcome
 			cores = cores,
 			cost = cost,
 			twists = twistIds,
+			stoodAt = stoodAt,
+			leastStood = if stoodAt then leastStood else nil,
 		}
 	end
 
@@ -689,7 +709,37 @@ function Round.Run(side: Side, random: any): Outcome
 				)
 			end
 			if not isYoung then
-				hurt(Figures.Jets() * fire, "jets", 0)
+				hurt(Figures.Jets() * fire * (if standAt then 1.5 else 1), "jets", 0)
+			end
+		end
+		-- Those who have come out to meet it, for as long as it is outside.
+		local isMet = false
+		if standAt and not side.noStand then
+			local each = LastStandRules.Waves[kindOfStand]
+			while waves < LastStandRules.WavesBy(kindOfStand, now - standAt - PLAY.WaveMeets) do
+				waves += 1
+				for _, id in each[waves] do
+					local tier = 1
+					for _, other in cities do
+						tier = if other.core > 0 then math.max(1, other.factory) else tier
+					end
+					table.insert(
+						field,
+						{ id = id, health = Figures.Unit(id, tier).health, owner = 0 }
+					)
+				end
+			end
+			if not inCity then
+				for _, unit in field do
+					hurt(Figures.Unit(unit.id, 1).crew * Figures.Habits.CrewUptime, "waves", 0)
+				end
+				hurt(Figures.Jets(), "jets", 0)
+				isMet = #field > 0
+			elseif city and #field > 0 then
+				for _, unit in field do
+					table.insert(city.units, unit)
+				end
+				table.clear(field)
 			end
 		end
 
@@ -1292,8 +1342,20 @@ function Round.Run(side: Side, random: any): Outcome
 			mightAt = #grown
 			might = Figures.Might(kind, grown, isComputer, treasure)
 		end
+		if isMet and #field > 0 then
+			local slot = random:NextInteger(1, #field)
+			local breaks = field[slot].health
+				/ math.max(1, might.vehicle * PLAY.StandUnits * effort)
+			if random:NextNumber() < 1 / (breaks + PLAY.WalkToGun * 1.6) then
+				table.remove(field, slot)
+				eat(EconomyContract.BioEnergyReward.VehicleDestroyed, true)
+			end
+		end
+		if stoodAt then
+			leastStood = math.min(leastStood, health / whole)
+		end
 		if where == "Way" then
-			togo -= speedOut()
+			togo -= speedOut() * (if isMet then 1 - PLAY.WaveStops else 1)
 			-- Perigon goes over the hills in leaps.
 			if kind.leaps then
 				togo -= speedOut() * 0.5
@@ -1502,7 +1564,8 @@ function Round.Run(side: Side, random: any): Outcome
 			if #city.units > 0 then
 				local slot = random:NextInteger(1, #city.units)
 				local unit = city.units[slot]
-				local breaks = unit.health / math.max(1, might.vehicle * time)
+				local breaks = unit.health
+					/ math.max(1, might.vehicle * time * (if standAt then PLAY.StandUnits else 1))
 				if
 					random:NextNumber()
 					< fights * (1 - gunShare) * free / (breaks + PLAY.WalkToGun * 1.6)
@@ -1512,7 +1575,8 @@ function Round.Run(side: Side, random: any): Outcome
 				end
 			end
 			-- And the rest goes on the city.
-			local blow = might.plain * damageShare + might.other * otherShare
+			local blow = might.plain * damageShare
+				+ might.other * otherShare * (if standAt then PLAY.StandOther else 1)
 			local onto = blow * time * (1 - fights)
 				+ (
 					if where == "Wander"
@@ -1583,6 +1647,25 @@ function Round.Run(side: Side, random: any): Outcome
 					target = 0
 					where = "Way"
 					togo = region.cityToCity
+					local still = 0
+					for _, each in cities do
+						still += if each.core > 0 then 1 else 0
+					end
+					if LastStandRules.IsDue(count, still, limit - now) then
+						stoodAt = health / whole
+						if not side.noStand then
+							standAt = now + math.ceil(LastStandRules.AfterSeconds)
+							for _, each in cities do
+								for _, gun in each.guns do
+									if each.core > 0 and gun.health <= 0 then
+										gun.tier = if lone then 2 else 1
+										gun.owner = math.max(gun.owner, 0)
+										gun.health = Figures.Gun(gun.kind, gun.tier).health
+									end
+								end
+							end
+						end
+					end
 				end
 			end
 			-- Time to go? A player's kaiju backs off to heal. The computer's goes for another

@@ -46,6 +46,9 @@ export type Place = {
 
 -- Above everything a controller can ask for.
 MarkerRules.GoalRank = 10
+-- Where those come from who make the last stand. It is up only while they are on their
+-- way, and it is what the kaiju has to know then.
+MarkerRules.LastStand = "LastStand"
 
 -- In studs. A kaiju is ten times the size of a commander, but it has a goal, a small goal and a
 -- pack to read about already.
@@ -94,7 +97,9 @@ end
 
 -- In the first minute of a new commander (`isQuiet`) only the goal has a name.
 function MarkerRules.IsFull(id: string, goal: string?, isKaiju: boolean, isQuiet: boolean?): boolean
-	return id == goal or (id == "Kaiju" and not isKaiju and not isQuiet)
+	return id == goal
+		or (id == "Kaiju" and not isKaiju and not isQuiet)
+		or id == MarkerRules.LastStand
 end
 
 function MarkerRules.IsNear(distance: number?, isKaiju: boolean, had: boolean?): boolean

@@ -18,6 +18,7 @@ local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
@@ -180,7 +181,7 @@ function RampageService:_hit(weight: number?)
 	local chain, step = RampageRules.Hit(
 		tuning,
 		self._chain,
-		weight or (if isPack then tuning.PackShare else 1),
+		(weight or (if isPack then tuning.PackShare else 1)) * LastStandRules.Chain(),
 		workspace:GetServerTimeNow()
 	)
 	self._chain = chain

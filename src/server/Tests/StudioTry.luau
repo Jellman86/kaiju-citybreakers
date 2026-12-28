@@ -8,6 +8,8 @@
 --   game.ServerStorage.StudioTry:Invoke("core")  puts it at the nearest core, with the
 --     power station gone and a fifth of the core left, so that its heart can be torn out
 --   game.ServerStorage.StudioTry:Invoke("last")  the same, with every other city down
+--   game.ServerStorage.StudioTry:Invoke("stand")  every city but the furthest one down, and
+--     your kaiju left where it is: LAST STAND! comes five seconds later
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -177,6 +179,44 @@ local function nearlyBroken(links: Links, kaiju: Model, isLast: boolean): string
 	return "RIP IT OUT!"
 end
 
+-- Everything that is still up in a city that has to come down whole.
+local function flatten(links: Links, cityId: any)
+	for _, structure in CollectionService:GetTagged(DestructibleContract.Tag) do
+		if structure:IsA("Model") and structure:GetAttribute("HomeCityId") == cityId then
+			breakDown(links, structure)
+		end
+	end
+end
+
+local function lastStand(links: Links, kaiju: Model): string
+	if CoreShield.IsYoung(KaijuGrowth.Level(kaiju)) then
+		return 'It has to evolve first: "grow", and pick something.'
+	end
+	local from = kaiju:GetPivot().Position
+	local cores = {} :: { Model }
+	for _, core in CollectionService:GetTagged(CityCoreContract.Tag) do
+		local state = core:GetAttribute(CityCoreContract.Attribute.CoreState)
+		if core:IsA("Model") and state ~= nil and state ~= CityCoreContract.State.Destroyed then
+			table.insert(cores, core)
+		end
+	end
+	if #cores < 2 then
+		return "This takes a round with two cities still standing."
+	end
+	table.sort(cores, function(a, b)
+		return (a:GetPivot().Position - from).Magnitude > (b:GetPivot().Position - from).Magnitude
+	end)
+	for index = 2, #cores do
+		if GameMode.IsRuin() then
+			flatten(links, cores[index]:GetAttribute("HomeCityId"))
+		else
+			dropShield(links, cores[index])
+			breakDown(links, cores[index])
+		end
+	end
+	return "LAST STAND! in five seconds."
+end
+
 function StudioTry.Start(links: Links)
 	local try = Instance.new("BindableFunction")
 	try.Name = "StudioTry"
@@ -195,6 +235,8 @@ function StudioTry.Start(links: Links)
 			return tall(links, kaiju)
 		elseif what == "core" or what == "last" then
 			return nearlyBroken(links, kaiju, what == "last")
+		elseif what == "stand" then
+			return lastStand(links, kaiju)
 		end
 		return `There is no "{what}".`
 	end

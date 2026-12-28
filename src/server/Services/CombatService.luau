@@ -23,6 +23,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
 local LockRules = require(ReplicatedStorage.Shared.LockRules)
 local LockTarget = require(ReplicatedStorage.Shared.LockTarget)
@@ -584,6 +585,11 @@ function CombatService:_kaijuBodies(): { KaijuBody }
 	return bodies
 end
 
+-- The big attacks come back much sooner while the last stand lasts.
+local function inStand(cooldown: number): number
+	return cooldown * LastStandRules.Wait()
+end
+
 -- Both big attacks of a player's kaiju are ready again.
 function CombatService:Recharge(player: Player)
 	local state = self._rateStates[player]
@@ -592,15 +598,18 @@ function CombatService:Recharge(player: Player)
 		return
 	end
 	local combat, kind, now = Config.Combat, KaijuRoster.Of(character), os.clock()
-	state.lastBeam = RampageRules.Recharged(state.lastBeam, VolleyRules.Cooldown(kind.special), now)
-	state.lastLeap = RampageRules.Recharged(state.lastLeap, MoonRules.LeapCooldown, now)
+	state.lastBeam =
+		RampageRules.Recharged(state.lastBeam, inStand(VolleyRules.Cooldown(kind.special)), now)
+	state.lastLeap = RampageRules.Recharged(state.lastLeap, inStand(MoonRules.LeapCooldown), now)
 	state.lastPower = RampageRules.Recharged(
 		state.lastPower,
-		if kind.power == "Quake"
-			then combat.QuakeCooldownSeconds
-			elseif kind.power == "Whirlpool" then combat.WhirlpoolCooldownSeconds
-			elseif kind.power == "Lift" then combat.LiftCooldownSeconds
-			else combat.ClapCooldownSeconds,
+		inStand(
+			if kind.power == "Quake"
+				then combat.QuakeCooldownSeconds
+				elseif kind.power == "Whirlpool" then combat.WhirlpoolCooldownSeconds
+				elseif kind.power == "Lift" then combat.LiftCooldownSeconds
+				else combat.ClapCooldownSeconds
+		),
 		now
 	)
 end
@@ -1955,7 +1964,7 @@ function CombatService:_performBeam(
 	local now = os.clock()
 	local character, rootPart = self:_getLivingCharacter(player)
 	local reason = nil :: string?
-	if not isReady(state.lastBeam, combat.BeamCooldownSeconds, now) then
+	if not isReady(state.lastBeam, inStand(combat.BeamCooldownSeconds), now) then
 		reason = "cooldown"
 	elseif self._roundService:GetPhase() ~= "Active" then
 		reason = "round_inactive"
@@ -1969,7 +1978,7 @@ function CombatService:_performBeam(
 		return
 	end
 
-	state.lastBeam = nextUse(state.lastBeam, combat.BeamCooldownSeconds, now)
+	state.lastBeam = nextUse(state.lastBeam, inStand(combat.BeamCooldownSeconds), now)
 	local mouth = BeamAim.Mouth(character) or rootPart.Position
 	local forward = rootPart.CFrame.LookVector
 	local aimPoint = validAimPoint(rootPart, requestedPoint) or mouth + forward * 200
@@ -2785,7 +2794,7 @@ function CombatService:_performBarrage(
 	local volley = if character then VolleyRules.Of(KaijuRoster.Of(character).special) else nil
 	local reason = nil :: string?
 	if
-		(volley and not isReady(state.lastBeam, volley.cooldown, now))
+		(volley and not isReady(state.lastBeam, inStand(volley.cooldown), now))
 		or now < state.plantedUntil
 	then
 		reason = "cooldown"
@@ -2800,7 +2809,7 @@ function CombatService:_performBarrage(
 		self:_refuse(player, "barrage", sequence, reason)
 		return
 	end
-	state.lastBeam = nextUse(state.lastBeam, volley.cooldown, now)
+	state.lastBeam = nextUse(state.lastBeam, inStand(volley.cooldown), now)
 	state.plantedUntil = now + volley.windup - 0.15
 	local shots = self:_shots(volley)
 	-- The same kind of session as the beam: it says where the sights are, and that
@@ -3476,14 +3485,14 @@ function CombatService:_performPower(player: Player, sequence: number, requested
 	elseif power == "Lift" then
 		cooldown, planted = combat.LiftCooldownSeconds, LiftRules.Whole
 	end
-	if not isReady(state.lastPower, cooldown, now) or now < state.plantedUntil then
+	if not isReady(state.lastPower, inStand(cooldown), now) or now < state.plantedUntil then
 		self:_refuse(player, "power", sequence, "cooldown")
 		return
 	elseif self._roundService:GetPhase() ~= "Active" then
 		self:_refuse(player, "power", sequence, "round_inactive")
 		return
 	end
-	state.lastPower = nextUse(state.lastPower, cooldown, now)
+	state.lastPower = nextUse(state.lastPower, inStand(cooldown), now)
 	state.plantedUntil = now + planted - 0.15
 	local function announce(result: any)
 		result.accepted = true
@@ -3794,7 +3803,10 @@ function CombatService:_performLeap(player: Player, sequence: number, requestedP
 	local reason = nil :: string?
 	if self:_isBeaming(player, now) then
 		reason = "busy"
-	elseif not isReady(state.lastLeap, MoonRules.LeapCooldown, now) or now < state.plantedUntil then
+	elseif
+		not isReady(state.lastLeap, inStand(MoonRules.LeapCooldown), now)
+		or now < state.plantedUntil
+	then
 		reason = "cooldown"
 	elseif self._roundService:GetPhase() ~= "Active" then
 		reason = "round_inactive"
@@ -3809,7 +3821,7 @@ function CombatService:_performLeap(player: Player, sequence: number, requestedP
 		self:_refuse(player, "leap", sequence, reason)
 		return
 	end
-	state.lastLeap = nextUse(state.lastLeap, MoonRules.LeapCooldown, now)
+	state.lastLeap = nextUse(state.lastLeap, inStand(MoonRules.LeapCooldown), now)
 	state.plantedUntil = now + MoonRules.LeapWindup - 0.15
 	local aimPoint = validAimPoint(rootPart, requestedPoint)
 		or rootPart.Position + rootPart.CFrame.LookVector * 200
@@ -3838,7 +3850,7 @@ function CombatService:_performQuake(player: Player, sequence: number)
 	if self:_isBeaming(player, now) then
 		reason = "busy"
 	elseif
-		not isReady(state.lastPower, Config.Combat.QuakeCooldownSeconds, now)
+		not isReady(state.lastPower, inStand(Config.Combat.QuakeCooldownSeconds), now)
 		or now < state.plantedUntil
 	then
 		reason = "cooldown"
@@ -3859,7 +3871,7 @@ function CombatService:_performQuake(player: Player, sequence: number)
 		})
 		return
 	end
-	state.lastPower = nextUse(state.lastPower, Config.Combat.QuakeCooldownSeconds, now)
+	state.lastPower = nextUse(state.lastPower, inStand(Config.Combat.QuakeCooldownSeconds), now)
 	-- A little short, so a charge pressed as the fists land is not lost to lag.
 	state.plantedUntil = now + Config.Combat.QuakeWindupSeconds - 0.15
 	self:_sendResult(player, {

@@ -58,6 +58,7 @@ local OwnBack = require(script.Effects.OwnBack)
 local JetpackController = require(script.Controllers.JetpackController)
 local LaunchController = require(script.Controllers.LaunchController)
 local LairController = require(script.Controllers.LairController)
+local LastStandController = require(script.Controllers.LastStandController)
 local LobbyController = require(script.Controllers.LobbyController)
 local LockController = require(script.Controllers.LockController)
 local MobilityVehicleController = require(script.Controllers.MobilityVehicleController)
@@ -307,6 +308,7 @@ QueueController.Start(roundController, playerSettingsRemote)
 LobbyController.Start(roundController)
 PresenceController.Start(roundController)
 TwistController.Start(roundController)
+LastStandController.Start()
 
 -- Never load Studio-only test dependencies in a live client. In particular,
 -- this lets the HUD and controls start even though StudioTestService does not

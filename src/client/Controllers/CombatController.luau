@@ -39,6 +39,7 @@ local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Leap = require(ReplicatedStorage.Shared.Leap)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
 local LiftRules = require(ReplicatedStorage.Shared.LiftRules)
@@ -233,7 +234,8 @@ end
 
 function CombatController:_cooldown(id: string): number
 	if id ~= "car" then
-		return cooldownOf(id)
+		local isBig = id == "special" or id == "power" or id == "leap"
+		return cooldownOf(id) * (if isBig then LastStandRules.Wait() else 1)
 	end
 	local isStrong = KaijuGrowth.Has(player.Character, KaijuGrowth.Arm)
 	return self._carWait * (if isStrong then KaijuGrowth.StrongArm.wait else 1)
@@ -1967,6 +1969,14 @@ function CombatController:Start()
 		player:GetAttributeChangedSignal(RampageRules.Trophy.Count):Connect(function()
 			local paid = player:GetAttribute(RampageRules.Trophy.Paid)
 			if type(paid) == "number" and paid > 0 then
+				self:_recharge()
+			end
+		end)
+	)
+	table.insert(
+		self._connections,
+		ReplicatedStorage:GetAttributeChangedSignal(LastStandRules.Attribute.At):Connect(function()
+			if LastStandRules.IsOn() then
 				self:_recharge()
 			end
 		end)
