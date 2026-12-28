@@ -237,7 +237,12 @@ function HatchlingBody.PublishAll()
 			make(mob, kind.accent)
 		end
 	end
-	make(BroodContract.Razorwing, Color3.new(1, 1, 1))
+	-- `Place` stops the server for a model that is missing. A round is worth more than a nest.
+	if PropPieces.Has("Razorwing") then
+		make(BroodContract.Razorwing, Color3.new(1, 1, 1))
+	else
+		warn("The sky nest's models are missing")
+	end
 end
 
 return table.freeze(HatchlingBody)

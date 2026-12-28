@@ -857,7 +857,7 @@ function GuideRules.Commander(state: CommanderState): Step
 		return {
 			id = "nest",
 			title = "BREAK THE SKY NEST",
-			detail = `{controls.shoot} its eggs. Each one pays points, and no more flyers hatch.`,
+			detail = "Shoot its eggs! Each one pays points, and no more flyers hatch.",
 			target = state.nest.position,
 			targetName = "SKY NEST",
 		}
