@@ -2,6 +2,14 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — Version 37 is published
+
+- **Published:** place version 37, built from commit `851df57`, 2026-12-28. Roblox's own server reports version 37 with 455 scripts, and none of the test tools. **No person has played it yet, and nobody has listened to it.**
+- **Several players, one fresh Studio each, on a Windows PC, on the published commit:** Siege with three clients passed 52 of 52 and Rounds with two passed 59 of 59, on Storm Island, in The Deep and on The Moon. No script errors of ours.
+- **Found on the way:** the same suites failed at first at the strike warning. The PC's monitor had gone to sleep and the game drew no pictures at all, so nothing that waits for a picture ever came. It was the test and not the game; how to avoid it is in [MULTIPLAYER_TESTING.md](MULTIPLAYER_TESTING.md).
+- **Not explained:** the check that a factory builds for a commander with points to spend failed once on `7e54dea`, and passed in all seven runs after that.
+- **Reviews:** the last game critic, told nothing of the earlier marks, gave 7 out of 10 (the first five minutes 7.5, the kaiju 7.5, the commander 8, looks 8, clarity 6, playing again 5).
+
 ## 2026-12-28 — Driving with the view behind, and the button for those who know the game
 
 - **Who and how:** one agent in Studio on one Mac, commit `55a86cc`. The way it goes was found by the owner on a console; **nobody has tried the mended one on a device.** WASD was read as a stick (`StudioInputKind` on `Touch`), the view was turned `178` degrees away from the nose, and W was held.

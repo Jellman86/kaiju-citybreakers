@@ -61,6 +61,8 @@ Not covered: driving and flying, manning a gun, the computer-run kaiju, Tecton, 
 
 If the first check fails with nothing after it, the Mac was too busy to open the game in time. Close other work and run it again.
 
+If Rounds or Siege fails at the strike warning, the game was drawing no pictures. That happens on a locked Mac, and on a Windows PC whose monitor has gone to sleep; Windows itself does not say so. Count `RenderStepped` for a second in Studio before starting: it must not be nought. On Windows one small movement of the mouse wakes the monitor, and a `SetThreadExecutionState` request keeps it awake for as long as the suites run.
+
 **Studio can sign itself out.** It renews its sign-in when a window opens, if the last renewal is about 14 minutes old. Two windows that do so in the same second trip over each other: Roblox refuses the second one, which then wipes the saved sign-in for all of them. This happened on 2026-12-27 at 01:34. Every window after that stops at the sign-in page, and only the owner can sign in again. Start a run within ten minutes of the last renewal. The newest `Saving ... oauth2RefreshToken` line in `~/Library/Logs/Roblox` says when that was; opening Studio once after it has run out renews it.
 
 ## Production safety
