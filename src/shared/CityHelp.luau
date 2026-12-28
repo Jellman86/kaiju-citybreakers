@@ -22,8 +22,8 @@ export type Help = {
 	-- Parts in every supply crate: whoever opens one has a gun of their city made better by so
 	-- many tiers, for nothing.
 	CrateTiers: number,
-	-- And the kaiju is tougher by this much, if at all. Never less than 1: a city that fights
-	-- back is what makes it even, not a softer kaiju.
+	-- And the kaiju is tougher by this much: more, the more there are to face. Never less than
+	-- 1: a city that fights back is what makes it even, not a softer kaiju.
 	KaijuHealth: number,
 }
 
@@ -45,13 +45,33 @@ local BY_COMMANDERS = table.freeze({
 		GunShare = 0.25,
 		PlateSeconds = 10,
 		PlateShare = 0.02,
-		Armour = 0.6,
-		CrateTiers = 0,
-		KaijuHealth = 1,
+		Armour = 0.75,
+		CrateTiers = 1,
+		KaijuHealth = 1.2,
+	}),
+	table.freeze({
+		UnitSeconds = 60,
+		GunSeconds = 60,
+		GunShare = 0.25,
+		PlateSeconds = 15,
+		PlateShare = 0.02,
+		Armour = 0.8,
+		CrateTiers = 1,
+		KaijuHealth = 1.2,
+	}),
+	table.freeze({
+		UnitSeconds = 90,
+		GunSeconds = 90,
+		GunShare = 0.25,
+		PlateSeconds = 15,
+		PlateShare = 0.02,
+		Armour = 1,
+		CrateTiers = 1,
+		KaijuHealth = 1.35,
 	}),
 }) :: { Help }
 
--- Nothing for three or more, nor against the computer's kaiju: SoloTuning sees to that one.
+-- Nothing against the computer's kaiju: SoloTuning and TeamTuning see to that one.
 function CityHelp.For(commanders: number, isKaijuPlayed: boolean): Help?
 	return if isKaijuPlayed then BY_COMMANDERS[commanders] else nil
 end

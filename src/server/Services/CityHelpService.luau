@@ -1,7 +1,7 @@
 --!strict
 
--- The cities fight with you. Against a person's kaiju, one or two commanders get help from the
--- cities themselves: what CityHelp says, done once a second here and on the factory's own line
+-- The cities fight with you. Against a person's kaiju, commanders get help from the
+-- cities themselves, the more the fewer they are: what CityHelp says, done once a second here and on the factory's own line
 -- (FactoryService). It is also what makes the computer's cities better as a round against a
 -- lone kaiju goes on (CityGrowth).
 local Players = game:GetService("Players")

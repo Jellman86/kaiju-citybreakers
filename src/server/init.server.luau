@@ -760,7 +760,7 @@ local lastStandService = LastStandService.new({
 		return kaijuService:GetKaijuPlayer()
 	end,
 })
--- What the cities do by themselves: for one or two commanders, and against a lone kaiju.
+-- What the cities do by themselves: against a person's kaiju, and against a lone one.
 local cityHelpService = CityHelpService.new({
 	roundService = roundService,
 	cityCoreService = cityCoreService,

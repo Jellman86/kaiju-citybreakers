@@ -1233,3 +1233,19 @@ The four kaiju came closer together. Between the best and the worst, against fou
 
 - **Not reached:** two weak players. Whatever a city does by the clock costs a slow kaiju most.
 - **Hypothesis:** commanders go out for crates more often. Measure: crates opened in a round of one against one, before and after. If it is not a third more, the marker is not saying it.
+
+**Two, three and four.** The older table that says 62% against two and 25 to 28% against four was made before the last changes. Measured again, the odd one out was three, who got no help at all.
+
+- **Decision:** gun parts in the crates for everybody against a person's kaiju, and a kaiju with `1.2`, `1.2` and `1.35` times the health against two, three and four. Three and four also get a unit and a gun now and then (every `60` and `90` seconds). Two lose some armour (`0.6` to `0.75`), so that their cores break in the same time as with three.
+- **Why this way round:** the parts alone took 15 to 30 points from the kaiju. Making up for them with health gives both sides something, and the kaiju is stronger in every one of these rounds than before.
+
+| A person's kaiju wins, equal skill (1,400 rounds each) | Weak | Average | Good | Average, again |
+| --- | --- | --- | --- | --- |
+| Against two, before | 36% | 45% | 47% | 42% |
+| Against two, now | 46% | 51% | 49% | 50% |
+| Against three, before | 60% | 66% | 62% | 64% |
+| Against three, now | 47% | 51% | 45% | 52% |
+| Against four, before | 42% | 46% | 49% | 48% |
+| Against four, now | 43% | 49% | 49% | 50% |
+
+- **Unsure:** how many crates people really open. The lab has an average commander at about half of them. If they open far fewer, the kaiju is too strong against two to four. Measure: `GUN UPGRADED!` for each commander in a round. Under three, take the health down again before anything else.
