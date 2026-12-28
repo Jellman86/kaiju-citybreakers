@@ -187,6 +187,8 @@ export type Outcome = {
 	-- The kaiju's health when the last stand began and the least it had in it; nil without one.
 	stoodAt: number?,
 	leastStood: number?,
+	-- Whether it was still going on in the last minute.
+	standInMinute: boolean,
 	-- What was left: of the kaiju's health, or of the last city's station and core together.
 	left: number,
 	cities: number,
@@ -498,7 +500,7 @@ function Round.Run(side: Side, random: any): Outcome
 				then SoloTuning.KaijuHealth(level)
 				elseif isComputer then TeamTuning.KaijuHealth(#side.commanders, side.soloLevel)
 					* (if isRuin then CityRuin.TeamKaijuHealth else 1)
-				elseif help then help.KaijuHealth
+				elseif help and not (isRuin and count == 1) then help.KaijuHealth
 				else 1
 		) * RoundTwist.KaijuHealth()
 	)
@@ -776,6 +778,7 @@ function Round.Run(side: Side, random: any): Outcome
 			cost = cost,
 			twists = twistIds,
 			stoodAt = stoodAt,
+			standInMinute = standAt ~= nil and LastMinute.IsOn(),
 			leastStood = if stoodAt then leastStood else nil,
 		}
 	end

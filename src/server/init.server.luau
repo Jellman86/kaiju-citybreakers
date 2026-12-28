@@ -1069,7 +1069,9 @@ roundService:SetHooks({
 					then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
 					elseif #team > 1 then TeamTuning.KaijuHealth(#team, teamLevel)
 						* (if GameMode.IsRuin() then CityRuin.TeamKaijuHealth else 1)
-					elseif help then help.KaijuHealth
+					elseif
+						help and not (GameMode.IsRuin() and #defenders == 1)
+					then help.KaijuHealth
 					else 1
 			) * RoundTwist.KaijuHealth()
 		)

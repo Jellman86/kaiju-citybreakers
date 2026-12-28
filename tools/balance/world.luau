@@ -94,7 +94,7 @@ function World.Flatten(cityId: string, cities: number, second: number, armour: n
 	local city = WorldPlan.CityById(cityId)
 	local at, wide = { X = city.center.X + city.radius, Z = city.center.Z }, 0
 	local lost, walked, swings = 0, 0, 0
-	local _, needed = CityRuin.Left(whole, 0, #all)
+	local _, needed = CityRuin.Left(whole, 0, #all, cities)
 	local mend = 0
 	local function hit(one: any, amount: number)
 		if one.health <= 0 then

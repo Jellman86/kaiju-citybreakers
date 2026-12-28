@@ -612,7 +612,8 @@ function CityCoreService:_measure(record: CoreRecord)
 			ruin.mendable = ruin.mendable or isStanding(building)
 		end
 	end
-	record.health, record.maxHealth = CityRuin.Left(ruin.whole, lost, #ruin.buildings)
+	record.health, record.maxHealth =
+		CityRuin.Left(ruin.whole, lost, #ruin.buildings, #self._activeCityIds)
 end
 
 -- A dozen buildings can be hit at once, and everybody is told once.

@@ -10,6 +10,8 @@ local CityRuin = {}
 -- How many buildings it should take, as far as the size of the city allows.
 local WANTED = 90
 local LEAST, MOST = 0.6, 0.8
+-- And if it is the only one, or that round is over before its commander has built anything.
+local ONLY = 0.85
 
 -- How much of each blow a building feels, by how many cities there are.
 local SHARE = table.freeze({ 0.6, 1.6, 2.6, 3.4 })
@@ -66,7 +68,10 @@ function CityRuin.StageFalls(stage: number, buildings: number): number
 end
 
 -- How much of a city has to be broken before it falls.
-function CityRuin.Needed(buildings: number): number
+function CityRuin.Needed(buildings: number, cities: number): number
+	if cities == 1 then
+		return ONLY
+	end
 	return math.clamp(WANTED / math.max(1, buildings), LEAST, MOST)
 end
 
@@ -95,8 +100,13 @@ function CityRuin.DamageShareOf(
 end
 
 -- What is left of a city that has lost this much, from its full worth down to nothing, which is when it falls.
-function CityRuin.Left(whole: number, lost: number, buildings: number): (number, number)
-	local most = whole * CityRuin.Needed(buildings)
+function CityRuin.Left(
+	whole: number,
+	lost: number,
+	buildings: number,
+	cities: number
+): (number, number)
+	local most = whole * CityRuin.Needed(buildings, cities)
 	return math.max(0, most - lost), most
 end
 
