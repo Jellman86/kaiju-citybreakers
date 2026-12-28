@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local LocalizedDamage = require(ReplicatedStorage.Shared.LocalizedDamage)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -37,6 +38,8 @@ type StructureRecord = {
 	-- How much of each blow it feels.
 	damageShare: number,
 	otherShare: number,
+	-- A round is about this one: a core, a power station, or a city that has to come down.
+	isObjective: boolean,
 	-- The city or town it stands in.
 	homeId: string,
 }
@@ -202,6 +205,7 @@ function DestructionService:_register(tagged: Instance)
 		surfaceProfile = surfaceProfile,
 		damageShare = 1,
 		otherShare = 1,
+		isObjective = false,
 		homeId = tostring(tagged:GetAttribute("HomeCityId")),
 	}
 
@@ -304,7 +308,8 @@ function DestructionService:Damage(
 		return true
 	end
 
-	local share = if context.isPlain then record.damageShare else record.otherShare
+	local share = (if context.isPlain then record.damageShare else record.otherShare)
+		* LastMinute.BlowTimes(record.isObjective, context.isRipple == true)
 	local nextHealth = math.max(0, math.min(record.maxHealth, currentHealth - amount * share))
 	local nextState: DestructionState = if nextHealth <= 0 then "Collapsed" else "Damaged"
 	local zoneIndex = LocalizedDamage.ResolveImpactZone(
@@ -398,12 +403,13 @@ function DestructionService:SetCitiesClosed(closed: boolean)
 end
 
 -- Makes something tougher until it is next reset: against plain blows, and if it is given
--- against everything else.
+-- against everything else. Only what a round is about is, and that feels the last minute.
 function DestructionService:SetDamageShare(structure: Model, share: number, other: number?)
 	local record = self._records[structure]
 	if record then
 		record.damageShare = share
 		record.otherShare = other or share
+		record.isObjective = true
 	end
 end
 
@@ -451,6 +457,7 @@ function DestructionService:Reset(structure: Model): boolean
 	structure:SetAttribute(CoreShield.HitsAttribute, nil)
 	record.damageShare = 1
 	record.otherShare = 1
+	record.isObjective = false
 	record.damageZoneState = LocalizedDamage.EmptyState
 	structure:SetAttribute(
 		DestructibleContract.Attribute.DamageZoneState,

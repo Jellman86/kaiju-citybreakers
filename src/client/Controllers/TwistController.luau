@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local Look = require(script.Parent.Parent.Look)
 local MeteorStreaks = require(script.Parent.Parent.Effects.MeteorStreaks)
@@ -210,6 +211,26 @@ function TwistController.Start(roundController: any)
 		end
 		stampAll(mine, stampsOf(twists))
 	end
+	-- For everybody who is in it, or is watching.
+	local function sayLastMinute()
+		if
+			not LastMinute.IsOn()
+			or (PlayerRole.IsSpectator(player) and not SpectateController.IsWatching())
+		then
+			return
+		end
+		clear()
+		local own = LastMinute.Stamp
+		stampAll(run, {
+			{
+				title = own.title,
+				line = own.line,
+				icon = own.icon,
+				accent = C.Red,
+				seconds = own.seconds,
+			},
+		})
+	end
 	local function sayFinish(finish: FinishRules.Finish)
 		clear()
 		local words = FinishRules.Words(finish, player.UserId, PlayerRole.IsHuman(player))
@@ -260,6 +281,7 @@ function TwistController.Start(roundController: any)
 			end
 		end
 	end)
+	ReplicatedStorage:GetAttributeChangedSignal(LastMinute.Attribute):Connect(sayLastMinute)
 	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(look)
 	player:GetAttributeChangedSignal(LobbyContract.Attribute.Watching):Connect(look)
 end

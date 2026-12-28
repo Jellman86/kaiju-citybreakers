@@ -9,6 +9,7 @@ local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
@@ -255,6 +256,14 @@ end
 function RoundService:PretendRun(done: number)
 	self._run:Pretend(done)
 	self:_shareRun()
+end
+
+-- Only for trying the end of a round in Studio (RunTest): so many seconds are left of it.
+function RoundService:PretendClock(seconds: number)
+	if self._phase == "Active" then
+		self._endsAt = workspace:GetServerTimeNow() + math.max(1, seconds)
+		self:_publish()
+	end
 end
 
 -- Only for trying the end of a round in Studio (RunTest): it is over, and this was the last
@@ -529,21 +538,23 @@ function RoundService:_runActive(): boolean
 	self:_setPhase("Active", RoundLength.For(cities))
 	self._starting = false
 
-	local endsAt = self._endsAt
-	assert(endsAt ~= nil, "Active phase must have an end timestamp")
+	assert(self._endsAt ~= nil, "Active phase must have an end timestamp")
 
 	local lastHudPush = os.clock()
-	while self._running and workspace:GetServerTimeNow() < endsAt do
+	-- Asked for again each time, as RunTest can bring it nearer.
+	while self._running and self:_secondsLeft() > 0 do
 		-- Before the result: the last one leaving also decides the round.
 		if self._hooks and not self._hooks.hasParticipants() then
 			-- Nobody is playing any more. Do not make the next person watch.
 			self._abandoned = true
+			LastMinute.Set(false)
 			self._hooks.onActiveEnd()
 			return self._running
 		end
 		if self:_readDecision() then
 			break
 		end
+		LastMinute.Set(LastMinute.IsDue(self:_secondsLeft()))
 		local elapsed = workspace:GetServerTimeNow() - self._activeStartedAt
 		if
 			self._stage == "Mobilization"
@@ -561,6 +572,9 @@ function RoundService:_runActive(): boolean
 		end
 		task.wait(0.25)
 	end
+
+	-- With the round, however that ended: the next one starts without it.
+	LastMinute.Set(false)
 
 	-- A core that fell in the last quarter second still counts.
 	if not self:_readDecision() then

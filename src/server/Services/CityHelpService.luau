@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local CityGrowth = require(ReplicatedStorage.Shared.CityGrowth)
 local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
 
@@ -80,8 +81,9 @@ function CityHelpService:_work(cityId: string, help: CityHelp.Help, now: number)
 		crew = { gunAt = now + help.GunSeconds, plateAt = now + help.PlateSeconds }
 		self._crews[cityId] = crew
 	end
-	-- Asked every time, because it has to see for itself when the building was hit.
-	local share = if now >= crew.plateAt then help.PlateShare else 0
+	-- Asked every time, because it has to see for itself when the building was hit. In the
+	-- last minute nobody mends anything for them.
+	local share = if now >= crew.plateAt and not LastMinute.IsOn() then help.PlateShare else 0
 	if self._links.cityCoreService:CrewPlate(cityId, share, CityHelp.CalmSeconds) then
 		crew.plateAt = now + help.PlateSeconds
 	end

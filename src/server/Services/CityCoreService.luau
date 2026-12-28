@@ -660,6 +660,7 @@ function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Mo
 						attackType = "Smash",
 						position = position:Lerp(from, 0.4),
 						by = "Tower",
+						isRipple = true,
 						fallsStraight = true,
 					}
 				)

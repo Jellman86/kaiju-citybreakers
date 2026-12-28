@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 
 type Finish = FinishRules.Finish
 
@@ -23,9 +24,10 @@ local function finishBy(side: FinishRules.Side, kind: string, player: Player?): 
 	}
 end
 
--- Hurts the kaiju and says how much that came to. Only the blow that brings it down is
+-- Hurts the kaiju and says how much that came to, which is more in the last minute. Only the blow that brings it down is
 -- remembered: what hits it afterwards has not finished anything.
 function LastBlow.Strike(humanoid: Humanoid, damage: number, kind: string, player: Player?): number
+	damage *= LastMinute.HitTimes()
 	local stood = humanoid.Health > 0
 	humanoid:TakeDamage(damage)
 	if stood and humanoid.Health <= 0 then

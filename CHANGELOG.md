@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **LAST MINUTE! EVERYTHING HITS HARDER!** With 60 seconds left the clock pulses, everything that hurts the kaiju counts one and a half times, and so do the kaiju's blows on power stations, cores and cities that have to come down. City crews stop mending. So nobody can sit out the end of a round.
 - **Who finished it, and with what.** `JOE FINISHED IT WITH A RAM!` is stamped across the screen when a kaiju goes down or the last city falls, and stands on the results: a last shot, a city gun, a mine, a ram, an airstrike, a heart torn out, a thrown car, fists, a falling building. Without a player behind it, it was your guns.
 - **The city fights with you.** With only one or two commanders against a person's kaiju, the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The kaiju gets more health to match, so the fight is longer and closer, not softer.
 - **Your factory is yours from your second round.** Whoever has commanded a city before on this server starts with the factory open and the free tank on the line.

@@ -25,6 +25,8 @@ export type StructureDamageContext = {
 	fallsStraight: boolean?,
 	-- What it goes down as if it is the end of the last city (FinishRules).
 	by: string?,
+	-- What a falling building does to the ones beside it (CityCoreService).
+	isRipple: boolean?,
 }
 
 -- A power station that still stands, and so holds up its city's shield.
