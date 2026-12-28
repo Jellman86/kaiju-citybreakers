@@ -77,6 +77,9 @@ local HELP_REST_SECONDS = 40
 -- Between two times of telling a kaiju that it has come to a city too soon.
 local TOO_SOON_REST_SECONDS = 25
 local TOWN_MARGIN = 60
+-- Between two lines about whether anybody can see it. The marker and the map show that all the
+-- time, and it goes in and out of view behind every other building.
+local SIGHTING_REST_SECONDS = 20
 local LAST_SECONDS = 60
 -- Nearly whole, it is not worth leaving a city for.
 local REST_NOTICE_SECONDS = 45
@@ -152,6 +155,7 @@ function KaijuIntelController.new(roundController: any)
 		_heldAt = 0,
 		_hasSaidHeld = false,
 		_wasSpotted = false,
+		_sightingAt = -math.huge,
 		_known = false,
 		_viewedAt = 0,
 		_isInView = false,
@@ -340,9 +344,11 @@ function KaijuIntelController:_updateNotices(report: KaijuIntel.Report?)
 		and PlayerRole.IsHuman(player)
 		-- Said when there is room for it, if it is still so by then.
 		and not self._isOpening
+		and os.clock() - self._sightingAt >= SIGHTING_REST_SECONDS
 		and (os.clock() >= self._noticeUntil or self._noticeRank <= RANK.Sighting)
 	then
 		self._wasSpotted = spotted
+		self._sightingAt = os.clock()
 		if spotted then
 			self:_say(`KAIJU SPOTTED BY {string.upper(report.spottedBy)}`, RED, RANK.Sighting)
 			Sfx.Play("Click")

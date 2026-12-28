@@ -2,6 +2,18 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — The winner behind the results
+
+- **Who and how:** one agent in Studio on one Mac, no person has played it. Rounds were ended with the Studio hooks (`StudioTry "last"`, `RunTest "finish"` and `"clock"`).
+- **A kaiju won:** Brontide on the island (large screen), Maelgrim in The Deep and Perigon on The Moon (iPad). It roars, the camera draws back, and all of it is under the card.
+- **Commanders won with the kaiju down:** three cities on the island (large screen, iPad, PS5 size). The first version stood too close to tell that it was a kaiju, the second had buildings in front of it, and the third had a post at the edge of the picture. The place is chosen by what can be seen from it now.
+- **Commanders won in The Deep, with reduced effects on:** the card is there at once and nothing moves.
+- **Commanders won on time:** The Moon, iPad: in front of the rocket they saved.
+- **A kaiju lost to cities nobody commands:** Maelgrim at Storm Peak and Tecton in the quarry, large screen and phone.
+- **Afterwards:** walking, LOBBY and PLAY AGAIN each give the lobby back with the camera as it was, no copies are left behind, and the next round starts as usual. No script errors of ours.
+- **Four commanders:** seen with four copies of one avatar in a throwaway build. The first try had the camera inside a parked car: cars are only drawn, so nothing could find them. They are taken off the street round the picture now (`TakeCar`).
+- **Not seen:** two or more real players in one picture.
+
 ## 2026-12-28 — The commander's start, the outline and the cards
 
 - Environment: Roblox Studio on macOS, one player, by hand and by script, on all three maps. **Zero human testers.** Uncommitted work on top of `7d264d1`.

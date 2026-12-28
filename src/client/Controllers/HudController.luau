@@ -27,6 +27,8 @@ local TutorialController = require(script.Parent.TutorialController)
 local Realm = require(script.Parent.Parent.World.Realm)
 local RoundLength = require(ReplicatedStorage.Shared.RoundLength)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WalkControls = require(script.Parent.Parent.WalkControls)
+local WinnerScene = require(script.Parent.Parent.Effects.WinnerScene)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 type RoundSnapshot = Types.RoundSnapshot
@@ -38,6 +40,11 @@ local LEAVE_ASK_SECONDS = 4
 local CLOCK_SECONDS = 0.1
 -- How far from it the camera circles whatever decided the round.
 local FINALE_REACH = 170
+-- The winner is copied this long before the round is cleared away, and takes over as soon as the
+-- kaiju itself has gone, or this long after that at the latest.
+local WINNER_BEFORE, WINNER_AFTER = 0.8, 1
+-- Somebody holding the stick over for this long wants the lobby.
+local WALK_SECONDS = 0.3
 
 local function formatClock(seconds: number): string
 	local clamped = math.max(0, math.ceil(seconds))
@@ -87,8 +94,21 @@ function HudController.new(roundController: any)
 	self._finaleFocus = nil :: Vector3?
 	self._finaleReach = FINALE_REACH
 	self._finaleSeconds = Config.Round.FinaleSeconds
+	-- Whoever won, behind the results. Nil until it has been tried in this round.
+	self._takeCar = nil :: ((at: Vector3, reach: number) -> boolean)?
+	self._winner = WinnerScene.new(function(at, reach)
+		local take = self._takeCar
+		return take ~= nil and take(at, reach)
+	end)
+	self._hasWinner = nil :: boolean?
+	self._walkedFor = 0
 	self._settingsOpen = false
 	return self
+end
+
+-- What takes a car out of the picture of whoever won. Whoever draws the streets knows them.
+function HudController:SetTakeCar(take: (at: Vector3, reach: number) -> boolean)
+	self._takeCar = take
 end
 
 -- Gives the camera back to the player's own body.
@@ -132,14 +152,34 @@ local function tookPart(snapshot: RoundSnapshot): boolean
 		or (assigned ~= nil and assigned[tostring(player.UserId)] ~= nil)
 end
 
--- Circles the deciding moment for a few seconds before the results card.
-function HudController:_updateFinale(dt: number): boolean
+function HudController:_endWinner()
+	local wasOn = self._winner:IsOn()
+	self._winner:End()
+	if wasOn then
+		releaseCamera()
+	end
+end
+
+-- Circles the deciding moment for a few seconds before the results card, and then hands over to
+-- whoever won. True as long as there is no room for the card.
+function HudController:_updateFinale(dt: number, snapshot: RoundSnapshot): boolean
 	local startedAt, focus = self._finaleStartedAt, self._finaleFocus
 	local camera = Workspace.CurrentCamera
 	if not startedAt or not focus or not camera then
 		return false
 	end
-	if os.clock() - startedAt > self._finaleSeconds - 0.2 then
+	local left = self._finaleSeconds - (os.clock() - startedAt)
+	if left < WINNER_BEFORE and self._hasWinner == nil then
+		-- A body that cannot be copied is no reason to keep anybody from the results.
+		local isFine, isReady = pcall(self._winner.Prepare, self._winner, snapshot, focus)
+		self._hasWinner = isFine and isReady
+	end
+	if self._hasWinner and left < 0 and (self._winner:IsClear() or left < -WINNER_AFTER) then
+		self._finaleStartedAt = nil
+		self._walkedFor = 0
+		self._winner:Start()
+		return true
+	elseif not self._hasWinner and left < 0.2 then
 		self._finaleStartedAt = nil
 		releaseCamera()
 		return false
@@ -151,6 +191,28 @@ function HudController:_updateFinale(dt: number): boolean
 			* self._finaleReach
 	camera.CFrame = CFrame.lookAt(eye, focus + Vector3.new(0, 14, 0))
 	return true
+end
+
+-- Until they shut the results or walk off. True while the winner has the screen alone.
+function HudController:_updateWinner(dt: number, card: GuiObject): boolean
+	if not self._winner:IsOn() then
+		return false
+	end
+	local stick = WalkControls.Stick()
+	self._walkedFor = if stick and stick.Magnitude > 0.5 then self._walkedFor + dt else 0
+	if self._walkedFor > WALK_SECONDS then
+		self:_endWinner()
+		return false
+	end
+	local camera = Workspace.CurrentCamera
+	local screen = if camera then camera.ViewportSize.Y else 0
+	local below = screen
+		- GuiService:GetGuiInset().Y
+		- card.AbsolutePosition.Y
+		- card.AbsoluteSize.Y
+	self._winner:Step(if screen > 0 then below / screen else 1)
+	return self._winner:Elapsed() < WinnerScene.Beat
+		and player:GetAttribute("ReducedEffects") ~= true
 end
 
 function HudController:_buildSettings(parent: ScreenGui)
@@ -439,6 +501,7 @@ function HudController:Start()
 		player:SetAttribute("RoundActive", snapshot.phase == "Active")
 		if snapshot.phase ~= "Results" then
 			self._finaleStartedAt = nil
+			self:_endWinner()
 			self._sawActive = snapshot.phase == "Active"
 		elseif self._sawActive then
 			self._sawActive = false
@@ -450,6 +513,7 @@ function HudController:Start()
 			self._finaleSeconds = RoundLength.Finale(snapshot.winnerTeam)
 			self._finaleFocus = if focus and Realm.Has(focus) then focus else nil
 			self._finaleStartedAt = os.clock()
+			self._hasWinner = nil
 		end
 		if snapshot.phase == "Results" then
 			results.Fill(snapshot)
@@ -489,15 +553,19 @@ function HudController:Start()
 		if snapshot.phase ~= "Results" then
 			topBar.SetDone(false)
 		else
-			local showing = self:_updateFinale(dt)
+			local showing = self:_updateFinale(dt, snapshot)
+				or self:_updateWinner(dt, results.frame)
 			-- The card takes the place of the kaiju's health, as it is in the lobby that it
 			-- is read.
-			topBar.SetDone(not showing)
+			topBar.SetDone(not showing or self._winner:IsOn())
 			local isUp = not showing
 				and not PanelState.IsOpen()
 				and not QueueController.HasClosedResults()
 				-- Already in line, from before this one ended.
 				and not LobbyContract.IsQueued(player)
+			if not showing and not isUp then
+				self:_endWinner()
+			end
 			results.SetShown(isUp)
 			player:SetAttribute(PanelState.Results, isUp)
 		end
@@ -513,6 +581,7 @@ function HudController:Destroy()
 		self._renderConnection:Disconnect()
 		self._renderConnection = nil
 	end
+	self:_endWinner()
 	if self._preferredInputConnection then
 		self._preferredInputConnection:Disconnect()
 		self._preferredInputConnection = nil

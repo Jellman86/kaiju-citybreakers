@@ -221,13 +221,20 @@ local function hasMoved(show: Show, root: BasePart): boolean
 		or Sights.Held()
 end
 
-local function pose(show: Show, root: BasePart)
-	local shape = POSES[show.kind](os.clock() - show.beganAt)
+local function pose(
+	character: Model,
+	joints: { [string]: any },
+	kind: string,
+	at: number,
+	weight: number,
+	root: BasePart
+)
+	local shape = POSES[kind](at)
 	local function joint(name: string): any
-		local found = show.joints[name]
-		if not found or not found:IsDescendantOf(show.character) then
-			found = Limbs.Joint(show.character, name)
-			show.joints[name] = found
+		local found = joints[name]
+		if not found or not found:IsDescendantOf(character) then
+			found = Limbs.Joint(character, name)
+			joints[name] = found
 		end
 		return found
 	end
@@ -239,14 +246,23 @@ local function pose(show: Show, root: BasePart)
 	for name, turn in shape.turns do
 		local motor = joint(name)
 		if motor then
-			motor.Transform = motor.Transform:Lerp(turn, show.weight)
+			motor.Transform = motor.Transform:Lerp(turn, weight)
 		end
 	end
 	for name, way in shape.limbs do
 		local motor = joint(name)
 		if motor then
-			Limbs.Reach(motor, world(way.along), world(way.front), show.weight)
+			Limbs.Reach(motor, world(way.along), world(way.front), weight)
 		end
+	end
+end
+
+-- For a body that is nobody's, such as the copies behind the results: in this pose `at` seconds
+-- into it, and nothing else moves its joints.
+function TauntVisual.Strike(character: Model, kind: string, at: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and POSES[kind] then
+		pose(character, {}, kind, at, 1, root)
 	end
 end
 
@@ -272,7 +288,7 @@ function TauntVisual.Step(dt: number)
 		if show.weight <= 0 then
 			active[character] = nil
 		elseif camera and (root.Position - camera.CFrame.Position).Magnitude < RANGE then
-			pose(show, root)
+			pose(character, show.joints, show.kind, os.clock() - show.beganAt, show.weight, root)
 		end
 	end
 end

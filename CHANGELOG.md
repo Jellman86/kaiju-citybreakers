@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **The winner stands behind the results.** A round no longer ends on a dark lobby. A kaiju that has won roars in the ruins of the last city. Commanders who brought one down flex, wave and dance in front of it, or in front of the core they saved if time ran out. A kaiju that lost to cities nobody commands lies there by itself. First comes the picture alone, then the camera draws back to make room for the card, on every size of screen. Whoever walks is in the lobby at once.
 - **Torpedoes.** In The Deep the attack submarine now glides in high above the domes and fires three heavy torpedoes, one after another. Each bursts in a great bubble that throws everything near it about: commanders, tanks, cars, and the kaiju, which can be sent flying right across a square.
 - **Smash it back!** In The Deep a kaiju that turns to face a torpedo can knock it back with a well-timed blow. It goes to the submarine it came from, and two of them sink it. That fills the evolution ring, heals, and makes the big attacks ready. A big attack or a slam just before bombs land blows them up in the air. `SMASH IT BACK NOW!` says when.
 - **A bomb on its back.** Climbing the kaiju has a point now: hang on for four seconds, stick a bomb to it, and jump before it goes off. It takes a twentieth of the kaiju's health, as much as an airstrike. The kaiju has just that long to shake the climber off, and is paid if it does, once in half a minute for each climber. A bomb that is set stays set, even if the kaiju evolves.
@@ -288,6 +289,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **Fewer lines about where the kaiju is.** KAIJU SPOTTED and WE LOST SIGHT OF THE KAIJU come at most once in twenty seconds, and only if it is still so. The marker and the map show it all the time.
 - **CHARGE before GRAB CAR.** A new kaiju is shown its attacks first and the car button after them.
 - **A brighter Moon.** The ground in the shade is lit blue by the planet above it, so it can be told from the sky, and Perigon from the ground.
 - **HIDDEN only when it says something.** The tag appears once something has come near noticing the kaiju, not from the first step in the lair.

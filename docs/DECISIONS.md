@@ -1469,3 +1469,13 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Not taken:** cores that shrug off fewer blows in one against one (they crack twice on the way now, and more damage would end the round too soon), sprint without a button on a tablet (the owner asked for the button, and two things on one stick go wrong), and an album of what somebody has met in one visit (worth little if it is empty again tomorrow).
 - **Already so:** the climber's camera is `13` studs from them. The critic had seen a picture from a free camera.
 - **For the owner:** a second city run by the computer in one against one, about a week's work, and saved progress, which both of the last two critics call the biggest thing missing.
+
+## 2026-12-28 — The winner behind the results
+
+- **Basis:** the sixth critic's last point: "The round ends on text over a dark lobby." Expert opinion, **n = 0 players**.
+- **Decision:** whoever won is behind the results card, `2.4` seconds of them alone and then with the camera drawn back (`WinnerScene`). These are each device's own copies, made in the last `0.8` seconds of the finale, because the server clears the round and sends everybody to the lobby as before. Nothing about the round, the timer or the lobby has changed.
+- **Decision, which picture:** a kaiju that won, in the ruin and with a roar; commanders in front of the one they brought down; commanders in front of the core that held, if time ran out; and a beaten kaiju by itself if no commander was there.
+- **Decision, it gets out of the way:** walking for `0.3` seconds, or any button on the card, ends it. Reduced effects has no moving camera and no wait before the card.
+- **Decision, how it finds its place:** of sixteen ways round and up to three distances, the one with level dry ground, nothing in front of the camera and the kaiju's head and body in view. If there is none, or a body cannot be copied, the results come over the lobby as they used to.
+- **Fewer lines of news:** SPOTTED and LOST SIGHT at most every `20` seconds, provisional. The rest of the critic's "about ninety lines" was left: they are ranked already, one shows at a time, and most of them teach something once.
+- **Hypothesis, and how to tell:** more players press PLAY AGAIN than before. Measure: rounds in a row in one visit, from the analytics that are there. Provisional.
