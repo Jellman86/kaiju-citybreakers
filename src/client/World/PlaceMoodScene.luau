@@ -24,7 +24,14 @@ type Wisp = {
 }
 type Stone = { parts: { BasePart }, angle: number, radius: number, height: number, spin: number }
 type Watcher = { eyes: { BasePart }, at: Vector3, closesAt: number, opensAt: number }
-type Gaze = { from: Attachment, to: Attachment, beam: Beam, light: SpotLight, looksAt: Vector3 }
+type Gaze = {
+	from: Attachment,
+	to: Attachment,
+	beam: Beam,
+	light: SpotLight,
+	looksAt: Vector3,
+	strength: number,
+}
 
 local PlaceMoodScene = {}
 PlaceMoodScene.__index = PlaceMoodScene
@@ -425,6 +432,7 @@ function PlaceMoodScene:_makeGaze(holder: Part)
 		beam = shaftBeam(from, to, 5, 30, color, holder),
 		light = light,
 		looksAt = Vector3.new(0, 0, at.Z * 0.4),
+		strength = 0,
 	}
 end
 
@@ -547,7 +555,10 @@ function PlaceMoodScene:_stepGaze(now: number, dt: number, visitor: Vector3?)
 	gaze.looksAt = gaze.looksAt:Lerp(goal, 1 - math.exp(-dt * GAZE_TURN))
 	gaze.to.Position = gaze.looksAt
 	gaze.from.CFrame = CFrame.lookAt(from, gaze.looksAt)
-	gaze.beam.Transparency = NumberSequence.new(1 - strength, 1 - strength * 0.12)
+	if gaze.strength ~= strength then
+		gaze.strength = strength
+		gaze.beam.Transparency = NumberSequence.new(1 - strength, 1 - strength * 0.12)
+	end
 end
 
 function PlaceMoodScene:_stepWatchers(now: number, eye: Vector3, visitor: Vector3?)
