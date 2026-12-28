@@ -445,12 +445,23 @@ function LivingWorldService:_placeSpawns(world: Instance, plan: WorldPlan.Plan)
 end
 
 -- Puts the kaiju's starting point in its own lair, turned towards a city that is in
--- the round, so the way out it is looking at is one worth taking.
-function LivingWorldService:PlaceKaijuSpawn(lairId: string, cityIds: { string })
+-- the round, so the way out it is looking at is one worth taking. Somebody new starts nearer
+-- the way out that has a town behind it, as that is all they can do yet. Returns the place.
+function LivingWorldService:PlaceKaijuSpawn(
+	lairId: string,
+	cityIds: { string },
+	isNew: boolean
+): Vector3?
 	local world = workspace:FindFirstChild(Config.Prototype.WorldName)
 	local spawn = world and world:FindFirstChild("KaijuSpawn")
 	if not spawn or not spawn:IsA("BasePart") then
-		return
+		return nil
+	end
+	if isNew then
+		local at, ahead = WorldPlan.NewKaijuSpawn(lairId)
+		at = Vector3.new(at.X, groundAt(at) + spawn.Size.Y / 2, at.Z)
+		spawn.CFrame = CFrame.lookAt(at, at + ahead)
+		return at
 	end
 	local from = WorldPlan.KaijuSpawn(lairId).Position
 	from = Vector3.new(from.X, groundAt(from) + spawn.Size.Y / 2, from.Z)
@@ -462,6 +473,7 @@ function LivingWorldService:PlaceKaijuSpawn(lairId: string, cityIds: { string })
 		end
 	end
 	spawn.CFrame = CFrame.lookAt(from, from + ahead)
+	return from
 end
 
 function LivingWorldService:_buildBridges(world: Instance, plan: WorldPlan.Plan)

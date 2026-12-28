@@ -75,6 +75,27 @@ test("they come up where they can be seen, on the kaiju's side and on nobody's t
 	end
 end)
 
+test("somebody new has something to shoot at within the first half minute", function()
+	local greeting = EarlyRaid.Greeting
+	assert(greeting.after <= 25 and greeting.anyway <= 35 and greeting.count == 3)
+	assert(EarlyRaid.GreetsWhen(greeting.after - 1, true) == "Wait")
+	assert(EarlyRaid.GreetsWhen(greeting.after, true) == "Now")
+	assert(EarlyRaid.GreetsWhen(greeting.after, false) == "Wait", "a factory is being taken")
+	assert(EarlyRaid.GreetsWhen(greeting.anyway, false) == "Now")
+	assert(EarlyRaid.GreetsWhen(200, true) == "Missed", "whoever joins late does without")
+	assert(greeting.anyway < FIRST.after - 20, "and is done before the others come")
+end)
+
+test("those come up nearer", function()
+	local streets, me = grid("Home", 0), Vector3.new(20, 0, 10)
+	local places = EarlyRaid.Places(streets, "Home", me, Vector3.new(3000, 0, 0), 3, true)
+	assert(#places == 3)
+	for _, place in places do
+		local far = (place - me).Magnitude
+		assert(far > 40 and far < 160, far)
+	end
+end)
+
 test("a city with no street in reach gets none", function()
 	local places = EarlyRaid.Places(
 		grid("Home", 0),

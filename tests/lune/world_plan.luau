@@ -304,5 +304,35 @@ test("two guns stand in front of every power station, off the road", function()
 	end
 end)
 
+test("somebody new to the kaiju wakes on the quickest way to a town", function()
+	local AT_MOST = { StormPeak = 1100, Quarry = 1250, Rift = 1800, GreatCrater = 1050 }
+	for id, lair in WorldPlan.Lairs do
+		local ways = WorldPlan.WaysOut(lair)
+		assert(#ways == #WorldPlan.CitiesOf(lair.region), `{id}: {#ways} ways out`)
+		local at, ahead = WorldPlan.NewKaijuSpawn(id)
+		local way = WorldPlan.QuickestWayOut(lair, at, ahead)
+		assert(
+			way and ahead:Dot(((way.gap - at) * Vector3.new(1, 0, 1)).Unit) > 0.98,
+			`{id}: it looks somewhere else`
+		)
+		local walk = flat(way.gap, at) + way.onward
+		assert(walk < AT_MOST[id], `{id}: {walk}`)
+		for _, other in ways do
+			assert(
+				flat(other.gap, lair.center) + other.onward > walk,
+				`{id}: there is a shorter way`
+			)
+		end
+		-- Still in the lair, on its level floor, and so is the way ahead.
+		assert(WorldPlan.LairAt(at) == lair and flat(at, lair.center) < lair.floorRadius, id)
+		local ground = WorldPlan.BaseHeight(at.X, at.Z)
+		for _, reach in { -40, 40, 80 } do
+			local step = at + ahead * reach
+			local height = WorldPlan.BaseHeight(step.X, step.Z)
+			assert(math.abs(height - ground) < 6, `{id}: {height} at {reach}`)
+		end
+	end
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

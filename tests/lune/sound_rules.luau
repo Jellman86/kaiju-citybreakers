@@ -483,8 +483,10 @@ end)
 test("a grown kaiju sounds bigger", function()
 	same(Rules.PitchOf(1), 1)
 	local last = 1
+	-- As KaijuForm has them, with what they all stand taller put on top.
+	same(Rules.SizeOf(1.65, 1.65), 1)
 	for _, size in { 1.06, 1.12, 1.2 } do
-		local pitch = Rules.PitchOf(size)
+		local pitch = Rules.PitchOf(Rules.SizeOf(size * 1.65, 1.65))
 		assert(pitch < last and pitch > 0.7)
 		last = pitch
 	end
@@ -502,6 +504,84 @@ test("blows on a core build up, and start again after a pause", function()
 	end
 	same(row.step, Rules.RowMost)
 	same(Rules.NextInRow(row, 7 + Rules.RowSeconds + 0.1).step, 1)
+end)
+
+-- Room for a big moment -------------------------------------------------------------------
+
+test("only what is small makes way, and all of it comes back", function()
+	for rank = 1, 4 do
+		same(Rules.Under(rank, 0), 1)
+	end
+	assert(Rules.Under(1, 1) < Rules.Under(2, 1) and Rules.Under(2, 1) < 0.7)
+	same(Rules.Under(3, 1), 1)
+	same(Rules.Under(4, 1), 1)
+	assert(Rules.Under(2, 0.5) > Rules.Under(2, 1) and Rules.Under(2, 0.5) < 1)
+end)
+
+test("what makes others give way can never give way itself", function()
+	for name, moment in Rules.Big do
+		assert(Sfx.Definitions[name], `there is no {name}`)
+		same(Sfx.Ranks[name], 4, name)
+		assert(moment.room > 0 and moment.room <= 4, name)
+		-- Something heard every second would keep the rest down for good.
+		assert(Sfx.Definitions[name].gap > 0)
+	end
+end)
+
+test("the same sound is never quite as loud, and never louder than it was mixed", function()
+	same(Rules.Vary(3, true, 0), 1)
+	assert(Rules.Vary(3, true, 1) >= 0.75 and Rules.Vary(1, true, 0.5) < 1)
+	same(Rules.Vary(4, true, 1), 1)
+	same(Rules.Vary(3, false, 1), 1)
+end)
+
+test("another recording each time, and each of them in turn", function()
+	same(Rules.NextClip(1, 1, 0.9), 1)
+	for count = 2, 4 do
+		local seen, last = {} :: { [number]: boolean }, nil :: number?
+		for step = 0, 60 do
+			local clip = Rules.NextClip(count, last, (step * 0.37) % 1)
+			assert(clip >= 1 and clip <= count and clip ~= last, `{clip} after {last or 0}`)
+			seen[clip] = true
+			last = clip
+		end
+		same(#seen, count)
+	end
+	assert(Rules.NextClip(3, nil, 1) == 3 and Rules.NextClip(3, 3, 1) <= 2)
+end)
+
+-- A loudspeaker the size of a coin plays next to nothing below 300 Hz or so. Recordings of
+-- blows have most of what is higher up in them when they are not slowed below half.
+test("what the kaiju does can be made out without any bass", function()
+	for _, name in
+		{ "Footstep", "SmashHit", "SmashFinish", "Slam", "Land", "TimberLand", "Collapse" }
+	do
+		local isClear = false
+		for index, layer in Sfx.Definitions[name].layers do
+			isClear = isClear or index <= 3 and layer.speed.Min >= 0.46 and layer.volume >= 0.5
+		end
+		assert(isClear, name)
+	end
+end)
+
+test("each warning is its own, and the personal one is over quickly", function()
+	local shapes = {} :: { [string]: string }
+	for _, name in
+		{ "Alarm", "Danger", "BadNews", "CoreCritical", "LastStand", "LastMinute", "ClockTick" }
+	do
+		local parts = {}
+		for _, layer in Sfx.Definitions[name].layers do
+			local source = layer.assets[1]
+			local asset = if type(source) == "table" then source.asset else source
+			table.insert(parts, `{asset}@{layer.speed.Min}+{layer.delay or 0}`)
+		end
+		local shape = table.concat(parts, " ")
+		assert(not shapes[shape], `{name} is {shapes[shape]}`)
+		shapes[shape] = name
+	end
+	for _, layer in Sfx.Definitions.Danger.layers do
+		assert((layer.delay or 0) + layer.length <= 1, "it would be over first")
+	end
 end)
 
 -- How loud ------------------------------------------------------------------------------
@@ -610,7 +690,8 @@ local function loudness(name: string): number
 end
 
 test("what a player does is above what threatens them, and that above the rest", function()
-	local OWN = { "SmashHit", "SmashFinish", "Slam", "Quake", "CoreHit", "Thunder" }
+	local OWN =
+		{ "SmashHit", "SmashFinish", "Slam", "Quake", "CoreHit", "Thunder", "RamHit", "KaijuDown" }
 	local THREATS = { "HeavyCannon", "AutoCannon", "Cannon", "Rocket", "BigExplosion", "Flak" }
 	local REST = { "SmallCollapse", "Crunch", "Bump", "Splash", "WorksClank", "Wings", "Bullet" }
 	local function ends(names: { string }): (number, number)
@@ -660,6 +741,9 @@ test("the big moments have something low in them, and three layers", function()
 			"Collapse",
 			"CoreDestroyed",
 			"Evolve",
+			"TimberLand",
+			"RamHit",
+			"KaijuDown",
 		}
 	do
 		local layers = Sfx.Definitions[name].layers

@@ -1125,7 +1125,7 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, who is new.** Whoever has not been to the end of a round on this server (`HasPlayedRound`) and has not switched the card off. Everybody else keeps the order they had.
 - **Decision, a commander.** Factory, tank and guns, the first young, a treasure, then the wild places and supply crates. The treasure comes `8` seconds or more after the young arrived, once none are left; at `78` seconds with three guns if no young come ahead, as with a person for a kaiju; and at `110` seconds whatever is unfinished. The rest follows when a treasure has gone, or after `100` seconds, `150` for whoever is within `500` studs of one.
 - **Decision, the quiet minute.** For `60` seconds one card, one marker with a name and no line across the screen. The kaiju close to the city, or evolved, ends it.
-- **Decision, a kaiju.** Its buttons until the first evolution, then a treasure, then the rest. Small goals start `25` seconds after that evolution.
+- **Decision, a kaiju.** Its buttons until the first evolution, then a treasure, then the rest. There are no small goals in a first round (see the next entry).
 - **Decision, for everybody.** The goals to send a scout and to fly to a roof are gone. With the kaiju within `1,250` studs of the core (`900` while it is young) the card sends nobody to a treasure or a wild place, unless a treasure is within `300`.
 - **Checked:** Lune tests of the order, second by second. Not yet seen in Studio.
 - **Hypothesis:** new players do more of what the card says when it says less. Measure: of new commanders, how many have the factory by `0:50`, three guns by `1:30` and go for a treasure in their first round, and whether they come back for a second. If fewer than half go for the treasure, look at the way there before the timing. If anybody asks "what now?" in the first minute, it is too quiet: bring `QuietSeconds` down to `40`.
@@ -1182,6 +1182,29 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** children tell somebody about it afterwards ("they sent everything at me"). Measure: ask what the best moment of the round was. If fewer than two in five name the last city, the waves are too thin or come one at a time: `WaveSeconds` to `6`.
 - **Hypothesis:** it is a thrill and not a punishment. Measure: how often a lone kaiju loses in the last city in its first round. Over one in four: the third wave goes.
 - **Hypothesis:** the waves are seen coming. Measure: whether they turn towards the marker. If they walk on to the city without looking, it needs a sound from that side.
+## 2026-12-28 — LAST STAND with one city, and a flare
+
+- **Basis:** a critic's reading: one against one and one commander against the computer never had a finale, and for ten seconds nothing visible happened. A simulation. **n = 0 people**, built on commit `b18225e`. This replaces "a round that had one city from the start has none" above. Every number is provisional.
+- **Decision, when.** `7` seconds after the shield is down, because that has news and an alarm of its own. In Total Destruction, once `35%` of the city is left. Still once a round and with at least `75` seconds left.
+- **Decision, what comes.** A tank and an aircraft, and a tank `10` seconds later. No guns are put up again and the airbase keeps its usual pace: with both, the simulation moved 13 to 18 points towards the commander.
+- **Decision, the computer's kaiju** turns on the tanks that come to the rescue for `10` seconds, so that its commander has time to breathe, and gets `15%` of its health back to make up for it.
+- **Decision, to be seen.** A red flare where each wave sets out. The first wave starts `150` to `300` studs from the kaiju if something hides it from its eyes and from a camera behind it, and else from a road `330` to `520` studs away. The server does not know where the camera really is. The camera is never moved.
+- **On paper** (`tools/balance/last_stand.luau`, `1440` rounds each way with one commander and `480` otherwise). The lure is a rough guess in it (`FightsRescuers`), and it knows nothing of the nearer start.
+
+| Who wins (the kaiju's share) | Without | With |
+| --- | --- | --- |
+| One against one | 60% | 55% |
+| One commander against the computer, level -1 | 40% | 36% |
+| One commander against the computer, level 1 | 64% | 63% |
+| One commander against the computer, level 3 | 85% | 85% |
+| One against two | 54% | 43% |
+| One against four | 60% | 47% |
+
+- **One against two and one against four** now move 11 and 13 points towards the commanders. Their waves have not changed since the section above, so that comes from what else changed in the game since. For the balance lab.
+- **Checked:** Lune tests of the rules and of the service. Not yet seen in Studio.
+- **Hypothesis:** a lone commander feels rescued. Measure: whether they say or do something about the units that come (follow them, point at them). If not, `LureSeconds` to `15`.
+- **Hypothesis:** the kaiju's player sees the first wave within five seconds. Measure: whether they turn towards the flare. If not, it goes up higher and hangs longer.
+
 ## 2026-12-28 — A finish worth shouting about
 
 - **Basis:** a critic's read of the game: the last minute is flat, nobody is told who finished it, and nobody is the champion of a run. Nobody has played any of this yet: n = 0. Every number is provisional.
@@ -1193,6 +1216,17 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, a run of four:** warm-up, one surprise, double, THE BIG ONE. Hypothesis: a visit is shorter than five rounds, so most people left before the best one. To tell: how many of those who start a run are still there for its last round, against version 36.
 - **Decision, a champion:** whoever won most of a run in which players met each other. Rounds somebody walked out of do not count, two against the computer have none, and level at the top is a draw. Hypothesis: a title that can be lost brings two players into the next run. To tell: how often a run between two is followed by the first round of another.
 - **Decision, the wait after a knock-out:** always 15 seconds for the only commander. Hypothesis: 30 seconds of watching the city fall alone is when they leave. To tell: whether lone commanders still leave while they are down.
+## 2026-12-28 — What the big moments sound and feel like
+
+- **Basis:** reading the code, and tests of its rules. **Nobody has listened to it or held a controller with it yet: n = 0.** Every loudness, pitch, length and pattern is provisional.
+- **Found:** every kaiju's sounds were at the lowest pitch from the start, as its body's own size was counted in. One footstep in three was dropped by the limit on how many may sound at once. About 22 calls shared one siren that rests for five seconds, so `GRABBED!` could be silent.
+- **Decision, room for what is big** (`SoundRules.Big`): under it, small sounds and loops step back for up to a few seconds. Nothing is cut off, and there are still at most 24 at once.
+- **Decision, the siren is for cities.** Danger to the player, bad news, a critical core, the last minute and the last stand have sounds of their own, all made of recordings already in the asset register.
+- **Decision, rumble** (`RumbleRules`): a pattern for each kind of blow, one at a time, and the bigger one wins. Small ones may take `30%` of the time in the long run. Reduced effects turns rumble and camera shake off altogether, as before.
+- **Hypothesis:** players know what has happened without looking. Measure: play `Danger`, `Alarm`, `BadNews` and `CoreCritical` to five players after a few rounds and ask what each is. If fewer than three get one right, it changes.
+- **Hypothesis:** the kaiju feels enormous on a TV and is still clear on an iPad. Measure: the same round on both, and ask what was hard to hear. If steps are missed on the iPad, their middle layer goes up before the low one.
+- **Hypothesis:** nobody turns the rumble off. Measure: ask after ten minutes on a controller. If it tires anybody, `SmallShare` goes to `0.2` first.
+
 ## 2026-12-28 — Commanders together against the computer, and a first round as the kaiju
 
 - **Basis:** `tools/balance/`, not people. **n = 0 people**, on commit `05070fd`. 400 rounds for each figure, so five points between two of them can be chance. Weak, average and good are `0.25`, `0.42` and `0.6` of one to a player.
@@ -1292,3 +1326,28 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **The clock** decides 2% of these rounds at most.
 - **Still outside 35 to 65%:** one against one, and a lone kaiju. The second is easier in a Core Attack still (89% in a third round), and gets harder with every round it wins.
 - **How to tell in play:** seconds from the first blow on a city to its fall. The lab says about `200` with one city and `80` to `100` with more. If it is half as long again, the reach above is wrong and the kaiju needs more help against three and four.
+
+## 2026-12-28 — Sooner to the first shot and the first smash
+
+- **Basis:** a newcomer's round followed second by second on an iPad, and a second critic: a commander's first minute is errands, and a kaiju walks 20 to 40 seconds before it breaks anything. Every number is provisional.
+- **Decision, young.** Three come for a new commander at `20` seconds once the factory is theirs, at `35` whatever happens, `60` studs or more away (`EarlyRaid.Greeting`). Each has `12` health, two hits, `0.7` of the pace and `0.4` of the bite, and leaves a commander half their health. Only against the computer's kaiju. The later waves stay as they were, and the treasure now waits for three guns or `110` seconds.
+- **Found on the way:** a kaiju woke facing any city of the round, while its lair only opens towards cities and the towns lie between them. The way to a town was `1,105` to `1,900` studs, and up to `800` longer through the wrong gap.
+- **Decision, the walk.** Somebody new faces the gap with the shortest way to a town and starts `90` studs short of the edge of the lair's floor. That leaves about `985` studs on The Moon, `1,040` from Storm Peak, `1,180` from the quarry and `1,740` in The Deep. None is under `900`: that takes a town moved, which is the map's designer's to decide.
+- **Decision, errands.** No wild place wakes while a treasure is open, until `120` seconds. This also takes the first `85` seconds of wild places from the computer's kaiju.
+- **Decision, words on the dial.** Not NEXT FORM IN 52: when the time is up the kaiju still has to eat, and only then does all of it count.
+- **Checked:** Lune tests of the rules, the distances and the ground at the new starting points. Not yet seen in Studio.
+- **Hypothesis:** new players act sooner. Measure: seconds to a commander's first hit (under `40` in most first rounds) and to a kaiju's first broken building (under `30`, The Deep apart). If new commanders leave the factory to chase the young, let them come only once it is taken.
+
+## 2026-12-28 — One more round
+
+- **Basis:** a second critic's read (`7.5` of 10). Nobody has played it yet: n = 0. Every number is provisional.
+- **Decision, the next round is the default (`GoOn`):** whoever played to the end and has pressed nothing by nought is in the next round on the side they had, in the way PLAY AGAIN does it. The server decides and marks it on the player, so the clock can say NEXT ROUND. If the other of two pressed SWAP SIDES, they change places. The device sends anybody who touches nothing for `85` seconds to the lobby. The server looks as well: without one request or step in a whole round, nobody is taken along.
+- **Hypothesis:** more people play a second round. To tell: the share of players in a round who are in the next one, and how many of those leave in its first minute, who did not want it.
+- **Decision, a named promise:** the server draws the surprise of the next SURPRISE ROUND while the results are up, by the usual rules (never one of the last round), and the round gets that one. It has to fit every map somebody has voted for, and is drawn again as soon as it does not. Going in and out of the line does not draw another. DOUBLE TWIST and THE BIG ONE keep their own names.
+- **Hypothesis:** a name brings more people back than `SURPRISE ROUND`. To tell: the share that goes on after a warm-up, against version 36.
+- **Decision, the last heart (`RoundService.HoldWin`):** the win is decided when the heart comes out of the last core, and the round ends when it lands. It is thrown by itself after `3.5` seconds, and after `8` the server ends the round whatever has happened. Until then nothing hurts the kaiju, the clock does not end it, and the core stands and cannot be broken or mended by anything else. A kaiju that leaves has won as well. The same for the computer's.
+- **Hypothesis:** the throw is remembered. Measure: ask what the last thing was that happened. If fewer than half say the heart, the core falls at once again.
+- **Decision, a record for the server (`FlightBook`):** the server measures every flight and keeps the longest, with the name. Under `100` metres is no record. A flight after a crash is moved by the player's own device, so no more than `600` metres of it is believed. A round of MEGA FLING or LOW GRAVITY counts like any other.
+- **Hypothesis:** being knocked out hurts less with something to beat. Measure: whether anybody says the number out loud.
+- **Decision, words after a loss:** without a commander in the round the headline is THE CITIES HELD! Two titles that sound like winning have another name in a lost round: UNSTOPPABLE is DOMINO MASTER, and CITY CRUSHER is ONE BITE SHORT. The computer still gets easier after a loss, and that is not said. That it fights back after a win still is.
+- **Hypothesis:** at twelve, being told that it will be easier feels like being let win. To tell: ask, after a lost round against the computer, whether the next one will be easier, and whether they mind.

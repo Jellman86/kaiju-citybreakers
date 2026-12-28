@@ -411,12 +411,21 @@ function RampageService:_note(event: ChallengeRules.Event)
 	end
 end
 
+local function isTown(cityId: any): boolean
+	return type(cityId) == "string" and string.sub(cityId, 1, 4) == "Town"
+end
+
+local function isInCity(at: Vector3): boolean
+	local here = WorldPlan.CityAt(at)
+	return here ~= nil and not isTown(here.cityId)
+end
+
 -- Somebody who has never been to the end of a round here (FirstRound).
 function RampageService:_isNewcomer(player: Player): boolean
 	return not self._links.roundService:HasPlayed(player)
 end
 
-function RampageService:_moment(player: Player): ChallengeRules.Moment
+function RampageService:_moment(player: Player, at: Vector3): ChallengeRules.Moment
 	local elapsed, left = self._links.roundService:GetActiveSeconds()
 	local cores = self._links.cityCoreService
 	local weakest: number? = nil
@@ -436,15 +445,12 @@ function RampageService:_moment(player: Player): ChallengeRules.Moment
 			RULES,
 			self._links.economyService:GetEvolutionLevel(),
 			self._used,
-			elapsed,
-			self:_isNewcomer(player)
+			elapsed
 		),
+		inCity = isInCity(at),
+		isFirstRound = self:_isNewcomer(player),
 		weakestCore = weakest,
 	}
-end
-
-local function isTown(cityId: any): boolean
-	return type(cityId) == "string" and string.sub(cityId, 1, 4) == "Town"
 end
 
 -- What there is to do from where the kaiju stands.
@@ -465,7 +471,7 @@ function RampageService:_look(character: Model, at: Vector3): ChallengeRules.Fie
 		fliers = 0,
 		tanks = 0,
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else 1,
-		inCity = here ~= nil and not isTown(here.cityId),
+		inCity = isInCity(at),
 	}
 	for _, street in WorldPlan.Get().streets do
 		if
@@ -565,12 +571,7 @@ function RampageService:_guideGoals(player: Player, character: Model, at: Vector
 	if not challenge and os.clock() < self._nextGoalAt then
 		return
 	end
-	local moment = self:_moment(player)
-	if not moment.hasLearnt and self:_isNewcomer(player) then
-		-- And then not in the same moment: there is the evolution itself to look at.
-		self._nextGoalAt = os.clock() + RULES.PauseSeconds
-		return
-	end
+	local moment = self:_moment(player, at)
 	if challenge then
 		if ChallengeRules.IsCalledOff(RULES, moment) then
 			self:_end("", 0)

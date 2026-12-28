@@ -13,11 +13,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **The kaiju gets used to mines.** Once they have cost it a fifth of its health in a round, the rest only trip it for half a second and pay nothing.
 - **A kaiju that people play is tougher the more commanders it faces:** a fifth more health against two or three, a third more against four. Three and four commanders now get a little help from their cities too.
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has all of its health there.
+- **Every blow has its own feel in the hands.** On a controller a smash, a double smash, a slam, a throw, a roar, a mine, a ram, being grabbed, being flung and being hit are all told apart, and phones get the big ones. Small knocks share out their time, so a siege is no buzz.
+- **You hear and feel being hit,** on foot, in a vehicle, at a gun or as the kaiju, and more so when it was bad.
+- **Moments that had no sound have one:** a gun going up, a bought vehicle being ready, a kaiju starting to heal, the swing of its arm, a treasure won, a goal reached, and a kaiju going down for good.
+- **The last ten seconds tick louder and louder,** and the last three are higher.
+- **Kinder words after a loss:** a kaiju that loses to cities nobody commands reads THE CITIES HELD!, a title like UNSTOPPABLE turns into DOMINO MASTER, and nobody is told any more that the next round will be easier.
+- **A flight to beat:** under YOU FLEW 315m! it says "SERVER BEST: 402m, NAME", or "NEW SERVER BEST!", for ram crashes and knock-outs. It lasts as long as the server does, and somebody who has left keeps their record.
+- **The last heart decides the round when it lands:** the kaiju tears it out of the last core, holds it, throws it, it bursts, and then the city falls. From the moment it is out nobody can take the win away, and the round is over at most 8 seconds later.
+- **The next surprise has a name:** the results and the lobby card say "NEXT: NIGHT RAID" with its picture, and the next surprise round really has it. If the map changes to one where it does not exist, another is drawn and named.
+- **The next round is the default:** whoever played and presses nothing on the results goes straight into the next round on the same side. LOBBY and CHANGE MAP are how to stay out. The clock says NEXT ROUND, and somebody who did nothing for a whole round goes back to the lobby.
+- **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has the same health there as in any other round.
 - **Two, three or four against the computer's kaiju is a fight.** It can take more the more of you there are, does not dawdle when it has several cities to break, and gets tougher or easier as you win or lose together.
 - **Your first round alone as the kaiju is a little easier.** The computer's guns hit less hard in it, and harder again with every round you win.
 - **The second city is ready for you.** Alone as the kaiju, the first city to fall is a warning: guns in the others are better at once, and one more unit is waiting.
 - **Nobody is out for longer than 25 seconds.** It was 30 for a commander who had been beaten four times.
-- **LAST STAND!** When only one city is left, everything there is comes out to meet the kaiju: its wrecked guns are up again, free tanks and aircraft set out in waves, and its airbase hardly lets them land. A siren and a stamp say so to both sides, and a marker shows the kaiju where they come from. For as long as it lasts, everything the kaiju smashes counts double for its chain and its big attacks come back much sooner. It works against people, the computer's cities and the computer's kaiju, in both modes, but only if another city has fallen first.
+- **LAST STAND!** When only one city is left, everything there is comes out to meet the kaiju: its wrecked guns are up again, free tanks and aircraft set out in waves, and its airbase hardly lets them land. A siren and a stamp say so to both sides, and a marker shows the kaiju where they come from. For as long as it lasts, everything the kaiju smashes counts double for its chain and its big attacks come back much sooner. It works against people, the computer's cities and the computer's kaiju, in both modes.
+- **LAST STAND! with only one city too.** One against one, and one commander against the computer, now have their finale: seven seconds after the shield is down, or in Total Destruction once a third of the city is left, free units come to the commander's rescue. The computer's kaiju turns on the tanks among them for a while.
+- **You can see where they come from.** A red flare goes up where each wave of a last stand sets out, dust flies under those who have just started, and the first wave starts much nearer to the kaiju wherever a building or a hill hides it. Reduced effects leaves out the flare and the dust.
 - **The only commander in a round is always back after 15 seconds,** however often the kaiju knocks them out. With two or more it still grows to 25.
 - **A run between players has a champion:** "CHAMPION: JOE, 3-1" on the results of its last round, or "IT'S A DRAW!", and a star at the champion's name until the next run ends.
 - **A run is four rounds instead of five:** a warm-up, one surprise, the DOUBLE TWIST and THE BIG ONE, so that more visits get to see the finale.
@@ -146,6 +158,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **A kaiju is heard at every step.** One footstep in three was silent when it ran or walked in the open.
+- **A kaiju's sounds get deeper as it grows.** All of them were as deep as they could be from the start, so growing changed nothing.
+- **A warning about you is no longer lost behind a siren.** Being grabbed, locked on to or called out used the city's siren, which stays quiet for five seconds after it has been heard. Sirens are for cities now, and there are other sounds for danger to you, bad news, a critical core, the last minute and LAST STAND!
+- Small sounds step back for a moment when something big happens, and no recording is heard twice in a row where there is another. A ram, a mine and a gun blowing up no longer sound like any other explosion.
 - **One stamp at a time across the screen.** LAST MINUTE! or a round's surprise could be drawn right over LAST STAND!, and LAST MINUTE! came and went unseen behind an evolution or over the choice of a new city. They now wait for each other.
 - Whoever dropped out of a round and came back to the lobby was told how it ended, with a card and a win or a loss in the run, as if they had played it. Now only if they take a city again.
 - **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.
@@ -321,7 +337,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
-- **A calmer first round.** Somebody new gets one thing after another. A commander has the factory, a tank and guns, the first of the kaiju's young, then a treasure, and only after that the wild places and supply crates. In their first minute there is one goal card, one marker with a name and no line across the screen, unless the kaiju is upon them. A new kaiju learns its buttons, evolves, and then hears about treasures and small goals.
+- **Something to shoot at in the first half minute.** Against the computer's kaiju, three small, slow young come for a commander in their first round. They cannot finish anybody off.
+- **A new kaiju is sooner at its first town.** It wakes facing the shortest way to one and nearer to the way out, and the card says how to sprint.
+- **The kaiju's own player sees it wake,** from in front, for up to three seconds. Any press skips it.
+- **ALL OR NOTHING!** In the last minute the kaiju's card sends nobody off to heal.
+- **Buttons when they are needed.** In a first round ROAR and PACK appear when there is a use for them, and TAUNT comes in the second.
+- **One far errand at a time.** A wild place wakes once the treasures are gone, or after two minutes.
+- **Small goals leave a fight alone.** None starts while the kaiju is in a city, nor in a first round.
+- The evolution dial says HUNGRY IN 52 and not RESTING 52, and the build tray names its guns, except on phones.
+- **A calmer first round.** Somebody new gets one thing after another. A commander has the factory, a tank and guns, the first of the kaiju's young, then a treasure, and only after that the wild places and supply crates. In their first minute there is one goal card, one marker with a name and no line across the screen, unless the kaiju is upon them. A new kaiju learns its buttons, evolves, and then hears about treasures.
 - **Fewer errands for everybody.** The goals FIND THE KAIJU and FLY TO A ROOFTOP are gone, and nobody is sent to a treasure or a wild place while the kaiju is on its way to their city.
 - **The goal card and the lines across the screen agree.** A kaiju that can evolve is told to evolve, not to smash a town first, and nobody on the way to a treasure is called back by another line.
 - **Clearer words.** The card names the button that evolves, small goals name the two attacks that are ready, a cable says that it has your leg, and the list of controls stands in the same order on every device.

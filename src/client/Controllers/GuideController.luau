@@ -29,6 +29,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
 local KaijuSprint = require(ReplicatedStorage.Shared.KaijuSprint)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -78,6 +79,9 @@ local REFRESH_SECONDS = 0.25
 local DONE_SECONDS = 1.1
 local DETOUR = 1.6
 local ALARM_MEMORY = 8
+-- Once the young ones have been dealt with, a straggler by a gun further off is no new goal
+-- for this long.
+local YOUNG_REST = 10
 -- The kaiju this near a teammate's core is attacking it.
 local ALLY_REACH = 450
 -- Guns further from the core than this belong to somebody else's city.
@@ -108,6 +112,7 @@ function GuideController.new(
 		_beacon = nil :: Part?,
 		_step = nil :: GuideRules.Step?,
 		_doneUntil = 0,
+		_youngRestUntil = 0,
 		-- Each step gets its tick once a round.
 		_ticked = {} :: { [string]: boolean },
 		_clock = 0,
@@ -318,6 +323,13 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	self._hasDriven = self._hasDriven or mode == "Tank"
 	self._hasClimbed = self._hasClimbed or ClimbRules.IsOn(player.Character)
 	local young, youngDistance = nearestYoung(root.Position, ownGuns)
+	if
+		youngDistance
+		and youngDistance > GuideRules.YoungInSight
+		and os.clock() < self._youngRestUntil
+	then
+		young, youngDistance = nil, nil
+	end
 
 	local report = KaijuIntel.Read()
 	local current = if self._step then self._step.id else nil
@@ -427,7 +439,13 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	-- the kaiju everything is reached through one of those gaps.
 	local wayOut: Vector3? = nil
 	local lair = WorldPlan.LairAt(root.Position)
-	if lair then
+	local isNew = FirstRoundStage.Get() ~= nil
+		and numberOn(player, EconomyContract.PlayerAttribute.EvolutionLevel, 0) == 0
+	if lair and isNew then
+		-- Somebody new is looking for a town, so what counts is the whole of the way there.
+		local way = WorldPlan.QuickestWayOut(lair, root.Position, root.CFrame.LookVector)
+		wayOut = if way then way.gap else nil
+	elseif lair then
 		local middle = lair.center * HORIZONTAL
 		local nearest = math.huge
 		for _, city in plan.cities do
@@ -509,6 +527,7 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 		treasure = treasureFrom(root.Position, true),
 		health = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else nil,
 		isAway = WorldPlan.IsClearOfCities(root.Position, KaijuRest.Margin),
+		isLastMinute = LastMinute.IsOn(),
 		current = if self._step then self._step.id else nil,
 		stage = FirstRoundStage.Get(),
 	}
@@ -629,6 +648,9 @@ function GuideController:_refresh()
 	self._state = state
 	local previous = self._step
 	if previous and previous.id ~= step.id then
+		if previous.id == "young" then
+			self._youngRestUntil = os.clock() + YOUNG_REST
+		end
 		local done = if isKaiju
 			then GuideRules.IsKaijuStepDone(previous.id, state)
 			else GuideRules.IsCommanderStepDone(previous.id, state)
@@ -639,6 +661,7 @@ function GuideController:_refresh()
 		end
 	end
 	self:_show(step)
+	FirstRoundStage.Carded(step.id)
 	player:SetAttribute(GuideRules.StepAttribute, step.id)
 end
 

@@ -43,6 +43,7 @@ local MoonService = require(script.Services.MoonService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
+local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabService = require(script.Services.GrabService)
 local JourneyService = require(script.Services.JourneyService)
@@ -749,8 +750,8 @@ local raidService = RaidService.new(roundService, {
 	isComputers = function()
 		return kaijuService:GetKaijuPlayer() == nil
 	end,
-	send = function(places, player)
-		return broodService:Raid(places, player)
+	send = function(places, player, isGreeting)
+		return broodService:Raid(places, player, isGreeting)
 	end,
 })
 -- When one city is left, everything there is comes out to meet the kaiju.
@@ -762,6 +763,9 @@ local lastStandService = LastStandService.new({
 	combatService = combatService,
 	getKaijuPlayer = function()
 		return kaijuService:GetKaijuPlayer()
+	end,
+	healKaiju = function(share)
+		kaijuService:HealKaiju(share, 0)
 	end,
 })
 -- What the cities do by themselves: against a person's kaiju, and against a lone one.
@@ -1005,12 +1009,13 @@ local function hasParticipants(): boolean
 	return false
 end
 
--- A commander's round opens on the kaiju in its lair (OpeningShotController), which is a
--- long way from their city. Roblox only sends what is near a player unless it is asked.
-local function sendLairAhead()
-	local place = WorldPlan.KaijuSpawn(kaijuService:GetRoundKind().lair).Position
+-- A round opens on the kaiju in its lair (OpeningShotController), which is a long way from
+-- the cities, and from the lobby its own player comes from. Roblox only sends what is near
+-- a player unless it is asked.
+local function sendLairAhead(at: Vector3?)
+	local place = at or WorldPlan.KaijuSpawn(kaijuService:GetRoundKind().lair).Position
 	for _, player in Players:GetPlayers() do
-		if PlayerRole.IsHuman(player) then
+		if PlayerRole.IsHuman(player) or PlayerRole.IsKaiju(player) then
 			task.spawn(function()
 				pcall(function()
 					player:RequestStreamAroundAsync(place, 5)
@@ -1079,16 +1084,19 @@ roundService:SetHooks({
 	onActiveStart = function(isSoloAiCity)
 		-- Asked before characters load: a kaiju who leaves while they do has lost,
 		-- and the computer does not step in.
-		local isComputer = kaijuService:GetKaijuPlayer() == nil
+		local kaijuPlayer = kaijuService:GetKaijuPlayer()
+		local isComputer = kaijuPlayer == nil
+		local wakesAt: Vector3? = nil
 		-- Which kaiju it is can change until now, and with it where it wakes.
 		if Config.World.LivingIsland then
-			worldService:PlaceKaijuSpawn(
+			wakesAt = worldService:PlaceKaijuSpawn(
 				kaijuService:GetRoundKind().lair,
-				cityCoreService:GetActiveCityIds()
+				cityCoreService:GetActiveCityIds(),
+				kaijuPlayer ~= nil and not roundService:HasPlayed(kaijuPlayer)
 			)
 		end
 		-- Again: it may be another kaiju by now, and what was sent is not kept for ever.
-		sendLairAhead()
+		sendLairAhead(wakesAt)
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
 		local function isInPlay(cityId: string): boolean
@@ -1168,8 +1176,8 @@ roundService:SetHooks({
 		if winner ~= "None" and #team > 1 and kaijuService:GetKaijuPlayer() == nil then
 			local won = winner ~= "Kaiju"
 			local after = TeamTuning.After(teamLevel, won)
-			if after ~= teamLevel then
-				soloNotice = SoloTuning.Say(won)
+			if won and after ~= teamLevel then
+				soloNotice = SoloTuning.Harder
 			end
 			for _, player in team do
 				if player.Parent == Players then
@@ -1226,6 +1234,24 @@ roundService:SetHooks({
 		wildService:Clear()
 		treasureService:Clear()
 		helperService:ClearRound()
+	end,
+	onGoOn = function(sides)
+		-- As PLAY AGAIN: their side, the kaiju and the city they had asked for, and no vote.
+		local swapsTo = nil :: GoOn.Side?
+		local ready = PlayerReadiness.GetReady()
+		if #ready == 1 and next(sides, (next(sides))) == nil then
+			local other = ready[1]
+			swapsTo = if kaijuService:IsSwapping(other) then LobbyContract.SideOf(other) else nil
+		end
+		for player, own in sides do
+			local side = GoOn.Side(own, swapsTo)
+			if side == "Kaiju" then
+				player:SetAttribute(LobbyContract.Attribute.City, nil)
+			end
+			kaijuService:SetKaijuOptOut(player, side == "Commander")
+			kaijuService:SetSwap(player, false)
+			PlayerReadiness.SetQueued(player, true)
+		end
 	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
@@ -1466,6 +1492,13 @@ local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
 	VoteService.Forget(player)
 end)
 
+-- Whatever anybody asks for in a battle is a sign that they are there (GoOn).
+for _, remote in remotes:GetChildren() do
+	if remote:IsA("RemoteEvent") and remote ~= playerSettingsRemote and remote ~= watchRemote then
+		remote.OnServerEvent:Connect(PlayerReadiness.NoteAwake)
+	end
+end
+
 playtestService:Start()
 journeyService:Start()
 worldService:Start()
@@ -1556,6 +1589,7 @@ if RunService:IsStudio() then
 		economyService:AwardBioEnergy(kaiju, energy, "Food")
 	end, kaijuRestService)
 	require(script.Tests.StudioTry).Start({
+		cityCoreService = cityCoreService,
 		kaijuService = kaijuService,
 		economyService = economyService,
 		destructionService = destructionService,

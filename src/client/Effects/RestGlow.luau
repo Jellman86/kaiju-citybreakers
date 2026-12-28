@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
+local Rumble = require(script.Parent.Rumble)
+local Sfx = require(script.Parent.Sfx)
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local GREEN = Color3.fromRGB(96, 232, 110)
@@ -15,6 +17,7 @@ local RATE = table.freeze({ Fast = 46, Slow = 12 }) :: { [string]: number }
 local RestGlow = {}
 
 local motes: ParticleEmitter? = nil
+local healing: Model? = nil
 
 local function build(chest: BasePart, scale: number): ParticleEmitter
 	local made = Instance.new("ParticleEmitter")
@@ -42,6 +45,14 @@ end
 function RestGlow.Update(character: Model?)
 	local pace = if character then character:GetAttribute(KaijuRest.Attribute) else nil
 	local chest = if character then character:FindFirstChild("UpperTorso") else nil
+	local heals = if pace == "Fast" then character else nil
+	if heals and heals ~= healing then
+		Sfx.Play("HealStart", heals:GetPivot().Position)
+		if heals == Players.LocalPlayer.Character then
+			Rumble.Play("Heal")
+		end
+	end
+	healing = heals
 	local rate = if type(pace) == "string" then RATE[pace] else nil
 	if not rate or not chest or not chest:IsA("BasePart") then
 		if motes then

@@ -26,6 +26,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local HeartVisual = require(script.Parent.Parent.Effects.HeartVisual)
@@ -482,7 +483,7 @@ function CombatController:_fire()
 	end
 	if weapon.id ~= WeaponContract.Default and weapon.kind ~= "Laser" then
 		self:_pulseCamera(-3, 0.03, 0.16)
-		CameraShake.Add(0.22)
+		CameraShake.Add(0.22, "Shot")
 	end
 end
 
@@ -581,7 +582,8 @@ function CombatController:_taunt(pad: ActionPad.Pad)
 	-- A thumb has enough to do: there it is only a button while nothing else is going on.
 	pad:SetEnabled(
 		"taunt",
-		not isOffTheGround()
+		FirstRoundStage.HasButton("taunt")
+			and not isOffTheGround()
 			and (
 				InputKind.Get() ~= Enum.PreferredInput.Touch
 				or (
@@ -637,6 +639,8 @@ function CombatController:_smash()
 		end
 	end
 	if character then
+		-- The arm is heard at once. What it hits is for the server to say.
+		Sfx.Play("SmashSwing", character:GetPivot().Position)
 		self._poser:Play(character, KaijuPoser.Blow(blow), land)
 	else
 		land()
@@ -728,7 +732,7 @@ function CombatController:_watchThrows(character: Model)
 			self:_endBeam()
 			self._isSlamming, self._isLeaping = false, false
 			self._leap:Throw(character, velocity)
-			CameraShake.Add(0.8)
+			CameraShake.Add(0.8, "Floored")
 			if not self:_isCarrying() then
 				self._poser:Play(character, "Thrown")
 			end
@@ -1309,6 +1313,7 @@ function CombatController:_car()
 	self:_plant(CarryRules.LiftSeconds * 0.8)
 	CarryVisual.Lift(character, kind, frame)
 	self._poser:Play(character, "Grab")
+	CameraShake.Add(0.08, "Grab")
 	self:_lookForCar()
 end
 
@@ -1342,6 +1347,7 @@ function CombatController:_grab(character: Model, thing: GrabTarget.Thing)
 		GrabVisual.Take(thing.position)
 	end
 	self._poser:Play(character, "Grab")
+	CameraShake.Add(0.08, "Grab")
 	self:_lookForCar()
 end
 
@@ -1379,7 +1385,7 @@ function CombatController:_throwCar()
 	})
 	self._poser:Play(character, "Hurl")
 	self:_pulseCamera(7, 0.07, 0.35)
-	CameraShake.Add(0.2)
+	CameraShake.Add(0.2, "Throw")
 end
 
 -- The name and the picture of what the button would take, or has in its hand.
@@ -1479,7 +1485,11 @@ function CombatController:_step(dt: number)
 	end
 	if
 		self._carriedAt
-		and os.clock() - self._carriedAt >= HeartRules.OwnSeconds
+		and os.clock() - self._carriedAt >= (if ReplicatedStorage:GetAttribute(
+				HeartRules.LastAttribute
+			) == true
+			then HeartRules.LastOwnSeconds
+			else HeartRules.OwnSeconds)
 		and HeartVisual.IsHolding(player.Character)
 	then
 		-- The server would throw it straight ahead a moment later.
@@ -1518,7 +1528,12 @@ function CombatController:_drawPad(pad: ActionPad.Pad)
 	-- A touch button counts down. Anywhere else its name goes until it can be used again.
 	local untilRoar = self:_remaining("roar")
 	pad:SetWait("roar", untilRoar)
-	pad:SetEnabled("roar", untilRoar <= 0 or InputKind.Get() == Enum.PreferredInput.Touch)
+	pad:SetEnabled(
+		"roar",
+		FirstRoundStage.HasButton("roar")
+			and (untilRoar <= 0 or InputKind.Get() == Enum.PreferredInput.Touch)
+	)
+	pad:SetEnabled("brood", FirstRoundStage.HasButton("brood"))
 	local held = self:_catchLook()
 	pad:SetLabel("car", if self:_isCarrying() then "THROW" else held.label)
 	pad:SetIcon("car", held.icon)
@@ -1846,14 +1861,14 @@ function CombatController:_landed(result: AbilityResult)
 		end
 		if result.weapon == "Finish" then
 			self:_pulseCamera(11, 0.05, 0.34)
-			CameraShake.Add(if hit then 0.75 else 0.4)
+			CameraShake.Add(if hit then 0.75 else 0.4, if hit then "Finish" else nil)
 		elseif hit then
 			self:_pulseCamera(5, 0.055, 0.2)
-			CameraShake.Add(0.32)
+			CameraShake.Add(0.32, "Smash")
 		end
 	elseif id == "slam" and target then
 		self:_pulseCamera(14, 0.05, 0.42)
-		CameraShake.Add(0.85)
+		CameraShake.Add(0.85, "Slam")
 		CombatVisuals.Slam(player.Character, target)
 	elseif id == "ram" and target and result.effectOrigin then
 		self:_pulseCamera(5, 0.04, 0.2)

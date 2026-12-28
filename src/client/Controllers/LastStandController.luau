@@ -2,12 +2,15 @@
 
 -- LAST STAND! Says to both sides that one city is left and what that means for them, once,
 -- large and with a siren (LastStandRules). The kaiju has a marker on the first of those who
--- are coming, until it can see them for itself. The server does everything else.
+-- are coming, until it can see them for itself. Where each wave sets out a red flare goes up,
+-- and those who have just set out raise dust. The server does everything else.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local Look = require(script.Parent.Parent.Look)
@@ -15,8 +18,12 @@ local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local MarkerRules = require(ReplicatedStorage.Shared.MarkerRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local SignalFlare = require(script.Parent.Parent.Effects.SignalFlare)
 local UiKit = require(script.Parent.Parent.UiKit)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local player = Players.LocalPlayer
 local ATTRIBUTE = LastStandRules.Attribute
@@ -27,6 +34,11 @@ local PHONE_WIDTH = 430
 local SHOWN_SECONDS, LEAVE_SECONDS = 4.5, 0.3
 -- Above the roofs, where the marker of a tank in a street can be seen.
 local MARKER_LIFT = Vector3.new(0, 26, 0)
+
+-- For so long after it has set out each of them stands in a cloud: dust under tracks, and
+-- white from whatever holds it up and on The Moon. Only three or four are that new at any time.
+local DUST_SECONDS, DUST_GAP = 5, 0.5
+local DUST, SPRAY = Color3.fromRGB(196, 174, 142), Color3.fromRGB(232, 238, 246)
 
 local LastStandController = {}
 
@@ -98,10 +110,52 @@ local function build(isKaiju: boolean): Card
 		words(LastStandRules.Say.Kaiju, 122, 40, 22, Face.Body, "Ink", nil, PHONE_WIDTH)
 	else
 		title = words(LastStandRules.Title, 18, 92, 64, Face.Plate, "Plate", C.Yellow)
-		words(LastStandRules.Say.Commander, 118, 40, 22, Face.Body, "Plate", C.White, PHONE_WIDTH)
+		words(
+			if LastStandRules.IsOnlyCity()
+				then LastStandRules.Say.OnlyCity
+				else LastStandRules.Say.Commander,
+			118,
+			40,
+			22,
+			Face.Body,
+			"Plate",
+			C.White,
+			PHONE_WIDTH
+		)
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return { gui = gui, holder = holder, title = title }
+end
+
+local function isCalm(): boolean
+	return player:GetAttribute("ReducedEffects") == true
+end
+
+-- True while there is still anybody to do it for.
+local function raiseDust(): boolean
+	local now = Workspace:GetServerTimeNow()
+	local isAny = false
+	for _, model in CollectionService:GetTagged(VehicleContract.Tag) do
+		local setOut = model:GetAttribute(ATTRIBUTE.SetOut)
+		if not model:IsA("Model") or type(setOut) ~= "number" or now - setOut > DUST_SECONDS then
+			continue
+		end
+		isAny = true
+		local isTank = model:GetAttribute(VehicleContract.Attribute.Archetype)
+			== VehicleContract.Archetype.Tank
+		local at = model:GetPivot().Position
+		DustPool.Burst(CFrame.new(at - Vector3.new(0, 3, 0)), {
+			count = 6,
+			size = 15,
+			speed = if isTank then 16 else 30,
+			lifetime = 1.5,
+			color = if isTank and not WorldPlan.IsMoon(at.X) then DUST else SPRAY,
+			area = Vector3.new(16, 1, 16),
+			spread = 70,
+			opacity = 0.6,
+		})
+	end
+	return isAny
 end
 
 function LastStandController.Start()
@@ -142,7 +196,8 @@ function LastStandController.Start()
 		shown = card
 		player:SetAttribute(PanelState.Stamp, true)
 		Look.Pop(card.title, 1.9, 0.3)
-		Sfx.Play("Alarm")
+		Sfx.Play("LastStand")
+		Rumble.Play("Siren")
 		task.wait(SHOWN_SECONDS)
 		if mine ~= run then
 			return
@@ -176,6 +231,37 @@ function LastStandController.Start()
 		})
 	end
 
+	local isDusty = false
+	local function flare()
+		local from = ReplicatedStorage:GetAttribute(ATTRIBUTE.Flare)
+		local since = age()
+		-- Whoever joins later has missed it.
+		if
+			typeof(from) ~= "Vector3"
+			or not since
+			or since > LastStandRules.NewsSeconds + LastStandRules.WaveSeconds
+			or isCalm()
+		then
+			return
+		end
+		SignalFlare.Launch(from)
+		if isDusty then
+			return
+		end
+		isDusty = true
+		task.spawn(function()
+			-- The vehicle itself may come in a moment after the place it set out from.
+			local lastAt = os.clock()
+			while os.clock() - lastAt < 1.5 and age() and not isCalm() do
+				if raiseDust() then
+					lastAt = os.clock()
+				end
+				task.wait(DUST_GAP)
+			end
+			isDusty = false
+		end)
+	end
+
 	local function look()
 		mark()
 		if age() and not PlayerRole.IsSpectator(player) then
@@ -186,6 +272,7 @@ function LastStandController.Start()
 	end
 	ReplicatedStorage:GetAttributeChangedSignal(ATTRIBUTE.At):Connect(look)
 	ReplicatedStorage:GetAttributeChangedSignal(ATTRIBUTE.Front):Connect(mark)
+	ReplicatedStorage:GetAttributeChangedSignal(ATTRIBUTE.Flare):Connect(flare)
 	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(look)
 	look()
 end

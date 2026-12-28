@@ -194,8 +194,8 @@ function ClimbController:_begin()
 	(self._gui :: ScreenGui).Enabled = true
 	SeatController.Sync()
 	Look.Pop(self._card :: Frame, 1.3)
-	Sfx.Play("Bump")
-	CameraShake.Add(0.35)
+	Sfx.Play("BodyThump", nil, 0.8)
+	CameraShake.Add(0.35, "Grab")
 	self._pad = ActionPad.Open("Climbing", ActionPad.Priority.Held, {
 		{
 			id = "climbLetGo",

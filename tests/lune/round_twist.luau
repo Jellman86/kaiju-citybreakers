@@ -111,6 +111,23 @@ test("no twist twice running, and all of them before one comes back", function()
 	end
 end)
 
+test("a promise fits every map the round may be on, and is no recent one", function()
+	for seed = 1, 60 do
+		local pick = dice(seed)
+		for _, last in { "gold", "pack", "headstart" } do
+			local twists = draw({ map = "island", also = MAPS, last = { last }, pick = pick })
+			assert(#twists == 1 and twists[1].id ~= last, last)
+			assert(Twists.FitsAll(twists[1], MAPS), twists[1].id)
+		end
+	end
+	local night = Twists.Get("night")
+	assert(Twists.FitsAll(night, { "island" }) and not Twists.FitsAll(night, { "island", "moon" }))
+	Twists.Promise(night)
+	assert(Twists.Promised() == night and #Twists.InPlay() == 0, "it is not in play yet")
+	Twists.Promise(nil)
+	assert(Twists.Promised() == nil)
+end)
+
 test("a pair goes together, on every map and whatever came before", function()
 	for _, map in MAPS do
 		local seen = {} :: { [string]: boolean }

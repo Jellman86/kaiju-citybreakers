@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FirstRound = require(ReplicatedStorage.Shared.FirstRound)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RunRules = require(ReplicatedStorage.Shared.RunRules)
@@ -17,6 +18,8 @@ local stage: FirstRound.Stage = "First"
 local isKaiju: boolean? = nil
 local beganAt, stageAt = 0, 0
 local treasuresBefore = 0
+-- What has been the goal on the card this round.
+local onCard = {} :: { [string]: boolean }
 
 -- Until the end of their first round here. Whoever switches the card off knows their way.
 function FirstRoundStage.IsNewcomer(): boolean
@@ -38,6 +41,21 @@ function FirstRoundStage.IsQuiet(): boolean
 	return FirstRoundStage.IsNewcomer()
 		and PlayerRole.IsHuman(player)
 		and (isKaiju ~= false or os.clock() - beganAt < FirstRound.QuietSeconds)
+end
+
+function FirstRoundStage.Carded(id: string)
+	onCard[id] = true
+end
+
+-- Whether there is a button for it yet, on any device.
+function FirstRoundStage.HasButton(id: string): boolean
+	local level = player:GetAttribute(EconomyContract.PlayerAttribute.EvolutionLevel)
+	return FirstRound.HasButton(
+		FirstRoundStage.Get(),
+		id,
+		type(level) == "number" and level > 0,
+		onCard[id] == true
+	)
 end
 
 export type Facts = {
@@ -81,6 +99,7 @@ end
 -- Between two rounds.
 function FirstRoundStage.Clear()
 	stage, isKaiju = "First", nil
+	table.clear(onCard)
 end
 
 return table.freeze(FirstRoundStage)

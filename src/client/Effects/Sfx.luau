@@ -36,6 +36,8 @@ type Voice = {
 	emitter: AudioEmitter,
 	link: Wire,
 	gain: number,
+	-- What it was last told to be, before anything bigger was in the way.
+	volume: number,
 	token: number,
 	freeAt: number,
 	rank: number,
@@ -111,8 +113,9 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 900,
 		gap = 0.16,
 		layers = {
-			{ assets = STOMP, volume = 1.1, speed = range(0.8, 0.95), length = 1.8 },
-			{ assets = ROCK, volume = 0.6, speed = range(0.34, 0.42), length = 2 },
+			-- The weight for a television, and the crunch for a loudspeaker that has no bass.
+			{ assets = STOMP, volume = 1.2, speed = range(0.68, 0.82), length = 1.8 },
+			{ assets = ROCK, volume = 0.55, speed = range(0.46, 0.6), length = 1.5 },
 		},
 	},
 	Splash = {
@@ -124,8 +127,10 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 2600,
 		gap = 2,
 		layers = {
-			{ assets = ROAR, volume = 1.5, speed = range(0.62, 0.72) },
-			{ assets = ROAR, volume = 0.9, speed = range(0.4, 0.46) },
+			{ assets = ROAR, volume = 1.6, speed = range(0.62, 0.72) },
+			{ assets = ROAR, volume = 1, speed = range(0.4, 0.46) },
+			-- As its mouth opens, the ground answers.
+			{ assets = DEEP, volume = 1, speed = range(0.6, 0.66), length = 4.5, delay = 0.4 },
 		},
 	},
 	-- Tecton is lower and shorter of breath than Brontide.
@@ -135,7 +140,7 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = LION, volume = 1.5, speed = range(0.42, 0.48), length = 4 },
 			{ assets = ROAR, volume = 0.7, speed = range(0.34, 0.38) },
-			{ assets = STOMP, volume = 0.6, speed = range(0.5), length = 3 },
+			{ assets = DEEP, volume = 1.1, speed = range(0.52, 0.58), length = 4.5, delay = 0.35 },
 		},
 	},
 	-- Maelgrim sings before it roars.
@@ -145,6 +150,7 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = WHALE, volume = 1.8, speed = range(0.62, 0.7), length = 4.5 },
 			{ assets = ROAR, volume = 1.4, speed = range(0.5, 0.55), delay = 0.35 },
+			{ assets = DEEP, volume = 1, speed = range(0.6, 0.66), length = 4.5, delay = 0.5 },
 			{ assets = BUBBLE, volume = 0.5, speed = range(0.6), length = 3 },
 		},
 	},
@@ -155,7 +161,7 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = WHALE, volume = 1.3, speed = range(1.25, 1.4), length = 4.5 },
 			{ assets = WHALE, volume = 1.2, speed = range(0.34, 0.38), length = 5 },
-			{ assets = { PULSE }, volume = 0.7, speed = range(0.4, 0.46), delay = 0.2 },
+			{ assets = DEEP, volume = 1, speed = range(0.56, 0.62), length = 4.5, delay = 0.3 },
 			{ assets = GROWL, volume = 0.6, speed = range(0.5, 0.55), delay = 0.4 },
 		},
 	},
@@ -291,6 +297,64 @@ local DEFINITIONS: { [string]: Definition } = {
 			},
 		},
 	},
+	-- The arm coming round, before anybody knows whether it hits.
+	SmashSwing = {
+		range = 500,
+		gap = 0.2,
+		layers = {
+			{ assets = COMET, volume = 0.3, speed = range(0.52, 0.64), length = 0.8 },
+		},
+	},
+	-- Down on both feet, and no attack.
+	Land = {
+		range = 1300,
+		gap = 0.3,
+		layers = {
+			{ assets = CRUNCH, volume = 1.1, speed = range(0.72, 0.84), length = 2.6 },
+			{ assets = STOMP, volume = 1.3, speed = range(0.6, 0.7), length = 2.4 },
+			{ assets = { SAND }, volume = 1, speed = range(0.66, 0.78), length = 2.6, delay = 0.1 },
+		},
+	},
+	-- What it can take is not nothing.
+	KaijuHurt = {
+		range = 900,
+		gap = 1.6,
+		layers = {
+			{ assets = GROWL, volume = 0.75, speed = range(0.72, 0.86), length = 1.1 },
+			{ assets = ROCK, volume = 0.5, speed = range(0.6, 0.75), length = 0.9 },
+		},
+	},
+	-- It has nothing left: a last cry, and then all of it hits the ground.
+	KaijuDown = {
+		range = 6000,
+		gap = 3,
+		layers = {
+			{ assets = ROAR, volume = 1.6, speed = range(0.44, 0.48), length = 3.6 },
+			{ assets = DEEP, volume = 1.7, speed = range(0.54, 0.6), length = 6, delay = 0.9 },
+			{ assets = CRUNCH, volume = 1.6, speed = range(0.5, 0.56), length = 5, delay = 0.9 },
+			{ assets = { RUBBLE }, volume = 1.2, speed = range(0.5), length = 5, delay = 1.05 },
+		},
+	},
+	-- Left alone at last, and getting better.
+	HealStart = {
+		range = 700,
+		gap = 8,
+		layers = {
+			{ assets = WHALE, volume = 0.8, speed = range(1.05, 1.12), length = 3 },
+			{ assets = { PULSE }, volume = 0.9, speed = range(1.55), length = 2.2, delay = 0.2 },
+			{ assets = DING, volume = 0.3, speed = range(0.62), length = 1.8, delay = 0.5 },
+		},
+	},
+	-- A goal of its own done, or a commander beaten.
+	Reward = {
+		range = 0,
+		gap = 0.5,
+		layers = {
+			{ assets = { PULSE }, volume = 1, speed = range(1.3), length = 1.4 },
+			{ assets = DING, volume = 0.5, speed = range(0.62), length = 1.6, delay = 0.06 },
+			{ assets = BURST, volume = 0.3, speed = range(0.7), length = 1.8, delay = 0.12 },
+		},
+	},
 	SmashHit = {
 		range = 800,
 		gap = 0.1,
@@ -350,10 +414,10 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 1800,
 		gap = 0.2,
 		layers = {
-			{ assets = { BOOM }, volume = 1.3, speed = range(0.28, 0.33), length = 2.4 },
-			{ assets = ROCK, volume = 1.2, speed = range(0.36, 0.42) },
-			{ assets = WALL, volume = 1.1, speed = range(0.5, 0.58), length = 3 },
+			{ assets = WALL, volume = 1.2, speed = range(0.5, 0.58), length = 3 },
+			{ assets = DEEP, volume = 1.4, speed = range(0.66, 0.74), length = 4 },
 			{ assets = { RUBBLE }, volume = 1.1, speed = range(0.5, 0.6), length = 4, delay = 0.1 },
+			{ assets = { BOOM }, volume = 1.2, speed = range(0.4, 0.46), length = 2 },
 		},
 	},
 	SmallCollapse = {
@@ -458,8 +522,10 @@ local DEFINITIONS: { [string]: Definition } = {
 		range = 0,
 		gap = 1,
 		layers = {
-			{ assets = { PULSE }, volume = 0.7, speed = range(0.75), length = 1.6 },
-			{ assets = GLASS, volume = 0.5, speed = range(0.6, 0.7), length = 2.5, delay = 0.1 },
+			{ assets = GLASS, volume = 1.1, speed = range(0.62, 0.7), length = 3 },
+			{ assets = DEEP, volume = 1.2, speed = range(0.7, 0.76), length = 4 },
+			{ assets = { PULSE }, volume = 1, speed = range(0.75), length = 1.8 },
+			{ assets = GLASS, volume = 0.7, speed = range(0.44, 0.5), length = 3.4, delay = 0.22 },
 		},
 	},
 	-- Skybreaker's bolt: thunder without the long roll.
@@ -487,6 +553,82 @@ local DEFINITIONS: { [string]: Definition } = {
 		layers = {
 			{ assets = CRASH, volume = 0.5, speed = range(1.2, 1.3), length = 0.7 },
 			{ assets = DING, volume = 0.8, speed = range(0.95, 1), length = 1.6, delay = 0.2 },
+		},
+	},
+	-- A gun put up: set down, bolted, and on.
+	GunBuilt = {
+		range = 500,
+		gap = 0.3,
+		layers = {
+			{ assets = DENT, volume = 1, speed = range(0.5, 0.56), length = 0.9 },
+			{ assets = DING, volume = 0.7, speed = range(0.75), length = 1.6, delay = 0.42 },
+			{ assets = DENT, volume = 0.7, speed = range(0.85, 0.95), length = 0.5, delay = 0.22 },
+		},
+	},
+	-- And one torn apart: metal first, then what was in it.
+	GunWreck = {
+		range = 1400,
+		gap = 0.12,
+		layers = {
+			{ assets = CRASH, volume = 1.2, speed = range(0.62, 0.72), length = 3 },
+			{ assets = BLAST, volume = 0.9, speed = range(0.9, 1.05), length = 2.6 },
+			{ assets = HULL, volume = 0.6, speed = range(1, 1.15), length = 1.8, delay = 0.12 },
+		},
+	},
+	-- What this player ordered has rolled out.
+	UnitReady = {
+		range = 0,
+		gap = 1,
+		layers = {
+			{ assets = DIESEL, volume = 0.8, speed = range(1.6, 1.7), length = 1.4 },
+			{ assets = DING, volume = 0.6, speed = range(0.8), length = 1.6, delay = 0.1 },
+			{ assets = DENT, volume = 0.5, speed = range(0.7), length = 0.6 },
+		},
+	},
+	-- Something nobody else can have.
+	Treasure = {
+		range = 600,
+		gap = 0.5,
+		layers = {
+			{ assets = DING, volume = 0.8, speed = range(1), length = 1.8 },
+			{ assets = DING, volume = 0.9, speed = range(1.5), length = 2.4, delay = 0.28 },
+			{ assets = DING, volume = 0.8, speed = range(1.26), length = 1.8, delay = 0.14 },
+			{ assets = BURST, volume = 0.4, speed = range(1), length = 2.4, delay = 0.3 },
+		},
+	},
+	MineBlast = {
+		range = 1200,
+		gap = 0.1,
+		layers = {
+			{ assets = MORTAR, volume = 1, speed = range(0.82, 0.95), length = 1.4 },
+			{ assets = BLAST, volume = 0.8, speed = range(1.05, 1.2), length = 2 },
+			{
+				assets = { SAND },
+				volume = 1.2,
+				speed = range(0.9, 1.05),
+				length = 2.4,
+				delay = 0.1,
+			},
+		},
+	},
+	-- A whole vehicle driven into the kaiju, and the bits of it coming down.
+	RamHit = {
+		range = 1800,
+		gap = 0.4,
+		layers = {
+			{ assets = CRASH, volume = 1.5, speed = range(0.6, 0.68), length = 3.2 },
+			{ assets = SUB, volume = 1.5, speed = range(0.76, 0.84), length = 2.6 },
+			{ assets = HULL, volume = 1, speed = range(0.6, 0.68), length = 3 },
+			{ assets = CRASH, volume = 0.7, speed = range(1, 1.15), length = 1.8, delay = 0.5 },
+		},
+	},
+	-- This player has been hit, on foot or in what they drive.
+	Hurt = {
+		range = 0,
+		gap = 0.35,
+		layers = {
+			{ assets = DENT, volume = 0.5, speed = range(1.05, 1.3), length = 0.5 },
+			{ assets = SUB, volume = 0.6, speed = range(1.2, 1.35), length = 0.6 },
 		},
 	},
 	BoulderHit = {
@@ -560,11 +702,14 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = SNAP, volume = 0.6, speed = range(0.8, 1), length = 0.6 },
 		},
 	},
+	-- One of the young bursting into light.
 	HatchlingCry = {
-		range = 420,
-		gap = 0.25,
+		range = 560,
+		gap = 0.12,
 		layers = {
-			{ assets = GROWL, volume = 0.55, speed = range(1.35, 1.6), length = 0.8 },
+			{ assets = SNAP, volume = 0.8, speed = range(1.05, 1.3), length = 0.5 },
+			{ assets = GROWL, volume = 0.6, speed = range(1.4, 1.75), length = 0.7 },
+			{ assets = BURST, volume = 0.25, speed = range(1.4, 1.6), length = 0.8 },
 		},
 	},
 	Bullet = {
@@ -926,6 +1071,66 @@ local DEFINITIONS: { [string]: Definition } = {
 			{ assets = SIREN, volume = 0.6, speed = range(1), length = 5 },
 		},
 	},
+	-- The core of this player's own city has a quarter left: two quick howls and a bell.
+	CoreCritical = {
+		range = 0,
+		gap = 4,
+		layers = {
+			{ assets = SIREN, volume = 0.65, speed = range(1.28), length = 1.2 },
+			{ assets = HULL, volume = 0.9, speed = range(0.7), length = 2.4 },
+			{ assets = SIREN, volume = 0.65, speed = range(1.28), length = 1.4, delay = 1.15 },
+		},
+	},
+	-- Something is about to happen to this very player: short, or it would be over first.
+	Danger = {
+		range = 0,
+		gap = 1,
+		layers = {
+			{ assets = SIREN, volume = 0.6, speed = range(1.6), length = 0.45 },
+			{ assets = SUB, volume = 0.8, speed = range(1), length = 0.9 },
+			{ assets = SIREN, volume = 0.6, speed = range(1.75), length = 0.55, delay = 0.36 },
+		},
+	},
+	-- The kaiju has got something out of it. It is not at the door.
+	BadNews = {
+		range = 0,
+		gap = 2.5,
+		layers = {
+			{ assets = GROWL, volume = 0.7, speed = range(0.6, 0.66), length = 2.2 },
+			{ assets = DEEP, volume = 0.7, speed = range(0.78, 0.84), length = 2.6 },
+			{ assets = SIREN, volume = 0.25, speed = range(0.8), length = 2.4, delay = 0.1 },
+		},
+	},
+	-- Every siren there is, one after another, over a great bell.
+	LastStand = {
+		range = 0,
+		gap = 5,
+		layers = {
+			{ assets = SIREN, volume = 0.55, speed = range(0.9), length = 5.5 },
+			{ assets = HULL, volume = 1.1, speed = range(0.56), length = 3.4 },
+			{ assets = SIREN, volume = 0.45, speed = range(1.18), length = 4.4, delay = 0.9 },
+			{ assets = DEEP, volume = 1, speed = range(0.6), length = 4.5 },
+		},
+	},
+	-- Two strokes of that bell.
+	LastMinute = {
+		range = 0,
+		gap = 5,
+		layers = {
+			{ assets = HULL, volume = 1, speed = range(0.62), length = 2.4 },
+			{ assets = HULL, volume = 1.1, speed = range(0.62), length = 3, delay = 0.8 },
+			{ assets = SUB, volume = 0.9, speed = range(0.76), length = 2 },
+		},
+	},
+	-- Each of the last ten seconds.
+	ClockTick = {
+		range = 0,
+		gap = 0.5,
+		layers = {
+			{ assets = TICK, volume = 0.9, speed = range(0.95), length = 0.4 },
+			{ assets = SUB, volume = 0.5, speed = range(1.15), length = 0.5 },
+		},
+	},
 	-- A mine that has been trodden on, in the half second that is left.
 	MineBeep = {
 		range = 600,
@@ -970,7 +1175,6 @@ for rank, names in
 			"ReefBubbles",
 			"WreckGroan",
 			"Bullet",
-			"HatchlingCry",
 			"FlakBurst",
 			"Submarine",
 			"Warship",
@@ -978,13 +1182,14 @@ for rank, names in
 		{},
 		{
 			"Footstep",
-			"Roar",
-			"RoarTecton",
-			"RoarMaelgrim",
-			"RoarPerigon",
+			"Land",
+			"KaijuHurt",
+			"HealStart",
+			"Reward",
+			"SmashSwing",
 			"SmashHit",
 			"SmashMiss",
-			"Quake",
+			"TimberCreak",
 			"QuakeWindup",
 			"Charge",
 			"BeamStart",
@@ -1009,11 +1214,18 @@ for rank, names in
 			"Trident",
 			"RayGun",
 			"WeakSpotHit",
-			"WeakSpotBreak",
 			"LockOn",
 			"Click",
+			"Hurt",
+			"MineBeep",
+			"MineBlast",
+			"Horn",
+			"Heartbeat",
 			"Capture",
 			"Upgrade",
+			"GunBuilt",
+			"GunWreck",
+			"UnitReady",
 			"Bombers",
 			"Engine",
 			"Rotor",
@@ -1022,12 +1234,29 @@ for rank, names in
 		{
 			"SmashFinish",
 			"Slam",
+			"Quake",
+			"Roar",
+			"RoarTecton",
+			"RoarMaelgrim",
+			"RoarPerigon",
+			"TimberLand",
+			"WeakSpotBreak",
+			"RamHit",
+			"KaijuDown",
+			"HeartBurst",
 			"CoreHit",
 			"CoreDestroyed",
 			"Evolve",
+			"Treasure",
 			"DomeBreak",
 			"ShieldDown",
 			"Alarm",
+			"Danger",
+			"BadNews",
+			"CoreCritical",
+			"LastStand",
+			"LastMinute",
+			"ClockTick",
 		},
 	} :: { { string } }
 do
@@ -1039,7 +1268,6 @@ end
 -- How many of the same there may be at once, where it is not MOST_OF_ONE.
 local MOST_OF_ONE = 3
 local MOST: { [string]: number } = {
-	Footstep = 2,
 	SmallCollapse = 2,
 	Bump = 2,
 	Bullet = 4,
@@ -1070,7 +1298,11 @@ local GROWS: { [string]: boolean } = {
 	SmashHit = true,
 	SmashMiss = true,
 	SmashFinish = true,
+	SmashSwing = true,
 	Slam = true,
+	Land = true,
+	KaijuHurt = true,
+	KaijuDown = true,
 	Quake = true,
 	QuakeWindup = true,
 	Charge = true,
@@ -1087,9 +1319,11 @@ local FIRST = {
 	"RoarTecton",
 	"RoarMaelgrim",
 	"RoarPerigon",
+	"SmashSwing",
 	"SmashHit",
 	"SmashMiss",
 	"SmashFinish",
+	"Land",
 	"SmallCollapse",
 	"Crunch",
 	"Bump",
@@ -1112,6 +1346,10 @@ local playing = {} :: { [string]: { SoundRules.Same } }
 local random = Random.new()
 local flat: AudioFader? = nil
 local hushedUntil = 0
+-- Until when small things make way for a big one, and how far they have done so.
+local roomUntil, roomMade = 0, 0
+local looping = {} :: { [Voice]: boolean }
+local lastClip = {} :: { [Layer]: number }
 local onMoment: ((cue: SoundRules.Cue) -> ())? = nil
 
 local function curve(reach: number): { [number]: number }
@@ -1144,6 +1382,7 @@ local function createVoice(): Voice
 		emitter = emitter,
 		link = wire(player, emitter, player),
 		gain = 1,
+		volume = 0,
 		token = 0,
 		freeAt = 0,
 		rank = 0,
@@ -1178,7 +1417,43 @@ end
 local LOUDEST = 3
 
 local function setVolume(voice: Voice, volume: number)
+	voice.volume = volume
 	voice.player.Volume = math.clamp(volume * voice.gain, 0, LOUDEST)
+		* SoundRules.Under(voice.rank, roomMade)
+end
+
+local function makeWay(way: number)
+	roomMade = way
+	for _, voice in voices do
+		setVolume(voice, voice.volume)
+	end
+	for voice in looping do
+		setVolume(voice, voice.volume)
+	end
+end
+
+-- Everything small goes down at once, under the blow itself, and comes back bit by bit.
+local function makeRoom(seconds: number)
+	local now = os.clock()
+	local isMade = now < roomUntil
+	roomUntil = math.max(roomUntil, now + seconds)
+	if isMade then
+		return
+	end
+	makeWay(1)
+	task.spawn(function()
+		while os.clock() < roomUntil do
+			task.wait(roomUntil - os.clock())
+		end
+		for step = 3, 0, -1 do
+			-- Another one may have come in between.
+			if os.clock() < roomUntil then
+				return
+			end
+			makeWay(step / 4)
+			task.wait(0.07)
+		end
+	end)
 end
 
 -- Without a place it is heard the same wherever the camera goes, and through anything.
@@ -1200,7 +1475,9 @@ local function start(
 	else
 		voice.link.TargetInstance = flat
 	end
-	local chosen = layer.assets[random:NextInteger(1, #layer.assets)]
+	local which = SoundRules.NextClip(#layer.assets, lastClip[layer], random:NextNumber(0, 1))
+	lastClip[layer] = which
+	local chosen = layer.assets[which]
 	local from = 0
 	voice.gain = 1
 	if type(chosen) == "table" then
@@ -1248,15 +1525,20 @@ function Sfx.Play(
 		return
 	end
 	lastPlayed[name] = now
-	if name == "Alarm" then
-		hushedUntil = now + 5
-	end
-	local weight = size or 1
-	if GROWS[name] then
-		weight *= KaijuForm.Of(KaijuLocator.Character()).scale
-	end
-	local pitch = SoundRules.PitchOf(weight) * (tuned or 1)
 	local rank = RANKS[name] or 2
+	local big = SoundRules.Big[name]
+	if big and strength * near >= SoundRules.BigFrom then
+		hushedUntil = math.max(hushedUntil, now + big.hush)
+		makeRoom(big.room)
+	end
+	local weight, louder = size or 1, 1
+	if GROWS[name] then
+		local scale = KaijuForm.Of(KaijuLocator.Character()).scale
+		weight *= SoundRules.SizeOf(scale, KaijuForm.Stature)
+		louder = SoundRules.KaijuLouder
+	end
+	louder *= SoundRules.Vary(rank, where ~= nil, random:NextNumber(0, 1))
+	local pitch = SoundRules.PitchOf(weight) * (tuned or 1)
 	local room = SoundRules.Room(loopVoices)
 	local layers =
 		SoundRules.LayersFor(#definition.layers, SoundRules.Busy(voices :: any, now), room, rank)
@@ -1264,10 +1546,10 @@ function Sfx.Play(
 	for index = 1, layers do
 		local layer = definition.layers[index]
 		local length = layer.length or 5
-		over = math.max(over, now + (layer.delay or 0) + length)
+		over = math.max(over, now + (layer.delay or 0) + length * SoundRules.CountsFor)
 		local function fire()
 			local clock = os.clock()
-			local volume = layer.volume * strength * math.max(weight, 0.5)
+			local volume = layer.volume * strength * math.max(weight, 0.5) * louder
 			local voice = takeVoice(clock, rank, volume * near)
 			if not voice then
 				return
@@ -1333,6 +1615,7 @@ function LoopHandle.Stop(self: LoopHandle)
 			task.wait(0.04)
 		end
 		for _, voice in self.layers do
+			looping[voice] = nil
 			voice.attachment:Destroy()
 		end
 		loopVoices -= #self.layers
@@ -1355,6 +1638,8 @@ function Sfx.Loop(name: string, position: Vector3): LoopHandle?
 	for _, layer in definition.layers do
 		local voice = createVoice()
 		voice.player.Looping = true
+		voice.rank = RANKS[name] or 2
+		looping[voice] = true
 		start(voice, layer, definition.range, position, layer.volume, 1)
 		table.insert(loop.layers, voice)
 		table.insert(loop.volumes, layer.volume)
@@ -1438,7 +1723,7 @@ function Sfx.Bed(asset: string, bus: AudioFader, speed: number?, once: boolean?)
 	return player
 end
 
--- Until when music and places are kept down for an alarm (os.clock).
+-- Until when music and places are kept down for an alarm or a big moment (os.clock).
 function Sfx.HushedUntil(): number
 	return hushedUntil
 end

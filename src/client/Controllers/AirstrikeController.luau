@@ -462,7 +462,7 @@ function AirstrikeController:_kaijuReading(now: number): (string?, number, Color
 	if soonest < math.huge then
 		if os.clock() - self._warnedAt > AirstrikeRules.InboundSeconds + 1 then
 			self._warnedAt = os.clock()
-			Sfx.Play("Alarm")
+			Sfx.Play("Danger")
 		end
 		return counted(here().hide, soonest), 1 - soonest / AirstrikeRules.InboundSeconds, HOT
 	end

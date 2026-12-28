@@ -63,18 +63,41 @@ function FirstRound.Shows(stage: string?, thing: Thing): boolean
 	return stage == nil or (ORDER[stage] or ORDER.Open) >= FROM[thing]
 end
 
+-- The buttons that somebody new does without until there is a use for them. The two of the
+-- kaiju come with a goal on the card or its first evolution; making faces is for a round in
+-- which everything else is known.
+function FirstRound.HasButton(
+	stage: string?,
+	id: string,
+	hasEvolved: boolean,
+	wasOnCard: boolean
+): boolean
+	if stage == nil then
+		return true
+	elseif id == "taunt" then
+		return false
+	elseif id == "roar" or id == "brood" then
+		return hasEvolved or wasOnCard
+	end
+	return true
+end
+
 local function isReadyForTreasure(moment: Moment): boolean
 	if moment.isKaiju then
 		return moment.hasEvolved
 	elseif moment.elapsed >= FirstRound.TreasureBy then
 		return true
 	end
+	-- Guns first: with the kaiju's young at an empty city nobody is sent off into the country.
+	if not moment.isArmed then
+		return false
+	end
 	local ago = moment.raidAgo
 	-- One from an earlier round is no news.
 	if ago and ago <= moment.elapsed + 2 then
 		return ago >= FirstRound.YoungSeconds and not moment.youngNear
 	end
-	return moment.isArmed and moment.elapsed >= FirstRound.NoYoungBy
+	return moment.elapsed >= FirstRound.NoYoungBy
 end
 
 -- Never goes back: a factory that is lost again is the card's business (GuideRules).

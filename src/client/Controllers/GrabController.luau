@@ -354,8 +354,8 @@ function GrabController:_caught(model: Model)
 	self:_write("GRABBED!", true)
 	self:_openPad()
 	player:SetAttribute(PanelState.Held, true)
-	Sfx.Play("Alarm")
-	CameraShake.Add(0.6)
+	Sfx.Play("Danger")
+	CameraShake.Add(0.6, "Grabbed")
 end
 
 function GrabController:_released()

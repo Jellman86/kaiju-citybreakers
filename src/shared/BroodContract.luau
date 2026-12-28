@@ -418,6 +418,26 @@ function BroodContract.Alpha(kaijuId: string): Mob
 	return table.freeze(mob) :: Mob
 end
 
+-- What comes to meet a commander in their first round (EarlyRaid.Greeting): one of the
+-- kaiju's walkers, slow, two hits from the first weapon, and more bark than bite.
+local GREETER_HEALTH = 12
+local GREETER_PACE = 0.7
+local GREETER_BITE = 0.4
+-- It leaves whoever it bites at least this share of their health.
+BroodContract.GreeterSpares = 0.5
+function BroodContract.Greeter(kaijuId: string): Mob
+	local mob = table.clone((PACKS[kaijuId] or PACKS.brontide)[1].young) :: any
+	local bite = {}
+	for what, amount in mob.bite do
+		bite[what] = amount * GREETER_BITE
+	end
+	mob.bite = table.freeze(bite)
+	mob.health = GREETER_HEALTH
+	mob.speed *= GREETER_PACE
+	mob.stunSeconds = nil
+	return table.freeze(mob) :: Mob
+end
+
 -- One entry for each creature in a call, by the kaiju making it. Its first evolution
 -- brings up the first kind fully grown, and its second the other as well.
 function BroodContract.Pack(kaijuId: string, evolutions: number?, leads: boolean?): { Mob }

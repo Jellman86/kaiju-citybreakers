@@ -728,6 +728,8 @@ test("every step the guide can give is covered, whatever the state of the game",
 			settlementPosition = somewhere,
 			settlementDistance = pick(20, 900),
 			health = pick(0.2, 1),
+			isLastMinute = pick(true, false),
+			stage = pick(nil, "Learning", "Open"),
 			isAway = pick(true, false),
 			wayOut = pick(nil, somewhere),
 			lairName = pick(nil, "Storm Peak", "The Old Quarry", "The Rift"),
@@ -795,6 +797,9 @@ test("every title and every number on the results card is covered", function()
 		table.insert(asked, RoundTally.Consolation[side])
 		for _, entry in RoundTally.Titles[side] do
 			table.insert(asked, entry.title)
+			if entry.lost then
+				table.insert(asked, entry.lost)
+			end
 		end
 		for _, stat in stats do
 			table.insert(asked, RoundTally.Label(stat.id, 1))

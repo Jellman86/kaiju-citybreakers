@@ -32,6 +32,8 @@ export type Twist = {
 }
 export type Draw = {
 	map: string,
+	-- And it has to fit these as well, while it is open where the round will be.
+	also: { string }?,
 	kind: Kind,
 	-- Those of the round there has just been.
 	last: { string },
@@ -46,6 +48,8 @@ local RoundTwist = {}
 -- The ids with commas between them, and the kind of round it is.
 local IN_PLAY = "TwistInPlay"
 local KIND = "TwistKind"
+-- The one that the next SURPRISE ROUND has been promised to have.
+local PROMISED = "TwistPromised"
 -- For tests that count every blow, and for turning all of this off in a hurry.
 RoundTwist.OffAttribute = "TwistsOff"
 
@@ -222,6 +226,15 @@ local function fits(twist: Twist, map: string): boolean
 	return twist.maps == nil or table.find(twist.maps, map) ~= nil
 end
 
+function RoundTwist.FitsAll(twist: Twist, maps: { string }): boolean
+	for _, map in maps do
+		if not fits(twist, map) then
+			return false
+		end
+	end
+	return true
+end
+
 -- Whether these two can be the pair of a DOUBLE TWIST.
 function RoundTwist.GoTogether(a: Twist, b: Twist): boolean
 	return a.id ~= b.id
@@ -245,7 +258,7 @@ local function leastDrawn(draw: Draw, passes: (Twist) -> boolean): Twist?
 	local fresh = {} :: { Twist }
 	local fewest = math.huge
 	for _, twist in RoundTwist.AllOn(draw.map) do
-		if not passes(twist) then
+		if not passes(twist) or (draw.also and not RoundTwist.FitsAll(twist, draw.also)) then
 			continue
 		end
 		local times = draw.drawn[twist.id] or 0
@@ -317,6 +330,18 @@ function RoundTwist.SetInPlay(twists: { Twist }, kind: Kind)
 	end
 	ReplicatedStorage:SetAttribute(KIND, if kind == "WarmUp" then nil else kind)
 	ReplicatedStorage:SetAttribute(IN_PLAY, if #ids > 0 then table.concat(ids, ",") else nil)
+end
+
+-- Only the server promises, and Draw keeps it (TwistService).
+function RoundTwist.Promise(twist: Twist?)
+	local id = if twist then twist.id else nil
+	if ReplicatedStorage:GetAttribute(PROMISED) ~= id then
+		ReplicatedStorage:SetAttribute(PROMISED, id)
+	end
+end
+
+function RoundTwist.Promised(): Twist?
+	return RoundTwist.Get(ReplicatedStorage:GetAttribute(PROMISED))
 end
 
 function RoundTwist.Is(id: string): boolean

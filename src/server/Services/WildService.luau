@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local RingWatch = require(script.Parent.Parent.World.RingWatch)
+local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local WildLayout = require(ReplicatedStorage.Shared.World.WildLayout)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -143,6 +144,17 @@ function WildService:_finish(side: WildRules.Side, now: number)
 	self:_set(ATTRIBUTE.LastCount, (self._folder:GetAttribute(ATTRIBUTE.LastCount) or 0) + 1)
 end
 
+-- Whether there is a treasure that nobody has taken yet (TreasureService).
+local function hasTreasure(): boolean
+	local places = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
+	for _, place in if places then places:GetChildren() else {} do
+		if place:GetAttribute(TreasureRules.Attribute.Open) == true then
+			return true
+		end
+	end
+	return false
+end
+
 function WildService:_nearestToKaiju(): string?
 	local kaiju = KaijuLocator.Character()
 	if not kaiju then
@@ -169,8 +181,8 @@ function WildService:_step(dt: number, now: number)
 		if now < self._wakeAt then
 			return
 		end
-		local _, left = self._roundService:GetActiveSeconds()
-		if left < WildRules.LastCallSeconds then
+		local elapsed, left = self._roundService:GetActiveSeconds()
+		if not WildRules.MayWake(elapsed, left, hasTreasure()) then
 			return
 		end
 		local id = WildRules.Next(self._ids, self._last, self:_nearestToKaiju(), function(count)

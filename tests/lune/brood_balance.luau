@@ -349,6 +349,18 @@ test("a pack goes for what it is sent after, however far off that is", function(
 	assert(BroodContract.IsOrder("City") and not BroodContract.IsOrder("Dance"))
 end)
 
+test("the first few that somebody new meets are over soon and finish nobody off", function()
+	for _, id in { "brontide", "tecton", "maelgrim", "perigon" } do
+		local one = BroodContract.Greeter(id)
+		assert(one.move == "Walk" and not one.blastRadius and not one.stunSeconds, id)
+		-- One shot in two, as on a touch screen.
+		local result = fight({ one, one, one }, 0.5, 1, 1)
+		assert(result.cleared and result.seconds < 14, `{id}: {result.seconds} s`)
+		assert(result.commander > 0.6, `{id}: {result.commander} left`)
+	end
+	assert(BroodContract.GreeterSpares >= 0.3)
+end)
+
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

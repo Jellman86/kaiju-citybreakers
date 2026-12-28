@@ -16,6 +16,11 @@ EarlyRaid.Waves = table.freeze({
 	table.freeze({ after = 65, anyway = 100, count = 5 }),
 	table.freeze({ after = 150, anyway = 165, count = 7 }),
 }) :: { Wave }
+-- Before those, for a commander in their first round: the smallest there are, so that there
+-- is something to shoot in the first half minute. They wait for a factory that is being
+-- taken, but not for ever, and cannot finish anybody off (BroodContract.Greeter). No line
+-- across the screen says so: the goal card does.
+EarlyRaid.Greeting = table.freeze({ after = 20, anyway = 35, count = 3 }) :: Wave
 -- Whoever joined the round too late for one does without it.
 EarlyRaid.LateSeconds = 25
 -- With the kaiju this near the edge of the city there is enough going on. The camps of The
@@ -27,6 +32,8 @@ EarlyRaid.MaximumAlive = 20
 -- How far off they come up: where the commander can see them at once, and not on top of
 -- anybody.
 local NEAREST, BEST, FURTHEST = 110, 170, 380
+-- The greeting comes up nearer: it is slow, and time is what it is there to save.
+local GREETING_NEAREST, GREETING_BEST = 60, 95
 -- What a stud towards the kaiju is worth against one of those: they come from its side.
 local TOWARDS = 0.25
 local APART = 13
@@ -45,6 +52,10 @@ function EarlyRaid.When(wave: Wave, elapsed: number, guns: number): "Wait" | "No
 	return if elapsed >= wave.anyway or (guns > 0 and elapsed >= wave.after) then "Now" else "Wait"
 end
 
+function EarlyRaid.GreetsWhen(elapsed: number, hasFactory: boolean): "Wait" | "Now" | "Missed"
+	return EarlyRaid.When(EarlyRaid.Greeting, elapsed, if hasFactory then 1 else 0)
+end
+
 -- Places in a row along one of the city's streets, near whoever has to deal with them.
 -- Heights are the street's own.
 function EarlyRaid.Places(
@@ -52,8 +63,11 @@ function EarlyRaid.Places(
 	cityId: string,
 	near: Vector3,
 	kaiju: Vector3,
-	count: number
+	count: number,
+	isGreeting: boolean?
 ): { Vector3 }
+	local nearest = if isGreeting then GREETING_NEAREST else NEAREST
+	local wanted = if isGreeting then GREETING_BEST else BEST
 	local best: Street? = nil
 	local cheapest = math.huge
 	for _, street in streets do
@@ -62,10 +76,10 @@ function EarlyRaid.Places(
 		end
 		local middle = street.from:Lerp(street.to, 0.5)
 		local far = flatDistance(middle, near)
-		if far < NEAREST or far > FURTHEST then
+		if far < nearest or far > FURTHEST then
 			continue
 		end
-		local cost = math.abs(far - BEST) + flatDistance(middle, kaiju) * TOWARDS
+		local cost = math.abs(far - wanted) + flatDistance(middle, kaiju) * TOWARDS
 		if cost < cheapest then
 			best, cheapest = street, cost
 		end

@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local FlightBook = require(ReplicatedStorage.Shared.FlightBook)
 local Look = require(script.Parent.Parent.Look)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
@@ -42,6 +43,8 @@ local SEAT_SECONDS = 0.6
 local ROOF_HEIGHT = 20
 -- How long somebody who is back on their feet can read how far they went.
 local READ_SECONDS = 3.5
+local BOARD_HEIGHT = 32
+local NEW_BEST = FlightBook.NewBest
 local DUST = Color3.fromRGB(196, 188, 174)
 
 local LaunchController = {}
@@ -50,6 +53,8 @@ local flights = {} :: { [Model]: Flight }
 local gui: ScreenGui? = nil
 local distanceLabel: TextLabel? = nil
 local landingLabel: TextLabel? = nil
+-- What there is to beat, small, under how far it was.
+local boardLabel: TextLabel? = nil
 local shownDistance = -1
 -- Our own flight, for the counter: where it began, and when it came to rest.
 -- One that was thrown clear of a crash plays on, so theirs is higher up, out of the way of
@@ -61,6 +66,8 @@ local measuring: {
 	ended: boolean,
 	isCleared: boolean,
 	hidesAt: number,
+	-- The longest flight on the server as this one began.
+	bestBefore: number,
 }? =
 	nil
 local result: string? = nil
@@ -193,7 +200,7 @@ local function tumble(character: Model, velocity: Vector3)
 		return
 	end
 	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
-	CameraShake.Add(0.45)
+	CameraShake.Add(0.45, "Flung")
 	BodyThrow.Send(character, velocity)
 end
 
@@ -210,19 +217,27 @@ end
 
 -- Where the two lines are: at the foot of the screen, or over the middle of it.
 local function place()
-	local label, landing = distanceLabel, landingLabel
-	if not label or not landing then
+	local label, landing, board = distanceLabel, landingLabel, boardLabel
+	if not label or not landing or not board then
 		return
 	end
 	local isHigh = measuring ~= nil and measuring.isCleared
-	label.Position = if isHigh then UDim2.fromScale(0.5, 0.4) else UDim2.new(0.5, 0, 1, -24)
+	local size = HudScale.Get(0.6)
+	-- With room for the small one under it.
+	local foot = -10 - BOARD_HEIGHT * size
+	label.Position = if isHigh then UDim2.fromScale(0.5, 0.4) else UDim2.new(0.5, 0, 1, foot)
 	-- On top of the other one, however big that is on this screen.
 	landing.Position = if isHigh
-		then UDim2.new(0.5, 0, 0.4, 44 * HudScale.Get(0.6))
-		else UDim2.new(0.5, 0, 1, -24 - 72 * HudScale.Get(0.6))
+		then UDim2.new(0.5, 0, 0.4, 44 * size)
+		else UDim2.new(0.5, 0, 1, foot - 72 * size)
+	-- Under both of them, or in the place of the one that has nothing to say.
+	board.Position = if isHigh
+		then UDim2.new(0.5, 0, 0.4, ((if landing.Text == "" then 0 else 44) + BOARD_HEIGHT) * size)
+		else UDim2.new(0.5, 0, 1, -10)
 end
 
 local function begin(character: Model, from: Vector3, isCleared: boolean)
+	local known = FlightBook.Get()
 	measuring = {
 		character = character,
 		from = from,
@@ -230,9 +245,13 @@ local function begin(character: Model, from: Vector3, isCleared: boolean)
 		ended = false,
 		isCleared = isCleared,
 		hidesAt = math.huge,
+		bestBefore = known and known.metres or 0,
 	}
 	result = nil
 	shownDistance = -1
+	if boardLabel then
+		boardLabel.Text = ""
+	end
 	place()
 	if landingLabel then
 		landingLabel.Text = if isCleared then "RAMMED IT!" else ""
@@ -280,7 +299,7 @@ local function watchCharacter(owner: Player, character: Model)
 		end
 		follow(character)
 		if owner == player then
-			CameraShake.Add(0.8)
+			CameraShake.Add(0.8, "Flung")
 			begin(character, from, false)
 		end
 	end
@@ -335,8 +354,21 @@ local function buildCounter()
 	landing.AnchorPoint = Vector2.new(0.5, 1)
 	Look.Outline(landing, 5)
 	HudScale.Attach(landing, 0.6)
+	local board = UiKit.Label(
+		screen,
+		UDim2.new(0.5, 0, 1, -10),
+		UDim2.fromOffset(720, BOARD_HEIGHT),
+		25,
+		Look.Color.White,
+		Look.Face.Shout
+	)
+	board.Name = "ServerBest"
+	board.AnchorPoint = Vector2.new(0.5, 1)
+	Look.Outline(board, 4)
+	HudScale.Attach(board, 0.6)
 	landingLabel = landing
 	distanceLabel = label
+	boardLabel = board
 	HudScale.Bind(landing, place)
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
@@ -417,6 +449,20 @@ local function measure()
 		elseif own.isCleared and landingLabel then
 			landingLabel.Text = ""
 		end
+		place()
+	end
+	-- The server may be a moment later than this device to say that it is a new one.
+	local board = boardLabel
+	if own.ended and board then
+		local words =
+			FlightBook.Words(FlightBook.Get(), own.bestBefore, player.UserId, own.furthest)
+		if board.Text ~= words then
+			board.Text = words
+			board.TextColor3 = if words == NEW_BEST then Look.Color.Yellow else Look.Color.White
+			if words == NEW_BEST then
+				Look.Pop(board, 1.5)
+			end
+		end
 	end
 	screen.Enabled = own.furthest > 0 and not gone
 end
@@ -424,6 +470,11 @@ end
 -- What our last flight came to in words and in metres, once it is over.
 function LaunchController.Result(): (string?, number)
 	return result, if measuring then measuring.furthest else 0
+end
+
+-- And what there is to beat, or that they have.
+function LaunchController.Board(): string
+	return if result and boardLabel then boardLabel.Text else ""
 end
 
 local function look()

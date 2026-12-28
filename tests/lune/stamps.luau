@@ -117,8 +117,13 @@ local modules: { [string]: any } = {
 		end,
 	},
 	MeteorStreaks = { Show = nothing },
+	DustPool = { Burst = nothing },
+	SignalFlare = { Launch = nothing },
+	VehicleContract = {},
+	WorldPlan = {},
 	MarkerLayer = { Hide = nothing, Show = nothing, Priority = {} },
 	Sfx = { Play = nothing },
+	Rumble = { Play = nothing },
 	SpectateController = {
 		IsWatching = function()
 			return false

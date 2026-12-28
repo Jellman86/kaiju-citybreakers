@@ -2,34 +2,28 @@
 
 -- What shakes the view is felt in the hands: the motors of a controller, or of a phone.
 -- An iPad and a mouse have none. Only the device being played with answers, and turning
--- effects down turns this off too.
+-- effects down turns this off too. What each blow is like, and which one gives way, is in
+-- RumbleRules.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local RumbleRules = require(ReplicatedStorage.Shared.RumbleRules)
 
 local Rumble = {}
 
-type Kind = { from: number, rest: number, keys: { { number } } }
-
--- How hard a blow has to be, how long before the next of its kind, and its shape: when, in
--- milliseconds, and how strongly.
-local KINDS: { Kind } = {
-	{ from = 0.12, rest = 0.2, keys = { { 0, 0.3 }, { 45, 0.22 }, { 90, 0 } } },
-	{ from = 0.3, rest = 0.12, keys = { { 0, 0.65 }, { 80, 0.5 }, { 190, 0 } } },
-	{ from = 0.65, rest = 0.12, keys = { { 0, 1 }, { 140, 0.85 }, { 300, 0.4 }, { 520, 0 } } },
-}
--- Small knocks would keep a phone buzzing in the hand for a whole siege.
-local PHONE_FROM = 2
-local HUM = { { 0, 0.3 }, { 240, 0.34 }, { 480, 0.3 } }
-
-local effects: { HapticEffect }? = nil
-local hum: HapticEffect? = nil
+local effects = {} :: { [string]: HapticEffect }
+local state = RumbleRules.New()
 local isHumming = false
-local readyAt = { 0, 0, 0 }
-local lastHeavy = 0
+local HUM = "Hum"
 
-local function make(name: string, keys: { { number } }): HapticEffect
+local function effectOf(name: string, keys: { { number } }): HapticEffect
+	local known = effects[name]
+	if known then
+		return known
+	end
 	local effect = Instance.new("HapticEffect")
-	effect.Name = name
+	effect.Name = `Rumble{name}`
 	effect.Type = Enum.HapticEffectType.Custom
 	local curve = {}
 	for _, key in keys do
@@ -37,24 +31,11 @@ local function make(name: string, keys: { { number } }): HapticEffect
 	end
 	effect:SetWaveformKeys(curve)
 	effect.Parent = workspace
+	effects[name] = effect
 	return effect
 end
 
-local function load(): { HapticEffect }
-	if not effects then
-		local made = {}
-		for index, kind in KINDS do
-			made[index] = make(`Rumble{index}`, kind.keys)
-		end
-		effects = made
-		local steady = make("RumbleHum", HUM)
-		steady.Looped = true
-		hum = steady
-	end
-	return effects :: { HapticEffect }
-end
-
--- From which kind up this player is told, or nil for none of them.
+-- From which rank up this player is told, or nil for none of them.
 local function weakest(): number?
 	if Players.LocalPlayer:GetAttribute("ReducedEffects") == true then
 		return nil
@@ -62,46 +43,43 @@ local function weakest(): number?
 	local input = UserInputService.PreferredInput
 	return if input == Enum.PreferredInput.Gamepad
 		then 1
-		elseif input == Enum.PreferredInput.Touch then PHONE_FROM
+		elseif input == Enum.PreferredInput.Touch then RumbleRules.PhoneFrom
 		else nil
 end
 
--- `amount` is how much the same blow shakes the view, from 0 to 1.
-function Rumble.Hit(amount: number)
-	if amount < KINDS[1].from then
-		return
-	end
+-- One of RumbleRules.Kinds.
+function Rumble.Play(name: string)
 	local from = weakest()
 	if not from then
 		return
 	end
-	local index = 1
-	for candidate, kind in KINDS do
-		if amount >= kind.from then
-			index = candidate
-		end
-	end
-	local now = os.clock()
-	-- A tap just after a thump would cut the thump short.
-	if index < from or now < readyAt[index] or (index < #KINDS and now - lastHeavy < 0.3) then
+	local before = state.on
+	if not RumbleRules.Take(state, name, from, os.clock()) then
 		return
 	end
-	readyAt[index] = now + KINDS[index].rest
-	if index == #KINDS then
-		lastHeavy = now
+	if before and before ~= name and effects[before] then
+		effects[before]:Stop()
 	end
-	load()[index]:Play()
+	effectOf(name, RumbleRules.Kinds[name].keys):Play()
 end
 
--- A low hum that goes on until it is told to stop: a beam.
+-- `amount` is how much the same blow shakes the view, from 0 to 1.
+function Rumble.Hit(amount: number)
+	local name = RumbleRules.ByAmount(amount)
+	if name then
+		Rumble.Play(name)
+	end
+end
+
+-- A low throb that goes on until it is told to stop: a beam.
 function Rumble.Hum(isOn: boolean)
 	local wanted = isOn and weakest() ~= nil
 	if wanted == isHumming then
 		return
 	end
 	isHumming = wanted
-	load()
-	local steady = hum :: HapticEffect
+	local steady = effectOf(HUM, RumbleRules.Hum)
+	steady.Looped = true
 	if wanted then
 		steady:Play()
 	else

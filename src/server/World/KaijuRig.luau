@@ -13,6 +13,9 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local WeakSpotRig = require(script.Parent.WeakSpotRig)
 
+local INK = Color3.fromRGB(13, 26, 31)
+local MOONLIT = Color3.fromRGB(176, 206, 226)
+
 local SPAWN_CLEARANCE_STUDS = 1
 
 local KaijuRig = {}
@@ -148,9 +151,17 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ReadabilityOutline"
 	highlight.Adornee = shell
-	highlight.FillTransparency = 1
-	highlight.OutlineColor = Color3.fromRGB(13, 26, 31)
-	highlight.OutlineTransparency = 0.45
+	if kindId == "perigon" then
+		-- A dark edge is nothing against a black sky, and its shadow side is as black as that.
+		highlight.FillColor = MOONLIT
+		highlight.FillTransparency = 0.9
+		highlight.OutlineColor = MOONLIT
+		highlight.OutlineTransparency = 0.3
+	else
+		highlight.FillTransparency = 1
+		highlight.OutlineColor = INK
+		highlight.OutlineTransparency = 0.45
+	end
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = shell
 end

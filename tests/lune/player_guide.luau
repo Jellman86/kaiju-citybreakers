@@ -335,6 +335,46 @@ test("losing the factory explains the depot", function()
 	assert(GuideRules.Commander(commander({ factoryLost = true })).id == "depot", "depot")
 end)
 
+test("in the last minute nobody is sent out of the city to heal", function()
+	local wild = { name = "Whisper Woods", distance = 600, inRing = false, secondsLeft = 90 }
+	local hurt = {
+		isLastMinute = true,
+		isYoung = false,
+		hasBroken = true,
+		health = 0.1,
+		coreDistance = 400,
+		wild = wild,
+	}
+	local function step(more: { [string]: any })
+		local state = table.clone(hurt) :: any
+		for key, value in more do
+			state[key] = value
+		end
+		return GuideRules.Kaiju(kaiju(state))
+	end
+	for _, more in { {}, { generatorDistance = 300 }, { isRuin = true }, { coreDistance = 3000 } } do
+		local it = step(more)
+		assert(it.title == "ALL OR NOTHING!" and #it.detail <= 80, `{it.title}: {it.detail}`)
+	end
+	assert(step({ isRuin = true }).detail:find("city"), "there are no cores to win by")
+	assert(step({ coreDistance = 60, cityLeft = 0.05 }).title == "RIP OUT ITS HEART!")
+	assert(step({ evolutionReady = true }).id == "evolve", "that heals it, and at once")
+	assert(step({ isLastMinute = false }).id == "wild", "before that it goes and heals")
+	assert(step({ isYoung = true }).id ~= "wild" and step({ isYoung = true }).id ~= "rest")
+end)
+
+test("somebody new is told how to run on the way to the first town", function()
+	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
+		for _, wayOut in { Vector3.new(0, 0, 680), false } do
+			local state = kaiju({ stage = "Learning", input = input })
+			state.wayOut = wayOut or nil
+			local step = GuideRules.Kaiju(state)
+			assert(step.id == (if wayOut then "leave" else "walk"), step.id)
+			assert(step.detail:find("to go faster") and #step.detail <= 80, step.detail)
+		end
+	end
+end)
+
 test("a new kaiju walks, smashes, tries its attacks and then hunts cores", function()
 	local steps = {
 		{ id = "leave", state = kaiju({ wayOut = Vector3.new(0, 0, 680) }) },
@@ -708,11 +748,14 @@ test("losing makes the computer easier, winning harder, within limits", function
 		SoloTuning.KaijuHealth(level) > 0.6 and SoloTuning.CityDamage(level) > 0.5,
 		"still a fight"
 	)
-	assert(SoloTuning.Notice(level, false) == nil, "says nothing when nothing changes")
+	assert(SoloTuning.Notice(0, false) == nil, "not a word about it to somebody who lost")
+	assert(SoloTuning.Notice(0, false, true) == nil, "nor to a kaiju")
+	assert(SoloTuning.Notice(0, true) == SoloTuning.Harder)
 	for _ = 1, 12 do
 		level = SoloTuning.After(level, true)
 	end
 	assert(level == SoloTuning.Hardest, "stops at the hardest")
+	assert(SoloTuning.Notice(level, true) == nil, "says nothing when nothing changes")
 	assert(SoloTuning.HeadStart(level) == 0, "no head start for a strong player")
 	assert(SoloTuning.RaidSeconds(level) >= 60, "and still time to get ready")
 	assert(SoloTuning.Mobilised(0) < 1 and SoloTuning.Mobilised(300) == 1, "cities wake up")

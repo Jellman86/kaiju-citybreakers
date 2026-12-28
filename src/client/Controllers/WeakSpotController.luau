@@ -20,6 +20,7 @@ local Look = require(script.Parent.Parent.Look)
 local OwnThings = require(script.Parent.Parent.OwnThings)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
 
@@ -55,7 +56,7 @@ local REACH = 30
 local MARGIN = Vector2.new(200, 124)
 -- While it is down a hit anywhere counts, so its whole body is gold for commanders: how
 -- clear the gold is between beats and on one, and with effects turned down.
-local DOWN_CLEAR, DOWN_BRIGHT, DOWN_CALM = 0.78, 0.42, 0.62
+local DOWN_CLEAR, DOWN_BRIGHT, DOWN_CALM = 0.86, 0.6, 0.74
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
@@ -328,6 +329,21 @@ local function faceted(piece: Instance, eye: Vector3)
 	end
 end
 
+-- In the opening shot it is a monster and no target yet, so the gold is not to be seen.
+function WeakSpotController:_hideForOpening()
+	local kaiju = KaijuLocator.Character()
+	local shell = if kaiju then kaiju:FindFirstChild(KaijuRoster.ShellName) else nil
+	local clear = if player:GetAttribute(PanelState.Attribute.Opening) == true then 1 else 0
+	for _, piece in if shell then shell:GetChildren() else {} do
+		if
+			piece:IsA("BasePart")
+			and (piece.Color == GOLD or piece.Color == CLOSE or piece.Color == OWN)
+		then
+			piece.LocalTransparencyModifier = clear
+		end
+	end
+end
+
 function WeakSpotController:_scan()
 	local kaiju = KaijuLocator.Character()
 	self._kaiju = kaiju
@@ -590,6 +606,7 @@ function WeakSpotController:_onHit(message: any)
 	if message.shooterUserId == player.UserId then
 		floatText(message.position, tostring(math.round(message.damage)), 34, 0.8)
 		Sfx.Play("WeakSpotHit", message.position)
+		Rumble.Play("Spot")
 		for part, mark in self._marks do
 			if not message.anywhere and part:GetAttribute(ATTRIBUTE.Label) == message.label then
 				mark.hitAt = os.clock()
@@ -624,6 +641,12 @@ function WeakSpotController:Start()
 		self._connections,
 		self._remote.OnClientEvent:Connect(function(message)
 			self:_onHit(message)
+		end)
+	)
+	table.insert(
+		self._connections,
+		player:GetAttributeChangedSignal(PanelState.Attribute.Opening):Connect(function()
+			self:_hideForOpening()
 		end)
 	)
 	table.insert(

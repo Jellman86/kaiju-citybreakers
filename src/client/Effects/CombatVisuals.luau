@@ -871,11 +871,10 @@ end
 -- none of the light they do.
 function CombatVisuals.Land(ground: Vector3, inWater: boolean)
 	CameraShake.AddAt(ground, 0.5, 520)
-	Sfx.Play("Footstep", ground)
+	Sfx.Play("Land", ground)
 	if inWater or ground.Y < -3 then
 		Sfx.Play("Splash", ground)
 	else
-		Sfx.Play("BoulderHit", ground)
 		fling(ground + Vector3.new(0, 2, 0), 8, 44, 2.4, Color3.fromRGB(116, 98, 82))
 	end
 	DustPool.Burst(CFrame.new(ground + Vector3.new(0, 1, 0)), {
@@ -934,8 +933,9 @@ function CombatVisuals.MeteorLand(character: Model?, position: Vector3)
 		Color3.fromRGB(236, 240, 255)
 	)
 	CombatVisuals.Flash(position + Vector3.new(0, 8, 0), accent, 16)
+	Sfx.Play("Slam", position, 1.2)
 	Sfx.Play("BigExplosion", position)
-	CameraShake.AddAt(position, 0.9, 800)
+	CameraShake.AddAt(position, 0.9, 800, "Slam")
 	DustPool.Burst(CFrame.new(position + Vector3.new(0, 2, 0)), {
 		count = 44,
 		size = 22,
@@ -959,9 +959,10 @@ function CombatVisuals.Scrap(
 	fling(center, count, speed, size, color, Enum.Material.CorrodedMetal)
 end
 
--- Fire, a hard flash, rolling smoke and a thump that reaches the camera.
-function CombatVisuals.Explosion(position: Vector3, radius: number)
-	Sfx.Play("BigExplosion", position, math.clamp(radius / 20, 0.6, 1.3))
+-- Fire, a hard flash, rolling smoke and a thump that reaches the camera. `sound` is for what
+-- has a bang of its own.
+function CombatVisuals.Explosion(position: Vector3, radius: number, sound: string?)
+	Sfx.Play(sound or "BigExplosion", position, math.clamp(radius / 20, 0.6, 1.3))
 	CameraShake.AddAt(position, math.clamp(radius / 40, 0.2, 0.6), radius * 14)
 	local flash = effectPart(
 		"ExplosionFlash",
@@ -1622,7 +1623,7 @@ function CombatVisuals.Evolve(character: Model, title: string)
 	local at = root.Position
 	Sfx.Roar(KaijuRoster.Of(character).id, at)
 	Sfx.Play("Evolve", at)
-	CameraShake.AddAt(at, 0.7, 700)
+	CameraShake.AddAt(at, 0.7, 700, "Evolve")
 	-- Bright enough to hide the moment one body turns into the next.
 	local chest = at + Vector3.new(0, 14, 0) * form.scale
 	CombatVisuals.Flash(chest, form.core, 38)

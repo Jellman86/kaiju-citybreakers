@@ -71,6 +71,8 @@ type Hatchling = {
 	caller: Player?,
 	-- Whoever it has come for (Raid): it goes for them and what is beside them.
 	raids: Player?,
+	-- One of the few that somebody new meets first (BroodContract.Greeter).
+	isGreeter: boolean,
 	bornAt: number,
 	nextThinkAt: number,
 	nextBiteAt: number,
@@ -272,14 +274,20 @@ end
 
 -- A few that have come on ahead of their parent, which may be at the other end of the
 -- island (EarlyRaid). Says how many found somewhere to come up, and whether there were as
--- many about as there may be already.
-function BroodService:Raid(places: { Vector3 }, player: Player): (number, boolean)
+-- many about as there may be already. A greeting is of the smallest there are.
+function BroodService:Raid(
+	places: { Vector3 },
+	player: Player,
+	isGreeting: boolean?
+): (number, boolean)
 	local kaiju = KaijuLocator.Character()
 	if not kaiju then
 		return 0, false
 	end
 	local kindId = KaijuRoster.Of(kaiju).id
-	local pack = BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju))
+	local pack = if isGreeting
+		then { BroodContract.Greeter(kindId) }
+		else BroodContract.Pack(kindId, KaijuGrowth.Level(kaiju))
 	local hatched = 0
 	for index, place in places do
 		local ground = self:_ground(place)
@@ -288,7 +296,9 @@ function BroodService:Raid(places: { Vector3 }, player: Player): (number, boolea
 			return hatched, true
 		elseif ground then
 			local mob = pack[(self._sequence + index) % #pack + 1]
-			self:_hatch(nil, ground, kindId, mob, os.clock()).raids = player
+			local record = self:_hatch(nil, ground, kindId, mob, os.clock())
+			record.raids = player
+			record.isGreeter = isGreeting == true
 			hatched += 1
 		end
 	end
@@ -395,6 +405,7 @@ function BroodService:_hatch(
 		isAlpha = isAlpha == true,
 		caller = player,
 		raids = nil,
+		isGreeter = false,
 		bornAt = now,
 		-- They climb out of the ground before they run.
 		nextThinkAt = now + 0.9 + self._random:NextNumber(0, 0.4),
@@ -537,7 +548,15 @@ function BroodService:_choosePrey(record: Hatchling): Prey?
 	local hunts = order == BroodContract.Order.Commanders
 	local raided = record.raids and record.raids.Character
 	local centre = if raided then raided:GetPivot().Position else nil
+	-- A greeter is there to be shot by somebody on foot, and leaves everything else alone
+	-- for as long as there is somebody.
+	local isMeeting = record.isGreeter
+		and record.raids ~= nil
+		and VehicleContract.IsOnFoot(record.raids)
 	local function consider(prey: Prey, furthest: number)
+		if isMeeting and prey.model ~= raided then
+			return
+		end
 		local offset = (prey.part.Position - origin) * HORIZONTAL
 		local distance = offset.Magnitude
 		local hurtParent = now < (self._revenge[prey.model] or 0)
@@ -699,10 +718,16 @@ function BroodService:_hurt(record: Hatchling, prey: Prey, share: number?)
 			)
 			self:_showTrick(record, prey.part.Position)
 		elseif humanoid then
+			local spares = if record.isGreeter
+				then humanoid.MaxHealth * BroodContract.GreeterSpares
+				else 0
+			local amount = math.min(bite.human * might, humanoid.Health - spares)
 			prey.model:SetAttribute(RampageRules.StruckAttribute, Workspace:GetServerTimeNow())
-			humanoid:TakeDamage(bite.human * might)
+			if amount > 0 then
+				humanoid:TakeDamage(amount)
+			end
 		end
-	else
+	elseif not record.isGreeter then
 		local caller = record.caller
 		self._destructionService:Damage(
 			if caller and PlayerRole.IsKaiju(caller) then caller else nil,

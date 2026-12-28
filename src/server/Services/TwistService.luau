@@ -2,6 +2,7 @@
 
 -- Draws what is different about each round (RoundTwist) and does the parts of it that are
 -- nobody else's work: the start that HEAD START gives, and the rocks of METEOR SHOWER.
+-- From the results on it says which one the next SURPRISE ROUND will have, and keeps to it.
 -- The rest asks RoundTwist for itself.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,8 +11,11 @@ local Workspace = game:GetService("Workspace")
 
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
+local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
@@ -57,6 +61,9 @@ function TwistService.new(links: Links)
 		_before = {} :: { string },
 		-- What every round is to have from now on, whatever is drawn (Force).
 		_forced = nil :: { twists: { RoundTwist.Twist }, kind: RoundTwist.Kind }?,
+		-- What the next surprise will be, if it is to be one. Kept while it may be something
+		-- else after all, so that nobody gets another by stepping in and out of the line.
+		_promise = nil :: RoundTwist.Twist?,
 		_hasGiven = false,
 		-- Who has had the points of HEAD START in this round.
 		_paid = {} :: { [number]: boolean },
@@ -66,29 +73,23 @@ function TwistService.new(links: Links)
 	}, TwistService)
 end
 
--- Before a round, with everybody who is in it. Somebody leaving can have it drawn again,
--- and then nothing is left of the draw before.
-function TwistService:Draw(round: number, map: string, players: { Player })
+function TwistService:_kindFor(players: { Player }): RoundTwist.Kind
+	if ReplicatedStorage:GetAttribute(RoundTwist.OffAttribute) == true then
+		return "WarmUp"
+	end
 	local veterans = 0
 	for _, player in players do
 		if self._links.roundService:HasPlayed(player) then
 			veterans += 1
 		end
 	end
-	if round == self._round then
-		for _, id in self._counted do
-			self._drawn[id] = math.max(0, (self._drawn[id] or 0) - 1)
-		end
-		self._last = self._before
-	end
-	self._round, self._before, self._counted = round, self._last, {}
-	local done = self._links.roundService:GetRunDone()
-	local kind: RoundTwist.Kind = if ReplicatedStorage:GetAttribute(RoundTwist.OffAttribute)
-			== true
-		then "WarmUp"
-		else RunRules.KindFor(done, #players, veterans)
-	local twists = RoundTwist.Draw({
+	return RunRules.KindFor(self._links.roundService:GetRunDone(), #players, veterans)
+end
+
+function TwistService:_drawFor(kind: RoundTwist.Kind, map: string, also: { string }?)
+	return RoundTwist.Draw({
 		map = map,
+		also = also,
 		kind = kind,
 		last = self._last,
 		drawn = self._drawn,
@@ -96,6 +97,56 @@ function TwistService:Draw(round: number, map: string, players: { Player })
 			return self._random:NextInteger(1, count)
 		end,
 	})
+end
+
+-- Between two rounds. It has to fit every map that somebody has voted for, and is another
+-- one as soon as it does not.
+function TwistService:_look()
+	local players, maps = {} :: { Player }, {} :: { string }
+	for _, player in Players:GetPlayers() do
+		if LobbyContract.IsQueued(player) or player:GetAttribute(GoOn.Attribute) == true then
+			table.insert(players, player)
+		end
+		local vote = MapRoster.FindOpen(player:GetAttribute(MapRoster.VoteAttribute))
+		if vote and not table.find(maps, vote.id) then
+			table.insert(maps, vote.id)
+		end
+	end
+	if #maps == 0 then
+		maps[1] = MapRoster.Usual().id
+	end
+	local forced = self._forced
+	if forced then
+		RoundTwist.Promise(if forced.kind == "One" then forced.twists[1] else nil)
+		return
+	elseif self:_kindFor(if #players > 0 then players else Players:GetPlayers()) ~= "One" then
+		RoundTwist.Promise(nil)
+		return
+	end
+	local promise = self._promise
+	if not promise or not RoundTwist.FitsAll(promise, maps) then
+		self._promise = self:_drawFor("One", maps[1], maps)[1]
+	end
+	RoundTwist.Promise(self._promise)
+end
+
+-- Before a round, with everybody who is in it. Somebody leaving can have it drawn again,
+-- and then nothing is left of the draw before.
+function TwistService:Draw(round: number, map: string, players: { Player })
+	if round == self._round then
+		for _, id in self._counted do
+			self._drawn[id] = math.max(0, (self._drawn[id] or 0) - 1)
+		end
+		self._last = self._before
+	end
+	self._round, self._before, self._counted = round, self._last, {}
+	local kind = self:_kindFor(players)
+	local promise = self._promise
+	local twists = if kind == "One"
+			and promise
+			and RoundTwist.FitsAll(promise, { map })
+		then { promise }
+		else self:_drawFor(kind, map)
 	local forced = self._forced
 	if forced then
 		kind, twists = forced.kind, forced.twists
@@ -272,6 +323,8 @@ end
 
 function TwistService:Begin()
 	self._running = true
+	self._promise = nil
+	RoundTwist.Promise(nil)
 	self._hasGiven = false
 	table.clear(self._paid)
 	self._nextRockAt = os.clock() + ROCK.firstSeconds
@@ -287,7 +340,12 @@ function TwistService:Start()
 		self._clock += dt
 		if self._clock >= STEP_SECONDS then
 			self._clock = 0
-			if self._running and self._links.roundService:GetPhase() == "Active" then
+			local roundService = self._links.roundService
+			if roundService:GetPhase() ~= "Active" then
+				if not roundService:IsDrawn() then
+					self:_look()
+				end
+			elseif self._running then
 				self:_step()
 			end
 		end

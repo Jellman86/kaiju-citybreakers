@@ -1630,16 +1630,83 @@ function FactoryService:MarchAll(cityId: string, seconds: number)
 	end
 end
 
+-- Whether something stands between that place and the kaiju, and between it and the camera of
+-- whoever plays the kaiju and looks that way.
+function FactoryService:_isHidden(place: Vector3, kaiju: Vector3): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {} :: { Instance }
+	if self._runtimeFolder then
+		table.insert(ignore, self._runtimeFolder)
+	end
+	local body = KaijuLocator.Character()
+	if body then
+		table.insert(ignore, body)
+	end
+	params.FilterDescendantsInstances = ignore
+	params.IgnoreWater = true
+	local way = (place - kaiju) * HORIZONTAL
+	local back = if way.Magnitude > 1 then way.Unit * -70 else Vector3.zero
+	for _, eye in { kaiju + Vector3.new(0, 20, 0), kaiju + back + Vector3.new(0, 55, 0) } do
+		if not workspace:Raycast(eye, place - eye, params) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Where one of the first wave sets out: behind a building or a hill close by, or else from the
+-- nearest road that is far enough away, on the city's side. `lift` is how high up.
+function FactoryService:_placeNear(
+	city: WorldPlan.CityPlan,
+	kaiju: Vector3,
+	commanders: { Vector3 },
+	taken: { Vector3 },
+	lift: number
+): Vector3?
+	local near = LastStandRules.Near
+	local up = Vector3.new(0, lift, 0)
+	local place = LastStandRules.SetOutNear(
+		RoadNavigator.NodesNear(kaiju, near.least, near.most, 48),
+		kaiju,
+		city.center,
+		commanders,
+		taken,
+		function(street: Vector3): boolean
+			return self:_isHidden(street + up + Vector3.new(0, 8, 0), kaiju)
+		end
+	)
+	if place then
+		return place
+	end
+	local roads = {} :: { Vector3 }
+	for _, road in
+		RoadNavigator.NodesNear(
+			kaiju,
+			LastStandRules.ClearOfKaiju,
+			LastStandRules.FarthestRoad,
+			math.huge
+		)
+	do
+		if ((road - kaiju) * HORIZONTAL):Dot((city.center - kaiju) * HORIZONTAL) > 0 then
+			table.insert(roads, road)
+		end
+	end
+	return LastStandRules.SetOut(roads, kaiju, commanders, taken)
+end
+
 -- One more, for nothing, out to meet the kaiju. A tank sets out from a street on that side of
--- the city, where nobody sees it appear, and an aircraft comes up from behind the houses. It
--- works from a factory in ruins as well: these come from all over the island.
+-- the city, where nobody sees it appear, and an aircraft comes up from behind the houses. One
+-- of the first wave starts nearer (_placeNear). It works from a factory in ruins as well: these
+-- come from all over the island. Returns where it set out.
 function FactoryService:March(
 	cityId: string,
 	unitId: string,
 	kaiju: Vector3,
 	commanders: { Vector3 },
-	seconds: number
-): boolean
+	seconds: number,
+	isFirstWave: boolean
+): Vector3?
 	local unit, city = UnitContract.Get(unitId), WorldPlan.CityById(cityId)
 	local home: FactoryRecord? = nil
 	for _, factory in self._factories do
@@ -1648,42 +1715,49 @@ function FactoryService:March(
 		end
 	end
 	if not unit or not city or not home then
-		return false
+		return nil
 	end
-	local away = (city.center - kaiju) * HORIZONTAL
-	local out = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
-	local place: CFrame? = nil
-	if unit.archetype == VehicleContract.Archetype.Tank then
-		local taken = {} :: { Vector3 }
-		for _, record in self._vehicles do
-			if record.health > 0 and record.archetype == VehicleContract.Archetype.Tank then
-				table.insert(taken, record.rootPart.Position)
-			end
+	local taken = {} :: { Vector3 }
+	for _, record in self._vehicles do
+		if record.health > 0 then
+			table.insert(taken, record.rootPart.Position)
 		end
-		local streets =
-			RoadNavigator.NodesNear(city.center, 0, city.radius + PLACE_MARGIN, math.huge)
-		local street = LastStandRules.SetOut(streets, kaiju, commanders, taken)
-		if street then
-			local at = street + Vector3.new(0, Config.Factories.TankDriverGroundClearance, 0)
-			place = CFrame.lookAt(at, at - out)
-		end
-	else
-		local side = (home.spawnSequence % 3 - 1) * MARCH_ASIDE
-		local at = city.center
+	end
+	local isTank = unit.archetype == VehicleContract.Archetype.Tank
+	local lift = if isTank then Config.Factories.TankDriverGroundClearance else MARCH_LIFT
+	local street = if isFirstWave
+		then self:_placeNear(city, kaiju, commanders, taken, lift)
+		else nil
+	if not street and isTank then
+		street = LastStandRules.SetOut(
+			RoadNavigator.NodesNear(city.center, 0, city.radius + PLACE_MARGIN, math.huge),
+			kaiju,
+			commanders,
+			taken
+		)
+	end
+	local at: Vector3? = nil
+	if street then
+		at = street + Vector3.new(0, lift, 0)
+	elseif not isTank then
+		local away = (city.center - kaiju) * HORIZONTAL
+		local out = if away.Magnitude > 1 then away.Unit else Vector3.zAxis
+		at = city.center
 			+ out * city.radius * MARCH_BEHIND
-			+ out:Cross(Vector3.yAxis) * side
-			+ Vector3.new(0, MARCH_LIFT, 0)
-		place = CFrame.lookAt(at, at - out)
+			+ out:Cross(Vector3.yAxis) * (home.spawnSequence % 3 - 1) * MARCH_ASIDE
+			+ Vector3.new(0, lift, 0)
 	end
+	local place = if at then CFrame.lookAt(at, Vector3.new(kaiju.X, at.Y, kaiju.Z)) else nil
 	local record = self:_spawnVehicle(home, unit, self:_neediest(home), place)
 	if not record then
-		return false
+		return nil
 	end
 	local now = os.clock()
 	record.isExtra = true
 	record.marchUntil = now + seconds
+	record.model:SetAttribute(LastStandRules.Attribute.SetOut, workspace:GetServerTimeNow())
 	self._senses:Tell(record.lookout, kaiju, now)
-	return true
+	return record.rootPart.Position
 end
 
 -- Says where the kaiju is to all who are looking for it.

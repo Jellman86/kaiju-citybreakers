@@ -168,9 +168,10 @@ local function isStanding(structure: Model?): boolean
 		and structure:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
 end
 
--- The airbase of the city that makes the last stand, while it lasts.
+-- The airbase of the city that makes the last stand, while it lasts. One that was the only
+-- city keeps its usual pace (LastStandRules.Guns).
 local function isLast(base: Base): boolean
-	return LastStandRules.IsAt(base.city.cityId)
+	return LastStandRules.IsAt(base.city.cityId) and not LastStandRules.IsOnlyCity()
 end
 
 local function turned(base: Base, seconds: number): number
