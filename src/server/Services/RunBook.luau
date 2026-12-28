@@ -120,6 +120,20 @@ function RunBook:IsVeteran(id: number): boolean
 	return self._veterans[id] == true
 end
 
+-- Somebody says they have been here before: nothing is kept between two visits, so there is
+-- only their word for it, and all it does is to spare them the lessons. If nothing of the run
+-- has been played yet it goes straight to the second round, which is the first with a surprise.
+function RunBook:Claim(id: number)
+	self:Join(id)
+	self._veterans[id] = true
+	if self._done == 0 then
+		self._done = 1
+		for other in self._marks do
+			self._marks[other] = MARK.Missed
+		end
+	end
+end
+
 function RunBook:LostInARow(id: number): number
 	return self._lost[id] or 0
 end

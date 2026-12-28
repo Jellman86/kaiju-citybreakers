@@ -276,6 +276,14 @@ function RoundService:_shareRun()
 	end
 end
 
+-- Somebody who knows the game from another day (RunBook.Claim).
+function RoundService:ClaimPlayed(player: Player)
+	if not self._run:IsVeteran(player.UserId) then
+		self._run:Claim(player.UserId)
+		self:_shareRun()
+	end
+end
+
 -- Only for trying a late round in Studio (RunTest).
 function RoundService:PretendRun(done: number)
 	self._run:Pretend(done)

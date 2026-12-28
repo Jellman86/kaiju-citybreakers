@@ -113,6 +113,8 @@ export type PlayerSettingsPayload = {
 	-- What they have just voted for, while they are still answering the rest.
 	vote: { map: string?, mode: string? }?,
 	sitOut: boolean?,
+	-- They have played on another day (RunBook.Claim).
+	knowsGame: boolean?,
 	-- They have put the card of the last round away.
 	done: boolean?,
 	-- Out of the battle and back to the lobby.

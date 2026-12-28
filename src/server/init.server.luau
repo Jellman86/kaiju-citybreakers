@@ -1512,6 +1512,9 @@ local settingsConnection = playerSettingsRemote.OnServerEvent:Connect(function(p
 	if not remoteRateLimiter:Allow(player, "playerSettings", 0.25) then
 		return
 	end
+	if payload.knowsGame == true and not roundService:IsDrawn() then
+		roundService:ClaimPlayed(player)
+	end
 	if payload.sitOut == true and not roundService:IsDrawn() then
 		kaijuService:SetSwap(player, false)
 		PlayerReadiness.SetQueued(player, false)

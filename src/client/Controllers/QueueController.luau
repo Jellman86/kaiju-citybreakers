@@ -47,6 +47,8 @@ type View = {
 	welcome: boolean?,
 	-- How far the run is, and what comes next.
 	run: boolean?,
+	-- A way past the lessons, for somebody the game does not know.
+	knows: boolean?,
 }
 
 local player = Players.LocalPlayer
@@ -59,7 +61,7 @@ local ROLL_SECONDS = 2.4
 local BRIEFING =
 	table.freeze({ width = 580, title = 42, body = 21, foot = 17, top = 18, bottom = 22 })
 local LOW = table.freeze({ width = 516, title = 30, body = 18, foot = 15, top = 12, bottom = 16 })
-local WIDE = 600
+local WIDE = 640
 local MARGIN = 10
 -- A few steps: on the way to somewhere, and no longer in need of a welcome. In studs. In
 -- one look nobody walks further than a step; further is the server putting them somewhere.
@@ -198,6 +200,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 	end)
 	local vote = player:GetAttribute(MapRoster.VoteAttribute)
 	local modeVote = player:GetAttribute(GameMode.VoteAttribute)
+	local isKnown = player:GetAttribute(RunRules.VeteranAttribute) == true
 	local map = if vote then MapRoster.Get(vote) else MapRoster.Usual()
 	if LobbyContract.IsQueued(player) then
 		local waitingFor = {}
@@ -218,12 +221,14 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 				else `Starts in {seconds}s`,
 			change = true,
 			leave = true,
+			knows = not isKnown,
 		}
 	end
 	return {
 		title = if #names > 0
 			then string.upper(`{listOf(names)} {if #names == 1 then "wants" else "want"} to play!`)
 			elseif hasPlayed then "ONE MORE ROUND?"
+			elseif isKnown then "WELCOME BACK"
 			else "WELCOME ABOARD",
 		accent = C.Yellow,
 		body = if hasPlayed
@@ -231,6 +236,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 			elseif #names > 0 then "Step on the glowing pad to join in, or stay here and watch."
 			else "Step on the glowing pad to play. Or take a look around first.",
 		welcome = #names == 0 and not hasPlayed,
+		knows = not hasPlayed and not isKnown,
 		run = hasPlayed,
 		again = hasPlayed,
 		change = hasPlayed,
@@ -620,6 +626,19 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		end
 	)
 	again.button.Size = UDim2.fromOffset(260, 50)
+	-- Nor next to PLAY AGAIN, which is for those it does know.
+	local knows = UiKit.KeyButton(
+		buttons,
+		"Knows",
+		"I'VE PLAYED BEFORE",
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonY,
+		C.Yellow,
+		function()
+			settingsRemote:FireServer({ knowsGame = true })
+		end
+	)
+	knows.button.Size = UDim2.fromOffset(272, 50)
 	local change = UiKit.KeyButton(
 		buttons,
 		"Change",
@@ -646,7 +665,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		end
 	)
 	-- Torn paint, like the card they are on.
-	for _, made in { watch, again, change, leave } do
+	for _, made in { watch, again, knows, change, leave } do
 		made.skin.Set("Paint", if made == leave then C.Bone else C.Yellow)
 		made.button.FontFace = Face.Shout
 		made.button.TextSize = 25
@@ -711,19 +730,21 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		card.Visible = view ~= nil
 		watch.SetShown(view ~= nil and view.watch == true)
 		again.SetShown(view ~= nil and view.again == true)
+		knows.SetShown(view ~= nil and view.knows == true)
 		change.SetShown(view ~= nil and view.change == true)
 		leave.SetShown(view ~= nil and view.leave == true)
 		-- Three of them side by side want a wider card.
-		local three = again.button.Visible and leave.button.Visible
+		local three = (again.button.Visible or knows.button.Visible) and leave.button.Visible
 		if three ~= isWide then
 			isWide = three
 			again.button.Size = UDim2.fromOffset(if three then 196 else 260, 50)
-			change.button.Size = UDim2.fromOffset(if three then 156 else 180, 50)
+			change.button.Size = UDim2.fromOffset(if three then 144 else 180, 50)
 			leave.button.Size = change.button.Size
 			isLow = nil
 		end
 		buttons.Visible = watch.button.Visible
 			or again.button.Visible
+			or knows.button.Visible
 			or change.button.Visible
 			or leave.button.Visible
 		if not view then

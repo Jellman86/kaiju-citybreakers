@@ -314,6 +314,25 @@ test("a late run can be tried with a score behind it", function()
 	assert(book:ViewFor(ANN).champion.name == nil)
 end)
 
+test("whoever has played on another day skips the first round of the run", function()
+	local book = Book.new()
+	book:Join(ANN)
+	book:Join(BO)
+	book:Claim(ANN)
+	assert(book:IsVeteran(ANN) and not book:IsVeteran(BO))
+	assert(book:MarksOf(ANN) == "-" and book:MarksOf(BO) == "-")
+	assert(
+		Rules.KindFor(book:GetDone(), 1, 1) == "One"
+			and Rules.KindFor(book:GetDone(), 2, 1) == "One"
+	)
+	assert(Rules.KindFor(book:GetDone(), 5, 1) == "WarmUp", "a crowd of newcomers comes first")
+	-- Later on it changes nothing for the others.
+	finish(book, DUEL, "Kaiju")
+	local done = book:GetDone()
+	book:Claim(CY)
+	assert(book:GetDone() == done and book:IsVeteran(CY))
+end)
+
 test("the champion's name has a star", function()
 	assert(Rules.Starred("Ann", true) == "★ Ann")
 	assert(Rules.Starred("Ann", nil) == "Ann" and Rules.Starred("Ann", false) == "Ann")
