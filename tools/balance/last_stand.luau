@@ -19,7 +19,7 @@ local function compare(name: string, sort: any, changes: { [string]: any }?)
 		for key, value in changes or {} do
 			setup[key] = value
 		end
-		setup.tries, setup.noStand = 480, without
+		setup.tries, setup.noStand = if #sort.commanders == 1 then 1440 else 480, without
 		local result = Rounds.Play(setup)
 		local stands = result.stands
 		print(
@@ -53,6 +53,14 @@ for _, level in { 1, 3 } do
 	table.insert(CASES, {
 		name = `lone kaiju, level {level}`,
 		sort = Sorts.LoneKaiju,
+		changes = { level = level },
+	})
+end
+table.insert(CASES, { name = "one against one", sort = Sorts.Two })
+for _, level in { -1, 1, 3 } do
+	table.insert(CASES, {
+		name = `one against the computer, level {level}`,
+		sort = Sorts.LoneCommander,
 		changes = { level = level },
 	})
 end

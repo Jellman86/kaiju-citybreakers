@@ -106,6 +106,8 @@ local USUAL = table.freeze({
 	-- that a double chain brings on: worth less than the waits alone, as nobody keeps up.
 	StandOther = 1.4,
 	StandUnits = 1.35,
+	-- Of the time of a computer's kaiju that has turned on the rescuers of a lone commander.
+	FightsRescuers = 0.85,
 	-- Where a commander's skill of 0 to 1 starts and how much it adds: shots that hit.
 	Aim = 0.35,
 
@@ -606,7 +608,39 @@ function Round.Run(side: Side, random: any): Outcome
 	-- The last stand: when it began, how many waves have come, and who is still out there.
 	local standAt: number?, waves, stoodAt, leastStood = nil, 0, nil :: number?, 1
 	local field = {} :: { Unit }
-	local kindOfStand = LastStandRules.KindOf(not isComputer, #side.commanders)
+	-- Until when the computer's kaiju has eyes only for those who came to the rescue.
+	local turnsUntil: number? = nil
+	local kindOfStand = LastStandRules.KindOf(not isComputer, #side.commanders, count)
+
+	-- With one city it begins when the shield is down, and else when all the others have gone.
+	local function stand(now: number)
+		if stoodAt then
+			return
+		end
+		stoodAt = health / whole
+		if side.noStand then
+			return
+		end
+		standAt = now + math.ceil(LastStandRules.After(count))
+		if kindOfStand == "Rescue" then
+			health = math.min(whole, health + whole * LastStandRules.RescueHeal)
+		end
+		local raised = 0
+		for _, each in cities do
+			for _, gun in each.guns do
+				if
+					each.core > 0
+					and gun.health <= 0
+					and raised < LastStandRules.Guns[kindOfStand]
+				then
+					raised += 1
+					gun.tier = if lone then 2 else 1
+					gun.owner = math.max(gun.owner, 0)
+					gun.health = Figures.Gun(gun.kind, gun.tier).health
+				end
+			end
+		end
+	end
 
 	local function grow()
 		if #grown >= 3 or bio < EconomyContract.EvolutionThresholds[#grown + 1] then
@@ -800,12 +834,18 @@ function Round.Run(side: Side, random: any): Outcome
 				tanks += if unit.id == "Gunship" then 0 else figure.crew * 1.35
 			end
 			if not isYoung then
-				hurt(Figures.Jets() * fire * (if standAt then 1.5 else 1), "jets", 0)
+				hurt(
+					Figures.Jets()
+						* fire
+						* (if standAt and now >= standAt and count > 1 then 1.5 else 1),
+					"jets",
+					0
+				)
 			end
 		end
 		-- Those who have come out to meet it, for as long as it is outside.
 		local isMet = false
-		if standAt and not side.noStand then
+		if standAt and now >= standAt then
 			local each = LastStandRules.Waves[kindOfStand]
 			while waves < LastStandRules.WavesBy(kindOfStand, now - standAt - PLAY.WaveMeets) do
 				waves += 1
@@ -831,6 +871,9 @@ function Round.Run(side: Side, random: any): Outcome
 					table.insert(city.units, unit)
 				end
 				table.clear(field)
+				if kindOfStand == "Rescue" and not turnsUntil then
+					turnsUntil = now + LastStandRules.LureSeconds
+				end
 			end
 		end
 
@@ -1629,6 +1672,7 @@ function Round.Run(side: Side, random: any): Outcome
 			local fights = if #shooters + #city.units == 0
 				then 0
 				elseif where == "Wander" then PLAY.FightsOnTheWay
+				elseif turnsUntil and now < turnsUntil then PLAY.FightsRescuers
 				else PLAY.FightsAtWork
 			local gunShare = #shooters / math.max(1, #shooters + #city.units)
 			if #shooters > 0 then
@@ -1662,7 +1706,12 @@ function Round.Run(side: Side, random: any): Outcome
 				local slot = random:NextInteger(1, #city.units)
 				local unit = city.units[slot]
 				local breaks = unit.health
-					/ math.max(1, might.vehicle * time * (if standAt then PLAY.StandUnits else 1))
+					/ math.max(
+						1,
+						might.vehicle
+							* time
+							* (if standAt and now >= standAt then PLAY.StandUnits else 1)
+					)
 				if
 					random:NextNumber()
 					< fights * (1 - gunShare) * free / (breaks + PLAY.WalkToGun * 1.6)
@@ -1673,7 +1722,9 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			-- And the rest goes on the city.
 			local blow = might.plain * damageShare
-				+ might.other * otherShare * (if standAt then PLAY.StandOther else 1)
+				+ might.other
+					* otherShare
+					* (if standAt and now >= standAt then PLAY.StandOther else 1)
 			local onto = blow * time * (1 - fights)
 				+ (
 					if where == "Wander"
@@ -1704,6 +1755,9 @@ function Round.Run(side: Side, random: any): Outcome
 					eat(EconomyContract.BioEnergyReward.PowerStationDestroyed, false)
 					where = "Core"
 					placeUntil = now + city.apart / pace
+					if count == 1 and LastStandRules.IsDue(1, 1, limit - now, true) then
+						stand(now)
+					end
 				end
 			elseif where == "Core" and now >= placeUntil then
 				if city.core > CORE * HeartRules.Share then
@@ -1749,20 +1803,8 @@ function Round.Run(side: Side, random: any): Outcome
 					for _, each in cities do
 						still += if each.core > 0 then 1 else 0
 					end
-					if LastStandRules.IsDue(count, still, limit - now) then
-						stoodAt = health / whole
-						if not side.noStand then
-							standAt = now + math.ceil(LastStandRules.AfterSeconds)
-							for _, each in cities do
-								for _, gun in each.guns do
-									if each.core > 0 and gun.health <= 0 then
-										gun.tier = if lone then 2 else 1
-										gun.owner = math.max(gun.owner, 0)
-										gun.health = Figures.Gun(gun.kind, gun.tier).health
-									end
-								end
-							end
-						end
+					if LastStandRules.IsDue(count, still, limit - now, false) then
+						stand(now)
 					end
 				end
 			end

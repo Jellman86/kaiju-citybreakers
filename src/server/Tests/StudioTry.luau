@@ -9,7 +9,8 @@
 --     power station gone and a fifth of the core left, so that its heart can be torn out
 --   game.ServerStorage.StudioTry:Invoke("last")  the same, with every other city down
 --   game.ServerStorage.StudioTry:Invoke("stand")  every city but the furthest one down, and
---     your kaiju left where it is: LAST STAND! comes five seconds later
+--     your kaiju left where it is: LAST STAND! comes five seconds later. In a round with one
+--     city its shield goes instead, and it comes after seven
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -23,12 +24,14 @@ local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 export type Links = {
+	cityCoreService: any,
 	kaijuService: any,
 	economyService: any,
 	destructionService: any,
@@ -188,6 +191,26 @@ local function flatten(links: Links, cityId: any)
 	end
 end
 
+-- A round with one city: its shield goes, or in Total Destruction two thirds of all of it.
+local function onlyCity(links: Links, core: Model): string
+	if links.cityCoreService:GetActiveCityCount() ~= 1 then
+		return "Only one city is left already."
+	elseif not GameMode.IsRuin() then
+		dropShield(links, core)
+		return "The shield is down. LAST STAND! in seven seconds."
+	end
+	local cityId = core:GetAttribute("HomeCityId")
+	for _, structure in CollectionService:GetTagged(DestructibleContract.Tag) do
+		links.cityCoreService:SyncCoreHealth()
+		if links.cityCoreService:IsLaidOpen(cityId, LastStandRules.RuinLeft) then
+			break
+		elseif structure:IsA("Model") and structure:GetAttribute("HomeCityId") == cityId then
+			breakDown(links, structure)
+		end
+	end
+	return "A third of the city is left. LAST STAND! in seven seconds."
+end
+
 local function lastStand(links: Links, kaiju: Model): string
 	if CoreShield.IsYoung(KaijuGrowth.Level(kaiju)) then
 		return 'It has to evolve first: "grow", and pick something.'
@@ -200,8 +223,10 @@ local function lastStand(links: Links, kaiju: Model): string
 			table.insert(cores, core)
 		end
 	end
-	if #cores < 2 then
-		return "This takes a round with two cities still standing."
+	if #cores == 0 then
+		return "No city is standing."
+	elseif #cores == 1 then
+		return onlyCity(links, cores[1])
 	end
 	table.sort(cores, function(a, b)
 		return (a:GetPivot().Position - from).Magnitude > (b:GetPivot().Position - from).Magnitude

@@ -342,6 +342,19 @@ function CityCoreService:IsCityStanding(cityId: string): boolean
 	return record ~= nil and record.active and record.state ~= CityCoreContract.State.Destroyed
 end
 
+-- Whether the kaiju can get at what it came for: the shield is down, or in Total Destruction
+-- no more than `ruinLeft` of the city is.
+function CityCoreService:IsLaidOpen(cityId: string, ruinLeft: number): boolean
+	local record = self._cores[cityId]
+	if not record or not self:IsCityStanding(cityId) then
+		return false
+	elseif record.ruin then
+		return record.maxHealth > 0 and record.health / record.maxHealth <= ruinLeft
+	end
+	-- It is forgotten as it falls (HandleStructureState).
+	return record.station == nil and not self._isKaijuYoung
+end
+
 -- What there is to break in each city in play: its power station, and then its core.
 function CityCoreService:GetObjectives(): { Model }
 	local cores = {}
