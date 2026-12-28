@@ -8,6 +8,7 @@
 local load = require("./shared")
 
 local WorldPlan = load("WorldPlan")
+local CityRuin = load("CityRuin")
 local TimberRules = load("TimberRules")
 local TurretDefinitions = load("TurretDefinitions")
 local World = {}
@@ -55,6 +56,108 @@ local function average(list: { number }): number
 		sum += value
 	end
 	return if #list > 0 then sum / #list else 0
+end
+
+-- Total Destruction: a kaiju that always goes for the nearest building and hits up to three
+-- at a time with so much each, once every `SWING` seconds.
+local SWING = 0.6
+-- A smash is a box that ends 107 studs in front of a kaiju that has just woken and is 124 wide
+-- (Config.Combat.BasicAttackHitboxSize, KaijuForm). Nobody aims it that well.
+local ARM = 60
+export type Flat = {
+	-- Until the city falls: studs on foot, and seconds of hitting.
+	walk: number,
+	hits: number,
+	-- What a repair could give back about halfway through, as a share of what has to be broken.
+	mend: number,
+}
+local flattened = {} :: { [string]: Flat }
+function World.Flatten(cityId: string, cities: number, second: number, armour: number): Flat
+	local blow = math.max(1, math.round(second * SWING * 2) / 2)
+	local key = `{cityId} {cities} {blow} {armour}`
+	if flattened[key] then
+		return flattened[key]
+	end
+	local all = {} :: { any }
+	local whole = 0
+	for _, building in WorldPlan.Get().buildings do
+		if building.cityId == cityId then
+			table.insert(all, {
+				at = building.cframe.Position,
+				wide = (building.size.X + building.size.Z) / 4,
+				most = building.health,
+				health = building.health,
+			})
+			whole += CityRuin.Weight(building.health)
+		end
+	end
+	local city = WorldPlan.CityById(cityId)
+	local at, wide = { X = city.center.X + city.radius, Z = city.center.Z }, 0
+	local lost, walked, swings = 0, 0, 0
+	local _, needed = CityRuin.Left(whole, 0, #all)
+	local mend = 0
+	local function hit(one: any, amount: number)
+		if one.health <= 0 then
+			return
+		end
+		local harm = math.min(one.health, amount)
+		one.health -= harm
+		lost += CityRuin.Weight(one.most) * harm / one.most
+		if one.health > 1e-6 then
+			return
+		end
+		one.health = 0
+		local near = {}
+		for _, other in all do
+			local gap = flat(one.at, other.at) - one.wide - other.wide
+			if other ~= one and gap < CityRuin.NeighbourReach then
+				table.insert(near, { one = other, gap = gap })
+			end
+		end
+		table.sort(near, function(a, b)
+			return a.gap < b.gap
+		end)
+		for index = 1, math.min(#near, CityRuin.Neighbours) do
+			hit(near[index].one, near[index].one.most * CityRuin.NeighbourShare)
+		end
+	end
+	while lost < needed and swings < 2000 do
+		local reach = {}
+		for _, one in all do
+			if one.health > 0 then
+				table.insert(reach, { one = one, gap = flat(at, one.at) - wide - one.wide })
+			end
+		end
+		table.sort(reach, function(a, b)
+			return a.gap < b.gap
+		end)
+		if reach[1].gap > ARM then
+			walked += reach[1].gap - ARM
+			at = reach[1].one.at
+			for _, each in reach do
+				each.gap = flat(at, each.one.at) - each.one.wide
+			end
+		end
+		swings += 1
+		for index = 1, math.min(3, #reach) do
+			local each = reach[index]
+			if each.gap < ARM then
+				hit(each.one, blow * CityRuin.DamageShareOf(each.one.most, cities, #all, armour))
+			end
+		end
+		if mend == 0 and lost > needed / 2 then
+			for _, one in all do
+				if one.health > 0 then
+					mend += CityRuin.Weight(one.most) * math.min(
+						CityRuin.MendShare,
+						1 - one.health / one.most
+					) / needed
+				end
+			end
+		end
+	end
+	flattened[key] = { walk = walked, hits = swings * SWING, mend = mend }
+	return flattened[key]
 end
 
 function World.Read(): { [string]: Region }

@@ -73,6 +73,16 @@ test("a core stands up to no more than the biggest tower", function()
 	assert(math.abs(blows - tower) < 1e-6)
 end)
 
+test("whatever a city does for its commanders, a house still goes down at one blow", function()
+	local usual, armoured =
+		CityRuin.DamageShareOf(3, 1, 183), CityRuin.DamageShareOf(3, 1, 183, 0.68)
+	assert(armoured == usual and 5 * usual >= 3 - 1e-6, `{usual}`)
+	assert(CityRuin.DamageShareOf(20, 1, 183, 0.5) == CityRuin.DamageShareOf(20, 1, 183) / 2)
+	for cities = 1, 3 do
+		assert(CityRuin.DamageShare(cities, 200) < CityRuin.DamageShare(cities + 1, 200))
+	end
+end)
+
 -- A kaiju that always goes for the nearest building and hits up to three at a time.
 local function flatten(city: any, cities: number): (number, number, number)
 	local all = {}

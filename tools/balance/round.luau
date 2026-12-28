@@ -14,11 +14,13 @@ local BroodContract = load("BroodContract")
 local CityCoreContract = load("CityCoreContract")
 local CityGrowth = load("CityGrowth")
 local CityHelp = load("CityHelp")
+local CityRuin = load("CityRuin")
 local ClimbRules = load("ClimbRules")
 local Config = load("Config")
 local CoreShield = load("CoreShield")
 local EarlyRaid = load("EarlyRaid")
 local EconomyContract = load("EconomyContract")
+local GameMode = load("GameMode")
 local HeartRules = load("HeartRules")
 local JackpotRules = load("JackpotRules")
 local KaijuGrowth = load("KaijuGrowth")
@@ -31,6 +33,7 @@ local LastMinute = load("LastMinute")
 local LastStandRules = load("LastStandRules")
 local RespawnRules = load("RespawnRules")
 local RetreatRules = load("RetreatRules")
+local RoundLength = load("RoundLength")
 local RoundTwist = load("RoundTwist")
 local SoloTuning = load("SoloTuning")
 local SupplyContract = load("SupplyContract")
@@ -171,6 +174,8 @@ export type Side = {
 	noMinute: boolean?,
 	-- This twist and no other, whatever sort of round it is.
 	twist: string?,
+	-- Total Destruction: every city has to come down whole (CityRuin).
+	ruin: boolean?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
@@ -227,6 +232,7 @@ type Gun = {
 }
 type Unit = { id: string, health: number, owner: number }
 type City = {
+	id: string,
 	index: number,
 	radius: number,
 	apart: number,
@@ -306,11 +312,14 @@ function Round.Run(side: Side, random: any): Outcome
 	local count = if lone then Config.Round.SoloAiCityCount else #side.commanders
 	local damageShare = CoreShield.DamageShare(#side.commanders, count)
 	local help = CityHelp.For(#side.commanders, not isComputer)
+	local isRuin = side.ruin == true
+	local armour = if help then help.Armour else 1
+	GameMode.SetInPlay(GameMode.Get(if isRuin then "ruin" else "cores"))
 	if help then
 		damageShare *= help.Armour
 	end
 	local otherShare = CoreShield.OtherShare(damageShare)
-	local limit = Config.Round.ActiveSeconds + Config.Round.SecondsPerCity * count
+	local limit = RoundLength.For(count)
 	local function pick(most: number): number
 		return random:NextInteger(1, most)
 	end
@@ -407,7 +416,9 @@ function Round.Run(side: Side, random: any): Outcome
 			units = {},
 			factory = if lone then 1 else 0,
 			automatic = lone,
-			station = STATION,
+			id = plan.id,
+			-- In Total Destruction `core` is what is left of the whole city.
+			station = if isRuin then 0 else STATION,
 			core = CORE,
 			standing = plan.buildings,
 			buildings = plan.buildings,
@@ -484,6 +495,7 @@ function Round.Run(side: Side, random: any): Outcome
 			if alone
 				then SoloTuning.KaijuHealth(level)
 				elseif isComputer then TeamTuning.KaijuHealth(#side.commanders, side.soloLevel)
+					* (if isRuin then CityRuin.TeamKaijuHealth else 1)
 				elseif help then help.KaijuHealth
 				else 1
 		) * RoundTwist.KaijuHealth()
@@ -591,6 +603,8 @@ function Round.Run(side: Side, random: any): Outcome
 	local retreatAt = 0.12 + 0.45 * skill * random:NextNumber(0.5, 1.3)
 	local forgets = random:NextNumber() < PLAY.FightsToTheEnd * (1 - skill)
 	local leftFrom = "Wander"
+	-- What a repair gives back of a city, in Total Destruction.
+	local mendable = 0
 	local changes = 0
 	local retreats, arrivedAt, packCallAt, packUntil = 0, 0, 0, 0
 	local packBites = 0
@@ -690,7 +704,12 @@ function Round.Run(side: Side, random: any): Outcome
 		for _, city in cities do
 			if city.core > 0 then
 				standing += 1
-				left = math.max(left, (city.core + city.station) / (CORE + STATION))
+				left = math.max(
+					left,
+					if isRuin
+						then city.core / CORE
+						else (city.core + city.station) / (CORE + STATION)
+				)
 			end
 		end
 		local points, spent = 0, 0
@@ -737,7 +756,7 @@ function Round.Run(side: Side, random: any): Outcome
 		local inCity = where == "Wander" or where == "Station" or where == "Core"
 		local siege = false
 		for _, each in cities do
-			siege = siege or each.station < STATION or each.core < CORE
+			siege = siege or (not isRuin and each.station < STATION) or each.core < CORE
 		end
 
 		local function eat(energy: number, isFight: boolean)
@@ -1180,8 +1199,15 @@ function Round.Run(side: Side, random: any): Outcome
 				and pay(repair.Cost)
 			then
 				home.repairedAt = now
-				home.core =
-					math.min(CORE, home.core + CoreShield.Mend(CORE, repair.Fraction, damageShare))
+				home.core = math.min(
+					CORE,
+					home.core
+						+ (
+							if isRuin
+								then CORE * mendable
+								else CoreShield.Mend(CORE, repair.Fraction, damageShare)
+						)
+				)
 				continue
 			end
 			if commander.weapon == "Blaster" and now > 200 and commander.points > 260 then
@@ -1379,6 +1405,11 @@ function Round.Run(side: Side, random: any): Outcome
 				each.plateAt = now + help.PlateSeconds
 				if each.station > 0 then
 					each.station = math.min(STATION, each.station + STATION * help.PlateShare)
+				elseif isRuin then
+					local share = help.PlateShare / EconomyContract.CoreRepair.Fraction
+					if each.core < CORE then
+						each.core = math.min(CORE, each.core + CORE * mendable * share)
+					end
 				else
 					each.core = math.min(CORE, each.core + CORE * help.PlateShare)
 				end
@@ -1688,7 +1719,9 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			local fights = if #shooters + #city.units == 0
 				then 0
-				elseif where == "Wander" then PLAY.FightsOnTheWay
+				elseif
+					where == "Wander" and not (isRuin and now >= placeUntil)
+				then PLAY.FightsOnTheWay
 				else PLAY.FightsAtWork
 			local gunShare = #shooters / math.max(1, #shooters + #city.units)
 			if #shooters > 0 then
@@ -1751,7 +1784,21 @@ function Round.Run(side: Side, random: any): Outcome
 				if hasGrown(KaijuGrowth.Eater) then
 					health = math.min(whole, health + whole * KaijuGrowth.EaterShare * 0.45 * time)
 				end
-				if now >= placeUntil or (isComputer and limit - now < 70) then
+				if isRuin then
+					local flat = World.Flatten(city.id, count, might.plain + might.other, armour)
+					mendable = flat.mend
+					onto = CORE
+						* (1 - fights)
+						* free
+						/ (
+							flat.walk / (pace * (if isComputer then 1 else sprint))
+							+ flat.hits / effort / LastMinute.HitTimes()
+						)
+					if now >= placeUntil then
+						city.core -= onto
+						city.coreFor += 1
+					end
+				elseif now >= placeUntil or (isComputer and limit - now < 70) then
 					where = if city.station > 0 then "Station" else "Core"
 					placeUntil = now + city.radius * 0.5 / pace
 				end
@@ -1784,7 +1831,12 @@ function Round.Run(side: Side, random: any): Outcome
 					city.core = 0
 					eat(HeartRules.Energy, true)
 				end
+			end
+			do
 				if city.core <= 0 then
+					if isRuin then
+						table.insert(cores, city.coreFor)
+					end
 					city.core = 0
 					local feast = hasGrown(KaijuGrowth.Core)
 					if feast then
@@ -1830,7 +1882,7 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			-- Time to go? A player's kaiju backs off to heal. The computer's goes for another
 			-- city if there is one, and otherwise fights on (KaijuMind:_checkAbandonOrCover).
-			local nearlyDone = where == "Core" and city.core < CORE * 0.35
+			local nearlyDone = (isRuin or where == "Core") and city.core < CORE * 0.35
 			if where ~= "Way" and not nearlyDone then
 				-- The computer's runs from a fight it is losing (RetreatRules), and is shot at
 				-- by whoever goes after it.

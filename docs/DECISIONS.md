@@ -1273,3 +1273,22 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Why not nothing at all:** they are still `40` points, and a trap that somebody has paid for has to do something. A trip buys a moment to get away, and nobody can live off it.
 - **In the lab** (800 rounds each, one to four average commanders) it moves who wins by no more than 3 points, which is within the noise.
 - **Hypothesis:** few rounds get that far. Measure: rounds with more than eight mines gone off. If it is one in four, the cap is too low for two or more commanders.
+
+## 2026-12-28 — Total Destruction in the lab
+
+- **Basis:** `tools/balance/`, 800 rounds a line, average players, factory from the start, **n = 0 people**. The lab now plays it (`ruin = true`): `World.Flatten` takes the real city down building by building, with neighbours, and the round uses the time that takes.
+- **How far to trust it: less than the rest of the lab.** All of it hangs on how far a smash reaches. The box ends `107` studs ahead of a kaiju; the lab says people make use of `60`. With `34` every line but the two with one city falls by 10 to 30 points.
+- **Found:** Total Destruction left out the kaiju's extra health against several commanders (`TeamTuning`, `CityHelp`), because the lab could not play it. A kaiju of the computer's had next to no chance against three or four, and against one city a person hardly ever lost.
+- **Decision:** the kaiju's health and the help for commanders are the same in both modes, and the computer's has `1.2` times that against two and more. A blow counts for `0.6`, `1.6`, `2.6` and `3.4` with one to four cities (it was `1.2`, `1.6`, `2`, `2.4`). What a city adds to that for its commanders holds up towers only: a house still goes down at one blow, or the kaiju would feel soft.
+
+| Kaiju wins | Before | Now | Now, if a smash reached 34 studs | Length now |
+| --- | --- | --- | --- | --- |
+| A person against one | 93% | 72% | 73% | 5:22 |
+| A person against two / three / four | 60% / 35% / 44% (with the health; less without) | 42% / 38% / 47% | 31% / 17% / 21% | 7:42 / 9:34 / 11:17 |
+| The computer against one | 57% | 37% | 35% | 8:55 |
+| The computer against two / three / four | 40% / 22% / 20% (with the health; less without) | 53% / 46% / 47% | 27% / 20% / 15% | 8:49 / 11:48 / 14:39 |
+| A lone kaiju | 78% | 82% | 70% | 9:09 |
+
+- **The clock** decides 2% of these rounds at most.
+- **Still outside 35 to 65%:** one against one, and a lone kaiju. The second is easier in a Core Attack still (89% in a third round), and gets harder with every round it wins.
+- **How to tell in play:** seconds from the first blow on a city to its fall. The lab says about `200` with one city and `80` to `100` with more. If it is half as long again, the reach above is wrong and the kaiju needs more help against three and four.

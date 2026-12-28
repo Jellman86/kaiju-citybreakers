@@ -17,6 +17,7 @@ local AtmosphereService = require(script.Services.AtmosphereService)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local BroodService = require(script.Services.BroodService)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local CityCoreService = require(script.Services.CityCoreService)
 local CityHelpService = require(script.Services.CityHelpService)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
@@ -1039,10 +1040,7 @@ roundService:SetHooks({
 		local kaijuPlayer, defenders, _spectators, diceCandidates =
 			kaijuService:AssignRolesForRound(Config.Round.SoloAiCityCount)
 		economyService:ResetForRound(defenders, kaijuPlayer)
-		-- Total Destruction keeps its own numbers: the help there is units and crews.
-		local help = if GameMode.IsRuin()
-			then nil
-			else cityHelpService:For(#defenders, kaijuPlayer ~= nil)
+		local help = cityHelpService:For(#defenders, kaijuPlayer ~= nil)
 		local assignedCities = cityCoreService:ResetForRound(
 			defenders,
 			currentMap.id,
@@ -1053,11 +1051,7 @@ roundService:SetHooks({
 		local taking = #defenders + (if kaijuPlayer then 1 else 0)
 		soloPlayer = if taking == 1 then kaijuPlayer or defenders[1] else nil
 		soloNotice = nil
-		team = if #defenders > 1
-				and not kaijuPlayer
-				and not GameMode.IsRuin()
-			then table.clone(defenders)
-			else {}
+		team = if #defenders > 1 and not kaijuPlayer then table.clone(defenders) else {}
 		local levels = {} :: { any }
 		for _, player in team do
 			-- Somebody new has none yet, and counts as that.
@@ -1069,6 +1063,7 @@ roundService:SetHooks({
 				if soloPlayer and not kaijuPlayer
 					then SoloTuning.KaijuHealth(soloPlayer:GetAttribute(SoloTuning.Attribute))
 					elseif #team > 1 then TeamTuning.KaijuHealth(#team, teamLevel)
+						* (if GameMode.IsRuin() then CityRuin.TeamKaijuHealth else 1)
 					elseif help then help.KaijuHealth
 					else 1
 			) * RoundTwist.KaijuHealth()

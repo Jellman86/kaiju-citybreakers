@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 ### Added
 
 - **Gun parts in every supply crate.** Against a person's kaiju every crate a commander opens makes one of their guns better, for nothing. A core breaks a little sooner there with one or two commanders.
+- **Total Destruction is a fairer fight.** The kaiju now has the same extra health there as in a Core Attack when it faces several commanders, and breaks cities faster the more there are. With only one city, its towers stand up to more; houses still go down at one blow.
 - **The kaiju gets used to mines.** Once they have cost it a fifth of its health in a round, the rest only trip it for half a second and pay nothing.
 - **A kaiju that people play is tougher the more commanders it faces:** a fifth more health against two or three, a third more against four. Three and four commanders now get a little help from their cities too.
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has all of its health there.
