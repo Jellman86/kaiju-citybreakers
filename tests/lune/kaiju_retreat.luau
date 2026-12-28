@@ -613,6 +613,46 @@ local function walk(region: string, from: any, to: any): number?
 	return length
 end
 
+test("a kaiju wades beside a bridge, and not between its towers", function()
+	local spans = 0
+	for _, highway in WorldPlan.Get().highways do
+		local first, last = nil :: any, nil :: any
+		for _, point in highway.points do
+			if point.bridge then
+				first, last = first or point.position, point.position
+			end
+		end
+		if not first then
+			continue
+		end
+		spans += 1
+		local along = ((last - first) * Vector3.new(1, 0, 1)).Unit
+		local navigator = navigators[WorldPlan.RegionAt(first.X).id]
+		for _, way in { 1, -1 } do
+			local from, to = first - along * 260, last + along * 260
+			local path = navigator:FindPath(
+				if way > 0 then from else to,
+				if way > 0 then to else from,
+				function()
+					return true
+				end
+			)
+			assert(#path >= 2, "no way over the river")
+			local before = path[1]
+			for _, point in path do
+				for step = 0, 12 do
+					local at = before:Lerp(point, step / 12)
+					for _, tower in { first, first:Lerp(last, 0.5), last } do
+						assert(flat(at, tower) > highway.halfWidth, `{at} is on the bridge`)
+					end
+				end
+				before = point
+			end
+		end
+	end
+	assert(spans > 0, "there is a bridge on the island")
+end)
+
 test("from every city there is a way to a refuge, twice, and one back from another side", function()
 	for lairId, kindId in LAIRS do
 		local lair = WorldPlan.Lairs[lairId]

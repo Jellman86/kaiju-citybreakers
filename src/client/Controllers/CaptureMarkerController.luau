@@ -1,7 +1,7 @@
 --!strict
 
 -- Rings and beacons on, and labels pointing at, what a commander can take: the guns, the
--- factory and the airbase.
+-- factory and the airbase, whose label is AirbaseController's.
 -- Everything is worked out again from the world several times a second, so a new
 -- round, a new city or a gun that streams in late can never leave a marker out.
 local CollectionService = game:GetService("CollectionService")
@@ -51,6 +51,8 @@ type Site = {
 	color: Color3,
 	icon: string,
 	ring: boolean,
+	-- Somebody else has a label for it.
+	isNamed: boolean?,
 	distance: number,
 }
 
@@ -223,6 +225,7 @@ local function airbaseSite(from: Vector3, cityId: any): Site?
 		color = if progress > 0 then BLUE else AMBER,
 		icon = "Strike",
 		ring = true,
+		isNamed = true,
 		distance = distance,
 	}
 end
@@ -356,7 +359,7 @@ function CaptureMarkerController:_refresh()
 	-- Somebody new has a factory to take first, and the card marks that.
 	local most = if FirstRoundStage.Shows("Sites") then LABELS else 0
 	for _, site in sites do
-		if labelled < most and site.distance > LABEL_FROM then
+		if labelled < most and site.distance > LABEL_FROM and not site.isNamed then
 			labelled += 1
 			MarkerLayer.Show(`Site{labelled}`, {
 				world = site.centre + Vector3.new(0, 26, 0),

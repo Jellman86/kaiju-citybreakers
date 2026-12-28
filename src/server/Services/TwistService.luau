@@ -11,7 +11,6 @@ local Workspace = game:GetService("Workspace")
 
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
-local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
@@ -104,7 +103,7 @@ end
 function TwistService:_look()
 	local players, maps = {} :: { Player }, {} :: { string }
 	for _, player in Players:GetPlayers() do
-		if LobbyContract.IsQueued(player) or player:GetAttribute(GoOn.Attribute) == true then
+		if LobbyContract.IsQueued(player) then
 			table.insert(players, player)
 		end
 		local vote = MapRoster.FindOpen(player:GetAttribute(MapRoster.VoteAttribute))

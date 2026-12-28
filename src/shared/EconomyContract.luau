@@ -20,6 +20,10 @@ EconomyContract.UpkeepIntervalSeconds = 4
 EconomyContract.UpkeepBasePoints = 2
 EconomyContract.UpkeepMaxBuildingBonus = 5
 EconomyContract.DamagePointMultiplier = 0.35
+-- What a gun that fires by itself hits pays far less, as with a crew's own tank
+-- (UnitContract.DamagePointShare). At the full rate guns bought more guns: a round ended with
+-- thousands of points and nothing left to choose (tools/balance/guns.luau).
+EconomyContract.GunPointShare = 0.12
 EconomyContract.ManualPilotPointBonus = 1.35
 
 EconomyContract.BioEnergyReward = table.freeze({
@@ -29,6 +33,8 @@ EconomyContract.BioEnergyReward = table.freeze({
 	CoreDestroyed = 150,
 	-- On top of what it is worth as a building.
 	PowerStationDestroyed = 40,
+	-- The same: no more planes come from there.
+	HangarDestroyed = 45,
 	StructureBaseFallback = 15,
 })
 
@@ -65,6 +71,8 @@ EconomyContract.YoungKaijuGunDamage = 0.3
 EconomyContract.TurretRepair = table.freeze({
 	ValueShare = 0.4,
 	RebuildShare = 0.6,
+	-- What comes back for one that is taken down, to stand somewhere better.
+	TakeDownShare = 0.6,
 	-- Offered in place of the upgrade below this share of its health.
 	OfferBelow = 0.9,
 	-- Not while it is being hit, and a wreck not while the kaiju stands over it.
@@ -341,8 +349,8 @@ local function toFive(cost: number): number
 	return math.max(5, math.floor(cost / 5 + 0.5) * 5)
 end
 
--- `left` is the share of its health it still has.
-function EconomyContract.GetRepairCost(archetype: any, tier: number, left: number): number?
+-- All that has gone into a gun by the time it is at that tier.
+local function valueAt(archetype: any, tier: number): number?
 	local value = EconomyContract.GetPlacementCost(archetype)
 	if not value then
 		return nil
@@ -350,7 +358,26 @@ function EconomyContract.GetRepairCost(archetype: any, tier: number, left: numbe
 	for reached = 2, tier do
 		value += EconomyContract.GetUpgradeCost(archetype, reached) or 0
 	end
-	return toFive(value * EconomyContract.TurretRepair.ValueShare * math.clamp(1 - left, 0, 1))
+	return value
+end
+
+-- `left` is the share of its health it still has.
+function EconomyContract.GetRepairCost(archetype: any, tier: number, left: number): number?
+	local value = valueAt(archetype, tier)
+	return if value
+		then toFive(value * EconomyContract.TurretRepair.ValueShare * math.clamp(1 - left, 0, 1))
+		else nil
+end
+
+-- What taking one down gives back. Less for one that is half shot to pieces.
+function EconomyContract.GetTakeDownRefund(archetype: any, tier: any, left: any): number?
+	if type(tier) ~= "number" or type(left) ~= "number" then
+		return nil
+	end
+	local value = valueAt(archetype, tier)
+	return if value
+		then toFive(value * EconomyContract.TurretRepair.TakeDownShare * math.clamp(left, 0, 1))
+		else nil
 end
 
 function EconomyContract.GetRebuildCost(archetype: any): number?

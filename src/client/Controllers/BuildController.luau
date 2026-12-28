@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +13,7 @@ local Buttons = require(script.Parent.Parent.Buttons)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local ClimbRules = require(ReplicatedStorage.Shared.ClimbRules)
+local Config = require(ReplicatedStorage.Shared.Config)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local ControlMode = require(script.Parent.Parent.ControlMode)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -86,6 +88,8 @@ function BuildController.new(
 	self._ghostColor = nil :: Color3?
 	self._rangeRing = nil :: Part?
 	self._validPlacement = false
+	-- One of this player's own that the sights are on, to be taken down again.
+	self._takeDown = nil :: Model?
 	self._placementPos = Vector3.zero
 	self._raycastParams = RaycastParams.new()
 	self._raycastParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -316,7 +320,19 @@ function BuildController:_syncPad(visible: boolean)
 end
 
 function BuildController:_confirmPlace()
-	if not self._selectedArchetype or not self._validPlacement then
+	if not self._selectedArchetype then
+		return
+	end
+	local gun = self._takeDown
+	if gun then
+		-- What was in hand stays there, to be put up somewhere better.
+		self._takeDown = nil
+		self._turretActionRemote:FireServer({
+			action = "takeDown",
+			turretId = gun:GetAttribute(TurretContract.Attribute.Id),
+		})
+		return
+	elseif not self._validPlacement then
 		return
 	end
 	self._turretActionRemote:FireServer({
@@ -359,17 +375,27 @@ function BuildController:Start()
 	purse.Parent = tray
 	Look.Dress(purse, "Plate", C.Soot)
 	local coins = Look.Icon(purse, "Money", 28, C.Yellow)
-	coins.Position = UDim2.fromOffset(8, 14)
+	coins.Position = UDim2.fromOffset(8, 6)
 	local pointsLabel = Instance.new("TextLabel")
 	pointsLabel.Name = "Points"
 	pointsLabel.BackgroundTransparency = 1
 	pointsLabel.Position = UDim2.fromOffset(37, 0)
-	pointsLabel.Size = UDim2.new(1, -42, 1, -5)
+	pointsLabel.Size = UDim2.new(1, -42, 0, 38)
 	pointsLabel.FontFace = Face.Plate
 	pointsLabel.TextSize = 23
 	pointsLabel.TextColor3 = C.Yellow
 	pointsLabel.Text = "0"
 	pointsLabel.Parent = purse
+	-- How many of the guns this city has room for are up.
+	local countLabel = Instance.new("TextLabel")
+	countLabel.Name = "GunCount"
+	countLabel.BackgroundTransparency = 1
+	countLabel.Position = UDim2.fromOffset(5, 36)
+	countLabel.Size = UDim2.new(1, -10, 0, 17)
+	countLabel.FontFace = Face.Plate
+	countLabel.TextScaled = true
+	countLabel.Text = ""
+	countLabel.Parent = purse
 
 	local slots = {} :: { [string]: Slot }
 	for index, archetype in ARCHETYPES do
@@ -457,12 +483,20 @@ function BuildController:Start()
 	HudScale.Attach(placeBar, 0.68)
 	local confirmBtn = Instance.new("TextButton")
 	local cancelBtn = Instance.new("TextButton")
+	local function nameConfirm()
+		local gamepad = InputKind.Get() == Enum.PreferredInput.Gamepad
+		local place = Buttons.Name(if gamepad then KEY.ButtonR2 else KEY.MouseLeftButton)
+		local what = if self._takeDown then "TAKE DOWN" else "PLACE"
+		local words = if HudScale.IsTouch() then what else `{place}: {what}`
+		if confirmBtn.Text ~= words then
+			confirmBtn.Text = words
+		end
+	end
 	HudScale.Bind(placeBar, function()
 		local touch = HudScale.IsTouch()
 		local gamepad = InputKind.Get() == Enum.PreferredInput.Gamepad
-		local place = Buttons.Name(if gamepad then KEY.ButtonR2 else KEY.MouseLeftButton)
 		local cancel = Buttons.Name(if gamepad then KEY.ButtonB else KEY.X)
-		confirmBtn.Text = if touch then "PLACE" else `{place}: PLACE`
+		nameConfirm()
 		cancelBtn.Text = if touch then "CANCEL" else `{cancel}: CANCEL`
 		local size = HudScale.Get(0.68)
 		placeBar.Position =
@@ -498,7 +532,7 @@ function BuildController:Start()
 	reasonLabel.Name = "Reason"
 	reasonLabel.AnchorPoint = Vector2.new(0.5, 1)
 	reasonLabel.Position = UDim2.new(0.5, 0, 0, -6)
-	reasonLabel.Size = UDim2.fromOffset(340, 28)
+	reasonLabel.Size = UDim2.fromOffset(560, 28)
 	reasonLabel.BackgroundTransparency = 1
 	reasonLabel.FontFace = Face.Plate
 	reasonLabel.TextSize = 22
@@ -549,6 +583,7 @@ function BuildController:Start()
 		tray.Visible = visible
 		self:_syncPad(visible)
 		if not visible then
+			self._takeDown = nil
 			self:_select(nil)
 			placeBar.Visible = false
 			return
@@ -568,6 +603,14 @@ function BuildController:Start()
 			slot.price.TextColor3 = if canPay then C.Ink else C.White
 			slot.name.TextColor3 = slot.price.TextColor3
 		end
+		local here = player.Character
+		local city = if here then WorldPlan.CityAt(here:GetPivot().Position) else nil
+		local built = if here and city
+			then TurretPlacementRules.Count(player.UserId, here:GetPivot().Position)
+			else 0
+		local most = Config.Turrets.MaximumPlacedPerPlayer
+		countLabel.Text = if city then `GUNS {built} / {most}` else ""
+		countLabel.TextColor3 = if built >= most then C.Red else C.White
 		local held = self._selectedArchetype
 		holding.Text = if held then nameOf(held) else ""
 
@@ -603,7 +646,32 @@ function BuildController:Start()
 		)
 		local problem: string? = "AIM AT THE GROUND"
 		local pos = root.Position + root.CFrame.LookVector * 20
-		if hit then
+		local gun = if hit then hit.Instance:FindFirstAncestorOfClass("Model") else nil
+		while gun and not CollectionService:HasTag(gun, TurretContract.Tag) do
+			gun = gun:FindFirstAncestorOfClass("Model")
+		end
+		self._takeDown = if gun
+				and TurretPlacementRules.CanTakeDown(player, gun, root.Position)
+			then gun
+			else nil
+		nameConfirm()
+		local target = self._takeDown
+		if target then
+			local attribute = TurretContract.Attribute
+			local health = target:GetAttribute(attribute.Health)
+			local whole = target:GetAttribute(attribute.MaxHealth)
+			local refund = EconomyContract.GetTakeDownRefund(
+				target:GetAttribute(attribute.Archetype),
+				target:GetAttribute(attribute.Tier),
+				if type(health) == "number"
+						and type(whole) == "number"
+						and whole > 0
+					then health / whole
+					else 1
+			)
+			pos = target:GetPivot().Position
+			problem = `TAKE THIS ONE DOWN? +{refund or 0} POINTS`
+		elseif hit then
 			pos = hit.Position
 			local cost = costOf(self._selectedArchetype) or math.huge
 			problem = if balance < cost
@@ -619,11 +687,14 @@ function BuildController:Start()
 		self._validPlacement = valid
 		reasonLabel.Visible = not valid
 		reasonLabel.Text = problem or ""
-		confirmSkin.Tint(if valid then C.Green else C.Steel)
+		reasonLabel.TextColor3 = if target then C.Yellow else C.Red
+		confirmSkin.Tint(if target then C.Yellow elseif valid then C.Green else C.Steel)
 		self._placementPos = pos
 
 		local color = if valid then C.Green else C.Red
 		if self._ghost then
+			-- The one that stands there is what this is about.
+			self._ghost.Parent = if target then nil else Workspace
 			if color ~= self._ghostColor then
 				self._ghostColor = color
 				for _, part in self._ghost:GetChildren() do

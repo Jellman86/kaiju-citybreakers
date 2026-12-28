@@ -493,7 +493,7 @@ function HudController:Start()
 		end,
 		change = function()
 			QueueController.CloseResults()
-			ChooserController.Open(true)
+			ChooserController.Open()
 		end,
 		lobby = QueueController.BackOut,
 	})

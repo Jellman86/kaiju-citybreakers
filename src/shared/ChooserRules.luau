@@ -2,17 +2,22 @@
 
 -- What the PLAY pad asks, and in which order.
 --
--- Four questions stood between a new player and their first game. The first time on a
--- visit it asks only for a side, with the map and the mode already set and one button to
--- change them. And no question is ever asked that has only one answer. Plain values in
--- and out; the server checks whatever comes of it (init.server).
+-- Everybody is asked for a map, a side, and which kaiju or city. How to play is asked from the
+-- second game of a visit on, as the two modes say nothing to somebody new. And no question is
+-- ever asked that has only one answer. Plain values in and out; the server checks whatever
+-- comes of it (init.server).
 local ChooserRules = {}
 
 export type Step = "Map" | "Mode" | "Side" | "Kaiju" | "City"
 
 -- `kaiju` and `cities` are how many there are to pick from on that map.
-function ChooserRules.Steps(side: string, kaiju: number, cities: number): { Step }
-	local steps = { "Map", "Mode", "Side" } :: { Step }
+function ChooserRules.Steps(
+	side: string,
+	kaiju: number,
+	cities: number,
+	isFirst: boolean?
+): { Step }
+	local steps = (if isFirst then { "Map", "Side" } else { "Map", "Mode", "Side" }) :: { Step }
 	if side == "Kaiju" and kaiju > 1 then
 		table.insert(steps, "Kaiju")
 	elseif side ~= "Kaiju" and cities > 1 then
@@ -31,7 +36,7 @@ function ChooserRules.Before(steps: { Step }, step: Step): Step?
 	return steps[(table.find(steps, step) or #steps) - 1]
 end
 
--- What to set for somebody who has not been asked: whatever most of the others have
+-- What to mark for somebody who has picked nothing yet: whatever most of the others have
 -- voted for, otherwise the first that is ready to be played on, otherwise `usual`.
 -- `ids` is everything there is, in the order it is shown.
 function ChooserRules.Suggest(

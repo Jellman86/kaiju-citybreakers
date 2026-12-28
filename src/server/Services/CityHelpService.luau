@@ -14,7 +14,6 @@ local CityGrowth = require(ReplicatedStorage.Shared.CityGrowth)
 local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
 local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local SoloTuning = require(ReplicatedStorage.Shared.SoloTuning)
 
 local LOOK_SECONDS = 1
@@ -62,28 +61,14 @@ function CityHelpService:For(commanders: number, isKaijuPlayed: boolean): CityHe
 	return CityHelp.For(commanders, isKaijuPlayed)
 end
 
--- Every commander starts with their factory open and a tank on the line: the first thing to do
--- is to drive it, and the guns teach the rings.
+-- Every commander starts with their factory open and its first tank beside the helicopter and the
+-- buggy: they pick a ride, and the guns teach the rings.
 function CityHelpService:OpenFactories()
 	for _, player in Players:GetPlayers() do
 		if PlayerRole.IsHuman(player) and tried(CityHelp.Try.Factory) ~= false then
-			-- Somebody new sits in it the moment it is done. Whoever has played before may want
-			-- to do something else first.
-			self._links.factoryService:Grant(
-				player,
-				player:GetAttribute(RunRules.VeteranAttribute) ~= true
-			)
+			self._links.factoryService:Grant(player)
 		end
 	end
-end
-
--- Where a commander of this city is put down as a round starts: beside that tank and not across
--- the city from it. Nil for the hub.
-function CityHelpService:StartPlace(cityId: any): CFrame?
-	if type(cityId) ~= "string" or tried(CityHelp.Try.Factory) == false then
-		return nil
-	end
-	return self._links.factoryService:StartPlace(cityId)
 end
 
 -- Whether there are parts for a gun in this round's supply crates.

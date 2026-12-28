@@ -79,6 +79,8 @@ local SCREEN_SECONDS = 2
 local REPAIR_SECONDS = 1
 -- Further than this and the world around a unit has to be sent to its new driver.
 local STREAM_DISTANCE = 220
+-- How long the free tank waits for its commander where they start.
+local PARKED_SECONDS = 150
 -- How often a driver the server disagrees with is put back.
 local VEHICLE_RESET_SECONDS = 0.25
 -- Just inside the sea wall, as for the transports.
@@ -211,6 +213,8 @@ type VehicleRecord = {
 	isExtra: boolean,
 	-- Until then it goes for the kaiju wherever that is, whatever it was told before.
 	marchUntil: number,
+	-- Until then it stands where it is, unless there is something to do (Grant).
+	parkedUntil: number,
 }
 
 type Callbacks = {
@@ -505,7 +509,6 @@ function FactoryService.new(
 	self._factories = {} :: { [Model]: FactoryRecord }
 	self._factoryIds = {} :: { [string]: Model }
 	-- How many commanders have started this round in the yard of each.
-	self._startedAt = {} :: { [string]: number }
 	self._vehicles = {} :: { [string]: VehicleRecord }
 	self._projectiles = {} :: { [string]: ProjectileRecord }
 	self._listed = nil :: { any }?
@@ -785,6 +788,11 @@ function FactoryService:_releaseDriver(record: VehicleRecord, moveBesideTank: bo
 	end
 	local character = driver.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	-- Until the weld is gone, moving them moves nothing: they hang on to what stands there.
+	local weld = if record.driverSeat then record.driverSeat:FindFirstChild("SeatWeld") else nil
+	if weld then
+		weld:Destroy()
+	end
 	if humanoid and humanoid.Sit then
 		humanoid.Sit = false
 	end
@@ -887,6 +895,7 @@ function FactoryService:_assignDriver(record: VehicleRecord, player: Player, fro
 
 	self:_releasePlayerFromOtherVehicle(player, record)
 	record.driver = player
+	record.parkedUntil = -math.huge
 	self._senses:SetDriven(record.lookout, true, os.clock())
 	record.controlAimDirection = record.model:GetPivot().LookVector
 	record.controlAimPoint = nil
@@ -986,21 +995,21 @@ function FactoryService:_take(record: FactoryRecord)
 end
 
 -- And for that they get a tank, which goes straight on the line.
-function FactoryService:_takeFor(record: FactoryRecord, captor: Player, rides: boolean?)
+function FactoryService:_takeFor(record: FactoryRecord, captor: Player)
 	self:_take(record)
 	record.nextSpawnAt = os.clock() + 0.75
 	table.insert(record.orders, {
 		unit = UnitContract.Units.Tank,
 		buyer = captor,
 		free = true,
-		rides = rides,
 	})
 end
 
 -- At the start of a round, for a commander of the city: its factory, as if they had just stood
--- in its yard. Nothing happens if somebody has it, or if it lies in ruins. Whoever `rides` is
--- put in the tank that comes with it if they are still there when it is done.
-function FactoryService:Grant(player: Player, rides: boolean?)
+-- in its yard. Nothing happens if somebody has it, or if it lies in ruins. The tank that comes
+-- with it is ready, and stands with the other vehicles where they start (WorldPlan.Row). If
+-- nobody wants it, it goes and guards the city after a while.
+function FactoryService:Grant(player: Player)
 	local cityId = player:GetAttribute("AssignedCityId")
 	if not PlayerRole.IsHuman(player) or type(cityId) ~= "string" or cityId == "" then
 		return
@@ -1011,26 +1020,17 @@ function FactoryService:Grant(player: Player, rides: boolean?)
 			and record.ownerTeam ~= FactoryContract.Team.Human
 			and record.state ~= FactoryContract.State.Destroyed
 		then
-			self:_takeFor(record, player, rides)
+			self:_take(record)
+			local row = WorldPlan.Row
+			local place = UnitPilot.Seat((WorldPlan.CityById(cityId) :: any).hub * row.Tank)
+				+ Vector3.new(0, row.Paving, 0)
+			local tank = self:_spawnVehicle(record, UnitContract.Units.Tank, player, place)
+			if tank then
+				tank.parkedUntil = os.clock() + PARKED_SECONDS
+			end
 			self:_publishShop(record)
 		end
 	end
-end
-
--- Where a commander of this city starts a round, or nil if there is no yard to start in.
-function FactoryService:StartPlace(cityId: string): CFrame?
-	for _, record in self._factories do
-		if
-			record.cityId == cityId
-			and record.captureZone
-			and record.state ~= FactoryContract.State.Destroyed
-		then
-			local others = self._startedAt[record.id] or 0
-			self._startedAt[record.id] = others + 1
-			return FactoryConsole.InFront(record.captureZone, others)
-		end
-	end
-	return nil
 end
 
 function FactoryService:_updateCapture(record: FactoryRecord, dt: number)
@@ -1259,8 +1259,7 @@ function FactoryService:_finish(record: FactoryRecord, now: number)
 	end
 	local character = buyer.Character
 	local at = if character then character:GetPivot().Position else nil
-	local reach = if order.free then WorksRules.GivenReach else WorksRules.RiderReach
-	if at and (at - record.station).Magnitude < reach then
+	if at and (at - record.station).Magnitude < WorksRules.RiderReach then
 		self:_assignDriver(vehicle, buyer, true)
 	end
 end
@@ -1419,6 +1418,7 @@ function FactoryService:_spawnVehicle(
 		patrolPauseUntil = -math.huge,
 		isExtra = false,
 		marchUntil = -math.huge,
+		parkedUntil = -math.huge,
 	}
 	self._vehicles[id] = vehicleRecord
 	self._squadSlotsDirty = true
@@ -3235,6 +3235,10 @@ function FactoryService:_steerTank(
 	end
 
 	local goal = self:_kaijuGoal(record, TANK_DEFENCE_REACH)
+	if not goal and now < record.parkedUntil then
+		-- It waits there for its commander, for as long as there is nothing to shoot at.
+		return
+	end
 	if record.preservationState ~= "Fighting" and record.fallbackGoal then
 		-- All the way into the yard, not only back to town: that is where it is mended.
 		-- Several may be in there at once, so anywhere inside will do.
@@ -4177,6 +4181,7 @@ function FactoryService:Damage(
 	end
 	record.health = math.max(0, record.health - amount)
 	record.lastDamagedAt = os.clock()
+	record.parkedUntil = -math.huge
 	if bitAt then
 		self._senses:Tell(record.lookout, bitAt, record.lastDamagedAt)
 	else
@@ -4435,7 +4440,6 @@ end
 
 -- Takes the last round's units off the island and gives every factory back.
 function FactoryService:ClearRound()
-	table.clear(self._startedAt)
 	self:_clearRuntime()
 	self:_reportField()
 	for _, player in Players:GetPlayers() do

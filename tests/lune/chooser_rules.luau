@@ -40,6 +40,11 @@ test("the usual questions, and the last one by side", function()
 	assert(steps("Commander", 2, 4) == "Map Mode Side City")
 end)
 
+test("a first game is not asked how to play, and is asked for a map all the same", function()
+	assert(table.concat(ChooserRules.Steps("Kaiju", 2, 4, true), " ") == "Map Side Kaiju")
+	assert(table.concat(ChooserRules.Steps("Commander", 1, 4, true), " ") == "Map Side City")
+end)
+
 test("no question that has only one answer", function()
 	assert(steps("Kaiju", 1, 4) == "Map Mode Side", "The Deep and The Moon have one kaiju")
 	assert(steps("Commander", 1, 4) == "Map Mode Side City")
@@ -58,7 +63,7 @@ test("after the last answer there is nothing more to ask", function()
 	assert(ChooserRules.Before(usual, "City") == "Side")
 end)
 
-test("a first game is on the map most people want", function()
+test("what is marked for a first game is the map most people want", function()
 	local suggest = ChooserRules.Suggest
 	assert(suggest(MAPS, { "moon", "deep", "moon" }, ready("island"), "island") == "moon")
 	-- As many votes each: the one that is there already.

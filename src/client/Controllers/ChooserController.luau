@@ -3,8 +3,7 @@
 -- What comes up on the pad that starts a game: vote for a map and a mode, pick a side, and then
 -- which kaiju to be or which city to command. One question at a time, one press each. A vote counts
 -- from the moment it is pressed. When the round is about to start without them, whoever has answered
--- something goes in with what is marked. Somebody's first game of a visit asks for the side alone, with
--- the rest already set, and a button to change it (ChooserRules).
+-- something goes in with what is marked (ChooserRules).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -85,15 +84,12 @@ local marked = 1
 local listensAt = 0
 -- Whether they have answered anything since it came up.
 local hasAnswered = false
--- Whether this player has been in a round on this visit. Until then only the side is
--- asked, unless they press CHANGE, and BACK from the first question returns to that.
+-- Whether this player has been in a round on this visit. Until then nobody asks how to play,
+-- which says nothing to somebody new.
 local hasPlayed = false
-local isQuick = false
-local cameFromQuick = false
 -- What they have pressed themselves for the coming round. The rest is only a suggestion, and
 -- is not sent as a vote.
 local voted = { map = false, mode = false }
-local changeButton: UiKit.KeyButton? = nil
 local choice = {
 	map = MapRoster.Default.id,
 	mode = GameMode.Default.id,
@@ -265,11 +261,16 @@ end
 -- Every question for the side and the map picked so far.
 local function questions(): { Step }
 	local map = MapRoster.Get(choice.map)
-	return ChooserRules.Steps(choice.side, #map.kaiju, #CityCoreContract.CitiesOf(map.id))
+	return ChooserRules.Steps(
+		choice.side,
+		#map.kaiju,
+		#CityCoreContract.CitiesOf(map.id),
+		not hasPlayed
+	)
 end
 
--- The map and the mode for somebody who is not asked about them: where it looks as if the
--- round will be.
+-- What is marked for somebody who has not picked anything on this visit: where it looks as if
+-- the round will be.
 local function suggest()
 	if joinable() then
 		choice.map, choice.mode = MapRoster.InPlay().id, GameMode.InPlay().id
@@ -362,23 +363,6 @@ local function finish()
 	ChooserController.Close()
 end
 
-local function openQuick()
-	isQuick, cameFromQuick = true, false
-	choice.kaiju, choice.city = "", ""
-	suggest()
-	go("Side")
-end
-
--- From there to the usual questions.
-local function changeSettings()
-	if not isQuick then
-		return
-	end
-	Sfx.Play("Click")
-	isQuick, cameFromQuick = false, true
-	go("Map")
-end
-
 local function pick(index: number)
 	local option = options()[index]
 	if not option then
@@ -406,7 +390,7 @@ local function pick(index: number)
 	else
 		choice.kaiju = option.id
 	end
-	local after = if isQuick then nil else ChooserRules.After(questions(), step)
+	local after = ChooserRules.After(questions(), step)
 	if after then
 		Sfx.Play("Click")
 		go(after)
@@ -422,7 +406,7 @@ local function move(by: number)
 end
 
 local function before(): Step?
-	return if isQuick then nil else ChooserRules.Before(questions(), step)
+	return ChooserRules.Before(questions(), step)
 end
 
 local function back()
@@ -430,9 +414,6 @@ local function back()
 	if previous then
 		Sfx.Play("Click")
 		go(previous)
-	elseif cameFromQuick then
-		Sfx.Play("Click")
-		openQuick()
 	else
 		ChooserController.Close()
 	end
@@ -621,37 +602,15 @@ local function build(): ScreenGui
 	local hint =
 		UiKit.Label(panel, UDim2.new(0, 210, 1, -58), UDim2.new(1, -234, 0, 54), 20, C.Bone)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
-	-- Only there when the map and the mode have been set for you.
-	local change = UiKit.KeyButton(
-		panel,
-		"ChangeSettings",
-		"CHANGE",
-		Enum.KeyCode.C,
-		Enum.KeyCode.ButtonY,
-		C.Yellow,
-		changeSettings,
-		true
-	)
-	change.button.AnchorPoint = Vector2.new(1, 0)
-	change.button.Position = UDim2.new(1, -20, 1, -58)
-	change.button.Size = UDim2.fromOffset(190, 54)
-	change.button.Selectable = false
-	change.button.FontFace = Face.Shout
-	change.button.TextSize = 27
-	change.skin.Set("Paint", C.Yellow)
-	changeButton = change
-
 	render = function()
 		local shown = options()
 		title.Text = TITLE[step]
 		local steps = questions()
 		local reached = table.find(steps, step) or #steps
 		for index, mark in marks do
-			mark.Visible = not isQuick and index <= #steps
+			mark.Visible = index <= #steps
 			mark.ImageColor3 = if index <= reached then C.Yellow else C.Slate
 		end
-		change.SetShown(isQuick)
-		hint.Size = UDim2.new(1, if isQuick then -438 else -234, 0, 54)
 		local touch = Buttons.Device() == "Touch"
 		for index, card in cards do
 			local option = shown[index]
@@ -676,12 +635,10 @@ local function build(): ScreenGui
 			card.name.TextColor3 = if on then C.Ink elseif option.open then option.accent else C.Ash
 			card.detail.TextColor3 = if on then C.Ink elseif option.open then C.Bone else C.Ash
 		end
-		previous.Text = if before() or cameFromQuick then "BACK" else "NOT NOW"
+		previous.Text = if before() then "BACK" else "NOT NOW"
 		-- A controller has a button for that.
 		close.Visible = Buttons.Device() ~= "Gamepad"
-		local words = if isQuick
-			then `Map: {MapRoster.Get(choice.map).name}. Mode: {GameMode.Get(choice.mode).name}.`
-			else HINT[step]
+		local words = HINT[step]
 		if Buttons.Device() == "Gamepad" then
 			local name = Buttons.Name
 			local how = `LEFT STICK: move   {name(Enum.KeyCode.ButtonA)}: choose   {name(
@@ -714,8 +671,7 @@ function ChooserController.CanOpen(): boolean
 		and not PanelState.IsOpen()
 end
 
--- `askAll` is for somebody who wants to change what is set, and not to start quickly.
-function ChooserController.Open(askAll: boolean?)
+function ChooserController.Open()
 	if not ChooserController.CanOpen() then
 		return
 	end
@@ -733,12 +689,10 @@ function ChooserController.Open(askAll: boolean?)
 	choice.side = LobbyContract.SideOf(player)
 	choice.kaiju = kind.id
 	choice.city = tostring(player:GetAttribute(LobbyContract.Attribute.City) or "")
-	if hasPlayed or askAll then
-		isQuick, cameFromQuick = false, false
-		go("Map")
-	else
-		openQuick()
+	if not hasPlayed then
+		suggest()
 	end
+	go("Map")
 	made.Enabled = true
 	PanelState.Set(PanelState.Attribute.Play, true)
 	if remote then
@@ -795,10 +749,6 @@ function ChooserController.Close()
 		return
 	end
 	made.Enabled = false
-	if changeButton then
-		-- It would go on listening for its key.
-		changeButton.SetShown(false)
-	end
 	PanelState.Set(PanelState.Attribute.Play, false)
 	if remote then
 		remote:FireServer({ choosing = false })
@@ -837,9 +787,6 @@ function ChooserController.Start(settingsRemote: RemoteEvent, roundController: a
 				elseif hurry and hurry <= LAST_SECONDS and hasAnswered then
 					finish()
 				else
-					if isQuick then
-						suggest()
-					end
 					render()
 				end
 			end

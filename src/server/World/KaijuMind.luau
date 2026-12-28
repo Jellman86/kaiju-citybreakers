@@ -308,7 +308,7 @@ local FEEDING_CALM = 0.3
 local FEEDING_REACH = 150
 -- How much more it wants the guns that it has come back for.
 local GRUDGE_PULL = 1.8
-local QUAKE_CEILING, QUAKE_AIR_CEILING = 66, 84
+local QUAKE_CEILING, QUAKE_AIR_CEILING = 66, 118
 local SMASH_CEILING, SMASH_AIR_CEILING = 35, 50
 local CHARGE_CEILING = 25
 local PATHFIND_THRESHOLD = 110

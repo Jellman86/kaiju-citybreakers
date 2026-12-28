@@ -5,7 +5,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local RunRules = require(ReplicatedStorage.Shared.RunRules)
@@ -21,11 +20,7 @@ function NextRound.Kind(): RunRules.Kind
 	end
 	local count, veterans = 0, 0
 	for _, other in Players:GetPlayers() do
-		if
-			other == player
-			or LobbyContract.IsQueued(other)
-			or other:GetAttribute(GoOn.Attribute) == true
-		then
+		if other == player or LobbyContract.IsQueued(other) then
 			count += 1
 			if other:GetAttribute(RunRules.VeteranAttribute) == true then
 				veterans += 1

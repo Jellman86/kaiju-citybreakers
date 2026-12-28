@@ -23,6 +23,9 @@ local WADING_DEPTH = -14
 local BUILDING_COST = 5
 -- Mild discount on streets and highways so the kaiju naturally favours open lanes.
 local ROAD_COST_MULTIPLIER = 0.78
+-- A bridge is no road for something wider than it is: a kaiju wades the river beside it.
+local BRIDGE_COST = 4
+local BRIDGE_ROOM = 34
 local SMOOTH_LOOKAHEAD = 6
 -- About a third of the island; the longest walk between two cities needs less.
 local MAX_VISITED = 20000
@@ -51,6 +54,7 @@ function KaijuNavigator.new(region: WorldPlan.Region)
 	self._north = -region.halfExtent + CELL / 2
 	self._heights = table.create(columns * columns, 0) :: { number }
 	self._roads = table.create(columns * columns, false) :: { boolean }
+	self._bridges = {} :: { [number]: boolean }
 	self._buildingIndex = {} :: { IndexedBuilding }
 	self._ready = false
 	return self
@@ -73,6 +77,20 @@ function KaijuNavigator:_markSegment(from: Vector3, to: Vector3)
 		local t = step / steps
 		local col, row = self:_cellOf(Vector3.new(from.X + dx * t, 0, from.Z + dz * t))
 		roads[row * self._columns + col + 1] = true
+	end
+end
+
+function KaijuNavigator:_markBridge(at: Vector3, reach: number)
+	local minColumn, minRow = self:_cellOf(at - Vector3.new(reach, 0, reach))
+	local maxColumn, maxRow = self:_cellOf(at + Vector3.new(reach, 0, reach))
+	for row = minRow, maxRow do
+		for column = minColumn, maxColumn do
+			local dx = self._west + column * CELL - at.X
+			local dz = self._north + row * CELL - at.Z
+			if dx * dx + dz * dz < reach * reach then
+				self._bridges[row * self._columns + column + 1] = true
+			end
+		end
 	end
 end
 
@@ -108,6 +126,11 @@ function KaijuNavigator:Prepare()
 		for index = 2, #highway.points do
 			self:_markSegment(highway.points[index - 1].position, highway.points[index].position)
 		end
+		for _, point in highway.points do
+			if point.bridge then
+				self:_markBridge(point.position, highway.halfWidth + BRIDGE_ROOM)
+			end
+		end
 	end
 	task.wait()
 
@@ -141,6 +164,9 @@ end
 
 function KaijuNavigator:_buildingCosts(isStanding: (BuildingPlan) -> boolean): { [number]: number }
 	local costs = {} :: { [number]: number }
+	for index in self._bridges do
+		costs[index] = BRIDGE_COST
+	end
 	for _, entry in self._buildingIndex do
 		if isStanding(entry.building) then
 			for _, index in entry.cells do

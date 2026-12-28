@@ -47,7 +47,6 @@ local NestService = require(script.Services.NestService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
-local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabService = require(script.Services.GrabService)
 local JetService = require(script.Services.JetService)
@@ -242,6 +241,13 @@ destructionService = DestructionService.new(
 				roarService:NoteBeaten()
 			end
 			local structureId = structure:GetAttribute(DestructibleContract.Attribute.StructureId)
+			if pays and type(structureId) == "string" and WorldPlan.IsHangar(structureId) then
+				economyService:AwardBioEnergy(
+					if kaijuService then kaijuService:GetKaijuPlayer() else nil,
+					EconomyContract.BioEnergyReward.HangarDestroyed,
+					"Food"
+				)
+			end
 			if turretService and type(structureId) == "string" then
 				turretService:HandleStructureCollapsed(structureId)
 			end
@@ -346,8 +352,6 @@ local function giveComebacks(kaijuPlayer: Player?, defenders: { Player }): numbe
 	return ComebackRules.KaijuHealth(levelOf(kaijuPlayer))
 end
 local activeSince = 0
--- As long as it may take everybody's body to load.
-local START_SECONDS = 10
 
 local function kaijuDamageMultiplier(): number
 	local hide = (if economyService:HasEvolution(KaijuGrowth.Hide) then 0.75 else 1)
@@ -576,10 +580,14 @@ turretService:SetCallbacks({
 	onTurretDamagedKaiju = function(ownerUserId, damage, byHand)
 		local owner = Players:GetPlayerByUserId(ownerUserId)
 		if owner then
-			economyService:AwardPoints(owner, damagePoints(damage))
-			roundService:RecordKaijuDamage(owner, damage)
 			-- A gun that fires by itself is not the doing of whoever built it.
-			if byHand or not VehicleContract.IsOnFoot(owner) then
+			local isDoing = byHand or not VehicleContract.IsOnFoot(owner)
+			economyService:AwardPoints(
+				owner,
+				damagePoints(damage, if isDoing then nil else EconomyContract.GunPointShare)
+			)
+			roundService:RecordKaijuDamage(owner, damage)
+			if isDoing then
 				freeWithDamage(owner, damage)
 				provokePack(owner)
 			end
@@ -878,12 +886,6 @@ local cityHelpService = CityHelpService.new({
 		return if soloPlayer then soloPlayer:GetAttribute(SoloTuning.Attribute) else nil
 	end,
 })
--- Only as a round starts. Whoever is knocked out, or comes later, is put down at the hub.
-kaijuService:SetStartPlaceProvider(function(cityId)
-	return if os.clock() - activeSince < START_SECONDS
-		then cityHelpService:StartPlace(cityId)
-		else nil
-end)
 supplyDropService:SetParts({
 	has = function()
 		return cityHelpService:HasParts()
@@ -1375,24 +1377,6 @@ roundService:SetHooks({
 		treasureService:Clear()
 		helperService:ClearRound()
 	end,
-	onGoOn = function(sides)
-		-- As PLAY AGAIN: their side, the kaiju and the city they had asked for, and no vote.
-		local swapsTo = nil :: GoOn.Side?
-		local ready = PlayerReadiness.GetReady()
-		if #ready == 1 and next(sides, (next(sides))) == nil then
-			local other = ready[1]
-			swapsTo = if kaijuService:IsSwapping(other) then LobbyContract.SideOf(other) else nil
-		end
-		for player, own in sides do
-			local side = GoOn.Side(own, swapsTo)
-			if side == "Kaiju" then
-				player:SetAttribute(LobbyContract.Attribute.City, nil)
-			end
-			kaijuService:SetKaijuOptOut(player, side == "Commander")
-			kaijuService:SetSwap(player, false)
-			PlayerReadiness.SetQueued(player, true)
-		end
-	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
 		return cityCoreService:GetSnapshots()
@@ -1634,13 +1618,6 @@ local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
 	PlayerReadiness.Forget(player)
 	VoteService.Forget(player)
 end)
-
--- Whatever anybody asks for in a battle is a sign that they are there (GoOn).
-for _, remote in remotes:GetChildren() do
-	if remote:IsA("RemoteEvent") and remote ~= playerSettingsRemote and remote ~= watchRemote then
-		remote.OnServerEvent:Connect(PlayerReadiness.NoteAwake)
-	end
-end
 
 playtestService:Start()
 journeyService:Start()

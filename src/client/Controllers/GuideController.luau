@@ -48,7 +48,6 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
-local WorksRules = require(ReplicatedStorage.Shared.WorksRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 -- One is asked about from a little further away than the rules care for (GuideRules).
@@ -69,6 +68,7 @@ local STEP_ICONS: { [string]: string } = table.freeze({
 	ride = "Tank",
 	guns = "MachineGun",
 	rebuild = "Repair",
+	betterGun = "MachineGun",
 	hunt = "Look",
 	chase = "Kaiju",
 	help = "Core",
@@ -343,8 +343,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	local ownGuns = {} :: { Vector3 }
 	local gunsHeld = 0
 	local freeGun, ownGun = nil :: Vector3?, nil :: Vector3?
-	local brokenGun: Vector3? = nil
+	local brokenGun: Vector3?, weakGun: Vector3? = nil, nil
 	local freeDistance, ownDistance, brokenDistance = math.huge, math.huge, math.huge
+	local weakDistance = math.huge
 	local points = numberOn(player, EconomyContract.PlayerAttribute.DefenderPoints, 0)
 	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
 		if not gun:IsA("Model") or not gun:IsDescendantOf(Workspace) then
@@ -375,6 +376,13 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 				gunsHeld += 1
 			end
 			table.insert(ownGuns, position)
+			local better = EconomyContract.GetUpgradeCost(
+				gun:GetAttribute(TurretContract.Attribute.Archetype),
+				numberOn(gun, TurretContract.Attribute.Tier, 1) + 1
+			)
+			if better and points >= better and distance < weakDistance then
+				weakGun, weakDistance = position, distance
+			end
 			if
 				distance < ownDistance
 				and numberOn(gun, TurretContract.Attribute.PilotUserId, 0) == 0
@@ -410,13 +418,13 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		return position, flatDistance(position, root.Position)
 	end
 	local console, consoleDistance = stand(shop.Console)
-	local station, stationDistance = stand(shop.Station)
+	local home = if type(cityId) == "string" then WorldPlan.CityById(cityId) else nil
 	local mode = ControlMode.Get()
 	local lesson = if ControlMode.IsInJet()
 		then player:GetAttribute(JetContract.LessonAttribute) or "Turn"
 		else nil
 	self._hasFlown = self._hasFlown or lesson ~= nil
-	self._hasDriven = self._hasDriven or (mode == "Tank" and lesson == nil)
+	self._hasDriven = self._hasDriven or ((mode == "Tank" or mode == "Mobility") and lesson == nil)
 	self._hasClimbed = self._hasClimbed or ClimbRules.IsOn(player.Character)
 	local young, youngDistance = nearestYoung(root.Position, ownGuns)
 	if
@@ -467,6 +475,7 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		gunsHeld = gunsHeld,
 		freeGun = freeGun,
 		brokenGun = brokenGun,
+		weakGun = weakGun,
 		ownGun = ownGun,
 		ownGunDistance = ownDistance,
 		points = points,
@@ -475,13 +484,10 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		capacity = UnitContract.Capacity[tier] or 0,
 		tanks = numberOn(mine, shop.CountPrefix .. "Tank", 0)
 			+ numberOn(mine, shop.CountPrefix .. "SiegeTank", 0),
-		isTankComing = mine ~= nil
-			and WorksRules.IsRider(mine:GetAttribute(WorksRules.Attribute.Riders), player.UserId),
 		shopOpen = player:GetAttribute(PanelState.Attribute.Shop) == true,
 		console = console,
 		consoleDistance = consoleDistance,
-		station = station,
-		stationDistance = stationDistance,
+		ridesDistance = if home then flatDistance(home.hub.Position, root.Position) else nil,
 		hasDriven = self._hasDriven,
 		kaijuSpotted = spotted,
 		hasPower = hasPower,

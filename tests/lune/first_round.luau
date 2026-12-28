@@ -189,8 +189,11 @@ test("ROAR and PACK come when there is a use for them, and TAUNT in the second r
 	end
 end)
 
-test("the card: guns, no errands, a treasure, and then the wild place", function()
-	assert(card({ stage = "Learning" }).id == "ready", card({ stage = "Learning" }).id)
+test("the card: guns, the shop, no errands, a treasure, and then the wild place", function()
+	local ready = card({ stage = "Learning", points = 20 })
+	assert(ready.id == "ready", ready.id)
+	assert(card({ stage = "Learning", points = 100 }).id == "army", "the city comes first")
+	assert(card({ stage = "Treasure", points = 100 }).id == "army", "before any treasure")
 	local step = card({ stage = "Learning", gunsHeld = 1, freeGun = Vector3.new(9, 0, 0) })
 	assert(step.id == "guns", step.id)
 	-- Whatever is unfinished: a gun, a tank to drive, points to spend.
@@ -203,7 +206,7 @@ test("the card: guns, no errands, a treasure, and then the wild place", function
 	assert(step.id == "treasure" and step.title == "TREASURE AT THE CRASHED PLANE", step.title)
 	assert(step.detail:find("before the kaiju") and #step.detail <= 80, step.detail)
 	assert(card({ stage = "Treasure", factoryOpen = false }).id == "factory", "that comes first")
-	local none = with(CARD, { stage = "Open" })
+	local none = with(CARD, { stage = "Open", points = 20 })
 	none.treasure = nil
 	step = GuideRules.Commander(none :: any)
 	assert(step.id == "wild", step.id)
@@ -228,7 +231,8 @@ test("nobody is sent into the country with the kaiju on its way", function()
 end)
 
 test("the second lot of young does not call anybody back from a treasure", function()
-	local far = { stage = "Treasure", young = Vector3.new(900, 0, 0), youngDistance = 900 }
+	local far =
+		{ stage = "Treasure", points = 20, young = Vector3.new(900, 0, 0), youngDistance = 900 }
 	assert(card(far).id == "treasure", card(far).id)
 	assert(card(with(far, { youngDistance = 80 })).id == "young", "they are at their feet")
 	assert(card(with(far, { stage = "Open" })).id == "young", "not on the way to anything")
@@ -288,7 +292,8 @@ test("a first round against the computer, second by second", function()
 	for now = 0, 260 do
 		-- The first few young from 0:20 to 0:28. The factory at 0:38, guns at 0:46, 0:54 and
 		-- 1:02, more young from 1:05 to 1:25, the
-		-- treasure at 2:10. The kaiju evolves at 2:40 and arrives at 3:40.
+		-- treasure at 2:10. The kaiju evolves at 2:40 and arrives at 3:40. What there is to spend
+		-- is spent at 1:35.
 		local guns = math.clamp((now - 38) // 8, 0, 3)
 		local isGreeted = now >= 20 and now < 28
 		local hasYoung = isGreeted or (now >= 65 and now < 85)
@@ -312,6 +317,7 @@ test("a first round against the computer, second by second", function()
 		local id = card({
 			stage = stage,
 			factoryOpen = now >= 38,
+			points = if now < 95 then 150 else 20,
 			gunsHeld = guns,
 			freeGun = Vector3.new(9, 0, 0),
 			young = if hasYoung then Vector3.new(40, 0, 0) else nil,
@@ -328,7 +334,7 @@ test("a first round against the computer, second by second", function()
 	end
 	local order = table.concat(seen, " ")
 	assert(
-		order:find("^factory young factory guns ready young treasure wild") ~= nil
+		order:find("^factory young factory guns army young army treasure wild") ~= nil
 			and order:find("fight") ~= nil,
 		order
 	)

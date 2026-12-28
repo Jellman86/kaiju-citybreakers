@@ -9,7 +9,6 @@ local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastBlow = require(script.Parent.Parent.World.LastBlow)
-local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
 local PlayerReadiness = require(script.Parent.PlayerReadiness)
@@ -39,8 +38,6 @@ export type RoundHooks = {
 	-- The round is over, before anybody is told. Its winner is "None" if it does not count.
 	onDecided: ((winner: WinnerTeam) -> ())?,
 	onActiveEnd: () -> (),
-	-- The results are over, and these are in the next round without having asked (GoOn).
-	onGoOn: ((sides: { [Player]: GoOn.Side }) -> ())?,
 	getCoreSnapshots: () -> { Types.CoreSnapshot },
 	areAllCoresDestroyed: () -> boolean,
 	-- Whether anybody is still playing, as opposed to watching.
@@ -100,8 +97,6 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._assignedCities = {} :: { [string]: string }
 	-- Whether this round has had players on both sides, wherever they have gone since.
 	self._isVersus = false
-	-- Who played the round that has just ended, and as what.
-	self._sides = {} :: { [Player]: GoOn.Side }
 	self._tally = TallyService.new()
 	self._run = RunBook.new()
 	self._running = false
@@ -615,22 +610,10 @@ function RoundService:_readDecision(): boolean
 	return false
 end
 
--- Somebody who only ever walks asks the server for nothing, but is there all the same.
-local function noteWalkers()
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		if humanoid and humanoid.MoveDirection.Magnitude > 0.1 then
-			PlayerReadiness.NoteAwake(player)
-		end
-	end
-end
-
 function RoundService:_runActive(): boolean
 	self._activeStartedAt = workspace:GetServerTimeNow()
 	self._stage = "Mobilization"
 	self._starting = true
-	PlayerReadiness.ClearAwake()
 	if self._hooks then
 		self._hooks.onActiveStart(self._isSoloAiCity)
 	end
@@ -675,7 +658,6 @@ function RoundService:_runActive(): boolean
 		elseif os.clock() - lastHudPush >= 1 then
 			self:_publish()
 			lastHudPush = os.clock()
-			noteWalkers()
 		end
 		task.wait(0.25)
 	end
@@ -754,23 +736,6 @@ function RoundService:_settleTally()
 		isVersus = self._isVersus,
 	})
 	self:_shareRun()
-	self._sides = sides
-	for player in sides do
-		PlayerReadiness.Expect(player)
-	end
-end
-
--- Whoever has pressed nothing is in the next round, on the side they had.
-function RoundService:_goOn()
-	local sides = {} :: { [Player]: GoOn.Side }
-	for _, player in PlayerReadiness.TakeExpected() do
-		sides[player] = self._sides[player]
-	end
-	-- They are nobody's business any more, whether they have gone or not.
-	self._sides = {}
-	if next(sides) and self._hooks and self._hooks.onGoOn then
-		self._hooks.onGoOn(sides)
-	end
 end
 
 function RoundService:_runResults(): boolean
@@ -795,7 +760,6 @@ function RoundService:_runResults(): boolean
 	do
 		task.wait(0.25)
 	end
-	self:_goOn()
 
 	return self._running
 end

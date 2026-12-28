@@ -1060,20 +1060,35 @@ function TurretService:TryRepair(turretId: string, player: Player, economyServic
 	return true
 end
 
--- Whether this commander has as many guns of their own in that city as they may have.
+-- Whether there is no room for one more gun of this commander's in that city.
 function TurretService:_hasEnough(userId: number, position: Vector3): boolean
-	local owned = 0
-	for _, other in self._records do
-		if
-			other.isRuntimePlaced
-			and other.health > 0
-			and other.ownerUserId == userId
-			and TurretPlacementRules.InSameCity(other.model, position)
-		then
-			owned += 1
-		end
+	return TurretPlacementRules.FullProblem(userId, position) ~= nil
+end
+
+-- Its commander wants it somewhere else. Not from under somebody's hands, nor while it is
+-- being hit: a gun about to be lost is not worth points any more.
+function TurretService:TryTakeDown(turretId: string, player: Player, economyService: any): boolean
+	local model = self._ids[turretId]
+	local record = model and self._records[model]
+	local character = player.Character
+	if
+		not record
+		or not character
+		or record.health <= 0
+		or record.pilot
+		or not isCalm(record)
+		or not TurretPlacementRules.CanTakeDown(player, model, character:GetPivot().Position)
+	then
+		return false
 	end
-	return owned >= Config.Turrets.MaximumPlacedPerPlayer
+	local refund = EconomyContract.GetTakeDownRefund(
+		record.profile.Id,
+		record.tier,
+		record.health / record.maxHealth
+	)
+	model:Destroy()
+	economyService:AwardPoints(player, refund or 0)
+	return true
 end
 
 -- A wreck back on its feet, as good as new but no better than that.

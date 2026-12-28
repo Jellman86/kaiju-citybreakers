@@ -18,8 +18,6 @@ local DARK = Color3.fromRGB(52, 48, 46)
 -- They leave the middle free for what comes out of the hall.
 local SIDE = 18
 local FORWARD = 9
--- The middle of somebody who has just landed there, over the middle of the yard.
-local STANDING = 3.6
 -- Above the paint of the helipad it can overlap.
 local RING_HEIGHT = 0.5
 
@@ -146,18 +144,6 @@ end
 
 -- What GuideRules calls them: the blue stand and the yellow stand.
 local BLUE, YELLOW = Color3.fromRGB(40, 150, 255), Color3.fromRGB(255, 200, 10)
-
--- In a yard, where a commander starts a round: before the vehicle stand and near enough to press
--- its button, looking past it at the hall that is building their tank. `others` have started
--- there before them.
-function FactoryConsole.InFront(yard: BasePart, others: number): CFrame
-	local spot = yard.CFrame * CFrame.new(SIDE - 5 - others % 4 * 5, STANDING, FORWARD - 14)
-	local stands = yard.CFrame * CFrame.new(SIDE, 0, FORWARD)
-	return CFrame.lookAt(
-		spot.Position,
-		Vector3.new(stands.Position.X, spot.Position.Y, stands.Position.Z)
-	)
-end
 
 -- Returns where the console and the vehicle station are.
 function FactoryConsole.Build(factory: Model, yard: BasePart?, cityId: string): (Vector3, Vector3)

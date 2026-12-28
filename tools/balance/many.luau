@@ -45,6 +45,8 @@ export type Setup = {
 	kaijuId: string?,
 	region: string?,
 	policy: string?,
+	gunLimit: number?,
+	gunShare: number?,
 	onFoot: boolean?,
 	idle: boolean?,
 	held: boolean?,
@@ -76,6 +78,7 @@ function Rounds.Play(setup: Setup): any
 	local tries = setup.tries or TRIES
 	local wins, close, late, cities, retreats, points = 0, 0, 0, 0, 0, 0
 	local broke, changes, planes, nests = 0, 0, 0, 0
+	local unspent, guns = 0, 0
 	local seconds, arrived = {} :: { number }, {} :: { number }
 	local fights, walks, aways, deads, quiets, worsts = {}, {}, {}, {}, {}, {}
 	local levels = 0
@@ -120,6 +123,8 @@ function Rounds.Play(setup: Setup): any
 				drawn = drawn[region],
 				noStand = setup.noStand,
 				noAir = setup.noAir,
+				gunLimit = setup.gunLimit,
+				gunShare = setup.gunShare,
 				noMinute = setup.noMinute,
 				ruin = setup.ruin,
 				twist = if place == last then setup.twist else nil,
@@ -158,6 +163,8 @@ function Rounds.Play(setup: Setup): any
 		nests += outcome.nests
 		broke += if outcome.cities > 0 then 1 else 0
 		points += outcome.points
+		unspent += outcome.points - outcome.spent
+		guns += outcome.mostGuns
 		table.insert(seconds, outcome.seconds)
 		if outcome.arrivedAt > 0 then
 			table.insert(arrived, outcome.arrivedAt)
@@ -215,6 +222,8 @@ function Rounds.Play(setup: Setup): any
 		-- Rounds in which at least one city fell.
 		broke = broke / tries,
 		points = points / tries,
+		unspent = unspent / tries,
+		guns = guns / tries,
 		seconds = middle(seconds),
 		arrived = middle(arrived),
 		grown = grown,

@@ -76,8 +76,6 @@ local function commander(changes: { [string]: any }): any
 		shopOpen = false,
 		console = Vector3.new(270, 0, 0),
 		consoleDistance = 40,
-		station = Vector3.new(290, 0, 0),
-		stationDistance = 40,
 		hasDriven = true,
 		kaijuSpotted = false,
 		kaijuName = "Tecton",
@@ -155,14 +153,45 @@ test("whoever has the kaiju beside them is not sent anywhere else", function()
 	end
 end)
 
-test("the tank that is being built for somebody is worth waiting for", function()
-	local start = { factoryOpen = true, tanks = 0, hasDriven = false, stationDistance = 9 }
-	local waiting = commander(start)
-	waiting.isTankComing = true
-	local step = GuideRules.Commander(waiting)
-	assert(step.id == "ride" and string.find(step.detail, "Stay here", 1, true), step.detail)
-	waiting.stationDistance = 90
-	assert(not string.find(GuideRules.Commander(waiting).detail, "Stay here", 1, true), "far off")
+test("before the kaiju has evolved, all there is to spend goes into the city", function()
+	local early = { factoryOpen = true, isYoung = true, gunsHeld = 3, tanks = 1, units = 1 }
+	local function card(changes: { [string]: any }): any
+		local state = commander(early)
+		for key, value in changes do
+			state[key] = value
+		end
+		return GuideRules.Commander(state)
+	end
+	local weak = Vector3.new(80, 0, 0)
+	local treasure = { id = "plane", name = "Plane", distance = 900, inRing = false, progress = 0 }
+	for _, stage in { "Learning", "Treasure", false } :: { any } do
+		local at = { stage = stage or nil, treasure = treasure, kaijuDistance = 900 }
+		local function with(changes: { [string]: any }): any
+			for key, value in at do
+				changes[key] = value
+			end
+			return card(changes)
+		end
+		assert(with({ points = GuideRules.TankCost }).id == "army", tostring(stage))
+		local better = with({ points = 70, weakGun = weak })
+		assert(better.id == "betterGun" and better.target == weak, better.id)
+		-- The guns themselves come before either.
+		local guns = with({ points = 200, gunsHeld = 1, weakGun = weak })
+		assert(guns.id == "guns" or stage == "Treasure", guns.id)
+	end
+	assert(card({ points = 20, kaijuDistance = 900 }).id == "hunt", "nothing left to spend")
+	assert(card({ points = 100, units = 3, weakGun = weak }).id == "betterGun", "a full army")
+	local away = card({ points = 100, coreDistance = 2000, consoleDistance = 2000 })
+	assert(away.id ~= "army", "far off, for one tank")
+	assert(card({ points = 100, isYoung = false, consoleDistance = 900 }).id ~= "army")
+	local field = { position = Vector3.new(900, 0, 0), distance = 900 } :: any
+	field.isOpen, field.inRing, field.progress = false, false, 0
+	assert(card({ points = 20, kaijuDistance = 900, airbase = field }).id == "airbase")
+	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
+		local step = card({ points = 70, weakGun = weak, input = input })
+		assert(#step.detail <= 90, step.detail)
+		assert(#card({ points = 100, input = input }).detail <= 90)
+	end
 end)
 
 test("the kaiju's young come before the next purchase, but not before a fight at home", function()
@@ -343,7 +372,7 @@ test("a new commander is walked from the factory to an army in order", function(
 		{ id = "factory", state = commander({ factoryDistance = 10 }) },
 		{
 			id = "ride",
-			state = commander({ factoryOpen = true, tanks = 1, hasDriven = false }),
+			state = commander({ factoryOpen = true, hasDriven = false, ridesDistance = 36 }),
 		},
 		{ id = "buyTank", state = commander({ factoryOpen = true, points = 120 }) },
 		{ id = "guns", state = commander({ factoryOpen = true, tanks = 1, points = 20 }) },
@@ -403,7 +432,10 @@ test("shopping sends a commander to the stand, and only when it is worth it", fu
 	local rich = { factoryOpen = true, points = 100, gunsHeld = 3, tier = 2 }
 	rich.units, rich.capacity, rich.tanks = 1, 5, 1
 	local step = GuideRules.Commander(commander(rich))
-	assert(step.id == "army" and step.targetName == "SHOP" and step.target, "points at the stand")
+	assert(
+		step.id == "army" and step.targetName == "FACTORY" and step.target,
+		"points at the stand"
+	)
 	rich.consoleDistance = 9
 	step = GuideRules.Commander(commander(rich))
 	assert(step.target == nil and step.detail:find("Press E"), step.detail)
@@ -569,31 +601,33 @@ test("a new kaiju walks, smashes, tries its attacks and then hunts cores", funct
 	end
 end)
 
-test("a first round begins with the tank, however far off it stands", function()
+test("a round begins with the vehicles that stand there", function()
 	local first = {
 		factoryOpen = true,
 		tanks = 1,
 		units = 1,
 		hasDriven = false,
-		stationDistance = 420,
+		ridesDistance = 36,
 		consoleDistance = 420,
-		stage = "Learning",
-	}
-	assert(GuideRules.Commander(commander(first)).id == "ride", "the tank is there to be driven")
-	-- It is a long walk, and there is a buggy right beside them.
-	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
-		first.input = input
-		local far = GuideRules.Commander(commander(first))
-		assert(far.detail:find("fast ride") and #far.detail <= 90, far.detail)
-		assert(far.target ~= nil, "the marker shows where")
+	} :: any
+	for _, stage in { "Learning", false } :: { any } do
+		first.stage = stage or nil
+		for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
+			first.input = input
+			local step = GuideRules.Commander(commander(first))
+			assert(step.id == "ride" and #step.detail <= 90, step.detail)
+			assert(step.target == nil, "they are right there")
+		end
 	end
-	first.mode = "Mobility"
-	local riding = GuideRules.Commander(commander(first))
-	assert(riding.id == "ride" and riding.detail:find("get out"), riding.detail)
-	first.mode, first.stationDistance = "OnFoot", 60
-	assert(not GuideRules.Commander(commander(first)).detail:find("fast ride"), "a short walk")
-	first.stage, first.stationDistance = nil, 420
-	assert(GuideRules.Commander(commander(first)).id ~= "ride", "whoever knows the game knows it")
+	first.ridesDistance = GuideRules.NearRides + 10
+	assert(GuideRules.Commander(commander(first)).id ~= "ride", "nobody is sent back for one")
+	first.ridesDistance, first.mode = 36, "Mobility"
+	assert(GuideRules.Commander(commander(first)).id ~= "ride")
+	assert(GuideRules.IsCommanderStepDone("ride", commander(first)), "in the buggy")
+	first.mode = "Tank"
+	assert(GuideRules.IsCommanderStepDone("ride", commander(first)), "in the tank")
+	first.jet = "Turn"
+	assert(not GuideRules.IsCommanderStepDone("ride", commander(first)), "a jet is no tank")
 end)
 
 test("the slam is taught in a town and running on the way to one", function()

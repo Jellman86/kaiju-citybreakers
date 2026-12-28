@@ -15,7 +15,8 @@ local function load(path: string): any
 	})() :: any
 end
 local AirReach = load("src/shared/AirReach.luau")
-local combat = load("src/shared/Config.luau").Combat
+local config = load("src/shared/Config.luau")
+local combat = config.Combat
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -32,7 +33,7 @@ end
 local v3 = Vector3.new
 -- A kaiju's middle is about this far off the ground, and a commander can fly a gunship
 -- this high over a street (VehicleDrive).
-local MIDDLE, CEILING = 30, 115
+local MIDDLE, CEILING = 30, config.Factories.GunshipPlayerCeiling
 local center = v3(500, MIDDLE, -200)
 
 test("a ring catches a gunship at any height a commander can fly over a street", function()
@@ -52,7 +53,7 @@ test("a ring catches a gunship at any height a commander can fly over a street",
 		assert(reach(center), `{name}: right on it`)
 		assert(reach(center + v3(0, overhead, 0)), `{name}: straight above`)
 		assert(reach(center + v3(40, overhead, 0)), `{name}: above, to one side`)
-		assert(not reach(center + v3(0, 160, 0)), `{name}: no limit above`)
+		assert(not reach(center + v3(0, CEILING + 40, 0)), `{name}: no limit above`)
 	end
 end)
 

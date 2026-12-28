@@ -398,6 +398,7 @@ local function setMarker(
 	local label = marker.label
 	if label and caption then
 		label.Text = caption
+		label.Visible = caption ~= ""
 		-- A city by the edge would have its name cut off, and a player is often in a city.
 		local isAbove = string.sub(key, 1, 7) == "player_"
 		local canvas = surface.canvas.AbsoluteSize
@@ -492,41 +493,52 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 			)
 		end
 	end
+	-- Where the fighters come from, for as long as the hangar stands, and the kaiju's answer to
+	-- them. Yellow, with its name on the big map, for whoever has something to do there: a
+	-- commander at the base of their own city until it is theirs, a kaiju at one that planes come
+	-- from, and at a nest that sleeps.
+	local playsKaiju, playsHuman = PlayerRole.IsKaiju(player), PlayerRole.IsHuman(player)
+	local ownCity = player:GetAttribute("AssignedCityId")
+	local airbases = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
+	for _, record in if airbases then airbases:GetChildren() else {} do
+		local base = WorldPlan.AirbaseOf(record.Name)
+		local isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true
+		local isGoal = if playsHuman
+			then not isOpen and record.Name == ownCity
+			else playsKaiju and isOpen
+		if base and (large or isGoal and playsHuman) then
+			setMarker(
+				surface,
+				`airbase_{record.Name}`,
+				"Strike",
+				if isGoal then C.Yellow elseif isOpen then C.Blue else C.Steel,
+				if not large then 18 elseif isGoal then 32 else 26,
+				base.center,
+				nil,
+				if not large then nil elseif isGoal then "AIRBASE" else ""
+			)
+		end
+	end
+	local nests = ReplicatedStorage:FindFirstChild(NestContract.FolderName)
+	for _, record in if nests then nests:GetChildren() else {} do
+		local nest = WorldPlan.Nest(record.Name)
+		local state = record:GetAttribute(NestContract.Attribute.State)
+		local isAwake = state == NestContract.State.Awake
+		local isGoal = playsKaiju and state == NestContract.State.Asleep
+		if nest and (large or isGoal or isAwake) then
+			setMarker(
+				surface,
+				`nest_{record.Name}`,
+				"Nest",
+				if isGoal then C.Yellow elseif isAwake then C.Red else C.Steel,
+				if not large then 18 elseif isGoal or isAwake then 32 else 26,
+				nest.center,
+				nil,
+				if not large then nil elseif isGoal or isAwake then "SKY NEST" else ""
+			)
+		end
+	end
 	if large then
-		-- Where the fighters come from, for as long as the hangar stands. Grey until somebody
-		-- has taken it.
-		local airbases = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
-		for _, record in if airbases then airbases:GetChildren() else {} do
-			local base = WorldPlan.AirbaseOf(record.Name)
-			if base then
-				local isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true
-				setMarker(
-					surface,
-					`airbase_{record.Name}`,
-					"Strike",
-					if isOpen then C.Blue else C.Steel,
-					26,
-					base.center
-				)
-			end
-		end
-		-- The kaiju's answer to them: grey while it sleeps or lies broken.
-		local nests = ReplicatedStorage:FindFirstChild(NestContract.FolderName)
-		for _, record in if nests then nests:GetChildren() else {} do
-			local nest = WorldPlan.Nest(record.Name)
-			if nest then
-				local isAwake = record:GetAttribute(NestContract.Attribute.State)
-					== NestContract.State.Awake
-				setMarker(
-					surface,
-					`nest_{record.Name}`,
-					"Nest",
-					if isAwake then C.Red else C.Steel,
-					26,
-					nest.center
-				)
-			end
-		end
 		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 			local id = turret:GetAttribute(TurretContract.Attribute.Id)
 			if turret:IsA("Model") and type(id) == "string" then

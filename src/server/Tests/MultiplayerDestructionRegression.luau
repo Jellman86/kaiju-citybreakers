@@ -29,7 +29,6 @@ local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
-local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local RespawnRules = require(ReplicatedStorage.Shared.RespawnRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
@@ -98,8 +97,6 @@ function MultiplayerDestructionRegression.TryStart(
 	end
 	-- What is counted here is what an ordinary round pays.
 	ReplicatedStorage:SetAttribute(RoundTwist.OffAttribute, true)
-	-- And who is in the next round is asked for here, each time.
-	ReplicatedStorage:SetAttribute(GoOn.OffAttribute, true)
 
 	task.spawn(function()
 		local testRemote = Instance.new("RemoteEvent")

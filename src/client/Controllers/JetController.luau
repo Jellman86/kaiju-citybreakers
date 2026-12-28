@@ -337,7 +337,7 @@ function JetController:_takeOver(model: Model)
 		floor = function(x, z)
 			return self:_floor(x, z, state.frame.Position)
 		end,
-		ceiling = JetContract.Ceiling,
+		ceiling = JetContract.Ceilings[WorldPlan.RegionAt(frame.Position.X).id],
 		keep = WorldPlan.KeepInside,
 	}
 	PilotedVehicle.BeginFlight(model, {

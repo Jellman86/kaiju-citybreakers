@@ -515,6 +515,12 @@ function LivingWorldService:_buildBridges(world: Instance, plan: WorldPlan.Plan)
 	end
 end
 
+-- A kaiju is wider than the road between the towers of a bridge. They stopped it there for
+-- good, so only what is the size of a person runs into them.
+local function letThrough(part: BasePart)
+	CollectionService:AddTag(part, PlayerRole.HumanScaleGeometryTag)
+end
+
 function LivingWorldService:_buildBridge(
 	parent: Instance,
 	points: { Vector3 },
@@ -569,14 +575,16 @@ function LivingWorldService:_buildBridge(
 		local side = (b - a).Unit:Cross(Vector3.yAxis) * (halfWidth - 1)
 		for _, direction in { -1, 1 } do
 			local offset = side * direction + Vector3.new(0, 1.6, 0)
-			beam(
-				"Rail",
-				a + offset,
-				b + offset,
-				Vector2.new(0.8, 2.4),
-				steel,
-				Enum.Material.Metal,
-				true
+			letThrough(
+				beam(
+					"Rail",
+					a + offset,
+					b + offset,
+					Vector2.new(0.8, 2.4),
+					steel,
+					Enum.Material.Metal,
+					true
+				)
 			)
 		end
 	end
@@ -599,6 +607,7 @@ function LivingWorldService:_buildBridge(
 			)
 			leg.Color = steel
 			leg.Material = Enum.Material.Metal
+			letThrough(leg)
 		end
 		for _, height in { 34, crest - 6 } do
 			beam(

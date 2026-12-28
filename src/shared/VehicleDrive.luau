@@ -81,7 +81,7 @@ local COPTER_CLIMB = 40
 -- Climbing over a building it was flown into.
 local COPTER_HOP = 8
 local COPTER_FLOOR = 10
-local COPTER_CEILING = 150
+local COPTER_CEILING = 220
 
 local VehicleDrive = {}
 

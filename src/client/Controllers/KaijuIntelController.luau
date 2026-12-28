@@ -766,7 +766,7 @@ function KaijuIntelController:_watchStart(snapshot: any)
 					then "TOTAL DESTRUCTION! EVOLVE, THEN FLATTEN CITIES"
 					else "SMASH A TOWN AND EVOLVE! THEN ATTACK A CITY")
 				elseif isRuin then "TOTAL DESTRUCTION! KEEP YOUR CITY STANDING"
-				else "DEFEND YOUR POWER STATION! IT HOLDS YOUR SHIELD",
+				else "GET YOUR CITY READY! THE KAIJU IS STILL SMALL",
 			BLUE,
 			RANK.Urgent
 		)
@@ -1066,6 +1066,31 @@ function KaijuIntelController:SkyNest(what: "Woken" | "Broken")
 				then "COMMANDERS BROKE YOUR NEST! IT WILL GROW BACK"
 				else "THE SKY NEST IS BROKEN! NO MORE FLYERS HATCH",
 			if isKaiju then RED else GREEN,
+			RANK.Teammate
+		)
+	end
+end
+
+-- A commander has taken an airbase, or the kaiju has smashed its hangar (AirbaseController).
+function KaijuIntelController:Airbase(what: "Taken" | "Smashed", cityId: string)
+	local isKaiju = PlayerRole.IsKaiju(player)
+	local isTheirs = PlayerRole.IsHuman(player) and player:GetAttribute("AssignedCityId") == cityId
+	if not isKaiju and not isTheirs then
+		return
+	elseif what == "Taken" then
+		self:_say(
+			if isKaiju
+				then "COMMANDERS HAVE PLANES NOW! SMASH THEIR HANGAR"
+				else "THE AIRBASE IS YOURS! NOW YOU CAN FLY PLANES",
+			if isKaiju then RED else GREEN,
+			RANK.Teammate
+		)
+	else
+		self:_say(
+			if isKaiju
+				then "HANGAR SMASHED! NO MORE PLANES FROM HERE"
+				else "THE KAIJU SMASHED YOUR HANGAR! NO MORE PLANES",
+			if isKaiju then GREEN else RED,
 			RANK.Teammate
 		)
 	end

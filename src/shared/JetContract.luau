@@ -28,7 +28,9 @@ JetContract.PerBase = 2
 JetContract.RestSeconds = 20
 -- How near the gate somebody has to be to climb in.
 JetContract.Reach = 18
-JetContract.Ceiling = 430
+-- The top of the sky, over the highest ground of each map: clear of Storm Peak by a turn, and as
+-- much room over the moon, which lies higher than the sea.
+JetContract.Ceilings = table.freeze({ island = 820, deep = 640, moon = 860 })
 
 JetContract.Gun = table.freeze({
 	seconds = 0.14,

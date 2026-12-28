@@ -224,10 +224,16 @@ export type Side = {
 	ruin: boolean?,
 	-- As it was in version 37: every airbase open from the start, no planes to fly, no nests.
 	noAir: boolean?,
+	-- How many guns of their own somebody may have in one city, if not what the game says.
+	gunLimit: number?,
+	-- And what the hits of a gun that fires by itself pay.
+	gunShare: number?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
 export type Outcome = {
+	-- The most guns of their own that anybody had in one city.
+	mostGuns: number,
 	winner: "Kaiju" | "Commanders",
 	seconds: number,
 	-- The kaiju's health when the last stand began and the least it had in it; nil without one.
@@ -282,6 +288,8 @@ type Gun = {
 	sees: string?,
 	was: number?,
 	guard: boolean,
+	-- Bought by the commander, who may only have so many of those.
+	isBuilt: boolean?,
 }
 type Unit = { id: string, health: number, owner: number }
 type City = {
@@ -802,6 +810,7 @@ function Round.Run(side: Side, random: any): Outcome
 		end
 	end
 
+	local mostGuns = 0
 	local function finish(winner: "Kaiju" | "Commanders", seconds: number, timeUp: boolean): Outcome
 		local standing, left = 0, 0
 		for _, city in cities do
@@ -830,6 +839,7 @@ function Round.Run(side: Side, random: any): Outcome
 			evolvedAt = evolvedAt,
 			arrivedAt = arrivedAt,
 			points = points / math.max(1, #commanders),
+			mostGuns = mostGuns,
 			spent = spent / math.max(1, #commanders),
 			timeUp = timeUp,
 			by = by,
@@ -1000,7 +1010,12 @@ function Round.Run(side: Side, random: any): Outcome
 						else 1
 					crossfire += figure.typical * 1.35
 					aiming += 1
-					hurt(figure.typical * figure.sight * cadence * free * fire, "guns", gun.owner)
+					hurt(
+						figure.typical * figure.sight * cadence * free * fire,
+						"guns",
+						gun.owner,
+						side.gunShare or EconomyContract.GunPointShare
+					)
 					if gun.owner > 0 then
 						best[gun.owner] =
 							math.max(best[gun.owner] or 0, figure.typical * 1.2 * cadence)
@@ -1468,7 +1483,8 @@ function Round.Run(side: Side, random: any): Outcome
 				end
 			end
 			-- Guns: what is broken first, then new ones up to a few, then better ones.
-			local mine, cheapest, cheapestCost = 0, nil :: Gun?, math.huge
+			local mine, built = 0, 0
+			local cheapest, cheapestCost = nil :: Gun?, math.huge
 			local wreck: number? = nil
 			local hurtGun: Gun? = nil
 			for slot, gun in home.guns do
@@ -1482,6 +1498,7 @@ function Round.Run(side: Side, random: any): Outcome
 				if not gun.guard then
 					mine += 1
 				end
+				built += if gun.isBuilt then 1 else 0
 				if gun.health < Figures.Gun(gun.kind, gun.tier).health * 0.6 then
 					hurtGun = gun
 				end
@@ -1552,8 +1569,9 @@ function Round.Run(side: Side, random: any): Outcome
 				then TurretDefinitions.Kinds[random:NextInteger(1, 4)]
 				else policy
 			-- A few, then better ones, then more: what the goal card tells them to do.
-			local wantsNew = mine < 5
-				or (not cheapest and mine < 3 + Config.Turrets.MaximumPlacedPerPlayer)
+			local wantsNew = built < (side.gunLimit or Config.Turrets.MaximumPlacedPerPlayer)
+				and (mine < 5 or not cheapest)
+			mostGuns = math.max(mostGuns, built)
 			if wantsNew then
 				if pay(EconomyContract.GetPlacementCost(choice) or 0) then
 					-- Between the core and the station, a street or two to the side.
@@ -1572,6 +1590,7 @@ function Round.Run(side: Side, random: any): Outcome
 						at = reach(choice, far),
 						far = far,
 						guard = false,
+						isBuilt = true,
 					})
 				end
 			elseif cheapest and pay(cheapestCost) then

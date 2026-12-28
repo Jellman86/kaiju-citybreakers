@@ -17,6 +17,7 @@ export type Shaft = {
 	-- How much of it is seen, 0 to 1.
 	Show: (strength: number) -> (),
 	Hide: () -> (),
+	Destroy: () -> (),
 }
 
 local SkyShaft = {}
@@ -83,6 +84,9 @@ function SkyShaft.new(
 		end,
 		Hide = function()
 			beam.Enabled = false
+		end,
+		Destroy = function()
+			part:Destroy()
 		end,
 	}
 end

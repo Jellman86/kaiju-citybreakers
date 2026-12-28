@@ -358,7 +358,7 @@ function AirbaseService:_send(base: Base, berth: number, now: number)
 	self._serial += 1
 	local id = `{base.base.hangar}:{self._serial}`
 	model.Name = `Jet_{self._serial}`
-	model:PivotTo(AirWing.Frame(craft))
+	AirKit.Put(model, AirWing.Frame(craft))
 	model:SetAttribute(ATTRIBUTE.Id, id)
 	model:SetAttribute(ATTRIBUTE.FactoryId, base.base.hangar)
 	model:SetAttribute(ATTRIBUTE.OwnerTeam, PlayerRole.Human)
@@ -502,7 +502,7 @@ function AirbaseService:_fly(
 		self:_park(base, berth)
 		return
 	end
-	flyer.model:PivotTo(AirWing.Frame(craft))
+	AirKit.Put(flyer.model, AirWing.Frame(craft))
 	local target = world.target
 	if target and AirWing.IsLinedUp(craft, target) and self:_canSee(craft.position, target) then
 		self:_fire(flyer)

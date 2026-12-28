@@ -238,12 +238,12 @@ local Config = {
 		-- How far up they reach, from the kaiju's middle: a smash catches what is as
 		-- low as its head, the big ones anything a commander can fly over a street.
 		SmashAirReach = 56,
-		ClapAirReach = 125,
+		ClapAirReach = 150,
 		-- From near its soles.
-		QuakeAirReach = 110,
+		QuakeAirReach = 150,
 		-- From the ground.
-		WhirlpoolAirReach = 150,
-		LiftAirReach = 140,
+		WhirlpoolAirReach = 190,
+		LiftAirReach = 180,
 		FlierBeamRestSeconds = 0.9,
 		BeamHumanCastRadius = 7,
 		BeamRange = 480,
@@ -289,10 +289,15 @@ local Config = {
 	},
 
 	Turrets = {
-		-- Forty of them come with the cities.
-		-- Both maps' own guns, eight for each commander, and a few wrecks.
-		MaximumActive = 80,
-		MaximumPlacedPerPlayer = 8,
+		-- All three maps' own guns (84), those that four commanders build, and as many that were
+		-- left behind in a lost city. tests/lune/world_plan.luau counts them.
+		MaximumActive = 128,
+		-- In one city, besides the three that come with it and those of its power station and its
+		-- airbase. So few that each one matters: with eight, a good commander won by building
+		-- alone (tools/balance/guns.luau). Whoever goes to help another city has as many there,
+		-- as long as that is not full.
+		MaximumPlacedPerPlayer = 5,
+		MaximumPlacedPerCity = 10,
 		MaximumHealth = 300,
 		SampleIntervalSeconds = 0.2,
 		MaximumCaptureVerticalDistance = 65,
@@ -484,8 +489,8 @@ local Config = {
 		FlightCoast = 1.15,
 		FlightLift = 3,
 		GunshipPlayerTurnDegrees = 215,
-		-- Low enough for the kaiju to look up at it and hit it.
-		GunshipPlayerCeiling = 115,
+		-- Over its roofs, and still within what the kaiju's great blows reach (Combat.QuakeAirReach).
+		GunshipPlayerCeiling = 160,
 		GunshipPlayerFloor = 9,
 		GunshipDamageMultiplier = 2.6,
 		GunshipMissileSeconds = 4,

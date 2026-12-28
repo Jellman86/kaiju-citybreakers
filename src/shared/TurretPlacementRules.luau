@@ -21,9 +21,43 @@ local VEHICLE_CLEARANCE = 15
 
 local TurretPlacementRules = {}
 
--- Eight guns for each city, so whoever has lost one can start again in the next.
-function TurretPlacementRules.InSameCity(gun: Model, position: Vector3): boolean
-	return WorldPlan.CityAt(gun:GetPivot().Position) == WorldPlan.CityAt(position)
+-- How many guns this commander has built in the city at `position`, and how many everybody
+-- has. Counted by the city, so whoever has lost one can start again in the next.
+function TurretPlacementRules.Count(userId: number, position: Vector3): (number, number)
+	local city = WorldPlan.CityAt(position)
+	local own, built = 0, 0
+	for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+		if
+			gun:IsA("Model")
+			and gun:IsDescendantOf(workspace)
+			and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
+			and gun:GetAttribute(TurretContract.Attribute.CaptureState) ~= TurretContract.State.Destroyed
+			and WorldPlan.CityAt(gun:GetPivot().Position) == city
+		then
+			built += 1
+			own += if gun:GetAttribute(TurretContract.Attribute.OwnerUserId) == userId then 1 else 0
+		end
+	end
+	return own, built
+end
+
+-- Whether there is no room for one more of theirs there, and why.
+function TurretPlacementRules.FullProblem(userId: number, position: Vector3): string?
+	local own, built = TurretPlacementRules.Count(userId, position)
+	if own >= Config.Turrets.MaximumPlacedPerPlayer then
+		return `YOUR LIMIT IS {own} GUNS. AIM AT ONE TO TAKE IT DOWN`
+	end
+	return if built >= Config.Turrets.MaximumPlacedPerCity then "THIS CITY IS FULL OF GUNS" else nil
+end
+
+-- One of their own guns, which they may take down again to put it somewhere better.
+function TurretPlacementRules.CanTakeDown(player: Player, gun: Instance, from: Vector3): boolean
+	return gun:IsA("Model")
+		and CollectionService:HasTag(gun, TurretContract.Tag)
+		and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
+		and gun:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
+		and gun:GetAttribute(TurretContract.Attribute.CaptureState) ~= TurretContract.State.Destroyed
+		and (gun:GetPivot().Position - from).Magnitude <= EconomyContract.MaxPlacementDistance
 end
 
 local overlap = OverlapParams.new()
@@ -87,7 +121,7 @@ function TurretPlacementRules.Problem(
 		end
 	end
 
-	local owned, total = 0, 0
+	local total = 0
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 		if not turret:IsA("Model") or not turret:IsDescendantOf(workspace) then
 			continue
@@ -96,19 +130,11 @@ function TurretPlacementRules.Problem(
 			return "TOO CLOSE TO ANOTHER GUN"
 		end
 		total += 1
-		if
-			turret:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) == true
-			and turret:GetAttribute(TurretContract.Attribute.OwnerUserId) == player.UserId
-			and turret:GetAttribute(TurretContract.Attribute.CaptureState) ~= TurretContract.State.Destroyed
-			and TurretPlacementRules.InSameCity(turret, position)
-		then
-			owned += 1
-		end
 	end
-	if owned >= Config.Turrets.MaximumPlacedPerPlayer then
-		return `YOUR LIMIT IS {Config.Turrets.MaximumPlacedPerPlayer} GUNS`
+	local full = TurretPlacementRules.FullProblem(player.UserId, position)
+	if full then
+		return full
 	end
-
 	if total >= Config.Turrets.MaximumActive then
 		return "NO ROOM FOR MORE GUNS"
 	end

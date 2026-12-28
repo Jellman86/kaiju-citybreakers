@@ -76,6 +76,8 @@ export type CommanderState = {
 	freeGun: Vector3?,
 	-- The nearest wreck that it is safe to put up again, if they can pay for it.
 	brokenGun: Vector3?,
+	-- The nearest of ours that they can pay to make better.
+	weakGun: Vector3?,
 	ownGun: Vector3?,
 	ownGunDistance: number?,
 	points: number,
@@ -83,14 +85,13 @@ export type CommanderState = {
 	units: number,
 	capacity: number,
 	tanks: number,
-	-- One that is still being built, for them to drive.
-	isTankComing: boolean?,
 	shopOpen: boolean,
-	-- The two stands in the factory yard: the shop, and the way into a vehicle.
+	-- The shop in the factory yard.
 	console: Vector3?,
 	consoleDistance: number?,
-	station: Vector3?,
-	stationDistance: number?,
+	-- How far it is to the vehicles that stand where they start (WorldPlan.Row).
+	ridesDistance: number?,
+	-- Whether they have ever been in anything with an engine.
 	hasDriven: boolean,
 	kaijuSpotted: boolean,
 	-- Whether their power station stands. It is what has to be defended until it falls,
@@ -245,6 +246,8 @@ GuideRules.TierTwoCost = 160
 GuideRules.DepotCost = 200
 -- This near a stand, the only thing left to say is which button to press.
 GuideRules.AtStand = 18
+-- This near the row of vehicles, whoever has never driven is told to take one.
+GuideRules.NearRides = 100
 -- A commander with this much to spend is sent back to the shop from anywhere.
 GuideRules.WorthTheWalk = 180
 GuideRules.ShortWalk = 260
@@ -263,6 +266,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		aim = "Drag to look",
 		board = "Tap the button",
 		jet = "Hold the jump button",
+		better = "Tap UPGRADE",
 		smash = "Tap SMASH",
 		charge = "Tap CHARGE",
 		jump = "Tap JUMP",
@@ -283,6 +287,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		aim = "Hold the right mouse button to aim",
 		board = "Press E",
 		jet = "Hold SPACE",
+		better = "Press U",
 		smash = "Click",
 		charge = "Press Q",
 		jump = "Press SPACE",
@@ -303,6 +308,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		aim = "Hold LT to aim",
 		board = "Press X",
 		jet = "Hold A",
+		better = "Press Y",
 		smash = "Pull RT",
 		charge = "Pull LT",
 		jump = "Press A",
@@ -323,6 +329,7 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		aim = "Hold L2 to aim",
 		board = "Press SQUARE",
 		jet = "Hold CROSS",
+		better = "Press TRIANGLE",
 		smash = "Pull R2",
 		charge = "Pull L2",
 		jump = "Press CROSS",
@@ -662,16 +669,11 @@ function GuideRules.Commander(state: CommanderState): Step
 				elseif atStand then `{controls.board} to open the shop. {there}`
 				else away,
 			target = if atStand or state.shopOpen then nil else state.console,
-			targetName = "SHOP",
+			targetName = "FACTORY",
 		}
 	end
 	local nearShop = state.shopOpen or (state.consoleDistance or math.huge) < GuideRules.ShortWalk
 	local worthTheWalk = nearShop or state.points >= GuideRules.WorthTheWalk
-	-- In a first round it is the first thing there is to do, wherever they have landed.
-	local stationReach = if isLearning
-		then math.huge
-		elseif state.current == "ride" then 170
-		else 120
 
 	-- With the kaiju on its way nobody is sent off into the country.
 	local isComing = state.kaijuSpotted
@@ -702,6 +704,40 @@ function GuideRules.Commander(state: CommanderState): Step
 		} :: Step
 		else nil
 
+	-- Until the kaiju has evolved it can do a city little harm, and whatever is there by then is
+	-- what it has to get through. So all there is to spend goes into the city first.
+	local prepare: Step? = nil
+	if
+		state.isYoung
+		and state.factoryOpen
+		and state.gunsHeld >= GuideRules.GunGoal
+		and (
+			(state.coreDistance or 0) < GuideRules.InOwnCity
+			or state.points >= GuideRules.WorthTheWalk
+		)
+	then
+		if hasRoom and state.points >= GuideRules.TankCost then
+			local step = shop(
+				"army",
+				`BUILD YOUR ARMY  ({state.units}/{state.capacity})`,
+				"Pick a unit to buy. It guards your city.",
+				"The kaiju is still small. Buy more units at your FACTORY before it comes!"
+			)
+			step.progress = if state.capacity > 0 then state.units / state.capacity else nil
+			prepare = step
+		elseif state.weakGun and not state.shopOpen then
+			prepare = {
+				id = "betterGun",
+				title = "UPGRADE A GUN",
+				detail = if state.mode == "OnFoot"
+					then `Go up to your gun and {lowerFirst(controls.better)}. It shoots harder!`
+					else "Go to your gun and get out there. An upgrade makes it shoot harder!",
+				target = state.weakGun,
+				targetName = "UPGRADE",
+			}
+		end
+	end
+
 	if state.factoryLost then
 		return shop(
 			"depot",
@@ -727,7 +763,20 @@ function GuideRules.Commander(state: CommanderState): Step
 			targetName = "FACTORY",
 			progress = state.factoryProgress,
 		}
-	elseif stage == "Treasure" and treasure and canGo and not state.shopOpen then
+	elseif
+		not state.hasDriven
+		and state.mode == "OnFoot"
+		and not state.shopOpen
+		and (state.ridesDistance or math.huge) < GuideRules.NearRides
+	then
+		return {
+			id = "ride",
+			title = "PICK A RIDE",
+			detail = `The helicopter, the buggy or the tank. Go up to one and {lowerFirst(
+				controls.board
+			)}.`,
+		}
+	elseif stage == "Treasure" and treasure and canGo and not prepare and not state.shopOpen then
 		-- What there is to do before the kaiju comes: a prize and a way through the country,
 		-- in place of errands.
 		return {
@@ -738,36 +787,6 @@ function GuideRules.Commander(state: CommanderState): Step
 					controls.board
 				)}.`
 				else "Get it before the kaiju comes! Follow the gold marker.",
-		}
-	elseif
-		not state.hasDriven
-		and (state.tanks > 0 or state.isTankComing)
-		-- Whoever takes a buggy to it is told how to go on.
-		and (state.mode == "OnFoot" or (state.mode == "Mobility" and isLearning))
-		and state.station
-		and (state.stationDistance or math.huge) < stationReach
-	then
-		local atStand = (state.stationDistance or math.huge) < GuideRules.AtStand
-		return {
-			id = "ride",
-			title = "JUMP IN YOUR TANK",
-			detail = if state.shopOpen
-				then "Pick GET IN. You can get out whenever you like."
-				elseif
-					state.isTankComing
-					and state.mode == "OnFoot"
-					and atStand
-				then "Your factory is building it. Stay here and you will be in it!"
-				elseif state.mode == "Mobility" then "Go to the yellow stand and get out there."
-				elseif
-					(state.stationDistance or 0) > 180
-				then `It is at the yellow stand. Go up to a vehicle and {lowerFirst(
-					controls.board
-				)} for a fast ride.`
-				elseif atStand then `{controls.board}, then pick GET IN.`
-				else "Go to the yellow stand to drive the tank you just got.",
-			target = if atStand or state.shopOpen then nil else state.station,
-			targetName = "VEHICLES",
 		}
 	elseif state.tanks == 0 and hasRoom and state.points >= GuideRules.TankCost and nearShop then
 		return shop(
@@ -801,6 +820,10 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = "GET READY",
 			detail = "It is coming back! Fix your guns and buy more units.",
 		}
+	elseif prepare then
+		return prepare
+	elseif state.isYoung and takeAirbase and not isLearning then
+		return takeAirbase
 	elseif
 		state.isYoung
 		and not isLearning
@@ -1235,7 +1258,8 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 	elseif id == "manGun" then
 		return state.mode == "Turret"
 	elseif id == "ride" then
-		return state.mode == "Tank"
+		-- A jet goes by the same mode as a tank.
+		return (state.mode == "Tank" or state.mode == "Mobility") and state.jet == nil
 	elseif id == "young" then
 		return state.young == nil
 	elseif id == "climb" then
@@ -1317,7 +1341,7 @@ function GuideRules.Briefing(
 	end
 	return {
 		"Your power station holds up your shield. Two guns help you guard it!",
-		"Drive tanks, fly to rooftops, shoot the kaiju's yellow spots.",
+		"Get your city ready first: take guns, buy tanks, upgrade them.",
 		if cities <= 1
 			then `Beat the kaiju, or hold {place} until time runs out.`
 			else "Beat the kaiju, or keep one city standing until time runs out.",

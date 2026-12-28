@@ -95,7 +95,6 @@ function KaijuService.new(
 	self._satOut = {} :: { [Player]: number }
 	self._pending = {} :: { Player }
 	self._takeReturnCity = nil :: ((player: Player) -> string)?
-	self._getStartPlace = nil :: ((cityId: any) -> CFrame?)?
 	self._stopped = false
 
 	return self
@@ -757,7 +756,7 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 				character,
 				rootPart,
 				if world and world:FindFirstChild(citySpawn) then citySpawn else "HumanSpawn",
-				self:_startPlace(cityId)
+				if type(cityId) == "string" then SafeSpawn.Find(cityId) else nil
 			)
 		then
 			return
@@ -860,19 +859,6 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 	)
 
 	self._onControlGranted(player)
-end
-
--- Told where in a city a commander is put down as a round starts, if that is not its hub.
-function KaijuService:SetStartPlaceProvider(provider: (cityId: any) -> CFrame?)
-	self._getStartPlace = provider
-end
-
-function KaijuService:_startPlace(cityId: any): CFrame?
-	local away = if type(cityId) == "string" then SafeSpawn.Find(cityId) else nil
-	if away or not self._getStartPlace then
-		return away
-	end
-	return self._getStartPlace(cityId)
 end
 
 function KaijuService:_loadCharacter(player: Player)

@@ -755,6 +755,42 @@ local function buildPlinths(build: Builder): { CFrame }
 	return feet
 end
 
+-- A small brass plate on the rail at the back, for whoever goes looking.
+local BRASS, SCREW = rgb(206, 164, 86), rgb(120, 92, 44)
+local function buildPlaque(build: Builder)
+	local offset = facing(Vector3.new(42, 0, HALF_Z - 0.7), Vector3.new(42, 0, 0))
+		* CFrame.new(0, 2.75, 0)
+		* CFrame.Angles(math.rad(-8), 0, 0)
+	part(build, "PlaqueBack", Vector3.new(8.6, 2.9, 0.2), offset, DARK, Enum.Material.Metal)
+	local face = offset * CFrame.new(0, 0, -0.14)
+	local plate =
+		part(build, "Plaque", Vector3.new(8.2, 2.5, 0.16), face, BRASS, Enum.Material.Metal)
+	for _, x in { -3.8, 3.8 } do
+		for _, y in { -0.95, 0.95 } do
+			local at = face * CFrame.new(x, y, -0.1)
+			part(build, "PlaqueScrew", Vector3.new(0.2, 0.2, 0.1), at, SCREW, Enum.Material.Metal)
+		end
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.CanvasSize = Vector2.new(656, 200)
+	gui.LightInfluence = 0.5
+	gui.Parent = plate
+	local top =
+		text(gui, "MADE BY", Faces.Body, INK, UDim2.fromOffset(0, 26), UDim2.new(1, 0, 0, 50), 46)
+	local names = text(
+		gui,
+		"SCOTT, ALEXANDER AND EDWARD",
+		Faces.Shout,
+		INK,
+		UDim2.fromOffset(40, 82),
+		UDim2.new(1, -80, 0, 84),
+		76
+	)
+	-- As it was asked for, in every language.
+	top.AutoLocalize, names.AutoLocalize = false, false
+end
+
 -- `frame` is the middle of the deck's top. Arrivals look along it.
 function LobbyDeck.Build(frame: CFrame): Deck
 	local model = Instance.new("Model")
@@ -772,6 +808,7 @@ function LobbyDeck.Build(frame: CFrame): Deck
 	buildScopes(build)
 	buildScreen(build)
 	buildComforts(build)
+	buildPlaque(build)
 	local plinths = buildPlinths(build)
 	model.Parent = workspace
 	return {

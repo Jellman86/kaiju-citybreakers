@@ -2,17 +2,23 @@
 
 -- Shows a factory at work. Near one, its line is drawn (WorksScene) and the board over its
 -- door says what is being built and how much longer that takes. Whoever has paid for a
--- vehicle to drive is told to stay close, wherever they look.
+-- vehicle to drive is told to stay close, wherever they look. Over every factory that stands
+-- there is a sign, and a commander's own has a marker until they have been there.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local ControlMode = require(script.Parent.Parent.ControlMode)
+local BuildingSign = require(script.Parent.Parent.World.BuildingSign)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
+local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local InView = require(script.Parent.Parent.InView)
 local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -37,6 +43,13 @@ local HALL_REACH = 130
 local UNSEEN_EVERY = 3
 local TANK_AT, AIR_AT = CFrame.new(0, 2, -30), CFrame.new(30, 70, -10)
 local BOARD_AT = CFrame.new(0, 28.4, -19.6)
+-- Whoever has been this near their factory knows where it is, and further off than the second
+-- they are somewhere else altogether.
+local KNOWN, FAR = 75, 900
+local MARKER_HEIGHT = 74
+-- What the card says when it sends them there itself, with a marker of its own.
+local CARD_MARKS: { [string]: boolean } =
+	table.freeze({ factory = true, depot = true, buyTank = true, army = true, upgrade = true })
 
 type Board = {
 	part: Part,
@@ -52,6 +65,7 @@ type Works = {
 	id: string,
 	scene: WorksScene.Scene?,
 	board: Board?,
+	sign: Model?,
 	job: WorksScene.Job?,
 	ends: number,
 	-- Time gone by since it was last drawn, and whose turn it is.
@@ -73,6 +87,8 @@ function WorksController.new()
 		_plateLeft = nil :: TextLabel?,
 		-- When the one this player is waiting for is due, by the server's clock.
 		_dueAt = nil :: number?,
+		-- Whether they have been at their factory in this round.
+		_knowsWay = false,
 		_clock = LOOK_SECONDS,
 		_connections = {} :: { RBXScriptConnection },
 	}, WorksController)
@@ -161,6 +177,9 @@ end
 function WorksController:_enter(region: WorldPlan.Region)
 	for _, works in self._works do
 		putAway(works)
+		if works.sign then
+			works.sign:Destroy()
+		end
 	end
 	table.clear(self._works)
 	local plan = WorldPlan.Get()
@@ -174,6 +193,12 @@ function WorksController:_enter(region: WorldPlan.Region)
 				id = building.id,
 				scene = nil,
 				board = nil,
+				sign = BuildingSign.Build(
+					BuildingSign.Factory,
+					building.cframe,
+					building.size.X / HALL.X,
+					self._folder :: Folder
+				),
 				job = nil,
 				ends = 0,
 				wait = 0,
@@ -207,10 +232,15 @@ end
 
 function WorksController:_sort()
 	local camera = workspace.CurrentCamera
+	local ruins = CityState.GetFolder()
+	for _, works in self._works do
+		if works.sign then
+			works.sign.Parent = if ruins:GetAttribute(works.id) then nil else self._folder
+		end
+	end
 	if not camera or not PropPieces.Has("WorksBelt") then
 		return
 	end
-	local ruins = CityState.GetFolder()
 	for _, works in self._works do
 		local distance = (camera.CFrame.Position - works.frame.Position).Magnitude
 		local limit = if works.scene then SEEN + HYSTERESIS else SEEN
@@ -284,6 +314,52 @@ function WorksController:_writePlate(now: number)
 	plate.Visible = true
 end
 
+-- The way to their own factory, until they have been there once in the round.
+function WorksController:_mark()
+	local isActive = player:GetAttribute("RoundActive") == true
+	self._knowsWay = self._knowsWay and isActive
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local cityId = player:GetAttribute("AssignedCityId")
+	local mine: Works? = nil
+	for _, works in self._works do
+		if works.city.cityId == cityId then
+			mine = works
+		end
+	end
+	if
+		not isActive
+		or self._knowsWay
+		or not mine
+		or not mine.sign
+		or not mine.sign.Parent
+		or not root
+		or not root:IsA("BasePart")
+		or not PlayerRole.IsHuman(player)
+		or ControlMode.IsInJet()
+		or CARD_MARKS[player:GetAttribute(GuideRules.StepAttribute) or ""]
+		or not FirstRoundStage.Shows("Sites")
+	then
+		MarkerLayer.Hide("Factory")
+		return
+	end
+	local place = mine.frame.Position
+	local distance = ((place - root.Position) * Vector3.new(1, 0, 1)).Magnitude
+	self._knowsWay = distance < KNOWN
+	if self._knowsWay or distance > FAR then
+		MarkerLayer.Hide("Factory")
+		return
+	end
+	MarkerLayer.Show("Factory", {
+		world = place + Vector3.new(0, MARKER_HEIGHT, 0),
+		text = "FACTORY",
+		color = C.Yellow,
+		icon = "Factory",
+		priority = MarkerLayer.Priority.Site,
+		distance = distance,
+	})
+end
+
 function WorksController:_step(dt: number)
 	self._clock += dt
 	local now = workspace:GetServerTimeNow()
@@ -297,6 +373,7 @@ function WorksController:_step(dt: number)
 			end
 		end
 		self:_writePlate(now)
+		self:_mark()
 	end
 	local camera = workspace.CurrentCamera
 	local view = if camera then InView.Of(camera) else nil
@@ -412,6 +489,7 @@ function WorksController:Destroy()
 	for _, works in self._works do
 		putAway(works)
 	end
+	MarkerLayer.Hide("Factory")
 	if self._folder then
 		self._folder:Destroy()
 		self._folder = nil

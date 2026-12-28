@@ -99,6 +99,18 @@ local function groundAt(position: Vector3): RaycastResult?
 	return Workspace:Raycast(position + Vector3.new(0, 24, 0), Vector3.new(0, -90, 0), groundParams)
 end
 
+-- The same spot with a tank's tracks on the ground.
+function UnitPilot.Seat(frame: CFrame): CFrame
+	local ground = groundAt(frame.Position)
+	local height = if ground then ground.Position.Y else frame.Position.Y
+	return frame.Rotation
+		+ Vector3.new(
+			frame.Position.X,
+			height + Config.Factories.TankDriverGroundClearance,
+			frame.Position.Z
+		)
+end
+
 local function turnTowards(current: CFrame, direction: Vector3, dt: number): Vector3
 	local look = flat(current.LookVector)
 	look = if look.Magnitude > 0.01 then look.Unit else direction

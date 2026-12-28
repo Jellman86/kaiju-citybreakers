@@ -285,7 +285,7 @@ function JetService:_launch(player: Player, stand: any)
 	seat.CastShadow = false
 	seat.HeadsUpDisplay = false
 	seat.Parent = model
-	model:PivotTo(AirWing.Frame(craft))
+	AirKit.Put(model, AirWing.Frame(craft))
 	model:SetAttribute(UnitContract.VehicleAttribute.Owner, player.UserId)
 	model:SetAttribute(ATTRIBUTE.Id, id)
 	model:SetAttribute(ATTRIBUTE.FactoryId, `airbase:{stand.cityId}`)
@@ -489,7 +489,7 @@ function JetService:_hear(jet: Jet, pose: any, now: number)
 	local kept = WorldPlan.KeepInside(to)
 	if
 		not JetContract.CanBe(jet.allowance, from, to, now)
-		or to.Y > JetContract.Ceiling + 90
+		or to.Y > JetContract.Ceilings[WorldPlan.RegionAt(to.X).id] + 90
 		or (kept - to).Magnitude > JetContract.Outside
 	then
 		self:_putBack(jet, now)
@@ -497,14 +497,14 @@ function JetService:_hear(jet: Jet, pose: any, now: number)
 	end
 	local hit = self._links.airbaseService:Meets(from, to)
 	if hit or self._links.floodService:IsGlassBetween(from, to) or isInKaiju(jet, to) then
-		jet.model:PivotTo(claimed - claimed.Position + (hit or to))
+		AirKit.Put(jet.model, claimed - claimed.Position + (hit or to))
 		self:_wreck(jet, before)
 		return
 	end
 	-- Two messages that come together say nothing about how fast it is.
 	local way = (to - from) / since
 	jet.velocity = if way.Magnitude > JetFlight.Top then way.Unit * JetFlight.Top else way
-	jet.model:PivotTo(CFrame.lookAlong(to, claimed.LookVector, claimed.UpVector))
+	AirKit.Put(jet.model, CFrame.lookAlong(to, claimed.LookVector, claimed.UpVector))
 end
 
 function JetService:_fire(jet: Jet, player: Player, wanted: any, now: number)
@@ -674,7 +674,7 @@ function JetService:_fly(jet: Jet, dt: number, now: number)
 		return
 	end
 	jet.velocity = craft.forward * craft.shape.speed
-	jet.model:PivotTo(AirWing.Frame(craft))
+	AirKit.Put(jet.model, AirWing.Frame(craft))
 	if jet.phase == "Launch" and (craft.phase ~= "Launch" and craft.age >= CLIMB_SECONDS) then
 		if jet.pilot then
 			jet.phase = "Flown"

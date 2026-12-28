@@ -6,6 +6,8 @@
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
 local WorldPlan = require("./support/plan")()
 local Vector3 = roblox.Vector3
 
@@ -586,6 +588,27 @@ test("an outpost goes down in one or two smashes and is a good first bite", func
 			assert(not WorldPlan.IsOutpost(city.cityId), city.cityId)
 		end
 	end
+end)
+
+test("the guns of all three maps leave room for what four commanders build", function()
+	local turrets = (luau.load(fs.readFile("src/shared/Config.luau"), {
+		debugName = "Config",
+		environment = setmetatable(
+			{ Vector3 = roblox.Vector3, CFrame = roblox.CFrame },
+			{ __index = _G }
+		) :: any,
+	})() :: any).Turrets
+	local own = 0
+	for _, city in plan.cities do
+		local base = WorldPlan.AirbaseOf(city.cityId)
+		own += #city.turretSites + #city.powerGuns + (if base then #base.guns else 0)
+	end
+	print(`        {own} come with the maps`)
+	assert(
+		turrets.MaximumPlacedPerPlayer <= turrets.MaximumPlacedPerCity
+			and own + 8 * turrets.MaximumPlacedPerPlayer <= turrets.MaximumActive,
+		`{own} of {turrets.MaximumActive} are gone before anybody builds one`
+	)
 end)
 
 print(`{passed} passed, {failed} failed`)

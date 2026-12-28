@@ -173,6 +173,20 @@ function TurretPlacementService:_handleUpgrade(player: Player, payload: any)
 	self._turretService:TryUpgrade(turretId, player, self._economyService)
 end
 
+function TurretPlacementService:_handleTakeDown(player: Player, payload: any)
+	local turretId = payload.turretId
+	if
+		self._roundService:GetPhase() ~= "Active"
+		or not PlayerRole.IsHuman(player)
+		or not VehicleContract.IsOnFoot(player)
+		or type(turretId) ~= "string"
+		or #turretId > 128
+	then
+		return
+	end
+	self._turretService:TryTakeDown(turretId, player, self._economyService)
+end
+
 function TurretPlacementService:Start()
 	self._connection = self._turretActionRemote.OnServerEvent:Connect(function(player, payload)
 		if type(payload) ~= "table" or type(payload.action) ~= "string" then
@@ -182,6 +196,10 @@ function TurretPlacementService:Start()
 		if action == "place" then
 			if self._rateLimiter:Allow(player, "place", 0.25) then
 				self:_handlePlace(player, payload)
+			end
+		elseif action == "takeDown" then
+			if self._rateLimiter:Allow(player, "takeDown", 0.25) then
+				self:_handleTakeDown(player, payload)
 			end
 		elseif action == "upgrade" then
 			if self._rateLimiter:Allow(player, "upgrade", 0.25) then

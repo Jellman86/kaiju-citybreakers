@@ -647,7 +647,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		Enum.KeyCode.ButtonX,
 		C.Yellow,
 		function()
-			ChooserController.Open(true)
+			ChooserController.Open()
 		end
 	)
 	local leave = UiKit.KeyButton(

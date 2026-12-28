@@ -1817,6 +1817,17 @@ end
 
 -- The ground a power station takes up, and how tall it is.
 WorldPlan.PowerStationSize = Vector3.new(84, 72, 66)
+-- What stands ready where the commanders of a city start, seen from the middle of its hub: side
+-- by side, and facing the way that whoever has just landed there does. `Paving` is only on the clients, over the
+-- ground that the server knows.
+WorldPlan.Row = table.freeze({
+	Buggy = CFrame.new(-27, 0, 2),
+	Helicopter = CFrame.new(0, 0, 0),
+	Tank = CFrame.new(27, 0, 2),
+	Paving = 0.7,
+	-- The painted bays of the two on wheels and tracks.
+	Bay = Vector2.new(20, 28),
+})
 -- What breaking a town's building is worth, against the same one in a city. One town is
 -- a kaiju's first evolution, and two are most of the way to its next.
 WorldPlan.TownEnergy = 2
@@ -1825,6 +1836,11 @@ local POWER_REACH = 0.72
 local POWER_HEALTH = 90
 local HANGAR_HEALTH = 60
 local AIR_TOWER_HEALTH = 14
+
+-- Whether planes come from it.
+function WorldPlan.IsHangar(buildingId: string): boolean
+	return string.sub(buildingId, 1, 8) == "airbase_"
+end
 
 function WorldPlan.PowerStationId(cityId: string): string
 	return `power_{cityId}`
@@ -2549,8 +2565,8 @@ local function generateSettlement(
 		style = definition.style,
 		center = Vector3.new(definition.x, y, definition.z),
 		radius = definition.radius,
-		-- Beside the buggy, with both vehicles ahead and neither filling the view.
-		spawn = hub * CFrame.new(-13, 0, 34),
+		-- Before the row of vehicles that stands there (WorldPlan.Row), with all three in view.
+		spawn = hub * CFrame.new(0, 0, 36),
 		hub = hub,
 		factory = blockFrame(factoryIndex),
 		corePosition = blockFrame(coreIndex).Position,

@@ -22,8 +22,8 @@ local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
--- The paving of a hub, which only clients have, over the ground the server knows.
-local HUB_PAVING = 0.7
+-- The middle of a helicopter over the pad it stands on.
+local HELICOPTER_STANDS = 4.6
 
 type MobilityKind = "Recon" | "ArcadeHeli"
 
@@ -573,11 +573,17 @@ function TransportService:_spawnHubVehicles()
 	self._folder = folder
 	if Config.World.LivingIsland then
 		for _, city in WorldPlan.CitiesOf(MapRoster.InPlay().id) do
-			self:_buildVehicle("ArcadeHeli", city.cityId, city.hub * CFrame.new(0, 4.6, 0))
+			-- In a row with the tank that comes from the factory (FactoryService.Grant).
+			local row = WorldPlan.Row
+			self:_buildVehicle(
+				"ArcadeHeli",
+				city.cityId,
+				city.hub * row.Helicopter + Vector3.new(0, HELICOPTER_STANDS, 0)
+			)
 			self:_buildVehicle(
 				"Recon",
 				city.cityId,
-				self:_standing(city.hub * CFrame.new(-26, 0, 16)) + Vector3.new(0, HUB_PAVING, 0)
+				self:_standing(city.hub * row.Buggy) + Vector3.new(0, row.Paving, 0)
 			)
 		end
 		return

@@ -190,6 +190,48 @@ local CONTAINER_COLOURS = {
 }
 
 -- Containers one on another, each set down a little crooked.
+-- The hub of a city, if that is what this yard is.
+local function hubAt(center: Vector3): CFrame?
+	for _, city in WorldPlan.Get().cities do
+		if ((city.hub.Position - center) * Vector3.new(1, 0, 1)).Magnitude < 4 then
+			return city.hub
+		end
+	end
+	return nil
+end
+
+-- A painted bay under each of the two that do not stand on the landing pad (WorldPlan.Row).
+local function paintBays(hub: CFrame, height: number, parent: Instance)
+	local bay = WorldPlan.Row.Bay
+	for _, place in { WorldPlan.Row.Buggy, WorldPlan.Row.Tank } do
+		local at = hub * place
+		local frame = at.Rotation + Vector3.new(at.X, height, at.Z)
+		makePart(
+			Vector3.new(bay.X, 0.24, bay.Y),
+			frame * CFrame.new(0, -0.1, 0),
+			rgb(64, 70, 78),
+			Material.Asphalt,
+			parent
+		)
+		for side = -1, 1, 2 do
+			makePart(
+				Vector3.new(1, 0.3, bay.Y),
+				frame * CFrame.new(side * bay.X / 2, 0, 0),
+				rgb(246, 214, 84),
+				Material.SmoothPlastic,
+				parent
+			)
+		end
+		makePart(
+			Vector3.new(bay.X + 1, 0.3, 1),
+			frame * CFrame.new(0, 0, -bay.Y / 2),
+			rgb(246, 214, 84),
+			Material.SmoothPlastic,
+			parent
+		)
+	end
+end
+
 local function stackContainers(base: CFrame, levels: number, random: Random, parent: Instance)
 	local kinds = PropKit.CargoOn(WorldPlan.RegionAt(base.X).id)
 	for level = 0, levels - 1 do
@@ -550,6 +592,10 @@ function CityDecorController:_blockChunk(block: WorldPlan.BlockPlan)
 					Material.SmoothPlastic,
 					model
 				)
+			end
+			local hub = hubAt(block.center)
+			if hub then
+				paintBays(hub, block.center.Y + 0.78, model)
 			end
 			return
 		end

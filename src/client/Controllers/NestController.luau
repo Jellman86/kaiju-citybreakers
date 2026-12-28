@@ -355,6 +355,9 @@ function NestController:_draw(scene: Scene, now: number, dt: number)
 	local isAwake = state == STATE.Awake
 	if isAwake then
 		scene.beam.Show((if distance < 160 then 0.2 else 0.42) + 0.06 * math.sin(now * 2))
+	elseif state == STATE.Asleep and PlayerRole.IsKaiju(player) then
+		-- There to be woken: fainter, and gone for whoever stands in it.
+		scene.beam.Show(0.26 * math.clamp((distance - 90) / 160, 0, 1))
 	else
 		scene.beam.Hide()
 	end
@@ -424,7 +427,8 @@ function NestController:_mark(from: Vector3)
 	if nearest and shortest > MARKER_FROM and FirstRoundStage.Shows("Wild") then
 		MarkerLayer.Show("SkyNest", {
 			world = nearest.plan.center + Vector3.new(0, 30, 0),
-			text = if isKaiju then "SKY NEST" else "BREAK THE NEST",
+			-- What it is worth, not only what it is.
+			text = if isKaiju then "NEST: HATCH FLYERS" else "BREAK THE NEST",
 			color = if isKaiju then Look.Color.Wild else Look.Color.Red,
 			icon = "Nest",
 			priority = MarkerLayer.Priority.Site,

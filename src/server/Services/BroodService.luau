@@ -983,6 +983,7 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 		if now - (record.blockedSince :: number) > BLOCKED_SECONDS then
 			record.side = -record.side
 			record.blockedSince = now
+			record.byRoadUntil = now + BY_ROAD_SECONDS
 		end
 		local along = ahead.Normal:Cross(Vector3.yAxis) * record.side
 		direction = (along * HORIZONTAL).Magnitude > 0.05 and (along * HORIZONTAL).Unit or direction
@@ -1002,8 +1003,10 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 	local following = position + direction * step
 	local ground = self:_ground(following - Vector3.new(0, size.Y / 2, 0))
 	if not ground or ground.Y - (position.Y - size.Y / 2) > STEEPEST_STEP then
-		-- Water or a wall. Try the other way round.
+		-- Water or a wall. Try the other way round, and then whatever way the road goes: over a
+		-- bridge, for one.
 		record.side = -record.side
+		record.byRoadUntil = now + BY_ROAD_SECONDS
 		root.CFrame = CFrame.new(position) * facing
 		return
 	end
