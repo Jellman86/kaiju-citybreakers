@@ -45,3 +45,6 @@ __pycache__/
 
 /exports/models/store/
 /exports/models/cards/
+
+# The video for the store page: 46 MB, and Roblox keeps the one that counts.
+exports/trailer/

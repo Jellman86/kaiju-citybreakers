@@ -183,6 +183,19 @@ local function setFade(built: Built, faded: boolean, isKaiju: boolean?)
 	end
 end
 
+-- All of a hole is in the wall it was made in: at a corner half of it would hang in the air.
+local function onTheWall(offset: CFrame, size: Vector3, radius: number): CFrame
+	local at, facing = offset.Position, offset.LookVector
+	local function within(value: number, width: number): number
+		local room = math.max(0, width / 2 - radius * 0.95)
+		return math.clamp(value, -room, room)
+	end
+	return offset.Rotation
+		+ if math.abs(facing.X) > math.abs(facing.Z)
+			then Vector3.new(at.X, at.Y, within(at.Z, size.Z))
+			else Vector3.new(within(at.X, size.X), at.Y, at.Z)
+end
+
 local function woundParts(record: Record, wound: Wound, parent: Instance): { BasePart }
 	-- A blackened cavity ringed with broken wall and embers.
 	local created = {} :: { BasePart }
@@ -950,7 +963,7 @@ function CityVisualController:_onImpact(payload: any)
 		return
 	end
 	local surface = CFrame.lookAt(position, position + normal)
-	local offset = record.plan.cframe:ToObjectSpace(surface)
+	local offset = onTheWall(record.plan.cframe:ToObjectSpace(surface), record.plan.size, radius)
 	for _, existing in record.wounds do
 		if (existing.offset.Position - offset.Position).Magnitude < radius * 0.6 then
 			return
