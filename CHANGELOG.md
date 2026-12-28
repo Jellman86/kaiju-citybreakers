@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **You hear and feel being hit,** on foot, in a vehicle, at a gun or as the kaiju, and more so when it was bad.
 - **Moments that had no sound have one:** a gun going up, a bought vehicle being ready, a kaiju starting to heal, the swing of its arm, a treasure won, a goal reached, and a kaiju going down for good.
 - **The last ten seconds tick louder and louder,** and the last three are higher.
+- **Kinder words after a loss:** a kaiju that loses to cities nobody commands reads THE CITIES HELD!, a title like UNSTOPPABLE turns into DOMINO MASTER, and nobody is told any more that the next round will be easier.
+- **A flight to beat:** under YOU FLEW 315m! it says "SERVER BEST: 402m, NAME", or "NEW SERVER BEST!", for ram crashes and knock-outs. It lasts as long as the server does, and somebody who has left keeps their record.
+- **The last heart decides the round when it lands:** the kaiju tears it out of the last core, holds it, throws it, it bursts, and then the city falls. From the moment it is out nobody can take the win away, and the round is over at most 8 seconds later.
+- **The next surprise has a name:** the results and the lobby card say "NEXT: NIGHT RAID" with its picture, and the next surprise round really has it. If the map changes to one where it does not exist, another is drawn and named.
+- **The next round is the default:** whoever played and presses nothing on the results goes straight into the next round on the same side. LOBBY and CHANGE MAP are how to stay out. The clock says NEXT ROUND, and somebody who did nothing for a whole round goes back to the lobby.
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has the same health there as in any other round.
 - **Two, three or four against the computer's kaiju is a fight.** It can take more the more of you there are, does not dawdle when it has several cities to break, and gets tougher or easier as you win or lose together.
 - **Your first round alone as the kaiju is a little easier.** The computer's guns hit less hard in it, and harder again with every round you win.

@@ -748,11 +748,14 @@ test("losing makes the computer easier, winning harder, within limits", function
 		SoloTuning.KaijuHealth(level) > 0.6 and SoloTuning.CityDamage(level) > 0.5,
 		"still a fight"
 	)
-	assert(SoloTuning.Notice(level, false) == nil, "says nothing when nothing changes")
+	assert(SoloTuning.Notice(0, false) == nil, "not a word about it to somebody who lost")
+	assert(SoloTuning.Notice(0, false, true) == nil, "nor to a kaiju")
+	assert(SoloTuning.Notice(0, true) == SoloTuning.Harder)
 	for _ = 1, 12 do
 		level = SoloTuning.After(level, true)
 	end
 	assert(level == SoloTuning.Hardest, "stops at the hardest")
+	assert(SoloTuning.Notice(level, true) == nil, "says nothing when nothing changes")
 	assert(SoloTuning.HeadStart(level) == 0, "no head start for a strong player")
 	assert(SoloTuning.RaidSeconds(level) >= 60, "and still time to get ready")
 	assert(SoloTuning.Mobilised(0) < 1 and SoloTuning.Mobilised(300) == 1, "cities wake up")

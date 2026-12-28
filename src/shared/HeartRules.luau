@@ -15,6 +15,15 @@ HeartRules.CriticalShare = 0.3
 HeartRules.HoldSeconds = 8
 HeartRules.OwnSeconds = 7.6
 
+-- The heart of the last city decides the round as it comes out, and ends it when it lands
+-- (RoundService.HoldWin). Nothing can change that any more, so it is not to be waited for: it
+-- is held for a shorter time, and however it goes the round is over after the last of these.
+-- That it is one of those is on ReplicatedStorage for as long as it lasts.
+HeartRules.LastAttribute = "LastHeart"
+HeartRules.LastHoldSeconds = 3.5
+HeartRules.LastOwnSeconds = 3.1
+HeartRules.LastLimitSeconds = 8
+
 -- One and a half times what the kaiju does by landing on something from high up, and to
 -- guns and vehicles as much as a tank thrown at them.
 HeartRules.Load = table.freeze({

@@ -85,5 +85,12 @@ test("the player's own device throws it before the server has to", function()
 	assert(HeartRules.OwnSeconds > CarryRules.LiftSeconds * 4)
 end)
 
+test("the last one does not keep anybody waiting", function()
+	assert(HeartRules.LastOwnSeconds < HeartRules.LastHoldSeconds - 0.2)
+	assert(HeartRules.LastOwnSeconds > CarryRules.LiftSeconds * 4)
+	assert(HeartRules.LastHoldSeconds < HeartRules.LastLimitSeconds)
+	assert(HeartRules.AiHoldSeconds < HeartRules.LastHoldSeconds)
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

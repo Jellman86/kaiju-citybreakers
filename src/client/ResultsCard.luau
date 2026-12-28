@@ -50,6 +50,7 @@ local RUN = Vector2.new(704, 40)
 local CLOCK_TOP, CLOCK_HEIGHT, CLOCK_FLOOR = 6, 42, 0.64
 -- Between two looks at what the next round will be, as others come and go.
 local NEXT_SECONDS = 0.5
+local NEXT_ICON = 26
 local D_PAD = table.freeze({
 	Enum.KeyCode.DPadUp,
 	Enum.KeyCode.DPadDown,
@@ -279,8 +280,14 @@ local function headline(snapshot: Types.RoundSnapshot): (string, boolean)
 	if card and (card.side == "Kaiju") == (winner == "Kaiju") then
 		return "YOU WON!", true
 	end
-	-- Whoever only watched has not lost anything.
-	return if winner == "Kaiju" then "THE KAIJU WON" else "THE COMMANDERS WON", card == nil
+	-- Whoever only watched has not lost anything. With nobody in command there are no
+	-- commanders to have won it.
+	local isManned = next(snapshot.assignedCities or {}) ~= nil
+	return if winner == "Kaiju"
+		then "THE KAIJU WON"
+		elseif isManned then "THE COMMANDERS WON"
+		else "THE CITIES HELD!",
+		card == nil
 end
 
 -- For whoever reads it: a commander who has won is told about their own city, and a kaiju
@@ -353,8 +360,8 @@ local function championWords(champion: RunRules.Champion): string
 		else `CHAMPION: {name}!`
 end
 
--- How the run goes for this player, and what comes after this round.
-local function runWords(run: RunRules.View): (string, string)
+-- How the run goes for this player, what comes after this round, and a picture of that.
+local function runWords(run: RunRules.View): (string, string, string?)
 	local won, played = RunRules.Tally(run.marks)
 	-- One win of one says nothing yet.
 	local soFar = if run.champion
@@ -363,8 +370,11 @@ local function runWords(run: RunRules.View): (string, string)
 		elseif run.isDone then `RUN DONE: {won} OF {played} WON`
 		elseif won == 1 then `1 WIN OF {played}`
 		else `{won} WINS OF {played}`
-	return soFar,
-		if run.isDone then "NEXT: A NEW RUN" else `NEXT: {RunRules.Kinds[NextRound.Kind()].title}`
+	if run.isDone then
+		return soFar, "NEXT: A NEW RUN", nil
+	end
+	local name, _, icon = NextRound.Look()
+	return soFar, `NEXT: {name}`, icon
 end
 
 local ResultsCard = {}
@@ -524,6 +534,23 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		UDim2.new(0, beside, 1, 0)
 	)
 	upNext.TextXAlignment = Enum.TextXAlignment.Left
+	local nextIcon = Look.Icon(runRow, "Eye", NEXT_ICON)
+	nextIcon.AnchorPoint = Vector2.new(0, 0.5)
+	nextIcon.Position = UDim2.new(1, -beside, 0.5, 0)
+	nextIcon.ZIndex = 3
+	local function sayNext(words: string, icon: string?)
+		if upNext.Text == words and nextIcon.Visible == (icon ~= nil) then
+			return
+		end
+		upNext.Text = words
+		nextIcon.Visible = icon ~= nil
+		if icon then
+			Look.SetIcon(nextIcon, icon)
+		end
+		local shift = if icon then NEXT_ICON + 6 else 0
+		upNext.Position = UDim2.new(1, shift - beside, 0, 0)
+		upNext.Size = UDim2.new(0, beside - shift, 1, 0)
+	end
 
 	local buttons = {} :: { [string]: UiKit.KeyButton }
 	-- Those of this round, from the left.
@@ -734,6 +761,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		close.TextColor3 = if isKaiju then accent else style.words
 		soFar.TextColor3 = if shownRun and shownRun.champion then style.words else style.quiet
 		upNext.TextColor3 = if isKaiju then accent else style.words
+		nextIcon.ImageColor3 = upNext.TextColor3
 
 		Look.SetShape(stampSkin, style.stamp)
 		-- A commander's is a name plate, dark so that it stands out from the rest of it.
@@ -905,7 +933,9 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		hasRun = card ~= nil and run ~= nil and run.isCounted
 		if run then
 			pips.Set(run.marks, if side == "Kaiju" then "Ink" else "Plate")
-			soFar.Text, upNext.Text = runWords(run)
+			local won, words, icon = runWords(run)
+			soFar.Text = won
+			sayNext(words, icon)
 		end
 		-- Somebody who only watched has no side to change.
 		ownSide = if card then side else nil
@@ -957,10 +987,8 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		SetShown = function(shown: boolean)
 			if shown and shownRun and os.clock() >= nextLookAt then
 				nextLookAt = os.clock() + NEXT_SECONDS
-				local _, words = runWords(shownRun)
-				if upNext.Text ~= words then
-					upNext.Text = words
-				end
+				local _, words, icon = runWords(shownRun)
+				sayNext(words, icon)
 			end
 			if frame.Visible == shown then
 				return

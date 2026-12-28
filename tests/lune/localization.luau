@@ -797,6 +797,9 @@ test("every title and every number on the results card is covered", function()
 		table.insert(asked, RoundTally.Consolation[side])
 		for _, entry in RoundTally.Titles[side] do
 			table.insert(asked, entry.title)
+			if entry.lost then
+				table.insert(asked, entry.lost)
+			end
 		end
 		for _, stat in stats do
 			table.insert(asked, RoundTally.Label(stat.id, 1))

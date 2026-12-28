@@ -289,6 +289,14 @@ test("when time runs out both sides read how near the other one was", function()
 	assert((RoundTally.Close("Defenders", { 0.2 }, 0, "Kaiju", nil, false) :: any).kind == "Cities")
 end)
 
+test("a title in a lost round does not sound like winning it", function()
+	assert(RoundTally.Title("Kaiju", { Chain = 30 }, false, true) == "UNSTOPPABLE")
+	assert(RoundTally.Title("Kaiju", { Chain = 30 }, false, false) == "DOMINO MASTER")
+	assert(RoundTally.Title("Kaiju", { Cities = 2 }, false, false) == "ONE BITE SHORT")
+	assert(RoundTally.Title("Kaiju", { Cars = 9 }, false, false) == "CAR THROWER")
+	assert(RoundTally.Card("Kaiju", { Chain = 30 }, nil, false, false).title == "DOMINO MASTER")
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)
