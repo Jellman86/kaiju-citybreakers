@@ -717,10 +717,12 @@ function MultiplayerDestructionRegression.TryStart(
 			local beforeStrike = (humanoidOf(kaiju) :: Humanoid).Health
 			testRemote:FireClient(human, { command = "human_fire", shots = 8, part = kaijuRoot })
 			expect("a laser held on the kaiju calls a strike", 6, phaseIs("Inbound"))
-			-- The kaiju's screen needs a frame or two to draw it.
-			task.wait(0.5)
+			-- Asked again until it is there: a window in the background draws a frame now and
+			-- then, and the warning is only written when one is drawn.
 			local warned = report(kaiju, "bombers")
-			expect("the kaiju is warned about it", 0, function()
+			expect("the kaiju is warned about it", 3, function()
+				testRemote:FireClient(kaiju, { command = "report", stage = "bombers" })
+				warned = reports.bombers
 				return string.find(warned.airstrike, string.upper(strike), 1, true) ~= nil
 			end, function()
 				return tostring(warned.airstrike)
