@@ -33,6 +33,7 @@ local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RetreatRules = require(ReplicatedStorage.Shared.RetreatRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 
 local WeakSpotContract = require(ReplicatedStorage.Shared.WeakSpotContract)
@@ -529,7 +530,7 @@ function KaijuIntelController:_watchGrowth(snapshot: any)
 				RED,
 				RANK.Urgent
 			)
-			Sfx.Play("Alarm")
+			Sfx.Play("BadNews")
 		end
 		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
 	end
@@ -622,7 +623,8 @@ function KaijuIntelController:_watchCores(snapshot: any)
 			-- A little further and it can have its heart torn out.
 			self._toldCritical = true
 			self:_say("YOUR CORE IS CRITICAL! REPAIR IT!", RED, RANK.Urgent)
-			Sfx.Play("Alarm")
+			Sfx.Play("CoreCritical")
+			Rumble.Play("Siren")
 		elseif
 			isHuman
 			and (core.cityId ~= home or GameMode.IsRuin())
@@ -684,7 +686,7 @@ function KaijuIntelController:_watchRetreat()
 	elseif stage == RetreatRules.Stage.Returning then
 		self:_say("IT IS COMING BACK! GET READY!", RED, RANK.Urgent)
 		self._noticeUntil = os.clock() + NOTICE_SECONDS * 1.5
-		Sfx.Play("Alarm")
+		Sfx.Play("BadNews")
 	end
 end
 
@@ -807,7 +809,7 @@ end
 -- For the next few seconds it walks through anything.
 function KaijuIntelController:Rampage()
 	self:_say("RAMPAGE! GET OUT OF ITS WAY!", RED, RANK.Urgent)
-	Sfx.Play("Alarm")
+	Sfx.Play("BadNews")
 end
 
 -- It has picked up another commander. With no name, somebody got out of its hand.
@@ -823,7 +825,8 @@ end
 function KaijuIntelController:Climbed(name: string)
 	if PlayerRole.IsKaiju(player) then
 		self:_say("ON YOUR BACK! JUMP AND SMASH TO THROW THEM OFF", RED, RANK.Urgent)
-		Sfx.Play("Alarm")
+		Sfx.Play("Danger")
+		Rumble.Play("Grab")
 	elseif PlayerRole.IsHuman(player) then
 		self:_say(`{string.upper(name)} IS ON ITS BACK!`, GREEN, RANK.Teammate)
 	end
@@ -913,7 +916,8 @@ end
 function KaijuIntelController:Cable()
 	if PlayerRole.IsKaiju(player) then
 		self:_say("A CABLE HAS YOUR LEG! CHARGE TO BREAK IT", RED, RANK.Urgent)
-		Sfx.Play("Alarm")
+		Sfx.Play("Danger")
+		Rumble.Play("Grab")
 	elseif PlayerRole.IsHuman(player) then
 		self:_say("A CABLE HAS THE KAIJU! HIT IT NOW", GREEN, RANK.Teammate)
 	end
@@ -1051,7 +1055,7 @@ function KaijuIntelController:TreasureTaken(
 	end
 	if side == "Kaiju" then
 		self:_say(`THE KAIJU FOUND A TREASURE: {prize}!`, RED, RANK.Urgent)
-		Sfx.Play("Alarm")
+		Sfx.Play("BadNews")
 	elseif PlayerRole.IsKaiju(player) then
 		self:_say(`COMMANDERS TOOK A TREASURE: {prize}!`, RED, RANK.Teammate)
 	elseif who then
@@ -1080,9 +1084,12 @@ function KaijuIntelController:_countDown(snapshot: any)
 			RED,
 			RANK.Urgent
 		)
-		Sfx.Play("Alarm")
+		Sfx.Play("LastMinute")
+		Rumble.Play("Siren")
 	elseif left <= 10 then
-		Sfx.Play("Click")
+		-- Louder with every one, and the last three are higher.
+		Sfx.Play("ClockTick", nil, 1.2 - left * 0.05, nil, if left <= 3 then 1.3 else 1)
+		Rumble.Play("Tick")
 	end
 	self._countedAt = left
 end
@@ -1121,7 +1128,7 @@ function KaijuIntelController:_watchWind()
 		self:_say("SECOND WIND! YOU HEALED", GREEN, RANK.Urgent)
 	elseif PlayerRole.IsHuman(player) then
 		self:_say("IT WAS NEARLY BEATEN, BUT IT HEALED!", RED, RANK.Urgent)
-		Sfx.Play("Alarm")
+		Sfx.Play("BadNews")
 	end
 end
 
@@ -1156,7 +1163,7 @@ function KaijuIntelController:_warnCalledOut()
 			self._noticeUntil = 0
 		end
 	end)
-	Sfx.Play("Alarm")
+	Sfx.Play("Danger")
 	CombatVisuals.DangerRing(root.Position, CALLED_OUT_RADIUS, seconds + 0.5)
 end
 
@@ -1179,7 +1186,7 @@ function KaijuIntelController:_watchLock()
 		local isLocked = type(ends) == "number" and ends > Workspace:GetServerTimeNow()
 		if isLocked and not self._isLocked then
 			self:_say("LOCKED ON! TURN HARD!", RED, RANK.Urgent)
-			Sfx.Play("Alarm")
+			Sfx.Play("Danger")
 		end
 		self._isLocked = isLocked
 		return

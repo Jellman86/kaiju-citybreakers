@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
@@ -50,6 +51,9 @@ local UPDATE_SECONDS = 0.05
 -- How far the bolts fly when a station blows, and from how far off that is shown.
 local BLAST_REACH = 95
 local BLAST_SEEN = 1400
+-- A shield giving out: loud this close to it, and felt this far off.
+local SHIELD_NEAR = 900
+local SHIELD_FELT = 700
 
 type Dome = {
 	part: Part,
@@ -365,12 +369,18 @@ function CoreShieldController:_update()
 			end
 		end
 	end
-	local gaveOut = false
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	-- The nearest that has just gone.
+	local gaveOut: Vector3? = nil
 	for key, dome in self._domes do
 		if not wanted[key] then
 			self._domes[key] = nil
 			if isActive then
-				gaveOut = true
+				local at = dome.part.Position
+				gaveOut = if gaveOut and (gaveOut - eye).Magnitude < (at - eye).Magnitude
+					then gaveOut
+					else at
 				burst(dome.part)
 			else
 				dome.part:Destroy()
@@ -378,7 +388,10 @@ function CoreShieldController:_update()
 		end
 	end
 	if gaveOut and not PlayerRole.IsSpectator(player) then
-		Sfx.Play("ShieldDown")
+		-- Everybody has to know, but it is the loudest for whoever is there.
+		local isNear = (gaveOut - eye).Magnitude < SHIELD_NEAR
+		Sfx.Play("ShieldDown", nil, if isNear then 1.15 else 0.7)
+		CameraShake.AddAt(gaveOut, 0.8, SHIELD_FELT, "Shield")
 	end
 end
 

@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Every blow has its own feel in the hands.** On a controller a smash, a double smash, a slam, a throw, a roar, a mine, a ram, being grabbed, being flung and being hit are all told apart, and phones get the big ones. Small knocks share out their time, so a siege is no buzz.
+- **You hear and feel being hit,** on foot, in a vehicle, at a gun or as the kaiju, and more so when it was bad.
+- **Moments that had no sound have one:** a gun going up, a bought vehicle being ready, a kaiju starting to heal, the swing of its arm, a treasure won, a goal reached, and a kaiju going down for good.
+- **The last ten seconds tick louder and louder,** and the last three are higher.
 - **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every fifteen seconds and its factory builds a free unit after fifteen idle ones. The kaiju has the same health there as in any other round.
 - **Two, three or four against the computer's kaiju is a fight.** It can take more the more of you there are, does not dawdle when it has several cities to break, and gets tougher or easier as you win or lose together.
 - **Your first round alone as the kaiju is a little easier.** The computer's guns hit less hard in it, and harder again with every round you win.
@@ -142,6 +146,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **A kaiju is heard at every step.** One footstep in three was silent when it ran or walked in the open.
+- **A kaiju's sounds get deeper as it grows.** All of them were as deep as they could be from the start, so growing changed nothing.
+- **A warning about you is no longer lost behind a siren.** Being grabbed, locked on to or called out used the city's siren, which stays quiet for five seconds after it has been heard. Sirens are for cities now, and there are other sounds for danger to you, bad news, a critical core, the last minute and LAST STAND!
+- Small sounds step back for a moment when something big happens, and no recording is heard twice in a row where there is another. A ram, a mine and a gun blowing up no longer sound like any other explosion.
 - **One stamp at a time across the screen.** LAST MINUTE! or a round's surprise could be drawn right over LAST STAND!, and LAST MINUTE! came and went unseen behind an evolution or over the choice of a new city. They now wait for each other.
 - Whoever dropped out of a round and came back to the lobby was told how it ended, with a card and a win or a loss in the run, as if they had played it. Now only if they take a city again.
 - **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.

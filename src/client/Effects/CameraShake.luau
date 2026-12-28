@@ -12,6 +12,7 @@ local CameraShake = {}
 local RENDER_STEP = "CitybreakersCameraShake"
 local DECAY_PER_SECOND = 1.35
 local MAXIMUM_OFFSET = 3.2
+local FELT_FROM = 0.35
 
 local trauma = 0
 local sustained = 0
@@ -42,9 +43,15 @@ function CameraShake.Start()
 	end)
 end
 
-function CameraShake.Add(amount: number)
+-- `feel` is what it is like in the hands, if that is not only a matter of how hard it is
+-- (RumbleRules.Kinds).
+function CameraShake.Add(amount: number, feel: string?)
 	trauma = math.clamp(trauma + amount, 0, 1)
-	Rumble.Hit(amount)
+	if feel then
+		Rumble.Play(feel)
+	else
+		Rumble.Hit(amount)
+	end
 end
 
 -- A rumble that goes on until it is set back to zero.
@@ -54,11 +61,13 @@ function CameraShake.Sustain(level: number)
 end
 
 -- Strength falls off linearly to nothing at `radius` studs from the camera.
-function CameraShake.AddAt(position: Vector3, amount: number, radius: number)
+-- What is hardly there any more has no feel of its own either.
+function CameraShake.AddAt(position: Vector3, amount: number, radius: number, feel: string?)
 	local camera = workspace.CurrentCamera
 	if camera then
 		local distance = (camera.CFrame.Position - position).Magnitude
-		CameraShake.Add(amount * math.clamp(1 - distance / radius, 0, 1))
+		local share = math.clamp(1 - distance / radius, 0, 1)
+		CameraShake.Add(amount * share, if share >= FELT_FROM then feel else nil)
 	end
 end
 

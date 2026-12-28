@@ -5,6 +5,7 @@
 -- and cosmetic, and all of it reacts when a kaiju walks through.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -1820,7 +1821,9 @@ function CityDecorController:_crushStep()
 		track.position = position
 		if grounded and track.travelled > 27 * scale then
 			track.travelled = 0
-			CameraShake.AddAt(ground, 0.24, 420)
+			-- Its own feet are felt at every step, anybody else's only from close by.
+			local isOwn = character == Players.LocalPlayer.Character
+			CameraShake.AddAt(ground, 0.24, 420, if isOwn then "Step" else nil)
 			Sfx.Play(
 				if humanoid.FloorMaterial == Enum.Material.Water or ground.Y < -3
 					then "Splash"

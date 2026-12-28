@@ -14,6 +14,8 @@ local Look = require(script.Parent.Parent.Look)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
+local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local Realm = require(script.Parent.Parent.World.Realm)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local WorksRules = require(ReplicatedStorage.Shared.WorksRules)
@@ -69,6 +71,8 @@ function WorksController.new()
 		_plate = nil :: Frame?,
 		_plateWhat = nil :: TextLabel?,
 		_plateLeft = nil :: TextLabel?,
+		-- When the one this player is waiting for is due, by the server's clock.
+		_dueAt = nil :: number?,
 		_clock = LOOK_SECONDS,
 		_connections = {} :: { RBXScriptConnection },
 	}, WorksController)
@@ -241,6 +245,22 @@ local function writeBoard(works: Works, shop: Instance, now: number)
 	board.fill.Size = UDim2.fromScale(math.clamp((now - from) / math.max(by - from, 0.1), 0, 1), 1)
 end
 
+-- Says so when the one they were waiting for is done, with another behind it or not.
+function WorksController:_waitFor(due: number?, now: number)
+	local before = self._dueAt
+	self._dueAt = due
+	if
+		before
+		and before ~= due
+		-- Not if it was called off half way.
+		and now >= before - LOOK_SECONDS * 2
+		and player:GetAttribute("RoundActive") == true
+	then
+		Sfx.Play("UnitReady")
+		Rumble.Play("Good")
+	end
+end
+
 -- For whoever is waiting to get into one.
 function WorksController:_writePlate(now: number)
 	local plate = self._plate :: Frame
@@ -254,8 +274,10 @@ function WorksController:_writePlate(now: number)
 		or player:GetAttribute("RoundActive") ~= true
 	then
 		plate.Visible = false
+		self:_waitFor(nil, now)
 		return
 	end
+	self:_waitFor(read(shop, MADE.By), now)
 	local left = math.max(0, math.ceil(read(shop, MADE.By) - now));
 	(self._plateWhat :: TextLabel).Text = `YOUR {unitName(making)} IS BEING BUILT`
 	(self._plateLeft :: TextLabel).Text = tostring(left)

@@ -201,10 +201,8 @@ function RamController:_onRam(message: any)
 		return
 	end
 	local at: Vector3 = message.at
-	CombatVisuals.Explosion(at + Vector3.new(0, 4, 0), BLAST)
-	Sfx.Play("Crunch", at)
-	Sfx.Play("Collapse", at, 0.8)
-	CameraShake.AddAt(at, 0.8, FELT_STUDS)
+	CombatVisuals.Explosion(at + Vector3.new(0, 4, 0), BLAST, "RamHit")
+	CameraShake.AddAt(at, 0.8, FELT_STUDS, "Ram")
 	local kaiju = KaijuLocator.Character()
 	if kaiju then
 		CombatVisuals.Shockring(at, 44, Look.Color.White)
