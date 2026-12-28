@@ -13,6 +13,7 @@ local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -159,6 +160,7 @@ function TurretStatusController:Start()
 				== PlayerRole.Human
 			if owned and self._owned[turret] == false and distance < 90 then
 				Sfx.Play("Capture", turret:GetPivot().Position)
+				Rumble.Play("Good")
 			end
 			self._owned[turret] = owned
 			if distance < nearestDistance then

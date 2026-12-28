@@ -1193,6 +1193,17 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, a run of four:** warm-up, one surprise, double, THE BIG ONE. Hypothesis: a visit is shorter than five rounds, so most people left before the best one. To tell: how many of those who start a run are still there for its last round, against version 36.
 - **Decision, a champion:** whoever won most of a run in which players met each other. Rounds somebody walked out of do not count, two against the computer have none, and level at the top is a draw. Hypothesis: a title that can be lost brings two players into the next run. To tell: how often a run between two is followed by the first round of another.
 - **Decision, the wait after a knock-out:** always 15 seconds for the only commander. Hypothesis: 30 seconds of watching the city fall alone is when they leave. To tell: whether lone commanders still leave while they are down.
+## 2026-12-28 — What the big moments sound and feel like
+
+- **Basis:** reading the code, and tests of its rules. **Nobody has listened to it or held a controller with it yet: n = 0.** Every loudness, pitch, length and pattern is provisional.
+- **Found:** every kaiju's sounds were at the lowest pitch from the start, as its body's own size was counted in. One footstep in three was dropped by the limit on how many may sound at once. About 22 calls shared one siren that rests for five seconds, so `GRABBED!` could be silent.
+- **Decision, room for what is big** (`SoundRules.Big`): under it, small sounds and loops step back for up to a few seconds. Nothing is cut off, and there are still at most 24 at once.
+- **Decision, the siren is for cities.** Danger to the player, bad news, a critical core, the last minute and the last stand have sounds of their own, all made of recordings already in the asset register.
+- **Decision, rumble** (`RumbleRules`): a pattern for each kind of blow, one at a time, and the bigger one wins. Small ones may take `30%` of the time in the long run. Reduced effects turns rumble and camera shake off altogether, as before.
+- **Hypothesis:** players know what has happened without looking. Measure: play `Danger`, `Alarm`, `BadNews` and `CoreCritical` to five players after a few rounds and ask what each is. If fewer than three get one right, it changes.
+- **Hypothesis:** the kaiju feels enormous on a TV and is still clear on an iPad. Measure: the same round on both, and ask what was hard to hear. If steps are missed on the iPad, their middle layer goes up before the low one.
+- **Hypothesis:** nobody turns the rumble off. Measure: ask after ten minutes on a controller. If it tires anybody, `SmallShare` goes to `0.2` first.
+
 ## 2026-12-28 — Commanders together against the computer, and a first round as the kaiju
 
 - **Basis:** `tools/balance/`, not people. **n = 0 people**, on commit `05070fd`. 400 rounds for each figure, so five points between two of them can be chance. Weak, average and good are `0.25`, `0.42` and `0.6` of one to a player.

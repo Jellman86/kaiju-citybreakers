@@ -95,6 +95,7 @@ function CombatEffectsController:_handle(payload: any)
 			CameraShake.AddAt(target, if payload.weapon == "Finish" then 0.7 else 0.35, 260)
 		end
 		if character then
+			Sfx.Play("SmashSwing", character:GetPivot().Position)
 			self:_attacker(payload.userId).poser
 				:Play(character, KaijuPoser.Blow(payload.weapon), land)
 		else

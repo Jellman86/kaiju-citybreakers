@@ -27,6 +27,7 @@ local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local TimberRules = require(ReplicatedStorage.Shared.TimberRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -326,7 +327,8 @@ local function buildChallenge(gui: ScreenGui): Drawn
 			else `That healed you! {special} and {power} are ready!`
 		Look.SetIcon(icon, "Trophy")
 		Look.Pop(icon, 2.6, 0.5)
-		Sfx.Play("Evolve", nil, 0.5)
+		Sfx.Play("Reward")
+		Rumble.Play("Good")
 		if player:GetAttribute("ReducedEffects") == true then
 			return
 		end
@@ -495,7 +497,8 @@ local function buildTrophy(gui: ScreenGui): Drawn
 			Sfx.Play("Click")
 			return
 		end
-		Sfx.Play("Evolve", nil, 0.5)
+		Sfx.Play("Reward")
+		Rumble.Play("Good")
 		local root = player.Character and player.Character.PrimaryPart
 		if root then
 			Sfx.Roar(KaijuRoster.Of(player.Character).id, root.Position)

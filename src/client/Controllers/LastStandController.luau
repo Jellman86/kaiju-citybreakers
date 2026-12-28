@@ -15,6 +15,7 @@ local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local MarkerRules = require(ReplicatedStorage.Shared.MarkerRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local Rumble = require(script.Parent.Parent.Effects.Rumble)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UiKit = require(script.Parent.Parent.UiKit)
 
@@ -142,7 +143,8 @@ function LastStandController.Start()
 		shown = card
 		player:SetAttribute(PanelState.Stamp, true)
 		Look.Pop(card.title, 1.9, 0.3)
-		Sfx.Play("Alarm")
+		Sfx.Play("LastStand")
+		Rumble.Play("Siren")
 		task.wait(SHOWN_SECONDS)
 		if mine ~= run then
 			return

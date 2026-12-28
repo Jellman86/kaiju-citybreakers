@@ -29,7 +29,7 @@ end
 local function letGo(character: Model, isVictory: boolean, origin: Vector3)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local at = if root and root:IsA("BasePart") then root.Position else origin
-	CameraShake.AddAt(at, if isVictory then 0.9 else 0.65, RoarRules.ShakeReach)
+	CameraShake.AddAt(at, if isVictory then 0.9 else 0.65, RoarRules.ShakeReach, "Roar")
 	CombatVisuals.Bellow(character, at, isVictory)
 	for _, listener in listeners do
 		listener(at)
