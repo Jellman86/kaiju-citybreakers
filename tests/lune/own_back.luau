@@ -19,7 +19,7 @@ local OwnBack = luau.load(fs.readFile(folder .. "OwnBack.luau"), {
 				return { Shared = {} }
 			end,
 		},
-		script = { Parent = { GrowthSolid = "GrowthSolid" } },
+		script = { Parent = { GrowthSolid = "GrowthSolid", Parent = {} } },
 		require = function(module: any)
 			return if module == "GrowthSolid" then GrowthSolid else {}
 		end,

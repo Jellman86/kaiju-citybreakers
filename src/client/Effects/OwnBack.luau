@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local GrowthSolid = require(script.Parent.GrowthSolid)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local PanelState = require(script.Parent.Parent.PanelState)
 
 -- What GrowthRig names everything it adds.
 local GROWN = "Growth_"
@@ -138,8 +139,11 @@ function OwnBack.Start(getSights: () -> Vector2)
 		clock += dt
 		if clock >= LOOK_SECONDS then
 			clock = 0
-			-- Nothing is in the way of a camera that has come to look at it.
-			local isAiming = camera.CameraType ~= Enum.CameraType.Scriptable
+			-- Nothing is in the way of a camera that has come to look at it. The type of the
+			-- camera does not say so: with a mouse it is ours all the time.
+			local player = Players.LocalPlayer
+			local isAiming = player:GetAttribute("RoundActive") == true
+				and player:GetAttribute(PanelState.Scene) ~= true
 			local sights = getSights()
 			local ray = camera:ViewportPointToRay(sights.X, sights.Y)
 			local from, line = ray.Origin, ray.Direction * REACH

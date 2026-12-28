@@ -33,7 +33,8 @@ local CHASE_SLOPES = {
 	{ out = 0.25, up = 40 },
 }
 local CHASE_NEAREST = 7
-local LONGEST_CHASE = 6.5
+-- Longer than anybody flies, which on the moon is a good while.
+local CHASE_GRACE = 0.5
 -- As far as this, and that is the news rather than being out of the fight. Provisional.
 local FAR_FLIGHT = 60
 local ORBIT_RADIUS = 190
@@ -220,7 +221,8 @@ function DownedController:_followFlight(dt: number): boolean
 		or self._orbiting
 		or not character:GetAttribute(LaunchRules.FlungAttribute)
 		or character:GetAttribute(LaunchRules.GoneAttribute)
-		or os.clock() - self._startedAt > LONGEST_CHASE
+		or os.clock() - self._startedAt
+			> LaunchRules.Longest(LaunchRules.LongestFlight, Workspace.Gravity) + CHASE_GRACE
 	then
 		return false
 	end

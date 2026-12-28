@@ -39,6 +39,8 @@ local middle: Vector3? = nil
 local away, up, lift = 240, 94, 22
 local wantedUp = 94
 local lookedAt = 0
+-- How wide the view was before, to give it back like that.
+local ownFieldOfView: number? = nil
 
 function SpectateController.IsWatching(): boolean
 	return player:GetAttribute(ATTRIBUTE.Watching) ~= nil
@@ -132,6 +134,7 @@ local function fly(dt: number)
 	local eye = (middle :: Vector3)
 		+ Vector3.new(math.cos(angle) * away, up, math.sin(angle) * away)
 	camera.CameraType = Enum.CameraType.Scriptable
+	ownFieldOfView = ownFieldOfView or camera.FieldOfView
 	camera.FieldOfView = 60
 	camera.CFrame = CFrame.lookAt(eye, focus)
 	camera.Focus = CFrame.new(focus)
@@ -142,6 +145,11 @@ local function letGo()
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	-- Somebody who has joined a side has the view that goes with it (CameraController).
+	if camera and ownFieldOfView and PlayerRole.IsSpectator(player) then
+		camera.FieldOfView = ownFieldOfView
+	end
+	ownFieldOfView = nil
 	if camera and humanoid then
 		camera.CameraType = Enum.CameraType.Custom
 		camera.CameraSubject = humanoid

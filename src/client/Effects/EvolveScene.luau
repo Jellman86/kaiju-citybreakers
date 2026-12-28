@@ -123,8 +123,13 @@ function EvolveScene.Play(
 	local function finish()
 		RunService:UnbindFromRenderStep(STEP)
 		screen.Close()
-		camera.CameraType = heldType
-		camera.CFrame = held
+		if player.Character == character and player:GetAttribute("RoundActive") == true then
+			camera.CameraType = heldType
+			camera.CFrame = held
+		else
+			-- The round, or this kaiju, was over first: whoever has the view now takes it.
+			camera.CameraType = Enum.CameraType.Custom
+		end
 		playing = false
 		player:SetAttribute(EvolveScene.Attribute, nil)
 	end
