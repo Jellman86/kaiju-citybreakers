@@ -42,6 +42,7 @@ local MoonService = require(script.Services.MoonService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
+local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabService = require(script.Services.GrabService)
 local JourneyService = require(script.Services.JourneyService)
@@ -1221,6 +1222,24 @@ roundService:SetHooks({
 		treasureService:Clear()
 		helperService:ClearRound()
 	end,
+	onGoOn = function(sides)
+		-- As PLAY AGAIN: their side, the kaiju and the city they had asked for, and no vote.
+		local swapsTo = nil :: GoOn.Side?
+		local ready = PlayerReadiness.GetReady()
+		if #ready == 1 and next(sides, (next(sides))) == nil then
+			local other = ready[1]
+			swapsTo = if kaijuService:IsSwapping(other) then LobbyContract.SideOf(other) else nil
+		end
+		for player, own in sides do
+			local side = GoOn.Side(own, swapsTo)
+			if side == "Kaiju" then
+				player:SetAttribute(LobbyContract.Attribute.City, nil)
+			end
+			kaijuService:SetKaijuOptOut(player, side == "Commander")
+			kaijuService:SetSwap(player, false)
+			PlayerReadiness.SetQueued(player, true)
+		end
+	end,
 	getCoreSnapshots = function()
 		cityCoreService:SyncCoreHealth()
 		return cityCoreService:GetSnapshots()
@@ -1459,6 +1478,13 @@ local rateCleanupConnection = Players.PlayerRemoving:Connect(function(player)
 	PlayerReadiness.Forget(player)
 	VoteService.Forget(player)
 end)
+
+-- Whatever anybody asks for in a battle is a sign that they are there (GoOn).
+for _, remote in remotes:GetChildren() do
+	if remote:IsA("RemoteEvent") and remote ~= playerSettingsRemote and remote ~= watchRemote then
+		remote.OnServerEvent:Connect(PlayerReadiness.NoteAwake)
+	end
+end
 
 playtestService:Start()
 journeyService:Start()

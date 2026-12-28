@@ -1220,3 +1220,9 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Not known:** whether commanders help each other. With `60%` of their time in the other's city the kaiju wins `38`, `36` and `32%`.
 - **Hypothesis:** two brothers together find it close. Measure: their next ten rounds against the computer. Outside three to six losses, move the number for two by `0.1`. If no city falls in three rounds or more, look at the way it chooses cities first.
 - **Hypothesis:** the kaiju does not feel like a sponge with twice the health. Measure: ask. If it does, take `0.2` off and shorten the pauses between its blows (`MaxDifficultyScale`).
+
+## 2026-12-28 — One more round
+
+- **Basis:** a second critic's read (`7.5` of 10). Nobody has played it yet: n = 0. Every number is provisional.
+- **Decision, the next round is the default (`GoOn`):** whoever played to the end and has pressed nothing by nought is in the next round on the side they had, in the way PLAY AGAIN does it. The server decides and marks it on the player, so the clock can say NEXT ROUND. If the other of two pressed SWAP SIDES, they change places. The device sends anybody who touches nothing for `85` seconds to the lobby. The server looks as well: without one request or step in a whole round, nobody is taken along.
+- **Hypothesis:** more people play a second round. To tell: the share of players in a round who are in the next one, and how many of those leave in its first minute, who did not want it.
