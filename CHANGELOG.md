@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Added in version 38
+
+- **Buy a plane and fly it.** An open airbase sells its aircraft to commanders for 120 points: a fighter jet on Storm Island, an attack dart in The Deep, a starfighter on The Moon. It takes off by itself. Then it is flown the way a real one is: lean over, pull back and it turns. Hard turns cost speed, boost runs out, and a plane that is too slow drops its nose. Letting go of everything brings it level, and it is helped up from the ground. It has a nose gun with a mark for where to aim, and missiles that lock on once the target has been kept in the box. Whoever jumps out leaves it to a computer pilot. Three cards teach it, each only the first time.
+- **The airbase is a place to take.** In a city with commanders its aircraft stay on the ground until somebody has stood in its ring for six seconds. That pays 200 points and brings its two guns with it. Cities that nobody commands have theirs open all along, and a kaiju still ends one by smashing the hangar.
+- **Sky nests.** Two stand in the wild on every map, away from the cities. A kaiju that stands on one for a few seconds wakes it: it is fed, and razorwings hatch there, up to three in the air at once, which fly with it and fight planes and gunships first. Nobody steers them. Commanders put a nest out by shooting its three eggs, which pays for each egg and more for the last, and it grows back after a while. The computer's kaiju goes for nests too.
+- **Up is up, or up is down.** A switch in the settings turns the stick over for flying.
+
 ### Added
 
 - **I'VE PLAYED BEFORE.** Every visit used to begin with the beginners' round, as the game does not remember anybody. Whoever knows it already can say so on the first card in the lobby and starts at the first surprise round, against a kaiju that has had its warm-up.

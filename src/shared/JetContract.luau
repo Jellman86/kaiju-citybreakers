@@ -30,11 +30,11 @@ JetContract.Ceiling = 430
 
 JetContract.Gun = table.freeze({
 	seconds = 0.14,
-	damage = 5.2,
+	damage = 8,
 	kaijuShare = 0.74,
 	-- Studs a second on top of its own speed, and for how long.
 	speed = 760,
-	life = 0.5,
+	life = 0.7,
 	-- Either side of the nose.
 	muzzle = Vector3.new(3.2, -1, -14),
 })

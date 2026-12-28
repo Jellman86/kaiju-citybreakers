@@ -12,11 +12,11 @@ Status: being built on `feat/airbases`. Every number here is provisional until p
 
 ## How it plays
 
-**The airbase.** Each city already has one just outside: a hangar, a runway or a dock, and parked aircraft. In a city with commanders it now starts closed. A commander who stands at it for a few seconds takes it. Then its lights come on, its two guns are theirs, the computer's pilots start flying, and jets are for sale there. In a city that nobody commands it is open from the start, so a kaiju that plays alone meets aircraft as it does today. The kaiju ends it for the rest of the round by smashing the hangar, as before.
+**The airbase.** Each city already has one just outside: a hangar, a runway or a dock, and parked aircraft. In a city with commanders it now starts closed. A commander who stands at it for a few seconds takes it. Then its lights come on, its two guns are theirs, the computer's pilots start flying, and jets are for sale there. It takes six seconds and pays 200 points. In a city that nobody commands it is open from the start, so a kaiju that plays alone meets aircraft as it does today. The kaiju ends it for the rest of the round by smashing the hangar, as before.
 
-**A jet.** It is bought at the parked aircraft and takes off by itself. In the air the pilot banks, pulls to turn, boosts and brakes, fires a nose gun and locks on with missiles. Boost runs out, hard turns cost speed, and a jet that is pulled about too slowly stalls. Somebody who lets go comes level, and is helped up from the ground unless they push at it. Whoever jumps out leaves it to a computer pilot, who flies it home. Whoever flies into something is thrown clear and loses the jet.
+**A jet.** It is bought at the parked aircraft for 120 points and takes off by itself. A city has two out at most, whoever flies them. In the air the pilot banks, pulls to turn, boosts and brakes, fires a nose gun and locks on with missiles. Boost runs out, hard turns cost speed, and a jet that is pulled about too slowly stalls. Somebody who lets go comes level, and is helped up from the ground unless they push at it. Whoever jumps out leaves it to a computer pilot, who flies it home. Whoever flies into something is thrown clear and loses the jet.
 
-**The nest.** A few stand in the wild. A kaiju that stands on one for a few seconds wakes it, and it hatches a few fast flying creatures that go for aircraft first and then for whoever else is about. Commanders put it back to sleep by shooting its eggs.
+**The nest.** Two stand in the wild on each map, away from the cities. A kaiju that stands on one for three and a half seconds wakes it. That feeds it (45 of its evolution ring), and razorwings hatch: one at once, then one every 19 seconds, two from each nest and three in all at most. They stay with the kaiju, follow what flies at it, spit five bolts a pass and break away, and turn on people and guns when nothing flies. A nest has three eggs. Commanders shoot them, each pays, and the last one pays 120 more. After 75 seconds it has grown new ones and can be woken again.
 
 **Why it is good for both sides.** Until now both sides had one place worth going to, the city. The airbase and the nest give each a second one, away from it, that changes what the sky does. Hypothesis: rounds in which both are taken are played again more often. Measure: how often each is taken, by whom, and whether PLAY AGAIN follows.
 
@@ -37,7 +37,9 @@ L2 and R2 are what they are in the buggy. The gun is not on R2 as it is in a gun
 
 - `JetFlight` (shared, no Roblox services): the flight model. Tests: `tests/lune/jet_flight.luau`.
 - The pilot's own device flies the jet and tells the server where it is, as with every other vehicle. The server checks speed, walls and the edge of the map, and decides hits, crashes, points and who sits where.
-- `AirbaseService` stays the owner of every jet. A jet with a player in it is one of the base's own, so buying one leaves one fewer for the computer to fly, and one that is left goes back to being flown by `AirWing`.
+- `JetService` owns a jet for as long as a player is in it, and `AirbaseService` owns the ones the computer flies. Both count towards the same two for each city, so buying one leaves one fewer for the computer, and one that is left in the air is handed over and flown home by `AirWing`.
+- `NestService` owns the nests, their eggs and what hatches. How a razorwing flies is in `RazorFlight` (shared, no Roblox services; tests: `tests/lune/nest_contract.luau`), on the same steering as the computer's jets (`AirWing.Steer`). The numbers are in `NestContract` and `BroodContract`.
+- The server sends nothing a client could not draw by itself: it moves one plain part for each razorwing, and clients hang the body on it.
 - `ActiveVehicleId` and its kind are used as for tanks and gunships, so everything that asks whether a player is in a vehicle keeps working.
 
 ## Order of work
