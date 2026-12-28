@@ -7,10 +7,6 @@
 -- provisional.
 local AirWing = {}
 
--- A folder in ReplicatedStorage: how many of each city's aircraft are up, for as long as its
--- hangar stands.
-AirWing.FolderName = "Airbases"
-
 export type Kind = "Fighter" | "Dart" | "Star"
 -- Launch: along the runway, out of the dock or up the rails. Climb: away from the base.
 -- Attack: at the kaiju. Extend: past it, for room to turn. Home: back to the far end of the

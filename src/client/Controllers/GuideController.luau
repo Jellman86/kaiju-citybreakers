@@ -310,8 +310,11 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 				brokenGun, brokenDistance = position, distance
 			end
 		elseif gun:GetAttribute(TurretContract.Attribute.OwnerTeam) == PlayerRole.Human then
-			-- The two at the power station came with the city.
-			if gun:GetAttribute(TurretContract.Attribute.GuardsStation) ~= true then
+			-- The two at the power station came with the city, and the two at the airbase with it.
+			if
+				gun:GetAttribute(TurretContract.Attribute.GuardsStation) ~= true
+				and gun:GetAttribute(TurretContract.Attribute.GuardsAirbase) ~= true
+			then
 				gunsHeld += 1
 			end
 			table.insert(ownGuns, position)
@@ -321,7 +324,10 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 			then
 				ownGun, ownDistance = position, distance
 			end
-		elseif distance < freeDistance then
+		elseif
+			distance < freeDistance
+			and gun:GetAttribute(TurretContract.Attribute.GuardsAirbase) ~= true
+		then
 			freeGun, freeDistance = position, distance
 		end
 	end

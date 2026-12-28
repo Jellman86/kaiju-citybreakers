@@ -10,7 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local AirWing = require(ReplicatedStorage.Shared.AirWing)
+local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local HudPlaces = require(script.Parent.Parent.HudPlaces)
@@ -714,16 +714,17 @@ end
 -- The first time in a round that a city sends its own aircraft up: it is news to both sides
 -- that there are any, and where they come from.
 function KaijuIntelController:_watchFighters()
-	local bases = ReplicatedStorage:FindFirstChild(AirWing.FolderName)
+	local bases = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
 	if not bases or self._toldOfFighters or self._isOpening or PlayerRole.IsSpectator(player) then
 		return
 	end
 	local isKaiju = PlayerRole.IsKaiju(player)
-	for cityId, flying in bases:GetAttributes() do
+	for _, base in bases:GetChildren() do
+		local flying = base:GetAttribute(AirbaseContract.Attribute.Flying)
 		if
 			type(flying) == "number"
 			and flying > 0
-			and (isKaiju or cityId == player:GetAttribute("AssignedCityId"))
+			and (isKaiju or base.Name == player:GetAttribute("AssignedCityId"))
 		then
 			self._toldOfFighters = true
 			if isKaiju then

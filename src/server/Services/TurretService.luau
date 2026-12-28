@@ -2697,6 +2697,26 @@ function TurretService:ManStationGuards(isInPlay: (cityId: string) -> boolean)
 	end
 end
 
+-- The two guns of a city's airbase go with it.
+function TurretService:ManAirbaseGuns(cityId: string)
+	for model, record in self._records do
+		if
+			record.health > 0
+			and model:GetAttribute(TurretContract.Attribute.GuardsAirbase) == true
+			and model:GetAttribute("HomeCityId") == cityId
+		then
+			self:_setCaptureState(
+				record,
+				PlayerRole.Human,
+				TurretContract.State.Owned,
+				PlayerRole.Human,
+				1
+			)
+			self:_syncTierVisuals(record)
+		end
+	end
+end
+
 -- `asTheyAre` is for a city whose commander walked away from it and may be back.
 function TurretService:ActivateForAiDefence(
 	isDefended: (cityId: string) -> boolean,
@@ -2712,7 +2732,9 @@ function TurretService:ActivateForAiDefence(
 				PlayerRole.Human,
 				1
 			)
-			local isGuard = record.model:GetAttribute(TurretContract.Attribute.GuardsStation)
+			local attribute = TurretContract.Attribute
+			local isGuard = record.model:GetAttribute(attribute.GuardsStation)
+				or record.model:GetAttribute(attribute.GuardsAirbase)
 			if not asTheyAre and not isGuard then
 				-- Nobody is there to build it more guns, so the ones it has are better.
 				self:_raiseTo(record, math.max(record.tier, AI_CITY_TIER))

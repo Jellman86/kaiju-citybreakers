@@ -169,6 +169,23 @@ test("every city has an airbase on level ground of its own", function()
 		if city.region == "island" then
 			assert(WorldPlan.RiverDistance(at.X, at.Z) > base.flat + 60, `{city.cityId}: river`)
 		end
+		-- The ring and the guns stand on it, clear of what is built there and of each other.
+		assert(flat(base.gate, at) + 20 < base.flat, `{city.cityId}: the ring`)
+		assert(#base.guns == 2, `{city.cityId}: {#base.guns} guns`)
+		for _, site in base.guns do
+			local spot = site.Position
+			assert(flat(spot, at) + 14 < base.flat, `{city.cityId}: a gun off the level`)
+			assert(flat(spot, base.gate) > 20 + 14, `{city.cityId}: a gun in the ring`)
+			for _, id in { base.hangar, base.tower } do
+				local house = plan.buildingById[id]
+				local near = house.cframe:PointToObjectSpace(spot)
+				assert(
+					math.abs(near.X) > house.size.X / 2 + 13
+						or math.abs(near.Z) > house.size.Z / 2 + 13,
+					`{city.cityId}: a gun in {id}`
+				)
+			end
+		end
 		local nearest = math.huge
 		for _, highway in plan.highways do
 			for _, point in highway.points do

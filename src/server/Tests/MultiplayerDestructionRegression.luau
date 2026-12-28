@@ -402,6 +402,7 @@ function MultiplayerDestructionRegression.TryStart(
 					and gun:GetAttribute("HomeCityId") == (assigned :: any).cityId
 					and gun:GetAttribute(TurretContract.Attribute.IsRuntimePlaced) ~= true
 					and gun:GetAttribute(TurretContract.Attribute.GuardsStation) ~= true
+					and gun:GetAttribute(TurretContract.Attribute.GuardsAirbase) ~= true
 				then
 					captured = gun
 					break

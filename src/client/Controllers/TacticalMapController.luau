@@ -17,7 +17,7 @@ local Bar = require(script.Parent.Parent.Bar)
 local HudScale = require(script.Parent.Parent.HudScale)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
-local AirWing = require(ReplicatedStorage.Shared.AirWing)
+local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
@@ -492,12 +492,21 @@ function TacticalMapController:_drawMarkers(surface: Surface, large: boolean)
 		end
 	end
 	if large then
-		-- Where the fighters come from, for as long as the hangar stands.
-		local airbases = ReplicatedStorage:FindFirstChild(AirWing.FolderName)
-		for cityId in if airbases then airbases:GetAttributes() else {} do
-			local base = WorldPlan.AirbaseOf(cityId)
+		-- Where the fighters come from, for as long as the hangar stands. Grey until somebody
+		-- has taken it.
+		local airbases = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
+		for _, record in if airbases then airbases:GetChildren() else {} do
+			local base = WorldPlan.AirbaseOf(record.Name)
 			if base then
-				setMarker(surface, `airbase_{cityId}`, "Strike", C.Blue, 26, base.center)
+				local isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true
+				setMarker(
+					surface,
+					`airbase_{record.Name}`,
+					"Strike",
+					if isOpen then C.Blue else C.Steel,
+					26,
+					base.center
+				)
 			end
 		end
 		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do

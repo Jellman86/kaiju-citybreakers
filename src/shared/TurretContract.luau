@@ -44,6 +44,9 @@ TurretContract.Attribute = table.freeze({
 	CanRebuild = "CanRebuild",
 	-- On the two guns beside a power station, which nobody has to claim.
 	GuardsStation = "GuardsStation",
+	-- On the two guns beside an airbase. They come with it (AirbaseService), or are taken like
+	-- any other.
+	GuardsAirbase = "GuardsAirbase",
 	-- Whether its barrels are turning, or its hatches are up: ready to fire.
 	Ready = "GunReady",
 })

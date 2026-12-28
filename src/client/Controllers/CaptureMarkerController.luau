@@ -1,6 +1,7 @@
 --!strict
 
--- Rings and beacons on, and labels pointing at, the guns and the factory a commander can take.
+-- Rings and beacons on, and labels pointing at, what a commander can take: the guns, the
+-- factory and the airbase.
 -- Everything is worked out again from the world several times a second, so a new
 -- round, a new city or a gun that streams in late can never leave a marker out.
 local CollectionService = game:GetService("CollectionService")
@@ -8,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
@@ -16,12 +18,15 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
+local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local player = Players.LocalPlayer
 
 local MARKERS = 4
 local SEGMENTS = 24
 local VISIBLE_RANGE = 460
+-- An airbase lies outside its city and there is only one, so it can be seen from all of it.
+local AIRBASE_RANGE = 1500
 local REFRESH_SECONDS = 0.1
 local DRAW_SECONDS = 1 / 15
 local HIDDEN = -2
@@ -38,7 +43,7 @@ local BLUE = Color3.fromRGB(64, 190, 255)
 local RED = Color3.fromRGB(255, 86, 66)
 
 type Site = {
-	model: Model,
+	model: Instance,
 	centre: Vector3,
 	radius: number,
 	progress: number,
@@ -51,7 +56,7 @@ type Site = {
 
 type Marker = {
 	site: Site?,
-	model: Model?,
+	model: Instance?,
 	segments: { Part },
 	beacon: Part,
 	-- How many pieces of the ring are drawn as taken, or -1 to draw them all again.
@@ -102,7 +107,7 @@ function CaptureMarkerController.new()
 	return self
 end
 
-local function numberOf(model: Model, name: string, fallback: number): number
+local function numberOf(model: Instance, name: string, fallback: number): number
 	local value = model:GetAttribute(name)
 	return if type(value) == "number" and value == value then value else fallback
 end
@@ -197,6 +202,31 @@ local function factorySite(model: Model, from: Vector3, isHuman: boolean, cityId
 	}
 end
 
+local function airbaseSite(from: Vector3, cityId: any): Site?
+	local folder = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
+	local base = if type(cityId) == "string" then WorldPlan.AirbaseOf(cityId) else nil
+	local record = if folder and base then folder:FindFirstChild(base.cityId) else nil
+	if not base or not record or record:GetAttribute(AirbaseContract.Attribute.Open) == true then
+		return nil
+	end
+	local distance = (base.gate - from).Magnitude
+	if distance > AIRBASE_RANGE then
+		return nil
+	end
+	local progress = numberOf(record, AirbaseContract.Attribute.Progress, 0)
+	return {
+		model = record,
+		centre = base.gate,
+		radius = AirbaseContract.Radius,
+		progress = progress,
+		title = "AIRBASE",
+		color = if progress > 0 then BLUE else AMBER,
+		icon = "Strike",
+		ring = true,
+		distance = distance,
+	}
+end
+
 function CaptureMarkerController:_findSites(): { Site }
 	local sites = {} :: { Site }
 	local character = player.Character
@@ -223,6 +253,10 @@ function CaptureMarkerController:_findSites(): { Site }
 		end
 	end
 	if isHuman then
+		local airbase = airbaseSite(root.Position, cityId)
+		if airbase then
+			table.insert(sites, airbase)
+		end
 		for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
 			if gun:IsA("Model") and gun:IsDescendantOf(workspace) then
 				local site = gunSite(gun, root.Position, cityId)
@@ -287,7 +321,7 @@ end
 
 function CaptureMarkerController:_refresh()
 	local sites = self:_findSites()
-	local wanted = {} :: { [Model]: Site }
+	local wanted = {} :: { [Instance]: Site }
 	for index = 1, math.min(#sites, #self._markers) do
 		wanted[sites[index].model] = sites[index]
 	end

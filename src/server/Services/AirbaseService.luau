@@ -1,15 +1,17 @@
 --!strict
 
 -- Every city has an airbase of its own, and sends its aircraft up at a kaiju that comes too
--- near. Nobody buys them and nobody flies them. They can be shot and swatted out of the air,
--- and whoever wants rid of them for good smashes the hangar they come from. How they fly is
--- in AirWing; where the bases are is in WorldPlan.
+-- near, once a commander has taken it (AirbaseContract). They can be shot and swatted out of
+-- the air, and whoever wants rid of them for good smashes the hangar they come from. How they
+-- fly is in AirWing; where the bases are is in WorldPlan.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AirKit = require(script.Parent.Parent.World.AirKit)
 local AirWing = require(ReplicatedStorage.Shared.AirWing)
+local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -61,6 +63,11 @@ type Base = {
 	city: WorldPlan.CityPlan,
 	base: WorldPlan.Airbase,
 	hangar: Model?,
+	-- Whether anything flies from it, and how far a commander is with taking it.
+	isOpen: boolean,
+	progress: number,
+	-- What everyone may know about it.
+	news: Configuration,
 	-- One place for each of its aircraft, and when that one may go next.
 	flyers: { [number]: Flyer },
 	-- The ones that stand there until they are sent up. Nothing but something to look at.
@@ -76,6 +83,8 @@ type Links = {
 	cityCoreService: any,
 	floodService: any,
 	onDestroyed: (model: Model) -> (),
+	-- A commander has taken one.
+	onTaken: (player: Player) -> (),
 }
 
 local AirbaseService = {}
@@ -104,6 +113,22 @@ local function kaijuNow(): BasePart?
 	return if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then root else nil
 end
 
+local function isStanding(structure: Model?): boolean
+	return structure ~= nil
+		and structure:IsDescendantOf(workspace)
+		and structure:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
+end
+
+-- Whether a commander's city is this one.
+local function isCommanded(cityId: string): boolean
+	for _, player in Players:GetPlayers() do
+		if PlayerRole.IsHuman(player) and player:GetAttribute("AssignedCityId") == cityId then
+			return true
+		end
+	end
+	return false
+end
+
 -- The bases of the map that is in play, found afresh for each round.
 function AirbaseService:_open()
 	self._mapId = MapRoster.InPlay().id
@@ -121,10 +146,15 @@ function AirbaseService:_open()
 		local base = WorldPlan.AirbaseOf(city.cityId)
 		local hangar = if base then cities:FindFirstChild(base.hangar) else nil
 		if base and hangar and hangar:IsA("Model") then
+			local news = Instance.new("Configuration")
+			news.Name = city.cityId
 			table.insert(self._bases, {
 				city = city,
 				base = base,
 				hangar = hangar,
+				isOpen = false,
+				progress = 0,
+				news = news,
 				flyers = {},
 				parked = {},
 				readyAt = table.create(AirWing.Craft, 0),
@@ -138,6 +168,51 @@ function AirbaseService:_open()
 	params.FilterDescendantsInstances = { workspace.Terrain, world :: Instance }
 	params.IgnoreWater = true
 	self._params = params
+end
+
+-- Its aircraft may go up from now on, and its guns are the commanders' own.
+function AirbaseService:_openBase(base: Base)
+	if base.isOpen then
+		return
+	end
+	base.isOpen = true
+	base.progress = 1
+	self._links.turretService:ManAirbaseGuns(base.city.cityId)
+	self:_tell(base)
+end
+
+-- A commander of the city stands in the ring in front of the hangar.
+function AirbaseService:_takeStep(base: Base, dt: number)
+	if base.isOpen or not isStanding(base.hangar) then
+		return
+	end
+	local captors = {} :: { Player }
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if
+			PlayerRole.IsHuman(player)
+			and player:GetAttribute("AssignedCityId") == base.city.cityId
+			and humanoid
+			and humanoid.Health > 0
+			and root
+			and root:IsA("BasePart")
+			and AirbaseContract.IsInRing(root.Position - base.base.gate)
+		then
+			table.insert(captors, player)
+		end
+	end
+	local before = base.progress
+	base.progress = AirbaseContract.Take(before, #captors > 0, dt)
+	if base.progress >= 1 then
+		self:_openBase(base)
+		for _, player in captors do
+			self._links.onTaken(player)
+		end
+	elseif base.progress ~= before then
+		base.news:SetAttribute(AirbaseContract.Attribute.Progress, base.progress)
+	end
 end
 
 -- The top of whatever stands here: ground, a roof, or the glass over a city.
@@ -162,12 +237,6 @@ function AirbaseService:_floor(x: number, z: number): number
 	return top
 end
 
-local function isStanding(structure: Model?): boolean
-	return structure ~= nil
-		and structure:IsDescendantOf(workspace)
-		and structure:GetAttribute(DestructibleContract.Attribute.State) ~= "Collapsed"
-end
-
 -- The airbase of the city that makes the last stand, while it lasts. One that was the only
 -- city keeps its usual pace (LastStandRules.Guns).
 local function isLast(base: Base): boolean
@@ -189,7 +258,18 @@ function AirbaseService:_look(kaiju: BasePart?)
 	local isYoung = cityCoreService:IsKaijuYoung()
 	for _, base in self._bases do
 		local isWanted = false
-		if kaiju and not isYoung and stands[base.city.cityId] and isStanding(base.hangar) then
+		-- Nobody has to come and take what belongs to a city without a commander, or with one
+		-- who left, and in the last stand nobody waits for orders.
+		if stands[base.city.cityId] and (isLast(base) or not isCommanded(base.city.cityId)) then
+			self:_openBase(base)
+		end
+		if
+			kaiju
+			and base.isOpen
+			and not isYoung
+			and stands[base.city.cityId]
+			and isStanding(base.hangar)
+		then
 			local at = kaiju.Position
 			local toCity = ((at - base.city.center) * FLAT).Magnitude - base.city.radius * 1.1
 			local toBase = ((at - base.base.center) * FLAT).Magnitude
@@ -215,13 +295,18 @@ function AirbaseService:_look(kaiju: BasePart?)
 	end
 end
 
--- Everyone may know which hangars stand and how many of each city's aircraft are up.
+-- Everyone may know which hangars stand, whose they are, and how many of each city's aircraft
+-- are up.
 function AirbaseService:_tell(base: Base)
 	local flying = 0
 	for _ in base.flyers do
 		flying += 1
 	end
-	self._news:SetAttribute(base.city.cityId, if isStanding(base.hangar) then flying else nil)
+	local attribute, news = AirbaseContract.Attribute, base.news
+	news:SetAttribute(attribute.Flying, flying)
+	news:SetAttribute(attribute.Open, base.isOpen)
+	news:SetAttribute(attribute.Progress, base.progress)
+	news.Parent = if isStanding(base.hangar) then self._news else nil
 end
 
 function AirbaseService:_clearStand(base: Base, berth: number)
@@ -360,6 +445,7 @@ function AirbaseService:_step(dt: number, kaiju: BasePart?)
 		end
 	end
 	for _, base in self._bases do
+		self:_takeStep(base, dt)
 		if base.isWanted and now - base.lastUpAt >= AirWing.GapSeconds then
 			for berth = 1, AirWing.Craft do
 				if not base.flyers[berth] and now >= base.readyAt[berth] then
@@ -444,10 +530,8 @@ function AirbaseService:ClearRound()
 	self._mapId = ""
 	if self._folder then
 		self._folder:ClearAllChildren()
-		for cityId in self._news:GetAttributes() do
-			self._news:SetAttribute(cityId, nil)
-		end
 	end
+	self._news:ClearAllChildren()
 end
 
 function AirbaseService:Start()
@@ -455,7 +539,7 @@ function AirbaseService:Start()
 	folder.Name = "Airborne"
 	folder.Parent = workspace
 	self._folder = folder
-	self._news.Name = AirWing.FolderName
+	self._news.Name = AirbaseContract.FolderName
 	self._news.Parent = ReplicatedStorage
 	self._links.enemyService:RegisterTargetProvider("AirWing", self)
 	self._connection = RunService.Heartbeat:Connect(function(dt)

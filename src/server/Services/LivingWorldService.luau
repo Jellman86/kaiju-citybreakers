@@ -195,6 +195,8 @@ end
 -- Beside each power station: one that can answer a kaiju throwing rocks from down the
 -- street, and one for when it is close.
 local GUARDS = table.freeze({ "Rocket", "MachineGun" })
+-- And beside each airbase, for the same two reasons.
+local BASE_GUNS = table.freeze({ "Rocket", "MachineGun" })
 
 function LivingWorldService.new(isRoundActive: () -> boolean)
 	local self = setmetatable({}, LivingWorldService)
@@ -286,6 +288,13 @@ function LivingWorldService:_placeTurrets(world: Instance, plan: WorldPlan.Plan)
 		for index, site in city.powerGuns do
 			local turret = place(city, GUARDS[index], `guard_{index}`, site, 2)
 			turret:SetAttribute(TurretContract.Attribute.GuardsStation, true)
+			show(turret)
+			concrete(Vector3.new(24, 2, 24), site * CFrame.new(0, 1, 0))
+		end
+		local base = WorldPlan.AirbaseOf(city.cityId)
+		for index, site in if base then base.guns else {} do
+			local turret = place(city, BASE_GUNS[index], `airbase_{index}`, site, 2)
+			turret:SetAttribute(TurretContract.Attribute.GuardsAirbase, true)
 			show(turret)
 			concrete(Vector3.new(24, 2, 24), site * CFrame.new(0, 1, 0))
 		end

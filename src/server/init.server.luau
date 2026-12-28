@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 Players.CharacterAutoLoads = false
 
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
+local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local AirbaseService = require(script.Services.AirbaseService)
 local AirstrikeService = require(script.Services.AirstrikeService)
 local AiKaijuService = require(script.Services.AiKaijuService)
@@ -737,6 +738,9 @@ local airbaseService = AirbaseService.new({
 	cityCoreService = cityCoreService,
 	floodService = floodService,
 	onDestroyed = rewardVehicleDestroyed,
+	onTaken = function(player)
+		economyService:AwardPoints(player, AirbaseContract.RewardPoints)
+	end,
 })
 combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 
