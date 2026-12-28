@@ -35,6 +35,11 @@ local RACK = Vector3.new(7, -2, -4)
 -- Out past the hole in a dome before it turns round.
 local OUTLET = Vector3.new(0, 150, 0)
 local OUTLET_ROOM = 330
+-- The second of the two keeps the kaiju's flying young off them, from as far off as this. The
+-- first only turns on one that is right beside it.
+local RIVAL_REACH = { 170, 620 }
+-- A commander's jet this near the kaiju is one of the pair, too.
+local MATE_REACH = 900
 -- From the middle of a kaiju to its chest.
 local CHEST = Vector3.new(0, 12, 0)
 
@@ -60,7 +65,10 @@ type Flyer = {
 	craft: AirWing.Craft,
 	health: number,
 	missiles: number,
+	-- What it has gone after instead of the kaiju, for as long as that is there.
+	rival: Rival?,
 }
+type Rival = { id: string, part: BasePart }
 type Base = {
 	city: WorldPlan.CityPlan,
 	base: WorldPlan.Airbase,
@@ -97,6 +105,9 @@ function AirbaseService.new(links: Links)
 		_links = links,
 		_bases = {} :: { Base },
 		_byId = {} :: { [string]: { base: Base, berth: number, flyer: Flyer } },
+		-- The kaiju's young that fly, and the jets with a commander in them, as of the last look.
+		_rivals = {} :: { Rival },
+		_piloted = {} :: { BasePart },
 		_mapId = "",
 		_serial = 0,
 		_clock = 0,
@@ -361,6 +372,7 @@ function AirbaseService:_send(base: Base, berth: number, now: number)
 		craft = craft,
 		health = AirWing.Health,
 		missiles = 0,
+		rival = nil,
 	}
 	base.flyers[berth] = flyer
 	base.lastUpAt = now
@@ -382,7 +394,11 @@ function AirbaseService:_fire(flyer: Flyer)
 	craft.hasFired = true
 	flyer.model:SetAttribute(ATTRIBUTE.State, VehicleContract.State.Engaging)
 	local frame = AirWing.Frame(craft)
+	local rival = flyer.rival
 	local function follow(): Vector3?
+		if rival then
+			return if rival.part:IsDescendantOf(workspace) then rival.part.Position else nil
+		end
 		local kaiju = kaijuNow()
 		return if kaiju then kaiju.Position + CHEST else nil
 	end
@@ -406,6 +422,63 @@ function AirbaseService:_fire(flyer: Flyer)
 			speed = MissileFlight.TopSpeed,
 		})
 	end
+end
+
+-- What flies for the kaiju and is near enough to one of ours to be worth turning on. It
+-- sticks with the one it has.
+function AirbaseService:_rivalOf(flyer: Flyer, berth: number): Rival?
+	local craft = flyer.craft
+	local now = flyer.rival
+	if now and now.part:IsDescendantOf(workspace) then
+		return now
+	elseif craft.phase ~= "Attack" and craft.phase ~= "Climb" then
+		return nil
+	end
+	local best, reach = nil :: Rival?, RIVAL_REACH[berth] or RIVAL_REACH[1]
+	for _, rival in self._rivals do
+		if rival.part:IsDescendantOf(workspace) then
+			local distance = (rival.part.Position - craft.position).Magnitude
+			if distance < reach then
+				best, reach = rival, distance
+			end
+		end
+	end
+	return best
+end
+
+function AirbaseService:_lookAround()
+	table.clear(self._rivals)
+	table.clear(self._piloted)
+	if not next(self._byId) then
+		return
+	end
+	for _, target in self._links.enemyService:GetTargets() do
+		if not target.flies then
+			continue
+		elseif target.isYoung and target.team ~= PlayerRole.Human then
+			table.insert(self._rivals, { id = target.id, part = target.rootPart })
+		elseif
+			target.team == PlayerRole.Human
+			and target.character:GetAttribute(ATTRIBUTE.Archetype) == VehicleContract.Archetype.Jet
+			and (target.character:GetAttribute(ATTRIBUTE.DriverUserId) or 0) ~= 0
+		then
+			table.insert(self._piloted, target.rootPart)
+		end
+	end
+end
+
+-- Where the other one is that comes at the kaiju with it: of the city's own, or a commander's.
+function AirbaseService:_mateOf(base: Base, berth: number, kaiju: Vector3): Vector3?
+	local other = base.flyers[3 - berth]
+	if other and not other.rival then
+		return other.craft.position
+	end
+	for _, part in self._piloted do
+		if part:IsDescendantOf(workspace) and (part.Position - kaiju).Magnitude < MATE_REACH then
+			return part.Position
+		end
+	end
+	return nil
 end
 
 function AirbaseService:_fly(
@@ -438,6 +511,7 @@ function AirbaseService:_step(dt: number, kaiju: BasePart?)
 	if self._lookClock >= LOOK_SECONDS then
 		self._lookClock = 0
 		self:_look(kaiju)
+		self:_lookAround()
 	end
 	local outlet = nil :: Vector3?
 	if kaiju and next(self._byId) then
@@ -457,16 +531,21 @@ function AirbaseService:_step(dt: number, kaiju: BasePart?)
 			end
 		end
 		if next(base.flyers) then
-			local world: AirWing.World = {
-				base = base.base.frame,
-				target = if kaiju and base.isWanted then kaiju.Position else nil,
-				floor = function(x, z)
-					return self:_floor(x, z)
-				end,
-				outlet = outlet,
-			}
+			local at = if kaiju and base.isWanted then kaiju.Position else nil
+			local function floor(x: number, z: number): number
+				return self:_floor(x, z)
+			end
 			for berth, flyer in table.clone(base.flyers) do
-				self:_fly(base, berth, flyer, world, dt)
+				local rival = if at then self:_rivalOf(flyer, berth) else nil
+				flyer.rival = rival
+				self:_fly(base, berth, flyer, {
+					base = base.base.frame,
+					target = if rival then rival.part.Position else at,
+					floor = floor,
+					outlet = if rival then nil else outlet,
+					mate = if at and not rival then self:_mateOf(base, berth, at) else nil,
+					isFlying = rival ~= nil,
+				}, dt)
 			end
 		end
 	end

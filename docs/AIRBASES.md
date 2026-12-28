@@ -47,7 +47,7 @@ L2 and R2 are what they are in the buggy. The gun is not on R2 as it is in a gun
 1. The airbase can be taken, with its guns.
 2. A jet from purchase to jumping out, on all three maps and all three kinds of controls.
 3. The nest and what comes out of it, with the computer's kaiju using it.
-4. The computer's pilots: from two sides at once, breaking off when the kaiju winds up, after the creatures from the nest.
+4. The computer's pilots: from two sides at once, and after the creatures from the nest. *Built:* the second of a city's two takes on whatever flies for the kaiju, the first only what is right beside it, and both come round to the side the other one, or a commander's jet, is not on. *Left out on purpose:* breaking off when the kaiju winds up. The owner wants planes to be reasonably easy to catch.
 5. Cards, markers, sounds and ten languages.
 6. Balance in the lab, a fresh game critic, a bug review, and tests with several players.
 

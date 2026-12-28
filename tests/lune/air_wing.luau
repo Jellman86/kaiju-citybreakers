@@ -184,6 +184,65 @@ test("with nobody to go for it turns round", function()
 	assert(told.seconds < 60, `took {told.seconds} s`)
 end)
 
+-- How far apart two of them are, seen from what they are after, while the second comes in.
+local function apart(knowsMate: boolean): number
+	local base = CFrame.new(0, 0, 0)
+	local target = Vector3.new(120, 40, -1100)
+	local pair = { AirWing.New("island", 1, base), AirWing.New("island", 2, base) }
+	local angles, count = 0, 0
+	for tick = 1, 70 / STEP do
+		for index, craft in pair do
+			if index == 1 or tick * STEP > AirWing.GapSeconds then
+				local mate = pair[3 - index]
+				AirWing.Step(craft, {
+					base = base,
+					target = target,
+					floor = level,
+					mate = if knowsMate then mate.position else nil,
+				}, STEP)
+			end
+		end
+		if pair[1].passes > 0 and pair[2].passes > 0 and pair[2].phase == "Attack" then
+			local one = ((pair[1].position - target) * LEVEL).Unit
+			local other = ((pair[2].position - target) * LEVEL).Unit
+			angles += math.deg(math.acos(math.clamp(one:Dot(other), -1, 1)))
+			count += 1
+		end
+	end
+	return angles / math.max(count, 1)
+end
+
+test("two of them come in from different sides", function()
+	local alone, together = apart(false), apart(true)
+	print(`        {math.round(alone)} degrees apart, and {math.round(together)} together`)
+	assert(together > 80, `only {together} degrees apart`)
+	assert(together > alone, `{alone} without knowing of each other`)
+end)
+
+test("one goes straight at something that flies, and fires at it", function()
+	for turn = 0, 5 do
+		local base = CFrame.new(0, 0, 0)
+		local craft = AirWing.New("island", 2, base)
+		local fired, nearest = 0, math.huge
+		for tick = 1, 60 / STEP do
+			local at = tick * STEP * 0.35 + turn
+			local target = Vector3.new(math.sin(at) * 140, 150, -900 + math.cos(at) * 140)
+			AirWing.Step(
+				craft,
+				{ base = base, target = target, floor = level, isFlying = true },
+				STEP
+			)
+			if AirWing.IsLinedUp(craft, target) then
+				craft.hasFired = true
+				fired += 1
+			end
+			nearest = math.min(nearest, (craft.position - target).Magnitude)
+		end
+		assert(fired >= 3, `fired {fired} times, {turn}`)
+		assert(nearest < 70, `never nearer than {nearest}, {turn}`)
+	end
+end)
+
 test("a shove breaks its run off, and it comes in again", function()
 	local base = CFrame.new(0, 0, 0)
 	local craft = AirWing.New("island", 1, base)

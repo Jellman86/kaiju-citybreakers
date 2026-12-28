@@ -104,6 +104,11 @@ AirWing.BaseReach = 420
 
 local EXTEND = 430
 local PAST = 95
+-- After something that flies: it is past sooner, and goes for the middle of it.
+local PAST_FLYING = 60
+local OVER_FLYING = Vector3.new(0, 8, 0)
+-- How much less it goes on, and how much more to the side, with the other one right ahead.
+local CROWDED_ON, CROWDED_OUT = 0.65, 0.85
 -- Nose up or down, at most, once it flies.
 local STEEPEST = math.rad(34)
 local STEEPEST_CLIMB = math.rad(56)
@@ -145,6 +150,10 @@ export type World = {
 	-- Where to turn round, when it can only be seen from that side: out past the hole in the
 	-- glass it came in by.
 	outlet: Vector3?,
+	-- The other one that is after the same thing: they come at it from different sides.
+	mate: Vector3?,
+	-- What it is after flies as well, so it goes straight at that, and not over it.
+	isFlying: boolean?,
 }
 
 export type Ground = { floor: (x: number, z: number) -> number }
@@ -232,6 +241,20 @@ local function steer(craft: Craft, goal: Vector3, world: Ground, dt: number)
 	end
 end
 
+-- Where one makes for once it has gone past: on and to one side, or, if that is where the other
+-- one is, further round to the side that is free.
+local function wayOut(craft: Craft, ahead: Vector3, across: Vector3, world: World): Vector3
+	local side, on, out = craft.side, 1, 0.45
+	local theirs = if world.mate and world.target then flatUnit(world.mate - world.target) else nil
+	if theirs then
+		local crowd = math.max(0, ahead:Dot(theirs))
+		side = if across:Dot(theirs) > 0 then -1 else 1
+		on -= CROWDED_ON * crowd
+		out += CROWDED_OUT * crowd
+	end
+	return (ahead * on + across * side * out).Unit
+end
+
 -- For whatever else flies as they do (RazorFlight).
 function AirWing.Steer(craft: Craft, goal: Vector3, world: Ground, dt: number)
 	steer(craft, goal, world, dt)
@@ -277,21 +300,26 @@ function AirWing.Step(craft: Craft, world: World, dt: number)
 		local offset = (target - craft.position) * LEVEL
 		local ahead = flatUnit(craft.forward) or Vector3.zAxis
 		local across = ahead:Cross(Vector3.yAxis)
-		steer(
-			craft,
-			target + across * craft.side * AirWing.Beside + Vector3.new(0, AirWing.Above, 0),
-			world,
-			dt
-		)
+		local goal = if world.isFlying
+			then target + OVER_FLYING
+			else target + across * craft.side * AirWing.Beside + Vector3.new(
+				0,
+				AirWing.Above,
+				0
+			)
+		steer(craft, goal, world, dt)
 		local isAhead = offset:Dot(ahead) > 0
 		craft.isNearing = craft.isNearing or offset:Dot(ahead) > offset.Magnitude * 0.8
-		if offset.Magnitude < PAST or (craft.isNearing and not isAhead) then
+		local past = if world.isFlying then PAST_FLYING else PAST
+		if offset.Magnitude < past or (craft.isNearing and not isAhead) then
 			craft.passes += 1
 			craft.goal = if world.outlet
 				then world.outlet + across * craft.side * AirWing.Beside
-				else craft.position
-					+ (ahead + across * craft.side * 0.45).Unit * EXTEND
-					+ Vector3.new(0, 40, 0)
+				else craft.position + wayOut(craft, ahead, across, world) * EXTEND + Vector3.new(
+					0,
+					40,
+					0
+				)
 			craft.side = -craft.side
 			enter(craft, "Extend")
 		end
