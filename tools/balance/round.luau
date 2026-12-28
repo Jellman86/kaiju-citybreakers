@@ -9,28 +9,44 @@ local Figures = require("./figures")
 local World = require("./world")
 local load = require("./shared")
 
+local AirstrikeRules = load("AirstrikeRules")
 local BroodContract = load("BroodContract")
 local CityCoreContract = load("CityCoreContract")
 local CityGrowth = load("CityGrowth")
 local CityHelp = load("CityHelp")
+local ClimbRules = load("ClimbRules")
 local Config = load("Config")
 local CoreShield = load("CoreShield")
 local EarlyRaid = load("EarlyRaid")
 local EconomyContract = load("EconomyContract")
+local HeartRules = load("HeartRules")
+local JackpotRules = load("JackpotRules")
 local KaijuGrowth = load("KaijuGrowth")
 local KaijuRest = load("KaijuRest")
 local KaijuRoster = load("KaijuRoster")
+local KaijuSprint = load("KaijuSprint")
+local MineRules = load("MineRules")
+local RamRules = load("RamRules")
 local RespawnRules = load("RespawnRules")
 local RetreatRules = load("RetreatRules")
+local RoundTwist = load("RoundTwist")
 local SoloTuning = load("SoloTuning")
 local SupplyContract = load("SupplyContract")
+local TauntRules = load("TauntRules")
+local TimberRules = load("TimberRules")
+local TreasureRules = load("TreasureRules")
 local TurretDefinitions = load("TurretDefinitions")
 local UnitContract = load("UnitContract")
 local WeakSpotContract = load("WeakSpotContract")
+local WeaponContract = load("WeaponContract")
 local WorksRules = load("WorksRules")
+local WorldPlan = load("WorldPlan")
 
 local REGIONS = World.Read()
 local STATION, CORE = 90, 170
+-- As in TransportService: a free buggy or helicopter is back after this, or twice as long if
+-- somebody drove it into the kaiju.
+local RIDE_SECONDS = 15
 
 -- What players and the computer do. All guesses, except where a measurement is named.
 local USUAL = table.freeze({
@@ -74,6 +90,40 @@ local USUAL = table.freeze({
 	Fire = 1,
 	-- Where a commander's skill of 0 to 1 starts and how much it adds: shots that hit.
 	Aim = 0.35,
+
+	-- Everything from here on came with the night of 27 December 2026. Nobody has played with
+	-- any of it, so these are plain guesses.
+	-- How much of a run a player remembers to make, of what KaijuSprint allows out there.
+	Sprints = 0.75,
+	-- A second, for a commander in a siege who has what it takes: setting off to ram it, to
+	-- climb it or to make a face at it. A little more than once a minute, all three together.
+	Rams = 0.012,
+	Climbs = 0.008,
+	Taunts = 0.005,
+	-- Seconds without shooting that a ram costs, thrown clear and shielded.
+	RamSeconds = 9,
+	ClimbUpSeconds = 5,
+	-- A person shakes them off after so long on average.
+	ShakenAfter = 5,
+	-- While it is down everybody turns round and shoots.
+	Rushes = 0.85,
+	-- How often a calm commander thinks of a mine, and what one second does to each mine that
+	-- lies in a city the kaiju walks about in, and in one where it stands and hits a core.
+	Lays = 0.35,
+	Treads = 0.011,
+	TreadsAtWork = 0.003,
+	Sweeps = 0.004,
+	NextMine = 0.25,
+	-- How often a falling tower, or a building that explodes, has a gun under it.
+	Crushes = 0.1,
+	-- Who goes for a treasure: this and half as much again as their skill.
+	Treasure = 0.15,
+	-- Of the star rocks that fall, how many somebody gets to.
+	Rocks = 0.35,
+	-- Having both big attacks ready at once saves half of their wait, on average.
+	Readied = 0.5,
+	-- What the dark leaves of a crew's fire, before what RoundTwist.Sight says.
+	Dark = 0.4,
 })
 
 export type Side = {
@@ -90,6 +140,9 @@ export type Side = {
 	idle: boolean?,
 	-- The factory is theirs from the start: anything but a first round as a commander.
 	held: boolean?,
+	-- Which sort of round of a run it is (RunRules), and how often each twist has come up.
+	kind: string?,
+	drawn: { [string]: number }?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
@@ -105,8 +158,26 @@ export type Outcome = {
 	points: number,
 	spent: number,
 	timeUp: boolean,
-	-- Damage done to the kaiju, by what did it.
+	-- Damage done to the kaiju, by what did it, and what paid the commanders.
 	by: { [string]: number },
+	paid: { [string]: number },
+	-- When a kaiju in a city was first shot at. The longest the kaiju walked, and the longest it
+	-- was away from the fight, walking and resting together. The longest a commander was dead, and
+	-- had nothing to do: dead, on the way to another city, or out of points in a quiet one.
+	fightAt: number,
+	walk: number,
+	away: number,
+	dead: number,
+	quiet: number,
+	-- Health the kaiju lost in the worst ten seconds, as a share of all of it.
+	worst: number,
+	-- How long it was at a power station, and at a core until its heart was loose, for every one
+	-- that it broke. Without the time it was away in between.
+	stations: { number },
+	cores: { number },
+	-- What each city in turn cost the kaiju, as a share of its health, healed or not.
+	cost: { number },
+	twists: { string },
 }
 type Gun = {
 	kind: string,
@@ -138,6 +209,13 @@ type City = {
 	gunAt: number,
 	plateAt: number,
 	steps: number,
+	-- Whose mines lie in its streets, 0 for the city's own. And whether the kaiju goes for its
+	-- heart, once it is time.
+	mines: { number },
+	heart: boolean,
+	tall: number,
+	stationFor: number,
+	coreFor: number,
 }
 type Commander = {
 	skill: number,
@@ -154,10 +232,24 @@ type Commander = {
 	drives: string?,
 	captured: number,
 	crateAt: number,
+	-- Until when they shoot at nothing, because they are up to something.
+	awayUntil: number,
+	rams: number,
+	ramAt: number,
+	climbAt: number,
+	climbsUntil: number,
+	tauntAt: number,
+	minesPaid: number,
+	treasureAt: number,
+	hasHelper: boolean,
+	actions: number,
+	actionsBefore: number,
+	didAt: number,
 }
 
 local Round = {}
 Round.Usual = USUAL
+Round.Station, Round.Core = STATION, CORE
 
 local KIND_OF = { "Core", "Station", "Wander" }
 
@@ -180,6 +272,25 @@ function Round.Run(side: Side, random: any): Outcome
 	end
 	local otherShare = CoreShield.OtherShare(damageShare)
 	local limit = Config.Round.ActiveSeconds + Config.Round.SecondsPerCity * count
+	local function pick(most: number): number
+		return random:NextInteger(1, most)
+	end
+	local sort = side.kind or "WarmUp"
+	local drawn = side.drawn or {}
+	local twists = RoundTwist.Draw({
+		map = side.region,
+		kind = sort,
+		last = {},
+		drawn = drawn,
+		pick = pick,
+	})
+	RoundTwist.SetInPlay(twists, sort)
+	local twistIds = {} :: { string }
+	for _, twist in twists do
+		table.insert(twistIds, twist.id)
+		drawn[twist.id] = (drawn[twist.id] or 0) + 1
+	end
+	local pointTimes = RoundTwist.PointTimes()
 
 	-- The cities -----------------------------------------------------------------
 	local function reach(kindOf: string, distances: { [string]: number }): { [string]: { boolean } }
@@ -257,6 +368,12 @@ function Round.Run(side: Side, random: any): Outcome
 			gunAt = 0,
 			plateAt = 0,
 			steps = 0,
+			mines = if lone then table.create(MineRules.ComputersEach, 0) else {},
+			heart = random:NextNumber()
+				< (if isComputer then HeartRules.AiChance else 0.4 + 0.5 * skill),
+			tall = plan.tall,
+			stationFor = 0,
+			coreFor = 0,
 		})
 	end
 	local function hasPerk(perk: string): boolean
@@ -286,6 +403,20 @@ function Round.Run(side: Side, random: any): Outcome
 			drives = nil,
 			captured = 0,
 			crateAt = SupplyContract.FirstDelaySeconds + SupplyContract.FallSeconds,
+			awayUntil = 0,
+			rams = 0,
+			ramAt = 0,
+			climbAt = 0,
+			climbsUntil = 0,
+			tauntAt = 0,
+			minesPaid = 0,
+			treasureAt = if random:NextNumber() < PLAY.Treasure * (1 + 1.5 * ability)
+				then random:NextInteger(70, 200)
+				else math.huge,
+			hasHelper = false,
+			actions = 0,
+			actionsBefore = 0,
+			didAt = 22,
 		})
 		if side.held then
 			commanders[index].busyUntil = 10
@@ -298,7 +429,8 @@ function Round.Run(side: Side, random: any): Outcome
 	local whole = Figures.KaijuHealth(
 		kind,
 		count,
-		if alone then SoloTuning.KaijuHealth(level) elseif help then help.KaijuHealth else 1
+		(if alone then SoloTuning.KaijuHealth(level) elseif help then help.KaijuHealth else 1)
+			* RoundTwist.KaijuHealth()
 	)
 	local health = whole
 	local grown = {} :: { string }
@@ -324,12 +456,18 @@ function Round.Run(side: Side, random: any): Outcome
 	local delay = if isComputer
 		then Config.AiKaiju.LandfallPauseSeconds + (if alone then SoloTuning.HeadStart(level) else 0)
 		else 6 + 8 * (1 - skill)
+	-- Out in the open a run lasts longer than it takes to get its breath back.
+	local runs = KaijuSprint.Seconds / KaijuSprint.OpenShare
+	local sprint = 1
+		+ PLAY.Sprints
+			* (KaijuSprint.Boost - 1)
+			* runs
+			/ (runs + KaijuSprint.BreathSeconds + KaijuSprint.RefillSeconds)
 	local function speedOut(): number
 		return pace
 			* Config.KaijuStride.OpenCountryMultiplier
 			* (if table.find(grown, KaijuGrowth.Stride) then 1.22 else 1)
-			-- A player sprints about a third of the way.
-			* (if isComputer then 1 else 1.12)
+			* (if isComputer then 1 else sprint)
 			* 0.9
 	end
 	local where, togo, target = "Way", 0, 0
@@ -344,8 +482,35 @@ function Round.Run(side: Side, random: any): Outcome
 	local packBites = 0
 	local might = Figures.Might(kind, grown, isComputer)
 	local mightAt = 0
+	-- What it found (TreasureRules), and when it goes to look.
+	local treasure: string? = nil
+	local searchAt = if isComputer
+		then TreasureRules.ComputerFromSeconds + 20
+		elseif random:NextNumber() < PLAY.Treasure * (1 + 1.5 * skill) then random:NextInteger(
+			60,
+			160
+		)
+		else math.huge
+	local prizes = {} :: { any }
+	for _, place in WorldPlan.TreasuresOf(side.region) do
+		table.insert(prizes, TreasureRules.PrizesOf(place.id))
+	end
+	-- Seconds it is held up for, and when it last fell over.
+	local held, fellAt, downUntil = 0, -math.huge, 0
+	local spots, litAt = { 0, 0 }, { 0, 0 }
+	local purse = JackpotRules.New(0)
+	local ramRests, minesSpent, mineRow, lureAt = 0, 0, {} :: { number }, 0
+	local goalAt = Config.Rampage.Challenge.FirstAfterSeconds + 30
+	local ready = 0
+	local bonusPaid = 0
+	local paid = {} :: { [string]: number }
+	local fightAt, walk, away, dead, quiet, worst = 0, 0, 0, 0, 0, 0
+	local walkStreak, awayStreak = 0, 0
+	local lately = table.create(10, 0)
+	local cost = table.create(count, 0)
+	local stations, cores = {} :: { number }, {} :: { number }
 	local flight = RetreatRules.For(kind.id)
-	local runs, ranAt, ceiling = 0, -math.huge, 1
+	local flights, ranAt, ceiling = 0, -math.huge, 1
 	local by = {} :: { [string]: number }
 
 	local function grow()
@@ -354,7 +519,7 @@ function Round.Run(side: Side, random: any): Outcome
 		end
 		local dealt = EconomyContract.DealEvolutions({
 			has = function(id: string): boolean
-				return table.find(grown, id) ~= nil
+				return table.find(grown, id) ~= nil or RoundTwist.Gives(id)
 			end,
 			leaps = kind.leaps,
 			isPlayer = not isComputer,
@@ -368,7 +533,18 @@ function Round.Run(side: Side, random: any): Outcome
 		table.insert(evolvedAt, 0)
 	end
 	local function hasGrown(id: string): boolean
-		return table.find(grown, id) ~= nil
+		return table.find(grown, id) ~= nil or RoundTwist.Gives(id)
+	end
+	local function credit(commander: Commander, points: number, source: string)
+		points *= pointTimes
+		commander.points += points
+		commander.earned += points
+		paid[source] = (paid[source] or 0) + points
+	end
+	-- Only its feet, for a person: they still hit whatever is in reach.
+	local function stagger(seconds: number)
+		held =
+			math.max(held, seconds * (if isComputer then 1 else 1 - WeakSpotContract.StaggerSpeed))
 	end
 
 	local function finish(winner: "Kaiju" | "Commanders", seconds: number, timeUp: boolean): Outcome
@@ -396,6 +572,17 @@ function Round.Run(side: Side, random: any): Outcome
 			spent = spent / math.max(1, #commanders),
 			timeUp = timeUp,
 			by = by,
+			paid = paid,
+			fightAt = fightAt,
+			walk = walk,
+			away = away,
+			dead = dead,
+			quiet = quiet,
+			worst = worst,
+			stations = stations,
+			cores = cores,
+			cost = cost,
+			twists = twistIds,
 		}
 	end
 
@@ -409,8 +596,14 @@ function Round.Run(side: Side, random: any): Outcome
 		end
 
 		local function eat(energy: number, isFight: boolean)
-			if now >= restUntil and not (isFight and #grown == 0) then
-				bio += energy
+			energy *= RoundTwist.EnergyTimes()
+			if not (isFight and #grown == 0) then
+				bio = EconomyContract.Eat(
+					bio,
+					energy,
+					EconomyContract.EvolutionThresholds[#grown + 1],
+					now < restUntil
+				)
 			end
 			brood = math.min(BroodContract.MaximumEnergy, brood + energy)
 			local before = #grown
@@ -418,35 +611,61 @@ function Round.Run(side: Side, random: any): Outcome
 			if #grown > before then
 				evolvedAt[#evolvedAt] = now
 				restUntil = now + EconomyContract.EvolutionRestSeconds
+				bonusPaid = 0
+			end
+		end
+		if now == 1 and RoundTwist.Is(RoundTwist.HeadStart) then
+			eat(EconomyContract.EvolutionThresholds[1] / RoundTwist.EnergyTimes(), false)
+			for _, commander in commanders do
+				credit(commander, RoundTwist.ExtraPoints() / pointTimes, "head start")
+			end
+			if raidsUntil <= now then
+				towards, togo = "City", region.townToCity
 			end
 		end
 
 		-- What it takes -------------------------------------------------------------
 		local taken = 0
+		-- What is left of any harm by the time it feels it.
+		local felt = (if hasGrown(KaijuGrowth.Hide) then 0.75 else 1)
+			* (if treasure == "StoneSkin" then TreasureRules.StoneSkinShare else 1)
+		if lone then
+			felt *= Config.Round.SoloAiDamageScale * SoloTuning.CityDamage(level) * SoloTuning.Mobilised(
+				now
+			)
+		end
 		local function hurt(amount: number, source: string, owner: number, share: number?)
-			if hasGrown(KaijuGrowth.Hide) then
-				amount *= 0.75
-			end
-			if lone then
-				amount *= Config.Round.SoloAiDamageScale * SoloTuning.CityDamage(level) * SoloTuning.Mobilised(
-					now
-				)
-			end
+			amount *= felt
 			taken += amount
 			by[source] = (by[source] or 0) + amount
 			local commander = commanders[owner]
 			if commander then
-				local pay = amount
-					* (share or EconomyContract.DamagePointMultiplier)
-					* (if isYoung then EconomyContract.YoungKaijuPoints else 1)
-				commander.points += pay
-				commander.earned += pay
+				credit(
+					commander,
+					amount
+						* (share or EconomyContract.DamagePointMultiplier)
+						* (if isYoung or (isComputer and where == "Leaving")
+							then EconomyContract.YoungKaijuPoints
+							else 1)
+						* RoundTwist.HitTimes(),
+					"hits"
+				)
 			end
+		end
+		-- A share of its health and never more, whatever makes other harm worse.
+		local function bite(share: number, source: string)
+			local amount = whole * share * math.min(1, felt)
+			taken += amount
+			by[source] = (by[source] or 0) + amount
 		end
 		local best: { [number]: number } = {}
 		if city and (inCity or where == "Leaving") then
 			local place = if inCity then where else leftFrom
 			local fire = PLAY.Fire * (if inCity then 1 else PLAY.FireBehind)
+			-- Crews see less far on a dark night, and guns as far as ever (UnitSenses).
+			local dark = if RoundTwist.Is(RoundTwist.Night)
+				then PLAY.Dark + (1 - PLAY.Dark) * RoundTwist.Sight()
+				else 1
 			local cadence = if hasPerk("TurretOvercharge") then 1.2 else 1
 			for _, gun in city.guns do
 				if gun.health > 0 and gun.owner >= 0 and gun.at[place][gun.tier] then
@@ -463,7 +682,7 @@ function Round.Run(side: Side, random: any): Outcome
 			for _, unit in city.units do
 				local figure = Figures.Unit(unit.id, math.max(1, city.factory))
 				hurt(
-					figure.crew * Figures.Habits.CrewUptime * fire,
+					figure.crew * Figures.Habits.CrewUptime * fire * dark,
 					"units",
 					unit.owner,
 					UnitContract.DamagePointShare
@@ -480,6 +699,10 @@ function Round.Run(side: Side, random: any): Outcome
 			if side.idle then
 				break
 			end
+			if now < commander.backAt then
+				dead = math.max(dead, commander.backAt - now + 1)
+			end
+			quiet = math.max(quiet, now - commander.didAt)
 			if home.core <= 0 then
 				-- On to a city that stands, with something to start again with.
 				for _, other in cities do
@@ -489,14 +712,13 @@ function Round.Run(side: Side, random: any): Outcome
 					end
 				end
 				home = cities[commander.city]
-				commander.points += EconomyContract.NewCityPoints
-				commander.earned += EconomyContract.NewCityPoints
+				credit(commander, EconomyContract.NewCityPoints, "new city")
 				commander.busyUntil = now + 14
+				commander.actions = commander.actionsBefore
 				commander.drives = nil
 			end
-			local function earn(points: number)
-				commander.points += points
-				commander.earned += points
+			local function earn(points: number, source: string)
+				credit(commander, points, source)
 			end
 			if now % EconomyContract.UpkeepIntervalSeconds == 0 then
 				earn(
@@ -507,7 +729,8 @@ function Round.Run(side: Side, random: any): Outcome
 								* home.standing
 								/ home.buildings
 						) * (if hasPerk("EconomyBoost") then 1.35 else 1)
-					)
+					),
+					"city"
 				)
 			end
 			if now < commander.backAt then
@@ -523,26 +746,45 @@ function Round.Run(side: Side, random: any): Outcome
 							else SupplyContract.SiegeIntervalSeconds
 					)
 				if random:NextNumber() < PLAY.CratesTaken * (if underAttack then 0.4 else 1) then
-					earn(SupplyContract.Points)
+					earn(SupplyContract.Points, "crates")
 				end
 			end
 			if alone then
 				for _, wave in EarlyRaid.Waves do
 					if now == wave.anyway + 15 then
 						-- Twelve or so points for each.
-						earn(wave.count * 12)
+						earn(wave.count * 12, "pack")
 					end
 				end
 			end
 
+			-- Somebody has to walk there, and the kaiju may have been first.
+			if now >= commander.treasureAt and not underAttack and #prizes > 0 then
+				commander.treasureAt = math.huge
+				local prize = table.remove(prizes, pick(#prizes))
+				if prize.weapon then
+					commander.weapon = prize.weapon
+				else
+					commander.hasHelper = true
+				end
+				commander.busyUntil = now + 45
+				commander.actions += 1
+			end
+
 			if underAttack and city then
+				commander.didAt = now
 				-- The best thing they have: what they carry, a gun, or what they drive.
 				local aim = PLAY.Aim + 0.5 * commander.skill
-				local spots = 0.05 + 0.3 * commander.skill
-				local bonus = 1 + spots * (WeakSpotContract.DamageMultiplier - 1)
+				local sharp = 0.05 + 0.3 * commander.skill
 				local own = Figures.Weapon(commander.weapon)
 				local ride: string? = nil
-				if not side.onFoot then
+				-- Up on its back: nothing but what they carry, and right beside a yellow spot.
+				local climbs = now < commander.climbsUntil
+				if climbs then
+					own *= ClimbRules.DamageTimes
+					aim = math.min(0.95, aim + 0.25)
+					sharp = 0.6
+				elseif not side.onFoot then
 					for _, unit in city.units do
 						local driven = Figures.Unit(unit.id, math.max(1, city.factory)).driven
 						-- Not everybody likes flying.
@@ -554,27 +796,99 @@ function Round.Run(side: Side, random: any): Outcome
 					end
 				end
 				local manned = best[index] or 0
-				if manned * 0.8 > own then
+				if manned * 0.8 > own and not climbs then
 					own, ride = manned, nil
 				end
 				commander.drives = ride
-				local busy = if now < packUntil then 0.45 else 1
-				hurt(
-					own * aim * bonus * PLAY.Shooting * busy,
-					if ride then "driving" else "by hand",
-					index
-				)
-				-- Each broken spot pays.
-				local spotDamage = own
-					* aim
-					* spots
-					* WeakSpotContract.DamageMultiplier
-					* PLAY.Shooting
-				if random:NextNumber() < spotDamage / (whole * WeakSpotContract.BreakFraction) then
-					earn(WeakSpotContract.BreakPoints)
+				local source = if climbs then "climbing" elseif ride then "driving" else "by hand"
+				local isDown = now < downUntil
+				local shooting = if climbs
+					then 0.95
+					elseif isDown then PLAY.Rushes
+					else PLAY.Shooting * (if now < packUntil then 0.45 else 1)
+				local base = if now < commander.awayUntil then 0 else own * aim * shooting
+				-- The one on its back is the second of them.
+				local spot = if climbs then 2 else index % 2 + 1
+				if now < litAt[spot] and not climbs then
+					spot = 3 - spot
+				end
+				local onSpot = if now < litAt[spot] then 0 else sharp
+				local spotted = base * onSpot * WeakSpotContract.DamageMultiplier
+				hurt(base * (1 - onSpot) + spotted, source, index)
+				if isDown and base > 0 then
+					local _, extra =
+						JackpotRules.Strike(purse, now, whole, base * (1 - onSpot) * felt)
+					hurt(extra / felt, "jackpot", index)
+				end
+				spots[spot] += spotted * felt
+				if spots[spot] >= whole * WeakSpotContract.BreakFraction then
+					spots[spot] = 0
+					litAt[spot] = now + WeakSpotContract.BrokenSeconds
+					earn(WeakSpotContract.BreakPoints, "yellow spots")
+					stagger(WeakSpotContract.StaggerSeconds)
+					if WeakSpotContract.Floors(now - fellAt, true) then
+						fellAt = now
+						downUntil = now + WeakSpotContract.FallSeconds
+						held = math.max(held, WeakSpotContract.FallSeconds)
+					end
+				end
+				if commander.hasHelper then
+					hurt(Figures.Helper(), "helpers", index)
+				end
+				-- Something bold, now and then. Nobody does two of these at once.
+				if now >= commander.awayUntil and not climbs then
+					local dares = 0.5 + commander.skill
+					if
+						not side.onFoot
+						and now >= commander.ramAt
+						and now >= ramRests
+						and random:NextNumber() < PLAY.Rams * dares
+					then
+						local craft = RamRules.Craft.Recon
+						commander.awayUntil = now + PLAY.RamSeconds
+						commander.ramAt = now + RIDE_SECONDS * RamRules.RespawnTimes
+						local dodges = if isComputer
+							then 0.8 / RamRules.AnswerOneIn
+							else 0.25 + 0.4 * skill
+						if random:NextNumber() >= dodges then
+							local share, points = RamRules.Worth(craft, commander.rams)
+							commander.rams += 1
+							ramRests = now + RamRules.RestSeconds
+							bite(share, "rams")
+							stagger(RamRules.StaggerSeconds)
+							earn(points, "rams")
+						end
+					elseif
+						now >= commander.climbAt
+						and commander.skill > 0.3
+						and random:NextNumber() < PLAY.Climbs * dares
+					then
+						local patience = if isComputer
+							then random:NextNumber(
+								ClimbRules.AiPatience.Min,
+								ClimbRules.AiPatience.Max
+							) + ClimbRules.AiWarnSeconds
+							else PLAY.ShakenAfter * random:NextNumber(0.6, 1.4)
+						local up = math.min(ClimbRules.HoldSeconds, patience)
+						commander.awayUntil = now + PLAY.ClimbUpSeconds
+						commander.climbsUntil = commander.awayUntil + up
+						commander.climbAt = commander.climbsUntil + ClimbRules.RestSeconds
+					elseif
+						now >= commander.tauntAt and random:NextNumber() < PLAY.Taunts * dares
+					then
+						commander.awayUntil = now + 3
+						commander.tauntAt = now + TauntRules.PaySeconds
+						if random:NextNumber() < 0.5 + 0.4 * commander.skill then
+							earn(TauntRules.Points, "taunts")
+						end
+						if isComputer and now >= lureAt then
+							held = math.max(held, TauntRules.LureSeconds / 2)
+							lureAt = now + TauntRules.LureSeconds + TauntRules.LureRestSeconds
+						end
+					end
 				end
 				if commander.pointer and now >= commander.strikeAt then
-					commander.strikeAt = now + load("AirstrikeRules").CooldownSeconds + 10
+					commander.strikeAt = now + AirstrikeRules.CooldownSeconds + 10
 					local worth = Figures.Strike(
 						if side.region == "deep"
 							then "Submarine"
@@ -591,7 +905,12 @@ function Round.Run(side: Side, random: any): Outcome
 				then
 					commander.downs += 1
 					commander.backAt = now + RespawnRules.Wait(commander.downs)
+					commander.climbsUntil = 0
+					if RoundTwist.Is(RoundTwist.MegaFling) then
+						earn(RoundTwist.FlightPay(random:NextInteger(40, 160)), "flights")
+					end
 					if not isComputer then
+						ready += 1
 						local trophy = Config.Rampage.Trophy
 						health = math.min(whole, health + whole * trophy.HealShare)
 						eat(trophy.Energy, true)
@@ -601,14 +920,19 @@ function Round.Run(side: Side, random: any): Outcome
 
 			-- Spending ---------------------------------------------------------------
 			if now < commander.busyUntil then
+				if commander.actions > commander.actionsBefore then
+					commander.didAt = now
+				end
 				continue
 			end
+			commander.actionsBefore = commander.actions
 			commander.busyUntil = now
 				+ PLAY.ActionSeconds
 					* (1.6 - commander.skill)
 					* (if underAttack then 1.7 else 1)
 			if home.factory == 0 then
 				home.factory = 1
+				commander.actions += 1
 				-- The first tank is free.
 				table.insert(home.units, { id = "Tank", health = 180, owner = index })
 				continue
@@ -622,7 +946,8 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			if free and not underAttack then
 				free.owner = index
-				earn(EconomyContract.CaptureRewardPoints)
+				earn(EconomyContract.CaptureRewardPoints, "captures")
+				commander.actions += 1
 				commander.busyUntil = now + 14 + 12 * (1 - commander.skill)
 				continue
 			end
@@ -632,6 +957,7 @@ function Round.Run(side: Side, random: any): Outcome
 				end
 				commander.points -= cost
 				commander.spent += cost
+				commander.actions += 1
 				return true
 			end
 			local repair = EconomyContract.CoreRepair
@@ -647,7 +973,7 @@ function Round.Run(side: Side, random: any): Outcome
 			end
 			if commander.weapon == "Blaster" and now > 200 and commander.points > 260 then
 				commander.weapon = "Longshot"
-				pay(80)
+				pay(WeaponContract.Get("Longshot").cost)
 				continue
 			end
 			if
@@ -657,8 +983,19 @@ function Round.Run(side: Side, random: any): Outcome
 				and commander.skill > 0.4
 			then
 				commander.pointer = true
-				pay(160)
+				pay(WeaponContract.Get("Designator").cost)
 				continue
+			end
+			if not underAttack and random:NextNumber() < PLAY.Lays then
+				local laid = 0
+				for _, owner in home.mines do
+					laid += if owner == index then 1 else 0
+				end
+				if laid < MineRules.MostEach and pay(MineRules.Cost) then
+					table.insert(home.mines, index)
+					commander.busyUntil = now + PLAY.ActionSeconds * 0.6
+					continue
+				end
 			end
 			-- Guns: what is broken first, then new ones up to a few, then better ones.
 			local mine, cheapest, cheapestCost = 0, nil :: Gun?, math.huge
@@ -830,11 +1167,15 @@ function Round.Run(side: Side, random: any): Outcome
 		end
 
 		-- Cities the computer runs ------------------------------------------------------
+		local fallen = 0
+		for _, each in cities do
+			fallen += if each.core > 0 then 0 else 1
+		end
 		for _, each in cities do
 			if each.automatic and each.core > 0 then
 				each.factory = math.clamp(1 + now // 110, 1, 3)
-				local most = ({ 3, 5, 6 })[each.factory] + CityGrowth.Room(now, pacing)
-				while each.steps < CityGrowth.Steps(now, pacing) do
+				local most = ({ 3, 5, 6 })[each.factory] + CityGrowth.Room(now, pacing, fallen)
+				while each.steps < CityGrowth.Steps(now, pacing, fallen) do
 					each.steps += 1
 					local worst: Gun? = nil
 					for _, gun in each.guns do
@@ -875,9 +1216,28 @@ function Round.Run(side: Side, random: any): Outcome
 
 		-- The kaiju's turn ----------------------------------------------------------------
 		health -= taken
+		local nth = 1
+		for _, each in cities do
+			nth += if each.core > 0 then 0 else 1
+		end
+		cost[math.min(nth, count)] += taken / whole
 		if taken > 0.5 then
 			hurtAt = now
+			if inCity and fightAt == 0 then
+				fightAt = now
+			end
 		end
+		table.remove(lately, 1)
+		table.insert(lately, taken / whole)
+		local loses = 0
+		for _, share in lately do
+			loses += share
+		end
+		worst = math.max(worst, loses)
+		local walks = where == "Way" or where == "Leaving"
+		walkStreak = if walks then walkStreak + 1 else 0
+		awayStreak = if walks or where == "Rest" then awayStreak + 1 else 0
+		walk, away = math.max(walk, walkStreak), math.max(away, awayStreak)
 		if
 			health > 0
 			and health < whole * KaijuGrowth.WindAt
@@ -891,8 +1251,8 @@ function Round.Run(side: Side, random: any): Outcome
 			health = 0
 			return finish("Commanders", now, false)
 		end
-		local away = not inCity and where ~= "Leaving"
-		local rate = KaijuRest.Rate(away, now - hurtAt, isComputer)
+		local isOut = not inCity and where ~= "Leaving"
+		local rate = KaijuRest.Rate(isOut, now - hurtAt, isComputer)
 		if isComputer and where == "Rest" then
 			health = math.max(health, math.min(whole * ceiling, health + whole * rate))
 		else
@@ -902,9 +1262,35 @@ function Round.Run(side: Side, random: any): Outcome
 		if now < delay then
 			continue
 		end
+		-- A treasure costs a player a detour, and the computer goes when it is out there anyway.
+		if now >= searchAt and not inCity then
+			searchAt = math.huge
+			if #prizes > 0 and (not isComputer or random:NextNumber() < 0.5) then
+				local prize = table.remove(prizes, pick(#prizes))
+				if prize.power then
+					treasure, mightAt = prize.power, -1
+				else
+					brood = math.min(BroodContract.MaximumEnergy, brood + BroodContract.Cost)
+				end
+				togo += 500
+			end
+		end
+		if RoundTwist.Is(RoundTwist.Meteors) and now % RoundTwist.RockPace() == 0 then
+			local rock = RoundTwist.Rock
+			if random:NextNumber() < PLAY.Rocks then
+				eat(rock.energy, false)
+			end
+			if random:NextNumber() < 0.05 then
+				taken += rock.kaijuDamage
+				health -= rock.kaijuDamage
+			end
+			if #commanders > 0 and random:NextNumber() < PLAY.Rocks then
+				credit(commanders[pick(#commanders)], rock.points, "star rocks")
+			end
+		end
 		if mightAt ~= #grown then
 			mightAt = #grown
-			might = Figures.Might(kind, grown, isComputer)
+			might = Figures.Might(kind, grown, isComputer, treasure)
 		end
 		if where == "Way" then
 			togo -= speedOut()
@@ -984,14 +1370,82 @@ function Round.Run(side: Side, random: any): Outcome
 			and (where == "Wander" or where == "Station" or where == "Core")
 			and city.core > 0
 		then
-			local time = effort
+			local free = math.max(0, 1 - held)
+			local time = effort * free
+			held = math.max(0, held - 1)
+			-- One small goal after another, for a player: both big attacks at once, and a little
+			-- energy or health (RampageService).
+			local goals = Config.Rampage.Challenge
+			if not isComputer and now >= goalAt and city.core > CORE * goals.CoreNearlyBroken then
+				goalAt = now + goals.PauseSeconds + random:NextNumber(20, 60) / (0.5 + skill)
+				ready += 1
+				local threshold = EconomyContract.EvolutionThresholds[#grown + 1]
+				if
+					threshold
+					and bonusPaid + goals.Energy <= threshold * Config.Rampage.BonusShare
+				then
+					bonusPaid += goals.Energy
+					eat(goals.Energy, false)
+				else
+					health = math.min(whole, health + whole * goals.HealShare)
+				end
+			end
+			local bursts = ready
+			ready = 0
+			-- Its feet, and whatever lies in the street.
+			if #city.mines > 0 then
+				local seen = if isComputer then 1 - 1 / MineRules.SeenOneIn else 1.1 - 0.7 * skill
+				local treads = (if where == "Wander" then PLAY.Treads else PLAY.TreadsAtWork) * seen
+				local function burst(slot: number)
+					if not MineRules.MayGoOff(mineRow, now) then
+						return
+					end
+					table.insert(mineRow, now)
+					local owner = commanders[table.remove(city.mines, slot) :: number]
+					local share = MineRules.Harm(minesSpent)
+					minesSpent += share
+					bite(share, "mines")
+					health -= whole * share * math.min(1, felt)
+					stagger(MineRules.StaggerSeconds)
+					if owner then
+						credit(owner, MineRules.PointsFor(owner.minesPaid), "mines")
+						owner.minesPaid += 1
+					end
+				end
+				for slot = #city.mines, 1, -1 do
+					local luck = random:NextNumber()
+					if luck < treads then
+						burst(slot)
+						while #city.mines > 0 and random:NextNumber() < PLAY.NextMine do
+							local before = #city.mines
+							burst(before)
+							if #city.mines == before then
+								break
+							end
+						end
+						break
+					elseif luck < treads + PLAY.Sweeps then
+						table.remove(city.mines, slot)
+					end
+				end
+				if health <= 0 then
+					health = 0
+					return finish("Commanders", now, false)
+				end
+			end
 			-- Its pack: a call whenever there is enough to pay for one.
 			if #commanders > 0 and brood >= BroodContract.Cost and now >= packCallAt then
 				brood -= BroodContract.Cost
 				packCallAt = now
 					+ BroodContract.CooldownSeconds
 					+ (if isComputer then 14 else 30 * (1 - skill))
-				local pack = Figures.Pack(kind.id, #grown, #commanders, if alone then level else 0)
+				local pack = Figures.Pack(
+					kind.id,
+					#grown,
+					#commanders,
+					if alone then level else 0,
+					hasGrown(KaijuGrowth.Leader)
+				)
 				local fire = 14
 				for _, gun in city.guns do
 					if gun.health > 0 and gun.owner >= 0 and gun.at[where][gun.tier] then
@@ -1002,8 +1456,7 @@ function Round.Run(side: Side, random: any): Outcome
 				packBites = pack.bites * 0.35
 				for _, commander in commanders do
 					if commander.city == target then
-						commander.points += pack.points * 0.7
-						commander.earned += pack.points * 0.7
+						credit(commander, pack.points * 0.7, "pack")
 					end
 				end
 			end
@@ -1026,8 +1479,20 @@ function Round.Run(side: Side, random: any): Outcome
 				end
 				-- Reaching one takes longer than breaking it.
 				local breaks = gun.health / math.max(1, might.turret * time)
-				if random:NextNumber() < fights * gunShare / (breaks + PLAY.WalkToGun) then
+				if random:NextNumber() < fights * gunShare * free / (breaks + PLAY.WalkToGun) then
 					gun.health = 0
+				elseif bursts > 0 and where == "Wander" then
+					gun.health -= might.burstTurret * effort * PLAY.Readied * bursts
+				end
+				-- What falls on it (TimberRules), and what goes off beside it (KaijuGrowth.Blast).
+				if where == "Wander" then
+					local falls = 0.45 * time * PLAY.Crushes
+					if random:NextNumber() < falls * city.tall then
+						gun.health -= TimberRules.Harm.gun
+					end
+					if hasGrown(KaijuGrowth.Chain) and random:NextNumber() < falls * 2 then
+						gun.health -= KaijuGrowth.Blast.turretDamage
+					end
 				end
 				if gun.health <= 0 then
 					gun.health = 0
@@ -1040,7 +1505,7 @@ function Round.Run(side: Side, random: any): Outcome
 				local breaks = unit.health / math.max(1, might.vehicle * time)
 				if
 					random:NextNumber()
-					< fights * (1 - gunShare) / (breaks + PLAY.WalkToGun * 1.6)
+					< fights * (1 - gunShare) * free / (breaks + PLAY.WalkToGun * 1.6)
 				then
 					table.remove(city.units, slot)
 					eat(EconomyContract.BioEnergyReward.VehicleDestroyed, true)
@@ -1049,9 +1514,17 @@ function Round.Run(side: Side, random: any): Outcome
 			-- And the rest goes on the city.
 			local blow = might.plain * damageShare + might.other * otherShare
 			local onto = blow * time * (1 - fights)
+				+ (
+					if where == "Wander"
+						then 0
+						else might.burst * otherShare * effort * PLAY.Readied * bursts
+				)
 			if where == "Wander" then
 				eat(PLAY.CityBite * time * 1.3, false)
-				city.standing = math.max(0, city.standing - 0.45 * time)
+				city.standing = math.max(
+					0,
+					city.standing - 0.45 * time * (if hasGrown(KaijuGrowth.Chain) then 2 else 1)
+				)
 				if hasGrown(KaijuGrowth.Eater) then
 					health = math.min(whole, health + whole * KaijuGrowth.EaterShare * 0.45 * time)
 				end
@@ -1061,7 +1534,9 @@ function Round.Run(side: Side, random: any): Outcome
 				end
 			elseif where == "Station" and now >= placeUntil then
 				city.station -= onto
+				city.stationFor += 1
 				if city.station <= 0 then
+					table.insert(stations, city.stationFor)
 					city.station = 0
 					health =
 						math.min(whole, health + whole * Config.Round.KaijuPowerStationHealFraction)
@@ -1070,10 +1545,21 @@ function Round.Run(side: Side, random: any): Outcome
 					placeUntil = now + city.apart / pace
 				end
 			elseif where == "Core" and now >= placeUntil then
+				if city.core > CORE * HeartRules.Share then
+					city.coreFor += 1
+					if city.core - onto <= CORE * HeartRules.Share then
+						table.insert(cores, city.coreFor)
+					end
+				end
 				city.core -= onto
 				if hasPerk("AegisShield") and now >= city.aegisAt then
 					city.aegisAt = now + 25
 					city.core = math.min(CORE, city.core + CoreShield.Mend(CORE, 0.15, damageShare))
+				end
+				-- Torn out by the heart (HeartRules), if it thinks of it.
+				if city.heart and city.core > 0 and city.core <= CORE * HeartRules.Share then
+					city.core = 0
+					eat(HeartRules.Energy, true)
 				end
 				if city.core <= 0 then
 					city.core = 0
@@ -1105,27 +1591,41 @@ function Round.Run(side: Side, random: any): Outcome
 			if where ~= "Way" and not nearlyDone then
 				-- The computer's runs from a fight it is losing (RetreatRules), and is shot at
 				-- by whoever goes after it.
-				local line = flight.Line + flight.Haste / 2 - (if runs > 0 then flight.Wiser else 0)
+				local line = flight.Line
+					+ flight.Haste / 2
+					- (if flights > 0 then flight.Wiser else 0)
 				if
 					isComputer
 					and #grown > 0
-					and runs < flight.Most
+					and flights < flight.Most
 					and health <= whole * line
 					and health > whole * flight.TooLate
 					and limit - now >= flight.LastSeconds
 					and now - ranAt >= flight.AgainSeconds + flight.BackBy
 					and taken / whole > onto / (CORE + STATION)
 				then
-					runs += 1
+					flights += 1
 					ranAt = now
 					leftFrom = where
 					where, togo = "Leaving", flight.Ideal * 0.6
 					retreats += 1
-					local best = 0
+					local hunter = commanders[1]
 					for _, commander in commanders do
-						best = math.max(best, commander.skill)
+						if commander.skill > hunter.skill then
+							hunter = commander
+						end
 					end
-					local shot = PLAY.Chase * best * random:NextNumber(0, 2)
+					local shot = PLAY.Chase * hunter.skill * random:NextNumber(0, 2)
+					-- Hits on it pay double for as long as it runs (RetreatRules.IsPrey).
+					credit(
+						hunter,
+						whole
+							* shot
+							* EconomyContract.DamagePointMultiplier
+							* EconomyContract.YoungKaijuPoints
+							* RoundTwist.HitTimes(),
+						"the chase"
+					)
 					health -= whole * math.min(shot, health / whole - 0.02)
 					ceiling =
 						math.max(flight.CeilingLeast, flight.Ceiling - shot * flight.ChasedCost)

@@ -16,6 +16,7 @@ local EconomyContract = load("EconomyContract")
 local KaijuGrowth = load("KaijuGrowth")
 local LiftRules = load("LiftRules")
 local MoonRules = load("MoonRules")
+local RoundTwist = load("RoundTwist")
 local TreasureRules = load("TreasureRules")
 local TurretDefinitions = load("TurretDefinitions")
 local UnitContract = load("UnitContract")
@@ -167,17 +168,23 @@ export type Might = {
 	-- the two differently (CoreShield).
 	plain: number,
 	other: number,
+	-- With its fists and nothing else, all the time.
+	fists: number,
 	-- On a gun, and on a vehicle, in front of it.
 	turret: number,
 	vehicle: number,
+	-- What it gets out of having both its big attacks ready at once, one more time.
+	burst: number,
+	burstTurret: number,
 }
 
 local function has(grown: { string }, id: string): boolean
-	return table.find(grown, id) ~= nil
+	return table.find(grown, id) ~= nil or RoundTwist.Gives(id)
 end
 
--- Somebody who never misses, never waits and does nothing else. `grown` is what it evolved.
-function Figures.Might(kind: any, grown: { string }, isComputer: boolean): Might
+-- Somebody who never misses, never waits and does nothing else. `grown` is what it evolved
+-- and `treasure` what it found (TreasureRules).
+function Figures.Might(kind: any, grown: { string }, isComputer: boolean, treasure: string?): Might
 	local combat, ai = Config.Combat, Config.AiKaiju
 	local smash = kind.smash * (if has(grown, KaijuGrowth.Smash) then 1.35 else 1)
 	local focus = if has(grown, KaijuGrowth.Power) then 1.3 else 1
@@ -192,21 +199,27 @@ function Figures.Might(kind: any, grown: { string }, isComputer: boolean): Might
 	local vehicles = combat.BasicAttackHumanDamage * (2 + finish.Times) / row * twice
 
 	local busy, other, otherTurret, otherVehicle = 0, 0, 0, 0
+	local burst, burstTurret = 0, 0
+	local star = if treasure == "StarHeart" then TreasureRules.StarHeartTimes else 1
 	local volley = VolleyRules.Of(kind.special)
 	if volley then
 		local shots = VolleyRules.Count(volley, focus > 1)
 		local every = if isComputer then ai.BeamCooldownSeconds else volley.cooldown
 		busy += VolleyRules.Seconds(volley, shots) / every
-		other += shots * volley.load.damage * focus * (smash / kind.smash) / every
-		otherTurret += shots * volley.load.turretDamage * focus / every
+		burst += shots * volley.load.damage * focus * star * (smash / kind.smash)
+		burstTurret += shots * volley.load.turretDamage * focus * star
+		other += burst / every
+		otherTurret += burstTurret / every
 		otherVehicle += shots * volley.load.vehicleDamage * focus * twice / every
 	else
 		local seconds = if isComputer then ai.BeamSeconds else combat.BeamDurationSeconds
 		local every = if isComputer then ai.BeamCooldownSeconds else combat.BeamCooldownSeconds
 		local samples = seconds / combat.BeamSampleIntervalSeconds
 		busy += (seconds + combat.BeamWindupSeconds) / every
-		other += samples * combat.BeamDamage * focus / every
-		otherTurret += samples * combat.BeamTurretDamage * focus / every
+		burst += samples * combat.BeamDamage * focus * star
+		burstTurret += samples * combat.BeamTurretDamage * focus * star
+		other += burst / every
+		otherTurret += burstTurret / every
 		otherVehicle += samples * combat.BeamVehicleDamage * focus * twice / every
 	end
 	local power = ({
@@ -241,6 +254,8 @@ function Figures.Might(kind: any, grown: { string }, isComputer: boolean): Might
 	} :: any)[kind.power]
 	local every = if isComputer then ai.QuakeCooldownSeconds else power[4]
 	busy += power[5] / every
+	burst += power[1] * (smash / kind.smash)
+	burstTurret += power[2]
 	other += power[1] * (smash / kind.smash) / every
 	otherTurret += power[2] / every
 	otherVehicle += power[3] * twice / every
@@ -252,17 +267,31 @@ function Figures.Might(kind: any, grown: { string }, isComputer: boolean): Might
 		otherVehicle += MoonRules.Landing.vehicleDamage * twice / wait
 	end
 	-- There is a car in reach about every other time.
+	local isGiant = RoundTwist.Is(RoundTwist.GiantCars)
 	local carEvery = (
-		if isComputer then CarryRules.AiCooldownSeconds else CarryRules.CooldownSeconds
+		if isComputer
+			then CarryRules.AiCooldownSeconds * (if isGiant then RoundTwist.GiantCarWait else 1)
+			else CarryRules.CooldownSeconds
 	) * 2
+	local cars = (if isGiant then RoundTwist.GiantCar.damage else 1)
+		* (if has(grown, KaijuGrowth.Arm) then KaijuGrowth.StrongArm.damage else 1)
 	busy += 1.2 / carEvery
-	other += CarryRules.Damage / carEvery
-	otherTurret += CarryRules.TurretDamage / carEvery
-	otherVehicle += CarryRules.VehicleDamage * twice / carEvery
+	other += CarryRules.Damage * cars / carEvery
+	otherTurret += CarryRules.TurretDamage * cars / carEvery
+	otherVehicle += CarryRules.VehicleDamage * cars * twice / carEvery
 	local free = math.max(0.15, 1 - busy)
+	if treasure == "FireFists" then
+		local blast = KaijuGrowth.Blast
+		other += blast.damage * free / TreasureRules.FireFistSeconds
+		otherTurret += blast.turretDamage * free / TreasureRules.FireFistSeconds
+		otherVehicle += blast.vehicleDamage * free / TreasureRules.FireFistSeconds
+	end
 	return {
 		plain = plain * free,
+		fists = plain,
 		other = other,
+		burst = burst,
+		burstTurret = burstTurret,
 		turret = turret * free + otherTurret,
 		vehicle = vehicles * free + otherVehicle,
 	}
@@ -276,16 +305,22 @@ end
 
 -- What one call of its young is: how much they can take, what they do to a gun each second
 -- between them, and what they pay.
-function Figures.Pack(kaijuId: string, level: number, commanders: number, solo: number): any
+function Figures.Pack(
+	kaijuId: string,
+	level: number,
+	commanders: number,
+	solo: number,
+	leads: boolean?
+): any
 	local toughness, might = BroodContract.Strength(commanders, level, solo)
 	local health, bites, points = 0, 0, 0
-	for _, mob in BroodContract.Pack(kaijuId, level) do
+	for _, mob in BroodContract.Pack(kaijuId, level, leads) do
 		health += mob.health * toughness
 		-- One that goes off does it once; count it over ten seconds.
 		bites += mob.bite.turret * might / (if mob.blastRadius then 10 else mob.biteSeconds)
 		points += mob.points
 	end
-	return { health = health, bites = bites, points = points }
+	return { health = health, bites = bites, points = points * RoundTwist.PackPointTimes() }
 end
 
 return table.freeze(Figures)

@@ -8,6 +8,7 @@
 local load = require("./shared")
 
 local WorldPlan = load("WorldPlan")
+local TimberRules = load("TimberRules")
 local TurretDefinitions = load("TurretDefinitions")
 local World = {}
 
@@ -25,6 +26,8 @@ export type City = {
 	reachCore: { number },
 	reachStation: { number },
 	coreToStation: number,
+	-- Of its buildings, the share that falls over like a tree (TimberRules).
+	tall: number,
 }
 export type Region = {
 	id: string,
@@ -77,10 +80,12 @@ function World.Read(): { [string]: Region }
 					end
 				end
 			end
+			local tall = 0
 			local count, energy, byHealth = 0, 0, {} :: { [number]: number }
 			for _, building in plan.buildings do
 				if building.cityId == city.cityId then
 					count += 1
+					tall += if TimberRules.IsTall(building.size) then 1 else 0
 					energy += building.energy
 					byHealth[building.health] = (byHealth[building.health] or 0) + 1
 				end
@@ -97,6 +102,7 @@ function World.Read(): { [string]: Region }
 				reachCore = reachCore,
 				reachStation = reachStation,
 				coreToStation = flat(city.corePosition, city.power.Position),
+				tall = tall / math.max(1, count),
 			})
 		end
 		local energies, sizes = {} :: { number }, {} :: { number }
