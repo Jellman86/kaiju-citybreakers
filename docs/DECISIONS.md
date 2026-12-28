@@ -1265,3 +1265,11 @@ The four kaiju came closer together. Between the best and the worst, against fou
 
 - **Guess in the lab:** a kaiju that walks about in a dark city comes near a gun that has not seen it once in twenty-five seconds.
 - **Hypothesis:** a kaiju takes another way in at night. Measure: guns broken before the first blow on a power station, at night and by day. If it is the same, nobody notices the dark.
+
+## 2026-12-28 — Mines after the eighth
+
+- **Found:** a round's mines may cost the kaiju `20%` of its health, which is eight of them. The ninth still paid its owner up to `60` points and held the kaiju up for `1.3` seconds, three in every eight.
+- **Decision** (`MineRules.Bites`): from then on a mine does no harm, pays nothing and trips the kaiju for `0.5` seconds. It still stops one of its young. Its owner reads YOUR MINE TRIPPED IT! IT IS USED TO THEM NOW.
+- **Why not nothing at all:** they are still `40` points, and a trap that somebody has paid for has to do something. A trip buys a moment to get away, and nobody can live off it.
+- **In the lab** (800 rounds each, one to four average commanders) it moves who wins by no more than 3 points, which is within the noise.
+- **Hypothesis:** few rounds get that far. Measure: rounds with more than eight mines gone off. If it is one in four, the cap is too low for two or more commanders.

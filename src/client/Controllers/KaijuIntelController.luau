@@ -940,7 +940,13 @@ end
 
 -- One of this player's own has caught it, wherever they are looking.
 function KaijuIntelController:MineWorked(points: number)
-	self:_say(`YOUR MINE GOT IT! +{points * RoundTwist.PointTimes()}`, GOLD, RANK.Teammate)
+	self:_say(
+		if points > 0
+			then `YOUR MINE GOT IT! +{points * RoundTwist.PointTimes()}`
+			else "YOUR MINE TRIPPED IT! IT IS USED TO THEM NOW",
+		GOLD,
+		RANK.Teammate
+	)
 	Sfx.Play("Capture")
 end
 

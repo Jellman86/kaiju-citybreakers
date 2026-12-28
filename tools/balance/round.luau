@@ -1625,9 +1625,9 @@ function Round.Run(side: Side, random: any): Outcome
 					minesSpent += share
 					bite(share, "mines")
 					health -= whole * share * math.min(1, felt) * LastMinute.HitTimes()
-					stagger(MineRules.StaggerSeconds)
-					if owner then
-						credit(owner, MineRules.PointsFor(owner.minesPaid), "mines")
+					stagger(MineRules.StaggerFor(share))
+					if owner and MineRules.Bites(share) then
+						credit(owner, MineRules.PointsFor(owner.minesPaid, share), "mines")
 						owner.minesPaid += 1
 					end
 				end

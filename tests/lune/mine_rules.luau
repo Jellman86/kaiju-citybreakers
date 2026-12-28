@@ -94,13 +94,29 @@ test("a round's mines cannot beat a kaiju by themselves", function()
 	assert(Mine.Harm(0) == Mine.Share)
 end)
 
+test("once they have cost it all they may, they trip it and pay nothing", function()
+	local spent, went = 0, 0
+	while Mine.Bites(Mine.Harm(spent)) do
+		local harm = Mine.Harm(spent)
+		assert(Mine.PointsFor(went, harm) > 0 and Mine.StaggerFor(harm) == Mine.StaggerSeconds)
+		spent += harm
+		went += 1
+	end
+	assert(went == math.round(Mine.RoundShare / Mine.Share), `{went}`)
+	local harm = Mine.Harm(spent)
+	assert(Mine.PointsFor(0, harm) == 0, "no pay, not even for somebody's first")
+	assert(Mine.StaggerFor(harm) > 0 and Mine.StaggerFor(harm) < Mine.StaggerSeconds / 2)
+	-- As many as may go off hold it up for less than a quarter of the time.
+	assert(Mine.StaggerFor(harm) * Mine.MostInARow < Mine.RowSeconds / 4)
+end)
+
 test("laying them for the points alone does not pay", function()
 	local balance = 0
 	for index = 0, 29 do
-		balance += Mine.PointsFor(index) - Mine.Cost
+		balance += Mine.PointsFor(index, Mine.Share) - Mine.Cost
 	end
 	assert(balance < 0, `{balance}`)
-	assert(Mine.PointsFor(0) > Mine.Cost, "the first is worth laying")
+	assert(Mine.PointsFor(0, Mine.Share) > Mine.Cost, "the first is worth laying")
 end)
 
 test("the computer's kaiju gets past the ones it sees", function()

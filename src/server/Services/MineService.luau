@@ -236,12 +236,12 @@ function MineService:_goesOff(mine: Mine, now: number, body: Model?, feet: Vecto
 		and MineRules.IsOn(mine.at, feet, scale, MineRules.BlastShare)
 	local owner = mine.owner
 	local paid = if owner then self._paid[owner] or 0 else 0
-	local points = MineRules.PointsFor(paid)
+	local share = MineRules.Harm(self._spent)
+	local points = MineRules.PointsFor(paid, share)
 	self:_burst(mine, if isCaught then points else nil)
 	if not isCaught or not humanoid then
 		return
 	end
-	local share = MineRules.Harm(self._spent)
 	self._spent += share
 	local damage = humanoid.MaxHealth
 		* share
@@ -249,11 +249,13 @@ function MineService:_goesOff(mine: Mine, now: number, body: Model?, feet: Vecto
 	if damage > 0 then
 		damage = LastBlow.Strike(humanoid, damage, "Mine", owner)
 	end
-	self._callbacks.stagger(MineRules.StaggerSeconds)
-	if owner then
+	self._callbacks.stagger(MineRules.StaggerFor(share))
+	if owner and points > 0 then
 		self._paid[owner] = paid + 1
 	end
-	self._callbacks.onHurt(owner, damage, points)
+	if damage > 0 then
+		self._callbacks.onHurt(owner, damage, points)
+	end
 	-- And whatever lies beside it, one after the other.
 	for _, other in self._mines do
 		if
