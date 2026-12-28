@@ -6,7 +6,7 @@
 > - Translations go one language to a call. Five at once all came back with error code 0, the rate limit.
 > - Home-page pictures are uploaded first and then switched on as a set with `personalization/create`, which starts their statistics afresh.
 
-> **For version 38** the texts are in [listing-v38.json](../assets/store/listing-v38.json): the same as for 37 but for the second line, which is about flying, and new update notes. Not applied yet.
+> **For version 38** the texts are in [listing-v38.json](../assets/store/listing-v38.json): the same as for 37 but for the second line, which is about flying, and new update notes. The icon is new as well, and there is a video. Not applied yet.
 
 > **For version 37** the texts to use are in [listing-v37.json](../assets/store/listing-v37.json), in all eleven languages, and the plan round them is in [MARKETING.md](MARKETING.md). What follows is how the version 36 listing was made.
 
@@ -87,6 +87,11 @@ Roblox defines **Survival** as *"Games where the objective is for players to sur
 ---
 
 ## Icon and thumbnails review
+
+### What version 38 changes
+
+- **Icon:** `icon.png` is drawn now: Maelgrim over a street at night, a bus in its jaws, two jets. The scripts are in [assets/blender/icon](../assets/blender/icon/README.md). The bus is empty, nobody is hurt and no gun points at anybody.
+- **Video:** 24 seconds of the running game with its own sound: a tower falls, the beam, the dome bursts and floods, a jet on the island and one on The Moon. No voice, no claims, nobody's name in the picture. It is not in the repository. **Only the owner can upload it**, once version 38 is live, as it shows what is new there: [creations](https://create.roblox.com/dashboard/creations) → Kaiju Citybreakers → Configurations → Places → the start place → Videos. Three uploads a month, and refused ones count. PlayStation and Xbox do not show it.
 
 ### The set for version 37
 

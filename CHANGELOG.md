@@ -32,6 +32,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **Other players' planes no longer jump back and forth.**
 - **The computer's kaiju no longer gets stuck on bridges.**
 - **Getting out of a vehicle or a plane that is stuck in something** no longer keeps the driver there.
+- **A shot-down plane or helicopter that hits a building** bursts there, slides off and falls on to the street. It used to stay stuck to the wall in mid-air.
+- **Holes in a wall stay on the wall.** Near a corner half of one used to hang in the air beside it.
+- **The lines E: TAKE THIS GUN no longer get in the way** while a gun is being placed.
+
+### Faster in version 38
+
+- **Lighter shadows.** A building draws the shadow of its core and not of every wall panel, and cars, trees and coral only cast one when they are near. Measured before the change, shadows were two fifths of all the work for the graphics.
+- **No more hitches when a city changes size.** Scenery that goes is taken away a little at a time, for at most a thousandth of a second in each picture, not thousands of trees at once.
+- **Detail gives way sooner and comes back calmly.** Under 55 pictures a second the game now draws a little less; it did nothing until it was below 38. Shadows go last, and come back if that did not help.
 
 ### Added
 

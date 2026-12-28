@@ -2,13 +2,22 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — What makes the game slow, measured on a PC
+
+- **Who and how:** one agent on a Windows PC (RTX 4070), Studio with the PlayStation 5 preset at 1080p and graphics level 21, commit `ffede90`, standing still at fixed places and in a fight. **These are not numbers from a PlayStation**; they show what costs most, not how fast it runs there.
+- **Shadows cost most.** Without them the graphics work fell by 40 to 45% on Storm Island (`5.60` to `3.07` ms from 150 studs up), by 31% in The Deep and 32% on The Moon. In an island street `1.41` million triangles cast one: wall panels `570,000`, 281 cars `320,000`, roof edges `175,000`, trees `100,000`.
+- **The hitches** came from more than 2,000 trees removed in one picture; the worst took `39` ms.
+- **The old quality control slept** between 38 and 54 pictures a second.
+- **Not the problem:** our own scripts, `3.3` ms a picture for the player and `0.66` ms on the server in a fight.
+- **What was done:** shadows only from cores and house roofs, near cars and trees; scenery removed for at most 1 ms a picture; `QualityRules`, with its own tests. On paper `1,383,000` shadow triangles become `377,000`. **Not measured again since.**
+
 ## 2026-12-28 — The first person plays version 37
 
 - **Who and how:** one adult, on a PlayStation 5, the published version 37 (commit `851df57`), a few rounds over an afternoon. **n = 1**, and it is the owner. Nothing was measured; this is what they said.
 - **Good:** the fighter jets "seemed good".
 - **Not good:** it is "pretty slow". Other planes flew "back and forward a little bit". After a game the next one began by itself. The first game did not ask for a map. Starting in a tank. The computer's kaiju got stuck on the island's bridges. In one against one the kaiju arrives "pretty quickly". Thousands of points buy so many guns that the kaiju always loses. On The Moon the island's cities stood on the horizon. The game's icon "looks a bit naff".
 - **Asked for:** time to get the city ready, signs to the factory, the airbase and the nest, higher ceilings for planes and helicopters, a computer to fill the empty places.
-- **What was done:** all of it is in version 38, in [DECISIONS.md](DECISIONS.md), except that how slow it is still has no numbers from the console.
+- **What was done:** all of it is in version 38, in [DECISIONS.md](DECISIONS.md), except that how slow it is still has no numbers from the console. What costs most was measured on a PC (above).
 
 ## 2026-12-28 — Version 37 is published
 
