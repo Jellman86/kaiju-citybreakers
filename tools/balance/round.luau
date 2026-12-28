@@ -1049,7 +1049,7 @@ function Round.Run(side: Side, random: any): Outcome
 					< PLAY.Downed * (if isComputer then 0.7 else 0.6 + 0.8 * skill)
 				then
 					commander.downs += 1
-					commander.backAt = now + RespawnRules.Wait(commander.downs)
+					commander.backAt = now + RespawnRules.Wait(commander.downs, #commanders)
 					commander.climbsUntil = 0
 					if RoundTwist.Is(RoundTwist.MegaFling) then
 						earn(RoundTwist.FlightPay(random:NextInteger(40, 160)), "flights")
