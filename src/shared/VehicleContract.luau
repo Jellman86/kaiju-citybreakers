@@ -41,6 +41,8 @@ VehicleContract.Attribute = table.freeze({
 	Duty = "VehicleDuty",
 	-- Server time until which it is stunned.
 	StunnedUntil = "StunnedUntil",
+	-- Server time at which it was where it is, for what goes so fast that it matters.
+	At = "VehicleAt",
 })
 
 VehicleContract.Duty = table.freeze({

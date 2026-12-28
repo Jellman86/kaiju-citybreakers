@@ -1,7 +1,7 @@
 --!strict
 
 -- The server's updates reach a client only 20-30 times a second. This draws other
--- people's vehicles slightly in the past, blended between the last two updates, so
+-- people's vehicles slightly in the past (Playback), blended between two updates, so
 -- they glide at the client's own frame rate; the one this player drives is moved
 -- here and now by PilotedVehicle. It also adds the parts nobody else needs to know
 -- about: rotors and wheels turning, guns following their target, leaning into turns
@@ -19,6 +19,7 @@ local InView = require(script.Parent.Parent.InView)
 local JetVisual = require(script.Parent.Parent.Effects.JetVisual)
 local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
+local Playback = require(ReplicatedStorage.Shared.Playback)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local ThrusterPuffs = require(script.Parent.Parent.Effects.ThrusterPuffs)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
@@ -28,13 +29,12 @@ local VehicleCrash = require(script.Parent.Parent.Effects.VehicleCrash)
 local VehicleDrive = require(ReplicatedStorage.Shared.VehicleDrive)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
--- How far in the past the others are drawn: long enough to have the next update in
--- hand, which on a slow device or a poor connection takes longer.
-local MIN_DELAY_SECONDS = 0.1
-local MAX_DELAY_SECONDS = 0.35
-local DELAY_IN_UPDATES = 2.4
--- No news for this long means it was standing still.
+-- No news for this long means it was standing still, and that it set off so long before
+-- there was some.
 local PARKED_SECONDS = 0.3
+local SET_OFF_SECONDS = 0.05
+-- Enough of what the server said to go back as far as Playback ever does.
+local MOST_SNAPSHOTS = 30
 local WHEEL_RADIUS = 1.75
 local MAX_WHEEL_STEER = math.rad(30)
 local TELEPORT_DISTANCE = 60
@@ -44,7 +44,9 @@ local SETTLE_SECONDS = 0.6
 local STILL_SECONDS = 3
 local ROTOR_SPEED = 26
 local DRAW_DISTANCE = 1400
--- Past these, one is redrawn every second frame, and then every third.
+-- A jet is fast enough to be seen to stutter from the other end of the island.
+local JET_DRAW_DISTANCE = 4000
+-- Past these, one on the ground is redrawn every second frame, and then every third.
 local HALF_DISTANCE = 380
 local SPARSE_DISTANCE = 800
 -- Out of the picture, every third as well: nearer than this its shadow may still be in it.
@@ -87,6 +89,7 @@ local ENGINE_IDLE_SECONDS = 1.5
 -- What a part of a vehicle does besides going along with it.
 local FIXED, SCREW, SIDE_ROTOR, ROTOR, WHEEL, STEERING, TURRET, BARREL = 0, 1, 2, 3, 4, 5, 6, 7
 
+-- `at` is when it was there: by the server's clock if that says so, or else when it was heard.
 type Snapshot = { at: number, frame: CFrame }
 type Entry = {
 	model: Model,
@@ -111,12 +114,13 @@ type Entry = {
 	turretIndex: number?,
 	barrelIndex: number?,
 	aim: Vector3?,
-	-- Typical time between two updates of it.
-	gap: number,
 	flies: boolean,
 	-- Drawn as the server flies it: its lean is part of its flying (AirWing).
 	jet: JetVisual.Jet?,
 	snapshots: { Snapshot },
+	clock: Playback.Clock,
+	-- Where the server has put it without having said when.
+	untimed: CFrame?,
 	rootIndex: number,
 	drawn: CFrame,
 	pitch: number,
@@ -153,6 +157,11 @@ local rotorAngle = 0
 local frameCount = 0
 local turns = 0
 
+-- When it was where it is, by the server's clock.
+local function stampOf(model: Model): number?
+	return tonumber(model:GetAttribute(VehicleContract.Attribute.At))
+end
+
 local function build(model: Model): Entry?
 	local root = model.PrimaryPart
 	if not root then
@@ -160,6 +169,8 @@ local function build(model: Model): Entry?
 	end
 	local archetype = model:GetAttribute(VehicleContract.Attribute.Archetype)
 	turns += 1
+	local now = os.clock()
+	local stamp = stampOf(model) or now
 	local entry: Entry = {
 		model = model,
 		root = root,
@@ -177,12 +188,13 @@ local function build(model: Model): Entry?
 		turretIndex = nil,
 		barrelIndex = nil,
 		aim = nil,
-		gap = 0.05,
 		flies = VehicleContract.Flies(archetype),
 		jet = if archetype == VehicleContract.Archetype.Jet
 			then JetVisual.New(model, root)
 			else nil,
-		snapshots = { { at = os.clock(), frame = root.CFrame } },
+		snapshots = { { at = stamp, frame = root.CFrame } },
+		clock = Playback.New(stamp, now),
+		untimed = nil,
 		rootIndex = 0,
 		drawn = root.CFrame,
 		pitch = 0,
@@ -190,7 +202,7 @@ local function build(model: Model): Entry?
 		slopePitch = 0,
 		slopeBank = 0,
 		probedAt = nil,
-		lastChangeAt = os.clock(),
+		lastChangeAt = now,
 		flow = Vector3.zero,
 		jets = ThrusterPuffs.Find(root),
 		push = Vector3.zero,
@@ -243,28 +255,47 @@ end
 -- Anything that is not where this controller last put it was moved by the server.
 local function readServer(entry: Entry, now: number)
 	local root = entry.root.CFrame
+	local heard = if root ~= entry.written then root else entry.untimed
+	if not heard then
+		return
+	end
 	local snapshots = entry.snapshots
-	if root ~= entry.written then
-		local newest = snapshots[#snapshots]
-		local furthest = if entry.jet then JET_TELEPORT_DISTANCE else TELEPORT_DISTANCE
-		if (root.Position - newest.frame.Position).Magnitude > furthest then
-			table.clear(snapshots)
-			entry.drawn = root
-		elseif now - newest.at > PARKED_SECONDS then
-			-- It was parked. Start the blend from now, not from when it stopped.
-			table.insert(snapshots, { at = now - entry.gap, frame = newest.frame })
-		else
-			entry.gap += (now - newest.at - entry.gap) * 0.1
-		end
-		table.insert(snapshots, { at = now, frame = root })
-		entry.lastChangeAt = now
-		while #snapshots > 12 do
-			table.remove(snapshots, 1)
-		end
+	local newest = snapshots[#snapshots]
+	local stamp = stampOf(entry.model) or now
+	if stamp <= newest.at then
+		-- The time comes by itself, and may be a frame later.
+		entry.untimed = heard
+		return
+	end
+	entry.untimed = nil
+	local furthest = if entry.jet then JET_TELEPORT_DISTANCE else TELEPORT_DISTANCE
+	if (heard.Position - newest.frame.Position).Magnitude > furthest then
+		table.clear(snapshots)
+		entry.drawn = heard
+		entry.clock = Playback.New(stamp, now)
+	elseif stamp - newest.at > PARKED_SECONDS then
+		-- It was parked. Start the blend from now, not from when it stopped.
+		table.insert(snapshots, { at = stamp - SET_OFF_SECONDS, frame = newest.frame })
+		Playback.Rest(entry.clock, stamp)
+	else
+		Playback.Hear(entry.clock, stamp, now)
+	end
+	table.insert(snapshots, { at = stamp, frame = heard })
+	entry.lastChangeAt = now
+	while #snapshots > MOST_SNAPSHOTS do
+		table.remove(snapshots, 1)
 	end
 end
 
-local function sample(snapshots: { Snapshot }, at: number): CFrame
+local function sample(entry: Entry, at: number): CFrame
+	local snapshots = entry.snapshots
+	local newest, previous = snapshots[#snapshots], snapshots[#snapshots - 1]
+	if at > newest.at and previous and entry.jet and stampOf(entry.model) then
+		-- The news is late, but what flies does not stop for that.
+		local way = (newest.frame.Position - previous.frame.Position)
+			/ math.max(newest.at - previous.at, 1 / 240)
+		return newest.frame + way * math.min(at - newest.at, Playback.Ahead)
+	end
 	for index = #snapshots, 2, -1 do
 		local before = snapshots[index - 1]
 		if before.at <= at then
@@ -525,8 +556,8 @@ local function draw(entry: Entry, dt: number, now: number)
 	if not entry.flies and not entry.turretIndex and now - entry.lastChangeAt > SETTLE_SECONDS then
 		return
 	end
-	local delay = math.clamp(entry.gap * DELAY_IN_UPDATES, MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
-	local level = driven or sample(entry.snapshots, now - delay)
+	local at = Playback.At(entry.clock, now, dt)
+	local level = driven or sample(entry, at)
 	local frame
 	if carried then
 		level = level:Lerp(carried, share)
@@ -767,7 +798,10 @@ local function list(eye: Vector3)
 			continue
 		end
 		local body = model.PrimaryPart
-		if not body or (body.Position - eye).Magnitude > DRAW_DISTANCE then
+		local isJet = model:GetAttribute(VehicleContract.Attribute.Archetype)
+			== VehicleContract.Archetype.Jet
+		local furthest = if isJet then JET_DRAW_DISTANCE else DRAW_DISTANCE
+		if not body or (body.Position - eye).Magnitude > furthest then
 			-- Too far to see it judder. Take the server's word for it.
 			entries[model] = nil
 			continue
@@ -818,8 +852,13 @@ function VehicleMotionController.Start()
 	end)
 
 	-- Before the camera, so the view follows where the vehicle is drawn.
+	local now = os.clock()
 	RunService:BindToRenderStep("VehicleMotion", Enum.RenderPriority.Camera.Value - 5, function(dt)
-		local now = os.clock()
+		-- Frames are shown evenly even when this is reached sooner in one than in the next, and
+		-- by the clock alone whatever is fast would shiver by the difference.
+		local clock = os.clock()
+		now += dt
+		now += if math.abs(clock - now) > 0.25 then clock - now else (clock - now) * 0.08
 		frameCount += 1
 		rotorAngle = (rotorAngle + dt * ROTOR_SPEED) % (math.pi * 2)
 		local camera = Workspace.CurrentCamera
@@ -845,16 +884,19 @@ function VehicleMotionController.Start()
 			entry.wait += dt
 			local offset = entry.root.Position - eye
 			local distance = offset.Magnitude
-			local every = if distance > SPARSE_DISTANCE
+			local isJet = entry.jet ~= nil
+			local every = if (distance > SPARSE_DISTANCE and not isJet)
 					or (
 						distance > UNSEEN_DISTANCE
 						and not PilotedVehicle.Is(entry.model)
 						and not InView.Sees(view, offset, REACH)
 					)
 				then 3
-				elseif distance > HALF_DISTANCE then 2
+				elseif distance > HALF_DISTANCE and not isJet then 2
 				else 1
-			if (frameCount + entry.turn) % every == 0 then
+			-- Where the server has just put it is ahead of where it is shown, so it must not be
+			-- left there for a frame: it would jump on and back.
+			if (frameCount + entry.turn) % every == 0 or entry.root.CFrame ~= entry.written then
 				draw(entry, math.max(entry.wait, 1 / 240), now)
 				entry.wait = 0
 				table.insert(drawn, entry)

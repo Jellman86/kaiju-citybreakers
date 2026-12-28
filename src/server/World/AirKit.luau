@@ -4,12 +4,20 @@
 -- in The Deep a submarine that flies through water, and a ship with four engines on the moon.
 -- How they move is AirbaseService's business.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
+local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 
 local AirKit = {}
+
+-- Everything that flies is moved with this: its place, and when it was there.
+function AirKit.Put(model: Model, frame: CFrame)
+	model:SetAttribute(VehicleContract.Attribute.At, Workspace:GetServerTimeNow())
+	model:PivotTo(frame)
+end
 
 type Look = { prop: string, light: Color3, screw: CFrame? }
 local LOOKS: { [AirWing.Kind]: Look } = {
