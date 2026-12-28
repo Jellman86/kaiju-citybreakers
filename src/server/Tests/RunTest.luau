@@ -4,6 +4,7 @@
 -- without playing a whole run first. From the command bar of the server, while it runs:
 --   local run = game.ServerStorage.RunTest
 --   run:Invoke("done", 3)               -- three rounds are behind us: the next is THE BIG ONE
+--                                          (with two here, one has won two of them and the other one)
 --   run:Invoke("twists", "night,boom")  -- every round has these; "" for none, nil to stop
 --   run:Invoke("win", "Kaiju")          -- the round that is on is over; or "Commanders"
 --   run:Invoke("quit")                  -- it is over as if its kaiju had given up: in the

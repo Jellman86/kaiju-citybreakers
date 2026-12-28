@@ -102,11 +102,13 @@ Players arrive on a wide deck above the island, and come back to it between roun
   - **Whoever has commanded before on this server starts with their factory** (`FactoryService:Grant`).
   - **3–5 players:** `1` Kaiju vs. `2–4` Human Defenders activating deterministic cities `1..N`. *(During Slice B single-city testing, 2 defenders share 1 city intentionally as the host/guest permissions test.)*
 
----
-
 ### A run of four rounds
 
 Rounds come in runs of four (`RunRules`): a warm-up, a surprise round, the DOUBLE TWIST and THE BIG ONE. The run belongs to everybody on the server. A crowd of newcomers gets an ordinary round first, and the run waits for them. Nothing of it is saved.
+
+Whoever won most of a run against other players is its **champion**, with a star at their name until the next run ends.
+
+---
 
 ## Cities and unique destructible cores
 

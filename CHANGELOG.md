@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **A run between players has a champion:** "CHAMPION: JOE, 3-1" on the results of its last round, or "IT'S A DRAW!", and a star at the champion's name until the next run ends.
 - **A run is four rounds instead of five:** a warm-up, one surprise, the DOUBLE TWIST and THE BIG ONE, so that more visits get to see the finale.
 - **When time runs out, both sides read how near they came:** what was left of the city and of the kaiju, in one line. "One city to go, and it had 12% left! You had 31%."
 - **LAST MINUTE! EVERYTHING HITS HARDER!** With 60 seconds left the clock pulses, everything that hurts the kaiju counts one and a half times, and so do the kaiju's blows on power stations, cores and cities that have to come down. City crews stop mending. So nobody can sit out the end of a round.

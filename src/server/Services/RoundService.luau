@@ -251,6 +251,10 @@ function RoundService:_shareRun()
 		player:SetAttribute(RunRules.MarksAttribute, self._run:MarksOf(id))
 		player:SetAttribute(RunRules.VeteranAttribute, self._run:IsVeteran(id))
 		player:SetAttribute(RunRules.RivalAttribute, rival)
+		player:SetAttribute(
+			RunRules.ChampionAttribute,
+			if self._run:IsChampion(id) then true else nil
+		)
 		player:SetAttribute(RunRules.RivalWinsAttribute, if rival then `{own}:{theirs}` else nil)
 	end
 end
@@ -629,6 +633,13 @@ function RoundService:_settleTally()
 	if quitter then
 		names[quitter.UserId] = quitter.DisplayName
 	end
+	-- One who went back to the lobby is a quitter. One who left the server still has a city.
+	local isBroken = next(self._quitters) ~= nil
+	for id in self._assignedCities do
+		if not Players:GetPlayerByUserId(tonumber(id) or 0) then
+			isBroken = true
+		end
+	end
 	self._run:Finish({
 		sides = byId,
 		names = names,
@@ -637,6 +648,7 @@ function RoundService:_settleTally()
 		isVoid = self._forfeit == "Void",
 		-- What it was is still on the board until everybody is back in the lobby.
 		counts = not self._forfeit and RunRules.Counts(self._run:GetDone(), RoundTwist.Kind()),
+		isBroken = isBroken,
 	})
 	self:_shareRun()
 end

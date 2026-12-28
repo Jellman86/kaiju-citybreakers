@@ -178,6 +178,110 @@ test("three or more: the wins of each, the most first", function()
 	assert(wins[2].name == "Ann" and wins[2].wins == 1 and wins[3].name == "Cy")
 end)
 
+local DUEL = { [ANN] = "Kaiju", [BO] = "Commander" }
+
+test("whoever won most of the run is its champion, until the next one ends", function()
+	local book = Book.new()
+	for place = 1, 4 do
+		assert(book:ViewFor(ANN) == nil or book:ViewFor(ANN).champion == nil)
+		finish(book, DUEL, if place == 2 then "Commander" else "Kaiju")
+	end
+	local view = book:ViewFor(BO)
+	assert(view.champion.name == "Ann" and view.champion.own == 3 and view.champion.theirs == 1)
+	assert(view.duel.kaiju.isChampion and not view.duel.commander.isChampion)
+	-- It stays through the next run, whoever wins the first rounds of that.
+	for _ = 1, 3 do
+		finish(book, DUEL, "Commander")
+		assert(book:IsChampion(ANN) and book:ViewFor(ANN).duel.kaiju.isChampion)
+		assert(book:ViewFor(ANN).champion == nil)
+	end
+	finish(book, DUEL, "Commander")
+	assert(book:IsChampion(BO) and not book:IsChampion(ANN))
+	assert(book:ViewFor(ANN).champion.own == 4 and book:ViewFor(ANN).champion.theirs == 0)
+	book:Leave(BO)
+	assert(not book:IsChampion(BO))
+end)
+
+test("level at the end is a draw, and nobody has the star", function()
+	local book = Book.new()
+	for place = 1, 4 do
+		finish(book, DUEL, if place <= 2 then "Commander" else "Kaiju")
+	end
+	local champion = book:ViewFor(ANN).champion
+	assert(champion and champion.name == nil)
+	assert(not book:IsChampion(ANN) and not book:IsChampion(BO))
+end)
+
+test("alone or together against the computer there is no champion", function()
+	for _, sides in { { [ANN] = "Kaiju" }, { [ANN] = "Commander", [BO] = "Commander" } } do
+		local book = Book.new()
+		for _ = 1, 4 do
+			finish(book, sides, "Commander")
+		end
+		assert(book:ViewFor(ANN).isDone and book:ViewFor(ANN).champion == nil)
+		assert(not book:IsChampion(ANN))
+	end
+end)
+
+test("a round somebody walked out of makes nobody champion", function()
+	local book = Book.new()
+	for place = 1, 4 do
+		book:Finish({
+			sides = DUEL,
+			names = NAMES,
+			winner = if place == 1 then "Commander" else "Kaiju",
+			counts = true,
+			isBroken = place > 1,
+		})
+	end
+	local champion = book:ViewFor(ANN).champion
+	assert(champion.name == "Bo" and champion.own == 1 and champion.theirs == 0)
+end)
+
+test("with three, or somebody new, there is a champion but no score", function()
+	local book = Book.new()
+	local three = { [ANN] = "Kaiju", [BO] = "Commander", [CY] = "Commander" }
+	for place = 1, 4 do
+		finish(book, three, if place == 1 then "Commander" else "Kaiju")
+	end
+	local champion = book:ViewFor(CY).champion
+	assert(champion.name == "Ann" and champion.own == nil)
+	assert(book:ViewFor(CY).wins[1].isChampion)
+	-- Wins against somebody who has gone are not a score against whoever came next.
+	book = Book.new()
+	finish(book, DUEL, "Kaiju")
+	finish(book, DUEL, "Kaiju")
+	book:Leave(BO)
+	finish(book, { [ANN] = "Kaiju", [CY] = "Commander" }, "Kaiju")
+	finish(book, { [ANN] = "Kaiju", [CY] = "Commander" }, "Commander")
+	assert(book:ViewFor(ANN).champion.name == "Ann" and book:ViewFor(ANN).champion.own == nil)
+	-- And with the other one gone, there was nobody to beat.
+	finish(book, DUEL, "Kaiju")
+	book:Leave(BO)
+	for _ = 1, 3 do
+		finish(book, { [ANN] = "Kaiju" }, "Kaiju")
+	end
+	assert(book:ViewFor(ANN).isDone and book:ViewFor(ANN).champion == nil)
+	assert(not book:IsChampion(ANN))
+end)
+
+test("a late run can be tried with a score behind it", function()
+	local book = Book.new()
+	book:Join(ANN)
+	book:Join(BO)
+	book:Pretend(3)
+	finish(book, DUEL, "Kaiju")
+	assert(book:ViewFor(ANN).champion.own == 3 and book:ViewFor(ANN).champion.theirs == 1)
+	book:Pretend(3)
+	finish(book, DUEL, "Commander")
+	assert(book:ViewFor(ANN).champion.name == nil)
+end)
+
+test("the champion's name has a star", function()
+	assert(Rules.Starred("Ann", true) == "★ Ann")
+	assert(Rules.Starred("Ann", nil) == "Ann" and Rules.Starred("Ann", false) == "Ann")
+end)
+
 test("nothing is kept of somebody who left", function()
 	local book = Book.new()
 	finish(book, { [ANN] = "Kaiju", [BO] = "Commander" }, "Kaiju")
@@ -190,7 +294,7 @@ test("nothing is kept of somebody who left", function()
 	book:Leave(ANN)
 	assert(book:GetDone() == 0 and book:MarksOf(BO) == "")
 	book:Leave(BO)
-	for _, name in { "_marks", "_wins", "_veterans", "_duels", "_rivals", "_views" } do
+	for _, name in { "_marks", "_wins", "_veterans", "_duels", "_rivals", "_views", "_fought" } do
 		assert(next(book[name]) == nil, name)
 	end
 end)

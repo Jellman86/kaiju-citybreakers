@@ -350,11 +350,23 @@ local function howClose(snapshot: Types.RoundSnapshot): string
 	return `Cities beaten: {near.beaten} of {near.of}.`
 end
 
+-- Who won the run, if players met each other in it.
+local function championWords(champion: RunRules.Champion): string
+	if not champion.name then
+		return "IT'S A DRAW!"
+	end
+	local name = string.upper(champion.name)
+	return if champion.own and champion.theirs
+		then `CHAMPION: {name}, {champion.own}-{champion.theirs}`
+		else `CHAMPION: {name}!`
+end
+
 -- How the run goes for this player, and what comes after this round.
 local function runWords(run: RunRules.View): (string, string)
 	local won, played = RunRules.Tally(run.marks)
-	local soFar = if played == 0
-		then ""
+	local soFar = if run.champion
+		then championWords(run.champion)
+		elseif played == 0 then ""
 		elseif run.isDone then `RUN DONE: {won} OF {played} WON`
 		elseif won == 1 then `1 WIN OF {played}`
 		else `{won} WINS OF {played}`
@@ -511,6 +523,13 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	local beside = (RUN.X - RunPips.Size.X) / 2 - 14
 	local soFar = write(runRow, "SoFar", Face.Strong, 19, UDim2.new(), UDim2.new(0, beside, 1, 0))
 	soFar.TextXAlignment = Enum.TextXAlignment.Right
+	-- There may be somebody's whole name in it, which takes two lines.
+	soFar.TextWrapped = true
+	soFar.TextScaled = true
+	local soFarSize = Instance.new("UITextSizeConstraint")
+	soFarSize.MaxTextSize = 19
+	soFarSize.MinTextSize = 8
+	soFarSize.Parent = soFar
 	local upNext = write(
 		runRow,
 		"Next",
@@ -728,7 +747,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		outline.Enabled = isKaiju or not won
 		reason.TextColor3 = style.words
 		close.TextColor3 = if isKaiju then accent else style.words
-		soFar.TextColor3 = style.quiet
+		soFar.TextColor3 = if shownRun and shownRun.champion then style.words else style.quiet
 		upNext.TextColor3 = if isKaiju then accent else style.words
 
 		Look.SetShape(stampSkin, style.stamp)
@@ -793,7 +812,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			local record = if own == "Kaiju" then both.kaiju else both.commander
 			local star = if own == "Kaiju" then best.kaiju else best.commander
 			local fighter = fighters[index]
-			fighter.name.Text = record.name
+			fighter.name.Text = RunRules.Starred(record.name, record.isChampion)
 			fighter.title.Text = if star then star.title else ""
 			for place, icon in fighter.wins do
 				-- The oldest at the far end, so the last one is always next to the score.
@@ -822,7 +841,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			if entry then
 				own.frame.Position = UDim2.new(0, (index - 0.5) * wide, 0.5, 0)
 				own.frame.Size = UDim2.new(0, math.min(wide - 6, 190), 1, 0)
-				own.name.Text = entry.name
+				own.name.Text = RunRules.Starred(entry.name, entry.isChampion)
 				own.count.Text = tostring(entry.wins)
 			end
 		end
