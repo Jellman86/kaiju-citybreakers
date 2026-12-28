@@ -98,7 +98,7 @@ Added in the night to 28 December, to make rounds more fun and worth repeating:
 - [x] **G31. Ram the kaiju** with whatever you drive.
 - [x] **G32. Mines.**
 - [x] **G33. A jackpot while the kaiju is down.**
-- [x] **G34. A run of five rounds with a finale**, three new twists, SWAP SIDES and a score between two players.
+- [x] **G34. A run of rounds with a finale** (four since 2026-12-28), three new twists, SWAP SIDES and a score between two players.
 - [x] **G35. The computer's kaiju runs from a lost fight**, and can be chased.
 - [x] **G36. Roar, and taunts for commanders.**
 - [x] **G37. Music that follows the fight**, and sound for every place.

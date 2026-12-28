@@ -21,6 +21,7 @@ local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local LastBlow = require(script.Parent.Parent.World.LastBlow)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local PerceptionRules = require(ReplicatedStorage.Shared.PerceptionRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -568,7 +569,7 @@ function FactoryService:_hurtKaiju(
 		damage =
 			self._weakSpotService:Strike(driver, result.Instance, humanoid, result.Position, damage)
 	end
-	humanoid:TakeDamage(damage)
+	damage = LastBlow.Strike(humanoid, damage, if driver then "Drive" else "Units", driver)
 	if not callbacks then
 		return
 	end

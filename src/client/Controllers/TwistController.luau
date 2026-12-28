@@ -3,13 +3,17 @@
 -- Says what is different about this round (RoundTwist), large and once, as soon as the
 -- player can see the battle. In the lobby the card by the pad has said it already
 -- (QueueController). With more than one, they come one after another. Whoever joins in the
--- middle is told as they come in.
+-- middle is told as they come in. When it is over it says the same way who finished it, and
+-- with what (FinishRules), while everybody looks at what is left.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local HudScale = require(script.Parent.Parent.HudScale)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local LastMinute = require(ReplicatedStorage.Shared.LastMinute)
+local LocaleFit = require(script.Parent.Parent.LocaleFit)
 local Look = require(script.Parent.Parent.Look)
 local MeteorStreaks = require(script.Parent.Parent.Effects.MeteorStreaks)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -31,6 +35,8 @@ local SHOWN_SECONDS = 4.5
 -- like drumbeats: nobody reads nine sentences while a kaiju is waking.
 local NAME_SECONDS, PAIR_SECONDS, BEAT_SECONDS, LAST_SECONDS = 1.6, 3, 0.55, 1.4
 local LEAVE_SECONDS = 0.3
+-- Who finished it: shorter than the shortest look at how it ended (RoundLength.Finale).
+local FINISH_SECONDS = 3.6
 -- A scene is over by then, or something has gone wrong with it.
 local PATIENCE_SECONDS = 12
 
@@ -153,6 +159,37 @@ function TwistController.Start(roundController: any)
 		end
 		player:SetAttribute(PanelState.Stamp, nil)
 	end
+	-- One after another, and then up and away.
+	local function stampAll(mine: number, stamps: { Stamp })
+		player:SetAttribute(PanelState.Stamp, true)
+		local card: Card? = nil
+		for _, stamp in stamps do
+			if card then
+				card.gui:Destroy()
+			end
+			card = build(stamp)
+			shown = card
+			Look.Pop(card.words, 1.9, math.min(0.3, stamp.seconds * 0.5))
+			Sfx.Play("Capture", nil, 0.7)
+			task.wait(stamp.seconds)
+			if mine ~= run then
+				return
+			end
+		end
+		if not card then
+			return
+		end
+		-- To where the clock is.
+		TweenService:Create(
+			card.holder,
+			TweenInfo.new(LEAVE_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+			{ Position = UDim2.new(0.5, 0, 0, -120) }
+		):Play()
+		task.wait(LEAVE_SECONDS)
+		if mine == run then
+			clear()
+		end
+	end
 	local function announce()
 		clear()
 		local mine = run
@@ -172,34 +209,44 @@ function TwistController.Start(roundController: any)
 		if mine ~= run or PlayerRole.IsSpectator(player) then
 			return
 		end
-		player:SetAttribute(PanelState.Stamp, true)
-		local card: Card? = nil
-		for _, stamp in stampsOf(twists) do
-			if card then
-				card.gui:Destroy()
-			end
-			card = build(stamp)
-			shown = card
-			Look.Pop(card.words, 1.9, math.min(0.3, stamp.seconds * 0.5))
-			Sfx.Play("Capture", nil, 0.7)
-			task.wait(stamp.seconds)
-			if mine ~= run then
-				return
-			end
-		end
-		if not card then
+		stampAll(mine, stampsOf(twists))
+	end
+	-- For everybody who is in it, or is watching.
+	local function sayLastMinute()
+		if
+			not LastMinute.IsOn()
+			or (PlayerRole.IsSpectator(player) and not SpectateController.IsWatching())
+		then
 			return
 		end
-		-- Up and away, to where the clock is.
-		TweenService:Create(
-			card.holder,
-			TweenInfo.new(LEAVE_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.In),
-			{ Position = UDim2.new(0.5, 0, 0, -120) }
-		):Play()
-		task.wait(LEAVE_SECONDS)
-		if mine == run then
-			clear()
+		clear()
+		local own = LastMinute.Stamp
+		stampAll(run, {
+			{
+				title = own.title,
+				line = own.line,
+				icon = own.icon,
+				accent = C.Red,
+				seconds = own.seconds,
+			},
+		})
+	end
+	local function sayFinish(finish: FinishRules.Finish)
+		clear()
+		local words = FinishRules.Words(finish, player.UserId, PlayerRole.IsHuman(player))
+		if not words then
+			return
 		end
+		local isKaiju = finish.side == "Kaiju"
+		stampAll(run, {
+			{
+				title = if isKaiju then "KAIJU DEFEATED!" else "LAST CITY DOWN!",
+				line = LocaleFit.Say(words),
+				icon = if isKaiju then "Kaiju" else "City",
+				accent = C.Red,
+				seconds = FINISH_SECONDS,
+			},
+		})
 	end
 
 	local phase, round = "", nil :: number?
@@ -220,10 +267,21 @@ function TwistController.Start(roundController: any)
 	end
 	roundController:OnChanged(function(snapshot: any)
 		if snapshot.phase ~= phase then
+			local wasActive = phase == "Active"
 			phase, round = snapshot.phase, snapshot.roundNumber
 			look()
+			-- Not to whoever comes in later, nor in the lobby.
+			if
+				wasActive
+				and phase == "Results"
+				and snapshot.finish
+				and (not PlayerRole.IsSpectator(player) or SpectateController.IsWatching())
+			then
+				task.spawn(sayFinish, snapshot.finish)
+			end
 		end
 	end)
+	ReplicatedStorage:GetAttributeChangedSignal(LastMinute.Attribute):Connect(sayLastMinute)
 	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(look)
 	player:GetAttributeChangedSignal(LobbyContract.Attribute.Watching):Connect(look)
 end

@@ -328,6 +328,15 @@ export type Close =
 	| { kind: "Kaiju", left: number, isYou: boolean }
 	| { kind: "Yours", left: number }
 	| { kind: "Lost", standing: number, of: number }
+	-- Time ran out, so both sides came near: what was left of the weakest city, or of the
+	-- reader's own, and of the kaiju. `isLast` if it was the only city still standing.
+	| {
+		kind: "Time",
+		city: number,
+		kaiju: number,
+		isLast: boolean,
+		reader: "Kaiju" | "Own" | "Other",
+	}
 
 local function percent(left: number): number
 	return math.clamp(math.round(left * 100), 1, 100)
@@ -338,7 +347,8 @@ function RoundTally.Close(
 	cores: { number },
 	kaiju: number?,
 	reader: Side?,
-	own: number?
+	own: number?,
+	isTimeUp: boolean?
 ): Close?
 	if winner == "Kaiju" then
 		return if kaiju and kaiju > 0
@@ -354,6 +364,19 @@ function RoundTally.Close(
 		else
 			weakest = math.min(weakest, left)
 		end
+	end
+	if isTimeUp and kaiju and kaiju > 0 then
+		local left, isOwn = percent(weakest), reader == "Commander" and own ~= nil and own > 0
+		if reader == "Kaiju" and beaten == 0 and left >= 100 then
+			return { kind = "Kaiju", left = percent(kaiju), isYou = true }
+		end
+		return {
+			kind = "Time",
+			city = if isOwn then percent(own :: number) else left,
+			kaiju = percent(kaiju),
+			isLast = beaten > 0 and beaten == #cores - 1,
+			reader = if reader == "Kaiju" then "Kaiju" elseif isOwn then "Own" else "Other",
+		}
 	end
 	if reader == "Commander" and own then
 		return if own > 0

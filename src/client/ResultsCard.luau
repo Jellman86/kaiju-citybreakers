@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionPad = require(script.Parent.ActionPad)
+local FinishRules = require(ReplicatedStorage.Shared.FinishRules)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HudScale = require(script.Parent.HudScale)
 local InputKind = require(script.Parent.InputKind)
@@ -310,7 +311,8 @@ local function howClose(snapshot: Types.RoundSnapshot): string
 		cores,
 		if health and most and most > 0 then health / most else nil,
 		if snapshot.card then snapshot.card.side else nil,
-		own
+		own,
+		snapshot.isTimeUp
 	)
 	local isRuin = GameMode.IsRuin()
 	if not near then
@@ -319,6 +321,18 @@ local function howClose(snapshot: Types.RoundSnapshot): string
 		return if near.isYou
 			then `You had {near.left}% of your health left.`
 			else `The kaiju had {near.left}% of its health left.`
+	elseif near.kind == "Time" then
+		-- Both of them, in one line: either could have done it.
+		if near.reader == "Own" then
+			return if isRuin
+				then `Your city had {near.city}% left. The kaiju had {near.kaiju}%.`
+				else `Your core had {near.city}% left. The kaiju had {near.kaiju}%.`
+		elseif near.reader == "Other" then
+			return `The weakest city had {near.city}% left. The kaiju had {near.kaiju}%.`
+		elseif near.isLast then
+			return `One city to go, and it had {near.city}% left! You had {near.kaiju}%.`
+		end
+		return `The weakest city had {near.city}% left. You had {near.kaiju}%.`
 	elseif near.kind == "Yours" then
 		if near.left >= 100 then
 			return if isRuin then "Nothing touched your city!" else "Nothing touched your core!"
@@ -336,12 +350,24 @@ local function howClose(snapshot: Types.RoundSnapshot): string
 	return `Cities beaten: {near.beaten} of {near.of}.`
 end
 
+-- Who won the run, if players met each other in it.
+local function championWords(champion: RunRules.Champion): string
+	if not champion.name then
+		return "IT'S A DRAW!"
+	end
+	local name = string.upper(champion.name)
+	return if champion.own and champion.theirs
+		then `CHAMPION: {name}, {champion.own}-{champion.theirs}`
+		else `CHAMPION: {name}!`
+end
+
 -- How the run goes for this player, and what comes after this round.
 local function runWords(run: RunRules.View): (string, string)
 	local won, played = RunRules.Tally(run.marks)
 	-- One win of one says nothing yet.
-	local soFar = if played < 2
-		then ""
+	local soFar = if run.champion
+		then championWords(run.champion)
+		elseif played < 2 then ""
 		elseif run.isDone then `RUN DONE: {won} OF {played} WON`
 		elseif won == 1 then `1 WIN OF {played}`
 		else `{won} WINS OF {played}`
@@ -437,7 +463,12 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		UDim2.fromOffset(28, 76),
 		UDim2.fromOffset(WIDTH - 56, 24)
 	)
-	reason.TextWrapped = true
+	-- One line, as large as that can be: there may be somebody's whole name in it.
+	reason.TextScaled = true
+	local reasonSize = Instance.new("UITextSizeConstraint")
+	reasonSize.MaxTextSize = 17
+	reasonSize.MinTextSize = 8
+	reasonSize.Parent = reason
 	-- How near it was, which is what somebody who has just lost goes round again for.
 	local close = write(
 		frame,
@@ -493,6 +524,13 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	local beside = (RUN.X - RunPips.Size.X) / 2 - 14
 	local soFar = write(runRow, "SoFar", Face.Strong, 19, UDim2.new(), UDim2.new(0, beside, 1, 0))
 	soFar.TextXAlignment = Enum.TextXAlignment.Right
+	-- There may be somebody's whole name in it, which takes two lines.
+	soFar.TextWrapped = true
+	soFar.TextScaled = true
+	local soFarSize = Instance.new("UITextSizeConstraint")
+	soFarSize.MaxTextSize = 19
+	soFarSize.MinTextSize = 8
+	soFarSize.Parent = soFar
 	local upNext = write(
 		runRow,
 		"Next",
@@ -710,7 +748,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		outline.Enabled = isKaiju or not won
 		reason.TextColor3 = style.words
 		close.TextColor3 = if isKaiju then accent else style.words
-		soFar.TextColor3 = style.quiet
+		soFar.TextColor3 = if shownRun and shownRun.champion then style.words else style.quiet
 		upNext.TextColor3 = if isKaiju then accent else style.words
 
 		Look.SetShape(stampSkin, style.stamp)
@@ -775,7 +813,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			local record = if own == "Kaiju" then both.kaiju else both.commander
 			local star = if own == "Kaiju" then best.kaiju else best.commander
 			local fighter = fighters[index]
-			fighter.name.Text = record.name
+			fighter.name.Text = RunRules.Starred(record.name, record.isChampion)
 			fighter.title.Text = if star then star.title else ""
 			for place, icon in fighter.wins do
 				-- The oldest at the far end, so the last one is always next to the score.
@@ -804,7 +842,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			if entry then
 				own.frame.Position = UDim2.new(0, (index - 0.5) * wide, 0.5, 0)
 				own.frame.Size = UDim2.new(0, math.min(wide - 6, 190), 1, 0)
-				own.name.Text = entry.name
+				own.name.Text = RunRules.Starred(entry.name, entry.isChampion)
 				own.count.Text = tostring(entry.wins)
 			end
 		end
@@ -903,7 +941,12 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		local words, won = headline(snapshot)
 		title.Text = words
 		-- Each sentence is translated by itself, and they share a line.
-		local said = { LocaleFit.Say(snapshot.winReason or "") }
+		local finish = FinishRules.Words(
+			snapshot.finish,
+			player.UserId,
+			card ~= nil and card.side == "Commander"
+		)
+		local said = { LocaleFit.Say(finish or snapshot.winReason or "") }
 		if snapshot.notice then
 			table.insert(said, LocaleFit.Say(snapshot.notice))
 		end

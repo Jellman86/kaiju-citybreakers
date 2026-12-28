@@ -1,6 +1,6 @@
 --!strict
 
--- The run (RunRules) as five discs in a row: a star for a round that was won, a dim one for
+-- The run (RunRules) as four discs in a row: a star for a round that was won, a dim one for
 -- one that was lost, and what is still to come, with the next one lit and the last of them
 -- the biggest. On the card in the lobby and on the one after a round.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -87,11 +87,16 @@ local playedSide: LobbyContract.Side? = nil
 local hasBackedOut = false
 local turnedDown = {} :: { [Player]: boolean }
 
+-- With a star for whoever won the last run.
+local function nameOf(other: Player): string
+	return RunRules.Starred(other.DisplayName, other:GetAttribute(RunRules.ChampionAttribute))
+end
+
 local function others(matches: (Player) -> boolean): { string }
 	local names = {}
 	for _, other in Players:GetPlayers() do
 		if other ~= player and LobbyContract.IsQueued(other) and matches(other) then
-			table.insert(names, other.DisplayName)
+			table.insert(names, nameOf(other))
 		end
 	end
 	return names
@@ -178,7 +183,12 @@ local function rivalWords(): string
 	if not rival or not own then
 		return ""
 	end
-	return `\n{Say(`Wins: you {own}, {rival.DisplayName} {theirs}.`)}`
+	local isChampion = player:GetAttribute(RunRules.ChampionAttribute) == true
+	return `\n{Say(
+		if isChampion
+			then `Wins: ★ you {own}, {nameOf(rival)} {theirs}.`
+			else `Wins: you {own}, {nameOf(rival)} {theirs}.`
+	)}`
 end
 
 -- Before the draw: who is in, and how long there is left to join them.
@@ -193,7 +203,7 @@ local function gathering(snapshot: RoundSnapshot, seconds: number): View
 		local waitingFor = {}
 		for _, other in Players:GetPlayers() do
 			if other ~= player and other:GetAttribute(LobbyContract.Attribute.Choosing) == true then
-				table.insert(waitingFor, other.DisplayName)
+				table.insert(waitingFor, nameOf(other))
 			end
 		end
 		return {

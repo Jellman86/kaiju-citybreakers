@@ -27,6 +27,8 @@ local WIDTH = 480
 local BOSS_HEIGHT = 60
 local TILE, TILE_GAP = 44, 6
 local CLOCK_WIDTH, DONE_WIDTH = 104, 196
+-- How much larger the clock jumps with each second of the last minute.
+local BEAT, BEAT_SECONDS = 1.18, 0.35
 
 type Tile = {
 	frame: Frame,
@@ -299,6 +301,9 @@ function RoundHud.New(parent: ScreenGui): RoundHud
 			end
 			if clockText.Text ~= words then
 				clockText.Text = words
+				if urgent and player:GetAttribute("ReducedEffects") ~= true then
+					Look.Pop(clock, BEAT, BEAT_SECONDS)
+				end
 			end
 			clockText.TextColor3 = if urgent
 				then C.Red

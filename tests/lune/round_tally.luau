@@ -269,6 +269,26 @@ test("how near it was is told to whoever reads it", function()
 	assert((RoundTally.Close("Kaiju", { 0 }, 0.3, "Commander", 0) :: any).isYou == false)
 end)
 
+test("when time runs out both sides read how near the other one was", function()
+	local function close(cores: { number }, reader: string?, own: number?): any
+		return RoundTally.Close("Defenders", cores, 0.31, reader, own, true)
+	end
+	local kaiju = close({ 0.12 }, "Kaiju")
+	assert(kaiju.kind == "Time" and kaiju.reader == "Kaiju")
+	assert(kaiju.city == 12 and kaiju.kaiju == 31 and not kaiju.isLast)
+	assert(close({ 0, 0, 0.12 }, "Kaiju").isLast and not close({ 0, 0.5, 0.12 }, "Kaiju").isLast)
+	-- A commander reads about their own, and about the weakest once theirs has gone.
+	local own = close({ 0.12, 0.8 }, "Commander", 0.8)
+	assert(own.reader == "Own" and own.city == 80 and own.kaiju == 31)
+	assert(close({ 0, 0.4 }, "Commander", 0).reader == "Other")
+	assert(close({ 0, 0.4 }, nil).city == 40)
+	-- Nothing was touched, so a kaiju reads only about itself.
+	local far = close({ 1, 1 }, "Kaiju")
+	assert(far.kind == "Kaiju" and far.isYou and far.left == 31)
+	-- Won before the time was up, it is as it always was.
+	assert((RoundTally.Close("Defenders", { 0.2 }, 0, "Kaiju", nil, false) :: any).kind == "Cities")
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

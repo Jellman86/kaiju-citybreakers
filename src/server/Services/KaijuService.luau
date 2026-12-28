@@ -804,7 +804,11 @@ function KaijuService:_configureCharacter(player: Player, character: Model)
 						os.clock() - (self._backAt[player.UserId] or -math.huge)
 					)
 				end
-				delaySeconds = RespawnRules.Wait(times)
+				local commanders = 0
+				for _, held in self._roles do
+					commanders += if held == PlayerRole.Human then 1 else 0
+				end
+				delaySeconds = RespawnRules.Wait(times, commanders)
 				player:SetAttribute(
 					RespawnRules.Attribute,
 					workspace:GetServerTimeNow() + delaySeconds

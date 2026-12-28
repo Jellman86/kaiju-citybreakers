@@ -321,11 +321,12 @@ test("the jetpack reaches a rooftop, runs dry, and fills again on the ground", f
 	assert(fuel == 1, "full again")
 end)
 
-test("a commander waits 15 seconds, then a little longer each time, up to 25", function()
+test("a commander waits 15 seconds, then a little longer, unless they are the only one", function()
 	local RespawnRules = load("src/shared/RespawnRules.luau")
 	local waits = {}
 	for times = 1, 6 do
-		table.insert(waits, RespawnRules.Wait(times))
+		table.insert(waits, RespawnRules.Wait(times, 2))
+		assert(RespawnRules.Wait(times, 1) == 15, "the only commander")
 	end
 	assert(table.concat(waits, ",") == "15,20,25,25,25,25", table.concat(waits, ","))
 end)

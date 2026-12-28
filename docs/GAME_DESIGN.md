@@ -90,7 +90,7 @@ Players arrive on a wide deck above the island, and come back to it between roun
 - **LAST STAND (`LastStandRules`, `LastStandService`):** once every city but one has fallen, that city's wrecked guns are up again, free units come out to meet the kaiju in two or three waves and its airbase flies more often. In return what the kaiju breaks counts double for its chain and its big attacks need `60%` of the usual wait. Once a round, never with one city from the start.
 - **Kaiju win condition:** Destroy **all active City Cores** before the timer expires. If the timer expires with at least one City Core intact, **Defenders win**.
 - **Total Destruction (second game mode, `GameMode`):** voted for on the PLAY pad beside the map. A tie goes to whoever missed out last time (`VoteRules`), for the map as well. The core counts as one more big building; stations, shields and the core's stream of light are off. A city is lost once a set share of it is flat (`CityRuin.Share`: `90` buildings' worth, held between `60%` and `80%`), and what is left then falls over `11` seconds. Each building counts by its health, up to a limit, so one tower is not worth a street. A falling building takes `30%` off up to six neighbours. A commander's repair gives `50%` back to every damaged building still standing, from anywhere in the city. The round is a minute longer for each city. The kaiju still has to evolve once before it can hurt a city, and city perks still last as long as the city.
-- **Defender respawn & spawn protection:** Defeated defenders respawn at their own city's fortified bunker (or their evacuated host city) after `15s`, plus `5s` for each further defeat up to `25s` (`RespawnRules`), with brief spawn invulnerability so the Kaiju cannot camp a spawn point. The owner asked for a wait of this length so that defeating a commander matters.
+- **Defender respawn & spawn protection:** Defeated defenders respawn at their own city's fortified bunker (or their evacuated host city) after `15s`, plus `5s` for each further defeat up to `25s`, or always `15s` for the only commander there is (`RespawnRules`), with brief spawn invulnerability so the Kaiju cannot camp a spawn point. The owner asked for a wait of this length so that defeating a commander matters.
 - **Sent flying:** a knock-out by the kaiju itself throws the commander 90 to 280 studs, with the camera following and the distance counted. Hits they survive throw them a short way. Nothing else in the game does this (`LaunchRules`, `Launch`).
 - **Safe ejection:** When a piloted turret, tank, transport, or helicopter is destroyed, the human pilot is safely ejected with brief invulnerability and **parachute / zero fall damage** from rooftops or altitude.
 - **Mid-round disconnects:**
@@ -102,6 +102,12 @@ Players arrive on a wide deck above the island, and come back to it between roun
   - **One or two commanders against a person's kaiju get help from their cities (`CityHelp`, `CityHelpService`):** free units off the idle factory line, crews that see to guns, power station and core, and buildings that feel less of each blow. The kaiju has more health to match. Three or more get none.
   - **Whoever has commanded before on this server starts with their factory** (`FactoryService:Grant`).
   - **3–5 players:** `1` Kaiju vs. `2–4` Human Defenders activating deterministic cities `1..N`. *(During Slice B single-city testing, 2 defenders share 1 city intentionally as the host/guest permissions test.)*
+
+### A run of four rounds
+
+Rounds come in runs of four (`RunRules`): a warm-up, a surprise round, the DOUBLE TWIST and THE BIG ONE. The run belongs to everybody on the server. A crowd of newcomers gets an ordinary round first, and the run waits for them. Nothing of it is saved.
+
+Whoever won most of a run against other players is its **champion**, with a star at their name until the next run ends.
 
 ---
 

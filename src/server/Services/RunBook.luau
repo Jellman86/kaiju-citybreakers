@@ -19,8 +19,11 @@ export type Ending = {
 	isVoid: boolean?,
 	-- Whether it was the next round of the run and was played out.
 	counts: boolean,
+	-- Somebody walked out of it, or was gone at the end. Nobody becomes champion by that.
+	isBroken: boolean?,
 }
 type Win = { by: number, on: Side }
+type Fought = { name: string, wins: number }
 
 -- As many wins as there is room for a picture of.
 local MOST_PICTURES = 5
@@ -40,6 +43,11 @@ function RunBook.new()
 		_duels = {} :: { [string]: { Win } },
 		_rivals = {} :: { [number]: number },
 		_views = {} :: { [number]: RunRules.View },
+		-- Who has met other players in the run that is going on, and has not left since.
+		_fought = {} :: { [number]: Fought },
+		-- It was not the same two all along, so there is no score between them.
+		_isMixed = false,
+		_champion = nil :: number?,
 	}, RunBook)
 end
 
@@ -56,6 +64,8 @@ end
 
 function RunBook:_restart()
 	self._done = 0
+	table.clear(self._fought)
+	self._isMixed = false
 	for id in self._marks do
 		self._marks[id] = ""
 	end
@@ -64,6 +74,13 @@ end
 function RunBook:Leave(id: number)
 	self._marks[id], self._wins[id], self._veterans[id] = nil, nil, nil
 	self._views[id], self._rivals[id] = nil, nil
+	if self._fought[id] then
+		self._fought[id] = nil
+		self._isMixed = true
+	end
+	if self._champion == id then
+		self._champion = nil
+	end
 	for other, rival in self._rivals do
 		if rival == id then
 			self._duels[pair(other, id)] = nil
@@ -96,6 +113,11 @@ end
 
 function RunBook:IsVeteran(id: number): boolean
 	return self._veterans[id] == true
+end
+
+-- Whoever won the last run there was, while they are here.
+function RunBook:IsChampion(id: number): boolean
+	return self._champion == id
 end
 
 local function record(wins: { Win }, id: number, name: string?): RunRules.Record
@@ -143,9 +165,62 @@ function RunBook:_duel(ending: Ending): any
 	self._duels[key] = wins
 	table.insert(wins, { by = if winner == "Kaiju" then kaiju else commander, on = winner })
 	self._rivals[kaiju], self._rivals[commander] = commander, kaiju
-	return {
+	local both = {
 		kaiju = record(wins, kaiju, names[kaiju]),
 		commander = record(wins, commander, names[commander]),
+	}
+	both.kaiju.isChampion = self:IsChampion(kaiju)
+	both.commander.isChampion = self:IsChampion(commander)
+	return both
+end
+
+-- Only what players do to each other: together against the computer they all win the same.
+function RunBook:_fight(ending: Ending)
+	local players, commanders = 0, 0
+	for _, side in ending.sides do
+		players += 1
+		commanders += if side == "Commander" then 1 else 0
+	end
+	if not ending.counts or ending.isBroken or commanders == 0 or commanders == players then
+		return
+	end
+	for id, side in ending.sides do
+		local own = self._fought[id] or { name = "", wins = 0 }
+		self._fought[id] = own
+		own.name = ending.names[id] or ""
+		own.wins += if side == ending.winner then 1 else 0
+	end
+	local fought = 0
+	for _ in self._fought do
+		fought += 1
+	end
+	if fought > 2 then
+		self._isMixed = true
+	end
+end
+
+-- The run is over. Nil if nobody who is still here had anybody to beat.
+function RunBook:_crown(): RunRules.Champion?
+	self._champion = nil
+	local first, second = nil :: Fought?, nil :: Fought?
+	local id = nil :: number?
+	for who, own in self._fought do
+		if not first or own.wins > first.wins then
+			first, second, id = own, first, who
+		elseif not second or own.wins > second.wins then
+			second = own
+		end
+	end
+	if not first or not second then
+		return nil
+	elseif first.wins == second.wins then
+		return {}
+	end
+	self._champion = id
+	return {
+		name = first.name,
+		own = if self._isMixed then nil else first.wins,
+		theirs = if self._isMixed then nil else second.wins,
 	}
 end
 
@@ -174,12 +249,20 @@ function RunBook:Finish(ending: Ending)
 				)
 		end
 	end
+	self:_fight(ending)
+	local isDone = self._done >= RunRules.Length
+	-- Before the names are written, for the star to be at the new one's.
+	local champion = if isDone then self:_crown() else nil
 	local duel = if ending.isVoid then nil else self:_duel(ending)
-	local wins: { { name: string, wins: number } }? = nil
+	local wins: { { name: string, wins: number, isChampion: boolean? } }? = nil
 	if players > 1 and not duel and not ending.isVoid then
 		local list = {}
 		for id in ending.sides do
-			table.insert(list, { name = ending.names[id] or "", wins = self._wins[id] })
+			table.insert(list, {
+				name = ending.names[id] or "",
+				wins = self._wins[id],
+				isChampion = self:IsChampion(id),
+			})
 		end
 		table.sort(list, function(a, b)
 			if a.wins ~= b.wins then
@@ -189,7 +272,6 @@ function RunBook:Finish(ending: Ending)
 		end)
 		wins = list
 	end
-	local isDone = self._done >= RunRules.Length
 	table.clear(self._views)
 	for id, marks in self._marks do
 		self._views[id] = {
@@ -198,6 +280,7 @@ function RunBook:Finish(ending: Ending)
 			isDone = isDone,
 			duel = duel,
 			wins = wins,
+			champion = champion,
 		}
 	end
 	if isDone then
@@ -218,6 +301,18 @@ function RunBook:Pretend(done: number)
 	for id in self._marks do
 		self._marks[id] = string.rep(MARK.Won, self._done)
 		self._veterans[id] = true
+	end
+	-- With two of them here, one is a win ahead or they are level.
+	local ids = {} :: { number }
+	for id in self._marks do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for index, id in ids do
+		if index <= 2 and #ids > 1 and self._done > 0 then
+			local more = if index == 1 then self._done + 1 else self._done
+			self._fought[id] = { name = "", wins = more // 2 }
+		end
 	end
 end
 
