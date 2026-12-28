@@ -63,6 +63,25 @@ function FirstRound.Shows(stage: string?, thing: Thing): boolean
 	return stage == nil or (ORDER[stage] or ORDER.Open) >= FROM[thing]
 end
 
+-- The buttons that somebody new does without until there is a use for them. The two of the
+-- kaiju come with a goal on the card or its first evolution; making faces is for a round in
+-- which everything else is known.
+function FirstRound.HasButton(
+	stage: string?,
+	id: string,
+	hasEvolved: boolean,
+	wasOnCard: boolean
+): boolean
+	if stage == nil then
+		return true
+	elseif id == "taunt" then
+		return false
+	elseif id == "roar" or id == "brood" then
+		return hasEvolved or wasOnCard
+	end
+	return true
+end
+
 local function isReadyForTreasure(moment: Moment): boolean
 	if moment.isKaiju then
 		return moment.hasEvolved

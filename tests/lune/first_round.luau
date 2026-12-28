@@ -173,6 +173,21 @@ test("each stage shows one thing more, and whoever knows the game sees everythin
 	end
 end)
 
+test("ROAR and PACK come when there is a use for them, and TAUNT in the second round", function()
+	for _, id in { "roar", "brood", "taunt", "smash" } do
+		assert(FirstRound.HasButton(nil, id, false, false), "whoever knows the game has it all")
+	end
+	for _, stage in { "First", "Learning", "Treasure", "Open" } do
+		assert(FirstRound.HasButton(stage, "smash", false, false))
+		assert(not FirstRound.HasButton(stage, "taunt", true, true))
+		for _, id in { "roar", "brood" } do
+			assert(not FirstRound.HasButton(stage, id, false, false), id)
+			assert(FirstRound.HasButton(stage, id, true, false), "it has evolved")
+			assert(FirstRound.HasButton(stage, id, false, true), "it was on the card")
+		end
+	end
+end)
+
 test("the card: guns, no errands, a treasure, and then the wild place", function()
 	assert(card({ stage = "Learning" }).id == "ready", card({ stage = "Learning" }).id)
 	local step = card({ stage = "Learning", gunsHeld = 1, freeGun = Vector3.new(9, 0, 0) })

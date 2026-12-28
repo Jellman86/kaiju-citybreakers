@@ -659,6 +659,7 @@ function GuideController:_refresh()
 		end
 	end
 	self:_show(step)
+	FirstRoundStage.Carded(step.id)
 	player:SetAttribute(GuideRules.StepAttribute, step.id)
 end
 

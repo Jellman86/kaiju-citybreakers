@@ -26,6 +26,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GrabVisual = require(script.Parent.Parent.Effects.GrabVisual)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local HeartVisual = require(script.Parent.Parent.Effects.HeartVisual)
@@ -581,7 +582,8 @@ function CombatController:_taunt(pad: ActionPad.Pad)
 	-- A thumb has enough to do: there it is only a button while nothing else is going on.
 	pad:SetEnabled(
 		"taunt",
-		not isOffTheGround()
+		FirstRoundStage.HasButton("taunt")
+			and not isOffTheGround()
 			and (
 				InputKind.Get() ~= Enum.PreferredInput.Touch
 				or (
@@ -1518,7 +1520,12 @@ function CombatController:_drawPad(pad: ActionPad.Pad)
 	-- A touch button counts down. Anywhere else its name goes until it can be used again.
 	local untilRoar = self:_remaining("roar")
 	pad:SetWait("roar", untilRoar)
-	pad:SetEnabled("roar", untilRoar <= 0 or InputKind.Get() == Enum.PreferredInput.Touch)
+	pad:SetEnabled(
+		"roar",
+		FirstRoundStage.HasButton("roar")
+			and (untilRoar <= 0 or InputKind.Get() == Enum.PreferredInput.Touch)
+	)
+	pad:SetEnabled("brood", FirstRoundStage.HasButton("brood"))
 	local held = self:_catchLook()
 	pad:SetLabel("car", if self:_isCarrying() then "THROW" else held.label)
 	pad:SetIcon("car", held.icon)

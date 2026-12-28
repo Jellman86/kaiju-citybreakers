@@ -14,6 +14,7 @@ local ActionLook = require(script.Parent.Parent.ActionLook)
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Bar = require(script.Parent.Parent.Bar)
 local Buttons = require(script.Parent.Parent.Buttons)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local HudScale = require(script.Parent.Parent.HudScale)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LocaleFit = require(script.Parent.Parent.LocaleFit)
@@ -133,6 +134,8 @@ function AbilityBarController:_refresh()
 		if not slot then
 			continue
 		end
+		-- Its place stays empty, so that nothing moves when it comes.
+		slot.box.Visible = FirstRoundStage.HasButton(ability.id)
 		slot.key.Set(ActionPad.KeyFor(if ability.id == "leap" then "jump" else ability.id, gamepad))
 		local style = ActionLook.Get(ability.id, kind)
 		local icon = ability.icon or (if style then style.icon else nil)
