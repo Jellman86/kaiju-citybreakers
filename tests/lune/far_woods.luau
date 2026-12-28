@@ -67,6 +67,7 @@ local function newWorld(): any
 		LairReach = always(1e6),
 		WildAt = always(false),
 		AirbaseAt = always(false),
+		OutpostAt = always(false),
 		IsOpenCountry = always(true),
 	}
 	local Random = {
