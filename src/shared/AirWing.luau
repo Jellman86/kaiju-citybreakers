@@ -147,6 +147,8 @@ export type World = {
 	outlet: Vector3?,
 }
 
+export type Ground = { floor: (x: number, z: number) -> number }
+
 local function flatUnit(vector: Vector3): Vector3?
 	local level = vector * LEVEL
 	return if level.Magnitude > 0.01 then level.Unit else nil
@@ -193,7 +195,7 @@ local function enter(craft: Craft, phase: Phase)
 end
 
 -- Turns the nose towards a place, no faster than it can, and never into the ground.
-local function steer(craft: Craft, goal: Vector3, world: World, dt: number)
+local function steer(craft: Craft, goal: Vector3, world: Ground, dt: number)
 	local own = craft.shape
 	local from = craft.position
 	local wanted = flatUnit(goal - from) or craft.forward
@@ -228,6 +230,11 @@ local function steer(craft: Craft, goal: Vector3, world: World, dt: number)
 	if craft.position.Y < lowest then
 		craft.position = Vector3.new(craft.position.X, lowest, craft.position.Z)
 	end
+end
+
+-- For whatever else flies as they do (RazorFlight).
+function AirWing.Steer(craft: Craft, goal: Vector3, world: Ground, dt: number)
+	steer(craft, goal, world, dt)
 end
 
 -- One that has been knocked about goes round its own length once, and breaks off.

@@ -332,6 +332,7 @@ local function isClear(x: number, z: number): boolean
 	if
 		WorldPlan.WildAt(x, z, 0)
 		or WorldPlan.AirbaseAt(x, z, 0)
+		or WorldPlan.NestAt(x, z, 0)
 		or WorldPlan.OutpostAt(x, z, 12)
 	then
 		return false

@@ -46,6 +46,7 @@ local function isWild(position: Vector3, margin: number): boolean
 	return WorldPlan.LairReach(STORM_PEAK, x, z) > STORM_PEAK.outerRadius - 40
 		and WorldPlan.LairReach(QUARRY, x, z) > QUARRY.rimRadius + 36
 		and not WorldPlan.WildAt(x, z, 0)
+		and not WorldPlan.NestAt(x, z, 0)
 		and not WorldPlan.AirbaseAt(x, z, 0)
 		and not WorldPlan.OutpostAt(x, z, 14)
 		and WorldPlan.IsOpenCountry(position, margin)

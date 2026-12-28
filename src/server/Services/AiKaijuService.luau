@@ -48,6 +48,8 @@ local WeaponContract = require(ReplicatedStorage.Shared.WeaponContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
+-- Somewhere to stand for a moment on the way, and for how much longer there is any point.
+export type Errand = { id: string, center: Vector3, seconds: number }
 type Structure = {
 	id: string,
 	model: Model,
@@ -254,9 +256,9 @@ function AiKaijuService.new(
 	self._sidestep = Vector3.zero
 	self._random = Random.new()
 	self._generation = 0
-	-- The wild place that is awake and for how long, and the one it has set off for.
-	self._getWildPlace = function(): (WorldPlan.WildPlace?, number)
-		return nil, 0
+	-- The places out in the country worth going to, and the one it has set off for.
+	self._getErrands = function(): { Errand }
+		return {}
 	end
 	self._errandTo = nil :: string?
 	self._cableSince = nil :: number?
@@ -1353,8 +1355,8 @@ function AiKaijuService:SetGrabService(grabService: any)
 	self._grabService = grabService
 end
 
-function AiKaijuService:SetWildPlaceProvider(getPlace: () -> (WorldPlan.WildPlace?, number))
-	self._getWildPlace = getPlace
+function AiKaijuService:SetErrandProvider(getErrands: () -> { Errand })
+	self._getErrands = getErrands
 end
 
 -- Bends its way round what it has noticed lying in the street.
@@ -1362,39 +1364,42 @@ function AiKaijuService:SetSteering(steer: (body: Body, way: Vector3, seconds: n
 	self._steer = steer
 end
 
--- The wild place it would rather go to first, while it is only on its way somewhere.
-function AiKaijuService:_errand(
-	obs: KaijuMind.Observation,
-	decision: KaijuMind.Decision
-): WorldPlan.WildPlace?
-	local place, awakeFor = self._getWildPlace()
-	if not place or decision.action ~= "Move" then
+-- What it would rather go to first, while it is only on its way somewhere.
+function AiKaijuService:_errand(obs: KaijuMind.Observation, decision: KaijuMind.Decision): Errand?
+	if decision.action ~= "Move" then
 		return nil
 	end
-	-- Going round a gun does not put it off a place that it has already set out for.
-	local isOnItsWay = decision.mode == "Travel"
-		or decision.mode == "TownRaid"
-		or decision.mode == "Flank" and self._errandTo == place.id
-	if not isOnItsWay then
-		return nil
-	end
-	local toPlace = flat(place.center - obs.position).Magnitude
-	if toPlace < WildRules.KaijuRadius then
-		return place
-	end
+	local isTravelling = decision.mode == "Travel" or decision.mode == "TownRaid"
 	local goal = decision.moveTarget or obs.position
-	local isWorthIt = WildRules.IsWorthIt({
-		toPlace = toPlace,
-		onwards = flat(goal - place.center).Magnitude,
-		direct = flat(goal - obs.position).Magnitude,
-		speed = settings.WalkSpeed * Config.KaijuStride.OpenCountryMultiplier * 0.85,
-		secondsAwake = awakeFor,
-		secondsLeft = obs.roundTimeLeft,
-		healthShare = obs.health / math.max(obs.maxHealth, 1),
-		underWay = self._errandTo == place.id,
-	})
-	self._errandTo = if isWorthIt then place.id else nil
-	return if isWorthIt then place else nil
+	local chosen: Errand? = nil
+	for _, errand in self._getErrands() do
+		local isUnderWay = self._errandTo == errand.id
+		-- Going round a gun does not put it off a place that it has already set out for.
+		if not isTravelling and not (isUnderWay and decision.mode == "Flank") then
+			continue
+		end
+		local toPlace = flat(errand.center - obs.position).Magnitude
+		if toPlace < WildRules.KaijuRadius then
+			return errand
+		end
+		local isWorthIt = WildRules.IsWorthIt({
+			toPlace = toPlace,
+			onwards = flat(goal - errand.center).Magnitude,
+			direct = flat(goal - obs.position).Magnitude,
+			speed = settings.WalkSpeed * Config.KaijuStride.OpenCountryMultiplier * 0.85,
+			secondsAwake = errand.seconds,
+			secondsLeft = obs.roundTimeLeft,
+			healthShare = obs.health / math.max(obs.maxHealth, 1),
+			underWay = isUnderWay,
+		})
+		if isWorthIt and (isUnderWay or not chosen) then
+			chosen = errand
+		end
+	end
+	if isTravelling or chosen then
+		self._errandTo = if chosen then chosen.id else nil
+	end
+	return chosen
 end
 
 function AiKaijuService:_checkStuck(body: Body, now: number)

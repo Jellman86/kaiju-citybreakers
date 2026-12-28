@@ -65,6 +65,7 @@ function Refuges.For(plan: any, lairId: string): { Refuge }
 				or plan.LairAt(spot)
 				-- Something waits there for whoever is first. It does not sit on that by chance.
 				or plan.WildAt(x, z, FROM_PLACES)
+				or plan.NestAt(x, z, FROM_PLACES)
 			then
 				continue
 			end

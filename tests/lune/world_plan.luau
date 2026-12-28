@@ -282,6 +282,65 @@ test("the ring of a wild place is level, and there is a way in from all round", 
 	end
 end)
 
+test("two sky nests on each map, out in the country on level ground", function()
+	for _, region in WorldPlan.Regions do
+		local nests = WorldPlan.NestsOf(region.id)
+		assert(#nests == 2, `{#nests} on {region.id}`)
+		assert(flat(nests[1].center, nests[2].center) > 1200, `{region.id}: side by side`)
+		for _, nest in nests do
+			local at = nest.center
+			assert(WorldPlan.RegionAt(at.X).id == region.id, `{nest.id} is on the other map`)
+			assert(WorldPlan.Nest(nest.id) == nest and WorldPlan.NestAt(at.X, at.Z, 0) == nest)
+			assert(WorldPlan.CoastDistance(at.X, at.Z) > 300, `{nest.id} is by the edge`)
+			assert(WorldPlan.IsOpenCountry(at, nest.flat), `{nest.id} is in a town`)
+			assert(not WorldPlan.WildAt(at.X, at.Z, 220), `{nest.id} is in a wild place`)
+			assert(not WorldPlan.AirbaseAt(at.X, at.Z, 200), `{nest.id} is by an airbase`)
+			assert(not WorldPlan.OutpostAt(at.X, at.Z, 160), `{nest.id} is by an outpost`)
+			if region.id == "island" then
+				assert(WorldPlan.RiverDistance(at.X, at.Z) > nest.clear, `{nest.id}: river`)
+			end
+			for _, highway in plan.highways do
+				for _, point in highway.points do
+					local away = flat(point.position, at)
+					assert(away > nest.clear + 60, `{nest.id} is {away} from {highway.name}`)
+				end
+			end
+			for _, lair in WorldPlan.Lairs do
+				if lair.region == region.id then
+					local away = WorldPlan.LairReach(lair, at.X, at.Z)
+					assert(away > lair.rimRadius + nest.clear, `{nest.id}: {away} from {lair.id}`)
+				end
+			end
+			for _, city in plan.cities do
+				if city.region == region.id then
+					local away = flat(city.center, at) - city.radius
+					assert(away > 260, `{nest.id} is {away} from {city.cityId}`)
+				end
+			end
+			local steepest, open = 0, 0
+			for turn = 0, 23 do
+				local angle = turn / 24 * math.pi * 2
+				local before, climb = at.Y, 0
+				for distance = 0, nest.clear, 10 do
+					local height = WorldPlan.BaseHeight(
+						at.X + math.cos(angle) * distance,
+						at.Z + math.sin(angle) * distance
+					)
+					if distance <= nest.flat then
+						assert(math.abs(height - at.Y) < 1, `{nest.id}: {height} at {distance}`)
+					end
+					climb = math.max(climb, math.abs(height - before) / 10)
+					before = height
+				end
+				steepest = math.max(steepest, climb)
+				open += if climb < 0.9 then 1 else 0
+			end
+			print(`        {nest.id}: open on {open} sides of 24, {steepest} at the steepest`)
+			assert(open >= 16, `{nest.id} can only be entered from {open} sides of 24`)
+		end
+	end
+end)
+
 test("two guns stand in front of every power station, off the road", function()
 	for _, city in plan.cities do
 		local station = plan.buildingById[WorldPlan.PowerStationId(city.cityId)]

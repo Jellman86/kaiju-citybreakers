@@ -1018,6 +1018,45 @@ for _, region in WorldPlan.Regions do
 	end
 end
 
+-- Where a kaiju finds a sky nest (NestContract): two on each map, on either side of where it
+-- starts, each about as far from the nearest city as from the next.
+export type Nest = {
+	id: string,
+	region: string,
+	center: Vector3, -- on the ground
+	-- Level out to here, and as the country lies again from there on.
+	flat: number,
+	clear: number,
+}
+local NEST_FLAT, NEST_CLEAR = 42, 120
+local NESTS = {} :: { Nest }
+for _, spot in
+	{
+		{ "NestEast", "island", 1110, 17.5, 570 },
+		{ "NestWest", "island", -840, 29.7, -960 },
+		{ "NestEastDeep", "deep", 660, 30.4, -480 },
+		{ "NestWestDeep", "deep", -560, 27, 520 },
+		{ "NestEastMoon", "moon", 630, 257.2, -240 },
+		{ "NestWestMoon", "moon", -570, 268.8, 210 },
+	} :: { { any } }
+do
+	local origin = if spot[2] == DEEP.id
+		then DEEP.originX
+		elseif spot[2] == MOON.id then MOON.originX
+		else ISLAND.originX
+	table.insert(
+		NESTS,
+		table.freeze({
+			id = spot[1],
+			region = spot[2],
+			center = Vector3.new(origin + spot[3], spot[4], spot[5]),
+			flat = NEST_FLAT,
+			clear = NEST_CLEAR,
+		})
+	)
+end
+WorldPlan.Nests = table.freeze(NESTS)
+
 local AVENUE_HALF_WIDTH = 26
 local STREET_HALF_WIDTH = 18.5
 local TOWN_HALF_WIDTH = 14
@@ -1312,6 +1351,14 @@ local function levelWilds(x: number, z: number, land: number): number
 		if squared < place.clear * place.clear then
 			local blend = smoothstep(place.flat, place.clear, math.sqrt(squared))
 			land = place.center.Y + (land - place.center.Y) * blend
+		end
+	end
+	for _, nest in NESTS do
+		local dx, dz = x - nest.center.X, z - nest.center.Z
+		local squared = dx * dx + dz * dz
+		if squared < nest.clear * nest.clear then
+			local blend = smoothstep(nest.flat, nest.clear, math.sqrt(squared))
+			land = nest.center.Y + (land - nest.center.Y) * blend
 		end
 	end
 	return land
@@ -2894,6 +2941,37 @@ function WorldPlan.WildAt(x: number, z: number, margin: number): WildPlace?
 		local dx, dz = x - place.center.X, z - place.center.Z
 		if dx * dx + dz * dz < (place.flat + margin) ^ 2 then
 			return place
+		end
+	end
+	return nil
+end
+
+-- The sky nests of one map.
+function WorldPlan.NestsOf(regionId: string): { Nest }
+	local found = {}
+	for _, nest in NESTS do
+		if nest.region == regionId then
+			table.insert(found, nest)
+		end
+	end
+	return found
+end
+
+function WorldPlan.Nest(id: any): Nest?
+	for _, nest in NESTS do
+		if nest.id == id then
+			return nest
+		end
+	end
+	return nil
+end
+
+-- The nest whose level ground, and `margin` studs round it, this is part of.
+function WorldPlan.NestAt(x: number, z: number, margin: number): Nest?
+	for _, nest in NESTS do
+		local dx, dz = x - nest.center.X, z - nest.center.Z
+		if dx * dx + dz * dz < (nest.flat + margin) ^ 2 then
+			return nest
 		end
 	end
 	return nil

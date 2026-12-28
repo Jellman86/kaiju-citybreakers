@@ -13,7 +13,8 @@ on the sea floor, SET=subs what moves about down there, and SET=landmarks the co
 things that mark a town, and SET=forms what each kaiju's body turns into as it evolves, SET=power
 a city's power station, SET=moonbase, moonwild, moonfleet and moonkin all there is on the moon
 (moon.py), SET=moonstreet its traffic, cargo and vehicle works, SET=strike the submarine and the warship that a
-laser pointer calls (strike.py), SET=works, airbase, helmets and finds what is in works.py, SET=relics the prizes that wait there (relics.py), SET=mood what makes those places feel lived in (mood.py), SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
+laser pointer calls (strike.py), SET=works, airbase, helmets and finds what is in works.py, SET=relics the prizes that wait there (relics.py), SET=mood what makes those places feel lived in (mood.py), SET=nest the sky nest and the
+razorwings that hatch in it (nest.py), SET=brood the kaiju's young and what they grow into, and SET=wild the deer,
 trees, stones, wrecks and anemones of the wild places, and SET=battery the guns of the cities, four
 kinds with three tiers each, each on a sheet of its own.
 
@@ -3778,6 +3779,8 @@ exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "work
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "relics.py")).read(), "relics.py", "exec"))
 # And what makes those places feel lived in.
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mood.py")).read(), "mood.py", "exec"))
+# And the nest a kaiju wakes, with what comes out of it.
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nest.py")).read(), "nest.py", "exec"))
 
 
 def material(name, what):

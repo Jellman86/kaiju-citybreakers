@@ -11,7 +11,8 @@
 -- until people have tried them.
 local BroodContract = {}
 
-export type Move = "Walk" | "Roll" | "Fly"
+-- Dart: a razorwing, which flies as aircraft do (RazorFlight). Still: an egg.
+export type Move = "Walk" | "Roll" | "Fly" | "Dart" | "Still"
 -- What a grown one can do besides bite:
 -- Arc: the bite jumps on to the next gun or vehicle.
 -- Toss: its bolt sends a commander flying.
@@ -58,6 +59,8 @@ export type Mob = {
 	trick: Trick?,
 	-- The kind that comes out of it when it is shot, three at a time.
 	pieces: string?,
+	-- How much bigger it is for each evolution, if that is not what it is for the others.
+	grows: number?,
 }
 
 BroodContract.Tag = "KaijuHatchling"
@@ -348,6 +351,51 @@ local PEBBLET: Mob = table.freeze({
 	blastRadius = 8,
 })
 
+-- What comes out of a sky nest (NestContract), whichever kaiju woke it. Each bite is one of
+-- the few bolts it spits as it goes by.
+local RAZORWING: Mob = table.freeze({
+	id = "Razorwing",
+	name = "Razorwing",
+	move = "Dart" :: Move,
+	count = 0,
+	health = 34,
+	speed = 138,
+	size = Vector3.new(15, 7, 17),
+	bodyHeight = 7,
+	reach = 88,
+	biteSeconds = 0.3,
+	bite = table.freeze({
+		turret = 3,
+		unit = 4,
+		gunship = 9,
+		human = 3.6,
+		structure = 0,
+		core = 0,
+	}),
+	taste = table.freeze({}),
+	points = 30,
+	grows = 0.07,
+})
+-- One of the three in the nest. It does nothing but lie there.
+local SKY_EGG: Mob = table.freeze({
+	id = "SkyEgg",
+	name = "Sky egg",
+	move = "Still" :: Move,
+	count = 0,
+	health = 110,
+	speed = 0,
+	size = Vector3.new(7, 8.8, 7),
+	bodyHeight = 8.8,
+	reach = 0,
+	biteSeconds = 1,
+	bite = table.freeze({ turret = 0, unit = 0, human = 0, structure = 0, core = 0 }),
+	taste = table.freeze({}),
+	points = 35,
+	grows = 0,
+})
+BroodContract.Razorwing = RAZORWING
+BroodContract.SkyEgg = SKY_EGG
+
 BroodContract.Mobs = table.freeze({
 	ZAPLING,
 	STORMWING,
@@ -366,6 +414,8 @@ BroodContract.Mobs = table.freeze({
 	LONGFINGER,
 	NIGHTGAZE,
 	PEBBLET,
+	RAZORWING,
+	SKY_EGG,
 }) :: { Mob }
 
 -- The two kinds each kaiju has, young and grown.
@@ -436,6 +486,11 @@ function BroodContract.Greeter(kaijuId: string): Mob
 	mob.speed *= GREETER_PACE
 	mob.stunSeconds = nil
 	return table.freeze(mob) :: Mob
+end
+
+-- How big one is that hatched from a kaiju which had evolved so often.
+function BroodContract.SizeAt(mob: Mob, growth: number): number
+	return 1 + (mob.grows or BroodContract.SizePerGrowth) * growth
 end
 
 -- One entry for each creature in a call, by the kaiju making it. Its first evolution

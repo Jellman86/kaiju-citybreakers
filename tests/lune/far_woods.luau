@@ -66,6 +66,7 @@ local function newWorld(): any
 		Woods = always(1),
 		LairReach = always(1e6),
 		WildAt = always(false),
+		NestAt = always(false),
 		AirbaseAt = always(false),
 		OutpostAt = always(false),
 		IsOpenCountry = always(true),

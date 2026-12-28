@@ -42,6 +42,8 @@ local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local FloodService = require(script.Services.FloodService)
 local MoonCoverService = require(script.Services.MoonCoverService)
 local MoonService = require(script.Services.MoonService)
+local NestContract = require(ReplicatedStorage.Shared.NestContract)
+local NestService = require(script.Services.NestService)
 local FactoryService = require(script.Services.FactoryService)
 local KaijuIntelService = require(script.Services.KaijuIntelService)
 local KaijuRig = require(script.World.KaijuRig)
@@ -765,7 +767,7 @@ broodService =
 broodService:SetCoreProvider(function()
 	return cityCoreService:GetObjectives()
 end)
-broodService:SetStrengthProvider(function()
+local function youngStrength(): (number, number)
 	local commanders = 0
 	local alone: Player? = nil
 	for _, player in Players:GetPlayers() do
@@ -782,7 +784,19 @@ broodService:SetStrengthProvider(function()
 			then SoloTuning.Clamp(alone:GetAttribute(SoloTuning.Attribute))
 			else 0
 	)
-end)
+end
+broodService:SetStrengthProvider(youngStrength)
+local nestService = NestService.new({
+	roundService = roundService,
+	enemyService = enemyService,
+	economyService = economyService,
+	turretService = turretService,
+	airbaseService = airbaseService,
+	getStrength = youngStrength,
+	onWoken = function()
+		economyService:AwardBioEnergy(kaijuService:GetKaijuPlayer(), NestContract.Energy, "Food")
+	end,
+})
 combatService:SetSprintCallback(function(player, wants)
 	kaijuService:SetSprint(player, wants)
 end)
@@ -907,13 +921,27 @@ combatService:SetKaijuSlowedCallback(function()
 	kaijuService:Slow()
 	aiKaijuService:RecordSlowed()
 end)
-aiKaijuService:SetWildPlaceProvider(function()
+aiKaijuService:SetErrandProvider(function()
+	local errands = {}
 	local place, awakeFor = wildService:GetAwake()
 	if place then
-		return place, awakeFor
+		table.insert(errands, { id = place.id, center = place.center, seconds = awakeFor })
 	end
 	local kaiju = KaijuLocator.Character()
-	return if kaiju then treasureService:ForComputer(kaiju:GetPivot().Position) else nil, math.huge
+	if not kaiju then
+		return errands
+	end
+	local from = kaiju:GetPivot().Position
+	local treasure = if place then nil else treasureService:ForComputer(from)
+	if treasure then
+		table.insert(errands, { id = treasure.id, center = treasure.center, seconds = math.huge })
+	end
+	-- What flies out of a nest is no first lesson for a city's guns.
+	local nest = if KaijuGrowth.Level(kaiju) > 0 then nestService:Nearest(from) else nil
+	if nest then
+		table.insert(errands, { id = nest.id, center = nest.center, seconds = math.huge })
+	end
+	return errands
 end)
 
 rampageService = RampageService.new({
@@ -1203,6 +1231,7 @@ roundService:SetHooks({
 		end
 		turretService:ManStationGuards(isInPlay)
 		wildService:Begin(currentMap.id)
+		nestService:Begin(currentMap.id)
 		treasureService:Begin(currentMap.id)
 		-- It may be the same body as in the last round.
 		local body = KaijuLocator.Character()
@@ -1330,6 +1359,7 @@ roundService:SetHooks({
 		airstrikeService:Clear()
 		jetService:ClearRound()
 		airbaseService:ClearRound()
+		nestService:ClearRound()
 		floodService:Clear()
 		moonService:Clear()
 		wildService:Clear()
@@ -1630,6 +1660,7 @@ turretPlacementService:Start()
 supplyDropService:Start()
 airstrikeService:Start()
 airbaseService:Start()
+nestService:Start()
 jetService:Start()
 floodService:Start()
 moonService:Start()
@@ -1742,6 +1773,7 @@ game:BindToClose(function()
 	supplyDropService:Stop()
 	airstrikeService:Stop()
 	jetService:Stop()
+	nestService:Stop()
 	airbaseService:Stop()
 	floodService:Stop()
 	moonService:Stop()

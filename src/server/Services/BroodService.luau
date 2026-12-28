@@ -28,6 +28,7 @@ local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local UnitContract = require(ReplicatedStorage.Shared.UnitContract)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
 local WildRules = require(ReplicatedStorage.Shared.WildRules)
+local YoungModel = require(script.Parent.Parent.World.YoungModel)
 
 local HORIZONTAL = Vector3.new(1, 0, 1)
 local STEP_SECONDS = 1 / 12
@@ -363,38 +364,18 @@ function BroodService:_hatch(
 	local id = `{BroodContract.IdPrefix}{self._sequence}`
 	local toughness, might = self._getStrength()
 	local health = math.round(mob.health * toughness)
-	local model = Instance.new("Model")
-	model.Name = mob.name
-	local root = Instance.new("Part")
-	root.Name = "Body"
-	local growth = if isAlpha
-		then BroodContract.AlphaGrowth
-		else KaijuGrowth.Level(KaijuLocator.Character())
-	local size = mob.size * (1 + BroodContract.SizePerGrowth * growth)
-	root.Size = size
-	root.Transparency = 1
-	root.Anchored = true
-	root.CanCollide = false
-	root.CanTouch = false
-	root.CastShadow = false
-	root.CollisionGroup = DestructibleContract.DamageHitboxCollisionGroup
-	root.CFrame = CFrame.new(position + Vector3.new(0, size.Y / 2, 0))
-		* CFrame.Angles(0, self._random:NextNumber(0, math.pi * 2), 0)
-	root.Parent = model
-	model.PrimaryPart = root
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	model:SetAttribute(EnemyContract.Attribute.Id, id)
-	model:SetAttribute(EnemyContract.Attribute.Health, health)
-	model:SetAttribute(EnemyContract.Attribute.MaxHealth, health)
-	model:SetAttribute(BroodContract.MobAttribute, mob.id)
-	model:SetAttribute(KaijuRoster.CharacterAttribute, kindId)
-	model:SetAttribute(BroodContract.BiteAttribute, 0)
-	model:SetAttribute(BroodContract.GrowthAttribute, growth)
-	if isAlpha then
-		model:SetAttribute(BroodContract.AlphaAttribute, true)
-	end
-	CollectionService:AddTag(model, BroodContract.Tag)
-	model.Parent = folder
+	local model, root = YoungModel.New({
+		id = id,
+		mob = mob,
+		kindId = kindId,
+		growth = if isAlpha
+			then BroodContract.AlphaGrowth
+			else KaijuGrowth.Level(KaijuLocator.Character()),
+		health = health,
+		at = CFrame.new(position) * CFrame.Angles(0, self._random:NextNumber(0, math.pi * 2), 0),
+		parent = folder,
+		attributes = if isAlpha then { [BroodContract.AlphaAttribute] = true } else nil,
+	})
 	local record: Hatchling = {
 		id = id,
 		mob = mob,
@@ -431,11 +412,7 @@ function BroodService:_remove(record: Hatchling, how: "Defeated" | "Burst" | "Go
 		return
 	end
 	self._brood[record.id] = nil
-	CollectionService:RemoveTag(record.model, BroodContract.Tag)
-	record.model:SetAttribute(BroodContract.StateAttribute, how)
-	record.root.CanQuery = false
-	-- Long enough for clients to see why it went.
-	task.delay(1, record.model.Destroy, record.model)
+	YoungModel.Remove(record.model, how)
 	self:_publishCount()
 end
 

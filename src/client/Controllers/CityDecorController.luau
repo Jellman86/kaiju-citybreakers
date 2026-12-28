@@ -840,6 +840,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 			and hit.Normal.Y > 0.75
 			and WorldPlan.IsOpenCountry(hit.Position, 30)
 			and not WorldPlan.WildAt(x, z, 0)
+			and not WorldPlan.NestAt(x, z, 0)
 			and not WorldPlan.AirbaseAt(x, z, 0)
 			and not WorldPlan.OutpostAt(x, z, 10)
 			and not MoonRules.DomeAt(hit.Position)
