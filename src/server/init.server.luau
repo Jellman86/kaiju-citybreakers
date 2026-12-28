@@ -993,12 +993,13 @@ local function hasParticipants(): boolean
 	return false
 end
 
--- A commander's round opens on the kaiju in its lair (OpeningShotController), which is a
--- long way from their city. Roblox only sends what is near a player unless it is asked.
+-- A round opens on the kaiju in its lair (OpeningShotController), which is a long way from
+-- the cities, and from the lobby its own player comes from. Roblox only sends what is near
+-- a player unless it is asked.
 local function sendLairAhead(at: Vector3?)
 	local place = at or WorldPlan.KaijuSpawn(kaijuService:GetRoundKind().lair).Position
 	for _, player in Players:GetPlayers() do
-		if PlayerRole.IsHuman(player) then
+		if PlayerRole.IsHuman(player) or PlayerRole.IsKaiju(player) then
 			task.spawn(function()
 				pcall(function()
 					player:RequestStreamAroundAsync(place, 5)

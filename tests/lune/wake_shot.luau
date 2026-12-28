@@ -31,7 +31,7 @@ local function wanted(more: { [string]: any }?): boolean
 	local moment: { [string]: any } = {
 		before = "Countdown",
 		phase = "Active",
-		isCommander = true,
+		hasPart = true,
 		isCalm = false,
 		isBusy = false,
 	}
@@ -41,12 +41,12 @@ local function wanted(more: { [string]: any }?): boolean
 	return WakeShot.IsWanted(moment)
 end
 
-test("a commander sees it when the round begins", function()
+test("commanders and the kaiju see it when the round begins", function()
 	assert(wanted())
 end)
 
 test("nobody else does, nor anybody in the middle of something", function()
-	assert(not wanted({ isCommander = false }), "the kaiju has an opening of its own")
+	assert(not wanted({ hasPart = false }), "somebody who only watches")
 	assert(not wanted({ isCalm = true }), "reduced effects")
 	assert(not wanted({ isBusy = true }), "a panel is open")
 end)
@@ -70,7 +70,8 @@ test("waiting for the kaiju comes out of the shot, not out of the round", functi
 end)
 
 test("every kaiju gets up and is seen to roar, however late it arrived", function()
-	local shortest = WakeShot.Length(WakeShot.Patience)
+	local shortest =
+		math.min(WakeShot.Length(WakeShot.Patience), WakeShot.Length(WakeShot.Patience, true))
 	for _, kind in KaijuRoster.Order do
 		local roarAt = WakeShot.RoarAt(kind.lair)
 		assert(roarAt >= WakeShot.RiseSeconds, `{kind.id} has no time to get up`)
@@ -78,6 +79,11 @@ test("every kaiju gets up and is seen to roar, however late it arrived", functio
 		assert(roarAt + 0.6 < shortest, `{kind.id} is cut off before it opens its mouth`)
 	end
 	assert(WakeShot.RoarAt("NoSuchLair") >= WakeShot.RiseSeconds)
+end)
+
+test("its own player sees it for two and a half to three seconds", function()
+	assert(WakeShot.Length(0, true) == 3 and WakeShot.Length(5, true) == 2.5)
+	assert(WakeShot.PatienceOf(true) < WakeShot.PatienceOf(false))
 end)
 
 test("a press skips it, but not one that was already on its way", function()

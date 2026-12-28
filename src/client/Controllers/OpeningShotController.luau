@@ -1,8 +1,8 @@
 --!strict
 
 -- The start of a round. A commander first sees the kaiju get up in its lair and roar
--- (WakeShot has the rules), and then their own city; everybody else hears it roar from
--- wherever they are.
+-- (WakeShot has the rules), and then their own city. Whoever plays it sees the same from in
+-- front of themselves, and everybody else hears it from wherever they are.
 --
 -- The lair is far from every city, so the server asks for it to be sent ahead (init.server).
 -- If the kaiju or its ground has not come within a second there is no shot. However the
@@ -24,6 +24,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SceneStage = require(script.Parent.Parent.Effects.SceneStage)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local UiKit = require(script.Parent.Parent.UiKit)
+local WalkControls = require(script.Parent.Parent.WalkControls)
 local WakeShot = require(ReplicatedStorage.Shared.WakeShot)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
@@ -31,6 +32,8 @@ local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
 
 local STEP = "OpeningShot"
+-- The stick this far over is somebody who wants to be off.
+local WALKS = 0.5
 -- How far down to look for the ground: past the feet of any of them.
 local DOWN = Vector3.new(0, -90, 0)
 -- In case the frames stop coming, or one of them goes wrong.
@@ -64,12 +67,12 @@ OpeningShotController.__index = OpeningShotController
 function OpeningShotController.new(
 	roundController: any,
 	cameraController: any,
-	combatEffectsController: any
+	poserOf: (kaiju: Model) -> any
 )
 	return setmetatable({
 		_rounds = roundController,
 		_camera = cameraController,
-		_effects = combatEffectsController,
+		_poserOf = poserOf,
 		_phase = "",
 		_finish = nil :: (() -> ())?,
 		_unsubscribe = nil :: (() -> ())?,
@@ -80,6 +83,10 @@ local function isBusy(): boolean
 	return PanelState.IsOpen(PanelState.Attribute.Opening)
 		or PanelState.IsDown()
 		or player:GetAttribute("NeedsEvacuation") == true
+end
+
+local function hasPart(): boolean
+	return PlayerRole.IsHuman(player) or PlayerRole.IsKaiju(player)
 end
 
 local function body(): (Model?, BasePart?)
@@ -180,7 +187,10 @@ end
 
 function OpeningShotController:_play(kaiju: Kaiju, seconds: number)
 	local character, root = kaiju.character, kaiju.root
-	local poser = self._effects:PoserOf(character)
+	local poser = self._poserOf(character)
+	local isOwn = character == player.Character
+	-- One that was held over when it began does not count until it has been let go.
+	local isStickFree = false
 	local roarAt = WakeShot.RoarAt(kaiju.lairId)
 	local startedAt = os.clock()
 	local connections = {} :: { RBXScriptConnection }
@@ -256,11 +266,23 @@ function OpeningShotController:_play(kaiju: Kaiju, seconds: number)
 			elapsed >= seconds
 			or not camera
 			or not root:IsDescendantOf(Workspace)
-			or not PlayerRole.IsHuman(player)
+			or not hasPart()
+			or isOwn ~= (character == player.Character)
 			or isBusy()
 		then
 			finish()
 			return
+		end
+		if isOwn then
+			-- It would walk off on its knees.
+			local stick = WalkControls.Stick()
+			local isWalking = stick ~= nil and stick.Magnitude > WALKS
+			if not isWalking then
+				isStickFree = true
+			elseif isStickFree and WakeShot.CanSkip(elapsed) then
+				finish()
+				return
+			end
 		end
 		opened.Hold()
 		if not isRising and elapsed >= roarAt - WakeShot.RiseSeconds then
@@ -291,13 +313,15 @@ end
 
 function OpeningShotController:_open()
 	local askedAt = os.clock()
+	local isOwn = PlayerRole.IsKaiju(player)
+	local patience = WakeShot.PatienceOf(isOwn)
 	local kaiju = findKaiju()
-	while not kaiju and os.clock() - askedAt < WakeShot.Patience and self._phase == "Active" do
+	while not kaiju and os.clock() - askedAt < patience and self._phase == "Active" do
 		task.wait(0.05)
 		kaiju = findKaiju()
 	end
-	if kaiju and self._phase == "Active" and PlayerRole.IsHuman(player) and not isBusy() then
-		self:_play(kaiju, WakeShot.Length(os.clock() - askedAt))
+	if kaiju and self._phase == "Active" and hasPart() and not isBusy() then
+		self:_play(kaiju, WakeShot.Length(os.clock() - askedAt, isOwn))
 	else
 		self:_announce()
 	end
@@ -324,7 +348,7 @@ function OpeningShotController:_onRound(snapshot: any)
 		WakeShot.IsWanted({
 			before = before,
 			phase = snapshot.phase,
-			isCommander = PlayerRole.IsHuman(player),
+			hasPart = hasPart(),
 			isCalm = player:GetAttribute("ReducedEffects") == true,
 			isBusy = isBusy(),
 		})

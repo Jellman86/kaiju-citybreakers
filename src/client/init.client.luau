@@ -153,8 +153,13 @@ local combatController = CombatController.new(
 )
 local combatEffectsController =
 	CombatEffectsController.new(abilityEffectRemote, cityDecorController)
-local openingShotController =
-	OpeningShotController.new(roundController, cameraController, combatEffectsController)
+-- Whatever moves a kaiju's body on this screen, its own player's or anybody else's.
+local function poserOf(kaiju: Model): any
+	return if kaiju == Players.LocalPlayer.Character
+		then combatController:GetPoser()
+		else combatEffectsController:PoserOf(kaiju)
+end
+local openingShotController = OpeningShotController.new(roundController, cameraController, poserOf)
 local destructionController = DestructionController.new(destructionStateRemote)
 local enemyEffectsController = EnemyEffectsController.new()
 local captureMarkerController = CaptureMarkerController.new()
@@ -181,12 +186,6 @@ local climbController = ClimbController.new(climbRemote, kaijuIntelController)
 local flightController = FlightController.new(flightRemote, climbController, kaijuIntelController)
 local mobilityVehicleController =
 	MobilityVehicleController.new(mobilityControlRemote, kaijuIntelController)
--- Whatever moves a kaiju's body on this screen, its own player's or anybody else's.
-local function poserOf(kaiju: Model): any
-	return if kaiju == Players.LocalPlayer.Character
-		then combatController:GetPoser()
-		else combatEffectsController:PoserOf(kaiju)
-end
 local ramController = RamController.new(ramRemote, kaijuIntelController, poserOf)
 local mineController = MineController.new(mineRemote, kaijuIntelController, poserOf)
 local coreShieldController = CoreShieldController.new(roundController, kaijuIntelController)

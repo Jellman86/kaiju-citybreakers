@@ -22,7 +22,7 @@ PanelState.Attribute = table.freeze({
 	Shop = "ShopOpen",
 	Tutorial = "TutorialOpen",
 	Play = "PlayOpen",
-	-- The kaiju waking, before a commander's round (OpeningShotController). It is over
+	-- The kaiju waking, before a round (OpeningShotController). It is over
 	-- at a press, and that press should do nothing else.
 	Opening = "OpeningShot",
 })
@@ -31,7 +31,7 @@ PanelState.Attribute = table.freeze({
 -- the guide's corner.
 PanelState.CardsUp = "EvolutionCardsUp"
 -- A scene has the whole screen for a moment: a kaiju's own evolution (EvolveScene), or
--- the kaiju waking at the start of a commander's round (OpeningShotController).
+-- the kaiju waking at the start of a round (OpeningShotController).
 PanelState.Scene = "EvolveScene"
 -- Something is stamped across the screen: what is different about this round, the last minute
 -- or who finished it (TwistController), or the last stand (LastStandController). Nothing else
