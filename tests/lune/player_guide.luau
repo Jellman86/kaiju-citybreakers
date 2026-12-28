@@ -335,6 +335,18 @@ test("losing the factory explains the depot", function()
 	assert(GuideRules.Commander(commander({ factoryLost = true })).id == "depot", "depot")
 end)
 
+test("somebody new is told how to run on the way to the first town", function()
+	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
+		for _, wayOut in { Vector3.new(0, 0, 680), false } do
+			local state = kaiju({ stage = "Learning", input = input })
+			state.wayOut = wayOut or nil
+			local step = GuideRules.Kaiju(state)
+			assert(step.id == (if wayOut then "leave" else "walk"), step.id)
+			assert(step.detail:find("to go faster") and #step.detail <= 80, step.detail)
+		end
+	end
+end)
+
 test("a new kaiju walks, smashes, tries its attacks and then hunts cores", function()
 	local steps = {
 		{ id = "leave", state = kaiju({ wayOut = Vector3.new(0, 0, 680) }) },

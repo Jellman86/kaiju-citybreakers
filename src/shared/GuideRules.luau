@@ -857,7 +857,9 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			return {
 				id = "leave",
 				title = `LEAVE {string.upper(state.lairName or "the Lair")}`,
-				detail = `{controls.walk} and follow the marker through the gap in the rocks.`,
+				detail = if stage ~= nil
+					then `{controls.walk} and follow the marker. {controls.run} to go faster!`
+					else `{controls.walk} and follow the marker through the gap in the rocks.`,
 				target = state.wayOut,
 				targetName = "WAY OUT",
 			}
@@ -865,7 +867,9 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		return {
 			id = "walk",
 			title = `WALK TO {string.upper(state.settlementName or "the nearest town")}`,
-			detail = `{controls.walk} and follow the marker. Smash buildings there.`,
+			detail = if stage ~= nil
+				then `{controls.walk} and follow the marker. {controls.run} to go faster!`
+				else `{controls.walk} and follow the marker. Smash buildings there.`,
 			target = state.settlementPosition,
 			targetName = string.upper(state.settlementName or "town"),
 		}

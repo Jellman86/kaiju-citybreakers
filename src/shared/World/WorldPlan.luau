@@ -1004,6 +1004,70 @@ function WorldPlan.LairAt(position: Vector3): Lair?
 	return nil
 end
 
+-- The ways out of a lair: one gap in its walls towards each city of its map, in play or not.
+-- `gap` is just outside it, `town` the town nearest to that and `onward` how far it is from
+-- the one to the edge of the other. A kaiju that has not evolved has nothing to do anywhere
+-- but in a town.
+export type WayOut = { gap: Vector3, town: CityPlan, onward: number }
+local PAST_LAIR = 40
+local waysOut: { [string]: { WayOut } } = {}
+function WorldPlan.WaysOut(lair: Lair): { WayOut }
+	local known = waysOut[lair.id]
+	if known then
+		return known
+	end
+	local plan = WorldPlan.Get()
+	local middle = Vector3.new(lair.center.X, 0, lair.center.Z)
+	local ways = {} :: { WayOut }
+	for _, city in WorldPlan.CitiesOf(lair.region) do
+		local offset = Vector3.new(city.center.X, 0, city.center.Z) - middle
+		local gap = middle + offset.Unit * (lair.outerRadius + PAST_LAIR)
+		local best: CityPlan? = nil
+		local onward = math.huge
+		for _, town in plan.towns do
+			local away = (Vector3.new(town.center.X, 0, town.center.Z) - gap).Magnitude
+				- town.radius
+			if away < onward then
+				best, onward = town, away
+			end
+		end
+		if best then
+			table.insert(ways, { gap = gap, town = best, onward = math.max(0, onward) })
+		end
+	end
+	waysOut[lair.id] = ways
+	return ways
+end
+
+-- The way out that leads to a town soonest, for a kaiju standing at `from` and looking along
+-- `look`. From the middle they are all as near, and the one ahead has the edge.
+function WorldPlan.QuickestWayOut(lair: Lair, from: Vector3, look: Vector3?): WayOut?
+	local best: WayOut? = nil
+	local least = math.huge
+	for _, way in WorldPlan.WaysOut(lair) do
+		local offset = (way.gap - from) * Vector3.new(1, 0, 1)
+		local facing = if look and offset.Magnitude > 1 then look:Dot(offset.Unit) else 0
+		local cost = offset.Magnitude * (1.5 - facing * 0.5) + way.onward
+		if cost < least then
+			best, least = way, cost
+		end
+	end
+	return best
+end
+
+-- Where somebody new to the kaiju wakes: on the floor of the lair, but well on the way to
+-- that town, with room in front of them for the camera (WakeShot).
+local NEW_START_SHORT = 90
+function WorldPlan.NewKaijuSpawn(lairId: string): (Vector3, Vector3)
+	local lair: Lair = (WorldPlan.Lairs :: any)[lairId] or STORM_PEAK
+	local way = WorldPlan.QuickestWayOut(lair, lair.center)
+	if not way then
+		return lair.center, Vector3.zAxis
+	end
+	local ahead = ((way.gap - lair.center) * Vector3.new(1, 0, 1)).Unit
+	return lair.center + ahead * math.max(0, lair.floorRadius - NEW_START_SHORT), ahead
+end
+
 -- Positive inland, negative out to sea.
 local function islandCoast(x: number, z: number): number
 	local r = math.sqrt(x * x + z * z)

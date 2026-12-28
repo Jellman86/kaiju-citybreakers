@@ -995,8 +995,8 @@ end
 
 -- A commander's round opens on the kaiju in its lair (OpeningShotController), which is a
 -- long way from their city. Roblox only sends what is near a player unless it is asked.
-local function sendLairAhead()
-	local place = WorldPlan.KaijuSpawn(kaijuService:GetRoundKind().lair).Position
+local function sendLairAhead(at: Vector3?)
+	local place = at or WorldPlan.KaijuSpawn(kaijuService:GetRoundKind().lair).Position
 	for _, player in Players:GetPlayers() do
 		if PlayerRole.IsHuman(player) then
 			task.spawn(function()
@@ -1073,16 +1073,19 @@ roundService:SetHooks({
 	onActiveStart = function(isSoloAiCity)
 		-- Asked before characters load: a kaiju who leaves while they do has lost,
 		-- and the computer does not step in.
-		local isComputer = kaijuService:GetKaijuPlayer() == nil
+		local kaijuPlayer = kaijuService:GetKaijuPlayer()
+		local isComputer = kaijuPlayer == nil
+		local wakesAt: Vector3? = nil
 		-- Which kaiju it is can change until now, and with it where it wakes.
 		if Config.World.LivingIsland then
-			worldService:PlaceKaijuSpawn(
+			wakesAt = worldService:PlaceKaijuSpawn(
 				kaijuService:GetRoundKind().lair,
-				cityCoreService:GetActiveCityIds()
+				cityCoreService:GetActiveCityIds(),
+				kaijuPlayer ~= nil and not roundService:HasPlayed(kaijuPlayer)
 			)
 		end
 		-- Again: it may be another kaiju by now, and what was sent is not kept for ever.
-		sendLairAhead()
+		sendLairAhead(wakesAt)
 		kaijuService:SetRoundActive(true)
 		activeSince = os.clock()
 		local function isInPlay(cityId: string): boolean

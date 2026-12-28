@@ -438,7 +438,13 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 	-- the kaiju everything is reached through one of those gaps.
 	local wayOut: Vector3? = nil
 	local lair = WorldPlan.LairAt(root.Position)
-	if lair then
+	local isNew = FirstRoundStage.Get() ~= nil
+		and numberOn(player, EconomyContract.PlayerAttribute.EvolutionLevel, 0) == 0
+	if lair and isNew then
+		-- Somebody new is looking for a town, so what counts is the whole of the way there.
+		local way = WorldPlan.QuickestWayOut(lair, root.Position, root.CFrame.LookVector)
+		wayOut = if way then way.gap else nil
+	elseif lair then
 		local middle = lair.center * HORIZONTAL
 		local nearest = math.huge
 		for _, city in plan.cities do
