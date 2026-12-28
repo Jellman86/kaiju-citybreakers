@@ -2,6 +2,14 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — Version 38 is published, without the several-player suites
+
+- **Published:** place version 38 at 15:14, built from commit `e601589`. Roblox's own server reports version 38 with 471 scripts, and none of the test tools.
+- **Not run: the suites with several players.** The PC they need was in use, and the owner said to publish and that they would test it themselves. The start of a round, the gun limit, the computer's city, the airbase, the planes and the nests have **never been tried with two or more people.**
+- **What was run:** all the checks on the code, and one agent in Studio on one Mac: a round begun on each of the three maps, on both sides, in Core Attack and Total Destruction, without a script error of ours; a mine laid with five guns standing; the keys of a gun next to you resting while one is being placed; a helicopter thrown at a hotel, which burst on the wall, slid down it and lay in the street after a second.
+- **Reviews:** two fresh bug reviews before the last changes and one of them. That one found seven faults, all mended before publishing: a mine near your own gun took the gun down; hidden prompts still answered to their keys; one hitch every few seconds kept the picture at half detail for minutes; holes sank into round towers. A mine, a hitch and a map that loads slowly now have tests or were tried.
+- **No game critic has scored version 38.** The last mark is 7 out of 10, for version 37.
+
 ## 2026-12-28 — What makes the game slow, measured on a PC
 
 - **Who and how:** one agent on a Windows PC (RTX 4070), Studio with the PlayStation 5 preset at 1080p and graphics level 21, commit `ffede90`, standing still at fixed places and in a fight. **These are not numbers from a PlayStation**; they show what costs most, not how fast it runs there.

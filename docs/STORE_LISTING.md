@@ -6,7 +6,9 @@
 > - Translations go one language to a call. Five at once all came back with error code 0, the rate limit.
 > - Home-page pictures are uploaded first and then switched on as a set with `personalization/create`, which starts their statistics afresh.
 
-> **For version 38** the texts are in [listing-v38.json](../assets/store/listing-v38.json): the same as for 37 but for the second line, which is about flying, and new update notes. The icon is new as well, and there is a video. Not applied yet.
+> **For version 38** the texts are in [listing-v38.json](../assets/store/listing-v38.json): the same as for 37 but for the second line, which is about flying, and new update notes. The icon is new as well, and there is a video.
+>
+> **Applied on 2026-12-28 with version 38:** the texts in all eleven languages and the icon. Spanish was refused twice by the text filter (error code 20) for its line about waking a nest and sending the flyers out, and went through as "allies with wings"; error code 19 means longer than 1,000 characters. For the icon alone the `PATCH` needs `assetId` in its body too. Still open, and the owner's: promotional text, announcement, event and the video.
 
 > **For version 37** the texts to use are in [listing-v37.json](../assets/store/listing-v37.json), in all eleven languages, and the plan round them is in [MARKETING.md](MARKETING.md). What follows is how the version 36 listing was made.
 
