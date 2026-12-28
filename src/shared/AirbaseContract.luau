@@ -26,7 +26,7 @@ AirbaseContract.Height = 14
 AirbaseContract.Seconds = 6
 -- Worth nearly two guns (EconomyContract.CaptureRewardPoints), and its own two come with it: it
 -- is a long way out, and the kaiju may be there first.
-AirbaseContract.RewardPoints = 200
+AirbaseContract.RewardPoints = 250
 
 -- How far it is after `dt` more seconds.
 function AirbaseContract.Take(progress: number, isThere: boolean, dt: number): number

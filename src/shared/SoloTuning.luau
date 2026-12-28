@@ -12,10 +12,10 @@ SoloTuning.First = -1
 SoloTuning.Easiest = -4
 SoloTuning.Hardest = 3
 
--- A little over what it has against one person, because the computer plays it more gently than
--- a person would (Config.AiKaiju.SoloDifficultyScale). A step is what a round won or lost
+-- About what it has against one person. The computer plays it more gently than a person would
+-- (Config.AiKaiju.SoloDifficultyScale), but has nobody to stop it waking a sky nest. A step is what a round won or lost
 -- changes, and wide enough that three or four rounds find a fair fight (tools/balance).
-local KAIJU_HEALTH_SHARE = 1.06
+local KAIJU_HEALTH_SHARE = 0.95
 local KAIJU_HEALTH_STEP = 0.07
 local CITY_DAMAGE_FIRST, CITY_DAMAGE_GROWTH = 0.8, 1.12
 local CITY_PACE_FIRST, CITY_PACE_STEP = 0.4, 0.2

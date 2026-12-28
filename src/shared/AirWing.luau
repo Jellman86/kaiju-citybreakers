@@ -88,7 +88,7 @@ AirWing.ReplaceSeconds = 40
 AirWing.Health = 95
 -- A pair of missiles each time it comes in, and then home.
 AirWing.Passes = 4
-AirWing.MissileDamage = 17
+AirWing.MissileDamage = 28
 -- It fires between these two distances, if what it is after is this nearly ahead of it.
 AirWing.FireNear, AirWing.FireFar = 130, 420
 AirWing.FireDegrees = 32

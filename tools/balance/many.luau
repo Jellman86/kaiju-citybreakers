@@ -75,7 +75,7 @@ function Rounds.Play(setup: Setup): any
 	end
 	local tries = setup.tries or TRIES
 	local wins, close, late, cities, retreats, points = 0, 0, 0, 0, 0, 0
-	local broke, changes = 0, 0
+	local broke, changes, planes, nests = 0, 0, 0, 0
 	local seconds, arrived = {} :: { number }, {} :: { number }
 	local fights, walks, aways, deads, quiets, worsts = {}, {}, {}, {}, {}, {}
 	local levels = 0
@@ -119,6 +119,7 @@ function Rounds.Play(setup: Setup): any
 				kind = RunRules.KindAt(place),
 				drawn = drawn[region],
 				noStand = setup.noStand,
+				noAir = setup.noAir,
 				noMinute = setup.noMinute,
 				ruin = setup.ruin,
 				twist = if place == last then setup.twist else nil,
@@ -153,6 +154,8 @@ function Rounds.Play(setup: Setup): any
 		cities += outcome.cities
 		retreats += outcome.retreats
 		changes += outcome.changes
+		planes += outcome.planes
+		nests += outcome.nests
 		broke += if outcome.cities > 0 then 1 else 0
 		points += outcome.points
 		table.insert(seconds, outcome.seconds)
@@ -207,6 +210,8 @@ function Rounds.Play(setup: Setup): any
 		cities = cities / tries,
 		retreats = retreats / tries,
 		changes = changes / tries,
+		planes = planes / tries,
+		nests = nests / tries,
 		-- Rounds in which at least one city fell.
 		broke = broke / tries,
 		points = points / tries,
@@ -243,6 +248,7 @@ function Rounds.Line(name: string, result: any)
 			"driving",
 			"units",
 			"jets",
+			"flying",
 			"strikes",
 			"rams",
 			"mines",

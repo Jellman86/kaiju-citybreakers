@@ -683,6 +683,25 @@ function GuideRules.Commander(state: CommanderState): Step
 		and state.retreat ~= "Returning"
 		and (not isComing or treasure.distance < GuideRules.NearlyThere)
 
+	-- Out to the airbase, which takes half a minute that guns could be bought in. So first when
+	-- there is nothing to spend, and else once it has been spent.
+	local takeAirbase = if airbase
+			and not airbase.isOpen
+			and not isComing
+			and state.gunsHeld >= GuideRules.GunGoal
+		then {
+			id = "airbase",
+			title = "TAKE THE AIRBASE",
+			detail = if state.mode == "OnFoot" and airbase.distance > 180
+				then `It gives you planes and two guns. Go up to a vehicle and {lowerFirst(
+					controls.board
+				)}.`
+				else "It gives you planes and two guns. Stand in its ring.",
+			target = airbase.position,
+			targetName = "AIRBASE",
+		} :: Step
+		else nil
+
 	if state.factoryLost then
 		return shop(
 			"depot",
@@ -836,23 +855,8 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = "GET READY",
 			detail = `{state.kaijuName} is coming. Stay near your guns and save up for more units.`,
 		}
-	elseif
-		airbase
-		and not airbase.isOpen
-		and not isComing
-		and state.gunsHeld >= GuideRules.GunGoal
-	then
-		return {
-			id = "airbase",
-			title = "TAKE THE AIRBASE",
-			detail = if state.mode == "OnFoot" and airbase.distance > 180
-				then `It gives you planes and two guns. Go up to a vehicle and {lowerFirst(
-					controls.board
-				)}.`
-				else "It gives you planes and two guns. Stand in its ring.",
-			target = airbase.position,
-			targetName = "AIRBASE",
-		}
+	elseif takeAirbase and (state.points < GuideRules.TankCost or not worthTheWalk) then
+		return takeAirbase
 	elseif state.nest and not isComing and state.nest.distance < GuideRules.NestReach then
 		return {
 			id = "nest",
@@ -892,6 +896,8 @@ function GuideRules.Commander(state: CommanderState): Step
 		)
 		step.progress = if state.capacity > 0 then state.units / state.capacity else nil
 		return step
+	elseif takeAirbase then
+		return takeAirbase
 	elseif not state.hasHitWeakSpot and state.kaijuSpotted then
 		return {
 			id = "strike",

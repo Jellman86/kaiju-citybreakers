@@ -267,6 +267,12 @@ test(
 		}
 		local step = GuideRules.Commander(commander(state))
 		assert(step.id == "airbase" and step.target == base.position, step.id)
+		-- What there is to spend comes first, and the way out there while it adds up again.
+		state.points, state.consoleDistance = GuideRules.WorthTheWalk, 90
+		assert(GuideRules.Commander(commander(state)).id ~= "airbase", "guns and tanks first")
+		state.points = GuideRules.TankCost - 1
+		assert(GuideRules.Commander(commander(state)).id == "airbase", "nothing to spend")
+		state.points = nil
 		state.gunsHeld = 1
 		assert(GuideRules.Commander(commander(state)).id == "guns", "guns first")
 		state.gunsHeld = GuideRules.GunGoal

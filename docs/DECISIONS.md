@@ -1496,6 +1496,25 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Basis:** the owner asked for all three: planes that are bought and flown with some skill, "a bit like the Ace Combat advanced mode" but not overcomplicated; the airbase as a place on the map that is captured, with its guns; and for the kaiju a nest that it captures and that sends out its own flyers. The plan and the controls are in `AIRBASES.md`.
 - **Decision, how a plane flies:** lean over, then pull. Hard turns cost speed, boost runs out, and too slow means the nose drops. Whoever lets go comes level, and is helped up from the ground. So a beginner stays in the air, and a good pilot turns inside a bad one.
 - **Decision, what it does:** a gun of `8` a round with a reach of about `620` studs, and two missiles every `6` seconds after a lock of `0.8`. Measured with `tools/balance/jet_pilot.luau`, where a made-up pilot flies the real flight model at a walking kaiju: about `5` a second for a beginner and `13` for somebody very good. A tank with somebody in it does `30` when every shot hits, about a third of that in practice. A plane is not a stronger tank. It is safer, quicker, and a different thing to be good at. All of it provisional. **n = 0 players.**
-- **Decision, the airbase starts closed** in a city with commanders and pays `200` points. This takes the computer's two aircraft away from them until somebody goes there, so it does not make the kaiju weaker.
+- **Decision, the airbase starts closed** in a city with commanders and pays `200` points (`250` since the change below). This takes the computer's two aircraft away from them until somebody goes there, so it does not make the kaiju weaker.
+- **Changed the same day, after playing it on paper** (`tools/balance/air.luau`, paper rounds, seeded; what people do in it is guessed). A plane was the worst thing a commander could spend points on: about as much harm as on foot, for `120` points and the time to get there. And half a minute on the way to the airbase, early on, was half a minute without new guns. Both made the kaiju win `10` to `30` points more often.
+  - A plane's bullets do `20` to a kaiju (`10` to its young) and its missiles `140` each: about `13` a second for a beginner and `33` for somebody very good. That is what somebody at a good gun does.
+  - The computer's pilots carry missiles of `28`, from `17`, and the airbase pays `250` points.
+  - The card sends a commander to the airbase when there is nothing they can afford, and else after shopping.
+  - The computer's kaiju has `6` to `11%` less health than in version 37, because it wakes nests as well.
+
+  How often the kaiju wins, in percent, before airbases, planes and nests and with them (Brontide, Tecton, Maelgrim, Perigon):
+
+  | | Version 37 | Now |
+  | --- | --- | --- |
+  | One against one | 48, 61, 51, 69 | 59, 72, 63, 80 |
+  | One against two | 50, 66, 53, 76 | 59, 71, 58, 81 |
+  | One against four | 59, 70, 56, 76 | 60, 71, 61, 79 |
+  | Computer's kaiju against two | 21, 55, 25, 62 | 24, 60, 28, 70 |
+  | Computer's kaiju against four | 27, 54, 36, 29 | 27, 61, 37, 31 |
+  | Computer's kaiju against one | 41, 57, 41, 62 | 47, 65, 46, 65 |
+
+  Good to about `3` points either way. The kaiju that people play gains, which is what the owner asked for. All of it provisional. **n = 0 players.**
+- **Decision, no more than two of a city's aircraft are up at a time,** whoever flies them. Whoever buys one takes the place of one of the computer's, which goes home if it was up.
 - **Decision, the nest answers planes and not people:** razorwings follow what flies at the kaiju first. At a gunship about `12` passes a minute, at a circling plane `8`, at somebody on foot `5`, in the tests. A nest that is broken pays commanders and is back after `75` seconds.
 - **Hypothesis, and how to tell:** a second place worth going to, for each side, makes rounds differ and gets played again. Measure: how often each is taken and by whom, how long a plane stays up, and whether PLAY AGAIN follows. To be written down with the first playtest.

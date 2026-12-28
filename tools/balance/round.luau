@@ -9,6 +9,7 @@ local Figures = require("./figures")
 local World = require("./world")
 local load = require("./shared")
 
+local AirbaseContract = load("AirbaseContract")
 local AirstrikeRules = load("AirstrikeRules")
 local BroodContract = load("BroodContract")
 local CityCoreContract = load("CityCoreContract")
@@ -22,12 +23,14 @@ local EarlyRaid = load("EarlyRaid")
 local EconomyContract = load("EconomyContract")
 local GameMode = load("GameMode")
 local HeartRules = load("HeartRules")
+local JetContract = load("JetContract")
 local JackpotRules = load("JackpotRules")
 local KaijuGrowth = load("KaijuGrowth")
 local KaijuRest = load("KaijuRest")
 local KaijuRoster = load("KaijuRoster")
 local KaijuSprint = load("KaijuSprint")
 local MineRules = load("MineRules")
+local NestContract = load("NestContract")
 local RamRules = load("RamRules")
 local LastMinute = load("LastMinute")
 local LastStandRules = load("LastStandRules")
@@ -152,6 +155,47 @@ local USUAL = table.freeze({
 	Dark = 0.4,
 	-- And how often in a second a kaiju that walks about in it comes near to a gun.
 	Stumbles = 0.04,
+
+	-- Airbases, planes and nests, from 28 December 2026. Plain guesses, too, but for what a pilot
+	-- does in a second: jet_pilot.luau flies that.
+	-- How often somebody with nothing better to do goes to take the airbase (and by skill), and
+	-- how long that is, there and back.
+	TakesAirbase = 0.3,
+	AirbaseSeconds = 22,
+	-- They go when they can afford nothing else, which is when the card says so (GuideRules).
+	ShortOf = 90,
+	-- A second in a siege, setting off to fly, for somebody who can; and how long they are up.
+	FliesOff = 0.03,
+	FlightSeconds = 45,
+	Pilot = function(skill: number): number
+		return 12.5 + 21 * skill ^ 2.6
+	end,
+	-- A second up there, being caught by the kaiju or flying into a house.
+	PlaneLost = 0.02,
+	-- How many yellow spots a pilot hits, to somebody on foot, and how often one that still flies
+	-- at the end is flown into the kaiju.
+	PilotSharp = 0.4,
+	PlaneRams = 0.35,
+	-- To the base and up, with nothing shot at meanwhile.
+	SetOffSeconds = 12,
+	PlaneCost = JetContract.Cost,
+	-- How often a kaiju goes by a nest on its way to a city: a player, more by skill, and the
+	-- computer. How much further that is.
+	SeeksNest = 0.35,
+	SeeksNestSkill = 0.4,
+	ComputerSeeksNest = 0.6,
+	NestDetour = 280,
+	-- Of the time with a nest awake, how much there is a razorwing about: they do not last long.
+	WingsUp = 0.45,
+	-- While there is one: what aircraft and pilots still do, what a gunship loses in a second,
+	-- how much of a rocket launcher's fire goes at it, and what it costs the people below.
+	WingsAir = 0.5,
+	WingsGunship = 6,
+	WingsRockets = 0.5,
+	WingsShooting = 0.88,
+	WingsDowned = 0.004,
+	-- A second, somebody out there breaking a nest that is awake.
+	BreaksNest = 0.004,
 })
 
 export type Side = {
@@ -178,6 +222,8 @@ export type Side = {
 	twist: string?,
 	-- Total Destruction: every city has to come down whole (CityRuin).
 	ruin: boolean?,
+	-- As it was in version 37: every airbase open from the start, no planes to fly, no nests.
+	noAir: boolean?,
 	-- Other guesses than the usual, to see how much hangs on them (sure.luau).
 	play: any?,
 }
@@ -217,6 +263,9 @@ export type Outcome = {
 	-- that it broke. Without the time it was away in between.
 	stations: { number },
 	cores: { number },
+	-- Planes bought, and nests woken.
+	planes: number,
+	nests: number,
 	-- What each city in turn cost the kaiju, as a share of its health, healed or not.
 	cost: { number },
 	twists: { string },
@@ -268,6 +317,9 @@ type City = {
 	stationCracks: number,
 	coreCracks: number,
 	coreFor: number,
+	-- Whether its aircraft fly, and how many of them have a commander in them.
+	airOpen: boolean,
+	piloted: number,
 }
 type Commander = {
 	skill: number,
@@ -294,6 +346,9 @@ type Commander = {
 	minesPaid: number,
 	treasureAt: number,
 	hasHelper: boolean,
+	-- Until when they fly, and how many planes they have had.
+	fliesUntil: number,
+	planes: number,
 	actions: number,
 	actionsBefore: number,
 	didAt: number,
@@ -445,8 +500,13 @@ function Round.Run(side: Side, random: any): Outcome
 			stationCracks = 0,
 			coreCracks = 0,
 			coreFor = 0,
+			airOpen = lone or side.noAir == true or index > #side.commanders,
+			piloted = 0,
 		})
 	end
+	-- Until when the nest it woke hatches, or before when it cannot be woken again.
+	local nestAwake, nestRests = false, 0
+	local planes, nestsWoken = 0, 0
 	local function hasPerk(perk: string): boolean
 		for _, city in cities do
 			if city.core > 0 and city.perk == perk then
@@ -485,6 +545,8 @@ function Round.Run(side: Side, random: any): Outcome
 				then random:NextInteger(70, 200)
 				else math.huge,
 			hasHelper = false,
+			fliesUntil = 0,
+			planes = 0,
 			actions = 0,
 			actionsBefore = 0,
 			didAt = 22,
@@ -780,6 +842,8 @@ function Round.Run(side: Side, random: any): Outcome
 			worst = worst,
 			stations = stations,
 			cores = cores,
+			planes = planes,
+			nests = nestsWoken,
 			cost = cost,
 			twists = twistIds,
 			stoodAt = stoodAt,
@@ -837,6 +901,27 @@ function Round.Run(side: Side, random: any): Outcome
 			if raidsUntil <= now then
 				towards, togo = "City", region.townToCity
 				plan(now)
+			end
+		end
+
+		-- What flies ------------------------------------------------------------------
+		local wings = nestAwake and random:NextNumber() < PLAY.WingsUp
+		if
+			nestAwake
+			and #commanders > 0
+			and not siege
+			and random:NextNumber() < PLAY.BreaksNest
+		then
+			nestAwake, nestRests = false, now + NestContract.RestSeconds
+			credit(commanders[pick(#commanders)], NestContract.BreakPoints, "nests")
+		end
+		local airShare = if wings then PLAY.WingsAir else 1
+		for _, each in cities do
+			each.piloted = 0
+		end
+		for _, commander in commanders do
+			if now < commander.fliesUntil then
+				cities[commander.city].piloted += 1
 			end
 		end
 
@@ -908,7 +993,11 @@ function Round.Run(side: Side, random: any): Outcome
 					gun.was = gun.health
 					local figure = Figures.Gun(gun.kind, gun.tier)
 					-- A minigun looks to the pack first.
-					local free = if gun.kind == "Minigun" and now < packUntil then 0.4 else 1
+					local free = if gun.kind == "Minigun" and now < packUntil
+						then 0.4 -- And a rocket launcher to whatever flies.
+
+						elseif gun.kind == "Rocket" and wings then PLAY.WingsRockets
+						else 1
 					crossfire += figure.typical * 1.35
 					aiming += 1
 					hurt(figure.typical * figure.sight * cadence * free * fire, "guns", gun.owner)
@@ -931,13 +1020,30 @@ function Round.Run(side: Side, random: any): Outcome
 				tanks += if unit.id == "Gunship" then 0 else figure.crew * 1.35
 			end
 			if not isYoung then
-				hurt(
-					Figures.Jets()
-						* fire
-						* (if standAt and now >= standAt and count > 1 then 1.5 else 1),
-					"jets",
-					0
-				)
+				local isLast = standAt ~= nil and now >= standAt and count > 1
+				if city.airOpen or isLast then
+					hurt(
+						Figures.Jets()
+							* math.max(0, 1 - city.piloted / JetContract.PerBase)
+							* airShare
+							* fire
+							* (if isLast then 1.5 else 1),
+						"jets",
+						0
+					)
+				end
+			end
+			if wings then
+				for slot = #city.units, 1, -1 do
+					local unit = city.units[slot]
+					if unit.id == "Gunship" then
+						unit.health -= PLAY.WingsGunship
+						if unit.health <= 0 then
+							table.remove(city.units, slot)
+						end
+						break
+					end
+				end
 			end
 		end
 		-- Those who have come out to meet it, for as long as it is outside.
@@ -1097,8 +1203,56 @@ function Round.Run(side: Side, random: any): Outcome
 				local shooting = if climbs
 					then 0.95
 					elseif isDown then PLAY.Rushes
-					else PLAY.Shooting * (if now < packUntil then 0.45 else 1)
+					else PLAY.Shooting * (if now < packUntil then 0.45 else 1) * (if wings
+						then PLAY.WingsShooting
+						else 1)
 				local base = if now < commander.awayUntil then 0 else own * aim * shooting
+				-- In a plane: what a pilot does, and nothing on the ground gets at them.
+				local flies = now < commander.fliesUntil
+				if flies then
+					local isUp = now >= commander.awayUntil
+					base = if isUp then PLAY.Pilot(commander.skill) * airShare else 0
+					-- Of what hits, about a third is bullets, and those may find a yellow spot.
+					sharp, source = sharp * PLAY.PilotSharp, "flying"
+					local isCaught = random:NextNumber()
+						< PLAY.PlaneLost * (1.4 - commander.skill) * (if wings then 1.6 else 1)
+					if isUp and (isCaught or now + 1 >= commander.fliesUntil) then
+						commander.fliesUntil = now
+						commander.awayUntil = now + 5
+						if
+							not isCaught
+							and random:NextNumber() < PLAY.PlaneRams
+							and now >= ramRests
+						then
+							-- The last thing it is good for.
+							local share, points = RamRules.Worth(RamRules.Craft.Jet, commander.rams)
+							commander.rams += 1
+							ramRests = now + RamRules.RestSeconds
+							bite(share, "rams")
+							stagger(RamRules.StaggerSeconds)
+							earn(points, "rams")
+						elseif isCaught then
+							eat(EconomyContract.BioEnergyReward.VehicleDestroyed, true)
+						end
+					end
+				elseif
+					not side.noAir
+					and not side.onFoot
+					and home.airOpen
+					and home.piloted < JetContract.PerBase
+					and commander.points >= PLAY.PlaneCost
+					and random:NextNumber() < PLAY.FliesOff * (0.4 + commander.skill)
+				then
+					-- To the base, and up.
+					commander.points -= PLAY.PlaneCost
+					commander.spent += PLAY.PlaneCost
+					commander.planes += 1
+					planes += 1
+					commander.awayUntil = now + PLAY.SetOffSeconds
+					commander.fliesUntil = now
+						+ PLAY.SetOffSeconds
+						+ PLAY.FlightSeconds * random:NextNumber(0.5, 1.5)
+				end
 				-- The one on its back is the second of them.
 				local spot = if climbs then 2 else index % 2 + 1
 				if now < litAt[spot] and not climbs then
@@ -1128,7 +1282,7 @@ function Round.Run(side: Side, random: any): Outcome
 					hurt(Figures.Helper(), "helpers", index)
 				end
 				-- Something bold, now and then. Nobody does two of these at once.
-				if now >= commander.awayUntil and not climbs then
+				if now >= commander.awayUntil and not climbs and not flies then
 					local dares = 0.5 + commander.skill
 					if
 						not side.onFoot
@@ -1193,8 +1347,11 @@ function Round.Run(side: Side, random: any): Outcome
 					end
 				end
 				if
-					random:NextNumber()
-					< PLAY.Downed * (if isComputer then 0.7 else 0.6 + 0.8 * skill)
+					not flies
+					and random:NextNumber()
+						< (PLAY.Downed + (if wings then PLAY.WingsDowned else 0)) * (if isComputer
+							then 0.7
+							else 0.6 + 0.8 * skill)
 				then
 					commander.downs += 1
 					commander.backAt = now + RespawnRules.Wait(commander.downs, #commanders)
@@ -1242,6 +1399,19 @@ function Round.Run(side: Side, random: any): Outcome
 				earn(EconomyContract.CaptureRewardPoints, "captures")
 				commander.actions += 1
 				commander.busyUntil = now + 14 + 12 * (1 - commander.skill)
+				continue
+			end
+			-- Out to the airbase, once the guns are taken.
+			if
+				not home.airOpen
+				and not underAttack
+				and (commander.points < PLAY.ShortOf or now > 170)
+				and random:NextNumber() < PLAY.TakesAirbase + 0.5 * commander.skill
+			then
+				home.airOpen = true
+				earn(AirbaseContract.RewardPoints, "airbase")
+				commander.actions += 1
+				commander.busyUntil = now + PLAY.AirbaseSeconds + 16 * (1 - commander.skill)
 				continue
 			end
 			local function pay(cost: number): boolean
@@ -1570,6 +1740,26 @@ function Round.Run(side: Side, random: any): Outcome
 					brood = math.min(BroodContract.MaximumEnergy, brood + BroodContract.Cost)
 				end
 				togo += 500
+			end
+		end
+		-- By a nest on the way to a city, for what hatches there.
+		if
+			where == "Way"
+			and towards == "City"
+			and not side.noAir
+			and not nestAwake
+			and now >= nestRests
+		then
+			-- It thinks about it once on each way.
+			nestRests = now + 60
+			local wants = if isComputer
+				then PLAY.ComputerSeeksNest
+				else PLAY.SeeksNest + PLAY.SeeksNestSkill * skill
+			if random:NextNumber() < wants then
+				nestAwake = true
+				nestsWoken += 1
+				togo += PLAY.NestDetour + speedOut() * NestContract.Seconds
+				eat(NestContract.Energy, false)
 			end
 		end
 		if RoundTwist.Is(RoundTwist.Meteors) and now % RoundTwist.RockPace() == 0 then

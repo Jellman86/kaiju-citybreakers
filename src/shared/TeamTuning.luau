@@ -14,7 +14,7 @@ TeamTuning.Easiest = -3
 TeamTuning.Hardest = 3
 
 -- For two, three and four of them.
-local KAIJU_HEALTH = table.freeze({ [2] = 1.4, [3] = 1.7, [4] = 2 })
+local KAIJU_HEALTH = table.freeze({ [2] = 1.31, [3] = 1.58, [4] = 1.78 })
 local KAIJU_HEALTH_STEP = 0.08
 
 function TeamTuning.Clamp(level: any): number
