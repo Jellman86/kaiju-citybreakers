@@ -154,7 +154,7 @@ function KaijuRig.Dress(character: Model, kindId: string)
 	if kindId == "perigon" then
 		-- A dark edge is nothing against a black sky, and its shadow side is as black as that.
 		highlight.FillColor = MOONLIT
-		highlight.FillTransparency = 0.86
+		highlight.FillTransparency = 0.9
 		highlight.OutlineColor = MOONLIT
 		highlight.OutlineTransparency = 0.3
 	else
