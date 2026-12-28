@@ -31,8 +31,6 @@ type Flight = {
 
 local player = Players.LocalPlayer
 
--- This long after it began a flight is over, whatever the body is doing.
-local LONGEST_SECONDS = 6
 local STREAK_SPEED = 45
 -- Losing this much speed between two looks is hitting something.
 local THUMP_LOSS = 26
@@ -443,7 +441,7 @@ local function look()
 		flight.speed = speed
 		flight.trail.Enabled = speed > STREAK_SPEED
 		if
-			elapsed > LONGEST_SECONDS
+			elapsed > LaunchRules.Longest(LaunchRules.LongestFlight, workspace.Gravity)
 			or (elapsed > LaunchRules.ShortestTumble and speed < LaunchRules.RestingSpeed)
 		then
 			land(flights[character])

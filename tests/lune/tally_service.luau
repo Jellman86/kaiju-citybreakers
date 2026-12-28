@@ -59,6 +59,10 @@ local MODULES = {
 	LaunchRules = {
 		FlungAttribute = "FlungFrom",
 		GoneAttribute = "FlungGone",
+		LongestFlight = 6,
+		Longest = function(seconds: number)
+			return seconds
+		end,
 		Distance = function(from: any, to: any)
 			return to - from.x
 		end,
@@ -91,6 +95,7 @@ local TallyService = luau.load(fs.readFile("src/server/Services/TallyService.lua
 				}
 			end,
 		},
+		workspace = { Gravity = 196.2 },
 		require = function(name: string)
 			return MODULES[name]
 		end,
@@ -139,6 +144,22 @@ test("what is counted ends up on the card of whoever did it", function()
 	assert(tile(tally:CardFor(b), "Damage").value == 41)
 	assert(tile(tally:CardFor(b), "Standing").value == 3)
 	assert(tile(tally:CardFor(a), "Standing") == nil)
+end)
+
+test("a round its kaiju walked out of sets no record and has none to beat", function()
+	local tally = TallyService.new()
+	local a = person(1, "Ann", "Human")
+	local function round(damage: number, isForfeit: boolean)
+		tally:Begin()
+		tally:Count(a, "Damage", damage)
+		tally:Settle({ [a] = "Commander" }, 1, false, "Commander", isForfeit)
+		return tile(tally:CardFor(a), "Damage")
+	end
+	assert(round(900, true).isBest == false and not tally:HasPlayed(a, "Commander"))
+	assert(round(100, false).isBest == false and tally:HasPlayed(a, "Commander"))
+	assert(round(900, true).isBest == false)
+	-- The 100 is still what there is to beat.
+	assert(round(200, false).isBest == true)
 end)
 
 test("nothing counts before a round or once it is decided", function()

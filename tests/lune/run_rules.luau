@@ -71,7 +71,6 @@ test("everybody has their own marks, and the same next round", function()
 	-- Somebody who comes later has missed those before.
 	book:Join(CY)
 	assert(book:MarksOf(CY) == "--" and not book:IsVeteran(CY) and book:IsVeteran(BO))
-	assert(book:ViewFor(ANN).next == "One" and book:ViewFor(BO).next == "One")
 	assert(book:ViewFor(CY) == nil)
 	local won, played = Rules.Tally(book:MarksOf(BO))
 	assert(won == 1 and played == 1)
@@ -83,19 +82,59 @@ test("the fifth ends the run, is still shown, and the next begins", function()
 		finish(book, { [ANN] = "Kaiju" }, "Kaiju")
 	end
 	local view = book:ViewFor(ANN)
-	assert(view.marks == "WWWWW" and view.isDone and view.next == "WarmUp")
+	assert(view.marks == "WWWWW" and view.isDone)
 	assert(book:GetDone() == 0 and book:MarksOf(ANN) == "")
 	finish(book, { [ANN] = "Kaiju" }, "Commander")
 	assert(book:ViewFor(ANN).marks == "L" and not book:ViewFor(ANN).isDone)
 end)
 
-test("a kaiju that quits does not use up a round, but loses to the other one", function()
+-- Whoever stayed when the kaiju walked out, and the kaiju if they are still in the lobby.
+local function quit(book: any, stayed: { [number]: string }, quitter: number?, isVoid: boolean)
+	book:Finish({
+		sides = stayed,
+		names = NAMES,
+		winner = "Commander",
+		quitter = quitter,
+		isVoid = isVoid,
+		counts = false,
+	})
+end
+
+test("in the first minute a kaiju that quits has spoiled nothing", function()
+	assert(Rules.ForfeitAfter(0) == "Void" and Rules.ForfeitAfter(59.9) == "Void")
+	assert(Rules.ForfeitAfter(60) == "Late" and Rules.ForfeitAfter(400) == "Late")
+end)
+
+test("a kaiju that quits late loses to whoever stayed, and gets nothing for it", function()
 	local book = Book.new()
-	finish(book, { [ANN] = "Kaiju", [BO] = "Commander" }, "Commander", false)
-	assert(book:GetDone() == 0 and book:MarksOf(ANN) == "")
-	assert(book:ViewFor(ANN).isCounted == false and book:ViewFor(ANN).next == "WarmUp")
+	book:Join(ANN)
+	quit(book, { [BO] = "Commander" }, ANN, false)
+	assert(book:GetDone() == 0 and book:MarksOf(ANN) == "" and book:MarksOf(BO) == "")
+	assert(not book:IsVeteran(ANN) and book:IsVeteran(BO))
+	local view = book:ViewFor(BO)
+	assert(view.isCounted == false and view.duel.commander.wins == 1)
+	assert(view.duel.kaiju.name == "Ann" and view.duel.kaiju.wins == 0 and view.wins == nil)
 	local _, own, theirs = book:RivalOf(BO)
 	assert(own == 1 and theirs == 0)
+end)
+
+test("nothing is written of a kaiju that has left the server", function()
+	local book = Book.new()
+	quit(book, { [BO] = "Commander" }, nil, false)
+	assert(book:RivalOf(BO) == nil and next(book._duels) == nil)
+	assert(book._wins[BO] == 1 and book._marks[ANN] == nil and book._wins[ANN] == nil)
+end)
+
+test("one that quits at once leaves everything as it was", function()
+	local book = Book.new()
+	finish(book, { [ANN] = "Kaiju", [BO] = "Commander" }, "Kaiju")
+	quit(book, { [BO] = "Commander", [CY] = "Commander" }, ANN, true)
+	assert(book:GetDone() == 1 and book:MarksOf(BO) == "L")
+	assert(book._wins[BO] == 0 and book._wins[CY] == 0 and not book:IsVeteran(CY))
+	local view = book:ViewFor(BO)
+	assert(view.duel == nil and view.wins == nil and not view.isCounted)
+	local _, own, theirs = book:RivalOf(BO)
+	assert(own == 0 and theirs == 1)
 end)
 
 test("two of them have a score, with the side of each win", function()

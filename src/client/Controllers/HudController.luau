@@ -416,8 +416,8 @@ function HudController:Start()
 	local topBar = RoundHud.New(screenGui)
 	local controlsLabel = self:_buildSettings(screenGui)
 	local results = ResultsCard.New(screenGui, {
-		again = function()
-			QueueController.PlayAgain()
+		again = function(side)
+			QueueController.PlayAgain(side)
 			QueueController.CloseResults()
 		end,
 		swap = function(side, isDuel)
@@ -444,7 +444,7 @@ function HudController:Start()
 			self._sawActive = false
 			-- For whoever fought in it or was watching. Anybody else stays in the lobby.
 			local focus: Vector3? = nil
-			if tookPart(snapshot) or SpectateController.IsWatching() then
+			if (tookPart(snapshot) and not snapshot.hasQuit) or SpectateController.IsWatching() then
 				focus, self._finaleReach = findFinaleFocus(snapshot)
 			end
 			self._finaleSeconds = RoundLength.Finale(snapshot.winnerTeam)
@@ -453,6 +453,11 @@ function HudController:Start()
 		end
 		if snapshot.phase == "Results" then
 			results.Fill(snapshot)
+			if snapshot.hasQuit then
+				QueueController.CloseResults()
+			elseif snapshot.card then
+				QueueController.SetPlayed(snapshot.card.side)
+			end
 		else
 			results.SetShown(false)
 			QueueController.OpenResults()

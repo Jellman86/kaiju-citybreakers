@@ -25,10 +25,12 @@ export type RoundHooks = {
 	onPrepareRound: (
 		roundNumber: number
 	) -> (Player?, { Player }, { string }, { [string]: string }, boolean),
+	-- Everybody left before a round began, whether or not it had been prepared.
+	onAbandoned: (() -> ())?,
 	onActiveStart: (isSoloAiCity: boolean) -> (),
 	-- Somebody did a thing that goes on their card.
 	onFeat: ((player: Player) -> ())?,
-	-- The round has a winner, before anybody is told.
+	-- The round is over, before anybody is told. Its winner is "None" if it does not count.
 	onDecided: ((winner: WinnerTeam) -> ())?,
 	onActiveEnd: () -> (),
 	getCoreSnapshots: () -> { Types.CoreSnapshot },
@@ -72,7 +74,9 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._earlyEndReason = nil :: string?
 	self._earlyEndWinner = nil :: WinnerTeam?
 	-- Its kaiju walked out of it, so it was not played to the end.
-	self._isForfeit = false
+	self._forfeit = nil :: RunRules.Forfeit?
+	-- Whoever walked out of it themselves, and so gets no card.
+	self._quitters = {} :: { [number]: boolean }
 	self._kaijuUserId = nil :: number?
 	self._kaijuName = nil :: string?
 	self._isSoloAiCity = false
@@ -144,6 +148,7 @@ function RoundService:_send(player: Player, snapshot: RoundSnapshot)
 		snapshot.card = self._tally:CardFor(player)
 		snapshot.stars = self._tally:StarsFor(player)
 		snapshot.run = self._run:ViewFor(player.UserId)
+		snapshot.hasQuit = self._quitters[player.UserId]
 	end
 	self._roundStateRemote:FireClient(player, snapshot)
 end
@@ -213,10 +218,6 @@ function RoundService:GetRunDone(): number
 	return self._run:GetDone()
 end
 
-function RoundService:GetRoundNumber(): number
-	return self._roundNumber
-end
-
 -- The cards in the lobby read it off the players themselves.
 function RoundService:_shareRun()
 	for _, player in Players:GetPlayers() do
@@ -259,6 +260,7 @@ function RoundService:RecordCoreDestroyed(killer: Player?)
 	end
 end
 
+-- `isForfeit` if it is because its kaiju has walked out.
 function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string, isForfeit: boolean?)
 	-- Characters load before the phase changes, and the kaiju can leave in between.
 	if (self._phase ~= "Active" and not self._starting) or self._earlyEndWinner ~= nil then
@@ -266,7 +268,15 @@ function RoundService:EndRoundEarly(winnerTeam: WinnerTeam, reason: string, isFo
 	end
 	self._earlyEndWinner = winnerTeam
 	self._earlyEndReason = reason
-	self._isForfeit = isForfeit == true
+	if isForfeit then
+		self._forfeit = RunRules.ForfeitAfter(if self._starting then 0 else self:GetActiveSeconds())
+		if self._forfeit == "Void" then
+			self._earlyEndWinner = "None"
+		end
+		if self._kaijuUserId then
+			self._quitters[self._kaijuUserId] = true
+		end
+	end
 end
 
 function RoundService:_waitForMinimumPlayers(): boolean
@@ -300,6 +310,7 @@ function RoundService:RecordLateDefender(player: Player, cityId: string)
 		return
 	end
 	self._assignedCities[tostring(player.UserId)] = cityId
+	self._quitters[player.UserId] = nil
 	self._isSoloAiCity = false
 	self:_publish()
 end
@@ -307,6 +318,7 @@ end
 -- Somebody is out of it and back in the lobby, so how it ends is not their business.
 function RoundService:RecordDefenderLeft(player: Player)
 	self._assignedCities[tostring(player.UserId)] = nil
+	self._quitters[player.UserId] = true
 	self:PublishState()
 end
 
@@ -404,7 +416,8 @@ function RoundService:_runCountdown(): boolean
 	self._winReason = nil
 	self._earlyEndWinner = nil
 	self._earlyEndReason = nil
-	self._isForfeit = false
+	self._forfeit = nil
+	table.clear(self._quitters)
 	self._stage = "Mobilization"
 	self._tally:Clear()
 
@@ -492,7 +505,7 @@ function RoundService:_runActive(): boolean
 	end
 
 	-- A core that fell in the last quarter second still counts.
-	if self._winnerTeam == "None" and not self:_readDecision() then
+	if not self:_readDecision() then
 		self._winnerTeam = "Defenders"
 		self._winReason = if GameMode.IsRuin()
 			then "Time ran out! A city still stands!"
@@ -509,8 +522,11 @@ end
 -- somebody who went back to the lobby is not told how it went without them.
 function RoundService:_settleTally()
 	local sides = {} :: { [Player]: RoundTally.Side }
+	local quitter = nil :: Player?
 	for _, player in Players:GetPlayers() do
-		if player.UserId == self._kaijuUserId then
+		if player.UserId == self._kaijuUserId and self._forfeit then
+			quitter = player
+		elseif player.UserId == self._kaijuUserId then
 			sides[player] = "Kaiju"
 		elseif self._assignedCities[tostring(player.UserId)] then
 			sides[player] = "Commander"
@@ -523,17 +539,22 @@ function RoundService:_settleTally()
 		end
 	end
 	local winner: RoundTally.Side = if self._winnerTeam == "Kaiju" then "Kaiju" else "Commander"
-	self._tally:Settle(sides, standing, GameMode.IsRuin(), winner)
+	self._tally:Settle(sides, standing, GameMode.IsRuin(), winner, self._forfeit ~= nil)
 	local byId, names = {} :: { [number]: RoundTally.Side }, {} :: { [number]: string }
 	for player, side in sides do
 		byId[player.UserId], names[player.UserId] = side, player.DisplayName
+	end
+	if quitter then
+		names[quitter.UserId] = quitter.DisplayName
 	end
 	self._run:Finish({
 		sides = byId,
 		names = names,
 		winner = winner,
+		quitter = if quitter then quitter.UserId else nil,
+		isVoid = self._forfeit == "Void",
 		-- What it was is still on the board until everybody is back in the lobby.
-		counts = not self._isForfeit and RunRules.Counts(self._run:GetDone(), RoundTwist.Kind()),
+		counts = not self._forfeit and RunRules.Counts(self._run:GetDone(), RoundTwist.Kind()),
 	})
 	self:_shareRun()
 end
@@ -579,6 +600,9 @@ function RoundService:_runLoop()
 			break
 		end
 		if self._abandoned then
+			if self._hooks and self._hooks.onAbandoned then
+				self._hooks.onAbandoned()
+			end
 			continue
 		end
 		if not self:_runActive() then

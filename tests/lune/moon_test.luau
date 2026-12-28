@@ -249,6 +249,34 @@ test("a landing flattens a house and only dents what a round is about", function
 	assert(damage * 3 <= 90, `{damage} breaks a power station in fewer than three`)
 end)
 
+test("nothing falls through the glass of a dome", function()
+	local clear = 20
+	for _, city in WorldPlan.CitiesOf(MOON) do
+		for turn = 0, 330, 30 do
+			for _, away in { 0, 1, 200, 465, 485, 700 } do
+				local way = Vector3.new(math.cos(math.rad(turn)), 0, math.sin(math.rad(turn)))
+				local at = city.center + way * away + Vector3.new(0, 30, 0)
+				local spot = MoonRules.BesideDome(at, clear)
+				local out = (spot - city.center) * Vector3.new(1, 0, 1)
+				assert(out.Magnitude >= WorldPlan.DomeRadius + clear - 0.01, `{away} is under it`)
+				assert(spot.Y == at.Y and MoonRules.DomeAt(spot) == nil)
+				if away >= 700 then
+					assert(spot == at, "moved for nothing")
+				elseif away > 1 then
+					assert(out.Unit:Dot(way) > 0.999, "on another side of the dome")
+				end
+				-- Nor out of one and into the next.
+				for _, other in WorldPlan.CitiesOf(MOON) do
+					local apart = (spot - other.center) * Vector3.new(1, 0, 1)
+					assert(apart.Magnitude >= WorldPlan.DomeRadius)
+				end
+			end
+		end
+	end
+	local island = Vector3.new(0, 20, 0)
+	assert(MoonRules.BesideDome(island, clear) == island)
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

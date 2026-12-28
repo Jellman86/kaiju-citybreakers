@@ -10,14 +10,19 @@
 --
 -- The numbers come from the server (TallyService). When the card is up is for whoever owns
 -- it to say (HudController).
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ActionPad = require(script.Parent.ActionPad)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local HudScale = require(script.Parent.HudScale)
+local InputKind = require(script.Parent.InputKind)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local LocaleFit = require(script.Parent.LocaleFit)
 local Look = require(script.Parent.Look)
+local NextRound = require(script.Parent.NextRound)
+local ResultsLayout = require(script.Parent.ResultsLayout)
 local RoundTally = require(ReplicatedStorage.Shared.RoundTally)
 local RunPips = require(script.Parent.RunPips)
 local RunRules = require(ReplicatedStorage.Shared.RunRules)
@@ -28,7 +33,7 @@ local UiKit = require(script.Parent.UiKit)
 local player = Players.LocalPlayer
 local C, Face = Look.Color, Look.Face
 
-local WIDTH = 760
+local WIDTH = ResultsLayout.Width
 local MIDDLE = WIDTH / 2
 local GAP = 10
 local TILE = Vector2.new(150, 118)
@@ -39,15 +44,17 @@ local SCORE_WIDTH, WIN_SIZE, MOST_WINS = 112, 21, 5
 -- More of them: a small one for each.
 local WINS = Vector2.new(700, 26)
 local MOST_PLAYERS = 5
-local RUN_HEIGHT = 40
--- Wide enough for four of them on a phone.
-local BUTTON_HEIGHT, BUTTON_GAP, BUTTON_ROOM = 56, 10, 704
--- How long the one to the lobby is next to the others.
-local SHORT = 0.72
+local RUN = Vector2.new(704, 40)
 -- The clock is all there is above it (RoundHud), and it grows on a television.
 local CLOCK_TOP, CLOCK_HEIGHT, CLOCK_FLOOR = 6, 42, 0.64
--- Smaller than this and nobody could read it. Provisional.
-local SMALLEST = 0.5
+-- Between two looks at what the next round will be, as others come and go.
+local NEXT_SECONDS = 0.5
+local D_PAD = table.freeze({
+	Enum.KeyCode.DPadUp,
+	Enum.KeyCode.DPadDown,
+	Enum.KeyCode.DPadLeft,
+	Enum.KeyCode.DPadRight,
+})
 
 -- One after another, and no longer than somebody will sit through.
 local FIRST_SECONDS = 0.35
@@ -337,16 +344,18 @@ local function runWords(run: RunRules.View): (string, string)
 		elseif run.isDone then `RUN DONE: {won} OF {played} WON`
 		elseif won == 1 then `1 WIN OF {played}`
 		else `{won} WINS OF {played}`
-	return soFar, if run.isDone then "NEXT: A NEW RUN" else `NEXT: {RunRules.Kinds[run.next].title}`
+	return soFar,
+		if run.isDone then "NEXT: A NEW RUN" else `NEXT: {RunRules.Kinds[NextRound.Kind()].title}`
 end
 
 local ResultsCard = {}
 
--- Any of them puts the card away: straight into another game, the same on the other side
+-- Any of them puts the card away: straight into another game on the side they had, if they
+-- had one, the same on the other side
 -- (`swap`, with the side it is and whether another player is asked to change with them), off
 -- to pick another map, or back to walking about in the lobby.
 export type Ways = {
-	again: () -> (),
+	again: (side: RoundTally.Side?) -> (),
 	swap: (side: RoundTally.Side, isDuel: boolean) -> (),
 	change: () -> (),
 	lobby: () -> (),
@@ -413,18 +422,30 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	local scratches = Look.Shape(frame, "Scratches", C.Yellow)
 	scratches.AnchorPoint = Vector2.new(0.5, 0.5)
 	-- Inside the card, as the clock is just above it.
-	scratches.Position = UDim2.fromOffset(MIDDLE, 38)
+	scratches.Position = UDim2.new(0.5, 0, 0, 38)
 	scratches.ZIndex = 2
 	local title =
 		write(frame, "Title", Face.Shout, 62, UDim2.fromOffset(34, -2), UDim2.new(1, -68, 0, 74))
 	local outline = Look.Outline(title, 6)
 
-	local reason =
-		write(frame, "Reason", Face.Body, 17, UDim2.fromOffset(28, 76), UDim2.new(1, -56, 0, 24))
+	local reason = write(
+		frame,
+		"Reason",
+		Face.Body,
+		17,
+		UDim2.fromOffset(28, 76),
+		UDim2.fromOffset(WIDTH - 56, 24)
+	)
 	reason.TextWrapped = true
 	-- How near it was, which is what somebody who has just lost goes round again for.
-	local close =
-		write(frame, "Close", Face.Strong, 19, UDim2.fromOffset(28, 100), UDim2.new(1, -56, 0, 26))
+	local close = write(
+		frame,
+		"Close",
+		Face.Strong,
+		19,
+		UDim2.fromOffset(28, 100),
+		UDim2.fromOffset(WIDTH - 56, 26)
+	)
 
 	local stamp = box(frame, "Stamp", Vector2.new(384, 56))
 	stamp.Rotation = -2.5
@@ -463,12 +484,12 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	end
 
 	-- What has been won of the run on the left, and what is next on the right.
-	local runRow = box(frame, "RunRow", Vector2.new(BUTTON_ROOM, RUN_HEIGHT))
+	local runRow = box(frame, "RunRow", RUN)
 	runRow.ZIndex = 2
 	local pips = RunPips.New(runRow)
 	pips.frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	pips.frame.Position = UDim2.fromScale(0.5, 0.5)
-	local beside = (BUTTON_ROOM - RunPips.Size.X) / 2 - 14
+	local beside = (RUN.X - RunPips.Size.X) / 2 - 14
 	local soFar = write(runRow, "SoFar", Face.Strong, 19, UDim2.new(), UDim2.new(0, beside, 1, 0))
 	soFar.TextXAlignment = Enum.TextXAlignment.Right
 	local upNext = write(
@@ -492,12 +513,15 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		run: () -> ()
 	)
 		local made = UiKit.KeyButton(frame, id, words, key, pad, C.Yellow, run)
-		made.button.AnchorPoint = Vector2.new(0.5, 1)
+		made.button.AnchorPoint = Vector2.new(0.5, 0.5)
 		made.button.ZIndex = 3
 		buttons[id] = made
 	end
 	-- The same keys as on the card in the lobby (QueueController).
-	button("PlayAgain", "PLAY AGAIN", Enum.KeyCode.Return, Enum.KeyCode.ButtonY, ways.again)
+	local ownSide: RoundTally.Side? = nil
+	button("PlayAgain", "PLAY AGAIN", Enum.KeyCode.Return, Enum.KeyCode.ButtonY, function()
+		ways.again(ownSide)
+	end)
 	-- One of its own, and not the one children go on pressing to jump.
 	local otherSide: RoundTally.Side = "Kaiju"
 	local isDuel = false
@@ -508,37 +532,89 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 	button("ToLobby", "LOBBY", Enum.KeyCode.X, Enum.KeyCode.ButtonB, ways.lobby)
 
 	-- The first of them is what most will want, and there are never more than four.
-	local function layButtons(ids: { string })
+	local function chooseButtons(ids: { string })
 		table.clear(shownButtons)
-		-- The way out is shorter than the others.
-		local share = (BUTTON_ROOM - (#ids - 1) * BUTTON_GAP) / (#ids - 1 + SHORT)
-		local at = MIDDLE - BUTTON_ROOM / 2
 		for _, id in ids do
-			local made = buttons[id]
-			local wide = math.floor(if id == "ToLobby" then share * SHORT else share)
-			made.button.Position = UDim2.new(0, at + wide / 2, 1, -24)
-			made.button.Size = UDim2.fromOffset(wide, BUTTON_HEIGHT)
-			made.button.TextSize = if #ids > 3 then 21 else 24
-			at += wide + BUTTON_GAP
-			table.insert(shownButtons, made)
+			table.insert(shownButtons, buttons[id])
 		end
 	end
 
+	-- How high everything over the buttons is.
+	local content = 0
 	-- It has to end above the bottom of a phone, whatever there is to say.
 	local function fit()
 		local top = CLOCK_TOP + CLOCK_HEIGHT * HudScale.Get(CLOCK_FLOOR) + GAP
-		local room = parent.AbsoluteSize - Vector2.new(16, top + 6)
-		local size = frame.Size
-		scale.Scale = math.max(
-			SMALLEST,
-			math.min(HudScale.Get(0.7), room.X / size.X.Offset, room.Y / size.Y.Offset)
-		)
+		local layout = ResultsLayout.Fit({
+			across = parent.AbsoluteSize.X - 16,
+			down = parent.AbsoluteSize.Y - top - 6,
+			scale = HudScale.Get(0.7),
+			content = content,
+			count = math.max(2, #shownButtons),
+			hasKeys = not HudScale.IsTouch(),
+		})
+		scale.Scale = layout.scale
 		frame.Position = UDim2.new(0.5, 0, 0, top)
+		frame.Size = UDim2.fromOffset(layout.width, layout.height)
+		local neighbours = ResultsLayout.Ways(layout.buttons)
+		for index, made in shownButtons do
+			local spot = layout.buttons[index]
+			made.button.Position = UDim2.fromOffset(spot.x, spot.y)
+			made.button.Size = UDim2.fromOffset(spot.width, spot.height)
+			made.button.TextSize = layout.textSize
+			local function at(other: number?): GuiObject
+				-- Itself where there is nothing, or Roblox looks for something further off.
+				return if other then shownButtons[other].button else made.button
+			end
+			local way = neighbours[index]
+			made.button.NextSelectionLeft = at(way.left)
+			made.button.NextSelectionRight = at(way.right)
+			made.button.NextSelectionUp = at(way.up)
+			made.button.NextSelectionDown = at(way.down)
+		end
 	end
 	HudScale.Bind(frame, fit)
 	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
+	-- On a controller the D-pad walks from one button to the next. Nothing is chosen until it
+	-- is pressed: whoever is still jumping when the card comes up would press that.
+	local walker: ActionPad.Pad? = nil
+	local function isChosen(): boolean
+		local chosen = GuiService.SelectedObject
+		return chosen ~= nil and chosen:IsDescendantOf(frame)
+	end
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		if walker then
+			walker:SetEnabled("walk", not isChosen())
+		end
+	end)
+	local function walk(shown: boolean)
+		if walker then
+			walker:Close()
+			walker = nil
+		end
+		if shown then
+			walker = ActionPad.Open("ResultsWalk", ActionPad.Priority.Menu, {
+				{
+					id = "walk",
+					label = "Choose a button",
+					pad = D_PAD,
+					quiet = true,
+					pressed = function()
+						local first = shownButtons[1]
+						if first and InputKind.Get() == Enum.PreferredInput.Gamepad then
+							GuiService.SelectedObject = first.button
+						end
+					end,
+				},
+			})
+		elseif isChosen() then
+			GuiService.SelectedObject = nil
+		end
+	end
+
 	local shownTiles = {} :: { RoundTally.Tile }
+	local shownRun = nil :: RunRules.View?
+	local nextLookAt = 0
 	local hasStamp = false
 	local filled: number? = nil
 	-- Whether this round's has been counted up already.
@@ -624,9 +700,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		hazard.Visible = not isKaiju and won
 		scratches.Visible = isKaiju or kaijuWon
 		scratches.ImageColor3 = if won and isKaiju then C.Yellow else C.Red
-		scratches.Size = if isKaiju
-			then UDim2.fromOffset(WIDTH - 24, 86)
-			else UDim2.fromOffset(WIDTH - 72, 52)
+		scratches.Size = if isKaiju then UDim2.new(1, -24, 0, 86) else UDim2.new(1, -72, 0, 52)
 		title.FontFace = style.loud
 		title.TextColor3 = if isKaiju or not won then C.Bone else C.Ink
 		title.Rotation = if isKaiju then -2 else 0
@@ -779,11 +853,10 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			y += WINS.Y + GAP
 		end
 		if runRow.Visible then
-			runRow.Position = UDim2.fromOffset(MIDDLE, y + RUN_HEIGHT / 2)
-			y += RUN_HEIGHT + GAP
+			runRow.Position = UDim2.fromOffset(MIDDLE, y + RUN.Y / 2)
+			y += RUN.Y + GAP
 		end
-		-- The buttons, and the edge of the card.
-		return y + BUTTON_HEIGHT + 24
+		return y
 	end
 
 	local function fill(snapshot: Types.RoundSnapshot)
@@ -802,6 +875,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			elseif kaijuWon then "Kaiju"
 			else "Commander"
 		local run = snapshot.run
+		shownRun = run
 		setDuel(run, snapshot.stars or {}, side)
 		setWins(run)
 		runRow.Visible = run ~= nil
@@ -811,18 +885,19 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			soFar.Text, upNext.Text = runWords(run)
 		end
 		-- Somebody who only watched has no side to change.
+		ownSide = if card then side else nil
 		otherSide = if side == "Kaiju" then "Commander" else "Kaiju"
 		isDuel = duel.Visible
 		if card and duel.Visible then
 			buttons.SwapSides.SetText("SWAP SIDES")
-			layButtons({ "SwapSides", "PlayAgain", "ChangeMap", "ToLobby" })
+			chooseButtons({ "SwapSides", "PlayAgain", "ChangeMap", "ToLobby" })
 		elseif card and not winRow.Visible then
 			buttons.SwapSides.SetText(
-				if otherSide == "Kaiju" then "PLAY AS THE KAIJU" else "PLAY AS A COMMANDER"
+				if otherSide == "Kaiju" then "BE THE KAIJU" else "BE A COMMANDER"
 			)
-			layButtons({ "PlayAgain", "SwapSides", "ChangeMap", "ToLobby" })
+			chooseButtons({ "PlayAgain", "SwapSides", "ChangeMap", "ToLobby" })
 		else
-			layButtons({ "PlayAgain", "ChangeMap", "ToLobby" })
+			chooseButtons({ "PlayAgain", "ChangeMap", "ToLobby" })
 		end
 		local words, won = headline(snapshot)
 		title.Text = words
@@ -843,7 +918,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 			tiles[index].label.Text = RoundTally.Label(own.stat, own.value)
 		end
 		dress(side, KaijuRoster.Get(snapshot.kaijuKind).accent, won, kaijuWon)
-		frame.Size = UDim2.fromOffset(WIDTH, place(snapshot.stars or {}))
+		content = place(snapshot.stars or {})
 		fit()
 		settle()
 	end
@@ -852,6 +927,13 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		frame = frame,
 		Fill = fill,
 		SetShown = function(shown: boolean)
+			if shown and shownRun and os.clock() >= nextLookAt then
+				nextLookAt = os.clock() + NEXT_SECONDS
+				local _, words = runWords(shownRun)
+				if upNext.Text ~= words then
+					upNext.Text = words
+				end
+			end
 			if frame.Visible == shown then
 				return
 			end
@@ -861,6 +943,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 				-- They would go on listening for their keys.
 				made.SetShown(shown and table.find(shownButtons, made) ~= nil)
 			end
+			walk(shown)
 			if not shown then
 				stop()
 				settle()

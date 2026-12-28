@@ -21,7 +21,6 @@ local LOOK_SECONDS = 0.1
 local SEAT_SECONDS = 0.5
 -- How long a knocked-out body lies still before it is cleared away.
 local LIE_SECONDS = 1.1
-local LONGEST_FLIGHT_SECONDS = 6
 -- A gun or vehicle wrecked with the kaiju further off than this was not its doing.
 local EJECT_RANGE = 320
 -- Joins the body to the root, so the two stay together while the limbs hang loose.
@@ -56,7 +55,10 @@ local function tumble(
 	velocity: Vector3,
 	cleared: { from: Vector3, seconds: number }?
 )
-	local longest = if cleared then cleared.seconds else LaunchRules.LongestTumble
+	-- A crash has worked out its own already (RamRules).
+	local longest = if cleared
+		then cleared.seconds
+		else LaunchRules.Longest(LaunchRules.LongestTumble, workspace.Gravity)
 	local turn = (throws[character] or 0) + 1
 	throws[character] = turn
 	setLimp(character, true)
@@ -157,8 +159,9 @@ local function fling(
 		end
 		BodyThrow.Send(character, velocity)
 		local startedAt = os.clock()
+		local longest = LaunchRules.Longest(LaunchRules.LongestFlight, workspace.Gravity)
 		local stillFor = 0
-		while character.Parent and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
+		while character.Parent and os.clock() - startedAt < longest do
 			local waited = task.wait(LOOK_SECONDS)
 			-- Thrown again, or holding on to something.
 			if throws[character] ~= turn then

@@ -52,7 +52,6 @@ local STEP_NAME = "OwnFlight"
 -- The first push goes on for a few steps, and is not a knock.
 local PUSHED_SECONDS = 0.25
 local LONGEST_STEP = 1 / 15
-local LONGEST_SECONDS = 6
 -- A press that came to nothing may be made again after this long.
 local PRESS_SECONDS = 0.35
 -- Behind them and over their head, seen from its back.
@@ -317,7 +316,8 @@ function FlightController:_step(dt: number)
 	if
 		player.Character ~= flight.character
 		or not flight.middle:IsDescendantOf(Workspace)
-		or now - flight.startedAt > LONGEST_SECONDS
+		or now - flight.startedAt
+			> LaunchRules.Longest(LaunchRules.LongestFlight, Workspace.Gravity)
 	then
 		self:_finish()
 		return

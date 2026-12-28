@@ -142,6 +142,23 @@ test("height does not count as distance", function()
 	assert(LaunchRules.Distance(from, Vector3.new(30, 500, 40)) == 50, "not 50")
 end)
 
+test("where less pulls at them they have longer, up to a limit", function()
+	assert(LaunchRules.Longest(6, GRAVITY) == 6 and LaunchRules.Longest(6, 400) == 6)
+	assert(math.abs(LaunchRules.Longest(6, GRAVITY / 1.5) - 9) < 0.001)
+	assert(LaunchRules.Longest(6, 65) == 12 and LaunchRules.Longest(6, 0.001) == 12)
+end)
+
+test("a throw on the moon is over the ground before it is over", function()
+	for kind in LaunchRules.Kinds do
+		local velocity = LaunchRules.Velocity(kind, KAIJU, HERE, AHEAD, false)
+		if velocity then
+			local longest = LaunchRules.Longest(LaunchRules.LongestTumble, 65)
+			local up = 2 * velocity.Y / 65
+			assert(up <= longest, `{kind} is up for {up} of {longest} seconds`)
+		end
+	end
+end)
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

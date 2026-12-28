@@ -130,6 +130,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **The buttons after a round are big enough for a thumb on a phone.** On small screens they stand two by two beside the results, no words are cut off, and the D-pad walks through them. PLAY AGAIN gives you the side you just played.
+- **A kaiju who quits no longer wins anything by it.** They get no results card. In the first minute the round counts for nobody. After that whoever stayed has won, but sets no records.
+- **Whoever joins in the middle of a round** is told what is different about it and gets the extra points of HEAD START and THE BIG ONE. The meteor sky is no longer over people waiting in the lobby.
+- **METEOR SHOWER on The Moon** no longer drops rocks through the domes. They land just outside, where whoever is under the glass can see them.
+- In Total Destruction, a building that BOOM TOWN blew up could set off the next one until the whole city was gone.
 - **LOBBY after a round backs all the way out.** It put the results away but left a card asking for ONE MORE ROUND. That card now has NOT NOW too, and stays away until you play again or somebody else asks for a round.
 - **The two stands in the factory yard are the colour every hint calls them:** blue for units, yellow for vehicles. The new look had painted them yellow and orange.
 - On a phone the order switches are smaller and the news line keeps clear of the map and the sights. The button that swaps weapons shows the weapon you have, not always a rocket.
