@@ -4,6 +4,8 @@
 local Workspace = game:GetService("Workspace")
 
 local SEGMENTS = 40
+-- How long to leave ground that has not streamed in before trying it again.
+local RETRY_SECONDS = 0.5
 
 export type Ring = {
 	-- Puts it down again if it has moved, or if the ground had not streamed in yet.
@@ -34,11 +36,17 @@ function GroundRing.new(name: string, parent: Instance): Ring
 	for _ = 1, SEGMENTS do
 		table.insert(segments, GroundRing.Part(name, parent))
 	end
-	local laidFor: string? = nil
+	-- What it looks like now. Every one of these is asked for many times a second, and
+	-- nearly always is what it was.
+	local laidCenter: Vector3?, laidRadius, isWhole, laidAt = nil, 0, false, 0
+	local colors, transparencies = {} :: { Color3 }, table.create(SEGMENTS, 1)
 	return {
 		Lay = function(center: Vector3, radius: number)
-			local key = `{center}{radius}`
-			if laidFor == key then
+			if
+				laidCenter == center
+				and laidRadius == radius
+				and (isWhole or os.clock() - laidAt < RETRY_SECONDS)
+			then
 				return
 			end
 			local params = RaycastParams.new()
@@ -57,18 +65,29 @@ function GroundRing.new(name: string, parent: Instance): Ring
 				segment.Size = Vector3.new(length, 0.7, 2.4)
 				segment.CFrame = CFrame.lookAlong(Vector3.new(spot.X, height, spot.Z), out)
 			end
-			laidFor = if found == SEGMENTS then key else nil
+			laidCenter, laidRadius, isWhole, laidAt = center, radius, found == SEGMENTS, os.clock()
 		end,
 		Paint = function(share: number, taken: Color3, rest: Color3, restTransparency: number)
 			for index, segment in segments do
 				local isTaken = index <= share * SEGMENTS
-				segment.Color = if isTaken then taken else rest
-				segment.Transparency = if isTaken then 0 else restTransparency
+				local color = if isTaken then taken else rest
+				local transparency = if isTaken then 0 else restTransparency
+				if colors[index] ~= color then
+					colors[index] = color
+					segment.Color = color
+				end
+				if transparencies[index] ~= transparency then
+					transparencies[index] = transparency
+					segment.Transparency = transparency
+				end
 			end
 		end,
 		Hide = function()
-			for _, segment in segments do
-				segment.Transparency = 1
+			for index, segment in segments do
+				if transparencies[index] ~= 1 then
+					transparencies[index] = 1
+					segment.Transparency = 1
+				end
 			end
 		end,
 	}
