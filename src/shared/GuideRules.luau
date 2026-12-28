@@ -211,9 +211,8 @@ GuideRules.OutpostSeen = 290
 GuideRules.TankCost = 90
 -- UnitContract.UpgradeCost[2], which the tests hold it to.
 GuideRules.TierTwoCost = 160
--- UnitContract.DepotCost and BroodContract.Cost, likewise.
+-- UnitContract.DepotCost, likewise.
 GuideRules.DepotCost = 200
-GuideRules.BroodCost = 90
 -- This near a stand, the only thing left to say is which button to press.
 GuideRules.AtStand = 18
 -- A commander with this much to spend is sent back to the shop from anywhere.
@@ -1018,7 +1017,7 @@ function GuideRules.Kaiju(state: KaijuState): Step
 		return {
 			id = "brood",
 			title = "CALL YOUR PACK",
-			detail = `{controls.brood}. Uses {GuideRules.BroodCost} energy. They bite guns and tanks and bring energy back.`,
+			detail = `{controls.brood} when the button is full. They bite guns and tanks and bring energy back.`,
 		}
 	elseif state.hasSlammed == false and inTown and isLearning then
 		return {

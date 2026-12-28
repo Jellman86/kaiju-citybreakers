@@ -102,8 +102,17 @@ function RaidService:_send(
 	count: number,
 	isGreeting: boolean
 ): boolean
-	local places =
-		EarlyRaid.Places(WorldPlan.Get().streets, city.cityId, near, kaiju, count, isGreeting)
+	local character = player.Character
+	local look = if character then character:GetPivot().LookVector * HORIZONTAL else Vector3.zero
+	local places = EarlyRaid.Places(
+		WorldPlan.Get().streets,
+		city.cityId,
+		near,
+		kaiju,
+		count,
+		isGreeting,
+		if look.Magnitude > 0.1 then look.Unit else nil
+	)
 	local first = table.remove(places)
 	if not first or self._callbacks.send({ first }, player, isGreeting) == 0 then
 		return false

@@ -1257,7 +1257,8 @@ function FactoryService:_finish(record: FactoryRecord, now: number)
 	end
 	local character = buyer.Character
 	local at = if character then character:GetPivot().Position else nil
-	if at and (at - record.station).Magnitude < WorksRules.RiderReach then
+	local reach = if order.free then WorksRules.GivenReach else WorksRules.RiderReach
+	if at and (at - record.station).Magnitude < reach then
 		self:_assignDriver(vehicle, buyer, true)
 	end
 end

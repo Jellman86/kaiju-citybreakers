@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuPoser = require(script.Parent.KaijuPoser)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local RoarVisual = require(script.Parent.RoarVisual)
 local TauntVisual = require(script.Parent.TauntVisual)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -60,6 +61,10 @@ local TOUCHING = 45
 local ROAR_EVERY = 7
 local WAYS = 16
 local DOWN = Vector3.new(0, -160, 0)
+-- A place that costs this much has a wall across it, or stands under water.
+local WORST_SPOT = 9
+-- How bright the lamp on people is, where 0.9 is not enough.
+local LAMPS: { [string]: number } = table.freeze({ moon = 2.6, deep = 1.4 })
 local OWN_POSE = "Flex"
 local POSES = table.freeze({ "Wave", "Dance", "Flex" })
 
@@ -90,7 +95,6 @@ function WinnerScene.new(takeCar: (at: Vector3, reach: number) -> boolean)
 		_startedAt = nil :: number?,
 		_roarAt = 0,
 		_hasRoared = false,
-		_fieldOfView = nil :: number?,
 		_poser = nil :: any,
 		_lamp = nil :: BasePart?,
 	}, WinnerScene)
@@ -243,14 +247,22 @@ local function findSpot(
 			end
 		end
 	end
-	return best, bestWay
+	-- Worse than this there is a wall in front of them, or nothing of it all to be seen.
+	return if bestCost < WORST_SPOT then best else nil, bestWay
+end
+
+-- Whoever is waiting to come back is in pieces, or lies hidden where they were thrown to.
+local function isStanding(one: Player): boolean
+	local character = one.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	return humanoid ~= nil and humanoid.Health > 0
 end
 
 local function commanders(snapshot: Types.RoundSnapshot): { Player }
 	local found = {} :: { Player }
 	for id in snapshot.assignedCities or {} do
 		local one = Players:GetPlayerByUserId(tonumber(id) or 0)
-		if one and one ~= player and tostring(snapshot.kaijuUserId) ~= id then
+		if one and one ~= player and tostring(snapshot.kaijuUserId) ~= id and isStanding(one) then
 			table.insert(found, one)
 		end
 	end
@@ -258,7 +270,12 @@ local function commanders(snapshot: Types.RoundSnapshot): { Player }
 		return a.UserId < b.UserId
 	end)
 	local assigned = snapshot.assignedCities
-	if assigned and assigned[tostring(player.UserId)] and snapshot.kaijuUserId ~= player.UserId then
+	if
+		assigned
+		and assigned[tostring(player.UserId)]
+		and snapshot.kaijuUserId ~= player.UserId
+		and isStanding(player)
+	then
 		table.insert(found, 1, player)
 	end
 	return found
@@ -302,8 +319,8 @@ local function lamp(at: Vector3): BasePart
 	part.Position = at
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 240, 214)
-	light.Range = 26
-	light.Brightness = 0.9
+	light.Range = 30
+	light.Brightness = LAMPS[MapRoster.InPlay().id] or 0.9
 	light.Parent = part
 	part.Parent = Workspace
 	return part
@@ -461,8 +478,6 @@ function WinnerScene:Start()
 	end
 	self._startedAt = os.clock()
 	self._original = nil
-	local camera = Workspace.CurrentCamera
-	self._fieldOfView = if camera then camera.FieldOfView else nil
 	if cast.kaiju then
 		cast.kaiju.model.Parent = Workspace
 		self._poser = KaijuPoser.new()
@@ -560,12 +575,8 @@ function WinnerScene:End()
 		self._lamp:Destroy()
 		self._lamp = nil
 	end
-	local camera = Workspace.CurrentCamera
-	if camera and self._fieldOfView then
-		camera.FieldOfView = self._fieldOfView
-	end
 	local cast = self._cast
-	self._cast, self._startedAt, self._original, self._fieldOfView = nil, nil, nil, nil
+	self._cast, self._startedAt, self._original = nil, nil, nil
 	if cast then
 		if cast.kaiju then
 			cast.kaiju.model:Destroy()

@@ -36,7 +36,10 @@ local NEAREST, BEST, FURTHEST = 110, 170, 380
 local GREETING_NEAREST, GREETING_BEST = 60, 95
 -- What a stud towards the kaiju is worth against one of those: they come from its side.
 local TOWARDS = 0.25
+-- And what it is worth that somebody looks straight at them, and not away from them.
+local SEEN = 90
 local APART = 13
+local HORIZONTAL = Vector3.new(1, 0, 1)
 
 type Street = { cityId: string, from: Vector3, to: Vector3 }
 
@@ -57,14 +60,16 @@ function EarlyRaid.GreetsWhen(elapsed: number, hasTank: boolean): "Wait" | "Now"
 end
 
 -- Places in a row along one of the city's streets, near whoever has to deal with them.
--- Heights are the street's own.
+-- Heights are the street's own. Those that come to greet somebody come up where that somebody
+-- is `facing`, if there is a street there.
 function EarlyRaid.Places(
 	streets: { Street },
 	cityId: string,
 	near: Vector3,
 	kaiju: Vector3,
 	count: number,
-	isGreeting: boolean?
+	isGreeting: boolean?,
+	facing: Vector3?
 ): { Vector3 }
 	local nearest = if isGreeting then GREETING_NEAREST else NEAREST
 	local wanted = if isGreeting then GREETING_BEST else BEST
@@ -80,6 +85,9 @@ function EarlyRaid.Places(
 			continue
 		end
 		local cost = math.abs(far - wanted) + flatDistance(middle, kaiju) * TOWARDS
+		if isGreeting and facing then
+			cost += (1 - ((middle - near) * HORIZONTAL).Unit:Dot(facing)) * SEEN
+		end
 		if cost < cheapest then
 			best, cheapest = street, cost
 		end

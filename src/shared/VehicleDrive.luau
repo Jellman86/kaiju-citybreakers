@@ -39,6 +39,8 @@ export type Input = {
 	-- For a gunship: where it should go and what it should face, in the world.
 	move: Vector3,
 	aim: Vector3,
+	-- For a buggy: it is swinging right round to go back the way it came.
+	comesRound: boolean?,
 }
 -- How far a vehicle may still go on the player's word alone.
 export type Allowance = { flat: number, up: number, at: number }
@@ -346,8 +348,12 @@ local function stepGround(spec: Spec, state: State, input: Input, dt: number, pa
 			* input.steer
 			* (if input.throttle < -0.05 then -1 else 1)
 	else
-		-- Wheels only turn it while they are rolling.
-		wanted = BUGGY_TURN * input.steer * math.clamp(state.speed / (spec.speed * 0.35), -1, 1)
+		-- Wheels only turn it while they are rolling, unless it is swinging right round:
+		-- then they spin, so that it needs no more room than a street and never sits with
+		-- its nose to a wall.
+		wanted = BUGGY_TURN
+			* input.steer
+			* (if input.comesRound then 1 else math.clamp(state.speed / (spec.speed * 0.35), -1, 1))
 	end
 	local answer = if tank then TANK_ANSWER else BUGGY_ANSWER
 	-- In the air there is nothing to steer against.

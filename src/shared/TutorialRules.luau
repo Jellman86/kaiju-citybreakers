@@ -5,7 +5,6 @@
 -- buttons of whatever the player is holding.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 
 export type Side = "Kaiju" | "Commander"
@@ -70,7 +69,7 @@ function TutorialRules.Pages(side: Side, input: GuideRules.Input): { Page }
 			{
 				title = "CALL YOUR PACK",
 				short = "They go for the guns.",
-				text = `{controls.brood} when you have {BroodContract.Cost} energy. Your little monsters attack guns, tanks and commanders. Any that fly go for gunships.`,
+				text = `{controls.brood} when the button is full. Your little monsters attack guns, tanks and commanders. Any that fly go for gunships.`,
 				image = IMAGE.pack,
 			},
 			{

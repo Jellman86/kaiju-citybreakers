@@ -14,6 +14,9 @@ WorksRules.ClearSeconds = 1
 -- Somebody who pays for one to drive goes to the front of the queue, and is put in it if
 -- they are still this near when it comes out.
 WorksRules.RiderReach = 110
+-- Nobody asked for the one that is given to them at the start. Whoever has walked off by then
+-- is left alone, and finds it standing there.
+WorksRules.GivenReach = 40
 
 -- On the shop of a city (UnitContract.ShopsName), for as long as something is being built.
 WorksRules.Attribute = table.freeze({

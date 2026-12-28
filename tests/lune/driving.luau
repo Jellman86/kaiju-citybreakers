@@ -8,21 +8,34 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
-local Vector3 = roblox.Vector3
+local Vector2, Vector3 = roblox.Vector2, roblox.Vector3
+-- What is in the player's hands, and where the camera looks.
+local hands = "Gamepad"
+local view: any = { CFrame = { LookVector = Vector3.new(0, 0, -1) } }
 local Driving = luau.load(fs.readFile("src/client/Driving.luau"), {
 	debugName = "Driving",
 	environment = setmetatable({
 		Vector3 = Vector3,
-		Vector2 = roblox.Vector2,
-		Enum = roblox.Enum,
+		Vector2 = Vector2,
+		Enum = {
+			PreferredInput = {
+				Gamepad = "Gamepad",
+				Touch = "Touch",
+				KeyboardAndMouse = "KeyboardAndMouse",
+			},
+		},
 		game = {
 			GetService = function()
-				return {}
+				return { CurrentCamera = view }
 			end,
 		},
 		script = { Parent = {} },
 		require = function()
-			return {}
+			return {
+				Get = function()
+					return hands
+				end,
+			}
 		end,
 	}, { __index = _G }) :: any,
 })() :: any
@@ -74,6 +87,62 @@ test("something on wheels backs up when it is sent straight back", function()
 	assert(throttle < 0 and reversing)
 	local ahead = Driving.Towards(at(60), at(0), false, true, 0.5)
 	assert(ahead > 0)
+end)
+
+-- The same with a stick and a camera: what it is turned to, how often it went backwards, and
+-- how often the view was free to swing round behind it while it was still coming round.
+local function drive(
+	from: number,
+	look: number,
+	stick: any,
+	wheels: boolean
+): (number, number, number)
+	view.CFrame.LookVector = at(look)
+	local yaw, reversing, backwards, loose = from, false, 0, 0
+	local wanted = look + math.deg(math.atan2(stick.X, stick.Y))
+	for _ = 1, 60 * 4 do
+		local throttle, steer, now =
+			Driving.Steer(stick, at(yaw), reversing, wheels, if wheels then 0.5 else nil)
+		reversing = now
+		backwards += if throttle < 0 then 1 else 0
+		local off = math.abs((yaw - wanted + 180) % 360 - 180)
+		loose += if off > 100 and not Driving.ComesTowards() then 1 else 0
+		yaw += steer * (if throttle < 0 then -1 else 1) * 112 / 60
+	end
+	return (yaw - wanted + 180) % 360 - 180, backwards, loose
+end
+
+test("pushed forwards it turns round and goes where the player looks, never backwards", function()
+	for _, device in { "Gamepad", "Touch" } do
+		hands = device
+		for from = 0, 345, 15 do
+			for _, stick in { Vector2.new(0, 1), Vector2.new(0.4, 0.9), Vector2.new(-1, 0) } do
+				for _, wheels in { true, false } do
+					local off, backwards, loose = drive(from, 0, stick, wheels)
+					local case = `{device} from {from}, stick {stick}`
+					assert(backwards == 0, `{case}: it went backwards`)
+					assert(math.abs(off) < 3, `{case}: {off} off`)
+					assert(loose == 0, `{case}: the view turned away while it came round`)
+				end
+			end
+		end
+	end
+	hands = "Gamepad"
+end)
+
+test("pulled back it still backs up, and looking behind it drives on", function()
+	local _, backwards = drive(0, 0, Vector2.new(0, -1), true)
+	assert(backwards == 60 * 4, `it backed up for {backwards} frames`)
+	local off, turned = drive(180, 0, Vector2.new(0, -1), true)
+	assert(turned == 0 and math.abs(off) < 3, `{off} off, {turned} frames backwards`)
+end)
+
+test("on the keys forwards is the way the bonnet points, as in any car", function()
+	hands = "KeyboardAndMouse"
+	view.CFrame.LookVector = at(180)
+	local throttle, steer, reversing = Driving.Steer(Vector2.new(0, 1), at(0), false, true, 0.5)
+	hands = "Gamepad"
+	assert(throttle == 1 and steer == 0 and not reversing)
 end)
 
 test("nothing asked for, nothing done", function()

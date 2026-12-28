@@ -100,6 +100,7 @@ function HudController.new(roundController: any)
 		local take = self._takeCar
 		return take ~= nil and take(at, reach)
 	end)
+	self._giveBack = function() end
 	self._hasWinner = nil :: boolean?
 	self._walkedFor = 0
 	self._settingsOpen = false
@@ -111,17 +112,9 @@ function HudController:SetTakeCar(take: (at: Vector3, reach: number) -> boolean)
 	self._takeCar = take
 end
 
--- Gives the camera back to the player's own body.
-local function releaseCamera()
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera.CameraType = Enum.CameraType.Custom
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			camera.CameraSubject = humanoid
-		end
-	end
+-- What puts the camera back behind the player's own body (CameraController:TakeBack).
+function HudController:SetCameraBack(giveBack: () -> ())
+	self._giveBack = giveBack
 end
 
 -- Where the round was decided: over the fallen kaiju, or over the lost core.
@@ -156,7 +149,7 @@ function HudController:_endWinner()
 	local wasOn = self._winner:IsOn()
 	self._winner:End()
 	if wasOn then
-		releaseCamera()
+		self._giveBack()
 	end
 end
 
@@ -176,12 +169,13 @@ function HudController:_updateFinale(dt: number, snapshot: RoundSnapshot): boole
 	end
 	if self._hasWinner and left < 0 and (self._winner:IsClear() or left < -WINNER_AFTER) then
 		self._finaleStartedAt = nil
-		self._walkedFor = 0
+		-- A stick that is still held from the fight is not somebody walking off.
+		self._walkedFor = -math.huge
 		self._winner:Start()
 		return true
 	elseif not self._hasWinner and left < 0.2 then
 		self._finaleStartedAt = nil
-		releaseCamera()
+		self._giveBack()
 		return false
 	end
 	self._finaleAngle += dt * 0.16

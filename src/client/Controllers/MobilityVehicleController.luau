@@ -211,6 +211,7 @@ function MobilityVehicleController:_takeWheel()
 			climb = climb,
 			move = Vector3.zero,
 			aim = Vector3.zero,
+			comesRound = Driving.ComesRound(),
 		}
 	end)
 end

@@ -45,8 +45,19 @@ local GROUND = 1
 local groundAt: (z: number) -> number = function()
 	return GROUND
 end
+-- A wall right across the way north, if there is one.
+local wallAt: number? = nil
 local ground = {
 	Raycast = function(_: any, from: any, along: any)
+		if wallAt and along.Y == 0 and from.Z > wallAt and from.Z + along.Z < wallAt then
+			local share = (wallAt - from.Z) / along.Z
+			return {
+				Position = from + along * share,
+				Normal = Vector3.zAxis,
+				Distance = along.Magnitude * share,
+				Material = "Concrete",
+			}
+		end
 		local height = groundAt(from.Z)
 		if along.Y >= 0 or from.Y + along.Y > height then
 			return nil
@@ -199,6 +210,29 @@ test("a tank takes a moment to roll and a moment to stop", function()
 	assert(state.speed > TANK.speed * 0.4, `stopped dead at {state.speed}`)
 	run(TANK, state, input({}), 1)
 	assert(math.abs(state.speed) < 0.1, `{state.speed}`)
+end)
+
+test("a buggy sent back the way it came swings round, also with its nose to a wall", function()
+	for _, case in
+		{
+			{ name = "parked", wall = nil, before = 0 },
+			{ name = "at full speed", wall = nil, before = 2 },
+			{ name = "nose to a wall", wall = -12, before = 0 },
+			{ name = "rolling backwards", wall = nil, before = -1 },
+		} :: { any }
+	do
+		wallAt = case.wall
+		local state = VehicleDrive.Begin(CFrame.new(0, GROUND + 3, 0))
+		run(BUGGY, state, input({ throttle = math.sign(case.before) }), math.abs(case.before))
+		local start = state.position
+		local round = input({ throttle = 0.2, steer = 1, comesRound = true })
+		run(BUGGY, state, round, 1.8)
+		local turned = math.deg(-state.yaw)
+		local away = ((state.position - start) * FLAT).Magnitude
+		wallAt = nil
+		assert(turned > 160 and turned < 215, `{case.name}: it turned {turned} degrees`)
+		assert(away < 45, `{case.name}: it took {away} studs`)
+	end
 end)
 
 test("a rover can kick itself up on the moon, and only there", function()

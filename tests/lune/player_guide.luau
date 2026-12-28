@@ -34,15 +34,6 @@ assert(
 	GuideRules.DepotCost == load("src/shared/UnitContract.luau").DepotCost,
 	"and what a new factory does"
 )
-assert(
-	string.find(
-		fs.readFile("src/shared/BroodContract.luau"),
-		`BroodContract.Cost = {GuideRules.BroodCost}\n`,
-		1,
-		true
-	),
-	"and what a pack does"
-)
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())

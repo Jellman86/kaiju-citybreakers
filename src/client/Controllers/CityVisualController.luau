@@ -1032,7 +1032,12 @@ function CityVisualController:_updateSiege(folder: Folder)
 	end
 	self._siege = after
 	local built = if after then after.built else nil
-	SiegeOutline.Show(if built then built.model else nil, character, folder)
+	SiegeOutline.Show(
+		if built then built.model else nil,
+		character,
+		folder,
+		if after then after.health / math.max(1, after.plan.health) else 1
+	)
 end
 
 function CityVisualController:_watchStructure(instance: Instance)

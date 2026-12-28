@@ -149,6 +149,9 @@ local modularDestructionController = ModularDestructionController.new(modularChu
 local aimController = AimController.new()
 local buildController = BuildController.new(turretActionRemote, roundController, aimController)
 local cameraController = CameraController.new()
+hudController:SetCameraBack(function()
+	cameraController:TakeBack()
+end)
 local lockController = LockController.new(aimController)
 local combatController = CombatController.new(
 	abilityRequestRemote,

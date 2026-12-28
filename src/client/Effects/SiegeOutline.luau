@@ -9,7 +9,9 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local Look = require(script.Parent.Parent.Look)
 
 local FADE = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local CLEAR, LIT = 0.87, 0.3
+local CLEAR, LIT = 0.7, 0.2
+-- What it looks like whole, half broken and nearly down.
+local WHOLE, WORN, LAST = Look.Color.Bone, Color3.fromRGB(255, 150, 60), Color3.fromRGB(255, 62, 44)
 
 local SiegeOutline = {}
 
@@ -26,8 +28,14 @@ local function wearsItsOwn(character: Model?, wears: boolean)
 	end
 end
 
--- `model` is nil for nothing.
-function SiegeOutline.Show(model: Model?, character: Model?, parent: Instance)
+local function colorAt(left: number): Color3
+	return if left > 0.5
+		then WORN:Lerp(WHOLE, (left - 0.5) * 2)
+		else LAST:Lerp(WORN, math.max(0, left) * 2)
+end
+
+-- `model` is nil for nothing. `left` is the share of it that still stands.
+function SiegeOutline.Show(model: Model?, character: Model?, parent: Instance, left: number)
 	wearsItsOwn(character, model == nil)
 	local shown = outline
 	if not model then
@@ -51,6 +59,8 @@ function SiegeOutline.Show(model: Model?, character: Model?, parent: Instance)
 	if shown.Adornee ~= model then
 		shown.Adornee = model
 	end
+	local color = colorAt(left)
+	shown.FillColor, shown.OutlineColor = color, color
 	shown.Enabled = true
 end
 

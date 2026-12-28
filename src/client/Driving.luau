@@ -13,9 +13,16 @@ local Driving = {}
 local DEAD_ZONE = 0.14
 local HORIZONTAL = Vector3.new(1, 0, 1)
 local FULL_STEER = math.rad(26)
--- Pulled this far back it reverses, if it has wheels, and it takes less to keep reversing.
+-- With the stick pulled back and sent this far behind its nose it reverses, if it has
+-- wheels, and it takes less to keep reversing.
 local START_REVERSE = math.rad(128)
 local KEEP_REVERSE = math.rad(92)
+local START_PULL, KEEP_PULL = -0.3, -0.05
+-- Sent this far behind its nose any other way, it swings right round, until it is as good as
+-- there. The further round it has to go, the less it rolls while it does.
+local START_ROUND = math.rad(100)
+local END_ROUND = math.rad(28)
+local ROUND_THROTTLE = 0.2
 
 local function clean(value: Vector2): Vector2
 	local size = value.Magnitude
@@ -65,11 +72,17 @@ function Driving.World(stick: Vector2): Vector3
 end
 
 -- Whether the stick is pulled towards the player, so that what they fly is coming round
--- to face the view. A view that turned with it would send it round for ever.
+-- to face the view, or it is still swinging round to go where they look. A view that turned
+-- with it would send it round for ever, or somewhere they never looked.
 local pulledBack = false
+local comingRound = false
 
 function Driving.ComesTowards(): boolean
-	return pulledBack
+	return pulledBack or comingRound
+end
+
+function Driving.ComesRound(): boolean
+	return comingRound
 end
 
 -- Throttle, steer, and whether it is reversing, for something that faces `facing` and is
@@ -103,7 +116,9 @@ function Driving.Towards(
 	return if reversing then -throttle else throttle, steer, reversing
 end
 
--- The same, from a stick or the keys.
+-- The same, from a stick or the keys. Only a stick pulled back ever puts it in reverse:
+-- pushed forwards it goes where the player looks, and if that is behind it, it turns round
+-- first. By the angle alone, somebody who looked back and pushed on went off backwards.
 function Driving.Steer(
 	stick: Vector2,
 	facing: Vector3,
@@ -112,11 +127,25 @@ function Driving.Steer(
 	least: number?
 ): (number, number, boolean)
 	if InputKind.Get() == Enum.PreferredInput.KeyboardAndMouse then
-		pulledBack = false
+		pulledBack, comingRound = false, false
 		return stick.Y, stick.X, false
 	end
-	pulledBack = stick.Y < -0.3
-	return Driving.Towards(Driving.World(stick), facing, wasReversing, canReverse, least)
+	pulledBack = stick.Y < START_PULL
+	local wanted = Driving.World(stick)
+	local throttle, steer, reversing = Driving.Towards(
+		wanted,
+		facing,
+		wasReversing,
+		canReverse and stick.Y < (if wasReversing then KEEP_PULL else START_PULL),
+		least
+	)
+	local size = wanted.Magnitude
+	local off = if size < 0.01 or reversing then 0 else wanted:Angle(facing * HORIZONTAL)
+	comingRound = off > (if comingRound then END_ROUND else START_ROUND)
+	if comingRound and off > math.pi / 2 then
+		throttle = math.min(throttle, size * ROUND_THROTTLE)
+	end
+	return throttle, steer, reversing
 end
 
 return table.freeze(Driving)
