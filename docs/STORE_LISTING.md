@@ -75,6 +75,29 @@ What changed for the moon:
 
 ---
 
+## Badges
+
+Ten, all free. The game knows them by the names in the first column (`src/server/Services/BadgeBook.luau`); what players read is only on Roblox. The pictures are made from the game's own models by [assets/blender/badges](../assets/blender/badges/README.md) and are in `exports/models/badges/`.
+
+| Key | Name | What it says | Badge ID |
+| --- | --- | --- | --- |
+| `First` | First Battle | Play a round to the end. From then on the game knows you, and skips the lessons. | 3992022811569712 |
+| `Saved` | City Saved | Win a round as a commander. | 1857287361615780 |
+| `Smashed` | City Smasher | Win a round as the kaiju. | 938209186975847 |
+| `Grown` | Fully Grown | Evolve your kaiju three times in one round. | 3675273158723836 |
+| `Pilot` | Ace Pilot | Hit the kaiju from a plane you are flying. | 1381899765724232 |
+| `Climber` | Climb It! | Climb onto a kaiju and set off a bomb on its back. | not made yet |
+| `Nest` | Nest Waker | Wake a sky nest as the kaiju. | not made yet |
+| `Treasure` | Treasure Hunter | Be the first to reach a treasure out in the wild. | not made yet |
+| `Deep` | Deep Diver | Play a round to the end in The Deep. | not made yet |
+| `Moon` | Moon Landing | Play a round to the end on The Moon. | not made yet |
+
+- Five are free in a day (GMT), and each one more costs 100 Robux. They are made with `POST /legacy-badges/v1/universes/{universeId}/badges` as `multipart`, always with `expectedCost` 0, which Roblox refuses if it would cost anything. Scope: `legacy-universe.badge:manage-and-spend-robux`.
+- They are in English only. Names and descriptions can be translated with `PATCH /legacy-game-internationalization/v1/badges/{badgeId}/name-description/language-codes/{languageCode}`.
+- A badge that has been given out cannot be taken back, and its number is in the game. Change the words of one rather than making another.
+
+---
+
 ## Genre and subgenre
 
 From Roblox's current published taxonomy ([Genres](https://create.roblox.com/docs/production/publishing/experience-genres)):

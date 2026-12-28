@@ -15,7 +15,13 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "badges"))
 from icon_shots import SHOTS
+try:
+    from badge_shots import SHOTS as BADGES
+    SHOTS = {**SHOTS, **BADGES}
+except ImportError:
+    pass
 
 args = sys.argv[sys.argv.index("--") + 1:]
 shot_name, out = args[0], args[1]
@@ -23,6 +29,7 @@ SIZE = int(args[2]) if len(args) > 2 else 512
 SAMPLES = int(args[3]) if len(args) > 3 else 32
 SHOT = SHOTS[shot_name]
 KAIJU_DIR = os.environ.get("KAIJU_DIR", "kaijuout")
+PROPS_DIR = os.environ.get("PROPS_DIR", "propsout")
 GROUND = -13.6
 
 # Where each limb's own origin sits, in Roblox axes (from assets/blender/kaiju/sculpt.py).
@@ -263,6 +270,54 @@ def bus(length=10.0, height=2.3, width=2.1, bend=0.0):
     return ob
 
 
+_sheets = {}
+
+
+def props(file, names, at=(0, 0, 0), turn=(0, 0, 0), scale=1.0, hide=()):
+    """Things from one of the game's prop sheets, put together as the game does it. `turn` is in
+    degrees about Blender's x, y, z. A lamp of a thing is its own piece, called <name>_Glow."""
+    if file not in _sheets:
+        before = set(scene.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(PROPS_DIR, f"{file}.glb"))
+        _sheets[file] = {o.name.split(".")[0]: o for o in scene.objects if o not in before}
+        for o in _sheets[file].values(): o.hide_render = True
+    where = json.load(open(os.path.join(PROPS_DIR, f"{file.lower()}.json")))
+    where = where.get("meshes", where)
+    root = bpy.data.objects.new(f"{file}_root", None); scene.collection.objects.link(root)
+    root.location, root.rotation_euler, root.scale = at, [math.radians(a) for a in turn], (scale,) * 3
+    for name in names:
+        for piece in (name, f"{name}_Glow"):
+            if piece not in _sheets[file] or piece in hide: continue
+            ob = _sheets[file][piece].copy(); scene.collection.objects.link(ob)
+            ob.parent, ob.location, ob.rotation_euler = root, to_blender(where[piece]["center"]), (0, 0, 0)
+            ob.hide_render, ob.pass_index = False, ID_PROP
+    return root
+
+
+def mine(at, turn=(0, 0, 0), scale=1.0):
+    """The bomb a climber leaves on a kaiju's back (MineShape.luau): a dark disc, stripes, a lamp."""
+    pots = [paint_pot("mine_dark", 46, 48, 58), paint_pot("mine_stripe", 255, 200, 10), flat("mine_lamp", (1, 0.02, 0.01), 2.0)]
+    bm = bmesh.new()
+
+    def add(got, mat):
+        for f in {f for v in got["verts"] for f in v.link_faces}: f.material_index = mat
+
+    add(bmesh.ops.create_cone(bm, cap_ends=True, segments=40, radius1=5.5, radius2=5.2, depth=1.6), 0)
+    for aside in (-3.3, 0, 3.3):
+        long = 2 * math.sqrt(5.2 ** 2 - (abs(aside) + 0.7) ** 2)
+        got = bmesh.ops.create_cube(bm, size=1)
+        for v in got["verts"]: v.co = Vector((aside + v.co.x * 1.4, v.co.y * long, 0.86 + v.co.z * 0.3))
+        add(got, 1)
+    got = bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=1.7)
+    for v in got["verts"]: v.co.z += 1.3
+    add(got, 2)
+    me = bpy.data.meshes.new("mine"); bm.to_mesh(me); bm.free()
+    for m in pots: me.materials.append(m)
+    ob = bpy.data.objects.new("mine", me); scene.collection.objects.link(ob)
+    ob.location, ob.rotation_euler, ob.scale, ob.pass_index = at, [math.radians(a) for a in turn], (scale,) * 3, ID_PROP
+    return ob
+
+
 def chunk(at, size, seed, index=ID_HELD):
     """A lump of broken wall."""
     rng = np.random.default_rng(seed)
@@ -276,15 +331,22 @@ def chunk(at, size, seed, index=ID_HELD):
 
 
 # ---- build the shot -------------------------------------------------------------------------
-k = SHOT["kaiju"]
-kaiju = load_kaiju(k["kind"], k.get("at", (0, 0, 0)), k.get("turn", 0), k.get("scale", 1))
+k = SHOT.get("kaiju", {})
+kaiju = load_kaiju(k["kind"], k.get("at", (0, 0, 0)), k.get("turn", 0), k.get("scale", 1)) if k else None
+if k.get("only"):
+    for name, part in kaiju["parts"].items(): part.hide_render = name not in k["only"]
+for p in SHOT.get("props", ()):
+    props(**p)
+for m in SHOT.get("mines", ()):
+    mine(**m)
 if k.get("jaw"):
     open_jaw(kaiju, k["jaw"], **k.get("jaw_at", {}))
 if k.get("lure"):
     raise_lure(kaiju, k["lure"])
 for part, by in k.get("grow", {}).items():
     kaiju["parts"][part].scale = (by,) * 3
-pose(kaiju, k.get("pose", {}))
+if k:
+    pose(kaiju, k.get("pose", {}))
 for hide in k.get("hide", ()):
     kaiju["parts"][hide].hide_render = True
 for t in SHOT.get("towers", ()):

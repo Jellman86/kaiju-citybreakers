@@ -20,11 +20,11 @@ export type Key =
 -- Their numbers on Roblox, in the order they are shown there. What they are called, and what
 -- they say, is only there (docs/STORE_LISTING.md). One with a 0 has not been made yet.
 BadgeBook.Ids = table.freeze({
-	First = 0,
-	Saved = 0,
-	Smashed = 0,
-	Grown = 0,
-	Pilot = 0,
+	First = 3992022811569712,
+	Saved = 1857287361615780,
+	Smashed = 938209186975847,
+	Grown = 3675273158723836,
+	Pilot = 1381899765724232,
 	Climber = 0,
 	Nest = 0,
 	Treasure = 0,

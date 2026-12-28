@@ -281,7 +281,9 @@ def paint(d, look):
     prop = (index == ID_PROP) & solid
     if prop.any():
         own = saturate(srgb(d["color"]), 1.15)
-        toy = mix(own * look.get("prop_shade", rgb(196, 150, 190)), np.clip(own * 1.06, 0, 1), step(light, 0.10, 0.02))
+        toy = mix(own * look.get("prop_shade", rgb(196, 150, 190)), np.clip(own * look.get("prop_light", 1.06), 0, 1), step(light, 0.10, 0.02))
+        if "prop_glow" in look:
+            toy = mix(toy, look["prop_glow"], is_glow)
         out = mix(out, toy, prop)
 
     # Ink. One heavy line round everything, a lighter one where a thing passes in front of
@@ -316,7 +318,7 @@ def paint(d, look):
     out = mix(out, line.get("color", INK), ink)
 
     # Bloom from every lamp, over the ink.
-    lamps = np.where(is_glow[..., None] & solid[..., None], np.where(kaiju[..., None], hue, t["window"]), 0).astype(np.float32)
+    lamps = np.where(is_glow[..., None] & solid[..., None], np.where(kaiju[..., None], hue, np.where(prop[..., None], look.get("prop_glow", t["window"]), t["window"])), 0).astype(np.float32)
     for sigma, gain in look.get("bloom", ((6, 0.5), (26, 0.55))):
         out = out + nd.gaussian_filter(lamps, (sigma * px, sigma * px, 0)) * gain
     if "jets" in look and look.get("jets_in_front"):

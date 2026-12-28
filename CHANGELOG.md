@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Added in version 40
+
+- **Ten badges.** Three for commanders, three for the kaiju and four for anybody: play a round to the end, win on either side, evolve three times, hit the kaiju from a plane, set off a bomb on its back, wake a sky nest, reach a treasure first, and finish a round in The Deep and on The Moon. They are free, give nothing in the game, and every one can be had alone.
+- **The game knows who has played before.** Whoever has the first badge is not shown the first game again: no lessons, no extra question whether they know it, and straight to a round with a surprise. Nothing else is remembered between two visits.
+
 ### Added in version 39
 
 - **A stand at every airbase, like the yellow one at your factory.** It says what flies from there and what it costs, tells you when the ring has to be taken first or no plane is free, and is where you climb in. The card and the marker lead to it.

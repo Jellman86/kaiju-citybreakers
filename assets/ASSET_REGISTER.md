@@ -277,6 +277,10 @@ The words are set in Londrina Solid (OFL 1.1), as in the game. Older pictures, s
 
 Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867` (jetpack), `126585206945554` (climb), `107276973499449` (Maelgrim) and `119047311898773` (moon). All are approved, and active since version 37. No longer active: `105911601144778`, `124769193611948`, `139033195990691`.
 
+## Badge pictures
+
+`exports/models/badges/badge_*.png`, 512 by 512, December 2026, £0. Drawn from this game's own models by [assets/blender/badges](blender/badges/README.md) (Blender and Python); nothing in them comes from anybody else. Roblox stores each with its badge; the numbers are in [STORE_LISTING.md](../docs/STORE_LISTING.md).
+
 ## Tutorial pictures
 
 Screenshots of this game taken in Studio, December 2026; `£0`; used by the boards on the command deck and the tutorial (`TutorialRules`).
