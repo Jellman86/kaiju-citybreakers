@@ -416,6 +416,11 @@ function SoundRules.LayersFor(layers: number, busy: number, room: number, rank: 
 	return math.min(layers, if rank >= 4 then 4 elseif rank == 3 then 3 else 1)
 end
 
+-- For this share of its length one counts as one of the same. What is left after that is its
+-- tail, and another may start over it: counted to the very end, every third step of a kaiju
+-- made no sound.
+SoundRules.CountsFor = 0.6
+
 -- Whether there may be one more of the same, which forgets the ones that are over. Those far
 -- away do not hold back one that is much louder.
 export type Same = { over: number, loud: number }
@@ -430,6 +435,70 @@ function SoundRules.MayStart(others: { Same }, most: number, loud: number, now: 
 		end
 	end
 	return count < most
+end
+
+-- Room for a big moment -------------------------------------------------------------------
+
+-- What everything small makes way for, and for how many seconds: `room` is for the rest of the
+-- fight, `hush` for the music and the place. There may be room for all of them at once and a
+-- big one still be lost in the noise.
+export type Big = { read room: number, read hush: number }
+
+local function big(room: number, hush: number): Big
+	return table.freeze({ room = room, hush = hush })
+end
+
+SoundRules.Big = table.freeze({
+	CoreDestroyed = big(3.5, 3),
+	KaijuDown = big(3, 0),
+	HeartBurst = big(2, 2),
+	ShieldDown = big(1.6, 1.6),
+	Evolve = big(1.6, 0),
+	WeakSpotBreak = big(1.2, 0),
+	RamHit = big(1.2, 0),
+	TimberLand = big(1, 0),
+	Quake = big(1, 0),
+	Slam = big(0.8, 0),
+	SmashFinish = big(0.5, 0),
+	Roar = big(1.4, 0),
+	RoarTecton = big(1.4, 0),
+	RoarMaelgrim = big(1.6, 0),
+	RoarPerigon = big(1.6, 0),
+	-- Warnings, which have to be heard over the music more than over the guns.
+	Alarm = big(0.8, 5),
+	LastStand = big(1.6, 5.5),
+	CoreCritical = big(1.6, 3),
+	LastMinute = big(1.2, 2.6),
+	BadNews = big(0.8, 2.4),
+	Danger = big(0.7, 1.2),
+}) :: { [string]: Big }
+-- One that is further off or softer than this is no big moment here.
+SoundRules.BigFrom = 0.3
+-- How loud something of each rank stays meanwhile (Voice). What the player does themselves,
+-- and what is news, stays as it was.
+local UNDER = table.freeze({ 0.4, 0.55, 1, 1 })
+
+-- `way` is how much of the way is made, from 0 to 1.
+function SoundRules.Under(rank: number, way: number): number
+	return 1 - (1 - (UNDER[rank] or 1)) * math.clamp(way, 0, 1)
+end
+
+-- No two of the same are quite as loud. `roll` is from 0 to 1. Never louder than it was mixed.
+-- What marks a moment, and what has no place, is the same every time.
+SoundRules.Varies = 0.2
+function SoundRules.Vary(rank: number, hasPlace: boolean, roll: number): number
+	return if hasPlace and rank <= 3 then 1 - SoundRules.Varies * roll else 1
+end
+
+-- Which of several recordings comes next: never the one that has just been.
+function SoundRules.NextClip(count: number, last: number?, roll: number): number
+	if count <= 1 then
+		return 1
+	elseif not last then
+		return math.min(count, 1 + math.floor(roll * count))
+	end
+	local step = 1 + math.min(count - 2, math.floor(roll * (count - 1)))
+	return (last - 1 + step) % count + 1
 end
 
 -- Loud up close, then a long tail, so distant fights still rumble. Shares of the reach.
@@ -455,7 +524,17 @@ end
 
 -- Weight -----------------------------------------------------------------------------------
 
--- The bigger it is, the lower: from 1 for a kaiju that has just woken (KaijuForm.scale).
+-- How big a kaiju sounds: 1 when it has just woken. They all stand taller than they were first
+-- drawn (KaijuForm.Stature), and with that counted in every one of them was as low as it goes
+-- from the start, too low for the loudspeaker of an iPad, and growing changed nothing.
+function SoundRules.SizeOf(scale: number, stature: number): number
+	return scale / stature
+end
+
+-- And how much louder than the recordings were levelled for.
+SoundRules.KaijuLouder = 1.25
+
+-- The bigger it is, the lower: from 1 for a kaiju that has just woken (SizeOf).
 function SoundRules.PitchOf(size: number): number
 	return math.clamp(math.max(size, 0.1) ^ -1.6, 0.6, 1.2)
 end

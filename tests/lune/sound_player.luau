@@ -19,6 +19,8 @@ local WorldPlan = require("./support/plan")()
 local now = 1000
 local waiting: { { at: number, thread: thread, arguments: { any } } } = {}
 local instances: { any } = {}
+-- How often each recording has been started. A voice plays one thing after another.
+local started = {} :: { [string]: number }
 
 local function resume(thread: thread, ...: any)
 	local ok, problem = coroutine.resume(thread, ...)
@@ -68,6 +70,9 @@ local function newInstance(class: string): any
 		assert(not self.IsDestroyed, "played after it was destroyed")
 		self.IsPlaying = true
 		self.starts = (self.starts or 0) + 1
+		if self.Asset then
+			started[self.Asset] = (started[self.Asset] or 0) + 1
+		end
 	end
 	function instance.Stop(self: any)
 		self.IsPlaying = false
@@ -161,8 +166,9 @@ local modules: { [string]: any } = {
 	},
 	KaijuLocator = { Character = function() end },
 	KaijuForm = {
+		Stature = 1.65,
 		Of = function()
-			return { scale = size }
+			return { scale = size * 1.65 }
 		end,
 	},
 	RoundTwist = {
@@ -568,6 +574,111 @@ test("in the worst battle there is there are never too many", function()
 	assert(again)
 	again:Stop()
 	run(1)
+end)
+
+local STEPS = { "rbxassetid://9125404769", "rbxassetid://9125404774" }
+local function startsOf(assets: { string }): number
+	local count = 0
+	for _, asset in assets do
+		count += started[asset] or 0
+	end
+	return count
+end
+
+test("every step of a kaiju is heard, at a walk and at a run", function()
+	-- It walks at 46 studs a second, 1.45 times that in the open and 1.55 times that at a run,
+	-- and a stride is 27 studs for its size (CityDecorController).
+	for _, pace in { 46, 46 * 1.45, 46 * 1.45 * 1.55 } do
+		run(3)
+		local before = startsOf(STEPS)
+		for _ = 1, 12 do
+			Sfx.Play("Footstep", IN_CITY)
+			run(27 * 1.65 / pace)
+		end
+		local heard = startsOf(STEPS) - before
+		assert(heard == 12, `{heard} of 12 at {pace}`)
+	end
+end)
+
+test("a kaiju that has just woken is not as low as it goes, and a grown one is lower", function()
+	local function speedOf(scale: number): number
+		size = scale
+		run(6)
+		Sfx.Play("SmashFinish", IN_CITY)
+		local found = 0
+		for _, each in playing() do
+			if each.Asset == "rbxassetid://9118614998" then
+				found = each.PlaybackSpeed
+			end
+		end
+		size = 1
+		return found
+	end
+	local young, grown = speedOf(1), speedOf(1.2)
+	assert(young >= 0.7 and young <= 0.8, `{young}`)
+	assert(grown < 0.61 and grown > 0.5, `{grown}`)
+end)
+
+test("small things make way for a big one, and come back", function()
+	run(6)
+	local engine = Sfx.Loop("Engine", IN_CITY)
+	local source = engine.layers[1].player
+	local full = source.Volume
+	assert(full > 0)
+	Sfx.Play("CoreDestroyed", IN_CITY + Vector3.new(0, 0, 40))
+	assert(source.Volume == full, "what this player drives stays as it is")
+	engine:Stop()
+	run(8)
+	local jets = Sfx.Loop("Jets", IN_CITY)
+	source = jets.layers[1].player
+	full = source.Volume
+	Sfx.Play("CoreDestroyed", IN_CITY + Vector3.new(0, 0, 40))
+	assert(source.Volume < full * 0.6, `{source.Volume} of {full}`)
+	jets:SetVolume(1)
+	assert(source.Volume < full * 0.6, "it is told again and forgets")
+	run(5)
+	assert(math.abs(source.Volume - full) < 1e-6, `{source.Volume} of {full}`)
+	-- One on the other side of the map is no reason to.
+	run(3)
+	Sfx.Play("Slam", IN_CITY + Vector3.new(1500, 0, 0))
+	assert(math.abs(source.Volume - full) < 1e-6)
+	jets:Stop()
+	run(2)
+end)
+
+test("the same recording does not come twice in a row", function()
+	run(4)
+	local last = ""
+	for _ = 1, 12 do
+		local seen = {} :: { [any]: number }
+		for _, instance in instances do
+			seen[instance] = instance.starts or 0
+		end
+		Sfx.Play("Capture")
+		Sfx.Play("Crunch", IN_CITY)
+		local found = ""
+		for _, instance in instances do
+			if
+				(instance.starts or 0) > (seen[instance] or 0)
+				and string.find(instance.Asset or "", "91165", 1, true)
+			then
+				found = instance.Asset
+			end
+		end
+		assert(found ~= "" and found ~= last, `{found} after {last}`)
+		last = found
+		run(1.6)
+	end
+end)
+
+test("a warning for this player is heard straight after the siren", function()
+	run(7)
+	Sfx.Play("Alarm")
+	run(0.5)
+	local before = #playing()
+	Sfx.Play("Danger")
+	assert(#playing() > before)
+	run(6)
 end)
 
 test("ten clicks in two seconds are ten clicks", function()
