@@ -131,6 +131,9 @@ local STREET_TREE = 0.56
 local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
+-- Looking for room for another car: how often, how many places at a time, and how long to
+-- leave it when there is no street to drive in.
+local CAR_LOOK_SECONDS, CAR_TRIES, NO_STREET_SECONDS = 0.1, 6, 0.4
 -- For a kaiju of the size that Config measures by.
 local CRUSH_RADIUS = CoverContract.Tread
 -- How fast a kaiju's body moves up or down when it is over the street, not on it.
@@ -233,6 +236,7 @@ function CityDecorController.new(cityVisualController: any)
 	self._forest = {} :: { [string]: Chunk }
 	self._farWoods = (nil :: any) :: typeof(Woodland.NewFar(Instance.new("Folder")))
 	self._cars = {} :: { Car }
+	self._nextCarAt = 0
 	self._trafficTurn = 0
 	self._streetLinks = {} :: { [string]: { WorldPlan.StreetPlan } }
 	self._gunJunctions = {} :: { [string]: boolean }
@@ -1913,7 +1917,11 @@ function CityDecorController:_isLaneFree(key: string, at: number, length: number
 	return true
 end
 
-function CityDecorController:_spawnCar()
+local trafficRandom = Random.new()
+
+-- Puts one more car in the streets, if there is room for it. The room is looked for before
+-- there is a car: most places are taken once the streets are nearly full.
+function CityDecorController:_spawnCar(now: number)
 	local options = {} :: { WorldPlan.StreetPlan }
 	for chunk in self._active do
 		local street = chunk.street
@@ -1930,24 +1938,33 @@ function CityDecorController:_spawnCar()
 		end
 	end
 	if #options == 0 then
+		self._nextCarAt = now + NO_STREET_SECONDS
 		return
 	end
-	local random = Random.new()
-	local street = options[random:NextInteger(1, #options)]
-	local kind = if street.avenue and random:NextNumber() < 0.16
-		then pickBus(street.from, random)
-		else pickParked(street.from, random)
-	local forward = random:NextNumber() < 0.5
-	local lane = laneFor(street, random:NextNumber() < 0.5)
-	local _, length = RoadKit.StreetFrame(street)
-	local travelled = random:NextNumber(0, math.max(0, length - 20))
-	local part = PropKit.Clone(kind, CarryRules.ScaleOf(kind))
+	for _ = 1, CAR_TRIES do
+		if self:_tryCar(options) then
+			return
+		end
+	end
+	self._nextCarAt = now + CAR_LOOK_SECONDS
+end
+
+function CityDecorController:_tryCar(options: { WorldPlan.StreetPlan }): boolean
+	local street = options[trafficRandom:NextInteger(1, #options)]
+	local kind = if street.avenue and trafficRandom:NextNumber() < 0.16
+		then pickBus(street.from, trafficRandom)
+		else pickParked(street.from, trafficRandom)
+	local forward = trafficRandom:NextNumber() < 0.5
+	local lane = laneFor(street, trafficRandom:NextNumber() < 0.5)
+	local travelled = trafficRandom:NextNumber(0, math.max(0, lineOf(street).length - 20))
+	local scale = CarryRules.ScaleOf(kind)
+	local size = PropKit.SizeOf(kind, scale)
+	if not size or not self:_isLaneFree(laneKey(street, forward, lane), travelled, size.Z + 14) then
+		return false
+	end
+	local part = PropKit.Clone(kind, scale)
 	if not part then
-		return
-	end
-	if not self:_isLaneFree(laneKey(street, forward, lane), travelled, part.Size.Z + 14) then
-		part:Destroy()
-		return
+		return false
 	end
 	local position, look = lanePoint(street, forward, lane, travelled)
 	position += Vector3.new(0, part.Size.Y / 2, 0)
@@ -1958,7 +1975,7 @@ function CityDecorController:_spawnCar()
 		street = street,
 		forward = forward,
 		travelled = travelled,
-		speed = random:NextNumber(20, 32),
+		speed = trafficRandom:NextNumber(20, 32),
 		lane = lane,
 		height = part.Size.Y,
 		wrecked = false,
@@ -1976,6 +1993,7 @@ function CityDecorController:_spawnCar()
 		keyForward = forward,
 		keyLane = lane,
 	})
+	return true
 end
 
 -- How far a parked or moving car must slide to get out of a vehicle's way.
@@ -2161,10 +2179,13 @@ function CityDecorController:_enterJunction(car: Car, now: number): boolean
 end
 
 function CityDecorController:_trafficStep(dt: number, view: InView.View)
-	if #self._cars < math.floor(MAXIMUM_CARS * self._visuals:GetQuality()) then
-		self:_spawnCar()
-	end
 	local now = os.clock()
+	if
+		now >= self._nextCarAt
+		and #self._cars < math.floor(MAXIMUM_CARS * self._visuals:GetQuality())
+	then
+		self:_spawnCar(now)
+	end
 	self._trafficTurn = (self._trafficTurn + 1) % FAR_CAR_TURNS
 	local kaiju = KaijuLocator.Character()
 	local root = if kaiju then kaiju:FindFirstChild("HumanoidRootPart") else nil

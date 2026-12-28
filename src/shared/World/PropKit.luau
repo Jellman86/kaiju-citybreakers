@@ -413,6 +413,12 @@ function PropKit.Clone(name: string, scale: number?): MeshPart?
 	return part
 end
 
+-- How big a clone of it would be, for whoever has to find room for it first.
+function PropKit.SizeOf(name: string, scale: number?): Vector3?
+	local template = templates[name]
+	return if template then template.Size * (scale or 1) else nil
+end
+
 -- Yields. The kind that can crumple; without it a wreck is only squashed flat.
 function PropKit.LoadBent(name: string)
 	if bendable[name] then

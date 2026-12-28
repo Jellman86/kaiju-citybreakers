@@ -183,6 +183,19 @@ test("a map is drawn with its own things and no other map's", function()
 	end
 end)
 
+test("how big a clone will be is known before there is one", function()
+	local kit = loadKit(SOURCE, true)
+	assert(kit.SizeOf("Hatchback", 1) == nil, "not loaded yet, so there is no telling")
+	kit.LoadEach(kit.NamesOn("island"))
+	for _, scale in { 1, 0.8 } do
+		for _, kind in { "Hatchback", "Bus" } do
+			local part = kit.Clone(kind, scale)
+			assert(part and part.Size == kit.SizeOf(kind, scale), `{kind} at {scale}`)
+		end
+	end
+	assert(kit.SizeOf("Bus") == kit.Clone("Bus").Size)
+end)
+
 test("until it is uploaded, the moon borrows what each of them stands in for", function()
 	local noIds = loadKit(withMoonIds(false), true)
 	local noSheet = loadKit(withMoonIds(true), false)
