@@ -26,7 +26,6 @@ local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
-local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local SupplyContract = require(ReplicatedStorage.Shared.SupplyContract)
 local TreasureRules = require(ReplicatedStorage.Shared.TreasureRules)
@@ -1002,8 +1001,9 @@ function TacticalMapController:Start()
 			local isOver = snapshot ~= nil and snapshot.phase == "Results"
 			local small = self._minimapButton
 			if small then
-				-- Nobody back in the lobby has any use for the battle that is over.
-				small.Visible = not (isOver and LobbyContract.IsInLobby(player))
+				-- Nobody has any use for a battle that is over, and on a phone it lay on
+				-- top of one of the buttons of the results.
+				small.Visible = not isOver
 			end
 			if
 				self._open
