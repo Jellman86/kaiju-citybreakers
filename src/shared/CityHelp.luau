@@ -19,19 +19,20 @@ export type Help = {
 	PlateShare: number,
 	-- Of what the power station and the core would otherwise feel of a blow (CoreShield).
 	Armour: number,
-	-- And the kaiju is tougher by this much: a longer fight, not a softer kaiju.
+	-- And the kaiju is tougher by this much, if at all. Never less than 1: a city that fights
+	-- back is what makes it even, not a softer kaiju.
 	KaijuHealth: number,
 }
 
 local BY_COMMANDERS = table.freeze({
 	table.freeze({
-		UnitSeconds = 30,
-		GunSeconds = 25,
+		UnitSeconds = 10,
+		GunSeconds = 10,
 		GunShare = 0.35,
 		PlateSeconds = 5,
 		PlateShare = 0.025,
-		Armour = 0.5,
-		KaijuHealth = 1.7,
+		Armour = 0.6,
+		KaijuHealth = 1,
 	}),
 	table.freeze({
 		UnitSeconds = 50,
@@ -39,8 +40,8 @@ local BY_COMMANDERS = table.freeze({
 		GunShare = 0.25,
 		PlateSeconds = 10,
 		PlateShare = 0.02,
-		Armour = 0.85,
-		KaijuHealth = 1.15,
+		Armour = 0.6,
+		KaijuHealth = 1,
 	}),
 }) :: { Help }
 

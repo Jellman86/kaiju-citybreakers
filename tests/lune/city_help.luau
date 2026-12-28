@@ -13,6 +13,7 @@ local function load(name: string): any
 end
 local CityGrowth, CityHelp = load("CityGrowth"), load("CityHelp")
 local SoloTuning, UnitContract = load("SoloTuning"), load("UnitContract")
+local CoreShield, HeartRules = load("CoreShield"), load("HeartRules")
 
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
@@ -31,12 +32,30 @@ test("the fewer commanders, the more help, and none for three or against the com
 	assert(one and two, "help for one and for two")
 	assert(one.UnitSeconds < two.UnitSeconds and one.GunSeconds < two.GunSeconds, "sooner")
 	assert(one.PlateShare / one.PlateSeconds > two.PlateShare / two.PlateSeconds, "plates")
-	assert(one.Armour < two.Armour and two.Armour < 1, "harder to break")
+	assert(one.Armour <= two.Armour and two.Armour < 1, "harder to break")
 	for commanders = 0, 5 do
 		assert(CityHelp.For(commanders, false) == nil, "the computer's kaiju")
 		assert(commanders == 1 or commanders == 2 or CityHelp.For(commanders, true) == nil, "many")
 	end
 end)
+
+test(
+	"a fist on a core counts for more the more commanders there are, and never for nothing",
+	function()
+		local before = 0
+		for commanders = 1, 4 do
+			local help = CityHelp.For(commanders, true)
+			local share = CoreShield.DamageShare(commanders, commanders)
+				* (if help then help.Armour else 1)
+			assert(share > before, `{commanders}: {share}`)
+			before = share
+			-- What is not a fist, on a core of 170, by somebody who lands about four and a half
+			-- points of it a second (tools/balance/cores.luau): under a minute and a half to the heart.
+			local seconds = 170 * (1 - HeartRules.Share) / (4.6 * CoreShield.OtherShare(share))
+			assert(seconds < 90, `{commanders}: {seconds}`)
+		end
+	end
+)
 
 test("the kaiju is never softer for it", function()
 	for commanders = 1, 2 do
@@ -95,6 +114,20 @@ test("and sooner for a kaiju that keeps winning", function()
 			`{level}`
 		)
 	end
+end)
+
+test("a city that falls is a warning to the next, once", function()
+	local pace = SoloTuning.CityPace(SoloTuning.First)
+	local fall = CityGrowth.AfterFall
+	assert(fall.Steps >= 1 and fall.Room >= 1, "a warning")
+	for _, seconds in { 0, 200, 400, 900 } do
+		local steps, room = CityGrowth.Steps(seconds, pace), CityGrowth.Room(seconds, pace)
+		assert(CityGrowth.Steps(seconds, pace, 0) == steps, "none has fallen")
+		assert(CityGrowth.Steps(seconds, pace, 1) == steps + fall.Steps, `{seconds}: guns`)
+		assert(CityGrowth.Room(seconds, pace, 1) == room + fall.Room, `{seconds}: room`)
+		assert(CityGrowth.Steps(seconds, pace, 2) == steps + fall.Steps, "the last has its own")
+	end
+	assert(CityGrowth.Steps(900, 0, 1) == 0 and CityGrowth.Room(900, 0, 1) == 0, "spared")
 end)
 
 print(`city_help: {passed} passed, {failed} failed`)

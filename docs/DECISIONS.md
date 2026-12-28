@@ -1118,3 +1118,29 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** players notice that the music has changed because something happened, and never that it restarted. Measure: ask after a round what the music did. If two in five cannot say, shorten the change to `1.5` s; if anybody mentions it jumping about, `least` goes up to `30` s.
 - **Hypothesis:** the kaiju feels heavier when it has grown. Measure: ask testers which of two smashes was the bigger kaiju's. No better than a guess: the exponent in `PitchOf` goes from `-1.6` to `-2.2`.
 - **Hypothesis:** the music does not hide what players need to hear. Measure: ask commanders what warned them of the kaiju. If alarms and footsteps are not among it, music goes down by `3` dB.
+
+## 2026-12-28 — The night's work, played on paper
+
+- **Basis:** `tools/balance/`, not people. **n = 0 people.** 400 to 700 rounds on paper for each line, so three points either way are chance. It now knows rams, mines, the jackpot, the heart, falling towers, climbing, taunts, treasures, goals, half food while resting, the long sprint and all twists but LOW GRAVITY.
+- **Found:** the night helped the kaiju. Without any change it won 82% of one against one, 89% of one against two and every first round alone. Goals, the heart, food while resting and the sprint did that. Rams, mines and the jackpot take back 3 to 9 points.
+- **Decision, a core in one against one.** A fist counted for 16%, and a core took 71 to 96 seconds from full to its heart with nobody there and 155 with a commander. `Armour` for one commander from `0.5` to `0.6`: 59 to 80 seconds, and 118.
+- **Decision, what wins that back.** `KaijuHealth` from `1.7` to `1` for one commander and from `1.15` to `1` for two, which is what it has in every other round. For one commander a gun every `10` seconds and not `25`, a free unit after `10` idle seconds and not `30`. For two `Armour` from `0.85` to `0.6`.
+- **Decision, the second city of a lone kaiju.** The first to fall gives each of the others four better guns at once and room for one more unit (`CityGrowth.AfterFall`). The three cities cost it 35, 87 and 95% of its health, and no longer 35, 50 and 54%. The last city's own extra is not in here.
+- **Decision, THE BIG ONE.** The kaiju's health in it from `0.85` to `0.95`: four commanders won three in four.
+- **Decision, out of the fight.** `25` seconds at the most and not `30`.
+
+| Kaiju wins, average players | Round 1 | Round 4 | Round 5 | Length of round 1 |
+| --- | --- | --- | --- | --- |
+| Lone kaiju | 90% | 85% | 88% | 8:01 |
+| Lone commander | 34% | 35% | 58% | 9:57 |
+| One against one | 55% | 61% | 71% | 5:53 |
+| One against two | 53% | 50% | 51% | 7:35 |
+| One against four | 60% | 47% | 33% | 10:43 |
+
+- **How sure:** with every guess a quarter out the middle answer is 50% for one against one, 50% for one against two and 52% for one against four, and eight tenths of the answers lie between 25 and 77%, 25 and 81%, 19 and 85%.
+- **Not known:** Total Destruction gets the quicker crews and units for one commander too, and the simulation does not play it.
+- **Not reached:** one against one lasts six minutes and not nine. One core that takes two minutes leaves no more than that. The longest walk is 42 seconds, and 55 on Storm Island. A faster kaiju would be out of reach of whoever chases it, so nothing is changed.
+- **Found on the way:** NIGHT RAID says that guns see half as far, but only crews of vehicles do (`UnitSenses`). Mines go on making the kaiju stumble after they have done all the harm they may.
+- **Hypothesis:** one against one is even and the core does not feel like a wall. Measure: the owner's next ten rounds of it, and the time from the first blow on a core to its fall. Outside three to seven wins, change `GunSeconds` for one commander by `5` a time. Over 130 seconds, raise `Armour`.
+- **Hypothesis:** a kaiju with less health in one against one does not feel softer. Measure: ask. If it does, put `KaijuHealth` up by `0.15` and `GunSeconds` down to `7`.
+- **Hypothesis:** a lone kaiju notices that the second city is harder. Measure: ask which city was hardest. If they say the first, `AfterFall.Steps` goes to `6`.
