@@ -280,8 +280,14 @@ local function headline(snapshot: Types.RoundSnapshot): (string, boolean)
 	if card and (card.side == "Kaiju") == (winner == "Kaiju") then
 		return "YOU WON!", true
 	end
-	-- Whoever only watched has not lost anything.
-	return if winner == "Kaiju" then "THE KAIJU WON" else "THE COMMANDERS WON", card == nil
+	-- Whoever only watched has not lost anything. With nobody in command there are no
+	-- commanders to have won it.
+	local isManned = next(snapshot.assignedCities or {}) ~= nil
+	return if winner == "Kaiju"
+		then "THE KAIJU WON"
+		elseif isManned then "THE COMMANDERS WON"
+		else "THE CITIES HELD!",
+		card == nil
 end
 
 -- For whoever reads it: a commander who has won is told about their own city, and a kaiju

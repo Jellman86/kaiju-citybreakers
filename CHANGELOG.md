@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **Kinder words after a loss:** a kaiju that loses to cities nobody commands reads THE CITIES HELD!, a title like UNSTOPPABLE turns into DOMINO MASTER, and nobody is told any more that the next round will be easier.
 - **A flight to beat:** under YOU FLEW 315m! it says "SERVER BEST: 402m, NAME", or "NEW SERVER BEST!", for ram crashes and knock-outs. It lasts as long as the server does, and somebody who has left keeps their record.
 - **The last heart decides the round when it lands:** the kaiju tears it out of the last core, holds it, throws it, it bursts, and then the city falls. From the moment it is out nobody can take the win away, and the round is over at most 8 seconds later.
 - **The next surprise has a name:** the results and the lobby card say "NEXT: NIGHT RAID" with its picture, and the next surprise round really has it. If the map changes to one where it does not exist, another is drawn and named.

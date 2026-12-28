@@ -1163,8 +1163,8 @@ roundService:SetHooks({
 		if winner ~= "None" and #team > 1 and kaijuService:GetKaijuPlayer() == nil then
 			local won = winner ~= "Kaiju"
 			local after = TeamTuning.After(teamLevel, won)
-			if after ~= teamLevel then
-				soloNotice = SoloTuning.Say(won)
+			if won and after ~= teamLevel then
+				soloNotice = SoloTuning.Harder
 			end
 			for _, player in team do
 				if player.Parent == Players then
