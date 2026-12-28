@@ -744,9 +744,14 @@ function GuideController:_build(gui: ScreenGui)
 	local function place()
 		-- Under the kaiju's own face and health, or in the corner, below the buttons
 		-- that Roblox keeps there on a touch screen.
+		local scale = HudScale.Get(0.74)
 		local top = if HudScale.IsTouch() then 58 else 12
+		if HudScale.IsTouch() and scale > 0.9 then
+			-- On a tablet the kaiju's health plate hangs that much lower.
+			top = 68
+		end
 		if PlayerRole.IsKaiju(player) then
-			top = 14 + math.round(104 * HudScale.Get(0.74))
+			top = 14 + math.round(104 * scale)
 		end
 		card.Position = UDim2.fromOffset(12, top)
 	end
