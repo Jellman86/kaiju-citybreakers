@@ -44,6 +44,16 @@ export type Wild = {
 	points: number?,
 }
 
+-- How far somebody is with learning to fly: to turn, to lock on, and nothing more to say.
+export type JetLesson = "Turn" | "Lock" | "Fight"
+export type Airbase = {
+	position: Vector3,
+	distance: number,
+	isOpen: boolean,
+	inRing: boolean,
+	progress: number,
+}
+
 export type CommanderState = {
 	input: Input,
 	mode: "OnFoot" | "Tank" | "Mobility" | "Turret",
@@ -97,6 +107,11 @@ export type CommanderState = {
 	youngDistance: number?,
 	wild: Wild?,
 	treasure: Treasure?,
+	-- Only while they fly a jet.
+	jet: JetLesson?,
+	-- Their own city's, for as long as its hangar stands.
+	airbase: Airbase?,
+	hasFlown: boolean?,
 	-- The step on the card now. Its limits are wider than those for starting it, so
 	-- that standing on a boundary does not swap two steps back and forth.
 	current: string?,
@@ -209,7 +224,9 @@ GuideRules.InTown = 60
 -- And this near an outpost, one that has smashed nothing yet is sent there.
 GuideRules.OutpostSeen = 290
 GuideRules.TankCost = 90
--- UnitContract.UpgradeCost[2], which the tests hold it to.
+-- JetContract.Cost, which the tests hold it to.
+GuideRules.JetCost = 120
+-- UnitContract.UpgradeCost[2], likewise.
 GuideRules.TierTwoCost = 160
 -- UnitContract.DepotCost, likewise.
 GuideRules.DepotCost = 200
@@ -242,6 +259,9 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		rip = "Tap RIP IT OUT!",
 		walk = "Drag with your left thumb",
 		pick = "Tap EVOLVE",
+		turn = "Left thumb to the side leans it over. Then pull back and it turns.",
+		missile = "tap MISSILES",
+		gun = "Hold GUN",
 	}),
 	Keyboard = table.freeze({
 		shoot = "Click",
@@ -259,6 +279,9 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		rip = "Press T",
 		walk = "Hold W",
 		pick = "Press EVOLVE (V)",
+		turn = "A and D lean it over. Then hold S and it turns. The mouse steers too.",
+		missile = "click the right mouse button",
+		gun = "Hold the left mouse button",
 	}),
 	Gamepad = table.freeze({
 		shoot = "Pull RT",
@@ -276,6 +299,9 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		rip = "Press Y",
 		walk = "Push the left stick",
 		pick = "Press EVOLVE (D-pad down)",
+		turn = "Left stick to the side leans it over. Then pull back and it turns.",
+		missile = "press X",
+		gun = "Hold A",
 	}),
 	PlayStation = table.freeze({
 		shoot = "Pull R2",
@@ -293,6 +319,9 @@ local CONTROLS: { [Input]: { [string]: string } } = table.freeze({
 		rip = "Press TRIANGLE",
 		walk = "Push the left stick",
 		pick = "Press EVOLVE (D-pad down)",
+		turn = "Left stick to the side leans it over. Then pull back and it turns.",
+		missile = "press SQUARE",
+		gun = "Hold CROSS",
 	}),
 })
 
@@ -350,7 +379,29 @@ local function climb(state: CommanderState): Step?
 	}
 end
 
+-- In the air there is one thing to learn at a time, and nothing on the ground to be sent to.
+local function flying(state: CommanderState): Step
+	local controls = CONTROLS[state.input]
+	if state.jet == "Turn" then
+		return { id = "jetTurn", title = "LEAN, THEN PULL", detail = controls.turn }
+	elseif state.jet == "Lock" then
+		return {
+			id = "jetLock",
+			title = "LOCK ON",
+			detail = `Keep {state.kaijuName} in the box until it turns red, then {controls.missile}.`,
+		}
+	end
+	return {
+		id = "jetFight",
+		title = "ATTACK FROM THE AIR",
+		detail = `{controls.gun} to shoot. Fly past, boost away and come round again.`,
+	}
+end
+
 function GuideRules.Commander(state: CommanderState): Step
+	if state.jet then
+		return flying(state)
+	end
 	local controls = CONTROLS[state.input]
 	local toCore = state.kaijuToCore or math.huge
 	local stage = state.stage
@@ -568,6 +619,18 @@ function GuideRules.Commander(state: CommanderState): Step
 		}
 	end
 
+	local airbase = state.airbase
+	if airbase and airbase.inRing and not airbase.isOpen then
+		return {
+			id = "airbase",
+			title = "TAKE THE AIRBASE",
+			detail = if state.mode ~= "OnFoot"
+				then "Get out and stand in the ring."
+				else "Stay inside until the bar is full. You get planes and two guns!",
+			progress = airbase.progress,
+		}
+	end
+
 	if chase then
 		return chase
 	end
@@ -758,6 +821,23 @@ function GuideRules.Commander(state: CommanderState): Step
 			title = "GET READY",
 			detail = `{state.kaijuName} is coming. Stay near your guns and save up for more units.`,
 		}
+	elseif
+		airbase
+		and not airbase.isOpen
+		and not isComing
+		and state.gunsHeld >= GuideRules.GunGoal
+	then
+		return {
+			id = "airbase",
+			title = "TAKE THE AIRBASE",
+			detail = if state.mode == "OnFoot" and airbase.distance > 180
+				then `It gives you planes and two guns. Go up to a vehicle and {lowerFirst(
+					controls.board
+				)}.`
+				else "It gives you planes and two guns. Stand in its ring.",
+			target = airbase.position,
+			targetName = "AIRBASE",
+		}
 	elseif state.tier < 2 and state.points >= GuideRules.TierTwoCost and worthTheWalk then
 		return shop(
 			"upgrade",
@@ -767,6 +847,19 @@ function GuideRules.Commander(state: CommanderState): Step
 				then "attack subs"
 				else "gunships"} and more units.`
 		)
+	elseif
+		airbase
+		and airbase.isOpen
+		and not state.hasFlown
+		and state.points >= GuideRules.JetCost
+	then
+		return {
+			id = "fly",
+			title = "FLY A PLANE",
+			detail = `Go to your airbase and {lowerFirst(controls.board)}. It costs {GuideRules.JetCost} points.`,
+			target = airbase.position,
+			targetName = "AIRBASE",
+		}
 	elseif hasRoom and state.points >= GuideRules.TankCost and worthTheWalk then
 		local step = shop(
 			"army",
@@ -1093,6 +1186,14 @@ function GuideRules.IsCommanderStepDone(id: string, state: CommanderState): bool
 		return state.young == nil
 	elseif id == "climb" then
 		return state.hasClimbed == true
+	elseif id == "airbase" then
+		return state.airbase ~= nil and state.airbase.isOpen
+	elseif id == "fly" then
+		return state.jet ~= nil
+	elseif id == "jetTurn" then
+		return state.jet == "Lock"
+	elseif id == "jetLock" then
+		return state.jet == "Fight"
 	end
 	return false
 end

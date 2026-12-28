@@ -64,6 +64,8 @@ local CHEST = Vector3.new(0, 12, 0)
 local KAIJU_REACH, YOUNG_REACH = 30, 9
 local SKY, DROP = 700, 1000
 local WARN_SECONDS = 0.55
+-- Turning this far while leaning over is having learned to turn.
+local LEARNED_TURN, LEARNED_LEAN = math.rad(110), math.rad(32)
 
 type Goal = {
 	-- What the server calls it (JetService:_follow).
@@ -113,6 +115,8 @@ function JetController.new(
 		_lookClock = 0,
 		_warned = "",
 		_warnClock = 0,
+		_turned = 0,
+		_heading = nil :: number?,
 	}, JetController)
 end
 
@@ -433,6 +437,26 @@ function JetController:_fireMissiles()
 	end
 	self._missileAt = os.clock()
 	self:_send(ACTION.Missile, { target = goal.target })
+	if player:GetAttribute(JetContract.LessonAttribute) ~= nil then
+		player:SetAttribute(JetContract.LessonAttribute, "Fight")
+	end
+end
+
+-- Whoever has come round while leaning over knows how it is done.
+function JetController:_learn(state: JetFlight.State)
+	if player:GetAttribute(JetContract.LessonAttribute) ~= nil then
+		return
+	end
+	local look = state.frame.LookVector
+	local heading = math.atan2(-look.X, -look.Z)
+	local before = self._heading
+	self._heading = heading
+	if before and math.abs(JetFlight.Bank(state.frame)) > LEARNED_LEAN and not state.isLeaving then
+		self._turned += math.abs((heading - before + math.pi) % (math.pi * 2) - math.pi)
+		if self._turned > LEARNED_TURN then
+			player:SetAttribute(JetContract.LessonAttribute, "Lock")
+		end
+	end
 end
 
 -- What there is to shoot at -----------------------------------------------------------
@@ -558,6 +582,7 @@ function JetController:_update(dt: number)
 		CameraShake.Add(0.6)
 	end
 	self._knocks = knocks
+	self:_learn(state)
 	self:_trail(dt)
 	self._lookClock += dt
 	if self._lookClock >= LOOK_SECONDS then

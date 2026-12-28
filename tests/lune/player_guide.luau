@@ -35,6 +35,17 @@ assert(
 	"and what a new factory does"
 )
 
+-- What a jet costs is in a module that needs another, so it is read as it is written.
+assert(
+	string.find(
+		fs.readFile("src/shared/JetContract.luau"),
+		`JetContract.Cost = {GuideRules.JetCost}\n`,
+		1,
+		true
+	),
+	"and what a jet does"
+)
+
 local passed, failed = 0, 0
 local function test(name: string, body: () -> ())
 	local ok, problem = pcall(body)
@@ -220,6 +231,63 @@ test("a kaiju smashes something before anybody sends it to a wild place", functi
 	assert(GuideRules.Kaiju(kaiju({ wild = wild })).id == "walk")
 	assert(GuideRules.Kaiju(kaiju({ wild = wild, hasBroken = true })).id == "wild")
 end)
+
+test("whoever flies is told about flying, one thing at a time, whatever goes on below", function()
+	local siege = { kaijuSpotted = true, kaijuToCore = 40, coreDistance = 60, mode = "Tank" }
+	local seen: { [string]: boolean } = {}
+	for _, input in { "Touch", "Keyboard", "Gamepad", "PlayStation" } do
+		for lesson, id in { Turn = "jetTurn", Lock = "jetLock", Fight = "jetFight" } :: any do
+			siege.jet = lesson
+			siege.input = input
+			local step = GuideRules.Commander(commander(siege))
+			assert(step.id == id, step.id)
+			assert(#step.detail > 20 and not string.find(step.detail, "nil"), step.detail)
+			seen[step.detail] = true
+		end
+	end
+end)
+
+test(
+	"the airbase is worth going to once the guns are up, and a plane once it can be paid",
+	function()
+		local base = {
+			position = Vector3.new(500, 0, 0),
+			distance = 500,
+			isOpen = false,
+			inRing = false,
+			progress = 0,
+		}
+		local state: { [string]: any } = {
+			factoryOpen = true,
+			factoryDistance = 40,
+			tanks = 1,
+			units = 3,
+			gunsHeld = GuideRules.GunGoal,
+			airbase = base,
+		}
+		local step = GuideRules.Commander(commander(state))
+		assert(step.id == "airbase" and step.target == base.position, step.id)
+		state.gunsHeld = 1
+		assert(GuideRules.Commander(commander(state)).id == "guns", "guns first")
+		state.gunsHeld = GuideRules.GunGoal
+		state.kaijuSpotted, state.kaijuToCore = true, GuideRules.ComingDistance - 10
+		assert(GuideRules.Commander(commander(state)).id ~= "airbase", "not with it on its way")
+		base.inRing, base.progress = true, 0.4
+		step = GuideRules.Commander(commander(state))
+		assert(
+			step.id == "airbase" and step.progress == 0.4,
+			"whoever is in the ring is told all the same"
+		)
+		base.inRing, base.isOpen = false, true
+		state.kaijuSpotted = false
+		state.points = GuideRules.JetCost - 1
+		assert(GuideRules.Commander(commander(state)).id ~= "fly", "cannot pay")
+		state.points = GuideRules.JetCost
+		assert(GuideRules.Commander(commander(state)).id == "fly", "can")
+		state.hasFlown = true
+		assert(GuideRules.Commander(commander(state)).id ~= "fly", "has done it")
+	end
+)
 
 test("a teammate's city under attack comes after your own base, and before the rest", function()
 	local ally = {

@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local ActionLook = require(script.Parent.Parent.ActionLook)
+local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local Bar = require(script.Parent.Parent.Bar)
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
@@ -26,6 +27,7 @@ local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local HeartRules = require(ReplicatedStorage.Shared.HeartRules)
 local HudScale = require(script.Parent.Parent.HudScale)
+local JetContract = require(ReplicatedStorage.Shared.JetContract)
 local KaijuIntel = require(ReplicatedStorage.Shared.KaijuIntel)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRest = require(ReplicatedStorage.Shared.KaijuRest)
@@ -135,6 +137,7 @@ function GuideController.new(
 		_hasUsedPower = false,
 		_hasCalledBrood = false,
 		_hasDriven = false,
+		_hasFlown = false,
 		_hasHitWeakSpot = false,
 		_hasClimbed = false,
 		_connections = {} :: { RBXScriptConnection },
@@ -188,6 +191,23 @@ local function wildFrom(position: Vector3, isKaiju: boolean): GuideRules.Wild?
 end
 
 -- The nearest treasure that nobody has taken yet. In a LAST STAND the same goes for these.
+-- The one outside their own city, while there is one.
+local function airbaseFrom(position: Vector3, cityId: any): GuideRules.Airbase?
+	local folder = ReplicatedStorage:FindFirstChild(AirbaseContract.FolderName)
+	local base = if type(cityId) == "string" then WorldPlan.AirbaseOf(cityId) else nil
+	local record = if folder and base then folder:FindFirstChild(base.cityId) else nil
+	if not base or not record then
+		return nil
+	end
+	return {
+		position = base.gate,
+		distance = flatDistance(base.gate, position),
+		isOpen = record:GetAttribute(AirbaseContract.Attribute.Open) == true,
+		inRing = AirbaseContract.IsInRing(position - base.gate),
+		progress = numberOn(record, AirbaseContract.Attribute.Progress, 0),
+	}
+end
+
 local function treasureFrom(position: Vector3, isKaiju: boolean): GuideRules.Treasure?
 	local states = ReplicatedStorage:FindFirstChild(TreasureRules.FolderName)
 	local best: GuideRules.Treasure? = nil
@@ -355,7 +375,11 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 	local console, consoleDistance = stand(shop.Console)
 	local station, stationDistance = stand(shop.Station)
 	local mode = ControlMode.Get()
-	self._hasDriven = self._hasDriven or mode == "Tank"
+	local lesson = if ControlMode.IsInJet()
+		then player:GetAttribute(JetContract.LessonAttribute) or "Turn"
+		else nil
+	self._hasFlown = self._hasFlown or lesson ~= nil
+	self._hasDriven = self._hasDriven or (mode == "Tank" and lesson == nil)
 	self._hasClimbed = self._hasClimbed or ClimbRules.IsOn(player.Character)
 	local young, youngDistance = nearestYoung(root.Position, ownGuns)
 	if
@@ -447,6 +471,9 @@ function GuideController:_commanderStep(snapshot: any, root: BasePart): (GuideRu
 		kaijuDistance = if report then flatDistance(report.position, root.Position) else nil,
 		wild = wildFrom(root.Position, false),
 		treasure = treasureFrom(root.Position, false),
+		jet = lesson :: GuideRules.JetLesson?,
+		airbase = airbaseFrom(root.Position, cityId),
+		hasFlown = self._hasFlown,
 		current = current,
 		stage = FirstRoundStage.Get(),
 	}

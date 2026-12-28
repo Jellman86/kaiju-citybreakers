@@ -34,6 +34,9 @@ local C = Look.Color
 local WIDTH = 276
 local PLAIN, WITH_FUEL = 66, 84
 
+-- As the prompt they were bought at has it (JetService).
+local JET_NAMES: { [string]: string } =
+	table.freeze({ island = "FIGHTER JET", deep = "ATTACK DART", moon = "STARFIGHTER" })
 local RIDE_NAMES: { [string]: string } = table.freeze({
 	ArcadeHeli = "HELICOPTER",
 	ScoutBuggy = "BUGGY",
@@ -99,6 +102,9 @@ local function read(known: { [string]: Instance }): (string, number?, string)
 				return if kind == "ArcadeHeli" then "HOPPER" else "MOON ROVER", left, id
 			end
 			return RIDE_NAMES[tostring(kind)] or "BUGGY", left, id
+		end
+		if ControlMode.IsInJet() then
+			return JET_NAMES[MapRoster.InPlay().id] or JET_NAMES.island, left, id
 		end
 		local unit = UnitContract.Get(
 			tostring(model and model:GetAttribute(UnitContract.VehicleAttribute.Unit))
@@ -309,6 +315,7 @@ function VitalsController.Start()
 				if key == "OnFoot"
 					then "Person"
 					elseif mode == "Turret" then "MachineGun"
+					elseif ControlMode.IsInJet() then "Strike"
 					elseif FLYING[what] then "Gunship"
 					elseif what == "SUBMARINE" then "Submarine"
 					elseif mode == "Mobility" then "Buggy"
