@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local LobbyDeck = require(script.Parent.Parent.World.LobbyDeck)
+local LobbyDressing = require(script.Parent.Parent.World.LobbyDressing)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 
 -- How far below the deck somebody has to be before they are lifted back up.
@@ -21,6 +22,7 @@ LobbyService.__index = LobbyService
 function LobbyService.new()
 	local self = setmetatable({}, LobbyService)
 	self._deck = nil :: LobbyDeck.Deck?
+	self._dressing = nil :: Model?
 	self._running = false
 	return self
 end
@@ -34,10 +36,16 @@ function LobbyService:Start()
 	if existing then
 		existing:Destroy()
 	end
-	self._deck = LobbyDeck.Build(
-		CFrame.new(Config.Lobby.OverlookPosition)
-			* CFrame.Angles(0, math.rad(Config.Lobby.OverlookYawDegrees), 0)
-	)
+	local stale = workspace:FindFirstChild(LobbyContract.DressingName)
+	if stale then
+		stale:Destroy()
+	end
+	local frame = CFrame.new(Config.Lobby.OverlookPosition)
+		* CFrame.Angles(0, math.rad(Config.Lobby.OverlookYawDegrees), 0)
+	local deck = LobbyDeck.Build(frame)
+	self._deck = deck
+	-- After the deck, so that the pad is there before the scenery.
+	self._dressing = LobbyDressing.Build(frame, deck.spawn.Position, deck.pad, deck.plinths)
 	self._running = true
 	task.spawn(function()
 		while self._running do
@@ -98,6 +106,10 @@ function LobbyService:Stop()
 	if self._deck then
 		self._deck.model:Destroy()
 		self._deck = nil
+	end
+	if self._dressing then
+		self._dressing:Destroy()
+		self._dressing = nil
 	end
 end
 
