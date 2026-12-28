@@ -156,8 +156,25 @@ function TwistController.Start(roundController: any)
 		if shown then
 			shown.gui:Destroy()
 			shown = nil
+			-- Only its own: LAST STAND! may be up (LastStandController).
+			player:SetAttribute(PanelState.Stamp, nil)
 		end
-		player:SetAttribute(PanelState.Stamp, nil)
+	end
+	-- Until nothing else is in the same place. False if there is something newer to say by then.
+	-- Another stamp always goes by itself, and is waited for however long the rest took.
+	local function waitForStage(mine: number): boolean
+		local since = os.clock()
+		while
+			mine == run
+			and PanelState.IsStageTaken()
+			and (
+				player:GetAttribute(PanelState.Stamp) == true
+				or os.clock() - since < PATIENCE_SECONDS
+			)
+		do
+			task.wait(0.1)
+		end
+		return mine == run
 	end
 	-- One after another, and then up and away.
 	local function stampAll(mine: number, stamps: { Stamp })
@@ -198,15 +215,7 @@ function TwistController.Start(roundController: any)
 			return
 		end
 		task.wait(AFTER_SECONDS)
-		local since = os.clock()
-		while
-			mine == run
-			and player:GetAttribute(PanelState.Scene) == true
-			and os.clock() - since < PATIENCE_SECONDS
-		do
-			task.wait(0.1)
-		end
-		if mine ~= run or PlayerRole.IsSpectator(player) then
+		if not waitForStage(mine) or PlayerRole.IsSpectator(player) then
 			return
 		end
 		stampAll(mine, stampsOf(twists))
@@ -220,8 +229,12 @@ function TwistController.Start(roundController: any)
 			return
 		end
 		clear()
+		local mine = run
+		if not waitForStage(mine) or not LastMinute.IsOn() then
+			return
+		end
 		local own = LastMinute.Stamp
-		stampAll(run, {
+		stampAll(mine, {
 			{
 				title = own.title,
 				line = own.line,
@@ -237,8 +250,12 @@ function TwistController.Start(roundController: any)
 		if not words then
 			return
 		end
+		local mine = run
+		if not waitForStage(mine) then
+			return
+		end
 		local isKaiju = finish.side == "Kaiju"
-		stampAll(run, {
+		stampAll(mine, {
 			{
 				title = if isKaiju then "KAIJU DEFEATED!" else "LAST CITY DOWN!",
 				line = LocaleFit.Say(words),
