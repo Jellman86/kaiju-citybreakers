@@ -9,8 +9,31 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ControlMode = require(script.Parent.ControlMode)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
+-- How long a gun is taken to be the only one that goes by its name.
+local LOOK_SECONDS = 0.5
+
 local OwnThings = {}
 
+-- The gun being operated. This is asked for in every frame, and there are many guns.
+local guns, gunsFor, lookedAt = {} :: { Instance }, "", -math.huge
+local function operated(id: string): { Instance }
+	local now = os.clock()
+	local isFresh = gunsFor == id and #guns > 0 and now - lookedAt < LOOK_SECONDS
+	for _, gun in guns do
+		isFresh = isFresh and gun.Parent ~= nil
+	end
+	if not isFresh then
+		guns, gunsFor, lookedAt = {}, id, now
+		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
+			if turret:GetAttribute(TurretContract.Attribute.Id) == id then
+				table.insert(guns, turret)
+			end
+		end
+	end
+	return guns
+end
+
+-- A new list every time, for the caller to add to.
 function OwnThings.List(): { Instance }
 	local character = Players.LocalPlayer.Character
 	if not character then
@@ -25,10 +48,8 @@ function OwnThings.List(): { Instance }
 	end
 	local mode, operatedId = ControlMode.Get()
 	if mode == "Turret" then
-		for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
-			if turret:GetAttribute(TurretContract.Attribute.Id) == operatedId then
-				table.insert(list, turret)
-			end
+		for _, gun in operated(operatedId) do
+			table.insert(list, gun)
 		end
 	end
 	return list
