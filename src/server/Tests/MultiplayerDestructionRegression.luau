@@ -333,7 +333,16 @@ function MultiplayerDestructionRegression.TryStart(
 				return (tonumber(second:GetAttribute("DefenderPoints")) or 0) >= 150
 					and shop:GetAttribute(UnitContract.ShopAttribute.Open) == true
 			end, function()
-				return `points {second:GetAttribute("DefenderPoints")}`
+				local shops = ReplicatedStorage:FindFirstChild(UnitContract.ShopsName) :: Instance
+				local cityId = tostring(second:GetAttribute("AssignedCityId"))
+				local shop = shops:FindFirstChild(cityId) :: Instance
+				local state = {} :: { string }
+				for name, value in shop:GetAttributes() do
+					table.insert(state, `{name} {value}`)
+				end
+				table.sort(state)
+				return `points {second:GetAttribute("DefenderPoints")}, {cityId}: `
+					.. table.concat(state, ", ")
 			end)
 			expect("and is no longer waiting in line", 1, function()
 				return not LobbyContract.IsQueued(second)
@@ -720,12 +729,14 @@ function MultiplayerDestructionRegression.TryStart(
 			-- Asked again until it is there: a window in the background draws a frame now and
 			-- then, and the warning is only written when one is drawn.
 			local warned = report(kaiju, "bombers")
+			local framesBefore = warned.framesDrawn
 			expect("the kaiju is warned about it", 3, function()
 				testRemote:FireClient(kaiju, { command = "report", stage = "bombers" })
 				warned = reports.bombers
 				return string.find(warned.airstrike, string.upper(strike), 1, true) ~= nil
 			end, function()
-				return tostring(warned.airstrike)
+				return `"{warned.airstrike}", {warned.framesDrawn - framesBefore} frames meanwhile, `
+					.. warned.screen
 			end)
 			expect("letting go sends it away", 6, phaseIs("Waiting"))
 			task.wait(volley.flight + 1)
