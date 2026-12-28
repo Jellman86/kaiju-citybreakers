@@ -859,8 +859,8 @@ local mineService = MineService.new(mineRemote, {
 	end,
 })
 turretPlacementService:SetMineService(mineService)
-combatService:SetGroundCallback(function(center, radius)
-	mineService:Sweep(center, radius)
+combatService:SetGroundCallback(function(reaches)
+	mineService:Sweep(reaches)
 end)
 aiKaijuService:SetSteering(function(body, way, seconds)
 	local root = body.root
@@ -1094,6 +1094,8 @@ roundService:SetHooks({
 	end,
 	onDecided = function(winner)
 		kaijuService:MarkDecided()
+		-- They would go off all through the last moments.
+		mineService:Clear()
 		journeyService:Finished({
 			map = currentMap.name,
 			mode = GameMode.InPlay().name,
@@ -1224,6 +1226,7 @@ local function leave(player: Player)
 		return
 	end
 	handOver(player, true)
+	mineService:ReleasePlayer(player)
 	player:SetAttribute("AssignedCityId", "")
 	player:SetAttribute("NeedsEvacuation", false)
 	roundService:RecordDefenderLeft(player)

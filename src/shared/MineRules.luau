@@ -58,6 +58,11 @@ MineRules.YoungReach = 9
 -- Of how far its attacks throw people (ShoveRules).
 MineRules.ShakeShare = 0.6
 MineRules.ThrowSlack = 8
+local SHAKES_HIGH = 80
+
+-- From here on the player who is the kaiju sees the ring that sets one off. At a walk that is
+-- a second and more before they are in it, time enough to jump or go round.
+MineRules.WarnRange = 95
 
 -- The computer's kaiju notices one mine in this many, and walks round it.
 MineRules.SeenOneIn = 2
@@ -81,6 +86,22 @@ function MineRules.IsOn(mine: Vector3, feet: Vector3, scale: number, share: numb
 	return above <= MineRules.Above
 		and above >= -MineRules.Below
 		and flat(feet - mine).Magnitude <= MineRules.ReachOf(scale) * (share or 1)
+end
+
+-- Whether something that comes down at `center`, or shakes the ground there, has that one too.
+function MineRules.IsShaken(center: Vector3, radius: number, mine: Vector3): boolean
+	return flat(mine - center).Magnitude <= radius and math.abs(mine.Y - center.Y) < SHAKES_HIGH
+end
+
+-- How plainly its ring shows to a kaiju that stands there: 1 on the edge of it, nil too far
+-- away for it to matter.
+function MineRules.Warning(mine: Vector3, kaiju: Vector3, scale: number): number?
+	local distance = flat(kaiju - mine).Magnitude
+	if distance > MineRules.WarnRange then
+		return nil
+	end
+	local reach = MineRules.ReachOf(scale)
+	return math.clamp((MineRules.WarnRange - distance) / (MineRules.WarnRange - reach), 0, 1)
 end
 
 -- When mines went off lately, so that a street full of them is not the end of it.

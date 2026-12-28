@@ -54,6 +54,26 @@ test("whoever keeps walking is caught, whoever runs or jumps in time is not", fu
 	assert(not after(130, 0), "charging right through")
 end)
 
+test("a kaiju that walks up to one is warned a second and more before it is on it", function()
+	for _, scale in { SMALL, LARGE } do
+		local reach = Mine.ReachOf(scale)
+		assert(Mine.Warning(HERE, Vector3.new(Mine.WarnRange + 1, 0, 0), scale) == nil)
+		assert(Mine.Warning(HERE, Vector3.new(reach, 0, 0), scale) > 0.999)
+		assert(Mine.Warning(HERE, HERE, scale) == 1)
+		local halfway = Mine.Warning(HERE, Vector3.new((Mine.WarnRange + reach) / 2, 0, 0), scale)
+		assert(math.abs(halfway - 0.5) < 1e-6)
+		-- The fastest any of them walks without running (Config.StarterKaiju.WalkSpeed).
+		assert((Mine.WarnRange - reach) / 46 > 1.2, `size {scale}`)
+	end
+end)
+
+test("a blow that shakes the ground has the mines within its reach and no others", function()
+	assert(Mine.IsShaken(HERE, 50, Vector3.new(49, 0, 0)))
+	assert(Mine.IsShaken(HERE, 50, Vector3.new(30, 40, 0)), "up a slope")
+	assert(not Mine.IsShaken(HERE, 50, Vector3.new(51, 0, 0)))
+	assert(not Mine.IsShaken(HERE, 50, Vector3.new(0, 90, 0)), "far overhead")
+end)
+
 test("three in a row and then a rest", function()
 	local row = {}
 	for index = 1, Mine.MostInARow do

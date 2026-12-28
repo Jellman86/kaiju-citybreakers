@@ -501,10 +501,18 @@ function CombatService:SetShakeCallback(onShake: (kaiju: Model) -> ())
 	self._onShake = onShake
 end
 
--- Told when something thrown comes down, or an attack shakes the ground: where, and how far
--- round it nothing that lies in the street is left alone.
-function CombatService:SetGroundCallback(onGround: (center: Vector3, radius: number) -> ())
+-- Told when something comes down on the street, or an attack shakes it, and which places
+-- that reaches: nothing that lies there is left alone.
+function CombatService:SetGroundCallback(onGround: (reaches: (at: Vector3) -> boolean) -> ())
 	self._onGround = onGround
+end
+
+function CombatService:_shakesGround(center: Vector3, radius: number)
+	if self._onGround then
+		self._onGround(function(at)
+			return MineRules.IsShaken(center, radius, at)
+		end)
+	end
 end
 
 function CombatService:_shakes(kaiju: Model)
@@ -733,6 +741,8 @@ function CombatService:_damageHumansInBox(
 			and not seen[targetPlayer]
 			and PlayerRole.IsHuman(targetPlayer)
 			and humanoid.Health > 0
+			-- It does not reach its own back.
+			and not ClimbRules.IsOn(body)
 		then
 			seen[targetPlayer] = true
 			Launch.Strike(body, humanoid, damage, attacker.Position, launch, attacker.LookVector)
@@ -2130,7 +2140,14 @@ function CombatService:_landBlast(
 	end
 	for _, other in Players:GetPlayers() do
 		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if body and root and humanoid and blast.reaches(root.Position) then
+		if
+			body
+			and root
+			and humanoid
+			-- What throws off whoever is on its back is ClimbService, and once is enough.
+			and not ClimbRules.IsOn(body)
+			and blast.reaches(root.Position)
+		then
 			Launch.Strike(body, humanoid, blast.humanDamage, center, blast.launch)
 			hitCount += 1
 		end
@@ -2147,9 +2164,7 @@ function CombatService:_shove(character: Model, power: string, center: Vector3)
 		self:_shakes(character)
 	end
 	self._turretService:SwatMissiles(center, ShoveRules.Radius(power))
-	if self._onGround then
-		self._onGround(center, ShoveRules.Radius(power) * MineRules.ShakeShare)
-	end
+	self:_shakesGround(center, ShoveRules.Radius(power) * MineRules.ShakeShare)
 	for _, target in self._enemyService:GetTargets() do
 		local model = target.character
 		if
@@ -2181,6 +2196,7 @@ function CombatService:_shove(character: Model, power: string, center: Vector3)
 			body
 			and root
 			and humanoid
+			and not ClimbRules.IsOn(body)
 			and ShoveRules.Strength(power, center, root.Position)
 			-- The blow itself has thrown them already.
 			and not body:GetAttribute(LaunchRules.TumbleAttribute)
@@ -2478,9 +2494,7 @@ function CombatService:_landThrow(
 	local hitCount = 0
 	-- Heard where it lands, so a car thrown over the rooftops sends them the wrong way.
 	self:_noise(position, Config.Perception.HearHit + load.splash * 3)
-	if self._onGround then
-		self._onGround(position, load.splash + MineRules.ThrowSlack)
-	end
+	self:_shakesGround(position, load.splash + MineRules.ThrowSlack)
 	local overlapParams = OverlapParams.new()
 	overlapParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 	overlapParams.ExcludeInstances = { character }
@@ -2554,7 +2568,13 @@ function CombatService:_landThrow(
 	end
 	for _, other in Players:GetPlayers() do
 		local body, root, humanoid = self:_getLivingCharacterForRole(other, PlayerRole.Human)
-		if body and root and humanoid and (root.Position - position).Magnitude <= load.splash then
+		if
+			body
+			and root
+			and humanoid
+			and not ClimbRules.IsOn(body)
+			and (root.Position - position).Magnitude <= load.splash
+		then
 			Launch.Strike(
 				body,
 				humanoid,
@@ -2883,6 +2903,11 @@ function CombatService:Crush(
 	local crushed: TimberRules.Crushed = { gun = 0, vehicle = 0, commander = 0, building = 0 }
 	local middle = line.foot + line.way * line.height / 2
 	self:_noise(middle, Config.Perception.HearFall)
+	if self._onGround then
+		self._onGround(function(at)
+			return TimberRules.Along(line, at) ~= nil
+		end)
+	end
 
 	for _, turret in CollectionService:GetTagged(TurretContract.Tag) do
 		if not turret:IsA("Model") or not TimberRules.Along(line, turret:GetPivot().Position) then
@@ -3077,6 +3102,7 @@ end
 
 -- Meteor Stomp: it has come down from a long way up.
 function CombatService:Stomp(player: Player?, character: Model, position: Vector3)
+	self:_shakes(character)
 	self:_tell(player, {
 		abilityId = "leapLand",
 		hitCount = self:_landThrow(player, character, position, STOMP),
@@ -3088,6 +3114,7 @@ end
 -- Second Wind: a roar that throws everything back, and stops every gun near it.
 function CombatService:SecondWind(player: Player?, character: Model, rootPart: BasePart)
 	self:_noise(rootPart.Position, Config.Perception.HearRoar)
+	self:_shakes(character)
 	self:_tell(player, {
 		abilityId = "secondWind",
 		hitCount = self:_landClap(player, character, rootPart),
@@ -3596,7 +3623,7 @@ function CombatService:_landQuakeRing(
 	end
 	for _, target in Players:GetPlayers() do
 		local body, root, humanoid = self:_getLivingCharacterForRole(target, PlayerRole.Human)
-		if body and root and humanoid and not seen[target] then
+		if body and root and humanoid and not seen[target] and not ClimbRules.IsOn(body) then
 			if (root.Position - origin).Magnitude <= radius then
 				seen[target] = true
 				if groundBelow(root, Config.Combat.QuakeClearanceStuds, body) then
