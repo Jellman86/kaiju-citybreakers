@@ -130,6 +130,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **A last-chance flight is fair.** Nothing else can hurt you or cost you the steering while you can still reach the kaiju's back. Going back to the lobby, being evacuated or the end of the round no longer knocks you out in mid-air. SAVED! only shows once you really have hold, a flight is never counted or paid twice, and a grab no longer cuts a ram flight short.
+- Under a dome on The Moon that has its power, thrown commanders steer, and rams throw, for the pull there is in it.
+- A thrown body could now and then keep a limp arm or leg after it stood up.
 - **LOBBY after a round backs all the way out.** It put the results away but left a card asking for ONE MORE ROUND. That card now has NOT NOW too, and stays away until you play again or somebody else asks for a round.
 - **The two stands in the factory yard are the colour every hint calls them:** blue for units, yellow for vehicles. The new look had painted them yellow and orange.
 - On a phone the order switches are smaller and the news line keeps clear of the map and the sights. The button that swaps weapons shows the weapon you have, not always a rocket.

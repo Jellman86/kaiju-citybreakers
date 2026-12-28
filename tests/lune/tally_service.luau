@@ -7,6 +7,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
+local task = require("@lune/task")
 
 local RoundTally = luau.load(fs.readFile("src/shared/RoundTally.luau"), {
 	debugName = "RoundTally",
@@ -77,6 +78,7 @@ local MODULES = {
 local TallyService = luau.load(fs.readFile("src/server/Services/TallyService.luau"), {
 	debugName = "TallyService",
 	environment = {
+		task = task,
 		game = {
 			GetService = function(_: any, name: string): any
 				if name == "Players" then
@@ -249,6 +251,42 @@ test("a flight counts for both of them, and the furthest is kept", function()
 	tally:Settle({ [a] = "Kaiju", [b] = "Commander" }, 0, false)
 	assert(tile(tally:CardFor(a), "Flung").value == 2)
 	assert(tile(tally:CardFor(b), "Furthest").value == 120)
+end)
+
+-- With the real clock, because it is the next look at the body that ends it.
+test("a flight that ends in a save, or in another flight, is over and paid once", function()
+	local tally = TallyService.new()
+	tally:Start()
+	local a, b = person(1, "Ann", "Kaiju"), person(2, "Bo", "Human")
+	local body, paid = b.Character, {} :: { number }
+	local seen = body.GetAttribute
+	function body.GetAttribute(self: any, attribute: string): any
+		return if attribute == "FlungFrom" then seen(self, attribute) else nil
+	end
+	tally:SetFlightCallback(function(_, metres: number)
+		table.insert(paid, metres)
+	end)
+	tally:Begin()
+	local function fly(from: number, to: number)
+		body.from, body.at = { x = from }, to
+		task.spawn(body.flung.Fire)
+	end
+	fly(10, 60)
+	-- They have got hold of its back, which carries them off.
+	body.from, body.at = nil, 900
+	task.wait(0.4)
+	assert(#paid == 1 and paid[1] == 50, `{#paid} paid, {paid[1]} metres`)
+	-- Shaken off and thrown again before anybody has looked.
+	fly(20, 50)
+	fly(300, 340)
+	task.wait(0.4)
+	assert(#paid == 2 and paid[2] == 30, `{#paid} paid, {paid[2]} metres`)
+	body.from = nil
+	task.wait(0.4)
+	assert(#paid == 3 and paid[3] == 40, `{#paid} paid, {paid[3]} metres`)
+	tally:Settle({ [a] = "Kaiju", [b] = "Commander" }, 0, false)
+	assert(tile(tally:CardFor(a), "Flung").value == 3)
+	assert(tile(tally:CardFor(b), "Furthest").value == 50)
 end)
 
 print(`{passed} passed, {failed} failed`)

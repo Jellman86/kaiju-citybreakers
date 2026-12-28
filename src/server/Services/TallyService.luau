@@ -154,11 +154,12 @@ function TallyService:_follow(player: Player, character: Model)
 	local startedAt, furthest = os.clock(), 0
 	while self._open and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
 		local middle = BodyThrow.Middle(character)
-		-- With no flight to go on, they have saved themselves (Flights).
+		-- With no flight to go on, they have saved themselves (Flights): it was a flight as
+		-- far as that, and no knock-out. Another one is counted by itself.
 		if
 			not middle
 			or not character.Parent
-			or character:GetAttribute(LaunchRules.FlungAttribute) == nil
+			or character:GetAttribute(LaunchRules.FlungAttribute) ~= from
 		then
 			break
 		end

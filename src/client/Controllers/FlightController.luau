@@ -19,6 +19,7 @@ local InputKind = require(script.Parent.Parent.InputKind)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 local Look = require(script.Parent.Parent.Look)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PanelState = require(script.Parent.Parent.PanelState)
 local SeatController = require(script.Parent.SeatController)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -206,7 +207,7 @@ function FlightController:_lean(dt: number)
 		return
 	end
 	local velocity = flight.middle.AssemblyLinearVelocity
-	local gravity = Workspace.Gravity
+	local gravity = MoonRules.GravityAt(flight.middle.Position)
 	if flight.humanoid and flight.humanoid.SeatPart then
 		-- Out of a wreck: the seat lets go a moment later, and only then does it begin.
 		flight.startedAt = os.clock()
@@ -239,6 +240,12 @@ function FlightController:_mayGrab(flight: Flight): boolean
 		return false
 	elseif not flight.isOwn then
 		return flight.character:GetAttribute(ATTRIBUTE.Chance) == true
+	elseif
+		-- Away from a ram of their own doing, or not out of their seat yet.
+		flight.character:GetAttribute(LaunchRules.ClearedAttribute) ~= nil
+		or (flight.humanoid and flight.humanoid.SeatPart)
+	then
+		return false
 	end
 	local kaiju = KaijuLocator.Character()
 	local humanoid = kaiju and kaiju:FindFirstChildOfClass("Humanoid")

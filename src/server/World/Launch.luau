@@ -5,6 +5,7 @@
 -- throws that one itself. A living one is moved by its owner's device, which is told
 -- how; a device that ignores it gains nothing but staying where the kaiju is. In the air
 -- both can steer, and a few who are knocked out may still save themselves (Flights).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BodyThrow = require(ReplicatedStorage.Shared.BodyThrow)
@@ -12,6 +13,7 @@ local FlightRules = require(ReplicatedStorage.Shared.FlightRules)
 local Flights = require(script.Parent.Flights)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 
@@ -26,24 +28,38 @@ local LONGEST_FLIGHT_SECONDS = 6
 local EJECT_RANGE = 320
 -- Joins the body to the root, so the two stay together while the limbs hang loose.
 local ROOT_JOINT = "Root"
+-- On a joint that has hung loose: how strong it is otherwise. Kept on the joint and not in a
+-- table, so it can neither be lost during a flight nor outlive the body.
+local TORQUE_ATTRIBUTE = "FullTorque"
 
 -- Counts up with every throw, so an older one never ends a newer one.
 local throws = setmetatable({} :: { [Model]: number }, { __mode = "k" }) :: any
 -- Whoever is about to be thrown clear of a crash of their own doing, and how fast.
 local crashes = {} :: { [Model]: { velocity: Vector3, seconds: number } }
 local CRASH_SECONDS = 0.5
-local torques = setmetatable({} :: { [Instance]: number }, { __mode = "k" }) :: any
 
 local function setLimp(character: Model, limp: boolean)
 	for _, joint in character:GetDescendants() do
 		if joint:IsA("AnimationConstraint") and joint.Name ~= ROOT_JOINT then
+			local full = joint:GetAttribute(TORQUE_ATTRIBUTE)
 			if limp then
-				torques[joint] = torques[joint] or joint.MaxTorque
+				if full == nil then
+					joint:SetAttribute(TORQUE_ATTRIBUTE, joint.MaxTorque)
+				end
 				joint.MaxTorque = 0
-			elseif torques[joint] then
-				joint.MaxTorque = torques[joint]
+			elseif type(full) == "number" then
+				joint.MaxTorque = full
 			end
 			joint.IsKinematic = not limp
+		end
+	end
+end
+
+-- Who moves this body from now on: a player's device, or the server.
+local function handTo(character: Model, owner: Player?)
+	for _, part in BodyThrow.Parts(character) do
+		if part.AssemblyRootPart == part and part:CanSetNetworkOwnership() then
+			part:SetNetworkOwner(owner)
 		end
 	end
 end
@@ -89,15 +105,21 @@ local function tumble(
 end
 
 -- Turned a little one way or the other if that is a longer flight, so that a throw
--- ends down the street more often than against the nearest wall.
-local function towardsRoom(character: Model, at: Vector3, velocity: Vector3): Vector3
+-- ends down the street more often than against the nearest wall. `gravity` is what pulls at
+-- them on the way.
+local function towardsRoom(
+	character: Model,
+	at: Vector3,
+	velocity: Vector3,
+	gravity: number
+): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local kaiju = KaijuLocator.Character()
 	params.FilterDescendantsInstances = if kaiju then { character, kaiju } else { character }
 	params.IgnoreWater = true
 	params.RespectCanCollide = true
-	local top, reach = LaunchRules.Arc(velocity, workspace.Gravity)
+	local top, reach = LaunchRules.Arc(velocity, gravity)
 	local best, furthest = velocity, -1
 	for _, degrees in LaunchRules.Turns do
 		local turned = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(velocity)
@@ -195,26 +217,17 @@ local function dangle(
 	breaks: boolean
 )
 	humanoid.Health = math.min(humanoid.Health, FlightRules.SpareHealth)
-	local shield = Instance.new("ForceField")
-	shield.Name = "FlightShield"
-	shield.Visible = false
-	shield.Parent = character
-	task.delay(FlightRules.ShieldSeconds, shield.Destroy, shield)
 	-- The server has the body from here on, and its humanoid must not try to stand. It takes
 	-- all of it, before the limbs come loose.
-	for _, part in BodyThrow.Parts(character) do
-		if part.AssemblyRootPart == part and part:CanSetNetworkOwnership() then
-			part:SetNetworkOwner(nil)
-		end
-	end
+	handTo(character, nil)
 	humanoid.PlatformStand = true
 	setLimp(character, true)
 	fling(character, humanoid, from, velocity, breaks)
 end
 
--- Somebody in the air has got hold of something: they are upright again, and if they were
--- as good as knocked out, they are not any more.
-function Launch.Steady(character: Model)
+-- Ends a flight with them upright again. If they were as good as knocked out, they are not
+-- any more. Says whether they were.
+local function straighten(character: Model): boolean
 	throws[character] = (throws[character] or 0) + 1
 	local chance = Flights.Drop(character)
 	setLimp(character, false)
@@ -227,7 +240,41 @@ function Launch.Steady(character: Model)
 		humanoid.PlatformStand = false
 		humanoid.BreakJointsOnDeath = chance.breaks
 		humanoid.Health = math.max(humanoid.Health, humanoid.MaxHealth * FlightRules.SavedShare)
+	end
+	return chance ~= nil
+end
+
+-- Somebody in the air has got hold of something. See to it first that they really can: this
+-- tells everybody that they are saved.
+function Launch.Steady(character: Model)
+	if straighten(character) then
 		character:SetAttribute(FlightRules.Attribute.Saved, workspace:GetServerTimeNow())
+	end
+end
+
+-- Their own device moves them again.
+function Launch.HandBack(character: Model)
+	local player = Players:GetPlayerFromCharacter(character)
+	if player and player.Parent == Players then
+		handTo(character, player)
+	end
+end
+
+-- Takes somebody who might still have saved themselves out of the air, because the fight is
+-- over for them: they are leaving, their city has fallen or the round is decided. It is no
+-- knock-out, and nobody has been saved either. Leaves everybody else alone.
+function Launch.Cancel(character: Model)
+	if Flights.HasChance(character) then
+		straighten(character)
+		Launch.HandBack(character)
+	end
+end
+
+function Launch.CancelAll()
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			Launch.Cancel(player.Character)
+		end
 	end
 end
 
@@ -243,6 +290,10 @@ function Launch.Strike(
 ): boolean
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+		return false
+	elseif Flights.HasChance(character) then
+		-- Knocked out already, but for the chance. A second blow, or the sea, would end it
+		-- early and be a second flight.
 		return false
 	end
 	local at = root.Position
@@ -280,7 +331,9 @@ function Launch.Strike(
 	if velocity then
 		if knockedOut then
 			velocity *= RoundTwist.FlingTimes()
-			fling(character, humanoid, at, towardsRoom(character, at, velocity))
+			-- The server moves this body, and the machines under a city on the moon only pull
+			-- at the ones that devices move (MoonController).
+			fling(character, humanoid, at, towardsRoom(character, at, velocity, workspace.Gravity))
 		else
 			tumble(character, humanoid, velocity)
 		end
@@ -315,7 +368,7 @@ function Launch.Eject(character: Model, root: BasePart): boolean
 		tumble(
 			character,
 			humanoid,
-			towardsRoom(character, at, crash.velocity),
+			towardsRoom(character, at, crash.velocity, MoonRules.GravityAt(at)),
 			{ from = at, seconds = crash.seconds }
 		)
 		return true

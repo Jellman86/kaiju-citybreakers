@@ -17,6 +17,8 @@ export type Chance = {
 	breaks: boolean,
 	nearAt: number,
 	pressedAt: number,
+	-- Nothing else hurts them for as long as it lasts.
+	shield: ForceField,
 }
 type Flight = {
 	humanoid: Humanoid,
@@ -48,8 +50,6 @@ local Flights = {}
 
 local climb: Climb? = nil
 local flights = {} :: { [Model]: Flight }
--- One chance for each body: whoever has had theirs gets another when they come back.
-local used = setmetatable({} :: { [Model]: boolean }, { __mode = "k" }) :: any
 local stepping: RBXScriptConnection? = nil
 
 function Flights.SetClimb(links: Climb)
@@ -89,7 +89,7 @@ function Flights.Plan(
 			kind = kind,
 			isFree = humanoid.SeatPart == nil
 				and character:FindFirstChildOfClass("ForceField") == nil,
-			hasUsed = used[character] == true,
+			hasUsed = character:GetAttribute(ATTRIBUTE.Used) == true,
 			mayHold = links.mayHold(player),
 		})
 	then
@@ -120,13 +120,16 @@ function Flights.Plan(
 		end
 	end
 	if best then
-		used[character] = true
+		character:SetAttribute(ATTRIBUTE.Used, true)
 	end
 	return best
 end
 
 -- Past it, or into a wall. They are knocked out from here on, wherever they are.
 local function lose(character: Model, flight: Flight)
+	if flight.chance then
+		flight.chance.shield:Destroy()
+	end
 	flight.chance = nil
 	character:SetAttribute(ATTRIBUTE.Chance, nil)
 	if flight.humanoid.Health > 0 then
@@ -216,6 +219,14 @@ local function step(dt: number)
 	end
 end
 
+local function shielded(character: Model): ForceField
+	local shield = Instance.new("ForceField")
+	shield.Name = "FlightShield"
+	shield.Visible = false
+	shield.Parent = character
+	return shield
+end
+
 -- `breaks` is for whoever has a chance: what their humanoid did when it died before.
 function Flights.Begin(character: Model, humanoid: Humanoid, middle: BasePart, breaks: boolean?)
 	flights[character] = {
@@ -227,7 +238,12 @@ function Flights.Begin(character: Model, humanoid: Humanoid, middle: BasePart, b
 		way = Vector3.zero,
 		steers = true,
 		chance = if breaks ~= nil
-			then { breaks = breaks, nearAt = -math.huge, pressedAt = -math.huge }
+			then {
+				breaks = breaks,
+				nearAt = -math.huge,
+				pressedAt = -math.huge,
+				shield = shielded(character),
+			}
 			else nil,
 	}
 	if not stepping then
@@ -243,7 +259,17 @@ function Flights.Drop(character: Model): Chance?
 		stepping:Disconnect()
 		stepping = nil
 	end
-	return if flight then flight.chance else nil
+	local chance = if flight then flight.chance else nil
+	if chance then
+		chance.shield:Destroy()
+	end
+	return chance
+end
+
+-- Whether they are in the air and may still save themselves.
+function Flights.HasChance(character: Model): boolean
+	local flight = flights[character]
+	return flight ~= nil and flight.chance ~= nil
 end
 
 -- The flight is over, whatever became of it.

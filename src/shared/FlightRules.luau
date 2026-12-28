@@ -23,6 +23,9 @@ FlightRules.Attribute = table.freeze({
 	Chance = "LastChance",
 	-- On a body that did: when, by the server's clock.
 	Saved = "SavedAt",
+	-- On a body that has had its one chance. It goes with the body, so whoever comes back
+	-- has another.
+	Used = "ChanceUsed",
 })
 
 -- As a share of what they weigh. On the moon a flight lasts longer and bends as much.
@@ -59,8 +62,6 @@ local LEAST_STEER = 0.25
 -- What they have left of their health when they get there.
 FlightRules.SpareHealth = 1
 FlightRules.SavedShare = 0.35
--- One blow is one blow: whatever comes with it does not take the chance away again.
-FlightRules.ShieldSeconds = 0.5
 
 -- More than the air, their own weight and their loose limbs can explain, so they have hit
 -- something.

@@ -88,7 +88,7 @@ local function putShield(character: Model)
 end
 
 -- The body of somebody who could get hold of something now, or nil.
-local function freeBody(player: Player): (Model?, Humanoid?, BasePart?)
+local function freeBody(player: Player, mayFly: boolean?): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -101,7 +101,7 @@ local function freeBody(player: Player): (Model?, Humanoid?, BasePart?)
 		or humanoid.SeatPart
 		or not PlayerRole.IsHuman(player)
 		or not VehicleContract.IsOnFoot(player)
-		or not FreeBody.Is(character, root)
+		or not FreeBody.Is(character, root, mayFly)
 	then
 		return nil, nil, nil
 	end
@@ -193,26 +193,54 @@ function ClimbService:_mayHold(player: Player): boolean
 		and not (type(restsUntil) == "number" and workspace:GetServerTimeNow() < restsUntil)
 end
 
+-- Everything that `_grab` asks for: their body and a place to hold on, or nil. `more` is how
+-- much further away they may be than somebody who reaches for the prompt.
+function ClimbService:_canGrab(
+	player: Player,
+	kaiju: Model,
+	spot: BasePart,
+	more: number,
+	mayFly: boolean
+): (Model?, Humanoid?, BasePart?, number?)
+	local character, humanoid, root = freeBody(player, mayFly)
+	local hold = self:_freeHold()
+	if
+		not hold
+		or not character
+		or not humanoid
+		or not root
+		or not self:_mayHold(player)
+		or KaijuLocator.Character() ~= kaiju
+		or (root.Position - spot.Position).Magnitude
+			> ClimbRules.Reach + ClimbRules.ReachSlack + spot.Size.Magnitude / 2 + more
+	then
+		return nil, nil, nil, nil
+	end
+	return character, humanoid, root, hold
+end
+
 -- Out of the air and on to its back. The caller has seen to it that they are near enough.
 function ClimbService:_catch(character: Model): boolean
 	local player = Players:GetPlayerFromCharacter(character)
 	local kaiju, spot = self:_back()
-	local root = character:FindFirstChild("HumanoidRootPart")
+	local more = FlightRules.GraceSeconds * LaunchRules.MaximumSpeed
+	-- Before their flight ends, because that cannot be undone and tells them they are saved.
 	if
 		not player
 		or not kaiju
 		or not spot
-		or not root
-		or not root:IsA("BasePart")
-		or root.Anchored
-		or not VehicleContract.IsOnFoot(player)
-		or not self:_mayHold(player)
+		or self:_canGrab(player, kaiju, spot, more, true) ~= character
 	then
 		return false
 	end
 	Launch.Steady(character)
-	self:_grab(player, kaiju, spot, FlightRules.GraceSeconds * LaunchRules.MaximumSpeed)
-	return self._rides[player] ~= nil
+	self:_grab(player, kaiju, spot, more)
+	local isOn = self._rides[player] ~= nil
+	if not isOn then
+		-- Should it fail all the same, they can at least walk.
+		Launch.HandBack(character)
+	end
+	return isOn
 end
 
 -- A press while they are flying. Whoever was as good as knocked out is moved by the server,
@@ -227,6 +255,8 @@ function ClimbService:GrabFlying(player: Player)
 	local _, spot = self:_back()
 	if
 		character:GetAttribute(LaunchRules.TumbleAttribute) ~= nil
+		-- Whoever has just rammed it is on their way across the city, and starts beside it.
+		and character:GetAttribute(LaunchRules.ClearedAttribute) == nil
 		and middle
 		and spot
 		and FlightRules.IsNear(middle.Position, spot.Position, ClimbRules.ReachSlack)
@@ -235,21 +265,10 @@ function ClimbService:GrabFlying(player: Player)
 	end
 end
 
--- `more` is how much further away they may be than somebody who reaches for the prompt.
 function ClimbService:_grab(player: Player, kaiju: Model, spot: BasePart, more: number?)
 	local now = workspace:GetServerTimeNow()
-	local character, humanoid, root = freeBody(player)
-	local hold = self:_freeHold()
-	if
-		not hold
-		or not character
-		or not humanoid
-		or not root
-		or not self:_mayHold(player)
-		or KaijuLocator.Character() ~= kaiju
-		or (root.Position - spot.Position).Magnitude
-			> ClimbRules.Reach + ClimbRules.ReachSlack + spot.Size.Magnitude / 2 + (more or 0)
-	then
+	local character, humanoid, root, hold = self:_canGrab(player, kaiju, spot, more or 0, false)
+	if not character or not humanoid or not root or not hold then
 		return
 	end
 	local isFirst = next(self._rides) == nil
@@ -422,14 +441,14 @@ function ClimbService:Shake(kaiju: Model)
 	end
 end
 
--- Somebody is leaving the round, or the game.
+-- Somebody is leaving the round or the game, or is taken to another city.
 function ClimbService:ReleasePlayer(player: Player)
 	local ride = self._rides[player]
 	if ride then
 		self:_letGo(ride, "Over")
 	end
 	if player.Character then
-		Flights.GiveUp(player.Character)
+		Launch.Cancel(player.Character)
 	end
 end
 

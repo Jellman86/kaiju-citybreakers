@@ -10,11 +10,12 @@ local LaunchRules = require(ReplicatedStorage.Shared.LaunchRules)
 
 local FreeBody = {}
 
-function FreeBody.Is(character: Model, root: BasePart): boolean
+-- `mayFly` is for something to be caught hold of in the air.
+function FreeBody.Is(character: Model, root: BasePart, mayFly: boolean?): boolean
 	return not root.Anchored
 		and not GrabTarget.IsTaken(character)
 		and not ClimbRules.IsOn(character)
-		and not LaunchRules.IsFlying(character)
+		and (mayFly == true or not LaunchRules.IsFlying(character))
 end
 
 return table.freeze(FreeBody)

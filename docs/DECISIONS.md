@@ -921,6 +921,11 @@ Choices: a third of normal gravity, not the real sixth; cities keep normal gravi
 - **Decision, once in each life,** and not in the `12` seconds after a climb. A kaiju that sprints gets out from under them, and it can shake them off as it can anybody.
 - **Hypothesis:** being knocked out beside the kaiju becomes something to try for. Measure: of the knock-outs that leave a chance, the share that end on its back. Under one in ten, widen `Reach` or say it better; over half, raise `Miss`.
 - **Hypothesis:** the player who is the kaiju laughs and does not feel robbed. Measure: ask after a round, and compare commanders beaten in each round before and after. If those fall by more than a quarter, give the chance to every second knock-out only.
+- **Decision, nothing else counts until it is over (added after a code review):** for as long as the chance lasts, up to `5` seconds, other blows, bites, water and vacuum do nothing. Without that a second smash took the save away from somebody who was steering for it. The kaiju loses nothing: it already has the knock-out if they miss.
+- **Decision, a save is a flight and no knock-out.** Its distance counts for the commander, it is one more thrown for the kaiju, and MEGA FLING pays the commander for it once. The kaiju gets no knock-out for it.
+- **Decision, leaving is neither.** The lobby, an evacuation or the end of the round takes them out of the air with the same `35%`, with no SAVED! and no knock-out.
+- **Decision, no grabbing on after a ram.** Whoever rammed the kaiju starts right beside its back, so the button would only cut the flight they earned short.
+
 ## 2026-12-27 — The numbers, played on paper
 
 - **Basis:** a simulation, not people. `tools/balance/` loads the game's own numbers and plays whole rounds second by second. **n = 0 people.** Each line below is 160 or more rounds on paper, built on commit `d0a0b05`. What the guns, units and kaiju do comes from the code. What people do is guessed: how often they hit, how fast they buy, when a kaiju backs off. Against the three rounds measured in Studio with a commander who does nothing, the core falls within 40 s on Storm Island, 90 s in The Deep and 15 s on The Moon.

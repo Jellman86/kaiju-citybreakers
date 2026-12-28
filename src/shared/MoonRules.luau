@@ -94,6 +94,15 @@ function MoonRules.PullAt(position: Vector3): number
 	return if cityId and MoonRules.IsHeavy(cityId) then 1 else MoonRules.Share
 end
 
+-- The same as a number to reckon with, for whatever a player's own device moves: that is
+-- where the machines under a city pull (MoonController). A body that the server moves only
+-- ever feels `workspace.Gravity`.
+function MoonRules.GravityAt(position: Vector3): number
+	return if WorldPlan.IsMoon(position.X)
+		then MoonRules.PullAt(position) * MoonRules.EarthGravity
+		else workspace.Gravity
+end
+
 -- How fast its thrusters throw a rover up from here, or nil where it is only a buggy.
 function MoonRules.KickAt(position: Vector3): number?
 	return if WorldPlan.IsMoon(position.X) then MoonRules.RoverKick else nil
