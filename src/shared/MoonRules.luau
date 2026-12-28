@@ -83,6 +83,24 @@ function MoonRules.DomeAt(position: Vector3): string?
 	return nil
 end
 
+-- For what falls out of the sky: a place under a dome, or nearer to one than `clear`, moved
+-- straight out until it is that far from the glass. Also where some of it is broken, as the
+-- rest of it still stands.
+function MoonRules.BesideDome(position: Vector3, clear: number): Vector3
+	if not WorldPlan.IsMoon(position.X) then
+		return position
+	end
+	local least = WorldPlan.DomeRadius + clear
+	for _, city in WorldPlan.CitiesOf(WorldPlan.Moon.id) do
+		local offset = (position - city.center) * FLAT
+		if offset.Magnitude < least then
+			local out = if offset.Magnitude < 1 then Vector3.new(1, 0, 0) else offset.Unit
+			return position - offset + out * least
+		end
+	end
+	return position
+end
+
 -- How hard the ground pulls here, where 1 is Earth.
 function MoonRules.PullAt(position: Vector3): number
 	if not WorldPlan.IsMoon(position.X) then

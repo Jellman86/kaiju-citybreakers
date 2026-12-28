@@ -224,6 +224,7 @@ function CityCoreService.new(
 	self._releasePlayerControl = nil :: ((player: Player) -> ())?
 	-- Anything else that stands in a city and goes down with it.
 	self._onCityFalls = nil :: ((center: Vector3, radius: number) -> ())?
+	self._quietly = nil :: ((run: () -> ()) -> ())?
 	self._assignedCities = {} :: { [number]: string }
 	self._lastEvacuateAt = {} :: { [Player]: number }
 	self._rotation = math.random(0, 3)
@@ -240,6 +241,11 @@ end
 
 function CityCoreService:SetCityFallsCallback(callback: (center: Vector3, radius: number) -> ())
 	self._onCityFalls = callback
+end
+
+-- What the ripple of a falling building brings down is not to go off as well (PowerService).
+function CityCoreService:SetQuietly(quietly: (run: () -> ()) -> ())
+	self._quietly = quietly
 end
 
 function CityCoreService:SetDependencies(
@@ -626,11 +632,13 @@ function CityCoreService:_isFighting(token: number): boolean
 		and (not self._roundService or self._roundService:GetPhase() == "Active")
 end
 
--- One that falls damages the ones beside it, and may take them with it.
+-- One that falls damages the ones beside it, and may take them with it. Where flattened
+-- buildings explode, those do not: each blast would start another ripple, and each ripple
+-- more blasts, until the whole city was gone.
 function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Model)
 	local ruin = record.ruin
 	local token = self._roundToken
-	task.delay(CityRuin.RippleSeconds, function()
+	local function spread()
 		if not ruin or record.state == CityCoreContract.State.Destroyed then
 			return
 		end
@@ -655,6 +663,14 @@ function CityCoreService:_ripple(record: CoreRecord, player: Player?, fallen: Mo
 					}
 				)
 			end
+		end
+	end
+	task.delay(CityRuin.RippleSeconds, function()
+		local quietly = self._quietly
+		if quietly then
+			quietly(spread)
+		else
+			spread()
 		end
 	end)
 end

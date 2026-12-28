@@ -913,6 +913,9 @@ local timberService = TimberService.new({
 	broodService = broodService,
 	powerService = powerService,
 })
+cityCoreService:SetQuietly(function(run)
+	powerService:Quietly(run)
+end)
 destructionService:SetFeller(function(structure, player)
 	return timberService:Fell(structure, player)
 end)
@@ -1034,6 +1037,11 @@ roundService:SetHooks({
 		sendLairAhead()
 		return kaijuPlayer, defenders, diceCandidates, assignedCities, isSoloAiCity
 	end,
+	-- What the draw changed about the world itself. The next one sets up all the rest anew.
+	onAbandoned = function()
+		twistService:Clear()
+		moonService:Clear()
+	end,
 	onActiveStart = function(isSoloAiCity)
 		-- Asked before characters load: a kaiju who leaves while they do has lost,
 		-- and the computer does not step in.
@@ -1104,13 +1112,16 @@ roundService:SetHooks({
 		combatService:ClearHands(winner == "Kaiju")
 		-- Whoever could still save themselves is not knocked out by the round being over.
 		Launch.CancelAll()
-		journeyService:Finished({
-			map = currentMap.name,
-			mode = GameMode.InPlay().name,
-			kaiju = kaijuService:GetRoundKind().name,
-			kaijuWon = winner == "Kaiju",
-			seconds = os.clock() - activeSince,
-		})
+		-- Without a winner it was over before it had begun (RunRules.Forfeit).
+		if winner ~= "None" then
+			journeyService:Finished({
+				map = currentMap.name,
+				mode = GameMode.InPlay().name,
+				kaiju = kaijuService:GetRoundKind().name,
+				kaijuWon = winner == "Kaiju",
+				seconds = os.clock() - activeSince,
+			})
+		end
 		-- Nobody is waiting to come back, or for a new city, once it is over: the
 		-- camera is wanted for the last moments and the prompts for the deck.
 		for _, player in Players:GetPlayers() do
@@ -1119,7 +1130,12 @@ roundService:SetHooks({
 			player:SetAttribute("NeedsEvacuation", false)
 		end
 		local alone = soloPlayer
-		if not alone or alone.Parent ~= Players or #Players:GetPlayers() ~= 1 then
+		if
+			winner == "None"
+			or not alone
+			or alone.Parent ~= Players
+			or #Players:GetPlayers() ~= 1
+		then
 			return
 		end
 		local wasKaiju = kaijuService:GetKaijuPlayer() == alone
@@ -1215,6 +1231,7 @@ function joinLate(player: Player, asked: string?): boolean
 	VoteService.Clear(player)
 	economyService:AddDefender(player, elapsed)
 	kaijuService:JoinRound(player)
+	twistService:Welcome(player)
 	roundService:RecordLateDefender(player, cityId)
 	return true
 end

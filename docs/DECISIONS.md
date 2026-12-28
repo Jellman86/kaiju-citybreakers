@@ -988,6 +988,13 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** naming the next round makes PLAY AGAIN quicker. Measure: seconds to the press after rounds 3 and 4 against rounds 1 and 2.
 - **Hypothesis:** THE BIG ONE is fair. Measure: wins by side in it. Over `65%` for the kaiju, take its health down first.
 - **Hypothesis:** two children swap. Measure: SWAP SIDES pressed after rounds between two. Under one in four, put PLAY AGAIN first again.
+
+## 2026-12-28 — What a kaiju who quits leaves behind
+
+- **Basis:** a review found that a kaiju who gave up still got a results card, wins and records. Nobody has played with this: n = 0.
+- **Decision:** whoever walks out gets no card and nothing is counted for them. In the first `60` seconds (`RunRules.VoidSeconds`) the round counts for nobody: no win, no record, no round played. After that whoever stayed has won, with the point between two players, but sets no records against somebody who was not there. Neither is a round of the run.
+- **Hypothesis:** nobody quits to spare themselves a lost point. Measure: how many rounds between two end by quitting after the first minute. If it is more than one in ten, look at why kaiju players give up before changing the rule.
+
 ## 2026-12-27 — Tall buildings fall over
 
 - **Basis:** the outside critic's second idea, chosen by the owner's side for the night's work. Nobody has played it yet.

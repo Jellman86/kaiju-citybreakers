@@ -165,6 +165,9 @@ RoundTwist.Rock = table.freeze({
 	nearest = 90,
 	furthest = 240,
 	clearOfCore = 170,
+	-- How far from the glass of a dome, and how wide the ring around it is where they land.
+	clearOfDome = 20,
+	domeRing = 70,
 	-- What it does to a kaiju that is stood under it, and how near that is.
 	kaijuRadius = 34,
 	kaijuDamage = 90,

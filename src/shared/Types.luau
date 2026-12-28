@@ -85,6 +85,8 @@ export type RoundSnapshot = {
 	stars: RoundTally.Stars?,
 	-- And how far the run is with it, and what comes next.
 	run: RunRules.View?,
+	-- They walked out of it, so there is nothing to show them.
+	hasQuit: boolean?,
 	-- Something to add under the result.
 	notice: string?,
 }

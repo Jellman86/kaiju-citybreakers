@@ -18,7 +18,12 @@ type Side = RoundTally.Side
 
 -- How often a body in the air is measured, and for how long at the most.
 local LOOK_SECONDS = 0.1
-local LONGEST_FLIGHT_SECONDS = 8
+-- After its owner's device and Launch have both given up on it.
+local FLIGHT_GRACE_SECONDS = 2
+
+local function longestFlight(): number
+	return LaunchRules.Longest(LaunchRules.LongestFlight, workspace.Gravity) + FLIGHT_GRACE_SECONDS
+end
 
 local TallyService = {}
 TallyService.__index = TallyService
@@ -76,12 +81,14 @@ function TallyService:Most(player: Player?, stat: string, value: number)
 end
 
 -- The round is decided. Works out everybody's card, and what they have to beat next time.
--- `sides` has whoever played to the end and is still here.
+-- `sides` has whoever played to the end and is still here. If the kaiju has walked out they
+-- have nothing to beat and set no records, and all of them did well.
 function TallyService:Settle(
 	sides: { [Player]: Side },
 	standing: number,
 	isRuin: boolean,
-	winner: Side?
+	winner: Side?,
+	isForfeit: boolean?
 )
 	if not self._open then
 		return
@@ -94,13 +101,15 @@ function TallyService:Settle(
 		if side == "Commander" then
 			counts.Standing = standing
 		end
-		local bests = self._bests[player.UserId]
-		if not bests then
-			bests = {}
+		local card: RoundTally.Card
+		if isForfeit then
+			card = RoundTally.Card(side, counts, nil, isRuin, true)
+		else
+			local bests = self._bests[player.UserId] or {}
 			self._bests[player.UserId] = bests
+			card = RoundTally.Card(side, counts, bests[side], isRuin, side == winner)
+			bests[side] = RoundTally.Bests(side, counts, bests[side])
 		end
-		local card = RoundTally.Card(side, counts, bests[side], isRuin, side == winner)
-		bests[side] = RoundTally.Bests(side, counts, bests[side])
 		self._cards[player.UserId] = card
 		self._players += 1
 		local star = { name = player.DisplayName, title = card.title }
@@ -152,7 +161,8 @@ function TallyService:_follow(player: Player, character: Model)
 		end
 	end
 	local startedAt, furthest = os.clock(), 0
-	while self._open and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS do
+	local longest = longestFlight()
+	while self._open and os.clock() - startedAt < longest do
 		local middle = BodyThrow.Middle(character)
 		-- With no flight to go on, they have saved themselves (Flights): it was a flight as
 		-- far as that, and no knock-out. Another one is counted by itself.
@@ -180,12 +190,13 @@ end
 function TallyService:_followCleared(player: Player, character: Model)
 	local from = character:GetAttribute(LaunchRules.ClearedAttribute)
 	local startedAt = os.clock()
+	local longest = longestFlight()
 	while
 		self._open
 		and typeof(from) == "Vector3"
 		and character.Parent
 		and character:GetAttribute(LaunchRules.ClearedAttribute) == from
-		and os.clock() - startedAt < LONGEST_FLIGHT_SECONDS
+		and os.clock() - startedAt < longest
 	do
 		local middle = BodyThrow.Middle(character)
 		if not middle then

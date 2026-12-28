@@ -6,7 +6,8 @@
 --   run:Invoke("done", 4)               -- four rounds are behind us: the next is THE BIG ONE
 --   run:Invoke("twists", "night,boom")  -- every round has these; "" for none, nil to stop
 --   run:Invoke("win", "Kaiju")          -- the round that is on is over; or "Commanders"
---   run:Invoke("quit")                  -- it is over as if its kaiju had given up
+--   run:Invoke("quit")                  -- it is over as if its kaiju had given up: in the
+--                                          first minute it counts for nothing
 --   run:Invoke("status")
 -- `done` and `twists` are for the lobby. Once the sides are drawn they wait for the next.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

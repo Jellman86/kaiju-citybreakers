@@ -3,7 +3,7 @@
 -- The moon's own rules, as the server keeps them: how hard the ground pulls, which cities
 -- still hold their weight, the kaiju's long leap, and the cable that ends one early
 -- (MoonRules, docs/MOON.md). On the other maps it only sets their gravity, which a round of
--- LOW GRAVITY changes (RoundTwist).
+-- LOW GRAVITY changes (RoundTwist). Nothing else on the server sets it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -43,7 +43,7 @@ end
 
 function MoonService:SetMap(map: MapRoster.Map)
 	self._isOn = map.id == WorldPlan.Moon.id
-	-- First, as it takes back what the draw before this one may have set.
+	-- First, as it takes back what was set before.
 	self:Clear()
 	local gravity = RoundTwist.Gravity(map.gravity)
 	workspace.Gravity = gravity
@@ -54,11 +54,10 @@ function MoonService:SetMap(map: MapRoster.Map)
 	)
 end
 
+-- Between two rounds everybody is in the lobby, which is always on Earth.
 function MoonService:Clear()
-	if ReplicatedStorage:GetAttribute(MoonRules.LightAttribute) then
-		ReplicatedStorage:SetAttribute(MoonRules.LightAttribute, nil)
-		workspace.Gravity = MoonRules.EarthGravity
-	end
+	ReplicatedStorage:SetAttribute(MoonRules.LightAttribute, nil)
+	workspace.Gravity = MoonRules.EarthGravity
 	self:Snap()
 	self._restUntil = 0
 	self:_weigh()

@@ -18,12 +18,23 @@ local MODULES: { [any]: any } = {
 		end,
 	},
 }
-local shared = { Config = "config", World = { WorldPlan = "plan" } }
+-- Level ground at 10, once a test wants some, and what pulls at whoever is over it.
+local ground: any = nil
+local pull, kick = 1, nil :: number?
+MODULES.moon = {
+	PullAt = function()
+		return pull
+	end,
+	KickAt = function()
+		return kick
+	end,
+}
+local shared = { Config = "config", MoonRules = "moon", World = { WorldPlan = "plan" } }
 local services: { [string]: any } = {
 	ReplicatedStorage = { Shared = shared },
 	Workspace = {
-		Raycast = function()
-			return nil
+		Raycast = function(_: any, _from: any, way: any)
+			return if way.Y < -100 then ground else nil
 		end,
 	},
 }
@@ -34,6 +45,7 @@ local VehicleDrive = luau.load(fs.readFile("src/shared/VehicleDrive.luau"), {
 		table = table,
 		Vector3 = Vector3,
 		CFrame = roblox.CFrame,
+		Enum = roblox.Enum,
 		game = {
 			GetService = function(_: any, name: string)
 				return services[name]
@@ -104,6 +116,23 @@ end)
 test("nor is climbing in many small steps", function()
 	local speed = speedOf(Vector3.new(0, 7, 0), 0.025)
 	assert(speed <= 96 * 1.35 + 65, `climbed {speed} studs a second`)
+end)
+
+test("a buggy is seen over a house wherever it can go over one", function()
+	ground = { Position = Vector3.new(0, 10, 0), Material = "Grass", Normal = Vector3.yAxis }
+	local function heightOf(pulls: number, thrusters: number?): number
+		pull, kick = pulls, thrusters
+		local buggy = { kind = "Buggy", speed = 60 }
+		local from = Vector3.new(0, 40, 0)
+		local at = VehicleDrive.Check(buggy, VehicleDrive.NewAllowance(0), from, from, 1, nil)
+		assert(at, "refused")
+		return at.Y
+	end
+	assert(heightOf(1, nil) < 20, "it hangs in the air on Earth")
+	assert(heightOf(0.33, nil) == 40, "LOW GRAVITY keeps it on the ground")
+	assert(heightOf(0.33, 50) == 40, "so does the moon")
+	assert(heightOf(1, 50) == 40, "so does a dome on the moon")
+	ground = nil
 end)
 
 print(`{passed} passed, {failed} failed`)

@@ -3049,7 +3049,8 @@ function CombatService:_throwCar(
 					then STRONG_LUMP
 					else GrabRules.Loads.Building)
 				else (if isStrong then STRONG_CAR else CAR)
-			if kind ~= GrabRules.Rubble and RoundTwist.Is(RoundTwist.GiantCars) then
+			local isCar = kind ~= GrabRules.Rubble and kind ~= GrabRules.Kind.Heart
+			if isCar and RoundTwist.Is(RoundTwist.GiantCars) then
 				-- With a strong arm it is as wide as that makes it, and no wider.
 				load = enlarge(CAR)
 				if isStrong then

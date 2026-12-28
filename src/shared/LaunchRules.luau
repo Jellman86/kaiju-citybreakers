@@ -34,8 +34,18 @@ LaunchRules.MaximumSpeed = 200
 -- A thrown survivor is limp for at least this long, and never longer than that.
 LaunchRules.ShortestTumble = 0.8
 LaunchRules.LongestTumble = 1.7
+-- However it goes, a flight is over after this long. A body that lies still is done sooner.
+LaunchRules.LongestFlight = 6
+-- All of these are for Earth. Where less pulls at a body it stays up for longer, but nobody
+-- waits more than this many times as long (Longest).
+LaunchRules.Gravity = 196.2
+LaunchRules.MostStretch = 2
 -- Slower than this and a body has come to rest.
 LaunchRules.RestingSpeed = 10
+
+function LaunchRules.Longest(seconds: number, gravity: number): number
+	return seconds * math.clamp(LaunchRules.Gravity / gravity, 1, LaunchRules.MostStretch)
+end
 
 export type Kind = { out: number, up: number, hurtOut: number, hurtUp: number }
 

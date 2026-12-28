@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CarryRules = require(ReplicatedStorage.Shared.CarryRules)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local RunRules = require(ReplicatedStorage.Shared.RunRules)
@@ -56,6 +57,8 @@ function TwistService.new(links: Links)
 		-- What every round is to have from now on, whatever is drawn (Force).
 		_forced = nil :: { twists: { RoundTwist.Twist }, kind: RoundTwist.Kind }?,
 		_hasGiven = false,
+		-- Who has had the points of HEAD START in this round.
+		_paid = {} :: { [number]: boolean },
 		_nextRockAt = 0,
 		_clock = 0,
 		_connection = nil :: RBXScriptConnection?,
@@ -141,11 +144,26 @@ function TwistService:_giveHeadStart()
 	)
 	for _, player in Players:GetPlayers() do
 		if PlayerRole.IsHuman(player) then
-			links.economyService:AwardPoints(
-				player,
-				RoundTwist.ExtraPoints() / RoundTwist.PointTimes()
-			)
+			self:_pay(player)
 		end
+	end
+end
+
+function TwistService:_pay(player: Player)
+	if not self._paid[player.UserId] then
+		self._paid[player.UserId] = true
+		self._links.economyService:AwardPoints(
+			player,
+			RoundTwist.ExtraPoints() / RoundTwist.PointTimes()
+		)
+	end
+end
+
+-- A commander who joins in the middle has what the others began with. Once: going out and
+-- coming back in is not a way to get more of it.
+function TwistService:Welcome(player: Player)
+	if self._running and self._hasGiven then
+		self:_pay(player)
 	end
 end
 
@@ -174,12 +192,10 @@ function TwistService:_findSpot(near: Vector3): Vector3?
 		local angle = self._random:NextNumber(0, math.pi * 2)
 		local away = self._random:NextNumber(ROCK.nearest, ROCK.furthest)
 		local at = near + Vector3.new(math.cos(angle), 0, math.sin(angle)) * away
+		-- Not through the glass: whoever is under it sees them come down outside.
+		at = MoonRules.BesideDome(at, ROCK.clearOfDome + self._random:NextNumber(0, ROCK.domeRing))
 		local city = WorldPlan.CityAt(at)
 		if city then
-			-- Glass overhead.
-			if WorldPlan.HasDomes(WorldPlan.RegionAt(at.X)) then
-				continue
-			end
 			local best, nearest = nil :: Vector3?, math.huge
 			for _, street in WorldPlan.Get().streets do
 				if street.cityId == city.cityId then
@@ -256,6 +272,7 @@ end
 function TwistService:Begin()
 	self._running = true
 	self._hasGiven = false
+	table.clear(self._paid)
 	self._nextRockAt = os.clock() + ROCK.firstSeconds
 end
 
@@ -269,17 +286,8 @@ function TwistService:Start()
 		self._clock += dt
 		if self._clock >= STEP_SECONDS then
 			self._clock = 0
-			local rounds = self._links.roundService
-			if self._running and rounds:GetPhase() == "Active" then
+			if self._running and self._links.roundService:GetPhase() == "Active" then
 				self:_step()
-			elseif
-				not self._running
-				and self._round ~= rounds:GetRoundNumber()
-				and #RoundTwist.InPlay() > 0
-			then
-				-- They all left after the draw, so that round never came. Its sky stays
-				-- up otherwise, over whoever is next.
-				self:Clear()
 			end
 		end
 	end)

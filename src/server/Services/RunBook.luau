@@ -13,6 +13,10 @@ export type Ending = {
 	sides: { [number]: Side },
 	names: { [number]: string },
 	winner: Side,
+	-- The kaiju who walked out of it, if they are still here.
+	quitter: number?,
+	-- They did so at once: it is nobody's win, and nobody has played it.
+	isVoid: boolean?,
 	-- Whether it was the next round of the run and was played out.
 	counts: boolean,
 }
@@ -121,7 +125,8 @@ end
 function RunBook:_duel(ending: Ending): any
 	local sides, names, winner = ending.sides, ending.names, ending.winner
 	local kaiju, commander = nil :: number?, nil :: number?
-	local players = 0
+	kaiju = ending.quitter
+	local players = if kaiju then 1 else 0
 	for id, side in sides do
 		players += 1
 		if side == "Kaiju" then
@@ -149,9 +154,11 @@ function RunBook:Finish(ending: Ending)
 	for id, side in ending.sides do
 		players += 1
 		self:Join(id)
-		self._veterans[id] = true
-		if side == ending.winner then
-			self._wins[id] += 1
+		if not ending.isVoid then
+			self._veterans[id] = true
+			if side == ending.winner then
+				self._wins[id] += 1
+			end
 		end
 	end
 	if ending.counts and players > 0 then
@@ -167,9 +174,9 @@ function RunBook:Finish(ending: Ending)
 				)
 		end
 	end
-	local duel = self:_duel(ending)
+	local duel = if ending.isVoid then nil else self:_duel(ending)
 	local wins: { { name: string, wins: number } }? = nil
-	if players > 1 and not duel then
+	if players > 1 and not duel and not ending.isVoid then
 		local list = {}
 		for id in ending.sides do
 			table.insert(list, { name = ending.names[id] or "", wins = self._wins[id] })
@@ -189,7 +196,6 @@ function RunBook:Finish(ending: Ending)
 			marks = marks,
 			isCounted = ending.counts,
 			isDone = isDone,
-			next = RunRules.KindAt(self._done + 1),
 			duel = duel,
 			wins = wins,
 		}

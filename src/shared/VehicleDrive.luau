@@ -514,14 +514,17 @@ function VehicleDrive.Check(
 	allowance.up = math.min(allowance.up + climb * elapsed, climb)
 	local flies = VehicleDrive.Flies(spec.kind)
 	-- Off a crest a buggy is above the ground for a moment. The rest of the world is
-	-- told where it is over; only on the moon, where it can go over a house, how high too.
+	-- told where it is over; only where it can go over a house, on the moon or in a round of
+	-- LOW GRAVITY, how high too.
 	local stand = if flies then nil else standAt(spec.kind, to, params)
 	if not flies then
 		local limit = if MoonRules.PullAt(to) < 1 then MOON_AIRBORNE_LIMIT else AIRBORNE_LIMIT
 		if not stand or to.Y - stand.Y > limit then
 			return nil
 		end
-		if spec.kind ~= "Buggy" or not MoonRules.KickAt(to) or to.Y < stand.Y + 1 then
+		-- Under a dome that keeps its weight a rover still has its thrusters.
+		local hops = MoonRules.PullAt(to) < 1 or MoonRules.KickAt(to) ~= nil
+		if spec.kind ~= "Buggy" or not hops or to.Y < stand.Y + 1 then
 			to = stand
 		end
 	end

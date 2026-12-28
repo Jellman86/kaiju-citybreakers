@@ -24,12 +24,17 @@ export type View = {
 	isCounted: boolean,
 	-- That was the last round of the run. The next one begins another.
 	isDone: boolean,
-	next: Kind,
 	-- Whoever played each side, if there was one of each and nobody else.
 	duel: { kaiju: Record, commander: Record }?,
 	-- With more of them: who has won how often on this visit, the most first.
 	wins: { { name: string, wins: number } }?,
 }
+
+-- A kaiju who walks out has lost. Nobody sets a record against somebody who has gone, and
+-- the round is not one of the run. This early it was not a round at all, and counts for
+-- nothing. The number is provisional.
+export type Forfeit = "Void" | "Late"
+RunRules.VoidSeconds = 60
 
 RunRules.Length = 5
 RunRules.Mark = table.freeze({ Won = "W", Lost = "L", Missed = "-" })
@@ -68,6 +73,10 @@ end
 -- is still to come, or a run could end without its finale.
 function RunRules.Counts(done: number, kind: Kind): boolean
 	return kind == RunRules.KindAt(done + 1)
+end
+
+function RunRules.ForfeitAfter(seconds: number): Forfeit
+	return if seconds < RunRules.VoidSeconds then "Void" else "Late"
 end
 
 local function count(marks: string, letter: string): number

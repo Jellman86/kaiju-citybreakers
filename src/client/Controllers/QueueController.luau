@@ -18,6 +18,7 @@ local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
 local Look = require(script.Parent.Parent.Look)
+local NextRound = require(script.Parent.Parent.NextRound)
 local PanelState = require(script.Parent.Parent.PanelState)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
@@ -79,6 +80,7 @@ local hasPlayed = false
 -- Whether they have put the card of the last round away. It lies over the middle of the
 -- screen, so this one only comes up once that has gone.
 local hasClosedResults = false
+local playedSide: LobbyContract.Side? = nil
 -- Whether they said they have had enough for now: LOBBY after a round, or NOT NOW here. The
 -- card then stays away until they play again, or somebody else asks for a round who was not
 -- asking already.
@@ -165,24 +167,6 @@ local function howChosen(snapshot: RoundSnapshot): string
 		say(vote.mode, GameMode.Get(vote.mode.id).name)
 	end
 	return table.concat(lines, "\n")
-end
-
--- What the next round will be, if it starts with whoever has asked for it by now.
-local function nextKind(): RunRules.Kind
-	if ReplicatedStorage:GetAttribute(RoundTwist.OffAttribute) == true then
-		return "WarmUp"
-	end
-	local count, veterans = 0, 0
-	for _, other in Players:GetPlayers() do
-		if other == player or LobbyContract.IsQueued(other) then
-			count += 1
-			if other:GetAttribute(RunRules.VeteranAttribute) == true then
-				veterans += 1
-			end
-		end
-	end
-	local marks = player:GetAttribute(RunRules.MarksAttribute)
-	return RunRules.KindFor(if type(marks) == "string" then #marks else 0, count, veterans)
 end
 
 -- How it stands between this player and the one they last played alone against.
@@ -450,11 +434,17 @@ function QueueController.LeaveBattle()
 	end
 end
 
+-- Which side they had in the round that has just ended, which the draw may have made another
+-- than the one they asked for.
+function QueueController.SetPlayed(side: LobbyContract.Side)
+	playedSide = side
+end
+
 -- The same side again, for somebody who has just finished a game. It is not a vote: with nobody
 -- asking for anything it is the same map as well, and otherwise the others decide.
-function QueueController.PlayAgain()
+function QueueController.PlayAgain(own: LobbyContract.Side?)
 	if remote and not LobbyContract.IsQueued(player) then
-		local side = LobbyContract.SideOf(player)
+		local side = own or playedSide or LobbyContract.SideOf(player)
 		remote:FireServer({
 			play = {
 				side = side,
@@ -615,7 +605,9 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 		Enum.KeyCode.Return,
 		Enum.KeyCode.ButtonY,
 		C.Yellow,
-		QueueController.PlayAgain
+		function()
+			QueueController.PlayAgain()
+		end
 	)
 	again.button.Size = UDim2.fromOffset(260, 50)
 	local change = UiKit.KeyButton(
@@ -687,6 +679,10 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 			hasPlayed = true
 			hasBackedOut = false
 		end
+		if LobbyContract.IsQueued(player) then
+			-- They have asked for something since.
+			playedSide = nil
+		end
 		local view = if snapshot
 			then viewOf(snapshot, roundController:GetRemainingSeconds())
 			else nil
@@ -740,7 +736,7 @@ function QueueController.Start(roundController: any, settingsRemote: RemoteEvent
 				shownMarks = now
 				pips.Set(now, "Ink")
 			end
-			local look = RunRules.Kinds[nextKind()]
+			local look = RunRules.Kinds[NextRound.Kind()]
 			show(twistTitle, `NEXT: {look.title}`, C.Yellow)
 			show(twistLine, look.say)
 		else

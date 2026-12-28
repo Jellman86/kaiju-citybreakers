@@ -2,12 +2,14 @@
 
 -- Says what is different about this round (RoundTwist), large and once, as soon as the
 -- player can see the battle. In the lobby the card by the pad has said it already
--- (QueueController). With more than one, they come one after another.
+-- (QueueController). With more than one, they come one after another. Whoever joins in the
+-- middle is told as they come in.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local HudScale = require(script.Parent.Parent.HudScale)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local Look = require(script.Parent.Parent.Look)
 local MeteorStreaks = require(script.Parent.Parent.Effects.MeteorStreaks)
 local PanelState = require(script.Parent.Parent.PanelState)
@@ -15,6 +17,7 @@ local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
 local RunRules = require(ReplicatedStorage.Shared.RunRules)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local SpectateController = require(script.Parent.SpectateController)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 local player = Players.LocalPlayer
@@ -199,19 +202,30 @@ function TwistController.Start(roundController: any)
 		end
 	end
 
-	local phase = ""
-	roundController:OnChanged(function(snapshot: any)
-		if snapshot.phase == phase then
-			return
-		end
-		phase = snapshot.phase
-		MeteorStreaks.Show(phase == "Active" and RoundTwist.Is(RoundTwist.Meteors))
-		if phase == "Active" then
-			task.spawn(announce)
-		else
+	local phase, round = "", nil :: number?
+	-- The round they have been told about. Somebody who joins in the middle is told then.
+	local told: number? = nil
+	local function look()
+		local isActive = phase == "Active"
+		local isOut = PlayerRole.IsSpectator(player)
+		-- Not over the lobby, for whoever is only waiting there.
+		local sees = not isOut or SpectateController.IsWatching()
+		MeteorStreaks.Show(isActive and sees and RoundTwist.Is(RoundTwist.Meteors))
+		if not isActive or isOut then
 			clear()
+		elseif told ~= round then
+			told = round
+			task.spawn(announce)
+		end
+	end
+	roundController:OnChanged(function(snapshot: any)
+		if snapshot.phase ~= phase then
+			phase, round = snapshot.phase, snapshot.roundNumber
+			look()
 		end
 	end)
+	player:GetAttributeChangedSignal(PlayerRole.Attribute):Connect(look)
+	player:GetAttributeChangedSignal(LobbyContract.Attribute.Watching):Connect(look)
 end
 
 return TwistController
