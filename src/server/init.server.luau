@@ -48,6 +48,7 @@ local KaijuRig = require(script.World.KaijuRig)
 local GoOn = require(ReplicatedStorage.Shared.GoOn)
 local GrabRules = require(ReplicatedStorage.Shared.GrabRules)
 local GrabService = require(script.Services.GrabService)
+local JetService = require(script.Services.JetService)
 local JourneyService = require(script.Services.JourneyService)
 local HipSway = require(ReplicatedStorage.Shared.HipSway)
 local KaijuGrowth = require(ReplicatedStorage.Shared.KaijuGrowth)
@@ -177,6 +178,8 @@ local climbService: any = nil
 local rampageService: any = nil
 local powerService: any = nil
 local roarService: any = nil
+local airbaseService: any = nil
+local jetService: any = nil
 local remoteRateLimiter = RateLimiter.new()
 
 -- The computer's kaiju has run from a city, and is there for the taking.
@@ -450,6 +453,9 @@ local function releaseControls(player: Player)
 	end
 	if factoryService then
 		factoryService:ReleasePlayer(player)
+	end
+	if jetService then
+		jetService:ReleasePlayer(player)
 	end
 	if transportService then
 		transportService:ReleasePlayer(player)
@@ -731,7 +737,7 @@ combatService:SetMoonService(moonService)
 combatService:SetNoiseCallback(noise)
 local moonCoverService = MoonCoverService.new()
 local floodService = FloodService.new(floodRemote, roundService, enemyService)
-local airbaseService = AirbaseService.new({
+airbaseService = AirbaseService.new({
 	roundService = roundService,
 	enemyService = enemyService,
 	turretService = turretService,
@@ -741,6 +747,16 @@ local airbaseService = AirbaseService.new({
 	onTaken = function(player)
 		economyService:AwardPoints(player, AirbaseContract.RewardPoints)
 	end,
+})
+jetService = JetService.new(vehicleControlRemote, {
+	roundService = roundService,
+	enemyService = enemyService,
+	turretService = turretService,
+	factoryService = factoryService,
+	economyService = economyService,
+	airbaseService = airbaseService,
+	floodService = floodService,
+	onDestroyed = rewardVehicleDestroyed,
 })
 combatService:SetKaijuDamageMultiplierProvider(kaijuDamageMultiplier)
 
@@ -1312,6 +1328,7 @@ roundService:SetHooks({
 		broodService:ClearRound()
 		supplyDropService:Clear()
 		airstrikeService:Clear()
+		jetService:ClearRound()
 		airbaseService:ClearRound()
 		floodService:Clear()
 		moonService:Clear()
@@ -1613,6 +1630,7 @@ turretPlacementService:Start()
 supplyDropService:Start()
 airstrikeService:Start()
 airbaseService:Start()
+jetService:Start()
 floodService:Start()
 moonService:Start()
 moonCoverService:Start()
@@ -1723,6 +1741,7 @@ game:BindToClose(function()
 	combatService:Stop()
 	supplyDropService:Stop()
 	airstrikeService:Stop()
+	jetService:Stop()
 	airbaseService:Stop()
 	floodService:Stop()
 	moonService:Stop()

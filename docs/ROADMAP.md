@@ -243,7 +243,12 @@ Items already implemented in the current two-map build (Tecton, Maelgrim, Solo D
 1. Further original kaiju in Blender (*Tempest* rooftop-leaper, *Voltscale* ranged bio-sieger).
 2. Physical iPad, phone, and console frame-rate, memory, and sound-mix hardening.
 3. Ethical cosmetic-only monetization and Private Server host controls ([MONETIZATION.md](MONETIZATION.md)).
-4. Optional boss mech, cooperative survival event, or Dominion competitive variant.
+4. **Zombie night** (the owner's idea, 28 December 2026; after the planes of version 38). A mode in which everybody is a commander and there is no kaiju: on the island only, in the dark, a horde comes for one city or for all of them until dawn.
+   - "An absolute ton of them": the server keeps places and health, and each device draws cheap bodies, near ones walking and far ones simpler. Aim: 300 to 400 at once (hypothesis; measure frame time and network use on an iPad and a PlayStation before anything else is built).
+   - They run along the streets, pile on to guns, tanks and players, and batter buildings down. Guns, factories, vehicles, jets, points and the vote for a mode are what there already is.
+   - Halloween look for the whole map: night, fog, a big moon, pumpkins, dead trees, orange and purple light, its own sounds. Cartoon zombies from a free licence, no gore, within [CONTENT_RATING.md](CONTENT_RATING.md).
+   - Why: it works alone, and it lets a small group play on the same side. Measure: how often it is voted for, and whether PLAY AGAIN follows more often than after a kaiju round.
+5. Optional boss mech or Dominion competitive variant.
 
 ## Current next steps
 

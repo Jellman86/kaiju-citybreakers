@@ -80,8 +80,22 @@ test("a buggy, a helicopter and a gunship with a run-up all ram it", function()
 end)
 
 test("a tank is too slow, and so is whoever creeps up", function()
-	assert(Ram.CraftOf("Tank") == nil and Ram.CraftOf(nil) == nil and Ram.CraftOf("Jet") == nil)
+	assert(Ram.CraftOf("Tank") == nil and Ram.CraftOf(nil) == nil)
 	assert(not drive({ from = Vector3.new(120, 5, 0), speed = 40 }))
+end)
+
+test("a jet that is flown rams it at any speed it can have", function()
+	-- From as far off as its pilot needs to line up: it is there in little over a second.
+	for _, speed in { 90, 132, 196 } do
+		local did, warned = drive({
+			from = Vector3.new(420, 60, 0),
+			speed = speed,
+			craft = Ram.Craft.Jet,
+			told = 0.05,
+		})
+		assert(did, `{speed} studs a second`)
+		assert(warned > 0.05, `the kaiju had only {warned} s`)
+	end
 end)
 
 test("without a run-up it is only a bump", function()

@@ -52,6 +52,9 @@ LockRules.BeamChaseDegrees = 30
 -- gunship would lose of its health).
 LockRules.BeamChaseJetDegrees = 95
 LockRules.JetFrailty = 2
+-- One with a commander in it is a fight: whoever turns hard gets out of the beam, and whoever
+-- flies on past does not.
+LockRules.BeamChasePilotDegrees = 62
 
 -- The server allows for whatever happened while the message was on its way.
 LockRules.RangeSlack = 1.15

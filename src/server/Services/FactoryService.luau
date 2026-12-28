@@ -239,6 +239,8 @@ type ProjectileRecord = {
 	burst: number,
 	-- From a siege tank: a direct hit checks even a kaiju's stride.
 	heavy: boolean,
+	-- From a jet (FireBullet), which is gone again too soon to slow anything down.
+	isPassing: boolean?,
 	ownerTeam: string,
 	ownerUserId: number,
 	sourceCharacter: Model?,
@@ -578,7 +580,7 @@ function FactoryService:_hurtKaiju(
 		return
 	end
 	if
-		projectile.kind == VehicleContract.Attack.HelicopterBullet
+		(projectile.kind == VehicleContract.Attack.HelicopterBullet and not projectile.isPassing)
 		or (projectile.heavy and result)
 	then
 		callbacks.onKaijuSlowed(
@@ -3433,6 +3435,78 @@ function FactoryService:_drivenAim(record: VehicleRecord): Vector3
 		else from + record.controlAimDirection * reach
 end
 
+function FactoryService:_showBullet(
+	from: { id: string, model: Model, ownerTeam: string },
+	origin: Vector3,
+	path: Vector3,
+	sourceCharacter: Model?,
+	rounds: number?
+)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	-- The pilot sits in front of the gun.
+	params.FilterDescendantsInstances = { from.model, sourceCharacter :: any }
+	local hit = workspace:Raycast(origin, path, params)
+	if from.ownerTeam == FactoryContract.Team.Human then
+		hit = self._enemyService:FirstInPath(origin, path, hit) or hit
+	end
+	self._effectRemote:FireAllClients({
+		phase = "Hitscan",
+		effect = "Chain",
+		vehicleId = from.id,
+		ownerTeam = from.ownerTeam,
+		origin = origin,
+		target = if hit then hit.Position else origin + path,
+		-- One at a time, or a burst when there is no number.
+		rounds = rounds,
+	})
+end
+
+-- One round from the nose of a jet that a commander flies (JetService). It hits and pays like
+-- what they fire from a gunship. Says whether it was fired.
+function FactoryService:FireBullet(shot: {
+	id: string,
+	sourceId: string,
+	source: Model,
+	pilot: Player,
+	origin: Vector3,
+	velocity: Vector3,
+	life: number,
+	damage: number,
+	kaijuShare: number,
+}): boolean
+	if dictionaryCount(self._projectiles) >= Config.Factories.MaximumActiveProjectiles then
+		return false
+	end
+	local character = shot.pilot.Character
+	self:_showBullet(
+		{ id = shot.sourceId, model = shot.source, ownerTeam = FactoryContract.Team.Human },
+		shot.origin,
+		shot.velocity * shot.life,
+		character,
+		1
+	)
+	self._projectiles[shot.id] = {
+		id = shot.id,
+		sourceId = shot.sourceId,
+		sourceModel = shot.source,
+		position = shot.origin,
+		velocity = shot.velocity,
+		damage = shot.damage,
+		kaijuShare = shot.kaijuShare,
+		kind = VehicleContract.Attack.HelicopterBullet,
+		burst = 0,
+		heavy = false,
+		isPassing = true,
+		ownerTeam = FactoryContract.Team.Human,
+		ownerUserId = shot.pilot.UserId,
+		sourceCharacter = character,
+		targetEntityId = nil,
+		expiresAt = os.clock() + shot.life,
+	}
+	return true
+end
+
 function FactoryService:_launchProjectileAt(
 	record: VehicleRecord,
 	targetPosition: Vector3,
@@ -3484,22 +3558,7 @@ function FactoryService:_launchProjectileAt(
 			lifetime = lifetime,
 		})
 	else
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		-- The pilot sits in front of the gun.
-		params.FilterDescendantsInstances = { record.model, sourceCharacter :: any }
-		local hit = workspace:Raycast(origin, velocity * lifetime, params)
-		if record.ownerTeam == FactoryContract.Team.Human then
-			hit = self._enemyService:FirstInPath(origin, velocity * lifetime, hit) or hit
-		end
-		self._effectRemote:FireAllClients({
-			phase = "Hitscan",
-			effect = "Chain",
-			vehicleId = record.id,
-			ownerTeam = record.ownerTeam,
-			origin = origin,
-			target = if hit then hit.Position else origin + velocity * lifetime,
-		})
+		self:_showBullet(record, origin, velocity * lifetime, sourceCharacter)
 	end
 	local damage = record.unit.damage
 		* (

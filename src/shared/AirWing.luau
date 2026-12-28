@@ -172,6 +172,16 @@ function AirWing.New(mapId: string, berth: number, base: CFrame): Craft
 	}
 end
 
+-- One that somebody else has been flying up to now, on its way home from where they left it.
+function AirWing.Adopt(mapId: string, berth: number, base: CFrame, frame: CFrame): Craft
+	local craft = AirWing.New(mapId, berth, base)
+	craft.phase = "Home"
+	craft.position = frame.Position
+	craft.forward = frame.LookVector
+	craft.roll = math.atan2(frame.RightVector.Y, frame.UpVector.Y)
+	return craft
+end
+
 local function enter(craft: Craft, phase: Phase)
 	craft.phase = phase
 	craft.age = 0

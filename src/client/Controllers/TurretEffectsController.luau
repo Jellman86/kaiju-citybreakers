@@ -5,10 +5,12 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local GunShape = require(ReplicatedStorage.Shared.World.GunShape)
 local InView = require(script.Parent.Parent.InView)
 local MissileVisual = require(script.Parent.Parent.Effects.MissileVisual)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local ShellArc = require(ReplicatedStorage.Shared.ShellArc)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 local TurretDefinitions = require(ReplicatedStorage.Shared.TurretDefinitions)
@@ -155,6 +157,8 @@ local TRACER_REACH = 700
 -- A gunship's gun: a burst of thick, hot rounds, as its pilot sees them from right behind,
 -- where a single thin one is a dot against the sky.
 local CHAIN_ROUNDS = 4
+-- A jet's guns are told of round by round, and this many are drawn for each.
+local JET_ROUNDS = 2
 local CHAIN_GAP = 0.05
 local CHAIN_WIDTH = 1.15
 local CHAIN_COLOR = Color3.fromRGB(255, 206, 64)
@@ -786,7 +790,30 @@ function TurretEffectsController:_chainMuzzle(volley: VolleyEntry): Vector3
 	return tip
 end
 
+-- What this player fires from a jet is drawn at once: by the time the server's word of it is
+-- here, the jet has flown past where it was fired.
+function TurretEffectsController:ShowOwnShot(vehicleId: string, target: Vector3)
+	local ship = shipPart(vehicleId)
+	if ship then
+		self:_showHitscan({
+			effect = "Chain",
+			ownerTeam = PlayerRole.Human,
+			vehicleId = vehicleId,
+			origin = ship.Position,
+			target = target,
+			rounds = 1,
+			isOwn = true,
+		})
+	end
+end
+
 function TurretEffectsController:_showHitscan(payload: any)
+	local isOwnJet = ControlMode.IsInJet()
+		and payload.vehicleId
+			== Players.LocalPlayer:GetAttribute(VehicleContract.PlayerAttribute)
+	if isOwnJet and payload.isOwn ~= true then
+		return
+	end
 	local origin = payload.origin
 	local target = payload.target
 	local effect = payload.effect
@@ -811,7 +838,7 @@ function TurretEffectsController:_showHitscan(payload: any)
 	local chain = effect == "Chain"
 	local rounds = if not isNear then 1 elseif aim then aim.profile.Rounds else 1
 	if chain and isNear then
-		rounds = CHAIN_ROUNDS
+		rounds = if payload.rounds == 1 then JET_ROUNDS else CHAIN_ROUNDS
 	end
 	local volley: VolleyEntry = {
 		aim = aim,

@@ -22,6 +22,15 @@ local carriedTo: Vector3? = nil
 local params: RaycastParams? = nil
 local readInput: (() -> VehicleDrive.Input)? = nil
 local resetConnection: RBXScriptConnection? = nil
+-- A jet flies by rules of its own (JetFlight), which its controller knows.
+export type Flyer = {
+	Step: (dt: number) -> CFrame,
+	Frame: () -> CFrame,
+	Pace: () -> number,
+	-- The server has put it somewhere.
+	PutAt: (frame: CFrame) -> (),
+}
+local flyer: Flyer? = nil
 -- How fast it catches up with that place, which is only told twenty times a second.
 local CARRY_RATE = 14
 
@@ -32,7 +41,7 @@ end
 
 function PilotedVehicle.End()
 	model, spec, state, params, readInput = nil, nil, nil, nil, nil
-	carriedTo = nil
+	carriedTo, flyer = nil, nil
 	if resetConnection then
 		resetConnection:Disconnect()
 		resetConnection = nil
@@ -69,9 +78,26 @@ function PilotedVehicle.Begin(
 		end)
 end
 
+function PilotedVehicle.BeginFlight(vehicle: Model, own: Flyer)
+	PilotedVehicle.End()
+	model = vehicle
+	flyer = own
+	resetConnection = vehicle
+		:GetAttributeChangedSignal(VehicleDrive.ResetAttribute)
+		:Connect(function()
+			local frame = vehicle:GetAttribute(VehicleDrive.ResetAttribute)
+			if typeof(frame) == "CFrame" then
+				own.PutAt(frame)
+			end
+		end)
+end
+
 -- Moves the vehicle on by one frame, if this is the one being driven, and says
 -- where it is now.
 function PilotedVehicle.Step(vehicle: Model, dt: number): CFrame?
+	if vehicle == model and flyer then
+		return flyer.Step(dt)
+	end
 	if vehicle ~= model or not spec or not state or not params or not readInput then
 		return nil
 	end
@@ -95,6 +121,9 @@ end
 
 -- How fast it is going, as a share of its best, and the way it is moving.
 function PilotedVehicle.Pace(): number
+	if flyer then
+		return flyer.Pace()
+	end
 	if not state or not spec then
 		return 0
 	end
@@ -109,11 +138,14 @@ function PilotedVehicle.Reversing(): boolean
 end
 
 function PilotedVehicle.Airborne(): boolean
-	return state ~= nil and state.airborne
+	return flyer ~= nil or (state ~= nil and state.airborne)
 end
 
 -- For the server.
 function PilotedVehicle.Pose(): CFrame?
+	if flyer then
+		return flyer.Frame()
+	end
 	return if state then VehicleDrive.Frame(state) else nil
 end
 

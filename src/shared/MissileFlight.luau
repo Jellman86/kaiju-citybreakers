@@ -103,11 +103,12 @@ function MissileFlight.Steer(
 	goal: Vector3?,
 	dt: number,
 	turnDegrees: number?,
-	acceleration: number?
+	acceleration: number?,
+	topSpeed: number?
 ): Vector3
 	local speed = velocity.Magnitude
 	local direction = if speed > 0.001 then velocity / speed else -Vector3.zAxis
-	local top = MissileFlight.TopSpeed
+	local top = topSpeed or MissileFlight.TopSpeed
 	if goal and age >= MissileFlight.BoostSeconds then
 		local offset = goal - position
 		if offset.Magnitude > 0.5 then

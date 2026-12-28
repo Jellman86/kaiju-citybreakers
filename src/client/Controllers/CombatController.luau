@@ -374,6 +374,8 @@ function CombatController:_createReticle()
 			and not PanelState.IsOpen()
 			and not PanelState.IsDown()
 			and player:GetAttribute(PanelState.Scene) ~= true
+			-- A jet has sights of its own.
+			and not ControlMode.IsInJet()
 		gui.Enabled = isShown
 		if isShown then
 			local point = self._aimController:GetAimViewportPoint()

@@ -19,6 +19,9 @@ JetFlight.BoostSeconds = 5.5
 JetFlight.BoostRefill = 8.5
 -- The help near the ground looks this many seconds ahead.
 JetFlight.HelpSeconds = 1.35
+-- Shoved by the kaiju: once round its own length, with hardly any say in it.
+JetFlight.KnockSeconds = 1.1
+JetFlight.KnockCost = 38
 
 -- Degrees a second.
 local ROLL = 205
@@ -64,6 +67,9 @@ export type State = {
 	-- Being helped up, or turned back at the edge of the map: what the screen warns about.
 	isHelped: boolean,
 	isLeaving: boolean,
+	-- What is left of being shoved, and which way round it goes.
+	knocked: number,
+	knockSide: number,
 }
 export type World = {
 	-- The top of whatever stands in a place.
@@ -90,7 +96,15 @@ function JetFlight.Begin(frame: CFrame, speed: number): State
 		idle = 0,
 		isHelped = false,
 		isLeaving = false,
+		knocked = 0,
+		knockSide = 1,
 	}
+end
+
+function JetFlight.Knock(state: State)
+	state.knocked = JetFlight.KnockSeconds
+	state.knockSide = if state.rolling < 0 then -1 else 1
+	state.speed = math.max(JetFlight.Stall + 8, state.speed - JetFlight.KnockCost)
 end
 
 -- How well it turns at a speed, from 0 to 1.
@@ -118,6 +132,10 @@ end
 local function step(state: State, input: Input, world: World, dt: number)
 	local pitch, roll = clean(input.pitch), clean(input.roll)
 	local yaw, throttle = clean(input.yaw), clean(input.throttle)
+	state.knocked = math.max(0, state.knocked - dt)
+	if state.knocked > 0 then
+		pitch, roll, yaw = pitch * 0.25, 0, 0
+	end
 	local frame = state.frame
 	local look = frame.LookVector
 
@@ -153,6 +171,11 @@ local function step(state: State, input: Input, world: World, dt: number)
 	if state.idle > LEVELS_AFTER and math.abs(pitch) < 0.2 and not state.stalled then
 		-- Nobody is steering: it comes level, the short way.
 		rolling = math.clamp(-bank * LEVELLING, -1.4, 1.4)
+	end
+	if state.knocked > 0 then
+		-- As fast as it takes to be the right way up again at the end of it.
+		local share = state.knocked / JetFlight.KnockSeconds
+		rolling = state.knockSide * math.pi * 2 / JetFlight.KnockSeconds * share * 2
 	end
 	state.rolling = near(state.rolling, rolling, ROLL_ANSWER, dt)
 	local pulling = math.rad(if pitch > 0 then PULL else PUSH) * pitch * grip

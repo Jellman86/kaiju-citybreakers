@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local ActionPad = require(script.Parent.Parent.ActionPad)
 local Config = require(ReplicatedStorage.Shared.Config)
+local ControlMode = require(script.Parent.Parent.ControlMode)
 local Driving = require(script.Parent.Parent.Driving)
 local PilotedVehicle = require(script.Parent.Parent.PilotedVehicle)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -224,7 +225,12 @@ end
 function VehicleController:_refreshVehicle()
 	local value = player:GetAttribute(VehicleContract.PlayerAttribute)
 	local vehicleId = if type(value) == "string" then value else ""
-	if vehicleId == "" or not PlayerRole.IsHuman(player) then
+	if
+		vehicleId == ""
+		or not PlayerRole.IsHuman(player)
+		-- JetController's.
+		or ControlMode.IsInJet()
+	then
 		self:_closePad()
 		if self._vehicle then
 			PilotedVehicle.End()

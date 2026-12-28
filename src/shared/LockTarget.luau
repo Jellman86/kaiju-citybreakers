@@ -32,12 +32,16 @@ end
 -- One of a city's own aircraft (AirWing), with nobody in it.
 function LockTarget.IsJet(vehicle: Instance): boolean
 	return vehicle:GetAttribute(VEHICLE.Archetype) == VehicleContract.Archetype.Jet
+		and not LockTarget.IsCrewed(vehicle)
 end
 
 -- How fast the beam goes after one it has hold of.
 function LockTarget.BeamChase(vehicle: Instance): number
 	return if LockTarget.IsJet(vehicle)
 		then LockRules.BeamChaseJetDegrees
+		elseif
+			vehicle:GetAttribute(VEHICLE.Archetype) == VehicleContract.Archetype.Jet
+		then LockRules.BeamChasePilotDegrees
 		else LockRules.BeamChaseDegrees
 end
 

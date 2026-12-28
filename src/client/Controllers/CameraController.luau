@@ -80,7 +80,8 @@ local RIDE_FIELD_OF_VIEW = 9
 local function getCameraMetrics()
 	local mode = ControlMode.Get()
 	if mode == "Tank" then
-		return if player:GetAttribute(VehicleContract.PlayerKindAttribute) == "Gunship"
+		return if ControlMode.IsInJet()
+				or player:GetAttribute(VehicleContract.PlayerKindAttribute) == "Gunship"
 			then Config.HelicopterCamera
 			else Config.Vehicle
 	elseif mode == "Mobility" then
@@ -529,7 +530,7 @@ function CameraController:_followVehicleTurn(deltaTime: number)
 	local mode = ControlMode.Get()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local seat = humanoid and humanoid.SeatPart
+	local seat = if humanoid and not ControlMode.IsInJet() then humanoid.SeatPart else nil
 	local ridden = seat and seat:FindFirstAncestorOfClass("Model")
 	local drives = seat ~= nil and (mode == "Tank" or mode == "Mobility")
 	if seat and drives and self._seatSeen ~= seat then
@@ -611,7 +612,7 @@ function CameraController:_updateRide(deltaTime: number)
 	if own and camera.CFrame.LookVector:Dot(own) < LOOKED_ABOUT then
 		self._lookedAt = os.clock()
 	end
-	if not PilotedVehicle.Pose() then
+	if not PilotedVehicle.Pose() or ControlMode.IsInJet() then
 		self._ride = 0
 		return
 	end
@@ -704,6 +705,10 @@ function CameraController:_updateCamera()
 	local metrics = getCameraMetrics()
 	local menuIsOpen = GuiService.MenuIsOpen
 	self:_setMouseCaptured(not menuIsOpen)
+	if ControlMode.IsInJet() then
+		-- JetController has the view.
+		return
+	end
 	if not menuIsOpen then
 		local mouseDelta = UserInputService:GetMouseDelta()
 		local sensitivity = metrics.MouseCameraSensitivity

@@ -36,6 +36,8 @@ local STYLES: { [string]: Style } = table.freeze({
 	cancel = { icon = "Exit", color = C.Slate },
 	aim = { icon = "Look", color = C.Slate },
 	kick = { icon = "Jump", color = C.Purple },
+	boost = { icon = "Charge", color = C.Blue },
+	brake = { icon = "Upgrade", color = C.Slate, turn = 180 },
 	leap = { icon = "Jump", color = rgb(40, 130, 220) },
 	wriggle = { icon = "Jump", color = rgb(240, 84, 40) },
 	climbLetGo = { icon = "Exit", color = C.Slate },

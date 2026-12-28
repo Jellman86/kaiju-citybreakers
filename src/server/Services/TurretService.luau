@@ -133,6 +133,7 @@ type Missile = {
 	-- Asked every step for where the sights are now; nil once nobody is aiming.
 	follow: (() -> Vector3?)?,
 	climb: Climb?,
+	topSpeed: number?,
 }
 
 -- A missile sent straight up, to come down on its target from above.
@@ -166,6 +167,8 @@ type MissileOrder = {
 	climb: Climb?,
 	-- How fast it leaves, for one let go by something that is itself quick.
 	speed: number?,
+	-- How fast it gets, if that is not what every other does.
+	topSpeed: number?,
 }
 
 local AI_CITY_TIER = 2
@@ -1971,6 +1974,7 @@ function TurretService:LaunchMissile(order: MissileOrder): boolean
 			goal = order.goal,
 			follow = order.follow,
 			climb = order.climb,
+			topSpeed = order.topSpeed,
 		},
 	}
 	self._effectRemote:FireAllClients({
@@ -2337,7 +2341,8 @@ function TurretService:_steerMissile(
 		goal,
 		dt,
 		if climb then vertical.TurnDegreesPerSecond else nil,
-		if climb then vertical.Acceleration else nil
+		if climb then vertical.Acceleration else nil,
+		missile.topSpeed
 	)
 	return target
 end

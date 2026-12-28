@@ -16,15 +16,19 @@ RamRules.Attribute = table.freeze({
 	Wreck = "RamWreck",
 })
 
-export type Craft = { bought: boolean, flies: boolean }
+-- `hold` is for one that needs a run-up of another length than the rest.
+export type Craft = { bought: boolean, flies: boolean, hold: number? }
 -- By archetype. Tanks are too slow, and that is on purpose.
 RamRules.Craft = table.freeze({
 	Recon = table.freeze({ bought = false, flies = false }),
 	ArcadeHeli = table.freeze({ bought = false, flies = true }),
 	Helicopter = table.freeze({ bought = true, flies = true }),
+	-- It is there in under a second from where a run-up begins to count.
+	Jet = table.freeze({ bought = true, flies = true, hold = 0.35 }),
 } :: { [string]: Craft })
 
--- Studs a second. A buggy does 78, a helicopter 96 and a gunship 84 with somebody at the stick.
+-- Studs a second. A buggy does 78, a helicopter 96, a gunship 84 and a jet up to 196 with
+-- somebody at the stick.
 RamRules.LeastSpeed = 45
 -- From how far out a run-up counts, and how long it has to be held. Somebody in a gunship
 -- they paid for is given longer to turn away.
@@ -91,7 +95,7 @@ function RamRules.CraftOf(archetype: any): Craft?
 end
 
 function RamRules.HoldFor(craft: Craft): number
-	return if craft.bought then RamRules.BoughtHoldSeconds else RamRules.HoldSeconds
+	return craft.hold or (if craft.bought then RamRules.BoughtHoldSeconds else RamRules.HoldSeconds)
 end
 
 -- What `earlier` rams by the same player leave this one worth.

@@ -24,6 +24,8 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local ATTRIBUTE = VehicleContract.Attribute
 local STEP_SECONDS = 1 / 20
+-- After a commander has taken a parked one out.
+local STAND_SECONDS = 7
 local LOOK_SECONDS = 0.5
 local FLAT = Vector3.new(1, 0, 1)
 -- Roofs are looked for from this high up.
@@ -468,6 +470,62 @@ function AirbaseService:_step(dt: number, kaiju: BasePart?)
 			end
 		end
 	end
+end
+
+-- For JetService ------------------------------------------------------------------------
+
+-- Every base whose hangar stands: where it is, and whether anything flies from it.
+function AirbaseService:GetStands(): { any }
+	local stands = {}
+	for _, base in self._bases do
+		if isStanding(base.hangar) then
+			table.insert(stands, {
+				cityId = base.city.cityId,
+				mapId = self._mapId,
+				frame = base.base.frame,
+				gate = base.base.gate,
+				isOpen = base.isOpen,
+			})
+		end
+	end
+	return stands
+end
+
+-- Somebody takes one of the parked ones out. Says which place it stood in; there is another in
+-- it a little later.
+function AirbaseService:TakeStand(cityId: string): number
+	for _, base in self._bases do
+		if base.city.cityId == cityId then
+			local berth = if base.parked[1] or not base.parked[2] then 1 else 2
+			self:_clearStand(base, berth)
+			base.readyAt[berth] = math.max(base.readyAt[berth], os.clock() + STAND_SECONDS)
+			return berth
+		end
+	end
+	return 1
+end
+
+function AirbaseService:FloorAt(x: number, z: number): number
+	return self:_floor(x, z)
+end
+
+function AirbaseService:CanSee(from: Vector3, to: Vector3): boolean
+	return self:_canSee(from, to)
+end
+
+-- Where something that flies from one place to another hits the ground, a house or the sea.
+function AirbaseService:Meets(from: Vector3, to: Vector3): Vector3?
+	local params = self._params
+	if not params then
+		return nil
+	end
+	local hit = workspace:Raycast(from, to - from, params)
+	if hit then
+		return hit.Position
+	elseif self._mapId == WorldPlan.Island.id and to.Y < WorldPlan.SeaLevel then
+		return Vector3.new(to.X, WorldPlan.SeaLevel, to.Z)
+	end
+	return nil
 end
 
 -- For EnemyService ---------------------------------------------------------------------
