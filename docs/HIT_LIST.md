@@ -106,3 +106,8 @@ Added in the night to 28 December, to make rounds more fun and worth repeating:
 - [x] **G39. Cities that help one or two commanders**, and fairer numbers from rounds played on paper.
 - [x] **G40. Rumble in the controller.**
 - [x] **G41. Less work for an iPad.**
+- [x] **G42. A calmer first round.** One goal at a time, no news for the first minute, treasures once the first young have been dealt with.
+- [x] **G43. LAST STAND!** When one city is left, everything there is comes out to meet the kaiju.
+- [x] **G44. A finish worth shouting about**: LAST MINUTE!, who gave the last blow and with what, and the champion of a run.
+- [x] **G45. A computer's kaiju that two, three or four commanders can lose to.**
+- [x] **G46. News, stamps and evolutions take turns** on the screen, also on a phone.
