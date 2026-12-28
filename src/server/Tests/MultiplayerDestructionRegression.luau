@@ -152,14 +152,16 @@ function MultiplayerDestructionRegression.TryStart(
 			return count
 		end
 
-		-- What a player asks for in the lobby's chooser. Nothing is staying in the lobby.
-		local function wish(player: Player, side: LobbyContract.Side?, city: string?)
+		-- What a player asks for in the lobby's chooser. Nothing is staying in the lobby. Most of
+		-- what is looked at here goes by the cities that have commanders, and no others.
+		local function wish(player: Player, side: LobbyContract.Side?, city: string?, fill: string?)
 			testRemote:FireClient(player, {
 				command = "wish",
 				wish = if side
 					then {
 						map = mapId,
 						side = side,
+						fill = fill or "nobody",
 						kaiju = if side == "Kaiju" then mapKaiju else nil,
 						city = city,
 					}
@@ -1262,10 +1264,10 @@ function MultiplayerDestructionRegression.TryStart(
 				end
 				return arrival ~= nil and LobbyContract.IsQueued(arrival :: Player)
 			end)
-			wish(evacuee, "Kaiju")
+			wish(evacuee, "Kaiju", nil, "computer")
 			local cities = CityCoreContract.CitiesOf(mapId)
 			local favourite = cities[math.random(#cities)].cityId
-			wish(host, "Commander", favourite)
+			wish(host, "Commander", favourite, "computer")
 			expect("the teams are drawn once everybody is in", 30, function()
 				return roundService:IsDrawn()
 			end)
@@ -1307,6 +1309,26 @@ function MultiplayerDestructionRegression.TryStart(
 				return host:GetAttribute("AssignedCityId") == favourite
 			end, function()
 				return `{host:GetAttribute("AssignedCityId")}, not {favourite}`
+			end)
+			expect("and the computer holds one more, with its own guns", 3, function()
+				local cores, manned = 0, 0
+				for _, core in CollectionService:GetTagged(DestructibleContract.Tag) do
+					if core:GetAttribute(CityCoreContract.Attribute.CoreId) == nil then
+						continue
+					end
+					cores += 1
+					if core:GetAttribute(CityCoreContract.Attribute.OwnerUserId) == 0 then
+						local cityId = core:GetAttribute(CityCoreContract.Attribute.CityId)
+						for _, gun in CollectionService:GetTagged(TurretContract.Tag) do
+							manned += if gun:GetAttribute("HomeCityId") == cityId
+									and gun:GetAttribute(TurretContract.Attribute.OwnerTeam)
+										== PlayerRole.Human
+								then 1
+								else 0
+						end
+					end
+				end
+				return cores == 2 and manned >= 3
 			end)
 
 			-- Anybody may go back to the lobby without leaving the game.

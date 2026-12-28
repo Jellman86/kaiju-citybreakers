@@ -136,6 +136,8 @@ function MultiplayerDestructionRegression.TryStart(
 		local wish: LobbyContract.Choice? = {
 			map = map.id,
 			side = "Kaiju",
+			-- Only the cities that somebody commands.
+			fill = "nobody",
 			kaiju = map.kaiju[1],
 		}
 		local settings = remotes:WaitForChild("PlayerSettings") :: RemoteEvent

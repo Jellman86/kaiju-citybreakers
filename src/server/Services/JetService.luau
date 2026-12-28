@@ -353,7 +353,13 @@ function JetService:_empty(jet: Jet): Model?
 		pilot:SetAttribute(VehicleContract.PlayerKindAttribute, "")
 	end
 	local character, humanoid = humanoidOf(pilot)
-	if humanoid and humanoid.SeatPart == jet.seat then
+	local isSeated = humanoid ~= nil and humanoid.SeatPart == jet.seat
+	-- Until the weld is gone, moving them moves nothing: they hang on to what stands there.
+	local weld = jet.seat:FindFirstChild("SeatWeld")
+	if weld then
+		weld:Destroy()
+	end
+	if humanoid and isSeated then
 		humanoid.Sit = false
 	end
 	jet.seat.Disabled = true
