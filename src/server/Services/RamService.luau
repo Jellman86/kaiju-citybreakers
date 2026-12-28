@@ -14,6 +14,7 @@ local GrabTarget = require(ReplicatedStorage.Shared.GrabTarget)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local Launch = require(script.Parent.Parent.World.Launch)
+local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local RamRules = require(ReplicatedStorage.Shared.RamRules)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -173,7 +174,7 @@ function RamService:_ram(driven: Driven, humanoid: Humanoid, middle: Vector3)
 	if character then
 		Launch.Crash(
 			character,
-			RamRules.Throw(driven.track.heading, at, middle, Workspace.Gravity),
+			RamRules.Throw(driven.track.heading, at, middle, MoonRules.GravityAt(at)),
 			RamRules.LongestTumble
 		)
 	end

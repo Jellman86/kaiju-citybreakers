@@ -42,6 +42,7 @@ local MoonRules = luau.load(fs.readFile("src/shared/MoonRules.luau"), {
 		math = math,
 		table = table,
 		Vector3 = Vector3,
+		workspace = { Gravity = 123 },
 		game = {
 			GetService = function()
 				return storage
@@ -158,6 +159,18 @@ test("a leap lands where it says it will", function()
 		assert((at - to).Magnitude < 0.05, `{at} for {to}`)
 		assert(seconds > 1.8 and seconds < 4.8, `{seconds} s in the air`)
 	end
+end)
+
+test("what a device moves weighs as much as the place says", function()
+	local city = WorldPlan.CitiesOf(MOON)[1]
+	local inside, outside = city.center, city.center + Vector3.new(0, WorldPlan.DomeHeight + 50, 0)
+	assert(math.abs(MoonRules.GravityAt(inside) - MoonRules.Gravity) < 0.01, "no power, but heavy")
+	heavy[MoonRules.HeavyPrefix .. city.cityId] = true
+	assert(math.abs(MoonRules.GravityAt(inside) - MoonRules.EarthGravity) < 0.01, "light inside")
+	assert(math.abs(MoonRules.GravityAt(outside) - MoonRules.Gravity) < 0.01, "heavy outside")
+	heavy[MoonRules.HeavyPrefix .. city.cityId] = nil
+	-- Anywhere else it is whatever the map says.
+	assert(MoonRules.GravityAt(Vector3.new(0, 0, 0)) == 123)
 end)
 
 test("a long leap goes over the rooftops", function()

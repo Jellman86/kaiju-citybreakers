@@ -54,6 +54,7 @@ local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local KaijuService = require(script.Services.KaijuService)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
 local LeapRules = require(ReplicatedStorage.Shared.LeapRules)
+local Launch = require(script.World.Launch)
 local LivingWorldService = require(script.Services.LivingWorldService)
 local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
 local LobbyService = require(script.Services.LobbyService)
@@ -1098,6 +1099,8 @@ roundService:SetHooks({
 		mineService:Clear()
 		-- Only a kaiju that has won stands there with a heart held high.
 		combatService:ClearHands(winner == "Kaiju")
+		-- Whoever could still save themselves is not knocked out by the round being over.
+		Launch.CancelAll()
 		journeyService:Finished({
 			map = currentMap.name,
 			mode = GameMode.InPlay().name,
@@ -1131,6 +1134,7 @@ roundService:SetHooks({
 		grabService:Clear()
 		combatService:ClearHands()
 		climbService:Clear()
+		Launch.CancelAll()
 		tauntService:Clear()
 		-- While the kaiju still has the body it raged in.
 		rampageService:Clear()
