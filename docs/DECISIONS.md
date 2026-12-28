@@ -1340,7 +1340,7 @@ The four kaiju came closer together. Between the best and the worst, against fou
 ## 2026-12-28 — One more round
 
 - **Basis:** a second critic's read (`7.5` of 10). Nobody has played it yet: n = 0. Every number is provisional.
-- **Decision, the next round is the default (`GoOn`):** whoever played to the end and has pressed nothing by nought is in the next round on the side they had, in the way PLAY AGAIN does it. The server decides and marks it on the player, so the clock can say NEXT ROUND. If the other of two pressed SWAP SIDES, they change places. The device sends anybody who touches nothing for `85` seconds to the lobby. The server looks as well: without one request or step in a whole round, nobody is taken along.
+- **Decision, the next round is the default (`GoOn`)** *(taken back in version 38: see what the owner found playing version 37)***:** whoever played to the end and has pressed nothing by nought is in the next round on the side they had, in the way PLAY AGAIN does it. The server decides and marks it on the player, so the clock can say NEXT ROUND. If the other of two pressed SWAP SIDES, they change places. The device sends anybody who touches nothing for `85` seconds to the lobby. The server looks as well: without one request or step in a whole round, nobody is taken along.
 - **Hypothesis:** more people play a second round. To tell: the share of players in a round who are in the next one, and how many of those leave in its first minute, who did not want it.
 - **Decision, a named promise:** the server draws the surprise of the next SURPRISE ROUND while the results are up, by the usual rules (never one of the last round), and the round gets that one. It has to fit every map somebody has voted for, and is drawn again as soon as it does not. Going in and out of the line does not draw another. DOUBLE TWIST and THE BIG ONE keep their own names.
 - **Hypothesis:** a name brings more people back than `SURPRISE ROUND`. To tell: the share that goes on after a warm-up, against version 36.
@@ -1518,3 +1518,31 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, no more than two of a city's aircraft are up at a time,** whoever flies them. Whoever buys one takes the place of one of the computer's, which goes home if it was up.
 - **Decision, the nest answers planes and not people:** razorwings follow what flies at the kaiju first. At a gunship about `12` passes a minute, at a circling plane `8`, at somebody on foot `5`, in the tests. A nest that is broken pays commanders and is back after `75` seconds.
 - **Hypothesis, and how to tell:** a second place worth going to, for each side, makes rounds differ and gets played again. Measure: how often each is taken and by whom, how long a plane stays up, and whether PLAY AGAIN follows. To be written down with the first playtest.
+
+## 2026-12-28 — What the owner found playing version 37 on a PlayStation 5
+
+**Basis:** one adult, one PlayStation 5, one afternoon, commit `851df57`, everything said in their own words. **n = 1**, and the first person to play version 37. Where a person and one of our guesses disagree, the person wins. All of what follows is in version 38 and **nobody has played it yet: n = 0.**
+
+- **Reversed: the next round starts by itself** (above, "One more round", and G48). "I just finished the game and then it just took me straight into another game, which is weird." Nobody goes into a round without pressing something. PLAY AGAIN is still the first button.
+- **Reversed: somebody new is not asked for a map** (above, "Sooner to the first shot"). "When I first started, I couldn't vote on the map." The map is asked every time. How to play is still asked from the second game on.
+- **Reversed: a commander starts in a tank.** "I don't like it how you start off in a tank." A helicopter, a buggy and a tank stand in a marked row outside the hub, and each factory has a sign that can be seen across the city.
+- **Decision, the first minutes are for getting ready.** "At the start, the players should be trying to prepare the city as much as they can." The card goes through it: pick a ride, take the city's guns, build, order vehicles, fetch the airbase. It says how long there is, and that the kaiju is still small. *Hypothesis:* a commander who has built three things before the first attack plays again more often. Measure: things built before the first blow on a station, against PLAY AGAIN.
+- **Changed: how many guns.** "I can just spawn loads of turrets, because I eventually have like 1000s of points, and I can always kill the kaiju that way." The limit was `8` for each commander in each city, and the guns that fire by themselves earned full points for it, so guns paid for guns. Now it is `5` at any one time, `10` in a city for all commanders together, any of them can be taken down for part of its price, and guns left behind in another city do not count. A gun that fires by itself earns its owner `12%` of what a hit by hand does. On paper (`tools/balance/guns.luau`) that leaves an average commander with `2,300` to `3,900` points at the end instead of `5,000` to `7,500`, and a good one alone against the computer wins `90%` as before.
+- **Decision, the computer can hold a city as well** (`FillRules`). "The player should be able to select whether to fill empty spots with AI commanders, because on a map with just one player on one kaiju, the kaiju comes pretty quickly." One city more than there are commanders, on unless most vote it off, with a switch beside the last question on the PLAY pad. One more and not all four: with every city filled a round of two would last a quarter of an hour, and on paper the kaiju won `96%` of them or `9%`, depending on whose side the numbers were put. It adds a quarter of what a player's city adds to the kaiju's health, and no city is built more solidly than in a game of two. On paper (`tools/balance/fill.luau`, `300` rounds a number, good to about `3` points), kaiju's wins and length for average players:
+
+  | | Without | With the computer's city |
+  | --- | --- | --- |
+  | One against one | 71%, 4:41 | 68%, 7:08 |
+  | One against two | 75%, 6:20 | 59%, 9:33 |
+  | One against three | 80%, 7:41 | 77%, 10:11 |
+  | Lone commander, computer's kaiju | 46%, 8:20 | 33%, 10:28 |
+  | Computer's kaiju against two | 41%, 9:59 | 28%, 12:31 |
+  | Computer's kaiju against three | 51%, 12:21 | 44%, 13:50 |
+
+  Total Destruction moves the same way. Two critics had asked for a second city in one against one too. *Measure:* how often it is switched off, how long rounds take, and whether PLAY AGAIN follows.
+- **Fixed: planes that jumped back and forth.** Another player's plane was drawn from whichever message had come last, and messages do not come evenly. Every message now carries the time it was sent, and the picture is played back a moment behind (`Playback`). In Studio: no step backwards in `775` pictures of a plane. Not measured on a PlayStation.
+- **Fixed: the computer's kaiju got stuck on bridges.** It walks past them, at every size.
+- **Higher ceilings.** "Can we allow the planes and the helicopters to go a bit higher as well?" Planes reach `820` studs over the island, `640` in The Deep and `860` on The Moon, helicopters `160`. The kaiju's attacks on the air reach higher by as much, so that nobody is safe up there.
+- **The Moon looks like the Moon.** "I'm sure I could see the land map far off in the distance." They could: the cities on the horizon used the island's tower blocks. There are drums, domes, greenhouses and a rocket now, and the sky is a real valley, where Apollo 17 landed, worked out from NASA's height map, under a real Milky Way.
+- **The airbase and the nest are signposted** for both sides, with a beam, a marker and a line that says what each is worth.
+- **Open: it is slow on a PlayStation 5.** No numbers from the console itself. What costs most is being measured on a PC.

@@ -12,6 +12,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **The airbase is a place to take.** In a city with commanders its aircraft stay on the ground until somebody has stood in its ring for six seconds. That pays 250 points and brings its two guns with it. Cities that nobody commands have theirs open all along, and a kaiju still ends one by smashing the hangar.
 - **Sky nests.** Two stand in the wild on every map, away from the cities. A kaiju that stands on one for a few seconds wakes it: it is fed, and razorwings hatch there, up to three in the air at once, which fly with it and fight planes and gunships first. Nobody steers them. Commanders put a nest out by shooting its three eggs, which pays for each egg and more for the last, and it grows back after a while. The computer's kaiju goes for nests too.
 - **Up is up, or up is down.** A switch in the settings turns the stick over for flying.
+- **The computer holds a city too.** There is one city more than there are commanders, with its own guns, factory, mines and aircraft, so a game of two lasts seven minutes instead of under five. If your own city falls, you can move there. COMPUTER CITY: ON or OFF, on the last question of the PLAY pad; the most votes decide.
+- **Get your city ready.** The first minutes are for building, and the card goes through it one step after another.
+- **A row of vehicles outside the hub:** a helicopter, a buggy and a tank, free, with a sign. Factories and airbases have big signs too.
+- **Signs to the airbase and the nests** for both sides: a beam in the sky, a marker, and news when one is taken or smashed. A kaiju that smashes a hangar is paid for it.
+- **Take a gun down.** Aim at one of your own while building and get part of its price back.
+- **A moon that looks like one.** The sky over The Moon is the real valley where Apollo 17 landed, with the real Milky Way, and the cities on the horizon are moon bases.
+
+### Changed in version 38
+
+- **Five guns each, ten in a city.** It was eight each, and guns that fire by themselves earned enough for the next one. Now they earn a small part of that, so where you put them and how well you upgrade them counts.
+- **Planes and helicopters may fly higher,** and the kaiju's attacks on the air reach further up.
+- **Nobody is taken into the next round by themselves any more.** PLAY AGAIN is one press.
+- **The map is always asked,** in the first game of a visit as well.
+- **Nobody starts in a tank any more.**
+
+### Fixed in version 38
+
+- **Other players' planes no longer jump back and forth.**
+- **The computer's kaiju no longer gets stuck on bridges.**
+- **Getting out of a vehicle or a plane that is stuck in something** no longer keeps the driver there.
 
 ### Added
 

@@ -2,6 +2,14 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-28 — The first person plays version 37
+
+- **Who and how:** one adult, on a PlayStation 5, the published version 37 (commit `851df57`), a few rounds over an afternoon. **n = 1**, and it is the owner. Nothing was measured; this is what they said.
+- **Good:** the fighter jets "seemed good".
+- **Not good:** it is "pretty slow". Other planes flew "back and forward a little bit". After a game the next one began by itself. The first game did not ask for a map. Starting in a tank. The computer's kaiju got stuck on the island's bridges. In one against one the kaiju arrives "pretty quickly". Thousands of points buy so many guns that the kaiju always loses. On The Moon the island's cities stood on the horizon. The game's icon "looks a bit naff".
+- **Asked for:** time to get the city ready, signs to the factory, the airbase and the nest, higher ceilings for planes and helicopters, a computer to fill the empty places.
+- **What was done:** all of it is in version 38, in [DECISIONS.md](DECISIONS.md), except that how slow it is still has no numbers from the console.
+
 ## 2026-12-28 — Version 37 is published
 
 - **Published:** place version 37, built from commit `851df57`, 2026-12-28. Roblox's own server reports version 37 with 455 scripts, and none of the test tools. **No person has played it yet, and nobody has listened to it.**

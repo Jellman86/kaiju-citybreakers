@@ -112,7 +112,7 @@ Added in the night to 28 December, to make rounds more fun and worth repeating:
 - [x] **G45. A computer's kaiju that two, three or four commanders can lose to.**
 - [x] **G46. News, stamps and evolutions take turns** on the screen, also on a phone.
 - [x] **G47. LAST STAND with one city too**, with a red flare where the rescue sets out.
-- [x] **G48. The next round starts by itself**, and its surprise is named beforehand.
+- [ ] ~~**G48. The next round starts by itself**~~: taken back in version 38, because the first person to meet it called it weird. Its surprise is still named beforehand.
 - [x] **G49. A longest flight for the server**, to beat.
 - [x] **G50. The kaiju's own player sees it wake up.**
 - [x] **G51. Something to shoot in the first half minute.**
