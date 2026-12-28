@@ -70,6 +70,13 @@ test("the first goal is done when the card has moved on", function()
 	assert(kaiju({ step = "grow" }))
 end)
 
+test("a new commander has a whole minute of quiet, unless it matters", function()
+	assert(not commander({ step = "guns", isQuiet = true }))
+	assert(commander({ step = "guns", isQuiet = false }))
+	assert(commander({ isQuiet = true, isYoung = false }))
+	assert(commander({ isQuiet = true, kaijuToCity = OpeningRules.NearCity - 1 }))
+end)
+
 test("no card, or a detour to a wild place, does not make the first goal done", function()
 	-- Down, or waiting for a new city.
 	assert(not commander({ step = NONE }))

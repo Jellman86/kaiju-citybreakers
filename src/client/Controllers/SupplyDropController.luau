@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local Look = require(script.Parent.Parent.Look)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
@@ -440,7 +441,9 @@ function SupplyDropController:_updateMarker()
 			local distance = (crate.position - root.Position).Magnitude
 			local isWanted = if crate.isRock
 				then distance < ROCK_MARKER_REACH
-				else isHuman and record:GetAttribute(ATTRIBUTE.CityId) == cityId
+				else isHuman
+					and record:GetAttribute(ATTRIBUTE.CityId) == cityId
+					and FirstRoundStage.Shows("Supplies")
 			if isWanted and distance < bestDistance then
 				best, bestDistance = crate, distance
 			end

@@ -266,7 +266,8 @@ function LockController:Start()
 	-- As the sights are, so a place in the camera's view needs no conversion.
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 14
+	-- Under everything there is to read: the clock, the cities, the goals and the news.
+	gui.DisplayOrder = -2
 	gui.Parent = player:WaitForChild("PlayerGui")
 	self._gui = gui
 	RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 5, function()

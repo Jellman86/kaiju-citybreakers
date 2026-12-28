@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GroundRing = require(script.Parent.Parent.World.GroundRing)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local Look = require(script.Parent.Parent.Look)
@@ -122,6 +123,7 @@ function WildPlaceController:_draw(eye: Vector3)
 		and player:GetAttribute("RoundActive") == true
 		-- One thing at a time for a commander who has just arrived. It is on the map.
 		and player:GetAttribute(GuideRules.StepAttribute) ~= "factory"
+		and FirstRoundStage.Shows("Wild")
 	then
 		MarkerLayer.Show("Wild", {
 			world = place.center + Vector3.new(0, 44, 0),

@@ -26,6 +26,36 @@ local PAD_HEIGHT = 124
 local KEY = Enum.KeyCode
 type Arm = { key: Enum.KeyCode, box: Frame, label: TextLabel }
 
+-- Always from the top in this order, whichever controller spoke up first. Whatever is not
+-- here comes after them, as it is.
+local ORDER: { [string]: number } = table.freeze({
+	fire = 1,
+	aim = 2,
+	missile = 3,
+	weapon = 4,
+	jump = 5,
+	jet = 6,
+	sprint = 7,
+})
+
+-- The hints with a row of their own: all but what the drawing of the D-pad shows.
+local function rowsOf(gamepad: boolean): { ActionPad.Hint }
+	local found = {} :: { { hint: ActionPad.Hint, place: number } }
+	for index, hint in ActionPad.Hints(gamepad) do
+		if string.sub(hint.key.Name, 1, 4) ~= "DPad" then
+			table.insert(found, { hint = hint, place = ORDER[hint.id] or 100 + index })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.place < b.place
+	end)
+	local hints = {} :: { ActionPad.Hint }
+	for _, one in found do
+		table.insert(hints, one.hint)
+	end
+	return hints
+end
+
 local ControlHintsController = {}
 
 local function text(parent: Instance, size: number): TextLabel
@@ -70,6 +100,7 @@ local function buildDpad(parent: Instance): (Frame, { Arm })
 		box.Position = UDim2.fromOffset(centre.X + entry.way.X * 25, centre.Y + entry.way.Y * 25)
 		box.Size = UDim2.fromOffset(26, 26)
 		box.BorderSizePixel = 0
+		box.BackgroundColor3 = Look.Color.Yellow
 		box.Parent = frame
 		local edge = Instance.new("UIStroke")
 		edge.Color = Look.Color.Ink
@@ -177,11 +208,12 @@ function ControlHintsController.Start()
 		for _, arm in arms do
 			local label = labels[arm.key]
 			arm.label.Text = label or ""
-			arm.box.BackgroundColor3 = if label then Look.Color.Yellow else Look.Color.Slate
+			-- A direction that does nothing is not drawn.
+			arm.box.Visible = label ~= nil
 		end
 		local count = 0
-		for _, hint in ActionPad.Hints(gamepad) do
-			if labels[hint.key] and string.sub(hint.key.Name, 1, 4) ~= "DPad" then
+		for _, hint in rowsOf(gamepad) do
+			if labels[hint.key] then
 				count += 1
 				local row = rowAt(count)
 				row.cap.Set(hint.key)

@@ -306,6 +306,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Changed
 
+- **A calmer first round.** Somebody new gets one thing after another. A commander has the factory, a tank and guns, the first of the kaiju's young, then a treasure, and only after that the wild places and supply crates. In their first minute there is one goal card, one marker with a name and no line across the screen, unless the kaiju is upon them. A new kaiju learns its buttons, evolves, and then hears about treasures and small goals.
+- **Fewer errands for everybody.** The goals FIND THE KAIJU and FLY TO A ROOFTOP are gone, and nobody is sent to a treasure or a wild place while the kaiju is on its way to their city.
+- **The goal card and the lines across the screen agree.** A kaiju that can evolve is told to evolve, not to smash a town first, and nobody on the way to a treasure is called back by another line.
+- **Clearer words.** The card names the button that evolves, small goals name the two attacks that are ready, a cable says that it has your leg, and the list of controls stands in the same order on every device.
 - **A lone kaiju's first round is easier, and the next ones get harder faster.** The computer's cities go on getting better guns and a little more room for units after minute four, sooner the more you have won. Losing makes it easier again by two steps.
 - **Core Feast says what it gives:** 800 health, not 400.
 - **Smoother on iPads and phones.** Cars, birds, fish, guns, tanks and the kaiju's pack move less often while they are behind the camera or far away, and signs, buttons and meters are only written when what they say changes. On the server, guns that nobody is near stop looking about, and units share one list of what there is to shoot at. Nothing looks or plays differently.

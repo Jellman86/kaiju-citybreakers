@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local EvolveScene = require(script.Parent.Parent.Effects.EvolveScene)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local GroundRing = require(script.Parent.Parent.World.GroundRing)
 local GuideRules = require(ReplicatedStorage.Shared.GuideRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
@@ -190,7 +191,17 @@ function TreasureController:_taken(site: Site)
 	end
 end
 
-function TreasureController:_draw(site: Site, eye: Vector3)
+-- For whoever is being sent to one, however far it is; and in a first round one at a time.
+local function hasMarker(site: Site, distance: number, nearest: Site?): boolean
+	if player:GetAttribute(GuideRules.StepAttribute) == "treasure" and site == nearest then
+		return true
+	elseif FirstRoundStage.Get() == "Treasure" and site ~= nearest then
+		return false
+	end
+	return distance < MARKER_TO and FirstRoundStage.Shows("Treasure")
+end
+
+function TreasureController:_draw(site: Site, eye: Vector3, nearest: Site?)
 	local place, state = site.place, site.state
 	local distance = (place.center - eye).Magnitude
 	local isHuman = PlayerRole.IsHuman(player)
@@ -229,7 +240,7 @@ function TreasureController:_draw(site: Site, eye: Vector3)
 	end
 	if
 		distance > MARKER_FROM
-		and distance < MARKER_TO
+		and hasMarker(site, distance, nearest)
 		and PlayerRole.Get(player) ~= nil
 		and not PlayerRole.IsSpectator(player)
 		and player:GetAttribute("RoundActive") == true
@@ -290,10 +301,18 @@ function TreasureController:Start()
 					self._drawClock = 0
 				end
 				local now = os.clock()
+				local eye = camera.CFrame.Position
+				local nearest: Site?, shortest = nil, math.huge
+				for _, site in if isTime then self._sites else {} do
+					local distance = (site.place.center - eye).Magnitude
+					if site.open and distance < shortest then
+						nearest, shortest = site, distance
+					end
+				end
 				for _, site in self._sites do
 					if site.open then
 						if isTime then
-							self:_draw(site, camera.CFrame.Position)
+							self:_draw(site, eye, nearest)
 						end
 						turn(site, now)
 					end

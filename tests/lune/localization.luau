@@ -745,8 +745,11 @@ test("every word of the rampage chain and every challenge is covered", function(
 	local RampageRules, ChallengeRules = shared("RampageRules"), shared("ChallengeRules")
 	local uncovered = {}
 	local asked = { "NICE ONE!", "TOO SLOW!", "Never mind. Another one is on its way." }
-	table.insert(asked, "+8 energy, and both big attacks are ready!")
-	table.insert(asked, "That healed you, and both big attacks are ready!")
+	for _, kind in KaijuRoster.Order do
+		local both = `{kind.specialLabel} and {kind.powerLabel} are ready!`
+		table.insert(asked, `+8 energy! {both}`)
+		table.insert(asked, `That healed you! {both}`)
+	end
 	for _, word in RampageRules.Words do
 		table.insert(asked, word)
 	end

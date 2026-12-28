@@ -142,9 +142,10 @@ function AbilityBarController:_refresh()
 		end
 		local waiting = ability.wait > 0
 		local idle = waiting or ability.problem ~= nil
+		-- With nothing to grab it is only grey. Its name says more than NONE NEAR would.
 		slot.name.Text = if waiting
 			then string.format("%.1f", ability.wait)
-			elseif ability.problem then ability.problem
+			elseif ability.problem and ability.id ~= "car" then ability.problem
 			else string.upper(ability.label)
 		if ability.icon then
 			-- HELICOPTER is the longest of what a hand can take.

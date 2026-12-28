@@ -321,10 +321,12 @@ local function buildChallenge(gui: ScreenGui): Drawn
 			Sfx.Play("Click")
 			return
 		end
+		local kind = KaijuRoster.Of(player.Character)
+		local special, power = string.upper(kind.specialLabel), string.upper(kind.powerLabel)
 		title.Text = "NICE ONE!"
 		detail.Text = if result == "Energy"
-			then `+{numberOn(CHALLENGE.Paid)} energy, and both big attacks are ready!`
-			else "That healed you, and both big attacks are ready!"
+			then `+{numberOn(CHALLENGE.Paid)} energy! {special} and {power} are ready!`
+			else `That healed you! {special} and {power} are ready!`
 		Look.SetIcon(icon, "Trophy")
 		Look.Pop(icon, 2.6, 0.5)
 		Sfx.Play("Evolve", nil, 0.5)

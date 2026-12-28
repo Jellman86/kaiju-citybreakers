@@ -497,7 +497,7 @@ function BroodContract.Problem(energy: number, alive: number, leads: boolean?): 
 	if alive > most - call then
 		return "PACK FULL"
 	elseif energy < BroodContract.Cost then
-		return `NEED {BroodContract.Cost - energy}`
+		return `{BroodContract.Cost - energy} ENERGY`
 	end
 	return nil
 end

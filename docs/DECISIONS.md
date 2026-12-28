@@ -1119,6 +1119,16 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Hypothesis:** the kaiju feels heavier when it has grown. Measure: ask testers which of two smashes was the bigger kaiju's. No better than a guess: the exponent in `PitchOf` goes from `-1.6` to `-2.2`.
 - **Hypothesis:** the music does not hide what players need to hear. Measure: ask commanders what warned them of the kaiju. If alarms and footsteps are not among it, music goes down by `3` dB.
 
+## 2026-12-28 — A first round shows one thing after another
+
+- **Basis:** a review of the screens by somebody new to them, which counted five orders in the first twenty seconds and then only errands until the kaiju came. No playtest yet. Every number is provisional and stands in `FirstRound`.
+- **Decision, who is new.** Whoever has not been to the end of a round on this server (`HasPlayedRound`) and has not switched the card off. Everybody else keeps the order they had.
+- **Decision, a commander.** Factory, tank and guns, the first young, a treasure, then the wild places and supply crates. The treasure comes `8` seconds or more after the young arrived, once none are left; at `78` seconds with three guns if no young come ahead, as with a person for a kaiju; and at `110` seconds whatever is unfinished. The rest follows when a treasure has gone, or after `100` seconds, `150` for whoever is within `500` studs of one.
+- **Decision, the quiet minute.** For `60` seconds one card, one marker with a name and no line across the screen. The kaiju close to the city, or evolved, ends it.
+- **Decision, a kaiju.** Its buttons until the first evolution, then a treasure, then the rest. Small goals start `25` seconds after that evolution.
+- **Decision, for everybody.** The goals to send a scout and to fly to a roof are gone. With the kaiju within `1,250` studs of the core (`900` while it is young) the card sends nobody to a treasure or a wild place, unless a treasure is within `300`.
+- **Checked:** Lune tests of the order, second by second. Not yet seen in Studio.
+- **Hypothesis:** new players do more of what the card says when it says less. Measure: of new commanders, how many have the factory by `0:50`, three guns by `1:30` and go for a treasure in their first round, and whether they come back for a second. If fewer than half go for the treasure, look at the way there before the timing. If anybody asks "what now?" in the first minute, it is too quiet: bring `QuietSeconds` down to `40`.
 ## 2026-12-28 — The night's work, played on paper
 
 - **Basis:** `tools/balance/`, not people. **n = 0 people.** 400 to 700 rounds on paper for each line, so three points either way are chance. It now knows rams, mines, the jackpot, the heart, falling towers, climbing, taunts, treasures, goals, half food while resting, the long sprint and all twists but LOW GRAVITY.

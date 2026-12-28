@@ -13,6 +13,7 @@ local CoreShield = require(ReplicatedStorage.Shared.CoreShield)
 local EconomyContract = require(ReplicatedStorage.Shared.EconomyContract)
 local FactoryContract = require(ReplicatedStorage.Shared.FactoryContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local FirstRoundStage = require(script.Parent.Parent.FirstRoundStage)
 local MarkerLayer = require(script.Parent.Parent.MarkerLayer)
 local TurretContract = require(ReplicatedStorage.Shared.TurretContract)
 
@@ -318,8 +319,10 @@ function CaptureMarkerController:_refresh()
 		end
 	end
 	local labelled = 0
+	-- Somebody new has a factory to take first, and the card marks that.
+	local most = if FirstRoundStage.Shows("Sites") then LABELS else 0
 	for _, site in sites do
-		if labelled < LABELS and site.distance > LABEL_FROM then
+		if labelled < most and site.distance > LABEL_FROM then
 			labelled += 1
 			MarkerLayer.Show(`Site{labelled}`, {
 				world = site.centre + Vector3.new(0, 26, 0),

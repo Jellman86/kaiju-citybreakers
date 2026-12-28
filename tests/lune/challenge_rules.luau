@@ -204,6 +204,9 @@ test("it has learnt once it has used all three attacks, or evolved, or had time"
 	assert(not ChallengeRules.HasLearnt(TUNING, 0, two, 60))
 	assert(ChallengeRules.HasLearnt(TUNING, 0, two, TUNING.LearntAnywaySeconds))
 	assert(not ChallengeRules.HasLearnt(TUNING, 0, {}, 500))
+	-- In a first round there is one card until it has evolved.
+	assert(not ChallengeRules.HasLearnt(TUNING, 0, all, 500, true))
+	assert(ChallengeRules.HasLearnt(TUNING, 1, all, 60, true))
 end)
 
 test("one under way is taken back only when a core is about to fall", function()

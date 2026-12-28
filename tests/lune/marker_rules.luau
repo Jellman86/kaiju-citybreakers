@@ -307,6 +307,12 @@ test("whatever moves where, nothing that is drawn covers anything else", functio
 	assert(goalSeen == frames, `the goal was missing in {frames - goalSeen} of {frames}`)
 end)
 
+test("in the first minute of a new commander only the goal has a name", function()
+	assert(MarkerRules.IsFull("Goal", "Goal", false, true))
+	assert(not MarkerRules.IsFull("Kaiju", "Goal", false, true))
+	assert(MarkerRules.IsFull("Kaiju", "Goal", false, false))
+end)
+
 print(`MARKER RULES: {passed} passed, {failed} failed`)
 if failed > 0 then
 	process.exit(1)

@@ -339,7 +339,8 @@ end
 -- How the run goes for this player, and what comes after this round.
 local function runWords(run: RunRules.View): (string, string)
 	local won, played = RunRules.Tally(run.marks)
-	local soFar = if played == 0
+	-- One win of one says nothing yet.
+	local soFar = if played < 2
 		then ""
 		elseif run.isDone then `RUN DONE: {won} OF {played} WON`
 		elseif won == 1 then `1 WIN OF {played}`
@@ -906,7 +907,7 @@ function ResultsCard.New(parent: ScreenGui, ways: Ways): ResultsCard
 		if snapshot.notice then
 			table.insert(said, LocaleFit.Say(snapshot.notice))
 		end
-		reason.Text = table.concat(said, "  ")
+		reason.Text = table.concat(said, " ")
 		close.Text = howClose(snapshot)
 		close.Visible = close.Text ~= ""
 		stampText.Text = if card then card.title else ""
