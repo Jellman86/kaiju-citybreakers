@@ -5,6 +5,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(script.Parent.Config)
+local CoverContract = require(script.Parent.CoverContract)
 local DestructibleContract = require(script.Parent.DestructibleContract)
 local EconomyContract = require(script.Parent.EconomyContract)
 local KaijuLocator = require(script.Parent.KaijuLocator)
@@ -38,6 +39,7 @@ local function isOnSomething(instance: Instance): boolean
 		current = current:FindFirstAncestorOfClass("Model")
 	end
 	return CollectionService:HasTag(instance, ModularDestructibleContract.ChunkTag)
+		or CollectionService:HasTag(instance, CoverContract.Tag)
 end
 
 -- Returns why it cannot go there, or nil when it can.

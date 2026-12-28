@@ -23,14 +23,15 @@ It answers one question the other maps do not: what does a kaiju do where nothin
 | City | Between the streets and the glass | Landmark in the middle |
 | --- | --- | --- |
 | Moon Gardens | Beds in rings under warm lamps, orchards, rows of crops, ponds, on grass | Sky Garden: planted plates round a stem |
-| Deep Dig | A stepped hill with ramps, ore heaps between walls, a conveyor, silos, rails, amber work lights, on rust-red earth | Head Frame: the winding wheel over a shaft |
+| Deep Dig | Two open-cast workings: stepped banks round a pit with a haul road up them and a digger inside, open towards the street, with a spoil bank behind; ore heaps between walls, a conveyor, silos, rails, amber work lights, on rust-red earth | Head Frame: the winding wheel over a shaft |
 | Rocket Port | Landing pads with ringed lights and blast walls, fuel tanks, pipes, a crawler on its track, cargo, on concrete | Starship beside its tower |
 | Echo Station | Dishes of several sizes that all look at the blue planet, mirrors, cables, cabins, on frost | Great Dish |
 
 Every city also has a walk along the wall, with lamps, benches and planters.
 
 - **What stands where** is worked out in `src/shared/World/MoonGrounds.luau` from the city's own seed. Each city's recipe (what, how many, how big, which colours) is one entry in the `RECIPES` table there. A plot goes only where there is room beside the streets, blocks, guns, factory, power station, airbase, spawns and roads out; `tests/lune/moon_grounds.luau` checks it.
-- **It is drawn on each player's device** (`src/client/World/MoonGroundsScene.luau`), near the camera only: at most 350 parts and 12 lights to a city, none with shadows, and nothing that runs every frame. Both limits are provisional. The kaiju treads it flat; shots and computer-driven tanks go through it.
+- **It is drawn on each player's device** (`src/client/World/MoonGroundsScene.luau`), near the camera only: at most 350 parts and 12 lights to a city, none with shadows, and nothing that runs every frame. Both limits are provisional. The kaiju treads it flat.
+- **What is solid is on the server too** (`src/server/Services/MoonCoverService.luau`): the banks, silos, tanks, walls, cargo, and the foot and mast of the big dishes, as plain parts nobody sees, at most 100 to a city. They are in the same group as the walls of small houses, so people, vehicles, shots, beams, rocks and sight stop at them and a kaiju does not. When it treads on one the server takes it away for everybody, until the next round. No gun or mine can stand on one. The face of a dish is not solid, because a helicopter would get caught under it. Computer-driven tanks keep to the roads and do not feel for it. `tests/lune/moon_cover.luau` drives every kind of vehicle at every one of them.
 - **The landmark is a real building** in the place of the tallest round one near the middle, so it can be smashed.
 
 ## Perigon

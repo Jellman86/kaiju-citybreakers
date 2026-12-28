@@ -13,6 +13,7 @@ local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local BlowRules = require(ReplicatedStorage.Shared.BlowRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CoverContract = require(ReplicatedStorage.Shared.CoverContract)
 local CrumpleVisual = require(script.Parent.Parent.Effects.CrumpleVisual)
 local DustPool = require(script.Parent.Parent.Effects.DustPool)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -53,6 +54,8 @@ type Prop = {
 	shovedAt: number?,
 	-- Carried off by the sea, and so not where it was built.
 	washed: boolean?,
+	-- What the server calls it, if it is the server that says when it falls (CoverContract).
+	cover: string?,
 }
 
 type Chunk = {
@@ -128,7 +131,7 @@ local FOREST_CELL = 104
 local BUILD_BUDGET = 0.0018
 local MAXIMUM_CARS = 26
 -- For a kaiju of the size that Config measures by.
-local CRUSH_RADIUS = 19
+local CRUSH_RADIUS = CoverContract.Tread
 -- How fast a kaiju's body moves up or down when it is over the street, not on it.
 local OVERHEAD_SPEED = 20
 local PANIC_RADIUS = 170
@@ -1752,7 +1755,7 @@ function CityDecorController:_crushStep()
 					< chunk.reach + 60
 			then
 				for _, prop in chunk.props do
-					if not prop.crushed then
+					if not prop.crushed and not prop.cover then
 						local offset = (prop.position - position) * Vector3.new(1, 0, 1)
 						if offset.Magnitude >= (prop.reach or crush) then
 							continue
@@ -2400,6 +2403,33 @@ function CityDecorController:VisitTrees(
 	end
 end
 
+-- Put away, to be built again as good as new.
+function CityDecorController:_rebuild(chunk: Chunk)
+	if chunk.model then
+		chunk.model:Destroy()
+		chunk.model = nil
+		table.clear(chunk.props)
+		self._active[chunk] = nil
+	end
+end
+
+-- The server has taken something solid away, or put it back.
+function CityDecorController:_coverChanged(id: string, isDown: boolean)
+	for chunk in self._active do
+		for _, prop in chunk.props do
+			if prop.cover ~= id then
+				continue
+			elseif isDown and not prop.crushed then
+				local kaiju = KaijuLocator.Character()
+				crushProp(prop, if kaiju then kaiju:GetPivot().Position else prop.position)
+			elseif prop.crushed and not isDown then
+				self:_rebuild(chunk)
+			end
+			return
+		end
+	end
+end
+
 function CityDecorController:ResetProps()
 	DeepScene.Reset()
 	table.clear(washes)
@@ -2414,11 +2444,8 @@ function CityDecorController:ResetProps()
 				break
 			end
 		end
-		if damaged and chunk.model then
-			chunk.model:Destroy()
-			chunk.model = nil
-			table.clear(chunk.props)
-			self._active[chunk] = nil
+		if damaged then
+			self:_rebuild(chunk)
 		end
 	end
 	for _, car in self._cars do
@@ -2517,12 +2544,30 @@ end
 -- Worked out when somebody first comes to the moon, a little in every frame. The chunks are
 -- the moon's, so they wait there for the next round.
 function CityDecorController:_moonGrounds()
+	local covers = workspace:WaitForChild(CoverContract.Folder, 20)
+	if covers then
+		table.insert(
+			self._connections,
+			covers.AttributeChanged:Connect(function(id)
+				self:_coverChanged(id, covers:GetAttribute(id) == true)
+			end)
+		)
+	end
 	local startedAt = os.clock()
 	MoonGroundsScene.Plan({
 		addChunk = function(center, reach, range, build)
 			self:_addChunk(center, reach, range, build)
 		end,
 		addProp = addPropWithin,
+		addCover = function(chunk, kind, position, parts, id)
+			addProp(chunk, kind, position, parts)
+			local prop = chunk.props[#chunk.props]
+			prop.cover = id
+			prop.crushed = #parts == 0
+		end,
+		isDown = function(id)
+			return covers ~= nil and covers:GetAttribute(id) == true
+		end,
 	}, function()
 		if os.clock() - startedAt > 0.003 then
 			task.wait()

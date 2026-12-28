@@ -26,7 +26,7 @@ export type Piece = {
 	glow: Color3?,
 	clear: number?,
 	shine: number?,
-	-- Whether people on foot and in vehicles run into it. A kaiju never does.
+	-- Whether it stops people, vehicles, shots and sight (CoversOf). A kaiju never.
 	solid: boolean?,
 	light: { range: number, brightness: number }?,
 }
@@ -37,7 +37,12 @@ export type Thing = {
 	at: Vector3,
 	reach: number?,
 	pieces: { Piece },
+	-- What the server knows it by, if any of it is solid.
+	id: string?,
 }
+-- The solid pieces of one thing as plain parts, and what a kaiju has to do to be rid of them.
+export type Solid = { shape: "Block" | "Cylinder" | "Ball" | "Wedge", size: Vector3, frame: CFrame }
+export type Cover = { id: string, at: Vector3, reach: number?, top: number, solids: { Solid } }
 -- What is drawn and put away together.
 export type Group = {
 	what: string,
@@ -149,13 +154,12 @@ local RECIPES: { [string]: Recipe } = {
 			trees = {},
 		},
 		plots = {
-			{ what = "Terraces", count = 2, radius = 58, least = 36 },
+			{ what = "Quarry", count = 2, radius = 58, least = 46 },
 			{ what = "Rails", count = 1, radius = 10, least = 10, long = 130, shortest = 70 },
 			{ what = "Conveyor", count = 2, radius = 13, least = 13, long = 104, shortest = 64 },
 			{ what = "OreBays", count = 3, radius = 30, least = 20 },
 			{ what = "Silos", count = 2, radius = 24, least = 16 },
-			{ what = "Digger", count = 2, radius = 20, least = 18 },
-			{ what = "WorkLight", count = 6, radius = 9, least = 7, small = true },
+			{ what = "WorkLight", count = 4, radius = 9, least = 7, small = true },
 		},
 	},
 	-- An apron of concrete with everything that flies parked on it.
@@ -700,56 +704,137 @@ function BUILDERS.FlowerBed(site: Site)
 	)
 end
 
-local EARTHS = {
-	rgb(164, 108, 74),
-	rgb(132, 78, 58),
-	rgb(184, 142, 104),
-	rgb(104, 88, 86),
-	rgb(152, 94, 66),
-}
-local HAUL_ROAD = rgb(204, 178, 146)
 local AMBER = rgb(255, 128, 52)
 MoonGrounds.Amber = AMBER
 
--- A hill cut in steps with ramps wound round it: an open-cast mine, the other way up.
-function BUILDERS.Terraces(site: Site)
-	local radius, steps, rise = site.radius, 5, 5.6
+-- An open-cast working: a horseshoe of banks that look in on the pit floor, open towards the
+-- streets, with what was dug out thrown up in a slope behind. All of it is in shares of the
+-- radius of the plot.
+local QUARRY = {
+	-- How much of the way round there are banks, and in how many lengths.
+	arc = math.rad(256),
+	lengths = 7,
+	-- Where each bank begins, and the top of the last one ends.
+	banks = { 0.34, 0.48, 0.62, 0.72 },
+	-- How far out the slope behind comes down.
+	foot = 0.93,
+	-- From one bank up to the next, and how wide the road up them is.
+	rise = 0.085,
+	road = 0.14,
+	-- How far any length of it stands in or out of line.
+	rough = 0.028,
+	earths = { rgb(98, 66, 54), rgb(130, 84, 62), rgb(160, 110, 80) },
+	spoil = rgb(120, 82, 64),
+	track = rgb(172, 134, 102),
+	rut = rgb(74, 50, 42),
+	rock = rgb(150, 106, 82),
+}
+
+function BUILDERS.Quarry(site: Site)
+	local radius, dice = site.radius, site.dice
+	local lengths = QUARRY.lengths
+	local levels = #QUARRY.banks - 1
+	local half = QUARRY.arc / lengths / 2
+	local rise, road = radius * QUARRY.rise, radius * QUARRY.road
 	local hill = thingAt(site, "Bed", site.frame, radius * 0.75)
-	for step = 0, steps - 1 do
-		local bench = drum(
-			hill,
-			site.frame,
-			radius * (0.94 - step * 0.165),
-			-1,
-			rise * (step + 1),
-			EARTHS[(step + site.number) % #EARTHS + 1],
-			"Slate"
-		)
-		bench.solid = true
-	end
-	-- One ramp up to every step, each a little further round than the last.
-	local turn = 0
-	for step = 0, steps - 1 do
-		local edge = radius * (if step == 0 then 0.99 else 0.94 - (step - 1) * 0.165)
-		local long, wide = math.min(radius * 0.5, edge * 0.9), radius * 0.17
-		local out = math.sqrt(edge * edge - long * long / 4) - wide / 2 - 0.3
-		local half = math.atan2(long / 2, out)
-		turn += half
-		local ramp = add(
+	for index = 1, lengths do
+		local turn = (index - (lengths + 1) / 2) * half * 2
+		-- Its LookVector is the way out from the middle of the pit.
+		local spot = site.frame
+			* CFrame.Angles(0, turn, 0)
+			* CFrame.new(0, 0, -radius * dice:NextNumber(-QUARRY.rough, QUARRY.rough))
+		local shade = dice:NextNumber(0, 0.16)
+		-- One bank, or the pit floor (0), as high as `level`.
+		local function bank(which: number, level: number)
+			local outer = radius * QUARRY.banks[which + 1]
+			local deep = if which == 0 then road else outer - radius * QUARRY.banks[which]
+			local top = rise * level + dice:NextNumber(0, 0.12)
+			block(
+				hill,
+				Vector3.new(outer * math.tan(half) * 2.06, top + 1, deep),
+				spot * CFrame.new(0, (top - 1) / 2, -outer + deep / 2),
+				QUARRY.earths[level]:Lerp(DARK, shade),
+				"Slate"
+			).solid =
+				true
+		end
+		-- The road goes up along one length and lies level along the next: there the bank it
+		-- ran on is as high as the one above, and it can go on.
+		for which = 0, levels - 1 do
+			local isLanding = index == (which + 1) * 2
+			if which > 0 or isLanding then
+				bank(which, which + (if isLanding then 1 else 0))
+			end
+			if index == which * 2 + 1 then
+				local outer = radius * QUARRY.banks[which + 1]
+				add(
+					hill,
+					"Wedge",
+					Vector3.new(road, rise, outer * math.tan(half) * 2.02),
+					spot
+						* CFrame.new(0, rise * (which + 0.5) - 0.02, -outer + road / 2)
+						* CFrame.Angles(0, -math.pi / 2, 0),
+					QUARRY.track,
+					"Pebble"
+				).solid =
+					true
+			end
+		end
+		bank(levels, levels)
+		local crest, foot = radius * QUARRY.banks[levels + 1], radius * QUARRY.foot
+		add(
 			hill,
 			"Wedge",
-			Vector3.new(wide, rise, long),
-			site.frame * CFrame.Angles(0, -turn, 0) * CFrame.new(out, rise * (step + 0.5), 0),
-			HAUL_ROAD,
-			"Sand"
-		)
-		ramp.solid = true
-		turn += half + 0.15
+			Vector3.new(foot * math.tan(half) * 2.04, rise * levels, foot - crest),
+			spot * CFrame.new(0, rise * levels / 2, -(crest + foot) / 2),
+			QUARRY.spoil:Lerp(DARK, shade),
+			"Ground"
+		).solid =
+			true
 	end
-	local top = site.frame * CFrame.new(0, rise * steps, 0)
-	local beacon = thingAt(site, "Lamp", top)
-	drum(beacon, top, 0.6, 0, 13, DARK, "Metal")
-	drum(beacon, top, 1.3, 13, 15.4, AMBER, "Neon").light = { range = 46, brightness = 1.2 }
+	local mast = site.frame * CFrame.new(0, rise * levels, -radius * 0.67)
+	drum(hill, mast, 0.5, 0, 12, DARK, "Metal")
+	block(
+		hill,
+		Vector3.new(5, 1.6, 1.6),
+		mast * CFrame.new(0, 12, 0),
+		site.recipe.walk.lamp,
+		"Neon"
+	).light =
+		{ range = 44, brightness = 0.8 }
+
+	-- Loose rock where the banks break off, and one heap by the digger.
+	for _, heap in
+		{
+			{ -QUARRY.arc / 2 - 0.14, 0.72, 0.95 },
+			{ QUARRY.arc / 2 + 0.2, 0.5, 1.1 },
+			{ 0.75, 0.2, 0.55 },
+		}
+	do
+		local at = site.frame
+			* CFrame.Angles(0, heap[1], 0)
+			* CFrame.new(0, -1, -radius * heap[2])
+			* CFrame.Angles(0, dice:NextNumber(0, math.pi), 0)
+		mesh(thingAt(site, "Bed", at), "RockPile", at, heap[3] * radius / 58, nil, QUARRY.rock)
+	end
+	local lamps = rgb(255, 196, 140)
+	local digger = site.frame * CFrame.new(-radius * 0.07, 0, radius * 0.14)
+	mesh(thingAt(site, "Machine", digger, 30), "Excavator", digger, 0.9, lamps)
+	if site.number == 1 then
+		local truck = site.frame * CFrame.new(-radius * 0.05, 0, radius * 0.7)
+		mesh(thingAt(site, "Machine", truck, 30), "HaulTruck", truck, 0.85, lamps)
+	end
+	-- Ruts from the street to the foot of the road.
+	local ruts = thingAt(site, "Fixed", site.frame)
+	for side = -1, 1, 2 do
+		block(
+			ruts,
+			Vector3.new(2.2, 0.4, radius * 0.72),
+			site.frame * CFrame.new(radius * 0.2 + side * 2.9, 0, radius * 0.53),
+			QUARRY.rut,
+			"Ground"
+		)
+	end
 end
 
 local ORES = { rgb(120, 214, 176), rgb(240, 150, 100), rgb(150, 176, 232), rgb(236, 208, 132) }
@@ -870,11 +955,6 @@ function BUILDERS.Silos(site: Site)
 	end
 	local yard = thingAt(site, "Fixed", site.frame)
 	drum(yard, site.frame, radius, -0.8, 0.5, rgb(140, 132, 128), "Concrete")
-end
-
-function BUILDERS.Digger(site: Site)
-	local name = if site.number % 2 == 1 then "Excavator" else "HaulTruck"
-	mesh(thingAt(site, "Machine", site.frame, 30), name, site.frame, 1.05, rgb(255, 196, 140))
 end
 
 -- A short line with ore carts standing on it.
@@ -1245,7 +1325,9 @@ function BUILDERS.BigDish(site: Site)
 	local high = bowl * 1.12
 	drum(tower, ground, radius * 0.24, 0, high * 0.42, DISH_WHITE, "SmoothPlastic").solid = true
 	drum(tower, ground, radius * 0.3, high * 0.42, high * 0.48, rgb(206, 74, 62), "Metal")
-	drum(tower, ground, radius * 0.13, high * 0.48, high, STEEL, "Metal")
+	-- The dish itself is not solid: a helicopter that climbs over what is in its way would
+	-- come up against the underside of it.
+	drum(tower, ground, radius * 0.13, high * 0.48, high, STEEL, "Metal").solid = true
 	local seat = lookUp(ground.Position + Vector3.new(0, high, 0))
 	block(
 		tower,
@@ -1987,8 +2069,64 @@ function MoonGrounds.Of(city: WorldPlan.CityPlan, breathe: (() -> ())?): { Group
 			end
 		end
 	end
+	local count = 0
+	for _, group in output do
+		for _, thing in group.things do
+			for _, piece in thing.pieces do
+				if piece.solid then
+					count += 1
+					thing.id = `{city.cityId}_{count}`
+					break
+				end
+			end
+		end
+	end
 	layouts[city.cityId] = output
 	return output
+end
+
+-- As big as the containers of PropKit, which stand on their foot.
+local CARGO = Vector3.new(8, 8.06, 20.12)
+
+-- Everything solid in one city.
+function MoonGrounds.CoversOf(city: WorldPlan.CityPlan, breathe: (() -> ())?): { Cover }
+	local covers = {} :: { Cover }
+	for _, group in MoonGrounds.Of(city, breathe) do
+		for _, thing in group.things do
+			if not thing.id then
+				continue
+			end
+			local cover: Cover = {
+				id = thing.id,
+				at = thing.at,
+				reach = thing.reach,
+				top = -math.huge,
+				solids = {},
+			}
+			for _, piece in thing.pieces do
+				if not piece.solid then
+					continue
+				end
+				local solid: Solid = if piece.shape == "Cargo"
+					then {
+						shape = "Block",
+						size = CARGO * piece.size.X,
+						frame = piece.frame * CFrame.new(0, CARGO.Y * piece.size.X / 2, 0),
+					}
+					else { shape = piece.shape :: any, size = piece.size, frame = piece.frame }
+				table.insert(cover.solids, solid)
+				local size, frame = solid.size, solid.frame
+				local high = if solid.shape == "Ball"
+					then size.Y
+					else math.abs(frame.XVector.Y) * size.X
+						+ math.abs(frame.YVector.Y) * size.Y
+						+ math.abs(frame.ZVector.Y) * size.Z
+				cover.top = math.max(cover.top, frame.Y + high / 2)
+			end
+			table.insert(covers, cover)
+		end
+	end
+	return covers
 end
 
 return table.freeze(MoonGrounds)
