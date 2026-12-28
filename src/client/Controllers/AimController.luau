@@ -106,6 +106,20 @@ local youngParams = RaycastParams.new()
 youngParams.CollisionGroup = DestructibleContract.AttackQueryCollisionGroup
 youngParams.FilterType = Enum.RaycastFilterType.Include
 
+local youngSeen = {} :: { Instance }
+
+local function isSameList(one: { Instance }, other: { Instance }): boolean
+	if #one ~= #other then
+		return false
+	end
+	for index, thing in one do
+		if other[index] ~= thing then
+			return false
+		end
+	end
+	return true
+end
+
 -- Where a commander's sights rest on one of the kaiju's young, if nothing is in front of
 -- it. Without this the shot would go to whatever is behind it, and pass it by.
 local function youngUnder(ray: Ray, behind: RaycastResult?): Vector3?
@@ -116,7 +130,10 @@ local function youngUnder(ray: Ray, behind: RaycastResult?): Vector3?
 	if #young == 0 then
 		return nil
 	end
-	youngParams.FilterDescendantsInstances = young
+	if not isSameList(young, youngSeen) then
+		youngSeen = young
+		youngParams.FilterDescendantsInstances = young
+	end
 	local hit =
 		Workspace:Raycast(ray.Origin, ray.Direction.Unit * Config.Combat.AimQueryRange, youngParams)
 	return if hit and (not behind or hit.Distance < behind.Distance) then hit.Position else nil
@@ -126,11 +143,7 @@ local seenThrough = {} :: { Instance }
 
 -- The list is nearly always the one it was the frame before.
 local function seeThrough(things: { Instance })
-	local isSame = #things == #seenThrough
-	for index, thing in things do
-		isSame = isSame and seenThrough[index] == thing
-	end
-	if not isSame then
+	if not isSameList(things, seenThrough) then
 		seenThrough = things
 		aimParams.FilterDescendantsInstances = things
 	end
