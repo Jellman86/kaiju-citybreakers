@@ -10,6 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local StudioTestService: any = nil
 if RunService:IsStudio() then
@@ -17,6 +18,7 @@ if RunService:IsStudio() then
 end
 
 local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
+local CityHelp = require(ReplicatedStorage.Shared.CityHelp)
 local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -599,6 +601,9 @@ function MultiplayerDestructionRegression.TryStart(
 			end, function()
 				return `health {gunHealth()}`
 			end)
+			-- A lone commander's city has crews that would put it up again by themselves the
+			-- moment the kaiju is gone (CityHelp). Not while it is looked at what a wreck does.
+			ServerStorage:SetAttribute(CityHelp.Try.Help, 0)
 			task.wait(EconomyContract.TurretRepair.CalmSeconds + 1)
 			expect("nobody can rebuild it under the kaiju's nose", 0, function()
 				return gun:GetAttribute(TurretContract.Attribute.CanRebuild) ~= true
@@ -651,10 +656,13 @@ function MultiplayerDestructionRegression.TryStart(
 
 			expect("with the kaiju gone the wreck can be rebuilt", 5, function()
 				return gun:GetAttribute(TurretContract.Attribute.CanRebuild) == true
+			end, function()
+				return `health {gunHealth()}, {if gun.Parent then "there" else "gone"}`
 			end)
 			expect("and it clears away when nobody does", 32, function()
 				return gun.Parent == nil
 			end)
+			ServerStorage:SetAttribute(CityHelp.Try.Help, nil)
 
 			-- A shot that lands on a weak spot is worth more than one that does not.
 			local weakSpot: BasePart? = nil
