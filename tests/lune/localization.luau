@@ -733,6 +733,8 @@ test("every step the guide can give is covered, whatever the state of the game",
 			isAway = pick(true, false),
 			wayOut = pick(nil, somewhere),
 			lairName = pick(nil, "Storm Peak", "The Old Quarry", "The Rift"),
+			outpost = pick(nil, somewhere),
+			outpostDistance = pick(20, 200, 900),
 		}))
 	end
 	report(uncovered)

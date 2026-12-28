@@ -199,6 +199,16 @@ local function stampRoads(plan: WorldPlan.Plan): (buffer, buffer, buffer)
 			end)
 		end
 	end
+	-- Trodden bare by whoever came to look at the monster.
+	for _, outpost in WorldPlan.Outposts do
+		if isHere(outpost.center) then
+			local half = WorldPlan.OutpostYard.Y - 4
+			local along = outpost.frame.XVector * (WorldPlan.OutpostYard.X - half)
+			stampSegment(outpost.center - along, outpost.center + along, half, function(cell)
+				buffer.writeu8(paint, cell, PAINT_SHOULDER)
+			end)
+		end
+	end
 	return roadDistance, roadHeight, paint
 end
 

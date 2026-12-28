@@ -148,6 +148,9 @@ export type KaijuState = {
 	-- The nearest gap in the walls of its lair, while the kaiju is still inside.
 	wayOut: Vector3?,
 	lairName: string?,
+	-- The nearest house of an outpost that still stands (WorldPlan.Outposts), and how far off.
+	outpost: Vector3?,
+	outpostDistance: number?,
 	wild: Wild?,
 	treasure: Treasure?,
 	-- Everything hits harder (LastMinute).
@@ -192,6 +195,8 @@ GuideRules.BadlyHurt = 0.35
 GuideRules.Rested = 0.75
 -- This near its outer buildings, a kaiju is in town.
 GuideRules.InTown = 60
+-- And this near an outpost, one that has smashed nothing yet is sent there.
+GuideRules.OutpostSeen = 290
 GuideRules.TankCost = 90
 -- UnitContract.UpgradeCost[2], which the tests hold it to.
 GuideRules.TierTwoCost = 160
@@ -865,11 +870,22 @@ function GuideRules.Kaiju(state: KaijuState): Step
 			detail = "Get there before the commanders do! Follow the gold marker.",
 		}
 	elseif not state.hasBroken then
-		if inTown then
+		local toOutpost = if state.outpost then state.outpostDistance or math.huge else math.huge
+		if inTown or toOutpost < GuideRules.InTown + (if current == "smash" then 50 else 0) then
 			return {
 				id = "smash",
 				title = "SMASH A BUILDING",
 				detail = `{controls.smash} next to a building. Breaking things gives you energy.`,
+			}
+		end
+		-- The first thing to flatten, long before the first town.
+		if toOutpost < GuideRules.OutpostSeen + (if current == "outpost" then 60 else 0) then
+			return {
+				id = "outpost",
+				title = "SMASH THE OUTPOST!",
+				detail = `{controls.walk} and follow the marker. Smash buildings there.`,
+				target = state.outpost,
+				targetName = "OUTPOST",
 			}
 		end
 		if state.wayOut then
@@ -1018,6 +1034,8 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 		return state.wayOut == nil
 	elseif id == "walk" then
 		return (state.settlementDistance or math.huge) < GuideRules.InTown
+	elseif id == "outpost" then
+		return state.hasBroken or (state.outpostDistance or math.huge) < GuideRules.InTown
 	elseif id == "smash" then
 		return state.hasBroken
 	elseif id == "special" then

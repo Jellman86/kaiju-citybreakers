@@ -411,6 +411,142 @@ local WILD_PLACES = {
 } :: { WildPlace }
 WorldPlan.WildPlaces = table.freeze(WILD_PLACES) :: { WildPlace }
 
+-- Where people came to look at the monster: a few small buildings just outside the way out
+-- that leads to a town soonest. A kaiju is meant to flatten one on its way past, a few steps
+-- from where it wakes. It is no town: nobody commands it, it is not on the map, no guns stand
+-- in it, and it is worth a tenth of the first evolution.
+export type Outpost = {
+	-- What its buildings carry in place of a city's id.
+	id: string,
+	lair: string,
+	region: string,
+	-- In the middle of its yard, on the ground. The kaiju comes past on the side it faces.
+	frame: CFrame,
+	center: Vector3,
+	buildings: { string },
+}
+type OutpostSite = {
+	lair: string,
+	region: string,
+	style: string,
+	x: number,
+	z: number,
+	-- As high as the highest ground under any of its houses. The yard is only ever filled up
+	-- to it and nothing is dug away, or the land that is drawn from far off would show.
+	y: number,
+	-- Degrees.
+	turn: number,
+	seed: number,
+	-- The kind, where it stands in the yard, and its size.
+	pieces: { { kind: string, x: number, z: number, size: Vector3 } },
+}
+-- Half of the level yard, and how far round it the ground slopes back to how it lies.
+WorldPlan.OutpostYard = Vector2.new(62, 36)
+local OUTPOST_BANK = 45
+-- The least that any building pays. None is as much work as the big ones of a town.
+WorldPlan.OutpostEnergy = 3
+-- Two smashes of the weakest of the four, however tall it is.
+local OUTPOST_HEALTH = 8
+local OUTPOST_SITES: { OutpostSite } = {
+	-- Storm watchers, with a radar and a lookout.
+	{
+		lair = "StormPeak",
+		region = "island",
+		style = "Town",
+		x = 470,
+		z = 912,
+		y = 23.6,
+		turn = 117,
+		seed = 3001,
+		pieces = {
+			{ kind = "Radar", x = -36, z = 14, size = Vector3.new(34, 50, 34) },
+			{ kind = "AirTower", x = 2, z = 22, size = Vector3.new(20, 66, 20) },
+			{ kind = "Warehouse", x = 38, z = 18, size = Vector3.new(30, 23, 24) },
+			{ kind = "House", x = -8, z = -16, size = Vector3.new(26, 18, 20) },
+			{ kind = "House", x = 30, z = -16, size = Vector3.new(26, 19, 20) },
+		},
+	},
+	-- The office of the quarry, its sheds, its silo and its fuel.
+	{
+		lair = "Quarry",
+		region = "island",
+		style = "Industrial",
+		x = -589,
+		z = -867,
+		y = 33.2,
+		turn = -97,
+		seed = 3020,
+		pieces = {
+			{ kind = "Silo", x = -40, z = 14, size = Vector3.new(22, 48, 22) },
+			{ kind = "Warehouse", x = -6, z = 18, size = Vector3.new(34, 24, 24) },
+			{ kind = "Warehouse", x = 36, z = 16, size = Vector3.new(36, 23, 26) },
+			{ kind = "House", x = -26, z = -18, size = Vector3.new(27, 18, 20) },
+			{ kind = "FuelTanks", x = 22, z = -16, size = Vector3.new(34, 22, 23) },
+		},
+	},
+	-- Divers who drill and measure.
+	{
+		lair = "Rift",
+		region = "deep",
+		style = "Outpost",
+		x = 20651,
+		z = -552,
+		y = 35.7,
+		turn = 58.7,
+		seed = 3040,
+		pieces = {
+			{ kind = "Radar", x = -38, z = 14, size = Vector3.new(30, 48, 30) },
+			{ kind = "Habitat", x = 2, z = 16, size = Vector3.new(34, 23, 26) },
+			{ kind = "Silo", x = 40, z = 14, size = Vector3.new(22, 46, 22) },
+			{ kind = "Habitat", x = -14, z = -18, size = Vector3.new(34, 21, 24) },
+			{ kind = "Habitat", x = 28, z = -18, size = Vector3.new(32, 20, 22) },
+		},
+	},
+	-- A survey camp and the rocket it came in.
+	{
+		lair = "GreatCrater",
+		region = "moon",
+		style = "MoonCamp",
+		x = -20254,
+		z = -465,
+		y = 289.3,
+		turn = 88.9,
+		seed = 3060,
+		pieces = {
+			{ kind = "Rocket", x = -38, z = 14, size = Vector3.new(26, 58, 26) },
+			{ kind = "MoonShed", x = 0, z = 18, size = Vector3.new(40, 26, 28) },
+			{ kind = "FuelTanks", x = 42, z = 14, size = Vector3.new(30, 23, 25) },
+			{ kind = "MoonHome", x = -16, z = -16, size = Vector3.new(33, 21, 27) },
+			{ kind = "MoonHome", x = 24, z = -16, size = Vector3.new(33, 20, 27) },
+		},
+	},
+}
+WorldPlan.Outposts = {} :: { [string]: Outpost }
+for _, site in OUTPOST_SITES do
+	local center = Vector3.new(site.x, site.y, site.z)
+	local buildings = {}
+	for index in site.pieces do
+		table.insert(buildings, `outpost_{site.lair}_{index}`)
+	end
+	WorldPlan.Outposts[site.lair] = table.freeze({
+		id = `Outpost_{site.lair}`,
+		lair = site.lair,
+		region = site.region,
+		frame = CFrame.new(center) * CFrame.Angles(0, math.rad(site.turn), 0),
+		center = center,
+		buildings = table.freeze(buildings),
+	}) :: Outpost
+end
+table.freeze(WorldPlan.Outposts)
+
+-- How far outside the yard of an outpost a place is, and nought inside it.
+local function yardDistance(outpost: Outpost, x: number, z: number): number
+	local inside = outpost.frame:PointToObjectSpace(Vector3.new(x, outpost.center.Y, z))
+	local dx = math.max(0, math.abs(inside.X) - WorldPlan.OutpostYard.X)
+	local dz = math.max(0, math.abs(inside.Z) - WorldPlan.OutpostYard.Y)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
 local STORM_PEAK: Lair = WorldPlan.Lairs.StormPeak
 local QUARRY: Lair = WorldPlan.Lairs.Quarry
 local RIFT: Lair = WorldPlan.Lairs.Rift
@@ -1164,6 +1300,23 @@ local function levelWilds(x: number, z: number, land: number): number
 	return land
 end
 
+local OUTPOST_REACH = WorldPlan.OutpostYard.Magnitude + OUTPOST_BANK
+-- By map, as this is asked for every square of every one of them.
+local YARDS: { [string]: { Outpost } } = { island = {}, deep = {}, moon = {} }
+for _, outpost in WorldPlan.Outposts do
+	table.insert(YARDS[outpost.region], outpost)
+end
+local function fillYards(regionId: string, x: number, z: number, land: number): number
+	for _, outpost in YARDS[regionId] do
+		local dx, dz = x - outpost.center.X, z - outpost.center.Z
+		if dx * dx + dz * dz < OUTPOST_REACH * OUTPOST_REACH then
+			local blend = smoothstep(0, OUTPOST_BANK, yardDistance(outpost, x, z))
+			land = math.max(land, outpost.center.Y + (land - outpost.center.Y) * blend)
+		end
+	end
+	return land
+end
+
 -- The sea floor. Reefs, pinnacles and the walls all round are in the land already; the
 -- floor of the rift is made level here.
 local function seaFloor(x: number, z: number): number
@@ -1174,12 +1327,14 @@ local function seaFloor(x: number, z: number): number
 			+ fbm(x * 0.02, z * 0.02, 17.7, 2) * 6 * smoothstep(60, 130, reach)
 		land = floor + (land - floor) * smoothstep(215, 330, reach)
 	end
-	return levelWilds(x, z, levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS))
+	land = levelWilds(x, z, levelSettlements(x, z, land, DEEP_CITIES, DEEP_TOWNS))
+	return fillYards("deep", x, z, land)
 end
 
 local function moonGround(x: number, z: number): number
 	local land = moonCurve(x, z) + Land.Height("moon", x, z)
-	return levelWilds(x, z, levelSettlements(x, z, land, MOON_CITIES, MOON_TOWNS))
+	land = levelWilds(x, z, levelSettlements(x, z, land, MOON_CITIES, MOON_TOWNS))
+	return fillYards("moon", x, z, land)
 end
 
 function WorldPlan.BaseHeight(x: number, z: number): number
@@ -1231,6 +1386,7 @@ function WorldPlan.BaseHeight(x: number, z: number): number
 	end
 
 	land = levelWilds(x, z, levelSettlements(x, z, land, CITY_DEFINITIONS, TOWN_DEFINITIONS))
+	land = fillYards("island", x, z, land)
 
 	-- Beaches, then the sea bed.
 	if coast < 90 then
@@ -1646,6 +1802,28 @@ local function placeAirbase(definition: CityDefinition, output: Plan)
 		add(base.hangar, "SubPen", field.dock, field.penSize, HANGAR_HEALTH)
 	else
 		add(base.hangar, "LaunchBay", field.dock, field.baySize, HANGAR_HEALTH)
+	end
+end
+
+local function placeOutpost(site: OutpostSite, output: Plan)
+	local outpost = WorldPlan.Outposts[site.lair]
+	for index, piece in site.pieces do
+		local building: BuildingPlan = {
+			id = outpost.buildings[index],
+			cityId = outpost.id,
+			style = site.style,
+			kind = piece.kind,
+			cframe = outpost.frame * CFrame.new(piece.x, 0.1, piece.z),
+			size = piece.size,
+			seed = site.seed + index,
+			health = math.min(OUTPOST_HEALTH, WorldPlan.HealthFor(piece.size)),
+			energy = WorldPlan.OutpostEnergy,
+			material = MATERIAL_BY_KIND[piece.kind] or "Metal",
+			crushable = piece.size.Y <= 34,
+			surface = if piece.kind == "Silo" or piece.kind == "Rocket" then "Cylinder" else "Box",
+		}
+		table.insert(output.buildings, building)
+		output.buildingById[building.id] = building
 	end
 end
 
@@ -2545,6 +2723,9 @@ function WorldPlan.Get(): Plan
 			table.insert(output.towns, generateSettlement(definition, output, true))
 		end
 	end
+	for _, site in OUTPOST_SITES do
+		placeOutpost(site, output)
+	end
 	-- A highway leaves a town by the end of its main street, so nothing may be
 	-- built across the junction there.
 	for _, junction in output.junctions do
@@ -2714,6 +2895,22 @@ function WorldPlan.AirbaseAt(x: number, z: number, margin: number): Airbase?
 		end
 	end
 	return nil
+end
+
+-- The outpost whose yard, and `margin` studs round it, this is part of.
+function WorldPlan.OutpostAt(x: number, z: number, margin: number): Outpost?
+	for _, outpost in WorldPlan.Outposts do
+		local dx, dz = x - outpost.center.X, z - outpost.center.Z
+		local reach = OUTPOST_REACH + margin
+		if dx * dx + dz * dz < reach * reach and yardDistance(outpost, x, z) <= margin then
+			return outpost
+		end
+	end
+	return nil
+end
+
+function WorldPlan.IsOutpost(cityId: string): boolean
+	return string.sub(cityId, 1, 8) == "Outpost_"
 end
 
 -- Which city, if any, a world position belongs to.

@@ -31,6 +31,7 @@ local LiftField = require(script.Parent.Parent.Effects.LiftField)
 local LooseCars = require(script.Parent.Parent.Effects.LooseCars)
 local MoonRules = require(ReplicatedStorage.Shared.MoonRules)
 local MoonGroundsScene = require(script.Parent.Parent.World.MoonGroundsScene)
+local OutpostScene = require(script.Parent.Parent.World.OutpostScene)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local VehicleContract = require(ReplicatedStorage.Shared.VehicleContract)
@@ -836,6 +837,7 @@ function CityDecorController:_strewMoon(chunk: Chunk, model: Model, cx: number, 
 			and WorldPlan.IsOpenCountry(hit.Position, 30)
 			and not WorldPlan.WildAt(x, z, 0)
 			and not WorldPlan.AirbaseAt(x, z, 0)
+			and not WorldPlan.OutpostAt(x, z, 10)
 			and not MoonRules.DomeAt(hit.Position)
 		then
 			local frame = CFrame.new(hit.Position)
@@ -2625,6 +2627,12 @@ function CityDecorController:Start()
 		addChunk = function(center, reach, range, build)
 			self:_addChunk(center, reach, range, build)
 		end,
+	})
+	OutpostScene.Plan({
+		addChunk = function(center, reach, range, build)
+			self:_addChunk(center, reach, range, build)
+		end,
+		addProp = addPropWithin,
 	})
 	self:_harbour()
 	self:_quarryChunk()

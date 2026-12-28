@@ -375,6 +375,43 @@ test("somebody new is told how to run on the way to the first town", function()
 	end
 end)
 
+test(
+	"a new kaiju is sent to the outpost on its way, and on from there once it has smashed",
+	function()
+		local house, wayOut = Vector3.new(60, 0, 400), Vector3.new(0, 0, 680)
+		local function step(distance: number?, more: { [string]: any }?): any
+			local state = kaiju({ wayOut = wayOut, stage = "Learning" })
+			state.outpost = if distance then house else nil
+			state.outpostDistance = distance
+			for name, value in more or {} do
+				state[name] = value
+			end
+			return GuideRules.Kaiju(state)
+		end
+		assert(step(GuideRules.OutpostSeen + 60).id == "leave", "it leaves its lair first")
+		local there = step(250)
+		assert(there.id == "outpost" and there.target == house, there.id)
+		assert(#there.title <= 24 and #there.detail <= 80, there.detail)
+		assert(step(250, { wayOut = false }).id == "outpost", "outside its lair as well")
+		assert(step(20).id == "smash")
+		assert(step(90, { current = "smash" }).id == "smash", "no going back and forth")
+		assert(step(250, { hasBroken = true }).id ~= "outpost", "only until its first smash")
+		assert(step(nil).id == "leave", "not when it lies flat already")
+		assert(
+			step(20, { settlementDistance = 20, hasBroken = true, isYoung = true }).id ~= "outpost"
+		)
+		assert(
+			GuideRules.IsKaijuStepDone("outpost", kaiju({ outpost = house, outpostDistance = 20 }))
+		)
+		assert(
+			not GuideRules.IsKaijuStepDone(
+				"outpost",
+				kaiju({ outpost = house, outpostDistance = 200 })
+			)
+		)
+	end
+)
+
 test("a new kaiju walks, smashes, tries its attacks and then hunts cores", function()
 	local steps = {
 		{ id = "leave", state = kaiju({ wayOut = Vector3.new(0, 0, 680) }) },
