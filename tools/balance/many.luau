@@ -72,6 +72,7 @@ function Rounds.Play(setup: Setup): any
 	end
 	local tries = setup.tries or TRIES
 	local wins, close, late, cities, retreats, points = 0, 0, 0, 0, 0, 0
+	local broke, changes = 0, 0
 	local seconds, arrived = {} :: { number }, {} :: { number }
 	local fights, walks, aways, deads, quiets, worsts = {}, {}, {}, {}, {}, {}
 	local levels = 0
@@ -142,6 +143,8 @@ function Rounds.Play(setup: Setup): any
 		late += if outcome.timeUp then 1 else 0
 		cities += outcome.cities
 		retreats += outcome.retreats
+		changes += outcome.changes
+		broke += if outcome.cities > 0 then 1 else 0
 		points += outcome.points
 		table.insert(seconds, outcome.seconds)
 		if outcome.arrivedAt > 0 then
@@ -192,6 +195,9 @@ function Rounds.Play(setup: Setup): any
 		late = late / tries,
 		cities = cities / tries,
 		retreats = retreats / tries,
+		changes = changes / tries,
+		-- Rounds in which at least one city fell.
+		broke = broke / tries,
 		points = points / tries,
 		seconds = middle(seconds),
 		arrived = middle(arrived),
@@ -261,6 +267,9 @@ local TEN, EQUAL = 0.42, 0.5
 Rounds.Sorts = table.freeze({
 	LoneKaiju = { name = "lone kaiju, computer's cities", kaiju = TEN, commanders = {}, level = -1 },
 	LoneCommander = { name = "lone commander, computer's kaiju", commanders = { TEN }, level = -1 },
+	TeamTwo = { name = "computer's kaiju against two", commanders = { TEN, TEN } },
+	TeamThree = { name = "computer's kaiju against three", commanders = { TEN, TEN, TEN } },
+	TeamFour = { name = "computer's kaiju against four", commanders = { TEN, TEN, TEN, TEN } },
 	Two = { name = "one against one", kaiju = EQUAL, commanders = { EQUAL } },
 	Three = { name = "one against two", kaiju = EQUAL, commanders = { EQUAL, EQUAL } },
 	Five = { name = "one against four", kaiju = EQUAL, commanders = { EQUAL, EQUAL, EQUAL, EQUAL } },

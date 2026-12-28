@@ -9,11 +9,20 @@ local task = require("@lune/task")
 
 local Many = require("./many")
 
-local SORTS = { "LoneKaiju", "LoneCommander", "Two", "Three", "Five" }
+local SORTS = {
+	"LoneKaiju",
+	"LoneCommander",
+	"TeamTwo",
+	"TeamThree",
+	"TeamFour",
+	"Two",
+	"Three",
+	"Five",
+}
 local PLACES = { 1, 4, 5 }
 local TRIES = 400
 
-local AT_ONCE = 8
+local AT_ONCE = 12
 
 local function play(id: string, place: number)
 	local sort = Many.Sorts[id]
