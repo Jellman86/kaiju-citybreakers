@@ -5,7 +5,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MoonGrounds = require(ReplicatedStorage.Shared.World.MoonGrounds)
-local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local PropKit = require(ReplicatedStorage.Shared.World.PropKit)
 local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
@@ -24,6 +23,15 @@ export type Tools = {
 		parts: { BasePart },
 		reach: number?
 	) -> (),
+	-- Something the server says is standing or not, by its name there.
+	addCover: (
+		chunk: any,
+		kind: string,
+		position: Vector3,
+		parts: { BasePart },
+		id: string
+	) -> (),
+	isDown: (id: string) -> boolean,
 }
 
 local MoonGroundsScene = {}
@@ -107,12 +115,8 @@ function MoonGroundsScene.Make(piece: MoonGrounds.Piece, parent: Instance): { Ba
 		part.Anchored = true
 		part.CanTouch = false
 		part.CanQuery = false
-		-- People and vehicles go round it on the device they are driven from. A kaiju is in
-		-- a group of its own that goes through.
-		part.CanCollide = piece.solid == true
-		if piece.solid then
-			part.CollisionGroup = PlayerRole.CollisionGroup.HumanScaleGeometry
-		end
+		-- What is solid is a part of the server's in the same place (MoonCoverService).
+		part.CanCollide = false
 		part.Parent = parent
 	end
 	if piece.light and parts[1] then
@@ -134,12 +138,19 @@ function MoonGroundsScene.Plan(tools: Tools, breathe: () -> ())
 			tools.addChunk(group.center, group.reach, group.range, function(chunk, model)
 				for _, thing in group.things do
 					local parts = {} :: { BasePart }
+					if thing.id and tools.isDown(thing.id) then
+						-- Trodden down while nobody was near enough to have it drawn.
+						tools.addCover(chunk, thing.kind, thing.at, parts, thing.id)
+						continue
+					end
 					for _, piece in thing.pieces do
 						for _, part in MoonGroundsScene.Make(piece, model) do
 							table.insert(parts, part)
 						end
 					end
-					if thing.kind ~= "Fixed" and #parts > 0 then
+					if thing.id then
+						tools.addCover(chunk, thing.kind, thing.at, parts, thing.id)
+					elseif thing.kind ~= "Fixed" and #parts > 0 then
 						tools.addProp(chunk, thing.kind, thing.at, parts, thing.reach)
 					end
 				end

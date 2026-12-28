@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
+local CoverContract = require(ReplicatedStorage.Shared.CoverContract)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local EarlyRaid = require(ReplicatedStorage.Shared.EarlyRaid)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
@@ -951,7 +952,8 @@ function BroodService:_move(record: Hatchling, toward: Vector3, dt: number, now:
 	if ahead and ahead.Normal.Y < 0.6 and not ahead.Instance:IsA("Terrain") then
 		record.blockedSince = record.blockedSince or now
 		local structure = structureOf(ahead.Instance)
-		if structure then
+		-- Banks and walls on the moon can be open on one side only: that of the street.
+		if structure or CollectionService:HasTag(ahead.Instance, CoverContract.Tag) then
 			record.byRoadUntil = now + BY_ROAD_SECONDS
 		end
 		if structure and isStanding(structure) and now - (record.blockedSince :: number) > 0.8 then

@@ -6,6 +6,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(script.Parent.Config)
+local CoverContract = require(script.Parent.CoverContract)
 local DestructibleContract = require(script.Parent.DestructibleContract)
 local EconomyContract = require(script.Parent.EconomyContract)
 local ModularDestructibleContract = require(script.Parent.ModularDestructibleContract)
@@ -71,7 +72,11 @@ function TurretPlacementRules.Problem(
 	if surface.Normal.Y < EconomyContract.MinPlacementNormalY then
 		return "TOO STEEP"
 	end
-	if taggedAncestor(surface.Instance, MOVING) or standsOnSomeone(surface.Instance) then
+	if
+		taggedAncestor(surface.Instance, MOVING)
+		or standsOnSomeone(surface.Instance)
+		or CollectionService:HasTag(surface.Instance, CoverContract.Tag)
+	then
 		return "SPOT IS BLOCKED"
 	end
 	if Config.World.LivingIsland then
@@ -127,7 +132,10 @@ function TurretPlacementRules.Problem(
 	local box = CFrame.new(position + Vector3.new(0, CLEARANCE_LIFT + CLEARANCE_SIZE.Y / 2, 0))
 	for _, part in workspace:GetPartBoundsInBox(box, CLEARANCE_SIZE, overlap) do
 		local building = if part.CanCollide then taggedAncestor(part, BUILT) else nil
-		if building and building ~= support then
+		if
+			(building and building ~= support)
+			or (part.CanCollide and CollectionService:HasTag(part, CoverContract.Tag))
+		then
 			return "SPOT IS BLOCKED"
 		end
 	end

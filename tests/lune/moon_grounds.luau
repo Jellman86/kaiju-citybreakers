@@ -231,7 +231,7 @@ test("every recipe gets what makes its city what it is", function()
 	for cityId, whats in
 		{
 			MoonGardens = { "RingGarden", "Pond", "Orchard" },
-			DeepDig = { "Terraces", "Rails", "Conveyor", "OreBays" },
+			DeepDig = { "Quarry", "Rails", "Conveyor", "OreBays" },
 			RocketPort = { "LandingPad", "Crawler", "FuelFarm" },
 			EchoStation = { "BigDish", "SmallDish", "Mirrors", "Modules" },
 		}
