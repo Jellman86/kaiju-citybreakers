@@ -1035,7 +1035,8 @@ function GuideRules.IsKaijuStepDone(id: string, state: KaijuState): boolean
 	elseif id == "walk" then
 		return (state.settlementDistance or math.huge) < GuideRules.InTown
 	elseif id == "outpost" then
-		return state.hasBroken or (state.outpostDistance or math.huge) < GuideRules.InTown
+		-- Not for getting there: the card says SMASH, so "Done!" on arrival is a lie.
+		return state.hasBroken
 	elseif id == "smash" then
 		return state.hasBroken
 	elseif id == "special" then

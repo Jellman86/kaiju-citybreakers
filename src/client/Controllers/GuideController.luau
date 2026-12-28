@@ -489,6 +489,11 @@ function GuideController:_kaijuStep(snapshot: any, root: BasePart): (GuideRules.
 			end
 		end
 	end
+	if wayOut then
+		-- The plan's gaps lie flat at nought. The moon's ground is some three hundred studs up:
+		-- there the marker's light stood inside the rock, and its arrow pointed off the screen.
+		wayOut = Vector3.new(wayOut.X, WorldPlan.BaseHeight(wayOut.X, wayOut.Z), wayOut.Z)
+	end
 	local outpost, outpostDistance = nearestInOutpost(root.Position)
 	local attributes = EconomyContract.PlayerAttribute
 	local level = numberOn(player, attributes.EvolutionLevel, 0)

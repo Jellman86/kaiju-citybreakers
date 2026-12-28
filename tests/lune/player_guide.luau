@@ -400,14 +400,13 @@ test(
 		assert(
 			step(20, { settlementDistance = 20, hasBroken = true, isYoung = true }).id ~= "outpost"
 		)
-		assert(
-			GuideRules.IsKaijuStepDone("outpost", kaiju({ outpost = house, outpostDistance = 20 }))
-		)
+		assert(GuideRules.IsKaijuStepDone("outpost", kaiju({ hasBroken = true })))
 		assert(
 			not GuideRules.IsKaijuStepDone(
 				"outpost",
-				kaiju({ outpost = house, outpostDistance = 200 })
-			)
+				kaiju({ outpost = house, outpostDistance = 20 })
+			),
+			"standing next to it is not smashing it"
 		)
 	end
 )
