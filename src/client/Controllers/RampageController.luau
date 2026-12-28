@@ -373,7 +373,8 @@ local function buildChallenge(gui: ScreenGui): Drawn
 			end
 			-- As green as the marker it sends you to.
 			icon.ImageColor3 = if goal == "Wild" and not isResult then C.Wild else accent
-			local isSlim = not isResult and now > readUntil
+			-- On a phone the button for roaring begins right below one line.
+			local isSlim = not isResult and (now > readUntil or HudScale.IsCompact())
 			detail.Visible = not isSlim
 			card.Size = UDim2.fromOffset(CARD.X, if isSlim then SLIM else CARD.Y)
 			if goal == "" then

@@ -39,6 +39,7 @@ local PICK_KEYS: { [Enum.KeyCode]: number } = {
 }
 local PAD_KEYS = { Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadRight }
 local HEART, LIQUID = 128, 104
+local ASIDE = 62
 -- How often the heart is looked at while nothing about it is moving.
 local IDLE_SECONDS = 0.05
 
@@ -161,12 +162,17 @@ function EvolutionController:_buildHeart(gui: ScreenGui)
 	heart.Selectable = false
 	heart.BackgroundTransparency = 1
 	heart.AnchorPoint = Vector2.new(0.5, 1)
-	heart.Position = UDim2.new(0.5, 0, 1, -4)
 	heart.Size = UDim2.fromOffset(150, 152)
 	heart.Visible = false
 	heart.Parent = gui
 	MarkerLayer.KeepClear(heart)
 	HudScale.Attach(heart, 0.66)
+	HudScale.Bind(heart, function()
+		-- On a phone the ring of buttons reaches the middle, so it makes room, and the
+		-- kaiju can be seen past it.
+		local aside = if HudScale.IsTouch() and HudScale.IsCompact() then ASIDE else 0
+		heart.Position = UDim2.new(0.5, -aside, 1, -4)
+	end)
 	-- Beats when it is full.
 	local beat = Instance.new("Frame")
 	beat.Name = "Beat"

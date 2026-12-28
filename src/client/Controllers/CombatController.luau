@@ -1201,7 +1201,7 @@ function CombatController:_lookForCar()
 	if catch then
 		-- What the button goes on saying while the hand rests.
 		self._shownCatch = catch.kind
-	elseif self._shownCatch == GrabRules.Kind.Heart then
+	elseif self._shownCatch == GrabRules.Kind.Heart and not HeartVisual.IsHolding(character) then
 		self._shownCatch = nil
 	end
 	if catch and catch.kind == GrabRules.Kind.Heart then
