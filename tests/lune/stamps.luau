@@ -95,7 +95,12 @@ local colors = setmetatable({}, {
 	end,
 })
 local modules: { [string]: any } = {
-	HudScale = { Attach = nothing },
+	HudScale = {
+		Attach = nothing,
+		IsCompact = function()
+			return false
+		end,
+	},
 	Look = {
 		Color = colors,
 		Face = {},
