@@ -80,6 +80,9 @@ function RampageService.new(links: Links)
 		-- What chains and goals have paid since the last evolution.
 		_paid = 0,
 		_paidAtLevel = 0,
+		-- The same for hitting back at things.
+		_featsPaid = 0,
+		_featsAtLevel = 0,
 		_used = {} :: { [string]: boolean },
 		_challenge = nil :: ChallengeRules.Challenge?,
 		_lastGoal = nil :: number?,
@@ -332,12 +335,20 @@ function RampageService:NoteFeat(feat: RampageRules.Feat)
 			self._links.kaijuService:HealKaiju(worth.HealShare)
 			self._links.combatService:Recharge(kaiju)
 		end
-		self:_shout(
-			kaiju,
-			feat,
-			"",
-			self._links.economyService:AwardBioEnergy(kaiju, worth.Energy, "Food")
+		local economy = self._links.economyService
+		local level = economy:GetEvolutionLevel()
+		if level ~= self._featsAtLevel then
+			self._featsPaid, self._featsAtLevel = 0, level
+		end
+		local energy = RampageRules.FeatPay(
+			CALM,
+			EconomyContract.EvolutionThresholds,
+			level,
+			worth.Energy,
+			self._featsPaid
 		)
+		self._featsPaid += energy
+		self:_shout(kaiju, feat, "", economy:AwardBioEnergy(kaiju, energy, "Food"))
 	end
 	self:_hit(worth.ChainHits)
 end
@@ -664,6 +675,7 @@ function RampageService:Begin()
 	self:_reset()
 	self._shownTo = self._links.kaijuService:GetKaijuPlayer()
 	self._paid, self._paidAtLevel = 0, 0
+	self._featsPaid, self._featsAtLevel = 0, 0
 	self._used = {}
 	self._health = 0
 	self._crushed = nil

@@ -48,6 +48,10 @@ ClimbRules.BombPoints = 80
 -- jump that was meant for the jetpack.
 ClimbRules.SettleSeconds = 0.6
 ClimbRules.ShakeDamage = 15
+-- What the kaiju is paid for shaking somebody off (Config.Rampage.Feats): only if they had been
+-- on it this long, and for each of them only so often.
+ClimbRules.PayHoldSeconds = 1.5
+ClimbRules.PayAgainSeconds = 30
 -- The computer's kaiju puts up with it for this long, then roars, and then it lets fly. In
 -- about one of three that is before the bomb is set.
 ClimbRules.AiPatience = NumberRange.new(3, 6)
@@ -113,6 +117,12 @@ end
 -- one at a time.
 function ClimbRules.HasSet(heldFor: number, isTaken: boolean): boolean
 	return not isTaken and heldFor >= ClimbRules.SetSeconds
+end
+
+-- Whether throwing them off is any credit to the kaiju. Somebody who hops on and off again would
+-- otherwise feed it as fast as it can stamp.
+function ClimbRules.IsWorthPaying(heldFor: number, sincePaid: number): boolean
+	return heldFor >= ClimbRules.PayHoldSeconds and sincePaid >= ClimbRules.PayAgainSeconds
 end
 
 -- Where the bomb sits, in the glow's own space: above it, flat on the back.

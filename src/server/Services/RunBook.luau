@@ -21,6 +21,8 @@ export type Ending = {
 	counts: boolean,
 	-- Somebody walked out of it, or was gone at the end. Nobody becomes champion by that.
 	isBroken: boolean?,
+	-- It began with players on both sides, wherever they are now.
+	isVersus: boolean?,
 }
 type Win = { by: number, on: Side }
 type Fought = { name: string, wins: number }
@@ -124,13 +126,7 @@ end
 
 -- Only against each other: the computer has its own way of keeping it close.
 function RunBook:_countLosses(ending: Ending)
-	local players, commanders = 0, 0
-	for _, side in ending.sides do
-		players += 1
-		commanders += if side == "Commander" then 1 else 0
-	end
-	local isTheirs = commanders > 0 and (commanders < players or ending.quitter ~= nil)
-	if ending.isVoid or not isTheirs then
+	if ending.isVoid or not ending.isVersus then
 		return
 	end
 	for id, side in ending.sides do

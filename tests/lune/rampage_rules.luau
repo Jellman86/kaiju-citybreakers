@@ -131,6 +131,34 @@ test("chains bring an evolution no more than a fifth nearer", function()
 	assert(extra / whole <= 0.201, string.format("%.3f", extra / whole))
 end)
 
+test(
+	"feats bring an evolution no more than about a third nearer, however many there are",
+	function()
+		local levels = #THRESHOLDS
+		for level = 0, levels - 1 do
+			local paid = 0
+			for _ = 1, 100 do
+				paid += RampageRules.FeatPay(
+					TUNING,
+					THRESHOLDS,
+					level,
+					CONFIG.Rampage.Feats.Shaken.Energy,
+					paid
+				)
+			end
+			local share = paid / THRESHOLDS[level + 1]
+			assert(share <= 0.35 and share > 0.3, `level {level}: {share}`)
+		end
+		-- Two torpedoes back and the submarine with them are worth all they say in the first.
+		local feats = CONFIG.Rampage.Feats
+		assert(
+			RampageRules.FeatPay(TUNING, THRESHOLDS, 0, feats.Sunk.Energy, feats.Batted.Energy * 2)
+				>= feats.Sunk.Energy - 1
+		)
+		assert(RampageRules.FeatPay(TUNING, THRESHOLDS, levels, 12, 0) == 12, "nothing at the top")
+	end
+)
+
 test("a rampage saves a blow on every kind of building", function()
 	-- WorldPlan.HealthFor, less the sheds that one blow flattens anyway.
 	for _, health in { 6, 12, 20, 30 } do

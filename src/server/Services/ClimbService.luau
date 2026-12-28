@@ -73,6 +73,8 @@ function ClimbService.new(
 		_roundService = roundService,
 		_combatService = combatService,
 		_rides = {} :: { [Player]: Ride },
+		-- When the kaiju was last paid for getting rid of each of them.
+		_paidAt = {} :: { [Player]: number },
 		_prompt = nil :: ProximityPrompt?,
 		-- The back of the kaiju there is now.
 		_kaiju = nil :: Model?,
@@ -525,15 +527,17 @@ end
 
 -- Something shook its whole body. Whoever is on it goes flying.
 function ClimbService:Shake(kaiju: Model)
+	local now = os.clock()
 	local isInTime = false
 	for _, ride in self._rides do
-		if
-			ride.kaiju == kaiju
-			and not ride.shaken
-			and os.clock() - ride.since >= ClimbRules.SettleSeconds
-		then
+		local heldFor = now - ride.since
+		if ride.kaiju == kaiju and not ride.shaken and heldFor >= ClimbRules.SettleSeconds then
 			ride.shaken = true
-			isInTime = isInTime or not ride.hasSet
+			local paidAt = self._paidAt[ride.player] or -math.huge
+			if not ride.hasSet and ClimbRules.IsWorthPaying(heldFor, now - paidAt) then
+				self._paidAt[ride.player] = now
+				isInTime = true
+			end
 		end
 	end
 	if isInTime then
@@ -552,11 +556,30 @@ function ClimbService:ReleasePlayer(player: Player)
 	end
 end
 
-function ClimbService:Clear()
+function ClimbService:_releaseAll()
 	for _, ride in table.clone(self._rides) do
 		self:_letGo(ride, "Over")
 	end
 	self._shakesAt = math.huge
+end
+
+-- The kaiju evolves. Nobody stays on it, but a bomb that is set stays set: it waits until
+-- there is nothing to shelter the kaiju from it any more.
+function ClimbService:LetGrow(shelterSeconds: number)
+	self:_releaseAll()
+	local bomb = self._bomb :: Bomb?
+	if bomb then
+		bomb.blowsAt = math.max(bomb.blowsAt, os.clock() + shelterSeconds + 0.3)
+		bomb.kaiju:SetAttribute(
+			ATTRIBUTE.BlowsAt,
+			workspace:GetServerTimeNow() + bomb.blowsAt - os.clock()
+		)
+	end
+end
+
+function ClimbService:Clear()
+	self:_releaseAll()
+	table.clear(self._paidAt)
 	local bomb = self._bomb :: Bomb?
 	if bomb then
 		self._bomb = nil
@@ -590,6 +613,7 @@ function ClimbService:Start()
 		self._connections,
 		Players.PlayerRemoving:Connect(function(player)
 			self:ReleasePlayer(player)
+			self._paidAt[player] = nil
 		end)
 	)
 	table.insert(

@@ -39,7 +39,17 @@ local ANN, BO, CY = 11, 22, 33
 local NAMES = { [ANN] = "Ann", [BO] = "Bo", [CY] = "Cy" }
 
 local function finish(book: any, sides: { [number]: string }, winner: string, counts: boolean?)
-	book:Finish({ sides = sides, names = NAMES, winner = winner, counts = counts ~= false })
+	local isThere = {} :: { [string]: boolean }
+	for _, side in sides do
+		isThere[side] = true
+	end
+	book:Finish({
+		sides = sides,
+		names = NAMES,
+		winner = winner,
+		counts = counts ~= false,
+		isVersus = isThere.Kaiju == true and isThere.Commander == true,
+	})
 end
 
 test("four rounds, each more of a party, and then from the start", function()
@@ -99,6 +109,33 @@ local function quit(book: any, stayed: { [number]: string }, quitter: number?, i
 		counts = false,
 	})
 end
+
+test("losses in a row are only counted against players, even one who has gone", function()
+	local book = Book.new()
+	local function lose(stayed: { [number]: string }, isVersus: boolean)
+		book:Finish({
+			sides = stayed,
+			names = NAMES,
+			winner = "Commander",
+			counts = true,
+			isVersus = isVersus,
+		})
+	end
+	lose({ [ANN] = "Kaiju" }, false)
+	assert(book:LostInARow(ANN) == 0, "a loss to the computer")
+	lose({ [ANN] = "Kaiju", [BO] = "Commander" }, true)
+	lose({ [ANN] = "Kaiju" }, true)
+	assert(book:LostInARow(ANN) == 2, "the other one had left before the end")
+	-- Winning ends it, whoever is still there to see it.
+	book:Finish({
+		sides = { [ANN] = "Kaiju" },
+		names = NAMES,
+		winner = "Kaiju",
+		counts = true,
+		isVersus = true,
+	})
+	assert(book:LostInARow(ANN) == 0, "it won")
+end)
 
 test("in the first minute a kaiju that quits has spoiled nothing", function()
 	assert(Rules.ForfeitAfter(0) == "Void" and Rules.ForfeitAfter(59.9) == "Void")

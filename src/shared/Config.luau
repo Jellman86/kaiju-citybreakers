@@ -811,7 +811,9 @@ local Config = {
 		-- Chains and challenges together pay no more than this share of the energy an
 		-- evolution takes, so that nobody evolves much sooner for them.
 		BonusShare = 0.2,
-		-- What there is for hitting back. HealShare is of all its health.
+		-- What there is for hitting back. HealShare is of all its health. Together they pay no
+		-- more than this share of an evolution before the next one.
+		FeatShare = 0.35,
 		Feats = {
 			Batted = { Energy = 12, ChainHits = 2, HealShare = 0 },
 			Sunk = { Energy = 25, ChainHits = 4, HealShare = 0.05 },

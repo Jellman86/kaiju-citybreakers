@@ -97,6 +97,8 @@ type Flight = {
 	-- How many have been let go, and how many of those the kaiju has knocked away.
 	fired: number,
 	batted: number,
+	-- By their number: which of them that has been said of.
+	isBatted: { [number]: boolean },
 	turnedAway: boolean,
 	heading: Vector3,
 	releaseAt: number,
@@ -292,6 +294,7 @@ function AirstrikeController:_add(record: Instance)
 		shots = {},
 		fired = 0,
 		batted = 0,
+		isBatted = {},
 		turnedAway = false,
 		heading = heading,
 		releaseAt = landsAt - AirstrikeRules.Volley[kind].flight,
@@ -340,13 +343,16 @@ function AirstrikeController:_updateShots(flight: Flight, now: number, dt: numbe
 		)
 		flight.craft.Fired(index)
 	end
-	for index, shot in flight.shots do
-		if not shot.back and flight.record:GetAttribute(`{ATTRIBUTE.BatPrefix}{index}`) then
-			self:_bat(flight, index, shot)
-			if not flight.shots[index] then
-				continue
-			end
+	for index = 1, volley.shots do
+		if
+			not flight.isBatted[index]
+			and flight.record:GetAttribute(`{ATTRIBUTE.BatPrefix}{index}`)
+		then
+			flight.isBatted[index] = true
+			self:_bat(flight, index)
 		end
+	end
+	for index, shot in flight.shots do
 		if not shot.lands then
 			local lands = flight.record:GetAttribute(`{ATTRIBUTE.ShotPrefix}{index}`)
 			if typeof(lands) == "Vector3" then
@@ -368,12 +374,22 @@ function AirstrikeController:_updateShots(flight: Flight, now: number, dt: numbe
 	end
 end
 
--- The kaiju has hit that one. Its own screen says so louder (RampageController).
-function AirstrikeController:_bat(flight: Flight, index: number, shot: StrikeShots.Shot)
+-- The kaiju has hit that one. Its own screen says so louder (RampageController). One that was
+-- hit at the last moment may have gone off here before the word came: the submarine feels it
+-- all the same.
+function AirstrikeController:_bat(flight: Flight, index: number)
 	flight.batted += 1
-	local isGone =
-		StrikeShots.Bat(shot, flight.craft.Middle, flight.batted == AirstrikeRules.Bat.Sinks)
-	if isGone then
+	local isLast = flight.batted == AirstrikeRules.Bat.Sinks
+	local shot = flight.shots[index]
+	if not shot then
+		if flight.kind == "Submarine" then
+			task.delay(AirstrikeRules.Bat.BackSeconds, function()
+				if self._flights[flight.record] == flight then
+					flight.craft.Struck(isLast)
+				end
+			end)
+		end
+	elseif StrikeShots.Bat(shot, flight.craft.Middle, isLast) then
 		flight.shots[index] = nil
 		StrikeShots.Remove(shot)
 	end

@@ -17,6 +17,7 @@ export type Tuning = {
 	Speed: number,
 	Strength: number,
 	BonusShare: number,
+	FeatShare: number,
 }
 
 export type Chain = {
@@ -143,6 +144,18 @@ end
 -- evolved all it can gets the last share once more, which feeds its pack.
 function RampageRules.Allowance(tuning: Tuning, thresholds: { number }, level: number): number
 	return thresholds[math.clamp(level + 1, 1, #thresholds)] * tuning.BonusShare
+end
+
+-- What a feat is still worth, when feats have paid this much since the last evolution.
+function RampageRules.FeatPay(
+	tuning: Tuning,
+	thresholds: { number },
+	level: number,
+	energy: number,
+	paid: number
+): number
+	local most = thresholds[math.clamp(level + 1, 1, #thresholds)] * tuning.FeatShare
+	return math.max(0, math.floor(math.min(energy, most - paid)))
 end
 
 -- Whole energy only: a screen cannot say "+0.4".

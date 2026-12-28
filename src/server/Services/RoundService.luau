@@ -98,6 +98,8 @@ function RoundService.new(roundStateRemote: RemoteEvent)
 	self._isSoloAiCity = false
 	self._diceCandidates = {} :: { string }
 	self._assignedCities = {} :: { [string]: string }
+	-- Whether this round has had players on both sides, wherever they have gone since.
+	self._isVersus = false
 	-- Who played the round that has just ended, and as what.
 	self._sides = {} :: { [Player]: GoOn.Side }
 	self._tally = TallyService.new()
@@ -442,6 +444,7 @@ function RoundService:_prepareRoles()
 	self._kaijuName = if kaijuPlayer then kaijuPlayer.DisplayName else nil
 	self._diceCandidates = candidates
 	self._assignedCities = assignedCities
+	self._isVersus = kaijuPlayer ~= nil and next(assignedCities) ~= nil
 	self._isSoloAiCity = isSoloAiCity
 end
 
@@ -451,6 +454,7 @@ function RoundService:RecordLateDefender(player: Player, cityId: string)
 		return
 	end
 	self._assignedCities[tostring(player.UserId)] = cityId
+	self._isVersus = self._kaijuUserId ~= nil
 	self._quitters[player.UserId] = nil
 	self._isSoloAiCity = false
 	self:_publish()
@@ -739,6 +743,7 @@ function RoundService:_settleTally()
 		-- What it was is still on the board until everybody is back in the lobby.
 		counts = not self._forfeit and RunRules.Counts(self._run:GetDone(), RoundTwist.Kind()),
 		isBroken = isBroken,
+		isVersus = self._isVersus,
 	})
 	self:_shareRun()
 	self._sides = sides

@@ -152,6 +152,15 @@ test(
 	end
 )
 
+test("hopping on and off again feeds nobody", function()
+	local hold, again = ClimbRules.PayHoldSeconds, ClimbRules.PayAgainSeconds
+	assert(ClimbRules.IsWorthPaying(hold, math.huge) and ClimbRules.IsWorthPaying(3, again))
+	assert(not ClimbRules.IsWorthPaying(hold - 0.1, math.huge), "off before they were on")
+	assert(not ClimbRules.IsWorthPaying(3, again - 1), "the same one again at once")
+	-- Whoever is thrown off in time was always worth something the first time.
+	assert(hold > ClimbRules.SettleSeconds and hold < ClimbRules.SetSeconds / 2)
+end)
+
 test("nobody hangs in front of what they came to shoot, or on top of each other", function()
 	for _, size in { Vector3.new(6, 6, 4), Vector3.new(14, 12, 6), Vector3.new(26, 20, 9) } do
 		local places = {}

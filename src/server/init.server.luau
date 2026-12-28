@@ -696,6 +696,8 @@ local airstrikeService = AirstrikeService.new(
 					combatService:CrashLand(character)
 				end
 			end)
+		elseif not kaijuService:CanBePushed(character) then
+			return
 		end
 		-- A player's own device moves their kaiju, and every other shows it flailing.
 		character:SetAttribute(LeapRules.ThrownAttribute, velocity)
@@ -1035,7 +1037,7 @@ local function evolve(evolutionId: string)
 	if character then
 		-- Nobody goes through that in its fist, and nothing else does.
 		combatService:DropCarried(character)
-		climbService:Clear()
+		climbService:LetGrow(EconomyContract.EvolveShelterSeconds)
 		KaijuRig.Grow(character, economyService:GetEvolutions())
 		-- It roars as it grows.
 		noise(character:GetPivot().Position, Config.Perception.HearRoar)

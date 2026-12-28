@@ -533,6 +533,15 @@ function KaijuService:TryStop(seconds: number): boolean
 	return true
 end
 
+-- Whether a blow that does not stop it may still shove it: not while it is down, nor while it
+-- has only just been. Asking does not start the clock.
+function KaijuService:CanBePushed(body: Model): boolean
+	if WeakSpotContract.IsDown(body, workspace:GetServerTimeNow()) then
+		return false
+	end
+	return not self._kaijuPlayer or os.clock() >= self._steadyUntil
+end
+
 -- Takes its feet from under it, if it is on them and has not just been down.
 function KaijuService:TryFloor(body: Model, backwards: boolean): boolean
 	local humanoid = body:FindFirstChildOfClass("Humanoid")

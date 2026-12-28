@@ -590,14 +590,15 @@ function CombatVisuals.Bellow(character: Model, center: Vector3, isVictory: bool
 		-- They leave through the top of the box.
 		local mouth = CFrame.lookAlong(head.Position, out) * CFrame.Angles(-math.pi / 2, 0, 0)
 		DustPool.Burst(mouth, {
-			count = if reducedEffects() then 8 else 20,
+			-- Thin enough to see the face through: the opening shot looks straight into it.
+			count = if reducedEffects() then 6 else 13,
 			size = 7 * form.scale,
 			speed = 70,
 			lifetime = 0.8,
 			color = color,
 			spread = 16,
-			opacity = 0.35,
-			glow = 0.6,
+			opacity = 0.22,
+			glow = 0.25,
 			acceleration = Vector3.zero,
 		})
 	end

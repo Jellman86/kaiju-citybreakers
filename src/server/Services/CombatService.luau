@@ -2179,12 +2179,21 @@ end
 -- The wave of air that goes out after every big area attack, whichever kaiju made it. It
 -- hardly hurts, and it clears the street: commanders are flung, vehicles slide away, and
 -- shells on their way in go off in the air (ShoveRules).
-function CombatService:_shove(character: Model, power: string, center: Vector3)
+-- With `isByItself` nobody has done anything: it makes room round the kaiju, and neither throws
+-- off whoever hangs on to it nor sends a strike back, which its player would be paid for.
+function CombatService:_shove(
+	character: Model,
+	power: string,
+	center: Vector3,
+	isByItself: boolean?
+)
 	-- The whirlpool is out in front somewhere. The rest come from under its feet.
-	if power ~= "Whirlpool" then
+	if power ~= "Whirlpool" and not isByItself then
 		self:_shakes(character)
 	end
-	self:_swat(center, ShoveRules.Radius(power))
+	if not isByItself then
+		self:_swat(center, ShoveRules.Radius(power))
+	end
 	self:_shakesGround(center, ShoveRules.Radius(power) * MineRules.ShakeShare)
 	self:PushAway(center, power, false)
 	self:_tell(Players:GetPlayerFromCharacter(character), {
@@ -4102,7 +4111,7 @@ function CombatService:GetUp(character: Model)
 		return
 	end
 	self:Recharge(player)
-	self:_shove(character, "Slam", feetOf(character, rootPart))
+	self:_shove(character, "Slam", feetOf(character, rootPart), true)
 end
 
 -- Its own player's device throws it; the others only have to see it flail.
