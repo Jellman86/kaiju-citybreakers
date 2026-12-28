@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Added
 
+- **A core is quicker to break in one against one,** and the city fights back harder for it: its crews put a gun right every ten seconds and its factory builds a free unit after ten idle ones. The kaiju has the same health there as in any other round.
+- **The second city is ready for you.** Alone as the kaiju, the first city to fall is a warning: guns in the others are better at once, and one more unit is waiting.
+- **Nobody is out for longer than 25 seconds.** It was 30 for a commander who had been beaten four times.
 - **The city fights with you.** With only one or two commanders against a person's kaiju, the city's own factory builds them free units, crews put wrecked guns up again and mend the power station and the core, and those are harder to break. The kaiju gets more health to match, so the fight is longer and closer, not softer.
 - **Your factory is yours from your second round.** Whoever has commanded a city before on this server starts with the factory open and the free tank on the line.
 - **ROAR.** The kaiju can throw back its head and roar, each of the four in its own way. Tanks, gunships and robots that see it stop shooting and back away for a moment, cars hop, windows shatter and its young run faster, but the whole city hears where it is. Straight after a building, a commander or a core goes down it is a victory roar: louder, longer, and one more on the chain. The computer's kaiju roars too.

@@ -11,7 +11,7 @@ RespawnRules.Attribute = "RespawnAt"
 RespawnRules.CityAttribute = "ReturnCity"
 RespawnRules.FirstSeconds = 15
 RespawnRules.ExtraSeconds = 5
-RespawnRules.LongestSeconds = 30
+RespawnRules.LongestSeconds = 25
 
 function RespawnRules.Wait(timesDown: number): number
 	return math.min(
