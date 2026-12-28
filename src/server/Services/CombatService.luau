@@ -3138,21 +3138,38 @@ function CombatService:_emptyHand(player: Player, character: Model?)
 	end
 end
 
--- The round is over and everybody has seen how. A heart that broke the last city has been
--- held up until now.
-function CombatService:ClearHands()
-	for character in self._carried do
-		local owner = Players:GetPlayerFromCharacter(character)
-		if owner then
-			self:_sendResult(owner, {
-				accepted = true,
-				abilityId = "carDrop",
-				sequence = 0,
-				hitCount = 0,
-			})
+-- Whatever this kaiju has in its hand is gone, and everybody is told: whoever plays it too,
+-- because this time it was not their doing. A throw that was still to come finds something
+-- else in the hand, or nothing, and is off.
+function CombatService:DropCarried(character: Model)
+	if self._grabService then
+		self._grabService:LetGo(character)
+	end
+	if not self._carried[character] then
+		return
+	end
+	self._carried[character] = nil
+	local result: AbilityResult = {
+		accepted = true,
+		abilityId = "carDrop",
+		sequence = 0,
+		hitCount = 0,
+	}
+	local owner = Players:GetPlayerFromCharacter(character)
+	if owner then
+		self:_sendResult(owner, result)
+	else
+		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
+	end
+end
+
+-- The round is over. A kaiju that has won holds a heart up until everybody has seen it.
+function CombatService:ClearHands(keepsHearts: boolean?)
+	for character, carried in table.clone(self._carried) do
+		if not (keepsHearts and carried.kind == GrabRules.Kind.Heart) then
+			self:DropCarried(character)
 		end
 	end
-	table.clear(self._carried)
 end
 
 -- Why it cannot pick anything up now, whatever it is. A heart does not wait for the hand to
@@ -3982,11 +3999,7 @@ end
 -- A broken weak spot has put the kaiju on the ground: everybody sees it go down.
 function CombatService:ShowFall(character: Model)
 	local owner = Players:GetPlayerFromCharacter(character)
-	if owner then
-		self:_emptyHand(owner, character)
-	elseif self._grabService then
-		self._grabService:LetGo(character)
-	end
+	self:DropCarried(character)
 	self:_broadcastEffect(owner, if owner then owner.UserId else KaijuLocator.AiUserId, {
 		accepted = true,
 		abilityId = "fall",
@@ -4106,14 +4119,20 @@ function CombatService:AiCar(
 		CarryRules.Range,
 		seconds + 0.6
 	)
+	local carried: Carried = { kind = kind, readyAt = os.clock() + seconds }
+	self._carried[character] = carried
 	announce({ abilityId = "carLift", hitCount = 0, effectOrigin = from, weapon = kind })
 	task.delay(seconds, function()
 		clearThreat(threatId)
+		if self._carried[character] ~= carried then
+			return
+		end
 		local aim = getAim()
 		if aim and self:_canAct(character) then
+			self._carried[character] = nil
 			self:_throwCar(nil, character, rootPart, kind, aim, announce)
 		else
-			announce({ abilityId = "carDrop", hitCount = 0 })
+			self:DropCarried(character)
 		end
 	end)
 	return seconds + 0.4
@@ -4136,22 +4155,26 @@ function CombatService:AiHeart(
 		result.sequence = 0
 		self:_broadcastEffect(nil, KaijuLocator.AiUserId, result)
 	end
+	local seconds = CarryRules.LiftSeconds + HeartRules.AiHoldSeconds
+	local carried: Carried = { kind = GrabRules.Kind.Heart, readyAt = os.clock() + seconds }
+	self._carried[character] = carried
 	announce({
 		abilityId = "carLift",
 		hitCount = 1,
 		effectOrigin = thing.position,
 		weapon = GrabRules.Kind.Heart,
 	})
-	local seconds = CarryRules.LiftSeconds + HeartRules.AiHoldSeconds
 	task.delay(seconds, function()
-		if self._roundService:GetPhase() ~= "Active" then
+		-- Once the round is over ClearHands decides.
+		if self._carried[character] ~= carried or self._roundService:GetPhase() ~= "Active" then
 			return
 		end
 		local aim = getAim()
 		if aim and self:_canAct(character) then
+			self._carried[character] = nil
 			self:_throwCar(nil, character, rootPart, GrabRules.Kind.Heart, aim, announce)
 		else
-			announce({ abilityId = "carDrop", hitCount = 0 })
+			self:DropCarried(character)
 		end
 	end)
 	return seconds + 0.4

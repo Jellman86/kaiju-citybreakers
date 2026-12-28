@@ -936,7 +936,7 @@ function KaijuPoser:_step(dt: number)
 	local rig, clip = self._rig, self._clip
 	if rig and rig.shell.Parent and rig.scale ~= rig.character:GetScale() then
 		-- It evolved in the middle of this. The new body carries on from here: a blow
-		-- that has been swung still lands, and a car stays in the air.
+		-- that has been swung still lands. What it carried, the server takes from it.
 		settle(rig)
 		rig = findRig(rig.character)
 		self._rig = rig

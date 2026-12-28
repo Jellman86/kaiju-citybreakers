@@ -30,6 +30,15 @@ TimberRules.Harm = table.freeze({
 	building = 12,
 	buildings = 3,
 })
+-- A kaiju is taller than most towers and hides the fall from its own player. So the end of the
+-- line answers for it: dust that stands up higher than its head and rolls out wider than its
+-- shoulders. `speed` and `slowing` are the particles'; between them they give the studs.
+TimberRules.Plume = table.freeze({ speed = 170, size = 42, lifetime = 3.6 })
+TimberRules.Roll = table.freeze({ speed = 125, size = 30, lifetime = 3.2 })
+TimberRules.Slowing = 1.6
+-- And whoever knocked it down feels it land, however far back their view is.
+TimberRules.FeltFrom = 450
+
 -- How far beside the wall still counts, and how far under its foot on a slope.
 TimberRules.Margin = 6
 local BELOW = 30
@@ -92,6 +101,16 @@ function TimberRules.Seconds(height: number): number
 		TimberRules.ShortestFall,
 		TimberRules.LongestFall
 	)
+end
+
+-- How hard its landing shakes the view and the hands of the one who did it, from 0 to 1.
+function TimberRules.Thump(height: number): number
+	return math.clamp(0.4 + height / 400, 0, 0.75)
+end
+
+-- How far a puff of dust gets before the air has stopped it, at its quickest.
+function TimberRules.Carries(puff: { speed: number }): number
+	return puff.speed / TimberRules.Slowing
 end
 
 -- How far over it is, in radians, when `t` of its fall is behind it: hardly at all for the

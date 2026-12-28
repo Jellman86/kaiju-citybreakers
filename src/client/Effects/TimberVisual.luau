@@ -119,10 +119,55 @@ function TimberVisual.Shadow(line: TimberRules.Line, seconds: number, grows: boo
 	end)
 end
 
+-- The one who knocked it down looks on from far behind their kaiju, where a thump that goes by
+-- the distance to the view is next to nothing.
+local function thump(line: TimberRules.Line, middle: Vector3)
+	local player = Players.LocalPlayer
+	local character = player.Character
+	if
+		character
+		and PlayerRole.IsKaiju(player)
+		and (character:GetPivot().Position - line.foot).Magnitude < TimberRules.FeltFrom
+	then
+		CameraShake.Add(TimberRules.Thump(line.height))
+	else
+		CameraShake.AddAt(middle, 0.5 + line.height / 260, 620)
+	end
+end
+
+-- Where the roof comes down: a column of dust, and more of it out to both sides, so that it
+-- shows over and round a kaiju that stands in front of it.
+local function crash(line: TimberRules.Line)
+	local plume, roll = TimberRules.Plume, TimberRules.Roll
+	local tip = (groundAt(line.foot + line.way * line.height * 0.92)) + Vector3.new(0, 4, 0)
+	DustPool.Burst(CFrame.new(tip), {
+		count = 14,
+		size = plume.size,
+		speed = plume.speed,
+		lifetime = plume.lifetime,
+		color = DUST,
+		area = Vector3.new(line.half, 2, line.half),
+		spread = 14,
+	})
+	local side = Vector3.new(-line.way.Z, 0, line.way.X)
+	for _, sign in { -1, 1 } do
+		local out = (side * sign + Vector3.new(0, 0.3, 0)).Unit
+		DustPool.Burst(CFrame.fromMatrix(tip + side * sign * line.half, line.way, out), {
+			count = 9,
+			size = roll.size,
+			speed = roll.speed,
+			lifetime = roll.lifetime,
+			color = DUST,
+			area = Vector3.new(line.half, 2, 6),
+			spread = 16,
+		})
+	end
+end
+
 -- It is down: a thump, and dust and bits of wall from one end to the other.
 function TimberVisual.Land(line: TimberRules.Line, isFar: boolean, isDusty: boolean)
 	local middle = line.foot + line.way * line.height / 2
-	CameraShake.AddAt(middle, 0.5 + line.height / 260, 620)
+	thump(line, middle)
 	if isFar then
 		DustPool.Burst(CFrame.new(middle + Vector3.new(0, 6, 0)), {
 			count = 9,
@@ -146,6 +191,9 @@ function TimberVisual.Land(line: TimberRules.Line, isFar: boolean, isDusty: bool
 			color = DUST,
 			area = Vector3.new(line.half * 2, 2, line.height / puffs),
 		})
+	end
+	if isDusty then
+		crash(line)
 	end
 end
 

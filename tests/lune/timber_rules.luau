@@ -134,5 +134,25 @@ test("one thing is said, and the best one", function()
 	assert(TimberRules.Say("gun", 2) == "CRUSHED: 2 GUNS")
 end)
 
+-- A kaiju as it wakes is some 102 studs high (61.7 before KaijuForm.Stature) and looked at
+-- from 220 studs behind and about as high as its head. The end of a tower lies 160 beyond it.
+test("whoever stands behind the kaiju sees where it came down", function()
+	local BEHIND, BEYOND, HEAD, EYE, HALF_WIDE = 220, 160, 102, 108, 42
+	local share = (BEHIND + BEYOND) / BEHIND
+	local hiddenUpTo = EYE + (HEAD - EYE) * share
+	local top = TimberRules.Carries(TimberRules.Plume)
+	assert(top + TimberRules.Plume.size / 2 > hiddenUpTo + 15, `{top} over {hiddenUpTo}`)
+	local out = TimberRules.Carries(TimberRules.Roll)
+	assert(out > HALF_WIDE * share, `{out} beside {HALF_WIDE * share}`)
+	-- Not so far that a street two blocks away is in the dust.
+	assert(top < 130 and out < 100)
+end)
+
+test("the one who did it feels it, on a phone too, and a bigger one more", function()
+	assert(TimberRules.Thump(TimberRules.Tall) >= 0.3, "phones start at 0.3 (Rumble)")
+	assert(TimberRules.Thump(120) > TimberRules.Thump(60))
+	assert(TimberRules.Thump(400) < 1, "less than a city")
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

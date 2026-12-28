@@ -1728,8 +1728,8 @@ function CombatController:_unbind()
 	self:_endBeam()
 	local character = player.Character
 	local hasHeart = HeartVisual.IsHolding(character)
-	-- The last city has fallen to it, so it holds the heart up until the server says that
-	-- everybody has gone.
+	-- If it has won, it holds the heart up until the server says that everybody has gone. If
+	-- it has lost, the server says so at once (carDrop), to this screen and all the others.
 	local isTriumph = hasHeart
 		and PlayerRole.IsKaiju(player)
 		and player:GetAttribute("RoundActive") ~= true
