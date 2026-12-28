@@ -23,7 +23,7 @@ local ATTRIBUTE = LastStandRules.Attribute
 local C, Face = Look.Color, Look.Face
 
 local WIDTH, HEIGHT = 760, 170
-local PHONE_WIDTH = 540
+local PHONE_WIDTH = 430
 local SHOWN_SECONDS, LEAVE_SECONDS = 4.5, 0.3
 -- Above the roofs, where the marker of a tank in a street can be seen.
 local MARKER_LIFT = Vector3.new(0, 26, 0)
