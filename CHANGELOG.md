@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 - **The second city is ready for you.** Alone as the kaiju, the first city to fall is a warning: guns in the others are better at once, and one more unit is waiting.
 - **Nobody is out for longer than 25 seconds.** It was 30 for a commander who had been beaten four times.
 - **LAST STAND!** When only one city is left, everything there is comes out to meet the kaiju: its wrecked guns are up again, free tanks and aircraft set out in waves, and its airbase hardly lets them land. A siren and a stamp say so to both sides, and a marker shows the kaiju where they come from. For as long as it lasts, everything the kaiju smashes counts double for its chain and its big attacks come back much sooner. It works against people, the computer's cities and the computer's kaiju, in both modes, but only if another city has fallen first.
-- **The only commander in a round is always back after 15 seconds,** however often the kaiju knocks them out. With two or more it still grows to 30.
+- **The only commander in a round is always back after 15 seconds,** however often the kaiju knocks them out. With two or more it still grows to 25.
 - **A run between players has a champion:** "CHAMPION: JOE, 3-1" on the results of its last round, or "IT'S A DRAW!", and a star at the champion's name until the next run ends.
 - **A run is four rounds instead of five:** a warm-up, one surprise, the DOUBLE TWIST and THE BIG ONE, so that more visits get to see the finale.
 - **When time runs out, both sides read how near they came:** what was left of the city and of the kaiju, in one line. "One city to go, and it had 12% left! You had 31%."
@@ -142,6 +142,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ### Fixed
 
+- **One stamp at a time across the screen.** LAST MINUTE! or a round's surprise could be drawn right over LAST STAND!, and LAST MINUTE! came and went unseen behind an evolution or over the choice of a new city. They now wait for each other.
+- Whoever dropped out of a round and came back to the lobby was told how it ended, with a card and a win or a loss in the run, as if they had played it. Now only if they take a city again.
 - **On a phone nothing lies on a button any more.** The kaiju's evolve dial covered GRAB CAR, the small goal covered ROAR, the small map covered BE A COMMANDER after a round, and a marker could sit on ROAR.
 - After a round the kaiju's own player was offered to grab hold of the kaiju's back, on top of the results.
 - **You can see past your kaiju's back with a mouse again.** Antlers, spikes and plates in front of the sights fade while a computer player aims, as they already did for everybody else.

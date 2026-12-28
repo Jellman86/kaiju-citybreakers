@@ -122,13 +122,6 @@ function LastStandController.Start()
 		return if type(at) == "number" then Workspace:GetServerTimeNow() - at else nil
 	end
 
-	-- An evolution, another stamp or the choice of a new city has the screen to itself.
-	local function isBusy(): boolean
-		return player:GetAttribute(PanelState.Scene) == true
-			or player:GetAttribute(PanelState.Stamp) == true
-			or player:GetAttribute("NeedsEvacuation") == true
-	end
-
 	local function announce()
 		clear()
 		local mine = run
@@ -136,7 +129,7 @@ function LastStandController.Start()
 			local since = age()
 			if not since or since > LastStandRules.NewsSeconds or mine ~= run then
 				return
-			elseif not isBusy() then
+			elseif not PanelState.IsStageTaken() then
 				break
 			end
 			task.wait(0.1)

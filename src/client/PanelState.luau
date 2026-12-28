@@ -33,8 +33,9 @@ PanelState.CardsUp = "EvolutionCardsUp"
 -- A scene has the whole screen for a moment: a kaiju's own evolution (EvolveScene), or
 -- the kaiju waking at the start of a commander's round (OpeningShotController).
 PanelState.Scene = "EvolveScene"
--- What is different about this round is stamped across the screen (TwistController).
--- Nothing else is said until it has gone.
+-- Something is stamped across the screen: what is different about this round, the last minute
+-- or who finished it (TwistController), or the last stand (LastStandController). Nothing else
+-- is said until it has gone.
 PanelState.Stamp = "TwistStamp"
 -- A line of news is across the top, which on a phone is most of the way across.
 PanelState.Notice = "NoticeUp"
@@ -81,6 +82,14 @@ function PanelState.TakesInput(): boolean
 		or PanelState.JustClosed()
 		or player:GetAttribute("NeedsEvacuation") == true
 		or PanelState.IsDown()
+end
+
+-- Whether a scene, a stamp or the choice of a new city has the middle of the screen. The next
+-- stamp waits for that, as they all go in the same place.
+function PanelState.IsStageTaken(): boolean
+	return player:GetAttribute(PanelState.Scene) == true
+		or player:GetAttribute(PanelState.Stamp) == true
+		or player:GetAttribute("NeedsEvacuation") == true
 end
 
 function PanelState.OnChanged(callback: () -> ()): { RBXScriptConnection }

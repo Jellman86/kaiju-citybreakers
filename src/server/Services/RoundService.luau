@@ -614,7 +614,9 @@ function RoundService:_settleTally()
 			quitter = player
 		elseif player.UserId == self._kaijuUserId then
 			sides[player] = "Kaiju"
-		elseif self._assignedCities[tostring(player.UserId)] then
+		elseif
+			self._assignedCities[tostring(player.UserId)] and not self._quitters[player.UserId]
+		then
 			sides[player] = "Commander"
 		end
 	end
@@ -734,6 +736,14 @@ function RoundService:Start()
 	self._playerRemovingConnection = Players.PlayerRemoving:Connect(function(player)
 		self._run:Leave(player.UserId)
 		self:_shareRun()
+		-- They may be back in the lobby before it is over, and then it ends without them. If they
+		-- join in again they have a part in it again (RecordLateDefender).
+		if
+			(self._phase == "Active" or self._starting)
+			and self._assignedCities[tostring(player.UserId)]
+		then
+			self._quitters[player.UserId] = true
+		end
 	end)
 
 	for _, player in Players:GetPlayers() do
