@@ -176,11 +176,14 @@ function ChallengeRules.HasLearnt(
 	tuning: Tuning,
 	level: number,
 	used: { [string]: boolean },
-	elapsed: number
+	elapsed: number,
+	-- In a first round one card is enough until it has evolved.
+	isNewcomer: boolean?
 ): boolean
 	return level > 0
 		or (
-			used.smash == true
+			not isNewcomer
+			and used.smash == true
 			and used.special == true
 			and (used.power == true or elapsed >= tuning.LearntAnywaySeconds)
 		)

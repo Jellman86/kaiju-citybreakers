@@ -410,6 +410,11 @@ function RampageService:_note(event: ChallengeRules.Event)
 	end
 end
 
+-- Somebody who has never been to the end of a round here (FirstRound).
+function RampageService:_isNewcomer(player: Player): boolean
+	return not self._links.roundService:HasPlayed(player)
+end
+
 function RampageService:_moment(player: Player): ChallengeRules.Moment
 	local elapsed, left = self._links.roundService:GetActiveSeconds()
 	local cores = self._links.cityCoreService
@@ -430,7 +435,8 @@ function RampageService:_moment(player: Player): ChallengeRules.Moment
 			RULES,
 			self._links.economyService:GetEvolutionLevel(),
 			self._used,
-			elapsed
+			elapsed,
+			self:_isNewcomer(player)
 		),
 		weakestCore = weakest,
 	}
@@ -559,6 +565,11 @@ function RampageService:_guideGoals(player: Player, character: Model, at: Vector
 		return
 	end
 	local moment = self:_moment(player)
+	if not moment.hasLearnt and self:_isNewcomer(player) then
+		-- And then not in the same moment: there is the evolution itself to look at.
+		self._nextGoalAt = os.clock() + RULES.PauseSeconds
+		return
+	end
 	if challenge then
 		if ChallengeRules.IsCalledOff(RULES, moment) then
 			self:_end("", 0)
