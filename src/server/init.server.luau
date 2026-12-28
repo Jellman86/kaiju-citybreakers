@@ -540,6 +540,9 @@ factoryService:SetCallbacks({
 		-- Without a share, whoever it was is in there.
 		if not pointShare then
 			freeWithDamage(player, damage)
+			if jetService:IsFlying(player) then
+				badgeKeeper:Earn(player, "Pilot")
+			end
 		end
 		provokePack(nil, vehicleId)
 		if aiKaijuService then
