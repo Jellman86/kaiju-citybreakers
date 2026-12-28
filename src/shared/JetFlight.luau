@@ -22,6 +22,8 @@ JetFlight.HelpSeconds = 1.35
 -- Shoved by the kaiju: once round its own length, with hardly any say in it.
 JetFlight.KnockSeconds = 1.1
 JetFlight.KnockCost = 38
+-- Nothing carries it further than this into the top of the sky, however steeply it came.
+JetFlight.OverCeiling = 60
 
 -- Degrees a second.
 local ROLL = 205
@@ -239,7 +241,12 @@ local function step(state: State, input: Input, world: World, dt: number)
 		state.stalled = state.speed < JetFlight.Stall
 	end
 	-- Orthonormal again: a long flight is a great many small turns.
-	state.frame = CFrame.lookAlong(at + look * state.speed * dt, look, frame.UpVector)
+	local there = at + look * state.speed * dt
+	local highest = math.max(world.ceiling + JetFlight.OverCeiling, at.Y - 40 * dt)
+	if there.Y > highest then
+		there = Vector3.new(there.X, highest, there.Z)
+	end
+	state.frame = CFrame.lookAlong(there, look, frame.UpVector)
 end
 
 function JetFlight.Step(state: State, input: Input, world: World, dt: number)

@@ -14,6 +14,7 @@ local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local AirbaseContract = require(ReplicatedStorage.Shared.AirbaseContract)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local LastStandRules = require(ReplicatedStorage.Shared.LastStandRules)
 local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
@@ -24,8 +25,6 @@ local WorldPlan = require(ReplicatedStorage.Shared.World.WorldPlan)
 
 local ATTRIBUTE = VehicleContract.Attribute
 local STEP_SECONDS = 1 / 20
--- After a commander has taken a parked one out.
-local STAND_SECONDS = 7
 local LOOK_SECONDS = 0.5
 local FLAT = Vector3.new(1, 0, 1)
 -- Roofs are looked for from this high up.
@@ -35,6 +34,8 @@ local RACK = Vector3.new(7, -2, -4)
 -- Out past the hole in a dome before it turns round.
 local OUTLET = Vector3.new(0, 150, 0)
 local OUTLET_ROOM = 330
+local ABOVE_ALL = Vector3.new(0, 10000, 0)
+local NONE_GONE = {} :: { number }
 -- The second of the two keeps the kaiju's flying young off them, from as far off as this. The
 -- first only turns on one that is right beside it.
 local RIVAL_REACH = { 170, 620 }
@@ -83,6 +84,9 @@ type Base = {
 	-- The ones that stand there until they are sent up. Nothing but something to look at.
 	parked: { [number]: Model },
 	readyAt: { number },
+	-- The places whose aircraft a commander is flying, by the id of the jet. A city has no more
+	-- up at a time than it has places, whoever flies them.
+	lent: { [number]: string },
 	lastUpAt: number,
 	isWanted: boolean,
 }
@@ -171,6 +175,7 @@ function AirbaseService:_open()
 				flyers = {},
 				parked = {},
 				readyAt = table.create(AirWing.Craft, 0),
+				lent = {},
 				lastUpAt = -math.huge,
 				isWanted = false,
 			})
@@ -194,7 +199,7 @@ function AirbaseService:_openBase(base: Base)
 	self:_tell(base)
 end
 
--- A commander of the city stands in the ring in front of the hangar.
+-- A commander of the city stands in the ring in front of the hangar, on their own feet.
 function AirbaseService:_takeStep(base: Base, dt: number)
 	if base.isOpen or not isStanding(base.hangar) then
 		return
@@ -206,6 +211,7 @@ function AirbaseService:_takeStep(base: Base, dt: number)
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if
 			PlayerRole.IsHuman(player)
+			and VehicleContract.IsOnFoot(player)
 			and player:GetAttribute("AssignedCityId") == base.city.cityId
 			and humanoid
 			and humanoid.Health > 0
@@ -228,8 +234,9 @@ function AirbaseService:_takeStep(base: Base, dt: number)
 	end
 end
 
--- The top of whatever stands here: ground, a roof, or the glass over a city.
-function AirbaseService:_floor(x: number, z: number): number
+-- The top of whatever stands here: ground, a roof, or the glass over a city, for something that
+-- flies at `from`. Without that it is a city's own, which never goes in under the glass.
+function AirbaseService:_floor(x: number, z: number, from: Vector3?): number
 	local hit = workspace:Raycast(
 		Vector3.new(x, SKY, z),
 		Vector3.new(0, -DROP, 0),
@@ -241,11 +248,8 @@ function AirbaseService:_floor(x: number, z: number): number
 			break
 		end
 		local dome = WorldPlan.DomeOf(base.city)
-		local dx, dz = (x - dome.center.X) / dome.radius, (z - dome.center.Z) / dome.radius
-		local out = dx * dx + dz * dz
-		if out < 1 then
-			top = math.max(top, dome.center.Y + dome.height * math.sqrt(1 - out))
-		end
+		local roof = FloodRules.RoofAt(dome, from or dome.center + ABOVE_ALL, x, z, NONE_GONE)
+		top = math.max(top, roof or -math.huge)
 	end
 	return top
 end
@@ -331,7 +335,7 @@ function AirbaseService:_clearStand(base: Base, berth: number)
 end
 
 function AirbaseService:_park(base: Base, berth: number)
-	if base.parked[berth] or not isStanding(base.hangar) then
+	if base.parked[berth] or base.lent[berth] or not isStanding(base.hangar) then
 		return
 	end
 	local craft = AirWing.New(self._mapId, berth, base.base.frame)
@@ -524,7 +528,11 @@ function AirbaseService:_step(dt: number, kaiju: BasePart?)
 		self:_takeStep(base, dt)
 		if base.isWanted and now - base.lastUpAt >= AirWing.GapSeconds then
 			for berth = 1, AirWing.Craft do
-				if not base.flyers[berth] and now >= base.readyAt[berth] then
+				if
+					not base.flyers[berth]
+					and not base.lent[berth]
+					and now >= base.readyAt[berth]
+				then
 					self:_send(base, berth, now)
 					break
 				end
@@ -536,14 +544,16 @@ function AirbaseService:_step(dt: number, kaiju: BasePart?)
 				return self:_floor(x, z)
 			end
 			for berth, flyer in table.clone(base.flyers) do
-				local rival = if at then self:_rivalOf(flyer, berth) else nil
+				-- With a commander up in its place it breaks off and goes home.
+				local prey = if base.lent[berth] then nil else at
+				local rival = if prey then self:_rivalOf(flyer, berth) else nil
 				flyer.rival = rival
 				self:_fly(base, berth, flyer, {
 					base = base.base.frame,
-					target = if rival then rival.part.Position else at,
+					target = if rival then rival.part.Position else prey,
 					floor = floor,
 					outlet = if rival then nil else outlet,
-					mate = if at and not rival then self:_mateOf(base, berth, at) else nil,
+					mate = if prey and not rival then self:_mateOf(base, berth, prey) else nil,
 					isFlying = rival ~= nil,
 				}, dt)
 			end
@@ -570,22 +580,57 @@ function AirbaseService:GetStands(): { any }
 	return stands
 end
 
--- Somebody takes one of the parked ones out. Says which place it stood in; there is another in
--- it a little later.
-function AirbaseService:TakeStand(cityId: string): number
-	for _, base in self._bases do
+local function baseOf(bases: { Base }, cityId: string): Base?
+	for _, base in bases do
 		if base.city.cityId == cityId then
-			local berth = if base.parked[1] or not base.parked[2] then 1 else 2
-			self:_clearStand(base, berth)
-			base.readyAt[berth] = math.max(base.readyAt[berth], os.clock() + STAND_SECONDS)
-			return berth
+			return base
 		end
 	end
-	return 1
+	return nil
 end
 
-function AirbaseService:FloorAt(x: number, z: number): number
-	return self:_floor(x, z)
+-- Somebody takes one of the parked ones out, or, with none there, the place of one that is up.
+-- Says which place it is. It is theirs until GiveBackStand.
+function AirbaseService:TakeStand(cityId: string, jetId: string): number
+	local base = baseOf(self._bases, cityId)
+	if not base then
+		return 1
+	end
+	local best, most = 1, -1
+	for berth = 1, AirWing.Craft do
+		local score = if base.lent[berth]
+			then 0
+			elseif base.parked[berth] then 3
+			elseif base.flyers[berth] then 1
+			else 2
+		if score > most then
+			best, most = berth, score
+		end
+	end
+	self:_clearStand(base, best)
+	base.lent[best] = jetId
+	return best
+end
+
+-- They are out of it. The next one stands there after a while, and a longer one if it was lost.
+function AirbaseService:GiveBackStand(cityId: string, jetId: string, isLost: boolean)
+	local base = baseOf(self._bases, cityId)
+	if not base then
+		return
+	end
+	for berth, holder in base.lent do
+		if holder == jetId then
+			base.lent[berth] = nil
+			local wait = if isLost then AirWing.ReplaceSeconds else AirWing.TurnaroundSeconds
+			base.readyAt[berth] = math.max(base.readyAt[berth], os.clock() + turned(base, wait))
+			return
+		end
+	end
+end
+
+-- The top of whatever stands in a place, for something that flies at `from`.
+function AirbaseService:FloorAt(x: number, z: number, from: Vector3?): number
+	return self:_floor(x, z, from)
 end
 
 function AirbaseService:CanSee(from: Vector3, to: Vector3): boolean

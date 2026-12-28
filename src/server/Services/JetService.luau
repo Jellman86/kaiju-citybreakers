@@ -15,6 +15,7 @@ local AirWing = require(ReplicatedStorage.Shared.AirWing)
 local Config = require(ReplicatedStorage.Shared.Config)
 local FreeBody = require(script.Parent.Parent.World.FreeBody)
 local JetContract = require(ReplicatedStorage.Shared.JetContract)
+local JetFlight = require(ReplicatedStorage.Shared.JetFlight)
 local KaijuForm = require(ReplicatedStorage.Shared.KaijuForm)
 local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local MathValidation = require(ReplicatedStorage.Shared.MathValidation)
@@ -85,12 +86,14 @@ type Jet = {
 	health: number,
 	hurtAt: number,
 	knocks: number,
+	knockedAt: number,
 	allowance: JetContract.Allowance,
 	sequence: number,
 	heardAt: number,
 	resetAt: number,
 	shotAt: number,
 	missileAt: number,
+	salvos: number,
 	shots: number,
 }
 type Gate = { part: Part, prompt: ProximityPrompt, restsUntil: number, isOpen: boolean }
@@ -197,9 +200,11 @@ end
 
 function JetService:_syncGates()
 	local now = os.clock()
+	local standing = {} :: { [string]: boolean }
 	for _, stand in self._links.airbaseService:GetStands() do
 		local gate = self:_gateOf(stand)
 		gate.isOpen = stand.isOpen
+		standing[stand.cityId] = true
 		local problem = JetContract.Problem(
 			stand.isOpen,
 			now >= gate.restsUntil,
@@ -208,6 +213,13 @@ function JetService:_syncGates()
 		)
 		if gate.prompt.Enabled ~= (problem == nil) then
 			gate.prompt.Enabled = problem == nil
+		end
+	end
+	for cityId, gate in self._gates do
+		if not standing[cityId] and gate.prompt.Enabled then
+			-- The hangar has been smashed.
+			gate.isOpen = false
+			gate.prompt.Enabled = false
 		end
 	end
 end
@@ -255,11 +267,11 @@ end
 
 function JetService:_launch(player: Player, stand: any)
 	local now = os.clock()
-	local berth = self._links.airbaseService:TakeStand(stand.cityId)
-	local craft = AirWing.New(stand.mapId, berth, stand.frame)
-	local model, root = AirKit.Build(craft.shape.kind)
 	self._serial += 1
 	local id = `jet:{stand.cityId}:{self._serial}`
+	local berth = self._links.airbaseService:TakeStand(stand.cityId, id)
+	local craft = AirWing.New(stand.mapId, berth, stand.frame)
+	local model, root = AirKit.Build(craft.shape.kind)
 	model.Name = `PilotJet_{self._serial}`
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = VehicleContract.Authoring.DriverSeatName
@@ -285,6 +297,7 @@ function JetService:_launch(player: Player, stand: any)
 	model:SetAttribute(ATTRIBUTE.AttackSequence, 0)
 	model:SetAttribute(ATTRIBUTE.DriverUserId, player.UserId)
 	model:SetAttribute(JetContract.KnockAttribute, 0)
+	model:SetAttribute(JetContract.SalvoAttribute, 0)
 	model.Parent = self._folder
 	CollectionService:AddTag(model, VehicleContract.Tag)
 	local jet: Jet = {
@@ -303,12 +316,14 @@ function JetService:_launch(player: Player, stand: any)
 		health = JetContract.Health,
 		hurtAt = -math.huge,
 		knocks = 0,
+		knockedAt = -math.huge,
 		allowance = JetContract.Allow(now),
 		sequence = 0,
 		heardAt = now,
 		resetAt = -math.huge,
 		shotAt = -math.huge,
 		missileAt = -math.huge,
+		salvos = 0,
 		shots = 0,
 	}
 	self._jets[id] = jet
@@ -331,6 +346,7 @@ function JetService:_empty(jet: Jet): Model?
 	if not pilot then
 		return nil
 	end
+	self._links.airbaseService:GiveBackStand(jet.cityId, jet.id, jet.health <= 0)
 	self._links.onFlown(pilot, os.clock() - jet.boughtAt)
 	if pilot:GetAttribute(VehicleContract.PlayerAttribute) == jet.id then
 		pilot:SetAttribute(VehicleContract.PlayerAttribute, "")
@@ -344,8 +360,33 @@ function JetService:_empty(jet: Jet): Model?
 	return character
 end
 
--- The jet goes home, and whoever was in it comes down under a parachute.
-function JetService:_leave(jet: Jet)
+-- Whoever was in one that was at `from` comes down under a parachute, up and behind it: clear
+-- of its tail, and somewhere it has just flown through itself.
+function JetService:_drop(character: Model, from: CFrame, blownOut: boolean)
+	local airbases = self._links.airbaseService
+	local at = from.Position
+	local place = at - from.LookVector * 16 + Vector3.new(0, 12, 0)
+	if airbases:Meets(at, place) or self._links.floodService:IsGlassBetween(at, place) then
+		place = at
+	end
+	local kept = WorldPlan.KeepInside(place)
+	if (kept - place).Magnitude > 1 then
+		-- Out over the edge: at the nearest place on the map, and on top of what stands there.
+		place = Vector3.new(kept.X, math.max(kept.Y, airbases:FloorAt(kept.X, kept.Z) + 12), kept.Z)
+	end
+	task.defer(function()
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and character.Parent then
+			root.CFrame = CFrame.new(place)
+			root.AssemblyLinearVelocity = Vector3.zero
+			SafeDescent.Begin(character, blownOut)
+		end
+	end)
+end
+
+-- The jet goes home. Whoever was in it is dropped behind it, unless they are on their way
+-- somewhere else.
+function JetService:_leave(jet: Jet, isTaken: boolean?)
 	local character = self:_empty(jet)
 	if jet.phase == "Flown" then
 		jet.craft = AirWing.Adopt(
@@ -358,17 +399,8 @@ function JetService:_leave(jet: Jet)
 	jet.phase = "Home"
 	jet.since = os.clock()
 	jet.model:SetAttribute(ATTRIBUTE.State, VehicleContract.State.Advancing)
-	if character then
-		local root = character:FindFirstChild("HumanoidRootPart")
-		local at = jet.model:GetPivot()
-		task.defer(function()
-			if root and root:IsA("BasePart") and root.Parent then
-				-- Up and behind it, clear of its tail.
-				root.CFrame = CFrame.new(at.Position - at.LookVector * 16 + Vector3.new(0, 12, 0))
-				root.AssemblyLinearVelocity = Vector3.zero
-				SafeDescent.Begin(character, false)
-			end
-		end)
+	if character and not isTaken then
+		self:_drop(character, jet.model:GetPivot(), false)
 	end
 end
 
@@ -378,7 +410,8 @@ function JetService:_remove(jet: Jet)
 	jet.model:Destroy()
 end
 
-function JetService:_wreck(jet: Jet)
+-- `clear` is where it last was with nothing in its way: what it flew into is no place to be.
+function JetService:_wreck(jet: Jet, clear: CFrame)
 	local now = os.clock()
 	self._jets[jet.id] = nil
 	local gate = self._gates[jet.cityId]
@@ -395,7 +428,7 @@ function JetService:_wreck(jet: Jet)
 	end
 	self:_empty(jet)
 	if character then
-		task.defer(SafeDescent.Begin, character, true)
+		self:_drop(character, clear, true)
 	end
 	if now - jet.hurtAt < BLAME_SECONDS then
 		self._links.onDestroyed(jet.model)
@@ -411,10 +444,11 @@ function JetService:_wreck(jet: Jet)
 	task.delay(VehicleContract.WreckSeconds, jet.model.Destroy, jet.model)
 end
 
+-- They are wanted somewhere else, and whoever asks for them takes them there.
 function JetService:ReleasePlayer(player: Player)
 	for _, jet in self._jets do
 		if jet.pilot == player then
-			self:_leave(jet)
+			self:_leave(jet, true)
 		end
 	end
 end
@@ -448,7 +482,8 @@ function JetService:_hear(jet: Jet, pose: any, now: number)
 		return
 	end
 	local claimed = pose :: CFrame
-	local from, to = jet.model:GetPivot().Position, claimed.Position
+	local before = jet.model:GetPivot()
+	local from, to = before.Position, claimed.Position
 	local since = math.max(now - jet.heardAt, 1 / 60)
 	jet.heardAt = now
 	local kept = WorldPlan.KeepInside(to)
@@ -463,10 +498,12 @@ function JetService:_hear(jet: Jet, pose: any, now: number)
 	local hit = self._links.airbaseService:Meets(from, to)
 	if hit or self._links.floodService:IsGlassBetween(from, to) or isInKaiju(jet, to) then
 		jet.model:PivotTo(claimed - claimed.Position + (hit or to))
-		self:_wreck(jet)
+		self:_wreck(jet, before)
 		return
 	end
-	jet.velocity = (to - from) / since
+	-- Two messages that come together say nothing about how fast it is.
+	local way = (to - from) / since
+	jet.velocity = if way.Magnitude > JetFlight.Top then way.Unit * JetFlight.Top else way
 	jet.model:PivotTo(CFrame.lookAlong(to, claimed.LookVector, claimed.UpVector))
 end
 
@@ -542,6 +579,8 @@ function JetService:_fireMissiles(jet: Jet, player: Player, target: any, now: nu
 		return
 	end
 	jet.missileAt = now
+	jet.salvos += 1
+	jet.model:SetAttribute(JetContract.SalvoAttribute, jet.salvos)
 	for _, side in { -1, 1 } do
 		jet.shots += 1
 		self._links.turretService:LaunchMissile({
@@ -626,7 +665,7 @@ function JetService:_fly(jet: Jet, dt: number, now: number)
 		base = jet.base,
 		target = nil,
 		floor = function(x, z)
-			return self._links.airbaseService:FloorAt(x, z)
+			return self._links.airbaseService:FloorAt(x, z, craft.position)
 		end,
 		outlet = nil,
 	}, dt)
@@ -687,7 +726,7 @@ function JetService:Damage(id: string, amount: number): boolean
 	jet.health = math.max(0, jet.health - amount)
 	jet.model:SetAttribute(ATTRIBUTE.Health, jet.health)
 	if jet.health <= 0 then
-		self:_wreck(jet)
+		self:_wreck(jet, jet.model:GetPivot())
 	end
 	return true
 end
@@ -698,7 +737,13 @@ function JetService:Stun(id: string, _seconds: number)
 	if not jet then
 		return
 	elseif jet.phase == "Flown" then
-		jet.hurtAt = os.clock()
+		local now = os.clock()
+		jet.hurtAt = now
+		if now - jet.knockedAt < JetFlight.KnockSeconds then
+			-- Some things shove several times a second. Once round is enough to be going on with.
+			return
+		end
+		jet.knockedAt = now
 		jet.knocks += 1
 		jet.model:SetAttribute(JetContract.KnockAttribute, jet.knocks)
 	else

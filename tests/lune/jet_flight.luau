@@ -228,6 +228,25 @@ test("it cannot leave the sky or the map", function()
 	assert(out.frame.Position.Z > -1100, `and is still out there at {out.frame.Position.Z}`)
 end)
 
+test("the steepest climb with the boost on stays under the top of the sky", function()
+	local world = { floor = FLAT.floor, ceiling = 430, keep = FLAT.keep }
+	for nose = 35, 90, 5 do
+		local state = JetFlight.Begin(
+			CFrame.new(0, 300, 0) * CFrame.Angles(math.rad(nose), 0, 0),
+			JetFlight.Top
+		)
+		local highest = 0
+		for _ = 1, math.round(6 / STEP) do
+			JetFlight.Step(state, { pitch = 0.3, roll = 0, yaw = 0, throttle = 1 }, world, STEP)
+			highest = math.max(highest, state.frame.Position.Y)
+		end
+		assert(highest <= 430 + JetFlight.OverCeiling + 0.01, `{nose} degrees: up to {highest}`)
+		-- And it comes away from there by itself.
+		fly(state, HANDS_OFF, 4, world)
+		assert(state.frame.Position.Y < 430 + JetFlight.OverCeiling - 5, `{nose}: stuck up there`)
+	end
+end)
+
 test("a slow device flies the same line as a quick one", function()
 	local function route(step: number): any
 		local state = begin(500)

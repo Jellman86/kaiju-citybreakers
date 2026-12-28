@@ -16,6 +16,7 @@ local KaijuLocator = require(ReplicatedStorage.Shared.KaijuLocator)
 local KaijuRoster = require(ReplicatedStorage.Shared.KaijuRoster)
 local NestContract = require(ReplicatedStorage.Shared.NestContract)
 local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
+local PropPieces = require(ReplicatedStorage.Shared.World.PropPieces)
 local RampageRules = require(ReplicatedStorage.Shared.RampageRules)
 local RazorFlight = require(ReplicatedStorage.Shared.RazorFlight)
 local RoundTwist = require(ReplicatedStorage.Shared.RoundTwist)
@@ -143,6 +144,10 @@ end
 -- The nests of the map called `mapId`, all asleep.
 function NestService:Begin(mapId: string)
 	self:ClearRound()
+	if not PropPieces.Has("SkyNest") then
+		-- Nothing to look at, so nothing to find out about either.
+		return
+	end
 	for _, plan in WorldPlan.NestsOf(mapId) do
 		local news = Instance.new("Folder")
 		news.Name = plan.id

@@ -74,6 +74,19 @@ function FloodRules.SectorsAt(center: Vector3, radius: number, giant: Vector3): 
 	return found
 end
 
+-- Which piece of the glass is out this way from the middle.
+local function sectorOf(offset: Vector3): number
+	local out = flat(offset)
+	local best, most = 1, -math.huge
+	for sector = 1, FloodRules.Sectors do
+		local agrees = out:Dot(FloodRules.SectorOut(sector))
+		if agrees > most then
+			best, most = sector, agrees
+		end
+	end
+	return best
+end
+
 -- The piece of the glass that stands in a straight line between two places, or nil if none
 -- does. Over the city it is half a ball, as high as it is wide or not.
 function FloodRules.SectorBetween(dome: Dome, from: Vector3, to: Vector3): number?
@@ -87,15 +100,7 @@ function FloodRules.SectorBetween(dome: Dome, from: Vector3, to: Vector3): numbe
 	local root = math.sqrt(under)
 	for _, along in { (-b - root) / a, (-b + root) / a } do
 		if along > 0 and along < 1 then
-			local out = flat(from + (to - from) * along - dome.center)
-			local best, most = 1, -math.huge
-			for sector = 1, FloodRules.Sectors do
-				local agrees = out:Dot(FloodRules.SectorOut(sector))
-				if agrees > most then
-					best, most = sector, agrees
-				end
-			end
-			return best
+			return sectorOf(from + (to - from) * along - dome.center)
 		end
 	end
 	return nil
@@ -144,6 +149,23 @@ function FloodRules.IsInside(dome: Dome, position: Vector3): boolean
 	local offset = position - dome.center
 	return offset.Y < dome.height
 		and flat(offset).Magnitude <= FloodRules.Width(dome, math.max(0, offset.Y))
+end
+
+-- How high the glass stands over a place, for something that flies at `from`. Nil where there is
+-- none in its way: beside the dome, over a piece that is gone, and for whoever is under it.
+function FloodRules.RoofAt(
+	dome: Dome,
+	from: Vector3,
+	x: number,
+	z: number,
+	gone: { number }
+): number?
+	local offset = Vector3.new(x - dome.center.X, 0, z - dome.center.Z)
+	local share = offset.Magnitude / dome.radius
+	if share >= 1 or FloodRules.IsInside(dome, from) or table.find(gone, sectorOf(offset)) then
+		return nil
+	end
+	return dome.center.Y + dome.height * math.sqrt(1 - share * share)
 end
 
 -- How far it sweeps something that stays on its wheels.

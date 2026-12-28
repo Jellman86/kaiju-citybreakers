@@ -17,7 +17,9 @@ local BroodContract = require(ReplicatedStorage.Shared.BroodContract)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ControlMode = require(script.Parent.Parent.ControlMode)
+local DeepWater = require(script.Parent.Parent.World.DeepWater)
 local EnemyContract = require(ReplicatedStorage.Shared.EnemyContract)
+local FloodRules = require(ReplicatedStorage.Shared.FloodRules)
 local InputKind = require(script.Parent.Parent.InputKind)
 local JetContract = require(ReplicatedStorage.Shared.JetContract)
 local JetFlight = require(ReplicatedStorage.Shared.JetFlight)
@@ -57,6 +59,8 @@ local NOSE_REACH = 520
 -- The gun helps this much: for a thumb, and for a mouse, in degrees.
 local THUMB_ASSIST, MOUSE_ASSIST = 4.2, 2
 local LOOK_SECONDS = 0.1
+-- The server has said by now whether a pair of missiles went.
+local ANSWER_SECONDS = 1.2
 -- From the middle of a kaiju to its chest, as JetService has it.
 local CHEST = Vector3.new(0, 12, 0)
 local KAIJU_REACH, YOUNG_REACH = 30, 9
@@ -96,6 +100,8 @@ function JetController.new(
 		_sendClock = 0,
 		_shotAt = -math.huge,
 		_missileAt = -math.huge,
+		-- What the count of its salvos was when the last was asked for, until it is answered.
+		_salvos = nil :: number?,
 		_outSince = nil :: number?,
 		_knocks = 0,
 		_mouse = Vector2.zero,
@@ -183,7 +189,7 @@ end
 -- What is under it --------------------------------------------------------------------
 
 -- The top of whatever stands here: ground, a roof, the sea, or the glass over a city.
-function JetController:_floor(x: number, z: number): number
+function JetController:_floor(x: number, z: number, from: Vector3): number
 	local params = self._params
 	local hit = if params
 		then Workspace:Raycast(Vector3.new(x, SKY, z), Vector3.new(0, -DROP, 0), params)
@@ -195,12 +201,9 @@ function JetController:_floor(x: number, z: number): number
 		return math.max(top, WorldPlan.SeaLevel)
 	end
 	for _, city in WorldPlan.CitiesOf(region.id) do
-		local dome = WorldPlan.DomeOf(city)
-		local dx, dz = (x - dome.center.X) / dome.radius, (z - dome.center.Z) / dome.radius
-		local out = dx * dx + dz * dz
-		if out < 1 then
-			top = math.max(top, dome.center.Y + dome.height * math.sqrt(1 - out))
-		end
+		-- Under it, and where the kaiju has been through it, it is in nobody's way.
+		local gone = DeepWater.BrokenGlass(city.cityId)
+		top = math.max(top, FloodRules.RoofAt(WorldPlan.DomeOf(city), from, x, z, gone) or top)
 	end
 	return top
 end
@@ -272,6 +275,7 @@ function JetController:_begin(model: Model, id: string)
 	self._sendClock = 0
 	self._shotAt = -math.huge
 	self._missileAt = -math.huge
+	self._salvos = nil
 	self._outSince = nil
 	self._mouse = Vector2.zero
 	self._rotation = nil
@@ -331,7 +335,7 @@ function JetController:_takeOver(model: Model)
 	self._state = state
 	local world: JetFlight.World = {
 		floor = function(x, z)
-			return self:_floor(x, z)
+			return self:_floor(x, z, state.frame.Position)
 		end,
 		ceiling = JetContract.Ceiling,
 		keep = WorldPlan.KeepInside,
@@ -423,6 +427,24 @@ function JetController:_fire(state: JetFlight.State, now: number)
 	self._showShot(self._id, state.frame.Position + way * (gun.speed + state.speed) * gun.life)
 end
 
+function JetController:_salvoCount(): number
+	local model = self._model
+	return tonumber(if model then model:GetAttribute(JetContract.SalvoAttribute) else nil) or 0
+end
+
+-- The server saw it otherwise and nothing went: then there is nothing to wait for.
+function JetController:_checkSalvo()
+	local before = self._salvos
+	if not before then
+		return
+	elseif self:_salvoCount() ~= before then
+		self._salvos = nil
+	elseif os.clock() - self._missileAt > ANSWER_SECONDS then
+		self._salvos = nil
+		self._missileAt = -math.huge
+	end
+end
+
 function JetController:_missileWait(): number
 	return math.max(0, JetContract.Missile.seconds - (os.clock() - self._missileAt))
 end
@@ -436,6 +458,7 @@ function JetController:_fireMissiles()
 		return
 	end
 	self._missileAt = os.clock()
+	self._salvos = self:_salvoCount()
 	self:_send(ACTION.Missile, { target = goal.target })
 	if player:GetAttribute(JetContract.LessonAttribute) ~= nil then
 		player:SetAttribute(JetContract.LessonAttribute, "Fight")
@@ -582,6 +605,7 @@ function JetController:_update(dt: number)
 		CameraShake.Add(0.6)
 	end
 	self._knocks = knocks
+	self:_checkSalvo()
 	self:_learn(state)
 	self:_trail(dt)
 	self._lookClock += dt

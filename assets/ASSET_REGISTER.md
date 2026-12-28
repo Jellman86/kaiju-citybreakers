@@ -138,6 +138,7 @@ All rows: original work for this project, modelled and painted by the Blender sc
 | `129589542822812` Kaiju Citybreakers Finds (`SET=finds`), crash sites, aliens and treasures | ColossusHand `117437484143820`; ColossusHead `72881194939320`, glow `74654697795692`; GuardianArm `80952560142419`; OldGuardian `134683993175401`, glow `77658530933116`; PlaneNose `126011606000322`; PlaneTail `120502712875986`; SunkenGate `122149226282173`; WhaleBones `97591113064565`; WreckHeart `130577742787670`, glow `123402081080358`; WreckPod `84665642409464`, glow `80348154944580`; WreckRing `136276328568913`, glow `100013427499773`; WreckShard `79663134008608`, glow `78311653257133` | `92783293687483` |
 | `89841986902158` Kaiju Citybreakers Relics (`SET=relics`), old stones, bones and helpers | HelperGuardian `81716013264278`, glow `114221655097958`; HelperPod `103338038107127`, glow `72652657252763`; HelperRay `71509336398531`, glow `84076474018321`; Railgun `99483899584467`, glow `97622958880133`; RayGun `133053259755992`, glow `110759296441034`; RelicStone `117831338526579`, glow `100093267333343`; Trident `112319791571078`, glow `101499329916618` | `99212163116736` |
 | `109912856355767` Kaiju Citybreakers Mood (`SET=mood`), what makes each special place its own | AlienConsole `102016072642333`, glow `79036362863162`; AlienEggs `73831830221432`, glow `132519894875792`; AlienLamp `78170319578438`, glow `116825050812727`; AlienSuit `110861315770650`; CampFire `112348468578615`, glow `106157058299882`; CampLantern `120372335254192`, glow `127805092100895`; CampTent `109862755095577`; GlowShrooms `107904302402145`, glow `132126831355189`; GuardianHeart `120514387784617`, glow `134159178009439`; OldDiver `137458022732076`, glow `77015302147094`; SeaLantern `101642990315251`, glow `83661035780306`; SleeperPod `101119687765895`, glow `71979784056945`; SleeperPodOpen `84036620099429`, glow `85097653140823`; TempleColumn `137708673600721`; TempleColumnDown `85100919581852`; TempleFire `116709252405602`, glow `113984989318661`; TempleStatue `81727487776569`, glow `91648742032988` | `92389161712225` |
+| `99462571221887` Kaiju Citybreakers Nest (`SET=nest`), the kaiju's sky nest and what hatches there, from version 38 | Razorwing `78747028051816`, glow `110216487119878`; RazorwingWingLeft `84806451373583`, glow `115585385067722`; RazorwingWingRight `86725120775780`, glow `97616203161530`; SkyEgg `95770830667294`, glow `74818490154251`; SkyEggBroken `110475511540737`, glow `132618613142841`; SkyNest `126668236415716`, glow `74682940578470` | `91572203372075`, `106114846796283`, `136154775421257`, `131233483990417` |
 
 The vehicles of `Moonstreet` are a second set, from upload `107155600608571`: the first drove backwards. Not used any more: `73312155508108`, `84468910704723`, `127868450303825`, `80688817761031`, `88498349086809`, `79820176672048`, `131437698978580`, `122017817687723`, `124708012304323`, `98266655323225`, and the second set's cargo `95633538197842`.
 
@@ -253,17 +254,19 @@ All of them are the running game in Studio, at 1920 by 1080, with the interface 
 
 | Picture | Captured | Changed afterwards | Image ID |
 | --- | --- | --- | --- |
-| `icon.png` | 2026-12-27 | Cropped, thin outlines and the aiming cross painted out | not uploaded yet |
+| `icon.png` | 2026-12-27 | Cropped, thin outlines and the aiming cross painted out | `130111491188744` |
 | `thumb-1-jetpack.jpg` | 2026-12-24 | Nothing | `99814114919724` |
-| `thumb-2-climb.jpg` | 2026-12-27 | Aiming cross painted out, words added | not uploaded yet |
-| `thumb-3-monster.jpg` | 2026-12-27 | The same | not uploaded yet |
-| `thumb-4-treasure.jpg` | 2026-12-27 | The same | not uploaded yet |
+| `thumb-2-climb.jpg` | 2026-12-27 | Aiming cross painted out, words added | `115682051414396` |
+| `thumb-3-monster.jpg` | 2026-12-27 | The same | `117894389524427` |
+| `thumb-4-treasure.jpg` | 2026-12-27 | The same | `119570498776117` |
 | `thumb-5-maelgrim.jpg` | 2026-12-25 | Nothing | `78707050778741` |
-| `thumb-6-moon.jpg` | 2026-12-27 | Aiming cross painted out | not uploaded yet |
+| `thumb-6-moon.jpg` | 2026-12-27 | Aiming cross painted out | `94851421231545` |
+
+All of them went on the store page with version 37, on 2026-12-28.
 
 The words are set in Londrina Solid (OFL 1.1), as in the game. Older pictures, still on Roblox and no longer used: icon `136808568109686`, `121562130022946`, `114690381857766`, `137741199321602`, `98131169524244`, and the old lobby `128445304472352`.
 
-Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867`, `105911601144778`, `124769193611948` and `139033195990691`. All are approved and active.
+Four of them were uploaded again as home-page pictures, which Roblox stores separately: `131404314836867` (jetpack), `126585206945554` (climb), `107276973499449` (Maelgrim) and `119047311898773` (moon). All are approved, and active since version 37. No longer active: `105911601144778`, `124769193611948`, `139033195990691`.
 
 ## Tutorial pictures
 

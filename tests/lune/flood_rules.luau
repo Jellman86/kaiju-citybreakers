@@ -108,6 +108,26 @@ test("the dome fills to the top and stays full", function()
 	assert(Rules.Width(DOME, 0) == RADIUS and Rules.Width(DOME, DOME.height) == 0)
 end)
 
+test("the glass is a roof for whoever is outside, but not where it is broken", function()
+	local outside = CENTER + Vector3.new(0, 60, RADIUS * 3)
+	assert(
+		math.abs(
+			(Rules.RoofAt(DOME, outside, CENTER.X, CENTER.Z, {}) :: number)
+				- (CENTER.Y + DOME.height)
+		) < 0.01
+	)
+	assert(Rules.RoofAt(DOME, outside, CENTER.X + RADIUS * 1.01, CENTER.Z, {}) == nil)
+	-- Under it there is only the city to fly into.
+	local inside = CENTER + Vector3.new(0, 60, 40)
+	assert(Rules.RoofAt(DOME, inside, CENTER.X, CENTER.Z, {}) == nil)
+	for sector = 1, Rules.Sectors do
+		local at = CENTER + Rules.SectorOut(sector) * RADIUS * 0.8
+		assert(Rules.RoofAt(DOME, outside, at.X, at.Z, {}))
+		assert(Rules.RoofAt(DOME, outside, at.X, at.Z, { sector }) == nil)
+		assert(Rules.RoofAt(DOME, outside, at.X, at.Z, { sector % Rules.Sectors + 1 }))
+	end
+end)
+
 test("nobody is hurt by it", function()
 	assert(Rules.Scratch <= 2)
 	assert(Rules.MostOfHealth < 1)

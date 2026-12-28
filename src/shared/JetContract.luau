@@ -13,6 +13,8 @@ JetContract.Kind = "Jet"
 JetContract.PromptName = "JetPrompt"
 -- On the jet: goes up by one each time something shoves it.
 JetContract.KnockAttribute = "JetKnocks"
+-- On the jet: goes up by one each time its missiles really go.
+JetContract.SalvoAttribute = "JetSalvos"
 -- On a player, by their own device: how far they are with learning to fly (GuideRules).
 JetContract.LessonAttribute = "JetLesson"
 -- On a player: the stick pushed up is nose up, for whoever wants it so.
