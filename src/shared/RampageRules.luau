@@ -53,7 +53,7 @@ RampageRules.Trophy = table.freeze({
 RampageRules.TooSoon = -1
 -- The rest there is to shout about: a strike knocked back where it came from, a submarine
 -- sunk with its own torpedoes, and somebody thrown off its back before their bomb was set.
-export type Feat = "Batted" | "Sunk" | "Shaken"
+export type Feat = "Batted" | "Sunk" | "Shaken" | "Cracked"
 -- On its player: the server time at which its big attacks were last made ready.
 RampageRules.ReadyAttribute = "AttacksReadyAt"
 -- On a commander's body: the server time at which the kaiju or its pack last hit it.

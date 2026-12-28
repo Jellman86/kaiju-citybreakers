@@ -811,13 +811,16 @@ local Config = {
 		-- Chains and challenges together pay no more than this share of the energy an
 		-- evolution takes, so that nobody evolves much sooner for them.
 		BonusShare = 0.2,
-		-- What there is for hitting back. HealShare is of all its health. Together they pay no
+		-- What there is for hitting back. HealShare is of all its health, and some make its big
+		-- attacks ready at once. Together they pay no
 		-- more than this share of an evolution before the next one.
 		FeatShare = 0.35,
 		Feats = {
-			Batted = { Energy = 12, ChainHits = 2, HealShare = 0 },
-			Sunk = { Energy = 25, ChainHits = 4, HealShare = 0.05 },
-			Shaken = { Energy = 15, ChainHits = 3, HealShare = 0.02 },
+			Batted = { Energy = 12, ChainHits = 2, HealShare = 0, Readies = false },
+			Sunk = { Energy = 25, ChainHits = 4, HealShare = 0.05, Readies = true },
+			Shaken = { Energy = 15, ChainHits = 3, HealShare = 0.02, Readies = true },
+			-- A power station or a core has cracked, twice each (CityRuin.StageOf).
+			Cracked = { Energy = 4, ChainHits = 2, HealShare = 0, Readies = true },
 		},
 		Challenge = {
 			FirstAfterSeconds = 60,

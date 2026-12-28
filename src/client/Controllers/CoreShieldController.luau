@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local CityCoreContract = require(ReplicatedStorage.Shared.CityCoreContract)
+local CityRuin = require(ReplicatedStorage.Shared.CityRuin)
 local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local CombatVisuals = require(script.Parent.Parent.Effects.CombatVisuals)
 local GameMode = require(ReplicatedStorage.Shared.GameMode)
@@ -51,6 +52,10 @@ local UPDATE_SECONDS = 0.05
 -- How far the bolts fly when a station blows, and from how far off that is shown.
 local BLAST_REACH = 95
 local BLAST_SEEN = 1400
+-- The same for one that only cracks, and how high up it does.
+local CRACK_REACH = 60
+local CRACK_SEEN = 900
+local CRACK_HEIGHT = 46
 -- A shield giving out: loud this close to it, and felt this far off.
 local SHIELD_NEAR = 900
 local SHIELD_FELT = 700
@@ -92,6 +97,8 @@ function CoreShieldController.new(roundController: any, intelController: any)
 		_intelController = intelController,
 		_domes = {} :: { [string]: Dome },
 		_streams = {} :: { [string]: Stream },
+		-- How far each station and core had cracked when last looked at (CityRuin.StageOf).
+		_cracks = {} :: { [string]: number },
 		_connection = nil :: RBXScriptConnection?,
 	}, CoreShieldController)
 end
@@ -317,9 +324,29 @@ local function glow(dome: Dome): boolean
 	return isOwn
 end
 
+-- Shows it when a station or a core has cracked further. The first look only takes note.
+function CoreShieldController:_crack(key: string, structureId: string, health: number, most: number)
+	local before: number? = self._cracks[key]
+	local stage = CityRuin.StageOf(health / math.max(1, most))
+	self._cracks[key] = math.max(before or 0, stage)
+	local plan = WorldPlan.Get().buildingById[structureId]
+	local camera = Workspace.CurrentCamera
+	if not before or stage <= before or health <= 0 or not plan or not camera then
+		return
+	end
+	local at = plan.cframe.Position + Vector3.new(0, CRACK_HEIGHT, 0)
+	if (camera.CFrame.Position - at).Magnitude < CRACK_SEEN then
+		CombatVisuals.PowerBlast(at, CRACK_REACH, BLUE)
+		CameraShake.AddAt(at, 0.6, SHIELD_FELT, "Shield")
+	end
+end
+
 function CoreShieldController:_update()
 	local snapshot = self._roundController:GetSnapshot()
 	local isActive = snapshot ~= nil and snapshot.phase == "Active"
+	if not isActive then
+		table.clear(self._cracks)
+	end
 	local wanted = {} :: { [string]: boolean }
 	for _, core in if isActive then snapshot.coreSnapshots or {} else {} do
 		local definition = CityCoreContract.GetDefinition(core.cityId)
@@ -328,6 +355,17 @@ function CoreShieldController:_update()
 		end
 		local coreId = definition.fallbackStructureId
 		local isLocked = core.power ~= nil and core.power.locked == true
+		if not GameMode.IsRuin() then
+			self:_crack(core.cityId, coreId, core.health, core.maxHealth)
+			if core.power then
+				self:_crack(
+					`{core.cityId}:cracks`,
+					WorldPlan.PowerStationId(core.cityId),
+					core.power.health,
+					core.power.maxHealth
+				)
+			end
+		end
 		local dome = if core.power then self:_dome(core.cityId, coreId, CORE) else nil
 		if dome then
 			wanted[core.cityId] = true

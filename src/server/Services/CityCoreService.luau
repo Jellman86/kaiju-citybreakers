@@ -70,6 +70,8 @@ type CoreRecord = {
 	ruin: Ruin?,
 	-- How much of the city has come down round a core that is losing (CityRuin.StageOf).
 	stage: number,
+	-- The same for its power station, which only cracks.
+	stationStage: number,
 	fellAt: number?,
 	-- The health of what its crews look after when they last looked, and from when it has been
 	-- quiet long enough for them to work on it (CrewPlate).
@@ -204,12 +206,15 @@ end
 function CityCoreService.new(
 	onCoreDestroyed: CoreDestroyedCallback,
 	onCoreChanged: CoreChangedCallback,
-	onStationDestroyed: CoreDestroyedCallback
+	onStationDestroyed: CoreDestroyedCallback,
+	-- One of the two has cracked: it lost a third of its health for the first time.
+	onCracked: () -> ()
 )
 	local self = setmetatable({}, CityCoreService)
 	self._onCoreDestroyed = onCoreDestroyed
 	self._onCoreChanged = onCoreChanged
 	self._onStationDestroyed = onStationDestroyed
+	self._onCracked = onCracked
 	self._cores = {} :: { [string]: CoreRecord }
 	self._activeCityIds = {} :: { string }
 	self._beaconFolder = nil :: Folder?
@@ -509,6 +514,7 @@ function CityCoreService:ResetForRound(
 			lastRepairAt = -math.huge,
 			aegisReadyAt = 0,
 			stage = 0,
+			stationStage = 0,
 			crewSaw = math.huge,
 			crewCalmAt = -math.huge,
 			ruin = if self._isRuin
@@ -802,6 +808,7 @@ function CityCoreService:_crumble(record: CoreRecord)
 		wanted += CityRuin.StageFalls(passed, #list)
 	end
 	record.stage = stage
+	self._onCracked()
 	local falling = {} :: { Model }
 	for _, building in list do
 		if #falling >= wanted then
@@ -1127,6 +1134,13 @@ function CityCoreService:HandleStructureState(
 					record.linkedStructure:SetAttribute(CoreShield.PoweredAttribute, nil)
 				end
 				self._onStationDestroyed(record.cityId, player)
+			elseif newState == "Damaged" then
+				local health, most = healthOf(structure)
+				local stage = CityRuin.StageOf(health / math.max(1, most))
+				if stage > record.stationStage then
+					record.stationStage = stage
+					self._onCracked()
+				end
 			end
 			self._onCoreChanged()
 			return

@@ -264,6 +264,9 @@ type City = {
 	shunnedUntil: number,
 	tall: number,
 	stationFor: number,
+	-- How far its station and its core have cracked (CityRuin.StageOf).
+	stationCracks: number,
+	coreCracks: number,
 	coreFor: number,
 }
 type Commander = {
@@ -439,6 +442,8 @@ function Round.Run(side: Side, random: any): Outcome
 			shunnedUntil = 0,
 			tall = plan.tall,
 			stationFor = 0,
+			stationCracks = 0,
+			coreCracks = 0,
 			coreFor = 0,
 		})
 	end
@@ -813,6 +818,15 @@ function Round.Run(side: Side, random: any): Outcome
 				evolvedAt[#evolvedAt] = now
 				restUntil = now + EconomyContract.EvolutionRestSeconds
 				bonusPaid = 0
+			end
+		end
+		-- A station or a core has cracked, which readies its big attacks (RampageService).
+		local function crack()
+			if not isComputer then
+				local worth = Config.Rampage.Feats.Cracked
+				ready += 1
+				health = math.min(whole, health + whole * worth.HealShare)
+				eat(worth.Energy, true)
 			end
 		end
 		if now == 1 and RoundTwist.Is(RoundTwist.HeadStart) then
@@ -1862,6 +1876,11 @@ function Round.Run(side: Side, random: any): Outcome
 				end
 			elseif where == "Station" and now >= placeUntil then
 				city.station -= onto
+				local cracks = CityRuin.StageOf(city.station / STATION)
+				if city.station > 0 and cracks > city.stationCracks then
+					city.stationCracks = cracks
+					crack()
+				end
 				city.stationFor += 1
 				if city.station <= 0 then
 					table.insert(stations, city.stationFor)
@@ -1883,6 +1902,11 @@ function Round.Run(side: Side, random: any): Outcome
 					end
 				end
 				city.core -= onto
+				local cracks = CityRuin.StageOf(city.core / CORE)
+				if city.core > 0 and cracks > city.coreCracks then
+					city.coreCracks = cracks
+					crack()
+				end
 				if hasPerk("AegisShield") and now >= city.aegisAt then
 					city.aegisAt = now + 25
 					city.core = math.min(CORE, city.core + CoreShield.Mend(CORE, 0.15, damageShare))

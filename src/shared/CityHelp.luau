@@ -67,7 +67,7 @@ local BY_COMMANDERS = table.freeze({
 		PlateShare = 0.02,
 		Armour = 1,
 		CrateTiers = 1,
-		KaijuHealth = 1.35,
+		KaijuHealth = 1.25,
 	}),
 }) :: { Help }
 

@@ -333,6 +333,8 @@ function RampageService:NoteFeat(feat: RampageRules.Feat)
 	if kaiju then
 		if worth.HealShare > 0 then
 			self._links.kaijuService:HealKaiju(worth.HealShare)
+		end
+		if worth.Readies then
 			self._links.combatService:Recharge(kaiju)
 		end
 		local economy = self._links.economyService

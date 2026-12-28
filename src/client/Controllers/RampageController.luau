@@ -71,6 +71,7 @@ local SHOUTS: { [string]: string } = table.freeze({
 	Batted = "KNOCKED BACK!",
 	Sunk = "SUBMARINE SUNK!",
 	Shaken = "SHOOK THEM OFF!",
+	Cracked = "CRACKED IT!",
 })
 local CRUSHED = Vector2.new(330, 50)
 local CRUSHED_SECONDS = 2
@@ -506,7 +507,7 @@ local function buildTrophy(gui: ScreenGui): Drawn
 		healthWords.Text = `+{math.round(heals * 100)}% HEALTH`
 		food.Visible = paid > 0
 		health.Visible = isPaid and heals > 0
-		ready.Visible = health.Visible
+		ready.Visible = isPaid and (worth == nil or worth.Readies)
 		none.Visible = not isPaid
 		foodWords.Text = `+{paid} ENERGY`
 		local special = ActionLook.Get("special", KaijuRoster.Of(player.Character))

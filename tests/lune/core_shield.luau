@@ -57,11 +57,11 @@ test("the fewer cores there are to defend, the tougher each one is", function()
 		assert(share > before and share <= 1, `{cores} cores: {share}`)
 		before = share
 	end
-	assert(CoreShield.DamageShare(4, 4) == 1, "a full game changed")
+	assert(CoreShield.DamageShare(4, 4) > 0.65, "a fist hardly scratches a core in a full game")
 end)
 
 test("a repair undoes about as many blows however few cores there are", function()
-	assert(CoreShield.Mend(170, 0.25, 1) == 43, "a full game changed")
+	assert(CoreShield.Mend(170, 0.25, 1) == 43, "a mend without a shield changed")
 	local most = 0
 	for cores = 1, 4 do
 		local share = CoreShield.DamageShare(cores, cores)

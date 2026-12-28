@@ -276,6 +276,8 @@ end, function(_cityId, killerPlayer)
 		"Food"
 	)
 	kaijuService:HealKaiju(Config.Round.KaijuPowerStationHealFraction, 0)
+end, function()
+	rampageService:NoteFeat("Cracked")
 end)
 cityCoreService:SetEconomyService(economyService)
 economyService:SetUpkeepMultiplierProvider(function()

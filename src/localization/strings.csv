@@ -1500,6 +1500,7 @@ KELUAR DULU","街を修理
 ,KNOCKED BACK!,,Shout; the kaiju has hit a torpedo back or blown bombs away,¡DEVUELTO!,DEVOLVIDO!,RENVOYÉ !,ZURÜCKGESCHLAGEN!,RISPEDITO!,ODBITE!,GERİ VURULDU!,DIPUKUL BALIK!,打ち返した！,되받아쳤다!
 ,SUBMARINE SUNK!,,Shout; the kaiju has sunk the submarine with its own torpedoes,¡SUBMARINO HUNDIDO!,SUBMARINO AFUNDADO!,SOUS-MARIN COULÉ !,U-BOOT VERSENKT!,SOTTOMARINO AFFONDATO!,ŁÓDŹ ZATOPIONA!,DENİZALTI BATTI!,KAPAL SELAM TENGGELAM!,潜水艦を沈めた！,잠수함 격침!
 ,SHOOK THEM OFF!,,Shout; the kaiju has thrown a commander off its back,¡TE LO QUITASTE DE ENCIMA!,DERRUBOU DAS COSTAS!,TU T'EN ES DÉBARRASSÉ !,ABGESCHÜTTELT!,TE LO SEI SCROLLATO!,STRZĄŚNIĘTY!,SIRTINDAN ATTIN!,BERHASIL DIJATUHKAN!,振り落とした！,떨쳐 냈다!
+,CRACKED IT!,,Shout; the kaiju has cracked a power station or a city core,¡SE AGRIETA!,RACHOU!,ÇA SE FISSURE !,RISSE DRIN!,SI SPACCA!,PĘKA!,ÇATLADI!,RETAK!,ひびが入った！,금이 갔다!
 ,+{1:int}% HEALTH,,+6% HEALTH,+{1:int}% DE SALUD,+{1:int}% DE VIDA,+{1:int}% DE SANTÉ,+{1:int}% LEBEN,+{1:int}% SALUTE,+{1:int}% ZDROWIA,+%{1:int} CAN,+{1:int}% NYAWA,体力 +{1:int}%,체력 +{1:int}%
 ,ATTACKS READY,,Shout; both big attacks can be used at once,ATAQUES LISTOS,ATAQUES PRONTOS,ATTAQUES PRÊTES,ANGRIFFE BEREIT,ATTACCHI PRONTI,ATAKI GOTOWE,SALDIRILAR HAZIR,SERANGAN SIAP,大技がすぐ使える,공격 준비 완료
 ,+{1:int} ENERGY,,+30 ENERGY,+{1:int} DE ENERGÍA,+{1:int} DE ENERGIA,+{1:int} D'ÉNERGIE,+{1:int} ENERGIE,+{1:int} ENERGIA,+{1:int} ENERGII,+{1:int} ENERJİ,+{1:int} ENERGI,エネルギー +{1:int},에너지 +{1:int}

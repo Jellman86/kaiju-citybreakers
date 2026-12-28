@@ -1414,17 +1414,19 @@ The four kaiju came closer together. Between the best and the worst, against fou
 - **Decision, a bomb is why you climb (`ClimbRules`):** `4` seconds on its back sets one, it goes off `2.4` seconds later for `3%`, and whoever is still on is blown off with it. Shots from there count `1.5` times, not twice.
 - **Decision, one clock for everything that stops the kaiju (`WeakSpotContract.SteadySeconds = 7`).** A spot, a mine, a ram, a bomb and a strike in a row kept a player from doing anything for up to `20` seconds.
 - **Decision, a chain pays as you go (`Config.Rampage`):** `5`, `9` and `15` energy for its steps and `1%`, `2%` and `4%` of the health back. Feats pay too: a thing knocked back `12` energy, a submarine `25` and `5%` health, a climber shaken off `15` and `2%`. All of them together pay at most `35%` of the next evolution, and a climber pays only after `1.5` seconds on it and once in `30`, so that a friend cannot feed it by hopping on and off. The third evolution costs `320`, not `380`, and the rest after one is `40` seconds, not `60`.
+- **Decision, a siege has beats (`CityRuin.StageOf`, `Config.Rampage.Feats.Cracked`):** the critic called hitting one core for two to four minutes the dullest part of playing the kaiju. A station and a core crack at `66%` and `33%`. Each crack readies both big attacks, pays `4` energy and keeps a chain alive. With a heal of `2%` as well the kaiju won `10` to `20` more rounds in a hundred on paper, so there is none, a core feels `30%`, `50%`, `66%` and `72%` of a fist (from `32%`, `55%`, `80%` and all of it, by how many cores there are), and a kaiju against four has a quarter more health, not a third.
+- **Hypothesis:** nobody hits a core with nothing but SMASH any more. Measure: the share of blows on stations and cores that are big attacks, and whether a tester uses one within `4` seconds of a crack.
 - **Decision, every player's kaiju wakes facing the outpost,** and its five buildings pay `7` each, `35` of the `140`. In one run in Studio the first wall fell `10` seconds after the first step, and `12` seconds after it the ring stood at `40`.
 - **Decision, a twentieth is told (`TollRules`):** `-2%`, `-3%`, `-5%`, counted up over the kaiju's head while hits follow each other within `4` seconds.
 - **Decision, a handicap that is said out loud (`ComebackRules`):** two lost rounds in a row to other players give `15%` more health or `250` points (`120` each in a team), three or more give twice that, and a win ends it. Only between players.
-- **Decision, Brontide `1.1` and Maelgrim `1.16`** of the usual health, from `1` and `1.08`. In `tools/balance/rounds_versus.luau` (paper rounds, seeded) the kaiju wins:
+- **Decision, Brontide `1.1` and Maelgrim `1.16`** of the usual health, from `1` and `1.08`. In `tools/balance/rounds_versus.luau` (paper rounds, seeded) the kaiju wins this often. The last number in each cell is with the cracks:
 
   | | one commander | two | four |
   | --- | --- | --- | --- |
-  | Brontide before, after | `54%`, `59%` | `34%`, `51%` | `42%`, `49%` |
-  | Maelgrim before, after | `63%`, `69%` | `53%`, `56%` | `45%`, `45%` |
-  | Tecton | `74%` | `69%` | `59%` |
-  | Perigon | `83%` | `72%` | `68%` |
+  | Brontide before, after | `54%`, `59%`, `56%` | `34%`, `51%`, `55%` | `42%`, `49%`, `46%` |
+  | Maelgrim before, after | `63%`, `69%`, `65%` | `53%`, `56%`, `61%` | `45%`, `45%`, `57%` |
+  | Tecton | `74%`, `81%` | `69%`, `68%` | `59%`, `74%` |
+  | Perigon | `83%`, `78%` | `72%`, `82%` | `68%`, `78%` |
 
   The lab knows nothing of healing by chains, of hitting back or of the bomb, so the real kaiju is stronger than this.
 - **A fault that made the kaiju feel light:** its hips are `33` studs up, so Roblox called it landed until it was `32` studs off the ground, and every throw and leap was cut off after `0.3` seconds. The same throw went `26` studs before and `97` after.

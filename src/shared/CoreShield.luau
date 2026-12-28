@@ -16,13 +16,13 @@ CoreShield.PoweredAttribute = "ShieldPowered"
 CoreShield.HitsAttribute = "ShieldHits"
 
 -- How much of a blow a core feels, by how many cores there are to defend.
-local SHARE = table.freeze({ 0.32, 0.55, 0.8, 1 })
+local SHARE = table.freeze({ 0.3, 0.5, 0.66, 0.72 })
 -- Only fists are cut that far. Anything it has to wait for, aim or throw does more, so that
 -- there is a better way to beat a core than to stand there and hit it.
 local OTHER_GAIN = 1.75
 -- Repairs are never cut to less than this share. It goes down with the smallest one above, or
 -- a repair would undo more blows in a game of two than in any other.
-local LEAST_MEND = 0.4
+local LEAST_MEND = 0.375
 
 -- The computer's cities are balanced against their guns, and there are always three.
 function CoreShield.DamageShare(commanders: number, cores: number): number
