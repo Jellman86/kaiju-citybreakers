@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 ## [Unreleased]
 
+### Added in version 41
+
+- **The last five badges are on Roblox:** Climb It!, Nest Waker, Treasure Hunter, Deep Diver and Moon Landing. The other five came with version 40, as Roblox gives away five a day.
+
 ### Added in version 40
 
 - **Ten badges.** Three for commanders, three for the kaiju and four for anybody: play a round to the end, win on either side, evolve three times, hit the kaiju from a plane, set off a bomb on its back, wake a sky nest, reach a treasure first, and finish a round in The Deep and on The Moon. They are free, give nothing in the game, and every one can be had alone.

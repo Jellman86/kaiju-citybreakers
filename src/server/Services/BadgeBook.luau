@@ -25,11 +25,11 @@ BadgeBook.Ids = table.freeze({
 	Smashed = 938209186975847,
 	Grown = 3675273158723836,
 	Pilot = 1381899765724232,
-	Climber = 0,
-	Nest = 0,
-	Treasure = 0,
-	Deep = 0,
-	Moon = 0,
+	Climber = 1291650901884849,
+	Nest = 1730238873348805,
+	Treasure = 2272403269104123,
+	Deep = 4022541819289758,
+	Moon = 2252939305100053,
 } :: { [Key]: number })
 
 -- For playing on another map than the first.

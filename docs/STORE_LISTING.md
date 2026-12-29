@@ -86,11 +86,11 @@ Ten, all free. The game knows them by the names in the first column (`src/server
 | `Smashed` | City Smasher | Win a round as the kaiju. | 938209186975847 |
 | `Grown` | Fully Grown | Evolve your kaiju three times in one round. | 3675273158723836 |
 | `Pilot` | Ace Pilot | Hit the kaiju from a plane you are flying. | 1381899765724232 |
-| `Climber` | Climb It! | Climb onto a kaiju and set off a bomb on its back. | not made yet |
-| `Nest` | Nest Waker | Wake a sky nest as the kaiju. | not made yet |
-| `Treasure` | Treasure Hunter | Be the first to reach a treasure out in the wild. | not made yet |
-| `Deep` | Deep Diver | Play a round to the end in The Deep. | not made yet |
-| `Moon` | Moon Landing | Play a round to the end on The Moon. | not made yet |
+| `Climber` | Climb It! | Climb onto a kaiju and set off a bomb on its back. | 1291650901884849 |
+| `Nest` | Nest Waker | Wake a sky nest as the kaiju. | 1730238873348805 |
+| `Treasure` | Treasure Hunter | Be the first to reach a treasure out in the wild. | 2272403269104123 |
+| `Deep` | Deep Diver | Play a round to the end in The Deep. | 4022541819289758 |
+| `Moon` | Moon Landing | Play a round to the end on The Moon. | 2252939305100053 |
 
 - Five are free in a day (GMT), and each one more costs 100 Robux. They are made with `POST /legacy-badges/v1/universes/{universeId}/badges` as `multipart`, always with `expectedCost` 0, which Roblox refuses if it would cost anything. Scope: `legacy-universe.badge:manage-and-spend-robux`.
 - They are in English only. Names and descriptions can be translated with `PATCH /legacy-game-internationalization/v1/badges/{badgeId}/name-description/language-codes/{languageCode}`.
