@@ -2,6 +2,13 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-29 — Version 41 is published, with all ten badges
+
+- **Published:** place version 41 at 01:21, built from commit `e75847b`. The only change since version 40 is the numbers of `Climber`, `Nest`, `Treasure`, `Deep` and `Moon`. Roblox's own server reports version 41 with 475 scripts, none of the test tools, and all ten badges by name, all enabled. **Nobody has played it yet: n = 0.**
+- **What was run:** all the checks on the code. The badges themselves were tried in Studio for version 40, see below.
+- **Still not tried:** a badge really being given by Roblox, somebody coming back with one, and the suites with several players.
+- **Numbers from Roblox can now be read** (Analytics Query API). Before version 37: between 1 and 4 players a day, 42 visits up to 27 December, on average 9 minutes on a tablet and 29 on a console. Whether tablets close the game by themselves is not known. Who wins the rounds is counted from version 37 on and shows up to a day later. Frame rate and crashes are only shown from 100 players a day.
+
 ## 2026-12-28 — Version 40 is published, with the first five badges
 
 - **Published:** place version 40 at 18:47, built from commit `da469d0`. Roblox's own server reports version 40 with 475 scripts, none of the test tools, and the five badges by name, all enabled. The call that asks which badges somebody has was run there too, and answered with an empty list, which is right. **Nobody has played it yet: n = 0.**
@@ -9,7 +16,7 @@ Automated Studio runs validate integration and instrumentation; they do not coun
 - **Someone who has played before:** made up in Studio, as there are no badges there. The lobby says WELCOME BACK, the button I'VE PLAYED BEFORE is gone and the next round is one with a surprise.
 - **Not tried:** a badge really being given by Roblox, and somebody coming back with one. That needs the published game and a player.
 - **Not run: the suites with several players**, as with versions 38 and 39.
-- **Still to come:** `Climber`, `Nest`, `Treasure`, `Deep` and `Moon` are not on Roblox yet, as it gives away five badges a day. Until then nothing happens when they are earned.
+- **Still to come:** `Climber`, `Nest`, `Treasure`, `Deep` and `Moon` were not on Roblox yet, as it gives away five badges a day. They came with version 41.
 
 ## 2026-12-28 — Version 39 is published, and every screen was looked at
 
