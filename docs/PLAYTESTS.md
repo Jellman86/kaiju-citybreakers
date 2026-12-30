@@ -2,6 +2,15 @@
 
 Automated Studio runs validate integration and instrumentation; they do not count as human playtest evidence. Human sessions record age band only when freely volunteered and necessary, never names, account IDs, or chat.
 
+## 2026-12-30 — The first numbers on who wins
+
+- **Where from:** Roblox's Analytics Query API, read on 30 December for 28 and 29 December. The 30th was not in yet. At most two people a day, none of them new, so this is a handful of rounds by the same few players and not a measure of balance.
+- **Who wins:** 28 results came in, one for each player in each finished round. The 12 oldest carry no side or outcome. The other 16 are about 12 rounds (two players in one round give two results, and which belong together is worked out from the hour and the map). The kaiju's side won about 9 of them and the commanders about 3.
+- **Before or after the kaiju lost 10% of its health:** nearly all before. Only one finished round is from version 39 or later, and the kaiju won it. The worry that the kaiju is now too weak has nothing for it or against it yet.
+- **Tablets:** on 28 December, 12 visits of 12 minutes on average with 14 finished rounds, so little more than one round a visit. On consoles, 3 visits of 35 minutes with 13 finished rounds, so about four. **Hypothesis:** the game closes itself on the tablet around the change from one round to the next. It fits as well with somebody who stops after a round. Measure: ask the person with the tablet, or watch one go from the results into the next round.
+- **Planes** were flown 8 times on 28 December, 7 of them on Storm Island.
+- **Nothing was changed** on these numbers.
+
 ## 2026-12-29 — Version 41 is published, with all ten badges
 
 - **Published:** place version 41 at 01:21, built from commit `e75847b`. The only change since version 40 is the numbers of `Climber`, `Nest`, `Treasure`, `Deep` and `Moon`. Roblox's own server reports version 41 with 475 scripts, none of the test tools, and all ten badges by name, all enabled. **Nobody has played it yet: n = 0.**
