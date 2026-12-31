@@ -10,7 +10,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Rel
 
 - The kit used to try the game in Studio is kept in `tools/testkit`, with how to use it. It only ever goes into a test copy.
 - The December handoff note (`docs/HANDOFF_OPUS_5_6.md`) is gone: what still counts is in the other documents.
-- The notes on publishing version 37 are back in the playtest, testing and store documents. They had stayed behind on another branch.
 
 ### Added in version 41
 
