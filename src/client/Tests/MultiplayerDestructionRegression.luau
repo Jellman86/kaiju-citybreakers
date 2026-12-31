@@ -1,319 +1,253 @@
 --!strict
 
-local CollectionService = game:GetService("CollectionService")
-local ContextActionService = game:GetService("ContextActionService")
+-- Client half of the three-player Studio regression. It performs requested inputs
+-- and reports observations; the server alone decides whether the run passed.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local StudioTestService: any = nil
 if RunService:IsStudio() then
 	StudioTestService = game:GetService("StudioTestService")
 end
 
-local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
+local ActionPad = require(script.Parent.Parent.ActionPad)
+local PanelState = require(script.Parent.Parent.PanelState)
+local LobbyContract = require(ReplicatedStorage.Shared.LobbyContract)
+local AirstrikeRules = require(ReplicatedStorage.Shared.AirstrikeRules)
+local MapRoster = require(ReplicatedStorage.Shared.MapRoster)
+local PlayerRole = require(ReplicatedStorage.Shared.PlayerRole)
 local StudioTestProtocol = require(ReplicatedStorage.Shared.StudioTestProtocol)
 
 local MultiplayerDestructionRegression = {}
 
-local function waitUntil(predicate: () -> boolean, timeoutSeconds: number): boolean
-	local deadline = os.clock() + timeoutSeconds
-	while os.clock() < deadline do
-		if predicate() then
-			return true
-		end
-		task.wait(0.1)
-	end
-	return predicate()
-end
+-- How many pictures this window has drawn. A window that is covered up, or on a computer
+-- that is locked, draws none, and what is only written when one is drawn is then not there.
+local framesDrawn = 0
 
-local function isRequestedTest(): boolean
+-- The map the requested test plays on, or nil when there is no test.
+local function requestedMap(): MapRoster.Map?
 	if StudioTestService == nil then
-		return false
+		return nil
 	end
-
 	local ok, args = pcall(function()
 		return StudioTestService:GetTestArgs()
 	end)
-	return ok and args == StudioTestProtocol.MultiplayerDestructionTest
+	local requested, mapId = StudioTestProtocol.Read(if ok then args else nil)
+	return if requested then MapRoster.Get(mapId) else nil
 end
 
-local function findTarget(structureId: string): Model?
-	for _, tagged in CollectionService:GetTagged(DestructibleContract.Tag) do
-		if
-			tagged:IsA("Model")
-			and tagged:GetAttribute(DestructibleContract.Attribute.StructureId) == structureId
-		then
-			return tagged
+local function collapsedList(): string
+	local ids = {} :: { string }
+	for id in CityState.GetFolder():GetAttributes() do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return table.concat(ids, ",")
+end
+
+-- What a check of the screen turns on, for whoever has to find out why it failed.
+local function screenState(): string
+	local player = Players.LocalPlayer
+	local open = {} :: { string }
+	for _, attribute in PanelState.Attribute do
+		if player:GetAttribute(attribute) == true then
+			table.insert(open, attribute)
 		end
 	end
-	return nil
-end
-
-local function measureLocalizedDamage(target: Model): (number, number, number)
-	local container = target:FindFirstChild("ClientLocalizedDamage")
-	if not container or not container:IsA("Model") then
-		return 0, 0, 0
-	end
-	local holes = 0
-	local visibleParts = 0
-	for _, descendant in container:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant.LocalTransparencyModifier < 1 then
-			visibleParts += 1
-			if descendant.Name == "LocalizedDamageHole" then
-				holes += 1
-			end
+	local strikes = {} :: { string }
+	for _, other in Players:GetPlayers() do
+		local phase = other:GetAttribute(AirstrikeRules.PlayerAttribute.Phase)
+		if phase ~= nil then
+			table.insert(strikes, tostring(phase))
 		end
 	end
-	local maximumSpan = 0
-	if visibleParts > 0 then
-		local _, bounds = container:GetBoundingBox()
-		maximumSpan = math.max(bounds.X, bounds.Y, bounds.Z)
-	end
-	return holes, visibleParts, maximumSpan
+	return `{framesDrawn} frames drawn, round {player:GetAttribute("RoundActive")}, `
+		.. `open "{table.concat(open, ",")}", strikes "{table.concat(strikes, ",")}"`
 end
 
-local function countVisibleNeon(variant: Model): number
-	local count = 0
-	for _, descendant in variant:GetDescendants() do
-		if
-			descendant:IsA("BasePart")
-			and descendant.LocalTransparencyModifier < 1
-			and descendant.Material == Enum.Material.Neon
-		then
-			count += 1
+local function observe(stage: string): { [string]: any }
+	local player = Players.LocalPlayer
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local visuals = workspace:FindFirstChild("LocalCityVisuals")
+	local evacuation = player.PlayerGui:FindFirstChild("EvacuationMapGui")
+	local panel = if evacuation then evacuation:FindFirstChild("EvacuationPanel") else nil
+	local repair = if evacuation then evacuation:FindFirstChild("RepairCoreButton") else nil
+	local airstrike = player.PlayerGui:FindFirstChild("AirstrikeHud")
+	local message = if airstrike then airstrike:FindFirstChild("Message", true) else nil
+	local choices = 0
+	if panel and panel:IsA("GuiObject") and panel.Visible then
+		for _, descendant in panel:GetDescendants() do
+			choices += if descendant:IsA("TextButton") then 1 else 0
 		end
 	end
-	return count
-end
-
-local function countVisibleParts(variant: Model): number
-	local visible = 0
-	for _, descendant in variant:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant.LocalTransparencyModifier < 1 then
-			visible += 1
-		end
-	end
-	return visible
-end
-
-local function countActiveDebris(): number
-	local active = 0
-	for _, descendant in workspace:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant.Name == "CosmeticDebris" then
-			active += 1
-		end
-	end
-	return active
-end
-
-local function getReticleViewportFraction(): Vector2
-	local camera = workspace.CurrentCamera
-	local reticle = Players.LocalPlayer.PlayerGui:FindFirstChild("AimReticle", true)
-	if
-		not camera
-		or not reticle
-		or not reticle:IsA("GuiObject")
-		or camera.ViewportSize.X <= 0
-		or camera.ViewportSize.Y <= 0
-	then
-		return Vector2.zero
-	end
-	local reticleCenter = reticle.AbsolutePosition + reticle.AbsoluteSize * 0.5
-	return Vector2.new(
-		reticleCenter.X / camera.ViewportSize.X,
-		reticleCenter.Y / camera.ViewportSize.Y
-	)
+	return {
+		kind = "report",
+		stage = stage,
+		role = tostring(player:GetAttribute("CharacterRole")),
+		collapsed = collapsedList(),
+		buildingsDrawn = if visuals then #visuals:GetChildren() else 0,
+		cameraMax = player.CameraMaxZoomDistance,
+		hasSmash = ActionPad.KeyFor("smash", false) ~= nil,
+		hasFire = ActionPad.KeyFor("fire", false) ~= nil,
+		evacuationChoices = choices,
+		repairLabel = if repair
+				and repair:IsA("TextButton")
+				and repair.Visible
+			then repair.Text
+			else "",
+		airstrike = if airstrike
+				and airstrike:IsA("ScreenGui")
+				and airstrike.Enabled
+				and message
+				and message:IsA("TextLabel")
+			then message.Text
+			else "",
+		health = if humanoid then humanoid.Health else -1,
+		framesDrawn = framesDrawn,
+		screen = screenState(),
+	}
 end
 
 function MultiplayerDestructionRegression.TryStart(
 	abilityRequestRemote: RemoteEvent,
 	remotes: Folder
 )
-	if not isRequestedTest() then
+	local map = requestedMap()
+	if not map then
 		return
 	end
-
+	RunService.RenderStepped:Connect(function()
+		framesDrawn += 1
+	end)
 	task.spawn(function()
-		local remoteInstance = remotes:WaitForChild(StudioTestProtocol.RemoteName, 20)
+		local remoteInstance = remotes:WaitForChild(StudioTestProtocol.RemoteName, 30)
 		if not remoteInstance or not remoteInstance:IsA("RemoteEvent") then
 			return
 		end
 		local testRemote = remoteInstance :: RemoteEvent
 		local sequence = 9000
 
+		-- What this client would press in the chooser, again before every game.
+		-- Nobody is at the controls of a test, and that is not to end it.
+		Players.LocalPlayer:SetAttribute("StayInBattle", true)
+		local wish: LobbyContract.Choice? = {
+			map = map.id,
+			side = "Kaiju",
+			-- Only the cities that somebody commands.
+			fill = "nobody",
+			kaiju = map.kaiju[1],
+		}
+		local settings = remotes:WaitForChild("PlayerSettings") :: RemoteEvent
+		task.spawn(function()
+			local player = Players.LocalPlayer
+			while testRemote.Parent do
+				if
+					wish
+					and PlayerRole.IsSpectator(player)
+					and not LobbyContract.IsQueued(player)
+				then
+					settings:FireServer({ play = wish })
+				end
+				task.wait(0.5)
+			end
+		end)
+
 		testRemote.OnClientEvent:Connect(function(payload)
-			if type(payload) ~= "table" or type(payload.command) ~= "string" then
+			if type(payload) ~= "table" then
 				return
 			end
-
-			if payload.command == "attack" and type(payload.hits) == "number" then
-				task.wait(0.5)
+			if payload.command == "attack" then
 				for _ = 1, payload.hits do
 					sequence += 1
 					abilityRequestRemote:FireServer({ abilityId = "basic", sequence = sequence })
 					task.wait(0.72)
 				end
-				return
-			end
-			if
-				payload.command == "human_fire"
-				and type(payload.shots) == "number"
-				and typeof(payload.target) == "Vector3"
-			then
-				task.wait(0.3)
+			elseif payload.command == "ability" then
+				sequence += 1
+				abilityRequestRemote:FireServer({
+					abilityId = payload.abilityId,
+					sequence = sequence,
+					aimDirection = payload.aimDirection,
+					aimPoint = payload.aimPoint,
+				})
+			elseif payload.command == "turret" then
+				local turretAction = remotes:FindFirstChild("TurretAction")
+				if turretAction and turretAction:IsA("RemoteEvent") then
+					turretAction:FireServer(payload.request)
+				end
+			elseif payload.command == "unit" then
+				local unitAction = remotes:FindFirstChild("UnitAction")
+				if unitAction and unitAction:IsA("RemoteEvent") then
+					unitAction:FireServer(payload.request)
+				end
+			elseif payload.command == "human_fire" then
+				-- On a busy computer this window can be seconds behind. Nobody shoots at
+				-- something that is still coming to rest in front of them.
+				if payload.part then
+					local last = payload.part.Position
+					for _ = 1, 20 do
+						task.wait(0.5)
+						local now = payload.part.Position
+						if (now - last).Magnitude < 1.5 then
+							break
+						end
+						last = now
+					end
+				end
 				for _ = 1, payload.shots do
 					local character = Players.LocalPlayer.Character
 					local head = character and character:FindFirstChild("Head")
-					local origin = if head and head:IsA("BasePart")
-						then head.Position
-						else Vector3.zero
-					local direction = payload.target - origin
-					if direction.Magnitude > 0.001 then
+					if head and head:IsA("BasePart") then
+						local target = if payload.part
+							then payload.part.Position
+							else payload.target
 						sequence += 1
 						abilityRequestRemote:FireServer({
 							abilityId = "humanFire",
 							sequence = sequence,
-							aimDirection = direction.Unit,
+							aimDirection = (target - head.Position).Unit,
 						})
 					end
 					task.wait(0.42)
 				end
-				return
-			end
-			if payload.command == "leave" then
+			elseif payload.command == "evolve" then
+				local pending =
+					tostring(Players.LocalPlayer:GetAttribute("EvolutionChoicesPending"))
+				local remote = remotes:FindFirstChild("EvolutionSelect")
+				if remote and remote:IsA("RemoteEvent") then
+					remote:FireServer({
+						-- What is on offer is chance. This branch leaves its blows as they are.
+						evolutionId = string.match(pending, "mob_[%w_]+")
+							or string.split(pending, ",")[1],
+					})
+				end
+			elseif payload.command == "city" then
+				local cityAction = remotes:FindFirstChild("CityAction")
+				if cityAction and cityAction:IsA("RemoteEvent") then
+					cityAction:FireServer(payload.request)
+				end
+			elseif payload.command == "wish" then
+				-- Without one they stay in the lobby.
+				wish = payload.wish
+				settings:FireServer(if wish then { play = wish } else { sitOut = true })
+			elseif payload.command == "watch" then
+				local watch = remotes:WaitForChild(LobbyContract.WatchRemote) :: RemoteEvent
+				watch:FireServer(payload.step)
+			elseif payload.command == "giveUp" then
+				-- What the button in the settings does.
+				wish = nil
+				settings:FireServer({ leave = true })
+			elseif payload.command == "leave" then
 				if StudioTestService:CanLeaveTest() then
 					StudioTestService:LeaveTest()
 				end
-				return
+			elseif payload.command == "report" then
+				testRemote:FireServer(observe(payload.stage))
 			end
-
-			if
-				payload.command ~= "report"
-				or type(payload.stage) ~= "string"
-				or type(payload.structureId) ~= "string"
-				or type(payload.expectedState) ~= "string"
-			then
-				return
-			end
-
-			local target: Model? = nil
-			waitUntil(function()
-				target = findTarget(payload.structureId)
-				return target ~= nil
-			end, 15)
-			if not target then
-				testRemote:FireServer({
-					kind = "report_error",
-					stage = payload.stage,
-					reason = "tagged target did not stream to client",
-				})
-				return
-			end
-			local resolvedTarget = target :: Model
-			if
-				not waitUntil(function()
-					return resolvedTarget:GetAttribute(DestructibleContract.Attribute.State)
-						== payload.expectedState
-				end, 15)
-			then
-				testRemote:FireServer({
-					kind = "report_error",
-					stage = payload.stage,
-					reason = "expected destruction attributes did not replicate to client",
-				})
-				return
-			end
-
-			task.wait(0.35)
-			local visuals = resolvedTarget:FindFirstChild("Visuals")
-			if not visuals or not visuals:IsA("Model") then
-				testRemote:FireServer({
-					kind = "report_error",
-					stage = payload.stage,
-					reason = "target visuals were unavailable on client",
-				})
-				return
-			end
-			local intact = visuals:FindFirstChild("Intact")
-			local damaged = visuals:FindFirstChild("Damaged")
-			local collapsed = visuals:FindFirstChild("Collapsed")
-			if
-				not intact
-				or not intact:IsA("Model")
-				or not damaged
-				or not damaged:IsA("Model")
-				or not collapsed
-				or not collapsed:IsA("Model")
-			then
-				testRemote:FireServer({
-					kind = "report_error",
-					stage = payload.stage,
-					reason = "target visual variants were unavailable on client",
-				})
-				return
-			end
-			local localizedHoleCount, localizedPartCount, localizedMaximumSpan =
-				measureLocalizedDamage(resolvedTarget)
-			local reticleViewportFraction = getReticleViewportFraction()
-
-			testRemote:FireServer({
-				kind = "report",
-				stage = payload.stage,
-				state = resolvedTarget:GetAttribute(DestructibleContract.Attribute.State),
-				sequence = resolvedTarget:GetAttribute(
-					DestructibleContract.Attribute.StateSequence
-				),
-				health = resolvedTarget:GetAttribute(DestructibleContract.Attribute.CurrentHealth),
-				intactVisible = countVisibleParts(intact),
-				damagedVisible = countVisibleParts(damaged),
-				collapsedVisible = countVisibleParts(collapsed),
-				debrisCount = countActiveDebris(),
-				damageZoneState = resolvedTarget:GetAttribute(
-					DestructibleContract.Attribute.DamageZoneState
-				),
-				impactSequence = resolvedTarget:GetAttribute(
-					DestructibleContract.Attribute.ImpactSequence
-				),
-				localizedHoleCount = localizedHoleCount,
-				localizedPartCount = localizedPartCount,
-				localizedMaximumSpan = localizedMaximumSpan,
-				damagedNeonCount = countVisibleNeon(damaged),
-				smashAnimationCount = Players.LocalPlayer:GetAttribute("ClientSmashAnimationCount")
-					or 0,
-				smashAnimationPhase = if Players.LocalPlayer.Character
-					then Players.LocalPlayer.Character:GetAttribute("ClientSmashAnimationPhase")
-						or "Idle"
-					else "Unavailable",
-				smashMaximumShellDisplacement = if Players.LocalPlayer.Character
-					then Players.LocalPlayer.Character:GetAttribute(
-						"ClientSmashMaximumShellDisplacement"
-					) or 0
-					else 0,
-				role = Players.LocalPlayer:GetAttribute("CharacterRole"),
-				cameraMin = Players.LocalPlayer.CameraMinZoomDistance,
-				cameraMax = Players.LocalPlayer.CameraMaxZoomDistance,
-				cameraType = if workspace.CurrentCamera
-					then tostring(workspace.CurrentCamera.CameraType)
-					else "Unavailable",
-				hasSmashButton = ContextActionService:GetButton("KaijuBasicAttack") ~= nil,
-				hasHumanFireButton = ContextActionService:GetButton("HumanBlasterFire") ~= nil,
-				hasAimReticle = Players.LocalPlayer.PlayerGui:FindFirstChild("AimReticle", true)
-					~= nil,
-				reticleXFraction = reticleViewportFraction.X,
-				reticleYFraction = reticleViewportFraction.Y,
-				usesDesktopReticle = UserInputService.PreferredInput
-					== Enum.PreferredInput.KeyboardAndMouse,
-				characterHealth = if Players.LocalPlayer.Character
-						and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-					then (
-						Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-					).Health
-					else -1,
-			})
 		end)
-
 		testRemote:FireServer({ kind = "ready" })
 	end)
 end

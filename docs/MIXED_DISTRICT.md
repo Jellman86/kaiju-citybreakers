@@ -1,5 +1,7 @@
 # Mixed district park/plaza blockout
 
+> **Historical record:** Phase 2D west park and plaza greybox layout before the generated four-city maps. For current maps and layouts see [../README.md](../README.md) and `src/shared/World/WorldPlan.luau`.
+
 Phase 2D begins with one optional west-side loop and a broad combat-release space. It deliberately does not multiply dense streets yet: the layout must first prove orientation, traversal, camera clearance, and scene-cost headroom.
 
 ## Evidence boundary

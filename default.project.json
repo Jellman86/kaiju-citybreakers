@@ -16,6 +16,35 @@
       },
       "Remotes": {
         "$className": "Folder"
+      },
+      "CityKit": {
+        "$className": "Folder",
+        "Meshes": {
+          "$path": "src/world/CityKitMeshes.rbxmx"
+        },
+        "Sheets": {
+          "$path": "src/world/CityKitSheets.rbxm"
+        }
+      },
+      "Props": {
+        "$path": "src/world/Props.rbxm"
+      },
+      "Reef": {
+        "$path": "src/world/ReefMeshes.rbxmx"
+      },
+      "PropSheets": {
+        "$path": "src/sheets"
+      }
+    },
+    "ServerStorage": {
+      "KaijuKit": {
+        "$className": "Folder",
+        "Meshes": {
+          "$path": "src/world/KaijuMeshes.rbxmx"
+        },
+        "Sheets": {
+          "$path": "src/world/KaijuSheets.rbxm"
+        }
       }
     },
     "ServerScriptService": {
@@ -37,13 +66,38 @@
     },
     "Workspace": {
       "$properties": {
-        "StreamingEnabled": true
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 320,
+        "StreamingTargetRadius": 2600,
+        "StreamingIntegrityMode": "PauseOutsideLoadedArea",
+        "FallenPartsDestroyHeight": -450
       },
       "Terrain": {
         "$path": "src/world/Terrain.rbxmx"
       },
       "KaijuFeelLab": {
         "$path": "src/world/KaijuFeelLab.rbxmx"
+      }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "$path": "src/materials"
+    },
+    "SoundService": {
+      "$properties": {
+        "DefaultListenerLocation": "None"
+      }
+    },
+    "LocalizationService": {
+      "$path": "src/localization"
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": false,
+        "ClockTime": 16.6
       }
     }
   }

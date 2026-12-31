@@ -1,5 +1,7 @@
 # Master implementation plan & milestone goal list
 
+> **Historical plan:** This is the earlier M0 to M8 milestone blueprint written before the living-island and two-map build was completed. For current facts see [../README.md](../README.md), [GAME_DESIGN.md](GAME_DESIGN.md), [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md), and `src/shared/`.
+
 This document is the concrete, execution-ready blueprint for building **Kaiju Citybreakers** under the asymmetric **1-Kaiju vs. 3–4 City Commanders** design ([GAME_DESIGN.md](GAME_DESIGN.md)). Each milestone has explicit goals, contracts, file scopes, iPad performance targets, and exit gates so an implementation agent can execute slice-by-slice without ambiguity.
 
 ## Starting baseline & git state

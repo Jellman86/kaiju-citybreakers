@@ -1,5 +1,9 @@
 # Capturable turret system
 
+> **Older design specification:** Written for the M2 and M3 turret milestones before gun wrecks, repairs and the two-map build. For current gun costs, limits, and rules see `src/shared/TurretContract.luau`, `src/shared/TurretDefinitions.luau`, `src/shared/EconomyContract.luau`, and [GAME_DESIGN.md](GAME_DESIGN.md).
+
+> **How a gun is built now:** `GunBody` (server) makes every gun from the original "battery" models: a base, a yaw motor, a pitch motor and whatever moves on that kind and tier (barrels that spin or slide back, a drum, hatches). `GunShape` holds the measurements, shared with the see-through preview. `TurretDefinitions` holds the numbers. `TurretEffectsController` moves it all on each client. The four Creator Store shells described below are no longer used.
+
 ## Purpose and evidence boundary
 
 Turrets are core asymmetric city-defence emplacements under [GAME_DESIGN.md](GAME_DESIGN.md) and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md):
@@ -66,6 +70,7 @@ Destroyed --round reset--> Neutral
 - The server raycasts from the authored muzzle and rejects targets obstructed by world geometry.
 - A target change starts a visible lock/wind-up before the first shot. Loss of eligibility, range, or line of sight cancels the lock.
 - A turret never accepts a target, hit, damage amount, capture result, or projectile position from a client.
+- A minigun prefers the kaiju's young and a rocket launcher whatever flies. That is a preference among what it can see and reach, and it falls back to the ordinary choice when there is none.
 - Target lock time, nearest-target priority, and the absence of friendly fire are provisional rules. Test whether the giant kaiju is unfairly focused and whether human cover creates real counterplay.
 
 ## Distinct attack profiles
@@ -78,6 +83,8 @@ All profiles share acquisition and team rules, but they must not collapse into o
 | Minigun | Single server raycasts after a longer spin-up, at a rapid bounded cadence | thin rapid tracers and persistent spin-up cue | react during spin-up; use cover |
 | Cannon | Fast server-simulated shell with swept segment raycasts and a small impact radius | visible travelling shell, trail, heavy impact ring | move after the firing cue |
 | Rocket | Slow server-simulated missile with swept segment raycasts and a larger radial impact | clearly visible missile body, longer trail, warning colour, explosion ring | dodge the travelling missile or use solid cover |
+
+Damage goes by tier. Against the kaiju a gun of tier 1, 2 and 3 does about `20`, `37` and `65` a second, and a minigun about a third more. What it does to the pack is written down separately (`UnitDamage`, `PackDamage`), so that making the kaiju tougher does not make its young tougher. The missile silo reaches `780` studs, the furthest of any gun, because it fires over the roofs.
 
 The server owns logical projectile position, collision, lifetime, team filtering, radial damage, and active count. Clients interpolate bounded pooled visuals from launch data and render impact effects from server results. Cosmetic parts are anchored, non-colliding, non-queryable, and do not create damage or physical blast pressure.
 

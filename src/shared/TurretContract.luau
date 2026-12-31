@@ -1,5 +1,7 @@
 --!strict
 
+local TurretDefinitions = require(script.Parent.TurretDefinitions)
+
 local TurretContract = {}
 
 TurretContract.Tag = "CapturableTurret"
@@ -31,17 +33,22 @@ TurretContract.Attribute = table.freeze({
 	FactoryId = "FactoryId",
 	Health = "TurretHealth",
 	MaxHealth = "TurretMaxHealth",
-})
-
-TurretContract.Aim = table.freeze({
-	AssemblyName = "AimAssembly",
-	OriginName = "AimOrigin",
-	TurntableName = "AimTurntable",
-	BarrelPrefix = "AimBarrel",
-	MuzzleName = "Muzzle",
-	OffsetXAttribute = "AimOffsetX",
-	OffsetYAttribute = "AimOffsetY",
-	LengthAttribute = "AimLength",
+	Tier = "TurretTier",
+	OwnerUserId = "OwnerUserId",
+	SupportStructureId = "SupportStructureId",
+	IsRuntimePlaced = "IsRuntimePlaced",
+	PilotUserId = "PilotUserId",
+	-- Server time until which it is stunned.
+	StunnedUntil = "StunnedUntil",
+	-- On a wreck: whether it is safe enough to put up again.
+	CanRebuild = "CanRebuild",
+	-- On the two guns beside a power station, which nobody has to claim.
+	GuardsStation = "GuardsStation",
+	-- On the two guns beside an airbase. They come with it (AirbaseService), or are taken like
+	-- any other.
+	GuardsAirbase = "GuardsAirbase",
+	-- Whether its barrels are turning, or its hatches are up: ready to fire.
+	Ready = "GunReady",
 })
 
 TurretContract.Rig = table.freeze({
@@ -49,9 +56,10 @@ TurretContract.Rig = table.freeze({
 	RootName = "RigRoot",
 	YawMotorName = "YawMotor",
 	PitchMotorName = "PitchMotor",
-	VisualMuzzleName = "VisualMuzzle",
+	-- Fixed at the axle: where the rules measure sight and shots from.
+	MuzzleName = "Muzzle",
 	MinimumPitchDegrees = -12,
-	MaximumPitchDegrees = 42,
+	MaximumPitchDegrees = 58,
 })
 
 TurretContract.TargetingState = table.freeze({
@@ -59,6 +67,12 @@ TurretContract.TargetingState = table.freeze({
 	Locking = "Locking",
 	Tracking = "Tracking",
 })
+
+-- What players call it. "Gun" on its own is any of them.
+function TurretContract.Label(archetype: any, tier: any): string
+	local profile = TurretDefinitions.Get(archetype, tier)
+	return if profile then profile.Name else "Gun"
+end
 
 function TurretContract.IsTeam(value: any): boolean
 	return value == TurretContract.NeutralTeam or value == "Human" or value == "Kaiju"

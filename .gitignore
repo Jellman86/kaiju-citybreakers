@@ -21,6 +21,18 @@
 /exports/models/*.fbx
 /exports/models/*.gltf
 /exports/models/*.glb
+/exports/models/citykit/
+/exports/models/kaiju/
+/exports/models/props/
+/exports/models/far/
+/exports/models/ground/
+/exports/models/reef/
+/exports/models/trees/
+/exports/models/map/
+/exports/models/sky/DaySky*.png
+/exports/models/sky/EveningSky*.png
+/exports/models/sky/NightSky*.png
+/exports/models/sky/MoonSky*.png
 /exports/textures/*.png
 /exports/textures/*.jpg
 /exports/textures/*.tga
@@ -29,3 +41,10 @@
 *.blend1
 *.blend2
 *.blend@
+__pycache__/
+
+/exports/models/store/
+/exports/models/cards/
+
+# The video for the store page: 46 MB, and Roblox keeps the one that counts.
+exports/trailer/

@@ -43,6 +43,27 @@ Stylized tokusatsu spectacle: chunky original monsters, miniature-like architect
 
 Final palette decisions should be made after concept silhouettes rather than treated as fixed branding.
 
+## Screens: each side has its own look
+
+A young tester looked at the first interface and said it was obviously made by AI: navy panels, teal lines, round corners and one safe typeface. It was all redrawn, and that look must not come back.
+
+| Who sees it | What it is made of | Lettering |
+| --- | --- | --- |
+| The kaiju | Torn black ink, with the colour of its present form. Round pins. | Londrina Solid |
+| Commanders | Painted steel plates, yellow and white, with bolts, chipped corners and ink. Square pins. | Barlow |
+| Everybody, on the deck | Ink posters with bone-white words and yellow accents. | Londrina Solid, Barlow |
+
+- Every shape comes from `client/Look`, every picture from its icon sheet. A plain frame with round corners is a mistake.
+- What a player can do now is in strong colour; what they cannot is grey. Red is danger, green is good news, yellow is a weak spot or your next job.
+- The thing a side waits for is the biggest thing it has: for the kaiju, the evolve meter in the middle of the bar and the posters it opens.
+- Sentences are short and say what to press.
+
+## Three maps, three moods
+
+- **Storm Island:** full daylight, green hills, warm windows.
+- **The Deep:** blue-green, glowing plants, light from above.
+- **The Moon:** black sky, hard sunlight, grey ground, and all the colour under the glass. White, mango, lagoon and berry are its paints.
+
 ## Effects hierarchy
 
 1. Gameplay telegraphs must be clearest.

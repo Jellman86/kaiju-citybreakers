@@ -1,5 +1,7 @@
 # Mixed-scale human and kaiju feasibility
 
+> **Historical record:** Early feasibility study for 10:1 mixed-scale human and kaiju characters. For current roles, scale, and controls see [../README.md](../README.md), [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md), and `src/shared/Config.luau`.
+
 Status: mixed-scale foundation implemented and automated two-client regression passed; physical iPad/phone feel and the mandatory uncoached `1v1` `H9` combat test remain open gates before `M2` progression (see the 2026-12-23 standards exception in [DECISIONS.md](DECISIONS.md)).
 
 ## Conclusion
@@ -64,7 +66,7 @@ Build a separate two-client **Mixed-Scale Lab** before resizing the production c
 
 - The human and kaiju maintain at least a `10:1` standing-height ratio in actual model bounds.
 - Neither camera clips into its own character or loses the other role during the teaching encounter.
-- Direct contact cannot fling either player; all damage is reproduced by an authoritative query in a two-client test.
+- Direct contact cannot fling either player by accident. Being thrown is a separate, server-decided effect with a speed limit (`LaunchRules`); all damage is reproduced by an authoritative query in a two-client test.
 - Human fire can damage and defeat the kaiju, while Smash, Charge, Beam, and sustained contact can damage and defeat humans.
 - The human completes a useful task and the kaiju completes a useful task without verbal coaching.
 - The human can identify intact, threatened, and collapsed structures from their camera height.

@@ -31,12 +31,28 @@ done
 for factory_source in \
   src/shared/FactoryContract.luau \
   src/shared/VehicleContract.luau \
-  src/server/Services/FactoryService.luau; do
+  src/server/Services/FactoryService.luau \
+  src/client/Controllers/VehicleController.luau; do
   if [[ ! -s "${factory_source}" ]]; then
     echo "Factory objective source is missing or empty: ${factory_source}" >&2
     exit 1
   fi
 done
+
+if ! grep --quiet 'getOrCreateRemoteEvent("VehicleControl")' src/server/init.server.luau \
+  || ! grep --quiet 'VehicleContract.State.PlayerControlled' src/server/Services/FactoryService.luau \
+  || ! grep --quiet 'VehicleControlSendIntervalSeconds' src/client/Controllers/VehicleController.luau \
+  || ! grep --quiet 'VehicleDrive.Check(' src/server/Services/FactoryService.luau \
+  || ! grep --quiet 'VehicleDrive.Check(' src/server/Services/TransportService.luau; then
+  echo "Drivable tanks must retain their server-owned remote, explicit control state, bounded client update cadence, and server-side checks on where they say they are." >&2
+  exit 1
+fi
+
+if grep --quiet 'self._beamSegments' src/client/Controllers/CombatController.luau \
+  || grep --quiet 'BeamImpactParticles' src/client/Controllers/CombatController.luau; then
+  echo "The sustained Beam must not regress to visible Part segments or per-sample impact holders." >&2
+  exit 1
+fi
 
 if ! grep --quiet 'factoryService:Start()' src/server/init.server.luau \
   || ! grep --quiet 'factoryService:Stop()' src/server/init.server.luau; then
@@ -77,7 +93,10 @@ if grep --recursive --include='*.luau' --extended-regexp --line-number \
   exit 1
 fi
 
-for authored_world_source in src/world/Terrain.rbxmx src/world/KaijuFeelLab.rbxmx; do
+for authored_world_source in src/world/Terrain.rbxmx src/world/KaijuFeelLab.rbxmx \
+  src/world/CityKitMeshes.rbxmx src/world/CityKitSheets.rbxm \
+  src/world/KaijuMeshes.rbxmx src/world/KaijuSheets.rbxm src/world/Props.rbxm \
+  src/world/ReefMeshes.rbxmx; do
   if [[ ! -s "${authored_world_source}" ]]; then
     echo "Canonical authored world source is missing or empty: ${authored_world_source}" >&2
     exit 1
@@ -85,7 +104,8 @@ for authored_world_source in src/world/Terrain.rbxmx src/world/KaijuFeelLab.rbxm
 done
 
 if grep --extended-regexp --line-number \
-  '<Item class="(Script|LocalScript|ModuleScript)"' src/world/KaijuFeelLab.rbxmx; then
+  '<Item class="(Script|LocalScript|ModuleScript)"' src/world/KaijuFeelLab.rbxmx \
+  src/world/CityKitMeshes.rbxmx src/world/KaijuMeshes.rbxmx; then
   echo "Captured world models must not contain executable scripts; audit and strip AuthoringInbox candidates first." >&2
   exit 1
 fi
@@ -126,7 +146,7 @@ if grep --extended-regexp --ignore-case --line-number \
 fi
 
 tracked_generated="$(git ls-files -- '*.rbxl' '*.rbxlx' '*.rbxm' '*.rbxmx' \
-  | grep -Ev '^src/world/(Terrain|KaijuFeelLab)\.rbxmx$' || true)"
+  | grep -Ev '^src/world/((Terrain|KaijuFeelLab|CityKitMeshes|KaijuMeshes|ReefMeshes)\.rbxmx|((CityKit|Kaiju)Sheets|Props)\.rbxm)$' || true)"
 if [[ -n "${tracked_generated}" ]]; then
   echo "Generated Roblox files must not be tracked:" >&2
   echo "${tracked_generated}" >&2

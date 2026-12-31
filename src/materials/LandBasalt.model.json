@@ -1,0 +1,10 @@
+{
+	"ClassName": "MaterialVariant",
+	"Properties": {
+		"BaseMaterial": "Basalt",
+		"ColorMap": "rbxassetid://134396292164765",
+		"NormalMap": "rbxassetid://72779200858178",
+		"StudsPerTile": 90,
+		"MaterialPattern": "Organic"
+	}
+}

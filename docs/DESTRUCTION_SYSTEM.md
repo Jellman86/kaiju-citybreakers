@@ -1,5 +1,7 @@
 # Destruction system specification
 
+> **Older design specification:** Written for the Phase 2 destruction sandbox and M6 modular-tower plan. For current destruction constants and architecture see `src/shared/Config.luau`, `src/shared/DestructibleContract.luau`, and [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md).
+
 This is the implementation contract for the Phase 2 destruction sandbox. It translates the evidence in [RESEARCH.md](RESEARCH.md) into a small system that can be disproved through profiling and human playtests before the city expands.
 
 ## Decision boundary

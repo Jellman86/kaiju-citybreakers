@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CityState = require(ReplicatedStorage.Shared.World.CityState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DestructibleContract = require(ReplicatedStorage.Shared.DestructibleContract)
 local LocalizedDamage = require(ReplicatedStorage.Shared.LocalizedDamage)
@@ -112,6 +113,11 @@ end
 
 function DestructionController:_register(tagged: Instance)
 	if not tagged:IsA("Model") or self._views[tagged] then
+		return
+	end
+	-- CityVisualController draws blueprint buildings; this controller still adds
+	-- the shared impact debris for them.
+	if tagged:GetAttribute(CityState.BlueprintAttribute) then
 		return
 	end
 
